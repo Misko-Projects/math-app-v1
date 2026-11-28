@@ -559,6 +559,7 @@ export function RequestPlay({
       <PlayFrame
         top={<HomeButton onPress={leave} />}
         testId="pier-summary"
+        shore="full"
         workshop={scene?.workshop}
       >
         <div className="flex h-full flex-col items-center justify-center gap-8">

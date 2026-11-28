@@ -30,6 +30,8 @@ import {
   HomeButton,
   icons,
   ReplayButton,
+  ShorePiece,
+  ShoreSky,
   SpeechBubble,
   useGuide,
   useNarrationText,
@@ -226,6 +228,7 @@ export function PlayFrame({
   phase,
   lookAgain = false,
   over,
+  shore = 'quiet',
   children,
 }: {
   top: ReactNode;
@@ -238,17 +241,24 @@ export function PlayFrame({
   lookAgain?: boolean;
   /** A card over the workshop area. */
   over?: ReactNode;
+  /**
+   * The shore behind the frame (felt slice 8): `quiet` (every question) is only sky, sea and sand;
+   * `full` (summary, break) adds the sun, a cloud and the workshop's piece on the sand.
+   */
+  shore?: 'quiet' | 'full';
   children: ReactNode;
 }) {
   return (
     <div
-      className="grid h-dvh min-h-[600px] w-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden bg-sand px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="ni-shore relative isolate grid h-dvh min-h-[600px] w-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       data-testid={testId}
       data-workshop={workshop}
       data-phase={phase}
     >
       <header className="flex min-h-24 items-center gap-4">{top}</header>
       <div className="relative grid min-h-0 grid-rows-[minmax(0,1fr)]">
+        <div aria-hidden="true" className="ni-shore__sea" />
+        <div aria-hidden="true" className="ni-shore__sand" />
         <main
           // The edge is a ring, not a wider border: the widget keeps its room and does not move.
           // `ni-mat` draws the felt and its stitch without changing the content box.
@@ -276,6 +286,15 @@ export function PlayFrame({
         {over}
       </div>
       <footer className="flex min-h-7 items-center justify-center">{bottom}</footer>
+      {shore === 'full' && (
+        <>
+          <ShoreSky className="pointer-events-none absolute top-4 right-8" />
+          <ShorePiece
+            workshop={workshop}
+            className="pointer-events-none absolute bottom-1 left-8"
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -372,7 +391,12 @@ export function BreakOffer({
   onLeave: () => void;
 }) {
   return (
-    <PlayFrame top={<HomeButton onPress={onLeave} />} testId="pier-break" workshop={workshop}>
+    <PlayFrame
+      top={<HomeButton onPress={onLeave} />}
+      testId="pier-break"
+      workshop={workshop}
+      shore="full"
+    >
       <div className="flex h-full flex-col items-center justify-center gap-8">
         <SpeechBubble say="ui.pier.break" tail="none" tone="sun" showText />
         <div className="flex flex-wrap items-center justify-center gap-6">
