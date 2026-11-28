@@ -15,6 +15,16 @@
   transform-origin: center;
 }
 
+/* The sunset sinks slowly behind the sea at the end of a session (SunsetShore; reduced motion: no movement). */
+@keyframes ni-sunset {
+  from {
+    transform: translateY(-40px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @keyframes art-drift {
   from {
     transform: translateX(0);

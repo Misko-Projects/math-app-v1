@@ -7,7 +7,7 @@ import { Sky } from './Sky';
 
 /*
  * The wind-down sunset (felt slice 8): the island's own felt sky and sea in their sunset colours
- * (theme.css, `.ni-felt-scene[data-lighting="sunset"]`), a big felt sun (left of the recap cards) setting behind the sea's
+ * (theme.css, `.ni-felt-scene[data-lighting="sunset"]`), a big felt sun (left of the recap cards, always on screen) setting behind the sea's
  * edge, and the far island with the felt palm on the horizon: the same pieces as the home and the
  * Welcome, so the day ends in the same world. No outlines, gradients or silhouettes. The sun sinks
  * once (its entrance; reduced motion shows it at rest) and nothing else moves.
@@ -16,10 +16,22 @@ import { Sky } from './Sky';
 const W = 1600;
 const H = 1000;
 const HORIZON = 600;
-const SUN = { cx: 330, cy: 600, r: 112 };
+const SUN_R = 112;
 
-function SettingSun() {
-  const { cx, cy, r } = SUN;
+/**
+ * Where the sun sets: about a quarter of the way across the part of the scene on screen. The scene is a
+ * centred slice, so a landscape screen shows all 1600 units (the sun sits left of the recap
+ * cards) and a portrait one only its middle (at 800 × 1280, units 487 to 1113): the sun moves in
+ * with it and is always whole on screen.
+ */
+export function sunsetSunX(visibleWidth: number): number {
+  const shown = Math.min(W, visibleWidth);
+  return (W - shown) / 2 + shown * 0.24;
+}
+
+function SettingSun({ cx }: { cx: number }) {
+  const cy = HORIZON;
+  const r = SUN_R;
   const ring = r * 0.74;
   return (
     <g
@@ -61,11 +73,16 @@ export function SunsetShore({ className, title }: { className?: string; title: s
   // Scene units per CSS px, so stitches are the same thread at every viewport (core/felt).
   const svgRef = useRef<SVGSVGElement>(null);
   const [u, setU] = useState(0);
+  const [shown, setShown] = useState(W);
   const measure = useCallback(() => {
-    const m = svgRef.current?.getScreenCTM();
-    if (!m) return;
+    const svg = svgRef.current;
+    const m = svg?.getScreenCTM();
+    if (!svg || !m) return;
     const px = Math.hypot(m.a, m.b);
-    if (px > 0) setU((prev) => (Math.abs(prev - 1 / px) > 1e-3 ? 1 / px : prev));
+    if (px <= 0) return;
+    setU((prev) => (Math.abs(prev - 1 / px) > 1e-3 ? 1 / px : prev));
+    const width = svg.getBoundingClientRect().width / px;
+    setShown((prev) => (Math.abs(prev - width) > 1 ? width : prev));
   }, []);
   useLayoutEffect(() => {
     measure();
@@ -98,7 +115,7 @@ export function SunsetShore({ className, title }: { className?: string; title: s
         still
         sun={{ cx: -4000, cy: -4000, r: 1 }}
       />
-      <SettingSun />
+      <SettingSun cx={sunsetSunX(shown)} />
       <Sea width={W} top={HORIZON} height={H - HORIZON} maskCalm={false} still grain={grain} />
       <FarIsland />
     </svg>

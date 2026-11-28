@@ -5,7 +5,7 @@ import { ShoreSky } from './WorkshopShore';
 
 /**
  * Felt slice 8: the workshop shore (sky and sand behind the play screen, the sun and one cloud on
- * its summary and break) and the wind-down sunset. Each is shown at 960 × 600 and 1280 × 800.
+ * its summary and break) and the wind-down sunset. Each is shown at 960 × 600 and 1280 × 800 (the sunset also in portrait, 800 × 1280).
  */
 const meta = {
   title: 'Art Gallery/Island/Workshop shore and sunset',
@@ -87,7 +87,19 @@ const sunsetPlay: Story['play'] = async ({ canvasElement }) => {
   await expect(svg.querySelectorAll('linearGradient, radialGradient').length).toBe(0);
   await expect(svg.querySelectorAll('[data-part="far-island"]').length).toBe(1);
   await expect(svg.querySelectorAll('[data-part="setting-sun"]').length).toBe(1);
+  // The sun (with its halo) is whole on screen at every shape of screen, portrait included.
+  const box = (svg.parentElement as HTMLElement).getBoundingClientRect();
+  const sun = (
+    svg.querySelector('[data-part="setting-sun"] circle') as SVGCircleElement
+  ).getBoundingClientRect();
+  await expect(sun.left).toBeGreaterThanOrEqual(box.left);
+  await expect(sun.right).toBeLessThanOrEqual(box.right);
+  await expect(sun.top).toBeGreaterThanOrEqual(box.top);
 };
 
 export const Sunset960: Story = { render: () => <Sunset w={960} h={600} />, play: sunsetPlay };
 export const Sunset1280: Story = { render: () => <Sunset w={1280} h={800} />, play: sunsetPlay };
+export const SunsetPortrait: Story = {
+  render: () => <Sunset w={800} h={1280} />,
+  play: sunsetPlay,
+};
