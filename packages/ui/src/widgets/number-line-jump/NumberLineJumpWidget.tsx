@@ -223,61 +223,59 @@ export function warped(knots: readonly (readonly [number, number])[], v: number)
 }
 
 // ---------- art (original) ----------
-
-/** The hopper: a round shore Pebbling with a pebble shell (5-grouping) and two stalk eyes. */
+/**
+ * The hopper: a round shore Pebbling with a pebble shell (5-grouping) and two stalk eyes. Felt &
+ * Stitch (slice 9): a denim felt body and coral felt claws, each over a same-hue edge of which only
+ * the outer half shows (the old outline's extent: the hopper covers nothing it did not cover),
+ * stalks and legs in the body's own deep shade, cream bead eyes, a cream running stitch along the
+ * belly. No ground oval, no gloss, no ink outline. The five shell pebbles stay plain, equal discs.
+ */
 function Hopper() {
+  const deep = 'var(--color-sea-dark)';
   return (
     <svg viewBox="-10 0 116 84" width="100%" height="100%" aria-hidden="true" focusable="false">
-      <ellipse cx="48" cy="79" rx="30" ry="5" fill="rgb(38 70 83 / 0.2)" />
       {/* Little claws: a shore crab Pebbling. */}
       {[-1, 1].map((side) => (
         <g key={side} transform={side < 0 ? undefined : 'translate(96 0) scale(-1 1)'}>
-          <path d="M14 56 4 48" stroke="var(--color-ink)" strokeWidth="4" strokeLinecap="round" />
+          <path d="M14 56 4 48" stroke={deep} strokeWidth="4" strokeLinecap="round" />
           <path
             d="M-6 44a9 9 0 1 1 13 9l-4-6-5 4Z"
             fill="var(--color-coral)"
-            stroke="var(--color-ink)"
+            stroke="var(--color-coral-deep)"
             strokeWidth="3"
             strokeLinejoin="round"
+            paintOrder="stroke"
           />
         </g>
       ))}
       <path
         d="M26 66c-6 4-10 9-8 12M70 66c6 4 10 9 8 12"
-        stroke="var(--color-ink)"
+        stroke={deep}
         strokeWidth="4"
         strokeLinecap="round"
         fill="none"
       />
-      <path
-        d="M38 24 33 9M58 24l5-15"
-        stroke="var(--color-ink)"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="32"
-        cy="9"
-        r="7"
-        fill="var(--color-cloud)"
-        stroke="var(--color-ink)"
-        strokeWidth="3"
-      />
-      <circle
-        cx="64"
-        cy="9"
-        r="7"
-        fill="var(--color-cloud)"
-        stroke="var(--color-ink)"
-        strokeWidth="3"
-      />
-      <circle cx="33" cy="10" r="3" fill="var(--color-ink)" />
-      <circle cx="63" cy="10" r="3" fill="var(--color-ink)" />
+      <path d="M38 24 33 9M58 24l5-15" stroke={deep} strokeWidth="4" strokeLinecap="round" />
+      {[32, 64].map((cx) => (
+        <circle
+          key={cx}
+          cx={cx}
+          cy="9"
+          r="7"
+          fill="var(--color-cloud)"
+          stroke={deep}
+          strokeWidth="3"
+          paintOrder="stroke"
+        />
+      ))}
+      <circle cx="33" cy="10" r="3" fill="#2b2220" />
+      <circle cx="63" cy="10" r="3" fill="#2b2220" />
       <path
         d="M10 56c0-20 17-34 38-34s38 14 38 34c0 9-8 14-18 14H28c-10 0-18-5-18-14Z"
         fill="var(--color-sea)"
-        stroke="var(--color-sea-dark)"
+        stroke={deep}
         strokeWidth="3.5"
+        paintOrder="stroke"
       />
       {[0, 1, 2, 3, 4].map((i) => (
         <circle
@@ -286,21 +284,22 @@ function Hopper() {
           cy={46}
           r={4.6}
           fill="var(--color-sunshine-light)"
-          stroke="var(--color-sea-dark)"
+          stroke={deep}
           strokeWidth="2"
         />
       ))}
       <path
-        d="M30 34c4-4 9-6 15-6.5"
-        stroke="#fff"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        opacity="0.6"
+        d="M17 58c2 5 7 7.5 13 7.5h36c6 0 11-2.5 13-7.5"
         fill="none"
+        stroke="#fbf6ea"
+        strokeWidth="1.6"
+        strokeDasharray="3.4 2.8"
+        strokeLinecap="round"
+        data-felt="stitch"
       />
       <path
         d="M40 60q8 6 16 0"
-        stroke="var(--color-ink)"
+        stroke="#2b2220"
         strokeWidth="3"
         strokeLinecap="round"
         fill="none"

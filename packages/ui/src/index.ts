@@ -64,6 +64,7 @@ export { Sheet, type SheetProps } from './primitives/Sheet';
 export { type BubbleTail, SpeechBubble, type SpeechBubbleProps } from './primitives/SpeechBubble';
 export type { SpeakLabel } from './primitives/usePress';
 export { VisuallyHidden } from './primitives/VisuallyHidden';
+export { CVD_FILTERS, type CvdFilter, simulateCvd } from './tokens/cvd';
 // Design tokens (TypeScript mirror of theme.css).
 export * from './tokens/tokens';
 // Widget registry (02 §5.2, 03 §6.3); see widgets/README.md.

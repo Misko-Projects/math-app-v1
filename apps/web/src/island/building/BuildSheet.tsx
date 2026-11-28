@@ -44,18 +44,37 @@ export const buildingName = (id: string) => `game.building.${id}` as NarrationKe
 function LockIcon({ size = 44 }: { size?: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <path d="M15 22v-7a9 9 0 0 1 18 0v7" fill="none" stroke="#243b53" strokeWidth={5} />
+      {/* Felt (slice 9): a navy felt shackle, a mustard felt body over its own same-hue edge with
+          a running stitch, a plain navy keyhole. */}
+      <path
+        d="M15 22v-7a9 9 0 0 1 18 0v7"
+        fill="none"
+        stroke="var(--color-sea-dark)"
+        strokeWidth={5}
+      />
       <rect
         x={9}
         y={21}
         width={30}
         height={22}
         rx={6}
-        fill="#f4c152"
-        stroke="#243b53"
-        strokeWidth={3}
+        fill="#e2a62a"
+        stroke="#a07316"
+        strokeWidth={4}
+        paintOrder="stroke"
       />
-      <circle cx={24} cy={32} r={4} fill="#243b53" />
+      <rect
+        x={12.5}
+        y={24.5}
+        width={23}
+        height={15}
+        rx={3.5}
+        fill="none"
+        stroke="#fbf6ea"
+        strokeWidth={1.3}
+        strokeDasharray="2.4 2"
+      />
+      <circle cx={24} cy={32} r={4} fill="var(--color-sea-dark)" />
     </svg>
   );
 }
@@ -68,7 +87,7 @@ function Unit({ Icon, have, size }: { Icon: ItemArt; have: boolean; size: number
       style={{
         width: size,
         height: size,
-        ...(have ? {} : { outline: '2px dashed rgb(36 59 83 / 0.55)', outlineOffset: -2 }),
+        ...(have ? {} : { outline: '2px dashed rgb(58 45 41 / 0.5)', outlineOffset: -2 }),
       }}
       data-unit={have ? 'have' : 'missing'}
     >

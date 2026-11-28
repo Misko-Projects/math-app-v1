@@ -8,7 +8,6 @@ import {
   DURATION_MS,
   FELT_SCENE,
   feltColor,
-  LEGACY_ART_PALETTE,
   litColor,
   MIN_TARGET_PX,
   PALETTE,
@@ -24,9 +23,9 @@ const css = readFileSync(fileURLToPath(new URL('./theme.css', import.meta.url)),
   '',
 );
 
-/** The sunset remap applies to a lit scene and to art and sprites inside one (their legacy pin). */
+/** The sunset remap applies to a lit scene and to the sprites and coins inside one. */
 const SUNSET_SELECTOR =
-  '[data-lighting="sunset"],\n[data-lighting="sunset"] :is(.ni-art, .ni-sprite, .ni-coin-art)';
+  '[data-lighting="sunset"],\n[data-lighting="sunset"] :is(.ni-sprite, .ni-coin-art)';
 
 /** The value of `--name` inside the first block whose selector matches `selector`. */
 function cssVar(name: string, selector = ':root'): string | undefined {
@@ -66,18 +65,17 @@ describe('design tokens', () => {
     }
   });
 
-  it('pins the legacy palette on art roots until they are redrawn in felt, not on sprites', () => {
-    for (const [name, hex] of Object.entries(LEGACY_ART_PALETTE)) {
-      expect(cssVar(`color-${name}`, '.ni-art'), name).toBe(hex);
+  it('pins no pre-felt palette anywhere: every picture is felt (slice 9)', () => {
+    expect(css).not.toMatch(/\.ni-art\b(?!-)/);
+    for (const old of ['#2a9d8f', '#264653', '#e76f51', '#c98a55', '#5c9e4f', '#f4e3c3']) {
+      expect(css.toLowerCase(), old).not.toContain(old);
     }
-    // Coins are felt (slice 4b): no rule pins the legacy palette on them.
     expect(cssVar('color-sea', '.ni-coin-art')).toBeUndefined();
-    expect(Object.keys(LEGACY_ART_PALETTE).sort()).toEqual(Object.keys(PALETTE).sort());
   });
 
   it('gives the felt island its felt palette and its own felt pieces, by day and at sunset', () => {
     // The felt island and the felt characters (.ni-felt-art, slice 6) share one rule.
-    const scene = '.ni-art:is(.ni-felt-scene, .ni-felt-art)';
+    const scene = ':is(.ni-felt-scene, .ni-felt-art)';
     for (const [name, hex] of Object.entries(PALETTE)) {
       expect(cssVar(`color-${name}`, scene), name).toBe(hex);
     }

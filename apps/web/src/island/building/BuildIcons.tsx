@@ -4,12 +4,13 @@
 export function HammerIcon({ size = 48 }: { size?: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <path d="M21 20 8 40" stroke="#8a5a2b" strokeWidth={6} strokeLinecap="round" />
+      <path d="M21 20 8 40" stroke="#8e6741" strokeWidth={6} strokeLinecap="round" />
       <path
         d="M14 12 30 6l10 14-8 4-4-6-8 4Z"
-        fill="#9aa3ad"
-        stroke="#243b53"
-        strokeWidth={3}
+        fill="#b7bcc0"
+        stroke="#6f777e"
+        strokeWidth={4}
+        paintOrder="stroke"
         strokeLinejoin="round"
       />
     </svg>
@@ -29,7 +30,7 @@ export function StoneChip({ n }: { n: number }) {
         width: 68,
         height: 68,
         fontSize: n < 1000 ? 32 : 26,
-        outline: '3px dashed rgb(36 59 83 / 0.8)',
+        outline: '3px dashed rgb(58 45 41 / 0.75)',
         outlineOffset: -3,
       }}
       data-stone-chip={n}

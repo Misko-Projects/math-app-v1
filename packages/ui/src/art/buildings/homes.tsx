@@ -1,5 +1,5 @@
 import { paint } from '../core/paint';
-import { filled, Highlight } from './felt';
+import { filled } from './felt';
 import {
   Chimney,
   Crate,
@@ -49,7 +49,6 @@ export function ShellCottage({ stage, lit }: DrawProps) {
       {lv === 3 ? <Window x={16} y={-80} w={8} h={10} lit={lit} shape="arch" /> : null}
       <path d="M-33 -10C-39 -44 -16 -66 6 -64C28 -62 39 -42 33 -10Z" {...filled('pebble')} />
       <EdgeStitch d="M-29 -30Q-4 -40 31 -27M-22 -50Q0 -60 24 -49" color="pebble-deep" />
-      <Highlight d="M-26 -34Q-24 -52 -8 -58Q-18 -48 -20 -34Z" />
       {lv >= 2 ? (
         <g>
           <Chimney x={-24} y={-48} w={9} h={12} fill="coral" />
@@ -206,7 +205,6 @@ export function ReefHouse({ stage, lit }: DrawProps) {
       {polyps.map(([x, y]) => (
         <circle key={`${x}${y}`} cx={x} cy={y} r={2.2} fill={paint('coral-deep')} opacity={0.55} />
       ))}
-      <Highlight d={`M-19 -18V${top + 20}Q-18 ${top + 6} -8 ${top + 4}Q-15 ${top + 14} -15 -18Z`} />
       {lv === 3 ? (
         <g>
           <Dome cx={0} y={top + 2} w={34} h={16} fill="sea" />
@@ -285,10 +283,6 @@ export function Storehouse({ stage, lit }: DrawProps) {
         d={`M-62 ${yb - 84}L42 ${yb - 84}M-70 ${yb - 70}L50 ${yb - 70}`}
         {...stroke('sea-dark', 2)}
         opacity={0.6}
-      />
-      <Highlight
-        d={`M-70 ${yb - 58}L-58 ${yb - 81}L-20 ${yb - 94}L-56 ${yb - 78}Z`}
-        opacity={0.3}
       />
       <Window x={-10} y={yb - 72} w={16} lit={lit} shape="round" frame="paper" />
       <rect x={-34} y={yb - 42} width={48} height={42} rx={2} {...filled('wood')} />

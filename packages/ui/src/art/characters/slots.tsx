@@ -1,6 +1,5 @@
 import { COIN_KIND_OF, CoinBody } from '../../widgets/kit/CoinArt';
 import { paint } from '../core/paint';
-import { Shine } from './parts';
 import {
   COIN_LOOK,
   type CoinValue,
@@ -86,7 +85,6 @@ export function FractionShell({
         );
       })}
       <circle r={4} fill={paint(PEBBLE_MARK.empty)} />
-      <Shine x={0} y={0} rx={r - 6} opacity={0.3} />
     </g>
   );
 }
@@ -130,7 +128,6 @@ export function ClockFace({ hour, r = 50 }: { hour: number; r?: number }) {
         strokeLinecap="round"
       />
       <circle r={5} fill={paint('coral')} stroke={paint('ink')} strokeWidth={2} />
-      <Shine x={0} y={0} rx={r - 4} opacity={0.35} />
     </g>
   );
 }

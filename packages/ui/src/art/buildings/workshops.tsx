@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
 import { paint } from '../core/paint';
-import { filled, Highlight } from './felt';
+import { filled } from './felt';
 import {
   Awning,
   Bush,
@@ -296,7 +296,6 @@ export function BrickFactory({ stage, lit }: DrawProps) {
         d={`M0 ${yb - 2}C0 ${yb - 64} 80 ${yb - 64} 80 ${yb - 2}`}
         color={threadFor('coral')}
       />
-      <Highlight d={`M6 ${yb - 18}Q8 ${yb - 46} 30 ${yb - 52}Q14 ${yb - 40} 12 ${yb - 18}Z`} />
       {/* The kiln mouth always glows warm; at sunset it casts a halo. */}
       {lit ? <Glow x={40} y={yb - 12} r={18} /> : null}
       <path
@@ -1030,7 +1029,6 @@ export function PuzzleTower({ stage, lit }: DrawProps) {
         </g>
       ) : null}
       <Wall x={-26} y={yb} w={52} h={yb - top} fill="pebble" texture="stone" rx={5} />
-      <Highlight d={`M-21 ${yb - 6}V${top + 8}H-16V${yb - 6}Z`} opacity={0.4} />
       {lv >= 2 ? (
         <g>
           <rect x={-34} y={yb - 92} width={68} height={7} rx={2} {...filled('wood')} />

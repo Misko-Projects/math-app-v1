@@ -9,7 +9,7 @@ import {
   FELT_SCENERY_EDGES,
   feltPairRatio,
 } from './core/contrast';
-import { OUTLINE_OF } from './core/paint';
+import { SHADE_OF } from './core/paint';
 import { SAMPLE_ISLAND, SAMPLE_PATH } from './gallery/sampleIsland';
 import {
   HALO_REACH,
@@ -824,23 +824,23 @@ describe('land crop', () => {
 });
 
 describe('art palette (05 §11)', () => {
-  it('outlines every fill with a palette colour, never the fill itself (except ink)', () => {
-    for (const [fill, edge] of Object.entries(OUTLINE_OF)) {
+  it('gives every felt colour a deeper palette shade, never itself (except ink)', () => {
+    for (const [fill, edge] of Object.entries(SHADE_OF)) {
       expect(PALETTE).toHaveProperty(edge);
       if (fill !== 'ink') expect(edge, fill).not.toBe(fill);
     }
-    expect(Object.keys(OUTLINE_OF).sort()).toEqual(Object.keys(PALETTE).sort());
+    expect(Object.keys(SHADE_OF).sort()).toEqual(Object.keys(PALETTE).sort());
   });
 
-  it('outlines are darker than their fills', () => {
+  it('each shade is darker than its colour', () => {
     const lum = (c: PaletteColor) => {
       const hex = PALETTE[c];
       const v = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
       return 0.2126 * (v[0] ?? 0) + 0.7152 * (v[1] ?? 0) + 0.0722 * (v[2] ?? 0);
     };
-    for (const [fill, edge] of Object.entries(OUTLINE_OF) as [PaletteColor, PaletteColor][]) {
+    for (const [fill, edge] of Object.entries(SHADE_OF) as [PaletteColor, PaletteColor][]) {
       if (fill === 'ink') continue;
-      expect(lum(edge), `${edge} outlines ${fill}`).toBeLessThan(lum(fill));
+      expect(lum(edge), `${edge} shades ${fill}`).toBeLessThan(lum(fill));
     }
   });
 
@@ -854,7 +854,6 @@ describe('art palette (05 §11)', () => {
       'island/Sea.tsx',
       'island/Sky.tsx',
       'island/TerrainTile.tsx',
-      'core/Shading.tsx',
     ];
     for (const f of files) {
       const src = readFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), 'utf8');

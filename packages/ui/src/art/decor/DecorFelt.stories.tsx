@@ -23,7 +23,7 @@ function MapCell({ id, px, ground }: { id: DecorId; px: number; ground: DecorGro
   const h = v.h + 2 * pad;
   return (
     <svg
-      className="ni-art ni-felt-scene"
+      className="ni-felt-scene"
       viewBox={`${v.x - pad} ${v.y - pad} ${w} ${h}`}
       width={Math.round(w * px)}
       height={Math.round(h * px)}
@@ -137,7 +137,7 @@ export const TrayStrip: Story = {
     const rings = ['sand-deep', 'leaf', 'sunshine', 'sand-deep', 'sand-deep', 'leaf'];
     return (
       <div
-        className="ni-art ni-felt-scene"
+        className="ni-felt-scene"
         style={{
           display: 'flex',
           justifyContent: 'center',

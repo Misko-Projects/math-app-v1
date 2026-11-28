@@ -10,8 +10,7 @@ import {
 } from '../tokens/tokens';
 import { ArtSvg } from './core/ArtSvg';
 import { ART_CONTRAST_PAIRS, feltPairRatio as pairRatio } from './core/contrast';
-import { OUTLINE_OF, paint, STROKE } from './core/paint';
-import { ContactShadow, Highlight } from './core/Shading';
+import { paint, SHADE_OF } from './core/paint';
 import { RoadStone } from './island/RoadStone';
 import { TerrainTile } from './island/TerrainTile';
 
@@ -75,31 +74,34 @@ const ART_FILLS: PaletteColor[] = [
 ];
 
 function FillSwatch({ fill }: { fill: PaletteColor }) {
-  const edge = OUTLINE_OF[fill];
+  const shade = SHADE_OF[fill];
   return (
     <figure
       data-swatch={fill}
       style={{ margin: 0, display: 'grid', gap: 6, justifyItems: 'center', width: 138 }}
     >
+      {/* A felt piece: the colour, a running stitch in its deeper shade; no outline, no shine,
+          no shadow oval. */}
       <ArtSvg width={96} height={72} size={96}>
-        <ContactShadow cx={48} cy={64} rx={34} ry={6} />
+        <rect x={10} y={8} width={76} height={52} rx={18} fill={paint(fill)} />
         <rect
-          x={10}
-          y={8}
-          width={76}
-          height={52}
-          rx={18}
-          fill={paint(fill)}
-          stroke={paint(edge)}
-          strokeWidth={STROKE.outline}
+          x={17}
+          y={15}
+          width={62}
+          height={38}
+          rx={12}
+          fill="none"
+          stroke={paint(shade)}
+          strokeWidth={2}
+          strokeDasharray="5 4"
+          strokeLinecap="round"
         />
-        <Highlight d="M20 26q2 -10 14 -10h10q-14 2 -16 12z" />
       </ArtSvg>
-      {/* One token per line, never broken (nowrap): the fill, then its outline. */}
+      {/* One token per line, never broken (nowrap): the fill, then its deeper shade. */}
       <figcaption style={{ fontSize: 14, textAlign: 'center', whiteSpace: 'nowrap' }}>
         <strong>{fill}</strong>
         <br />
-        <span style={{ color: 'var(--color-ink-soft)' }}>↳ {edge}</span>
+        <span style={{ color: 'var(--color-ink-soft)' }}>↳ {shade}</span>
       </figcaption>
     </figure>
   );
@@ -231,18 +233,18 @@ export const StyleGuide: Story = {
           Number Island art
         </h1>
         <p style={{ margin: 0, maxWidth: 760 }}>
-          Cozy flat vector: soft rounded shapes, 2–3 px outlines in a darker shade of the fill, one
-          soft highlight and a contact shadow. No gradients beyond gentle sky and sea washes. All
-          art is SVG React components in <code>packages/ui/src/art</code>, painted only with the
-          design tokens, so day and sunset share one palette.
+          Felt &amp; Stitch: cut felt pieces with soft rounded shapes, a running stitch, no
+          outlines, no highlights and no shadow ovals. No gradients. All art is SVG React components
+          in <code>packages/ui/src/art</code>, painted only with the design tokens, so day and
+          sunset share one palette.
         </p>
       </header>
 
-      <Section title="Fills and outlines">
+      <Section title="Felt colours and their shades">
         <p style={{ margin: 0 }}>
-          Every fill outlines in the shade listed under it (<code>OUTLINE_OF</code>), never black.
-          The highlight sits top-left (light comes from the top-left); the shadow is a flat ink oval
-          at 18% opacity.
+          Each felt colour has a deeper shade (<code>SHADE_OF</code>) for its stitches, seams and
+          the thin same-hue edge a piece takes only where it needs 3:1; never black, never an
+          outline.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
           {ART_FILLS.map((f) => (
@@ -257,8 +259,8 @@ export const StyleGuide: Story = {
           <TerrainTile kind="meadow" size={190} title="A meadow tile" />
           <ul style={{ margin: 0, paddingLeft: 22, listStyle: 'disc', maxWidth: 520 }}>
             <li>Rounded everything: corners, joins and line caps.</li>
-            <li>Outline {STROKE.outline} px at design size; inner detail lines 2–2.5 px.</li>
-            <li>One highlight (cloud at about 40%) and one contact shadow per object.</li>
+            <li>No outlines: a piece reads by its felt colour, or a thin edge of its own hue.</li>
+            <li>No highlight and no shadow oval: a soft CSS lift where a piece is placed.</li>
             <li>Shapes are a little irregular (no two stones look stamped), never jagged.</li>
             <li>The island is drawn as one landmass with a side face that shows the tilt.</li>
           </ul>

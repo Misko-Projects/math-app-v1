@@ -147,11 +147,6 @@ export function Contour({ d, color }: { d: string; color: PaletteColor }) {
   );
 }
 
-/** Felt has no painted highlights. Kept for call sites. */
-export function Shine(_props: { d: string; width?: number; opacity?: number }) {
-  return null;
-}
-
 /** Felt has no glints. Kept for call sites. */
 export function Glint(_props: { x: number; y: number; r?: number }) {
   return null;

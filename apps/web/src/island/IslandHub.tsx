@@ -119,17 +119,40 @@ const NameSheet = lazy(() => import('./naming/NameSheet'));
 /** The decorate button's picture: a flower in a pot. */
 function FlowerIcon({ size = 48 }: { size?: number }) {
   return (
+    // Felt (slice 9): each piece over its own same-hue edge, a running stitch on the pot's rim.
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <path d="M24 26v12" stroke="#3f7d3a" strokeWidth={4} strokeLinecap="round" />
-      <g fill="#e76f51" stroke="#243b53" strokeWidth={2}>
+      <path d="M24 26v12" stroke="#4a6649" strokeWidth={4} strokeLinecap="round" />
+      <g fill="#c5633d" stroke="#9d4a2b" strokeWidth={3} paintOrder="stroke">
         <circle cx={24} cy={10} r={6} />
         <circle cx={15} cy={17} r={6} />
         <circle cx={33} cy={17} r={6} />
         <circle cx={19} cy={26} r={6} />
         <circle cx={29} cy={26} r={6} />
       </g>
-      <circle cx={24} cy={19} r={5} fill="#e9c46a" stroke="#243b53" strokeWidth={2} />
-      <path d="M14 36h20l-3 9H17Z" fill="#b5651d" stroke="#243b53" strokeWidth={2} />
+      <circle
+        cx={24}
+        cy={19}
+        r={5}
+        fill="#e2a62a"
+        stroke="#b9821b"
+        strokeWidth={2.5}
+        paintOrder="stroke"
+      />
+      <path
+        d="M14 36h20l-3 9H17Z"
+        fill="#c89a69"
+        stroke="#8e6741"
+        strokeWidth={3}
+        strokeLinejoin="round"
+        paintOrder="stroke"
+      />
+      <path
+        d="M16.5 39h15"
+        stroke="#fbf6ea"
+        strokeWidth={1.3}
+        strokeDasharray="2.4 2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -138,12 +161,22 @@ function FlowerIcon({ size = 48 }: { size?: number }) {
 function FlagIcon({ size = 48 }: { size?: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <path d="M14 6v38" stroke="#8a5a2b" strokeWidth={5} strokeLinecap="round" />
+      <path d="M14 6v38" stroke="#8e6741" strokeWidth={5} strokeLinecap="round" />
       <path
         d="M16 8h22l-6 8 6 8H16Z"
-        fill="#2a9d8f"
-        stroke="#243b53"
-        strokeWidth={2.5}
+        fill="#2f8f86"
+        stroke="#1f6b63"
+        strokeWidth={3}
+        strokeLinejoin="round"
+        paintOrder="stroke"
+      />
+      <path
+        d="M19 11.5h13.5l-4 4.5 4 4.5H19"
+        fill="none"
+        stroke="#fbf6ea"
+        strokeWidth={1.3}
+        strokeDasharray="2.4 2"
+        strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>

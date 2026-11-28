@@ -176,11 +176,6 @@ export function Tube({ d, w, fill }: { d: string; w: number; fill: PaletteColor 
   );
 }
 
-/** Felt has no painted highlights: the grain and the lift carry the light. Kept for call sites. */
-export function Shine(_props: { x: number; y: number; rx: number; ry?: number; opacity?: number }) {
-  return null;
-}
-
 /** The felt grain over a big piece (the `lg` tier, fill pass only): soft overlay, never hit. */
 export function Grain({ d, transform }: { d: string; transform?: string }) {
   const f = useCritterFelt();
@@ -314,7 +309,19 @@ export function Blink({
   lid = 'ink',
   children,
 }: {
-  eyes: readonly { x: number; y: number; r: number; bulb?: EyeBulb }[];
+  /**
+   * Each eye: the lid's radius `r`; `bead`, the open eye's bead radius (default: an eye of radius
+   * `r` with a white); `on`, the felt the open eye sits on (default: the body), so the closed eye
+   * keeps exactly the open eye's cream patch, or none.
+   */
+  eyes: readonly {
+    x: number;
+    y: number;
+    r: number;
+    bead?: number;
+    on?: PaletteColor;
+    bulb?: EyeBulb;
+  }[];
   delay?: number;
   lid?: PaletteColor;
   children: ReactNode;
@@ -330,7 +337,20 @@ export function Blink({
       </g>
       <g className="motion-loop art-blink-lid" style={style} data-part="lids">
         {eyes.map((e) => (
-          <Lid key={`${e.x},${e.y}`} x={e.x} y={e.y} r={e.r} color={lid} />
+          <g key={`${e.x},${e.y}`}>
+            {/* On a body the open eye sits in a cream patch (navy islanders), the closed one does
+                too: the patch never flashes away for the blink. */}
+            {needsEyePatch(e.on ?? f.body) ? (
+              <circle
+                cx={e.x}
+                cy={e.y}
+                r={(e.bead ?? beadR(e.r, true)) * 1.4}
+                fill={paint('cloud')}
+                data-part="lid-patch"
+              />
+            ) : null}
+            <Lid x={e.x} y={e.y} r={e.r} color={lid} />
+          </g>
         ))}
       </g>
     </g>
@@ -352,8 +372,8 @@ export function Eyes({
   return (
     <Blink
       eyes={[
-        { x: left[0], y: left[1], r },
-        { x: right[0], y: right[1], r },
+        { x: left[0], y: left[1], r, bead: r, on: eye.on },
+        { x: right[0], y: right[1], r, bead: r, on: eye.on },
       ]}
       delay={delay}
     >

@@ -95,10 +95,28 @@ const sunsetPlay: Story['play'] = async ({ canvasElement }) => {
   await expect(sun.left).toBeGreaterThanOrEqual(box.left);
   await expect(sun.right).toBeLessThanOrEqual(box.right);
   await expect(sun.top).toBeGreaterThanOrEqual(box.top);
+  // Every star is whole on screen (16:9 crops the sky's top; slice 9), above the warm band.
+  const glowTop = (
+    svg.querySelector('[data-part="glow"]') as SVGPathElement
+  ).getBoundingClientRect().top;
+  for (const star of svg.querySelectorAll('[data-part="star"]')) {
+    const s = star.getBoundingClientRect();
+    await expect(s.top).toBeGreaterThanOrEqual(box.top);
+    await expect(s.left).toBeGreaterThanOrEqual(box.left);
+    await expect(s.right).toBeLessThanOrEqual(box.right);
+    await expect(s.bottom).toBeLessThan(glowTop);
+  }
+  // One continuous seam between the two sky bands: a single straight line at one height.
+  const seam = svg.querySelector('[data-part="seam"]') as SVGPathElement;
+  await expect(seam.getAttribute('d')).toMatch(/^M-?[\d.]+ ([\d.]+)H[\d.]+$/);
+  await expect(seam.getBoundingClientRect().height).toBeLessThan(4);
 };
 
 export const Sunset960: Story = { render: () => <Sunset w={960} h={600} />, play: sunsetPlay };
 export const Sunset1280: Story = { render: () => <Sunset w={1280} h={800} />, play: sunsetPlay };
+/** 16:9 screens crop the top of the sky: the stars move down with what is shown (slice 9). */
+export const Sunset16x9: Story = { render: () => <Sunset w={1280} h={720} />, play: sunsetPlay };
+export const Sunset960x540: Story = { render: () => <Sunset w={960} h={540} />, play: sunsetPlay };
 export const SunsetPortrait: Story = {
   render: () => <Sunset w={800} h={1280} />,
   play: sunsetPlay,

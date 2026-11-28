@@ -1,6 +1,6 @@
 import type { ResidentDef } from '@number-island/shared';
 import type { PaletteColor } from '../../tokens/tokens';
-import { hashSeed, OUTLINE_OF } from '../core/paint';
+import { hashSeed, SHADE_OF } from '../core/paint';
 
 /**
  * The Pebbling generator's model (05 §5, 02 §5.8 ResidentDef): pure data and maths, no React, so the
@@ -43,11 +43,11 @@ export type PebblingFamily = NonNullable<ResidentDef['family']>;
 export const PEBBLING_POSES = ['idle', 'cheer', 'wave'] as const;
 export type PebblingPose = (typeof PEBBLING_POSES)[number];
 
-/** The token fills of one palette. Outlines are always OUTLINE_OF the fill (05 §11). */
+/** The token fills of one palette. Outlines are always SHADE_OF the fill (05 §11). */
 export interface PaletteFills {
   /** Body and shell. */
   body: PaletteColor;
-  /** The body's outline shade (OUTLINE_OF[body]). */
+  /** The body's outline shade (SHADE_OF[body]). */
   deep: PaletteColor;
   /** Claws, feet, fins and spots. */
   accent: PaletteColor;
@@ -63,7 +63,7 @@ function fills(
   belly: PaletteColor,
   cheek: PaletteColor,
 ): PaletteFills {
-  return { body, deep: OUTLINE_OF[body], accent, belly, cheek };
+  return { body, deep: SHADE_OF[body], accent, belly, cheek };
 }
 
 export const PALETTE_FILLS: Readonly<Record<PebblingPalette, PaletteFills>> = {

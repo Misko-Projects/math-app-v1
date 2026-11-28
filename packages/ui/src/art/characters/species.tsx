@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { OUTLINE_OF, paint } from '../core/paint';
+import { paint, SHADE_OF } from '../core/paint';
 import type { PaletteFills, PebblingPose, PebblingSpecies } from './pebbling';
 
 /** The outline shade of a fill. */
-const OUTLINE = (fill: PaletteColor): PaletteColor => OUTLINE_OF[fill];
+const OUTLINE = (fill: PaletteColor): PaletteColor => SHADE_OF[fill];
 
 import {
   Blink,
@@ -18,7 +18,6 @@ import {
   type LoopToken,
   Pivot,
   Seam,
-  Shine,
   Smile,
   Tube,
   useCritterFelt,
@@ -103,7 +102,6 @@ function Claw({ c, r = 17, arm = [-10, 22] }: { c: PaletteFills; r?: number; arm
     <g>
       <Tube d={`M0 0L${ax} ${ay}`} w={8} fill={c.accent} />
       <path d={clawPath(cx, cy, r, dir)} {...fillOf(c.accent)} />
-      <Shine x={cx} y={cy} rx={r} opacity={0.35} />
     </g>
   );
 }
@@ -217,7 +215,6 @@ function HermitCrab({ c, pose, slot, delay }: BodyProps) {
       <path d={HERMIT_SHELL} {...fillOf(c.body)} />
       <Grain d={HERMIT_SHELL} />
       <Seam d="M100 74C122 66 150 64 170 72" />
-      <Shine x={134} y={112} rx={70} ry={52} />
       <Slot x={134} y={114}>
         {slot}
       </Slot>
@@ -230,7 +227,6 @@ function HermitCrab({ c, pose, slot, delay }: BodyProps) {
         d="M22 156C22 134 36 124 52 124C70 124 84 136 82 156C80 174 66 180 52 180C36 180 22 172 22 156Z"
         {...fillOf(c.accent)}
       />
-      <Shine x={52} y={152} rx={30} ry={28} opacity={0.35} />
       <Eyes
         left={[34, 92]}
         right={[70, 90]}
@@ -421,7 +417,6 @@ function Snail({ c, pose, slot, delay }: BodyProps) {
       <path d={SNAIL_FOOT} {...fillOf(c.accent)} />
       <Grain d={SNAIL_FOOT} />
       <Seam d="M24 179C60 175 120 175 150 176" />
-      <Shine x={188} y={128} rx={26} ry={28} opacity={0.3} />
       <Cheeks left={[176, 140]} right={[208, 138]} color={c.cheek} rx={5.5} />
       <Smile x={193} y={142} w={13} open={cheer} />
       {/* The spiral shell on its back. */}
@@ -436,7 +431,6 @@ function Snail({ c, pose, slot, delay }: BodyProps) {
         strokeLinecap="round"
         opacity={0.7}
       />
-      <Shine x={98} y={110} rx={80} ry={64} />
       <Slot x={98} y={110}>
         {slot}
       </Slot>
@@ -514,7 +508,6 @@ function Starfish({ c, pose, slot, delay }: BodyProps) {
       <path d={STAR_BODY} {...fillOf(c.body)} />
       <Grain d={STAR_BODY} />
       <Seam d="M110 68V36" />
-      <Shine x={STAR_C.x} y={STAR_C.y - 6} rx={70} ry={72} />
       {[
         [110, 22],
         [100, 36],
@@ -630,7 +623,6 @@ function Puffin({ c, pose, slot, delay }: BodyProps) {
       <path d={CHICK_BODY} {...fillOf(c.body)} />
       <Grain d={CHICK_BODY} />
       <Seam d="M58 168C88 182 132 182 162 168" />
-      <Shine x={110} y={108} rx={86} ry={76} />
       <Eyes left={[88, 68]} right={[132, 68]} r={11} edge={c.deep} look={[0, 0.2]} delay={delay} />
       <Cheeks left={[70, 86]} right={[150, 86]} color={c.cheek} rx={6.5} />
       {/* A tiny chick beak. */}
@@ -676,7 +668,6 @@ function Seahorse({ c, pose, slot, delay }: BodyProps) {
       {/* An upright S: the back, a round belly pushing forward, the neck curving up. */}
       <path d={SEAHORSE_BODY} {...fillOf(c.body)} />
       <Grain d={SEAHORSE_BODY} />
-      <Shine x={104} y={124} rx={78} ry={56} />
       {/* Ridges down the back. */}
       <path
         d="M60 76L52 70M42 96L33 92M33 120L24 119M36 146L27 150"
@@ -696,7 +687,6 @@ function Seahorse({ c, pose, slot, delay }: BodyProps) {
       <path d={SEAHORSE_HEAD} {...fillOf(c.body)} />
       <Grain d={SEAHORSE_HEAD} />
       <Seam d="M112 50C114 36 126 28 140 30" />
-      <Shine x={128} y={50} rx={30} ry={28} />
       <Eyes
         left={[122, 44]}
         right={[147, 45]}
@@ -766,7 +756,6 @@ function Whale({ c, pose, slot, delay }: BodyProps) {
         width={2.2}
         dash="6 4.5"
       />
-      <Shine x={112} y={118} rx={92} ry={62} />
       <Slot x={104} y={108}>
         {slot}
       </Slot>
@@ -807,7 +796,6 @@ function Clockfish({ c, pose, slot, delay }: BodyProps) {
       <rect x={139} y={38} width={14} height={14} rx={3} {...fillOf(c.accent, 2.5)} />
       <path d={CLOCKFISH_BODY} {...fillOf(c.body)} />
       <Grain d={CLOCKFISH_BODY} />
-      <Shine x={110} y={110} rx={88} ry={62} />
       <Slot x={96} y={112}>
         {slot}
       </Slot>
@@ -928,7 +916,6 @@ function Clam({ c, pose, slot, delay, variant }: BodyProps) {
         strokeLinecap="round"
         opacity={0.6}
       />
-      <Shine x={110} y={100} rx={86} ry={56} />
       <Slot x={110} y={100}>
         {slot}
       </Slot>

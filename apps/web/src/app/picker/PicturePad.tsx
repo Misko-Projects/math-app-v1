@@ -208,51 +208,75 @@ export function PicturePad({
   );
 }
 
-/** "Take one back": a curved arrow turning back (not the straight "go back" arrow). */
+const ROUND = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+/**
+ * "Take one back": a curved arrow turning back (not the straight "go back" arrow). Felt: a navy
+ * felt ribbon (9:1 on the cream button) with a cream running stitch along the curve; the head is
+ * plain so the arrow's direction stays sharp.
+ */
 function UndoIcon() {
   return (
     <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true" focusable="false">
       <path
         d="M14 20h17a9 9 0 0 1 0 18H22"
         fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke="var(--color-sea-dark)"
+        strokeWidth={6}
+        {...ROUND}
       />
       <path
         d="M20 12l-8 8 8 8"
         fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        stroke="var(--color-sea-dark)"
+        strokeWidth={6}
+        {...ROUND}
+      />
+      <path
+        d="M19 20h12a9 9 0 0 1 0 18h-5"
+        fill="none"
+        stroke="#fbf6ea"
+        strokeWidth={1.3}
+        strokeDasharray="2.4 2.2"
+        data-part="stitch"
+        {...ROUND}
       />
     </svg>
   );
 }
 
-/** A grown-up beside a child: the "ask a grown-up" picture. */
+/**
+ * A grown-up beside a child: the "ask a grown-up" picture. Felt figures: each piece over a
+ * same-hue edge (no ink outline), a running stitch on the clothes, never on the skin.
+ */
 function GrownUpIcon() {
+  const piece = (fill: string, edge: string) =>
+    ({ fill, stroke: edge, strokeWidth: 3, paintOrder: 'stroke', ...ROUND }) as const;
   return (
     <svg viewBox="0 0 64 64" className="size-14" aria-hidden="true" focusable="false">
-      <circle cx={24} cy={16} r={9} fill="#e8b48a" stroke="#264653" strokeWidth={3} />
+      <path d="M34 42l6-4" stroke="#a5704a" strokeWidth={3.5} {...ROUND} />
+      <circle cx={24} cy={16} r={9} {...piece('#e8b48a', '#b9805a')} />
+      <path d="M10 58c0-16 6-28 14-28s14 12 14 28Z" {...piece('#0f9287', '#0a6158')} />
       <path
-        d="M10 58c0-16 6-28 14-28s14 12 14 28Z"
-        fill="#2a9d8f"
-        stroke="#264653"
-        strokeWidth={3}
-        strokeLinejoin="round"
+        d="M14.5 55c0-12 4.5-20.5 9.5-20.5s9.5 8.5 9.5 20.5"
+        fill="none"
+        stroke="#fbf6ea"
+        strokeWidth={1.3}
+        strokeDasharray="2.6 2.3"
+        data-part="stitch"
+        {...ROUND}
       />
-      <circle cx={46} cy={32} r={7} fill="#cd8f60" stroke="#264653" strokeWidth={3} />
+      <circle cx={46} cy={32} r={7} {...piece('#cd8f60', '#9a6538')} />
+      <path d="M36 58c0-11 4-18 10-18s10 7 10 18Z" {...piece('#e5b84e', '#a07316')} />
       <path
-        d="M36 58c0-11 4-18 10-18s10 7 10 18Z"
-        fill="#e9c46a"
-        stroke="#264653"
-        strokeWidth={3}
-        strokeLinejoin="round"
+        d="M39.5 56c0-8 3-12.5 6.5-12.5s6.5 4.5 6.5 12.5"
+        fill="none"
+        stroke="#fbf6ea"
+        strokeWidth={1.3}
+        strokeDasharray="2.6 2.3"
+        data-part="stitch"
+        {...ROUND}
       />
-      <path d="M34 42l6-4" stroke="#264653" strokeWidth={3} strokeLinecap="round" />
     </svg>
   );
 }

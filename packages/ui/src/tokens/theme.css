@@ -17,8 +17,7 @@
   /*
    * Palette: Felt & Stitch (05 §11). The names are the island's (sea, sand, sunshine…); the values
    * are felt: denim, linen, cream, mustard, sage, terracotta, wood and a warm ink. "-deep" is the
-   * outline shade of a fill. Sprites and scenes keep the pre-felt values until they are redrawn
-   * (see "Legacy art palette" below).
+   * deeper shade of a colour. Every picture is felt (slice 9 removed the pre-felt palette).
    */
   --color-sea: #5b7aa6;
   --color-sea-deep: #3f5e8a;
@@ -275,45 +274,6 @@
 }
 
 /*
- * Legacy art palette. Scenes and characters were drawn for the pre-felt palette and are redrawn
- * in felt in later slices; until then their SVG roots keep these values, so the palette change
- * recolours controls and widgets, not pictures. Sprites (.ni-sprite) and coins (.ni-coin-art,
- * slice 4b) are felt and take the felt palette. Mirrored as LEGACY_ART_PALETTE in tokens.ts.
- */
-.ni-art {
-  --color-sea: #2a9d8f;
-  --color-sea-deep: #1f7a8c;
-  --color-sea-dark: #17606e;
-  --color-shallows: #8fd3c7;
-  --color-foam: #f3fbf8;
-  --color-sky: #bfe4ee;
-  --color-sky-light: #e6f5f6;
-  --color-horizon: #fbeed3;
-  --color-sand: #f4e3c3;
-  --color-sand-deep: #d9bb87;
-  --color-sand-shadow: #e7cfa2;
-  --color-paper: #fffaf0;
-  --color-coral: #e76f51;
-  --color-coral-deep: #b9503a;
-  --color-sun: #f4a261;
-  --color-sun-deep: #d9833f;
-  --color-sunshine: #e9c46a;
-  --color-sunshine-light: #f6d58a;
-  --color-sunshine-deep: #c9a245;
-  --color-leaf: #5c9e4f;
-  --color-leaf-deep: #3f7537;
-  --color-leaf-dark: #2f5a29;
-  --color-leaf-light: #7dbb6a;
-  --color-wood: #c98a55;
-  --color-wood-deep: #8f5a31;
-  --color-cloud: #ffffff;
-  --color-pebble: #ece6da;
-  --color-pebble-deep: #a99f8c;
-  --color-ink: #264653;
-  --color-ink-soft: #3d6170;
-}
-
-/*
  * Lighting (05 §3, §11): the island's day/sunset variant. Art components read the palette through
  * var(--color-*), so a scene marked data-lighting="sunset" warms the sky, sea, sand and grass by
  * remapping only those environment colours. Ink, pebble, paper and cloud keep their values, so
@@ -321,7 +281,7 @@
  * tokens.ts.
  */
 [data-lighting="sunset"],
-[data-lighting="sunset"] :is(.ni-art, .ni-sprite, .ni-coin-art) {
+[data-lighting="sunset"] :is(.ni-sprite, .ni-coin-art) {
   --color-sky: #f3b98f;
   --color-sky-light: #fbdcbc;
   --color-horizon: #f8cd9c;
@@ -340,14 +300,14 @@
 
 /*
  * The felt island (slice 5): the island scene and its buildings are drawn in felt, so their roots
- * (.ni-felt-scene, beside .ni-art) take the felt palette back, plus the scene's own felt pieces:
+ * (.ni-felt-scene) restate the felt palette, plus the scene's own felt pieces:
  * the soft blue sea of the approved home picture and its two scalloped wave bands, the darker
  * sand under-layer that edges the land, the grass piece and its soft edge (scenery edges are soft,
  * about 2:1 on sand, never brown: land, sea and grass are told apart by hue, layer and stitch), the
  * stone edge (3:1: stones are read) and the cream thread of the stitches. Mirrored as FELT_SCENE
  * in tokens.ts. Felt characters (.ni-felt-art: the islanders, slice 6) take the same palette.
  */
-.ni-art:is(.ni-felt-scene, .ni-felt-art) {
+:is(.ni-felt-scene, .ni-felt-art) {
   --color-sea: #5b7aa6;
   --color-sea-deep: #3f5e8a;
   --color-sea-dark: #2b4467;
@@ -392,8 +352,8 @@
 }
 
 /* The felt island at sunset: a warm sky and sand, a dusk-blue sea; ink, paper and pebble keep. */
-.ni-art:is(.ni-felt-scene, .ni-felt-art)[data-lighting="sunset"],
-[data-lighting="sunset"] .ni-art:is(.ni-felt-scene, .ni-felt-art) {
+:is(.ni-felt-scene, .ni-felt-art)[data-lighting="sunset"],
+[data-lighting="sunset"] :is(.ni-felt-scene, .ni-felt-art) {
   --color-sky: #f3b98f;
   --color-sky-light: #fbdcbc;
   --color-horizon: #f8cd9c;
