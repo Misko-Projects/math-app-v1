@@ -63,6 +63,17 @@ describe('base-ten-trade furniture in felt (slice 10)', () => {
     }
   });
 
+  it('draws the nest seagull in felt: only its eye and brow stay ink', () => {
+    const tsx = readFileSync(
+      fileURLToPath(new URL('./BaseTenTradeWidget.tsx', import.meta.url)),
+      'utf8',
+    );
+    const at = tsx.indexOf('<svg className="ni-btt__gull"');
+    const gull = tsx.slice(at, tsx.indexOf('</svg>', at));
+    expect(gull.match(/stroke=\{GULL_EDGE\}/g)).toHaveLength(4);
+    expect(gull.match(/var\(--color-ink\)/g)).toHaveLength(2);
+  });
+
   it('presses Split and Group in the guide demo with the felt squish, not a slide', () => {
     const hi = rule('.ni-btt__trade.ni-btt__hi');
     expect(hi).toContain('scale(0.96, 0.94)');
