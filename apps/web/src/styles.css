@@ -83,13 +83,3 @@
     transform: translateX(0);
   }
 }
-
-/* The sunset sinks slowly behind the sea at the end of a session (reduced motion: no movement). */
-@keyframes ni-sunset {
-  from {
-    transform: translateY(-40px);
-  }
-  to {
-    transform: translateY(0);
-  }
-}

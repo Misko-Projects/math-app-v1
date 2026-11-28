@@ -97,6 +97,7 @@ export {
 } from './island/roadPlan';
 export { Sea, type SeaProps } from './island/Sea';
 export { Cloud, Sky, type SkyProps } from './island/Sky';
+export { SunsetShore } from './island/SunsetShore';
 export {
   TerrainTile,
   type TerrainTileProps,
@@ -104,6 +105,7 @@ export {
   type TileKind,
 } from './island/TerrainTile';
 export { WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
+export { ShoreSky } from './island/WorkshopShore';
 export * from './materials';
 export {
   type ArtGroup,
