@@ -234,6 +234,9 @@ async function expectTruthfulRoad(root: HTMLElement, c: Config, at: number) {
   await waitForSettled(hopper);
   const road = root.querySelector('.ni-nlj__road');
   if (road) await waitForSettled(road);
+  // Felt (slice 9): no ground oval, no gloss, no ink outline on the hopper.
+  await expect(hopper.querySelectorAll('ellipse').length).toBe(0);
+  await expect(hopper.innerHTML).not.toMatch(/#fff"|var\(--color-ink\)/);
   const hb = hopper.getBoundingClientRect();
   const mid = hb.left + hb.width / 2;
   if (c.path === 'stones') {
