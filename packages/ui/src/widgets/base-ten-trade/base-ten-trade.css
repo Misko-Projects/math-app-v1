@@ -236,12 +236,24 @@
   box-shadow: none;
 }
 [data-tier="pictorial"] .ni-btt__piece--tens {
-  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 50%, transparent) 1.5px, transparent 1.5px);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-ink) 50%, transparent) 1.5px,
+    transparent 1.5px
+  );
 }
 [data-tier="pictorial"] .ni-btt__piece--hundreds {
   background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--color-ink) 40%, transparent) 1.5px, transparent 1.5px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--color-ink) 40%, transparent) 1.5px, transparent 1.5px);
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-ink) 40%, transparent) 1.5px,
+      transparent 1.5px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-ink) 40%, transparent) 1.5px,
+      transparent 1.5px
+    );
 }
 /* A rod lying down in the nest: its unit lines run across. */
 .ni-btt__piece--tens[data-lying="true"] {
@@ -252,7 +264,11 @@
     var(--felt-grain-size);
 }
 [data-tier="pictorial"] .ni-btt__piece--tens[data-lying="true"] {
-  background-image: linear-gradient(to right, color-mix(in srgb, var(--color-ink) 50%, transparent) 1.5px, transparent 1.5px);
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--color-ink) 50%, transparent) 1.5px,
+    transparent 1.5px
+  );
 }
 /* Still on its way (an animation ghost draws it meanwhile). */
 .ni-btt__piece[data-arriving="true"] {

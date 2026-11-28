@@ -13,8 +13,9 @@ describe('pattern-extend furniture in felt (slice 10)', () => {
   });
 
   it('keeps ink only on the marks of a state, never on a tile, a blank or a table cell', () => {
-    const inkEdges = [...css.matchAll(/\n([^\n{}]+) \{[^}]*(?:border|outline)[^;]*var\(--color-ink\)/g)]
-      .map((m) => m[1]?.trim());
+    const inkEdges = [
+      ...css.matchAll(/\n([^\n{}]+) \{[^}]*(?:border|outline)[^;]*var\(--color-ink\)/g),
+    ].map((m) => m[1]?.trim());
     expect(inkEdges).toEqual([
       // The core the child marked: the app's picked ink, with the band under it.
       '.ni-pattern__cell[data-core]',
@@ -26,7 +27,9 @@ describe('pattern-extend furniture in felt (slice 10)', () => {
   it('draws the tiles to pick as the felt choice tile and the blanks as the entry box', () => {
     expect(css).toMatch(/\.ni-pattern__unit \{[^}]*border-color: var\(--color-sea-dark\)/);
     expect(css).toMatch(/\.ni-pattern__unit::before \{[^}]*dashed/);
-    expect(css).toMatch(/\.ni-pattern__blank:not\(\[data-empty\]\) \{[^}]*var\(--color-sea-dark\)[^}]*inset/);
+    expect(css).toMatch(
+      /\.ni-pattern__blank:not\(\[data-empty\]\) \{[^}]*var\(--color-sea-dark\)[^}]*inset/,
+    );
     expect(css).toMatch(/\.ni-pattern__blank\[data-state="active"\] \{[^}]*border-style: solid/);
     expect(css).toMatch(/\.ni-pattern__blank \{[^}]*3px dashed var\(--color-ink-soft\)/);
     expect(contrastRatio(PALETTE['ink-soft'], PALETTE['sky-light'])).toBeGreaterThanOrEqual(3);
@@ -34,8 +37,13 @@ describe('pattern-extend furniture in felt (slice 10)', () => {
   });
 
   it('draws the machine picture in felt with same-hue edges; only its arrow stays ink', () => {
-    const art = tsx.slice(tsx.indexOf('function MachineArt'), tsx.indexOf('</svg>', tsx.indexOf('function MachineArt')));
+    const art = tsx.slice(
+      tsx.indexOf('function MachineArt'),
+      tsx.indexOf('</svg>', tsx.indexOf('function MachineArt')),
+    );
     expect(art.match(/var\(--color-ink\)/g)).toHaveLength(1);
-    expect(art).toMatch(/d="M32 86v30M23 107l9 10 9-10"\s+fill="none"\s+stroke="var\(--color-ink\)"/);
+    expect(art).toMatch(
+      /d="M32 86v30M23 107l9 10 9-10"\s+fill="none"\s+stroke="var\(--color-ink\)"/,
+    );
   });
 });

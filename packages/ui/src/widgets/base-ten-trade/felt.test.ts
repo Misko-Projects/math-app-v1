@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio, PALETTE } from '../../tokens/tokens';
 
 const FELT_EDGE = '#9f7c55'; // color-mix(wood-deep 65%, sand-deep), as theme.css --felt-edge
-const css = readFileSync(fileURLToPath(new URL('./base-ten-trade.css', import.meta.url)), 'utf8')
-  .replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readFileSync(
+  fileURLToPath(new URL('./base-ten-trade.css', import.meta.url)),
+  'utf8',
+).replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The declarations of the first rule whose selector is exactly `sel`. */
 function rule(sel: string): string {
@@ -20,8 +22,9 @@ describe('base-ten-trade furniture in felt (slice 10)', () => {
   });
 
   it('draws no furniture edge in ink: only the picked ring and the pictorial pieces stay ink', () => {
-    const inkEdges = [...css.matchAll(/\n([^\n{}]+) \{[^}]*(?:border|outline)[^;]*var\(--color-ink\)/g)]
-      .map((m) => m[1]?.trim());
+    const inkEdges = [
+      ...css.matchAll(/\n([^\n{}]+) \{[^}]*(?:border|outline)[^;]*var\(--color-ink\)/g),
+    ].map((m) => m[1]?.trim());
     expect(inkEdges).toEqual([
       // A pictorial base-ten piece is a maths mark: its outline is its shape.
       '[data-tier="pictorial"] .ni-btt__piece',
@@ -33,7 +36,8 @@ describe('base-ten-trade furniture in felt (slice 10)', () => {
   it('gives every focus ring the app ring (4 px sea-deep) and no box a third ring', () => {
     for (const m of css.matchAll(/:focus-visible[^{]*\{([^}]*)\}/g)) {
       const body = m[1] ?? '';
-      if (body.includes('outline:')) expect(body).toContain('outline: 4px solid var(--color-sea-deep)');
+      if (body.includes('outline:'))
+        expect(body).toContain('outline: 4px solid var(--color-sea-deep)');
     }
     // The box being typed into shows the entry box's writing line, never a halo ring.
     const active = rule('.ni-btt__box[data-state="active"]');
