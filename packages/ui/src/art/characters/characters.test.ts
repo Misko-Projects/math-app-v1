@@ -352,8 +352,11 @@ describe('felt islanders (slice 6)', () => {
       size: 112,
     });
     expect(dark).toContain('data-patch="cream"');
+    // The blink's closed lids keep the patch too: it never flashes away (slice 9).
+    expect(dark).toContain('data-part="lid-patch"');
     const light = svg({ species: 'seal', palette: 'sun', number: 3, size: 112 });
     expect(light).not.toContain('data-patch="cream"');
+    expect(light).not.toContain('data-part="lid-patch"');
     for (const p of PEBBLING_PALETTES) {
       const body = PALETTE_FILLS[p].body;
       for (const l of ['day', 'sunset'] as const) {

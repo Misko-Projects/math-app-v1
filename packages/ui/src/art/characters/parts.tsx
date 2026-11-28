@@ -323,6 +323,7 @@ export function Blink({
   if (f.edge) return null;
   const style: CSSProperties | undefined =
     delay !== undefined ? { animationDelay: `${delay}s` } : undefined;
+  const patch = needsEyePatch(f.body);
   return (
     <g data-part="blink">
       <g className="motion-loop art-blink-open" style={style}>
@@ -330,7 +331,20 @@ export function Blink({
       </g>
       <g className="motion-loop art-blink-lid" style={style} data-part="lids">
         {eyes.map((e) => (
-          <Lid key={`${e.x},${e.y}`} x={e.x} y={e.y} r={e.r} color={lid} />
+          <g key={`${e.x},${e.y}`}>
+            {/* On a body the open eye sits in a cream patch (navy islanders), the closed one does
+                too: the patch never flashes away for the blink. */}
+            {patch ? (
+              <circle
+                cx={e.x}
+                cy={e.y}
+                r={beadR(e.r, true) * 1.4}
+                fill={paint('cloud')}
+                data-part="lid-patch"
+              />
+            ) : null}
+            <Lid x={e.x} y={e.y} r={e.r} color={lid} />
+          </g>
         ))}
       </g>
     </g>

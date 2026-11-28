@@ -30,7 +30,11 @@ export function Guide({
 }: GuideProps) {
   const def = guideById(guide);
   const { x, y, w, h } = def.box;
-  const classes = [bob ? 'ni-guide-bob' : '', className ?? ''].join(' ').trim();
+  // The guides are felt (slice 2) and draw in their own literal colours; the root takes the felt
+  // class like every other felt character (slice 9), which changes nothing on screen.
+  const classes = ['ni-felt-art', bob ? 'ni-guide-bob' : '', className ?? '']
+    .filter(Boolean)
+    .join(' ');
   return (
     <ArtSvg
       originX={x}
