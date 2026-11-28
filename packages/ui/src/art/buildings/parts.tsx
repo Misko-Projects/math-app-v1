@@ -1,6 +1,7 @@
 import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import { contrastRatio, litColor, type PaletteColor } from '../../tokens/tokens';
 import { Stitch } from '../core/felt';
+import { FeltPalm } from '../core/feltPalm';
 import { hashSeed, OUTLINE_OF, paint, STROKE, seededRandom } from '../core/paint';
 import type { BuildingStage } from '../core/types';
 import { filled, Highlight, outline } from './felt';
@@ -741,7 +742,7 @@ export function Tree({
   );
 }
 
-/** A palm tree (trunk base at x, y). */
+/** A palm tree (trunk base at x, y): the island's one felt palm (core/feltPalm). */
 export function Palm({
   x,
   y,
@@ -754,31 +755,9 @@ export function Palm({
   delay?: number;
 }) {
   const sway = loop('sway', { delay: -delay, origin: '50% 100%' });
-  const tx = x + 8;
-  const ty = y - h;
-  const fronds = [
-    `M${tx} ${ty}Q${tx - 16} ${ty - 12} ${tx - 30} ${ty + 4}Q${tx - 16} ${ty - 4} ${tx} ${ty}Z`,
-    `M${tx} ${ty}Q${tx + 16} ${ty - 14} ${tx + 30} ${ty + 2}Q${tx + 15} ${ty - 4} ${tx} ${ty}Z`,
-    `M${tx} ${ty}Q${tx - 6} ${ty - 18} ${tx - 20} ${ty - 22}Q${tx - 8} ${ty - 12} ${tx} ${ty}Z`,
-    `M${tx} ${ty}Q${tx + 8} ${ty - 18} ${tx + 22} ${ty - 20}Q${tx + 8} ${ty - 10} ${tx} ${ty}Z`,
-    `M${tx} ${ty}Q${tx - 4} ${ty + 4} ${tx - 18} ${ty + 16}Q${tx - 6} ${ty + 2} ${tx} ${ty}Z`,
-  ];
   return (
     <g data-part="palm" className={sway.className} style={sway.style}>
-      <path
-        d={`M${x - 4} ${y}Q${x - 2} ${y - h * 0.6} ${tx - 3} ${ty + 2}H${tx + 3}Q${x + 5} ${y - h * 0.6} ${x + 4} ${y}Z`}
-        {...filled('wood')}
-      />
-      <path
-        d={`M${x - 3} ${y - h * 0.25}h7M${x - 2} ${y - h * 0.5}h7M${x} ${y - h * 0.75}h7`}
-        {...line('wood-deep', 1.6)}
-        opacity={0.7}
-      />
-      {fronds.map((d) => (
-        <path key={d} d={d} {...filled('leaf', 2.4)} />
-      ))}
-      <circle cx={tx - 3} cy={ty + 4} r={3.5} {...filled('wood-deep', 1.5)} />
-      <circle cx={tx + 3} cy={ty + 5} r={3.5} {...filled('wood-deep', 1.5)} />
+      <FeltPalm x={x} y={y} h={h} />
     </g>
   );
 }

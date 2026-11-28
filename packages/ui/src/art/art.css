@@ -246,6 +246,10 @@
 .ni-decor-edge {
   stroke-width: calc(var(--felt-u, 1) * 1.25px);
 }
+/* The one felt palm's frond edge (core/feltPalm): leaf-deep, screen px, so it separates from grass. */
+.ni-palm-edge {
+  stroke-width: calc(var(--felt-u, 1) * 1.5px);
+}
 .ni-decor-fine {
   display: none;
 }

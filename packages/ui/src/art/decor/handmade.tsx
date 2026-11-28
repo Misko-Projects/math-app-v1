@@ -1,4 +1,5 @@
 import type { PaletteColor } from '../../tokens/tokens';
+import { FeltPalm } from '../core/feltPalm';
 import { paint } from '../core/paint';
 import { FeltPiece, filled, Seam } from './felt';
 import { type DecorDef, decor, G1, Glow, LightPool, Loop, MIN_LINE } from './kit';
@@ -12,26 +13,10 @@ import { type DecorDef, decor, G1, Glow, LightPool, Loop, MIN_LINE } from './kit
 
 const f = (n: number) => Number(n.toFixed(2));
 
-/** A frond: a pointed leaf from (cx, cy) at `angle` degrees, `len` long, drooping at the tip. */
-function frondPath(cx: number, cy: number, angle: number, len: number, w: number) {
-  const a = (angle * Math.PI) / 180;
-  const ux = Math.cos(a);
-  const uy = Math.sin(a);
-  const tip = { x: cx + ux * len, y: cy + uy * len + len * 0.22 };
-  const mid = { x: cx + ux * len * 0.5, y: cy + uy * len * 0.5 - len * 0.04 };
-  const nx = -uy;
-  const ny = ux;
-  const d = `M${f(cx)} ${f(cy)}Q${f(mid.x + nx * w)} ${f(mid.y + ny * w)} ${f(tip.x)} ${f(tip.y)}Q${f(mid.x - nx * w * 0.55)} ${f(mid.y - ny * w * 0.55)} ${f(cx)} ${f(cy)}Z`;
-  const vein = `M${f(cx + ux * 6)} ${f(cy + uy * 6)}Q${f(mid.x + nx * w * 0.2)} ${f(mid.y + ny * w * 0.2)} ${f(cx + (tip.x - cx) * 0.86)} ${f(cy + (tip.y - cy) * 0.86)}`;
-  return { d, vein };
-}
-
-const CROWN = { x: 4, y: -112 };
-const BACK_FRONDS = [-150, -112, -70, -30].map((a) => frondPath(CROWN.x, CROWN.y, a, 40, 9));
-const FRONT_FRONDS = [-176, -136, 8, 40, 150].map((a, i) =>
-  frondPath(CROWN.x, CROWN.y, a, i === 2 || i === 3 ? 46 : 44, 10),
-);
-
+/**
+ * The palm: the island's one felt palm (core/feltPalm, also the Welcome island's and the beach
+ * building's), its crown inside the plot's width and the viewBox's top.
+ */
 const palmTree = decor(
   [1, 1],
   -150,
@@ -40,23 +25,7 @@ const palmTree = decor(
   () => (
     <g>
       <Loop kind="sway" origin="50% 100%">
-        {BACK_FRONDS.map((p) => (
-          <path key={p.d} d={p.d} {...filled('leaf-deep')} />
-        ))}
-        <FeltPiece
-          d={`M-8 ${G1}Q-18 -70 0 -110L9 -108Q-4 -70 8 ${G1}Z`}
-          fill="wood"
-          seam={`M0 ${G1 - 4}Q-10 -70 4 -104`}
-          thread="wood-deep"
-        />
-        {FRONT_FRONDS.map((p, i) => (
-          <g key={p.d}>
-            <path d={p.d} {...filled('leaf')} />
-            {i === 2 || i === 0 ? <Seam d={p.vein} thread="leaf-light" /> : null}
-          </g>
-        ))}
-        <circle cx={-1} cy={-106} r={6} {...filled('wood-deep')} />
-        <circle cx={9} cy={-105} r={6} {...filled('wood-deep')} />
+        <FeltPalm x={-12.5} y={G1} h={88} seams="ni-decor-fine" />
       </Loop>
     </g>
   ),

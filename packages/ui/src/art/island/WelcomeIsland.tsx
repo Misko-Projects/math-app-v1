@@ -3,9 +3,8 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from '
 import { drawFelt, type FeltKind } from '../../widgets/kit/felt-sprites';
 import { PlacedBuilding } from '../buildings/BuildingArt';
 import { FeltGrainDefs, Stitch } from '../core/felt';
+import { FeltPalm } from '../core/feltPalm';
 import { paint } from '../core/paint';
-import { decorEdgeVars } from '../decor/felt';
-import { HANDMADE_DECOR } from '../decor/handmade';
 import { HALO_REACH, insideLoops, landLoops, plotBox, type TerrainKind } from './geometry';
 import { IslandLand, shallowsPath } from './IslandLand';
 import { CALM_MARGIN, Sea } from './Sea';
@@ -18,34 +17,36 @@ import { Sky } from './Sky';
  * with its sand rim, stitched shallows, grain and grass), a slice-5 felt hut, the felt palm, and
  * slice-3 felt shore sprites; the sun's rays, the far island, the pier and the rowboat are new felt
  * pieces. Its viewBox and framing are the old scene's (1600 × 1000, xMidYMax slice), so the cards
- * in front of it sit where they always did. Idle loops are `motion-loop`: reduced motion stops them.
+ * in front of it sit where they always did. The island is a long low strip along the bottom: the
+ * hut stands at its left end and the palm at its right, where they show beside the cards of all
+ * three screens at 960 × 600 and 1280 × 800, and the shore sprites sit on the sand below the cards.
+ * The sea stands still here (no drifting waves or glints: the picker's raster, slice 7); the palm's
+ * sway and the boat's bob are `motion-loop`, so reduced motion stops them.
  */
 
 const W = 1600;
 const H = 1000;
 const HORIZON = 540;
 
-/** The island's plots (grid coordinates): a small rounded island, grass inland. */
+/** The island's plots (grid coordinates): a long low island along the bottom, grass inland. */
 const ROWS: readonly [number, number, number][] = [
-  [0, 3, 6],
-  [1, 1, 8],
-  [2, 0, 8],
-  [3, 2, 7],
+  [0, 0, 14],
+  [1, 0, 12],
+  [2, 0, 11],
 ];
 const PLOTS: Plot[] = ROWS.flatMap(([y, a, b]) =>
   Array.from({ length: b - a + 1 }, (_, i) => [a + i, y] as Plot),
 );
-const GRASS = new Set(['3,1', '4,1', '5,1', '6,1', '2,2', '3,2', '4,2', '5,2', '6,2']);
+const GRASS = new Set(
+  [3, 4, 5, 6, 7, 8, 9, 10].map((x) => `${x},0`).concat([2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => `${x},1`)),
+);
 const TERRAIN = new Map<string, TerrainKind>(
   PLOTS.map((p) => [`${p[0]},${p[1]}`, GRASS.has(`${p[0]},${p[1]}`) ? 'grass' : 'sand']),
 );
 /** Where the island sits in the scene (the grid's own origin is the home's). */
-const ISLE = { x: 250, y: 366 };
+const ISLE = { x: -70, y: 540 };
 
 const HUT_SCALE = 1.6;
-const PALM = HANDMADE_DECOR['palm-tree'];
-const SAND_EDGES = decorEdgeVars('sand');
-const GRASS_EDGES = decorEdgeVars('grass');
 
 /** A point in island units at a plot's bottom-centre plus an offset. */
 function at(plot: Plot, dx = 0, dy = 0) {
@@ -53,15 +54,11 @@ function at(plot: Plot, dx = 0, dy = 0) {
   return { x: b.x + b.w / 2 + dx, y: b.y + b.h + dy };
 }
 
-function Palm({ plot, dx = 0, s = 1, ground }: { plot: Plot; dx?: number; s?: number; ground: 'sand' | 'grass' }) {
-  const p = at(plot, dx);
+/** The island's one felt palm, swaying (core/feltPalm). */
+function Palm({ x, y, h }: { x: number; y: number; h: number }) {
   return (
-    <g
-      transform={`translate(${p.x} ${p.y}) scale(${s})`}
-      style={ground === 'sand' ? SAND_EDGES : GRASS_EDGES}
-      data-part="palm"
-    >
-      {PALM.draw({ lit: false })}
+    <g data-part="palm" className="motion-loop art-loop" style={{ animation: 'var(--animate-sway)', transformOrigin: '50% 100%', transformBox: 'fill-box' }}>
+      <FeltPalm x={x} y={y} h={h} />
     </g>
   );
 }
@@ -115,47 +112,48 @@ function SunRays({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   );
 }
 
-/** A far island on the horizon: a low felt mound with a sand rim and two small palms. */
+/** A far island on the horizon, right of the cards: a low felt mound with two small palms. */
 function FarIsland() {
-  const rim = 'M70 552C110 512 200 492 290 500C340 506 380 526 396 552Z';
-  const top = 'M92 548C130 516 206 502 286 508C330 512 360 528 374 548Z';
+  const rim = 'M1290 552C1322 516 1394 500 1466 506C1506 510 1538 528 1552 552Z';
+  const top = 'M1308 548C1338 520 1398 508 1462 512C1496 516 1520 530 1532 548Z';
   return (
     <g data-part="far-island">
       <path d={rim} fill={paint('sand')} />
       <path d={top} fill="var(--felt-grass)" />
-      <Stitch d="M122 540C156 522 212 512 278 516" color="var(--felt-thread)" />
-      <g transform="translate(206 526) scale(0.5)" style={GRASS_EDGES}>
-        {PALM.draw({ lit: false })}
-      </g>
-      <g transform="translate(262 530) scale(0.38)" style={GRASS_EDGES}>
-        {PALM.draw({ lit: false })}
-      </g>
+      <Stitch d="M1332 541C1360 526 1404 518 1458 522" color="var(--felt-thread)" />
+      <FeltPalm x={1392} y={526} h={42} />
+      <FeltPalm x={1440} y={530} h={32} />
     </g>
   );
 }
 
-/** The pier: a felt deck of planks on posts, from the island's right shore out to sea. */
+/**
+ * The pier: one felt deck from the island's lower right shore out to sea, sewn into planks (a
+ * stitch along each edge and a short stitch between planks, as on the mockup), on felt posts.
+ */
 function Pier() {
-  const planks = Array.from({ length: 9 }, (_, i) => 1190 + i * 30);
+  const y0 = 866;
+  const y1 = 902;
+  const planks = Array.from({ length: 10 }, (_, i) => 1300 + i * 28);
   return (
     <g data-part="pier">
-      {[1214, 1290, 1366, 1440].map((x) => (
-        <rect key={x} x={x - 7} y={790} width={14} height={62} rx={6} fill={paint('wood-deep')} />
+      {[1330, 1420, 1510, 1590].map((x) => (
+        <rect key={x} x={x - 8} y={y1 - 8} width={16} height={56} rx={7} fill={paint('wood-deep')} />
       ))}
-      <path d="M1180 768H1462Q1470 768 1470 776V794Q1470 802 1462 802H1180Z" fill={paint('wood')} />
-      {planks.slice(1).map((x) => (
-        <Stitch key={x} d={`M${x} 772V798`} color="var(--felt-thread)" />
+      <path d={`M1270 ${y0}H1640V${y1}H1270Z`} fill={paint('wood')} />
+      <Stitch d={`M1276 ${y0 + 6}H1640M1276 ${y1 - 6}H1640`} color={paint('wood-deep')} />
+      {planks.map((x) => (
+        <Stitch key={x} d={`M${x} ${y0 + 12}V${y1 - 12}`} color={paint('wood-deep')} />
       ))}
     </g>
   );
 }
 
-/** A striped felt rowboat with its oars, tied at the end of the pier; it bobs. */
+/** A striped felt rowboat moored by the pier; it bobs. */
 function Rowboat() {
   return (
-    <g data-part="rowboat" transform="translate(1318 884)">
+    <g data-part="rowboat" transform="translate(1392 966)">
       <g className="motion-loop animate-bob">
-        <path d="M-40 -46L-18 -6M40 -46L18 -6" stroke={paint('wood-deep')} strokeWidth={7} strokeLinecap="round" />
         <path d="M-70 -24H70Q60 18 0 18Q-60 18 -70 -24Z" fill={paint('coral')} />
         <path d="M-66 -12H66Q63 -4 59 2H-59Q-63 -4 -66 -12Z" fill={paint('paper')} />
         <Stitch d="M-62 -19H62" color="var(--felt-thread)" />
@@ -200,7 +198,7 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
     observer.observe(svg);
     return () => observer.disconnect();
   }, [measure]);
-  const hut = at([4, 1]);
+  const hut = at([0, 0]);
   return (
     <svg
       ref={svgRef}
@@ -225,6 +223,7 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
         height={H - HORIZON}
         calm={{ ...shallows, ...ISLE }}
         maskCalm={false}
+        still
         grain={grain}
       />
       <FarIsland />
@@ -232,8 +231,7 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
       <Rowboat />
       <g data-layer="island" transform={`translate(${ISLE.x} ${ISLE.y})`}>
         <IslandLand plots={PLOTS} terrain={TERRAIN} grain={grain} />
-        <Palm plot={[1, 1]} dx={10} s={1.35} ground="sand" />
-        <Palm plot={[7, 2]} dx={-6} s={1.1} ground="sand" />
+        <Palm x={at([14, 0]).x - 2} y={at([14, 0]).y - 6} h={150} />
         {/* The hut at its appliqué tier (as on the build sheet), larger than on the map: its
             stitches keep the scene's thread width (`--felt-u` divided by the scale). */}
         <g
@@ -241,11 +239,12 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
           transform={`translate(${hut.x} ${hut.y}) scale(${HUT_SCALE}) translate(${-hut.x} ${-hut.y})`}
           style={{ ['--felt-u' as string]: u > 0 ? (u / HUT_SCALE).toFixed(3) : 1 / HUT_SCALE }}
         >
-          <PlacedBuilding id="driftwood-hut" plot={[4, 1]} stage={3} />
+          <PlacedBuilding id="driftwood-hut" plot={[0, 0]} stage={3} />
         </g>
-        <ShoreSprite kind="crab" x={at([2, 3]).x - 10} y={at([2, 3]).y - 8} s={1.45} grain={grain} />
-        <ShoreSprite kind="starfish" x={at([6, 3]).x} y={at([6, 3]).y - 14} s={1.15} grain={grain} rot={-12} />
-        <ShoreSprite kind="shell" x={at([1, 2]).x + 4} y={at([1, 2]).y - 4} s={1.05} grain={grain} />
+        {/* On the sand below the cards (their lower edge is y 875 at 960 × 600, 819 at 1280 × 800). */}
+        <ShoreSprite kind="crab" x={at([3, 2]).x} y={at([3, 2]).y - 6} s={1.2} grain={grain} />
+        <ShoreSprite kind="starfish" x={at([7, 2]).x} y={at([7, 2]).y - 8} s={1.05} grain={grain} rot={-12} />
+        <ShoreSprite kind="shell" x={at([10, 2]).x} y={at([10, 2]).y - 6} s={1} grain={grain} />
       </g>
     </svg>
   );
