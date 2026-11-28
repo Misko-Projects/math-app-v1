@@ -757,7 +757,7 @@ export function Palm({
   const sway = loop('sway', { delay: -delay, origin: '50% 100%' });
   return (
     <g data-part="palm" className={sway.className} style={sway.style}>
-      <FeltPalm x={x} y={y} h={h} />
+      <FeltPalm x={x} y={y} h={h} crown={1} />
     </g>
   );
 }

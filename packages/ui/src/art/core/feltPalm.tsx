@@ -28,18 +28,21 @@ export function FeltPalm({
   x,
   y,
   h,
+  crown,
   seams,
   grain,
 }: {
   x: number;
   y: number;
   h: number;
+  /** The crown's scale (1 = slice 5's building palm); default: in step with the height. */
+  crown?: number;
   /** The class of the seams' group (for example the decor's standalone-only class); none: no seams. */
   seams?: string;
   /** The grain pattern id laid on the crown in the seams' group (the appliqué tier). */
   grain?: string;
 }) {
-  const k = h / 56;
+  const k = crown ?? h / 56;
   const tx = x + 8 * k;
   const ty = y - h;
   const w = 4 * k;
