@@ -116,6 +116,19 @@ describe('felt appliqué edges (slice 5)', () => {
     }
   });
 
+  it('stitches every building, at every built level, on the standalone tier', () => {
+    const bare: string[] = [];
+    for (const id of BUILDING_IDS) {
+      for (const stage of [1, 2, 3] as const) {
+        const html = renderToStaticMarkup(
+          createElement(buildingDrawing[id], { stage, lit: false }),
+        );
+        if (!html.includes('ni-felt-stitch')) bare.push(`${id} ${stage}`);
+      }
+    }
+    expect(bare).toEqual([]);
+  });
+
   it('draws no ink outline, highlight or ground shadow on any building at any stage', () => {
     for (const id of BUILDING_IDS) {
       for (const stage of BUILDING_STAGES) {

@@ -31,7 +31,8 @@ import {
 import { IslandLand, shallowsPath } from './IslandLand';
 import { NextStoneHit, NumberedRoad, roadWidth } from './NumberedRoad';
 import { PlotMarker, type PlotMarkerProps } from './PlotMarker';
-import { nextHitRadius, planRoad, roadFootprint } from './roadPlan';
+import type { StoneExtent } from './RoadStone';
+import { nextHitRadius, planRoad, type RoadPlan, roadFootprint } from './roadPlan';
 import { CALM_MARGIN, Sea } from './Sea';
 import { Sky } from './Sky';
 
@@ -54,6 +55,31 @@ export const HORIZON_GAP = 16;
  * band of water behind it.
  */
 export const CAMERA_MAX_Y = GRID_TOP - HALO_REACH - HORIZON_Y - HORIZON_GAP;
+
+/**
+ * The road as the scene plans it for an island state: the same plan IslandScene draws, for
+ * anything laid over the map that must keep clear of the road's numerals (the built-by tags).
+ */
+export function islandRoadPlan(
+  island: Pick<IslandDef, 'rings' | 'road'>,
+  ringsUnlocked: number,
+  roadLength: number,
+  counting: number | null = null,
+): RoadPlan {
+  const land = new Set(landPlots(island, ringsUnlocked).map(plotKey));
+  return planRoad({
+    road: island.road,
+    roadLength,
+    counting,
+    onLand: (s: StonePlacement) => land.has(plotKey(s.plot)),
+    land,
+  });
+}
+
+/** Every box a road numeral occupies (numbered stones, signposts and their posts), island units. */
+export function roadMarkBoxes(plan: RoadPlan): StoneExtent[] {
+  return [...plan.numbered.map((s) => s.box), ...plan.signs.flatMap((s) => [s.box, s.post])];
+}
 
 /** The camera as the scene uses it: vertical pans past CAMERA_MAX_Y are held there. */
 export function clampCamera(camera: { x: number; y: number }): { x: number; y: number } {
@@ -121,12 +147,10 @@ export function IslandScene({
   const grain = `felt-grain-${uid}`;
   const plots = useMemo(() => landPlots(island, ringsUnlocked), [island, ringsUnlocked]);
   const terrain = useMemo(() => terrainOf(island, ringsUnlocked), [island, ringsUnlocked]);
-  const land = useMemo(() => new Set(plots.map(plotKey)), [plots]);
   const marked = useMemo(() => plotMarkers.flatMap((m) => markerPlots(m)), [plotMarkers]);
-  const onLand = useMemo(() => (s: StonePlacement) => land.has(plotKey(s.plot)), [land]);
   const plan = useMemo(
-    () => planRoad({ road: island.road, roadLength, counting, onLand, land }),
-    [island.road, roadLength, counting, onLand, land],
+    () => islandRoadPlan(island, ringsUnlocked, roadLength, counting),
+    [island, ringsUnlocked, roadLength, counting],
   );
   const blocked = useMemo(() => roadFootprint(plan), [plan]);
   // The road's strip and every stone and signpost on it: the grass's stitch keeps clear of them.
@@ -134,7 +158,7 @@ export function IslandScene({
     () => ({
       d: plan.trail.length > 1 && roadLength > 1 ? smoothPath(plan.trail) : '',
       width: roadWidth(plan.scale),
-      boxes: [...plan.numbered.map((s) => s.box), ...plan.signs.flatMap((s) => [s.box, s.post])],
+      boxes: roadMarkBoxes(plan),
     }),
     [plan, roadLength],
   );

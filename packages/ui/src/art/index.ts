@@ -54,7 +54,9 @@ export {
   clampCamera,
   IslandScene,
   type IslandSceneProps,
+  islandRoadPlan,
   PARALLAX,
+  roadMarkBoxes,
 } from './island/IslandScene';
 export { NumberedRoad, type NumberedRoadProps } from './island/NumberedRoad';
 export { PlotMarker, type PlotMarkerProps, type PlotMarkerState } from './island/PlotMarker';

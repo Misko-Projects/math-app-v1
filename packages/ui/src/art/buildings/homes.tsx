@@ -7,6 +7,7 @@ import {
   Dome,
   Door,
   type DrawProps,
+  EdgeStitch,
   Flag,
   Gable,
   Icon,
@@ -17,6 +18,7 @@ import {
   Site,
   Star,
   stroke,
+  threadFor,
   Wall,
   Window,
 } from './parts';
@@ -46,7 +48,7 @@ export function ShellCottage({ stage, lit }: DrawProps) {
       />
       {lv === 3 ? <Window x={16} y={-80} w={8} h={10} lit={lit} shape="arch" /> : null}
       <path d="M-33 -10C-39 -44 -16 -66 6 -64C28 -62 39 -42 33 -10Z" {...filled('pebble')} />
-      <path d="M-29 -30Q-4 -40 31 -27M-22 -50Q0 -60 24 -49" {...stroke('pebble-deep', 2.2)} />
+      <EdgeStitch d="M-29 -30Q-4 -40 31 -27M-22 -50Q0 -60 24 -49" color="pebble-deep" />
       <Highlight d="M-26 -34Q-24 -52 -8 -58Q-18 -48 -20 -34Z" />
       {lv >= 2 ? (
         <g>
@@ -129,6 +131,10 @@ export function BurrowHouse({ stage, lit }: DrawProps) {
         d={`M${-half} -8Q${-half - 2} -58 0 -60Q${half + 2} -58 ${half} -8Z`}
         {...filled('leaf')}
       />
+      <EdgeStitch
+        d={`M${-half + 6} -10Q${-half + 4} -52 0 -54Q${half - 4} -52 ${half - 6} -10`}
+        color={threadFor('leaf')}
+      />
       <path
         d={`M${-half + 8} -40Q${-half + 12} -54 -10 -56`}
         {...stroke('leaf-light', 4)}
@@ -192,6 +198,10 @@ export function ReefHouse({ stage, lit }: DrawProps) {
       <path
         d={`M-24 -10V${top + 18}Q-24 ${top} 0 ${top}Q24 ${top} 24 ${top + 18}V-10Z`}
         {...filled('coral')}
+      />
+      <EdgeStitch
+        d={`M-19 -12V${top + 19}Q-19 ${top + 5} 0 ${top + 5}Q19 ${top + 5} 19 ${top + 19}V-12`}
+        color={threadFor('coral')}
       />
       {polyps.map(([x, y]) => (
         <circle key={`${x}${y}`} cx={x} cy={y} r={2.2} fill={paint('coral-deep')} opacity={0.55} />

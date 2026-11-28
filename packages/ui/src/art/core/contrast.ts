@@ -46,13 +46,12 @@ export interface FeltIslandPair {
 }
 
 /**
- * The felt island's own pieces against what they sit on (slice 5): the 3:1 edges that replace ink
- * outlines, and the marks drawn on the felt grass and road. art.test.ts checks each by day and at
- * sunset.
+ * The felt island's marks a child reads against what they sit on (slice 5): the stone edges that
+ * replace ink outlines, and the marks drawn on the felt grass and road, each ≥ 3:1. art.test.ts
+ * checks each by day and at sunset. Scenery boundaries (land on sea, grass on sand) are not marks:
+ * they are FELT_SCENERY_EDGES, soft on purpose.
  */
 export const FELT_ISLAND_PAIRS: readonly FeltIslandPair[] = [
-  { use: 'Land under-layer edge on the sea', fg: 'felt-land-rim', bg: 'felt-sea', min: 3 },
-  { use: 'Grass edge on sand', fg: 'felt-grass-edge', bg: 'sand', min: 3 },
   { use: 'Stone edge on grass', fg: 'felt-stone-edge', bg: 'felt-grass', min: 3 },
   { use: 'Stone edge on sand', fg: 'felt-stone-edge', bg: 'sand', min: 3 },
   { use: 'Stone edge on the road strip', fg: 'felt-stone-edge', bg: 'felt-road', min: 3 },
@@ -60,6 +59,20 @@ export const FELT_ISLAND_PAIRS: readonly FeltIslandPair[] = [
   { use: 'Next / counting stone ring on the road strip', fg: 'ink', bg: 'felt-road', min: 3 },
   { use: 'Flag pole and sparkle outlines on grass', fg: 'ink', bg: 'felt-grass', min: 3 },
   { use: 'Plot marker outline on grass', fg: 'sea-dark', bg: 'felt-grass', min: 3 },
+];
+
+/**
+ * Scenery edges (Orchestrator's rule, felt-5 evidence round 1): the land's under-layer and the
+ * grass's edge are soft same-hue edges, about 1.5 to 2:1 against the piece they edge (never a dark
+ * outline). art.test.ts holds each in that band by day and at sunset.
+ */
+export const FELT_SCENERY_EDGES: readonly {
+  use: string;
+  fg: FeltIslandColor;
+  bg: FeltIslandColor;
+}[] = [
+  { use: 'Land under-layer around the sand', fg: 'felt-land-rim', bg: 'sand' },
+  { use: 'Grass edge on the sand', fg: 'felt-grass-edge', bg: 'sand' },
 ];
 
 /** A felt island colour's hex under a lighting. */

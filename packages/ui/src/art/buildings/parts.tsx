@@ -1,5 +1,5 @@
 import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
-import type { PaletteColor } from '../../tokens/tokens';
+import { contrastRatio, litColor, type PaletteColor } from '../../tokens/tokens';
 import { Stitch } from '../core/felt';
 import { hashSeed, OUTLINE_OF, paint, STROKE, seededRandom } from '../core/paint';
 import type { BuildingStage } from '../core/types';
@@ -25,6 +25,38 @@ export const BuildingGrain = createContext<string | null>(null);
 /** A thread stitch along a felt piece's edge, drawn only at the large tier. */
 export function EdgeStitch({ d, color = 'cloud' }: { d: string; color?: PaletteColor }) {
   return <Stitch d={d} color={paint(color)} className={`ni-felt-stitch ${FINE}`} />;
+}
+
+/**
+ * The thread that shows on a felt piece: cream where it reads on the felt, else a darker thread of
+ * the felt's own hue.
+ */
+export function threadFor(fill: PaletteColor): PaletteColor {
+  return contrastRatio(litColor('cloud'), litColor(fill)) >= 1.6 ? 'cloud' : OUTLINE_OF[fill];
+}
+
+/**
+ * A running stitch just inside a felt piece's edge: the piece's own outline, drawn a little
+ * smaller about (cx, cy). Large tier only.
+ */
+export function InsetStitch({
+  d,
+  cx,
+  cy,
+  fill,
+  k = 0.86,
+}: {
+  d: string;
+  cx: number;
+  cy: number;
+  fill: PaletteColor;
+  k?: number;
+}) {
+  return (
+    <g transform={`translate(${cx} ${cy}) scale(${k}) translate(${-cx} ${-cy})`}>
+      <EdgeStitch d={d} color={threadFor(fill)} />
+    </g>
+  );
 }
 
 /** What a building drawing receives: its stage, and whether the island is at sunset (lit). */
@@ -104,6 +136,12 @@ export function Wall({ x, y, w, h, fill = 'paper', rx = 3 }: WallProps) {
   return (
     <g>
       <rect x={x} y={y - h} width={w} height={h} rx={rx} {...filled(fill)} />
+      {w >= 16 && h >= 14 ? (
+        <EdgeStitch
+          d={`M${x + 4} ${y - 4}V${y - h + 4}H${x + w - 4}V${y - 4}`}
+          color={threadFor(fill)}
+        />
+      ) : null}
       {grain ? (
         <rect
           className={FINE}
@@ -683,6 +721,7 @@ export function Tree({
         {...filled('wood')}
       />
       <path d={blobPath(x, cy, r, r * 0.92, 7, delay)} {...filled(fill)} />
+      <EdgeStitch d={blobPath(x, cy, r * 0.8, r * 0.74, 7, delay)} color={threadFor(fill)} />
       <path
         d={`M${x - r * 0.55} ${cy - r * 0.1}Q${x - r * 0.45} ${cy - r * 0.62} ${x - r * 0.02} ${cy - r * 0.68}`}
         {...line('leaf-light', 4)}
@@ -861,6 +900,7 @@ export function Water({ x, y, w, h }: { x: number; y: number; w: number; h: numb
       <path d={rim} fill={paint('shallows')} />
       <path d={body} fill={paint('sea')} />
       <path d={deep} fill={paint('sea-deep')} opacity={0.35} />
+      <EdgeStitch d={pool(-5)} color="foam" />
       <path
         d={body}
         fill="none"
@@ -898,17 +938,10 @@ export function Deck({
   t?: number;
   fill?: PaletteColor;
 }) {
-  const seams: string[] = [];
-  for (let x = x1 + 12; x < x2 - 4; x += 12) seams.push(`M${x} ${y + 1.5}V${y + t - 1.5}`);
   return (
     <g data-part="deck">
       <rect x={x1} y={y} width={x2 - x1} height={t} rx={2} {...filled(fill)} />
-      <path className={FINE} d={seams.join('')} {...line(OUTLINE_OF[fill], 1.5)} opacity={0.6} />
-      <path
-        d={`M${x1 + 4} ${y + 2.5}H${x1 + (x2 - x1) * 0.4}`}
-        {...line('cloud', 2)}
-        opacity={0.4}
-      />
+      <EdgeStitch d={`M${x1 + 4} ${y + t / 2}H${x2 - 4}`} color={threadFor(fill)} />
     </g>
   );
 }

@@ -342,8 +342,10 @@
  * The felt island (slice 5): the island scene and its buildings are drawn in felt, so their roots
  * (.ni-felt-scene, beside .ni-art) take the felt palette back, plus the scene's own felt pieces:
  * the soft blue sea of the approved home picture and its two scalloped wave bands, the darker
- * sand under-layer that edges the land on that sea (3:1), the grass piece and its edge (3:1 on
- * sand) and the cream thread of the stitches. Mirrored as FELT_SCENE in tokens.ts.
+ * sand under-layer that edges the land, the grass piece and its soft edge (scenery edges are soft,
+ * about 2:1 on sand, never brown: land, sea and grass are told apart by hue, layer and stitch), the
+ * stone edge (3:1: stones are read) and the cream thread of the stitches. Mirrored as FELT_SCENE
+ * in tokens.ts.
  */
 .ni-art.ni-felt-scene {
   --color-sea: #5b7aa6;
@@ -381,9 +383,9 @@
   --felt-sea-band-deep: #7290b2;
   --felt-sky: #c3d3df;
   --felt-cloud-bank: #e9eff3;
-  --felt-land-rim: #76624d;
+  --felt-land-rim: #bfa27a;
   --felt-grass: #9fb391;
-  --felt-grass-edge: #6a8563;
+  --felt-grass-edge: #8fa782;
   --felt-road: #f6eedb;
   --felt-thread: #fbf6ea;
   --felt-stone-edge: #62574a;
@@ -404,8 +406,8 @@
   --felt-sky: #f3c39e;
   --felt-cloud-bank: #fbe3cc;
   --felt-grass: #a3ad86;
-  --felt-grass-edge: #6b7c56;
-  --felt-land-rim: #6f5d49;
+  --felt-grass-edge: #929f78;
+  --felt-land-rim: #cfa173;
   --felt-stone-edge: #5a4f42;
 }
 

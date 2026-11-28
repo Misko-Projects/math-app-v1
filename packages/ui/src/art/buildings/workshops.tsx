@@ -12,6 +12,7 @@ import {
   Dome,
   Door,
   type DrawProps,
+  EdgeStitch,
   FINE,
   Flag,
   Gable,
@@ -28,6 +29,7 @@ import {
   Star,
   stroke,
   Tree,
+  threadFor,
   Wall,
   Window,
 } from './parts';
@@ -290,10 +292,9 @@ export function BrickFactory({ stage, lit }: DrawProps) {
       ) : null}
       <Chimney x={42} y={yb - 40} w={14} h={lv === 1 ? 52 : 70} fill="coral" />
       <path d={`M-6 ${yb}C-6 ${yb - 74} 86 ${yb - 74} 86 ${yb}Z`} {...filled('coral')} />
-      <path
-        d={`M0 ${yb - 14}H80M4 ${yb - 28}H76M14 ${yb - 42}H66M28 ${yb - 52}H52M20 ${yb - 14}V${yb - 28}M60 ${yb - 14}V${yb - 28}M40 ${yb - 28}V${yb - 42}M30 ${yb}V${yb - 14}M50 ${yb}V${yb - 14}`}
-        {...stroke('coral-deep', 1.6)}
-        opacity={0.6}
+      <EdgeStitch
+        d={`M0 ${yb - 2}C0 ${yb - 64} 80 ${yb - 64} 80 ${yb - 2}`}
+        color={threadFor('coral')}
       />
       <Highlight d={`M6 ${yb - 18}Q8 ${yb - 46} 30 ${yb - 52}Q14 ${yb - 40} 12 ${yb - 18}Z`} />
       {/* The kiln mouth always glows warm; at sunset it casts a halo. */}

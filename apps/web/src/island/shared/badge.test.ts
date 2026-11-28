@@ -1,6 +1,6 @@
 import { ISLAND_LAYOUT } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
-import { badgeSize } from './family';
+import { badgeCorner, badgeSize } from './family';
 
 // Felt slice 5: a built-by badge on the map is a small corner tag, about 40 % of a plot's width,
 // so it never covers the building it tags; never larger than the Storehouse badge (36 px).
@@ -20,6 +20,20 @@ describe('the map badge size', () => {
       expect(size).toBeLessThanOrEqual(36);
       if (size > 12 && size < 36) expect(Math.abs(size - 0.4 * plot)).toBeLessThanOrEqual(0.5);
     }
+  });
+
+  it('stands in the front-left corner unless that would touch a road numeral', () => {
+    const foot = { x: 100, y: 100, w: 100, h: 70 };
+    const scale = 0.31;
+    const size = badgeSize(scale);
+    expect(badgeCorner(foot, size, 1, scale, [])).toBe('left');
+    // A signpost in the front-left corner (as the 1000 sign by the top-left building): the tag
+    // moves to the front-right, clear of it.
+    const sign = { left: 95, right: 150, top: 140, bottom: 175 };
+    expect(badgeCorner(foot, size, 1, scale, [sign])).toBe('right');
+    // A stone on the right too: it stays where it touches fewer numerals (the left).
+    const stone = { left: 160, right: 205, top: 150, bottom: 172 };
+    expect(badgeCorner(foot, size, 1, scale, [sign, stone])).toBe('left');
   });
 
   it('covers at most about a quarter of a one-plot building (the full island at 960 × 600)', () => {

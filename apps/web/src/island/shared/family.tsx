@@ -91,6 +91,47 @@ export function badgeSize(scale: number): number {
   return Math.round(Math.max(12, Math.min(BADGE, 0.4 * scale * ISLAND_LAYOUT.cellW)));
 }
 
+/** A box in island units (the road's numerals, a tag's place). */
+export interface IslandBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const touches = (a: IslandBox, b: IslandBox) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/**
+ * Which lower corner of a footprint a building's tag stands in: the front-left, unless the tag
+ * there (its stack of `count` badges, `size` px each at the map's `scale` px per unit) would touch
+ * a road numeral (a numbered stone or a signpost: a child reads them), then the front-right.
+ * The road's numerals are never covered when either corner is clear.
+ */
+export function badgeCorner(
+  foot: { x: number; y: number; w: number; h: number },
+  size: number,
+  count: number,
+  scale: number,
+  road: readonly IslandBox[],
+): 'left' | 'right' {
+  if (scale <= 0) return 'left';
+  const s = size / scale;
+  const inset = BADGE_INSET / scale;
+  const height = s + (count - 1) * s * STACK_RATIO;
+  const at = (left: number): IslandBox => ({
+    left,
+    right: left + s,
+    top: foot.y + foot.h - inset - height,
+    bottom: foot.y + foot.h - inset,
+  });
+  const left = at(foot.x + inset);
+  if (!road.some((r) => touches(left, r))) return 'left';
+  const right = at(foot.x + foot.w - inset - s);
+  const hits = (b: IslandBox) => road.filter((r) => touches(b, r)).length;
+  return hits(right) < hits(left) ? 'right' : 'left';
+}
+
 const TOLD_KEY = 'ni.island.displaced.told';
 
 const told = (): string[] => JSON.parse(localStorage.getItem(TOLD_KEY) ?? '[]');
@@ -176,6 +217,7 @@ export function BuildingBadges({
   gameData,
   island,
   buildings,
+  road = [],
 }: {
   /** The scene's mapping; null before the map is laid out (nothing is shown until then). */
   map: SceneMap | null;
@@ -183,6 +225,8 @@ export function BuildingBadges({
   gameData: Pick<GameData, 'buildings'>;
   island: Pick<IslandState, 'projects'>;
   buildings: readonly StandingBuilding[];
+  /** The road's numerals as the scene draws them (island units): a tag keeps clear of them. */
+  road?: readonly IslandBox[];
 }) {
   return (
     <div
@@ -198,13 +242,15 @@ export function BuildingBadges({
           gameData.buildings.find((d) => d.id === b.buildingId)?.footprint,
         );
         const size = badgeSize(map?.scale ?? 0);
+        const corner = badgeCorner(box, size, who.length, map?.scale ?? 0, road);
         return (
           <span
             key={b.instanceId}
             className="absolute"
-            // A small tag in the front-left corner of the footprint, the same place on every
-            // building, so the building stays seen (felt slice 5).
-            style={map?.point(box.x, box.y + box.h)}
+            // A small tag in a lower corner of the footprint: the front-left on every building,
+            // the front-right where the left would touch a road numeral (felt slice 5).
+            style={map?.point(corner === 'left' ? box.x : box.x + box.w, box.y + box.h)}
+            data-corner={corner}
             role="img"
             aria-label={names(who)}
             data-built-by={b.instanceId}
@@ -216,7 +262,7 @@ export function BuildingBadges({
                 key={m.profile.id}
                 className="absolute"
                 style={{
-                  left: BADGE_INSET,
+                  left: corner === 'left' ? BADGE_INSET : -size - BADGE_INSET,
                   top: -size - BADGE_INSET - i * size * STACK_RATIO,
                   zIndex: i,
                 }}

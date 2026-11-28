@@ -107,8 +107,18 @@ export function IslandLand({
     <g data-layer="land">
       {/* The shallows: a cream running stitch on the sea, no fill (the land holds its edge). */}
       <Stitch data-part="halo" d={paths.halo} />
-      {/* The under-layer: a darker sand piece (3:1 on the sea) a little larger than the land and
-          dropped a little, so it shows as a thin even edge, a touch deeper at the front. */}
+      {/* The lift: the land's shape in the sea's deep band, dropped a little and soft, so the
+          felt land sits on the sea (no filter). */}
+      <path
+        data-part="land-lift"
+        d={paths.land}
+        transform={`translate(0 ${RIM_DROP + 6})`}
+        fill={feltPaint('sea-band-deep')}
+        opacity={0.35}
+      />
+      {/* The under-layer: a darker sand piece (a soft scenery edge, not an outline) a little larger
+          than the land and dropped a little, so it shows as a thin even edge, a touch deeper at
+          the front. */}
       <path
         data-part="land-rim"
         d={paths.land}
