@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { filled, paint } from '../core/paint';
-import { Highlight } from '../core/Shading';
+import { paint } from '../core/paint';
+import { filled, Highlight } from './felt';
 import {
   Awning,
-  Barrel,
-  Bunting,
   Bush,
   Chimney,
   Cone,
@@ -14,11 +12,11 @@ import {
   Dome,
   Door,
   type DrawProps,
+  EdgeStitch,
+  FINE,
   Flag,
-  Flowers,
   Gable,
   Glow,
-  Ground,
   Icon,
   Lantern,
   levelOf,
@@ -27,11 +25,11 @@ import {
   Railing,
   ShedRoof,
   Site,
-  Smoke,
   Sparkle,
   Star,
   stroke,
   Tree,
+  threadFor,
   Wall,
   Window,
 } from './parts';
@@ -60,7 +58,7 @@ function StonePile({ x, y, rows = 3 }: { x: number; y: number; rows?: number }) 
 
 function Cone3({ x, y }: { x: number; y: number }) {
   return (
-    <g data-part="cone">
+    <g data-part="cone" className={FINE}>
       <rect x={x - 9} y={y - 3} width={18} height={4} rx={1.5} {...filled('coral-deep', 1.8)} />
       <path
         d={`M${x - 6} ${y - 3}L${x - 1.5} ${y - 22}H${x + 1.5}L${x + 6} ${y - 3}Z`}
@@ -77,7 +75,6 @@ export function RoadCrew({ stage, lit }: DrawProps) {
   if (lv === 0) return <Site w={52} h={32} cx={-14} foot={[2, 1]} icon={<Icon kind="stone" />} />;
   return (
     <g>
-      <Ground w={lv === 1 ? 170 : 196} y={-6} ry={9} />
       {lv === 3 ? (
         <g data-part="crane">
           <path d="M58 -12L64 -150M82 -12L68 -150" {...stroke('wood-deep', 6)} />
@@ -115,7 +112,11 @@ export function RoadCrew({ stage, lit }: DrawProps) {
       <path d="M-34 -40l6 3l-2 4l-6 -3Z" {...filled('pebble', 1.8)} />
       {lv === 1 ? <StonePile x={2} y={-10} rows={2} /> : null}
       {/* Wheelbarrow of stones. */}
-      <g data-part="wheelbarrow" transform={lv >= 2 ? 'translate(8 4)' : undefined}>
+      <g
+        data-part="wheelbarrow"
+        className={FINE}
+        transform={lv >= 2 ? 'translate(8 4)' : undefined}
+      >
         <path d="M14 -24H42L36 -12H18Z" {...filled('sea')} />
         <ellipse cx={22} cy={-26} rx={5} ry={3.5} {...filled('pebble', 1.8)} />
         <ellipse cx={32} cy={-27} rx={5} ry={3.5} {...filled('pebble', 1.8)} />
@@ -126,7 +127,6 @@ export function RoadCrew({ stage, lit }: DrawProps) {
       <Cone3 x={88} y={-4} />
       {lv === 3 ? (
         <g>
-          <Bunting x1={-30} y1={-62} x2={60} y2={-68} sag={5} n={8} />
           <Lantern x={-30} y={-48} hang={8} lit={lit} s={0.8} />
         </g>
       ) : null}
@@ -168,7 +168,6 @@ export function LanternGrove({ stage, lit }: DrawProps) {
     );
   return (
     <g>
-      <Ground w={190} y={-14} ry={14} />
       {lv >= 2 ? (
         <Tree x={0} y={-60} r={lv === 3 ? 44 : 32} trunk={lv === 3 ? 34 : 30} delay={1.4}>
           {lanterns(
@@ -244,13 +243,6 @@ export function LanternGrove({ stage, lit }: DrawProps) {
           <Post x={-86} y={-8} h={34} w={4} />
           <path d="M-86 -42h8" {...stroke('wood-deep', 2.5)} />
           <Lantern x={-78} y={-32} hang={8} lit={lit} delay={2} />
-          <Flowers x={36} y={-8} n={4} gap={8} />
-        </g>
-      ) : null}
-      {lv === 3 ? (
-        <g>
-          <Bunting x1={-84} y1={-92} x2={-30} y2={-136} sag={4} n={5} />
-          <Bunting x1={30} y1={-136} x2={84} y2={-94} sag={4} n={5} />
         </g>
       ) : null}
     </g>
@@ -280,7 +272,6 @@ export function BrickFactory({ stage, lit }: DrawProps) {
   const rods = lv === 1 ? [-44, -26] : lv === 2 ? [-80, -62, -44, -26] : [-84, -66, -48];
   return (
     <g>
-      <Ground w={196} y={-14} ry={14} />
       {lv >= 2 ? (
         <g>
           <Wall x={-96} y={yb} w={64} h={lv === 3 ? 74 : 44} fill="sand" texture="siding" />
@@ -301,10 +292,9 @@ export function BrickFactory({ stage, lit }: DrawProps) {
       ) : null}
       <Chimney x={42} y={yb - 40} w={14} h={lv === 1 ? 52 : 70} fill="coral" />
       <path d={`M-6 ${yb}C-6 ${yb - 74} 86 ${yb - 74} 86 ${yb}Z`} {...filled('coral')} />
-      <path
-        d={`M0 ${yb - 14}H80M4 ${yb - 28}H76M14 ${yb - 42}H66M28 ${yb - 52}H52M20 ${yb - 14}V${yb - 28}M60 ${yb - 14}V${yb - 28}M40 ${yb - 28}V${yb - 42}M30 ${yb}V${yb - 14}M50 ${yb}V${yb - 14}`}
-        {...stroke('coral-deep', 1.6)}
-        opacity={0.6}
+      <EdgeStitch
+        d={`M0 ${yb - 2}C0 ${yb - 64} 80 ${yb - 64} 80 ${yb - 2}`}
+        color={threadFor('coral')}
       />
       <Highlight d={`M6 ${yb - 18}Q8 ${yb - 46} 30 ${yb - 52}Q14 ${yb - 40} 12 ${yb - 18}Z`} />
       {/* The kiln mouth always glows warm; at sunset it casts a halo. */}
@@ -339,13 +329,10 @@ export function BrickFactory({ stage, lit }: DrawProps) {
             opacity={0.7}
           />
           <rect x={-16} y={-12} width={48} height={4} rx={1} {...filled('wood', 1.8)} />
-          <Bunting x1={-96} y1={yb - 74} x2={42} y2={yb - 108} sag={5} n={8} />
         </g>
       ) : null}
       <rect x={60} y={-22} width={30} height={5} rx={2} {...filled('wood', 2)} />
       <rect x={63} y={-28} width={24} height={6} rx={1.5} {...filled('coral', 1.8)} />
-      {lv === 3 ? <Smoke x={70} y={yb - 116} delay={1.2} /> : null}
-      <Smoke x={49} y={yb - (lv === 1 ? 102 : 120)} />
     </g>
   );
 }
@@ -431,7 +418,6 @@ export function GardenTerraces({ stage, lit }: DrawProps) {
   );
   return (
     <g>
-      <Ground w={196} y={-6} ry={12} />
       {lv >= 2 ? <Terrace x1={-72} x2={lv === 3 ? 16 : 30} y={-74} crop="tomato" n={5} /> : null}
       {lv === 3 ? shed(-68, -92) : null}
       {lv === 3 ? (
@@ -474,7 +460,6 @@ export function GardenTerraces({ stage, lit }: DrawProps) {
       )}
       <Terrace x1={-96} x2={96} y={-8} crop="sprout" n={10} />
       {lv >= 2 ? <Flag x={78} y={-58} h={30} fill="sunshine" /> : null}
-      {lv === 3 ? <Bunting x1={-32} y1={-112} x2={56} y2={-108} sag={4} n={6} /> : null}
     </g>
   );
 }
@@ -486,7 +471,6 @@ export function Bakery({ stage, lit }: DrawProps) {
   const eave = lv === 3 ? -82 : -54;
   return (
     <g>
-      <Ground w={lv === 1 ? 160 : 196} y={-6} ry={9} />
       {lv >= 2 ? (
         <g data-part="oven">
           <Chimney x={70} y={-42} w={10} h={16} fill="coral" />
@@ -513,8 +497,6 @@ export function Bakery({ stage, lit }: DrawProps) {
           <Window x={2} y={-68} w={13} lit={lit} />
           <rect x={-42} y={-60} width={16} height={5} rx={2} {...filled('wood', 1.8)} />
           <rect x={-6} y={-60} width={16} height={5} rx={2} {...filled('wood', 1.8)} />
-          <Flowers x={-40} y={-60} n={2} gap={6} />
-          <Flowers x={-4} y={-60} n={2} gap={6} />
         </g>
       ) : null}
       <Chimney x={-4} y={eave - 12} w={12} h={18} fill="pebble" />
@@ -568,9 +550,6 @@ export function Bakery({ stage, lit }: DrawProps) {
           <path d="M-82 -27l3 -2M-76 -29l3 -1" {...stroke('sunshine-deep', 1.4)} />
         </g>
       ) : null}
-      {lv === 3 ? <Bunting x1={-62} y1={-50} x2={30} y2={-50} sag={4} n={8} /> : null}
-      <Smoke x={2} y={eave - 36} />
-      {lv >= 2 ? <Smoke x={75} y={-64} delay={2} /> : null}
     </g>
   );
 }
@@ -641,7 +620,6 @@ export function Market({ stage, lit }: DrawProps) {
   if (lv === 0) return <Site w={60} h={30} icon={<Icon kind="coin" />} foot={[2, 1]} />;
   return (
     <g>
-      <Ground w={lv === 1 ? 150 : 196} y={-6} ry={9} />
       {lv === 3 ? (
         <g data-part="hall">
           <Wall x={-72} y={-30} w={144} h={44} fill="sand" texture="siding" />
@@ -665,7 +643,6 @@ export function Market({ stage, lit }: DrawProps) {
           />
           <Crate x={-94} y={-8} s={14} />
           <Crate x={-80} y={-8} s={14} />
-          <Barrel x={42} y={-8} h={16} />
           <CoinSign x={74} y={-6} h={52} />
         </g>
       ) : (
@@ -685,10 +662,7 @@ export function Market({ stage, lit }: DrawProps) {
             goods={['leaf-light', 'sun', 'coral', 'sunshine', 'leaf-light']}
           />
           <CoinSign x={0} y={-6} h={50} />
-          <Bunting x1={-84} y1={-60} x2={-24} y2={-60} sag={4} n={5} />
-          <Bunting x1={24} y1={-60} x2={84} y2={-60} sag={4} n={5} />
           <Crate x={-12} y={-6} s={11} />
-          <Barrel x={14} y={-6} h={13} />
         </g>
       )}
       {lv === 3 ? (
@@ -710,7 +684,6 @@ export function BuildersYard({ stage, lit }: DrawProps) {
   const wallH = lv === 3 ? 76 : 46;
   return (
     <g>
-      <Ground w={196} y={-12} ry={13} />
       {lv >= 2 ? (
         <g data-part="gantry">
           <path d="M50 -10L60 -110M96 -10L86 -110M56 -108H90" {...stroke('wood-deep', 6)} />
@@ -767,7 +740,7 @@ export function BuildersYard({ stage, lit }: DrawProps) {
         {...stroke('wood-deep', 2.5)}
       />
       <rect x={-88} y={-30} width={56} height={6} rx={1.5} {...filled('wood', 2)} />
-      <g data-part="ruler">
+      <g data-part="ruler" className={FINE}>
         <rect x={-36} y={-12} width={70} height={9} rx={1.5} {...filled('sunshine', 2.2)} />
         <path
           d="M-29 -12v4M-22 -12v3M-15 -12v4M-8 -12v3M-1 -12v5M6 -12v3M13 -12v4M20 -12v3M27 -12v4"
@@ -797,14 +770,14 @@ export function BuildersYard({ stage, lit }: DrawProps) {
           />
         </g>
       ) : null}
-      {lv === 3 ? (
-        <Bunting x1={-74} y1={yb - wallH + 2} x2={44} y2={yb - wallH + 2} sag={5} n={9} />
-      ) : null}
     </g>
   );
 }
 
-/** A two-pan balance, level (W11: = means "the same as"). */
+/**
+ * A two-pan balance, level (W11: = means "the same as"). A picture a child reads: both loads and
+ * both pans' supports are drawn at every tier (none of it is fine detail).
+ */
 function Balance({ x, y, h }: { x: number; y: number; h: number }) {
   const top = y - h;
   return (
@@ -821,7 +794,7 @@ function Balance({ x, y, h }: { x: number; y: number; h: number }) {
         <g key={dx}>
           <path
             d={`M${x + dx} ${top}L${x + dx - 13} ${top + 30}M${x + dx} ${top}L${x + dx + 13} ${top + 30}`}
-            {...stroke('ink-soft', 1.6)}
+            {...stroke('ink-soft', 2.5)}
           />
           <path
             d={`M${x + dx - 17} ${top + 30}H${x + dx + 17}Q${x + dx + 14} ${top + 38} ${x + dx} ${top + 38}Q${x + dx - 14} ${top + 38} ${x + dx - 17} ${top + 30}Z`}
@@ -829,7 +802,7 @@ function Balance({ x, y, h }: { x: number; y: number; h: number }) {
           />
         </g>
       ))}
-      <Crate x={x - 51} y={top + 30} s={14} />
+      <Crate x={x - 51} y={top + 30} s={14} counted />
       <path d={`M${x + 33} ${top + 30}q0 -10 6 -10q6 0 5 10Z`} {...filled('sand-deep', 2)} />
       <path d={`M${x + 43} ${top + 30}q0 -10 6 -10q6 0 5 10Z`} {...filled('sand-deep', 2)} />
     </g>
@@ -846,7 +819,6 @@ export function WeighStation({ stage, lit }: DrawProps) {
   const deck = lv === 1 ? -66 : lv === 2 ? -104 : -136;
   return (
     <g>
-      <Ground w={196} y={-6} ry={9} />
       {/* The lookout. */}
       <g data-part="lookout">
         <path d={`M40 -10L48 ${deck}M86 -10L78 ${deck}`} {...stroke('wood-deep', 6.5)} />
@@ -948,7 +920,7 @@ function Drum({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
 function Note({ x, y, delay = 0 }: { x: number; y: number; delay?: number }) {
   const l = loop('pulse-soft', { delay: -delay });
   return (
-    <g data-part="note" className={l.className} style={l.style}>
+    <g data-part="note" className={`${l.className} ${FINE}`} style={l.style}>
       <path
         d={`M${x + 3} ${y}V${y - 13}Q${x + 8} ${y - 11} ${x + 10} ${y - 6}`}
         {...stroke('ink', 2.2)}
@@ -983,7 +955,6 @@ export function RhythmOrchard({ stage, lit }: DrawProps) {
     );
   return (
     <g>
-      <Ground w={196} y={-12} ry={13} />
       {lv >= 2 ? (
         <g>
           <Tree x={-26} y={-88} r={26} trunk={22} fruit="sun" delay={0.6} />
@@ -1034,12 +1005,6 @@ export function RhythmOrchard({ stage, lit }: DrawProps) {
       <Note x={20} y={lv === 3 ? -98 : -52} />
       <Note x={-30} y={lv === 3 ? -106 : -42} delay={0.8} />
       {lv >= 2 ? <Note x={40} y={lv === 3 ? -120 : -70} delay={0.4} /> : null}
-      {lv === 3 ? (
-        <g>
-          <Bunting x1={-88} y1={-82} x2={-44} y2={-80} sag={3} n={4} />
-          <Bunting x1={44} y1={-80} x2={88} y2={-82} sag={3} n={4} />
-        </g>
-      ) : null}
     </g>
   );
 }
@@ -1056,7 +1021,6 @@ export function PuzzleTower({ stage, lit }: DrawProps) {
   const starR = lv === 3 ? 16 : 13;
   return (
     <g>
-      <Ground w={96} y={-14} ry={10} />
       {lv === 3 ? (
         <g data-part="turret">
           <Wall x={22} y={-24} w={22} h={86} fill="pebble" texture="stone" />

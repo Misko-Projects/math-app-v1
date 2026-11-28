@@ -34,12 +34,14 @@ import {
   IconButton,
   IslandScene,
   icons,
+  islandRoadPlan,
   materialArtFor,
   Pebbling,
   PlacedBuilding,
   pebblingFromResident,
   plotBox,
   ReplayButton,
+  roadMarkBoxes,
   Sheet,
   SpeechBubble,
   useNarrationText,
@@ -375,6 +377,19 @@ export function IslandHub({
     [gameData.island.road, roadTo],
   );
   const sceneMap = useSceneMap(sceneBox, crop);
+  // The road's numerals as the scene draws them: the built-by tags keep clear of them.
+  const roadMarks = useMemo(
+    () =>
+      roadMarkBoxes(
+        islandRoadPlan(
+          { rings: gameData.island.rings, road },
+          rings,
+          island?.roadLength ?? 0,
+          build.counting,
+        ),
+      ),
+    [gameData.island.rings, road, rings, island?.roadLength, build.counting],
+  );
   // The buttons that lie over the map while a plot is chosen (the corners, the guide's replay,
   // the way back), as boxes inside the scene, measured after they are laid out: the way back
   // only mounts with the placement, so it cannot be read while that render is computed.
@@ -514,6 +529,7 @@ export function IslandHub({
               gameData={gameData}
               island={island}
               buildings={buildings}
+              road={roadMarks}
             />
           ) : null}
           {decorate.open ? (

@@ -64,11 +64,14 @@ export function ChildAvatar({
   avatar,
   index,
   className,
+  letter = true,
 }: {
   name: string;
   avatar: Pick<AvatarSpec, 'skinTone' | 'hairColor'>;
   index: number;
   className?: string;
+  /** Draw the letter badge (default). Off where the avatar is too small to read it. */
+  letter?: boolean;
 }) {
   const skin = SKIN[avatar.skinTone] ?? (SKIN.s06 as { fill: string; shade: string });
   const accent = accentFor(index);
@@ -100,19 +103,23 @@ export function ChildAvatar({
         strokeLinejoin="round"
       />
       {/* the letter badge */}
-      <circle cx={158} cy={154} r={34} fill="#fffaf0" stroke={accent.deep} strokeWidth={5} />
-      <text
-        x={158}
-        y={155}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontFamily="'Baloo 2', ui-rounded, system-ui, sans-serif"
-        fontWeight={800}
-        fontSize={44}
-        fill="#264653"
-      >
-        {initialOf(name) || '?'}
-      </text>
+      {letter ? (
+        <>
+          <circle cx={158} cy={154} r={34} fill="#fffaf0" stroke={accent.deep} strokeWidth={5} />
+          <text
+            x={158}
+            y={155}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontFamily="'Baloo 2', ui-rounded, system-ui, sans-serif"
+            fontWeight={800}
+            fontSize={44}
+            fill="#264653"
+          >
+            {initialOf(name) || '?'}
+          </text>
+        </>
+      ) : null}
     </svg>
   );
 }

@@ -9,7 +9,7 @@ import {
   SUNSET_PALETTE,
 } from '../tokens/tokens';
 import { ArtSvg } from './core/ArtSvg';
-import { ART_CONTRAST_PAIRS, pairRatio } from './core/contrast';
+import { ART_CONTRAST_PAIRS, feltPairRatio as pairRatio } from './core/contrast';
 import { OUTLINE_OF, paint, STROKE } from './core/paint';
 import { ContactShadow, Highlight } from './core/Shading';
 import { RoadStone } from './island/RoadStone';

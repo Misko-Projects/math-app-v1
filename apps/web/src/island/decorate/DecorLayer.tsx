@@ -15,7 +15,9 @@ export default function DecorLayer({
   selected: string | null;
 }) {
   return (
-    <g data-layer="decor">
+    // `ni-art` keeps the decor in the palette it is drawn for (theme.css): the island around it is
+    // felt (slice 5), the decor is redrawn in a later slice and matches its tray picture until then.
+    <g data-layer="decor" className="ni-art">
       {items
         .filter((item) => item.pos !== null)
         .sort(

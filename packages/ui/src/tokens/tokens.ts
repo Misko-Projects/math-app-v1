@@ -163,6 +163,67 @@ export const SUNSET_PALETTE = {
 } as const satisfies Partial<Record<PaletteColor, string>>;
 
 /**
+ * The felt island's own pieces (slice 5), as in theme.css `.ni-felt-scene` (`--felt-*`), by day
+ * and at sunset. The island scene and its buildings take PALETTE (litColor) for everything else.
+ */
+export const FELT_SCENE = {
+  day: {
+    sea: '#a4bed5',
+    'sea-band': '#8ba9c7',
+    'sea-band-deep': '#7290b2',
+    sky: '#c3d3df',
+    'cloud-bank': '#e9eff3',
+    'land-rim': '#bfa27a',
+    grass: '#9fb391',
+    'grass-edge': '#8fa782',
+    road: '#f6eedb',
+    thread: '#fbf6ea',
+    'stone-edge': '#62574a',
+  },
+  sunset: {
+    sea: '#a7b6cf',
+    'sea-band': '#8c9cbf',
+    'sea-band-deep': '#7483ab',
+    sky: '#f3c39e',
+    'cloud-bank': '#fbe3cc',
+    'land-rim': '#cfa173',
+    grass: '#a3ad86',
+    'grass-edge': '#929f78',
+    road: '#f6eedb',
+    thread: '#fbf6ea',
+    'stone-edge': '#5a4f42',
+  },
+} as const;
+
+export type FeltSceneColor = keyof (typeof FELT_SCENE)['day'];
+
+/**
+ * The palette colours the felt island's sunset rule warms (theme.css `.ni-felt-scene` at sunset):
+ * only the sky and the sand. Every other colour keeps its felt value at sunset.
+ */
+export const FELT_SUNSET_COLORS = [
+  'sky',
+  'sky-light',
+  'horizon',
+  'sand',
+  'sand-deep',
+  'sand-shadow',
+] as const satisfies readonly (keyof typeof SUNSET_PALETTE)[];
+
+/** The hex value of a palette colour as the felt island (and its buildings) draws it. */
+export function feltColor(color: PaletteColor, lighting: Lighting = 'day'): string {
+  if (lighting === 'sunset' && (FELT_SUNSET_COLORS as readonly string[]).includes(color)) {
+    return SUNSET_PALETTE[color as (typeof FELT_SUNSET_COLORS)[number]];
+  }
+  return PALETTE[color];
+}
+
+/** A felt island piece's colour for SVG fill/stroke (theme.css `--felt-*`). */
+export function feltPaint(color: FeltSceneColor): string {
+  return `var(--felt-${color}, ${FELT_SCENE.day[color]})`;
+}
+
+/**
  * The hex value an art piece (sprite, scene, character, coin) is drawn in: the legacy art palette
  * pinned on its root, under the given lighting. Art contrast checks use this, not PALETTE.
  */

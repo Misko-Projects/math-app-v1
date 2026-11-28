@@ -1,27 +1,24 @@
-import { filled, paint } from '../core/paint';
-import { Highlight } from '../core/Shading';
+import { paint } from '../core/paint';
+import { filled, Highlight } from './felt';
 import {
-  Bunting,
   Chimney,
   Crate,
   Deck,
   Dome,
   Door,
   type DrawProps,
+  EdgeStitch,
   Flag,
-  Flowers,
   Gable,
-  Ground,
   Icon,
   Lantern,
   levelOf,
   Post,
-  Rock,
   ShedRoof,
   Site,
-  Smoke,
   Star,
   stroke,
+  threadFor,
   Wall,
   Window,
 } from './parts';
@@ -36,7 +33,6 @@ export function ShellCottage({ stage, lit }: DrawProps) {
   const tip = lv === 3 ? -116 : -94;
   return (
     <g>
-      <Ground w={lv === 1 ? 86 : 100} y={-8} />
       {lv >= 2 ? (
         <g>
           <path d="M-47 -10C-52 -36 -36 -44 -22 -38L-22 -10Z" {...filled('pebble')} />
@@ -52,7 +48,7 @@ export function ShellCottage({ stage, lit }: DrawProps) {
       />
       {lv === 3 ? <Window x={16} y={-80} w={8} h={10} lit={lit} shape="arch" /> : null}
       <path d="M-33 -10C-39 -44 -16 -66 6 -64C28 -62 39 -42 33 -10Z" {...filled('pebble')} />
-      <path d="M-29 -30Q-4 -40 31 -27M-22 -50Q0 -60 24 -49" {...stroke('pebble-deep', 2.2)} />
+      <EdgeStitch d="M-29 -30Q-4 -40 31 -27M-22 -50Q0 -60 24 -49" color="pebble-deep" />
       <Highlight d="M-26 -34Q-24 -52 -8 -58Q-18 -48 -20 -34Z" />
       {lv >= 2 ? (
         <g>
@@ -63,19 +59,12 @@ export function ShellCottage({ stage, lit }: DrawProps) {
       <path d="M-20 -36Q-7 -52 6 -36Z" {...filled('coral', 2.5)} />
       <path d="M-7 -37V-46M-13 -37L-12 -44M-1 -37L-2 -44" {...stroke('coral-deep', 1.5)} />
       <Window x={18} y={-32} w={13} lit={lit} shape="round" />
-      {lv >= 2 ? (
-        <g>
-          <Flowers x={22} y={-4} n={3} />
-          <Flowers x={-48} y={-4} n={2} />
-        </g>
-      ) : null}
       {lv === 3 ? (
         <g>
           <Flag x={15} y={tip + 2} h={22} fill="coral" />
           <Lantern x={-24} y={-30} hang={8} lit={lit} />
         </g>
       ) : null}
-      {lv >= 2 ? <Smoke x={-20} y={-66} /> : null}
     </g>
   );
 }
@@ -87,7 +76,6 @@ export function DriftwoodHut({ stage, lit }: DrawProps) {
   const eave = lv === 3 ? -76 : -52;
   return (
     <g>
-      <Ground w={lv === 1 ? 84 : 100} y={-7} />
       {[-26, 0, 22, ...(lv >= 2 ? [42] : [])].map((x) => (
         <Post key={x} x={x} y={-6} h={18} w={5} />
       ))}
@@ -114,13 +102,10 @@ export function DriftwoodHut({ stage, lit }: DrawProps) {
       <Door x={-11} y={-22} w={13} h={20} fill="wood" />
       <Window x={11} y={-37} w={11} lit={lit} shape="round" />
       <path d="M-34 -6l5 -16M-27 -6l5 -16M-33 -10h6M-31 -16h6" {...stroke('wood-deep', 2.5)} />
-      {lv >= 2 ? <Crate x={30} y={-22} s={9} /> : null}
       {lv >= 2 ? <Flag x={-2} y={eave - 26} h={20} fill="sea" /> : null}
       {lv === 3 ? (
         <g>
-          <Bunting x1={-34} y1={-50} x2={44} y2={-44} sag={3} n={6} />
           <Lantern x={36} y={-38} hang={6} lit={lit} s={0.8} />
-          <Flowers x={-46} y={-2} n={2} />
         </g>
       ) : null}
     </g>
@@ -135,7 +120,6 @@ export function BurrowHouse({ stage, lit }: DrawProps) {
   const half = lv === 1 ? 40 : 46;
   return (
     <g>
-      <Ground w={half * 2 + 8} y={-7} />
       {lv === 3 ? (
         <g>
           <path d="M-44 -40Q-44 -88 -10 -86Q16 -84 14 -50Z" {...filled('leaf')} />
@@ -146,6 +130,10 @@ export function BurrowHouse({ stage, lit }: DrawProps) {
       <path
         d={`M${-half} -8Q${-half - 2} -58 0 -60Q${half + 2} -58 ${half} -8Z`}
         {...filled('leaf')}
+      />
+      <EdgeStitch
+        d={`M${-half + 6} -10Q${-half + 4} -52 0 -54Q${half - 4} -52 ${half - 6} -10`}
+        color={threadFor('leaf')}
       />
       <path
         d={`M${-half + 8} -40Q${-half + 12} -54 -10 -56`}
@@ -165,21 +153,12 @@ export function BurrowHouse({ stage, lit }: DrawProps) {
       <Door x={0} y={-8} w={22} h={28} fill="coral" />
       <Porthole x={-27} y={-28} r={5.5} lit={lit} />
       {lv >= 2 ? <Porthole x={27} y={-28} r={5.5} lit={lit} /> : null}
-      {lv >= 2 ? (
-        <g>
-          <Flowers x={-44} y={-2} n={3} gap={7} />
-          <Flowers x={30} y={-2} n={2} gap={7} />
-          <Flowers x={-12} y={-56} n={3} gap={6} />
-        </g>
-      ) : null}
       {lv === 3 ? (
         <g>
-          <Bunting x1={-14} y1={-108} x2={20} y2={-68} sag={3} n={4} />
           <Lantern x={22} y={-14} hang={6} lit={lit} s={0.8} />
           <Post x={22} y={-2} h={10} w={3} />
         </g>
       ) : null}
-      <Smoke x={18} y={-74} />
     </g>
   );
 }
@@ -209,7 +188,6 @@ export function ReefHouse({ stage, lit }: DrawProps) {
   ];
   return (
     <g>
-      <Ground w={lv === 1 ? 86 : 100} y={-7} />
       {lv >= 2 ? (
         <g>
           <path d="M18 -10V-38Q18 -50 31 -50Q44 -50 44 -38V-10Z" {...filled('shallows')} />
@@ -220,6 +198,10 @@ export function ReefHouse({ stage, lit }: DrawProps) {
       <path
         d={`M-24 -10V${top + 18}Q-24 ${top} 0 ${top}Q24 ${top} 24 ${top + 18}V-10Z`}
         {...filled('coral')}
+      />
+      <EdgeStitch
+        d={`M-19 -12V${top + 19}Q-19 ${top + 5} 0 ${top + 5}Q19 ${top + 5} 19 ${top + 19}V-12`}
+        color={threadFor('coral')}
       />
       {polyps.map(([x, y]) => (
         <circle key={`${x}${y}`} cx={x} cy={y} r={2.2} fill={paint('coral-deep')} opacity={0.55} />
@@ -237,8 +219,6 @@ export function ReefHouse({ stage, lit }: DrawProps) {
       <Porthole x={0} y={-42} r={7} lit={lit} />
       <path d="M-12 -10V-24A12 12 0 0 1 12 -24V-10" {...stroke('pebble', 7)} />
       <Door x={0} y={-10} w={16} h={22} fill="sea-deep" />
-      <Rock x={-34} y={-4} w={22} h={13} />
-      <Rock x={lv >= 2 ? 44 : 32} y={-3} w={16} h={10} />
       <path d="M-40 -8q-4 -10 2 -18q-6 -8 -1 -16" {...stroke('leaf', 3)} />
       {lv >= 2 ? (
         <g>
@@ -249,7 +229,6 @@ export function ReefHouse({ stage, lit }: DrawProps) {
         <g>
           <Lantern x={-30} y={-46} hang={8} lit={lit} s={0.85} />
           <path d="M-24 -56H-30" {...stroke('wood-deep', 2)} />
-          <Bunting x1={-22} y1={-62} x2={22} y2={-62} sag={3} n={4} />
         </g>
       ) : null}
     </g>
@@ -270,7 +249,6 @@ export function Storehouse({ stage, lit }: DrawProps) {
     for (let c = 0; c < 5; c++) crates.push([-62 + c * 15, -2 - r * 12]);
   return (
     <g>
-      <Ground w={lv === 1 ? 170 : 196} y={-8} ry={12} />
       {lv === 3 ? (
         <g>
           <Wall x={-96} y={yb} w={30} h={40} fill="sand" texture="siding" />
@@ -331,15 +309,8 @@ export function Storehouse({ stage, lit }: DrawProps) {
       <Window x={-54} y={yb - 30} w={13} lit={lit} frame="paper" />
       <Window x={34} y={yb - 30} w={13} lit={lit} frame="paper" />
       {crates.map(([x, y]) => (
-        <Crate key={`${x},${y}`} x={x} y={y} s={13} />
+        <Crate key={`${x},${y}`} x={x} y={y} s={13} counted />
       ))}
-      {lv >= 2 ? (
-        <g>
-          <Crate x={30} y={-4} s={14} />
-          <Crate x={44} y={-4} s={14} />
-          <Crate x={37} y={-18} s={13} />
-        </g>
-      ) : null}
       {lv === 3 ? (
         <g>
           {/* A fish weathervane: a golden fish on a pole, turning in the sea breeze. */}
@@ -354,7 +325,6 @@ export function Storehouse({ stage, lit }: DrawProps) {
             <circle cx={-3} cy={yb - 122} r={1.3} fill={paint('ink')} />
           </g>
           <Flag x={71} y={yb - 98} h={24} fill="coral" />
-          <Bunting x1={-78} y1={yb - 54} x2={56} y2={yb - 54} sag={5} n={10} />
           <Lantern x={-40} y={yb - 22} hang={6} lit={lit} s={0.8} />
           <Lantern x={20} y={yb - 22} hang={6} lit={lit} s={0.8} delay={1} />
         </g>

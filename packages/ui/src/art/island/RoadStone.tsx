@@ -1,12 +1,14 @@
+import { feltPaint } from '../../tokens/tokens';
 import type { ArtProps } from '../core/ArtSvg';
 import { ArtSvg } from '../core/ArtSvg';
 import { paint } from '../core/paint';
-import { ContactShadow } from '../core/Shading';
 
 /**
  * A numbered stepping stone's state (05 §3, §4 W1). Each state differs by shape and motion, never
  * by colour alone (06 §7):
- * - `laid`: a solid stone with its number, highlight and contact shadow.
+ * - `laid`: a solid felt stone with its number, on a darker felt layer.
+ * Felt (slice 5): every stone is the same plain felt disc (they are counted), with a thin stone
+ * edge only as dark as 3:1 on grass needs, and no shadow or highlight.
  * - `next`: the stone the child is about to lay; a dashed outline with a pulsing ring and a hop.
  * - `counting`: the stone being counted aloud right now; lifted, with a solid ring and a sparkle.
  * - `planned`: not built yet; a flat dashed outline with a softer number and no shadow.
@@ -104,8 +106,9 @@ export function RoadStoneMark({ n, state = 'laid', x = 0, y = 0 }: RoadStoneMark
   const ry = m.h / 2;
   const planned = state === 'planned';
   const lifted = state === 'counting' ? -COUNT_RING.lift : 0;
-  // A slightly irregular pebble: a rounded blob around an ellipse (no two stones look stamped).
-  const wobble = ((n * 37) % 7) - 3;
+  // A plain felt pebble: the same rounded blob for every number (nothing varies between the
+  // stones a child counts).
+  const wobble = 0;
   const top = `M${-rx} ${0}C${-rx} ${-ry - 2 + wobble * 0.3} ${-rx * 0.35} ${-ry - 1} ${0} ${-ry}C${rx * 0.45} ${-ry + 1} ${rx} ${-ry * 0.8 - wobble * 0.3} ${rx} ${0}C${rx} ${ry * 0.85} ${rx * 0.4} ${ry + 1} ${0} ${ry}C${-rx * 0.45} ${ry} ${-rx} ${ry * 0.8} ${-rx} ${0}Z`;
   return (
     <g
@@ -114,7 +117,6 @@ export function RoadStoneMark({ n, state = 'laid', x = 0, y = 0 }: RoadStoneMark
       data-state={state}
       data-ten={m.ten ? 'true' : undefined}
     >
-      {planned ? null : <ContactShadow cx={0} cy={ry + 6} rx={rx * 0.95} ry={6} />}
       {state === 'next' ? (
         <ellipse
           className="motion-loop art-loop art-ring"
@@ -143,34 +145,23 @@ export function RoadStoneMark({ n, state = 'laid', x = 0, y = 0 }: RoadStoneMark
             />
           ) : null}
           {planned ? null : (
-            <path
-              d={top}
-              transform="translate(0 6)"
-              fill={paint('pebble-deep')}
-              stroke={paint('ink-soft')}
-              strokeWidth={2.5}
-              strokeLinejoin="round"
-            />
+            <path d={top} transform="translate(0 5)" fill={feltPaint('stone-edge')} />
           )}
           <path
             d={top}
             fill={paint('pebble')}
-            stroke={planned ? paint('ink-soft') : paint('pebble-deep')}
+            stroke={
+              planned
+                ? paint('ink-soft')
+                : state === 'next'
+                  ? paint('ink')
+                  : feltPaint('stone-edge')
+            }
             strokeWidth={planned ? 2.5 : 3}
             strokeDasharray={planned || state === 'next' ? '7 6' : undefined}
             strokeLinejoin="round"
             opacity={planned ? 0.92 : 1}
           />
-          {planned ? null : (
-            <path
-              d={`M${-rx * 0.62} ${-ry * 0.32}Q${-rx * 0.45} ${-ry * 0.78} ${-rx * 0.05} ${-ry * 0.78}`}
-              fill="none"
-              stroke={paint('cloud')}
-              strokeWidth={4}
-              strokeLinecap="round"
-              opacity={0.7}
-            />
-          )}
           <text
             x={0}
             y={m.font * 0.36}
@@ -199,27 +190,18 @@ export function RoadStoneMark({ n, state = 'laid', x = 0, y = 0 }: RoadStoneMark
 export function TenFlag({ x, y, hundred }: { x: number; y: number; hundred: boolean }) {
   return (
     <g transform={`translate(${x} ${y})`} data-part="ten-flag">
-      {/* Ink pole and dark outlines keep the flag ≥ 3:1 on sand and grass (06 §7). */}
+      {/* Ink pole; the felt flag's same-hue edge keeps it ≥ 3:1 on sand and grass (06 §7). */}
       <path d={`M0 4V-${FLAG_POLE}`} stroke={paint('ink')} strokeWidth={3} strokeLinecap="round" />
       <path
         className="motion-loop art-loop"
         style={{ animation: 'var(--animate-flutter)', transformOrigin: '0 0' }}
         d={hundred ? `M1 -${FLAG_POLE}l20 6l-20 7z` : `M1 -${FLAG_POLE}l17 5l-17 6z`}
         fill={paint(hundred ? 'coral' : 'leaf')}
-        stroke={paint('ink')}
+        stroke={paint(hundred ? 'coral-deep' : 'leaf-dark')}
         strokeWidth={2.5}
         strokeLinejoin="round"
       />
-      {hundred ? (
-        <circle
-          cx={8.5}
-          cy={-FLAG_POLE + 6.5}
-          r={2.8}
-          fill={paint('cloud')}
-          stroke={paint('ink')}
-          strokeWidth={1.5}
-        />
-      ) : null}
+      {hundred ? <circle cx={8.5} cy={-FLAG_POLE + 6.5} r={2.8} fill={paint('cloud')} /> : null}
     </g>
   );
 }

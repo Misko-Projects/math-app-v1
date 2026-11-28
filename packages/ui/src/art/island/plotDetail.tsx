@@ -89,17 +89,19 @@ export function PlotDetail({
   );
 }
 
+/**
+ * One piece of ground detail in felt (slice 5): small cut felt pieces with no outline or shadow.
+ * A tuft is a pair of leaves, a flower one five-lobed piece with a knot, a shore rock two felt
+ * pebbles with a thin same-hue edge, a sand ripple a single sewn thread.
+ */
 function DetailMark({ item }: { item: DetailItem }) {
   const { x, y } = item;
   switch (item.kind) {
     case 'tuft':
       return (
         <path
-          d={`M${x - 7} ${y + 4}q2 -9 5 -12M${x} ${y + 4}v-13M${x + 7} ${y + 4}q-2 -9 -5 -12`}
-          fill="none"
-          stroke={paint('leaf-deep')}
-          strokeWidth={2.5}
-          strokeLinecap="round"
+          d={`M${x - 1} ${y + 4}C${x - 9} ${y + 1} ${x - 10} ${y - 6} ${x - 6} ${y - 9}C${x - 3} ${y - 4} ${x - 1} ${y - 1} ${x - 1} ${y + 4}ZM${x + 1} ${y + 4}C${x + 1} ${y - 3} ${x + 3} ${y - 8} ${x + 7} ${y - 11}C${x + 10} ${y - 5} ${x + 7} ${y + 1} ${x + 1} ${y + 4}Z`}
+          fill={paint('leaf')}
         />
       );
     case 'flower':
@@ -107,64 +109,41 @@ function DetailMark({ item }: { item: DetailItem }) {
     case 'rock':
       return (
         <>
-          <ellipse cx={x} cy={y + 10} rx={20} ry={5} fill={paint('ink')} opacity={0.15} />
           <path
             d={`M${x - 20} ${y + 9}q-2 -16 12 -20q10 -8 20 2q12 4 8 18z`}
             fill={paint('pebble')}
             stroke={paint('pebble-deep')}
-            strokeWidth={3}
-            strokeLinejoin="round"
-          />
-          <path
-            d={`M${x - 10} ${y - 4}q6 -6 12 -4`}
-            fill="none"
-            stroke={paint('cloud')}
-            strokeWidth={3}
-            strokeLinecap="round"
-            opacity={0.6}
-          />
-          <path
-            d={`M${x + 14} ${y + 10}q-1 -9 7 -10q7 0 8 10z`}
-            fill={paint('pebble')}
-            stroke={paint('pebble-deep')}
             strokeWidth={2.5}
             strokeLinejoin="round"
           />
+          <path d={`M${x + 14} ${y + 10}q-1 -9 7 -10q7 0 8 10z`} fill={paint('pebble-deep')} />
         </>
       );
     case 'ripple':
       return (
-        <>
-          <path
-            d={`M${x - 14} ${y}q7 -5 14 0q7 5 14 0`}
-            fill="none"
-            stroke={paint('sand-deep')}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            opacity={0.8}
-          />
-          <circle cx={x + 22} cy={y + 12} r={2.5} fill={paint('sand-deep')} />
-        </>
+        <path
+          d={`M${x - 14} ${y}q7 -5 14 0q7 5 14 0`}
+          fill="none"
+          stroke={paint('sand-deep')}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
       );
   }
 }
 
+/** Five round petals as one felt piece, around a sunshine knot. */
 function Flower({ x, y, warm }: { x: number; y: number; warm: boolean }) {
-  const petal = paint(warm ? 'coral' : 'cloud');
-  const edge = paint(warm ? 'coral-deep' : 'pebble-deep');
+  const lobes = [0, 72, 144, 216, 288]
+    .map((a) => {
+      const cx = x + Math.cos(((a - 90) * Math.PI) / 180) * 4.5;
+      const cy = y + Math.sin(((a - 90) * Math.PI) / 180) * 4.5;
+      return `M${(cx - 3.6).toFixed(2)} ${cy.toFixed(2)}a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0`;
+    })
+    .join('');
   return (
     <g>
-      {[0, 72, 144, 216, 288].map((a) => (
-        <circle
-          key={a}
-          cx={x + Math.cos((a * Math.PI) / 180) * 4.5}
-          cy={y + Math.sin((a * Math.PI) / 180) * 4.5}
-          r={3.4}
-          fill={petal}
-          stroke={edge}
-          strokeWidth={1.5}
-        />
-      ))}
+      <path d={lobes} fill={paint(warm ? 'coral' : 'cloud')} />
       <circle cx={x} cy={y} r={2.6} fill={paint('sunshine')} />
     </g>
   );
