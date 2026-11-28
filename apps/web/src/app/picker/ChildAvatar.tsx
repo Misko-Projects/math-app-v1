@@ -35,14 +35,19 @@ const HAIR: Record<string, string> = {
   white: '#e8e4dc',
 };
 
-/** Accent rings, in created order (they repeat after six; the letter and name still differ). */
+/**
+ * Accent rings, in created order (they repeat after six; the letter and name still differ). The
+ * felt dye of each pre-felt colour (Felt slice 9): the same hue a parent knows (teal stays teal),
+ * no more saturated than before, and every pair at least as far apart (CIEDE2000) as the pre-felt
+ * six, for normal, deuteranope and protanope vision (avatar.test). The letter always sits on cream.
+ */
 export const ACCENTS = [
-  { ring: '#2a9d8f', deep: '#17606e' }, // sea
-  { ring: '#e9c46a', deep: '#a8822a' }, // sunshine
-  { ring: '#e76f51', deep: '#a5452f' }, // coral
-  { ring: '#5c9e4f', deep: '#2f5a29' }, // leaf
-  { ring: '#8fb8e8', deep: '#3f6ea8' }, // sky
-  { ring: '#c7a0ea', deep: '#6e4a99' }, // flower
+  { ring: '#0f9287', deep: '#0a6158' }, // sea (teal)
+  { ring: '#e5b84e', deep: '#a07316' }, // sunshine
+  { ring: '#d96049', deep: '#9d4a2b' }, // coral
+  { ring: '#4d8e40', deep: '#2f5a29' }, // leaf
+  { ring: '#97c9f7', deep: '#3f6ea8' }, // sky
+  { ring: '#ccabf6', deep: '#6e4a99' }, // flower
 ] as const;
 
 export function accentFor(index: number) {
