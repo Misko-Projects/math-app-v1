@@ -7,7 +7,7 @@ import { Sky } from './Sky';
 
 /*
  * The wind-down sunset (felt slice 8): the island's own felt sky and sea in their sunset colours
- * (theme.css, `.ni-felt-scene[data-lighting="sunset"]`), a big felt sun setting behind the sea's
+ * (theme.css, `.ni-felt-scene[data-lighting="sunset"]`), a big felt sun (left of the recap cards) setting behind the sea's
  * edge, and the far island with the felt palm on the horizon: the same pieces as the home and the
  * Welcome, so the day ends in the same world. No outlines, gradients or silhouettes. The sun sinks
  * once (its entrance; reduced motion shows it at rest) and nothing else moves.
@@ -16,14 +16,14 @@ import { Sky } from './Sky';
 const W = 1600;
 const H = 1000;
 const HORIZON = 600;
-const SUN = { cx: 800, cy: 600, r: 132 };
+const SUN = { cx: 330, cy: 600, r: 112 };
 
 function SettingSun() {
   const { cx, cy, r } = SUN;
   const ring = r * 0.74;
   return (
     <g
-      data-part="sun"
+      data-part="setting-sun"
       className="motion-entrance"
       style={{ animation: 'ni-sunset 4s ease-out both' }}
     >
