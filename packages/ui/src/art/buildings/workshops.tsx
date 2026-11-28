@@ -12,6 +12,7 @@ import {
   Dome,
   Door,
   type DrawProps,
+  FINE,
   Flag,
   Gable,
   Glow,
@@ -55,7 +56,7 @@ function StonePile({ x, y, rows = 3 }: { x: number; y: number; rows?: number }) 
 
 function Cone3({ x, y }: { x: number; y: number }) {
   return (
-    <g data-part="cone">
+    <g data-part="cone" className={FINE}>
       <rect x={x - 9} y={y - 3} width={18} height={4} rx={1.5} {...filled('coral-deep', 1.8)} />
       <path
         d={`M${x - 6} ${y - 3}L${x - 1.5} ${y - 22}H${x + 1.5}L${x + 6} ${y - 3}Z`}
@@ -109,7 +110,11 @@ export function RoadCrew({ stage, lit }: DrawProps) {
       <path d="M-34 -40l6 3l-2 4l-6 -3Z" {...filled('pebble', 1.8)} />
       {lv === 1 ? <StonePile x={2} y={-10} rows={2} /> : null}
       {/* Wheelbarrow of stones. */}
-      <g data-part="wheelbarrow" transform={lv >= 2 ? 'translate(8 4)' : undefined}>
+      <g
+        data-part="wheelbarrow"
+        className={FINE}
+        transform={lv >= 2 ? 'translate(8 4)' : undefined}
+      >
         <path d="M14 -24H42L36 -12H18Z" {...filled('sea')} />
         <ellipse cx={22} cy={-26} rx={5} ry={3.5} {...filled('pebble', 1.8)} />
         <ellipse cx={32} cy={-27} rx={5} ry={3.5} {...filled('pebble', 1.8)} />
@@ -734,7 +739,7 @@ export function BuildersYard({ stage, lit }: DrawProps) {
         {...stroke('wood-deep', 2.5)}
       />
       <rect x={-88} y={-30} width={56} height={6} rx={1.5} {...filled('wood', 2)} />
-      <g data-part="ruler">
+      <g data-part="ruler" className={FINE}>
         <rect x={-36} y={-12} width={70} height={9} rx={1.5} {...filled('sunshine', 2.2)} />
         <path
           d="M-29 -12v4M-22 -12v3M-15 -12v4M-8 -12v3M-1 -12v5M6 -12v3M13 -12v4M20 -12v3M27 -12v4"
@@ -911,7 +916,7 @@ function Drum({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
 function Note({ x, y, delay = 0 }: { x: number; y: number; delay?: number }) {
   const l = loop('pulse-soft', { delay: -delay });
   return (
-    <g data-part="note" className={l.className} style={l.style}>
+    <g data-part="note" className={`${l.className} ${FINE}`} style={l.style}>
       <path
         d={`M${x + 3} ${y}V${y - 13}Q${x + 8} ${y - 11} ${x + 10} ${y - 6}`}
         {...stroke('ink', 2.2)}

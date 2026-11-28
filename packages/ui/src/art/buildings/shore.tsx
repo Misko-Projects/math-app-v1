@@ -7,6 +7,7 @@ import {
   Deck,
   Door,
   type DrawProps,
+  FINE,
   Flag,
   Gable,
   Icon,
@@ -158,7 +159,7 @@ function Crab({ x, y }: { x: number; y: number }) {
     style: { animation: 'var(--animate-wave-claw)', transformOrigin: '0% 100%' },
   };
   return (
-    <g data-part="crab">
+    <g data-part="crab" className={FINE}>
       <path
         d={`M${x - 8} ${y}l-4 3M${x - 6} ${y + 1}l-3 4M${x + 8} ${y}l4 3M${x + 6} ${y + 1}l3 4`}
         {...stroke('coral-deep', 2)}
