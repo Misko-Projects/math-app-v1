@@ -29,11 +29,35 @@ import { paint } from '../core/paint';
  */
 export type DecorGround = 'sand' | 'grass' | 'tray';
 
+/**
+ * The decor tray's buttons are paper at this opacity over the island (apps/web DecorTray:
+ * `bg-paper/95`; decor.test.ts pins the two together).
+ */
+export const TRAY_PAPER_ALPHA = 0.95;
+
+/** `fg` at opacity `a` over `bg` (hex colours), as the browser composites it. */
+export function over(fg: string, bg: string, a: number): string {
+  return mix(bg, fg, a);
+}
+
+/** What shows through a tray button: the island's sea, its bands, grass and sand, day and sunset. */
+const TRAY_BACKDROPS: readonly string[] = (['day', 'sunset'] as const).flatMap((l) => [
+  FELT_SCENE[l].sea,
+  FELT_SCENE[l]['sea-band'],
+  FELT_SCENE[l]['sea-band-deep'],
+  FELT_SCENE[l].grass,
+  feltColor('sand', l),
+]);
+
 /** Each ground's colours, by day and at sunset. */
 export const DECOR_GROUNDS: Readonly<Record<DecorGround, readonly string[]>> = {
   sand: [feltColor('sand', 'day'), feltColor('sand', 'sunset')],
   grass: [FELT_SCENE.day.grass, FELT_SCENE.sunset.grass],
-  tray: [feltColor('paper', 'day'), feltColor('cloud', 'day')],
+  // The button as it renders: its paper composited over every backdrop it can sit on.
+  tray: [
+    feltColor('paper', 'day'),
+    ...TRAY_BACKDROPS.map((b) => over(feltColor('paper', 'day'), b, TRAY_PAPER_ALPHA)),
+  ],
 };
 
 /**

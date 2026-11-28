@@ -3,7 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, feltColor, PALETTE, type PaletteColor } from '../../tokens/tokens';
+import {
+  contrastRatio,
+  FELT_SCENE,
+  feltColor,
+  PALETTE,
+  type PaletteColor,
+} from '../../tokens/tokens';
 import { ISLAND_LAYOUT, plotBox } from '../island/geometry';
 import { decorArtFor, registeredArt } from '../registry';
 import {
@@ -19,7 +25,14 @@ import {
   decorBox,
   groundY,
 } from '.';
-import { DECOR_EDGE, DECOR_GROUND_CONTRAST, DECOR_GROUNDS, DECOR_MIN_CONTRAST } from './felt';
+import {
+  DECOR_EDGE,
+  DECOR_GROUND_CONTRAST,
+  DECOR_GROUNDS,
+  DECOR_MIN_CONTRAST,
+  over,
+  TRAY_PAPER_ALPHA,
+} from './felt';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const svg = (id: DecorId, lighting?: 'day' | 'sunset') =>
@@ -190,6 +203,22 @@ describe('decor in felt (slice 7)', () => {
   });
 
   it('draws every tray picture on the tray ground: its silhouette holds 3:1 on the paper button', () => {
+    // The tray ground is the button as it renders: bg-paper/95 over the island's sea, bands, grass
+    // and sand (round 2): the shell bench's sun shell and wood seat hold 3:1 over the deepest band.
+    const trayCss = readFileSync(
+      fileURLToPath(
+        new URL('../../../../../apps/web/src/island/decorate/DecorTray.tsx', import.meta.url),
+      ),
+      'utf8',
+    );
+    expect(trayCss).toContain(`bg-paper/${Math.round(TRAY_PAPER_ALPHA * 100)}`);
+    const deepest = over(feltColor('paper'), FELT_SCENE.day['sea-band-deep'], TRAY_PAPER_ALPHA);
+    expect(DECOR_GROUNDS.tray).toContain(deepest);
+    for (const c of ['sun', 'wood', 'wood-deep'] as const) {
+      const edge = DECOR_EDGE.tray[c];
+      const shown = edge ?? feltColor(c);
+      expect(contrastRatio(shown, deepest), c).toBeGreaterThanOrEqual(3);
+    }
     // The starter fence: paper pickets and wood rails would read under 3:1 on the paper button.
     expect(DECOR_EDGE.tray.paper).not.toBeNull();
     expect(DECOR_EDGE.tray.wood).not.toBeNull();
