@@ -295,7 +295,7 @@ function Hopper() {
         strokeWidth="1.6"
         strokeDasharray="3.4 2.8"
         strokeLinecap="round"
-        data-part="stitch"
+        data-felt="stitch"
       />
       <path
         d="M40 60q8 6 16 0"

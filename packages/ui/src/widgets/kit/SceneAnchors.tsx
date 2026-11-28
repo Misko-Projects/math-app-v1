@@ -67,7 +67,7 @@ const line = (color: string, width = 2.5, opacity = 1) =>
 
 /** A running stitch, always set inside its piece. */
 const stitch = (d: string, color = THREAD, width = 1.4) => (
-  <path d={d} {...line(color, width)} strokeDasharray="3 2.6" data-part="stitch" />
+  <path d={d} {...line(color, width)} strokeDasharray="3 2.6" data-felt="stitch" />
 );
 
 /** A thick felt strip: the edge underneath, the fill on top. */

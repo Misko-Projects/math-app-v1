@@ -37,7 +37,7 @@ describe('Felt & Stitch rules that must hold', () => {
       const html = renderToStaticMarkup(AnchorArt({ sprite }));
       expect(html, sprite).toMatch(/class="ni-felt-art"/);
       expect(html, sprite).not.toMatch(/ni-art\b(?!-)|#fff"|filter/);
-      expect(html, sprite).toMatch(/data-part="stitch"/);
+      expect(html, sprite).toMatch(/data-felt="stitch"/);
     }
   });
 
