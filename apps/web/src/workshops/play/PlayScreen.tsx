@@ -250,7 +250,7 @@ export function PlayFrame({
 }) {
   return (
     <div
-      className="ni-shore relative isolate grid h-dvh min-h-[600px] w-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-hidden px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="ni-shore relative isolate grid h-dvh min-h-[600px] w-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-clip px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       data-testid={testId}
       data-workshop={workshop}
       data-phase={phase}
@@ -291,7 +291,7 @@ export function PlayFrame({
           <ShoreSky className="pointer-events-none absolute top-4 right-8" />
           <ShorePiece
             workshop={workshop}
-            className="pointer-events-none absolute bottom-1 left-8"
+            className="pointer-events-none absolute bottom-1.5 left-8"
           />
         </>
       )}

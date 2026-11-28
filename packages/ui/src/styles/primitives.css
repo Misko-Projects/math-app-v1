@@ -643,7 +643,7 @@ button.ni-bubble:active {
 }
 .ni-shore__sand {
   top: 87.5%;
-  bottom: -100vh;
+  bottom: -12rem;
   border-top: 3px solid var(--shore-sand-edge);
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),

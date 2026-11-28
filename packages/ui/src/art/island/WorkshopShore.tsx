@@ -20,7 +20,7 @@ export function ShoreSky({ className }: { className?: string }) {
   const cy = 34;
   const r = 17;
   return (
-    <ArtSvg width={120} height={80} size={120} className={`ni-felt-scene ${className ?? ''}`}>
+    <ArtSvg width={120} height={80} size={150} className={`ni-felt-scene ${className ?? ''}`}>
       <g data-part="sun">
         {RAYS.map((deg) => {
           const a = (deg * Math.PI) / 180;
@@ -46,7 +46,7 @@ export function ShoreSky({ className }: { className?: string }) {
   );
 }
 
-/** The Practice Pier's mooring post: a felt post with a rope wound round it (44 × 56 px). */
+/** The Practice Pier's mooring post: a felt post with a rope wound round it (44 × 56 units, drawn 34 px wide). */
 function MooringPost() {
   return (
     <g data-part="mooring-post">
@@ -74,7 +74,7 @@ function Shovel() {
 /** The workshop's one piece on the shore's sand. Unregistered workshops play on the pier. */
 export function ShorePiece({ workshop, className }: { workshop?: WorkshopId; className?: string }) {
   return (
-    <ArtSvg width={44} height={56} size={44} className={`ni-felt-scene ${className ?? ''}`}>
+    <ArtSvg width={44} height={56} size={34} className={`ni-felt-scene ${className ?? ''}`}>
       {workshop === 'road-crew' ? <Shovel /> : <MooringPost />}
     </ArtSvg>
   );
