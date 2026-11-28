@@ -227,7 +227,7 @@
   border-color: transparent;
   background: none;
   box-shadow: none;
-  filter: drop-shadow(0 6px 6px rgb(38 70 83 / 0.22));
+  filter: drop-shadow(0 6px 6px color-mix(in srgb, var(--felt-shade) 22%, transparent));
 }
 .ni-tf__shell {
   position: absolute;
@@ -239,7 +239,7 @@
   background: var(--color-horizon);
   box-shadow:
     inset 0 0 0 3px var(--color-sun-deep),
-    inset 0 5px 0 rgb(38 70 83 / 0.12);
+    inset 0 5px 0 color-mix(in srgb, var(--felt-shade) 12%, transparent);
 }
 .ni-tf__frame[data-skin="shell"] .ni-tf__cell::before {
   content: none;
@@ -309,7 +309,7 @@
 }
 /* The empty-cells hint in the small frame: a teal well with a sea-deep ring (fits the 4 px gap). */
 .ni-tf__mini-cell[data-lit="true"] {
-  background: rgb(42 157 143 / 0.35);
+  background: color-mix(in srgb, var(--color-sea-deep) 35%, transparent);
   box-shadow: 0 0 0 calc(2px * var(--tf-s)) var(--color-sea-deep);
 }
 
@@ -410,7 +410,7 @@
 }
 .ni-tf [data-highlight="true"] {
   border-radius: 50%;
-  box-shadow: 0 0 0 6px rgb(42 157 143 / 0.45);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-sea-deep) 45%, transparent);
 }
 /* The generators' hint `highlight {target: 'empty-cells'}`: every empty cell glows. */
 /* On the denim mat a teal halo would vanish: the cell turns light mustard with a mustard halo. */
@@ -422,7 +422,7 @@
   border-color: var(--color-sunshine-deep);
 }
 .ni-tf__lit {
-  box-shadow: 0 0 0 8px rgb(42 157 143 / 0.35);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-sea-deep) 35%, transparent);
 }
 .ni-tf [data-flying="true"] {
   visibility: hidden;

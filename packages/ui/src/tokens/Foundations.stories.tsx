@@ -79,7 +79,7 @@ function Swatch({ name }: { name: PaletteColor }) {
         style={{
           height: 80,
           borderRadius: 18,
-          border: '3px solid rgb(38 70 83 / 0.18)',
+          border: '3px solid color-mix(in srgb, var(--felt-shade) 18%, transparent)',
           background: hex,
         }}
       />
@@ -136,7 +136,7 @@ export const Contrast: Story = {
                   borderRadius: 14,
                   background: PALETTE[p.bg],
                   color: PALETTE[p.fg],
-                  border: '2px solid rgb(38 70 83 / 0.2)',
+                  border: '2px solid color-mix(in srgb, var(--felt-shade) 20%, transparent)',
                   fontFamily: 'var(--font-display)',
                   fontWeight: 800,
                   fontSize: 22,

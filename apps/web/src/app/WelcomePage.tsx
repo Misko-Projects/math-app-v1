@@ -100,7 +100,7 @@ export function WelcomePage() {
       <main className="relative flex min-h-dvh items-center justify-center p-6">
         <section
           aria-labelledby="welcome-title"
-          className="w-full max-w-3xl rounded-[2rem] bg-paper/95 p-8 shadow-[0_10px_30px_-12px_rgb(38_70_83/0.45)] ring-2 ring-sand-deep backdrop-blur-sm sm:p-10"
+          className="w-full max-w-3xl rounded-[2rem] bg-paper/95 p-8 shadow-[0_10px_30px_-12px_color-mix(in_srgb,var(--felt-shade)_45%,transparent)] ring-2 ring-sand-deep backdrop-blur-sm sm:p-10"
         >
           <h1
             id="welcome-title"

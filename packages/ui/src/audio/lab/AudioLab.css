@@ -1,19 +1,19 @@
-/* Storybook Audio Lab. Uses the design tokens (theme.css) when present, with the 05 §11 palette
+/* Storybook Audio Lab. Uses the design tokens (theme.css) when present, with the 05 §11 felt palette
    as fallbacks so the page also stands alone. */
 .alab {
-  --alab-sea: var(--color-sea, #2a9d8f);
-  --alab-sea-deep: var(--color-sea-deep, #1f7a8c);
-  --alab-sea-dark: var(--color-sea-dark, #17606e);
-  --alab-sand: var(--color-sand, #f4e3c3);
-  --alab-paper: var(--color-paper, #fffaf0);
-  --alab-ink: var(--color-ink, #264653);
-  --alab-ink-soft: var(--color-ink-soft, #3d6170);
-  --alab-coral: var(--color-coral, #e76f51);
-  --alab-coral-deep: var(--color-coral-deep, #b9503a);
-  --alab-sun: var(--color-sun, #f4a261);
-  --alab-sunshine: var(--color-sunshine, #e9c46a);
-  --alab-leaf: var(--color-leaf, #5c9e4f);
-  --alab-sky: var(--color-sky, #bfe4ee);
+  --alab-sea: var(--color-sea, #5b7aa6);
+  --alab-sea-deep: var(--color-sea-deep, #3f5e8a);
+  --alab-sea-dark: var(--color-sea-dark, #2b4467);
+  --alab-sand: var(--color-sand, #e9ddc4);
+  --alab-paper: var(--color-paper, #f6eedb);
+  --alab-ink: var(--color-ink, #3a2d29);
+  --alab-ink-soft: var(--color-ink-soft, #5a4a42);
+  --alab-coral: var(--color-coral, #c5633d);
+  --alab-coral-deep: var(--color-coral-deep, #9d4a2b);
+  --alab-sun: var(--color-sun, #e39a5a);
+  --alab-sunshine: var(--color-sunshine, #e2a62a);
+  --alab-leaf: var(--color-leaf, #7f9c78);
+  --alab-sky: var(--color-sky, #bdd0df);
   --alab-display: var(--font-display, "Baloo 2", ui-rounded, system-ui, sans-serif);
   --alab-body: var(--font-body, "Andika", ui-sans-serif, system-ui, sans-serif);
 
@@ -108,7 +108,7 @@
   border-radius: 28px;
   background: var(--alab-paper);
   border: 2px solid #ecdcbc;
-  box-shadow: 0 10px 24px -14px rgb(38 70 83 / 0.45);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--felt-shade) 45%, transparent);
   min-width: 0;
 }
 .alab-sfx {

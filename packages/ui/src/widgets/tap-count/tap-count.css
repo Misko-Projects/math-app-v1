@@ -333,7 +333,7 @@ button.ni-tapc__obj:focus-visible {
   border: 3px solid var(--color-sand-deep);
   border-radius: 50%;
   background: var(--color-horizon);
-  box-shadow: inset 0 6px 0 rgb(38 70 83 / 0.08);
+  box-shadow: inset 0 6px 0 color-mix(in srgb, var(--felt-shade) 8%, transparent);
 }
 
 /* ---------- the answer ---------- */

@@ -191,7 +191,7 @@ function LightingStrip({ lighting }: { lighting: Lighting }) {
               height: 44,
               borderRadius: 12,
               background: `var(--color-${n})`,
-              border: '2px solid rgb(38 70 83 / 0.2)',
+              border: '2px solid color-mix(in srgb, var(--felt-shade) 20%, transparent)',
             }}
           />
           <span>{n}</span>

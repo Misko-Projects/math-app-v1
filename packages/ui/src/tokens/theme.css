@@ -266,7 +266,7 @@
   /*
    * The felt lift's shade (the brown of --shadow-ledge, --shadow-soft and --shadow-lift), for a
    * drop shadow, a slot's well or a seam a widget draws itself: color-mix(in srgb,
-   * var(--felt-shade) N%, transparent), never the pre-felt ink rgb(38 70 83).
+   * var(--felt-shade) N%, transparent), never the pre-felt blue-grey ink.
    */
   --felt-shade: rgb(58 34 16);
   --felt-edge: color-mix(in srgb, var(--color-wood-deep) 65%, var(--color-sand-deep));
