@@ -7,7 +7,7 @@ import { paint } from '../core/paint';
 import type { ItemArt } from '../core/types';
 import { type Box, plotBox } from '../island/geometry';
 import { DECOR, type DecorId } from './catalog';
-import { type DecorGround, DecorGrainProvider, decorEdgeVars } from './felt';
+import { DecorGrainProvider, type DecorGround, decorEdgeVars } from './felt';
 
 export interface DecorPieceProps {
   id: DecorId;

@@ -88,7 +88,9 @@ export function Sky({ width, horizon, lighting, grain, sun: at, still = false }:
       {CLOUDS.map((c) => (
         <g
           key={`${c.x}-${c.y}`}
-          className={still ? undefined : `motion-loop art-loop ${c.slow ? 'art-drift-back' : 'art-drift'}`}
+          className={
+            still ? undefined : `motion-loop art-loop ${c.slow ? 'art-drift-back' : 'art-drift'}`
+          }
         >
           <Cloud x={c.x * width} y={c.y * horizon} s={c.s} />
         </g>

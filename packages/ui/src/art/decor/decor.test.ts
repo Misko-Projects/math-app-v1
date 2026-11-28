@@ -8,8 +8,8 @@ import { ISLAND_LAYOUT, plotBox } from '../island/geometry';
 import { decorArtFor, registeredArt } from '../registry';
 import {
   DECOR,
-  DECOR_FELT_MARKS,
   DECOR_DESIGN,
+  DECOR_FELT_MARKS,
   DECOR_GROUPS,
   DECOR_IDS,
   type DecorId,

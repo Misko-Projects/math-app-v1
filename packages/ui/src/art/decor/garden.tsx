@@ -9,8 +9,8 @@ import {
   Line,
   Loop,
   MIN_LINE,
-  scallopFan,
   Stem,
+  scallopFan,
 } from './kit';
 
 /*
@@ -166,7 +166,12 @@ const mailbox = decor([1, 1], -92, -16, 'island', () => (
     />
     <path d="M6 -56v-16a14 14 0 0 0-14-14h6a14 14 0 0 1 14 14v16z" {...filled('sea-deep')} />
     <circle cx={-8} cy={-64} r={3} {...filled('sunshine')} />
-    <path d="M13 -62v-26" stroke={paint('wood-deep')} strokeWidth={MIN_LINE} strokeLinecap="round" />
+    <path
+      d="M13 -62v-26"
+      stroke={paint('wood-deep')}
+      strokeWidth={MIN_LINE}
+      strokeLinecap="round"
+    />
     <path d="M13 -89h13l-3.5 5l3.5 5h-13z" {...filled('coral')} />
   </g>
 ));
@@ -208,10 +213,7 @@ const fountain = decor(
     const g = groundY([2, 2]);
     return (
       <g>
-        <path
-          d={`M-82 ${g - 6}v10a82 34 0 0 0 164 0v-10z`}
-          {...filled('pebble-deep')}
-        />
+        <path d={`M-82 ${g - 6}v10a82 34 0 0 0 164 0v-10z`} {...filled('pebble-deep')} />
         <FeltPiece
           d={`M-82 ${g - 6}a82 34 0 1 0 164 0a82 34 0 1 0 -164 0z`}
           fill="pebble"
@@ -332,11 +334,7 @@ const swingBench = decor(
         strokeWidth={8}
         strokeLinecap="round"
       />
-      <FeltPiece
-        d="M-39 -95c0-11 78-11 78 0v6h-78z"
-        fill="coral"
-        seam="M-33 -96q33-6 66 0"
-      />
+      <FeltPiece d="M-39 -95c0-11 78-11 78 0v6h-78z" fill="coral" seam="M-33 -96q33-6 66 0" />
       <path
         d="M-39 -90h78l-3 7c-5 3-9 3-12 0c-4 3-9 3-12 0c-4 3-9 3-13 0c-4 3-9 3-12 0c-4 3-9 3-12 0c-4 3-8 3-12 0z"
         {...filled('paper')}
@@ -373,4 +371,3 @@ export const GARDEN_DECOR = {
   'garden-arch': gardenArch,
   'swing-bench': swingBench,
 } satisfies Record<string, DecorDef>;
-

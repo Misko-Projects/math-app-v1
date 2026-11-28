@@ -38,7 +38,9 @@ const PLOTS: Plot[] = ROWS.flatMap(([y, a, b]) =>
   Array.from({ length: b - a + 1 }, (_, i) => [a + i, y] as Plot),
 );
 const GRASS = new Set(
-  [3, 4, 5, 6, 7, 8, 9, 10].map((x) => `${x},0`).concat([2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => `${x},1`)),
+  [3, 4, 5, 6, 7, 8, 9, 10]
+    .map((x) => `${x},0`)
+    .concat([2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => `${x},1`)),
 );
 const TERRAIN = new Map<string, TerrainKind>(
   PLOTS.map((p) => [`${p[0]},${p[1]}`, GRASS.has(`${p[0]},${p[1]}`) ? 'grass' : 'sand']),
@@ -57,7 +59,15 @@ function at(plot: Plot, dx = 0, dy = 0) {
 /** The island's one felt palm, swaying (core/feltPalm). */
 function Palm({ x, y, h }: { x: number; y: number; h: number }) {
   return (
-    <g data-part="palm" className="motion-loop art-loop" style={{ animation: 'var(--animate-sway)', transformOrigin: '50% 100%', transformBox: 'fill-box' }}>
+    <g
+      data-part="palm"
+      className="motion-loop art-loop"
+      style={{
+        animation: 'var(--animate-sway)',
+        transformOrigin: '50% 100%',
+        transformBox: 'fill-box',
+      }}
+    >
       <FeltPalm x={x} y={y} h={h} />
     </g>
   );
@@ -90,17 +100,19 @@ function ShoreSprite({
   );
 }
 
+const RAY_DEGREES = [0, 36, 72, 108, 144, 180, 216, 252, 288, 324];
+
 /** The sun's felt rays: short rounded pieces around the sky's sun (stitched like the mockup's). */
 function SunRays({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   return (
     <g data-part="sun-rays">
-      {Array.from({ length: 10 }, (_, i) => {
-        const a = (i * 36 * Math.PI) / 180;
+      {RAY_DEGREES.map((deg) => {
+        const a = (deg * Math.PI) / 180;
         const r0 = r * 1.5;
         const r1 = r * 1.9;
         return (
           <path
-            key={i}
+            key={deg}
             d={`M${cx + Math.cos(a) * r0} ${cy + Math.sin(a) * r0}L${cx + Math.cos(a) * r1} ${cy + Math.sin(a) * r1}`}
             stroke={paint('sunshine')}
             strokeWidth={9}
@@ -138,7 +150,15 @@ function Pier() {
   return (
     <g data-part="pier">
       {[1330, 1420, 1510, 1590].map((x) => (
-        <rect key={x} x={x - 8} y={y1 - 8} width={16} height={56} rx={7} fill={paint('wood-deep')} />
+        <rect
+          key={x}
+          x={x - 8}
+          y={y1 - 8}
+          width={16}
+          height={56}
+          rx={7}
+          fill={paint('wood-deep')}
+        />
       ))}
       <path d={`M1270 ${y0}H1640V${y1}H1270Z`} fill={paint('wood')} />
       <Stitch d={`M1276 ${y0 + 6}H1640M1276 ${y1 - 6}H1640`} color={paint('wood-deep')} />
@@ -243,7 +263,14 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
         </g>
         {/* On the sand below the cards (their lower edge is y 875 at 960 × 600, 819 at 1280 × 800). */}
         <ShoreSprite kind="crab" x={at([3, 2]).x} y={at([3, 2]).y - 6} s={1.2} grain={grain} />
-        <ShoreSprite kind="starfish" x={at([7, 2]).x} y={at([7, 2]).y - 8} s={1.05} grain={grain} rot={-12} />
+        <ShoreSprite
+          kind="starfish"
+          x={at([7, 2]).x}
+          y={at([7, 2]).y - 8}
+          s={1.05}
+          grain={grain}
+          rot={-12}
+        />
         <ShoreSprite kind="shell" x={at([10, 2]).x} y={at([10, 2]).y - 6} s={1} grain={grain} />
       </g>
     </svg>

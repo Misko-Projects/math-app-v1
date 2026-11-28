@@ -44,7 +44,12 @@ const sandcastle = decor(
       <path d="M-6.5 -24v-11a6.5 6.5 0 0 1 13 0v11z" fill={paint('wood-deep')} />
       <circle cx={0} cy={-62} r={3.5} fill={paint('wood-deep')} />
       <path d={scallopFan(-22, -33, 7, 5).d} {...filled('coral')} />
-      <path d="M0 -84v-22" stroke={paint('wood-deep')} strokeWidth={MIN_LINE} strokeLinecap="round" />
+      <path
+        d="M0 -84v-22"
+        stroke={paint('wood-deep')}
+        strokeWidth={MIN_LINE}
+        strokeLinecap="round"
+      />
       <g transform="translate(1 -106)">
         <Loop kind="flutter" origin="0% 50%">
           <path d="M0 0l20 6l-20 6z" {...filled('coral')} />

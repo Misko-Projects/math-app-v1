@@ -49,7 +49,6 @@ export {
   traceOutline,
 } from './island/geometry';
 export { IslandLand, type IslandLandProps } from './island/IslandLand';
-export { WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
 export {
   CAMERA_MAX_Y,
   clampCamera,
@@ -104,6 +103,7 @@ export {
   TILE_KINDS,
   type TileKind,
 } from './island/TerrainTile';
+export { WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
 export * from './materials';
 export {
   type ArtGroup,

@@ -65,15 +65,16 @@ function edgeOn(c: PaletteColor, ground: DecorGround): string | null {
  * Each felt colour's edge on each ground: null where the felt holds 2:1 there by itself, else the
  * felt mixed toward ink just far enough to reach 2:1 (same hue, never darker than needed).
  */
-export const DECOR_EDGE: Readonly<Record<DecorGround, Readonly<Record<PaletteColor, string | null>>>> =
-  {
-    sand: Object.fromEntries(
-      (Object.keys(PALETTE) as PaletteColor[]).map((c) => [c, edgeOn(c, 'sand')]),
-    ) as Record<PaletteColor, string | null>,
-    grass: Object.fromEntries(
-      (Object.keys(PALETTE) as PaletteColor[]).map((c) => [c, edgeOn(c, 'grass')]),
-    ) as Record<PaletteColor, string | null>,
-  };
+export const DECOR_EDGE: Readonly<
+  Record<DecorGround, Readonly<Record<PaletteColor, string | null>>>
+> = {
+  sand: Object.fromEntries(
+    (Object.keys(PALETTE) as PaletteColor[]).map((c) => [c, edgeOn(c, 'sand')]),
+  ) as Record<PaletteColor, string | null>,
+  grass: Object.fromEntries(
+    (Object.keys(PALETTE) as PaletteColor[]).map((c) => [c, edgeOn(c, 'grass')]),
+  ) as Record<PaletteColor, string | null>,
+};
 
 /**
  * The edge colours as CSS variables (`--de-<colour>`, `none` where none is needed), set on a

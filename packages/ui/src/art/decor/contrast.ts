@@ -29,6 +29,11 @@ export const DECOR_FELT_MARKS: readonly DecorFeltMark[] = [
     grounds: ['sand', 'grass'],
     min: 2,
   },
-  { use: 'Palm frond edge, bush and arch leaves (leaf-deep)', fg: 'leaf-deep', grounds: ['sand', 'grass'], min: 2 },
+  {
+    use: 'Palm frond edge, bush and arch leaves (leaf-deep)',
+    fg: 'leaf-deep',
+    grounds: ['sand', 'grass'],
+    min: 2,
+  },
   { use: 'Drum, rainbow and flag felt (coral) on sand', fg: 'coral', grounds: ['sand'], min: 2 },
 ];

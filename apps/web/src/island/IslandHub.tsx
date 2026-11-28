@@ -37,7 +37,6 @@ import {
   islandRoadPlan,
   materialArtFor,
   Pebbling,
-  terrainOf,
   PlacedBuilding,
   pebblingFromResident,
   plotBox,
@@ -45,6 +44,7 @@ import {
   roadMarkBoxes,
   Sheet,
   SpeechBubble,
+  terrainOf,
   useNarrationText,
   useSpeech,
 } from '@number-island/ui';
