@@ -31,8 +31,13 @@ describe('Felt & Stitch rules that must hold', () => {
     expect(rule(kit, '.ni-pad__key.ni-invite')).toMatch(/outline-color:\s*var\(--color-sea-dark\)/);
   });
 
-  it('pins the legacy art palette on scene anchors (Place Relative props)', () => {
-    expect(renderToStaticMarkup(AnchorArt({ sprite: 'crate' }))).toMatch(/class="ni-art"/);
+  it('draws scene anchors in felt: no legacy palette pin, no highlight, nothing outside the box', () => {
+    for (const sprite of ['crate', 'sack', 'pallet', 'jug', 'lantern']) {
+      const html = renderToStaticMarkup(AnchorArt({ sprite }));
+      expect(html, sprite).toMatch(/class="ni-felt-art"/);
+      expect(html, sprite).not.toMatch(/ni-art\b(?!-)|#fff"|filter/);
+      expect(html, sprite).toMatch(/data-part="stitch"/);
+    }
   });
 
   it('lets the OS reduced-motion override come after each squish it overrides (06 §7)', () => {
