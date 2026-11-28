@@ -13,7 +13,9 @@ describe('felt sky (slice 5)', () => {
       ),
     );
     // --felt-u is set for the scene's scale: a scale transform under it would thin a stitch.
-    expect(html).toContain('ni-felt-stitch');
+    // Every cloud and the sun carry a fine stitch, and the cloud bank its own.
+    expect(html.match(/class="ni-felt-stitch ni-felt-fine"/g)?.length).toBe(4);
+    expect(html.match(/class="ni-felt-stitch"/g)?.length).toBe(1);
     expect(html).not.toMatch(/transform="[^"]*scale/);
   });
 });

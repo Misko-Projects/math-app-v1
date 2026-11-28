@@ -111,8 +111,20 @@ describe('felt appliqué edges (slice 5)', () => {
       // The left load is drawn on the island too (no fine-detail class on the crate)...
       expect(crate, `level ${stage}`).toBeGreaterThan(0);
       expect(balance.slice(crate), `level ${stage}`).toMatch(/^<g data-part="crate"><rect /);
-      // ...and the beam, both pans and both supports before it are never fine detail.
-      expect(balance.slice(0, crate), `level ${stage}`).not.toContain('ni-bldg-fine');
+      // ...and the beam, both pans and both supports before it are never fine detail...
+      const before = balance.slice(0, crate);
+      expect(before, `level ${stage}`).not.toContain('ni-bldg-fine');
+      // ...with exactly one support for each of the two pans...
+      const supports = before.match(/stroke="var\(--color-ink-soft\)" stroke-width="2.5"/g) ?? [];
+      expect(supports.length, `level ${stage}`).toBe(2);
+      // ...and the right-hand load (two sacks) after the crate, also never fine detail.
+      const after = balance.slice(
+        crate,
+        balance.indexOf('</g>', balance.indexOf('</g>', crate) + 4),
+      );
+      const sacks = after.match(/<path [^>]*fill="var\(--color-sand-deep\)"[^>]*>/g) ?? [];
+      expect(sacks.length, `level ${stage}`).toBe(2);
+      for (const sack of sacks) expect(sack).not.toContain('ni-bldg-fine');
     }
   });
 
