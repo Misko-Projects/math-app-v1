@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { pairRatio } from '../core/contrast';
+import { contrastRatio, litColor, PALETTE, type PaletteColor } from '../../tokens/tokens';
+import { feltPairRatio } from '../core/contrast';
 import { BUILDING_STAGES } from '../core/types';
 import { ISLAND_LAYOUT } from '../island/geometry';
 import { buildingArtFor, registeredArt } from '../registry';
@@ -16,6 +17,7 @@ import {
   buildingAnchor,
   COAST_BUILDINGS,
 } from './design';
+import { FELT_EDGE, FELT_GROUND } from './felt';
 import { clockHandAngles, TOWER_CLOCK_TIME } from './shore';
 
 /** GameData footprints [w, h] in plots (packages/content/game, U02). */
@@ -79,11 +81,45 @@ describe('building manifest (05 §4, §6)', () => {
   });
 });
 
+describe('felt appliqué edges (slice 5)', () => {
+  const sand = litColor(FELT_GROUND);
+  it('edges a felt piece only when it cannot hold 3:1 on sand, and then only as dark as needed', () => {
+    for (const c of Object.keys(PALETTE) as PaletteColor[]) {
+      const edge = FELT_EDGE[c];
+      const own = contrastRatio(litColor(c), sand);
+      if (own >= 3) {
+        expect(edge, c).toBeNull();
+        continue;
+      }
+      expect(edge, c).not.toBeNull();
+      const ratio = contrastRatio(edge as string, sand);
+      expect(ratio, c).toBeGreaterThanOrEqual(3);
+      // One mixing step (2.5 %) short of the edge would not reach 3:1: never darker than needed.
+      expect(ratio, c).toBeLessThan(3.4);
+    }
+  });
+
+  it('draws no ink outline, highlight or ground shadow on any building at any stage', () => {
+    for (const id of BUILDING_IDS) {
+      for (const stage of BUILDING_STAGES) {
+        const html = renderToStaticMarkup(
+          createElement(buildingDrawing[id], { stage, lit: false }),
+        );
+        // A ground shadow was a translucent ink ellipse (a note head is solid ink, a mark).
+        expect(html, `${id} ${stage}`).not.toMatch(
+          /<ellipse[^>]*fill="var\(--color-ink\)"[^>]*opacity=/,
+        );
+        expect(html, `${id} ${stage}`).not.toContain('data-part="fx"');
+      }
+    }
+  });
+});
+
 describe('building contrast (06 §7)', () => {
   for (const p of BUILDING_CONTRAST_PAIRS) {
     for (const l of ['day', 'sunset'] as const) {
       it(`${p.use} (${l}) ≥ ${p.min}:1`, () => {
-        expect(pairRatio(p, l)).toBeGreaterThanOrEqual(p.min);
+        expect(feltPairRatio(p, l)).toBeGreaterThanOrEqual(p.min);
       });
     }
   }

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { IslandDef, Plot } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { PALETTE, type PaletteColor } from '../tokens/tokens';
-import { ART_CONTRAST_PAIRS, pairRatio } from './core/contrast';
+import { ART_CONTRAST_PAIRS, FELT_ISLAND_PAIRS, feltPairRatio } from './core/contrast';
 import { OUTLINE_OF } from './core/paint';
 import { SAMPLE_ISLAND, SAMPLE_PATH } from './gallery/sampleIsland';
 import {
@@ -858,11 +858,11 @@ describe('art palette (05 §11)', () => {
   });
 });
 
-describe('contrast of numerals, rings and icons (06 §7)', () => {
-  for (const p of ART_CONTRAST_PAIRS) {
+describe('contrast of numerals, rings, icons and felt edges on the island (06 §7)', () => {
+  for (const p of [...ART_CONTRAST_PAIRS, ...FELT_ISLAND_PAIRS]) {
     for (const l of ['day', 'sunset'] as const) {
       it(`${p.use} (${l}) ≥ ${p.min}:1`, () => {
-        expect(pairRatio(p, l)).toBeGreaterThanOrEqual(p.min);
+        expect(feltPairRatio(p, l)).toBeGreaterThanOrEqual(p.min);
       });
     }
   }

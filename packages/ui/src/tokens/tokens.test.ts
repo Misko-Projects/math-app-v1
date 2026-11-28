@@ -6,6 +6,7 @@ import {
   CONTRAST_PAIRS,
   contrastRatio,
   DURATION_MS,
+  FELT_SCENE,
   LEGACY_ART_PALETTE,
   litColor,
   MIN_TARGET_PX,
@@ -71,6 +72,23 @@ describe('design tokens', () => {
     // Coins are felt (slice 4b): no rule pins the legacy palette on them.
     expect(cssVar('color-sea', '.ni-coin-art')).toBeUndefined();
     expect(Object.keys(LEGACY_ART_PALETTE).sort()).toEqual(Object.keys(PALETTE).sort());
+  });
+
+  it('gives the felt island its felt palette and its own felt pieces, by day and at sunset', () => {
+    const scene = '.ni-art.ni-felt-scene';
+    for (const [name, hex] of Object.entries(PALETTE)) {
+      expect(cssVar(`color-${name}`, scene), name).toBe(hex);
+    }
+    for (const [name, hex] of Object.entries(FELT_SCENE.day)) {
+      expect(cssVar(`felt-${name}`, scene), name).toBe(hex);
+    }
+    const dusk = `${scene}[data-lighting="sunset"],\n[data-lighting="sunset"] ${scene}`;
+    for (const [name, hex] of Object.entries(FELT_SCENE.sunset)) {
+      const set = cssVar(`felt-${name}`, dusk);
+      // A piece the sunset rule leaves alone keeps its day colour.
+      expect(set ?? FELT_SCENE.day[name as keyof typeof FELT_SCENE.day], name).toBe(hex);
+    }
+    expect(Object.keys(FELT_SCENE.sunset).sort()).toEqual(Object.keys(FELT_SCENE.day).sort());
   });
 
   it('draws every felt edge and glyph the controls use at ≥ 3:1 (06 §7)', () => {

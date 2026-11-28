@@ -191,7 +191,7 @@ export const FELT_SCENE = {
     'grass-edge': '#6b7c56',
     road: '#f6eedb',
     thread: '#fbf6ea',
-    'stone-edge': '#62574a',
+    'stone-edge': '#5a4f42',
   },
 } as const;
 
