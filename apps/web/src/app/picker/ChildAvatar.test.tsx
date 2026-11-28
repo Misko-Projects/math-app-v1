@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ChildAvatar } from './ChildAvatar';
 
-const SKINS = Array.from({ length: 12 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`);
+const SKINS = Array.from({ length: 12 }, (_, i) => `s${String(i + 1).padStart(2, '0')}` as const);
 const HAIRS = [
   'black',
   'brown',
@@ -15,7 +15,7 @@ const HAIRS = [
   'white',
 ];
 
-const draw = (skinTone: string, hairColor: string, plain = false) =>
+const draw = (skinTone: `s${string}`, hairColor: string, plain = false) =>
   renderToStaticMarkup(
     <ChildAvatar name="Ada" avatar={{ skinTone, hairColor }} index={0} plain={plain} />,
   );
