@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { filled, paint } from '../core/paint';
-import { Highlight } from '../core/Shading';
+import { paint } from '../core/paint';
+import { filled, Highlight } from './felt';
 import {
   Awning,
   Barrel,

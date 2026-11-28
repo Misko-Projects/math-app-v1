@@ -339,6 +339,76 @@
 }
 
 /*
+ * The felt island (slice 5): the island scene and its buildings are drawn in felt, so their roots
+ * (.ni-felt-scene, beside .ni-art) take the felt palette back, plus the scene's own felt pieces:
+ * the soft blue sea of the approved home picture and its two scalloped wave bands, the darker
+ * sand under-layer that edges the land on that sea (3:1), the grass piece and its edge (3:1 on
+ * sand) and the cream thread of the stitches. Mirrored as FELT_SCENE in tokens.ts.
+ */
+.ni-art.ni-felt-scene {
+  --color-sea: #5b7aa6;
+  --color-sea-deep: #3f5e8a;
+  --color-sea-dark: #2b4467;
+  --color-shallows: #a4bed5;
+  --color-foam: #eef2f2;
+  --color-sky: #bdd0df;
+  --color-sky-light: #e2e9ee;
+  --color-horizon: #f3e6cc;
+  --color-sand: #e9ddc4;
+  --color-sand-deep: #bfa27a;
+  --color-sand-shadow: #dccba8;
+  --color-paper: #f6eedb;
+  --color-coral: #c5633d;
+  --color-coral-deep: #9d4a2b;
+  --color-sun: #e39a5a;
+  --color-sun-deep: #b8743a;
+  --color-sunshine: #e2a62a;
+  --color-sunshine-light: #f0cb78;
+  --color-sunshine-deep: #b9821b;
+  --color-leaf: #7f9c78;
+  --color-leaf-deep: #4a6649;
+  --color-leaf-dark: #354d35;
+  --color-leaf-light: #b5c8a1;
+  --color-wood: #c89a69;
+  --color-wood-deep: #8e6741;
+  --color-cloud: #fffbf2;
+  --color-pebble: #e6ddcb;
+  --color-pebble-deep: #a0937c;
+  --color-ink: #3a2d29;
+  --color-ink-soft: #5a4a42;
+  --felt-sea: #a4bed5;
+  --felt-sea-band: #8ba9c7;
+  --felt-sea-band-deep: #7290b2;
+  --felt-sky: #c3d3df;
+  --felt-cloud-bank: #e9eff3;
+  --felt-land-rim: #7d5f3f;
+  --felt-grass: #9fb391;
+  --felt-grass-edge: #6a8563;
+  --felt-road: #f6eedb;
+  --felt-thread: #fbf6ea;
+  --felt-stone-edge: #62574a;
+}
+
+/* The felt island at sunset: a warm sky and sand, a dusk-blue sea; ink, paper and pebble keep. */
+.ni-art.ni-felt-scene[data-lighting="sunset"],
+[data-lighting="sunset"] .ni-art.ni-felt-scene {
+  --color-sky: #f3b98f;
+  --color-sky-light: #fbdcbc;
+  --color-horizon: #f8cd9c;
+  --color-sand: #f1d5b2;
+  --color-sand-deep: #cfa173;
+  --color-sand-shadow: #e3bc93;
+  --felt-sea: #a7b6cf;
+  --felt-sea-band: #8c9cbf;
+  --felt-sea-band-deep: #7483ab;
+  --felt-sky: #f3c39e;
+  --felt-cloud-bank: #fbe3cc;
+  --felt-grass: #a3ad86;
+  --felt-grass-edge: #6b7c56;
+  --felt-land-rim: #7a5a3a;
+}
+
+/*
  * 06 §7 reduced motion: idle loops stop, parallax and confetti are off, and every transition becomes
  * a ≤ 150 ms fade. It follows the OS preference; UiProvider's `reducedMotion` prop can also force it
  * on (data-reduced-motion="true"), for example in stories and tests.

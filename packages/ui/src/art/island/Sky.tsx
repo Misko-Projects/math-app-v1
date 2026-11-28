@@ -1,5 +1,6 @@
-import { useId } from 'react';
 import type { Lighting } from '../../tokens/tokens';
+import { feltPaint } from '../../tokens/tokens';
+import { Grain, Stitch } from '../core/felt';
 import { paint } from '../core/paint';
 import { SCENE_BLEED } from './geometry';
 
@@ -8,6 +9,8 @@ export interface SkyProps {
   /** y of the horizon (the sky fills 0…horizon). */
   horizon: number;
   lighting: Lighting;
+  /** The scene's grain pattern id (core/felt), if the sky is grained. */
+  grain?: string;
 }
 
 interface CloudSpec {
@@ -23,86 +26,60 @@ const CLOUDS: readonly CloudSpec[] = [
   { x: 0.78, y: 0.42, s: 0.88 },
 ];
 
+/** The cloud bank's scallops along the horizon: radius and how far their tops rise. */
+const BANK = { r: 34, rise: 22 } as const;
+
+/** The cloud bank on the horizon: a felt strip with a scalloped top (scene units). */
+export function cloudBankPath(width: number, horizon: number, inset = 0): string {
+  const { r, rise } = BANK;
+  const top = horizon - rise + inset;
+  const from = -SCENE_BLEED;
+  const to = width + SCENE_BLEED;
+  let d = `M${from} ${horizon + 2}V${top + r * 0.4}`;
+  for (let x = from; x < to; x += r * 2) {
+    d += `A${r - inset} ${r * 0.62 - inset} 0 0 1 ${x + r * 2} ${top + r * 0.4}`;
+  }
+  return `${d}V${horizon + 2}Z`;
+}
+
+/** The scallops' top edge only, inset, for the stitch that follows it. */
+function bankStitchPath(width: number, horizon: number): string {
+  const { r, rise } = BANK;
+  const inset = 6;
+  const y = horizon - rise + r * 0.4 + inset;
+  let d = `M${-SCENE_BLEED} ${y}`;
+  for (let x = -SCENE_BLEED; x < width + SCENE_BLEED; x += r * 2) {
+    d += `A${r - inset} ${r * 0.62 - inset} 0 0 1 ${x + r * 2} ${y}`;
+  }
+  return d;
+}
+
 /**
- * The sky band above the horizon: a gentle wash (05 §11 allows sky and sea washes), the sun and a
- * few drifting clouds. At sunset the theme remaps the sky colours, and the sun sits low and large.
+ * The sky band above the horizon, in felt (05 §11, slice 5): a soft blue felt sky, a felt sun,
+ * a few drifting felt clouds with an inset stitch, and a scalloped cloud bank sitting on the
+ * horizon with a running stitch along its scallops. No outlines. At sunset the theme warms the
+ * felt colours, and the sun sits low and large.
  */
-export function Sky({ width, horizon, lighting }: SkyProps) {
-  const id = useId();
-  const wash = `sky-wash-${id}`;
+export function Sky({ width, horizon, lighting, grain }: SkyProps) {
   const sunset = lighting === 'sunset';
+  const sky = `M${-SCENE_BLEED} ${-SCENE_BLEED}H${width + SCENE_BLEED}V${horizon}H${-SCENE_BLEED}Z`;
+  const sun = sunset
+    ? { cx: width * 0.68, cy: horizon - 8, r: 58 }
+    : { cx: width * 0.86, cy: 58, r: 34 };
   return (
     <g data-layer="sky">
-      <defs>
-        <linearGradient
-          id={wash}
-          gradientUnits="userSpaceOnUse"
-          x1={0}
-          y1={-200}
-          x2={0}
-          y2={horizon}
-        >
-          <stop offset="0" stopColor={paint('sky')} />
-          <stop offset="0.65" stopColor={paint('sky-light')} />
-          <stop offset="1" stopColor={paint('horizon')} />
-        </linearGradient>
-      </defs>
-      {/* Bleeds far past the scene (a full-screen map shows it around the scene); the wash is in
-          scene units, so the sky inside the scene is the same at any bleed. */}
-      <rect
-        x={-SCENE_BLEED}
-        y={-SCENE_BLEED}
-        width={width + 2 * SCENE_BLEED}
-        height={horizon + SCENE_BLEED}
-        fill={`url(#${wash})`}
-      />
-      {sunset ? (
-        <g data-part="sun">
-          <circle
-            cx={width * 0.68}
-            cy={horizon - 8}
-            r={92}
-            fill={paint('sunshine-light')}
-            opacity={0.35}
-          />
-          <circle
-            cx={width * 0.68}
-            cy={horizon - 8}
-            r={58}
-            fill={paint('sun')}
-            stroke={paint('sun-deep')}
-            strokeWidth={3}
-          />
-          <path
-            d={`M${width * 0.68 - 38} ${horizon - 40}a 44 44 0 0 1 30 -18`}
-            fill="none"
-            stroke={paint('cloud')}
-            strokeWidth={6}
-            strokeLinecap="round"
-            opacity={0.5}
-          />
-        </g>
-      ) : (
-        <g data-part="sun">
-          <circle cx={width * 0.86} cy={58} r={52} fill={paint('sunshine-light')} opacity={0.45} />
-          <circle
-            cx={width * 0.86}
-            cy={58}
-            r={34}
-            fill={paint('sunshine')}
-            stroke={paint('sunshine-deep')}
-            strokeWidth={3}
-          />
-          <path
-            d={`M${width * 0.86 - 20} ${46}a 24 24 0 0 1 16 -12`}
-            fill="none"
-            stroke={paint('cloud')}
-            strokeWidth={5}
-            strokeLinecap="round"
-            opacity={0.6}
-          />
-        </g>
-      )}
+      {/* Bleeds far past the scene (a full-screen map shows it around the scene). */}
+      <path d={sky} fill={feltPaint('sky')} />
+      {grain ? <Grain d={sky} id={grain} /> : null}
+      <g data-part="sun">
+        <circle cx={sun.cx} cy={sun.cy} r={sun.r * 1.42} fill={paint('sunshine-light')} />
+        <circle cx={sun.cx} cy={sun.cy} r={sun.r} fill={paint(sunset ? 'sun' : 'sunshine')} />
+        <Stitch
+          d={`M${sun.cx - sun.r * 0.72} ${sun.cy}a${sun.r * 0.72} ${sun.r * 0.72} 0 1 0 ${sun.r * 1.44} 0a${sun.r * 0.72} ${sun.r * 0.72} 0 1 0 ${-sun.r * 1.44} 0`}
+          color={paint('sunshine-light')}
+          fine
+        />
+      </g>
       {CLOUDS.map((c) => (
         <g
           key={`${c.x}-${c.y}`}
@@ -113,22 +90,23 @@ export function Sky({ width, horizon, lighting }: SkyProps) {
           </g>
         </g>
       ))}
+      <path data-part="cloud-bank" d={cloudBankPath(width, horizon)} fill={feltPaint('cloud-bank')} />
+      <Stitch d={bankStitchPath(width, horizon)} color={feltPaint('sky')} />
     </g>
   );
 }
 
-/** A flat, puffy cloud with a flat base and a soft outline. */
+const CLOUD =
+  'M-62 14 Q-66 -8 -42 -10 Q-38 -34 -12 -30 Q2 -48 26 -34 Q50 -36 52 -12 Q72 -8 66 14 Z';
+
+/** A flat, puffy felt cloud with a flat base and an inset running stitch; no outline. */
 export function Cloud() {
   return (
     <g>
-      <path
-        d="M-62 14 Q-66 -8 -42 -10 Q-38 -34 -12 -30 Q2 -48 26 -34 Q50 -36 52 -12 Q72 -8 66 14 Z"
-        fill={paint('cloud')}
-        stroke={paint('sky')}
-        strokeWidth={3}
-        strokeLinejoin="round"
-      />
-      <path d="M-50 14 H56" stroke={paint('sky-light')} strokeWidth={4} strokeLinecap="round" />
+      <path d={CLOUD} fill={paint('cloud')} />
+      <g transform="translate(2 0) scale(0.8)">
+        <Stitch d={CLOUD} color={feltPaint('sky')} fine />
+      </g>
     </g>
   );
 }

@@ -163,6 +163,46 @@ export const SUNSET_PALETTE = {
 } as const satisfies Partial<Record<PaletteColor, string>>;
 
 /**
+ * The felt island's own pieces (slice 5), as in theme.css `.ni-felt-scene` (`--felt-*`), by day
+ * and at sunset. The island scene and its buildings take PALETTE (litColor) for everything else.
+ */
+export const FELT_SCENE = {
+  day: {
+    sea: '#a4bed5',
+    'sea-band': '#8ba9c7',
+    'sea-band-deep': '#7290b2',
+    sky: '#c3d3df',
+    'cloud-bank': '#e9eff3',
+    'land-rim': '#7d5f3f',
+    grass: '#9fb391',
+    'grass-edge': '#6a8563',
+    road: '#f6eedb',
+    thread: '#fbf6ea',
+    'stone-edge': '#62574a',
+  },
+  sunset: {
+    sea: '#a7b6cf',
+    'sea-band': '#8c9cbf',
+    'sea-band-deep': '#7483ab',
+    sky: '#f3c39e',
+    'cloud-bank': '#fbe3cc',
+    'land-rim': '#7a5a3a',
+    grass: '#a3ad86',
+    'grass-edge': '#6b7c56',
+    road: '#f6eedb',
+    thread: '#fbf6ea',
+    'stone-edge': '#62574a',
+  },
+} as const;
+
+export type FeltSceneColor = keyof (typeof FELT_SCENE)['day'];
+
+/** A felt island piece's colour for SVG fill/stroke (theme.css `--felt-*`). */
+export function feltPaint(color: FeltSceneColor): string {
+  return `var(--felt-${color}, ${FELT_SCENE.day[color]})`;
+}
+
+/**
  * The hex value an art piece (sprite, scene, character, coin) is drawn in: the legacy art palette
  * pinned on its root, under the given lighting. Art contrast checks use this, not PALETTE.
  */

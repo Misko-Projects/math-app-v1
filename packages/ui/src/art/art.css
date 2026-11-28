@@ -165,3 +165,42 @@
 [data-reduced-motion="true"] .art-blink-lid {
   animation: none;
 }
+
+/*
+ * Felt island stitches (slice 5, core/felt.tsx): a running stitch in screen px at every zoom
+ * (`--felt-u` is scene units per CSS px, set on the scene root). The small tier leaves out fine
+ * detail.
+ */
+.ni-felt-stitch {
+  stroke-width: calc(var(--felt-u, 1) * 1.75px);
+  stroke-dasharray: calc(var(--felt-u, 1) * 5px) calc(var(--felt-u, 1) * 4px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-felt-tier="s"] .ni-felt-fine {
+  display: none;
+}
+
+/*
+ * Felt buildings (slice 5, buildings/felt.tsx). On the island a building is a clean felt
+ * silhouette: fine detail is not drawn. A standalone building (the build sheet, a preview) is its
+ * own size container and shows its appliqué detail from 80 px. The lift is one soft drop-shadow per
+ * building (in scene units on the island, so it scales with the map), never an SVG filter.
+ */
+.ni-bldg-fine {
+  display: none;
+}
+.ni-felt-building {
+  container-type: inline-size;
+}
+@container (min-width: 80px) {
+  .ni-felt-building .ni-bldg-fine {
+    display: inline;
+  }
+}
+.ni-felt-scene [data-building] {
+  filter: drop-shadow(0 3px 2.5px rgb(74 42 18 / 0.32));
+}
+.ni-felt-building > [data-part="art"] {
+  filter: drop-shadow(0 2px 2px rgb(74 42 18 / 0.32));
+}

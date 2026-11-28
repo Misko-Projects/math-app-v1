@@ -72,7 +72,8 @@ export function BuildingArtView({
       size={size ?? vb.w}
       title={title}
       lighting={lighting}
-      className={className}
+      // Felt (slice 5): the felt palette, and its own size container for the detail tier.
+      className={`ni-felt-scene ni-felt-building${className ? ` ${className}` : ''}`}
       style={style}
       rootProps={{ 'data-building': id, 'data-stage': String(stage) }}
     >

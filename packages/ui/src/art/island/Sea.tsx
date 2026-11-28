@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import { feltPaint } from '../../tokens/tokens';
+import { Grain, Stitch } from '../core/felt';
 import { hashSeed, paint, seededRandom } from '../core/paint';
 import { SCENE_BLEED } from './geometry';
 
@@ -17,6 +19,8 @@ export interface SeaProps {
   near?: SeaLayerOffset;
   /** Calm water the wave glyphs and glints keep out of (the island's shallows). */
   calm?: SeaCalm;
+  /** The scene's grain pattern id (core/felt), if the sea is grained. */
+  grain?: string;
 }
 
 export interface SeaCalm {
@@ -92,13 +96,37 @@ const WAVE = 'M-16 0q8 -7 16 0q8 -7 16 0';
 export const CALM_MARGIN = 14;
 
 /**
- * The layered sea (05 §3): a deep-to-near wash, then a far and a near layer of wave glyphs that
- * drift slowly and move at different rates when the camera pans (parallax). A few glints sparkle.
- * Idle loops and parallax stop under reduced motion (the scene passes zero offsets then).
+ * The two scalloped felt wave bands at the foot of the sea, just below the scene (clear of the
+ * island and its shallows): how far above the scene's foot (negative: below it).
  */
-export function Sea({ width, top, height, far, near, calm }: SeaProps) {
+const BANDS = [
+  { rise: -10, r: 46, color: 'sea-band' },
+  { rise: -80, r: 40, color: 'sea-band-deep' },
+] as const;
+
+/** A felt wave band: scallops bulging up along y, filled down past the foot (scene units). */
+function bandPath(y: number, r: number, from: number, to: number, bottom: number, inset = 0) {
+  let d = `M${from} ${bottom}V${y}`;
+  for (let x = from; x < to; x += r * 2) d += `A${r - inset} ${r * 0.5 - inset} 0 0 1 ${x + r * 2} ${y}`;
+  return `${d}V${bottom}Z`;
+}
+
+/** The band's scalloped top, inset, for its stitch. */
+function bandStitch(y: number, r: number, from: number, to: number) {
+  const inset = 7;
+  let d = `M${from} ${y + inset}`;
+  for (let x = from; x < to; x += r * 2) d += `A${r - inset} ${r * 0.5 - inset} 0 0 1 ${x + r * 2} ${y + inset}`;
+  return d;
+}
+
+/**
+ * The layered felt sea (05 §3, §11; slice 5): one soft blue felt piece with two scalloped darker
+ * felt wave bands at its foot, then a far and a near layer of short cream thread waves that drift
+ * slowly and move at different rates when the camera pans (parallax). A few glints sparkle. Idle
+ * loops and parallax stop under reduced motion (the scene passes zero offsets then).
+ */
+export function Sea({ width, top, height, far, near, calm, grain }: SeaProps) {
   const id = useId();
-  const wash = `sea-wash-${id}`;
   const calmMask = `sea-calm-${id}`;
   const region = {
     x: -SCENE_BLEED,
@@ -115,21 +143,12 @@ export function Sea({ width, top, height, far, near, calm }: SeaProps) {
   const glints = glyphs(53, width, top + 10, height, 0.35)
     .slice(0, 9)
     .filter((g) => clearOfCalm({ ...g, s: 0.5 }, near, STILL, calm));
+  const from = -SCENE_BLEED;
+  const to = width + SCENE_BLEED;
+  const sea = `M${from} ${top}H${to}V${top + height + SCENE_BLEED}H${from}Z`;
   return (
     <g data-layer="sea">
       <defs>
-        <linearGradient
-          id={wash}
-          gradientUnits="userSpaceOnUse"
-          x1={0}
-          y1={top}
-          x2={0}
-          y2={top + height + 300}
-        >
-          <stop offset="0" stopColor={paint('sea-deep')} />
-          <stop offset="0.55" stopColor={paint('sea')} />
-          <stop offset="1" stopColor={paint('sea')} />
-        </linearGradient>
         {calm && (
           <mask id={calmMask} maskUnits="userSpaceOnUse" {...region}>
             <rect {...region} fill="white" />
@@ -146,20 +165,18 @@ export function Sea({ width, top, height, far, near, calm }: SeaProps) {
           </mask>
         )}
       </defs>
-      {/* Bleeds far past the scene; the wash is in scene units, so it looks the same inside it. */}
-      <rect
-        x={-SCENE_BLEED}
-        y={top}
-        width={width + 2 * SCENE_BLEED}
-        height={height + SCENE_BLEED}
-        fill={`url(#${wash})`}
-      />
-      <path
-        d={`M${-SCENE_BLEED} ${top}H${width + SCENE_BLEED}`}
-        stroke={paint('foam')}
-        strokeWidth={3}
-        opacity={0.6}
-      />
+      {/* Bleeds far past the scene; the felt is in scene units, so it looks the same inside it. */}
+      <path d={sea} fill={feltPaint('sea')} />
+      {grain ? <Grain d={sea} id={grain} /> : null}
+      {BANDS.map((b) => (
+        <g key={b.color} data-part="wave-band">
+          <path
+            d={bandPath(top + height - b.rise, b.r, from, to, top + height + SCENE_BLEED)}
+            fill={feltPaint(b.color)}
+          />
+          <Stitch d={bandStitch(top + height - b.rise, b.r, from, to)} />
+        </g>
+      ))}
       <g data-part="waves" mask={calm ? `url(#${calmMask})` : undefined}>
         <g data-layer="sea-far" transform={`translate(${far?.x ?? 0} ${far?.y ?? 0})`}>
           <g className="motion-loop art-drift">
@@ -169,10 +186,10 @@ export function Sea({ width, top, height, far, near, calm }: SeaProps) {
                 d={WAVE}
                 transform={`translate(${g.x.toFixed(1)} ${g.y.toFixed(1)}) scale(${g.s.toFixed(2)})`}
                 fill="none"
-                stroke={paint('shallows')}
+                stroke={feltPaint('thread')}
                 strokeWidth={3}
                 strokeLinecap="round"
-                opacity={0.55}
+                opacity={0.45}
               />
             ))}
           </g>
@@ -185,10 +202,10 @@ export function Sea({ width, top, height, far, near, calm }: SeaProps) {
                 d={WAVE}
                 transform={`translate(${g.x.toFixed(1)} ${g.y.toFixed(1)}) scale(${g.s.toFixed(2)})`}
                 fill="none"
-                stroke={paint('foam')}
+                stroke={feltPaint('thread')}
                 strokeWidth={3.5}
                 strokeLinecap="round"
-                opacity={0.7}
+                opacity={0.6}
               />
             ))}
           </g>

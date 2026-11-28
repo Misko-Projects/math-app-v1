@@ -1,16 +1,19 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { filled, hashSeed, OUTLINE_OF, outline, paint, STROKE, seededRandom } from '../core/paint';
-import { ContactShadow, Highlight } from '../core/Shading';
+import { hashSeed, OUTLINE_OF, paint, STROKE, seededRandom } from '../core/paint';
+import { filled, Highlight, outline } from './felt';
 import type { BuildingStage } from '../core/types';
 
 /**
  * Shared building blocks for the island's buildings (05 §4, §6, §11). Every building is drawn in
  * scene units (one plot is 100 × 70) with the origin at the bottom-centre of its footprint, y up
- * negative, so the island hub can drop it on `plotBox(plot, footprint)`. Light comes from the
- * top-left; every fill is outlined in its OUTLINE_OF shade; each piece has one soft highlight and
- * stands on a contact shadow.
+ * negative, so the island hub can drop it on `plotBox(plot, footprint)`. Felt appliqué (slice 5,
+ * ./felt): big felt pieces with a thin same-hue edge only where they need one, no highlights and
+ * no ground shadow; fine detail (`FINE`) is drawn only where the building is shown large.
  */
+
+/** Fine detail: drawn only at the large tier (felt.tsx). */
+export const FINE = 'ni-bldg-fine';
 
 /** What a building drawing receives: its stage, and whether the island is at sunset (lit). */
 export interface DrawProps {
@@ -59,9 +62,12 @@ const line = (color: PaletteColor, width: number = STROKE.detail) => ({
 /** A plain stroke in a palette colour (detail lines, poles, ropes). */
 export { line as stroke };
 
-/** The soft ground shadow a building stands on. */
-export function Ground({ w, y = -4, ry }: { w: number; y?: number; ry?: number }) {
-  return <ContactShadow cx={0} cy={y} rx={w / 2} ry={ry ?? Math.min(10, w * 0.08)} />;
+/**
+ * Where a building meets the ground. Felt has no ground shadow (no grey ellipses): the building's
+ * lift is one CSS drop-shadow on its group, so this draws nothing.
+ */
+export function Ground(_props: { w: number; y?: number; ry?: number }) {
+  return null;
 }
 
 /** Idle-loop elements that may leave the art box (smoke). Kept apart for the clipping checks. */
@@ -110,13 +116,13 @@ export function Wall({ x, y, w, h, fill = 'paper', texture = 'none', rx = 3 }: W
     <g>
       <rect x={x} y={y - h} width={w} height={h} rx={rx} {...filled(fill)} />
       {marks.length > 0 ? (
-        <path d={marks.join('')} {...line(edge, 1.6)} opacity={texture === 'brick' ? 0.6 : 0.5} />
+        <path
+          className={FINE}
+          d={marks.join('')}
+          {...line(edge, 1.6)}
+          opacity={texture === 'brick' ? 0.6 : 0.5}
+        />
       ) : null}
-      <path
-        d={`M${x + 4} ${y - 6}V${y - h + 6}`}
-        {...line('cloud', 3)}
-        opacity={fill === 'paper' || fill === 'cloud' ? 0 : 0.35}
-      />
     </g>
   );
 }
@@ -148,7 +154,13 @@ export function Gable({ cx, y, w, h, fill = 'coral', overhang = 7 }: RoofProps) 
         d={`M${l} ${y + 1}L${cx - 5} ${top + 4}Q${cx} ${top - 1} ${cx + 5} ${top + 4}L${r} ${y + 1}Q${r + 1} ${y + 5} ${r - 3} ${y + 5}H${l + 3}Q${l - 1} ${y + 5} ${l} ${y + 1}Z`}
         {...filled(fill)}
       />
-      <path d={rows.join('')} {...line(OUTLINE_OF[fill], 2)} strokeDasharray="7 5" opacity={0.6} />
+      <path
+        className={FINE}
+        d={`M${l + 9} ${y - 3}L${cx} ${top + 9}L${r - 9} ${y - 3}`}
+        {...line('cloud', 1.6)}
+        strokeDasharray="5 4"
+        opacity={0.85}
+      />
       <Highlight
         d={`M${l + 8} ${y - 2}L${cx - 6} ${top + 9}L${cx - 9} ${top + 14}L${l + 13} ${y - 2}Z`}
         opacity={0.32}
@@ -193,18 +205,13 @@ export function ShedRoof({
           d={`M${hiX} ${y + 1}V${y - rise + 2}L${loX} ${y + 1}Z`}
           fill={paint(wall)}
           stroke={outline(wall)}
-          strokeWidth={STROKE.outline}
+          strokeWidth={2}
           strokeLinejoin="round"
         />
       ) : null}
       <path
         d={`M${hiEnd} ${y - rise - 2 - overhang * slope}L${loEnd} ${y - 2 + overhang * slope}V${y + 4 + overhang * slope}L${hiEnd} ${y - rise + 4 - overhang * slope}Z`}
         {...filled(fill)}
-      />
-      <path
-        d={`M${hiEnd + dir * 6} ${y - rise + 0.5}L${loEnd - dir * 10} ${y - 3}`}
-        {...line('cloud', 2.5)}
-        opacity={0.4}
       />
     </g>
   );
@@ -219,11 +226,6 @@ export function Cone({ cx, y, w, h, fill = 'sea-deep', overhang = 5 }: RoofProps
       <path
         d={`M${l} ${y + 2}Q${cx - w * 0.15} ${y - h * 0.45} ${cx} ${y - h}Q${cx + w * 0.15} ${y - h * 0.45} ${r} ${y + 2}Q${cx} ${y + 7} ${l} ${y + 2}Z`}
         {...filled(fill)}
-      />
-      <path
-        d={`M${cx - w * 0.28} ${y - 2}Q${cx - w * 0.12} ${y - h * 0.45} ${cx - 2} ${y - h + 8}`}
-        {...line('cloud', 3)}
-        opacity={0.35}
       />
     </g>
   );
@@ -248,11 +250,6 @@ export function Dome({
       <path
         d={`M${cx - w / 2} ${y}C${cx - w / 2} ${y - h * 1.3} ${cx + w / 2} ${y - h * 1.3} ${cx + w / 2} ${y}Z`}
         {...filled(fill)}
-      />
-      <path
-        d={`M${cx - w * 0.32} ${y - h * 0.3}Q${cx - w * 0.26} ${y - h * 0.78} ${cx - w * 0.05} ${y - h * 0.86}`}
-        {...line('cloud', 3)}
-        opacity={0.4}
       />
     </g>
   );
@@ -294,7 +291,7 @@ export function Awning({
         d={`${scallop}V${y - h}H${x}Z`}
         fill="none"
         stroke={outline(stripe)}
-        strokeWidth={STROKE.outline}
+        strokeWidth={2}
         strokeLinejoin="round"
       />
     </g>
@@ -320,7 +317,9 @@ export interface WindowProps {
 export function Window({ x, y, w = 14, h = 14, lit, shape = 'square', frame }: WindowProps) {
   const edge = paint(frame ?? 'wood-deep');
   const pane = paint(lit ? 'sunshine-light' : 'sky-light');
-  const common = { fill: pane, stroke: edge, strokeWidth: 2.5, strokeLinejoin: 'round' as const };
+  // Felt: the pane is a patch sewn on a slightly larger frame patch (wood-deep, the frame's
+  // contrast pair), so it reads as two felt pieces, not an outlined box.
+  const common = { fill: pane, stroke: edge, strokeWidth: 3, strokeLinejoin: 'round' as const };
   let pane$: ReactNode;
   let halo: ReactNode = null;
   let bars = '';
@@ -373,14 +372,14 @@ export function Window({ x, y, w = 14, h = 14, lit, shape = 'square', frame }: W
     <g data-part={lit ? 'window-lit' : 'window'}>
       {halo}
       {pane$}
-      <path d={bars} stroke={edge} strokeWidth={2} strokeLinecap="round" fill="none" />
-      {lit ? null : (
-        <path
-          d={`M${x - w / 2 + 3} ${y - 1}l${Math.min(5, w / 3)} ${-Math.min(5, h / 3)}`}
-          {...line('cloud', 2.5)}
-          opacity={0.9}
-        />
-      )}
+      <path
+        className={FINE}
+        d={bars}
+        stroke={edge}
+        strokeWidth={2}
+        strokeLinecap="round"
+        fill="none"
+      />
     </g>
   );
 }
@@ -408,6 +407,7 @@ export function Door({
         {...filled(fill)}
       />
       <path
+        className={FINE}
         d={`M${x - r / 3} ${y - 3}V${y - h + r + 1}M${x + r / 3} ${y - 3}V${y - h + r + 1}`}
         {...line(OUTLINE_OF[fill], 1.5)}
         opacity={0.55}
@@ -917,6 +917,7 @@ export function Crate({
       <rect x={x} y={y - s} width={s} height={s} rx={1.8} {...filled(fill, 2.2)} />
       <path
         d={`M${x + 2.5} ${y - 2.5}L${x + s - 2.5} ${y - s + 2.5}M${x + 2.5} ${y - s + 2.5}L${x + s - 2.5} ${y - 2.5}`}
+        className={FINE}
         {...line(OUTLINE_OF[fill], 1.6)}
         opacity={0.75}
       />
@@ -1064,7 +1065,7 @@ export function Deck({
   return (
     <g data-part="deck">
       <rect x={x1} y={y} width={x2 - x1} height={t} rx={2} {...filled(fill)} />
-      <path d={seams.join('')} {...line(OUTLINE_OF[fill], 1.5)} opacity={0.6} />
+      <path className={FINE} d={seams.join('')} {...line(OUTLINE_OF[fill], 1.5)} opacity={0.6} />
       <path
         d={`M${x1 + 4} ${y + 2.5}H${x1 + (x2 - x1) * 0.4}`}
         {...line('cloud', 2)}

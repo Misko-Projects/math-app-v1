@@ -18,7 +18,7 @@ import type {
   IslandState,
   MaterialId,
 } from '@number-island/shared';
-import { plotBox } from '@number-island/ui';
+import { ISLAND_LAYOUT, plotBox } from '@number-island/ui';
 import { ChildAvatar } from '@/app/picker/ChildAvatar';
 import type { SceneMap } from '../building/PlotTargets';
 
@@ -77,8 +77,19 @@ const BADGE = 36;
 const MAKER = 28;
 const MAKER_OVERLAP = 6;
 const AVATAR = 64;
-/** How far each further badge of a shared project rises above the one before it. */
-const STACK_STEP = 26;
+/** How far each further badge of a shared project rises above the one before it (of its size). */
+const STACK_RATIO = 0.72;
+/** A map badge's gap from its footprint's front-left corner (px). */
+const BADGE_INSET = 2;
+
+/**
+ * A map badge's size (px) for the scene's scale (px per scene unit): about 40 % of a plot's
+ * width, never larger than the Storehouse badge, so on a full island it tags a building's corner
+ * instead of covering it.
+ */
+export function badgeSize(scale: number): number {
+  return Math.round(Math.max(12, Math.min(BADGE, 0.4 * scale * ISLAND_LAYOUT.cellW)));
+}
 
 const TOLD_KEY = 'ni.island.displaced.told';
 
@@ -182,12 +193,14 @@ export function BuildingBadges({
           b.plot,
           gameData.buildings.find((d) => d.id === b.buildingId)?.footprint,
         );
+        const size = badgeSize(map?.scale ?? 0);
         return (
           <span
             key={b.instanceId}
             className="absolute"
-            // The foot of the building: the middle of its footprint's front edge.
-            style={map?.point(box.x + box.w / 2, box.y + box.h)}
+            // A small tag in the front-left corner of the footprint, the same place on every
+            // building, so the building stays seen (felt slice 5).
+            style={map?.point(box.x, box.y + box.h)}
             role="img"
             aria-label={names(who)}
             data-built-by={b.instanceId}
@@ -198,9 +211,13 @@ export function BuildingBadges({
               <span
                 key={m.profile.id}
                 className="absolute"
-                style={{ left: -BADGE / 2, top: -BADGE - i * STACK_STEP, zIndex: i }}
+                style={{
+                  left: BADGE_INSET,
+                  top: -size - BADGE_INSET - i * size * STACK_RATIO,
+                  zIndex: i,
+                }}
               >
-                <ChildBadge member={m} size={BADGE} />
+                <ChildBadge member={m} size={size} />
               </span>
             ))}
           </span>

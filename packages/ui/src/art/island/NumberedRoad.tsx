@@ -1,5 +1,6 @@
 import type { IslandDef } from '@number-island/shared';
 import { useMemo } from 'react';
+import { feltPaint } from '../../tokens/tokens';
 import { paint } from '../core/paint';
 import { type StonePlacement, smoothPath } from './geometry';
 import { RoadStoneMark, TenFlag } from './RoadStone';
@@ -32,7 +33,7 @@ export interface NumberedRoadProps {
 }
 
 /**
- * The Numbered Road (05 §3), a linear board: a soft sandy trail through the stones in order, one
+ * The Numbered Road (05 §3), a linear board: a plain cream felt strip through the stones in order, one
  * stone for every number, each at its own spot. Where the road has room, a stone is a numbered
  * stone. Where stones crowd (`planRoad`), each is an evenly spaced bead, so the beads between two
  * numbers always match the numbers missing, and signposts carry stone 1, the tens and the
@@ -54,30 +55,20 @@ export function NumberedRoad({
   );
   if (plan.numbered.length === 0 && plan.beads.length === 0) return null;
   const trail = plan.trail.length > 1 ? smoothPath(plan.trail) : '';
-  const outer = 34 * plan.scale;
-  const inner = 26 * plan.scale;
+  const width = roadWidth(plan.scale);
   return (
     <g data-layer="road" data-road-length={roadLength}>
+      {/* One plain cream felt strip: no stitch and nothing repeated beside the stones. */}
       {trail && roadLength > 1 ? (
-        <>
-          <path
-            d={trail}
-            fill="none"
-            stroke={paint('sand-deep')}
-            strokeWidth={outer}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity={0.55}
-          />
-          <path
-            d={trail}
-            fill="none"
-            stroke={paint('sand-shadow')}
-            strokeWidth={inner}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </>
+        <path
+          data-part="road-strip"
+          d={trail}
+          fill="none"
+          stroke={feltPaint('road')}
+          strokeWidth={width}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       ) : null}
       {plan.beads.map((b) => (b.pin ? <Pin key={b.n} bead={b} /> : <Bead key={b.n} bead={b} />))}
       {plan.numbered.map((s) => (
@@ -88,6 +79,11 @@ export function NumberedRoad({
       ))}
     </g>
   );
+}
+
+/** The road strip's drawn width for a plan's scale (roadFootprint keeps detail off it). */
+export function roadWidth(scale: number): number {
+  return 34 * scale;
 }
 
 /**
@@ -117,9 +113,10 @@ function Stone({ stone, scale }: { stone: PlannedStone; scale: number }) {
 
 /**
  * One stone as a bead, where the road is crowded. States differ by shape, not colour alone
- * (06 §7): laid is a solid little stone with a highlight; planned is a dashed outline. (The next
- * and counted stones are never beads: they stand beside the road as full stones, see Stone.)
- * Every outline is ink (≥ 3:1 on sand and grass).
+ * (06 §7): laid is a solid little felt stone; planned is a dashed outline. Every bead is the same
+ * (they are counted). (The next and counted stones are never beads: they stand beside the road as
+ * full stones, see Stone.) A laid bead's edge is the stone edge (≥ 3:1 on sand and grass); a
+ * planned bead's dashes are ink.
  */
 function Bead({ bead }: { bead: RoadBead }) {
   const { n, x, y, r, state } = bead;
@@ -133,35 +130,15 @@ function Bead({ bead }: { bead: RoadBead }) {
       data-bead="true"
       data-ten={n % 10 === 0 ? 'true' : undefined}
     >
-      {planned ? null : (
-        <ellipse
-          cx={0}
-          cy={r * 0.7}
-          rx={r * 1.05}
-          ry={r * 0.4}
-          fill={paint('ink')}
-          opacity={0.15}
-        />
-      )}
       <circle
         cx={0}
         cy={0}
         r={r}
         fill={paint(planned ? 'sand' : 'pebble-deep')}
-        stroke={paint(planned ? 'ink-soft' : 'ink')}
+        stroke={planned ? paint('ink-soft') : feltPaint('stone-edge')}
         strokeWidth={line}
         strokeDasharray={planned ? `${Math.max(1, r * 0.6)} ${Math.max(0.8, r * 0.5)}` : undefined}
       />
-      {/* A laid bead is a solid little stone: a darker body with a light highlight on top. */}
-      {planned || r < 2.5 ? null : (
-        <path
-          d={`M${-r * 0.5} ${-r * 0.2}Q${-r * 0.35} ${-r * 0.6} ${r * 0.1} ${-r * 0.6}`}
-          fill="none"
-          stroke={paint('pebble')}
-          strokeWidth={Math.min(2, r * 0.3)}
-          strokeLinecap="round"
-        />
-      )}
     </g>
   );
 }
@@ -213,8 +190,8 @@ function Signpost({ sign }: { sign: RoadSign }) {
         width={w}
         height={h}
         rx={10}
-        fill={paint(counting ? 'sunshine-light' : 'cloud')}
-        stroke={paint('ink')}
+        fill={paint(counting ? 'sunshine-light' : 'paper')}
+        stroke={counting || next ? paint('ink') : feltPaint('stone-edge')}
         strokeWidth={counting ? 4 : 2.5}
         strokeDasharray={next ? '7 5' : undefined}
       />

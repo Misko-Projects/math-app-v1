@@ -1,5 +1,5 @@
-import { filled, paint } from '../core/paint';
-import { Highlight } from '../core/Shading';
+import { paint } from '../core/paint';
+import { filled, Highlight } from './felt';
 import {
   Bunting,
   Chimney,

@@ -11,6 +11,7 @@ import {
 import { useReducedMotion } from '../../preferences/UiProvider';
 import type { ArtProps } from '../core/ArtSvg';
 import { ArtSvg } from '../core/ArtSvg';
+import { FeltGrainDefs, feltTier } from '../core/felt';
 import {
   type Box,
   HALO_REACH,
@@ -18,6 +19,7 @@ import {
   ISLAND_LAYOUT,
   insideLoops,
   landLoops,
+  smoothPath,
   landPlots,
   plotKey,
   SCENE_BLEED,
@@ -27,7 +29,7 @@ import {
   terrainOf,
 } from './geometry';
 import { IslandLand, shallowsPath } from './IslandLand';
-import { NextStoneHit, NumberedRoad } from './NumberedRoad';
+import { NextStoneHit, NumberedRoad, roadWidth } from './NumberedRoad';
 import { PlotMarker, type PlotMarkerProps } from './PlotMarker';
 import { nextHitRadius, planRoad, roadFootprint } from './roadPlan';
 import { CALM_MARGIN, Sea } from './Sea';
@@ -114,7 +116,9 @@ export function IslandScene({
   style,
 }: IslandSceneProps) {
   const reduced = useReducedMotion();
-  const clip = `sea-clip-${useId()}`;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const clip = `sea-clip-${uid}`;
+  const grain = `felt-grain-${uid}`;
   const plots = useMemo(() => landPlots(island, ringsUnlocked), [island, ringsUnlocked]);
   const terrain = useMemo(() => terrainOf(island, ringsUnlocked), [island, ringsUnlocked]);
   const land = useMemo(() => new Set(plots.map(plotKey)), [plots]);
@@ -125,6 +129,13 @@ export function IslandScene({
     [island.road, roadLength, counting, onLand, land],
   );
   const blocked = useMemo(() => roadFootprint(plan), [plan]);
+  const road = useMemo(
+    () =>
+      plan.trail.length > 1 && roadLength > 1
+        ? { d: smoothPath(plan.trail), width: roadWidth(plan.scale) }
+        : undefined,
+    [plan, roadLength],
+  );
   const cam = clampCamera(camera);
   const f = (k: keyof typeof PARALLAX) => (reduced ? 1 : PARALLAX[k]);
   const shift = (k: keyof typeof PARALLAX) => ({ x: -cam.x * f(k), y: -cam.y * f(k) });
@@ -171,11 +182,21 @@ export function IslandScene({
       fit={fit}
       title={title}
       lighting={lighting}
-      className={className}
-      style={{ overflow: fit === 'fill' ? 'visible' : 'hidden', ...style }}
-      rootProps={{ 'data-scene': 'island', 'data-parallax': reduced ? 'off' : 'on' }}
+      className={className ? `ni-felt-scene ${className}` : 'ni-felt-scene'}
+      style={{
+        overflow: fit === 'fill' ? 'visible' : 'hidden',
+        // Scene units per CSS px: felt stitches are the same thread at every zoom (core/felt).
+        ['--felt-u' as string]: pxPerUnit > 0 ? (1 / pxPerUnit).toFixed(3) : 1,
+        ...style,
+      }}
+      rootProps={{
+        'data-scene': 'island',
+        'data-parallax': reduced ? 'off' : 'on',
+        'data-felt-tier': feltTier(pxPerUnit),
+      }}
     >
       <defs>
+        <FeltGrainDefs id={grain} />
         <clipPath id={clip}>
           <rect
             x={-SCENE_BLEED}
@@ -185,7 +206,7 @@ export function IslandScene({
           />
         </clipPath>
       </defs>
-      <Sky width={SCENE_W} horizon={HORIZON_Y} lighting={lighting} />
+      <Sky width={SCENE_W} horizon={HORIZON_Y} lighting={lighting} grain={grain} />
       {/* Only the drifting wave glyphs are clipped to the sea; the island never needs a clip. */}
       <g clipPath={`url(#${clip})`}>
         <Sea
@@ -195,10 +216,18 @@ export function IslandScene({
           far={shift('seaFar')}
           near={shift('seaNear')}
           calm={{ ...shallows, ...isl }}
+          grain={grain}
         />
       </g>
       <g data-layer="island" transform={`translate(${isl.x} ${isl.y})`}>
-        <IslandLand plots={plots} terrain={terrain} clearPlots={marked} blocked={blocked} />
+        <IslandLand
+          plots={plots}
+          terrain={terrain}
+          clearPlots={marked}
+          blocked={blocked}
+          grain={grain}
+          road={road}
+        />
       </g>
       {/* What stands on the island, then the road above it (05 §11: nothing hides a road stone),
           the plot markers, and the next stone's tap target on top of all. */}

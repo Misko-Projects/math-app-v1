@@ -5,7 +5,7 @@ import { GRASS_INSET, GRASS_WOBBLE, plotBox } from './geometry';
 /**
  * A buildable-plot highlight (05 §6: "tap a highlighted plot"). States differ by shape and motion,
  * not colour alone (06 §7): `available` is a dashed outline with a plus; `selected` is a solid
- * thick ring with a check that gently pulses. Outlines are ink, ≥ 3:1 on sand and grass by day and
+ * thick ring with a check that gently pulses. Outlines are navy thread (sea-dark), ≥ 3:1 on the felt sand and grass by day and
  * at sunset (06 §7).
  */
 export type PlotMarkerState = 'available' | 'selected';
@@ -45,7 +45,7 @@ export function PlotMarker({ plot, footprint = [1, 1], state = 'available' }: Pl
         rx={11}
         fill={paint('cloud')}
         fillOpacity={selected ? 0.5 : 0.32}
-        stroke={paint('ink')}
+        stroke={paint('sea-dark')}
         strokeWidth={selected ? PLOT_MARKER_STROKE : 3.5}
         strokeDasharray={selected ? undefined : '10 7'}
         strokeLinecap="round"
@@ -58,8 +58,8 @@ export function PlotMarker({ plot, footprint = [1, 1], state = 'available' }: Pl
           cx={cx}
           cy={cy}
           r={BADGE_R}
-          fill={paint(selected ? 'ink' : 'cloud')}
-          stroke={paint(selected ? 'cloud' : 'ink')}
+          fill={paint(selected ? 'sea-dark' : 'cloud')}
+          stroke={paint(selected ? 'cloud' : 'sea-dark')}
           strokeWidth={2.5}
         />
         <path
@@ -69,7 +69,7 @@ export function PlotMarker({ plot, footprint = [1, 1], state = 'available' }: Pl
               : `M${cx - 7 * k} ${cy}h${14 * k}M${cx} ${cy - 7 * k}v${14 * k}`
           }
           fill="none"
-          stroke={paint(selected ? 'cloud' : 'ink')}
+          stroke={paint(selected ? 'cloud' : 'sea-dark')}
           strokeWidth={3}
           strokeLinecap="round"
           strokeLinejoin="round"
