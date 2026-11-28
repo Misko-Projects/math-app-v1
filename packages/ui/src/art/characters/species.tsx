@@ -801,15 +801,7 @@ function Clockfish({ c, pose, slot, delay }: BodyProps) {
       <path d="M58 60C68 36 102 30 120 50Z" {...fillOf(c.accent)} />
       <Seam d="M68 54C76 44 94 40 106 48" />
       {/* The winding crown of a pocket watch. */}
-      <circle
-        cx={146}
-        cy={34}
-        r={7}
-        fill="none"
-        stroke={paint(OUTLINE(c.accent))}
-        strokeWidth={6}
-      />
-      <circle cx={146} cy={34} r={7} fill="none" stroke={paint(c.accent)} strokeWidth={2.5} />
+      <Tube d="M139 34a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" w={4.5} fill={c.accent} />
       <rect x={139} y={38} width={14} height={14} rx={3} {...fillOf(c.accent, 2.5)} />
       <path d={CLOCKFISH_BODY} {...fillOf(c.body)} />
       <Grain d={CLOCKFISH_BODY} />

@@ -4,7 +4,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, feltColor } from '../../tokens/tokens';
-import { pairRatio } from '../core/contrast';
 import { materialArtFor, registeredArt } from '../registry';
 import { MATERIAL_CONTRAST_PAIRS, MATERIAL_EDGES, MATERIAL_IDS, materialArt } from '.';
 import { MATERIAL_EDGE_OF, MATERIAL_SURFACES } from './MaterialSvg';
@@ -103,7 +102,8 @@ describe('material icon contrast (06 §7: icons ≥ 3:1)', () => {
   for (const p of MATERIAL_CONTRAST_PAIRS) {
     for (const l of ['day', 'sunset'] as const) {
       it(`${p.use} (${l}) ≥ ${p.min}:1`, () => {
-        expect(pairRatio(p, l)).toBeGreaterThanOrEqual(p.min);
+        // Materials draw in the felt palette (slice 6), so their marks are measured in it.
+        expect(contrastRatio(feltColor(p.fg, l), feltColor(p.bg, l))).toBeGreaterThanOrEqual(p.min);
       });
     }
   }

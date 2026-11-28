@@ -152,7 +152,8 @@ const FRIEND_SCALE = 0.74;
  */
 const TURTLE_STEP = 210;
 const OLD_TURTLE_STEP = 186;
-const ROW_STEP = 150;
+const ROW_STEP = 190;
+const OLD_ROW_STEP = 118;
 const BACK_ROW_SHIFT = 60;
 /** A Ten Turtle's default width in a family, in CSS px (pebbles ≈ 9 px across). */
 const TURTLE_PX = 112;
@@ -205,6 +206,12 @@ function tensFamily(
     }
   });
   let h = frontY + CRITTER_H;
+  // The old layout's height, for the art-slot rule below.
+  const oldFrontY = twoRows ? OLD_ROW_STEP : 0;
+  const oldH = Math.max(
+    oldFrontY + CRITTER_H,
+    ones > 0 ? oldFrontY + CRITTER_H * (1 - FRIEND_SCALE) + 8 + CRITTER_H * FRIEND_SCALE : 0,
+  );
   if (ones > 0) {
     const lastRow = rows[rows.length - 1] ?? 1;
     const fx = (lastRow - 1) * TURTLE_STEP + CRITTER_W - 18;
@@ -226,10 +233,21 @@ function tensFamily(
       />,
     );
   }
+  // The art slot never gets shorter than the old layout drew it at the same width (review R1: a
+  // request card's button kept its height): spare height goes above the family, so it still
+  // stands on the card's floor.
+  const keepH = ((oldH + 12) * (w + 12)) / (widthAt(OLD_TURTLE_STEP) + 12) - 12;
+  const lift = Math.max(0, keepH - h);
+  h += lift;
   // By default every turtle is drawn the same size (TURTLE_PX wide), however many ride together.
   // A teen draws bigger so the friend's smaller pebbles stay ≥ 9 px across too.
   const px = ones > 0 ? TURTLE_PX / FRIEND_SCALE : TURTLE_PX;
-  return { w, h, size: Math.round((px * w) / CRITTER_W), body: items };
+  return {
+    w,
+    h,
+    size: Math.round((px * w) / CRITTER_W),
+    body: lift > 0 ? <g transform={`translate(0 ${lift})`}>{items}</g> : items,
+  };
 }
 
 function single(

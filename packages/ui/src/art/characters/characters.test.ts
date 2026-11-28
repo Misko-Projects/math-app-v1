@@ -369,6 +369,34 @@ describe('felt islanders (slice 6)', () => {
     };
     for (const n of [10, 13, 30, 50, 60, 80, 100]) expect(radiusPx(n)).toBeCloseTo(old(n), 2);
   });
+
+  it('never draws a family’s art slot shorter than before at the 112 px box (review R1)', () => {
+    const heightPx = (n: number) => {
+      const out = svg({ species: 'turtle', palette: 'leaf', number: n, family: 'tens', size: 112 });
+      const vb = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(out);
+      return (112 * Number(vb?.[2])) / Number(vb?.[1]);
+    };
+    const oldPx = (n: number) => {
+      const { rows, ones } = tensLayout(n);
+      const shifted = rows.length === 2 ? 60 : 0;
+      const row = Math.max(...rows.map((c, i) => (i === 0 ? shifted : 0) + (c - 1) * 186));
+      const last = rows[rows.length - 1] ?? 1;
+      const friend = ones > 0 ? (last - 1) * 186 + CRITTER_W - 18 + CRITTER_W * 0.74 : 0;
+      const front = rows.length === 2 ? 118 : 0;
+      const h = Math.max(front + 200, ones > 0 ? front + 200 * 0.26 + 8 + 200 * 0.74 : 0);
+      return (112 * (h + 12)) / (Math.max(row + CRITTER_W, friend) + 12);
+    };
+    for (const n of [10, 13, 20, 30, 47, 50, 60, 80, 100])
+      expect(heightPx(n), String(n)).toBeGreaterThanOrEqual(oldPx(n) - 0.01);
+  });
+
+  it('keeps a two-row family’s rows apart: the back row stands a full turtle above the front', () => {
+    const out = svg({ species: 'turtle', palette: 'leaf', number: 60, family: 'tens', size: 112 });
+    const ys = [...out.matchAll(/data-critter="turtle"[^>]*/g)].map((m) => m[0]);
+    expect(ys.length).toBe(6);
+    // The front row sits 190 units below the back: a turtle's body (y 44…188) plus a clear gap.
+    expect(out).toContain('translate(0 190)');
+  });
 });
 
 describe('character source', () => {

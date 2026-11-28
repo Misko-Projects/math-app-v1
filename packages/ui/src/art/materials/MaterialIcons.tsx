@@ -312,7 +312,7 @@ export function BeamIcon(props: ArtProps) {
       <circle cx={55} cy={33} r={1} fill={paint('wood-deep')} />
       <path
         d="M11 30v6M18 30v4M25 30v6M32 30v4M39 30v6M46 30v4"
-        stroke={paint('wood-deep')}
+        stroke={paint('ink-soft')}
         strokeWidth={2}
         strokeLinecap="round"
       />

@@ -30,6 +30,7 @@ const row = (
 const LOOK_ROWS: readonly Row[] = [
   row('Ten Turtles, 30 (sea)', 'turtle', 'sea', 30, 'tens'),
   row('Ten Turtles, 50 (sun)', 'turtle', 'sun', 50, 'tens'),
+  row('Ten Turtles, 60 (leaf)', 'turtle', 'leaf', 60, 'tens'),
   row('Ten Turtles, 80 (sky)', 'turtle', 'sky', 80, 'tens'),
   row('Ten Turtle + seal, 13', 'seal', 'leaf', 13, 'tens'),
   row('Seal, 3 (sun)', 'seal', 'sun', 3),

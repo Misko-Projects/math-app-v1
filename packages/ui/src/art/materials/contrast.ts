@@ -32,8 +32,8 @@ export const MATERIAL_CONTRAST_PAIRS: readonly ArtContrastPair[] = [
   { use: 'Ticket boat (sea-deep on the ticket paper)', fg: 'sea-deep', bg: 'paper', min: 3 },
   { use: 'Ticket perforation (ink-soft on paper)', fg: 'ink-soft', bg: 'paper', min: 3 },
   {
-    use: 'Beam measuring marks (wood-deep on the timber)',
-    fg: 'wood-deep',
+    use: 'Beam measuring marks (ink-soft on the timber)',
+    fg: 'ink-soft',
     bg: 'sunshine',
     min: 3,
   },
