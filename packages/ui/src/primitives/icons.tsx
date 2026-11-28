@@ -242,7 +242,13 @@ export function HandPointerIcon({
 export function CrateIcon(props: IconProps) {
   return (
     <Svg {...props}>
-      <ellipse cx="22" cy="43" rx="18" ry="2.5" fill="color-mix(in srgb, var(--felt-shade) 16%, transparent)" />
+      <ellipse
+        cx="22"
+        cy="43"
+        rx="18"
+        ry="2.5"
+        fill="color-mix(in srgb, var(--felt-shade) 16%, transparent)"
+      />
       <rect
         x="5"
         y="18"

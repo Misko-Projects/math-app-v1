@@ -320,6 +320,14 @@
     transform var(--duration-tap) ease-out,
     box-shadow var(--duration-tap) ease-out;
 }
+[data-reduced-motion="true"] .ni-pz__card {
+  transition-duration: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-pz__card {
+    transition-duration: 0ms;
+  }
+}
 .ni-pz__card::before {
   content: "";
   position: absolute;
@@ -383,14 +391,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ni-pz__card:active:not(:disabled) {
     transform: none;
-  }
-}
-
-[data-reduced-motion="true"] .ni-pz__card {
-  transition-duration: 0ms;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ni-pz__card {
-    transition-duration: 0ms;
   }
 }
