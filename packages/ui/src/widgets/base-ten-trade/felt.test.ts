@@ -36,7 +36,12 @@ describe('base-ten-trade furniture in felt (slice 10)', () => {
       if (body.includes('outline:')) expect(body).toContain('outline: 4px solid var(--color-sea-deep)');
     }
     // The box being typed into shows the entry box's writing line, never a halo ring.
-    expect(rule('.ni-btt__box[data-state="active"]')).not.toMatch(/box-shadow|border-color/);
+    const active = rule('.ni-btt__box[data-state="active"]');
+    expect(active).not.toMatch(/box-shadow/);
+    // …and reads at a glance: solid navy on cream, unlike an empty box (dashed ink-soft on pale sky).
+    expect(active).toContain('border-style: solid');
+    expect(active).toContain('border-color: var(--color-sea-dark)');
+    expect(active).toContain('--box-bg: var(--color-cloud)');
   });
 
   it('puts the answer boxes on the entry box: navy edge, dashed ink-soft only when empty', () => {

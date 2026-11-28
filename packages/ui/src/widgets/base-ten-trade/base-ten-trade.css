@@ -827,10 +827,15 @@ button.ni-btt__box:focus-visible {
   border-color: var(--color-ink-soft);
 }
 /*
- * The box being typed into: the app's entry box's stitched ink writing line (.ni-number, 9:1) and
- * the caret, never a ring (a sea-deep ring is the demo's invitation). The edge keeps its width.
+ * The box being typed into: the app's entry box in its active state (.ni-number, as on the number
+ * pad screens): a solid navy edge on the cream fill, the stitched ink writing line (9:1) and the
+ * caret. Told from an empty box (dashed, pale) by edge style and fill, not by the caret alone;
+ * never a ring (a sea-deep ring is the demo's invitation). The edge keeps its width.
  */
 .ni-btt__box[data-state="active"] {
+  --box-bg: var(--color-cloud);
+  border-style: solid;
+  border-color: var(--color-sea-dark);
   background:
     repeating-linear-gradient(90deg, var(--color-ink) 0 7px, transparent 7px 12px) center bottom 7px
     / calc(100% - 20px) 3px no-repeat,
