@@ -385,6 +385,10 @@
   border-radius: 14%;
   pointer-events: none;
 }
+/* Never under an object, which covers most of the cell (as the kit's frame). */
+.ni-mset__slot:has(.ni-mset__item)::before {
+  content: none;
+}
 .ni-mset__slot[data-off="true"] {
   opacity: 0.3;
 }
