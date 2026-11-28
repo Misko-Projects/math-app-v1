@@ -345,9 +345,9 @@
  * sand under-layer that edges the land, the grass piece and its soft edge (scenery edges are soft,
  * about 2:1 on sand, never brown: land, sea and grass are told apart by hue, layer and stitch), the
  * stone edge (3:1: stones are read) and the cream thread of the stitches. Mirrored as FELT_SCENE
- * in tokens.ts.
+ * in tokens.ts. Felt characters (.ni-felt-art: the islanders, slice 6) take the same palette.
  */
-.ni-art.ni-felt-scene {
+.ni-art:is(.ni-felt-scene, .ni-felt-art) {
   --color-sea: #5b7aa6;
   --color-sea-deep: #3f5e8a;
   --color-sea-dark: #2b4467;
@@ -392,8 +392,8 @@
 }
 
 /* The felt island at sunset: a warm sky and sand, a dusk-blue sea; ink, paper and pebble keep. */
-.ni-art.ni-felt-scene[data-lighting="sunset"],
-[data-lighting="sunset"] .ni-art.ni-felt-scene {
+.ni-art:is(.ni-felt-scene, .ni-felt-art)[data-lighting="sunset"],
+[data-lighting="sunset"] .ni-art:is(.ni-felt-scene, .ni-felt-art) {
   --color-sky: #f3b98f;
   --color-sky-light: #fbdcbc;
   --color-horizon: #f8cd9c;

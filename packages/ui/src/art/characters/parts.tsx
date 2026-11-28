@@ -1,12 +1,14 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { OUTLINE_OF, paint } from '../core/paint';
+import { paint } from '../core/paint';
+import { CRITTER_EDGE, type CritterTier } from './felt';
 import { PEBBLE_MARK, TEN_FRAME, tenFrameSlots } from './pebbling';
 
 /**
  * Parts every character shares (05 §11): eyes, cheeks, mouths, limbs, the pebble frame, and the idle
- * loops. Sharing them is what makes Glim and the Pebblings read as one cast: the same eye
- * construction, outline weight and top-left light.
+ * loops. Since Felt & Stitch slice 6 they are felt: pieces with no ink outline (a thin same-hue edge
+ * on the outer silhouette only, felt.ts), button-bead eyes, sewn smiles, solid felt cheeks, grain
+ * and a stitched seam on the big pieces, no painted highlights.
  */
 
 // ---------- motion ----------
@@ -115,57 +117,120 @@ export function Pivot({
   );
 }
 
+// ---------- felt (slice 6) ----------
+
+/** Where a critter is being drawn: its edge pass or its fill pass, its tier and grain pattern. */
+export interface CritterFeltCtx {
+  /** The edge pass (under the fill pass): faces, slots, seams and grain draw nothing in it. */
+  edge: boolean;
+  tier: CritterTier;
+  /** The id of the grain pattern in this SVG, or null (no grain). */
+  grain: string | null;
+}
+
+export const CritterFelt = createContext<CritterFeltCtx>({ edge: false, tier: 'lg', grain: null });
+
+/** The felt context of the critter being drawn. */
+export function useCritterFelt(): CritterFeltCtx {
+  return useContext(CritterFelt);
+}
+
+/** The edge-pass custom properties of a piece of `fill` (theme: art.css `.ni-critter-edge`). */
+function edgeStyle(fill: PaletteColor, extra = 0): CSSProperties {
+  return { '--e': CRITTER_EDGE[fill] ?? 'transparent', '--ew': extra } as CSSProperties;
+}
+
 // ---------- shapes ----------
 
-/** Fill + outline in the fill's own shade (05 §11), with rounded joins. */
-export function fillOf(fill: PaletteColor, width = 3) {
+/**
+ * A felt piece in `fill`: the colour, no ink outline. In the edge pass (art.css) it is drawn in its
+ * thin same-hue edge colour (CRITTER_EDGE: none where the felt holds 3:1 on the sea band), so only
+ * the islander's outer silhouette shows an edge. `_width` is kept for old call sites.
+ */
+export function fillOf(fill: PaletteColor, _width?: number) {
   return {
     fill: paint(fill),
-    stroke: paint(OUTLINE_OF[fill]),
-    strokeWidth: width,
+    className: 'ni-pc',
+    style: edgeStyle(fill),
     strokeLinejoin: 'round' as const,
     strokeLinecap: 'round' as const,
   };
 }
 
-/** A thick rounded stroke with an outline (legs, stalks, arms, antennae). */
+/** A thick rounded felt strip (legs, stalks, arms): one stroke in the felt's colour. */
 export function Tube({ d, w, fill }: { d: string; w: number; fill: PaletteColor }) {
-  return (
-    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} stroke={paint(OUTLINE_OF[fill])} strokeWidth={w + 5} />
-      <path d={d} stroke={paint(fill)} strokeWidth={w} />
-    </g>
-  );
-}
-
-/** The soft highlight crescent (top-left light) for a round shape of radius r at (x, y). */
-export function Shine({
-  x,
-  y,
-  rx,
-  ry = rx,
-  opacity = 0.42,
-}: {
-  x: number;
-  y: number;
-  rx: number;
-  ry?: number;
-  opacity?: number;
-}) {
-  // A crescent hugging the top-left of the shape, from about 10 o'clock to 12.
-  const a = { x: x - rx * 0.74, y: y - ry * 0.28 };
-  const b = { x: x - rx * 0.12, y: y - ry * 0.8 };
-  const c = { x: x - rx * 0.62, y: y - ry * 0.7 };
-  const d = `M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}Q${x - rx * 0.5} ${y - ry * 0.56} ${a.x} ${a.y}Z`;
   return (
     <path
       d={d}
-      fill={paint('cloud')}
-      opacity={opacity}
-      stroke={paint('cloud')}
-      strokeWidth={rx * 0.12}
-      strokeOpacity={opacity}
+      className="ni-pc ni-pc-tube"
+      style={edgeStyle(fill, w)}
+      fill="none"
+      stroke={paint(fill)}
+      strokeWidth={w}
+      strokeLinecap="round"
       strokeLinejoin="round"
+    />
+  );
+}
+
+/** Felt has no painted highlights: the grain and the lift carry the light. Kept for call sites. */
+export function Shine(_props: { x: number; y: number; rx: number; ry?: number; opacity?: number }) {
+  return null;
+}
+
+/** The felt grain over a big piece (the `lg` tier, fill pass only): soft overlay, never hit. */
+export function Grain({ d, transform }: { d: string; transform?: string }) {
+  const f = useCritterFelt();
+  if (f.edge || f.tier !== 'lg' || !f.grain) return null;
+  return (
+    <path
+      d={d}
+      transform={transform}
+      fill={`url(#${f.grain})`}
+      opacity={0.7}
+      style={{ mixBlendMode: 'overlay', pointerEvents: 'none' }}
+    />
+  );
+}
+
+/**
+ * A running stitch in cream thread (the `lg` tier, fill pass only). `inset` draws `d` scaled about
+ * (cx, cy), so a seam follows its piece's outline a little inside the edge.
+ */
+export function Seam({
+  d,
+  inset,
+  color = 'cloud',
+  width = 2.6,
+  dash = '7 5',
+}: {
+  d: string;
+  inset?: { cx: number; cy: number; k: number };
+  color?: PaletteColor;
+  width?: number;
+  dash?: string;
+}) {
+  const f = useCritterFelt();
+  if (f.edge || f.tier !== 'lg') return null;
+  const transform = inset
+    ? `translate(${inset.cx} ${inset.cy}) scale(${inset.k}) translate(${-inset.cx} ${-inset.cy})`
+    : undefined;
+  const k = inset?.k ?? 1;
+  return (
+    <path
+      d={d}
+      transform={transform}
+      data-part="seam"
+      fill="none"
+      stroke={paint(color)}
+      strokeWidth={width / k}
+      strokeDasharray={dash
+        .split(' ')
+        .map((v) => Number(v) / k)
+        .join(' ')}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      opacity={0.95}
     />
   );
 }
@@ -175,84 +240,55 @@ export function Shine({
 export interface EyeProps {
   x: number;
   y: number;
-  /** Eye radius (the white). */
+  /** The old eye-white radius: the bead is sized from it. */
   r?: number;
-  /** Outline shade of the white: the body's deep colour. */
+  /** Unused since felt (kept for call sites). */
   edge?: PaletteColor;
-  /** Where the pupil looks, as a fraction of the room it has (−1 … 1). */
+  /** Where the bead looks, as a fraction of a small room (−1 … 1). */
   look?: readonly [number, number];
-  /** Pebblings on a light face can use a plain ink eye with no white. */
+  /** Unused since felt (beads have no white). */
   sclera?: boolean;
 }
 
-/** The shared eye: a white with an ink pupil and a top-left catchlight. */
-export function Eye({ x, y, r = 10, edge = 'ink', look = [0, 0], sclera = true }: EyeProps) {
-  const pr = sclera ? r * 0.64 : r;
-  const room = sclera ? r - pr - 1 : 0;
-  const px = x + look[0] * room;
-  const py = y + look[1] * room;
+/** A bead's radius for an old eye radius (with or without a white). */
+const beadR = (r: number, sclera: boolean) => (sclera ? r * 0.72 : r);
+
+/** A button-bead eye like the guides': an ink bead and one small catch dot of light. */
+export function Eye({ x, y, r = 10, look = [0, 0], sclera = true }: EyeProps) {
+  const f = useCritterFelt();
+  if (f.edge) return null;
+  const br = beadR(r, sclera);
+  const px = x + look[0] * br * 0.2;
+  const py = y + look[1] * br * 0.2;
   return (
     <g data-part="eye">
-      {sclera ? (
-        <circle cx={x} cy={y} r={r} fill={paint('cloud')} stroke={paint(edge)} strokeWidth={2.5} />
-      ) : null}
-      <circle cx={px} cy={py} r={pr} fill={paint('ink')} />
-      <circle cx={px - pr * 0.34} cy={py - pr * 0.36} r={pr * 0.34} fill={paint('cloud')} />
-      <circle cx={px + pr * 0.36} cy={py + pr * 0.3} r={pr * 0.14} fill={paint('cloud')} />
+      <circle cx={px} cy={py} r={br} fill={paint('ink')} />
+      <circle cx={px - br * 0.32} cy={py - br * 0.34} r={br * 0.3} fill={paint('cloud')} />
     </g>
   );
 }
 
-/** An eye's white bulb, kept when it closes so the eye never seems to vanish. */
+/** Kept for call sites (beads have no white bulb). */
 export interface EyeBulb {
   edge: PaletteColor;
 }
 
-/**
- * A closed eye: one clean curved lid line (no squashed eye, so no slivers at small sizes). An eye
- * with a white keeps its bulb and closes with the lid line across it.
- */
-function Lid({
-  x,
-  y,
-  r,
-  color,
-  bulb,
-}: {
-  x: number;
-  y: number;
-  r: number;
-  color: PaletteColor;
-  bulb?: EyeBulb;
-}) {
+/** A closed eye: a sewn arc of ink thread. */
+function Lid({ x, y, r, color }: { x: number; y: number; r: number; color: PaletteColor }) {
   return (
-    <g>
-      {bulb ? (
-        <circle
-          cx={x}
-          cy={y}
-          r={r}
-          fill={paint('cloud')}
-          stroke={paint(bulb.edge)}
-          strokeWidth={2.5}
-          data-part="closed-bulb"
-        />
-      ) : null}
-      <path
-        d={`M${x - r * 0.8} ${y}Q${x} ${y + r * 0.6} ${x + r * 0.8} ${y}`}
-        fill="none"
-        stroke={paint(color)}
-        strokeWidth={Math.max(2.5, r * 0.3)}
-        strokeLinecap="round"
-      />
-    </g>
+    <path
+      d={`M${x - r * 0.9} ${y}Q${x} ${y + r * 0.75} ${x + r * 0.9} ${y}`}
+      fill="none"
+      stroke={paint(color)}
+      strokeWidth={Math.max(2.5, r * 0.36)}
+      strokeLinecap="round"
+    />
   );
 }
 
 /**
- * Eyes that blink (art.css `art-blink-open` / `art-blink-lid`, 5 s): for a moment the open eyes hide
- * and curved lids show. Under reduced motion the eyes stay open and the lids hidden. Lids are ink,
- * or `lid` on a dark face (Glim's screen).
+ * Eyes that blink (art.css `art-blink-open` / `art-blink-lid`, 5 s): for a moment the beads hide and
+ * sewn lids show. Under reduced motion the eyes stay open and the lids hidden.
  */
 export function Blink({
   eyes,
@@ -265,6 +301,8 @@ export function Blink({
   lid?: PaletteColor;
   children: ReactNode;
 }) {
+  const f = useCritterFelt();
+  if (f.edge) return null;
   const style: CSSProperties | undefined =
     delay !== undefined ? { animationDelay: `${delay}s` } : undefined;
   return (
@@ -274,14 +312,14 @@ export function Blink({
       </g>
       <g className="motion-loop art-blink-lid" style={style} data-part="lids">
         {eyes.map((e) => (
-          <Lid key={`${e.x},${e.y}`} {...e} color={lid} />
+          <Lid key={`${e.x},${e.y}`} x={e.x} y={e.y} r={e.r} color={lid} />
         ))}
       </g>
     </g>
   );
 }
 
-/** A pair of eyes that blink together. */
+/** A pair of bead eyes that blink together. */
 export function Eyes({
   left,
   right,
@@ -292,14 +330,12 @@ export function Eyes({
   right: readonly [number, number];
   delay?: number;
 }) {
-  const r = eye.r ?? 10;
-  // Eyes with a white keep their bulb when they close.
-  const bulb = (eye.sclera ?? true) ? { edge: eye.edge ?? 'ink' } : undefined;
+  const r = beadR(eye.r ?? 10, eye.sclera ?? true);
   return (
     <Blink
       eyes={[
-        { x: left[0], y: left[1], r, bulb },
-        { x: right[0], y: right[1], r, bulb },
+        { x: left[0], y: left[1], r },
+        { x: right[0], y: right[1], r },
       ]}
       delay={delay}
     >
@@ -309,7 +345,7 @@ export function Eyes({
   );
 }
 
-/** Translucent cheek blush ovals. */
+/** Two little felt cheek dots, solid (no translucent blush). */
 export function Cheeks({
   left,
   right,
@@ -321,15 +357,18 @@ export function Cheeks({
   color?: PaletteColor;
   rx?: number;
 }) {
+  const f = useCritterFelt();
+  if (f.edge) return null;
+  const r = rx * 0.7;
   return (
-    <g fill={paint(color)} opacity={0.5} data-part="cheeks">
-      <ellipse cx={left[0]} cy={left[1]} rx={rx} ry={rx * 0.62} />
-      <ellipse cx={right[0]} cy={right[1]} rx={rx} ry={rx * 0.62} />
+    <g fill={paint(color)} data-part="cheeks">
+      <circle cx={left[0]} cy={left[1]} r={r} />
+      <circle cx={right[0]} cy={right[1]} r={r} />
     </g>
   );
 }
 
-/** A smile; `open` is the cheer smile (an ink D with a coral tongue). */
+/** A smile sewn in ink thread; `open` is the cheer smile (an ink felt D with a coral tongue). */
 export function Smile({
   x,
   y,
@@ -341,6 +380,8 @@ export function Smile({
   w?: number;
   open?: boolean;
 }) {
+  const f = useCritterFelt();
+  if (f.edge) return null;
   const h = w / 2;
   if (open) {
     return (
@@ -348,8 +389,6 @@ export function Smile({
         <path
           d={`M${x - h} ${y - 1}Q${x} ${y - 3} ${x + h} ${y - 1}Q${x + h * 0.8} ${y + w * 0.72} ${x} ${y + w * 0.72}Q${x - h * 0.8} ${y + w * 0.72} ${x - h} ${y - 1}Z`}
           fill={paint('ink')}
-          stroke={paint('ink')}
-          strokeWidth={2}
           strokeLinejoin="round"
         />
         <ellipse cx={x} cy={y + w * 0.5} rx={h * 0.5} ry={w * 0.16} fill={paint('coral')} />
@@ -362,7 +401,7 @@ export function Smile({
       d={`M${x - h} ${y}Q${x} ${y + w * 0.62} ${x + h} ${y}`}
       fill="none"
       stroke={paint('ink')}
-      strokeWidth={2.75}
+      strokeWidth={f.tier === 'lg' ? 3 : 4.5}
       strokeLinecap="round"
     />
   );
@@ -370,7 +409,7 @@ export function Smile({
 
 // ---------- pebbles ----------
 
-/** A lit pebble (filled, with a highlight) or an empty socket (a hollow ring). */
+/** A lit pebble (a plain filled disc, no gloss) or an empty socket (a hollow ring). */
 export function Pebble({
   x,
   y,
@@ -404,15 +443,6 @@ export function Pebble({
         fill={paint(PEBBLE_MARK.lit)}
         stroke={paint(PEBBLE_MARK.litEdge)}
         strokeWidth={r * 0.2}
-      />
-      <ellipse
-        cx={x - r * 0.32}
-        cy={y - r * 0.36}
-        rx={r * 0.36}
-        ry={r * 0.24}
-        transform={`rotate(-35 ${x - r * 0.32} ${y - r * 0.36})`}
-        fill={paint('cloud')}
-        opacity={0.8}
       />
     </g>
   );

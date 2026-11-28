@@ -199,3 +199,30 @@
 .ni-felt-building > [data-part="art"] {
   filter: drop-shadow(0 2px 2px rgb(74 42 18 / 0.32));
 }
+
+/*
+ * Felt islanders (slice 6, characters/felt.ts). A critter is drawn twice: this edge pass under its
+ * fill pass. Every felt piece (`.ni-pc`) is drawn here in its same-hue edge colour (`--e`, none
+ * where the felt holds 3:1 on the sea band), a little fatter (`--ce` units each side; a strip adds
+ * its own width `--ew`), so only the outer silhouette shows an edge and no line runs inside the
+ * islander. Anything else (faces, threads) is not drawn in this pass.
+ */
+.ni-critter-edge :not(g):not(.ni-pc) {
+  display: none;
+}
+.ni-critter-edge .ni-pc {
+  fill: var(--e);
+  stroke: var(--e);
+  stroke-width: calc(var(--ce) * 2px);
+}
+.ni-critter-edge .ni-pc-tube {
+  fill: none;
+  stroke-width: calc(var(--ew) * 1px + var(--ce) * 2px);
+}
+/* The felt lift: a CSS drop-shadow on the whole critter, in its design units (it scales with it). */
+.ni-critter-lift {
+  filter: drop-shadow(2px 5px 3.5px rgb(74 42 18 / 0.32));
+}
+.ni-critter-lift[data-tier="sm"] {
+  filter: drop-shadow(1px 3px 2px rgb(74 42 18 / 0.28));
+}

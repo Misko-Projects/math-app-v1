@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext, useId } from 'react';
 import type { ArtProps } from '../core/ArtSvg';
 import { ArtSvg } from '../core/ArtSvg';
-import { ContactShadow } from '../core/Shading';
+import { FeltGrainDefs } from '../core/felt';
+import { CRITTER_EDGE_PX, critterTier } from './felt';
 import { HundredWhaleBody, WHALE_H, WHALE_W } from './HundredWhale';
-import { Hop, Loop, PebbleFrame } from './parts';
+import { CritterFelt, Hop, Loop, PebbleFrame } from './parts';
 import {
   CRITTER_H,
   CRITTER_W,
@@ -19,7 +20,7 @@ import {
   tensLayout,
 } from './pebbling';
 import { ClockFace, Coin, FractionShell } from './slots';
-import { type BodyProps, SHADOW_RX, SPECIES_BODY } from './species';
+import { type BodyProps, SPECIES_BODY } from './species';
 
 export interface PebblingProps extends ArtProps {
   species: PebblingSpecies;
@@ -53,7 +54,16 @@ interface CritterProps {
   kind?: 'ten' | 'ones';
 }
 
-/** One critter in its 220 × 200 box: the shadow stays on the ground while the body bobs or hops. */
+/** The drawing's scale (CSS px per design unit) and grain pattern id, for every critter in it. */
+export const CritterDrawing = createContext<{ pxPerUnit: number; grain: string }>({
+  pxPerUnit: 0.5,
+  grain: '',
+});
+
+/**
+ * One critter in its 220 × 200 box, in felt (slice 6): the edge pass under the fill pass (felt.ts),
+ * both under one CSS lift (no shadow shape on the ground), while the body bobs or hops.
+ */
 function Critter({
   species,
   palette,
@@ -69,29 +79,39 @@ function Critter({
   const c = PALETTE_FILLS[palette];
   const Body = SPECIES_BODY[species];
   const floats = species === 'seahorse' || species === 'clockfish';
+  const { pxPerUnit, grain } = useContext(CritterDrawing);
+  const unit = pxPerUnit * scale;
+  const tier = critterTier(220 * unit);
+  const body = (edge: boolean) => (
+    <CritterFelt.Provider value={{ edge, tier, grain }}>
+      <Body
+        c={c}
+        pose={pose}
+        slot={edge ? undefined : slot}
+        delay={delay}
+        variant={variant}
+        tenMark={kind === 'ten'}
+      />
+    </CritterFelt.Provider>
+  );
   return (
     <g
       transform={`translate(${x} ${y})${scale === 1 ? '' : ` scale(${scale})`}`}
       data-critter={species}
       data-role={kind}
+      data-tier={tier}
+      className="ni-critter-lift"
     >
-      <ContactShadow
-        cx={110}
-        cy={191}
-        rx={SHADOW_RX[species]}
-        ry={8}
-        opacity={floats ? 0.1 : 0.18}
-      />
       <Hop on={pose === 'cheer'} duration={0.9} delay={delay}>
         <Loop token={floats ? 'bob-slow' : 'bob'} on={pose !== 'cheer'} delay={delay * 2}>
-          <Body
-            c={c}
-            pose={pose}
-            slot={slot}
-            delay={delay}
-            variant={variant}
-            tenMark={kind === 'ten'}
-          />
+          <g
+            className="ni-critter-edge"
+            aria-hidden="true"
+            style={{ '--ce': CRITTER_EDGE_PX[tier] / unit } as CSSProperties}
+          >
+            {body(true)}
+          </g>
+          {body(false)}
         </Loop>
       </Hop>
     </g>
@@ -250,6 +270,7 @@ export function Pebbling({
   size,
   title,
   lighting,
+  className,
   ...rest
 }: PebblingProps) {
   // A number the family can't show exactly is never drawn as a nearby quantity: the Pebbling shows
@@ -258,6 +279,8 @@ export function Pebbling({
   const shown = drawable ? (number ?? null) : null;
   const layout = layoutFor({ species, palette, number: shown, family, pose, showValue });
   const pad = 6;
+  const drawn = typeof size === 'number' ? size : layout.size;
+  const grain = `ni-critter-grain${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <ArtSvg
       width={layout.w + pad * 2}
@@ -267,6 +290,7 @@ export function Pebbling({
       size={size ?? layout.size}
       title={title}
       lighting={lighting}
+      className={className ? `ni-felt-art ${className}` : 'ni-felt-art'}
       rootProps={{
         'data-pebbling': species,
         'data-number': shown ?? undefined,
@@ -276,7 +300,12 @@ export function Pebbling({
       }}
       {...rest}
     >
-      {layout.body}
+      <defs>
+        <FeltGrainDefs id={grain} size={120} />
+      </defs>
+      <CritterDrawing.Provider value={{ pxPerUnit: drawn / (layout.w + pad * 2), grain }}>
+        {layout.body}
+      </CritterDrawing.Provider>
     </ArtSvg>
   );
 }
