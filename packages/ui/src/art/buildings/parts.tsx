@@ -769,7 +769,8 @@ export function Bush({
 
 /**
  * A wooden crate (bottom-left at x, y). A prop, drawn only at the large tier, unless it is
- * `counted` (the Storehouse's ten-frame of crates), which is always drawn.
+ * `counted`: part of a picture a child reads (the Storehouse's ten-frame of crates, a load on the
+ * Weigh Station's balance), which is always drawn.
  */
 export function Crate({
   x,

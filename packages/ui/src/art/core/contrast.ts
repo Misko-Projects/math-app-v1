@@ -3,8 +3,8 @@ import {
   contrastRatio,
   FELT_SCENE,
   type FeltSceneColor,
+  feltColor,
   type Lighting,
-  litColor,
   type PaletteColor,
 } from '../../tokens/tokens';
 
@@ -67,7 +67,7 @@ export function feltIslandColor(c: FeltIslandColor, lighting: Lighting): string 
   if (c.startsWith('felt-')) {
     return FELT_SCENE[lighting === 'sunset' ? 'sunset' : 'day'][c.slice(5) as FeltSceneColor];
   }
-  return litColor(c as PaletteColor, lighting);
+  return feltColor(c as PaletteColor, lighting);
 }
 
 /** The contrast of a pair drawn in felt (the island and its buildings, slice 5). */

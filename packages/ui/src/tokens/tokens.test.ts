@@ -7,6 +7,7 @@ import {
   contrastRatio,
   DURATION_MS,
   FELT_SCENE,
+  feltColor,
   LEGACY_ART_PALETTE,
   litColor,
   MIN_TARGET_PX,
@@ -89,6 +90,11 @@ describe('design tokens', () => {
       expect(set ?? FELT_SCENE.day[name as keyof typeof FELT_SCENE.day], name).toBe(hex);
     }
     expect(Object.keys(FELT_SCENE.sunset).sort()).toEqual(Object.keys(FELT_SCENE.day).sort());
+    // feltColor resolves every palette colour at sunset as the felt island's CSS does.
+    for (const name of Object.keys(PALETTE) as (keyof typeof PALETTE)[]) {
+      const set = cssVar(`color-${name}`, dusk);
+      expect(feltColor(name, 'sunset'), name).toBe(set ?? PALETTE[name]);
+    }
   });
 
   it('draws every felt edge and glyph the controls use at ≥ 3:1 (06 §7)', () => {

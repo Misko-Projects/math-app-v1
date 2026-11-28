@@ -773,7 +773,10 @@ export function BuildersYard({ stage, lit }: DrawProps) {
   );
 }
 
-/** A two-pan balance, level (W11: = means "the same as"). */
+/**
+ * A two-pan balance, level (W11: = means "the same as"). A picture a child reads: both loads and
+ * both pans' supports are drawn at every tier (none of it is fine detail).
+ */
 function Balance({ x, y, h }: { x: number; y: number; h: number }) {
   const top = y - h;
   return (
@@ -790,7 +793,7 @@ function Balance({ x, y, h }: { x: number; y: number; h: number }) {
         <g key={dx}>
           <path
             d={`M${x + dx} ${top}L${x + dx - 13} ${top + 30}M${x + dx} ${top}L${x + dx + 13} ${top + 30}`}
-            {...stroke('ink-soft', 1.6)}
+            {...stroke('ink-soft', 2.5)}
           />
           <path
             d={`M${x + dx - 17} ${top + 30}H${x + dx + 17}Q${x + dx + 14} ${top + 38} ${x + dx} ${top + 38}Q${x + dx - 14} ${top + 38} ${x + dx - 17} ${top + 30}Z`}
@@ -798,7 +801,7 @@ function Balance({ x, y, h }: { x: number; y: number; h: number }) {
           />
         </g>
       ))}
-      <Crate x={x - 51} y={top + 30} s={14} />
+      <Crate x={x - 51} y={top + 30} s={14} counted />
       <path d={`M${x + 33} ${top + 30}q0 -10 6 -10q6 0 5 10Z`} {...filled('sand-deep', 2)} />
       <path d={`M${x + 43} ${top + 30}q0 -10 6 -10q6 0 5 10Z`} {...filled('sand-deep', 2)} />
     </g>

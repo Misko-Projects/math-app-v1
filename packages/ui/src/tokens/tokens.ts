@@ -197,6 +197,27 @@ export const FELT_SCENE = {
 
 export type FeltSceneColor = keyof (typeof FELT_SCENE)['day'];
 
+/**
+ * The palette colours the felt island's sunset rule warms (theme.css `.ni-felt-scene` at sunset):
+ * only the sky and the sand. Every other colour keeps its felt value at sunset.
+ */
+export const FELT_SUNSET_COLORS = [
+  'sky',
+  'sky-light',
+  'horizon',
+  'sand',
+  'sand-deep',
+  'sand-shadow',
+] as const satisfies readonly (keyof typeof SUNSET_PALETTE)[];
+
+/** The hex value of a palette colour as the felt island (and its buildings) draws it. */
+export function feltColor(color: PaletteColor, lighting: Lighting = 'day'): string {
+  if (lighting === 'sunset' && (FELT_SUNSET_COLORS as readonly string[]).includes(color)) {
+    return SUNSET_PALETTE[color as (typeof FELT_SUNSET_COLORS)[number]];
+  }
+  return PALETTE[color];
+}
+
 /** A felt island piece's colour for SVG fill/stroke (theme.css `--felt-*`). */
 export function feltPaint(color: FeltSceneColor): string {
   return `var(--felt-${color}, ${FELT_SCENE.day[color]})`;

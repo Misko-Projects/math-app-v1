@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, litColor, PALETTE, type PaletteColor } from '../../tokens/tokens';
+import { contrastRatio, feltColor, PALETTE, type PaletteColor } from '../../tokens/tokens';
 import { feltPairRatio } from '../core/contrast';
 import { BUILDING_STAGES } from '../core/types';
 import { ISLAND_LAYOUT } from '../island/geometry';
@@ -82,20 +82,37 @@ describe('building manifest (05 §4, §6)', () => {
 });
 
 describe('felt appliqué edges (slice 5)', () => {
-  const sand = litColor(FELT_GROUND);
-  it('edges a felt piece only when it cannot hold 3:1 on sand, and then only as dark as needed', () => {
+  const sands = [feltColor(FELT_GROUND, 'day'), feltColor(FELT_GROUND, 'sunset')];
+  it('edges a felt piece only when it cannot hold 3:1 on sand, by day and at sunset, and then only as dark as needed', () => {
     for (const c of Object.keys(PALETTE) as PaletteColor[]) {
       const edge = FELT_EDGE[c];
-      const own = contrastRatio(litColor(c), sand);
-      if (own >= 3) {
+      const own = sands.flatMap((s) =>
+        (['day', 'sunset'] as const).map((l) => contrastRatio(feltColor(c, l), s)),
+      );
+      if (Math.min(...own) >= 3) {
         expect(edge, c).toBeNull();
         continue;
       }
       expect(edge, c).not.toBeNull();
-      const ratio = contrastRatio(edge as string, sand);
-      expect(ratio, c).toBeGreaterThanOrEqual(3);
+      const ratios = sands.map((s) => contrastRatio(edge as string, s));
+      expect(Math.min(...ratios), c).toBeGreaterThanOrEqual(3);
       // One mixing step (2.5 %) short of the edge would not reach 3:1: never darker than needed.
-      expect(ratio, c).toBeLessThan(3.4);
+      expect(Math.min(...ratios), c).toBeLessThan(3.4);
+    }
+  });
+
+  it('draws the Weigh Station balance whole at every tier: both loads and both pan supports', () => {
+    for (const stage of [1, 2, 3] as const) {
+      const html = renderToStaticMarkup(
+        createElement(buildingDrawing['weigh-station'], { stage, lit: false }),
+      );
+      const balance = html.slice(html.indexOf('data-part="balance"'));
+      const crate = balance.indexOf('<g data-part="crate"');
+      // The left load is drawn on the island too (no fine-detail class on the crate)...
+      expect(crate, `level ${stage}`).toBeGreaterThan(0);
+      expect(balance.slice(crate), `level ${stage}`).toMatch(/^<g data-part="crate"><rect /);
+      // ...and the beam, both pans and both supports before it are never fine detail.
+      expect(balance.slice(0, crate), `level ${stage}`).not.toContain('ni-bldg-fine');
     }
   });
 

@@ -1,4 +1,4 @@
-import { contrastRatio, litColor, PALETTE, type PaletteColor } from '../../tokens/tokens';
+import { contrastRatio, feltColor, PALETTE, type PaletteColor } from '../../tokens/tokens';
 import { paint } from '../core/paint';
 
 /**
@@ -27,18 +27,18 @@ function mix(a: string, b: string, t: number): string {
 }
 
 /**
- * Each felt colour's edge on the island: null where the felt holds 3:1 on sand by itself, else
- * the felt mixed toward ink just far enough to reach 3:1 on sand (same hue, never darker than
- * needed).
+ * Each felt colour's edge on the island: null where the felt holds 3:1 on sand by itself, by day
+ * and at sunset, else the felt mixed toward ink just far enough to reach 3:1 on both sands (same
+ * hue, never darker than needed).
  */
 export const FELT_EDGE: Readonly<Record<PaletteColor, string | null>> = Object.fromEntries(
   (Object.keys(PALETTE) as PaletteColor[]).map((c) => {
-    const ground = litColor(FELT_GROUND);
-    const fill = litColor(c);
-    if (contrastRatio(fill, ground) >= 3) return [c, null];
+    const grounds = [feltColor(FELT_GROUND, 'day'), feltColor(FELT_GROUND, 'sunset')];
+    const holds = (hex: string) => grounds.every((g) => contrastRatio(hex, g) >= 3);
+    if (holds(feltColor(c, 'day')) && holds(feltColor(c, 'sunset'))) return [c, null];
     for (let t = 0.05; t <= 1; t += 0.025) {
-      const edge = mix(fill, PALETTE.ink, t);
-      if (contrastRatio(edge, ground) >= 3) return [c, edge];
+      const edge = mix(PALETTE[c], PALETTE.ink, t);
+      if (holds(edge)) return [c, edge];
     }
     return [c, PALETTE.ink];
   }),

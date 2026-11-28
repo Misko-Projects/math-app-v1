@@ -83,11 +83,9 @@ export function Sky({ width, horizon, lighting, grain }: SkyProps) {
       {CLOUDS.map((c) => (
         <g
           key={`${c.x}-${c.y}`}
-          transform={`translate(${c.x * width} ${c.y * horizon}) scale(${c.s})`}
+          className={`motion-loop art-loop ${c.slow ? 'art-drift-back' : 'art-drift'}`}
         >
-          <g className={`motion-loop art-loop ${c.slow ? 'art-drift-back' : 'art-drift'}`}>
-            <Cloud />
-          </g>
+          <Cloud x={c.x * width} y={c.y * horizon} s={c.s} />
         </g>
       ))}
       <path
@@ -100,17 +98,59 @@ export function Sky({ width, horizon, lighting, grain }: SkyProps) {
   );
 }
 
-const CLOUD =
-  'M-62 14 Q-66 -8 -42 -10 Q-38 -34 -12 -30 Q2 -48 26 -34 Q50 -36 52 -12 Q72 -8 66 14 Z';
+/** The cloud's outline at design size, as [command, x, y, …] runs (absolute coordinates). */
+const CLOUD: readonly (string | number)[] = [
+  'M',
+  -62,
+  14,
+  'Q',
+  -66,
+  -8,
+  -42,
+  -10,
+  'Q',
+  -38,
+  -34,
+  -12,
+  -30,
+  'Q',
+  2,
+  -48,
+  26,
+  -34,
+  'Q',
+  50,
+  -36,
+  52,
+  -12,
+  'Q',
+  72,
+  -8,
+  66,
+  14,
+  'Z',
+];
+
+/**
+ * The cloud's outline centred on (x, y) at scale s, in the scene's own units: no transform, so
+ * its stitch keeps the scene's thread width (`--felt-u`) whatever the cloud's size.
+ */
+export function cloudPath(x: number, y: number, s: number): string {
+  let axis = 0;
+  return CLOUD.map((v) => {
+    if (typeof v === 'string') return v;
+    const out = axis % 2 === 0 ? x + v * s : y + v * s;
+    axis += 1;
+    return Number(out.toFixed(2));
+  }).join(' ');
+}
 
 /** A flat, puffy felt cloud with a flat base and an inset running stitch; no outline. */
-export function Cloud() {
+export function Cloud({ x = 0, y = 0, s = 1 }: { x?: number; y?: number; s?: number }) {
   return (
     <g>
-      <path d={CLOUD} fill={paint('cloud')} />
-      <g transform="translate(2 0) scale(0.8)">
-        <Stitch d={CLOUD} color={feltPaint('sky')} fine />
-      </g>
+      <path d={cloudPath(x, y, s)} fill={paint('cloud')} />
+      <Stitch d={cloudPath(x + 2 * s, y, s * 0.8)} color={feltPaint('sky')} fine />
     </g>
   );
 }
