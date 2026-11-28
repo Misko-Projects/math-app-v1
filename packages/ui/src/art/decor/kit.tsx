@@ -1,13 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { filled, paint } from '../core/paint';
-import { ContactShadow } from '../core/Shading';
+import { paint } from '../core/paint';
+import { filled } from './felt';
 
 /*
  * Shared pieces for decor (05 §6, §11). Decor is drawn in scene units, in the island's tilted
  * top-down view, with the origin at the bottom-centre of the item's footprint box: one plot is
  * 100 × 70 (ISLAND_LAYOUT), so a 1 × 1 item spans x −50…50 and y −70…0, and a 2 × 2 item x −100…100
- * and y −140…0. Standing items rest on a contact shadow centred on the footprint (GROUND_Y).
+ * and y −140…0. Standing items rest on the footprint's centre (groundY); felt has no ground shadow.
  */
 
 /** Where decor comes from (05 §6, §7), for the gallery. GameData decides the real sources. */
@@ -67,84 +67,46 @@ export function decor(
 
 export const G1 = groundY([1, 1]);
 
-/** The contact shadow every standing item rests on. */
-export function Ground({
-  rx,
-  x = 0,
-  y = G1,
-  ry,
-}: {
-  rx: number;
-  x?: number;
-  y?: number;
-  ry?: number;
-}) {
-  return <ContactShadow cx={x} cy={y} rx={rx} ry={ry ?? Math.max(4, rx * 0.26)} />;
-}
+/** Ink is never drawn on felt: a line that was ink is sewn in a deep warm or cool thread. */
+export const FELT_LINE: Partial<Record<PaletteColor, PaletteColor>> = {
+  ink: 'wood-deep',
+  'ink-soft': 'pebble-deep',
+};
 
-/** A soft highlight stroke on the lit (top-left) side. */
-export function Shine({
-  d,
-  width = 3.5,
-  opacity = 0.7,
-}: {
-  d: string;
-  width?: number;
-  opacity?: number;
-}) {
-  return (
-    <path
-      d={d}
-      fill="none"
-      stroke={paint('cloud')}
-      strokeWidth={width}
-      strokeLinecap="round"
-      opacity={opacity}
-    />
-  );
-}
+/** The thinnest line a decoration draws (scene units): readable at the tray's 60 px. */
+export const MIN_LINE = 3.5;
 
-/** A plain detail line in a palette colour. */
+/**
+ * A detail line in a palette colour (strings, ropes, ribs). Never a hairline: at least MIN_LINE
+ * wide, fully opaque. `fine` lines are detail, drawn only standalone (`.ni-decor-fine`), never on
+ * the map, where a decoration is a silhouette.
+ */
 export function Line({
   d,
   color,
   width = 2.5,
-  opacity,
   dash,
+  fine = false,
 }: {
   d: string;
   color: PaletteColor;
   width?: number;
   opacity?: number;
   dash?: string;
+  fine?: boolean;
 }) {
   return (
     <path
       d={d}
       fill="none"
-      stroke={paint(color)}
-      strokeWidth={width}
+      className={fine ? 'ni-decor-fine' : undefined}
+      stroke={paint(FELT_LINE[color] ?? color)}
+      strokeWidth={Math.max(width, MIN_LINE)}
       strokeLinecap="round"
       strokeLinejoin="round"
-      opacity={opacity}
       strokeDasharray={dash}
     />
   );
-}
-
-/** A filled shape outlined in its OUTLINE_OF shade. */
-export function Shape({
-  d,
-  fill,
-  width,
-  opacity,
-}: {
-  d: string;
-  fill: PaletteColor;
-  width?: number;
-  opacity?: number;
-}) {
-  return <path d={d} {...filled(fill, width)} opacity={opacity} />;
 }
 
 /** A four-point glint. */
@@ -167,10 +129,7 @@ export function Twinkle({
       className={className}
       style={delay ? { animationDelay: `${delay}s` } : undefined}
       d={`M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}Z`}
-      fill={paint('cloud')}
-      stroke={paint('sunshine-deep')}
-      strokeWidth={1.4}
-      strokeLinejoin="round"
+      fill={paint('sunshine-light')}
     />
   );
 }
@@ -280,7 +239,7 @@ export function Stem({ x, y, h, lean = 0 }: { x: number; y: number; h: number; l
         d={`M${x} ${y}q${lean * 0.5} ${-h * 0.5} ${lean} ${-h}`}
         fill="none"
         stroke={paint('leaf-deep')}
-        strokeWidth={2.6}
+        strokeWidth={MIN_LINE}
         strokeLinecap="round"
       />
       <path
@@ -288,39 +247,6 @@ export function Stem({ x, y, h, lean = 0 }: { x: number; y: number; h: number; l
         {...filled('leaf', 1.6)}
       />
     </g>
-  );
-}
-
-/** The pool of warm light a lit lamp casts on the ground at sunset. */
-export function LightPool({ x = 0, y = G1, rx }: { x?: number; y?: number; rx: number }) {
-  return (
-    <ellipse cx={x} cy={y} rx={rx} ry={rx * 0.3} fill={paint('sunshine-light')} opacity={0.7} />
-  );
-}
-
-/** A dark iron post (lamps, chimes): ink keeps it ≥ 3:1 on sand and grass (decor/contrast.ts). */
-export function Post({
-  x,
-  top,
-  bottom,
-  w = 5,
-}: {
-  x: number;
-  top: number;
-  bottom: number;
-  w?: number;
-}) {
-  return (
-    <rect
-      x={x - w / 2}
-      y={top}
-      width={w}
-      height={bottom - top}
-      rx={w / 2}
-      fill={paint('ink-soft')}
-      stroke={paint('ink')}
-      strokeWidth={2}
-    />
   );
 }
 
@@ -375,14 +301,4 @@ export function quadAt(
   const dy = 2 * u * (c.y - a.y) + 2 * t * (b.y - c.y);
   const len = Math.hypot(dx, dy) || 1;
   return { x: f(x), y: f(y), nx: -dy / len, ny: dx / len };
-}
-
-/** A small mound of soil a plant grows from. */
-export function Soil({ x, y, rx }: { x: number; y: number; rx: number }) {
-  return (
-    <path
-      d={`M${x - rx} ${y}q${rx} ${-rx * 0.5} ${rx * 2} 0q${-rx} ${rx * 0.3} ${-rx * 2} 0z`}
-      {...filled('wood', 2)}
-    />
-  );
 }

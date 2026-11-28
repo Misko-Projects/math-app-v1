@@ -9,7 +9,7 @@ export const decorArt: Readonly<Record<DecorId, ItemArt>> = Object.fromEntries(
 ) as Record<DecorId, ItemArt>;
 
 export { DECOR, DECOR_DESIGN, DECOR_IDS, type DecorId } from './catalog';
-export { DECOR_CONTRAST_PAIRS } from './contrast';
+export { DECOR_FELT_MARKS, type DecorFeltMark } from './contrast';
 export {
   DecorPiece,
   type DecorPieceProps,

@@ -234,3 +234,48 @@
 .ni-critter-lift[data-tier="sm"] {
   filter: drop-shadow(1px 3px 2px rgb(74 42 18 / 0.28));
 }
+
+/*
+ * Felt decor (slice 7, decor/felt.tsx). A piece's thin same-hue edge is screen px (`--felt-u`).
+ * On the map a decoration is a silhouette: its fine parts (seams, grain, small detail) are drawn
+ * only standalone (`.ni-decor-art`: the tray, the drag ghost, stories). The lift is ONE soft
+ * drop-shadow on the whole decor layer on the map (scene units, like the buildings'), never a
+ * shape and never one filter per piece; the road, its numerals, the markers and the tags are drawn
+ * after the decor layer, so the lift never falls on them.
+ */
+.ni-decor-edge {
+  stroke-width: calc(var(--felt-u, 1) * 1.25px);
+}
+/* The one felt palm's frond edge (core/feltPalm): leaf-deep, screen px, so it separates from grass. */
+.ni-palm-edge {
+  stroke-width: calc(var(--felt-u, 1) * 1.5px);
+}
+.ni-decor-fine {
+  display: none;
+}
+.ni-decor-art .ni-decor-fine {
+  display: inline;
+}
+.ni-decor-map {
+  filter: drop-shadow(0 3px 2.5px rgb(74 42 18 / 0.32));
+}
+.ni-decor-art .ni-decor-lift {
+  filter: drop-shadow(1px 3px 2.5px rgb(74 42 18 / 0.34));
+}
+
+/*
+ * The Welcome island's shore sprites (slice 7, island/WelcomeIsland.tsx): slice 3's felt crab,
+ * starfish and shell at their large tier (40 to 60 px), with the sprites' lift in their own units.
+ */
+.ni-welcome-sprite {
+  filter: drop-shadow(1px 2.8px 2.2px rgb(74 42 18 / 0.4));
+}
+.ni-welcome-sprite .ni-felt-sm {
+  display: none;
+}
+.ni-welcome-sprite .ni-felt-edge {
+  stroke-width: 0;
+}
+.ni-welcome-sprite .ni-felt-edge--keep {
+  stroke-width: 1.6px;
+}

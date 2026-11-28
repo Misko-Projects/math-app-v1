@@ -21,6 +21,14 @@ export interface SeaProps {
   calm?: SeaCalm;
   /** The scene's grain pattern id (core/felt), if the sea is grained. */
   grain?: string;
+  /**
+   * Mask the drifting waves to the open sea (default). A scene whose camera never moves (the
+   * Welcome island) needs no mask: waves that could reach the calm water are never drawn, and a
+   * mask over drifting waves is redrawn every frame.
+   */
+  maskCalm?: boolean;
+  /** A still sea: the thread waves do not drift and no glints twinkle (the Welcome island). */
+  still?: boolean;
 }
 
 export interface SeaCalm {
@@ -127,7 +135,17 @@ function bandStitch(y: number, r: number, from: number, to: number) {
  * slowly and move at different rates when the camera pans (parallax). A few glints sparkle. Idle
  * loops and parallax stop under reduced motion (the scene passes zero offsets then).
  */
-export function Sea({ width, top, height, far, near, calm, grain }: SeaProps) {
+export function Sea({
+  width,
+  top,
+  height,
+  far,
+  near,
+  calm,
+  grain,
+  maskCalm = true,
+  still = false,
+}: SeaProps) {
   const id = useId();
   const calmMask = `sea-calm-${id}`;
   const region = {
@@ -144,14 +162,14 @@ export function Sea({ width, top, height, far, near, calm, grain }: SeaProps) {
   );
   const glints = glyphs(53, width, top + 10, height, 0.35)
     .slice(0, 9)
-    .filter((g) => clearOfCalm({ ...g, s: 0.5 }, near, STILL, calm));
+    .filter((g) => !still && clearOfCalm({ ...g, s: 0.5 }, near, STILL, calm));
   const from = -SCENE_BLEED;
   const to = width + SCENE_BLEED;
   const sea = `M${from} ${top}H${to}V${top + height + SCENE_BLEED}H${from}Z`;
   return (
     <g data-layer="sea">
       <defs>
-        {calm && (
+        {calm && maskCalm && (
           <mask id={calmMask} maskUnits="userSpaceOnUse" {...region}>
             <rect {...region} fill="white" />
             {/* A band of open water around the calm area too, so a wave the mask cuts ends in
@@ -179,9 +197,9 @@ export function Sea({ width, top, height, far, near, calm, grain }: SeaProps) {
           <Stitch d={bandStitch(top + height - b.rise, b.r, from, to)} />
         </g>
       ))}
-      <g data-part="waves" mask={calm ? `url(#${calmMask})` : undefined}>
+      <g data-part="waves" mask={calm && maskCalm ? `url(#${calmMask})` : undefined}>
         <g data-layer="sea-far" transform={`translate(${far?.x ?? 0} ${far?.y ?? 0})`}>
-          <g className="motion-loop art-drift">
+          <g className={still ? undefined : 'motion-loop art-drift'}>
             {farGlyphs.map((g) => (
               <path
                 key={`f${g.x.toFixed(1)}-${g.y.toFixed(1)}`}
@@ -197,7 +215,7 @@ export function Sea({ width, top, height, far, near, calm, grain }: SeaProps) {
           </g>
         </g>
         <g data-layer="sea-near" transform={`translate(${near?.x ?? 0} ${near?.y ?? 0})`}>
-          <g className="motion-loop art-drift-back">
+          <g className={still ? undefined : 'motion-loop art-drift-back'}>
             {nearGlyphs.map((g) => (
               <path
                 key={`n${g.x.toFixed(1)}-${g.y.toFixed(1)}`}

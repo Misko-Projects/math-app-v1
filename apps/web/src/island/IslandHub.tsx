@@ -44,6 +44,7 @@ import {
   roadMarkBoxes,
   Sheet,
   SpeechBubble,
+  terrainOf,
   useNarrationText,
   useSpeech,
 } from '@number-island/ui';
@@ -346,6 +347,7 @@ export function IslandHub({
   const islandName = namedAs(gameData, island?.name ?? null);
   const nameChoices = islandNames(gameData);
   const rings = island?.ringsUnlocked ?? 1;
+  const terrain = useMemo(() => terrainOf(gameData.island, rings), [gameData.island, rings]);
   // The land is drawn in the room the controls leave (`layout.ts`): measured again when the
   // guide's line, the requests or the columns change.
   const [rowHeight, setRowHeight] = useState(ROW_HEIGHT);
@@ -517,6 +519,7 @@ export function IslandHub({
               <Suspense fallback={null}>
                 <DecorLayer
                   items={decorate.items}
+                  terrain={terrain}
                   selected={decorate.open ? (decorate.selected?.instanceId ?? null) : null}
                 />
               </Suspense>

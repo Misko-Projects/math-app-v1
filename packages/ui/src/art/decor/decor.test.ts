@@ -3,13 +3,19 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { pairRatio } from '../core/contrast';
+import {
+  contrastRatio,
+  FELT_SCENE,
+  feltColor,
+  PALETTE,
+  type PaletteColor,
+} from '../../tokens/tokens';
 import { ISLAND_LAYOUT, plotBox } from '../island/geometry';
 import { decorArtFor, registeredArt } from '../registry';
 import {
   DECOR,
-  DECOR_CONTRAST_PAIRS,
   DECOR_DESIGN,
+  DECOR_FELT_MARKS,
   DECOR_GROUPS,
   DECOR_IDS,
   type DecorId,
@@ -19,6 +25,14 @@ import {
   decorBox,
   groundY,
 } from '.';
+import {
+  DECOR_EDGE,
+  DECOR_GROUND_CONTRAST,
+  DECOR_GROUNDS,
+  DECOR_MIN_CONTRAST,
+  over,
+  TRAY_PAPER_ALPHA,
+} from './felt';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const svg = (id: DecorId, lighting?: 'day' | 'sunset') =>
@@ -159,14 +173,93 @@ describe('decor rendering', () => {
   });
 });
 
-describe('decor contrast (06 §7)', () => {
-  for (const p of DECOR_CONTRAST_PAIRS) {
-    for (const l of ['day', 'sunset'] as const) {
-      it(`${p.use} (${l}) ≥ ${p.min}:1`, () => {
-        expect(pairRatio(p, l)).toBeGreaterThanOrEqual(p.min);
+describe('decor in felt (slice 7)', () => {
+  const lightings = ['day', 'sunset'] as const;
+  for (const m of DECOR_FELT_MARKS) {
+    for (const g of m.grounds) {
+      it(`${m.use} holds ${m.min}:1 on ${g}`, () => {
+        for (const l of lightings)
+          for (const bg of DECOR_GROUNDS[g])
+            expect(contrastRatio(feltColor(m.fg, l), bg)).toBeGreaterThanOrEqual(m.min);
       });
     }
   }
+
+  it('edges a felt piece only where its colour is under the contrast of its ground, same hue, to it', () => {
+    expect(DECOR_GROUND_CONTRAST).toEqual({ sand: DECOR_MIN_CONTRAST, grass: 2, tray: 3 });
+    for (const g of ['sand', 'grass', 'tray'] as const) {
+      const min = DECOR_GROUND_CONTRAST[g];
+      for (const c of Object.keys(PALETTE) as PaletteColor[]) {
+        const edge = DECOR_EDGE[g][c];
+        const holds = lightings.every((l) =>
+          DECOR_GROUNDS[g].every((bg) => contrastRatio(feltColor(c, l), bg) >= min),
+        );
+        expect(edge === null, `${g} ${c}`).toBe(holds);
+        if (edge && c !== 'ink')
+          for (const bg of DECOR_GROUNDS[g])
+            expect(contrastRatio(edge, bg), `${g} ${c}`).toBeGreaterThanOrEqual(min);
+      }
+    }
+  });
+
+  it('draws every tray picture on the tray ground: its silhouette holds 3:1 on the paper button', () => {
+    // The tray ground is the button as it renders: bg-paper/95 over the island's sea, bands, grass
+    // and sand (round 2): the shell bench's sun shell and wood seat hold 3:1 over the deepest band.
+    const trayCss = readFileSync(
+      fileURLToPath(
+        new URL('../../../../../apps/web/src/island/decorate/DecorTray.tsx', import.meta.url),
+      ),
+      'utf8',
+    );
+    expect(trayCss).toContain(`bg-paper/${Math.round(TRAY_PAPER_ALPHA * 100)}`);
+    const deepest = over(feltColor('paper'), FELT_SCENE.day['sea-band-deep'], TRAY_PAPER_ALPHA);
+    expect(DECOR_GROUNDS.tray).toContain(deepest);
+    for (const c of ['sun', 'wood', 'wood-deep'] as const) {
+      const edge = DECOR_EDGE.tray[c];
+      const shown = edge ?? feltColor(c);
+      expect(contrastRatio(shown, deepest), c).toBeGreaterThanOrEqual(3);
+    }
+    // The starter fence: paper pickets and wood rails would read under 3:1 on the paper button.
+    expect(DECOR_EDGE.tray.paper).not.toBeNull();
+    expect(DECOR_EDGE.tray.wood).not.toBeNull();
+    for (const id of DECOR_IDS) {
+      const html = renderToStaticMarkup(createElement(decorArt[id], { size: 60 }));
+      expect(html, id).toMatch(/data-ground="tray"/);
+      // Every felt fill of the picture either holds 3:1 on paper or carries its tray edge.
+      for (const [, c] of html.matchAll(
+        /fill="var\(--color-([a-z-]+)\)" stroke="var\(--de-\1, none\)"/g,
+      )) {
+        const color = c as PaletteColor;
+        const ok =
+          DECOR_EDGE.tray[color] !== null ||
+          DECOR_GROUNDS.tray.every((bg) => contrastRatio(feltColor(color), bg) >= 3);
+        expect(ok, `${id} ${color}`).toBe(true);
+      }
+    }
+  });
+
+  it('draws no outline, gloss, ground shadow or hairline', () => {
+    for (const id of DECOR_IDS) {
+      for (const lighting of ['day', 'sunset'] as const) {
+        const html = renderToStaticMarkup(createElement(DecorPiece, { id, lighting }));
+        // No ink anywhere, and nothing see-through but a lamp's glow halo.
+        expect(html, id).not.toMatch(/var\(--color-ink(-soft)?\)/);
+        const faded = html.replace(/<g data-glow="on">.*?<\/g>/g, '');
+        expect(faded, id).not.toMatch(/opacity="/);
+        // Every stroked line is at least MIN_LINE wide (stitches and edges are screen px, CSS).
+        for (const [, w] of html.matchAll(/stroke-width="([0-9.]+)"/g))
+          expect(Number(w), `${id} stroke ${w}`).toBeGreaterThanOrEqual(3.5);
+      }
+    }
+  });
+
+  it('gives every piece a grained, stitched biggest piece at the tray tier', () => {
+    for (const id of DECOR_IDS) {
+      const html = renderToStaticMarkup(createElement(decorArt[id], { size: 60 }));
+      expect(html, id).toMatch(/class="ni-felt-grain"/);
+      expect(html, id).toMatch(/class="ni-felt-stitch"/);
+    }
+  });
 });
 
 describe('decor source', () => {
