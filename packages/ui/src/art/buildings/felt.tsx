@@ -6,9 +6,9 @@ import { paint } from '../core/paint';
  * outlines, no highlights, no ground shadow (the lift is one CSS drop-shadow on the building's
  * group). A piece whose felt holds 3:1 on the island's sand needs no edge; a lighter piece gets a
  * thin edge of its own hue, only as dark as 3:1 on sand needs (FELT_EDGE). Fine detail (siding,
- * tile rows, window bars, stitches) is `.ni-bldg-fine`: drawn only where a building is shown large
- * (`data-bldg-tier="l"`, the build sheet's preview), never on the island, where a building is 31 to
- * 64 px and reads by its silhouette and two or three colour pieces.
+ * tile rows, window bars, stitches) is `.ni-bldg-fine`: drawn only where a building is shown on
+ * its own (`.ni-felt-building`: the build sheet, a preview), never on the island, where a building
+ * is 31 to 64 px and reads by its silhouette and two or three colour pieces.
  */
 
 /** The ground a building stands on, for its edge rule. */

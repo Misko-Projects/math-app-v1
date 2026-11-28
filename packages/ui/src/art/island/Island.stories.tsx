@@ -387,7 +387,8 @@ export const Sunset: Story = {
     const svg = canvasElement.querySelector('svg[data-scene="island"]') as SVGSVGElement;
     await expect(svg.getAttribute('data-lighting')).toBe('sunset');
     await expect(getComputedStyle(svg).getPropertyValue('--color-sky').trim()).toBe('#f3b98f');
-    await expect(getComputedStyle(svg).getPropertyValue('--color-ink').trim()).toBe('#264653');
+    // The island is felt (slice 5): its ink is the felt palette's.
+    await expect(getComputedStyle(svg).getPropertyValue('--color-ink').trim()).toBe('#3a2d29');
     await expect(canvasElement.querySelector('[data-stone="34"]')?.getAttribute('data-state')).toBe(
       'counting',
     );
