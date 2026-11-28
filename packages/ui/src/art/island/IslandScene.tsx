@@ -19,13 +19,13 @@ import {
   ISLAND_LAYOUT,
   insideLoops,
   landLoops,
-  smoothPath,
   landPlots,
   plotKey,
   SCENE_BLEED,
   SCENE_H,
   SCENE_W,
   type StonePlacement,
+  smoothPath,
   terrainOf,
 } from './geometry';
 import { IslandLand, shallowsPath } from './IslandLand';
@@ -134,10 +134,7 @@ export function IslandScene({
     () => ({
       d: plan.trail.length > 1 && roadLength > 1 ? smoothPath(plan.trail) : '',
       width: roadWidth(plan.scale),
-      boxes: [
-        ...plan.numbered.map((s) => s.box),
-        ...plan.signs.flatMap((s) => [s.box, s.post]),
-      ],
+      boxes: [...plan.numbered.map((s) => s.box), ...plan.signs.flatMap((s) => [s.box, s.post])],
     }),
     [plan, roadLength],
   );

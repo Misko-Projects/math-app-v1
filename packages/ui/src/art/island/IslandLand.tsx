@@ -6,7 +6,6 @@ import { paint } from '../core/paint';
 import {
   GRASS_INSET,
   GRASS_WOBBLE,
-  ISLAND_LAYOUT,
   landLoops,
   organicPath,
   plotKey,
@@ -36,6 +35,12 @@ export interface IslandLandProps {
 
 /** The clear margin between the grass's stitch and the road's edge (island units). */
 export const STITCH_ROAD_MARGIN = 22;
+/**
+ * The land's under-layer: a darker sand piece showing as a thin, even edge all round (half the
+ * stroke) and a little deeper at the front (dropped by RIM_DROP), never a band.
+ */
+const RIM_STROKE = 8;
+const RIM_DROP = 5;
 /** How far the grass's stitch sits inside its edge (island units). */
 const GRASS_STITCH_INSET = 9;
 
@@ -102,22 +107,22 @@ export function IslandLand({
     <g data-layer="land">
       {/* The shallows: a cream running stitch on the sea, no fill (the land holds its edge). */}
       <Stitch data-part="halo" d={paths.halo} />
-      {/* The under-layer: the land's outline a little larger and dropped by the lip, so it edges
-          the sand all round (3:1 on the sea) and shows as the side face in front. */}
+      {/* The under-layer: a darker sand piece (3:1 on the sea) a little larger than the land and
+          dropped a little, so it shows as a thin even edge, a touch deeper at the front. */}
       <path
         data-part="land-rim"
         d={paths.land}
-        transform={`translate(0 ${ISLAND_LAYOUT.lip})`}
+        transform={`translate(0 ${RIM_DROP})`}
         fill={feltPaint('land-rim')}
         stroke={feltPaint('land-rim')}
-        strokeWidth={8}
+        strokeWidth={RIM_STROKE}
         strokeLinejoin="round"
       />
       <path
         d={paths.land}
         fill={feltPaint('land-rim')}
         stroke={feltPaint('land-rim')}
-        strokeWidth={8}
+        strokeWidth={RIM_STROKE}
         strokeLinejoin="round"
       />
       <path data-part="land-top" d={paths.land} fill={paint('sand')} />
@@ -134,7 +139,14 @@ export function IslandLand({
           />
           {grain ? <Grain d={paths.grass} id={grain} /> : null}
           {road ? (
-            <mask id={maskId} maskUnits="userSpaceOnUse" x={-4000} y={-4000} width={8000} height={8000}>
+            <mask
+              id={maskId}
+              maskUnits="userSpaceOnUse"
+              x={-4000}
+              y={-4000}
+              width={8000}
+              height={8000}
+            >
               <rect x={-4000} y={-4000} width={8000} height={8000} fill="white" />
               {road.d ? (
                 <path

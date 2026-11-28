@@ -90,7 +90,11 @@ export function Sky({ width, horizon, lighting, grain }: SkyProps) {
           </g>
         </g>
       ))}
-      <path data-part="cloud-bank" d={cloudBankPath(width, horizon)} fill={feltPaint('cloud-bank')} />
+      <path
+        data-part="cloud-bank"
+        d={cloudBankPath(width, horizon)}
+        fill={feltPaint('cloud-bank')}
+      />
       <Stitch d={bankStitchPath(width, horizon)} color={feltPaint('sky')} />
     </g>
   );

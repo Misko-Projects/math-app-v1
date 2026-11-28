@@ -116,10 +116,7 @@ function DetailMark({ item }: { item: DetailItem }) {
             strokeWidth={2.5}
             strokeLinejoin="round"
           />
-          <path
-            d={`M${x + 14} ${y + 10}q-1 -9 7 -10q7 0 8 10z`}
-            fill={paint('pebble-deep')}
-          />
+          <path d={`M${x + 14} ${y + 10}q-1 -9 7 -10q7 0 8 10z`} fill={paint('pebble-deep')} />
         </>
       );
     case 'ripple':

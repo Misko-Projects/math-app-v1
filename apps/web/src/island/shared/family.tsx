@@ -117,6 +117,9 @@ export function markDisplacedTold(keys: readonly string[]): void {
   localStorage.setItem(TOLD_KEY, JSON.stringify([...new Set([...told(), ...keys])]));
 }
 
+/** Below this size (px) a badge's letter cannot be read, so it is left out (felt slice 5). */
+const LETTER_MIN = 16;
+
 /** A child's avatar as a small round picture; the name is its text for a screen reader. */
 export function ChildBadge({ member, size }: { member: FamilyMember; size: number }) {
   return (
@@ -130,6 +133,7 @@ export function ChildBadge({ member, size }: { member: FamilyMember; size: numbe
         avatar={member.profile.avatar}
         index={member.index}
         className="size-full"
+        letter={size >= LETTER_MIN}
       />
     </span>
   );

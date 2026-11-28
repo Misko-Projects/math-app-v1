@@ -107,7 +107,8 @@ const BANDS = [
 /** A felt wave band: scallops bulging up along y, filled down past the foot (scene units). */
 function bandPath(y: number, r: number, from: number, to: number, bottom: number, inset = 0) {
   let d = `M${from} ${bottom}V${y}`;
-  for (let x = from; x < to; x += r * 2) d += `A${r - inset} ${r * 0.5 - inset} 0 0 1 ${x + r * 2} ${y}`;
+  for (let x = from; x < to; x += r * 2)
+    d += `A${r - inset} ${r * 0.5 - inset} 0 0 1 ${x + r * 2} ${y}`;
   return `${d}V${bottom}Z`;
 }
 
@@ -115,7 +116,8 @@ function bandPath(y: number, r: number, from: number, to: number, bottom: number
 function bandStitch(y: number, r: number, from: number, to: number) {
   const inset = 7;
   let d = `M${from} ${y + inset}`;
-  for (let x = from; x < to; x += r * 2) d += `A${r - inset} ${r * 0.5 - inset} 0 0 1 ${x + r * 2} ${y + inset}`;
+  for (let x = from; x < to; x += r * 2)
+    d += `A${r - inset} ${r * 0.5 - inset} 0 0 1 ${x + r * 2} ${y + inset}`;
   return d;
 }
 

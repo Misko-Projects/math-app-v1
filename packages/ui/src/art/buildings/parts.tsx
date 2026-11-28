@@ -1,9 +1,9 @@
 import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { hashSeed, OUTLINE_OF, paint, STROKE, seededRandom } from '../core/paint';
 import { Stitch } from '../core/felt';
-import { filled, Highlight, outline } from './felt';
+import { hashSeed, OUTLINE_OF, paint, STROKE, seededRandom } from '../core/paint';
 import type { BuildingStage } from '../core/types';
+import { filled, Highlight, outline } from './felt';
 
 /**
  * Shared building blocks for the island's buildings (05 §4, §6, §11). Every building is drawn in

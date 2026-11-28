@@ -85,7 +85,7 @@ function TenFrames({ need, Icon, cell }: { need: RecipeNeed; Icon: ItemArt; cell
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: frames in order
           key={f}
-          className="grid grid-cols-5 gap-[2px] rounded-[6px] bg-ink/70 p-[3px]"
+          className="grid grid-cols-5 gap-[2px] rounded-[6px] bg-wood-deep p-[3px]"
           data-pile="ten-frame"
         >
           {Array.from({ length: 10 }, (_, c) => {
@@ -116,7 +116,7 @@ function BaseTen({ need, Icon }: { need: RecipeNeed; Icon: ItemArt }) {
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: bundles in order
           key={t}
-          className="flex flex-col-reverse gap-px rounded-[6px] bg-sand-deep/60 p-[2px] ring-2 ring-ink/60"
+          className="flex flex-col-reverse gap-px rounded-[6px] bg-sand-deep/60 p-[2px] ring-2 ring-wood-deep"
           data-pile="ten"
         >
           {Array.from({ length: 10 }, (_, u) => (
@@ -345,7 +345,7 @@ export default function BuildSheet({
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: pages in order
               key={p}
-              className="rounded-full bg-ink"
+              className="rounded-full bg-sea-dark"
               style={{ width: 12, height: 12, opacity: p === at ? 1 : 0.25 }}
             />
           ))}

@@ -39,10 +39,7 @@ export function Lighthouse({ stage, lit }: DrawProps) {
         roof="tower"
         icon={<Icon kind="light" />}
         foot={[2, 2]}
-        behind={
-          <g>
-          </g>
-        }
+        behind={<g></g>}
       />
     );
   }

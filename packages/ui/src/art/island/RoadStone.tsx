@@ -1,6 +1,6 @@
+import { feltPaint } from '../../tokens/tokens';
 import type { ArtProps } from '../core/ArtSvg';
 import { ArtSvg } from '../core/ArtSvg';
-import { feltPaint } from '../../tokens/tokens';
 import { paint } from '../core/paint';
 
 /**
@@ -145,16 +145,18 @@ export function RoadStoneMark({ n, state = 'laid', x = 0, y = 0 }: RoadStoneMark
             />
           ) : null}
           {planned ? null : (
-            <path
-              d={top}
-              transform="translate(0 5)"
-              fill={feltPaint('stone-edge')}
-            />
+            <path d={top} transform="translate(0 5)" fill={feltPaint('stone-edge')} />
           )}
           <path
             d={top}
             fill={paint('pebble')}
-            stroke={planned ? paint('ink-soft') : state === 'next' ? paint('ink') : feltPaint('stone-edge')}
+            stroke={
+              planned
+                ? paint('ink-soft')
+                : state === 'next'
+                  ? paint('ink')
+                  : feltPaint('stone-edge')
+            }
             strokeWidth={planned ? 2.5 : 3}
             strokeDasharray={planned || state === 'next' ? '7 6' : undefined}
             strokeLinejoin="round"
@@ -199,14 +201,7 @@ export function TenFlag({ x, y, hundred }: { x: number; y: number; hundred: bool
         strokeWidth={2.5}
         strokeLinejoin="round"
       />
-      {hundred ? (
-        <circle
-          cx={8.5}
-          cy={-FLAG_POLE + 6.5}
-          r={2.8}
-          fill={paint('cloud')}
-        />
-      ) : null}
+      {hundred ? <circle cx={8.5} cy={-FLAG_POLE + 6.5} r={2.8} fill={paint('cloud')} /> : null}
     </g>
   );
 }
