@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AnchorArt } from '../widgets/kit/SceneAnchors';
+import { contrastRatio, PALETTE } from '../tokens/tokens';
+import { AnchorArt, PALLET } from '../widgets/kit/SceneAnchors';
 
 const read = (rel: string) =>
   readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(
@@ -38,6 +39,11 @@ describe('Felt & Stitch rules that must hold', () => {
       expect(html, sprite).not.toMatch(/ni-art\b(?!-)|#fff"|filter/);
       expect(html, sprite).toMatch(/data-part="stitch"/);
     }
+  });
+
+  it('separates the pallet from the sand floor it stands on by lightness, ≥ 2:1 (no outline)', () => {
+    expect(contrastRatio(PALLET.fill, PALETTE.sand)).toBeGreaterThanOrEqual(2);
+    expect(contrastRatio(PALLET.fill, PALETTE['sky-light'])).toBeGreaterThanOrEqual(2);
   });
 
   it('lets the OS reduced-motion override come after each squish it overrides (06 §7)', () => {

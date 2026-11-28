@@ -30,6 +30,13 @@ interface Felt {
 const WOOD: Felt = { fill: 'var(--color-wood)', edge: 'var(--color-wood-deep)' };
 const WOOD_LIGHT: Felt = { fill: '#dcb487', edge: 'var(--color-wood-deep)' };
 const WOOD_SHADE: Felt = { fill: '#a97c50', edge: 'var(--color-wood-deep)' };
+/**
+ * The pallet's own deeper wood: it stands on the scene's sand floor, so it separates from it by
+ * lightness (2.45:1 on sand, 2.68:1 on the pale sky) without an outline, and from the crate.
+ */
+export const PALLET: Felt = { fill: '#b5844f', edge: 'var(--color-wood-deep)' };
+const PALLET_TOP: Felt = { fill: '#c89a69', edge: 'var(--color-wood-deep)' };
+const PALLET_SHADE: Felt = { fill: '#946839', edge: 'var(--color-wood-deep)' };
 const SACKING: Felt = { fill: 'var(--color-sand-deep)', edge: 'var(--color-wood-deep)' };
 const PATCH: Felt = { fill: 'var(--color-sand)', edge: 'var(--color-wood-deep)' };
 const CORAL: Felt = { fill: 'var(--color-coral)', edge: 'var(--color-coral-deep)' };
@@ -115,15 +122,15 @@ const sack = () => (
 const pallet = () => (
   <>
     <path d="M13 14H37.5V23H13ZM50 14H74.5V23H50Z" fill={WOOD.edge} opacity="0.75" />
-    <path d="M1.5 23H86V30.5H1.5Z" {...piece(WOOD)} />
-    <path d="M1.5 14H13V23H1.5Z" {...piece(WOOD)} />
-    <path d="M37.5 14H50V23H37.5Z" {...piece(WOOD)} />
-    <path d="M74.5 14H86V23H74.5Z" {...piece(WOOD)} />
-    <path d="M86 23L94.5 15.5V23L86 30.5Z" {...piece(WOOD_SHADE)} />
-    <path d="M86 14L94.5 6.5V15.5L86 23Z" {...piece(WOOD_SHADE)} />
-    <path d="M1.5 9H86V14H1.5Z" {...piece(WOOD)} />
-    <path d="M86 9L94.5 1.5V6.5L86 14Z" {...piece(WOOD_SHADE)} />
-    <path d="M10 1.5H94.5L86 9H1.5Z" {...piece(WOOD_LIGHT)} />
+    <path d="M1.5 23H86V30.5H1.5Z" {...piece(PALLET)} />
+    <path d="M1.5 14H13V23H1.5Z" {...piece(PALLET)} />
+    <path d="M37.5 14H50V23H37.5Z" {...piece(PALLET)} />
+    <path d="M74.5 14H86V23H74.5Z" {...piece(PALLET)} />
+    <path d="M86 23L94.5 15.5V23L86 30.5Z" {...piece(PALLET_SHADE)} />
+    <path d="M86 14L94.5 6.5V15.5L86 23Z" {...piece(PALLET_SHADE)} />
+    <path d="M1.5 9H86V14H1.5Z" {...piece(PALLET)} />
+    <path d="M86 9L94.5 1.5V6.5L86 14Z" {...piece(PALLET_SHADE)} />
+    <path d="M10 1.5H94.5L86 9H1.5Z" {...piece(PALLET_TOP)} />
     <path
       d="M18.4 9l8.5-7.5M35.3 9l8.5-7.5M52.2 9l8.5-7.5M69.1 9l8.5-7.5"
       {...line(WOOD.edge, 2, 0.7)}
@@ -157,9 +164,20 @@ const lantern = () => (
   <>
     <circle cx="20" cy="7" r="4" {...line(CORAL.edge, 3)} />
     <path d="M1.5 21H38.5L29 11H11Z" {...piece(CORAL)} />
-    <rect x="7" y="21" width="26" height="37" fill={GLASS.fill} stroke={GLASS.edge} strokeWidth="3" />
+    <rect
+      x="7"
+      y="21"
+      width="26"
+      height="37"
+      fill={GLASS.fill}
+      stroke={GLASS.edge}
+      strokeWidth="3"
+    />
     <path d="M20 30c5 5 6.5 10 6.5 14a6.5 6.5 0 0 1-13 0c0-4 1.5-9 6.5-14Z" {...piece(FLAME, 2)} />
-    <path d="M20 39c2.5 2.5 3 5 3 6.5a3 3 0 0 1-6 0c0-1.5.5-4 3-6.5Z" fill="var(--color-sunshine)" />
+    <path
+      d="M20 39c2.5 2.5 3 5 3 6.5a3 3 0 0 1-6 0c0-1.5.5-4 3-6.5Z"
+      fill="var(--color-sunshine)"
+    />
     <path d="M12.5 21V58M27.5 21V58" {...line(CORAL.edge, 2.5)} />
     <rect x="1.5" y="58" width="37" height="12.5" rx="3" {...piece(CORAL)} />
     {stitch('M5.5 64.3H34.5')}

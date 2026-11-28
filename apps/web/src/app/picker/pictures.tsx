@@ -193,9 +193,8 @@ function Fish() {
         fill={c.fill}
         edge={c.edge}
       />
-      {/* The gill: a sewn seam behind the face; a stitch along the back, clear of the eye. */}
+      {/* The gill: a sewn seam behind the face. */}
       <path d="M48 35c4 8 4 18 0 26" fill="none" stroke={c.fin} strokeWidth={3.5} {...ROUND} />
-      <Stitch d="M53 36c5 2.5 9 6.5 10.5 12-1.5 5.5-5.5 9.5-10.5 12" color={c.thread} />
       <Eye x={28} y={45} r={6} look={-1} />
       <Smile d="M19 54c3 2 6 2 9 0" />
     </>
