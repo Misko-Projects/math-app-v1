@@ -3,7 +3,6 @@ import { paint } from '../core/paint';
 import { filled, Highlight } from './felt';
 import {
   Awning,
-  Bunting,
   Chimney,
   Deck,
   Dome,
@@ -12,15 +11,12 @@ import {
   Flag,
   Gable,
   Glow,
-  Ground,
   Icon,
   Lantern,
   levelOf,
   Post,
   Railing,
-  Rock,
   Site,
-  Smoke,
   Sparkle,
   Star,
   stroke,
@@ -45,8 +41,6 @@ export function Lighthouse({ stage, lit }: DrawProps) {
         foot={[2, 2]}
         behind={
           <g>
-            <Rock x={-56} y={-26} w={40} h={22} />
-            <Rock x={60} y={-24} w={34} h={18} />
           </g>
         }
       />
@@ -71,7 +65,6 @@ export function Lighthouse({ stage, lit }: DrawProps) {
   const room = top - 6;
   return (
     <g>
-      <Ground w={150} y={-12} ry={11} />
       {lit ? (
         <g data-part="beams" opacity={0.55}>
           <path
@@ -153,18 +146,13 @@ export function Lighthouse({ stage, lit }: DrawProps) {
       />
       <Dome cx={0} y={room - 24} w={34} h={16} fill="coral" />
       <circle cx={0} cy={room - 46} r={3.5} {...filled('sunshine', 2)} />
-      <Rock x={-38} y={-14} w={34} h={20} />
-      <Rock x={44} y={-12} w={30} h={18} />
-      <Rock x={20} y={-6} w={18} h={11} />
       {lv === 3 ? (
         <g>
           <Flag x={-half(top) - 6} y={top - 2} h={30} fill="sunshine" />
           <Flag x={half(top) + 6} y={top - 2} h={30} fill="sea" delay={1} />
-          <Bunting x1={-72} y1={-78} x2={-half(-112)} y2={-112} sag={4} n={5} />
           {lit ? null : <Sparkle x={18} y={room - 30} s={0.7} />}
         </g>
       ) : null}
-      {lv >= 2 ? <Smoke x={-60} y={-78} /> : null}
     </g>
   );
 }
@@ -187,7 +175,6 @@ export function EastBridge({ stage, lit }: DrawProps) {
         roof="gable"
         icon={<Icon kind="bridge" />}
         foot={[3, 1]}
-        noPlot
         behind={
           <g>
             <Water x={-112} y={-50} w={224} h={46} />
@@ -203,7 +190,6 @@ export function EastBridge({ stage, lit }: DrawProps) {
   }
   return (
     <g>
-      <Ground w={290} y={-4} ry={8} />
       <Water x={-112} y={-50} w={224} h={46} />
       {banks}
       {lv === 1 ? (
@@ -244,9 +230,6 @@ export function EastBridge({ stage, lit }: DrawProps) {
               <Lantern x={x + (x < 0 ? 8 : -8)} y={-90} hang={10} lit={lit} delay={i * 0.6} />
             </g>
           ))}
-          <Bunting x1={-124} y1={-100} x2={-40} y2={-100} sag={5} n={6} />
-          <Bunting x1={-40} y1={-100} x2={40} y2={-100} sag={5} n={6} />
-          <Bunting x1={40} y1={-100} x2={124} y2={-100} sag={5} n={6} />
           <Flag x={-142} y={-30} h={70} fill="coral" />
           <Flag x={142} y={-30} h={70} w={-18} fill="sea" delay={1.2} />
         </g>
@@ -265,7 +248,6 @@ export function FestivalStage({ stage, lit }: DrawProps) {
   const frameTop = lv === 1 ? -126 : -136;
   return (
     <g>
-      <Ground w={196} y={-6} ry={12} />
       {/* Back wall and curtains. */}
       <rect
         x={-74}
@@ -295,7 +277,6 @@ export function FestivalStage({ stage, lit }: DrawProps) {
       {lv >= 2 ? (
         <g>
           <Awning x={-92} y={frameTop - 4} w={184} h={18} stripe="coral" />
-          <Bunting x1={-74} y1={frameTop + 14} x2={74} y2={frameTop + 14} sag={7} n={10} />
           <Lantern x={-84} y={deck - 16} hang={8} lit={lit} />
           <Lantern x={84} y={deck - 16} hang={8} lit={lit} delay={1} />
           <path d={`M-80 ${deck - 24}h-4M80 ${deck - 24}h4`} {...stroke('wood-deep', 2)} />

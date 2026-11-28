@@ -1,6 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
 import { hashSeed, OUTLINE_OF, paint, STROKE, seededRandom } from '../core/paint';
+import { Stitch } from '../core/felt';
 import { filled, Highlight, outline } from './felt';
 import type { BuildingStage } from '../core/types';
 
@@ -14,6 +15,17 @@ import type { BuildingStage } from '../core/types';
 
 /** Fine detail: drawn only at the large tier (felt.tsx). */
 export const FINE = 'ni-bldg-fine';
+
+/**
+ * The grain pattern of a standalone building (BuildingArtView), laid on its walls at the large
+ * tier. Null on the island, where the land carries the grain and buildings stay plain.
+ */
+export const BuildingGrain = createContext<string | null>(null);
+
+/** A thread stitch along a felt piece's edge, drawn only at the large tier. */
+export function EdgeStitch({ d, color = 'cloud' }: { d: string; color?: PaletteColor }) {
+  return <Stitch d={d} color={paint(color)} className={`ni-felt-stitch ${FINE}`} />;
+}
 
 /** What a building drawing receives: its stage, and whether the island is at sunset (lit). */
 export interface DrawProps {
@@ -30,7 +42,7 @@ export function levelOf(stage: BuildingStage): 0 | Level {
 
 /** Props for a CSS idle loop on an SVG element (06 §7: `.motion-loop` stops under reduced motion). */
 export function loop(
-  animation: 'bob' | 'bob-slow' | 'sway' | 'smoke' | 'flutter' | 'shimmer' | 'pulse-soft',
+  animation: 'bob' | 'bob-slow' | 'sway' | 'flutter' | 'shimmer' | 'pulse-soft',
   opts: { delay?: number; origin?: string } = {},
 ): { className: string; style: CSSProperties } {
   return {
@@ -51,7 +63,12 @@ export function glint(delay = 0): { className: string; style: CSSProperties } {
   };
 }
 
+/** Detail lines this thin are fine detail (large tier only), unless they are ink marks. */
+const HAIRLINE = 2.2;
+
 const line = (color: PaletteColor, width: number = STROKE.detail) => ({
+  // Only set when fine, so it never clears a className given before the spread.
+  ...(width <= HAIRLINE && color !== 'ink' ? { className: FINE } : {}),
   fill: 'none',
   stroke: paint(color),
   strokeWidth: width,
@@ -61,19 +78,6 @@ const line = (color: PaletteColor, width: number = STROKE.detail) => ({
 
 /** A plain stroke in a palette colour (detail lines, poles, ropes). */
 export { line as stroke };
-
-/**
- * Where a building meets the ground. Felt has no ground shadow (no grey ellipses): the building's
- * lift is one CSS drop-shadow on its group, so this draws nothing.
- */
-export function Ground(_props: { w: number; y?: number; ry?: number }) {
-  return null;
-}
-
-/** Idle-loop elements that may leave the art box (smoke). Kept apart for the clipping checks. */
-export function Fx({ children }: { children: ReactNode }) {
-  return <g data-part="fx">{children}</g>;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Walls, roofs, windows and doors
@@ -91,36 +95,25 @@ export interface WallProps {
   rx?: number;
 }
 
-/** A wall block with its texture and a highlight along the lit (left) edge. */
-export function Wall({ x, y, w, h, fill = 'paper', texture = 'none', rx = 3 }: WallProps) {
-  const edge = OUTLINE_OF[fill];
-  const marks: string[] = [];
-  if (texture === 'siding') {
-    for (let yy = y - 9; yy > y - h + 4; yy -= 9) marks.push(`M${x + 3} ${yy}H${x + w - 3}`);
-  } else if (texture === 'planks') {
-    for (let xx = x + 10; xx < x + w - 4; xx += 10) marks.push(`M${xx} ${y - 3}V${y - h + 4}`);
-  } else if (texture === 'stone' || texture === 'brick') {
-    const rowH = texture === 'brick' ? 7 : 11;
-    const brickW = texture === 'brick' ? 14 : 20;
-    let row = 0;
-    for (let yy = y - rowH; yy > y - h + 3; yy -= rowH) {
-      marks.push(`M${x + 3} ${yy}H${x + w - 3}`);
-      const off = row % 2 === 0 ? brickW / 2 : 0;
-      for (let xx = x + off + brickW / 2; xx < x + w - 4; xx += brickW) {
-        marks.push(`M${xx} ${yy}V${Math.min(y - 3, yy + rowH)}`);
-      }
-      row++;
-    }
-  }
+/**
+ * A wall: one felt piece. `texture` is kept for the drawings' intent but draws no lines (felt has
+ * no siding, plank or brick lines); at the large tier the wall carries the felt grain.
+ */
+export function Wall({ x, y, w, h, fill = 'paper', rx = 3 }: WallProps) {
+  const grain = useContext(BuildingGrain);
   return (
     <g>
       <rect x={x} y={y - h} width={w} height={h} rx={rx} {...filled(fill)} />
-      {marks.length > 0 ? (
-        <path
+      {grain ? (
+        <rect
           className={FINE}
-          d={marks.join('')}
-          {...line(edge, 1.6)}
-          opacity={texture === 'brick' ? 0.6 : 0.5}
+          x={x}
+          y={y - h}
+          width={w}
+          height={h}
+          rx={rx}
+          fill={`url(#${grain})`}
+          style={{ mixBlendMode: 'soft-light', pointerEvents: 'none' }}
         />
       ) : null}
     </g>
@@ -213,6 +206,9 @@ export function ShedRoof({
         d={`M${hiEnd} ${y - rise - 2 - overhang * slope}L${loEnd} ${y - 2 + overhang * slope}V${y + 4 + overhang * slope}L${hiEnd} ${y - rise + 4 - overhang * slope}Z`}
         {...filled(fill)}
       />
+      <EdgeStitch
+        d={`M${hiEnd + dir * 5} ${y - rise + 2 - overhang * slope}L${loEnd - dir * 5} ${y + 1 + overhang * slope}`}
+      />
     </g>
   );
 }
@@ -227,6 +223,7 @@ export function Cone({ cx, y, w, h, fill = 'sea-deep', overhang = 5 }: RoofProps
         d={`M${l} ${y + 2}Q${cx - w * 0.15} ${y - h * 0.45} ${cx} ${y - h}Q${cx + w * 0.15} ${y - h * 0.45} ${r} ${y + 2}Q${cx} ${y + 7} ${l} ${y + 2}Z`}
         {...filled(fill)}
       />
+      <EdgeStitch d={`M${l + 6} ${y + 1}Q${cx} ${y + 4} ${r - 6} ${y + 1}`} />
     </g>
   );
 }
@@ -250,6 +247,9 @@ export function Dome({
       <path
         d={`M${cx - w / 2} ${y}C${cx - w / 2} ${y - h * 1.3} ${cx + w / 2} ${y - h * 1.3} ${cx + w / 2} ${y}Z`}
         {...filled(fill)}
+      />
+      <EdgeStitch
+        d={`M${cx - w / 2 + 5} ${y - 2}C${cx - w / 2 + 5} ${y - h * 1.1} ${cx + w / 2 - 5} ${y - h * 1.1} ${cx + w / 2 - 5} ${y - 2}`}
       />
     </g>
   );
@@ -294,6 +294,7 @@ export function Awning({
         strokeWidth={2}
         strokeLinejoin="round"
       />
+      <EdgeStitch d={`M${x + 3} ${y - h + 3}H${x + w - 3}`} />
     </g>
   );
 }
@@ -417,7 +418,7 @@ export function Door({
   );
 }
 
-/** A chimney (bottom-left x, y) whose smoke is drawn separately with <Smoke>. */
+/** A chimney (bottom-left x, y). */
 export function Chimney({
   x,
   y,
@@ -436,37 +437,6 @@ export function Chimney({
       <rect x={x} y={y - h} width={w} height={h + 6} rx={2} {...filled(fill)} />
       <rect x={x - 2} y={y - h - 4} width={w + 4} height={6} rx={2} {...filled(fill)} />
     </g>
-  );
-}
-
-/**
- * Chimney smoke (05 §11 idle loop): three puffs rising and fading. Standing still (reduced motion,
- * snapshots) they read as a small curl of smoke.
- */
-export function Smoke({ x, y, delay = 0 }: { x: number; y: number; delay?: number }) {
-  const puffs = [
-    { dx: 0, dy: 0, r: 5, d: 0 },
-    { dx: 4, dy: -10, r: 6.5, d: 1.5 },
-    { dx: 9, dy: -22, r: 8, d: 3 },
-  ];
-  return (
-    <Fx>
-      {puffs.map((p) => {
-        const l = loop('smoke', { delay: -(p.d + delay) });
-        return (
-          <circle
-            key={p.d}
-            className={l.className}
-            style={l.style}
-            cx={x + p.dx}
-            cy={y + p.dy}
-            r={p.r}
-            {...filled('cloud', 2)}
-            opacity={0.92}
-          />
-        );
-      })}
-    </Fx>
   );
 }
 
@@ -501,53 +471,6 @@ export function Flag({
         {...filled(fill, 2.5)}
       />
       <circle cx={x} cy={y - h - 2} r={2.6} {...filled('sunshine', 1.5)} />
-    </g>
-  );
-}
-
-const BUNTING: readonly PaletteColor[] = ['coral', 'sunshine', 'sea', 'leaf-light', 'sun'];
-
-/** A sagging string of pennants between two points. */
-export function Bunting({
-  x1,
-  y1,
-  x2,
-  y2,
-  sag = 8,
-  n = 6,
-  colors = BUNTING,
-}: {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  sag?: number;
-  n?: number;
-  colors?: readonly PaletteColor[];
-}) {
-  const cx = (x1 + x2) / 2;
-  const cy = (y1 + y2) / 2 + sag * 2;
-  const at = (t: number) => ({
-    x: (1 - t) ** 2 * x1 + 2 * (1 - t) * t * cx + t ** 2 * x2,
-    y: (1 - t) ** 2 * y1 + 2 * (1 - t) * t * cy + t ** 2 * y2,
-  });
-  const flags = Array.from({ length: n }, (_, i) => at((i + 0.5) / n));
-  return (
-    <g data-part="bunting">
-      <path d={`M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`} {...line('wood-deep', 1.8)} />
-      {flags.map((p, i) => {
-        const fill = colors[i % colors.length] ?? 'coral';
-        const l = loop('flutter', { delay: -i * 0.35, origin: '50% 0%' });
-        return (
-          <path
-            key={`b${p.x.toFixed(1)}`}
-            className={l.className}
-            style={l.style}
-            d={`M${p.x - 4.5} ${p.y - 0.5}L${p.x + 4.5} ${p.y - 0.5}L${p.x} ${p.y + 9}Z`}
-            {...filled(fill, 1.6)}
-          />
-        );
-      })}
     </g>
   );
 }
@@ -594,7 +517,7 @@ export function Lantern({
 }) {
   const sway = loop('sway', { delay: -delay, origin: '50% 0%' });
   return (
-    <g data-part={lit ? 'lantern-lit' : 'lantern'}>
+    <g data-part={lit ? 'lantern-lit' : 'lantern'} className={FINE}>
       {lit ? <Glow x={x} y={y} r={9 * s} /> : null}
       <g className={sway.className} style={sway.style}>
         <path d={`M${x} ${y - hang * s}V${y - 6 * s}`} {...line('wood-deep', 1.6)} />
@@ -844,117 +767,31 @@ export function Bush({
   );
 }
 
-const FLOWER_COLORS: readonly PaletteColor[] = ['coral', 'sunshine', 'cloud', 'sun'];
-
-/** A little row of flowers along y. */
-export function Flowers({
-  x,
-  y,
-  n = 3,
-  gap = 9,
-}: {
-  x: number;
-  y: number;
-  n?: number;
-  gap?: number;
-}) {
-  return (
-    <g data-part="flowers">
-      {Array.from({ length: n }, (_, i) => {
-        const fx = x + i * gap;
-        const fy = y - 6 - (i % 2) * 3;
-        const c = FLOWER_COLORS[i % FLOWER_COLORS.length] ?? 'coral';
-        return (
-          <g key={`fl${fx}`}>
-            <path d={`M${fx} ${y}V${fy}`} {...line('leaf-deep', 1.8)} />
-            <circle cx={fx} cy={fy} r={3.2} {...filled(c, 1.5)} />
-            <circle
-              cx={fx}
-              cy={fy}
-              r={1.2}
-              fill={paint(c === 'sunshine' ? 'sun-deep' : 'sunshine')}
-            />
-          </g>
-        );
-      })}
-    </g>
-  );
-}
-
-/** A low picket fence from x1 to x2 on y. */
-export function Fence({ x1, x2, y, h = 12 }: { x1: number; x2: number; y: number; h?: number }) {
-  const posts: number[] = [];
-  for (let x = x1; x <= x2 + 0.1; x += 8) posts.push(x);
-  return (
-    <g data-part="fence">
-      <path d={`M${x1 - 2} ${y - h * 0.65}H${x2 + 2}`} {...line('wood-deep', 4.5)} />
-      <path d={`M${x1 - 2} ${y - h * 0.65}H${x2 + 2}`} {...line('paper', 2)} />
-      {posts.map((x) => (
-        <path
-          key={`p${x}`}
-          d={`M${x - 2.2} ${y}V${y - h + 2}L${x} ${y - h}L${x + 2.2} ${y - h + 2}V${y}Z`}
-          {...filled('paper', 1.6)}
-        />
-      ))}
-    </g>
-  );
-}
-
-/** A wooden crate (bottom-left at x, y). */
+/**
+ * A wooden crate (bottom-left at x, y). A prop, drawn only at the large tier, unless it is
+ * `counted` (the Storehouse's ten-frame of crates), which is always drawn.
+ */
 export function Crate({
   x,
   y,
   s = 14,
   fill = 'wood',
+  counted = false,
 }: {
   x: number;
   y: number;
   s?: number;
   fill?: PaletteColor;
+  counted?: boolean;
 }) {
   return (
-    <g data-part="crate">
+    <g data-part="crate" className={counted ? undefined : FINE}>
       <rect x={x} y={y - s} width={s} height={s} rx={1.8} {...filled(fill, 2.2)} />
       <path
         d={`M${x + 2.5} ${y - 2.5}L${x + s - 2.5} ${y - s + 2.5}M${x + 2.5} ${y - s + 2.5}L${x + s - 2.5} ${y - 2.5}`}
         className={FINE}
         {...line(OUTLINE_OF[fill], 1.6)}
         opacity={0.75}
-      />
-      <path d={`M${x + 2.5} ${y - s + 3}h${s * 0.4}`} {...line('cloud', 2)} opacity={0.5} />
-    </g>
-  );
-}
-
-/** A barrel (bottom-centre at x, y). */
-export function Barrel({ x, y, h = 16 }: { x: number; y: number; h?: number }) {
-  const w = h * 0.78;
-  return (
-    <g data-part="barrel">
-      <path
-        d={`M${x - w / 2} ${y}Q${x - w / 2 - 3} ${y - h / 2} ${x - w / 2} ${y - h}H${x + w / 2}Q${x + w / 2 + 3} ${y - h / 2} ${x + w / 2} ${y}Z`}
-        {...filled('wood', 2.2)}
-      />
-      <path
-        d={`M${x - w / 2 - 0.5} ${y - h * 0.28}H${x + w / 2 + 0.5}M${x - w / 2 - 0.5} ${y - h * 0.72}H${x + w / 2 + 0.5}`}
-        {...line('ink-soft', 2)}
-      />
-    </g>
-  );
-}
-
-/** A grey shore rock (bottom-centre at x, y). */
-export function Rock({ x, y, w = 24, h = 14 }: { x: number; y: number; w?: number; h?: number }) {
-  return (
-    <g>
-      <path
-        d={`M${x - w / 2} ${y}Q${x - w / 2 - 1} ${y - h * 0.8} ${x - w * 0.12} ${y - h}Q${x + w * 0.35} ${y - h * 1.05} ${x + w / 2} ${y - h * 0.35}Q${x + w / 2 + 1} ${y} ${x + w * 0.3} ${y}Z`}
-        {...filled('pebble', 2.5)}
-      />
-      <path
-        d={`M${x - w * 0.3} ${y - h * 0.55}Q${x - w * 0.2} ${y - h * 0.85} ${x} ${y - h * 0.86}`}
-        {...line('cloud', 2.5)}
-        opacity={0.7}
       />
     </g>
   );
@@ -1111,11 +948,11 @@ export function Railing({
 // Construction
 // ---------------------------------------------------------------------------------------------
 
-/** A beam drawn as an outlined stroke (frames and scaffolds). */
-function Beam({ d, w = 4.5 }: { d: string; w?: number }) {
+/** A felt timber beam (frames and scaffolds): wood on a thin same-hue edge. */
+function Beam({ d, w = 6 }: { d: string; w?: number }) {
   return (
     <g>
-      <path d={d} {...line('wood-deep', w + 2.4)} />
+      <path d={d} {...line('wood-deep', w + 2)} />
       <path d={d} {...line('wood', w)} />
     </g>
   );
@@ -1170,26 +1007,6 @@ export function Sign({ x, y, children }: { x: number; y: number; children: React
   );
 }
 
-/** A striped sawhorse barrier (construction). */
-export function Barrier({ x, y, w = 30 }: { x: number; y: number; w?: number }) {
-  return (
-    <g data-part="barrier">
-      <path
-        d={`M${x + 3} ${y}L${x + 7} ${y - 14}M${x + w - 3} ${y}L${x + w - 7} ${y - 14}`}
-        {...line('wood-deep', 3)}
-      />
-      <rect x={x} y={y - 20} width={w} height={8} rx={2} {...filled('cloud', 2.2)} />
-      <path
-        d={Array.from(
-          { length: Math.floor(w / 9) },
-          (_, i) => `M${x + 4 + i * 9} ${y - 12.5}l5 -7`,
-        ).join('')}
-        {...line('coral', 3.5)}
-      />
-    </g>
-  );
-}
-
 export type SiteRoof = 'gable' | 'flat' | 'dome' | 'tower' | 'none';
 
 export interface SiteProps {
@@ -1209,14 +1026,13 @@ export interface SiteProps {
   front?: ReactNode;
   /** Mirror the props (scaffold on the left, crates on the right). */
   flip?: boolean;
-  /** Skip the staked plot (sites over water: docks, piers, the bridge). */
-  noPlot?: boolean;
 }
 
 /**
- * The shared construction stage: the plot staked out with string, a foundation of stones, a wooden
- * frame in the shape of the building, a scaffold, crates and planks, a barrier and a sign with the
- * building's icon. Clearly unfinished, never messy, and filling the footprint.
+ * The shared construction stage, in felt: an open timber frame in the shape of the building, the
+ * one silhouette it shows on the island (no fill, so it is never mistaken for a finished building,
+ * and it stands up, so never for an empty plot). At the large tier the plot is staked out with
+ * string and a scaffold and a sign with the building's icon stand beside it.
  */
 export function Site({
   foot,
@@ -1229,10 +1045,8 @@ export function Site({
   behind,
   front,
   flip = false,
-  noPlot = false,
 }: SiteProps) {
   const half = (foot[0] * 100) / 2;
-  const depth = foot[1] * 70;
   const x0 = cx - w / 2;
   const x1 = cx + w / 2;
   const top = y - h;
@@ -1249,93 +1063,22 @@ export function Site({
   } else if (roof === 'flat') {
     roofBeams = `M${x0 - 4} ${top - 6}H${x1 + 4}`;
   }
-  const side = flip ? -1 : 1;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const scafX = clamp(flip ? x0 - 20 : x1 - 4, -half + 8, half - 32);
-  const crateX = clamp(flip ? x1 + 4 : x0 - 30, -half + 6, half - 36);
-  const barrierX = clamp(flip ? x0 - 30 : x1 - 4, -half + 6, half - 34);
   const signX = clamp(flip ? x1 - 8 : x0 + 8, -half + 18, half - 18);
-  const px0 = -half + 8;
-  const px1 = half - 8;
-  const py0 = -depth + 12;
-  const py1 = -5;
-  const stakes: [number, number][] = [
-    [px0, py0],
-    [px1, py0],
-    [px0, py1],
-    [px1, py1],
-  ];
-  /** The stake each rope runs to, going round the plot: 0 → 1 → 3 → 2 → 0. */
-  const RING = [1, 3, 0, 2];
   return (
     <g data-part="site">
-      {noPlot ? null : (
-        <g data-part="plot">
-          <rect
-            x={px0}
-            y={py0}
-            width={px1 - px0}
-            height={py1 - py0}
-            rx={12}
-            fill={paint('sand-shadow')}
-            opacity={0.55}
-          />
-          {/* A rope strung between the four stakes, sagging a little between each pair. */}
-          <path
-            data-part="rope"
-            d={stakes
-              .map((a, i) => [a, stakes[RING[i] as number] as [number, number]] as const)
-              .map(
-                ([[ax, ay], [bx, by]]) =>
-                  `M${ax} ${ay - 6}Q${(ax + bx) / 2} ${(ay + by) / 2 - 2} ${bx} ${by - 6}`,
-              )
-              .join('')}
-            {...line('wood-deep', 1.8)}
-          />
-          {stakes.map(([sx, sy]) => (
-            <rect
-              key={`${sx},${sy}`}
-              x={sx - 2.5}
-              y={sy - 9}
-              width={5}
-              height={11}
-              rx={1.5}
-              {...filled('wood', 1.8)}
-            />
-          ))}
-        </g>
-      )}
-      <Ground w={w + 40} y={y + 4} />
       {behind}
-      <Beam d={`${studs.join('')}${roofBeams}`} />
-      <Beam d={`M${x0 + 2} ${y - 2}L${x0 + 18} ${y - h * 0.5}`} w={2.5} />
-      <path
-        d={Array.from(
-          { length: Math.ceil(w / 16) },
-          (_, i) => `M${x0 + i * 16 + 2} ${y + 1}h12`,
-        ).join('')}
-        {...line('pebble-deep', 6)}
-      />
-      <path
-        d={Array.from(
-          { length: Math.ceil(w / 16) },
-          (_, i) => `M${x0 + i * 16 + 2} ${y + 1}h12`,
-        ).join('')}
-        {...line('pebble', 3)}
-      />
-      <Scaffold x={scafX} y={y} w={24} h={h + 12} tiers={roof === 'tower' ? 3 : 2} />
-      <Crate x={crateX} y={y + 2} s={15} />
-      <Crate x={crateX + 15} y={y + 2} s={13} />
-      <Crate x={crateX + 7} y={y - 13} s={12} />
-      <g transform={`translate(${cx + side * (w * 0.15)} 0)`}>
-        <rect x={-14} y={y - 4} width={28} height={5} rx={2} {...filled('wood', 2)} />
-        <rect x={-11} y={y - 9} width={24} height={5} rx={2} {...filled('wood', 2)} />
-      </g>
+      {/* The open timber frame: the one shape a site shows on the island (felt slice 5). */}
+      <Beam d={`${studs.join('')}${roofBeams}`} w={7} />
       {front}
-      <Barrier x={barrierX} y={y + 8} w={28} />
-      <Sign x={signX} y={y + 10}>
-        {icon}
-      </Sign>
+      {/* At the large tier only: a scaffold and the sign with what this will become. */}
+      <g className={FINE}>
+        <Scaffold x={scafX} y={y} w={24} h={h + 12} tiers={roof === 'tower' ? 3 : 2} />
+        <Sign x={signX} y={y + 10}>
+          {icon}
+        </Sign>
+      </g>
     </g>
   );
 }

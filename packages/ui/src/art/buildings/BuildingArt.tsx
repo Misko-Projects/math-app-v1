@@ -1,11 +1,12 @@
 import type { Plot } from '@number-island/shared';
-import type { ComponentType } from 'react';
+import { type ComponentType, useId } from 'react';
 import type { Lighting } from '../../tokens/tokens';
 import { ArtSvg } from '../core/ArtSvg';
+import { FeltGrainDefs } from '../core/felt';
 import type { BuildingArt, BuildingArtProps, BuildingStage } from '../core/types';
 import { BUILDING_DESIGN, BUILDING_IDS, type BuildingArtId, buildingAnchor } from './design';
 import { BurrowHouse, DriftwoodHut, ReefHouse, ShellCottage, Storehouse } from './homes';
-import type { DrawProps } from './parts';
+import { BuildingGrain, type DrawProps } from './parts';
 import { EastBridge, FestivalStage, Lighthouse } from './projects';
 import { ClockTower, PracticePier, TenBoatDock, TreasureBeach } from './shore';
 import {
@@ -63,6 +64,7 @@ export function BuildingArtView({
 }: BuildingArtViewProps) {
   const Drawing = buildingDrawing[id];
   const vb = BUILDING_DESIGN[id].viewBox;
+  const grain = `bldg-grain-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <ArtSvg
       width={vb.w}
@@ -77,8 +79,13 @@ export function BuildingArtView({
       style={style}
       rootProps={{ 'data-building': id, 'data-stage': String(stage) }}
     >
+      <defs>
+        <FeltGrainDefs id={grain} size={96} />
+      </defs>
       <g data-part="art">
-        <Drawing stage={stage} lit={lighting === 'sunset'} />
+        <BuildingGrain.Provider value={grain}>
+          <Drawing stage={stage} lit={lighting === 'sunset'} />
+        </BuildingGrain.Provider>
       </g>
     </ArtSvg>
   );

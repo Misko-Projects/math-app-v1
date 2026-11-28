@@ -2,7 +2,6 @@ import { paint } from '../core/paint';
 import { filled, Highlight } from './felt';
 import {
   Awning,
-  Bunting,
   Cone,
   Crate,
   Deck,
@@ -10,7 +9,6 @@ import {
   type DrawProps,
   Flag,
   Gable,
-  Ground,
   Icon,
   Lantern,
   levelOf,
@@ -19,7 +17,6 @@ import {
   Post,
   Railing,
   Site,
-  Smoke,
   Sparkle,
   stroke,
   Wall,
@@ -98,7 +95,6 @@ export function TenBoatDock({ stage, lit }: DrawProps) {
         y={-14}
         icon={<Icon kind="boat" />}
         foot={[3, 1]}
-        noPlot
         behind={
           <g>
             <Water x={-40} y={-50} w={180} h={46} />
@@ -116,7 +112,6 @@ export function TenBoatDock({ stage, lit }: DrawProps) {
   for (let x = -36; x <= pierEnd - 6; x += 34) posts.push(x);
   return (
     <g>
-      <Ground w={140} y={-8} ry={9} />
       <Water x={-56} y={-52} w={200} h={50} />
       {posts.map((x) => (
         <Post key={x} x={x} y={-10} h={38} w={6} />
@@ -145,7 +140,6 @@ export function TenBoatDock({ stage, lit }: DrawProps) {
       ) : null}
       {lv === 3 ? (
         <g>
-          <Bunting x1={-66} y1={-76} x2={pierEnd - 6} y2={-80} sag={5} n={9} />
           <Lantern x={-20} y={-62} hang={8} lit={lit} />
           <Post x={-20} y={-48} h={20} w={4} />
           <Lantern x={56} y={-62} hang={8} lit={lit} delay={1} />
@@ -205,7 +199,6 @@ export function TreasureBeach({ stage, lit }: DrawProps) {
   const open = lv >= 2;
   return (
     <g>
-      <Ground w={190} y={-6} ry={8} />
       <path d="M-96 -4Q-60 -22 10 -20Q80 -22 96 -4Z" {...filled('sand')} />
       {lv === 3 ? (
         <g>
@@ -213,7 +206,6 @@ export function TreasureBeach({ stage, lit }: DrawProps) {
           <path d="M-30 -124H2L-2 -110H-26Z" {...filled('wood')} />
           <path d="M-26 -118H-2" {...stroke('wood-deep', 1.6)} />
           <Flag x={-14} y={-124} h={28} fill="coral" />
-          <Bunting x1={-14} y1={-100} x2={72} y2={-62} sag={5} n={6} />
         </g>
       ) : null}
       {lv >= 2 ? <Palm x={70} y={-8} h={lv === 3 ? 66 : 56} /> : null}
@@ -366,7 +358,6 @@ export function ClockTower({ stage, lit }: DrawProps) {
   const clockY = shaftTop + 26;
   return (
     <g>
-      <Ground w={96} y={-36} ry={8} />
       <Wall x={-24} y={-40} w={48} h={-40 - shaftTop} fill="pebble" texture="stone" />
       <Highlight d={`M-20 -46V${shaftTop + 8}H-15V-46Z`} opacity={0.35} />
       <rect x={-28} y={shaftTop - 6} width={56} height={8} rx={2} {...filled('sand-deep', 2.5)} />
@@ -404,7 +395,6 @@ export function ClockTower({ stage, lit }: DrawProps) {
       {/* The ferry rides in front of the tower and to its right, below the door, so its funnel,
           smoke and pennant stay clear of the tower; the smoke drifts away to the right. */}
       <Ferry x={26} y={-6} lv={lv} lit={lit} />
-      {lv >= 2 ? <Smoke x={34} y={-52} /> : null}
     </g>
   );
 }
@@ -421,7 +411,6 @@ export function PracticePier({ stage, lit }: DrawProps) {
         y={-12}
         icon={<Icon kind="crate" />}
         foot={[2, 1]}
-        noPlot
         behind={
           <g>
             <Water x={-30} y={-46} w={124} h={42} />
@@ -438,7 +427,6 @@ export function PracticePier({ stage, lit }: DrawProps) {
   for (let x = -24; x <= end - 4; x += 28) posts.push(x);
   return (
     <g>
-      <Ground w={120} y={-6} ry={8} />
       <Water x={-40} y={-48} w={136} h={44} />
       {posts.map((x) => (
         <Post key={x} x={x} y={-8} h={30} w={6} />
@@ -449,7 +437,6 @@ export function PracticePier({ stage, lit }: DrawProps) {
           <Post x={-50} y={-36} h={56} w={5} />
           <Post x={40} y={-36} h={56} w={5} />
           <Gable cx={-5} y={-92} w={96} h={24} fill="sea" />
-          <Bunting x1={-50} y1={-88} x2={40} y2={-88} sag={4} n={8} />
           <Lantern x={-50} y={-72} hang={4} lit={lit} />
           <Lantern x={40} y={-72} hang={4} lit={lit} delay={1} />
         </g>

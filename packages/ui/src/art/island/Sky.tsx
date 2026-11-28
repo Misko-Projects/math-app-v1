@@ -58,14 +58,14 @@ function bankStitchPath(width: number, horizon: number): string {
  * The sky band above the horizon, in felt (05 §11, slice 5): a soft blue felt sky, a felt sun,
  * a few drifting felt clouds with an inset stitch, and a scalloped cloud bank sitting on the
  * horizon with a running stitch along its scallops. No outlines. At sunset the theme warms the
- * felt colours, and the sun sits low and large.
+ * felt colours, and the sun is larger.
  */
 export function Sky({ width, horizon, lighting, grain }: SkyProps) {
   const sunset = lighting === 'sunset';
   const sky = `M${-SCENE_BLEED} ${-SCENE_BLEED}H${width + SCENE_BLEED}V${horizon}H${-SCENE_BLEED}Z`;
-  const sun = sunset
-    ? { cx: width * 0.68, cy: horizon - 8, r: 58 }
-    : { cx: width * 0.86, cy: 58, r: 34 };
+  // The sun (with its halo, 1.42 r) stays wholly in the sky above the cloud bank at every
+  // viewport: never half behind the bank's scallops.
+  const sun = sunset ? { cx: width * 0.68, cy: 18, r: 44 } : { cx: width * 0.86, cy: 40, r: 28 };
   return (
     <g data-layer="sky">
       {/* Bleeds far past the scene (a full-screen map shows it around the scene). */}
