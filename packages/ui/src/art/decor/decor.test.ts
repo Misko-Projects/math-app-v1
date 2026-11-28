@@ -19,7 +19,7 @@ import {
   decorBox,
   groundY,
 } from '.';
-import { DECOR_EDGE, DECOR_GROUNDS, DECOR_MIN_CONTRAST } from './felt';
+import { DECOR_EDGE, DECOR_GROUND_CONTRAST, DECOR_GROUNDS, DECOR_MIN_CONTRAST } from './felt';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const svg = (id: DecorId, lighting?: 'day' | 'sunset') =>
@@ -172,17 +172,39 @@ describe('decor in felt (slice 7)', () => {
     }
   }
 
-  it('edges a felt piece only where its colour is under 2:1 on the ground, same hue, to 2:1', () => {
-    for (const g of ['sand', 'grass'] as const) {
+  it('edges a felt piece only where its colour is under the contrast of its ground, same hue, to it', () => {
+    expect(DECOR_GROUND_CONTRAST).toEqual({ sand: DECOR_MIN_CONTRAST, grass: 2, tray: 3 });
+    for (const g of ['sand', 'grass', 'tray'] as const) {
+      const min = DECOR_GROUND_CONTRAST[g];
       for (const c of Object.keys(PALETTE) as PaletteColor[]) {
         const edge = DECOR_EDGE[g][c];
         const holds = lightings.every((l) =>
-          DECOR_GROUNDS[g].every((bg) => contrastRatio(feltColor(c, l), bg) >= DECOR_MIN_CONTRAST),
+          DECOR_GROUNDS[g].every((bg) => contrastRatio(feltColor(c, l), bg) >= min),
         );
         expect(edge === null, `${g} ${c}`).toBe(holds);
         if (edge && c !== 'ink')
           for (const bg of DECOR_GROUNDS[g])
-            expect(contrastRatio(edge, bg), `${g} ${c}`).toBeGreaterThanOrEqual(DECOR_MIN_CONTRAST);
+            expect(contrastRatio(edge, bg), `${g} ${c}`).toBeGreaterThanOrEqual(min);
+      }
+    }
+  });
+
+  it('draws every tray picture on the tray ground: its silhouette holds 3:1 on the paper button', () => {
+    // The starter fence: paper pickets and wood rails would read under 3:1 on the paper button.
+    expect(DECOR_EDGE.tray.paper).not.toBeNull();
+    expect(DECOR_EDGE.tray.wood).not.toBeNull();
+    for (const id of DECOR_IDS) {
+      const html = renderToStaticMarkup(createElement(decorArt[id], { size: 60 }));
+      expect(html, id).toMatch(/data-ground="tray"/);
+      // Every felt fill of the picture either holds 3:1 on paper or carries its tray edge.
+      for (const [, c] of html.matchAll(
+        /fill="var\(--color-([a-z-]+)\)" stroke="var\(--de-\1, none\)"/g,
+      )) {
+        const color = c as PaletteColor;
+        const ok =
+          DECOR_EDGE.tray[color] !== null ||
+          DECOR_GROUNDS.tray.every((bg) => contrastRatio(feltColor(color), bg) >= 3);
+        expect(ok, `${id} ${color}`).toBe(true);
       }
     }
   });

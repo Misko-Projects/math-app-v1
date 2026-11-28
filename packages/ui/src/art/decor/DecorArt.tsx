@@ -40,7 +40,11 @@ export function DecorPiece({ id, lighting, ground = 'sand', x = 0, y = 0 }: Deco
   );
 }
 
-const EDGE_VARS = { sand: decorEdgeVars('sand'), grass: decorEdgeVars('grass') };
+const EDGE_VARS = {
+  sand: decorEdgeVars('sand'),
+  grass: decorEdgeVars('grass'),
+  tray: decorEdgeVars('tray'),
+};
 
 /** The anchor point (bottom-centre of the footprint box) of a decor item whose top-left plot is `plot`. */
 export function decorAnchor(id: DecorId, plot: Plot): { x: number; y: number } {
@@ -80,7 +84,7 @@ export function DecorSvg({ id, lighting, className, style, ...art }: DecorSvgPro
       </defs>
       <DecorGrainProvider id={grain}>
         <g className="ni-decor-lift">
-          <DecorPiece id={id} lighting={lighting} />
+          <DecorPiece id={id} lighting={lighting} ground="tray" />
         </g>
       </DecorGrainProvider>
     </ArtSvg>

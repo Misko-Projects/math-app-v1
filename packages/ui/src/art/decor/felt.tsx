@@ -23,16 +23,31 @@ import { paint } from '../core/paint';
  * the baked grain and a stitched seam, and the fine parts show.
  */
 
-/** The ground a decoration stands on: the island's sand (and rock) or its grass (and meadow). */
-export type DecorGround = 'sand' | 'grass';
+/**
+ * What a decoration is drawn on: the island's sand (and rock) or its grass (and meadow), or `tray`:
+ * the paper of a standalone picture (the decor tray's buttons, the drag ghost, cards).
+ */
+export type DecorGround = 'sand' | 'grass' | 'tray';
 
-/** Each ground's felt, by day and at sunset. A standalone picture (on paper) uses sand's. */
+/** Each ground's colours, by day and at sunset. */
 export const DECOR_GROUNDS: Readonly<Record<DecorGround, readonly string[]>> = {
   sand: [feltColor('sand', 'day'), feltColor('sand', 'sunset')],
   grass: [FELT_SCENE.day.grass, FELT_SCENE.sunset.grass],
+  tray: [feltColor('paper', 'day'), feltColor('cloud', 'day')],
 };
 
-/** A decoration piece reads as scenery at 2:1 on its ground (slice 6's islander rule). */
+/**
+ * The contrast a piece's silhouette holds on each ground. On the island a decoration is scenery
+ * the child chose: 2:1 (slice 6's islander rule). In the tray the picture is the button's only
+ * visible label, so its silhouette holds an icon's 3:1 (06 §7) on the paper button.
+ */
+export const DECOR_GROUND_CONTRAST: Readonly<Record<DecorGround, number>> = {
+  sand: 2,
+  grass: 2,
+  tray: 3,
+};
+
+/** The island grounds' contrast (scenery). */
 export const DECOR_MIN_CONTRAST = 2;
 
 function mix(a: string, b: string, t: number): string {
@@ -46,9 +61,9 @@ function mix(a: string, b: string, t: number): string {
     .join('')}`;
 }
 
-/** Whether a hex colour holds 2:1 on a ground, by day and at sunset. */
+/** Whether a hex colour holds its ground's contrast there, by day and at sunset. */
 export function holdsOnGround(hex: string, ground: DecorGround): boolean {
-  return DECOR_GROUNDS[ground].every((g) => contrastRatio(hex, g) >= DECOR_MIN_CONTRAST);
+  return DECOR_GROUNDS[ground].every((g) => contrastRatio(hex, g) >= DECOR_GROUND_CONTRAST[ground]);
 }
 
 function edgeOn(c: PaletteColor, ground: DecorGround): string | null {
@@ -62,8 +77,9 @@ function edgeOn(c: PaletteColor, ground: DecorGround): string | null {
 }
 
 /**
- * Each felt colour's edge on each ground: null where the felt holds 2:1 there by itself, else the
- * felt mixed toward ink just far enough to reach 2:1 (same hue, never darker than needed).
+ * Each felt colour's edge on each ground: null where the felt holds its ground's contrast by
+ * itself, else the felt mixed toward ink just far enough to reach it (same hue, never darker than
+ * needed).
  */
 export const DECOR_EDGE: Readonly<
   Record<DecorGround, Readonly<Record<PaletteColor, string | null>>>
@@ -74,11 +90,14 @@ export const DECOR_EDGE: Readonly<
   grass: Object.fromEntries(
     (Object.keys(PALETTE) as PaletteColor[]).map((c) => [c, edgeOn(c, 'grass')]),
   ) as Record<PaletteColor, string | null>,
+  tray: Object.fromEntries(
+    (Object.keys(PALETTE) as PaletteColor[]).map((c) => [c, edgeOn(c, 'tray')]),
+  ) as Record<PaletteColor, string | null>,
 };
 
 /**
  * The edge colours as CSS variables (`--de-<colour>`, `none` where none is needed), set on a
- * placed piece for the ground under it, and on a standalone picture for sand.
+ * placed piece for the ground under it, and on a standalone picture for the tray's paper.
  */
 export function decorEdgeVars(ground: DecorGround): Record<string, string> {
   return Object.fromEntries(

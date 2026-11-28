@@ -27,6 +27,9 @@ export const Scene: Story = {
     const svg = canvasElement.querySelector('svg[data-scene="welcome"]') as SVGSVGElement;
     await expect(svg.getAttribute('role')).toBe('img');
     await expect(svg.querySelectorAll('[data-sprite]').length).toBe(3);
+    // The hut is at its appliqué tier: its wall carries the scene's felt grain.
+    const hut = svg.querySelector('[data-building="driftwood-hut"]') as SVGGElement;
+    await expect(hut.querySelector('rect[fill^="url(#welcome-grain-"]')).toBeTruthy();
     // No ink outline and no gradient: felt pieces only.
     await expect(svg.querySelectorAll('linearGradient, radialGradient').length).toBe(0);
   },

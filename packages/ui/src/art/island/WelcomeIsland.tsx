@@ -2,6 +2,7 @@ import type { Plot } from '@number-island/shared';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { drawFelt, type FeltKind } from '../../widgets/kit/felt-sprites';
 import { PlacedBuilding } from '../buildings/BuildingArt';
+import { BuildingGrain } from '../buildings/parts';
 import { FeltGrainDefs, Stitch } from '../core/felt';
 import { FeltPalm } from '../core/feltPalm';
 import { paint } from '../core/paint';
@@ -259,7 +260,9 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
           transform={`translate(${hut.x} ${hut.y}) scale(${HUT_SCALE}) translate(${-hut.x} ${-hut.y})`}
           style={{ ['--felt-u' as string]: u > 0 ? (u / HUT_SCALE).toFixed(3) : 1 / HUT_SCALE }}
         >
-          <PlacedBuilding id="driftwood-hut" plot={[0, 0]} stage={3} />
+          <BuildingGrain.Provider value={grain}>
+            <PlacedBuilding id="driftwood-hut" plot={[0, 0]} stage={3} />
+          </BuildingGrain.Provider>
         </g>
         {/* On the sand below the cards (their lower edge is y 875 at 960 × 600, 819 at 1280 × 800). */}
         <ShoreSprite kind="crab" x={at([3, 2]).x} y={at([3, 2]).y - 6} s={1.2} grain={grain} />
