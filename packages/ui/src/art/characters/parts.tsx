@@ -176,11 +176,6 @@ export function Tube({ d, w, fill }: { d: string; w: number; fill: PaletteColor 
   );
 }
 
-/** Felt has no painted highlights: the grain and the lift carry the light. Kept for call sites. */
-export function Shine(_props: { x: number; y: number; rx: number; ry?: number; opacity?: number }) {
-  return null;
-}
-
 /** The felt grain over a big piece (the `lg` tier, fill pass only): soft overlay, never hit. */
 export function Grain({ d, transform }: { d: string; transform?: string }) {
   const f = useCritterFelt();

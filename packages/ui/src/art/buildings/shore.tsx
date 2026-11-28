@@ -1,5 +1,5 @@
 import { paint } from '../core/paint';
-import { filled, Highlight } from './felt';
+import { filled } from './felt';
 import {
   Awning,
   Cone,
@@ -66,7 +66,6 @@ function TenBoat({
         {...filled('coral')}
       />
       <path d={`M${x - 48} ${y - 15}H${x + 48}`} {...stroke('cloud', 3)} opacity={0.85} />
-      <Highlight d={`M${x - 46} ${y - 23}H${x - 10}Q${x - 30} ${y - 19} ${x - 44} ${y - 19}Z`} />
       {seats.map((dx) => (
         <circle
           key={dx}
@@ -360,7 +359,6 @@ export function ClockTower({ stage, lit }: DrawProps) {
   return (
     <g>
       <Wall x={-24} y={-40} w={48} h={-40 - shaftTop} fill="pebble" texture="stone" />
-      <Highlight d={`M-20 -46V${shaftTop + 8}H-15V-46Z`} opacity={0.35} />
       <rect x={-28} y={shaftTop - 6} width={56} height={8} rx={2} {...filled('sand-deep', 2.5)} />
       <ClockFace x={0} y={clockY} r={17} />
       <Door x={-8} y={-40} w={14} h={22} fill="wood" />

@@ -2,9 +2,9 @@ import { type CSSProperties, createContext, type ReactNode, useContext } from 'r
 import { contrastRatio, litColor, type PaletteColor } from '../../tokens/tokens';
 import { Stitch } from '../core/felt';
 import { FeltPalm } from '../core/feltPalm';
-import { hashSeed, OUTLINE_OF, paint, STROKE, seededRandom } from '../core/paint';
+import { hashSeed, paint, SHADE_OF, STROKE, seededRandom } from '../core/paint';
 import type { BuildingStage } from '../core/types';
-import { filled, Highlight, outline } from './felt';
+import { filled, outline } from './felt';
 
 /**
  * Shared building blocks for the island's buildings (05 §4, §6, §11). Every building is drawn in
@@ -33,7 +33,7 @@ export function EdgeStitch({ d, color = 'cloud' }: { d: string; color?: PaletteC
  * the felt's own hue.
  */
 export function threadFor(fill: PaletteColor): PaletteColor {
-  return contrastRatio(litColor('cloud'), litColor(fill)) >= 1.6 ? 'cloud' : OUTLINE_OF[fill];
+  return contrastRatio(litColor('cloud'), litColor(fill)) >= 1.6 ? 'cloud' : SHADE_OF[fill];
 }
 
 /**
@@ -192,10 +192,6 @@ export function Gable({ cx, y, w, h, fill = 'coral', overhang = 7 }: RoofProps) 
         {...line('cloud', 1.6)}
         strokeDasharray="5 4"
         opacity={0.85}
-      />
-      <Highlight
-        d={`M${l + 8} ${y - 2}L${cx - 6} ${top + 9}L${cx - 9} ${top + 14}L${l + 13} ${y - 2}Z`}
-        opacity={0.32}
       />
     </g>
   );
@@ -449,7 +445,7 @@ export function Door({
       <path
         className={FINE}
         d={`M${x - r / 3} ${y - 3}V${y - h + r + 1}M${x + r / 3} ${y - 3}V${y - h + r + 1}`}
-        {...line(OUTLINE_OF[fill], 1.5)}
+        {...line(SHADE_OF[fill], 1.5)}
         opacity={0.55}
       />
       <circle cx={x + r * 0.5} cy={y - h * 0.42} r={1.8} fill={paint('sunshine-deep')} />
@@ -809,7 +805,7 @@ export function Crate({
       <path
         d={`M${x + 2.5} ${y - 2.5}L${x + s - 2.5} ${y - s + 2.5}M${x + 2.5} ${y - s + 2.5}L${x + s - 2.5} ${y - 2.5}`}
         className={FINE}
-        {...line(OUTLINE_OF[fill], 1.6)}
+        {...line(SHADE_OF[fill], 1.6)}
         opacity={0.75}
       />
     </g>

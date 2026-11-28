@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, feltColor, PALETTE } from '../../tokens/tokens';
 import { pairRatio } from '../core/contrast';
-import { OUTLINE_OF } from '../core/paint';
+import { SHADE_OF } from '../core/paint';
 import { CHARACTER_CONTRAST_PAIRS } from './contrast';
 import { CRITTER_EDGE, CRITTER_GROUNDS } from './felt';
 import { Pebbling } from './Pebbling';
@@ -77,7 +77,7 @@ describe('species and palettes (05 §5)', () => {
       const f = PALETTE_FILLS[p];
       for (const c of [f.body, f.deep, f.accent, f.belly, f.cheek])
         expect(PALETTE).toHaveProperty(c);
-      expect(f.deep).toBe(OUTLINE_OF[f.body]);
+      expect(f.deep).toBe(SHADE_OF[f.body]);
     }
   });
 });

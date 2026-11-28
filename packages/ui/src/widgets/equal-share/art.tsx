@@ -135,7 +135,6 @@ export function SeagullArt() {
   );
 }
 
-
 // ---------- icons (48 × 48) ----------
 
 const dot = (cx: number, cy: number, fill = 'var(--color-coral)', key?: string) => (
@@ -273,9 +272,7 @@ export function PebblingIcon() {
     <Svg>
       <path
         d="M24 9c12 0 19 9 19 19 0 9-8 14-19 14S5 37 5 28C5 18 12 9 24 9Z"
-        fill="var(--color-pebble)"
-        stroke={INK_SOFT}
-        strokeWidth="3"
+        {...piece(FRIEND.body, FRIEND.edge, 4)}
       />
       <ellipse cx="18" cy="26" rx="3" ry="4" fill={INK} />
       <ellipse cx="30" cy="26" rx="3" ry="4" fill={INK} />

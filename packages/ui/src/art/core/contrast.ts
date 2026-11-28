@@ -1,10 +1,10 @@
 import {
-  artColor,
   contrastRatio,
   FELT_SCENE,
   type FeltSceneColor,
   feltColor,
   type Lighting,
+  litColor,
   type PaletteColor,
 } from '../../tokens/tokens';
 
@@ -92,9 +92,9 @@ export function feltPairRatio(
 }
 
 /**
- * The contrast of a pair under a lighting (the sunset remap applies to both colours). Art is drawn
- * in the legacy art palette pinned on its root (theme.css), so the pair is measured in it.
+ * The contrast of a pair under a lighting (the sunset remap applies to both colours), in the
+ * felt palette every picture is drawn in.
  */
 export function pairRatio(p: Pick<ArtContrastPair, 'fg' | 'bg'>, lighting: Lighting): number {
-  return contrastRatio(artColor(p.fg, lighting), artColor(p.bg, lighting));
+  return contrastRatio(litColor(p.fg, lighting), litColor(p.bg, lighting));
 }

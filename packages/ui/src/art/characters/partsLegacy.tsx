@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { OUTLINE_OF, paint } from '../core/paint';
+import { paint, SHADE_OF } from '../core/paint';
 
 /*
  * The pre-felt drawing helpers, kept for Glim only (Glim is not part of the felt islanders, slice 6):
@@ -12,7 +12,7 @@ import { OUTLINE_OF, paint } from '../core/paint';
 export function fillOf(fill: PaletteColor, width = 3) {
   return {
     fill: paint(fill),
-    stroke: paint(OUTLINE_OF[fill]),
+    stroke: paint(SHADE_OF[fill]),
     strokeWidth: width,
     strokeLinejoin: 'round' as const,
     strokeLinecap: 'round' as const,
@@ -23,7 +23,7 @@ export function fillOf(fill: PaletteColor, width = 3) {
 export function Tube({ d, w, fill }: { d: string; w: number; fill: PaletteColor }) {
   return (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} stroke={paint(OUTLINE_OF[fill])} strokeWidth={w + 5} />
+      <path d={d} stroke={paint(SHADE_OF[fill])} strokeWidth={w + 5} />
       <path d={d} stroke={paint(fill)} strokeWidth={w} />
     </g>
   );

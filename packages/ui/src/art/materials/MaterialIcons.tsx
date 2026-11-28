@@ -9,7 +9,6 @@ import {
   MaterialSvg,
   MatGrain,
   MatStitch,
-  Shine,
 } from './MaterialSvg';
 
 /*
@@ -121,7 +120,6 @@ export function BrickIcon(props: ArtProps) {
       <circle cx={16} cy={44} r={1.3} fill={paint('coral-deep')} />
       <circle cx={30} cy={40} r={1.3} fill={paint('coral-deep')} />
       <circle cx={37} cy={47} r={1.3} fill={paint('coral-deep')} />
-      <Shine d="M12 36h11" width={3} opacity={0.55} />
       <Contour d="M8 31L20 20h36v21L44 52H8z" color="wood-deep" />
     </MaterialSvg>
   );
@@ -148,7 +146,6 @@ export function ProduceIcon(props: ArtProps) {
           strokeWidth={2}
           strokeLinecap="round"
         />
-        <Shine d="M25.5 22q-0.5 8 3 16" width={3} opacity={0.6} />
         <Contour d={body} color="wood-deep" />
       </g>
     </MaterialSvg>
@@ -180,7 +177,6 @@ export function BreadIcon(props: ArtProps) {
       {cut('M17 38q3-6.5 8-8.5')}
       {cut('M28.5 36q3-7 8-9')}
       {cut('M40 38q3-6 7.5-8')}
-      <Shine d="M11 41q0-9 7-14.5" width={3} opacity={0.6} />
       <Contour d={loaf} color="wood-deep" />
     </MaterialSvg>
   );
@@ -278,7 +274,6 @@ export function GlassIcon(props: ArtProps) {
         strokeWidth={1.4}
         strokeLinecap="round"
       />
-      <Shine d="M15.5 30q2-9 9-12.5" width={2.6} opacity={0.6} />
       <Contour d={frame} color="wood-deep" />
     </MaterialSvg>
   );
@@ -310,7 +305,6 @@ export function BeamIcon(props: ArtProps) {
         strokeLinecap="round"
       />
       <path d="M17 26h24" stroke={paint('sunshine-deep')} strokeWidth={1.6} strokeLinecap="round" />
-      <Shine d="M8 40h12" width={2.6} opacity={0.6} />
       <Contour d="M4 30l10-8h46v14l-10 8H4z" color="wood-deep" />
     </MaterialSvg>
   );
@@ -352,7 +346,6 @@ export function RopeIcon(props: ArtProps) {
         strokeWidth={2}
         strokeLinecap="round"
       />
-      <Shine d="M15 27q5-6.5 14-7.5" width={2.6} opacity={0.65} />
     </MaterialSvg>
   );
 }
@@ -390,7 +383,6 @@ export function FruitIcon(props: ArtProps) {
         strokeLinecap="round"
         opacity={0.6}
       />
-      <Shine d="M17 31C17.5 25 21.5 21.5 26.5 21" width={4} opacity={0.7} />
       <Contour d={fruit} color="wood-deep" />
       <path
         d="M32 23C32 18 33 14 35.5 10.5"

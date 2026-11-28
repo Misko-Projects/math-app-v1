@@ -99,44 +99,6 @@ export const PALETTE = {
 
 export type PaletteColor = keyof typeof PALETTE;
 
-/**
- * The pre-felt palette. Scenes and characters are still drawn for it, so theme.css pins these
- * values on their SVG roots (`.ni-art`) until each is redrawn in felt. Sprites and coins are
- * felt (slices 3 and 4b) and take PALETTE.
- */
-export const LEGACY_ART_PALETTE = {
-  sea: '#2a9d8f',
-  'sea-deep': '#1f7a8c',
-  'sea-dark': '#17606e',
-  shallows: '#8fd3c7',
-  foam: '#f3fbf8',
-  sky: '#bfe4ee',
-  'sky-light': '#e6f5f6',
-  horizon: '#fbeed3',
-  sand: '#f4e3c3',
-  'sand-deep': '#d9bb87',
-  'sand-shadow': '#e7cfa2',
-  paper: '#fffaf0',
-  coral: '#e76f51',
-  'coral-deep': '#b9503a',
-  sun: '#f4a261',
-  'sun-deep': '#d9833f',
-  sunshine: '#e9c46a',
-  'sunshine-light': '#f6d58a',
-  'sunshine-deep': '#c9a245',
-  leaf: '#5c9e4f',
-  'leaf-deep': '#3f7537',
-  'leaf-dark': '#2f5a29',
-  'leaf-light': '#7dbb6a',
-  wood: '#c98a55',
-  'wood-deep': '#8f5a31',
-  cloud: '#ffffff',
-  pebble: '#ece6da',
-  'pebble-deep': '#a99f8c',
-  ink: '#264653',
-  'ink-soft': '#3d6170',
-} as const satisfies Record<PaletteColor, string>;
-
 /** Island lighting (05 §3): art scenes are drawn by day or at sunset. */
 export type Lighting = 'day' | 'sunset';
 
@@ -221,17 +183,6 @@ export function feltColor(color: PaletteColor, lighting: Lighting = 'day'): stri
 /** A felt island piece's colour for SVG fill/stroke (theme.css `--felt-*`). */
 export function feltPaint(color: FeltSceneColor): string {
   return `var(--felt-${color}, ${FELT_SCENE.day[color]})`;
-}
-
-/**
- * The hex value an art piece (sprite, scene, character, coin) is drawn in: the legacy art palette
- * pinned on its root, under the given lighting. Art contrast checks use this, not PALETTE.
- */
-export function artColor(color: PaletteColor, lighting: Lighting = 'day'): string {
-  if (lighting === 'sunset' && color in SUNSET_PALETTE) {
-    return SUNSET_PALETTE[color as keyof typeof SUNSET_PALETTE];
-  }
-  return LEGACY_ART_PALETTE[color];
 }
 
 /** The hex value of a palette colour under the given lighting. */

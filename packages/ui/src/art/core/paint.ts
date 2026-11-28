@@ -12,10 +12,11 @@ export function paint(color: PaletteColor): string {
 }
 
 /**
- * The outline shade of each fill (05 §11: "2–3 px outlines in a darker shade of the fill"). Every
- * art fill outlines with the colour listed here, never with black or a colour outside the palette.
+ * The deeper shade of each felt colour (Felt & Stitch, 05 §11): the colour a felt piece's own
+ * thin same-hue edge, seam or second tone takes where it needs one (the islanders' edges, a
+ * building's trim, confetti's rim). Never an outline round a picture: felt has none.
  */
-export const OUTLINE_OF = {
+export const SHADE_OF = {
   sea: 'sea-dark',
   'sea-deep': 'sea-dark',
   'sea-dark': 'ink',
@@ -48,24 +49,8 @@ export const OUTLINE_OF = {
   'ink-soft': 'ink',
 } as const satisfies Record<PaletteColor, PaletteColor>;
 
-/** The outline paint for a fill. */
-export function outline(fill: PaletteColor): string {
-  return paint(OUTLINE_OF[fill]);
-}
-
-/** Stroke widths in art units, at an art component's design size (05 §11: 2–3 px outlines). */
+/** Stroke widths in art units, at an art component's design size. */
 export const STROKE = { outline: 3, detail: 2.5, fine: 2 } as const;
-
-/** Fill + outline props for an SVG shape, with rounded joins. */
-export function filled(fill: PaletteColor, width: number = STROKE.outline) {
-  return {
-    fill: paint(fill),
-    stroke: outline(fill),
-    strokeWidth: width,
-    strokeLinejoin: 'round' as const,
-    strokeLinecap: 'round' as const,
-  };
-}
 
 /**
  * A small deterministic PRNG (mulberry32) for scattering detail (grass tufts, wave glyphs). Art must

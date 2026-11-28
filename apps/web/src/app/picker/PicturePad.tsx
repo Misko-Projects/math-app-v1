@@ -225,7 +225,13 @@ function UndoIcon() {
         strokeWidth={6}
         {...ROUND}
       />
-      <path d="M20 12l-8 8 8 8" fill="none" stroke="var(--color-sea-dark)" strokeWidth={6} {...ROUND} />
+      <path
+        d="M20 12l-8 8 8 8"
+        fill="none"
+        stroke="var(--color-sea-dark)"
+        strokeWidth={6}
+        {...ROUND}
+      />
       <path
         d="M19 20h12a9 9 0 0 1 0 18h-5"
         fill="none"

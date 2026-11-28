@@ -96,8 +96,9 @@ const sunsetPlay: Story['play'] = async ({ canvasElement }) => {
   await expect(sun.right).toBeLessThanOrEqual(box.right);
   await expect(sun.top).toBeGreaterThanOrEqual(box.top);
   // Every star is whole on screen (16:9 crops the sky's top; slice 9), above the warm band.
-  const glowTop = (svg.querySelector('[data-part="glow"]') as SVGPathElement).getBoundingClientRect()
-    .top;
+  const glowTop = (
+    svg.querySelector('[data-part="glow"]') as SVGPathElement
+  ).getBoundingClientRect().top;
   for (const star of svg.querySelectorAll('[data-part="star"]')) {
     const s = star.getBoundingClientRect();
     await expect(s.top).toBeGreaterThanOrEqual(box.top);

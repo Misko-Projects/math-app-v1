@@ -42,13 +42,7 @@ export function SleepyMoon({ className }: { className?: string }) {
     <svg viewBox="0 0 220 160" className={className} aria-hidden="true" focusable="false">
       {/* Felt (slice 9): felt stars and moon over their own same-hue edge, a rim stitch that
           runs round the face (never across it), a sewn sleepy eye and smile, a felt cheek. */}
-      <g
-        fill="#f0cb78"
-        stroke="#b9821b"
-        strokeWidth={4}
-        strokeLinejoin="round"
-        paintOrder="stroke"
-      >
+      <g fill="#f0cb78" stroke="#b9821b" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke">
         <path d="M30 34l4 9 9 4-9 4-4 9-4-9-9-4 9-4Z" />
         <path d="M186 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" />
         <path d="M176 104l3 6 6 3-6 3-3 6-3-6-6-3 6-3Z" />

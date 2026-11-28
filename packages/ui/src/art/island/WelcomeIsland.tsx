@@ -223,7 +223,7 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
   return (
     <svg
       ref={svgRef}
-      className={className ? `ni-art ni-felt-scene ${className}` : 'ni-art ni-felt-scene'}
+      className={className ? `ni-felt-scene ${className}` : 'ni-felt-scene'}
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="xMidYMax slice"
       role="img"

@@ -63,8 +63,3 @@ export function filled(fill: PaletteColor, _width?: number) {
 export function outline(fill: PaletteColor): string {
   return FELT_EDGE[fill] ?? 'none';
 }
-
-/** Felt has no painted highlights: the grain and the lift carry the light. */
-export function Highlight(_props: { d: string; opacity?: number }) {
-  return null;
-}

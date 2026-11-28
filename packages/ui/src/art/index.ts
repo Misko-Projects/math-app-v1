@@ -5,13 +5,7 @@
 export * from './buildings';
 export * from './characters';
 export { type ArtProps, ArtSvg, type ArtSvgProps } from './core/ArtSvg';
-export { filled, hashSeed, OUTLINE_OF, outline, paint, STROKE, seededRandom } from './core/paint';
-export {
-  ContactShadow,
-  type ContactShadowProps,
-  Highlight,
-  type HighlightProps,
-} from './core/Shading';
+export { hashSeed, paint, SHADE_OF, STROKE, seededRandom } from './core/paint';
 export {
   BUILDING_STAGES,
   type BuildingArt,

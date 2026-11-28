@@ -9,7 +9,6 @@ import {
   Loop,
   PebbleFrame,
   Pivot,
-  Shine,
   Smile,
 } from './parts';
 import { PALETTE_FILLS, type PebblingPalette, type PebblingPose } from './pebbling';
@@ -100,7 +99,6 @@ export function HundredWhaleBody({
             strokeLinecap="round"
             opacity={0.45}
           />
-          <Shine x={200} y={170} rx={176} ry={136} />
           <g data-part="hundred-grid">
             {pos.map((p, f) => (
               <PebbleFrame

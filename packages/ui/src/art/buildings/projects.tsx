@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { paint } from '../core/paint';
-import { filled, Highlight } from './felt';
+import { filled } from './felt';
 import {
   Awning,
   Chimney,
@@ -90,10 +90,6 @@ export function Lighthouse({ stage, lit }: DrawProps) {
         stroke={paint('coral-deep')}
         strokeWidth={3}
         strokeLinejoin="round"
-      />
-      <Highlight
-        d={`M${-half(yb) + 5} ${yb - 4}L${-half(top) + 5} ${top + 6}H${-half(top) + 10}L${-half(yb) + 11} ${yb - 4}Z`}
-        opacity={0.3}
       />
       <Door x={0} y={yb} w={14} h={22} fill="sea-deep" />
       <Window x={0} y={yb - step * 1.5} w={9} h={12} lit={lit} shape="arch" />
@@ -213,7 +209,6 @@ export function EastBridge({ stage, lit }: DrawProps) {
             {...stroke('pebble-deep', 1.8)}
             opacity={0.7}
           />
-          <Highlight d="M-120 -48H-40V-45H-120Z" opacity={0.5} />
           <rect x={-130} y={-60} width={260} height={9} rx={3} {...filled('sand-deep')} />
           <Railing x1={-124} x2={124} y={-60} h={14} step={31} />
         </g>

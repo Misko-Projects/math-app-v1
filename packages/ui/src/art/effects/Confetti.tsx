@@ -1,7 +1,7 @@
 import { animate, type MotionValue, motion, useMotionValue, useTransform } from 'motion/react';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useReducedMotion } from '../../preferences/UiProvider';
-import { OUTLINE_OF, paint } from '../core/paint';
+import { paint, SHADE_OF } from '../core/paint';
 import {
   CONFETTI_BOX,
   CONFETTI_MS,
@@ -23,7 +23,7 @@ export const CONFETTI_FALLBACK_PIECES = 36;
 
 function PieceShape({ p }: { p: ConfettiPiece }) {
   const fill = paint(p.color);
-  const edge = paint(OUTLINE_OF[p.color]);
+  const edge = paint(SHADE_OF[p.color]);
   const common = { fill, stroke: edge, strokeWidth: 1.2, strokeLinejoin: 'round' as const };
   switch (p.shape) {
     case 'circle':
@@ -109,7 +109,7 @@ export function Confetti({
       const sprites = pieces.map((p) => {
         const g = new pixi.Graphics();
         const color = resolveColor(el, p.color);
-        const stroke = { width: 1.2, color: resolveColor(el, OUTLINE_OF[p.color]) };
+        const stroke = { width: 1.2, color: resolveColor(el, SHADE_OF[p.color]) };
         if (p.shape === 'circle') g.circle(0, 0, p.w / 2);
         else if (p.shape === 'triangle') g.poly([0, -p.h / 2, p.w / 2, p.h / 2, -p.w / 2, p.h / 2]);
         else if (p.shape === 'ribbon') g.roundRect(-p.w / 2, -p.h / 2, p.w, p.h, p.w / 2);

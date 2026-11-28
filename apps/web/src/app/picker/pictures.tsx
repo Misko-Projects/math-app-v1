@@ -127,7 +127,13 @@ function Eye({
   r = 5.5,
   look = 0,
   edge,
-}: { x: number; y: number; r?: number; look?: number; edge?: string }) {
+}: {
+  x: number;
+  y: number;
+  r?: number;
+  look?: number;
+  edge?: string;
+}) {
   return (
     <g data-part="eye">
       <circle
@@ -154,7 +160,11 @@ function Shell() {
   const c = PICTURE_FELT.shell;
   return (
     <>
-      <Piece d="M48 80 21 58C13 46 15 30 28 21c12-9 28-9 40 0 13 9 15 25 7 37Z" fill={c.fill} edge={c.edge} />
+      <Piece
+        d="M48 80 21 58C13 46 15 30 28 21c12-9 28-9 40 0 13 9 15 25 7 37Z"
+        fill={c.fill}
+        edge={c.edge}
+      />
       {/* The five ribs: soft felt strips in the shell's own deeper peach, then one rim stitch. */}
       <path
         d="M45 70 27 39M46.5 70 37 25M48 70V21M49.5 70 59 25M51 70 69 39"
@@ -163,7 +173,10 @@ function Shell() {
         strokeWidth={3}
         {...ROUND}
       />
-      <Stitch d="M24.5 54.5C18 45 19 33 29.5 25.5c10.5-7.5 26.5-7.5 37 0C77 33 78 45 71.5 54.5" color={THREAD} />
+      <Stitch
+        d="M24.5 54.5C18 45 19 33 29.5 25.5c10.5-7.5 26.5-7.5 37 0C77 33 78 45 71.5 54.5"
+        color={THREAD}
+      />
       <Piece d="M37 76h22l-3 9H40Z" fill={c.base} edge={c.edge} />
     </>
   );
@@ -225,11 +238,7 @@ function Sun() {
       {rays.map((d) => (
         <Piece key={d} d={d} fill={c.ray} edge={c.rayEdge} w={3} />
       ))}
-      <Piece
-        d="M48 25a23 23 0 1 1 0 46a23 23 0 1 1 0-46Z"
-        fill={c.disc}
-        edge={c.edge}
-      />
+      <Piece d="M48 25a23 23 0 1 1 0 46a23 23 0 1 1 0-46Z" fill={c.disc} edge={c.edge} />
       {/* The rim stitch runs round the face, never across it. */}
       <Stitch d="M48 28.5a19.5 19.5 0 1 1 0 39a19.5 19.5 0 1 1 0-39Z" color="#fff4d2" />
       <circle cx={40} cy={45} r={3.2} fill={BEAD} />
@@ -294,7 +303,12 @@ function Flower() {
   return (
     <>
       <path d="M48 48v38" stroke={c.stem} strokeWidth={5} {...ROUND} />
-      <Piece d="M48 74c-3-10-12-14-21-12 3 9 11 14 21 12Z" fill={c.leaf} edge={c.leafEdge} w={3.5} />
+      <Piece
+        d="M48 74c-3-10-12-14-21-12 3 9 11 14 21 12Z"
+        fill={c.leaf}
+        edge={c.leafEdge}
+        w={3.5}
+      />
       <Piece d="M48 66c3-10 12-14 21-12-3 9-11 14-21 12Z" fill={c.leaf} edge={c.leafEdge} w={3.5} />
       {petals.map((p) => (
         <Piece
@@ -314,7 +328,13 @@ function Kite() {
   const c = PICTURE_FELT.kite;
   return (
     <>
-      <path d="M48 70c-2 8 8 8 6 15s-8 6-5 10" fill="none" stroke={c.string} strokeWidth={2.6} {...ROUND} />
+      <path
+        d="M48 70c-2 8 8 8 6 15s-8 6-5 10"
+        fill="none"
+        stroke={c.string}
+        strokeWidth={2.6}
+        {...ROUND}
+      />
       <Piece d="M50 80l-8-4 1 8ZM53 80l8-4-1 8Z" fill={c.red} edge={c.redEdge} w={2.5} />
       <Piece d="M48 8 20 38h28Z" fill={c.red} edge={c.redEdge} />
       <Piece d="M48 8l28 30H48Z" fill={c.yellow} edge={c.yellowEdge} />
@@ -334,7 +354,12 @@ function Turtle() {
         <Piece d="M18 66a8 6 0 1 0 16 0a8 6 0 1 0-16 0Z" fill={c.skin} edge={c.skinEdge} w={3.5} />
         <Piece d="M56 66a8 6 0 1 0 16 0a8 6 0 1 0-16 0Z" fill={c.skin} edge={c.skinEdge} w={3.5} />
         <Piece d="M14 58 6 62l9 3Z" fill={c.skin} edge={c.skinEdge} w={3.5} />
-        <Piece d="M69 50a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z" fill={c.skin} edge={c.skinEdge} w={3.5} />
+        <Piece
+          d="M69 50a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z"
+          fill={c.skin}
+          edge={c.skinEdge}
+          w={3.5}
+        />
       </g>
       <circle cx={82} cy={47} r={2.8} fill={BEAD} />
       <Smile d="M78 55c2 1 5 1 7-1" w={2.4} />
@@ -347,7 +372,12 @@ function Turtle() {
         {...ROUND}
       />
       <Stitch d="M19.5 55c1.5-14 12-23 25.5-23s24 9 25.5 23" />
-      <Piece d="M13.5 58h63a3.5 3.5 0 0 1 0 7h-63a3.5 3.5 0 0 1 0-7Z" fill={c.belly} edge={c.shellEdge} w={3} />
+      <Piece
+        d="M13.5 58h63a3.5 3.5 0 0 1 0 7h-63a3.5 3.5 0 0 1 0-7Z"
+        fill={c.belly}
+        edge={c.shellEdge}
+        w={3}
+      />
     </>
   );
 }
