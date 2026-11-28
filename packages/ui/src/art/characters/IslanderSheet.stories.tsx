@@ -51,10 +51,10 @@ function Sheet({ rows, scale }: { rows: readonly Row[]; scale: number }) {
       data-testid="islander-sheet"
     >
       <figure style={{ margin: 0 }}>
-        <Guide guide="shelly" size={112 * scale} />
+        <Guide guide="shelly" height={120 * scale} />
       </figure>
       <figure style={{ margin: 0 }}>
-        <Guide guide="22" size={112 * scale} />
+        <Guide guide="22" height={120 * scale} />
       </figure>
       {rows.map((r) => (
         <figure key={r.label} style={{ margin: 0, textAlign: 'center' }}>

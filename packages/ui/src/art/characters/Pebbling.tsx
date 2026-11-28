@@ -133,7 +133,14 @@ interface Layout {
 
 /** The friend's scale next to a Ten Turtle (its pebbles stay ≥ 9 px at the family's default size). */
 const FRIEND_SCALE = 0.74;
-const TURTLE_STEP = 186;
+/**
+ * Ten Turtles ride a little apart (felt slice 6: every turtle in a row stands on its own, so the
+ * tens count one by one). The row was laid out at OLD_TURTLE_STEP; the family's ten-frames are
+ * drawn larger by the ratio of the old row width to the new one, so every pebble keeps exactly the
+ * size it had on screen.
+ */
+const TURTLE_STEP = 210;
+const OLD_TURTLE_STEP = 186;
 const ROW_STEP = 118;
 const BACK_ROW_SHIFT = 60;
 /** A Ten Turtle's default width in a family, in CSS px (pebbles ≈ 9 px across). */
@@ -147,6 +154,15 @@ function tensFamily(
 ): Layout {
   const { tens, ones, rows } = tensLayout(n);
   if (tens === 0) return single(species, palette, pose, frameSlot(palette, ones));
+  // The family's width at a turtle step: its widest row, or the friend beside the last row.
+  const widthAt = (step: number) => {
+    const shifted = rows.length === 2 ? BACK_ROW_SHIFT : 0;
+    const row = Math.max(...rows.map((count, r) => (r === 0 ? shifted : 0) + (count - 1) * step));
+    const last = rows[rows.length - 1] ?? 1;
+    const friend = ones > 0 ? (last - 1) * step + CRITTER_W - 18 + CRITTER_W * FRIEND_SCALE : 0;
+    return Math.max(row + CRITTER_W, friend);
+  };
+  const frameK = widthAt(TURTLE_STEP) / widthAt(OLD_TURTLE_STEP);
   // Teens: the Ten Turtle wears its own colours, so the friend with the ones stands out.
   const turtlePalette: PebblingPalette = ones === 0 ? palette : palette === 'leaf' ? 'sea' : 'leaf';
   const items: ReactNode[] = [];
@@ -167,7 +183,7 @@ function tensFamily(
           species="turtle"
           palette={turtlePalette}
           pose={pose}
-          slot={frameSlot(turtlePalette, 10)}
+          slot={frameSlot(turtlePalette, 10, frameK)}
           delay={-index * STAGGER}
           x={x}
           y={y}
@@ -189,7 +205,7 @@ function tensFamily(
         species={species}
         palette={palette}
         pose={pose}
-        slot={frameSlot(palette, ones)}
+        slot={frameSlot(palette, ones, frameK)}
         delay={-(tens + 1) * STAGGER}
         x={fx}
         y={fy}

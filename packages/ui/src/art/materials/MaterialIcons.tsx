@@ -1,92 +1,83 @@
 import type { ArtProps } from '../core/ArtSvg';
-import { filled, paint } from '../core/paint';
-import { Contour, Glint, MaterialSvg, Shine } from './MaterialSvg';
+import { paint } from '../core/paint';
+import {
+  Contour,
+  Fine,
+  filled,
+  Glint,
+  MaterialSvg,
+  MatGrain,
+  MatStitch,
+  Shine,
+} from './MaterialSvg';
 
 /*
  * Material icons (05 §4 "Produces", rule 3: every correct action yields a visible, countable
- * product). Each is a chunky object with a little thickness (a side face or rim), lit from the
- * top-left, standing on a contact shadow, and outlined with a dark silhouette line so it reads at
- * 48 px in the product tray. Every icon has its own silhouette (06 §7: never colour alone).
+ * product), in felt (slice 6, MaterialSvg.tsx): a few cut felt pieces with a little thickness (a
+ * side piece or rim), a thin same-hue silhouette edge only as dark as 3:1 needs, a soft CSS lift,
+ * no gloss. Every icon has its own silhouette (06 §7: never colour alone): the stone a wide flat
+ * oval, the light a lidded jar, the plank a long slanted board, the coin a round disc.
  */
 
-/** Road stone (Road Crew): a flat pebble with a side face, like the stones on the road. */
+/** Road stone (Road Crew): a flat felt pebble with a side, like the identical stones on the road. */
 export function StoneIcon(props: ArtProps) {
-  const top = 'M9 31C9 22 19 18 32 18C46 18 55 23 55 31C55 39 45 44 32 44C19 44 9 40 9 31Z';
+  const top = 'M8 30C8 21 18 17 32 17C46 17 56 22 56 30C56 38 46 43 32 43C18 43 8 39 8 30Z';
+  const whole = 'M8 30C8 21 18 17 32 17C46 17 56 22 56 30v8c0 8-10 13-24 13S8 46 8 38z';
   return (
-    <MaterialSvg id="stone" shadow={23} ground={53} {...props}>
-      <path d="M9 31v8c0 8 10 14 23 14s23-6 23-14v-8z" {...filled('pebble-deep')} />
-      <path d={top} {...filled('pebble', 2.5)} />
-      <circle cx={41} cy={27} r={1.7} fill={paint('pebble-deep')} />
-      <circle cx={46.5} cy={33} r={1.3} fill={paint('pebble-deep')} />
-      <circle cx={25} cy={37} r={1.4} fill={paint('pebble-deep')} />
-      <Shine d="M16 27Q20 21.5 30 21.5" />
-      <Contour
-        d="M9 31C9 22 19 18 32 18C46 18 55 23 55 31v8c0 8-10 14-23 14s-23-6-23-14z"
-        color="ink-soft"
+    <MaterialSvg id="stone" {...props}>
+      <path d={whole} {...filled('pebble-deep')} />
+      <path d={top} {...filled('pebble')} />
+      <MatGrain d={top} />
+      <MatStitch
+        d="M14 30C14 24.5 22 21.5 32 21.5C42 21.5 50 24.5 50 30C50 35.5 42 38.5 32 38.5C22 38.5 14 35.5 14 30Z"
+        color="pebble-deep"
       />
+      <Contour d={whole} color="pebble-deep" />
     </MaterialSvg>
   );
 }
 
-/** Light (Lantern Grove): a lidded jar holding a glowing firefly light. */
+/** Light (Lantern Grove): a lidded felt jar holding a round glowing light. */
 export function LightIcon(props: ArtProps) {
-  const jar = 'M20 23h24c3 0 5 2 5 5v20c0 4-3 7-7 7H22c-4 0-7-3-7-7V28c0-3 2-5 5-5z';
+  const jar = 'M19 23h26c3 0 5 2 5 5v20c0 4-3 7-7 7H21c-4 0-7-3-7-7V28c0-3 2-5 5-5z';
+  const lid = 'M21 12h22a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H21a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z';
   return (
-    <MaterialSvg id="light" shadow={19} {...props}>
-      <path
-        d="M8 21l-4-3M7 31H2M56 21l4-3M57 31h5"
-        stroke={paint('sun-deep')}
-        strokeWidth={3}
-        strokeLinecap="round"
-      />
-      <path d={jar} fill={paint('sunshine-light')} />
-      <circle cx={32} cy={39} r={13} fill={paint('sunshine')} />
-      <circle cx={32} cy={39} r={9} fill={paint('sunshine-light')} />
-      <circle cx={32} cy={39} r={5} fill={paint('cloud')} />
-      <Glint x={41} y={30} r={3.4} />
-      <Shine d="M20 31v13" width={3} opacity={0.95} />
-      <Contour d={jar} color="sea-deep" />
-      <rect x={18} y={13} width={28} height={10} rx={3} {...filled('wood', 2.5)} />
-      <path d="M22 17.5h20" stroke={paint('wood-deep')} strokeWidth={2} strokeLinecap="round" />
-      <Contour
-        d="M21 13h22a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H21a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z"
-        color="wood-deep"
-      />
+    <MaterialSvg id="light" {...props}>
+      <Fine>
+        <path
+          d="M8 22l-4-3M7 33H2M56 22l4-3M57 33h5"
+          stroke={paint('sunshine-deep')}
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
+      </Fine>
+      <path d={jar} {...filled('sunshine-light')} />
+      <MatGrain d={jar} />
+      <circle cx={32} cy={39} r={11} {...filled('sunshine')} />
+      <circle cx={32} cy={39} r={5.5} {...filled('cloud')} />
+      <MatStitch d="M19.5 29v17.5c0 2.5 1.5 4 4 4h17c2.5 0 4-1.5 4-4V29" color="sunshine-deep" />
+      <Contour d={jar} color="sunshine-deep" />
+      <path d={lid} {...filled('wood')} />
+      <MatStitch d="M21.5 18h21" color="cloud" />
+      <Contour d={lid} color="wood-deep" />
     </MaterialSvg>
   );
 }
 
-/** Plank (Ten-Boat Dock): a nailed board with grain, tilted. */
+/** Plank (Ten-Boat Dock): a long felt board, slanted, with its side and two nail heads. */
 export function PlankIcon(props: ArtProps) {
+  const top = 'M8.5 23h47a3.5 3.5 0 0 1 3.5 3.5v11a3.5 3.5 0 0 1-3.5 3.5h-47A3.5 3.5 0 0 1 5 37.5v-11A3.5 3.5 0 0 1 8.5 23z';
+  const whole = 'M8.5 23h47a3.5 3.5 0 0 1 3.5 3.5v15a3.5 3.5 0 0 1-3.5 3.5h-47A3.5 3.5 0 0 1 5 41.5v-15A3.5 3.5 0 0 1 8.5 23z';
   return (
-    <MaterialSvg id="plank" shadow={22} ground={55} {...props}>
+    <MaterialSvg id="plank" {...props}>
       <g transform="rotate(-28 32 33)">
-        <rect x={5} y={29} width={54} height={15} rx={3.5} {...filled('wood-deep')} />
-        <rect x={5} y={24} width={54} height={15} rx={3.5} {...filled('wood', 2.5)} />
-        <path
-          d="M12 29q9-2.5 17 0t17 0M17 34.5q8 2 15 0"
-          fill="none"
-          stroke={paint('wood-deep')}
-          strokeWidth={2}
-          strokeLinecap="round"
-          opacity={0.75}
-        />
-        <ellipse
-          cx={45}
-          cy={34}
-          rx={3.4}
-          ry={2}
-          fill="none"
-          stroke={paint('wood-deep')}
-          strokeWidth={1.8}
-        />
-        <circle cx={10} cy={31.5} r={2} {...filled('pebble', 1.4)} />
-        <circle cx={54} cy={31.5} r={2} {...filled('pebble', 1.4)} />
-        <Shine d="M10 26.5h16" width={2.5} opacity={0.6} />
-        <Contour
-          d="M8.5 24h47a3.5 3.5 0 0 1 3.5 3.5v13a3.5 3.5 0 0 1-3.5 3.5h-47a3.5 3.5 0 0 1-3.5-3.5v-13a3.5 3.5 0 0 1 3.5-3.5z"
-          color="wood-deep"
-        />
+        <path d={whole} {...filled('wood-deep')} />
+        <path d={top} {...filled('wood')} />
+        <MatGrain d={top} />
+        <MatStitch d="M15 32h34" color="cloud" />
+        <circle cx={10.5} cy={32} r={2.3} {...filled('pebble')} />
+        <circle cx={53.5} cy={32} r={2.3} {...filled('pebble')} />
+        <Contour d={whole} color="wood-deep" />
       </g>
     </MaterialSvg>
   );
@@ -193,42 +184,27 @@ export function BreadIcon(props: ArtProps) {
   );
 }
 
-/** Coin (Market): a thick gold coin with a shell stamped on its face. */
+/**
+ * Coin (the island's own market coin, not US money): a gold felt disc with a stitched rim ring and a
+ * shell sewn on its face. Same felt treatment as the money coins (slice 4b): a thin same-hue edge,
+ * a small lift, no gloss.
+ */
 export function CoinIcon(props: ArtProps) {
+  const disc = 'M32 12a21 21 0 1 1 0 42a21 21 0 1 1 0-42z';
   return (
-    <MaterialSvg id="coin" shadow={20} ground={56} {...props}>
-      <circle cx={34.5} cy={34} r={20} fill={paint('sunshine-deep')} />
+    <MaterialSvg id="coin" {...props}>
+      <path d={disc} {...filled('sunshine')} />
+      <MatGrain d={disc} />
+      <MatStitch d="M32 17.5a15.5 15.5 0 1 1 0 31a15.5 15.5 0 1 1 0-31z" color="sunshine-deep" />
       <path
-        d="M49.2 23.5l2.4-1.4M51.3 30.5l2.6-.6M51.5 38l2.6.4M49.7 45l2.2 1.5"
-        stroke={paint('wood-deep')}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
-      <Contour d="M34.5 14a20 20 0 1 1 0 40a20 20 0 1 1 0-40z" color="wood-deep" />
-      <circle cx={29.5} cy={33} r={20} fill={paint('sunshine')} />
-      <circle
-        cx={29.5}
-        cy={33}
-        r={14}
-        fill="none"
-        stroke={paint('sunshine-deep')}
-        strokeWidth={2.5}
-      />
-      <path
-        d="M29.5 41L21.5 30.5Q29.5 22 37.5 30.5Z"
+        d="M32 41L24 30.5Q32 22 40 30.5Z M32 41L28 28.2M32 41V26.2M32 41L36 28.2"
         fill={paint('sunshine-light')}
         stroke={paint('sunshine-deep')}
-        strokeWidth={2}
+        strokeWidth={2.2}
         strokeLinejoin="round"
-      />
-      <path
-        d="M29.5 41L25.5 28.2M29.5 41V26.2M29.5 41L33.5 28.2"
-        stroke={paint('sunshine-deep')}
-        strokeWidth={1.6}
         strokeLinecap="round"
       />
-      <Shine d="M15.5 26q3.5-8 11.5-10.5" />
-      <Contour d="M29.5 13a20 20 0 1 1 0 40a20 20 0 1 1 0-40z" color="wood-deep" />
+      <Contour d={disc} color="sunshine-deep" />
     </MaterialSvg>
   );
 }

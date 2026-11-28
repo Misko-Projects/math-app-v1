@@ -223,6 +223,13 @@
 .ni-critter-lift {
   filter: drop-shadow(2px 5px 3.5px rgb(74 42 18 / 0.32));
 }
+/* Materials (slice 6, materials/MaterialSvg.tsx): the sprites' small felt lift, in design units. */
+.ni-mat-lift {
+  filter: drop-shadow(0.8px 2px 1.6px rgb(74 42 18 / 0.36));
+}
+.ni-mat-lift[data-tier="sm"] {
+  filter: drop-shadow(0.6px 1.6px 1px rgb(74 42 18 / 0.3));
+}
 .ni-critter-lift[data-tier="sm"] {
   filter: drop-shadow(1px 3px 2px rgb(74 42 18 / 0.28));
 }

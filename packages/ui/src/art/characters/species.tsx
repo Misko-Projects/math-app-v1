@@ -12,13 +12,16 @@ import {
   Eye,
   Eyes,
   fillOf,
+  Grain,
   Loop,
   type LoopTiming,
   type LoopToken,
   Pivot,
+  Seam,
   Shine,
   Smile,
   Tube,
+  useCritterFelt,
 } from './parts';
 
 /**
@@ -127,7 +130,8 @@ function Flipper({
 }
 
 function Slot({ x, y, children }: { x: number; y: number; children?: ReactNode }) {
-  if (!children) return null;
+  const { edge } = useCritterFelt();
+  if (!children || edge) return null;
   return <g transform={`translate(${x} ${y})`}>{children}</g>;
 }
 
@@ -140,47 +144,44 @@ function Crab({ c, pose, slot, delay, variant }: BodyProps) {
   const cheer = pose === 'cheer';
   const stalkTop = round ? 30 : 48;
   const stalkBase = round ? 50 : 72;
+  const shell = round
+    ? 'M46 104a64 64 0 1 0 128 0a64 64 0 1 0 -128 0Z'
+    : 'M28 118C28 72 62 60 110 60C158 60 192 72 192 118C192 150 158 166 110 166C62 166 28 150 28 118Z';
   return (
     <g>
-      {/* Legs, behind the shell. */}
-      <Tube d="M60 150Q40 160 36 182" w={7} fill={c.accent} />
-      <Tube d="M76 158Q62 170 62 186" w={7} fill={c.accent} />
-      <Tube d="M160 150Q180 160 184 182" w={7} fill={c.accent} />
-      <Tube d="M144 158Q158 170 158 186" w={7} fill={c.accent} />
+      {/* Legs, behind the shell: felt strips. */}
+      <Tube d="M60 150Q40 160 36 182" w={8} fill={c.accent} />
+      <Tube d="M76 158Q62 170 62 186" w={8} fill={c.accent} />
+      <Tube d="M160 150Q180 160 184 182" w={8} fill={c.accent} />
+      <Tube d="M144 158Q158 170 158 186" w={8} fill={c.accent} />
       {/* Eye stalks. */}
-      <Tube d={`M94 ${stalkBase}L86 ${stalkTop}`} w={7} fill={c.body} />
-      <Tube d={`M126 ${stalkBase}L134 ${stalkTop}`} w={7} fill={c.body} />
+      <Tube d={`M94 ${stalkBase}L86 ${stalkTop}`} w={8} fill={c.body} />
+      <Tube d={`M126 ${stalkBase}L134 ${stalkTop}`} w={8} fill={c.body} />
+      <circle cx={86} cy={stalkTop - 6} r={12} {...fillOf(c.belly)} />
+      <circle cx={134} cy={stalkTop - 6} r={12} {...fillOf(c.belly)} />
       <Eyes
-        left={[84, stalkTop - 6]}
-        right={[136, stalkTop - 6]}
-        r={13}
-        edge={c.deep}
+        left={[86, stalkTop - 5]}
+        right={[134, stalkTop - 5]}
+        r={9}
+        sclera={false}
         look={[0, 0.2]}
         delay={delay}
       />
-      {round ? (
-        <>
-          <circle cx={110} cy={104} r={64} {...fillOf(c.body)} />
-          <Shine x={110} y={104} rx={64} />
-        </>
-      ) : (
-        <>
-          <path
-            d="M28 118C28 72 62 60 110 60C158 60 192 72 192 118C192 150 158 166 110 166C62 166 28 150 28 118Z"
-            {...fillOf(c.body)}
-          />
-          <Shine x={110} y={112} rx={80} ry={52} />
-        </>
+      <path d={shell} {...fillOf(c.body)} />
+      <Grain d={shell} />
+      {/* The seam runs round the shell's lower half, clear of the ten-frame's bed. */}
+      {round ? null : (
+        <Seam d="M42 132C54 150 80 158 110 158C140 158 166 150 178 132" />
       )}
       <Slot x={110} y={round ? 96 : 104}>
         {slot}
       </Slot>
       <Cheeks
-        left={[round ? 70 : 58, round ? 150 : 146]}
-        right={[round ? 150 : 162, round ? 150 : 146]}
+        left={[round ? 70 : 54, round ? 150 : 140]}
+        right={[round ? 150 : 166, round ? 150 : 140]}
         color={c.cheek}
       />
-      <Smile x={110} y={round ? 152 : 146} w={round ? 14 : 16} open={cheer} />
+      <Smile x={110} y={round ? 150 : 140} w={round ? 14 : 16} open={cheer} />
       <Pivot x={32} y={112} angle={L.angle} loop={L.loop}>
         <Claw c={c} />
       </Pivot>
@@ -266,64 +267,65 @@ function Leg({ c, h = 30 }: { c: PaletteFills; h?: number }) {
  * dome, readable on every shell colour.
  */
 function TenStar() {
+  const { edge } = useCritterFelt();
   const cx = 104;
-  const cy = 61;
+  const cy = 59;
   const pts = Array.from({ length: 10 }, (_, i) => {
     const a = ((i * 36 - 90) * Math.PI) / 180;
-    const r = i % 2 === 0 ? 11 : 4.6;
+    const r = i % 2 === 0 ? 9.5 : 4;
     return `${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + 1 + Math.sin(a) * r).toFixed(2)}`;
   });
   return (
-    <g data-part="ten-star">
-      <circle cx={cx} cy={cy} r={15} {...fillOf('cloud', 2.5)} />
+    <g data-part={edge ? undefined : 'ten-star'}>
+      <circle cx={cx} cy={cy} r={13} {...fillOf('cloud')} />
       <path d={`M${pts.join('L')}Z`} {...fillOf('sunshine', 2)} />
     </g>
   );
 }
 
 function Turtle({ c, pose, slot, delay, tenMark }: BodyProps) {
+  const { edge } = useCritterFelt();
   // A cheer (and a wave) lifts the front legs up and forward toward the head; the back legs stay
   // planted, so the turtle still stands on the ground.
   const front = limb(pose, 'r', -150, delay);
   const back: LimbPose = { angle: 0 };
+  // A Ten Turtle rides in a row: no tail, a narrower rim and its head tucked in, so it never
+  // touches the turtle in front of it (owner, slice 6: every one apart, every one the same).
+  const hx = tenMark ? 176 : 186;
+  const hy = tenMark ? 96 : 98;
+  const hr = tenMark ? 24 : 26;
+  const dome = 'M26 146C26 82 62 44 104 44C146 44 182 82 182 146Z';
+  const rim = tenMark
+    ? 'M26 146H182Q182 158 170 158H38Q26 158 26 146Z'
+    : 'M20 146H188Q188 160 174 160H34Q20 160 20 146Z';
+  const head = `M${hx - hr} ${hy}a${hr} ${hr} 0 1 0 ${2 * hr} 0a${hr} ${hr} 0 1 0 ${-2 * hr} 0Z`;
   return (
     <g>
-      {/* Far legs and tail. */}
-      <g opacity={0.92}>
-        <Pivot x={78} y={150}>
-          <Leg c={c} h={34} />
-        </Pivot>
-        <Pivot
-          x={162}
-          y={150}
-          angle={pose === 'cheer' ? front.angle * 0.85 : 0}
-          loop={pose === 'cheer' ? front.loop : undefined}
-        >
-          <Leg c={c} h={34} />
-        </Pivot>
-      </g>
-      <path d="M36 146Q14 150 10 138Q24 134 40 136Z" {...fillOf(c.accent)} />
+      {/* Far legs. */}
+      <Pivot x={78} y={150}>
+        <Leg c={c} h={34} />
+      </Pivot>
+      <Pivot
+        x={158}
+        y={150}
+        angle={pose === 'cheer' ? front.angle * 0.85 : 0}
+        loop={pose === 'cheer' ? front.loop : undefined}
+      >
+        <Leg c={c} h={34} />
+      </Pivot>
+      {tenMark ? null : <path d="M36 146Q14 150 10 138Q24 134 40 136Z" {...fillOf(c.accent)} />}
       {/* Neck under the shell. */}
-      <Tube d="M160 132Q176 124 182 108" w={24} fill={c.accent} />
-      {/* Shell dome and rim. */}
-      <path d="M26 146C26 82 62 44 104 44C146 44 182 82 182 146Z" {...fillOf(c.body)} />
-      <Shine x={104} y={104} rx={74} ry={58} />
+      <Tube d={`M156 132Q170 124 ${hx - 6} ${hy + 10}`} w={22} fill={c.accent} />
+      {/* Shell dome: one big felt piece, a seam stitched round its crown (clear of the bed). */}
+      <path d={dome} {...fillOf(c.body)} />
+      <Grain d={dome} />
+      <Seam d="M54 66C66 56 84 51 104 51C124 51 142 56 154 66" />
       {/* A Ten Turtle wears a golden rim and a star: the mark plain turtles never get. */}
-      <g data-part={tenMark ? 'ten-mark' : undefined}>
-        <path
-          d="M20 146H188Q188 160 174 160H34Q20 160 20 146Z"
-          {...fillOf(tenMark ? 'sunshine' : c.accent)}
-        />
-        <path
-          d="M44 153H52M70 153H78M96 153H104M122 153H130M148 153H156"
-          stroke={paint(OUTLINE(tenMark ? 'sunshine' : c.accent))}
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          opacity={0.55}
-        />
+      <g data-part={tenMark && !edge ? 'ten-mark' : undefined}>
+        <path d={rim} {...fillOf(tenMark ? 'sunshine' : c.accent)} />
         {tenMark ? <TenStar /> : null}
       </g>
-      <Slot x={104} y={106}>
+      <Slot x={104} y={tenMark ? 110 : 106}>
         {slot}
       </Slot>
       {/* Near legs. */}
@@ -333,7 +335,7 @@ function Turtle({ c, pose, slot, delay, tenMark }: BodyProps) {
       {/* Raised, the near front leg lifts from the front of the rim, under the neck, out in front
           of the shell: never across the pebble frame. */}
       <Pivot
-        x={pose === 'idle' ? 146 : 170}
+        x={pose === 'idle' ? 146 : tenMark ? 162 : 170}
         y={pose === 'idle' ? 154 : 142}
         angle={pose === 'idle' ? front.angle : front.angle + 30}
         loop={front.loop}
@@ -341,38 +343,45 @@ function Turtle({ c, pose, slot, delay, tenMark }: BodyProps) {
         <Leg c={c} />
       </Pivot>
       {/* Head. */}
-      <circle cx={186} cy={98} r={26} {...fillOf(c.accent)} />
-      <Shine x={186} y={98} rx={26} opacity={0.35} />
+      <path d={head} {...fillOf(c.accent)} />
+      <Grain d={head} />
       {pose === 'cheer' ? (
-        <g data-part="cheer">
-          {/* Cheering: happy arched eyes and three little joy marks above the head. */}
-          <path
-            d="M168 94Q175 84 182 94M192 92Q199 82 206 92"
-            fill="none"
-            stroke={paint('ink')}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-          />
-          <path
-            d="M170 62L164 52M188 58V45M206 62L212 52"
-            fill="none"
-            stroke={paint('sun-deep')}
-            strokeWidth={4}
-            strokeLinecap="round"
-          />
-        </g>
+        edge ? null : (
+          <g data-part="cheer">
+            {/* Cheering: happy arched eyes and three little joy marks above the head. */}
+            <path
+              d={`M${hx - 18} ${hy - 4}Q${hx - 11} ${hy - 14} ${hx - 4} ${hy - 4}M${hx + 6} ${hy - 6}Q${hx + 13} ${hy - 16} ${hx + 20} ${hy - 6}`}
+              fill="none"
+              stroke={paint('ink')}
+              strokeWidth={3.5}
+              strokeLinecap="round"
+            />
+            <path
+              d={`M${hx - 16} ${hy - 36}L${hx - 22} ${hy - 46}M${hx + 2} ${hy - 40}V${hy - 53}M${hx + 20} ${hy - 36}L${hx + 26} ${hy - 46}`}
+              fill="none"
+              stroke={paint('sun-deep')}
+              strokeWidth={4}
+              strokeLinecap="round"
+            />
+          </g>
+        )
       ) : (
         <Eyes
-          left={[175, 92]}
-          right={[199, 90]}
-          r={10.5}
-          edge={OUTLINE(c.accent)}
+          left={[hx - 10, hy - 6]}
+          right={[hx + 12, hy - 8]}
+          r={8}
+          sclera={false}
           look={[0.3, 0.1]}
           delay={delay}
         />
       )}
-      <Cheeks left={[170, 108]} right={[206, 106]} color={c.cheek} rx={5} />
-      <Smile x={190} y={110} w={12} open={pose === 'cheer'} />
+      <Cheeks
+        left={[hx - 15, hy + 10]}
+        right={[hx + 18, hy + 8]}
+        color={c.cheek}
+        rx={tenMark ? 5.5 : 5}
+      />
+      <Smile x={hx + 4} y={hy + 12} w={12} open={pose === 'cheer'} />
     </g>
   );
 }
@@ -522,26 +531,27 @@ function Starfish({ c, pose, slot, delay }: BodyProps) {
 function Seal({ c, pose, slot, delay }: BodyProps) {
   const F = limb(pose, 'r', -112, delay, 0);
   const cheer = pose === 'cheer';
+  const body = 'M24 180C12 142 34 102 86 98C118 95 146 100 164 116C184 134 190 162 180 182Z';
+  const head = 'M136 74a38 38 0 1 0 76 0a38 38 0 1 0 -76 0Z';
   return (
     <g>
       {/* Tail flippers. */}
       <path d="M40 170C26 158 10 160 6 174C18 178 30 182 42 180Z" {...fillOf(c.accent)} />
       <path d="M38 178C24 178 12 186 12 190C26 192 36 190 44 184Z" {...fillOf(c.accent)} />
-      {/* Body. */}
-      <path
-        d="M24 180C12 142 34 102 86 98C118 95 146 100 164 116C184 134 190 162 180 182Z"
-        {...fillOf(c.body)}
-      />
-      <path d="M48 182C80 170 140 168 182 176L180 182Z" {...fillOf(c.belly)} />
-      <Shine x={100} y={140} rx={78} ry={44} />
+      {/* Body: one big felt piece; a cream belly strip sewn along its foot. */}
+      <path d={body} {...fillOf(c.body)} />
+      <Grain d={body} />
+      <path d="M40 182C76 168 140 166 182 174L180 182Z" {...fillOf(c.belly)} />
+      <Seam d="M58 178C90 172 140 171 172 177" color={OUTLINE(c.belly)} width={2.2} dash="6 4.5" />
       <Slot x={96} y={138}>
         {slot}
       </Slot>
-      {/* Head. */}
-      <circle cx={174} cy={74} r={38} {...fillOf(c.body)} />
-      <Shine x={174} y={74} rx={38} />
-      <ellipse cx={180} cy={94} rx={20} ry={13} {...fillOf(c.belly, 2.5)} />
-      <ellipse cx={180} cy={87} rx={6.5} ry={4.5} fill={paint('ink')} />
+      {/* Head: a round felt piece with a seam stitched round it. */}
+      <path d={head} {...fillOf(c.body)} />
+      <Grain d={head} />
+      <Seam d={head} inset={{ cx: 174, cy: 74, k: 0.84 }} />
+      <ellipse cx={180} cy={94} rx={20} ry={13} {...fillOf(c.belly)} />
+      <ellipse cx={180} cy={87} rx={6.5} ry={4.5} {...fillOf('ink')} />
       <path
         d="M176 99Q180 103 184 99"
         fill="none"
@@ -556,14 +566,7 @@ function Seal({ c, pose, slot, delay }: BodyProps) {
         <circle cx={192} cy={94} r={1.6} />
         <circle cx={194} cy={99} r={1.6} />
       </g>
-      <Eyes
-        left={[160, 66]}
-        right={[196, 64]}
-        r={10.5}
-        edge={c.deep}
-        look={[0.1, 0.25]}
-        delay={delay}
-      />
+      <Eyes left={[160, 66]} right={[196, 64]} r={7.5} sclera={false} look={[0.1, 0.25]} delay={delay} />
       <Cheeks left={[150, 86]} right={[206, 84]} color={c.cheek} rx={5.5} />
       {/* Front flipper. */}
       <Pivot x={164} y={160} angle={F.angle} loop={F.loop}>
@@ -933,19 +936,4 @@ export const SPECIES_BODY: Readonly<Record<PebblingSpecies, (p: BodyProps) => Re
   whale: Whale,
   clockfish: Clockfish,
   clam: Clam,
-};
-
-/** Contact-shadow half-widths per species (the shadow stays on the ground while the body moves). */
-export const SHADOW_RX: Readonly<Record<PebblingSpecies, number>> = {
-  crab: 80,
-  'hermit-crab': 84,
-  turtle: 86,
-  snail: 96,
-  starfish: 70,
-  seal: 90,
-  puffin: 66,
-  seahorse: 50,
-  whale: 92,
-  clockfish: 62,
-  clam: 84,
 };

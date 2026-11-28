@@ -44,6 +44,14 @@ const VALUE_OF: Readonly<Record<CoinKind, 1 | 5 | 10 | 25>> = {
   quarter: 25,
 };
 
+/** The coin of each COIN_LOOK value (the Coin Clam carries one). */
+export const COIN_KIND_OF: Readonly<Record<1 | 5 | 10 | 25, CoinKind>> = {
+  1: 'penny',
+  5: 'nickel',
+  10: 'dime',
+  25: 'quarter',
+};
+
 interface CoinPaint {
   /** The felt body (a CSS colour). */
   face: string;
@@ -142,21 +150,10 @@ export interface CoinArtProps {
 export function CoinArt({ kind, quarterPx, className }: CoinArtProps) {
   const r = coinRadius(kind);
   const look = COIN_LOOK[VALUE_OF[kind]];
-  const p = COIN_PAINT[kind];
   const unit = quarterPx / (2 * QUARTER_R);
   // 2 units round the rim for its stroke, 7 below it for the contact shadow.
   const box = r + 2;
   const detailed = coinPx('dime', quarterPx) >= COIN_DETAIL_MIN_PX;
-  const ridgeCount = Math.round(r * 1.25);
-  const ridges =
-    detailed && look.rim === 'reeded'
-      ? Array.from({ length: ridgeCount }, (_, i) => {
-          const deg = (i / ridgeCount) * 360;
-          const [x0, y0] = polar(r - 1.8, deg);
-          const [x1, y1] = polar(r - 6.5, deg);
-          return `M${x0} ${y0}L${x1} ${y1}`;
-        }).join('')
-      : null;
   return (
     <svg
       className={['ni-coin-art', className].filter(Boolean).join(' ')}
@@ -170,6 +167,42 @@ export function CoinArt({ kind, quarterPx, className }: CoinArtProps) {
       data-diameter={(2 * r * unit).toFixed(2)}
       data-detail={detailed ? 'rim' : 'face'}
     >
+      <CoinBody kind={kind} detailed={detailed} />
+    </svg>
+  );
+}
+
+/**
+ * One felt coin drawn centred on (0, 0) in its COIN_LOOK units: the felt disc with its thin same-hue
+ * edge (lifted by `.ni-coin-art__disc`, money.css, inside a `.ni-coin-art`), the rim's reeding or
+ * ring when `detailed`, and the face picture, or `value` as an ink numeral in its place (the Coin
+ * Clam's numeral variant, felt slice 6). Shared by CoinArt and the Coin Clam, so the app has one
+ * coin look.
+ */
+export function CoinBody({
+  kind,
+  detailed,
+  value,
+}: {
+  kind: CoinKind;
+  detailed: boolean;
+  value?: number;
+}) {
+  const r = coinRadius(kind);
+  const look = COIN_LOOK[VALUE_OF[kind]];
+  const p = COIN_PAINT[kind];
+  const ridgeCount = Math.round(r * 1.25);
+  const ridges =
+    detailed && look.rim === 'reeded'
+      ? Array.from({ length: ridgeCount }, (_, i) => {
+          const deg = (i / ridgeCount) * 360;
+          const [x0, y0] = polar(r - 1.8, deg);
+          const [x1, y1] = polar(r - 6.5, deg);
+          return `M${x0} ${y0}L${x1} ${y1}`;
+        }).join('')
+      : null;
+  return (
+    <>
       {/* A felt disc with its thin same-hue edge, lifted a little (no grey ground shadow, no gloss). */}
       <g className="ni-coin-art__disc">
         <circle r={r} fill={p.face} stroke={p.edge} strokeWidth={2} />
@@ -181,8 +214,21 @@ export function CoinArt({ kind, quarterPx, className }: CoinArtProps) {
           <circle r={r - 4.5} fill="none" stroke={paint(p.mark)} strokeWidth={2.2} />
         )
       ) : null}
-      <CoinFace kind={kind} r={r} mark={p.mark} />
-    </svg>
+      {value === undefined ? (
+        <CoinFace kind={kind} r={r} mark={p.mark} />
+      ) : (
+        <text
+          y={r * 0.3}
+          textAnchor="middle"
+          fontSize={value >= 10 ? r * 0.82 : r * 0.92}
+          fontWeight={800}
+          fill={paint('ink')}
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          {value}
+        </text>
+      )}
+    </>
   );
 }
 
