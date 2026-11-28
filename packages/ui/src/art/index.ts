@@ -49,6 +49,7 @@ export {
   traceOutline,
 } from './island/geometry';
 export { IslandLand, type IslandLandProps } from './island/IslandLand';
+export { WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
 export {
   CAMERA_MAX_Y,
   clampCamera,

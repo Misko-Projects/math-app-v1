@@ -11,6 +11,8 @@ export interface SkyProps {
   lighting: Lighting;
   /** The scene's grain pattern id (core/felt), if the sky is grained. */
   grain?: string;
+  /** Where the sun is (the Welcome island's larger sun); default: the home's. */
+  sun?: { cx: number; cy: number; r: number };
 }
 
 interface CloudSpec {
@@ -60,12 +62,13 @@ function bankStitchPath(width: number, horizon: number): string {
  * horizon with a running stitch along its scallops. No outlines. At sunset the theme warms the
  * felt colours, and the sun is larger.
  */
-export function Sky({ width, horizon, lighting, grain }: SkyProps) {
+export function Sky({ width, horizon, lighting, grain, sun: at }: SkyProps) {
   const sunset = lighting === 'sunset';
   const sky = `M${-SCENE_BLEED} ${-SCENE_BLEED}H${width + SCENE_BLEED}V${horizon}H${-SCENE_BLEED}Z`;
   // The sun (with its halo, 1.42 r) stays wholly in the sky above the cloud bank at every
   // viewport: never half behind the bank's scallops.
-  const sun = sunset ? { cx: width * 0.68, cy: 18, r: 44 } : { cx: width * 0.86, cy: 40, r: 28 };
+  const sun =
+    at ?? (sunset ? { cx: width * 0.68, cy: 18, r: 44 } : { cx: width * 0.86, cy: 40, r: 28 });
   return (
     <g data-layer="sky">
       {/* Bleeds far past the scene (a full-screen map shows it around the scene). */}

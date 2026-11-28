@@ -258,3 +258,20 @@
 .ni-decor-art .ni-decor-lift {
   filter: drop-shadow(1px 3px 2.5px rgb(74 42 18 / 0.34));
 }
+
+/*
+ * The Welcome island's shore sprites (slice 7, island/WelcomeIsland.tsx): slice 3's felt crab,
+ * starfish and shell at their large tier (40 to 60 px), with the sprites' lift in their own units.
+ */
+.ni-welcome-sprite {
+  filter: drop-shadow(1px 2.8px 2.2px rgb(74 42 18 / 0.4));
+}
+.ni-welcome-sprite .ni-felt-sm {
+  display: none;
+}
+.ni-welcome-sprite .ni-felt-edge {
+  stroke-width: 0;
+}
+.ni-welcome-sprite .ni-felt-edge--keep {
+  stroke-width: 1.6px;
+}

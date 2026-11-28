@@ -1,6 +1,7 @@
 import { BEACH_DECOR } from './beach';
 import { FESTIVAL_DECOR } from './festival';
 import { GARDEN_DECOR } from './garden';
+import { HANDMADE_DECOR } from './handmade';
 import type { DecorDef, DesignBox, Footprint } from './kit';
 import { STAR_DECOR } from './stars';
 
@@ -50,6 +51,7 @@ export const DECOR: Readonly<Record<DecorId, DecorDef>> = {
   ...BEACH_DECOR,
   ...FESTIVAL_DECOR,
   ...STAR_DECOR,
+  ...HANDMADE_DECOR,
 };
 
 /**
