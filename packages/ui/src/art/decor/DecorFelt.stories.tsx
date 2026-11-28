@@ -67,7 +67,7 @@ function Sheet({ ids }: { ids: readonly DecorId[] }) {
             gap: 10,
             padding: 8,
             borderRadius: 14,
-            background: '#efe5cf',
+            background: 'var(--color-horizon)',
           }}
         >
           {MAP_SCALES.map((m) => (
@@ -81,7 +81,7 @@ function Sheet({ ids }: { ids: readonly DecorId[] }) {
               width: 80,
               height: 80,
               borderRadius: 18,
-              background: 'rgb(246 238 219 / 0.95)',
+              background: 'var(--color-paper)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -133,7 +133,7 @@ export const TrayStrip: Story = {
       'lamp-post',
       'beach-umbrella',
     ];
-    const rings = ['#bfa27a', '#7f9c78', '#e2a62a', '#bfa27a', '#bfa27a', '#7f9c78'];
+    const rings = ['sand-deep', 'leaf', 'sunshine', 'sand-deep', 'sand-deep', 'leaf'];
     return (
       <div
         className="ni-art ni-felt-scene"
@@ -153,8 +153,8 @@ export const TrayStrip: Story = {
               width: 80,
               height: 80,
               borderRadius: 18,
-              background: 'rgb(246 238 219 / 0.95)',
-              boxShadow: `0 0 0 4px ${rings[i]}, var(--shadow-soft)`,
+              background: 'var(--color-paper)',
+              boxShadow: `0 0 0 4px var(--color-${rings[i]}), var(--shadow-soft)`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

@@ -7,7 +7,7 @@ import { filled } from './felt';
  * Shared pieces for decor (05 §6, §11). Decor is drawn in scene units, in the island's tilted
  * top-down view, with the origin at the bottom-centre of the item's footprint box: one plot is
  * 100 × 70 (ISLAND_LAYOUT), so a 1 × 1 item spans x −50…50 and y −70…0, and a 2 × 2 item x −100…100
- * and y −140…0. Standing items rest on a contact shadow centred on the footprint (GROUND_Y).
+ * and y −140…0. Standing items rest on the footprint's centre (groundY); felt has no ground shadow.
  */
 
 /** Where decor comes from (05 §6, §7), for the gallery. GameData decides the real sources. */
@@ -67,20 +67,6 @@ export function decor(
 
 export const G1 = groundY([1, 1]);
 
-/**
- * Where a standing item rests. Felt has no ground shadow (no grey ellipse reads as dirt): the lift is
- * one CSS drop-shadow on the decor layer, so this draws nothing; it stays so drawings keep their
- * ground point in one place.
- */
-export function Ground(_props: { rx: number; x?: number; y?: number; ry?: number }) {
-  return null;
-}
-
-/** Felt has no painted highlights: the grain and the lift carry the light. */
-export function Shine(_props: { d: string; width?: number; opacity?: number }) {
-  return null;
-}
-
 /** Ink is never drawn on felt: a line that was ink is sewn in a deep warm or cool thread. */
 export const FELT_LINE: Partial<Record<PaletteColor, PaletteColor>> = {
   ink: 'wood-deep',
@@ -121,21 +107,6 @@ export function Line({
       strokeDasharray={dash}
     />
   );
-}
-
-/** A filled shape outlined in its OUTLINE_OF shade. */
-export function Shape({
-  d,
-  fill,
-  width,
-  opacity,
-}: {
-  d: string;
-  fill: PaletteColor;
-  width?: number;
-  opacity?: number;
-}) {
-  return <path d={d} {...filled(fill, width)} opacity={opacity} />;
 }
 
 /** A four-point glint. */
@@ -286,30 +257,6 @@ export function LightPool({ x = 0, y = G1, rx }: { x?: number; y?: number; rx: n
   );
 }
 
-/** A post (lamps, chimes) in navy felt: it holds 2:1 on sand and grass with no edge. */
-export function Post({
-  x,
-  top,
-  bottom,
-  w = 5,
-}: {
-  x: number;
-  top: number;
-  bottom: number;
-  w?: number;
-}) {
-  return (
-    <rect
-      x={x - w / 2}
-      y={top}
-      width={w}
-      height={bottom - top}
-      rx={w / 2}
-      fill={paint('sea-dark')}
-    />
-  );
-}
-
 const f = (n: number) => Number(n.toFixed(2));
 
 /**
@@ -361,14 +308,4 @@ export function quadAt(
   const dy = 2 * u * (c.y - a.y) + 2 * t * (b.y - c.y);
   const len = Math.hypot(dx, dy) || 1;
   return { x: f(x), y: f(y), nx: -dy / len, ny: dx / len };
-}
-
-/** A small mound of soil a plant grows from. */
-export function Soil({ x, y, rx }: { x: number; y: number; rx: number }) {
-  return (
-    <path
-      d={`M${x - rx} ${y}q${rx} ${-rx * 0.5} ${rx * 2} 0q${-rx} ${rx * 0.3} ${-rx * 2} 0z`}
-      {...filled('wood', 2)}
-    />
-  );
 }
