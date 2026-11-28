@@ -1,10 +1,10 @@
 import { paint } from '../core/paint';
-import { ContactShadow } from '../core/Shading';
 import {
   Cheeks,
   Eyes,
   fillOf,
   frameSize,
+  Grain,
   Hop,
   Loop,
   PebbleFrame,
@@ -13,6 +13,9 @@ import {
   Smile,
 } from './parts';
 import { PALETTE_FILLS, type PebblingPalette, type PebblingPose } from './pebbling';
+
+const BODY =
+  'M24 300C14 160 80 30 210 30C340 30 404 150 404 260C404 300 380 320 340 320H70C40 320 26 312 24 300Z';
 
 /** The Hundred Whale's design box (05 §5). */
 export const WHALE_W = 420;
@@ -56,7 +59,6 @@ export function HundredWhaleBody({
   const pos = hundredFramePositions();
   return (
     <g data-critter="whale" data-role="hundred">
-      <ContactShadow cx={214} cy={322} rx={184} ry={10} />
       <Hop on={cheer} duration={0.9}>
         <Loop token="bob-slow" on={!cheer}>
           {cheer ? (
@@ -84,10 +86,8 @@ export function HundredWhaleBody({
               {...fillOf(c.body)}
             />
           </Loop>
-          <path
-            d="M24 300C14 160 80 30 210 30C340 30 404 150 404 260C404 300 380 320 340 320H70C40 320 26 312 24 300Z"
-            {...fillOf(c.body)}
-          />
+          <path d={BODY} {...fillOf(c.body)} />
+          <Grain d={BODY} />
           <path
             d="M120 320C200 300 330 290 402 246C404 300 380 320 340 320Z"
             {...fillOf(c.belly, 2.5)}

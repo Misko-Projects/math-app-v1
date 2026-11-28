@@ -76,7 +76,8 @@ describe('design tokens', () => {
   });
 
   it('gives the felt island its felt palette and its own felt pieces, by day and at sunset', () => {
-    const scene = '.ni-art.ni-felt-scene';
+    // The felt island and the felt characters (.ni-felt-art, slice 6) share one rule.
+    const scene = '.ni-art:is(.ni-felt-scene, .ni-felt-art)';
     for (const [name, hex] of Object.entries(PALETTE)) {
       expect(cssVar(`color-${name}`, scene), name).toBe(hex);
     }

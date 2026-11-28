@@ -5,10 +5,11 @@ import { readContentFiles } from '@number-island/content/node';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { PALETTE } from '../../tokens/tokens';
+import { contrastRatio, feltColor, PALETTE } from '../../tokens/tokens';
 import { pairRatio } from '../core/contrast';
 import { OUTLINE_OF } from '../core/paint';
 import { CHARACTER_CONTRAST_PAIRS } from './contrast';
+import { CRITTER_EDGE, CRITTER_GROUNDS } from './felt';
 import { Pebbling } from './Pebbling';
 import {
   COIN_LOOK,
@@ -301,13 +302,124 @@ describe('contrast of pebbles, eyes and marks (06 §7)', () => {
     }
   });
 
+  // The islanders are felt (slice 6) and draw in the felt palette; Glim keeps the legacy one.
+  const ratio = (p: (typeof CHARACTER_CONTRAST_PAIRS)[number], l: 'day' | 'sunset') =>
+    p.use.startsWith('Glim')
+      ? pairRatio(p, l)
+      : contrastRatio(feltColor(p.fg, l), feltColor(p.bg, l));
   for (const p of CHARACTER_CONTRAST_PAIRS) {
     for (const l of ['day', 'sunset'] as const) {
       it(`${p.use} (${l}) ≥ ${p.min}:1`, () => {
-        expect(pairRatio(p, l)).toBeGreaterThanOrEqual(p.min);
+        expect(ratio(p, l)).toBeGreaterThanOrEqual(p.min);
       });
     }
   }
+
+  it('keeps every pebble as clear on its bed as before felt, or at least 4.5:1 (slice 6)', () => {
+    for (const p of CHARACTER_CONTRAST_PAIRS.filter((r) => /pebble|socket/.test(r.use)))
+      for (const l of ['day', 'sunset'] as const)
+        expect(ratio(p, l), `${p.use} ${l}`).toBeGreaterThanOrEqual(Math.min(pairRatio(p, l), 4.5));
+  });
+});
+
+describe('felt islanders (slice 6)', () => {
+  const svg = (props: Parameters<typeof Pebbling>[0]) =>
+    renderToStaticMarkup(createElement(Pebbling, props));
+
+  it('separates every piece from the sea band by 2:1, with an edge only where the felt cannot', () => {
+    for (const p of PEBBLING_PALETTES) {
+      const f = PALETTE_FILLS[p];
+      for (const c of [f.body, f.accent, f.belly]) {
+        const edge = CRITTER_EDGE[c];
+        for (const g of CRITTER_GROUNDS) {
+          const own = contrastRatio(feltColor(c, 'day'), g);
+          if (edge === null) expect(own, `${p} ${c}`).toBeGreaterThanOrEqual(2);
+          else expect(contrastRatio(edge, g), `${p} ${c} edge`).toBeGreaterThanOrEqual(2);
+        }
+      }
+    }
+    // Deep navy, not the band's own denim (owner, look check).
+    expect(PALETTE_FILLS.sea.body).toBe('sea-dark');
+    expect(CRITTER_EDGE['sea-dark']).toBeNull();
+  });
+
+  it('puts a bead eye on a cream patch wherever ink on the felt under it is below 3:1', () => {
+    const dark = svg({
+      species: 'clockfish',
+      palette: 'sea',
+      number: 6,
+      family: 'clock',
+      size: 112,
+    });
+    expect(dark).toContain('data-patch="cream"');
+    const light = svg({ species: 'seal', palette: 'sun', number: 3, size: 112 });
+    expect(light).not.toContain('data-patch="cream"');
+    for (const p of PEBBLING_PALETTES) {
+      const body = PALETTE_FILLS[p].body;
+      for (const l of ['day', 'sunset'] as const) {
+        const bead = contrastRatio(feltColor('ink', l), feltColor(body, l));
+        const patch = contrastRatio(feltColor('cloud', l), feltColor(body, l));
+        expect(Math.max(bead, patch), `${p} ${l}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('draws no gloss, no ground oval and no ink outline on an islander', () => {
+    const out = svg({ species: 'seal', palette: 'sun', number: 7, size: 112 });
+    expect(out).not.toMatch(/<ellipse[^>]*opacity/);
+    expect(out).toContain('ni-felt-art');
+    // Lit pebbles are plain discs: one circle each.
+    expect(out.match(/data-pebble="lit"><circle[^>]*><\/circle><\/g>/g)?.length).toBe(7);
+  });
+
+  it('keeps a Ten Turtle family’s pebbles their old size on screen with the wider row', () => {
+    // The rendered pebble radius in CSS px at the home's 112 px box, as the old 186-unit row drew it.
+    const radiusPx = (n: number) => {
+      const out = svg({ species: 'turtle', palette: 'sea', number: n, family: 'tens', size: 112 });
+      const vb = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+)/.exec(out);
+      const r = /data-pebble="lit"><circle[^>]* r="([\d.]+)"/.exec(out);
+      return (Number(r?.[1]) * 112) / Number(vb?.[1]);
+    };
+    const old = (n: number) => {
+      const { rows, ones } = tensLayout(n);
+      const shifted = rows.length === 2 ? 60 : 0;
+      const row = Math.max(...rows.map((c, i) => (i === 0 ? shifted : 0) + (c - 1) * 186));
+      const last = rows[rows.length - 1] ?? 1;
+      const friend = ones > 0 ? (last - 1) * 186 + CRITTER_W - 18 + CRITTER_W * 0.74 : 0;
+      return (TEN_FRAME.pebbleR * 112) / (Math.max(row + CRITTER_W, friend) + 12);
+    };
+    for (const n of [10, 13, 30, 50, 60, 80, 100]) expect(radiusPx(n)).toBeCloseTo(old(n), 2);
+  });
+
+  it('never draws a family’s art slot shorter than before at the 112 px box (review R1)', () => {
+    const heightPx = (n: number) => {
+      const out = svg({ species: 'turtle', palette: 'leaf', number: n, family: 'tens', size: 112 });
+      const vb = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(out);
+      return (112 * Number(vb?.[2])) / Number(vb?.[1]);
+    };
+    const oldPx = (n: number) => {
+      const { rows, ones } = tensLayout(n);
+      const shifted = rows.length === 2 ? 60 : 0;
+      const row = Math.max(...rows.map((c, i) => (i === 0 ? shifted : 0) + (c - 1) * 186));
+      const last = rows[rows.length - 1] ?? 1;
+      const friend = ones > 0 ? (last - 1) * 186 + CRITTER_W - 18 + CRITTER_W * 0.74 : 0;
+      const front = rows.length === 2 ? 118 : 0;
+      const h = Math.max(front + 200, ones > 0 ? front + 200 * 0.26 + 8 + 200 * 0.74 : 0);
+      return (112 * (h + 12)) / (Math.max(row + CRITTER_W, friend) + 12);
+    };
+    // Every shipped tens number (residents.yaml): the slot keeps its height exactly (review R1).
+    for (const n of [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60, 70, 80, 90, 100])
+      expect(heightPx(n), String(n)).toBeCloseTo(oldPx(n), 2);
+  });
+
+  it('keeps a two-row family’s rows apart: the back row stands a full turtle above the front', () => {
+    const out = svg({ species: 'turtle', palette: 'leaf', number: 60, family: 'tens', size: 112 });
+    const ys = [...out.matchAll(/data-critter="turtle"[^>]*/g)].map((m) => m[0]);
+    expect(ys.length).toBe(6);
+    // The front row sits 196 units below the back: the back row's feet end at y 188, the front
+    // row's star badge starts at 196 + 46, so 54 units (about 5 px at 112 px) of sea between them.
+    expect(out).toContain('translate(0 196)');
+  });
 });
 
 describe('character source', () => {

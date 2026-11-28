@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext, useId } from 'react';
+import type { PaletteColor } from '../../tokens/tokens';
 import type { ArtProps } from '../core/ArtSvg';
 import { ArtSvg } from '../core/ArtSvg';
-import { ContactShadow } from '../core/Shading';
+import { FeltGrainDefs } from '../core/felt';
+import { CRITTER_EDGE_PX, critterTier } from './felt';
 import { HundredWhaleBody, WHALE_H, WHALE_W } from './HundredWhale';
-import { Hop, Loop, PebbleFrame } from './parts';
+import { CritterFelt, Hop, Loop, PebbleFrame } from './parts';
 import {
   CRITTER_H,
   CRITTER_W,
@@ -19,7 +21,7 @@ import {
   tensLayout,
 } from './pebbling';
 import { ClockFace, Coin, FractionShell } from './slots';
-import { type BodyProps, SHADOW_RX, SPECIES_BODY } from './species';
+import { type BodyProps, SPECIES_BODY } from './species';
 
 export interface PebblingProps extends ArtProps {
   species: PebblingSpecies;
@@ -53,7 +55,16 @@ interface CritterProps {
   kind?: 'ten' | 'ones';
 }
 
-/** One critter in its 220 × 200 box: the shadow stays on the ground while the body bobs or hops. */
+/** The drawing's scale (CSS px per design unit) and grain pattern id, for every critter in it. */
+export const CritterDrawing = createContext<{ pxPerUnit: number; grain: string }>({
+  pxPerUnit: 0.5,
+  grain: '',
+});
+
+/**
+ * One critter in its 220 × 200 box, in felt (slice 6): the edge pass under the fill pass (felt.ts),
+ * both under one CSS lift (no shadow shape on the ground), while the body bobs or hops.
+ */
 function Critter({
   species,
   palette,
@@ -69,31 +80,52 @@ function Critter({
   const c = PALETTE_FILLS[palette];
   const Body = SPECIES_BODY[species];
   const floats = species === 'seahorse' || species === 'clockfish';
+  const { pxPerUnit, grain } = useContext(CritterDrawing);
+  const unit = pxPerUnit * scale;
+  const tier = critterTier(220 * unit);
+  const body = (edge: boolean) => (
+    <CritterFelt.Provider value={{ edge, tier, grain, body: c.body }}>
+      <Body
+        c={c}
+        pose={pose}
+        slot={edge ? undefined : slot}
+        delay={delay}
+        variant={variant}
+        tenMark={kind === 'ten'}
+      />
+    </CritterFelt.Provider>
+  );
   return (
     <g
       transform={`translate(${x} ${y})${scale === 1 ? '' : ` scale(${scale})`}`}
       data-critter={species}
       data-role={kind}
+      data-tier={tier}
+      className="ni-critter-lift"
     >
-      <ContactShadow
-        cx={110}
-        cy={191}
-        rx={SHADOW_RX[species]}
-        ry={8}
-        opacity={floats ? 0.1 : 0.18}
-      />
       <Hop on={pose === 'cheer'} duration={0.9} delay={delay}>
         <Loop token={floats ? 'bob-slow' : 'bob'} on={pose !== 'cheer'} delay={delay * 2}>
-          <Body
-            c={c}
-            pose={pose}
-            slot={slot}
-            delay={delay}
-            variant={variant}
-            tenMark={kind === 'ten'}
-          />
+          <g
+            className="ni-critter-edge"
+            style={{ '--ce': CRITTER_EDGE_PX[tier] / unit } as CSSProperties}
+          >
+            {body(true)}
+          </g>
+          {body(false)}
         </Loop>
       </Hop>
+    </g>
+  );
+}
+
+/** A drawing that is not a Critter (the Hundred Whale): felt grain and the lift, no edge pass. */
+function FeltWhole({ children, body }: { children: ReactNode; body: PaletteColor }) {
+  const { grain } = useContext(CritterDrawing);
+  return (
+    <g className="ni-critter-lift">
+      <CritterFelt.Provider value={{ edge: false, tier: 'lg', grain, body }}>
+        {children}
+      </CritterFelt.Provider>
     </g>
   );
 }
@@ -113,8 +145,21 @@ interface Layout {
 
 /** The friend's scale next to a Ten Turtle (its pebbles stay ≥ 9 px at the family's default size). */
 const FRIEND_SCALE = 0.74;
-const TURTLE_STEP = 186;
-const ROW_STEP = 118;
+/**
+ * Ten Turtles ride a little apart (felt slice 6: every turtle in a row stands on its own, so the
+ * tens count one by one). The row was laid out at OLD_TURTLE_STEP; the family's ten-frames are
+ * drawn larger by the ratio of the old row width to the new one, so every pebble keeps exactly the
+ * size it had on screen.
+ */
+const TURTLE_STEP = 210;
+const OLD_TURTLE_STEP = 186;
+const ROW_STEP = 196;
+const OLD_ROW_STEP = 118;
+/**
+ * A Ten Turtle's box is empty above its star badge (y < 46): two rows are drawn that much higher,
+ * so the front row stands a clear gap below the back row's feet within the old slot height.
+ */
+const TOP_TRIM = 48;
 const BACK_ROW_SHIFT = 60;
 /** A Ten Turtle's default width in a family, in CSS px (pebbles ≈ 9 px across). */
 const TURTLE_PX = 112;
@@ -127,6 +172,16 @@ function tensFamily(
 ): Layout {
   const { tens, ones, rows } = tensLayout(n);
   if (tens === 0) return single(species, palette, pose, frameSlot(palette, ones));
+  // The family's width at a turtle step: its widest row, or the friend beside the last row.
+  const widthAt = (step: number) => {
+    const shifted = rows.length === 2 ? BACK_ROW_SHIFT : 0;
+    const row = Math.max(...rows.map((count, r) => (r === 0 ? shifted : 0) + (count - 1) * step));
+    const last = rows[rows.length - 1] ?? 1;
+    const friend = ones > 0 ? (last - 1) * step + CRITTER_W - 18 + CRITTER_W * FRIEND_SCALE : 0;
+    return Math.max(row + CRITTER_W, friend);
+  };
+  // The drawing's width includes its padding (Pebbling's `pad`, 6 a side).
+  const frameK = (widthAt(TURTLE_STEP) + 12) / (widthAt(OLD_TURTLE_STEP) + 12);
   // Teens: the Ten Turtle wears its own colours, so the friend with the ones stands out.
   const turtlePalette: PebblingPalette = ones === 0 ? palette : palette === 'leaf' ? 'sea' : 'leaf';
   const items: ReactNode[] = [];
@@ -147,7 +202,7 @@ function tensFamily(
           species="turtle"
           palette={turtlePalette}
           pose={pose}
-          slot={frameSlot(turtlePalette, 10)}
+          slot={frameSlot(turtlePalette, 10, frameK)}
           delay={-index * STAGGER}
           x={x}
           y={y}
@@ -156,20 +211,27 @@ function tensFamily(
       );
     }
   });
-  let h = frontY + CRITTER_H;
+  const trim = twoRows ? TOP_TRIM : 0;
+  let h = frontY + CRITTER_H - trim;
+  // The old layout's height, for the art-slot rule below.
+  const oldFrontY = twoRows ? OLD_ROW_STEP : 0;
+  const oldH = Math.max(
+    oldFrontY + CRITTER_H,
+    ones > 0 ? oldFrontY + CRITTER_H * (1 - FRIEND_SCALE) + 8 + CRITTER_H * FRIEND_SCALE : 0,
+  );
   if (ones > 0) {
     const lastRow = rows[rows.length - 1] ?? 1;
     const fx = (lastRow - 1) * TURTLE_STEP + CRITTER_W - 18;
     const fy = frontY + CRITTER_H * (1 - FRIEND_SCALE) + 8;
     w = Math.max(w, fx + CRITTER_W * FRIEND_SCALE);
-    h = Math.max(h, fy + CRITTER_H * FRIEND_SCALE);
+    h = Math.max(h, fy + CRITTER_H * FRIEND_SCALE - trim);
     items.push(
       <Critter
         key="friend"
         species={species}
         palette={palette}
         pose={pose}
-        slot={frameSlot(palette, ones)}
+        slot={frameSlot(palette, ones, frameK)}
         delay={-(tens + 1) * STAGGER}
         x={fx}
         y={fy}
@@ -178,10 +240,22 @@ function tensFamily(
       />,
     );
   }
+  // The art slot never gets shorter than the old layout drew it at the same width (review R1: a
+  // request card's button kept its height): spare height goes above the family, so it still
+  // stands on the card's floor.
+  const keepH = ((oldH + 12) * (w + 12)) / (widthAt(OLD_TURTLE_STEP) + 12) - 12;
+  const lift = Math.max(0, keepH - h);
+  h += lift;
+  const shiftY = lift - trim;
   // By default every turtle is drawn the same size (TURTLE_PX wide), however many ride together.
   // A teen draws bigger so the friend's smaller pebbles stay ≥ 9 px across too.
   const px = ones > 0 ? TURTLE_PX / FRIEND_SCALE : TURTLE_PX;
-  return { w, h, size: Math.round((px * w) / CRITTER_W), body: items };
+  return {
+    w,
+    h,
+    size: Math.round((px * w) / CRITTER_W),
+    body: shiftY !== 0 ? <g transform={`translate(0 ${shiftY})`}>{items}</g> : items,
+  };
 }
 
 function single(
@@ -214,7 +288,11 @@ function layoutFor(
         w: WHALE_W,
         h: WHALE_H,
         size: 340,
-        body: <HundredWhaleBody palette={p.palette} pose={p.pose} frames={hundredFrames(n)} />,
+        body: (
+          <FeltWhole body={c.body}>
+            <HundredWhaleBody palette={p.palette} pose={p.pose} frames={hundredFrames(n)} />
+          </FeltWhole>
+        ),
       };
     case 'fraction':
       return single('crab', p.palette, p.pose, <FractionShell value={n} c={c} />, 'round');
@@ -250,6 +328,7 @@ export function Pebbling({
   size,
   title,
   lighting,
+  className,
   ...rest
 }: PebblingProps) {
   // A number the family can't show exactly is never drawn as a nearby quantity: the Pebbling shows
@@ -258,6 +337,8 @@ export function Pebbling({
   const shown = drawable ? (number ?? null) : null;
   const layout = layoutFor({ species, palette, number: shown, family, pose, showValue });
   const pad = 6;
+  const drawn = typeof size === 'number' ? size : layout.size;
+  const grain = `ni-critter-grain${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <ArtSvg
       width={layout.w + pad * 2}
@@ -267,6 +348,7 @@ export function Pebbling({
       size={size ?? layout.size}
       title={title}
       lighting={lighting}
+      className={className ? `ni-felt-art ${className}` : 'ni-felt-art'}
       rootProps={{
         'data-pebbling': species,
         'data-number': shown ?? undefined,
@@ -276,7 +358,12 @@ export function Pebbling({
       }}
       {...rest}
     >
-      {layout.body}
+      <defs>
+        <FeltGrainDefs id={grain} size={120} />
+      </defs>
+      <CritterDrawing.Provider value={{ pxPerUnit: drawn / (layout.w + pad * 2), grain }}>
+        {layout.body}
+      </CritterDrawing.Provider>
     </ArtSvg>
   );
 }

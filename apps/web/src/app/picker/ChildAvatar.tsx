@@ -1,7 +1,8 @@
 // A warm placeholder avatar until the CH1 avatar renderer lands: a round, smiling face in the
-// child's skin tone (AvatarSpec.skinTone, 05 §9: 12 tones), ringed in a per-child accent colour,
-// with the first letter of the name large on a badge. Children are told apart by the letter and
-// the name under the card, not by colour alone (06 §7).
+// child's skin tone (AvatarSpec.skinTone, 05 §9: 12 tones) and hair colour, ringed in a per-child
+// accent colour, with the first letter of the name large on a badge. Children are told apart by the
+// letter and the name under the card, not by colour alone (06 §7). Felt & Stitch (slice 6): felt
+// pieces with stitched seams, bead eyes, no ink outline, no ground shadow, a small felt lift.
 
 import type { AvatarSpec } from '@number-island/shared';
 
@@ -59,12 +60,43 @@ export function initialOf(name: string): string {
   return first.toLocaleUpperCase();
 }
 
+/** A hex colour mixed toward another by t (0…1): a felt piece's thread or shade. */
+function mix(a: string, b: string, t: number): string {
+  const ch = (h: string, i: number) => Number.parseInt(h.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return `#${[0, 1, 2]
+    .map((i) =>
+      Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+/** Felt: cream thread, ink letter, bead eyes, felt cheeks and mouth (Felt & Stitch, slice 6). */
+const FELT = {
+  cream: '#fbf6ea',
+  inner: '#f6eedb',
+  ink: '#3a2d29',
+  bead: '#2b2220',
+  blush: '#f0ac98',
+  mouth: '#9c3f2e',
+  tongue: '#e27d6c',
+} as const;
+
+/** The felt lift, in the avatar's 200-unit design square (about 1 px at 64 px). */
+const LIFT = 'drop-shadow(0 3px 2.5px rgb(74 42 18 / 0.3))';
+
+/** A circle as a path (so a running stitch can follow it). */
+const ring = (r: number, cx = 100, cy = 96) =>
+  `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
 export function ChildAvatar({
   name,
   avatar,
   index,
   className,
   letter = true,
+  plain = false,
 }: {
   name: string;
   avatar: Pick<AvatarSpec, 'skinTone' | 'hairColor'>;
@@ -72,40 +104,101 @@ export function ChildAvatar({
   className?: string;
   /** Draw the letter badge (default). Off where the avatar is too small to read it. */
   letter?: boolean;
+  /**
+   * Under 16 px a face is noise: draw a plain felt disc in the child's colour with a cream centre
+   * carrying the child's letter, as large as the centre allows (two children are told apart by the
+   * letter, never by colour alone; ink on cream is 11.45:1).
+   */
+  plain?: boolean;
 }) {
   const skin = SKIN[avatar.skinTone] ?? (SKIN.s06 as { fill: string; shade: string });
   const accent = accentFor(index);
+  const hair = HAIR[avatar.hairColor] ?? (HAIR.brown as string);
+  const initial = initialOf(name) || '?';
+  if (plain) {
+    return (
+      <svg viewBox="0 0 200 200" className={className} aria-hidden="true" focusable="false">
+        <circle cx={100} cy={100} r={98} fill={accent.ring} />
+        <circle cx={100} cy={100} r={80} fill={FELT.inner} />
+        <text
+          x={100}
+          y={104}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily="'Baloo 2', ui-rounded, system-ui, sans-serif"
+          fontWeight={800}
+          fontSize={136}
+          fill={FELT.ink}
+          data-part="letter"
+        >
+          {initial}
+        </text>
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 200 200" className={className} aria-hidden="true" focusable="false">
-      {/* accent ring and a soft contact shadow */}
-      <ellipse cx={100} cy={188} rx={62} ry={9} fill="rgb(38 70 83 / 0.14)" />
-      <circle cx={100} cy={96} r={90} fill={accent.ring} stroke={accent.deep} strokeWidth={5} />
-      <circle cx={100} cy={96} r={74} fill="#fffaf0" />
-      {/* face */}
-      <circle cx={100} cy={100} r={62} fill={skin.fill} stroke={skin.shade} strokeWidth={4} />
-      <path
-        d="M58 80c8-28 30-40 52-38 22 2 36 18 36 34-14-10-30-14-44-12-14 1-28 6-44 16Z"
-        fill={HAIR[avatar.hairColor] ?? HAIR.brown}
-      />
-      <ellipse cx={80} cy={100} rx={9} ry={10} fill="#fff" />
-      <ellipse cx={120} cy={100} rx={9} ry={10} fill="#fff" />
-      <circle cx={81} cy={102} r={5.5} fill="#1f2a30" />
-      <circle cx={121} cy={102} r={5.5} fill="#1f2a30" />
-      <circle cx={83} cy={99} r={1.8} fill="#fff" />
-      <circle cx={123} cy={99} r={1.8} fill="#fff" />
-      <circle cx={70} cy={120} r={8} fill="#f08a76" opacity={0.45} />
-      <circle cx={130} cy={120} r={8} fill="#f08a76" opacity={0.45} />
-      <path
-        d="M84 122c9 10 23 10 32 0-2 12-9 18-16 18s-14-6-16-18Z"
-        fill="#b9503a"
-        stroke="#7a2f20"
-        strokeWidth={3}
-        strokeLinejoin="round"
-      />
-      {/* the letter badge */}
+      <g style={{ filter: LIFT }}>
+        {/* The child's colour: a felt disc with a cream running stitch, then a cream felt inner. */}
+        <circle cx={100} cy={96} r={90} fill={accent.ring} />
+        <path
+          d={ring(82)}
+          fill="none"
+          stroke={FELT.cream}
+          strokeWidth={3.5}
+          strokeDasharray="10 7"
+          strokeLinecap="round"
+        />
+        <circle cx={100} cy={96} r={74} fill={FELT.inner} />
+        {/* The face: one plain felt piece in the chosen skin, its edge the skin's own shade. No
+            stitch ever runs on the skin (on a face a seam reads as a scar). */}
+        <circle
+          cx={100}
+          cy={100}
+          r={62}
+          fill={skin.fill}
+          stroke={skin.shade}
+          strokeWidth={3}
+          data-part="skin"
+        />
+        {/* Hair: a felt piece in the chosen colour; its stitched parting stays inside the hair. */}
+        <path
+          d="M56 84c6-32 30-46 54-44 24 2 40 20 38 40-14-12-30-16-46-14-16 1-30 7-46 18Z"
+          fill={hair}
+          stroke={mix(hair, FELT.ink, 0.35)}
+          strokeWidth={2}
+          strokeLinejoin="round"
+          data-part="hair"
+        />
+        <path
+          d="M90 47c6 3 10 8 12 14"
+          fill="none"
+          stroke={mix(hair, FELT.cream, 0.5)}
+          strokeWidth={2.5}
+          strokeDasharray="5 4"
+          strokeLinecap="round"
+          data-part="parting"
+        />
+        {/* Big button-bead eyes (the old eyes' size) with a catch dot each, round felt cheeks and
+            the old open smile as one felt mouth piece with a tongue. */}
+        <circle cx={80} cy={101} r={10} fill={FELT.bead} data-part="eye" />
+        <circle cx={120} cy={101} r={10} fill={FELT.bead} data-part="eye" />
+        <circle cx={76.5} cy={97.5} r={3.2} fill={FELT.cream} />
+        <circle cx={116.5} cy={97.5} r={3.2} fill={FELT.cream} />
+        <circle cx={68} cy={121} r={9} fill={FELT.blush} />
+        <circle cx={132} cy={121} r={9} fill={FELT.blush} />
+        <path
+          d="M83 120c10 11 24 11 34 0-2 13-9 20-17 20s-15-7-17-20Z"
+          fill={FELT.mouth}
+          data-part="mouth"
+        />
+        <path d="M91 133c5-4 13-4 18 0-3 4-6 6-9 6s-6-2-9-6Z" fill={FELT.tongue} />
+      </g>
+      {/* The letter badge: a cream felt disc in a ring of the child's colour. */}
       {letter ? (
-        <>
-          <circle cx={158} cy={154} r={34} fill="#fffaf0" stroke={accent.deep} strokeWidth={5} />
+        <g style={{ filter: LIFT }} data-part="badge">
+          <circle cx={158} cy={154} r={36} fill={accent.ring} />
+          <circle cx={158} cy={154} r={29} fill={FELT.inner} />
           <text
             x={158}
             y={155}
@@ -113,12 +206,13 @@ export function ChildAvatar({
             dominantBaseline="central"
             fontFamily="'Baloo 2', ui-rounded, system-ui, sans-serif"
             fontWeight={800}
-            fontSize={44}
-            fill="#264653"
+            fontSize={42}
+            fill={FELT.ink}
+            data-part="letter"
           >
-            {initialOf(name) || '?'}
+            {initial}
           </text>
-        </>
+        </g>
       ) : null}
     </svg>
   );

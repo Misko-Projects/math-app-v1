@@ -1,5 +1,5 @@
-import type { PaletteColor } from '../../tokens/tokens';
-import { OUTLINE_OF, paint } from '../core/paint';
+import { COIN_KIND_OF, CoinBody } from '../../widgets/kit/CoinArt';
+import { paint } from '../core/paint';
 import { Shine } from './parts';
 import {
   COIN_LOOK,
@@ -142,87 +142,10 @@ export function ClockFace({ hour, r = 50 }: { hour: number; r?: number }) {
  */
 export function Coin({ value, showValue = false }: { value: CoinValue; showValue?: boolean }) {
   const look = COIN_LOOK[value];
-  const { r, face } = look;
-  const edge: PaletteColor = OUTLINE_OF[face];
-  const ridgeCount = Math.round(r * 1.1);
-  const ridges =
-    look.rim === 'reeded'
-      ? Array.from({ length: ridgeCount }, (_, i) => {
-          const deg = (i / ridgeCount) * 360;
-          const [x0, y0] = polar(r - 1.5, deg);
-          const [x1, y1] = polar(r - 6.5, deg);
-          return `M${x0} ${y0}L${x1} ${y1}`;
-        }).join('')
-      : null;
+  // The app's one coin look (felt slice 6): the money widgets' felt coin, its disc lifted a little.
   return (
-    <g data-part="coin" data-value={value} data-rim={look.rim}>
-      <ellipse cx={2} cy={r + 4} rx={r * 0.9} ry={5} fill={paint('ink')} opacity={0.16} />
-      <circle r={r} fill={paint(face)} stroke={paint(edge)} strokeWidth={3} />
-      {ridges ? (
-        <path d={ridges} stroke={paint('ink-soft')} strokeWidth={1.8} strokeLinecap="round" />
-      ) : (
-        <circle r={r - 5} fill="none" stroke={paint('ink-soft')} strokeWidth={2.5} />
-      )}
-      <circle r={r - 9} fill="none" stroke={paint(edge)} strokeWidth={1.8} opacity={0.7} />
-      {showValue ? (
-        <text
-          y={r * 0.3}
-          textAnchor="middle"
-          fontSize={value >= 10 ? r * 0.82 : r * 0.92}
-          fontWeight={800}
-          fill={paint('ink')}
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          {value}
-        </text>
-      ) : (
-        <CoinEmblem value={value} r={r} edge={edge} />
-      )}
-      <Shine x={0} y={0} rx={r} opacity={0.5} />
+    <g data-part="coin" data-value={value} data-rim={look.rim} className="ni-coin-art">
+      <CoinBody kind={COIN_KIND_OF[value]} detailed value={showValue ? value : undefined} />
     </g>
   );
-}
-
-/** A small picture on the coin face (no words): a shell, a star, a wave or a sun. */
-function CoinEmblem({ value, r, edge }: { value: CoinValue; r: number; edge: PaletteColor }) {
-  const k = r / 34;
-  const stroke = {
-    fill: 'none',
-    stroke: paint(edge),
-    strokeWidth: 2.5,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-  };
-  switch (value) {
-    case 1:
-      return (
-        <path
-          d={`M${-10 * k} ${6 * k}Q0 ${-16 * k} ${10 * k} ${6 * k}Z M0 ${6 * k}V${-6 * k}M${-5 * k} ${5 * k}L${-2 * k} ${-4 * k}M${5 * k} ${5 * k}L${2 * k} ${-4 * k}`}
-          {...stroke}
-        />
-      );
-    case 5:
-      return (
-        <path
-          d={`M${-12 * k} ${2 * k}Q${-6 * k} ${-6 * k} 0 ${2 * k}T${12 * k} ${2 * k}`}
-          {...stroke}
-        />
-      );
-    case 10:
-      return (
-        <path
-          d={`M0 ${-11 * k}L${3 * k} ${-3 * k}L${11 * k} ${-3 * k}L${4.5 * k} ${2 * k}L${7 * k} ${10 * k}L0 ${5 * k}L${-7 * k} ${10 * k}L${-4.5 * k} ${2 * k}L${-11 * k} ${-3 * k}L${-3 * k} ${-3 * k}Z`}
-          {...stroke}
-        />
-      );
-    default:
-      return (
-        <g {...stroke}>
-          <circle r={7 * k} />
-          <path
-            d={`M0 ${-12 * k}V${-15 * k}M0 ${12 * k}V${15 * k}M${-12 * k} 0H${-15 * k}M${12 * k} 0H${15 * k}`}
-          />
-        </g>
-      );
-  }
 }

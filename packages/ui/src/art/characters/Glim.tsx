@@ -1,7 +1,8 @@
 import type { ArtProps } from '../core/ArtSvg';
 import { ArtSvg } from '../core/ArtSvg';
 import { paint } from '../core/paint';
-import { Blink, fillOf, Loop, Pivot, Tube } from './parts';
+import { Loop, Pivot } from './parts';
+import { Blink, fillOf, Tube } from './partsLegacy';
 
 /**
  * Glim (07 §7, 06 §6): the small lantern-robot who voices every AI-originated line. Clearly a
