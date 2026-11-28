@@ -3,7 +3,7 @@ import { useId } from 'react';
 import type { Lighting } from '../../tokens/tokens';
 import { type ArtProps, ArtSvg } from '../core/ArtSvg';
 import { FeltGrainDefs } from '../core/felt';
-import { filled, paint } from '../core/paint';
+import { paint } from '../core/paint';
 import type { ItemArt } from '../core/types';
 import { type Box, plotBox } from '../island/geometry';
 import { DECOR, type DecorId } from './catalog';
@@ -128,14 +128,13 @@ export function decorTileBox(id: DecorId): { w: number; h: number } {
  * A decor item standing on its own plot (its footprint drawn as a little island tile), for shop
  * and reward cards and the gallery: shows how big the item is and how it sits on the ground.
  */
-export function DecorTile({ id, ground = 'sand', lighting, ...art }: DecorTileProps) {
+export function DecorTile({ id, ground = 'sand', lighting, className, ...art }: DecorTileProps) {
   const def = DECOR[id];
   const w = def.footprint[0] * 100;
   const h = def.footprint[1] * 70;
   const top = tileTop(id);
   const x0 = -w / 2 - TILE_PAD;
-  const fill = ground === 'grass' ? 'leaf-light' : 'sand';
-  const edge = ground === 'grass' ? 'leaf-deep' : 'sand-deep';
+  const grain = `decor-tile-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const tile = `M${-w / 2 + 14} ${-h + 3}H${w / 2 - 14}Q${w / 2 - 3} ${-h + 3} ${w / 2 - 3} ${-h + 14}V-14Q${w / 2 - 3} -3 ${w / 2 - 14} -3H${-w / 2 + 14}Q${-w / 2 + 3} -3 ${-w / 2 + 3} -14V${-h + 14}Q${-w / 2 + 3} ${-h + 3} ${-w / 2 + 14} ${-h + 3}Z`;
   return (
     <ArtSvg
@@ -145,17 +144,21 @@ export function DecorTile({ id, ground = 'sand', lighting, ...art }: DecorTilePr
       originY={top}
       lighting={lighting}
       {...art}
+      className={className ? `ni-felt-art ni-decor-art ${className}` : 'ni-felt-art ni-decor-art'}
+      style={{ ...feltUnit(w + 2 * TILE_PAD, art.size), ...art.style }}
       rootProps={{ 'data-decor-tile': id }}
     >
-      <path d={tile} transform={`translate(0 ${LIP})`} {...filled('sand-deep', 2.6)} />
-      <path
-        d={tile}
-        fill={paint(fill)}
-        stroke={paint(edge)}
-        strokeWidth={2.6}
-        strokeLinejoin="round"
-      />
-      <DecorPiece id={id} lighting={lighting} />
+      <defs>
+        <FeltGrainDefs id={grain} size={96} />
+      </defs>
+      {/* The plot as a little felt tile: the land rim under its sand or grass, no outline. */}
+      <path d={tile} transform={`translate(0 ${LIP})`} fill="var(--felt-land-rim)" />
+      <path d={tile} fill={ground === 'grass' ? 'var(--felt-grass)' : paint('sand')} />
+      <DecorGrainProvider id={grain}>
+        <g className="ni-decor-lift">
+          <DecorPiece id={id} lighting={lighting} ground={ground} />
+        </g>
+      </DecorGrainProvider>
     </ArtSvg>
   );
 }

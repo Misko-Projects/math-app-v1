@@ -1,4 +1,4 @@
-import { Stitch } from './felt';
+import { Grain, Stitch } from './felt';
 import { paint } from './paint';
 
 /*
@@ -29,12 +29,15 @@ export function FeltPalm({
   y,
   h,
   seams,
+  grain,
 }: {
   x: number;
   y: number;
   h: number;
   /** The class of the seams' group (for example the decor's standalone-only class); none: no seams. */
   seams?: string;
+  /** The grain pattern id laid on the crown in the seams' group (the appliqué tier). */
+  grain?: string;
 }) {
   const k = h / 56;
   const tx = x + 8 * k;
@@ -63,6 +66,7 @@ export function FeltPalm({
       ))}
       {seams ? (
         <g className={seams}>
+          {grain ? <Grain d={fronds.join('')} id={grain} /> : null}
           <Stitch
             d={`M${f(tx - 4 * k)} ${f(ty - 3 * k)}Q${f(tx - 15 * k)} ${f(ty - 8 * k)} ${f(tx - 24 * k)} ${f(ty + 1 * k)}`}
             color={paint('leaf-deep')}

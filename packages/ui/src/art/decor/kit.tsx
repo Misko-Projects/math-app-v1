@@ -250,13 +250,6 @@ export function Stem({ x, y, h, lean = 0 }: { x: number; y: number; h: number; l
   );
 }
 
-/** The pool of warm light a lit lamp casts on the ground at sunset. */
-export function LightPool({ x = 0, y = G1, rx }: { x?: number; y?: number; rx: number }) {
-  return (
-    <ellipse cx={x} cy={y} rx={rx} ry={rx * 0.3} fill={paint('sunshine-light')} opacity={0.7} />
-  );
-}
-
 const f = (n: number) => Number(n.toFixed(2));
 
 /**

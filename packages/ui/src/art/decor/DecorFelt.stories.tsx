@@ -61,6 +61,7 @@ function Sheet({ ids }: { ids: readonly DecorId[] }) {
           key={id}
           data-cell={id}
           style={{
+            gridColumn: DECOR[id].footprint[0] > 1 ? 'span 2' : undefined,
             margin: 0,
             display: 'flex',
             alignItems: 'flex-end',

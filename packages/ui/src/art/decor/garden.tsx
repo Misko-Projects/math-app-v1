@@ -276,7 +276,7 @@ const birdBath = decor(
           {...filled('sunshine')}
         />
         <path d="M36 -70l5-1-5 3z" fill={paint('sun')} />
-        <circle cx={30} cy={-72} r={2} fill={paint('ink')} />
+        <circle cx={30} cy={-72} r={2} fill={paint('sea-dark')} />
         <path d="M11 -64l-6-3l5 6z" {...filled('sunshine')} />
       </g>
     </g>
@@ -285,6 +285,7 @@ const birdBath = decor(
 );
 
 const ARCH = 'M-34 -26V-72a34 34 0 0 1 68 0V-26';
+const ARCH_BAND = 'M-39.5 -24V-72a39.5 39.5 0 0 1 79 0V-24h-11V-72a28.5 28.5 0 0 0 -57 0V-24z';
 
 const gardenArch = decor([1, 1], -118, -16, 'island', () => {
   const leaves: [number, number][] = [
@@ -300,8 +301,7 @@ const gardenArch = decor([1, 1], -118, -16, 'island', () => {
   ];
   return (
     <g>
-      <path d={ARCH} fill="none" stroke={paint('wood')} strokeWidth={11} strokeLinecap="round" />
-      <Seam d={ARCH} thread="wood-deep" />
+      <FeltPiece d={ARCH_BAND} fill="wood" seam={ARCH} thread="wood-deep" />
       {leaves.map(([x, y], i) => (
         <path
           key={`${x},${y}`}

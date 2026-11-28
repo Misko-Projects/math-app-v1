@@ -1,8 +1,8 @@
 import type { PaletteColor } from '../../tokens/tokens';
 import { FeltPalm } from '../core/feltPalm';
 import { paint } from '../core/paint';
-import { FeltPiece, filled, Seam } from './felt';
-import { type DecorDef, decor, G1, Glow, LightPool, Loop, MIN_LINE } from './kit';
+import { FeltPiece, filled, Seam, useDecorGrain } from './felt';
+import { type DecorDef, decor, G1, Glow, Loop, MIN_LINE } from './kit';
 
 /*
  * Decorations redrawn by hand in felt (slice 7): a few big felt pieces each, the biggest one with
@@ -12,6 +12,12 @@ import { type DecorDef, decor, G1, Glow, LightPool, Loop, MIN_LINE } from './kit
  */
 
 const f = (n: number) => Number(n.toFixed(2));
+
+/** The decor palm: the felt palm with its seams and, in the tray, grain on its crown. */
+function DecorPalm() {
+  const grain = useDecorGrain();
+  return <FeltPalm x={-12.5} y={G1} h={88} seams="ni-decor-fine" grain={grain ?? undefined} />;
+}
 
 /**
  * The palm: the island's one felt palm (core/feltPalm, also the Welcome island's and the beach
@@ -25,7 +31,7 @@ const palmTree = decor(
   () => (
     <g>
       <Loop kind="sway" origin="50% 100%">
-        <FeltPalm x={-12.5} y={G1} h={88} seams="ni-decor-fine" />
+        <DecorPalm />
       </Loop>
     </g>
   ),
@@ -89,7 +95,6 @@ function Lantern({ x, y, lit }: { x: number; y: number; lit: boolean }) {
 
 const lampPost = decor([1, 1], -136, -16, 'island', ({ lit }) => (
   <g>
-    {lit ? <LightPool rx={30} /> : null}
     <path d={`M-12 ${G1 + 2}v-6c0-4 4-7 8-7h8c4 0 8 3 8 7v6z`} {...filled('sea-dark')} />
     <FeltPiece d="M-5 -28V-92Q-5 -96 0 -96Q5 -96 5 -92V-28Z" fill="sea-dark" seam="M0 -32V-90" />
 

@@ -1,7 +1,7 @@
 import type { PaletteColor } from '../../tokens/tokens';
 import { paint } from '../core/paint';
 import { FeltPiece, filled } from './felt';
-import { bumpyBlob, type DecorDef, decor, Glow, LightPool, Line, MIN_LINE, Twinkle } from './kit';
+import { bumpyBlob, type DecorDef, decor, Glow, Line, MIN_LINE, Twinkle } from './kit';
 
 /*
  * Puzzle Tower star decor (05 §4 W13: star shards buy rare decor): the island's rarest pieces, in
@@ -196,7 +196,6 @@ const MOON = 'M21.5 -100.99A15 15 0 1 0 21.5 -75.01A13.5 13.5 0 0 1 21.5 -100.99
 
 const moonLamp = decor([1, 1], -130, -16, 'stars', ({ lit }) => (
   <g>
-    {lit ? <LightPool x={2} rx={34} /> : null}
     <path d="M-19 -24v-6c0-3 3-6 7-6h8c4 0 7 3 7 6v6z" fill={paint('sea-dark')} />
     <rect x={-11.5} y={-106} width={7} height={72} rx={3.5} fill={paint('sea-dark')} />
     <path

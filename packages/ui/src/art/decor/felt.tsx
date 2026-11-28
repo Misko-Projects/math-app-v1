@@ -99,6 +99,11 @@ export function filled(fill: PaletteColor, _width?: number) {
 /** Where a decoration is drawn: the grain id of its picture (null on the map: no grain there). */
 const DecorGrain = createContext<string | null>(null);
 
+/** The grain id of the standalone picture a piece is drawn in (null on the map). */
+export function useDecorGrain(): string | null {
+  return useContext(DecorGrain);
+}
+
 export function DecorGrainProvider({ id, children }: { id: string; children: ReactNode }) {
   return <DecorGrain.Provider value={id}>{children}</DecorGrain.Provider>;
 }
