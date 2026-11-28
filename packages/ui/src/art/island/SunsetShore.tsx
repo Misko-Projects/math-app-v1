@@ -3,14 +3,16 @@ import { FeltGrainDefs, Stitch } from '../core/felt';
 import { FeltPalm } from '../core/feltPalm';
 import { paint } from '../core/paint';
 import { Sea } from './Sea';
-import { Sky } from './Sky';
+import { cloudBankPath } from './Sky';
 
 /*
- * The wind-down sunset (felt slice 8): the island's own felt sky and sea in their sunset colours
- * (theme.css, `.ni-felt-scene[data-lighting="sunset"]`), a big felt sun (left of the recap cards, always on screen) setting behind the sea's
- * edge, and the far island with the felt palm on the horizon: the same pieces as the home and the
- * Welcome, so the day ends in the same world. No outlines, gradients or silhouettes. The sun sinks
- * once (its entrance; reduced motion shows it at rest) and nothing else moves.
+ * The wind-down sunset (felt slice 8): the end of the day in the island's own felt pieces, at
+ * dusk. A dim violet felt sky above a warm apricot band at the horizon (two flat felt bands with
+ * a sewn seam, no gradient), three small plain felt stars high up, a big felt sun half set
+ * behind a plum-navy felt sea (clearly darker than the day's: 3.66:1 against it), and the far
+ * island with its palm in dusk tones. No outlines or silhouettes. The sun sinks once (its
+ * entrance; reduced motion shows it at rest) and nothing else moves. The recap cards and the
+ * controls carry their own fills, so their contrast does not change.
  */
 
 const W = 1600;
@@ -49,10 +51,20 @@ function SettingSun({ cx }: { cx: number }) {
   );
 }
 
+/** The dusk colours of the far island and its palm (the felt palm reads them from the palette). */
+const DUSK_ISLAND = {
+  '--color-sand': '#8b7a86',
+  '--felt-grass': '#5b6a6a',
+  '--color-leaf-deep': '#3f4c4f',
+  '--color-leaf-light': '#6c7a74',
+  '--color-wood': '#6f5e5e',
+  '--color-wood-deep': '#554548',
+} as Record<string, string>;
+
 /** The far island on the horizon, right of the sun: a felt mound, its grass and one palm. */
 function FarIsland() {
   return (
-    <g data-part="far-island">
+    <g data-part="far-island" style={DUSK_ISLAND}>
       <path
         d="M1060 606C1110 552 1230 530 1330 538C1390 544 1430 570 1446 606Z"
         fill={paint('sand')}
@@ -63,6 +75,51 @@ function FarIsland() {
       />
       <Stitch d="M1120 590C1160 566 1236 556 1316 562" color="var(--felt-thread)" />
       <FeltPalm x={1236} y={556} h={96} />
+    </g>
+  );
+}
+
+/** Five-point star path centred on (x, y), outer radius r. */
+function starPath(x: number, y: number, r: number): string {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const k = i % 2 === 0 ? r : r * 0.45;
+    return `${(x + Math.cos(a) * k).toFixed(1)} ${(y + Math.sin(a) * k).toFixed(1)}`;
+  });
+  return `M${pts.join('L')}Z`;
+}
+
+const DUSK_SKY = '#7a729e';
+const DUSK_GLOW = '#e7a98a';
+const DUSK_BANK = '#d99a86';
+const DUSK_THREAD = '#a7a6c8';
+const STAR = '#f3e6cc';
+const GLOW_TOP = 360;
+
+/**
+ * The dusk sky: the dim band above, the warm band at the horizon (its top edge sewn), a low felt
+ * cloud bank on the horizon, and three stars high in the part of the sky on screen, clear of the
+ * recap cards (which sit in the middle).
+ */
+function DuskSky({ shown }: { shown: number }) {
+  const w = Math.min(W, shown);
+  const x0 = (W - w) / 2;
+  const stars = [
+    { x: x0 + w * 0.07, y: 70, r: 11 },
+    { x: x0 + w * 0.22, y: 128, r: 8 },
+    { x: x0 + w * 0.9, y: 92, r: 10 },
+  ];
+  const glow = `M${-W} ${GLOW_TOP}Q${W * 0.25} ${GLOW_TOP - 24} ${W / 2} ${GLOW_TOP}T${W * 2} ${GLOW_TOP}V${HORIZON + 10}H${-W}Z`;
+  const seam = `M${-W} ${GLOW_TOP + 10}Q${W * 0.25} ${GLOW_TOP - 14} ${W / 2} ${GLOW_TOP + 10}T${W * 2} ${GLOW_TOP + 10}`;
+  return (
+    <g data-layer="sky">
+      <rect x={-W} y={-H} width={W * 3} height={H + GLOW_TOP + 20} fill={DUSK_SKY} />
+      <path data-part="glow" d={glow} fill={DUSK_GLOW} />
+      <Stitch d={seam} color={DUSK_SKY} />
+      {stars.map((st) => (
+        <path key={st.x} data-part="star" d={starPath(st.x, st.y, st.r)} fill={STAR} />
+      ))}
+      <path data-part="cloud-bank" d={cloudBankPath(W, HORIZON)} fill={DUSK_BANK} />
     </g>
   );
 }
@@ -102,19 +159,16 @@ export function SunsetShore({ className, title }: { className?: string; title: s
       aria-label={title}
       data-lighting="sunset"
       data-scene="sunset"
-      style={{ ['--felt-u' as string]: u > 0 ? u.toFixed(3) : 1 }}
+      style={{
+        ['--felt-u' as string]: u > 0 ? u.toFixed(3) : 1,
+        ['--felt-sea' as string]: '#4e5683',
+        ['--felt-thread' as string]: DUSK_THREAD,
+      }}
     >
       <defs>
         <FeltGrainDefs id={grain} />
       </defs>
-      {/* The sky's own sun is parked out of sight: the setting sun is drawn below it. */}
-      <Sky
-        width={W}
-        horizon={HORIZON}
-        lighting="sunset"
-        still
-        sun={{ cx: -4000, cy: -4000, r: 1 }}
-      />
+      <DuskSky shown={shown} />
       <SettingSun cx={sunsetSunX(shown)} />
       <Sea width={W} top={HORIZON} height={H - HORIZON} maskCalm={false} still grain={grain} />
       <FarIsland />

@@ -26,7 +26,7 @@ export function TapToStart({ onStart }: { onStart: () => void }) {
           />
         </svg>
         <span className="motion-loop animate-hand pointer-events-none absolute -right-[8%] -bottom-[10%] size-[42%]">
-          <icons.HandPointerIcon />
+          <icons.HandPointerIcon look="felt" />
         </span>
       </span>
       <span

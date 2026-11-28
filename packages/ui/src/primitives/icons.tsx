@@ -201,6 +201,12 @@ export interface HandPointerIconProps extends IconProps {
    * `left` / `right` at something beside it.
    */
   direction?: 'down' | 'up' | 'left' | 'right';
+  /**
+   * `ink` (default): white with the ink outline (the demo hand over widgets). `felt`: a cream felt
+   * hand with a thin wood-deep edge, 2.3:1 on the gold start button and far more on the navy scrim
+   * (Tap to start, felt slice 8).
+   */
+  look?: 'ink' | 'felt';
 }
 
 const HAND_TRANSFORM = {
@@ -210,17 +216,23 @@ const HAND_TRANSFORM = {
   right: 'rotate(90 24 24)',
 } as const;
 
-export function HandPointerIcon({ direction = 'down', ...props }: HandPointerIconProps) {
+export function HandPointerIcon({
+  direction = 'down',
+  look = 'ink',
+  ...props
+}: HandPointerIconProps) {
+  const felt = look === 'felt';
+  const edge = felt ? 'var(--color-wood-deep)' : INK;
   return (
-    <Svg data-direction={direction} {...props}>
+    <Svg data-direction={direction} data-look={look} {...props}>
       <g transform={HAND_TRANSFORM[direction]}>
         <path
           d="M20 6.5a3.5 3.5 0 0 1 3.5 3.5v12.2l1-.2a3.3 3.3 0 0 1 3.9 2.3l.3-.1a3.3 3.3 0 0 1 4 2.4 3.3 3.3 0 0 1 4.3 3.2v5.5c0 5.7-4.6 10.2-10.3 10.2h-1.8c-3.2 0-6.2-1.5-8.1-4.1l-6.4-8.6a3.3 3.3 0 0 1 4.9-4.4l1.2 1.2V10A3.5 3.5 0 0 1 20 6.5Z"
-          fill="#fff"
-          stroke={INK}
-          strokeWidth="3"
+          fill={felt ? 'var(--color-paper)' : '#fff'}
+          stroke={edge}
+          strokeWidth={felt ? 1.5 : 3}
         />
-        <path d="M28.4 24.3v5M33.2 26.6v4" stroke={INK} strokeWidth="2.5" />
+        <path d="M28.4 24.3v5M33.2 26.6v4" stroke={edge} strokeWidth={felt ? 1.5 : 2.5} />
       </g>
     </Svg>
   );
