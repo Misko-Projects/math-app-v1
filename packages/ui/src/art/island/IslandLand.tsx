@@ -13,6 +13,7 @@ import {
   type TerrainKind,
 } from './geometry';
 import { type Blocked, PlotDetail } from './plotDetail';
+import type { StoneExtent } from './RoadStone';
 
 export interface IslandLandProps {
   /** The land plots (the union of the unlocked rings). */
@@ -26,10 +27,11 @@ export interface IslandLandProps {
   /** The scene's grain pattern id (core/felt), if the land is grained. */
   grain?: string;
   /**
-   * The road's trail (smoothPath) and its drawn width, in island units: the grass's stitch keeps a
-   * clear margin from it (nothing dashed beside the road's stones).
+   * The road's trail (smoothPath, empty for none), its drawn width and the boxes of its stones and
+   * signposts, in island units: the grass's stitch keeps a clear margin from all of them (nothing
+   * dashed beside the road's stones).
    */
-  road?: { d: string; width: number };
+  road?: { d: string; width: number; boxes: readonly StoneExtent[] };
 }
 
 /** The clear margin between the grass's stitch and the road's edge (island units). */
@@ -134,14 +136,27 @@ export function IslandLand({
           {road ? (
             <mask id={maskId} maskUnits="userSpaceOnUse" x={-4000} y={-4000} width={8000} height={8000}>
               <rect x={-4000} y={-4000} width={8000} height={8000} fill="white" />
-              <path
-                d={road.d}
-                fill="none"
-                stroke="black"
-                strokeWidth={road.width + 2 * STITCH_ROAD_MARGIN}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              {road.d ? (
+                <path
+                  d={road.d}
+                  fill="none"
+                  stroke="black"
+                  strokeWidth={road.width + 2 * STITCH_ROAD_MARGIN}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ) : null}
+              {road.boxes.map((b) => (
+                <rect
+                  key={`${b.left.toFixed(1)},${b.top.toFixed(1)}`}
+                  x={b.left - STITCH_ROAD_MARGIN}
+                  y={b.top - STITCH_ROAD_MARGIN}
+                  width={b.right - b.left + 2 * STITCH_ROAD_MARGIN}
+                  height={b.bottom - b.top + 2 * STITCH_ROAD_MARGIN}
+                  rx={STITCH_ROAD_MARGIN}
+                  fill="black"
+                />
+              ))}
             </mask>
           ) : null}
           <Stitch

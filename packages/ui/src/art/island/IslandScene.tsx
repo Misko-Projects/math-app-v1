@@ -129,11 +129,16 @@ export function IslandScene({
     [island.road, roadLength, counting, onLand, land],
   );
   const blocked = useMemo(() => roadFootprint(plan), [plan]);
+  // The road's strip and every stone and signpost on it: the grass's stitch keeps clear of them.
   const road = useMemo(
-    () =>
-      plan.trail.length > 1 && roadLength > 1
-        ? { d: smoothPath(plan.trail), width: roadWidth(plan.scale) }
-        : undefined,
+    () => ({
+      d: plan.trail.length > 1 && roadLength > 1 ? smoothPath(plan.trail) : '',
+      width: roadWidth(plan.scale),
+      boxes: [
+        ...plan.numbered.map((s) => s.box),
+        ...plan.signs.flatMap((s) => [s.box, s.post]),
+      ],
+    }),
     [plan, roadLength],
   );
   const cam = clampCamera(camera);
