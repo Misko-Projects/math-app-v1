@@ -13,6 +13,8 @@ export interface SkyProps {
   grain?: string;
   /** Where the sun is (the Welcome island's larger sun); default: the home's. */
   sun?: { cx: number; cy: number; r: number };
+  /** Clouds that stay put (the Welcome island: a still scene keeps the picker's raster low). */
+  still?: boolean;
 }
 
 interface CloudSpec {
@@ -62,7 +64,7 @@ function bankStitchPath(width: number, horizon: number): string {
  * horizon with a running stitch along its scallops. No outlines. At sunset the theme warms the
  * felt colours, and the sun is larger.
  */
-export function Sky({ width, horizon, lighting, grain, sun: at }: SkyProps) {
+export function Sky({ width, horizon, lighting, grain, sun: at, still = false }: SkyProps) {
   const sunset = lighting === 'sunset';
   const sky = `M${-SCENE_BLEED} ${-SCENE_BLEED}H${width + SCENE_BLEED}V${horizon}H${-SCENE_BLEED}Z`;
   // The sun (with its halo, 1.42 r) stays wholly in the sky above the cloud bank at every
@@ -86,7 +88,7 @@ export function Sky({ width, horizon, lighting, grain, sun: at }: SkyProps) {
       {CLOUDS.map((c) => (
         <g
           key={`${c.x}-${c.y}`}
-          className={`motion-loop art-loop ${c.slow ? 'art-drift-back' : 'art-drift'}`}
+          className={still ? undefined : `motion-loop art-loop ${c.slow ? 'art-drift-back' : 'art-drift'}`}
         >
           <Cloud x={c.x * width} y={c.y * horizon} s={c.s} />
         </g>

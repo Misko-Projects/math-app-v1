@@ -20,7 +20,7 @@ import { Sky } from './Sky';
  * in front of it sit where they always did. The island is a long low strip along the bottom: the
  * hut stands at its left end and the palm at its right, where they show beside the cards of all
  * three screens at 960 × 600 and 1280 × 800, and the shore sprites sit on the sand below the cards.
- * The sea stands still here (no drifting waves or glints: the picker's raster, slice 7); the palm's
+ * The sea and clouds stand still here (no drift or glints: the picker's raster, slice 7); the palm's
  * sway and the boat's bob are `motion-loop`, so reduced motion stops them.
  */
 
@@ -215,7 +215,7 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
       <defs>
         <FeltGrainDefs id={grain} />
       </defs>
-      <Sky width={W} horizon={HORIZON} lighting="day" sun={{ cx: 1380, cy: 150, r: 52 }} />
+      <Sky width={W} horizon={HORIZON} lighting="day" still sun={{ cx: 1380, cy: 150, r: 52 }} />
       <SunRays cx={1380} cy={150} r={52} />
       <Sea
         width={W}
