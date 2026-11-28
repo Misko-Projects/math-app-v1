@@ -106,7 +106,6 @@ function Critter({
         <Loop token={floats ? 'bob-slow' : 'bob'} on={pose !== 'cheer'} delay={delay * 2}>
           <g
             className="ni-critter-edge"
-            aria-hidden="true"
             style={{ '--ce': CRITTER_EDGE_PX[tier] / unit } as CSSProperties}
           >
             {body(true)}
@@ -123,7 +122,9 @@ function FeltWhole({ children }: { children: ReactNode }) {
   const { grain } = useContext(CritterDrawing);
   return (
     <g className="ni-critter-lift">
-      <CritterFelt.Provider value={{ edge: false, tier: 'lg', grain }}>{children}</CritterFelt.Provider>
+      <CritterFelt.Provider value={{ edge: false, tier: 'lg', grain }}>
+        {children}
+      </CritterFelt.Provider>
     </g>
   );
 }
@@ -172,7 +173,8 @@ function tensFamily(
     const friend = ones > 0 ? (last - 1) * step + CRITTER_W - 18 + CRITTER_W * FRIEND_SCALE : 0;
     return Math.max(row + CRITTER_W, friend);
   };
-  const frameK = widthAt(TURTLE_STEP) / widthAt(OLD_TURTLE_STEP);
+  // The drawing's width includes its padding (Pebbling's `pad`, 6 a side).
+  const frameK = (widthAt(TURTLE_STEP) + 12) / (widthAt(OLD_TURTLE_STEP) + 12);
   // Teens: the Ten Turtle wears its own colours, so the friend with the ones stands out.
   const turtlePalette: PebblingPalette = ones === 0 ? palette : palette === 'leaf' ? 'sea' : 'leaf';
   const items: ReactNode[] = [];

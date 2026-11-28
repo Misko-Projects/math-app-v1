@@ -170,9 +170,7 @@ function Crab({ c, pose, slot, delay, variant }: BodyProps) {
       <path d={shell} {...fillOf(c.body)} />
       <Grain d={shell} />
       {/* The seam runs round the shell's lower half, clear of the ten-frame's bed. */}
-      {round ? null : (
-        <Seam d="M42 132C54 150 80 158 110 158C140 158 166 150 178 132" />
-      )}
+      {round ? null : <Seam d="M42 132C54 150 80 158 110 158C140 158 166 150 178 132" />}
       <Slot x={110} y={round ? 96 : 104}>
         {slot}
       </Slot>
@@ -215,10 +213,7 @@ function HermitCrab({ c, pose, slot, delay }: BodyProps) {
         strokeLinecap="round"
         opacity={0.6}
       />
-      <path
-        d={HERMIT_SHELL}
-        {...fillOf(c.body)}
-      />
+      <path d={HERMIT_SHELL} {...fillOf(c.body)} />
       <Grain d={HERMIT_SHELL} />
       <Seam d="M100 74C122 66 150 64 170 72" />
       <Shine x={134} y={112} rx={70} ry={52} />
@@ -293,11 +288,12 @@ function Turtle({ c, pose, slot, delay, tenMark }: BodyProps) {
   // planted, so the turtle still stands on the ground.
   const front = limb(pose, 'r', -150, delay);
   const back: LimbPose = { angle: 0 };
-  // A Ten Turtle rides in a row: no tail, a narrower rim and its head tucked in, so it never
-  // touches the turtle in front of it (owner, slice 6: every one apart, every one the same).
-  const hx = tenMark ? 176 : 186;
-  const hy = tenMark ? 96 : 98;
-  const hr = tenMark ? 24 : 26;
+  // A Ten Turtle rides in a row: no tail, a narrower rim and a smaller head, so it never touches
+  // the turtle in front of it (owner, slice 6: every one apart, every one the same). The head stays
+  // clear of the ten-frame's top-right pebble even with the family's larger frame.
+  const hx = tenMark ? 184 : 186;
+  const hy = tenMark ? 92 : 98;
+  const hr = tenMark ? 22 : 26;
   const dome = 'M26 146C26 82 62 44 104 44C146 44 182 82 182 146Z';
   const rim = tenMark
     ? 'M26 146H182Q182 158 170 158H38Q26 158 26 146Z'
@@ -339,7 +335,7 @@ function Turtle({ c, pose, slot, delay, tenMark }: BodyProps) {
       {/* Raised, the near front leg lifts from the front of the rim, under the neck, out in front
           of the shell: never across the pebble frame. */}
       <Pivot
-        x={pose === 'idle' ? 146 : tenMark ? 162 : 170}
+        x={pose === 'idle' ? 146 : 170}
         y={pose === 'idle' ? 154 : 142}
         angle={pose === 'idle' ? front.angle : front.angle + 30}
         loop={front.loop}
@@ -420,10 +416,7 @@ function Snail({ c, pose, slot, delay }: BodyProps) {
         <Stalk c={c} len={36} delay={delay} />
       </Pivot>
       {/* The foot and head, one soft body. */}
-      <path
-        d={SNAIL_FOOT}
-        {...fillOf(c.accent)}
-      />
+      <path d={SNAIL_FOOT} {...fillOf(c.accent)} />
       <Grain d={SNAIL_FOOT} />
       <Seam d="M24 179C60 175 120 175 150 176" />
       <Shine x={188} y={128} rx={26} ry={28} opacity={0.3} />
@@ -555,7 +548,12 @@ function Seal({ c, pose, slot, delay }: BodyProps) {
       <path d={body} {...fillOf(c.body)} />
       <Grain d={body} />
       <path d="M40 182C76 168 140 166 182 174L180 182Z" {...fillOf(c.belly)} />
-      <Seam d="M58 178C90 172 140 171 172 177" color={OUTLINE(c.belly)} width={2.2} dash="6 4.5" />
+      <Seam
+        d="M58 179.5C90 173.5 140 172.5 172 178.5"
+        color={OUTLINE(c.belly)}
+        width={2.2}
+        dash="6 4.5"
+      />
       <Slot x={96} y={138}>
         {slot}
       </Slot>
@@ -579,7 +577,14 @@ function Seal({ c, pose, slot, delay }: BodyProps) {
         <circle cx={192} cy={94} r={1.6} />
         <circle cx={194} cy={99} r={1.6} />
       </g>
-      <Eyes left={[160, 66]} right={[196, 64]} r={7.5} sclera={false} look={[0.1, 0.25]} delay={delay} />
+      <Eyes
+        left={[160, 66]}
+        right={[196, 64]}
+        r={7.5}
+        sclera={false}
+        look={[0.1, 0.25]}
+        delay={delay}
+      />
       <Cheeks left={[150, 86]} right={[206, 84]} color={c.cheek} rx={5.5} />
       {/* Front flipper. */}
       <Pivot x={164} y={160} angle={F.angle} loop={F.loop}>
@@ -667,10 +672,7 @@ function Seahorse({ c, pose, slot, delay }: BodyProps) {
         />
       </Pivot>
       {/* An upright S: the back, a round belly pushing forward, the neck curving up. */}
-      <path
-        d={SEAHORSE_BODY}
-        {...fillOf(c.body)}
-      />
+      <path d={SEAHORSE_BODY} {...fillOf(c.body)} />
       <Grain d={SEAHORSE_BODY} />
       <Shine x={104} y={124} rx={78} ry={56} />
       {/* Ridges down the back. */}
@@ -689,10 +691,7 @@ function Seahorse({ c, pose, slot, delay }: BodyProps) {
       />
       {/* A horse-like head in one shape, tapering into the tube snout; a little crown on top. */}
       <path d="M118 24L120 8L130 18L137 4L145 20Z" {...fillOf(c.accent, 2.5)} />
-      <path
-        d={SEAHORSE_HEAD}
-        {...fillOf(c.body)}
-      />
+      <path d={SEAHORSE_HEAD} {...fillOf(c.body)} />
       <Grain d={SEAHORSE_HEAD} />
       <Seam d="M112 50C114 36 126 28 140 30" />
       <Shine x={128} y={50} rx={30} ry={28} />
@@ -753,16 +752,18 @@ function Whale({ c, pose, slot, delay }: BodyProps) {
         d="M40 140C22 128 16 104 22 86L4 72C14 64 26 68 30 78C32 66 42 60 52 62L36 88C34 104 40 120 52 130Z"
         {...fillOf(c.body)}
       />
-      <path
-        d={WHALE_BODY}
-        {...fillOf(c.body)}
-      />
+      <path d={WHALE_BODY} {...fillOf(c.body)} />
       <Grain d={WHALE_BODY} />
       <path
         d="M70 184C110 174 172 168 208 150C206 172 184 184 150 184Z"
         {...fillOf(c.belly, 2.5)}
       />
-      <Seam d="M120 180C146 176 172 170 196 160" color={OUTLINE(c.belly)} width={2.2} dash="6 4.5" />
+      <Seam
+        d="M120 180C146 176 172 170 196 160"
+        color={OUTLINE(c.belly)}
+        width={2.2}
+        dash="6 4.5"
+      />
       <Shine x={112} y={118} rx={92} ry={62} />
       <Slot x={104} y={108}>
         {slot}

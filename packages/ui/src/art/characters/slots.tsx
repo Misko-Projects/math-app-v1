@@ -1,6 +1,5 @@
-import type { PaletteColor } from '../../tokens/tokens';
-import { OUTLINE_OF, paint } from '../core/paint';
 import { COIN_KIND_OF, CoinBody } from '../../widgets/kit/CoinArt';
+import { paint } from '../core/paint';
 import { Shine } from './parts';
 import {
   COIN_LOOK,

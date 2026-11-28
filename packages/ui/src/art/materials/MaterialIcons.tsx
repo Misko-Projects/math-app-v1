@@ -5,6 +5,7 @@ import {
   Fine,
   filled,
   Glint,
+  MATERIAL_EDGE_OF,
   MaterialSvg,
   MatGrain,
   MatStitch,
@@ -66,8 +67,10 @@ export function LightIcon(props: ArtProps) {
 
 /** Plank (Ten-Boat Dock): a long felt board, slanted, with its side and two nail heads. */
 export function PlankIcon(props: ArtProps) {
-  const top = 'M8.5 23h47a3.5 3.5 0 0 1 3.5 3.5v11a3.5 3.5 0 0 1-3.5 3.5h-47A3.5 3.5 0 0 1 5 37.5v-11A3.5 3.5 0 0 1 8.5 23z';
-  const whole = 'M8.5 23h47a3.5 3.5 0 0 1 3.5 3.5v15a3.5 3.5 0 0 1-3.5 3.5h-47A3.5 3.5 0 0 1 5 41.5v-15A3.5 3.5 0 0 1 8.5 23z';
+  const top =
+    'M8.5 23h47a3.5 3.5 0 0 1 3.5 3.5v11a3.5 3.5 0 0 1-3.5 3.5h-47A3.5 3.5 0 0 1 5 37.5v-11A3.5 3.5 0 0 1 8.5 23z';
+  const whole =
+    'M8.5 23h47a3.5 3.5 0 0 1 3.5 3.5v15a3.5 3.5 0 0 1-3.5 3.5h-47A3.5 3.5 0 0 1 5 41.5v-15A3.5 3.5 0 0 1 8.5 23z';
   return (
     <MaterialSvg id="plank" {...props}>
       <g transform="rotate(-28 32 33)">
@@ -329,8 +332,8 @@ export function RopeIcon(props: ArtProps) {
       <path
         d={coil}
         fill="none"
-        stroke={paint('wood-deep')}
-        strokeWidth={9.5}
+        stroke={MATERIAL_EDGE_OF['wood-deep']}
+        strokeWidth={9}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

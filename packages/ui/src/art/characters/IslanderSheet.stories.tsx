@@ -27,7 +27,7 @@ const row = (
 ): Row => ({ label, species, palette, number, family });
 
 /** The whole shipped cast: every species and family look, in a palette the game data uses. */
-export const LOOK_ROWS: readonly Row[] = [
+const LOOK_ROWS: readonly Row[] = [
   row('Ten Turtles, 30 (sea)', 'turtle', 'sea', 30, 'tens'),
   row('Ten Turtles, 50 (sun)', 'turtle', 'sun', 50, 'tens'),
   row('Ten Turtles, 80 (sky)', 'turtle', 'sky', 80, 'tens'),
@@ -78,7 +78,15 @@ function Sheet({ rows, scale }: { rows: readonly Row[]; scale: number }) {
             pose="idle"
             size={112 * scale}
           />
-          <figcaption style={{ color: PALETTE.cloud, font: '12px sans-serif', marginTop: 4 }}>
+          <figcaption
+            style={{
+              color: PALETTE.ink,
+              background: PALETTE.paper,
+              font: '12px sans-serif',
+              marginTop: 4,
+              padding: '0 4px',
+            }}
+          >
             {r.label}
           </figcaption>
         </figure>
@@ -98,5 +106,30 @@ export const LookCheck: StoryObj = {
     await expect(canvasElement.querySelectorAll('svg[data-pebbling]').length).toBe(
       LOOK_ROWS.length * 2,
     );
+    // No seam comes within 0.35 of a pitch of a ten-frame's bed (nothing dashed beside the maths).
+    for (const critter of canvasElement.querySelectorAll<SVGGElement>('[data-critter]')) {
+      const bed = critter.querySelector<SVGRectElement>('[data-part="ten-frame"] > rect');
+      if (!bed) continue;
+      const b = bed.getBoundingClientRect();
+      const pitch = (b.width * 22) / 122;
+      const r = b.height * 0.36;
+      for (const seam of critter.querySelectorAll<SVGPathElement>('[data-part="seam"]')) {
+        const m = seam.getScreenCTM();
+        if (!m) continue;
+        const len = seam.getTotalLength();
+        for (let s = 0; s <= len; s += 2) {
+          const p = seam.getPointAtLength(s);
+          const x = m.a * p.x + m.c * p.y + m.e;
+          const y = m.b * p.x + m.d * p.y + m.f;
+          // Distance from the point to the bed's rounded rectangle.
+          const dx = Math.max(Math.abs(x - (b.left + b.width / 2)) - (b.width / 2 - r), 0);
+          const dy = Math.max(Math.abs(y - (b.top + b.height / 2)) - (b.height / 2 - r), 0);
+          const d = Math.hypot(dx, dy) - r;
+          await expect(d, critter.getAttribute('data-critter') ?? '').toBeGreaterThanOrEqual(
+            0.35 * pitch - 0.5,
+          );
+        }
+      }
+    }
   },
 };

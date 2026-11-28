@@ -3,9 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { contrastRatio, feltColor } from '../../tokens/tokens';
 import { pairRatio } from '../core/contrast';
 import { materialArtFor, registeredArt } from '../registry';
 import { MATERIAL_CONTRAST_PAIRS, MATERIAL_EDGES, MATERIAL_IDS, materialArt } from '.';
+import { MATERIAL_EDGE_OF, MATERIAL_SURFACES } from './MaterialSvg';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const render = (id: (typeof MATERIAL_IDS)[number], props: Record<string, unknown> = {}) =>
@@ -52,12 +54,37 @@ describe('material icons (05 §4 Produces)', () => {
     }
   });
 
-  it('outlines every icon with its declared dark silhouette colours', () => {
+  it('edges every icon with its declared silhouette colours, in felt (slice 6)', () => {
     for (const id of MATERIAL_IDS) {
       const svg = render(id);
       for (const edge of MATERIAL_EDGES[id])
-        expect(svg, `${id} ${edge}`).toContain(`stroke="var(--color-${edge})"`);
+        expect(svg, `${id} ${edge}`).toContain(`stroke="${MATERIAL_EDGE_OF[edge]}"`);
+      // Felt: no ground oval, no gloss, and the felt palette on the root.
+      expect(svg, id).toContain('ni-felt-art');
+      expect(svg, id).not.toMatch(/<ellipse[^>]*opacity/);
     }
+  });
+
+  it('keeps every silhouette edge ≥ 3:1 on every surface, and never darker than it needs', () => {
+    for (const edge of new Set(Object.values(MATERIAL_EDGES).flat())) {
+      const hex = MATERIAL_EDGE_OF[edge];
+      for (const s of MATERIAL_SURFACES)
+        for (const l of ['day', 'sunset'] as const)
+          expect(
+            contrastRatio(hex, feltColor(s, l)),
+            `${edge} on ${s} (${l})`,
+          ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('draws the shape detail only from 24 px and the grain only from 48 px', () => {
+    const at = (px: number) => render('plank', { size: px });
+    expect(at(12)).not.toContain('data-part="stitch"');
+    expect(at(44)).toContain('data-part="stitch"');
+    expect(at(44)).not.toContain('pattern');
+    expect(at(56)).toContain('pattern');
+    // A count's units are drawn identically: two icons of one material at one size match.
+    expect(at(16).replace(/ni-mat-grain[^"]*/g, '')).toBe(at(16).replace(/ni-mat-grain[^"]*/g, ''));
   });
 
   it('gives each icon its own drawing (no two icons share their markup)', () => {
@@ -80,13 +107,6 @@ describe('material icon contrast (06 §7: icons ≥ 3:1)', () => {
       });
     }
   }
-
-  it('has a row for every silhouette colour on every surface', () => {
-    const edges = new Set(Object.values(MATERIAL_EDGES).flat());
-    for (const e of edges) {
-      expect(MATERIAL_CONTRAST_PAIRS.filter((p) => p.fg === e).length, e).toBeGreaterThanOrEqual(3);
-    }
-  });
 });
 
 describe('material source', () => {

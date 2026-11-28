@@ -41,7 +41,9 @@ function mix(a: string, b: string, t: number): string {
 
 const holdsOnSurfaces = (hex: string) =>
   MATERIAL_SURFACES.every(
-    (s) => contrastRatio(hex, feltColor(s, 'day')) >= 3 && contrastRatio(hex, feltColor(s, 'sunset')) >= 3,
+    (s) =>
+      contrastRatio(hex, feltColor(s, 'day')) >= 3 &&
+      contrastRatio(hex, feltColor(s, 'sunset')) >= 3,
   );
 
 /**
@@ -200,5 +202,5 @@ export function MatStitch({
 /** Detail drawn from `md` up only (fine marks that are noise under 24 px). */
 export function Fine({ children }: { children: ReactNode }) {
   const { tier } = useMaterialFelt();
-  return tier === 'sm' ? null : <>{children}</>;
+  return tier === 'sm' ? null : children;
 }
