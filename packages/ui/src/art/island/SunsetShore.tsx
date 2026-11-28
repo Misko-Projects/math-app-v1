@@ -92,26 +92,40 @@ const DUSK_THREAD = '#a7a6c8';
 const STAR = '#f3e6cc';
 const GLOW_TOP = 360;
 
+/** The lowest a star may sit: well above the warm band. */
+const STAR_FLOOR = GLOW_TOP - 60;
+
 /**
- * The dusk sky: the dim band above, the warm band at the horizon (its top edge sewn), a low felt
- * cloud bank on the horizon, and three stars high in the part of the sky on screen, clear of the
- * recap cards (which sit in the middle).
+ * Where the three stars sit in the part of the sky on screen (`shown` units wide, `shownH` tall,
+ * the scene anchored at its bottom): a set distance below the visible top, so a wide screen that
+ * crops the sky's top (16:9) does not clip them, and never lower than STAR_FLOOR.
  */
-function DuskSky({ shown }: { shown: number }) {
+export function duskStars(shown: number, shownH: number) {
   const w = Math.min(W, shown);
   const x0 = (W - w) / 2;
-  const stars = [
-    { x: x0 + w * 0.07, y: 70, r: 11 },
-    { x: x0 + w * 0.22, y: 128, r: 8 },
-    { x: x0 + w * 0.9, y: 92, r: 10 },
+  const top = Math.max(0, H - shownH);
+  const y = (dy: number) => Math.min(STAR_FLOOR, top + dy);
+  return [
+    { x: x0 + w * 0.07, y: y(70), r: 11 },
+    { x: x0 + w * 0.22, y: y(128), r: 8 },
+    { x: x0 + w * 0.9, y: y(92), r: 10 },
   ];
-  const glow = `M${-W} ${GLOW_TOP}Q${W * 0.25} ${GLOW_TOP - 24} ${W / 2} ${GLOW_TOP}T${W * 2} ${GLOW_TOP}V${HORIZON + 10}H${-W}Z`;
-  const seam = `M${-W} ${GLOW_TOP + 10}Q${W * 0.25} ${GLOW_TOP - 14} ${W / 2} ${GLOW_TOP + 10}T${W * 2} ${GLOW_TOP + 10}`;
+}
+
+/**
+ * The dusk sky: the dim band above, the warm band at the horizon (its straight top edge sewn with
+ * one continuous seam, at one height from edge to edge), a low felt cloud bank on the horizon, and
+ * three stars high in the part of the sky on screen, clear of the recap cards (in the middle).
+ */
+function DuskSky({ shown, shownH }: { shown: number; shownH: number }) {
+  const stars = duskStars(shown, shownH);
+  const glow = `M${-W} ${GLOW_TOP}H${W * 2}V${HORIZON + 10}H${-W}Z`;
+  const seam = `M${-W} ${GLOW_TOP + 10}H${W * 2}`;
   return (
     <g data-layer="sky">
       <rect x={-W} y={-H} width={W * 3} height={H + GLOW_TOP + 20} fill={DUSK_SKY} />
       <path data-part="glow" d={glow} fill={DUSK_GLOW} />
-      <Stitch d={seam} color={DUSK_SKY} />
+      <Stitch d={seam} color={DUSK_SKY} data-part="seam" />
       {stars.map((st) => (
         <path key={st.x} data-part="star" d={starPath(st.x, st.y, st.r)} fill={STAR} />
       ))}
@@ -127,6 +141,7 @@ export function SunsetShore({ className, title }: { className?: string; title: s
   const svgRef = useRef<SVGSVGElement>(null);
   const [u, setU] = useState(0);
   const [shown, setShown] = useState(W);
+  const [shownH, setShownH] = useState(H);
   const measure = useCallback(() => {
     const svg = svgRef.current;
     const m = svg?.getScreenCTM();
@@ -134,8 +149,11 @@ export function SunsetShore({ className, title }: { className?: string; title: s
     const px = Math.hypot(m.a, m.b);
     if (px <= 0) return;
     setU((prev) => (Math.abs(prev - 1 / px) > 1e-3 ? 1 / px : prev));
-    const width = svg.getBoundingClientRect().width / px;
+    const rect = svg.getBoundingClientRect();
+    const width = rect.width / px;
+    const height = rect.height / px;
     setShown((prev) => (Math.abs(prev - width) > 1 ? width : prev));
+    setShownH((prev) => (Math.abs(prev - height) > 1 ? height : prev));
   }, []);
   useLayoutEffect(() => {
     measure();
@@ -164,7 +182,7 @@ export function SunsetShore({ className, title }: { className?: string; title: s
       <defs>
         <FeltGrainDefs id={grain} />
       </defs>
-      <DuskSky shown={shown} />
+      <DuskSky shown={shown} shownH={shownH} />
       <SettingSun cx={sunsetSunX(shown)} />
       <Sea width={W} top={HORIZON} height={H - HORIZON} maskCalm={false} still grain={grain} />
       <FarIsland />
