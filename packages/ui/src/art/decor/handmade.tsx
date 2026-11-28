@@ -132,8 +132,8 @@ const lampPost = decor([1, 1], -136, -16, 'island', ({ lit }) => (
 function Sail({ angle }: { angle: number }) {
   return (
     <g transform={`rotate(${angle})`}>
-      <path d="M3 -46h14v34H3z" {...filled('paper')} />
-      <Seam d="M10 -43v28" thread="wood" />
+      <path d="M3 -44h11v30H3z" {...filled('paper')} />
+      <Seam d="M8.5 -41v24" thread="wood" />
       <rect x={-3} y={-48} width={6} height={44} rx={3} {...filled('wood')} />
     </g>
   );
@@ -148,13 +148,13 @@ const windmill = decor(
     <g>
       <FeltPiece
         d={`M-23 ${G1 + 3}l8-74h30l8 74z`}
-        fill="paper"
+        fill="coral"
         seam={`M-15 ${G1 - 2}l6-62M15 ${G1 - 2}l-6-62`}
-        thread="wood"
+        thread="cloud"
       />
       <path d={`M-8 ${G1 + 3}v-15a8 8 0 0 1 16 0v15z`} {...filled('wood-deep')} />
-      <path d="M-21 -96c2-15 10-23 21-23s19 8 21 23z" {...filled('coral')} />
-      <rect x={-24} y={-100} width={48} height={7} rx={3.5} {...filled('coral-deep')} />
+      <path d="M-21 -96c2-15 10-23 21-23s19 8 21 23z" {...filled('sea-deep')} />
+      <rect x={-24} y={-100} width={48} height={7} rx={3.5} {...filled('sea-dark')} />
       <g transform="translate(0 -106)">
         <Loop kind="spin">
           <Sail angle={0} />
@@ -248,8 +248,6 @@ const tidePool = decor(
   'beach',
   () => (
     <g>
-      <path d="M-40 -46c0-10 8-17 18-17s16 7 16 17z" {...filled('pebble-deep')} />
-      <path d="M18 -48c0-5 4-8 9-8s9 3 9 8z" {...filled('pebble-deep')} />
       <path d={POOL_RIM} {...filled('pebble-deep')} />
       <FeltPiece
         d={POOL_WATER}
@@ -269,6 +267,7 @@ const tidePool = decor(
         </Loop>
       </g>
       <path d={starPath(13, -35, 11, 12)} {...filled('sun')} />
+      <path d="M24 -18c0-7 5-10 11-10s11 3 11 10z" {...filled('pebble-deep')} />
     </g>
   ),
   true,
