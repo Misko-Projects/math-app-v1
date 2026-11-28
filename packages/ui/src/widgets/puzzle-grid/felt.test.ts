@@ -1,0 +1,68 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { contrastRatio, PALETTE } from '../../tokens/tokens';
+
+const read = (p: string) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
+const css = read('./puzzle-grid.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const art = read('./art.tsx');
+/** color-mix(in srgb, sunshine-deep 60%, wood-deep), the rectangle piece's edge. */
+const SUN_EDGE = (() => {
+  const ch = (hex: string, i: number) => Number.parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+  const [a, b] = [PALETTE['sunshine-deep'], PALETTE['wood-deep']];
+  return `#${[0, 1, 2]
+    .map((i) =>
+      Math.round((ch(a, i) * 60 + ch(b, i) * 40) / 100)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+})();
+
+/** The declarations of the first rule whose selector is exactly `sel`. */
+function rule(sel: string): string {
+  const at = css.indexOf(`\n${sel} {`);
+  if (at < 0) throw new Error(`no rule ${sel}`);
+  return css.slice(at, css.indexOf('}', at));
+}
+
+describe('puzzle-grid furniture in felt (slice 10)', () => {
+  it('has no pre-felt colour literal', () => {
+    expect(css).not.toMatch(/rgb\((38 70 83|42 157 143)/);
+  });
+
+  it('makes a card the wood felt key: same edge width, its lift, stitch and squish', () => {
+    const card = rule('.ni-pz__card');
+    expect(card).toContain('3px solid var(--color-wood-deep)');
+    expect(card).toContain('var(--card-bg, var(--color-wood))');
+    expect(rule('.ni-pz__card::before')).toContain('dashed');
+    expect(rule('.ni-pz__card:active:not(:disabled)')).toContain('scale(0.96, 0.94)');
+    expect(css).not.toContain('translateY');
+    // Spent = a disabled key: dashed ink-soft, flat, no stitch; the border keeps its width.
+    expect(rule('.ni-pz__card[data-spent="true"]')).not.toMatch(/border-width/);
+    expect(rule('.ni-pz__card[data-spent="true"]::before')).toContain('display: none');
+    expect(contrastRatio(PALETTE.ink, PALETTE.wood)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(PALETTE['ink-soft'], PALETTE.pebble)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps a piece ≥ 2:1 on the sand face of its card', () => {
+    expect(contrastRatio(PALETTE.sea, PALETTE.sand)).toBeGreaterThanOrEqual(2);
+    expect(contrastRatio(SUN_EDGE, PALETTE.sand)).toBeGreaterThanOrEqual(2);
+    expect(art).not.toMatch(/stroke=\{INK\}\s+strokeWidth="3"\s*\/>\s*\)/);
+    // Only the rectangle's half line (meaning) and the Clear glyph's outline (the pad's
+    // backspace glyph, as drawn on every pad) stay ink.
+    expect(art.match(/\{INK\}/g)).toHaveLength(2);
+  });
+
+  it('draws the look mark without an ink ring, ≥ 3:1 on every box it marks', () => {
+    for (const ground of ['cloud', 'pebble', 'paper', 'sunshine-light'] as const) {
+      expect(contrastRatio(PALETTE['coral-deep'], PALETTE[ground])).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('tells a filled box from a given one by its sunk fill, not colour alone', () => {
+    expect(rule('.ni-pz__cell[data-kind="filled"]')).toContain('inset 0 0 6px');
+    expect(rule('.ni-pz__cell')).not.toContain('inset');
+    expect(rule('.ni-pz__cell[data-kind="empty"]')).toContain('border-style: dashed');
+  });
+});
