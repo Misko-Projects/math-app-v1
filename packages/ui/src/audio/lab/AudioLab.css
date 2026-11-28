@@ -108,7 +108,8 @@
   border-radius: 28px;
   background: var(--alab-paper);
   border: 2px solid #ecdcbc;
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--felt-shade) 45%, transparent);
+  box-shadow: 0 10px 24px -14px
+    color-mix(in srgb, var(--felt-shade, rgb(58 34 16)) 45%, transparent);
   min-width: 0;
 }
 .alab-sfx {

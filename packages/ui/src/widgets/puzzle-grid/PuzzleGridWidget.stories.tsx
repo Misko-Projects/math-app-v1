@@ -666,6 +666,11 @@ export const ShapeFill: Story = {
     await expect(card(root, 'rectangle')).not.toHaveAttribute('data-spent');
     await fill(root, 3, 1, 'rectangle');
     await expect(card(root, 'rectangle')).toHaveAttribute('data-spent', 'true');
+    // Spent, a piece card is a disabled key like a number card: pebble felt, not its sand face.
+    await expect(getComputedStyle(card(root, 'square')).backgroundColor).toBe('rgb(233, 221, 196)');
+    await expect(getComputedStyle(card(root, 'rectangle')).backgroundColor).toBe(
+      'rgb(230, 221, 203)',
+    );
     await fill(root, 3, 2, 'square');
     await expect(card(root, 'square')).toHaveAttribute('data-spent', 'true');
     await expect(all(root, '.ni-pz__piece--rectangle')).toHaveLength(3);

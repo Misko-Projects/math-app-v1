@@ -352,9 +352,14 @@
 .ni-pz__card:disabled {
   cursor: default;
 }
+/*
+ * Focus: the pad key's ring (kit.css .ni-pad__key:focus-visible), 4 px sea-deep set 3 px OUTSIDE the
+ * card: on the tray's paper it holds 5.6:1, where inside, on the wood face, it would be 2.6:1. The
+ * cards are 12 px apart, so the ring (7 px out) never meets a neighbour.
+ */
 .ni-pz__card:focus-visible {
   outline: 4px solid var(--color-sea-deep);
-  outline-offset: -7px;
+  outline-offset: 3px;
 }
 .ni-pz__card > svg {
   position: relative;
@@ -369,7 +374,7 @@
  * Every one of this number or piece is in the grid: the card is spent, as a disabled key: flat
  * pebble felt, a dashed ink-soft edge (≥ 3:1), no lift and no stitch.
  */
-.ni-pz__card[data-spent="true"] {
+.ni-pz .ni-pz__card[data-spent="true"] {
   --card-bg: var(--color-pebble);
   border-style: dashed;
   border-color: var(--color-ink-soft);
@@ -379,9 +384,10 @@
 .ni-pz__card[data-spent="true"]::before {
   display: none;
 }
-/* The card a demonstration takes. */
+/* The card a demonstration takes: inside the card, in navy as the pad key's invite on wood (3.9:1;
+   sea-deep would be 2.6:1 on the wood face). */
 .ni-pz__card--lit {
-  outline: 5px solid var(--color-sea-deep);
+  outline: 5px solid var(--color-sea-dark);
   outline-offset: -8px;
 }
 /* Reduced motion: the press is the inner shade alone (as the key), with no squish. */

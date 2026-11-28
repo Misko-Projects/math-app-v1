@@ -172,6 +172,18 @@ const blanks = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.n
  * with one edge width on every side. Given: flat. Filled: sunk (an inner shade), solid edge.
  * Empty: dashed. Active: solid edge on another fill than an empty blank.
  */
+/** An idle empty blank is dashed on its pale fill; the active one solid on another fill. */
+async function expectEmptyVsActive(active: HTMLElement, empty: HTMLElement) {
+  await waitFor(() => expect(active).toHaveAttribute('data-state', 'active'));
+  await expect(empty).toHaveAttribute('data-state', 'idle');
+  await expect(empty).toHaveAttribute('data-empty', 'true');
+  const [a, e] = [getComputedStyle(active), getComputedStyle(empty)];
+  await expect(e.borderTopStyle).toBe('dashed');
+  await expect(a.borderTopStyle).toBe('solid');
+  await expect(e.borderTopWidth).toBe(a.borderTopWidth);
+  await expect(a.backgroundColor).not.toBe(e.backgroundColor);
+}
+
 async function expectBlankLooks(parts: {
   given: HTMLElement;
   filled: HTMLElement;
@@ -455,6 +467,8 @@ export const NumbersTypedLandscapeMin: Story = {
       [...shownCells(root), ...blanks(root), ...padKeys(root), check(root)],
       'g1-up',
     );
+    // Before any digit: the first blank is active, the next one idle and empty (review R1).
+    await expectEmptyVsActive(blanks(root)[0] as HTMLElement, blanks(root)[1] as HTMLElement);
     const pad = within(root.querySelector('.ni-pad') as HTMLElement);
     await userEvent.click(pad.getByRole('button', { name: '3' }));
     await userEvent.click(pad.getByRole('button', { name: '2' }));
@@ -1206,6 +1220,11 @@ export const MachineTakeTwoBlanksLandscapeMin: Story = {
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectTable(root, ['In 41, out 34', 'In 58, out 51'], ['Out for 15:', 'Out for 23:']);
+    // Before any digit: the first out-cell is active, the second idle and empty (review R1).
+    await expectEmptyVsActive(
+      within(root).getByRole('button', { name: 'Out for 15:' }),
+      within(root).getByRole('button', { name: 'Out for 23:' }),
+    );
     await userEvent.keyboard('8');
     await userEvent.click(within(root).getByRole('button', { name: 'Out for 23:' }));
     await expectBlankLooks({

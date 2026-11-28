@@ -39,10 +39,26 @@ describe('puzzle-grid furniture in felt (slice 10)', () => {
     expect(rule('.ni-pz__card:active:not(:disabled)')).toContain('scale(0.96, 0.94)');
     expect(css).not.toContain('translateY');
     // Spent = a disabled key: dashed ink-soft, flat, no stitch; the border keeps its width.
-    expect(rule('.ni-pz__card[data-spent="true"]')).not.toMatch(/border-width/);
+    expect(rule('.ni-pz .ni-pz__card[data-spent="true"]')).not.toMatch(/border-width/);
     expect(rule('.ni-pz__card[data-spent="true"]::before')).toContain('display: none');
     expect(contrastRatio(PALETTE.ink, PALETTE.wood)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(PALETTE['ink-soft'], PALETTE.pebble)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the card rings ≥ 3:1 on what they sit on (review R1)', () => {
+    // Focus: the pad key's ring, outside the card on the tray's paper (inside, on wood, 2.6:1).
+    const focus = rule('.ni-pz__card:focus-visible');
+    expect(focus).toContain('outline: 4px solid var(--color-sea-deep)');
+    expect(focus).toContain('outline-offset: 3px');
+    expect(contrastRatio(PALETTE['sea-deep'], PALETTE.paper)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(PALETTE['sea-deep'], PALETTE.wood)).toBeLessThan(3);
+    // The demo's ring stays inside the card, in navy (the pad key's invite on wood).
+    expect(rule('.ni-pz__card--lit')).toContain('var(--color-sea-dark)');
+    for (const face of ['wood', 'sand', 'pebble'] as const) {
+      expect(contrastRatio(PALETTE['sea-dark'], PALETTE[face])).toBeGreaterThanOrEqual(3);
+    }
+    // Spent wins over the piece cards' sand face (it is more specific).
+    expect(rule('.ni-pz .ni-pz__card[data-spent="true"]')).toContain('var(--color-pebble)');
   });
 
   it('keeps a piece ≥ 2:1 on the sand face of its card', () => {
