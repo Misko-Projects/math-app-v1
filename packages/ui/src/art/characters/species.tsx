@@ -194,6 +194,8 @@ function Crab({ c, pose, slot, delay, variant }: BodyProps) {
 
 // ---------- hermit crab ----------
 
+const HERMIT_SHELL = 'M70 164C50 130 58 78 108 64C150 52 200 70 204 112C208 148 182 166 140 166Z';
+
 function HermitCrab({ c, pose, slot, delay }: BodyProps) {
   const L = limb(pose, 'l', 120, delay);
   // The near claw lifts up and outward (away from the shell), never across the pebble frame.
@@ -214,9 +216,11 @@ function HermitCrab({ c, pose, slot, delay }: BodyProps) {
         opacity={0.6}
       />
       <path
-        d="M70 164C50 130 58 78 108 64C150 52 200 70 204 112C208 148 182 166 140 166Z"
+        d={HERMIT_SHELL}
         {...fillOf(c.body)}
       />
+      <Grain d={HERMIT_SHELL} />
+      <Seam d="M100 74C122 66 150 64 170 72" />
       <Shine x={134} y={112} rx={70} ry={52} />
       <Slot x={134} y={114}>
         {slot}
@@ -399,6 +403,10 @@ function Stalk({ c, len = 40, delay }: { c: PaletteFills; len?: number; delay: n
   );
 }
 
+const SNAIL_FOOT =
+  'M12 186C12 172 26 166 44 166L150 166C160 166 160 152 160 134C160 112 172 100 188 100C204 100 214 114 214 134C214 158 208 176 208 186Z';
+const SNAIL_SHELL = 'M18 110a80 64 0 1 0 160 0a80 64 0 1 0 -160 0Z';
+
 function Snail({ c, pose, slot, delay }: BodyProps) {
   const cheer = pose === 'cheer';
   const L = cheer ? limb(pose, 'l', -16, delay) : { angle: -10 };
@@ -413,22 +421,25 @@ function Snail({ c, pose, slot, delay }: BodyProps) {
       </Pivot>
       {/* The foot and head, one soft body. */}
       <path
-        d="M12 186C12 172 26 166 44 166L150 166C160 166 160 152 160 134C160 112 172 100 188 100C204 100 214 114 214 134C214 158 208 176 208 186Z"
+        d={SNAIL_FOOT}
         {...fillOf(c.accent)}
       />
+      <Grain d={SNAIL_FOOT} />
+      <Seam d="M24 179C60 175 120 175 150 176" />
       <Shine x={188} y={128} rx={26} ry={28} opacity={0.3} />
       <Cheeks left={[176, 140]} right={[208, 138]} color={c.cheek} rx={5.5} />
       <Smile x={193} y={142} w={13} open={cheer} />
       {/* The spiral shell on its back. */}
-      <ellipse cx={98} cy={110} rx={80} ry={64} {...fillOf(c.body)} />
+      <path d={SNAIL_SHELL} {...fillOf(c.body)} />
+      <Grain d={SNAIL_SHELL} />
       {/* The whorl: a spiral line winding round the pebble bed and curling in at the left. */}
       <path
         d="M44 150C26 128 26 92 50 70C78 46 132 46 158 72C180 96 176 134 150 156C124 174 74 172 54 150C42 136 40 120 44 110"
         fill="none"
-        stroke={paint(c.deep)}
+        stroke={paint(c.belly)}
         strokeWidth={3}
         strokeLinecap="round"
-        opacity={0.55}
+        opacity={0.7}
       />
       <Shine x={98} y={110} rx={80} ry={64} />
       <Slot x={98} y={110}>
@@ -506,6 +517,8 @@ function Starfish({ c, pose, slot, delay }: BodyProps) {
         </g>
       </Pivot>
       <path d={STAR_BODY} {...fillOf(c.body)} />
+      <Grain d={STAR_BODY} />
+      <Seam d="M110 68V36" />
       <Shine x={STAR_C.x} y={STAR_C.y - 6} rx={70} ry={72} />
       {[
         [110, 22],
@@ -608,6 +621,8 @@ function Puffin({ c, pose, slot, delay }: BodyProps) {
       </Pivot>
       <path d="M100 40C96 26 104 20 110 30C114 18 124 22 120 40Z" {...fillOf(c.body)} />
       <path d={CHICK_BODY} {...fillOf(c.body)} />
+      <Grain d={CHICK_BODY} />
+      <Seam d="M58 168C88 182 132 182 162 168" />
       <Shine x={110} y={108} rx={86} ry={76} />
       <Eyes left={[88, 68]} right={[132, 68]} r={11} edge={c.deep} look={[0, 0.2]} delay={delay} />
       <Cheeks left={[70, 86]} right={[150, 86]} color={c.cheek} rx={6.5} />
@@ -624,6 +639,11 @@ function Puffin({ c, pose, slot, delay }: BodyProps) {
 }
 
 // ---------- seahorse ----------
+
+const SEAHORSE_BODY =
+  'M104 58C62 62 24 96 28 132C32 164 64 180 104 180C150 180 184 158 184 124C184 96 166 80 148 72Z';
+const SEAHORSE_HEAD =
+  'M100 54C94 32 112 16 134 20C152 23 162 38 162 50L186 60C196 64 196 80 184 80L156 76C146 84 124 86 110 76C104 70 102 62 100 54Z';
 
 function Seahorse({ c, pose, slot, delay }: BodyProps) {
   const F = limb(pose, 'r', -70, delay, 0);
@@ -648,9 +668,10 @@ function Seahorse({ c, pose, slot, delay }: BodyProps) {
       </Pivot>
       {/* An upright S: the back, a round belly pushing forward, the neck curving up. */}
       <path
-        d="M104 58C62 62 24 96 28 132C32 164 64 180 104 180C150 180 184 158 184 124C184 96 166 80 148 72Z"
+        d={SEAHORSE_BODY}
         {...fillOf(c.body)}
       />
+      <Grain d={SEAHORSE_BODY} />
       <Shine x={104} y={124} rx={78} ry={56} />
       {/* Ridges down the back. */}
       <path
@@ -669,9 +690,11 @@ function Seahorse({ c, pose, slot, delay }: BodyProps) {
       {/* A horse-like head in one shape, tapering into the tube snout; a little crown on top. */}
       <path d="M118 24L120 8L130 18L137 4L145 20Z" {...fillOf(c.accent, 2.5)} />
       <path
-        d="M100 54C94 32 112 16 134 20C152 23 162 38 162 50L186 60C196 64 196 80 184 80L156 76C146 84 124 86 110 76C104 70 102 62 100 54Z"
+        d={SEAHORSE_HEAD}
         {...fillOf(c.body)}
       />
+      <Grain d={SEAHORSE_HEAD} />
+      <Seam d="M112 50C114 36 126 28 140 30" />
       <Shine x={128} y={50} rx={30} ry={28} />
       <Eyes
         left={[122, 44]}
@@ -716,6 +739,9 @@ function Spout({ delay }: { delay: number }) {
   );
 }
 
+const WHALE_BODY =
+  'M20 152C14 96 54 58 112 58C170 58 210 96 210 140C210 172 184 184 150 184H56C34 184 22 172 20 152Z';
+
 function Whale({ c, pose, slot, delay }: BodyProps) {
   const F = limb(pose, 'r', -100, delay, 0);
   const cheer = pose === 'cheer';
@@ -728,21 +754,15 @@ function Whale({ c, pose, slot, delay }: BodyProps) {
         {...fillOf(c.body)}
       />
       <path
-        d="M20 152C14 96 54 58 112 58C170 58 210 96 210 140C210 172 184 184 150 184H56C34 184 22 172 20 152Z"
+        d={WHALE_BODY}
         {...fillOf(c.body)}
       />
+      <Grain d={WHALE_BODY} />
       <path
         d="M70 184C110 174 172 168 208 150C206 172 184 184 150 184Z"
         {...fillOf(c.belly, 2.5)}
       />
-      <path
-        d="M120 180C146 176 172 170 196 160M150 182C168 178 186 172 202 164"
-        fill="none"
-        stroke={paint(c.deep)}
-        strokeWidth={2}
-        strokeLinecap="round"
-        opacity={0.45}
-      />
+      <Seam d="M120 180C146 176 172 170 196 160" color={OUTLINE(c.belly)} width={2.2} dash="6 4.5" />
       <Shine x={112} y={118} rx={92} ry={62} />
       <Slot x={104} y={108}>
         {slot}
@@ -768,6 +788,8 @@ function Whale({ c, pose, slot, delay }: BodyProps) {
 
 // ---------- clockfish ----------
 
+const CLOCKFISH_BODY = 'M22 110a88 62 0 1 0 176 0a88 62 0 1 0 -176 0Z';
+
 function Clockfish({ c, pose, slot, delay }: BodyProps) {
   const F = limb(pose, 'r', -80, delay, 0);
   return (
@@ -776,6 +798,7 @@ function Clockfish({ c, pose, slot, delay }: BodyProps) {
         <path d="M34 108L6 76C0 96 0 120 6 140Z" {...fillOf(c.accent)} />
       </Loop>
       <path d="M58 60C68 36 102 30 120 50Z" {...fillOf(c.accent)} />
+      <Seam d="M68 54C76 44 94 40 106 48" />
       {/* The winding crown of a pocket watch. */}
       <circle
         cx={146}
@@ -787,7 +810,8 @@ function Clockfish({ c, pose, slot, delay }: BodyProps) {
       />
       <circle cx={146} cy={34} r={7} fill="none" stroke={paint(c.accent)} strokeWidth={2.5} />
       <rect x={139} y={38} width={14} height={14} rx={3} {...fillOf(c.accent, 2.5)} />
-      <ellipse cx={110} cy={110} rx={88} ry={62} {...fillOf(c.body)} />
+      <path d={CLOCKFISH_BODY} {...fillOf(c.body)} />
+      <Grain d={CLOCKFISH_BODY} />
       <Shine x={110} y={110} rx={88} ry={62} />
       <Slot x={96} y={112}>
         {slot}
@@ -833,6 +857,8 @@ function scallop(base: number, h: number, rx = 92) {
 const CLAM_LID = scallop(142, 100);
 const CLAM_OPEN_LID = scallop(132, 112, 90);
 
+const CLAM_LOWER = 'M22 138C28 176 70 190 110 190C150 190 192 176 198 138Q110 156 22 138Z';
+
 function Clam({ c, pose, slot, delay, variant }: BodyProps) {
   const open = variant === 'open';
   const cheer = pose === 'cheer';
@@ -840,18 +866,9 @@ function Clam({ c, pose, slot, delay, variant }: BodyProps) {
   const R = limb(pose, 'r', 100, delay);
   const lower = (
     <>
-      <path
-        d="M22 138C28 176 70 190 110 190C150 190 192 176 198 138Q110 156 22 138Z"
-        {...fillOf(c.body)}
-      />
-      <path
-        d="M60 172Q110 186 160 172"
-        fill="none"
-        stroke={paint(c.deep)}
-        strokeWidth={2}
-        strokeLinecap="round"
-        opacity={0.45}
-      />
+      <path d={CLAM_LOWER} {...fillOf(c.body)} />
+      <Grain d={CLAM_LOWER} />
+      <Seam d="M54 176Q110 190 166 176" />
       <Eyes
         left={[86, 160]}
         right={[134, 160]}
@@ -906,7 +923,7 @@ function Clam({ c, pose, slot, delay, variant }: BodyProps) {
           <Flipper c={c} len={30} w={11} />
         </g>
       </Pivot>
-      <path d="M30 140Q110 160 190 140L190 150Q110 166 30 150Z" fill={paint('ink-soft')} />
+      <path d="M30 140Q110 160 190 140L190 150Q110 166 30 150Z" {...fillOf(c.deep)} />
       {lower}
       <path d={CLAM_LID.d} {...fillOf(c.body)} />
       <path

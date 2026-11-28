@@ -26,15 +26,27 @@ const row = (
   family?: PebblingProps['family'],
 ): Row => ({ label, species, palette, number, family });
 
-/** The look-check three, plus a Ten Turtle row of several and a teen. */
+/** The whole shipped cast: every species and family look, in a palette the game data uses. */
 export const LOOK_ROWS: readonly Row[] = [
-  row('Ten Turtles, 30 (Tenley)', 'turtle', 'sea', 30, 'tens'),
-  row('Ten Turtles, 50', 'turtle', 'sea', 50, 'tens'),
-  row('Ten Turtle + seal friend, 13 (Wendle)', 'seal', 'leaf', 13, 'tens'),
-  row('Seal, 7 (Bimi)', 'seal', 'sun', 7),
-  row('Seal, 4 (Ottie)', 'seal', 'sky', 4),
-  row('Crab, 6 (Kesi)', 'crab', 'sand', 6),
-  row('Crab, 3 (Hobb)', 'crab', 'wood', 3),
+  row('Ten Turtles, 30 (sea)', 'turtle', 'sea', 30, 'tens'),
+  row('Ten Turtles, 50 (sun)', 'turtle', 'sun', 50, 'tens'),
+  row('Ten Turtles, 80 (sky)', 'turtle', 'sky', 80, 'tens'),
+  row('Ten Turtle + seal, 13', 'seal', 'leaf', 13, 'tens'),
+  row('Seal, 3 (sun)', 'seal', 'sun', 3),
+  row('Seal, 8 (sky)', 'seal', 'sky', 8),
+  row('Crab, 6 (wood)', 'crab', 'wood', 6),
+  row('Crab, 2 (sand)', 'crab', 'sand', 2),
+  row('Hermit crab, 1 (coral)', 'hermit-crab', 'coral', 1),
+  row('Snail, 2 (leaf)', 'snail', 'leaf', 2),
+  row('Starfish, 5 (sun)', 'starfish', 'sun', 5),
+  row('Puffin, 7 (sunshine)', 'puffin', 'sunshine', 7),
+  row('Seahorse, 5 (sea)', 'seahorse', 'sea', 5),
+  row('Seahorse, 9 (coral)', 'seahorse', 'coral', 9),
+  row('Whale, 4 (sea)', 'whale', 'sea', 4),
+  row('Clockfish, 6 (sea)', 'clockfish', 'sea', 6, 'clock'),
+  row('Coin Clam, 25 (sunshine)', 'clam', 'sunshine', 25, 'coin'),
+  row('Half-Crab, 1/2 (coral)', 'crab', 'coral', 0.5, 'fraction'),
+  row('Hundred Whale, 100 (sea)', 'whale', 'sea', 100, 'hundreds'),
 ];
 
 function Sheet({ rows, scale }: { rows: readonly Row[]; scale: number }) {

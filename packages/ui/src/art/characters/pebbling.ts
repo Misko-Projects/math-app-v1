@@ -71,7 +71,9 @@ export const PALETTE_FILLS: Readonly<Record<PebblingPalette, PaletteFills>> = {
   sun: fills('sun', 'coral', 'sand', 'coral'),
   sunshine: fills('sunshine', 'sun', 'paper', 'coral'),
   leaf: fills('leaf-light', 'sunshine', 'sand', 'coral'),
-  sea: fills('sea', 'shallows', 'foam', 'coral'),
+  // Deep navy in felt (owner, slice 6): the felt `sea` is the home's own denim band, so a `sea`
+  // islander wears the deep tone of the same family, which stands apart from the band by itself.
+  sea: fills('sea-dark', 'shallows', 'foam', 'coral'),
   sky: fills('sky', 'shallows', 'cloud', 'coral'),
   sand: fills('sand', 'wood', 'paper', 'coral'),
   wood: fills('wood', 'sand', 'sand', 'coral'),

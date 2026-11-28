@@ -118,6 +118,16 @@ function Critter({
   );
 }
 
+/** A drawing that is not a Critter (the Hundred Whale): felt grain and the lift, no edge pass. */
+function FeltWhole({ children }: { children: ReactNode }) {
+  const { grain } = useContext(CritterDrawing);
+  return (
+    <g className="ni-critter-lift">
+      <CritterFelt.Provider value={{ edge: false, tier: 'lg', grain }}>{children}</CritterFelt.Provider>
+    </g>
+  );
+}
+
 function frameSlot(palette: PebblingPalette, lit: number, scale = 1) {
   const c = PALETTE_FILLS[palette];
   return <PebbleFrame x={0} y={0} lit={lit} bed={c.belly} edge={c.deep} scale={scale} />;
@@ -141,7 +151,7 @@ const FRIEND_SCALE = 0.74;
  */
 const TURTLE_STEP = 210;
 const OLD_TURTLE_STEP = 186;
-const ROW_STEP = 118;
+const ROW_STEP = 150;
 const BACK_ROW_SHIFT = 60;
 /** A Ten Turtle's default width in a family, in CSS px (pebbles ≈ 9 px across). */
 const TURTLE_PX = 112;
@@ -250,7 +260,11 @@ function layoutFor(
         w: WHALE_W,
         h: WHALE_H,
         size: 340,
-        body: <HundredWhaleBody palette={p.palette} pose={p.pose} frames={hundredFrames(n)} />,
+        body: (
+          <FeltWhole>
+            <HundredWhaleBody palette={p.palette} pose={p.pose} frames={hundredFrames(n)} />
+          </FeltWhole>
+        ),
       };
     case 'fraction':
       return single('crab', p.palette, p.pose, <FractionShell value={n} c={c} />, 'round');

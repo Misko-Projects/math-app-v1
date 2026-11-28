@@ -72,7 +72,7 @@ function mix(a: string, b: string, t: number): string {
     .join('')}`;
 }
 
-/** Felt: cream thread, ink letter, button-bead eyes, felt cheeks and mouth (Felt & Stitch, slice 6). */
+/** Felt: cream thread, ink letter, bead eyes, felt cheeks and mouth (Felt & Stitch, slice 6). */
 const FELT = {
   cream: '#fbf6ea',
   inner: '#f6eedb',
@@ -80,6 +80,7 @@ const FELT = {
   bead: '#2b2220',
   blush: '#f0ac98',
   mouth: '#9c3f2e',
+  tongue: '#e27d6c',
 } as const;
 
 /** The felt lift, in the avatar's 200-unit design square (about 1 px at 64 px). */
@@ -149,18 +150,18 @@ export function ChildAvatar({
           strokeLinecap="round"
         />
         <circle cx={100} cy={96} r={74} fill={FELT.inner} />
-        {/* The face: one felt piece in the chosen skin, its edge the skin's own shade. */}
-        <circle cx={100} cy={100} r={62} fill={skin.fill} stroke={skin.shade} strokeWidth={3} />
-        <path
-          d={ring(54, 100, 100)}
-          fill="none"
-          stroke={mix(skin.fill, FELT.cream, 0.55)}
-          strokeWidth={2.5}
-          strokeDasharray="8 6"
-          strokeLinecap="round"
-          data-part="seam"
+        {/* The face: one plain felt piece in the chosen skin, its edge the skin's own shade. No
+            stitch ever runs on the skin (on a face a seam reads as a scar). */}
+        <circle
+          cx={100}
+          cy={100}
+          r={62}
+          fill={skin.fill}
+          stroke={skin.shade}
+          strokeWidth={3}
+          data-part="skin"
         />
-        {/* Hair: a felt piece in the chosen colour with a stitched parting. */}
+        {/* Hair: a felt piece in the chosen colour; its stitched parting stays inside the hair. */}
         <path
           d="M56 84c6-32 30-46 54-44 24 2 40 20 38 40-14-12-30-16-46-14-16 1-30 7-46 18Z"
           fill={hair}
@@ -170,21 +171,28 @@ export function ChildAvatar({
           data-part="hair"
         />
         <path
-          d="M84 50c8 4 14 12 16 22"
+          d="M90 47c6 3 10 8 12 14"
           fill="none"
           stroke={mix(hair, FELT.cream, 0.5)}
           strokeWidth={2.5}
-          strokeDasharray="6 5"
+          strokeDasharray="5 4"
           strokeLinecap="round"
+          data-part="parting"
         />
-        {/* Button-bead eyes with one small catch dot each, felt cheeks and a felt smile. */}
-        <circle cx={80} cy={102} r={7.5} fill={FELT.bead} data-part="eye" />
-        <circle cx={120} cy={102} r={7.5} fill={FELT.bead} data-part="eye" />
-        <circle cx={77.5} cy={99.5} r={2.3} fill={FELT.cream} />
-        <circle cx={117.5} cy={99.5} r={2.3} fill={FELT.cream} />
-        <circle cx={68} cy={121} r={8} fill={FELT.blush} />
-        <circle cx={132} cy={121} r={8} fill={FELT.blush} />
-        <path d="M86 120c9 9 19 9 28 0-2 12-8 17-14 17s-12-5-14-17Z" fill={FELT.mouth} />
+        {/* Big button-bead eyes (the old eyes' size) with a catch dot each, round felt cheeks and
+            the old open smile as one felt mouth piece with a tongue. */}
+        <circle cx={80} cy={101} r={10} fill={FELT.bead} data-part="eye" />
+        <circle cx={120} cy={101} r={10} fill={FELT.bead} data-part="eye" />
+        <circle cx={76.5} cy={97.5} r={3.2} fill={FELT.cream} />
+        <circle cx={116.5} cy={97.5} r={3.2} fill={FELT.cream} />
+        <circle cx={68} cy={121} r={9} fill={FELT.blush} />
+        <circle cx={132} cy={121} r={9} fill={FELT.blush} />
+        <path
+          d="M83 120c10 11 24 11 34 0-2 13-9 20-17 20s-15-7-17-20Z"
+          fill={FELT.mouth}
+          data-part="mouth"
+        />
+        <path d="M91 133c5-4 13-4 18 0-3 4-6 6-9 6s-6-2-9-6Z" fill={FELT.tongue} />
       </g>
       {/* The letter badge: a cream felt disc in a ring of the child's colour. */}
       {letter ? (
