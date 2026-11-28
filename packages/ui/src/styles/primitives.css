@@ -605,49 +605,34 @@ button.ni-bubble:active {
 
 /*
  * The workshop shore (felt slice 8): the play screen sits on the island's shore, quiet and still.
- * Felt sky behind the header, one flat felt sea behind the mat, grained felt sand under the
- * footer. Every band changes behind the mat (horizon at a quarter of its height, the sand's edge
- * at seven eighths), so no scenery line runs through a control or along the mat's edge; the
- * 24 px side strips show each band only as one calm colour. No motion, nothing countable. The
- * scene's felt colours are the felt island's (FELT_SCENE, theme.css), named here because the
- * play screen is not inside a felt scene root. The sand is the old page's sand, so the beads and
- * the stone tray keep their contrast exactly.
+ * Felt sky behind the header and down the 24 px sides, grained felt sand under the footer, and
+ * nothing else: no sea (at 24 px it would only read as a second blue band), no line through a
+ * control or along the mat's edge (the sand starts behind the mat, at seven eighths of its
+ * height). The sand is the old page's sand, so the beads and the stone tray keep their contrast
+ * exactly; its one soft edge is sand-deep (1.8:1 on the sand, 1.58:1 on the sky: scenery 1.5-2).
+ * The sky is the felt island's (FELT_SCENE.day.sky), named here because the play screen is not
+ * inside a felt scene root.
  */
 .ni-shore {
   --shore-sky: #c3d3df;
-  --shore-sea: #a4bed5;
-  --shore-horizon: #8ba9c7;
-  --shore-sand: var(--color-sand);
-  --shore-sand-edge: var(--color-sand-deep);
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
     var(--shore-sky);
   background-blend-mode: soft-light;
 }
-.ni-shore__sea,
 .ni-shore__sand {
   position: absolute;
   z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
   left: -1.5rem;
   right: -1.5rem;
   pointer-events: none;
+  border-top: 3px solid var(--color-sand-deep);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sand);
   background-blend-mode: soft-light;
-}
-.ni-shore__sea {
-  top: 25%;
-  bottom: 12.5%;
-  border-top: 3px solid var(--shore-horizon);
-  background:
-    var(--felt-grain) 0 0 / var(--felt-grain-size),
-    var(--shore-sea);
-}
-.ni-shore__sand {
-  top: 87.5%;
-  bottom: -12rem;
-  border-top: 3px solid var(--shore-sand-edge);
-  background:
-    var(--felt-grain) 0 0 / var(--felt-grain-size),
-    var(--shore-sand);
 }
 
 /* ---------- sheet (native <dialog>) ---------- */

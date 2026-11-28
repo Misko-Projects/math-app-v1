@@ -30,7 +30,6 @@ import {
   HomeButton,
   icons,
   ReplayButton,
-  ShorePiece,
   ShoreSky,
   SpeechBubble,
   useGuide,
@@ -242,8 +241,8 @@ export function PlayFrame({
   /** A card over the workshop area. */
   over?: ReactNode;
   /**
-   * The shore behind the frame (felt slice 8): `quiet` (every question) is only sky, sea and sand;
-   * `full` (summary, break) adds the sun, a cloud and the workshop's piece on the sand.
+   * The shore behind the frame (felt slice 8): `quiet` (every question) is only sky and sand;
+   * `full` (summary, break) adds the felt sun and one cloud.
    */
   shore?: 'quiet' | 'full';
   children: ReactNode;
@@ -257,7 +256,6 @@ export function PlayFrame({
     >
       <header className="flex min-h-24 items-center gap-4">{top}</header>
       <div className="relative grid min-h-0 grid-rows-[minmax(0,1fr)]">
-        <div aria-hidden="true" className="ni-shore__sea" />
         <div aria-hidden="true" className="ni-shore__sand" />
         <main
           // The edge is a ring, not a wider border: the widget keeps its room and does not move.
@@ -286,15 +284,7 @@ export function PlayFrame({
         {over}
       </div>
       <footer className="flex min-h-7 items-center justify-center">{bottom}</footer>
-      {shore === 'full' && (
-        <>
-          <ShoreSky className="pointer-events-none absolute top-4 right-8" />
-          <ShorePiece
-            workshop={workshop}
-            className="pointer-events-none absolute bottom-1.5 left-8"
-          />
-        </>
-      )}
+      {shore === 'full' && <ShoreSky className="pointer-events-none absolute top-4 right-8" />}
     </div>
   );
 }
