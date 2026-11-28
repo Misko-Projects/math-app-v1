@@ -1,15 +1,20 @@
 import type { Plot } from '@number-island/shared';
+import { useId } from 'react';
 import type { Lighting } from '../../tokens/tokens';
 import { type ArtProps, ArtSvg } from '../core/ArtSvg';
+import { FeltGrainDefs } from '../core/felt';
 import { filled, paint } from '../core/paint';
 import type { ItemArt } from '../core/types';
 import { type Box, plotBox } from '../island/geometry';
 import { DECOR, type DecorId } from './catalog';
+import { type DecorGround, DecorGrainProvider, decorEdgeVars } from './felt';
 
 export interface DecorPieceProps {
   id: DecorId;
   /** Sunset lights the lamps and lanterns. Inside a scene, pass the scene's lighting. */
   lighting?: Lighting;
+  /** The ground it stands on (its edge rule, decor/felt.tsx). Default sand. */
+  ground?: DecorGround;
   /** Anchor in scene units: the bottom-centre of the item's footprint box. Default 0, 0. */
   x?: number;
   y?: number;
@@ -19,7 +24,7 @@ export interface DecorPieceProps {
  * A decor item drawn in scene units around its anchor, for use inside an island scene's SVG:
  * `<DecorPiece id="fountain" {...decorAnchor('fountain', plot)} lighting={lighting} />`.
  */
-export function DecorPiece({ id, lighting, x = 0, y = 0 }: DecorPieceProps) {
+export function DecorPiece({ id, lighting, ground = 'sand', x = 0, y = 0 }: DecorPieceProps) {
   const def = DECOR[id];
   return (
     <g
@@ -27,11 +32,15 @@ export function DecorPiece({ id, lighting, x = 0, y = 0 }: DecorPieceProps) {
       data-decor={id}
       data-footprint={`${def.footprint[0]}x${def.footprint[1]}`}
       data-lit={lighting === 'sunset' ? 'true' : undefined}
+      data-ground={ground}
+      style={EDGE_VARS[ground]}
     >
       {def.draw({ lit: lighting === 'sunset' })}
     </g>
   );
 }
+
+const EDGE_VARS = { sand: decorEdgeVars('sand'), grass: decorEdgeVars('grass') };
 
 /** The anchor point (bottom-centre of the footprint box) of a decor item whose top-left plot is `plot`. */
 export function decorAnchor(id: DecorId, plot: Plot): { x: number; y: number } {
@@ -51,8 +60,9 @@ export interface DecorSvgProps extends ArtProps {
 }
 
 /** A decor item as a standalone picture (reward cards, the decor tray, the gallery). */
-export function DecorSvg({ id, lighting, ...art }: DecorSvgProps) {
+export function DecorSvg({ id, lighting, className, style, ...art }: DecorSvgProps) {
   const v = DECOR[id].viewBox;
+  const grain = `decor-grain-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <ArtSvg
       width={v.w}
@@ -61,11 +71,27 @@ export function DecorSvg({ id, lighting, ...art }: DecorSvgProps) {
       originY={v.y}
       lighting={lighting}
       {...art}
+      className={className ? `ni-felt-art ni-decor-art ${className}` : 'ni-felt-art ni-decor-art'}
+      style={{ ...feltUnit(v.w, art.size), ...style }}
       rootProps={{ 'data-decor-art': id }}
     >
-      <DecorPiece id={id} lighting={lighting} />
+      <defs>
+        <FeltGrainDefs id={grain} size={96} />
+      </defs>
+      <DecorGrainProvider id={grain}>
+        <g className="ni-decor-lift">
+          <DecorPiece id={id} lighting={lighting} />
+        </g>
+      </DecorGrainProvider>
     </ArtSvg>
   );
+}
+
+/** Scene units per CSS px for a picture `size` px wide: stitches and edges are screen px. */
+export function feltUnit(w: number, size: number | string | undefined) {
+  return typeof size === 'number' && size > 0
+    ? { ['--felt-u' as string]: (w / size).toFixed(3) }
+    : undefined;
 }
 
 export function decorArtComponent(id: DecorId): ItemArt {

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
-import { filled, paint } from '../core/paint';
-import { ContactShadow } from '../core/Shading';
+import { paint } from '../core/paint';
+import { filled } from './felt';
 
 /*
  * Shared pieces for decor (05 §6, §11). Decor is drawn in scene units, in the island's tilted
@@ -67,66 +67,57 @@ export function decor(
 
 export const G1 = groundY([1, 1]);
 
-/** The contact shadow every standing item rests on. */
-export function Ground({
-  rx,
-  x = 0,
-  y = G1,
-  ry,
-}: {
-  rx: number;
-  x?: number;
-  y?: number;
-  ry?: number;
-}) {
-  return <ContactShadow cx={x} cy={y} rx={rx} ry={ry ?? Math.max(4, rx * 0.26)} />;
+/**
+ * Where a standing item rests. Felt has no ground shadow (no grey ellipse reads as dirt): the lift is
+ * one CSS drop-shadow on the decor layer, so this draws nothing; it stays so drawings keep their
+ * ground point in one place.
+ */
+export function Ground(_props: { rx: number; x?: number; y?: number; ry?: number }) {
+  return null;
 }
 
-/** A soft highlight stroke on the lit (top-left) side. */
-export function Shine({
-  d,
-  width = 3.5,
-  opacity = 0.7,
-}: {
-  d: string;
-  width?: number;
-  opacity?: number;
-}) {
-  return (
-    <path
-      d={d}
-      fill="none"
-      stroke={paint('cloud')}
-      strokeWidth={width}
-      strokeLinecap="round"
-      opacity={opacity}
-    />
-  );
+/** Felt has no painted highlights: the grain and the lift carry the light. */
+export function Shine(_props: { d: string; width?: number; opacity?: number }) {
+  return null;
 }
 
-/** A plain detail line in a palette colour. */
+/** Ink is never drawn on felt: a line that was ink is sewn in a deep warm or cool thread. */
+export const FELT_LINE: Partial<Record<PaletteColor, PaletteColor>> = {
+  ink: 'wood-deep',
+  'ink-soft': 'pebble-deep',
+};
+
+/** The thinnest line a decoration draws (scene units): readable at the tray's 60 px. */
+export const MIN_LINE = 3.5;
+
+/**
+ * A detail line in a palette colour (strings, ropes, ribs). Never a hairline: at least MIN_LINE
+ * wide, fully opaque. `fine` lines are detail, drawn only standalone (`.ni-decor-fine`), never on
+ * the map, where a decoration is a silhouette.
+ */
 export function Line({
   d,
   color,
   width = 2.5,
-  opacity,
   dash,
+  fine = false,
 }: {
   d: string;
   color: PaletteColor;
   width?: number;
   opacity?: number;
   dash?: string;
+  fine?: boolean;
 }) {
   return (
     <path
       d={d}
       fill="none"
-      stroke={paint(color)}
-      strokeWidth={width}
+      className={fine ? 'ni-decor-fine' : undefined}
+      stroke={paint(FELT_LINE[color] ?? color)}
+      strokeWidth={Math.max(width, MIN_LINE)}
       strokeLinecap="round"
       strokeLinejoin="round"
-      opacity={opacity}
       strokeDasharray={dash}
     />
   );
@@ -167,10 +158,7 @@ export function Twinkle({
       className={className}
       style={delay ? { animationDelay: `${delay}s` } : undefined}
       d={`M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}Z`}
-      fill={paint('cloud')}
-      stroke={paint('sunshine-deep')}
-      strokeWidth={1.4}
-      strokeLinejoin="round"
+      fill={paint('sunshine-light')}
     />
   );
 }
@@ -280,7 +268,7 @@ export function Stem({ x, y, h, lean = 0 }: { x: number; y: number; h: number; l
         d={`M${x} ${y}q${lean * 0.5} ${-h * 0.5} ${lean} ${-h}`}
         fill="none"
         stroke={paint('leaf-deep')}
-        strokeWidth={2.6}
+        strokeWidth={MIN_LINE}
         strokeLinecap="round"
       />
       <path
@@ -298,7 +286,7 @@ export function LightPool({ x = 0, y = G1, rx }: { x?: number; y?: number; rx: n
   );
 }
 
-/** A dark iron post (lamps, chimes): ink keeps it ≥ 3:1 on sand and grass (decor/contrast.ts). */
+/** A post (lamps, chimes) in navy felt: it holds 2:1 on sand and grass with no edge. */
 export function Post({
   x,
   top,
@@ -317,9 +305,7 @@ export function Post({
       width={w}
       height={bottom - top}
       rx={w / 2}
-      fill={paint('ink-soft')}
-      stroke={paint('ink')}
-      strokeWidth={2}
+      fill={paint('sea-dark')}
     />
   );
 }

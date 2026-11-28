@@ -1,4 +1,5 @@
-import { filled, paint } from '../core/paint';
+import { paint } from '../core/paint';
+import { filled } from './felt';
 import { type DecorDef, decor, G1, Ground, Line, Loop, Shine, scallopFan, Twinkle } from './kit';
 
 /* Beach finds (05 §7 surprise gifts and "The guide found something!"): umbrella, castle, pool, sign, kite. */

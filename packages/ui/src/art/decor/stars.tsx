@@ -1,5 +1,6 @@
 import type { PaletteColor } from '../../tokens/tokens';
-import { filled, paint } from '../core/paint';
+import { paint } from '../core/paint';
+import { filled } from './felt';
 import {
   bumpyBlob,
   type DecorDef,

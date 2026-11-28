@@ -1,4 +1,5 @@
-import { filled, paint } from '../core/paint';
+import { paint } from '../core/paint';
+import { filled } from './felt';
 import {
   Blossom,
   bumpyBlob,
