@@ -872,7 +872,7 @@ export function EqualShareWidget({
     const figure =
       kind === 'pebbling' ? (
         <span className="ni-esw__figure" style={{ width: card.figure, height: card.figure }}>
-          <PebblingArt variant={i} />
+          <PebblingArt />
         </span>
       ) : null;
     let pad: ReactNode;
