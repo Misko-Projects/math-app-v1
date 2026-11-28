@@ -109,14 +109,9 @@ function Lantern({ x, y, lit }: { x: number; y: number; lit: boolean }) {
       {lit ? <Glow x={x} y={y + 12} r={32} /> : null}
       <path d={`M${x - 13} ${y + 4}l4-10h18l4 10z`} {...filled('sea-dark')} />
       <circle cx={x} cy={y - 10} r={3.5} {...filled('sunshine')} />
-      <FeltPiece
-        d={`M${x - 11} ${y + 3}h22l-2 24h-18z`}
-        fill="sea-dark"
-        seam={`M${x - 8.5} ${y + 5.5}h17l-1.8 19.5h-13.4z`}
-        thread="cloud"
-      />
+      <path d={`M${x - 12} ${y + 3}h24l-2 25h-20z`} {...filled('sea-dark')} />
       <path
-        d={`M${x - 4.5} ${y + 9.5}h9l-0.9 11.5h-7.2z`}
+        d={`M${x - 7} ${y + 7.5}h14l-1.3 16h-11.4z`}
         fill={paint(lit ? 'sunshine-light' : 'sky-light')}
       />
     </g>
@@ -127,7 +122,8 @@ const lampPost = decor([1, 1], -136, -16, 'island', ({ lit }) => (
   <g>
     {lit ? <LightPool rx={30} /> : null}
     <path d={`M-12 ${G1 + 2}v-6c0-4 4-7 8-7h8c4 0 8 3 8 7v6z`} {...filled('sea-dark')} />
-    <rect x={-3.5} y={-96} width={7} height={70} rx={3.5} fill={paint('sea-dark')} />
+    <FeltPiece d="M-5 -28V-92Q-5 -96 0 -96Q5 -96 5 -92V-28Z" fill="sea-dark" seam="M0 -32V-90" />
+
     <Lantern x={0} y={-120} lit={lit} />
   </g>
 ));

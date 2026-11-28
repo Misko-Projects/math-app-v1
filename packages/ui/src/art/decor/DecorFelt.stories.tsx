@@ -119,6 +119,58 @@ export const LookCheckSix: Story = {
   },
 };
 
+/**
+ * The tray as decorate mode draws it (apps/web DecorTray: 80 px paper buttons 12 px apart, a 60 px
+ * picture each, ring sand-deep when spare, leaf when placed, sunshine in hand) over the felt sea.
+ */
+export const TrayStrip: Story = {
+  render: () => {
+    const ids: DecorId[] = [
+      'palm-tree',
+      'tide-pool',
+      'windmill',
+      'tulip-patch',
+      'lamp-post',
+      'beach-umbrella',
+    ];
+    const rings = ['#bfa27a', '#7f9c78', '#e2a62a', '#bfa27a', '#bfa27a', '#7f9c78'];
+    return (
+      <div
+        className="ni-art ni-felt-scene"
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          gap: 12,
+          padding: 28,
+          background: 'var(--felt-sea)',
+        }}
+      >
+        {ids.map((id, i) => (
+          <div
+            key={id}
+            data-tray-item={id}
+            style={{
+              width: 80,
+              height: 80,
+              borderRadius: 18,
+              background: 'rgb(246 238 219 / 0.95)',
+              boxShadow: `0 0 0 4px ${rings[i]}, var(--shadow-soft)`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <DecorSvg id={id} size={60} />
+          </div>
+        ))}
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-tray-item] svg').length).toBe(6);
+  },
+};
+
 /** Every decoration at its map and tray sizes. */
 export const EveryPiece: Story = {
   render: () => <Sheet ids={DECOR_IDS} />,

@@ -153,7 +153,7 @@ function Pier() {
 /** A striped felt rowboat with its oars, tied at the end of the pier; it bobs. */
 function Rowboat() {
   return (
-    <g data-part="rowboat" transform="translate(1470 872)">
+    <g data-part="rowboat" transform="translate(1318 884)">
       <g className="motion-loop animate-bob">
         <path d="M-40 -46L-18 -6M40 -46L18 -6" stroke={paint('wood-deep')} strokeWidth={7} strokeLinecap="round" />
         <path d="M-70 -24H70Q60 18 0 18Q-60 18 -70 -24Z" fill={paint('coral')} />
@@ -217,13 +217,14 @@ export function WelcomeIsland({ title, className }: WelcomeIslandProps) {
       <defs>
         <FeltGrainDefs id={grain} />
       </defs>
-      <Sky width={W} horizon={HORIZON} lighting="day" grain={grain} sun={{ cx: 1380, cy: 150, r: 52 }} />
+      <Sky width={W} horizon={HORIZON} lighting="day" sun={{ cx: 1380, cy: 150, r: 52 }} />
       <SunRays cx={1380} cy={150} r={52} />
       <Sea
         width={W}
         top={HORIZON}
         height={H - HORIZON}
         calm={{ ...shallows, ...ISLE }}
+        maskCalm={false}
         grain={grain}
       />
       <FarIsland />
