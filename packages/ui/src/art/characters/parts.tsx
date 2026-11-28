@@ -1,5 +1,6 @@
 import { type CSSProperties, createContext, type ReactNode, useContext } from 'react';
 import type { PaletteColor } from '../../tokens/tokens';
+import { contrastRatio, feltColor } from '../../tokens/tokens';
 import { paint } from '../core/paint';
 import { CRITTER_EDGE, type CritterTier } from './felt';
 import { PEBBLE_MARK, TEN_FRAME, tenFrameSlots } from './pebbling';
@@ -123,6 +124,8 @@ export function Pivot({
 export interface CritterFeltCtx {
   /** The edge pass (under the fill pass): faces, slots, seams and grain draw nothing in it. */
   edge: boolean;
+  /** The critter's body felt: what its eyes sit on unless a species says otherwise. */
+  body?: PaletteColor;
   tier: CritterTier;
   /** The id of the grain pattern in this SVG, or null (no grain). */
   grain: string | null;
@@ -248,20 +251,35 @@ export interface EyeProps {
   look?: readonly [number, number];
   /** Unused since felt (beads have no white). */
   sclera?: boolean;
+  /** The felt the eye sits on (default: the critter's body). */
+  on?: PaletteColor;
+}
+
+/**
+ * Whether an ink bead needs a cream eye patch on `on`: where the bead itself holds less than 3:1
+ * on the felt it sits on (the deep navy islanders), it sits in a cream felt patch instead.
+ */
+export function needsEyePatch(on: PaletteColor | undefined): boolean {
+  if (!on) return false;
+  return (['day', 'sunset'] as const).some(
+    (l) => contrastRatio(feltColor('ink', l), feltColor(on, l)) < 3,
+  );
 }
 
 /** A bead's radius for an old eye radius (with or without a white). */
 const beadR = (r: number, sclera: boolean) => (sclera ? r * 0.72 : r);
 
 /** A button-bead eye like the guides': an ink bead and one small catch dot of light. */
-export function Eye({ x, y, r = 10, look = [0, 0], sclera = true }: EyeProps) {
+export function Eye({ x, y, r = 10, look = [0, 0], sclera = true, on }: EyeProps) {
   const f = useCritterFelt();
   if (f.edge) return null;
   const br = beadR(r, sclera);
   const px = x + look[0] * br * 0.2;
   const py = y + look[1] * br * 0.2;
+  const patch = needsEyePatch(on ?? f.body);
   return (
-    <g data-part="eye">
+    <g data-part="eye" data-patch={patch ? 'cream' : undefined}>
+      {patch ? <circle cx={x} cy={y} r={br * 1.4} fill={paint('cloud')} /> : null}
       <circle cx={px} cy={py} r={br} fill={paint('ink')} />
       <circle cx={px - br * 0.32} cy={py - br * 0.34} r={br * 0.3} fill={paint('cloud')} />
     </g>

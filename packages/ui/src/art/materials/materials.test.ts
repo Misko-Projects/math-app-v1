@@ -61,6 +61,11 @@ describe('material icons (05 §4 Produces)', () => {
       // Felt: no ground oval, no gloss, and the felt palette on the root.
       expect(svg, id).toContain('ni-felt-art');
       expect(svg, id).not.toMatch(/<ellipse[^>]*opacity/);
+      // No painted highlight (review R1): no translucent cloud-white shape, and none at all on the
+      // glass, gem and fruit (the light's cream core and the cream stitches are felt pieces).
+      expect(svg, id).not.toMatch(/var\(--color-cloud\)"[^>]*opacity/);
+      if (['glass', 'gem', 'fruit'].includes(id))
+        expect(svg, id).not.toContain('var(--color-cloud)');
     }
   });
 

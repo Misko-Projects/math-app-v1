@@ -164,6 +164,7 @@ function Crab({ c, pose, slot, delay, variant }: BodyProps) {
         right={[134, stalkTop - 5]}
         r={9}
         sclera={false}
+        on={c.belly}
         look={[0, 0.2]}
         delay={delay}
       />
@@ -371,6 +372,7 @@ function Turtle({ c, pose, slot, delay, tenMark }: BodyProps) {
           right={[hx + 12, hy - 8]}
           r={8}
           sclera={false}
+          on={c.accent}
           look={[0.3, 0.1]}
           delay={delay}
         />

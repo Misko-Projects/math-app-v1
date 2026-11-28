@@ -97,7 +97,6 @@ export function GemIcon(props: ArtProps) {
       <path d="M8 27h12l12 28z" fill={paint('shallows')} {...seam} />
       <path d="M20 27h24L32 55z" fill={paint('sea')} {...seam} />
       <path d="M44 27h12L32 55z" fill={paint('sea-deep')} {...seam} />
-      <path d="M25.5 17h6l-4 6.5z" fill={paint('cloud')} opacity={0.75} />
       <Contour d="M22 14h20l14 13-24 28L8 27z" color="sea-dark" />
       <Glint x={12} y={13} r={5.5} />
     </MaterialSvg>
@@ -272,12 +271,6 @@ export function GlassIcon(props: ArtProps) {
         strokeWidth={2}
         strokeLinejoin="round"
       />
-      <path
-        d="M21 42l9.5-12.5M25 47l6.5-8.5"
-        stroke={paint('cloud')}
-        strokeWidth={3.2}
-        strokeLinecap="round"
-      />
       <path d="M32 14.5V49.5M18 35h28" stroke={paint('wood')} strokeWidth={4} />
       <path
         d="M30 15v19M34 15v19M30 36v13.5M34 36v13.5M18 33h12M34 33h12M18 37h12M34 37h12"
@@ -398,7 +391,6 @@ export function FruitIcon(props: ArtProps) {
         opacity={0.6}
       />
       <Shine d="M17 31C17.5 25 21.5 21.5 26.5 21" width={4} opacity={0.7} />
-      <circle cx={17.5} cy={37} r={1.8} fill={paint('cloud')} opacity={0.7} />
       <Contour d={fruit} color="wood-deep" />
       <path
         d="M32 23C32 18 33 14 35.5 10.5"

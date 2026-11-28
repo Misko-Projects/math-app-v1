@@ -1,4 +1,5 @@
 import { type CSSProperties, createContext, type ReactNode, useContext, useId } from 'react';
+import type { PaletteColor } from '../../tokens/tokens';
 import type { ArtProps } from '../core/ArtSvg';
 import { ArtSvg } from '../core/ArtSvg';
 import { FeltGrainDefs } from '../core/felt';
@@ -83,7 +84,7 @@ function Critter({
   const unit = pxPerUnit * scale;
   const tier = critterTier(220 * unit);
   const body = (edge: boolean) => (
-    <CritterFelt.Provider value={{ edge, tier, grain }}>
+    <CritterFelt.Provider value={{ edge, tier, grain, body: c.body }}>
       <Body
         c={c}
         pose={pose}
@@ -118,11 +119,11 @@ function Critter({
 }
 
 /** A drawing that is not a Critter (the Hundred Whale): felt grain and the lift, no edge pass. */
-function FeltWhole({ children }: { children: ReactNode }) {
+function FeltWhole({ children, body }: { children: ReactNode; body: PaletteColor }) {
   const { grain } = useContext(CritterDrawing);
   return (
     <g className="ni-critter-lift">
-      <CritterFelt.Provider value={{ edge: false, tier: 'lg', grain }}>
+      <CritterFelt.Provider value={{ edge: false, tier: 'lg', grain, body }}>
         {children}
       </CritterFelt.Provider>
     </g>
@@ -152,8 +153,13 @@ const FRIEND_SCALE = 0.74;
  */
 const TURTLE_STEP = 210;
 const OLD_TURTLE_STEP = 186;
-const ROW_STEP = 190;
+const ROW_STEP = 196;
 const OLD_ROW_STEP = 118;
+/**
+ * A Ten Turtle's box is empty above its star badge (y < 46): two rows are drawn that much higher,
+ * so the front row stands a clear gap below the back row's feet within the old slot height.
+ */
+const TOP_TRIM = 48;
 const BACK_ROW_SHIFT = 60;
 /** A Ten Turtle's default width in a family, in CSS px (pebbles ≈ 9 px across). */
 const TURTLE_PX = 112;
@@ -205,7 +211,8 @@ function tensFamily(
       );
     }
   });
-  let h = frontY + CRITTER_H;
+  const trim = twoRows ? TOP_TRIM : 0;
+  let h = frontY + CRITTER_H - trim;
   // The old layout's height, for the art-slot rule below.
   const oldFrontY = twoRows ? OLD_ROW_STEP : 0;
   const oldH = Math.max(
@@ -217,7 +224,7 @@ function tensFamily(
     const fx = (lastRow - 1) * TURTLE_STEP + CRITTER_W - 18;
     const fy = frontY + CRITTER_H * (1 - FRIEND_SCALE) + 8;
     w = Math.max(w, fx + CRITTER_W * FRIEND_SCALE);
-    h = Math.max(h, fy + CRITTER_H * FRIEND_SCALE);
+    h = Math.max(h, fy + CRITTER_H * FRIEND_SCALE - trim);
     items.push(
       <Critter
         key="friend"
@@ -239,6 +246,7 @@ function tensFamily(
   const keepH = ((oldH + 12) * (w + 12)) / (widthAt(OLD_TURTLE_STEP) + 12) - 12;
   const lift = Math.max(0, keepH - h);
   h += lift;
+  const shiftY = lift - trim;
   // By default every turtle is drawn the same size (TURTLE_PX wide), however many ride together.
   // A teen draws bigger so the friend's smaller pebbles stay ≥ 9 px across too.
   const px = ones > 0 ? TURTLE_PX / FRIEND_SCALE : TURTLE_PX;
@@ -246,7 +254,7 @@ function tensFamily(
     w,
     h,
     size: Math.round((px * w) / CRITTER_W),
-    body: lift > 0 ? <g transform={`translate(0 ${lift})`}>{items}</g> : items,
+    body: shiftY !== 0 ? <g transform={`translate(0 ${shiftY})`}>{items}</g> : items,
   };
 }
 
@@ -281,7 +289,7 @@ function layoutFor(
         h: WHALE_H,
         size: 340,
         body: (
-          <FeltWhole>
+          <FeltWhole body={c.body}>
             <HundredWhaleBody palette={p.palette} pose={p.pose} frames={hundredFrames(n)} />
           </FeltWhole>
         ),

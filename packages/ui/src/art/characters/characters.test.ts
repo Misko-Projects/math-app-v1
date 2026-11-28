@@ -343,6 +343,27 @@ describe('felt islanders (slice 6)', () => {
     expect(CRITTER_EDGE['sea-dark']).toBeNull();
   });
 
+  it('puts a bead eye on a cream patch wherever ink on the felt under it is below 3:1', () => {
+    const dark = svg({
+      species: 'clockfish',
+      palette: 'sea',
+      number: 6,
+      family: 'clock',
+      size: 112,
+    });
+    expect(dark).toContain('data-patch="cream"');
+    const light = svg({ species: 'seal', palette: 'sun', number: 3, size: 112 });
+    expect(light).not.toContain('data-patch="cream"');
+    for (const p of PEBBLING_PALETTES) {
+      const body = PALETTE_FILLS[p].body;
+      for (const l of ['day', 'sunset'] as const) {
+        const bead = contrastRatio(feltColor('ink', l), feltColor(body, l));
+        const patch = contrastRatio(feltColor('cloud', l), feltColor(body, l));
+        expect(Math.max(bead, patch), `${p} ${l}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it('draws no gloss, no ground oval and no ink outline on an islander', () => {
     const out = svg({ species: 'seal', palette: 'sun', number: 7, size: 112 });
     expect(out).not.toMatch(/<ellipse[^>]*opacity/);
@@ -386,16 +407,18 @@ describe('felt islanders (slice 6)', () => {
       const h = Math.max(front + 200, ones > 0 ? front + 200 * 0.26 + 8 + 200 * 0.74 : 0);
       return (112 * (h + 12)) / (Math.max(row + CRITTER_W, friend) + 12);
     };
-    for (const n of [10, 13, 20, 30, 47, 50, 60, 80, 100])
-      expect(heightPx(n), String(n)).toBeGreaterThanOrEqual(oldPx(n) - 0.01);
+    // Every shipped tens number (residents.yaml): the slot keeps its height exactly (review R1).
+    for (const n of [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 30, 40, 50, 60, 70, 80, 90, 100])
+      expect(heightPx(n), String(n)).toBeCloseTo(oldPx(n), 2);
   });
 
   it('keeps a two-row family’s rows apart: the back row stands a full turtle above the front', () => {
     const out = svg({ species: 'turtle', palette: 'leaf', number: 60, family: 'tens', size: 112 });
     const ys = [...out.matchAll(/data-critter="turtle"[^>]*/g)].map((m) => m[0]);
     expect(ys.length).toBe(6);
-    // The front row sits 190 units below the back: a turtle's body (y 44…188) plus a clear gap.
-    expect(out).toContain('translate(0 190)');
+    // The front row sits 196 units below the back: the back row's feet end at y 188, the front
+    // row's star badge starts at 196 + 46, so 54 units (about 5 px at 112 px) of sea between them.
+    expect(out).toContain('translate(0 196)');
   });
 });
 
