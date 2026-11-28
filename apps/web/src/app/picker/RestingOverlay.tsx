@@ -40,33 +40,51 @@ export function restingLine(
 export function SleepyMoon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 220 160" className={className} aria-hidden="true" focusable="false">
-      <g fill="#f6d58a" stroke="#c9a245" strokeWidth={3} strokeLinejoin="round">
+      {/* Felt (slice 9): felt stars and moon over their own same-hue edge, a rim stitch that
+          runs round the face (never across it), a sewn sleepy eye and smile, a felt cheek. */}
+      <g
+        fill="#f0cb78"
+        stroke="#b9821b"
+        strokeWidth={4}
+        strokeLinejoin="round"
+        paintOrder="stroke"
+      >
         <path d="M30 34l4 9 9 4-9 4-4 9-4-9-9-4 9-4Z" />
         <path d="M186 22l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" />
         <path d="M176 104l3 6 6 3-6 3-3 6-3-6-6-3 6-3Z" />
       </g>
       <path
         d="M128 18a62 62 0 1 0 52 92A52 52 0 1 1 128 18Z"
-        fill="#f6d58a"
-        stroke="#c9a245"
-        strokeWidth={5}
+        fill="#f0cb78"
+        stroke="#b9821b"
+        strokeWidth={8}
         strokeLinejoin="round"
+        paintOrder="stroke"
+      />
+      <path
+        d="M117 26a54 54 0 1 0 51 82"
+        fill="none"
+        stroke="#fff4d2"
+        strokeWidth={2.5}
+        strokeDasharray="6 5"
+        strokeLinecap="round"
+        data-part="stitch"
       />
       <path
         d="M86 74q7 7 14 0"
         fill="none"
-        stroke="#264653"
+        stroke="#5a3a2a"
         strokeWidth={4.5}
         strokeLinecap="round"
       />
       <path
         d="M100 110q10 6 20 0"
         fill="none"
-        stroke="#264653"
+        stroke="#5a3a2a"
         strokeWidth={4}
         strokeLinecap="round"
       />
-      <circle cx={86} cy={96} r={7} fill="#f4a261" opacity={0.5} />
+      <circle cx={86} cy={96} r={7} fill="#f0ac98" />
       <g
         className="motion-loop animate-bob"
         fill="#c9d6ee"
