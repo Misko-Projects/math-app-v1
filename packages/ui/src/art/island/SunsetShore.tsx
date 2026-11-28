@@ -36,11 +36,7 @@ function SettingSun({ cx }: { cx: number }) {
   const r = SUN_R;
   const ring = r * 0.74;
   return (
-    <g
-      data-part="setting-sun"
-      className="motion-entrance"
-      style={{ animation: 'ni-sunset 4s ease-out both' }}
-    >
+    <g data-part="setting-sun" className="motion-entrance ni-setting-sun">
       <circle cx={cx} cy={cy} r={r * 1.32} fill={paint('sunshine-light')} />
       <circle cx={cx} cy={cy} r={r} fill={paint('sun')} />
       <Stitch

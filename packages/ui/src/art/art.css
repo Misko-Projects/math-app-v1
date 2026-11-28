@@ -25,6 +25,11 @@
   }
 }
 
+/* Zero specificity, so theme.css's reduced-motion .motion-entrance rules replace it with a fade. */
+:where(.ni-setting-sun) {
+  animation: ni-sunset 4s ease-out both;
+}
+
 @keyframes art-drift {
   from {
     transform: translateX(0);

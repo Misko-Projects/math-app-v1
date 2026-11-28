@@ -103,3 +103,26 @@ export const SunsetPortrait: Story = {
   render: () => <Sunset w={800} h={1280} />,
   play: sunsetPlay,
 };
+
+/** Reduced motion: the sun does not sink; it fades in where it rests (06 §7). */
+export const SunsetReducedMotion: Story = {
+  render: () => (
+    <div data-reduced-motion="true">
+      <Sunset w={960} h={600} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const sun = canvasElement.querySelector('[data-part="setting-sun"]') as SVGGElement;
+    await expect(getComputedStyle(sun).animationName).toBe('ni-fade-in');
+  },
+};
+
+/** Normal motion: the sun sinks once into place. */
+export const SunsetMotion: Story = {
+  render: () => <Sunset w={960} h={600} />,
+  play: async ({ canvasElement }) => {
+    const sun = canvasElement.querySelector('[data-part="setting-sun"]') as SVGGElement;
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      await expect(getComputedStyle(sun).animationName).toBe('ni-sunset');
+  },
+};
