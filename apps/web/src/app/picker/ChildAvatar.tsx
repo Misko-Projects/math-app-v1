@@ -39,15 +39,15 @@ const HAIR: Record<string, string> = {
  * Accent rings, in created order (they repeat after six; the letter and name still differ). The
  * felt dye of each pre-felt colour (Felt slice 9): the same hue a parent knows (teal stays teal),
  * no more saturated than before, and every pair at least as far apart (CIEDE2000) as the pre-felt
- * six, for normal, deuteranope and protanope vision (avatar.test). The letter always sits on cream.
+ * six, for normal, deuteranope and protanope vision under the repository's CVD simulation (tokens/cvd.ts; ChildAvatar.test). The letter always sits on cream.
  */
 export const ACCENTS = [
-  { ring: '#0f9287', deep: '#0a6158' }, // sea (teal)
+  { ring: '#179489', deep: '#0a6158' }, // sea (teal)
   { ring: '#e5b84e', deep: '#a07316' }, // sunshine
-  { ring: '#d96049', deep: '#9d4a2b' }, // coral
-  { ring: '#4d8e40', deep: '#2f5a29' }, // leaf
-  { ring: '#97c9f7', deep: '#3f6ea8' }, // sky
-  { ring: '#ccabf6', deep: '#6e4a99' }, // flower
+  { ring: '#da614a', deep: '#9d4a2b' }, // coral
+  { ring: '#508f41', deep: '#2f5a29' }, // leaf
+  { ring: '#95cbf8', deep: '#3f6ea8' }, // sky
+  { ring: '#d3aef8', deep: '#6e4a99' }, // flower
 ] as const;
 
 export function accentFor(index: number) {

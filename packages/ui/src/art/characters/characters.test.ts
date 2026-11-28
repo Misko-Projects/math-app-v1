@@ -357,6 +357,19 @@ describe('felt islanders (slice 6)', () => {
     const light = svg({ species: 'seal', palette: 'sun', number: 3, size: 112 });
     expect(light).not.toContain('data-patch="cream"');
     expect(light).not.toContain('data-part="lid-patch"');
+    // A closed eye keeps exactly the open eye's patch: the same size, and only where the open eye
+    // has one (Seela: navy body; Tenley: navy body, eyes on light felt).
+    const radii = (html: string, part: RegExp) =>
+      [...html.matchAll(part)].map((m) => Number(m[1])).sort((a, b) => a - b);
+    for (const r of [
+      { species: 'seahorse', palette: 'sea', number: 5 },
+      { species: 'turtle', palette: 'sea', number: 10, family: 'tens' },
+    ] as const) {
+      const out = svg({ ...r, size: 112 });
+      const open = radii(out, /data-patch="cream"><circle[^>]*r="([\d.]+)"/g);
+      const closed = radii(out, /r="([\d.]+)"[^>]*data-part="lid-patch"/g);
+      expect(closed, r.species).toEqual(open);
+    }
     for (const p of PEBBLING_PALETTES) {
       const body = PALETTE_FILLS[p].body;
       for (const l of ['day', 'sunset'] as const) {

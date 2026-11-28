@@ -309,7 +309,19 @@ export function Blink({
   lid = 'ink',
   children,
 }: {
-  eyes: readonly { x: number; y: number; r: number; bulb?: EyeBulb }[];
+  /**
+   * Each eye: the lid's radius `r`; `bead`, the open eye's bead radius (default: an eye of radius
+   * `r` with a white); `on`, the felt the open eye sits on (default: the body), so the closed eye
+   * keeps exactly the open eye's cream patch, or none.
+   */
+  eyes: readonly {
+    x: number;
+    y: number;
+    r: number;
+    bead?: number;
+    on?: PaletteColor;
+    bulb?: EyeBulb;
+  }[];
   delay?: number;
   lid?: PaletteColor;
   children: ReactNode;
@@ -318,7 +330,6 @@ export function Blink({
   if (f.edge) return null;
   const style: CSSProperties | undefined =
     delay !== undefined ? { animationDelay: `${delay}s` } : undefined;
-  const patch = needsEyePatch(f.body);
   return (
     <g data-part="blink">
       <g className="motion-loop art-blink-open" style={style}>
@@ -329,11 +340,11 @@ export function Blink({
           <g key={`${e.x},${e.y}`}>
             {/* On a body the open eye sits in a cream patch (navy islanders), the closed one does
                 too: the patch never flashes away for the blink. */}
-            {patch ? (
+            {needsEyePatch(e.on ?? f.body) ? (
               <circle
                 cx={e.x}
                 cy={e.y}
-                r={beadR(e.r, true) * 1.4}
+                r={(e.bead ?? beadR(e.r, true)) * 1.4}
                 fill={paint('cloud')}
                 data-part="lid-patch"
               />
@@ -361,8 +372,8 @@ export function Eyes({
   return (
     <Blink
       eyes={[
-        { x: left[0], y: left[1], r },
-        { x: right[0], y: right[1], r },
+        { x: left[0], y: left[1], r, bead: r, on: eye.on },
+        { x: right[0], y: right[1], r, bead: r, on: eye.on },
       ]}
       delay={delay}
     >

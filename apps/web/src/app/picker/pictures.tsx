@@ -40,7 +40,7 @@ export const PICTURE_FELT = {
     hullEdge: '#8e6741',
     mast: '#8e6741',
     sail: '#fffbf2',
-    sailEdge: '#9a8a70',
+    sailEdge: '#8a7a62',
     sail2: '#f0c860',
     sail2Edge: '#a87a12',
     pennant: '#d0603f',
@@ -48,7 +48,7 @@ export const PICTURE_FELT = {
     wave: '#5f97b0',
     waveEdge: '#3e7590',
   },
-  sun: { disc: '#f2c443', edge: '#b9821b', ray: '#e8923f', rayEdge: '#b3651f' },
+  sun: { disc: '#f2c443', edge: '#a87a12', ray: '#e8923f', rayEdge: '#b3651f' },
   tree: {
     trunk: '#c89a69',
     trunkEdge: '#8e6741',
@@ -63,7 +63,7 @@ export const PICTURE_FELT = {
     petal: '#c3a0e3',
     petalEdge: '#7a5aa6',
     centre: '#f2c443',
-    centreEdge: '#b9821b',
+    centreEdge: '#a87a12',
     stem: '#4a7a3f',
     leaf: '#8db979',
     leafEdge: '#4a7a3f',
@@ -100,9 +100,35 @@ const LIFT: CSSProperties = { filter: 'drop-shadow(0 1.6px 1.2px rgb(74 42 18 / 
 
 const ROUND = { strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
 
-/** A felt piece: its fill over a same-hue edge, of which only the outer half shows. */
-function Piece({ d, fill, edge, w = 4 }: { d: string; fill: string; edge: string; w?: number }) {
-  return <path d={d} fill={fill} stroke={edge} strokeWidth={w} paintOrder="stroke" {...ROUND} />;
+/**
+ * A felt piece: its fill over a same-hue edge, of which only the outer half shows. A piece that
+ * defines the picture holds 3:1 on the key by its felt or its edge (pictures.test); `scenery` (the
+ * palm's sand) is ground under the picture and keeps the soft scenery edge (about 2:1).
+ */
+function Piece({
+  d,
+  fill,
+  edge,
+  w = 4,
+  scenery = false,
+}: {
+  d: string;
+  fill: string;
+  edge: string;
+  w?: number;
+  scenery?: boolean;
+}) {
+  return (
+    <path
+      d={d}
+      fill={fill}
+      stroke={edge}
+      strokeWidth={w}
+      paintOrder="stroke"
+      data-felt={scenery ? 'scenery' : undefined}
+      {...ROUND}
+    />
+  );
 }
 
 /** A running stitch: a dashed thread with round ends. */
@@ -254,7 +280,7 @@ function Tree() {
   return (
     <>
       {/* The sand: a flat felt mound the palm stands in (no oval). */}
-      <Piece d="M22 89c3-6 14-9 28-9s25 3 28 9Z" fill={c.sand} edge={c.sandEdge} w={3} />
+      <Piece d="M22 89c3-6 14-9 28-9s25 3 28 9Z" fill={c.sand} edge={c.sandEdge} w={3} scenery />
       <Piece d="M44 84c0-18-3-34 1-50h9c-3 16 0 32 2 50Z" fill={c.trunk} edge={c.trunkEdge} />
       <Stitch d="M46.5 70h8M46.5 56h7M46.5 44h7" color={c.trunkEdge} w={2} />
       <g>

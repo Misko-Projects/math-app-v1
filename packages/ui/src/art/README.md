@@ -5,13 +5,18 @@ All Number Island art is SVG React components, parameterised by state (05 §11).
 
 ## Rules
 
-- **Paint only with the tokens.** Use `paint('sea')` (→ `var(--color-sea)`) and `filled(fill)`;
-  never a hex, `rgb()` or a colour outside `PALETTE`. `art.test.ts` enforces it per file. One
-  palette drives every piece, and a `data-lighting="sunset"` scene re-tints them all
-  (theme.css remaps only the environment colours; ink, pebble, paper and cloud stay put).
-- **Outline every fill in its shade** from `OUTLINE_OF` (2–3 px at design size, `STROKE`), with
-  rounded joins and caps. One soft highlight (`Highlight`, top-left) and one contact shadow
-  (`ContactShadow`). No gradients except the sky and sea washes.
+- **Paint only with the tokens.** Use `paint('sea')` (→ `var(--color-sea)`); never a hex, `rgb()`
+  or a colour outside `PALETTE` in the files `art.test.ts` lists. One felt palette drives every
+  piece (there is no other palette: Felt slice 9 deleted the pre-felt one), and a
+  `data-lighting="sunset"` scene re-tints them all (theme.css remaps only the environment colours;
+  ink, pebble, paper and cloud stay put).
+- **Felt & Stitch, no outlines.** A piece is cut felt: its colour, a running stitch (`Stitch`,
+  `core/felt.tsx`) and grain on big pieces. No ink outline, no highlight, no shadow oval, no
+  gradient. A piece that must hold 3:1 and does not by its felt gets a thin edge of its own hue
+  (`SHADE_OF`, or a building's `FELT_EDGE`), drawn under the fill (`paint-order: stroke`) so the
+  piece's extent does not change. Lift is a CSS drop-shadow on the placed piece, never a shape.
+- **Never put `data-part` on decoration inside a widget:** the fit test reads every `[data-part]`
+  in a widget as a counted piece (mark stitches `data-felt` instead).
 - **Contrast (06 §7):** numerals and controls ≥ 4.5:1, icons, rings and state outlines ≥ 3:1, by
   day *and* at sunset. Add each new meaningful mark/background pair to `core/contrast.ts`;
   `art.test.ts` checks every row in both lightings and the style guide displays them.
@@ -34,7 +39,7 @@ All Number Island art is SVG React components, parameterised by state (05 §11).
 
 | Folder | What |
 |---|---|
-| `core/` | `ArtSvg` root, `paint`/`filled`/`OUTLINE_OF`, `ContactShadow`/`Highlight`, shared types (`BuildingStage`, `BuildingArt`, `ItemArt`), the contrast table |
+| `core/` | `ArtSvg` root, `paint`/`SHADE_OF`, the felt kit (`Stitch`, `Grain`, `FeltGrainDefs`), shared types (`BuildingStage`, `BuildingArt`, `ItemArt`), the contrast table |
 | `island/` | the island scene: geometry (`plotBox`, `plotCenter`, outlines), sky, layered sea with parallax, land, terrain tiles, plot markers, numbered road stones |
 | `buildings/` | `buildingArt`: `building/<id>` → component taking `stage: 'construction' \| 1 \| 2 \| 3` |
 | `characters/` | the guide, Glim and the Pebbling generator |
