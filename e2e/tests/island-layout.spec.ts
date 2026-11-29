@@ -144,3 +144,56 @@ for (const viewport of VIEWPORTS) {
     expect(errors).toEqual([]);
   });
 }
+
+/**
+ * How far each request's speaker reaches into its own bubble, as `<n> px` lines: the overlap with
+ * the bubble, and the gap above the speaker when it is under the bubble (at least 12 px, 06 §4).
+ */
+async function speakerOverBubble(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-testid="requests"] > li')).flatMap((li, i) => {
+      const s = li.querySelector('.ni-replay')?.getBoundingClientRect();
+      const b = li.querySelector('.ni-bubble')?.getBoundingClientRect();
+      if (!s || !b) return [`card ${i}: no speaker or bubble`];
+      const across = Math.min(s.right, b.right) - Math.max(s.left, b.left);
+      const gap = s.top - b.bottom;
+      return across > 0 && gap < 12
+        ? [`card ${i}: speaker ${gap.toFixed(1)} px under the bubble`]
+        : [];
+    }),
+  );
+}
+
+// A family of small islanders (Ten Turtles, the Hundred Whale's pod) is much shorter than the
+// speaker; any resident may be. The speaker keeps its own place beside the resident, under the
+// bubble, whatever the resident's height and however many pictures the bubble holds, for the
+// kindergarten speaker (88 px) and the grade 1+ one (72 px).
+for (const viewport of VIEWPORTS)
+  for (const child of [ADA, BEN])
+    test(`the island at ${viewport.width} × ${viewport.height} (${child.name}): no request's speaker covers its bubble`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await seedLocalChild(page, ADA, BEN);
+      await seedLocalEvents(page, sharedIslandEvents);
+      await page.getByTestId('tap-to-start').click();
+      await page.getByRole('button', { name: child.name, exact: true }).click();
+      await expect(page.getByTestId('child-home')).toBeVisible();
+      const cards = page.getByTestId('requests').getByRole('listitem');
+      await expect(cards.first()).toBeVisible();
+      expect(await speakerOverBubble(page)).toEqual([]);
+      // Every resident as short as it could be drawn, and a bubble of two rows of pictures.
+      await page.evaluate(() => {
+        for (const el of Array.from(
+          document.querySelectorAll<HTMLElement>('[data-testid="requests"] [data-pebbling]'),
+        ))
+          el.style.height = '4px';
+      });
+      await cards
+        .first()
+        .locator('.ni-bubble')
+        .evaluate((bubble) => {
+          (bubble as HTMLElement).style.paddingTop = '70px';
+        });
+      await expect.poll(() => speakerOverBubble(page)).toEqual([]);
+    });

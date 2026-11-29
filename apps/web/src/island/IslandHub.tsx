@@ -839,13 +839,29 @@ export function IslandHub({
                         )}
                       </span>
                     </SpeechBubble>
-                    {resident ? (
-                      <Pebbling
-                        {...pebblingFromResident(resident)}
-                        pose={i === 0 ? 'wave' : 'idle'}
-                        size={112}
+                    {/* The resident, and the speaker's place beside it: the row is at least as tall
+                        and as wide as the speaker needs, so a short family of small islanders never
+                        lets the speaker reach up over the bubble. The place is as wide as the
+                        speaker less the button's 4 px padding (the speaker sits at the card's
+                        corner) and as tall as the speaker, so it keeps ≥ 12 px under the bubble. */}
+                    <span className="flex items-end gap-3 self-stretch">
+                      {resident ? (
+                        <Pebbling
+                          {...pebblingFromResident(resident)}
+                          pose={i === 0 ? 'wave' : 'idle'}
+                          size={112}
+                        />
+                      ) : null}
+                      <span
+                        aria-hidden="true"
+                        className="ml-auto shrink-0"
+                        data-speaker-place=""
+                        style={{
+                          width: 'calc(var(--target-icon) - 4px)',
+                          height: 'var(--target-icon)',
+                        }}
                       />
-                    ) : null}
+                    </span>
                   </button>
                   {/* Beside the resident, in the card's free corner. */}
                   <span className="absolute right-0 bottom-0">

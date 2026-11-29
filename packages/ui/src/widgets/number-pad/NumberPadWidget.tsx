@@ -3,6 +3,7 @@ import type { ExpressionToken, WidgetAction } from '@number-island/shared';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
+import { BAR_ROD_GAP_PX, BAR_ROD_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
 import {
   applyPadKey,
@@ -54,8 +55,8 @@ const BAR_NUMERAL = 32;
 const BAR_BOX = 64;
 const BAR_COUNTED = 22;
 /** A base-ten rod counted as a piece: ≥ 9 px wide, ≥ 6 px from the next rod in its row. */
-const BAR_ROD = 9;
-const BAR_ROD_GAP = 6;
+const BAR_ROD = BAR_ROD_PX;
+const BAR_ROD_GAP = BAR_ROD_GAP_PX;
 /** Text steps a legible layout may take: one more than TEXT_STEPS, to 32 px (number-pad.css). */
 const TEXT_STEPS_LEGIBLE = 4;
 /** The least a picture beside the sentence is given (one-row pad, `beside`). */

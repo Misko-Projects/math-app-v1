@@ -30,6 +30,13 @@ export const TARGET_PX = {
 /** 06 §4 minimum spacing between touch targets, in CSS px. */
 export const TARGET_GAP_PX = 12;
 
+/**
+ * 05 §11: a base-ten rod a child counts as a piece (no numeral gives the count) is at least 9 px
+ * wide and at least 6 px from the next rod in its row.
+ */
+export const BAR_ROD_PX = 9;
+export const BAR_ROD_GAP_PX = 6;
+
 /** 06 §4 default snap distance for drag targets, in CSS px (a child setting can change it, 06 §7). */
 export const DEFAULT_SNAP_RADIUS_PX = 48;
 

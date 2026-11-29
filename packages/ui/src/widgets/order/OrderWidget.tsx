@@ -9,7 +9,7 @@ import {
   useSpeech,
   useUiPreferences,
 } from '../../preferences/UiProvider';
-import { MIN_TARGET_PX, TARGET_PX } from '../../tokens/tokens';
+import { BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX, TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo, wait } from '../demo';
 import {
   CheckButton,
@@ -1025,6 +1025,13 @@ export function OrderWidget({
         const s = Math.min(w / STRIP_FRAME.w, h / STRIP_FRAME.h, 4);
         const part = Math.min(STRIP_FRAME.partsH, STRIP_FRAME.partsW / spec.parts);
         share = Math.min(share, (s * part) / BAR_COUNTED);
+      }
+      // Base-ten blocks with no numeral (PV.02.t2): a child counts the rods. BaseTenView draws
+      // them 14 px wide and 10 px apart, scaled to fit the picture box (FitPicture, at most 1.5 ×).
+      if (spec?.kind === 'base-ten' && spec.tens > 0) {
+        const nat = naturalPictureSize(spec);
+        const s = Math.min(w / nat.w, h / nat.h, 1.5);
+        share = Math.min(share, (s * 14) / BAR_ROD_PX, (s * 10) / BAR_ROD_GAP_PX);
       }
     }
     return share;

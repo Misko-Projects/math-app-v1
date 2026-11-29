@@ -93,57 +93,11 @@ export interface LegibilityException {
   reason: string;
 }
 
-const PAD_PIECES =
-  'Seven or eight flats and ten rods at 960 × 600: the pad picks the layout that draws the rods widest (one row under the question, or flats in rows of four with the rods under them, beside the answer box), and the question is 266 px tall, so rods stay under 9 px; follow-up: a taller picture step for counted pieces.';
-const ORDER_PIECES =
-  'Tens rods on three order cards with no numeral: a card is about 100 px tall at 960 × 600; follow-up: base-ten order cards drawn to the rod bar.';
-
 /**
  * The screens that keep under a bar, each bounded. A miss not listed fails, a listed miss drawn
  * under its floor fails, and a listed seed that holds its bar fails (remove it).
  */
 export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [
-  {
-    template: 'PV.04.t5',
-    bar: 'rod',
-    at: '960x600',
-    seeds: [6, 7],
-    floorPx: 7.7,
-    reason: PAD_PIECES,
-  },
-  {
-    template: 'PV.04.t5',
-    bar: 'rodGap',
-    at: '960x600',
-    seeds: [7],
-    floorPx: 5.5,
-    reason: PAD_PIECES,
-  },
-  {
-    template: 'PV.02.t2',
-    bar: 'rod',
-    at: '960x600',
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    floorPx: 6.8,
-    reason: ORDER_PIECES,
-  },
-  {
-    template: 'PV.02.t2',
-    bar: 'rodGap',
-    at: '960x600',
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    floorPx: 4.9,
-    reason: ORDER_PIECES,
-  },
-  {
-    template: 'CPS.06.t2',
-    bar: 'counted',
-    at: '960x600',
-    seeds: [4],
-    floorPx: 18,
-    reason:
-      'Six cards of two plates (ways to make 7) in one row: a card is about 123 px wide, so 4 counter columns draw at 18 px; follow-up: bound the ways shown at once.',
-  },
   {
     template: 'CMP.07.t3',
     bar: 'counted',
@@ -151,15 +105,7 @@ export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [
     seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     floorPx: 18,
     reason:
-      'Double ten-frames (bar 20) on cards at most 122 px tall: the board and the tray each hold a card row in 366 px; follow-up: an order layout for frames at 960 × 600.',
-  },
-  {
-    template: 'FRA.07.t2',
-    bar: 'target',
-    at: '960x600',
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    floorPx: 45,
-    reason: 'A share piece to drag (equal-share) of 46 px; fix: pieces of 64 px.',
+      'Double ten-frames (bar 20) on three cards of 214 × 122 at 960 × 600: the board, the tray and Check take 366 px of height (compact, no hand room), and frames side by side would need cards about 270 px wide where three cards with Check beside get 224; follow-up: an order layout for double frames (e.g. the tray beside the board).',
   },
 ];
 

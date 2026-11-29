@@ -10,10 +10,13 @@ import { localEvents, seedLocalChild, seedLocalEvents } from '../fixtures/localC
 // waits on, or asserts, elapsed real time: a step is over when its effect is on screen.
 
 const CHILD = { id: '019c0000-0000-7000-8000-00000000e2b2', name: 'Ada', grade: 'K' as const };
+/** A grade 2 child: from grade 1 the build sheet writes each building's name. */
+const READER = { id: '019c0000-0000-7000-8000-00000000e2c3', name: 'Ben', grade: '2' as const };
+type Child = typeof CHILD | typeof READER;
 
-const produced = (materials: Record<string, number>) => ({
+const produced = (materials: Record<string, number>, child: Child = CHILD) => ({
   type: 'material.produced',
-  childId: CHILD.id,
+  childId: child.id,
   payload: { sessionId: 'seed', requestId: 'seed', workshopId: 'practice-pier', materials },
 });
 
@@ -24,11 +27,11 @@ const overflow = (page: Page) =>
     h: document.documentElement.scrollHeight - window.innerHeight,
   }));
 
-async function openIsland(page: Page, materials: Record<string, number>) {
-  await seedLocalChild(page, CHILD);
-  await seedLocalEvents(page, [produced(materials)]);
+async function openIsland(page: Page, materials: Record<string, number>, child: Child = CHILD) {
+  await seedLocalChild(page, child);
+  await seedLocalEvents(page, [produced(materials, child)]);
   await page.getByTestId('tap-to-start').click();
-  await page.getByRole('button', { name: CHILD.name, exact: true }).click();
+  await page.getByRole('button', { name: child.name, exact: true }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();
   await expect(page.getByTestId('requests').locator('[data-request]').first()).toBeVisible();
 }
@@ -37,21 +40,42 @@ async function openIsland(page: Page, materials: Record<string, number>) {
 async function expectSheetFits(page: Page) {
   const sheet = page.getByTestId('build-sheet');
   await expect(sheet).toBeVisible();
-  const fits = await page.evaluate(() => {
-    const dialog = document.querySelector('dialog[open]');
-    if (!dialog) return { scrolls: true, outside: ['no dialog'] };
-    const scrolls = [dialog, ...Array.from(dialog.querySelectorAll('*'))].some(
-      (el) => el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible',
-    );
-    const outside = Array.from(dialog.querySelectorAll('[data-card], button'))
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
-      })
-      .map((el) => el.getAttribute('data-card') ?? el.getAttribute('aria-label') ?? el.tagName);
-    return { scrolls, outside };
-  });
-  expect(fits).toEqual({ scrolls: false, outside: [] });
+  // Read once the sheet has settled (it opens with an animation): what scrolls, by name. A
+  // recipe's bundle of rods clips its drawing on purpose (overflow hidden); it does not scroll.
+  const fits = () =>
+    page.evaluate(() => {
+      const dialog = document.querySelector('dialog[open]');
+      if (!dialog) return { scrolls: ['no dialog'], outside: [], cut: [] };
+      const scrolls = [dialog, ...Array.from(dialog.querySelectorAll('*'))]
+        .filter(
+          (el) =>
+            el.scrollHeight > el.clientHeight + 1 &&
+            /auto|scroll/.test(getComputedStyle(el).overflowY),
+        )
+        .map((el) => `${el.tagName} ${el.scrollHeight}/${el.clientHeight}`);
+      const outside = Array.from(dialog.querySelectorAll('[data-card], button'))
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
+        })
+        .map((el) => el.getAttribute('data-card') ?? el.getAttribute('aria-label') ?? el.tagName);
+      // Every building's name a reader sees is whole, at its size (24 px), inside its card.
+      const cut = Array.from(dialog.querySelectorAll<HTMLElement>('[data-card] span.font-body'))
+        .filter((el) => {
+          const card = el.closest('[data-card]')?.getBoundingClientRect();
+          const r = el.getBoundingClientRect();
+          return (
+            el.scrollWidth > el.clientWidth + 1 ||
+            Number.parseFloat(getComputedStyle(el).fontSize) < 24 ||
+            !card ||
+            r.left < card.left ||
+            r.right > card.right
+          );
+        })
+        .map((el) => el.textContent ?? '');
+      return { scrolls, outside, cut };
+    });
+  await expect.poll(fits).toEqual({ scrolls: [], outside: [], cut: [] });
   for (const button of await sheet.getByRole('button').all()) {
     const box = await button.boundingBox();
     expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(64);
@@ -172,19 +196,66 @@ test('the Numbered Road: lay the next stones and count on to each', async ({ pag
   expect(await overflow(page)).toEqual({ w: 0, h: 0 });
 });
 
-test('the build sheet fits a 960 × 600 screen', async ({ page }) => {
+for (const [width, height, child] of [
+  [960, 600, CHILD],
+  [960, 600, READER],
+  [1280, 800, READER],
+] as const)
+  test(`the build sheet fits a ${width} × ${height} screen (${child.name}, grade ${child.grade})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openIsland(page, { stone: 7, light: 3 }, child);
+    expect(await overflow(page)).toEqual({ w: 0, h: 0 });
+    await page.getByRole('button', { name: 'Build', exact: true }).click();
+    const sheet = page.getByTestId('build-sheet');
+    const pages = Number(await sheet.getAttribute('data-pages'));
+    await expectSheetFits(page);
+    for (let p = 1; p < pages; p += 1) {
+      await page.getByTestId('build-next').click();
+      await expect(sheet).toHaveAttribute('data-page', String(p));
+      await expectSheetFits(page);
+    }
+  });
+
+// A grade 2 child who can make the Festival Stage bigger: its recipe has three wide lines, so its
+// card has a page of its own (Make it bigger beside the recipe), and no page of the sheet scrolls.
+test('the build sheet fits 960 × 600 with a three-line upgrade ready (Ben, grade 2)', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 960, height: 600 });
-  await openIsland(page, { stone: 7, light: 3 });
-  expect(await overflow(page)).toEqual({ w: 0, h: 0 });
+  await seedLocalChild(page, READER);
+  await seedLocalEvents(page, [
+    {
+      type: 'building.placed',
+      childId: READER.id,
+      payload: { instanceId: 'festival-stage', buildingId: 'festival-stage', plot: [10, 4] },
+    },
+    produced({ plank: 99, stone: 99, coin: 99, light: 99 }, READER),
+  ]);
+  await page.getByTestId('tap-to-start').click();
+  await page.getByRole('button', { name: READER.name, exact: true }).click();
+  await expect(page.getByTestId('child-home')).toBeVisible();
   await page.getByRole('button', { name: 'Build', exact: true }).click();
   const sheet = page.getByTestId('build-sheet');
+  const festival = sheet.locator('[data-card="festival-stage"]');
+  await expect(sheet).toHaveAttribute('data-page', '0');
   const pages = Number(await sheet.getAttribute('data-pages'));
-  await expectSheetFits(page);
-  for (let p = 1; p < pages; p += 1) {
-    await page.getByTestId('build-next').click();
-    await expect(sheet).toHaveAttribute('data-page', String(p));
+  let seen = false;
+  for (let p = 0; p < pages; p += 1) {
+    if (p > 0) {
+      await page.getByTestId('build-next').click();
+      await expect(sheet).toHaveAttribute('data-page', String(p));
+    }
     await expectSheetFits(page);
+    if ((await festival.count()) === 0) continue;
+    seen = true;
+    await expect(festival).toHaveAttribute('data-state', 'ready');
+    await expect(festival.getByRole('button', { name: 'Make it bigger' })).toBeInViewport({
+      ratio: 1,
+    });
   }
+  expect(seen).toBe(true);
 });
 
 test('while a plot is chosen, every tap reaches the control under it (960 × 600)', async ({
