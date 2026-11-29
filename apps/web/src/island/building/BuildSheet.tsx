@@ -23,7 +23,7 @@ import {
   useSpeech,
   useUiPreferences,
 } from '@number-island/ui';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { PileMode } from '../Storehouse';
 import { HammerIcon, StoneChip } from './BuildIcons';
 import type { BuildCard, RecipeNeed, RuleHint } from './rules';
@@ -240,6 +240,52 @@ function Card({
         : hint
           ? HINT_LINE[hint.kind]
           : null;
+  // The card's action: Build / Make it bigger, or why not yet (what unlocks it, and the speaker
+  // that says why).
+  const buy =
+    card.state === 'ready' ? (
+      <BigButton
+        label={card.instanceId === null ? 'ui.build.build' : 'ui.build.upgrade'}
+        icon={<HammerIcon size={40} />}
+        tone="leaf"
+        onPress={() => onBuy(card)}
+      />
+    ) : null;
+  const unlocks =
+    card.state === 'locked' ? (
+      <>
+        <LockIcon />
+        {card.hints.map((h) => (
+          <Hint key={JSON.stringify(h)} hint={h} gameData={gameData} />
+        ))}
+      </>
+    ) : null;
+  const speaker = why ? <ReplayButton caption={false} onPress={() => say(why)} /> : null;
+  const whyNot = (parts: ReactNode) => (
+    <span className="flex items-center gap-2" data-testid="card-why">
+      {parts}
+    </span>
+  );
+  // Without names (kindergarten) the whole action stays beside the picture. With names (grade 1
+  // up) only the speaker does: Build / Make it bigger and what unlocks a card are wide, so they
+  // leave the name's row and share the recipe's last line (the name keeps the card's width).
+  const inNameRow = textLabels
+    ? speaker
+    : (buy ??
+      whyNot(
+        <>
+          {unlocks}
+          {speaker}
+        </>,
+      ));
+  const besideRecipe = textLabels ? (buy ?? (unlocks ? whyNot(unlocks) : null)) : null;
+  const recipe = (
+    <ul className="flex flex-col gap-2">
+      {card.needs.map((need) => (
+        <RecipeLine key={need.materialId} need={need} gameData={gameData} mode={mode} cell={cell} />
+      ))}
+    </ul>
+  );
   return (
     <li
       className="flex min-w-0 flex-1 flex-col gap-3 rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep"
@@ -266,7 +312,11 @@ function Card({
         </button>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
           {textLabels ? (
-            <span className="max-w-full truncate font-body text-[1.5rem] font-bold leading-tight text-ink">
+            // The whole name, wrapped to a second line when it is long: never cut short.
+            <span
+              className="max-w-full text-balance break-words font-body text-[1.5rem] font-bold leading-tight text-ink"
+              data-name=""
+            >
               {text(name)}
             </span>
           ) : null}
@@ -285,38 +335,18 @@ function Card({
             </span>
           )}
         </div>
-        {card.state === 'ready' ? (
-          <BigButton
-            label={card.instanceId === null ? 'ui.build.build' : 'ui.build.upgrade'}
-            icon={<HammerIcon size={40} />}
-            tone="leaf"
-            onPress={() => onBuy(card)}
-          />
-        ) : (
-          <span className="flex items-center gap-2" data-testid="card-why">
-            {card.state === 'locked' ? (
-              <>
-                <LockIcon />
-                {card.hints.map((h) => (
-                  <Hint key={JSON.stringify(h)} hint={h} gameData={gameData} />
-                ))}
-              </>
-            ) : null}
-            {why ? <ReplayButton caption={false} onPress={() => say(why)} /> : null}
-          </span>
-        )}
+        {inNameRow}
       </div>
-      <ul className="flex flex-col gap-2">
-        {card.needs.map((need) => (
-          <RecipeLine
-            key={need.materialId}
-            need={need}
-            gameData={gameData}
-            mode={mode}
-            cell={cell}
-          />
-        ))}
-      </ul>
+      {besideRecipe ? (
+        // At the right of the recipe's last line, or under it when both do not fit (the other
+        // lines each keep a row of their own: the list's items flow in this row, `contents`).
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-2 [&>ul]:contents [&>ul>li:not(:last-child)]:basis-full">
+          {recipe}
+          <span className="ml-auto">{besideRecipe}</span>
+        </div>
+      ) : (
+        recipe
+      )}
     </li>
   );
 }
