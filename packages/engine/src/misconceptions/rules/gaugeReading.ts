@@ -3,7 +3,7 @@
 // - MC.gauge-nearest-label (`gaugeNearestLabel`): gives a numbered mark next to the reading
 //   instead of the mark the needle or the water is on (the reading sits between two numbers);
 // - MC.gauge-count-ticks (`gaugeCountTicks`): counts the marks up to the reading as ones when
-//   each mark stands for more (grams by 50: 250 read as 5).
+//   each mark stands for more (grams by 10: 30 read as 3).
 // Each returns null (never matches) when its buggy answer equals the correct one.
 
 import type { GeneratedItem, ResponseValue } from '@number-island/shared';

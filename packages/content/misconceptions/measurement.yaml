@@ -134,9 +134,9 @@ misconceptions:
       Find two numbers on a kitchen scale and count the marks between them. Ask how much one mark
       must be worth to get from one number to the next.
     examples:
-      - params: { instrument: scale, unit: g, ticksEvery: 50, value: 250 }
-        response: { kind: number, value: 5 }
+      - params: { instrument: scale, unit: g, ticksEvery: 10, value: 30 }
+        response: { kind: number, value: 3 }
         match: true
-      - params: { instrument: scale, unit: g, ticksEvery: 50, value: 250 }
-        response: { kind: number, value: 250 }
+      - params: { instrument: scale, unit: g, ticksEvery: 10, value: 30 }
+        response: { kind: number, value: 30 }
         match: false

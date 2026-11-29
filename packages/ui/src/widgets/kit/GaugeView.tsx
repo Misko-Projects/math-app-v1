@@ -14,7 +14,8 @@ import './gauge.css';
  * (their own same-hue edges, the grain on the large pieces, a soft lift on the case); the ticks,
  * numerals, needle and water surface are maths marks, plain and sharp, never lifted. Numerals are
  * drawn at 32 px (the project's numeral bar, as the charts draw theirs) and the picture never
- * shrinks below that; it fits beside number-pad's box at 960 × 600 (the dial is 300 × 322).
+ * shrinks below that: the scale is 232 px tall and the jug 226, the height number-pad gives its picture above
+ * the answer box at 960 × 600 (fit check).
  */
 
 export type GaugeSpec = Extract<StimulusSpec, { kind: 'gauge' }>;
@@ -93,10 +94,19 @@ const polar = (cx: number, cy: number, r: number, deg: number): [number, number]
 };
 
 /** The dial drawing (px): the face, the tick ring and the numerals' ring. */
-export const DIAL = { w: 300, h: 322, cx: 150, cy: 180, face: 134, r: 128, labelR: 70 } as const;
+export const DIAL = {
+  w: 220,
+  h: 232,
+  cx: 110,
+  cy: 124,
+  rim: 106,
+  face: 100,
+  r: 94,
+  labelR: 50,
+} as const;
 export const DIAL_SIZE = { w: DIAL.w, h: DIAL.h } as const;
-const MAJOR_LEN = 22;
-const MINOR_LEN = 12;
+const MAJOR_LEN = 12;
+const MINOR_LEN = 8;
 /** A numeral's ink box at 32 px (Baloo 2 bold: about 19 px a digit, 24 px tall), and its air. */
 const NUMERAL_BOX = { digit: 19, h: 24, air: 4 } as const;
 
@@ -136,10 +146,10 @@ export function dialLabels(g: GaugeSpec): number[] {
 }
 
 function Dial({ g }: { g: GaugeSpec }) {
-  const { w: W, h: H, cx, cy, face, r: R, labelR } = DIAL;
+  const { w: W, h: H, cx, cy, rim, face, r: R, labelR } = DIAL;
   const grain = useGrainId('gauge-dial');
   const labels = dialLabels(g);
-  const [nx, ny] = polar(cx, cy, R - 6, dialAngle(g, g.value));
+  const [nx, ny] = polar(cx, cy, R - 2, dialAngle(g, g.value));
   return (
     <svg
       className="ni-gauge__svg"
@@ -149,23 +159,15 @@ function Dial({ g }: { g: GaugeSpec }) {
       aria-hidden="true"
     >
       <GrainDefs id={grain} />
-      {/* The felt case, lifted a little: the pan on its stem, the coral body, the cream face. */}
+      {/* The felt case, lifted a little: the pan on its stem, a coral rim, the cream face. */}
       <g className="ni-gauge__case">
         <path
           className="ni-gauge__pan"
-          d={`M${cx - 104} 10 Q${cx} 44 ${cx + 104} 10 Q${cx} 26 ${cx - 104} 10 Z`}
+          d={`M${cx - 88} 4 Q${cx} 34 ${cx + 88} 4 Q${cx} 17 ${cx - 88} 4 Z`}
         />
-        <rect className="ni-gauge__stem" x={cx - 14} y={24} width={28} height={22} rx={6} />
-        <rect className="ni-gauge__body" x={6} y={40} width={W - 12} height={H - 44} rx={40} />
-        <rect
-          x={6}
-          y={40}
-          width={W - 12}
-          height={H - 44}
-          rx={40}
-          fill={`url(#${grain})`}
-          style={GRAIN_LAYER}
-        />
+        <rect className="ni-gauge__stem" x={cx - 12} y={14} width={24} height={10} rx={4} />
+        <circle className="ni-gauge__body" cx={cx} cy={cy} r={rim} />
+        <circle cx={cx} cy={cy} r={rim} fill={`url(#${grain})`} style={GRAIN_LAYER} />
         <circle className="ni-gauge__face" cx={cx} cy={cy} r={face} />
       </g>
       {gaugeTicks(g).map((v) => {
@@ -185,29 +187,7 @@ function Dial({ g }: { g: GaugeSpec }) {
           />
         );
       })}
-      {labels.map((v) => {
-        const [x, y] = polar(cx, cy, labelR, dialAngle(g, v));
-        return (
-          <text
-            key={`l${v}`}
-            className="ni-gauge__numeral"
-            data-label={v}
-            x={x}
-            y={y + NUMERAL_PX * 0.34}
-            fontSize={NUMERAL_PX}
-            textAnchor="middle"
-          >
-            {v}
-          </text>
-        );
-      })}
-      <text
-        className="ni-gauge__unit"
-        x={cx}
-        y={cy + 100}
-        fontSize={NUMERAL_PX}
-        textAnchor="middle"
-      >
+      <text className="ni-gauge__unit" x={cx} y={cy + 76} fontSize={NUMERAL_PX} textAnchor="middle">
         {GAUGE_UNIT[g.unit]}
       </text>
       {/* The needle: from the hub to the tick ring, exactly along its mark. */}
@@ -220,7 +200,25 @@ function Dial({ g }: { g: GaugeSpec }) {
         x2={nx}
         y2={ny}
       />
-      <circle className="ni-gauge__hub" cx={cx} cy={cy} r={11} />
+      <circle className="ni-gauge__hub" cx={cx} cy={cy} r={8} />
+      {/* The numerals over the needle, each on a cream halo: a numbered reading never hides its
+          number (the needle shows on either side of it). */}
+      {labels.map((v) => {
+        const [x, y] = polar(cx, cy, labelR, dialAngle(g, v));
+        return (
+          <text
+            key={`l${v}`}
+            className="ni-gauge__numeral ni-gauge__numeral--halo"
+            data-label={v}
+            x={x}
+            y={y + NUMERAL_PX * 0.34}
+            fontSize={NUMERAL_PX}
+            textAnchor="middle"
+          >
+            {v}
+          </text>
+        );
+      })}
     </svg>
   );
 }
@@ -283,7 +281,7 @@ function VerticalScale({
  * The jug drawing (px). Its scale runs up from `bottom` in a whole number of px a mark (at most
  * `span` in all, at least 22 px a mark), so every mark and the water's surface sit on whole pixels.
  */
-export const BEAKER = { w: 250, h: 306, left: 26, right: 186, bottom: 284, span: 240 } as const;
+export const BEAKER = { w: 210, h: 226, left: 22, right: 156, bottom: 212, span: 192 } as const;
 export const GAUGE_MARK_MIN_PX = 22;
 
 /** The jug's scale for a spec: px a mark (whole), and the top of the scale. */
@@ -298,8 +296,8 @@ function Beaker({ g }: { g: GaugeSpec }) {
   const { top, bottom } = beakerScale(g);
   const grain = useGrainId('gauge-jug');
   const water = levelY(g, g.value, top, bottom);
-  const lip = Math.min(top - 14, 34);
-  const jug = `M${left - 16} ${lip - 10} Q${left - 2} ${lip - 8} ${left} ${lip + 6} L${left} ${bottom + 2} Q${left} ${bottom + 16} ${left + 16} ${bottom + 16} L${right - 16} ${bottom + 16} Q${right} ${bottom + 16} ${right} ${bottom + 2} L${right} ${lip} Z`;
+  const lip = Math.max(8, top - 2);
+  const jug = `M${left - 16} ${lip - 10} Q${left - 2} ${lip - 8} ${left} ${lip + 6} L${left} ${bottom - 4} Q${left} ${bottom + 8} ${left + 12} ${bottom + 8} L${right - 12} ${bottom + 8} Q${right} ${bottom + 8} ${right} ${bottom - 4} L${right} ${lip} Z`;
   return (
     <svg
       className="ni-gauge__svg"
@@ -318,7 +316,7 @@ function Beaker({ g }: { g: GaugeSpec }) {
       <g className="ni-gauge__case">
         <path
           className="ni-gauge__handle"
-          d={`M${right - 2} ${lip + 30} Q${right + 58} ${lip + 34} ${right + 50} ${lip + 110} Q${right + 44} ${lip + 150} ${right - 2} ${lip + 160}`}
+          d={`M${right - 2} ${lip + 26} Q${right + 52} ${lip + 30} ${right + 44} ${lip + 96} Q${right + 38} ${lip + 134} ${right - 2} ${lip + 142}`}
         />
         <path className="ni-gauge__jug" d={jug} />
         <path d={jug} fill={`url(#${grain})`} style={GRAIN_LAYER} />

@@ -20,7 +20,7 @@ describe('MEA.17–MEA.19 draws (K02 s6c)', () => {
     return t;
   };
 
-  it.each(['MEA.17.t1', 'MEA.17.t2', 'MEA.17.t3', 'MEA.18.t1', 'MEA.18.t2'])(
+  it.each(['MEA.17.t1', 'MEA.17.t2', 'MEA.18.t1'])(
     '%s: the reading is on a mark, above 0 and below the top',
     (id) => {
       const t = tpl(id);
@@ -35,7 +35,7 @@ describe('MEA.17–MEA.19 draws (K02 s6c)', () => {
         expect(g.value).toBeGreaterThan(g.min);
         expect(g.value).toBeLessThan(g.max);
         expect(g.labelsEvery).toBe(2 * g.ticksEvery);
-        expect((g.max - g.min) / g.ticksEvery).toBeLessThanOrEqual(10);
+        expect((g.max - g.min) / g.ticksEvery).toBe(8);
         if (item.widget.format === 'number-pad') expect(item.widget.unit).toBe(g.unit);
         expect(checkResponse(item, itemExampleCorrect(item, t)).correct).toBe(true);
       }
@@ -43,8 +43,8 @@ describe('MEA.17–MEA.19 draws (K02 s6c)', () => {
   );
 
   it.each([
-    ['MEA.17.t4', 'scale'],
-    ['MEA.18.t3', 'beaker'],
+    ['MEA.17.t3', 'scale'],
+    ['MEA.18.t2', 'beaker'],
   ] as const)('%s: every card is sorted by what it is, never a jug', (id, instrument) => {
     const t = tpl(id);
     const sort = UNIT_SORTS[instrument];

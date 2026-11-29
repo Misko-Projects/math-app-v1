@@ -135,7 +135,11 @@ const say = (
 
 const ratio100 = (x: number): number => Math.round(x * 100) / 100;
 
-/** The gauge a reading is shown on: labels every second tick, room above the value. */
+/**
+ * The gauge a reading is shown on: labels every second tick, room above the value, at least four
+ * labels (K02 s6c: eight marks, so the felt scale and jug keep 32 px numerals and 22 px marks in
+ * number-pad's picture at 960 × 600).
+ */
 export function gaugeFor(
   instrument: 'scale' | 'beaker',
   value: number,
@@ -144,7 +148,7 @@ export function gaugeFor(
 ): Extract<StimulusSpec, { kind: 'gauge' }> {
   const labelsEvery = 2 * ticksEvery;
   const max = Math.max(
-    5 * labelsEvery,
+    4 * labelsEvery,
     labelsEvery * Math.ceil((value + ticksEvery) / labelsEvery),
   );
   return { kind: 'gauge', instrument, min: 0, max, ticksEvery, labelsEvery, value, unit };

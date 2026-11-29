@@ -753,7 +753,7 @@ describe('mea.massvolume', () => {
       kind: 'gauge',
       instrument: 'scale',
       min: 0,
-      max: 100,
+      max: 80, // K02 s6c: at least four labels (eight marks), was five
       ticksEvery: 10,
       labelsEvery: 20,
       value: 70,

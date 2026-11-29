@@ -2267,94 +2267,142 @@ describe('grade 2 puzzles at their fullest (#17 slice 4e)', () => {
 // K02 slice 6c (#17): DAT.06 and DAT.07, scaled graphs, on seeds 1–9. Every bar ends on a drawn
 // gridline, drawn gridlines are at least 22 px apart, the key's number is at least 32 px; a build
 // is measured after every tap a child makes to finish it (pictures, a half, bar steps).
-describe.each(FIT_VIEWPORTS)('DAT.06 and DAT.07 scaled graphs fit at %s (#17 slice 6c)', (viewport) => {
-  const [width, height] = viewport.split('x').map(Number) as [number, number];
-  const SEEDS9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+describe.each(FIT_VIEWPORTS)(
+  'DAT.06 and DAT.07 scaled graphs fit at %s (#17 slice 6c)',
+  (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    const SEEDS9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-  /** Bars on drawn gridlines, gridlines ≥ 22 px apart, the key ≥ 32 px (empty: all hold). */
-  const scaleMarks = (where: string): string[] => {
+    /** Bars on drawn gridlines, gridlines ≥ 22 px apart, the key ≥ 32 px (empty: all hold). */
+    const scaleMarks = (where: string): string[] => {
+      const out: string[] = [];
+      const root = document.querySelector(where);
+      if (!root) return [`no ${where}`];
+      const grid = [...root.querySelectorAll<SVGLineElement>('.ni-chart__grid')].map((l) => ({
+        v: Number(l.dataset.value),
+        r: l.getBoundingClientRect(),
+      }));
+      if (grid.length > 0) {
+        const vertical = grid[0] !== undefined && grid[0].r.width > grid[0].r.height;
+        const pos = grid.map((g) => (vertical ? g.r.top : g.r.left)).sort((a, b) => a - b);
+        for (let i = 1; i < pos.length; i += 1) {
+          const gap = (pos[i] as number) - (pos[i - 1] as number);
+          if (gap < 22) out.push(`gridlines ${gap.toFixed(1)} px apart`);
+        }
+        for (const bar of root.querySelectorAll<SVGElement>('.ni-chart__bar')) {
+          const v = Number(bar.dataset.value);
+          if (v > 0 && !grid.some((g) => Math.abs(g.v - v) < 1e-6))
+            out.push(`a bar of ${v} ends between gridlines`);
+        }
+      }
+      const key = root.querySelector<HTMLElement>('.ni-chart__keytext');
+      if (key) {
+        // the key's size as drawn: its font size times the scale the chart is drawn at
+        const k = key.offsetWidth > 0 ? key.getBoundingClientRect().width / key.offsetWidth : 1;
+        const px = Number.parseFloat(getComputedStyle(key).fontSize) * k;
+        if (px < 32) out.push(`the key is ${px.toFixed(1)} px`);
+      }
+      return out;
+    };
+
+    it('DAT.06.t1/t2, DAT.07.t1–t3: every read graph keeps its marks', async () => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      for (const id of ['DAT.06.t1', 'DAT.06.t2', 'DAT.07.t1', 'DAT.07.t2', 'DAT.07.t3']) {
+        const template = content.store.graph.templates[id] as ItemTemplate;
+        for (const seed of SEEDS9) {
+          show(engine.generateItem(template, seed), ageModeOf(template));
+          const misfit = [...(await measure(id)), ...scaleMarks('.ni-bgr')];
+          if (misfit.length > 0) failing.push(`${id} seed ${seed}: ${misfit.join('; ')}`);
+        }
+      }
+      expect(failing).toEqual([]);
+    });
+
+    it('DAT.06.t3 and t4: every tap that builds the graph keeps it inside the area', async () => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      for (const id of ['DAT.06.t3', 'DAT.06.t4']) {
+        const template = content.store.graph.templates[id] as ItemTemplate;
+        for (const seed of SEEDS9) {
+          const item = engine.generateItem(template, seed);
+          show(item, ageModeOf(template));
+          const first = [...(await measure(id)), ...scaleMarks('.ni-bgb__chart')];
+          if (first.length > 0) failing.push(`${id} seed ${seed} first: ${first.join('; ')}`);
+          const w = item.widget;
+          if (w.format !== 'bar-graph-build') throw new Error(`${id} builds`);
+          const scale = w.chart.scale;
+          // the supply stays picked up after a placement: pick a chip only to change it
+          let held: 'mark' | 'half' | null = null;
+          for (const [i, c] of w.chart.categories.entries()) {
+            const steps = (w.data.values[i] as number) / scale;
+            const taps: ('mark' | 'half')[] = [
+              ...Array.from({ length: Math.floor(steps) }, () => 'mark' as const),
+              ...(steps % 1 === 0.5 ? (['half'] as const) : []),
+            ];
+            for (const [k, chip] of taps.entries()) {
+              if (held !== chip) {
+                await userEvent.click(
+                  document.querySelector(`.ni-bgb__chip[data-item="${chip}"]`) as Element,
+                );
+                held = chip;
+              }
+              await userEvent.click(
+                document.querySelector(`.ni-bgb__lane[data-slot="${c.id}"]`) as Element,
+              );
+              const misfit = [...(await measure(id)), ...scaleMarks('.ni-bgb__chart')];
+              if (misfit.length > 0)
+                failing.push(`${id} seed ${seed} ${c.id} tap ${k + 1}: ${misfit.join('; ')}`);
+            }
+          }
+          if (SHOTS.includes(id))
+            await page.screenshot({ path: `__fit__/${id}-s${seed}-built-${viewport}.png` });
+        }
+      }
+      expect(failing).toEqual([]);
+    });
+  },
+);
+
+// K02 slice 6c (#17): MEA.17 and MEA.18 reads, seeds 1–9. The gauge as drawn: numerals at 32 px
+// or more, neighbouring marks at least 22 px apart, the needle or the surface on its mark.
+describe.each(FIT_VIEWPORTS)('MEA.17 and MEA.18 gauges fit at %s (#17 slice 6c)', (viewport) => {
+  const [width, height] = viewport.split('x').map(Number) as [number, number];
+  const gaugeMarks = (): string[] => {
     const out: string[] = [];
-    const root = document.querySelector(where);
-    if (!root) return [`no ${where}`];
-    const grid = [...root.querySelectorAll<SVGLineElement>('.ni-chart__grid')].map((l) => ({
-      v: Number(l.dataset.value),
-      r: l.getBoundingClientRect(),
-    }));
-    if (grid.length > 0) {
-      const vertical = grid[0] !== undefined && grid[0].r.width > grid[0].r.height;
-      const pos = grid.map((g) => (vertical ? g.r.top : g.r.left)).sort((a, b) => a - b);
-      for (let i = 1; i < pos.length; i += 1) {
-        const gap = (pos[i] as number) - (pos[i - 1] as number);
-        if (gap < 22) out.push(`gridlines ${gap.toFixed(1)} px apart`);
-      }
-      for (const bar of root.querySelectorAll<SVGElement>('.ni-chart__bar')) {
-        const v = Number(bar.dataset.value);
-        if (v > 0 && !grid.some((g) => Math.abs(g.v - v) < 1e-6))
-          out.push(`a bar of ${v} ends between gridlines`);
-      }
+    const svg = document.querySelector<SVGSVGElement>('.ni-gauge__svg');
+    if (!svg) return ['no gauge'];
+    const k = svg.getBoundingClientRect().width / svg.width.baseVal.value;
+    for (const n of svg.querySelectorAll<SVGTextElement>('.ni-gauge__numeral')) {
+      const px = Number(n.getAttribute('font-size')) * k;
+      if (px < 32 - 0.5) out.push(`numeral ${n.textContent} at ${px.toFixed(1)} px`);
     }
-    const key = root.querySelector<HTMLElement>('.ni-chart__keytext');
-    if (key) {
-      // the key's size as drawn: its font size times the scale the chart is drawn at
-      const k = key.offsetWidth > 0 ? key.getBoundingClientRect().width / key.offsetWidth : 1;
-      const px = Number.parseFloat(getComputedStyle(key).fontSize) * k;
-      if (px < 32) out.push(`the key is ${px.toFixed(1)} px`);
+    const centre = (l: Element) => {
+      const r = l.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2] as const;
+    };
+    const ticks = [...svg.querySelectorAll('.ni-gauge__tick')].map(centre);
+    for (let i = 1; i < ticks.length; i += 1) {
+      const [a, b] = [ticks[i - 1], ticks[i]] as [
+        readonly [number, number],
+        readonly [number, number],
+      ];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d < 22 - 0.5) out.push(`marks ${d.toFixed(1)} px apart`);
     }
     return out;
   };
 
-  it('DAT.06.t1/t2, DAT.07.t1–t3: every read graph keeps its marks', async () => {
+  it('every read draws its gauge at 32 px numerals and 22 px marks', async () => {
     await page.viewport(width, height);
     const failing: string[] = [];
-    for (const id of ['DAT.06.t1', 'DAT.06.t2', 'DAT.07.t1', 'DAT.07.t2', 'DAT.07.t3']) {
+    for (const id of ['MEA.17.t1', 'MEA.17.t2', 'MEA.18.t1']) {
       const template = content.store.graph.templates[id] as ItemTemplate;
-      for (const seed of SEEDS9) {
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
         show(engine.generateItem(template, seed), ageModeOf(template));
-        const misfit = [...(await measure(id)), ...scaleMarks('.ni-bgr')];
-        if (misfit.length > 0) failing.push(`${id} seed ${seed}: ${misfit.join('; ')}`);
-      }
-    }
-    expect(failing).toEqual([]);
-  });
-
-  it('DAT.06.t3 and t4: every tap that builds the graph keeps it inside the area', async () => {
-    await page.viewport(width, height);
-    const failing: string[] = [];
-    for (const id of ['DAT.06.t3', 'DAT.06.t4']) {
-      const template = content.store.graph.templates[id] as ItemTemplate;
-      for (const seed of SEEDS9) {
-        const item = engine.generateItem(template, seed);
-        show(item, ageModeOf(template));
-        const first = [...(await measure(id)), ...scaleMarks('.ni-bgb__chart')];
-        if (first.length > 0) failing.push(`${id} seed ${seed} first: ${first.join('; ')}`);
-        const w = item.widget;
-        if (w.format !== 'bar-graph-build') throw new Error(`${id} builds`);
-        const scale = w.chart.scale;
-        // the supply stays picked up after a placement: pick a chip only to change it
-        let held: 'mark' | 'half' | null = null;
-        for (const [i, c] of w.chart.categories.entries()) {
-          const steps = (w.data.values[i] as number) / scale;
-          const taps: ('mark' | 'half')[] = [
-            ...Array.from({ length: Math.floor(steps) }, () => 'mark' as const),
-            ...(steps % 1 === 0.5 ? (['half'] as const) : []),
-          ];
-          for (const [k, chip] of taps.entries()) {
-            if (held !== chip) {
-              await userEvent.click(
-                document.querySelector(`.ni-bgb__chip[data-item="${chip}"]`) as Element,
-              );
-              held = chip;
-            }
-            await userEvent.click(
-              document.querySelector(`.ni-bgb__lane[data-slot="${c.id}"]`) as Element,
-            );
-            const misfit = [...(await measure(id)), ...scaleMarks('.ni-bgb__chart')];
-            if (misfit.length > 0)
-              failing.push(`${id} seed ${seed} ${c.id} tap ${k + 1}: ${misfit.join('; ')}`);
-          }
-        }
-        if (SHOTS.includes(id))
-          await page.screenshot({ path: `__fit__/${id}-s${seed}-built-${viewport}.png` });
+        const misfit = [...(await measure(id)), ...gaugeMarks()];
+        if (misfit.length > 0)
+          failing.push(`${id} seed ${seed}: ${[...new Set(misfit)].join('; ')}`);
       }
     }
     expect(failing).toEqual([]);

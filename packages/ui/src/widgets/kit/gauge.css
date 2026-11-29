@@ -32,6 +32,13 @@
 .ni-gauge__unit {
   fill: var(--color-ink-soft);
 }
+/* A dial numeral sits over the needle on a cream halo (the face's colour), so it is never covered. */
+.ni-gauge__numeral--halo {
+  paint-order: stroke;
+  stroke: var(--color-cloud);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
 
 /* Kitchen scale: a pebble pan on its stem, a coral felt body, a cream felt face. */
 .ni-gauge__pan {

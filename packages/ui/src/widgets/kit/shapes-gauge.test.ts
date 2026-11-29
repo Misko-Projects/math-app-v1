@@ -273,8 +273,8 @@ describe('GaugeView readings', () => {
   });
 });
 
-// K02 slice 6c (#17): the felt gauges over the ranges mea.massvolume reads (kg 0–10 by 1, g 0–500
-// by 50, L 0–10 by 1; readings from the first mark up to one below the top, gaugeFor).
+// K02 slice 6c (#17): the felt gauges over the ranges mea.massvolume reads (kg 0–8 by 1, g 0–80
+// by 10, L 0–8 by 1; readings from the first mark up to one below the top, gaugeFor).
 describe('felt gauges over the MEA.17–18 ranges', () => {
   const RANGES: {
     instrument: 'scale' | 'beaker';
@@ -282,9 +282,9 @@ describe('felt gauges over the MEA.17–18 ranges', () => {
     ticks: number;
     max: number;
   }[] = [
-    { instrument: 'scale', unit: 'kg', ticks: 1, max: 10 },
-    { instrument: 'scale', unit: 'g', ticks: 50, max: 500 },
-    { instrument: 'beaker', unit: 'L', ticks: 1, max: 10 },
+    { instrument: 'scale', unit: 'kg', ticks: 1, max: 8 },
+    { instrument: 'scale', unit: 'g', ticks: 10, max: 80 },
+    { instrument: 'beaker', unit: 'L', ticks: 1, max: 8 },
   ];
   const spec = (r: (typeof RANGES)[number], value: number): GaugeSpec => ({
     kind: 'gauge',

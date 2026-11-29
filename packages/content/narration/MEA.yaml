@@ -200,18 +200,12 @@ tp.MEA.17.t2.prompt:
   text: "How many grams does the scale show?"
   level: "3"
 tp.MEA.17.t3.prompt:
-  text: "How many grams does the scale show? Pick the number."
-  level: "3"
-tp.MEA.17.t4.prompt:
   text: "Sort them. Which ones do we weigh in grams, and which in kilograms?"
   level: "3"
 tp.MEA.18.t1.prompt:
   text: "How many liters of water are in the jug?"
   level: "3"
 tp.MEA.18.t2.prompt:
-  text: "How many liters of water are in the jug? Pick the number."
-  level: "3"
-tp.MEA.18.t3.prompt:
   text: "Sort them. Which ones hold less than a liter, and which hold more?"
   level: "3"
 tp.MEA.19.t3.prompt:
