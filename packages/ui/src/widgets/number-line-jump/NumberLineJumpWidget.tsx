@@ -1,5 +1,5 @@
 import { clockText, formatModel } from '@number-island/engine';
-import type { ResponseValue, WidgetAction } from '@number-island/shared';
+import type { PhrasePart, ResponseValue, WidgetAction } from '@number-island/shared';
 import {
   type CSSProperties,
   type ReactNode,
@@ -1085,6 +1085,10 @@ export function NumberLineJumpWidget({
   useWidgetDemo(demo, {
     ops: OPS,
     play: async (action) => {
+      /** A demo cue, queued behind the worked line and awaited (speech failures are ignored). */
+      const cue = async (parts: PhrasePart[]) => {
+        await audio?.sayPhrases(parts).catch(() => {});
+      };
       setDemoBusy(true);
       try {
         if (action.op === 'hop' || action.op === 'bridge-to') {
@@ -1102,10 +1106,12 @@ export function NumberLineJumpWidget({
           // a worked landing item still counts aloud where it lands, as before.
           // Queued (review R2): a demo plays beside its worked line, and `say` would cut the line
           // off; the hop's size is the answer-safe cue.
+          // Awaited (review R3): the action ends only once its cue has been heard, so the next
+          // worked line cannot cancel it (reduced motion leaves no pause to cover it).
           if (c.thenAsk === 'total-jump' || c.clockHour !== undefined) {
-            sayNumber(Math.abs(by));
+            await cue([{ number: Math.abs(by) }]);
           } else {
-            sayNumber(landed);
+            await cue([{ number: landed }]);
           }
           await pause(reduced ? 0 : 220);
         } else if (action.op === 'highlight') {
@@ -1115,16 +1121,16 @@ export function NumberLineJumpWidget({
           // A clock timeline's places are minutes after an hour (a start at :20 is "20", which
           // can be the minutes asked): the hint names the dot instead.
           if (c.clockHour !== undefined) {
-            const cue = hopperLabel(c, at);
-            if ('key' in cue) void audio?.sayPhrases([{ id: cue.key }]).catch(() => {});
+            const dot = hopperLabel(c, at);
+            if ('key' in dot) await cue([{ id: dot.key }]);
           } else {
-            sayNumber(at);
+            await cue([{ number: at }]);
           }
           await pause(reduced ? 0 : 1000);
         } else if (action.op === 'label-landing') {
           const value = askedValue(hopsRef.current);
           await typeValue(value);
-          if (alive.current) sayNumber(value);
+          if (alive.current) await cue([{ number: value }]);
         } else if (action.op === 'answer') {
           const v = num(action, 'value');
           if (v !== null) await typeValue(v);

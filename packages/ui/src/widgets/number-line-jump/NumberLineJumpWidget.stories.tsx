@@ -1448,3 +1448,43 @@ export const ChangeHopsSayTheHop: Story = {
     await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 50 }]);
   },
 };
+
+const heldDemo: WidgetDemo = createDemoController({ strict: true });
+/** The queued cue's promise, held open by the story until it lets it go. */
+let releaseCue: () => void = () => {};
+const heldAudio = spyAudio();
+
+/**
+ * Review R3 (#157): a worked hop ends only once its cue has been heard, so the next worked line
+ * cannot cancel it (with reduced motion there is no pause to cover it).
+ */
+export const DemoHopWaitsForItsCue: Story = {
+  args: {
+    config: { ...clockTimeline, min: 0, max: 60, start: 20, target: 40 },
+    tier: 'pictorial',
+    disabled: true,
+    demo: heldDemo,
+  },
+  globals: { motion: 'reduced' },
+  parameters: { ui: { audio: heldAudio } },
+  play: async ({ canvasElement }) => {
+    // Installed here: Storybook resets spies' implementations before each story.
+    heldAudio.sayPhrases.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseCue = resolve;
+        }),
+    );
+    await findWidget(canvasElement, ROOT);
+    let done = false;
+    const hop = heldDemo.play({ op: 'hop', args: { by: 10 } }).then(() => {
+      done = true;
+    });
+    await waitFor(() => expect(heldAudio.sayPhrases).toHaveBeenCalledWith([{ number: 10 }]));
+    await new Promise((r) => setTimeout(r, 700));
+    await expect(done).toBe(false);
+    releaseCue();
+    await hop;
+    await expect(done).toBe(true);
+  },
+};

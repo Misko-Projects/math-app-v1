@@ -3234,7 +3234,15 @@ describe('grade 3 time and money (#17 slice 6b): a wrong answer with its line', 
       m: 50,
       minutes: 20,
     });
-    show(item, ageModeOf(template), { line: { say: 'fb.mc.elapsed-hundred' } });
+    // Review R3: the wrong answer is typed first, then the line shows on the same widget.
+    show(item, ageModeOf(template));
+    expect(await measure(id)).toEqual([]);
+    for (const d of ['6', '0']) {
+      await userEvent.click(document.querySelector(`.ni-pad__key[data-key="${d}"]`) as Element);
+    }
+    expect(document.querySelector('.ni-npw__ask')?.textContent ?? '').toContain('60');
+    show(item, ageModeOf(template), { line: { say: 'fb.mc.elapsed-hundred' } }, undefined, true);
+    expect(document.querySelector('.ni-npw__ask')?.textContent ?? '').toContain('60');
     expect(await measure(id)).toEqual([]);
     if (SHOTS.includes(id)) await page.screenshot({ path: `__fit__/${id}-wrong-960x600.png` });
   });
