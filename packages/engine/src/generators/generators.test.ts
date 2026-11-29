@@ -1220,6 +1220,7 @@ describe('registry', () => {
       'story.twostep',
       'subitize.flash',
       'time.clock',
+      'time.elapsed',
       'time.sequence',
     ]);
     expect(

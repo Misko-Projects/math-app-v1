@@ -50,6 +50,7 @@ import { storyAddsub } from './story/addsub';
 import { storyTwostep } from './story/twostep';
 import { subitizeFlash } from './subitize/flash';
 import { timeClock } from './time/clock';
+import { timeElapsed } from './time/elapsed';
 import { timeSequence } from './time/sequence';
 import type { GeneratorDef } from './types';
 
@@ -84,6 +85,7 @@ const GENERATORS: GeneratorDef[] = [
   timeClock, // K01 time
   moneyCoins, // K02 money (MON.01, MON.02, MON.04–MON.06, MON.08)
   timeSequence, // K01 time
+  timeElapsed, // K02 slice 6b time (TIM.06, TIM.07)
   dataSort, // K01 data (DAT.01, DAT.10)
   dataChart, // K01 data (DAT.02, DAT.09); K02 builds and questions (DAT.04, DAT.05)
   dataLineplot, // K02 line plots (DAT.03, planned: no shipped template yet)

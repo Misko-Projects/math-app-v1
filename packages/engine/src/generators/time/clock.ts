@@ -21,6 +21,12 @@
 // - `mode: quarter` (TIM.10): read (pad) or set a time at quarter past (m 15) or quarter to (m 45).
 //   The vars `hour` and `next` (the hour after h) let a prompt say "quarter past 3" or
 //   "quarter to 4".
+// - `mode: minute` (TIM.03, K02 slice 6b): a clock-read pick of four times to the minute
+//   (`minuteTimes`): the hour's pair times the minute and its mirror inside its five-minute stretch
+//   (m = 5k + j with 5k + 5 − j: counted on from one five or back from the next), a fixed partition,
+//   so every option is the key of some item. Never on a five (m mod 5 ≠ 0).
+// - `lens` (TIM.03): the clock-read face has a lens that magnifies the stretch of the rim the long
+//   hand is in, so single minutes are counted at a countable size.
 //
 // The clock formats have no engine model (U05), so this generator emits their 03 §5.5 format
 // features itself, reading the precision features from the target time (the finest step the time
@@ -43,7 +49,7 @@ import { nextHour, timeText } from './face';
 
 export { minuteHandNumber, nextHour, prevHour, timeText } from './face';
 
-const MODES = ['read', 'set', 'match', 'ampm', 'quarter'];
+const MODES = ['read', 'set', 'match', 'ampm', 'quarter', 'minute'];
 const SCENES = Object.keys(AMPM_SCENES);
 const INPUTS = ['digital-pad', 'pick'];
 const ASKS = ['time', 'hour'];
@@ -98,6 +104,19 @@ export function matchTimes(h: number, m: number): { h: number; m: number }[] {
   return [a, a + 1].flatMap((hh) => ms.map((mm) => ({ h: hh, m: mm })));
 }
 
+/**
+ * The minute pick's four times (TIM.03): the hour's pair (as `matchTimes`) times the minute and its
+ * mirror in its five-minute stretch (5k + j and 5k + 5 − j, j 1–4). The pairs tile the face and
+ * the minutes off a five, so the set is the same for each of its times.
+ */
+export function minuteTimes(h: number, m: number): { h: number; m: number }[] {
+  const a = h % 2 === 1 ? h : h - 1;
+  const five = m - (m % 5);
+  const j = m % 5;
+  const ms = [five + Math.min(j, 5 - j), five + Math.max(j, 5 - j)];
+  return [a, a + 1].flatMap((hh) => ms.map((mm) => ({ h: hh, m: mm })));
+}
+
 /** The hour of day (0–23) the face hour h (1–12) is in the scene's half of the day; null if none. */
 export function sceneHour(scene: string, h: number): number | null {
   if (!isAmPmScene(scene)) return null;
@@ -130,7 +149,7 @@ export const timeClock: GeneratorDef = {
       values: MODES,
       // Templates always set it; the default lets either format build from defaults.
       default: { kind: 'choice', values: ['read', 'set'] },
-      doc: 'read or set; match (TIM.11 time pick), ampm (TIM.05), quarter (TIM.10: m 15 or 45)',
+      doc: 'read or set; match (TIM.11 time pick), ampm (TIM.05), quarter (TIM.10: m 15 or 45), minute (TIM.03 pick to the minute)',
     },
     scene: {
       type: 'string',
@@ -149,6 +168,11 @@ export const timeClock: GeneratorDef = {
       values: ASKS,
       default: { kind: 'const', value: 'time' },
       doc: 'clock-read: the whole time (digital-pad), or only the hour it is after (pick, TIM.09)',
+    },
+    lens: {
+      type: 'bool',
+      default: { kind: 'const', value: false },
+      doc: 'clock-read: a lens magnifies the five-minute stretch of the rim the long hand is in',
     },
     numerals: {
       type: 'bool',
@@ -220,6 +244,7 @@ export const timeClock: GeneratorDef = {
     const input = asStr(p.input);
     const ask = asStr(p.ask);
     if (mode === 'match') return input === 'pick' && ask === 'time' && m % 5 === 0;
+    if (mode === 'minute') return input === 'pick' && ask === 'time' && m % 5 !== 0;
     if (mode === 'ampm') return input === 'pick' && sceneHour(asStr(p.scene), h) !== null;
     if (mode === 'quarter') return input === 'digital-pad' && ask === 'time';
     if (mode !== 'read') return false;
@@ -261,16 +286,19 @@ export const timeClock: GeneratorDef = {
     const numerals = params.numerals !== false;
     const pick = asStr(params.input) === 'pick';
     const mode = asStr(params.mode);
-    const match = pick && mode === 'match';
+    const minutePick = pick && mode === 'minute';
+    const match = pick && (mode === 'match' || minutePick);
     const hourOnly = pick && !match;
+    const lens = params.lens === true ? { lens: true } : {};
     // The match pick's features are its option set's, the same whichever time is the key: the
     // minute pair (m, 60 − m) shares its precision (0 with 30 counts as half past), and every set
     // has a time from half past on.
-    const precisionMinute = match && m === 0 ? 30 : hourOnly ? 0 : m;
+    // The minute pick's set is all off a five: single minutes.
+    const precisionMinute = minutePick ? 1 : match && m === 0 ? 30 : hourOnly ? 0 : m;
     const math: Record<string, number> = {
       // The hour and a.m./p.m. picks read no minutes, so the minutes' precision adds nothing.
       ...precisionFeatures(precisionMinute),
-      afterHalf: match || m >= 30 ? 1 : 0,
+      afterHalf: (match && !minutePick) || m >= 30 ? 1 : 0,
       'numerals.off': numerals ? 0 : 1,
       'input.pick': pick ? 1 : 0,
     };
@@ -294,8 +322,9 @@ export const timeClock: GeneratorDef = {
       };
       return finish(timeClock, ctx, p);
     }
-    if (mode === 'match') {
-      const shown = rng.fork('layout').shuffle(matchTimes(h, m));
+    if (mode === 'match' || mode === 'minute') {
+      const times = mode === 'minute' ? minuteTimes(h, m) : matchTimes(h, m);
+      const shown = rng.fork('layout').shuffle(times);
       p = {
         params,
         vars: pickVars(t, {}),
@@ -306,6 +335,7 @@ export const timeClock: GeneratorDef = {
           numerals,
           input: 'pick',
           options: shown.map((o) => ({ id: timeOptionId(o.h, o.m), label: timeText(o.h, o.m) })),
+          ...lens,
         },
         answer: { kind: 'choice', id: timeOptionId(h, m) },
         nudge: [{ op: 'point-hour' }],
@@ -334,7 +364,7 @@ export const timeClock: GeneratorDef = {
       params,
       vars: pickVars(t, { hour: h, next: nextHour(h) }),
       math,
-      widget: { format: 'clock-read', time: { h, m }, numerals, input: 'digital-pad' },
+      widget: { format: 'clock-read', time: { h, m }, numerals, input: 'digital-pad', ...lens },
       answer: { kind: 'numbers', values: [h, m], ordered: true },
       nudge: [{ op: 'point-hour' }],
     };

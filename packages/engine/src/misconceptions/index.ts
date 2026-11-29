@@ -19,6 +19,7 @@ import { countStartNumber } from './rules/countStartNumber';
 import { decadeTransition } from './rules/decadeTransition';
 import { multiplyInsteadOfDivide, neighbourFact, toldNumberBack } from './rules/division';
 import { dollarAsOne } from './rules/dollarAsOne';
+import { changeIsPrice, elapsedHundred } from './rules/elapsedChange';
 import { equalsAddAll } from './rules/equalsAddAll';
 import { equalsMeansAnswer } from './rules/equalsMeansAnswer';
 import { faceValue } from './rules/faceValue';
@@ -105,6 +106,8 @@ const RULES: Record<string, MisconceptionRule> = {
   wrongOperation: wrongOperation,
   hourMinuteSwap: hourMinuteSwap, // K01 time
   hourHandNext: hourHandNext, // K01 time
+  elapsedHundred: elapsedHundred, // K02 slice 6b (TIM.07)
+  changeIsPrice: changeIsPrice, // K02 slice 6b (MON.07)
   fractionUnequalParts: fractionUnequalParts, // K01 fractions
   fractionBiggerDenominator: fractionBiggerDenominator, // K01 fractions
   // K02 (#17) slice 5a: naming and comparing grade 3 fractions

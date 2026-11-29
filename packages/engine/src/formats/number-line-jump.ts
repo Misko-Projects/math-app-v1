@@ -70,6 +70,13 @@ const configSchema = numberLineJumpConfigSchema.superRefine((c, ctx) => {
       message: `a hop on a stone road is at most ${HOP_MAX} long`,
     });
   }
+  if (c.clockHour !== undefined && (c.path !== 'timeline' || c.unit !== 'min')) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['clockHour'],
+      message: 'clock-time labels belong to a timeline in minutes',
+    });
+  }
   if (c.min >= c.max)
     ctx.addIssue({ code: 'custom', path: ['max'], message: 'max must exceed min' });
   if (c.start < c.min || c.start > c.max) {
