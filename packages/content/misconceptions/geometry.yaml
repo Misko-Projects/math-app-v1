@@ -120,8 +120,8 @@ misconceptions:
       Cut out two rectangles of different sizes, turn one, and ask whether both are rectangles.
       Check their corners together.
     examples:
-      # Tap every rectangle: the smaller square (c3) and the bigger rectangle (c4) are left out, the
-      # rectangle drawn at full size (c0) picked.
+      # Tap every rectangle: the bigger rectangle (c4) is left out; the rectangle drawn at full size
+      # (c0) and the smaller square (c3) are picked (a square left out is the family rule's).
       - params:
           {
             set: quads3,
@@ -134,7 +134,7 @@ misconceptions:
             nearMiss: true,
             sizes: true,
           }
-        response: { kind: state, value: { ids: [c0] } }
+        response: { kind: state, value: { ids: [c0, c3] } }
         match: true
       - params:
           {
