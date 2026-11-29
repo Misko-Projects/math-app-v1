@@ -89,10 +89,10 @@ const UNIT_MAX = 120;
 /** Indirect: each object's tag (its colour and mark), on its lane and on its string. */
 const TAG_PX = 44;
 const TAG_TONES = [
-  { fill: 'var(--color-coral)', mark: 'circle' },
-  { fill: 'var(--color-sea)', mark: 'triangle' },
-  { fill: 'var(--color-sunshine)', mark: 'square' },
-  { fill: 'var(--color-leaf)', mark: 'diamond' },
+  { fill: 'var(--color-coral)', edge: 'var(--color-coral-deep)', mark: 'circle' },
+  { fill: 'var(--color-sea)', edge: 'var(--color-sea-dark)', mark: 'triangle' },
+  { fill: 'var(--color-sunshine)', edge: 'var(--color-wood-deep)', mark: 'square' },
+  { fill: 'var(--color-leaf)', edge: 'var(--color-leaf-dark)', mark: 'diamond' },
 ] as const;
 
 const badgeId = (slot: number) => `slot-${slot}`;
@@ -732,10 +732,11 @@ function ObjectTag({ i, id }: { i: number; id: string }) {
           height="40"
           rx="10"
           fill={tone.fill}
-          stroke="var(--color-ink)"
+          stroke={tone.edge}
           strokeWidth="3"
         />
-        <g fill="var(--color-paper)" stroke="var(--color-ink)" strokeWidth="2.5">
+        {/* Felt: the tag's own deeper shade edges it and its paper mark (no ink outline). */}
+        <g fill="var(--color-paper)" stroke={tone.edge} strokeWidth="2.5">
           {marks[tone.mark]}
         </g>
       </svg>
