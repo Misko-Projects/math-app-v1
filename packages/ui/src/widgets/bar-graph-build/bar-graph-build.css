@@ -234,3 +234,11 @@
 .ni-bgb__title[data-full="true"] {
   transform: translateY(-6px);
 }
+
+/* DAT.08: a length drawn as a whole numeral and a stacked fraction, centred in its tag. */
+.ni-bgb__length:has(.ni-len-num) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+}

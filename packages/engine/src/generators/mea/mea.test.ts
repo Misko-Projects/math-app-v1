@@ -566,13 +566,15 @@ describe('mea.length', () => {
       features('measure-length', { mode: 'two-units', unit: 'cube', altUnit: 'shell', length: 12 }),
     ).toEqual({ ...mlZero, 'length.over10': 1, 'units.over5': 1.4, 'tool.units': 1, twoUnits: 1 });
     expect(
-      features('measure-length', { mode: 'read', unit: 'in', length: 36, precision: 4, offset: 1 }),
+      features('measure-length', { mode: 'read', unit: 'in', length: 36, precision: 4 }),
     ).toEqual({
       ...mlZero,
       'length.over10': 0,
-      offset: 1,
+      offset: 0,
       'precision.half': 0,
       'precision.quarter': 1,
+      'inch.part': 1,
+      'inch.oddQuarter': 1,
       'tool.units': 0,
     });
     // Order items carry only the order format's own features.
@@ -859,7 +861,8 @@ describe('MC.ruler-count-ticks and MC.ruler-read-end (rulerReading, K02 MEA.03)'
       length: 7,
     });
     expect(rulerCountTicks.predict?.(pick)).toEqual({ kind: 'choice', id: 'opt-8' });
-    const half = generateItemFromParams(t('number-pad', 3), {
+    // K02 slice 6d: halves and quarters are read on measure-length only (MEA.21).
+    const half = generateItemFromParams(t('measure-length', 3), {
       mode: 'read',
       unit: 'in',
       precision: 2,

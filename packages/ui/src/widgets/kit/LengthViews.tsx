@@ -332,6 +332,12 @@ export interface RulerProps {
 // 0 sits 30 px in: half a 50 px digit (about 16) plus at least 12 px of ruler left of the "0"
 // (evidence review: it was 2 to 4 px from the edge).
 export const RULER_PAD = 30;
+/**
+ * A ruler's mark lengths (px): every fifth whole unit, whole units, halves, quarters. A line plot
+ * in halves or quarters (DAT.08) draws its axis marks the same three lengths (K02 slice 6d), so a
+ * child learns one picture of a whole, a half and a quarter.
+ */
+export const RULER_TICK = { five: 40, whole: 30, half: 18, quarter: 11 } as const;
 const UNIT_PX = 26;
 const UNIT_GAP = 12;
 /** Half the width of the widest numeral at the end of a ruler. */
@@ -383,9 +389,7 @@ export function Ruler({
         : isMultiple(v, 0.5)
           ? 'half'
           : 'quarter';
-  const TICK = dense
-    ? ({ five: 32, whole: 28, half: 16, quarter: 10 } as const)
-    : ({ five: 40, whole: 30, half: 18, quarter: 11 } as const);
+  const TICK = dense ? ({ five: 32, whole: 28, half: 16, quarter: 10 } as const) : RULER_TICK;
   const tickLen = (v: number) => TICK[tier(v)];
   return (
     <svg

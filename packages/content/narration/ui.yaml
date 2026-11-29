@@ -636,6 +636,37 @@ ui.mlen.one-unit:
 ui.mlen.two-ruler-picture:
   text: "A {thing} with a ruler in inches above it and a ruler in centimeters below it"
   level: "2"
+# K02 slice 6d (MEA.21): a length to the half or quarter inch is built from whole inches and a
+# part of an inch; the empty part chip (picked at the start) means no part.
+ui.mlen.whole-keys:
+  text: "Whole inches"
+  level: "3"
+ui.mlen.part-chips:
+  text: "Part of an inch"
+  level: "3"
+ui.mlen.part-none:
+  text: "No part, just whole inches"
+  level: "3"
+ui.mlen.part:
+  text: "{f|fracw}"
+  level: "3"
+# MEA.21 (PR #160 review R1): the picture says where the object ends by tick, never its length;
+# the reading as built is read out in words.
+ui.mlen.ruler-part-picture:
+  text: "A ruler in inches from 0 to {max}. The {thing} starts at 0 and ends {end}."
+  level: "3"
+ui.mlen.end-tick:
+  text: "on tick {k} of {n} between {lo} and {hi}"
+  level: "3"
+ui.mlen.end-at:
+  text: "at {n}"
+  level: "3"
+ui.mlen.reading:
+  text: "Your answer: {len} {unit}"
+  level: "3"
+ui.length.mixed:
+  text: "{w} and {part}"
+  level: "3"
 ui.scomp.outline:
   text: "The shape to fill"
   level: K

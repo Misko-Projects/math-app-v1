@@ -34,15 +34,15 @@ coverageGrades: [K, 1]
 # Slice 6b authored TIM.03, TIM.06, TIM.07 and MON.07 (time to the minute, elapsed time, change);
 # DAT.06, DAT.07 and MEA.17–MEA.19 stay planned for the next slice, DAT.08 until MEA.21. Slice 6c
 # authored DAT.06 and DAT.07 (scaled picture and bar graphs) and MEA.17–MEA.19 (mass and liquid volume).
+# Slice 6d authored MEA.21 (rulers to the quarter inch) and DAT.08 (line plots in halves and
+# quarters); GEO.13 and GEO.14 stay planned for a shapes slice.
 plannedIds:
   [
     ALG.08,
-    DAT.08,
     GEO.13,
     GEO.14,
     MDA.20,
     MDA.23,
-    MEA.21,
     MUL.19,
     MUL.20,
     PUZ.05,

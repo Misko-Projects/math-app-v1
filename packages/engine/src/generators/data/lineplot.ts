@@ -11,6 +11,11 @@
 // - bar-graph-read: `how-many` (the Xs above mark `at`, 0 when none), `total` (every measurement),
 //   `difference` (the Xs above `at` minus those above `at2`, more than 0). At most
 //   READ_POSITIONS_MAX marks. A line plot's marks are not choices, so it never asks most or least.
+// - K02 slice 6d (DAT.08), bar-graph-read `total` over part of the scale: `at-least` (the Xs at
+//   mark `at` and every longer mark; `at` is neither the first nor the last mark, and with halves
+//   or quarters it is not a whole number, so the prompt says "2 and one half inches or longer") and
+//   `less-than` (the Xs below mark `at`, a whole number past the second mark: "shorter than 3
+//   inches"). Each needs the axis and more than one stack, never one spoken stack.
 //
 // Every count is a param, so the item key follows from the params alone (03 §5.3).
 //
@@ -34,7 +39,7 @@ import {
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 
-const QUESTIONS = ['build', 'how-many', 'total', 'difference'] as const;
+const QUESTIONS = ['build', 'how-many', 'total', 'difference', 'at-least', 'less-than'] as const;
 const PRECISIONS = [1, 2, 4];
 /** Most marks on a line plot the child reads (a 960 × 600 screen keeps 12 px between labels). */
 export const READ_POSITIONS_MAX = 6;
@@ -57,6 +62,22 @@ const markAt = (p: Record<string, unknown>, i: number): number =>
   asNum(p.min as number, 1) + (i - 1) / asNum(p.precision as number, 1);
 
 const sum = (xs: number[]): number => xs.reduce((x, y) => x + y, 0);
+
+/**
+ * A mark's line: whole marks say their number ("Count the Xs above 3"); halves and quarters say
+ * it in words ("Count the Xs above 2 and one half", K02 slice 6d), never "2.5".
+ */
+function markLine(
+  whole: string,
+  part: string,
+  at: number,
+  action: LessonStep['action'],
+): LessonStep {
+  if (Number.isInteger(at)) return say(whole, { at }, action);
+  const aw = Math.floor(at + 1e-9);
+  const q = Math.round((at - aw) * 4);
+  return say(part, { aw, ap: q === 2 ? '1/2' : `${q}/4` }, action);
+}
 
 const say = (
   key: string,
@@ -99,7 +120,7 @@ export const dataLineplot: GeneratorDef = {
       values: [...QUESTIONS],
       // Templates always set it; the choice lets either format build from defaults.
       default: { kind: 'choice', values: [...QUESTIONS] },
-      doc: 'build (bar-graph-build); how-many, total or difference (bar-graph-read)',
+      doc: 'build (bar-graph-build); how-many, total, difference, at-least or less-than (bar-graph-read)',
     },
     at: {
       type: 'int',
@@ -124,6 +145,8 @@ export const dataLineplot: GeneratorDef = {
     'gen.data.lineplot.find',
     'gen.data.lineplot.mark',
     'gen.data.lineplot.count',
+    'gen.data.lineplot.mark-part',
+    'gen.data.lineplot.count-part',
     'gen.data.chart.is',
     'gen.data.chart.all',
     'gen.data.chart.more',
@@ -163,6 +186,24 @@ export const dataLineplot: GeneratorDef = {
         return true;
       case 'difference':
         return inRange(at) && inRange(at2) && (xs[at - 1] as number) > (xs[at2 - 1] as number);
+      // A part-scale count adds at least two stacks that hold Xs (PR #160 review R1): never one.
+      case 'at-least': {
+        const v = markAt(p, at);
+        return (
+          inRange(at) &&
+          at >= 2 &&
+          at <= n - 1 &&
+          (precision === 1 || !Number.isInteger(v)) &&
+          xs.slice(at - 1).filter((x) => x > 0).length >= 2
+        );
+      }
+      case 'less-than':
+        return (
+          inRange(at) &&
+          at >= 3 &&
+          Number.isInteger(markAt(p, at)) &&
+          xs.slice(0, at - 1).filter((x) => x > 0).length >= 2
+        );
       default:
         return false;
     }
@@ -186,7 +227,13 @@ export const dataLineplot: GeneratorDef = {
     });
     const at = asNum(params.at, 1);
     const at2 = asNum(params.at2, 2);
+    // A mark in halves or quarters said in words: its whole units and its part ("2 and one half").
+    const atMark = markAt(params, at);
+    const atWhole = Math.floor(atMark + 1e-9);
+    const atQuarters = Math.round((atMark - atWhole) * 4);
     const vars = pickVars(t, {
+      aw: atWhole,
+      ap: atQuarters === 2 ? '1/2' : `${atQuarters}/4`,
       at: markAt(params, at),
       at2: markAt(params, at2),
       min,
@@ -213,8 +260,12 @@ export const dataLineplot: GeneratorDef = {
       };
       return finish(dataLineplot, ctx, p);
     }
-    const value =
-      q === 'total'
+    // The marks a part-scale count covers: at and longer, or shorter than at.
+    const range =
+      q === 'at-least' ? ids.slice(at - 1) : q === 'less-than' ? ids.slice(0, at - 1) : null;
+    const value = range
+      ? sum(range.map((id) => xs[ids.indexOf(id)] as number))
+      : q === 'total'
         ? sum(xs)
         : q === 'difference'
           ? (xs[at - 1] as number) - (xs[at2 - 1] as number)
@@ -227,9 +278,10 @@ export const dataLineplot: GeneratorDef = {
         format: 'bar-graph-read',
         chart: chart(xs),
         question: {
-          type: q as 'how-many' | 'total' | 'difference',
-          categories:
-            q === 'how-many'
+          type: range ? 'total' : (q as 'how-many' | 'total' | 'difference'),
+          categories: range
+            ? [...range]
+            : q === 'how-many'
               ? [ids[at - 1] as string]
               : q === 'difference'
                 ? [ids[at - 1] as string, ids[at2 - 1] as string]
@@ -254,11 +306,10 @@ export const dataLineplot: GeneratorDef = {
         const count = (a.kind === 'state' ? (a.target.values as number[]) : [])[i] ?? 0;
         if (count > 0) {
           steps.push(
-            say(
-              'gen.data.lineplot.mark',
-              { at: c.id },
-              { op: 'add-x', args: { at: Number(c.id), count } },
-            ),
+            markLine('gen.data.lineplot.mark', 'gen.data.lineplot.mark-part', Number(c.id), {
+              op: 'add-x',
+              args: { at: Number(c.id), count },
+            }),
           );
         }
       });
@@ -267,7 +318,10 @@ export const dataLineplot: GeneratorDef = {
     if (w.format !== 'bar-graph-read') return [];
     const value = a.kind === 'number' ? a.value : 0;
     const steps: LessonStep[] = w.question.categories.map((id) =>
-      say('gen.data.lineplot.count', { at: id }, { op: 'point-bar', args: { id } }),
+      markLine('gen.data.lineplot.count', 'gen.data.lineplot.count-part', Number(id), {
+        op: 'point-bar',
+        args: { id },
+      }),
     );
     const last =
       w.question.type === 'total'

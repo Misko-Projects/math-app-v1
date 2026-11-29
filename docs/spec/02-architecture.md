@@ -787,6 +787,13 @@ Contract adjustments made by K02 (#17 slice 6c, scaled graphs, mass and liquid v
 | K13 | **A two-step difference on a graph.** `bar-graph-read`'s `difference` may list three categories: the answer is the first two together minus the third (`barGraphReadAnswer`). The config check requires the three counts distinct and the first two together greater than the third; two listed categories keep first − second. | `DAT.07` asks "how many more A and B together than C?", a two-step question the format's `two-step` (listed together plus `extra`) cannot ask; distinct counts make a wrong pairing a wrong answer. |
 | K14 | **A built bar steps by its scale.** `bar-graph-build` `bars` mode adds one step of `chart.scale` a tap (scale 1: one, as before), and `BUILD_BAR_MAX` (10) counts steps (the axis top ÷ scale), not units; a bars target that is not a multiple of the scale is refused. | `DAT.06` builds bar graphs at scale 2 or 5: one tap a step keeps a bar of 30 at six taps, never thirty. |
 
+Contract adjustments made by K02 (#17 slice 6d, rulers to the quarter inch and line plots in halves and quarters, 2026-11-29):
+
+| # | Change | Why |
+|---|---|---|
+| K15 | **A told length on an empty ruler.** `MeasureLengthConfig` gains an optional `objectHidden: boolean`, allowed only with `input: 'tap-tick'` and `startOffset` 0: no object is drawn, the ruler runs to `TOLD_RULER_MAX` at the item's precision (7 in at quarters), and the answer is the `placement` of the told length. The slider's value text is the mark's place ("Tick 3 of 4 between 2 and 3"). | `MEA.21`'s second constructed tier: numeral-pick cannot offer a length with a part of an inch. |
+| K16 | **Inches built from parts.** A `measure-length` `read` in inches at `precision` 0.5 or 0.25 on `pad` shows whole-inch keys and part chips instead of the digit pad; the response is unchanged (`number`). | A grade 3 child writes 2 ¾, never 2.75; one answer per length. |
+
 ## 6. Performance budgets (enforced in CI where possible)
 
 - Initial JS (app shell + island) ≤ 350 KB gzip; each workshop chunk ≤ 120 KB gzip; Pixi chunk loads only when needed. **Content JSON (`dist/*.json`) is never bundled into JS**: it is fetched as a precached static asset at startup.

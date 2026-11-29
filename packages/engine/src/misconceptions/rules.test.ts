@@ -248,6 +248,8 @@ describe('registry', () => {
       'roundWrongPlace',
       'rulerCountTicks',
       'rulerReadEnd',
+      'rulerStartAtOne',
+      'rulerWholeOnly',
       'shareCountedWhole',
       'skipCountSlip',
       'smallerFromLarger',

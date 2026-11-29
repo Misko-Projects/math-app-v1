@@ -1567,6 +1567,25 @@ gen.mea.length.need-more:
   text: "We need more of the smaller ones."
 gen.mea.length.need-fewer:
   text: "We need fewer of the bigger ones."
+# K02 slice 6d (MEA.21): to the half and quarter inch. Lines before the last say no length.
+gen.mea.length.part-zero:
+  text: "One end is at 0."
+  level: "3"
+gen.mea.length.part-marks:
+  text: "Find the last number before the other end. Then count the small jumps after it."
+  level: "3"
+gen.mea.length.part-long:
+  text: "It is {w} and {part|fracw} {unit|unit:many} long."
+  level: "3"
+gen.mea.length.mark-find:
+  text: "Start at 0. Find the whole inches first, then count the small jumps."
+  level: "3"
+gen.mea.length.mark-whole:
+  text: "Put the mark on {w}."
+  level: "3"
+gen.mea.length.mark-part:
+  text: "Put the mark on {w} and {part|fracw}."
+  level: "3"
 gen.mea.massvolume.place-first:
   text: "Put this on one side."
 gen.mea.massvolume.place-second:
@@ -1936,6 +1955,13 @@ gen.data.lineplot.mark:
 gen.data.lineplot.count:
   text: "Count the Xs above {at}."
   level: "2"
+# K02 slice 6d (DAT.08): a mark in halves or quarters said in words ("2 and one half").
+gen.data.lineplot.mark-part:
+  text: "Put one X above {aw} and {ap|fracw} for each one that long."
+  level: "3"
+gen.data.lineplot.count-part:
+  text: "Count the Xs above {aw} and {ap|fracw}."
+  level: "3"
 
 # ---------- K01 sharing and fractions (MUL.12, FRA.01, FRA.07, FRA.08) ----------
 # Hints name no number from the item. Solution lines before the last never say the answer.
@@ -2579,6 +2605,10 @@ fb.mc.graph-scale-ignored:
   text: "Look at the key. Each picture, or each line, stands for more than one."
 fb.mc.graph-half-as-whole:
   text: "Look at the last picture. It is only half a picture, so it stands for half of the key."
+fb.mc.ruler-whole-only:
+  text: "It ends after the number. Count the small jumps after the number too."
+fb.mc.ruler-start-at-one:
+  text: "Start at 0. The jump from 0 to 1 is one whole inch."
 fb.mc.ruler-read-end:
   text: "It does not start at 0. Count the jumps from where it starts."
 fb.mc.recount-from-one:
@@ -3267,6 +3297,34 @@ h.two-rulers.nearest-inch:
 h.two-rulers.small-more:
   text: "Centimeters are small, so it takes more of them than inches."
   level: "2"
+# K02 slice 6d (#17): MEA.21 and DAT.08. No hint holds a digit.
+h.ruler-part.last-number:
+  text: "Find the last number before the end."
+  level: "3"
+h.ruler-part.count-jumps:
+  text: "Then count the small jumps from that number to the end."
+  level: "3"
+h.ruler-part.jumps-in-inch:
+  text: "Count the small jumps in one inch. Two make halves. Four make fourths."
+  level: "3"
+h.ruler-mark.whole-first:
+  text: "Start at zero. Find the whole inches first."
+  level: "3"
+h.ruler-mark.count-parts:
+  text: "Then count small jumps past that number to the part you need."
+  level: "3"
+h.lineplot-range.longer:
+  text: "Count the Xs above that length and above every longer length to its right."
+  level: "3"
+h.lineplot-range.shorter:
+  text: "Count the Xs above the shorter lengths to its left. Do not count the Xs above it."
+  level: "3"
+h.lineplot-range.add:
+  text: "Add the Xs from each length together."
+  level: "3"
+h.lineplot-half.between:
+  text: "A half inch is halfway between two whole numbers."
+  level: "3"
 h.ruler.start-zero:
   text: "One end is at 0, so the number at the other end tells how long."
   level: "2"

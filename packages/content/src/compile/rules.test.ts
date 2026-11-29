@@ -160,6 +160,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'DAT.05',
       'DAT.06',
       'DAT.07',
+      'DAT.08',
       'DAT.09',
       'DAT.10',
       'FRA.01',
@@ -236,6 +237,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MEA.18',
       'MEA.19',
       'MEA.20',
+      'MEA.21',
       'MEA.22',
       'MON.01',
       'MON.02',
@@ -379,6 +381,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.round-wrong-place',
       'MC.ruler-count-ticks',
       'MC.ruler-read-end',
+      'MC.ruler-start-at-one',
+      'MC.ruler-whole-only',
       'MC.share-counted-whole',
       'MC.skip-count-slip',
       'MC.smaller-from-larger',
@@ -2042,10 +2046,12 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // to the minute, elapsed time and change (K02 slice 6b) added 4 skills, 13 templates,
       // MC.elapsed-hundred and MC.change-is-price. Scaled graphs, mass and volume (K02 slice 6c)
       // added 5 skills, 16 templates, MC.graph-half-as-whole, MC.graph-scale-ignored,
-      // MC.gauge-nearest-label and MC.gauge-count-ticks.
-      skills: 239,
-      templates: 863,
-      misconceptions: 80,
+      // MC.gauge-nearest-label and MC.gauge-count-ticks. Rulers to the quarter inch and line plots
+      // in halves and quarters (K02 slice 6d) added 2 skills, 7 templates, MC.ruler-whole-only and
+      // MC.ruler-start-at-one.
+      skills: 241,
+      templates: 870,
+      misconceptions: 82,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([
@@ -2237,7 +2243,15 @@ describe('line plots, units and estimates: lines that hold for every item (K02 s
 
   it('DAT.03 stacks hold at most 5 Xs (an X stays at least 22 px at 960 × 600)', () => {
     const lineplots = c()?.templates.filter((t) => t.generator === 'data.lineplot') ?? [];
-    expect(lineplots.map((t) => t.id)).toEqual(['DAT.03.t1', 'DAT.03.t2', 'DAT.03.t3']);
+    // K02 slice 6d: DAT.08 (halves and quarters) holds at most 4.
+    expect(lineplots.map((t) => t.id)).toEqual([
+      'DAT.03.t1',
+      'DAT.03.t2',
+      'DAT.03.t3',
+      'DAT.08.t1',
+      'DAT.08.t2',
+      'DAT.08.t3',
+    ]);
     for (const t of lineplots) {
       for (const [k, spec] of Object.entries(t.params)) {
         if (!/^x\d$/.test(k)) continue;

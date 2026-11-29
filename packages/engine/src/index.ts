@@ -248,6 +248,8 @@ export {
 } from './formats/make-change';
 export {
   CM_PER_INCH,
+  INCH_PART_WHOLE_MAX,
+  isInchParts,
   isNonStandard,
   isTwoRuler,
   type LaidUnit,
@@ -261,6 +263,7 @@ export {
   ML_OPTIONS_MAX,
   objectUnits,
   SIXTEENTHS,
+  TOLD_RULER_MAX,
   TWO_RULER_CM,
   UNIT_SIZE,
 } from './formats/measure-length';

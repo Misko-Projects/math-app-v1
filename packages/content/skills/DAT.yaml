@@ -89,3 +89,16 @@ skills:
     prerequisites: [DAT.01, CMP.02]
     gateway: false
     representations: [objects, picture-graph]
+
+  # K02 slice 6d (#17): DAT.08 line plots in halves and quarters of an inch (grade 3). As built:
+  # reads ask a count over part of the scale ("2 and one half inches or longer", "shorter than 3
+  # inches"), so the answer needs the axis and more than one stack; the build is in halves (a
+  # quarter scale to a whole inch has five marks, one more than a build board holds).
+  - id: DAT.08
+    name: Line plots with halves and quarters of an inch
+    kind: procedure
+    grade: 3
+    standards: { ccss: [3.MD.B.4] }
+    prerequisites: [DAT.03, MEA.21]
+    gateway: false
+    representations: [line-plot]

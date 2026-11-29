@@ -211,3 +211,14 @@ tp.MEA.18.t2.prompt:
 tp.MEA.19.t3.prompt:
   text: "A sack weighs {a} {unit|unit:a}. {who|name} takes out {b} {unit|unit:b}. How many {unit|unit:many} does it weigh now?"
   level: "3"
+# K02 slice 6d (#17): MEA.21 to the half and quarter inch.
+sk.MEA.21.intro:
+  text: "Let's measure to the half inch and the quarter inch!"
+tp.MEA.21.t1.prompt:
+  text: "Use the ruler. Count the half inches too. How long is it?"
+tp.MEA.21.t2.prompt:
+  text: "Use the ruler. Count the quarter inches too. How long is it?"
+tp.MEA.21.t3.prompt:
+  text: "Mark {w} and {part|fracw} inches on the ruler."
+tp.MEA.21.t4.prompt:
+  text: "The ruler is in inches. Put the dot at {f|fracw} of an inch."

@@ -196,6 +196,8 @@ const SLICE_6A = ['MEA.05', 'MEA.12', 'MEA.13', 'MEA.20', 'MEA.06', 'MEA.11', 'M
 const SLICE_6B = ['TIM.03', 'TIM.06', 'TIM.07', 'MON.07'] as const;
 /** Slice 6c (#17): scaled graphs, mass and liquid volume, grade 3. */
 const SLICE_6C = ['DAT.06', 'DAT.07', 'MEA.17', 'MEA.18', 'MEA.19'] as const;
+/** Slice 6d (#17): rulers to the quarter inch and line plots in halves and quarters, grade 3. */
+const SLICE_6D = ['MEA.21', 'DAT.08'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -738,6 +740,7 @@ describe('session simulation (04 §8)', () => {
       slice('slice 6a', SLICE_6A);
       slice('slice 6b', SLICE_6B);
       slice('slice 6c', SLICE_6C);
+      slice('slice 6d', SLICE_6D);
     },
     SIM_TIMEOUT,
   );

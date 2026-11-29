@@ -75,7 +75,12 @@ import { perceptualSize } from './rules/perceptualSize';
 import { placeSwap } from './rules/placeSwap';
 import { recountFromOne } from './rules/recountFromOne';
 import { roundDownAlways, roundWrongPlace } from './rules/rounding';
-import { rulerCountTicks, rulerReadEnd } from './rules/rulerReading';
+import {
+  rulerCountTicks,
+  rulerReadEnd,
+  rulerStartAtOne,
+  rulerWholeOnly,
+} from './rules/rulerReading';
 import { graphHalfAsWhole, graphScaleIgnored } from './rules/scaledGraph';
 import { startUnknownReversed } from './rules/startUnknownReversed';
 import { symbolReversed } from './rules/symbolReversed';
@@ -98,6 +103,8 @@ const RULES: Record<string, MisconceptionRule> = {
   areaPerimeterSwap: areaPerimeterSwap,
   rulerCountTicks: rulerCountTicks,
   rulerReadEnd: rulerReadEnd,
+  rulerWholeOnly: rulerWholeOnly,
+  rulerStartAtOne: rulerStartAtOne,
   linePlotPositionAsCount: linePlotPositionAsCount,
   linePlotWrongStack: linePlotWrongStack,
   graphScaleIgnored: graphScaleIgnored, // K02 slice 6c (DAT.06, DAT.07)

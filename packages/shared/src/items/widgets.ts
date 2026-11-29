@@ -850,6 +850,11 @@ export interface MeasureLengthConfig extends WidgetBase {
   mode: 'iterate' | 'read' | 'estimate' | 'two-units';
   input: 'pad' | 'tap-tick' | 'pick';
   options?: number[];
+  /**
+   * K02 slice 6d (MEA.21): tap-tick with no object drawn. The prompt tells the length and the
+   * child marks it on a ruler from 0 (`TOLD_RULER_MAX` long at the item's precision).
+   */
+  objectHidden?: boolean;
 }
 const lengthUnitSchema = z.enum(['shell', 'cube', 'stick', 'in', 'cm', 'ft', 'm']);
 export const measureLengthConfigSchema = z.object({
@@ -864,6 +869,7 @@ export const measureLengthConfigSchema = z.object({
   mode: z.enum(['iterate', 'read', 'estimate', 'two-units']),
   input: z.enum(['pad', 'tap-tick', 'pick']),
   options: z.array(z.number()).optional(),
+  objectHidden: z.boolean().optional(),
 });
 assertType<Equals<z.infer<typeof measureLengthConfigSchema>, MeasureLengthConfig>>(true);
 

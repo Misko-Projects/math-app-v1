@@ -1196,3 +1196,82 @@ templates:
       maxTold: 99
     difficulty: { base: -2.34 }
     narration: { prompt: tp.MEA.19.t3.prompt, hints: [h.measure.same-unit, h.bar.find-missing] }
+
+  # ---------- K02 slice 6d (#17): MEA.21 to the half and quarter inch ----------
+  # Lengths in sixteenths of an inch, from 0, ending on a mark: halves 1 to 8 in, quarters 1 to 6 in
+  # (the ruler one inch longer keeps marks 22+ px apart at 960 x 600). Whole lengths are drawn at
+  # both precisions, so "no part" is a real answer; nothing under 1 inch is drawn.
+  - id: MEA.21.t1
+    skillId: MEA.21
+    format: measure-length
+    tier: pictorial
+    representation: ruler
+    generator: mea.length
+    params:
+      mode: read
+      unit: in
+      precision: 2
+      length:
+        choice: [16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128]
+        weights: [1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1]
+    difficulty: { base: -0.6 }
+    narration:
+      prompt: tp.MEA.21.t1.prompt
+      hints: [h.ruler-part.last-number, h.ruler-part.count-jumps, h.ruler-part.jumps-in-inch]
+
+  - id: MEA.21.t2
+    skillId: MEA.21
+    format: measure-length
+    tier: pictorial
+    representation: ruler
+    generator: mea.length
+    params:
+      mode: read
+      unit: in
+      precision: 4
+      length:
+        choice: [16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96]
+        weights: [1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1]
+    difficulty: { base: -0.8 }
+    narration:
+      prompt: tp.MEA.21.t2.prompt
+      hints: [h.ruler-part.last-number, h.ruler-part.jumps-in-inch, h.ruler-part.count-jumps]
+
+  # Mark a told length on an empty ruler from 0 (never a whole length: the prompt says its part).
+  - id: MEA.21.t3
+    skillId: MEA.21
+    format: measure-length
+    tier: pictorial
+    representation: ruler
+    generator: mea.length
+    params:
+      mode: read
+      unit: in
+      precision: 4
+      input: tap-tick
+      length:
+        { choice: [20, 24, 28, 36, 40, 44, 52, 56, 60, 68, 72, 76, 84, 88, 92, 100, 104, 108] }
+    difficulty: { base: -1.0 }
+    narration:
+      prompt: tp.MEA.21.t3.prompt
+      hints: [h.ruler-mark.whole-first, h.ruler-part.jumps-in-inch, h.ruler-mark.count-parts]
+
+  # The ruler as a number line (the fraction-line representation): a dot at a part of an inch on
+  # a one-inch ruler in halves or fourths (frac.line place, ruler skin: a ruler is one whole).
+  - id: MEA.21.t4
+    skillId: MEA.21
+    format: fraction-line
+    tier: pictorial
+    representation: fraction-line
+    generator: frac.line
+    params:
+      mode: place
+      skin: ruler
+      den: { choice: [2, 4] }
+      num: { int: [1, 3] }
+      max: 1
+    constraints: ["num < den"]
+    difficulty: { base: -0.9 }
+    narration:
+      prompt: tp.MEA.21.t4.prompt
+      hints: [h.ruler-part.jumps-in-inch, h.frac.line.hop-top, h.frac.line.spaces]

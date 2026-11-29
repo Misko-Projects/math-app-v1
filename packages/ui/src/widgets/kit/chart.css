@@ -52,6 +52,12 @@
   stroke-width: 3;
   stroke-linecap: round;
 }
+/* A stacked fraction's bar on a line plot in halves or quarters (DAT.08): a maths mark. */
+.ni-chart__fracbar {
+  stroke: var(--color-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
 .ni-chart__numeral {
   fill: var(--color-ink);
   font-family: var(--font-display);

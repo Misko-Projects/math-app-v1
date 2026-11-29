@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   chartGeometry,
   GRID_MIN_PX,
+  LABEL_CLEAR_PX,
   labelStride,
+  lineLabelWidth,
   MARK_MIN_PX,
   NUMERAL_PX,
   SYMBOL_FRAME_PX,
@@ -319,8 +321,8 @@ describe('tables and line plots', () => {
       for (const b of s.xs ?? []) close(b.x + b.w / 2, g.valueToPos(s.at ?? 0));
     }
     expect(g.slots.find((s) => s.id === '1.5')?.value).toBe(3);
-    // Whole numbers carry numerals; halves are ticks.
-    expect(g.ticks.filter((t) => t.labelled).every((t) => Number.isInteger(t.value))).toBe(true);
+    // K02 slice 6d (DAT.08): with room, every mark is labelled, halves too (a stacked fraction).
+    expect(g.ticks.every((t) => t.labelled)).toBe(true);
   });
 
   it('values override the chart (a build draws what the child made)', () => {
@@ -447,10 +449,41 @@ describe('line plot labels', () => {
       .map((t) => t.value);
 
   it('a scale that starts on a half or a quarter labels its whole numbers', () => {
-    expect(labelled(0.5, 3.5, 0.5)).toEqual([1, 2, 3]);
-    expect(labelled(0.25, 2.25, 0.25)).toEqual([1, 2]);
-    expect(labelled(0, 3, 0.5)).toEqual([0, 1, 2, 3]);
+    // Too many marks for every label at this width: the whole numbers only.
+    expect(labelled(0.5, 3.5, 0.5, 300)).toEqual([1, 2, 3]);
+    expect(labelled(0.25, 2.25, 0.25, 300)).toEqual([1, 2]);
     expect(labelled(2, 6, 1)).toEqual([2, 3, 4, 5, 6]);
+  });
+
+  it('halves and quarters label every mark when the labels keep 12 px between them (DAT.08)', () => {
+    expect(labelled(0, 3, 0.5)).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
+    // DAT.08's scales: five marks from a whole number, halves or quarters, at the board widths.
+    for (const step of [0.5, 0.25]) {
+      for (let min = 1; min <= 6; min += 1) {
+        const max = min + 4 * step;
+        for (const width of [460, 700]) {
+          const g = chartGeometry(
+            chart({
+              kind: 'line-plot',
+              orientation: 'horizontal',
+              categories: [],
+              lineScale: { min, max, step },
+            }),
+            { width, height: 300 },
+          );
+          expect(
+            g.ticks.every((t) => t.labelled),
+            `${min} by ${step} at ${width}`,
+          ).toBe(true);
+          for (let k = 1; k < g.ticks.length; k += 1) {
+            const a = g.ticks[k - 1] as (typeof g.ticks)[number];
+            const b = g.ticks[k] as (typeof g.ticks)[number];
+            const clear = b.pos - a.pos - (lineLabelWidth(a.value) + lineLabelWidth(b.value)) / 2;
+            expect(clear).toBeGreaterThanOrEqual(LABEL_CLEAR_PX);
+          }
+        }
+      }
+    }
   });
 
   it('every line plot scale the schema allows prints a numeral at each end region', () => {
@@ -476,10 +509,13 @@ describe('line plot labels', () => {
             expect(marks.length, what).toBeGreaterThan(0);
             expect(marks[0]?.value, what).toBe(min);
             for (let k = 1; k < marks.length; k += 1) {
-              const gap =
-                (marks[k] as (typeof marks)[number]).pos -
-                (marks[k - 1] as (typeof marks)[number]).pos;
-              expect(gap, what).toBeGreaterThanOrEqual(48 - 1e-6);
+              const a = marks[k - 1] as (typeof marks)[number];
+              const b = marks[k] as (typeof marks)[number];
+              // Whole numbers 48 px apart; every mark labelled (halves, quarters) 12 px clear.
+              const clear = b.pos - a.pos - (lineLabelWidth(a.value) + lineLabelWidth(b.value)) / 2;
+              if (marks.length === g.ticks.length && step < 1)
+                expect(clear, what).toBeGreaterThanOrEqual(LABEL_CLEAR_PX - 1e-6);
+              else expect(b.pos - a.pos, what).toBeGreaterThanOrEqual(48 - 1e-6);
             }
           }
         }

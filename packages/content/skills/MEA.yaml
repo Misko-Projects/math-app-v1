@@ -207,3 +207,17 @@ skills:
     prerequisites: [MEA.17, MEA.18, MUL.10]
     gateway: false
     representations: [story]
+
+  # K02 slice 6d (#17): MEA.21 rulers to the half and quarter inch (grade 3). As built: the reading
+  # is built from whole inches and a part of an inch (½, or ¼ ½ ¾); numeral-pick cannot offer a
+  # length with a part (its ids are whole numbers), so the second constructed tier marks a told
+  # length on an empty ruler (measure-length tap-tick). The fraction-line representation is the
+  # ruler itself.
+  - id: MEA.21
+    name: Measure to the nearest half and quarter inch
+    kind: procedure
+    grade: 3
+    standards: { ccss: [3.MD.B.4] }
+    prerequisites: [MEA.03, FRA.10]
+    gateway: false
+    representations: [ruler, fraction-line]

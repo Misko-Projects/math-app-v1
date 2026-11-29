@@ -2,12 +2,15 @@ import {
   CM_PER_INCH,
   type FormatModel,
   formatModel,
+  INCH_PART_WHOLE_MAX,
+  isInchParts,
   isTwoRuler,
   type LaidUnit,
   type LengthUnit,
   lengthIn,
   type MeasureLengthState,
   objectUnits,
+  TOLD_RULER_MAX,
   TWO_RULER_CM,
   UNIT_SIZE,
 } from '@number-island/engine';
@@ -35,6 +38,7 @@ import {
   useSubmitGuard,
 } from '../kit';
 import { BoxEntry, enteredValues } from '../kit/BoxEntry';
+import { FracNumeral, fractionWords } from '../kit/FractionView';
 import { useInviteHand } from '../kit/inviteHand';
 import {
   LengthObject,
@@ -46,6 +50,7 @@ import {
   UnitPiece,
   unitHeight,
 } from '../kit/LengthViews';
+import { LengthNumeral, lengthParts, lengthWords } from '../kit/lengthText';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
 import './measure-length.css';
@@ -148,6 +153,10 @@ export function MeasureLengthWidget({
   const drawnUnits = laying && tier === 'pictorial';
   /** The ruler moves (a tap-tick mark, or the concrete ruler sliding); otherwise it is a picture. */
   const rulerAdjustable = config.input === 'tap-tick' || tier === 'concrete';
+  /** MEA.21: whole inches and a part of an inch build the reading (never a decimal). */
+  const inchParts = isInchParts(config);
+  /** MEA.21: a told length, marked on a ruler with nothing on it. */
+  const told = config.objectHidden === true;
   const units: LengthUnit[] =
     config.mode === 'two-units' && config.altUnit ? [config.unit, config.altUnit] : [config.unit];
   /** How many of each unit fit (for drawn units and the scale). */
@@ -173,6 +182,9 @@ export function MeasureLengthWidget({
   const [invite, setInvite] = useState<string | null>(null);
   const [pressedKey, setPressedKey] = useState<PadKey | null>(null);
   const [tapMark, setTapMark] = useState<number | null>(null);
+  /** Inch parts: the whole inches picked, and the part in quarters (0: the empty chip). */
+  const [wholePick, setWholePick] = useState<number | null>(null);
+  const [partPick, setPartPick] = useState(0);
   const [demoBusy, setDemoBusy] = useState(false);
   const [rulerDrag, setRulerDrag] = useState<number | null>(null);
   const interactive = !disabled && !demoBusy;
@@ -229,6 +241,7 @@ export function MeasureLengthWidget({
   // ticks ran on to 31 past its last numeral).
   const rulerMax = (() => {
     if (twoRuler) return TWO_RULER_CM;
+    if (told) return TOLD_RULER_MAX[config.precision];
     const end = Math.ceil(config.startOffset + whole);
     let max = end + 1;
     if (laying) return max;
@@ -247,7 +260,7 @@ export function MeasureLengthWidget({
   const readDigits =
     String(Math.floor(rulerMax)).length +
     (config.precision === 0.25 ? 2 : config.precision === 0.5 ? 1 : 0);
-  const objectPx = laying ? whole * unitPxOf(config.unit) : whole * rulerUnit;
+  const objectPx = told ? 0 : laying ? whole * unitPxOf(config.unit) : whole * rulerUnit;
 
   const laidOf = (u: LengthUnit) => state.units.filter((x) => x.unit === u);
   const unitName = (u: LengthUnit, many = true) => t(`unit.${u}.${many ? 'many' : 'one'}`);
@@ -408,6 +421,24 @@ export function MeasureLengthWidget({
     return r3(Math.min(rulerMax, Math.max(0, Math.round(v / config.precision) * config.precision)));
   };
 
+  /** A mark on a told-length ruler, said as the fraction line says a tick. */
+  const markText = (v: number) => {
+    const per = Math.round(1 / config.precision);
+    const lo = Math.floor(v + 1e-9);
+    const k = Math.round((v - lo) * per);
+    return k === 0 ? t('ui.frac.at', { n: lo }) : t('ui.frac.tick', { k, n: per, lo, hi: lo + 1 });
+  };
+
+  /** Where the object ends on an inch-part ruler: "on tick 3 of 4 between 2 and 3", "at 3". */
+  const endText = (v: number) => {
+    const per = Math.round(1 / config.precision);
+    const lo = Math.floor(v + 1e-9);
+    const k = Math.round((v - lo) * per);
+    return k === 0
+      ? t('ui.mlen.end-at', { n: lo })
+      : t('ui.mlen.end-tick', { k, n: per, lo, hi: lo + 1 });
+  };
+
   // ---------- answer ----------
   const values = enteredValues(texts);
   const answerAction: WidgetAction | null = picking
@@ -418,11 +449,15 @@ export function MeasureLengthWidget({
       ? tapMark !== null
         ? { op: 'answer', args: { value: tapMark } }
         : null
-      : values
-        ? config.mode === 'two-units'
-          ? { op: 'answer', args: { values } }
-          : { op: 'answer', args: { value: values[0] } }
-        : null;
+      : inchParts
+        ? wholePick !== null
+          ? { op: 'answer', args: { value: wholePick + partPick / 4 } }
+          : null
+        : values
+          ? config.mode === 'two-units'
+            ? { op: 'answer', args: { values } }
+            : { op: 'answer', args: { value: values[0] } }
+          : null;
   const response = answerAction ? model.toResponse(model.apply(state, answerAction)) : null;
   const submit = useSubmitGuard(() => {
     if (!interactive || !response) return false;
@@ -487,7 +522,13 @@ export function MeasureLengthWidget({
               for (let i = 0; i < a.values.length; i += 1) await typeInto(i, Number(a.values[i]));
             } else if (typeof a.value === 'number') {
               if (config.input === 'tap-tick') setTapMark(a.value);
-              else await typeInto(0, a.value);
+              else if (inchParts) {
+                const { whole: w, num, den } = lengthParts(a.value);
+                setWholePick(w);
+                await pause(320);
+                if (!alive.current) return;
+                setPartPick(den === 4 ? num : den === 2 ? 2 : 0);
+              } else await typeInto(0, a.value);
             } else if (typeof a.id === 'string') setChoice(a.id);
             await pause(400);
             return;
@@ -521,6 +562,7 @@ export function MeasureLengthWidget({
         return r.querySelector<HTMLElement>(`.ni-mlen__pile[data-pile="${invite.slice(5)}"]`);
       if (invite === 'ruler') return r.querySelector<HTMLElement>('.ni-mlen__ruler');
       if (invite === 'options') return r.querySelector<HTMLElement>('.ni-mlen__options .ni-pick');
+      if (inchParts) return r.querySelector<HTMLElement>('.ni-mlen__wholes .ni-pick');
       return r.querySelector<HTMLElement>(`.ni-boxentry__box[data-box="${activeBox}"]`);
     },
     invite ?? '',
@@ -776,13 +818,15 @@ export function MeasureLengthWidget({
               />
             </div>
           ) : null}
-          <div className="ni-mlen__object" style={{ marginLeft: objectLeft, width: objectPx }}>
-            <LengthObject
-              sprite={config.object.sprite}
-              width={objectPx}
-              height={twoRuler && compact ? 26 : 44}
-            />
-          </div>
+          {told ? null : (
+            <div className="ni-mlen__object" style={{ marginLeft: objectLeft, width: objectPx }}>
+              <LengthObject
+                sprite={config.object.sprite}
+                width={objectPx}
+                height={twoRuler && compact ? 26 : 44}
+              />
+            </div>
+          )}
           {/* Where the object starts, when that is not 0: a bold line from its end down onto the
               ruler and an arrow on the mark (evidence review). It stays with the object. */}
           {config.startOffset > 0 ? (
@@ -806,6 +850,9 @@ export function MeasureLengthWidget({
                   'aria-valuemin': 0,
                   'aria-valuemax': config.input === 'tap-tick' ? rulerMax : slideMax,
                   'aria-valuenow': config.input === 'tap-tick' ? (tapMark ?? 0) : shown,
+                  // A told length (MEA.21): where the mark is, as the fraction line says it
+                  // ("Tick 3 of 4 between 2 and 3"), never as a number to copy from the prompt.
+                  ...(told ? { 'aria-valuetext': markText(tapMark ?? 0) } : {}),
                   'aria-disabled': disabled ? true : undefined,
                 }
               : {})}
@@ -817,10 +864,18 @@ export function MeasureLengthWidget({
                 ? t('ui.mlen.ruler')
                 : twoRuler
                   ? t('ui.mlen.two-ruler-picture', { thing: name.toLowerCase() })
-                  : t('ui.mlen.ruler-picture', {
-                      unit: unitName(config.unit),
-                      thing: name.toLowerCase(),
-                    })
+                  : inchParts
+                    ? // MEA.21 (PR #160 review R1): where the object ends, by tick, as the
+                      // fraction line says it; a screen-reader child works out the reading.
+                      t('ui.mlen.ruler-part-picture', {
+                        max: rulerMax,
+                        thing: name.toLowerCase(),
+                        end: endText(whole),
+                      })
+                    : t('ui.mlen.ruler-picture', {
+                        unit: unitName(config.unit),
+                        thing: name.toLowerCase(),
+                      })
             }
             data-ruler-start={shown}
             style={{ transform: `translateX(${-shift}px)` }}
@@ -893,7 +948,34 @@ export function MeasureLengthWidget({
         );
       })}
     </fieldset>
-  ) : config.input === 'tap-tick' ? null : (
+  ) : config.input === 'tap-tick' ? null : inchParts ? (
+    <InchPartsEntry
+      precision={config.precision}
+      keys={Math.max(
+        INCH_PART_WHOLE_MAX[config.precision === 0.25 ? 0.25 : 0.5],
+        Math.floor(whole),
+      )}
+      whole={wholePick}
+      part={partPick}
+      disabled={!interactive}
+      invited={invite === 'entry'}
+      onWhole={(n) => {
+        trace('tap', `whole-${n}`);
+        setInvite(null);
+        if (speakOnTap) sayNumber(n);
+        setWholePick(n);
+      }}
+      onPart={(q) => {
+        trace('tap', `part-${q}`);
+        setInvite(null);
+        if (speakOnTap) {
+          if (q === 0) say('ui.mlen.part-none');
+          else say('ui.mlen.part', { f: q === 2 ? '1/2' : `${q}/4` });
+        }
+        setPartPick(q);
+      }}
+    />
+  ) : (
     <BoxEntry
       texts={texts}
       active={activeBox}
@@ -959,6 +1041,114 @@ export function MeasureLengthWidget({
         <CheckButton onPress={submit} disabled={!interactive || !response} />
       </div>
       {hand}
+    </div>
+  );
+}
+
+/**
+ * MEA.21: the reading built from whole inches (number keys 1 to the longest object the precision
+ * draws, the same keys whatever the item) and a part of an inch (chips: an empty one, picked at the
+ * start, then ½, or ¼ ½ ¾). The length shows as it is built ("2 ¾ in", stacked), as the fraction
+ * strand writes it. A length under 1 inch is never drawn, so there is no 0 key.
+ */
+function InchPartsEntry({
+  precision,
+  keys,
+  whole,
+  part,
+  disabled,
+  invited,
+  onWhole,
+  onPart,
+}: {
+  precision: 0.5 | 0.25 | 1;
+  /** Whole-inch keys 1 to `keys`: the longest length the precision draws (shipped content). */
+  keys: number;
+  whole: number | null;
+  part: number;
+  disabled: boolean;
+  invited: boolean;
+  onWhole: (n: number) => void;
+  onPart: (quarters: number) => void;
+}) {
+  const t = useNarrationText();
+  const parts = precision === 0.25 ? [0, 1, 2, 3] : [0, 2];
+  const partName = (q: number) =>
+    q === 0 ? t('ui.mlen.part-none') : fractionWords(t, q === 2 ? 1 : q, q === 2 ? 2 : 4);
+  return (
+    <div className="ni-mlen__parts" data-precision={precision}>
+      <fieldset
+        className={['ni-mlen__wholes', invited ? 'ni-invite' : ''].filter(Boolean).join(' ')}
+        aria-label={t('ui.mlen.whole-keys')}
+        disabled={disabled}
+      >
+        {Array.from({ length: keys }, (_, i) => i + 1).map((n) => (
+          <PickCard
+            key={n}
+            label={String(n)}
+            selected={whole === n}
+            variant="numeral"
+            data-id={`whole-${n}`}
+            onPress={() => onWhole(n)}
+          >
+            <span className="ni-pick__numeral">{n}</span>
+          </PickCard>
+        ))}
+      </fieldset>
+      <div className="ni-mlen__parts-row">
+        {/* The reading in words, as it is built (PR #160 review R1): read out when it changes. */}
+        <span className="ni-visually-hidden" role="status" data-reading-words="">
+          {whole === null
+            ? ''
+            : t('ui.mlen.reading', {
+                len: lengthWords(t, whole + part / 4),
+                // "1 inch", "1 and one half inches" (PR #160 review R2).
+                unit: t(`unit.in.${whole === 1 && part === 0 ? 'one' : 'many'}`),
+              })}
+        </span>
+        <span
+          className="ni-mlen__reading"
+          data-reading={whole === null ? '' : String(whole + part / 4)}
+          aria-hidden="true"
+        >
+          {whole === null ? (
+            <span className="ni-mlen__reading-empty">?</span>
+          ) : (
+            <LengthNumeral value={whole + part / 4} />
+          )}
+          <span className="ni-mlen__reading-unit">in</span>
+        </span>
+        <fieldset
+          className="ni-mlen__partchips"
+          aria-label={t('ui.mlen.part-chips')}
+          disabled={disabled}
+        >
+          {parts.map((q) => (
+            <PickCard
+              key={q}
+              label={partName(q)}
+              selected={part === q}
+              variant="numeral"
+              className="ni-mlen__partchip"
+              data-id={`part-${q}`}
+              onPress={() => onPart(q)}
+            >
+              {q === 0 ? (
+                <span className="ni-mlen__partchip-empty" />
+              ) : (
+                // Drawn digits (generated content): the chip is named in words ("three
+                // fourths"), and visible text "3 4" would not match that name (axe).
+                <FracNumeral
+                  a={q === 2 ? 1 : q}
+                  b={q === 2 ? 2 : 4}
+                  className="ni-len-num__frac"
+                  drawn
+                />
+              )}
+            </PickCard>
+          ))}
+        </fieldset>
+      </div>
     </div>
   );
 }

@@ -366,6 +366,13 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   {
     file: 'packages/ui/src/widgets/kit/chart.css',
+    where: '.ni-chart__fracbar',
+    category: 'maths',
+    hits: 1,
+    reason: 'the bar of a stacked fraction on a line-plot axis (DAT.08): part of the number',
+  },
+  {
+    file: 'packages/ui/src/widgets/kit/chart.css',
     where: '.ni-chart__x',
     category: 'maths',
     hits: 1,

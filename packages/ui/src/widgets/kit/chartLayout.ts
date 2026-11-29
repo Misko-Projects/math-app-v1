@@ -120,6 +120,31 @@ export const LABEL_FONT_PX = { k: 28, 'g1-up': 24 } as const;
 export const nameWidth = (chars: number, font: number): number => Math.ceil(chars * font * 0.56);
 
 export const NUMERAL_PX = 32;
+/**
+ * A line plot's stacked fraction label (DAT.08): digits at this font size (about 25 px drawn, the
+ * size the fraction strand ships on answer boxes), a bar between them; the label's height.
+ */
+export const FRAC_LABEL_FONT = 36;
+export const FRAC_LABEL_H = 2 * FRAC_LABEL_FONT + 8;
+/** A stacked fraction label's width (one digit over one digit). */
+export const FRAC_LABEL_W = 28;
+/**
+ * The whole numeral of a label on a plot in halves or quarters: as tall as the stacked fraction
+ * beside it, as a mixed number is written (the "6" of "6 ¼" is the bigger figure).
+ */
+export const FINE_WHOLE_FONT = 52;
+const FINE_DIGIT_PX = 32;
+/** Space between a whole numeral and its fraction in a label ("2 ¾"). */
+export const FRAC_LABEL_GAP = 4;
+/** Neighbouring axis labels keep at least this much space between them. */
+export const LABEL_CLEAR_PX = 12;
+/** A line-plot axis label's drawn width: the whole numeral, then a stacked fraction if any. */
+export function lineLabelWidth(v: number): number {
+  const whole = Math.floor(v + 1e-9);
+  const frac = Math.abs(v - whole) > 1e-9;
+  const wholeW = whole > 0 || !frac ? String(whole).length * FINE_DIGIT_PX : 0;
+  return frac ? wholeW + (wholeW > 0 ? FRAC_LABEL_GAP : 0) + FRAC_LABEL_W : wholeW;
+}
 /** Gridlines of a bar graph are at least this far apart (closer ones are thinned out). */
 export const GRID_MIN_PX = 8;
 /**
@@ -241,18 +266,31 @@ function lineGeometry(
   const left = PAD + 24;
   const n = Math.max(1, slots.length - 1);
   const top = PAD;
-  const below = NUMERAL_PX + PAD + 14;
+  const step = chart.lineScale?.step ?? 1;
   const most = Math.max(1, chart.axisMax, ...values);
   // Room for every X at MARK_MIN_PX: neighbours apart across, the tallest stack up.
   const width = Math.max(o.width, 2 * left + (n * MARK_MIN_PX) / 0.8);
-  const height = Math.max(o.height, top + 10 + most * (MARK_MIN_PX + 4) + below);
   const right = width - PAD - 24;
   const spacing = (right - left) / n;
+  const values0 = slots.map((s) => s.at ?? 0);
+  // A plot in halves or quarters (DAT.08) labels every mark, a fraction stacked under the axis,
+  // when each pair of neighbouring labels keeps LABEL_CLEAR_PX between them; otherwise it falls
+  // back to whole numbers (content is bounded so that it never does: fewer marks, never smaller
+  // labels).
+  const everyMark =
+    step < 1 &&
+    values0.every(
+      (v, i) =>
+        i === 0 ||
+        (lineLabelWidth(values0[i - 1] as number) + lineLabelWidth(v)) / 2 + LABEL_CLEAR_PX <=
+          spacing,
+    );
+  const below = everyMark ? 18 + FRAC_LABEL_H + PAD : NUMERAL_PX + PAD + 14;
+  const height = Math.max(o.height, top + 10 + most * (MARK_MIN_PX + 4) + below);
   const at = (i: number) => left + i * spacing;
   const axisY = height - below;
   const mark = Math.max(MARK_MIN_PX, Math.min(40, spacing * 0.8, (axisY - top - 10) / most - 4));
   const min = chart.lineScale?.min ?? 0;
-  const step = chart.lineScale?.step ?? 1;
   // Whole-number positions carry numerals; halves and quarters are shorter ticks. Labels are
   // counted from the first whole number on the scale, so a scale that starts on a half or a
   // quarter still labels its whole numbers.
@@ -264,7 +302,9 @@ function lineGeometry(
     return {
       value,
       pos: at(i),
-      labelled: Number.isInteger(value) && Math.round(value - firstWhole) % wholeStride === 0,
+      labelled:
+        everyMark ||
+        (Number.isInteger(value) && Math.round(value - firstWhole) % wholeStride === 0),
       line: true,
     };
   });
