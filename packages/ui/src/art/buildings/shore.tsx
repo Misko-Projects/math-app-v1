@@ -73,7 +73,7 @@ function TenBoat({
           cy={y - 29}
           r={3.9}
           fill={paint('cloud')}
-          stroke={paint('ink')}
+          stroke={paint('wood-deep')}
           strokeWidth={2}
           data-part="seat"
         />
@@ -290,7 +290,7 @@ function ClockFace({ x, y, r }: { x: number; y: number; r: number }) {
   return (
     <g data-part="clock">
       <circle cx={x} cy={y} r={r + 4} {...filled('sunshine', 2.5)} />
-      <circle cx={x} cy={y} r={r} fill={paint('cloud')} stroke={paint('ink')} strokeWidth={2.5} />
+      <circle cx={x} cy={y} r={r} fill={paint('cloud')} stroke={paint('wood-deep')} strokeWidth={2.5} />
       <path d={ticks.join('')} {...stroke('ink', 2)} />
       {/* The hour hand is short, the minute hand long, both from TOWER_CLOCK_TIME. */}
       <path data-hand="hour" d={hand(angles.hour, r * 0.48)} {...stroke('ink', 3.2)} />

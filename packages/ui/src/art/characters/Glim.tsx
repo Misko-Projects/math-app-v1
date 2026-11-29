@@ -107,7 +107,7 @@ function Sparkle({ x, y, s = 1, delay = 0 }: { x: number; y: number; s?: number;
         <path
           d="M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z"
           fill={paint('sunshine')}
-          stroke={paint('ink')}
+          stroke={paint('sunshine-deep')}
           strokeWidth={2}
           strokeLinejoin="round"
         />

@@ -122,7 +122,7 @@ export function Lighthouse({ stage, lit }: DrawProps) {
         height={22}
         rx={3}
         fill={paint(lit ? 'sunshine-light' : 'sky-light')}
-        stroke={paint('ink-soft')}
+        stroke={paint('sunshine-deep')}
         strokeWidth={2.5}
       />
       <path

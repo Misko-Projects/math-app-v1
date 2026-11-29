@@ -2,7 +2,7 @@ import { type MotionValue, motion, useTransform } from 'motion/react';
 import { useMemo } from 'react';
 import { useReducedMotion } from '../../preferences/UiProvider';
 import { ArtSvg } from '../core/ArtSvg';
-import { paint } from '../core/paint';
+import { paint, SHADE_OF } from '../core/paint';
 import {
   SPARKLE_BOX,
   SPARKLE_MS,
@@ -33,12 +33,12 @@ function SparklePiece({ p, t }: { p: SparkleParticle; t: MotionValue<number> }) 
         <path
           d={glint(p.size)}
           fill={paint(p.color)}
-          stroke={paint('ink')}
+          stroke={paint(SHADE_OF[p.color])}
           strokeWidth={1.6}
           strokeLinejoin="round"
         />
       ) : (
-        <circle r={p.size} fill={paint(p.color)} stroke={paint('ink')} strokeWidth={1.2} />
+        <circle r={p.size} fill={paint(p.color)} stroke={paint(SHADE_OF[p.color])} strokeWidth={1.2} />
       )}
     </motion.g>
   );
