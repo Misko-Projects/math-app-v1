@@ -2968,11 +2968,11 @@ describe.each(FIT_VIEWPORTS)('area and perimeter fit at %s (#17 slice 6a)', (vie
     ['MEA.06.t2', { mode: 'total', shape: 'poly', n: 3, s1: 3, s2: 9, s3: 9 }],
     [
       'MEA.11.t1',
-      { mode: 'missing-side', shape: 'poly', n: 5, s1: 9, s2: 3, s3: 9, s4: 3, s5: 9, missing: 1 },
+      { mode: 'missing-side', shape: 'poly', n: 5, s1: 9, s2: 4, s3: 9, s4: 3, s5: 9, missing: 1 },
     ],
     [
       'MEA.11.t1',
-      { mode: 'missing-side', shape: 'poly', n: 4, s1: 3, s2: 9, s3: 3, s4: 9, missing: 0 },
+      { mode: 'missing-side', shape: 'poly', n: 4, s1: 4, s2: 9, s3: 3, s4: 9, missing: 0 },
     ],
   ] as const)('%s %j: the largest or narrowest draw fits at the bars', async (id, params) => {
     await page.viewport(width, height);

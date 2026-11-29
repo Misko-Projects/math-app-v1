@@ -214,6 +214,10 @@ describe('mea.perimeter over the whole range', () => {
                 accepted += 1;
                 const item = checkItem(pw, q);
                 const sides = perimeterSides(q);
+                // A missing side never equals a side shown (PR #155: a square would show it).
+                if (mode === 'missing-side') {
+                  expect(sides.filter((x) => x === sides[missing])).toHaveLength(1);
+                }
                 expect(item.answer).toEqual({
                   kind: 'number',
                   value: mode === 'total' ? sides.reduce((a, b) => a + b, 0) : sides[missing],
@@ -230,6 +234,22 @@ describe('mea.perimeter over the whole range', () => {
     expect(perim.accepts?.({ shape: 'poly', n: 3, s1: 3, s2: 3, s3: 9, mode: 'total' }, pw)).toBe(
       false,
     );
+  });
+
+  it('a square or an equal-sided triangle never hides a side (PR #155 review)', () => {
+    const miss = (n: number, s: number, missing: number) =>
+      perim.accepts?.(
+        { shape: 'poly', n, s1: s, s2: s, s3: s, s4: s, s5: s, mode: 'missing-side', missing },
+        pw,
+      );
+    expect(miss(4, 5, 0)).toBe(false);
+    expect(miss(3, 5, 2)).toBe(false);
+    expect(
+      perim.accepts?.(
+        { shape: 'poly', n: 3, s1: 4, s2: 5, s3: 6, mode: 'missing-side', missing: 2 },
+        pw,
+      ),
+    ).toBe(true);
   });
 
   it('a rectangle or an L never asks a missing side on the fence (the drawn sides give it)', () => {

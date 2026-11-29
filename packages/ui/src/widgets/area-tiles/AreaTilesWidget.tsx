@@ -551,7 +551,6 @@ export function AreaTilesWidget({
 
   // ---------- render ----------
 
-  const tileCount = state.tiles.filter(Boolean).length;
   const squareWords = (r: number, c: number) =>
     t('ui.widget.at.where.square', { r: r + 1, c: c + 1 });
   const lineWords = (l: Line) =>
@@ -561,13 +560,8 @@ export function AreaTilesWidget({
     t(working && step === 'build' ? `ui.widget.at.board.${mode}` : 'ui.widget.picture'),
     ...(config.decimalGrid ? [t('ui.widget.at.whole')] : []),
     ...rowCounts(region).map((n, i) => t('ui.widget.at.count.row', { i: i + 1, n })),
-    ...(tiling
-      ? [
-          t(tileCount === 1 ? 'ui.widget.at.count.tile' : 'ui.widget.at.count.tiles', {
-            n: tileCount,
-          }),
-        ]
-      : []),
+    // No total of the tiles laid: once the region is covered it is the area the child types
+    // (PR #155 review). The rows and each tile's place are what a sighted child counts.
     ...(lining
       ? [
           t(state.splits.length === 1 ? 'ui.widget.at.count.line' : 'ui.widget.at.count.lines', {
@@ -576,7 +570,7 @@ export function AreaTilesWidget({
           ...state.splits.map((s) => lineWords(s)),
         ]
       : []),
-    ...(tiling && tileCount > 0
+    ...(tiling
       ? cells.filter(([r, c]) => tiled(state, r, c)).map(([r, c]) => squareWords(r, c))
       : []),
   ].join('. ');

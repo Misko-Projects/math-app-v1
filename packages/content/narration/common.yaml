@@ -3604,6 +3604,9 @@ h.area.sides-times:
 h.area.split-L:
   text: "Draw one line that cuts it into two rectangles."
   level: "3"
+h.area.split-L-think:
+  text: "Think of one line that cuts it into two rectangles."
+  level: "3"
 h.area.add-parts:
   text: "Find the squares in each rectangle. Then add them."
   level: "3"

@@ -217,6 +217,13 @@ export const meaPerimeter: GeneratorDef = {
       if (mode === 'missing-side' && shape !== 'poly') return false;
       if (mode === 'missing-side' && !(asNum(p.missing) >= 0 && asNum(p.missing) < sides.length))
         return false;
+      // The missing side differs from every side shown: drawn to scale, an equal side (a square,
+      // an equal-sided triangle) would give its length away without the perimeter (PR #155).
+      if (
+        mode === 'missing-side' &&
+        sides.some((x, i) => i !== asNum(p.missing) && x === sides[asNum(p.missing)])
+      )
+        return false;
       if (mode === 'design' && shape !== 'rect') return false;
       // design: the reference fits the build grid too, so it is drawn at the grid's square size.
       if (

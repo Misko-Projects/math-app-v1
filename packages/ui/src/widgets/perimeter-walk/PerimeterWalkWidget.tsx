@@ -716,7 +716,12 @@ export function PerimeterWalkWidget({
         <div className="ni-pwalk__side-col" style={{ minWidth: TARGET_W }}>
           {targetBadge}
           {refRect ? (
-            <div className="ni-pwalk__ref" aria-label={t('ui.pwalk.compare')} role="img">
+            <div
+              className="ni-pwalk__ref"
+              // Its size too, so a child who cannot see it knows which one not to make (PR #155).
+              aria-label={`${t('ui.pwalk.compare')}. ${t('ui.pwalk.not-this-size', { w: refRect.w, h: refRect.h })}`}
+              role="img"
+            >
               <svg
                 width={refRect.w * cell + 4}
                 height={refRect.h * cell + 4}

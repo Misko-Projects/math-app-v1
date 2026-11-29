@@ -855,7 +855,7 @@ templates:
     difficulty: { base: -2.0 }
     narration:
       prompt: tp.MEA.13.t2.prompt
-      hints: [h.area.split-L, h.area.add-parts]
+      hints: [h.area.split-L-think, h.area.add-parts]
 
   - id: MEA.13.t3
     skillId: MEA.13

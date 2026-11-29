@@ -253,6 +253,8 @@ async function expectDesignLayout(canvasElement: HTMLElement, root: HTMLElement,
 async function expectReferenceLabelled(root: HTMLElement) {
   const refEl = root.querySelector('.ni-pwalk__ref') as HTMLElement;
   await expect(refEl).toHaveTextContent('Not this one');
+  // A screen reader hears which rectangle not to make: its size (PR #155 review).
+  await expect(refEl.getAttribute('aria-label') ?? '').toMatch(/Not this one: \d+ by \d+/);
   await expect(refEl.querySelector('.ni-pwalk__ref-caption svg')).not.toBeNull();
   await expectApart(root.querySelector('.ni-pwalk__target') as Element, refEl, 12, 'target to ref');
   await expectApart(

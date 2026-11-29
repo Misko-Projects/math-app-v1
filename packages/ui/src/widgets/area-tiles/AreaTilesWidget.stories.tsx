@@ -266,7 +266,7 @@ export const PadTiles: Story = {
     await press(root, 'tile');
     await expect(words()).toBe('You are at row 1, square 1. A tile is here');
     await expect(surface(root)).toHaveAccessibleName(
-      'Fill the shape with tiles. Row 1 has 4. Row 2 has 4. Row 3 has 4. 1 tile. row 1, square 1',
+      'Fill the shape with tiles. Row 1 has 4. Row 2 has 4. Row 3 has 4. row 1, square 1',
     );
     await press(root, 'right');
     await press(root, 'down');
@@ -300,6 +300,10 @@ export const FillRowAndLimit: Story = {
     await press(root, 'row');
     // The L's top row has two squares: the notch gets no tile.
     await expect(tiles(root)).toEqual(['0-0', '0-1']);
+    // The board names each tile's place but never a total of tiles: covered, that total is the
+    // area the child types (PR #155 review).
+    const board = root.querySelector('[role="img"][aria-label]') as HTMLElement;
+    await expect(board.getAttribute('aria-label') ?? '').not.toMatch(/\d+ tiles?\b/);
     await expectNote(root, null);
     clearSpies(audio);
     await press(root, 'row');
@@ -409,7 +413,7 @@ export const TileAsk: Story = {
     await expect(root.querySelector('.ni-atw__cursor')).toBeNull();
     await expect(q(root, '.ni-atw__picture')).toHaveAccessibleName(
       expect.stringMatching(
-        /^Look at the picture\. Row 1 has 4\. Row 2 has 4\. Row 3 has 4\. 12 tiles\. /,
+        /^Look at the picture\. Row 1 has 4\. Row 2 has 4\. Row 3 has 4\. row 1, square 1\. /,
       ),
     );
     await enterNumber(root, 12);
