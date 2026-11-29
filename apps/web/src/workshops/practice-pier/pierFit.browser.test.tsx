@@ -422,6 +422,39 @@ function piecesBelowBest(stage: HTMLElement, item: GeneratedItem): string | null
   return `base-ten pieces drawn at ${drawn.toFixed(1)} counted px, a judged layout drew them at ${best.toFixed(1)} (${judged})`;
 }
 
+/**
+ * A control's target side: the smaller side of its box, or of a larger hit area it carries (a
+ * child drawn round a small picture so a finger can take it, equal-share's `.ni-esw__hit`). The
+ * hit area counts only where it receives the pointer: at the middle of each of its edges (2 px in)
+ * the topmost element is the area itself, and at its centre the area or the control's own picture,
+ * so nothing else lies over it and a press across it reaches the control. (Edge middles, not
+ * corners: a hit area is rounded like a pebble, as round buttons are; both count by their box.)
+ */
+function hitSide(control: HTMLElement, r: DOMRect): number {
+  let side = Math.min(r.width, r.height);
+  for (const hit of control.querySelectorAll<HTMLElement>(':scope > *')) {
+    const h = hit.getBoundingClientRect();
+    const s = Math.min(h.width, h.height);
+    if (s <= side || getComputedStyle(hit).pointerEvents === 'none') continue;
+    const cx = h.left + h.width / 2;
+    const cy = h.top + h.height / 2;
+    const edges: [number, number][] = [
+      [cx, h.top + 2],
+      [cx, h.bottom - 2],
+      [h.left + 2, cy],
+      [h.right - 2, cy],
+    ];
+    const centre = document.elementFromPoint(cx, cy);
+    if (
+      edges.every(([x, y]) => document.elementFromPoint(x, y) === hit) &&
+      centre !== null &&
+      control.contains(centre)
+    )
+      side = s;
+  }
+  return side;
+}
+
 interface LegibilityMiss {
   bar: LegibilityBar;
   px: number;
@@ -477,7 +510,7 @@ function legibilityMisses(stage: HTMLElement, item: GeneratedItem): LegibilityMi
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden') continue;
     if (cs.pointerEvents === 'none' && Number.parseFloat(cs.opacity) === 0) continue;
-    note('target', Math.min(r.width, r.height), el.getAttribute('class')?.split(' ')[0] ?? '');
+    note('target', hitSide(el, r), el.getAttribute('class')?.split(' ')[0] ?? '');
   }
   if (!isEstimate(item) && !isFactorModel(item)) {
     for (const el of widget.querySelectorAll<SVGElement>('.ni-sprite, [data-part]')) {

@@ -105,15 +105,7 @@ export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [
     seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     floorPx: 18,
     reason:
-      'Double ten-frames (bar 20) on cards at most 122 px tall: the board and the tray each hold a card row in 366 px; follow-up: an order layout for frames at 960 × 600.',
-  },
-  {
-    template: 'FRA.07.t2',
-    bar: 'target',
-    at: '960x600',
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    floorPx: 45,
-    reason: 'A share piece to drag (equal-share) of 46 px; fix: pieces of 64 px.',
+      'Double ten-frames (bar 20) on three cards of 214 × 122 at 960 × 600: the board, the tray and Check take 366 px of height (compact, no hand room), and frames side by side would need cards about 270 px wide where three cards with Check beside get 224; follow-up: an order layout for double frames (e.g. the tray beside the board).',
   },
 ];
 
