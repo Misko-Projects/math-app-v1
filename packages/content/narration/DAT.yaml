@@ -87,3 +87,12 @@ tp.DAT.07.t3.prompt:
   text: "How many more {catA|noun:many} and {catB|noun:many} together than {catC|noun:many}?"
 tp.DAT.07.t4.prompt:
   text: "Each picture is {scale}. The {catA|noun:many} row has {unitsA} pictures and the {catB|noun:many} row has {unitsB}. How many more {catA|noun:many} than {catB|noun:many}?"
+# K02 slice 6d (#17): DAT.08 line plots in halves and quarters.
+sk.DAT.08.intro:
+  text: "Let's show lengths with halves and quarters of an inch on a line plot!"
+tp.DAT.08.t1.prompt:
+  text: "The line plot shows plank lengths in inches. How many planks are {aw} and {ap|fracw} inches long or longer?"
+tp.DAT.08.t2.prompt:
+  text: "These planks were measured to the half inch. Put one X above each length."
+tp.DAT.08.t3.prompt:
+  text: "The line plot shows plank lengths in inches. How many planks are shorter than {at} inches?"

@@ -46,7 +46,7 @@ misconceptions:
     name: Counts the marks on a ruler, not the spaces
     detect: { kind: answer, rule: rulerCountTicks }
     appliesTo: { generators: [mea.length] }
-    skills: [MEA.03, CMP.11]
+    skills: [MEA.03, CMP.11, MEA.21]
     remediation: [MEA.02, MEA.03]
     feedback: fb.mc.ruler-count-ticks
     priority: 50
@@ -78,6 +78,46 @@ misconceptions:
         match: true
       - params: { mode: read, unit: cm, length: 5, offset: 2 }
         response: { kind: number, value: 5 }
+        match: false
+
+  # K02 slice 6d (#17): reading a ruler to the half and quarter inch (MEA.21). Only on rulers read
+  # from 0 in halves or quarters; the examples run on MEA.21.t1 (halves).
+  - id: MC.ruler-whole-only
+    name: Reads only the whole number before the end and leaves out the part of an inch
+    detect: { kind: answer, rule: rulerWholeOnly }
+    appliesTo: { generators: [mea.length] }
+    skills: [MEA.21]
+    remediation: [MEA.21]
+    feedback: fb.mc.ruler-whole-only
+    priority: 50
+    parentTip: >-
+      Measure a crayon that ends between two numbers. Say the number before the end, then count the
+      small jumps after it together: two, and one half more.
+    examples:
+      - params: { mode: read, unit: in, length: 40, precision: 2 }
+        response: { kind: number, value: 2 }
+        match: true
+      - params: { mode: read, unit: in, length: 40, precision: 2 }
+        response: { kind: number, value: 3 }
+        match: false
+
+  - id: MC.ruler-start-at-one
+    name: Starts counting inches at the 1 on the ruler, not at 0
+    detect: { kind: answer, rule: rulerStartAtOne }
+    appliesTo: { generators: [mea.length] }
+    skills: [MEA.21]
+    remediation: [MEA.03]
+    feedback: fb.mc.ruler-start-at-one
+    priority: 50
+    parentTip: >-
+      Put your finger on the 0 at the start of a ruler and jump to the 1 together: that first jump
+      is one whole inch.
+    examples:
+      - params: { mode: read, unit: in, length: 56, precision: 2 }
+        response: { kind: number, value: 2.5 }
+        match: true
+      - params: { mode: read, unit: in, length: 56, precision: 2 }
+        response: { kind: number, value: 3 }
         match: false
 
   # K02 slice 6a (#17): area and perimeter. Fires only on the other measure of the SAME shape when

@@ -3544,3 +3544,231 @@ describe('grade 3 time and money (#17 slice 6b): a wrong answer with its line', 
     if (SHOTS.includes(id)) await page.screenshot({ path: `__fit__/${id}-wrong-960x600.png` });
   });
 });
+
+// K02 slice 6d (#17): MEA.21 rulers to the half and quarter inch and DAT.08 line plots in halves
+// and quarters, at both viewports. The reads on seeds 1–9 and at their longest draw (8 in by
+// halves, 6 in by quarters), first render and with the reading built (keys and part chip); the
+// told length marked; quarter marks 22+ px apart. Line plots on seeds 1–9: every mark labelled,
+// labels 12+ px clear, fraction digits 24+ px, Xs 22+ px; the build after every X. A wrong answer
+// with its line keeps the same drawing.
+describe.each(FIT_VIEWPORTS)(
+  'rulers and line plots in parts of an inch fit at %s (#17 slice 6d)',
+  (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    const tplOf = (id: string) => content.store.graph.templates[id] as ItemTemplate;
+    const itemOf = (id: string, params: Record<string, string | number | boolean>) =>
+      engine.generateItemFromParams(tplOf(id), params);
+    const shot = async (id: string, state: string) => {
+      if (SHOTS.includes(id))
+        await page.screenshot({ path: `__fit__/${id}-${state}-${viewport}.png` });
+    };
+    const settle = async (sel: string) => {
+      for (let k = 0; k < 120 && !document.querySelector(sel); k += 1) await frame();
+    };
+    /** Quarter or half marks the child counts on the ruler: 22+ px apart. */
+    const rulerMarks = (): string[] => {
+      const xs = [...document.querySelectorAll('.ni-mlen .ni-ruler__tick')]
+        .map((t) => t.getBoundingClientRect().left)
+        .sort((a, b) => a - b);
+      const out: string[] = [];
+      for (let i = 1; i < xs.length; i += 1) {
+        const d = (xs[i] as number) - (xs[i - 1] as number);
+        if (d < 22 - 0.5) out.push(`ruler marks ${d.toFixed(1)} px apart`);
+      }
+      return out;
+    };
+    /** The reading as built: the chosen whole key and part chip, then the composed "2 ¾ in". */
+    const build = async (v: number) => {
+      const whole = Math.floor(v);
+      const q = Math.round((v - whole) * 4);
+      await userEvent.click(
+        document.querySelector(`.ni-mlen__wholes .ni-pick[data-id="whole-${whole}"]`) as Element,
+      );
+      await userEvent.click(
+        document.querySelector(`.ni-mlen__partchips .ni-pick[data-id="part-${q}"]`) as Element,
+      );
+    };
+    /** Line-plot labels: every mark, 12+ px clear, fraction digits 24+ px, Xs 22+ px. */
+    const plotIssues = (scope: string): string[] => {
+      const out: string[] = [];
+      const ticks = document.querySelectorAll(`${scope} .ni-chart__tick`).length;
+      const labels = [...document.querySelectorAll(`${scope} [data-label]`)]
+        .map((l) => l.getBoundingClientRect())
+        .sort((a, b) => a.left - b.left);
+      if (labels.length !== ticks) out.push(`${labels.length} labels for ${ticks} marks`);
+      for (let i = 1; i < labels.length; i += 1) {
+        const gap = (labels[i] as DOMRect).left - (labels[i - 1] as DOMRect).right;
+        if (gap < 12 - 0.5) out.push(`labels ${gap.toFixed(1)} px apart`);
+      }
+      for (const d of document.querySelectorAll<SVGTextElement>(`${scope} .ni-chart__fracdigit`)) {
+        const px =
+          Number.parseFloat(getComputedStyle(d).fontSize) * (d.getScreenCTM()?.a ?? 1) * 0.7;
+        if (px < 24 - 0.5) out.push(`a fraction digit is ${px.toFixed(1)} px`);
+      }
+      for (const x of document.querySelectorAll(`${scope} .ni-chart__x`)) {
+        const w = x.getBoundingClientRect().width;
+        if (w < 22 - 0.5) out.push(`an X is ${w.toFixed(1)} px`);
+      }
+      return out;
+    };
+
+    it('MEA.21.t1 and t2: seeds 1–9 and the longest, before and after the reading is built', async () => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      const cases: [string, GeneratedItem][] = [];
+      for (const id of ['MEA.21.t1', 'MEA.21.t2']) {
+        for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9])
+          cases.push([`${id} s${seed}`, engine.generateItem(tplOf(id), seed)]);
+      }
+      cases.push([
+        'MEA.21.t1 8in',
+        itemOf('MEA.21.t1', { mode: 'read', unit: 'in', precision: 2, length: 128 }),
+      ]);
+      cases.push([
+        'MEA.21.t1 7.5in',
+        itemOf('MEA.21.t1', { mode: 'read', unit: 'in', precision: 2, length: 120 }),
+      ]);
+      cases.push([
+        'MEA.21.t2 6in',
+        itemOf('MEA.21.t2', { mode: 'read', unit: 'in', precision: 4, length: 96 }),
+      ]);
+      cases.push([
+        'MEA.21.t2 5.75in',
+        itemOf('MEA.21.t2', { mode: 'read', unit: 'in', precision: 4, length: 92 }),
+      ]);
+      for (const [what, item] of cases) {
+        const id = what.split(' ')[0] as string;
+        show(item, 'g1-up');
+        await settle('.ni-mlen__parts');
+        const first = [...(await measure(id)), ...rulerMarks()];
+        if (first.length > 0) failing.push(`${what} first: ${first.join('; ')}`);
+        if (item.answer.kind !== 'number') throw new Error(what);
+        await build(item.answer.value);
+        const built = [...(await measure(id)), ...rulerMarks()];
+        if (built.length > 0) failing.push(`${what} built: ${built.join('; ')}`);
+        if (what.endsWith('in')) await shot(id, what.split(' ')[1] as string);
+      }
+      expect(failing).toEqual([]);
+    });
+
+    it('MEA.21.t2: a wrong reading with its line keeps the same ruler and plank', async () => {
+      await page.viewport(width, height);
+      const item = itemOf('MEA.21.t2', { mode: 'read', unit: 'in', precision: 4, length: 92 });
+      show(item, 'g1-up');
+      await settle('.ni-mlen__parts');
+      const before = document.querySelector('.ni-mlen__stage')?.getBoundingClientRect();
+      await build(5);
+      show(item, 'g1-up', { line: { say: 'fb.mc.ruler-whole-only' } }, undefined, true);
+      await frame();
+      const after = document.querySelector('.ni-mlen__stage')?.getBoundingClientRect();
+      expect(after?.width).toBeCloseTo(before?.width ?? 0, 0);
+      expect(document.querySelector('.ni-mlen__reading')?.getAttribute('data-reading')).toBe('5');
+      expect(await measure('MEA.21.t2')).toEqual([]);
+      await shot('MEA.21.t2', 'wrong-5');
+    });
+
+    it('MEA.21.t3: the told length marked on an empty ruler, seeds 1–9 and the longest', async () => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      const id = 'MEA.21.t3';
+      const cases: [string, GeneratedItem][] = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((seed) => [
+        `s${seed}`,
+        engine.generateItem(tplOf(id), seed),
+      ]);
+      cases.push([
+        '6.75in',
+        itemOf(id, { mode: 'read', unit: 'in', precision: 4, input: 'tap-tick', length: 108 }),
+      ]);
+      for (const [what, item] of cases) {
+        show(item, 'g1-up');
+        await settle('.ni-mlen [role="slider"]');
+        const first = [...(await measure(id)), ...rulerMarks()];
+        if (first.length > 0) failing.push(`${what} first: ${first.join('; ')}`);
+        const slider = document.querySelector<HTMLElement>(
+          '.ni-mlen [role="slider"]',
+        ) as HTMLElement;
+        slider.focus();
+        const v = item.answer.kind === 'placement' ? item.answer.value : 0;
+        for (let k = 0; k < Math.round(v * 4); k += 1) await userEvent.keyboard('{ArrowRight}');
+        const marked = [...(await measure(id)), ...rulerMarks()];
+        if (!document.querySelector(`.ni-ruler__mark[data-mark="${v}"]`)) marked.push('no mark');
+        if (marked.length > 0) failing.push(`${what} marked: ${marked.join('; ')}`);
+        if (what === '6.75in') await shot(id, 'marked-6-3-4');
+      }
+      expect(failing).toEqual([]);
+    });
+
+    it('MEA.21.t4: the one-inch ruler (fraction-line) on seeds 1–9', async () => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+        show(engine.generateItem(tplOf('MEA.21.t4'), seed), 'g1-up');
+        const misfit = await measure('MEA.21.t4');
+        if (misfit.length > 0) failing.push(`seed ${seed}: ${misfit.join('; ')}`);
+      }
+      expect(failing).toEqual([]);
+    });
+
+    it('DAT.08.t1 and t3: every read plot labels every mark, seeds 1–9', async () => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      for (const id of ['DAT.08.t1', 'DAT.08.t3']) {
+        for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+          show(engine.generateItem(tplOf(id), seed), 'g1-up');
+          await settle('.ni-bgr .ni-chart__tick');
+          const misfit = [...(await measure(id)), ...plotIssues('.ni-bgr')];
+          if (misfit.length > 0) failing.push(`${id} seed ${seed}: ${misfit.join('; ')}`);
+        }
+      }
+      // The densest draw: quarters from 6, stacks of 4.
+      const dense = itemOf('DAT.08.t1', {
+        question: 'at-least',
+        min: 6,
+        positions: 5,
+        precision: 4,
+        x1: 4,
+        x2: 4,
+        x3: 0,
+        x4: 4,
+        x5: 4,
+        at: 2,
+      });
+      show(dense, 'g1-up');
+      await settle('.ni-bgr .ni-chart__tick');
+      const misfit = [...(await measure('DAT.08.t1')), ...plotIssues('.ni-bgr')];
+      if (misfit.length > 0) failing.push(`dense: ${misfit.join('; ')}`);
+      await shot('DAT.08.t1', 'dense');
+      show(dense, 'g1-up', { line: { say: 'fb.mc.lineplot-wrong-stack' } }, undefined, true);
+      await frame();
+      const wrong = [...(await measure('DAT.08.t1')), ...plotIssues('.ni-bgr')];
+      if (wrong.length > 0) failing.push(`dense wrong: ${wrong.join('; ')}`);
+      await shot('DAT.08.t1', 'dense-wrong');
+      expect(failing).toEqual([]);
+    });
+
+    it('DAT.08.t2: every X a child adds keeps the build inside the area', async () => {
+      await page.viewport(width, height);
+      const id = 'DAT.08.t2';
+      const failing: string[] = [];
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+        const item = engine.generateItem(tplOf(id), seed);
+        show(item, 'g1-up');
+        await settle('.ni-bgb__chip[data-item="mark"]');
+        const first = [...(await measure(id)), ...plotIssues('.ni-bgb__chart')];
+        if (first.length > 0) failing.push(`seed ${seed} first: ${first.join('; ')}`);
+        if (item.widget.format !== 'bar-graph-build') throw new Error('DAT.08.t2 builds');
+        await userEvent.click(document.querySelector('.ni-bgb__chip[data-item="mark"]') as Element);
+        for (const [k, at] of item.widget.data.values.entries()) {
+          await userEvent.click(
+            document.querySelector(`.ni-bgb__lane[data-slot="${chartPositionId(at)}"]`) as Element,
+          );
+          const misfit = [...(await measure(id)), ...plotIssues('.ni-bgb__chart')];
+          if (misfit.length > 0)
+            failing.push(`seed ${seed} after ${k + 1} Xs: ${misfit.join('; ')}`);
+        }
+        if (seed === 1) await shot(id, 'built');
+      }
+      expect(failing).toEqual([]);
+    });
+  },
+);
