@@ -922,6 +922,78 @@ export const Dat03NamedStacksTablet: Story = {
   play: namedStacks,
 };
 
+/**
+ * DAT.08 (K02 slice 6d): five marks in quarters from 6 (the widest labels DAT.08.t1 draws), stacks
+ * of up to 4. Every mark is labelled: whole numerals and stacked fractions, 12+ px clear of their
+ * neighbours, the fraction digits at least 24 px tall (0.7 of their font). The axis marks are the
+ * ruler's three lengths. Each mark is a group named in words ("Above 6 and three fourths").
+ */
+const dat08Stacks = [2, 4, 0, 4, 1];
+const dat08Read: Config = {
+  format: 'bar-graph-read',
+  chart: {
+    kind: 'line-plot',
+    orientation: 'horizontal',
+    categories: dat08Stacks.map((v, i) => ({
+      id: String(6 + i / 4),
+      label: 'noun.plank.many',
+      value: v,
+    })),
+    scale: 1,
+    axisMax: 4,
+    lineScale: { min: 6, max: 7, step: 0.25 },
+  },
+  question: { type: 'total', categories: ['6.5', '6.75', '7'] },
+};
+
+async function dat08Labels({ canvasElement }: { canvasElement: HTMLElement }) {
+  const root = await findWidget(canvasElement, ROOT);
+  await expectXsCountable(root, 11);
+  const groups = within(root).getAllByRole('group', { name: /^Above / });
+  await expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+    'Above 6',
+    'Above 6 and one fourth',
+    'Above 6 and one half',
+    'Above 6 and three fourths',
+    'Above 7',
+  ]);
+  // Every mark labelled; the labels' boxes keep 12+ px between neighbours.
+  const labels = [...root.querySelectorAll<SVGGraphicsElement>('[data-label]')]
+    .map((l) => l.getBoundingClientRect())
+    .sort((a, b) => a.left - b.left);
+  await expect(labels).toHaveLength(5);
+  for (let i = 1; i < labels.length; i += 1) {
+    await expect(
+      (labels[i] as DOMRect).left - (labels[i - 1] as DOMRect).right,
+    ).toBeGreaterThanOrEqual(12);
+  }
+  for (const d of root.querySelectorAll<SVGTextElement>('.ni-chart__fracdigit')) {
+    const font = Number.parseFloat(getComputedStyle(d).fontSize);
+    const scale = d.getScreenCTM()?.a ?? 1;
+    await expect(font * scale * 0.7, 'a fraction digit is 24+ px').toBeGreaterThanOrEqual(24);
+  }
+  // The ruler's three mark lengths: whole 30, half 18, quarter 11.
+  await expect(
+    [...root.querySelectorAll('.ni-chart__tick')].map((t) => t.getAttribute('data-len')),
+  ).toEqual(['30', '11', '18', '11', '30']);
+  await expectNumeralsReadable(root);
+  await expectFitsArea(areaBox(canvasElement), [...padKeys(root), check(root)], 'g1-up', [
+    root.querySelector('.ni-chart') as HTMLElement,
+  ]);
+}
+
+export const Dat08QuartersLandscapeMin: Story = {
+  args: { config: dat08Read },
+  render: inArea('landscapeMin'),
+  play: dat08Labels,
+};
+
+export const Dat08QuartersTablet: Story = {
+  args: { config: dat08Read },
+  render: inArea('tablet'),
+  play: dat08Labels,
+};
+
 const dat03Demo: WidgetDemo = createDemoController({ strict: true });
 
 /**

@@ -366,3 +366,75 @@
   font-size: 28px;
   color: var(--color-ink);
 }
+
+/* ---------- MEA.21: whole inches and a part of an inch (K02 slice 6d) ---------- */
+.ni-mlen__parts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ni-mlen__wholes,
+.ni-mlen__partchips {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ni-mlen__wholes {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.ni-mlen__wholes .ni-pick {
+  min-width: var(--target-min);
+  margin: 0;
+  padding: 6px 10px;
+}
+.ni-mlen__parts-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ni-mlen__partchips .ni-pick {
+  min-width: var(--target-min);
+  margin: 0;
+  padding: 4px 10px;
+}
+/* The empty chip: as tall as a stacked fraction, with nothing on it (no part of an inch). */
+.ni-mlen__partchip-empty {
+  display: block;
+  width: 30px;
+  height: 84px;
+}
+/* The reading as it is built: "2 ¾ in" (whole numeral and stacked fraction), or "?" before it. */
+.ni-mlen__reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 128px;
+  justify-content: center;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+}
+.ni-mlen__reading-empty {
+  font-size: var(--text-numeral);
+  color: var(--color-ink-soft, var(--color-ink));
+}
+.ni-mlen__reading-unit {
+  font-size: 26px;
+}
+/* The smallest landscape area (06 §1): the two rows of controls sit closer. */
+.ni-mlen[data-compact="true"] .ni-mlen__parts {
+  gap: 2px;
+}
+.ni-mlen[data-compact="true"] .ni-mlen__partchips .ni-pick {
+  padding: 0 8px;
+}
+.ni-mlen[data-compact="true"] .ni-mlen__wholes .ni-pick {
+  min-height: var(--target-min);
+  padding: 2px 8px;
+}

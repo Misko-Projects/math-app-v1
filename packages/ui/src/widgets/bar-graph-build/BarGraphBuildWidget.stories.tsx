@@ -340,8 +340,15 @@ export const LinePlotXs: Story = {
   args: { config: linePlot, tier: 'pictorial' },
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
-    const lengths = [...root.querySelectorAll('.ni-bgb__length')].map((e) => e.textContent);
-    await expect(lengths).toEqual(['1½', '2', '1½', '1', '2']);
+    // K02 slice 6d: halves drawn as a whole numeral and a stacked fraction, named in words.
+    const lengths = [...root.querySelectorAll('.ni-bgb__length')].map((e) =>
+      e.querySelector('.ni-len-num')
+        ? e.querySelector('.ni-visually-hidden')?.textContent
+        : e.textContent,
+    );
+    await expect(lengths).toEqual(['1 and one half', '2', '1 and one half', '1', '2']);
+    // Every card draws its length alike: a whole numeral, a stacked fraction when it has a part.
+    await expect(root.querySelectorAll('.ni-bgb__length .ni-len-num')).toHaveLength(5);
     await userEvent.click(chip(root));
     for (const at of ['1.5', '2', '1.5', '1', '2']) await userEvent.click(lane(root, at));
     await expectChartShows(built(root), { '1': 1, '1.5': 2, '2': 2 });

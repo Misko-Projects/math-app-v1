@@ -67,6 +67,22 @@ export const TWO_RULER_CM = 10;
 /** On a two-unit ruler the object's end is at least this far (inches) from a half inch. */
 export const TWO_RULER_HALF_CLEAR = 0.2;
 
+/**
+ * K02 slice 6d (MEA.21): the longest object read on an inch ruler at each sub-inch precision. The
+ * ruler runs one inch past it; at 960 × 600 a ruler to 7 in draws 90 px an inch (quarter marks
+ * 22.5 px apart) and one to 9 in 79 px (half marks 39 px apart).
+ */
+export const INCH_PART_WHOLE_MAX: Readonly<Record<0.5 | 0.25, number>> = { 0.5: 8, 0.25: 6 };
+/** A told length (`objectHidden`) is marked on a ruler from 0 this long, whatever the length. */
+export const TOLD_RULER_MAX: Readonly<Record<1 | 0.5 | 0.25, number>> = { 1: 8, 0.5: 8, 0.25: 7 };
+
+/**
+ * A ruler read in inches to the half or quarter inch on the pad (MEA.21): the child builds the
+ * length from whole inches and a part of an inch (½, or ¼ ½ ¾), never a decimal.
+ */
+export const isInchParts = (c: Config): boolean =>
+  c.mode === 'read' && c.unit === 'in' && c.precision < 1 && c.input === 'pad';
+
 /** A two-units item measured on rulers (MEA.09): centimeters and inches. */
 export const isTwoRuler = (c: Config): boolean =>
   c.mode === 'two-units' && c.tool === 'ruler' && c.unit === 'cm' && c.altUnit === 'in';
@@ -211,6 +227,17 @@ const configSchema = measureLengthConfigSchema.superRefine((c, ctx) => {
     }
   }
   if (c.input === 'tap-tick' && c.mode !== 'read') issue(['input'], 'tap-tick reads a ruler');
+  if (c.objectHidden === true) {
+    if (c.input !== 'tap-tick' || c.startOffset !== 0) {
+      issue(['objectHidden'], 'a told length is marked (tap-tick) on a ruler from 0');
+    } else if (objectUnits(c) >= TOLD_RULER_MAX[c.precision]) {
+      issue(['object', 'length'], `a told length is under ${TOLD_RULER_MAX[c.precision]}`);
+    }
+  }
+  // Inch parts (MEA.21) offer whole-inch keys from 1: the length is at least 1 inch.
+  if (isInchParts(c) && objectUnits(c) < 1) {
+    issue(['object', 'length'], 'inch parts read 1 inch or more');
+  }
   if (c.input === 'pick' || c.mode === 'estimate') {
     const opts = c.options ?? [];
     // 03 §5.1: a pick shows at least three distinct options.

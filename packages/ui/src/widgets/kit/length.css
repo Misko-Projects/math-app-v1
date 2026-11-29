@@ -144,3 +144,22 @@
   stroke: var(--color-ink);
   stroke-width: 2.5px;
 }
+
+/* ---------- a length in halves and quarters: a whole numeral and a stacked fraction ---------- */
+/* K02 slice 6d: the stacked digits are the size the fraction strand ships on answer boxes (about
+   25 px drawn; pierFit measures 0.7 of the font size, at least 24). */
+.ni-len-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+}
+.ni-len-num__whole {
+  font-size: var(--text-numeral);
+}
+.ni-len-num__frac {
+  --frac-digit: 36px;
+}

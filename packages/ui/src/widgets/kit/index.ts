@@ -193,6 +193,7 @@ export {
   objectSetLayout,
   type PlacedObject,
 } from './layout';
+export { LengthNumeral, lengthParts, lengthWords } from './lengthText';
 export {
   type BoardItem,
   type BoardTarget,

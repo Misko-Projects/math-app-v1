@@ -8,12 +8,18 @@ import {
   type Box,
   type ChartGeometry,
   chartGeometry,
-  formatLength,
+  FRAC_LABEL_FONT,
+  FRAC_LABEL_GAP,
+  FRAC_LABEL_H,
+  FRAC_LABEL_W,
   LABEL_FONT_PX,
+  lineLabelWidth,
   NUMERAL_PX,
   nameWidth,
   type SlotGeometry,
 } from './chartLayout';
+import { RULER_TICK } from './LengthViews';
+import { lengthParts, lengthWords } from './lengthText';
 import { ObjectSprite } from './sprites';
 import './chart.css';
 
@@ -510,7 +516,7 @@ function LinePlotStacks({ g }: { g: ChartGeometry }) {
             key={`stack-${s.id}`}
             className="ni-chart__stack"
             role="group"
-            aria-label={t('ui.widget.chart.at', { n: formatLength(s.at ?? 0) })}
+            aria-label={t('ui.widget.chart.at', { n: lengthWords(t, s.at ?? 0) })}
             data-slot={s.id}
             style={at(lane)}
           >
@@ -533,6 +539,16 @@ function LinePlotStacks({ g }: { g: ChartGeometry }) {
 
 function LinePlotAxis({ g }: { g: ChartGeometry }) {
   const y = g.axisLine?.[1] ?? 0;
+  // Halves and quarters (DAT.08): the ruler's three mark lengths, centred on the axis, and every
+  // labelled mark written as a whole numeral and a stacked fraction (K02 slice 6d).
+  const fine = g.ticks.some((tk) => !Number.isInteger(tk.value));
+  // Every mark labelled (stacked fractions under the axis), or whole numbers only.
+  const stacked = fine && g.ticks.every((tk) => tk.labelled);
+  const tickLen = (v: number) => {
+    if (!fine) return Number.isInteger(v) ? 28 : 18;
+    const q = Math.round((v - Math.floor(v)) * 4);
+    return q === 0 ? RULER_TICK.whole : q === 2 ? RULER_TICK.half : RULER_TICK.quarter;
+  };
   return (
     <>
       {g.ticks.map((tk) => (
@@ -540,27 +556,96 @@ function LinePlotAxis({ g }: { g: ChartGeometry }) {
           key={`tick-${tk.value}`}
           className="ni-chart__tick"
           data-whole={Number.isInteger(tk.value) ? 'true' : undefined}
+          data-len={tickLen(tk.value)}
           x1={tk.pos}
           x2={tk.pos}
-          y1={y - (Number.isInteger(tk.value) ? 14 : 9)}
-          y2={y + (Number.isInteger(tk.value) ? 14 : 9)}
+          y1={y - tickLen(tk.value) / 2}
+          y2={y + tickLen(tk.value) / 2}
         />
       ))}
       {g.ticks
         .filter((tk) => tk.labelled)
-        .map((tk) => (
-          <text
-            key={`num-${tk.value}`}
-            className="ni-chart__numeral"
-            x={tk.pos}
-            y={y + 18 + g.numeral * 0.8}
-            textAnchor="middle"
-            fontSize={g.numeral}
-          >
-            {tk.value}
-          </text>
-        ))}
+        .map((tk) =>
+          stacked ? (
+            <FineLabel key={`num-${tk.value}`} value={tk.value} x={tk.pos} y={y + 18} g={g} />
+          ) : (
+            <text
+              key={`num-${tk.value}`}
+              className="ni-chart__numeral"
+              x={tk.pos}
+              y={y + 18 + g.numeral * 0.8}
+              textAnchor="middle"
+              fontSize={g.numeral}
+            >
+              {tk.value}
+            </text>
+          ),
+        )}
     </>
+  );
+}
+
+/** A line-plot label in halves or quarters: "2", or "2" and a stacked "3 over 4", centred on x. */
+function FineLabel({ value, x, y, g }: { value: number; x: number; y: number; g: ChartGeometry }) {
+  const { whole, num, den } = lengthParts(value);
+  const w = lineLabelWidth(value);
+  const left = x - w / 2;
+  const mid = y + FRAC_LABEL_H / 2;
+  if (num === 0) {
+    return (
+      <text
+        className="ni-chart__numeral"
+        data-label={value}
+        x={x}
+        y={mid + g.numeral * 0.35}
+        textAnchor="middle"
+        fontSize={g.numeral}
+      >
+        {whole}
+      </text>
+    );
+  }
+  const wholeW = whole > 0 ? w - FRAC_LABEL_W - FRAC_LABEL_GAP : 0;
+  const fx = left + (wholeW > 0 ? wholeW + FRAC_LABEL_GAP : 0) + FRAC_LABEL_W / 2;
+  return (
+    <g className="ni-chart__fraclabel" data-label={value}>
+      {whole > 0 ? (
+        <text
+          className="ni-chart__numeral"
+          x={left + wholeW / 2}
+          y={mid + g.numeral * 0.35}
+          textAnchor="middle"
+          fontSize={g.numeral}
+        >
+          {whole}
+        </text>
+      ) : null}
+      <text
+        className="ni-chart__numeral ni-chart__fracdigit"
+        x={fx}
+        y={y + FRAC_LABEL_FONT * 0.78}
+        textAnchor="middle"
+        fontSize={FRAC_LABEL_FONT}
+      >
+        {num}
+      </text>
+      <line
+        className="ni-chart__fracbar"
+        x1={fx - FRAC_LABEL_W / 2 + 2}
+        x2={fx + FRAC_LABEL_W / 2 - 2}
+        y1={mid}
+        y2={mid}
+      />
+      <text
+        className="ni-chart__numeral ni-chart__fracdigit"
+        x={fx}
+        y={mid + 4 + FRAC_LABEL_FONT * 0.78}
+        textAnchor="middle"
+        fontSize={FRAC_LABEL_FONT}
+      >
+        {den}
+      </text>
+    </g>
   );
 }
 

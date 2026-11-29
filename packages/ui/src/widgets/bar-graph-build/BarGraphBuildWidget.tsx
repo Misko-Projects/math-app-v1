@@ -21,6 +21,8 @@ import {
   ChartView,
   CheckButton,
   formatLength,
+  LengthNumeral,
+  lengthWords,
   ObjectSprite,
   type SlotGeometry,
   scaledCount,
@@ -300,7 +302,7 @@ export function BarGraphBuildWidget({
   const slotName = (i: number) => {
     const s = slots[i];
     if (!s) return '';
-    return s.label ? t(s.label) : t('ui.widget.chart.at', { n: formatLength(s.at ?? 0) });
+    return s.label ? t(s.label) : t('ui.widget.chart.at', { n: lengthWords(t, s.at ?? 0) });
   };
 
   /** Adds `count` marks (symbols for pictures) to slot i, speaking the new count (06 §5). */
@@ -562,6 +564,9 @@ export function BarGraphBuildWidget({
           )
           .join(', ')}`
       : t('ui.widget.picture');
+  /** A list of lengths with halves or quarters (DAT.08): every card draws its length alike. */
+  const partLengths =
+    config.data.kind === 'measurements' && config.data.values.some((v) => !Number.isInteger(v));
   const dataChart =
     config.data.kind === 'tally' || config.data.kind === 'table'
       ? {
@@ -627,7 +632,16 @@ export function BarGraphBuildWidget({
                   {config.data.values.map((v, k) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: measurements keep their order
                     <li key={k} className="ni-bgb__length">
-                      {formatLength(v)}
+                      {!partLengths ? (
+                        formatLength(v)
+                      ) : (
+                        // Halves and quarters (DAT.08): every length drawn the same way (a whole
+                        // numeral, then a stacked fraction when it has a part), named in words.
+                        <>
+                          <LengthNumeral value={v} />
+                          <span className="ni-visually-hidden">{lengthWords(t, v)}</span>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

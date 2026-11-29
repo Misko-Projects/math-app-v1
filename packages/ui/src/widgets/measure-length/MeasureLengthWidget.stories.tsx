@@ -754,35 +754,131 @@ export const ReadRulerOffsetStart: Story = {
   },
 };
 
-/** A quarter-inch ruler, 164 sixteenths = 10.25 in (review CR-1.4). */
+/** MEA.21.t2 shape: a plank 2 and three fourths inches long (44 sixteenths) on a quarter-inch ruler. */
 const quarter: Config = {
   ...ruler,
-  object: { sprite: 'plank', length: 164 },
+  object: { sprite: 'plank', length: 44 },
   precision: 0.25,
   startOffset: 0,
 };
 
-/** 10.25 typed on the on-screen pad (two digits, the point, two digits) is what Check sends. */
-export const ReadQuarterOnPad: Story = {
+/**
+ * MEA.21 (K02 slice 6d): the reading is built from whole inches and a part of an inch. The empty
+ * chip ("No part, just whole inches") is picked at the start; picking 2 and three fourths shows
+ * "2 ¾ in" stacked as it is built, and Check sends 2.75. There is no decimal point and no 0 key.
+ */
+export const ReadQuarterParts: Story = {
   args: { config: quarter, tier: 'pictorial' },
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
-    for (const k of ['1', '0', '.', '2', '5']) await userEvent.click(key(root, k));
-    await expect(root.querySelector('.ni-boxentry__text')).toHaveTextContent('10.25');
+    const wholes = within(root).getByRole('group', { name: 'Whole inches' });
+    const parts = within(root).getByRole('group', { name: 'Part of an inch' });
+    // Keys 1 to 6 (the longest quarter-inch length drawn), whatever the item; no 0 and no point.
+    await expect(
+      within(wholes)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['1', '2', '3', '4', '5', '6']);
+    await expect(root.querySelector('.ni-pad__key')).toBeNull();
+    await expect(
+      within(parts)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['No part, just whole inches', 'one fourth', 'one half', 'three fourths']);
+    await expect(within(parts).getByRole('button', { name: /No part/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(within(root).getByRole('button', { name: 'Check' })).toBeDisabled();
+    await userEvent.click(within(wholes).getByRole('button', { name: '2' }));
+    await userEvent.click(within(parts).getByRole('button', { name: 'three fourths' }));
+    await expect(root.querySelector('.ni-mlen__reading')).toHaveAttribute('data-reading', '2.75');
+    await expect(root.querySelector('.ni-mlen__reading .ni-len-num__whole')).toHaveTextContent('2');
+    await expect(root.querySelector('.ni-mlen__reading .ni-frac-num')).toHaveTextContent('3 4');
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
-    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 10.25 });
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 2.75 });
+    await expect(traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`)).toEqual([
+      'tap:whole-2',
+      'tap:part-3',
+    ]);
   },
 };
 
-/** The same with the physical keyboard (digits, ".", Enter). */
-export const ReadQuarterOnKeyboard: Story = {
+/** The same with the keyboard: Tab to a key, Enter; Tab to a chip, Space; Enter on Check. */
+export const ReadQuarterPartsKeyboard: Story = {
   args: { config: quarter, tier: 'pictorial' },
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
-    await userEvent.keyboard('10.25');
-    await expect(root.querySelector('.ni-boxentry__text')).toHaveTextContent('10.25');
+    within(root).getByRole('button', { name: '2' }).focus();
     await userEvent.keyboard('{Enter}');
-    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 10.25 });
+    within(root).getByRole('button', { name: 'one half' }).focus();
+    await userEvent.keyboard(' ');
+    within(root).getByRole('button', { name: 'Check' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 2.5 });
+  },
+};
+
+/** MEA.21.t1 shape: a whole length at halves. The empty chip stays picked: Check sends 3. */
+export const ReadHalfWhole: Story = {
+  args: {
+    config: { ...quarter, object: { sprite: 'plank', length: 48 }, precision: 0.5 },
+    tier: 'pictorial',
+  },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const parts = within(root).getByRole('group', { name: 'Part of an inch' });
+    // Halves: the empty chip and one half; keys 1 to 8.
+    await expect(within(parts).getAllByRole('button')).toHaveLength(2);
+    await expect(
+      within(within(root).getByRole('group', { name: 'Whole inches' })).getAllByRole('button'),
+    ).toHaveLength(8);
+    await userEvent.click(within(root).getByRole('button', { name: '3' }));
+    await expect(root.querySelector('.ni-mlen__reading')).toHaveAttribute('data-reading', '3');
+    await expect(root.querySelector('.ni-mlen__reading .ni-frac-num')).toBeNull();
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 3 });
+  },
+};
+
+/**
+ * MEA.21.t3 shape: a told length marked on an empty ruler from 0 to 7. No plank is drawn; the
+ * slider says where its mark is as the fraction line says a tick ("Tick 3 of 4 between 2 and 3"),
+ * never as a number to copy. Check sends the placement.
+ */
+export const ToldLengthMark: Story = {
+  args: { config: { ...quarter, input: 'tap-tick', objectHidden: true }, tier: 'pictorial' },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(root.querySelector('.ni-mlen__object')).toBeNull();
+    await expect(root.querySelector('.ni-ruler__tick[data-tick="7"]')).not.toBeNull();
+    await expect(root.querySelector('.ni-ruler__tick[data-tick="7.25"]')).toBeNull();
+    const r = within(root).getByRole('slider', { name: 'Ruler' });
+    await expect(r).toHaveAttribute('aria-valuetext', '0');
+    r.focus();
+    for (let i = 0; i < 11; i += 1) await userEvent.keyboard('{ArrowRight}');
+    await expect(r).toHaveAttribute('aria-valuetext', 'Tick 3 of 4 between 2 and 3');
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(r).toHaveAttribute('aria-valuetext', '3');
+    await userEvent.keyboard('{ArrowLeft}');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'placement', value: 2.75 });
+  },
+};
+
+const demoParts: WidgetDemo = createDemoController({ strict: true });
+
+/** Demo (a faded MEA.21 step): the guide picks 2, then three fourths, on the inch-part controls. */
+export const DemoInchParts: Story = {
+  args: { config: quarter, disabled: true, demo: demoParts, tier: 'pictorial' },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await demoParts.play({ op: 'answer', args: { value: 2.75 } });
+    await expect(root.querySelector('.ni-mlen__reading')).toHaveAttribute('data-reading', '2.75');
+    await expect(within(root).getByRole('button', { name: '2' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   },
 };
 
@@ -822,13 +918,15 @@ export const ReadRulerEveryUnit: Story = {
   },
 };
 
-/** A 12-inch plank on a quarter-inch ruler (192 sixteenths). */
-const inches12: Config = {
+/** The longest quarter-inch read MEA.21 draws: a 6-inch plank (96 sixteenths) on a ruler to 7. */
+const inches6: Config = {
   ...ruler,
-  object: { sprite: 'plank', length: 192 },
+  object: { sprite: 'plank', length: 96 },
   precision: 0.25,
   startOffset: 0,
 };
+/** The longest half-inch read MEA.21 draws: an 8-inch plank (128 sixteenths) on a ruler to 9. */
+const inches8: Config = { ...inches6, object: { sprite: 'plank', length: 128 }, precision: 0.5 };
 /** A 30 cm plank on a half-centimetre ruler (480 sixteenths). */
 const cm30: Config = {
   ...ruler,
@@ -842,11 +940,13 @@ const stressRuler =
   (story: string, config: Config, whole: number) =>
   async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const root = await findWidget(canvasElement, ROOT);
+    // Inches to the half or quarter (MEA.21): whole-inch keys and part chips, not the pad.
+    const parts = root.querySelector('.ni-mlen__parts') !== null;
     await expectFitsArea(areaBox(canvasElement), [
       root.querySelector('svg.ni-ruler') as Element,
       root.querySelector('.ni-mlen__object') as HTMLElement,
       ...root.querySelectorAll(
-        '.ni-pad__key, .ni-boxentry__box, .ni-ruler__numeral, .ni-ruler__unit',
+        '.ni-pad__key, .ni-boxentry__box, .ni-ruler__numeral, .ni-ruler__unit, .ni-mlen__parts .ni-pick, .ni-mlen__reading',
       ),
       within(root).getByRole('button', { name: 'Check' }),
     ]);
@@ -867,26 +967,45 @@ const stressRuler =
       ).getBoundingClientRect().left;
     await expect(objectPx(root)).toBeCloseTo(whole * (tick(1) - tick(0)), 0);
     await expectRulerTicks(root, config.precision);
-    await expectControls(story, 'g1-up', {
-      keys: [...root.querySelectorAll('.ni-pad__key')],
-      boxes: [...root.querySelectorAll('.ni-boxentry__box')],
-      check: [within(root).getByRole('button', { name: 'Check' })],
-    });
-    await expectFullKeys(root, 'g1-up');
+    if (parts) {
+      for (const b of root.querySelectorAll<HTMLElement>('.ni-mlen__parts .ni-pick'))
+        await expectTargetSize(b, 'g1-up');
+      // Quarter marks the child counts stay 22+ px apart.
+      if (config.precision === 0.25) await expect(tick(0.25) - tick(0)).toBeGreaterThanOrEqual(22);
+    } else {
+      await expectControls(story, 'g1-up', {
+        keys: [...root.querySelectorAll('.ni-pad__key')],
+        boxes: [...root.querySelectorAll('.ni-boxentry__box')],
+        check: [within(root).getByRole('button', { name: 'Check' })],
+      });
+      await expectFullKeys(root, 'g1-up');
+    }
     await expectContentCentred(canvasElement, root);
   };
 
-/** Stress, tablet area: a 12-inch ruler in quarter inches; numerals labelled where they fit. */
-export const StressRuler12InTablet: Story = {
-  args: { config: inches12, tier: 'pictorial' },
+/** Stress, tablet area: MEA.21's longest quarter-inch read (6 in), keys and part chips. */
+export const StressRuler6InQuartersTablet: Story = {
+  args: { config: inches6, tier: 'pictorial' },
   render: inArea('tablet'),
-  play: stressRuler('measure-length StressRuler12InTablet', inches12, 12),
+  play: stressRuler('measure-length StressRuler6InQuartersTablet', inches6, 6),
 };
-/** Stress, smallest landscape area: the 12-inch quarter-inch ruler. */
-export const StressRuler12InLandscapeMin: Story = {
-  ...StressRuler12InTablet,
+/** Stress, smallest landscape area: the 6-inch quarter-inch read. */
+export const StressRuler6InQuartersLandscapeMin: Story = {
+  ...StressRuler6InQuartersTablet,
   render: inArea('landscapeMin'),
-  play: stressRuler('measure-length StressRuler12InLandscapeMin', inches12, 12),
+  play: stressRuler('measure-length StressRuler6InQuartersLandscapeMin', inches6, 6),
+};
+/** Stress, tablet area: MEA.21's longest half-inch read (8 in). */
+export const StressRuler8InHalvesTablet: Story = {
+  args: { config: inches8, tier: 'pictorial' },
+  render: inArea('tablet'),
+  play: stressRuler('measure-length StressRuler8InHalvesTablet', inches8, 8),
+};
+/** Stress, smallest landscape area: the 8-inch half-inch read. */
+export const StressRuler8InHalvesLandscapeMin: Story = {
+  ...StressRuler8InHalvesTablet,
+  render: inArea('landscapeMin'),
+  play: stressRuler('measure-length StressRuler8InHalvesLandscapeMin', inches8, 8),
 };
 /** Stress, tablet area: a 30 cm ruler in half centimetres; every 5th or 10th mark labelled. */
 export const StressRuler30CmTablet: Story = {
