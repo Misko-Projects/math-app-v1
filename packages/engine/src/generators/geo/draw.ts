@@ -312,6 +312,8 @@ export const geoDraw: GeneratorDef = {
     'gen.geo.draw.close',
     'gen.geo.draw.look',
     'gen.geo.draw.fits',
+    // The retry line of a wrong drawing on the dot grid (check.ts retryFeedback; PR #161 R2).
+    'fb.shape-compose.retry-draw',
   ],
   sample: (spec, rng) => sampleAll(spec, rng),
   derive: () => ({}),

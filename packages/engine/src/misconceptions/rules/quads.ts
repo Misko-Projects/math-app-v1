@@ -133,7 +133,8 @@ export const turnedSquareDiamond = rule(
       const c = formOf(q, id);
       return !!c && isSquareForm(c.form) && onCorner(c.card);
     };
-    if (q.rule === 'kind') return leavesOut(q, r, diamond);
+    // A find-all (by name or by square corners) has hits; a sort has bins.
+    if (q.hits.length > 0) return leavesOut(q, r, diamond);
     return inBin(q, r, ['no'], (f, c) => isSquareForm(f) && onCorner(c));
   },
 );
@@ -152,14 +153,22 @@ export const shapeByTurnOrSize = rule(
       const c = formOf(q, id);
       return !!c && !looksOdd(c.card);
     }),
-  (q, r) =>
-    // Squares are the family rules' (and a square on its corner the diamond rule's): one tag per
-    // answer (PR #161 review R1).
-    leavesOut(q, r, (id) => {
+  (q, r) => {
+    // Every turned or resized hit left out (a square on its corner is the diamond rule's).
+    const odd = (id: string) => {
       const c = formOf(q, id);
-      if (!c || !looksOdd(c.card) || isDiamond(q, id)) return false;
-      return q.kind === 'square' || !isSquareForm(c.form);
-    }),
+      return !!c && looksOdd(c.card) && !isDiamond(q, id);
+    };
+    // One tag per answer (PR #161 reviews R1, R2): when those hits are exactly the squares of a
+    // rectangle or rhombus item, the same answer is the family rule's, which says more.
+    const out = q.hits.filter(odd);
+    const square = (id: string) => isSquareForm(formOf(q, id)?.form ?? 'quad');
+    if (q.kind !== 'square' && out.length > 0 && out.every(square)) {
+      const squares = q.hits.filter(square);
+      if (squares.length === out.length) return false;
+    }
+    return leavesOut(q, r, odd);
+  },
 );
 
 export const rectangleCalledRhombus = rule(
