@@ -120,9 +120,13 @@
   z-index: 2;
   box-sizing: border-box;
   padding: 4px 14px;
-  border: 3px solid var(--color-ink);
+  /* A felt tag (as .ni-money__tag): warm same-hue edge, the grain; no ink border. */
+  border: 3px solid var(--color-wood-deep);
   border-radius: var(--radius-pebble);
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: var(--ni-tm-label, 1.5rem);
