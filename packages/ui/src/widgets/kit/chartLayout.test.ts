@@ -560,3 +560,36 @@ describe('a bar axis ends on a labelled line (PR #102 evidence review)', () => {
     }
   });
 });
+
+// K02 slice 6c (#17) evidence: a picture graph with a key draws framed tiles in rows of five in
+// every room (never a bare row), a half picture is exactly half a whole tile, and the first row
+// starts at least 12 px under the key.
+describe('picture graphs with a key (K02 s6c)', () => {
+  const keyed = chart({
+    kind: 'picture',
+    orientation: 'horizontal',
+    scale: 2,
+    axisMax: 20,
+    categories: cats(19, 14),
+  });
+  it.each([
+    { width: 420, height: 300 },
+    { width: 520, height: 330 },
+    { width: 800, height: 400 },
+  ])('in a $width x $height room', (room) => {
+    const g = chartGeometry(keyed, { ...room, target: 64 });
+    const fish = g.slots[0]?.symbols ?? [];
+    expect(fish).toHaveLength(10);
+    expect(fish.every((b) => !b.bare)).toBe(true);
+    // rows of five: the sixth tile starts a new line under the first
+    close(fish[5]?.x ?? 0, fish[0]?.x ?? 1);
+    expect((fish[5]?.y ?? 0) > (fish[0]?.y ?? 0)).toBe(true);
+    const half = fish[9];
+    expect(half?.part).toBe(0.5);
+    close(half?.w ?? 0, fish[0]?.w ?? 1);
+    const key = g.key;
+    expect(key).not.toBeNull();
+    const firstRow = g.slots[0]?.lane.y ?? 0;
+    expect(firstRow - ((key?.y ?? 0) + (key?.h ?? 0))).toBeGreaterThanOrEqual(12);
+  });
+});

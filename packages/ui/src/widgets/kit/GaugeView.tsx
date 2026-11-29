@@ -161,16 +161,21 @@ function Dial({ g }: { g: GaugeSpec }) {
       aria-hidden="true"
     >
       <GrainDefs id={grain} />
-      {/* The felt case, lifted a little: the pan on its stem, a coral rim, the cream face. */}
+      {/* The felt case, lifted a little: a coral rim, the cream face, and on top a wide felt
+          tray (the pan) resting on the rim, so the dial reads as a scale, not a clock. */}
       <g className="ni-gauge__case">
-        <path
-          className="ni-gauge__pan"
-          d={`M${cx - 88} 4 Q${cx} 34 ${cx + 88} 4 Q${cx} 17 ${cx - 88} 4 Z`}
-        />
-        <rect className="ni-gauge__stem" x={cx - 12} y={14} width={24} height={10} rx={4} />
         <circle className="ni-gauge__body" cx={cx} cy={cy} r={rim} />
         <circle cx={cx} cy={cy} r={rim} fill={`url(#${grain})`} style={GRAIN_LAYER} />
         <circle className="ni-gauge__face" cx={cx} cy={cy} r={face} />
+        <path
+          className="ni-gauge__pan"
+          d={`M${cx - 102} 3 H${cx + 102} Q${cx + 97} 22 ${cx + 76} 24 H${cx - 76} Q${cx - 97} 22 ${cx - 102} 3 Z`}
+        />
+        <path
+          d={`M${cx - 102} 3 H${cx + 102} Q${cx + 97} 22 ${cx + 76} 24 H${cx - 76} Q${cx - 97} 22 ${cx - 102} 3 Z`}
+          fill={`url(#${grain})`}
+          style={GRAIN_LAYER}
+        />
       </g>
       {gaugeTicks(g).map((v) => {
         const a = dialAngle(g, v);

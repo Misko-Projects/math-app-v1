@@ -2301,6 +2301,24 @@ describe.each(FIT_VIEWPORTS)(
         const k = key.offsetWidth > 0 ? key.getBoundingClientRect().width / key.offsetWidth : 1;
         const px = Number.parseFloat(getComputedStyle(key).fontSize) * k;
         if (px < 32) out.push(`the key is ${px.toFixed(1)} px`);
+        // evidence R1: tiles in rows of five, a half exactly half a tile, 12 px under the key
+        const keyBox = root.querySelector('.ni-chart__key')?.getBoundingClientRect();
+        const firstRow = [
+          ...root.querySelectorAll('.ni-bgb__lane, .ni-chart__symbols, .ni-chart__lane'),
+        ]
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.height > 0)
+          .sort((a, b) => a.top - b.top)[0];
+        if (keyBox && firstRow && firstRow.top - keyBox.bottom < 12 - 0.5)
+          out.push(`key ${(firstRow.top - keyBox.bottom).toFixed(1)} px above the first row`);
+        const tiles = [...root.querySelectorAll<HTMLElement>('.ni-chart__symbol')];
+        if (tiles.some((t) => t.dataset.bare === 'true')) out.push('a bare picture row with a key');
+        const whole = tiles.find((t) => !t.dataset.part)?.getBoundingClientRect().width ?? 0;
+        for (const t of tiles.filter((x) => x.dataset.part)) {
+          const w = t.getBoundingClientRect().width;
+          if (Math.abs(w - whole / 2) > 1)
+            out.push(`a half tile ${w.toFixed(1)} of ${whole.toFixed(1)}`);
+        }
       }
       return out;
     };
@@ -2338,6 +2356,19 @@ describe.each(FIT_VIEWPORTS)(
           for (const v of w.data.values) {
             if (!table?.includes(`: ${v}`))
               failing.push(`${id} seed ${seed}: table name lacks ${v}`);
+          }
+          // evidence R1: each tray picture inside its tile; the half is the left half
+          for (const chip of document.querySelectorAll('.ni-bgb__chip')) {
+            const c = chip.getBoundingClientRect();
+            const art = chip.querySelector('.ni-bgb__stamp')?.getBoundingClientRect();
+            if (!art) continue;
+            if (
+              art.top < c.top ||
+              art.bottom > c.bottom ||
+              art.left < c.left ||
+              art.right > c.right
+            )
+              failing.push(`${id} seed ${seed}: a tray picture outside its tile`);
           }
           const scale = w.chart.scale;
           // the supply stays picked up after a placement: pick a chip only to change it
@@ -3385,6 +3416,106 @@ describe.each(FIT_VIEWPORTS)('grade 3 time and money (#17 slice 6b) at %s', (vie
     expect(said).toContain('The long hand');
     expect(said).not.toMatch(/\d:\d\d/);
     await shot(id, 'turned-back');
+  });
+});
+
+// K02 slice 6c (#17), evidence R1: a picture graph with a key draws the same tiles before and
+// after a wrong answer (9 and a half pictures of 2 answered 10, MC.graph-scale-ignored), and the
+// build screen with a whole and a half placed. `VITE_FIT_SHOTS=s6c` saves the screens.
+describe('grade 3 scaled graphs (#17 slice 6c): the same picture graph in every state', () => {
+  // each tile against the chart it is drawn in: the drawing, not where the feedback frame puts
+  // the whole board (it moves the board by a pixel in every widget)
+  const tiles = () => {
+    const box = document.querySelector('.ni-chart')?.getBoundingClientRect();
+    return [...document.querySelectorAll('.ni-chart__symbol')].map((e) => {
+      const r = e.getBoundingClientRect();
+      const x = r.x - (box?.x ?? 0);
+      const y = r.y - (box?.y ?? 0);
+      return [x, y, r.width, r.height].map((n) => n.toFixed(1)).join(',');
+    });
+  };
+
+  it('DAT.06.t1: the question and its wrong-answer line draw identical tiles', async () => {
+    await page.viewport(960, 600);
+    const id = 'DAT.06.t1';
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    const item = engine.generateItemFromParams(template, {
+      kind: 'picture',
+      scale: 2,
+      half: 'a',
+      question: 'how-many',
+      categories: 2,
+      a: 9,
+      b: 7,
+    });
+    show(item, ageModeOf(template));
+    expect(await measure(id)).toEqual([]);
+    const before = tiles();
+    expect(before).toHaveLength(17);
+    if (SHOTS.includes('s6c'))
+      await page.screenshot({ path: `__fit__/${id}-question-960x600.png` });
+    for (const d of ['1', '0']) {
+      await userEvent.click(document.querySelector(`.ni-pad__key[data-key="${d}"]`) as Element);
+    }
+    show(
+      item,
+      ageModeOf(template),
+      { line: { say: 'fb.mc.graph-scale-ignored' } },
+      undefined,
+      true,
+    );
+    expect(await measure(id)).toEqual([]);
+    expect(tiles()).toEqual(before);
+    if (SHOTS.includes('s6c'))
+      await page.screenshot({ path: `__fit__/${id}-wrong-10-960x600.png` });
+  });
+
+  it('DAT.06.t3: a whole and a half placed, each picture in its tile', async () => {
+    await page.viewport(960, 600);
+    const id = 'DAT.06.t3';
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    const item = engine.generateItemFromParams(template, {
+      kind: 'picture',
+      scale: 2,
+      half: 'a',
+      data: 'table',
+      mode: 'pictures',
+      categories: 2,
+      a: 3,
+      b: 4,
+    });
+    show(item, ageModeOf(template));
+    expect(await measure(id)).toEqual([]);
+    if (item.widget.format !== 'bar-graph-build') throw new Error('builds');
+    const row = item.widget.chart.categories[0]?.id ?? '';
+    for (const chip of ['mark', 'half'] as const) {
+      await userEvent.click(
+        document.querySelector(`.ni-bgb__chip[data-item="${chip}"]`) as Element,
+      );
+      await userEvent.click(document.querySelector(`.ni-bgb__lane[data-slot="${row}"]`) as Element);
+    }
+    expect(await measure(id)).toEqual([]);
+    const placed = [...document.querySelectorAll<HTMLElement>('.ni-bgb__chart .ni-chart__symbol')];
+    expect(placed.map((p) => p.dataset.part ?? '1')).toEqual(['1', '0.5']);
+    if (SHOTS.includes('s6c'))
+      await page.screenshot({ path: `__fit__/${id}-whole-and-half-960x600.png` });
+  });
+
+  it('MEA.17.t1: the scale with its felt pan', async () => {
+    await page.viewport(960, 600);
+    const id = 'MEA.17.t1';
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    const item = engine.generateItemFromParams(template, {
+      instrument: 'scale',
+      unit: 'kg',
+      ticksEvery: 1,
+      value: 5,
+    });
+    show(item, ageModeOf(template));
+    expect(await measure(id)).toEqual([]);
+    const pan = document.querySelector('.ni-gauge__pan')?.getBoundingClientRect();
+    expect(pan && pan.height >= 18 && pan.width >= 180).toBe(true);
+    if (SHOTS.includes('s6c')) await page.screenshot({ path: `__fit__/${id}-pan-960x600.png` });
   });
 });
 

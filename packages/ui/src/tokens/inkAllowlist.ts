@@ -175,13 +175,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     reason: 'the empty / open dashed state: "something goes here" (or a dashed half / start line)',
   },
   {
-    file: 'packages/ui/src/widgets/bar-graph-build/bar-graph-build.css',
-    where: '.ni-bgb__stamp[data-half="true"]',
-    category: 'maths',
-    hits: 1,
-    reason: 'the empty / open dashed state: "something goes here" (or a dashed half / start line)',
-  },
-  {
     file: 'packages/ui/src/widgets/base-ten-trade/base-ten-trade.css',
     where: '.ni-btt__box[data-empty="true"]',
     category: 'maths',
@@ -360,20 +353,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   {
     file: 'packages/ui/src/widgets/kit/chart.css',
     where: '.ni-chart__stroke',
-    category: 'maths',
-    hits: 1,
-    reason: 'ticks, axes, clock faces and hands: read as numbers',
-  },
-  {
-    file: 'packages/ui/src/widgets/kit/chart.css',
-    where: '.ni-chart__symbol[data-bare="true"][data-part]',
-    category: 'maths',
-    hits: 1,
-    reason: 'ticks, axes, clock faces and hands: read as numbers',
-  },
-  {
-    file: 'packages/ui/src/widgets/kit/chart.css',
-    where: '.ni-chart__symbol[data-part]',
     category: 'maths',
     hits: 1,
     reason: 'ticks, axes, clock faces and hands: read as numbers',
