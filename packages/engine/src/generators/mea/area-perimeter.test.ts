@@ -124,7 +124,6 @@ describe('mea.area over the whole range', () => {
     expect(ok({ w: 4, h: 3, shape: 'L', nw: 4, nh: 1, mode: 'count' })).toBe(false);
     expect(ok({ w: 4, h: 7, shape: 'rect', mode: 'tile' })).toBe(false);
     expect(ok({ w: 11, h: 3, shape: 'rect', mode: 'count' })).toBe(false);
-    expect(ok({ w: 4, h: 3, shape: 'L', nw: 1, nh: 1 }, pad)).toBe(false);
   });
 
   it('number-pad: every rectangle to 10 × 10, the unit beside the box', () => {
@@ -133,6 +132,17 @@ describe('mea.area over the whole range', () => {
         const item = checkItem(pad, { w, h, shape: 'rect', unit: 'sq-units' });
         expect(item.answer).toEqual({ kind: 'number', value: w * h });
         expect(item.widget.format === 'number-pad' && item.widget.unit).toBe('sq-units');
+      }
+    }
+    // An L named as its two rectangles, every notch to 10 × 10.
+    for (const w of range(2, 10)) {
+      for (const h of range(2, 10)) {
+        for (const nw of range(1, w - 1)) {
+          for (const nh of range(1, h - 1)) {
+            const item = checkItem(pad, { w, h, nw, nh, shape: 'L', unit: 'sq-units' });
+            expect(item.answer).toEqual({ kind: 'number', value: w * h - nw * nh });
+          }
+        }
       }
     }
     // A floor in square meters: the prompt names the unit; the pad prints none (never "square units").

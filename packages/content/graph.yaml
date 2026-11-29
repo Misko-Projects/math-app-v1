@@ -29,7 +29,8 @@ coverageGrades: [K, 1]
 # (fractions as parts of a whole); FRA.14 stays planned for the area slice. Slice 5b authored FRA.04,
 # FRA.10, FRA.11 and FRA.12 (fractions on the number line); FRA.15 stays planned (equivalence slice).
 # Slice 5c authored FRA.05, FRA.17, FRA.15 and FRA.14 (equivalence, benchmarks, equal areas): every
-# FRA row of 03 §3.11 is now authored.
+# FRA row of 03 §3.11 is now authored. Slice 6a authored MEA.05, MEA.06, MEA.11–MEA.14 and MEA.20
+# (area and perimeter); MEA.21, GEO.13 and GEO.14 stay planned for a ruler-and-shapes slice.
 plannedIds:
   [
     ALG.08,
@@ -40,16 +41,9 @@ plannedIds:
     GEO.14,
     MDA.20,
     MDA.23,
-    MEA.05,
-    MEA.06,
-    MEA.11,
-    MEA.12,
-    MEA.13,
-    MEA.14,
     MEA.17,
     MEA.18,
     MEA.19,
-    MEA.20,
     MEA.21,
     MON.07,
     MUL.19,

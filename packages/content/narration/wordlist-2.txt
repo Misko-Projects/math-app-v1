@@ -977,3 +977,10 @@ clue
 machine
 wide
 shaded
+also
+overlaps
+distance
+fence
+soil
+carpet
+thinner

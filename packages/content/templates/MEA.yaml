@@ -727,3 +727,313 @@ templates:
     difficulty: { base: -3.0 }
     narration:
       { prompt: p.story.listen, hints: [h.len.same-unit, h.bar.find-missing, h.story.check] }
+
+  # K02 slice 6a (#17): area (mea.area on area-tiles and number-pad). Counting comes first (MEA.05:
+  # cover, then count squares drawn at 22 px or more); MEA.12 computes rows × columns from the
+  # side lengths; MEA.13 splits an L into two rectangles; MEA.20 is a garden or a floor.
+  - id: MEA.05.t1
+    skillId: MEA.05
+    format: area-tiles
+    tier: concrete
+    representation: tiles
+    generator: mea.area
+    params: { mode: tile, shape: rect, w: { int: [2, 6] }, h: { int: [2, 4] } }
+    difficulty: { base: -0.8 }
+    narration:
+      prompt: tp.MEA.05.t1.prompt
+      hints: [h.area.tile-no-gaps, h.area.count-squares]
+
+  - id: MEA.05.t2
+    skillId: MEA.05
+    format: area-tiles
+    tier: pictorial
+    representation: area-grid
+    generator: mea.area
+    params: { mode: count, shape: rect, w: { int: [3, 8] }, h: { int: [2, 6] } }
+    difficulty: { base: -0.6 }
+    narration:
+      prompt: tp.MEA.05.t2.prompt
+      hints: [h.area.count-squares, h.area.rows-times]
+
+  - id: MEA.05.t3
+    skillId: MEA.05
+    format: area-tiles
+    tier: pictorial
+    representation: area-grid
+    generator: mea.area
+    params:
+      mode: count
+      shape: L
+      w: { int: [3, 7] }
+      h: { int: [3, 6] }
+      nw: { int: [1, 3] }
+      nh: { int: [1, 3] }
+    difficulty: { base: -0.4 }
+    narration:
+      prompt: tp.MEA.05.t3.prompt
+      hints: [h.area.count-squares]
+
+  - id: MEA.05.t4
+    skillId: MEA.05
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mea.area
+    params: { shape: rect, w: { int: [2, 6] }, h: { int: [2, 4] } }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.MEA.05.t4.prompt
+      hints: [h.area.rows-times]
+
+  - id: MEA.12.t1
+    skillId: MEA.12
+    format: area-tiles
+    tier: pictorial
+    representation: area-model
+    generator: mea.area
+    params: { mode: multiply, grid: true, shape: rect, w: { int: [2, 9] }, h: { int: [2, 9] } }
+    difficulty: { base: -0.5 }
+    narration:
+      prompt: tp.MEA.12.t1.prompt
+      hints: [h.area.rows-times, h.area.sides-times]
+
+  - id: MEA.12.t2
+    skillId: MEA.12
+    format: area-tiles
+    tier: pictorial
+    representation: area-model
+    generator: mea.area
+    params: { mode: multiply, grid: false, shape: rect, w: { int: [2, 10] }, h: { int: [2, 10] } }
+    difficulty: { base: -1.6 }
+    narration:
+      prompt: tp.MEA.12.t2.prompt
+      hints: [h.area.sides-times, h.area.rows-times]
+
+  - id: MEA.12.t3
+    skillId: MEA.12
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mea.area
+    params: { shape: rect, w: { int: [2, 10] }, h: { int: [2, 10] } }
+    difficulty: { base: 0 }
+    narration:
+      prompt: tp.MEA.12.t3.prompt
+      hints: [h.area.sides-times, h.area.rows-times]
+
+  - id: MEA.13.t1
+    skillId: MEA.13
+    format: area-tiles
+    tier: concrete
+    representation: area-grid
+    generator: mea.area
+    params:
+      mode: decompose
+      shape: L
+      w: { int: [3, 10] }
+      h: { int: [3, 6] }
+      nw: { int: [1, 5] }
+      nh: { int: [1, 4] }
+    difficulty: { base: -1.3 }
+    narration:
+      prompt: tp.MEA.13.t1.prompt
+      hints: [h.area.split-L, h.area.add-parts]
+
+  - id: MEA.13.t2
+    skillId: MEA.13
+    format: area-tiles
+    tier: pictorial
+    representation: area-grid
+    generator: mea.area
+    params:
+      mode: count
+      shape: L
+      w: { int: [4, 10] }
+      h: { int: [4, 10] }
+      nw: { int: [1, 6] }
+      nh: { int: [1, 6] }
+    difficulty: { base: -2.0 }
+    narration:
+      prompt: tp.MEA.13.t2.prompt
+      hints: [h.area.split-L, h.area.add-parts]
+
+  - id: MEA.13.t3
+    skillId: MEA.13
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mea.area
+    params:
+      shape: L
+      w: { int: [3, 10] }
+      h: { int: [3, 10] }
+      nw: { int: [1, 6] }
+      nh: { int: [1, 6] }
+    difficulty: { base: 0.2 }
+    narration:
+      prompt: tp.MEA.13.t3.prompt
+      hints: [h.area.add-parts]
+
+  - id: MEA.20.t1
+    skillId: MEA.20
+    format: area-tiles
+    tier: pictorial
+    representation: area-model
+    generator: mea.area
+    params:
+      mode: multiply
+      grid: false
+      unit: sq-ft
+      shape: rect
+      w: { int: [3, 10] }
+      h: { int: [2, 8] }
+    difficulty: { base: -1.6 }
+    narration:
+      prompt: tp.MEA.20.t1.prompt
+      hints: [h.area.story, h.area.sides-times]
+
+  - id: MEA.20.t2
+    skillId: MEA.20
+    format: number-pad
+    tier: abstract
+    representation: story
+    generator: mea.area
+    params: { unit: sq-m, shape: rect, w: { int: [3, 10] }, h: { int: [2, 10] } }
+    difficulty: { base: 0.1 }
+    narration:
+      prompt: tp.MEA.20.t2.prompt
+      hints: [h.area.story]
+
+  # K02 slice 6a (#17): perimeter (mea.perimeter on perimeter-walk and number-pad). MEA.06 walks a
+  # rectangle on its grid, then adds an L's or a shape's sides; MEA.11 finds the side only the
+  # perimeter gives; MEA.14 builds a different rectangle that keeps the area or the perimeter, then
+  # compares two rectangles named side by side.
+  - id: MEA.06.t1
+    skillId: MEA.06
+    format: perimeter-walk
+    tier: pictorial
+    representation: dot-grid
+    generator: mea.perimeter
+    params: { mode: total, shape: rect, grid: true, w: { int: [2, 10] }, h: { int: [2, 6] } }
+    difficulty: { base: -0.6 }
+    narration:
+      prompt: tp.MEA.06.t1.prompt
+      hints: [h.perim.walk, h.perim.around]
+
+  - id: MEA.06.t2
+    skillId: MEA.06
+    format: perimeter-walk
+    tier: pictorial
+    representation: shapes
+    generator: mea.perimeter
+    params:
+      mode: total
+      shape: { choice: [L, poly] }
+      grid: false
+      w: { int: [4, 12] }
+      h: { int: [3, 8] }
+      nw: { int: [1, 5] }
+      nh: { int: [1, 4] }
+      n: { int: [3, 5] }
+      s1: { int: [3, 9] }
+      s2: { int: [3, 9] }
+      s3: { int: [3, 9] }
+      s4: { int: [3, 9] }
+      s5: { int: [3, 9] }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.MEA.06.t2.prompt
+      hints: [h.perim.around, h.perim.walk]
+
+  - id: MEA.06.t3
+    skillId: MEA.06
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mea.perimeter
+    params: { mode: total, shape: rect, w: { int: [2, 12] }, h: { int: [2, 12] } }
+    difficulty: { base: -0.1 }
+    narration:
+      prompt: tp.MEA.06.t3.prompt
+      hints: [h.perim.around, h.perim.pairs]
+
+  - id: MEA.11.t1
+    skillId: MEA.11
+    format: perimeter-walk
+    tier: pictorial
+    representation: shapes
+    generator: mea.perimeter
+    params:
+      mode: missing-side
+      shape: poly
+      n: { int: [3, 5] }
+      s1: { int: [3, 9] }
+      s2: { int: [3, 9] }
+      s3: { int: [3, 9] }
+      s4: { int: [3, 9] }
+      s5: { int: [3, 9] }
+      missing: { int: [0, 4] }
+    difficulty: { base: -0.9 }
+    narration:
+      prompt: tp.MEA.11.t1.prompt
+      hints: [h.perim.missing-add, h.perim.missing-take]
+
+  - id: MEA.11.t2
+    skillId: MEA.11
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mea.perimeter
+    params: { mode: missing-side, shape: rect, w: { int: [2, 10] }, h: { int: [2, 10] } }
+    difficulty: { base: 0.3 }
+    narration:
+      prompt: tp.MEA.11.t2.prompt
+      hints: [h.perim.pair-share, h.perim.pairs]
+
+  - id: MEA.14.t1
+    skillId: MEA.14
+    format: perimeter-walk
+    tier: pictorial
+    representation: area-grid
+    generator: mea.perimeter
+    params: { mode: design, keep: area, shape: rect, w: { int: [1, 8] }, h: { int: [1, 5] } }
+    difficulty: { base: 0 }
+    narration:
+      prompt: tp.MEA.14.t1.prompt
+      hints: [h.design.same-area, h.design.turned]
+
+  - id: MEA.14.t2
+    skillId: MEA.14
+    format: perimeter-walk
+    tier: pictorial
+    representation: area-grid
+    generator: mea.perimeter
+    params: { mode: design, keep: perimeter, shape: rect, w: { int: [1, 10] }, h: { int: [1, 5] } }
+    difficulty: { base: 0.2 }
+    narration:
+      prompt: tp.MEA.14.t2.prompt
+      hints: [h.design.same-around, h.design.turned]
+
+  - id: MEA.14.t3
+    skillId: MEA.14
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mea.perimeter
+    params: { mode: compare, keep: area, shape: rect, w: { int: [2, 6] }, h: { int: [2, 6] }, w2: { int: [1, 12] } }
+    difficulty: { base: 0.2 }
+    narration:
+      prompt: tp.MEA.14.t3.prompt
+      hints: [h.compare.same-area, h.perim.pairs]
+
+  - id: MEA.14.t4
+    skillId: MEA.14
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mea.perimeter
+    params: { mode: compare, keep: perimeter, shape: rect, w: { int: [2, 6] }, h: { int: [2, 6] }, w2: { int: [1, 10] } }
+    difficulty: { base: 0.3 }
+    narration:
+      prompt: tp.MEA.14.t4.prompt
+      hints: [h.compare.same-around, h.area.rows-times]

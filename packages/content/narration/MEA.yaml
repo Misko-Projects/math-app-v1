@@ -95,3 +95,91 @@ tp.MEA.08.t3.prompt:
   text: "Look at the 1 {unit|unit:one} piece. About how many {unit|unit:many} long is it?"
 tp.MEA.08.t4.prompt:
   text: "Look at the 1 {unit|unit:one} piece. About how many {unit|unit:many} long is it?"
+# K02 slice 6a (#17): area and perimeter (MEA.05, MEA.12, MEA.13, MEA.20, MEA.06, MEA.11, MEA.14).
+sk.MEA.05.intro:
+  text: "Area is how many squares cover a shape. Let's count them!"
+  level: "3"
+sk.MEA.12.intro:
+  text: "Rows times columns is a fast way to find the area!"
+  level: "3"
+sk.MEA.13.intro:
+  text: "Cut a shape into rectangles, then add their areas!"
+  level: "3"
+sk.MEA.20.intro:
+  text: "Gardens and floors: how many squares cover them?"
+  level: "3"
+sk.MEA.06.intro:
+  text: "Perimeter is the distance all the way around. Let's walk it!"
+  level: "3"
+sk.MEA.11.intro:
+  text: "Know the distance around? Then you can find a missing side!"
+  level: "3"
+sk.MEA.14.intro:
+  text: "Same squares inside, a different way around!"
+  level: "3"
+tp.MEA.05.t1.prompt:
+  text: "Cover it with squares. What is its area in square units?"
+  level: "3"
+tp.MEA.05.t2.prompt:
+  text: "Count the squares. What is the area in square units?"
+  level: "3"
+tp.MEA.05.t3.prompt:
+  text: "Count the squares in this shape. What is its area in square units?"
+  level: "3"
+tp.MEA.05.t4.prompt:
+  text: "{h} rows of {w} unit squares cover a rectangle. What is its area in square units?"
+  level: "3"
+tp.MEA.13.t3.prompt:
+  text: "A shape is made of two rectangles: {lw} by {lh} and {rw} by {rh}. What is its area?"
+  level: "3"
+tp.MEA.12.t1.prompt:
+  text: "Multiply the rows by the squares in each row. What is the area?"
+  level: "3"
+tp.MEA.12.t2.prompt:
+  text: "Use the side lengths. What is the area in square units?"
+  level: "3"
+tp.MEA.12.t3.prompt:
+  text: "A rectangle is {w} units by {h} units. What is its area?"
+  level: "3"
+tp.MEA.13.t1.prompt:
+  text: "Draw a line to make two rectangles. What is the area of the whole shape?"
+  level: "3"
+tp.MEA.13.t2.prompt:
+  text: "Think of this shape as two rectangles. What is its area in square units?"
+  level: "3"
+tp.MEA.20.t1.prompt:
+  text: "A garden is {w} feet by {h} feet. How many square feet of soil does it need?"
+  level: "3"
+tp.MEA.20.t2.prompt:
+  text: "A floor is {w} meters by {h} meters. How many square meters of carpet cover it?"
+  level: "3"
+tp.MEA.06.t1.prompt:
+  text: "Walk all the way around the fence. How far is it around?"
+  level: "3"
+tp.MEA.06.t2.prompt:
+  text: "Add up the sides. How far is it all the way around?"
+  level: "3"
+tp.MEA.06.t3.prompt:
+  text: "A rectangle is {w} units by {h} units. How far is it all the way around?"
+  level: "3"
+tp.MEA.11.t1.prompt:
+  text: "It is {perimeter} units all the way around. How long is the side with the question mark?"
+  level: "3"
+tp.MEA.11.t2.prompt:
+  text: "A rectangle is {perimeter} units all the way around. One side is {w} units long. How long is the side next to it?"
+  level: "3"
+tp.MEA.14.t1.prompt:
+  text: "Make a different rectangle with the same number of squares inside."
+  level: "3"
+tp.MEA.14.t2.prompt:
+  text: "Make a different rectangle that is the same distance all the way around."
+  level: "3"
+tp.MEA.14.t3.prompt:
+  text: "A {w} by {h} and a {w2} by {h2} rectangle both have {area} squares inside. How far around is the {w2} by {h2}?"
+  level: "3"
+tp.MEA.14.t4.prompt:
+  text: "A {w} by {h} and a {w2} by {h2} rectangle are both {perimeter} units around. How many squares are inside the {w2} by {h2}?"
+  level: "3"
+ls.MEA.05.outro:
+  text: "Area is the number of squares that cover a shape, with no gaps and no overlaps!"
+  level: "3"

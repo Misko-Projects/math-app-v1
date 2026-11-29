@@ -10,7 +10,8 @@
 //   its grid: draw one full-length line into two rectangles, then type the total; tiles.cover
 //   decompose). The unit is `unit` (sq-units, sq-ft, sq-m), printed beside the answer box and
 //   never typed.
-// - number-pad: a rectangle named in the prompt, no picture; type the area (the pad prints
+// - number-pad: a rectangle (or an L, as its two rectangles `lw` × `lh` and `rw` × `rh`) named in
+//   the prompt, no picture; type the area (the pad prints
 //   "square units" for sq-units; for sq-ft and sq-m the prompt names the unit and the pad none).
 // Bounds come from the format: a region to work on (tile, decompose) is at most AREA_WORK_W_MAX
 // × AREA_WORK_H_MAX, one to read (count, multiply) at most AREA_SIDE_MAX each way; the pad's
@@ -78,6 +79,14 @@ export const shapePerimeter = (s: AreaShape): number => 2 * (s.w + s.h);
 /** Squares in each row, top to bottom. */
 export const shapeRowCounts = (s: AreaShape): number[] =>
   Array.from({ length: s.h }, (_, r) => (r >= s.h - s.nh ? s.w - s.nw : s.w));
+
+/** The two rectangles one line down the notch's edge makes: left (w − nw) × h, right nw × (h − nh). */
+export const splitParts = (s: AreaShape): { lw: number; lh: number; rw: number; rh: number } => ({
+  lw: s.w - s.nw,
+  lh: s.h,
+  rw: s.nw,
+  rh: s.h - s.nh,
+});
 
 const say = (
   key: string,
@@ -161,7 +170,7 @@ export const meaArea: GeneratorDef = {
         return s.w <= wMax && s.h <= hMax;
       }
       case 'number-pad':
-        return !L && s.w <= AREA_SIDE_MAX && s.h <= AREA_SIDE_MAX;
+        return s.w <= AREA_SIDE_MAX && s.h <= AREA_SIDE_MAX;
       default:
         return false;
     }
@@ -172,7 +181,8 @@ export const meaArea: GeneratorDef = {
     const result = shapeArea(s);
     const mode = asStr(params.mode, 'count') as Mode;
     const unit = asStr(params.unit, 'sq-units') as Unit;
-    const vars = pickVars(t, { w: s.w, h: s.h });
+    // An L is named as its two rectangles: the left block and the right one (03 §5.6, MEA.13).
+    const vars = pickVars(t, { w: s.w, h: s.h, ...splitParts(s) });
     const math = { bigArea: result > 30 ? 1 : 0 };
     const mask = areaMask(s);
     let p: PartialOutput;
@@ -249,20 +259,26 @@ export const meaArea: GeneratorDef = {
         ),
       ];
     }
-    if (w.format === 'area-tiles' && w.mode === 'decompose') {
+    const L = s.nw > 0;
+    if ((w.format === 'area-tiles' && w.mode === 'decompose') || (w.format === 'number-pad' && L)) {
       // One line down the notch's edge: the left block (w − nw) × h and the right one nw × (h − nh).
-      const left = (s.w - s.nw) * s.h;
-      const right = s.nw * (s.h - s.nh);
+      const parts = splitParts(s);
+      const left = parts.lw * parts.lh;
+      const right = parts.rw * parts.rh;
+      const pad = w.format === 'number-pad';
       return [
-        say(
-          'gen.mea.area.split',
-          { lw: s.w - s.nw, lh: s.h, rw: s.nw, rh: s.h - s.nh },
-          { op: 'draw-split', args: { at: s.w - s.nw, dir: 'v' } },
-        ),
+        pad
+          ? say('gen.mea.area.split', parts)
+          : say('gen.mea.area.split', parts, {
+              op: 'draw-split',
+              args: { at: parts.lw, dir: 'v' },
+            }),
         say(
           'gen.mea.area.add-parts',
           { left, right, result },
-          { op: 'answer', args: { value: result } },
+          pad
+            ? { op: 'type', args: { blank: 'x', value: result } }
+            : { op: 'answer', args: { value: result } },
         ),
       ];
     }

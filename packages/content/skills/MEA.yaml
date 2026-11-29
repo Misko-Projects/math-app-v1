@@ -109,3 +109,70 @@ skills:
     prerequisites: [MEA.02]
     gateway: false
     representations: [units, objects]
+
+  # K02 slice 6a (#17): area and perimeter (mea.area, mea.perimeter).
+  - id: MEA.05
+    name: Area by counting unit squares
+    kind: concept
+    grade: 3
+    standards: { ccss: [3.MD.C.5, 3.MD.C.6] }
+    prerequisites: [GEO.04, MUL.04]
+    gateway: true
+    # The catalog lists array too: the squares are drawn on area-tiles (the kit has no square sprite
+    # for array-build).
+    representations: [tiles, area-grid, symbols]
+
+  - id: MEA.06
+    name: "Perimeter: add up the side lengths"
+    kind: procedure
+    grade: 3
+    standards: { ccss: [3.MD.D.8] }
+    prerequisites: [MEA.03, MDA.03]
+    gateway: false
+    representations: [shapes, dot-grid, symbols]
+
+  - id: MEA.11
+    name: Find a missing side from the perimeter
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.MD.D.8] }
+    prerequisites: [MEA.06, MDA.22]
+    gateway: false
+    representations: [shapes, symbols]
+
+  - id: MEA.12
+    name: Area = rows × columns (multiply the side lengths)
+    kind: concept
+    grade: 3
+    standards: { ccss: [3.MD.C.7a, 3.MD.C.7b] }
+    prerequisites: [MEA.05, MUL.04]
+    gateway: false
+    representations: [area-model, symbols]
+
+  - id: MEA.13
+    name: Area of L-shapes by splitting them into rectangles
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.MD.C.7d] }
+    prerequisites: [MEA.12]
+    gateway: false
+    # The catalog lists area-model too: an L carries no side labels (area-tiles labels rectangles).
+    representations: [area-grid, symbols]
+
+  - id: MEA.14
+    name: Same area, different perimeter (and the other way round)
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.MD.D.8] }
+    prerequisites: [MEA.06, MEA.12]
+    gateway: false
+    representations: [area-grid, symbols]
+
+  - id: MEA.20
+    name: Area story problems (garden plots and floors)
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.MD.C.7b] }
+    prerequisites: [MEA.12]
+    gateway: false
+    representations: [area-model, story]
