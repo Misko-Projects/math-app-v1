@@ -1,6 +1,7 @@
 // 03 §5.5 bar-graph-read (U05 #14). A finished chart (`chart`, any ChartSpec kind) and a question.
 // - Counting questions answer `number`: `how-many` (the one category in `question.categories`),
-//   `total` (every listed category), `difference` (first − second), `how-many-more-to` (how many
+//   `total` (every listed category), `difference` (first − second; K02 s6c: with three listed,
+//   the first two together minus the third, DAT.07's two-step), `how-many-more-to` (how many
 //   more the one category needs to reach `extra`), `two-step` (the listed categories together,
 //   then `extra` more or fewer); the child types or picks the number (`answer {value}`).
 // - `most` and `least` answer `choice` with a category id (`answer {id}`); the options are the
@@ -48,8 +49,14 @@ export const asksCategory = (type: QuestionType): boolean => type === 'most' || 
 /** How many categories a question type names (null: any number, at least one). */
 const NAMED: Partial<Record<QuestionType, number>> = {
   'how-many': 1,
-  difference: 2,
   'how-many-more-to': 1,
+};
+
+/** difference names two categories, or three for (first + second) − third (K02 s6c). */
+const namesOk = (type: QuestionType, n: number): boolean => {
+  if (type === 'difference') return n === 2 || n === 3;
+  const named = NAMED[type];
+  return named !== undefined ? n === named : n >= 1;
 };
 
 /**
@@ -72,6 +79,10 @@ export function barGraphReadAnswer(c: Config): AnswerSpec | null {
     case 'total':
       return number(sum);
     case 'difference':
+      if (values.length === 3) {
+        const [a, b, c] = values as [number, number, number];
+        return number(a + b - c);
+      }
       return values.length === 2 ? number((values[0] as number) - (values[1] as number)) : null;
     case 'how-many-more-to':
       return q.extra === undefined ? null : number(q.extra - (values[0] as number));
@@ -152,8 +163,8 @@ const configSchema = barGraphReadConfigSchema.superRefine((c, ctx) => {
   if (new Set(q.categories).size !== q.categories.length) {
     ctx.addIssue({ code: 'custom', path: ['question', 'categories'], message: 'ids repeat' });
   }
-  const named = NAMED[q.type];
-  if (named !== undefined ? q.categories.length !== named : q.categories.length < 1) {
+  const named = q.type === 'difference' ? '2 or 3' : NAMED[q.type];
+  if (!namesOk(q.type, q.categories.length)) {
     ctx.addIssue({
       code: 'custom',
       path: ['question', 'categories'],
@@ -161,6 +172,22 @@ const configSchema = barGraphReadConfigSchema.superRefine((c, ctx) => {
     });
   }
   const value = (id: string) => counts[slots.findIndex((x) => x.id === id)] ?? 0;
+  if (q.type === 'difference' && q.categories.length === 3) {
+    const [a, b, c] = (q.categories as [string, string, string]).map(value) as [
+      number,
+      number,
+      number,
+    ];
+    // every value distinct, so a wrong pairing gives a wrong answer; the answer is positive
+    if (new Set([a, b, c]).size !== 3 || !(a + b > c)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['question'],
+        message:
+          'a three-category difference has distinct counts and the first two exceed the third',
+      });
+    }
+  }
   if (q.type === 'difference' && q.categories.length === 2) {
     const [a, b] = q.categories as [string, string];
     if (!(value(a) > value(b))) {
