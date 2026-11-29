@@ -66,7 +66,10 @@ import { pierPlayable } from './pierRequest';
 const SEEDS = ((import.meta.env.VITE_FIT_SEEDS as string | undefined) ?? '1')
   .split(',')
   .map(Number);
-/** While working on a widget: `VITE_FIT_ONLY=number-pad,dot-flash` checks only those formats. */
+/**
+ * While working on a widget: `VITE_FIT_ONLY=number-pad,dot-flash` checks only those formats (or
+ * template ids: `VITE_FIT_ONLY=TIM.03.t2,MON.07.t1`).
+ */
 const ONLY = (import.meta.env.VITE_FIT_ONLY as string | undefined)?.split(',');
 /** `VITE_FIT_SHOTS=ADD.01.t4,…` saves a screenshot of those templates beside this file. */
 const SHOTS = (import.meta.env.VITE_FIT_SHOTS as string | undefined)?.split(',') ?? [];
@@ -586,7 +589,7 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
       }
     };
     for (const template of templates) {
-      if (ONLY && !ONLY.includes(template.format)) continue;
+      if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
       const allowance = fitAllowance(template, viewport);
       if (allowance?.kind === 'no-widget') {
         allowed += 1;
@@ -623,7 +626,7 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     for (const known of FIT_SEED_EXCEPTIONS) {
       const template = content.store.graph.templates[known.template];
       if (!known.at.includes(viewport) || !template) continue;
-      if (ONLY && !ONLY.includes(template.format)) continue;
+      if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
       show(engine.generateItem(template, known.seed), ageModeOf(template));
       const misfit = await measure(template.id);
       if (misfit.includes(FALLBACK)) {
@@ -638,7 +641,7 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     for (const e of LEGIBILITY_EXCEPTIONS) {
       const template = content.store.graph.templates[e.template];
       if (e.at !== viewport || !template) continue;
-      if (ONLY && !ONLY.includes(template.format)) continue;
+      if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
       for (const seed of e.seeds) {
         if (SEEDS.includes(seed)) continue;
         const item = engine.generateItem(template, seed);
@@ -3043,5 +3046,178 @@ describe.each(FIT_VIEWPORTS)('area and perimeter fit at %s (#17 slice 6a)', (vie
     show(item, 'g1-up', { line: { say: 'fb.mc.area-perimeter-swap' } });
     expect(await issues(id, item)).toEqual([]);
     await shot(id, 'swap-line');
+  });
+});
+
+// K02 slice 6b (#17): grade 3 time and money, in every state a child reaches.
+// - TIM.03 (lens): for every minute 0–59 (the pick: every minute off a five), at both viewports,
+//   the screen fits; the lens's minute ticks are at least 22 px apart; the lens covers neither the
+//   face nor an answer control; its leader never comes inside the face's numbers (r 92 of 100).
+// - TIM.06 / TIM.07 timelines: start and end on, across and to the o'clock; after each hop to
+//   the end, the screen fits.
+// - MON.07: the tray at its fullest (five coins counted up) fits, with and without the line.
+// - TIM.07 clock-set (find the start): after the hands are turned back, the screen fits.
+describe.each(FIT_VIEWPORTS)('grade 3 time and money (#17 slice 6b) at %s', (viewport) => {
+  const size = () => viewport.split('x').map(Number) as [number, number];
+  const shot = async (id: string, state: string) => {
+    if (SHOTS.includes(id))
+      await page.screenshot({ path: `__fit__/${id}-${state}-${viewport}.png` });
+  };
+  const overlaps = (a: DOMRect, b: DOMRect) =>
+    a.left < b.right - SLACK_PX &&
+    b.left < a.right - SLACK_PX &&
+    a.top < b.bottom - SLACK_PX &&
+    b.top < a.bottom - SLACK_PX;
+  const lensIssues = (): string[] => {
+    const bad: string[] = [];
+    const lens = document.querySelector<SVGSVGElement>('.ni-clock-lens');
+    const dial = document.querySelector<SVGSVGElement>('.ni-cread__face .ni-clock');
+    const leader = document.querySelector<SVGPathElement>('.ni-cread__leader path');
+    if (!lens || !dial || !leader) return ['no lens, face or leader'];
+    const tickPx = Number(lens.dataset.tickPx);
+    if (!(tickPx >= 22)) bad.push(`lens ticks ${tickPx} px apart`);
+    if (lens.querySelectorAll('[data-tick="five"]').length !== 2) bad.push('not two long ticks');
+    if (lens.querySelectorAll('[data-tick="one"]').length !== 4) bad.push('not four minute ticks');
+    if (lens.querySelector('text')) bad.push('the lens has a number in it');
+    const l = lens.getBoundingClientRect();
+    const f = dial.getBoundingClientRect();
+    const fx = f.left + f.width / 2;
+    const fy = f.top + f.width / 2;
+    const unit = f.width / 200;
+    // The lens's circle stays off the face's case (r 98).
+    const lx = l.left + l.width / 2;
+    const ly = l.top + l.height / 2;
+    if (Math.hypot(lx - fx, ly - fy) < l.width / 2 + 98 * unit - SLACK_PX) {
+      bad.push('the lens covers the face');
+    }
+    const controls = document.querySelectorAll<HTMLElement>(
+      '.ni-widget button, .ni-widget .ni-padbox, .ni-widget .ni-pick, .ni-widget [role="button"]',
+    );
+    for (const c of controls) {
+      if (overlaps(l, c.getBoundingClientRect())) bad.push(`the lens covers ${c.className}`);
+    }
+    // The leader, sampled along its length, keeps outside the numbers and the hour hand.
+    const root = document.querySelector<HTMLElement>('.ni-cread') as HTMLElement;
+    const r = root.getBoundingClientRect();
+    const k = r.width / root.offsetWidth;
+    const len = leader.getTotalLength();
+    for (let s = 0; s <= len; s += 4) {
+      const p = leader.getPointAtLength(s);
+      const d = Math.hypot(r.left + p.x * k - fx, r.top + p.y * k - fy) / unit;
+      if (d < 92) {
+        bad.push(`the leader comes in to r ${d.toFixed(1)}`);
+        break;
+      }
+    }
+    return bad;
+  };
+
+  it('TIM.03.t2 and TIM.03.t3: the lens at every minute', async () => {
+    const [w, h] = size();
+    await page.viewport(w, h);
+    const failing: string[] = [];
+    for (const id of ['TIM.03.t2', 'TIM.03.t3']) {
+      const template = content.store.graph.templates[id] as ItemTemplate;
+      for (let m = 0; m < 60; m += 1) {
+        const pick = id === 'TIM.03.t3';
+        if (pick && m % 5 === 0) continue;
+        // An hour whose short hand sits right of the face and one left of it.
+        for (const hour of [2, 10]) {
+          const item = engine.generateItemFromParams(template, { h: hour, m });
+          show(item, ageModeOf(template));
+          const misfit = await measure(id);
+          const issues = [...misfit, ...lensIssues()];
+          if (issues.length > 0) failing.push(`${id} ${hour}:${m}: ${issues.join('; ')}`);
+        }
+      }
+      await shot(id, 'last-minute');
+    }
+    expect(failing).toEqual([]);
+  });
+
+  it.each([
+    ['TIM.06.t2', { span: 'within', unknown: 'duration', h: 3, m: 0, minutes: 10 }],
+    ['TIM.06.t2', { span: 'within', unknown: 'duration', h: 12, m: 5, minutes: 55 }],
+    ['TIM.06.t2', { span: 'within', unknown: 'duration', h: 7, m: 40, minutes: 20 }],
+    ['TIM.07.t3', { span: 'across', unknown: 'duration', h: 12, m: 55, minutes: 20 }],
+    ['TIM.07.t3', { span: 'across', unknown: 'duration', h: 9, m: 15, minutes: 50 }],
+    ['TIM.07.t3', { span: 'across', unknown: 'duration', h: 11, m: 55, minutes: 10 }],
+  ] as const)('%s %o: hop to the end dot, every hop fits', async (id, params) => {
+    const [w, h] = size();
+    await page.viewport(w, h);
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    const item = engine.generateItemFromParams(template, params);
+    show(item, ageModeOf(template));
+    expect(await measure(id)).toEqual([]);
+    const dots = document.querySelectorAll('.ni-numberline__mark');
+    expect(dots.length).toBe(2);
+    const labels = [...document.querySelectorAll('.ni-numberline__numeral')].map(
+      (n) => n.textContent,
+    );
+    expect(labels.every((t) => /^\d{1,2}:00$/.test(t ?? ''))).toBe(true);
+    for (const by of engine.elapsedHops(params.m, params.minutes)) {
+      const jump = document.querySelector<HTMLButtonElement>(`.ni-nlj__jump[data-by="${by}"]`);
+      expect(jump).not.toBeNull();
+      await userEvent.click(jump as HTMLButtonElement);
+      expect(await measure(id)).toEqual([]);
+    }
+    await shot(id, `hopped-${params.h}-${params.m}`);
+  });
+
+  it.each([
+    ['MON.07.t1', { mode: 'change', paid: 100, price: 20, line: true }],
+    ['MON.07.t2', { mode: 'change', paid: 100, price: 23, line: false }],
+    ['MON.07.t2', { mode: 'change', paid: 50, price: 33, line: false }],
+  ] as const)('%s %o: the change counted up, coin by coin, fits', async (id, params) => {
+    const [w, h] = size();
+    await page.viewport(w, h);
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    const item = engine.generateItemFromParams(template, params);
+    show(item, ageModeOf(template));
+    expect(await measure(id)).toEqual([]);
+    const coins = engine.changeHops(params.price, params.paid) ?? [];
+    const name = { 1: 'penny', 5: 'nickel', 10: 'dime', 25: 'quarter' } as const;
+    for (const c of coins) {
+      const piece = document.querySelector<HTMLElement>(
+        `[data-id="purse-${name[c as 1 | 5 | 10 | 25]}"]`,
+      );
+      expect(piece).not.toBeNull();
+      await userEvent.click(piece as HTMLElement);
+      await userEvent.click(
+        document.querySelector('[data-zone="tray"] .ni-money__pad') as HTMLElement,
+      );
+      expect(await measure(id)).toEqual([]);
+    }
+    expect(
+      document.querySelector('[data-zone="tray"] .ni-money__pad')?.getAttribute('data-count'),
+    ).toBe(String(coins.length));
+    await shot(id, `counted-${params.price}`);
+  });
+
+  it('TIM.07.t2: the hands turned back from the end fit, and say where they point', async () => {
+    const [w, h] = size();
+    await page.viewport(w, h);
+    const id = 'TIM.07.t2';
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    const item = engine.generateItemFromParams(template, {
+      span: 'across',
+      unknown: 'start',
+      h: 12,
+      m: 55,
+      minutes: 20,
+    });
+    show(item, ageModeOf(template));
+    expect(await measure(id)).toEqual([]);
+    const card = document.querySelector<HTMLElement>('[data-card="elapsed"]');
+    expect(card?.dataset.before).toBe('true');
+    const hand = document.querySelector<HTMLElement>('.ni-cset__handbtn[data-hand="minute"]');
+    (hand as HTMLElement).focus();
+    for (let i = 0; i < 4; i += 1) await userEvent.keyboard('{ArrowLeft}');
+    expect(await measure(id)).toEqual([]);
+    const said =
+      document.querySelector('.ni-cset .ni-visually-hidden[aria-live]')?.textContent ?? '';
+    expect(said).toContain('The long hand');
+    expect(said).not.toMatch(/\d:\d\d/);
+    await shot(id, 'turned-back');
   });
 });
