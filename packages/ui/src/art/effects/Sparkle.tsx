@@ -38,7 +38,12 @@ function SparklePiece({ p, t }: { p: SparkleParticle; t: MotionValue<number> }) 
           strokeLinejoin="round"
         />
       ) : (
-        <circle r={p.size} fill={paint(p.color)} stroke={paint(SHADE_OF[p.color])} strokeWidth={1.2} />
+        <circle
+          r={p.size}
+          fill={paint(p.color)}
+          stroke={paint(SHADE_OF[p.color])}
+          strokeWidth={1.2}
+        />
       )}
     </motion.g>
   );

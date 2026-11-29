@@ -258,7 +258,15 @@ export function CrateIcon(props: IconProps) {
         strokeWidth="2"
         opacity="0.8"
       />
-      <rect x="5" y="18" width="32" height="23" rx="3" stroke="var(--color-wood-deep)" strokeWidth="2.5" />
+      <rect
+        x="5"
+        y="18"
+        width="32"
+        height="23"
+        rx="3"
+        stroke="var(--color-wood-deep)"
+        strokeWidth="2.5"
+      />
       <g transform="rotate(-32 30 14)">
         <rect
           x="17"
