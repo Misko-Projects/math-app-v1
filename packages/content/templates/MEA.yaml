@@ -1022,7 +1022,15 @@ templates:
     tier: abstract
     representation: symbols
     generator: mea.perimeter
-    params: { mode: compare, keep: area, shape: rect, w: { int: [2, 6] }, h: { int: [2, 6] }, w2: { int: [1, 12] } }
+    params:
+      {
+        mode: compare,
+        keep: area,
+        shape: rect,
+        w: { int: [2, 6] },
+        h: { int: [2, 6] },
+        w2: { int: [1, 12] },
+      }
     difficulty: { base: 0.2 }
     narration:
       prompt: tp.MEA.14.t3.prompt
@@ -1034,7 +1042,15 @@ templates:
     tier: abstract
     representation: symbols
     generator: mea.perimeter
-    params: { mode: compare, keep: perimeter, shape: rect, w: { int: [2, 6] }, h: { int: [2, 6] }, w2: { int: [1, 10] } }
+    params:
+      {
+        mode: compare,
+        keep: perimeter,
+        shape: rect,
+        w: { int: [2, 6] },
+        h: { int: [2, 6] },
+        w2: { int: [1, 10] },
+      }
     difficulty: { base: 0.3 }
     narration:
       prompt: tp.MEA.14.t4.prompt
