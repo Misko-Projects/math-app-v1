@@ -136,15 +136,6 @@ export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [
     reason: ORDER_PIECES,
   },
   {
-    template: 'CPS.06.t2',
-    bar: 'counted',
-    at: '960x600',
-    seeds: [4],
-    floorPx: 18,
-    reason:
-      'Six cards of two plates (ways to make 7) in one row: a card is about 123 px wide, so 4 counter columns draw at 18 px; follow-up: bound the ways shown at once.',
-  },
-  {
     template: 'CMP.07.t3',
     bar: 'counted',
     at: '960x600',

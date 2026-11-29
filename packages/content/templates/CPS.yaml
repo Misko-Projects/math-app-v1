@@ -233,7 +233,10 @@ templates:
     tier: pictorial
     representation: objects
     generator: puzzle.grid
-    params: { variant: all-ways, whole: { int: [4, 7] } }
+    # At most five cards (whole ≤ 6): six cards of two groups draw their shells under the 22 px
+    # bar at 960 × 600. Its lines need every way (one more in the first group each time), so the
+    # number 7 is left to CPS.06.t1 and CPS.06.t3 (whole 4 to 10).
+    params: { variant: all-ways, whole: { int: [4, 6] } }
     # -0.45: the median sits between two steps of 0.3 (K02 slice 4e moved the draws).
     difficulty: { base: -0.45 }
     narration:
