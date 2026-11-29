@@ -4,7 +4,13 @@
 //
 // The categories hold `a`, `b` and (with `categories: 3`) `c`; which island objects they are and
 // their order on the chart is layout. Category ids are the object (noun) ids, labels
-// `noun.<id>.many`. Scale 1 throughout (scaled graphs are DAT.06, K02).
+// `noun.<id>.many`. K02 slice 6c (DAT.06, DAT.07): `scale` (default 1) is what one picture or one
+// gridline step stands for, and `a`, `b`, `c` then count pictures or steps, not things: a
+// category's value is (count + a half picture where `half` names it) × scale. Picture graphs take
+// scale 2 or 5 (a half picture only at 2), bar graphs 2 or 5 too; at most `SCALED_UNITS_MAX`
+// pictures or steps a category, so a value the scale does not divide is never drawn. `combined`
+// asks (a + b) − c (the format's `difference` with three listed categories), every value distinct.
+// number-pad at a scale draws no picture: the prompt tells the key and each row's pictures.
 // - bar-graph-read: `question` how-many (category a), total (every category), difference (a − b,
 //   a > b), most or least (a category id; never a tie). `kind` picture, bar, tally or table.
 // - number-pad (`kind: picture` only): the picture graph as a `scene` stimulus, one group of
@@ -19,6 +25,7 @@
 //   `{ values }` in chart category order; response `{ values }`.
 
 import type { ChartSpec, LessonStep, ResponseValue, StimulusSpec } from '@number-island/shared';
+import { BUILD_PICTURES_MAX } from '../../formats/bar-graph';
 import {
   asNum,
   asStr,
@@ -31,7 +38,24 @@ import {
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 import { SORT_KINDS } from './sort';
 
-const QUESTIONS = ['how-many', 'total', 'difference', 'most', 'least', 'more', 'fewer'];
+/** The questions a template that names none draws from (unchanged since K01, so seeds hold). */
+const DEFAULT_QUESTIONS = ['how-many', 'total', 'difference', 'most', 'least', 'more', 'fewer'];
+const QUESTIONS = [...DEFAULT_QUESTIONS, 'combined'];
+const SCALES = [1, 2, 5];
+const HALVES = ['none', 'a', 'b', 'c'];
+/** The most pictures (a half counts as one) or axis steps a scaled category draws (K02 s6c). */
+export const SCALED_UNITS_MAX = 10;
+/**
+ * The most gridline steps a scaled bar reaches (K02 s6c): eight, so the axis tops out at eight
+ * steps (labels every second line) and gridlines stay at least 22 px apart at 960 × 600; nine or
+ * ten steps would round the axis up to ten, about 20 px apart.
+ */
+export const SCALED_BAR_STEPS_MAX = 8;
+/**
+ * A bar the child builds at a scale reaches at most six steps: the build board is shorter than the
+ * read board (its supply and data take room), and eight steps draw gridlines 21.6 px apart there.
+ */
+export const SCALED_BUILD_BAR_STEPS_MAX = 6;
 const KINDS = ['picture', 'bar', 'tally', 'table'];
 const DATA = ['objects', 'tally', 'table'];
 const MODES = ['bars', 'pictures', 'tally'];
@@ -40,9 +64,17 @@ const CHART_SCENE = 'beach-shells';
 
 type Category = ChartSpec['categories'][number];
 
-function values(p: Record<string, unknown>): number[] {
+/** The counts as drawn: pictures or axis steps (scale 1: the values themselves). */
+function units(p: Record<string, unknown>): number[] {
   const n = asNum(p.categories as number, 2);
   return [asNum(p.a as number), asNum(p.b as number), ...(n >= 3 ? [asNum(p.c as number)] : [])];
+}
+
+/** The category values: (units + a half picture where `half` names it) × scale. */
+function values(p: Record<string, unknown>): number[] {
+  const scale = asNum(p.scale as number, 1);
+  const half = asStr(p.half as string, 'none');
+  return units(p).map((u, i) => (u + (half === 'abc'[i] ? 0.5 : 0)) * scale);
 }
 
 const sum = (xs: number[]): number => xs.reduce((x, y) => x + y, 0);
@@ -67,6 +99,32 @@ const say = (
   action?: LessonStep['action'],
 ): LessonStep =>
   action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };
+
+/**
+ * The scale a format and kind can draw (K02 s6c): scale 1 anywhere; picture and bar graphs at 2
+ * or 5 on the bar-graph formats and the told number-pad; a half picture only
+ * on a picture graph at scale 2, on a category that is drawn, with room for it.
+ */
+function scaledOk(p: Record<string, unknown>, format: string): boolean {
+  const scale = asNum(p.scale as number, 1);
+  const half = asStr(p.half as string, 'none');
+  const kind = asStr(p.kind as string, 'picture');
+  if (!SCALES.includes(scale)) return false;
+  if (scale === 1) return half === 'none';
+  if (!['bar-graph-read', 'bar-graph-build', 'number-pad'].includes(format)) return false;
+  // pictures and bars both at 2 or 5: vertical bars count to at most 99 (GRAPH_VERTICAL_TOP_MAX)
+  if ((kind !== 'picture' && kind !== 'bar') || (scale !== 2 && scale !== 5)) return false;
+  if (format === 'number-pad' && (kind !== 'picture' || half !== 'none')) return false;
+  const barMax = format === 'bar-graph-build' ? SCALED_BUILD_BAR_STEPS_MAX : SCALED_BAR_STEPS_MAX;
+  if (kind === 'bar' && units(p).some((u) => u > barMax)) return false;
+  if (half === 'none') return true;
+  if (kind !== 'picture' || scale !== 2) return false;
+  const i = 'abc'.indexOf(half);
+  const us = units(p);
+  // room for the half: a row the child builds holds BUILD_PICTURES_MAX pictures
+  const most = format === 'bar-graph-build' ? BUILD_PICTURES_MAX : SCALED_UNITS_MAX;
+  return i < us.length && (us[i] as number) < most;
+}
 
 const chartKind = (k: string): ChartSpec['kind'] =>
   k === 'bar' ? 'bar' : k === 'tally' ? 'tally' : k === 'table' ? 'table' : 'picture';
@@ -95,8 +153,8 @@ export const dataChart: GeneratorDef = {
       type: 'string',
       values: QUESTIONS,
       // Templates always set it; the choice lets every format build from defaults.
-      default: { kind: 'choice', values: [...QUESTIONS] },
-      doc: 'how-many (a), total, difference (a − b), most, least (bar-graph-read, number-pad); more, fewer (compare)',
+      default: { kind: 'choice', values: [...DEFAULT_QUESTIONS] },
+      doc: 'how-many (a), total, difference (a − b), most, least (bar-graph-read, number-pad); more, fewer (compare); combined ((a + b) − c, bar-graph-read, three distinct values)',
     },
     kind: {
       type: 'string',
@@ -116,6 +174,17 @@ export const dataChart: GeneratorDef = {
       values: MODES,
       default: { kind: 'const', value: 'tally' },
       doc: 'bar-graph-build: what the child makes (bars, pictures or tally marks)',
+    },
+    scale: {
+      type: 'int',
+      default: { kind: 'const', value: 1 },
+      doc: 'what one picture or one gridline step stands for: 1, 2 or 5 (picture or bar graphs); a, b, c then count pictures or steps',
+    },
+    half: {
+      type: 'string',
+      values: HALVES,
+      default: { kind: 'const', value: 'none' },
+      doc: 'picture graph at scale 2: the category (a, b or c) that ends in a half picture',
     },
   },
   features: {
@@ -140,6 +209,11 @@ export const dataChart: GeneratorDef = {
     'gen.data.chart.pick',
     'gen.data.chart.mark',
     'gen.data.chart.done',
+    'gen.data.chart.count-by',
+    'gen.data.chart.read-scaled',
+    'gen.data.chart.combined',
+    'gen.data.chart.times-key',
+    'gen.data.chart.mark-scaled',
   ],
   sample(spec, rng) {
     const p = sampleAll(spec, rng);
@@ -150,9 +224,25 @@ export const dataChart: GeneratorDef = {
   accepts(p, t) {
     const n = asNum(p.categories, 2);
     if (n < 2 || n > 3) return false;
+    const us = units(p);
+    if (us.some((x) => x < 1 || x > 10)) return false;
+    if (!scaledOk(p, t.format)) return false;
     const vs = values(p);
-    if (vs.some((x) => x < 1 || x > 10)) return false;
     const q = asStr(p.question);
+    if (q === 'combined') {
+      const [a, b, c] = vs as [number, number, number];
+      return t.format === 'bar-graph-read' && n === 3 && new Set(vs).size === 3 && a + b > c;
+    }
+    if (asNum(p.scale, 1) !== 1) {
+      // a scaled count asks how many or how many more (DAT.06, DAT.07); totals stay scale 1
+      if (t.format === 'bar-graph-read' && q === 'difference')
+        return (vs[0] as number) > (vs[1] as number);
+      if (t.format === 'bar-graph-read') return q === 'how-many';
+      if (t.format === 'number-pad')
+        return q === 'difference' && (vs[0] as number) > (vs[1] as number);
+      if (t.format === 'bar-graph-build') return us.reduce((x, y) => x + y, 0) <= 20;
+      return false;
+    }
     switch (t.format) {
       case 'bar-graph-read':
         if (q === 'total') return sum(vs) <= 20;
@@ -187,17 +277,24 @@ export const dataChart: GeneratorDef = {
     }));
     const shown = rng.fork('layout').shuffle(cats);
     const kind = chartKind(asStr(params.kind, 'bar'));
-    const axisMax = Math.max(5, ...vs);
+    const scale = asNum(params.scale, 1) as ChartSpec['scale'];
+    const axisMax = scale * Math.max(5, ...vs.map((v) => Math.ceil(v / scale)));
     const chart = (categories: Category[]): ChartSpec => ({
       kind,
       orientation: kind === 'bar' ? 'vertical' : 'horizontal',
       categories,
-      scale: 1,
+      scale,
       axisMax,
     });
+    const catC = kinds[2] as string | undefined;
+    const us = units(params);
     const vars = pickVars(t, {
       catA,
       catB,
+      ...(catC ? { catC } : {}),
+      scale,
+      unitsA: us[0] as number,
+      unitsB: us[1] as number,
       many: 2,
       ask: q === 'least' ? 'fewest' : q === 'fewer' ? 'fewer' : q === 'more' ? 'more' : 'most',
     });
@@ -206,7 +303,11 @@ export const dataChart: GeneratorDef = {
         ? sum(vs)
         : q === 'difference'
           ? (vs[0] as number) - (vs[1] as number)
-          : (vs[0] as number);
+          : q === 'combined'
+            ? (vs[0] as number) + (vs[1] as number) - (vs[2] as number)
+            : (vs[0] as number);
+    // how far past five the answer goes, counted in what the chart draws (pictures or steps)
+    const over5 = Math.max(0, numberAnswer / scale - 5) / 5;
     const math: Record<string, number> = { 'categories.over2': n - 2 };
     let p: PartialOutput;
     switch (t.format) {
@@ -219,7 +320,7 @@ export const dataChart: GeneratorDef = {
         } else {
           math['q.total'] = q === 'total' ? 1 : 0;
           math['q.difference'] = q === 'difference' ? 1 : 0;
-          math['count.over5'] = Math.max(0, numberAnswer - 5) / 5;
+          math['count.over5'] = over5;
           answer = { kind: 'number', value: numberAnswer };
         }
         p = {
@@ -230,13 +331,20 @@ export const dataChart: GeneratorDef = {
             format: 'bar-graph-read',
             chart: chart(shown),
             question: {
-              type: q as 'how-many' | 'total' | 'difference' | 'most' | 'least',
+              type: (q === 'combined' ? 'difference' : q) as
+                | 'how-many'
+                | 'total'
+                | 'difference'
+                | 'most'
+                | 'least',
               categories:
                 q === 'how-many'
                   ? [catA]
                   : q === 'difference'
                     ? [catA, catB]
-                    : shown.map((c) => c.id),
+                    : q === 'combined'
+                      ? [catA, catB, catC as string]
+                      : shown.map((c) => c.id),
             },
           },
           answer,
@@ -246,19 +354,23 @@ export const dataChart: GeneratorDef = {
       case 'number-pad': {
         math['q.total'] = q === 'total' ? 1 : 0;
         math['q.difference'] = q === 'difference' ? 1 : 0;
-        math['count.over5'] = Math.max(0, numberAnswer - 5) / 5;
+        math['count.over5'] = over5;
         p = {
           params,
           vars,
           math,
           widget: {
             format: 'number-pad',
-            stimulus: {
-              kind: 'scene',
-              context: CHART_SCENE,
-              sprites: shown.map((c) => ({ sprite: c.id, count: c.value })),
-            },
-            blanks: [{ id: 'n', maxDigits: 2 }],
+            // a scaled graph is told in the prompt (the key and each row's pictures), not drawn
+            stimulus:
+              scale === 1
+                ? {
+                    kind: 'scene',
+                    context: CHART_SCENE,
+                    sprites: shown.map((c) => ({ sprite: c.id, count: c.value })),
+                  }
+                : { kind: 'none' },
+            blanks: [{ id: 'n', maxDigits: scale === 1 ? 2 : 3 }],
             unit: null,
           },
           answer: { kind: 'number', value: numberAnswer },
@@ -340,20 +452,36 @@ export const dataChart: GeneratorDef = {
           ];
         }
         const value = a.kind === 'number' ? a.value : 0;
+        const scale = w.chart.scale;
         const steps: LessonStep[] = ids.map((id) =>
-          say('gen.data.chart.count', cat(id), { op, args: { id } }),
+          scale === 1
+            ? say('gen.data.chart.count', cat(id), { op, args: { id } })
+            : say(
+                w.chart.kind === 'bar' ? 'gen.data.chart.read-scaled' : 'gen.data.chart.count-by',
+                cat(id),
+                { op, args: { id } },
+              ),
         );
         const last =
           w.question.type === 'total'
             ? 'gen.data.chart.all'
-            : w.question.type === 'difference'
-              ? 'gen.data.chart.more'
-              : 'gen.data.chart.is';
+            : w.question.type === 'difference' && ids.length === 3
+              ? 'gen.data.chart.combined'
+              : w.question.type === 'difference'
+                ? 'gen.data.chart.more'
+                : 'gen.data.chart.is';
         steps.push(say(last, { n: value }, { op: 'answer', args: { value } }));
         return steps;
       }
       case 'number-pad': {
         const value = a.kind === 'number' ? a.value : 0;
+        if (w.stimulus.kind === 'none') {
+          // a scaled graph told in words: each row's pictures times the key, then compare
+          return [
+            say('gen.data.chart.times-key', {}),
+            say('gen.data.chart.more', { n: value }, { op: 'type', args: { blank: 'n', value } }),
+          ];
+        }
         return [
           say('gen.data.chart.find', {}, { op: 'show-stimulus' }),
           say('gen.data.chart.is', { n: value }, { op: 'type', args: { blank: 'n', value } }),
@@ -372,11 +500,15 @@ export const dataChart: GeneratorDef = {
         const steps: LessonStep[] = w.chart.categories.map((c, i) => {
           const count = w.data.values[i] as number;
           return say(
-            'gen.data.chart.mark',
+            w.chart.scale === 1 ? 'gen.data.chart.mark' : 'gen.data.chart.mark-scaled',
             cat(c.id),
             op === 'raise-bar'
               ? { op, args: { id: c.id, to: count } }
-              : { op, args: { id: c.id, count } },
+              : // add-picture counts symbols, each worth the scale (a half is 0.5)
+                {
+                  op,
+                  args: { id: c.id, count: op === 'add-picture' ? count / w.chart.scale : count },
+                },
           );
         });
         steps.push(say('gen.data.chart.done', {}));

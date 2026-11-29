@@ -104,8 +104,8 @@
  * side, and the cut edge is a thick dashed ink line, so a half reads as half a tile, even in
  * greyscale and whatever the sprite's shape.
  */
+/* Half a picture: the left half of the same tile, cut clean (its felt edge, no ink). */
 .ni-chart__symbol[data-part] {
-  border-right: 4px dashed var(--color-ink);
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -124,9 +124,6 @@
 .ni-chart__symbol[data-bare="true"] > .ni-chart__symbolart {
   margin: 0;
   padding: 0;
-}
-.ni-chart__symbol[data-bare="true"][data-part] {
-  border-right: 4px dashed var(--color-ink);
 }
 .ni-chart__symbol[data-counted="true"]::after {
   content: "";

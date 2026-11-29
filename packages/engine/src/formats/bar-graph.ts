@@ -37,7 +37,10 @@ export const GRAPH_LINE_POSITIONS_MAX = 13;
 export const GRAPH_LINE_STACK_MAX = 6;
 /** Positions on a line plot the child builds: each is a drop lane of the kindergarten size. */
 export const BUILD_LINE_POSITIONS_MAX = 4;
-/** Blocks in one bar the child builds (the axis top): one tap or drag adds one. */
+/**
+ * Blocks in one bar the child builds (the axis top ÷ scale): one tap or drag adds one block, one
+ * step of the scale (K02 s6c: a bar at scale 5 rises by 5 a tap).
+ */
 export const BUILD_BAR_MAX = 10;
 /** Pictures in one row the child builds (the axis top ÷ scale). */
 export const BUILD_PICTURES_MAX = 6;
@@ -119,7 +122,7 @@ export function graphIssues(chart: ChartSpec, purpose: 'read' | 'build', add: Ad
   if ((chart.kind === 'tally' || chart.kind === 'table') && chart.axisMax > GRAPH_TALLY_MAX) {
     add(['axisMax'], `a ${chart.kind} counts to at most ${GRAPH_TALLY_MAX}`);
   }
-  if (chart.kind === 'bar' && purpose === 'build' && chart.axisMax > BUILD_BAR_MAX) {
+  if (chart.kind === 'bar' && purpose === 'build' && chart.axisMax > BUILD_BAR_MAX * chart.scale) {
     add(['axisMax'], `a bar the child builds has at most ${BUILD_BAR_MAX} blocks`);
   }
   const steps = Math.round(axisTop(chart) / chart.scale);

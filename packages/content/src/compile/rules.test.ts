@@ -158,6 +158,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'DAT.03',
       'DAT.04',
       'DAT.05',
+      'DAT.06',
+      'DAT.07',
       'DAT.09',
       'DAT.10',
       'FRA.01',
@@ -230,6 +232,9 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MEA.14',
       'MEA.15',
       'MEA.16',
+      'MEA.17',
+      'MEA.18',
+      'MEA.19',
       'MEA.20',
       'MEA.22',
       'MON.01',
@@ -351,6 +356,10 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.function-backwards',
       'MC.function-column-pattern',
       'MC.function-first-pair-double',
+      'MC.gauge-count-ticks',
+      'MC.gauge-nearest-label',
+      'MC.graph-half-as-whole',
+      'MC.graph-scale-ignored',
       'MC.grow-as-repeat',
       'MC.hour-hand-next',
       'MC.hour-minute-swap',
@@ -2031,10 +2040,12 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // MC.fraction-equiv-one-side, MC.fraction-bigger-numbers and MC.fraction-half-by-top. Area
       // and perimeter (K02 slice 6a) added 7 skills, 21 templates and MC.area-perimeter-swap. Time
       // to the minute, elapsed time and change (K02 slice 6b) added 4 skills, 13 templates,
-      // MC.elapsed-hundred and MC.change-is-price.
-      skills: 234,
-      templates: 847,
-      misconceptions: 76,
+      // MC.elapsed-hundred and MC.change-is-price. Scaled graphs, mass and volume (K02 slice 6c)
+      // added 5 skills, 16 templates, MC.graph-half-as-whole, MC.graph-scale-ignored,
+      // MC.gauge-nearest-label and MC.gauge-count-ticks.
+      skills: 239,
+      templates: 863,
+      misconceptions: 80,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([
@@ -2115,6 +2126,7 @@ describe('graph.json (03 §9.1)', () => {
       ['CNT.06', 'CNT.05', 0.5],
       ['CNT.10', 'CNT.09', 1],
       ['DAT.05', 'DAT.02', 0.6],
+      ['DAT.07', 'DAT.06', 1],
       ['FRA.10', 'FRA.04', 1],
       ['FRA.10', 'FRA.09', 0.5],
       ['FRA.13', 'FRA.08', 0.5],

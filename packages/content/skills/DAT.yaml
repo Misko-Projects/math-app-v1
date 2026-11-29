@@ -51,6 +51,27 @@ skills:
     encompasses: { DAT.02: 0.6 }
     representations: [bar-graph, symbols]
 
+  # K02 slice 6c (#17): scaled picture and bar graphs (grade 3). DAT.07's two-step is (a + b) − c
+  # on a bar graph; its second constructed tier is number-pad, the graph told in words.
+  - id: DAT.06
+    name: Scaled picture and bar graphs (each picture = 2 or 5)
+    kind: concept
+    grade: 3
+    standards: { ccss: [3.MD.B.3] }
+    prerequisites: [DAT.05, MUL.13]
+    gateway: false
+    representations: [picture-graph, bar-graph]
+
+  - id: DAT.07
+    name: How many more or fewer? Two-step questions about scaled graphs
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.MD.B.3] }
+    prerequisites: [DAT.06, MDA.19]
+    gateway: false
+    encompasses: { DAT.06: 1.0 }
+    representations: [picture-graph, bar-graph, symbols]
+
   - id: DAT.09
     name: Tally marks and simple tables
     kind: procedure

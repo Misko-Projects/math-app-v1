@@ -62,6 +62,7 @@ export {
   describeCoins,
   pictureQuarterPx,
 } from './CoinsView';
+export { type ChartPhrase, scaledCount, scaleKey } from './chartCount';
 export { type ChartGeometry, chartGeometry, formatLength, type SlotGeometry } from './chartLayout';
 export { useCommitBarrier } from './commit';
 export {

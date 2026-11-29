@@ -175,13 +175,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     reason: 'the empty / open dashed state: "something goes here" (or a dashed half / start line)',
   },
   {
-    file: 'packages/ui/src/widgets/bar-graph-build/bar-graph-build.css',
-    where: '.ni-bgb__stamp[data-half="true"]',
-    category: 'maths',
-    hits: 1,
-    reason: 'the empty / open dashed state: "something goes here" (or a dashed half / start line)',
-  },
-  {
     file: 'packages/ui/src/widgets/base-ten-trade/base-ten-trade.css',
     where: '.ni-btt__box[data-empty="true"]',
     category: 'maths',
@@ -366,20 +359,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   {
     file: 'packages/ui/src/widgets/kit/chart.css',
-    where: '.ni-chart__symbol[data-bare="true"][data-part]',
-    category: 'maths',
-    hits: 1,
-    reason: 'ticks, axes, clock faces and hands: read as numbers',
-  },
-  {
-    file: 'packages/ui/src/widgets/kit/chart.css',
-    where: '.ni-chart__symbol[data-part]',
-    category: 'maths',
-    hits: 1,
-    reason: 'ticks, axes, clock faces and hands: read as numbers',
-  },
-  {
-    file: 'packages/ui/src/widgets/kit/chart.css',
     where: '.ni-chart__tick',
     category: 'maths',
     hits: 1,
@@ -426,13 +405,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     category: 'maths',
     hits: 1,
     reason: 'cut lines and parts of a fraction, the grid of parts and its arrows',
-  },
-  {
-    file: 'packages/ui/src/widgets/kit/gauge.css',
-    where: '.ni-gauge__glass',
-    category: 'maths',
-    hits: 1,
-    reason: 'rulers, lengths, gauges, wires and leader lines: measured or counted',
   },
   {
     file: 'packages/ui/src/widgets/kit/gauge.css',

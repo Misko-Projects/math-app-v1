@@ -41,6 +41,7 @@ import {
 } from './rules/fractionLine';
 import { fractionCompareTops, fractionPartToPart, fractionSwapped } from './rules/fractionNames';
 import { fractionUnequalParts } from './rules/fractionUnequalParts';
+import { gaugeCountTicks, gaugeNearestLabel } from './rules/gaugeReading';
 import { hourHandNext } from './rules/hourHandNext';
 import { hourMinuteSwap } from './rules/hourMinuteSwap';
 import {
@@ -75,6 +76,7 @@ import { placeSwap } from './rules/placeSwap';
 import { recountFromOne } from './rules/recountFromOne';
 import { roundDownAlways, roundWrongPlace } from './rules/rounding';
 import { rulerCountTicks, rulerReadEnd } from './rules/rulerReading';
+import { graphHalfAsWhole, graphScaleIgnored } from './rules/scaledGraph';
 import { startUnknownReversed } from './rules/startUnknownReversed';
 import { symbolReversed } from './rules/symbolReversed';
 import { teenReversal } from './rules/teenReversal';
@@ -98,6 +100,10 @@ const RULES: Record<string, MisconceptionRule> = {
   rulerReadEnd: rulerReadEnd,
   linePlotPositionAsCount: linePlotPositionAsCount,
   linePlotWrongStack: linePlotWrongStack,
+  graphScaleIgnored: graphScaleIgnored, // K02 slice 6c (DAT.06, DAT.07)
+  graphHalfAsWhole: graphHalfAsWhole, // K02 slice 6c (DAT.06, DAT.07)
+  gaugeNearestLabel: gaugeNearestLabel, // K02 slice 6c (MEA.17, MEA.18)
+  gaugeCountTicks: gaugeCountTicks, // K02 slice 6c (MEA.17)
   recountFromOne: recountFromOne,
   decadeTransition: decadeTransition,
   teenReversal: teenReversal,

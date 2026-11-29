@@ -183,3 +183,31 @@ tp.MEA.14.t4.prompt:
 ls.MEA.05.outro:
   text: "Area is the number of squares that cover a shape, with no gaps and no overlaps!"
   level: "3"
+# K02 slice 6c (#17): mass and liquid volume (MEA.17, MEA.18, MEA.19).
+sk.MEA.17.intro:
+  text: "We weigh things in grams and kilograms. A scale shows how heavy a thing is."
+  level: "3"
+sk.MEA.18.intro:
+  text: "We measure water in liters. A measuring jug shows how much it holds."
+  level: "3"
+sk.MEA.19.intro:
+  text: "Let's solve stories about how heavy things are and how much water they hold."
+  level: "3"
+tp.MEA.17.t1.prompt:
+  text: "How many kilograms does the scale show?"
+  level: "3"
+tp.MEA.17.t2.prompt:
+  text: "How many grams does the scale show?"
+  level: "3"
+tp.MEA.17.t3.prompt:
+  text: "Sort them. Which ones do we weigh in grams, and which in kilograms?"
+  level: "3"
+tp.MEA.18.t1.prompt:
+  text: "How many liters of water are in the jug?"
+  level: "3"
+tp.MEA.18.t2.prompt:
+  text: "Sort them. Which ones hold less than a liter, and which hold more?"
+  level: "3"
+tp.MEA.19.t3.prompt:
+  text: "A sack weighs {a} {unit|unit:a}. {who|name} takes out {b} {unit|unit:b}. How many {unit|unit:many} does it weigh now?"
+  level: "3"

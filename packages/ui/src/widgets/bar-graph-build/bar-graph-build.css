@@ -186,11 +186,12 @@
   height: 100%;
   pointer-events: none;
 }
+/* The picture sits inside its tile (K02 s6c evidence: it hung below an empty tile). */
 .ni-bgb__stamp {
-  position: relative;
+  position: absolute;
+  inset: 8px;
   display: block;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
   pointer-events: none;
 }
 .ni-bgb__stampart {
@@ -198,12 +199,9 @@
   width: 100%;
   height: 100%;
 }
-/* Half a picture: its left half, the cut edge dashed (as the chart draws it). */
+/* Half a picture: exactly the left half of the same picture, cut clean (as the chart draws it). */
 .ni-bgb__stamp[data-half="true"] {
-  width: 50%;
-  overflow: hidden;
-  border-right: 3px dashed var(--color-ink-soft);
-  justify-self: start;
+  right: 50%;
 }
 .ni-bgb__stamp[data-half="true"] .ni-bgb__stampart {
   width: 200%;

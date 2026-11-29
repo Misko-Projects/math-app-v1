@@ -1,5 +1,5 @@
 # Pattern and data misconceptions (03 §7.2). K01 (#11) adds MC.pattern-restart for the repeating
-# patterns; K02 adds MC.graph-scale-ignored with the scaled graphs (DAT.06, DAT.07).
+# patterns; K02 slice 6c adds MC.graph-scale-ignored and MC.graph-half-as-whole (DAT.06, DAT.07).
 area: patterns-data
 misconceptions:
   - id: MC.pattern-restart
@@ -144,6 +144,94 @@ misconceptions:
             at: 2,
           }
         response: { kind: number, value: 3 }
+        match: false
+
+  # K02 slice 6c (#17): scaled graphs. Examples build on DAT.06.t1 (a picture graph at scale 2):
+  # 3 and a half pictures of 2 is 7; counted as pictures, 4; the half taken as whole, 8.
+  - id: MC.graph-scale-ignored
+    name: Counts pictures, not what they stand for
+    detect: { kind: answer, rule: graphScaleIgnored }
+    appliesTo: { generators: [data.chart] }
+    skills: [DAT.06, DAT.07]
+    remediation: [DAT.06]
+    feedback: fb.mc.graph-scale-ignored
+    priority: 50
+    parentTip: >-
+      Make a key that says one cup stands for two spoons. Put out three cups and ask how many
+      spoons: count by twos as you touch each cup.
+    examples:
+      - params:
+          {
+            kind: picture,
+            scale: 2,
+            half: a,
+            question: how-many,
+            categories: 3,
+            a: 3,
+            b: 5,
+            c: 2,
+            data: objects,
+            mode: tally,
+          }
+        response: { kind: number, value: 4 }
+        match: true
+      - params:
+          {
+            kind: picture,
+            scale: 2,
+            half: a,
+            question: how-many,
+            categories: 3,
+            a: 3,
+            b: 5,
+            c: 2,
+            data: objects,
+            mode: tally,
+          }
+        response: { kind: number, value: 7 }
+        match: false
+
+  - id: MC.graph-half-as-whole
+    name: Reads half a picture as a whole one
+    detect: { kind: answer, rule: graphHalfAsWhole }
+    appliesTo: { generators: [data.chart] }
+    skills: [DAT.06]
+    remediation: [DAT.06]
+    feedback: fb.mc.graph-half-as-whole
+    priority: 50
+    parentTip: >-
+      Cut a paper picture in half and say it stands for half of what a whole one does. If a
+      whole stands for two, half stands for one.
+    examples:
+      - params:
+          {
+            kind: picture,
+            scale: 2,
+            half: a,
+            question: how-many,
+            categories: 3,
+            a: 3,
+            b: 5,
+            c: 2,
+            data: objects,
+            mode: tally,
+          }
+        response: { kind: number, value: 8 }
+        match: true
+      - params:
+          {
+            kind: picture,
+            scale: 2,
+            half: a,
+            question: how-many,
+            categories: 3,
+            a: 3,
+            b: 5,
+            c: 2,
+            data: objects,
+            mode: tally,
+          }
+        response: { kind: number, value: 4 }
         match: false
 
   - id: MC.lineplot-wrong-stack

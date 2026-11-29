@@ -66,3 +66,24 @@ tp.DAT.03.t2.prompt:
   text: "These planks were measured in inches. Put one X above each length."
 tp.DAT.03.t3.prompt:
   text: "How many more planks are {at} inches long than {at2} inches long?"
+# K02 slice 6c (#17): DAT.06 and DAT.07, scaled graphs.
+sk.DAT.06.intro:
+  text: "Sometimes one picture stands for more than one. The key tells you how many."
+sk.DAT.07.intro:
+  text: "Use the key to find each count. Then compare them."
+tp.DAT.06.t1.prompt:
+  text: "Look at the picture graph and its key. How many {catA|noun:many} are there?"
+tp.DAT.06.t2.prompt:
+  text: "Look at the bar graph. How many {catA|noun:many} are there?"
+tp.DAT.06.t3.prompt:
+  text: "Make a picture graph to match the table. Each picture is {scale}."
+tp.DAT.06.t4.prompt:
+  text: "Make a bar graph to match the table. The lines go up by {scale}."
+tp.DAT.07.t1.prompt:
+  text: "Look at the picture graph and its key. How many more {catA|noun:many} than {catB|noun:many}?"
+tp.DAT.07.t2.prompt:
+  text: "Look at the bar graph. How many fewer {catB|noun:many} than {catA|noun:many}?"
+tp.DAT.07.t3.prompt:
+  text: "How many more {catA|noun:many} and {catB|noun:many} together than {catC|noun:many}?"
+tp.DAT.07.t4.prompt:
+  text: "Each picture is {scale}. The {catA|noun:many} row has {unitsA} pictures and the {catB|noun:many} row has {unitsB}. How many more {catA|noun:many} than {catB|noun:many}?"

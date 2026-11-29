@@ -1055,3 +1055,144 @@ templates:
     narration:
       prompt: tp.MEA.14.t4.prompt
       hints: [h.compare.same-around, h.area.rows-times]
+
+  # K02 slice 6c (#17): mass and liquid volume. Reads on number-pad from a felt kitchen scale (kg
+  # 0–8 by 1, g 0–80 by 10, a numeral every second mark) and a measuring jug (L 0–8 by 1): the
+  # ranges that keep 32 px numerals and 22 px marks in number-pad's picture at 960 x 600 (larger
+  # dials, three-digit grams and numeral-pick's smaller picture do not). Readings from the first mark
+  # to one below the top (gaugeFor). The unit is printed beside the answer box.
+  - id: MEA.17.t1
+    skillId: MEA.17
+    format: number-pad
+    tier: pictorial
+    representation: scale
+    generator: mea.massvolume
+    params: { instrument: scale, unit: kg, ticksEvery: 1, value: { int: [1, 7] } }
+    difficulty: { base: -0.5 }
+    narration:
+      prompt: tp.MEA.17.t1.prompt
+      hints: [h.gauge.find-needle, h.gauge.count-marks, h.gauge.mark-between]
+
+  - id: MEA.17.t2
+    skillId: MEA.17
+    format: number-pad
+    tier: pictorial
+    representation: scale
+    generator: mea.massvolume
+    params:
+      instrument: scale
+      unit: g
+      ticksEvery: 10
+      value: { choice: [10, 20, 30, 40, 50, 60, 70] }
+    difficulty: { base: -1.2 }
+    narration:
+      prompt: tp.MEA.17.t2.prompt
+      hints: [h.gauge.find-needle, h.gauge.mark-size, h.gauge.mark-between]
+
+  - id: MEA.17.t3
+    skillId: MEA.17
+    format: shape-sort
+    tier: pictorial
+    representation: objects
+    generator: mea.massvolume
+    params: { instrument: scale, unit: kg, cards: { int: [4, 6] }, hits: { int: [1, 4] } }
+    difficulty: { base: -0.2, features: { cards: 0.2 } }
+    narration:
+      prompt: tp.MEA.17.t3.prompt
+      hints: [h.unit-mass.cutoff, h.geo.bins]
+
+  - id: MEA.18.t1
+    skillId: MEA.18
+    format: number-pad
+    tier: pictorial
+    representation: beaker
+    generator: mea.massvolume
+    params: { instrument: beaker, unit: L, ticksEvery: 1, value: { int: [1, 7] } }
+    difficulty: { base: -0.5 }
+    narration:
+      prompt: tp.MEA.18.t1.prompt
+      hints: [h.gauge.find-surface, h.gauge.count-marks, h.gauge.mark-between]
+
+  - id: MEA.18.t2
+    skillId: MEA.18
+    format: shape-sort
+    tier: pictorial
+    representation: objects
+    generator: mea.massvolume
+    params: { instrument: beaker, unit: L, cards: { int: [3, 6] }, hits: { int: [1, 3] } }
+    difficulty: { base: 0.0, features: { cards: 0.2 } }
+    narration:
+      prompt: tp.MEA.18.t2.prompt
+      hints: [h.unit-volume.cutoff, h.geo.bins]
+
+  # MEA.19: one step, one unit (story.addsub's weigh-station sacks in kg, water tanks in L).
+  - id: MEA.19.t1
+    skillId: MEA.19
+    format: story-problem
+    tier: pictorial
+    representation: story
+    generator: story.addsub
+    params:
+      situation:
+        choice:
+          - add-to/result
+          - add-to/change
+          - take-from/result
+          - put-together/total
+          - compare/difference-more
+          - compare/difference-fewer
+        weights: [2, 1, 2, 2, 1, 1]
+      context: { choice: [weigh-station, weigh-station-tanks] }
+      unit: { choice: [kg, L] }
+      a: { int: [11, 89] }
+      b: { int: [11, 89] }
+      picture: bar-model
+      workspace: none
+      maxN: 99
+      maxTold: 99
+    difficulty: { base: -2.7 }
+    narration:
+      { prompt: p.story.listen, hints: [h.measure.same-unit, h.bar.find-missing, h.story.check] }
+
+  - id: MEA.19.t2
+    skillId: MEA.19
+    format: story-problem
+    tier: abstract
+    representation: story
+    generator: story.addsub
+    params:
+      situation:
+        choice:
+          - add-to/result
+          - add-to/change
+          - take-from/result
+          - put-together/total
+          - compare/difference-more
+          - compare/difference-fewer
+        weights: [1, 2, 1, 1, 2, 2]
+      context: { choice: [weigh-station, weigh-station-tanks] }
+      unit: { choice: [kg, L] }
+      a: { int: [11, 89] }
+      b: { int: [11, 89] }
+      workspace: none
+      maxN: 99
+      maxTold: 99
+    difficulty: { base: -2.85 }
+    narration: { prompt: p.story.listen, hints: [h.measure.same-unit, h.story.check] }
+
+  - id: MEA.19.t3
+    skillId: MEA.19
+    format: number-pad
+    tier: abstract
+    representation: story
+    generator: story.addsub
+    params:
+      situation: take-from/result
+      context: weigh-station
+      unit: kg
+      a: { int: [31, 99] }
+      b: { int: [11, 69] }
+      maxN: 99
+      maxTold: 99
+    difficulty: { base: -2.34 }
+    narration: { prompt: tp.MEA.19.t3.prompt, hints: [h.measure.same-unit, h.bar.find-missing] }

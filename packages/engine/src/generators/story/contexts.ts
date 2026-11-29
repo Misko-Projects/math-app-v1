@@ -22,7 +22,7 @@ export interface StoryContext {
   measure?: StoryMeasure;
 }
 
-export type StoryMeasure = 'length' | 'money';
+export type StoryMeasure = 'length' | 'money' | 'mass' | 'volume';
 
 export const STORY_CONTEXTS: Readonly<Record<string, StoryContext>> = {
   'beach-shells': {
@@ -58,6 +58,24 @@ export const STORY_CONTEXTS: Readonly<Record<string, StoryContext>> = {
     families: ['add-to', 'take-from', 'put-together', 'compare'],
     measure: 'money',
   },
+  // K02 slice 6c (MEA.19): one-step mass and liquid volume stories, same unit throughout: sacks
+  // at the weigh station in kilograms (p.story.mass.*), water tanks in liters (p.story.vol.*).
+  'weigh-station': {
+    addItem: 'sack',
+    takeItem: 'sack',
+    item: 'sack',
+    other: 'sack',
+    families: ['add-to', 'take-from', 'put-together', 'compare'],
+    measure: 'mass',
+  },
+  'weigh-station-tanks': {
+    addItem: 'jug',
+    takeItem: 'jug',
+    item: 'jug',
+    other: 'jug',
+    families: ['add-to', 'take-from', 'put-together', 'compare'],
+    measure: 'volume',
+  },
 };
 
 export const STORY_CONTEXT_IDS = Object.keys(STORY_CONTEXTS);
@@ -66,4 +84,19 @@ export const STORY_CONTEXT_IDS = Object.keys(STORY_CONTEXTS);
 export const MEASURE_UNITS: Readonly<Record<StoryMeasure, readonly string[]>> = {
   length: ['in', 'ft', 'cm', 'm'],
   money: ['cent', 'dollar'],
+  mass: ['kg'],
+  volume: ['L'],
 };
+
+/**
+ * The situations a mass or volume story tells (K02 s6c, MEA.19): one step, every line true for
+ * every draw. Length and money stories tell every add-to, take-from, put-together and compare one.
+ */
+export const MASS_VOLUME_SITUATIONS: readonly string[] = [
+  'add-to/result',
+  'add-to/change',
+  'take-from/result',
+  'put-together/total',
+  'compare/difference-more',
+  'compare/difference-fewer',
+];

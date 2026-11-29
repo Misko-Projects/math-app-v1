@@ -1,5 +1,7 @@
-/* Measuring instruments (GaugeView): ink ticks and numerals on paper, the reading in a strong
-   colour and shape (needle, water, column), never colour alone. */
+/* Measuring instruments (GaugeView). Felt & Stitch (K02 slice 6c): the scale's case and the jug are
+   felt pieces with their own same-hue edges, lifted a little; the ticks, numerals, needle and water
+   surface are maths marks, plain and sharp, never lifted. The reading is a strong shape (needle,
+   surface line), never colour alone. */
 
 .ni-gauge {
   position: relative;
@@ -8,6 +10,10 @@
 .ni-gauge__svg {
   display: block;
   overflow: visible;
+}
+/* The felt lift (the clock's): only the case and the jug, so no mark gets a second edge. */
+.ni-gauge__case {
+  filter: drop-shadow(1px 2.5px 2px rgb(74 42 18 / 0.32));
 }
 .ni-gauge__tick {
   stroke: var(--color-ink);
@@ -26,12 +32,20 @@
 .ni-gauge__unit {
   fill: var(--color-ink-soft);
 }
+/* A dial numeral sits over the needle, a jug numeral over the water's surface, on a cream halo (the
+   face's and the jug's colour), so neither is ever covered. */
+.ni-gauge__numeral--halo {
+  paint-order: stroke;
+  stroke: var(--color-cloud);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
 
-/* Kitchen scale */
+/* Kitchen scale: a pebble pan on its stem, a coral felt body, a cream felt face. */
 .ni-gauge__pan {
   fill: var(--color-pebble);
   stroke: var(--color-pebble-deep);
-  stroke-width: 4px;
+  stroke-width: 3px;
   stroke-linejoin: round;
 }
 .ni-gauge__stem {
@@ -40,28 +54,33 @@
 .ni-gauge__body {
   fill: var(--color-coral);
   stroke: var(--color-coral-deep);
-  stroke-width: 4px;
+  stroke-width: 3px;
 }
 .ni-gauge__face {
-  fill: var(--color-paper);
+  fill: var(--color-cloud);
   stroke: var(--color-coral-deep);
-  stroke-width: 4px;
+  stroke-width: 3px;
 }
 .ni-gauge__needle {
   stroke: var(--color-coral-deep);
-  stroke-width: 7px;
+  stroke-width: 6px;
   stroke-linecap: round;
 }
 .ni-gauge__hub {
-  fill: var(--color-ink);
+  fill: var(--color-coral-deep);
 }
 
-/* Beaker */
-.ni-gauge__glass {
-  fill: none;
-  stroke: var(--color-ink-soft);
-  stroke-width: 5px;
+/* Measuring jug: a cream felt body with a pebble handle, the water a blue felt piece. */
+.ni-gauge__jug {
+  fill: var(--color-cloud);
+  stroke: var(--color-pebble-deep);
+  stroke-width: 3px;
   stroke-linejoin: round;
+}
+.ni-gauge__handle {
+  fill: none;
+  stroke: var(--color-pebble-deep);
+  stroke-width: 14px;
   stroke-linecap: round;
 }
 .ni-gauge__water {
@@ -72,7 +91,7 @@
   stroke-width: 4px;
 }
 
-/* Thermometer */
+/* Thermometer (no template draws one yet; not redrawn in felt). */
 .ni-gauge__tube {
   fill: var(--color-paper);
   stroke: var(--color-ink-soft);

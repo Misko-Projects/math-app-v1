@@ -484,3 +484,168 @@ templates:
     narration:
       prompt: tp.DAT.03.t3.prompt
       hints: [h.lineplot.two-stacks, h.lineplot.number-is-length, h.data.take-smaller]
+
+  # ---------- K02 slice 6c (#17): DAT.06 and DAT.07, scaled picture and bar graphs ----------
+  # `scale` is what one picture or one gridline step stands for; a, b, c count pictures or steps
+  # (at most SCALED_UNITS_MAX = 10 a category, the density DAT.04/05 ship at 22 px pictures; 6 in a
+  # row the child builds). A picture graph with a key has two rows (GRAPH_BAR_ROWS_MAX: the key
+  # takes the third). A half picture only at scale 2 (`half` names the row). Bars use scale 2 or 5
+  # (vertical bars count to at most 99), reach at most 8 steps (SCALED_BAR_STEPS_MAX: gridlines
+  # 22 px apart at 960 x 600; 6 on a bar the child builds) and end on a gridline.
+  - id: DAT.06.t1
+    skillId: DAT.06
+    format: bar-graph-read
+    tier: pictorial
+    representation: picture-graph
+    generator: data.chart
+    params:
+      kind: picture
+      scale: 2
+      half: { choice: [none, a, b] }
+      question: how-many
+      categories: 2
+      a: { int: [1, 9] }
+      b: { int: [1, 9] }
+    difficulty: { base: -1.1 }
+    narration:
+      prompt: tp.DAT.06.t1.prompt
+      hints: [h.data.find-row, h.graph.key-each, h.graph.half-picture]
+
+  - id: DAT.06.t2
+    skillId: DAT.06
+    format: bar-graph-read
+    tier: pictorial
+    representation: bar-graph
+    generator: data.chart
+    params:
+      kind: bar
+      scale: { choice: [2, 5] }
+      question: how-many
+      categories: 3
+      a: { int: [1, 8] }
+      b: { int: [1, 8] }
+      c: { int: [1, 8] }
+    difficulty: { base: -0.8 }
+    narration:
+      prompt: tp.DAT.06.t2.prompt
+      hints: [h.data.find-bar, h.graph.lines-step, h.graph.between-lines]
+
+  - id: DAT.06.t3
+    skillId: DAT.06
+    format: bar-graph-build
+    tier: pictorial
+    representation: picture-graph
+    generator: data.chart
+    params:
+      kind: picture
+      scale: 2
+      half: { choice: [none, a, b] }
+      data: table
+      mode: pictures
+      categories: 2
+      a: { int: [1, 6] }
+      b: { int: [1, 6] }
+    difficulty: { base: -1.31 }
+    expectedLatencyMs: 30000
+    narration:
+      prompt: tp.DAT.06.t3.prompt
+      hints: [h.data.table-read, h.graph.key-build, h.graph.half-build]
+
+  - id: DAT.06.t4
+    skillId: DAT.06
+    format: bar-graph-build
+    tier: pictorial
+    representation: bar-graph
+    generator: data.chart
+    params:
+      kind: bar
+      scale: { choice: [2, 5] }
+      data: table
+      mode: bars
+      categories: 3
+      a: { int: [1, 6] }
+      b: { int: [1, 6] }
+      c: { int: [1, 6] }
+    difficulty: { base: -1.61 }
+    expectedLatencyMs: 30000
+    narration:
+      prompt: tp.DAT.06.t4.prompt
+      hints: [h.data.table-read, h.graph.lines-build]
+
+  - id: DAT.07.t1
+    skillId: DAT.07
+    format: bar-graph-read
+    tier: pictorial
+    representation: picture-graph
+    generator: data.chart
+    params:
+      kind: picture
+      scale: { choice: [2, 5] }
+      question: difference
+      categories: 2
+      a: { int: [2, 10] }
+      b: { int: [1, 9] }
+    difficulty: { base: -1.0 }
+    narration:
+      prompt: tp.DAT.07.t1.prompt
+      hints: [h.graph.key-each, h.data.take-smaller]
+
+  - id: DAT.07.t2
+    skillId: DAT.07
+    format: bar-graph-read
+    tier: pictorial
+    representation: bar-graph
+    generator: data.chart
+    params:
+      kind: bar
+      scale: { choice: [2, 5] }
+      question: difference
+      categories: 3
+      a: { int: [2, 8] }
+      b: { int: [1, 7] }
+      c: { int: [1, 8] }
+    difficulty: { base: -1.2 }
+    narration:
+      prompt: tp.DAT.07.t2.prompt
+      hints: [h.graph.lines-step, h.data.take-smaller]
+
+  # The two-step: (a + b) − c, the format's difference with three listed categories (02,
+  # bar-graph-read, K02 s6c); the three counts are distinct and a + b > c.
+  - id: DAT.07.t3
+    skillId: DAT.07
+    format: bar-graph-read
+    tier: pictorial
+    representation: bar-graph
+    generator: data.chart
+    params:
+      kind: bar
+      scale: { choice: [2, 5] }
+      question: combined
+      categories: 3
+      a: { int: [1, 8] }
+      b: { int: [1, 8] }
+      c: { int: [1, 8] }
+    difficulty: { base: -0.88 }
+    expectedLatencyMs: 30000
+    narration:
+      prompt: tp.DAT.07.t3.prompt
+      hints: [h.graph.lines-step, h.graph.together-first, h.data.take-smaller]
+
+  # A scaled graph told in words (number-pad draws no chart, 03 §5.1 rule 3.chart).
+  - id: DAT.07.t4
+    skillId: DAT.07
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: data.chart
+    params:
+      kind: picture
+      scale: { choice: [2, 5] }
+      question: difference
+      categories: 2
+      a: { int: [3, 10] }
+      b: { int: [2, 9] }
+    difficulty: { base: -0.7 }
+    narration:
+      prompt: tp.DAT.07.t4.prompt
+      hints: [h.graph.times-key, h.data.take-smaller]

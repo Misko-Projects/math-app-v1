@@ -323,6 +323,8 @@ export function chartGeometry(chart: ChartSpec, opts: ChartLayoutOptions): Chart
   const top = axisTop(chart);
   const scale = chart.scale;
   const keyH = chart.kind === 'picture' && scale !== 1 ? 52 : 0;
+  /** Between the key and the first row (K02 s6c evidence: the key never touches a row's edge). */
+  const keyGap = keyH ? 12 : 0;
   const numW = digits(top) * DIGIT_PX + 16;
 
   if (chart.orientation === 'horizontal') {
@@ -338,10 +340,10 @@ export function chartGeometry(chart: ChartSpec, opts: ChartLayoutOptions): Chart
       chart.kind === 'table'
         ? Math.max(o.target, Math.min(named ?? 200, o.width - 2 * PAD - tableW - o.gap))
         : (named ?? Math.min(200, Math.max(o.target, 150, Math.round(o.width * 0.24))));
-    const avail = o.height - keyH - axisH - 2 * padY;
+    const avail = o.height - keyH - keyGap - axisH - 2 * padY;
     const rowH = Math.max(o.target, Math.min(104, (avail - (n - 1) * o.gap) / n));
     const rowsH = n * rowH + (n - 1) * o.gap;
-    const y0 = padY + keyH;
+    const y0 = padY + keyH + keyGap;
     const height = Math.max(o.height, y0 + rowsH + axisH + padY);
     const plotX = PAD + labelW + (chart.kind === 'table' ? o.gap : 16);
     const plotR =
@@ -369,7 +371,25 @@ export function chartGeometry(chart: ChartSpec, opts: ChartLayoutOptions): Chart
     let symGap = sgap;
     let perLine = symCols;
     let bare = false;
-    if (chart.kind === 'picture' && sym - SYMBOL_FRAME_PX < COUNTED_PX - 0.5) {
+    // A picture graph with a key (K02 s6c) always draws framed tiles in rows of five: the key's
+    // tile matches the pictures, fives help counting by the key, a half is a half tile, and the
+    // drawing never changes with the room (question and feedback alike).
+    const keyedRows = chart.kind === 'picture' && scale !== 1;
+    if (keyedRows) {
+      // two lines of tiles fill the lane (4 px at its edges and between tiles), so each sprite
+      // keeps the counted bar inside its frame at 960 × 600
+      perLine = Math.min(5, symCols);
+      symGap = 4;
+      const fiveLines = Math.ceil(symCols / perLine);
+      sym = Math.max(
+        MARK_MIN_PX,
+        Math.min(
+          (rowH - 8 - (fiveLines - 1) * symGap) / fiveLines,
+          64,
+          (plot.w - (perLine - 1) * symGap) / perLine,
+        ),
+      );
+    } else if (chart.kind === 'picture' && sym - SYMBOL_FRAME_PX < COUNTED_PX - 0.5) {
       const tight = Math.min(rowH - 14, 64, (plot.w - (symCols - 1) * 3) / symCols);
       const fiveLines = Math.ceil(symCols / 5);
       const fives = Math.min(

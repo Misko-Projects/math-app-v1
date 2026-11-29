@@ -101,3 +101,42 @@ misconceptions:
       - params: { mode: count, shape: rect, w: 5, h: 3 }
         response: { kind: number, value: 14 }
         match: false
+
+  # K02 slice 6c (#17): reading a scale or a jug (mea.massvolume reads, MEA.17 and MEA.18).
+  - id: MC.gauge-nearest-label
+    name: Reads a number next to the needle or the water instead of its mark
+    detect: { kind: answer, rule: gaugeNearestLabel }
+    appliesTo: { generators: [mea.massvolume] }
+    skills: [MEA.17, MEA.18]
+    remediation: [MEA.17]
+    feedback: fb.mc.gauge-nearest-label
+    priority: 50
+    parentTip: >-
+      On a kitchen scale or a measuring cup, point to the numbers on each side of the needle, then
+      count the marks from the lower number up to the needle together.
+    examples:
+      - params: { instrument: scale, unit: kg, ticksEvery: 1, value: 5 }
+        response: { kind: number, value: 4 }
+        match: true
+      - params: { instrument: scale, unit: kg, ticksEvery: 1, value: 5 }
+        response: { kind: number, value: 5 }
+        match: false
+
+  - id: MC.gauge-count-ticks
+    name: Counts the marks as ones when each mark stands for more
+    detect: { kind: answer, rule: gaugeCountTicks }
+    appliesTo: { generators: [mea.massvolume] }
+    skills: [MEA.17]
+    remediation: [MEA.17]
+    feedback: fb.mc.gauge-count-ticks
+    priority: 50
+    parentTip: >-
+      Find two numbers on a kitchen scale and count the marks between them. Ask how much one mark
+      must be worth to get from one number to the next.
+    examples:
+      - params: { instrument: scale, unit: g, ticksEvery: 10, value: 30 }
+        response: { kind: number, value: 3 }
+        match: true
+      - params: { instrument: scale, unit: g, ticksEvery: 10, value: 30 }
+        response: { kind: number, value: 30 }
+        match: false

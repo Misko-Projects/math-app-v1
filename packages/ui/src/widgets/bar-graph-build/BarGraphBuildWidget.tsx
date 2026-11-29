@@ -5,7 +5,7 @@ import {
   formatModel,
   positionId,
 } from '@number-island/engine';
-import type { WidgetAction } from '@number-island/shared';
+import type { NarrationKey, WidgetAction } from '@number-island/shared';
 import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import { hashSeed, seededRandom } from '../../art/core/paint';
 import { useInteractionTrace } from '../../interaction/trace';
@@ -23,6 +23,7 @@ import {
   formatLength,
   ObjectSprite,
   type SlotGeometry,
+  scaledCount,
   useAlive,
   useDemoPause,
   useInviteHand,
@@ -78,7 +79,11 @@ function addOp(config: Config, state: BarGraphBuildState, i: number, count: numb
   const id = slot?.id ?? '';
   switch (config.mode) {
     case 'bars':
-      return { op: 'raise-bar', args: { id, to: (state.values[i] ?? 0) + count } };
+      // one step of the axis a tap: the scale (K02 s6c; 1 on an unscaled graph)
+      return {
+        op: 'raise-bar',
+        args: { id, to: (state.values[i] ?? 0) + count * config.chart.scale },
+      };
     case 'pictures':
       return { op: 'add-picture', args: { id, count } };
     case 'xs':
@@ -272,6 +277,18 @@ export function BarGraphBuildWidget({
   const target = ageMode === 'k' ? 80 : 64;
   const slots = chartSlots(config.chart);
   const halves = config.mode === 'pictures' && config.chart.scale % 2 === 0;
+  /** What one tap adds: a picture or an axis step is worth the scale (K02 s6c). */
+  const markUnit = config.mode === 'pictures' || config.mode === 'bars' ? config.chart.scale : 1;
+  /** A row's count as said and labelled: pictures or lines on a scaled graph, else the number. */
+  const countWords = (value: number): string | null => {
+    const c = scaledCount(config.chart, value);
+    return c ? t(c.key as NarrationKey, c.vars) : null;
+  };
+  const sayCount = (value: number) => {
+    const c = scaledCount(config.chart, value);
+    if (c) say(c.key as NarrationKey, c.vars);
+    else sayNumber(value);
+  };
 
   const apply = (action: WidgetAction) => {
     const next = model.apply(stateRef.current, action);
@@ -292,7 +309,7 @@ export function BarGraphBuildWidget({
     const next = apply(addOp(config, stateRef.current, i, count));
     const after = next.values[i] ?? 0;
     if (after === before) return false;
-    if (speak) sayNumber(after);
+    if (speak) sayCount(after);
     return true;
   };
 
@@ -343,13 +360,13 @@ export function BarGraphBuildWidget({
     const value = stateRef.current.values[i] ?? 0;
     if (!interactive || value <= 0) return false;
     const at = history.findLastIndex((h) => h.i === i);
-    const symbols = value / (config.mode === 'pictures' ? config.chart.scale : 1);
+    const symbols = value / markUnit;
     const count = at >= 0 ? (history[at]?.count ?? 1) : Number.isInteger(symbols) ? 1 : 0.5;
     trace('undo', `slot-${id}`);
     setFull(null);
     setInvite(null);
     const next = apply(addOp(config, stateRef.current, i, -count));
-    if (speakOnTap) sayNumber(next.values[i] ?? 0);
+    if (speakOnTap) sayCount(next.values[i] ?? 0);
     if (at >= 0) setHistory((h) => h.filter((_, k) => k !== at));
     return true;
   };
@@ -410,15 +427,15 @@ export function BarGraphBuildWidget({
         const goal = model.apply(stateRef.current, action).values[i] ?? before;
         if (reduced || goal === before) {
           apply(action);
-          if (goal !== before) sayNumber(goal);
+          if (goal !== before) sayCount(goal);
           return;
         }
-        const unit = config.mode === 'pictures' ? config.chart.scale : 1;
+        const unit = markUnit;
         const dir = goal > before ? 1 : -1;
         let v = before;
         while (v !== goal && alive.current) {
           const step = Math.min(Math.abs(goal - v), unit);
-          const symbols = config.mode === 'pictures' ? step / unit : step;
+          const symbols = config.mode === 'pictures' || config.mode === 'bars' ? step / unit : step;
           addMarks(i, dir * symbols, true);
           const now = stateRef.current.values[i] ?? goal;
           // A step the model refuses ends the playback (never a loop that cannot finish).
@@ -490,7 +507,10 @@ export function BarGraphBuildWidget({
     g.slots.map((s) => {
       const i = s.index;
       const base = place.targetProps(s.id, {
-        label: t('ui.widget.chart.slot', { name: slotName(i), n: formatLength(s.value) }),
+        label: t('ui.widget.chart.slot', {
+          name: slotName(i),
+          n: countWords(s.value) ?? formatLength(s.value),
+        }),
       });
       // With nothing picked up the row is the undo target of its own marks.
       const canUndo = interactive && place.selected === null && s.value > 0;
@@ -528,7 +548,20 @@ export function BarGraphBuildWidget({
       );
     });
 
-  const dataLabel = t('ui.widget.picture');
+  // A table's counts are printed numerals: a screen reader hears each row as "Shells: 7" (K02
+  // s6c review), the counts a sighted child reads off the table. Tallies and objects are counted,
+  // so their picture keeps its plain name.
+  const dataLabel =
+    config.data.kind === 'table'
+      ? `${t('ui.widget.picture')}: ${config.chart.categories
+          .map((_, i) =>
+            t('ui.widget.chart.slot', {
+              name: slotName(i),
+              n: formatLength(config.data.values[i] ?? 0),
+            }),
+          )
+          .join(', ')}`
+      : t('ui.widget.picture');
   const dataChart =
     config.data.kind === 'tally' || config.data.kind === 'table'
       ? {

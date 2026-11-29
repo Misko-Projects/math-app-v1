@@ -9,7 +9,7 @@ import { readContentFiles } from '@number-island/content/node';
 import { describe, expect, it } from 'vitest';
 import { lineSlots, render } from '../src/content/render';
 import { storyLines } from '../src/generators/story/addsub';
-import { STORY_CONTEXTS } from '../src/generators/story/contexts';
+import { MASS_VOLUME_SITUATIONS, STORY_CONTEXTS } from '../src/generators/story/contexts';
 import { STORY_SITUATIONS, story } from '../src/generators/story/model';
 import { compileFixture } from './fixture';
 
@@ -41,6 +41,10 @@ describe('story contexts', () => {
     const { narration } = compileFixture();
     for (const situation of STORY_SITUATIONS) {
       for (const context of Object.keys(STORY_CONTEXTS)) {
+        // a mass or volume story tells only its one-step situations (K02 s6c, MEA.19)
+        const m = STORY_CONTEXTS[context]?.measure;
+        if ((m === 'mass' || m === 'volume') && !MASS_VOLUME_SITUATIONS.includes(situation))
+          continue;
         for (const line of storyLines(story({ situation, a: 9, b: 4, c: 3 }), context)) {
           expect(narration[line.key], line.key).toBeDefined();
           for (const slot of lineSlots(line.key, narration)) {
