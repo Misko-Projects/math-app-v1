@@ -377,3 +377,10 @@
      only cue (Refs #35). */
   padding-block: 0.12em;
 }
+
+/* Grade 3 forms (quads3): a bin's name wraps to at most two lines at 32 px ("only a / rectangle");
+   the head keeps room for both lines in every state (binHeadHeight). */
+.ni-ssort[data-wrap-names="true"] .ni-ssort__label {
+  white-space: normal;
+  overflow-wrap: normal;
+}

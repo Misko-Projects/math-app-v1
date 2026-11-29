@@ -5,7 +5,13 @@ import {
   type ShapeSortState,
   sortCardProps,
 } from '@number-island/engine';
-import type { ShapeCard, SortRule, WidgetAction } from '@number-island/shared';
+import {
+  QUAD_GEOMETRY,
+  quadMarks,
+  type ShapeCard,
+  type SortRule,
+  type WidgetAction,
+} from '@number-island/shared';
 import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
@@ -86,6 +92,14 @@ export function cardSpeech(config: Config, c: Card): CardSpeech {
   if (!isShape(c.card) && c.card.kind === 'number') return { number: c.card.value };
   if (!isShape(c.card) && c.card.kind === 'event') {
     return { key: `ui.sprite.event-${c.card.event}`, spoken: true };
+  }
+  // A grade 3 form (quads3) is named by what its marks show, never by its kind: "Shape 2: 4 sides,
+  // all the same length, no square corners". The position tells two alike cards apart.
+  if (isShape(c.card) && c.card.form) {
+    const m = quadMarks(QUAD_GEOMETRY[c.card.form].points);
+    const corners = m.squareCorners.length === 4 ? 'square' : 'none';
+    const n = config.cards.findIndex((x) => x.id === c.id) + 1;
+    return { key: `ui.ssort.quad.${m.pattern}.${corners}`, vars: { n }, spoken: false };
   }
   const key = cardNameKey(c.card) ?? c.id;
   if (config.namesGiven) return { key, spoken: true };
@@ -204,6 +218,8 @@ export function ShapeSortWidget({
   /** A demo (a worked example the child watches) names the card it moves. */
   const speakName = (c: Card) => {
     if (!isShape(c.card) && c.card.kind === 'number') sayNumber(c.card.value);
+    // A grade 3 form's worked line already says why it goes there; its name is what is asked.
+    else if (isShape(c.card) && c.card.form) return;
     else {
       const key = cardNameKey(c.card);
       if (key) say(key);
@@ -427,6 +443,7 @@ export function ShapeSortWidget({
   // the card), 8+ px clear of the tray's border; only while invited.
   const trayInvited = invite?.id ? binOf(invite.id) === TRAY : false;
   const L = sortLayout(compact);
+  const wrapNames = shapeCards.some((x) => x.form);
   const sizes = sortSizes({
     width: avail?.width ?? 1100,
     height: avail?.height ?? 640,
@@ -436,7 +453,16 @@ export function ShapeSortWidget({
     tray: trayCards.length,
     bins: bins.map((b) => (state.bins[b.id] ?? []).length),
     handRoom: trayInvited ? TRAY_HAND_ROOM : 0,
+    // Grade 3 forms' bins ("only a rectangle"): names wrap to two lines (the head keeps room for
+    // both in every state), and a bin is never narrower than its longest word.
+    ...(wrapNames
+      ? {
+          headLines: 2,
+          binMins: bins.map((b) => Math.max(COMPACT_BIN_MIN_W, binWordWidth(t(b.label)))),
+        }
+      : {}),
   });
+  const head = binHeadHeight(L, wrapNames ? 2 : 1, compact);
   const outer = sizes.full;
   // The smallest card face this layout draws (cardButton's sizes), for the one felt treatment.
   const faceOf = (cardOuter: number) =>
@@ -520,6 +546,7 @@ export function ShapeSortWidget({
       data-mode="sort"
       data-tier={tier}
       data-bins={bins.length}
+      data-wrap-names={wrapNames ? 'true' : undefined}
       data-compact={compact ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       style={{ '--n': config.cards.length, '--bins': bins.length, ...handStyle } as CSSProperties}
@@ -563,8 +590,8 @@ export function ShapeSortWidget({
               {
                 flex: `0 0 ${sizes.binWidths[bi]}px`,
                 // An empty bin keeps a row of room: its header, padding, one card, its lip.
-                minHeight: L.head + L.cardsPad + outer + L.binBottom,
-                '--bin-head': `${L.head}px`,
+                minHeight: head + L.cardsPad + outer + L.binBottom,
+                '--bin-head': `${head}px`,
               } as CSSProperties
             }
           >
@@ -659,14 +686,25 @@ export interface SortArea {
   tray: number;
   bins: readonly number[];
   handRoom?: number;
+  /**
+   * The narrowest each bin may be drawn (px). Absent: COMPACT_BIN_MIN_W for every bin (the shipped
+   * sorts). Set for grade 3 forms: each bin keeps room for the longest word of its name.
+   */
+  binMins?: readonly number[];
+  /** Lines a bin's name may take (grade 3 forms: 2; the head keeps room for them). Default 1. */
+  headLines?: number;
 }
+
+/** A bin head's height (px) for names of `lines` lines at 32 px (compact line height 1, else 1.1). */
+export const binHeadHeight = (L: { head: number }, lines: number, compact: boolean): number =>
+  L.head + Math.max(0, lines - 1) * (compact ? 32 : 35);
 
 export function sortCardSize(area: SortArea): number {
   // The widget is never wider than its own cap, however wide the area (review round 2).
   const a = { ...area, width: Math.min(area.width, SORT_MAX_WIDTH) };
   const gap = 12;
   const L = sortLayout(a.compact);
-  const css = { ...L, label: L.head };
+  const css = { ...L, label: binHeadHeight(L, a.headLines ?? 1, a.compact) };
   const trayBottom = L.cardsPad + (a.handRoom ?? 0);
   const binBottom = L.binBottom;
   const checkW = a.kMode ? 120 : 210;
@@ -746,6 +784,9 @@ export function pickLayout(a: {
  * The room a bin's header needs for its picture and its name (32 px bold: at most about 20 px a
  * letter), with the header's padding.
  */
+/** A bin name's longest word at 32 px (bold, about 20 px a letter) and its 8 px sides. */
+export const binWordWidth = (label: string) =>
+  20 * Math.max(...label.split(/\s+/).map((w) => w.length)) + 16;
 export const binHeadWidth = (label: string) => BIN_ICON_PX + 8 + 20 * label.length + 16;
 
 /** A small card's frame: its 3 px border and 3 px padding on each side. */
@@ -778,20 +819,25 @@ export function sortSizes(area: SortArea): {
   const trayW = a.width - L.padX - L.topGap - checkW;
   const binsW = a.width - L.padX - Math.max(0, a.bins.length - 1) * L.binsGap;
   const cards = a.bins.reduce((s, n) => s + n, 0);
-  const spare = Math.max(0, binsW - a.bins.length * COMPACT_BIN_MIN_W);
-  const binWidths = a.bins.map((n) =>
-    Math.floor(COMPACT_BIN_MIN_W + (cards > 0 ? (spare * n) / cards : spare / a.bins.length)),
+  const mins = a.bins.map((_, i) => a.binMins?.[i] ?? COMPACT_BIN_MIN_W);
+  const spare = Math.max(0, binsW - mins.reduce((s, m) => s + m, 0));
+  const binWidths = a.bins.map((n, i) =>
+    Math.floor((mins[i] as number) + (cards > 0 ? (spare * n) / cards : spare / a.bins.length)),
   );
+  // Grade 3 forms (binMins set) also count the bin's 4 px border on each side, and a bin that
+  // cannot hold its cards at full size draws them smaller in one unwrapped row (PR fit: five
+  // cards piled in "both" wrapped a second row out of the area). Shipped sorts are unchanged.
+  const edge = a.binMins ? 8 : 0;
   /** The largest card of which `n` fit one row `w` wide, `gap` apart. */
   const oneRow = (w: number, n: number, gap: number) =>
-    n === 0 ? full : Math.floor((w - 2 * L.cardsPad + gap) / n) - gap;
+    n === 0 ? full : Math.floor((w - 2 * L.cardsPad - edge + gap) / n) - gap;
   const fit = (size: number) => Math.max(SMALL_CARD_MIN, Math.min(full, size));
   const tray = fit(oneRow(trayW, a.tray, 12));
   const binFull = Math.min(...a.bins.map((n, i) => oneRow(binWidths[i] as number, n, 12)), full);
-  const bin =
-    binFull >= full
-      ? full
-      : fit(Math.min(...a.bins.map((n, i) => oneRow(binWidths[i] as number, n, SMALL_BIN_GAP))));
+  const small = fit(
+    Math.min(...a.bins.map((n, i) => oneRow(binWidths[i] as number, n, SMALL_BIN_GAP))),
+  );
+  const bin = binFull >= full ? full : a.binMins ? Math.min(small, full - 4) : small;
   return { full, tray, bin, binWidths };
 }
 
