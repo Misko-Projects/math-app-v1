@@ -176,3 +176,34 @@ skills:
     prerequisites: [MEA.12]
     gateway: false
     representations: [area-model, story]
+
+  # K02 slice 6c (#17): mass and liquid volume (grade 3). As built: the reads are a felt kitchen
+  # scale and a measuring jug (no number-line template), and a unit sort on shape-sort (objects)
+  # gives each read its second constructed format (V27). MEA.19 tells one-step add and subtract
+  # stories in one unit (kg sacks, L tanks): no multiply or divide story (no generator yet).
+  - id: MEA.17
+    name: Mass in grams and kilograms; read a scale
+    kind: procedure
+    grade: 3
+    standards: { ccss: [3.MD.A.2] }
+    prerequisites: [CMP.11, MEA.16]
+    gateway: false
+    representations: [scale, objects]
+
+  - id: MEA.18
+    name: Liquid volume in liters; read a jug
+    kind: procedure
+    grade: 3
+    standards: { ccss: [3.MD.A.2] }
+    prerequisites: [CMP.11, MEA.15]
+    gateway: false
+    representations: [beaker, objects]
+
+  - id: MEA.19
+    name: Mass and liquid volume story problems
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.MD.A.2] }
+    prerequisites: [MEA.17, MEA.18, MUL.10]
+    gateway: false
+    representations: [story]

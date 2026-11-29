@@ -326,6 +326,98 @@ p.story.money.q.big:
 p.story.money.q.small:
   text: "How many {unit|unit:many} does the apple cost?"
   level: "2"
+# K02 slice 6c (#17): MEA.19 one-step mass stories (sacks, kilograms) and liquid volume stories
+# (water tanks, liters), the same unit throughout. {n} is the amount told.
+p.story.mass.has:
+  text: "{who|name} has a sack that weighs {n} {unit|unit:n}."
+  level: "3"
+p.story.mass.add:
+  text: "{who|name} puts in {n} {unit|unit:n} more."
+  level: "3"
+p.story.mass.add-some:
+  text: "{who|name} puts in some more."
+  level: "3"
+p.story.mass.now:
+  text: "Now the sack weighs {n} {unit|unit:n}."
+  level: "3"
+p.story.mass.take:
+  text: "{who|name} takes out {n} {unit|unit:n}."
+  level: "3"
+p.story.mass.first:
+  text: "One sack weighs {n} {unit|unit:n}."
+  level: "3"
+p.story.mass.second:
+  text: "Another sack weighs {n} {unit|unit:n}."
+  level: "3"
+p.story.mass.big:
+  text: "The big sack weighs {n} {unit|unit:n}."
+  level: "3"
+p.story.mass.small:
+  text: "The small sack weighs {n} {unit|unit:n}."
+  level: "3"
+p.story.mass.q.now:
+  text: "How many {unit|unit:many} does the sack weigh now?"
+  level: "3"
+p.story.mass.q.add:
+  text: "How many {unit|unit:many} did {who|name} put in?"
+  level: "3"
+p.story.mass.q.left:
+  text: "How many {unit|unit:many} does the sack weigh now?"
+  level: "3"
+p.story.mass.q.all:
+  text: "How many {unit|unit:many} do the two sacks weigh together?"
+  level: "3"
+p.story.mass.q.more:
+  text: "How many {unit|unit:many} heavier is the big sack?"
+  level: "3"
+p.story.mass.q.fewer:
+  text: "How many {unit|unit:many} lighter is the small sack?"
+  level: "3"
+p.story.vol.has:
+  text: "{who|name} has a tank with {n} {unit|unit:n} of water."
+  level: "3"
+p.story.vol.add:
+  text: "{who|name} pours in {n} {unit|unit:n} more."
+  level: "3"
+p.story.vol.add-some:
+  text: "{who|name} pours in some more water."
+  level: "3"
+p.story.vol.now:
+  text: "Now the tank holds {n} {unit|unit:n}."
+  level: "3"
+p.story.vol.take:
+  text: "{who|name} uses {n} {unit|unit:n} of the water."
+  level: "3"
+p.story.vol.first:
+  text: "One tank holds {n} {unit|unit:n}."
+  level: "3"
+p.story.vol.second:
+  text: "Another tank holds {n} {unit|unit:n}."
+  level: "3"
+p.story.vol.big:
+  text: "The big tank holds {n} {unit|unit:n}."
+  level: "3"
+p.story.vol.small:
+  text: "The small tank holds {n} {unit|unit:n}."
+  level: "3"
+p.story.vol.q.now:
+  text: "How many {unit|unit:many} does the tank hold now?"
+  level: "3"
+p.story.vol.q.add:
+  text: "How many {unit|unit:many} did {who|name} pour in?"
+  level: "3"
+p.story.vol.q.left:
+  text: "How many {unit|unit:many} does the tank hold now?"
+  level: "3"
+p.story.vol.q.all:
+  text: "How many {unit|unit:many} do the two tanks hold together?"
+  level: "3"
+p.story.vol.q.more:
+  text: "How many more {unit|unit:many} does the big tank hold?"
+  level: "3"
+p.story.vol.q.fewer:
+  text: "How many fewer {unit|unit:many} does the small tank hold?"
+  level: "3"
 # Equation options (ADD.23 numeral-pick) and the equation a number pad story finishes.
 p.story.eq-plus:
   text: "{x} + {y} = {z}"
@@ -1503,6 +1595,22 @@ gen.mea.massvolume.sort-heavier:
   text: "This one is heavy."
 gen.mea.massvolume.sort-lighter:
   text: "This one is light."
+# K02 slice 6c (#17): the unit sorts (MEA.17 grams or kilograms, MEA.18 less or more than a liter).
+gen.mea.massvolume.sort-units:
+  text: "Look at each one. Think how big it is."
+  level: "3"
+gen.mea.massvolume.sort-grams:
+  text: "This one is light. We weigh it in grams."
+  level: "3"
+gen.mea.massvolume.sort-kilograms:
+  text: "This one is heavy. We weigh it in kilograms."
+  level: "3"
+gen.mea.massvolume.sort-less-liter:
+  text: "This one is small. It holds less than a liter."
+  level: "3"
+gen.mea.massvolume.sort-more-liter:
+  text: "This one is big. It holds more than a liter."
+  level: "3"
 
 gen.compare.sets.match:
   text: "Let's match them, one from each side."
@@ -2463,6 +2571,10 @@ fb.mc.lineplot-position-as-count:
   text: "That number tells how long. Count the marks above it."
 fb.mc.lineplot-wrong-stack:
   text: "Look right above the number it asks about. Count just those marks."
+fb.mc.gauge-nearest-label:
+  text: "Look closely. The needle or the water is on a mark between two numbers."
+fb.mc.gauge-count-ticks:
+  text: "Each mark is worth more than one. Count by what one mark is worth."
 fb.mc.graph-scale-ignored:
   text: "Look at the key. Each picture, or each line, stands for more than one."
 fb.mc.graph-half-as-whole:
@@ -3195,6 +3307,32 @@ h.data.take-smaller:
   text: "Take the smaller count away from the bigger count."
   level: "2"
 # K02 slice 6c (#17): scaled graphs (DAT.06, DAT.07). No digit: the key and the axis hold them.
+# K02 slice 6c (#17): reading a scale or a jug, the unit sorts and the mass and volume stories.
+# No digit: the picture holds them. The sorts name no card, and give one cut-off with no gap.
+h.gauge.find-needle:
+  text: "Find where the needle points. Look at the numbers on each side of it."
+  level: "3"
+h.gauge.find-surface:
+  text: "Find the top of the water. Look at the numbers on each side of it."
+  level: "3"
+h.gauge.count-marks:
+  text: "Start at the number below. Count on one mark at a time."
+  level: "3"
+h.gauge.mark-size:
+  text: "The numbers jump more than one mark. How much is one mark worth?"
+  level: "3"
+h.gauge.mark-between:
+  text: "A mark in the middle of two numbers is halfway between them."
+  level: "3"
+h.unit-mass.cutoff:
+  text: "A big bottle of water weighs about one kilogram. Lighter things use grams. Heavier things use kilograms."
+  level: "3"
+h.unit-volume.cutoff:
+  text: "A big bottle of water holds about one liter. Does this hold less, or more?"
+  level: "3"
+h.measure.same-unit:
+  text: "Every amount here uses the same unit. Grams and kilograms are not the same size, so check."
+  level: "3"
 h.graph.key-each:
   text: "Look at the key first. Each picture stands for that many. Count by that number."
   level: "3"
@@ -3220,7 +3358,7 @@ h.graph.together-first:
   text: "First put the two kinds together. Then compare them with the third kind."
   level: "3"
 h.graph.times-key:
-  text: "Each picture stands for the key's number. Find each row's count first."
+  text: "Each picture stands for the key's number. Find each count first."
   level: "3"
 h.geo.flat-face:
   text: "A flat face is a flat side. The solid could sit on it."

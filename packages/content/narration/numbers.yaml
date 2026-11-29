@@ -512,6 +512,18 @@ word.holds-more:
   text: "holds more"
 word.holds-less:
   text: "holds less"
+word.grams:
+  text: "grams"
+  level: "3"
+word.kilograms:
+  text: "kilograms"
+  level: "3"
+word.less-than-liter:
+  text: "less than a liter"
+  level: "3"
+word.more-than-liter:
+  text: "more than a liter"
+  level: "3"
 word.above:
   text: "above"
 word.below:

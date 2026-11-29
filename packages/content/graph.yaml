@@ -33,7 +33,7 @@ coverageGrades: [K, 1]
 # (area and perimeter); MEA.21, GEO.13 and GEO.14 stay planned for a ruler-and-shapes slice.
 # Slice 6b authored TIM.03, TIM.06, TIM.07 and MON.07 (time to the minute, elapsed time, change);
 # DAT.06, DAT.07 and MEA.17–MEA.19 stay planned for the next slice, DAT.08 until MEA.21. Slice 6c
-# authored DAT.06 and DAT.07 (scaled picture and bar graphs).
+# authored DAT.06 and DAT.07 (scaled picture and bar graphs) and MEA.17–MEA.19 (mass and liquid volume).
 plannedIds:
   [
     ALG.08,
@@ -42,9 +42,6 @@ plannedIds:
     GEO.14,
     MDA.20,
     MDA.23,
-    MEA.17,
-    MEA.18,
-    MEA.19,
     MEA.21,
     MUL.19,
     MUL.20,

@@ -506,7 +506,7 @@ templates:
       categories: 2
       a: { int: [1, 9] }
       b: { int: [1, 9] }
-    difficulty: { base: 0.2 }
+    difficulty: { base: -1.1 }
     narration:
       prompt: tp.DAT.06.t1.prompt
       hints: [h.data.find-row, h.graph.key-each, h.graph.half-picture]
@@ -525,7 +525,7 @@ templates:
       a: { int: [1, 8] }
       b: { int: [1, 8] }
       c: { int: [1, 8] }
-    difficulty: { base: 0.3 }
+    difficulty: { base: -0.8 }
     narration:
       prompt: tp.DAT.06.t2.prompt
       hints: [h.data.find-bar, h.graph.lines-step, h.graph.between-lines]
@@ -545,7 +545,7 @@ templates:
       categories: 2
       a: { int: [1, 6] }
       b: { int: [1, 6] }
-    difficulty: { base: 0.4 }
+    difficulty: { base: -1.31 }
     expectedLatencyMs: 30000
     narration:
       prompt: tp.DAT.06.t3.prompt
@@ -566,7 +566,7 @@ templates:
       a: { int: [1, 6] }
       b: { int: [1, 6] }
       c: { int: [1, 6] }
-    difficulty: { base: 0.35 }
+    difficulty: { base: -1.61 }
     expectedLatencyMs: 30000
     narration:
       prompt: tp.DAT.06.t4.prompt
@@ -585,7 +585,7 @@ templates:
       categories: 2
       a: { int: [2, 10] }
       b: { int: [1, 9] }
-    difficulty: { base: 0.6 }
+    difficulty: { base: -1.0 }
     narration:
       prompt: tp.DAT.07.t1.prompt
       hints: [h.graph.key-each, h.data.take-smaller]
@@ -604,7 +604,7 @@ templates:
       a: { int: [2, 8] }
       b: { int: [1, 7] }
       c: { int: [1, 8] }
-    difficulty: { base: 0.7 }
+    difficulty: { base: -1.2 }
     narration:
       prompt: tp.DAT.07.t2.prompt
       hints: [h.graph.lines-step, h.data.take-smaller]
@@ -625,7 +625,7 @@ templates:
       a: { int: [1, 8] }
       b: { int: [1, 8] }
       c: { int: [1, 8] }
-    difficulty: { base: 1.0 }
+    difficulty: { base: -0.88 }
     expectedLatencyMs: 30000
     narration:
       prompt: tp.DAT.07.t3.prompt
@@ -645,7 +645,7 @@ templates:
       categories: 2
       a: { int: [3, 10] }
       b: { int: [2, 9] }
-    difficulty: { base: 0.8 }
+    difficulty: { base: -0.7 }
     narration:
       prompt: tp.DAT.07.t4.prompt
       hints: [h.graph.times-key, h.data.take-smaller]

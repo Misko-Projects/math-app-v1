@@ -60,5 +60,12 @@ contexts:
     nouns: [sack, crate, jug]
     place: weigh-station
     verbs: { addTo: load, takeFrom: unload }
-    situations: [measure, compare, put-together]
+    situations: [measure, compare, put-together, add-to, take-from]
+    maxQuantity: 100
+  # K02 slice 6c (#17): MEA.19 liquid volume stories (water tanks in liters) at the weigh station.
+  - id: weigh-station-tanks
+    nouns: [jug]
+    place: weigh-station
+    verbs: { addTo: fill, takeFrom: pour }
+    situations: [measure, compare, put-together, add-to, take-from]
     maxQuantity: 100
