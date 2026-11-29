@@ -1785,6 +1785,22 @@ gen.data.chart.mark:
   text: "Count the {cat|noun:many}. Make one mark for each."
 gen.data.chart.done:
   text: "Now each count is right."
+# K02 slice 6c (#17): scaled graphs (DAT.06, DAT.07). No line before a solution's last says a count.
+gen.data.chart.count-by:
+  text: "Find the {cat|noun:many}. Count by the key's number for each picture."
+  level: "3"
+gen.data.chart.read-scaled:
+  text: "Find the top of the {cat|noun:many} bar. Read across to the numbers."
+  level: "3"
+gen.data.chart.combined:
+  text: "Put the first two together, then take away the third. That is {n}."
+  level: "3"
+gen.data.chart.times-key:
+  text: "Find each count with the key. Then take the smaller from the bigger."
+  level: "3"
+gen.data.chart.mark-scaled:
+  text: "Find the {cat|noun:many} count. Use the key to make it."
+  level: "3"
 h.lineplot.find-length:
   text: "Find the length on the number line first."
   level: "2"
@@ -2447,6 +2463,10 @@ fb.mc.lineplot-position-as-count:
   text: "That number tells how long. Count the marks above it."
 fb.mc.lineplot-wrong-stack:
   text: "Look right above the number it asks about. Count just those marks."
+fb.mc.graph-scale-ignored:
+  text: "Look at the key. Each picture, or each line, stands for more than one."
+fb.mc.graph-half-as-whole:
+  text: "Look at the last picture. It is only half a picture, so it stands for half of the key."
 fb.mc.ruler-read-end:
   text: "It does not start at 0. Count the jumps from where it starts."
 fb.mc.recount-from-one:
@@ -3174,6 +3194,34 @@ h.data.add-bars:
 h.data.take-smaller:
   text: "Take the smaller count away from the bigger count."
   level: "2"
+# K02 slice 6c (#17): scaled graphs (DAT.06, DAT.07). No digit: the key and the axis hold them.
+h.graph.key-each:
+  text: "Look at the key first. Each picture stands for that many. Count by that number."
+  level: "3"
+h.graph.half-picture:
+  text: "Half a picture stands for half of the key's number."
+  level: "3"
+h.graph.lines-step:
+  text: "Read the numbers beside the lines. How much does each line go up by?"
+  level: "3"
+h.graph.between-lines:
+  text: "A bar that stops on a line with no number is halfway between the two numbers."
+  level: "3"
+h.graph.key-build:
+  text: "Look at the key. One picture stands for more than one. How many pictures make the count?"
+  level: "3"
+h.graph.half-build:
+  text: "If the count is halfway to the next picture, use half a picture."
+  level: "3"
+h.graph.lines-build:
+  text: "Each line stands for more than one. Raise the bar line by line until it reaches the count."
+  level: "3"
+h.graph.together-first:
+  text: "First put the two kinds together. Then compare them with the third kind."
+  level: "3"
+h.graph.times-key:
+  text: "Each picture stands for the key's number. Find each row's count first."
+  level: "3"
 h.geo.flat-face:
   text: "A flat face is a flat side. The solid could sit on it."
   level: "2"
