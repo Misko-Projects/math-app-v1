@@ -9,7 +9,7 @@ import { ClockView } from './ClockView';
 import { CoinsView, describeCoins } from './CoinsView';
 import { FractionView, fractionWords } from './FractionView';
 import { shapeFrame } from './fractionShapes';
-import { GaugeView } from './GaugeView';
+import { describeGauge, GaugeView } from './GaugeView';
 import { describeGridParts, GridPartsView } from './GridPartsView';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
 import { NumberLineView } from './NumberLineView';
@@ -322,7 +322,12 @@ export function StimulusView({
     case 'gauge':
       return (
         <div className={cls} data-kind="gauge">
-          <GaugeView spec={spec} maxWidth={maxWidth} maxHeight={maxHeight} label={name} />
+          <GaugeView
+            spec={spec}
+            maxWidth={maxWidth}
+            maxHeight={maxHeight}
+            label={label ? `${label}: ${describeGauge(spec, t)}` : describeGauge(spec, t)}
+          />
         </div>
       );
     case 'clock':

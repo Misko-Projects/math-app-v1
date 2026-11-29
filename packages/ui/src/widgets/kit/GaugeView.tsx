@@ -1,14 +1,20 @@
 import type { StimulusSpec } from '@number-island/shared';
 import { pictureProps } from './a11y';
+import { GRAIN_LAYER, GrainDefs, useGrainId } from './feltSvg';
 import './gauge.css';
 
 /**
  * Measuring instruments (03 §5.1 `gauge` stimulus; mea.massvolume reads, MEA.17–18): a kitchen
- * scale with a dial, a beaker, or a thermometer. Every one reads exactly its `value`: ticks every
- * `ticksEvery` from `min` to `max`, a numeral every `labelsEvery` (every second, fifth … one when
- * they would crowd, so the pattern stays even), and the needle, water level or column at `value`.
- * Numerals are drawn at 34 user units and the whole drawing at `GAUGE_DRAW_K` × (52 px numerals),
- * so every digit's ink is at least 32 px tall as seen (05 §11; evidence review: 28 to 29 px).
+ * scale with a dial, a measuring jug, or a thermometer. Every one reads exactly its `value`: ticks
+ * every `ticksEvery` from `min` to `max`, a numeral every `labelsEvery` (every second, fifth … one
+ * when they would crowd, so the pattern stays even), and the needle, water surface or column at
+ * `value`.
+ *
+ * Felt & Stitch (K02 slice 6c): the scale's body and pan, the dial face and the jug are felt pieces
+ * (their own same-hue edges, the grain on the large pieces, a soft lift on the case); the ticks,
+ * numerals, needle and water surface are maths marks, plain and sharp, never lifted. Numerals are
+ * drawn at 32 px (the project's numeral bar, as the charts draw theirs) and the picture never
+ * shrinks below that; it fits beside number-pad's box at 960 × 600 (the dial is 300 × 322).
  */
 
 export type GaugeSpec = Extract<StimulusSpec, { kind: 'gauge' }>;
@@ -22,14 +28,10 @@ export const GAUGE_UNIT: Record<GaugeSpec['unit'], string> = {
   degC: '°C',
 };
 
-export const GAUGE_NUMERAL_PX = 34;
+export const GAUGE_NUMERAL_PX = 32;
 const NUMERAL_PX = GAUGE_NUMERAL_PX;
-/**
- * The drawing's least scale: numerals 52 px on screen (a Baloo 2 digit's ink is about 0.65 em,
- * so 34 px of ink). The drawing may grow a little where there is room, never shrink below this.
- */
-export const GAUGE_DRAW_K = 52 / NUMERAL_PX;
-const numeralWidth = (s: string) => s.length * 20 + 6;
+/** The drawing's least scale: numerals at 32 px on screen. It may grow a little, never shrink. */
+export const GAUGE_DRAW_K = 1;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /** The fraction of the way from min to max a value sits. */
@@ -62,6 +64,20 @@ export function gaugeLabels(g: GaugeSpec, stepPx: number, room: number): number[
   return all.filter((v) => onStep(v, g.min, g.labelsEvery * stride));
 }
 
+/**
+ * Where the reading is, in marks (for a screen reader, K02 s6c): the labelled value at or below
+ * it and how many marks past that one. Saying where the pointer is, never the number it shows,
+ * leaves the reading to the child, as the clock says its hands' places (TIM.03).
+ */
+export function gaugePosition(
+  g: GaugeSpec,
+  labels: readonly number[],
+): { label: number; marks: number } {
+  const below = labels.filter((v) => v <= g.value + 1e-9);
+  const label = below.length > 0 ? (below.at(-1) as number) : g.min;
+  return { label, marks: Math.round((g.value - label) / g.ticksEvery) };
+}
+
 // ---------- dial (kitchen scale) ----------
 
 /** The dial sweeps 270°: min at the lower left, max at the lower right (clockwise). */
@@ -76,19 +92,54 @@ const polar = (cx: number, cy: number, r: number, deg: number): [number, number]
   return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
 };
 
-export const DIAL_SIZE = { w: 300, h: 330 } as const;
+/** The dial drawing (px): the face, the tick ring and the numerals' ring. */
+export const DIAL = { w: 300, h: 322, cx: 150, cy: 180, face: 134, r: 128, labelR: 70 } as const;
+export const DIAL_SIZE = { w: DIAL.w, h: DIAL.h } as const;
+const MAJOR_LEN = 22;
+const MINOR_LEN = 12;
+/** A numeral's ink box at 32 px (Baloo 2 bold: about 19 px a digit, 24 px tall), and its air. */
+const NUMERAL_BOX = { digit: 19, h: 24, air: 4 } as const;
+
+/** The box a numeral at angle `deg` on the numerals' ring takes (centre-relative px). */
+function numeralBox(v: number, deg: number) {
+  const [x, y] = polar(0, 0, DIAL.labelR, deg);
+  const w = String(v).length * NUMERAL_BOX.digit;
+  return { l: x - w / 2, r: x + w / 2, t: y - NUMERAL_BOX.h / 2, b: y + NUMERAL_BOX.h / 2 };
+}
+
+/**
+ * The labels a dial draws: every labelsEvery, thinned by an even stride until no two neighbouring
+ * numerals' boxes come within NUMERAL_BOX.air of each other and none reaches into the tick ring
+ * (a wide numeral at the side of the dial reaches out by half its width).
+ */
+export function dialLabels(g: GaugeSpec): number[] {
+  const ring = DIAL.r - MAJOR_LEN - NUMERAL_BOX.air;
+  for (const stride of [1, 2, 5, 10, 20, 50, 100]) {
+    const labels = gaugeTicks({ ...g, ticksEvery: g.labelsEvery * stride });
+    const boxes = labels.map((v) => numeralBox(v, dialAngle(g, v)));
+    const clear = boxes.every((b, i) => {
+      const corners = [
+        Math.hypot(b.l, b.t),
+        Math.hypot(b.r, b.t),
+        Math.hypot(b.l, b.b),
+        Math.hypot(b.r, b.b),
+      ];
+      if (Math.max(...corners) > ring) return false;
+      const n = boxes[i + 1];
+      if (!n) return true;
+      const a = NUMERAL_BOX.air;
+      return b.r + a <= n.l || n.r + a <= b.l || b.b + a <= n.t || n.b + a <= b.t;
+    });
+    if (clear) return labels;
+  }
+  return [g.min, g.max];
+}
 
 function Dial({ g }: { g: GaugeSpec }) {
-  const { w: W, h: H } = DIAL_SIZE;
-  const cx = W / 2;
-  const cy = 190;
-  const R = 118;
-  const labelR = R - 50;
-  const spanDeg = (g.labelsEvery / (g.max - g.min || 1)) * DIAL_SWEEP;
-  const stepPx = ((spanDeg * Math.PI) / 180) * labelR;
-  const widest = Math.max(...gaugeTicks(g).map((v) => numeralWidth(String(v))), 30);
-  const labels = gaugeLabels(g, stepPx, widest + 8);
-  const [nx, ny] = polar(cx, cy, R - 24, dialAngle(g, g.value));
+  const { w: W, h: H, cx, cy, face, r: R, labelR } = DIAL;
+  const grain = useGrainId('gauge-dial');
+  const labels = dialLabels(g);
+  const [nx, ny] = polar(cx, cy, R - 6, dialAngle(g, g.value));
   return (
     <svg
       className="ni-gauge__svg"
@@ -97,17 +148,31 @@ function Dial({ g }: { g: GaugeSpec }) {
       viewBox={`0 0 ${W} ${H}`}
       aria-hidden="true"
     >
-      {/* the pan */}
-      <path className="ni-gauge__pan" d={`M${cx - 100} 28 Q${cx} 60 ${cx + 100} 28 Z`} />
-      <rect className="ni-gauge__stem" x={cx - 12} y={40} width={24} height={24} rx={5} />
-      {/* the body and the dial face */}
-      <rect className="ni-gauge__body" x={14} y={60} width={W - 28} height={H - 70} rx={40} />
-      <circle className="ni-gauge__face" cx={cx} cy={cy} r={R + 8} />
+      <GrainDefs id={grain} />
+      {/* The felt case, lifted a little: the pan on its stem, the coral body, the cream face. */}
+      <g className="ni-gauge__case">
+        <path
+          className="ni-gauge__pan"
+          d={`M${cx - 104} 10 Q${cx} 44 ${cx + 104} 10 Q${cx} 26 ${cx - 104} 10 Z`}
+        />
+        <rect className="ni-gauge__stem" x={cx - 14} y={24} width={28} height={22} rx={6} />
+        <rect className="ni-gauge__body" x={6} y={40} width={W - 12} height={H - 44} rx={40} />
+        <rect
+          x={6}
+          y={40}
+          width={W - 12}
+          height={H - 44}
+          rx={40}
+          fill={`url(#${grain})`}
+          style={GRAIN_LAYER}
+        />
+        <circle className="ni-gauge__face" cx={cx} cy={cy} r={face} />
+      </g>
       {gaugeTicks(g).map((v) => {
         const a = dialAngle(g, v);
         const long = onStep(v, g.min, g.labelsEvery);
         const [x1, y1] = polar(cx, cy, R, a);
-        const [x2, y2] = polar(cx, cy, R - (long ? 24 : 13), a);
+        const [x2, y2] = polar(cx, cy, R - (long ? MAJOR_LEN : MINOR_LEN), a);
         return (
           <line
             key={`t${v}`}
@@ -136,9 +201,16 @@ function Dial({ g }: { g: GaugeSpec }) {
           </text>
         );
       })}
-      <text className="ni-gauge__unit" x={cx} y={cy + 76} fontSize={NUMERAL_PX} textAnchor="middle">
+      <text
+        className="ni-gauge__unit"
+        x={cx}
+        y={cy + 100}
+        fontSize={NUMERAL_PX}
+        textAnchor="middle"
+      >
         {GAUGE_UNIT[g.unit]}
       </text>
+      {/* The needle: from the hub to the tick ring, exactly along its mark. */}
       <line
         className="ni-gauge__needle"
         data-value={g.value}
@@ -148,12 +220,12 @@ function Dial({ g }: { g: GaugeSpec }) {
         x2={nx}
         y2={ny}
       />
-      <circle className="ni-gauge__hub" cx={cx} cy={cy} r={12} />
+      <circle className="ni-gauge__hub" cx={cx} cy={cy} r={11} />
     </svg>
   );
 }
 
-// ---------- beaker and thermometer (vertical scales) ----------
+// ---------- jug and thermometer (vertical scales) ----------
 
 /** y (px) of a value on a vertical scale from `bottom` (min) up to `top` (max). */
 export const levelY = (g: GaugeSpec, v: number, top: number, bottom: number): number =>
@@ -207,12 +279,27 @@ function VerticalScale({
   );
 }
 
-/** The beaker drawing and its scale (px): min at `bottom`, max at `top`. */
-export const BEAKER = { w: 280, h: 330, left: 60, right: 170, top: 50, bottom: 300 } as const;
+/**
+ * The jug drawing (px). Its scale runs up from `bottom` in a whole number of px a mark (at most
+ * `span` in all, at least 22 px a mark), so every mark and the water's surface sit on whole pixels.
+ */
+export const BEAKER = { w: 250, h: 306, left: 26, right: 186, bottom: 284, span: 240 } as const;
+export const GAUGE_MARK_MIN_PX = 22;
+
+/** The jug's scale for a spec: px a mark (whole), and the top of the scale. */
+export function beakerScale(g: GaugeSpec): { pitch: number; top: number; bottom: number } {
+  const marks = Math.max(1, gaugeTicks(g).length - 1);
+  const pitch = Math.floor(BEAKER.span / marks);
+  return { pitch, top: BEAKER.bottom - pitch * marks, bottom: BEAKER.bottom };
+}
 
 function Beaker({ g }: { g: GaugeSpec }) {
-  const { w: W, h: H, left, right, top, bottom } = BEAKER;
+  const { w: W, h: H, left, right } = BEAKER;
+  const { top, bottom } = beakerScale(g);
+  const grain = useGrainId('gauge-jug');
   const water = levelY(g, g.value, top, bottom);
+  const lip = Math.min(top - 14, 34);
+  const jug = `M${left - 16} ${lip - 10} Q${left - 2} ${lip - 8} ${left} ${lip + 6} L${left} ${bottom + 2} Q${left} ${bottom + 16} ${left + 16} ${bottom + 16} L${right - 16} ${bottom + 16} Q${right} ${bottom + 16} ${right} ${bottom + 2} L${right} ${lip} Z`;
   return (
     <svg
       className="ni-gauge__svg"
@@ -221,26 +308,46 @@ function Beaker({ g }: { g: GaugeSpec }) {
       viewBox={`0 0 ${W} ${H}`}
       aria-hidden="true"
     >
-      <rect
-        className="ni-gauge__water"
+      <GrainDefs id={grain} />
+      <defs>
+        <clipPath id={`${grain}-in`}>
+          <path d={jug} />
+        </clipPath>
+      </defs>
+      {/* The felt jug, lifted a little: a handle, a cream body, the water a blue felt piece. */}
+      <g className="ni-gauge__case">
+        <path
+          className="ni-gauge__handle"
+          d={`M${right - 2} ${lip + 30} Q${right + 58} ${lip + 34} ${right + 50} ${lip + 110} Q${right + 44} ${lip + 150} ${right - 2} ${lip + 160}`}
+        />
+        <path className="ni-gauge__jug" d={jug} />
+        <path d={jug} fill={`url(#${grain})`} style={GRAIN_LAYER} />
+      </g>
+      <g clipPath={`url(#${grain}-in)`}>
+        <rect
+          className="ni-gauge__water"
+          data-value={g.value}
+          data-level={water}
+          x={left - 20}
+          y={water}
+          width={right - left + 40}
+          height={bottom + 20 - water}
+        />
+      </g>
+      <VerticalScale g={g} top={top} bottom={bottom} x={left + 10} />
+      {/* The water's surface: a plain line exactly on its mark, across the jug. */}
+      <line
+        className="ni-gauge__surface"
         data-value={g.value}
-        data-level={water}
-        x={left}
-        y={water}
-        width={right - left}
-        height={bottom - water}
+        x1={left + 2}
+        x2={right - 2}
+        y1={water}
+        y2={water}
       />
-      <line className="ni-gauge__surface" x1={left} x2={right} y1={water} y2={water} />
-      {/* the glass: an open top with a spout on the left */}
-      <path
-        className="ni-gauge__glass"
-        d={`M${left - 14} ${top - 28} Q${left} ${top - 26} ${left} ${top - 10} L${left} ${bottom - 12} Q${left} ${bottom + 2} ${left + 14} ${bottom + 2} L${right - 14} ${bottom + 2} Q${right} ${bottom + 2} ${right} ${bottom - 12} L${right} ${top - 24}`}
-      />
-      <VerticalScale g={g} top={top} bottom={bottom} x={right - 28} />
       <text
         className="ni-gauge__unit"
-        x={(left + right) / 2 - 14}
-        y={top - 4}
+        x={right - 22}
+        y={top + NUMERAL_PX * 0.34}
         fontSize={NUMERAL_PX}
         textAnchor="middle"
       >
@@ -250,7 +357,7 @@ function Beaker({ g }: { g: GaugeSpec }) {
   );
 }
 
-/** The thermometer drawing and its scale (px). */
+/** The thermometer drawing and its scale (px). No template draws one yet (not redrawn). */
 export const THERMOMETER = { w: 230, h: 340, cx: 70, top: 36, bottom: 258 } as const;
 
 function Thermometer({ g }: { g: GaugeSpec }) {
@@ -303,9 +410,49 @@ export const GAUGE_SIZE: Record<GaugeSpec['instrument'], { w: number; h: number 
   thermometer: { w: THERMOMETER.w, h: THERMOMETER.h },
 };
 
+/** The labels an instrument draws (the dial thins by its ring, the jug and thermometer by height). */
+export function gaugeDrawnLabels(g: GaugeSpec): number[] {
+  if (g.instrument === 'scale') return dialLabels(g);
+  const { top, bottom } =
+    g.instrument === 'beaker'
+      ? beakerScale(g)
+      : { top: THERMOMETER.top, bottom: THERMOMETER.bottom };
+  const stepPx = (g.labelsEvery / (g.max - g.min || 1)) * (bottom - top);
+  return gaugeLabels(g, stepPx, NUMERAL_PX + 4);
+}
+
+/**
+ * What a screen reader hears (K02 s6c): the instrument, its unit and its numbered range, and where
+ * the pointer or the water is in marks past a numbered mark; never the reading itself.
+ */
+export function describeGauge(
+  g: GaugeSpec,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  const labels = gaugeDrawnLabels(g);
+  const { label, marks } = gaugePosition(g, labels);
+  const what = t(`ui.gauge.${g.instrument}`, {
+    unit: t(`ui.gauge.unit.${g.unit}`),
+    min: g.min,
+    max: g.max,
+  });
+  const where =
+    g.instrument === 'beaker'
+      ? marks === 0
+        ? t('ui.gauge.water-on', { n: label })
+        : t(marks === 1 ? 'ui.gauge.water-past-one' : 'ui.gauge.water-past', { k: marks, n: label })
+      : marks === 0
+        ? t('ui.gauge.needle-on', { n: label })
+        : t(marks === 1 ? 'ui.gauge.needle-past-one' : 'ui.gauge.needle-past', {
+            k: marks,
+            n: label,
+          });
+  return `${what}. ${where}`;
+}
+
 export interface GaugeViewProps {
   spec: GaugeSpec;
-  /** Box the picture grows into (CSS px), up to 1.25 ×; never below 32 px digit ink. */
+  /** Box the picture grows into (CSS px), up to 1.25 ×; never below 32 px numerals. */
   maxWidth?: number;
   maxHeight?: number;
   label?: string;

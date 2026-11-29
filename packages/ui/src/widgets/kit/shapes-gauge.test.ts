@@ -5,11 +5,15 @@ import type { ShapeKind } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import {
   BEAKER,
+  beakerScale,
+  DIAL,
   DIAL_START,
   DIAL_SWEEP,
   dialAngle,
   type GaugeSpec,
   gaugeLabels,
+  gaugeDrawnLabels,
+  gaugePosition,
   gaugeTicks,
   levelY,
 } from './GaugeView';
@@ -249,8 +253,10 @@ describe('GaugeView readings', () => {
 
   it('the beaker water and the thermometer column stop exactly at the value', () => {
     const beaker: GaugeSpec = { ...scale, instrument: 'beaker', unit: 'L', value: 3 };
-    const y = levelY(beaker, 3, BEAKER.top, BEAKER.bottom);
-    expect(y).toBeCloseTo(BEAKER.bottom - 0.3 * (BEAKER.bottom - BEAKER.top), 9);
+    const { top, bottom, pitch } = beakerScale(beaker);
+    const y = levelY(beaker, 3, top, bottom);
+    expect(y).toBe(bottom - 3 * pitch);
+    expect(bottom).toBe(BEAKER.bottom);
     const thermo: GaugeSpec = {
       ...scale,
       instrument: 'thermometer',
@@ -265,4 +271,64 @@ describe('GaugeView readings', () => {
     expect(gaugeTicks(thermo)[0]).toBe(-10);
     expect(gaugeLabels(thermo, 100, 40)).toEqual([-10, 0, 10, 20, 30, 40]);
   });
+});
+
+// K02 slice 6c (#17): the felt gauges over the ranges mea.massvolume reads (kg 0–10 by 1, g 0–500
+// by 50, L 0–10 by 1; readings from the first mark up to one below the top, gaugeFor).
+describe('felt gauges over the MEA.17–18 ranges', () => {
+  const RANGES: {
+    instrument: 'scale' | 'beaker';
+    unit: 'g' | 'kg' | 'L';
+    ticks: number;
+    max: number;
+  }[] = [
+    { instrument: 'scale', unit: 'kg', ticks: 1, max: 10 },
+    { instrument: 'scale', unit: 'g', ticks: 50, max: 500 },
+    { instrument: 'beaker', unit: 'L', ticks: 1, max: 10 },
+  ];
+  const spec = (r: (typeof RANGES)[number], value: number): GaugeSpec => ({
+    kind: 'gauge',
+    instrument: r.instrument,
+    min: 0,
+    max: r.max,
+    ticksEvery: r.ticks,
+    labelsEvery: 2 * r.ticks,
+    value,
+    unit: r.unit,
+  });
+
+  it.each(RANGES)(
+    '$instrument in $unit: marks ≥ 22 px apart, numerals with room, 0 and the top numbered',
+    (r) => {
+      const g = spec(r, r.ticks);
+      const labels = gaugeDrawnLabels(g);
+      expect(labels[0]).toBe(0);
+      expect(labels.at(-1)).toBe(r.max);
+      if (r.instrument === 'beaker') {
+        const { pitch } = beakerScale(g);
+        expect(Number.isInteger(pitch)).toBe(true);
+        expect(pitch).toBeGreaterThanOrEqual(22);
+        // neighbouring numerals (32 px) are at least 36 px apart
+        expect(((labels[1] as number) / r.ticks) * pitch).toBeGreaterThanOrEqual(36);
+      } else {
+        const marks = gaugeTicks(g).length - 1;
+        const arc = (DIAL.r * Math.PI * 270) / 180 / marks;
+        expect(arc).toBeGreaterThanOrEqual(22);
+        // every second mark is numbered: the numerals' boxes (3 digits, 66 px) never overlap
+        expect(labels).toEqual(gaugeTicks({ ...g, ticksEvery: 2 * r.ticks }));
+      }
+    },
+  );
+
+  it.each(RANGES)(
+    '$instrument in $unit: every reading is told as marks past a numbered mark',
+    (r) => {
+      for (let v = r.ticks; v < r.max; v += r.ticks) {
+        const g = spec(r, v);
+        const { label, marks } = gaugePosition(g, gaugeDrawnLabels(g));
+        expect(label + marks * r.ticks).toBe(v);
+        expect(marks).toBeLessThan(2);
+      }
+    },
+  );
 });

@@ -1401,6 +1401,50 @@ ui.widget.chart.take-back:
 ui.widget.chart.half-picture:
   text: "Half a picture"
   level: K
+# K02 slice 6c (#17): a gauge picture's name (GaugeView describeGauge): the instrument, its unit
+# and numbered range, then where the needle or the water is in marks, never the reading.
+ui.gauge.scale:
+  text: "A scale in {unit}, numbered {min} to {max}"
+  level: "3"
+ui.gauge.beaker:
+  text: "A measuring jug in {unit}, numbered {min} to {max}"
+  level: "3"
+ui.gauge.thermometer:
+  text: "A thermometer in {unit}, numbered {min} to {max}"
+  level: "3"
+ui.gauge.unit.g:
+  text: "grams"
+  level: "3"
+ui.gauge.unit.kg:
+  text: "kilograms"
+  level: "3"
+ui.gauge.unit.L:
+  text: "liters"
+  level: "3"
+ui.gauge.unit.degF:
+  text: "degrees Fahrenheit"
+  level: "3"
+ui.gauge.unit.degC:
+  text: "degrees Celsius"
+  level: "3"
+ui.gauge.needle-on:
+  text: "The needle is on the {n} mark"
+  level: "3"
+ui.gauge.needle-past-one:
+  text: "The needle is 1 mark past {n}"
+  level: "3"
+ui.gauge.needle-past:
+  text: "The needle is {k} marks past {n}"
+  level: "3"
+ui.gauge.water-on:
+  text: "The water comes up to the {n} mark"
+  level: "3"
+ui.gauge.water-past-one:
+  text: "The water comes up 1 mark past {n}"
+  level: "3"
+ui.gauge.water-past:
+  text: "The water comes up {k} marks past {n}"
+  level: "3"
 # K02 slice 6c (#17): a scaled graph's key and rows, said as pictures or lines, never the value.
 ui.widget.chart.key-bar:
   text: "The lines go up by {n}"

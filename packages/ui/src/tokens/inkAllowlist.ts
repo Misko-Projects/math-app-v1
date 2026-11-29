@@ -429,13 +429,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   {
     file: 'packages/ui/src/widgets/kit/gauge.css',
-    where: '.ni-gauge__glass',
-    category: 'maths',
-    hits: 1,
-    reason: 'rulers, lengths, gauges, wires and leader lines: measured or counted',
-  },
-  {
-    file: 'packages/ui/src/widgets/kit/gauge.css',
     where: '.ni-gauge__tick',
     category: 'maths',
     hits: 1,

@@ -17,7 +17,10 @@ export function scaledCount(chart: ChartSpec, value: number): ChartPhrase | null
   const whole = Math.floor(steps + 1e-9);
   const half = steps - whole > 0.25;
   if (chart.kind === 'bar') {
-    return { key: whole === 1 ? 'ui.widget.chart.lines-one' : 'ui.widget.chart.lines', vars: { n: whole } };
+    return {
+      key: whole === 1 ? 'ui.widget.chart.lines-one' : 'ui.widget.chart.lines',
+      vars: { n: whole },
+    };
   }
   if (half) {
     return whole === 0
