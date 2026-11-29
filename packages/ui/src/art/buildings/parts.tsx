@@ -562,7 +562,7 @@ export function Lantern({
           rx={5.6 * s}
           ry={7 * s}
           fill={paint(lit ? 'sunshine-light' : fill)}
-          stroke={paint('ink')}
+          stroke={paint(SHADE_OF[lit ? 'sunshine-light' : fill])}
           strokeWidth={2}
         />
         <path
@@ -643,7 +643,7 @@ export function Star({
       <path
         d={`M${pts.join('L')}Z`}
         fill={paint(fill)}
-        stroke={paint('ink')}
+        stroke={paint(SHADE_OF[fill])}
         strokeWidth={2.5}
         strokeLinejoin="round"
       />
@@ -1130,7 +1130,7 @@ export function Icon({ kind }: { kind: IconKind }) {
             rx={5}
             ry={6}
             fill={paint('sunshine')}
-            stroke={paint('ink')}
+            stroke={paint('sunshine-deep')}
             strokeWidth={1.8}
           />
           <rect x={-3} y={-7} width={6} height={2.5} rx={1} {...filled('wood-deep', 1)} />
@@ -1180,7 +1180,7 @@ export function Icon({ kind }: { kind: IconKind }) {
     case 'clock':
       return (
         <g>
-          <circle r={7.5} fill={paint('cloud')} stroke={paint('ink')} strokeWidth={1.8} />
+          <circle r={7.5} fill={paint('cloud')} stroke={paint('wood-deep')} strokeWidth={1.8} />
           <path d="M0 0V-5M0 0L3.5 2" {...line('ink', 1.6)} />
         </g>
       );

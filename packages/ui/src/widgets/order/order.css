@@ -146,12 +146,18 @@
   border-radius: var(--radius-pebble);
   background: var(--color-paper);
 }
-/* A card is picked up: the open boxes say "put it here" quietly (darker dashes, a lighter pad),
-   never with a ring that could read as the guide's invite. */
+/* A card is picked up: the open boxes say "put it here" quietly, never with a ring that could read
+   as the guide's invite (so not the shared armed outline, which would sit where the invite ring is
+   drawn). Still empty, so still dashed (dashed means "something goes here"; solid navy would read
+   as a card): the darker navy thread at the same 4 px, a lighter foam pad, and the felt lift (a
+   shadow, so nothing moves and the invite ring's place stays clear). */
 .ni-ord__pad.ni-drop-target[data-armed="true"] {
   outline-color: transparent;
-  border-color: var(--color-ink);
+  border-color: var(--color-sea-dark);
   background: var(--color-foam);
+}
+.ni-ord__pad.ni-drop-target[data-armed="true"]:not([data-over="true"]) {
+  box-shadow: var(--shadow-soft);
 }
 
 /* ---------- cards ---------- */

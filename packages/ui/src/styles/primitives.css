@@ -1029,9 +1029,14 @@ button.ni-number {
   width: 30px;
   height: 30px;
   padding: 4px;
-  border: 2px solid var(--color-ink);
+  /* A felt tag: its warm same-hue edge (wood-deep, 4.4:1 on paper), the grain; no ink ring. */
+  border: 2px solid var(--color-wood-deep);
   border-radius: 50%;
-  background: var(--color-paper);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-paper);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-soft);
 }
 @keyframes ni-hand-tap {
   0%,

@@ -183,7 +183,14 @@ export function DealRoundIcon() {
 function GullHead({ x = 0, y = 0, scale = 1 }: { x?: number; y?: number; scale?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <circle cx="16" cy="16" r="12" fill="var(--color-cloud)" stroke={INK} strokeWidth="3" />
+      <circle
+        cx="16"
+        cy="16"
+        r="12"
+        fill="var(--color-cloud)"
+        stroke="var(--color-wood-deep)"
+        strokeWidth="3"
+      />
       <path
         d="M26 15l12 3-12 4c-1-2-1-5 0-7Z"
         fill="var(--color-sunshine)"
@@ -202,7 +209,14 @@ export function GiveSeagullIcon() {
       <GullHead x={14} y={6} scale={0.95} />
       <path d="M6 40c2-10 6-14 12-14" stroke="var(--color-cloud)" strokeWidth="3.5" />
       <path d="M13 23l5 3-4 4" stroke="var(--color-cloud)" strokeWidth="3" />
-      <circle cx="7" cy="41" r="5" fill="var(--color-sunshine)" stroke={INK} strokeWidth="2.5" />
+      <circle
+        cx="7"
+        cy="41"
+        r="5"
+        fill="var(--color-sunshine)"
+        stroke="var(--color-sunshine-deep)"
+        strokeWidth="2.5"
+      />
     </Svg>
   );
 }
@@ -310,7 +324,7 @@ export function AskEachIcon() {
         rx="18"
         ry="7"
         fill="var(--color-paper)"
-        stroke={INK}
+        stroke="var(--color-wood-deep)"
         strokeWidth="3"
       />
       <path d="M24 6v14" stroke={INK} strokeWidth="3" />
@@ -347,7 +361,7 @@ export function AskFairIcon() {
       <path
         d="M6 16l-4 10h8l-4-10ZM42 16l-4 10h8l-4-10Z"
         fill="var(--color-sunshine)"
-        stroke={INK}
+        stroke="var(--color-sunshine-deep)"
         strokeWidth="2.5"
       />
     </Svg>

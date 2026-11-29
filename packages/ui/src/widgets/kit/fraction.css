@@ -183,9 +183,17 @@
   margin: 0;
   padding: 0 10px;
   appearance: none;
-  border: 3px solid var(--color-ink-soft);
+  /* The app's entry box (.ni-number): cream felt with a navy edge, sunk into the felt. A filled
+     box is solid; the edge is 3 px on every side in every state. */
+  border: 3px solid var(--color-sea-dark);
   border-radius: var(--radius-pebble);
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--box-bg, var(--color-cloud));
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset 0 0 6px color-mix(in srgb, var(--felt-shade) 16%, transparent),
+    var(--shadow-highlight);
   color: var(--color-ink);
   font-family: var(--font-display);
   /* 53 px: the drawn digits are ≥ 32 px tall (05 §11). */
@@ -196,14 +204,28 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+/* Only an empty box is dashed and pale (the app's "nothing here yet", ink-soft ≥ 3:1). */
 .ni-fentry__box[data-empty="true"] {
+  --box-bg: var(--color-sky-light);
   border-style: dashed;
-  background: var(--color-sky-light);
+  border-color: var(--color-ink-soft);
 }
-/* The box being typed into: a thick ink ring (not colour alone). */
+/*
+ * The box being typed into: the entry box's active state (as base-ten-trade's boxes): a solid navy
+ * edge on the cream fill and the stitched ink writing line (9:1). Told from an empty box (dashed,
+ * pale) by edge style and fill, and from a filled box by the writing line; never a ring (a
+ * sea-deep ring is the demo's invitation).
+ */
 .ni-fentry__box[data-active="true"] {
-  border: 5px solid var(--color-ink);
-  box-shadow: 0 0 0 4px var(--color-sunshine);
+  --box-bg: var(--color-cloud);
+  border-style: solid;
+  border-color: var(--color-sea-dark);
+  background:
+    repeating-linear-gradient(90deg, var(--color-ink) 0 7px, transparent 7px 12px) center bottom 4px
+    / calc(100% - 24px) 3px no-repeat,
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--box-bg, var(--color-cloud));
+  background-blend-mode: normal, soft-light, normal;
 }
 .ni-fentry__box:focus-visible {
   outline: 4px solid var(--color-sea-deep);
@@ -214,8 +236,9 @@
   outline-offset: 2px;
   border-radius: var(--radius-pebble);
 }
+/* Optically centred, and clear of the active box's writing line (3 px under the digit's foot). */
 .ni-fentry__digits {
-  padding-top: 0.12em;
+  padding-top: 0.04em;
 }
 .ni-fentry__bar {
   display: block;
@@ -235,21 +258,29 @@
   min-width: 0;
 }
 .ni-fentry__key {
+  position: relative;
   display: grid;
   place-items: center;
   box-sizing: border-box;
   margin: 0;
   padding: 0;
   appearance: none;
-  border: 3px solid var(--color-ink);
+  /* The app's wood felt key (.ni-pad__key) on the entry's own box and digit size. */
+  border: 3px solid var(--color-wood-deep);
   border-radius: var(--radius-pebble);
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--key-bg, var(--color-wood));
+  background-blend-mode: soft-light;
   color: var(--color-ink);
   font-family: var(--font-display);
   font-size: 3.3rem;
   font-weight: 800;
   line-height: 1;
-  box-shadow: var(--shadow-ledge), var(--shadow-highlight);
+  box-shadow:
+    inset 0 0 0 1px var(--color-wood-deep),
+    var(--shadow-highlight),
+    var(--shadow-ledge);
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -257,20 +288,49 @@
     box-shadow var(--duration-tap) ease-out;
   -webkit-tap-highlight-color: transparent;
 }
+/* The stitch: a cream thread set in evenly from the edge. */
+.ni-fentry__key::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed rgb(246 238 219 / 0.75);
+  border-radius: calc(var(--radius-pebble) - 3px - var(--stitch-inset));
+  pointer-events: none;
+}
+/* Pressed: the pad key's squish; an invisible margin keeps the hit area where the edges were. */
 .ni-fentry__key:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: var(--shadow-ledge-pressed), var(--shadow-highlight);
+  transform: scale(0.96, 0.94);
+  box-shadow:
+    inset 0 0 0 1px var(--color-wood-deep),
+    var(--shadow-felt-pressed),
+    var(--shadow-ledge-pressed);
+}
+.ni-fentry__key:active:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: calc(-3.5% - 3px) calc(-2.5% - 3px);
 }
 .ni-fentry__key:focus-visible {
   outline: 4px solid var(--color-sea-deep);
   outline-offset: 3px;
+}
+/* Disabled: the pad key's unlifted piece (faded felt, dashed ink-soft edge, no stitch). */
+.ni-fentry__key:disabled {
+  --key-bg: var(--color-pebble);
+  border-style: dashed;
+  border-color: var(--color-ink-soft);
+  color: var(--color-ink-soft);
+  box-shadow: none;
+}
+.ni-fentry__key:disabled::before {
+  display: none;
 }
 .ni-fentry__key:disabled,
 .ni-fentry__box:disabled {
   cursor: default;
 }
 .ni-fentry__key[data-key="back"] {
-  background: var(--color-sand);
+  --key-bg: var(--color-sand);
 }
 .ni-fentry__key.ni-invite {
   outline-offset: 4px;
@@ -285,6 +345,20 @@
 }
 [data-reduced-motion="true"] .ni-fentry__key {
   transition-duration: 0ms;
+}
+/* 06 §7 reduced motion: a pressed key changes colour only; it keeps its size and place. */
+@media (prefers-reduced-motion: reduce) {
+  .ni-fentry__key {
+    transition-duration: 0ms;
+  }
+  .ni-fentry__key:active:not(:disabled) {
+    transform: none;
+    filter: brightness(0.9);
+  }
+}
+[data-reduced-motion="true"] .ni-fentry__key:active:not(:disabled) {
+  transform: none;
+  filter: brightness(0.9);
 }
 .ni-fentry__column {
   display: flex;

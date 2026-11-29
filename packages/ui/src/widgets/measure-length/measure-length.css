@@ -109,9 +109,14 @@
   margin-top: -23px;
   padding: 0 6px;
   box-sizing: border-box;
-  border: 3px solid var(--color-ink);
+  /* A count badge: the felt tag (warm same-hue edge, 4.4:1 on paper, the grain), numeral unchanged. */
+  border: 3px solid var(--color-wood-deep);
   border-radius: 23px;
-  background: var(--color-paper);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-paper);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-soft);
   color: var(--color-ink);
   font-family: var(--font-display);
   font-weight: 800;
@@ -140,14 +145,64 @@
   place-items: center;
   width: var(--target-min);
   height: var(--target-min);
-  border: 3px solid var(--color-ink);
+  /* The app's round felt button in wood (.ni-tone-wood): wood felt, its same-hue edge and inner
+     ring, a cream stitch; the undo glyph stays plain ink (5.2:1 on wood). */
+  position: relative;
+  border: 3px solid var(--color-wood-deep);
   border-radius: 50%;
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--disc-bg, var(--color-wood));
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset 0 0 0 2px var(--color-wood-deep),
+    var(--shadow-highlight),
+    var(--shadow-ledge);
+  transition:
+    transform var(--duration-tap) ease-out,
+    box-shadow var(--duration-tap) ease-out;
   cursor: pointer;
 }
+.ni-mlen__undo::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed rgb(246 238 219 / 0.75);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.ni-mlen__undo:active:not(:disabled) {
+  transform: scale(0.96, 0.94);
+  box-shadow:
+    inset 0 0 0 2px var(--color-wood-deep),
+    var(--shadow-felt-pressed),
+    var(--shadow-ledge-pressed);
+}
+.ni-mlen__undo:active:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: calc(-3.5% - 3px) calc(-2.5% - 3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-mlen__undo:active:not(:disabled) {
+    transform: none;
+    filter: brightness(0.9);
+  }
+}
+[data-reduced-motion="true"] .ni-mlen__undo:active:not(:disabled) {
+  transform: none;
+  filter: brightness(0.9);
+}
+/* Disabled: the app's unlifted piece (faded felt, dashed ink-soft edge, no stitch). */
 .ni-mlen__undo:disabled {
-  opacity: 0.45;
+  --disc-bg: var(--color-pebble);
+  border-style: dashed;
+  border-color: var(--color-ink-soft);
+  box-shadow: none;
   cursor: default;
+}
+.ni-mlen__undo:disabled::before {
+  display: none;
 }
 .ni-mlen__undo:focus-visible {
   outline: 4px solid var(--color-sea-deep);

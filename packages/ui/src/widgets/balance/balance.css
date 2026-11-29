@@ -108,11 +108,20 @@
     var(--color-cloud);
   background-blend-mode: soft-light;
 }
-/* The box: a dashed outline, a question mark until a number is in it. */
+/* The box: the app's entry box. Empty, it is dashed and pale (ink-soft, the app's "nothing here
+   yet", >= 3:1) with a question mark; once a number is in it, a solid navy edge on cream. Same
+   width in both. */
 .ni-bal__tile--box {
+  border-style: solid;
+  border-color: var(--color-sea-dark);
+}
+.ni-bal__tile--box[data-empty="true"] {
   border-style: dashed;
-  border-color: var(--color-ink);
-  background: var(--color-paper);
+  border-color: var(--color-ink-soft);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sky-light);
+  background-blend-mode: soft-light;
 }
 .ni-bal__tile--box[data-empty="true"]::after {
   content: "?";

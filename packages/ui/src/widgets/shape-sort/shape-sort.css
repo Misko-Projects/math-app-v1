@@ -134,9 +134,14 @@
   height: 64px;
   padding: 0 6px;
   box-sizing: border-box;
-  border: 3px solid var(--color-ink);
+  /* A count badge: the felt tag (warm same-hue edge, 4.4:1 on paper, the grain), numeral unchanged. */
+  border: 3px solid var(--color-wood-deep);
   border-radius: 32px;
-  background: var(--color-paper);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-paper);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-soft);
   color: var(--color-ink);
   font-family: var(--font-display);
   font-weight: 800;

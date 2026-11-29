@@ -213,7 +213,7 @@ function Sparkle({ x, y }: { x: number; y: number }) {
       style={{ animation: 'var(--animate-pulse-soft)' }}
       d={`M${x} ${y - 10}l3 7l7 3l-7 3l-3 7l-3 -7l-7 -3l7 -3z`}
       fill={paint('sunshine')}
-      stroke={paint('ink')}
+      stroke={paint('sunshine-deep')}
       strokeWidth={2}
       strokeLinejoin="round"
     />

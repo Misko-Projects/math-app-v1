@@ -94,7 +94,12 @@ export function ChoiceArt({ glyph }: { glyph: ChoiceGlyph }) {
       data-glyph={glyph}
     >
       <path d={`M13 ${l + 4} 51 ${r + 4}`} stroke={INK} strokeWidth="4" />
-      <path d="M32 28 25 45h14Z" fill="var(--color-pebble)" stroke={INK} strokeWidth="3" />
+      <path
+        d="M32 28 25 45h14Z"
+        fill="var(--color-pebble)"
+        stroke="var(--color-wood-deep)"
+        strokeWidth="3"
+      />
       {pan(13, l, glyph === 'left')}
       {pan(51, r, glyph === 'right')}
       {glyph === 'same' ? (

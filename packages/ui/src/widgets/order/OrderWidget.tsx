@@ -486,13 +486,15 @@ function CuePebble({ size }: { size: number }) {
       <path
         d="M8 36c0-14 11-26 25-26 13 0 23 9 23 22 0 13-10 22-24 22S8 49 8 36Z"
         fill="var(--color-sunshine)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-sunshine-deep)"
         strokeWidth="4"
       />
+      {/* Felt, not gloss: a cream running stitch set in from the edge. */}
       <path
-        d="M20 26c3-4 7-6 12-6"
+        d="M15 36c0-10 8-19 18-19 9 0 16 6 16 15 0 9-7 15-17 15S15 45 15 36Z"
         stroke="var(--color-cloud)"
-        strokeWidth="4"
+        strokeWidth="2.5"
+        strokeDasharray="5 4"
         strokeLinecap="round"
         fill="none"
       />
@@ -508,7 +510,7 @@ function PinIcon() {
       <path
         d="M14 8h20l-3 10 6 8H11l6-8-3-10Z"
         fill="var(--color-coral)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-coral-deep)"
         strokeWidth="3.5"
         strokeLinejoin="round"
       />

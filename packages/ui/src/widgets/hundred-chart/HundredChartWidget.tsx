@@ -1186,6 +1186,13 @@ export function HundredChartWidget({
           {token !== null && inWindow(token) ? (
             <span
               className="ni-hc__token"
+              // On a picked (dark) cell the token's inner band is light, on any other cell dark,
+              // so the marker keeps 3:1 on the face it sits on (slice 11 review).
+              data-on={
+                (pattern ? picked.includes(token) : !fill && selected === token)
+                  ? 'picked'
+                  : undefined
+              }
               style={{ ...pos(token), width: plan.cellW, height: plan.cellH }}
               aria-hidden="true"
             />

@@ -380,13 +380,26 @@
   z-index: var(--z-drag);
   box-sizing: border-box;
   padding: 20px;
-  border: 3px solid var(--color-ink);
+  /* The symbol tile it carries (the felt choice tile, .ni-pick): navy edge, grain over cream, its
+     stitch; lifted while it flies. */
+  border: 3px solid var(--color-sea-dark);
   border-radius: var(--radius-pebble);
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
   box-shadow: var(--shadow-lift);
   pointer-events: none;
   transition-property: left, top, width, height;
   transition-timing-function: var(--ease-soft);
+}
+.ni-cmp__flight::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: var(--stitch-width) dashed rgb(63 94 138 / 0.55);
+  border-radius: calc(var(--radius-pebble) - 6px);
+  pointer-events: none;
 }
 
 [data-reduced-motion="true"] .ni-cmp__line line {
