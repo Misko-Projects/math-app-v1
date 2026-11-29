@@ -3651,20 +3651,36 @@ describe.each(FIT_VIEWPORTS)(
       expect(failing).toEqual([]);
     });
 
-    it('MEA.21.t2: a wrong reading with its line keeps the same ruler and plank', async () => {
+    it('MEA.21.t2: the longest quarter-inch object, its question and wrong-answer states', async () => {
       await page.viewport(width, height);
-      const item = itemOf('MEA.21.t2', { mode: 'read', unit: 'in', precision: 4, length: 92 });
+      // The longest quarter-inch read (6 in): a flat-ended plank or log (PR #160 evidence review).
+      const item = itemOf('MEA.21.t2', { mode: 'read', unit: 'in', precision: 4, length: 96 });
       show(item, 'g1-up');
+      // The previous item may still be on screen: let this one render first.
+      for (let k = 0; k < 4; k += 1) await frame();
       await settle('.ni-mlen__parts');
       const before = document.querySelector('.ni-mlen__stage')?.getBoundingClientRect();
-      await build(5);
-      show(item, 'g1-up', { line: { say: 'fb.mc.ruler-whole-only' } }, undefined, true);
+      // Both ends of the object sit on their marks: 0 and 6.
+      const tickX = (v: number) =>
+        document
+          .querySelector(`.ni-mlen .ni-ruler__tick[data-tick="${v}"]`)
+          ?.getBoundingClientRect().left ?? Number.NaN;
+      const obj = document.querySelector('.ni-mlen__object svg')?.getBoundingClientRect();
+      expect(Math.abs((obj?.left ?? 0) - tickX(0))).toBeLessThanOrEqual(2);
+      expect(Math.abs((obj?.right ?? 0) - tickX(6))).toBeLessThanOrEqual(2);
+      expect(await measure('MEA.21.t2')).toEqual([]);
+      await shot('MEA.21.t2', 'longest-question');
+      // Counting the marks, not the spaces: 6 and one fourth.
+      await build(6.25);
+      show(item, 'g1-up', { line: { say: 'fb.mc.ruler-count-ticks' } }, undefined, true);
       await frame();
       const after = document.querySelector('.ni-mlen__stage')?.getBoundingClientRect();
       expect(after?.width).toBeCloseTo(before?.width ?? 0, 0);
-      expect(document.querySelector('.ni-mlen__reading')?.getAttribute('data-reading')).toBe('5');
+      expect(document.querySelector('.ni-mlen__reading')?.getAttribute('data-reading')).toBe(
+        '6.25',
+      );
       expect(await measure('MEA.21.t2')).toEqual([]);
-      await shot('MEA.21.t2', 'wrong-5');
+      await shot('MEA.21.t2', 'longest-wrong-6-1-4');
     });
 
     it('MEA.21.t3: the told length marked on an empty ruler, seeds 1–9 and the longest', async () => {

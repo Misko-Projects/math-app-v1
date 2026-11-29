@@ -847,7 +847,7 @@ export const ReadHalfWhole: Story = {
     ).toHaveLength(8);
     await userEvent.click(within(root).getByRole('button', { name: '1' }));
     // One inch is singular (PR #160 review R2).
-    await expect(within(root).getByRole('status')).toHaveTextContent('Your answer: 1 inch');
+    await expect(within(root).getByRole('status')).toHaveTextContent(/^Your answer: 1 inch$/);
     await userEvent.click(within(root).getByRole('button', { name: 'one half' }));
     await expect(within(root).getByRole('status')).toHaveTextContent(
       'Your answer: 1 and one half inches',

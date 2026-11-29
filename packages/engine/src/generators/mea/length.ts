@@ -102,6 +102,12 @@ const unitSize = (u: string): number | undefined =>
 
 /** Stretchable objects to compare or measure (art-kit sprite ids). */
 export const LENGTH_SPRITES = ['rope', 'ribbon', 'plank', 'log', 'vine'] as const;
+/**
+ * Objects read to the half or quarter inch (MEA.21): only those whose two ends are flat edges
+ * exactly on their marks. A ribbon's forked end, a vine's curl or a rope's knot leaves the end
+ * between two quarter marks (PR #160 evidence review).
+ */
+export const FLAT_END_SPRITES = ['plank', 'log'] as const;
 
 /** Which modes each format builds. */
 const FORMAT_MODES: Record<string, readonly LengthMode[]> = {
@@ -500,7 +506,8 @@ export const meaLength: GeneratorDef = {
     const precision = asNum(params.precision, 1);
     const altLength = asNum(params.altLength);
     const layout = rng.fork('layout');
-    const sprite = layout.pick(LENGTH_SPRITES);
+    // The same single draw either way, so whole-unit items are unchanged.
+    const sprite = layout.pick<string>(precision > 1 ? FLAT_END_SPRITES : LENGTH_SPRITES);
     const all = objectLengths(params);
     // A length in halves or quarters of an inch (MEA.21): its whole inches and its part, said
     // "2 and three fourths" (`fracw`), never "2.75" or "2 3/4".

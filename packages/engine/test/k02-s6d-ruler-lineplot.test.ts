@@ -13,6 +13,7 @@ import {
   measureLength,
   TOLD_RULER_MAX,
 } from '../src/formats/measure-length';
+import { FLAT_END_SPRITES } from '../src/generators/mea/length';
 import { checkResponse } from '../src/items/check';
 import { generateItem, generateItemFromParams } from '../src/items/generate';
 import { itemExampleCorrect, itemSolution } from '../src/items/solution';
@@ -51,6 +52,8 @@ describe('MEA.21 rulers to the half and quarter inch (K02 s6d)', () => {
       expect(widgetConfigSchema.safeParse(w).success).toBe(true);
       expect(measureLength.configSchema.safeParse(w).success).toBe(true);
       expect(isInchParts(w)).toBe(true);
+      // Only objects whose ends are flat edges on their marks (PR #160 evidence review).
+      expect(FLAT_END_SPRITES).toContain(w.object.sprite);
       expect(w.startOffset).toBe(0);
       const v = w.object.length / 16;
       const most = INCH_PART_WHOLE_MAX[w.precision as 0.5 | 0.25];
@@ -229,5 +232,11 @@ describe('PR #160 review round 1', () => {
       kind: 'number',
       value: 2,
     });
+  });
+});
+
+describe('PR #160 evidence review', () => {
+  it('halves and quarters draw only flat-ended objects: a plank or a log', () => {
+    expect([...FLAT_END_SPRITES]).toEqual(['plank', 'log']);
   });
 });
