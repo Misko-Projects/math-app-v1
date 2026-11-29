@@ -522,9 +522,12 @@ function legibilityMisses(stage: HTMLElement, item: GeneratedItem): LegibilityMi
       const r = el.getBoundingClientRect();
       if (r.width <= 1 || r.height <= 1) continue;
       const bar = cardCountedBar(item, el);
+      // A picture graph's half picture (K02 s6c) is the same picture cut in half: it is read as
+      // half of a whole one, so the whole picture it is cut from holds the bar (its width ÷ part).
+      const part = el.matches('.ni-chart__symbol') ? Number(el.getAttribute('data-part')) : 1;
       note(
         'counted',
-        Math.min(r.width, r.height),
+        Math.min(r.width / (part > 0 && part < 1 ? part : 1), r.height),
         `${el.getAttribute('data-sprite') ?? 'part'}${bar === LEGIBILITY_BARS.counted ? '' : ` (bar ${bar})`}`,
         bar,
       );
@@ -2258,6 +2261,103 @@ describe('grade 2 puzzles at their fullest (#17 slice 4e)', () => {
     expect(r.bottom).toBeLessThanOrEqual(s.bottom + SLACK_PX);
     expect(r.right).toBeLessThanOrEqual(s.right + SLACK_PX);
     await shot(id, 'found');
+  });
+});
+
+// K02 slice 6c (#17): DAT.06 and DAT.07, scaled graphs, on seeds 1–9. Every bar ends on a drawn
+// gridline, drawn gridlines are at least 22 px apart, the key's number is at least 32 px; a build
+// is measured after every tap a child makes to finish it (pictures, a half, bar steps).
+describe.each(FIT_VIEWPORTS)('DAT.06 and DAT.07 scaled graphs fit at %s (#17 slice 6c)', (viewport) => {
+  const [width, height] = viewport.split('x').map(Number) as [number, number];
+  const SEEDS9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  /** Bars on drawn gridlines, gridlines ≥ 22 px apart, the key ≥ 32 px (empty: all hold). */
+  const scaleMarks = (where: string): string[] => {
+    const out: string[] = [];
+    const root = document.querySelector(where);
+    if (!root) return [`no ${where}`];
+    const grid = [...root.querySelectorAll<SVGLineElement>('.ni-chart__grid')].map((l) => ({
+      v: Number(l.dataset.value),
+      r: l.getBoundingClientRect(),
+    }));
+    if (grid.length > 0) {
+      const vertical = grid[0] !== undefined && grid[0].r.width > grid[0].r.height;
+      const pos = grid.map((g) => (vertical ? g.r.top : g.r.left)).sort((a, b) => a - b);
+      for (let i = 1; i < pos.length; i += 1) {
+        const gap = (pos[i] as number) - (pos[i - 1] as number);
+        if (gap < 22) out.push(`gridlines ${gap.toFixed(1)} px apart`);
+      }
+      for (const bar of root.querySelectorAll<SVGElement>('.ni-chart__bar')) {
+        const v = Number(bar.dataset.value);
+        if (v > 0 && !grid.some((g) => Math.abs(g.v - v) < 1e-6))
+          out.push(`a bar of ${v} ends between gridlines`);
+      }
+    }
+    const key = root.querySelector<HTMLElement>('.ni-chart__keytext');
+    if (key) {
+      // the key's size as drawn: its font size times the scale the chart is drawn at
+      const k = key.offsetWidth > 0 ? key.getBoundingClientRect().width / key.offsetWidth : 1;
+      const px = Number.parseFloat(getComputedStyle(key).fontSize) * k;
+      if (px < 32) out.push(`the key is ${px.toFixed(1)} px`);
+    }
+    return out;
+  };
+
+  it('DAT.06.t1/t2, DAT.07.t1–t3: every read graph keeps its marks', async () => {
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    for (const id of ['DAT.06.t1', 'DAT.06.t2', 'DAT.07.t1', 'DAT.07.t2', 'DAT.07.t3']) {
+      const template = content.store.graph.templates[id] as ItemTemplate;
+      for (const seed of SEEDS9) {
+        show(engine.generateItem(template, seed), ageModeOf(template));
+        const misfit = [...(await measure(id)), ...scaleMarks('.ni-bgr')];
+        if (misfit.length > 0) failing.push(`${id} seed ${seed}: ${misfit.join('; ')}`);
+      }
+    }
+    expect(failing).toEqual([]);
+  });
+
+  it('DAT.06.t3 and t4: every tap that builds the graph keeps it inside the area', async () => {
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    for (const id of ['DAT.06.t3', 'DAT.06.t4']) {
+      const template = content.store.graph.templates[id] as ItemTemplate;
+      for (const seed of SEEDS9) {
+        const item = engine.generateItem(template, seed);
+        show(item, ageModeOf(template));
+        const first = [...(await measure(id)), ...scaleMarks('.ni-bgb__chart')];
+        if (first.length > 0) failing.push(`${id} seed ${seed} first: ${first.join('; ')}`);
+        const w = item.widget;
+        if (w.format !== 'bar-graph-build') throw new Error(`${id} builds`);
+        const scale = w.chart.scale;
+        // the supply stays picked up after a placement: pick a chip only to change it
+        let held: 'mark' | 'half' | null = null;
+        for (const [i, c] of w.chart.categories.entries()) {
+          const steps = (w.data.values[i] as number) / scale;
+          const taps: ('mark' | 'half')[] = [
+            ...Array.from({ length: Math.floor(steps) }, () => 'mark' as const),
+            ...(steps % 1 === 0.5 ? (['half'] as const) : []),
+          ];
+          for (const [k, chip] of taps.entries()) {
+            if (held !== chip) {
+              await userEvent.click(
+                document.querySelector(`.ni-bgb__chip[data-item="${chip}"]`) as Element,
+              );
+              held = chip;
+            }
+            await userEvent.click(
+              document.querySelector(`.ni-bgb__lane[data-slot="${c.id}"]`) as Element,
+            );
+            const misfit = [...(await measure(id)), ...scaleMarks('.ni-bgb__chart')];
+            if (misfit.length > 0)
+              failing.push(`${id} seed ${seed} ${c.id} tap ${k + 1}: ${misfit.join('; ')}`);
+          }
+        }
+        if (SHOTS.includes(id))
+          await page.screenshot({ path: `__fit__/${id}-s${seed}-built-${viewport}.png` });
+      }
+    }
+    expect(failing).toEqual([]);
   });
 });
 

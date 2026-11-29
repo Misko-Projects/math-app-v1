@@ -8,7 +8,7 @@ import type { ItemTemplate } from '@number-island/shared';
 import { widgetConfigSchema } from '@number-island/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initContent, resetContent } from '../src/content/binding';
-import { SCALED_UNITS_MAX } from '../src/generators/data/chart';
+import { SCALED_BAR_STEPS_MAX, SCALED_UNITS_MAX } from '../src/generators/data/chart';
 import { formatModel } from '../src/formats';
 import { checkResponse } from '../src/items/check';
 import { generateItem } from '../src/items/generate';
@@ -96,6 +96,12 @@ const three: Record<string, Short> = {
   b: { int: [1, 10] },
   c: { int: [1, 10] },
 };
+const three8: Record<string, Short> = {
+  categories: 3,
+  a: { int: [1, 8] },
+  b: { int: [1, 8] },
+  c: { int: [1, 8] },
+};
 const two: Record<string, Short> = { categories: 2, a: { int: [1, 10] }, b: { int: [1, 10] } };
 const SCALED: ItemTemplate[] = [
   scaledTpl('S.read.pic2', 'bar-graph-read', {
@@ -112,13 +118,13 @@ const SCALED: ItemTemplate[] = [
     question: 'difference',
   }),
   scaledTpl('S.read.bar', 'bar-graph-read', {
-    ...three,
+    ...three8,
     kind: 'bar',
     scale: { choice: [2, 5] },
     question: { choice: ['how-many', 'difference'] },
   }),
   scaledTpl('S.read.combined', 'bar-graph-read', {
-    ...three,
+    ...three8,
     kind: 'bar',
     scale: { choice: [2, 5] },
     question: 'combined',
@@ -135,9 +141,9 @@ const SCALED: ItemTemplate[] = [
   }),
   scaledTpl('S.build.bar', 'bar-graph-build', {
     ...three,
-    a: { int: [1, 8] },
-    b: { int: [1, 8] },
-    c: { int: [1, 8] },
+    a: { int: [1, 6] },
+    b: { int: [1, 6] },
+    c: { int: [1, 6] },
     kind: 'bar',
     scale: { choice: [2, 5] },
     mode: 'bars',
@@ -199,7 +205,9 @@ describe('scaled data.chart draws (K02 s6c)', () => {
         // a whole picture or step, or a half picture on a picture graph at scale 2 only
         const half = chart.kind === 'picture' && chart.scale === 2 && steps % 1 === 0.5;
         expect(Number.isInteger(steps) || half, at).toBe(true);
-        expect(Math.ceil(steps)).toBeLessThanOrEqual(SCALED_UNITS_MAX);
+        expect(Math.ceil(steps)).toBeLessThanOrEqual(
+          chart.kind === 'bar' ? SCALED_BAR_STEPS_MAX : SCALED_UNITS_MAX,
+        );
         expect(v).toBeGreaterThan(0);
       }
       expect(chart.axisMax / chart.scale).toBeLessThanOrEqual(SCALED_UNITS_MAX);

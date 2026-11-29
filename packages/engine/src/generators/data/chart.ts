@@ -45,6 +45,17 @@ const SCALES = [1, 2, 5];
 const HALVES = ['none', 'a', 'b', 'c'];
 /** The most pictures (a half counts as one) or axis steps a scaled category draws (K02 s6c). */
 export const SCALED_UNITS_MAX = 10;
+/**
+ * The most gridline steps a scaled bar reaches (K02 s6c): eight, so the axis tops out at eight
+ * steps (labels every second line) and gridlines stay at least 22 px apart at 960 × 600; nine or
+ * ten steps would round the axis up to ten, about 20 px apart.
+ */
+export const SCALED_BAR_STEPS_MAX = 8;
+/**
+ * A bar the child builds at a scale reaches at most six steps: the build board is shorter than the
+ * read board (its supply and data take room), and eight steps draw gridlines 21.6 px apart there.
+ */
+export const SCALED_BUILD_BAR_STEPS_MAX = 6;
 const KINDS = ['picture', 'bar', 'tally', 'table'];
 const DATA = ['objects', 'tally', 'table'];
 const MODES = ['bars', 'pictures', 'tally'];
@@ -104,6 +115,8 @@ function scaledOk(p: Record<string, unknown>, format: string): boolean {
   // pictures and bars both at 2 or 5: vertical bars count to at most 99 (GRAPH_VERTICAL_TOP_MAX)
   if ((kind !== 'picture' && kind !== 'bar') || (scale !== 2 && scale !== 5)) return false;
   if (format === 'number-pad' && (kind !== 'picture' || half !== 'none')) return false;
+  const barMax = format === 'bar-graph-build' ? SCALED_BUILD_BAR_STEPS_MAX : SCALED_BAR_STEPS_MAX;
+  if (kind === 'bar' && units(p).some((u) => u > barMax)) return false;
   if (half === 'none') return true;
   if (kind !== 'picture' || scale !== 2) return false;
   const i = 'abc'.indexOf(half);
