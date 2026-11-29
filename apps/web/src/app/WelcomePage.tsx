@@ -76,7 +76,7 @@ const CodeIcon = () => (
       width="24"
       height="16"
       rx="4"
-      className="fill-cloud stroke-ink"
+      className="fill-cloud stroke-wood-deep"
       strokeWidth="2"
     />
     {[9, 14, 19, 24].map((x) => (
