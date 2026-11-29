@@ -167,7 +167,7 @@ function BackKeyIcon() {
       <path
         d="M17 10h22a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H17L4 24 17 10Z"
         fill="var(--color-paper)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-wood-deep)"
         strokeWidth="3"
         strokeLinejoin="round"
       />

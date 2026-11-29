@@ -438,7 +438,7 @@ export function AnswerIcon() {
         height="30"
         rx="7"
         fill="var(--color-cloud)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-wood-deep)"
         strokeWidth="3"
       />
       <path d="M12 31h14" stroke="var(--color-pebble-deep)" strokeWidth="3" strokeLinecap="round" />

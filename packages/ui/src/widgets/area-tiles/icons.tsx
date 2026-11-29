@@ -33,7 +33,7 @@ const tile = (x: number, y: number, s: number, key?: string) => (
     height={s}
     rx={s * 0.2}
     fill="var(--color-sun)"
-    stroke={INK}
+    stroke="var(--color-sun-deep)"
     strokeWidth="3"
   />
 );
@@ -141,7 +141,7 @@ export function WholeIcon() {
         height="36"
         rx="4"
         fill="var(--color-cloud)"
-        stroke={INK}
+        stroke="var(--color-wood-deep)"
         strokeWidth="3"
       />
       <path

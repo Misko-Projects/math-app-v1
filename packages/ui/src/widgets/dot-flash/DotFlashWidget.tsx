@@ -82,7 +82,7 @@ function EyeIcon() {
       <path
         d="M4 24C9 15 16 11 24 11s15 4 20 13c-5 9-12 13-20 13S9 33 4 24Z"
         fill="var(--color-cloud)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-wood-deep)"
         strokeWidth="3"
         strokeLinejoin="round"
       />
@@ -91,7 +91,7 @@ function EyeIcon() {
         cy="24"
         r="8"
         fill="var(--color-sea-deep)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-sea-dark)"
         strokeWidth="3"
       />
       <circle cx="24" cy="24" r="3" fill="var(--color-ink)" />

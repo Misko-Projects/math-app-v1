@@ -182,13 +182,13 @@ function Thumb({ up }: { up: boolean }) {
           height="21"
           rx="2.5"
           fill="var(--color-sea)"
-          stroke={ink}
+          stroke="var(--color-sea-deep)"
           strokeWidth="3"
         />
         <path
           d="M14 22h5l6-11c1.5-3 6.5-2.5 7 1l-1 8h8.5c3 0 5 2.6 4.4 5.5l-2.6 12c-.6 2.6-2.8 4.5-5.5 4.5H14Z"
           fill="var(--color-sunshine-light)"
-          stroke={ink}
+          stroke="var(--color-sunshine-deep)"
           strokeWidth="3"
         />
         <path d="M29 28h9M29 34h8M28 40h6" stroke={ink} strokeWidth="2" opacity="0.55" />

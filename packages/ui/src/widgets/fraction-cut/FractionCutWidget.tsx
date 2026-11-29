@@ -129,7 +129,7 @@ function KnifeIcon({ angle }: { angle: number }) {
         <path
           d="M24 3c5 6 6 14 5 22H19c-1-8 0-16 5-22Z"
           fill="var(--color-cloud)"
-          stroke="var(--color-ink-soft)"
+          stroke="var(--color-wood-deep)"
           strokeWidth="2.5"
           strokeLinejoin="round"
         />

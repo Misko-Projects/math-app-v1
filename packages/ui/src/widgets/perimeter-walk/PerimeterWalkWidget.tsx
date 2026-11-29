@@ -1335,7 +1335,7 @@ function NotEqualIcon() {
         cy="16"
         r="14"
         fill="var(--color-coral)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-coral-deep)"
         strokeWidth="2.5"
       />
       <path
@@ -1359,7 +1359,7 @@ function GripIcon() {
         cy="32"
         r="29.5"
         fill="rgb(255 255 255 / 0.35)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-sea-dark)"
         strokeWidth="5"
       />
       <g fill="var(--color-ink)">
@@ -1373,7 +1373,7 @@ function GripIcon() {
         cy="32"
         r="6"
         fill="var(--color-sunshine)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-sunshine-deep)"
         strokeWidth="3"
       />
     </svg>

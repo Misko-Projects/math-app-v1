@@ -26,7 +26,7 @@ export function ClearArt() {
       <path
         d="M17 10h22a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H17L4 24 17 10Z"
         fill="var(--color-paper)"
-        stroke={INK}
+        stroke="var(--color-wood-deep)"
         strokeWidth="3"
       />
       <path d="M22 18l12 12M34 18 22 30" stroke="var(--color-coral-deep)" strokeWidth="4" />
