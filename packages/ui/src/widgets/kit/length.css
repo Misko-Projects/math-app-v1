@@ -18,7 +18,8 @@
 }
 .ni-len__log {
   fill: var(--color-wood-deep);
-  stroke: var(--color-ink-soft);
+  /* Its own darker brown (same hue), not an ink outline. */
+  stroke: color-mix(in srgb, var(--color-wood-deep) 65%, var(--felt-shade));
 }
 .ni-len__log-end {
   fill: var(--color-sand-deep);
