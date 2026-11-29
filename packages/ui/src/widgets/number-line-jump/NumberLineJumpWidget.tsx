@@ -84,9 +84,11 @@ export type JumpSpeech = { number: number } | { key: string; vars?: Record<strin
  * Elsewhere it says the landing number.
  */
 export function hopSpeech(c: Config, by: number, landed: number): JumpSpeech {
-  // A clock timeline (K02 slice 6b) counts minutes after an hour: its values are not times, and
-  // where the hops have got to from the start is the answer. Its hops say themselves too.
-  if (c.thenAsk !== 'landing' && c.clockHour === undefined) return { number: landed };
+  // Where the item asks the total jump (K02 slice 6b: a difference, elapsed minutes, change), a
+  // landing another way of counting up reaches can be that total (40¢ + 10 + 10 lands on 60, the
+  // change from a dollar); a clock timeline's values are minutes after an hour, not times. Their
+  // hops say themselves too. Only an item that asks nothing says where the hop landed.
+  if (c.thenAsk === null && c.clockHour === undefined) return { number: landed };
   return { key: by < 0 ? 'ui.nlj.hop-back' : 'ui.nlj.hop', vars: { n: Math.abs(by) } };
 }
 
@@ -1096,13 +1098,22 @@ export function NumberLineJumpWidget({
           const landed = hop(by);
           await pause(reduced ? 0 : HOP_MS);
           if (!alive.current) return;
-          sayNumber(landed);
+          // A worked hop says what a child's hop says where that hides an asked total (above);
+          // a worked landing item still counts aloud where it lands, as before.
+          if (c.thenAsk === 'total-jump' || c.clockHour !== undefined) {
+            sayJump(hopSpeech(c, by, landed));
+          } else {
+            sayNumber(landed);
+          }
           await pause(reduced ? 0 : 220);
         } else if (action.op === 'highlight') {
           const at = num(action, 'at');
           if (at === null) return;
           setHighlight(at);
-          sayNumber(at);
+          // A clock timeline's places are minutes after an hour (a start at :20 is "20", which
+          // can be the minutes asked): the hint names the dot instead.
+          if (c.clockHour !== undefined) sayJump(hopperLabel(c, at));
+          else sayNumber(at);
           await pause(reduced ? 0 : 1000);
         } else if (action.op === 'label-landing') {
           const value = askedValue(hopsRef.current);

@@ -99,3 +99,27 @@ describe('a clock timeline (K02 slice 6b) never says a minute count', () => {
     expect([...bad]).toEqual([]);
   });
 });
+
+describe('an item that asks the total jump never says where a hop lands (review R1, #157)', () => {
+  const totals = shippedItems('number-line-jump').filter(
+    (i) => (i.widget as NumberLineJumpConfig).thenAsk === 'total-jump',
+  );
+
+  it('walks the shipped total-jump items, MON.07.t3 among them', () => {
+    expect(totals.some((i) => i.templateId === 'MON.07.t3')).toBe(true);
+  });
+
+  it('each hop says the hop, whatever it lands on', () => {
+    const bad = new Set<string>();
+    for (const item of totals) {
+      const c = item.widget as NumberLineJumpConfig;
+      let at = c.start;
+      for (const by of hopsTo(c)) {
+        at += by;
+        const said = hopSpeech(c, by, at);
+        if ('number' in said || said.key !== 'ui.nlj.hop') bad.add(item.templateId);
+      }
+    }
+    expect([...bad]).toEqual([]);
+  });
+});

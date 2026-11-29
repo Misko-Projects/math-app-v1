@@ -1382,3 +1382,65 @@ export const ClockTimeline: Story = {
     });
   },
 };
+
+const clockDemo: WidgetDemo = createDemoController({ strict: true });
+
+/**
+ * Review R1 (#157): the timeline's hint points at the first dot without saying its place (3:20 is
+ * "20", the minutes asked from 3:20 to 3:40), and worked hops say the hop, not the landing.
+ */
+export const ClockTimelineDemoSaysNoMinutes: Story = {
+  args: {
+    config: { ...clockTimeline, min: 0, max: 60, start: 20, target: 40 },
+    tier: 'pictorial',
+    disabled: true,
+    demo: clockDemo,
+  },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    await findWidget(canvasElement, ROOT);
+    await clockDemo.play({ op: 'highlight', args: { at: 20 } });
+    await expect(audio.say).toHaveBeenCalledWith('ui.nlj.on-first-dot', undefined);
+    await clockDemo.play({ op: 'hop', args: { by: 10 } });
+    await clockDemo.play({ op: 'hop', args: { by: 10 } });
+    await expect(audio.say).toHaveBeenCalledWith('ui.nlj.hop', { n: 10 });
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 20 }]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 40 }]);
+  },
+};
+
+/** MON.07.t3: change from a dollar for 40¢. */
+const changeLine: Config = {
+  format: 'number-line-jump',
+  min: 0,
+  max: 100,
+  ticksEvery: null,
+  labelsEvery: null,
+  start: 40,
+  goal: 'difference',
+  target: 100,
+  allowedJumps: [1, 5, 10, 25],
+  path: 'open',
+  thenAsk: 'total-jump',
+};
+
+/**
+ * Review R1 (#157): counting up 40¢ by tens lands on 60, the change from a dollar. A hop on an item
+ * that asks the total says the hop, never where it lands.
+ */
+export const ChangeHopsSayTheHop: Story = {
+  args: { config: changeLine },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await expect(audio.say).toHaveBeenCalledWith('ui.nlj.hop', { n: 10 });
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 60 }]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 50 }]);
+  },
+};

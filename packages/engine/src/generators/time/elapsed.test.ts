@@ -12,6 +12,7 @@ import { checkResponse } from '../../items/check';
 import { generateItemFromParams } from '../../items/generate';
 import { itemExampleCorrect, itemSolution, replaySteps } from '../../items/solution';
 import { changeIsPrice, elapsedHundred } from '../../misconceptions/rules/elapsedChange';
+import { registry } from '../index';
 import { CHANGE_PAID, changeHops, changeOk } from '../money/change';
 import { minuteTimes, timeOptionId } from './clock';
 import {
@@ -107,6 +108,33 @@ describe('time.elapsed', () => {
   const line = tpl('time.elapsed', 'number-line-jump');
   const pad = tpl('time.elapsed', 'number-pad');
   const set = tpl('time.elapsed', 'clock-set');
+
+  it('a worked clock-set turns the long hand the whole time, on or back (review R1: 3:50 + 60)', () => {
+    const model = formatModel('clock-set');
+    for (const unknown of ['end', 'start']) {
+      for (const m of STARTS) {
+        for (const minutes of DURATIONS) {
+          const span = m + minutes <= 60 ? 'within' : 'across';
+          if (!spanFits(span, m, minutes)) continue;
+          const item = generateItemFromParams(set, { h: 3, m, minutes, span, unknown });
+          let s = model?.initialState(item.widget as never) as unknown as { t: number };
+          const start = s.t;
+          let travelled = 0;
+          for (const step of itemSolution(item, set)) {
+            if (step.action?.op !== 'drag-minute') continue;
+            const next = model?.apply(s as never, step.action) as unknown as { t: number };
+            const d = (next.t - s.t + 720) % 720;
+            travelled += unknown === 'end' ? d : 720 - d;
+            // Each step turns the long hand at most half round, in the asked direction.
+            expect(unknown === 'end' ? d : 720 - d).toBeLessThanOrEqual(30);
+            s = next;
+          }
+          expect(travelled, `${unknown} ${m}+${minutes}`).toBe(minutes);
+          expect((s.t - start + 720) % 720).toBe(unknown === 'end' ? minutes : 720 - minutes);
+        }
+      }
+    }
+  });
 
   it('every start and duration builds a sound timeline, pad and clock-set item', () => {
     for (const span of ['within', 'across']) {
@@ -267,6 +295,11 @@ describe('time.clock minute pick and lens (TIM.03)', () => {
 });
 
 describe('money.coins change (MON.07)', () => {
+  it('the change params draw nothing by default, so shipped money items keep their seeds (review R1)', () => {
+    const params = registry.get('money.coins')?.params ?? {};
+    for (const k of ['price', 'paid', 'line']) expect(params[k]?.default.kind, k).toBe('const');
+  });
+
   const mc = tpl('money.coins', 'make-change', { mode: 'change' });
   const nl = tpl('money.coins', 'number-line-jump', { mode: 'change' });
 

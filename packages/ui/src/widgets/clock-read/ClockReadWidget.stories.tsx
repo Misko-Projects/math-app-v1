@@ -571,6 +571,12 @@ export const LensPick: Story = {
     const root = await findWidget(canvasElement, ROOT);
     await expectGeared(root, 9, 52);
     await expectLens(root, 52);
+    // Review R1: a screen reader hears where the hands point (as a child sees them), not the time.
+    const face = root.querySelector('.ni-clock') as SVGSVGElement;
+    await expect(face.getAttribute('aria-label')).toBe(
+      'The long hand points 2 little marks past the 10. The short hand is between the 9 and the 10.',
+    );
+    await expect(face.getAttribute('aria-label') ?? '').not.toMatch(/\d:\d\d/);
     await userEvent.click(within(root).getByRole('button', { name: '9:52' }));
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'choice', id: 'time-9-52' });
@@ -583,6 +589,9 @@ export const LensOnAFive: Story = {
     const root = await findWidget(canvasElement, ROOT);
     await expectGeared(root, 4, 35);
     await expectLens(root, 35);
+    await expect(root.querySelector('.ni-clock')?.getAttribute('aria-label')).toBe(
+      'The long hand points at the 7. The short hand is between the 4 and the 5.',
+    );
   },
 };
 

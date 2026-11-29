@@ -36,6 +36,7 @@ import {
   useRoomy,
   useSubmitGuard,
 } from '../kit';
+import { handPositions } from '../kit/ClockLens';
 import type { ConfigFor, WidgetProps } from '../types';
 import './clock-set.css';
 
@@ -406,22 +407,7 @@ export function ClockSetWidget({
   // readout; their hands are described instead. Main's items are unchanged.
   const describeHands =
     !config.showDigital && (config.precision === 1 || config.prompt === 'elapsed');
-  const handsSaid = (ft: number) => {
-    const { h, m } = timeOf(ft);
-    const five = m - (m % 5);
-    const n = five === 0 ? 12 : five / 5;
-    const long =
-      m % 5 === 0
-        ? t('ui.clock.long-at', { n })
-        : m % 5 === 1
-          ? t('ui.clock.long-past-one', { n })
-          : t('ui.clock.long-past', { k: m % 5, n });
-    const short =
-      m === 0
-        ? t('ui.clock.short-at', { n: h })
-        : t('ui.clock.short-between', { n: h, next: (h % 12) + 1 });
-    return `${long} ${short}`;
-  };
+  const handsSaid = (ft: number) => handPositions(ft, t);
 
   const handButton = (hand: Hand) => {
     const id: Item = hand === 'minute' ? 'hand-minute' : 'hand-hour';

@@ -33,7 +33,7 @@ import {
   useRoomy,
   useSubmitGuard,
 } from '../kit';
-import { ClockLens, LensRing, lensLeader } from '../kit/ClockLens';
+import { ClockLens, handPositions, LensRing, lensLeader } from '../kit/ClockLens';
 import type { ConfigFor, WidgetProps } from '../types';
 import './clock-read.css';
 
@@ -339,7 +339,9 @@ export function ClockReadWidget({
           : null,
     invitedId !== null ? `option:${invitedId}` : invitedBoxId !== '' ? `box:${invitedBoxId}` : '',
   );
-  const label = t('ui.widget.picture');
+  // A face with the lens (TIM.03) says where its hands point, as a child sees them; never the
+  // time (review R1: a screen-reader child must be able to read the hands to answer).
+  const label = config.lens ? handPositions(time, t) : t('ui.widget.picture');
   const fives = state.fives !== null && state.fives > 0 ? { from: 0, to: state.fives } : null;
 
   // The lens's leader, from the face and lens as laid out (in the root's own px, whatever scale

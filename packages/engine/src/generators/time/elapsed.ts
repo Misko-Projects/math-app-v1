@@ -85,6 +85,22 @@ export function elapsedHops(m: number, minutes: number): number[] {
   return out;
 }
 
+/**
+ * Where the long hand stops on each step of a worked turn of `minutes` from minute `from`, on
+ * (clockwise) or back: steps of at most 30 minutes, so each drag turns exactly its step.
+ */
+export function minuteTurns(from: number, minutes: number, back = false): number[] {
+  const out: number[] = [];
+  let at = from;
+  for (let left = minutes; left > 0; ) {
+    const step = Math.min(30, left);
+    at = (((at + (back ? -step : step)) % 60) + 60) % 60;
+    out.push(at);
+    left -= step;
+  }
+  return out;
+}
+
 /** "Subtracting the clock readings as numbers": 3:50 to 4:10 is 410 − 350 = 60 (MC.elapsed-hundred). */
 export function hundredDifference(h: number, m: number, minutes: number): number {
   const end = addMinutes(h, m, minutes);
@@ -270,11 +286,17 @@ export const timeElapsed: GeneratorDef = {
     if (w.format === 'clock-set') {
       const before = w.elapsed?.before === true;
       const { h: th, m: tm } = w.target;
+      // The long hand turns the whole way, at most half round a step (a drag turns under a full
+      // turn), so an hour or more shows as a full turn and the short hand follows it.
+      const dir = before ? 'ccw' : 'cw';
+      const turns = minuteTurns(w.start.m, minutes, before);
       return [
-        say(
-          before ? 'gen.time.elapsed.long-hand-back' : 'gen.time.elapsed.long-hand-on',
-          {},
-          { op: 'drag-minute', args: { to: tm, dir: before ? 'ccw' : 'cw' } },
+        ...turns.map((to) =>
+          say(
+            before ? 'gen.time.elapsed.long-hand-back' : 'gen.time.elapsed.long-hand-on',
+            {},
+            { op: 'drag-minute', args: { to, dir } },
+          ),
         ),
         say(
           before ? 'gen.time.elapsed.starts' : 'gen.time.elapsed.ends',

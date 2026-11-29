@@ -25,6 +25,31 @@ export const LENS_CENTRE_R = 81;
 /** The ring on the face: small, on the ticks, clear of the numbers (r 62). */
 export const LENS_RING_R = 12;
 
+/**
+ * Where each hand points, as a child looking at the face sees it (K02 slice 6b; never the time
+ * itself): "The long hand points 2 little marks past the 4. The short hand is between the 3 and
+ * the 4." `t` is the face time; `say` renders a narration key.
+ */
+export function handPositions(
+  t: number,
+  say: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  const { h, m } = timeOf(onFace(t));
+  const five = m - (m % 5);
+  const n = five === 0 ? 12 : five / 5;
+  const long =
+    m % 5 === 0
+      ? say('ui.clock.long-at', { n })
+      : m % 5 === 1
+        ? say('ui.clock.long-past-one', { n })
+        : say('ui.clock.long-past', { k: m % 5, n });
+  const short =
+    m === 0
+      ? say('ui.clock.short-at', { n: h })
+      : say('ui.clock.short-between', { n: h, next: (h % 12) + 1 });
+  return `${long} ${short}`;
+}
+
 /** The five-minute stretch a time's long hand lies in: its first minute (0, 5, … 55). */
 export function lensStretch(t: number): number {
   const m = timeOf(onFace(t)).m;
