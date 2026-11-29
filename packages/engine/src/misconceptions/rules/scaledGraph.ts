@@ -58,7 +58,7 @@ function predictIgnored(item: GeneratedItem): ResponseValue | null {
 
 function predictHalfWhole(item: GeneratedItem): ResponseValue | null {
   const s = scaled(item);
-  if (!s || !s.values.some((v) => !Number.isInteger(v / s.scale))) return null;
+  if (!s?.values.some((v) => !Number.isInteger(v / s.scale))) return null;
   const buggy = work(s.values.map((v) => Math.ceil(v / s.scale - 1e-9) * s.scale));
   const ignored = predictIgnored(item);
   if (buggy === s.correct || (ignored?.kind === 'number' && ignored.value === buggy)) return null;

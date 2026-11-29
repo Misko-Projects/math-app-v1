@@ -25,6 +25,7 @@
 //   `{ values }` in chart category order; response `{ values }`.
 
 import type { ChartSpec, LessonStep, ResponseValue, StimulusSpec } from '@number-island/shared';
+import { BUILD_PICTURES_MAX } from '../../formats/bar-graph';
 import {
   asNum,
   asStr,
@@ -35,7 +36,6 @@ import {
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
-import { BUILD_PICTURES_MAX } from '../../formats/bar-graph';
 import { SORT_KINDS } from './sort';
 
 /** The questions a template that names none draws from (unchanged since K01, so seeds hold). */

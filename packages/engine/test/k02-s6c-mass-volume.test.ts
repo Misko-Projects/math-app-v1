@@ -30,7 +30,7 @@ describe('MEA.17–MEA.19 draws (K02 s6c)', () => {
           item.widget.format === 'number-pad' || item.widget.format === 'numeral-pick'
             ? item.widget.stimulus
             : null;
-        if (!g || g.kind !== 'gauge') throw new Error(`${id} s${seed}: no gauge`);
+        if (g?.kind !== 'gauge') throw new Error(`${id} s${seed}: no gauge`);
         expect(g.value % g.ticksEvery, `${id} s${seed}`).toBe(0);
         expect(g.value).toBeGreaterThan(g.min);
         expect(g.value).toBeLessThan(g.max);
@@ -52,12 +52,14 @@ describe('MEA.17–MEA.19 draws (K02 s6c)', () => {
       const item = generateItem(t, seed);
       if (item.widget.format !== 'shape-sort') throw new Error(id);
       for (const c of item.widget.cards) {
-        const sprite = c.card.kind === 'object' ? c.card.sprite : '';
+        const card = c.card as { kind?: string; sprite?: string; props?: Record<string, unknown> };
+        expect(card.kind).toBe('object');
+        const sprite = card.sprite ?? '';
         expect(sprite).not.toBe('jug');
         const first = (sort.first.sprites as readonly string[]).includes(sprite);
         const second = (sort.second.sprites as readonly string[]).includes(sprite);
         expect(first !== second, `${id} s${seed} ${sprite}`).toBe(true);
-        expect(c.card.kind === 'object' && c.card.props.unit).toBe(
+        expect(card.props?.unit).toBe(
           first ? sort.first.value : sort.second.value,
         );
       }

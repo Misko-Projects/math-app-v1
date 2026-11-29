@@ -41,6 +41,7 @@ import {
 } from './rules/fractionLine';
 import { fractionCompareTops, fractionPartToPart, fractionSwapped } from './rules/fractionNames';
 import { fractionUnequalParts } from './rules/fractionUnequalParts';
+import { gaugeCountTicks, gaugeNearestLabel } from './rules/gaugeReading';
 import { hourHandNext } from './rules/hourHandNext';
 import { hourMinuteSwap } from './rules/hourMinuteSwap';
 import {
@@ -73,10 +74,9 @@ import { patternRestart } from './rules/patternRestart';
 import { perceptualSize } from './rules/perceptualSize';
 import { placeSwap } from './rules/placeSwap';
 import { recountFromOne } from './rules/recountFromOne';
-import { graphHalfAsWhole, graphScaleIgnored } from './rules/scaledGraph';
-import { gaugeCountTicks, gaugeNearestLabel } from './rules/gaugeReading';
 import { roundDownAlways, roundWrongPlace } from './rules/rounding';
 import { rulerCountTicks, rulerReadEnd } from './rules/rulerReading';
+import { graphHalfAsWhole, graphScaleIgnored } from './rules/scaledGraph';
 import { startUnknownReversed } from './rules/startUnknownReversed';
 import { symbolReversed } from './rules/symbolReversed';
 import { teenReversal } from './rules/teenReversal';
