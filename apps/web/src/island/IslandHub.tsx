@@ -841,8 +841,9 @@ export function IslandHub({
                     </SpeechBubble>
                     {/* The resident, and the speaker's place beside it: the row is at least as tall
                         and as wide as the speaker needs, so a short family of small islanders never
-                        lets the speaker reach up over the bubble. The place is the speaker's box
-                        less the button's 4 px padding (the speaker sits at the card's corner). */}
+                        lets the speaker reach up over the bubble. The place is as wide as the
+                        speaker less the button's 4 px padding (the speaker sits at the card's
+                        corner) and as tall as the speaker, so it keeps ≥ 12 px under the bubble. */}
                     <span className="flex items-end gap-3 self-stretch">
                       {resident ? (
                         <Pebbling
@@ -857,7 +858,7 @@ export function IslandHub({
                         data-speaker-place=""
                         style={{
                           width: 'calc(var(--target-icon) - 4px)',
-                          height: 'calc(var(--target-icon) - 4px)',
+                          height: 'var(--target-icon)',
                         }}
                       />
                     </span>
