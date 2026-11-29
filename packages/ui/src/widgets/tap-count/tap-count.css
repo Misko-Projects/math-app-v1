@@ -55,16 +55,20 @@
   flex-direction: row-reverse;
 }
 
-/* "Start here": a sunshine pebble with an ink arrow pointing into the row. */
+/* "Start here": a sunshine felt tag (its same-hue edge, the grain) with an ink arrow pointing into
+   the row (the arrow is the mark a child reads; the tag around it is felt). */
 .ni-tapc__cue {
   flex: none;
   display: grid;
   place-items: center;
   box-sizing: border-box;
   padding: 10px;
-  border: 3px solid var(--color-ink);
+  border: 3px solid var(--color-sunshine-deep);
   border-radius: 50%;
-  background: var(--color-sunshine);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine);
+  background-blend-mode: soft-light;
   box-shadow: var(--shadow-ledge);
 }
 .ni-tapc__cue[data-from="right"] svg {
@@ -235,9 +239,13 @@ button.ni-tapc__obj:focus-visible {
   min-width: 52px;
   height: 44px;
   padding: 0.14em 8px 0;
-  border: 3px solid var(--color-ink);
+  /* A count tag: sunshine felt with its same-hue edge, the grain; numeral unchanged. */
+  border: 3px solid var(--color-sunshine-deep);
   border-radius: 999px;
-  background: var(--color-sunshine);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine);
+  background-blend-mode: soft-light;
   color: var(--color-ink);
   font-family: var(--font-display);
   font-size: 2rem;
