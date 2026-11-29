@@ -65,9 +65,10 @@ describe('puzzle-grid furniture in felt (slice 10)', () => {
     expect(contrastRatio(PALETTE.sea, PALETTE.sand)).toBeGreaterThanOrEqual(2);
     expect(contrastRatio(SUN_EDGE, PALETTE.sand)).toBeGreaterThanOrEqual(2);
     expect(art).not.toMatch(/stroke=\{INK\}\s+strokeWidth="3"\s*\/>\s*\)/);
-    // Only the rectangle's half line (meaning) and the Clear glyph's outline (the pad's
-    // backspace glyph, as drawn on every pad) stay ink.
-    expect(art.match(/\{INK\}/g)).toHaveLength(2);
+    // Only the rectangle's half line (meaning) stays ink; the Clear glyph's key shape takes the
+    // pad's backspace glyph edge (wood-deep, slice 11: no ink outline around a filled shape).
+    expect(art.match(/\{INK\}/g)).toHaveLength(1);
+    expect(art).toContain('stroke="var(--color-wood-deep)"');
   });
 
   it('draws the look mark without an ink ring, ≥ 3:1 on every box it marks', () => {
