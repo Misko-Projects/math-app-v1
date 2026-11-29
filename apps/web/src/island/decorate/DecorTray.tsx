@@ -10,6 +10,7 @@
 
 import type { Plot } from '@number-island/shared';
 import {
+  DECOR_DESIGN,
   decorArtFor,
   IconButton,
   ISLAND_LAYOUT,
@@ -24,6 +25,19 @@ import type { DecorItem } from './rules';
 /** A tray button, each way: the kindergarten tap target (06 §4). */
 const ITEM = 80;
 const GAP = 12;
+/** The box a piece's picture fits in, centred in its button: an even 10 px margin all round. */
+export const TRAY_ICON = 60;
+
+/**
+ * The width a piece's picture is drawn at in the tray: as large as fits the icon box with its
+ * proportions kept (a tall windmill or kite is fitted by its height, not its width).
+ */
+export function trayIconWidth(art: string): number {
+  const id = art.startsWith('decor/') ? art.slice('decor/'.length) : art;
+  const v = (DECOR_DESIGN as Readonly<Record<string, { viewBox: { w: number; h: number } }>>)[id]
+    ?.viewBox;
+  return v ? Math.min(TRAY_ICON, (TRAY_ICON * v.w) / v.h) : TRAY_ICON;
+}
 
 /** How many pieces a tray `width` px wide shows on a page. */
 export const trayPageSize = (width: number) =>
@@ -84,7 +98,7 @@ export default function DecorTray({
                 data-state={item.pos ? 'placed' : 'spare'}
                 onClick={() => onSelect(inHand ? null : item.instanceId)}
               >
-                {Icon ? <Icon size={60} /> : null}
+                {Icon ? <Icon size={trayIconWidth(item.def.art)} /> : null}
               </button>
             </li>
           );
