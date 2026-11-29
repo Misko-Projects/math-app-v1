@@ -146,11 +146,14 @@
   border-radius: var(--radius-pebble);
   background: var(--color-paper);
 }
-/* A card is picked up: the open boxes say "put it here" quietly (darker dashes, a lighter pad),
-   never with a ring that could read as the guide's invite. */
+/* A card is picked up: the open boxes say "put it here" quietly, never with a ring that could read
+   as the guide's invite (so not the shared armed outline, which would sit where the invite ring is
+   drawn). Told from a resting box by edge style and fill, not colour alone: the entry box's active
+   edge (solid navy, the same 4 px) on a lighter foam pad. */
 .ni-ord__pad.ni-drop-target[data-armed="true"] {
   outline-color: transparent;
-  border-color: var(--color-ink);
+  border-style: solid;
+  border-color: var(--color-sea-dark);
   background: var(--color-foam);
 }
 
