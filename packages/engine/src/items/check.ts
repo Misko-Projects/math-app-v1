@@ -10,6 +10,7 @@ import type {
   ResponseValue,
 } from '@number-island/shared';
 import { stateChecker } from '../check/state';
+import { sameRect } from '../check/state/rect.perimeterArea';
 import { boundMisconceptions, boundTemplate } from '../content/binding';
 import { applicableMisconceptions, type ProcessMeta, sameResponse } from '../misconceptions';
 import { devLog } from './devlog';
@@ -104,6 +105,35 @@ export function retryFeedback(item: GeneratedItem): NarrationKey {
   return `fb.${item.format}.retry`;
 }
 
+/**
+ * The retry line for this response: a design rectangle that is the one to make a different one
+ * from, turned (or not), gets "turning it does not make a new rectangle" (MEA.14; #17 slice 6a),
+ * never a misconception; every other wrong answer gets the item's retry line.
+ */
+export function retryFeedbackFor(item: GeneratedItem, r: ResponseValue): NarrationKey {
+  const a = item.answer;
+  if (
+    item.widget.format === 'perimeter-walk' &&
+    a.kind === 'state' &&
+    a.checker === 'rect.perimeterArea' &&
+    r.kind === 'state'
+  ) {
+    const ref = a.target.differentFrom as { w?: unknown; h?: unknown } | undefined;
+    const v = r.value as { w?: unknown; h?: unknown };
+    if (
+      ref &&
+      typeof ref.w === 'number' &&
+      typeof ref.h === 'number' &&
+      typeof v.w === 'number' &&
+      typeof v.h === 'number' &&
+      sameRect({ w: v.w, h: v.h }, { w: ref.w, h: ref.h })
+    ) {
+      return 'fb.perimeter-walk.retry-turned';
+    }
+  }
+  return retryFeedback(item);
+}
+
 export function checkResponse(item: GeneratedItem, r: ResponseValue): CheckResult {
   if (r.kind === 'skip') {
     return { correct: false, partialCredit: 0, misconceptionIds: [], feedback: 'fb.skip' };
@@ -131,8 +161,8 @@ export function checkResponse(item: GeneratedItem, r: ResponseValue): CheckResul
   const feedback = correct
     ? `fb.correct.${1 + (((item.seed % 6) + 6) % 6)}`
     : misconceptionIds.length > 0
-      ? (library.find((m) => m.id === misconceptionIds[0])?.feedback ?? retryFeedback(item))
-      : retryFeedback(item);
+      ? (library.find((m) => m.id === misconceptionIds[0])?.feedback ?? retryFeedbackFor(item, r))
+      : retryFeedbackFor(item, r);
   return {
     correct,
     partialCredit: correct ? 1 : 0,

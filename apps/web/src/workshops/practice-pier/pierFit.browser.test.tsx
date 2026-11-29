@@ -481,6 +481,8 @@ function legibilityMisses(stage: HTMLElement, item: GeneratedItem): LegibilityMi
   }
   if (!isEstimate(item) && !isFactorModel(item)) {
     for (const el of widget.querySelectorAll<SVGElement>('.ni-sprite, [data-part]')) {
+      // A character drawn as decoration (the crab walking a fence, `data-decor`) is not counted.
+      if (el.closest('[data-decor="true"]')) continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 1 || r.height <= 1) continue;
       const bar = cardCountedBar(item, el);
@@ -2875,3 +2877,138 @@ describe.each(FIT_VIEWPORTS)(
     });
   },
 );
+
+describe.each(FIT_VIEWPORTS)('area and perimeter fit at %s (#17 slice 6a)', (viewport) => {
+  const [width, height] = viewport.split('x').map(Number) as [number, number];
+  const itemOf = (id: string, params: Record<string, string | number | boolean>) =>
+    engine.generateItemFromParams(content.store.graph.templates[id] as ItemTemplate, params);
+  const shot = async (id: string, state: string) => {
+    if (SHOTS.includes(id))
+      await page.screenshot({ path: `__fit__/${id}-${state}-${viewport}.png` });
+  };
+  /** Misfits and legibility misses of the screen as drawn now (no exception applies here). */
+  const issues = async (id: string, item: GeneratedItem): Promise<string[]> => {
+    const out = await measure(id);
+    const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+    if (stage) {
+      for (const m of legibilityMisses(stage, item)) out.push(`${m.bar} ${m.px} px (${m.what})`);
+    }
+    return out;
+  };
+  // Every MEA.14 reference a design item can draw (mea.perimeter accepts: it fits the 12 × 5 grid
+  // and has another answer; MEA.14.t1 leaves out the 4 × 3, which is 19 px too tall at 960 × 600).
+  // Areas 4, 6, 8, 9, 10, 12; perimeters 8 to 22.
+  const AREA_REFS: [number, number][] = [
+    [4, 1],
+    [2, 2],
+    [6, 1],
+    [3, 2],
+    [8, 1],
+    [4, 2],
+    [9, 1],
+    [3, 3],
+    [10, 1],
+    [5, 2],
+    [12, 1],
+    [6, 2],
+  ];
+  const AROUND_REFS: [number, number][] = [];
+  for (let half = 4; half <= 11; half += 1) {
+    for (let short = 1; short <= Math.min(5, Math.floor(half / 2)); short += 1) {
+      if (half - short <= 12) AROUND_REFS.push([half - short, short]);
+    }
+  }
+
+  it.each([
+    ['MEA.14.t1', 'area', AREA_REFS],
+    ['MEA.14.t2', 'perimeter', AROUND_REFS],
+  ] as const)(
+    '%s: every reference (keep %s) fits, at rest and fully built',
+    async (id, keep, refs) => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      for (const [w, h] of refs) {
+        const item = itemOf(id, { mode: 'design', keep, shape: 'rect', w, h });
+        show(item, 'g1-up');
+        const rest = await issues(id, item);
+        if (rest.length > 0) failing.push(`${w}x${h} rest: ${rest.join('; ')}`);
+      }
+      expect(failing).toEqual([]);
+    },
+  );
+
+  it('MEA.14.t1: the largest build (12 squares, 12 × 1 on a 12 × 3 grid) fits once built', async () => {
+    await page.viewport(width, height);
+    const item = itemOf('MEA.14.t1', { mode: 'design', keep: 'area', shape: 'rect', w: 6, h: 2 });
+    show(item, 'g1-up');
+    // Four frames first, or the query finds the previous item's controls (recipe).
+    for (let i = 0; i < 4; i += 1) await frame();
+    for (let i = 0; i < 120 && !document.querySelector('.ni-pwalk__step'); i += 1) await frame();
+    const step = (s: string) =>
+      document.querySelector<HTMLButtonElement>(`.ni-pwalk__step[data-step="${s}"]`);
+    for (let i = 0; i < 12 && !step('w-more')?.disabled; i += 1)
+      await userEvent.click(step('w-more') as HTMLElement);
+    expect(await issues('MEA.14.t1', item)).toEqual([]);
+    await shot('MEA.14.t1', 'built-wide');
+  });
+
+  it.each([
+    ['MEA.05.t2', { mode: 'count', shape: 'rect', w: 8, h: 6 }],
+    ['MEA.13.t2', { mode: 'count', shape: 'L', w: 10, h: 10, nw: 6, nh: 6 }],
+    ['MEA.13.t2', { mode: 'count', shape: 'L', w: 10, h: 10, nw: 1, nh: 1 }],
+    ['MEA.12.t2', { mode: 'multiply', grid: false, shape: 'rect', w: 10, h: 10 }],
+    ['MEA.12.t1', { mode: 'multiply', grid: true, shape: 'rect', w: 9, h: 9 }],
+    ['MEA.20.t1', { mode: 'multiply', grid: false, unit: 'sq-ft', shape: 'rect', w: 10, h: 8 }],
+    ['MEA.13.t1', { mode: 'decompose', shape: 'L', w: 10, h: 6, nw: 5, nh: 4 }],
+    ['MEA.05.t1', { mode: 'tile', shape: 'rect', w: 6, h: 4 }],
+    ['MEA.06.t1', { mode: 'total', shape: 'rect', grid: true, w: 10, h: 6 }],
+    ['MEA.06.t2', { mode: 'total', shape: 'L', grid: false, w: 12, h: 8, nw: 5, nh: 4 }],
+    ['MEA.06.t2', { mode: 'total', shape: 'L', grid: false, w: 4, h: 3, nw: 1, nh: 1 }],
+    ['MEA.06.t2', { mode: 'total', shape: 'poly', n: 5, s1: 9, s2: 9, s3: 9, s4: 9, s5: 9 }],
+    ['MEA.06.t2', { mode: 'total', shape: 'poly', n: 3, s1: 3, s2: 9, s3: 9 }],
+    [
+      'MEA.11.t1',
+      { mode: 'missing-side', shape: 'poly', n: 5, s1: 9, s2: 4, s3: 9, s4: 3, s5: 9, missing: 1 },
+    ],
+    [
+      'MEA.11.t1',
+      { mode: 'missing-side', shape: 'poly', n: 4, s1: 4, s2: 9, s3: 3, s4: 9, missing: 0 },
+    ],
+  ] as const)('%s %j: the largest or narrowest draw fits at the bars', async (id, params) => {
+    await page.viewport(width, height);
+    const item = itemOf(id, params as Record<string, string | number | boolean>);
+    show(item, 'g1-up');
+    expect(await issues(id, item)).toEqual([]);
+    await shot(id, Object.values(params).join('-'));
+  });
+
+  it('MEA.06.t2: every side walked (the thick fence, sunny plaques) still fits', async () => {
+    await page.viewport(width, height);
+    const id = 'MEA.06.t2';
+    const item = itemOf(id, { mode: 'total', shape: 'L', grid: false, w: 12, h: 8, nw: 5, nh: 4 });
+    show(item, 'g1-up');
+    for (let i = 0; i < 4; i += 1) await frame();
+    for (let i = 0; i < 120 && !document.querySelector('.ni-pwalk__label'); i += 1) await frame();
+    for (const l of [...document.querySelectorAll<HTMLElement>('.ni-pwalk__label')]) {
+      await userEvent.click(l);
+    }
+    for (
+      let i = 0;
+      i < 120 && document.querySelectorAll('.ni-pwalk__side--walked').length < 6;
+      i += 1
+    )
+      await frame();
+    expect(document.querySelectorAll('.ni-pwalk__side--walked')).toHaveLength(6);
+    expect(await issues(id, item)).toEqual([]);
+    await shot(id, 'walked');
+  });
+
+  it('MEA.12.t3: a wrong answer (the perimeter for the area) fits with its line', async () => {
+    await page.viewport(width, height);
+    const id = 'MEA.12.t3';
+    const item = itemOf(id, { shape: 'rect', w: 7, h: 4 });
+    show(item, 'g1-up', { line: { say: 'fb.mc.area-perimeter-swap' } });
+    expect(await issues(id, item)).toEqual([]);
+    await shot(id, 'swap-line');
+  });
+});

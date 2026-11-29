@@ -28,8 +28,10 @@ import { geoIdentify } from './geo/identify';
 import { geoPartition } from './geo/partition';
 import { geoPosition } from './geo/position';
 import { mdaAddSub } from './mda/addsub';
+import { meaArea } from './mea/area';
 import { meaLength } from './mea/length';
 import { meaMassVolume } from './mea/massvolume';
+import { meaPerimeter } from './mea/perimeter';
 import { moneyCoins } from './money/coins';
 import { mulFacts } from './mul/facts';
 import { mulGroups } from './mul/groups';
@@ -64,8 +66,10 @@ const GENERATORS: GeneratorDef[] = [
   geoCompose,
   geoPosition,
   geoDraw,
+  meaArea,
   meaLength,
   meaMassVolume,
+  meaPerimeter,
   countOrdinal,
   pvNumber,
   compareSets,

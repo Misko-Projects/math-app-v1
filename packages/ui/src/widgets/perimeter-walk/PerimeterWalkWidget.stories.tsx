@@ -129,8 +129,18 @@ export const TotalRectangle: Story = {
     const labels = [0, 1, 2, 3].map((i) => label(root, i));
     for (const l of labels) await expectTargetSize(l, 'g1-up');
     await expectTargetGaps(labels);
+    // A side not walked is a plain thin line (no dash pattern a child could count instead of
+    // units); each plaque stands on a post from its side's middle (#17 slice 6a).
+    const plain = getComputedStyle(root.querySelector('line.ni-pwalk__side') as Element);
+    await expect(plain.strokeDasharray).toBe('none');
+    await expect(root.querySelectorAll('.ni-pwalk__post-link')).toHaveLength(4);
+    const thin = Number.parseFloat(plain.strokeWidth);
     for (const l of labels) await userEvent.click(l);
     await waitFor(() => expect(root.querySelectorAll('.ni-pwalk__side--walked')).toHaveLength(4));
+    // Walked: three times as thick, so walked and not walked differ by more than colour.
+    const walked = getComputedStyle(root.querySelector('line.ni-pwalk__side--walked') as Element);
+    await expect(walked.strokeDasharray).toBe('none');
+    await expect(Number.parseFloat(walked.strokeWidth)).toBeGreaterThanOrEqual(2.5 * thin);
     await expect(root.querySelector('.ni-pwalk__walker')).not.toBeNull();
     await userEvent.click(key(root, '1'));
     await userEvent.click(key(root, '6'));
@@ -243,6 +253,8 @@ async function expectDesignLayout(canvasElement: HTMLElement, root: HTMLElement,
 async function expectReferenceLabelled(root: HTMLElement) {
   const refEl = root.querySelector('.ni-pwalk__ref') as HTMLElement;
   await expect(refEl).toHaveTextContent('Not this one');
+  // A screen reader hears which rectangle not to make: its size (PR #155 review).
+  await expect(refEl.getAttribute('aria-label') ?? '').toMatch(/Not this one: \d+ by \d+/);
   await expect(refEl.querySelector('.ni-pwalk__ref-caption svg')).not.toBeNull();
   await expectApart(root.querySelector('.ni-pwalk__target') as Element, refEl, 12, 'target to ref');
   await expectApart(
@@ -555,7 +567,7 @@ async function expectCrowdedLeaders(
 
 /**
  * Every side number either sits beside its own side (within 20 px of the middle half of it) or
- * has a leader (decision on the evidence review: a crowded L notch): an ink line, 2+ px, from the
+ * has a leader (decision on the evidence review: a crowded L notch): a wood post, 2+ px, from the
  * bubble to a dot ON its own side within a quarter of the side from the midpoint, crossing no
  * other bubble. Records `leaders` (side index: the leader's length in px).
  */
@@ -619,7 +631,8 @@ async function expectLeaders(root: HTMLElement) {
     const poly = g.querySelector('polyline') as SVGPolylineElement;
     const cs = getComputedStyle(poly);
     await expect(Number.parseFloat(cs.strokeWidth), `leader ${i}: 2+ px`).toBeGreaterThanOrEqual(2);
-    await expect(cs.stroke, `leader ${i}: ink`).toBe('rgb(38, 70, 83)');
+    // The plaque's post, bent: the fence's own wood (felt, #17 slice 6a), never the pre-felt ink.
+    await expect(cs.stroke, `leader ${i}: the fence's wood`).toBe(getComputedStyle(line).stroke);
     const total = poly.getTotalLength();
     // Short, and crossing no side (a leader only where unavoidable; evidence review).
     await expect(total, `leader ${i}: 40 px or less`).toBeLessThanOrEqual(40);

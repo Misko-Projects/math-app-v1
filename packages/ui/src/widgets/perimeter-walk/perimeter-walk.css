@@ -33,18 +33,23 @@
   stroke-width: 1.5px;
 }
 .ni-pwalk__inside {
-  fill: rgb(143 211 199 / 0.35);
+  fill: color-mix(in srgb, var(--color-leaf-light) 45%, transparent);
 }
+/* A side not walked yet: a plain thin line, never a dash pattern a child could count instead of
+   units (#17 slice 6a). Walked: three times as thick (a change of weight, not only of colour). */
 .ni-pwalk__side {
   stroke: var(--color-wood-deep);
-  stroke-width: 6px;
+  stroke-width: 3px;
   stroke-linecap: round;
-  stroke-dasharray: 12 8;
 }
-/* Walked: solid and darker (a change of pattern, not only of colour). */
 .ni-pwalk__side--walked {
-  stroke: var(--color-ink);
-  stroke-dasharray: none;
+  stroke-width: 9px;
+}
+/* A plaque's post: from the middle of its side to the plaque, as the road's signposts. */
+.ni-pwalk__post-link {
+  stroke: var(--color-wood-deep);
+  stroke-width: 3px;
+  stroke-linecap: round;
 }
 .ni-pwalk__post {
   fill: var(--color-wood);
@@ -57,6 +62,9 @@
   display: flex;
   transform: translate(-50%, -50%);
 }
+/* A side's number on a signpost plaque (#17 slice 6a): cream felt with its warm same-hue edge
+   (--color-wood-deep: 4.4:1 on paper, 3.7:1 on sand), the felt lift, and the soft squish when pressed; not a pad key, so
+   it never reads as "type this digit". Same box as before. */
 .ni-pwalk__label {
   display: grid;
   place-items: center;
@@ -64,19 +72,57 @@
   min-width: var(--target-min);
   height: var(--target-min);
   padding: 0 4px;
-  border: 3px solid var(--color-ink);
-  border-radius: calc(var(--target-min) / 2);
-  background: var(--color-paper);
+  border: 3px solid var(--color-wood-deep);
+  border-radius: 12px;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-paper);
+  background-blend-mode: soft-light;
   color: var(--color-ink);
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 38px;
   line-height: 1;
+  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
   cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform var(--duration-tap) ease-out,
+    box-shadow var(--duration-tap) ease-out;
+  -webkit-tap-highlight-color: transparent;
 }
+.ni-pwalk__label:active:not(:disabled) {
+  transform: scale(0.96, 0.94);
+  box-shadow: var(--shadow-felt-pressed), var(--shadow-ledge-pressed);
+}
+/* Walked: sunny felt and the app's thick inset state ring (never colour alone, 06 §7). */
 .ni-pwalk__label--walked {
-  background: var(--color-sunshine-light);
-  box-shadow: inset 0 0 0 3px var(--color-ink);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
+  box-shadow:
+    inset 0 0 0 4px var(--color-ink),
+    var(--shadow-felt-pressed),
+    var(--shadow-ledge-pressed);
+}
+.ni-pwalk__label:disabled {
+  cursor: default;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-pwalk__label {
+    transition-duration: 0ms;
+  }
+  .ni-pwalk__label:active:not(:disabled) {
+    transform: none;
+    filter: brightness(0.9);
+  }
+}
+[data-reduced-motion="true"] .ni-pwalk__label {
+  transition-duration: 0ms;
+}
+[data-reduced-motion="true"] .ni-pwalk__label:active:not(:disabled) {
+  transform: none;
+  filter: brightness(0.9);
 }
 .ni-pwalk__label:focus-visible {
   outline: 4px solid var(--color-sea-deep);
@@ -137,25 +183,12 @@
   align-items: center;
   gap: 12px;
 }
-.ni-pwalk__step {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
+/* The app's felt stepper keys (.ni-pad__key .ni-stepper__key), at a target's size. */
+.ni-pwalk__step.ni-pad__key {
   width: var(--target-min);
   height: var(--target-min);
-  border: 3px solid var(--color-ink);
-  border-radius: 50%;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-display);
-  font-weight: 800;
+  margin: 0;
   font-size: 40px;
-  line-height: 1;
-  cursor: pointer;
-}
-.ni-pwalk__step:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 .ni-pwalk__step:focus-visible {
   outline: 4px solid var(--color-sea-deep);
@@ -189,11 +222,11 @@
   line-height: 1.1;
   white-space: nowrap;
 }
+/* Its fence is a plain line: a dash pattern on a length could be counted instead of units. */
 .ni-pwalk__ref-rect {
   fill: var(--color-pebble);
   stroke: var(--color-ink-soft);
   stroke-width: 3px;
-  stroke-dasharray: 8 5;
 }
 .ni-pwalk__dims {
   color: var(--color-ink);
@@ -226,7 +259,6 @@
 }
 .ni-pwalk .ni-pwalk__step.ni-invite {
   outline-offset: -5px;
-  border-radius: 50%;
   animation: none;
 }
 /* The grip's connector: an ink line from the rectangle's corner along a grid line to the frame,
@@ -258,7 +290,7 @@
   top: 0;
   box-sizing: border-box;
   border: 5px solid var(--color-wood-deep);
-  background: rgb(143 211 199 / 0.45);
+  background: color-mix(in srgb, var(--color-leaf-light) 55%, transparent);
   pointer-events: none;
 }
 /* The corner grip: a visible, target-size round handle with four arrows (06 §3; evidence review:
@@ -374,17 +406,17 @@
   justify-content: center;
   gap: 20px;
 }
-/* A leader (a side number that cannot sit beside its side, in a crowded notch): an ink line from
-   the bubble's edge to an ink dot on its side's midpoint. */
+/* A leader (a side number that cannot sit beside its side, in a crowded notch): the plaque's post,
+   bent, from the plaque's edge to a dot on its side's midpoint. */
 .ni-pwalk__leader polyline {
   fill: none;
-  stroke: var(--color-ink);
+  stroke: var(--color-wood-deep);
   stroke-width: 3px;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .ni-pwalk__leader-dot {
-  fill: var(--color-ink);
+  fill: var(--color-wood-deep);
   stroke: var(--color-paper);
   stroke-width: 2px;
 }

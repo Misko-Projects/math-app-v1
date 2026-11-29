@@ -3538,3 +3538,111 @@ fb.mc.fraction-bigger-numbers:
 fb.mc.fraction-half-by-top:
   text: "Look at the bottom number too. Is the top more or less than half of it?"
   level: "3"
+# K02 slice 6a (#17): mea.area and mea.perimeter worked lines, the perimeter-walk retry lines and
+# MC.area-perimeter-swap. Every line is true for every shape its generator draws (squares, a side
+# of 1, an L, a turned rectangle); lines before the last name no asked number.
+gen.mea.area.fill-row:
+  text: "Fill the next row with squares."
+  level: "3"
+gen.mea.area.count-rows:
+  text: "{counts} = {result}. There are {result} squares inside."
+  level: "3"
+gen.mea.area.rows-times:
+  text: "It is {w} by {h}: {w} × {h} = {result} squares inside."
+  level: "3"
+gen.mea.area.split:
+  text: "It is two rectangles: {lw} by {lh} and {rw} by {rh}."
+  level: "3"
+gen.mea.area.add-parts:
+  text: "{left} + {right} = {result} squares inside."
+  level: "3"
+gen.mea.perimeter.walk:
+  text: "Walk all the way around the fence, one side at a time."
+  level: "3"
+gen.mea.perimeter.add-sides:
+  text: "{sum} = {result}. It is {result} all the way around."
+  level: "3"
+gen.mea.perimeter.known:
+  text: "Add the sides we know: {sum} = {result}."
+  level: "3"
+gen.mea.perimeter.take-away:
+  text: "{perimeter} take away {known} is {result}. The missing side is {result}."
+  level: "3"
+gen.mea.perimeter.half:
+  text: "Take away the two sides of {w}: {perimeter} − {w} − {w} = {rest}. The other two sides share {rest}, so each is {result}."
+  level: "3"
+gen.mea.perimeter.design-area:
+  text: "A {w} by {h} rectangle is a different one, and it also has {area} squares inside."
+  level: "3"
+gen.mea.perimeter.design-around:
+  text: "A {w} by {h} rectangle is a different one, and it is also {perimeter} all the way around."
+  level: "3"
+gen.mea.perimeter.inside:
+  text: "A {w2} by {h2} rectangle has {w2} × {h2} = {result} squares inside."
+  level: "3"
+fb.perimeter-walk.retry:
+  text: "Let's look at every side again."
+  level: "3"
+fb.perimeter-walk.retry-turned:
+  text: "That is the same rectangle as this one. Turning it does not make a new rectangle. Try a different shape."
+  level: "3"
+fb.mc.area-perimeter-swap:
+  text: "Area counts the squares inside. Perimeter adds the sides all the way around. Which one does the question ask for?"
+  level: "3"
+h.area.tile-no-gaps:
+  text: "Cover it with squares, with no gaps and no overlaps. Then count them."
+  level: "3"
+h.area.count-squares:
+  text: "Count every square inside, one row at a time."
+  level: "3"
+h.area.rows-times:
+  text: "How many rows? How many squares in each row? Multiply them."
+  level: "3"
+h.area.sides-times:
+  text: "The side lengths tell how many rows and how many squares in each row."
+  level: "3"
+h.area.split-L:
+  text: "Draw one line that cuts it into two rectangles."
+  level: "3"
+h.area.split-L-think:
+  text: "Think of one line that cuts it into two rectangles."
+  level: "3"
+h.area.add-parts:
+  text: "Find the squares in each rectangle. Then add them."
+  level: "3"
+h.area.story:
+  text: "The two lengths tell the rows and how many squares in each row. Multiply them."
+  level: "3"
+h.perim.walk:
+  text: "Tap each side to walk it. Add the numbers as you go."
+  level: "3"
+h.perim.around:
+  text: "Perimeter is the distance all the way around. Add every side once."
+  level: "3"
+h.perim.pairs:
+  text: "A rectangle has two pairs of equal sides. Add all four."
+  level: "3"
+h.perim.missing-add:
+  text: "Add the sides you know."
+  level: "3"
+h.perim.missing-take:
+  text: "Take that from the distance all the way around."
+  level: "3"
+h.perim.pair-share:
+  text: "Two sides have the length you know. The other two sides share what is left."
+  level: "3"
+h.design.same-area:
+  text: "Keep the same number of squares inside. Make it longer and thinner, or shorter and wider."
+  level: "3"
+h.design.same-around:
+  text: "Keep the same distance around. Make one side longer and the next side shorter by the same amount."
+  level: "3"
+h.design.turned:
+  text: "Turning a rectangle does not make a new one."
+  level: "3"
+h.compare.same-area:
+  text: "Both have the same squares inside. Add the sides of the one the question asks about."
+  level: "3"
+h.compare.same-around:
+  text: "Both are the same distance around. Find the squares inside the one the question asks about."
+  level: "3"

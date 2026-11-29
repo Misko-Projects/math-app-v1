@@ -218,12 +218,19 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MEA.02',
       'MEA.03',
       'MEA.04',
+      'MEA.05',
+      'MEA.06',
       'MEA.07',
       'MEA.08',
       'MEA.09',
       'MEA.10',
+      'MEA.11',
+      'MEA.12',
+      'MEA.13',
+      'MEA.14',
       'MEA.15',
       'MEA.16',
+      'MEA.20',
       'MEA.22',
       'MON.01',
       'MON.02',
@@ -299,6 +306,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
     ]);
     expect(result.content?.misconceptions.map((m) => m.id)).toEqual([
       'MC.add-instead-of-multiply',
+      'MC.area-perimeter-swap',
       'MC.bigger-unit-more',
       'MC.borrow-across-zero',
       'MC.borrow-no-decrement',
@@ -401,6 +409,9 @@ describe('the C01 fixture set (03 §9.5)', () => {
         'geo.partition',
         'mea.length',
         'mea.massvolume',
+        // K02 (#17) slice 6a: area and perimeter
+        'mea.area',
+        'mea.perimeter',
         'count.ordinal',
         'subitize.flash',
         'bond.parts',
@@ -488,6 +499,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
         'base-ten-trade',
         // K01 (#11): equality and story problems
         'story-problem',
+        // K02 slice 6a (#17): MEA.06, MEA.11, MEA.14
+        'perimeter-walk',
         // K02 (#17) slice 3a: equal groups, arrays, rows and columns
         'equal-groups',
         'array-build',
@@ -2005,10 +2018,11 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // templates, MC.fraction-line-ticks, MC.fraction-line-whole, MC.fraction-line-at-whole,
       // MC.fraction-over-one and MC.fraction-whole-count. Equivalence, benchmarks and equal areas
       // (K02 slice 5c) added 4 skills, 15 templates, MC.fraction-equiv-add,
-      // MC.fraction-equiv-one-side, MC.fraction-bigger-numbers and MC.fraction-half-by-top.
-      skills: 223,
-      templates: 813,
-      misconceptions: 73,
+      // MC.fraction-equiv-one-side, MC.fraction-bigger-numbers and MC.fraction-half-by-top. Area
+      // and perimeter (K02 slice 6a) added 7 skills, 21 templates and MC.area-perimeter-swap.
+      skills: 230,
+      templates: 834,
+      misconceptions: 74,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([
@@ -2054,6 +2068,7 @@ describe('graph.json (03 §9.1)', () => {
       'GEO.04',
       'MDA.03',
       'MDA.12',
+      'MEA.05',
       'MUL.04',
       'MUL.05',
       'MUL.07',

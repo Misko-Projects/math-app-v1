@@ -4,6 +4,7 @@
 import type { GeneratedItem, MisconceptionSpec } from '@number-island/shared';
 import { boundMisconceptions, boundTemplate } from '../content/binding';
 import type { MisconceptionRule } from './rules';
+import { areaPerimeterSwap } from './rules/areaPerimeterSwap';
 import { biggerUnitMore } from './rules/biggerUnitMore';
 import { coinsAsOnes, coinValueBySize } from './rules/coins';
 import {
@@ -91,6 +92,7 @@ const RULES: Record<string, MisconceptionRule> = {
   offByOneCounting: offByOneCounting,
   unitGaps: unitGaps,
   biggerUnitMore: biggerUnitMore,
+  areaPerimeterSwap: areaPerimeterSwap,
   rulerCountTicks: rulerCountTicks,
   rulerReadEnd: rulerReadEnd,
   linePlotPositionAsCount: linePlotPositionAsCount,

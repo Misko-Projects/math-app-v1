@@ -79,3 +79,25 @@ misconceptions:
       - params: { mode: read, unit: cm, length: 5, offset: 2 }
         response: { kind: number, value: 5 }
         match: false
+
+  # K02 slice 6a (#17): area and perimeter. Fires only on the other measure of the SAME shape when
+  # it differs from the right answer (never on a 4 × 4 or a 3 × 6, where they are equal), and only
+  # on items that ask the area or the perimeter (not a missing side, not a design).
+  - id: MC.area-perimeter-swap
+    name: Gives the perimeter for the area, or the area for the perimeter
+    detect: { kind: answer, rule: areaPerimeterSwap }
+    appliesTo: { generators: [mea.area, mea.perimeter] }
+    skills: [MEA.05, MEA.06, MEA.12, MEA.14]
+    remediation: [MEA.05, MEA.06]
+    feedback: fb.mc.area-perimeter-swap
+    priority: 50
+    parentTip: >-
+      Draw a rectangle on squared paper. Colour the squares inside to find its area, then trace
+      around the edge with a finger, counting each side, to find its perimeter.
+    examples:
+      - params: { mode: count, shape: rect, w: 5, h: 3 }
+        response: { kind: number, value: 16 }
+        match: true
+      - params: { mode: count, shape: rect, w: 5, h: 3 }
+        response: { kind: number, value: 14 }
+        match: false

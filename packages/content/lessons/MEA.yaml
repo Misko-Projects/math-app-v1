@@ -53,3 +53,21 @@ lessons:
       - { seed: 4083, target: typical, childSteps: 2 }
     scaffolded: { count: 2, hintStart: 2 }
     testOut: { items: 3, minCorrect: 3, templateIds: [MEA.08.t2] }
+
+  # K02 slice 6a (#17): MEA.05 (gateway) covers a rectangle with squares, then counts squares drawn
+  # on a rectangle and on an L (a second and third representation, 03 §6.4).
+  - skillId: MEA.05
+    mode: authored
+    templateId: MEA.05.t1
+    worked:
+      - params: { mode: tile, shape: rect, w: 3, h: 2 }
+    faded:
+      - templateId: MEA.05.t2
+        params: { mode: count, shape: rect, w: 4, h: 3 }
+        childSteps: 1
+      - templateId: MEA.05.t3
+        params: { mode: count, shape: L, w: 4, h: 3, nw: 2, nh: 1 }
+        childSteps: 1
+    scaffolded: { count: 2, hintStart: 2 }
+    testOut: { items: 3, minCorrect: 3, templateIds: [MEA.05.t2, MEA.05.t3, MEA.05.t4] }
+    outro: ls.MEA.05.outro
