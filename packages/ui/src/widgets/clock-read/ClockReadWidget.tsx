@@ -99,7 +99,8 @@ function SkyClue({ day, label }: { day: boolean; label: string }) {
         height="93"
         rx="14"
         fill={paint(day ? 'sky-light' : 'ink')}
-        stroke={paint('ink')}
+        // Felt: the day sky's own deeper blue as its edge; the night sky needs none (no ink outline).
+        stroke={day ? paint('sea-deep') : 'none'}
         strokeWidth={3}
       />
       {day ? (
@@ -125,7 +126,7 @@ function SkyClue({ day, label }: { day: boolean; label: string }) {
             cy="42"
             r="19"
             fill={paint('sunshine')}
-            stroke={paint('ink')}
+            stroke={paint('sun-deep')}
             strokeWidth={2.5}
           />
           <path
