@@ -55,7 +55,14 @@ import {
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput, ParamDecl } from '../types';
-import { MEASURE_UNITS, STORY_CONTEXT_IDS, STORY_CONTEXTS, type StoryContext } from './contexts';
+import {
+  MASS_VOLUME_SITUATIONS,
+  MEASURE_UNITS,
+  STORY_CONTEXT_IDS,
+  STORY_CONTEXTS,
+  type StoryContext,
+  type StoryMeasure,
+} from './contexts';
 import {
   SITUATION_WEIGHT,
   STORY_SITUATIONS,
@@ -116,7 +123,7 @@ const PARAMS: Record<string, ParamDecl> = {
     type: 'string',
     values: [...new Set(Object.values(MEASURE_UNITS).flat())],
     default: { kind: 'const', value: 'in' },
-    doc: "a measured context's unit: in, ft, cm or m (sawmill-planks), cent or dollar (market-stall)",
+    doc: "a measured context's unit: in, ft, cm or m (sawmill-planks), cent or dollar (market-stall), kg (weigh-station), L (weigh-station-tanks)",
   },
   picture: {
     type: 'string',
@@ -228,6 +235,11 @@ function valid(p: ParamValues, t: ItemTemplate): boolean {
   if (ctx.measure) {
     if ((t.format !== 'story-problem' && t.format !== 'number-pad') || s.c > 0) return false;
     if (!MEASURE_UNITS[ctx.measure].includes(asStr(p.unit, 'in'))) return false;
+    if (
+      (ctx.measure === 'mass' || ctx.measure === 'volume') &&
+      !MASS_VOLUME_SITUATIONS.includes(s.situation)
+    )
+      return false;
     // A measured story has no things to draw: its picture is the bar model.
     if (t.tier !== 'abstract') {
       if (t.format === 'story-problem' && picture !== 'bar-model') return false;
@@ -377,13 +389,15 @@ export function storyLines(s: Story, context: string, unit = 'in', dollar = 0): 
  * one (named by length, so the order they are told in never matters), or a kite against an apple;
  * the bigger is the long plank and the kite.
  */
-function measuredLines(
-  s: Story,
-  measure: 'length' | 'money',
-  unit: string,
-  dollar: number,
-): Line[] {
-  const p = measure === 'length' ? 'p.story.len' : 'p.story.money';
+const MEASURED_PREFIX: Readonly<Record<StoryMeasure, string>> = {
+  length: 'p.story.len',
+  money: 'p.story.money',
+  mass: 'p.story.mass',
+  volume: 'p.story.vol',
+};
+
+function measuredLines(s: Story, measure: StoryMeasure, unit: string, dollar: number): Line[] {
+  const p = MEASURED_PREFIX[measure];
   const L = (k: string, vars: Record<string, string | number> = {}): Line => ({
     key: `${p}.${k}`,
     vars: { who: '@resident', unit, many: 2, ...vars },
@@ -423,6 +437,27 @@ function measuredLines(
   }
 }
 
+/** The lines a mass or volume story tells (its one-step situations, MASS_VOLUME_SITUATIONS). */
+const MASS_VOLUME_LINE_KEYS = ['p.story.mass', 'p.story.vol'].flatMap((p) =>
+  [
+    'has',
+    'add',
+    'add-some',
+    'now',
+    'take',
+    'first',
+    'second',
+    'big',
+    'small',
+    'q.now',
+    'q.add',
+    'q.left',
+    'q.all',
+    'q.more',
+    'q.fewer',
+  ].map((k) => `${p}.${k}`),
+);
+
 const MEASURED_LINE_KEYS = ['p.story.len', 'p.story.money'].flatMap((p) =>
   [
     'has',
@@ -458,6 +493,7 @@ const MEASURED_LINE_KEYS = ['p.story.len', 'p.story.money'].flatMap((p) =>
 /** Every story line key, for the generator's narration list (V16). */
 const STORY_LINE_KEYS = [
   ...MEASURED_LINE_KEYS,
+  ...MASS_VOLUME_LINE_KEYS,
   'p.story.money.has-dollar',
   'p.story.has',
   'p.story.has-some',

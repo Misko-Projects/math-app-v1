@@ -743,6 +743,8 @@ const SORTING_SKILLS = [
   'MEA.08',
   'MEA.15',
   'MEA.16',
+  'MEA.17', // K02 s6c: grams or kilograms
+  'MEA.18', // K02 s6c: less or more than a liter
   'TIM.05',
   'TIM.08',
 ];

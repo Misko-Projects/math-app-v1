@@ -61,6 +61,27 @@ export const WEIGHABLES = [
 const sprite = (weight: number): string => WEIGHABLES[weight - 1] ?? 'shell';
 
 /**
+ * The unit sorts (K02 slice 6c, MEA.17 and MEA.18, shape-sort with instrument scale or beaker):
+ * things weighed in grams or in kilograms, and things that hold less or more than a liter. Only
+ * things true beyond argument and far from the line: no apple or melon (about a tenth of, or a
+ * few, kilograms), no jug (often about a liter, and the measuring picture of MEA.18).
+ */
+export const UNIT_SORTS = {
+  scale: {
+    first: { label: 'word.grams', value: 'g', sprites: ['feather', 'leaf', 'button', 'shell'] },
+    second: {
+      label: 'word.kilograms',
+      value: 'kg',
+      sprites: ['pumpkin', 'log', 'crate', 'barrel'],
+    },
+  },
+  beaker: {
+    first: { label: 'word.less-than-liter', value: 'less', sprites: ['spoon', 'thimble', 'cup'] },
+    second: { label: 'word.more-than-liter', value: 'more', sprites: ['bucket', 'tub', 'barrel'] },
+  },
+} as const;
+
+/**
  * The comparisons everyday knowledge settles without a balance, by weight step: each key is
  * clearly heavier than every step listed for it. The order and shape-sort pictures carry no
  * numeral, so they only ask about these pairs; neighbours on the step scale (a rock and a melon, a
@@ -208,6 +229,15 @@ export const meaMassVolume: GeneratorDef = {
     'gen.mea.massvolume.sort-look',
     'gen.mea.massvolume.sort-heavier',
     'gen.mea.massvolume.sort-lighter',
+    'gen.mea.massvolume.sort-units',
+    'gen.mea.massvolume.sort-grams',
+    'gen.mea.massvolume.sort-kilograms',
+    'gen.mea.massvolume.sort-less-liter',
+    'gen.mea.massvolume.sort-more-liter',
+    'word.grams',
+    'word.kilograms',
+    'word.less-than-liter',
+    'word.more-than-liter',
   ],
   sample(spec, rng) {
     const p = sampleAll(spec, rng);
@@ -232,6 +262,18 @@ export const meaMassVolume: GeneratorDef = {
     const unit = asStr(p.unit);
     const value = asNum(p.value);
     const objects = asNum(p.objects, 1);
+    if (t.format === 'shape-sort' && (instrument === 'scale' || instrument === 'beaker')) {
+      // a unit sort: `hits` cards in the first bin (grams, less than a liter), the rest second
+      const sort = UNIT_SORTS[instrument];
+      const cards = asNum(p.cards);
+      const hits = asNum(p.hits);
+      return (
+        hits >= 1 &&
+        hits <= sort.first.sprites.length &&
+        cards - hits >= 1 &&
+        cards - hits <= sort.second.sprites.length
+      );
+    }
     if (t.format === 'order' || t.format === 'shape-sort') {
       if (instrument !== 'balance' || unit !== 'none' || objects !== 1) return false;
       if (t.format === 'order') {
@@ -290,6 +332,64 @@ export const meaMassVolume: GeneratorDef = {
           direction: 'desc',
         },
         answer: { kind: 'numbers', values: [...ws].sort((a, b) => b - a), ordered: true },
+      };
+      return finish(meaMassVolume, ctx, p);
+    }
+    if (
+      t.format === 'shape-sort' &&
+      (params.instrument === 'scale' || params.instrument === 'beaker')
+    ) {
+      const sort = UNIT_SORTS[params.instrument];
+      const cards = asNum(params.cards);
+      const hits = asNum(params.hits);
+      const draw = rng.fork('cards');
+      const first = draw.shuffle([...sort.first.sprites]).slice(0, hits);
+      const second = draw.shuffle([...sort.second.sprites]).slice(0, cards - hits);
+      const shown = rng
+        .fork('layout')
+        .shuffle([
+          ...first.map((sp) => ({ sp, unit: sort.first.value as string })),
+          ...second.map((sp) => ({ sp, unit: sort.second.value as string })),
+        ]);
+      const bins: { id: string; label: string; rule: SortRule }[] = [
+        {
+          id: 'b0',
+          label: sort.first.label,
+          rule: { prop: 'unit', op: '==', value: sort.first.value },
+        },
+        {
+          id: 'b1',
+          label: sort.second.label,
+          rule: { prop: 'unit', op: '==', value: sort.second.value },
+        },
+      ];
+      const cardList = shown.map((c, i) => ({
+        id: `c${i}`,
+        props: { unit: c.unit },
+        sprite: c.sp,
+      }));
+      p = {
+        params,
+        vars: {},
+        math: { cards: Math.max(0, cards - 4) },
+        widget: {
+          format: 'shape-sort',
+          cards: cardList.map((c) => ({
+            id: c.id,
+            card: { kind: 'object', sprite: c.sprite, props: c.props },
+          })),
+          bins,
+          mode: 'sort',
+          namesGiven: true,
+        },
+        answer: {
+          kind: 'state',
+          checker: 'sort.byRule',
+          target: {
+            cards: cardList.map((c) => ({ id: c.id, props: c.props })),
+            bins: bins.map((b) => ({ id: b.id, rule: b.rule })),
+          },
+        },
       };
       return finish(meaMassVolume, ctx, p);
     }
@@ -450,14 +550,24 @@ export const meaMassVolume: GeneratorDef = {
         ];
       }
       case 'shape-sort': {
-        const steps: LessonStep[] = [say('gen.mea.massvolume.sort-look', {})];
+        const kind = out.params.instrument;
+        const [k0, k1] =
+          kind === 'scale'
+            ? ['gen.mea.massvolume.sort-grams', 'gen.mea.massvolume.sort-kilograms']
+            : kind === 'beaker'
+              ? ['gen.mea.massvolume.sort-less-liter', 'gen.mea.massvolume.sort-more-liter']
+              : ['gen.mea.massvolume.sort-heavier', 'gen.mea.massvolume.sort-lighter'];
+        const steps: LessonStep[] = [
+          say(
+            kind === 'balance' ? 'gen.mea.massvolume.sort-look' : 'gen.mea.massvolume.sort-units',
+            {},
+          ),
+        ];
         for (const [bin, ids] of Object.entries(sortPlacement(out))) {
           for (const cardId of ids) {
             steps.push(
               say(
-                bin === 'b0'
-                  ? 'gen.mea.massvolume.sort-heavier'
-                  : 'gen.mea.massvolume.sort-lighter',
+                bin === 'b0' ? (k0 as string) : (k1 as string),
                 {},
                 { op: 'drag-card', args: { id: cardId, bin } },
               ),
