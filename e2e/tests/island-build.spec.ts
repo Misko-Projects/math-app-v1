@@ -218,6 +218,40 @@ for (const [width, height, child] of [
     }
   });
 
+// A grade 2 child who can make the Festival Stage bigger: its recipe has three wide lines, so its
+// card has a page of its own (Make it bigger beside the recipe), and no page of the sheet scrolls.
+test('the build sheet fits 960 × 600 with a three-line upgrade ready (Ben, grade 2)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 600 });
+  await seedLocalChild(page, READER);
+  await seedLocalEvents(page, [
+    {
+      type: 'building.placed',
+      childId: READER.id,
+      payload: { instanceId: 'festival-stage', buildingId: 'festival-stage', plot: [10, 4] },
+    },
+    produced({ plank: 99, stone: 99, coin: 99, light: 99 }, READER),
+  ]);
+  await page.getByTestId('tap-to-start').click();
+  await page.getByRole('button', { name: READER.name, exact: true }).click();
+  await expect(page.getByTestId('child-home')).toBeVisible();
+  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  const sheet = page.getByTestId('build-sheet');
+  const festival = sheet.locator('[data-card="festival-stage"]');
+  await expect(sheet).toHaveAttribute('data-page', '0');
+  for (let p = 0; (await festival.count()) === 0; p += 1) {
+    expect(p + 1).toBeLessThan(Number(await sheet.getAttribute('data-pages')));
+    await page.getByTestId('build-next').click();
+    await expect(sheet).toHaveAttribute('data-page', String(p + 1));
+  }
+  await expect(festival).toHaveAttribute('data-state', 'ready');
+  await expectSheetFits(page);
+  await expect(festival.getByRole('button', { name: 'Make it bigger' })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
 test('while a plot is chosen, every tap reaches the control under it (960 × 600)', async ({
   page,
 }) => {

@@ -29,6 +29,35 @@ import { HammerIcon, StoneChip } from './BuildIcons';
 import type { BuildCard, RecipeNeed, RuleHint } from './rules';
 
 export const CARDS_PER_PAGE = 2;
+
+/**
+ * The sheet's pages, in card order: two cards a page, except that with names shown (grade 1 up) a
+ * card with a wide action (Build, Make it bigger, a lock with what unlocks it) and three or more
+ * recipe lines has a page to itself. Beside a half-width card's name its action would leave the
+ * name a few pixels; under the name it would make the tallest pages scroll at 960 × 600. Alone,
+ * the card has the sheet's width, so its action sits beside the recipe and nothing grows.
+ */
+export function pagesOf(cards: readonly BuildCard[], textLabels: boolean): BuildCard[][] {
+  const alone = (c: BuildCard) =>
+    textLabels && (c.state === 'ready' || c.state === 'locked') && c.needs.length >= 3;
+  const pages: BuildCard[][] = [];
+  let open: BuildCard[] = [];
+  for (const card of cards) {
+    if (alone(card)) {
+      if (open.length > 0) pages.push(open);
+      pages.push([card]);
+      open = [];
+      continue;
+    }
+    open.push(card);
+    if (open.length === CARDS_PER_PAGE) {
+      pages.push(open);
+      open = [];
+    }
+  }
+  if (open.length > 0) pages.push(open);
+  return pages;
+}
 /** The side of a card's building picture, which is also a button (06 §4: at least 64 px). */
 const ART_BOX = 96;
 
@@ -374,9 +403,11 @@ export default function BuildSheet({
     setWasOpen(open);
     if (open) setPage(0);
   }
-  const pages = Math.max(1, Math.ceil(cards.length / CARDS_PER_PAGE));
+  const { textLabels } = useUiPreferences();
+  const plan = pagesOf(cards, textLabels);
+  const pages = Math.max(1, plan.length);
   const at = Math.min(page, pages - 1);
-  const shown = cards.slice(at * CARDS_PER_PAGE, (at + 1) * CARDS_PER_PAGE);
+  const shown = plan[at] ?? [];
   // The pager sits in the sheet's header row, beside its close button, so the cards keep the
   // sheet's whole height.
   const pager =
