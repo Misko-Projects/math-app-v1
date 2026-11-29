@@ -662,7 +662,7 @@ ui.mlen.end-at:
   text: "at {n}"
   level: "3"
 ui.mlen.reading:
-  text: "Your answer: {len} inches"
+  text: "Your answer: {len} {unit}"
   level: "3"
 ui.length.mixed:
   text: "{w} and {part}"

@@ -1098,7 +1098,13 @@ function InchPartsEntry({
       <div className="ni-mlen__parts-row">
         {/* The reading in words, as it is built (PR #160 review R1): read out when it changes. */}
         <span className="ni-visually-hidden" role="status" data-reading-words="">
-          {whole === null ? '' : t('ui.mlen.reading', { len: lengthWords(t, whole + part / 4) })}
+          {whole === null
+            ? ''
+            : t('ui.mlen.reading', {
+                len: lengthWords(t, whole + part / 4),
+                // "1 inch", "1 and one half inches" (PR #160 review R2).
+                unit: t(`unit.in.${whole === 1 && part === 0 ? 'one' : 'many'}`),
+              })}
         </span>
         <span
           className="ni-mlen__reading"

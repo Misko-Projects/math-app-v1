@@ -845,6 +845,14 @@ export const ReadHalfWhole: Story = {
     await expect(
       within(within(root).getByRole('group', { name: 'Whole inches' })).getAllByRole('button'),
     ).toHaveLength(8);
+    await userEvent.click(within(root).getByRole('button', { name: '1' }));
+    // One inch is singular (PR #160 review R2).
+    await expect(within(root).getByRole('status')).toHaveTextContent('Your answer: 1 inch');
+    await userEvent.click(within(root).getByRole('button', { name: 'one half' }));
+    await expect(within(root).getByRole('status')).toHaveTextContent(
+      'Your answer: 1 and one half inches',
+    );
+    await userEvent.click(within(root).getByRole('button', { name: /No part/ }));
     await userEvent.click(within(root).getByRole('button', { name: '3' }));
     await expect(
       within(root).getByRole('img', { name: /^A ruler in inches/ }),
