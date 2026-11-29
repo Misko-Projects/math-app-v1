@@ -3907,7 +3907,9 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
         if (w.format === 'numeral-pick' && a.kind === 'choice') {
           const wrong = w.options.find((o) => o.id !== a.id)?.id as string;
           await press(`.ni-pick[data-id="${wrong}"]`);
-          show(item, 'g1-up', { line: { say: 'fb.mc.square-not-rectangle' } }, undefined, true);
+          // The line the checker gives this answer (PR #161 review R1).
+          const say = engine.checkResponse(item, { kind: 'choice', id: wrong }).feedback;
+          show(item, 'g1-up', { line: { say } }, undefined, true);
           await frame();
           await check('wrong');
           continue;
@@ -3919,7 +3921,11 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
           for (const h of hits)
             if (!squares.includes(h)) await press(`.ni-ssort__card[data-id="${h}"]`);
           if (squares.length > 0 && squares.length < hits.length) {
-            show(item, 'g1-up', { line: { say: 'fb.mc.square-not-rectangle' } }, undefined, true);
+            const ids = hits.filter((h) => !squares.includes(h));
+            const say = engine.checkResponse(item, { kind: 'state', value: { ids } }).feedback;
+            if (!/^fb\.mc\.(square-not-|turned-square)/.test(say))
+              failing.push(`${what}: the square left out says ${say}`);
+            show(item, 'g1-up', { line: { say } }, undefined, true);
             await frame();
             await check('wrong');
           }
@@ -3946,7 +3952,19 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
         const sq = (right.both ?? [])[0];
         if (sq) {
           await move(sq, 'rect');
-          show(item, 'g1-up', { line: { say: 'fb.mc.square-not-rhombus' } }, undefined, true);
+          const bins2 = Object.fromEntries(
+            Object.entries(right).map(([b, ids]) => [
+              b,
+              b === 'rect' ? [...ids, sq] : ids.filter((x) => x !== sq),
+            ]),
+          );
+          const say = engine.checkResponse(item, {
+            kind: 'state',
+            value: { bins: bins2 },
+          }).feedback;
+          if (say !== 'fb.mc.square-not-rhombus')
+            failing.push(`${what}: a square in "only a rectangle" says ${say}`);
+          show(item, 'g1-up', { line: { say } }, undefined, true);
           await frame();
           await check('wrong');
         }

@@ -76,6 +76,11 @@ function inBin(
 }
 
 const onCorner = (c: ShapeCard) => ((c.rotationDeg % 90) + 90) % 90 === 45;
+/** A square of the item standing on a corner. */
+const isDiamond = (q: QuadItem, id: string) => {
+  const c = q.cards.find((x) => x.id === id);
+  return !!c && isSquareForm(c.form) && onCorner(c.card);
+};
 
 function rule(
   id: string,
@@ -103,10 +108,15 @@ function familyLeftOut(kind: 'rectangle' | 'rhombus', wrongBin: string) {
   return rule(
     kind === 'rectangle' ? 'squareNotRectangle' : 'squareNotRhombus',
     (q) => hasSquare(q) && ((q.rule === 'kind' && q.kind === kind) || q.rule === 'family'),
-    (q, r) =>
-      q.rule === 'kind'
-        ? leavesOut(q, r, (id) => isSquareForm(formOf(q, id)?.form ?? 'quad'))
-        : inBin(q, r, [wrongBin], (f) => isSquareForm(f)),
+    (q, r) => {
+      if (q.rule !== 'kind') return inBin(q, r, [wrongBin], (f) => isSquareForm(f));
+      const square = (id: string) => isSquareForm(formOf(q, id)?.form ?? 'quad');
+      // Only squares on their corners left out is MC.turned-square-diamond (one tag per answer,
+      // 03 §7.1; PR #161 review R1).
+      const out = q.hits.filter(square);
+      if (out.length > 0 && out.every((id) => isDiamond(q, id))) return false;
+      return leavesOut(q, r, square);
+    },
   );
 }
 
@@ -143,9 +153,12 @@ export const shapeByTurnOrSize = rule(
       return !!c && !looksOdd(c.card);
     }),
   (q, r) =>
+    // Squares are the family rules' (and a square on its corner the diamond rule's): one tag per
+    // answer (PR #161 review R1).
     leavesOut(q, r, (id) => {
       const c = formOf(q, id);
-      return !!c && looksOdd(c.card) && !(isSquareForm(c.form) && onCorner(c.card));
+      if (!c || !looksOdd(c.card) || isDiamond(q, id)) return false;
+      return q.kind === 'square' || !isSquareForm(c.form);
     }),
 );
 

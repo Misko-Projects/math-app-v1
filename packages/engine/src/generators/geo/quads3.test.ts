@@ -290,11 +290,84 @@ describe('quads3 misconception rules never match a right answer', () => {
         kind: 'state' as const,
         value: { ids: ids.filter((id) => !squares.some((s) => s.id === id)) },
       };
-      expect(misconceptionRule('squareNotRectangle')?.match(item, left)).toBe(true);
       const onCorner = squares.every((s) => (s.card as ShapeCard).rotationDeg % 90 === 45);
+      // One tag per answer (PR #161 review R1): the diamond rule, or the family rule, never both.
+      expect(misconceptionRule('squareNotRectangle')?.match(item, left)).toBe(!onCorner);
       expect(misconceptionRule('turnedSquareDiamond')?.match(item, left)).toBe(onCorner);
       if (onCorner) diamonds += 1;
     }
     expect(diamonds).toBeGreaterThan(5);
+  });
+});
+
+describe('PR #161 review R1', () => {
+  const RULES = [
+    'squareNotRectangle',
+    'squareNotRhombus',
+    'turnedSquareDiamond',
+    'shapeByTurnOrSize',
+    'rectangleCalledRhombus',
+    'rhombusCalledRectangle',
+  ];
+  it('a find-all with some hits left out (everything else right) gets at most one tag', () => {
+    let tagged = 0;
+    for (const seed of SEEDS) {
+      for (const f of FIND) {
+        const item = draw(
+          'shape-sort',
+          {
+            mode: 'find-all',
+            rule: 'kind',
+            ...f,
+            hits: 3,
+            nonPrototypical: true,
+            sizes: f.withSquare,
+          },
+          seed,
+        );
+        if (item.answer.kind !== 'state') continue;
+        const hits = item.answer.target.ids as string[];
+        // Every non-empty set of hits left out.
+        for (let mask = 1; mask < 1 << hits.length; mask += 1) {
+          const ids = hits.filter((_, i) => !(mask & (1 << i)));
+          const response = { kind: 'state' as const, value: { ids } };
+          const matched = RULES.filter((x) => misconceptionRule(x)?.match(item, response));
+          expect(matched.length, `${seed} ${f.kind} ${ids} ${matched}`).toBeLessThanOrEqual(1);
+          tagged += matched.length;
+        }
+      }
+    }
+    expect(tagged).toBeGreaterThan(100);
+  });
+
+  it('a wrong drawing on the dot grid gets a dot-grid line, not "turn a piece"', () => {
+    const t: ItemTemplate = {
+      ...tpl('shape-compose'),
+      generator: 'geo.draw',
+      skillId: 'GEO.13',
+      tier: 'pictorial',
+    };
+    for (const kind of ['rectangle', 'square', 'rhombus']) {
+      const item = generateItemFromParams(t, {
+        kind,
+        sides: 4,
+        tool: 'dots',
+        cols: 6,
+        rows: 3,
+      });
+      const triangle = {
+        kind: 'state' as const,
+        value: {
+          points: [
+            [0, 0],
+            [2, 0],
+            [0, 2],
+          ],
+        },
+      };
+      const res = checkResponse(item, triangle);
+      expect(res.correct).toBe(false);
+      expect(res.feedback).toBe('fb.shape-compose.retry-draw');
+    }
   });
 });

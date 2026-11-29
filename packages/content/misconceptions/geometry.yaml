@@ -182,8 +182,8 @@ misconceptions:
     feedback: fb.mc.rhombus-called-rectangle
     priority: 55
     parentTip: >-
-      Hold the corner of a page in each corner of a rhombus: none of them fits, so it is not a
-      rectangle, even when it looks nearly square.
+      Draw a rhombus that leans, with four equal sides, and hold the corner of a page in each of
+      its corners: none fits, so it is not a rectangle, even when it looks nearly square.
     examples:
       # The family sort: the rhombus (c4) in "only a rectangle".
       - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }

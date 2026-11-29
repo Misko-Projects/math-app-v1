@@ -102,6 +102,9 @@ export function retryFeedback(item: GeneratedItem): NarrationKey {
   }
   // A bare line or a ruler has no strip to look at (#17 slice 5b, PR #140 review).
   if (w.format === 'fraction-line' && w.skin !== 'strip') return `fb.fraction-line.retry-${w.skin}`;
+  // A shape drawn dot to dot has no outline and no pieces to turn (#17 slice 6e, PR #161 review).
+  if (w.format === 'shape-compose' && w.mode === 'draw-on-grid')
+    return 'fb.shape-compose.retry-draw';
   return `fb.${item.format}.retry`;
 }
 

@@ -2564,6 +2564,8 @@ fb.clues.retry:
   text: "Listen again. Your number must fit every part."
 fb.shape-compose.retry:
   text: "Look at the outline again. Try turning a piece."
+fb.shape-compose.retry-draw:
+  text: "Look at your shape again. Check every side and every corner."
 fb.puzzle-grid.retry:
   text: "Let's check each piece again."
 fb.number-line-place.retry:
