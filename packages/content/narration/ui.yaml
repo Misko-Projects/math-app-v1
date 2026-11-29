@@ -2151,3 +2151,23 @@ ui.frac.two-strips-bottom:
 ui.frac.picture-shaded-loaf:
   text: "A loaf in {n|num} equal parts, {s|num} of them shaded"
   level: "3"
+# K02 slice 6e (#17): a grade 3 quadrilateral card is named by what its marks show (its ticks and
+# square-corner boxes), never by its kind; the number tells two alike cards apart.
+ui.ssort.quad.all.square:
+  text: "Shape {n}: 4 sides, all the same length, 4 square corners"
+  level: "3"
+ui.ssort.quad.all.none:
+  text: "Shape {n}: 4 sides, all the same length, no square corners"
+  level: "3"
+ui.ssort.quad.opposite-pairs.square:
+  text: "Shape {n}: 4 sides, opposite sides the same length, 4 square corners"
+  level: "3"
+ui.ssort.quad.one-pair.none:
+  text: "Shape {n}: 4 sides, 2 opposite sides the same length, no square corners"
+  level: "3"
+ui.ssort.quad.adjacent-pairs.none:
+  text: "Shape {n}: 4 sides, 2 pairs of sides next to each other the same length, no square corners"
+  level: "3"
+ui.ssort.quad.none.none:
+  text: "Shape {n}: 4 sides, no two the same length, no square corners"
+  level: "3"

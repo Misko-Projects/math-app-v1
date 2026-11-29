@@ -906,3 +906,138 @@ templates:
     narration:
       prompt: tp.GEO.16.t3.prompt
       hints: [h.geo.count-sides, h.geo.count-corners]
+
+  # ---------- K02 slice 6e (#17): GEO.13 quadrilaterals ----------
+  # quads3 cards are exact forms drawn with their equal-side ticks and square-corner boxes; a card
+  # is named by those attributes, never by its kind (03 §5.6 As built).
+  - id: GEO.13.t1
+    skillId: GEO.13
+    format: shape-sort
+    tier: concrete
+    representation: shapes
+    generator: geo.identify
+    params:
+      set: quads3
+      mode: sort
+      rule: { choice: [square-corners, equal-sides] }
+      nonPrototypical: { bool: 0.5 }
+      nearMiss: { bool: 0.5 }
+    difficulty: { base: -0.2 }
+    narration:
+      prompt: tp.GEO.13.t1.prompt
+      hints: [h.geo.quads.box-marks, h.geo.quads.tick-marks, h.geo.quads.every-mark]
+
+  - id: GEO.13.t2
+    skillId: GEO.13
+    format: shape-sort
+    tier: pictorial
+    representation: shapes
+    generator: geo.identify
+    params:
+      set: quads3
+      mode: find-all
+      rule: kind
+      kind: { choice: [square, rectangle, rhombus] }
+      hits: { int: [2, 3] }
+      nonPrototypical: { bool: 0.5 }
+      nearMiss: { bool: 0.5 }
+    difficulty: { base: 0 }
+    narration:
+      prompt: tp.GEO.13.t2.prompt
+      hints: [h.geo.quads.rect-has, h.geo.quads.rhombus-has, h.geo.quads.square-has]
+
+  - id: GEO.13.t3
+    skillId: GEO.13
+    format: shape-compose
+    tier: pictorial
+    representation: dot-grid
+    generator: geo.draw
+    params:
+      kind: { choice: [rectangle, square, rhombus] }
+      sides: 4
+      tool: dots
+      cols: 6
+      rows: 3
+    difficulty: { base: 0.2 }
+    narration:
+      prompt: tp.GEO.13.t3.prompt
+      hints: [h.geo.dots, h.geo.quads.rect-has, h.geo.quads.rhombus-has]
+
+  # ---------- K02 slice 6e (#17): GEO.14 shape families ----------
+  # A square is always among the hits (withSquare). t4 (numeral-pick, V08's second format) asks
+  # which of four shapes is a rectangle or a rhombus: the only one is a square.
+  - id: GEO.14.t1
+    skillId: GEO.14
+    format: shape-sort
+    tier: concrete
+    representation: shapes
+    generator: geo.identify
+    params:
+      set: quads3
+      mode: find-all
+      rule: kind
+      kind: rectangle
+      withSquare: true
+      hits: { int: [2, 3] }
+      nonPrototypical: { bool: 0.5 }
+      sizes: { bool: 0.5 }
+    difficulty: { base: 0.2 }
+    narration:
+      prompt: tp.GEO.14.t1.prompt
+      hints: [h.geo.quads.rect-has, h.geo.quads.square-rect, h.geo.quads.turn-size]
+
+  - id: GEO.14.t2
+    skillId: GEO.14
+    format: shape-sort
+    tier: pictorial
+    representation: shapes
+    generator: geo.identify
+    params:
+      set: quads3
+      mode: find-all
+      rule: kind
+      kind: rhombus
+      withSquare: true
+      hits: { int: [2, 3] }
+      nonPrototypical: { bool: 0.5 }
+      nearMiss: { bool: 0.5 }
+      sizes: { bool: 0.5 }
+    difficulty: { base: -0.5 }
+    narration:
+      prompt: tp.GEO.14.t2.prompt
+      hints: [h.geo.quads.rhombus-has, h.geo.quads.square-rhombus, h.geo.quads.turn-size]
+
+  - id: GEO.14.t3
+    skillId: GEO.14
+    format: shape-sort
+    tier: pictorial
+    representation: shapes
+    generator: geo.identify
+    params:
+      set: quads3
+      mode: sort
+      rule: family
+      nonPrototypical: { bool: 0.5 }
+      nearMiss: { bool: 0.5 }
+    difficulty: { base: -0.6 }
+    narration:
+      prompt: tp.GEO.14.t3.prompt
+      hints: [h.geo.quads.rect-has, h.geo.quads.rhombus-has, h.geo.quads.square-both]
+
+  - id: GEO.14.t4
+    skillId: GEO.14
+    format: numeral-pick
+    tier: abstract
+    representation: words
+    generator: geo.identify
+    params:
+      set: quads3
+      rule: kind
+      kind: { choice: [rectangle, rhombus] }
+      withSquare: true
+      nonPrototypical: { bool: 0.5 }
+      nearMiss: { bool: 0.5 }
+    difficulty: { base: -0.6 }
+    narration:
+      prompt: tp.GEO.14.t4.prompt
+      hints: [h.geo.quads.rect-has, h.geo.quads.rhombus-has, h.geo.quads.square-both]

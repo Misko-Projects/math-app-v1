@@ -1,0 +1,196 @@
+# Geometry misconceptions (03 §7.2). K02 slice 6e (#17): the grade 3 quadrilaterals (geo.identify
+# `quads3`, GEO.13 and GEO.14). Each line says the attribute that decides, and is true for every
+# card it can be said about (a square is a rectangle and a rhombus). The examples run on the first
+# template of the skills that answers a state (GEO.14.t1; GEO.13.t1 for the turned square).
+area: geometry
+misconceptions:
+  - id: MC.square-not-rectangle
+    name: Thinks a square is not a rectangle
+    detect: { kind: answer, rule: squareNotRectangle }
+    appliesTo: { generators: [geo.identify] }
+    skills: [GEO.14]
+    remediation: [GEO.13]
+    feedback: fb.mc.square-not-rectangle
+    priority: 50
+    parentTip: >-
+      Look at a square tile together and check its corners with the corner of a page: all four
+      are square, so it is a rectangle too, a rectangle with all its sides the same.
+    examples:
+      # Tap every rectangle: a square (c3) and a 3 by 2 rectangle (c4); the square is left out.
+      - params:
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: rectangle,
+            withSquare: true,
+            hits: 2,
+            nonPrototypical: false,
+            sizes: false,
+          }
+        response: { kind: state, value: { ids: [c4] } }
+        match: true
+      - params:
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: rectangle,
+            withSquare: true,
+            hits: 2,
+            nonPrototypical: false,
+            sizes: false,
+          }
+        response: { kind: state, value: { ids: [c3, c4] } }
+        match: false
+
+  - id: MC.square-not-rhombus
+    name: Thinks a square is not a rhombus
+    detect: { kind: answer, rule: squareNotRhombus }
+    appliesTo: { generators: [geo.identify] }
+    skills: [GEO.14]
+    remediation: [GEO.13]
+    feedback: fb.mc.square-not-rhombus
+    priority: 50
+    parentTip: >-
+      Measure the sides of a square tile with a strip of paper: all four are the same length, so
+      it is a rhombus too, a rhombus with square corners.
+    examples:
+      # Tap every rhombus: a square (c3) and a rhombus (c4); the square is left out.
+      - params:
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: rhombus,
+            withSquare: true,
+            hits: 2,
+            nonPrototypical: false,
+            nearMiss: false,
+            sizes: false,
+          }
+        response: { kind: state, value: { ids: [c4] } }
+        match: true
+      - params:
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: rhombus,
+            withSquare: true,
+            hits: 2,
+            nonPrototypical: false,
+            nearMiss: false,
+            sizes: false,
+          }
+        response: { kind: state, value: { ids: [c3, c4] } }
+        match: false
+
+  - id: MC.turned-square-diamond
+    name: Thinks a square standing on a corner is a different shape (a "diamond")
+    detect: { kind: answer, rule: turnedSquareDiamond }
+    appliesTo: { generators: [geo.identify] }
+    skills: [GEO.13, GEO.14]
+    remediation: [GEO.15]
+    feedback: fb.mc.turned-square-diamond
+    priority: 60
+    parentTip: >-
+      Turn a square cracker or sticky note so it stands on a corner, and ask whether it is still a
+      square. Turn it back and check: the corners and sides did not change.
+    examples:
+      # Sort by square corners: the square on its corner (c4, turned 45°) goes in "no square corners".
+      - params:
+          { set: quads3, mode: sort, rule: square-corners, nonPrototypical: true, nearMiss: true }
+        response: { kind: state, value: { bins: { yes: [c2], no: [c0, c1, c3, c4] } } }
+        match: true
+      - params:
+          { set: quads3, mode: sort, rule: square-corners, nonPrototypical: true, nearMiss: true }
+        response: { kind: state, value: { bins: { yes: [c2, c4], no: [c0, c1, c3] } } }
+        match: false
+
+  - id: MC.shape-by-turn-or-size
+    name: Judges a shape by how it is turned or how big it is
+    detect: { kind: answer, rule: shapeByTurnOrSize }
+    appliesTo: { generators: [geo.identify] }
+    skills: [GEO.14]
+    remediation: [GEO.13]
+    feedback: fb.mc.shape-by-turn-or-size
+    priority: 55
+    parentTip: >-
+      Cut out two rectangles of different sizes, turn one, and ask whether both are rectangles.
+      Check their corners together.
+    examples:
+      # Tap every rectangle: the smaller square (c3) and the bigger rectangle (c4) are left out, the
+      # rectangle drawn at full size (c0) picked.
+      - params:
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: rectangle,
+            withSquare: true,
+            hits: 3,
+            nonPrototypical: false,
+            nearMiss: true,
+            sizes: true,
+          }
+        response: { kind: state, value: { ids: [c0] } }
+        match: true
+      - params:
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: rectangle,
+            withSquare: true,
+            hits: 3,
+            nonPrototypical: false,
+            nearMiss: true,
+            sizes: true,
+          }
+        response: { kind: state, value: { ids: [c0, c3, c4] } }
+        match: false
+
+  - id: MC.rectangle-called-rhombus
+    name: Calls a rectangle a rhombus (its sides are not all the same length)
+    detect: { kind: answer, rule: rectangleCalledRhombus }
+    appliesTo: { generators: [geo.identify] }
+    skills: [GEO.14]
+    remediation: [GEO.13]
+    feedback: fb.mc.rectangle-called-rhombus
+    priority: 50
+    parentTip: >-
+      Measure the sides of a book with a strip of paper: the long sides and the short sides are not
+      the same, so it is a rectangle but not a rhombus.
+    examples:
+      # The family sort: a 3 by 2 rectangle (c0) in "only a rhombus".
+      - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
+        response:
+          { kind: state, value: { bins: { rect: [c2], rhombus: [c0, c4], both: [c1, c3] } } }
+        match: true
+      - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
+        response:
+          { kind: state, value: { bins: { rect: [c0, c2], rhombus: [c4], both: [c1, c3] } } }
+        match: false
+
+  - id: MC.rhombus-called-rectangle
+    name: Calls a rhombus a rectangle (it has no square corners)
+    detect: { kind: answer, rule: rhombusCalledRectangle }
+    appliesTo: { generators: [geo.identify] }
+    skills: [GEO.14]
+    remediation: [GEO.13]
+    feedback: fb.mc.rhombus-called-rectangle
+    priority: 55
+    parentTip: >-
+      Hold the corner of a page in each corner of a rhombus: none of them fits, so it is not a
+      rectangle, even when it looks nearly square.
+    examples:
+      # The family sort: the rhombus (c4) in "only a rectangle".
+      - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
+        response:
+          { kind: state, value: { bins: { rect: [c0, c2, c4], rhombus: [], both: [c1, c3] } } }
+        match: true
+      - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
+        response:
+          { kind: state, value: { bins: { rect: [c0, c2], rhombus: [c4], both: [c1, c3] } } }
+        match: false

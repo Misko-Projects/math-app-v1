@@ -4004,3 +4004,113 @@ fb.mc.elapsed-hundred:
 fb.mc.change-is-price:
   text: "That is the price. The change is what you count up from the price to what was paid."
   level: "3"
+# K02 slice 6e (#17): grade 3 quadrilaterals (geo.identify quads3): worked lines, bins, hints,
+# misconception feedback. A square is a rectangle and a rhombus in every line.
+gen.geo.quads.look:
+  text: "Look at the little marks on each shape."
+  level: "3"
+gen.geo.quads.fits.square:
+  text: "4 square corners and 4 sides the same length: a square."
+  level: "3"
+gen.geo.quads.fits.rectangle:
+  text: "4 square corners: a rectangle."
+  level: "3"
+gen.geo.quads.fits.rhombus:
+  text: "4 sides the same length: a rhombus."
+  level: "3"
+gen.geo.quads.fits.square-rectangle:
+  text: "This square has 4 square corners, so it is a rectangle too."
+  level: "3"
+gen.geo.quads.fits.square-rhombus:
+  text: "This square has 4 sides the same length, so it is a rhombus too."
+  level: "3"
+gen.geo.quads.goes.both:
+  text: "Square corners and sides all the same: it is both."
+  level: "3"
+gen.geo.quads.goes.rect-only:
+  text: "Square corners, but the sides are not all the same: only a rectangle."
+  level: "3"
+gen.geo.quads.goes.rhombus-only:
+  text: "Sides all the same, but no square corners: only a rhombus."
+  level: "3"
+gen.geo.quads.goes.corners:
+  text: "It has 4 square corners."
+  level: "3"
+gen.geo.quads.goes.no-corners:
+  text: "It has no square corners."
+  level: "3"
+gen.geo.quads.goes.equal:
+  text: "All its sides are the same length."
+  level: "3"
+gen.geo.quads.goes.unequal:
+  text: "Its sides are not all the same length."
+  level: "3"
+gen.geo.quads.bin.rect-only:
+  text: "only a rectangle"
+  level: "3"
+gen.geo.quads.bin.rhombus-only:
+  text: "only a rhombus"
+  level: "3"
+gen.geo.quads.bin.both:
+  text: "both"
+  level: "3"
+gen.geo.quads.bin.square-corners:
+  text: "4 square corners"
+  level: "3"
+gen.geo.quads.bin.no-square-corners:
+  text: "no square corners"
+  level: "3"
+gen.geo.quads.bin.equal-sides:
+  text: "all sides the same"
+  level: "3"
+gen.geo.quads.bin.unequal-sides:
+  text: "not all the same"
+  level: "3"
+h.geo.quads.box-marks:
+  text: "A little box in a corner shows a square corner."
+  level: "3"
+h.geo.quads.tick-marks:
+  text: "Sides with the same marks are the same length."
+  level: "3"
+h.geo.quads.every-mark:
+  text: "Check every corner and every side."
+  level: "3"
+h.geo.quads.rect-has:
+  text: "A rectangle has 4 square corners."
+  level: "3"
+h.geo.quads.rhombus-has:
+  text: "A rhombus has 4 sides that are all the same length."
+  level: "3"
+h.geo.quads.square-has:
+  text: "A square has square corners and sides all the same length."
+  level: "3"
+h.geo.quads.square-rect:
+  text: "A square has 4 square corners too. Is it a rectangle?"
+  level: "3"
+h.geo.quads.square-rhombus:
+  text: "A square has 4 sides the same length too. Is it a rhombus?"
+  level: "3"
+h.geo.quads.square-both:
+  text: "A square is a rectangle and a rhombus."
+  level: "3"
+h.geo.quads.turn-size:
+  text: "Turning a shape or making it bigger does not change what it is."
+  level: "3"
+fb.mc.square-not-rectangle:
+  text: "A square has 4 square corners, so it is a rectangle too. Its sides are all the same, so it is a rhombus too."
+  level: "3"
+fb.mc.square-not-rhombus:
+  text: "A square has 4 sides the same length, so it is a rhombus too. It has square corners, so it is a rectangle too."
+  level: "3"
+fb.mc.turned-square-diamond:
+  text: "A turned square is still a square. Look at its square corners and its sides."
+  level: "3"
+fb.mc.shape-by-turn-or-size:
+  text: "Turning a shape or making it bigger or smaller does not change it. Look at its marks."
+  level: "3"
+fb.mc.rectangle-called-rhombus:
+  text: "This rectangle's sides are not all the same length, so it is not a rhombus."
+  level: "3"
+fb.mc.rhombus-called-rectangle:
+  text: "This rhombus has no square corners, so it is not a rectangle."
+  level: "3"

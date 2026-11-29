@@ -102,8 +102,8 @@ skills:
     gateway: false
     representations: [pattern-blocks, shapes]
 
-  # K02 slice 4b (#17): GEO.12, GEO.15 and GEO.16 (grade 2); GEO.13 and GEO.14 (grade 3) are
-  # planned.
+  # K02 slice 4b (#17): GEO.12, GEO.15 and GEO.16 (grade 2); slice 6e: GEO.13 and GEO.14
+  # (grade 3), after GEO.16.
   - id: GEO.12
     name: Faces of solid shapes (a cube has 6 square faces)
     kind: concept
@@ -130,3 +130,22 @@ skills:
     prerequisites: [GEO.03]
     gateway: false
     representations: [dot-grid, shapes]
+
+  # K02 slice 6e (#17): grade 3 quadrilaterals and shape families.
+  - id: GEO.13
+    name: "Quadrilaterals: rhombus, rectangle and square"
+    kind: concept
+    grade: 3
+    standards: { ccss: [3.G.A.1] }
+    prerequisites: [GEO.15, GEO.02]
+    gateway: false
+    representations: [shapes, dot-grid]
+
+  - id: GEO.14
+    name: "Shape families: a square is also a rectangle and a rhombus"
+    kind: concept
+    grade: 3
+    standards: { ccss: [3.G.A.1] }
+    prerequisites: [GEO.13]
+    gateway: false
+    representations: [shapes, words]

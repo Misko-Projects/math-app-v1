@@ -101,3 +101,31 @@ tp.GEO.16.t2.prompt:
   text: "Draw a shape with 4 sides and no square corners."
 tp.GEO.16.t3.prompt:
   text: "Find every shape with {sides} sides."
+# K02 slice 6e (#17): GEO.13 and GEO.14.
+sk.GEO.13.intro:
+  text: "Little marks show square corners and sides that are the same length."
+  level: "3"
+sk.GEO.14.intro:
+  text: "A square is a rectangle, and a square is a rhombus too!"
+  level: "3"
+tp.GEO.13.t1.prompt:
+  text: "Sort the shapes. Look at the marks."
+  level: "3"
+tp.GEO.13.t2.prompt:
+  text: "Tap every {kind|shape:one}."
+  level: "3"
+tp.GEO.13.t3.prompt:
+  text: "Draw a {kind|shape:one} on the dots."
+  level: "3"
+tp.GEO.14.t1.prompt:
+  text: "Tap every rectangle."
+  level: "3"
+tp.GEO.14.t2.prompt:
+  text: "Tap every rhombus."
+  level: "3"
+tp.GEO.14.t3.prompt:
+  text: "Sort the rectangles and rhombuses."
+  level: "3"
+tp.GEO.14.t4.prompt:
+  text: "Which shape is a {kind|shape:one}?"
+  level: "3"

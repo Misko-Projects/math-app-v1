@@ -553,6 +553,7 @@ one
 ones
 only
 open
+opposite
 opened
 opens
 or
