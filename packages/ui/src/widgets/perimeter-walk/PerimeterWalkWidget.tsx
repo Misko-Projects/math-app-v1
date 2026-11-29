@@ -611,6 +611,26 @@ export function PerimeterWalkWidget({
               );
             })}
             {points.map((p, i) => {
+              // Each plaque stands on a post from the middle of its side (a signpost, #17 slice
+              // 6a); a crowded notch's plaque has its bent leader instead.
+              if (leaders[i]) return null;
+              const a = toPx(p);
+              const b = toPx(points[(i + 1) % n] as Pt);
+              const c = centres[i] as Pt;
+              return (
+                <line
+                  // biome-ignore lint/suspicious/noArrayIndexKey: one post per side
+                  key={`pl${i}`}
+                  className="ni-pwalk__post-link"
+                  data-post-for={i}
+                  x1={(a[0] + b[0]) / 2}
+                  y1={(a[1] + b[1]) / 2}
+                  x2={c[0]}
+                  y2={c[1]}
+                />
+              );
+            })}
+            {points.map((p, i) => {
               const [x, y] = toPx(p);
               // biome-ignore lint/suspicious/noArrayIndexKey: one post per corner
               return <circle key={i} className="ni-pwalk__post" cx={x} cy={y} r={6} />;
@@ -1257,7 +1277,7 @@ function Stepper({
     <div className="ni-pwalk__stepper" data-dim={dim}>
       <button
         type="button"
-        className="ni-pwalk__step"
+        className="ni-pad__key ni-stepper__key ni-pwalk__step"
         data-step={`${dim}-less`}
         aria-label={less}
         disabled={disabled || value <= 1}
@@ -1285,7 +1305,9 @@ function Stepper({
       </svg>
       <button
         type="button"
-        className={['ni-pwalk__step', invited ? 'ni-invite' : ''].filter(Boolean).join(' ')}
+        className={['ni-pad__key ni-stepper__key ni-pwalk__step', invited ? 'ni-invite' : '']
+          .filter(Boolean)
+          .join(' ')}
         data-step={`${dim}-more`}
         aria-label={more}
         disabled={disabled || value >= max}
