@@ -16,8 +16,16 @@ export interface CategoryMarkProps {
   size?: number;
 }
 
+/** Felt: each mark's edge is its own deeper shade; a dark mark is its own edge (no ink outline). */
+const EDGE: Partial<Record<keyof typeof PALETTE, keyof typeof PALETTE>> = {
+  sunshine: 'sunshine-deep',
+  sky: 'sea-deep',
+  'leaf-light': 'leaf-deep',
+  'sea-deep': 'sea-dark',
+};
+
 /**
- * The mark for a math-relevant category: a palette fill and a distinct shape with an ink outline,
+ * The mark for a math-relevant category: a palette fill and a distinct shape with a same-hue edge,
  * so categories never depend on colour alone (06 §7). Decorative: pair it with a spoken or written
  * category name.
  */
@@ -39,7 +47,7 @@ export function CategoryMark({ index, size = 32 }: CategoryMarkProps) {
       <path
         d={SHAPES[mark.shape]}
         fill={PALETTE[mark.fill]}
-        stroke="var(--color-ink)"
+        stroke={PALETTE[EDGE[mark.fill] ?? mark.fill]}
         strokeWidth="3"
         strokeLinejoin="round"
       />

@@ -51,14 +51,14 @@ export function HomeIcon({ tone = 'color', ...props }: IconProps) {
       <path
         d="M10 23.5 24 11l14 12.5V38a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 10 38V23.5Z"
         fill={m ? m.fg : 'var(--color-paper)'}
-        stroke={m ? m.fg : INK}
+        stroke={m ? m.fg : 'var(--color-wood-deep)'}
         strokeWidth="3"
       />
       <path d="M6 25 24 9l18 16" stroke={m ? m.fg : 'var(--color-coral-deep)'} strokeWidth="4.5" />
       <path
         d="M20 40.5v-9a4 4 0 0 1 8 0v9"
         fill={m ? m.cut : 'var(--color-sea)'}
-        stroke={m ? m.cut : INK}
+        stroke={m ? m.cut : 'var(--color-sea-dark)'}
         strokeWidth="3"
       />
     </Svg>
@@ -72,7 +72,7 @@ export function LightbulbIcon({ tone = 'color', ...props }: IconProps) {
       <path
         d="M24 6.5c-7.5 0-13 5.6-13 12.6 0 4.5 2.3 7.6 4.7 10 1.4 1.4 2.3 3 2.3 5v1.4h12v-1.4c0-2 .9-3.6 2.3-5 2.4-2.4 4.7-5.5 4.7-10 0-7-5.5-12.6-13-12.6Z"
         fill={m ? m.fg : 'var(--color-sunshine)'}
-        stroke={m ? m.fg : INK}
+        stroke={m ? m.fg : 'var(--color-sunshine-deep)'}
         strokeWidth="3"
       />
       <path
@@ -171,7 +171,7 @@ export function StarIcon({ tone = 'color', ...props }: IconProps) {
       <path
         d="m24 6 5.3 11 12 1.6-8.8 8.3 2.2 11.9L24 33.1l-10.7 5.7 2.2-11.9-8.8-8.3 12-1.6L24 6Z"
         fill={light ? '#fff' : 'var(--color-sunshine)'}
-        stroke={light ? '#fff' : INK}
+        stroke={light ? '#fff' : 'var(--color-sunshine-deep)'}
         strokeWidth="3"
       />
     </Svg>
@@ -249,7 +249,7 @@ export function CrateIcon(props: IconProps) {
         height="23"
         rx="3"
         fill="var(--color-wood)"
-        stroke={INK}
+        stroke="var(--color-wood-deep)"
         strokeWidth="2.5"
       />
       <path
@@ -258,8 +258,7 @@ export function CrateIcon(props: IconProps) {
         strokeWidth="2"
         opacity="0.8"
       />
-      <path d="M7.5 21h8" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
-      <rect x="5" y="18" width="32" height="23" rx="3" stroke={INK} strokeWidth="2.5" />
+      <rect x="5" y="18" width="32" height="23" rx="3" stroke="var(--color-wood-deep)" strokeWidth="2.5" />
       <g transform="rotate(-32 30 14)">
         <rect
           x="17"
@@ -268,7 +267,7 @@ export function CrateIcon(props: IconProps) {
           height="4.5"
           rx="2.25"
           fill="var(--color-sun)"
-          stroke={INK}
+          stroke="var(--color-sun-deep)"
           strokeWidth="2"
         />
         <rect
@@ -278,7 +277,7 @@ export function CrateIcon(props: IconProps) {
           height="15.5"
           rx="2"
           fill="var(--color-pebble-deep)"
-          stroke={INK}
+          stroke="var(--color-wood-deep)"
           strokeWidth="2"
         />
       </g>
