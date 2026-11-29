@@ -81,6 +81,8 @@ describe('what the Practice Pier plays', () => {
       'MEA.04.t1',
       'MEA.04.t3',
       'MEA.16.t1',
+      'MEA.19.t1', // #17 slice 6c: mass and volume stories
+      'MEA.19.t2',
       'MON.03.t1',
       'MON.03.t2',
       'MON.03.t4',
