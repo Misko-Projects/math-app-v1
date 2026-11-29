@@ -43,14 +43,73 @@
   box-sizing: border-box;
   width: calc(var(--target-min) + 8px);
   height: calc(var(--target-min) + 8px);
-  border: 3px solid var(--color-ink);
+  /* The app's round felt button in wood (.ni-tone-wood): wood felt, its same-hue edge and inner
+     ring, a cream stitch; the glyph stays plain ink (5.2:1 on wood). */
+  position: relative;
+  border: 3px solid var(--color-wood-deep);
   border-radius: 50%;
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--disc-bg, var(--color-wood));
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset 0 0 0 2px var(--color-wood-deep),
+    var(--shadow-highlight),
+    var(--shadow-ledge);
+  transition:
+    transform var(--duration-tap) ease-out,
+    box-shadow var(--duration-tap) ease-out;
   cursor: pointer;
 }
-.ni-scomp__undo:disabled {
-  opacity: 0.45;
+/* The stitch, set in evenly from the edge. */
+.ni-scomp__undo::before,
+.ni-scomp__rotate::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed rgb(246 238 219 / 0.75);
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* Pressed: the soft squish; an invisible margin keeps the hit area where the edges were. */
+.ni-scomp .ni-scomp__undo:active:not(:disabled),
+.ni-scomp .ni-scomp__rotate:active:not(:disabled) {
+  transform: scale(0.96, 0.94);
+  box-shadow:
+    inset 0 0 0 2px var(--color-wood-deep),
+    var(--shadow-felt-pressed),
+    var(--shadow-ledge-pressed);
+}
+.ni-scomp .ni-scomp__undo:active:not(:disabled)::after,
+.ni-scomp .ni-scomp__rotate:active:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: calc(-3.5% - 3px) calc(-2.5% - 3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-scomp .ni-scomp__undo:active:not(:disabled),
+  .ni-scomp .ni-scomp__rotate:active:not(:disabled) {
+    transform: none;
+    filter: brightness(0.9);
+  }
+}
+[data-reduced-motion="true"] .ni-scomp__undo:active:not(:disabled),
+[data-reduced-motion="true"] .ni-scomp__rotate:active:not(:disabled) {
+  transform: none;
+  filter: brightness(0.9);
+}
+/* Disabled: the app's unlifted piece (faded felt, dashed ink-soft edge, no stitch). */
+.ni-scomp .ni-scomp__undo:disabled,
+.ni-scomp .ni-scomp__rotate:disabled {
+  --disc-bg: var(--color-pebble);
+  border-style: dashed;
+  border-color: var(--color-ink-soft);
+  box-shadow: none;
   cursor: default;
+}
+.ni-scomp .ni-scomp__undo:disabled::before,
+.ni-scomp .ni-scomp__rotate:disabled::before {
+  display: none;
 }
 .ni-scomp__undo:focus-visible,
 .ni-scomp__rotate:focus-visible {
@@ -145,9 +204,14 @@
   height: 64px;
   padding: 0 8px;
   box-sizing: border-box;
-  border: 3px solid var(--color-ink);
+  /* A count badge: the felt tag (warm same-hue edge, 4.4:1 on paper, the grain), numeral unchanged. */
+  border: 3px solid var(--color-wood-deep);
   border-radius: 32px;
-  background: var(--color-paper);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-paper);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-soft);
   color: var(--color-ink);
   font-family: var(--font-display);
   font-weight: 800;
@@ -162,9 +226,22 @@
   box-sizing: border-box;
   width: var(--target-min);
   height: var(--target-min);
-  border: 3px solid var(--color-ink);
+  /* The app's round felt button in wood (.ni-tone-wood): wood felt, its same-hue edge and inner
+     ring, a cream stitch; the glyph stays plain ink (5.2:1 on wood). */
+  position: relative;
+  border: 3px solid var(--color-wood-deep);
   border-radius: 50%;
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--disc-bg, var(--color-wood));
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset 0 0 0 2px var(--color-wood-deep),
+    var(--shadow-highlight),
+    var(--shadow-ledge);
+  transition:
+    transform var(--duration-tap) ease-out,
+    box-shadow var(--duration-tap) ease-out;
   cursor: pointer;
 }
 /* A picked-up tile, keyboard-focused: the kit's double ring (12 px at 4 px) would reach within
@@ -215,7 +292,8 @@
 }
 .ni-scomp__scene[data-tier="pictorial"] {
   background: var(--color-paper);
-  box-shadow: inset 0 0 0 3px var(--color-ink-soft);
+  /* The felt mat's own warm edge, not an ink-soft ring. */
+  box-shadow: inset 0 0 0 3px var(--felt-edge);
 }
 .ni-scomp__scene .ni-scomp__item {
   position: absolute;
@@ -359,6 +437,8 @@
 .ni-scomp .ni-scomp__rotate.ni-invite,
 .ni-scomp .ni-scomp__undo.ni-invite {
   border-radius: 50%;
+  /* Drawn inside the wood face: navy (3.9:1), as on the pad's keys. */
+  outline-color: var(--color-sea-dark);
 }
 .ni-scomp .ni-scomp__item.ni-invite {
   border-radius: 16px;
