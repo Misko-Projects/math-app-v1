@@ -224,7 +224,9 @@ templates:
     tier: pictorial
     representation: base-ten
     generator: pv.regroup
-    params: { n: { int: [100, 900], step: 100 }, from: regrouped, places: 3 }
+    # At most 600 (five flats and ten rods): from six flats the rods a child counts are drawn under
+    # the 9 px bar at 960 × 600. PV.04.t6 asks the same to 900 with the number in digits.
+    params: { n: { int: [100, 600], step: 100 }, from: regrouped, places: 3 }
     difficulty: { base: -1.2 }
     narration: { prompt: tp.PV.04.t5.prompt, hints: [h.pv.flat-is-hundred, h.pv.ten-tens-hundred] }
 

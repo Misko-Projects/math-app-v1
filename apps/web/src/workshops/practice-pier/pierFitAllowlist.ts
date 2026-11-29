@@ -93,8 +93,6 @@ export interface LegibilityException {
   reason: string;
 }
 
-const PAD_PIECES =
-  'Seven or eight flats and ten rods at 960 × 600: the pad picks the layout that draws the rods widest (one row under the question, or flats in rows of four with the rods under them, beside the answer box), and the question is 266 px tall, so rods stay under 9 px; follow-up: a taller picture step for counted pieces.';
 const ORDER_PIECES =
   'Tens rods on three order cards with no numeral: a card is about 100 px tall at 960 × 600; follow-up: base-ten order cards drawn to the rod bar.';
 
@@ -103,22 +101,6 @@ const ORDER_PIECES =
  * under its floor fails, and a listed seed that holds its bar fails (remove it).
  */
 export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [
-  {
-    template: 'PV.04.t5',
-    bar: 'rod',
-    at: '960x600',
-    seeds: [6, 7],
-    floorPx: 7.7,
-    reason: PAD_PIECES,
-  },
-  {
-    template: 'PV.04.t5',
-    bar: 'rodGap',
-    at: '960x600',
-    seeds: [7],
-    floorPx: 5.5,
-    reason: PAD_PIECES,
-  },
   {
     template: 'PV.02.t2',
     bar: 'rod',
