@@ -93,30 +93,11 @@ export interface LegibilityException {
   reason: string;
 }
 
-const ORDER_PIECES =
-  'Tens rods on three order cards with no numeral: a card is about 100 px tall at 960 × 600; follow-up: base-ten order cards drawn to the rod bar.';
-
 /**
  * The screens that keep under a bar, each bounded. A miss not listed fails, a listed miss drawn
  * under its floor fails, and a listed seed that holds its bar fails (remove it).
  */
 export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [
-  {
-    template: 'PV.02.t2',
-    bar: 'rod',
-    at: '960x600',
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    floorPx: 6.8,
-    reason: ORDER_PIECES,
-  },
-  {
-    template: 'PV.02.t2',
-    bar: 'rodGap',
-    at: '960x600',
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    floorPx: 4.9,
-    reason: ORDER_PIECES,
-  },
   {
     template: 'CMP.07.t3',
     bar: 'counted',
