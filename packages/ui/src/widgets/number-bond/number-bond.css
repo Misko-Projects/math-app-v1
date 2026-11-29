@@ -170,14 +170,17 @@ span.ni-bondw__circle {
 }
 /*
  * The blank being filled: the app's entry box in its active state (as base-ten-trade's boxes): a
- * solid navy edge at the ring's own width, the cream fill and the ink caret under its numeral.
- * Told from an empty blank (dashed, pale) by edge style and fill, and from a filled one (denim
- * edge, sunshine fill) by fill and the caret; never a ring (a teal ring is the invite).
+ * solid navy edge at the ring's own width and the ink caret under its numeral; empty, on the cream
+ * fill (told from an empty blank, dashed and pale, by edge style and fill), and once a number is
+ * in it, on the filled sunshine (told from a filled blank by the navy edge and the caret). Never a
+ * ring (a teal ring is the invite).
  */
 .ni-bondw__circle[data-state="active"],
 .ni-bondw__circle[data-blank="true"][data-state="active"] {
   border-style: solid;
   border-color: var(--color-sea-dark);
+}
+.ni-bondw__circle[data-blank="true"][data-empty="true"][data-state="active"] {
   background-color: var(--color-cloud);
 }
 .ni-bondw__caret {
@@ -341,12 +344,14 @@ button.ni-bondw__badge:disabled {
 .ni-bondw__badge[data-blank="true"]:not([data-empty="true"]) {
   background-color: var(--color-sunshine-light);
 }
-/* The badge being filled: the same active entry box (solid navy edge at its own width, cream fill,
-   the caret). */
+/* The badge being filled: the same active entry box (solid navy edge at its own width, the caret;
+   cream while empty, sunshine once filled). */
 .ni-bondw__badge[data-state="active"],
 .ni-bondw__badge[data-blank="true"][data-state="active"] {
   border-style: solid;
   border-color: var(--color-sea-dark);
+}
+.ni-bondw__badge[data-blank="true"][data-empty="true"][data-state="active"] {
   background-color: var(--color-cloud);
 }
 .ni-bondw__badge:focus-visible {

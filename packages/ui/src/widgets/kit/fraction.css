@@ -221,7 +221,7 @@
   border-style: solid;
   border-color: var(--color-sea-dark);
   background:
-    repeating-linear-gradient(90deg, var(--color-ink) 0 7px, transparent 7px 12px) center bottom 7px
+    repeating-linear-gradient(90deg, var(--color-ink) 0 7px, transparent 7px 12px) center bottom 4px
     / calc(100% - 24px) 3px no-repeat,
     var(--felt-grain) 0 0 / var(--felt-grain-size),
     var(--box-bg, var(--color-cloud));
@@ -236,8 +236,9 @@
   outline-offset: 2px;
   border-radius: var(--radius-pebble);
 }
+/* Optically centred, and clear of the active box's writing line (3 px under the digit's foot). */
 .ni-fentry__digits {
-  padding-top: 0.12em;
+  padding-top: 0.04em;
 }
 .ni-fentry__bar {
   display: block;
