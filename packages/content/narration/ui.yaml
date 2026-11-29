@@ -1401,16 +1401,17 @@ ui.widget.chart.take-back:
 ui.widget.chart.half-picture:
   text: "Half a picture"
   level: K
-# K02 slice 6c (#17): a gauge picture's name (GaugeView describeGauge): the instrument, its unit
-# and numbered range, then where the needle or the water is in marks, never the reading.
+# K02 slice 6c (#17): a gauge picture's name (GaugeView describeGauge): the instrument and unit,
+# its numbers and the marks between two, then where the needle or the water is in marks past the
+# number below it (never the number it is on), so the reading is never said.
 ui.gauge.scale:
-  text: "A scale in {unit}, numbered {min} to {max}"
+  text: "A scale in {unit}"
   level: "3"
 ui.gauge.beaker:
-  text: "A measuring jug in {unit}, numbered {min} to {max}"
+  text: "A measuring jug in {unit}"
   level: "3"
 ui.gauge.thermometer:
-  text: "A thermometer in {unit}, numbered {min} to {max}"
+  text: "A thermometer in {unit}"
   level: "3"
 ui.gauge.unit.g:
   text: "grams"
@@ -1427,17 +1428,20 @@ ui.gauge.unit.degF:
 ui.gauge.unit.degC:
   text: "degrees Celsius"
   level: "3"
-ui.gauge.needle-on:
-  text: "The needle is on the {n} mark"
+ui.gauge.numbers:
+  text: "Its numbers are {list}"
+  level: "3"
+ui.gauge.between-one:
+  text: "There is 1 mark between two numbers"
+  level: "3"
+ui.gauge.between:
+  text: "There are {k} marks between two numbers"
   level: "3"
 ui.gauge.needle-past-one:
   text: "The needle is 1 mark past {n}"
   level: "3"
 ui.gauge.needle-past:
   text: "The needle is {k} marks past {n}"
-  level: "3"
-ui.gauge.water-on:
-  text: "The water comes up to the {n} mark"
   level: "3"
 ui.gauge.water-past-one:
   text: "The water comes up 1 mark past {n}"

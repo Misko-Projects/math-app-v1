@@ -74,7 +74,9 @@ export function gaugePosition(
   g: GaugeSpec,
   labels: readonly number[],
 ): { label: number; marks: number } {
-  const below = labels.filter((v) => v <= g.value + 1e-9);
+  // strictly below: a reading on a numbered mark is told from the number before it, so the
+  // number it is on is never said (K02 s6c review)
+  const below = labels.filter((v) => v < g.value - 1e-9);
   const label = below.length > 0 ? (below.at(-1) as number) : g.min;
   return { label, marks: Math.round((g.value - label) / g.ticksEvery) };
 }
@@ -234,12 +236,15 @@ function VerticalScale({
   top,
   bottom,
   x,
+  halo = false,
 }: {
   g: GaugeSpec;
   top: number;
   bottom: number;
   /** x of the edge the ticks start from; ticks and numerals go right. */
   x: number;
+  /** Numerals on a cream halo, over a line drawn under them (the jug's surface). */
+  halo?: boolean;
 }) {
   const stepPx = (g.labelsEvery / (g.max - g.min || 1)) * (bottom - top);
   const labels = gaugeLabels(g, stepPx, NUMERAL_PX + 4);
@@ -263,7 +268,7 @@ function VerticalScale({
       {labels.map((v) => (
         <text
           key={`l${v}`}
-          className="ni-gauge__numeral"
+          className={halo ? 'ni-gauge__numeral ni-gauge__numeral--halo' : 'ni-gauge__numeral'}
           data-label={v}
           x={x + 38}
           y={levelY(g, v, top, bottom) + NUMERAL_PX * 0.34}
@@ -332,8 +337,9 @@ function Beaker({ g }: { g: GaugeSpec }) {
           height={bottom + 20 - water}
         />
       </g>
-      <VerticalScale g={g} top={top} bottom={bottom} x={left + 10} />
-      {/* The water's surface: a plain line exactly on its mark, across the jug. */}
+      {/* The water's surface: a plain line exactly on its mark, across the jug, under the scale:
+          the numerals sit over it on a cream halo, so a numbered reading never hides its number
+          (K02 s6c review). */}
       <line
         className="ni-gauge__surface"
         data-value={g.value}
@@ -342,6 +348,7 @@ function Beaker({ g }: { g: GaugeSpec }) {
         y1={water}
         y2={water}
       />
+      <VerticalScale g={g} top={top} bottom={bottom} x={left + 10} halo />
       <text
         className="ni-gauge__unit"
         x={right - 22}
@@ -429,23 +436,18 @@ export function describeGauge(
 ): string {
   const labels = gaugeDrawnLabels(g);
   const { label, marks } = gaugePosition(g, labels);
-  const what = t(`ui.gauge.${g.instrument}`, {
-    unit: t(`ui.gauge.unit.${g.unit}`),
-    min: g.min,
-    max: g.max,
-  });
-  const where =
-    g.instrument === 'beaker'
-      ? marks === 0
-        ? t('ui.gauge.water-on', { n: label })
-        : t(marks === 1 ? 'ui.gauge.water-past-one' : 'ui.gauge.water-past', { k: marks, n: label })
-      : marks === 0
-        ? t('ui.gauge.needle-on', { n: label })
-        : t(marks === 1 ? 'ui.gauge.needle-past-one' : 'ui.gauge.needle-past', {
-            k: marks,
-            n: label,
-          });
-  return `${what}. ${where}`;
+  const what = t(`ui.gauge.${g.instrument}`, { unit: t(`ui.gauge.unit.${g.unit}`) });
+  // the numbers as drawn and the marks between two of them: what a sighted child reads the
+  // reading from (the picture itself is hidden from assistive technology)
+  const numbers = t('ui.gauge.numbers', { list: labels.join(', ') });
+  const step = labels.length > 1 ? (labels[1] as number) - (labels[0] as number) : g.ticksEvery;
+  const between = Math.max(0, Math.round(step / g.ticksEvery) - 1);
+  const gaps = between === 1 ? t('ui.gauge.between-one') : t('ui.gauge.between', { k: between });
+  const where = t(
+    `${g.instrument === 'beaker' ? 'ui.gauge.water' : 'ui.gauge.needle'}-past${marks === 1 ? '-one' : ''}`,
+    { k: marks, n: label },
+  );
+  return `${what}. ${numbers}. ${gaps}. ${where}`;
 }
 
 export interface GaugeViewProps {

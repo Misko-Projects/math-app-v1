@@ -549,6 +549,17 @@ describe('bar-graph-build: the supported domain', () => {
     expect(refuses(issues(barGraphBuild, bars(BUILD_BAR_MAX + 1)), 'at most 10 blocks')).toBe(true);
   });
 
+  it('a bar built at a scale reaches only multiples of the scale (K02 s6c, 02 K14)', () => {
+    const scaled = (target: number) =>
+      build(
+        'bars',
+        chartOf({ kind: 'bar', scale: 5, axisMax: 25 }, [target, 5]),
+        table([target, 5]),
+      );
+    expect(issues(barGraphBuild, scaled(15))).toEqual([]);
+    expect(refuses(issues(barGraphBuild, scaled(7)), 'in steps of 5 cannot reach 7')).toBe(true);
+  });
+
   it('a picture row the child builds has at most BUILD_PICTURES_MAX pictures', () => {
     const pictures = (top: number) =>
       build('pictures', chartOf({ kind: 'picture', axisMax: top }, [top, 2]), table([top, 2]));

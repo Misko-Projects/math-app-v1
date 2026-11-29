@@ -126,6 +126,10 @@ const configSchema = barGraphBuildConfigSchema.superRefine((c, ctx) => {
     if (c.mode === 'pictures' && !halvesOfScale(v, c.chart.scale)) {
       add(['data', 'values', i], `cannot be built from whole and half symbols of ${c.chart.scale}`);
     }
+    // a built bar rises one step of its scale a tap (02 K14): only multiples of the scale
+    if (c.mode === 'bars' && tidy(v % c.chart.scale) !== 0) {
+      add(['data', 'values', i], `a bar built in steps of ${c.chart.scale} cannot reach ${v}`);
+    }
   });
   if (c.data.values.every((v) => v === 0)) add(['data', 'values'], 'nothing to build');
 });

@@ -59,9 +59,7 @@ describe('MEA.17–MEA.19 draws (K02 s6c)', () => {
         const first = (sort.first.sprites as readonly string[]).includes(sprite);
         const second = (sort.second.sprites as readonly string[]).includes(sprite);
         expect(first !== second, `${id} s${seed} ${sprite}`).toBe(true);
-        expect(card.props?.unit).toBe(
-          first ? sort.first.value : sort.second.value,
-        );
+        expect(card.props?.unit).toBe(first ? sort.first.value : sort.second.value);
       }
       expect(checkResponse(item, itemExampleCorrect(item, t)).correct).toBe(true);
     }

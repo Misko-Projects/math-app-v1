@@ -785,7 +785,7 @@ Contract adjustments made by K02 (#17 slice 6c, scaled graphs, mass and liquid v
 | # | Change | Why |
 |---|---|---|
 | K13 | **A two-step difference on a graph.** `bar-graph-read`'s `difference` may list three categories: the answer is the first two together minus the third (`barGraphReadAnswer`). The config check requires the three counts distinct and the first two together greater than the third; two listed categories keep first − second. | `DAT.07` asks "how many more A and B together than C?", a two-step question the format's `two-step` (listed together plus `extra`) cannot ask; distinct counts make a wrong pairing a wrong answer. |
-| K14 | **A built bar steps by its scale.** `bar-graph-build` `bars` mode adds one step of `chart.scale` a tap (scale 1: one, as before), and `BUILD_BAR_MAX` (10) counts steps (the axis top ÷ scale), not units. | `DAT.06` builds bar graphs at scale 2 or 5: one tap a step keeps a bar of 30 at six taps, never thirty. |
+| K14 | **A built bar steps by its scale.** `bar-graph-build` `bars` mode adds one step of `chart.scale` a tap (scale 1: one, as before), and `BUILD_BAR_MAX` (10) counts steps (the axis top ÷ scale), not units; a bars target that is not a multiple of the scale is refused. | `DAT.06` builds bar graphs at scale 2 or 5: one tap a step keeps a bar of 30 at six taps, never thirty. |
 
 ## 6. Performance budgets (enforced in CI where possible)
 

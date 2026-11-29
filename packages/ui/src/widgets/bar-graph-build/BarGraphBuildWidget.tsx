@@ -548,7 +548,20 @@ export function BarGraphBuildWidget({
       );
     });
 
-  const dataLabel = t('ui.widget.picture');
+  // A table's counts are printed numerals: a screen reader hears each row as "Shells: 7" (K02
+  // s6c review), the counts a sighted child reads off the table. Tallies and objects are counted,
+  // so their picture keeps its plain name.
+  const dataLabel =
+    config.data.kind === 'table'
+      ? `${t('ui.widget.picture')}: ${config.chart.categories
+          .map((_, i) =>
+            t('ui.widget.chart.slot', {
+              name: slotName(i),
+              n: formatLength(config.data.values[i] ?? 0),
+            }),
+          )
+          .join(', ')}`
+      : t('ui.widget.picture');
   const dataChart =
     config.data.kind === 'tally' || config.data.kind === 'table'
       ? {

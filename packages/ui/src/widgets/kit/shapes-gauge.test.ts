@@ -9,6 +9,7 @@ import {
   DIAL,
   DIAL_START,
   DIAL_SWEEP,
+  describeGauge,
   dialAngle,
   type GaugeSpec,
   gaugeDrawnLabels,
@@ -327,7 +328,27 @@ describe('felt gauges over the MEA.17–18 ranges', () => {
         const g = spec(r, v);
         const { label, marks } = gaugePosition(g, gaugeDrawnLabels(g));
         expect(label + marks * r.ticks).toBe(v);
-        expect(marks).toBeLessThan(2);
+        // told from the number below, never the number it is on (K02 s6c review)
+        expect(label).toBeLessThan(v);
+        expect(marks).toBeGreaterThanOrEqual(1);
+        expect(marks).toBeLessThanOrEqual(2);
+      }
+    },
+  );
+
+  it.each(RANGES)(
+    '$instrument in $unit: the name gives the numbers and marks, never the reading',
+    (r) => {
+      const t = (key: string, vars: Record<string, string | number> = {}) =>
+        `${key}(${Object.entries(vars)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(',')})`;
+      for (let v = r.ticks; v < r.max; v += r.ticks) {
+        const name = describeGauge(spec(r, v), t);
+        expect(name).toContain('ui.gauge.numbers(list=0, ');
+        const where = name.slice(name.lastIndexOf('. ') + 2);
+        expect(where).toMatch(/past/);
+        expect(where).not.toContain(`n=${v})`);
       }
     },
   );

@@ -32,7 +32,8 @@
 .ni-gauge__unit {
   fill: var(--color-ink-soft);
 }
-/* A dial numeral sits over the needle on a cream halo (the face's colour), so it is never covered. */
+/* A dial numeral sits over the needle, a jug numeral over the water's surface, on a cream halo (the
+   face's and the jug's colour), so neither is ever covered. */
 .ni-gauge__numeral--halo {
   paint-order: stroke;
   stroke: var(--color-cloud);

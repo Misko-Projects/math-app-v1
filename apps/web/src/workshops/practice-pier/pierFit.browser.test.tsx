@@ -2331,6 +2331,14 @@ describe.each(FIT_VIEWPORTS)(
           if (first.length > 0) failing.push(`${id} seed ${seed} first: ${first.join('; ')}`);
           const w = item.widget;
           if (w.format !== 'bar-graph-build') throw new Error(`${id} builds`);
+          // a screen reader reads the table's counts from its name (K02 s6c review R1)
+          const table = document
+            .querySelector('.ni-bgb__data [role="img"]')
+            ?.getAttribute('aria-label');
+          for (const v of w.data.values) {
+            if (!table?.includes(`: ${v}`))
+              failing.push(`${id} seed ${seed}: table name lacks ${v}`);
+          }
           const scale = w.chart.scale;
           // the supply stays picked up after a placement: pick a chip only to change it
           let held: 'mark' | 'half' | null = null;
@@ -2376,6 +2384,16 @@ describe.each(FIT_VIEWPORTS)('MEA.17 and MEA.18 gauges fit at %s (#17 slice 6c)'
     for (const n of svg.querySelectorAll<SVGTextElement>('.ni-gauge__numeral')) {
       const px = Number(n.getAttribute('font-size')) * k;
       if (px < 32 - 0.5) out.push(`numeral ${n.textContent} at ${px.toFixed(1)} px`);
+    }
+    // the jug's numerals are drawn over its surface on a halo (K02 s6c review R1)
+    const surface = svg.querySelector('.ni-gauge__surface');
+    if (surface) {
+      for (const n of svg.querySelectorAll('.ni-gauge__numeral')) {
+        if (!(surface.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING))
+          out.push(`numeral ${n.textContent} drawn under the surface`);
+        if (!n.classList.contains('ni-gauge__numeral--halo'))
+          out.push(`numeral ${n.textContent} has no halo`);
+      }
     }
     const centre = (l: Element) => {
       const r = l.getBoundingClientRect();
