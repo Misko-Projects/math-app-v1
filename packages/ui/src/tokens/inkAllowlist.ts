@@ -547,6 +547,22 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   {
     file: 'packages/ui/src/widgets/kit/shapes.css',
+    where: '.ni-shape__tick',
+    category: 'maths',
+    hits: 1,
+    reason:
+      'equal-side tick marks on grade 3 quadrilaterals: which sides are the same length is the attribute the child reads (GEO.13, GEO.14)',
+  },
+  {
+    file: 'packages/ui/src/widgets/kit/shapes.css',
+    where: '.ni-shape__box',
+    category: 'maths',
+    hits: 1,
+    reason:
+      'square-corner boxes on grade 3 quadrilaterals: which corners are square is the attribute the child reads (GEO.13, GEO.14)',
+  },
+  {
+    file: 'packages/ui/src/widgets/kit/shapes.css',
     where: '.ni-shape__hidden',
     category: 'maths',
     hits: 1,

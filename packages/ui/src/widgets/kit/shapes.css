@@ -116,3 +116,16 @@
   stroke: var(--color-ink);
   stroke-width: 6px;
 }
+
+/* Grade 3 forms (quads3): equal-side ticks and square-corner boxes, always drawn, at one screen
+   size (3 px strokes, set on each mark: ShapeView FormMarks), scaled down only with a card drawn
+   smaller than a sort card. Plain ink on the light felts these cards get (>= 4.3:1). */
+.ni-shape__tick {
+  stroke: var(--color-ink);
+  stroke-linecap: butt;
+}
+.ni-shape__box {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-linejoin: miter;
+}

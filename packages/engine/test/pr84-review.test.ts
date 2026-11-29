@@ -740,6 +740,7 @@ const SORTING_SKILLS = [
   'GEO.06',
   'GEO.07',
   'GEO.08',
+  'GEO.14', // K02 s6e: rectangle, rhombus or both
   'MEA.08',
   'MEA.15',
   'MEA.16',

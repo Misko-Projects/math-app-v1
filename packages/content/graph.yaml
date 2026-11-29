@@ -35,23 +35,8 @@ coverageGrades: [K, 1]
 # DAT.06, DAT.07 and MEA.17–MEA.19 stay planned for the next slice, DAT.08 until MEA.21. Slice 6c
 # authored DAT.06 and DAT.07 (scaled picture and bar graphs) and MEA.17–MEA.19 (mass and liquid volume).
 # Slice 6d authored MEA.21 (rulers to the quarter inch) and DAT.08 (line plots in halves and
-# quarters); GEO.13 and GEO.14 stay planned for a shapes slice.
-plannedIds:
-  [
-    ALG.08,
-    GEO.13,
-    GEO.14,
-    MDA.20,
-    MDA.23,
-    MUL.19,
-    MUL.20,
-    PUZ.05,
-    PUZ.08,
-    PV.20,
-    PV.21,
-    PV.22,
-    PV.23,
-  ]
+# quarters). Slice 6e authored GEO.13 (quadrilaterals) and GEO.14 (shape families).
+plannedIds: [ALG.08, MDA.20, MDA.23, MUL.19, MUL.20, PUZ.05, PUZ.08, PV.20, PV.21, PV.22, PV.23]
 # pendingGameSkills: catalog skills (03 §3) that game data unlock rules name before the curriculum
 # authors them (03 §9.2), each with the exact places allowed to name it (building:<id>,
 # resident:<id>, outfit:<option>, ring:<index>). Such a rule warns and stays unsatisfied until the

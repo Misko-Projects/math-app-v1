@@ -794,6 +794,12 @@ Contract adjustments made by K02 (#17 slice 6d, rulers to the quarter inch and l
 | K15 | **A told length on an empty ruler.** `MeasureLengthConfig` gains an optional `objectHidden: boolean`, allowed only with `input: 'tap-tick'` and `startOffset` 0: no object is drawn, the ruler runs to `TOLD_RULER_MAX` at the item's precision (7 in at quarters), and the answer is the `placement` of the told length. The slider's value text is the mark's place ("Tick 3 of 4 between 2 and 3"). | `MEA.21`'s second constructed tier: numeral-pick cannot offer a length with a part of an inch. |
 | K16 | **Inches built from parts.** A `measure-length` `read` in inches at `precision` 0.5 or 0.25 on `pad` shows whole-inch keys and part chips instead of the digit pad; the response is unchanged (`number`). | A grade 3 child writes 2 ¾, never 2.75; one answer per length. |
 
+Contract adjustments made by K02 (#17 slice 6e, grade 3 quadrilaterals and shape families, 2026-11-29):
+
+| # | Change | Why |
+|---|---|---|
+| K17 | **A grade 3 quadrilateral drawing.** `ShapeCard` gains an optional `form: QuadForm` (`square`, `rect-3-2`, `rhombus-60`, `rhombus-70`, `trapezoid-iso`, `kite`, `quad`; `QUAD_FORMS` in `@number-island/shared`). A card with a form is drawn from that form's exact corners (`QUAD_GEOMETRY`, one circle of radius `QUAD_R` for every form) with its equal-side ticks (one tick on the shorter pair, two on the longer) and square-corner boxes always on, turned with the shape; its `props` are read off the same corners (`quadAttributes`). Cards without a form, every K–2 card, are drawn exactly as before. `ShapeSortConfig` gains an optional `bigCards` (sort only, at most 4 cards): one card size in the tray and in every bin in every state, in a tighter layout (`bigSortSizes`). | `GEO.13`/`GEO.14` ask attributes a child must see: a kind's one drawing cannot show which sides are equal, and the shipped kite and plain quadrilateral are within 4° of a square corner. |
+
 ## 6. Performance budgets (enforced in CI where possible)
 
 - Initial JS (app shell + island) ≤ 350 KB gzip; each workshop chunk ≤ 120 KB gzip; Pixi chunk loads only when needed. **Content JSON (`dist/*.json`) is never bundled into JS**: it is fetched as a precached static asset at startup.

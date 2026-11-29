@@ -192,6 +192,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'GEO.10',
       'GEO.11',
       'GEO.12',
+      'GEO.13',
+      'GEO.14',
       'GEO.15',
       'GEO.16',
       'MDA.01',
@@ -377,21 +379,27 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.perceptual-size',
       'MC.place-swap',
       'MC.recount-from-one',
+      'MC.rectangle-called-rhombus',
+      'MC.rhombus-called-rectangle',
       'MC.round-down-always',
       'MC.round-wrong-place',
       'MC.ruler-count-ticks',
       'MC.ruler-read-end',
       'MC.ruler-start-at-one',
       'MC.ruler-whole-only',
+      'MC.shape-by-turn-or-size',
       'MC.share-counted-whole',
       'MC.skip-count-slip',
       'MC.smaller-from-larger',
+      'MC.square-not-rectangle',
+      'MC.square-not-rhombus',
       'MC.start-unknown-reversed',
       'MC.symbol-reversed',
       'MC.teen-reversal',
       'MC.tens-dropped',
       'MC.times-zero-keeps',
       'MC.told-number-back',
+      'MC.turned-square-diamond',
       'MC.unequal-share',
       'MC.unit-gaps',
       'MC.way-counted-twice',
@@ -2048,10 +2056,11 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // added 5 skills, 16 templates, MC.graph-half-as-whole, MC.graph-scale-ignored,
       // MC.gauge-nearest-label and MC.gauge-count-ticks. Rulers to the quarter inch and line plots
       // in halves and quarters (K02 slice 6d) added 2 skills, 7 templates, MC.ruler-whole-only and
-      // MC.ruler-start-at-one.
-      skills: 241,
-      templates: 870,
-      misconceptions: 82,
+      // MC.ruler-start-at-one. Quadrilaterals and shape families (K02 slice 6e) added 2 skills, 7
+      // templates and 6 geometry misconceptions.
+      skills: 243,
+      templates: 877,
+      misconceptions: 88,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([

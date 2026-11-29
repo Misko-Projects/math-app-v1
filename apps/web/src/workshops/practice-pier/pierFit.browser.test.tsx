@@ -3822,3 +3822,294 @@ describe.each(FIT_VIEWPORTS)(
     });
   },
 );
+
+// K02 slice 6e (#17): grade 3 quadrilaterals (GEO.13) and shape families (GEO.14), at both
+// viewports. Seeds 1–9 of every quads3 template, first render; then every state a child reaches:
+// a find-all with the square left out and its line, then every hit tapped; a sort with every card
+// piled in one bin (cards drawn smaller: the marks shrink with them), with every card in its bin,
+// and with the square moved to a one-family bin and its line; a pick with a wrong choice and its
+// line. In every state each card keeps its marks inside its picture, and a card drawn at sort
+// size or larger keeps them full size (3 px strokes).
+describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', (viewport) => {
+  const [width, height] = viewport.split('x').map(Number) as [number, number];
+  const tplOf = (id: string) => content.store.graph.templates[id] as ItemTemplate;
+  const shot = async (id: string, state: string) => {
+    if (SHOTS.includes(id))
+      await page.screenshot({ path: `__fit__/${id}-${state}-${viewport}.png` });
+  };
+  const settle = async (sel: string) => {
+    for (let k = 0; k < 120 && !document.querySelector(sel); k += 1) await frame();
+  };
+  /** Every form card's marks inside its picture and 3 px clear; full 3 px strokes on the big-card sort. */
+  const markIssues = (): string[] => {
+    const out: string[] = [];
+    for (const svg of document.querySelectorAll<SVGSVGElement>('svg.ni-shape[data-form]')) {
+      const box = svg.getBoundingClientRect();
+      const ctm = svg.getScreenCTM();
+      const scale = Math.hypot(ctm?.a ?? 1, ctm?.b ?? 0);
+      for (const m of svg.querySelectorAll<SVGGraphicsElement>('.ni-shape__tick, .ni-shape__box')) {
+        const r = m.getBoundingClientRect();
+        if (
+          r.left < box.left - 0.5 ||
+          r.right > box.right + 0.5 ||
+          r.top < box.top - 0.5 ||
+          r.bottom > box.bottom + 0.5
+        )
+          out.push(`a ${svg.dataset.form} mark leaves its picture`);
+        const stroke = Number.parseFloat(m.style.strokeWidth) * scale;
+        if (svg.closest('.ni-ssort[data-big-cards]') && Math.abs(stroke - 3) > 0.2)
+          out.push(
+            `a ${svg.dataset.form} mark is ${stroke.toFixed(1)} px on a ${box.width} px card`,
+          );
+      }
+      if (box.width >= 72) out.push(...clearance(svg));
+    }
+    // Every bin name whole: none cut short (an ellipsis) in any state.
+    for (const l of document.querySelectorAll<HTMLElement>('.ni-ssort__label'))
+      if (l.scrollWidth > l.clientWidth + 0.5)
+        out.push(
+          `bin name "${l.textContent}" is cut short (${l.scrollWidth} > ${l.clientWidth}; bin ${l.closest('.ni-ssort__bin')?.getBoundingClientRect().width})`,
+        );
+    // The big-card sort: one face of 96+ px for every card, in every state (PR #161 evidence).
+    if (document.querySelector('.ni-ssort[data-big-cards="true"]')) {
+      const faces = [...document.querySelectorAll('.ni-ssort__card svg.ni-shape')].map(
+        (x) => x.getBoundingClientRect().width,
+      );
+      if (Math.min(...faces) < 96 - 0.5) out.push(`a sort card face is ${Math.min(...faces)} px`);
+      if (Math.max(...faces) - Math.min(...faces) > 0.5) out.push('sort cards differ in size');
+    }
+    return out;
+  };
+  type P = [number, number];
+  /** Screen points of an element's own coordinates. */
+  const toScreen = (el: SVGGraphicsElement, pts: P[]): P[] => {
+    const m = el.getScreenCTM();
+    if (!m) return [];
+    return pts.map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+  };
+  const segDist = (p: P, a: P, b: P) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const t = Math.max(
+      0,
+      Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)),
+    );
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  const polyDist = (u: P[], v: P[]) => {
+    let d = Number.POSITIVE_INFINITY;
+    for (let i = 0; i + 1 < u.length; i += 1)
+      for (let j = 0; j + 1 < v.length; j += 1) {
+        const [a, b] = [u[i] as P, u[i + 1] as P];
+        const [c, e] = [v[j] as P, v[j + 1] as P];
+        d = Math.min(d, segDist(a, c, e), segDist(b, c, e), segDist(c, a, b), segDist(e, a, b));
+      }
+    return d;
+  };
+  /**
+   * From the drawn marks (screen coordinates): every two marks, and every mark and a corner of the
+   * shape, 3+ px clear (stroke edges: centre lines 6 px apart, 4.5 px from a corner); every mark
+   * 3+ px inside its card.
+   */
+  const clearance = (svg: SVGSVGElement): string[] => {
+    const out: string[] = [];
+    const form = svg.dataset.form;
+    const marks: P[][] = [];
+    for (const t of svg.querySelectorAll<SVGLineElement>('.ni-shape__tick'))
+      marks.push(
+        toScreen(t, [
+          [t.x1.baseVal.value, t.y1.baseVal.value],
+          [t.x2.baseVal.value, t.y2.baseVal.value],
+        ]),
+      );
+    for (const b of svg.querySelectorAll<SVGPathElement>('.ni-shape__box')) {
+      const nums = (b.getAttribute('d') ?? '').match(/-?[\d.]+(e-?\d+)?/g)?.map(Number) ?? [];
+      const pts: P[] = [];
+      for (let i = 0; i + 1 < nums.length; i += 2)
+        pts.push([nums[i] as number, nums[i + 1] as number]);
+      marks.push(toScreen(b, pts));
+    }
+    const poly = svg.querySelector<SVGPolygonElement>('.ni-shape__fill');
+    const corners = poly
+      ? toScreen(
+          poly,
+          [...poly.points].map((q) => [q.x, q.y] as P),
+        )
+      : [];
+    for (let i = 0; i < marks.length; i += 1) {
+      for (let j = i + 1; j < marks.length; j += 1)
+        if (polyDist(marks[i] as P[], marks[j] as P[]) < 6 - 0.3)
+          out.push(`${form}: two marks closer than 3 px`);
+      for (const c of corners)
+        if (polyDist(marks[i] as P[], [c, c]) < 4.5 - 0.3) out.push(`${form}: a mark on a corner`);
+    }
+    const card = svg.closest('.ni-ssort__card, .ni-pick') ?? svg;
+    const r = card.getBoundingClientRect();
+    for (const m of marks)
+      for (const [x, y] of m)
+        if (
+          x - 1.5 < r.left + 3 ||
+          x + 1.5 > r.right - 3 ||
+          y - 1.5 < r.top + 3 ||
+          y + 1.5 > r.bottom - 3
+        )
+          out.push(`${form}: a mark within 3 px of its card's edge`);
+    return [...new Set(out)];
+  };
+  /**
+   * The big-card sort: every bin keeps a 64 × 64 px region a tap reaches it through (its pad or
+   * its name, not a card), found by pointer hit-testing on an 8 px grid (PR #161 review R3).
+   */
+  const binTapIssues = (): string[] => {
+    if (!document.querySelector('.ni-ssort[data-big-cards="true"]')) return [];
+    const out: string[] = [];
+    for (const bin of document.querySelectorAll<HTMLElement>('.ni-ssort__bin')) {
+      const r = bin.getBoundingClientRect();
+      const step = 8;
+      const cols = Math.floor(r.width / step);
+      const rows = Math.floor(r.height / step);
+      const ok: boolean[][] = [];
+      for (let i = 0; i < cols; i += 1) {
+        const col: boolean[] = [];
+        for (let j = 0; j < rows; j += 1) {
+          const hit = document.elementFromPoint(r.left + i * step + 4, r.top + j * step + 4);
+          // The tap must land on this bin's own target: its pad, or its tappable name.
+          const target = hit?.closest('.ni-ssort__pad, [data-drop-head]');
+          col.push(!!target && target.closest('.ni-ssort__bin') === bin);
+        }
+        ok.push(col);
+      }
+      const n = 64 / step;
+      let found = false;
+      for (let i = 0; i + n <= cols && !found; i += 1)
+        for (let j = 0; j + n <= rows && !found; j += 1) {
+          let all = true;
+          for (let a = 0; a < n && all; a += 1)
+            for (let b = 0; b < n && all; b += 1) all = ok[i + a]?.[j + b] === true;
+          found = all;
+        }
+      if (!found) out.push(`bin ${bin.dataset.bin} has no 64 px tap region`);
+    }
+    return out;
+  };
+  /** Keyboard only (no pointer waits): Space picks a find-all card or a choice. */
+  const press = async (sel: string, key = ' ') => {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (!el) throw new Error(`no ${sel}`);
+    el.focus();
+    await userEvent.keyboard(key);
+    await frame();
+  };
+  /** A sort move by keyboard: Enter picks the card up, Enter on the bin's pad drops it. */
+  const move = async (card: string, bin: string) => {
+    await press(`.ni-ssort__card[data-id="${card}"]`, '{Enter}');
+    await press(`.ni-ssort__bin[data-bin="${bin}"] > .ni-ssort__pad`, '{Enter}');
+  };
+  const formOf = (item: GeneratedItem, id: string): string | undefined => {
+    const w = item.widget;
+    if (w.format !== 'shape-sort') return undefined;
+    const c = w.cards.find((x) => x.id === id)?.card;
+    return c && !('kind' in c) ? c.form : undefined;
+  };
+
+  it.each(['GEO.13.t1', 'GEO.13.t2', 'GEO.14.t1', 'GEO.14.t2', 'GEO.14.t3', 'GEO.14.t4'])(
+    '%s: seeds 1–9, and every state a child reaches by acting',
+    async (id) => {
+      await page.viewport(width, height);
+      const failing: string[] = [];
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+        const what = `${id} s${seed}`;
+        const item = engine.generateItem(tplOf(id), seed);
+        const check = async (state: string) => {
+          const got = [...(await measure(id)), ...markIssues(), ...binTapIssues()];
+          if (got.length > 0) failing.push(`${what} ${state}: ${got.join('; ')}`);
+          if (seed === 1) await shot(id, state);
+        };
+        show(item, 'g1-up');
+        for (let k = 0; k < 4; k += 1) await frame();
+        await settle('svg.ni-shape[data-form]');
+        await check('question');
+        const w = item.widget;
+        const a = item.answer;
+        if (w.format === 'numeral-pick' && a.kind === 'choice') {
+          const wrong = w.options.find((o) => o.id !== a.id)?.id as string;
+          await press(`.ni-pick[data-id="${wrong}"]`);
+          // The line the checker gives this answer (PR #161 review R1).
+          const say = engine.checkResponse(item, { kind: 'choice', id: wrong }).feedback;
+          show(item, 'g1-up', { line: { say } }, undefined, true);
+          await frame();
+          await check('wrong');
+          continue;
+        }
+        if (w.format !== 'shape-sort' || a.kind !== 'state') continue;
+        if (w.mode === 'find-all') {
+          const hits = a.target.ids as string[];
+          const squares = hits.filter((h) => formOf(item, h) === 'square');
+          for (const h of hits)
+            if (!squares.includes(h)) await press(`.ni-ssort__card[data-id="${h}"]`);
+          if (squares.length > 0 && squares.length < hits.length) {
+            const ids = hits.filter((h) => !squares.includes(h));
+            const say = engine.checkResponse(item, { kind: 'state', value: { ids } }).feedback;
+            if (
+              item.params.withSquare === true &&
+              !/^fb\.mc\.(square-not-|turned-square)/.test(say)
+            )
+              failing.push(`${what}: the square left out says ${say}`);
+            show(item, 'g1-up', { line: { say } }, undefined, true);
+            await frame();
+            await check('wrong');
+          }
+          for (const h of squares) await press(`.ni-ssort__card[data-id="${h}"]`);
+          await check('solved');
+          continue;
+        }
+        const bins = (w.bins ?? []).map((b) => b.id);
+        // Every card into the last bin; the last one by a tap on the bin's name (PR #161 R3).
+        const lastBin = bins[bins.length - 1] as string;
+        for (const c of w.cards.slice(0, -1)) await move(c.id, lastBin);
+        const final = w.cards[w.cards.length - 1]?.id as string;
+        await press(`.ni-ssort__card[data-id="${final}"]`, '{Enter}');
+        const head = document.querySelector<HTMLElement>(`[data-drop-head="${lastBin}"]`);
+        if (w.bigCards && !head) failing.push(`${what}: bin ${lastBin} has no tappable name`);
+        if (head) {
+          head.click();
+          await frame();
+        } else await press(`.ni-ssort__bin[data-bin="${lastBin}"] > .ni-ssort__pad`, '{Enter}');
+        const inBin = (b: string) =>
+          document.querySelectorAll(`.ni-ssort__bin[data-bin="${b}"] .ni-ssort__card`).length;
+        if (inBin(bins[bins.length - 1] as string) !== w.cards.length)
+          failing.push(`${what}: not every card reached the crowded bin`);
+        await check('crowded');
+        const placement = engine.itemExampleCorrect(item, tplOf(id));
+        if (placement.kind !== 'state') throw new Error(what);
+        const right = (placement.value as { bins: Record<string, string[]> }).bins;
+        for (const [bin, cards] of Object.entries(right)) {
+          for (const c of cards) await move(c, bin);
+        }
+        for (const [bin, cards] of Object.entries(right))
+          if (inBin(bin) !== cards.length) failing.push(`${what}: bin ${bin} not sorted`);
+        await check('sorted');
+        const sq = (right.both ?? [])[0];
+        if (sq) {
+          await move(sq, 'rect');
+          const bins2 = Object.fromEntries(
+            Object.entries(right).map(([b, ids]) => [
+              b,
+              b === 'rect' ? [...ids, sq] : ids.filter((x) => x !== sq),
+            ]),
+          );
+          const say = engine.checkResponse(item, {
+            kind: 'state',
+            value: { bins: bins2 },
+          }).feedback;
+          if (say !== 'fb.mc.square-not-rhombus')
+            failing.push(`${what}: a square in "only a rectangle" says ${say}`);
+          show(item, 'g1-up', { line: { say } }, undefined, true);
+          await frame();
+          await check('wrong');
+        }
+      }
+      expect(failing).toEqual([]);
+    },
+  );
+});

@@ -423,6 +423,22 @@ export const shapePropsSchema = z.object({
 });
 assertType<Equals<z.infer<typeof shapePropsSchema>, ShapeProps>>(true);
 
+/**
+ * A grade 3 quadrilateral drawing (03 §5.6 geo.identify `quads3`): exact corners in `./quads`,
+ * drawn with its equal-side ticks and square-corner boxes always on.
+ */
+export const QUAD_FORMS = [
+  'square',
+  'rect-3-2',
+  'rhombus-60',
+  'rhombus-70',
+  'trapezoid-iso',
+  'kite',
+  'quad',
+] as const;
+export type QuadForm = (typeof QUAD_FORMS)[number];
+export const quadFormSchema = z.enum(QUAD_FORMS);
+
 export interface ShapeCard {
   id: string;
   shape: ShapeKind;
@@ -430,6 +446,8 @@ export interface ShapeCard {
   rotationDeg: number;
   scale: number;
   color: string;
+  /** A grade 3 quadrilateral drawing (its marks always drawn); absent on every other card. */
+  form?: QuadForm;
 }
 export const shapeCardSchema = z.object({
   id: z.string(),
@@ -438,6 +456,7 @@ export const shapeCardSchema = z.object({
   rotationDeg: z.number(),
   scale: z.number().positive(),
   color: z.string(),
+  form: quadFormSchema.optional(),
 });
 assertType<Equals<z.infer<typeof shapeCardSchema>, ShapeCard>>(true);
 

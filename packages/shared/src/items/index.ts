@@ -5,4 +5,5 @@
 export * from './core';
 export * from './formats';
 export * from './item';
+export * from './quads';
 export * from './widgets';
