@@ -46,6 +46,14 @@ describe('felt edges that replaced ink keep 3:1 (slice 11 review)', () => {
     const css = read('widgets/hundred-chart/hundred-chart.css');
     expect(css).toContain('box-shadow: inset 0 0 0 3px var(--color-wood-deep)');
     expect(css).toContain('color-mix(in srgb, var(--color-sea-deep) 12%, transparent)');
+    // On the picked cell (the dark ink face, review R2) the band is light sunshine instead.
+    expect(css).toMatch(
+      /\.ni-hc__token\[data-on="picked"\] \{\s*box-shadow: inset 0 0 0 3px var\(--color-sunshine\);/,
+    );
+    expect(read('widgets/hundred-chart/HundredChartWidget.tsx')).toContain('data-on={');
+    for (const ground of [PALETTE.ink, mix(PALETTE.ink, PALETTE['sea-deep'], 0.12)]) {
+      expect(contrastRatio(PALETTE.sunshine, ground)).toBeGreaterThanOrEqual(3);
+    }
     for (const cell of [PALETTE.cloud, PALETTE.paper]) {
       for (const ground of [cell, mix(cell, PALETTE['sea-deep'], 0.12)]) {
         expect(contrastRatio(PALETTE['wood-deep'], ground)).toBeGreaterThanOrEqual(3);
