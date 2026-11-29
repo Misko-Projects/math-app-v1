@@ -1,4 +1,4 @@
-import { formatModel } from '@number-island/engine';
+import { clockText, formatModel } from '@number-island/engine';
 import type { ResponseValue, WidgetAction } from '@number-island/shared';
 import {
   type CSSProperties,
@@ -84,12 +84,20 @@ export type JumpSpeech = { number: number } | { key: string; vars?: Record<strin
  * Elsewhere it says the landing number.
  */
 export function hopSpeech(c: Config, by: number, landed: number): JumpSpeech {
-  if (c.thenAsk !== 'landing') return { number: landed };
+  // A clock timeline (K02 slice 6b) counts minutes after an hour: its values are not times, and
+  // where the hops have got to from the start is the answer. Its hops say themselves too.
+  if (c.thenAsk !== 'landing' && c.clockHour === undefined) return { number: landed };
   return { key: by < 0 ? 'ui.nlj.hop-back' : 'ui.nlj.hop', vars: { n: Math.abs(by) } };
 }
 
 /** The hopper's accessible name: where it is, except where that is the landing asked. */
 export function hopperLabel(c: Config, position: number): JumpSpeech {
+  if (c.clockHour !== undefined) {
+    // The start and end are dots the prompt tells the times of: the hopper says which it is on.
+    if (position === c.start) return { key: 'ui.nlj.on-first-dot' };
+    if (position === c.target) return { key: 'ui.nlj.on-second-dot' };
+    return { key: 'ui.nlj.pebbling' };
+  }
   if (c.thenAsk === 'landing' && position !== c.start) return { key: 'ui.nlj.pebbling' };
   return { key: 'ui.nlj.hopper', vars: { n: position } };
 }
@@ -1332,7 +1340,20 @@ export function NumberLineJumpWidget({
       viewMin = Math.max(c.min, lo - pad);
       viewMax = Math.min(c.max, hi + pad);
     }
-    const scale = numberLineViewScale({ min: viewMin, max: viewMax, width: roadW, headroom });
+    // K02 slice 6b: a timeline in minutes after `clockHour`:00 labels its hours in clock time.
+    const clockHour = c.path === 'timeline' && c.unit === 'min' ? c.clockHour : undefined;
+    const format =
+      clockHour === undefined
+        ? undefined
+        : (v: number) =>
+            clockText(((((clockHour - 1 + Math.round(v / 60)) % 12) + 12) % 12) + 1, 0);
+    const scale = numberLineViewScale({
+      min: viewMin,
+      max: viewMax,
+      width: roadW,
+      headroom,
+      ...(format ? { format } : {}),
+    });
     const unit = c.unit === 'min' ? ' min' : '';
     const hopText = (j: { from: number; to: number }) => `${signed(j.to - j.from)}${unit}`;
     // The open line gives each hop the width of its label (see `openLineWarp`); a line with ticks
@@ -1355,6 +1376,14 @@ export function NumberLineJumpWidget({
       highlight === c.start
         ? [{ at: u(c.start), arrow: true }]
         : [{ at: u(c.start) }, ...(highlight !== null ? [{ at: u(highlight), arrow: true }] : [])];
+    // A clock timeline's end time is told in the prompt: its dot marks it on the line, unlabelled.
+    if (
+      clockHour !== undefined &&
+      c.target !== undefined &&
+      !marks.some((k) => k.at === c.target)
+    ) {
+      marks.push({ at: c.target });
+    }
     path = (
       <div
         className="ni-nlj__line"
@@ -1370,6 +1399,7 @@ export function NumberLineJumpWidget({
           max={viewMax}
           ticksEvery={open ? null : c.ticksEvery}
           labelsEvery={open ? null : c.labelsEvery}
+          {...(format ? { format, majorEvery: 60 } : {})}
           marks={marks}
           jumps={jumps.map((j) => ({ from: u(j.from), to: u(j.to) }))}
           width={roadW}

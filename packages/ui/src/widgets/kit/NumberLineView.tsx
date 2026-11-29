@@ -91,6 +91,11 @@ export interface NumberLineViewProps {
    */
   rhythmUnit?: number;
   /**
+   * Ticks at multiples of this value are long (as a tenth), the rest short (K02 slice 6b: a clock
+   * timeline's hours among its five-minute ticks, told apart by length, not colour).
+   */
+  majorEvery?: number;
+  /**
    * Marks are a pointer standing clear above the tallest tick (no dot on the line), so a small
    * line's mark never sits on a tick or touches the end arrow (picture cards).
    */
@@ -155,6 +160,7 @@ export function NumberLineView({
   pad: padProp,
   tickRhythm = false,
   rhythmUnit,
+  majorEvery,
   pointerMarks = false,
   children,
   className,
@@ -245,19 +251,26 @@ export function NumberLineView({
       />
       {ticks.map((v) => {
         const step = Math.round(v / (rhythmUnit ?? ticksEvery ?? 1));
-        const rank = !tickRhythm
-          ? 'all'
-          : step % 10 === 0
-            ? 'ten'
-            : step % 5 === 0
-              ? 'five'
-              : 'one';
+        const major =
+          majorEvery !== undefined && Math.abs(v / majorEvery - Math.round(v / majorEvery)) < 1e-6;
+        const rank =
+          majorEvery !== undefined
+            ? major
+              ? 'ten'
+              : 'one'
+            : !tickRhythm
+              ? 'all'
+              : step % 10 === 0
+                ? 'ten'
+                : step % 5 === 0
+                  ? 'five'
+                  : 'one';
         const half = rank === 'ten' ? 18 : rank === 'five' ? 14 : rank === 'one' ? 8 : 14;
         return (
           <line
             key={`t${v}`}
             className="ni-numberline__tick"
-            data-rank={tickRhythm ? rank : undefined}
+            data-rank={tickRhythm || majorEvery !== undefined ? rank : undefined}
             data-at={v}
             x1={s.x(v)}
             x2={s.x(v)}

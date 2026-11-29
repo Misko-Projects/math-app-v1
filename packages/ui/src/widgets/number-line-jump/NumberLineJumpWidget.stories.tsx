@@ -1326,3 +1326,59 @@ export const OppositeHopsKeepBothLabels: Story = {
     await expect(apart, 'the +5 and −5 labels do not overlap').toBe(true);
   },
 };
+
+// ---------- K02 slice 6b (#17): a timeline in clock time (TIM.06, TIM.07) ----------
+
+/** TIM.07.t3-style: 3:50 to 4:10 on the hour round them (3:15 to 4:15): only 4:00 is labelled. */
+const clockTimeline: Config = {
+  format: 'number-line-jump',
+  min: 15,
+  max: 75,
+  ticksEvery: 5,
+  labelsEvery: 60,
+  start: 50,
+  goal: 'difference',
+  target: 70,
+  allowedJumps: [5, 10, 15, 30],
+  path: 'timeline',
+  thenAsk: 'total-jump',
+  unit: 'min',
+  clockHour: 3,
+};
+
+/**
+ * Only the hours are labelled, in clock time; the hour's tick is long and the five-minute ticks
+ * short (length, not colour); the start and the end carry dots, unlabelled. Hops to the end dot
+ * and the total typed answer the item.
+ */
+export const ClockTimeline: Story = {
+  args: { config: clockTimeline },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const numerals = [...root.querySelectorAll('.ni-numberline__numeral')].map(
+      (n) => n.textContent,
+    );
+    await expect(numerals).toEqual(['4:00']);
+    const ticks = [...root.querySelectorAll<SVGLineElement>('.ni-numberline__tick')];
+    await expect(ticks).toHaveLength(13);
+    const ranks = ticks.map((t) => t.dataset.rank);
+    await expect(ranks.filter((r) => r === 'ten')).toHaveLength(1);
+    await expect(ticks.find((t) => t.dataset.rank === 'ten')?.dataset.at).toBe('60');
+    const dots = [...root.querySelectorAll<SVGGElement>('.ni-numberline__mark')];
+    await expect(dots.map((d) => d.dataset.at).sort()).toEqual(['50', '70']);
+    await expect(root.querySelectorAll('.ni-numberline__marklabel')).toHaveLength(0);
+    // The hopper says which dot it is on, never a minute count or a total.
+    const hopper = () => root.querySelector('.ni-nlj__hopper') as HTMLElement;
+    await expect(hopper().getAttribute('aria-label')).toBe('Pebbling on the first dot');
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await expect(hopper().getAttribute('aria-label')).toBe('Pebbling');
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await expect(hopper().getAttribute('aria-label')).toBe('Pebbling on the second dot');
+    await userEvent.keyboard('20');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'state',
+      value: { jumps: [10, 10], value: 20 },
+    });
+  },
+};

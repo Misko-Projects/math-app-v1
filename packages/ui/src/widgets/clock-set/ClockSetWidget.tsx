@@ -402,6 +402,26 @@ export function ClockSetWidget({
     handKey,
   );
   const now = timeOf(snapTime(shown, 1));
+  // K02 slice 6b: the items to the minute (TIM.03) and the elapsed ones (TIM.06, TIM.07) show no
+  // readout; their hands are described instead. Main's items are unchanged.
+  const describeHands =
+    !config.showDigital && (config.precision === 1 || config.prompt === 'elapsed');
+  const handsSaid = (ft: number) => {
+    const { h, m } = timeOf(ft);
+    const five = m - (m % 5);
+    const n = five === 0 ? 12 : five / 5;
+    const long =
+      m % 5 === 0
+        ? t('ui.clock.long-at', { n })
+        : m % 5 === 1
+          ? t('ui.clock.long-past-one', { n })
+          : t('ui.clock.long-past', { k: m % 5, n });
+    const short =
+      m === 0
+        ? t('ui.clock.short-at', { n: h })
+        : t('ui.clock.short-between', { n: h, next: (h % 12) + 1 });
+    return `${long} ${short}`;
+  };
 
   const handButton = (hand: Hand) => {
     const id: Item = hand === 'minute' ? 'hand-minute' : 'hand-hour';
@@ -491,16 +511,31 @@ export function ClockSetWidget({
           </div>
         ) : null}
         {elapsed ? (
-          <div className="ni-cset__card" data-card="elapsed">
-            <span className="ni-cset__cardlabel">{t('ui.clock.start')}</span>
+          <div
+            className="ni-cset__card"
+            data-card="elapsed"
+            data-before={elapsed.before ? 'true' : undefined}
+          >
+            <span className="ni-cset__cardlabel">
+              {t(elapsed.before ? 'ui.clock.ends' : 'ui.clock.start')}
+            </span>
             <DigitalClock
               h={timeOf(faceTime(elapsed.from.h, elapsed.from.m)).h}
               m={elapsed.from.m}
               label={clockText(timeOf(faceTime(elapsed.from.h, elapsed.from.m)).h, elapsed.from.m)}
             />
             <span className="ni-cset__cardlabel">
-              {t('ui.clock.later', { minutes: elapsed.minutes })}
+              {t(elapsed.before ? 'ui.clock.earlier' : 'ui.clock.later', {
+                minutes: elapsed.minutes,
+              })}
             </span>
+          </div>
+        ) : null}
+        {describeHands ? (
+          // K02 slice 6b: no readout of the time on these items (it would echo the answer), so a
+          // screen reader hears where each hand points after a turn, as a child sees it.
+          <div className="ni-visually-hidden" aria-live="polite" aria-atomic="true">
+            {state.moved ? handsSaid(state.t) : ''}
           </div>
         ) : null}
         {config.showDigital ? (

@@ -7,7 +7,7 @@ import {
   readChoiceIds,
 } from '@number-island/engine';
 import type { WidgetAction } from '@number-island/shared';
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { paint } from '../../art/core/paint';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
@@ -33,6 +33,7 @@ import {
   useRoomy,
   useSubmitGuard,
 } from '../kit';
+import { ClockLens, LensRing, lensLeader } from '../kit/ClockLens';
 import type { ConfigFor, WidgetProps } from '../types';
 import './clock-read.css';
 
@@ -53,7 +54,14 @@ const KEY_MS = 340;
 /** The face's diameter: 284 px, and larger where the area is roomy (kit `useRoomy`). */
 const FACE_PX = 284;
 const FACE_ROOMY_PX = 388;
+const FACE_LENS_PX = 268;
 const HAND_PX = 56;
+/**
+ * The minute lens (K02 slice 6b, `lens`): its diameter, so a minute tick in it is at least 23 px
+ * from the next (`lensTickSpacing`; the face's own are 13 px apart at 284 px).
+ */
+export const LENS_PX = 164;
+export const LENS_ROOMY_PX = 196;
 
 type Config = ConfigFor<'clock-read'>;
 type Option = { id: string; label: string; speak?: string };
@@ -162,7 +170,9 @@ export function ClockReadWidget({
   const { speakOnTap } = useUiPreferences();
   const trace = useInteractionTrace(onInteract);
   const [roomy, areaRef] = useRoomy();
-  const facePx = roomy ? FACE_ROOMY_PX : FACE_PX;
+  // Beside a lens the small room draws the face at 268 px, the least that keeps its numbers at
+  // 32 px (ClockFace): the lens reads the minutes.
+  const facePx = roomy ? FACE_ROOMY_PX : config.lens ? FACE_LENS_PX : FACE_PX;
   const alive = useAlive();
   const pause = useDemoPause();
   const model = formatModel('clock-read');
@@ -332,6 +342,43 @@ export function ClockReadWidget({
   const label = t('ui.widget.picture');
   const fives = state.fives !== null && state.fives > 0 ? { from: 0, to: state.fives } : null;
 
+  // The lens's leader, from the face and lens as laid out (in the root's own px, whatever scale
+  // the page draws the widget at).
+  const lensRef = useRef<HTMLDivElement | null>(null);
+  const [leaderPath, setLeaderPath] = useState<string | null>(null);
+  const placeLeader = () => {
+    const root = rootRef.current;
+    const lensEl = lensRef.current;
+    const dial = root?.querySelector<SVGSVGElement>('.ni-cread__face .ni-clock');
+    if (!root || !lensEl || !dial) return;
+    const r = root.getBoundingClientRect();
+    const k = root.offsetWidth > 0 ? r.width / root.offsetWidth : 1;
+    const f = dial.getBoundingClientRect();
+    const l = lensEl.getBoundingClientRect();
+    const d = lensLeader(
+      time,
+      {
+        fx: (f.left - r.left + f.width / 2) / k,
+        fy: (f.top - r.top + f.width / 2) / k,
+        scale: f.width / k / 200,
+      },
+      {
+        lx: (l.left - r.left + l.width / 2) / k,
+        ly: (l.top - r.top + l.height / 2) / k,
+        lr: l.width / k / 2,
+      },
+    );
+    setLeaderPath((old) => (old === d ? old : d));
+  };
+  useLayoutEffect(() => {
+    if (!config.lens) return;
+    placeLeader();
+    const root = rootRef.current;
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(placeLeader);
+    if (root) ro?.observe(root);
+    return () => ro?.disconnect();
+  });
+
   const face = (
     <div className="ni-cread__face" style={{ width: facePx } as CSSProperties}>
       <ClockFace
@@ -341,7 +388,9 @@ export function ClockReadWidget({
         highlight={pointed}
         fives={fives}
         label={label}
-      />
+      >
+        {config.lens ? <LensRing t={time} /> : null}
+      </ClockFace>
       {handAt ? (
         <span
           className="ni-hand ni-cread__hand"
@@ -353,6 +402,32 @@ export function ClockReadWidget({
       ) : null}
     </div>
   );
+  // The minute lens stands to the right of the face: its own column beside a pick, above the
+  // boxes beside the pad (the 960 × 600 room holds no fourth column). The leader is drawn from
+  // where the face and the lens are laid out (measured), out from the ring and round the outside
+  // of the rim, so it never crosses the face.
+  const lensPx = roomy ? LENS_ROOMY_PX : LENS_PX;
+  const lens = config.lens ? (
+    <div className="ni-cread__lens" ref={lensRef}>
+      <ClockLens t={time} size={lensPx} label={t('ui.clock.lens')} />
+    </div>
+  ) : null;
+  const leader = config.lens ? (
+    <span className="ni-cread__leader" aria-hidden="true">
+      <svg focusable="false" aria-hidden="true">
+        {leaderPath ? (
+          <path
+            d={leaderPath}
+            fill="none"
+            stroke={paint('wood-deep')}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        ) : null}
+      </svg>
+    </span>
+  ) : null;
 
   if (isPick) {
     const ids = readChoiceIds(config);
@@ -367,9 +442,11 @@ export function ClockReadWidget({
           areaRef.current = el;
         }}
         data-roomy={roomy ? 'true' : undefined}
+        data-lens={config.lens ? 'true' : undefined}
         style={handRootStyle}
       >
         {face}
+        {lens}
         <div className="ni-cread__answer">
           {config.ampm ? (
             <div className="ni-cread__clue">
@@ -416,6 +493,7 @@ export function ClockReadWidget({
           </fieldset>
           <CheckButton onPress={submit} disabled={!interactive || choice === null} />
         </div>
+        {leader}
         {inviteHand}
       </div>
     );
@@ -450,10 +528,12 @@ export function ClockReadWidget({
         areaRef.current = el;
       }}
       data-roomy={roomy ? 'true' : undefined}
+      data-lens={config.lens ? 'true' : undefined}
       style={handRootStyle}
     >
       {face}
       <div className="ni-cread__answer">
+        {lens}
         <div className="ni-cread__boxes">
           {box(0)}
           <span className="ni-padbox__sep" aria-hidden="true">
@@ -471,6 +551,7 @@ export function ClockReadWidget({
           highlighted={pressedKey}
         />
       </div>
+      {leader}
       {inviteHand}
     </div>
   );

@@ -697,3 +697,43 @@ export const SizesG1: Story = {
     await expectControls(root, 'g1-up');
   },
 };
+
+// ---------- K02 slice 6b (#17): find the start (TIM.07) ----------
+
+/** TIM.07.t2-style: it ends at 1:15 and took 40 minutes; the hands start at 1:15. */
+const findStart: ConfigFor<'clock-set'> = {
+  format: 'clock-set',
+  target: { h: 12, m: 35 },
+  start: { h: 1, m: 15 },
+  precision: 5,
+  showDigital: false,
+  prompt: 'elapsed',
+  elapsed: { from: { h: 1, m: 15 }, minutes: 40, before: true },
+};
+
+/**
+ * The card says when it ends and how far back to go; there is no readout of the hands' time, and
+ * a turn by arrow key says where each hand points instead (never the time itself).
+ */
+export const FindTheStart: Story = {
+  args: { config: findStart },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const card = root.querySelector('[data-card="elapsed"]') as HTMLElement;
+    await expect(card.dataset.before).toBe('true');
+    await expect(card.textContent).toContain('It ends at');
+    await expect(card.textContent).toContain('Back 40 minutes');
+    await expect(root.querySelector('[data-card="yours"]')).toBeNull();
+    const live = root.querySelector('.ni-visually-hidden[aria-live="polite"]') as HTMLElement;
+    await expect(live.textContent).toBe('');
+    const long = root.querySelector('.ni-cset__handbtn[data-hand="minute"]') as HTMLElement;
+    long.focus();
+    for (let i = 0; i < 8; i += 1) await userEvent.keyboard('{ArrowLeft}');
+    await expect(live.textContent).toBe(
+      'The long hand points at the 7. The short hand is between the 12 and the 1.',
+    );
+    await expect(live.textContent ?? '').not.toMatch(/\d:\d\d/);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'state', value: { h: 12, m: 35 } });
+  },
+};
