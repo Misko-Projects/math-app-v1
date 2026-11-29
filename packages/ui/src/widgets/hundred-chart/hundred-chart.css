@@ -267,10 +267,11 @@ button.ni-hc__cell[data-given="true"] {
   position: absolute;
   z-index: 3;
   box-sizing: border-box;
-  /* A mustard felt rim: its same-hue edge (3:1 on the cells) and a lighter inner band, no ink. */
+  /* A mustard felt rim with a warm wood-deep inner band, no ink: the band keeps the marker >= 3:1
+     on every cell, also under the demo's 12% column tint (review R1). */
   border: 5px solid var(--color-sunshine-deep);
   border-radius: 12px;
-  box-shadow: inset 0 0 0 3px var(--color-sunshine);
+  box-shadow: inset 0 0 0 3px var(--color-wood-deep);
   pointer-events: none;
 }
 
