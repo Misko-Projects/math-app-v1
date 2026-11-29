@@ -21,6 +21,12 @@
 //               number-pad tells the inches ("about") and asks the centimeters on a ruler
 //               picture from 0                                                           MEA.09
 // - read        read a ruler (measure-length, number-pad, numeral-pick)                 MEA.03
+//               K02 slice 6d: to the half or quarter inch (`precision` 2 or 4, lengths in
+//               sixteenths) on measure-length only, in inches from 0: 1 in to 8 in (halves) or
+//               6 in (quarters), the ruler one inch longer (marks 22+ px apart at 960 × 600). The
+//               child builds the reading from whole inches and a part (`input: pad`), or marks a
+//               told length on an empty ruler from 0 (`input: tap-tick`, below 8 in or 7 in)
+//                                                                                         MEA.21
 // - estimate    K02 slice 4c-1: about how long? The object beside one unit drawn to the same scale
 //               (a 1-inch tile, a 1-centimeter cube, a 1-foot or 1-meter bar), no ruler; three
 //               options a factor of about 3 apart: round(length / 3), length, 3 × length
@@ -42,7 +48,13 @@ import type {
   StimulusSpec,
   WidgetConfigOf,
 } from '@number-island/shared';
-import { CM_PER_INCH, TWO_RULER_CM, TWO_RULER_HALF_CLEAR } from '../../formats/measure-length';
+import {
+  CM_PER_INCH,
+  INCH_PART_WHOLE_MAX,
+  TOLD_RULER_MAX,
+  TWO_RULER_CM,
+  TWO_RULER_HALF_CLEAR,
+} from '../../formats/measure-length';
 import { numberOptionId, optionNumber } from '../../formats/numeral-pick';
 import type { Rng } from '../../rng';
 import {
@@ -260,6 +272,12 @@ export const meaLength: GeneratorDef = {
       default: { kind: 'const', value: 1 },
       doc: 'read: 1 (whole units), 2 (halves) or 4 (quarters); lengths are then in sixteenths',
     },
+    input: {
+      type: 'string',
+      values: ['pad', 'tap-tick'],
+      default: { kind: 'const', value: 'pad' },
+      doc: 'read on measure-length to the half or quarter inch: pad (read the object) or tap-tick (mark a told length on an empty ruler)',
+    },
   },
   derived: ['length2', 'length3', 'length4', 'gap', 'altLength'],
   features: {
@@ -286,6 +304,11 @@ export const meaLength: GeneratorDef = {
     offset: { weight: 0.8, doc: 'read: the object does not start at 0' },
     'precision.half': { weight: 0.5, doc: 'read to the nearest half unit' },
     'precision.quarter': { weight: 0.9, doc: 'read to the nearest quarter unit' },
+    'inch.part': {
+      weight: 0.4,
+      doc: 'MEA.21: the length has a part of an inch (it ends between two numbers)',
+    },
+    'inch.oddQuarter': { weight: 0.3, doc: 'MEA.21: the part is one or three fourths' },
     'length.over10': { weight: 0.2, doc: 'the measured length is over 10 whole units' },
     'tool.units': { weight: -0.2, doc: 'measured by laying units (not a ruler)' },
     twoUnits: { weight: 0.4, doc: 'measured in two units' },
@@ -336,6 +359,12 @@ export const meaLength: GeneratorDef = {
     'gen.mea.length.smaller-more',
     'gen.mea.length.need-more',
     'gen.mea.length.need-fewer',
+    'gen.mea.length.part-zero',
+    'gen.mea.length.part-marks',
+    'gen.mea.length.part-long',
+    'gen.mea.length.mark-find',
+    'gen.mea.length.mark-whole',
+    'gen.mea.length.mark-part',
   ],
   sample(spec, rng: Rng) {
     const p = sampleAll(spec, rng);
@@ -384,6 +413,8 @@ export const meaLength: GeneratorDef = {
     if (length < 1 || offset < 0 || !PRECISIONS.includes(precision)) return false;
     if (p.same === true && !(t.format === 'compare' && mode === 'compare')) return false;
     if (mode !== 'read' && precision !== 1) return false;
+    const input = asStr(p.input, 'pad');
+    if (input !== 'pad' && !(mode === 'read' && precision > 1)) return false;
     if (mode !== 'two-units' && alt !== 'none') return false;
     const longShort = ask === 'longer' || ask === 'shorter';
     if (OBJECT_MODES.has(mode)) {
@@ -442,6 +473,16 @@ export const meaLength: GeneratorDef = {
         if (precision > 1 && length % (SIXTEENTHS / precision) !== 0) return false;
         // Numeric pick ids are integers (opt-<n>); fractional readings use the pad.
         if (t.format === 'numeral-pick' && precision > 1) return false;
+        if (precision > 1) {
+          // MEA.21: inches from 0 on measure-length, 1 in or more, on a ruler that fits.
+          if (t.format !== 'measure-length' || unit !== 'in' || offset !== 0) return false;
+          const p2 = (1 / precision) as 0.5 | 0.25;
+          const whole = length / SIXTEENTHS;
+          if (whole < 1) return false;
+          return input === 'tap-tick'
+            ? whole < TOLD_RULER_MAX[p2]
+            : whole <= INCH_PART_WHOLE_MAX[p2];
+        }
         return true;
       }
       default:
@@ -461,10 +502,17 @@ export const meaLength: GeneratorDef = {
     const layout = rng.fork('layout');
     const sprite = layout.pick(LENGTH_SPRITES);
     const all = objectLengths(params);
+    // A length in halves or quarters of an inch (MEA.21): its whole inches and its part, said
+    // "2 and three fourths" (`fracw`), never "2.75" or "2 3/4".
+    const subWhole = precision > 1 ? Math.floor(length / SIXTEENTHS) : 0;
+    const subQuarters = precision > 1 ? Math.round(((length % SIXTEENTHS) / SIXTEENTHS) * 4) : 0;
+    const part = subQuarters === 0 ? '0/4' : subQuarters === 2 ? '1/2' : `${subQuarters}/4`;
     const vars = pickVars(t, {
       unit,
       altUnit,
       ask,
+      w: subWhole,
+      part,
       inches: altLength,
       many: 2,
       one: 1,
@@ -735,6 +783,11 @@ export const meaLength: GeneratorDef = {
       math.offset = offset !== 0 ? 1 : 0;
       math['precision.half'] = precision === 2 ? 1 : 0;
       math['precision.quarter'] = precision === 4 ? 1 : 0;
+      if (precision > 1) {
+        // MEA.21: a length with a part of an inch is harder than a whole one, an odd quarter more.
+        math['inch.part'] = subQuarters === 0 ? 0 : 1;
+        math['inch.oddQuarter'] = subQuarters % 2 === 1 ? 1 : 0;
+      }
     }
     const padUnit = STANDARD.has(unit) ? (unit as 'in' | 'cm' | 'ft' | 'm') : null;
     // A picture of the measurement: units laid end to end, or the object on a ruler.
@@ -779,7 +832,8 @@ export const meaLength: GeneratorDef = {
           startOffset: mode === 'read' ? offset : 0,
           precision: (1 / precision) as 1 | 0.5 | 0.25,
           mode: mode === 'two-units' ? 'two-units' : mode === 'read' ? 'read' : 'iterate',
-          input: 'pad',
+          input: asStr(params.input, 'pad') === 'tap-tick' ? 'tap-tick' : 'pad',
+          ...(asStr(params.input, 'pad') === 'tap-tick' ? { objectHidden: true } : {}),
         };
         const answer: PartialOutput['answer'] =
           mode === 'iterate'
@@ -790,7 +844,15 @@ export const meaLength: GeneratorDef = {
               }
             : mode === 'two-units'
               ? { kind: 'numbers', values: [length, altLength], ordered: true }
-              : { kind: 'number', value };
+              : widget.input === 'tap-tick'
+                ? {
+                    kind: 'placement',
+                    value,
+                    min: 0,
+                    max: TOLD_RULER_MAX[(1 / precision) as 0.5 | 0.25],
+                    tolerance: 0,
+                  }
+                : { kind: 'number', value };
         p = {
           params,
           vars,
@@ -1019,6 +1081,33 @@ export const meaLength: GeneratorDef = {
               'gen.mea.length.estimate-about',
               { n: w.object.length, unit },
               { op: 'answer', args: { id: a.id } },
+            ),
+          ];
+        }
+        if (w.mode === 'read' && w.precision < 1) {
+          // MEA.21. Steps before the last say no length: a faded lesson plays them, and the
+          // worked-step hint (level 4) plays them too.
+          const v = w.object.length / SIXTEENTHS;
+          const wh = Math.floor(v);
+          const q = Math.round((v - wh) * 4);
+          const fr = q === 2 ? '1/2' : `${q}/4`;
+          if (w.objectHidden === true) {
+            return [
+              say('gen.mea.length.mark-find', {}),
+              say(
+                q === 0 ? 'gen.mea.length.mark-whole' : 'gen.mea.length.mark-part',
+                { w: wh, part: fr, unit, many: 2 },
+                { op: 'answer', args: { value: v } },
+              ),
+            ];
+          }
+          return [
+            say('gen.mea.length.part-zero', {}, { op: 'align-zero' }),
+            say('gen.mea.length.part-marks', {}, { op: 'read-end' }),
+            say(
+              q === 0 ? 'gen.mea.length.units-long' : 'gen.mea.length.part-long',
+              { n: wh, w: wh, part: fr, unit, many: 2 },
+              { op: 'answer', args: { value: v } },
             ),
           ];
         }

@@ -68,3 +68,49 @@ export const rulerReadEnd: MisconceptionRule = {
     return buggy !== null && sameResponse(buggy, r);
   },
 };
+
+// K02 slice 6d (MEA.21), on rulers read to the half or quarter inch only:
+// - MC.ruler-whole-only (`rulerWholeOnly`): reads only the whole number before the end, leaving
+//   out the part: 2 and three fourths read as 2 (a length that ends between two numbers);
+// - MC.ruler-start-at-one (`rulerStartAtOne`): starts counting at the 1, not at 0: 3 and one half
+//   read as 2 and one half (offset 0, a length of 2 or more).
+
+function subInch(item: GeneratedItem): { value: number } | null {
+  const r = reading(item);
+  if (!r || r.offset !== 0 || r.step >= 1 || item.answer.kind !== 'number') return null;
+  return { value: r.value };
+}
+
+function predictWholeOnly(item: GeneratedItem): ResponseValue | null {
+  const r = subInch(item);
+  if (!r || Number.isInteger(r.value)) return null;
+  return { kind: 'number', value: Math.floor(r.value) };
+}
+
+function predictStartAtOne(item: GeneratedItem): ResponseValue | null {
+  const r = subInch(item);
+  if (!r || r.value < 2) return null;
+  return { kind: 'number', value: r.value - 1 };
+}
+
+export const rulerWholeOnly: MisconceptionRule = {
+  id: 'rulerWholeOnly',
+  kind: 'answer',
+  applies: (item) => predictWholeOnly(item) !== null,
+  predict: predictWholeOnly,
+  match(item, r) {
+    const buggy = predictWholeOnly(item);
+    return buggy !== null && sameResponse(buggy, r);
+  },
+};
+
+export const rulerStartAtOne: MisconceptionRule = {
+  id: 'rulerStartAtOne',
+  kind: 'answer',
+  applies: (item) => predictStartAtOne(item) !== null,
+  predict: predictStartAtOne,
+  match(item, r) {
+    const buggy = predictStartAtOne(item);
+    return buggy !== null && sameResponse(buggy, r);
+  },
+};
