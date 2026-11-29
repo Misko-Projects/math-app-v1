@@ -409,6 +409,8 @@ export {
 } from './generators';
 export { inDomain, specDomain } from './generators/common';
 export { ANCHOR_SIZE, pointFor } from './generators/geo/position';
+export { changeHops } from './generators/money/change';
+export { elapsedHops } from './generators/time/elapsed';
 export {
   generatorFeatures,
   generatorIdentifiers,

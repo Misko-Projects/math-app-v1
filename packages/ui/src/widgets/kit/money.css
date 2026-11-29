@@ -178,9 +178,13 @@
   gap: 2px;
   min-width: 120px;
   padding: 6px 18px 8px;
-  border: 3px solid var(--color-ink);
+  /* A felt tag: its own darker shade as the edge (no ink border on furniture), the grain. */
+  border: 3px solid var(--tag-edge, var(--color-pebble-deep));
   border-radius: var(--radius-pebble);
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--tag-bg, var(--color-cloud));
+  background-blend-mode: soft-light;
   color: var(--color-ink);
   box-shadow: var(--shadow-soft);
 }
@@ -202,7 +206,8 @@
   font-variant-numeric: tabular-nums;
 }
 .ni-money__tag[data-kind="price"] {
-  background: var(--color-sunshine-light);
+  --tag-bg: var(--color-sunshine-light);
+  --tag-edge: var(--color-sunshine-deep);
 }
 .ni-money__tag[data-hidden="true"] .ni-money__amount {
   visibility: hidden;

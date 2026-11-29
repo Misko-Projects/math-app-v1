@@ -68,3 +68,14 @@ skills:
     prerequisites: [MON.02, PV.02]
     gateway: false
     representations: [coins]
+
+  # K02 slice 6b (#17): make change by counting up (money.coins `change`).
+  - id: MON.07
+    name: Make change by counting up
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [], supports: [2.MD.C.8] }
+    prerequisites: [MON.05, MDA.14]
+    encompasses: { MON.05: 0.6 }
+    gateway: false
+    representations: [coins, open-number-line]

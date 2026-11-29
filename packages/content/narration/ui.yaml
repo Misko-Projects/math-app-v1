@@ -1086,6 +1086,13 @@ ui.nlj.hopper:
 ui.nlj.pebbling:
   text: "Pebbling"
   level: K
+# K02 slice 6b: the hopper on a clock timeline (TIM.06, TIM.07) says which dot it is on.
+ui.nlj.on-first-dot:
+  text: "Pebbling on the first dot"
+  level: "3"
+ui.nlj.on-second-dot:
+  text: "Pebbling on the second dot"
+  level: "3"
 ui.nlj.start:
   text: "Start"
   level: K
@@ -1352,6 +1359,32 @@ ui.clock.start:
 ui.clock.later:
   text: "Add {minutes} minutes"
   level: "2"
+# K02 slice 6b: find a start time (clock-set elapsed before), the minute lens (clock-read), and
+# where the hands point, said after a turn on items with no readout (TIM.03, TIM.06, TIM.07).
+ui.clock.ends:
+  text: "It ends at"
+  level: "3"
+ui.clock.earlier:
+  text: "Back {minutes} minutes"
+  level: "3"
+ui.clock.lens:
+  text: "The rim by the long hand, made bigger"
+  level: "3"
+ui.clock.long-at:
+  text: "The long hand points at the {n}."
+  level: "3"
+ui.clock.long-past-one:
+  text: "The long hand points one little mark past the {n}."
+  level: "3"
+ui.clock.long-past:
+  text: "The long hand points {k} little marks past the {n}."
+  level: "3"
+ui.clock.short-at:
+  text: "The short hand points at the {n}."
+  level: "3"
+ui.clock.short-between:
+  text: "The short hand is between the {n} and the {next}."
+  level: "3"
 # Patterns and data widgets (U05 #14: pattern-extend, bar-graph-read, bar-graph-build).
 ui.widget.chart.graph:
   text: "Look at the graph"

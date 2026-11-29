@@ -26,7 +26,12 @@
 //   another one. number-pad: how many
 //   ways there are (any number of pieces); the prompt names the coins (no picture: a coins
 //   stimulus is shown only by the coin formats).
-// MON.07 (make change) will add `change`.
+// - `change` (MON.07, K02 slice 6b): something costs `price` cents and the shopper paid `paid`
+//   (50¢ or a dollar). make-change: give the change from a purse of every coin (any coins that
+//   make it are right), with or without the count-up line (`line`); number-line-jump: an open line
+//   from the price, hops of 1, 5, 10 or 25 up to the amount paid, then the total jump typed.
+//   `changeOk` (money/change.ts) keeps the counted-up way in the tray and every number shown or
+//   said before the end different from the change.
 //
 // The coins of every item come from its params alone (counts or amounts), so the format features
 // coin-count and coin-pay compute (03 §5.5) are a function of the params (03 §5.4).
@@ -65,8 +70,11 @@ import {
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
+import { CHANGE_PURSE, changeHops, changeOk, changeTray } from './change';
 
-const MODES = ['identify', 'count', 'pay', 'compare', 'dollars', 'ways'] as const;
+const MODES = ['identify', 'count', 'pay', 'compare', 'dollars', 'ways', 'change'] as const;
+/** The hops a change line offers: one of each coin's value. */
+const CHANGE_JUMPS: readonly number[] = [1, 5, 10, 25];
 const COINS = ['penny', 'nickel', 'dime', 'quarter'] as const;
 const ARRANGEMENTS = ['sorted', 'mixed'] as const;
 /** Coins biggest value first (the sorted order, and the greedy order). */
@@ -176,14 +184,22 @@ const ints = (p: ParamValues, ...names: string[]) => names.map((k) => asNum(p[k]
 
 export const moneyCoins: GeneratorDef = {
   id: 'money.coins',
-  formats: ['numeral-pick', 'number-pad', 'coin-count', 'coin-pay', 'order'],
+  formats: [
+    'numeral-pick',
+    'number-pad',
+    'coin-count',
+    'coin-pay',
+    'order',
+    'make-change',
+    'number-line-jump',
+  ],
   params: {
     mode: {
       type: 'string',
       values: [...MODES],
       // Templates always set it; the choice lets every format build from defaults.
       default: { kind: 'choice', values: [...MODES] },
-      doc: 'identify, count, pay, compare, dollars or ways (MON.07 will add change)',
+      doc: 'identify, count, pay, compare, dollars, ways or change (MON.07)',
     },
     coin: {
       type: 'string',
@@ -242,6 +258,23 @@ export const moneyCoins: GeneratorDef = {
       default: { kind: 'const', value: false },
       doc: 'compare: the purse with less money has more coins',
     },
+    price: {
+      type: 'int',
+      // Constant (review R1): a drawn default would take an RNG draw from every money template
+      // before `q` (params are drawn in key order) and change the seeded items main ships.
+      default: { kind: 'const', value: 40 },
+      doc: 'change: what the thing costs, cents (under `paid`)',
+    },
+    paid: {
+      type: 'int',
+      default: { kind: 'const', value: 100 },
+      doc: 'change: what the shopper pays, cents (50 or 100)',
+    },
+    line: {
+      type: 'bool',
+      default: { kind: 'const', value: true },
+      doc: 'change on make-change: the count-up number line is drawn',
+    },
   },
   derived: ['value'],
   features: {
@@ -274,6 +307,10 @@ export const moneyCoins: GeneratorDef = {
     'gen.money.coins.ways-count',
     'gen.money.coins.ways-look',
     'gen.money.coins.ways-new',
+    'gen.money.change.start',
+    'gen.money.change.next',
+    'gen.money.change.reach',
+    'gen.money.change.total',
   ],
   sample: (spec, rng) => sampleAll(spec, rng),
   derive(p) {
@@ -290,6 +327,7 @@ export const moneyCoins: GeneratorDef = {
     }
     if (mode === 'pay') return { value: asNum(p.cents) };
     if (mode === 'ways') return { value: waysCount(asNum(p.cents), asStr(p.kinds)) };
+    if (mode === 'change') return { value: asNum(p.paid) - asNum(p.price) };
     return { value: Math.max(asNum(p.a), asNum(p.b)) };
   },
   accepts(p, t) {
@@ -300,6 +338,9 @@ export const moneyCoins: GeneratorDef = {
     if (counts.some((x) => !Number.isInteger(x) || x < 0)) return false;
     const coins = purseCoins(q as number, d as number, n as number, pn as number);
     switch (mode) {
+      case 'change':
+        if (f !== 'make-change' && f !== 'number-line-jump') return false;
+        return changeOk(asNum(p.price), asNum(p.paid));
       case 'identify':
         return (
           (f === 'numeral-pick' || f === 'number-pad') && COINS.includes(asStr(p.coin) as never)
@@ -515,6 +556,58 @@ export const moneyCoins: GeneratorDef = {
       };
       return finish(moneyCoins, ctx, p);
     }
+    if (mode === 'change') {
+      const price = asNum(params.price);
+      const paid = asNum(params.paid);
+      const changeVars = pickVars(t, { price, paid, cents: value });
+      if (t.format === 'make-change') {
+        p = {
+          params,
+          vars: changeVars,
+          math,
+          widget: {
+            format: 'make-change',
+            price,
+            paid,
+            purse: CHANGE_PURSE,
+            countUpLine: params.line !== false,
+          },
+          answer: {
+            kind: 'state',
+            checker: 'coins.total',
+            target: { cents: value, purse: CHANGE_PURSE },
+          },
+        };
+        return finish(moneyCoins, ctx, p);
+      }
+      const allowedJumps = [...CHANGE_JUMPS];
+      p = {
+        params,
+        vars: changeVars,
+        math,
+        widget: {
+          format: 'number-line-jump',
+          min: 0,
+          max: paid,
+          ticksEvery: null,
+          labelsEvery: null,
+          start: price,
+          goal: 'difference',
+          target: paid,
+          allowedJumps,
+          path: 'open',
+          thenAsk: 'total-jump',
+        },
+        answer: {
+          kind: 'state',
+          checker: 'jumps.reach',
+          target: { start: price, target: paid, allowedJumps, value },
+        },
+        nudge: [{ op: 'highlight', args: { at: price } }],
+        highlight: [{ op: 'highlight', args: { at: price } }],
+      };
+      return finish(moneyCoins, ctx, p);
+    }
     if (mode === 'pay') {
       const purse = payPurse(asStr(params.kinds));
       p = {
@@ -579,6 +672,13 @@ export const moneyCoins: GeneratorDef = {
     const a = out.answer;
     if (a.kind !== 'state') return correctFromAnswer(a);
     const w = out.widget;
+    if (w.format === 'make-change') {
+      return { kind: 'state', value: { coins: changeTray(w.price, w.paid) } };
+    }
+    if (w.format === 'number-line-jump') {
+      const jumps = changeHops(w.start, w.target ?? w.start) ?? [];
+      return { kind: 'state', value: { jumps, value: (w.target ?? w.start) - w.start } };
+    }
     if (w.format !== 'coin-pay') return correctFromAnswer(a);
     if (w.mode === 'new-way') return { kind: 'state', value: { coins: newWay(out) } };
     return { kind: 'state', value: { coins: payTray(w.target, w.purse) } };
@@ -617,6 +717,31 @@ export const moneyCoins: GeneratorDef = {
         say('gen.money.coins.look', {}),
         say('gen.money.coins.worth', { cents: value }, { op: 'answer', args: { value } }),
       ];
+    }
+    if (w.format === 'make-change' || (w.format === 'number-line-jump' && w.target !== undefined)) {
+      // Count up from the price, one piece a step; steps before the last say no number (a stop
+      // never equals the change, `changeOk`, but the worked-step hint stays number-free anyway).
+      const price = w.format === 'make-change' ? w.price : w.start;
+      const paid = w.format === 'make-change' ? w.paid : (w.target as number);
+      const hops = changeHops(price, paid) ?? [];
+      const steps: LessonStep[] = [say('gen.money.change.start', {})];
+      let at = price;
+      hops.forEach((by, i) => {
+        at += by;
+        const last = i === hops.length - 1;
+        const action: LessonStep['action'] =
+          w.format === 'make-change'
+            ? { op: 'count-up', args: { to: at } }
+            : { op: 'hop', args: { by } };
+        if (!last) steps.push(say('gen.money.change.next', {}, action));
+        else steps.push(say('gen.money.change.reach', {}, action));
+      });
+      const final: LessonStep['action'] =
+        w.format === 'make-change'
+          ? { op: 'answer', args: { coins: changeTray(price, paid) } }
+          : { op: 'label-landing' };
+      steps.push(say('gen.money.change.total', { cents: paid - price }, final));
+      return steps;
     }
     if (w.format === 'coin-pay' && w.mode === 'new-way') {
       const tray = newWay(out);

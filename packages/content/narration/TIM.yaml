@@ -38,3 +38,42 @@ tp.TIM.11.t2.prompt:
   text: "Which time matches the clock?"
 tp.TIM.11.t3.prompt:
   text: "Type the time the clock shows."
+
+# K02 slice 6b (#17): grade 3. Times are said as clock times; a duration is said only by the
+# worked answer line, never by a prompt or a hint (hints hold no digits).
+sk.TIM.03.intro:
+  text: "Count the long hand by fives, then by ones. Now you can tell the time to the minute!"
+  level: "3"
+sk.TIM.06.intro:
+  text: "How long does it take? Count the minutes from the start to the end."
+  level: "3"
+sk.TIM.07.intro:
+  text: "Count up to the next hour, then count on. That is how long it takes!"
+  level: "3"
+tp.TIM.03.t2.prompt:
+  text: "What time does the clock show? Use the lens to count the minutes."
+  level: "3"
+tp.TIM.03.t3.prompt:
+  text: "Which time does the clock show? Use the lens to count the minutes."
+  level: "3"
+tp.TIM.06.t2.prompt:
+  text: "It starts at {start|time} and ends at {end|time}. Jump from the first dot to the second. How many minutes is that?"
+  level: "3"
+tp.TIM.06.t1.prompt:
+  text: "It starts at {start|time}. Turn the clock on {minutes} minutes. When does it end?"
+  level: "3"
+tp.TIM.06.t3.prompt:
+  text: "It starts at {start|time} and ends at {end|time}. How many minutes is that?"
+  level: "3"
+tp.TIM.07.t3.prompt:
+  text: "It starts at {start|time} and ends at {end|time}. Jump from the first dot to the second. How many minutes is that?"
+  level: "3"
+tp.TIM.07.t1.prompt:
+  text: "It starts at {start|time}. Turn the clock on {minutes} minutes. When does it end?"
+  level: "3"
+tp.TIM.07.t2.prompt:
+  text: "It ends at {end|time}, and it took {minutes} minutes. Turn the clock back. When did it start?"
+  level: "3"
+tp.TIM.07.t4.prompt:
+  text: "The boat leaves the dock at {start|time}. It gets to the beach at {end|time}. How many minutes is the trip?"
+  level: "3"

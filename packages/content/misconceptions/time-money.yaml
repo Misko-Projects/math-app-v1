@@ -32,7 +32,7 @@ misconceptions:
     name: Reads the hour the short hand is coming to (2:30 as 3:30)
     detect: { kind: answer, rule: hourHandNext }
     appliesTo: { generators: [time.clock] }
-    skills: [TIM.04, TIM.09, TIM.02, TIM.10, TIM.11]
+    skills: [TIM.04, TIM.09, TIM.02, TIM.10, TIM.11, TIM.03]
     remediation: [TIM.09]
     feedback: fb.mc.hour-hand-next
     priority: 50
@@ -59,7 +59,7 @@ misconceptions:
     name: Reads the long hand's number as the minutes (2:20 as 2:04)
     detect: { kind: answer, rule: minuteHandNumber }
     appliesTo: { generators: [time.clock] }
-    skills: [TIM.02, TIM.11]
+    skills: [TIM.02, TIM.11, TIM.03]
     remediation: [TIM.02]
     feedback: fb.mc.minute-hand-number
     priority: 50
@@ -117,4 +117,44 @@ misconceptions:
         match: true
       - params: { mode: identify, coin: quarter }
         response: { kind: choice, id: opt-5 }
+        match: false
+
+  # K02 slice 6b (#17): elapsed time across the hour (time.elapsed duration items).
+  - id: MC.elapsed-hundred
+    name: Subtracts clock times as plain numbers, as if an hour had 100 minutes
+    detect: { kind: answer, rule: elapsedHundred }
+    appliesTo: { generators: [time.elapsed] }
+    skills: [TIM.07]
+    remediation: [TIM.06]
+    feedback: fb.mc.elapsed-hundred
+    priority: 50
+    parentTip: >-
+      From 3:50 to 4:10, count on a real clock: ten minutes to four o'clock, then ten more. Taking
+      350 from 410 gives 60, but an hour has only sixty minutes.
+    examples:
+      - params: { h: 3, m: 50, minutes: 20, span: across, unknown: duration }
+        response: { kind: number, value: 60 }
+        match: true
+      - params: { h: 3, m: 50, minutes: 20, span: across, unknown: duration }
+        response: { kind: number, value: 20 }
+        match: false
+
+  # K02 slice 6b (#17): change (money.coins change items).
+  - id: MC.change-is-price
+    name: Gives the price as the change
+    detect: { kind: answer, rule: changeIsPrice }
+    appliesTo: { generators: [money.coins] }
+    skills: [MON.07]
+    remediation: [MON.05]
+    feedback: fb.mc.change-is-price
+    priority: 50
+    parentTip: >-
+      Play shop with real coins: price a toy at 65 cents, pay with a dollar, and count up together
+      from 65 to 100 to see the change is 35 cents, not 65.
+    examples:
+      - params: { mode: change, price: 65, paid: 100, line: true }
+        response: { kind: state, value: { coins: { quarter: 2, dime: 1, nickel: 1 } } }
+        match: true
+      - params: { mode: change, price: 65, paid: 100, line: true }
+        response: { kind: state, value: { coins: { quarter: 1, dime: 1 } } }
         match: false

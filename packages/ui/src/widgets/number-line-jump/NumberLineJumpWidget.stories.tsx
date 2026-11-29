@@ -1326,3 +1326,165 @@ export const OppositeHopsKeepBothLabels: Story = {
     await expect(apart, 'the +5 and −5 labels do not overlap').toBe(true);
   },
 };
+
+// ---------- K02 slice 6b (#17): a timeline in clock time (TIM.06, TIM.07) ----------
+
+/** TIM.07.t3-style: 3:50 to 4:10 on the hour round them (3:15 to 4:15): only 4:00 is labelled. */
+const clockTimeline: Config = {
+  format: 'number-line-jump',
+  min: 15,
+  max: 75,
+  ticksEvery: 5,
+  labelsEvery: 60,
+  start: 50,
+  goal: 'difference',
+  target: 70,
+  allowedJumps: [5, 10, 15, 30],
+  path: 'timeline',
+  thenAsk: 'total-jump',
+  unit: 'min',
+  clockHour: 3,
+};
+
+/**
+ * Only the hours are labelled, in clock time; the hour's tick is long and the five-minute ticks
+ * short (length, not colour); the start and the end carry dots, unlabelled. Hops to the end dot
+ * and the total typed answer the item.
+ */
+export const ClockTimeline: Story = {
+  args: { config: clockTimeline },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const numerals = [...root.querySelectorAll('.ni-numberline__numeral')].map(
+      (n) => n.textContent,
+    );
+    await expect(numerals).toEqual(['4:00']);
+    const ticks = [...root.querySelectorAll<SVGLineElement>('.ni-numberline__tick')];
+    await expect(ticks).toHaveLength(13);
+    const ranks = ticks.map((t) => t.dataset.rank);
+    await expect(ranks.filter((r) => r === 'ten')).toHaveLength(1);
+    await expect(ticks.find((t) => t.dataset.rank === 'ten')?.dataset.at).toBe('60');
+    const dots = [...root.querySelectorAll<SVGGElement>('.ni-numberline__mark')];
+    await expect(dots.map((d) => d.dataset.at).sort()).toEqual(['50', '70']);
+    await expect(root.querySelectorAll('.ni-numberline__marklabel')).toHaveLength(0);
+    // The hopper says which dot it is on, never a minute count or a total.
+    const hopper = () => root.querySelector('.ni-nlj__hopper') as HTMLElement;
+    await expect(hopper().getAttribute('aria-label')).toBe('Pebbling on the first dot');
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await expect(hopper().getAttribute('aria-label')).toBe('Pebbling');
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await expect(hopper().getAttribute('aria-label')).toBe('Pebbling on the second dot');
+    await userEvent.keyboard('20');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'state',
+      value: { jumps: [10, 10], value: 20 },
+    });
+  },
+};
+
+const clockDemo: WidgetDemo = createDemoController({ strict: true });
+
+/**
+ * Review R1 (#157): the timeline's hint points at the first dot without saying its place (3:20 is
+ * "20", the minutes asked from 3:20 to 3:40), and worked hops say the hop, not the landing.
+ */
+export const ClockTimelineDemoSaysNoMinutes: Story = {
+  args: {
+    config: { ...clockTimeline, min: 0, max: 60, start: 20, target: 40 },
+    tier: 'pictorial',
+    disabled: true,
+    demo: clockDemo,
+  },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    await findWidget(canvasElement, ROOT);
+    await clockDemo.play({ op: 'highlight', args: { at: 20 } });
+    // Review R2: queued behind the worked line (sayPhrases), never `say`, which interrupts it.
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ id: 'ui.nlj.on-first-dot' }]);
+    await clockDemo.play({ op: 'hop', args: { by: 10 } });
+    await clockDemo.play({ op: 'hop', args: { by: 10 } });
+    // Each worked hop says its size, queued; never a place (20, 30, 40) and never `say`.
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 10 }]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 20 }]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 30 }]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 40 }]);
+    await expect(audio.say).not.toHaveBeenCalled();
+  },
+};
+
+/** MON.07.t3: change from a dollar for 40¢. */
+const changeLine: Config = {
+  format: 'number-line-jump',
+  min: 0,
+  max: 100,
+  ticksEvery: null,
+  labelsEvery: null,
+  start: 40,
+  goal: 'difference',
+  target: 100,
+  allowedJumps: [1, 5, 10, 25],
+  path: 'open',
+  thenAsk: 'total-jump',
+};
+
+/**
+ * Review R1 (#157): counting up 40¢ by tens lands on 60, the change from a dollar. A hop on an item
+ * that asks the total says the hop, never where it lands.
+ */
+export const ChangeHopsSayTheHop: Story = {
+  args: { config: changeLine },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await userEvent.click(root.querySelector('.ni-nlj__jump[data-by="10"]') as HTMLElement);
+    await expect(audio.say).toHaveBeenCalledWith('ui.nlj.hop', { n: 10 });
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 60 }]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 50 }]);
+  },
+};
+
+const heldDemo: WidgetDemo = createDemoController({ strict: true });
+/** The queued cue's promise, held open by the story until it lets it go. */
+let releaseCue: () => void = () => {};
+const heldAudio = spyAudio();
+
+/**
+ * Review R3 (#157): a worked hop ends only once its cue has been heard, so the next worked line
+ * cannot cancel it (with reduced motion there is no pause to cover it).
+ */
+export const DemoHopWaitsForItsCue: Story = {
+  args: {
+    config: { ...clockTimeline, min: 0, max: 60, start: 20, target: 40 },
+    tier: 'pictorial',
+    disabled: true,
+    demo: heldDemo,
+  },
+  globals: { motion: 'reduced' },
+  parameters: { ui: { audio: heldAudio } },
+  play: async ({ canvasElement }) => {
+    // Installed here: Storybook resets spies' implementations before each story.
+    heldAudio.sayPhrases.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseCue = resolve;
+        }),
+    );
+    await findWidget(canvasElement, ROOT);
+    let done = false;
+    const hop = heldDemo.play({ op: 'hop', args: { by: 10 } }).then(() => {
+      done = true;
+    });
+    await waitFor(() => expect(heldAudio.sayPhrases).toHaveBeenCalledWith([{ number: 10 }]));
+    await new Promise((r) => setTimeout(r, 700));
+    await expect(done).toBe(false);
+    releaseCue();
+    await hop;
+    await expect(done).toBe(true);
+  },
+};

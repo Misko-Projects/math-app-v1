@@ -226,9 +226,8 @@ describe('the first plan of a new child', () => {
           "ADD.01",
         ],
         [
-          "ADD.06",
-          "ADD.14",
-          "ADD.01",
+          "CNT.11",
+          "ADD.03",
         ],
       ]
     `);

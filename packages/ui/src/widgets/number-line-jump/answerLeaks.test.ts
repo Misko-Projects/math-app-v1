@@ -67,3 +67,59 @@ describe('number-line-jump never says the landing it asks for', () => {
     expect(hopperLabel(c, c.start + 1)).toEqual({ key: 'ui.nlj.hopper', vars: { n: c.start + 1 } });
   });
 });
+
+describe('a clock timeline (K02 slice 6b) never says a minute count', () => {
+  const timelines = shippedItems('number-line-jump').filter(
+    (i) => (i.widget as NumberLineJumpConfig).clockHour !== undefined,
+  );
+
+  it('walks the shipped clock timelines (TIM.06, TIM.07)', () => {
+    expect(new Set(timelines.map((i) => i.templateId))).toEqual(
+      new Set(['TIM.06.t2', 'TIM.07.t3']),
+    );
+  });
+
+  it('each hop says the hop; the hopper says only which dot it is on', () => {
+    const bad = new Set<string>();
+    for (const item of timelines) {
+      const c = item.widget as NumberLineJumpConfig;
+      let at = c.start;
+      if (JSON.stringify(hopperLabel(c, at)) !== '{"key":"ui.nlj.on-first-dot"}')
+        bad.add(`${item.templateId} start`);
+      for (const by of hopsTo(c)) {
+        at += by;
+        const said = hopSpeech(c, by, at);
+        if ('number' in said || said.key !== 'ui.nlj.hop') bad.add(`${item.templateId} hop`);
+        const label = hopperLabel(c, at);
+        if ('number' in label || label.vars !== undefined) bad.add(`${item.templateId} hopper`);
+      }
+      if (JSON.stringify(hopperLabel(c, at)) !== '{"key":"ui.nlj.on-second-dot"}')
+        bad.add(`${item.templateId} end`);
+    }
+    expect([...bad]).toEqual([]);
+  });
+});
+
+describe('an item that asks the total jump never says where a hop lands (review R1, #157)', () => {
+  const totals = shippedItems('number-line-jump').filter(
+    (i) => (i.widget as NumberLineJumpConfig).thenAsk === 'total-jump',
+  );
+
+  it('walks the shipped total-jump items, MON.07.t3 among them', () => {
+    expect(totals.some((i) => i.templateId === 'MON.07.t3')).toBe(true);
+  });
+
+  it('each hop says the hop, whatever it lands on', () => {
+    const bad = new Set<string>();
+    for (const item of totals) {
+      const c = item.widget as NumberLineJumpConfig;
+      let at = c.start;
+      for (const by of hopsTo(c)) {
+        at += by;
+        const said = hopSpeech(c, by, at);
+        if ('number' in said || said.key !== 'ui.nlj.hop') bad.add(item.templateId);
+      }
+    }
+    expect([...bad]).toEqual([]);
+  });
+});

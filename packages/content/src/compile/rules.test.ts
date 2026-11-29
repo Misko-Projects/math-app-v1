@@ -238,6 +238,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MON.04',
       'MON.05',
       'MON.06',
+      'MON.07',
       'MON.08',
       'MUL.01',
       'MUL.02',
@@ -297,8 +298,11 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'SUB.09',
       'TIM.01',
       'TIM.02',
+      'TIM.03',
       'TIM.04',
       'TIM.05',
+      'TIM.06',
+      'TIM.07',
       'TIM.08',
       'TIM.09',
       'TIM.10',
@@ -311,6 +315,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.borrow-across-zero',
       'MC.borrow-no-decrement',
       'MC.cage-repeat-digit',
+      'MC.change-is-price',
       'MC.coin-value-by-size',
       'MC.coins-as-ones',
       'MC.compare-first-digit',
@@ -320,6 +325,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.digit-order-reversed',
       'MC.dollar-as-one',
       'MC.double-once',
+      'MC.elapsed-hundred',
       'MC.equal-shares-look-alike',
       'MC.equals-add-all',
       'MC.equals-means-answer',
@@ -412,6 +418,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
         // K02 (#17) slice 6a: area and perimeter
         'mea.area',
         'mea.perimeter',
+        // K02 (#17) slice 6b: elapsed time
+        'time.elapsed',
         'count.ordinal',
         'subitize.flash',
         'bond.parts',
@@ -501,6 +509,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
         'story-problem',
         // K02 slice 6a (#17): MEA.06, MEA.11, MEA.14
         'perimeter-walk',
+        // K02 slice 6b (#17): MON.07
+        'make-change',
         // K02 (#17) slice 3a: equal groups, arrays, rows and columns
         'equal-groups',
         'array-build',
@@ -2019,10 +2029,12 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // MC.fraction-over-one and MC.fraction-whole-count. Equivalence, benchmarks and equal areas
       // (K02 slice 5c) added 4 skills, 15 templates, MC.fraction-equiv-add,
       // MC.fraction-equiv-one-side, MC.fraction-bigger-numbers and MC.fraction-half-by-top. Area
-      // and perimeter (K02 slice 6a) added 7 skills, 21 templates and MC.area-perimeter-swap.
-      skills: 230,
-      templates: 834,
-      misconceptions: 74,
+      // and perimeter (K02 slice 6a) added 7 skills, 21 templates and MC.area-perimeter-swap. Time
+      // to the minute, elapsed time and change (K02 slice 6b) added 4 skills, 13 templates,
+      // MC.elapsed-hundred and MC.change-is-price.
+      skills: 234,
+      templates: 847,
+      misconceptions: 76,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([
@@ -2128,6 +2140,7 @@ describe('graph.json (03 §9.1)', () => {
       ['MDA.21', 'MDA.17', 1],
       ['MDA.21', 'MDA.18', 0.5],
       ['MON.02', 'MON.04', 1],
+      ['MON.07', 'MON.05', 0.6],
       ['MUL.09', 'MUL.07', 0.3],
       ['MUL.09', 'MUL.13', 0.6],
       ['MUL.09', 'MUL.14', 0.5],
@@ -2140,6 +2153,7 @@ describe('graph.json (03 §9.1)', () => {
       ['PV.18', 'PV.08', 0.6],
       ['TIM.02', 'TIM.04', 0.6],
       ['TIM.02', 'TIM.09', 0.5],
+      ['TIM.03', 'TIM.02', 1],
     ]);
     expect(g?.strands.SUB).toEqual([
       'SUB.01',

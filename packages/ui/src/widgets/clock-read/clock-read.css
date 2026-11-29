@@ -20,11 +20,40 @@
   position: relative;
   flex: none;
 }
+/* The minute lens (K02 slice 6b): to the right of the face (its own column beside a pick, above
+   the boxes beside the pad), joined to the ring on the rim by the leader drawn over the widget. */
+.ni-cread__lens {
+  flex: none;
+}
+.ni-cread__lens .ni-clock-lens {
+  display: block;
+}
+.ni-cread__leader {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ni-cread__leader svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ni-cread[data-lens="true"] {
+  column-gap: 24px;
+}
+/* Face, lens and the four times side by side in the 858 px the small tablet gives. */
+.ni-cread[data-lens="true"][data-input="pick"] {
+  column-gap: 16px;
+}
 .ni-cread__answer {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 24px;
+}
+.ni-cread[data-lens="true"] .ni-cread__answer {
+  gap: 14px;
 }
 /* The a.m. / p.m. clue: what is happening (the scene) and the sky then; pictures, no action. */
 .ni-cread__clue {

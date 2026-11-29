@@ -72,13 +72,16 @@ const configSchema = clockSetConfigSchema.superRefine((c, ctx) => {
     });
   }
   if (c.elapsed) {
-    const { from, minutes } = c.elapsed;
-    const want = isTime(from) ? onFace((faceMinutes(from.h, from.m) ?? 0) + minutes) : null;
+    const { from, minutes, before } = c.elapsed;
+    const sign = before ? -1 : 1;
+    const want = isTime(from) ? onFace((faceMinutes(from.h, from.m) ?? 0) + sign * minutes) : null;
     if (minutes <= 0 || want !== faceMinutes(c.target.h, c.target.m)) {
       ctx.addIssue({
         code: 'custom',
         path: ['elapsed'],
-        message: 'the target is the start time plus the minutes',
+        message: before
+          ? 'the target is the end time minus the minutes'
+          : 'the target is the start time plus the minutes',
       });
     }
   }

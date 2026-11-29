@@ -1,5 +1,5 @@
-import { formatModel } from '@number-island/engine';
-import type { ResponseValue, WidgetAction } from '@number-island/shared';
+import { clockText, formatModel } from '@number-island/engine';
+import type { PhrasePart, ResponseValue, WidgetAction } from '@number-island/shared';
 import {
   type CSSProperties,
   type ReactNode,
@@ -84,12 +84,22 @@ export type JumpSpeech = { number: number } | { key: string; vars?: Record<strin
  * Elsewhere it says the landing number.
  */
 export function hopSpeech(c: Config, by: number, landed: number): JumpSpeech {
-  if (c.thenAsk !== 'landing') return { number: landed };
+  // Where the item asks the total jump (K02 slice 6b: a difference, elapsed minutes, change), a
+  // landing another way of counting up reaches can be that total (40¢ + 10 + 10 lands on 60, the
+  // change from a dollar); a clock timeline's values are minutes after an hour, not times. Their
+  // hops say themselves too. Only an item that asks nothing says where the hop landed.
+  if (c.thenAsk === null && c.clockHour === undefined) return { number: landed };
   return { key: by < 0 ? 'ui.nlj.hop-back' : 'ui.nlj.hop', vars: { n: Math.abs(by) } };
 }
 
 /** The hopper's accessible name: where it is, except where that is the landing asked. */
 export function hopperLabel(c: Config, position: number): JumpSpeech {
+  if (c.clockHour !== undefined) {
+    // The start and end are dots the prompt tells the times of: the hopper says which it is on.
+    if (position === c.start) return { key: 'ui.nlj.on-first-dot' };
+    if (position === c.target) return { key: 'ui.nlj.on-second-dot' };
+    return { key: 'ui.nlj.pebbling' };
+  }
   if (c.thenAsk === 'landing' && position !== c.start) return { key: 'ui.nlj.pebbling' };
   return { key: 'ui.nlj.hopper', vars: { n: position } };
 }
@@ -859,7 +869,7 @@ export function NumberLineJumpWidget({
   demo,
 }: WidgetProps<Config>) {
   const t = useNarrationText();
-  const { say, sayNumber } = useSpeech();
+  const { say, sayNumber, audio } = useSpeech();
   const sayJump = (s: JumpSpeech) => ('number' in s ? sayNumber(s.number) : say(s.key, s.vars));
   const textOf = (s: JumpSpeech) => ('number' in s ? String(s.number) : t(s.key, s.vars));
   const { speakOnTap, ageMode } = useUiPreferences();
@@ -1075,6 +1085,10 @@ export function NumberLineJumpWidget({
   useWidgetDemo(demo, {
     ops: OPS,
     play: async (action) => {
+      /** A demo cue, queued behind the worked line and awaited (speech failures are ignored). */
+      const cue = async (parts: PhrasePart[]) => {
+        await audio?.sayPhrases(parts).catch(() => {});
+      };
       setDemoBusy(true);
       try {
         if (action.op === 'hop' || action.op === 'bridge-to') {
@@ -1088,18 +1102,35 @@ export function NumberLineJumpWidget({
           const landed = hop(by);
           await pause(reduced ? 0 : HOP_MS);
           if (!alive.current) return;
-          sayNumber(landed);
+          // A worked hop says what a child's hop says where that hides an asked total (above);
+          // a worked landing item still counts aloud where it lands, as before.
+          // Queued (review R2): a demo plays beside its worked line, and `say` would cut the line
+          // off; the hop's size is the answer-safe cue.
+          // Awaited (review R3): the action ends only once its cue has been heard, so the next
+          // worked line cannot cancel it (reduced motion leaves no pause to cover it).
+          if (c.thenAsk === 'total-jump' || c.clockHour !== undefined) {
+            await cue([{ number: Math.abs(by) }]);
+          } else {
+            await cue([{ number: landed }]);
+          }
           await pause(reduced ? 0 : 220);
         } else if (action.op === 'highlight') {
           const at = num(action, 'at');
           if (at === null) return;
           setHighlight(at);
-          sayNumber(at);
+          // A clock timeline's places are minutes after an hour (a start at :20 is "20", which
+          // can be the minutes asked): the hint names the dot instead.
+          if (c.clockHour !== undefined) {
+            const dot = hopperLabel(c, at);
+            if ('key' in dot) await cue([{ id: dot.key }]);
+          } else {
+            await cue([{ number: at }]);
+          }
           await pause(reduced ? 0 : 1000);
         } else if (action.op === 'label-landing') {
           const value = askedValue(hopsRef.current);
           await typeValue(value);
-          if (alive.current) sayNumber(value);
+          if (alive.current) await cue([{ number: value }]);
         } else if (action.op === 'answer') {
           const v = num(action, 'value');
           if (v !== null) await typeValue(v);
@@ -1332,7 +1363,20 @@ export function NumberLineJumpWidget({
       viewMin = Math.max(c.min, lo - pad);
       viewMax = Math.min(c.max, hi + pad);
     }
-    const scale = numberLineViewScale({ min: viewMin, max: viewMax, width: roadW, headroom });
+    // K02 slice 6b: a timeline in minutes after `clockHour`:00 labels its hours in clock time.
+    const clockHour = c.path === 'timeline' && c.unit === 'min' ? c.clockHour : undefined;
+    const format =
+      clockHour === undefined
+        ? undefined
+        : (v: number) =>
+            clockText(((((clockHour - 1 + Math.round(v / 60)) % 12) + 12) % 12) + 1, 0);
+    const scale = numberLineViewScale({
+      min: viewMin,
+      max: viewMax,
+      width: roadW,
+      headroom,
+      ...(format ? { format } : {}),
+    });
     const unit = c.unit === 'min' ? ' min' : '';
     const hopText = (j: { from: number; to: number }) => `${signed(j.to - j.from)}${unit}`;
     // The open line gives each hop the width of its label (see `openLineWarp`); a line with ticks
@@ -1355,6 +1399,14 @@ export function NumberLineJumpWidget({
       highlight === c.start
         ? [{ at: u(c.start), arrow: true }]
         : [{ at: u(c.start) }, ...(highlight !== null ? [{ at: u(highlight), arrow: true }] : [])];
+    // A clock timeline's end time is told in the prompt: its dot marks it on the line, unlabelled.
+    if (
+      clockHour !== undefined &&
+      c.target !== undefined &&
+      !marks.some((k) => k.at === c.target)
+    ) {
+      marks.push({ at: c.target });
+    }
     path = (
       <div
         className="ni-nlj__line"
@@ -1370,6 +1422,7 @@ export function NumberLineJumpWidget({
           max={viewMax}
           ticksEvery={open ? null : c.ticksEvery}
           labelsEvery={open ? null : c.labelsEvery}
+          {...(format ? { format, majorEvery: 60 } : {})}
           marks={marks}
           jumps={jumps.map((j) => ({ from: u(j.from), to: u(j.to) }))}
           width={roadW}

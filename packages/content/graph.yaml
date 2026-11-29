@@ -31,6 +31,8 @@ coverageGrades: [K, 1]
 # Slice 5c authored FRA.05, FRA.17, FRA.15 and FRA.14 (equivalence, benchmarks, equal areas): every
 # FRA row of 03 §3.11 is now authored. Slice 6a authored MEA.05, MEA.06, MEA.11–MEA.14 and MEA.20
 # (area and perimeter); MEA.21, GEO.13 and GEO.14 stay planned for a ruler-and-shapes slice.
+# Slice 6b authored TIM.03, TIM.06, TIM.07 and MON.07 (time to the minute, elapsed time, change);
+# DAT.06, DAT.07 and MEA.17–MEA.19 stay planned for the next slice, DAT.08 until MEA.21.
 plannedIds:
   [
     ALG.08,
@@ -45,7 +47,6 @@ plannedIds:
     MEA.18,
     MEA.19,
     MEA.21,
-    MON.07,
     MUL.19,
     MUL.20,
     PUZ.05,
@@ -54,9 +55,6 @@ plannedIds:
     PV.21,
     PV.22,
     PV.23,
-    TIM.03,
-    TIM.06,
-    TIM.07,
   ]
 # pendingGameSkills: catalog skills (03 §3) that game data unlock rules name before the curriculum
 # authors them (03 §9.2), each with the exact places allowed to name it (building:<id>,

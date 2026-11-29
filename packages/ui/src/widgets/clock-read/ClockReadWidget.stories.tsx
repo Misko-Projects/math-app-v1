@@ -514,3 +514,101 @@ export const PickSizesK: Story = {
     await expectControls(root, 'k');
   },
 };
+
+// ---------- K02 slice 6b (#17): the minute lens (TIM.03) ----------
+
+/** TIM.03.t3-style: 9:52 with the lens, four times to the minute (hour pair × the minute's mirror). */
+const lensPick: ConfigFor<'clock-read'> = {
+  format: 'clock-read',
+  time: { h: 9, m: 52 },
+  numerals: true,
+  input: 'pick',
+  lens: true,
+  options: [
+    { id: 'time-9-52', label: '9:52' },
+    { id: 'time-10-53', label: '10:53' },
+    { id: 'time-9-53', label: '9:53' },
+    { id: 'time-10-52', label: '10:52' },
+  ],
+};
+
+/** TIM.03.t2-style: 4:35, the hand on a long tick, typed on the pad. */
+const lensPad: ConfigFor<'clock-read'> = {
+  format: 'clock-read',
+  time: { h: 4, m: 35 },
+  numerals: true,
+  input: 'digital-pad',
+  lens: true,
+};
+
+/**
+ * The lens is the face's own drawing magnified about the stretch the long hand is in: the two
+ * long ticks that bound it and the four minute ticks between, the hand at the same angle as on
+ * the face, nothing numbered; a ring on the face's rim marks where it looks; it is named, not
+ * read out, and its ticks are at least 22 px apart.
+ */
+async function expectLens(root: HTMLElement, m: number) {
+  const lens = root.querySelector('.ni-clock-lens') as SVGSVGElement;
+  await expect(lens).not.toBeNull();
+  await expect(lens.getAttribute('role')).toBe('img');
+  await expect(lens.getAttribute('aria-label')).toBe('The rim by the long hand, made bigger');
+  await expect(Number(lens.dataset.lensFrom)).toBe(m - (m % 5));
+  await expect(lens.querySelectorAll('[data-tick="five"]')).toHaveLength(2);
+  await expect(lens.querySelectorAll('[data-tick="one"]')).toHaveLength(4);
+  await expect(lens.querySelector('text')).toBeNull();
+  await expect(Number(lens.dataset.tickPx)).toBeGreaterThanOrEqual(22);
+  const lensHand = lens.querySelector('[data-lens-hand="minute"]') as SVGPathElement;
+  await expect(lensHand.getAttribute('transform')).toBe(
+    `rotate(${hand(root, 'minute').dataset.angle?.replace(/\.?0+$/, '')})`,
+  );
+  await expect(root.querySelectorAll('[data-lens-ring="true"]')).toHaveLength(1);
+  await expect(root.querySelector('.ni-cread__leader path')).not.toBeNull();
+}
+
+export const LensPick: Story = {
+  args: { config: lensPick },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectGeared(root, 9, 52);
+    await expectLens(root, 52);
+    // Review R1: a screen reader hears where the hands point (as a child sees them), not the time.
+    const face = root.querySelector('.ni-clock') as SVGSVGElement;
+    await expect(face.getAttribute('aria-label')).toBe(
+      'The long hand points 2 little marks past the 10. The short hand is between the 9 and the 10.',
+    );
+    await expect(face.getAttribute('aria-label') ?? '').not.toMatch(/\d:\d\d/);
+    await userEvent.click(within(root).getByRole('button', { name: '9:52' }));
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'choice', id: 'time-9-52' });
+  },
+};
+
+export const LensOnAFive: Story = {
+  args: { config: lensPad },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectGeared(root, 4, 35);
+    await expectLens(root, 35);
+    await expect(root.querySelector('.ni-clock')?.getAttribute('aria-label')).toBe(
+      'The long hand points at the 7. The short hand is between the 4 and the 5.',
+    );
+  },
+};
+
+export const LensPickLandscapeMin: Story = {
+  args: { config: lensPick },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectFitsArea(canvasElement, root);
+  },
+};
+
+export const LensPadTablet: Story = {
+  args: { config: lensPad },
+  render: inArea('tablet'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectFitsArea(canvasElement, root);
+  },
+};
