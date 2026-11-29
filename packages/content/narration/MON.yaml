@@ -42,3 +42,17 @@ sk.MON.03.intro:
 tp.MON.03.t3.prompt:
   text: "An apple costs {a} cents. A kite costs {b} cents. How many cents is that in all?"
   level: "2"
+
+# K02 slice 6b (#17): MON.07, make change by counting up.
+sk.MON.07.intro:
+  text: "When you pay too much, you get change back. Count up from the price to find it!"
+  level: "3"
+tp.MON.07.t1.prompt:
+  text: "It costs {price|cents}. A shopper pays one dollar. Count up with coins to give the change."
+  level: "3"
+tp.MON.07.t2.prompt:
+  text: "It costs {price|cents}. Look at what the shopper paid. Give the change."
+  level: "3"
+tp.MON.07.t3.prompt:
+  text: "It costs {price|cents} and a shopper pays one dollar. Hop up from the price to one dollar. How many cents is the change?"
+  level: "3"

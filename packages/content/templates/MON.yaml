@@ -447,3 +447,55 @@ templates:
     difficulty: { base: -3.0 }
     narration:
       { prompt: p.story.listen, hints: [h.story.which-part, h.bar.find-missing, h.story.check] }
+
+  # ---------- K02 slice 6b (#17): MON.07, make change by counting up ----------
+  # t1 counts up from the price to a dollar with the coins (the count-up line shows each coin's
+  # hop); t2 pays 50¢ or a dollar with no line (the paid tag says which); t3 hops up the open line
+  # from the price to a dollar and types the change.
+  # Any coins that make the change are right; every coin is in the purse, as many as needed.
+  - id: MON.07.t1
+    skillId: MON.07
+    format: make-change
+    tier: concrete
+    representation: coins
+    generator: money.coins
+    params:
+      mode: change
+      paid: 100
+      price: { int: [5, 95], step: 5 }
+      line: true
+    difficulty: { base: -0.54 }
+    narration:
+      prompt: tp.MON.07.t1.prompt
+      hints: [h.change.count-up, h.change.small-first, h.change.stop-at-paid]
+
+  - id: MON.07.t2
+    skillId: MON.07
+    format: make-change
+    tier: concrete
+    representation: coins
+    generator: money.coins
+    params:
+      mode: change
+      paid: { choice: [50, 100] }
+      price: { int: [1, 99] }
+      line: false
+    difficulty: { base: -0.56 }
+    narration:
+      prompt: tp.MON.07.t2.prompt
+      hints: [h.change.count-up, h.change.pennies-first, h.change.stop-at-paid]
+
+  - id: MON.07.t3
+    skillId: MON.07
+    format: number-line-jump
+    tier: pictorial
+    representation: open-number-line
+    generator: money.coins
+    params:
+      mode: change
+      paid: 100
+      price: { int: [1, 99] }
+    difficulty: { base: -1.8 }
+    narration:
+      prompt: tp.MON.07.t3.prompt
+      hints: [h.change.hop-up, h.change.small-first, h.change.add-hops]

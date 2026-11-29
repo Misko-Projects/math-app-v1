@@ -40,3 +40,16 @@ lessons:
       - { seed: 1111943364, target: typical, childSteps: 2 }
     scaffolded: { count: 2, hintStart: 2 }
     testOut: { items: 3, minCorrect: 3, templateIds: [TIM.11.t3] }
+
+  # K02 slice 6b (#17): TIM.03 has a pick (t3), which is not evidence (04 §7a): the test-out pool
+  # is the typed read with the lens (t2); the rest is what the auto lesson plays.
+  - skillId: TIM.03
+    mode: authored
+    templateId: TIM.03.t1
+    worked:
+      - { seed: 1303943362, target: easy }
+    faded:
+      - { seed: 1303943363, target: typical, childSteps: 1 }
+      - { seed: 1303943364, target: typical, childSteps: 2 }
+    scaffolded: { count: 2, hintStart: 2 }
+    testOut: { items: 3, minCorrect: 3, templateIds: [TIM.03.t2] }

@@ -3646,3 +3646,117 @@ h.compare.same-area:
 h.compare.same-around:
   text: "Both are the same distance around. Find the squares inside the one the question asks about."
   level: "3"
+
+# ---------- K02 slice 6b (#17): grade 3 time to the minute, elapsed time, change ----------
+# Hints hold no digits: a time's minutes, a duration and the change can be any number.
+h.time.fives-then-ones:
+  text: "Count the long hand by fives to the last big mark. Then count on by ones."
+  level: "3"
+h.time.lens-count-on:
+  text: "In the lens, start at the long mark. Count on one for each little mark to the long hand."
+  level: "3"
+h.elapsed.start-dot:
+  text: "Start on the first dot. That is when it starts."
+  level: "3"
+h.elapsed.count-fives:
+  text: "Each little jump between marks is five minutes. Count by fives."
+  level: "3"
+h.elapsed.add-jumps:
+  text: "Add up your jumps. That is how many minutes."
+  level: "3"
+h.elapsed.picture-clock:
+  text: "Think of a clock. Turn the long hand on from the start time to the end time."
+  level: "3"
+h.elapsed.long-hand-on:
+  text: "Turn the long hand on, the way the hands go."
+  level: "3"
+h.elapsed.count-fives-clock:
+  text: "Each big mark on the clock is five minutes more. Count by fives as you turn."
+  level: "3"
+h.elapsed.short-follows:
+  text: "The short hand moves too. Check that it shows the right hour."
+  level: "3"
+h.elapsed.count-on-minutes:
+  text: "Count on from the start time by fives until you get to the end time."
+  level: "3"
+h.elapsed.to-hour:
+  text: "First count the minutes up to the next hour."
+  level: "3"
+h.elapsed.then-on:
+  text: "Then count on from the hour to the end."
+  level: "3"
+h.elapsed.past-twelve:
+  text: "When the long hand passes the top, the hour goes up by one."
+  level: "3"
+h.elapsed.turn-back:
+  text: "Turn the long hand back, the other way, to go back in time."
+  level: "3"
+h.elapsed.back-past-twelve:
+  text: "When the long hand goes back past the top, the hour goes down by one."
+  level: "3"
+h.change.count-up:
+  text: "Start at the price. Count up to what the shopper paid."
+  level: "3"
+h.change.small-first:
+  text: "If the price does not end in zero, use small coins to get to the next ten first."
+  level: "3"
+h.change.pennies-first:
+  text: "If the price does not end in five or zero, use pennies to get to one that does."
+  level: "3"
+h.change.stop-at-paid:
+  text: "Stop when you get to what the shopper paid. The coins you gave are the change."
+  level: "3"
+h.change.hop-up:
+  text: "Start on the price. Hop up to what the shopper paid."
+  level: "3"
+h.change.add-hops:
+  text: "Add up your hops. That is the change."
+  level: "3"
+gen.time.elapsed.start:
+  text: "Start on the first dot."
+  level: "3"
+gen.time.elapsed.to-hour:
+  text: "Jump up to the hour."
+  level: "3"
+gen.time.elapsed.count-to-hour:
+  text: "First count up to the next hour, then on to the end."
+  level: "3"
+gen.time.elapsed.hop-on:
+  text: "Jump on."
+  level: "3"
+gen.time.elapsed.total:
+  text: "That is {minutes} minutes."
+  level: "3"
+gen.time.elapsed.long-hand-on:
+  text: "Turn the long hand on."
+  level: "3"
+gen.time.elapsed.long-hand-back:
+  text: "Turn the long hand back."
+  level: "3"
+gen.time.elapsed.ends:
+  text: "Check the short hand. It ends at {time|time}."
+  level: "3"
+gen.time.elapsed.starts:
+  text: "Check the short hand. It started at {time|time}."
+  level: "3"
+gen.money.change.start:
+  text: "Start at the price and count up."
+  level: "3"
+gen.money.change.next:
+  text: "Give the next coin and count up."
+  level: "3"
+gen.money.change.reach:
+  text: "Now we are at what the shopper paid."
+  level: "3"
+gen.money.change.total:
+  text: "The change is {cents|cents}."
+  level: "3"
+fb.make-change.retry:
+  text: "Let's count up from the price again, coin by coin."
+  level: "3"
+fb.mc.elapsed-hundred:
+  text: "An hour has sixty minutes, not one hundred. Count up to the hour, then on."
+  level: "3"
+fb.mc.change-is-price:
+  text: "That is the price. The change is what you count up from the price to what was paid."
+  level: "3"

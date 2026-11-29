@@ -1,5 +1,5 @@
 # K01 (#11): the K–1 TIM rows of 03 §3.15. K02 slice 4a (#17) adds the grade-2 rows TIM.02, TIM.05,
-# TIM.10 and TIM.11; TIM.03 and TIM.06–07 are grade 3 (graph.yaml plannedIds).
+# TIM.10 and TIM.11. K02 slice 6b adds the grade-3 rows TIM.03, TIM.06 and TIM.07.
 strand: TIM
 skills:
   - id: TIM.01
@@ -74,3 +74,33 @@ skills:
     prerequisites: [TIM.02]
     gateway: false
     representations: [clock, digital-clock]
+
+  # K02 slice 6b (#17): grade 3. TIM.06 and TIM.07 add `symbols` (the number-pad tier) to the row's
+  # representations; TIM.07's story is told on number-pad (story-problem has no time situation).
+  - id: TIM.03
+    name: Tell time to the minute
+    kind: procedure
+    grade: 3
+    standards: { ccss: [3.MD.A.1] }
+    prerequisites: [TIM.02]
+    encompasses: { TIM.02: 1.0 }
+    gateway: false
+    representations: [clock, digital-clock]
+
+  - id: TIM.06
+    name: Elapsed time within the hour on a time line
+    kind: procedure
+    grade: 3
+    standards: { ccss: [3.MD.A.1] }
+    prerequisites: [TIM.03, MDA.13]
+    gateway: false
+    representations: [clock, timeline, symbols]
+
+  - id: TIM.07
+    name: Elapsed time across the hour; find a start or end time
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.MD.A.1] }
+    prerequisites: [TIM.06]
+    gateway: false
+    representations: [clock, timeline, story]

@@ -636,10 +636,16 @@ function shownOptions(item: GeneratedItem): { options: string[]; key: string } |
 describe('PR #84 review: class sweep', () => {
   it('K01 part 7 option sets: every option of a set is the key of some item (findings 3, 4)', () => {
     // A seed sweep (TIM.09.t3, TIM.11.t2 and FRA.01.t3 enumerate their whole domains above; 400
-    // seeds cannot show each of TIM.11.t2's 120 keys).
+    // seeds cannot show each of TIM.11.t2's 120 keys; TIM.03.t3's 576 keys are enumerated by
+    // src/generators/time/elapsed.test.ts, "time.clock minute pick and lens").
     let checked = 0;
     for (const { t, items: sample } of catalog) {
-      if (!PART7.test(t.id) || t.id === 'TIM.11.t2' || !sample.some((i) => shownOptions(i))) {
+      if (
+        !PART7.test(t.id) ||
+        t.id === 'TIM.11.t2' ||
+        t.id === 'TIM.03.t3' ||
+        !sample.some((i) => shownOptions(i))
+      ) {
         continue;
       }
       const keys = new Map<string, Set<string>>();

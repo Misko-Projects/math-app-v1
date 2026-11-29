@@ -427,3 +427,242 @@ templates:
     narration:
       prompt: tp.TIM.11.t3.prompt
       hints: [h.time.digital-parts, h.time.just-after, h.time.count-fives]
+
+  # ---------- K02 slice 6b (#17): grade 3 ----------
+  # TIM.03: set a digital time to the minute (t1, the long hand steps one minute; no readout of the
+  # child's own setting), type the time a clock shows to the minute (t2), pick it from four (t3).
+  # Read items carry the minute lens: the five-minute stretch of the rim the long hand is in,
+  # magnified, so single minutes are counted at a countable size (the face's ticks are 13 px apart).
+  - id: TIM.03.t1
+    skillId: TIM.03
+    format: clock-set
+    tier: concrete
+    representation: digital-clock
+    generator: time.clock
+    params:
+      mode: set
+      h: { int: [1, 12] }
+      m: { int: [1, 59] }
+      prompt: digital
+      showDigital: false
+      precision: 1
+    difficulty: { base: -1.74 }
+    narration:
+      prompt: p.time.match-digital
+      hints: [h.time.digital-parts, h.time.fives-then-ones, h.time.turn-hands]
+
+  - id: TIM.03.t2
+    skillId: TIM.03
+    format: clock-read
+    tier: pictorial
+    representation: clock
+    generator: time.clock
+    params:
+      mode: read
+      h: { int: [1, 12] }
+      m: { int: [0, 59] }
+      numerals: true
+      lens: true
+    difficulty: { base: -1.2 }
+    narration:
+      prompt: tp.TIM.03.t2.prompt
+      hints: [h.time.fives-then-ones, h.time.lens-count-on, h.time.short-hand]
+
+  - id: TIM.03.t3
+    skillId: TIM.03
+    format: clock-read
+    tier: pictorial
+    representation: clock
+    generator: time.clock
+    params:
+      mode: minute
+      input: pick
+      ask: time
+      h: { int: [1, 12] }
+      m:
+        {
+          choice:
+            [
+              1,
+              2,
+              3,
+              4,
+              6,
+              7,
+              8,
+              9,
+              11,
+              12,
+              13,
+              14,
+              16,
+              17,
+              18,
+              19,
+              21,
+              22,
+              23,
+              24,
+              26,
+              27,
+              28,
+              29,
+              31,
+              32,
+              33,
+              34,
+              36,
+              37,
+              38,
+              39,
+              41,
+              42,
+              43,
+              44,
+              46,
+              47,
+              48,
+              49,
+              51,
+              52,
+              53,
+              54,
+              56,
+              57,
+              58,
+              59,
+            ],
+        }
+      numerals: true
+      lens: true
+    difficulty: { base: -0.9 }
+    narration:
+      prompt: tp.TIM.03.t3.prompt
+      hints: [h.time.lens-count-on, h.time.just-after]
+    distractors:
+      - { rule: MC.hour-hand-next }
+
+  # TIM.06: elapsed time within the hour, in five-minute steps. t1 turns the hands on from a start
+  # time; t2 hops from the start dot to the end dot on a one-hour timeline (only the hours are
+  # labelled, in clock time) and types the total; t3 types the minutes between two times.
+  - id: TIM.06.t1
+    skillId: TIM.06
+    format: clock-set
+    tier: concrete
+    representation: clock
+    generator: time.elapsed
+    params:
+      span: within
+      unknown: end
+      h: { int: [1, 12] }
+      m: { int: [0, 50], step: 5 }
+      minutes: { int: [5, 55], step: 5 }
+    difficulty: { base: -1.97 }
+    narration:
+      prompt: tp.TIM.06.t1.prompt
+      hints: [h.elapsed.long-hand-on, h.elapsed.count-fives-clock, h.elapsed.short-follows]
+
+  - id: TIM.06.t2
+    skillId: TIM.06
+    format: number-line-jump
+    tier: pictorial
+    representation: timeline
+    generator: time.elapsed
+    params:
+      span: within
+      unknown: duration
+      h: { int: [1, 12] }
+      m: { int: [0, 50], step: 5 }
+      minutes: { int: [10, 55], step: 5 }
+    difficulty: { base: -1.13 }
+    narration:
+      prompt: tp.TIM.06.t2.prompt
+      hints: [h.elapsed.start-dot, h.elapsed.count-fives, h.elapsed.add-jumps]
+
+  - id: TIM.06.t3
+    skillId: TIM.06
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: time.elapsed
+    params:
+      span: within
+      unknown: duration
+      h: { int: [1, 12] }
+      m: { int: [0, 50], step: 5 }
+      minutes: { int: [5, 55], step: 5 }
+    difficulty: { base: -0.5 }
+    narration:
+      prompt: tp.TIM.06.t3.prompt
+      hints: [h.elapsed.count-on-minutes, h.elapsed.picture-clock]
+
+  # TIM.07: across the hour. t1 finds the end on the clock; t2 finds the start by turning the hands
+  # back; t3 hops on a two-hour timeline (to the o'clock, then on); t4 is a story told on the pad.
+  # Durations are 10 to 90 minutes and always pass an o'clock; on the one-hour timeline (t3) at most 50.
+  - id: TIM.07.t1
+    skillId: TIM.07
+    format: clock-set
+    tier: concrete
+    representation: clock
+    generator: time.elapsed
+    params:
+      span: across
+      unknown: end
+      h: { int: [1, 12] }
+      m: { int: [5, 55], step: 5 }
+      minutes: { int: [10, 90], step: 5 }
+    difficulty: { base: -2.97 }
+    narration:
+      prompt: tp.TIM.07.t1.prompt
+      hints: [h.elapsed.long-hand-on, h.elapsed.past-twelve, h.elapsed.short-follows]
+
+  - id: TIM.07.t2
+    skillId: TIM.07
+    format: clock-set
+    tier: concrete
+    representation: clock
+    generator: time.elapsed
+    params:
+      span: across
+      unknown: start
+      h: { int: [1, 12] }
+      m: { int: [5, 55], step: 5 }
+      minutes: { int: [10, 90], step: 5 }
+    difficulty: { base: -3.63 }
+    narration:
+      prompt: tp.TIM.07.t2.prompt
+      hints: [h.elapsed.turn-back, h.elapsed.back-past-twelve, h.elapsed.short-follows]
+
+  - id: TIM.07.t3
+    skillId: TIM.07
+    format: number-line-jump
+    tier: pictorial
+    representation: timeline
+    generator: time.elapsed
+    params:
+      span: across
+      unknown: duration
+      h: { int: [1, 12] }
+      m: { int: [5, 55], step: 5 }
+      minutes: { int: [10, 50], step: 5 }
+    difficulty: { base: -2.2 }
+    narration:
+      prompt: tp.TIM.07.t3.prompt
+      hints: [h.elapsed.to-hour, h.elapsed.then-on, h.elapsed.add-jumps]
+
+  - id: TIM.07.t4
+    skillId: TIM.07
+    format: number-pad
+    tier: abstract
+    representation: story
+    generator: time.elapsed
+    params:
+      span: across
+      unknown: duration
+      h: { int: [1, 12] }
+      m: { int: [5, 55], step: 5 }
+      minutes: { int: [10, 90], step: 5 }
+    difficulty: { base: -1.7 }
+    narration:
+      prompt: tp.TIM.07.t4.prompt
+      hints: [h.elapsed.to-hour, h.elapsed.then-on]

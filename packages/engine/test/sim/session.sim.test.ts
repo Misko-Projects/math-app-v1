@@ -192,6 +192,8 @@ const SLICE_5B = ['FRA.04', 'FRA.10', 'FRA.11', 'FRA.12'] as const;
 const SLICE_5C = ['FRA.05', 'FRA.17', 'FRA.15', 'FRA.14'] as const;
 /** Slice 6a (#17): area and perimeter, grade 3. */
 const SLICE_6A = ['MEA.05', 'MEA.12', 'MEA.13', 'MEA.20', 'MEA.06', 'MEA.11', 'MEA.14'] as const;
+/** Slice 6b (#17): time to the minute, elapsed time and making change, grade 3. */
+const SLICE_6B = ['TIM.03', 'TIM.06', 'TIM.07', 'MON.07'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -732,6 +734,7 @@ describe('session simulation (04 §8)', () => {
       slice('slice 5b', SLICE_5B);
       slice('slice 5c', SLICE_5C);
       slice('slice 6a', SLICE_6A);
+      slice('slice 6b', SLICE_6B);
     },
     SIM_TIMEOUT,
   );
