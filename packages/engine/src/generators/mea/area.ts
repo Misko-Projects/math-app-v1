@@ -249,9 +249,7 @@ export const meaArea: GeneratorDef = {
     const rows = shapeRowCounts(s);
     if (w.format === 'area-tiles' && w.mode === 'tile') {
       return [
-        ...rows.map((n, r) =>
-          say('gen.mea.area.fill-row', { n }, { op: 'fill-row', args: { r } }),
-        ),
+        ...rows.map((n, r) => say('gen.mea.area.fill-row', { n }, { op: 'fill-row', args: { r } })),
         say(
           'gen.mea.area.count-rows',
           { counts: rows.join(' + '), result },

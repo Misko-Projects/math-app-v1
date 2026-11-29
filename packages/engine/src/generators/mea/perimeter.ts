@@ -80,8 +80,7 @@ function derived(p: ParamValues): Derived {
   const h = asNum(p.h);
   const sides = perimeterSides(p);
   const perimeter = sum(sides);
-  const area =
-    shape === 'rect' ? w * h : shape === 'L' ? w * h - asNum(p.nw) * asNum(p.nh) : 0;
+  const area = shape === 'rect' ? w * h : shape === 'L' ? w * h - asNum(p.nw) * asNum(p.nh) : 0;
   if (mode === 'missing-side') {
     const side = shape === 'poly' ? (sides[asNum(p.missing)] ?? 0) : h;
     return { result: side, ask: 'side', area, perimeter, h2: 0 };
@@ -362,8 +361,7 @@ export const meaPerimeter: GeneratorDef = {
         ),
       ];
     }
-    const sides =
-      mode === 'compare' ? [asNum(p.w2), d.h2, asNum(p.w2), d.h2] : perimeterSides(p);
+    const sides = mode === 'compare' ? [asNum(p.w2), d.h2, asNum(p.w2), d.h2] : perimeterSides(p);
     const add = say(
       'gen.mea.perimeter.add-sides',
       { sum: sides.join(' + '), result: d.result },

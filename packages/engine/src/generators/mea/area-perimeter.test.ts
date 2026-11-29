@@ -55,9 +55,10 @@ function checkItem(t: ItemTemplate, p: ParamValues): GeneratedItem {
   const model = formatModel(item.widget.format);
   if (model) {
     expect(model.configSchema.safeParse(item.widget).success, JSON.stringify(p)).toBe(true);
-    expect(model.answerIssues?.(item.widget as never, item.answer) ?? [], JSON.stringify(p)).toEqual(
-      [],
-    );
+    expect(
+      model.answerIssues?.(item.widget as never, item.answer) ?? [],
+      JSON.stringify(p),
+    ).toEqual([]);
   }
   expect(checkResponse(item, itemExampleCorrect(item, t)).correct, JSON.stringify(p)).toBe(true);
   const steps = itemSolution(item, t);
@@ -108,7 +109,11 @@ describe('mea.area over the whole range', () => {
               expect(area.accepts?.(p, at), JSON.stringify(p)).toBe(true);
               const item = checkItem(at, p);
               const s = areaShape(p);
-              expect(shapeArea(s)).toBe(areaMask(s).split('').filter((x) => x === '1').length);
+              expect(shapeArea(s)).toBe(
+                areaMask(s)
+                  .split('')
+                  .filter((x) => x === '1').length,
+              );
               if (item.answer.kind === 'number') expect(item.answer.value).toBe(w * h - nw * nh);
             }
           }
@@ -152,7 +157,14 @@ describe('mea.area over the whole range', () => {
 
   it('area-tiles carries the unit asked (sq-ft garden, sq-m floor)', () => {
     for (const unit of ['sq-ft', 'sq-m'] as const) {
-      const item = checkItem(at, { w: 6, h: 4, shape: 'rect', mode: 'multiply', grid: false, unit });
+      const item = checkItem(at, {
+        w: 6,
+        h: 4,
+        shape: 'rect',
+        mode: 'multiply',
+        grid: false,
+        unit,
+      });
       expect(item.widget.format === 'area-tiles' && item.widget.unit).toBe(unit);
     }
   });
@@ -221,11 +233,14 @@ describe('mea.perimeter over the whole range', () => {
   });
 
   it('a rectangle or an L never asks a missing side on the fence (the drawn sides give it)', () => {
-    expect(perim.accepts?.({ shape: 'rect', w: 4, h: 3, mode: 'missing-side', missing: 1 }, pw)).toBe(
-      false,
-    );
     expect(
-      perim.accepts?.({ shape: 'L', w: 6, h: 4, nw: 2, nh: 2, mode: 'missing-side', missing: 1 }, pw),
+      perim.accepts?.({ shape: 'rect', w: 4, h: 3, mode: 'missing-side', missing: 1 }, pw),
+    ).toBe(false);
+    expect(
+      perim.accepts?.(
+        { shape: 'L', w: 6, h: 4, nw: 2, nh: 2, mode: 'missing-side', missing: 1 },
+        pw,
+      ),
     ).toBe(false);
   });
 
@@ -260,17 +275,21 @@ describe('mea.perimeter over the whole range', () => {
     // Areas with another rectangle that fits the 12 × 5 grid: 4, 6, 8, 9, 10, 12 (a prime area has
     // only 1 × p; 16 needs 1 × 16). Perimeters 8 to 22 (a half-perimeter 4 to 11).
     const areas = new Set(
-      accepted.filter((a) => a.startsWith('area:')).map((a) => {
-        const [w, h] = a.slice(5).split('x').map(Number) as [number, number];
-        return w * h;
-      }),
+      accepted
+        .filter((a) => a.startsWith('area:'))
+        .map((a) => {
+          const [w, h] = a.slice(5).split('x').map(Number) as [number, number];
+          return w * h;
+        }),
     );
     expect([...areas].sort((a, b) => a - b)).toEqual([4, 6, 8, 9, 10, 12]);
     const perims = new Set(
-      accepted.filter((a) => a.startsWith('perimeter:')).map((a) => {
-        const [w, h] = a.slice(10).split('x').map(Number) as [number, number];
-        return 2 * (w + h);
-      }),
+      accepted
+        .filter((a) => a.startsWith('perimeter:'))
+        .map((a) => {
+          const [w, h] = a.slice(10).split('x').map(Number) as [number, number];
+          return 2 * (w + h);
+        }),
     );
     expect([...perims].sort((a, b) => a - b)).toEqual([8, 10, 12, 14, 16, 18, 20, 22]);
   });
@@ -324,9 +343,9 @@ describe('MC.area-perimeter-swap', () => {
     expect(areaPerimeterSwap.predict?.(generateItemFromParams(apad, { w: 4, h: 4 }))).toBeNull();
     expect(areaPerimeterSwap.predict?.(generateItemFromParams(apad, { w: 3, h: 6 }))).toBeNull();
     const L = generateItemFromParams(at, { w: 5, h: 4, nw: 2, nh: 2, shape: 'L', mode: 'count' });
-    expect(areaPerimeterSwap.match(L, { kind: 'number', value: shapePerimeter(areaShape(L.params)) })).toBe(
-      true,
-    );
+    expect(
+      areaPerimeterSwap.match(L, { kind: 'number', value: shapePerimeter(areaShape(L.params)) }),
+    ).toBe(true);
   });
 
   it('a perimeter item: the same shape’s area; never on a poly, a missing side or a design', () => {
@@ -335,17 +354,37 @@ describe('MC.area-perimeter-swap', () => {
     expect(areaPerimeterSwap.match(r, { kind: 'number', value: 16 })).toBe(false);
     const sq = generateItemFromParams(ppad, { shape: 'rect', w: 4, h: 4, mode: 'total' });
     expect(areaPerimeterSwap.predict?.(sq)).toBeNull();
-    const poly = generateItemFromParams(pw, { shape: 'poly', n: 3, s1: 4, s2: 5, s3: 6, mode: 'total' });
+    const poly = generateItemFromParams(pw, {
+      shape: 'poly',
+      n: 3,
+      s1: 4,
+      s2: 5,
+      s3: 6,
+      mode: 'total',
+    });
     expect(areaPerimeterSwap.predict?.(poly)).toBeNull();
     const mis = generateItemFromParams(ppad, { shape: 'rect', w: 4, h: 3, mode: 'missing-side' });
     expect(areaPerimeterSwap.predict?.(mis)).toBeNull();
-    const des = generateItemFromParams(pw, { shape: 'rect', w: 3, h: 4, mode: 'design', keep: 'area' });
+    const des = generateItemFromParams(pw, {
+      shape: 'rect',
+      w: 3,
+      h: 4,
+      mode: 'design',
+      keep: 'area',
+    });
     expect(areaPerimeterSwap.predict?.(des)).toBeNull();
   });
 
   it('compare: the other measure of the asked rectangle, not of the first one', () => {
     // 3 × 4 and 2 × 6 both have 12 squares inside; the 2 × 6 is 16 around.
-    const a = generateItemFromParams(ppad, { shape: 'rect', w: 3, h: 4, w2: 2, mode: 'compare', keep: 'area' });
+    const a = generateItemFromParams(ppad, {
+      shape: 'rect',
+      w: 3,
+      h: 4,
+      w2: 2,
+      mode: 'compare',
+      keep: 'area',
+    });
     expect(a.answer).toEqual({ kind: 'number', value: 16 });
     expect(areaPerimeterSwap.match(a, { kind: 'number', value: 12 })).toBe(true);
     expect(areaPerimeterSwap.match(a, { kind: 'number', value: 14 })).toBe(false);

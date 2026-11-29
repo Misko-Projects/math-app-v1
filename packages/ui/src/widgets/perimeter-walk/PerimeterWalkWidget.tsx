@@ -682,6 +682,8 @@ export function PerimeterWalkWidget({
               className="ni-pwalk__walker"
               style={{ left: walkerAt[0], top: walkerAt[1] }}
               aria-hidden="true"
+              // Decoration: the crab is never a thing to count (the fit check skips it).
+              data-decor="true"
             >
               <Pebbling species="crab" palette="sunshine" number={null} size={54} />
             </span>

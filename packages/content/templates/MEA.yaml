@@ -997,6 +997,8 @@ templates:
     representation: area-grid
     generator: mea.perimeter
     params: { mode: design, keep: area, shape: rect, w: { int: [1, 8] }, h: { int: [1, 5] } }
+    # A 4 × 3 reference beside the 12 × 3 grid of area 12 is 19 px too tall at 960 × 600 (fit).
+    constraints: ["min(w, h) <= 2 || w * h <= 10"]
     difficulty: { base: 0 }
     narration:
       prompt: tp.MEA.14.t1.prompt
