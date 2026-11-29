@@ -1401,6 +1401,25 @@ ui.widget.chart.take-back:
 ui.widget.chart.half-picture:
   text: "Half a picture"
   level: K
+# K02 slice 6c (#17): a scaled graph's key and rows, said as pictures or lines, never the value.
+ui.widget.chart.key-bar:
+  text: "The lines go up by {n}"
+  level: "3"
+ui.widget.chart.pictures:
+  text: "{n} pictures"
+  level: "3"
+ui.widget.chart.pictures-one:
+  text: "1 picture"
+  level: "3"
+ui.widget.chart.pictures-half:
+  text: "{n} and a half pictures"
+  level: "3"
+ui.widget.chart.lines:
+  text: "Up {n} lines"
+  level: "3"
+ui.widget.chart.lines-one:
+  text: "Up 1 line"
+  level: "3"
 ui.widget.chart.mark.tally:
   text: "Tally mark"
   level: K

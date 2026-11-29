@@ -6,7 +6,7 @@ import {
   GRAPH_ANSWER_MAX,
   symbolParts,
 } from '@number-island/engine';
-import type { WidgetAction } from '@number-island/shared';
+import type { NarrationKey, WidgetAction } from '@number-island/shared';
 import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import {
@@ -25,6 +25,8 @@ import {
   PickCard,
   padValue,
   type SlotGeometry,
+  scaledCount,
+  scaleKey,
   Stepper,
   useAlive,
   useDemoPause,
@@ -271,8 +273,16 @@ export function BarGraphReadWidget({
     invitedCat !== null ? `cat-${invitedCat}` : invitedAnswer ? 'answer' : '',
   );
 
+  // A scaled graph (K02 s6c) names each row or bar with the pictures or lines it shows, and the
+  // graph with its key; the value stays the child's to work out.
+  const key = scaleKey(chart);
+  const graphName = key
+    ? `${t('ui.widget.chart.graph')}. ${t(key.key as NarrationKey, key.vars)}`
+    : t('ui.widget.chart.graph');
   const renderLabel = (slot: SlotGeometry, content: ReactNode) => {
-    const name = slot.label ? t(slot.label) : String(slot.at ?? slot.id);
+    const plain = slot.label ? t(slot.label) : String(slot.at ?? slot.id);
+    const count = scaledCount(chart, chart.categories.find((c) => c.id === slot.id)?.value ?? 0);
+    const name = count ? `${plain}: ${t(count.key as NarrationKey, count.vars)}` : plain;
     const invited = invitedCat === slot.id;
     return (
       // biome-ignore lint/a11y/noStaticElementInteractions: the keys bubble up from the card button inside; the span itself takes no focus
@@ -358,7 +368,7 @@ export function BarGraphReadWidget({
                 maxHeight={Math.max(160, area.height - 2 * boardPad - 6)}
                 // A choice card needs room for its 6 px ledge; a name button is target-sized.
                 target={choice ? target + 8 : target}
-                label={t('ui.widget.chart.graph')}
+                label={graphName}
                 widgetLabels
                 renderLabel={renderLabel}
                 pointed={pointed}
