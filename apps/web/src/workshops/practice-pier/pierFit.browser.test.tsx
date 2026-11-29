@@ -3221,3 +3221,21 @@ describe.each(FIT_VIEWPORTS)('grade 3 time and money (#17 slice 6b) at %s', (vie
     await shot(id, 'turned-back');
   });
 });
+
+describe('grade 3 time and money (#17 slice 6b): a wrong answer with its line', () => {
+  it('TIM.07.t4: 3:50 to 4:10 answered 60 (MC.elapsed-hundred) fits with its line', async () => {
+    await page.viewport(960, 600);
+    const id = 'TIM.07.t4';
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    const item = engine.generateItemFromParams(template, {
+      span: 'across',
+      unknown: 'duration',
+      h: 3,
+      m: 50,
+      minutes: 20,
+    });
+    show(item, ageModeOf(template), { line: { say: 'fb.mc.elapsed-hundred' } });
+    expect(await measure(id)).toEqual([]);
+    if (SHOTS.includes(id)) await page.screenshot({ path: `__fit__/${id}-wrong-960x600.png` });
+  });
+});

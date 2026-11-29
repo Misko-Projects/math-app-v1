@@ -298,6 +298,13 @@ describe('money.coins change (MON.07)', () => {
   it('the change params draw nothing by default, so shipped money items keep their seeds (review R1)', () => {
     const params = registry.get('money.coins')?.params ?? {};
     for (const k of ['price', 'paid', 'line']) expect(params[k]?.default.kind, k).toBe('const');
+    // Review R2: the default price makes a true item with either amount paid.
+    const price = params.price?.default;
+    for (const paid of CHANGE_PAID) {
+      expect(price?.kind === 'const' && changeOk(Number(price.value), paid), `paid ${paid}`).toBe(
+        true,
+      );
+    }
   });
 
   const mc = tpl('money.coins', 'make-change', { mode: 'change' });

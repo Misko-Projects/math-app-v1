@@ -1402,12 +1402,16 @@ export const ClockTimelineDemoSaysNoMinutes: Story = {
     clearSpies(audio);
     await findWidget(canvasElement, ROOT);
     await clockDemo.play({ op: 'highlight', args: { at: 20 } });
-    await expect(audio.say).toHaveBeenCalledWith('ui.nlj.on-first-dot', undefined);
+    // Review R2: queued behind the worked line (sayPhrases), never `say`, which interrupts it.
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ id: 'ui.nlj.on-first-dot' }]);
     await clockDemo.play({ op: 'hop', args: { by: 10 } });
     await clockDemo.play({ op: 'hop', args: { by: 10 } });
-    await expect(audio.say).toHaveBeenCalledWith('ui.nlj.hop', { n: 10 });
+    // Each worked hop says its size, queued; never a place (20, 30, 40) and never `say`.
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 10 }]);
     await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 20 }]);
+    await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 30 }]);
     await expect(audio.sayPhrases).not.toHaveBeenCalledWith([{ number: 40 }]);
+    await expect(audio.say).not.toHaveBeenCalled();
   },
 };
 

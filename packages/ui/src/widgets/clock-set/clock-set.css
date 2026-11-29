@@ -84,6 +84,7 @@
 }
 /* A hand button: the hand's own shape (long thin or short thick) and its name. */
 .ni-cset__handbtn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -92,15 +93,28 @@
   min-height: var(--target-min);
   margin-bottom: 6px;
   padding: 6px 18px 6px 10px;
-  border: 3px solid var(--color-ink);
+  /* The felt choice tile (kit .ni-pick): a sea-dark felt edge, the grain soft-lit over the
+     tile's colour and a stitch inside; no ink border on furniture. */
+  border: 3px solid var(--color-sea-dark);
   border-radius: var(--radius-pebble);
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--handbtn-bg, var(--color-cloud));
+  background-blend-mode: soft-light;
   color: var(--color-ink);
-  box-shadow: var(--shadow-ledge), var(--shadow-highlight);
+  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+.ni-cset__handbtn::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: var(--stitch-width) dashed rgb(63 94 138 / 0.55);
+  border-radius: calc(var(--radius-pebble) - 6px);
+  pointer-events: none;
 }
 .ni-cset__handbtn.ni-invite {
   outline-offset: 4px;
@@ -110,13 +124,14 @@
   outline: 4px solid var(--color-sea-deep);
   outline-offset: 4px;
 }
-/* Chosen: a thick inset ink ring and a sunny face (not colour alone: the ring and the glow on
-   the clock's hand). */
+/* Chosen: the app's picked ring (kit .ni-pick): a thick inset ink ring, a sunny felt face and a
+   pressed ledge (not colour alone: the ring and the glow on the clock's hand). */
 .ni-cset__handbtn[data-selected="true"] {
-  background: var(--color-sunshine-light);
+  --handbtn-bg: var(--color-sunshine-light);
   box-shadow:
     inset 0 0 0 4px var(--color-ink),
-    var(--shadow-ledge);
+    var(--shadow-felt-pressed),
+    var(--shadow-ledge-pressed);
 }
 /* Off (a demo is playing, or the item is over): flat, no outline that could read as a cue. */
 .ni-cset__handbtn[aria-disabled="true"] {

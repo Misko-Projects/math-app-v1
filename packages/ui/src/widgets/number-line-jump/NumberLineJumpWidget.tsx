@@ -869,7 +869,7 @@ export function NumberLineJumpWidget({
   demo,
 }: WidgetProps<Config>) {
   const t = useNarrationText();
-  const { say, sayNumber } = useSpeech();
+  const { say, sayNumber, audio } = useSpeech();
   const sayJump = (s: JumpSpeech) => ('number' in s ? sayNumber(s.number) : say(s.key, s.vars));
   const textOf = (s: JumpSpeech) => ('number' in s ? String(s.number) : t(s.key, s.vars));
   const { speakOnTap, ageMode } = useUiPreferences();
@@ -1100,8 +1100,10 @@ export function NumberLineJumpWidget({
           if (!alive.current) return;
           // A worked hop says what a child's hop says where that hides an asked total (above);
           // a worked landing item still counts aloud where it lands, as before.
+          // Queued (review R2): a demo plays beside its worked line, and `say` would cut the line
+          // off; the hop's size is the answer-safe cue.
           if (c.thenAsk === 'total-jump' || c.clockHour !== undefined) {
-            sayJump(hopSpeech(c, by, landed));
+            sayNumber(Math.abs(by));
           } else {
             sayNumber(landed);
           }
@@ -1112,8 +1114,12 @@ export function NumberLineJumpWidget({
           setHighlight(at);
           // A clock timeline's places are minutes after an hour (a start at :20 is "20", which
           // can be the minutes asked): the hint names the dot instead.
-          if (c.clockHour !== undefined) sayJump(hopperLabel(c, at));
-          else sayNumber(at);
+          if (c.clockHour !== undefined) {
+            const cue = hopperLabel(c, at);
+            if ('key' in cue) void audio?.sayPhrases([{ id: cue.key }]).catch(() => {});
+          } else {
+            sayNumber(at);
+          }
           await pause(reduced ? 0 : 1000);
         } else if (action.op === 'label-landing') {
           const value = askedValue(hopsRef.current);

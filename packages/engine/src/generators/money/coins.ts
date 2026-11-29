@@ -262,7 +262,7 @@ export const moneyCoins: GeneratorDef = {
       type: 'int',
       // Constant (review R1): a drawn default would take an RNG draw from every money template
       // before `q` (params are drawn in key order) and change the seeded items main ships.
-      default: { kind: 'const', value: 65 },
+      default: { kind: 'const', value: 40 },
       doc: 'change: what the thing costs, cents (under `paid`)',
     },
     paid: {
