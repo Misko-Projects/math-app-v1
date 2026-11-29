@@ -240,16 +240,22 @@ test('the build sheet fits 960 × 600 with a three-line upgrade ready (Ben, grad
   const sheet = page.getByTestId('build-sheet');
   const festival = sheet.locator('[data-card="festival-stage"]');
   await expect(sheet).toHaveAttribute('data-page', '0');
-  for (let p = 0; (await festival.count()) === 0; p += 1) {
-    expect(p + 1).toBeLessThan(Number(await sheet.getAttribute('data-pages')));
-    await page.getByTestId('build-next').click();
-    await expect(sheet).toHaveAttribute('data-page', String(p + 1));
+  const pages = Number(await sheet.getAttribute('data-pages'));
+  let seen = false;
+  for (let p = 0; p < pages; p += 1) {
+    if (p > 0) {
+      await page.getByTestId('build-next').click();
+      await expect(sheet).toHaveAttribute('data-page', String(p));
+    }
+    await expectSheetFits(page);
+    if ((await festival.count()) === 0) continue;
+    seen = true;
+    await expect(festival).toHaveAttribute('data-state', 'ready');
+    await expect(festival.getByRole('button', { name: 'Make it bigger' })).toBeInViewport({
+      ratio: 1,
+    });
   }
-  await expect(festival).toHaveAttribute('data-state', 'ready');
-  await expectSheetFits(page);
-  await expect(festival.getByRole('button', { name: 'Make it bigger' })).toBeInViewport({
-    ratio: 1,
-  });
+  expect(seen).toBe(true);
 });
 
 test('while a plot is chosen, every tap reaches the control under it (960 × 600)', async ({
