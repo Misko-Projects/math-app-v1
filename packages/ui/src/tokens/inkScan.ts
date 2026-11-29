@@ -168,6 +168,12 @@ export function scanTsx(file: string, source: string): InkHit[] {
       });
     }
   }
+  // Spread art helpers that return a stroke: {...stroke('ink', 2)}, {...line('ink-soft', 1.2)}.
+  for (const m of src.matchAll(
+    /\{\s*\.\.\.\s*(stroke|line)\(\s*(['"])ink(?:-soft)?\2[^)]*\)\s*\}/g,
+  )) {
+    hits.push({ file, where: ownerAt(m.index as number), what: m[0].replace(/\s+/g, ' ') });
+  }
   // Tailwind classes.
   for (const m of src.matchAll(TW_INK)) {
     hits.push({
