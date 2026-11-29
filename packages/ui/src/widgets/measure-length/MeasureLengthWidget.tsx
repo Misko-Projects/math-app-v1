@@ -50,7 +50,7 @@ import {
   UnitPiece,
   unitHeight,
 } from '../kit/LengthViews';
-import { LengthNumeral, lengthParts } from '../kit/lengthText';
+import { LengthNumeral, lengthParts, lengthWords } from '../kit/lengthText';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
 import './measure-length.css';
@@ -427,6 +427,16 @@ export function MeasureLengthWidget({
     const lo = Math.floor(v + 1e-9);
     const k = Math.round((v - lo) * per);
     return k === 0 ? t('ui.frac.at', { n: lo }) : t('ui.frac.tick', { k, n: per, lo, hi: lo + 1 });
+  };
+
+  /** Where the object ends on an inch-part ruler: "on tick 3 of 4 between 2 and 3", "at 3". */
+  const endText = (v: number) => {
+    const per = Math.round(1 / config.precision);
+    const lo = Math.floor(v + 1e-9);
+    const k = Math.round((v - lo) * per);
+    return k === 0
+      ? t('ui.mlen.end-at', { n: lo })
+      : t('ui.mlen.end-tick', { k, n: per, lo, hi: lo + 1 });
   };
 
   // ---------- answer ----------
@@ -854,10 +864,18 @@ export function MeasureLengthWidget({
                 ? t('ui.mlen.ruler')
                 : twoRuler
                   ? t('ui.mlen.two-ruler-picture', { thing: name.toLowerCase() })
-                  : t('ui.mlen.ruler-picture', {
-                      unit: unitName(config.unit),
-                      thing: name.toLowerCase(),
-                    })
+                  : inchParts
+                    ? // MEA.21 (PR #160 review R1): where the object ends, by tick, as the
+                      // fraction line says it; a screen-reader child works out the reading.
+                      t('ui.mlen.ruler-part-picture', {
+                        max: rulerMax,
+                        thing: name.toLowerCase(),
+                        end: endText(whole),
+                      })
+                    : t('ui.mlen.ruler-picture', {
+                        unit: unitName(config.unit),
+                        thing: name.toLowerCase(),
+                      })
             }
             data-ruler-start={shown}
             style={{ transform: `translateX(${-shift}px)` }}
@@ -1078,6 +1096,10 @@ function InchPartsEntry({
         ))}
       </fieldset>
       <div className="ni-mlen__parts-row">
+        {/* The reading in words, as it is built (PR #160 review R1): read out when it changes. */}
+        <span className="ni-visually-hidden" role="status" data-reading-words="">
+          {whole === null ? '' : t('ui.mlen.reading', { len: lengthWords(t, whole + part / 4) })}
+        </span>
         <span
           className="ni-mlen__reading"
           data-reading={whole === null ? '' : String(whole + part / 4)}

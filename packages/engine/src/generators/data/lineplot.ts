@@ -186,12 +186,24 @@ export const dataLineplot: GeneratorDef = {
         return true;
       case 'difference':
         return inRange(at) && inRange(at2) && (xs[at - 1] as number) > (xs[at2 - 1] as number);
+      // A part-scale count adds at least two stacks that hold Xs (PR #160 review R1): never one.
       case 'at-least': {
         const v = markAt(p, at);
-        return inRange(at) && at >= 2 && at <= n - 1 && (precision === 1 || !Number.isInteger(v));
+        return (
+          inRange(at) &&
+          at >= 2 &&
+          at <= n - 1 &&
+          (precision === 1 || !Number.isInteger(v)) &&
+          xs.slice(at - 1).filter((x) => x > 0).length >= 2
+        );
       }
       case 'less-than':
-        return inRange(at) && at >= 3 && Number.isInteger(markAt(p, at));
+        return (
+          inRange(at) &&
+          at >= 3 &&
+          Number.isInteger(markAt(p, at)) &&
+          xs.slice(0, at - 1).filter((x) => x > 0).length >= 2
+        );
       default:
         return false;
     }

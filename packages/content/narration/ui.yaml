@@ -650,6 +650,20 @@ ui.mlen.part-none:
 ui.mlen.part:
   text: "{f|fracw}"
   level: "3"
+# MEA.21 (PR #160 review R1): the picture says where the object ends by tick, never its length;
+# the reading as built is read out in words.
+ui.mlen.ruler-part-picture:
+  text: "A ruler in inches from 0 to {max}. The {thing} starts at 0 and ends {end}."
+  level: "3"
+ui.mlen.end-tick:
+  text: "on tick {k} of {n} between {lo} and {hi}"
+  level: "3"
+ui.mlen.end-at:
+  text: "at {n}"
+  level: "3"
+ui.mlen.reading:
+  text: "Your answer: {len} inches"
+  level: "3"
 ui.length.mixed:
   text: "{w} and {part}"
   level: "3"

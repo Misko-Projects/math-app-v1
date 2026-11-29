@@ -790,8 +790,20 @@ export const ReadQuarterParts: Story = {
       'true',
     );
     await expect(within(root).getByRole('button', { name: 'Check' })).toBeDisabled();
+    // The picture says where the plank ends by tick, never its length (PR #160 review R1).
+    await expect(
+      within(root).getByRole('img', { name: /^A ruler in inches/ }),
+    ).toHaveAccessibleName(
+      'A ruler in inches from 0 to 4. The plank starts at 0 and ends on tick 3 of 4 between 2 and 3.',
+    );
+    await expect(within(root).getByRole('status')).toHaveTextContent('');
     await userEvent.click(within(wholes).getByRole('button', { name: '2' }));
+    await expect(within(root).getByRole('status')).toHaveTextContent('Your answer: 2 inches');
     await userEvent.click(within(parts).getByRole('button', { name: 'three fourths' }));
+    // The reading as built, in words, read out when it changes.
+    await expect(within(root).getByRole('status')).toHaveTextContent(
+      'Your answer: 2 and three fourths inches',
+    );
     await expect(root.querySelector('.ni-mlen__reading')).toHaveAttribute('data-reading', '2.75');
     await expect(root.querySelector('.ni-mlen__reading .ni-len-num__whole')).toHaveTextContent('2');
     await expect(root.querySelector('.ni-mlen__reading .ni-frac-num')).toHaveTextContent('3 4');
@@ -834,6 +846,9 @@ export const ReadHalfWhole: Story = {
       within(within(root).getByRole('group', { name: 'Whole inches' })).getAllByRole('button'),
     ).toHaveLength(8);
     await userEvent.click(within(root).getByRole('button', { name: '3' }));
+    await expect(
+      within(root).getByRole('img', { name: /^A ruler in inches/ }),
+    ).toHaveAccessibleName('A ruler in inches from 0 to 4. The plank starts at 0 and ends at 3.');
     await expect(root.querySelector('.ni-mlen__reading')).toHaveAttribute('data-reading', '3');
     await expect(root.querySelector('.ni-mlen__reading .ni-frac-num')).toBeNull();
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));

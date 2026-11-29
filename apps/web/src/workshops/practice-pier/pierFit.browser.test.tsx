@@ -3770,5 +3770,39 @@ describe.each(FIT_VIEWPORTS)(
       }
       expect(failing).toEqual([]);
     });
+
+    it('DAT.08.t2: the densest lists (nine cards) keep the board in the stage', async () => {
+      await page.viewport(width, height);
+      const id = 'DAT.08.t2';
+      const item = itemOf(id, {
+        question: 'build',
+        min: 5,
+        positions: 3,
+        precision: 2,
+        x1: 3,
+        x2: 3,
+        x3: 3,
+      });
+      if (item.widget.format !== 'bar-graph-build') throw new Error('DAT.08.t2 builds');
+      const misfit: string[] = [];
+      // PR #160 review R1: a half in every row, and three halves in one row.
+      for (const values of [
+        [5.5, 5, 6, 5.5, 5, 6, 5.5, 5, 6],
+        [5.5, 5.5, 5.5, 5, 5, 5, 6, 6, 6],
+      ]) {
+        const dense = {
+          ...item,
+          widget: { ...item.widget, data: { kind: 'measurements' as const, values } },
+        };
+        show(dense, 'g1-up');
+        await settle('.ni-bgb__chip[data-item="mark"]');
+        misfit.push(...(await measure(id)), ...plotIssues('.ni-bgb__chart'));
+        await shot(id, `dense-${values[1]}`);
+        show(dense, 'g1-up', { line: { say: 'fb.mc.lineplot-wrong-stack' } }, undefined, true);
+        await frame();
+        misfit.push(...(await measure(id)));
+      }
+      expect(misfit).toEqual([]);
+    });
   },
 );

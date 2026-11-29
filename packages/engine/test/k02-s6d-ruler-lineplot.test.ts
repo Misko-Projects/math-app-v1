@@ -14,7 +14,7 @@ import {
   TOLD_RULER_MAX,
 } from '../src/formats/measure-length';
 import { checkResponse } from '../src/items/check';
-import { generateItem } from '../src/items/generate';
+import { generateItem, generateItemFromParams } from '../src/items/generate';
 import { itemExampleCorrect, itemSolution } from '../src/items/solution';
 import {
   rulerCountTicks,
@@ -162,6 +162,10 @@ describe('DAT.08 line plots in halves and quarters (K02 s6d)', () => {
       // A run of marks from the first (shorter than) or to the last (or longer).
       if (q === 'at-least') expect(asked.at(-1)).toBe(4);
       else expect(asked[0]).toBe(0);
+      // At least two of the asked stacks hold Xs: one stack never answers (PR #160 review R1).
+      expect(
+        asked.filter((i) => (chart.categories[i]?.value ?? 0) > 0).length,
+      ).toBeGreaterThanOrEqual(2);
       const sum = asked.reduce((n, i) => n + (chart.categories[i]?.value ?? 0), 0);
       expect(item.answer).toEqual({ kind: 'number', value: sum });
       expect(sum).toBeGreaterThanOrEqual(1);
@@ -195,6 +199,8 @@ describe('DAT.08 line plots in halves and quarters (K02 s6d)', () => {
       expect(w.chart.lineScale?.step).toBe(0.5);
       expect(w.chart.categories).toHaveLength(3);
       for (const v of w.data.values) expect(Number.isInteger(v * 2)).toBe(true);
+      // At most 9 cards: three rows fit 960 x 600 (PR #160 review R1).
+      expect(w.data.values.length).toBeLessThanOrEqual(9);
       expect(checkResponse(item, itemExampleCorrect(item, t)).correct).toBe(true);
     }
   });
@@ -203,5 +209,25 @@ describe('DAT.08 line plots in halves and quarters (K02 s6d)', () => {
     for (const id of ['DAT.08.t1', 'DAT.08.t2', 'DAT.08.t3']) {
       for (const h of tpl(id).narration.hints) expect(render(h), `${id} ${h}`).not.toMatch(/\d/);
     }
+  });
+});
+
+describe('PR #160 review round 1', () => {
+  it('a part-scale count whose Xs sit in one stack is refused (the reviewer draw)', () => {
+    const base = { min: 2, positions: 5, precision: 2, x1: 1, x2: 0, x3: 0, x4: 0, x5: 4 };
+    const t1 = tpl('DAT.08.t1');
+    const t3 = tpl('DAT.08.t3');
+    expect(() => generateItemFromParams(t1, { ...base, question: 'at-least', at: 4 })).toThrow();
+    expect(() => generateItemFromParams(t3, { ...base, question: 'less-than', at: 3 })).toThrow();
+    // With a second stack in range both are asked.
+    const ok = { ...base, x4: 2, x2: 1 };
+    expect(generateItemFromParams(t1, { ...ok, question: 'at-least', at: 4 }).answer).toEqual({
+      kind: 'number',
+      value: 6,
+    });
+    expect(generateItemFromParams(t3, { ...ok, question: 'less-than', at: 3 }).answer).toEqual({
+      kind: 'number',
+      value: 2,
+    });
   });
 });
