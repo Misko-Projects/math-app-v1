@@ -121,6 +121,11 @@ const answerOp = (op: string) => op === 'answer' || op === 'write-digit';
 
 /** How far the guide's hand may hang below the widget in a short room's steps (the card's padding). */
 const STEPS_HAND_OVERHANG = 30;
+/**
+ * The nest's seagull in felt: the warm grey edge of the app's felt seagull (equal-share/art.tsx
+ * GULL.edge), not an ink outline; only its eye and brow stay ink.
+ */
+const GULL_EDGE = '#8c7f69';
 
 const KEY_MS = 340;
 const FLASH_MS = 900;
@@ -397,13 +402,13 @@ function NestArt() {
         <path
           d="M30 50C30 34 44 26 60 30c14 3 24 14 24 26 0 10-10 16-26 16-18 0-28-8-28-22Z"
           fill="var(--color-cloud)"
-          stroke="var(--color-ink)"
+          stroke={GULL_EDGE}
           strokeWidth="3"
         />
         <path
           d="M46 44c10-2 22 2 30 12-10 4-22 2-30-4Z"
           fill="var(--color-pebble)"
-          stroke="var(--color-ink)"
+          stroke={GULL_EDGE}
           strokeWidth="2.5"
           strokeLinejoin="round"
         />
@@ -412,7 +417,7 @@ function NestArt() {
           cy="26"
           r="15"
           fill="var(--color-cloud)"
-          stroke="var(--color-ink)"
+          stroke={GULL_EDGE}
           strokeWidth="3"
         />
         <path
@@ -426,7 +431,7 @@ function NestArt() {
         <path
           d="M72 52c5 2 9 5 11 9"
           fill="none"
-          stroke="var(--color-ink)"
+          stroke={GULL_EDGE}
           strokeWidth="4"
           strokeLinecap="round"
         />

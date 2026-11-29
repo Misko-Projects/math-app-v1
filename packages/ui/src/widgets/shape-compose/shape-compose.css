@@ -252,7 +252,7 @@
   box-sizing: border-box;
   border: 4px dashed var(--color-sea-deep);
   border-radius: 10px;
-  background: rgb(42 157 143 / 0.16);
+  background: color-mix(in srgb, var(--color-sea-deep) 16%, transparent);
   pointer-events: none;
 }
 
@@ -337,7 +337,7 @@
 }
 .ni-scomp .ni-scomp__pad.ni-drop-target[data-over="true"] {
   transform: none;
-  box-shadow: inset 0 0 0 12px rgb(42 157 143 / 0.18);
+  box-shadow: inset 0 0 0 12px color-mix(in srgb, var(--color-sea-deep) 18%, transparent);
 }
 
 /* ---------- the demo invite: one ring, inside the invited control ---------- */

@@ -1,8 +1,13 @@
 // The puzzle grid's own drawings: the card that empties a box, the mark on a box to look at
-// again, and the two pieces of a shape puzzle. Ink strokes on light cards (≥ 3:1), never colour
-// alone (06 §7). Every drawing is decoration to assistive tech: its control carries the name.
+// again, and the two pieces of a shape puzzle. Felt & Stitch (slice 10): Clear is the pad's
+// backspace glyph, the pieces are the felt pieces the grid draws (same fills and same-hue edges),
+// the look mark a coral disc with no ink ring; only marks that carry meaning stay ink (the line
+// between a rectangle's two halves). Every drawing is decoration to assistive tech: its control
+// carries the name.
 
 const INK = 'var(--color-ink)';
+/** The felt pieces' own edges (puzzle-grid.css .ni-pz__piece--*). */
+const SUN_EDGE = 'color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep))';
 
 /** Take the number out of the box: a box with a cross in it, its left side a point. */
 export function ClearArt() {
@@ -19,17 +24,17 @@ export function ClearArt() {
       data-art="clear"
     >
       <path
-        d="M17 10h23a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H17L5 24Z"
-        fill="var(--color-cloud)"
+        d="M17 10h22a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H17L4 24 17 10Z"
+        fill="var(--color-paper)"
         stroke={INK}
-        strokeWidth="3.5"
+        strokeWidth="3"
       />
-      <path d="M22 18l12 12M34 18 22 30" stroke={INK} strokeWidth="4" />
+      <path d="M22 18l12 12M34 18 22 30" stroke="var(--color-coral-deep)" strokeWidth="4" />
     </svg>
   );
 }
 
-/** "Look here again": an ink-ringed coral disc with a white exclamation mark. */
+/** "Look here again": a coral disc (≥ 3:1 on every box alone) with a white exclamation mark. */
 export function LookArt() {
   return (
     <svg
@@ -42,7 +47,7 @@ export function LookArt() {
       focusable="false"
       data-art="look"
     >
-      <circle cx="14" cy="14" r="12" fill="var(--color-coral-deep)" stroke={INK} strokeWidth="2" />
+      <circle cx="14" cy="14" r="12" fill="var(--color-coral-deep)" />
       <path d="M14 7v8" stroke="var(--color-cloud)" strokeWidth="4" />
       <circle cx="14" cy="20.5" r="2.2" fill="var(--color-cloud)" />
     </svg>
@@ -72,7 +77,7 @@ export function PieceArt({ kind }: { kind: string }) {
             height="20"
             rx="4"
             fill="var(--color-sunshine)"
-            stroke={INK}
+            stroke={SUN_EDGE}
             strokeWidth="3"
           />
           <path d="M24 17v14" stroke={INK} strokeWidth="2" strokeDasharray="3 4" />
@@ -85,7 +90,7 @@ export function PieceArt({ kind }: { kind: string }) {
           height="22"
           rx="4"
           fill="var(--color-shallows)"
-          stroke={INK}
+          stroke="var(--color-sea)"
           strokeWidth="3"
         />
       )}

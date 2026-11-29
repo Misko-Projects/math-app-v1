@@ -263,6 +263,12 @@
    */
   /* A small felt piece's lift (base-ten pieces, counters on a mat): the sprites' drop-shadow, as a box shadow. */
   --shadow-piece: 1px 2px 2.5px -0.5px rgb(74 42 18 / 0.4);
+  /*
+   * The felt lift's shade (the brown of --shadow-ledge, --shadow-soft and --shadow-lift), for a
+   * drop shadow, a slot's well or a seam a widget draws itself: color-mix(in srgb,
+   * var(--felt-shade) N%, transparent), never the pre-felt blue-grey ink.
+   */
+  --felt-shade: rgb(58 34 16);
   --felt-edge: color-mix(in srgb, var(--color-wood-deep) 65%, var(--color-sand-deep));
 }
 

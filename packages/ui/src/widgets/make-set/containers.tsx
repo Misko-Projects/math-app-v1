@@ -34,7 +34,8 @@ export const CONTAINER_PAD_TIGHT: typeof CONTAINER_PAD = {
   boat: { top: 18, right: 74, bottom: 40, left: 32 },
 };
 
-const INK = 'var(--color-ink)';
+/** The rope's edge: same-hue, only as dark as 2:1 on its sunny ground needs (make-set felt test). */
+const ROPE_EDGE = 'color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep))';
 const HIGHLIGHT = 'rgb(255 255 255 / 0.55)';
 
 /**
@@ -94,7 +95,7 @@ function Boat({ w, h, closed }: { w: number; h: number; closed: boolean }) {
           <path
             d={`M${w - 44} -60 L ${w - 44} 4 L ${w - 100} 4 Z`}
             fill="var(--color-cloud)"
-            stroke={INK}
+            stroke="var(--felt-edge)"
             strokeWidth="3"
             strokeLinejoin="round"
           />
@@ -155,7 +156,7 @@ function Raft({ w, h, closed }: { w: number; h: number; closed: boolean }) {
           <path
             d={`M${w / 2 + 4} -66 Q ${w / 2 + 64} -34 ${w / 2 + 4} ${top - 6} Z`}
             fill="var(--color-cloud)"
-            stroke={INK}
+            stroke="var(--felt-edge)"
             strokeWidth="3"
             strokeLinejoin="round"
           />
@@ -450,7 +451,7 @@ export function BundleBand({
         height={vertical ? length : 12}
         rx="6"
         fill="var(--color-sunshine)"
-        stroke={INK}
+        stroke={ROPE_EDGE}
         strokeWidth="3"
       />
       {(bow ? [-1, 1] : []).map((side) => {
@@ -464,7 +465,7 @@ export function BundleBand({
             rx={vertical ? 11 : 6}
             ry={vertical ? 6 : 11}
             fill="var(--color-sunshine)"
-            stroke={INK}
+            stroke={ROPE_EDGE}
             strokeWidth="3"
           />
         );
@@ -476,7 +477,7 @@ export function BundleBand({
           cy={at(knot, across).y}
           r="7"
           fill="var(--color-sunshine-deep)"
-          stroke={INK}
+          stroke={ROPE_EDGE}
           strokeWidth="3"
         />
       ) : null}
@@ -550,7 +551,7 @@ function BundleTie() {
         height="172"
         rx="2"
         fill="var(--color-sunshine)"
-        stroke={INK}
+        stroke={ROPE_EDGE}
         strokeWidth="2"
       />
       {[-1, 1].map((side) => (
@@ -562,7 +563,7 @@ function BundleTie() {
           rx="5"
           ry="4"
           fill="var(--color-sunshine)"
-          stroke={INK}
+          stroke={ROPE_EDGE}
           strokeWidth="2.5"
         />
       ))}
@@ -572,7 +573,7 @@ function BundleTie() {
         cy={mid}
         r="4"
         fill="var(--color-sunshine-deep)"
-        stroke={INK}
+        stroke={ROPE_EDGE}
         strokeWidth="2.5"
       />
     </svg>
@@ -610,7 +611,7 @@ export function BundleIcon() {
         height="9"
         rx="4.5"
         fill="var(--color-sunshine)"
-        stroke={INK}
+        stroke={ROPE_EDGE}
         strokeWidth="3"
       />
     </svg>

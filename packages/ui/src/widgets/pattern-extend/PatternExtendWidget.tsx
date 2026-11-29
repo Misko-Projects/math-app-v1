@@ -94,7 +94,8 @@ const sameToken = (a: PatternToken | null | undefined, b: PatternToken | null | 
 
 /**
  * The number machine beside a table (decorative): a hopper the In row drops into, a body with a
- * gear, and a chute the Out row leaves by, with an arrow from in to out.
+ * gear, and a chute the Out row leaves by, with an arrow from in to out. Felt pieces edged in
+ * their own deeper hue; only the arrow (a mark that carries the in-to-out meaning) stays ink.
  */
 function MachineArt() {
   return (
@@ -102,7 +103,7 @@ function MachineArt() {
       <path
         d="M10 8h44l-10 22H20Z"
         fill="var(--color-sea)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-sea-deep)"
         strokeWidth="3"
         strokeLinejoin="round"
       />
@@ -113,7 +114,7 @@ function MachineArt() {
         height="104"
         rx="12"
         fill="var(--color-sun)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-sun-deep)"
         strokeWidth="3"
       />
       <circle
@@ -121,10 +122,10 @@ function MachineArt() {
         cy="62"
         r="13"
         fill="var(--color-cloud)"
-        stroke="var(--color-ink)"
+        stroke="var(--felt-edge)"
         strokeWidth="3"
       />
-      <circle cx="32" cy="62" r="4" fill="var(--color-ink)" />
+      <circle cx="32" cy="62" r="4" fill="var(--color-sun-deep)" />
       <path
         d="M32 86v30M23 107l9 10 9-10"
         fill="none"
@@ -136,7 +137,7 @@ function MachineArt() {
       <path
         d="M20 134h24l8 22H12Z"
         fill="var(--color-coral)"
-        stroke="var(--color-ink)"
+        stroke="var(--color-coral-deep)"
         strokeWidth="3"
         strokeLinejoin="round"
       />

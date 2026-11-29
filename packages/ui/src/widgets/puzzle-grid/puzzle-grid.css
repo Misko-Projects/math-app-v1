@@ -74,9 +74,20 @@
   border-color: var(--color-ink);
   background: var(--color-paper);
 }
+/*
+ * Filled by the child (theirs to change): the app's entry box, a navy edge on cream felt sunk into
+ * the felt (an inner shade all round), a navy numeral. A given box is flat pebble felt with the warm
+ * edge and an ink numeral; an empty one is dashed on paper. Told apart by fill depth and edge style.
+ */
 .ni-pz__cell[data-kind="filled"] {
   border-color: var(--color-sea-dark);
-  background: var(--color-cloud);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset 0 0 6px color-mix(in srgb, var(--felt-shade) 16%, transparent),
+    var(--shadow-highlight);
   color: var(--color-sea-dark);
 }
 .ni-pz__numeral {
@@ -124,6 +135,11 @@
 }
 .ni-pz[data-variant="shape-fill"] .ni-pz__cell[data-kind="filled"] {
   border-color: transparent;
+}
+/* A piece covers a filled box of a shape puzzle: no entry-box shade under it (rings still show). */
+.ni-pz[data-variant="shape-fill"]
+  .ni-pz__cell[data-kind="filled"]:not([data-current="true"], [data-lit="true"]) {
+  box-shadow: none;
 }
 /* The current box keeps its ring; a piece on it keeps its own colour. */
 .ni-pz[data-variant="shape-fill"] .ni-pz__cell[data-current="true"][data-kind="empty"] {
@@ -268,16 +284,29 @@
   padding: 0 0 4px;
   border: 0;
 }
+/*
+ * A card is the app's wood felt key (kit.css .ni-pad__key): wood felt, the deeper wood edge, a cream
+ * stitch set in evenly, the felt lift, and the soft squish when pressed (border unchanged). Its box is
+ * the grid layout's own (layout.ts); only the look is the key's. A piece card and Clear sit on the sand
+ * face of the pad's backspace key, so a piece keeps ≥ 2:1 on it (felt test).
+ */
 .ni-pz__card {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   padding: 0;
-  border: 3px solid var(--color-ink);
+  border: 3px solid var(--color-wood-deep);
   border-radius: var(--radius-pebble);
-  background: var(--color-cloud);
-  box-shadow: var(--shadow-ledge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--card-bg, var(--color-wood));
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset 0 0 0 1px var(--color-wood-deep),
+    var(--shadow-highlight),
+    var(--shadow-ledge);
   color: var(--color-ink);
   font-family: var(--font-display);
   font-size: inherit;
@@ -288,44 +317,85 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
-    transform 80ms ease-out,
-    box-shadow 80ms ease-out;
+    transform var(--duration-tap) ease-out,
+    box-shadow var(--duration-tap) ease-out;
 }
-.ni-pz__card:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: var(--shadow-ledge-pressed);
-}
-.ni-pz__card:disabled {
-  cursor: default;
-}
-.ni-pz__card:focus-visible {
-  outline: 4px solid var(--color-sea-deep);
-  outline-offset: -7px;
-}
-.ni-pz__card > svg {
-  width: 72%;
-  height: 72%;
-}
-/* Every one of this number or piece is in the grid: the card is drawn spent (dashed, pale). */
-.ni-pz__card[data-spent="true"] {
-  border-style: dashed;
-  background: var(--color-pebble);
-  box-shadow: none;
-}
-.ni-pz__card--clear {
-  background: var(--color-sand);
-}
-/* The card a demonstration takes. */
-.ni-pz__card--lit {
-  outline: 5px solid var(--color-sea-deep);
-  outline-offset: -8px;
-}
-
 [data-reduced-motion="true"] .ni-pz__card {
   transition-duration: 0ms;
 }
 @media (prefers-reduced-motion: reduce) {
   .ni-pz__card {
     transition-duration: 0ms;
+  }
+}
+.ni-pz__card::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed color-mix(in srgb, var(--color-paper) 75%, transparent);
+  border-radius: calc(var(--radius-pebble) - 3px - var(--stitch-inset));
+  pointer-events: none;
+}
+.ni-pz__card:active:not(:disabled) {
+  transform: scale(0.96, 0.94);
+  box-shadow:
+    inset 0 0 0 1px var(--color-wood-deep),
+    var(--shadow-felt-pressed),
+    var(--shadow-ledge-pressed);
+}
+/* While squished, an invisible margin keeps the hit area where the edges were (as the key). */
+.ni-pz__card:active:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: calc(-3.5% - 3px) calc(-2.5% - 3px);
+}
+.ni-pz__card:disabled {
+  cursor: default;
+}
+/*
+ * Focus: the pad key's ring (kit.css .ni-pad__key:focus-visible), 4 px sea-deep set 3 px OUTSIDE the
+ * card: on the tray's paper it holds 5.6:1, where inside, on the wood face, it would be 2.6:1. The
+ * cards are 12 px apart, so the ring (7 px out) never meets a neighbour.
+ */
+.ni-pz__card:focus-visible {
+  outline: 4px solid var(--color-sea-deep);
+  outline-offset: 3px;
+}
+.ni-pz__card > svg {
+  position: relative;
+  width: 72%;
+  height: 72%;
+}
+.ni-pz[data-variant="shape-fill"] .ni-pz__card,
+.ni-pz__card--clear {
+  --card-bg: var(--color-sand);
+}
+/*
+ * Every one of this number or piece is in the grid: the card is spent, as a disabled key: flat
+ * pebble felt, a dashed ink-soft edge (≥ 3:1), no lift and no stitch.
+ */
+.ni-pz .ni-pz__card[data-spent="true"] {
+  --card-bg: var(--color-pebble);
+  border-style: dashed;
+  border-color: var(--color-ink-soft);
+  color: var(--color-ink-soft);
+  box-shadow: none;
+}
+.ni-pz__card[data-spent="true"]::before {
+  display: none;
+}
+/* The card a demonstration takes: inside the card, in navy as the pad key's invite on wood (3.9:1;
+   sea-deep would be 2.6:1 on the wood face). */
+.ni-pz__card--lit {
+  outline: 5px solid var(--color-sea-dark);
+  outline-offset: -8px;
+}
+/* Reduced motion: the press is the inner shade alone (as the key), with no squish. */
+[data-reduced-motion="true"] .ni-pz__card:active:not(:disabled) {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-pz__card:active:not(:disabled) {
+    transform: none;
   }
 }

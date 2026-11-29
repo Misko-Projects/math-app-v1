@@ -166,6 +166,47 @@ const cell = (root: HTMLElement, i: number, row: 'pattern' | 'new' = 'pattern') 
   root.querySelector(`[data-row="${row}"] [data-index="${i}"]`) as HTMLElement;
 const units = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.ni-pattern__unit')];
 const blanks = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.ni-pattern__blank')];
+
+/**
+ * Felt & Stitch (slice 10): given, filled, empty and active read apart by more than colour, each
+ * with one edge width on every side. Given: flat. Filled: sunk (an inner shade), solid edge.
+ * Empty: dashed. Active: solid edge on another fill than an empty blank.
+ */
+/** An idle empty blank is dashed on its pale fill; the active one solid on another fill. */
+async function expectEmptyVsActive(active: HTMLElement, empty: HTMLElement) {
+  await waitFor(() => expect(active).toHaveAttribute('data-state', 'active'));
+  await expect(empty).toHaveAttribute('data-state', 'idle');
+  await expect(empty).toHaveAttribute('data-empty', 'true');
+  const [a, e] = [getComputedStyle(active), getComputedStyle(empty)];
+  await expect(e.borderTopStyle).toBe('dashed');
+  await expect(a.borderTopStyle).toBe('solid');
+  await expect(e.borderTopWidth).toBe(a.borderTopWidth);
+  await expect(a.backgroundColor).not.toBe(e.backgroundColor);
+}
+
+async function expectBlankLooks(parts: {
+  given: HTMLElement;
+  filled: HTMLElement;
+  active: HTMLElement;
+  empty?: HTMLElement;
+}) {
+  const cs = (el: HTMLElement) => getComputedStyle(el);
+  for (const el of Object.values(parts)) {
+    const s = cs(el);
+    for (const side of ['Right', 'Bottom', 'Left'] as const) {
+      await expect(s[`border${side}Width`]).toBe(s.borderTopWidth);
+      await expect(s[`border${side}Style`]).toBe(s.borderTopStyle);
+    }
+  }
+  await expect(cs(parts.given).boxShadow).not.toContain('inset');
+  await expect(cs(parts.filled).boxShadow).toContain('inset');
+  await expect(cs(parts.filled).borderTopStyle).toBe('solid');
+  await expect(cs(parts.active).borderTopStyle).toBe('solid');
+  if (parts.empty) {
+    await expect(cs(parts.empty).borderTopStyle).toBe('dashed');
+    await expect(cs(parts.active).backgroundColor).not.toBe(cs(parts.empty).backgroundColor);
+  }
+}
 const shownCells = (root: HTMLElement) => [
   ...root.querySelectorAll<HTMLElement>(
     '[data-row="pattern"] button.ni-pattern__cell:not(.ni-pattern__blank)',
@@ -426,11 +467,19 @@ export const NumbersTypedLandscapeMin: Story = {
       [...shownCells(root), ...blanks(root), ...padKeys(root), check(root)],
       'g1-up',
     );
+    // Before any digit: the first blank is active, the next one idle and empty (review R1).
+    await expectEmptyVsActive(blanks(root)[0] as HTMLElement, blanks(root)[1] as HTMLElement);
     const pad = within(root.querySelector('.ni-pad') as HTMLElement);
     await userEvent.click(pad.getByRole('button', { name: '3' }));
     await userEvent.click(pad.getByRole('button', { name: '2' }));
     await expect(audio.sayPhrases).toHaveBeenLastCalledWith([{ number: 2 }]);
     await userEvent.click(cell(root, 4));
+    await waitFor(() => expect(cell(root, 4)).toHaveAttribute('data-state', 'active'));
+    await expectBlankLooks({
+      given: shownCells(root)[0] as HTMLElement,
+      filled: blanks(root)[0] as HTMLElement,
+      active: cell(root, 4),
+    });
     await userEvent.keyboard('33');
     await expect(cell(root, 4).textContent).toBe('33');
     await userEvent.click(check(root));
@@ -1171,8 +1220,18 @@ export const MachineTakeTwoBlanksLandscapeMin: Story = {
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectTable(root, ['In 41, out 34', 'In 58, out 51'], ['Out for 15:', 'Out for 23:']);
+    // Before any digit: the first out-cell is active, the second idle and empty (review R1).
+    await expectEmptyVsActive(
+      within(root).getByRole('button', { name: 'Out for 15:' }),
+      within(root).getByRole('button', { name: 'Out for 23:' }),
+    );
     await userEvent.keyboard('8');
     await userEvent.click(within(root).getByRole('button', { name: 'Out for 23:' }));
+    await expectBlankLooks({
+      given: root.querySelector<HTMLElement>('.ni-pattern__tcell[data-n]') as HTMLElement,
+      filled: within(root).getByRole('button', { name: 'Out for 15: 8' }),
+      active: within(root).getByRole('button', { name: 'Out for 23:' }),
+    });
     await userEvent.keyboard('16');
     await expectFitsArea(
       areaBox(canvasElement),

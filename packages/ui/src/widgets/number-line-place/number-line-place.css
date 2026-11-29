@@ -227,7 +227,7 @@
 }
 /* Picked up (tap-to-place): an ink outline and a soft shadow, never the teal invite ring. */
 .ni-nlp__marker.ni-draggable[data-selected="true"] {
-  filter: drop-shadow(0 10px 8px rgb(38 70 83 / 0.35));
+  filter: drop-shadow(0 10px 8px color-mix(in srgb, var(--felt-shade) 35%, transparent));
   outline: 4px solid var(--color-ink);
   outline-offset: 6px;
 }

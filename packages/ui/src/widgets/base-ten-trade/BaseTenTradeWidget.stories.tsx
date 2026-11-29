@@ -1206,6 +1206,19 @@ export const SubtractAcrossZero: Story = {
     await expect(canvas.queryByRole('status')).toBeNull();
     // Tap the ones box and write the answer as a child does, ones first.
     await userEvent.click(canvas.getByRole('button', { name: 'Ones box' }));
+    // The box being typed into reads at a glance: a solid edge on another fill than the empty
+    // boxes' dashed pale one (not the caret alone), and the same width on every side.
+    const active = canvas.getByRole('button', { name: 'Ones box' });
+    const empty = canvas.getByRole('button', { name: 'Tens box' });
+    await waitFor(() => expect(active).toHaveAttribute('data-state', 'active'));
+    const [a, e] = [getComputedStyle(active), getComputedStyle(empty)];
+    await expect(a.borderTopStyle).toBe('solid');
+    await expect(e.borderTopStyle).toBe('dashed');
+    await expect(a.backgroundColor).not.toBe(e.backgroundColor);
+    for (const side of ['Right', 'Bottom', 'Left'] as const) {
+      await expect(a[`border${side}Width`]).toBe(a.borderTopWidth);
+      await expect(a[`border${side}Style`]).toBe('solid');
+    }
     for (const k of ['6', '7']) await userEvent.click(canvas.getByRole('button', { name: k }));
     // 76 is already a number, so Check is on; the child writes the hundreds digit too.
     await expect(check).toBeEnabled();

@@ -257,7 +257,7 @@ button.ni-hc__cell[data-given="true"] {
   box-sizing: border-box;
   border: 5px solid var(--color-sea-deep);
   border-radius: 14px;
-  background: rgb(42 157 143 / 0.12);
+  background: color-mix(in srgb, var(--color-sea-deep) 12%, transparent);
   pointer-events: none;
 }
 .ni-hc__chart[data-cells="type"] .ni-hc__band {

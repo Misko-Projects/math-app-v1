@@ -212,7 +212,7 @@
 }
 .ni-mlen .ni-mlen__pad.ni-drop-target[data-over="true"] {
   transform: none;
-  box-shadow: inset 0 0 0 12px rgb(42 157 143 / 0.18);
+  box-shadow: inset 0 0 0 12px color-mix(in srgb, var(--color-sea-deep) 18%, transparent);
 }
 /* The same for the piles (focused, picked up, both) and undo: rings inside their own boxes. */
 .ni-mlen .ni-mlen__pile:focus-visible,

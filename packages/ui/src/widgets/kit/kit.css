@@ -949,7 +949,7 @@
   pointer-events: none;
   transition-property: left, top, width, height;
   transition-timing-function: var(--ease-soft);
-  filter: drop-shadow(0 14px 10px rgb(38 70 83 / 0.3));
+  filter: drop-shadow(0 14px 10px color-mix(in srgb, var(--felt-shade) 30%, transparent));
 }
 
 /* ---------- two steps: build, then ask (twoStep.tsx) ---------- */

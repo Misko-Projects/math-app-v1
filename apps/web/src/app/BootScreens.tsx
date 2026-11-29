@@ -12,7 +12,7 @@ export function BootSplash() {
       className="flex min-h-dvh w-full items-center justify-center bg-sand font-body text-ink"
       data-testid="boot-splash"
     >
-      <p className="motion-entrance animate-rise font-display text-[clamp(3rem,7vw,6rem)] font-extrabold leading-none tracking-tight text-ink opacity-0 [animation-delay:400ms] [animation-fill-mode:forwards] [text-shadow:0_3px_0_#fff,0_7px_0_rgb(38_70_83/0.16)]">
+      <p className="motion-entrance animate-rise font-display text-[clamp(3rem,7vw,6rem)] font-extrabold leading-none tracking-tight text-ink opacity-0 [animation-delay:400ms] [animation-fill-mode:forwards] [text-shadow:0_3px_0_#fff,0_7px_0_color-mix(in_srgb,var(--felt-shade)_16%,transparent)]">
         Number Island
       </p>
     </div>

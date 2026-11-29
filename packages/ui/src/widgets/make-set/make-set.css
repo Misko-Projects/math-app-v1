@@ -114,13 +114,17 @@
   border-color: var(--color-wood-deep);
   border-radius: 10px;
   background:
-    repeating-linear-gradient(0deg, transparent 0 34px, rgb(38 70 83 / 0.1) 34px 36px),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 34px,
+      color-mix(in srgb, var(--felt-shade) 10%, transparent) 34px 36px
+    ),
     var(--color-horizon);
   box-shadow:
     inset 0 0 0 9px var(--color-wood),
     inset 0 0 0 11px var(--color-wood-deep),
     var(--shadow-ledge),
-    0 16px 10px -6px rgb(38 70 83 / 0.3);
+    0 16px 10px -6px color-mix(in srgb, var(--felt-shade) 30%, transparent);
 }
 .ni-mset__pile[data-kind="supply"]::before,
 .ni-mset__pile[data-kind="supply"]::after {
@@ -132,7 +136,13 @@
   width: 14px;
   box-sizing: border-box;
   border: 3px solid var(--color-wood-deep);
-  background: linear-gradient(90deg, transparent 0 55%, rgb(38 70 83 / 0.2) 55%), var(--color-wood);
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 55%,
+      color-mix(in srgb, var(--felt-shade) 20%, transparent) 55%
+    ),
+    var(--color-wood);
   pointer-events: none;
 }
 .ni-mset__pile[data-kind="supply"]::before {
@@ -180,7 +190,7 @@
   z-index: 3;
   min-width: 48px;
   padding: 2px 8px 0;
-  border: 3px solid var(--color-ink);
+  border: 3px solid color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep));
   border-radius: 999px;
   background: var(--color-sunshine-light);
   color: var(--color-ink);
@@ -286,7 +296,7 @@
   min-width: 46px;
   height: 46px;
   padding: 0.14em 6px 0;
-  border: 3px solid var(--color-ink);
+  border: 3px solid color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep));
   border-radius: 999px;
   background: var(--color-sunshine);
   color: var(--color-ink);
@@ -339,6 +349,13 @@
   border-radius: 24px;
   animation: none;
 }
+/*
+ * The ten-frame is the kit's felt ten-frame (tenframe-fill.css `.ni-tf__frame`) at this widget's
+ * size: a denim felt mat with a cream running stitch in its padding, and a cream felt cell per slot
+ * (cream on denim 4.25:1, so the two rows of five stand apart with no outline). Its edge is the
+ * deeper denim, so the mat holds 2:1 on the wooden hulls it sits in (make-set felt test). Same 4 px
+ * edge and 14 px padding as before: no box moves.
+ */
 .ni-mset__frame {
   position: relative;
   display: grid;
@@ -346,30 +363,65 @@
   grid-auto-rows: var(--slot);
   gap: var(--target-gap);
   padding: 14px;
-  border: 4px solid var(--color-ink);
+  border: 4px solid var(--color-sea-deep);
   border-radius: 18px;
-  background: var(--color-paper);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sea);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-ledge);
 }
+/* The mat's running stitch, in its padding (cream thread on denim), never across a cell. */
+.ni-mset__frame::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: var(--stitch-width) dashed var(--color-sky-light);
+  border-radius: 13px;
+  pointer-events: none;
+}
+/* A cell: the kit's cream felt square, corners rounded; a stitch only where it has room (≥ 64 px). */
 .ni-mset__slot {
   position: relative;
-  border-radius: 50%;
-  background: rgb(38 70 83 / 0.08);
-  box-shadow: inset 0 3px 0 rgb(38 70 83 / 0.14);
+  border-radius: 20%;
+  background: var(--color-cloud);
+}
+.ni-mset__slot::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: clamp(0px, calc((var(--slot) - 63px) * 100), var(--stitch-width)) dashed
+    var(--color-sand-deep);
+  border-radius: 14%;
+  pointer-events: none;
+}
+/* Never under an object, which covers most of the cell (as the kit's frame). */
+.ni-mset__slot:has(.ni-mset__item)::before {
+  content: none;
 }
 .ni-mset__slot[data-off="true"] {
   opacity: 0.3;
 }
-/* A tied ten: a heavier frame and a rope band with a knot across it. */
+/*
+ * A tied ten: one ten, closed. The rope band and its knot across it, its cells on a sunny ground
+ * and no cell stitch (nothing in it reads as an open slot). The edge stays 4 px like every state;
+ * 2 px more padding keeps the frame's box (and the band's place) where the old 6 px edge had it.
+ */
 .ni-mset__frame[data-bundled="true"] {
-  border-width: 6px;
+  padding: 16px;
+}
+.ni-mset__frame[data-bundled="true"] .ni-mset__slot {
   background: var(--color-sunshine-light);
+}
+.ni-mset__frame[data-bundled="true"] .ni-mset__slot::before {
+  content: none;
 }
 .ni-mset__band {
   position: absolute;
-  top: 14px;
-  left: 14px;
-  width: calc(100% - 28px);
-  height: calc(100% - 28px);
+  top: 16px;
+  left: 16px;
+  width: calc(100% - 32px);
+  height: calc(100% - 32px);
   z-index: 3;
   pointer-events: none;
   animation: var(--animate-pop-in);
@@ -384,6 +436,10 @@
 .ni-mset[data-chrome="tight"] .ni-mset__frame[data-bundled="true"] {
   padding: 6px;
   border-width: 2px;
+}
+/* No room for the mat's stitch in 6 px (as the kit's tight frame). */
+.ni-mset[data-chrome="tight"] .ni-mset__frame::before {
+  content: none;
 }
 .ni-mset[data-chrome="tight"] .ni-mset__frame > .ni-mset__band {
   top: 6px;
@@ -456,12 +512,19 @@
   width: 96px;
   height: 208px;
   padding: 2px;
-  border: 3px solid var(--color-ink);
+  /* The ten-frame's felt (denim mat, deeper denim edge, cream cells), at the small frame's size. */
+  border: 3px solid var(--color-sea-deep);
   border-radius: 18px;
-  background: var(--color-paper);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sea);
+  background-blend-mode: soft-light;
 }
+/* The tied ten in it: one bundle on a sunny ground, no cells (one ten, closed). */
 .ni-mset__tens[data-tens="bundle"] .ni-mset__tens-frame {
-  background: var(--color-sunshine-light);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
 }
 /*
  * The first ten as ONE bundle (containers.tsx TenBundle): ten objects drawn ≥ 40 px in two columns of
@@ -484,7 +547,7 @@
   left: 6px;
   height: 14px;
   border-radius: 50%;
-  background: rgb(38 70 83 / 0.16);
+  background: color-mix(in srgb, var(--felt-shade) 16%, transparent);
 }
 .ni-mset__bundle-obj {
   position: absolute;
@@ -516,7 +579,7 @@
   position: relative;
   display: block;
   border-radius: 10px;
-  background: rgb(38 70 83 / 0.08);
+  background: var(--color-cloud);
 }
 .ni-mset__tens-cell > .ni-sprite {
   position: absolute;
@@ -549,7 +612,7 @@
   min-width: 64px;
   height: 38px;
   padding: 0 10px;
-  border: 2px solid var(--color-ink);
+  border: 2px solid color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep));
   border-radius: 999px;
   background: var(--color-sunshine);
   font-family: var(--font-display);
@@ -668,7 +731,7 @@
   pointer-events: none;
   transition-property: left, top;
   transition-timing-function: var(--ease-soft);
-  filter: drop-shadow(0 14px 10px rgb(38 70 83 / 0.3));
+  filter: drop-shadow(0 14px 10px color-mix(in srgb, var(--felt-shade) 30%, transparent));
 }
 
 /* `stack` / `column` layouts: each part's grid area (the template is set inline). */
@@ -708,7 +771,7 @@
     inset 0 0 0 4px var(--color-wood),
     inset 0 0 0 5px var(--color-wood-deep),
     var(--shadow-ledge),
-    0 13px 8px -6px rgb(38 70 83 / 0.3);
+    0 13px 8px -6px color-mix(in srgb, var(--felt-shade) 30%, transparent);
 }
 .ni-mset[data-tray="compact"] > .ni-mset__pile[data-kind="supply"]::before,
 .ni-mset[data-tray="compact"] > .ni-mset__pile[data-kind="supply"]::after {

@@ -145,8 +145,8 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgb(38 70 83 / 0.08);
-  box-shadow: inset 0 0 0 2px rgb(38 70 83 / 0.3);
+  background: color-mix(in srgb, var(--felt-shade) 8%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--felt-shade) 30%, transparent);
   z-index: -1;
 }
 .ni-money__piece {

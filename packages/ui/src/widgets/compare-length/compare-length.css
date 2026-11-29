@@ -277,7 +277,7 @@
 .ni-clen .ni-clen__pad.ni-drop-target[data-over="true"],
 .ni-clen .ni-clen__tray.ni-drop-target[data-over="true"] {
   transform: none;
-  box-shadow: inset 0 0 0 12px rgb(42 157 143 / 0.18);
+  box-shadow: inset 0 0 0 12px color-mix(in srgb, var(--color-sea-deep) 18%, transparent);
 }
 
 /* The demo invite: one ring, inside the invited control (12 px gaps kept), no pulse. */

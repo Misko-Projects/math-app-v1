@@ -119,7 +119,7 @@
   outline-offset: 2px;
 }
 .ni-bgb__lane[data-armed="true"] {
-  background: rgb(42 157 143 / 0.08);
+  background: color-mix(in srgb, var(--color-sea-deep) 8%, transparent);
 }
 .ni-bgb__lane.ni-invite {
   /* Demo invite: one ring INSIDE the control's own box, no pulse, so it keeps the full 12 px

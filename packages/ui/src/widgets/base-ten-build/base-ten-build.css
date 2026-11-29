@@ -599,7 +599,7 @@
   background-image: repeating-linear-gradient(
     135deg,
     rgb(255 255 255 / 0.6) 0 6px,
-    rgb(38 70 83 / 0.14) 6px 12px
+    color-mix(in srgb, var(--felt-shade) 14%, transparent) 6px 12px
   );
   box-shadow: none;
   cursor: default;

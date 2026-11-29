@@ -206,7 +206,7 @@ button.ni-ord__card:focus-visible,
   transform: translateY(-3px) scale(1.02);
   box-shadow:
     var(--shadow-ledge),
-    0 16px 22px -6px rgb(38 70 83 / 0.4);
+    0 16px 22px -6px color-mix(in srgb, var(--felt-shade) 40%, transparent);
 }
 .ni-ord__card.ni-draggable[data-selected="true"]:focus-visible {
   outline: 4px solid var(--color-sea-deep);

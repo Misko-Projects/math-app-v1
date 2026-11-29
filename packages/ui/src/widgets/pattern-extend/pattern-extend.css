@@ -105,7 +105,7 @@
   pointer-events: none;
 }
 /* Number tokens: a cream felt tile with the warm felt edge (3.28:1 on paper), every tile alike,
-   numerals ≥ 32 px in plain ink. The child's own answer keeps its ink edge (a blank). */
+   numerals ≥ 32 px in plain ink. The child's own answer is the entry box (a blank, below). */
 .ni-pattern__cell[data-family="n"] {
   border-color: var(--felt-edge);
   background: var(--color-cloud);
@@ -123,10 +123,22 @@
   border: 3px dashed var(--color-ink-soft);
   background: var(--color-sky-light);
 }
+/*
+ * Filled by the child: the app's entry box (.ni-number), a solid navy edge on cream felt sunk into
+ * the felt (an inner shade all round). A given tile is flat (no shade) with the warm felt edge, or
+ * no edge at all for a picture: what is the child's to change differs by fill depth and edge, an
+ * empty one by its dashed edge and pale fill.
+ */
 .ni-pattern__blank:not([data-empty]) {
   border-style: solid;
-  border-color: var(--color-ink);
-  background: var(--color-cloud);
+  border-color: var(--color-sea-dark);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
+  box-shadow:
+    inset 0 0 6px color-mix(in srgb, var(--felt-shade) 16%, transparent),
+    var(--shadow-highlight);
 }
 .ni-pattern__blank.ni-number {
   min-width: var(--cell);
@@ -134,10 +146,14 @@
   padding: 0;
   font-size: var(--text-numeral);
 }
+/*
+ * The blank being typed into: the entry box's active state (solid navy on cream, the stitched
+ * writing line and the caret from .ni-number), never a ring; unlike an empty blank by edge and fill.
+ */
 .ni-pattern__blank[data-state="active"] {
-  border-color: var(--color-sea-deep);
+  --number-bg: var(--color-cloud);
+  border-color: var(--color-sea-dark);
   border-style: solid;
-  box-shadow: 0 0 0 5px rgb(42 157 143 / 0.35);
 }
 .ni-pattern__cell[data-flash="true"] {
   box-shadow:
@@ -232,13 +248,25 @@
   border-radius: var(--radius-card);
   background: var(--color-sand);
 }
+/* A tile to pick: the kit's felt choice tile (.ni-pick): cream felt, navy edge, a navy running stitch. */
 .ni-pattern__unit {
-  border-color: var(--color-ink);
-  background: var(--color-cloud);
-  box-shadow: var(--shadow-ledge), var(--shadow-highlight);
+  border-color: var(--color-sea-dark);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--unit-bg, var(--color-cloud));
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
+}
+.ni-pattern__unit::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: var(--stitch-width) dashed color-mix(in srgb, var(--color-sea-deep) 55%, transparent);
+  border-radius: calc(var(--radius-pebble) - 6px);
+  pointer-events: none;
 }
 .ni-pattern[data-tier="concrete"] .ni-pattern__unit {
-  background: var(--color-horizon);
+  --unit-bg: var(--color-horizon);
 }
 /* Typed patterns: the pad in two rows of six keys (1–6; 7, 8, 9, the wide 0, ⌫) under the
    strip, so the strip keeps the full width and the keys their age-mode size in a short area. */
@@ -319,7 +347,8 @@
   height: 70px;
   min-height: 70px;
   margin: 0;
-  border: 3px solid var(--color-ink);
+  /* A given number: a flat cream felt tile with the warm felt edge (as the strip's number tiles). */
+  border: 3px solid var(--felt-edge);
   border-radius: var(--radius-pebble);
   background: var(--color-cloud);
   color: var(--color-ink);
@@ -328,7 +357,24 @@
   font-weight: 800;
   line-height: 1;
 }
-.ni-pattern__tcell.ni-pattern__blank[data-empty="true"],
+/* The child's out-cells take the blank's states (empty, filled, active), over the given look. */
+.ni-pattern__tcell.ni-pattern__blank[data-empty="true"] {
+  border-style: dashed;
+  border-color: var(--color-ink-soft);
+}
+.ni-pattern__tcell.ni-pattern__blank:not([data-empty]),
+.ni-pattern__tcell.ni-pattern__blank[data-state="active"] {
+  border-style: solid;
+  border-color: var(--color-sea-dark);
+}
+/* The entry box's stitched ink writing line (.ni-number active), which the cell's own fill hides. */
+.ni-pattern__tcell.ni-pattern__blank[data-state="active"] {
+  background:
+    repeating-linear-gradient(90deg, var(--color-ink) 0 7px, transparent 7px 12px) center bottom 7px
+    / calc(100% - 24px) 3px no-repeat,
+    var(--color-cloud);
+}
+.ni-pattern__tcell.ni-pattern__blank[data-empty="true"]:not([data-state="active"]),
 .ni-pattern__pair[data-flash="true"] .ni-pattern__tcell {
   background: var(--color-sky-light);
 }

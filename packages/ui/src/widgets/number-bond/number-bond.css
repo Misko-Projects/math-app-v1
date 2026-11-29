@@ -201,7 +201,7 @@ span.ni-bondw__circle {
   border-radius: 50%;
 }
 .ni-bondw__lit {
-  box-shadow: 0 0 0 8px rgb(42 157 143 / 0.35);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-sea-deep) 35%, transparent);
 }
 .ni-bondw__bond[data-mini="true"] .ni-bondw__circle {
   border-width: 3px;
