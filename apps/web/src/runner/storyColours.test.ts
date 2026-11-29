@@ -47,6 +47,9 @@ describe('the colours a story names and the colours its scene is drawn in', () =
       'MDA.19.t3',
       'MEA.04.t1',
       'MEA.04.t3',
+      // #17 slice 6c: mass and volume stories (bar model, then words; no colour words).
+      'MEA.19.t1',
+      'MEA.19.t2',
       'MON.03.t1',
       'MON.03.t2',
       'MON.03.t4',

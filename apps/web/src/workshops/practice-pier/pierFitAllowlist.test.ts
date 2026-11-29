@@ -83,7 +83,8 @@ describe('the pier fit allowlist', () => {
       (t) => t.format === 'balance' || t.format === 'story-problem',
     );
     // #17 slice 4d adds nine grade 2 story-problem templates; slice 4e four balance templates.
-    expect(templates).toHaveLength(28);
+    // Slice 6c adds two mass and volume story-problem templates (MEA.19).
+    expect(templates).toHaveLength(30);
     for (const template of templates) {
       for (const viewport of FIT_VIEWPORTS) {
         expect(fitAllowance(template, viewport), `${template.id} at ${viewport}`).toBeNull();

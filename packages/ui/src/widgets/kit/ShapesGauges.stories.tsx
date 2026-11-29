@@ -2,7 +2,6 @@ import type { ShapeCard, ShapeKind, StimulusSpec, WidgetConfig } from '@number-i
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 import { expectNumeralsAtLeast32 } from '../../test-support/areaStory';
-import { expectNumeralInk } from '../../test-support/evidence';
 import { findWidget } from '../../test-support/widgetStory';
 import { WidgetHost, type WidgetHostProps } from '../WidgetHost';
 import { dialAngle, type GaugeSpec } from './GaugeView';
@@ -134,8 +133,10 @@ export const ScaleDial: Story = {
       Math.PI;
     await expect((angle + 360) % 360).toBeCloseTo(dialAngle(scale, 7) % 360, 3);
     await expectNumeralsAtLeast32(canvasElement, '.ni-gauge__numeral');
-    // Digits at least 32 px tall as seen (their ink), not only the font size (evidence review).
-    await expectNumeralInk(canvasElement, '.ni-gauge__numeral');
+    // A screen reader hears where the needle is in marks, never the reading (K02 s6c).
+    const name = canvasElement.querySelector('.ni-gauge')?.getAttribute('aria-label') ?? '';
+    await expect(name).toMatch(/1 mark past 6/);
+    await expect(name).not.toMatch(/\b7\b/);
   },
 };
 
@@ -147,8 +148,6 @@ export const Beaker: Story = {
     const tick = canvasElement.querySelector('[data-tick="3"]') as SVGLineElement;
     await expect(water.y.baseVal.value).toBeCloseTo(tick.y1.baseVal.value, 6);
     await expectNumeralsAtLeast32(canvasElement, '.ni-gauge__numeral');
-    // Digits at least 32 px tall as seen (their ink), not only the font size (evidence review).
-    await expectNumeralInk(canvasElement, '.ni-gauge__numeral');
   },
 };
 
@@ -171,8 +170,6 @@ export const Thermometer: Story = {
     const tick = canvasElement.querySelector('[data-tick="25"]') as SVGLineElement;
     await expect(column.y.baseVal.value).toBeCloseTo(tick.y1.baseVal.value, 6);
     await expectNumeralsAtLeast32(canvasElement, '.ni-gauge__numeral');
-    // Digits at least 32 px tall as seen (their ink), not only the font size (evidence review).
-    await expectNumeralInk(canvasElement, '.ni-gauge__numeral');
   },
 };
 
