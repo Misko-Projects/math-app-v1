@@ -73,6 +73,14 @@ import { offByOneCounting } from './rules/offByOneCounting';
 import { patternRestart } from './rules/patternRestart';
 import { perceptualSize } from './rules/perceptualSize';
 import { placeSwap } from './rules/placeSwap';
+import {
+  rectangleCalledRhombus,
+  rhombusCalledRectangle,
+  shapeByTurnOrSize,
+  squareNotRectangle,
+  squareNotRhombus,
+  turnedSquareDiamond,
+} from './rules/quads';
 import { recountFromOne } from './rules/recountFromOne';
 import { roundDownAlways, roundWrongPlace } from './rules/rounding';
 import {
@@ -190,6 +198,13 @@ const RULES: Record<string, MisconceptionRule> = {
   functionFirstPairDouble: functionFirstPairDouble,
   functionBackwards: functionBackwards,
   functionAddForTake: functionAddForTake,
+  // K02 (#17) slice 6e: grade 3 quadrilaterals and shape families
+  squareNotRectangle: squareNotRectangle,
+  squareNotRhombus: squareNotRhombus,
+  turnedSquareDiamond: turnedSquareDiamond,
+  shapeByTurnOrSize: shapeByTurnOrSize,
+  rectangleCalledRhombus: rectangleCalledRhombus,
+  rhombusCalledRectangle: rhombusCalledRectangle,
 };
 
 export function misconceptionRule(id: string): MisconceptionRule | undefined {

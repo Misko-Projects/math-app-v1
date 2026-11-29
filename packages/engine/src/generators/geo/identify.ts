@@ -37,6 +37,7 @@ import {
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
+import { buildQuads, QUADS_NARRATION, quadStepKey, quadsAccepts } from './quads3';
 import {
   type CardStyle,
   cardProps,
@@ -59,7 +60,7 @@ import {
   shapeStimulus,
 } from './shapes';
 
-const SETS = ['2d', '3d', 'polygons', 'quads', 'solids', 'attributes'] as const;
+const SETS = ['2d', '3d', 'polygons', 'quads', 'solids', 'attributes', 'quads3'] as const;
 const RULES = [
   'kind',
   'flat-solid',
@@ -71,6 +72,8 @@ const RULES = [
   'heavy',
   'long',
   'holds',
+  'square-corners',
+  'family',
 ] as const;
 type Rule = (typeof RULES)[number];
 const MODES = ['find-all', 'sort', 'odd-one-out'] as const;
@@ -357,6 +360,10 @@ function countOf(kind: ShapeKind, rule: 'sides' | 'corners' | 'faces'): number {
 
 function accepts(p: ParamValues, t: ItemTemplate): boolean {
   const set = asStr(p.set, '2d');
+  if (set === 'quads3') return quadsAccepts(p, t.format);
+  if (p.withSquare === true || p.sizes === true) return false;
+  const r = asRule(p);
+  if (r === 'square-corners' || r === 'family') return false;
   const rule = asRule(p);
   const mode = asStr(p.mode, 'find-all');
   const rep = t.representation;
@@ -868,7 +875,7 @@ export const geoIdentify: GeneratorDef = {
       type: 'string',
       values: [...SETS],
       default: { kind: 'const', value: '2d' },
-      doc: 'card universe: 2d (K shapes; the pattern blocks with the pattern-blocks representation), 3d (flat and solid mixed), polygons, quads, solids (real objects with the objects representation), attributes (MEA.15 objects)',
+      doc: 'card universe: 2d (K shapes; the pattern blocks with the pattern-blocks representation), 3d (flat and solid mixed), polygons, quads, solids (real objects with the objects representation), attributes (MEA.15 objects), quads3 (grade 3 quadrilaterals drawn with their marks: shape-sort only, rules kind / square-corners / equal-sides / family)',
     },
     rule: {
       type: 'string',
@@ -919,6 +926,16 @@ export const geoIdentify: GeneratorDef = {
       type: 'bool',
       default: { kind: 'const', value: false },
       doc: 'add a near-miss non-example (an open figure for a triangle, an oval for a circle); in a sort it fits no bin and stays in the tray',
+    },
+    withSquare: {
+      type: 'bool',
+      default: { kind: 'const', value: false },
+      doc: 'quads3 find-all for rectangle or rhombus: a square is always among the hits (GEO.14); off, no square is drawn (GEO.13)',
+    },
+    sizes: {
+      type: 'bool',
+      default: { kind: 'const', value: false },
+      doc: 'quads3 find-all: cards drawn at 0.85, 1 or 1.15 (the size misconception)',
     },
     thing: {
       type: 'string',
@@ -977,6 +994,7 @@ export const geoIdentify: GeneratorDef = {
       `gen.geo.identify.bin.sides-${n}`,
       `gen.geo.identify.bin.corners-${n}`,
     ]),
+    ...QUADS_NARRATION,
   ],
   sample: (spec, rng) => sampleAll(spec, rng),
   derive: () => ({}),
@@ -984,6 +1002,16 @@ export const geoIdentify: GeneratorDef = {
   build(ctx: BuildContext): GeneratorOutput {
     const { params, template: t, rng } = ctx;
     const set = asStr(params.set, '2d');
+    if (set === 'quads3') {
+      const q = buildQuads(params, rng, t.format);
+      return finish(geoIdentify, ctx, {
+        params,
+        vars: pickVars(t, q.vars),
+        widget: q.widget,
+        answer: q.answer,
+        math: q.math,
+      });
+    }
     const rule = asRule(params);
     const rep = t.representation;
     const c: Ctx = {
@@ -1048,6 +1076,7 @@ export const geoIdentify: GeneratorDef = {
     const params = out.params;
     const kind = asKind(params.kind, 'triangle');
     const kindVars = { kind, one: 1 };
+    if (params.set === 'quads3') return quadsSolution(out);
     switch (w.format) {
       case 'shape-sort': {
         if (w.mode === 'odd-one-out' && a.kind === 'choice') {
@@ -1171,4 +1200,42 @@ function sortPlacement(out: GeneratorOutput): Record<string, string[]> {
     if (bin) placement[bin.id]?.push(card.id);
   }
   return placement;
+}
+
+/**
+ * A quads3 worked solution: each card that fits (find-all) or each card to its bin (sorts), with
+ * the attribute that puts it there ("this square has 4 square corners, so it is a rectangle too").
+ */
+function quadsSolution(out: GeneratorOutput): LessonStep[] {
+  const w = out.widget;
+  const a = out.answer;
+  const rule = asStr(out.params.rule, 'kind');
+  const kind = asStr(out.params.kind, 'square');
+  if (w.format === 'numeral-pick' && a.kind === 'choice') {
+    return [
+      step('gen.geo.quads.look'),
+      step(`gen.geo.quads.fits.square-${kind}`, {}, { op: 'answer', args: { id: a.id } }),
+    ];
+  }
+  if (w.format !== 'shape-sort' || a.kind !== 'state') return [];
+  const formOf = (id: string) => {
+    const c = w.cards.find((x) => x.id === id)?.card;
+    return c && !('kind' in c) ? c.form : undefined;
+  };
+  const steps: LessonStep[] = [step('gen.geo.quads.look')];
+  if (a.checker === 'select.exactSet') {
+    for (const id of a.target.ids as string[]) {
+      const f = formOf(id);
+      if (f) steps.push(step(quadStepKey(f, rule, kind), {}, { op: 'drag-card', args: { id } }));
+    }
+    return steps;
+  }
+  for (const [bin, ids] of Object.entries(sortPlacement(out))) {
+    for (const id of ids) {
+      const f = formOf(id);
+      if (f)
+        steps.push(step(quadStepKey(f, rule, kind), {}, { op: 'drag-card', args: { id, bin } }));
+    }
+  }
+  return steps;
 }
