@@ -361,6 +361,12 @@ export interface NumberLineJumpConfig extends WidgetBase {
   path: 'stones' | 'line' | 'open' | 'timeline';
   thenAsk: 'landing' | 'total-jump' | null;
   unit?: 'min';
+  /**
+   * K02 slice 6b (TIM.06, TIM.07), `path: timeline` with `unit: 'min'` only: values are minutes
+   * after `clockHour`:00, labelled only on whole hours, in clock time ("3:00", "4:00"); the hour
+   * ticks are long and the target carries a dot like the start.
+   */
+  clockHour?: number;
 }
 export const numberLineJumpConfigSchema = z.object({
   format: z.literal('number-line-jump'),
@@ -376,6 +382,7 @@ export const numberLineJumpConfigSchema = z.object({
   path: z.enum(['stones', 'line', 'open', 'timeline']),
   thenAsk: z.enum(['landing', 'total-jump']).nullable(),
   unit: z.literal('min').optional(),
+  clockHour: z.number().int().min(1).max(12).optional(),
 });
 assertType<Equals<z.infer<typeof numberLineJumpConfigSchema>, NumberLineJumpConfig>>(true);
 
@@ -668,7 +675,11 @@ export interface ClockSetConfig extends WidgetBase {
   precision: 60 | 30 | 15 | 5 | 1;
   showDigital: boolean;
   prompt: 'digital' | 'spoken' | 'elapsed';
-  elapsed?: { from: { h: number; m: number }; minutes: number };
+  /**
+   * The elapsed prompt (TIM.06, TIM.07): the target is `from` plus `minutes`, or with `before`
+   * (K02 slice 6b, find a start time) `from` minus `minutes`, where `from` is then the end time.
+   */
+  elapsed?: { from: { h: number; m: number }; minutes: number; before?: boolean };
 }
 export const clockSetConfigSchema = z.object({
   format: z.literal('clock-set'),
@@ -678,7 +689,13 @@ export const clockSetConfigSchema = z.object({
   precision: z.literal([60, 30, 15, 5, 1]),
   showDigital: z.boolean(),
   prompt: z.enum(['digital', 'spoken', 'elapsed']),
-  elapsed: z.object({ from: hm, minutes: posInt.max(CLOCK_ELAPSED_MAX) }).optional(),
+  elapsed: z
+    .object({
+      from: hm,
+      minutes: posInt.max(CLOCK_ELAPSED_MAX),
+      before: z.boolean().optional(),
+    })
+    .optional(),
 });
 assertType<Equals<z.infer<typeof clockSetConfigSchema>, ClockSetConfig>>(true);
 
@@ -690,6 +707,11 @@ export interface ClockReadConfig extends WidgetBase {
   input: 'digital-pad' | 'pick';
   options?: { id: string; label: string; speak?: NarrationKey }[];
   ampm?: { scene: ContextId; isPm: boolean };
+  /**
+   * K02 slice 6b (TIM.03): a lens beside the face draws the five-minute stretch of the rim the
+   * long hand lies in, magnified, so single minutes are counted at a size a child can count.
+   */
+  lens?: boolean;
 }
 export const clockReadConfigSchema = z.object({
   format: z.literal('clock-read'),
@@ -708,6 +730,7 @@ export const clockReadConfigSchema = z.object({
     .max(CLOCK_READ_OPTIONS_MAX)
     .optional(),
   ampm: z.object({ scene: contextIdSchema, isPm: z.boolean() }).optional(),
+  lens: z.boolean().optional(),
 });
 assertType<Equals<z.infer<typeof clockReadConfigSchema>, ClockReadConfig>>(true);
 
