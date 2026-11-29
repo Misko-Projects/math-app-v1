@@ -921,7 +921,7 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     where:
       '.ni-iconbtn[aria-pressed="true"]:focus-visible, .ni-iconbtn[aria-pressed="true"][data-preview="focus"]',
     category: 'state-ring',
-    hits: 1,
+    hits: 2,
     reason: 'keyboard focus: the app focus ring (4 px ink, clear of the control)',
   },
   {
@@ -1040,7 +1040,7 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     file: 'packages/ui/src/widgets/compare/compare.css',
     where: '.ni-cmp__sym[data-chosen="true"]',
     category: 'state-ring',
-    hits: 1,
+    hits: 2,
     reason: 'picked / on: the app picked look (an ink ring, not colour alone)',
   },
   {

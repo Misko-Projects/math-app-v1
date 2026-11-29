@@ -58,8 +58,12 @@ export function scanCss(file: string, source: string): InkHit[] {
           .slice(colon + 1)
           .trim()
           .replace(/\s+/g, ' ');
-        if (EDGE_PROP.test(prop) && INK_VALUE.test(value)) {
-          hits.push({ file, where: selector, what: `${prop}: ${value}` });
+        if (EDGE_PROP.test(prop)) {
+          // One hit per ink layer, so a second ink ring added to an allowed shadow list counts.
+          const layers = value.match(new RegExp(INK_VALUE.source, 'gi'))?.length ?? 0;
+          for (let n = 0; n < layers; n++) {
+            hits.push({ file, where: selector, what: `${prop}: ${value}` });
+          }
         }
       }
       if (c === '}') stack.pop();
@@ -169,10 +173,10 @@ export function scanTsx(file: string, source: string): InkHit[] {
     }
   }
   // Spread art helpers that return a stroke: {...stroke('ink', 2)}, {...line('ink-soft', 1.2)}.
-  for (const m of src.matchAll(
-    /\{\s*\.\.\.\s*(stroke|line)\(\s*(['"])ink(?:-soft)?\2[^)]*\)\s*\}/g,
-  )) {
-    hits.push({ file, where: ownerAt(m.index as number), what: m[0].replace(/\s+/g, ' ') });
+  // Only the colour argument matters, so any width expression after it is fine.
+  for (const m of src.matchAll(/\{\s*\.\.\.\s*(stroke|line)\(\s*(['"])ink(?:-soft)?\2/g)) {
+    const at = m.index as number;
+    hits.push({ file, where: ownerAt(at), what: valueAt(src, at).replace(/\s+/g, ' ') });
   }
   // Tailwind classes.
   for (const m of src.matchAll(TW_INK)) {

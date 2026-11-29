@@ -60,11 +60,15 @@ describe('the ink scan', () => {
         background: var(--color-ink);
       }
       @media (prefers-reduced-motion: reduce) { .ni-d { outline: 4px solid #264653; } }
+      .ni-f { box-shadow: 0 0 0 5px var(--color-ink), 0 6px 0 5px var(--color-ink); }
       .ni-e { border: 3px solid var(--color-wood-deep); fill: var(--color-ink); }`;
     expect(scanCss('x.css', css).map((h) => `${h.where} | ${h.what}`)).toEqual([
       '.ni-a | border: 3px solid var(--color-ink)',
       '.ni-b, .ni-c[data-x="1"] | box-shadow: 0 0 0 3px var(--color-cloud), 0 0 0 5px var(--color-ink)',
       '.ni-d | outline: 4px solid #264653',
+      // Two ink layers in one shadow list: two edges, so a second ring counts.
+      '.ni-f | box-shadow: 0 0 0 5px var(--color-ink), 0 6px 0 5px var(--color-ink)',
+      '.ni-f | box-shadow: 0 0 0 5px var(--color-ink), 0 6px 0 5px var(--color-ink)',
     ]);
   });
 
@@ -80,13 +84,14 @@ function Chip({ have }: { have: boolean }) {
 }
 const Art = () => <rect stroke={paint('ink-soft')} />;
 function Tower() {
-  return <g><circle r={4} fill={paint('cloud')} {...stroke('ink', 2)} /><path {...line('wood-deep', 1)} /></g>;
+  return <g><circle r={4} fill={paint('cloud')} {...stroke('ink', 2)} /><path {...line('ink-soft', Math.max(1, w))} /><path {...line('wood-deep', 1)} /></g>;
 }`;
     expect(scanTsx('x.tsx', tsx).map((h) => `${h.where} | ${h.what}`)).toEqual([
       'Badge | stroke={INK}',
       "Art | stroke={paint('ink-soft')}",
       "Chip | outline: '2px dashed rgb(58 45 41 / 0.5)'",
       "Tower | {...stroke('ink', 2)}",
+      "Tower | {...line('ink-soft', Math.max(1, w))}",
       'Chip | class focus-visible:outline-ink',
     ]);
   });
