@@ -391,8 +391,13 @@
 .ni-ssort[data-big-cards="true"] {
   padding: 2px 4px 2px;
 }
-.ni-ssort[data-big-cards="true"] .ni-ssort__cards {
+.ni-ssort[data-big-cards="true"] .ni-ssort__tray-cards {
   padding: 2px 4px;
+}
+/* The name area takes taps for its bin (the widget forwards them to the bin's pad). */
+.ni-ssort[data-big-cards="true"] .ni-ssort__bin-head {
+  pointer-events: auto;
+  cursor: pointer;
 }
 .ni-ssort[data-big-cards="true"] .ni-ssort__bin-cards {
   padding: 2px 4px 12px;

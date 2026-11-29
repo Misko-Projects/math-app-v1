@@ -3956,6 +3956,42 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
           out.push(`${form}: a mark within 3 px of its card's edge`);
     return [...new Set(out)];
   };
+  /**
+   * The big-card sort: every bin keeps a 64 × 64 px region a tap reaches it through (its pad or
+   * its name, not a card), found by pointer hit-testing on an 8 px grid (PR #161 review R3).
+   */
+  const binTapIssues = (): string[] => {
+    if (!document.querySelector('.ni-ssort[data-big-cards="true"]')) return [];
+    const out: string[] = [];
+    for (const bin of document.querySelectorAll<HTMLElement>('.ni-ssort__bin')) {
+      const r = bin.getBoundingClientRect();
+      const step = 8;
+      const cols = Math.floor(r.width / step);
+      const rows = Math.floor(r.height / step);
+      const ok: boolean[][] = [];
+      for (let i = 0; i < cols; i += 1) {
+        const col: boolean[] = [];
+        for (let j = 0; j < rows; j += 1) {
+          const hit = document.elementFromPoint(r.left + i * step + 4, r.top + j * step + 4);
+          // The tap must land on this bin's own target: its pad, or its tappable name.
+          const target = hit?.closest('.ni-ssort__pad, [data-drop-head]');
+          col.push(!!target && target.closest('.ni-ssort__bin') === bin);
+        }
+        ok.push(col);
+      }
+      const n = 64 / step;
+      let found = false;
+      for (let i = 0; i + n <= cols && !found; i += 1)
+        for (let j = 0; j + n <= rows && !found; j += 1) {
+          let all = true;
+          for (let a = 0; a < n && all; a += 1)
+            for (let b = 0; b < n && all; b += 1) all = ok[i + a]?.[j + b] === true;
+          found = all;
+        }
+      if (!found) out.push(`bin ${bin.dataset.bin} has no 64 px tap region`);
+    }
+    return out;
+  };
   /** Keyboard only (no pointer waits): Space picks a find-all card or a choice. */
   const press = async (sel: string, key = ' ') => {
     const el = document.querySelector<HTMLElement>(sel);
@@ -3985,7 +4021,7 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
         const what = `${id} s${seed}`;
         const item = engine.generateItem(tplOf(id), seed);
         const check = async (state: string) => {
-          const got = [...(await measure(id)), ...markIssues()];
+          const got = [...(await measure(id)), ...markIssues(), ...binTapIssues()];
           if (got.length > 0) failing.push(`${what} ${state}: ${got.join('; ')}`);
           if (seed === 1) await shot(id, state);
         };
@@ -4028,7 +4064,17 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
           continue;
         }
         const bins = (w.bins ?? []).map((b) => b.id);
-        for (const c of w.cards) await move(c.id, bins[bins.length - 1] as string);
+        // Every card into the last bin; the last one by a tap on the bin's name (PR #161 R3).
+        const lastBin = bins[bins.length - 1] as string;
+        for (const c of w.cards.slice(0, -1)) await move(c.id, lastBin);
+        const final = w.cards[w.cards.length - 1]?.id as string;
+        await press(`.ni-ssort__card[data-id="${final}"]`, '{Enter}');
+        const head = document.querySelector<HTMLElement>(`[data-drop-head="${lastBin}"]`);
+        if (w.bigCards && !head) failing.push(`${what}: bin ${lastBin} has no tappable name`);
+        if (head) {
+          head.click();
+          await frame();
+        } else await press(`.ni-ssort__bin[data-bin="${lastBin}"] > .ni-ssort__pad`, '{Enter}');
         const inBin = (b: string) =>
           document.querySelectorAll(`.ni-ssort__bin[data-bin="${b}"] .ni-ssort__card`).length;
         if (inBin(bins[bins.length - 1] as string) !== w.cards.length)

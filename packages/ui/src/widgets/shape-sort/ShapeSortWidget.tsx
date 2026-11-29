@@ -639,7 +639,24 @@ export function ShapeSortWidget({
             {pad(b.id, t(b.label))}
             {/* The bin's picture and its name, ABOVE its frame: rings inside the frame never
                 touch the name (evidence review). */}
-            <span className="ni-ssort__bin-head" aria-hidden="true">
+            {/* On the big-card sort the name is part of the bin's drop target too (its cards
+                cover the frame): a tap there is a tap on the bin's own pad (PR #161 review R3).
+                Keyboard and screen readers keep the pad alone, named once. */}
+            <span
+              className="ni-ssort__bin-head"
+              aria-hidden="true"
+              data-drop-head={big ? b.id : undefined}
+              onClick={
+                big
+                  ? () =>
+                      root.current
+                        ?.querySelector<HTMLElement>(
+                          `.ni-ssort__bin[data-bin="${b.id}"] > .ni-ssort__pad`,
+                        )
+                        ?.click()
+                  : undefined
+              }
+            >
               {binIcons[bi] ? (
                 <span className="ni-ssort__bin-icon" data-bin-icon={b.id}>
                   {binIcons[bi]}

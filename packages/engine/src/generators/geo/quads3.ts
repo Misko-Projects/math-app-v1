@@ -349,6 +349,9 @@ export function quadStepKey(form: QuadForm, rule: string, kind: string): string 
 }
 
 export const QUADS_NARRATION = [
+  // GEO.13.t1's {attr|word} phrases (V16 requires them; PR #161 review R3).
+  'word.square-corners',
+  'word.equal-sides',
   'gen.geo.quads.look',
   'gen.geo.quads.fits.square',
   'gen.geo.quads.fits.rectangle',
