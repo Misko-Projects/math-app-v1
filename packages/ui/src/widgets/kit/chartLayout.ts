@@ -128,6 +128,12 @@ export const FRAC_LABEL_FONT = 36;
 export const FRAC_LABEL_H = 2 * FRAC_LABEL_FONT + 8;
 /** A stacked fraction label's width (one digit over one digit). */
 export const FRAC_LABEL_W = 28;
+/**
+ * The whole numeral of a label on a plot in halves or quarters: as tall as the stacked fraction
+ * beside it, as a mixed number is written (the "6" of "6 ¼" is the bigger figure).
+ */
+export const FINE_WHOLE_FONT = 52;
+const FINE_DIGIT_PX = 32;
 /** Space between a whole numeral and its fraction in a label ("2 ¾"). */
 export const FRAC_LABEL_GAP = 4;
 /** Neighbouring axis labels keep at least this much space between them. */
@@ -136,7 +142,7 @@ export const LABEL_CLEAR_PX = 12;
 export function lineLabelWidth(v: number): number {
   const whole = Math.floor(v + 1e-9);
   const frac = Math.abs(v - whole) > 1e-9;
-  const wholeW = whole > 0 || !frac ? String(whole).length * DIGIT_PX : 0;
+  const wholeW = whole > 0 || !frac ? String(whole).length * FINE_DIGIT_PX : 0;
   return frac ? wholeW + (wholeW > 0 ? FRAC_LABEL_GAP : 0) + FRAC_LABEL_W : wholeW;
 }
 /** Gridlines of a bar graph are at least this far apart (closer ones are thinned out). */

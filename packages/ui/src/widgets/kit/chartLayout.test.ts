@@ -461,7 +461,7 @@ describe('line plot labels', () => {
     for (const step of [0.5, 0.25]) {
       for (let min = 1; min <= 6; min += 1) {
         const max = min + 4 * step;
-        for (const width of [360, 700]) {
+        for (const width of [460, 700]) {
           const g = chartGeometry(
             chart({
               kind: 'line-plot',

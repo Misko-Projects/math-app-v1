@@ -3738,7 +3738,7 @@ describe.each(FIT_VIEWPORTS)(
       const misfit = [...(await measure('DAT.08.t1')), ...plotIssues('.ni-bgr')];
       if (misfit.length > 0) failing.push(`dense: ${misfit.join('; ')}`);
       await shot('DAT.08.t1', 'dense');
-      show(dense, 'g1-up', { line: { say: 'fb.mc.lineplot-wrong-stack' } }, undefined, true);
+      show(dense, 'g1-up', { line: { say: 'h.lineplot-range.longer' } }, undefined, true);
       await frame();
       const wrong = [...(await measure('DAT.08.t1')), ...plotIssues('.ni-bgr')];
       if (wrong.length > 0) failing.push(`dense wrong: ${wrong.join('; ')}`);
@@ -3798,7 +3798,7 @@ describe.each(FIT_VIEWPORTS)(
         await settle('.ni-bgb__chip[data-item="mark"]');
         misfit.push(...(await measure(id)), ...plotIssues('.ni-bgb__chart'));
         await shot(id, `dense-${values[1]}`);
-        show(dense, 'g1-up', { line: { say: 'fb.mc.lineplot-wrong-stack' } }, undefined, true);
+        show(dense, 'g1-up', { line: { say: 'h.lineplot.one-each' } }, undefined, true);
         await frame();
         misfit.push(...(await measure(id)));
       }

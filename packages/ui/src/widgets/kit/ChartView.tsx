@@ -8,6 +8,7 @@ import {
   type Box,
   type ChartGeometry,
   chartGeometry,
+  FINE_WHOLE_FONT,
   FRAC_LABEL_FONT,
   FRAC_LABEL_GAP,
   FRAC_LABEL_H,
@@ -597,9 +598,9 @@ function FineLabel({ value, x, y, g }: { value: number; x: number; y: number; g:
         className="ni-chart__numeral"
         data-label={value}
         x={x}
-        y={mid + g.numeral * 0.35}
+        y={mid + FINE_WHOLE_FONT * 0.35}
         textAnchor="middle"
-        fontSize={g.numeral}
+        fontSize={FINE_WHOLE_FONT}
       >
         {whole}
       </text>
@@ -613,9 +614,9 @@ function FineLabel({ value, x, y, g }: { value: number; x: number; y: number; g:
         <text
           className="ni-chart__numeral"
           x={left + wholeW / 2}
-          y={mid + g.numeral * 0.35}
+          y={mid + FINE_WHOLE_FONT * 0.35}
           textAnchor="middle"
-          fontSize={g.numeral}
+          fontSize={FINE_WHOLE_FONT}
         >
           {whole}
         </text>
