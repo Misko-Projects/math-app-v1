@@ -371,3 +371,80 @@ describe('PR #161 review R1', () => {
     }
   });
 });
+
+describe('GEO.13.t1: find-all by one attribute (PR #161 evidence review)', () => {
+  for (const rule of ['square-corners', 'equal-sides'] as const) {
+    it(`${rule}: hits are exactly the cards with it, and its near miss is always shown`, () => {
+      const has = rule === 'square-corners' ? isRectangle : isRhombus;
+      const near = rule === 'square-corners' ? 'rhombus-70' : 'rect-3-2';
+      for (const seed of SEEDS) {
+        const hits = 2 + (seed % 2);
+        const item = draw(
+          'shape-sort',
+          { mode: 'find-all', rule, hits, nonPrototypical: seed % 2 === 0 },
+          seed,
+        );
+        const w = item.widget;
+        if (w.format !== 'shape-sort' || item.answer.kind !== 'state') throw new Error('find');
+        expect(w.cards).toHaveLength(QUAD_PICK_CARDS);
+        expect(w.bigCards).toBeUndefined();
+        for (const c of cardsOf(item)) cardIsDrawn(c, false);
+        const forms = cardsOf(item).map((c) => c.form as QuadForm);
+        expect(forms.filter((f) => f === near)).toHaveLength(1);
+        const want = w.cards
+          .filter((c) => has((c.card as ShapeCard).form as QuadForm))
+          .map((c) => c.id);
+        expect(item.answer.target.ids).toEqual(want);
+        expect(want).toHaveLength(hits);
+        expect(item.params.rule).toBe(rule);
+      }
+    });
+  }
+
+  it('the family sort draws 4 big cards: squares, 3:2 rectangles and rhombuses only', () => {
+    for (const seed of SEEDS) {
+      const item = draw('shape-sort', { mode: 'sort', rule: 'family', nearMiss: true }, seed);
+      const w = item.widget;
+      if (w.format !== 'shape-sort') throw new Error('sort');
+      expect(w.bigCards).toBe(true);
+      expect(w.cards).toHaveLength(4);
+      for (const c of cardsOf(item))
+        expect(['square', 'rect-3-2', 'rhombus-60', 'rhombus-70']).toContain(c.form);
+    }
+  });
+});
+
+describe('PR #161 review R2', () => {
+  it('both resized hits left out (a square and a rectangle) is the turn-or-size rule alone', () => {
+    let seen = 0;
+    for (const seed of SEEDS) {
+      const item = draw(
+        'shape-sort',
+        {
+          mode: 'find-all',
+          rule: 'kind',
+          kind: 'rectangle',
+          withSquare: true,
+          hits: 3,
+          nonPrototypical: false,
+          sizes: true,
+        },
+        seed,
+      );
+      const w = item.widget;
+      if (w.format !== 'shape-sort' || item.answer.kind !== 'state') continue;
+      const hits = item.answer.target.ids as string[];
+      const card = (id: string) => w.cards.find((c) => c.id === id)?.card as ShapeCard;
+      const resized = hits.filter((id) => card(id).scale !== 1);
+      const kept = hits.filter((id) => card(id).scale === 1);
+      if (kept.length === 0) continue;
+      if (!resized.some((id) => card(id).form === 'square')) continue;
+      if (!resized.some((id) => card(id).form !== 'square')) continue;
+      seen += 1;
+      const r = { kind: 'state' as const, value: { ids: kept } };
+      expect(misconceptionRule('shapeByTurnOrSize')?.match(item, r)).toBe(true);
+      expect(misconceptionRule('squareNotRectangle')?.match(item, r)).toBe(false);
+    }
+    expect(seen).toBeGreaterThan(3);
+  });
+});

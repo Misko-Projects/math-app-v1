@@ -109,7 +109,13 @@ sk.GEO.14.intro:
   text: "A square is a rectangle, and a square is a rhombus too!"
   level: "3"
 tp.GEO.13.t1.prompt:
-  text: "Sort the shapes. Look at the marks."
+  text: "Tap every shape with {attr|word}."
+  level: "3"
+word.square-corners:
+  text: "4 square corners"
+  level: "3"
+word.equal-sides:
+  text: "all 4 sides the same length"
   level: "3"
 tp.GEO.13.t2.prompt:
   text: "Tap every {kind|shape:one}."

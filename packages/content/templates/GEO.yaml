@@ -916,13 +916,16 @@ templates:
     tier: concrete
     representation: shapes
     generator: geo.identify
+    # One attribute per item, always with its near miss (the 70° rhombus for corners, the 3:2
+    # rectangle for sides); find-all, so the kite and plain quadrilateral draw at find-all size
+    # (PR #161 evidence review: sort cards were too small for the marks).
     params:
       set: quads3
-      mode: sort
+      mode: find-all
       rule: { choice: [square-corners, equal-sides] }
+      hits: { int: [2, 3] }
       nonPrototypical: { bool: 0.5 }
-      nearMiss: { bool: 0.5 }
-    difficulty: { base: -0.2 }
+    difficulty: { base: -0.9 }
     narration:
       prompt: tp.GEO.13.t1.prompt
       hints: [h.geo.quads.box-marks, h.geo.quads.tick-marks, h.geo.quads.every-mark]

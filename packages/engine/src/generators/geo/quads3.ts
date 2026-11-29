@@ -40,9 +40,9 @@ export const QUAD_RULES = ['kind', 'square-corners', 'equal-sides', 'family'] as
 export const QUAD_KINDS = ['square', 'rectangle', 'rhombus'] as const;
 type QuadKind = (typeof QUAD_KINDS)[number];
 
-/** Find-all: 6 cards (two rows of three at the smallest area); sorts: 5 (one row each). */
+/** Find-all: 6 cards (two rows of three at the smallest area); sorts: 4 big cards (bigCards). */
 export const QUAD_PICK_CARDS = 6;
-export const QUAD_SORT_CARDS = 5;
+export const QUAD_SORT_CARDS = 4;
 
 const ATTR = Object.fromEntries(QUAD_FORMS.map((f) => [f, quadAttributes(f)])) as Record<
   QuadForm,
@@ -86,7 +86,9 @@ export function quadCard(
       solid: false,
     },
     rotationDeg: opts.turned && rng.int(0, 2) > 0 ? rng.pick(QUAD_TURNS) : 0,
-    scale: opts.sizes ? rng.pick(QUAD_SCALES) : 1,
+    // Sizes vary only on the forms a size item asks about (squares, rectangles, rhombuses): a
+    // smaller kite would bring its two short-side ticks within 3 px (PR #161 evidence review).
+    scale: opts.sizes && (a.rightAngles === 4 || a.equalSides) ? rng.pick(QUAD_SCALES) : 1,
     color: rng.pick(QUAD_COLORS),
   };
 }
@@ -151,6 +153,10 @@ export function quadsAccepts(p: Record<string, unknown>, format: string): boolea
   if (format !== 'shape-sort') return false;
   const mode = asStr(p.mode as string, 'find-all');
   if (!(QUAD_RULES as readonly string[]).includes(rule)) return false;
+  if (mode === 'find-all' && (rule === 'square-corners' || rule === 'equal-sides')) {
+    const hits = asNum(p.hits as number, 2);
+    return hits >= 1 && hits <= 3 && p.withSquare !== true;
+  }
   if (rule === 'kind') {
     const hits = asNum(p.hits as number, 2);
     return (
@@ -250,6 +256,37 @@ export function buildQuads(p: Record<string, unknown>, rng: Rng, format: string)
     };
   }
 
+  if (asStr(p.mode as string, 'find-all') === 'find-all') {
+    // GEO.13.t1: "Tap every shape with 4 square corners" / "with all 4 sides the same length".
+    // Always the near miss as a non-hit: the 70° rhombus (corners), the 3:2 rectangle (sides).
+    const has = (f: QuadForm) => (rule === 'square-corners' ? isRectangle(f) : isRhombus(f));
+    const near: QuadForm = rule === 'square-corners' ? 'rhombus-70' : 'rect-3-2';
+    const hits = asNum(p.hits as number, 2);
+    const all = QUAD_FORMS.filter((f) => f !== near);
+    const hitForms = drawForms(
+      c,
+      all.filter((f) => has(f)),
+      hits,
+    );
+    const rest = drawForms(
+      c,
+      all.filter((f) => !has(f)),
+      QUAD_PICK_CARDS - hits - 1,
+    );
+    const forms = layout.shuffle([...hitForms, near, ...rest]);
+    const cards = withIds(forms);
+    const ids = cards.filter((x) => has(x.card.form as QuadForm)).map((x) => x.id);
+    math.cards = QUAD_PICK_CARDS - 4;
+    math.nearMiss = 1;
+    return {
+      widget: { format: 'shape-sort', cards, bins: null, mode: 'find-all' },
+      answer: { kind: 'state', checker: 'select.exactSet', target: { ids } },
+      vars: { attr: rule, one: 1 },
+      math,
+      highlight: [],
+    };
+  }
+
   const bins =
     rule === 'family'
       ? FAMILY_BINS.map((b) => ({ ...b }))
@@ -280,6 +317,7 @@ export function buildQuads(p: Record<string, unknown>, rng: Rng, format: string)
       cards,
       bins: bins.map((b) => ({ id: b.id, label: b.label, rule: b.rule })),
       mode: 'sort',
+      bigCards: true,
     },
     answer: {
       kind: 'state',

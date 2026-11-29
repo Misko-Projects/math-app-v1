@@ -3840,7 +3840,7 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
   const settle = async (sel: string) => {
     for (let k = 0; k < 120 && !document.querySelector(sel); k += 1) await frame();
   };
-  /** Every form card's marks inside its picture; full-size strokes on a card 72+ px across. */
+  /** Every form card's marks inside its picture and 3 px clear; full 3 px strokes on the big-card sort. */
   const markIssues = (): string[] => {
     const out: string[] = [];
     for (const svg of document.querySelectorAll<SVGSVGElement>('svg.ni-shape[data-form]')) {
@@ -3857,13 +3857,104 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
         )
           out.push(`a ${svg.dataset.form} mark leaves its picture`);
         const stroke = Number.parseFloat(m.style.strokeWidth) * scale;
-        if (box.width >= 72 && Math.abs(stroke - 3) > 0.2)
+        if (svg.closest('.ni-ssort[data-big-cards]') && Math.abs(stroke - 3) > 0.2)
           out.push(
             `a ${svg.dataset.form} mark is ${stroke.toFixed(1)} px on a ${box.width} px card`,
           );
       }
+      if (box.width >= 72) out.push(...clearance(svg));
+    }
+    // Every bin name whole: none cut short (an ellipsis) in any state.
+    for (const l of document.querySelectorAll<HTMLElement>('.ni-ssort__label'))
+      if (l.scrollWidth > l.clientWidth + 0.5)
+        out.push(
+          `bin name "${l.textContent}" is cut short (${l.scrollWidth} > ${l.clientWidth}; bin ${l.closest('.ni-ssort__bin')?.getBoundingClientRect().width})`,
+        );
+    // The big-card sort: one face of 96+ px for every card, in every state (PR #161 evidence).
+    if (document.querySelector('.ni-ssort[data-big-cards="true"]')) {
+      const faces = [...document.querySelectorAll('.ni-ssort__card svg.ni-shape')].map(
+        (x) => x.getBoundingClientRect().width,
+      );
+      if (Math.min(...faces) < 96 - 0.5) out.push(`a sort card face is ${Math.min(...faces)} px`);
+      if (Math.max(...faces) - Math.min(...faces) > 0.5) out.push('sort cards differ in size');
     }
     return out;
+  };
+  type P = [number, number];
+  /** Screen points of an element's own coordinates. */
+  const toScreen = (el: SVGGraphicsElement, pts: P[]): P[] => {
+    const m = el.getScreenCTM();
+    if (!m) return [];
+    return pts.map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+  };
+  const segDist = (p: P, a: P, b: P) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const t = Math.max(
+      0,
+      Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)),
+    );
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  const polyDist = (u: P[], v: P[]) => {
+    let d = Number.POSITIVE_INFINITY;
+    for (let i = 0; i + 1 < u.length; i += 1)
+      for (let j = 0; j + 1 < v.length; j += 1) {
+        const [a, b] = [u[i] as P, u[i + 1] as P];
+        const [c, e] = [v[j] as P, v[j + 1] as P];
+        d = Math.min(d, segDist(a, c, e), segDist(b, c, e), segDist(c, a, b), segDist(e, a, b));
+      }
+    return d;
+  };
+  /**
+   * From the drawn marks (screen coordinates): every two marks, and every mark and a corner of the
+   * shape, 3+ px clear (stroke edges: centre lines 6 px apart, 4.5 px from a corner); every mark
+   * 3+ px inside its card.
+   */
+  const clearance = (svg: SVGSVGElement): string[] => {
+    const out: string[] = [];
+    const form = svg.dataset.form;
+    const marks: P[][] = [];
+    for (const t of svg.querySelectorAll<SVGLineElement>('.ni-shape__tick'))
+      marks.push(
+        toScreen(t, [
+          [t.x1.baseVal.value, t.y1.baseVal.value],
+          [t.x2.baseVal.value, t.y2.baseVal.value],
+        ]),
+      );
+    for (const b of svg.querySelectorAll<SVGPathElement>('.ni-shape__box')) {
+      const nums = (b.getAttribute('d') ?? '').match(/-?[\d.]+(e-?\d+)?/g)?.map(Number) ?? [];
+      const pts: P[] = [];
+      for (let i = 0; i + 1 < nums.length; i += 2)
+        pts.push([nums[i] as number, nums[i + 1] as number]);
+      marks.push(toScreen(b, pts));
+    }
+    const poly = svg.querySelector<SVGPolygonElement>('.ni-shape__fill');
+    const corners = poly
+      ? toScreen(
+          poly,
+          [...poly.points].map((q) => [q.x, q.y] as P),
+        )
+      : [];
+    for (let i = 0; i < marks.length; i += 1) {
+      for (let j = i + 1; j < marks.length; j += 1)
+        if (polyDist(marks[i] as P[], marks[j] as P[]) < 6 - 0.3)
+          out.push(`${form}: two marks closer than 3 px`);
+      for (const c of corners)
+        if (polyDist(marks[i] as P[], [c, c]) < 4.5 - 0.3) out.push(`${form}: a mark on a corner`);
+    }
+    const card = svg.closest('.ni-ssort__card, .ni-pick') ?? svg;
+    const r = card.getBoundingClientRect();
+    for (const m of marks)
+      for (const [x, y] of m)
+        if (
+          x - 1.5 < r.left + 3 ||
+          x + 1.5 > r.right - 3 ||
+          y - 1.5 < r.top + 3 ||
+          y + 1.5 > r.bottom - 3
+        )
+          out.push(`${form}: a mark within 3 px of its card's edge`);
+    return [...new Set(out)];
   };
   /** Keyboard only (no pointer waits): Space picks a find-all card or a choice. */
   const press = async (sel: string, key = ' ') => {
@@ -3923,7 +4014,10 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
           if (squares.length > 0 && squares.length < hits.length) {
             const ids = hits.filter((h) => !squares.includes(h));
             const say = engine.checkResponse(item, { kind: 'state', value: { ids } }).feedback;
-            if (!/^fb\.mc\.(square-not-|turned-square)/.test(say))
+            if (
+              item.params.withSquare === true &&
+              !/^fb\.mc\.(square-not-|turned-square)/.test(say)
+            )
               failing.push(`${what}: the square left out says ${say}`);
             show(item, 'g1-up', { line: { say } }, undefined, true);
             await frame();

@@ -51,12 +51,12 @@ const card = (id: string, form: QuadForm, rotationDeg = 0, scale = 1, color = 'y
 const family: Config = {
   format: 'shape-sort',
   mode: 'sort',
+  bigCards: true,
   cards: [
     card('c0', 'square', 45, 1, 'green'),
     card('c1', 'rect-3-2', 0, 1, 'tan'),
-    card('c2', 'rhombus-60', 20, 1, 'orange'),
+    card('c2', 'rhombus-70', 20, 1, 'orange'),
     card('c3', 'square', 0, 1, 'yellow'),
-    card('c4', 'rhombus-70', 135, 1, 'green'),
   ],
   bins: [
     {
@@ -187,6 +187,12 @@ export const FamilySortLandscapeMin: Story = {
     await expect(cardEl(root, 'c2')).toHaveAccessibleName(
       'Shape 3: 4 sides, all the same length, no square corners',
     );
+    // One card size everywhere (bigCards); the 96 px floor is asserted on the play screen itself
+    // (pierFit, slice 6e), whose fonts and area this story frame does not reproduce.
+    const faceOf = (id: string) =>
+      (cardEl(root, id).querySelector('svg.ni-shape') as SVGSVGElement).getBoundingClientRect()
+        .width;
+    const trayFace = faceOf('c1');
     for (const c of root.querySelectorAll('.ni-ssort__card'))
       await expect(c.getAttribute('aria-label') ?? '').not.toMatch(NAMES);
     await expectMarks(root, family);
@@ -202,13 +208,16 @@ export const FamilySortLandscapeMin: Story = {
     for (const [id, bin] of [
       ['c1', 'rect'],
       ['c2', 'rhombus'],
-      ['c4', 'rhombus'],
     ] as const) {
       await userEvent.click(cardEl(root, id));
       await userEvent.click(pad(root, bin));
     }
     const box = areaBox(canvasElement);
-    await expectFitsArea(box, [...root.querySelectorAll('.ni-ssort__card, .ni-ssort__label')]);
+    // Once the moved cards have flown to their bins.
+    await waitFor(() =>
+      expectFitsArea(box, [...root.querySelectorAll('.ni-ssort__card, .ni-ssort__label')]),
+    );
+    for (const id of ['c0', 'c1', 'c2', 'c3']) await expect(faceOf(id)).toBeCloseTo(trayFace, 0);
     await expectMarks(root, family);
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     const r = lastResponse(args.onResponse);

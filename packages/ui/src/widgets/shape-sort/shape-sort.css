@@ -384,3 +384,19 @@
   white-space: normal;
   overflow-wrap: normal;
 }
+
+/* Big-card sort (bigCards: grade 3 quadrilaterals): one card size everywhere (bigSortSizes), the
+   tray's cards 2 px from its frame with no hand room, a bin's cards 2 px under its frame and 12 px
+   over its foot, gaps unchanged (24 px in the tray, 12 px in a bin and between the rows). */
+.ni-ssort[data-big-cards="true"] {
+  padding: 2px 4px 2px;
+}
+.ni-ssort[data-big-cards="true"] .ni-ssort__cards {
+  padding: 2px 4px;
+}
+.ni-ssort[data-big-cards="true"] .ni-ssort__bin-cards {
+  padding: 2px 4px 12px;
+}
+.ni-ssort[data-big-cards="true"] .ni-ssort__bin-head {
+  padding: 0 2px 4px;
+}

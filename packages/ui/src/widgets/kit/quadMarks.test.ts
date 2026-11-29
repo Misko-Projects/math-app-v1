@@ -21,13 +21,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AREA } from '../../test-support/areaStory';
 import { contrastRatio, MIN_TARGET_PX, PALETTE, type PaletteColor } from '../../tokens/tokens';
-import { pickLayout, sortSizes } from '../shape-sort/ShapeSortWidget';
+import { bigSortSizes, pickLayout, sortSizes } from '../shape-sort/ShapeSortWidget';
 import {
+  formMarksClear,
   QUAD_BOX_PX,
   QUAD_MARK_FULL_UNIT,
   QUAD_MARK_STROKE_PX,
   QUAD_TICK_GAP_PX,
   QUAD_TICK_PX,
+  quadFullUnit,
   quadMarkScale,
   ShapeView,
   shapeColor,
@@ -103,7 +105,68 @@ describe('marks are plain ink at 3:1 or better on every felt a form is drawn in'
 });
 
 /**
- * The smallest a sort card's face is drawn at 960 × 600 (the pick layout's picture is larger):
+ * The family sort's card face at 960 × 600 (bigCards): every way its 4 cards can lie in the tray
+ * and the three bins. One size in every state, at least 96 px (PR #161 evidence review).
+ */
+function bigSortFaces(): number[] {
+  // The practice pier's widget area at 960 × 600 (the fit test's): 852 × 340.
+  const area = {
+    width: 852,
+    height: 340,
+    compact: true,
+    kMode: false,
+    minT: MIN_TARGET_PX['g1-up'],
+  };
+  const faces = new Set<number>();
+  const rec = (left: number, acc: number[]) => {
+    if (acc.length === 3) {
+      const tray = left;
+      const s = bigSortSizes({ ...area, tray, bins: acc, binMins: [169, 135, 112] });
+      faces
+        .add(s.full - 16)
+        .add(s.tray - 16)
+        .add(s.bin - 16);
+      // Every bin holds its cards in one row: cards, 12 px gaps, 8 px sides, the border.
+      acc.forEach((k, i) => {
+        if (k > 0) expect(k * s.full + (k - 1) * 12 + 16).toBeLessThanOrEqual(s.binWidths[i] ?? 0);
+      });
+      expect(s.binWidths.reduce((x, w) => x + w, 0)).toBeLessThanOrEqual(area.width - 8 - 24);
+    } else for (let k = 0; k <= left; k += 1) rec(left - k, [...acc, k]);
+  };
+  rec(4, []);
+  return [...faces];
+}
+
+describe('the family sort (bigCards) at 960 × 600', () => {
+  it('draws every card at one face of at least 96 px in every state', () => {
+    const faces = bigSortFaces();
+    expect(faces).toHaveLength(1);
+    expect(faces[0]).toBeGreaterThanOrEqual(96);
+  });
+
+  it('every side of its forms is 40+ px, and marks keep 3 px clear of each other and the corner', () => {
+    const face = bigSortFaces()[0] as number;
+    const unit = face / (2 * shapeExtent({ shape: 'square', form: 'square', scale: 1 }));
+    expect(quadMarkScale(unit)).toBe(1);
+    for (const form of ['square', 'rect-3-2', 'rhombus-60', 'rhombus-70'] as const) {
+      const pts = QUAD_GEOMETRY[form].points;
+      const m = quadMarks(pts);
+      quadSides(pts).forEach((l, i) => {
+        const len = l * unit;
+        expect(len, `${form} side ${i}`).toBeGreaterThanOrEqual(40);
+        const boxes = [i, (i + 1) % 4].filter((v) => m.squareCorners.includes(v)).length;
+        const ticks = m.ticks[i] ?? 0;
+        const half = ticks === 0 ? 0 : ((ticks - 1) * QUAD_TICK_GAP_PX + QUAD_MARK_STROKE_PX) / 2;
+        // From the corner to the ticks' edge, less the box arm and half its stroke.
+        const clear = len / 2 - half - (boxes > 0 ? QUAD_BOX_PX + QUAD_MARK_STROKE_PX / 2 : 0);
+        if (ticks > 0) expect(clear, `${form} side ${i}`).toBeGreaterThanOrEqual(3);
+      });
+    }
+  });
+});
+
+/**
+ * The smallest a sort card's face is drawn at 960 × 600 in the shared layout (not bigCards):
  * every way five cards can lie in the tray and two or three bins, in the short area.
  */
 function smallestSortFace(): number {
@@ -120,7 +183,7 @@ function smallestSortFace(): number {
       const tray = 5 - bins.reduce((s, b) => s + b, 0);
       // The longest words of the bins' names (binWordWidth: "rectangle", "rhombus", "both";
       // "corners", "square"), names on two lines.
-      const binMins = nBins === 3 ? [196, 156, 112] : [156, 156];
+      const binMins = nBins === 3 ? [169, 135, 112] : [135, 135];
       const s = sortSizes({ ...area, tray, bins, binMins, headLines: 2 });
       // Cards in a bin never pile up or leave it: the row fits the bin it is in.
       bins.forEach((n, i) => {
@@ -141,7 +204,7 @@ function smallestSortFace(): number {
 describe('no two marks touch, at the smallest card drawn at 960 × 600', () => {
   const gap = 1.5; // px of clear felt kept between any two marks
   const cases = [
-    { name: 'sort', face: smallestSortFace(), scales: [1] },
+    { name: 'sort (shared layout)', face: smallestSortFace(), scales: [1] },
     {
       name: 'find-all',
       face: pickLayout({ ...AREA.landscapeMin, cards: 6, kMode: false, minT: 64 }).size,
@@ -207,10 +270,28 @@ it('the marks keep their full size on a sort card at 960 × 600, and shrink only
     minT: 64,
     tray: 5,
     bins: [0, 0, 0],
-    binMins: [196, 156, 112],
+    binMins: [169, 135, 112],
     headLines: 2,
   });
   const unit = (s.full - 16) / (2 * shapeExtent({ shape: 'square', form: 'square', scale: 1 }));
   expect(quadMarkScale(unit)).toBe(1);
   expect(quadMarkScale(QUAD_MARK_FULL_UNIT / 2)).toBe(0.5);
+});
+
+describe('each form draws its marks full size only where they keep 3 px clear', () => {
+  it.each(QUAD_FORMS)('%s', (form) => {
+    const full = quadFullUnit(form);
+    // Clear at its threshold and above (a larger card only spreads the marks apart).
+    for (const k of [1, 1.25, 1.5, 2, 3]) expect(formMarksClear(form, full * k), `${k}`).toBe(true);
+    if (full > QUAD_MARK_FULL_UNIT) expect(formMarksClear(form, full - 0.02)).toBe(false);
+    // Below it the marks shrink with the shape: a scaled copy of the clear drawing.
+    expect(quadMarkScale(full / 2, form)).toBeCloseTo(0.5, 6);
+  });
+
+  it('the family sort forms are full size on its cards (face 96+ at 960 × 600)', () => {
+    const face = bigSortFaces()[0] as number;
+    const unit = face / (2 * shapeExtent({ shape: 'square', form: 'square', scale: 1 }));
+    for (const form of ['square', 'rect-3-2', 'rhombus-60', 'rhombus-70'] as const)
+      expect(quadMarkScale(unit, form), form).toBe(1);
+  });
 });

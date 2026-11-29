@@ -740,7 +740,6 @@ const SORTING_SKILLS = [
   'GEO.06',
   'GEO.07',
   'GEO.08',
-  'GEO.13', // K02 s6e: square corners or equal sides
   'GEO.14', // K02 s6e: rectangle, rhombus or both
   'MEA.08',
   'MEA.15',

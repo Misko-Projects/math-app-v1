@@ -675,18 +675,135 @@ export const QUAD_MARK_STROKE_PX = 3;
  */
 export const QUAD_MARK_FULL_UNIT = 0.8;
 /** The marks' size factor at `unit` CSS px per design unit (1 at and above QUAD_MARK_FULL_UNIT). */
-export const quadMarkScale = (unit: number) => Math.min(1, unit / QUAD_MARK_FULL_UNIT);
+export const quadMarkScale = (unit: number, form?: QuadForm) =>
+  Math.min(1, unit / (form ? quadFullUnit(form) : QUAD_MARK_FULL_UNIT));
+
+/** Shortest distance between segments ab and cd (they never cross here: marks are apart). */
+function segDist(a: Pt, b: Pt, c: Pt, d: Pt): number {
+  const pd = (p: Pt, q: Pt, r: Pt) => {
+    const dx = r[0] - q[0];
+    const dy = r[1] - q[1];
+    const t = Math.max(
+      0,
+      Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / (dx * dx + dy * dy || 1)),
+    );
+    return Math.hypot(p[0] - q[0] - t * dx, p[1] - q[1] - t * dy);
+  };
+  return Math.min(pd(a, c, d), pd(b, c, d), pd(c, a, b), pd(d, a, b));
+}
+
+/**
+ * The centre lines of a form's marks drawn full size on its corners at `unit` CSS px per design
+ * unit (CSS px): each box two segments, each tick one. FormMarks draws exactly these.
+ */
+export function formMarkSegments(points: readonly Pt[], unit: number, k = 1) {
+  const m = quadMarks(points);
+  const n = points.length;
+  const P = points.map(([x, y]) => [x * unit, y * unit] as Pt);
+  const along = (from: Pt, to: Pt, len: number): Pt => {
+    const d = dist(from, to) || 1;
+    return [((to[0] - from[0]) / d) * len, ((to[1] - from[1]) / d) * len];
+  };
+  const marks: { kind: 'box' | 'tick'; segs: [Pt, Pt][] }[] = [];
+  for (const i of m.squareCorners) {
+    const b = P[i] as Pt;
+    const [ux, uy] = along(b, P[(i - 1 + n) % n] as Pt, QUAD_BOX_PX * k);
+    const [vx, vy] = along(b, P[(i + 1) % n] as Pt, QUAD_BOX_PX * k);
+    const p1: Pt = [b[0] + ux, b[1] + uy];
+    const p2: Pt = [b[0] + ux + vx, b[1] + uy + vy];
+    const p3: Pt = [b[0] + vx, b[1] + vy];
+    marks.push({
+      kind: 'box',
+      segs: [
+        [p1, p2],
+        [p2, p3],
+      ],
+    });
+  }
+  m.ticks.forEach((count, i) => {
+    const a = P[i] as Pt;
+    const b = P[(i + 1) % n] as Pt;
+    const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const [tx, ty] = along(a, b, 1);
+    const half = (QUAD_TICK_PX / 2) * k;
+    for (let j = 0; j < count; j += 1) {
+      const off = (j - (count - 1) / 2) * QUAD_TICK_GAP_PX * k;
+      const x = mid[0] + tx * off;
+      const y = mid[1] + ty * off;
+      marks.push({
+        kind: 'tick',
+        segs: [
+          [
+            [x - ty * half, y + tx * half],
+            [x + ty * half, y - tx * half],
+          ],
+        ],
+      });
+    }
+  });
+  return { marks, corners: P };
+}
+
+/**
+ * Whether a form's full-size marks keep 3 px of felt between any two of them and between a tick
+ * and a corner (stroke edges: centre lines 6 px apart, 4.5 px from a corner) at `unit`.
+ */
+export function formMarksClear(form: QuadForm, unit: number): boolean {
+  const { marks, corners } = formMarkSegments(QUAD_GEOMETRY[form].points as Pt[], unit);
+  for (let i = 0; i < marks.length; i += 1) {
+    const mi = marks[i] as (typeof marks)[number];
+    for (let j = i + 1; j < marks.length; j += 1) {
+      const mj = marks[j] as (typeof marks)[number];
+      for (const [a, b] of mi.segs)
+        for (const [c, d] of mj.segs)
+          if (segDist(a, b, c, d) < 2 * QUAD_MARK_STROKE_PX) return false;
+    }
+    if (mi.kind === 'tick')
+      for (const [a, b] of mi.segs)
+        for (const c of corners)
+          if (segDist(a, b, c, c) < 3 + QUAD_MARK_STROKE_PX / 2) return false;
+  }
+  return true;
+}
+
+const FULL_UNIT = new Map<QuadForm, number>();
+/**
+ * The smallest scale (CSS px per design unit) at which a form's marks are drawn full size: at
+ * least QUAD_MARK_FULL_UNIT, and enough that `formMarksClear` holds (the kite's ticks near its 44°
+ * corner need about 1.2). Drawn smaller, the marks shrink with the shape (a scaled copy), so they
+ * never come closer than this.
+ */
+export function quadFullUnit(form: QuadForm): number {
+  const known = FULL_UNIT.get(form);
+  if (known !== undefined) return known;
+  let u = QUAD_MARK_FULL_UNIT;
+  while (u < 4 && !formMarksClear(form, u)) u += 0.01;
+  const full = Math.round(u * 100) / 100;
+  FULL_UNIT.set(form, full);
+  return full;
+}
 
 /**
  * The marks of a grade 3 form at a fixed screen size, inside the card's turned group so they turn
  * with the shape: a box in each square corner, and one or two ticks across the middle of each
  * side that has an equal partner (`quadMarks`). `unit` is CSS px per design unit.
  */
-function FormMarks({ points, unit }: { points: Pt[]; unit: number }) {
+function FormMarks({
+  points,
+  unit,
+  form,
+  scale,
+}: {
+  points: Pt[];
+  unit: number;
+  form: QuadForm;
+  scale: number;
+}) {
   const m = quadMarks(points);
   const n = points.length;
-  // Design units per CSS px of mark: fixed on screen, or scaled with a card drawn small.
-  const u = quadMarkScale(unit) / unit;
+  // Design units per CSS px of mark: fixed on screen, or scaled with a card drawn small (each
+  // form's own threshold: `quadFullUnit`, on the shape as drawn, its scale included).
+  const u = quadMarkScale(unit * scale, form) / unit;
   const stroke = { strokeWidth: QUAD_MARK_STROKE_PX * u };
   const along = (from: Pt, to: Pt, len: number): Pt => {
     const d = dist(from, to) || 1;
@@ -860,7 +977,9 @@ export function ShapeView({
         <>
           <polygon className="ni-shape__fill" points={list(pts)} fill={c.fill} stroke={c.line} />
           {felt(<polygon points={list(pts)} />, inner ? <polygon points={list(inner)} /> : null)}
-          {card.form ? <FormMarks points={pts} unit={unit} /> : null}
+          {card.form ? (
+            <FormMarks points={pts} unit={unit} form={card.form} scale={card.scale} />
+          ) : null}
           {/* A form's ticks and boxes are always on: a hint that marks them adds nothing. */}
           <Marks
             points={pts}

@@ -1069,6 +1069,12 @@ export interface ShapeSortConfig extends WidgetBase {
    * data sort). Absent: a bin shows its name only, never one of the item's cards.
    */
   binPicturesGiven?: boolean;
+  /**
+   * Sort only: cards drawn large (a 96+ px face at 960 × 600) and the same size in the tray and in
+   * every bin in every state, in a tighter layout (grade 3 quadrilaterals, whose marks need the
+   * room; #17 slice 6e). At most 4 cards. Absent: the shipped layout.
+   */
+  bigCards?: boolean;
 }
 export const shapeSortConfigSchema = z.object({
   format: z.literal('shape-sort'),
@@ -1097,6 +1103,7 @@ export const shapeSortConfigSchema = z.object({
   mode: z.enum(['sort', 'find-all', 'odd-one-out']),
   namesGiven: z.boolean().optional(),
   binPicturesGiven: z.boolean().optional(),
+  bigCards: z.boolean().optional(),
 });
 assertType<Equals<z.infer<typeof shapeSortConfigSchema>, ShapeSortConfig>>(true);
 

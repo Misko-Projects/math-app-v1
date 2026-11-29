@@ -98,14 +98,31 @@ misconceptions:
       Turn a square cracker or sticky note so it stands on a corner, and ask whether it is still a
       square. Turn it back and check: the corners and sides did not change.
     examples:
-      # Sort by square corners: the square on its corner (c4, turned 45°) goes in "no square corners".
+      # Tap every square: the upright square (c3) picked, the square on its corner (c4, turned 45°)
+      # left out.
       - params:
-          { set: quads3, mode: sort, rule: square-corners, nonPrototypical: true, nearMiss: true }
-        response: { kind: state, value: { bins: { yes: [c2], no: [c0, c1, c3, c4] } } }
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: square,
+            hits: 2,
+            withSquare: false,
+            nonPrototypical: true,
+          }
+        response: { kind: state, value: { ids: [c3] } }
         match: true
       - params:
-          { set: quads3, mode: sort, rule: square-corners, nonPrototypical: true, nearMiss: true }
-        response: { kind: state, value: { bins: { yes: [c2, c4], no: [c0, c1, c3] } } }
+          {
+            set: quads3,
+            mode: find-all,
+            rule: kind,
+            kind: square,
+            hits: 2,
+            withSquare: false,
+            nonPrototypical: true,
+          }
+        response: { kind: state, value: { ids: [c3, c4] } }
         match: false
 
   - id: MC.shape-by-turn-or-size
@@ -120,8 +137,8 @@ misconceptions:
       Cut out two rectangles of different sizes, turn one, and ask whether both are rectangles.
       Check their corners together.
     examples:
-      # Tap every rectangle: the bigger rectangle (c4) is left out; the rectangle drawn at full size
-      # (c0) and the smaller square (c3) are picked (a square left out is the family rule's).
+      # Tap every rectangle: the smaller rectangle (c4) is left out; the rectangle (c0) and the square
+      # (c3) drawn at full size are picked.
       - params:
           {
             set: quads3,
@@ -165,12 +182,10 @@ misconceptions:
     examples:
       # The family sort: a 3 by 2 rectangle (c0) in "only a rhombus".
       - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
-        response:
-          { kind: state, value: { bins: { rect: [c2], rhombus: [c0, c4], both: [c1, c3] } } }
+        response: { kind: state, value: { bins: { rect: [c2], rhombus: [c0, c1], both: [c3] } } }
         match: true
       - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
-        response:
-          { kind: state, value: { bins: { rect: [c0, c2], rhombus: [c4], both: [c1, c3] } } }
+        response: { kind: state, value: { bins: { rect: [c0, c2], rhombus: [c1], both: [c3] } } }
         match: false
 
   - id: MC.rhombus-called-rectangle
@@ -185,12 +200,10 @@ misconceptions:
       Draw a rhombus that leans, with four equal sides, and hold the corner of a page in each of
       its corners: none fits, so it is not a rectangle, even when it looks nearly square.
     examples:
-      # The family sort: the rhombus (c4) in "only a rectangle".
+      # The family sort: the rhombus (c1) in "only a rectangle".
       - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
-        response:
-          { kind: state, value: { bins: { rect: [c0, c2, c4], rhombus: [], both: [c1, c3] } } }
+        response: { kind: state, value: { bins: { rect: [c0, c1, c2], rhombus: [], both: [c3] } } }
         match: true
       - params: { set: quads3, mode: sort, rule: family, nonPrototypical: false, nearMiss: false }
-        response:
-          { kind: state, value: { bins: { rect: [c0, c2], rhombus: [c4], both: [c1, c3] } } }
+        response: { kind: state, value: { bins: { rect: [c0, c2], rhombus: [c1], both: [c3] } } }
         match: false

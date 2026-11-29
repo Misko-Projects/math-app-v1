@@ -12,7 +12,7 @@ import {
   type SortRule,
   type WidgetAction,
 } from '@number-island/shared';
-import { type CSSProperties, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
@@ -376,6 +376,37 @@ export function ShapeSortWidget({
     invite?.id ? `${invite.id}:${invite.bin ?? ''}` : '',
   );
 
+  // The big-card sort keeps each bin as wide as the longest word of its name, measured as drawn
+  // (32 px bold): an estimate cut "rhombus" short (PR #161 evidence review).
+  const [wordPx, setWordPx] = useState<number[] | null>(null);
+  const binLabels = (config.bins ?? []).map((b) => t(b.label)).join('|');
+  useLayoutEffect(() => {
+    if (config.bigCards !== true || !binLabels) return;
+    let live = true;
+    const measure = () => {
+      const labels = [...(root.current?.querySelectorAll<HTMLElement>('.ni-ssort__label') ?? [])];
+      if (!live || labels.length !== binLabels.split('|').length) return;
+      const px = labels.map((l) => {
+        const probe = document.createElement('span');
+        probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+        l.appendChild(probe);
+        let w = 0;
+        for (const word of (l.textContent ?? '').split(/\s+/)) {
+          probe.textContent = word;
+          w = Math.max(w, probe.getBoundingClientRect().width);
+        }
+        probe.remove();
+        return Math.ceil(w);
+      });
+      setWordPx((prev) => (prev && prev.join() === px.join() ? prev : px));
+    };
+    measure();
+    void document.fonts?.ready.then(measure);
+    return () => {
+      live = false;
+    };
+  }, [config.bigCards, binLabels]);
+
   // ---------- find-all and odd-one-out: tap cards ----------
   if (config.mode !== 'sort') {
     const picked = (id: string) =>
@@ -442,9 +473,10 @@ export function ShapeSortWidget({
   // A tray card invited: room under the tray's cards for the guide's hand (it hangs about 46 px below
   // the card), 8+ px clear of the tray's border; only while invited.
   const trayInvited = invite?.id ? binOf(invite.id) === TRAY : false;
-  const L = sortLayout(compact);
+  const big = config.bigCards === true;
+  const L = big ? bigSortLayout(compact) : sortLayout(compact);
   const wrapNames = shapeCards.some((x) => x.form);
-  const sizes = sortSizes({
+  const sizes = (big ? bigSortSizes : sortSizes)({
     width: avail?.width ?? 1100,
     height: avail?.height ?? 640,
     compact,
@@ -458,11 +490,18 @@ export function ShapeSortWidget({
     ...(wrapNames
       ? {
           headLines: 2,
-          binMins: bins.map((b) => Math.max(COMPACT_BIN_MIN_W, binWordWidth(t(b.label)))),
+          binMins: bins.map((b, i) =>
+            Math.max(
+              COMPACT_BIN_MIN_W,
+              // The measured word and the head's sides (2 px each on the big-card layout, plus a
+              // first capital's 2 px), or the estimate until it is measured.
+              big && wordPx?.[i] !== undefined ? wordPx[i] + 6 : binWordWidth(t(b.label)),
+            ),
+          ),
         }
       : {}),
   });
-  const head = binHeadHeight(L, wrapNames ? 2 : 1, compact);
+  const head = big ? L.head : binHeadHeight(L, wrapNames ? 2 : 1, compact);
   const outer = sizes.full;
   // The smallest card face this layout draws (cardButton's sizes), for the one felt treatment.
   const faceOf = (cardOuter: number) =>
@@ -547,6 +586,7 @@ export function ShapeSortWidget({
       data-tier={tier}
       data-bins={bins.length}
       data-wrap-names={wrapNames ? 'true' : undefined}
+      data-big-cards={big ? 'true' : undefined}
       data-compact={compact ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       style={{ '--n': config.cards.length, '--bins': bins.length, ...handStyle } as CSSProperties}
@@ -561,8 +601,9 @@ export function ShapeSortWidget({
           {pad(TRAY, t('ui.ssort.tray'))}
           <div
             className="ni-ssort__tray-cards"
+            // A big-card sort keeps no hand room: its cards stay one size (the hand may overlap).
             style={
-              trayInvited
+              trayInvited && !big
                 ? {
                     paddingTop: L.cardsPad + TRAY_HAND_ROOM,
                     paddingBottom: L.cardsPad + TRAY_HAND_ROOM,
@@ -784,9 +825,9 @@ export function pickLayout(a: {
  * The room a bin's header needs for its picture and its name (32 px bold: at most about 20 px a
  * letter), with the header's padding.
  */
-/** A bin name's longest word at 32 px (bold, about 20 px a letter) and its 8 px sides. */
+/** A bin name's longest word at 32 px (Andika bold: "rectangle" draws 147 px, 17 px a letter allowed) and its 8 px sides. */
 export const binWordWidth = (label: string) =>
-  20 * Math.max(...label.split(/\s+/).map((w) => w.length)) + 16;
+  17 * Math.max(...label.split(/\s+/).map((w) => w.length)) + 16;
 export const binHeadWidth = (label: string) => BIN_ICON_PX + 8 + 20 * label.length + 16;
 
 /** A small card's frame: its 3 px border and 3 px padding on each side. */
@@ -839,6 +880,66 @@ export function sortSizes(area: SortArea): {
   );
   const bin = binFull >= full ? full : a.binMins ? Math.min(small, full - 4) : small;
   return { full, tray, bin, binWidths };
+}
+
+/**
+ * The big-card sort's measures (`bigCards`, grade 3 quadrilaterals): 2 px root padding, the
+ * tray's cards 2 px from its frame and no hand room under them, a bin's cards 2 px under its
+ * frame's top and 12 px over its foot (2 px above the lip and border), and a head with room for a
+ * two-line name and 4 px under it. Gaps between cards stay 12 px (24 in the tray), and the tray and
+ * bins 12 px apart. Mirrored by shape-sort.css `[data-big-cards]`.
+ */
+export function bigSortLayout(compact: boolean) {
+  const L = sortLayout(compact);
+  return { ...L, padY: 4, cardsPad: 2, binBottom: 12, head: 2 * (compact ? 32 : 35) + 4 };
+}
+
+/**
+ * Card sizes for a big-card sort: ONE size everywhere in every state (tray, every bin, any pile),
+ * the largest up to 120 px for which the tray row and the bin row fit the height and every card in
+ * one bin still fits its row beside the other bins at their minimum widths. Bins are as wide as
+ * their cards need (never under `binMins`: the longest word of their name, with the head's 2 px
+ * sides on this layout), sharing what is left.
+ */
+export function bigSortSizes(area: SortArea): {
+  full: number;
+  tray: number;
+  bin: number;
+  binWidths: number[];
+} {
+  const a = { ...area, width: Math.min(area.width, SORT_MAX_WIDTH) };
+  const L = bigSortLayout(a.compact);
+  const n = a.tray + a.bins.reduce((x, y) => x + y, 0);
+  const binGap = 12;
+  const trayGap = 24;
+  const checkW = a.kMode ? 120 : 210;
+  const trayW = a.width - L.padX - L.topGap - checkW;
+  const binsW = a.width - L.padX - Math.max(0, a.bins.length - 1) * L.binsGap;
+  const mins = a.bins.map((_, i) => a.binMins?.[i] ?? COMPACT_BIN_MIN_W);
+  /** A bin holding `k` cards of `c` px in one row: cards, gaps, 4 px sides and its 4 px border. */
+  const binNeed = (k: number, c: number) => (k === 0 ? 0 : k * c + (k - 1) * binGap + 8 + 8);
+  const fits = (c: number) => {
+    const tall =
+      L.padY + (c + 2 * L.cardsPad) + L.gapY + (L.head + L.cardsPad + c + L.binBottom) + 6;
+    if (tall > a.height) return false;
+    if (n * c + (n - 1) * trayGap + 2 * L.cardsPad + 16 > trayW) return false;
+    // The worst pile: every card in one bin, the others at their minimum.
+    return a.bins.every((_, i) => {
+      const others = mins.reduce((x, m, j) => (j === i ? x : x + m), 0);
+      return Math.max(mins[i] as number, binNeed(n, c)) + others <= binsW;
+    });
+  };
+  let full = a.minT + 4;
+  for (let c = 120; c > a.minT + 4; c -= 1) {
+    if (fits(c)) {
+      full = c;
+      break;
+    }
+  }
+  const widths = a.bins.map((k, i) => Math.max(mins[i] as number, binNeed(k, full)));
+  const spare = Math.max(0, binsW - widths.reduce((x, w) => x + w, 0));
+  const binWidths = widths.map((w) => Math.floor(w + spare / Math.max(1, a.bins.length)));
+  return { full, tray: full, bin: full, binWidths };
 }
 
 /** A bin's share of the row: its cards (at least one card's room, so an empty bin has a place). */
