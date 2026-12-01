@@ -190,6 +190,16 @@ skills:
     gateway: false
     representations: [story, bar-model]
 
+  # K02 slice 6f (#17): two-step stories with × or ÷ (story.twostep ×+, ×-, +÷, -÷).
+  - id: MDA.20
+    name: Two-step story problems with all four operations; is the answer reasonable?
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.OA.D.8] }
+    prerequisites: [MDA.19, MUL.10, PV.19]
+    gateway: false
+    representations: [story, bar-model, symbols]
+
   - id: MDA.21
     name: Subtract within 1000 with the standard algorithm
     kind: procedure

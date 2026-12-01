@@ -86,3 +86,29 @@ tp.ALG.09.t3.prompt:
 tp.ALG.09.t4.prompt:
   text: "The machine takes away the same number: {i1} gives {o1}, and {i2} gives {o2}. What number does it take away?"
   level: "2"
+# K02 slice 6f (#17): a letter for the unknown.
+sk.ALG.08.intro:
+  text: "A letter can be a number we do not know. Find the number that makes it true."
+  level: "3"
+tp.ALG.08.t1.prompt:
+  text: "The letter {letter|word} is a number. What number makes both sides the same?"
+  level: "3"
+tp.ALG.08.t2.prompt:
+  text: "What number is {letter|word}?"
+  level: "3"
+# The letters for an unknown, as {letter|word} shows and says them.
+word.n:
+  text: "n"
+  level: "3"
+word.m:
+  text: "m"
+  level: "3"
+word.k:
+  text: "k"
+  level: "3"
+word.t:
+  text: "t"
+  level: "3"
+word.y:
+  text: "y"
+  level: "3"

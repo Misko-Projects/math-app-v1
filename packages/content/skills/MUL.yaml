@@ -192,3 +192,13 @@ skills:
     prerequisites: [MUL.08, ADD.11]
     gateway: false
     representations: [groups, bar-model, symbols]
+
+  # K02 slice 6f (#17): measurement and area stories with × and ÷ (story.muldiv).
+  - id: MUL.23
+    name: Measurement and area story problems with × and ÷
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [3.OA.A.3] }
+    prerequisites: [MUL.10, MEA.12]
+    gateway: false
+    representations: [area-model, story, bar-model]

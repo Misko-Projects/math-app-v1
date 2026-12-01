@@ -63,3 +63,25 @@ misconceptions:
       - params: { a: 7, b: 7, extra: 0, min: 0, max: 20, ask: symbol }
         response: { kind: choice, id: "<" }
         match: false
+
+  # K02 slice 6f (#17): a letter for the unknown (ALG.08).
+  - id: MC.letter-position
+    name: Reads the letter for the unknown as its place in the alphabet (n is 14)
+    detect: { kind: answer, rule: letterPosition }
+    appliesTo: { generators: [equality.eq, mul.facts] }
+    skills: [ALG.08]
+    remediation: [ALG.07]
+    feedback: fb.mc.letter-position
+    priority: 60
+    parentTip: >-
+      Write the sentence with a box where the letter is and ask what number goes in the box. Then
+      say that the letter is just another way to draw the box.
+    examples:
+      - generator: equality.eq
+        params: { form: a+_=c, op: "+", a: 6, b: 9, maxN: 99, letter: n }
+        response: { kind: number, value: 14 }
+        match: true
+      - generator: equality.eq
+        params: { form: a+_=c, op: "+", a: 6, b: 9, maxN: 99, letter: n }
+        response: { kind: number, value: 9 }
+        match: false

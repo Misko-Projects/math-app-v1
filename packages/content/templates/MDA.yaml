@@ -919,3 +919,73 @@ templates:
     difficulty: { base: -2.25 }
     narration:
       { prompt: p.story.listen, hints: [h.story.two-steps, h.bar.find-missing, h.story.check] }
+
+  # ---------- MDA.20 two-step stories with × or ÷ (K02 slice 6f) ----------
+  # story.twostep at the beach: bags of shells, then find or give some away (×+, ×-), or find or
+  # give some away, then share them all into bags (+÷, -÷). One operation pair gives the answer.
+
+  - id: MDA.20.t1
+    skillId: MDA.20
+    format: story-problem
+    tier: pictorial
+    representation: story
+    generator: story.twostep
+    params:
+      ops: { choice: ["×+", "×-"] }
+      context: beach-shells
+      a: { int: [2, 4] }
+      b: { int: [3, 10] }
+      c: { int: [2, 40] }
+      maxN: 99
+    difficulty: { base: -2.65 }
+    narration:
+      { prompt: p.story.listen, hints: [h.story.two-steps, h.story.bar-equal, h.story.check] }
+
+  - id: MDA.20.t2
+    skillId: MDA.20
+    format: number-pad
+    tier: pictorial
+    representation: bar-model
+    generator: story.twostep
+    params:
+      ops: "+÷"
+      context: beach-shells
+      a: { int: [10, 70] }
+      b: { int: [3, 30] }
+      c: { int: [2, 6] }
+      maxN: 99
+    difficulty: { base: -2.1 }
+    narration: { prompt: tp.MDA.20.t2.prompt, hints: [h.story.two-steps, h.story.share-each] }
+
+  - id: MDA.20.t3
+    skillId: MDA.20
+    format: story-problem
+    tier: abstract
+    representation: story
+    generator: story.twostep
+    params:
+      ops: { choice: ["+÷", "-÷"] }
+      context: beach-shells
+      a: { int: [10, 70] }
+      b: { int: [3, 30] }
+      c: { int: [2, 6] }
+      maxN: 99
+    difficulty: { base: -2.77 }
+    narration:
+      { prompt: p.story.listen, hints: [h.story.two-steps, h.story.share-each, h.story.check] }
+
+  - id: MDA.20.t4
+    skillId: MDA.20
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: story.twostep
+    params:
+      ops: "×-"
+      context: beach-shells
+      a: { int: [2, 6] }
+      b: { int: [3, 10] }
+      c: { int: [2, 40] }
+      maxN: 99
+    difficulty: { base: -1.65 }
+    narration: { prompt: tp.MDA.20.t4.prompt, hints: [h.story.two-steps, h.story.groups-total] }

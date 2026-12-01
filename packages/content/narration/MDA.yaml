@@ -222,3 +222,13 @@ tp.MDA.06.t2.prompt:
 tp.MDA.19.t2.prompt:
   text: "{who|name} has {a} shells, finds {b} more, then gives away {c}. How many shells are left?"
   level: "2"
+# K02 slice 6f (#17): two-step stories with × or ÷.
+sk.MDA.20.intro:
+  text: "Some stories have equal groups in them. Do one step, then the next, and check your answer."
+  level: "3"
+tp.MDA.20.t2.prompt:
+  text: "{who|name} has {a} shells and finds {b} more. Then {who|name} shares them equally into {c} baskets. How many are in each basket?"
+  level: "3"
+tp.MDA.20.t4.prompt:
+  text: "{who|name} has {a} baskets with {b} shells in each basket, then gives away {c} shells. How many shells are left?"
+  level: "3"

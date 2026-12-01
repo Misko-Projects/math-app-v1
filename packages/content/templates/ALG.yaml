@@ -460,3 +460,52 @@ templates:
       ask: { int: [1, 2] }
     difficulty: { base: -0.8 }
     narration: { prompt: tp.ALG.10.t3.prompt, hints: [h.grow.add-same, h.grow.keep-adding] }
+
+  # ALG.08 (K02 slice 6f): a letter stands where the box stood (never x, l, o or i): on the
+  # balance (the letter's tile takes the number), beside its bar model, and in a times sentence.
+  - id: ALG.08.t1
+    skillId: ALG.08
+    format: balance
+    tier: pictorial
+    representation: balance
+    generator: equality.eq
+    params:
+      form: { choice: [a+_=c, _+b=c] }
+      op: { choice: ["+", "-"], weights: [2, 1] }
+      a: { int: [5, 60] }
+      b: { int: [5, 40] }
+      maxN: 99
+      letter: { choice: [n, m, k, t, y] }
+    difficulty: { base: -4.95 }
+    narration: { prompt: tp.ALG.08.t1.prompt, hints: [h.alg.letter-box, h.eq.work-out] }
+
+  - id: ALG.08.t2
+    skillId: ALG.08
+    format: number-pad
+    tier: pictorial
+    representation: bar-model
+    generator: equality.eq
+    params:
+      form: { choice: [a+_=c, _+b=c] }
+      op: { choice: ["+", "-"], weights: [2, 1] }
+      a: { int: [5, 60] }
+      b: { int: [5, 40] }
+      maxN: 99
+      letter: { choice: [n, m, k, t, y] }
+    difficulty: { base: -3.84 }
+    narration: { prompt: tp.ALG.08.t2.prompt, hints: [h.alg.letter-box, h.bar.find-missing] }
+
+  - id: ALG.08.t3
+    skillId: ALG.08
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mul.facts
+    params:
+      a: { int: [2, 10] }
+      b: { int: [2, 10] }
+      unknown: factor
+      at: { choice: [first, second] }
+      letter: { choice: [n, m, k, t, y] }
+    difficulty: { base: -0.5 }
+    narration: { prompt: tp.ALG.08.t2.prompt, hints: [h.alg.letter-box, h.alg.letter-times] }

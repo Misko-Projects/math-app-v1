@@ -100,6 +100,50 @@ p.story.q.now:
   text: "How many {item|noun:many} does {who|name} have now?"
 p.story.q.left:
   text: "How many {item|noun:many} are left?"
+# K02 slice 6f (#17): two-step stories with × or ÷ (MDA.20).
+p.story.bags:
+  text: "{who|name} has {a} baskets with {b} {item|noun:b} in each basket."
+  level: "3"
+p.story.share-bags:
+  text: "{who|name} puts them all into {c} baskets, the same number in each basket."
+  level: "3"
+p.story.q.each-bag:
+  text: "How many {item|noun:many} are in each basket?"
+  level: "3"
+# K02 slice 6f (#17): measurement and area stories with × and ÷ (story.muldiv, MUL.23).
+p.story.area.ft.has:
+  text: "A garden has an area of {r} square feet."
+  level: "3"
+p.story.area.ft.side:
+  text: "One side of the garden is {a} feet long."
+  level: "3"
+p.story.area.ft.q:
+  text: "How many feet long is the other side?"
+  level: "3"
+p.story.area.m.has:
+  text: "A floor has an area of {r} square meters."
+  level: "3"
+p.story.area.m.side:
+  text: "One side of the floor is {a} meters long."
+  level: "3"
+p.story.area.m.q:
+  text: "How many meters long is the other side?"
+  level: "3"
+p.story.ribbon.has:
+  text: "{who|name} has a ribbon {r} centimeters long."
+  level: "3"
+p.story.ribbon.cut:
+  text: "{who|name} cuts it into {a} pieces of the same length."
+  level: "3"
+p.story.ribbon.q-each:
+  text: "How many centimeters long is each piece?"
+  level: "3"
+p.story.ribbon.pieces:
+  text: "{who|name} has {a} ribbons. Each ribbon is {b} centimeters long."
+  level: "3"
+p.story.ribbon.q-all:
+  text: "How many centimeters long are they all together, end to end?"
+  level: "3"
 p.story.q.start:
   text: "How many {item|noun:many} did {who|name} have at the start?"
 p.story.q.all:
@@ -963,6 +1007,15 @@ h.eq.same-both:
   text: "Both sides must make the same number."
 h.eq.count-picture:
   text: "Count the two groups in the picture."
+h.alg.letter-box:
+  text: "The letter is one number. Which number makes both sides the same?"
+  level: "3"
+h.alg.letter-times:
+  text: "Think of the times fact. What number goes where the letter is?"
+  level: "3"
+h.area.missing-side:
+  text: "The area is one side times the other side. What times the side you know makes the area?"
+  level: "3"
 h.eq.work-out:
   text: "Work out one side. Then make both sides match."
 h.eq.think-parts:
@@ -1727,6 +1780,27 @@ gen.story.twostep.take:
 gen.story.twostep.answer:
   text: "So the answer is {n}."
   level: "2"
+gen.story.muldiv.divide:
+  text: "{x} divided by {y} is {n}."
+  level: "3"
+gen.story.muldiv.times:
+  text: "{x} times {y} is {n}."
+  level: "3"
+gen.story.twostep.times:
+  text: "{x} groups of {y} make {n}."
+  level: "3"
+gen.story.twostep.share:
+  text: "{x} shared into {y} equal groups is {n} in each."
+  level: "3"
+gen.story.twostep.check-more:
+  text: "{n} is more than {m}, and the story adds some. That fits the story."
+  level: "3"
+gen.story.twostep.check-less:
+  text: "{n} is less than {m}, and the story takes some away. That fits the story."
+  level: "3"
+gen.story.twostep.check-share:
+  text: "{y} baskets of {n} make {m} again. That fits the story."
+  level: "3"
 gen.story.addsub.join:
   text: "Put {x} and {y} together."
 gen.story.addsub.join-three:
@@ -2842,6 +2916,12 @@ fb.mc.keyword-more-means-add:
   text: "Match them up. How many are left over?"
 fb.mc.start-unknown-reversed:
   text: "Put your number in the box. Is it true?"
+fb.mc.groups-added:
+  text: "The story has equal groups. Times or divide for them, not add or take away."
+  level: "3"
+fb.mc.letter-position:
+  text: "The letter is not a count of letters. It is the number that makes both sides the same."
+  level: "3"
 fb.mc.first-step-only:
   text: "That is the first step. There is one more."
 fb.mc.dollar-as-one:

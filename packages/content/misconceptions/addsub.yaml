@@ -207,7 +207,7 @@ misconceptions:
     name: Stops after the first step of a two-step story and gives that number
     detect: { kind: answer, rule: firstStepOnly }
     appliesTo: { generators: [story.twostep] }
-    skills: [MDA.19]
+    skills: [MDA.19, MDA.20]
     remediation: [MDA.06]
     feedback: fb.mc.first-step-only
     priority: 60
@@ -222,6 +222,29 @@ misconceptions:
         match: true
       - params: { ops: "+-", context: beach-shells, a: 50, b: 20, c: 15 }
         response: { kind: number, value: 55 }
+        match: false
+
+  # K02 slice 6f (#17): two-step stories with × or ÷.
+  - id: MC.groups-added
+    name: Adds or takes away where a two-step story multiplies or shares
+    detect: { kind: answer, rule: groupsAdded }
+    appliesTo: { generators: [story.twostep] }
+    skills: [MDA.20]
+    remediation: [MUL.10]
+    feedback: fb.mc.groups-added
+    priority: 55
+    parentTip: >-
+      Act out one story with cups and beans: four cups with six beans in each. Ask: is that four
+      and six more, or four groups of six?
+    examples:
+      - params: { ops: "×-", context: beach-shells, a: 4, b: 6, c: 5 }
+        response: { kind: number, value: 5 }
+        match: true
+      - params: { ops: "×+", context: beach-shells, a: 4, b: 6, c: 5 }
+        response: { kind: number, value: 15 }
+        match: true
+      - params: { ops: "×-", context: beach-shells, a: 4, b: 6, c: 5 }
+        response: { kind: number, value: 19 }
         match: false
 
   - id: MC.dollar-as-one

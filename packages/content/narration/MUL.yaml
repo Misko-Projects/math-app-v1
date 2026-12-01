@@ -207,3 +207,13 @@ tp.MUL.10.t4.prompt:
   text: "{r} {sprite|noun:r} are put into baskets, {q} in each basket. How many baskets do they need?"
 tp.MUL.10.t5.prompt:
   text: "{r} {sprite|noun:r} are put in {d} equal rows. How many are in each row?"
+# K02 slice 6f (#17): measurement and area stories with × and ÷.
+sk.MUL.23.intro:
+  text: "Solve stories about lengths and areas with times and divide."
+  level: "3"
+tp.MUL.23.t1.prompt:
+  text: "A garden has an area of {r} square feet. One side is {a} feet long. How many feet long is the other side?"
+  level: "3"
+tp.MUL.23.t2.prompt:
+  text: "A ribbon is {r} centimeters long. {who|name} cuts it into {a} pieces of the same length. How many centimeters long is each piece?"
+  level: "3"

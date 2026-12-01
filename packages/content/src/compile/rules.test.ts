@@ -107,6 +107,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'ALG.05',
       'ALG.06',
       'ALG.07',
+      'ALG.08',
       'ALG.09',
       'ALG.10',
       'CMP.01',
@@ -215,6 +216,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MDA.17',
       'MDA.18',
       'MDA.19',
+      'MDA.20',
       'MDA.21',
       'MDA.22',
       'MDA.24',
@@ -269,6 +271,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MUL.18',
       'MUL.21',
       'MUL.22',
+      'MUL.23',
       'PUZ.01',
       'PUZ.02',
       'PUZ.03',
@@ -364,10 +367,12 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.gauge-nearest-label',
       'MC.graph-half-as-whole',
       'MC.graph-scale-ignored',
+      'MC.groups-added',
       'MC.grow-as-repeat',
       'MC.hour-hand-next',
       'MC.hour-minute-swap',
       'MC.keyword-more-means-add',
+      'MC.letter-position',
       'MC.lineplot-position-as-count',
       'MC.lineplot-wrong-stack',
       'MC.minute-hand-number',
@@ -480,6 +485,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
         // K01 (#11): equality and story problems
         'equality.eq',
         'story.addsub',
+        'story.muldiv',
         'story.twostep',
         'addsub.three',
       ]),
@@ -739,7 +745,7 @@ describe('V03: sequential ids', () => {
     expectFinding(
       variant((f) => editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = []))),
       'V03',
-      /missing ALG.08/,
+      /missing PUZ.05/,
     );
     expectFinding(
       variant((f) =>
@@ -751,13 +757,13 @@ describe('V03: sequential ids', () => {
   });
   it('accepts a retired gap', () => {
     const diags = variant((f) => {
-      // ALG.08 moves from planned to retired; the other planned gaps stay planned.
+      // PUZ.05 moves from planned to retired; the other planned gaps stay planned.
       editYaml(
         f,
         'graph.yaml',
-        (doc) => (doc.plannedIds = (doc.plannedIds as string[]).filter((id) => id !== 'ALG.08')),
+        (doc) => (doc.plannedIds = (doc.plannedIds as string[]).filter((id) => id !== 'PUZ.05')),
       );
-      f['retired.yaml'] = 'skills: [ALG.08]\n';
+      f['retired.yaml'] = 'skills: [PUZ.05]\n';
     });
     expect(diags.filter((d) => d.check === 'V03')).toEqual([]);
   });
@@ -1598,8 +1604,8 @@ describe('V19: standards codes', () => {
 });
 
 describe('V20: coverage', () => {
-  it('covers every K and grade-1 code: K01 sets coverageGrades [K, 1]', () => {
-    expect((parse(FIXTURE['graph.yaml'] as string) as Yaml).coverageGrades).toEqual(['K', 1]);
+  it('covers every K–3 code: K01 set coverageGrades [K, 1], K02 slice 6f [K, 1, 2, 3]', () => {
+    expect((parse(FIXTURE['graph.yaml'] as string) as Yaml).coverageGrades).toEqual(['K', 1, 2, 3]);
     expect(compileContent(FIXTURE).diagnostics.filter((d) => d.check === 'V20')).toEqual([]);
   });
   it('rejects an uncovered code in a covered grade', () => {
@@ -1831,12 +1837,12 @@ describe('V21: test-out choice rule and gateway item count', () => {
 });
 
 describe('V02/V03: excused ids must be canonical', () => {
-  it('does not let ALG.008 excuse the missing ALG.08', () => {
+  it('does not let PUZ.005 excuse the missing PUZ.05', () => {
     const diags = variant((f) =>
-      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['ALG.008'])),
+      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['PUZ.005'])),
     );
-    expectFinding(diags, 'V02', /'ALG.008' is not a canonical SkillId or TemplateId/);
-    expectFinding(diags, 'V03', /missing ALG.08/);
+    expectFinding(diags, 'V02', /'PUZ.005' is not a canonical SkillId or TemplateId/);
+    expectFinding(diags, 'V03', /missing PUZ.05/);
   });
   it('rejects excused template ids that could never be authored', () => {
     expectFinding(
@@ -2057,10 +2063,12 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // MC.gauge-nearest-label and MC.gauge-count-ticks. Rulers to the quarter inch and line plots
       // in halves and quarters (K02 slice 6d) added 2 skills, 7 templates, MC.ruler-whole-only and
       // MC.ruler-start-at-one. Quadrilaterals and shape families (K02 slice 6e) added 2 skills, 7
-      // templates and 6 geometry misconceptions.
-      skills: 243,
-      templates: 877,
-      misconceptions: 88,
+      // templates and 6 geometry misconceptions. Two-step stories with × or ÷, a letter for the
+      // unknown and measurement stories (K02 slice 6f) added 3 skills, 10 templates,
+      // MC.groups-added and MC.letter-position.
+      skills: 246,
+      templates: 887,
+      misconceptions: 90,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([
