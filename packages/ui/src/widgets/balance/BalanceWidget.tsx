@@ -362,7 +362,7 @@ export function BalanceWidget({
             if (!isSide(side) || !term) break;
             if (filling) {
               // On a pan with a box the number goes into the box.
-              if ('n' in term && config[side].terms.some((x) => 'blank' in x)) {
+              if ('n' in term && config[side].terms.some((x) => 'blank' in x || 'letter' in x)) {
                 await enterAnswer(term.n);
               }
               break;
@@ -471,7 +471,7 @@ export function BalanceWidget({
       if ('op' in x) return t(OP_NAME[x.op]);
       if ('n' in x) return String(x.n);
       if ('blank' in x) return value === null ? t('ui.widget.bal.box') : String(value);
-      return x.letter;
+      return filling && value !== null ? String(value) : x.letter;
     });
     if (making) {
       words.push(`${t('ui.widget.bal.added')} ${state.added[side]} ${t(unitOf(side).name)}`);
@@ -556,6 +556,24 @@ export function BalanceWidget({
           style={tileStyle(digits(entryMax))}
         >
           {value ?? ''}
+        </span>
+      );
+    }
+    if (filling) {
+      // ALG.08: the letter stands plain at the numerals' size until a number fills it.
+      return (
+        <span
+          key={i}
+          className={cls(
+            'ni-bal__tile',
+            value === null ? 'ni-bal__tile--letter' : 'ni-bal__tile--box',
+            ringed('entry') && 'ni-invite',
+          )}
+          data-cue="box"
+          data-say={value ?? x.letter}
+          style={tileStyle(digits(entryMax))}
+        >
+          {value ?? x.letter}
         </span>
       );
     }

@@ -285,7 +285,8 @@ export function panParts(
     if ('op' in x) return { kind: 'op' };
     if ('n' in x) return { kind: 'tile', chars: digits(x.n) };
     if ('blank' in x) return { kind: 'tile', chars: boxChars };
-    return { kind: 'tile', chars: 1 };
+    // A letter the child fills (ALG.08) keeps the room of the number that replaces it.
+    return { kind: 'tile', chars: config.mode === 'fill-blank' ? boxChars : 1 };
   });
   if (config.mode === 'make-equal') parts.push({ kind: 'zone', cap: panRoom(config, side) });
   return parts;

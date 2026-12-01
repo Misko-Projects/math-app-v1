@@ -137,6 +137,82 @@ export const Expression: Story = {
   },
 };
 
+/** ALG.08.t3 (#17 slice 6f): the sentence holds the letter; the answer box stands under it. */
+const letterTimes = (first: boolean): ConfigFor<'number-pad'> => ({
+  format: 'number-pad',
+  stimulus: { kind: 'none' },
+  expression: {
+    tokens: first
+      ? [
+          { t: 'var', name: 'n' },
+          { t: 'op', v: '×' },
+          { t: 'num', v: 4 },
+          { t: 'rel', v: '=' },
+          { t: 'num', v: 28 },
+        ]
+      : [
+          { t: 'num', v: 4 },
+          { t: 'op', v: '×' },
+          { t: 'var', name: 'n' },
+          { t: 'rel', v: '=' },
+          { t: 'num', v: 28 },
+        ],
+  },
+  blanks: [{ id: 'x', maxDigits: 1 }],
+  unit: null,
+});
+
+/** Every token of the sentence stands apart: "n × 4" never reads as one word. */
+async function expectSpacedSentence(root: HTMLElement) {
+  const toks = [...root.querySelectorAll<HTMLElement>('.ni-npw__expr .ni-expr > *')];
+  await expect(toks.length).toBeGreaterThanOrEqual(5);
+  const rs = toks.map((t) => t.getBoundingClientRect());
+  for (let i = 1; i < rs.length; i++) {
+    await expect((rs[i]?.left ?? 0) - (rs[i - 1]?.right ?? 0)).toBeGreaterThanOrEqual(8);
+  }
+  const letter = root.querySelector<HTMLElement>('.ni-expr__var') as HTMLElement;
+  const num = root.querySelector<HTMLElement>('.ni-expr__num') as HTMLElement;
+  await expect(Number.parseFloat(getComputedStyle(letter).fontSize)).toBe(
+    Number.parseFloat(getComputedStyle(num).fontSize),
+  );
+}
+
+/** n × 4 = 28: the letter first. Tap 7, check: one `number` response. */
+export const LetterSentence: Story = {
+  render: inArea('landscapeMin'),
+  args: { config: letterTimes(true) as WidgetConfig },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, {
+      ageMode: 'g1-up',
+      story: 'number-pad letter sentence 906x373',
+      controls: {
+        keys: [...root.querySelectorAll<HTMLElement>('.ni-pad__key')],
+        check: [within(root).getByRole('button', { name: 'Check' })],
+      },
+      parts: [...root.querySelectorAll<HTMLElement>('.ni-npw__ask, .ni-pad')],
+      minFill: 0.3,
+    });
+    await expectSpacedSentence(root);
+    await userEvent.click(key(root, '7'));
+    await expect(within(root).getByRole('button', { name: 'Your answer: 7' })).toBeVisible();
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 7 });
+  },
+};
+
+/** 4 × n = 28 by keyboard: digit and Enter. */
+export const LetterSentenceKeyboard: Story = {
+  args: { config: letterTimes(false) as WidgetConfig },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectSpacedSentence(root);
+    await userEvent.keyboard('7');
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 7 });
+  },
+};
+
 /** Pictorial, K mode: count the shells and type the number. Keys are K-sized (≥ 80 px) and speak. */
 export const PictureCountK: Story = {
   globals: { ageMode: 'k' },
