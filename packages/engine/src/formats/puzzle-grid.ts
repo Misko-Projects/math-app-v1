@@ -59,6 +59,7 @@ export const PUZZLE_VARIANTS = [
   'cage-sum',
   'magic-square',
   'missing-digit',
+  'rect-ways',
 ] as const;
 export type PuzzleVariant = (typeof PUZZLE_VARIANTS)[number];
 
@@ -72,8 +73,13 @@ export const PUZZLE_GRID: Readonly<
   'shape-fill': { rows: [1, 4], cols: [1, 4] },
   'cage-sum': { rows: [3, 4], cols: [3, 4] },
   'magic-square': { rows: [3, 3], cols: [3, 3] },
-  'missing-digit': { rows: [1, 3], cols: [1, 4] },
+  // K02 slice 6g: a column sum or difference (two numbers and the result, PUZ.10).
+  'missing-digit': { rows: [3, 3], cols: [2, 3] },
+  // K02 slice 6g: one row of two factors for each rectangle of one area (PUZ.08).
+  'rect-ways': { rows: [2, 4], cols: [2, 2] },
 };
+/** A missing-digit puzzle's cells hold digits. */
+export const DIGITS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 /** Every number in a number puzzle (a given, a tray number, a sum) is a whole number up to this. */
 export const PUZZLE_NUMBER_MAX = 99;
 /** The tray holds at most this many cards. */
@@ -185,6 +191,9 @@ function drawnIssues(c: Config): DrawnIssue[] {
     add(['variant'], `the widget draws no ${c.variant} puzzle`);
     return out;
   }
+  if (c.places && c.variant !== 'missing-digit') {
+    add(['places'], 'only a column sum names its places');
+  }
   const size = PUZZLE_GRID[c.variant];
   if (c.rows < size.rows[0] || c.rows > size.rows[1]) {
     add(['rows'], `a ${c.variant} grid has ${size.rows[0]} to ${size.rows[1]} rows`);
@@ -209,7 +218,7 @@ function drawnIssues(c: Config): DrawnIssue[] {
     return out;
   }
 
-  const least = c.variant === 'all-ways' ? 1 : 0;
+  const least = c.variant === 'all-ways' || c.variant === 'rect-ways' ? 1 : 0;
   if (!c.palette.every((v) => wholeIn(v, least, PUZZLE_NUMBER_MAX))) {
     add(['palette'], `tray numbers are whole numbers from ${least} to ${PUZZLE_NUMBER_MAX}`);
   }
@@ -221,6 +230,9 @@ function drawnIssues(c: Config): DrawnIssue[] {
   for (const [i, k] of c.constraints.entries()) {
     if ((k.kind === 'line-sum' || k.kind === 'cage-sum') && !wholeIn(k.sum, 0, PUZZLE_NUMBER_MAX)) {
       add(['constraints', i], `a sum is a whole number from 0 to ${PUZZLE_NUMBER_MAX}`);
+    }
+    if (k.kind === 'line-product' && !wholeIn(k.product, 1, PUZZLE_NUMBER_MAX)) {
+      add(['constraints', i], `a product is a whole number from 1 to ${PUZZLE_NUMBER_MAX}`);
     }
     if (k.kind === 'adjacent-step' && !wholeIn(k.step, 1, PUZZLE_STEP_MAX)) {
       add(['constraints', i], `a path counts on by a whole number from 1 to ${PUZZLE_STEP_MAX}`);
@@ -302,10 +314,40 @@ function drawnIssues(c: Config): DrawnIssue[] {
       }
       break;
     }
-    case 'magic-square':
+    case 'rect-ways': {
+      only('line-product');
+      if (!everyPosition) add(['cells'], 'every row has two cells');
+      if (!c.cells.every((x) => x.blank)) add(['cells'], 'every cell of a rectangle is blank');
+      const products = c.constraints.flatMap((k) => (k.kind === 'line-product' ? [k] : []));
+      const rowByRow =
+        products.length === c.rows &&
+        products.every(
+          (k, r) =>
+            k.product === products[0]?.product &&
+            sameCells(k.cells, [
+              [r, 0],
+              [r, 1],
+            ]),
+        );
+      if (!rowByRow) add(['constraints'], 'every row makes the same area, row by row');
+      break;
+    }
     case 'missing-digit': {
+      only('column-arith');
+      if (count('column-arith') !== 1) add(['constraints'], 'a column sum has one rule');
+      if (!everyPosition) add(['cells'], 'a column sum has a cell at every position');
+      if (!c.cells.every((x) => x.given === undefined || DIGITS.includes(x.given as number))) {
+        add(['cells'], 'a column sum shows digits');
+      }
+      if (!c.cells.some((x) => x.blank)) add(['cells'], 'a column sum has a missing digit');
+      if (!c.palette.every((v) => DIGITS.includes(v as number))) {
+        add(['palette'], 'the tray holds digits');
+      }
+      break;
+    }
+    case 'magic-square': {
       only('line-sum', 'use-each');
-      if (c.variant === 'magic-square' && !everyPosition) {
+      if (!everyPosition) {
         add(['cells'], 'a magic square has a cell at every position');
       }
       const lines = new Set<string>();
@@ -547,6 +589,17 @@ export interface PuzzleMark {
   constraint?: number;
 }
 
+/** A column sum's row `row`, its digits read left to right as one number. */
+export function rowNumber(
+  c: Pick<Config, 'cols'>,
+  fill: readonly (readonly PuzzleValue[])[],
+  row: number,
+): number {
+  let n = 0;
+  for (let col = 0; col < c.cols; col += 1) n = 10 * n + Number(fill[row]?.[col] ?? 0);
+  return n;
+}
+
 /**
  * The first rule of the puzzle that `fill` does not meet, or null when it meets them all. A rule
  * is read only where its cells are filled, so on a fill with every blank filled from the tray
@@ -590,6 +643,21 @@ export function puzzleUnmet(
         if (filled(line) && total(line) !== k.sum) return { kind: 'line', cells: line, constraint };
         break;
       }
+      case 'line-product': {
+        const line = k.cells.map(([r, col]): GridCell => [r, col]);
+        const product = line.reduce((n, [r, col]) => n * (at(r, col) as number), 1);
+        if (filled(line) && product !== k.product) return { kind: 'line', cells: line, constraint };
+        break;
+      }
+      case 'column-arith': {
+        const all = cellsOf(c.cells);
+        if (!filled(all)) break;
+        const a = rowNumber(c, fill, 0);
+        const b = rowNumber(c, fill, 1);
+        if ((k.op === '+' ? a + b : a - b) !== rowNumber(c, fill, 2))
+          return { kind: 'line', cells: all, constraint };
+        break;
+      }
       case 'adjacent-step': {
         const path = cellsOf(c.cells);
         for (const [i, cell] of path.entries()) {
@@ -621,8 +689,9 @@ export function puzzleUnmet(
         break;
     }
   }
-  if (c.variant === 'all-ways') {
-    // Every row is a different way; a turn-around (3 + 2 after 2 + 3) is the same way.
+  if (c.variant === 'all-ways' || c.variant === 'rect-ways') {
+    // Every row is a different way; a turn-around (3 + 2 after 2 + 3, or a garden 4 × 3 after
+    // 3 × 4) is the same way.
     const ways = new Set<string>();
     for (let r = 0; r < c.rows; r += 1) {
       const row = cellsOf(c.cells.filter((x) => x.r === r));

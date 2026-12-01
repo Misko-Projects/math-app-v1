@@ -258,7 +258,7 @@ const solve = (c: WidgetConfigOf<'puzzle-grid'>, sol: number[][]) =>
 describe('puzzle-grid', () => {
   it('is registered and supports every listed op plus answer', () => {
     expect(formatModel('puzzle-grid')).toBe(puzzleGrid);
-    const c = grid('missing-digit', [[1, null]], {
+    const c = grid('magic-square', [[1, null]], {
       constraints: [
         {
           kind: 'line-sum',
@@ -466,10 +466,10 @@ describe('puzzle-grid', () => {
     ).toBe(false);
   });
 
-  it('missing-number grid: row and column sums, answered in reading order', () => {
-    // 2 × 2 with row sums 5, 7 and column sums 4, 8.
+  it('a number grid of line sums (the checker): answered in reading order', () => {
+    // 2 × 2 with row sums 5, 7 and column sums 4, 8 (the checker reads any grid's lines).
     const c = grid(
-      'missing-digit',
+      'magic-square',
       [
         [1, null],
         [null, 4],
@@ -600,7 +600,11 @@ describe('puzzle-grid', () => {
   });
 
   it('rejects unsupported constraints, bad cells and cages that do not exist', () => {
-    const base = grid('missing-digit', [[1, null]]);
+    const base = grid('magic-square', [
+      [1, null, 3],
+      [4, 5, 6],
+      [7, 8, 9],
+    ]);
     expect(
       issuePaths(puzzleGrid, { ...base, constraints: [{ kind: 'adjacent-step', step: 1 }] }),
     ).toEqual(['constraints.0']);
@@ -609,8 +613,10 @@ describe('puzzle-grid', () => {
     ).toEqual(['constraints.0']);
     expect(
       issuePaths(puzzleGrid, { ...base, cells: [...base.cells, { r: 3, c: 0, blank: true }] }),
-    ).toEqual(['cells.2']);
+    ).toEqual(['cells', 'cells.9']);
+    // A magic square has a cell at every position (and one box alone is no puzzle).
     expect(issuePaths(puzzleGrid, { ...base, cells: [{ r: 0, c: 0, given: 1 }] })).toEqual([
+      'cells',
       'cells',
     ]);
     // The checker refuses constraint kinds it can't evaluate.
@@ -718,29 +724,44 @@ describe('PR #86 review round 2', () => {
   });
 
   it('the schema rejects use-each lists no fill can meet', () => {
-    // Whole grid [1, 3] with a given 1 needs a 3 in the blank, and the palette has only 2.
-    const two = grid('missing-digit', [[1, null]], {
-      constraints: [{ kind: 'use-each', values: [1, 3] }],
-      palette: [2],
-    });
+    // The whole grid 1-9 with a 2 to find needs a 2 in the blank, and the palette has only 10.
+    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const two = grid(
+      'magic-square',
+      [
+        [1, null, 3],
+        [4, 5, 6],
+        [7, 8, 9],
+      ],
+      {
+        constraints: [{ kind: 'use-each', values: all }],
+        palette: [10],
+      },
+    );
     expect(issuePaths(puzzleGrid, two)).toEqual(['constraints.0']);
     // The givens must be part of a whole-grid list.
     expect(
       issuePaths(puzzleGrid, {
         ...two,
-        constraints: [{ kind: 'use-each', values: [2, 2] }],
+        palette: [2],
+        constraints: [{ kind: 'use-each', values: all.map(() => 2) }],
       }),
     ).toEqual(['constraints.0']);
     expect(
-      issuePaths(puzzleGrid, { ...two, constraints: [{ kind: 'use-each', values: [1, 2] }] }),
+      issuePaths(puzzleGrid, {
+        ...two,
+        palette: [2],
+        constraints: [{ kind: 'use-each', values: all }],
+      }),
     ).toEqual([]);
     // One use-each list at most.
     expect(
       issuePaths(puzzleGrid, {
         ...two,
+        palette: [2],
         constraints: [
           { kind: 'use-each', values: [2] },
-          { kind: 'use-each', values: [1, 2] },
+          { kind: 'use-each', values: all },
         ],
       }),
     ).toEqual(['constraints']);
@@ -749,10 +770,7 @@ describe('PR #86 review round 2', () => {
       issuePaths(puzzleGrid, {
         ...two,
         constraints: [],
-        cells: [
-          { r: 0, c: 0, given: 'x' },
-          { r: 0, c: 1, blank: true },
-        ],
+        cells: [{ r: 0, c: 0, given: 'x' }, ...two.cells.slice(1)],
       }),
     ).toEqual(['cells.0']);
   });
@@ -944,7 +962,18 @@ describe('PR #86 review round 3', () => {
     expect(issuePaths(puzzleGrid, path([[1, null]], 1, [0.5, 1, 1.5, 2]))).toEqual(['palette']);
     expect(issuePaths(puzzleGrid, path([[1, null]], 1, [-1, 2]))).toEqual(['palette']);
     expect(
-      issuePaths(puzzleGrid, grid('missing-digit', [[1, null]], { palette: [1.5, 2] })),
+      issuePaths(
+        puzzleGrid,
+        grid(
+          'magic-square',
+          [
+            [1, null, 3],
+            [4, 5, 6],
+            [7, 8, 9],
+          ],
+          { palette: [1.5, 2] },
+        ),
+      ),
     ).toEqual(['palette']);
   });
 });

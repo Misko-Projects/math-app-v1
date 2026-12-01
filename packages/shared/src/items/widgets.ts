@@ -1325,6 +1325,10 @@ export type PuzzleConstraint =
   | { kind: 'row-unique' }
   | { kind: 'col-unique' }
   | { kind: 'line-sum'; cells: [number, number][]; sum: number }
+  /** rect-ways (PUZ.08): the listed cells multiply to `product`. */
+  | { kind: 'line-product'; cells: [number, number][]; product: number }
+  /** missing-digit (PUZ.10): row 0 `op` row 1 = row 2, each row read as one number. */
+  | { kind: 'column-arith'; op: '+' | '-' }
   | { kind: 'adjacent-step'; step: number }
   | { kind: 'equation'; expr: ExpressionSpec }
   | { kind: 'clue'; say: NarrationKey; test: string } // test: constraint-grammar predicate over `n`
@@ -1334,6 +1338,8 @@ export const puzzleConstraintSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('row-unique') }),
   z.object({ kind: z.literal('col-unique') }),
   z.object({ kind: z.literal('line-sum'), cells: z.array(pair), sum: z.number() }),
+  z.object({ kind: z.literal('line-product'), cells: z.array(pair), product: z.number() }),
+  z.object({ kind: z.literal('column-arith'), op: z.enum(['+', '-']) }),
   z.object({ kind: z.literal('adjacent-step'), step: z.number() }),
   z.object({ kind: z.literal('equation'), expr: expressionSpecSchema }),
   z.object({ kind: z.literal('clue'), say: narrationKeySchema, test: z.string() }),
@@ -1361,6 +1367,8 @@ export interface PuzzleGridConfig extends WidgetBase {
   constraints: PuzzleConstraint[];
   palette: (number | string)[];
   uniqueSolution: boolean;
+  /** missing-digit (PUZ.10, pictorial): place names over the columns (hundreds, tens, ones). */
+  places?: boolean;
 }
 export const puzzleGridConfigSchema = z.object({
   format: z.literal('puzzle-grid'),
@@ -1392,6 +1400,7 @@ export const puzzleGridConfigSchema = z.object({
   constraints: z.array(puzzleConstraintSchema),
   palette: z.array(z.union([z.number(), z.string()])),
   uniqueSolution: z.boolean(),
+  places: z.boolean().optional(),
 });
 assertType<Equals<z.infer<typeof puzzleGridConfigSchema>, PuzzleGridConfig>>(true);
 
