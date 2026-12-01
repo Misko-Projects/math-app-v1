@@ -209,6 +209,8 @@ const SLICE_6D = ['MEA.21', 'DAT.08'] as const;
 const SLICE_6E = ['GEO.13', 'GEO.14'] as const;
 /** Slice 6f (#17): two-step stories with × or ÷, a letter for the unknown, measurement stories. */
 const SLICE_6F = ['MDA.20', 'ALG.08', 'MUL.23'] as const;
+/** Slice 6g (#17): the grade 3 puzzles, gardens and missing digits. */
+const SLICE_6G = ['PUZ.08', 'PUZ.10'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -763,6 +765,7 @@ describe('session simulation (04 §8)', () => {
       slice('slice 6d', SLICE_6D);
       slice('slice 6e', SLICE_6E);
       slice('slice 6f', SLICE_6F);
+      slice('slice 6g', SLICE_6G);
     },
     SIM_TIMEOUT,
   );
