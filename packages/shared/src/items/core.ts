@@ -312,7 +312,13 @@ export type ExpressionToken =
   | { t: 'frac'; a: number | 'blank'; b: number | 'blank' }
   | { t: 'money'; cents: number; style: 'cents' | 'dollars' }
   | { t: 'time'; h: number; m: number }
-  | { t: 'paren'; v: '(' | ')' };
+  | { t: 'paren'; v: '(' | ')' }
+  /**
+   * A number with one digit in a box the child fills (PUZ.10, K02 slice 6g): `d` its digits,
+   * one of them 'blank', boxed as the number-pad blank `id` (one digit). A token of its own, so
+   * a reader that does not know it cannot draw the number with its answer in it.
+   */
+  | { t: 'digits'; d: (number | 'blank')[]; id: string };
 const numOrBlank = z.union([z.number(), z.literal('blank')]);
 export const expressionTokenSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('num'), v: z.number() }),
@@ -324,6 +330,7 @@ export const expressionTokenSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('money'), cents: z.number(), style: z.enum(['cents', 'dollars']) }),
   z.object({ t: z.literal('time'), h: z.number(), m: z.number() }),
   z.object({ t: z.literal('paren'), v: z.enum(['(', ')']) }),
+  z.object({ t: z.literal('digits'), d: z.array(numOrBlank), id: z.string() }),
 ]);
 assertType<Equals<z.infer<typeof expressionTokenSchema>, ExpressionToken>>(true);
 

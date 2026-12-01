@@ -396,6 +396,16 @@
 .ni-expr__var {
   padding-top: 0.12em;
 }
+/* A number with a boxed digit (PUZ.10): the digits and the box side by side, no gap between. */
+.ni-expr__digits {
+  display: inline-flex;
+  align-items: center;
+}
+.ni-expr__digit-box {
+  display: inline-flex;
+  align-items: center;
+  margin-inline: 0.06em;
+}
 .ni-expr__op {
   color: var(--color-ink-soft);
   padding-top: 0.08em;

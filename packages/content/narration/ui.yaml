@@ -314,6 +314,18 @@ ui.widget.answer:
 ui.widget.blank:
   text: "Box {n}"
   level: K
+ui.widget.blank-digit-ones:
+  text: "a missing ones digit"
+  level: "3"
+ui.widget.blank-digit-tens:
+  text: "a missing tens digit"
+  level: "3"
+ui.widget.blank-digit-hundreds:
+  text: "a missing hundreds digit"
+  level: "3"
+ui.widget.and:
+  text: "and"
+  level: K
 ui.widget.blank-frac-top:
   text: "Missing top number, over {n|num}"
   level: "3"

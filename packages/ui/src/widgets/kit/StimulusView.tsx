@@ -824,6 +824,33 @@ export function ExpressionView({
         );
       case 'paren':
         return <span className="ni-expr__op">{tok.v}</span>;
+      case 'digits': {
+        // A number with a boxed digit (PUZ.10): the shown digits are a picture; a screen reader
+        // hears each by its place and the box by its own name ("a missing ones digit"), never
+        // the digit that goes there.
+        const words = digitWords(t, tok.d);
+        return (
+          <span className="ni-expr__num ni-expr__digits">
+            {tok.d.map((x, k) =>
+              x === 'blank' ? (
+                <span key={`b${k}`} className="ni-expr__digit-box">
+                  {words.before ? (
+                    <span className="ni-visually-hidden">{`${words.before} `}</span>
+                  ) : null}
+                  {renderBlank ? renderBlank(tok.id) : <span className="ni-expr__blank" />}
+                  {words.after ? (
+                    <span className="ni-visually-hidden">{` ${words.after}`}</span>
+                  ) : null}
+                </span>
+              ) : (
+                <span key={`d${k}`} aria-hidden="true">
+                  {x}
+                </span>
+              ),
+            )}
+          </span>
+        );
+      }
     }
   };
   const tokenEl = (tok: ExpressionToken, i: number) => (
@@ -849,6 +876,40 @@ export function ExpressionView({
       {expr.tokens.map(tokenEl)}
     </div>
   );
+}
+
+const PLACE_KEYS = [
+  'ui.widget.pz.place-ones',
+  'ui.widget.pz.place-tens',
+  'ui.widget.pz.place-hundreds',
+];
+
+/** The place of each digit of a `digits` token, ones last (ones, tens, hundreds). */
+export const digitPlaceKey = (len: number, k: number): string =>
+  PLACE_KEYS[len - 1 - k] ?? 'ui.widget.pz.place-ones';
+
+/**
+ * A boxed-digit number in words around its box: "4 tens and" before a missing ones digit, "and
+ * 6 ones" after a missing tens digit, "4 hundreds," and "and 8 ones" round a missing tens digit.
+ */
+export function digitWords(
+  t: (key: string, vars?: Record<string, string | number>) => string,
+  d: readonly (number | 'blank')[],
+): { before: string; after: string } {
+  const at = d.indexOf('blank');
+  const named = (k: number) => `${d[k]} ${t(digitPlaceKey(d.length, k))}`;
+  const before = d.slice(0, at).map((_, k) => named(k));
+  const after = d.slice(at + 1).map((_, k) => named(at + 1 + k));
+  const and = t('ui.widget.and');
+  return {
+    before:
+      before.length === 0
+        ? ''
+        : after.length === 0
+          ? `${before.join(', ')} ${and}`
+          : `${before.join(', ')},`,
+    after: after.length === 0 ? '' : `${and} ${after.join(', ')}`,
+  };
 }
 
 /** An "=" in a sentence: where a sentence too wide for one row may break (number-pad). */

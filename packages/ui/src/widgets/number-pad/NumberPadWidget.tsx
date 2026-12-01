@@ -552,6 +552,14 @@ export function NumberPadWidget({
     ...fracBlankContext(config.expression?.tokens ?? []),
     ...fracBlankContext(exprTokensOf(config.stimulus)),
   ]);
+  // A boxed digit (PUZ.10) is named by its place: "a missing ones digit".
+  const digitBlankPlace = new Map(
+    [...(config.expression?.tokens ?? []), ...exprTokensOf(config.stimulus)].flatMap((tok) =>
+      tok.t === 'digits'
+        ? [[tok.id, DIGIT_BLANK_KEYS[tok.d.length - 1 - tok.d.indexOf('blank')] ?? ''] as const]
+        : [],
+    ),
+  );
   const renderBlank = (id: string) => {
     const i = blanks.findIndex((b) => b.id === id);
     if (i < 0) return <span className="ni-expr__blank" />;
@@ -560,13 +568,16 @@ export function NumberPadWidget({
     // A box in a stacked fraction is named by its place and the number beside it, so a screen
     // reader hears "missing top number, over 8" (K02 slice 5c); never the answer.
     const inFrac = fracBlankOther.get(id);
-    const name = inFrac
-      ? t(inFrac.side === 'a' ? 'ui.widget.blank-frac-top' : 'ui.widget.blank-frac-bottom', {
-          n: inFrac.other,
-        })
-      : blanks.length === 1
-        ? t('ui.widget.answer')
-        : t('ui.widget.blank', { n: i + 1 });
+    const digitPlace = digitBlankPlace.get(id);
+    const name = digitPlace
+      ? t(digitPlace)
+      : inFrac
+        ? t(inFrac.side === 'a' ? 'ui.widget.blank-frac-top' : 'ui.widget.blank-frac-bottom', {
+            n: inFrac.other,
+          })
+        : blanks.length === 1
+          ? t('ui.widget.answer')
+          : t('ui.widget.blank', { n: i + 1 });
     const prefix = config.unit ? UNIT_PREFIX[config.unit] : undefined;
     const suffix = config.unit ? UNIT_SUFFIX[config.unit] : undefined;
     return (
@@ -721,6 +732,13 @@ export function NumberPadWidget({
   );
 }
 
+/** A boxed digit's name by its place, ones first. */
+const DIGIT_BLANK_KEYS = [
+  'ui.widget.blank-digit-ones',
+  'ui.widget.blank-digit-tens',
+  'ui.widget.blank-digit-hundreds',
+];
+
 const exprTokensOf = (s: ConfigFor<'number-pad'>['stimulus']): readonly ExpressionToken[] =>
   s.kind === 'expression' ? s.expr.tokens : [];
 
@@ -744,7 +762,7 @@ function fracBlankContext(
  */
 function tokenBlankIds(tokens: readonly ExpressionToken[]): string[] {
   return tokens.flatMap((tok, i) => {
-    if (tok.t === 'blank') return [tok.id];
+    if (tok.t === 'blank' || tok.t === 'digits') return [tok.id];
     if (tok.t !== 'frac') return [];
     return [
       ...(tok.a === 'blank' ? [`frac-${i}-a`] : []),
