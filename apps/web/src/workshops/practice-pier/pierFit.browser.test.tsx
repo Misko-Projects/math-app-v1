@@ -4114,13 +4114,15 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
   );
 });
 
-// K02 slice 6g (#17): the grade 3 puzzles, seeds 1–9, played by pointer as a child would. Every
+// K02 slice 6g (#17): the grade 3 puzzles on the suite's seeds, played by pointer as a child would. Every
 // state a child reaches (the start, a half-built grid or garden, a wrong fill marked after Check,
 // the right fill) fits the area and keeps the legibility bars, and every control the child needs
 // next is a 64 px target that takes the pointer at its centre (hit-test, not only keyboard).
 describe.each(FIT_VIEWPORTS)('grade 3 puzzles fit at %s, by pointer (#17 slice 6g)', (viewport) => {
   const [width, height] = viewport.split('x').map(Number) as [number, number];
-  const SEEDS9 = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  // The suite's seeds (CI plays seed 1; `VITE_FIT_SEEDS=1,2,3,4,5,6,7,8,9` plays all nine, as run for
+  // PR #163): nine seeds at both viewports took the CI stories shard past its 15-minute limit.
+  const SEEDS9 = SEEDS;
   /** Every garden of `area` squares, the shorter side first (as puzzle.grid lists them). */
   const gardens = (area: number): [number, number][] =>
     Array.from({ length: area }, (_, i) => i + 1)
