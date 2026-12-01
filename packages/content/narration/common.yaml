@@ -4199,3 +4199,66 @@ fb.mc.rectangle-called-rhombus:
 fb.mc.rhombus-called-rectangle:
   text: "This rhombus has no square corners, so it is not a rectangle."
   level: "3"
+
+# K02 slice 6g (#17): grade 3 puzzles. Gardens (PUZ.08) and column sums (PUZ.10).
+h.garden.share-rows:
+  text: "Pick a number of rows. Do the squares share out evenly into those rows?"
+  level: "3"
+h.garden.turned:
+  text: "Turning a garden on its side does not make a new one. Try a different number of rows."
+  level: "3"
+h.garden.single-row:
+  text: "Start with all the squares in a single row."
+  level: "3"
+h.garden.more-rows:
+  text: "Then try one more row each time. Do the squares share out evenly?"
+  level: "3"
+h.digits.ones-first:
+  text: "Start with the ones column. What digit makes that column right?"
+  level: "3"
+h.digits.carry-ten:
+  text: "When a column makes ten or more, carry a ten to the next column."
+  level: "3"
+h.digits.trade-ten:
+  text: "When the top digit is too small, trade a ten from the next column."
+  level: "3"
+fb.mc.turned-garden:
+  text: "That garden is one you have, turned on its side: its rows are now its columns. Try a different number of rows."
+fb.mc.regroup-forgotten:
+  text: "Look again at the ten that moves between columns: a ten carried, or a ten traded."
+gen.puzzle.grid.garden-look:
+  text: "Look at the gardens found so far."
+  level: "3"
+gen.puzzle.grid.garden-new:
+  text: "{rows} rows of {cols} make {area} squares. That garden is new."
+  level: "3"
+gen.puzzle.grid.rect-start:
+  text: "Start with a single row, then add a row each time."
+  level: "3"
+gen.puzzle.grid.rect-row:
+  text: "{rows} rows of {cols} make {area}."
+  level: "3"
+gen.puzzle.grid.rect-fill:
+  text: "That is one garden."
+  level: "3"
+gen.puzzle.grid.digit-look:
+  text: "Work one column at a time, starting with the ones."
+  level: "3"
+gen.puzzle.grid.digit-ones:
+  text: "Look at the ones column."
+  level: "3"
+gen.puzzle.grid.digit-tens:
+  text: "Now the tens column."
+  level: "3"
+gen.puzzle.grid.digit-hundreds:
+  text: "Now the hundreds column."
+  level: "3"
+gen.puzzle.grid.digit-carried:
+  text: "A ten was carried in from the column before."
+  level: "3"
+gen.puzzle.grid.digit-traded:
+  text: "A ten was traded to the column before, so the top digit is one less."
+  level: "3"
+gen.puzzle.grid.digit-fill:
+  text: "The missing digit is {n}."
+  level: "3"

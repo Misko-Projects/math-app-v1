@@ -1015,3 +1015,6 @@ n
 t
 y
 rectangular
+traded
+single
+evenly

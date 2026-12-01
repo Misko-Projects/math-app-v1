@@ -110,13 +110,22 @@ function digitValid(p: ParamValues, format: string): boolean {
   const op = asStr(p.op);
   if (op !== '+' && op !== '-') return false;
   const blanks = asNum(p.missing);
+  const pattern = asStr(p.pattern, 'random');
+  const pinned =
+    pattern === 'random' ||
+    (pattern.length === d && /^[012-]+$/.test(pattern) && /[012]/.test(pattern));
   // Every row has `d` digits and a first digit 1–9; one to `d` digits are missing.
-  return [a, b, r].every((n) => n >= lo && n <= hi) && blanks >= 1 && blanks <= d;
+  return [a, b, r].every((n) => n >= lo && n <= hi) && blanks >= 1 && blanks <= d && pinned;
 }
 
-/** Which cell of each column is missing (the row, or -1), drawn once per item. */
+/**
+ * Which cell of each column is missing (the row, or -1): drawn once per item, or pinned by
+ * `pattern` (a character a column: 0, 1 or 2 for the row, - for none; misconception examples).
+ */
 export function blankRows(p: ParamValues, rng: Rng): number[] {
   const d = asNum(p.digits);
+  const pattern = asStr(p.pattern, 'random');
+  if (pattern !== 'random') return [...pattern].map((ch) => (ch === '-' ? -1 : Number(ch)));
   const cols = rng.shuffle(Array.from({ length: d }, (_, i) => i)).slice(0, asNum(p.missing));
   return Array.from({ length: d }, (_, col) => (cols.includes(col) ? rng.int(0, 2) : -1));
 }

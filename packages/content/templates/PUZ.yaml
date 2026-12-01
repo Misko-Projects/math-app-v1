@@ -290,3 +290,75 @@ templates:
     narration:
       prompt: tp.PUZ.09.t3.prompt
       hints: [h.coins.ways-big-first, h.coins.ways-trade]
+
+  # K02 slice 6g (#17): grade 3 puzzles.
+  # PUZ.08: gardens of whole squares; a garden turned on its side is the same garden. t1 builds a
+  # new one on a 10 × 10 board beside the ones found (1 or 2 listed, at least one more fits);
+  # t2 finds every garden of the area, a row of two boxes (rows × squares in each row) for each.
+  - id: PUZ.08.t1
+    skillId: PUZ.08
+    format: array-build
+    tier: concrete
+    representation: array
+    generator: puzzle.grid
+    params:
+      variant: rect-ways
+      area: { choice: [6, 8, 9, 10, 12, 16, 18, 20, 24] }
+      found: { int: [1, 2] }
+    difficulty: { base: -0.4 }
+    narration:
+      prompt: tp.PUZ.08.t1.prompt
+      hints: [h.garden.share-rows, h.garden.turned]
+
+  - id: PUZ.08.t2
+    skillId: PUZ.08
+    format: puzzle-grid
+    tier: abstract
+    representation: symbols
+    generator: puzzle.grid
+    params:
+      variant: rect-ways
+      area: { choice: [6, 8, 10, 12, 16, 18, 20, 24] }
+    difficulty: { base: -0.6 }
+    narration:
+      prompt: tp.PUZ.08.t2.prompt
+      hints: [h.garden.single-row, h.garden.more-rows, h.garden.turned]
+
+  # PUZ.10: a column sum or difference within 1000 with 1–3 digits missing, at most one in a
+  # column (one solution); t1 names the places over the columns (pictorial), t2 does not.
+  - id: PUZ.10.t1
+    skillId: PUZ.10
+    format: puzzle-grid
+    tier: pictorial
+    representation: pv-chart
+    generator: puzzle.grid
+    params:
+      variant: missing-digit
+      digits: 3
+      op: "+"
+      top: { int: [100, 899] }
+      bottom: { int: [100, 899] }
+      missing: { int: [1, 2] }
+      places: "yes"
+    difficulty: { base: -0.4 }
+    narration:
+      prompt: tp.PUZ.10.t1.prompt
+      hints: [h.digits.ones-first, h.digits.carry-ten]
+
+  - id: PUZ.10.t2
+    skillId: PUZ.10
+    format: puzzle-grid
+    tier: abstract
+    representation: symbols
+    generator: puzzle.grid
+    params:
+      variant: missing-digit
+      digits: 3
+      op: "-"
+      top: { int: [200, 999] }
+      bottom: { int: [100, 899] }
+      missing: { int: [1, 3] }
+    difficulty: { base: -0.4 }
+    narration:
+      prompt: tp.PUZ.10.t2.prompt
+      hints: [h.digits.ones-first, h.digits.trade-ten]

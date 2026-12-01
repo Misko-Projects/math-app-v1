@@ -352,6 +352,11 @@ export const puzzleGrid: GeneratorDef = {
       default: { kind: 'int', min: 1, max: 2 },
       doc: 'missing-digit: missing digits, at most one in a column',
     },
+    pattern: {
+      type: 'string',
+      default: { kind: 'choice', values: ['random'] },
+      doc: 'missing-digit: random, or the missing cell of each column (0, 1, 2 or -)',
+    },
     places: {
       type: 'string',
       values: ['yes', 'no'],
