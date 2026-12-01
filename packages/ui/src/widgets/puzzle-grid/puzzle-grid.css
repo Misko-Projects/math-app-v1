@@ -416,3 +416,7 @@
   line-height: 1.1;
   white-space: nowrap;
 }
+/* A column difference's minus is drawn as wide as the plus, so it is not read as a dash. */
+.ni-pz__sign[data-op="-"] {
+  transform: scaleX(1.7);
+}

@@ -690,6 +690,7 @@ export function PuzzleGridWidget({
             className="ni-pz__sign"
             role="img"
             aria-label={t(columnOp === '-' ? 'ui.widget.pz.minus' : 'ui.widget.pz.plus')}
+            data-op={columnOp}
             style={style}
           >
             {sign}
