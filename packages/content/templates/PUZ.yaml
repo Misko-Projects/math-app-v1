@@ -362,3 +362,23 @@ templates:
     narration:
       prompt: tp.PUZ.10.t2.prompt
       hints: [h.digits.ones-first, h.digits.trade-ten]
+
+  # A two-digit sum or difference in a sentence with one digit boxed (expression token `digits`):
+  # the pad types that one digit.
+  - id: PUZ.10.t3
+    skillId: PUZ.10
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: puzzle.grid
+    params:
+      variant: missing-digit
+      digits: 2
+      op: { choice: ["+", "-"] }
+      top: { int: [10, 99] }
+      bottom: { int: [10, 99] }
+      missing: 1
+    difficulty: { base: -0.4 }
+    narration:
+      prompt: tp.PUZ.10.t3.prompt
+      hints: [h.digits.ones-first, h.digits.box-place]

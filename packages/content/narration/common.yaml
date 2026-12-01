@@ -4262,3 +4262,6 @@ gen.puzzle.grid.digit-traded:
 gen.puzzle.grid.digit-fill:
   text: "The missing digit is {n}."
   level: "3"
+h.digits.box-place:
+  text: "Look at the column of the box. Think about any ten carried or traded there."
+  level: "3"

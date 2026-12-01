@@ -101,7 +101,9 @@ export function regroups(p: ParamValues): boolean[] {
 }
 
 function digitValid(p: ParamValues, format: string): boolean {
-  if (format !== 'puzzle-grid') return false;
+  if (format !== 'puzzle-grid' && format !== 'number-pad') return false;
+  // On number-pad the sentence boxes one digit (the pad answers one number).
+  if (format === 'number-pad' && blankCount(p) !== 1) return false;
   const d = asNum(p.digits);
   if (d !== 2 && d !== 3) return false;
   const lo = 10 ** (d - 1);
@@ -116,6 +118,12 @@ function digitValid(p: ParamValues, format: string): boolean {
     (pattern.length === d && /^[012-]+$/.test(pattern) && /[012]/.test(pattern));
   // Every row has `d` digits and a first digit 1–9; one to `d` digits are missing.
   return [a, b, r].every((n) => n >= lo && n <= hi) && blanks >= 1 && blanks <= d && pinned;
+}
+
+/** How many digits are missing: the pinned pattern's boxes, else `missing`. */
+function blankCount(p: ParamValues): number {
+  const pattern = asStr(p.pattern, 'random');
+  return pattern === 'random' ? asNum(p.missing) : [...pattern].filter((ch) => ch !== '-').length;
 }
 
 /**
@@ -211,6 +219,47 @@ export function g3Build(p: ParamValues, format: string, rng: Rng): G3Build {
   const d = asNum(p.digits);
   const rows = columnRows(p);
   const missing = blankRows(p, rng.fork('blanks'));
+  const op = asStr(p.op) as '+' | '-';
+  const math = {
+    regroup: regroups(p).some(Boolean) ? 1 : 0,
+    three: d === 3 ? 1 : 0,
+    'ops.subtract': op === '-' ? 1 : 0,
+  };
+  if (format === 'number-pad') {
+    // The sentence top op bottom = result, one digit of one number boxed (03 §5.2 `digits`).
+    const col = missing.findIndex((r) => r >= 0);
+    const row = missing[col] as number;
+    const number = (r: number) =>
+      r === row
+        ? {
+            t: 'digits' as const,
+            d: digitsIn(rows[r] as number, d).map((v, c): number | 'blank' =>
+              c === col ? 'blank' : v,
+            ),
+            id: 'x',
+          }
+        : { t: 'num' as const, v: rows[r] as number };
+    const expr = {
+      tokens: [
+        number(0),
+        { t: 'op' as const, v: op },
+        number(1),
+        { t: 'rel' as const, v: '=' as const },
+        number(2),
+      ],
+    };
+    return {
+      vars: {},
+      math,
+      widget: {
+        format: 'number-pad',
+        stimulus: { kind: 'none' },
+        expression: expr,
+        blanks: [{ id: 'x', maxDigits: 1 }],
+      },
+      answer: { kind: 'number', value: digitsIn(rows[row] as number, d)[col] as number },
+    };
+  }
   const cells = rows.flatMap((n, r) =>
     digitsIn(n, d).map((v, c) =>
       missing[c] === r ? { r, c, blank: true } : { r, c, given: v as number },
@@ -221,11 +270,7 @@ export function g3Build(p: ParamValues, format: string, rng: Rng): G3Build {
   const places = asStr(p.places, 'no') === 'yes';
   return {
     vars: {},
-    math: {
-      regroup: regroups(p).some(Boolean) ? 1 : 0,
-      three: d === 3 ? 1 : 0,
-      'ops.subtract': asStr(p.op) === '-' ? 1 : 0,
-    },
+    math,
     widget: {
       format: 'puzzle-grid',
       variant: 'missing-digit',
@@ -298,7 +343,17 @@ export function g3Solution(
   const d = asNum(p.digits);
   const rows = columnRows(p);
   const carried = regroups(p);
-  const blank = (w.cells as { r: number; c: number; blank?: boolean }[]).filter((x) => x.blank);
+  const pad = w.format === 'number-pad';
+  const blank: { r: number; c: number }[] = pad
+    ? (() => {
+        const tokens = w.expression.tokens as { t: string; d?: (number | 'blank')[] }[];
+        const numbers = tokens.filter((x) => x.t === 'num' || x.t === 'digits');
+        const r = numbers.findIndex((x) => x.t === 'digits');
+        return [{ r, c: (numbers[r]?.d ?? []).indexOf('blank') }];
+      })()
+    : (w.cells as { r: number; c: number; blank?: boolean }[]).filter(
+        (x) => (x as { blank?: boolean }).blank,
+      );
   const steps: LessonStep[] = [say('gen.puzzle.grid.digit-look', {})];
   for (let col = d - 1; col >= 0; col -= 1) {
     const cell = blank.find((x) => x.c === col);
@@ -319,10 +374,9 @@ export function g3Solution(
       say(
         'gen.puzzle.grid.digit-fill',
         { n: v },
-        {
-          op: 'fill',
-          args: { r: cell.r, c: col, value: v },
-        },
+        pad
+          ? { op: 'type', args: { blank: 'x', value: v } }
+          : { op: 'fill', args: { r: cell.r, c: col, value: v } },
       ),
     );
   }

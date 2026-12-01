@@ -4,7 +4,17 @@
 import { describe, expect, it } from 'vitest';
 import { arrayArea } from '../../check/state/array.area';
 import { puzzleSatisfies } from '../../check/state/puzzle.satisfies';
-import { boardRectangles, columnRows, digitsIn, factorsOf, rectanglesOfArea, regroups } from './g3';
+import { numberPad } from '../../formats/number-pad';
+import { createRng } from '../../rng';
+import {
+  boardRectangles,
+  columnRows,
+  digitsIn,
+  factorsOf,
+  g3Build,
+  rectanglesOfArea,
+  regroups,
+} from './g3';
 
 type Op = '+' | '-';
 
@@ -170,5 +180,69 @@ describe('rect-ways: gardens', () => {
           }
       }
     }
+  });
+});
+
+describe('missing-digit on number-pad: one boxed digit (PUZ.10.t3)', () => {
+  it('every 2-digit sum and difference: one box, never a leading 0, its digit the one answer', () => {
+    let n = 0;
+    for (const op of ['+', '-'] as const)
+      for (let top = 10; top <= 99; top += 1)
+        for (let bottom = 10; bottom <= 99; bottom += 1) {
+          if (!valid(top, bottom, op, 2)) continue;
+          const p = { variant: 'missing-digit', digits: 2, op, top, bottom, missing: 1 };
+          const b = g3Build(p, 'number-pad', createRng(top * 100 + bottom).fork(op));
+          const tokens = b.widget.expression.tokens as { t: string; d?: (number | 'blank')[] }[];
+          const boxed = tokens.filter((x) => x.t === 'digits');
+          expect(boxed).toHaveLength(1);
+          const d = boxed[0]?.d ?? [];
+          expect(d.filter((x) => x === 'blank')).toHaveLength(1);
+          expect(d[0]).not.toBe(0);
+          // The box's digit is the only one that makes the sentence true.
+          const rows = tokens.filter((x) => x.t === 'num' || x.t === 'digits');
+          const read = (x: { t: string; d?: (number | 'blank')[]; v?: number }, v: number) =>
+            x.t === 'num'
+              ? (x.v as number)
+              : Number((x.d ?? []).map((y) => (y === 'blank' ? v : y)).join(''));
+          const fits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((v) => {
+            const [a, bb, r] = rows.map((x) => read(x as never, v));
+            const lead = (x: { t: string; d?: (number | 'blank')[] }) =>
+              x.t !== 'digits' || x.d?.[0] !== 'blank' || v !== 0;
+            return (
+              rows.every(lead) &&
+              (op === '+' ? (a as number) + (bb as number) : (a as number) - (bb as number)) === r
+            );
+          });
+          expect(fits).toEqual([b.answer.value]);
+          expect(numberPad.configSchema.safeParse(b.widget).success).toBe(true);
+          n += 1;
+        }
+    expect(n).toBeGreaterThan(5000);
+  });
+
+  it('the schema refuses a boxed number with two boxes, a leading 0 or a wide box', () => {
+    const base = {
+      format: 'number-pad',
+      stimulus: { kind: 'none' },
+      blanks: [{ id: 'x', maxDigits: 1 }],
+    };
+    const withTok = (d: (number | 'blank')[], maxDigits = 1) => ({
+      ...base,
+      blanks: [{ id: 'x', maxDigits }],
+      expression: {
+        tokens: [
+          { t: 'digits', d, id: 'x' },
+          { t: 'op', v: '+' },
+          { t: 'num', v: 26 },
+          { t: 'rel', v: '=' },
+          { t: 'num', v: 73 },
+        ],
+      },
+    });
+    expect(numberPad.configSchema.safeParse(withTok([4, 'blank'])).success).toBe(true);
+    expect(numberPad.configSchema.safeParse(withTok(['blank', 'blank'])).success).toBe(false);
+    expect(numberPad.configSchema.safeParse(withTok([0, 'blank'])).success).toBe(false);
+    expect(numberPad.configSchema.safeParse(withTok([4, 'blank'], 2)).success).toBe(false);
+    expect(numberPad.configSchema.safeParse(withTok([4, 12, 'blank'])).success).toBe(false);
   });
 });

@@ -80,3 +80,6 @@ tp.PUZ.10.t1.prompt:
 tp.PUZ.10.t2.prompt:
   text: "Some digits are missing. Fill them in so the subtraction is right."
   level: "3"
+tp.PUZ.10.t3.prompt:
+  text: "One digit is missing. Which digit makes it right?"
+  level: "3"
