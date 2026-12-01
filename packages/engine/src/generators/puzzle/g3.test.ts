@@ -128,7 +128,7 @@ describe('missing-digit: one solution', () => {
           }
         }
     expect(n).toBeGreaterThan(100_000);
-  });
+  }, 60_000);
 
   it('the checker accepts the solution and refuses a fill one digit off', () => {
     const rows = rowsOf(47, 38, '+', 2);

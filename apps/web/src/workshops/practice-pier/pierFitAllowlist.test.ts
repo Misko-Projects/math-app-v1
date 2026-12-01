@@ -70,6 +70,9 @@ describe('the pier fit allowlist', () => {
       'PUZ.02.t3',
       'PUZ.03.t2',
       'PUZ.04.t2',
+      'PUZ.08.t2',
+      'PUZ.10.t1',
+      'PUZ.10.t2',
     ]);
     for (const template of templates) {
       for (const viewport of FIT_VIEWPORTS) {
