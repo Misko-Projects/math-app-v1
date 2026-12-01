@@ -953,7 +953,7 @@ export const Gardens: Story = {
     await expect(marked(root)).toEqual(['3,0', '3,1']);
     await expectNote(
       root,
-      'Garden 4 is one you have, turned on its side. A turned garden is the same garden. Find a new one.',
+      'Garden 4 is one you have already. A garden turned on its side is the same garden. Find a new one.',
     );
     await expect(args.onResponse).toHaveBeenCalledTimes(1);
     await fill(root, 3, 0, 6);

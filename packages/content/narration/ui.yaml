@@ -1761,7 +1761,7 @@ ui.widget.pz.look.pieces:
   text: "Count them again"
   level: K
 ui.widget.pz.look.garden:
-  text: "Garden {n} is one you have, turned on its side. A turned garden is the same garden. Find a new one."
+  text: "Garden {n} is one you have already. A garden turned on its side is the same garden. Find a new one."
   level: "3"
 ui.widget.pz.look.garden-area:
   text: "Look at garden {n} again. Do its rows of squares make the whole garden?"

@@ -4160,12 +4160,13 @@ describe.each(FIT_VIEWPORTS)('grade 3 puzzles fit at %s, by pointer (#17 slice 6
       const item = engine.generateItem(template, seed);
       show(item, ageModeOf(template));
       const note = async (state: string) => {
+        const settled = await measure(id);
+        // The stage once the layout has settled (PR #163 review R2), never skipped.
         const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+        if (!stage) throw new Error(`${id} seed ${seed} ${state}: no stage`);
         const misfit = [
-          ...(await measure(id)),
-          ...(stage ? legibilityMisses(stage, item) : []).map(
-            (m) => `${m.bar} ${m.px} px (${m.what})`,
-          ),
+          ...settled,
+          ...legibilityMisses(stage, item).map((m) => `${m.bar} ${m.px} px (${m.what})`),
         ];
         if (misfit.length > 0) failing.push(`${id} seed ${seed} ${state}: ${misfit.join('; ')}`);
         if (SHOTS.includes(id))
