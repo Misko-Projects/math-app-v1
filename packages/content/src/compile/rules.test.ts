@@ -749,7 +749,7 @@ describe('V03: sequential ids', () => {
     expectFinding(
       variant((f) => editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = []))),
       'V03',
-      /missing PUZ.05/,
+      /missing MDA.23/,
     );
     expectFinding(
       variant((f) =>
@@ -761,13 +761,13 @@ describe('V03: sequential ids', () => {
   });
   it('accepts a retired gap', () => {
     const diags = variant((f) => {
-      // PUZ.05 moves from planned to retired; the other planned gaps stay planned.
+      // MDA.23 moves from planned to retired; the other planned gaps stay planned.
       editYaml(
         f,
         'graph.yaml',
-        (doc) => (doc.plannedIds = (doc.plannedIds as string[]).filter((id) => id !== 'PUZ.05')),
+        (doc) => (doc.plannedIds = (doc.plannedIds as string[]).filter((id) => id !== 'MDA.23')),
       );
-      f['retired.yaml'] = 'skills: [PUZ.05]\n';
+      f['retired.yaml'] = 'skills: [MDA.23]\n';
     });
     expect(diags.filter((d) => d.check === 'V03')).toEqual([]);
   });
@@ -1841,12 +1841,12 @@ describe('V21: test-out choice rule and gateway item count', () => {
 });
 
 describe('V02/V03: excused ids must be canonical', () => {
-  it('does not let PUZ.005 excuse the missing PUZ.05', () => {
+  it('does not let MDA.023 excuse the missing MDA.23', () => {
     const diags = variant((f) =>
-      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['PUZ.005'])),
+      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['MDA.023'])),
     );
-    expectFinding(diags, 'V02', /'PUZ.005' is not a canonical SkillId or TemplateId/);
-    expectFinding(diags, 'V03', /missing PUZ.05/);
+    expectFinding(diags, 'V02', /'MDA.023' is not a canonical SkillId or TemplateId/);
+    expectFinding(diags, 'V03', /missing MDA.23/);
   });
   it('rejects excused template ids that could never be authored', () => {
     expectFinding(

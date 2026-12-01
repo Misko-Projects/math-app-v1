@@ -85,3 +85,65 @@ misconceptions:
         params: { form: a+_=c, op: "+", a: 6, b: 9, maxN: 99, letter: n }
         response: { kind: number, value: 9 }
         match: false
+
+  # K02 slice 6h (#17): balance riddles with two kinds of things (PUZ.05, alg.balance). Where two
+  # wrong answers are one number, the higher priority speaks: loose-forgotten, counted, clue.
+  - id: MC.riddle-loose-forgotten
+    name: Swaps the crabs for shells but leaves out the loose shells
+    detect: { kind: answer, rule: riddleLooseForgotten }
+    appliesTo: { generators: [alg.balance] }
+    skills: [PUZ.05]
+    remediation: [ALG.07]
+    feedback: fb.mc.riddle-loose-forgotten
+    priority: 63
+    parentTip: >-
+      Put a toy and a few coins in one hand and say what the toy is worth in coins. Ask how many
+      coins the whole hand is worth, and check that the coins already there were counted too.
+    examples:
+      # 1 crab = 3 shells; 2 crabs + 1 shell = 7 shells. Only the crabs swapped: 6.
+      - params: { k: 3, m: 2, n: 1 }
+        response: { kind: number, value: 6 }
+        match: true
+      - params: { k: 3, m: 2, n: 1 }
+        response: { kind: number, value: 7 }
+        match: false
+
+  - id: MC.riddle-counted-things
+    name: Counts the things on the pan instead of weighing them
+    detect: { kind: answer, rule: riddleCountedThings }
+    appliesTo: { generators: [alg.balance] }
+    skills: [PUZ.05]
+    remediation: [ALG.07]
+    feedback: fb.mc.riddle-counted-things
+    priority: 62
+    parentTip: >-
+      Hold an apple in one hand and a grape in the other: one thing each, but not the same weight.
+      Ask how many grapes might weigh as much as the apple.
+    examples:
+      # 1 crab = 4 shells; 1 crab + 2 shells = 6 shells. Three things on the pan: 3.
+      - params: { k: 4, m: 1, n: 2 }
+        response: { kind: number, value: 3 }
+        match: true
+      - params: { k: 4, m: 1, n: 2 }
+        response: { kind: number, value: 6 }
+        match: false
+
+  - id: MC.riddle-clue-number
+    name: Gives back the clue's number as the answer
+    detect: { kind: answer, rule: riddleClueNumber }
+    appliesTo: { generators: [alg.balance] }
+    skills: [PUZ.05]
+    remediation: [MUL.04]
+    feedback: fb.mc.riddle-clue-number
+    priority: 61
+    parentTip: >-
+      After your child reads the clue, ask what it tells about one crab, then how many crabs are
+      on the pan: two crabs need the clue twice.
+    examples:
+      # 1 crab = 4 shells; 2 crabs + 1 shell = 9 shells. The clue's number: 4.
+      - params: { k: 4, m: 2, n: 1 }
+        response: { kind: number, value: 4 }
+        match: true
+      - params: { k: 4, m: 2, n: 1 }
+        response: { kind: number, value: 9 }
+        match: false

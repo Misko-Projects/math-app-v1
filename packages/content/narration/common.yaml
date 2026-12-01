@@ -4265,3 +4265,33 @@ gen.puzzle.grid.digit-fill:
 h.digits.box-place:
   text: "Look at the column of the box. Think about any ten carried or traded there."
   level: "3"
+
+# K02 slice 6h (#17): balance riddles (PUZ.05, alg.balance). Hints, worked-solution lines and
+# misconception feedback. Hints and feedback hold no numbers.
+h.riddle.clue:
+  text: "Look at the clue. How many shells weigh the same as one crab?"
+  level: "3"
+h.riddle.swap:
+  text: "Trade each crab for that many shells. A crab is heavier than a shell."
+  level: "3"
+h.riddle.loose:
+  text: "Now count all the shells. Keep the shells that were already there."
+  level: "3"
+gen.alg.balance.clue:
+  text: "The clue: one crab weighs the same as {k} {unit|noun:k}."
+  level: "3"
+gen.alg.balance.swap:
+  text: "Trade {m} {heavy|noun:m} for {s} {unit|noun:s}."
+  level: "3"
+gen.alg.balance.answer:
+  text: "{s} {unit|noun:s} and {n} more make {a} {unit|noun:a}."
+  level: "3"
+fb.mc.riddle-counted-things:
+  text: "A crab and a shell do not weigh the same. Trade each crab for its shells, then count."
+  level: "3"
+fb.mc.riddle-clue-number:
+  text: "That is what one crab weighs. Trade every crab for its shells, then count them all."
+  level: "3"
+fb.mc.riddle-loose-forgotten:
+  text: "You traded the crabs. Now add the shells that were already on that side."
+  level: "3"

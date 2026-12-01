@@ -39,6 +39,18 @@ skills:
     gateway: false
     representations: [balance, symbols]
 
+  # K02 slice 6h (#17): balance riddles with two kinds of things (a clue balance over the question).
+  - id: PUZ.05
+    name: Balance riddles with two kinds of objects
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [], supports: [3.OA.D.8] }
+    prerequisites: [ALG.07, MUL.04]
+    gateway: false
+    # The catalog's `objects` are the crabs and shells drawn on the balance (V10: a listed
+    # representation is a template's).
+    representations: [balance, symbols]
+
   - id: PUZ.06
     name: "Digit-card puzzles: the biggest and smallest numbers"
     kind: problem-solving
@@ -65,7 +77,7 @@ skills:
     prerequisites: [MON.05]
     gateway: false
     representations: [coins, symbols]
-  # K02 slice 6g (#17): grade 3 puzzles. PUZ.05 (balance riddles) is still planned.
+  # K02 slice 6g (#17): grade 3 puzzles.
   - id: PUZ.08
     name: "Garden plot puzzles: every rectangle with one area"
     kind: problem-solving
