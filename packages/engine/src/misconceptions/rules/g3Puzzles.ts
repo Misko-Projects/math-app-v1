@@ -77,7 +77,8 @@ function predictForgotten(item: GeneratedItem): ResponseValue | null {
 export const regroupForgotten: MisconceptionRule = {
   id: 'regroupForgotten',
   kind: 'state',
-  applies: (item) => isVariant(item, 'missing-digit'),
+  // The grid only: the pad's one boxed digit is a single column (its regroup is the hint's).
+  applies: (item) => isVariant(item, 'missing-digit') && item.widget.format === 'puzzle-grid',
   predict: predictForgotten,
   match(item, r) {
     const p = predictForgotten(item);
