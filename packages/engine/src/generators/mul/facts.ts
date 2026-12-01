@@ -46,6 +46,7 @@ import {
   sampleAll,
 } from '../common';
 import { SHARE_SPRITES } from '../div/share';
+import { EQ_LETTERS, eqLetter } from '../equality/letter';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 import { MUL_LINE_MAX, skipCounts } from './groups';
 
@@ -387,6 +388,12 @@ export const mulFacts: GeneratorDef = {
       default: { kind: 'const', value: 'second' },
       doc: '× with unknown factor: a × ? = r (second) or ? × b = r (first)',
     },
+    letter: {
+      type: 'string',
+      values: ['none', ...EQ_LETTERS],
+      default: { kind: 'const', value: 'none' },
+      doc: 'ALG.08: a letter for the missing factor (n × 4 = 28), number-pad only; none: the box',
+    },
     sentence: {
       type: 'string',
       values: ['shown', 'hidden'],
@@ -457,6 +464,14 @@ export const mulFacts: GeneratorDef = {
   accepts(p, t) {
     const a = asNum(p.a);
     const b = asNum(p.b);
+    if (asStr(p.letter, 'none') !== 'none') {
+      // ALG.08: a letter for a missing factor of a × fact, in the sentence on a number pad.
+      if (eqLetter(p) === null || t.format !== 'number-pad') return false;
+      if (asStr(p.op, '×') !== '×' || asStr(p.unknown, 'result') !== 'factor') return false;
+      if (asStr(p.sentence, 'shown') !== 'shown' || asStr(p.strategy, 'none') !== 'none')
+        return false;
+      if (asStr(p.form, 'fact') !== 'fact' || asNum(p.c) !== 0) return false;
+    }
     const family = asStr(p.family, 'any');
     const strategy = asStr(p.strategy, 'none');
     const turn = asStr(p.form, 'fact') === 'turn-around';
@@ -581,7 +596,9 @@ export const mulFacts: GeneratorDef = {
     const [x, y] = plan.pair ?? [0, 0];
     const groups = plan.rows;
     const perGroup = plan.perRow;
+    const letter = eqLetter(params);
     const vars = pickVars(t, {
+      letter: letter ?? '',
       a,
       b,
       c: plan.c,
@@ -713,7 +730,18 @@ export const mulFacts: GeneratorDef = {
             ),
             // A story pad (MUL.10) tells the story in its prompt and writes no sentence: choosing
             // × or ÷ is the child's work.
-            ...(hidden ? {} : { expression: { tokens: plan.tokens } }),
+            ...(hidden
+              ? {}
+              : {
+                  expression: {
+                    // ALG.08: the letter stands in the sentence; the answer box is under it.
+                    tokens: letter
+                      ? plan.tokens.map((tk) =>
+                          tk.t === 'blank' ? { t: 'var' as const, name: letter } : tk,
+                        )
+                      : plan.tokens,
+                  },
+                }),
             blanks: plan.tokens.flatMap((tk) =>
               tk.t === 'blank'
                 ? [{ id: tk.id, maxDigits: digits(values[blankIndex(plan.tokens, tk.id)] ?? 0) }]
