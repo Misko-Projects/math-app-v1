@@ -679,8 +679,22 @@ export type StimulusSpec =
       compare?: { bigger: number | '?'; smaller: number | '?' };
       /** A two-step model's second bar (#17 slice 4d), drawn under the first. */
       lower?: { parts: (number | '?' | null)[]; whole: number | '?' | null };
+      /** ALG.08 (#17 slice 6f): the unknown is drawn and named as this letter instead of "?". */
+      letter?: string;
     }
   | { kind: 'number-bond'; whole: number | '?'; parts: (number | '?')[] }
+  | {
+      /**
+       * A rectangle drawn to its sides' proportions (MUL.23, #17 slice 6f): w across, h down, each
+       * side labelled with its length and unit, the area inside in square units; `unknown` is
+       * the one drawn as "?". No grid: the picture is for structure, never for counting.
+       */
+      kind: 'area-model';
+      w: number;
+      h: number;
+      unknown: 'w' | 'h' | 'area';
+      unit: 'ft' | 'm';
+    }
   | { kind: 'groups'; groups: number; perGroup: number; sprite: SpriteId }
   | { kind: 'array'; rows: number; cols: number; sprite?: SpriteId; split?: { atCol: number } }
   | {
@@ -712,6 +726,8 @@ export type StimulusSpec =
   | { kind: 'expression'; expr: ExpressionSpec }
   | { kind: 'scene'; context: ContextId; sprites: { sprite: SpriteId; count: number }[] };
 
+/** An area-model rectangle's side is at most this long (MUL.23: factors to 10). */
+export const AREA_MODEL_SIDE_MAX = 10;
 const numOrQ = z.union([z.number(), z.literal('?')]);
 /** A bar-model amount; null is the first step's result of a two-step model. */
 const barAmount = z.union([z.number(), z.literal('?'), z.null()]);
@@ -770,8 +786,16 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     whole: barAmount,
     compare: z.object({ bigger: numOrQ, smaller: numOrQ }).optional(),
     lower: z.object({ parts: z.array(barAmount), whole: barAmount }).optional(),
+    letter: z.string().length(1).optional(),
   }),
   z.object({ kind: z.literal('number-bond'), whole: numOrQ, parts: z.array(numOrQ) }),
+  z.object({
+    kind: z.literal('area-model'),
+    w: z.number().int().min(1).max(AREA_MODEL_SIDE_MAX),
+    h: z.number().int().min(1).max(AREA_MODEL_SIDE_MAX),
+    unknown: z.enum(['w', 'h', 'area']),
+    unit: z.enum(['ft', 'm']),
+  }),
   z
     .object({
       kind: z.literal('grid-parts'),

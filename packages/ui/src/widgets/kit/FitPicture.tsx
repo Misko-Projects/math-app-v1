@@ -1,6 +1,7 @@
 import type { StimulusSpec } from '@number-island/shared';
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
+import { layoutAreaModel } from './areaModel';
 import { ChartView, chartBox } from './ChartView';
 import { chartGeometry } from './chartLayout';
 import { shapeFrame } from './fractionShapes';
@@ -223,6 +224,10 @@ export function naturalPictureSize(
         w: boxes.reduce((sum, b) => sum + b.width * unit, 0) + 16 * (boxes.length - 1),
         h: Math.max(...boxes.map((b) => b.height)) * unit,
       };
+    }
+    case 'area-model': {
+      const l = layoutAreaModel(spec, 520, 300);
+      return { w: l.w, h: l.h };
     }
     case 'none':
       return { w: 1, h: 1 };

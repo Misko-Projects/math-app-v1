@@ -51,7 +51,10 @@ export function BarModelView({
           data-side={b.side}
           style={{ left: b.x, top: b.y, width: b.w }}
         >
-          <span className="ni-bar__whole" data-kind={b.label === '?' ? 'unknown' : 'known'}>
+          <span
+            className="ni-bar__whole"
+            data-kind={b.label === '?' || b.label === spec.letter ? 'unknown' : 'known'}
+          >
             {b.label}
           </span>
         </span>
