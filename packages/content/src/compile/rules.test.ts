@@ -276,6 +276,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'PUZ.02',
       'PUZ.03',
       'PUZ.04',
+      'PUZ.05',
       'PUZ.06',
       'PUZ.07',
       'PUZ.08',
@@ -389,6 +390,9 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.rectangle-called-rhombus',
       'MC.regroup-forgotten',
       'MC.rhombus-called-rectangle',
+      'MC.riddle-clue-number',
+      'MC.riddle-counted-things',
+      'MC.riddle-loose-forgotten',
       'MC.round-down-always',
       'MC.round-wrong-place',
       'MC.ruler-count-ticks',
@@ -492,6 +496,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
         'story.muldiv',
         'story.twostep',
         'addsub.three',
+        'alg.balance',
       ]),
     );
     expect(new Set(c?.templates.map((t) => t.format))).toEqual(
@@ -2070,10 +2075,11 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // templates and 6 geometry misconceptions. Two-step stories with × or ÷, a letter for the
       // unknown and measurement stories (K02 slice 6f) added 3 skills, 10 templates,
       // MC.groups-added and MC.letter-position. The grade 3 puzzles (K02 slice 6g) added 2 skills,
-      // 5 templates, MC.turned-garden and MC.regroup-forgotten.
-      skills: 248,
-      templates: 892,
-      misconceptions: 92,
+      // 5 templates, MC.turned-garden and MC.regroup-forgotten. The balance riddles (K02 slice 6h)
+      // added 1 skill, 2 templates and 3 riddle misconceptions.
+      skills: 249,
+      templates: 894,
+      misconceptions: 95,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([
