@@ -435,6 +435,8 @@ export const Riddle: Story = {
     );
     await expect(clue.dataset.beam).toBe('level');
     await expect(q(clue, '.ni-bal__tag')).toHaveTextContent('Clue');
+    // The question is named as the t1 prompt names it.
+    await expect(question).toHaveAttribute('aria-label', 'The second balance');
     // Nothing in the clue takes focus or answers.
     await expect(clue.querySelectorAll('button, input, [tabindex]')).toHaveLength(0);
     await expectCountable(clue);

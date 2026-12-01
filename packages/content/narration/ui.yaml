@@ -1861,6 +1861,9 @@ ui.widget.bal.beam.level:
 ui.widget.bal.clue:
   text: "Clue"
   level: "3"
+ui.widget.bal.scale.second:
+  text: "The second balance"
+  level: "3"
 ui.widget.bal.clue.left:
   text: "on the left"
   level: "3"

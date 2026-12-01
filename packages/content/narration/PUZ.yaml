@@ -88,7 +88,7 @@ sk.PUZ.05.intro:
   text: "Crabs and shells on a balance! Use the clue to find out what a crab weighs."
   level: "3"
 tp.PUZ.05.t1.prompt:
-  text: "The clue balance is level. How many shells balance the other side?"
+  text: "The clue balance is level. How many shells make the second balance level?"
   level: "3"
 tp.PUZ.05.t2.prompt:
   text: "1 crab weighs the same as {k} {unit|noun:k}. How many shells weigh the same as {m} {heavy|noun:m} and {n} {unit|noun:n}?"

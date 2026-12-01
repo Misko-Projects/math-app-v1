@@ -805,7 +805,8 @@ export function BalanceWidget({
     <div
       className="ni-bal__scale"
       role="group"
-      aria-label={t('ui.widget.bal.scale')}
+      // A riddle's question is "the second balance", as its prompt names it (under the clue).
+      aria-label={t(riddle ? 'ui.widget.bal.scale.second' : 'ui.widget.bal.scale')}
       data-beam={beam}
       data-reduced={reduced ? 'true' : undefined}
       style={{ width: layout.width, height: layout.height }}
