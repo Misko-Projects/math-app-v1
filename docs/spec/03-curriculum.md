@@ -1073,6 +1073,7 @@ export type ExpressionToken =
   | { t: 'rel'; v: '=' | '<' | '>' | '?' }          // '?' = the child chooses the relation
   | { t: 'blank'; id: string }                     // filled by the child, in reading order
   | { t: 'var'; name: string }                     // a letter unknown (ALG.08)
+  | { t: 'digits'; d: (number | 'blank')[]; id: string } // one digit boxed as blank `id` (PUZ.10, 02 K19)
   | { t: 'frac'; a: number | 'blank'; b: number | 'blank' }
   | { t: 'money'; cents: number; style: 'cents' | 'dollars' }
   | { t: 'time'; h: number; m: number }
