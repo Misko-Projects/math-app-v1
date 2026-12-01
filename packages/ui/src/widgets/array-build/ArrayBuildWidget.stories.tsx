@@ -444,7 +444,7 @@ export const NewWay: Story = {
     await expect(way.textContent).toBe('3 × 4');
     await expect(Number.parseFloat(getComputedStyle(way).fontSize)).toBeGreaterThanOrEqual(32);
     await expect(q(root, '.ni-abw__found .ni-visually-hidden').textContent).toBe(
-      'You made these before. 3 rows of 4',
+      'Found already. 3 rows of 4',
     );
     await press(root, 'down', 2);
     await press(root, 'right', 5);

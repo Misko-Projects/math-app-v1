@@ -32,6 +32,15 @@ import {
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 import {
+  G3_NARRATION,
+  G3_VARIANTS,
+  g3Accepts,
+  g3Build,
+  g3Example,
+  g3Solution,
+  isG3Variant,
+} from './g3';
+import {
   CAGE_LAYOUTS,
   CLUE_SETS,
   isK02Variant,
@@ -44,7 +53,13 @@ import {
   SQUARES3,
 } from './k02';
 
-const VARIANTS = ['number-path', 'sum-triangle', 'all-ways', ...K02_VARIANTS] as const;
+const VARIANTS = [
+  'number-path',
+  'sum-triangle',
+  'all-ways',
+  ...K02_VARIANTS,
+  ...G3_VARIANTS,
+] as const;
 const BLANK_SETS = ['two-middles', 'middles', 'corner-middle', 'chain'] as const;
 
 type Cell = [number, number];
@@ -198,13 +213,13 @@ const waysOf = (whole: number): [number, number][] =>
 
 export const puzzleGrid: GeneratorDef = {
   id: 'puzzle.grid',
-  formats: ['puzzle-grid', 'hundred-chart', 'number-bond', 'order', 'number-pad'],
+  formats: ['puzzle-grid', 'hundred-chart', 'number-bond', 'order', 'number-pad', 'array-build'],
   params: {
     variant: {
       type: 'string',
       values: [...VARIANTS],
       default: { kind: 'choice', values: [...VARIANTS] },
-      doc: 'number-path, sum-triangle, all-ways, cage-sum, digit-cards or clues',
+      doc: 'number-path, sum-triangle, all-ways, cage-sum, digit-cards, clues, rect-ways or missing-digit',
     },
     rows: {
       type: 'int',
@@ -301,6 +316,54 @@ export const puzzleGrid: GeneratorDef = {
     },
     t: { type: 'int', default: { kind: 'int', min: 1, max: 9 }, doc: 'clues fives: the tens' },
     n: { type: 'int', default: { kind: 'int', min: 12, max: 98 }, doc: 'clues near: the number' },
+    // K02 slice 6g: const defaults draw nothing, so the shipped templates' streams are unchanged.
+    area: {
+      type: 'int',
+      default: { kind: 'const', value: 12 },
+      doc: 'rect-ways: the number of squares in the garden',
+    },
+    found: {
+      type: 'int',
+      default: { kind: 'const', value: 1 },
+      doc: 'rect-ways on array-build: gardens listed as found (1 or 2)',
+    },
+    digits: {
+      type: 'int',
+      default: { kind: 'const', value: 2 },
+      doc: 'missing-digit: digits in each row (2 or 3)',
+    },
+    op: {
+      type: 'string',
+      values: ['+', '-'],
+      default: { kind: 'const', value: '+' },
+      doc: 'missing-digit: a column sum (+) or difference (−)',
+    },
+    top: {
+      type: 'int',
+      default: { kind: 'const', value: 47 },
+      doc: 'missing-digit: the top number',
+    },
+    bottom: {
+      type: 'int',
+      default: { kind: 'const', value: 38 },
+      doc: 'missing-digit: the number under it',
+    },
+    missing: {
+      type: 'int',
+      default: { kind: 'const', value: 1 },
+      doc: 'missing-digit: missing digits, at most one in a column',
+    },
+    pattern: {
+      type: 'string',
+      default: { kind: 'const', value: 'random' },
+      doc: 'missing-digit: random, or the missing cell of each column (0, 1, 2 or -)',
+    },
+    places: {
+      type: 'string',
+      values: ['yes', 'no'],
+      default: { kind: 'const', value: 'no' },
+      doc: 'missing-digit: place names over the columns (the pictorial tier)',
+    },
   },
   derived: ['middle', 'ways'],
   features: {
@@ -319,6 +382,14 @@ export const puzzleGrid: GeneratorDef = {
     threeClues: { weight: 0.2, doc: 'clues: three clues to keep in mind' },
     near: { weight: 0.3, doc: 'clues: more than, less than, odd or even' },
     big: { weight: 0.35, doc: 'clues: the number is above 50' },
+    product: { weight: 0.3, doc: 'rect-ways: the area, per 10 (the array-build feature)' },
+    'factor.over5': {
+      weight: 0.4,
+      doc: 'rect-ways on array-build: a found garden has more than 5 rows (array-build feature)',
+    },
+    'ways.over2': { weight: 0.4, doc: 'rect-ways: each rectangle to find past two' },
+    regroup: { weight: 0.4, doc: 'missing-digit: a column carries a ten or trades one' },
+    'ops.subtract': { weight: 0.4, doc: 'puzzle-grid format feature (03 §5.5): a difference' },
   },
   narration: [
     'gen.puzzle.grid.path-look',
@@ -331,6 +402,7 @@ export const puzzleGrid: GeneratorDef = {
     'gen.puzzle.grid.piece',
     'gen.puzzle.grid.piece-fill',
     ...K02_NARRATION,
+    ...G3_NARRATION,
   ],
   sample: (spec, rng) => sampleAll(spec, rng),
   derive(p) {
@@ -340,6 +412,7 @@ export const puzzleGrid: GeneratorDef = {
   accepts(p, t) {
     const variant = asStr(p.variant);
     if (isK02Variant(variant)) return k02Accepts(p, t.format);
+    if (isG3Variant(variant)) return g3Accepts(p, t.format);
     if (variant === 'number-path') {
       if (t.format === 'hundred-chart') return pieceCells(asStr(p.piece), asNum(p.at)) !== null;
       if (t.format !== 'puzzle-grid') return false;
@@ -377,6 +450,11 @@ export const puzzleGrid: GeneratorDef = {
     let p: PartialOutput;
     if (isK02Variant(variant)) {
       const b = k02Build(params, t.format, rng);
+      p = { params, vars: pickVars(t, b.vars), math: b.math, widget: b.widget, answer: b.answer };
+      return finish(puzzleGrid, ctx, p);
+    }
+    if (isG3Variant(variant)) {
+      const b = g3Build(params, t.format, rng);
       p = { params, vars: pickVars(t, b.vars), math: b.math, widget: b.widget, answer: b.answer };
       return finish(puzzleGrid, ctx, p);
     }
@@ -600,11 +678,13 @@ export const puzzleGrid: GeneratorDef = {
   exampleCorrect(out): ResponseValue {
     const a = out.answer;
     if (a.kind !== 'state') return correctFromAnswer(a);
+    if (isG3Variant(asStr(out.params.variant))) return g3Example(out.params, out.widget.format);
     return k02Example(out.params) ?? { kind: 'state', value: { fill: solvedFill(out) } };
   },
   solution(out): LessonStep[] {
     const w = out.widget;
     if (isK02Variant(asStr(out.params.variant))) return k02Solution(out.params, w);
+    if (isG3Variant(asStr(out.params.variant))) return g3Solution(out.params, w);
     if (w.format === 'hundred-chart') {
       return [
         say('gen.puzzle.grid.piece', {}, { op: 'highlight-row', args: { n: 0 } }),

@@ -213,6 +213,85 @@ export const LetterSentenceKeyboard: Story = {
   },
 };
 
+/** PUZ.10.t3 (#17 slice 6g): 4[ ] + 26 = 73, one digit boxed inside a number. */
+const boxedDigit: ConfigFor<'number-pad'> = {
+  format: 'number-pad',
+  stimulus: { kind: 'none' },
+  expression: {
+    tokens: [
+      { t: 'digits', d: [4, 'blank'], id: 'x' },
+      { t: 'op', v: '+' },
+      { t: 'num', v: 26 },
+      { t: 'rel', v: '=' },
+      { t: 'num', v: 73 },
+    ],
+  },
+  blanks: [{ id: 'x', maxDigits: 1 }],
+  unit: null,
+};
+
+/**
+ * The boxed digit sits inside its number at the digits' size; a screen reader hears "4 tens and
+ * a missing ones digit", never the digit; the box takes one digit only. Tap 7, Check.
+ */
+export const BoxedDigit: Story = {
+  render: inArea('landscapeMin'),
+  args: { config: boxedDigit as WidgetConfig },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, {
+      ageMode: 'g1-up',
+      story: 'number-pad boxed digit 906x373',
+      controls: {
+        keys: [...root.querySelectorAll<HTMLElement>('.ni-pad__key')],
+        check: [within(root).getByRole('button', { name: 'Check' })],
+      },
+      parts: [...root.querySelectorAll<HTMLElement>('.ni-npw__ask, .ni-pad')],
+      minFill: 0.3,
+    });
+    const digits = root.querySelector<HTMLElement>('.ni-expr__digits') as HTMLElement;
+    const box = digits.querySelector<HTMLElement>('[data-blank="x"]') as HTMLElement;
+    await expect(box).toBeTruthy();
+    // The box stands in the number's row, no taller than twice its digits.
+    const four = [
+      ...digits.querySelectorAll<HTMLElement>('[aria-hidden="true"]'),
+    ][0] as HTMLElement;
+    const db = four.getBoundingClientRect();
+    const bb = box.getBoundingClientRect();
+    await expect(bb.left - db.right).toBeLessThan(12);
+    await expect(bb.height).toBeLessThanOrEqual(2 * db.height);
+    await expect(digits.textContent).toContain('4 tens and');
+    await expect(box.getAttribute('aria-label')).toBe('a missing ones digit:');
+    await userEvent.click(key(root, '7'));
+    await userEvent.click(key(root, '3'));
+    // One digit only: the second key does not add to it.
+    await expect(box.textContent).toBe('7');
+    await expect(box.getAttribute('aria-label')).toBe('a missing ones digit: 7');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 7 });
+  },
+};
+
+/** The boxed digit on the tablet. */
+export const BoxedDigitTablet: Story = {
+  tags: ['!visual'],
+  render: inArea('tablet'),
+  args: { config: boxedDigit as WidgetConfig },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, {
+      ageMode: 'g1-up',
+      story: 'number-pad boxed digit tablet',
+      controls: {
+        keys: [...root.querySelectorAll<HTMLElement>('.ni-pad__key')],
+        check: [within(root).getByRole('button', { name: 'Check' })],
+      },
+      parts: [...root.querySelectorAll<HTMLElement>('.ni-npw__ask, .ni-pad')],
+      minFill: 0.3,
+    });
+  },
+};
+
 /** Pictorial, K mode: count the shells and type the number. Keys are K-sized (≥ 80 px) and speak. */
 export const PictureCountK: Story = {
   globals: { ageMode: 'k' },

@@ -41,6 +41,7 @@ import {
 } from './rules/fractionLine';
 import { fractionCompareTops, fractionPartToPart, fractionSwapped } from './rules/fractionNames';
 import { fractionUnequalParts } from './rules/fractionUnequalParts';
+import { regroupForgotten, turnedGarden } from './rules/g3Puzzles';
 import { gaugeCountTicks, gaugeNearestLabel } from './rules/gaugeReading';
 import { groupsAdded } from './rules/groupsAdded';
 import { hourHandNext } from './rules/hourHandNext';
@@ -195,6 +196,9 @@ const RULES: Record<string, MisconceptionRule> = {
   cageRepeatDigit: cageRepeatDigit,
   digitOrderReversed: digitOrderReversed,
   wayCountedTwice: wayCountedTwice,
+  // K02 (#17) slice 6g: grade 3 puzzles
+  turnedGarden: turnedGarden,
+  regroupForgotten: regroupForgotten,
   // K02 (#17) slice 4c-2: equal shares that look different, input–output machines
   equalSharesLookAlike: equalSharesLookAlike,
   shareCountedWhole: shareCountedWhole,

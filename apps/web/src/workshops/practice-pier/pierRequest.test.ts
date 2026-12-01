@@ -42,6 +42,9 @@ describe('what the Practice Pier plays', () => {
       'PUZ.02.t3',
       'PUZ.03.t2',
       'PUZ.04.t2',
+      'PUZ.08.t2',
+      'PUZ.10.t1',
+      'PUZ.10.t2',
     ]);
     for (const t of templates) {
       expect(pierPlayable(t), t.id).toBe(true);

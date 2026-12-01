@@ -354,3 +354,65 @@ misconceptions:
       - params: { op: sub, n: 7, max: 60, rows: 4, blanks: 2, lure: 0, arrange: 1 }
         response: { kind: numbers, values: [19, 16] }
         match: false
+
+  # K02 slice 6g (#17): grade 3 puzzles. The examples run on PUZ.08.t1 (array-build) and
+  # PUZ.10.t1 (a column sum).
+  - id: MC.turned-garden
+    name: Makes a garden already found, turned on its side, as a new one
+    detect: { kind: state, rule: turnedGarden }
+    appliesTo: { generators: [puzzle.grid] }
+    skills: [PUZ.08]
+    remediation: [MEA.12]
+    feedback: fb.mc.turned-garden
+    priority: 50
+    parentTip: >-
+      Lay out twelve crackers in three rows of four, then turn the plate a quarter turn: it is the
+      same rectangle, now four rows of three.
+    examples:
+      # 12 squares; 2 × 6 is listed as found.
+      - params: { variant: rect-ways, area: 12, found: 1 }
+        response: { kind: state, value: { rows: 6, cols: 2 } }
+        match: true
+      - params: { variant: rect-ways, area: 12, found: 1 }
+        response: { kind: state, value: { rows: 4, cols: 3 } }
+        match: false
+
+  - id: MC.regroup-forgotten
+    name: Fills a missing digit without the ten carried in or traded away
+    detect: { kind: state, rule: regroupForgotten }
+    appliesTo: { generators: [puzzle.grid] }
+    skills: [PUZ.10]
+    remediation: [MDA.12]
+    feedback: fb.mc.regroup-forgotten
+    priority: 50
+    parentTip: >-
+      Add 47 and 38 on paper together, saying each column out loud: 7 and 8 make 15, so write 5
+      and carry a ten to the tens.
+    examples:
+      # 147 + 238 = 385, the tens digit of the result missing: the ones carry a ten (7 + 8 = 15).
+      - params:
+          {
+            variant: missing-digit,
+            digits: 3,
+            op: "+",
+            top: 147,
+            bottom: 238,
+            missing: 1,
+            pattern: "-2-",
+            places: "yes",
+          }
+        response: { kind: state, value: { fill: [[1, 4, 7], [2, 3, 8], [3, 7, 5]] } }
+        match: true
+      - params:
+          {
+            variant: missing-digit,
+            digits: 3,
+            op: "+",
+            top: 147,
+            bottom: 238,
+            missing: 1,
+            pattern: "-2-",
+            places: "yes",
+          }
+        response: { kind: state, value: { fill: [[1, 4, 7], [2, 3, 8], [3, 9, 5]] } }
+        match: false

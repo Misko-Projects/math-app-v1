@@ -112,6 +112,26 @@
 /* ---------- new-way: the rectangles found before ---------- */
 
 .ni-abw__found {
+  /* A felt card of its own over the pad: what the task gives, never the child's array. */
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--color-sand-shadow);
+}
+.ni-abw__found-label {
+  max-width: 4.5em;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  white-space: normal;
+}
+.ni-abw__ways {
   display: inline-flex;
   align-items: center;
   gap: 12px;

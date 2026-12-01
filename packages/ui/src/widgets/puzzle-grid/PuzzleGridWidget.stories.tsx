@@ -279,27 +279,63 @@ const magic: Config = {
   uniqueSolution: true,
 };
 
-/** A missing-number grid: the sum of each row and column at its end. */
-const numbers: Config = {
+const DIGIT_TRAY = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** A column sum with its place names (PUZ.10 pictorial): 4?8 + 2?6 = 7?4 (468 + 256 = 724). */
+const columnSum: Config = {
   format: 'puzzle-grid',
   variant: 'missing-digit',
   rows: 3,
   cols: 3,
   cells: gridCells([
-    [3, null, 5],
-    [null, 6, 2],
-    [4, 1, null],
+    [4, null, 8],
+    [2, 5, 6],
+    [7, 2, null],
   ]),
-  constraints: [
-    rowLine(0, 3, 15),
-    rowLine(1, 3, 15),
-    rowLine(2, 3, 14),
-    colLine(0, 3, 14),
-    colLine(1, 3, 14),
-    colLine(2, 3, 16),
-  ],
-  palette: [5, 6, 7, 8, 9],
+  constraints: [{ kind: 'column-arith', op: '+' }],
+  palette: DIGIT_TRAY,
   uniqueSolution: true,
+  places: true,
+};
+
+/** A column difference (PUZ.10 abstract): 7? − 38 = ?5 (73 − 38 = 35). */
+const columnDifference: Config = {
+  format: 'puzzle-grid',
+  variant: 'missing-digit',
+  rows: 3,
+  cols: 2,
+  cells: gridCells([
+    [7, null],
+    [3, 8],
+    [null, 5],
+  ]),
+  constraints: [{ kind: 'column-arith', op: '-' }],
+  palette: DIGIT_TRAY,
+  uniqueSolution: true,
+};
+
+/** Every garden of 24 squares (PUZ.08): the most rows and the largest tray. */
+const gardens: Config = {
+  format: 'puzzle-grid',
+  variant: 'rect-ways',
+  rows: 4,
+  cols: 2,
+  cells: gridCells([
+    [null, null],
+    [null, null],
+    [null, null],
+    [null, null],
+  ]),
+  constraints: [0, 1, 2, 3].map((r) => ({
+    kind: 'line-product' as const,
+    cells: [
+      [r, 0],
+      [r, 1],
+    ] as [number, number][],
+    product: 24,
+  })),
+  palette: [1, 2, 3, 4, 6, 8, 12, 24],
+  uniqueSolution: false,
 };
 
 const meta = {
@@ -837,23 +873,117 @@ export const MagicSquare: Story = {
 };
 
 /** A missing-number grid: the sums of its rows and columns. */
-export const NumberGrid: Story = {
-  args: { config: numbers, tier: 'abstract' },
+// ---------- column sums (PUZ.10) ----------
+
+/**
+ * A column sum with its place names in the smallest area: the sign, the line and the places are
+ * drawn, each box says its number and place, and a wrong fill marks the whole sum.
+ */
+export const ColumnSum: Story = {
+  args: { config: columnSum, tier: 'pictorial' },
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
-    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'puzzle-grid number-grid 906x373'));
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'puzzle-grid column sum 906x373'));
     await expectReadable(root);
-    await expect(all(root, '.ni-pz__tag')).toHaveLength(6);
-    for (const v of [7, 7, 9]) await userEvent.click(card(root, v));
+    await expect(all(root, '.ni-pz__rule')).toHaveLength(1);
+    await expect(all(root, '.ni-pz__place').map((el) => el.textContent)).toEqual([
+      'hundreds',
+      'tens',
+      'ones',
+    ]);
+    await expect(q(root, '.ni-pz__sign').getAttribute('aria-label')).toBe('plus');
+    await expect(box(root, 0, 1).textContent).toContain('Top number, tens');
+    await expect(box(root, 2, 2).textContent).toContain('Bottom number, ones');
+    // A wrong digit: the whole sum is looked at again.
+    await fill(root, 0, 1, 5);
+    await fill(root, 2, 2, 4);
     await userEvent.click(stepButton(root, 'check'));
+    await expect(marked(root)).toHaveLength(9);
+    await expectNote(root, 'Check each column again, starting with the ones.');
+    // Check sent what the child made; changing a box takes the mark away.
     await expect(args.onResponse).toHaveBeenCalledWith(
       state([
-        [3, 7, 5],
-        [7, 6, 2],
-        [4, 1, 9],
+        [4, 5, 8],
+        [2, 5, 6],
+        [7, 2, 4],
       ]),
     );
+    await fill(root, 0, 1, 6);
     await expect(marked(root)).toEqual([]);
+  },
+};
+
+/** A two-digit difference, no place names, on the tablet: a minus sign, said as minus. */
+export const ColumnDifferenceTablet: Story = {
+  args: { config: columnDifference, tier: 'abstract' },
+  render: inArea('tablet'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'puzzle-grid column difference tablet'));
+    await expectReadable(root);
+    await expect(all(root, '.ni-pz__place')).toHaveLength(0);
+    await expect(q(root, '.ni-pz__sign').textContent).toBe('−');
+    await expect(q(root, '.ni-pz__sign').getAttribute('aria-label')).toBe('minus');
+  },
+};
+
+// ---------- gardens (PUZ.08) ----------
+
+/**
+ * Every garden of 24 squares in the smallest area: four rows of two boxes with a times sign. A
+ * turned garden is the same one, and the line says so.
+ */
+export const Gardens: Story = {
+  args: { config: gardens, tier: 'abstract' },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'puzzle-grid gardens 906x373'));
+    await expectReadable(root);
+    await expect(all(root, '.ni-pz__way')).toHaveLength(4);
+    await expect(all(root, '.ni-pz__sign').map((el) => el.textContent)).toEqual([
+      '×',
+      '×',
+      '×',
+      '×',
+    ]);
+    await expect(box(root, 1, 1).textContent).toContain('Garden 2: squares in each row');
+    // Card after card fills garden after garden; the last one is the first, turned.
+    for (const v of [1, 24, 2, 12, 3, 8, 24, 1]) await userEvent.click(card(root, v));
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(marked(root)).toEqual(['3,0', '3,1']);
+    await expectNote(
+      root,
+      'Garden 4 is one you have already. A garden turned on its side is the same garden. Find a new one.',
+    );
+    await expect(args.onResponse).toHaveBeenCalledTimes(1);
+    await fill(root, 3, 0, 6);
+    await fill(root, 3, 1, 4);
+    await expect(marked(root)).toEqual([]);
+  },
+};
+
+/** A garden that does not make the area is named by its number (PR #163 review R1). */
+export const GardensWrongArea: Story = {
+  tags: ['!visual'],
+  args: { config: gardens, tier: 'abstract' },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    for (const v of [1, 24, 2, 12, 3, 8, 6, 3]) await userEvent.click(card(root, v));
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(marked(root)).toEqual(['3,0', '3,1']);
+    await expectNote(root, 'Look at garden 4 again. Do its rows of squares make the whole garden?');
+  },
+};
+
+/** The gardens on the tablet: larger boxes. */
+export const GardensTablet: Story = {
+  tags: ['!visual'],
+  args: { config: gardens, tier: 'abstract' },
+  render: inArea('tablet'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'puzzle-grid gardens tablet'));
+    await expect(cellPx(root)).toBeGreaterThanOrEqual(82);
   },
 };
 

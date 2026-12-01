@@ -37,6 +37,7 @@ import {
   GAP,
   numeralPx,
   OUTLINE_PAD,
+  placePx,
   planPuzzle,
 } from './layout';
 import './puzzle-grid.css';
@@ -54,12 +55,17 @@ import './puzzle-grid.css';
  * - **number-path**: the path runs box to box along a track with arrows.
  * - **sum-triangle**: three corners and three middles on the triangle's sides.
  * - **all-ways**: a card for each way, two boxes with a plus between them.
+ * - **rect-ways** (PUZ.08): the same cards, a times sign between the rows and the squares in a
+ *   row of each garden.
  * - **shape-fill**: the outline's boxes; a square covers one, a rectangle the box and a
  *   neighbour (two rectangle boxes side by side are drawn as one piece; one alone is half a
  *   piece, dashed).
  * - **cage-sum** (mini-KenKen, 3 × 3 and 4 × 4): cages drawn round their boxes, each with its
  *   sum and a plus in its first box.
- * - **magic-square**, **missing-digit**: the sum of each line printed at its end.
+ * - **magic-square**: the sum of each line printed at its end.
+ * - **missing-digit** (PUZ.10): a column sum or difference as on paper: the sign left of the
+ *   second number, a line under it, the result under the line, and with `places` the place
+ *   names over the columns. Each box says which number and which place it is.
  *
  * Every box says where it is (its row and place, or a sum triangle's corner or side) to a
  * screen reader, after what it holds.
@@ -100,6 +106,18 @@ const PIECE_NAME: Record<string, NarrationKey> = {
   rectangle: 'shape.rectangle.one',
 };
 /** What the status line says about the marked boxes (also what a screen reader hears). */
+/** A column sum's rows and places, as a screen reader hears a box (PUZ.10). */
+const DIGIT_ROWS: readonly NarrationKey[] = [
+  'ui.widget.pz.digit-top',
+  'ui.widget.pz.digit-under',
+  'ui.widget.pz.digit-result',
+];
+const PLACE_NAMES: readonly NarrationKey[] = [
+  'ui.widget.pz.place-hundreds',
+  'ui.widget.pz.place-tens',
+  'ui.widget.pz.place-ones',
+];
+
 const LOOK: Record<PuzzleMark['kind'], NarrationKey> = {
   row: 'ui.widget.pz.look.row',
   col: 'ui.widget.pz.look.col',
@@ -478,7 +496,10 @@ export function PuzzleGridWidget({
           );
         });
       case 'all-ways':
+      case 'rect-ways':
         return geometry.ways.map((w, i) => rect(w, `way-${i}`, 'ni-pz__way', 20));
+      case 'missing-digit':
+        return geometry.rule ? rect(geometry.rule, 'rule', 'ni-pz__rule', 3) : null;
       case 'cage-sum':
         return cageIds.map((id) => (
           <g
@@ -550,15 +571,37 @@ export function PuzzleGridWidget({
       const key = TRIANGLE_SPOT[spot];
       if (key) return t(key);
     }
+    if (config.variant === 'rect-ways') {
+      return t(c === 0 ? 'ui.widget.pz.garden-rows' : 'ui.widget.pz.garden-cols', { n: r + 1 });
+    }
+    if (config.variant === 'missing-digit') {
+      const place = PLACE_NAMES[3 - config.cols + c] as NarrationKey;
+      return `${t(DIGIT_ROWS[r] as NarrationKey)}, ${t(place)}`;
+    }
     return t('ui.widget.pz.at', { r: r + 1, c: c + 1 });
   };
   /** The status line of a mark: a sum triangle's side by its name, else by the kind of rule. */
+  /**
+   * The status line of a mark. A garden is named by its number, as its boxes are ("Garden 2"):
+   * a repeat turned on its side, or a garden that does not make the area (PR #163 review R1).
+   */
+  const lookLine = (m: PuzzleMark): string => {
+    const row = m.cells[0]?.[0];
+    if (config.variant === 'rect-ways' && row !== undefined) {
+      if (m.kind === 'ways') return t('ui.widget.pz.look.garden', { n: row + 1 });
+      if (m.kind === 'line') return t('ui.widget.pz.look.garden-area', { n: row + 1 });
+    }
+    return t(lookKey(m));
+  };
   const lookKey = (m: PuzzleMark): NarrationKey => {
     const side = m.constraint === undefined ? undefined : TRIANGLE_SIDE_LOOK[m.constraint];
+    if (config.variant === 'missing-digit') return 'ui.widget.pz.look.columns';
     return config.variant === 'sum-triangle' && m.kind === 'line' && side ? side : LOOK[m.kind];
   };
 
   const numeral = numeralPx(cell);
+  const columnOp = config.constraints.flatMap((k) => (k.kind === 'column-arith' ? [k.op] : []))[0];
+  const sign = config.variant === 'rect-ways' ? '×' : columnOp === '-' ? '−' : '+';
   const cageSum = (id: string) => {
     const k = config.constraints.find((x) => x.kind === 'cage-sum' && x.cage === id);
     return k?.kind === 'cage-sum' ? k.sum : undefined;
@@ -650,17 +693,35 @@ export function PuzzleGridWidget({
       </svg>
       {geometry.signs.map((s, i) => {
         const key = `sign-${i}`;
-        return (
+        const style = { left: s.x, top: s.y, width: s.w, height: s.h, fontSize: numeral };
+        // A column sum says its sign (its boxes name only their number and place).
+        return config.variant === 'missing-digit' ? (
           <span
             key={key}
             className="ni-pz__sign"
-            aria-hidden="true"
-            style={{ left: s.x, top: s.y, width: s.w, height: s.h, fontSize: numeral }}
+            role="img"
+            aria-label={t(columnOp === '-' ? 'ui.widget.pz.minus' : 'ui.widget.pz.plus')}
+            data-op={columnOp}
+            style={style}
           >
-            +
+            {sign}
+          </span>
+        ) : (
+          <span key={key} className="ni-pz__sign" aria-hidden="true" style={style}>
+            {sign}
           </span>
         );
       })}
+      {geometry.places.map((b, i) => (
+        <span
+          key={`place-${b.x}`}
+          className="ni-pz__place"
+          aria-hidden="true"
+          style={{ left: b.x, top: b.y, width: b.w, height: b.h, fontSize: placePx(cell) }}
+        >
+          {t(PLACE_NAMES[3 - config.cols + i] as NarrationKey)}
+        </span>
+      ))}
       {cells}
       {geometry.tags.map((tag) => (
         <span
@@ -766,7 +827,7 @@ export function PuzzleGridWidget({
       </div>
       {/* Which boxes to look at again, in words (the mark at the grid is a picture). */}
       <p className="ni-visually-hidden" role="status">
-        {mark ? t(lookKey(mark)) : ''}
+        {mark ? lookLine(mark) : ''}
       </p>
       {inviteHand}
     </div>

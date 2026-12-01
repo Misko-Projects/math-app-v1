@@ -4113,3 +4113,168 @@ describe.each(FIT_VIEWPORTS)('grade 3 quadrilaterals fit at %s (#17 slice 6e)', 
     },
   );
 });
+
+// K02 slice 6g (#17): the grade 3 puzzles on the suite's seeds, played by pointer as a child would. Every
+// state a child reaches (the start, a half-built grid or garden, a wrong fill marked after Check,
+// the right fill) fits the area and keeps the legibility bars, and every control the child needs
+// next is a 64 px target that takes the pointer at its centre (hit-test, not only keyboard).
+describe.each(FIT_VIEWPORTS)('grade 3 puzzles fit at %s, by pointer (#17 slice 6g)', (viewport) => {
+  const [width, height] = viewport.split('x').map(Number) as [number, number];
+  // The suite's seeds (CI plays seed 1; `VITE_FIT_SEEDS=1,2,3,4,5,6,7,8,9` plays all nine, as run for
+  // PR #163): nine seeds at both viewports took the CI stories shard past its 15-minute limit.
+  const SEEDS9 = SEEDS;
+  /** Every garden of `area` squares, the shorter side first (as puzzle.grid lists them). */
+  const gardens = (area: number): [number, number][] =>
+    Array.from({ length: area }, (_, i) => i + 1)
+      .filter((r) => r * r <= area && area % r === 0)
+      .map((r) => [r, area / r]);
+  const digitsOf = (n: number, width: number) => [...String(n).padStart(width, '0')].map(Number);
+  const click = async (el: Element | null | undefined, what: string) => {
+    if (!el) throw new Error(`nothing to tap: ${what}`);
+    await userEvent.click(el);
+  };
+  const checkButton = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[data-testid="pier-stage"] button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === 'Check',
+    );
+  /** Each control: at least 64 px across, and the pointer at its centre lands on it. */
+  const hitTest = (selector: string, what: string): string[] => {
+    const out: string[] = [];
+    const els = [...document.querySelectorAll<HTMLElement>(selector)];
+    if (els.length === 0) out.push(`no ${what}`);
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      const side = Math.min(r.width, r.height);
+      if (side < 64 - 0.5) out.push(`${what} ${side.toFixed(1)} px`);
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!at || !el.contains(at)) out.push(`${what} does not take the pointer at its centre`);
+    }
+    return out;
+  };
+  const run = async (
+    id: string,
+    play: (item: GeneratedItem, note: (state: string) => Promise<void>) => Promise<void>,
+  ) => {
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    const template = content.store.graph.templates[id] as ItemTemplate;
+    for (const seed of SEEDS9) {
+      const item = engine.generateItem(template, seed);
+      show(item, ageModeOf(template));
+      const note = async (state: string) => {
+        const settled = await measure(id);
+        // The stage once the layout has settled (PR #163 review R2), never skipped.
+        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+        if (!stage) throw new Error(`${id} seed ${seed} ${state}: no stage`);
+        const misfit = [
+          ...settled,
+          ...legibilityMisses(stage, item).map((m) => `${m.bar} ${m.px} px (${m.what})`),
+        ];
+        if (misfit.length > 0) failing.push(`${id} seed ${seed} ${state}: ${misfit.join('; ')}`);
+        if (SHOTS.includes(id))
+          await page.screenshot({ path: `__fit__/${id}-s${seed}-${state}-${viewport}.png` });
+      };
+      await note('start');
+      await play(item, async (state) => {
+        await note(state);
+        const extra = [
+          ...hitTest('.ni-pz__cell[data-kind="empty"], .ni-pz__cell[data-kind="filled"]', 'box'),
+          ...hitTest('.ni-pz__card', 'card'),
+        ];
+        if (document.querySelector('.ni-pz') && extra.length > 0)
+          failing.push(`${id} seed ${seed} ${state}: ${extra.join('; ')}`);
+      });
+    }
+    expect(failing).toEqual([]);
+  };
+
+  /** Fills a puzzle box by pointer: the box, then the card. */
+  const fillBox = async (r: number, c: number, v: number) => {
+    await click(document.querySelector(`[data-cue="cell-${r}-${c}"]`), `box ${r},${c}`);
+    await click(document.querySelector(`[data-cue="card-${v}"]`), `card ${v}`);
+  };
+
+  it('PUZ.08.t2: every garden, a turned one marked, then all found', async () => {
+    await run('PUZ.08.t2', async (item, note) => {
+      const w = item.widget;
+      if (w.format !== 'puzzle-grid') throw new Error('PUZ.08.t2 is a puzzle grid');
+      const k = w.constraints[0];
+      const ways = gardens(k?.kind === 'line-product' ? k.product : 0);
+      // All but the last garden, then the first one turned in the last row.
+      for (const [r, [a, b]] of ways.slice(0, -1).entries()) {
+        await fillBox(r, 0, a);
+        await fillBox(r, 1, b);
+        if (r === 0) await note('half-built');
+      }
+      const [a0, b0] = ways[0] as [number, number];
+      await fillBox(ways.length - 1, 0, b0);
+      await fillBox(ways.length - 1, 1, a0);
+      await click(checkButton(), 'Check');
+      await note('turned-marked');
+      // The retry as the pier plays it (evidence E1): the same item again under its hint line,
+      // the widget keeping the child's gardens; only the repeat is to change.
+      show(item, 'g1-up', { line: longestLine(item) }, undefined, true);
+      await note('retry');
+      const kept = document.querySelectorAll('.ni-pz__cell[data-kind="filled"]').length;
+      if (kept !== 2 * ways.length)
+        throw new Error(`the retry kept ${kept} of ${2 * ways.length} boxes`);
+      const [a, b] = ways[ways.length - 1] as [number, number];
+      await fillBox(ways.length - 1, 0, a);
+      await fillBox(ways.length - 1, 1, b);
+      await note('all-found');
+    });
+  }, 300_000);
+
+  for (const id of ['PUZ.10.t1', 'PUZ.10.t2']) {
+    it(`${id}: a wrong digit marked, then the right digits`, async () => {
+      await run(id, async (item, note) => {
+        const w = item.widget;
+        if (w.format !== 'puzzle-grid' || item.answer.kind !== 'state') throw new Error(id);
+        const p = item.params as { top: number; bottom: number; op: string };
+        const result = p.op === '-' ? p.top - p.bottom : p.top + p.bottom;
+        const rows = [p.top, p.bottom, result].map((n) => digitsOf(n, w.cols));
+        const blanks = w.cells.filter((x) => x.blank);
+        for (const [k, x] of blanks.entries()) {
+          const v = rows[x.r]?.[x.c] as number;
+          // The first missing digit one off: a wrong fill to mark.
+          await fillBox(x.r, x.c, k === 0 ? (v + 1) % 10 : v);
+        }
+        await click(checkButton(), 'Check');
+        await note('wrong-marked');
+        const first = blanks[0] as { r: number; c: number };
+        await fillBox(first.r, first.c, rows[first.r]?.[first.c] as number);
+        await note('right');
+      });
+    }, 300_000);
+  }
+
+  it('PUZ.10.t3: the boxed digit typed by pointer on the pad', async () => {
+    await run('PUZ.10.t3', async (item, note) => {
+      if (item.answer.kind !== 'number') throw new Error('PUZ.10.t3 types a number');
+      const box = document.querySelector('.ni-expr__digits [data-blank]');
+      if (!box) throw new Error('no boxed digit');
+      const pad = hitTest('.ni-pad__key', 'pad key');
+      const v = item.answer.value;
+      await click(document.querySelector(`.ni-pad__key[data-key="${(v + 1) % 10}"]`), 'key');
+      await note('typed');
+      if (pad.length > 0) throw new Error(pad.join('; '));
+    });
+  }, 300_000);
+
+  it('PUZ.08.t1: a garden built on the board by the pad arrows', async () => {
+    await run('PUZ.08.t1', async (item, note) => {
+      const w = item.widget;
+      if (w.format !== 'array-build' || !w.found) throw new Error('PUZ.08.t1 builds');
+      const fits = gardens(w.total ?? 0).filter(([, c]) => c <= 10);
+      const [rows, cols] = fits[w.found.length] as [number, number];
+      const pad = hitTest('[data-cue^="pad-"]', 'pad arrow');
+      if (pad.length > 0) throw new Error(pad.join('; '));
+      for (let i = 0; i < cols; i += 1)
+        await click(document.querySelector('[data-cue="pad-right"] button'), 'right');
+      await note('half-built');
+      for (let i = 1; i < rows; i += 1)
+        await click(document.querySelector('[data-cue="pad-down"] button'), 'down');
+      await note('built');
+    });
+  }, 300_000);
+});

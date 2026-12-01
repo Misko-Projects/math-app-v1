@@ -65,3 +65,20 @@ skills:
     prerequisites: [MON.05]
     gateway: false
     representations: [coins, symbols]
+  # K02 slice 6g (#17): grade 3 puzzles. PUZ.05 (balance riddles) is still planned.
+  - id: PUZ.08
+    name: "Garden plot puzzles: every rectangle with one area"
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [], supports: [3.MD.C.7] }
+    prerequisites: [MEA.12]
+    gateway: false
+    representations: [array, symbols]
+  - id: PUZ.10
+    name: Missing-digit sums and differences
+    kind: problem-solving
+    grade: 3
+    standards: { ccss: [], supports: [3.NBT.A.2] }
+    prerequisites: [MDA.03, MDA.12]
+    gateway: false
+    representations: [pv-chart, symbols]

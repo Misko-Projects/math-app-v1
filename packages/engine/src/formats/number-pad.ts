@@ -34,12 +34,31 @@ const configSchema = numberPadConfigSchema.superRefine((c, ctx) => {
   }
   // A stacked fraction's blank top or bottom is the box `frac-<token index>-a` / `-b` (FRA.05).
   const exprBlanks = (c.expression?.tokens ?? []).flatMap((t, i) =>
-    t.t === 'blank'
+    t.t === 'blank' || t.t === 'digits'
       ? [t.id]
       : t.t === 'frac'
         ? [...(t.a === 'blank' ? [`frac-${i}-a`] : []), ...(t.b === 'blank' ? [`frac-${i}-b`] : [])]
         : [],
   );
+  // A number with a boxed digit (PUZ.10): digits 0–9, exactly one boxed, its first digit never
+  // a shown 0, and its box a one-digit blank.
+  for (const [i, t] of (c.expression?.tokens ?? []).entries()) {
+    if (t.t !== 'digits') continue;
+    const boxes = t.d.filter((x) => x === 'blank').length;
+    const ok =
+      t.d.length >= 2 &&
+      boxes === 1 &&
+      t.d.every((x) => x === 'blank' || (Number.isInteger(x) && x >= 0 && x <= 9)) &&
+      t.d[0] !== 0 &&
+      c.blanks.find((b) => b.id === t.id)?.maxDigits === 1;
+    if (!ok) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['expression', 'tokens', i],
+        message: 'a boxed-digit number has digits 0–9, one box of one digit, and no leading 0',
+      });
+    }
+  }
   // A box in a stacked fraction of an expression picture is one of the blanks (FRA.05.t4).
   if (c.stimulus.kind === 'expression') {
     const missing = c.stimulus.expr.tokens.flatMap((t, i) =>

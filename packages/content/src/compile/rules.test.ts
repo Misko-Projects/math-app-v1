@@ -278,7 +278,9 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'PUZ.04',
       'PUZ.06',
       'PUZ.07',
+      'PUZ.08',
       'PUZ.09',
+      'PUZ.10',
       'PV.01',
       'PV.02',
       'PV.03',
@@ -385,6 +387,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.place-swap',
       'MC.recount-from-one',
       'MC.rectangle-called-rhombus',
+      'MC.regroup-forgotten',
       'MC.rhombus-called-rectangle',
       'MC.round-down-always',
       'MC.round-wrong-place',
@@ -404,6 +407,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.tens-dropped',
       'MC.times-zero-keeps',
       'MC.told-number-back',
+      'MC.turned-garden',
       'MC.turned-square-diamond',
       'MC.unequal-share',
       'MC.unit-gaps',
@@ -2065,10 +2069,11 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // MC.ruler-start-at-one. Quadrilaterals and shape families (K02 slice 6e) added 2 skills, 7
       // templates and 6 geometry misconceptions. Two-step stories with × or ÷, a letter for the
       // unknown and measurement stories (K02 slice 6f) added 3 skills, 10 templates,
-      // MC.groups-added and MC.letter-position.
-      skills: 246,
-      templates: 887,
-      misconceptions: 90,
+      // MC.groups-added and MC.letter-position. The grade 3 puzzles (K02 slice 6g) added 2 skills,
+      // 5 templates, MC.turned-garden and MC.regroup-forgotten.
+      skills: 248,
+      templates: 892,
+      misconceptions: 92,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([

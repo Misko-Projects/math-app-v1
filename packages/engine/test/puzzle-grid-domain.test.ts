@@ -35,6 +35,9 @@ const SHIPPED: Readonly<Record<string, Config['variant']>> = {
   'PUZ.02.t3': 'sum-triangle',
   'PUZ.03.t2': 'shape-fill',
   'PUZ.04.t2': 'cage-sum',
+  'PUZ.08.t2': 'rect-ways',
+  'PUZ.10.t1': 'missing-digit',
+  'PUZ.10.t2': 'missing-digit',
 };
 
 const issues = (c: Config) => {
@@ -170,16 +173,38 @@ const magic = (extra: Partial<Config> = {}) =>
     },
   );
 
+/** A column sum (PUZ.10, K02 slice 6g): 34 + ?5 = 7?, one solution (45, 79). */
 const numberGrid = (extra: Partial<Config> = {}) =>
   grid(
     'missing-digit',
     [
-      [3, null],
-      [null, 4],
+      [3, 4],
+      [null, 5],
+      [7, null],
     ],
     {
-      palette: [1, 2, 3, 4, 5],
-      constraints: [rowLine(0, 2, 5), rowLine(1, 2, 5), colLine(0, 2, 4), colLine(1, 2, 6)],
+      palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      constraints: [{ kind: 'column-arith', op: '+' }],
+      uniqueSolution: true,
+      ...extra,
+    },
+  );
+
+/** Gardens of 12 squares (PUZ.08, K02 slice 6g): 1 × 12, 2 × 6, 3 × 4. */
+const gardens = (extra: Partial<Config> = {}) =>
+  grid(
+    'rect-ways',
+    Array.from({ length: 3 }, () => [null, null]),
+    {
+      palette: [1, 2, 3, 4, 6, 12],
+      constraints: [0, 1, 2].map((r) => ({
+        kind: 'line-product' as const,
+        cells: [
+          [r, 0],
+          [r, 1],
+        ] as [number, number][],
+        product: 12,
+      })),
       ...extra,
     },
   );
@@ -319,14 +344,15 @@ describe('puzzle-grid: the bounds of what the widget draws', () => {
       kenken(),
       magic(),
       numberGrid(),
+      gardens(),
     ]) {
       expect(issues(c), c.variant).toEqual([]);
     }
-    expect(PUZZLE_VARIANTS).toHaveLength(7);
+    expect(PUZZLE_VARIANTS).toHaveLength(8);
   });
 
   it('refuses the variants of later grades, which it does not draw', () => {
-    for (const variant of ['digit-cards', 'clues', 'coin-ways', 'rect-ways'] as const) {
+    for (const variant of ['digit-cards', 'clues', 'coin-ways'] as const) {
       refused({ ...numberGrid(), variant }, 'variant');
     }
   });
@@ -374,7 +400,7 @@ describe('puzzle-grid: the bounds of what the widget draws', () => {
 
   it('bounds every sum: whole, 0 to 99', () => {
     for (const bad of [PUZZLE_NUMBER_MAX + 1, -1, 4.5]) {
-      refused(numberGrid({ constraints: [rowLine(0, 2, bad), rowLine(1, 2, 5)] }), 'constraints.0');
+      refused(magic({ constraints: [rowLine(0, 3, bad), rowLine(1, 3, 15)] }), 'constraints.0');
       const k = kenken();
       refused(
         {
@@ -499,40 +525,29 @@ describe('puzzle-grid: the bounds of what the widget draws', () => {
     for (const fill of found) expect(accepted(targetOf(c), fill)).toBe(true);
   });
 
-  it('a magic square and a number grid print each sum at the end of a whole line, once', () => {
-    const c = numberGrid();
+  it('a magic square prints each sum at the end of a whole line, once', () => {
+    const c = magic();
     // Half a row is not a line the widget can label.
     refused({ ...c, constraints: [line([[0, 0]], 3)] }, 'constraints.0');
     refused(
       {
         ...c,
         constraints: [
+          rowLine(0, 3, 15),
+          colLine(0, 3, 15),
           line(
             [
-              [0, 0],
-              [1, 1],
-            ],
-            7,
-          ),
-          line(
-            [
+              [0, 2],
               [0, 1],
-              [1, 0],
-            ],
-            7,
-          ),
-          line(
-            [
-              [1, 1],
               [0, 0],
             ],
-            7,
+            15,
           ),
         ],
       },
       'constraints.2',
     );
-    refused({ ...c, constraints: [...c.constraints, { kind: 'row-unique' }] }, 'constraints.4');
+    refused({ ...c, constraints: [...c.constraints, { kind: 'row-unique' }] }, 'constraints.9');
     const m = magic();
     refused({ ...m, cells: m.cells.slice(0, 8) }, 'cells');
     expect(
@@ -633,38 +648,121 @@ describe('puzzle-grid: the rule a fill leaves unmet (what the widget marks at th
     expect(puzzleUnmet(c, filled(c, [2]))).toBeNull();
   });
 
-  it('a magic square and a number grid: the line whose sum is off, and a number used twice', () => {
+  it('a magic square: the line whose sum is off, and a number used twice', () => {
     const m = magic();
     expect(puzzleUnmet(m, filled(m, [7, 9, 1, 3]))).toBeNull();
     expect(accepted(targetOf(m), filled(m, [7, 9, 1, 3]))).toBe(true);
     expect(puzzleUnmet(m, filled(m, [9, 7, 1, 3]))).toMatchObject({ kind: 'line', constraint: 0 });
     expect(accepted(targetOf(m), filled(m, [9, 7, 1, 3]))).toBe(false);
-    const cards = grid('missing-digit', [[null, null]], {
-      palette: [1, 2],
-      constraints: [{ kind: 'use-each', values: [1, 2] }],
-    });
-    expect(issues(cards)).toEqual([]);
-    expect(puzzleUnmet(cards, filled(cards, [1, 1]))).toEqual({
-      kind: 'pieces',
-      cells: [
-        [0, 0],
-        [0, 1],
+    expect(solutions(m, 5)).toHaveLength(1);
+  });
+
+  it('a column sum (K02 slice 6g): the whole sum is looked at again; one solution', () => {
+    const g = numberGrid();
+    expect(puzzleUnmet(g, filled(g, [4, 9]))).toBeNull();
+    expect(accepted(targetOf(g), filled(g, [4, 9]))).toBe(true);
+    expect(puzzleUnmet(g, filled(g, [3, 9]))).toMatchObject({ kind: 'line', constraint: 0 });
+    expect(puzzleUnmet(g, filled(g, [3, 9]))?.cells).toHaveLength(6);
+    expect(accepted(targetOf(g), filled(g, [3, 9]))).toBe(false);
+    // Only the digits go in: a two-digit card is refused by the tray rule.
+    refused(numberGrid({ palette: [0, 10] }), 'palette');
+    // A digit given in a box is a digit.
+    refused(
+      grid(
+        'missing-digit',
+        [
+          [3, 14],
+          [null, 5],
+          [7, null],
+        ],
+        {
+          palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+          constraints: [{ kind: 'column-arith', op: '+' }],
+        },
+      ),
+      'cells',
+    );
+    // A difference: 73 - ?8 = 2? (48, 25).
+    const d = grid(
+      'missing-digit',
+      [
+        [7, 3],
+        [null, 8],
+        [2, null],
       ],
+      {
+        palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        constraints: [{ kind: 'column-arith', op: '-' }],
+      },
+    );
+    expect(issues(d)).toEqual([]);
+    expect(solutions(d, 5)).toEqual([filled(d, [4, 5])]);
+    expect(solutions(g, 5)).toHaveLength(1);
+    // PR #163 review R1: two blanks in one column (2? + 1? = 35 has six solutions) and a number
+    // that starts with 0 are refused; a leading 0 filled in is refused by the checker and marked.
+    refused(
+      grid(
+        'missing-digit',
+        [
+          [2, null],
+          [1, null],
+          [3, 5],
+        ],
+        {
+          palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+          constraints: [{ kind: 'column-arith', op: '+' }],
+        },
+      ),
+      'cells',
+    );
+    refused(
+      grid(
+        'missing-digit',
+        [
+          [0, 2],
+          [1, null],
+          [1, 5],
+        ],
+        {
+          palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+          constraints: [{ kind: 'column-arith', op: '+' }],
+        },
+      ),
+      'cells',
+    );
+    const lead = grid(
+      'missing-digit',
+      [
+        [null, 2],
+        [1, 3],
+        [1, 5],
+      ],
+      {
+        palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        constraints: [{ kind: 'column-arith', op: '+' }],
+      },
+    );
+    expect(accepted(targetOf(lead), filled(lead, [0]))).toBe(false);
+    expect(puzzleUnmet(lead, filled(lead, [0]))).toMatchObject({ kind: 'line' });
+  });
+
+  it('gardens (K02 slice 6g): either order in a row; a turned garden is the same one', () => {
+    const g = gardens();
+    expect(accepted(targetOf(g), filled(g, [1, 12, 2, 6, 3, 4]))).toBe(true);
+    // A row's two numbers in either order, and the rows in any order.
+    expect(accepted(targetOf(g), filled(g, [4, 3, 12, 1, 6, 2]))).toBe(true);
+    expect(puzzleUnmet(g, filled(g, [4, 3, 12, 1, 6, 2]))).toBeNull();
+    // 3 × 4 and 4 × 3 are one garden.
+    expect(accepted(targetOf(g), filled(g, [3, 4, 4, 3, 2, 6]))).toBe(false);
+    expect(puzzleUnmet(g, filled(g, [3, 4, 4, 3, 2, 6]))).toMatchObject({ kind: 'ways' });
+    // A row that makes another area.
+    expect(accepted(targetOf(g), filled(g, [2, 4, 1, 12, 3, 4]))).toBe(false);
+    expect(puzzleUnmet(g, filled(g, [2, 4, 1, 12, 3, 4]))).toMatchObject({
+      kind: 'line',
       constraint: 0,
     });
-    expect(accepted(targetOf(cards), filled(cards, [1, 1]))).toBe(false);
-    expect(puzzleUnmet(cards, filled(cards, [2, 1]))).toBeNull();
-    const g = numberGrid();
-    expect(puzzleUnmet(g, filled(g, [2, 1]))).toBeNull();
-    expect(puzzleUnmet(g, filled(g, [2, 2]))).toMatchObject({
-      kind: 'line',
-      cells: [
-        [1, 0],
-        [1, 1],
-      ],
-    });
-    expect(solutions(m, 5)).toHaveLength(1);
-    expect(solutions(g, 5)).toHaveLength(1);
+    refused(gardens({ palette: [0, 1, 2, 3, 4, 6, 12] }), 'palette');
+    refused({ ...g, constraints: [...g.constraints.slice(0, 2)] }, 'constraints');
   });
 
   it('a path, a triangle side, a turn-around and the shape pieces', () => {
@@ -745,7 +843,7 @@ describe('puzzle-grid: the rule a fill leaves unmet (what the widget marks at th
 });
 
 describe('puzzle-grid: the shipped templates (500 seeds each)', () => {
-  it('there are six, and each draws the variant named here', () => {
+  it('there are nine, and each draws the variant named here', () => {
     const shipped = fixture.templates.filter((t) => t.format === 'puzzle-grid').map((t) => t.id);
     expect(shipped.sort()).toEqual(Object.keys(SHIPPED).sort());
   });
@@ -828,8 +926,9 @@ describe('puzzle-grid: the shipped templates (500 seeds each)', () => {
       if (c.variant !== 'shape-fill') {
         expect(puzzleAnswerIssues(c, withTarget({ ...target, palette: [1] }))).not.toEqual([]);
       }
-      // A cage grid's givens live in its own cells (the cells check above covers them).
-      if (c.variant !== 'cage-sum' && c.cells.some((x) => x.given !== undefined)) {
+      // A cage grid's and a column sum's givens live in their own cells (checked above).
+      const ownCells = c.variant === 'cage-sum' || c.variant === 'missing-digit';
+      if (!ownCells && c.cells.some((x) => x.given !== undefined)) {
         expect(puzzleAnswerIssues(c, withTarget({ ...target, givens: [] }))).not.toEqual([]);
       }
       expect(puzzleAnswerIssues(c, { kind: 'number', value: 1 })).not.toEqual([]);

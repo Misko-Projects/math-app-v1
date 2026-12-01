@@ -61,3 +61,25 @@ tp.PUZ.09.t2.prompt:
 tp.PUZ.09.t3.prompt:
   text: "With quarters, dimes and nickels, how many ways make {cents|cents}? Coins in a new order are the same way."
   level: "2"
+# K02 slice 6g (#17): grade 3 puzzles.
+sk.PUZ.08.intro:
+  text: "A garden is a rectangle of squares. How many ways can you make one?"
+  level: "3"
+sk.PUZ.10.intro:
+  text: "Some digits are missing from a sum. Find them, one column at a time!"
+  level: "3"
+tp.PUZ.08.t1.prompt:
+  text: "Make a garden of {area} squares a new way. A garden turned on its side is the same garden."
+  level: "3"
+tp.PUZ.08.t2.prompt:
+  text: "Find every garden of {area} squares: rows times squares in each row. A garden turned on its side is the same garden."
+  level: "3"
+tp.PUZ.10.t1.prompt:
+  text: "Some digits are missing. Fill them in so the sum is right."
+  level: "3"
+tp.PUZ.10.t2.prompt:
+  text: "Some digits are missing. Fill them in so the subtraction is right."
+  level: "3"
+tp.PUZ.10.t3.prompt:
+  text: "One digit is missing. Which digit makes it right?"
+  level: "3"

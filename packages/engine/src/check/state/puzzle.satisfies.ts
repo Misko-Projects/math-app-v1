@@ -299,6 +299,10 @@ const sameMultiset = (a: readonly (number | string)[], b: readonly (number | str
  * - `line-sum`: the listed cells add up to `sum`;
  * - `use-each`: the blanks' values are exactly `values` (as a multiset), or, when `values` has one
  *   entry per puzzle cell, all the cells' values are;
+ * - `line-product` (`rect-ways`, K02 slice 6g): the listed cells multiply to `product`; the rows
+ *   of a `rect-ways` grid are different rectangles, a turned one (4 × 3 after 3 × 4) the same;
+ * - `column-arith` (`missing-digit`, K02 slice 6g): three rows of digits, row 0 `op` row 1 =
+ *   row 2, each row read as one number;
  * - `adjacent-step` (`number-path` only): each cell, in the order `cells` lists them (the path),
  *   is a whole number `step` more than the one before it (`stepHolds`, the same rule as K01's
  *   [r, c] targets; PR #84 review rounds 4 and 5).
@@ -399,6 +403,42 @@ function checkNumeric(
         if (!sameMultiset(got, want)) return false;
         break;
       }
+      case 'line-product': {
+        const list = k.cells;
+        if (!Array.isArray(list) || !list.every((p) => Array.isArray(p) && p.length === 2)) {
+          return false;
+        }
+        const pairs = list as [number, number][];
+        if (!pairs.every(([r, c]) => inside.has(key(r, c)))) return false;
+        let product = 1;
+        for (const [r, c] of pairs) {
+          const v = num(r, c);
+          if (v === undefined) return false;
+          product *= v;
+        }
+        if (product !== k.product) return false;
+        break;
+      }
+      case 'column-arith': {
+        // Three rows of digits (two numbers and the result) with a cell at every position.
+        if (rows !== 3 || inside.size !== 3 * cols) return false;
+        const row = (r: number): number | undefined => {
+          let n = 0;
+          for (let c = 0; c < cols; c += 1) {
+            const v = num(r, c);
+            if (v === undefined || !Number.isInteger(v) || v < 0 || v > 9) return undefined;
+            // No number starts with 0 (PR #163 review R1).
+            if (c === 0 && v === 0) return undefined;
+            n = 10 * n + v;
+          }
+          return n;
+        };
+        const [a, b, r] = [row(0), row(1), row(2)];
+        if (a === undefined || b === undefined || r === undefined) return false;
+        if (k.op !== '+' && k.op !== '-') return false;
+        if ((k.op === '+' ? a + b : a - b) !== r) return false;
+        break;
+      }
       case 'adjacent-step':
         if (
           !stepHolds(
@@ -412,6 +452,16 @@ function checkNumeric(
       default:
         return false;
     }
+  }
+  if (target.variant === 'rect-ways') {
+    // A row is one rectangle, either way round; a turned one (4 × 3 after 3 × 4) is the same.
+    const ways = new Set<string>();
+    for (let r = 0; r < rows; r += 1) {
+      const pair = cells.filter((x) => x.r === r).map((x) => num(x.r, x.c) as number);
+      if (pair.some((v) => v < 1)) return false;
+      ways.add(pair.sort((a, b) => a - b).join('x'));
+    }
+    if (ways.size !== rows) return false;
   }
   return true;
 }
@@ -436,5 +486,6 @@ export const puzzleSatisfies: StateChecker = {
   // all-ways: the rows may come in any order and each way either way round, so a mutation that
   // still lists every way is a valid alternative.
   exempt: (target, _original, mutated) =>
-    target.variant === 'all-ways' && puzzleSatisfies.check(target, mutated),
+    (target.variant === 'all-ways' || target.variant === 'rect-ways') &&
+    puzzleSatisfies.check(target, mutated),
 };
