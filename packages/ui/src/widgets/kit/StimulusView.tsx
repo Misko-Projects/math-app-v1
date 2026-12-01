@@ -831,23 +831,25 @@ export function ExpressionView({
         const words = digitWords(t, tok.d);
         return (
           <span className="ni-expr__num ni-expr__digits">
-            {tok.d.map((x, k) =>
-              x === 'blank' ? (
-                <span key={`b${k}`} className="ni-expr__digit-box">
-                  {words.before ? (
-                    <span className="ni-visually-hidden">{`${words.before} `}</span>
-                  ) : null}
-                  {renderBlank ? renderBlank(tok.id) : <span className="ni-expr__blank" />}
-                  {words.after ? (
-                    <span className="ni-visually-hidden">{` ${words.after}`}</span>
-                  ) : null}
-                </span>
-              ) : (
-                <span key={`d${k}`} aria-hidden="true">
-                  {x}
-                </span>
-              ),
-            )}
+            {tok.d
+              .map((x, k) => ({ x, place: digitPlaceKey(tok.d.length, k) }))
+              .map(({ x, place }) =>
+                x === 'blank' ? (
+                  <span key={place} className="ni-expr__digit-box">
+                    {words.before ? (
+                      <span className="ni-visually-hidden">{`${words.before} `}</span>
+                    ) : null}
+                    {renderBlank ? renderBlank(tok.id) : <span className="ni-expr__blank" />}
+                    {words.after ? (
+                      <span className="ni-visually-hidden">{` ${words.after}`}</span>
+                    ) : null}
+                  </span>
+                ) : (
+                  <span key={place} aria-hidden="true">
+                    {x}
+                  </span>
+                ),
+              )}
           </span>
         );
       }
