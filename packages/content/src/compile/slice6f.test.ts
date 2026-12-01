@@ -7,7 +7,7 @@ const files = readContentFiles();
 const yaml = (name: string) => parse(files[name] as string) as Record<string, unknown>;
 
 describe('slice 6f content (review R1)', () => {
-  it('every area story in words says the shape is a rectangle', () => {
+  it('every area story in words says the shape is rectangular', () => {
     const common = yaml('narration/common.yaml') as Record<string, { text: string }>;
     const mul = yaml('narration/MUL.yaml') as Record<string, { text: string }>;
     for (const line of [
@@ -15,7 +15,7 @@ describe('slice 6f content (review R1)', () => {
       common['p.story.area.m.has'],
       mul['tp.MUL.23.t1.prompt'],
     ]) {
-      expect(line?.text).toMatch(/\brectangle\b/);
+      expect(line?.text).toMatch(/\brectangular\b/);
     }
   });
 

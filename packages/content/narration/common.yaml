@@ -112,7 +112,7 @@ p.story.q.each-bag:
   level: "3"
 # K02 slice 6f (#17): measurement and area stories with × and ÷ (story.muldiv, MUL.23).
 p.story.area.ft.has:
-  text: "A rectangle garden has an area of {r} square feet."
+  text: "A rectangular garden has an area of {r} square feet."
   level: "3"
 p.story.area.ft.side:
   text: "One side of the garden is {a} feet long."
@@ -121,7 +121,7 @@ p.story.area.ft.q:
   text: "How many feet long is the other side?"
   level: "3"
 p.story.area.m.has:
-  text: "A rectangle floor has an area of {r} square meters."
+  text: "A rectangular floor has an area of {r} square meters."
   level: "3"
 p.story.area.m.side:
   text: "One side of the floor is {a} meters long."
