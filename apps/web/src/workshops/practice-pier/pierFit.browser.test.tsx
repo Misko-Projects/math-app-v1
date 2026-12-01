@@ -4160,7 +4160,13 @@ describe.each(FIT_VIEWPORTS)('grade 3 puzzles fit at %s, by pointer (#17 slice 6
       const item = engine.generateItem(template, seed);
       show(item, ageModeOf(template));
       const note = async (state: string) => {
-        const misfit = await measure(id);
+        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+        const misfit = [
+          ...(await measure(id)),
+          ...(stage ? legibilityMisses(stage, item) : []).map(
+            (m) => `${m.bar} ${m.px} px (${m.what})`,
+          ),
+        ];
         if (misfit.length > 0) failing.push(`${id} seed ${seed} ${state}: ${misfit.join('; ')}`);
         if (SHOTS.includes(id))
           await page.screenshot({ path: `__fit__/${id}-s${seed}-${state}-${viewport}.png` });

@@ -951,11 +951,27 @@ export const Gardens: Story = {
     for (const v of [1, 24, 2, 12, 3, 8, 24, 1]) await userEvent.click(card(root, v));
     await userEvent.click(stepButton(root, 'check'));
     await expect(marked(root)).toEqual(['3,0', '3,1']);
-    await expectNote(root, 'A garden turned on its side is the same garden. Find a new one.');
+    await expectNote(
+      root,
+      'Garden 4 is one you have, turned on its side. A turned garden is the same garden. Find a new one.',
+    );
     await expect(args.onResponse).toHaveBeenCalledTimes(1);
     await fill(root, 3, 0, 6);
     await fill(root, 3, 1, 4);
     await expect(marked(root)).toEqual([]);
+  },
+};
+
+/** A garden that does not make the area is named by its number (PR #163 review R1). */
+export const GardensWrongArea: Story = {
+  tags: ['!visual'],
+  args: { config: gardens, tier: 'abstract' },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    for (const v of [1, 24, 2, 12, 3, 8, 6, 3]) await userEvent.click(card(root, v));
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(marked(root)).toEqual(['3,0', '3,1']);
+    await expectNote(root, 'Look at garden 4 again. Do its rows of squares make the whole garden?');
   },
 };
 

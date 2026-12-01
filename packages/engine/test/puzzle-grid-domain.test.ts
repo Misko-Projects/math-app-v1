@@ -698,6 +698,52 @@ describe('puzzle-grid: the rule a fill leaves unmet (what the widget marks at th
     expect(issues(d)).toEqual([]);
     expect(solutions(d, 5)).toEqual([filled(d, [4, 5])]);
     expect(solutions(g, 5)).toHaveLength(1);
+    // PR #163 review R1: two blanks in one column (2? + 1? = 35 has six solutions) and a number
+    // that starts with 0 are refused; a leading 0 filled in is refused by the checker and marked.
+    refused(
+      grid(
+        'missing-digit',
+        [
+          [2, null],
+          [1, null],
+          [3, 5],
+        ],
+        {
+          palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+          constraints: [{ kind: 'column-arith', op: '+' }],
+        },
+      ),
+      'cells',
+    );
+    refused(
+      grid(
+        'missing-digit',
+        [
+          [0, 2],
+          [1, null],
+          [1, 5],
+        ],
+        {
+          palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+          constraints: [{ kind: 'column-arith', op: '+' }],
+        },
+      ),
+      'cells',
+    );
+    const lead = grid(
+      'missing-digit',
+      [
+        [null, 2],
+        [1, 3],
+        [1, 5],
+      ],
+      {
+        palette: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        constraints: [{ kind: 'column-arith', op: '+' }],
+      },
+    );
+    expect(accepted(targetOf(lead), filled(lead, [0]))).toBe(false);
+    expect(puzzleUnmet(lead, filled(lead, [0]))).toMatchObject({ kind: 'line' });
   });
 
   it('gardens (K02 slice 6g): either order in a row; a turned garden is the same one', () => {

@@ -340,6 +340,17 @@ function drawnIssues(c: Config): DrawnIssue[] {
         add(['cells'], 'a column sum shows digits');
       }
       if (!c.cells.some((x) => x.blank)) add(['cells'], 'a column sum has a missing digit');
+      // One missing digit a column at most: the column and the ten carried or traded then give
+      // it, so the sum has one solution (two in a column, as in 2? + 1? = 35, have several).
+      for (let col = 0; col < c.cols; col += 1) {
+        if (c.cells.filter((x) => x.c === col && x.blank).length > 1) {
+          add(['cells'], 'a column sum misses at most one digit a column');
+        }
+      }
+      // No row starts with 0 (a given 0 there, or a number that only a leading 0 would solve).
+      if (c.cells.some((x) => x.c === 0 && x.given === 0)) {
+        add(['cells'], 'no number of a column sum starts with 0');
+      }
       if (!c.palette.every((v) => DIGITS.includes(v as number))) {
         add(['palette'], 'the tray holds digits');
       }
@@ -652,6 +663,9 @@ export function puzzleUnmet(
       case 'column-arith': {
         const all = cellsOf(c.cells);
         if (!filled(all)) break;
+        // A number starting with 0 is not a 2- or 3-digit number: the checker refuses it too.
+        const leading = [0, 1, 2].some((row) => at(row, 0) === 0);
+        if (leading) return { kind: 'line', cells: all, constraint };
         const a = rowNumber(c, fill, 0);
         const b = rowNumber(c, fill, 1);
         if ((k.op === '+' ? a + b : a - b) !== rowNumber(c, fill, 2))

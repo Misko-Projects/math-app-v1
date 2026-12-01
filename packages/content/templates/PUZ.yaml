@@ -293,7 +293,7 @@ templates:
 
   # K02 slice 6g (#17): grade 3 puzzles.
   # PUZ.08: gardens of whole squares; a garden turned on its side is the same garden. t1 builds a
-  # new one on a 10 × 10 board beside the ones found (1 or 2 listed, at least one more fits);
+  # new one on a 10 × 10 board beside the one found (every area here has two that fit);
   # t2 finds every garden of the area, a row of two boxes (rows × squares in each row) for each.
   - id: PUZ.08.t1
     skillId: PUZ.08
@@ -304,7 +304,7 @@ templates:
     params:
       variant: rect-ways
       area: { choice: [6, 8, 9, 10, 12, 16, 18, 20, 24] }
-      found: { int: [1, 2] }
+      found: 1
     difficulty: { base: -0.76 }
     narration:
       prompt: tp.PUZ.08.t1.prompt

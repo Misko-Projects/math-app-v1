@@ -427,6 +427,8 @@ function checkNumeric(
           for (let c = 0; c < cols; c += 1) {
             const v = num(r, c);
             if (v === undefined || !Number.isInteger(v) || v < 0 || v > 9) return undefined;
+            // No number starts with 0 (PR #163 review R1).
+            if (c === 0 && v === 0) return undefined;
             n = 10 * n + v;
           }
           return n;

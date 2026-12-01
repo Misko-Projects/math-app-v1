@@ -581,9 +581,20 @@ export function PuzzleGridWidget({
     return t('ui.widget.pz.at', { r: r + 1, c: c + 1 });
   };
   /** The status line of a mark: a sum triangle's side by its name, else by the kind of rule. */
+  /**
+   * The status line of a mark. A garden is named by its number, as its boxes are ("Garden 2"):
+   * a repeat turned on its side, or a garden that does not make the area (PR #163 review R1).
+   */
+  const lookLine = (m: PuzzleMark): string => {
+    const row = m.cells[0]?.[0];
+    if (config.variant === 'rect-ways' && row !== undefined) {
+      if (m.kind === 'ways') return t('ui.widget.pz.look.garden', { n: row + 1 });
+      if (m.kind === 'line') return t('ui.widget.pz.look.garden-area', { n: row + 1 });
+    }
+    return t(lookKey(m));
+  };
   const lookKey = (m: PuzzleMark): NarrationKey => {
     const side = m.constraint === undefined ? undefined : TRIANGLE_SIDE_LOOK[m.constraint];
-    if (config.variant === 'rect-ways' && m.kind === 'ways') return 'ui.widget.pz.look.garden';
     if (config.variant === 'missing-digit') return 'ui.widget.pz.look.columns';
     return config.variant === 'sum-triangle' && m.kind === 'line' && side ? side : LOOK[m.kind];
   };
@@ -816,7 +827,7 @@ export function PuzzleGridWidget({
       </div>
       {/* Which boxes to look at again, in words (the mark at the grid is a picture). */}
       <p className="ni-visually-hidden" role="status">
-        {mark ? t(lookKey(mark)) : ''}
+        {mark ? lookLine(mark) : ''}
       </p>
       {inviteHand}
     </div>
