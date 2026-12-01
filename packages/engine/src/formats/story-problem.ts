@@ -92,6 +92,18 @@ export const STORY_DIGITS_MAX = 3;
 export const STORY_COUNTERS_MAX = 20;
 /** A drawn bar has 1 to this many parts, each a whole number from 1 to STORY_BAR_PART_MAX. */
 export const STORY_BAR_PARTS_MAX = 3;
+/**
+ * A bar of equal parts (groups of the same size, or the same "?" in every part) may have up to
+ * this many (MDA.20's bags, #17 slice 6f).
+ */
+export const STORY_EQUAL_PARTS_MAX = 6;
+/** Whether a bar's parts fit: 1–3 parts, or up to STORY_EQUAL_PARTS_MAX equal ones. */
+export const storyBarPartsFit = (parts: readonly unknown[]): boolean =>
+  parts.length >= 1 &&
+  (parts.length <= STORY_BAR_PARTS_MAX ||
+    (parts.length <= STORY_EQUAL_PARTS_MAX &&
+      parts[0] !== null &&
+      parts.every((v) => v === parts[0])));
 export const STORY_BAR_PART_MAX = 999;
 /** The colours a story can name for its told groups; the widget draws each (kit sprite tones). */
 export const STORY_COLOURS = ['red', 'white', 'blue'] as const;
@@ -239,7 +251,7 @@ const configSchema = storyProblemConfigSchema.superRefine((c, ctx) => {
       ? nulls([...bar.parts, bar.whole]) === 1 && nulls([...bar.lower.parts, bar.lower.whole]) === 1
       : firsts === 0;
     if (
-      rows.some((r) => r.length < 1 || r.length > STORY_BAR_PARTS_MAX) ||
+      rows.some((r) => !storyBarPartsFit(r)) ||
       amounts.some((v) => typeof v === 'number' && !whole(v, 1, STORY_BAR_PART_MAX)) ||
       !amounts.includes('?') ||
       (bar.compare !== undefined && bar.lower !== undefined) ||
@@ -248,7 +260,7 @@ const configSchema = storyProblemConfigSchema.superRefine((c, ctx) => {
       ctx.addIssue({
         code: 'custom',
         path: ['scene'],
-        message: `a bar model has 1–${STORY_BAR_PARTS_MAX} parts a bar, numbers 1–${STORY_BAR_PART_MAX}, a "?", and a two-step model's first result in both bars`,
+        message: `a bar model has 1–${STORY_BAR_PARTS_MAX} parts a bar (or up to ${STORY_EQUAL_PARTS_MAX} equal ones), numbers 1–${STORY_BAR_PART_MAX}, a "?", and a two-step model's first result in both bars`,
       });
     }
   } else if (c.scene.kind !== 'none') {
@@ -314,8 +326,7 @@ export const storyProblem: FormatModel<'story-problem', StoryProblemState> = {
         const parts = argNumbers(a, 'parts');
         const drawable =
           parts !== undefined &&
-          parts.length >= 1 &&
-          parts.length <= STORY_BAR_PARTS_MAX &&
+          storyBarPartsFit(parts) &&
           parts.every((n) => whole(n, 1, STORY_BAR_PART_MAX));
         return drawable ? { ...s, bar: [...parts] } : s;
       }

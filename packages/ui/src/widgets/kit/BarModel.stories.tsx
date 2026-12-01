@@ -110,3 +110,48 @@ export const TwoSteps: Story = {
     await expect(Math.abs((a?.width ?? 0) - (b?.width ?? 9))).toBeLessThanOrEqual(1);
   },
 };
+
+// ---------- #17 slice 6f ----------
+
+const groupsThenFind: StimulusSpec = {
+  kind: 'bar-model',
+  parts: [6, 6, 6, 6],
+  whole: null,
+  lower: { parts: [null, 7], whole: '?' },
+};
+/** MDA.20 ×+: 4 bags of 6, then 7 more (31): four equal parts feed the second bar. */
+export const TwoStepsEqualGroups: Story = {
+  render: () => <StimulusView spec={groupsThenFind} maxWidth={420} />,
+  play: async ({ canvasElement }) => {
+    await check(canvasElement, 31, 6);
+    const tops = [...canvasElement.querySelectorAll<HTMLElement>('.ni-bar__piece')].slice(0, 4);
+    const ws = tops.map((p) => p.getBoundingClientRect().width);
+    await expect(Math.max(...ws) - Math.min(...ws)).toBeLessThanOrEqual(1);
+  },
+};
+
+const findThenShare: StimulusSpec = {
+  kind: 'bar-model',
+  parts: [34, 14],
+  whole: null,
+  lower: { parts: ['?', '?', '?', '?', '?', '?'], whole: null },
+};
+/** MDA.20 +÷: 34 and 14 more, shared into 6 bags (8 each): six equal "?" parts. */
+export const TwoStepsShareSix: Story = {
+  render: () => <StimulusView spec={findThenShare} maxWidth={420} />,
+  play: async ({ canvasElement }) => check(canvasElement, 8, 8),
+};
+
+const letterPart: StimulusSpec = { kind: 'bar-model', parts: [6, '?'], whole: 15, letter: 'n' };
+/** ALG.08: 6 and n make 15 (n is 9): the unknown piece shows and is named by its letter. */
+export const LetterUnknown: Story = {
+  render: () => <StimulusView spec={letterPart} maxWidth={360} />,
+  play: async ({ canvasElement }) => {
+    const unknown = canvasElement.querySelector<HTMLElement>('[data-kind="unknown"]');
+    await expect(unknown).toHaveTextContent('n');
+    const name = canvasElement.querySelector('.ni-bar')?.getAttribute('aria-label') ?? '';
+    await expect(name).toContain('n');
+    await expect(name).not.toMatch(/\b9\b/);
+    await expect(canvasElement.textContent ?? '').not.toContain('?');
+  },
+};

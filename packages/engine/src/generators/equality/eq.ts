@@ -25,6 +25,10 @@
 // a+b=_+c and _+c=a+b), so the box is the box's partner moved the other way. The hint vars say it
 // for every draw: `cp` (c's partner), `bp` (the box's partner), `d` (how far c moved), `more` and
 // `less` ("more" and "less", swapped when c is below its partner).
+//
+// `letter` (ALG.08, #17 slice 6f): a letter stands where the box would (a + n = c, n + b = c), on
+// a balance (the letter's tile takes the number typed) or a number pad (the sentence holds the
+// letter and the answer box stands under it). Never x (the times sign), l, o or i.
 
 import type {
   BalanceSide,
@@ -52,6 +56,7 @@ import {
 } from '../common';
 import { BALANCE_FEATURES, featureSubset } from '../compare/shared';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
+import { EQ_LETTERS, eqLetter } from './letter';
 import {
   asForm,
   asOp,
@@ -72,14 +77,23 @@ export { equation, FORMS, judgedValue, TWO_SIDED } from './model';
 const MODES = ['fill', 'judge', 'make-equal'] as const;
 const FACTS = ['any', 'turn-around', 'zero'] as const;
 
+/** The forms a letter can stand in: the unknown is one number of a one-step sum or difference. */
+const LETTER_FORMS = new Set(['a+_=c', '_+b=c']);
+
 /** Balance pan terms: numerals (pictorial) or `sprite` objects (concrete); the blank is `x`. */
-function panTerms(terms: Term[], concrete: boolean, sprite: string, fill?: number): BalanceSide {
+function panTerms(
+  terms: Term[],
+  concrete: boolean,
+  sprite: string,
+  fill?: number,
+  letter?: string | null,
+): BalanceSide {
   return {
     terms: terms.flatMap((t): BalanceSide['terms'] => {
       if ('rel' in t) return [];
       if ('op' in t) return [{ op: t.op }];
       const v = 'n' in t ? t.n : fill;
-      if (v === undefined) return [{ blank: 'x' }];
+      if (v === undefined) return [letter ? { letter } : { blank: 'x' }];
       return [concrete ? { object: sprite, count: v } : { n: v }];
     }),
   };
@@ -106,7 +120,9 @@ function picture(t: ItemTemplate, eq: Equation, p: ParamValues, rng: Rng): Stimu
       if (TWO_SIDED.has(eq.form) || eq.form === 'a=c+_') {
         return { kind: 'bar-model', parts: [asNum(p.c), '?'], whole: eq.value };
       }
-      return bondOrBar('bar-model', eq, a, b, r) ?? { kind: 'none' };
+      const bar = bondOrBar('bar-model', eq, a, b, r) ?? { kind: 'none' };
+      const letter = eqLetter(p);
+      return letter && bar.kind === 'bar-model' ? { ...bar, letter } : bar;
     }
     case 'number-bond':
       return bondOrBar('number-bond', eq, a, b, r) ?? { kind: 'none' };
@@ -218,6 +234,12 @@ function valid(p: ParamValues, t: ItemTemplate): boolean {
     if (!ONE_SIDED.has(eq.form)) return false;
     const zero = eq.op === '-' ? b === 0 : (a === 0) !== (b === 0);
     if (!zero) return false;
+  }
+  const letter = asStr(p.letter, 'none');
+  if (letter !== 'none') {
+    if (eqLetter(p) === null || !LETTER_FORMS.has(eq.form) || mode !== 'fill') return false;
+    if (t.tier === 'concrete' || (t.format !== 'balance' && t.format !== 'number-pad'))
+      return false;
   }
   const judging = t.format === 'compare' || (t.format === 'balance' && mode === 'judge');
   if (judging) {
@@ -337,6 +359,12 @@ export const equalityEq: GeneratorDef = {
       default: { kind: 'const', value: '<' },
       doc: 'between: a < _ < a + 2, or a + 2 > _ > a',
     },
+    letter: {
+      type: 'string',
+      values: ['none', ...EQ_LETTERS],
+      default: { kind: 'const', value: 'none' },
+      doc: 'ALG.08: a letter for the unknown in a + _ = c or _ + b = c (none: the box)',
+    },
     sprite: {
       type: 'string',
       values: [...DEFAULT_SPRITES],
@@ -409,6 +437,7 @@ export const equalityEq: GeneratorDef = {
     const sprite = asStr(params.sprite, 'shell');
     const concrete = t.tier === 'concrete';
     const { cp, bp } = partners(eq.form, params);
+    const letter = eqLetter(params);
     const vars = pickVars(t, {
       a,
       b,
@@ -421,6 +450,7 @@ export const equalityEq: GeneratorDef = {
       d: Math.abs(c - cp),
       more: c >= cp ? 'more' : 'less',
       less: c >= cp ? 'less' : 'more',
+      letter: letter ?? '',
     });
     const zero = ONE_SIDED.has(eq.form) && (eq.op === '-' ? b === 0 : a === 0 || b === 0) ? 1 : 0;
     const math: Record<string, number> = {
@@ -446,7 +476,12 @@ export const equalityEq: GeneratorDef = {
           widget: {
             format: 'number-pad',
             stimulus,
-            expression: { tokens: tokens(eq) },
+            // With a letter the sentence holds the letter, and the answer box stands under it.
+            expression: {
+              tokens: letter
+                ? tokens(eq).map((k) => (k.t === 'blank' ? { t: 'var' as const, name: letter } : k))
+                : tokens(eq),
+            },
             blanks: [{ id: 'x', maxDigits: 2 }],
             unit: null,
           },
@@ -548,8 +583,8 @@ export const equalityEq: GeneratorDef = {
           },
           widget: {
             format: 'balance',
-            left: panTerms(eq.left, concrete, sprite, v),
-            right: panTerms(eq.right, concrete, sprite, v),
+            left: panTerms(eq.left, concrete, sprite, v, letter),
+            right: panTerms(eq.right, concrete, sprite, v, letter),
             mode: judge ? 'judge' : 'fill-blank',
             ...(concrete ? { objectWeights: { [sprite]: 1 } } : {}),
             showTilt: false,

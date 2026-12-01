@@ -71,12 +71,15 @@ describe('what the Practice Pier plays', () => {
       'ALG.06.t1',
       'ALG.06.t2',
       'ALG.07.t1',
+      'ALG.08.t1', // #17 slice 6f: a letter for the unknown
       'CMP.08.t1',
       'MDA.06.t1',
       'MDA.06.t3',
       'MDA.15.t3',
       'MDA.19.t1',
       'MDA.19.t3',
+      'MDA.20.t1', // #17 slice 6f: two-step stories with × or ÷
+      'MDA.20.t3',
       'MDA.22.t2',
       'MEA.04.t1',
       'MEA.04.t3',
@@ -86,6 +89,7 @@ describe('what the Practice Pier plays', () => {
       'MON.03.t1',
       'MON.03.t2',
       'MON.03.t4',
+      'MUL.23.t3', // #17 slice 6f: measurement and area stories
       'PUZ.04.t1',
     ]);
     for (const t of templates) {

@@ -1001,3 +1001,48 @@ templates:
     narration:
       prompt: tp.MUL.10.t5.prompt
       hints: [h.story.share-each, h.story.which-op]
+
+  # MUL.23 (K02 slice 6f): measurement and area stories with × and ÷ (story.muldiv). A garden's
+  # missing side beside its rectangle drawn to scale, a ribbon cut into equal pieces beside its
+  # bar, then the three kinds told in words only.
+  - id: MUL.23.t1
+    skillId: MUL.23
+    format: number-pad
+    tier: pictorial
+    representation: area-model
+    generator: story.muldiv
+    params:
+      situation: area/side
+      unit: ft
+      a: { int: [2, 10] }
+      b: { int: [2, 10] }
+    difficulty: { base: -0.9 }
+    narration: { prompt: tp.MUL.23.t1.prompt, hints: [h.area.missing-side, h.story.which-op] }
+
+  - id: MUL.23.t2
+    skillId: MUL.23
+    format: number-pad
+    tier: pictorial
+    representation: bar-model
+    generator: story.muldiv
+    params:
+      situation: measure/size
+      unit: cm
+      a: { int: [2, 6] }
+      b: { int: [2, 10] }
+    difficulty: { base: -0.78 }
+    narration: { prompt: tp.MUL.23.t2.prompt, hints: [h.story.bar-equal, h.story.share-each] }
+
+  - id: MUL.23.t3
+    skillId: MUL.23
+    format: story-problem
+    tier: abstract
+    representation: story
+    generator: story.muldiv
+    params:
+      situation: { choice: [area/side, measure/size, measure/product] }
+      unit: { choice: [ft, m, cm] }
+      a: { int: [2, 6] }
+      b: { int: [2, 10] }
+    difficulty: { base: -1.56 }
+    narration: { prompt: p.story.listen, hints: [h.story.which-op, h.story.check] }

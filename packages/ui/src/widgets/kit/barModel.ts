@@ -141,9 +141,20 @@ const rowEnd = (r: RowUnits) => (r.xs.at(-1) ?? 0) + (r.ws.at(-1) ?? 0);
 
 /** The model laid out to fit `maxWidth` (never narrower than its `minWidth`). */
 export function layoutBarModel(spec: BarSpec, maxWidth: number): BarLayout {
-  if (spec.compare) return layoutCompare(spec, maxWidth);
-  if (spec.lower) return layoutTwoStep(spec, spec.lower, maxWidth);
-  return layoutWhole(spec, maxWidth);
+  const l = spec.compare
+    ? layoutCompare(spec, maxWidth)
+    : spec.lower
+      ? layoutTwoStep(spec, spec.lower, maxWidth)
+      : layoutWhole(spec, maxWidth);
+  // ALG.08: the unknown is named by its letter (one character, as wide as "?").
+  const letter = spec.letter;
+  if (!letter) return l;
+  const named = (label: string) => (label === '?' ? letter : label);
+  return {
+    ...l,
+    pieces: l.pieces.map((p) => ({ ...p, label: named(p.label) })),
+    braces: l.braces.map((b) => ({ ...b, label: named(b.label) })),
+  };
 }
 
 /**
@@ -347,7 +358,12 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
  * bar 1".
  */
 export function describeBarModel(spec: BarSpec, t: T): string {
-  const word = (v: BarValue) => (v === null ? t('ui.widget.bar.from-first') : labelOf(v));
+  const word = (v: BarValue) =>
+    v === null
+      ? t('ui.widget.bar.from-first')
+      : v === '?' && spec.letter
+        ? spec.letter
+        : labelOf(v);
   const list = (vs: readonly BarValue[]) => vs.map(word).join(', ');
   if (spec.compare)
     return t('ui.widget.bar.compare', {

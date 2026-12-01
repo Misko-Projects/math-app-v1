@@ -1,7 +1,9 @@
 import type { ExpressionSpec, ExpressionToken, StimulusSpec } from '@number-island/shared';
 import type { CSSProperties, ReactNode } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
+import { AreaModelView } from './AreaModelView';
 import { pictureProps } from './a11y';
+import { describeAreaModel } from './areaModel';
 import { BarModelView } from './BarModelView';
 import { describeBarModel } from './barModel';
 import { ChartView } from './ChartView';
@@ -365,6 +367,17 @@ export function StimulusView({
             maxHeight={maxHeight}
             // The parts are the picture: a caller's label (a hint card's title) comes first.
             label={label ? `${label}: ${describeGridParts(spec, t)}` : describeGridParts(spec, t)}
+          />
+        </div>
+      );
+    case 'area-model':
+      return (
+        <div className={cls} data-kind="area-model">
+          <AreaModelView
+            spec={spec}
+            maxWidth={maxWidth}
+            maxHeight={maxHeight}
+            label={label ? `${label}: ${describeAreaModel(spec, t)}` : describeAreaModel(spec, t)}
           />
         </div>
       );

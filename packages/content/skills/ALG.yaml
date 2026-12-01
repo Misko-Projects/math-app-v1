@@ -68,6 +68,16 @@ skills:
     gateway: false
     representations: [balance, symbols]
 
+  # K02 slice 6f (#17): a letter for the unknown (equality.eq and mul.facts `letter`).
+  - id: ALG.08
+    name: A letter can stand for the unknown (n + 6 = 15)
+    kind: concept
+    grade: 3
+    standards: { ccss: [3.OA.D.8] }
+    prerequisites: [ALG.07, MUL.18]
+    gateway: false
+    representations: [balance, bar-model, symbols]
+
   # K02 slice 4c-2 (#17): input–output machines on the pattern-extend table (alg.function).
   - id: ALG.09
     name: "Input–output machines: find the rule"

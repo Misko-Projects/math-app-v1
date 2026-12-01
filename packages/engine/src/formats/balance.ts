@@ -3,6 +3,8 @@
 // - `judge`: is the equation true (is it level)? Answers `choice` `true` | `false`.
 // - `fill-blank`: blanks in the terms (left side first, then right, in reading order) answer
 //   `number` (one blank) or `numbers`. `place {side, term: {n}}` on a pan with a blank fills it.
+//   A letter (ALG.08, #17 slice 6f) is a blank named by the letter: the child gives its value, and
+//   the pan shows the letter until a number fills it.
 // - `make-equal`: the child adds unit blocks (or more of the pan's objects, one unit each) with
 //   `place {side, term, count?}` until the pans level; answers state `{ left, right }`, the units
 //   added to each pan, checked by `balance.equal` `{ left, right }` (what each pan already weighs).
@@ -61,7 +63,9 @@ export function balanceChoices(c: Config): string[] {
 
 /** Blank ids in reading order: the left side's, then the right side's. */
 export function balanceBlanks(c: Pick<Config, 'left' | 'right'>): string[] {
-  return [...c.left.terms, ...c.right.terms].flatMap((t) => ('blank' in t ? [t.blank] : []));
+  return [...c.left.terms, ...c.right.terms].flatMap((t) =>
+    'blank' in t ? [t.blank] : 'letter' in t ? [t.letter] : [],
+  );
 }
 
 const isOp = (t: BalanceTerm): t is { op: '+' | '-' | '×' } => 'op' in t;
@@ -180,6 +184,7 @@ export function sideValue(
     let v: number | undefined;
     if ('n' in t) v = t.n;
     else if ('blank' in t) v = blanks[t.blank] ?? undefined;
+    else if ('letter' in t) v = blanks[t.letter] ?? undefined;
     else if ('object' in t) {
       const w = weights[t.object];
       v = w === undefined ? undefined : w * t.count;
@@ -234,7 +239,9 @@ const configSchema = balanceConfigSchema.superRefine((c, ctx) => {
   if (c.mode === 'fill-blank' && blanks.length === 0) {
     ctx.addIssue({ code: 'custom', path: ['left'], message: 'fill-blank needs a blank' });
   }
-  if (c.mode !== 'fill-blank' && blanks.length > 0) {
+  // A letter is the blank only in fill-blank (ALG.08); elsewhere it is a told letter.
+  const boxes = [...c.left.terms, ...c.right.terms].filter((t) => 'blank' in t);
+  if (c.mode !== 'fill-blank' && boxes.length > 0) {
     ctx.addIssue({ code: 'custom', path: ['left'], message: `${c.mode} has no blanks` });
   }
   if (c.mode === 'which-heavier' && (c.left.terms.length === 0 || c.right.terms.length === 0)) {
@@ -384,7 +391,9 @@ export const balance: FormatModel<'balance', BalanceState> = {
           // A number placed on a pan fills that pan's blank.
           if (!('n' in term)) return s;
           const blanks = balanceBlanks(s.config);
-          const own = s.config[side].terms.flatMap((t) => ('blank' in t ? [t.blank] : []));
+          const own = s.config[side].terms.flatMap((t) =>
+            'blank' in t ? [t.blank] : 'letter' in t ? [t.letter] : [],
+          );
           const i = own.length > 0 ? blanks.indexOf(own[0] as string) : -1;
           if (i < 0) return s;
           return { ...s, entries: s.entries.map((e, j) => (j === i ? term.n : e)) };

@@ -29,6 +29,7 @@ export const STIMULUS_KINDS = {
   chart: 'drawn',
   expression: 'drawn',
   scene: 'drawn',
+  'area-model': 'drawn',
 } as const satisfies Record<StimulusSpec['kind'], 'drawn' | 'placeholder'>;
 
 export type StimulusKind = StimulusSpec['kind'];

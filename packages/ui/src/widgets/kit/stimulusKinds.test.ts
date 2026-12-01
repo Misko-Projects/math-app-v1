@@ -27,6 +27,7 @@ const SAMPLES: { [K in StimulusKind]: Extract<StimulusSpec, { kind: K }> } = {
   'base-ten': { kind: 'base-ten', hundreds: 1, tens: 2, ones: 3 },
   'number-line': { kind: 'number-line', min: 0, max: 10, ticksEvery: 1, labelsEvery: 5 },
   'bar-model': { kind: 'bar-model', parts: [5, '?'], whole: 12 },
+  'area-model': { kind: 'area-model', w: 6, h: 4, unknown: 'h', unit: 'ft' },
   'grid-parts': {
     kind: 'grid-parts',
     cols: 4,

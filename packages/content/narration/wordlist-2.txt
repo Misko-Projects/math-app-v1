@@ -1010,3 +1010,8 @@ stands
 tank
 tanks
 thermometer
+k
+n
+t
+y
+rectangular

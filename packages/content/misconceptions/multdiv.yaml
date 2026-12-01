@@ -143,8 +143,8 @@ misconceptions:
   - id: MC.multiply-instead-of-divide
     name: Multiplies the two numbers it sees where the sentence or story divides or a factor is missing
     detect: { kind: answer, rule: multiplyInsteadOfDivide }
-    appliesTo: { generators: [mul.facts] }
-    skills: [MUL.08, MUL.17, MUL.18, MUL.21, MUL.10]
+    appliesTo: { generators: [mul.facts, story.muldiv] }
+    skills: [MUL.08, MUL.17, MUL.18, MUL.21, MUL.10, MUL.23]
     remediation: [MUL.08]
     feedback: fb.mc.multiply-instead-of-divide
     priority: 50
@@ -158,12 +158,16 @@ misconceptions:
       - params: { a: 4, b: 6, op: "÷", unknown: result }
         response: { kind: number, value: 7 }
         match: false
+      - generator: story.muldiv
+        params: { situation: area/side, unit: ft, a: 4, b: 6 }
+        response: { kind: number, value: 96 }
+        match: true
 
   - id: MC.told-number-back
     name: Gives back a number the sentence already tells (the divisor, the dividend, or the product for a missing factor)
     detect: { kind: answer, rule: toldNumberBack }
-    appliesTo: { generators: [mul.facts] }
-    skills: [MUL.08, MUL.17, MUL.18, MUL.21, MUL.10]
+    appliesTo: { generators: [mul.facts, story.muldiv] }
+    skills: [MUL.08, MUL.17, MUL.18, MUL.21, MUL.10, MUL.23]
     remediation: [MUL.08]
     feedback: fb.mc.told-number-back
     priority: 45

@@ -631,6 +631,8 @@ const STIMULI: StimulusSpec[] = [
     jumps: [{ from: 8, to: 10 }],
   },
   { kind: 'bar-model', parts: [5, '?'], whole: 12, compare: { bigger: 12, smaller: '?' } },
+  { kind: 'bar-model', parts: [6, '?'], whole: 15, letter: 'n' },
+  { kind: 'area-model', w: 9, h: 2, unknown: 'h', unit: 'ft' },
   { kind: 'number-bond', whole: '?', parts: [3, 4] },
   { kind: 'groups', groups: 3, perGroup: 4, sprite: 'bun' },
   { kind: 'array', rows: 3, cols: 7, sprite: 'seedling', split: { atCol: 5 } },

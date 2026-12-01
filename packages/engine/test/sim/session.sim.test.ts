@@ -75,6 +75,13 @@ const STALL_ATTEMPTS = 60;
 const SENSITIVITY_CHILDREN = 6;
 /** Children per grade-readiness run (K02 slices): enough that a slice's mastery share is stable. */
 const READY_CHILDREN = 12;
+/**
+ * Sessions of the grade 3 readiness run (#17 slice 6f). Grade 3 has more skills than 60 sessions
+ * reach: on main before slice 6f, MEA.14 was first met at session 152 by any of the 12 children,
+ * and every grade 3 skill by some child within 200. The 04 §8 thresholds (accuracy band, placement,
+ * review) stay on the 60-session K and G2 runs; this run checks reach and mastery only.
+ */
+const G3_READY_SESSIONS = 200;
 
 function childContext(profile: LearnerProfile, seed: number): ChildContext {
   const hex = (0xc0_0000_0000 + (profile.grade === 'K' ? 0 : 0x1_0000_0000) + seed)
@@ -200,18 +207,8 @@ const SLICE_6C = ['DAT.06', 'DAT.07', 'MEA.17', 'MEA.18', 'MEA.19'] as const;
 const SLICE_6D = ['MEA.21', 'DAT.08'] as const;
 /** Slice 6e (#17): quadrilaterals and shape families, grade 3. */
 const SLICE_6E = ['GEO.13', 'GEO.14'] as const;
-/**
- * Skills the per-skill reach check knows no simulated child reaches in 60 sessions (their slice's
- * pooled mastery share is still checked). Each is a gap to close, not a pass: the check fails as
- * soon as a listed skill is reached again, so the list cannot go stale. Add nothing without a
- * measured reason.
- */
-const REACH_KNOWN_GAPS: Record<string, string> = {
-  // End of the grade 3 measurement chain: met by 5 of 12 G3 children when slice 6a merged, 2 of
-  // 12 on main before slice 6e, 0 of 12 with GEO.13 and GEO.14 (#17 slice 6e). Follow-up: sim
-  // length or planner pacing before the last grade 3 slice raises coverageGrades.
-  'MEA.14': '60 sessions no longer cover the grade 3 skills (2 of 12 on main, 0 of 12 with 6e)',
-};
+/** Slice 6f (#17): two-step stories with × or ÷, a letter for the unknown, measurement stories. */
+const SLICE_6F = ['MDA.20', 'ALG.08', 'MUL.23'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -240,6 +237,7 @@ function simulateChild(
   seed: number,
   checkFold: boolean,
   workshops: readonly WorkshopCapability[] = SIM_WORKSHOPS,
+  sessionCount = SESSIONS,
 ): ChildRun {
   const child = childContext(profile, seed);
   const model = createEloFireModel(graph, { childId: child.childId, isK: child.isK });
@@ -252,7 +250,7 @@ function simulateChild(
   const flags: Flags[] = [];
   let simEnd = ts;
   let foldChecks = 0;
-  for (let k = 0; k < SESSIONS; k++) {
+  for (let k = 0; k < sessionCount; k++) {
     const onTrack = new Set<SkillId>();
     const mastered = new Set<SkillId>();
     for (const s of graph.nodes) {
@@ -276,7 +274,7 @@ function simulateChild(
       reachedExpected:
         reached.length > 0 ? reached.reduce((a, t) => a + t.p, 0) / reached.length : null,
     });
-    if (checkFold && (k === 0 || k === 29 || k === SESSIONS - 1)) {
+    if (checkFold && (k === 0 || k === 29 || k === sessionCount - 1)) {
       const full = foldLearnerState(sim.events, graph, { childId: child.childId, isK: child.isK });
       expect(sim.state).toEqual(full);
       foldChecks += 1;
@@ -466,11 +464,12 @@ function simulateProfile(
   children: number,
   workshops: readonly WorkshopCapability[] = SIM_WORKSHOPS,
   name = profile.name,
+  sessionCount = SESSIONS,
 ): ProfileReport {
   const t0 = performance.now();
   const runs: ChildRun[] = [];
   for (let seed = 1; seed <= children; seed++) {
-    runs.push(simulateChild(graph, profile, seed, seed <= FOLD_CHECKED, workshops));
+    runs.push(simulateChild(graph, profile, seed, seed <= FOLD_CHECKED, workshops, sessionCount));
   }
   const ms = performance.now() - t0;
   const rows = runs.flatMap((r) => r.sessions).filter((s) => s.acc !== null);
@@ -692,7 +691,14 @@ describe('session simulation (04 §8)', () => {
       ...PROFILES.G2,
       known: { ...PROFILES.G2.known, wellBelow: 1, below: 1, at: 1 },
     });
-    const r = simulateProfile({ ...graph, contentVersion: 'sim' }, ready, READY_CHILDREN);
+    const r = simulateProfile(
+      { ...graph, contentVersion: 'sim' },
+      ready,
+      READY_CHILDREN,
+      SIM_WORKSHOPS,
+      ready.name,
+      grade === '3' ? G3_READY_SESSIONS : SESSIONS,
+    );
     const count = (s: string, field: 'masteredAt' | 'practicedAt' | 'fluentAt') =>
       r.runs.filter((x) => (x.sim.state.skills[s]?.[field] ?? null) !== null).length;
     const attempted = (s: string) =>
@@ -703,12 +709,7 @@ describe('session simulation (04 §8)', () => {
           .map((s) => `${s} ${attempted(s)}/${count(s, 'practicedAt')}/${count(s, 'masteredAt')}`)
           .join(', ')}`,
       );
-      for (const s of skills) {
-        if (s in REACH_KNOWN_GAPS) {
-          // A listed gap must still be one: once a child reaches it again, take it off the list.
-          expect(attempted(s), `${s} is reached again: remove it from REACH_KNOWN_GAPS`).toBe(0);
-        } else expect(attempted(s), `${s} reached`).toBeGreaterThanOrEqual(1);
-      }
+      for (const s of skills) expect(attempted(s), `${s} reached`).toBeGreaterThanOrEqual(1);
       const met = skills.reduce((a, s) => a + attempted(s), 0);
       const done = skills.reduce((a, s) => a + count(s, mastery ? 'masteredAt' : 'practicedAt'), 0);
       expect(
@@ -761,6 +762,7 @@ describe('session simulation (04 §8)', () => {
       slice('slice 6c', SLICE_6C);
       slice('slice 6d', SLICE_6D);
       slice('slice 6e', SLICE_6E);
+      slice('slice 6f', SLICE_6F);
     },
     SIM_TIMEOUT,
   );

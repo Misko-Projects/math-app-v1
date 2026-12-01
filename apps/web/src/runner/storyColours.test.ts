@@ -45,6 +45,9 @@ describe('the colours a story names and the colours its scene is drawn in', () =
       'MDA.06.t3',
       'MDA.19.t1',
       'MDA.19.t3',
+      // #17 slice 6f: stories with × or ÷ (bar model, then words; no colour words).
+      'MDA.20.t1',
+      'MDA.20.t3',
       'MEA.04.t1',
       'MEA.04.t3',
       // #17 slice 6c: mass and volume stories (bar model, then words; no colour words).
@@ -53,6 +56,7 @@ describe('the colours a story names and the colours its scene is drawn in', () =
       'MON.03.t1',
       'MON.03.t2',
       'MON.03.t4',
+      'MUL.23.t3', // #17 slice 6f: measurement and area stories in words
     ]);
     const colouredLines = new Set<string>();
     let colouredScenes = 0;

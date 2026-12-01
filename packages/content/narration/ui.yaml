@@ -285,6 +285,25 @@ ui.widget.bar.row:
 ui.widget.bar.from-first:
   text: "the blank part"
   level: "2"
+# K02 slice 6f (#17): the area model (MUL.23), a rectangle with its sides and area.
+ui.widget.am.unit.ft:
+  text: "ft"
+  level: "3"
+ui.widget.am.unit.m:
+  text: "m"
+  level: "3"
+ui.widget.am.sq.ft:
+  text: "square feet"
+  level: "3"
+ui.widget.am.sq.m:
+  text: "square meters"
+  level: "3"
+ui.widget.am.label.ft:
+  text: "A rectangle {w} feet across and {h} feet down, with an area of {area} square feet."
+  level: "3"
+ui.widget.am.label.m:
+  text: "A rectangle {w} meters across and {h} meters down, with an area of {area} square meters."
+  level: "3"
 # A picture graph's key (ChartView), when one picture stands for more than one.
 ui.widget.chart.key:
   text: "Each picture is {n}"

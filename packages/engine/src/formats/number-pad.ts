@@ -58,7 +58,13 @@ const configSchema = numberPadConfigSchema.superRefine((c, ctx) => {
       });
     }
   }
-  if (c.expression && exprBlanks.join('|') !== ids.join('|')) {
+  // A sentence with a letter for the unknown (ALG.08, #17 slice 6f) holds no box: its one answer
+  // box stands under it.
+  const letterOnly =
+    exprBlanks.length === 0 &&
+    ids.length === 1 &&
+    (c.expression?.tokens ?? []).some((t) => t.t === 'var');
+  if (c.expression && !letterOnly && exprBlanks.join('|') !== ids.join('|')) {
     ctx.addIssue({
       code: 'custom',
       path: ['expression'],

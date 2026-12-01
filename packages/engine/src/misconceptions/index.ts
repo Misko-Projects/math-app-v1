@@ -42,6 +42,7 @@ import {
 import { fractionCompareTops, fractionPartToPart, fractionSwapped } from './rules/fractionNames';
 import { fractionUnequalParts } from './rules/fractionUnequalParts';
 import { gaugeCountTicks, gaugeNearestLabel } from './rules/gaugeReading';
+import { groupsAdded } from './rules/groupsAdded';
 import { hourHandNext } from './rules/hourHandNext';
 import { hourMinuteSwap } from './rules/hourMinuteSwap';
 import {
@@ -59,6 +60,7 @@ import {
   shareCountedWhole,
 } from './rules/k02SharesMachines';
 import { keywordMoreMeansAdd } from './rules/keywordMoreMeansAdd';
+import { letterPosition } from './rules/letterPosition';
 import { linePlotPositionAsCount, linePlotWrongStack } from './rules/linePlot';
 import { minuteHandAsMinutes } from './rules/minuteHandNumber';
 import {
@@ -157,6 +159,8 @@ const RULES: Record<string, MisconceptionRule> = {
   startUnknownReversed: startUnknownReversed,
   keywordMoreMeansAdd: keywordMoreMeansAdd,
   firstStepOnly: firstStepOnly, // K02 (#17) slice 4d: two-step stories
+  groupsAdded: groupsAdded, // K02 (#17) slice 6f: two-step stories with × or ÷
+  letterPosition: letterPosition, // K02 (#17) slice 6f: a letter for the unknown
   dollarAsOne: dollarAsOne, // K02 (#17) slice 4d: money stories
   symbolReversed: symbolReversed,
   // K02 (#17): place value to 1000

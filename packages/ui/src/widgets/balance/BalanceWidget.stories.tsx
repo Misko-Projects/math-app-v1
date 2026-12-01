@@ -319,6 +319,50 @@ export const FillBlankNumbers: Story = {
   },
 };
 
+/** ALG.08.t1 (#17 slice 6f): 47 − n = 18. The letter stands plain until a number fills it. */
+const fillLetter: Config = {
+  format: 'balance',
+  left: { terms: [{ n: 47 }, { op: '-' }, { letter: 'n' }] },
+  right: { terms: [{ n: 18 }] },
+  mode: 'fill-blank',
+  showTilt: false,
+};
+
+/** The letter at numeral size, its pan named with it; typing puts the number in its place. */
+export const FillBlankLetter: Story = {
+  args: { config: fillLetter },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'balance fill-blank letter 906x373'));
+    await expectTilesReadable(root);
+    const tile = q(root, '[data-cue="box"]');
+    await expect(tile).toHaveTextContent('n');
+    await expect(tile.className).toContain('ni-bal__tile--letter');
+    const pan = q(root, '[data-cue="pan-left"] .ni-bal__contents');
+    await expect(pan.getAttribute('aria-label') ?? '').toMatch(/47, .*, n$/);
+    await enterNumber(root, 29);
+    await expect(tile).toHaveTextContent('29');
+    await expect(tile.className).toContain('ni-bal__tile--box');
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 29 });
+  },
+};
+
+/** The same by keyboard only: digits typed on the keyboard, Enter checks. */
+export const FillBlankLetterKeyboard: Story = {
+  args: { config: fillLetter },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const first = all(root, '.ni-entry button, .ni-stepper button')[0];
+    first?.focus();
+    await userEvent.keyboard('29');
+    await expect(q(root, '[data-cue="box"]')).toHaveTextContent('29');
+    stepButton(root, 'check').focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 29 });
+  },
+};
+
 /** On the tablet. */
 export const FillBlankTablet: Story = {
   render: inArea('tablet'),
