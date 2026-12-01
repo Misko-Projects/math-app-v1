@@ -939,7 +939,7 @@ templates:
       maxN: 99
     difficulty: { base: -2.65 }
     narration:
-      { prompt: p.story.listen, hints: [h.story.two-steps, h.story.bar-equal, h.story.check] }
+      { prompt: p.story.listen, hints: [h.story.two-steps, h.story.bar-groups, h.story.check] }
 
   - id: MDA.20.t2
     skillId: MDA.20

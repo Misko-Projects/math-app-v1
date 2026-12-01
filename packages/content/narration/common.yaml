@@ -112,7 +112,7 @@ p.story.q.each-bag:
   level: "3"
 # K02 slice 6f (#17): measurement and area stories with × and ÷ (story.muldiv, MUL.23).
 p.story.area.ft.has:
-  text: "A garden has an area of {r} square feet."
+  text: "A rectangle garden has an area of {r} square feet."
   level: "3"
 p.story.area.ft.side:
   text: "One side of the garden is {a} feet long."
@@ -121,7 +121,7 @@ p.story.area.ft.q:
   text: "How many feet long is the other side?"
   level: "3"
 p.story.area.m.has:
-  text: "A floor has an area of {r} square meters."
+  text: "A rectangle floor has an area of {r} square meters."
   level: "3"
 p.story.area.m.side:
   text: "One side of the floor is {a} meters long."
@@ -1069,6 +1069,9 @@ h.story.two-steps:
 h.story.bar-equal:
   text: "Every part of the bar is the same size."
   level: "2"
+h.story.bar-groups:
+  text: "The top bar shows the equal groups. Every part of it is the same size."
+  level: "3"
 h.story.groups-total:
   text: "Equal groups: times the number of groups by the number in each group."
   level: "2"

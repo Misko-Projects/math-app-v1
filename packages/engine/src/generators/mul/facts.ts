@@ -744,7 +744,13 @@ export const mulFacts: GeneratorDef = {
                 }),
             blanks: plan.tokens.flatMap((tk) =>
               tk.t === 'blank'
-                ? [{ id: tk.id, maxDigits: digits(values[blankIndex(plan.tokens, tk.id)] ?? 0) }]
+                ? [
+                    {
+                      id: tk.id,
+                      // ALG.08's letter box takes any number to 999 (never the answer's length).
+                      maxDigits: letter ? 3 : digits(values[blankIndex(plan.tokens, tk.id)] ?? 0),
+                    },
+                  ]
                 : [],
             ),
             unit: null,

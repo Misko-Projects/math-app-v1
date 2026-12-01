@@ -148,7 +148,8 @@ const say = (key: string, vars: Record<string, string | number>, action?: Lesson
     ? { actor: 'demo', say: key, vars, action }
     : { actor: 'demo', say: key, vars }) as LessonStep;
 
-const digits = (n: number) => String(n).length;
+/** The answer box's digits, the same for every draw (never the answer's length). */
+export const MULDIV_BOX_DIGITS = 3;
 
 export const storyMuldiv: GeneratorDef = {
   id: 'story.muldiv',
@@ -185,7 +186,9 @@ export const storyMuldiv: GeneratorDef = {
     const s = mulDivStory(params);
     const vars = pickVars(t, { who: '@resident', a: s.a, r: s.product, b: s.b });
     const math = { product: s.product / 10, 'factor.over5': Math.max(s.a, s.b) > 5 ? 1 : 0 };
-    const blanks = [{ id: 'x', maxDigits: digits(s.result) }];
+    // Room for any whole number to 999, never the answer's own length: a copied told number (60
+    // for a side of 6) is typed whole and marked wrong, not cut to the answer (review R1).
+    const blanks = [{ id: 'x', maxDigits: MULDIV_BOX_DIGITS }];
     if (t.format === 'number-pad') {
       const picture = mulDivPicture(s, t.representation ?? 'symbols');
       return finish(storyMuldiv, ctx, {

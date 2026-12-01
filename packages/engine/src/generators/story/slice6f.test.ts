@@ -76,6 +76,28 @@ describe('story.muldiv (MUL.23)', () => {
     }
   });
 
+  it('the answer box takes any number to 999 whatever the answer (review R1)', () => {
+    for (const rep of ['area-model', 'bar-model']) {
+      const t = tpl('story.muldiv', 'number-pad', 'pictorial', rep);
+      const situation = rep === 'area-model' ? 'area/side' : 'measure/size';
+      const unit = rep === 'area-model' ? 'ft' : 'cm';
+      const item = generateItemFromParams(t, { situation, unit, a: 6 - 1, b: 6 });
+      if (item.widget.format !== 'number-pad') throw new Error('number-pad');
+      expect(item.widget.blanks[0]?.maxDigits).toBe(3);
+    }
+    const story = generateItemFromParams(
+      tpl('story.muldiv', 'story-problem', 'abstract', 'story'),
+      {
+        situation: 'area/side',
+        unit: 'ft',
+        a: 10,
+        b: 6,
+      },
+    );
+    if (story.widget.format !== 'story-problem') throw new Error('story-problem');
+    expect(story.widget.blanks[0]?.maxDigits).toBe(3);
+  });
+
   it('multiplying the two told numbers is MC.multiply-instead-of-divide on a dividing story', () => {
     const t = tpl('story.muldiv', 'number-pad', 'pictorial', 'area-model');
     const item = generateItemFromParams(t, { situation: 'area/side', unit: 'ft', a: 4, b: 6 });
@@ -121,6 +143,8 @@ describe('a letter for the unknown (ALG.08)', () => {
       expect(toks.filter((k) => k.t === 'blank')).toEqual([]);
       expect(toks).toContainEqual({ t: 'var', name: 'k' });
       expect(item.widget.blanks).toHaveLength(1);
+      // 14 for n is typed whole (MC.letter-position), whatever the answer's length (review R1).
+      expect(item.widget.blanks[0]?.maxDigits).toBe(3);
     }
     expect(mulFacts.accepts?.({ a: 7, b: 4, op: '÷', letter: 'k' }, t)).toBe(false);
   });
