@@ -1174,6 +1174,7 @@ describe('registry', () => {
     expect(registry.ids()).toEqual([
       'addsub.facts',
       'addsub.three',
+      'alg.balance',
       'alg.function',
       'bond.parts',
       'compare.numbers',

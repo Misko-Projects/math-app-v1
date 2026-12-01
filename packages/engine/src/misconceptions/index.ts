@@ -85,6 +85,7 @@ import {
   turnedSquareDiamond,
 } from './rules/quads';
 import { recountFromOne } from './rules/recountFromOne';
+import { riddleClueNumber, riddleCountedThings, riddleLooseForgotten } from './rules/riddle';
 import { roundDownAlways, roundWrongPlace } from './rules/rounding';
 import {
   rulerCountTicks,
@@ -199,6 +200,10 @@ const RULES: Record<string, MisconceptionRule> = {
   // K02 (#17) slice 6g: grade 3 puzzles
   turnedGarden: turnedGarden,
   regroupForgotten: regroupForgotten,
+  // K02 (#17) slice 6h: balance riddles
+  riddleCountedThings: riddleCountedThings,
+  riddleClueNumber: riddleClueNumber,
+  riddleLooseForgotten: riddleLooseForgotten,
   // K02 (#17) slice 4c-2: equal shares that look different, input–output machines
   equalSharesLookAlike: equalSharesLookAlike,
   shareCountedWhole: shareCountedWhole,

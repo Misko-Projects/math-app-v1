@@ -4,6 +4,7 @@
 import type { GeneratorId } from '@number-island/shared';
 import { addsubFacts } from './addsub/facts';
 import { addsubThree } from './addsub/three';
+import { algBalance } from './alg/balance';
 import { algFunction } from './alg/function';
 import { bondParts } from './bond/parts';
 import { compareNumbers } from './compare/numbers';
@@ -93,6 +94,7 @@ const GENERATORS: GeneratorDef[] = [
   patternRepeat, // K01 patterns (ALG.01, ALG.04)
   patternGrow, // K01 patterns (ALG.02)
   algFunction, // K02 (#17) slice 4c-2: input–output machines (ALG.09)
+  algBalance, // K02 (#17) slice 6h: balance riddles with two kinds of things (PUZ.05)
   fracShares, // K02 (#17) slice 4c-2: equal shares that look different (FRA.16)
   puzzleGrid, // K01 puzzles (PUZ.01, PUZ.02, CPS.06)
   // K01 (#11): place value and two-digit addition and subtraction

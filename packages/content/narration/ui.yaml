@@ -1870,18 +1870,6 @@ ui.widget.bal.clue.right:
 ui.widget.bal.clue.level:
   text: "It is level."
   level: "3"
-ui.widget.bal.thing.crab:
-  text: "crab"
-  level: "3"
-ui.widget.bal.things.crab:
-  text: "crabs"
-  level: "3"
-ui.widget.bal.thing.shell:
-  text: "shell"
-  level: "3"
-ui.widget.bal.things.shell:
-  text: "shells"
-  level: "3"
 ui.widget.bal.how-many.shell:
   text: "how many shells"
   level: "3"

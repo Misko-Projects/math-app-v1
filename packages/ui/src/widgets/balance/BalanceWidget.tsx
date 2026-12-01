@@ -142,8 +142,8 @@ const OP_SIGN: Record<'+' | '-' | '×', string> = { '+': '+', '-': '−', '×': 
 
 /** A riddle's things in words (PUZ.05): "1 crab", "3 shells", and a box "how many shells". */
 const THINGS: Readonly<Record<string, { one: NarrationKey; many: NarrationKey }>> = {
-  crab: { one: 'ui.widget.bal.thing.crab', many: 'ui.widget.bal.things.crab' },
-  shell: { one: 'ui.widget.bal.thing.shell', many: 'ui.widget.bal.things.shell' },
+  crab: { one: 'noun.crab.one', many: 'noun.crab.many' },
+  shell: { one: 'noun.shell.one', many: 'noun.shell.many' },
 };
 const HOW_MANY: Readonly<Record<string, NarrationKey>> = {
   shell: 'ui.widget.bal.how-many.shell',
