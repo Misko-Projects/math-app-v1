@@ -598,16 +598,22 @@ export function ArrayBuildWidget({
       : [arrow('up', 1, 0), arrow('left', 0, 1), arrow('down', 1, 1), arrow('right', 2, 1)];
   const found = mode === 'new-way' ? (config.found ?? []) : null;
   const head = found ? (
-    <p className="ni-abw__found">
-      <span className="ni-visually-hidden">
-        {[t('ui.widget.ab.found'), ...found.map(([r, c]) => countLabel(r, c))].join('. ')}
+    <div className="ni-abw__found">
+      {/* What the task gives, labelled as such: never a readout of the child's own array. */}
+      <span className="ni-abw__found-label" aria-hidden="true">
+        {t('ui.widget.ab.found')}
       </span>
-      {found.map(([r, c]) => (
-        <span key={`${r}x${c}`} className="ni-abw__way" aria-hidden="true">
-          {r} × {c}
+      <p className="ni-abw__ways">
+        <span className="ni-visually-hidden">
+          {[t('ui.widget.ab.found'), ...found.map(([r, c]) => countLabel(r, c))].join('. ')}
         </span>
-      ))}
-    </p>
+        {found.map(([r, c]) => (
+          <span key={`${r}x${c}`} className="ni-abw__way" aria-hidden="true">
+            {r} × {c}
+          </span>
+        ))}
+      </p>
+    </div>
   ) : undefined;
 
   const actions = (

@@ -2002,7 +2002,7 @@ ui.widget.ab.count.line:
   text: "The line is after {n}"
   level: "2"
 ui.widget.ab.found:
-  text: "You made these before"
+  text: "Found already"
   level: "2"
 ui.widget.ab.note.rows:
   text: "That is the most rows."

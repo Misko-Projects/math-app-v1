@@ -4208,6 +4208,13 @@ describe.each(FIT_VIEWPORTS)('grade 3 puzzles fit at %s, by pointer (#17 slice 6
       await fillBox(ways.length - 1, 1, a0);
       await click(checkButton(), 'Check');
       await note('turned-marked');
+      // The retry as the pier plays it (evidence E1): the same item again under its hint line,
+      // the widget keeping the child's gardens; only the repeat is to change.
+      show(item, 'g1-up', { line: longestLine(item) }, undefined, true);
+      await note('retry');
+      const kept = document.querySelectorAll('.ni-pz__cell[data-kind="filled"]').length;
+      if (kept !== 2 * ways.length)
+        throw new Error(`the retry kept ${kept} of ${2 * ways.length} boxes`);
       const [a, b] = ways[ways.length - 1] as [number, number];
       await fillBox(ways.length - 1, 0, a);
       await fillBox(ways.length - 1, 1, b);
