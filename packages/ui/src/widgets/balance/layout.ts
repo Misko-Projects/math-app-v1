@@ -9,6 +9,10 @@
 //
 // Everything is in CSS px. `planScale` keeps the largest picture that fits the box it is given
 // (`fits: false` at the smallest otherwise); `planBalance` is the whole widget's plan for a room.
+//
+// A riddle (PUZ.05, a `clue` set) stacks two balances in the picture's box: the clue, level and
+// still (no room to tip), over the question. Only a riddle spaces its drawings RIDDLE_GAP_PX
+// apart (things, signs and tiles); every other balance keeps its spacing.
 
 import {
   BALANCE_PAN_MAX,
@@ -19,7 +23,7 @@ import {
 import type { WidgetConfigOf } from '@number-island/shared';
 import { type AgeMode, TARGET_GAP_PX, TARGET_PX } from '../../tokens/tokens';
 import type { Size } from '../kit/arrange';
-import { fivesGrid, MIN_ITEM_PX } from '../kit/fives';
+import { fivesGrid, ITEM_DRAW_SCALE, MIN_ITEM_PX } from '../kit/fives';
 import { type AskPlan, planAsk } from '../kit/twoStep';
 
 export { fivesCell, MIN_ITEM_PX } from '../kit/fives';
@@ -64,6 +68,19 @@ const PAN_MIN_W = 96;
 /** The sizes tried, from the largest (1) to the smallest (0). */
 const ZOOM_STEPS = 24;
 
+/** A riddle: the least room between two drawings (things, signs, tiles) on a pan. */
+export const RIDDLE_GAP_PX = 12;
+/**
+ * A riddle's gap between two cells of size `s`: a kit sprite is drawn ITEM_DRAW_SCALE times its
+ * cell and takes at most 0.85 of that, so it reaches past its cell by up to 0.05 s a side.
+ */
+export const riddleGap = (s: number) =>
+  RIDDLE_GAP_PX + Math.ceil(s * Math.max(0, ITEM_DRAW_SCALE * 0.85 - 1));
+/** Between the clue balance and the question under it. */
+export const RIDDLE_STACK_GAP = 16;
+/** The clue's tag ("Clue"), on its stand under the left pan. */
+export const CLUE_TAG_H = 32;
+
 export interface ScaleInput {
   /** The box the picture may use. */
   w: number;
@@ -75,6 +92,10 @@ export interface ScaleInput {
   buttons: boolean;
   /** The largest sprite cell (a few big things, or many small ones). */
   maxItem: number;
+  /** A riddle's balance: its drawings RIDDLE_GAP_PX apart. */
+  riddle?: boolean;
+  /** The clue: drawn level and never tipped, so no room above or below for a tilt. */
+  still?: boolean;
 }
 
 export interface ScaleLayout {
@@ -100,6 +121,9 @@ export interface ScaleLayout {
   /** The whole picture. */
   width: number;
   height: number;
+  /** A riddle's balance only: the gap between two things, and between a pan's parts. */
+  itemGap?: number;
+  partGap?: number;
 }
 
 export type Side = 'left' | 'right';
@@ -113,13 +137,16 @@ interface Draw {
   cols: number;
   flow: 'row' | 'column';
   zone: ZoneAt;
+  /** A riddle: the gap between two things, and between two parts (else the kit's and PART_GAP). */
+  itemGap?: number;
+  partGap?: number;
 }
 
 /** A part's box as drawn (the widget draws tiles and signs with these). */
 export const partSize = (p: PanPart, d: Draw): Size => {
   switch (p.kind) {
     case 'objects': {
-      const g = fivesGrid(p.n, d.cols, d.s);
+      const g = fivesGrid(p.n, d.cols, d.s, d.itemGap);
       return { w: g.w, h: g.h };
     }
     case 'zone': {
@@ -133,10 +160,10 @@ export const partSize = (p: PanPart, d: Draw): Size => {
   }
 };
 
-const along = (sizes: readonly Size[], flow: 'row' | 'column'): Size => {
+const along = (sizes: readonly Size[], flow: 'row' | 'column', gap = PART_GAP): Size => {
   const real = sizes.filter((x) => x.w > 0 && x.h > 0);
   if (real.length === 0) return { w: 0, h: 0 };
-  const gaps = (real.length - 1) * PART_GAP;
+  const gaps = (real.length - 1) * gap;
   return flow === 'row'
     ? { w: real.reduce((a, x) => a + x.w, gaps), h: Math.max(...real.map((x) => x.h)) }
     : { w: Math.max(...real.map((x) => x.w)), h: real.reduce((a, x) => a + x.h, gaps) };
@@ -151,6 +178,7 @@ export function panContentSize(parts: readonly PanPart[], d: Draw): Size {
   const terms = along(
     parts.filter((p) => p.kind !== 'zone').map((p) => partSize(p, d)),
     d.flow,
+    d.partGap,
   );
   const zones = parts.filter((p) => p.kind === 'zone').map((p) => partSize(p, d));
   return along([terms, ...zones], d.zone === 'beside' ? 'row' : 'column');
@@ -162,12 +190,15 @@ export function baseHeight(ageMode: AgeMode, buttons: boolean): number {
 }
 
 function sized(input: ScaleInput, zoom: number, cols: number): ScaleLayout {
+  const s = Math.round(MIN_ITEM_PX + (Math.max(MIN_ITEM_PX, input.maxItem) - MIN_ITEM_PX) * zoom);
+  const spacing = input.riddle ? { itemGap: riddleGap(s), partGap: riddleGap(s) } : {};
   const draw = (flow: 'row' | 'column', zone: ZoneAt): Draw => ({
-    s: Math.round(MIN_ITEM_PX + (Math.max(MIN_ITEM_PX, input.maxItem) - MIN_ITEM_PX) * zoom),
+    s,
     tile: 1 + (TILE_ZOOM_MAX - 1) * zoom,
     cols,
     flow,
     zone,
+    ...spacing,
   });
   const gap = input.buttons ? BUTTONS_PAN_GAP : PAN_GAP;
   // Each pan takes, of the ways that fit its half of the box, the shortest: its terms in one
@@ -181,6 +212,9 @@ function sized(input: ScaleInput, zoom: number, cols: number): ScaleLayout {
   ];
   const wayOf = (parts: readonly PanPart[]): { way: Draw; size: Size } => {
     const sizes = WAYS.map((way) => ({ way, size: panContentSize(parts, way) }));
+    // A riddle's pan reads as a sentence ("2 crabs + 1 shell"): always one row, so a pan too
+    // narrow for it draws the picture smaller instead.
+    if (input.riddle) return sizes[0] as { way: Draw; size: Size };
     const fitting = sizes.filter((x) => x.size.w <= half);
     return fitting.length > 0
       ? fitting.reduce((a, b) => (b.size.h < a.size.h ? b : a))
@@ -200,7 +234,7 @@ function sized(input: ScaleInput, zoom: number, cols: number): ScaleLayout {
   };
   const base = baseHeight(input.ageMode, input.buttons);
   const width = 2 * pan.w + gap;
-  const height = TILT_PX + pan.h + TRAY_H + TILT_PX + base;
+  const height = (input.still ? 0 : 2 * TILT_PX) + pan.h + TRAY_H + base;
   return {
     fits: width <= input.w && height <= input.h,
     zoom,
@@ -214,6 +248,7 @@ function sized(input: ScaleInput, zoom: number, cols: number): ScaleLayout {
     gap,
     width,
     height,
+    ...spacing,
   };
 }
 
@@ -284,7 +319,8 @@ export function panParts(
     if ('object' in x) return { kind: 'objects', n: x.count };
     if ('op' in x) return { kind: 'op' };
     if ('n' in x) return { kind: 'tile', chars: digits(x.n) };
-    if ('blank' in x) return { kind: 'tile', chars: boxChars };
+    // A box that asks how many of a thing (PUZ.05) has room for the thing's picture after it.
+    if ('blank' in x) return { kind: 'tile', chars: x.of === undefined ? boxChars : boxChars + 1 };
     // A letter the child fills (ALG.08) keeps the room of the number that replaces it.
     return { kind: 'tile', chars: config.mode === 'fill-blank' ? boxChars : 1 };
   });
@@ -302,8 +338,80 @@ export interface BalancePlan {
   /** The choice cards in a column beside the balance, or in a row under it. */
   cards: 'row' | 'column';
   scale: ScaleLayout;
+  /** A riddle only: the clue balance, drawn over `scale` (RIDDLE_STACK_GAP between). */
+  clue?: ScaleLayout;
   /** Whether everything fits the room. */
   fits: boolean;
+}
+
+/** A clue's parts: its told terms (objects and signs). */
+export function clueParts(config: Config, side: Side): PanPart[] {
+  return (config.clue?.[side].terms ?? []).map(
+    (x): PanPart =>
+      'object' in x
+        ? { kind: 'objects', n: x.count }
+        : 'op' in x
+          ? { kind: 'op' }
+          : { kind: 'tile', chars: 'n' in x ? digits(x.n) : 1 },
+  );
+}
+
+const drawnCount = (parts: readonly PanPart[]) =>
+  parts.reduce((n, p) => n + (p.kind === 'objects' ? p.n : p.kind === 'zone' ? p.cap : 0), 0);
+
+/** The clue's height steps tried when a riddle shares its box between the two balances. */
+const CLUE_SPLIT_STEP = 4;
+
+/**
+ * A riddle's two balances in one box: the clue (still) over the question, RIDDLE_STACK_GAP
+ * apart. Of the splits where both fit, the one whose smaller sprite cell is largest (then the
+ * larger question). `fits: false` at the smallest otherwise.
+ */
+export function planRiddle(input: {
+  box: Size;
+  left: readonly PanPart[];
+  right: readonly PanPart[];
+  clueLeft: readonly PanPart[];
+  clueRight: readonly PanPart[];
+  ageMode: AgeMode;
+}): { question: ScaleLayout; clue: ScaleLayout; fits: boolean } {
+  const { box, left, right, clueLeft, clueRight, ageMode } = input;
+  const maxOf = (a: readonly PanPart[], b: readonly PanPart[]) =>
+    Math.max(drawnCount(a), drawnCount(b)) <= FEW ? BIG_ITEM_MAX : ITEM_MAX;
+  const clueAt = (h: number) =>
+    planScale({
+      w: box.w,
+      h,
+      left: clueLeft,
+      right: clueRight,
+      ageMode,
+      buttons: false,
+      maxItem: maxOf(clueLeft, clueRight),
+      riddle: true,
+      still: true,
+    });
+  const questionAt = (h: number) =>
+    planScale({
+      w: box.w,
+      h,
+      left,
+      right,
+      ageMode,
+      buttons: false,
+      maxItem: maxOf(left, right),
+      riddle: true,
+    });
+  let best: { question: ScaleLayout; clue: ScaleLayout; score: number } | null = null;
+  for (let h = 0; h <= box.h - RIDDLE_STACK_GAP; h += CLUE_SPLIT_STEP) {
+    const clue = clueAt(h);
+    if (!clue.fits) continue;
+    const question = questionAt(box.h - RIDDLE_STACK_GAP - clue.height);
+    if (!question.fits) break;
+    const score = Math.min(clue.s, question.s) * 1000 + question.s;
+    if (!best || score > best.score) best = { question, clue, score };
+  }
+  if (best) return { question: best.question, clue: best.clue, fits: true };
+  return { question: questionAt(0), clue: clueAt(0), fits: false };
 }
 
 /**
@@ -321,15 +429,20 @@ export function planBalance(input: {
   ageMode: AgeMode;
 }): BalancePlan {
   const { config, left, right, room, button, ageMode } = input;
-  const drawn = (parts: readonly PanPart[]) =>
-    parts.reduce((n, p) => n + (p.kind === 'objects' ? p.n : p.kind === 'zone' ? p.cap : 0), 0);
-  const maxItem = Math.max(drawn(left), drawn(right)) <= FEW ? BIG_ITEM_MAX : ITEM_MAX;
+  const maxItem = Math.max(drawnCount(left), drawnCount(right)) <= FEW ? BIG_ITEM_MAX : ITEM_MAX;
   const making = config.mode === 'make-equal';
   const scaleFor = (size: Size) =>
     planScale({ w: size.w, h: size.h, left, right, ageMode, buttons: making, maxItem });
+  const clueLeft = clueParts(config, 'left');
+  const clueRight = clueParts(config, 'right');
+  const riddleFor = (box: Size) => planRiddle({ box, left, right, clueLeft, clueRight, ageMode });
   /** Above 0 only when the picture fits; larger is a larger picture. */
   const score = (size: Size | null) => {
     if (!size) return 0;
+    if (config.clue) {
+      const r = riddleFor(size);
+      return r.fits ? 1 + Math.min(r.question.zoom, r.clue.zoom) : 0;
+    }
     const l = scaleFor(size);
     return l.fits ? 1 + l.zoom : 0;
   };
@@ -354,6 +467,11 @@ export function planBalance(input: {
   } else {
     // `make-equal` has no answer control: the buttons are under the pans.
     ask = planWith(making ? { w: 0, h: 0 } : undefined);
+  }
+  if (config.clue) {
+    const r = riddleFor(ask.picture ?? { w: 0, h: 0 });
+    const fits = ask.fits && ask.picture !== null && r.fits;
+    return { ask, cards, scale: r.question, clue: r.clue, fits };
   }
   const scale = scaleFor(ask.picture ?? { w: 0, h: 0 });
   return { ask, cards, scale, fits: ask.fits && ask.picture !== null && scale.fits };

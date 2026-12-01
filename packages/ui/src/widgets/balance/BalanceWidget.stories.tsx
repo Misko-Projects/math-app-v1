@@ -9,6 +9,7 @@ import {
   expectCountable,
   expectRing,
   inArea,
+  inkOf,
   namedStory,
   stepButton,
 } from '../../test-support/twoStepStory';
@@ -370,6 +371,156 @@ export const FillBlankTablet: Story = {
   play: async ({ canvasElement }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectAreaFit(canvasElement, fit(root, 'g1-up', 'balance fill-blank tablet'));
+  },
+};
+
+// ---------- a riddle (PUZ.05, #17 slice 6h) ----------
+
+/** PUZ.05.t1 at its densest: 1 crab = 4 shells; 2 crabs + 1 shell = how many shells? (9) */
+const riddle: Config = {
+  format: 'balance',
+  left: { terms: [{ object: 'crab', count: 2 }, { op: '+' }, { object: 'shell', count: 1 }] },
+  right: { terms: [{ blank: 'x', of: 'shell' }] },
+  mode: 'fill-blank',
+  objectWeights: { crab: 4, shell: 1 },
+  showTilt: false,
+  clue: {
+    left: { terms: [{ object: 'crab', count: 1 }] },
+    right: { terms: [{ object: 'shell', count: 4 }] },
+  },
+};
+/** 1 crab = 2 shells; 1 crab + 2 shells (the widest question pan). */
+const riddleWide: Config = {
+  ...riddle,
+  left: { terms: [{ object: 'crab', count: 1 }, { op: '+' }, { object: 'shell', count: 2 }] },
+  objectWeights: { crab: 2, shell: 1 },
+  clue: {
+    left: { terms: [{ object: 'crab', count: 1 }] },
+    right: { terms: [{ object: 'shell', count: 2 }] },
+  },
+};
+
+/** On each balance's pans, neighbouring drawings (things' ink, signs, tiles) are 12 px apart. */
+async function expectRiddleSpacing(root: HTMLElement) {
+  for (const pan of all(root, '.ni-bal__pan')) {
+    const boxes = [
+      ...all(pan, '.ni-bal__item > svg.ni-sprite').map((s) => inkOf(s as unknown as SVGSVGElement)),
+      ...all(pan, '.ni-bal__op, .ni-bal__tile').map((e) => e.getBoundingClientRect()),
+    ].sort((a, b) => a.left - b.left);
+    for (let i = 1; i < boxes.length; i += 1) {
+      const a = boxes[i - 1] as { right: number };
+      const b = boxes[i] as { left: number };
+      await expect(b.left - a.right, 'drawings apart on a riddle pan').toBeGreaterThanOrEqual(11.5);
+    }
+  }
+}
+
+/** The clue over the question: told, level, one image; the box asks "how many shells". */
+export const Riddle: Story = {
+  args: { config: riddle },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'balance riddle 906x373'));
+    const scales = all(root, '.ni-bal__scale');
+    await expect(scales).toHaveLength(2);
+    const [clue, question] = scales as [HTMLElement, HTMLElement];
+    // The clue stands over the question, apart.
+    await expect(
+      question.getBoundingClientRect().top - clue.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(12);
+    await expect(clue).toHaveAttribute('role', 'img');
+    await expect(clue).toHaveAttribute(
+      'aria-label',
+      'Clue: 1 crab on the left, 4 shells on the right. It is level.',
+    );
+    await expect(clue.dataset.beam).toBe('level');
+    await expect(q(clue, '.ni-bal__tag')).toHaveTextContent('Clue');
+    // Nothing in the clue takes focus or answers.
+    await expect(clue.querySelectorAll('button, input, [tabindex]')).toHaveLength(0);
+    await expectCountable(clue);
+    await expectCountable(q(question, '.ni-bal__pan[data-side="left"]'));
+    await expectRiddleSpacing(root);
+    const box = q(root, '.ni-bal__tile--of');
+    await expect(box).toHaveAttribute('data-empty', 'true');
+    await expect(q(box, '.ni-bal__boxof').dataset.sprite).toBe('shell');
+    const right = q(question, '[data-cue="pan-right"] .ni-bal__contents');
+    await expect(right).toHaveAttribute('aria-label', 'Right side: how many shells');
+    const left = q(question, '[data-cue="pan-left"] .ni-bal__contents');
+    await expect(left).toHaveAttribute('aria-label', 'Left side: 2 crabs, Plus, 1 shell');
+    await enterNumber(root, 9);
+    await expect(q(box, '.ni-bal__boxnum')).toHaveTextContent('9');
+    await expect(right).toHaveAttribute('aria-label', 'Right side: 9 shells');
+    // Filling the box does not tip the question's beam (it never shows the comparison).
+    await expect(question.dataset.beam).toBe('held');
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 9 });
+  },
+};
+
+/** By keyboard only: the clue is skipped, digits typed, Enter checks. */
+export const RiddleKeyboard: Story = {
+  args: { config: riddle },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.tab();
+    await expect(document.activeElement?.closest('.ni-bal__scale--clue')).toBeNull();
+    const first = all(root, '.ni-entry button, .ni-stepper button')[0];
+    first?.focus();
+    await userEvent.keyboard('9');
+    await expect(q(root, '.ni-bal__boxnum')).toHaveTextContent('9');
+    stepButton(root, 'check').focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 9 });
+  },
+};
+
+/** The widest question pan, and a wrong count typed: the box takes it at its full width. */
+export const RiddleWideWrong: Story = {
+  args: { config: riddleWide },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'balance riddle wide 906x373'));
+    await expectRiddleSpacing(root);
+    await enterNumber(root, 10);
+    await expect(q(root, '.ni-bal__boxnum')).toHaveTextContent('10');
+    await expectRiddleSpacing(root);
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 10 });
+  },
+};
+
+/** A tap on the clue names the thing under the finger; the box names what it asks. */
+export const RiddleSpeaksOnTap: Story = {
+  tags: ['!visual'],
+  args: { config: riddle },
+  play: async ({ canvasElement, args, parameters }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const audio = audioOf(parameters);
+    await userEvent.click(q(root, '[data-clue="right"] .ni-bal__item'));
+    await expect(said(audio)).toContain('ui.sprite.shell');
+    await userEvent.click(q(root, '.ni-bal__tile--of'));
+    await expect(said(audio)).toContain('ui.widget.bal.how-many.shell');
+    await expect(steps(args)).toEqual(expect.arrayContaining(['tap:clue-right', 'tap:pan-right']));
+  },
+};
+
+/** The riddle in kindergarten mode and on the tablet. */
+export const RiddleKindergarten: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: riddle },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'k', 'balance riddle kindergarten'));
+    await expectRiddleSpacing(root);
+  },
+};
+export const RiddleTablet: Story = {
+  render: inArea('tablet'),
+  args: { config: riddle },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, fit(root, 'g1-up', 'balance riddle tablet'));
+    await expectRiddleSpacing(root);
   },
 };
 

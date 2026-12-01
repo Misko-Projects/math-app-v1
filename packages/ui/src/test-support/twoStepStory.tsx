@@ -93,7 +93,7 @@ export async function expectAreaFit(canvasElement: HTMLElement, fit: AreaFit) {
 }
 
 /** What a sprite draws, on screen: its SVG content's box (not the box it is laid out in). */
-function inkOf(svg: SVGSVGElement) {
+export function inkOf(svg: SVGSVGElement) {
   const bb = svg.getBBox();
   const m = svg.getScreenCTM() as DOMMatrix;
   const p = new DOMPoint(bb.x, bb.y).matrixTransform(m);

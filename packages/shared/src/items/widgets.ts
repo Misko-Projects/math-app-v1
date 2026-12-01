@@ -1143,7 +1143,8 @@ assertType<Equals<z.infer<typeof patternExtendConfigSchema>, PatternExtendConfig
 export interface BalanceSide {
   terms: (
     | { n: number }
-    | { blank: string }
+    /** The box; with `of` it asks "how many of these" and shows their picture (PUZ.05). */
+    | { blank: string; of?: SpriteId }
     | { letter: string }
     | { object: SpriteId; count: number }
     | { op: '+' | '-' | '×' }
@@ -1153,7 +1154,7 @@ export const balanceSideSchema = z.object({
   terms: z.array(
     z.union([
       z.object({ n: z.number() }),
-      z.object({ blank: z.string() }),
+      z.object({ blank: z.string(), of: spriteIdSchema.optional() }),
       z.object({ letter: z.string() }),
       z.object({ object: spriteIdSchema, count }),
       z.object({ op: z.enum(['+', '-', '×']) }),
@@ -1169,6 +1170,15 @@ export interface BalanceConfig extends WidgetBase {
   mode: 'judge' | 'fill-blank' | 'make-equal' | 'which-heavier';
   objectWeights?: Record<SpriteId, number>;
   showTilt: boolean;
+  /**
+   * A riddle's clue (PUZ.05, #17 slice 6h): a second balance, drawn level and still above the
+   * question, telling what one object weighs in others. Never an answer; `fill-blank` only.
+   */
+  clue?: BalanceClue;
+}
+export interface BalanceClue {
+  left: BalanceSide;
+  right: BalanceSide;
 }
 export const balanceConfigSchema = z.object({
   format: z.literal('balance'),
@@ -1178,6 +1188,7 @@ export const balanceConfigSchema = z.object({
   mode: z.enum(['judge', 'fill-blank', 'make-equal', 'which-heavier']),
   objectWeights: z.record(spriteIdSchema, z.number()).optional(),
   showTilt: z.boolean(),
+  clue: z.object({ left: balanceSideSchema, right: balanceSideSchema }).optional(),
 });
 assertType<Equals<z.infer<typeof balanceConfigSchema>, BalanceConfig>>(true);
 

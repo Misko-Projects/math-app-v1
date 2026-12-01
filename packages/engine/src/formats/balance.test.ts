@@ -286,3 +286,62 @@ describe('balance: the answer control and the one source of the answer', () => {
     expect(balanceAnswerIssues(c, { kind: 'number', value: 2 })).not.toEqual([]);
   });
 });
+
+// A riddle (PUZ.05, #17 slice 6h): a clue balance told above the question, and a box that asks
+// how many of one object.
+describe('balance riddle (clue)', () => {
+  type Side = Config['left'];
+  const riddle = (k: number, m: number, n: number): Config => ({
+    format: 'balance',
+    left: { terms: [{ object: 'crab', count: m }, { op: '+' }, { object: 'shell', count: n }] },
+    right: { terms: [{ blank: 'x', of: 'shell' }] },
+    mode: 'fill-blank',
+    objectWeights: { crab: k, shell: 1 },
+    showTilt: false,
+    clue: {
+      left: { terms: [{ object: 'crab', count: 1 }] },
+      right: { terms: [{ object: 'shell', count: k }] },
+    },
+  });
+
+  it('accepts every riddle alg.balance draws, and only m·k + n balances', () => {
+    for (let k = 2; k <= 4; k += 1) {
+      for (let m = 1; m <= 2; m += 1) {
+        for (let n = 1; m + n <= 3; n += 1) {
+          const c = riddle(k, m, n);
+          expect(issues(c)).toEqual([]);
+          expect(balanceEntryMax(c)).toBe(10);
+          expect(balanceAnswerIssues(c, { kind: 'number', value: m * k + n })).toEqual([]);
+          // The count of things and the clue's number do not balance.
+          expect(balanceAnswerIssues(c, { kind: 'number', value: m + n })).not.toEqual([]);
+          expect(balanceAnswerIssues(c, { kind: 'number', value: k })).not.toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('a box of a heavier object weighs that many of it', () => {
+    const c: Config = { ...riddle(3, 1, 1), right: { terms: [{ blank: 'x', of: 'crab' }] } };
+    expect(balanceAnswerIssues(c, { kind: 'number', value: 4 })).not.toEqual([]);
+  });
+
+  it('refuses a clue that is not level, not told in objects, too full, or off fill-blank', () => {
+    const base = riddle(3, 1, 1);
+    const clue = (left: Side, right: Side): Config => ({ ...base, clue: { left, right } });
+    const crab: Side = { terms: [{ object: 'crab', count: 1 }] };
+    expect(issues(clue(crab, { terms: [{ object: 'shell', count: 2 }] }))).not.toEqual([]);
+    expect(issues(clue(crab, { terms: [{ n: 3 }] }))).not.toEqual([]);
+    const crabs: Side = { terms: [{ object: 'crab', count: 2 }] };
+    expect(issues(clue(crabs, { terms: [{ object: 'shell', count: 6 }] }))).not.toEqual([]);
+    expect(issues({ ...base, mode: 'judge', right: { terms: [{ n: 4 }] } })).not.toEqual([]);
+  });
+
+  it('refuses a question pan of more than three things, and a box of an unweighed object', () => {
+    const c = riddle(2, 2, 1);
+    const four: Side = {
+      terms: [{ object: 'crab', count: 2 }, { op: '+' }, { object: 'shell', count: 2 }],
+    };
+    expect(issues({ ...c, left: four })).not.toEqual([]);
+    expect(issues({ ...c, right: { terms: [{ blank: 'x', of: 'fish' }] } })).not.toEqual([]);
+  });
+});

@@ -244,6 +244,65 @@
   flex: none;
 }
 
+/* ---------- a riddle (PUZ.05): the clue balance over the question ---------- */
+
+/* The two balances, one over the other (layout.ts RIDDLE_STACK_GAP between). */
+.ni-bal__riddle {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+}
+/* The clue's tag, hung on its stand under the left pan: a felt tag, no ink edge. */
+.ni-bal__tag {
+  position: absolute;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 2px 14px 0;
+  border: 3px solid var(--felt-edge);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
+  background-blend-mode: soft-light;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+/* A box that asks how many of a thing: its number, then the thing's picture. */
+.ni-bal__tile--of {
+  gap: 4px;
+}
+.ni-bal__tile--of[data-empty="true"]::after {
+  content: none;
+}
+.ni-bal__boxnum {
+  min-width: 0.7em;
+  text-align: center;
+}
+.ni-bal__tile--of[data-empty="true"] .ni-bal__boxnum::before {
+  content: "?";
+  color: var(--color-ink-soft);
+}
+.ni-bal__boxof {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.ni-bal__tile--of .ni-bal__boxof > .ni-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* Reduced motion (06 §7): the beam and the pans change at once. */
 .ni-bal__scale[data-reduced="true"] .ni-bal__pan,
 .ni-bal__scale[data-reduced="true"] .ni-bal__beam {

@@ -3,11 +3,13 @@ import {
   BALANCE_PAN_MAX,
   BALANCE_PAN_OBJECTS_MAX,
   type BalanceTerm,
+  balanceEntryMax,
   formatModel,
 } from '@number-island/engine';
 import type { WidgetConfigOf } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { MIN_TARGET_PX } from '../../tokens/tokens';
+import { ITEM_DRAW_SCALE } from '../kit/fives';
 import {
   cardSize,
   MIN_ITEM_PX,
@@ -16,7 +18,10 @@ import {
   panRoom,
   planBalance,
   planScale,
+  RIDDLE_GAP_PX,
+  RIDDLE_STACK_GAP,
   TILT_PX,
+  TRAY_H,
 } from './layout';
 
 type Config = WidgetConfigOf<'balance'>;
@@ -211,5 +216,73 @@ describe('balance layout arithmetic', () => {
       expect(c.h - 6).toBeGreaterThanOrEqual(Math.max(88, MIN_TARGET_PX[ageMode]));
       expect(c.w).toBeGreaterThanOrEqual(104);
     }
+  });
+});
+
+// A riddle (PUZ.05, #17 slice 6h): every draw alg.balance makes (1 crab = k shells; m crabs and
+// n shells against a box of shells), at the smallest area and the tablet's.
+describe('a balance riddle: the clue over the question', () => {
+  const TABLET = { w: 1172, h: 439 };
+  const riddle = (k: number, m: number, n: number): Config => ({
+    format: 'balance',
+    left: { terms: [{ object: 'crab', count: m }, { op: '+' }, { object: 'shell', count: n }] },
+    right: { terms: [{ blank: 'x', of: 'shell' }] },
+    mode: 'fill-blank',
+    objectWeights: { crab: k, shell: 1 },
+    showTilt: false,
+    clue: {
+      left: { terms: [{ object: 'crab', count: 1 }] },
+      right: { terms: [{ object: 'shell', count: k }] },
+    },
+  });
+  const draws: [number, number, number][] = [];
+  for (const k of [2, 3, 4])
+    for (const [m, n] of [
+      [1, 1],
+      [1, 2],
+      [2, 1],
+    ] as const)
+      draws.push([k, m, n]);
+  /** How far apart two neighbouring drawings of cell `s` stand at gap `g` (0.85 × 1.3 × s each). */
+  const drawnApart = (s: number, g: number) => g - s * (ITEM_DRAW_SCALE * 0.85 - 1);
+
+  it.each(draws)(
+    'k %i, %i crabs + %i shells fits stacked, sprites ≥ 26 px, 12 px apart',
+    (k, m, n) => {
+      const c = riddle(k, m, n);
+      expect(valid(c)).toBe(true);
+      for (const room of [ROOM, TABLET]) {
+        for (const ageMode of AGES) {
+          const p = plan(c, ageMode, room);
+          expect(p.fits).toBe(true);
+          const clue = p.clue;
+          if (!clue) throw new Error('a riddle plans its clue');
+          const picture = p.ask.picture as { w: number; h: number };
+          expect(clue.height + RIDDLE_STACK_GAP + p.scale.height).toBeLessThanOrEqual(picture.h);
+          expect(Math.max(clue.width, p.scale.width)).toBeLessThanOrEqual(picture.w);
+          for (const l of [clue, p.scale]) {
+            expect(l.s).toBeGreaterThanOrEqual(MIN_ITEM_PX);
+            expect(drawnApart(l.s, l.itemGap ?? 0)).toBeGreaterThanOrEqual(RIDDLE_GAP_PX);
+            expect(l.partGap ?? 0).toBeGreaterThanOrEqual(RIDDLE_GAP_PX);
+            expect(l.flow).toEqual({ left: 'row', right: 'row' });
+          }
+          // The clue is still: no room to tip above or below it.
+          expect(clue.height).toBe(clue.pan.h + TRAY_H + clue.base);
+        }
+      }
+    },
+  );
+
+  it('the answer control counts to 10 for every draw (the hidden weights, never the counts)', () => {
+    for (const [k, m, n] of draws) expect(balanceEntryMax(riddle(k, m, n))).toBe(10);
+  });
+
+  it('a balance without a clue keeps its spacing', () => {
+    const p = plan(riddle(3, 1, 1), 'g1-up');
+    const { clue: _, ...plain } = riddle(3, 1, 1);
+    const q = plan({ ...plain, right: { terms: [{ blank: 'x' }] } }, 'g1-up');
+    expect(p.scale.itemGap).toBeDefined();
+    expect(q.scale.itemGap).toBeUndefined();
+    expect(q.clue).toBeUndefined();
   });
 });

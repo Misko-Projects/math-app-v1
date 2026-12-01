@@ -49,12 +49,14 @@ import {
 import type { ConfigFor, WidgetProps } from '../types';
 import { ChoiceArt, type ChoiceGlyph, PanButtonIcon, StandArt } from './art';
 import {
+  CLUE_TAG_H,
   fivesCell,
   NUMERAL_PX,
   OP_PX,
   panParts,
   panRoom,
   planBalance,
+  RIDDLE_STACK_GAP,
   type ScaleLayout,
   type Side,
   TILE_H,
@@ -74,7 +76,9 @@ import './balance.css';
  * - **judge**: is it level? Two cards, the same (=) and not the same (≠) (`true` | `false`).
  * - **which-heavier**: three cards, the left side, the same, the right side.
  * - **fill-blank**: one side has a box; the kit number entry fills it, and the box shows the
- *   number.
+ *   number. A riddle (PUZ.05, `clue`) draws a second balance over the question: level, still,
+ *   tagged "Clue", one image to assistive tech; its box asks how many of a thing (`of`) and shows
+ *   the thing's picture after the number.
  * - **make-equal**: under each pan, "add one" and "take one off" (the pan's own objects, or unit
  *   blocks beside its number). What is added stands on the pan's own tray, next to what was
  *   there, in rows of five from the tray up. A pan holds at most twenty; the place for every one
@@ -136,6 +140,21 @@ const OP_NAME: Record<'+' | '-' | '×', NarrationKey> = {
 };
 const OP_SIGN: Record<'+' | '-' | '×', string> = { '+': '+', '-': '−', '×': '×' };
 
+/** A riddle's things in words (PUZ.05): "1 crab", "3 shells", and a box "how many shells". */
+const THINGS: Readonly<Record<string, { one: NarrationKey; many: NarrationKey }>> = {
+  crab: { one: 'ui.widget.bal.thing.crab', many: 'ui.widget.bal.things.crab' },
+  shell: { one: 'ui.widget.bal.thing.shell', many: 'ui.widget.bal.things.shell' },
+};
+const HOW_MANY: Readonly<Record<string, NarrationKey>> = {
+  shell: 'ui.widget.bal.how-many.shell',
+};
+const CLUE = {
+  tag: 'ui.widget.bal.clue',
+  left: 'ui.widget.bal.clue.left',
+  right: 'ui.widget.bal.clue.right',
+  level: 'ui.widget.bal.clue.level',
+} as const satisfies Record<string, NarrationKey>;
+
 interface Choice {
   id: string;
   label: NarrationKey;
@@ -178,6 +197,8 @@ export function BalanceWidget({
   const mode = config.mode;
   const making = mode === 'make-equal';
   const filling = mode === 'fill-blank';
+  /** A riddle (PUZ.05): the clue balance stands over the question. */
+  const riddle = config.clue !== undefined;
   const choices = mode === 'judge' || mode === 'which-heavier' ? CHOICES[mode] : null;
   const weights = config.objectWeights ?? {};
   const entryMax = balanceEntryMax(config);
@@ -308,10 +329,10 @@ export function BalanceWidget({
     speak(c.label);
   };
   /** A touch on a pan names what is under the finger: a number, or the thing. */
-  const onPanTap = (side: Side, e: MouseEvent) => {
+  const onPanTap = (side: Side, e: MouseEvent, of: 'pan' | 'clue' = 'pan') => {
     if (!interactive) return;
     const el = (e.target as Element).closest<HTMLElement>('[data-say]');
-    trace('tap', `pan-${side}`);
+    trace('tap', `${of}-${side}`);
     if (!el || !prefs.speakOnTap) return;
     const n = Number(el.dataset.say);
     if (el.dataset.say !== '' && Number.isFinite(n)) sayNumber(n);
@@ -465,11 +486,22 @@ export function BalanceWidget({
   // ---------- render ----------
 
   /** A side in words, for a screen reader: every number and count a sighted child can see. */
+  /** A riddle's group of things in words: "1 crab", "3 shells". */
+  const thingWords = (n: number, sprite: string) => {
+    const name = THINGS[sprite];
+    return `${n} ${name ? t(n === 1 ? name.one : name.many) : t(spriteNameKey(sprite))}`;
+  };
   const sideWords = (side: Side) => {
     const words = termsOf(side).map((x) => {
-      if ('object' in x) return `${x.count} ${t(spriteNameKey(x.object))}`;
+      if ('object' in x) {
+        return riddle ? thingWords(x.count, x.object) : `${x.count} ${t(spriteNameKey(x.object))}`;
+      }
       if ('op' in x) return t(OP_NAME[x.op]);
       if ('n' in x) return String(x.n);
+      if ('blank' in x && x.of !== undefined) {
+        const ask = HOW_MANY[x.of];
+        return value === null ? (ask ? t(ask) : t('ui.widget.bal.box')) : thingWords(value, x.of);
+      }
       if ('blank' in x) return value === null ? t('ui.widget.bal.box') : String(value);
       return filling && value !== null ? String(value) : x.letter;
     });
@@ -487,12 +519,14 @@ export function BalanceWidget({
     s: number,
     /** The child's units fill from the bottom up: `beside` the terms in fives, or `over` them. */
     zoneAt: ZoneAt | null = null,
+    /** The balance drawn (the question's, or a riddle's clue). */
+    l: ScaleLayout = layout,
   ) => {
     const up = zoneAt !== null;
-    const grid = fivesGrid(cap, zoneAt === 'beside' ? ZONE_COLS : layout.cols, s);
+    const grid = fivesGrid(cap, zoneAt === 'beside' ? ZONE_COLS : l.cols, s, l.itemGap);
     const items: ReactNode[] = [];
     for (let k = 0; k < n; k += 1) {
-      const cell = fivesCell(k, grid.cols, s);
+      const cell = fivesCell(k, grid.cols, s, l.itemGap);
       const p = up ? { x: cell.x, y: grid.h - s - cell.y } : cell;
       items.push(
         <span
@@ -510,15 +544,16 @@ export function BalanceWidget({
     return { grid, items };
   };
 
-  const renderTerm = (x: BalanceTerm, i: number, s: number) => {
+  const renderTerm = (x: BalanceTerm, i: number, s: number, l: ScaleLayout = layout) => {
     /** A tile of `chars` characters (or a sign, `chars` 0), as large as the plan draws tiles. */
     const tileStyle = (chars: number): CSSProperties => ({
-      width: Math.round((chars > 0 ? tileWidth(chars) : OP_PX) * layout.tile),
-      height: Math.round((chars > 0 ? TILE_H : OP_PX) * layout.tile),
-      fontSize: Math.round(NUMERAL_PX * layout.tile),
+      width: Math.round((chars > 0 ? tileWidth(chars) : OP_PX) * l.tile),
+      height: Math.round((chars > 0 ? TILE_H : OP_PX) * l.tile),
+      fontSize: Math.round(NUMERAL_PX * l.tile),
     });
     if ('object' in x) {
-      const { grid, items } = renderSprites(x.count, x.count, x.object, spriteNameKey(x.object), s);
+      const name = spriteNameKey(x.object);
+      const { grid, items } = renderSprites(x.count, x.count, x.object, name, s, null, l);
       return (
         <span key={i} className="ni-bal__group" style={{ width: grid.w, height: grid.h }}>
           {items}
@@ -542,6 +577,34 @@ export function BalanceWidget({
       return (
         <span key={i} className="ni-bal__tile" data-say={x.n} style={tileStyle(digits(x.n))}>
           {x.n}
+        </span>
+      );
+    }
+    if ('blank' in x && x.of !== undefined) {
+      // PUZ.05: the box asks how many of a thing; its picture stands after the number.
+      const pic = Math.round(TILE_H * 0.6 * l.tile);
+      return (
+        <span
+          key={i}
+          className={cls(
+            'ni-bal__tile ni-bal__tile--box ni-bal__tile--of',
+            ringed('entry') && 'ni-invite',
+          )}
+          data-cue="box"
+          data-empty={value === null ? 'true' : undefined}
+          data-say={value ?? ''}
+          data-say-key={HOW_MANY[x.of] ?? 'ui.widget.bal.box'}
+          style={tileStyle(digits(entryMax) + 1)}
+        >
+          <span className="ni-bal__boxnum">{value ?? ''}</span>
+          <span
+            className="ni-bal__boxof"
+            data-sprite={x.of}
+            aria-hidden="true"
+            style={{ width: pic, height: pic }}
+          >
+            <ObjectSprite sprite={x.of} />
+          </span>
         </span>
       );
     }
@@ -609,7 +672,11 @@ export function BalanceWidget({
           style={{ height: l.pan.h }}
           onClick={(e) => onPanTap(side, e)}
         >
-          <div className="ni-bal__terms" data-flow={l.flow[side]}>
+          <div
+            className="ni-bal__terms"
+            data-flow={l.flow[side]}
+            style={l.partGap === undefined ? undefined : { gap: l.partGap }}
+          >
             {termsOf(side).map((x, i) => renderTerm(x, i, l.s))}
           </div>
           {zone && zone.grid.w > 0 ? (
@@ -665,6 +732,73 @@ export function BalanceWidget({
               ? 'ui.widget.bal.beam.left'
               : 'ui.widget.bal.beam.right',
         );
+
+  // A riddle's clue (PUZ.05): level and still, one image to assistive tech, never an answer.
+  const clueLayout = planned.clue;
+  const clueSide = (side: Side) =>
+    (config.clue?.[side].terms ?? [])
+      .map((x) =>
+        'object' in x ? thingWords(x.count, x.object) : 'op' in x ? t(OP_NAME[x.op]) : '',
+      )
+      .filter(Boolean)
+      .join(', ');
+  const clueWords = `${t(CLUE.tag)}: ${clueSide('left')} ${t(CLUE.left)}, ${clueSide('right')} ${t(CLUE.right)}. ${t(CLUE.level)}`;
+  const clueScale =
+    config.clue && clueLayout ? (
+      // biome-ignore lint/a11y/useKeyWithClickEvents: tap-to-hear is a pointer extra; the clue is one image to assistive tech
+      <div
+        className="ni-bal__scale ni-bal__scale--clue"
+        role="img"
+        aria-label={clueWords}
+        data-beam="level"
+        style={{ width: clueLayout.width, height: clueLayout.height }}
+        onClick={(e) => {
+          const side = (e.target as Element).closest('[data-clue]')?.getAttribute('data-clue');
+          if (isSide(side)) onPanTap(side, e, 'clue');
+        }}
+      >
+        <div className="ni-bal__pans" style={{ gap: clueLayout.gap }}>
+          {SIDES.map((side) => (
+            <div
+              key={side}
+              className="ni-bal__pan"
+              data-clue={side}
+              style={{ width: clueLayout.pan.w }}
+            >
+              <div className="ni-bal__contents" style={{ height: clueLayout.pan.h }}>
+                <div
+                  className="ni-bal__terms"
+                  data-flow={clueLayout.flow[side]}
+                  style={{ gap: clueLayout.partGap }}
+                >
+                  {(config.clue?.[side].terms ?? []).map((x, i) =>
+                    renderTerm(x, i, clueLayout.s, clueLayout),
+                  )}
+                </div>
+              </div>
+              <div className="ni-bal__tray" aria-hidden="true" />
+            </div>
+          ))}
+        </div>
+        <div className="ni-bal__base" style={{ height: clueLayout.base }}>
+          <span
+            className="ni-bal__beam"
+            aria-hidden="true"
+            style={{ width: clueLayout.pan.w + clueLayout.gap, transform: 'translateX(-50%)' }}
+          />
+          <span className="ni-bal__stand" aria-hidden="true" style={{ width: clueLayout.gap }}>
+            <StandArt />
+          </span>
+          <span
+            className="ni-bal__tag"
+            aria-hidden="true"
+            style={{ left: clueLayout.pan.w / 2, height: CLUE_TAG_H }}
+          >
+            {t(CLUE.tag)}
+          </span>
+        </div>
+      </div>
+    ) : null;
 
   const scale = (
     // biome-ignore lint/a11y/useSemanticElements: the balance lays out pans, beam and buttons; a fieldset brings its own box model
@@ -783,7 +917,16 @@ export function BalanceWidget({
       style={handRootStyle}
     >
       <div className="ni-ask" data-arrangement={plan.arrangement}>
-        <div className="ni-ask__picture">{scale}</div>
+        <div className="ni-ask__picture">
+          {clueScale ? (
+            <div className="ni-bal__riddle" style={{ gap: RIDDLE_STACK_GAP }}>
+              {clueScale}
+              {scale}
+            </div>
+          ) : (
+            scale
+          )}
+        </div>
         <div className="ni-ask__answer">
           {answer}
           {plan.act === 'aside' ? null : actions}

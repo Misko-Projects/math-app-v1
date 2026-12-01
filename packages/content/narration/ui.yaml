@@ -1857,6 +1857,34 @@ ui.widget.bal.beam.right:
 ui.widget.bal.beam.level:
   text: "The balance is level"
   level: K
+# A riddle (PUZ.05, #17 slice 6h): the clue balance and a box that asks how many of a thing.
+ui.widget.bal.clue:
+  text: "Clue"
+  level: "3"
+ui.widget.bal.clue.left:
+  text: "on the left"
+  level: "3"
+ui.widget.bal.clue.right:
+  text: "on the right"
+  level: "3"
+ui.widget.bal.clue.level:
+  text: "It is level."
+  level: "3"
+ui.widget.bal.thing.crab:
+  text: "crab"
+  level: "3"
+ui.widget.bal.things.crab:
+  text: "crabs"
+  level: "3"
+ui.widget.bal.thing.shell:
+  text: "shell"
+  level: "3"
+ui.widget.bal.things.shell:
+  text: "shells"
+  level: "3"
+ui.widget.bal.how-many.shell:
+  text: "how many shells"
+  level: "3"
 # end balance
 
 # U04 story-problem widget (packages/ui/src/widgets/story-problem): keys under ui.widget.story.*

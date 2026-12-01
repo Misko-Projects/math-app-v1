@@ -71,7 +71,9 @@ export {
   balanceChoices,
   balanceEntryMax,
   balanceValues,
+  CLUE_PAN_OBJECTS_MAX,
   heavier,
+  RIDDLE_PAN_OBJECTS_MAX,
   sideValue,
 } from './formats/balance';
 export {

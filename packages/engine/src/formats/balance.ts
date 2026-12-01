@@ -19,6 +19,9 @@
 // `tilt` and `level` show the beam's reaction (visual); `highlight-side {side}` highlights a pan.
 // `objectWeights` are hidden weights for object terms (riddles, PUZ.05); a side's value is its
 // arithmetic with × before + and −.
+// A riddle (PUZ.05, #17 slice 6h) sets `clue`: a second balance of objects joined by +, level by
+// the hidden weights, told and never answered (`fill-blank` only). Its box names an object
+// (`of`): the child gives how many of that object, and the box weighs that many of it.
 
 import {
   type AnswerSpec,
@@ -80,6 +83,13 @@ export const BALANCE_PAN_OBJECTS_MAX = 20;
 export const BALANCE_WEIGHT_MAX = 99;
 /** `make-equal`: the most a pan weighs, before and after the child's blocks. */
 export const BALANCE_PAN_MAX = 20;
+/**
+ * A riddle (PUZ.05): the clue balance stands over the question at 960 × 600, so its pans draw at
+ * most this many things, and the question's pans at most RIDDLE_PAN_OBJECTS_MAX, each 12 px from
+ * the next (#17 slice 6h measured it).
+ */
+export const CLUE_PAN_OBJECTS_MAX = 4;
+export const RIDDLE_PAN_OBJECTS_MAX = 3;
 
 const whole = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi;
 
@@ -92,8 +102,19 @@ const shownNumbers = (terms: readonly BalanceTerm[]): number[] =>
  * never from the answer. With only additions the box is at most the larger side's shown sum
  * (8 + 5 = _ + 6: at most 13); a subtraction can ask for the two sides together (_ − 3 = 5), and
  * a multiplication for a product. The range is 10, 20, 99 or 999.
+ *
+ * A riddle (PUZ.05, a `clue` set) asks how many of one object the other pan weighs: its bound is
+ * the most any pan weighs by the hidden weights, the clue's included (the counts drawn are not
+ * what the box asks).
  */
-export function balanceEntryMax(c: Pick<Config, 'left' | 'right'>): number {
+export function balanceEntryMax(
+  c: Pick<Config, 'left' | 'right'> & Partial<Pick<Config, 'objectWeights' | 'clue'>>,
+): number {
+  if (c.clue) {
+    const weights = c.objectWeights ?? {};
+    const sides = [c.left, c.right, c.clue.left, c.clue.right];
+    return entryRange(Math.max(0, ...sides.map((s) => sideValue(s.terms, weights) ?? 0)));
+  }
   const left = shownNumbers(c.left.terms);
   const right = shownNumbers(c.right.terms);
   const add = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
@@ -106,8 +127,11 @@ export function balanceEntryMax(c: Pick<Config, 'left' | 'right'>): number {
       [...left, ...right].reduce((a, b) => a * Math.max(1, b), 1),
     );
   }
-  return bound <= 10 ? 10 : bound <= 20 ? 20 : bound < 100 ? 99 : BALANCE_N_MAX;
+  return entryRange(bound);
 }
+
+const entryRange = (bound: number): number =>
+  bound <= 10 ? 10 : bound <= 20 ? 20 : bound < 100 ? 99 : BALANCE_N_MAX;
 
 /** What each pan weighs as the config has it (undefined: a box, a letter). */
 export function balanceValues(c: Pick<Config, 'left' | 'right' | 'objectWeights'>): {
@@ -183,8 +207,12 @@ export function sideValue(
     if (!wantValue) return undefined;
     let v: number | undefined;
     if ('n' in t) v = t.n;
-    else if ('blank' in t) v = blanks[t.blank] ?? undefined;
-    else if ('letter' in t) v = blanks[t.letter] ?? undefined;
+    else if ('blank' in t) {
+      // A box with a picture holds a count of that object (PUZ.05): it weighs count × weight.
+      const n = blanks[t.blank] ?? undefined;
+      const w = t.of === undefined ? 1 : weights[t.of];
+      v = n === undefined || w === undefined ? undefined : n * w;
+    } else if ('letter' in t) v = blanks[t.letter] ?? undefined;
     else if ('object' in t) {
       const w = weights[t.object];
       v = w === undefined ? undefined : w * t.count;
@@ -225,12 +253,53 @@ const configSchema = balanceConfigSchema.superRefine((c, ctx) => {
   const objects = [...c.left.terms, ...c.right.terms].flatMap((t) =>
     'object' in t ? [t.object] : [],
   );
-  if (objects.some((o) => weights[o] === undefined)) {
+  const boxed = [...c.left.terms, ...c.right.terms].flatMap((t) =>
+    'blank' in t && t.of !== undefined ? [t.of] : [],
+  );
+  const clueTerms = c.clue ? [...c.clue.left.terms, ...c.clue.right.terms] : [];
+  const clueObjects = clueTerms.flatMap((t) => ('object' in t ? [t.object] : []));
+  if ([...objects, ...boxed, ...clueObjects].some((o) => weights[o] === undefined)) {
     ctx.addIssue({
       code: 'custom',
       path: ['objectWeights'],
       message: 'every object needs a hidden weight',
     });
+  }
+  if (c.clue) {
+    // The clue is told, level and still: objects only, joined by +, both pans the same weight.
+    const panDrawn = (terms: readonly BalanceTerm[]) =>
+      terms.reduce((a, t) => a + ('object' in t ? t.count : 0), 0);
+    const clue = c.clue;
+    const told = clueTerms.every((t) => 'object' in t || (isOp(t) && t.op === '+'));
+    const l = sideValue(clue.left.terms, weights);
+    const r = sideValue(clue.right.terms, weights);
+    if (c.mode !== 'fill-blank') {
+      ctx.addIssue({ code: 'custom', path: ['clue'], message: 'only fill-blank has a clue' });
+    }
+    if (!told || l === undefined || r === undefined || l !== r) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['clue'],
+        message: 'a clue is objects joined by +, its two pans the same weight',
+      });
+    }
+    for (const side of ['left', 'right'] as const) {
+      const n = panDrawn(clue[side].terms);
+      if (n < 1 || n > CLUE_PAN_OBJECTS_MAX) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['clue', side],
+          message: `a clue pan draws 1 to ${CLUE_PAN_OBJECTS_MAX} things`,
+        });
+      }
+      if (panDrawn(c[side].terms) > RIDDLE_PAN_OBJECTS_MAX) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [side],
+          message: `a riddle's pan draws at most ${RIDDLE_PAN_OBJECTS_MAX} things`,
+        });
+      }
+    }
   }
   const blanks = balanceBlanks(c);
   if (new Set(blanks).size !== blanks.length) {
