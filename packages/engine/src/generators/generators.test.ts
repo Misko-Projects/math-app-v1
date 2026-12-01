@@ -1217,6 +1217,7 @@ describe('registry', () => {
       'pv.round',
       'pv.tenmore',
       'story.addsub',
+      'story.muldiv',
       'story.twostep',
       'subitize.flash',
       'time.clock',
