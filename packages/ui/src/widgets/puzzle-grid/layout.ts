@@ -59,8 +59,11 @@ export interface PuzzleGeometry extends Size {
   /** all-ways: the card behind each way, and the sign between its parts. */
   ways: Box[];
   signs: Box[];
-  /** magic-square and missing-digit: the sum at the end of each line. */
+  /** magic-square: the sum at the end of each line. */
   tags: SumTag[];
+  /** missing-digit: the line under the second number, and the place names over the columns. */
+  rule: Box | null;
+  places: Box[];
 }
 
 export const cellKey = (r: number, c: number) => `${r},${c}`;
@@ -78,7 +81,8 @@ export function puzzleGeometry(c: Config, cell: number, wayCols = 1): PuzzleGeom
   const step = cell + GAP;
   const cells: Record<string, Box> = {};
   const box = (x: number, y: number): Box => ({ x, y, w: cell, h: cell });
-  if (c.variant === 'all-ways') {
+  if (c.variant === 'missing-digit') return columnGeometry(c, cell);
+  if (c.variant === 'all-ways' || c.variant === 'rect-ways') {
     const per = Math.ceil(c.rows / wayCols);
     const between = 2 * SIGN_PAD + SIGN_W;
     const wayW = 2 * cell + between + 2 * WAY_PAD;
@@ -101,12 +105,14 @@ export function puzzleGeometry(c: Config, cell: number, wayCols = 1): PuzzleGeom
       ways,
       signs,
       tags: [],
+      rule: null,
+      places: [],
     };
   }
   const colStep = c.variant === 'sum-triangle' ? step / 2 : step;
   const lines = c.constraints.flatMap((k, constraint) => {
     if (k.kind !== 'line-sum') return [];
-    if (c.variant !== 'magic-square' && c.variant !== 'missing-digit') return [];
+    if (c.variant !== 'magic-square') return [];
     const line = puzzleLine(c, k.cells);
     return line ? [{ constraint, line, sum: k.sum }] : [];
   });
@@ -139,6 +145,53 @@ export function puzzleGeometry(c: Config, cell: number, wayCols = 1): PuzzleGeom
     ways: [],
     signs: [],
     tags,
+    rule: null,
+    places: [],
+  };
+}
+
+/** A column sum's sign: as wide as a numeral, and the line under the second number. */
+export const RULE_H = 6;
+/** The room round the line: it stands this far from the boxes over and under it. */
+export const RULE_GAP = 8;
+/** A place name over a column (hundreds, tens, ones). */
+export const placePx = (cell: number) => Math.max(18, Math.round(cell * 0.22));
+export const PLACE_GAP = 6;
+
+/**
+ * missing-digit (PUZ.10): a column sum or difference written as on paper. The sign stands left
+ * of the second number, a line runs under it across the sign and the digits, and the result
+ * stands under the line. With `places`, each column carries its place name over it.
+ */
+function columnGeometry(c: Config, cell: number): PuzzleGeometry {
+  const step = cell + GAP;
+  const signW = numeralPx(cell);
+  const left = signW + GAP;
+  const head = c.places ? Math.ceil(placePx(cell) * 1.25) + PLACE_GAP : 0;
+  const ruleY = head + 2 * cell + GAP + RULE_GAP;
+  const rowY = (r: number) => (r < 2 ? head + r * step : ruleY + RULE_H + RULE_GAP);
+  const cells: Record<string, Box> = {};
+  for (const x of c.cells) {
+    cells[cellKey(x.r, x.c)] = { x: left + x.c * step, y: rowY(x.r), w: cell, h: cell };
+  }
+  const gridW = (c.cols - 1) * step + cell;
+  const places = c.places
+    ? Array.from({ length: c.cols }, (_, col) => ({
+        x: left + col * step,
+        y: 0,
+        w: cell,
+        h: head - PLACE_GAP,
+      }))
+    : [];
+  return {
+    w: left + gridW,
+    h: rowY(2) + cell,
+    cells,
+    ways: [],
+    signs: [{ x: 0, y: rowY(1), w: signW, h: cell }],
+    tags: [],
+    rule: { x: 0, y: ruleY, w: left + gridW, h: RULE_H },
+    places,
   };
 }
 
@@ -210,7 +263,8 @@ function arranged(
  */
 export function planPuzzle({ config: c, room, button }: PuzzlePlanInput): PuzzlePlan {
   const n = trayCards(c);
-  const wayChoices = c.variant === 'all-ways' ? wayColumnChoices(c.rows) : [1];
+  const wayChoices =
+    c.variant === 'all-ways' || c.variant === 'rect-ways' ? wayColumnChoices(c.rows) : [1];
   const trayChoices = Array.from({ length: n }, (_, i) => i + 1);
   const inRoom = (p: PuzzlePlan) => p.size.w <= room.w && p.size.h <= room.h;
   // The ways to make a number stand one under the other ("a new way in each row") wherever

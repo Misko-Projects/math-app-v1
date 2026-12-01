@@ -1748,6 +1748,42 @@ ui.widget.pz.look.ways:
 ui.widget.pz.look.pieces:
   text: "Count them again"
   level: K
+ui.widget.pz.look.garden:
+  text: "A garden turned on its side is the same garden. Find a new one."
+  level: "3"
+ui.widget.pz.look.columns:
+  text: "Check each column again, starting with the ones."
+  level: "3"
+ui.widget.pz.garden-rows:
+  text: "Garden {n}: rows"
+  level: "3"
+ui.widget.pz.garden-cols:
+  text: "Garden {n}: squares in each row"
+  level: "3"
+ui.widget.pz.digit-top:
+  text: "Top number"
+  level: "3"
+ui.widget.pz.digit-under:
+  text: "Number under it"
+  level: "3"
+ui.widget.pz.digit-result:
+  text: "Bottom number"
+  level: "3"
+ui.widget.pz.place-hundreds:
+  text: "hundreds"
+  level: "2"
+ui.widget.pz.place-tens:
+  text: "tens"
+  level: "2"
+ui.widget.pz.place-ones:
+  text: "ones"
+  level: "2"
+ui.widget.pz.plus:
+  text: "plus"
+  level: K
+ui.widget.pz.minus:
+  text: "minus"
+  level: K
 ui.widget.pz.look.pairs:
   text: "A rectangle covers two boxes side by side"
   level: K

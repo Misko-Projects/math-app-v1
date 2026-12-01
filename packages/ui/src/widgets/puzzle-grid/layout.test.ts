@@ -184,27 +184,40 @@ const LARGEST: Record<PuzzleVariant, Config> = {
     palette: numbers(PUZZLE_PALETTE_MAX, 86),
     uniqueSolution: false,
   },
+  // A column sum of two 3-digit numbers with the place names over it, and the digit tray.
   'missing-digit': {
     format: 'puzzle-grid',
     variant: 'missing-digit',
     rows: 3,
-    cols: 4,
-    cells: blanks(3, 4),
-    constraints: [
-      ...numbers(3, 0).map((r) =>
-        line(
-          numbers(4, 0).map((c): [number, number] => [r, c]),
-          99,
-        ),
-      ),
-      ...numbers(4, 0).map((c) =>
-        line(
-          numbers(3, 0).map((r): [number, number] => [r, c]),
-          99,
-        ),
-      ),
+    cols: 3,
+    cells: [
+      ...[4, 5, 6].map((v, c) => ({ r: 0, c, given: v })),
+      { r: 1, c: 0, blank: true },
+      { r: 1, c: 1, given: 7 },
+      { r: 1, c: 2, given: 8 },
+      ...[6, 3, 4].map((v, c) => ({ r: 2, c, given: v })),
     ],
-    palette: numbers(PUZZLE_PALETTE_MAX, 86),
+    constraints: [{ kind: 'column-arith', op: '+' }],
+    palette: numbers(10, 0),
+    uniqueSolution: true,
+    places: true,
+  },
+  // The most gardens of one area (24: 1 × 24, 2 × 12, 3 × 8, 4 × 6) and all its factors.
+  'rect-ways': {
+    format: 'puzzle-grid',
+    variant: 'rect-ways',
+    rows: 4,
+    cols: 2,
+    cells: blanks(4, 2),
+    constraints: numbers(4, 0).map((r) => ({
+      kind: 'line-product' as const,
+      cells: [
+        [r, 0],
+        [r, 1],
+      ] as [number, number][],
+      product: 24,
+    })),
+    palette: [1, 2, 3, 4, 6, 8, 12, 24],
     uniqueSolution: false,
   },
 };
@@ -362,7 +375,7 @@ describe('puzzle-grid in the smallest area (906 × 373)', () => {
 
   it('a smaller room never gets larger boxes', () => {
     // But for the ways to make a number: one column of them comes before larger boxes.
-    for (const variant of VARIANTS.filter((v) => v !== 'all-ways')) {
+    for (const variant of VARIANTS.filter((v) => v !== 'all-ways' && v !== 'rect-ways')) {
       let last = Number.POSITIVE_INFINITY;
       for (const h of [600, 439, 380, 319, 300]) {
         const p = plan(LARGEST[variant], 'g1-up', { w: ROOM.w, h });

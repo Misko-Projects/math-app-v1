@@ -399,3 +399,20 @@
     transform: none;
   }
 }
+
+/* missing-digit (PUZ.10): the line under the second number, a maths mark drawn as a felt strip. */
+.ni-pz__rule {
+  fill: var(--color-ink);
+}
+/* missing-digit with places: the place name over each column. */
+.ni-pz__place {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
