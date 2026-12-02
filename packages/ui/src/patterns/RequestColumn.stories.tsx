@@ -135,6 +135,12 @@ export const MostAt1280: Story = {
     await expect(c.getAllByRole('listitem')).toHaveLength(3);
     await expect(c.queryByRole('button', { name: /more$/ })).toBeNull();
     await expectColumnFits(canvasElement, 'g1-up');
+    // On the large tablet the pictures are 32 px and the friend 96 px wide.
+    const list = canvasElement.querySelector('[data-testid="requests"]') as HTMLElement;
+    for (const p of list.querySelectorAll('[data-picture]'))
+      await expect(Math.round(p.getBoundingClientRect().width)).toBeGreaterThanOrEqual(32);
+    for (const f of list.querySelectorAll('svg[data-pebbling]'))
+      await expect(Math.round(f.getBoundingClientRect().width)).toBeGreaterThanOrEqual(96);
   },
 };
 

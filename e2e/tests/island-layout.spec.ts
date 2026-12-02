@@ -241,7 +241,9 @@ for (const viewport of VIEWPORTS)
         ).map((el) => Math.round(Math.min(box(el).width, box(el).height)));
         const pictures: number[] = [];
         const gaps: number[] = [];
-        for (const card of document.querySelectorAll('[data-testid="requests"] [data-request]')) {
+        for (const card of Array.from(
+          document.querySelectorAll('[data-testid="requests"] [data-request]'),
+        )) {
           const pics = Array.from(card.querySelectorAll('[data-picture]')).map(box);
           for (const [i, p] of pics.entries()) {
             pictures.push(Math.round(p.width));
