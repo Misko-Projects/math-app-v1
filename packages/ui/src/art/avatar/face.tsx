@@ -1,19 +1,20 @@
 import { contrastRatio } from '../../tokens/tokens';
 import { circle, ellipse, Fill, P, roundRect, Thread, useDoll } from './kit';
-import { BEAD, CREAM, edgeOn, HAIR, IRIS, MOUTH, mix, type SkinFelt } from './palette';
+import { BEAD, edgeOn, HAIR, IRIS, MOUTH, mix, type SkinFelt, warmEdgeOn } from './palette';
 
 /*
- * The head and face (05 §9). One drawing for every child, the proportions of a young child's felt
- * doll: a big round head, bead eyes set in a narrow cream rim (so they read on the deepest skin as on
- * the lightest), felt brows, felt cheeks, a felt mouth. No stitch ever runs on skin. Each face part
- * keeps 2:1 on the skin it sits on, by its own felt or by a thin same-hue edge (palette.edgeOn).
+ * The head and face (05 §9), sewn like the guides: a big stuffed head, glossy button-bead eyes in a
+ * thin felt ring of the eye colour, short stitched brows, felt cheeks and a small embroidered smile.
+ * An open mouth appears only for "oops" (small, no tongue). No stitch ever runs on skin. Every face
+ * part keeps 2:1 on the skin it sits on, by its own felt or by a thin same-hue edge (palette.edgeOn),
+ * so a face reads the same on s01 and s12.
  */
 
-/** The doll's head anchors, in doll units (the doll is 200 wide). */
+/** The doll's head anchors, in head units (the head group is drawn larger, AvatarDoll HEAD_SCALE). */
 export const HEAD = { cx: 100, cy: 84 } as const;
-export const EYE_Y = 90;
+export const EYE_Y = 91;
 export const EYE_DX = 20;
-export const BROW_Y = 71;
+export const BROW_Y = 74;
 export const MOUTH_Y = 114;
 /** Hats sit on this line; a worn hat hides every hair part above it. */
 export const BRIM_Y = 50;
@@ -38,7 +39,7 @@ export function Ears({ skin }: { skin: SkinFelt }) {
     <g data-layer="ears">
       {[49, 151].map((x) => (
         <g key={x}>
-          <P d={ellipse(x, 91, 8.5, 11)} fill={skin.fill} />
+          <P d={ellipse(x, 91, 8.5, 11)} fill={skin.fill} puff />
           <Fill min="md">
             <P inner d={ellipse(x + (x < 100 ? 1.5 : -1.5), 92, 4.2, 6.5)} fill={skin.shade} />
           </Fill>
@@ -51,7 +52,7 @@ export function Ears({ skin }: { skin: SkinFelt }) {
 export function Head({ skin, shape }: { skin: SkinFelt; shape: string }) {
   return (
     <g data-layer="head">
-      <P d={faceOutline(shape)} fill={skin.fill} part="skin" grain />
+      <P d={faceOutline(shape)} fill={skin.fill} part="skin" grain puff lift />
     </g>
   );
 }
@@ -70,65 +71,71 @@ function speckOn(skin: SkinFelt, depth: number): string {
 
 // ---------------------------------------------------------------- eyes
 
-interface EyeGeom {
-  /** The cream rim the bead is set in. */
-  rim: (s: 1 | -1) => string;
-  bead: number;
-  /** A skin lid over the top of the eye (hooded), drawn over the rim. */
-  lid?: (s: 1 | -1) => string;
-  tilt?: number;
+/**
+ * What a doll-maker varies for an eye "shape": the bead's size, the eyes' spacing, and a stitch at
+ * the lid (a crease, a straight lid, lashes).
+ */
+interface EyeSet {
+  r: number;
+  dx: number;
+  /** A thread at the lid, drawn for the eye on the right of the picture (mirrored for the other). */
+  lid?: string;
 }
 
-const almond = (w: number, up: number, down: number) => (s: 1 | -1) =>
-  `M${-w * s},0C${-w * 0.5 * s},${-up} ${w * 0.5 * s},${-up} ${w * s},0C${w * 0.5 * s},${down} ${-w * 0.5 * s},${down} ${-w * s},0Z`;
-
-const EYES: Readonly<Record<string, EyeGeom>> = {
-  round: { rim: () => circle(0, 0, 10), bead: 7.6 },
-  wide: { rim: () => circle(0, 0, 11.6), bead: 8.8 },
-  almond: { rim: almond(12, 10.4, 9.4), bead: 7 },
-  monolid: { rim: almond(12, 7.4, 8.4), bead: 6.3 },
-  hooded: {
-    rim: () => circle(0, 0, 9.8),
-    bead: 7.2,
-    lid: () => 'M-11.5,-2.6C-7,-12.5 7,-12.5 11.5,-2.6C7,-5.8 -7,-5.8 -11.5,-2.6Z',
-  },
-  upturned: { rim: almond(12, 10, 8.6), bead: 7, tilt: 9 },
+const EYES: Readonly<Record<string, EyeSet>> = {
+  round: { r: 8, dx: EYE_DX },
+  wide: { r: 9.4, dx: EYE_DX + 2 },
+  almond: { r: 7.4, dx: EYE_DX, lid: 'M-9,-6.5Q0,-12.5 10,-5' },
+  monolid: { r: 7, dx: EYE_DX + 1, lid: 'M-9.5,-5.5Q0,-8.5 9.5,-5.5' },
+  hooded: { r: 7.4, dx: EYE_DX, lid: 'M-10,-8Q0,-15 10,-8' },
+  upturned: { r: 7.6, dx: EYE_DX, lid: 'M7,-5.5L11.5,-9.5M4,-7.5L7,-12' },
 };
 
 function Eye({
   x,
   side,
-  geom,
+  set,
   iris,
   skin,
   look,
 }: {
   x: number;
   side: 1 | -1;
-  geom: EyeGeom;
+  set: EyeSet;
   iris: string;
   skin: SkinFelt;
   look: [number, number];
 }) {
   const { tier } = useDoll();
-  // `side` is -1 for the child's right eye (on the left of the picture); tilts lift the outer corner.
-  const tilt = geom.tilt ? -geom.tilt * side : 0;
-  const r = tier === 'sm' ? geom.bead + 0.8 : geom.bead;
+  const r = tier === 'sm' ? set.r + 1 : set.r;
   const [lx, ly] = look;
+  const ring = edgeOn(iris, skin.fill);
   return (
-    <g transform={`translate(${x} ${EYE_Y}) rotate(${tilt})`} data-part="eye">
-      <path d={geom.rim(side)} fill={CREAM} />
-      <circle cx={lx} cy={ly} r={r} fill={tier === 'sm' ? BEAD : iris} data-part="bead" />
-      {tier !== 'sm' ? <circle cx={lx} cy={ly} r={r * 0.56} fill={BEAD} /> : null}
-      <circle cx={lx - r * 0.34} cy={ly - r * 0.38} r={r * 0.3} fill="#fff" />
-      {geom.lid ? <path d={geom.lid(side)} fill={skin.fill} /> : null}
-      {geom.lid ? (
+    <g transform={`translate(${x} ${EYE_Y})`} data-part="eye">
+      {/* The eye colour: a thin felt ring round the bead (with a same-hue edge where the ring would
+          not hold 2:1 on the skin). At the small tier the bead alone. */}
+      {tier !== 'sm' ? (
+        <circle
+          cx={lx}
+          cy={ly}
+          r={r}
+          fill={iris}
+          stroke={ring ?? 'none'}
+          strokeWidth={1.3}
+          data-part="iris"
+        />
+      ) : null}
+      <circle cx={lx} cy={ly} r={tier === 'sm' ? r : r * 0.74} fill={BEAD} data-part="bead" />
+      <circle cx={lx - r * 0.3} cy={ly - r * 0.32} r={r * 0.24} fill="#fff" />
+      {set.lid && tier !== 'sm' ? (
         <path
-          d="M-11,-6C-6,-13.5 6,-13.5 11,-6"
+          d={set.lid}
+          transform={`scale(${side} 1)`}
           fill="none"
-          stroke={onSkin(skin.shade, skin, 1.4)}
-          strokeWidth={1.6}
+          stroke={onSkin(BEAD, skin, 2.4)}
+          strokeWidth={1.8}
           strokeLinecap="round"
+          data-part="lid"
         />
       ) : null}
     </g>
@@ -139,19 +146,20 @@ function Eye({
 function ClosedEye({ x, skin, happy }: { x: number; skin: SkinFelt; happy: boolean }) {
   const c = onSkin(BEAD, skin, 2.4);
   const d = happy
-    ? `M${x - 9},${EYE_Y + 2}Q${x},${EYE_Y - 9} ${x + 9},${EYE_Y + 2}`
-    : `M${x - 9},${EYE_Y}Q${x},${EYE_Y + 6} ${x + 9},${EYE_Y}`;
-  return <Thread d={d} color={c} width={3.2} />;
+    ? `M${x - 8},${EYE_Y + 2}Q${x},${EYE_Y - 7} ${x + 8},${EYE_Y + 2}`
+    : `M${x - 8},${EYE_Y}Q${x},${EYE_Y + 5} ${x + 8},${EYE_Y}`;
+  return <Thread d={d} color={c} width={2.8} />;
 }
 
 // ---------------------------------------------------------------- brows
 
-const BROWS: Readonly<Record<string, string>> = {
-  soft: 'M-10.5,2.6C-6,-4.2 6,-4.4 10.5,0.8C6,-0.8 -6,-0.6 -10.5,2.6Z',
-  straight: 'M-10.5,0.6L10.5,-0.8C11.6,-0.8 11.6,2.4 10.5,2.4L-10.5,3.6C-11.6,3.6 -11.6,0.6 -10.5,0.6Z',
-  arched: 'M-10.5,3.4C-6,-6.2 4,-6.4 10.5,-0.4C4,-2.6 -5,-2.4 -10.5,3.4Z',
-  thick: 'M-11.5,3.2C-7,-5.6 7,-5.8 11.5,0.6C7,2.4 -7,2.6 -11.5,3.2Z',
-  fine: 'M-10,2.2C-6,-3 6,-3.2 10,0.6C6,-1.2 -6,-1 -10,2.2Z',
+/** Short stitched arcs: the line and the thread's weight. */
+const BROWS: Readonly<Record<string, { d: string; w: number }>> = {
+  soft: { d: 'M-7,2Q0,-3 7,0.5', w: 2.8 },
+  straight: { d: 'M-7,0.8Q0,-1 7,0', w: 2.8 },
+  arched: { d: 'M-7,2.6Q-1,-5 7,0', w: 2.6 },
+  thick: { d: 'M-7.5,2Q0,-3.4 7.5,0.6', w: 4 },
+  fine: { d: 'M-7,1.8Q0,-2.6 7,0.4', w: 1.8 },
 };
 
 function Brow({
@@ -171,19 +179,19 @@ function Brow({
   lift: number;
   turn: number;
 }) {
-  const d = BROWS[shape] ?? (BROWS.soft as string);
-  // Drawn for the left of the picture with its outer end on the left; mirrored for the other side.
+  const b = BROWS[shape] ?? (BROWS.soft as { d: string; w: number });
+  const { tier } = useDoll();
   return (
     <g
       transform={`translate(${x} ${BROW_Y - lift}) rotate(${turn * side}) scale(${-side} 1)`}
       data-part="brow"
     >
       <path
-        d={d}
-        fill={color}
-        stroke={edgeOn(color, skin.fill) ?? 'none'}
-        strokeWidth={1.4}
-        strokeLinejoin="round"
+        d={b.d}
+        fill="none"
+        stroke={warmEdgeOn(color, skin.fill) ?? color}
+        strokeWidth={tier === 'sm' ? b.w + 1 : b.w}
+        strokeLinecap="round"
       />
     </g>
   );
@@ -192,43 +200,37 @@ function Brow({
 // ---------------------------------------------------------------- mouth
 
 function Mouth({ expression, skin }: { expression: Expression; skin: SkinFelt }) {
-  const edge = edgeOn(MOUTH.fill, skin.fill);
-  const stroke = edge ? { stroke: edge, strokeWidth: 1.4, strokeLinejoin: 'round' as const } : {};
+  const thread = onSkin(MOUTH.fill, skin);
   const y = MOUTH_Y;
-  if (expression === 'proud') {
+  if (expression === 'curious') {
     return (
       <path
-        d={`M83,${y - 3}C91,${y + 9} 109,${y + 9} 117,${y - 3}C109,${y + 3} 91,${y + 3} 83,${y - 3}Z`}
+        d={ellipse(102, y + 1, 3.2, 3.8)}
         fill={MOUTH.fill}
-        {...stroke}
+        stroke={edgeOn(MOUTH.fill, skin.fill) ?? 'none'}
+        strokeWidth={1.2}
         data-part="mouth"
       />
     );
-  }
-  if (expression === 'curious') {
-    return <path d={ellipse(103, y + 2, 4.6, 5.6)} fill={MOUTH.fill} {...stroke} data-part="mouth" />;
   }
   if (expression === 'oops') {
     return (
       <path
-        d={`M88,${y + 4}C92,${y} 96,${y + 6} 100,${y + 2}C104,${y - 2} 108,${y + 4} 112,${y}L112.6,${y + 3.4}C108,${y + 7.4} 104,${y + 1.6} 100,${y + 5.6}C96,${y + 9.6} 92,${y + 3.6} 88.6,${y + 7.4}Z`}
+        d={`M94,${y + 2}Q100,${y - 3} 106,${y + 2}Q105,${y + 7} 100,${y + 7}Q95,${y + 7} 94,${y + 2}Z`}
         fill={MOUTH.fill}
-        {...stroke}
+        stroke={edgeOn(MOUTH.fill, skin.fill) ?? 'none'}
+        strokeWidth={1.2}
         data-part="mouth"
       />
     );
   }
+  const d =
+    expression === 'proud'
+      ? `M88,${y - 1}Q100,${y + 9} 112,${y - 1}`
+      : `M91,${y - 1}Q100,${y + 7} 109,${y - 1}`;
   return (
     <g data-part="mouth">
-      <path
-        d={`M85,${y - 4}C93,${y + 6} 107,${y + 6} 115,${y - 4}C114,${y + 9} 108,${y + 15} 100,${y + 15}C92,${y + 15} 86,${y + 9} 85,${y - 4}Z`}
-        fill={MOUTH.fill}
-        {...stroke}
-      />
-      <path
-        d={`M92,${y + 9}C96,${y + 6} 104,${y + 6} 108,${y + 9}C105,${y + 13} 102,${y + 14} 100,${y + 14}C98,${y + 14} 95,${y + 13} 92,${y + 9}Z`}
-        fill={MOUTH.tongue}
-      />
+      <Thread d={d} color={thread} width={2.8} />
     </g>
   );
 }
@@ -251,31 +253,31 @@ export interface FaceProps {
 const LOOK: Readonly<Record<Expression, [number, number]>> = {
   happy: [0, 0],
   proud: [0, 0],
-  curious: [1.6, -1.8],
-  oops: [-0.6, 1.6],
+  curious: [1.4, -1.6],
+  oops: [-0.5, 1.4],
 };
 
 export function Face(p: FaceProps) {
   const { tier, edge } = useDoll();
   if (edge) return null;
-  const geom = EYES[p.eyeShape] ?? (EYES.round as EyeGeom);
+  const set = EYES[p.eyeShape] ?? (EYES.round as EyeSet);
   const iris = IRIS[p.eyeColor] ?? (IRIS.brown as string);
   const brow = HAIR[p.hairColor] ?? (HAIR.brown as string);
   const look = LOOK[p.expression];
   const browLift = p.expression === 'proud' ? 2 : p.expression === 'oops' ? 2.5 : 0;
   // A worried brow lifts its inner end; a curious one lifts on one side only.
-  const browTurn = p.expression === 'oops' ? 9 : 0;
+  const browTurn = p.expression === 'oops' ? 12 : 0;
   const speck = speckOn(p.skin, 0.42);
   const open = (
     <g>
-      <Eye x={100 - EYE_DX} side={-1} geom={geom} iris={iris} skin={p.skin} look={look} />
-      <Eye x={100 + EYE_DX} side={1} geom={geom} iris={iris} skin={p.skin} look={look} />
+      <Eye x={100 - set.dx} side={-1} set={set} iris={iris} skin={p.skin} look={look} />
+      <Eye x={100 + set.dx} side={1} set={set} iris={iris} skin={p.skin} look={look} />
     </g>
   );
   return (
     <g data-layer="face">
       {[68, 132].map((x) => (
-        <path key={x} d={circle(x, 109, tier === 'sm' ? 9 : 8)} fill={p.skin.cheek} data-part="cheek" />
+        <path key={x} d={circle(x, 107, tier === 'sm' ? 9 : 8)} fill={p.skin.cheek} data-part="cheek" />
       ))}
       {tier !== 'sm' && p.freckles
         ? [-1, 1].flatMap((s) =>
@@ -289,7 +291,7 @@ export function Face(p: FaceProps) {
                 key={`${s}${dx}${y}`}
                 cx={100 + s * dx}
                 cy={y - 6}
-                r={1.7}
+                r={1.6}
                 fill={speck}
                 data-part="freckle"
               />
@@ -297,29 +299,29 @@ export function Face(p: FaceProps) {
           )
         : null}
       {tier !== 'sm' && p.beautyMark ? (
-        <circle cx={123} cy={122} r={2.1} fill={speckOn(p.skin, 0.55)} data-part="beauty-mark" />
+        <circle cx={122} cy={121} r={2} fill={speckOn(p.skin, 0.55)} data-part="beauty-mark" />
       ) : null}
       {tier !== 'sm' ? (
-        <path d={ellipse(100, 102, 4.6, 3.4)} fill={p.skin.shade} data-part="nose" />
+        <path d={ellipse(100, 103, 3.8, 2.8)} fill={p.skin.shade} data-part="nose" />
       ) : null}
       {p.expression === 'proud' ? (
         <g>
-          <ClosedEye x={100 - EYE_DX} skin={p.skin} happy />
-          <ClosedEye x={100 + EYE_DX} skin={p.skin} happy />
+          <ClosedEye x={100 - set.dx} skin={p.skin} happy />
+          <ClosedEye x={100 + set.dx} skin={p.skin} happy />
         </g>
       ) : p.blink ? (
         <g data-part="blink">
           <g className="motion-loop art-blink-open">{open}</g>
           <g className="motion-loop art-blink-lid" data-part="lids">
-            <ClosedEye x={100 - EYE_DX} skin={p.skin} happy={false} />
-            <ClosedEye x={100 + EYE_DX} skin={p.skin} happy={false} />
+            <ClosedEye x={100 - set.dx} skin={p.skin} happy={false} />
+            <ClosedEye x={100 + set.dx} skin={p.skin} happy={false} />
           </g>
         </g>
       ) : (
         open
       )}
       <Brow
-        x={100 - EYE_DX}
+        x={100 - set.dx}
         side={-1}
         shape={p.eyebrows}
         color={brow}
@@ -328,7 +330,7 @@ export function Face(p: FaceProps) {
         turn={browTurn}
       />
       <Brow
-        x={100 + EYE_DX}
+        x={100 + set.dx}
         side={1}
         shape={p.eyebrows}
         color={brow}

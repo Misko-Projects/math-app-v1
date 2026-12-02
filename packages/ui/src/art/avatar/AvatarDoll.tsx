@@ -5,7 +5,7 @@ import { Arms, Bottom, Legs, Neck, Shoes, Top } from './body';
 import { Glasses, Hat, NeckAccessory } from './extras';
 import { BRIM_Y, Ears, type Expression, Face, Head, NECK } from './face';
 import { hairPaint, hairStyle } from './hair';
-import { type AvatarTier, Doll } from './kit';
+import { type AvatarTier, Doll, PuffDef } from './kit';
 import { SKIN, type SkinFelt } from './palette';
 
 /*
@@ -30,6 +30,9 @@ export interface DollProps {
 
 const TILT: Readonly<Record<Expression, number>> = { happy: 0, proud: -4, curious: 6, oops: -3 };
 
+/** The head group's even scale about the neck. */
+export const HEAD_SCALE = 1.2;
+
 function DollPass({
   look,
   skin,
@@ -45,7 +48,9 @@ function DollPass({
   const paint = hairPaint(look.hairColor, look.topColor, skin);
   const hatted = look.hat !== null;
   const clipId = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const tilt = `rotate(${TILT[expression]} ${NECK.x} ${NECK.y})`;
+  // The head is drawn larger than the body (a stuffed doll's big head, about half its height),
+  // scaled evenly about the neck, never stretched.
+  const tilt = `rotate(${TILT[expression]} ${NECK.x} ${NECK.y}) translate(${NECK.x} ${NECK.y}) scale(${HEAD_SCALE}) translate(${-NECK.x} ${-NECK.y})`;
   const clip = hatted ? `url(#brim${clipId})` : undefined;
   return (
     <g>
@@ -93,18 +98,25 @@ function DollPass({
 }
 
 /** The doll in doll units, both passes, with its one CSS lift. */
-export function DollArt({ look, expression = 'happy', tier = 'lg', motion = false, grain = null }: DollProps) {
+export function DollArt({
+  look,
+  expression = 'happy',
+  tier = 'lg',
+  motion = false,
+  grain = null,
+  puff = null,
+}: DollProps & { puff?: string | null }) {
   const skin = SKIN[look.skinTone] ?? (SKIN.s06 as SkinFelt);
-  const edgeW = tier === 'sm' ? 2.6 : tier === 'md' ? 2 : 1.7;
+  const edgeW = tier === 'sm' ? 2.4 : tier === 'md' ? 1.8 : 1.4;
   return (
     <g className="ni-av-lift" data-avatar-tier={tier}>
       <g className={motion ? 'motion-loop ni-av-bob' : undefined}>
-        <Doll.Provider value={{ edge: true, tier, grain, edgeW }}>
+        <Doll.Provider value={{ edge: true, tier, grain, puff, edgeW }}>
           <g data-pass="edge">
             <DollPass look={look} skin={skin} expression={expression} motion={false} />
           </g>
         </Doll.Provider>
-        <Doll.Provider value={{ edge: false, tier, grain, edgeW }}>
+        <Doll.Provider value={{ edge: false, tier, grain, puff, edgeW }}>
           <g data-pass="fill">
             <DollPass look={look} skin={skin} expression={expression} motion={motion} />
           </g>
@@ -150,6 +162,7 @@ export function AvatarArt({
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const look = resolveAvatar(avatar);
   const grain = tier === 'sm' ? null : `g${id}`;
+  const puff = tier === 'sm' ? null : `p${id}`;
   const full = framing === 'full';
   return (
     <svg
@@ -165,6 +178,7 @@ export function AvatarArt({
             <image href={grainUrl} width={120} height={120} />
           </pattern>
         ) : null}
+        {puff ? <PuffDef id={puff} /> : null}
         <clipPath id={`c${id}`}>
           <circle cx={100} cy={100} r={full ? 84 : 80} />
         </clipPath>
@@ -184,13 +198,13 @@ export function AvatarArt({
       )}
       <circle cx={100} cy={100} r={full ? 84 : 80} fill={INNER} />
       {full ? (
-        <g transform="translate(24 5) scale(0.76)">
-          <DollArt look={look} expression={expression} tier={tier} motion={motion} grain={grain} />
+        <g transform="translate(32 22) scale(0.68)">
+          <DollArt look={look} expression={expression} tier={tier} motion={motion} grain={grain} puff={puff} />
         </g>
       ) : (
         <g clipPath={`url(#c${id})`}>
-          <g transform="translate(0 12)">
-            <DollArt look={look} expression={expression} tier={tier} motion={motion} grain={grain} />
+          <g transform="translate(0 18)">
+            <DollArt look={look} expression={expression} tier={tier} motion={motion} grain={grain} puff={puff} />
           </g>
         </g>
       )}

@@ -45,6 +45,21 @@ export function edgeOn(color: string, backdrop: string, ratio = SEPARATION): str
   return contrastRatio(INK, backdrop) > contrastRatio(CREAM, backdrop) ? INK : CREAM;
 }
 
+/**
+ * A hair-coloured part's same-hue edge (or its own felt) on skin where it does not hold 2:1: mixed
+ * toward a warm light felt (dark on deep skin) or a warm deep one (light on light skin), never grey.
+ */
+export function warmEdgeOn(color: string, backdrop: string, ratio = SEPARATION): string | null {
+  if (contrastRatio(color, backdrop) >= ratio) return null;
+  const toward =
+    contrastRatio(color, '#000000') < contrastRatio(backdrop, '#000000') ? '#f0c69a' : '#3a2214';
+  for (let t = 0.1; t <= 1.0001; t += 0.05) {
+    const e = mix(color, toward, t);
+    if (contrastRatio(e, backdrop) >= ratio) return e;
+  }
+  return edgeOn(color, backdrop, ratio);
+}
+
 /** A skin tone's felt, its shade (nose, lids) and the cheek felt that sits on it. */
 export interface SkinFelt {
   fill: string;

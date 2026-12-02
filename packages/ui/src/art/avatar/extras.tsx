@@ -76,8 +76,8 @@ function Cap({ w }: { w: number }) {
   const bill = `M${100 + w * 0.2},${y - 2}C${100 + w * 0.7},${y - 6} ${100 + w + 18},${y - 4} ${100 + w + 26},${y + 4}C${100 + w + 20},${y + 10} ${100 + w * 0.6},${y + 9} ${100 + w * 0.2},${y + 5}Z`;
   return (
     <g data-part="hat-cap">
-      <P d={dome} fill={c} grain />
-      <P d={bill} fill={shadeOf(c)} />
+      <P d={dome} fill={c} grain puff lift />
+      <P d={bill} fill={shadeOf(c)} puff />
       <P d={band} fill={lightOf(c)} />
       <Stitch d={`M100,${y - 39}L100,${y - 8}`} color={threadOn(c)} />
       <Stitch

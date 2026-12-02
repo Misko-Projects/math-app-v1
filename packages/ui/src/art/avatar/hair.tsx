@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { circle, ellipse, Fill, P, scallopArc, Stitch } from './kit';
-import { edgeOn, HAIR, lightOf, type SkinFelt, shadeOf, threadOn } from './palette';
+import { contrastRatio, relativeLuminance } from '../../tokens/tokens';
 import { cloth } from './body';
+import { capsule, circle, ellipse, Fill, P, scallopArc, Stitch } from './kit';
+import { edgeOn, HAIR, lightOf, mix, type SkinFelt, shadeOf, threadOn } from './palette';
 
 /*
  * Hair (05 §9): 16 styles, each sewn from layered felt with its own texture (locks, coils,
@@ -42,13 +43,40 @@ export function hairPaint(hairColor: string, topColor: string, skin: SkinFelt): 
   const hair = HAIR[hairColor] ?? (HAIR.brown as string);
   return {
     hair,
-    line: edgeOn(hair, skin.fill),
+    line: hairEdge(hair, skin.fill),
     shade: shadeOf(hair),
     light: lightOf(hair),
     thread: threadOn(hair),
     fabric: cloth(topColor),
     skin,
   };
+}
+
+/**
+ * Hair's same-hue edge on skin where it does not hold 2:1: the hair mixed toward a warm light felt
+ * (dark hair on deep skin) or toward its own deep shade (light hair on light skin), never grey.
+ */
+function hairEdge(hair: string, skin: string): string | null {
+  if (contrastRatio(hair, skin) >= 2) return null;
+  const toward = relativeLuminance(hair) < relativeLuminance(skin) ? '#f0c69a' : '#3a2214';
+  for (let t = 0.1; t <= 1.0001; t += 0.05) {
+    const e = mix(hair, toward, t);
+    if (contrastRatio(e, skin) >= 2) return e;
+  }
+  return edgeOn(hair, skin);
+}
+
+/** A felt lock: a petal from its root (x0, y0) to its tip (x1, y1), `w` wide, bowed by `bow`. */
+function lock(x0: number, y0: number, x1: number, y1: number, w: number, bow = 0.25): string {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  const nx = (-dy / len) * w;
+  const ny = (dx / len) * w;
+  const mx = x0 + dx * 0.45 + nx * bow * 2;
+  const my = y0 + dy * 0.45 + ny * bow * 2;
+  const f = (v: number) => v.toFixed(1);
+  return `M${f(x0)},${f(y0)}Q${f(mx + nx)},${f(my + ny)} ${f(x1)},${f(y1)}Q${f(mx - nx)},${f(my - ny)} ${f(x0)},${f(y0)}Z`;
 }
 
 /** The hairline cap every style with a parting shares: the skull top down to the temples. */
@@ -97,26 +125,20 @@ function Braid({
   p: HairPaint;
   bead?: boolean;
 }) {
-  const segs = Array.from({ length: n }, (_, i) => {
-    const t = (i + 0.5) / n;
-    return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t] as const;
-  });
-  const len = Math.hypot(x1 - x0, y1 - y0) / n;
-  const ang = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI - 90;
+  // A thin plait: one stuffed felt strand with its plaiting stitched across it (n crossings).
+  const ticks = Array.from({ length: n }, (_, i) => {
+    const t = (i + 0.6) / (n + 0.4);
+    const x = x0 + (x1 - x0) * t;
+    const y = y0 + (y1 - y0) * t;
+    return `M${(x - w * 0.8).toFixed(1)},${(y - w * 0.5).toFixed(1)}L${(x + w * 0.8).toFixed(1)},${(y + w * 0.5).toFixed(1)}`;
+  }).join('');
   return (
     <g data-part="braid">
-      {segs.map(([x, y], i) => (
-        <P
-          key={`${x},${y}`}
-          d={ellipse(0, 0, w, len * 0.68)}
-          transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)}) rotate(${i % 2 ? 14 : -14})`}
-          fill={i % 2 ? p.shade : p.hair}
-          line={p.line}
-        />
-      ))}
-      {bead ? (
-        <P d={circle(x1, y1 + 2, w * 0.62)} fill="#e8b23a" part="hair-bead" />
-      ) : null}
+      <P d={capsule(x0, y0, x1, y1, w)} fill={p.hair} line={p.line} puff lift />
+      <Fill min="md">
+        <path d={ticks} stroke={p.shade} strokeWidth={1.5} strokeLinecap="round" fill="none" />
+      </Fill>
+      {bead ? <P d={circle(x1, y1 + w + 1.2, w * 0.85)} fill="#e8b23a" part="hair-bead" puff /> : null}
     </g>
   );
 }
@@ -124,31 +146,28 @@ function Braid({
 const SHORT: HairStyle = {
   cls: 'close',
   back: (p) => (
-    <P d="M45,94C39,50 62,24 100,24C138,24 161,50 155,94Z" fill={p.shade} />
+    <P d="M45,94C39,50 62,24 100,24C138,24 161,50 155,94Z" fill={p.shade} puff />
   ),
   front: (p) => (
     <g>
-      <P d={CAP} fill={p.hair} line={p.line} grain />
-      {/* A swept fringe: two felt locks from the parting. */}
-      <P
-        d="M84,30C74,40 62,54 56,66C66,60 78,58 88,60C94,52 96,40 96,30Z"
-        fill={p.hair}
-        line={p.line}
-      />
-      <P
-        d="M96,30C98,44 106,54 120,59C130,60 138,62 144,66C138,52 124,36 104,28Z"
-        fill={p.shade}
-        line={p.line}
-      />
-      <Stitch d="M90,30C88,42 82,52 70,60" color={p.thread} />
-      <Stitch d="M104,32C110,44 122,52 136,58" color={p.thread} />
+      <P d={CAP} fill={p.shade} line={p.line} puff />
+      {/* A few overlapping felt locks from the crown, each a stuffed petal with a stitched vein. */}
+      <P d={lock(64, 36, 47, 88, 9)} fill={p.hair} line={p.line} puff />
+      <P d={lock(136, 36, 153, 88, -9)} fill={p.hair} line={p.line} puff />
+      <P d={lock(92, 25, 58, 67, 13, 0.3)} fill={p.hair} line={p.line} puff grain lift />
+      <P d={lock(110, 25, 145, 68, -13, 0.3)} fill={p.hair} line={p.line} puff grain lift />
+      <P d={lock(99, 24, 84, 63, 12, 0.2)} fill={p.light} line={p.line} puff lift />
+      <P d={lock(103, 25, 118, 62, -12, 0.2)} fill={p.hair} line={p.line} puff lift />
+      <Stitch d="M90,33Q80,46 66,60" color={p.thread} />
+      <Stitch d="M112,33Q124,46 138,60" color={p.thread} />
+      <Stitch d="M100,32Q94,44 88,56" color={p.thread} />
     </g>
   ),
 };
 
 const COILY: HairStyle = {
   cls: 'full',
-  back: (p) => <P d={`${scallopArc(100, 70, 62, 50, 152, 388, 24)}Z`} fill={p.hair} grain />,
+  back: (p) => <P d={`${scallopArc(100, 70, 62, 50, 152, 388, 24)}Z`} fill={p.hair} grain puff />,
   front: (p) => (
     <g>
       <P
@@ -156,6 +175,7 @@ const COILY: HairStyle = {
         fill={p.hair}
         line={p.line}
         grain
+        puff
       />
       <Coils
         p={p}
@@ -190,62 +210,54 @@ const BRAIDS: HairStyle = {
   cls: 'full',
   back: (p) => (
     <g>
-      <P
-        d="M40,92C35,46 64,22 100,22C136,22 165,46 160,92L162,164C162,170 156,172 150,170L50,170C44,172 38,170 38,164Z"
-        fill={p.shade}
-        grain
-      />
-      <Fill min="md">
-        {[46, 58, 142, 154].map((x) => (
-          <path
-            key={x}
-            d={`M${x},96L${x},166`}
-            stroke={p.hair}
-            strokeWidth={6}
-            strokeDasharray="6 3"
-            strokeLinecap="round"
-          />
-        ))}
-      </Fill>
+      <P d="M42,94C37,48 64,23 100,23C136,23 163,48 158,94Z" fill={p.shade} puff />
+      {[44, 53, 147, 156].map((x) => (
+        <Braid key={x} x0={x} y0={92} x1={x + (x < 100 ? -3 : 3)} y1={160} n={7} w={3.6} p={{ ...p, hair: p.shade }} bead={false} />
+      ))}
     </g>
   ),
   front: (p) => (
     <g>
-      <P d={CAP} fill={p.hair} line={p.line} grain />
+      <P d={CAP} fill={p.hair} line={p.line} puff grain />
       <Stitch d="M100,27L100,55" color={p.thread} />
+      {/* The plaits' rows on the scalp, stitched from the parting. */}
       <Fill min="md">
-        {[62, 74, 86, 114, 126, 138].map((x) => (
+        {[66, 78, 90, 110, 122, 134].map((x) => (
           <path
             key={x}
-            d={`M${x < 100 ? x + 8 : x - 8},30Q${x},44 ${x < 100 ? x - 4 : x + 4},60`}
+            d={`M${x < 100 ? x + 9 : x - 9},29Q${x},44 ${x < 100 ? x - 5 : x + 5},60`}
             fill="none"
             stroke={p.shade}
-            strokeWidth={2}
+            strokeWidth={1.8}
+            strokeDasharray="3.4 2.4"
             strokeLinecap="round"
           />
         ))}
       </Fill>
-      <Braid x0={50} y0={84} x1={46} y1={164} n={7} w={5.6} p={p} />
-      <Braid x0={58} y0={90} x1={60} y1={156} n={6} w={5.4} p={p} />
-      <Braid x0={150} y0={84} x1={154} y1={164} n={7} w={5.6} p={p} />
-      <Braid x0={142} y0={90} x1={140} y1={156} n={6} w={5.4} p={p} />
+      <Braid x0={48} y0={84} x1={44} y1={160} n={9} w={3.6} p={p} />
+      <Braid x0={55} y0={90} x1={54} y1={156} n={8} w={3.6} p={p} />
+      <Braid x0={62} y0={96} x1={64} y1={150} n={7} w={3.4} p={p} />
+      <Braid x0={152} y0={84} x1={156} y1={160} n={9} w={3.6} p={p} />
+      <Braid x0={145} y0={90} x1={146} y1={156} n={8} w={3.6} p={p} />
+      <Braid x0={138} y0={96} x1={136} y1={150} n={7} w={3.4} p={p} />
     </g>
   ),
 };
 
+/** The hood behind the head and the scarf over it, ending at the shoulders so the top shows. */
 const HOOD =
-  'M34,98C30,44 62,18 100,18C138,18 170,44 166,98C166,126 160,148 150,162L50,162C40,148 34,126 34,98Z';
+  'M34,98C30,44 62,18 100,18C138,18 170,44 166,98C166,122 160,138 152,148L48,148C40,138 34,122 34,98Z';
 const HIJAB_FRONT =
-  'M38,92C36,48 64,24 100,24C136,24 164,48 162,92C162,124 158,144 150,158C166,164 172,174 174,184C152,192 126,194 100,194C74,194 48,192 26,184C28,174 34,164 50,158C42,144 38,124 38,92Z';
+  'M38,92C36,48 64,24 100,24C136,24 164,48 162,92C162,118 158,134 152,144C160,147 164,150 165,153C146,159 124,161 100,161C76,161 54,159 35,153C36,150 40,147 48,144C42,134 38,118 38,92Z';
 const FACE_OPENING = ellipse(100, 90, 44, 48);
 
 const HIJAB: HairStyle = {
   cls: 'covered',
-  back: (p) => <P d={HOOD} fill={shadeOf(p.fabric)} grain />,
+  back: (p) => <P d={HOOD} fill={shadeOf(p.fabric)} grain puff />,
   front: (p) => (
     <g data-part="covering">
-      <P d={`${HIJAB_FRONT}${FACE_OPENING}`} fill={p.fabric} grain holes />
-      {/* The inner band round the face, a fold under the chin and down the drape. */}
+      <P d={`${HIJAB_FRONT}${FACE_OPENING}`} fill={p.fabric} grain puff lift holes />
+      {/* The inner band round the face, a fold under the chin, the hem stitched at the shoulders. */}
       <Fill>
         <path
           d={`${ellipse(100, 90, 47.5, 51.5)}${FACE_OPENING}`}
@@ -253,20 +265,20 @@ const HIJAB: HairStyle = {
           fillRule="evenodd"
         />
       </Fill>
-      <Stitch d="M40,170C60,180 80,184 100,184C120,184 140,180 160,170" color={threadOn(p.fabric)} />
+      <Stitch d="M40,151C58,156 80,158 100,158C120,158 142,156 160,151" color={threadOn(p.fabric)} />
       <Fill min="md">
         <path
-          d="M64,150C74,160 86,164 100,164C114,164 126,160 136,150"
-          fill="none"
-          stroke={shadeOf(p.fabric)}
-          strokeWidth={2.4}
-          strokeLinecap="round"
-        />
-        <path
-          d="M150,96C152,116 148,136 140,150"
+          d="M68,142C78,148 88,150 100,150C112,150 122,148 132,142"
           fill="none"
           stroke={shadeOf(p.fabric)}
           strokeWidth={2.2}
+          strokeLinecap="round"
+        />
+        <path
+          d="M151,98C152,114 149,128 143,140"
+          fill="none"
+          stroke={shadeOf(p.fabric)}
+          strokeWidth={2}
           strokeLinecap="round"
         />
       </Fill>

@@ -19,6 +19,8 @@ export interface DollCtx {
   edge: boolean;
   tier: AvatarTier;
   grain: string | null;
+  /** The id of the stuffed-piece puff gradient (light upper left, a little shade at the rim). */
+  puff?: string | null;
   /** The edge pass's extra width on each side, in doll units. */
   edgeW: number;
 }
@@ -44,11 +46,17 @@ export function P({
   part,
   transform,
   holes = false,
+  puff = false,
+  lift = false,
 }: {
   d: string;
   fill: string;
   inner?: boolean;
   grain?: boolean;
+  /** A stuffed piece: the guides' puff over its felt. */
+  puff?: boolean;
+  /** A piece sewn over another: a soft contact shadow under it (no filter). */
+  lift?: boolean;
   line?: string | null;
   part?: string;
   transform?: string;
@@ -73,8 +81,19 @@ export function P({
       />
     );
   }
+  const big = ctx.tier !== 'sm';
   return (
     <g data-part={part} transform={transform}>
+      {lift && big ? (
+        <path
+          d={d}
+          fill="#4a2a12"
+          fillRule={rule}
+          opacity={0.2}
+          transform="translate(1.2 2.6)"
+          style={{ pointerEvents: 'none' }}
+        />
+      ) : null}
       <path
         d={d}
         fill={fill}
@@ -92,7 +111,27 @@ export function P({
           opacity={0.9}
         />
       ) : null}
+      {puff && ctx.puff && big ? (
+        <path
+          d={d}
+          fill={`url(#${ctx.puff})`}
+          fillRule={rule}
+          style={{ pointerEvents: 'none' }}
+        />
+      ) : null}
     </g>
+  );
+}
+
+/** The puff gradient (the guides' recipe), in each piece's own box: one per avatar svg. */
+export function PuffDef({ id }: { id: string }) {
+  return (
+    <radialGradient id={id} cx={0.36} cy={0.3} r={0.78}>
+      <stop offset={0} stopColor="#fff" stopOpacity={0.26} />
+      <stop offset={0.55} stopColor="#fff" stopOpacity={0} />
+      <stop offset={0.8} stopColor="#2a1208" stopOpacity={0} />
+      <stop offset={1} stopColor="#2a1208" stopOpacity={0.2} />
+    </radialGradient>
   );
 }
 
