@@ -1,0 +1,200 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import type { PebblingSpec } from '../art/characters/pebbling';
+import { expectTargetSize } from '../test-support/storyHelpers';
+import type { AgeMode } from '../tokens/tokens';
+import { type RequestCardInfo, RequestColumn, requestPicture } from './RequestColumn';
+
+/**
+ * The island's request column (05 §2, 06 §4) in the room it has beside the map: at 960 × 600 the
+ * column is 296 px wide and its cards have 452 px (K 468) under the Storehouse and Build; at
+ * 1280 × 800, 333 px and 652 px. As many whole cards as fit, the recommended one first; the others
+ * wait behind a button that says how many. Pictures are counted: ≥ 22 px, 12 px apart.
+ */
+
+const crab: PebblingSpec = { species: 'crab', palette: 'coral', number: 2 };
+const seahorse: PebblingSpec = { species: 'seahorse', palette: 'sea', number: 5 };
+const starfish: PebblingSpec = { species: 'starfish', palette: 'sand', number: 4 };
+const turtles: PebblingSpec = { species: 'turtle', palette: 'leaf', number: 60, family: 'tens' };
+
+const request = (id: string, resident: PebblingSpec, pictures: string[]): RequestCardInfo => ({
+  id,
+  label: `${id} Can you help me make some things?`,
+  resident,
+  pictures,
+});
+const seven = (art: string) => Array.from({ length: 7 }, () => `material/${art}`);
+const MOST = [
+  request('Kip', crab, seven('brick')),
+  request('Nell', seahorse, seven('stone')),
+  request('Bo', starfish, seven('produce')),
+];
+
+const AREA = {
+  '960': { g: { w: 296, h: 452 }, k: { w: 296, h: 468 } },
+  '1280': { g: { w: 333, h: 652 }, k: { w: 333, h: 652 } },
+} as const;
+
+function InColumn({
+  requests,
+  at,
+  mode,
+}: {
+  requests: RequestCardInfo[] | null;
+  at: '960' | '1280';
+  mode: 'g' | 'k';
+}) {
+  const box = AREA[at][mode];
+  const h = at === '960' ? 600 : 800;
+  return (
+    <div className="bg-sea-light p-4">
+      <div
+        className="flex flex-col"
+        style={{ width: box.w, height: box.h }}
+        data-testid="column-area"
+      >
+        <RequestColumn
+          requests={requests}
+          onPick={() => {}}
+          onHear={() => {}}
+          picture={requestPicture(h)}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Whole cards inside the column, targets ≥ the mode's minimum, pictures ≥ 22 px and 12 px apart. */
+async function expectColumnFits(canvasElement: HTMLElement, mode: AgeMode) {
+  const area = canvasElement.querySelector('[data-testid="column-area"]') as HTMLElement;
+  const a = area.getBoundingClientRect();
+  const list = canvasElement.querySelector('[data-testid="requests"]') as HTMLElement;
+  await expect(list.scrollHeight, 'the cards never scroll').toBeLessThanOrEqual(
+    list.clientHeight + 1,
+  );
+  for (const el of canvasElement.querySelectorAll(
+    '[data-request], [data-testid="requests"] .ni-replay, [data-testid="requests-more"] button',
+  )) {
+    const r = el.getBoundingClientRect();
+    await expect(r.bottom, 'inside the column').toBeLessThanOrEqual(a.bottom + 0.5);
+    await expect(r.right, 'inside the column').toBeLessThanOrEqual(a.right + 0.5);
+    if (!el.matches('[data-request]')) await expectTargetSize(el, mode);
+  }
+  for (const card of canvasElement.querySelectorAll('[data-request]')) {
+    const pics = Array.from(card.querySelectorAll('[data-picture]')).map((p) =>
+      p.getBoundingClientRect(),
+    );
+    for (const p of pics) await expect(Math.round(p.width)).toBeGreaterThanOrEqual(22);
+    for (let i = 1; i < pics.length; i += 1) {
+      const prev = pics[i - 1] as DOMRect;
+      const p = pics[i] as DOMRect;
+      if (Math.abs(p.top - prev.top) < 1)
+        await expect(Math.round(p.left - prev.right)).toBeGreaterThanOrEqual(12);
+    }
+  }
+}
+
+const meta = {
+  title: 'Patterns/Request column',
+  parameters: { ui: { stage: 'flush', textLabels: true } },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/**
+ * The most requests at 960 × 600 (grade 1+): two whole cards and "1 more"; pressing it shows the
+ * one that waited, first, and the button then counts the others.
+ */
+export const MostAt960: Story = {
+  render: () => <InColumn requests={MOST} at="960" mode="g" />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getAllByRole('listitem')).toHaveLength(2);
+    const more = c.getByRole('button', { name: '1 more' });
+    await expectColumnFits(canvasElement, 'g1-up');
+    await expect(canvasElement.querySelector('[data-recommended]')).not.toBeNull();
+    await userEvent.click(more);
+    const first = c.getAllByRole('listitem')[0]?.querySelector('[data-request]');
+    await expect(first?.getAttribute('data-request')).toBe('Bo');
+    await expect(c.getByRole('button', { name: '1 more' })).toHaveFocus();
+  },
+};
+
+/** The most requests at 960 × 600 in kindergarten (88 px speakers): two cards and "1 more". */
+export const MostAt960K: Story = {
+  globals: { ageMode: 'k' },
+  render: () => <InColumn requests={MOST} at="960" mode="k" />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getAllByRole('listitem')).toHaveLength(2);
+    await expect(c.getByRole('button', { name: '1 more' })).toBeVisible();
+    await expectColumnFits(canvasElement, 'k');
+  },
+};
+
+/** At 1280 × 800 the three cards fit whole: no "more" button. */
+export const MostAt1280: Story = {
+  render: () => <InColumn requests={MOST} at="1280" mode="g" />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getAllByRole('listitem')).toHaveLength(3);
+    await expect(c.queryByRole('button', { name: /more$/ })).toBeNull();
+    await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+
+/** One request: one card, no "more" button. */
+export const OneRequest: Story = {
+  render: () => <InColumn requests={MOST.slice(0, 1)} at="960" mode="g" />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getAllByRole('listitem')).toHaveLength(1);
+    await expect(c.queryByRole('button', { name: /more$/ })).toBeNull();
+    await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+
+/** No one asking: the column says so in a line, not an empty hole. */
+export const NoRequests: Story = {
+  render: () => <InColumn requests={null} at="960" mode="g" />,
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getByText('No one is asking right now.')).toBeVisible();
+    await expect(c.queryByRole('listitem')).toBeNull();
+  },
+};
+
+/**
+ * A Ten Turtle family asking (60): every turtle ≥ 22 px, and the family's number on a plain tag
+ * (ink on paper, 32 px), part of its name. Keyboard: the card, its speaker, then the next card.
+ */
+export const FamilyAsking: Story = {
+  render: () => (
+    <InColumn
+      requests={[
+        {
+          ...request('Sixty', turtles, seven('plank')),
+          label: 'Sixty 60 Can you help me make some things?',
+        },
+        MOST[1] as RequestCardInfo,
+      ]}
+      at="960"
+      mode="g"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector('[data-request="Sixty"]') as HTMLElement;
+    const tag = card.querySelector('[data-family-tag]') as HTMLElement;
+    await expect(tag.textContent).toBe('60');
+    await expect(Number.parseFloat(getComputedStyle(tag).fontSize)).toBeGreaterThanOrEqual(32);
+    for (const t of card.querySelectorAll('[data-critter]'))
+      await expect(Math.round(t.getBoundingClientRect().width)).toBeGreaterThanOrEqual(22);
+    await expectColumnFits(canvasElement, 'g1-up');
+    await userEvent.tab();
+    await expect(card).toHaveFocus();
+    await userEvent.tab();
+    await expect(document.activeElement?.closest('li')).toBe(card.closest('li'));
+    await userEvent.tab();
+    await expect(document.activeElement?.getAttribute('data-request')).toBe('Nell');
+  },
+};
