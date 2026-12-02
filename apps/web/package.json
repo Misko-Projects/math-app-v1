@@ -28,6 +28,8 @@
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.23.0",
     "@cloudflare/workers-types": "^5.20261118.1",
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.3.0",

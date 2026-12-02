@@ -8,7 +8,10 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const IMAGE = 'mcr.microsoft.com/playwright:v1.65.1-noble';
+// The image CI's browser jobs use (PLAYWRIGHT_IMAGE in .github/workflows/ci.yml; checked by
+// scripts/playwright-image.test.ts).
+const IMAGE =
+  'mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'e2e', 'visual', '__screenshots__');
 mkdirSync(out, { recursive: true });
