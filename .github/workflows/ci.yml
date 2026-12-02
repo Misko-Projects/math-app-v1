@@ -67,11 +67,12 @@ jobs:
   # The browser half of `pnpm test`: story play functions and axe checks (ui-stories) and the pier
   # fit check (web-fit), in Vitest browser mode. Like `sim` it is not a required check by name; the
   # required `e2e` job needs it and fails unless every entry succeeded.
-  # Each entry is sized to finish in about 7 of its 15 minutes (measured on main, 2026-12):
-  # - `ui 1/2`, `ui 2/2`: the story files, sharded by file (about 4 minutes each).
+  # Each entry is sized to finish in about 7 to 9 of its 15 minutes (measured 2026-12):
+  # - `ui 1/2`, `ui 2/2`: the story files, sharded by file. `ui 2/2`, the shorter, first proves
+  #   with `scripts/check-test-split.mjs` that the ui halves and the fit halves each run every
+  #   test of their project once (about 2 minutes).
   # - `fit A`, `fit B`: the pier fit file on seed 1, split by test name. A runs the describes named
-  #   in FIT_SPLIT and B every other test (negative lookahead), so no test can fall between them;
-  #   `fit A` also proves that with `scripts/check-test-split.mjs`, as it does the ui halves.
+  #   in FIT_SPLIT and B every other test (negative lookahead), so no test can fall between them.
   #   The file runs in one worker, so file sharding cannot split it (alone it took 13 minutes).
   # - `seeds …`: every template on seeds 2 to 9, two seeds a job. Other seeds draw other numbers
   #   and layouts, and some templates fit their first item but not others (#35). About 78 s a
@@ -116,9 +117,12 @@ jobs:
           cache: pnpm
       - run: pnpm i --frozen-lockfile
       - run: pnpm content:build
-      - if: matrix.fit == 'A'
+      - if: matrix.ui == 2
         name: The stories entries together run every test of both browser projects
         run: node scripts/check-test-split.mjs
+      # TEMPORARY (PR #166 only, removed before review): the fonts the image resolves.
+      - if: matrix.fit == 'A'
+        run: node scripts/font-probe.tmp.mjs
       - if: matrix.ui
         run: pnpm exec vitest run --project ui-stories --shard=${{ matrix.ui }}/2
       - if: matrix.fit == 'A'

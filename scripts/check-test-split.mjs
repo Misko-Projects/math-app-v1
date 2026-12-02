@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CI `stories (fit A)`: proves that the `stories` entries of .github/workflows/ci.yml together run
+// CI `stories (ui 2/2)`: proves that the `stories` entries of .github/workflows/ci.yml together run
 // every test of the two browser projects, each test once. The ui-stories project is sharded by
 // file (`--shard=1/2`, `--shard=2/2`); the web-fit file on seed 1 is split by test name
 // (`-t "$FIT_SPLIT"` and its negative lookahead). For each project this lists the whole project
