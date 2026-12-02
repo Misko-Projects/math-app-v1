@@ -33,6 +33,13 @@ export {
 } from './interaction/useTapToPlace';
 // The guide chooser (05 §10).
 export { GuideChooser, type GuideChooserProps } from './patterns/GuideChooser';
+export {
+  familyNumber,
+  type RequestCardInfo,
+  RequestColumn,
+  type RequestColumnProps,
+  requestSizes,
+} from './patterns/RequestColumn';
 // Preferences: age mode, reduced motion, tap-only, snap radius, audio, narration text.
 export {
   type NarrationTextResolver,

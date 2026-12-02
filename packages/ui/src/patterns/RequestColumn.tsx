@@ -1,0 +1,373 @@
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { Pebbling } from '../art/characters/Pebbling';
+import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
+import { materialArtFor } from '../art/registry';
+import { useNarrationText, useUiPreferences } from '../preferences/UiProvider';
+import { BigButton } from '../primitives/BigButton';
+import { ArrowIcon, CrateIcon } from '../primitives/icons';
+import { ReplayButton } from '../primitives/presets';
+import { SpeechBubble } from '../primitives/SpeechBubble';
+
+/** One friend asking, as the island's request column shows it. */
+export interface RequestCardInfo {
+  id: string;
+  /** The card's accessible name: who asks, what they say, what they want. */
+  label: string;
+  /** The friend who asks, drawn as on the island; null draws no one. */
+  resident: PebblingSpec | null;
+  /** Material art ids, one per thing the request makes ("how many" is how many pictures). */
+  pictures: string[];
+}
+
+export interface RequestColumnProps {
+  /** The requests in the planner's order (the first is recommended); null while none is offered. */
+  requests: readonly RequestCardInfo[] | null;
+  onPick: (id: string) => void;
+  onHear: (id: string) => void;
+  /** The screen's height in px: the cards' pictures and friends are sized for it. */
+  screenHeight?: number;
+  /**
+   * Says the "more" button's label when it is pressed, from recorded clips (the number, then
+   * "more"); without it the button speaks its label as any button does.
+   */
+  sayMore?: (waiting: number) => void;
+}
+
+/** Px between cards, and between the cards and the button that shows the others (06 §4). */
+const GAP = 12;
+/** The parent gate's corner button beside the column's foot, in px (it is 64 in every mode). */
+const GATE = 64;
+/** The least a counted picture is drawn at, in px (06 §4). */
+export const REQUEST_PICTURE_MIN = 22;
+
+/**
+ * The material pictures leave part of their box empty (a jar draws about 0.77 of it on its longer
+ * side, a plank about 0.95): drawn at this many times their cell, a picture's longer side is
+ * about its cell, and a wide one reaches only a little past it, so the gaps are set to keep
+ * every drawn picture at least 8 px from the next.
+ */
+export const PICTURE_ART_SCALE = 1.15;
+
+/**
+ * A request's picture cells, the gaps between them and the friend's size for a screen `height`
+ * px tall, measured so that the cards stand whole in the column: on the 960 × 600 tablet two
+ * cards and "more" (from grade 1 seven 28 px pictures in a row, 11 px apart; a kindergarten card
+ * four 32 px pictures in a row, or two rows of 25 px for more), at 1280 × 800 all three, 32 px.
+ * The drawn pictures (not their cells) are at least 22 px and 8 px apart.
+ */
+export function requestSizes(height: number, kindergarten: boolean) {
+  const large = height >= 700;
+  return {
+    picture: large ? 32 : kindergarten ? 32 : 28,
+    /** A card with more pictures than `oneRow` draws them in two rows of this size. */
+    many: 25,
+    oneRow: !large && kindergarten ? 4 : Number.POSITIVE_INFINITY,
+    gap: large ? 12 : kindergarten ? 12 : 11,
+    resident: large ? 96 : 88,
+  };
+}
+/**
+ * A Ten Turtle family on a card, in px: each turtle at least 22 px across (it is 18 at 112), so
+ * every one of them can be seen; how many the family is stands on its tag.
+ */
+const FAMILY = 140;
+
+/** A Ten Turtle family (Ten Turtles, and a friend for the ones): its number is its name. */
+export function familyNumber(resident: PebblingSpec | null): number | null {
+  if (!resident || resident.number === null) return null;
+  return effectiveFamily(resident) === 'tens' && resident.number >= 10 ? resident.number : null;
+}
+
+/**
+ * The island's request column (05 §2, 06 §4): a card for each friend asking, the recommended one
+ * first, as many whole cards as the column holds. The others wait behind a button that says how
+ * many ("1 more") and turns to them; it never scrolls. With no request it says so in a line.
+ *
+ * A card is one button (pick the request) with its speaker in the free corner: the bubble shows
+ * what the request makes, one picture each, at least 22 px and 12 px apart; under it the friend
+ * who asks. A Ten Turtle family wears its number on a plain tag.
+ */
+export function RequestColumn({
+  requests,
+  onPick,
+  onHear,
+  screenHeight = 800,
+  sayMore,
+}: RequestColumnProps) {
+  const sizes = requestSizes(screenHeight, useUiPreferences().ageMode === 'k');
+  const text = useNarrationText();
+  const list = useRef<HTMLUListElement>(null);
+  const ghosts = useRef<HTMLDivElement>(null);
+  const all = requests ?? [];
+  const [fits, setFits] = useState(all.length);
+  const [first, setFirst] = useState(0);
+  // After "more", the first card it shows takes the focus, so it is read out and Tab goes on
+  // through the cards it revealed.
+  const paged = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page turns
+  useLayoutEffect(() => {
+    if (!paged.current) return;
+    paged.current = false;
+    list.current?.querySelector<HTMLElement>('button[data-request]')?.focus();
+  }, [first]);
+  const ids = all.map((r) => r.id).join(' ');
+  // A new plan: shown from the recommended one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `ids` is the plan
+  useLayoutEffect(() => setFirst(0), [ids]);
+  const shown = Math.max(1, Math.min(fits, all.length));
+  const waiting = all.length - shown;
+  // As many whole cards as the list holds, from the first shown (at least one). Every card is
+  // measured as an unseen copy, and the foot always keeps the "more" button's room, so the count
+  // depends only on the cards and the column: it never changes because the button came or went.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for a new plan or page
+  useLayoutEffect(() => {
+    const el = list.current;
+    const copies = ghosts.current;
+    if (!el || !copies) return;
+    const measure = () => {
+      const room = el.clientHeight;
+      if (all.length === 0) return;
+      // Not laid out (no layout engine, or not yet): every card shows.
+      if (room === 0) {
+        setFits(all.length);
+        return;
+      }
+      const height = new Map(
+        Array.from(copies.children).map((c) => [
+          c.getAttribute('data-ghost'),
+          (c as HTMLElement).offsetHeight,
+        ]),
+      );
+      let used = 0;
+      let n = 0;
+      for (let i = 0; i < all.length; i += 1) {
+        const id = (all[(first + i) % all.length] as RequestCardInfo).id;
+        const next = used + (n > 0 ? GAP : 0) + (height.get(id) ?? 0);
+        if (n > 0 && next > room + 0.5) break;
+        used = next;
+        n += 1;
+      }
+      setFits(n);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    for (const c of copies.children) observer.observe(c);
+    return () => observer.disconnect();
+  }, [first, ids]);
+
+  if (all.length === 0)
+    return (
+      <div className="flex min-h-0 flex-1 flex-col" data-testid="requests-none">
+        <SpeechBubble say="ui.island.none" tail="none" showText />
+      </div>
+    );
+  const order = Array.from({ length: shown }, (_, i) => (first + i) % all.length);
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col" style={{ gap: GAP }}>
+      {/* Unseen copies of every card, for their heights: never read, focused or pressed. */}
+      <div
+        ref={ghosts}
+        className="pointer-events-none invisible absolute inset-x-0 top-0 flex flex-col"
+        aria-hidden="true"
+        inert
+      >
+        {all.map((request, i) => (
+          <RequestCard
+            key={request.id}
+            request={request}
+            recommended={i === 0}
+            sizes={sizes}
+            ghost
+          />
+        ))}
+      </div>
+      <ul
+        ref={list}
+        className="flex min-h-0 flex-1 flex-col"
+        style={{ gap: GAP }}
+        aria-label={text('ui.island.requests')}
+        data-testid="requests"
+        data-shown={shown}
+        data-waiting={waiting}
+      >
+        {order.map((i) => {
+          const request = all[i] as RequestCardInfo;
+          return (
+            <RequestCard
+              key={request.id}
+              request={request}
+              recommended={i === 0}
+              sizes={sizes}
+              onPick={() => onPick(request.id)}
+              onHear={() => onHear(request.id)}
+            />
+          );
+        })}
+      </ul>
+      {/* The foot: the button that shows the others, clear of the parent gate in the corner. Its
+          room is kept while every card shows (the button is then unseen and inert). */}
+      <div
+        className="flex shrink-0 items-end"
+        style={{ minHeight: GATE, paddingRight: GATE + GAP }}
+      >
+        <span
+          className={waiting > 0 ? 'flex' : 'invisible flex'}
+          data-testid={waiting > 0 ? 'requests-more' : undefined}
+          data-waiting={waiting}
+          aria-hidden={waiting > 0 ? undefined : true}
+          inert={waiting === 0}
+        >
+          <BigButton
+            label="ui.island.more"
+            labelVars={{ n: Math.max(1, waiting) }}
+            icon={<ArrowIcon />}
+            tone="cloud"
+            showLabel
+            speak={sayMore ? 'never' : 'always'}
+            onPress={() => {
+              sayMore?.(waiting);
+              paged.current = true;
+              setFirst((f) => (f + shown) % all.length);
+            }}
+          />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Picture({ art, size }: { art: string; size: number }) {
+  const Icon = materialArtFor(art);
+  // The art is drawn larger than its cell and centred on it, so what is drawn fills the cell.
+  const drawn = Math.round(size * PICTURE_ART_SCALE);
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size, overflow: 'visible' }}
+      data-picture={art}
+    >
+      {Icon ? <Icon size={drawn} style={{ flex: 'none' }} /> : null}
+    </span>
+  );
+}
+
+function RequestCard({
+  request,
+  recommended,
+  sizes,
+  onPick,
+  onHear,
+  ghost = false,
+}: {
+  request: RequestCardInfo;
+  recommended: boolean;
+  sizes: ReturnType<typeof requestSizes>;
+  onPick?: () => void;
+  onHear?: () => void;
+  /** An unseen copy for measuring: no name, no data, no presses. */
+  ghost?: boolean;
+}) {
+  const family = familyNumber(request.resident);
+  const size = request.pictures.length > sizes.oneRow ? sizes.many : sizes.picture;
+  const beside = useUiPreferences().ageMode === 'k';
+  const pictures: ReactNode =
+    request.pictures.length > 0 ? (
+      request.pictures.map((art, n) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
+        <Picture key={n} art={art} size={size} />
+      ))
+    ) : (
+      <CrateIcon width={48} height={48} />
+    );
+  const bubble = (
+    <SpeechBubble recommended={recommended} tail="bottom-left" className="ni-bubble--card">
+      <span
+        className="flex flex-wrap items-center justify-center"
+        style={{ gap: sizes.gap, minHeight: size }}
+      >
+        {pictures}
+      </span>
+    </SpeechBubble>
+  );
+  // The friend who asks; a Ten Turtle family with its number on a plain tag.
+  const friend = (
+    <>
+      {request.resident ? (
+        <Pebbling
+          {...request.resident}
+          pose={recommended ? 'wave' : 'idle'}
+          size={family === null ? sizes.resident : FAMILY}
+        />
+      ) : null}
+      {family !== null ? (
+        <span
+          className="bg-paper font-display text-[2rem] font-bold text-ink"
+          style={{ borderRadius: 12, paddingInline: 8, lineHeight: 1.2 }}
+          data-family-tag={family}
+        >
+          {family}
+        </span>
+      ) : null}
+    </>
+  );
+  // The speaker's place: the speaker stands in it (the card's corner), so it never lies over the
+  // bubble or the friend, and stays 12 px under the bubble.
+  const speakerPlace = (
+    <span
+      aria-hidden="true"
+      className="ml-auto shrink-0"
+      data-speaker-place=""
+      style={{ width: 'var(--target-icon)', height: 'var(--target-icon)', alignSelf: 'flex-end' }}
+    />
+  );
+  return (
+    <li
+      className="pointer-events-auto relative shrink-0"
+      data-ghost={ghost ? request.id : undefined}
+    >
+      <button
+        type="button"
+        className={`flex w-full cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+          beside ? '' : 'flex-col'
+        }`}
+        style={{ gap: GAP, borderRadius: 28 }}
+        aria-label={ghost ? undefined : request.label}
+        data-request={ghost ? undefined : request.id}
+        data-recommended={recommended && !ghost ? 'true' : undefined}
+        data-family={ghost ? undefined : (family ?? undefined)}
+        onClick={onPick}
+      >
+        {beside ? (
+          // Kindergarten's 88 px speaker stands beside the bubble and the friend.
+          <>
+            <span className="flex min-w-0 flex-1 flex-col gap-2">
+              {bubble}
+              <span className="flex items-end gap-2">{friend}</span>
+            </span>
+            {speakerPlace}
+          </>
+        ) : (
+          // From grade 1 the bubble spans the card (seven pictures in a row), the friend and the
+          // speaker under it.
+          <>
+            {bubble}
+            <span className="flex items-end gap-2">
+              {friend}
+              {speakerPlace}
+            </span>
+          </>
+        )}
+      </button>
+      {/* Inline: the app's stylesheet is built from its own sources, not this package's. The
+          speaker's box is as tall as its place (its wrap keeps room under it for a caption). */}
+      <span
+        className="absolute flex"
+        style={{ right: 0, bottom: 0, height: 'var(--target-icon)', alignItems: 'flex-start' }}
+      >
+        <ReplayButton caption={false} onPress={() => onHear?.()} />
+      </span>
+    </li>
+  );
+}

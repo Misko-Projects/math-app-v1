@@ -142,7 +142,9 @@ export function HoldToOpen({
           className={[
             'w-max max-w-[16rem] rounded-2xl bg-ink px-3 py-2 text-center text-base font-bold text-cloud shadow-lg',
             // On the gate screen the hint takes its own space, so it never covers other controls.
-            large ? 'mt-4' : 'absolute right-0 bottom-full z-10 mb-3',
+            // Elsewhere it is read over them but takes no press: what it lies over stays a whole
+            // target (the island's column of controls, for one).
+            large ? 'mt-4' : 'pointer-events-none absolute right-0 bottom-full z-10 mb-3',
           ].join(' ')}
         >
           Grown-ups: keep holding for 2 seconds

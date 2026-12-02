@@ -104,7 +104,7 @@ export default function DecorTray({
           );
         })}
       </ul>
-      <div className="flex items-start justify-center gap-4">
+      <div className="flex flex-wrap items-start justify-center gap-4">
         {pages > 1 ? (
           <>
             <IconButton

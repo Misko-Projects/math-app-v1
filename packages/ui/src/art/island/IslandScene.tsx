@@ -87,6 +87,13 @@ export function clampCamera(camera: { x: number; y: number }): { x: number; y: n
 }
 
 export interface IslandSceneProps extends Omit<ArtProps, 'lighting'> {
+  /** Leave out the sun and the drifting clouds (the home's top row lies over the sky). */
+  bareSky?: boolean;
+  /**
+   * Where the sky meets the sea, in scene units (default: the layout's horizon). The home puts
+   * it just under its top row, so the cloud bank's scallops never run behind a caption.
+   */
+  horizon?: number;
   /** GameData `island` (rings and road). */
   island: Pick<IslandDef, 'rings' | 'road'>;
   /** IslandState.ringsUnlocked: how many rings are land (≥ 1, the starting sandbar). */
@@ -131,6 +138,8 @@ export function IslandScene({
   roadLength,
   counting = null,
   lighting = 'day',
+  bareSky = false,
+  horizon = HORIZON_Y,
   camera = { x: 0, y: 0 },
   plotMarkers = [],
   crop,
@@ -226,19 +235,19 @@ export function IslandScene({
         <clipPath id={clip}>
           <rect
             x={-SCENE_BLEED}
-            y={HORIZON_Y}
+            y={horizon}
             width={SCENE_W + 2 * SCENE_BLEED}
             height={SCENE_H + SCENE_BLEED}
           />
         </clipPath>
       </defs>
-      <Sky width={SCENE_W} horizon={HORIZON_Y} lighting={lighting} grain={grain} />
+      <Sky width={SCENE_W} horizon={horizon} lighting={lighting} grain={grain} bare={bareSky} />
       {/* Only the drifting wave glyphs are clipped to the sea; the island never needs a clip. */}
       <g clipPath={`url(#${clip})`}>
         <Sea
           width={SCENE_W}
-          top={HORIZON_Y}
-          height={SCENE_H - HORIZON_Y}
+          top={horizon}
+          height={SCENE_H - horizon}
           far={shift('seaFar')}
           near={shift('seaNear')}
           calm={{ ...shallows, ...isl }}

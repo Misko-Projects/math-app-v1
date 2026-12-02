@@ -270,9 +270,9 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
         /^\S+ Can you help me make some things\? (road stones|light)$/,
       );
       expect(bubble.querySelectorAll('.ni-bubble svg').length).toBeGreaterThanOrEqual(1);
-      // A resident stands under its bubble, beside the speaker's place.
-      expect(bubble.querySelectorAll(':scope > span > svg')).toHaveLength(1);
-      expect(bubble.querySelectorAll(':scope > span > [data-speaker-place]')).toHaveLength(1);
+      // The resident who asks stands under its bubble, and the speaker has its own place.
+      expect(bubble.querySelectorAll('svg[data-pebbling]')).toHaveLength(1);
+      expect(bubble.querySelectorAll('[data-speaker-place]')).toHaveLength(1);
     }
     // Nothing is written by looking, only the child's starting level (04 §5) before the plan.
     expect(await types(app)).toEqual(['session.started', 'placement.completed']);
