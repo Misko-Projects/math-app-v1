@@ -6,7 +6,7 @@ import type { Expression } from './face';
 import { sampleAvatars } from './sample';
 
 /*
- * The child's felt doll (05 §9, issue #19). `Sampled200` is the layering check of the issue's
+ * The child's felt doll (05 §9, issue #19). `Sampled200Part1` to `Part4` are the layering check of the issue's
  * acceptance: 200 seeded specs (every option at least once, every hair class × hat kind ×
  * glasses), each checked in the browser for layering glitches.
  */
@@ -54,128 +54,147 @@ const COVERING = '[data-layer="hair-front"],[data-layer="hat"],[data-layer="acce
 
 const center = (r: DOMRect) => [r.left + r.width / 2, r.top + r.height / 2] as const;
 
-export const Sampled200: StoryObj = {
-  render: () => (
-    <div
-      data-reduced-motion="true"
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 8, background: '#f3e6cc' }}
-    >
-      {CELLS.map(({ s, i, key }) => (
-        <div key={key} data-spec={i} style={{ width: 120, height: 120 }}>
-          <AvatarArt
-            avatar={s}
-            framing="full"
-            tier="lg"
-            ring={RINGS[i % 6] as string}
-            className="size-full"
-          />
-        </div>
-      ))}
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const cells = [...canvasElement.querySelectorAll<HTMLElement>('[data-spec]')];
-    await expect(cells.length).toBe(200);
-    for (const cell of cells) {
-      const i = Number(cell.dataset.spec);
-      const spec = SPECS[i];
-      if (!spec) throw new Error(`no spec ${i}`);
-      const tag = `spec ${i} (${spec.skinTone} ${spec.hairStyle} ${spec.hat ?? '-'} ${spec.glasses ?? '-'})`;
-      const svg = cell.querySelector('svg') as SVGSVGElement;
-      const fill = svg.querySelector('[data-pass="fill"]') as SVGGElement;
-      // No broken geometry.
-      await expect(svg.outerHTML.includes('NaN'), tag).toBe(false);
-      // Every required layer is there and paints something; worn items are drawn, others not.
-      const layers = [...fill.querySelectorAll<SVGGElement>('[data-layer]')];
-      const names = layers.map((l) => l.dataset.layer as string);
-      for (const r of REQUIRED) {
-        const el = layers.find((l) => l.dataset.layer === r);
-        await expect(el, `${tag}: ${r}`).toBeDefined();
-        const b = (el as SVGGElement).getBBox();
-        await expect(b.width > 0 && b.height > 0, `${tag}: ${r} is empty`).toBe(true);
-      }
-      await expect(names.includes('glasses'), `${tag}: glasses`).toBe(spec.glasses !== null);
-      await expect(names.includes('hat'), `${tag}: hat`).toBe(spec.hat !== null);
-      // Z-order: the layers come in the declared order.
-      const idx = names.map((n) => ORDER.indexOf(n));
-      await expect(idx.includes(-1), `${tag}: unknown layer`).toBe(false);
-      await expect(
-        [...idx].sort((a, b) => a - b),
-        `${tag}: z-order ${names.join(',')}`,
-      ).toEqual(idx);
-      // A hat that covers hides every hair part above the brim line.
-      if (hatCovers(spec.hat)) {
-        for (const h of fill.querySelectorAll('[data-layer^="hair-"]')) {
-          await expect(h.getAttribute('clip-path'), `${tag}: hair under the hat`).toMatch(
-            /^url\(#brim/,
-          );
+/** 50 of the 200 specs: the check runs in four stories so each stays well inside the timeout. */
+function sampled(part: 0 | 1 | 2 | 3): StoryObj {
+  const part50 = CELLS.slice(part * 50, part * 50 + 50);
+  return {
+    render: () => (
+      <div
+        data-reduced-motion="true"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 8, background: '#f3e6cc' }}
+      >
+        {part50.map(({ s, i, key }) => (
+          <div key={key} data-spec={i} style={{ width: 120, height: 120 }}>
+            <AvatarArt
+              avatar={s}
+              framing="full"
+              tier="lg"
+              ring={RINGS[i % 6] as string}
+              className="size-full"
+            />
+          </div>
+        ))}
+      </div>
+    ),
+    play: async ({ canvasElement }) => {
+      const shown = [...canvasElement.querySelectorAll<HTMLElement>('[data-spec]')];
+      await expect(shown.length).toBe(50);
+      for (const cell of shown) {
+        const i = Number(cell.dataset.spec);
+        const spec = SPECS[i];
+        if (!spec) throw new Error(`no spec ${i}`);
+        const tag = `spec ${i} (${spec.skinTone} ${spec.hairStyle} ${spec.hat ?? '-'} ${spec.glasses ?? '-'})`;
+        const svg = cell.querySelector('svg') as SVGSVGElement;
+        const fill = svg.querySelector('[data-pass="fill"]') as SVGGElement;
+        // No broken geometry.
+        await expect(svg.outerHTML.includes('NaN'), tag).toBe(false);
+        // Every required layer is there and paints something; worn items are drawn, others not.
+        const layers = [...fill.querySelectorAll<SVGGElement>('[data-layer]')];
+        const names = layers.map((l) => l.dataset.layer as string);
+        for (const r of REQUIRED) {
+          const el = layers.find((l) => l.dataset.layer === r);
+          await expect(el, `${tag}: ${r}`).toBeDefined();
+          const b = (el as SVGGElement).getBBox();
+          await expect(b.width > 0 && b.height > 0, `${tag}: ${r} is empty`).toBe(true);
         }
-      }
-      // Nothing of the doll leaves the ring (hair and hats clear it alike).
-      cell.scrollIntoView({ block: 'center' });
-      const box = svg.getBoundingClientRect();
-      const doll = fill.getBoundingClientRect();
-      const m = box.width * 0.03;
-      await expect(
-        doll.top >= box.top + m && doll.bottom <= box.bottom - m,
-        `${tag}: inside the ring`,
-      ).toBe(true);
-      await expect(
-        doll.left >= box.left && doll.right <= box.right,
-        `${tag}: inside the ring`,
-      ).toBe(true);
-      // The hair, the hat and the feet stay inside the round ring with one margin (2 % of the
-      // avatar): points along every outline, in screen space, against the ring's radius.
-      const cx = box.left + box.width / 2;
-      const cy = box.top + box.height / 2;
-      const limit = box.width * (0.46 - 0.02);
-      for (const path of fill.querySelectorAll<SVGPathElement>(
-        '[data-layer^="hair-"] path, [data-layer="hat"] path, [data-layer="shoes"] path',
-      )) {
-        const ctm = path.getScreenCTM();
-        const len = path.getTotalLength();
-        if (!ctm || !(len > 0)) continue;
-        let worst = 0;
-        for (let k = 0; k < 16; k += 1) {
-          const p = path.getPointAtLength((len * k) / 16).matrixTransform(ctm);
-          worst = Math.max(worst, Math.hypot(p.x - cx, p.y - cy));
-        }
-        const where = path.closest('[data-layer]')?.getAttribute('data-layer');
+        await expect(names.includes('glasses'), `${tag}: glasses`).toBe(spec.glasses !== null);
+        await expect(names.includes('hat'), `${tag}: hat`).toBe(spec.hat !== null);
+        // Z-order: the layers come in the declared order.
+        const idx = names.map((n) => ORDER.indexOf(n));
+        await expect(idx.includes(-1), `${tag}: unknown layer`).toBe(false);
         await expect(
-          worst <= limit,
-          `${tag}: ${where} inside the ring (${worst.toFixed(1)} of ${limit.toFixed(1)} px)`,
+          [...idx].sort((a, b) => a - b),
+          `${tag}: z-order ${names.join(',')}`,
+        ).toEqual(idx);
+        // A hat that covers hides every hair part above the brim line.
+        if (hatCovers(spec.hat)) {
+          for (const h of fill.querySelectorAll('[data-layer^="hair-"]')) {
+            await expect(h.getAttribute('clip-path'), `${tag}: hair under the hat`).toMatch(
+              /^url\(#brim/,
+            );
+          }
+        }
+        // Nothing of the doll leaves the ring (hair and hats clear it alike).
+        cell.scrollIntoView({ block: 'center' });
+        const box = svg.getBoundingClientRect();
+        const doll = fill.getBoundingClientRect();
+        const m = box.width * 0.03;
+        await expect(
+          doll.top >= box.top + m && doll.bottom <= box.bottom - m,
+          `${tag}: inside the ring`,
         ).toBe(true);
-      }
-      // A doll wears a hat or a head accessory, never both drawn through each other.
-      const hat = fill.querySelector('[data-layer="hat"]');
-      const headAcc = fill.querySelector('[data-layer="accessory-head"]');
-      if (hat && headAcc) {
-        const a = hat.getBoundingClientRect();
-        const b = headAcc.getBoundingClientRect();
-        const overlap =
-          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        await expect(overlap, `${tag}: head accessory overlaps the hat`).toBe(false);
-      }
-      // The eyes and the mouth are never covered by hair, a hat or a head accessory; each eye
-      // sits inside its lens when glasses are worn.
-      const lenses = [...fill.querySelectorAll('[data-part="lens"]')].map((l) =>
-        l.getBoundingClientRect(),
-      );
-      for (const part of fill.querySelectorAll('[data-part="eye"],[data-part="mouth"]')) {
-        const [x, y] = center(part.getBoundingClientRect());
-        const top = document.elementFromPoint(x, y);
         await expect(
-          top?.closest(COVERING) ?? null,
-          `${tag}: ${part.getAttribute('data-part')} covered`,
-        ).toBeNull();
-        if (part.getAttribute('data-part') === 'eye' && spec.glasses) {
-          const inLens = lenses.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom);
-          await expect(inLens, `${tag}: eye inside its lens`).toBe(true);
+          doll.left >= box.left && doll.right <= box.right,
+          `${tag}: inside the ring`,
+        ).toBe(true);
+        // The hair, the hat and the feet stay inside the round ring with one margin (2 % of the
+        // avatar): points along every outline, in screen space, against the ring's radius.
+        const cx = box.left + box.width / 2;
+        const cy = box.top + box.height / 2;
+        const limit = box.width * (0.46 - 0.02);
+        for (const path of fill.querySelectorAll<SVGPathElement>(
+          '[data-layer^="hair-"] path, [data-layer="hat"] path, [data-layer="shoes"] path',
+        )) {
+          // Cheap first: a piece whose whole box is inside the ring needs no sampling.
+          const r = path.getBoundingClientRect();
+          const far = Math.max(
+            ...[r.left, r.right].flatMap((x) =>
+              [r.top, r.bottom].map((y) => Math.hypot(x - cx, y - cy)),
+            ),
+          );
+          if (far <= limit) continue;
+          const ctm = path.getScreenCTM();
+          const len = path.getTotalLength();
+          if (!ctm || !(len > 0)) continue;
+          let worst = 0;
+          for (let k = 0; k < 16; k += 1) {
+            const p = path.getPointAtLength((len * k) / 16).matrixTransform(ctm);
+            worst = Math.max(worst, Math.hypot(p.x - cx, p.y - cy));
+          }
+          const where = path.closest('[data-layer]')?.getAttribute('data-layer');
+          await expect(
+            worst <= limit,
+            `${tag}: ${where} inside the ring (${worst.toFixed(1)} of ${limit.toFixed(1)} px)`,
+          ).toBe(true);
+        }
+        // A doll wears a hat or a head accessory, never both drawn through each other.
+        const hat = fill.querySelector('[data-layer="hat"]');
+        const headAcc = fill.querySelector('[data-layer="accessory-head"]');
+        if (hat && headAcc) {
+          const a = hat.getBoundingClientRect();
+          const b = headAcc.getBoundingClientRect();
+          const overlap =
+            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          await expect(overlap, `${tag}: head accessory overlaps the hat`).toBe(false);
+        }
+        // The eyes and the mouth are never covered by hair, a hat or a head accessory; each eye
+        // sits inside its lens when glasses are worn.
+        const lenses = [...fill.querySelectorAll('[data-part="lens"]')].map((l) =>
+          l.getBoundingClientRect(),
+        );
+        for (const part of fill.querySelectorAll('[data-part="eye"],[data-part="mouth"]')) {
+          const [x, y] = center(part.getBoundingClientRect());
+          const top = document.elementFromPoint(x, y);
+          await expect(
+            top?.closest(COVERING) ?? null,
+            `${tag}: ${part.getAttribute('data-part')} covered`,
+          ).toBeNull();
+          if (part.getAttribute('data-part') === 'eye' && spec.glasses) {
+            const inLens = lenses.some(
+              (r) => x > r.left && x < r.right && y > r.top && y < r.bottom,
+            );
+            await expect(inLens, `${tag}: eye inside its lens`).toBe(true);
+          }
         }
       }
-    }
-  },
-};
+    },
+  };
+}
+
+export const Sampled200Part1 = sampled(0);
+export const Sampled200Part2 = sampled(1);
+export const Sampled200Part3 = sampled(2);
+export const Sampled200Part4 = sampled(3);
 
 const ONE = { ...(SPECS[2] as (typeof SPECS)[number]), hat: null };
 
