@@ -1,10 +1,4 @@
 @import "tailwindcss";
-/*
- * Tailwind scans this app, but not packages/ui: the app reaches it through node_modules, which
- * Tailwind skips. Without this line a utility only packages/ui uses is missing from the app's
- * stylesheet, though Storybook (which scans ../src) draws it. Guarded by styles.tailwind.test.ts.
- */
-@source "../../../packages/ui/src";
 
 /*
  * Design tokens and primitives come from the design system (packages/ui, 05 §11, 06 §4–§7):
@@ -16,6 +10,13 @@
 @import "@number-island/ui/primitives.css";
 /* Art kit idle loops (05 §11), with their own reduced-motion rules (06 §7). */
 @import "@number-island/ui/art.css";
+
+/*
+ * Tailwind scans this app, but not packages/ui: the app reaches it through node_modules, which
+ * Tailwind skips. Without this line a utility only packages/ui uses is missing from the app's
+ * stylesheet, though Storybook (which scans ../src) draws it. Guarded by styles.tailwind.test.ts.
+ */
+@source "../../../packages/ui/src";
 
 @layer base {
   html,
