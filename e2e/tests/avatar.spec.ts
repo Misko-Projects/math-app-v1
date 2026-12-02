@@ -27,8 +27,8 @@ test('the picker draws each child as their doll from the first card, then the ho
     const seen: string[] = [];
     (window as unknown as { __avatars: string[] }).__avatars = seen;
     new MutationObserver(() => {
-      for (const svg of document.querySelectorAll(
-        '[data-testid="profile-cards"] svg[data-avatar]',
+      for (const svg of Array.from(
+        document.querySelectorAll('[data-testid="profile-cards"] svg[data-avatar]'),
       )) {
         seen.push(svg.getAttribute('data-avatar') ?? '');
       }

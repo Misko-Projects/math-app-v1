@@ -124,6 +124,19 @@ export const Sampled200: StoryObj = {
         doll.left >= box.left && doll.right <= box.right,
         `${tag}: inside the ring`,
       ).toBe(true);
+      // A hat's brim and bill stay inside the round ring, not only the square box.
+      const hat = fill.querySelector('[data-layer="hat"]');
+      if (hat) {
+        const r = hat.getBoundingClientRect();
+        const cx = box.left + box.width / 2;
+        const dy = r.top + r.height / 2 - (box.top + box.height / 2);
+        const R = box.width * 0.46;
+        const half = Math.sqrt(Math.max(0, R * R - dy * dy));
+        await expect(
+          r.left >= cx - half - 1 && r.right <= cx + half + 1,
+          `${tag}: hat inside the ring`,
+        ).toBe(true);
+      }
       // The eyes and the mouth are never covered by hair, a hat or a head accessory; each eye
       // sits inside its lens when glasses are worn.
       const lenses = [...fill.querySelectorAll('[data-part="lens"]')].map((l) =>

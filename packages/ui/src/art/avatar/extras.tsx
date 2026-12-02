@@ -84,7 +84,9 @@ function band(w: number, y: number, h: number): string {
 
 function Cap({ w, c }: { w: number; c: string }) {
   const y = BRIM_Y + 3;
-  const bill = `M${100 + w * 0.2},${y - 2}C${100 + w * 0.7},${y - 6} ${100 + w + 16},${y - 4} ${100 + w + 22},${y + 4}C${100 + w + 16},${y + 10} ${100 + w * 0.6},${y + 9} ${100 + w * 0.2},${y + 5}Z`;
+  // The bill reaches at most 86 units right of centre, so on tall hair it stays inside the ring.
+  const t = Math.min(w + 22, 86);
+  const bill = `M${100 + w * 0.2},${y - 2}C${100 + w * 0.7},${y - 6} ${100 + t - 6},${y - 4} ${100 + t},${y + 4}C${100 + t - 6},${y + 10} ${100 + w * 0.6},${y + 9} ${100 + w * 0.2},${y + 5}Z`;
   return (
     <g data-part="hat-cap">
       <P d={dome(w, y)} fill={c} grain puff lift />
@@ -124,13 +126,14 @@ function Beanie({ w, c }: { w: number; c: string }) {
 
 function SunHat({ w, c }: { w: number; c: string }) {
   const y = BRIM_Y + 2;
+  // The brim is capped at 88 units each side, so on tall hair it still stays inside the ring.
   return (
     <g data-part="hat-sun">
-      <P d={ellipse(100, y, w + 22, 10)} fill={c} grain puff lift />
+      <P d={ellipse(100, y, Math.min(w + 22, 88), 10)} fill={c} grain puff lift />
       <P d={dome(w * 0.82, y - 2, CROWN + 2)} fill={c} grain puff />
       <P d={band(w * 0.82, y - 2, 6)} fill={CLOTH.coral as string} />
       <Stitch
-        d={`M${100 - w - 14},${y + 2}Q100,${y + 9} ${100 + w + 14},${y + 2}`}
+        d={`M${100 - Math.min(w + 14, 80)},${y + 2}Q100,${y + 9} ${100 + Math.min(w + 14, 80)},${y + 2}`}
         color={threadOn(c)}
       />
     </g>

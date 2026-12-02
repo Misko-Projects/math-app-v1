@@ -103,6 +103,8 @@ export function ChildAvatar({
     );
   }
   const full = size >= FULL_FROM;
+  // On the whole doll the badge sits low in the corner, clear of the doll's right mitten.
+  const b = full ? { x: 168, y: 168, r: 29, font: 33 } : { x: 160, y: 156, r: 34, font: 40 };
   return (
     <art.AvatarArt
       avatar={avatar}
@@ -114,16 +116,16 @@ export function ChildAvatar({
     >
       {letter ? (
         <g style={{ filter: LIFT }} data-part="badge">
-          <circle cx={160} cy={156} r={34} fill={accent.ring} />
-          <circle cx={160} cy={156} r={27} fill={FELT.inner} />
+          <circle cx={b.x} cy={b.y} r={b.r} fill={accent.ring} />
+          <circle cx={b.x} cy={b.y} r={b.r - 7} fill={FELT.inner} />
           <text
-            x={160}
-            y={157}
+            x={b.x}
+            y={b.y + 1}
             textAnchor="middle"
             dominantBaseline="central"
             fontFamily="'Baloo 2', ui-rounded, system-ui, sans-serif"
             fontWeight={800}
-            fontSize={40}
+            fontSize={b.font}
             fill={FELT.ink}
             data-part="letter"
           >
