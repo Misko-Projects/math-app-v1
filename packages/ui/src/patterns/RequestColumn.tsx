@@ -24,20 +24,25 @@ export interface RequestColumnProps {
   requests: readonly RequestCardInfo[] | null;
   onPick: (id: string) => void;
   onHear: (id: string) => void;
-  /** A picture's size in px: at least 22 (a counted thing, 06 §4). */
+  /** A picture's size in px: at least 22 (a counted thing, 06 §4); see `requestPicture`. */
   picture?: number;
-  /** A single friend's drawing width in px (a Ten Turtle family is drawn at its own size). */
-  resident?: number;
 }
 
 /** Px between cards, and between the cards and the button that shows the others (06 §4). */
 const GAP = 12;
 /** The parent gate's corner button beside the column's foot, in px (it is 64 in every mode). */
 const GATE = 64;
-/** A single friend's drawing on a card, in px (as on the request row before it). */
-const RESIDENT = 112;
+/**
+ * A single friend's drawing width on a card, in px (about 73 tall): small enough that two cards
+ * stand whole in the column at 960 × 600 and three at 1280 × 800.
+ */
+const RESIDENT = 80;
 /** The least a counted picture is drawn at, in px (06 §4). */
 export const REQUEST_PICTURE_MIN = 22;
+
+/** A request's pictures for a screen `height` px tall: 22 px at 600, 26 at 800, at most 32. */
+export const requestPicture = (height: number) =>
+  Math.round(Math.min(32, Math.max(REQUEST_PICTURE_MIN, height * 0.033)));
 /**
  * A Ten Turtle family on a card, in px: each turtle at least 22 px across (it is 18 at 112), so
  * every one of them can be seen; how many the family is stands on its tag.
@@ -64,9 +69,8 @@ export function RequestColumn({
   onPick,
   onHear,
   picture = REQUEST_PICTURE_MIN,
-  resident = RESIDENT,
 }: RequestColumnProps) {
-  const sizes = { picture: Math.max(REQUEST_PICTURE_MIN, picture), resident };
+  const sizes = { picture: Math.max(REQUEST_PICTURE_MIN, picture), resident: RESIDENT };
   const text = useNarrationText();
   const list = useRef<HTMLUListElement>(null);
   const all = requests ?? [];
@@ -207,7 +211,7 @@ function RequestCard({
         data-family={family ?? undefined}
         onClick={onPick}
       >
-        <span className="flex min-w-0 flex-1 flex-col items-stretch" style={{ gap: GAP }}>
+        <span className="flex min-w-0 flex-1 flex-col items-stretch gap-2">
           <SpeechBubble recommended={recommended} tail="bottom-left">
             <span
               className="flex flex-wrap items-center justify-center"

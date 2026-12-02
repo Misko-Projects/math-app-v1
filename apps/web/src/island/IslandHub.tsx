@@ -43,6 +43,7 @@ import {
   ReplayButton,
   type RequestCardInfo,
   RequestColumn,
+  requestPicture,
   roadMarkBoxes,
   Sheet,
   SpeechBubble,
@@ -194,11 +195,6 @@ function FlagIcon({ size = 48 }: { size?: number }) {
  * 22 px; the friend who asks is drawn a little smaller on the smallest screen.
  */
 const HOME_SIZES = { '--home-column': 'clamp(296px, 26vw, 352px)' } as CSSProperties;
-/** A request's pictures and its friend, in px, for a screen `h` px tall (22 px at 600, 29 at 800). */
-const requestSizes = (h: number) => ({
-  picture: Math.round(Math.min(32, Math.max(22, h * 0.036))),
-  resident: Math.round(Math.min(112, Math.max(80, h * 0.13))),
-});
 
 /** The narrowest view of the map, in scene units: the sandbar fills the screen on day one. */
 const MIN_VIEW_W = 800;
@@ -824,7 +820,7 @@ export function IslandHub({
           ) : !aside ? (
             <RequestColumn
               requests={cards}
-              {...requestSizes(layout?.size.h ?? 800)}
+              picture={requestPicture(layout?.size.h ?? 800)}
               onPick={(id) => {
                 const request = requests?.find((r) => r.id === id);
                 if (request) pick(request);
