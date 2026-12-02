@@ -258,7 +258,8 @@ function RequestCard({
       ) : null}
       {family !== null ? (
         <span
-          className="rounded-[12px] bg-paper px-2 font-display text-[2rem] leading-[1.2] font-bold text-ink"
+          className="bg-paper font-display text-[2rem] font-bold text-ink"
+          style={{ borderRadius: 12, paddingInline: 8, lineHeight: 1.2 }}
           data-family-tag={family}
         >
           {family}
@@ -271,9 +272,9 @@ function RequestCard({
   const speakerPlace = (
     <span
       aria-hidden="true"
-      className="ml-auto shrink-0 self-end"
+      className="ml-auto shrink-0"
       data-speaker-place=""
-      style={{ width: 'var(--target-icon)', height: 'var(--target-icon)' }}
+      style={{ width: 'var(--target-icon)', height: 'var(--target-icon)', alignSelf: 'flex-end' }}
     />
   );
   return (
@@ -283,10 +284,10 @@ function RequestCard({
     >
       <button
         type="button"
-        className={`flex w-full cursor-pointer items-stretch rounded-[28px] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+        className={`flex w-full cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink ${
           beside ? '' : 'flex-col'
         }`}
-        style={{ gap: GAP }}
+        style={{ gap: GAP, borderRadius: 28 }}
         aria-label={ghost ? undefined : request.label}
         data-request={ghost ? undefined : request.id}
         data-recommended={recommended && !ghost ? 'true' : undefined}
@@ -296,7 +297,7 @@ function RequestCard({
         {beside ? (
           // Kindergarten's 88 px speaker stands beside the bubble and the friend.
           <>
-            <span className="flex min-w-0 flex-1 flex-col items-stretch gap-2">
+            <span className="flex min-w-0 flex-1 flex-col gap-2">
               {bubble}
               <span className="flex items-end gap-2">{friend}</span>
             </span>
@@ -314,7 +315,8 @@ function RequestCard({
           </>
         )}
       </button>
-      <span className="absolute right-0 bottom-0">
+      {/* Inline: the app's stylesheet is built from its own sources, not this package's. */}
+      <span className="absolute" style={{ right: 0, bottom: 0 }}>
         <ReplayButton caption={false} onPress={() => onHear?.()} />
       </span>
     </li>
