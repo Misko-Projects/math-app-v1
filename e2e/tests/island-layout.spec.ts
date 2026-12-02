@@ -149,9 +149,65 @@ for (const viewport of VIEWPORTS) {
       .toEqual([]);
     expect(await hidden(page, ON_THE_MAP, COVERS)).toEqual([]);
     expect(await lighthouse.boundingBox()).toEqual(before);
+    // A short press on the parent gate opens its hint over the column: "Go back" (end placing)
+    // stays a whole target over it, hit at its centre and the middles of its edges.
+    await page.getByRole('button', { name: /^Grown-ups/ }).click();
+    await expect(page.locator('#parent-gate-hint')).toBeVisible();
+    const back = page.getByRole('button', { name: 'Go back' });
+    expect(
+      await back.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+        return [
+          [cx, cy],
+          [cx, r.bottom - 6],
+          [r.left + 6, cy],
+          [r.right - 6, cy],
+        ].map(([x, y]) => el.contains(document.elementFromPoint(x as number, y as number)));
+      }),
+    ).toEqual([true, true, true, true]);
     expect(errors).toEqual([]);
   });
 }
+
+// The bottom-left corner wraps rather than clipping: six children on an unnamed island, in
+// portrait, kindergarten mode: every avatar is whole on screen and clear of the parent gate.
+test('in portrait, six children: every avatar in the corner is whole and clear of the gate', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 1280 });
+  const kids = ['Ada', 'Bo', 'Cy', 'Dee', 'Eli', 'Fen'].map((name, i) => ({
+    id: `019c0000-0000-7000-8000-0000000c00a${i}`,
+    name,
+    grade: 'K' as const,
+  }));
+  const [first, ...rest] = kids;
+  if (!first) throw new Error('no child');
+  await seedLocalChild(page, first, ...rest);
+  await page.getByTestId('tap-to-start').click();
+  await page.getByRole('button', { name: 'Ada', exact: true }).click();
+  await expect(page.getByTestId('requests').getByRole('listitem').first()).toBeVisible();
+  const avatars = page.locator('[data-testid="home-corner"] [data-island-avatar]');
+  await expect(avatars).toHaveCount(6);
+  const gate = await page.getByRole('button', { name: /^Grown-ups/ }).boundingBox();
+  if (!gate) throw new Error('no gate');
+  for (const box of await avatars.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }),
+  )) {
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(800);
+    expect(box.bottom).toBeLessThanOrEqual(1280);
+    const overlaps =
+      box.left < gate.x + gate.width &&
+      box.right > gate.x &&
+      box.top < gate.y + gate.height &&
+      box.bottom > gate.y;
+    expect(overlaps).toBe(false);
+  }
+});
 
 /**
  * How far each request's speaker reaches into its own bubble, as `<n> px` lines: the overlap with
@@ -225,7 +281,8 @@ for (const viewport of VIEWPORTS)
       page,
     }) => {
       await page.setViewportSize(viewport);
-      await seedLocalChild(page, ADA, BEN);
+      // Both with the bunny, 22: the narrower guide, whose button must still be a whole target.
+      await seedLocalChild(page, { ...ADA, guide: '22' }, { ...BEN, guide: '22' });
       await seedLocalEvents(page, sharedIslandEvents);
       await page.getByTestId('tap-to-start').click();
       await page.getByRole('button', { name: child.name, exact: true }).click();
@@ -281,6 +338,10 @@ for (const viewport of VIEWPORTS)
       for (const p of fit.pictures) expect(p).toBeGreaterThanOrEqual(22);
       for (const g of fit.gaps) expect(g).toBeGreaterThanOrEqual(12);
       for (const t of fit.tags) expect(t).toBeGreaterThanOrEqual(32);
+      const guide = await page.getByTestId('island-guide').boundingBox();
+      expect(Math.round(Math.min(guide?.width ?? 0, guide?.height ?? 0))).toBeGreaterThanOrEqual(
+        min,
+      );
       expect(fit.outside).toBe(0);
       expect(fit.scroll).toEqual([0, 0]);
     });

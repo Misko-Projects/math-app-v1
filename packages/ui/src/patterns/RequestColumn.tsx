@@ -26,6 +26,11 @@ export interface RequestColumnProps {
   onHear: (id: string) => void;
   /** The screen's height in px: the cards' pictures and friends are sized for it. */
   screenHeight?: number;
+  /**
+   * Says the "more" button's label when it is pressed, from recorded clips (the number, then
+   * "more"); without it the button speaks its label as any button does.
+   */
+  sayMore?: (waiting: number) => void;
 }
 
 /** Px between cards, and between the cards and the button that shows the others (06 §4). */
@@ -76,6 +81,7 @@ export function RequestColumn({
   onPick,
   onHear,
   screenHeight = 800,
+  sayMore,
 }: RequestColumnProps) {
   const sizes = requestSizes(screenHeight, useUiPreferences().ageMode === 'k');
   const text = useNarrationText();
@@ -84,6 +90,15 @@ export function RequestColumn({
   const all = requests ?? [];
   const [fits, setFits] = useState(all.length);
   const [first, setFirst] = useState(0);
+  // After "more", the first card it shows takes the focus, so it is read out and Tab goes on
+  // through the cards it revealed.
+  const paged = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page turns
+  useLayoutEffect(() => {
+    if (!paged.current) return;
+    paged.current = false;
+    list.current?.querySelector<HTMLElement>('button[data-request]')?.focus();
+  }, [first]);
   const ids = all.map((r) => r.id).join(' ');
   // A new plan: shown from the recommended one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `ids` is the plan
@@ -199,8 +214,12 @@ export function RequestColumn({
             icon={<ArrowIcon />}
             tone="cloud"
             showLabel
-            speak="always"
-            onPress={() => setFirst((f) => (f + shown) % all.length)}
+            speak={sayMore ? 'never' : 'always'}
+            onPress={() => {
+              sayMore?.(waiting);
+              paged.current = true;
+              setFirst((f) => (f + shown) % all.length);
+            }}
           />
         </span>
       </div>

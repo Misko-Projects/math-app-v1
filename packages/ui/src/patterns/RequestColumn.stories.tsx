@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import type { PebblingSpec } from '../art/characters/pebbling';
 import { expectTargetSize } from '../test-support/storyHelpers';
 import type { AgeMode } from '../tokens/tokens';
@@ -109,9 +109,12 @@ export const MostAt960: Story = {
     await expectColumnFits(canvasElement, 'g1-up');
     await expect(canvasElement.querySelector('[data-recommended]')).not.toBeNull();
     await userEvent.click(more);
+    // The card it revealed takes the focus (read out); Tab goes on to its speaker.
     const first = c.getAllByRole('listitem')[0]?.querySelector('[data-request]');
     await expect(first?.getAttribute('data-request')).toBe('Bo');
-    await expect(c.getByRole('button', { name: '1 more' })).toHaveFocus();
+    await expect(first).toHaveFocus();
+    await userEvent.tab();
+    await expect(document.activeElement?.closest('li')).toBe(first?.closest('li'));
   },
 };
 
@@ -197,5 +200,28 @@ export const FamilyAsking: Story = {
     await expect(document.activeElement?.closest('li')).toBe(card.closest('li'));
     await userEvent.tab();
     await expect(document.activeElement?.getAttribute('data-request')).toBe('Nell');
+  },
+};
+
+/** "1 more" is said from recorded clips when the island gives it a voice: the number, then "more". */
+const sayMore = fn();
+export const MoreSaysFromClips: Story = {
+  render: () => (
+    <div className="bg-sea-light p-4">
+      <div className="flex flex-col" style={{ width: 296, height: 452 }} data-testid="column-area">
+        <RequestColumn
+          requests={MOST}
+          onPick={() => {}}
+          onHear={() => {}}
+          screenHeight={600}
+          sayMore={sayMore}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    sayMore.mockClear();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: '1 more' }));
+    await expect(sayMore).toHaveBeenCalledWith(1);
   },
 };

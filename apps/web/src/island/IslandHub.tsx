@@ -570,7 +570,7 @@ export function IslandHub({
               onClick={onChangeGuide}
               aria-label={text('ui.guide.change', { name: guideLabel(guideById(child.guide)) })}
               data-testid="island-guide"
-              className="-my-2 flex shrink-0 rounded-card p-1 [&>svg]:!h-[clamp(96px,16vh,128px)] [&>svg]:!w-auto focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
+              className="-my-2 flex min-h-[var(--target-min)] min-w-[var(--target-min)] shrink-0 items-center justify-center rounded-card p-1 [&>svg]:!h-[clamp(96px,16vh,128px)] [&>svg]:!w-auto focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
             >
               <Guide guide={child.guide} mood="talk" height={96} bob />
             </button>
@@ -671,7 +671,7 @@ export function IslandHub({
             is playing (and the island's name), the children of this island, and what the last
             request brought to the Storehouse. */}
         <div
-          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex items-end gap-3"
+          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-wrap items-end gap-3"
           style={{
             right: 'calc(var(--home-column) + max(1rem, env(safe-area-inset-right)) + 12px)',
           }}
@@ -744,7 +744,7 @@ export function IslandHub({
             stone; then the friends asking (or, while the requests step aside, decorate mode's
             tray or the button that ends placing a building); the parent gate is in its corner. */}
         <div
-          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 flex flex-col gap-3"
+          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none z-20 flex flex-col gap-3 [&_button]:pointer-events-auto"
           style={{ width: 'var(--home-column)' }}
           data-room="right"
           data-testid="home-column"
@@ -822,6 +822,11 @@ export function IslandHub({
             <RequestColumn
               requests={cards}
               screenHeight={layout?.size.h ?? 800}
+              // "2 more" from recorded clips: the number, then the word.
+              sayMore={(n) => {
+                audio.cancelSpeech();
+                void audio.sayPhrases([{ number: n }, { id: 'word.more' }]).catch(() => {});
+              }}
               onPick={(id) => {
                 const request = requests?.find((r) => r.id === id);
                 if (request) pick(request);
@@ -834,7 +839,9 @@ export function IslandHub({
           ) : null}
         </div>
       </main>
-      <footer className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-30">
+      {/* Under the column's controls (the column itself lets presses through to it): a short
+          press's hint opens over the column, and its buttons stay whole targets over the hint. */}
+      <footer className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-10">
         <HoldToOpen
           onOpen={() =>
             navigate('/parent', { state: { gateHeldAt: Date.now() } satisfies GateHeldState })
