@@ -120,9 +120,6 @@ jobs:
       - if: matrix.ui == 2
         name: The stories entries together run every test of both browser projects
         run: node scripts/check-test-split.mjs
-      # TEMPORARY (PR #166 only, removed before review): the fonts the image resolves.
-      - if: matrix.fit == 'A'
-        run: node scripts/font-probe.tmp.mjs
       - if: matrix.ui
         run: pnpm exec vitest run --project ui-stories --shard=${{ matrix.ui }}/2
       - if: matrix.fit == 'A'
