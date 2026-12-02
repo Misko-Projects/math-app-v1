@@ -31,7 +31,19 @@ export function Legs({ skin }: { skin: SkinFelt }) {
   );
 }
 
-function Shoe({ id, c, x, s, skin }: { id: string; c: string; x: number; s: 1 | -1; skin: SkinFelt }) {
+function Shoe({
+  id,
+  c,
+  x,
+  s,
+  skin,
+}: {
+  id: string;
+  c: string;
+  x: number;
+  s: 1 | -1;
+  skin: SkinFelt;
+}) {
   const cx = x + s * 3;
   const sole = (
     <Fill>
@@ -45,8 +57,14 @@ function Shoe({ id, c, x, s, skin }: { id: string; c: string; x: number; s: 1 | 
     return (
       <g>
         <P d={ellipse(cx, 232, 12, 8)} fill={skin.fill} puff />
-        <P d={`M${cx - 13},236Q${cx},244 ${cx + 13},236L${cx + 13},239Q${cx},247 ${cx - 13},239Z`} fill={c} />
-        <P d={`M${cx - 9},229Q${cx},224 ${cx + 9},229L${cx + 9},233Q${cx},228 ${cx - 9},233Z`} fill={c} />
+        <P
+          d={`M${cx - 13},236Q${cx},244 ${cx + 13},236L${cx + 13},239Q${cx},247 ${cx - 13},239Z`}
+          fill={c}
+        />
+        <P
+          d={`M${cx - 9},229Q${cx},224 ${cx + 9},229L${cx + 9},233Q${cx},228 ${cx - 9},233Z`}
+          fill={c}
+        />
       </g>
     );
   }
@@ -54,7 +72,11 @@ function Shoe({ id, c, x, s, skin }: { id: string; c: string; x: number; s: 1 | 
     const rain = id === 'rain-boots';
     return (
       <g>
-        <P d={`M${x - 10},${rain ? 206 : 214}L${x + 10},${rain ? 206 : 214}L${x + 10},228L${x - 10},228Z`} fill={c} puff />
+        <P
+          d={`M${x - 10},${rain ? 206 : 214}L${x + 10},${rain ? 206 : 214}L${x + 10},228L${x - 10},228Z`}
+          fill={c}
+          puff
+        />
         <P d={ellipse(cx, 233, 13.5, 9)} fill={c} puff lift />
         {sole}
         {rain ? (
@@ -70,10 +92,16 @@ function Shoe({ id, c, x, s, skin }: { id: string; c: string; x: number; s: 1 | 
       <P d={ellipse(cx, 233, 13.5, 9)} fill={c} puff lift />
       {sole}
       {id === 'sneakers' ? (
-        <Stitch d={`M${cx - 5},228.5L${cx + 3},230.5M${cx - 5},232.5L${cx + 3},234.5`} color={threadOn(c)} />
+        <Stitch
+          d={`M${cx - 5},228.5L${cx + 3},230.5M${cx - 5},232.5L${cx + 3},234.5`}
+          color={threadOn(c)}
+        />
       ) : id === 'strap-shoes' ? (
         <>
-          <P d={`M${cx - 9},227L${cx + 9},227L${cx + 9},230.5L${cx - 9},230.5Z`} fill={shadeOf(c)} />
+          <P
+            d={`M${cx - 9},227L${cx + 9},227L${cx + 9},230.5L${cx - 9},230.5Z`}
+            fill={shadeOf(c)}
+          />
           <P d={circle(cx + s * 6, 229, 2)} fill={CREAM} />
         </>
       ) : (
@@ -149,7 +177,11 @@ export function Bottom({ id, color }: { id: string; color: string }) {
           <P d={LONG_SKIRT} fill={c} grain puff />
           <Stitch d="M56,225L144,225" color={t} />
           <Fill min="md">
-            <path d="M82,188L76,228M100,188L100,228M118,188L124,228" stroke={shadeOf(c)} strokeWidth={1.8} />
+            <path
+              d="M82,188L76,228M100,188L100,228M118,188L124,228"
+              stroke={shadeOf(c)}
+              strokeWidth={1.8}
+            />
           </Fill>
         </>
       );
@@ -245,7 +277,9 @@ export function Top({ id, color }: { id: string; color: string }) {
               strokeLinejoin="round"
             />
           ) : null}
-          {id === 'sweater' ? <path d="M50,197L150,197" stroke={shadeOf(c)} strokeWidth={9} /> : null}
+          {id === 'sweater' ? (
+            <path d="M50,197L150,197" stroke={shadeOf(c)} strokeWidth={9} />
+          ) : null}
         </g>
       </Fill>
       {id === 'hoodie' ? (
@@ -275,7 +309,10 @@ export function Top({ id, color }: { id: string; color: string }) {
           fill="#e8b23a"
         />
       ) : null}
-      <Stitch d={`M${id === 'dress' ? 56 : 66},${hemY}Q100,${hemY + 7} ${id === 'dress' ? 144 : 134},${hemY}`} color={t} />
+      <Stitch
+        d={`M${id === 'dress' ? 56 : 66},${hemY}Q100,${hemY + 7} ${id === 'dress' ? 144 : 134},${hemY}`}
+        color={t}
+      />
     </g>
   );
 }
@@ -292,7 +329,17 @@ function sleeveOf(top: string): 'short' | 'long' {
     : 'long';
 }
 
-function Arm({ side, skin, top, color }: { side: 'l' | 'r'; skin: SkinFelt; top: string; color: string }) {
+function Arm({
+  side,
+  skin,
+  top,
+  color,
+}: {
+  side: 'l' | 'r';
+  skin: SkinFelt;
+  top: string;
+  color: string;
+}) {
   const { x, y } = SHOULDER[side];
   const s = side === 'l' ? -1 : 1;
   const c = cloth(color);
@@ -302,7 +349,14 @@ function Arm({ side, skin, top, color }: { side: 'l' | 'r'; skin: SkinFelt; top:
   return (
     <g transform={`translate(${x} ${y})`} data-part={`arm-${side}`}>
       <g className={`ni-av-arm-${side}`}>
-        <P d={ellipse(0, 0, 9.5, 23)} transform={arm} fill={long ? c : skin.fill} puff lift grain={long} />
+        <P
+          d={ellipse(0, 0, 9.5, 23)}
+          transform={arm}
+          fill={long ? c : skin.fill}
+          puff
+          lift
+          grain={long}
+        />
         <P d={circle(s * 15, 42, 8.4)} fill={skin.fill} puff lift />
         <P d={ellipse(s * 9.5, 37.5, 3.6, 4.6)} fill={skin.fill} puff />
         {long ? (
@@ -348,7 +402,10 @@ export function Neck({ skin, top, color }: { skin: SkinFelt; top: string; color:
         </Fill>
       ) : (
         <Fill>
-          <path d="M88,135C91,144 109,144 112,135L115,136C112,149 88,149 85,136Z" fill={lightOf(c)} />
+          <path
+            d="M88,135C91,144 109,144 112,135L115,136C112,149 88,149 85,136Z"
+            fill={lightOf(c)}
+          />
         </Fill>
       )}
     </g>

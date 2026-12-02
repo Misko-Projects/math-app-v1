@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { contrastRatio, relativeLuminance } from '../../tokens/tokens';
 import { cloth } from './body';
-import { capsule, circle, ellipse, Fill, P, scallopArc, scallopEllipse, Stitch } from './kit';
+import { capsule, circle, ellipse, Fill, P, Stitch, scallopArc, scallopEllipse } from './kit';
 import { edgeOn, HAIR, lightOf, mix, type SkinFelt, shadeOf, threadOn } from './palette';
 
 /*
@@ -87,7 +87,15 @@ const CAP =
   'M46,90C41,51 63,26 100,26C137,26 159,51 154,90C151,78 148,70 143,64C131,57 114,55 100,55C86,55 69,57 57,64C52,70 49,78 46,90Z';
 
 /** Small coil appliqués: open felt rings, sewn on with a dot. */
-function Coils({ pts, p, r = 3.2 }: { pts: readonly (readonly [number, number])[]; p: HairPaint; r?: number }) {
+function Coils({
+  pts,
+  p,
+  r = 3.2,
+}: {
+  pts: readonly (readonly [number, number])[];
+  p: HairPaint;
+  r?: number;
+}) {
   return (
     <Fill min="md">
       <g data-part="texture">
@@ -141,16 +149,16 @@ function Braid({
       <Fill min="md">
         <path d={ticks} stroke={p.shade} strokeWidth={1.5} strokeLinecap="round" fill="none" />
       </Fill>
-      {bead ? <P d={circle(x1, y1 + w + 1.2, w * 0.85)} fill="#e8b23a" part="hair-bead" puff /> : null}
+      {bead ? (
+        <P d={circle(x1, y1 + w + 1.2, w * 0.85)} fill="#e8b23a" part="hair-bead" puff />
+      ) : null}
     </g>
   );
 }
 
 const SHORT: HairStyle = {
   cls: 'close',
-  back: (p) => (
-    <P d="M45,94C39,50 62,24 100,24C138,24 161,50 155,94Z" fill={p.shade} puff />
-  ),
+  back: (p) => <P d="M45,94C39,50 62,24 100,24C138,24 161,50 155,94Z" fill={p.shade} puff />,
   front: (p) => (
     <g>
       <P d={CAP} fill={p.shade} line={p.line} puff />
@@ -215,7 +223,17 @@ const BRAIDS: HairStyle = {
     <g>
       <P d="M42,94C37,48 64,23 100,23C136,23 163,48 158,94Z" fill={p.shade} puff />
       {[44, 53, 147, 156].map((x) => (
-        <Braid key={x} x0={x} y0={92} x1={x + (x < 100 ? -3 : 3)} y1={160} n={7} w={3.6} p={{ ...p, hair: p.shade }} bead={false} />
+        <Braid
+          key={x}
+          x0={x}
+          y0={92}
+          x1={x + (x < 100 ? -3 : 3)}
+          y1={160}
+          n={7}
+          w={3.6}
+          p={{ ...p, hair: p.shade }}
+          bead={false}
+        />
       ))}
     </g>
   ),
@@ -268,7 +286,10 @@ const HIJAB: HairStyle = {
           fillRule="evenodd"
         />
       </Fill>
-      <Stitch d="M40,151C58,156 80,158 100,158C120,158 142,156 160,151" color={threadOn(p.fabric)} />
+      <Stitch
+        d="M40,151C58,156 80,158 100,158C120,158 142,156 160,151"
+        color={threadOn(p.fabric)}
+      />
       <Fill min="md">
         <path
           d="M68,142C78,148 88,150 100,150C112,150 122,148 132,142"
@@ -356,11 +377,24 @@ const BUZZ: HairStyle = {
 
 const BOB: HairStyle = {
   cls: 'full',
-  back: (p) => <P d="M40,92C35,44 64,22 100,22C136,22 165,44 160,92L160,124C160,130 154,132 148,130L52,130C46,132 40,130 40,124Z" fill={p.shade} puff />,
+  back: (p) => (
+    <P
+      d="M40,92C35,44 64,22 100,22C136,22 165,44 160,92L160,124C160,130 154,132 148,130L52,130C46,132 40,130 40,124Z"
+      fill={p.shade}
+      puff
+    />
+  ),
   front: (p) => (
     <g>
       <P d={CAP} fill={p.shade} line={p.line} puff />
-      <P d="M54,66C54,40 74,28 100,28C126,28 146,40 146,66C130,62 116,64 100,64C84,64 70,62 54,66Z" fill={p.hair} line={p.line} puff grain lift />
+      <P
+        d="M54,66C54,40 74,28 100,28C126,28 146,40 146,66C130,62 116,64 100,64C84,64 70,62 54,66Z"
+        fill={p.hair}
+        line={p.line}
+        puff
+        grain
+        lift
+      />
       <P d={lock(56, 46, 48, 126, 10, 0.1)} fill={p.hair} line={p.line} puff lift />
       <P d={lock(144, 46, 152, 126, -10, 0.1)} fill={p.hair} line={p.line} puff lift />
       <Stitch d="M60,62Q100,56 140,62" color={p.thread} />
@@ -371,7 +405,14 @@ const BOB: HairStyle = {
 
 const LONG: HairStyle = {
   cls: 'full',
-  back: (p) => <P d="M38,92C33,44 64,21 100,21C136,21 167,44 162,92L164,166C164,172 158,174 152,172L48,172C42,174 36,172 36,166Z" fill={p.shade} puff grain />,
+  back: (p) => (
+    <P
+      d="M38,92C33,44 64,21 100,21C136,21 167,44 162,92L164,166C164,172 158,174 152,172L48,172C42,174 36,172 36,166Z"
+      fill={p.shade}
+      puff
+      grain
+    />
+  ),
   front: (p) => (
     <g>
       <P d={CAP} fill={p.hair} line={p.line} puff grain />
@@ -391,7 +432,13 @@ const PONYTAIL: HairStyle = {
     <g>
       <P d={lock(146, 50, 170, 132, -12, 0.25)} fill={p.shade} puff lift />
       <Fill min="md">
-        <path d="M152,64Q162,92 166,122" stroke={p.hair} strokeWidth={2} fill="none" strokeLinecap="round" />
+        <path
+          d="M152,64Q162,92 166,122"
+          stroke={p.hair}
+          strokeWidth={2}
+          fill="none"
+          strokeLinecap="round"
+        />
       </Fill>
     </g>
   ),
@@ -429,7 +476,13 @@ const BUN: HairStyle = {
     <g>
       <P d={circle(100, 27, 15)} fill={p.hair} line={p.line} puff lift grain />
       <Fill min="md">
-        <path d="M100,17C108,17 112,25 108,31C104,36 95,34 94,28C93,23 98,21 102,23" stroke={p.shade} strokeWidth={1.8} fill="none" strokeLinecap="round" />
+        <path
+          d="M100,17C108,17 112,25 108,31C104,36 95,34 94,28C93,23 98,21 102,23"
+          stroke={p.shade}
+          strokeWidth={1.8}
+          fill="none"
+          strokeLinecap="round"
+        />
       </Fill>
     </g>
   ),
@@ -580,7 +633,14 @@ const LOCS: HairStyle = {
     <g>
       <P d="M40,92C35,46 64,22 100,22C136,22 165,46 160,92Z" fill={p.shade} puff />
       {[42, 52, 148, 158].map((x) => (
-        <Loc key={x} x0={x} y0={84} x1={x + (x < 100 ? -2 : 2)} y1={158} p={{ ...p, hair: p.shade }} />
+        <Loc
+          key={x}
+          x0={x}
+          y0={84}
+          x1={x + (x < 100 ? -2 : 2)}
+          y1={158}
+          p={{ ...p, hair: p.shade }}
+        />
       ))}
     </g>
   ),
@@ -614,7 +674,13 @@ const HEAD_WRAP: HairStyle = {
       />
       {/* The wrap's folds, and its knot at the front: two felt lobes and a twist. */}
       <Fill min="md">
-        <path d="M56,62Q80,40 124,26M64,72Q96,44 146,40" stroke={shadeOf(p.fabric)} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+        <path
+          d="M56,62Q80,40 124,26M64,72Q96,44 146,40"
+          stroke={shadeOf(p.fabric)}
+          strokeWidth={2.2}
+          fill="none"
+          strokeLinecap="round"
+        />
       </Fill>
       <P d="M100,26C88,8 70,10 74,22C78,32 92,30 100,26Z" fill={p.fabric} puff lift />
       <P d="M100,26C112,8 130,10 126,22C122,32 108,30 100,26Z" fill={p.fabric} puff lift />

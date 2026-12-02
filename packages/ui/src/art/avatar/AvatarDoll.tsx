@@ -207,12 +207,26 @@ export function AvatarArt({
       <circle cx={100} cy={100} r={full ? 84 : 80} fill={INNER} />
       {full ? (
         <g transform="translate(32 22) scale(0.68)">
-          <DollArt look={look} expression={expression} tier={tier} motion={motion} grain={grain} puff={puff} />
+          <DollArt
+            look={look}
+            expression={expression}
+            tier={tier}
+            motion={motion}
+            grain={grain}
+            puff={puff}
+          />
         </g>
       ) : (
         <g clipPath={`url(#c${id})`}>
           <g transform="translate(0 18)">
-            <DollArt look={look} expression={expression} tier={tier} motion={motion} grain={grain} puff={puff} />
+            <DollArt
+              look={look}
+              expression={expression}
+              tier={tier}
+              motion={motion}
+              grain={grain}
+              puff={puff}
+            />
           </g>
         </g>
       )}

@@ -26,7 +26,8 @@ export type Expression = 'happy' | 'proud' | 'curious' | 'oops';
 const FACE: Readonly<Record<string, string>> = {
   round: ellipse(100, 84, 52, 50),
   oval: ellipse(100, 86, 47, 53),
-  heart: 'M48,76C48,46 72,33 100,33C128,33 152,46 152,76C152,106 128,130 100,137C72,130 48,106 48,76Z',
+  heart:
+    'M48,76C48,46 72,33 100,33C128,33 152,46 152,76C152,106 128,130 100,137C72,130 48,106 48,76Z',
   square: roundRect(49, 34, 102, 100, 32),
 };
 
@@ -277,7 +278,12 @@ export function Face(p: FaceProps) {
   return (
     <g data-layer="face">
       {[68, 132].map((x) => (
-        <path key={x} d={circle(x, 107, tier === 'sm' ? 9 : 8)} fill={p.skin.cheek} data-part="cheek" />
+        <path
+          key={x}
+          d={circle(x, 107, tier === 'sm' ? 9 : 8)}
+          fill={p.skin.cheek}
+          data-part="cheek"
+        />
       ))}
       {tier !== 'sm' && p.freckles
         ? [-1, 1].flatMap((s) =>

@@ -223,30 +223,32 @@ const OPTIONAL_FIELDS = ['glasses', 'hat', 'accessory'] as const;
 type OptionalField = (typeof OPTIONAL_FIELDS)[number];
 
 /** What a required field draws when its id is unknown (the setup's starting look). */
-export const AVATAR_FALLBACK: Readonly<Record<Exclude<AvatarOptionField, OptionalField>, string>> = {
-  skinTone: 's06',
-  faceShape: 'round',
-  hairStyle: 'short',
-  hairColor: 'brown',
-  eyeShape: 'round',
-  eyeColor: 'brown',
-  eyebrows: 'soft',
-  top: 'tee',
-  topColor: 'sea',
-  bottom: 'shorts',
-  bottomColor: 'sand',
-  shoes: 'sneakers',
-  shoesColor: 'coral',
-};
+export const AVATAR_FALLBACK: Readonly<Record<Exclude<AvatarOptionField, OptionalField>, string>> =
+  {
+    skinTone: 's06',
+    faceShape: 'round',
+    hairStyle: 'short',
+    hairColor: 'brown',
+    eyeShape: 'round',
+    eyeColor: 'brown',
+    eyebrows: 'soft',
+    top: 'tee',
+    topColor: 'sea',
+    bottom: 'shorts',
+    bottomColor: 'sand',
+    shoes: 'sneakers',
+    shoesColor: 'coral',
+  };
 
 /**
  * Old or other spellings, read before the fallback. The placeholder avatar (before #19) knew
  * `grey`; ids are added here whenever an option is merged into another.
  */
-export const AVATAR_ALIASES: Partial<Record<AvatarOptionField, Readonly<Record<string, string>>>> = {
-  hairColor: { grey: 'gray', blond: 'blonde', 'light-blond': 'light-blonde' },
-  eyeColor: { grey: 'gray' },
-};
+export const AVATAR_ALIASES: Partial<Record<AvatarOptionField, Readonly<Record<string, string>>>> =
+  {
+    hairColor: { grey: 'gray', blond: 'blonde', 'light-blond': 'light-blonde' },
+    eyeColor: { grey: 'gray' },
+  };
 
 /** The AvatarSpec fields the renderer draws, every id a known option (null = nothing worn). */
 export type ResolvedAvatar = Omit<AvatarSpec, 'buddy'>;

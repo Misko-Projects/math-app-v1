@@ -112,12 +112,7 @@ export function P({
         />
       ) : null}
       {puff && ctx.puff && big ? (
-        <path
-          d={d}
-          fill={`url(#${ctx.puff})`}
-          fillRule={rule}
-          style={{ pointerEvents: 'none' }}
-        />
+        <path d={d} fill={`url(#${ctx.puff})`} fillRule={rule} style={{ pointerEvents: 'none' }} />
       ) : null}
     </g>
   );

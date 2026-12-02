@@ -1,7 +1,7 @@
+import type { AvatarSpec } from '@number-island/shared';
 import { CVD_FILTERS, simulateCvd } from '@number-island/ui';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { AvatarSpec } from '@number-island/shared';
 import { loadAvatarArt } from './avatarArt';
 import { ACCENTS, ChildAvatar } from './ChildAvatar';
 
@@ -111,7 +111,11 @@ describe('ChildAvatar (issue #19)', () => {
 
   it('draws a profile made before #19 (unknown and old ids) as a sensible character', async () => {
     await loadAvatarArt();
-    const old = draw(168, { skinTone: 's06', hairColor: 'grey', hairStyle: 'mohawk-2019' } as Partial<AvatarSpec>);
+    const old = draw(168, {
+      skinTone: 's06',
+      hairColor: 'grey',
+      hairStyle: 'mohawk-2019',
+    } as Partial<AvatarSpec>);
     expect(old).toContain('data-option="short"');
     expect(old).not.toContain('NaN');
   });
@@ -121,7 +125,7 @@ describe('ChildAvatar (issue #19)', () => {
     const faces = new Set(SKINS.map((s) => draw(168, { skinTone: s })));
     expect(faces.size).toBe(SKINS.length);
     for (const s of SKINS) {
-      const skin = draw(168, { skinTone: s }).match(/<g data-part="skin"[^]*?<\/g>/)?.[0] ?? '';
+      const skin = draw(168, { skinTone: s }).match(/<g data-part="skin"[\s\S]*?<\/g>/)?.[0] ?? '';
       expect(skin).not.toContain('stroke-dasharray');
     }
   });

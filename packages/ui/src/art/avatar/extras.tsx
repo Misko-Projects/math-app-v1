@@ -1,6 +1,6 @@
-import { circle, ellipse, Fill, P, roundRect, Stitch, Thread, useDoll } from './kit';
 import { BRIM_Y, EYE_DX, EYE_Y } from './face';
 import type { HairClass } from './hair';
+import { circle, ellipse, Fill, P, roundRect, Stitch, Thread, useDoll } from './kit';
 import { BEAD, CLOTH, CREAM, FRAME, lightOf, shadeOf, threadOn } from './palette';
 
 /*
@@ -129,7 +129,10 @@ function SunHat({ w, c }: { w: number; c: string }) {
       <P d={ellipse(100, y, w + 22, 10)} fill={c} grain puff lift />
       <P d={dome(w * 0.82, y - 2, CROWN + 2)} fill={c} grain puff />
       <P d={band(w * 0.82, y - 2, 6)} fill={CLOTH.coral as string} />
-      <Stitch d={`M${100 - w - 14},${y + 2}Q100,${y + 9} ${100 + w + 14},${y + 2}`} color={threadOn(c)} />
+      <Stitch
+        d={`M${100 - w - 14},${y + 2}Q100,${y + 9} ${100 + w + 14},${y + 2}`}
+        color={threadOn(c)}
+      />
     </g>
   );
 }
@@ -166,7 +169,12 @@ function FlowerCrown() {
   const colors = ['#e98bb0', '#e8b23a', '#f4ead2', '#a98bd6', '#e98bb0'];
   return (
     <g data-part="hat-flower-crown">
-      <Stitch d={`M50,${BRIM_Y + 4}Q100,${BRIM_Y - 12} 150,${BRIM_Y + 4}`} color="#6f9c5f" width={2.4} dash="9 2" />
+      <Stitch
+        d={`M50,${BRIM_Y + 4}Q100,${BRIM_Y - 12} 150,${BRIM_Y + 4}`}
+        color="#6f9c5f"
+        width={2.4}
+        dash="9 2"
+      />
       {pts.map((dx, i) => {
         const x = 100 + dx;
         const y = BRIM_Y + 4 - 16 * (1 - (dx / 50) ** 2);
@@ -218,7 +226,15 @@ export function hatCovers(id: string | null): boolean {
   return id !== null && id !== 'hat-flower-crown';
 }
 
-export function Hat({ id, hairClass, color }: { id: string | null; hairClass: HairClass; color: string }) {
+export function Hat({
+  id,
+  hairClass,
+  color,
+}: {
+  id: string | null;
+  hairClass: HairClass;
+  color: string;
+}) {
   if (!id) return null;
   const w = BRIM_HALF[hairClass];
   const c = CLOTH[color] ?? (CLOTH.coral as string);
@@ -251,7 +267,13 @@ export function NeckAccessory({ id }: { id: string | null }) {
     const c = CLOTH.sunshine as string;
     return (
       <g data-layer="accessory" data-option={id}>
-        <P d="M80,128C88,139 112,139 120,128L125,140C114,153 86,153 75,140Z" fill={c} grain puff lift />
+        <P
+          d="M80,128C88,139 112,139 120,128L125,140C114,153 86,153 75,140Z"
+          fill={c}
+          grain
+          puff
+          lift
+        />
         <P
           d="M110,143L124,141L128,177C128,180 126,181 123,181L115,181C112,181 111,179 111,177Z"
           fill={shadeOf(c)}
@@ -275,9 +297,18 @@ export function NeckAccessory({ id }: { id: string | null }) {
           [110, 148],
         ].map(([x = 0, y = 0], i) => (
           <g key={x}>
-            <P d={`M${x - 5},${y - 1}Q${x},${y - 8} ${x + 5},${y - 1}L${x},${y + 5}Z`} fill={i === 1 ? '#f0b8a8' : '#f4ead2'} puff lift />
+            <P
+              d={`M${x - 5},${y - 1}Q${x},${y - 8} ${x + 5},${y - 1}L${x},${y + 5}Z`}
+              fill={i === 1 ? '#f0b8a8' : '#f4ead2'}
+              puff
+              lift
+            />
             <Fill min="md">
-              <path d={`M${x},${y + 4}L${x},${y - 4}M${x - 2.5},${y + 2}L${x - 2},${y - 3}M${x + 2.5},${y + 2}L${x + 2},${y - 3}`} stroke="#c9a27a" strokeWidth={0.9} />
+              <path
+                d={`M${x},${y + 4}L${x},${y - 4}M${x - 2.5},${y + 2}L${x - 2},${y - 3}M${x + 2.5},${y + 2}L${x + 2},${y - 3}`}
+                stroke="#c9a27a"
+                strokeWidth={0.9}
+              />
             </Fill>
           </g>
         ))}
@@ -302,7 +333,12 @@ export function BackAccessory({ id }: { id: string | null }) {
   const c = CLOTH.flower as string;
   return (
     <g data-layer="accessory-back" data-option={id}>
-      <P d="M76,138C60,150 50,186 46,214Q100,226 154,214C150,186 140,150 124,138Z" fill={c} grain puff />
+      <P
+        d="M76,138C60,150 50,186 46,214Q100,226 154,214C150,186 140,150 124,138Z"
+        fill={c}
+        grain
+        puff
+      />
       <Stitch d="M52,208Q100,219 148,208" color={threadOn(c)} />
       <P d={star(56, 196, 6)} fill="#e8b23a" />
       <P d={star(144, 196, 6)} fill="#e8b23a" />
