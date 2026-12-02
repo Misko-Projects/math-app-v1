@@ -24,6 +24,10 @@ export interface RequestColumnProps {
   requests: readonly RequestCardInfo[] | null;
   onPick: (id: string) => void;
   onHear: (id: string) => void;
+  /** A picture's size in px: at least 22 (a counted thing, 06 §4). */
+  picture?: number;
+  /** A single friend's drawing width in px (a Ten Turtle family is drawn at its own size). */
+  resident?: number;
 }
 
 /** Px between cards, and between the cards and the button that shows the others (06 §4). */
@@ -32,6 +36,8 @@ const GAP = 12;
 const GATE = 64;
 /** A single friend's drawing on a card, in px (as on the request row before it). */
 const RESIDENT = 112;
+/** The least a counted picture is drawn at, in px (06 §4). */
+export const REQUEST_PICTURE_MIN = 22;
 /**
  * A Ten Turtle family on a card, in px: each turtle at least 22 px across (it is 18 at 112), so
  * every one of them can be seen; how many the family is stands on its tag.
@@ -53,7 +59,14 @@ export function familyNumber(resident: PebblingSpec | null): number | null {
  * what the request makes, one picture each, at least 22 px and 12 px apart; under it the friend
  * who asks. A Ten Turtle family wears its number on a plain tag.
  */
-export function RequestColumn({ requests, onPick, onHear }: RequestColumnProps) {
+export function RequestColumn({
+  requests,
+  onPick,
+  onHear,
+  picture = REQUEST_PICTURE_MIN,
+  resident = RESIDENT,
+}: RequestColumnProps) {
+  const sizes = { picture: Math.max(REQUEST_PICTURE_MIN, picture), resident };
   const text = useNarrationText();
   const list = useRef<HTMLUListElement>(null);
   const all = requests ?? [];
@@ -116,6 +129,7 @@ export function RequestColumn({ requests, onPick, onHear }: RequestColumnProps) 
               key={request.id}
               request={request}
               recommended={i === 0}
+              sizes={sizes}
               onPick={() => onPick(request.id)}
               onHear={() => onHear(request.id)}
             />
@@ -145,15 +159,15 @@ export function RequestColumn({ requests, onPick, onHear }: RequestColumnProps) 
   );
 }
 
-function Picture({ art }: { art: string }) {
+function Picture({ art, size }: { art: string; size: number }) {
   const Icon = materialArtFor(art);
   return (
     <span
-      className="flex shrink-0 items-center justify-center [&>svg]:!size-full"
-      style={{ width: 'var(--request-picture)', height: 'var(--request-picture)' }}
+      className="flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
       data-picture={art}
     >
-      {Icon ? <Icon size={44} /> : null}
+      {Icon ? <Icon size={size} /> : null}
     </span>
   );
 }
@@ -161,11 +175,13 @@ function Picture({ art }: { art: string }) {
 function RequestCard({
   request,
   recommended,
+  sizes,
   onPick,
   onHear,
 }: {
   request: RequestCardInfo;
   recommended: boolean;
+  sizes: { picture: number; resident: number };
   onPick: () => void;
   onHear: () => void;
 }) {
@@ -174,7 +190,7 @@ function RequestCard({
     request.pictures.length > 0 ? (
       request.pictures.map((art, n) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
-        <Picture key={n} art={art} />
+        <Picture key={n} art={art} size={sizes.picture} />
       ))
     ) : (
       <CrateIcon width={48} height={48} />
@@ -194,7 +210,7 @@ function RequestCard({
         <SpeechBubble recommended={recommended} tail="bottom-left">
           <span
             className="flex flex-wrap items-center justify-center"
-            style={{ gap: GAP, minHeight: 'var(--request-picture)' }}
+            style={{ gap: GAP, minHeight: sizes.picture }}
           >
             {pictures}
           </span>
@@ -206,10 +222,7 @@ function RequestCard({
             <Pebbling
               {...request.resident}
               pose={recommended ? 'wave' : 'idle'}
-              size={family === null ? RESIDENT : FAMILY}
-              style={
-                family === null ? { height: 'var(--request-resident)', width: 'auto' } : undefined
-              }
+              size={family === null ? sizes.resident : FAMILY}
             />
           ) : null}
           {family !== null ? (

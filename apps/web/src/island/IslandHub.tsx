@@ -192,11 +192,12 @@ function FlagIcon({ size = 48 }: { size?: number }) {
  * widens a little on a larger screen. A request's pictures are counted ("how many"): at least
  * 22 px; the friend who asks is drawn a little smaller on the smallest screen.
  */
-const HOME_SIZES = {
-  '--home-column': 'clamp(288px, 26vw, 352px)',
-  '--request-picture': 'clamp(22px, 3.6vh, 32px)',
-  '--request-resident': 'clamp(72px, 12vh, 102px)',
-} as CSSProperties;
+const HOME_SIZES = { '--home-column': 'clamp(288px, 26vw, 352px)' } as CSSProperties;
+/** A request's pictures and its friend, in px, for a screen `h` px tall (22 px at 600, 29 at 800). */
+const requestSizes = (h: number) => ({
+  picture: Math.round(Math.min(32, Math.max(22, h * 0.036))),
+  resident: Math.round(Math.min(112, Math.max(80, h * 0.13))),
+});
 
 /** The narrowest view of the map, in scene units: the sandbar fills the screen on day one. */
 const MIN_VIEW_W = 800;
@@ -554,30 +555,14 @@ export function IslandHub({
       data-testid="child-home"
     >
       <main className="absolute inset-0">
-        {/* The top row: Home (back to "Who is playing?"), who is playing, and the guide's line
-            with its speaker, in the room left of the column. */}
+        {/* The top row: Home (back to "Who is playing?") and the guide's line with its speaker,
+            in the room left of the column. */}
         <div
           className="pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(max(1rem,env(safe-area-inset-right))+var(--home-column)+12px)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
           data-room="top"
         >
           <div className="flex shrink-0 items-center gap-4">
             <HomeButton onPress={() => void goHome()} />
-            <div className="flex items-center gap-3 rounded-pill bg-paper/90 py-2 pr-6 pl-2 shadow-soft ring-4 ring-sand-deep">
-              <ChildAvatar
-                name={child.name}
-                avatar={child.avatar}
-                index={index}
-                className="size-16"
-              />
-              <span className="flex max-w-[12rem] flex-col font-body text-[1.5rem] leading-tight text-ink">
-                <span className="truncate font-bold">{child.name}</span>
-                {islandName ? (
-                  <span className="truncate" data-testid="island-name">
-                    {text(islandName.say)}
-                  </span>
-                ) : null}
-              </span>
-            </div>
           </div>
           <div
             className="flex min-w-0 flex-1 items-center justify-center gap-1"
@@ -684,8 +669,9 @@ export function IslandHub({
             </div>
           ) : null}
         </div>
-        {/* Bottom left, on the map's side: Decorate, the island's sign while it has no name, the
-            children of this island, and what the last request brought to the Storehouse. */}
+        {/* Bottom left, on the map's side: Decorate, the island's sign while it has no name, who
+            is playing (and the island's name), the children of this island, and what the last
+            request brought to the Storehouse. */}
         <div
           className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex items-end gap-3"
           style={{
@@ -713,6 +699,22 @@ export function IslandHub({
               data={{ 'data-testid': 'name-open' }}
             />
           ) : null}
+          <div className="flex items-center gap-3 shrink-0 rounded-pill bg-paper/90 py-2 pr-6 pl-2 shadow-soft ring-4 ring-sand-deep">
+            <ChildAvatar
+              name={child.name}
+              avatar={child.avatar}
+              index={index}
+              className="size-16"
+            />
+            <span className="flex max-w-[12rem] flex-col font-body text-[1.5rem] leading-tight text-ink">
+              <span className="truncate font-bold">{child.name}</span>
+              {islandName ? (
+                <span className="truncate" data-testid="island-name">
+                  {text(islandName.say)}
+                </span>
+              ) : null}
+            </span>
+          </div>
           <FamilyAvatars members={members} playing={child.id} />
           {made.length + earned.length > 0 && !aside ? (
             <div
@@ -821,6 +823,7 @@ export function IslandHub({
           ) : !aside ? (
             <RequestColumn
               requests={cards}
+              {...requestSizes(layout?.size.h ?? 800)}
               onPick={(id) => {
                 const request = requests?.find((r) => r.id === id);
                 if (request) pick(request);
