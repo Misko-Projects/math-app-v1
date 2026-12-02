@@ -1598,13 +1598,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   // ---------- Picture detail: a small ink mark INSIDE a felt picture that the felt look itself uses (a bead eye, a sewn mouth, a seam, a string, a pole). Never an ink outline around a filled shape.
   {
-    file: 'apps/web/src/app/picker/ChildAvatar.tsx',
-    where: 'ChildAvatar',
-    category: 'picture-detail',
-    hits: 1,
-    reason: "the hair's own colour darkened (35% toward ink): a same-hue edge, not an ink line",
-  },
-  {
     file: 'packages/ui/src/art/buildings/parts.tsx',
     where: 'Icon',
     category: 'picture-detail',
