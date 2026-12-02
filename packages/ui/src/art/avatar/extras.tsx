@@ -1,7 +1,7 @@
-import { circle, ellipse, Fill, P, roundRect, Stitch, useDoll } from './kit';
+import { circle, ellipse, Fill, P, roundRect, Stitch, Thread, useDoll } from './kit';
 import { BRIM_Y, EYE_DX, EYE_Y } from './face';
 import type { HairClass } from './hair';
-import { CLOTH, FRAME, lightOf, shadeOf, threadOn } from './palette';
+import { BEAD, CLOTH, CREAM, FRAME, lightOf, shadeOf, threadOn } from './palette';
 
 /*
  * Glasses, hats and accessories (05 §9). Glasses sit on the eyes, their temple arms stop at
@@ -68,33 +68,177 @@ export const BRIM_HALF: Readonly<Record<HairClass, number>> = {
   covered: 66,
 };
 
-function Cap({ w }: { w: number }) {
-  const c = CLOTH.coral as string;
+/** The crown's top: the hat clears the ring as the hair does (a hat never rises above the hair). */
+const CROWN = 30;
+
+/** A hat's crown: a felt dome from the brim (y) up to CROWN, `w` half-wide at the brim. */
+function dome(w: number, y: number, top = CROWN): string {
+  const h = y - top;
+  return `M${100 - w},${y}C${100 - w},${y - h * 0.78} ${100 - w * 0.55},${top} 100,${top}C${100 + w * 0.55},${top} ${100 + w},${y - h * 0.78} ${100 + w},${y}Z`;
+}
+
+/** A band round the brim line, `w` half-wide, from y - h to y + 3. */
+function band(w: number, y: number, h: number): string {
+  return `M${100 - w - 1},${y - h}L${100 + w + 1},${y - h}C${101 + w},${y - h} ${102 + w},${y + 3} ${100 + w},${y + 3}L${100 - w},${y + 3}C${98 - w},${y + 3} ${99 - w},${y - h} ${100 - w - 1},${y - h}Z`;
+}
+
+function Cap({ w, c }: { w: number; c: string }) {
   const y = BRIM_Y + 3;
-  const dome = `M${100 - w},${y}C${100 - w},${y - 32} ${100 - w * 0.55},${y - 41} 100,${y - 41}C${100 + w * 0.55},${y - 41} ${100 + w},${y - 32} ${100 + w},${y}Z`;
-  const band = `M${100 - w - 1},${y - 6}L${100 + w + 1},${y - 6}C${101 + w},${y - 6} ${102 + w},${y + 3} ${100 + w},${y + 3}L${100 - w},${y + 3}C${98 - w},${y + 3} ${99 - w},${y - 6} ${100 - w - 1},${y - 6}Z`;
-  const bill = `M${100 + w * 0.2},${y - 2}C${100 + w * 0.7},${y - 6} ${100 + w + 18},${y - 4} ${100 + w + 26},${y + 4}C${100 + w + 20},${y + 10} ${100 + w * 0.6},${y + 9} ${100 + w * 0.2},${y + 5}Z`;
+  const bill = `M${100 + w * 0.2},${y - 2}C${100 + w * 0.7},${y - 6} ${100 + w + 16},${y - 4} ${100 + w + 22},${y + 4}C${100 + w + 16},${y + 10} ${100 + w * 0.6},${y + 9} ${100 + w * 0.2},${y + 5}Z`;
   return (
     <g data-part="hat-cap">
-      <P d={dome} fill={c} grain puff lift />
-      <P d={bill} fill={shadeOf(c)} puff />
-      <P d={band} fill={lightOf(c)} />
-      <Stitch d={`M100,${y - 39}L100,${y - 8}`} color={threadOn(c)} />
+      <P d={dome(w, y)} fill={c} grain puff lift />
+      <P d={bill} fill={shadeOf(c)} />
+      <P d={band(w, y, 6)} fill={lightOf(c)} />
+      <Stitch d={`M100,${CROWN + 2}L100,${y - 8}`} color={threadOn(c)} />
       <Stitch
-        d={`M${100 - w * 0.62},${y - 8}C${100 - w * 0.6},${y - 26} ${100 - w * 0.3},${y - 36} 100,${y - 39}M${100 + w * 0.62},${y - 8}C${100 + w * 0.6},${y - 26} ${100 + w * 0.3},${y - 36} 100,${y - 39}`}
+        d={`M${100 - w * 0.62},${y - 8}C${100 - w * 0.6},${y - 16} ${100 - w * 0.3},${CROWN + 4} 100,${CROWN + 2}M${100 + w * 0.62},${y - 8}C${100 + w * 0.6},${y - 16} ${100 + w * 0.3},${CROWN + 4} 100,${CROWN + 2}`}
         color={threadOn(c)}
       />
-      <P d={circle(100, y - 41, 4)} fill={shadeOf(c)} />
+      <P d={circle(100, CROWN, 3.6)} fill={shadeOf(c)} />
     </g>
   );
 }
 
-export function Hat({ id, hairClass }: { id: string | null; hairClass: HairClass }) {
+function Beanie({ w, c }: { w: number; c: string }) {
+  const y = BRIM_Y + 6;
+  return (
+    <g data-part="hat-beanie">
+      <P d={dome(w, y, CROWN + 2)} fill={c} grain puff lift />
+      <P d={band(w + 1, y, 11)} fill={shadeOf(c)} puff />
+      <Fill min="md">
+        {[-0.7, -0.35, 0, 0.35, 0.7].map((t) => (
+          <path
+            key={t}
+            d={`M${100 + w * t},${y - 9}L${100 + w * t},${y + 1}`}
+            stroke={lightOf(c)}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+          />
+        ))}
+      </Fill>
+      <P d={circle(100, CROWN, 7)} fill={lightOf(c)} puff lift />
+    </g>
+  );
+}
+
+function SunHat({ w, c }: { w: number; c: string }) {
+  const y = BRIM_Y + 2;
+  return (
+    <g data-part="hat-sun">
+      <P d={ellipse(100, y, w + 22, 10)} fill={c} grain puff lift />
+      <P d={dome(w * 0.82, y - 2, CROWN + 2)} fill={c} grain puff />
+      <P d={band(w * 0.82, y - 2, 6)} fill={CLOTH.coral as string} />
+      <Stitch d={`M${100 - w - 14},${y + 2}Q100,${y + 9} ${100 + w + 14},${y + 2}`} color={threadOn(c)} />
+    </g>
+  );
+}
+
+function Captain({ w }: { w: number }) {
+  const y = BRIM_Y + 3;
+  const navy = CLOTH.navy as string;
+  const crown = '#f4ead2';
+  const bill = `M${100 - w * 0.75},${y + 1}Q100,${y + 15} ${100 + w * 0.75},${y + 1}Z`;
+  return (
+    <g data-part="hat-captain">
+      <P d={dome(w, y, CROWN + 4)} fill={crown} grain puff lift />
+      <P d={band(w, y, 9)} fill={navy} puff />
+      <P d={bill} fill={BEAD} />
+      <Stitch d={`M${100 - w + 3},${y - 4}L${100 + w - 3},${y - 4}`} color={CREAM} />
+      {/* A gold felt anchor badge. */}
+      <P d={circle(100, y - 16, 6.5)} fill="#e8b23a" puff />
+      <Fill min="md">
+        <path
+          d={`M100,${y - 20}L100,${y - 12}M96.5,${y - 14.5}Q100,${y - 11} 103.5,${y - 14.5}M97.5,${y - 18.5}L102.5,${y - 18.5}`}
+          stroke={navy}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          fill="none"
+        />
+      </Fill>
+    </g>
+  );
+}
+
+function FlowerCrown() {
+  // A ring of felt flowers on the hair (it hides no hair): five blossoms along the brim line.
+  const pts = [-48, -26, 0, 26, 48];
+  const colors = ['#e98bb0', '#e8b23a', '#f4ead2', '#a98bd6', '#e98bb0'];
+  return (
+    <g data-part="hat-flower-crown">
+      <Stitch d={`M50,${BRIM_Y + 4}Q100,${BRIM_Y - 12} 150,${BRIM_Y + 4}`} color="#6f9c5f" width={2.4} dash="9 2" />
+      {pts.map((dx, i) => {
+        const x = 100 + dx;
+        const y = BRIM_Y + 4 - 16 * (1 - (dx / 50) ** 2);
+        const c = colors[i] as string;
+        return (
+          <g key={dx}>
+            {[0, 72, 144, 216, 288].map((a) => (
+              <P
+                key={a}
+                d={ellipse(0, -5.2, 3.8, 5)}
+                transform={`translate(${x} ${y}) rotate(${a})`}
+                fill={c}
+                puff
+              />
+            ))}
+            <P d={circle(x, y, 2.8)} fill="#e8b23a" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function FestivalHat({ w }: { w: number }) {
+  const y = BRIM_Y + 4;
+  const c = CLOTH.berry as string;
+  const half = Math.min(w, 46);
+  const cone = `M${100 - half},${y}Q100,${y + 6} ${100 + half},${y}L104,${CROWN - 2}Q100,${CROWN - 6} 96,${CROWN - 2}Z`;
+  return (
+    <g data-part="hat-festival">
+      <P d={cone} fill={c} grain puff lift />
+      <Fill min="md">
+        <path
+          d={`M${100 - half * 0.7},${y - 10}L${100 + half * 0.7},${y - 10}M${100 - half * 0.45},${y - 24}L${100 + half * 0.45},${y - 24}`}
+          stroke="#e8b23a"
+          strokeWidth={3.4}
+          strokeLinecap="round"
+          strokeDasharray="5 4"
+        />
+      </Fill>
+      <P d={band(half, y, 5)} fill="#e8b23a" />
+      <P d={circle(100, CROWN - 4, 6)} fill="#f4ead2" puff lift />
+    </g>
+  );
+}
+
+/** Whether a hat hides the hair above BRIM_Y (a flower crown sits on the hair and hides none). */
+export function hatCovers(id: string | null): boolean {
+  return id !== null && id !== 'hat-flower-crown';
+}
+
+export function Hat({ id, hairClass, color }: { id: string | null; hairClass: HairClass; color: string }) {
   if (!id) return null;
   const w = BRIM_HALF[hairClass];
+  const c = CLOTH[color] ?? (CLOTH.coral as string);
+  const art =
+    id === 'beanie' ? (
+      <Beanie w={w} c={c} />
+    ) : id === 'sun-hat' ? (
+      <SunHat w={w} c={CLOTH.sand as string} />
+    ) : id === 'hat-captain' ? (
+      <Captain w={w} />
+    ) : id === 'hat-flower-crown' ? (
+      <FlowerCrown />
+    ) : id === 'hat-festival' ? (
+      <FestivalHat w={w} />
+    ) : (
+      <Cap w={w} c={c} />
+    );
   return (
     <g data-layer="hat" data-option={id} data-brim={w}>
-      <Cap w={w} />
+      {art}
     </g>
   );
 }
@@ -103,16 +247,88 @@ export function Hat({ id, hairClass }: { id: string | null; hairClass: HairClass
 
 /** Worn round the neck (over the top, under the chin). */
 export function NeckAccessory({ id }: { id: string | null }) {
-  if (id !== 'scarf') return null;
-  const c = CLOTH.sunshine as string;
+  if (id === 'scarf') {
+    const c = CLOTH.sunshine as string;
+    return (
+      <g data-layer="accessory" data-option={id}>
+        <P d="M80,128C88,139 112,139 120,128L125,140C114,153 86,153 75,140Z" fill={c} grain puff lift />
+        <P
+          d="M110,143L124,141L128,177C128,180 126,181 123,181L115,181C112,181 111,179 111,177Z"
+          fill={shadeOf(c)}
+          puff
+          lift
+        />
+        <Fill min="md">
+          <path d="M112,171L127,171M112,165L127,165" stroke={lightOf(c)} strokeWidth={2.4} />
+        </Fill>
+        <Stitch d="M78,136C88,147 112,147 122,136" color={threadOn(c)} />
+      </g>
+    );
+  }
+  if (id === 'accessory-shell-necklace') {
+    return (
+      <g data-layer="accessory" data-option={id}>
+        <Thread d="M84,138Q100,156 116,138" color="#8a6a4a" width={1.6} />
+        {[
+          [90, 148],
+          [100, 152],
+          [110, 148],
+        ].map(([x = 0, y = 0], i) => (
+          <g key={x}>
+            <P d={`M${x - 5},${y - 1}Q${x},${y - 8} ${x + 5},${y - 1}L${x},${y + 5}Z`} fill={i === 1 ? '#f0b8a8' : '#f4ead2'} puff lift />
+            <Fill min="md">
+              <path d={`M${x},${y + 4}L${x},${y - 4}M${x - 2.5},${y + 2}L${x - 2},${y - 3}M${x + 2.5},${y + 2}L${x + 2},${y - 3}`} stroke="#c9a27a" strokeWidth={0.9} />
+            </Fill>
+          </g>
+        ))}
+      </g>
+    );
+  }
+  if (id === 'accessory-star-cape') {
+    // The cape's clasp at the neck (the cape itself hangs behind the body: BackAccessory).
+    return (
+      <g data-layer="accessory" data-option={id}>
+        <Thread d="M82,137Q100,146 118,137" color={shadeOf(CLOTH.flower as string)} width={3} />
+        <P d={star(100, 143, 7)} fill="#e8b23a" puff lift />
+      </g>
+    );
+  }
+  return null;
+}
+
+/** Worn behind the body (the star cape). */
+export function BackAccessory({ id }: { id: string | null }) {
+  if (id !== 'accessory-star-cape') return null;
+  const c = CLOTH.flower as string;
   return (
-    <g data-layer="accessory" data-option={id}>
-      <P d="M80,127C88,138 112,138 120,127L125,139C114,152 86,152 75,139Z" fill={c} grain />
-      <P d="M110,142L124,140L128,176C128,179 126,180 123,180L115,180C112,180 111,178 111,176Z" fill={shadeOf(c)} />
-      <Fill min="md">
-        <path d="M112,170L127,170M112,164L127,164" stroke={lightOf(c)} strokeWidth={2.4} />
-      </Fill>
-      <Stitch d="M78,135C88,146 112,146 122,135" color={threadOn(c)} />
+    <g data-layer="accessory-back" data-option={id}>
+      <P d="M76,138C60,150 50,186 46,214Q100,226 154,214C150,186 140,150 124,138Z" fill={c} grain puff />
+      <Stitch d="M52,208Q100,219 148,208" color={threadOn(c)} />
+      <P d={star(56, 196, 6)} fill="#e8b23a" />
+      <P d={star(144, 196, 6)} fill="#e8b23a" />
     </g>
   );
+}
+
+/** Worn on the head, at the side (the bow). Drawn with the hair, under glasses and hats. */
+export function HeadAccessory({ id }: { id: string | null }) {
+  if (id !== 'bow') return null;
+  const c = CLOTH.berry as string;
+  return (
+    <g data-layer="accessory-head" data-option={id}>
+      <P d="M138,52C130,40 124,48 126,56C124,64 132,68 138,60Z" fill={c} puff lift />
+      <P d="M142,52C150,40 158,46 156,56C158,66 148,68 142,60Z" fill={c} puff lift />
+      <P d={circle(140, 56, 4.4)} fill={shadeOf(c)} puff />
+    </g>
+  );
+}
+
+/** A five-pointed felt star. */
+function star(cx: number, cy: number, r: number): string {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = (Math.PI / 5) * i - Math.PI / 2;
+    const rr = i % 2 ? r * 0.48 : r;
+    return `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`;
+  });
+  return `M${pts.join('L')}Z`;
 }

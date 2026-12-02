@@ -127,10 +127,10 @@ export function P({
 export function PuffDef({ id }: { id: string }) {
   return (
     <radialGradient id={id} cx={0.36} cy={0.3} r={0.78}>
-      <stop offset={0} stopColor="#fff" stopOpacity={0.26} />
-      <stop offset={0.55} stopColor="#fff" stopOpacity={0} />
+      <stop offset={0} stopColor="#fff" stopOpacity={0.1} />
+      <stop offset={0.6} stopColor="#fff" stopOpacity={0} />
       <stop offset={0.8} stopColor="#2a1208" stopOpacity={0} />
-      <stop offset={1} stopColor="#2a1208" stopOpacity={0.2} />
+      <stop offset={1} stopColor="#2a1208" stopOpacity={0.15} />
     </radialGradient>
   );
 }

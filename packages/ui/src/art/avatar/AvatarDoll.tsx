@@ -1,8 +1,8 @@
 import { type AvatarSpec, type ResolvedAvatar, resolveAvatar } from '@number-island/shared';
 import { useId } from 'react';
 import grainUrl from '../../tokens/felt-grain.webp';
-import { Arms, Bottom, Legs, Neck, Shoes, Top } from './body';
-import { Glasses, Hat, NeckAccessory } from './extras';
+import { Arms, Bottom, BottomOver, Legs, Neck, Shoes, Top } from './body';
+import { BackAccessory, Glasses, Hat, HeadAccessory, hatCovers, NeckAccessory } from './extras';
 import { BRIM_Y, Ears, type Expression, Face, Head, NECK } from './face';
 import { hairPaint, hairStyle } from './hair';
 import { type AvatarTier, Doll, PuffDef } from './kit';
@@ -30,6 +30,8 @@ export interface DollProps {
 
 const TILT: Readonly<Record<Expression, number>> = { happy: 0, proud: -4, curious: 6, oops: -3 };
 
+const SM_LIFT: Readonly<Record<string, string>> = { s11: 's10', s12: 's11' };
+
 /** The head group's even scale about the neck. */
 export const HEAD_SCALE = 1.2;
 
@@ -46,7 +48,7 @@ function DollPass({
 }) {
   const style = hairStyle(look.hairStyle);
   const paint = hairPaint(look.hairColor, look.topColor, skin);
-  const hatted = look.hat !== null;
+  const hatted = hatCovers(look.hat);
   const clipId = useId().replace(/[^a-zA-Z0-9]/g, '');
   // The head is drawn larger than the body (a stuffed doll's big head, about half its height),
   // scaled evenly about the neck, never stretched.
@@ -66,10 +68,12 @@ function DollPass({
           {style.back?.(paint)}
         </g>
       </g>
+      <BackAccessory id={look.accessory} />
       <Legs skin={skin} />
-      <Shoes id={look.shoes} color={look.shoesColor} />
+      <Shoes id={look.shoes} color={look.shoesColor} skin={skin} />
       <Bottom id={look.bottom} color={look.bottomColor} />
       <Top id={look.top} color={look.topColor} />
+      <BottomOver id={look.bottom} color={look.bottomColor} />
       <Arms skin={skin} top={look.top} color={look.topColor} />
       <Neck skin={skin} top={look.top} color={look.topColor} />
       <NeckAccessory id={look.accessory} />
@@ -91,7 +95,8 @@ function DollPass({
           {style.front(paint)}
         </g>
         <Glasses id={look.glasses} />
-        <Hat id={look.hat} hairClass={style.cls} />
+        <HeadAccessory id={look.accessory} />
+        <Hat id={look.hat} hairClass={style.cls} color={look.shoesColor} />
       </g>
     </g>
   );
@@ -106,7 +111,10 @@ export function DollArt({
   grain = null,
   puff = null,
 }: DollProps & { puff?: string | null }) {
-  const skin = SKIN[look.skinTone] ?? (SKIN.s06 as SkinFelt);
+  // At the small tier (under 48 px) the two deepest tones draw one step lighter, so a 20 px face
+  // still shows its beads and cheeks (owner, look check 2); everywhere else the chosen tone.
+  const tone = tier === 'sm' ? (SM_LIFT[look.skinTone] ?? look.skinTone) : look.skinTone;
+  const skin = SKIN[tone] ?? (SKIN.s06 as SkinFelt);
   const edgeW = tier === 'sm' ? 2.4 : tier === 'md' ? 1.8 : 1.4;
   return (
     <g className="ni-av-lift" data-avatar-tier={tier}>
