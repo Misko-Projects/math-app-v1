@@ -2,7 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
 import { materialArtFor } from '../art/registry';
-import { useNarrationText } from '../preferences/UiProvider';
+import { useNarrationText, useUiPreferences } from '../preferences/UiProvider';
 import { BigButton } from '../primitives/BigButton';
 import { ArrowIcon, CrateIcon } from '../primitives/icons';
 import { ReplayButton } from '../primitives/presets';
@@ -226,6 +226,7 @@ function RequestCard({
   ghost?: boolean;
 }) {
   const family = familyNumber(request.resident);
+  const beside = useUiPreferences().ageMode === 'k';
   const pictures: ReactNode =
     request.pictures.length > 0 ? (
       request.pictures.map((art, n) => (
@@ -235,6 +236,46 @@ function RequestCard({
     ) : (
       <CrateIcon width={48} height={48} />
     );
+  const bubble = (
+    <SpeechBubble recommended={recommended} tail="bottom-left">
+      <span
+        className="flex flex-wrap items-center justify-center"
+        style={{ gap: GAP, minHeight: sizes.picture }}
+      >
+        {pictures}
+      </span>
+    </SpeechBubble>
+  );
+  // The friend who asks; a Ten Turtle family with its number on a plain tag.
+  const friend = (
+    <>
+      {request.resident ? (
+        <Pebbling
+          {...request.resident}
+          pose={recommended ? 'wave' : 'idle'}
+          size={family === null ? sizes.resident : FAMILY}
+        />
+      ) : null}
+      {family !== null ? (
+        <span
+          className="rounded-[12px] bg-paper px-2 font-display text-[2rem] leading-[1.2] font-bold text-ink"
+          data-family-tag={family}
+        >
+          {family}
+        </span>
+      ) : null}
+    </>
+  );
+  // The speaker's place: the speaker stands in it (the card's corner), so it never lies over the
+  // bubble or the friend, and stays 12 px under the bubble.
+  const speakerPlace = (
+    <span
+      aria-hidden="true"
+      className="ml-auto shrink-0 self-end"
+      data-speaker-place=""
+      style={{ width: 'var(--target-icon)', height: 'var(--target-icon)' }}
+    />
+  );
   return (
     <li
       className="pointer-events-auto relative shrink-0"
@@ -242,7 +283,9 @@ function RequestCard({
     >
       <button
         type="button"
-        className="flex w-full cursor-pointer items-stretch rounded-[28px] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className={`flex w-full cursor-pointer items-stretch rounded-[28px] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+          beside ? '' : 'flex-col'
+        }`}
         style={{ gap: GAP }}
         aria-label={ghost ? undefined : request.label}
         data-request={ghost ? undefined : request.id}
@@ -250,42 +293,26 @@ function RequestCard({
         data-family={ghost ? undefined : (family ?? undefined)}
         onClick={onPick}
       >
-        <span className="flex min-w-0 flex-1 flex-col items-stretch gap-2">
-          <SpeechBubble recommended={recommended} tail="bottom-left">
-            <span
-              className="flex flex-wrap items-center justify-center"
-              style={{ gap: GAP, minHeight: sizes.picture }}
-            >
-              {pictures}
+        {beside ? (
+          // Kindergarten's 88 px speaker stands beside the bubble and the friend.
+          <>
+            <span className="flex min-w-0 flex-1 flex-col items-stretch gap-2">
+              {bubble}
+              <span className="flex items-end gap-2">{friend}</span>
             </span>
-          </SpeechBubble>
-          {/* The friend who asks; a Ten Turtle family with its number on a plain tag. */}
-          <span className="flex items-end gap-2">
-            {request.resident ? (
-              <Pebbling
-                {...request.resident}
-                pose={recommended ? 'wave' : 'idle'}
-                size={family === null ? sizes.resident : FAMILY}
-              />
-            ) : null}
-            {family !== null ? (
-              <span
-                className="rounded-[12px] bg-paper px-2 font-display text-[2rem] leading-[1.2] font-bold text-ink"
-                data-family-tag={family}
-              >
-                {family}
-              </span>
-            ) : null}
-          </span>
-        </span>
-        {/* The speaker's place, at the card's right beside the bubble and the friend: the speaker
-            stands in it, so it never lies over the bubble or the friend. */}
-        <span
-          aria-hidden="true"
-          className="shrink-0 self-end"
-          data-speaker-place=""
-          style={{ width: 'var(--target-icon)', height: 'var(--target-icon)' }}
-        />
+            {speakerPlace}
+          </>
+        ) : (
+          // From grade 1 the bubble spans the card (seven pictures in a row), the friend and the
+          // speaker under it.
+          <>
+            {bubble}
+            <span className="flex items-end gap-2">
+              {friend}
+              {speakerPlace}
+            </span>
+          </>
+        )}
       </button>
       <span className="absolute right-0 bottom-0">
         <ReplayButton caption={false} onPress={() => onHear?.()} />
