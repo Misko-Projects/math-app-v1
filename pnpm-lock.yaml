@@ -109,6 +109,12 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261118.1
         version: 5.20261118.1
+      '@tailwindcss/node':
+        specifier: ^4.3.5
+        version: 4.3.5
+      '@tailwindcss/oxide':
+        specifier: ^4.3.5
+        version: 4.3.5
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
