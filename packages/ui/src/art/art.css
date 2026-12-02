@@ -155,6 +155,29 @@
   animation: art-blink-lid 5s step-end infinite;
 }
 
+/*
+ * The child's avatar (#19, art/avatar): one felt lift on the whole doll (in doll units, so it scales
+ * with it) and its idle bob. Its blink uses art-blink-open / art-blink-lid above.
+ */
+.ni-av-lift {
+  filter: drop-shadow(1.5px 4px 3px rgb(74 42 18 / 0.3));
+}
+[data-avatar-tier="sm"].ni-av-lift {
+  filter: drop-shadow(1px 3px 2px rgb(74 42 18 / 0.32));
+}
+@keyframes ni-av-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.ni-av-bob {
+  animation: ni-av-bob 3.6s ease-in-out infinite;
+}
+
 /* 06 §7 reduced motion: no idle loops (these rules come after the loops above, so they win). */
 @media (prefers-reduced-motion: reduce) {
   .art-drift,
@@ -165,10 +188,12 @@
   .art-hop,
   .art-spin,
   .art-blink-open,
-  .art-blink-lid {
+  .art-blink-lid,
+  .ni-av-bob {
     animation: none;
   }
 }
+[data-reduced-motion="true"] .ni-av-bob,
 [data-reduced-motion="true"] .art-drift,
 [data-reduced-motion="true"] .art-drift-back,
 [data-reduced-motion="true"] .art-foam,

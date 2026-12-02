@@ -7,7 +7,11 @@ import './styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
+import { loadAvatarArt } from '@/app/picker/avatarArt';
 import { launchApp } from '@/app/pwa/launch';
+
+// The avatar art is its own chunk; start it now so the profile picker's first cards draw with it.
+void loadAvatarArt();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

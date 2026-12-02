@@ -7,8 +7,11 @@ export interface LocalChild {
   id: string;
   name: string;
   grade: 'K' | '1' | '2' | '3';
-  /** How the avatar looks (default: the lightest-but-two skin tone and brown hair). */
-  look?: { skinTone: string; hairColor: string };
+  /**
+   * How the avatar looks (default: the lightest-but-two skin tone and brown hair); any other
+   * AvatarSpec field given here replaces the default's.
+   */
+  look?: { skinTone: string; hairColor: string } & Record<string, unknown>;
   /**
    * The guide the child chose (05 §10; default `shelly`). `null`: none yet, so the child meets the
    * guide chooser before the island.
@@ -71,6 +74,7 @@ export async function seedLocalChild(
                   hat: null,
                   accessory: null,
                   buddy: 'nib',
+                  ...c.look,
                 },
                 picturePasswordHash: null,
                 ...(c.guide === null ? {} : { guide: c.guide ?? 'shelly' }),

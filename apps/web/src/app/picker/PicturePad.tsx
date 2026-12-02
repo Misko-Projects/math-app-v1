@@ -101,6 +101,7 @@ export function PicturePad({
               name={child.name}
               avatar={child.avatar}
               index={index}
+              size={120}
               className="size-[120px] flex-none"
             />
             <p className="line-clamp-2 max-w-[13rem] font-body text-[2rem] leading-tight font-bold break-words text-ink">

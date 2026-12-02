@@ -52,6 +52,7 @@ export function ParentGuides() {
                 name={child.name}
                 avatar={child.avatar}
                 index={i}
+                size={48}
                 className="size-12 flex-none"
               />
               <p className="min-w-0 flex-1 truncate text-lg font-bold">
