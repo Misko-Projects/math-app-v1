@@ -3,7 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import type { PebblingSpec } from '../art/characters/pebbling';
 import { expectTargetSize } from '../test-support/storyHelpers';
 import type { AgeMode } from '../tokens/tokens';
-import { type RequestCardInfo, RequestColumn, requestPicture } from './RequestColumn';
+import { type RequestCardInfo, RequestColumn } from './RequestColumn';
 
 /**
  * The island's request column (05 §2, 06 §4) in the room it has beside the map: at 960 × 600 the
@@ -53,12 +53,7 @@ function InColumn({
         style={{ width: box.w, height: box.h }}
         data-testid="column-area"
       >
-        <RequestColumn
-          requests={requests}
-          onPick={() => {}}
-          onHear={() => {}}
-          picture={requestPicture(h)}
-        />
+        <RequestColumn requests={requests} onPick={() => {}} onHear={() => {}} screenHeight={h} />
       </div>
     </div>
   );

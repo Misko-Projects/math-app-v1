@@ -1522,3 +1522,17 @@ button.ni-number {
 [data-reduced-motion="true"] .ni-guide-cheer {
   animation-name: ni-guide-cheer-fade;
 }
+
+/* A request card's bubble (the island's request column): a tighter pad and a smaller tail, so its
+   counted pictures and the friend below it are drawn larger in the column. The outline keeps its
+   3 px on every side, the tail's included. */
+.ni-bubble.ni-bubble--card {
+  padding: 8px 12px;
+}
+.ni-bubble--card .ni-bubble__tail {
+  width: 28px;
+  height: 22px;
+}
+.ni-bubble--card .ni-bubble__tail path {
+  vector-effect: non-scaling-stroke;
+}

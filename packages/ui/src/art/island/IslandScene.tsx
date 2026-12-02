@@ -87,6 +87,8 @@ export function clampCamera(camera: { x: number; y: number }): { x: number; y: n
 }
 
 export interface IslandSceneProps extends Omit<ArtProps, 'lighting'> {
+  /** Leave out the sun and the drifting clouds (the home's top row lies over the sky). */
+  bareSky?: boolean;
   /** GameData `island` (rings and road). */
   island: Pick<IslandDef, 'rings' | 'road'>;
   /** IslandState.ringsUnlocked: how many rings are land (≥ 1, the starting sandbar). */
@@ -131,6 +133,7 @@ export function IslandScene({
   roadLength,
   counting = null,
   lighting = 'day',
+  bareSky = false,
   camera = { x: 0, y: 0 },
   plotMarkers = [],
   crop,
@@ -232,7 +235,7 @@ export function IslandScene({
           />
         </clipPath>
       </defs>
-      <Sky width={SCENE_W} horizon={HORIZON_Y} lighting={lighting} grain={grain} />
+      <Sky width={SCENE_W} horizon={HORIZON_Y} lighting={lighting} grain={grain} bare={bareSky} />
       {/* Only the drifting wave glyphs are clipped to the sea; the island never needs a clip. */}
       <g clipPath={`url(#${clip})`}>
         <Sea

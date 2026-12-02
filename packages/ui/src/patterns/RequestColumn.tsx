@@ -24,25 +24,32 @@ export interface RequestColumnProps {
   requests: readonly RequestCardInfo[] | null;
   onPick: (id: string) => void;
   onHear: (id: string) => void;
-  /** A picture's size in px: at least 22 (a counted thing, 06 §4); see `requestPicture`. */
-  picture?: number;
+  /** The screen's height in px: the cards' pictures and friends are sized for it. */
+  screenHeight?: number;
 }
 
 /** Px between cards, and between the cards and the button that shows the others (06 §4). */
 const GAP = 12;
 /** The parent gate's corner button beside the column's foot, in px (it is 64 in every mode). */
 const GATE = 64;
-/**
- * A single friend's drawing width on a card, in px (about 69 tall): small enough that two cards
- * stand whole in the column at 960 × 600 and three at 1280 × 800.
- */
-const RESIDENT = 76;
 /** The least a counted picture is drawn at, in px (06 §4). */
 export const REQUEST_PICTURE_MIN = 22;
 
-/** A request's pictures for a screen `height` px tall: 22 px at 600, 26 at 800, at most 32. */
-export const requestPicture = (height: number) =>
-  Math.round(Math.min(32, Math.max(REQUEST_PICTURE_MIN, height * 0.033)));
+/**
+ * A request's picture and friend sizes for a screen `height` px tall, measured so that the cards
+ * stand whole in the column: on the 960 × 600 tablet two cards and "more" (a kindergarten card
+ * holds three or four pictures at 28 px; from grade 1 seven 22 px pictures in a row, 28 px would
+ * need two rows and two cards would no longer fit); at 1280 × 800 all three at 32 px.
+ */
+export function requestSizes(height: number, kindergarten: boolean) {
+  const large = height >= 700;
+  return {
+    picture: large ? 32 : kindergarten ? 28 : REQUEST_PICTURE_MIN,
+    resident: large ? 96 : 88,
+    /** A card with more pictures than this draws them at 22 px (they would need a third row). */
+    oneRow: !large && kindergarten ? 4 : Number.POSITIVE_INFINITY,
+  };
+}
 /**
  * A Ten Turtle family on a card, in px: each turtle at least 22 px across (it is 18 at 112), so
  * every one of them can be seen; how many the family is stands on its tag.
@@ -68,9 +75,9 @@ export function RequestColumn({
   requests,
   onPick,
   onHear,
-  picture = REQUEST_PICTURE_MIN,
+  screenHeight = 800,
 }: RequestColumnProps) {
-  const sizes = { picture: Math.max(REQUEST_PICTURE_MIN, picture), resident: RESIDENT };
+  const sizes = requestSizes(screenHeight, useUiPreferences().ageMode === 'k');
   const text = useNarrationText();
   const list = useRef<HTMLUListElement>(null);
   const ghosts = useRef<HTMLDivElement>(null);
@@ -93,7 +100,12 @@ export function RequestColumn({
     if (!el || !copies) return;
     const measure = () => {
       const room = el.clientHeight;
-      if (room === 0 || all.length === 0) return;
+      if (all.length === 0) return;
+      // Not laid out (no layout engine, or not yet): every card shows.
+      if (room === 0) {
+        setFits(all.length);
+        return;
+      }
       const height = new Map(
         Array.from(copies.children).map((c) => [
           c.getAttribute('data-ghost'),
@@ -147,7 +159,7 @@ export function RequestColumn({
       </div>
       <ul
         ref={list}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        className="flex min-h-0 flex-1 flex-col"
         style={{ gap: GAP }}
         aria-label={text('ui.island.requests')}
         data-testid="requests"
@@ -219,28 +231,29 @@ function RequestCard({
 }: {
   request: RequestCardInfo;
   recommended: boolean;
-  sizes: { picture: number; resident: number };
+  sizes: ReturnType<typeof requestSizes>;
   onPick?: () => void;
   onHear?: () => void;
   /** An unseen copy for measuring: no name, no data, no presses. */
   ghost?: boolean;
 }) {
   const family = familyNumber(request.resident);
+  const size = request.pictures.length > sizes.oneRow ? REQUEST_PICTURE_MIN : sizes.picture;
   const beside = useUiPreferences().ageMode === 'k';
   const pictures: ReactNode =
     request.pictures.length > 0 ? (
       request.pictures.map((art, n) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
-        <Picture key={n} art={art} size={sizes.picture} />
+        <Picture key={n} art={art} size={size} />
       ))
     ) : (
       <CrateIcon width={48} height={48} />
     );
   const bubble = (
-    <SpeechBubble recommended={recommended} tail="bottom-left">
+    <SpeechBubble recommended={recommended} tail="bottom-left" className="ni-bubble--card">
       <span
         className="flex flex-wrap items-center justify-center"
-        style={{ gap: GAP, minHeight: sizes.picture }}
+        style={{ gap: GAP, minHeight: size }}
       >
         {pictures}
       </span>

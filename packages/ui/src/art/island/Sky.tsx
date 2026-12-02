@@ -11,6 +11,11 @@ export interface SkyProps {
   lighting: Lighting;
   /** The scene's grain pattern id (core/felt), if the sky is grained. */
   grain?: string;
+  /**
+   * No sun and no drifting clouds (the felt sky and its cloud bank stay): for a screen whose top
+   * row of controls lies over the sky, so no scenery shows behind a control.
+   */
+  bare?: boolean;
   /** Where the sun is (the Welcome island's larger sun); default: the home's. */
   sun?: { cx: number; cy: number; r: number };
   /** Clouds that stay put (the Welcome island: a still scene keeps the picker's raster low). */
@@ -64,7 +69,15 @@ function bankStitchPath(width: number, horizon: number): string {
  * horizon with a running stitch along its scallops. No outlines. At sunset the theme warms the
  * felt colours, and the sun is larger.
  */
-export function Sky({ width, horizon, lighting, grain, sun: at, still = false }: SkyProps) {
+export function Sky({
+  width,
+  horizon,
+  lighting,
+  grain,
+  sun: at,
+  still = false,
+  bare = false,
+}: SkyProps) {
   const sunset = lighting === 'sunset';
   const sky = `M${-SCENE_BLEED} ${-SCENE_BLEED}H${width + SCENE_BLEED}V${horizon}H${-SCENE_BLEED}Z`;
   // The sun (with its halo, 1.42 r) stays wholly in the sky above the cloud bank at every
@@ -76,16 +89,18 @@ export function Sky({ width, horizon, lighting, grain, sun: at, still = false }:
       {/* Bleeds far past the scene (a full-screen map shows it around the scene). */}
       <path d={sky} fill={feltPaint('sky')} />
       {grain ? <Grain d={sky} id={grain} /> : null}
-      <g data-part="sun">
-        <circle cx={sun.cx} cy={sun.cy} r={sun.r * 1.42} fill={paint('sunshine-light')} />
-        <circle cx={sun.cx} cy={sun.cy} r={sun.r} fill={paint(sunset ? 'sun' : 'sunshine')} />
-        <Stitch
-          d={`M${sun.cx - sun.r * 0.72} ${sun.cy}a${sun.r * 0.72} ${sun.r * 0.72} 0 1 0 ${sun.r * 1.44} 0a${sun.r * 0.72} ${sun.r * 0.72} 0 1 0 ${-sun.r * 1.44} 0`}
-          color={paint('sunshine-light')}
-          fine
-        />
-      </g>
-      {CLOUDS.map((c) => (
+      {bare ? null : (
+        <g data-part="sun">
+          <circle cx={sun.cx} cy={sun.cy} r={sun.r * 1.42} fill={paint('sunshine-light')} />
+          <circle cx={sun.cx} cy={sun.cy} r={sun.r} fill={paint(sunset ? 'sun' : 'sunshine')} />
+          <Stitch
+            d={`M${sun.cx - sun.r * 0.72} ${sun.cy}a${sun.r * 0.72} ${sun.r * 0.72} 0 1 0 ${sun.r * 1.44} 0a${sun.r * 0.72} ${sun.r * 0.72} 0 1 0 ${-sun.r * 1.44} 0`}
+            color={paint('sunshine-light')}
+            fine
+          />
+        </g>
+      )}
+      {(bare ? [] : CLOUDS).map((c) => (
         <g
           key={`${c.x}-${c.y}`}
           className={

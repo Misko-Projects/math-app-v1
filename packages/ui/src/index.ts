@@ -38,7 +38,7 @@ export {
   type RequestCardInfo,
   RequestColumn,
   type RequestColumnProps,
-  requestPicture,
+  requestSizes,
 } from './patterns/RequestColumn';
 // Preferences: age mode, reduced motion, tap-only, snap radius, audio, narration text.
 export {

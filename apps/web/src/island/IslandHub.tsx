@@ -43,7 +43,6 @@ import {
   ReplayButton,
   type RequestCardInfo,
   RequestColumn,
-  requestPicture,
   roadMarkBoxes,
   Sheet,
   SpeechBubble,
@@ -596,6 +595,8 @@ export function IslandHub({
           <IslandScene
             className="absolute inset-0 size-full"
             fit="fill"
+            // The top row lies over the sky: no sun or cloud shows behind a control.
+            bareSky
             island={{ rings: gameData.island.rings, road }}
             ringsUnlocked={rings}
             roadLength={island?.roadLength ?? 0}
@@ -792,7 +793,7 @@ export function IslandHub({
                 <DecorTray
                   items={decorate.items}
                   selected={decorate.selected}
-                  width={layout?.column ?? 288}
+                  width={layout?.column ?? 1280}
                   onSelect={decorate.select}
                   onPutAway={decorate.putAway}
                   onDone={decorate.done}
@@ -820,7 +821,7 @@ export function IslandHub({
           ) : !aside ? (
             <RequestColumn
               requests={cards}
-              picture={requestPicture(layout?.size.h ?? 800)}
+              screenHeight={layout?.size.h ?? 800}
               onPick={(id) => {
                 const request = requests?.find((r) => r.id === id);
                 if (request) pick(request);
