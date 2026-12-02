@@ -90,7 +90,7 @@ export {
   STONE_CLEARANCE,
 } from './island/roadPlan';
 export { Sea, type SeaProps } from './island/Sea';
-export { Cloud, Sky, type SkyProps } from './island/Sky';
+export { CLOUD_BANK_RISE, Cloud, Sky, type SkyProps } from './island/Sky';
 export { SunsetShore } from './island/SunsetShore';
 export {
   TerrainTile,

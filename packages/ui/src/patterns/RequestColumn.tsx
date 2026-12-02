@@ -41,18 +41,29 @@ const GATE = 64;
 export const REQUEST_PICTURE_MIN = 22;
 
 /**
- * A request's picture and friend sizes for a screen `height` px tall, measured so that the cards
- * stand whole in the column: on the 960 × 600 tablet two cards and "more" (a kindergarten card
- * holds three or four pictures at 28 px; from grade 1 seven 22 px pictures in a row, 28 px would
- * need two rows and two cards would no longer fit); at 1280 × 800 all three at 32 px.
+ * The material pictures leave part of their box empty (a jar draws about 0.77 of it on its longer
+ * side, a plank about 0.95): drawn at this many times their cell, a picture's longer side is
+ * about its cell, and a wide one reaches only a little past it, so the gaps are set to keep
+ * every drawn picture at least 8 px from the next.
+ */
+export const PICTURE_ART_SCALE = 1.15;
+
+/**
+ * A request's picture cells, the gaps between them and the friend's size for a screen `height`
+ * px tall, measured so that the cards stand whole in the column: on the 960 × 600 tablet two
+ * cards and "more" (from grade 1 seven 28 px pictures in a row, 11 px apart; a kindergarten card
+ * four 32 px pictures in a row, or two rows of 25 px for more), at 1280 × 800 all three, 32 px.
+ * The drawn pictures (not their cells) are at least 22 px and 8 px apart.
  */
 export function requestSizes(height: number, kindergarten: boolean) {
   const large = height >= 700;
   return {
-    picture: large ? 32 : kindergarten ? 28 : REQUEST_PICTURE_MIN,
-    resident: large ? 96 : 88,
-    /** A card with more pictures than this draws them at 22 px (they would need a third row). */
+    picture: large ? 32 : kindergarten ? 32 : 28,
+    /** A card with more pictures than `oneRow` draws them in two rows of this size. */
+    many: 25,
     oneRow: !large && kindergarten ? 4 : Number.POSITIVE_INFINITY,
+    gap: large ? 12 : kindergarten ? 12 : 11,
+    resident: large ? 96 : 88,
   };
 }
 /**
@@ -229,13 +240,15 @@ export function RequestColumn({
 
 function Picture({ art, size }: { art: string; size: number }) {
   const Icon = materialArtFor(art);
+  // The art is drawn larger than its cell and centred on it, so what is drawn fills the cell.
+  const drawn = Math.round(size * PICTURE_ART_SCALE);
   return (
     <span
       className="flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, overflow: 'visible' }}
       data-picture={art}
     >
-      {Icon ? <Icon size={size} /> : null}
+      {Icon ? <Icon size={drawn} style={{ flex: 'none' }} /> : null}
     </span>
   );
 }
@@ -257,7 +270,7 @@ function RequestCard({
   ghost?: boolean;
 }) {
   const family = familyNumber(request.resident);
-  const size = request.pictures.length > sizes.oneRow ? REQUEST_PICTURE_MIN : sizes.picture;
+  const size = request.pictures.length > sizes.oneRow ? sizes.many : sizes.picture;
   const beside = useUiPreferences().ageMode === 'k';
   const pictures: ReactNode =
     request.pictures.length > 0 ? (
@@ -272,7 +285,7 @@ function RequestCard({
     <SpeechBubble recommended={recommended} tail="bottom-left" className="ni-bubble--card">
       <span
         className="flex flex-wrap items-center justify-center"
-        style={{ gap: GAP, minHeight: size }}
+        style={{ gap: sizes.gap, minHeight: size }}
       >
         {pictures}
       </span>

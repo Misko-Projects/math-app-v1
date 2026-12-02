@@ -27,6 +27,7 @@ import {
   BigButton,
   BuildingArtView,
   buildingArtFor,
+  CLOUD_BANK_RISE,
   familyNumber,
   Guide,
   guideById,
@@ -447,6 +448,11 @@ export function IslandHub({
     [gameData.island.road, roadTo],
   );
   const sceneMap = useSceneMap(sceneBox, crop);
+  // The horizon just under the top row: the cloud bank's scallops start at the map's room, so
+  // they never run behind a caption, the same on every island (the land is always below it).
+  const horizon = layout
+    ? crop.y + (layout.room.top * crop.w) / layout.size.w + CLOUD_BANK_RISE
+    : undefined;
   // The road's numerals as the scene draws them: the built-by tags keep clear of them.
   const roadMarks = useMemo(
     () =>
@@ -597,6 +603,7 @@ export function IslandHub({
             fit="fill"
             // The top row lies over the sky: no sun or cloud shows behind a control.
             bareSky
+            horizon={horizon}
             island={{ rings: gameData.island.rings, road }}
             ringsUnlocked={rings}
             roadLength={island?.roadLength ?? 0}

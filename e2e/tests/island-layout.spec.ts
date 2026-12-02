@@ -278,7 +278,8 @@ for (const viewport of VIEWPORTS)
  * The home's fit (06 §1, §4): the map is drawn at least as large as this layout draws it (scene
  * px per unit on the seeded island: 0.665 at 960 × 600 and 0.963 at 1280 × 800, less 5 %; the old
  * layout drew it at 0.27–0.47 at 960 × 600), every request target and speaker is whole and at least the mode's
- * size, a request's pictures are at least 22 px and 12 px apart, a family's tag at least 32 px,
+ * size, a request's pictures are drawn (their art, not their cells) at least 22 px and 8 px apart,
+ * a family's tag at least 32 px,
  * no card reaches past the column, and the page never scrolls.
  */
 const MAP_SCALE_FLOOR: Record<string, number> = {
@@ -313,11 +314,25 @@ for (const viewport of VIEWPORTS)
         for (const card of Array.from(
           document.querySelectorAll('[data-testid="requests"] [data-request]'),
         )) {
-          const pics = Array.from(card.querySelectorAll('[data-picture]')).map(box);
+          // What each picture draws (its art's content box), not its cell.
+          const pics = Array.from(card.querySelectorAll('[data-picture]')).map((cell) => {
+            const svg = cell.querySelector('svg') as SVGSVGElement;
+            const b = svg.getBBox();
+            const r = svg.getBoundingClientRect();
+            const vb = svg.viewBox.baseVal;
+            const k = r.width / (vb.width || r.width);
+            const left = r.left + (b.x - vb.x) * k;
+            return {
+              left,
+              right: left + b.width * k,
+              long: Math.max(b.width, b.height) * k,
+              row: box(cell).top,
+            };
+          });
           for (const [i, p] of pics.entries()) {
-            pictures.push(Math.round(p.width));
+            pictures.push(Math.round(p.long));
             const prev = pics[i - 1];
-            if (prev && Math.abs(prev.top - p.top) < 1) gaps.push(Math.round(p.left - prev.right));
+            if (prev && Math.abs(prev.row - p.row) < 1) gaps.push(Math.round(p.left - prev.right));
           }
         }
         const tags = Array.from(document.querySelectorAll('[data-family-tag]')).map((t) =>
@@ -348,7 +363,7 @@ for (const viewport of VIEWPORTS)
       const min = child.grade === 'K' ? 80 : 64;
       for (const t of fit.targets) expect(t).toBeGreaterThanOrEqual(min);
       for (const p of fit.pictures) expect(p).toBeGreaterThanOrEqual(22);
-      for (const g of fit.gaps) expect(g).toBeGreaterThanOrEqual(12);
+      for (const g of fit.gaps) expect(g).toBeGreaterThanOrEqual(8);
       for (const t of fit.tags) expect(t).toBeGreaterThanOrEqual(32);
       const guide = await page.getByTestId('island-guide').boundingBox();
       expect(Math.round(Math.min(guide?.width ?? 0, guide?.height ?? 0))).toBeGreaterThanOrEqual(

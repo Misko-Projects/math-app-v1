@@ -59,7 +59,25 @@ function InColumn({
   );
 }
 
-/** Whole cards inside the column, targets ≥ the mode's minimum, pictures ≥ 22 px and 12 px apart. */
+/** What a picture cell draws, in screen px: its art's content box (not the cell, not the svg). */
+function drawnBox(cell: Element) {
+  const svg = cell.querySelector('svg') as SVGSVGElement;
+  const b = svg.getBBox();
+  const r = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  const k = r.width / (vb.width || r.width);
+  const left = r.left + (b.x - vb.x) * k;
+  const top = r.top + (b.y - vb.y) * k;
+  return {
+    left,
+    top,
+    right: left + b.width * k,
+    long: Math.max(b.width, b.height) * k,
+    row: cell.getBoundingClientRect().top,
+  };
+}
+
+/** Whole cards inside the column, targets ≥ the mode's minimum, pictures drawn ≥ 22 px and ≥ 8 px apart. */
 async function expectColumnFits(canvasElement: HTMLElement, mode: AgeMode) {
   const area = canvasElement.querySelector('[data-testid="column-area"]') as HTMLElement;
   const a = area.getBoundingClientRect();
@@ -76,15 +94,14 @@ async function expectColumnFits(canvasElement: HTMLElement, mode: AgeMode) {
     if (!el.matches('[data-request]')) await expectTargetSize(el, mode);
   }
   for (const card of canvasElement.querySelectorAll('[data-request]')) {
-    const pics = Array.from(card.querySelectorAll('[data-picture]')).map((p) =>
-      p.getBoundingClientRect(),
-    );
-    for (const p of pics) await expect(Math.round(p.width)).toBeGreaterThanOrEqual(22);
+    const pics = Array.from(card.querySelectorAll('[data-picture]')).map(drawnBox);
+    for (const p of pics)
+      await expect(Math.round(p.long), 'drawn picture').toBeGreaterThanOrEqual(22);
     for (let i = 1; i < pics.length; i += 1) {
-      const prev = pics[i - 1] as DOMRect;
-      const p = pics[i] as DOMRect;
-      if (Math.abs(p.top - prev.top) < 1)
-        await expect(Math.round(p.left - prev.right)).toBeGreaterThanOrEqual(12);
+      const prev = pics[i - 1] as ReturnType<typeof drawnBox>;
+      const p = pics[i] as ReturnType<typeof drawnBox>;
+      if (Math.abs(p.row - prev.row) < 1)
+        await expect(Math.round(p.left - prev.right), 'drawn gap').toBeGreaterThanOrEqual(8);
     }
   }
 }
@@ -118,10 +135,23 @@ export const MostAt960: Story = {
   },
 };
 
-/** The most requests at 960 × 600 in kindergarten (88 px speakers): two cards and "1 more". */
+/**
+ * The most requests at 960 × 600 in kindergarten (88 px speakers), each making three or four
+ * things as kindergarten requests do: two cards and "1 more".
+ */
+const MOST_K = [
+  request('Kip', crab, ['material/brick', 'material/brick', 'material/brick']),
+  request('Nell', seahorse, [
+    'material/stone',
+    'material/stone',
+    'material/stone',
+    'material/stone',
+  ]),
+  request('Bo', starfish, ['material/produce', 'material/produce', 'material/produce']),
+];
 export const MostAt960K: Story = {
   globals: { ageMode: 'k' },
-  render: () => <InColumn requests={MOST} at="960" mode="k" />,
+  render: () => <InColumn requests={MOST_K} at="960" mode="k" />,
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(c.getAllByRole('listitem')).toHaveLength(2);

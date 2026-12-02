@@ -37,6 +37,8 @@ const CLOUDS: readonly CloudSpec[] = [
 
 /** The cloud bank's scallops along the horizon: radius and how far their tops rise. */
 const BANK = { r: 34, rise: 22 } as const;
+/** How far the cloud bank's scallops reach above the horizon, in scene units (rise + arc). */
+export const CLOUD_BANK_RISE = BANK.rise + BANK.r * 0.22;
 
 /** The cloud bank on the horizon: a felt strip with a scalloped top (scene units). */
 export function cloudBankPath(width: number, horizon: number, inset = 0): string {
