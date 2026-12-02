@@ -8,7 +8,8 @@
     "./theme.css": "./src/tokens/theme.css",
     "./primitives.css": "./src/styles/primitives.css",
     "./art.css": "./src/art/art.css",
-    "./stimulus": "./src/widgets/kit/StimulusView.tsx"
+    "./stimulus": "./src/widgets/kit/StimulusView.tsx",
+    "./avatar": "./src/art/avatar/index.ts"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006",
