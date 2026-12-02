@@ -71,6 +71,9 @@ export const BRIM_HALF: Readonly<Record<HairClass, number>> = {
 /** The crown's top: the hat clears the ring as the hair does (a hat never rises above the hair). */
 const CROWN = 30;
 
+/** The crown never grows with the brim: on tall hair the brim widens, the crown stays a crown. */
+const crownOf = (w: number) => Math.min(w, 60);
+
 /** A hat's crown: a felt dome from the brim (y) up to CROWN, `w` half-wide at the brim. */
 function dome(w: number, y: number, top = CROWN): string {
   const h = y - top;
@@ -85,16 +88,17 @@ function band(w: number, y: number, h: number): string {
 function Cap({ w, c }: { w: number; c: string }) {
   const y = BRIM_Y + 3;
   // The bill reaches at most 86 units right of centre, so on tall hair it stays inside the ring.
+  const cw = crownOf(w);
   const t = Math.min(w + 22, 86);
   const bill = `M${100 + w * 0.2},${y - 2}C${100 + w * 0.7},${y - 6} ${100 + t - 6},${y - 4} ${100 + t},${y + 4}C${100 + t - 6},${y + 10} ${100 + w * 0.6},${y + 9} ${100 + w * 0.2},${y + 5}Z`;
   return (
     <g data-part="hat-cap">
-      <P d={dome(w, y)} fill={c} grain puff lift />
+      <P d={dome(crownOf(w), y)} fill={c} grain puff lift />
       <P d={bill} fill={shadeOf(c)} />
       <P d={band(w, y, 6)} fill={lightOf(c)} />
       <Stitch d={`M100,${CROWN + 2}L100,${y - 8}`} color={threadOn(c)} />
       <Stitch
-        d={`M${100 - w * 0.62},${y - 8}C${100 - w * 0.6},${y - 16} ${100 - w * 0.3},${CROWN + 4} 100,${CROWN + 2}M${100 + w * 0.62},${y - 8}C${100 + w * 0.6},${y - 16} ${100 + w * 0.3},${CROWN + 4} 100,${CROWN + 2}`}
+        d={`M${100 - cw * 0.62},${y - 8}C${100 - cw * 0.6},${y - 16} ${100 - cw * 0.3},${CROWN + 4} 100,${CROWN + 2}M${100 + cw * 0.62},${y - 8}C${100 + cw * 0.6},${y - 16} ${100 + cw * 0.3},${CROWN + 4} 100,${CROWN + 2}`}
         color={threadOn(c)}
       />
       <P d={circle(100, CROWN, 3.6)} fill={shadeOf(c)} />
@@ -106,7 +110,7 @@ function Beanie({ w, c }: { w: number; c: string }) {
   const y = BRIM_Y + 6;
   return (
     <g data-part="hat-beanie">
-      <P d={dome(w, y, CROWN + 2)} fill={c} grain puff lift />
+      <P d={dome(crownOf(w), y, CROWN + 2)} fill={c} grain puff lift />
       <P d={band(w + 1, y, 11)} fill={shadeOf(c)} puff />
       <Fill min="md">
         {[-0.7, -0.35, 0, 0.35, 0.7].map((t) => (
@@ -130,8 +134,8 @@ function SunHat({ w, c }: { w: number; c: string }) {
   return (
     <g data-part="hat-sun">
       <P d={ellipse(100, y, Math.min(w + 22, 88), 10)} fill={c} grain puff lift />
-      <P d={dome(w * 0.82, y - 2, CROWN + 2)} fill={c} grain puff />
-      <P d={band(w * 0.82, y - 2, 6)} fill={CLOTH.coral as string} />
+      <P d={dome(crownOf(w) * 0.9, y - 2, CROWN + 2)} fill={c} grain puff />
+      <P d={band(crownOf(w) * 0.9, y - 2, 6)} fill={CLOTH.coral as string} />
       <Stitch
         d={`M${100 - Math.min(w + 14, 80)},${y + 2}Q100,${y + 9} ${100 + Math.min(w + 14, 80)},${y + 2}`}
         color={threadOn(c)}
@@ -143,11 +147,17 @@ function SunHat({ w, c }: { w: number; c: string }) {
 function Captain({ w }: { w: number }) {
   const y = BRIM_Y + 3;
   const navy = CLOTH.navy as string;
-  const crown = '#f4ead2';
-  const bill = `M${100 - w * 0.75},${y + 1}Q100,${y + 15} ${100 + w * 0.75},${y + 1}Z`;
+  // A sailor-captain cap: a pale blue-white crown that flares wider than the band at its flat top,
+  // a navy band, a black peak and a gold anchor badge.
+  const crown = '#d9e6f2';
+  const cw = crownOf(w);
+  const top = y - 25;
+  const crownD = `M${100 - cw * 0.82},${y - 6}L${100 - cw * 0.98},${top + 5}Q${100 - cw},${top} ${100 - cw * 0.86},${top}L${100 + cw * 0.86},${top}Q${100 + cw},${top} ${100 + cw * 0.98},${top + 5}L${100 + cw * 0.82},${y - 6}Z`;
+  const bill = `M${100 - cw * 0.75},${y + 1}Q100,${y + 15} ${100 + cw * 0.75},${y + 1}Z`;
   return (
     <g data-part="hat-captain">
-      <P d={dome(w, y, CROWN + 4)} fill={crown} grain puff lift />
+      <P d={crownD} fill={crown} grain puff lift />
+      <Stitch d={`M${100 - cw * 0.9},${top + 6}L${100 + cw * 0.9},${top + 6}`} color={navy} />
       <P d={band(w, y, 9)} fill={navy} puff />
       <P d={bill} fill={BEAD} />
       <Stitch d={`M${100 - w + 3},${y - 4}L${100 + w - 3},${y - 4}`} color={CREAM} />
@@ -336,22 +346,28 @@ export function BackAccessory({ id }: { id: string | null }) {
   const c = CLOTH.flower as string;
   return (
     <g data-layer="accessory-back" data-option={id}>
+      {/* One piece from the shoulders down, wider than the body all the way, falling behind it;
+          the star clasp at the neck holds it (NeckAccessory). */}
       <P
-        d="M76,138C60,150 50,186 46,214Q100,226 154,214C150,186 140,150 124,138Z"
+        d="M62,134C50,138 44,148 42,160L32,222Q100,236 168,222L158,160C156,148 150,138 138,134Q100,128 62,134Z"
         fill={c}
         grain
         puff
       />
-      <Stitch d="M52,208Q100,219 148,208" color={threadOn(c)} />
-      <P d={star(56, 196, 6)} fill="#e8b23a" />
-      <P d={star(144, 196, 6)} fill="#e8b23a" />
+      <Stitch d="M38,216Q100,229 162,216" color={threadOn(c)} />
+      <Stitch d="M47,160L39,212M153,160L161,212" color={threadOn(c)} />
+      <P d={star(44, 200, 6)} fill="#e8b23a" />
+      <P d={star(156, 200, 6)} fill="#e8b23a" />
     </g>
   );
 }
 
-/** Worn on the head, at the side (the bow). Drawn with the hair, under glasses and hats. */
-export function HeadAccessory({ id }: { id: string | null }) {
-  if (id !== 'bow') return null;
+/**
+ * Worn on the head, at the side (the bow). Drawn with the hair, under glasses. A doll wears a hat
+ * or a head accessory, never both through each other: under any hat the bow is not drawn.
+ */
+export function HeadAccessory({ id, hat }: { id: string | null; hat: string | null }) {
+  if (id !== 'bow' || hat !== null) return null;
   const c = CLOTH.berry as string;
   return (
     <g data-layer="accessory-head" data-option={id}>

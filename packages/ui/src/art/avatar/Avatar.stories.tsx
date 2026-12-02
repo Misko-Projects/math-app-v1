@@ -117,25 +117,44 @@ export const Sampled200: StoryObj = {
       const doll = fill.getBoundingClientRect();
       const m = box.width * 0.03;
       await expect(
-        doll.top >= box.top + m && doll.bottom <= box.bottom - m * 0.5,
+        doll.top >= box.top + m && doll.bottom <= box.bottom - m,
         `${tag}: inside the ring`,
       ).toBe(true);
       await expect(
         doll.left >= box.left && doll.right <= box.right,
         `${tag}: inside the ring`,
       ).toBe(true);
-      // A hat's brim and bill stay inside the round ring, not only the square box.
-      const hat = fill.querySelector('[data-layer="hat"]');
-      if (hat) {
-        const r = hat.getBoundingClientRect();
-        const cx = box.left + box.width / 2;
-        const dy = r.top + r.height / 2 - (box.top + box.height / 2);
-        const R = box.width * 0.46;
-        const half = Math.sqrt(Math.max(0, R * R - dy * dy));
+      // The hair, the hat and the feet stay inside the round ring with one margin (2 % of the
+      // avatar): points along every outline, in screen space, against the ring's radius.
+      const cx = box.left + box.width / 2;
+      const cy = box.top + box.height / 2;
+      const limit = box.width * (0.46 - 0.02);
+      for (const path of fill.querySelectorAll<SVGPathElement>(
+        '[data-layer^="hair-"] path, [data-layer="hat"] path, [data-layer="shoes"] path',
+      )) {
+        const ctm = path.getScreenCTM();
+        const len = path.getTotalLength();
+        if (!ctm || !(len > 0)) continue;
+        let worst = 0;
+        for (let k = 0; k < 16; k += 1) {
+          const p = path.getPointAtLength((len * k) / 16).matrixTransform(ctm);
+          worst = Math.max(worst, Math.hypot(p.x - cx, p.y - cy));
+        }
+        const where = path.closest('[data-layer]')?.getAttribute('data-layer');
         await expect(
-          r.left >= cx - half - 1 && r.right <= cx + half + 1,
-          `${tag}: hat inside the ring`,
+          worst <= limit,
+          `${tag}: ${where} inside the ring (${worst.toFixed(1)} of ${limit.toFixed(1)} px)`,
         ).toBe(true);
+      }
+      // A doll wears a hat or a head accessory, never both drawn through each other.
+      const hat = fill.querySelector('[data-layer="hat"]');
+      const headAcc = fill.querySelector('[data-layer="accessory-head"]');
+      if (hat && headAcc) {
+        const a = hat.getBoundingClientRect();
+        const b = headAcc.getBoundingClientRect();
+        const overlap =
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        await expect(overlap, `${tag}: head accessory overlaps the hat`).toBe(false);
       }
       // The eyes and the mouth are never covered by hair, a hat or a head accessory; each eye
       // sits inside its lens when glasses are worn.

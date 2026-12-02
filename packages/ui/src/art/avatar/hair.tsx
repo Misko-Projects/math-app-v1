@@ -455,9 +455,40 @@ const PIGTAILS: HairStyle = {
   cls: 'full',
   back: (p) => (
     <g>
-      <P d={lock(50, 74, 22, 128, 13, 0.3)} fill={p.hair} line={p.line} puff lift grain />
-      <P d={lock(150, 74, 178, 128, -13, 0.3)} fill={p.hair} line={p.line} puff lift grain />
-      <Stitch d="M44,86Q34,104 28,120M156,86Q166,104 172,120" color={p.thread} />
+      {/* Two soft bunches tied at the sides: a few felt locks each, fanning down from the tie,
+          drawn like the short style's locks (no edge of their own). */}
+      {([1, -1] as const).map((s) => {
+        const x = s === 1 ? 48 : 152;
+        return (
+          <g key={s}>
+            <P
+              inner
+              d={ellipse(0, 0, 9, 19)}
+              transform={`translate(${x - s * 15} 96) rotate(${s * 38})`}
+              fill={p.shade}
+              puff
+            />
+            <P
+              inner
+              d={ellipse(0, 0, 10, 21)}
+              transform={`translate(${x - s * 8} 100) rotate(${s * 18})`}
+              fill={p.hair}
+              puff
+              lift
+              grain
+            />
+            <P
+              inner
+              d={ellipse(0, 0, 6.5, 14)}
+              transform={`translate(${x - s * 3} 98) rotate(${s * 6})`}
+              fill={p.light}
+              puff
+              lift
+            />
+            <Stitch d={`M${x - s * 4},84Q${x - s * 12},100 ${x - s * 16},116`} color={p.thread} />
+          </g>
+        );
+      })}
     </g>
   ),
   front: (p) => (
@@ -570,19 +601,19 @@ const AFRO_PUFFS: HairStyle = {
   cls: 'tall',
   back: (p) => (
     <g>
-      <P d={scallopEllipse(56, 32, 24, 22, 14)} fill={p.hair} puff grain lift />
-      <P d={scallopEllipse(144, 32, 24, 22, 14)} fill={p.hair} puff grain lift />
+      <P d={scallopEllipse(64, 39, 20, 18, 13)} fill={p.hair} puff grain lift />
+      <P d={scallopEllipse(136, 39, 20, 18, 13)} fill={p.hair} puff grain lift />
       <Coils
         p={p}
         pts={[
-          [46, 24],
-          [60, 20],
-          [64, 36],
-          [50, 40],
-          [136, 20],
-          [150, 24],
-          [154, 40],
-          [138, 36],
+          [54, 30],
+          [66, 27],
+          [70, 41],
+          [56, 44],
+          [134, 27],
+          [146, 30],
+          [144, 44],
+          [130, 41],
         ]}
       />
     </g>

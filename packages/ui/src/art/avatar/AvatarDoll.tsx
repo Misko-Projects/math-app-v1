@@ -95,7 +95,7 @@ function DollPass({
           {style.front(paint)}
         </g>
         <Glasses id={look.glasses} />
-        <HeadAccessory id={look.accessory} />
+        <HeadAccessory id={look.accessory} hat={look.hat} />
         <Hat id={look.hat} hairClass={style.cls} color={look.shoesColor} />
       </g>
     </g>
@@ -206,7 +206,7 @@ export function AvatarArt({
       )}
       <circle cx={100} cy={100} r={full ? 84 : 80} fill={INNER} />
       {full ? (
-        <g transform="translate(32 22) scale(0.68)">
+        <g transform="translate(34 23) scale(0.66)">
           <DollArt
             look={look}
             expression={expression}

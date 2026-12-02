@@ -104,7 +104,7 @@ export function ChildAvatar({
   }
   const full = size >= FULL_FROM;
   // On the whole doll the badge sits low in the corner, clear of the doll's right mitten.
-  const b = full ? { x: 168, y: 168, r: 29, font: 33 } : { x: 160, y: 156, r: 34, font: 40 };
+  const b = full ? { x: 167, y: 164, r: 28, font: 32 } : { x: 160, y: 156, r: 34, font: 40 };
   return (
     <art.AvatarArt
       avatar={avatar}
