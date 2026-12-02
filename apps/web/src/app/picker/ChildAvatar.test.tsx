@@ -1,6 +1,8 @@
 import { CVD_FILTERS, simulateCvd } from '@number-island/ui';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { AvatarSpec } from '@number-island/shared';
+import { loadAvatarArt } from './avatarArt';
 import { ACCENTS, ChildAvatar } from './ChildAvatar';
 
 /** The six pre-felt ring colours (before Felt slice 9), in the same order. */
@@ -80,56 +82,47 @@ describe('child colour rings in felt (Felt slice 9)', () => {
 });
 
 const SKINS = Array.from({ length: 12 }, (_, i) => `s${String(i + 1).padStart(2, '0')}` as const);
-const HAIRS = [
-  'black',
-  'brown',
-  'dark-brown',
-  'light-brown',
-  'blonde',
-  'red',
-  'auburn',
-  'gray',
-  'white',
-];
 
-const draw = (skinTone: `s${string}`, hairColor: string, plain = false) =>
+const draw = (size: number, avatar: Partial<AvatarSpec> = { skinTone: 's03' }, plain = false) =>
   renderToStaticMarkup(
-    <ChildAvatar name="Ada" avatar={{ skinTone, hairColor }} index={0} plain={plain} />,
+    <ChildAvatar name="Ada" avatar={avatar} index={0} size={size} plain={plain} />,
   );
 
-describe('ChildAvatar in felt (slice 6)', () => {
-  it('never runs a stitch on the skin, for every skin tone and hair colour', () => {
-    for (const skin of SKINS)
-      for (const hair of HAIRS) {
-        const svg = draw(skin, hair);
-        // Every dashed line is the ring's running stitch or the parting inside the hair.
-        const dashed = svg.match(/<path[^>]*stroke-dasharray[^>]*>/g) ?? [];
-        expect(dashed.length, `${skin} ${hair}`).toBe(2);
-        expect(dashed.filter((d) => d.includes('data-part="parting"')).length).toBe(1);
-        expect(svg).not.toContain('data-part="seam"');
-        // The face: its skin piece, big bead eyes and the open felt smile.
-        expect(svg).toContain('data-part="skin"');
-        expect(svg.match(/data-part="eye"/g)?.length).toBe(2);
-        expect(svg).toContain('data-part="mouth"');
-      }
-  });
-
-  it('keeps every skin tone and hair colour its own choice', () => {
-    const faces = new Set(SKINS.map((s) => draw(s, 'brown')));
-    const hairs = new Set(HAIRS.map((h) => draw('s03', h)));
-    expect(faces.size).toBe(SKINS.length);
-    expect(hairs.size).toBe(HAIRS.length);
-  });
-
-  it('draws no grey ground shadow', () => {
-    expect(draw('s03', 'brown')).not.toContain('<ellipse');
-  });
-
-  it('under 16 px is a plain disc carrying the letter, never a face', () => {
-    const svg = draw('s03', 'brown', true);
-    expect(svg).toContain('data-part="letter"');
+describe('ChildAvatar (issue #19)', () => {
+  it('draws the lettered disc until the avatar art has loaded, never another face', () => {
+    const svg = draw(168);
+    expect(svg).toContain('data-avatar="plain"');
     expect(svg).toContain('>A<');
     expect(svg).not.toContain('data-part="eye"');
-    expect(svg).not.toContain('data-part="skin"');
+  });
+
+  it('draws the whole doll from 96 px, a bust below, the lettered disc under 16 px', async () => {
+    expect(await loadAvatarArt()).not.toBeNull();
+    expect(draw(168)).toContain('data-avatar="full"');
+    expect(draw(120)).toContain('data-avatar="full"');
+    expect(draw(64)).toContain('data-avatar="bust"');
+    expect(draw(28)).toContain('data-avatar="bust"');
+    expect(draw(28)).toContain('data-avatar-tier="sm"');
+    expect(draw(14)).toContain('data-avatar="plain"');
+    expect(draw(36, { skinTone: 's03' }, true)).toContain('data-avatar="plain"');
+    // The letter tag stays on the doll (children are told apart without colour alone).
+    expect(draw(168)).toContain('data-part="letter"');
+  });
+
+  it('draws a profile made before #19 (unknown and old ids) as a sensible character', async () => {
+    await loadAvatarArt();
+    const old = draw(168, { skinTone: 's06', hairColor: 'grey', hairStyle: 'mohawk-2019' } as Partial<AvatarSpec>);
+    expect(old).toContain('data-option="short"');
+    expect(old).not.toContain('NaN');
+  });
+
+  it('keeps every skin tone its own choice, and no stitch on skin', async () => {
+    await loadAvatarArt();
+    const faces = new Set(SKINS.map((s) => draw(168, { skinTone: s })));
+    expect(faces.size).toBe(SKINS.length);
+    for (const s of SKINS) {
+      const skin = draw(168, { skinTone: s }).match(/<g data-part="skin"[^]*?<\/g>/)?.[0] ?? '';
+      expect(skin).not.toContain('stroke-dasharray');
+    }
   });
 });

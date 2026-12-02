@@ -64,7 +64,7 @@ function DollPass({
         </defs>
       ) : null}
       <g transform={tilt}>
-        <g data-layer="hair-back" clipPath={clip}>
+        <g data-layer="hair-back" data-option={look.hairStyle} clipPath={clip}>
           {style.back?.(paint)}
         </g>
       </g>
@@ -91,7 +91,7 @@ function DollPass({
           expression={expression}
           blink={motion}
         />
-        <g data-layer="hair-front" clipPath={clip}>
+        <g data-layer="hair-front" data-option={look.hairStyle} clipPath={clip}>
           {style.front(paint)}
         </g>
         <Glasses id={look.glasses} />

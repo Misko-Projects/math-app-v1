@@ -711,6 +711,7 @@ export function IslandHub({
               name={child.name}
               avatar={child.avatar}
               index={index}
+              size={64}
               className="size-16"
             />
             <span className="flex max-w-[12rem] flex-col font-body text-[1.5rem] leading-tight text-ink">

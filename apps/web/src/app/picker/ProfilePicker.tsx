@@ -19,6 +19,7 @@ import { recordDiagnostic } from '../diagnostics';
 import { useAudioState } from '../hooks';
 
 import { useSession } from '../session/SessionProvider';
+import { useAvatarArtSettled } from './avatarArt';
 import { ChildAvatar } from './ChildAvatar';
 import { PicturePad } from './PicturePad';
 import { RestingOverlay, type RestingReason } from './RestingOverlay';
@@ -40,6 +41,9 @@ export function pickerColumns(n: number): number {
 }
 
 const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** How long the cards wait for the avatar art before they draw lettered discs. */
+const ARTWAIT_MS = 1500;
 
 export function ProfilePicker() {
   return (
@@ -66,6 +70,15 @@ function PickerScreen() {
     [profiles],
   );
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
+  // The cards wait for the avatar art (preloaded at boot) so a child never sees a placeholder
+  // swapped for their doll; if it is not ready within ARTWAIT_MS they show lettered discs.
+  const artSettled = useAvatarArtSettled();
+  const [artWaiting, setArtWaiting] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setArtWaiting(false), ARTWAIT_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const showCards = artSettled || !artWaiting;
   const [selected, setSelected] = useState<string | null>(null);
   const busy = useRef(false);
   const mounted = useRef(true);
@@ -209,7 +222,7 @@ function PickerScreen() {
           className="flex flex-wrap content-center justify-center gap-6 my-auto"
           style={{ maxWidth: `calc(${columns} * 13rem + ${columns - 1} * 1.5rem)` }}
         >
-          {children.map((child, i) => (
+          {(showCards ? children : []).map((child, i) => (
             <li key={child.id}>
               <ProfileCard
                 child={child}
@@ -285,6 +298,7 @@ function ProfileCard({
         name={child.name}
         avatar={child.avatar}
         index={index}
+        size={168}
         className="size-[168px] flex-none"
       />
       {/* Every card keeps a two-line name box at one size, so cards in a row are the same

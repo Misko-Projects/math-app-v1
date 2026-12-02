@@ -176,6 +176,7 @@ export function ChildBadge({ member, size }: { member: FamilyMember; size: numbe
         name={member.profile.name}
         avatar={member.profile.avatar}
         index={member.index}
+        size={size}
         className="size-full"
         plain={size < FACE_MIN}
       />

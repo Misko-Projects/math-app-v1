@@ -81,6 +81,7 @@ export function PicturePasswords() {
                     name={child.name}
                     avatar={child.avatar}
                     index={i}
+                    size={48}
                     className="size-12 flex-none"
                   />
                   <div className="min-w-0 flex-1">
