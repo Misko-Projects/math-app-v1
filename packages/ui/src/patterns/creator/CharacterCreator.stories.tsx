@@ -133,4 +133,7 @@ export const TopColoursDeep: Story = {
   args: { initial: DEEP, start: { tab: 'clothes', page: 'top' } },
 };
 export const HatsLockedAndHidden: Story = { args: { start: { tab: 'hats' } } };
+export const HatsDeep: Story = {
+  args: { initial: { ...DEEP, hat: 'beanie', accessory: 'bow' }, start: { tab: 'hats' } },
+};
 export const Buddy: Story = { args: { initial: DEEP, start: { tab: 'buddy' } } };

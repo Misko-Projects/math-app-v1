@@ -375,11 +375,13 @@ const BUZZ: HairStyle = {
   ),
 };
 
+// A bell that tucks in under the jaw (not a block), a parted fringe of felt petals with one light
+// lock, and side curtains that curl in at the ends: the shape reads on every skin (19a follow-up).
 const BOB: HairStyle = {
   cls: 'full',
   back: (p) => (
     <P
-      d="M40,92C35,44 64,22 100,22C136,22 165,44 160,92L160,124C160,130 154,132 148,130L52,130C46,132 40,130 40,124Z"
+      d="M40,92C35,44 64,22 100,22C136,22 165,44 160,92C162,108 160,120 152,128C146,133 138,132 134,126L66,126C62,132 54,133 48,128C40,120 38,108 40,92Z"
       fill={p.shade}
       puff
     />
@@ -388,17 +390,27 @@ const BOB: HairStyle = {
     <g>
       <P d={CAP} fill={p.shade} line={p.line} puff />
       <P
-        d="M54,66C54,40 74,28 100,28C126,28 146,40 146,66C130,62 116,64 100,64C84,64 70,62 54,66Z"
+        d="M58,50C45,62 43,96 46,118C48,129 56,133 63,127C58,112 57,84 61,60Z"
         fill={p.hair}
         line={p.line}
         puff
         grain
         lift
       />
-      <P d={lock(56, 46, 48, 126, 10, 0.1)} fill={p.hair} line={p.line} puff lift />
-      <P d={lock(144, 46, 152, 126, -10, 0.1)} fill={p.hair} line={p.line} puff lift />
-      <Stitch d="M60,62Q100,56 140,62" color={p.thread} />
-      <Stitch d="M52,64L50,118M148,64L150,118" color={p.thread} />
+      <P
+        d="M142,50C155,62 157,96 154,118C152,129 144,133 137,127C142,112 143,84 139,60Z"
+        fill={p.hair}
+        line={p.line}
+        puff
+        grain
+        lift
+      />
+      <P d={lock(118, 29, 147, 66, -10, 0.25)} fill={p.hair} line={p.line} puff lift />
+      <P d={lock(100, 26, 128, 62, -12, 0.3)} fill={p.hair} line={p.line} puff grain lift />
+      <P d={lock(94, 26, 56, 66, 13, 0.3)} fill={p.light} line={p.line} puff lift />
+      <Stitch d="M53,66Q48,96 54,122M147,66Q152,96 146,122" color={p.thread} />
+      <Stitch d="M96,31Q84,42 68,56" color={p.thread} />
+      <Stitch d="M104,31Q114,40 124,52" color={p.thread} />
     </g>
   ),
 };

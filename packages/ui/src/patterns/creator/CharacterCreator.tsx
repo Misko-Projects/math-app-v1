@@ -37,7 +37,8 @@ import { BigButton } from '../../primitives/BigButton';
 import { IconButton } from '../../primitives/IconButton';
 import { CheckIcon } from '../../primitives/icons';
 import { HomeButton } from '../../primitives/presets';
-import { CROPS, type Crop, cropOf, tileLook } from './crops';
+import { cropImage, prewarm } from './cropImage';
+import { type Crop, cropOf, tileLook } from './crops';
 import { DiceIcon, UndoIcon } from './icons';
 import '../../widgets/kit/kit.css';
 import './creator.css';
@@ -176,6 +177,9 @@ export function CharacterCreator({
     document.getElementById(`${uid}-tab-${next.id}`)?.focus();
   };
 
+  // While the child looks, draw the other pages' tiles ahead, so a tab opens at once.
+  useEffect(() => prewarm(tileJobs(look)), [look]);
+
   const buddy = buddies.find((b) => b.id === look.buddy) ?? buddies[0];
   const description = describeLook(look);
 
@@ -234,7 +238,7 @@ export function CharacterCreator({
         </header>
         <section className="ni-creator__stage">
           <div className="ni-creator__doll" role="img" aria-label={description} data-testid="creator-doll">
-            <svg viewBox="-24 -36 248 296" className="ni-creator__doll-art" aria-hidden="true">
+            <svg viewBox="-4 -26 208 280" className="ni-creator__doll-art" aria-hidden="true">
               <DollArt
                 look={resolveAvatar(look)}
                 tier="lg"
@@ -355,25 +359,46 @@ export function CharacterCreator({
   );
 }
 
+/** Every option tile of every page for this look (what `prewarm` draws ahead). */
+function tileJobs(look: AvatarSpec): (readonly [AvatarSpec, Crop])[] {
+  const jobs: (readonly [AvatarSpec, Crop])[] = [];
+  for (const t of CREATOR_TABS) {
+    for (const p of t.pages) {
+      for (const section of p.sections) {
+        if (section === 'marks' || section === 'buddy') continue;
+        const ids: (string | null)[] = [
+          ...(CREATOR_NONE_FIELDS.has(section) ? [null] : []),
+          ...AVATAR_OPTIONS[section].map((o) => o.id),
+        ];
+        for (const id of ids) jobs.push([tileLook(look, section, id), cropOf(section, id)]);
+      }
+    }
+  }
+  return jobs;
+}
+
 interface Ids {
   grain: string;
   puff: string;
 }
 
-/** The doll in a square crop (a tile, a tab, a chip); no motion. */
+/** The doll in a square crop (a tile, a tab, a chip): a cached picture, no motion. */
 const DollCrop = memo(function DollCrop({
   look,
   crop,
-  ids,
 }: {
   look: AvatarSpec;
   crop: Crop;
-  ids: Ids;
+  ids?: Ids;
 }) {
   return (
-    <svg viewBox={CROPS[crop]} className="ni-creator__crop" aria-hidden="true" focusable="false">
-      <DollArt look={resolveAvatar(look)} tier="md" grain={ids.grain} puff={ids.puff} />
-    </svg>
+    <img
+      src={cropImage(look, crop)}
+      alt=""
+      draggable={false}
+      className="ni-creator__crop"
+      data-crop={crop}
+    />
   );
 });
 
@@ -534,11 +559,18 @@ function TabPicture({
 }) {
   switch (tab) {
     case 'me':
-      return <DollCrop look={{ ...look, hat: null, glasses: null }} crop="head" ids={ids} />;
+      // The face and skin with the hair cut close, so it is not the Hair tab's picture.
+      return (
+        <DollCrop
+          look={{ ...look, hairStyle: 'buzz', hat: null, glasses: null, accessory: null }}
+          crop="head"
+          ids={ids}
+        />
+      );
     case 'hair':
       return <DollCrop look={{ ...look, hat: null }} crop="head" ids={ids} />;
     case 'eyes':
-      return <DollCrop look={{ ...look, glasses: null }} crop="eyes" ids={ids} />;
+      return <DollCrop look={{ ...look, glasses: null }} crop="eyesClose" ids={ids} />;
     case 'extras':
       return <DollCrop look={{ ...look, glasses: look.glasses ?? 'round' }} crop="eyes" ids={ids} />;
     case 'clothes':
@@ -579,9 +611,9 @@ function HiddenBubble({ look, ids, label }: { look: AvatarSpec; ids: Ids; label:
       <span className="ni-creator__bubble-pic">
         <DollCrop look={bow} crop="head" ids={ids} />
       </span>
-      <svg viewBox="0 0 32 24" className="ni-creator__bubble-arrow" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="ni-creator__bubble-arrow" aria-hidden="true">
         <path
-          d="M4 12h20M17 5l8 7-8 7"
+          d="M12 3v17M5 13l7 7 7-7"
           stroke="var(--color-sea-dark)"
           strokeWidth="4"
           fill="none"

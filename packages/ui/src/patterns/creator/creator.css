@@ -6,7 +6,7 @@
   --ct: 80px;
   --cg: 12px;
   --stage-w: 280px;
-  --doll-h: 340px;
+  --doll-h: 356px;
   --tab: 80px;
   position: relative;
   width: 100%;
@@ -18,7 +18,7 @@
   .ni-creator {
     --ct: 96px;
     --stage-w: 400px;
-    --doll-h: 470px;
+    --doll-h: 500px;
     --tab: 96px;
   }
 }
@@ -159,18 +159,22 @@
   bottom: -6px;
   display: grid;
   place-items: center;
-  width: 44%;
-  height: 44%;
+  width: 58%;
+  height: 58%;
   box-sizing: border-box;
-  border: 3px solid var(--color-sand-deep);
+  border: 3px solid var(--color-sea-dark);
   border-radius: 50%;
-  background: var(--color-paper);
+  background: var(--color-sky-light, #dcefff);
   overflow: hidden;
   pointer-events: none;
 }
 .ni-creator__earn > * {
-  width: 88%;
-  height: 88%;
+  width: 100%;
+  height: 100%;
+}
+/* A building drawing has room around it for the island's ground: zoom in on the building. */
+.ni-creator__earn > svg {
+  transform: scale(1.75) translateY(6%);
 }
 /* "Learn N things": a star with the count as a plain numeral. */
 .ni-creator__stars {
@@ -225,7 +229,7 @@
 }
 .ni-creator .ni-pick.ni-creator__buddy-tile {
   margin: 0;
-  padding: 4px 4px 22px;
+  padding: 4px 4px 30px;
   --pick-bg: var(--color-paper);
 }
 .ni-creator .ni-pick.ni-creator__buddy-tile[data-selected="true"] {
@@ -250,12 +254,13 @@
 /* The picture note: the head with the bow, an arrow, the head with the hat. */
 .ni-creator__bubble {
   position: absolute;
-  top: 0;
+  bottom: 0;
   right: -8px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
+  gap: 2px;
+  padding: 6px;
   border: 3px solid var(--color-sea-dark);
   border-radius: var(--radius-card);
   background:
@@ -266,11 +271,11 @@
 }
 .ni-creator__bubble-pic {
   display: block;
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
 }
 .ni-creator__bubble-arrow {
-  width: 28px;
+  width: 22px;
   height: 22px;
 }
 

@@ -9,12 +9,14 @@ export const CROPS = {
   head: '12 -26 176 176',
   /** The face: eyes, brows, glasses, freckles. */
   eyes: '46 38 108 108',
+  /** Just the eyes and brows (the Eyes tab's picture). */
+  eyesClose: '60 58 80 80',
   /** The top, with the arms. */
-  torso: '28 112 144 144',
+  torso: '38 130 124 124',
   /** The bottoms. */
-  legs: '38 150 124 124',
+  legs: '46 170 108 108',
   /** The shoes. */
-  feet: '48 176 104 104',
+  feet: '60 204 80 80',
   /** The whole doll (a cape). */
   full: '-24 -30 248 288',
 } as const;
@@ -61,5 +63,12 @@ export function tileLook(
 ): AvatarSpec {
   if (section === 'marks' || section === 'buddy') return look;
   const next = { ...look, [section]: optionId } as AvatarSpec;
-  return section === 'accessory' ? { ...next, hat: null } : next;
+  // A hat would hide the hair a hair tile offers, and the bow an accessory tile offers.
+  return section === 'accessory' ||
+    section === 'hairStyle' ||
+    section === 'hairColor' ||
+    section === 'skinTone' ||
+    section === 'faceShape'
+    ? { ...next, hat: null }
+    : next;
 }
