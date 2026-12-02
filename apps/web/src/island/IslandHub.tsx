@@ -188,11 +188,12 @@ function FlagIcon({ size = 48 }: { size?: number }) {
 
 /**
  * The home's sizes (06 §1, §4): the column beside the map holds the Storehouse, Build and the next
- * stone side by side (88 px each in K, 72 px with captions from G1) and the request cards; it
+ * stone side by side (88 px each in K, 72 px with captions from G1) and the request cards (seven
+ * 22 px pictures 12 px apart in a bubble); it
  * widens a little on a larger screen. A request's pictures are counted ("how many"): at least
  * 22 px; the friend who asks is drawn a little smaller on the smallest screen.
  */
-const HOME_SIZES = { '--home-column': 'clamp(288px, 26vw, 352px)' } as CSSProperties;
+const HOME_SIZES = { '--home-column': 'clamp(296px, 26vw, 352px)' } as CSSProperties;
 /** A request's pictures and its friend, in px, for a screen `h` px tall (22 px at 600, 29 at 800). */
 const requestSizes = (h: number) => ({
   picture: Math.round(Math.min(32, Math.max(22, h * 0.036))),

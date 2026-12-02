@@ -199,7 +199,7 @@ function RequestCard({
     <li className="pointer-events-auto relative shrink-0">
       <button
         type="button"
-        className="flex w-full cursor-pointer flex-col items-stretch rounded-[28px] p-1 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="flex w-full cursor-pointer items-stretch rounded-[28px] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
         style={{ gap: GAP }}
         aria-label={request.label}
         data-request={request.id}
@@ -207,39 +207,42 @@ function RequestCard({
         data-family={family ?? undefined}
         onClick={onPick}
       >
-        <SpeechBubble recommended={recommended} tail="bottom-left">
-          <span
-            className="flex flex-wrap items-center justify-center"
-            style={{ gap: GAP, minHeight: sizes.picture }}
-          >
-            {pictures}
-          </span>
-        </SpeechBubble>
-        {/* The friend, and the speaker's place beside it: the speaker sits in the card's corner,
-            as tall as the row, so it never reaches up over the bubble (12 px under it). */}
-        <span className="flex items-end" style={{ gap: GAP }}>
-          {request.resident ? (
-            <Pebbling
-              {...request.resident}
-              pose={recommended ? 'wave' : 'idle'}
-              size={family === null ? sizes.resident : FAMILY}
-            />
-          ) : null}
-          {family !== null ? (
+        <span className="flex min-w-0 flex-1 flex-col items-stretch" style={{ gap: GAP }}>
+          <SpeechBubble recommended={recommended} tail="bottom-left">
             <span
-              className="rounded-[12px] bg-paper px-2 font-display text-[2rem] leading-[1.2] font-bold text-ink"
-              data-family-tag={family}
+              className="flex flex-wrap items-center justify-center"
+              style={{ gap: GAP, minHeight: sizes.picture }}
             >
-              {family}
+              {pictures}
             </span>
-          ) : null}
-          <span
-            aria-hidden="true"
-            className="ml-auto shrink-0"
-            data-speaker-place=""
-            style={{ width: 'calc(var(--target-icon) - 4px)', height: 'var(--target-icon)' }}
-          />
+          </SpeechBubble>
+          {/* The friend who asks; a Ten Turtle family with its number on a plain tag. */}
+          <span className="flex items-end gap-2">
+            {request.resident ? (
+              <Pebbling
+                {...request.resident}
+                pose={recommended ? 'wave' : 'idle'}
+                size={family === null ? sizes.resident : FAMILY}
+              />
+            ) : null}
+            {family !== null ? (
+              <span
+                className="rounded-[12px] bg-paper px-2 font-display text-[2rem] leading-[1.2] font-bold text-ink"
+                data-family-tag={family}
+              >
+                {family}
+              </span>
+            ) : null}
+          </span>
         </span>
+        {/* The speaker's place, at the card's right beside the bubble and the friend: the speaker
+            stands in it, so it never lies over the bubble or the friend. */}
+        <span
+          aria-hidden="true"
+          className="shrink-0 self-end"
+          data-speaker-place=""
+          style={{ width: 'var(--target-icon)', height: 'var(--target-icon)' }}
+        />
       </button>
       <span className="absolute right-0 bottom-0">
         <ReplayButton caption={false} onPress={onHear} />
