@@ -97,6 +97,14 @@ ui.island.hello:
 ui.island.requests:
   text: "Friends who want help"
   level: K
+# The request column shows as many friends as fit; this button shows the others, and says how many.
+ui.island.more:
+  text: "{n} more"
+  level: K
+# The request column while no friend is asking (the island is still planning, or between requests).
+ui.island.none:
+  text: "No one is asking right now."
+  level: K
 ui.island.made:
   text: "Look! Your new things are in the Storehouse."
   voice: guide

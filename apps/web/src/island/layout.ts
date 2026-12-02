@@ -1,7 +1,8 @@
 // How the island screen is laid out (06 §1: 960 × 600 to 1280 × 800 and portrait; #22 part 4).
 //
-// The controls stand around the map: a top row (Home, who is playing, the guide's line), a column
-// on each side, and the request row at the bottom. The land is drawn in the room they leave: its
+// The controls stand around the map: a top row (Home, who is playing, the guide's line), the
+// column on the right (the Storehouse, Build, the next stone and the friends asking) and a corner
+// at the bottom left (Decorate, the family's avatars). The land is drawn in the room they leave: its
 // box (the open plots, with head room for what stands on the back row) is scaled to fit that room
 // whole and is centred in it, while the sea still fills the screen behind every control. So no
 // request and no line of the guide lies over a building, a badge, a road stone or a plot.
@@ -73,28 +74,16 @@ export function roomCrop(
 export interface IslandRoom {
   size: { w: number; h: number };
   room: Rect;
-  /**
-   * Whether the request row fits at the very bottom, between the family's avatars and the parent
-   * gate. Where it does not (portrait, a large family), it stands above them.
-   */
-  rowFits: boolean;
-  /** The request row's height as it is drawn, in px; 0 while no request shows. */
-  rowHeight: number;
-  /** The corners' widths (px from each edge): the low row is centred between them. */
-  rowInset: { left: number; right: number };
+  /** The column's width as it is drawn, in px (decorate mode's tray pages to it). */
+  column: number;
 }
 
 /** Px kept between the land's box and the controls around it. */
 const MARGIN = 8;
-/** Px kept between the request row and the corners beside it. */
-const ROW_GAP = 12;
 
 const sameRoom = (a: IslandRoom | null, b: IslandRoom) =>
   a !== null &&
-  a.rowFits === b.rowFits &&
-  a.rowHeight === b.rowHeight &&
-  a.rowInset.left === b.rowInset.left &&
-  a.rowInset.right === b.rowInset.right &&
+  a.column === b.column &&
   a.size.w === b.size.w &&
   a.size.h === b.size.h &&
   a.room.left === b.room.left &&
@@ -126,30 +115,10 @@ export function useIslandRoom(
       right: Math.min(box.width, ...rects('right').map((r) => r.left - box.left)) - MARGIN,
       bottom: Math.min(box.height, ...rects('bottom').map((r) => r.top - box.top)) - MARGIN,
     };
-    // The row's width does not depend on where it stands, so this settles in one more pass.
-    const cards = Array.from(el.querySelectorAll('[data-testid="requests"] > li')).map((n) =>
-      n.getBoundingClientRect(),
-    );
-    const corners = rects('corner');
-    const width =
-      cards.length === 0
-        ? 0
-        : Math.max(...cards.map((r) => r.right)) - Math.min(...cards.map((r) => r.left));
-    const isLeft = (r: DOMRect) => r.left - box.left < box.width / 2;
-    const rowInset = {
-      left: Math.max(0, ...corners.filter(isLeft).map((r) => r.right - box.left)) + ROW_GAP,
-      right:
-        Math.max(0, ...corners.filter((r) => !isLeft(r)).map((r) => box.right - r.left)) + ROW_GAP,
-    };
     const next: IslandRoom = {
       size: { w: box.width, h: box.height },
       room,
-      rowFits: width + rowInset.left + rowInset.right <= box.width,
-      rowHeight:
-        cards.length === 0
-          ? 0
-          : Math.max(...cards.map((r) => r.bottom)) - Math.min(...cards.map((r) => r.top)),
-      rowInset,
+      column: Math.max(0, ...rects('right').map((r) => r.width)),
     };
     setMeasured((prev) => (sameRoom(prev, next) ? prev : next));
   }, [home]);
@@ -160,8 +129,7 @@ export function useIslandRoom(
     if (!el || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    for (const n of el.querySelectorAll('[data-room], [data-testid="requests"]'))
-      observer.observe(n);
+    for (const n of el.querySelectorAll('[data-room]')) observer.observe(n);
     return () => observer.disconnect();
   }, [measure, key]);
   return measured;

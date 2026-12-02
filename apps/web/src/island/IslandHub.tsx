@@ -27,6 +27,7 @@ import {
   BigButton,
   BuildingArtView,
   buildingArtFor,
+  familyNumber,
   Guide,
   guideById,
   guideLabel,
@@ -36,11 +37,12 @@ import {
   icons,
   islandRoadPlan,
   materialArtFor,
-  Pebbling,
   PlacedBuilding,
   pebblingFromResident,
   plotBox,
   ReplayButton,
+  type RequestCardInfo,
+  RequestColumn,
   roadMarkBoxes,
   Sheet,
   SpeechBubble,
@@ -49,6 +51,7 @@ import {
   useSpeech,
 } from '@number-island/ui';
 import {
+  type CSSProperties,
   lazy,
   Suspense,
   useCallback,
@@ -183,8 +186,17 @@ function FlagIcon({ size = 48 }: { size?: number }) {
   );
 }
 
-/** The usual height of a request card, in px: the least the request row's place is. */
-const ROW_HEIGHT = 212;
+/**
+ * The home's sizes (06 §1, §4): the column beside the map holds the Storehouse, Build and the next
+ * stone side by side (88 px each in K, 72 px with captions from G1) and the request cards; it
+ * widens a little on a larger screen. A request's pictures are counted ("how many"): at least
+ * 22 px; the friend who asks is drawn a little smaller on the smallest screen.
+ */
+const HOME_SIZES = {
+  '--home-column': 'clamp(288px, 26vw, 352px)',
+  '--request-picture': 'clamp(22px, 3.6vh, 32px)',
+  '--request-resident': 'clamp(72px, 12vh, 102px)',
+} as CSSProperties;
 
 /** The narrowest view of the map, in scene units: the sandbar fills the screen on day one. */
 const MIN_VIEW_W = 800;
@@ -360,13 +372,49 @@ export function IslandHub({
   const materialOf = (id: string) => gameData.materials.find((m) => m.id === id);
   const hear = (request: PlannedRequest) => {
     const names = Object.keys(request.reward.materials).flatMap((id) => materialOf(id)?.name ?? []);
+    // A Ten Turtle family's number is its name, on its tag: said once, first.
+    const resident = gameData.residents.find((r) => r.id === request.residentId);
+    const family = familyNumber(resident ? pebblingFromResident(resident) : null);
     // One line, said now: it replaces what is being said (phrases would otherwise wait their
     // turn), and whatever is said next (another speaker, a button's name) replaces all of it.
     audio.cancelSpeech();
     void audio
-      .sayPhrases([{ id: request.narration }, ...names.map((id) => ({ id }))])
+      .sayPhrases([
+        ...(family !== null ? [{ number: family }] : []),
+        { id: request.narration },
+        ...names.map((id) => ({ id })),
+      ])
       .catch(() => {});
   };
+
+  // The request column's cards: who asks, what they say, what they make (one picture each).
+  const cards = useMemo<RequestCardInfo[] | null>(
+    () =>
+      requests?.map((request) => {
+        const resident = gameData.residents.find((r) => r.id === request.residentId);
+        const names = Object.keys(request.reward.materials).flatMap((id) => {
+          const m = gameData.materials.find((x) => x.id === id);
+          return m ? text(m.name) : [];
+        });
+        const spec = resident ? pebblingFromResident(resident) : null;
+        const family = familyNumber(spec);
+        return {
+          id: request.id,
+          // A Ten Turtle family's number is part of its name (its tag): said with it.
+          label: [
+            ...(resident ? [resident.name] : []),
+            ...(family !== null ? [String(family)] : []),
+            text(request.narration, request.vars),
+            ...names,
+          ].join(' '),
+          resident: spec,
+          pictures: units(request.reward.materials).flatMap(
+            (id) => gameData.materials.find((m) => m.id === id)?.art ?? [],
+          ),
+        };
+      }) ?? null,
+    [requests, gameData, text],
+  );
 
   const goHome = async () => {
     try {
@@ -383,10 +431,9 @@ export function IslandHub({
   const terrain = useMemo(() => terrainOf(gameData.island, rings), [gameData.island, rings]);
   // The land is drawn in the room the controls leave (`layout.ts`): measured again when the
   // guide's line, the requests or the columns change.
-  const [rowHeight, setRowHeight] = useState(ROW_HEIGHT);
   const layout = useIslandRoom(
     home,
-    `${line}:${requests?.length ?? 0}:${aside}:${rowHeight}:${build.next?.n ?? 0}:${made.length}:${island?.name ?? ''}`,
+    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${island?.name ?? ''}`,
   );
   const crop = useMemo(() => {
     const land = landBox(gameData.island, rings);
@@ -395,15 +442,6 @@ export function IslandHub({
     const room = layout?.room ?? { left: 0, top: 0, right: size.w, bottom: size.h };
     return roomCrop(land, room, size, MIN_VIEW_W);
   }, [gameData.island, rings, layout]);
-  const rowLow = layout?.rowFits ?? true;
-  // The request row's place is as tall as the cards last shown (at least the usual card), so
-  // the map does not move when the requests step aside or come back.
-  const drawnRow = layout?.rowHeight ?? 0;
-  useEffect(() => {
-    if (drawnRow > 0) setRowHeight(Math.max(ROW_HEIGHT, Math.ceil(drawnRow)));
-  }, [drawnRow]);
-  // The low row is centred between the corners, the raised one on the screen.
-  const rowInset = rowLow && layout ? layout.rowInset : { left: 0, right: 0 };
   // The road: the stones laid and, when one can be laid, the next one as its target. While a
   // plot is chosen the next stone steps aside, so its target takes no tap meant for a plot.
   const roadTo = build.next && !busy && !decorate.open ? build.next.n : (island?.roadLength ?? 0);
@@ -512,9 +550,56 @@ export function IslandHub({
     <div
       ref={home}
       className="relative h-dvh min-h-[600px] w-full overflow-hidden"
+      style={HOME_SIZES}
       data-testid="child-home"
     >
       <main className="absolute inset-0">
+        {/* The top row: Home (back to "Who is playing?"), who is playing, and the guide's line
+            with its speaker, in the room left of the column. */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(max(1rem,env(safe-area-inset-right))+var(--home-column)+12px)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
+          data-room="top"
+        >
+          <div className="flex shrink-0 items-center gap-4">
+            <HomeButton onPress={() => void goHome()} />
+            <div className="flex items-center gap-3 rounded-pill bg-paper/90 py-2 pr-6 pl-2 shadow-soft ring-4 ring-sand-deep">
+              <ChildAvatar
+                name={child.name}
+                avatar={child.avatar}
+                index={index}
+                className="size-16"
+              />
+              <span className="flex max-w-[12rem] flex-col font-body text-[1.5rem] leading-tight text-ink">
+                <span className="truncate font-bold">{child.name}</span>
+                {islandName ? (
+                  <span className="truncate" data-testid="island-name">
+                    {text(islandName.say)}
+                  </span>
+                ) : null}
+              </span>
+            </div>
+          </div>
+          <div
+            className="flex min-w-0 flex-1 items-center justify-center gap-1"
+            data-testid="island-line"
+          >
+            {/* The child's guide says the island's line; tapping the guide switches it (05 §10). */}
+            <button
+              type="button"
+              onClick={onChangeGuide}
+              aria-label={text('ui.guide.change', { name: guideLabel(guideById(child.guide)) })}
+              data-testid="island-guide"
+              className="-my-2 flex shrink-0 rounded-card p-1 [&>svg]:!h-[clamp(96px,16vh,128px)] [&>svg]:!w-auto focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
+            >
+              <Guide guide={child.guide} mood="talk" height={96} bob />
+            </button>
+            <SpeechBubble say={line} tail="left" showText />
+            {/* A long line wraps in its bubble; the speaker keeps its size beside it. */}
+            <span className="flex shrink-0">
+              <ReplayButton onPress={() => say(line)} />
+            </span>
+          </div>
+        </div>
         {/* The next stone's tap target is art (`data-hit="next"`); its accessible control is the
             road button under the Storehouse. */}
         <div
@@ -599,56 +684,15 @@ export function IslandHub({
             </div>
           ) : null}
         </div>
-        {/* The top row: Home (back to "Who is playing?"), who is playing, and the guide's line
-            with its speaker, in the room left of the right column. */}
+        {/* Bottom left, on the map's side: Decorate, the island's sign while it has no name, the
+            children of this island, and what the last request brought to the Storehouse. */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(max(1rem,env(safe-area-inset-right))+7.5rem)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
-          data-room="top"
-        >
-          <div className="flex shrink-0 items-center gap-4">
-            <HomeButton onPress={() => void goHome()} />
-            <div className="flex items-center gap-3 rounded-pill bg-paper/90 py-2 pr-6 pl-2 shadow-soft ring-4 ring-sand-deep">
-              <ChildAvatar
-                name={child.name}
-                avatar={child.avatar}
-                index={index}
-                className="size-16"
-              />
-              <span className="flex max-w-[12rem] flex-col font-body text-[1.5rem] leading-tight text-ink">
-                <span className="truncate font-bold">{child.name}</span>
-                {islandName ? (
-                  <span className="truncate" data-testid="island-name">
-                    {text(islandName.say)}
-                  </span>
-                ) : null}
-              </span>
-            </div>
-          </div>
-          <div
-            className="flex min-w-0 flex-1 items-center justify-center gap-1"
-            data-testid="island-line"
-          >
-            {/* The child's guide says the island's line; tapping the guide switches it (05 §10). */}
-            <button
-              type="button"
-              onClick={onChangeGuide}
-              aria-label={text('ui.guide.change', { name: guideLabel(guideById(child.guide)) })}
-              data-testid="island-guide"
-              className="-my-2 flex shrink-0 rounded-card p-1 [&>svg]:!h-[clamp(132px,18vh,168px)] [&>svg]:!w-auto focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
-            >
-              <Guide guide={child.guide} mood="talk" height={132} bob />
-            </button>
-            <SpeechBubble say={line} tail="left" showText />
-            {/* A long line wraps in its bubble; the speaker keeps its size beside it. */}
-            <span className="flex shrink-0">
-              <ReplayButton onPress={() => say(line)} />
-            </span>
-          </div>
-        </div>
-        {/* The left column: Decorate, and the island's sign while the island has no name. */}
-        <div
-          className="absolute top-[8.5rem] left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-col items-start gap-3"
-          data-room="left"
+          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex items-end gap-3"
+          style={{
+            right: 'calc(var(--home-column) + max(1rem, env(safe-area-inset-right)) + 12px)',
+          }}
+          data-room="bottom"
+          data-testid="home-corner"
         >
           <IconButton
             label="ui.decor.open"
@@ -669,59 +713,10 @@ export function IslandHub({
               data={{ 'data-testid': 'name-open' }}
             />
           ) : null}
-          {devFlag() && (
-            <Link
-              to={`/play/${child.id}/pier?browse`}
-              className="rounded-pill bg-paper/90 px-4 py-2 font-body text-[1rem] text-ink underline"
-            >
-              Content browser (dev)
-            </Link>
-          )}
-        </div>
-        {/* Top right: the Storehouse, and what the last request brought to it. */}
-        <div
-          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10 flex flex-col items-end gap-3"
-          data-room="right"
-        >
-          <IconButton
-            label="game.building.storehouse"
-            icon={<BuildingArtView id="storehouse" stage={1} size={64} />}
-            tone="cloud"
-            onPress={() => setStorehouseOpen(true)}
-            data={{ 'data-testid': 'storehouse-open' }}
-          />
-          <IconButton
-            label="ui.build.open"
-            icon={<HammerIcon size={56} />}
-            tone="cloud"
-            // Nothing is bought while a request is still being written: what it made, and the
-            // road stone its workshop may be laying, are not all in the Storehouse yet.
-            disabled={busy || decorate.open || !build.ready || !idle}
-            onPress={build.openSheet}
-            data={{ 'data-testid': 'build-open' }}
-          />
-          {build.next ? (
-            <IconButton
-              label="ui.road.next"
-              icon={
-                // Wider than the button's icon box, and centred on it.
-                <span className="flex" style={{ flex: 'none', margin: -10 }}>
-                  <StoneChip n={build.next.n} />
-                </span>
-              }
-              tone="cloud"
-              disabled={busy || decorate.open || !idle}
-              onPress={build.layStone}
-              data={{
-                'data-testid': 'road-next',
-                'data-stone': String(build.next.n),
-                'data-affordable': String(build.hasStone),
-              }}
-            />
-          ) : null}
+          <FamilyAvatars members={members} playing={child.id} />
           {made.length + earned.length > 0 && !aside ? (
             <div
-              className="flex max-w-[15rem] flex-wrap items-center justify-end gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine"
+              className="flex min-w-0 max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine"
               role="img"
               aria-label={text('ui.island.made')}
               data-testid="arrived"
@@ -736,154 +731,109 @@ export function IslandHub({
               ))}
             </div>
           ) : null}
+          {devFlag() && (
+            <Link
+              to={`/play/${child.id}/pier?browse`}
+              className="rounded-pill bg-paper/90 px-4 py-2 font-body text-[1rem] text-ink underline"
+            >
+              Content browser (dev)
+            </Link>
+          )}
         </div>
-        {/* The request row's place, kept while the requests step aside, so the map stays where
-            it is: at the very bottom between the avatars and the parent gate, or above them
-            where it does not fit there (portrait). */}
+        {/* The column beside the map, from top to foot: the Storehouse, Build and the next road
+            stone; then the friends asking (or, while the requests step aside, decorate mode's
+            tray or the button that ends placing a building); the parent gate is in its corner. */}
         <div
-          className={`pointer-events-none absolute inset-x-0 ${
-            rowLow
-              ? 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
-              : 'bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)]'
-          }`}
-          style={{ height: rowHeight }}
-          data-room="bottom"
-          data-row={rowLow ? 'low' : 'raised'}
-        />
-        {/* Decorate mode's tray stands in the request row's place. */}
-        {decorate.used && decorate.open ? (
-          <div
-            className={`absolute z-20 ${
-              rowLow
-                ? 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
-                : 'bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] px-4'
-            }`}
-            style={{ ...rowInset, height: rowHeight }}
-          >
-            <Suspense fallback={null}>
-              <DecorTray
-                items={decorate.items}
-                selected={decorate.selected}
-                width={(layout?.size.w ?? 1280) - (rowLow ? rowInset.left + rowInset.right : 32)}
-                onSelect={decorate.select}
-                onPutAway={decorate.putAway}
-                onDone={decorate.done}
-              />
-            </Suspense>
-          </div>
-        ) : null}
-        {/* The requests: a bubble over each resident, the recommended one first. They lie above
-            the parent gate's hint, which opens over this row on a narrow screen: a request and
-            its speaker stay whole targets while the hint shows. */}
-        {busy ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] z-30 flex justify-center *:pointer-events-auto">
-            {build.placing ? (
-              <BigButton
-                label="ui.btn.close"
-                icon={<icons.CloseIcon />}
-                tone="cloud"
-                onPress={build.cancelPlacing}
-              />
-            ) : (
-              <BigButton
-                label="ui.build.skip"
-                icon={<icons.ArrowIcon />}
-                tone="cloud"
-                onPress={build.skipConstruction}
-              />
-            )}
-          </div>
-        ) : null}
-        {requests && !aside ? (
-          <ul
-            className={`pointer-events-none absolute z-20 flex items-end justify-center gap-4 ${
-              rowLow
-                ? 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
-                : 'bottom-[calc(max(1rem,env(safe-area-inset-bottom))+5rem)] px-4'
-            }`}
-            style={rowInset}
-            aria-label={text('ui.island.requests')}
-            // The map ends above the cards as tall as they are: a request with many pictures
-            // has two rows of them and is taller than the row's kept place.
-            data-room="bottom"
-            data-testid="requests"
-          >
-            {requests.map((request, i) => {
-              const resident = gameData.residents.find((r) => r.id === request.residentId);
-              const made = units(request.reward.materials);
-              const names = Object.keys(request.reward.materials).flatMap((id) => {
-                const m = materialOf(id);
-                return m ? text(m.name) : [];
-              });
-              const label = [
-                ...(resident ? [resident.name] : []),
-                text(request.narration, request.vars),
-                ...names,
-              ].join(' ');
-              return (
-                <li key={request.id} className="pointer-events-auto relative">
-                  <button
-                    type="button"
-                    className="flex min-w-[13.5rem] cursor-pointer flex-col items-start gap-5 rounded-[28px] p-1 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    aria-label={label}
-                    data-request={request.id}
-                    data-recommended={i === 0 ? 'true' : undefined}
-                    onClick={() => pick(request)}
-                  >
-                    <SpeechBubble recommended={i === 0} tail="bottom">
-                      <span className="flex min-h-[48px] max-w-[13rem] flex-wrap items-center justify-center gap-1">
-                        {made.length > 0 ? (
-                          made.map((id, n) => picture(id, n, 44))
-                        ) : (
-                          <icons.CrateIcon width={48} height={48} />
-                        )}
-                      </span>
-                    </SpeechBubble>
-                    {/* The resident, and the speaker's place beside it: the row is at least as tall
-                        and as wide as the speaker needs, so a short family of small islanders never
-                        lets the speaker reach up over the bubble. The place is as wide as the
-                        speaker less the button's 4 px padding (the speaker sits at the card's
-                        corner) and as tall as the speaker, so it keeps ≥ 12 px under the bubble. */}
-                    <span className="flex items-end gap-3 self-stretch">
-                      {resident ? (
-                        <Pebbling
-                          {...pebblingFromResident(resident)}
-                          pose={i === 0 ? 'wave' : 'idle'}
-                          size={112}
-                        />
-                      ) : null}
-                      <span
-                        aria-hidden="true"
-                        className="ml-auto shrink-0"
-                        data-speaker-place=""
-                        style={{
-                          width: 'calc(var(--target-icon) - 4px)',
-                          height: 'var(--target-icon)',
-                        }}
-                      />
-                    </span>
-                  </button>
-                  {/* Beside the resident, in the card's free corner. */}
-                  <span className="absolute right-0 bottom-0">
-                    <ReplayButton caption={false} onPress={() => hear(request)} />
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        {/* Bottom left: the children of this island, clear of the requests. */}
-        <div
-          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10"
-          data-room="corner"
+          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 flex flex-col gap-3"
+          style={{ width: 'var(--home-column)' }}
+          data-room="right"
+          data-testid="home-column"
         >
-          <FamilyAvatars members={members} playing={child.id} />
+          <div className="flex shrink-0 items-start justify-between gap-2">
+            <IconButton
+              label="game.building.storehouse"
+              icon={<BuildingArtView id="storehouse" stage={1} size={64} />}
+              tone="cloud"
+              onPress={() => setStorehouseOpen(true)}
+              data={{ 'data-testid': 'storehouse-open' }}
+            />
+            <IconButton
+              label="ui.build.open"
+              icon={<HammerIcon size={56} />}
+              tone="cloud"
+              // Nothing is bought while a request is still being written: what it made, and the
+              // road stone its workshop may be laying, are not all in the Storehouse yet.
+              disabled={busy || decorate.open || !build.ready || !idle}
+              onPress={build.openSheet}
+              data={{ 'data-testid': 'build-open' }}
+            />
+            {build.next ? (
+              <IconButton
+                label="ui.road.next"
+                icon={
+                  // Wider than the button's icon box, and centred on it.
+                  <span className="flex" style={{ flex: 'none', margin: -10 }}>
+                    <StoneChip n={build.next.n} />
+                  </span>
+                }
+                tone="cloud"
+                disabled={busy || decorate.open || !idle}
+                onPress={build.layStone}
+                data={{
+                  'data-testid': 'road-next',
+                  'data-stone': String(build.next.n),
+                  'data-affordable': String(build.hasStone),
+                }}
+              />
+            ) : null}
+          </div>
+          {decorate.used && decorate.open ? (
+            <div className="flex min-h-0 flex-1 flex-col justify-end pb-[76px]">
+              <Suspense fallback={null}>
+                <DecorTray
+                  items={decorate.items}
+                  selected={decorate.selected}
+                  width={layout?.column ?? 288}
+                  onSelect={decorate.select}
+                  onPutAway={decorate.putAway}
+                  onDone={decorate.done}
+                />
+              </Suspense>
+            </div>
+          ) : busy ? (
+            <div className="flex min-h-0 flex-1 items-end justify-center pb-[76px]">
+              {build.placing ? (
+                <BigButton
+                  label="ui.btn.close"
+                  icon={<icons.CloseIcon />}
+                  tone="cloud"
+                  onPress={build.cancelPlacing}
+                />
+              ) : (
+                <BigButton
+                  label="ui.build.skip"
+                  icon={<icons.ArrowIcon />}
+                  tone="cloud"
+                  onPress={build.skipConstruction}
+                />
+              )}
+            </div>
+          ) : !aside ? (
+            <RequestColumn
+              requests={cards}
+              onPick={(id) => {
+                const request = requests?.find((r) => r.id === id);
+                if (request) pick(request);
+              }}
+              onHear={(id) => {
+                const request = requests?.find((r) => r.id === id);
+                if (request) hear(request);
+              }}
+            />
+          ) : null}
         </div>
       </main>
-      <footer
-        className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))]"
-        data-room="corner"
-      >
+      <footer className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-30">
         <HoldToOpen
           onOpen={() =>
             navigate('/parent', { state: { gateHeldAt: Date.now() } satisfies GateHeldState })
