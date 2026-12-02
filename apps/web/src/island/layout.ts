@@ -76,6 +76,11 @@ export interface IslandRoom {
   room: Rect;
   /** The column's width as it is drawn, in px (decorate mode's tray pages to it). */
   column: number;
+  /**
+   * Px from the top under which the shore may show: below the top row and the column's header
+   * (`data-shore-clear`), with the margin, so no caption ever lies over the cloud bank.
+   */
+  shore: number;
 }
 
 /** Px kept between the land's box and the controls around it. */
@@ -84,6 +89,7 @@ const MARGIN = 8;
 const sameRoom = (a: IslandRoom | null, b: IslandRoom) =>
   a !== null &&
   a.column === b.column &&
+  a.shore === b.shore &&
   a.size.w === b.size.w &&
   a.size.h === b.size.h &&
   a.room.left === b.room.left &&
@@ -119,6 +125,15 @@ export function useIslandRoom(
       size: { w: box.width, h: box.height },
       room,
       column: Math.max(0, ...rects('right').map((r) => r.width)),
+      shore:
+        Math.max(
+          0,
+          ...rects('top').map((r) => r.bottom - box.top),
+          ...Array.from(el.querySelectorAll('[data-shore-clear]'))
+            .map((n) => n.getBoundingClientRect())
+            .filter((r) => r.height > 0)
+            .map((r) => r.bottom - box.top),
+        ) + MARGIN,
     };
     setMeasured((prev) => (sameRoom(prev, next) ? prev : next));
   }, [home]);

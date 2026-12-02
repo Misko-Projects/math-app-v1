@@ -50,6 +50,7 @@ import {
   terrainOf,
   useNarrationText,
   useSpeech,
+  useUiPreferences,
 } from '@number-island/ui';
 import {
   type CSSProperties,
@@ -216,6 +217,7 @@ export function IslandHub({
 }) {
   const { say } = useSpeech();
   const text = useNarrationText();
+  const { textLabels } = useUiPreferences();
   const navigate = useNavigate();
   const raise = useRaise();
   const { store, content, audio } = useAppServices();
@@ -451,7 +453,7 @@ export function IslandHub({
   // The horizon just under the top row: the cloud bank's scallops start at the map's room, so
   // they never run behind a caption, the same on every island (the land is always below it).
   const horizon = layout
-    ? crop.y + (layout.room.top * crop.w) / layout.size.w + CLOUD_BANK_RISE
+    ? crop.y + (layout.shore * crop.w) / layout.size.w + CLOUD_BANK_RISE
     : undefined;
   // The road's numerals as the scene draws them: the built-by tags keep clear of them.
   const roadMarks = useMemo(
@@ -756,7 +758,13 @@ export function IslandHub({
           data-room="right"
           data-testid="home-column"
         >
-          <div className="flex shrink-0 items-start justify-between gap-2">
+          <div
+            className="flex shrink-0 items-start justify-between gap-2"
+            // As tall as a two-line caption ("Lay the next stone") whether or not one shows, so
+            // the shore under it is in the same place on every island.
+            style={textLabels ? { minHeight: 'calc(var(--target-icon) + 51px)' } : undefined}
+            data-shore-clear=""
+          >
             <IconButton
               label="game.building.storehouse"
               icon={<BuildingArtView id="storehouse" stage={1} size={64} />}

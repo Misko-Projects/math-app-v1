@@ -345,6 +345,16 @@ for (const viewport of VIEWPORTS)
         ).length;
         return {
           scale,
+          // The cloud bank lies under every caption of the top row and the column header.
+          shore: (() => {
+            const bank = document.querySelector('[data-scene="island"] [data-part="cloud-bank"]');
+            const captions = Array.from(
+              document.querySelectorAll(
+                '[data-room="top"] .ni-caption, [data-shore-clear] .ni-caption',
+              ),
+            ).map((c) => box(c).bottom);
+            return bank ? box(bank).top - Math.max(0, ...captions) : -1;
+          })(),
           targets,
           pictures,
           gaps,
@@ -370,5 +380,8 @@ for (const viewport of VIEWPORTS)
         min,
       );
       expect(fit.outside).toBe(0);
+      expect(fit.shore, 'px between the lowest caption and the cloud bank').toBeGreaterThanOrEqual(
+        0,
+      );
       expect(fit.scroll).toEqual([0, 0]);
     });
