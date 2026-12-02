@@ -8,14 +8,17 @@ import { ADA, BEN, DISPLACED, STANDING, sharedIslandEvents } from '../fixtures/s
 // The land is drawn in the room the controls leave.
 //
 // The island is the seeded one of two children (ring 1: four buildings, five stones, badges);
-// Ben, in grade 2, is offered three requests, the widest row. Nothing here waits on elapsed time.
+// Ben, in grade 2, is offered three requests: the request column beside the map shows as many
+// whole cards as it holds (two at 960 × 600, all three at 1280 × 800) and a "1 more" button for the
+// others. Nothing here waits on elapsed time.
 
 const VIEWPORTS = [
   { width: 960, height: 600 },
   { width: 1280, height: 800 },
 ];
 
-const COVERS = '[data-testid="requests"] > li, [data-testid="island-line"] > *';
+const COVERS =
+  '[data-testid="requests"] > li, [data-testid="island-line"] > *, [data-testid="home-column"], [data-testid="home-corner"]';
 const ON_THE_MAP = [
   '[data-scene="island"] [data-building]',
   '[data-built-by] [data-badge]',
@@ -66,7 +69,10 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByTestId('child-home')).toBeVisible();
 
     const cards = page.getByTestId('requests').getByRole('listitem');
-    await expect(cards).toHaveCount(3);
+    // Three offered: two cards and "1 more" on the small tablet, all three on the large one.
+    const shown = viewport.width === 960 ? 2 : 3;
+    await expect(cards).toHaveCount(shown);
+    await expect(page.getByTestId('requests')).toHaveAttribute('data-waiting', String(3 - shown));
     await expect(page.getByTestId('island-line').getByText(/\S/).first()).toBeVisible();
     const scene = page.locator('[data-scene="island"]');
     for (const id of STANDING)
@@ -87,24 +93,26 @@ for (const viewport of VIEWPORTS) {
       })),
     ).toEqual({ w: 0, h: 0 });
 
-    // A request with many pictures is taller than the row's usual place (two rows of them):
-    // the map makes room for the cards as tall as they are.
+    // The others are a press away: "1 more" shows the request that waited, and it too lies off
+    // the map, whole, with nothing scrolling.
     const lighthouse = scene.locator('[data-building="lighthouse"]');
     const usual = await lighthouse.boundingBox();
+    if (shown < 3) {
+      await page.getByRole('button', { name: '1 more' }).click();
+      await expect(cards).toHaveCount(shown);
+      await expect.poll(() => hidden(page, ON_THE_MAP, COVERS)).toEqual([]);
+    }
+    // A card made taller (two rows of pictures) never moves the map: the column is beside it.
     await cards.first().evaluate((card) => {
       (card as HTMLElement).style.paddingTop = '70px';
     });
     await expect
       .poll(async () => (await cards.first().boundingBox())?.height ?? 0)
-      .toBeGreaterThan(270);
-    await expect.poll(() => hidden(page, ON_THE_MAP, COVERS)).toEqual([]);
-    // The map was drawn smaller for it, and is as it was once the card is its usual height.
-    expect((await lighthouse.boundingBox())?.height).toBeLessThan(usual?.height ?? 0);
+      .toBeGreaterThan(200);
+    expect(await lighthouse.boundingBox()).toEqual(usual);
     await cards.first().evaluate((card) => {
       (card as HTMLElement).style.paddingTop = '';
     });
-    await expect.poll(() => lighthouse.boundingBox()).toEqual(usual);
-    expect(await hidden(page, ON_THE_MAP, COVERS)).toEqual([]);
 
     // A new building: the plots offered for it are under no line of the guide either, and the
     // map has not moved (the requests step aside, their place is kept).
@@ -196,4 +204,81 @@ for (const viewport of VIEWPORTS)
           (bubble as HTMLElement).style.paddingTop = '70px';
         });
       await expect.poll(() => speakerOverBubble(page)).toEqual([]);
+    });
+
+/**
+ * The home's fit (06 §1, §4): the map is drawn at least as large as this layout draws it (scene
+ * px per unit on the seeded island: 0.665 at 960 × 600 and 0.963 at 1280 × 800, less 5 %; the old
+ * layout drew it at 0.27–0.47 at 960 × 600), every request target and speaker is whole and at least the mode's
+ * size, a request's pictures are at least 22 px and 12 px apart, a family's tag at least 32 px,
+ * no card reaches past the column, and the page never scrolls.
+ */
+const MAP_SCALE_FLOOR: Record<string, number> = {
+  'Ada 960': 0.63,
+  'Ben 960': 0.63,
+  'Ada 1280': 0.91,
+  'Ben 1280': 0.91,
+};
+for (const viewport of VIEWPORTS)
+  for (const child of [ADA, BEN])
+    test(`the home fits at ${viewport.width} × ${viewport.height} (${child.name}): map size, size bars, no scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await seedLocalChild(page, ADA, BEN);
+      await seedLocalEvents(page, sharedIslandEvents);
+      await page.getByTestId('tap-to-start').click();
+      await page.getByRole('button', { name: child.name, exact: true }).click();
+      await expect(page.getByTestId('requests').getByRole('listitem').first()).toBeVisible();
+      const fit = await page.evaluate(() => {
+        const svg = document.querySelector('svg[data-scene="island"]') as SVGSVGElement;
+        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+        const box = (el: Element) => el.getBoundingClientRect();
+        const targets = Array.from(
+          document.querySelectorAll(
+            '[data-testid="requests"] [data-request], [data-testid="requests"] .ni-replay, [data-testid="requests-more"] button',
+          ),
+        ).map((el) => Math.round(Math.min(box(el).width, box(el).height)));
+        const pictures: number[] = [];
+        const gaps: number[] = [];
+        for (const card of document.querySelectorAll('[data-testid="requests"] [data-request]')) {
+          const pics = Array.from(card.querySelectorAll('[data-picture]')).map(box);
+          for (const [i, p] of pics.entries()) {
+            pictures.push(Math.round(p.width));
+            const prev = pics[i - 1];
+            if (prev && Math.abs(prev.top - p.top) < 1) gaps.push(Math.round(p.left - prev.right));
+          }
+        }
+        const tags = Array.from(document.querySelectorAll('[data-family-tag]')).map((t) =>
+          Number.parseFloat(getComputedStyle(t).fontSize),
+        );
+        const list = document.querySelector('[data-testid="requests"]') as HTMLElement;
+        const column = box(document.querySelector('[data-testid="home-column"]') as Element);
+        const outside = Array.from(list.querySelectorAll('[data-request], .ni-replay')).filter(
+          (el) => box(el).bottom > column.bottom + 0.5 || box(el).right > column.right + 0.5,
+        ).length;
+        return {
+          scale,
+          targets,
+          pictures,
+          gaps,
+          tags,
+          outside,
+          scroll: [
+            document.documentElement.scrollWidth - innerWidth,
+            document.documentElement.scrollHeight - innerHeight,
+          ],
+        };
+      });
+      expect(
+        fit.scale,
+        `map scale ${fit.scale.toFixed(3)} (${child.name} ${viewport.width})`,
+      ).toBeGreaterThanOrEqual(MAP_SCALE_FLOOR[`${child.name} ${viewport.width}`] ?? 1);
+      const min = child.grade === 'K' ? 80 : 64;
+      for (const t of fit.targets) expect(t).toBeGreaterThanOrEqual(min);
+      for (const p of fit.pictures) expect(p).toBeGreaterThanOrEqual(22);
+      for (const g of fit.gaps) expect(g).toBeGreaterThanOrEqual(12);
+      for (const t of fit.tags) expect(t).toBeGreaterThanOrEqual(32);
+      expect(fit.outside).toBe(0);
+      expect(fit.scroll).toEqual([0, 0]);
     });

@@ -328,8 +328,12 @@ function RequestCard({
           </>
         )}
       </button>
-      {/* Inline: the app's stylesheet is built from its own sources, not this package's. */}
-      <span className="absolute" style={{ right: 0, bottom: 0 }}>
+      {/* Inline: the app's stylesheet is built from its own sources, not this package's. The
+          speaker's box is as tall as its place (its wrap keeps room under it for a caption). */}
+      <span
+        className="absolute flex"
+        style={{ right: 0, bottom: 0, height: 'var(--target-icon)', alignItems: 'flex-start' }}
+      >
         <ReplayButton caption={false} onPress={() => onHear?.()} />
       </span>
     </li>

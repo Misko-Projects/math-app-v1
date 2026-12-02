@@ -1536,3 +1536,8 @@ button.ni-number {
 .ni-bubble--card .ni-bubble__tail path {
   vector-effect: non-scaling-stroke;
 }
+/* The suggested card's bubble pulses from its bottom edge, so it never reaches down toward the
+   speaker under it (the speaker keeps 12 px). */
+.ni-bubble.ni-bubble--card {
+  transform-origin: 50% 100%;
+}
