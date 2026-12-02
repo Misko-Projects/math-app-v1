@@ -149,10 +149,22 @@ for (const viewport of VIEWPORTS) {
       .toEqual([]);
     expect(await hidden(page, ON_THE_MAP, COVERS)).toEqual([]);
     expect(await lighthouse.boundingBox()).toEqual(before);
-    // A short press on the parent gate opens its hint over the column: "Go back" (end placing)
-    // stays a whole target over it, hit at its centre and the middles of its edges.
+    // A short press on the parent gate opens its hint over the column: the hint is painted above
+    // the column's controls (readable) and takes no press, so "Go back" (end placing) stays a
+    // whole target under it, hit at its centre and the middles of its edges.
     await page.getByRole('button', { name: /^Grown-ups/ }).click();
     await expect(page.locator('#parent-gate-hint')).toBeVisible();
+    expect(
+      await page.evaluate(() => {
+        const z = (sel: string) =>
+          Number(getComputedStyle(document.querySelector(sel) as Element).zIndex);
+        const hint = document.querySelector('#parent-gate-hint') as Element;
+        return {
+          above: z('[data-testid="home-gate"]') > z('[data-testid="home-column"]'),
+          pressThrough: getComputedStyle(hint).pointerEvents,
+        };
+      }),
+    ).toEqual({ above: true, pressThrough: 'none' });
     const back = page.getByRole('button', { name: 'Go back' });
     expect(
       await back.evaluate((el) => {

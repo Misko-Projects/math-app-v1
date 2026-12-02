@@ -839,9 +839,12 @@ export function IslandHub({
           ) : null}
         </div>
       </main>
-      {/* Under the column's controls (the column itself lets presses through to it): a short
-          press's hint opens over the column, and its buttons stay whole targets over the hint. */}
-      <footer className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-10">
+      {/* Over the column (which lets presses through to the gate): a short press's hint is read
+          over the column's controls and takes no press, so they stay whole targets under it. */}
+      <footer
+        className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-30"
+        data-testid="home-gate"
+      >
         <HoldToOpen
           onOpen={() =>
             navigate('/parent', { state: { gateHeldAt: Date.now() } satisfies GateHeldState })
