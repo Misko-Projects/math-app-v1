@@ -4,6 +4,7 @@
 export * from './api';
 export * from './audio';
 export * from './avatar';
+export * from './avatar/creator';
 export * from './avatar/options';
 export * from './basics';
 export * from './content';

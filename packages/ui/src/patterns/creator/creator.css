@@ -1,0 +1,284 @@
+/*
+ * The Character Creator (06 §2; issue #19). Measured at task 0: tiles 80 px at 960 × 600 (06 §4's
+ * K target) and 96 px at 1280 × 800, 12 px apart, 7 to a row; every page fits with no scroll.
+ */
+.ni-creator {
+  --ct: 80px;
+  --cg: 12px;
+  --stage-w: 280px;
+  --doll-h: 340px;
+  --tab: 80px;
+  position: relative;
+  width: 100%;
+  height: var(--creator-h, 100dvh);
+  min-height: 600px;
+  overflow: hidden;
+}
+@media (min-width: 1200px) and (min-height: 760px) {
+  .ni-creator {
+    --ct: 96px;
+    --stage-w: 400px;
+    --doll-h: 470px;
+    --tab: 96px;
+  }
+}
+.ni-creator__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(255 250 240 / 0.82),
+    rgb(255 250 240 / 0.55) 55%,
+    rgb(255 250 240 / 0.35)
+  );
+}
+.ni-creator__main {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--stage-w) 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 12px 24px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+}
+.ni-creator__top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.ni-creator__side {
+  display: flex;
+  flex: 0 0 var(--tab);
+}
+.ni-creator__tabs {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: var(--cg);
+}
+.ni-creator__done {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
+/* Tabs, page chips and tiles are the felt choice tile (kit .ni-pick), square, picture only. */
+.ni-creator .ni-pick.ni-creator__tab,
+.ni-creator .ni-pick.ni-creator__chip,
+.ni-creator .ni-pick.ni-creator__tile {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  --pick-bg: var(--color-paper);
+}
+.ni-creator__tab {
+  width: var(--tab);
+  height: var(--tab);
+}
+.ni-creator__chip {
+  width: var(--ct);
+  height: var(--ct);
+}
+.ni-creator__tile {
+  width: var(--ct);
+  height: var(--ct);
+}
+.ni-creator .ni-pick[data-selected="true"] {
+  --pick-bg: var(--color-sunshine-light);
+}
+.ni-creator__crop {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius-pebble) - 7px);
+  pointer-events: none;
+}
+
+.ni-creator__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+}
+.ni-creator__doll {
+  position: relative;
+  width: 100%;
+  height: var(--doll-h);
+}
+.ni-creator__doll-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ni-creator__buddy {
+  position: absolute;
+  left: -6px;
+  bottom: -4px;
+  pointer-events: none;
+}
+.ni-creator__tools {
+  display: flex;
+  gap: 24px;
+}
+
+.ni-creator__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cg);
+  min-height: 0;
+}
+.ni-creator__chips {
+  display: flex;
+  gap: var(--cg);
+  padding-bottom: 4px;
+  border-bottom: var(--stitch-width) dashed rgb(63 94 138 / 0.4);
+}
+.ni-creator__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cg);
+}
+.ni-creator__grid {
+  display: grid;
+  grid-template-columns: repeat(7, var(--ct));
+  grid-auto-rows: var(--ct);
+  gap: var(--cg);
+}
+
+/* Locked: the option on the child's head, pale, with what earns it (never a price). */
+.ni-creator__tile[data-locked] .ni-creator__crop {
+  opacity: 0.42;
+}
+.ni-creator__earn {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 44%;
+  height: 44%;
+  box-sizing: border-box;
+  border: 3px solid var(--color-sand-deep);
+  border-radius: 50%;
+  background: var(--color-paper);
+  overflow: hidden;
+  pointer-events: none;
+}
+.ni-creator__earn > * {
+  width: 88%;
+  height: 88%;
+}
+/* "Learn N things": a star with the count as a plain numeral. */
+.ni-creator__stars {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.ni-creator__stars > svg {
+  position: absolute;
+  inset: 0;
+}
+.ni-creator__stars > span {
+  position: relative;
+  padding-top: 0.1em;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: calc(var(--ct) * 0.2);
+  font-weight: 800;
+  line-height: 1;
+}
+/* Hidden: the chosen piece is under the hat (badge: the head with the hat). */
+.ni-creator__hidden-badge {
+  position: absolute;
+  left: -6px;
+  top: -10px;
+  width: 40%;
+  height: 40%;
+  box-sizing: border-box;
+  border: 3px solid var(--color-sea-dark);
+  border-radius: 50%;
+  background: var(--color-paper);
+  overflow: hidden;
+  pointer-events: none;
+}
+.ni-creator__tile[data-wiggle] {
+  animation: ni-creator-wiggle 420ms ease-in-out;
+}
+@keyframes ni-creator-wiggle {
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+
+.ni-creator__buddies {
+  display: grid;
+  grid-template-columns: repeat(4, calc(var(--ct) * 1.7));
+  grid-auto-rows: calc(var(--ct) * 1.7);
+  gap: var(--cg);
+}
+.ni-creator .ni-pick.ni-creator__buddy-tile {
+  margin: 0;
+  padding: 4px 4px 22px;
+  --pick-bg: var(--color-paper);
+}
+.ni-creator .ni-pick.ni-creator__buddy-tile[data-selected="true"] {
+  --pick-bg: var(--color-sunshine-light);
+}
+.ni-creator__count {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* The picture note: the head with the bow, an arrow, the head with the hat. */
+.ni-creator__bubble {
+  position: absolute;
+  top: 0;
+  right: -8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 3px solid var(--color-sea-dark);
+  border-radius: var(--radius-card);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-paper);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
+}
+.ni-creator__bubble-pic {
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+.ni-creator__bubble-arrow {
+  width: 28px;
+  height: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ni-creator__tile[data-wiggle] {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-creator__tile[data-wiggle] {
+  animation: none;
+}
