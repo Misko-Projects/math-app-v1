@@ -163,6 +163,39 @@ templates:
       prompt: tp.PUZ.04.t2.prompt
       hints: [h.puzzle.line-once, h.puzzle.cage-add, h.puzzle.cage-try]
 
+  # PUZ.05 (K02 slice 6h): balance riddles with two kinds of things. A clue balance tells that 1
+  # crab weighs the same as k shells (k 2–4); m crabs and n shells (m + n ≤ 3) weigh the same as
+  # how many shells? t1 asks it on the balance (the box carries a shell's picture), t2 in words.
+  - id: PUZ.05.t1
+    skillId: PUZ.05
+    format: balance
+    tier: pictorial
+    representation: balance
+    generator: alg.balance
+    params:
+      k: { int: [2, 4] }
+      m: { int: [1, 2] }
+      n: { int: [1, 2] }
+    difficulty: { base: -1.6 }
+    narration:
+      prompt: tp.PUZ.05.t1.prompt
+      hints: [h.riddle.clue, h.riddle.swap, h.riddle.loose]
+
+  - id: PUZ.05.t2
+    skillId: PUZ.05
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: alg.balance
+    params:
+      k: { int: [2, 4] }
+      m: { int: [1, 2] }
+      n: { int: [1, 2] }
+    difficulty: { base: -0.4 }
+    narration:
+      prompt: tp.PUZ.05.t2.prompt
+      hints: [h.riddle.swap, h.riddle.loose]
+
   # PUZ.06: different digit cards 1–9; the biggest number puts the biggest digit first.
   - id: PUZ.06.t1
     skillId: PUZ.06

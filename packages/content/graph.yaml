@@ -4,8 +4,8 @@ roots: [CNT.01, SUB.01, GEO.01, GEO.05, MEA.15, TIM.08, ALG.01]
 # coverageGrades: grades whose CCSS standards every code is addressed for; V20 checks standards
 # coverage only for these. K01 (#11) authored the whole K–1 catalog. K02 slice 6f (#17) adds 2 and
 # 3: every grade 2–3 code is addressed (3.OA.D.8 by MDA.20 and ALG.08). K02 slice 6g authored
-# the grade 3 puzzles PUZ.08 and PUZ.10; PUZ.05 (balance riddles, supports-only enrichment) is
-# still planned.
+# the grade 3 puzzles PUZ.08 and PUZ.10, and slice 6h PUZ.05 (balance riddles, supports-only
+# enrichment): no grade 2 or grade 3 catalog row is planned any more.
 coverageGrades: [K, 1, 2, 3]
 # plannedIds: catalog ids (03 §3) not authored yet; V03 accepts a gap there. K01 authors every K–1
 # row, so the gaps left are grade 2–3 rows between authored ids, for K02: ADD.14, ADD.22, ALG.03,
@@ -43,7 +43,8 @@ coverageGrades: [K, 1, 2, 3]
 # MUL.23 (measurement and area stories). Left: the grade 3 puzzles PUZ.05, PUZ.08 and PUZ.10 (PUZ.10
 # sits above the highest authored PUZ id), and the stretch rows: the grade 4 PV.20–PV.23, MDA.23,
 # MUL.19 and MUL.20 listed here, and DEC.01–DEC.03 and CMP.14 (03 §3), not listed.
-plannedIds: [MDA.23, MUL.19, MUL.20, PUZ.05, PV.20, PV.21, PV.22, PV.23]
+# Slice 6g authored PUZ.08 and PUZ.10, slice 6h PUZ.05: what is left is the stretch rows alone.
+plannedIds: [MDA.23, MUL.19, MUL.20, PV.20, PV.21, PV.22, PV.23]
 # pendingGameSkills: catalog skills (03 §3) that game data unlock rules name before the curriculum
 # authors them (03 §9.2), each with the exact places allowed to name it (building:<id>,
 # resident:<id>, outfit:<option>, ring:<index>). Such a rule warns and stays unsatisfied until the

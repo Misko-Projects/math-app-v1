@@ -30,28 +30,34 @@ export interface Grid {
   h: number;
 }
 
-/** A grid of `n` cells in rows of `cols` (`cols` a multiple of 5, or ≤ 5), fives spaced apart. */
-export function fivesGrid(n: number, cols: number, s: number): Grid {
+/**
+ * A grid of `n` cells in rows of `cols` (`cols` a multiple of 5, or ≤ 5), fives spaced apart.
+ * `g` is the gap between neighbours (a widget may ask for more than `itemGap`, never less).
+ */
+export function fivesGrid(n: number, cols: number, s: number, g = itemGap(s)): Grid {
   if (n <= 0) return { cols: 0, rows: 0, w: 0, h: 0 };
   const c = Math.max(1, Math.min(cols, n));
   const rows = Math.ceil(n / c);
-  const g = itemGap(s);
   const fives = Math.ceil(c / 5);
   return {
     cols: c,
     rows,
-    w: c * s + (c - 1) * g + (fives - 1) * (fiveGap(s) - g),
+    w: c * s + (c - 1) * g + (fives - 1) * (Math.max(fiveGap(s), g) - g),
     h: rows * s + (rows - 1) * g,
   };
 }
 
 /** Where cell `k` of a fives grid with `cols` columns sits (px from the grid's top-left). */
-export function fivesCell(k: number, cols: number, s: number): { x: number; y: number } {
-  const g = itemGap(s);
+export function fivesCell(
+  k: number,
+  cols: number,
+  s: number,
+  g = itemGap(s),
+): { x: number; y: number } {
   const col = k % cols;
   const row = Math.floor(k / cols);
   return {
-    x: col * (s + g) + Math.floor(col / 5) * (fiveGap(s) - g),
+    x: col * (s + g) + Math.floor(col / 5) * (Math.max(fiveGap(s), g) - g),
     y: row * (s + g),
   };
 }

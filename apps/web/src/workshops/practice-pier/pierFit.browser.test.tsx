@@ -4278,3 +4278,153 @@ describe.each(FIT_VIEWPORTS)('grade 3 puzzles fit at %s, by pointer (#17 slice 6
     });
   }, 300_000);
 });
+
+// K02 slice 6h (#17): the balance riddles (PUZ.05) on the suite's seeds (CI plays seed 1;
+// `VITE_FIT_SEEDS=1,…,9` plays all nine) and at the densest draws, at both viewports. The question
+// (the clue over it), a wrong count typed by pointer, the same widget again with the misconception's
+// line, and the answer typed by keyboard: each fits the area and keeps the legibility bars with no
+// exception, every answer control is a 64 px target that takes the pointer at its centre, the clue
+// takes no focus, and the two balances stand apart.
+describe.each(FIT_VIEWPORTS)(
+  'balance riddles fit at %s, by pointer and keyboard (#17 slice 6h)',
+  (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    const stage = () => document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+    /** Types `n` on the answer control a child sees (tray card, pad keys or stepper), by pointer. */
+    const enter = async (n: number) => {
+      const entry = stage()?.querySelector<HTMLElement>('.ni-entry');
+      if (entry?.getAttribute('data-kind') === 'tray') {
+        const card = [...entry.querySelectorAll<HTMLElement>('button')].find(
+          (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === String(n),
+        );
+        if (!card) throw new Error(`no card ${n}`);
+        await userEvent.click(card);
+        return;
+      }
+      if (entry || stage()?.querySelector('.ni-pad__key')) {
+        for (const ch of String(n)) {
+          const key = stage()?.querySelector(`.ni-pad__key[data-key="${ch}"]`);
+          if (!key) throw new Error(`no key ${ch}`);
+          await userEvent.click(key);
+        }
+        return;
+      }
+      const more = stage()?.querySelector('.ni-stepper__key[data-key="more"]');
+      if (!more) throw new Error('no answer control');
+      for (let i = 0; i < n; i += 1) await userEvent.click(more);
+    };
+    const controls = (): string[] => {
+      const out: string[] = [];
+      const els = [
+        ...(stage()?.querySelectorAll<HTMLElement>(
+          '.ni-entry button, .ni-pad__key, .ni-stepper__key',
+        ) ?? []),
+      ];
+      if (els.length === 0) out.push('no answer control');
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        if (Math.min(r.width, r.height) < 64 - 0.5)
+          out.push(`control ${Math.min(r.width, r.height).toFixed(1)} px`);
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!at || !el.contains(at)) out.push('a control does not take the pointer at its centre');
+      }
+      return out;
+    };
+    /** The clue over the question, apart, and nothing in it focusable. */
+    const riddleShape = (): string[] => {
+      const scales = [...(stage()?.querySelectorAll<HTMLElement>('.ni-bal__scale') ?? [])];
+      if (scales.length === 0) return []; // number-pad: the riddle in words
+      const [clue, question] = scales as [HTMLElement, HTMLElement];
+      const out: string[] = [];
+      if (!clue.classList.contains('ni-bal__scale--clue')) out.push('the clue is not first');
+      const gap = question.getBoundingClientRect().top - clue.getBoundingClientRect().bottom;
+      if (gap < 12 - 0.5) out.push(`the balances ${gap.toFixed(1)} px apart`);
+      if (clue.querySelector('button, input, [tabindex]')) out.push('the clue has a control');
+      return out;
+    };
+    const play = async (
+      id: string,
+      item: GeneratedItem,
+      tag: string,
+      failing: string[],
+      how: 'pointer' | 'keyboard',
+    ) => {
+      const template = content.store.graph.templates[id] as ItemTemplate;
+      const p = item.params as { k: number; m: number; n: number };
+      const note = async (state: string) => {
+        const misfit = [...(await measure(id))];
+        const s = stage();
+        if (!s) throw new Error(`${id} ${tag} ${state}: no stage`);
+        misfit.push(...legibilityMisses(s, item).map((m) => `${m.bar} ${m.px} px (${m.what})`));
+        misfit.push(...controls(), ...riddleShape());
+        if (misfit.length > 0) failing.push(`${id} ${tag} ${state}: ${misfit.join('; ')}`);
+        if (SHOTS.includes(id))
+          await page.screenshot({ path: `__fit__/${id}-${tag}-${state}-${viewport}.png` });
+      };
+      /** The number in the answer box (the balance's box, or the pad's). */
+      const typed = () =>
+        (stage()?.querySelector('.ni-bal__boxnum, .ni-npw__blank')?.textContent ?? '').trim();
+      show(item, ageModeOf(template));
+      await note('question');
+      if (how === 'keyboard') {
+        const key = p.m * p.k + p.n;
+        const entry = stage()?.querySelector<HTMLElement>('.ni-entry');
+        if (entry?.getAttribute('data-kind') === 'tray') {
+          // A tray's numeral cards are buttons: a keyboard reaches one and presses Enter.
+          const card = [...entry.querySelectorAll<HTMLElement>('button')].find(
+            (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === String(key),
+          );
+          card?.focus();
+          await userEvent.keyboard('{Enter}');
+        } else {
+          // The pad takes digits typed on the keyboard.
+          stage()?.querySelector<HTMLElement>('.ni-entry button, .ni-pad__key')?.focus();
+          await userEvent.keyboard(String(key));
+        }
+        if (typed() !== String(key))
+          failing.push(`${id} ${tag}: typed ${key}, the box shows "${typed()}"`);
+        await note('typed-keyboard');
+        return;
+      }
+      // A wrong count typed (the things on the pan), then the same widget with its line.
+      const wrong = p.m + p.n;
+      await enter(wrong);
+      if (typed() !== String(wrong))
+        failing.push(`${id} ${tag}: tapped ${wrong}, the box shows "${typed()}"`);
+      await note('typed');
+      const say = engine.checkResponse(item, { kind: 'number', value: wrong }).feedback;
+      if (!say?.startsWith('fb.mc.riddle-')) failing.push(`${id} ${tag}: ${wrong} says ${say}`);
+      show(item, ageModeOf(template), { line: { say: say ?? 'fb.retry' } }, undefined, true);
+      await note('wrong');
+    };
+
+    for (const id of ['PUZ.05.t1', 'PUZ.05.t2']) {
+      for (const how of ['pointer', 'keyboard'] as const) {
+        it(`${id} by ${how}: the question, typed, and a wrong count with its line`, async () => {
+          await page.viewport(width, height);
+          const template = content.store.graph.templates[id] as ItemTemplate;
+          const failing: string[] = [];
+          for (const seed of SEEDS) {
+            await play(id, engine.generateItem(template, seed), `s${seed}`, failing, how);
+          }
+          expect(failing).toEqual([]);
+        }, 300_000);
+      }
+    }
+
+    it('PUZ.05.t1 at its densest: 4 shells on the clue, 3 things on the question', async () => {
+      await page.viewport(width, height);
+      const id = 'PUZ.05.t1';
+      const template = content.store.graph.templates[id] as ItemTemplate;
+      const failing: string[] = [];
+      for (const [k, m, n] of [
+        [4, 2, 1],
+        [4, 1, 2],
+      ] as const) {
+        const item = engine.generateItemFromParams(template, { k, m, n });
+        await play(id, item, `k${k}m${m}n${n}`, failing, 'pointer');
+      }
+      expect(failing).toEqual([]);
+    }, 300_000);
+  },
+);

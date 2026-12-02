@@ -94,6 +94,7 @@ describe('what the Practice Pier plays', () => {
       'MON.03.t4',
       'MUL.23.t3', // #17 slice 6f: measurement and area stories
       'PUZ.04.t1',
+      'PUZ.05.t1', // #17 slice 6h: a balance riddle with its clue
     ]);
     for (const t of templates) {
       expect(pierMisfit(t), t.id).toBeNull();
