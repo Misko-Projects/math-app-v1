@@ -33,10 +33,10 @@ const GAP = 12;
 /** The parent gate's corner button beside the column's foot, in px (it is 64 in every mode). */
 const GATE = 64;
 /**
- * A single friend's drawing width on a card, in px (about 73 tall): small enough that two cards
+ * A single friend's drawing width on a card, in px (about 69 tall): small enough that two cards
  * stand whole in the column at 960 × 600 and three at 1280 × 800.
  */
-const RESIDENT = 80;
+const RESIDENT = 76;
 /** The least a counted picture is drawn at, in px (06 §4). */
 export const REQUEST_PICTURE_MIN = 22;
 
@@ -73,40 +73,51 @@ export function RequestColumn({
   const sizes = { picture: Math.max(REQUEST_PICTURE_MIN, picture), resident: RESIDENT };
   const text = useNarrationText();
   const list = useRef<HTMLUListElement>(null);
+  const ghosts = useRef<HTMLDivElement>(null);
   const all = requests ?? [];
   const [fits, setFits] = useState(all.length);
   const [first, setFirst] = useState(0);
   const ids = all.map((r) => r.id).join(' ');
-  // A new plan: all of it shown again, from the recommended one.
+  // A new plan: shown from the recommended one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `ids` is the plan
-  useLayoutEffect(() => {
-    setFits(all.length);
-    setFirst(0);
-  }, [ids]);
+  useLayoutEffect(() => setFirst(0), [ids]);
   const shown = Math.max(1, Math.min(fits, all.length));
   const waiting = all.length - shown;
-  // As many whole cards as the list's height holds (at least one): one fewer while the last
-  // reaches past it, one more while another as tall as the tallest would still fit.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the shown cards change
+  // As many whole cards as the list holds, from the first shown (at least one). Every card is
+  // measured as an unseen copy, and the foot always keeps the "more" button's room, so the count
+  // depends only on the cards and the column: it never changes because the button came or went.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again for a new plan or page
   useLayoutEffect(() => {
     const el = list.current;
-    if (!el) return;
+    const copies = ghosts.current;
+    if (!el || !copies) return;
     const measure = () => {
-      const cards = Array.from(el.children) as HTMLElement[];
-      if (cards.length === 0) return;
       const room = el.clientHeight;
-      if (room === 0) return;
-      const used = cards.reduce((sum, c) => sum + c.offsetHeight, 0) + GAP * (cards.length - 1);
-      const tallest = Math.max(...cards.map((c) => c.offsetHeight));
-      if (used > room + 0.5 && cards.length > 1) setFits(cards.length - 1);
-      else if (cards.length < all.length && used + GAP + tallest <= room) setFits(cards.length + 1);
+      if (room === 0 || all.length === 0) return;
+      const height = new Map(
+        Array.from(copies.children).map((c) => [
+          c.getAttribute('data-ghost'),
+          (c as HTMLElement).offsetHeight,
+        ]),
+      );
+      let used = 0;
+      let n = 0;
+      for (let i = 0; i < all.length; i += 1) {
+        const id = (all[(first + i) % all.length] as RequestCardInfo).id;
+        const next = used + (n > 0 ? GAP : 0) + (height.get(id) ?? 0);
+        if (n > 0 && next > room + 0.5) break;
+        used = next;
+        n += 1;
+      }
+      setFits(n);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
+    for (const c of copies.children) observer.observe(c);
     return () => observer.disconnect();
-  }, [shown, first, ids]);
+  }, [first, ids]);
 
   if (all.length === 0)
     return (
@@ -116,7 +127,24 @@ export function RequestColumn({
     );
   const order = Array.from({ length: shown }, (_, i) => (first + i) % all.length);
   return (
-    <div className="flex min-h-0 flex-1 flex-col" style={{ gap: GAP }}>
+    <div className="relative flex min-h-0 flex-1 flex-col" style={{ gap: GAP }}>
+      {/* Unseen copies of every card, for their heights: never read, focused or pressed. */}
+      <div
+        ref={ghosts}
+        className="pointer-events-none invisible absolute inset-x-0 top-0 flex flex-col"
+        aria-hidden="true"
+        inert
+      >
+        {all.map((request, i) => (
+          <RequestCard
+            key={request.id}
+            request={request}
+            recommended={i === 0}
+            sizes={sizes}
+            ghost
+          />
+        ))}
+      </div>
       <ul
         ref={list}
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -140,24 +168,29 @@ export function RequestColumn({
           );
         })}
       </ul>
-      {/* The foot: the button that shows the others, clear of the parent gate in the corner. */}
+      {/* The foot: the button that shows the others, clear of the parent gate in the corner. Its
+          room is kept while every card shows (the button is then unseen and inert). */}
       <div
         className="flex shrink-0 items-end"
         style={{ minHeight: GATE, paddingRight: GATE + GAP }}
       >
-        {waiting > 0 ? (
-          <span className="flex" data-testid="requests-more" data-waiting={waiting}>
-            <BigButton
-              label="ui.island.more"
-              labelVars={{ n: waiting }}
-              icon={<ArrowIcon />}
-              tone="cloud"
-              showLabel
-              speak="always"
-              onPress={() => setFirst((f) => (f + shown) % all.length)}
-            />
-          </span>
-        ) : null}
+        <span
+          className={waiting > 0 ? 'flex' : 'invisible flex'}
+          data-testid={waiting > 0 ? 'requests-more' : undefined}
+          data-waiting={waiting}
+          aria-hidden={waiting > 0 ? undefined : true}
+          inert={waiting === 0}
+        >
+          <BigButton
+            label="ui.island.more"
+            labelVars={{ n: Math.max(1, waiting) }}
+            icon={<ArrowIcon />}
+            tone="cloud"
+            showLabel
+            speak="always"
+            onPress={() => setFirst((f) => (f + shown) % all.length)}
+          />
+        </span>
       </div>
     </div>
   );
@@ -182,12 +215,15 @@ function RequestCard({
   sizes,
   onPick,
   onHear,
+  ghost = false,
 }: {
   request: RequestCardInfo;
   recommended: boolean;
   sizes: { picture: number; resident: number };
-  onPick: () => void;
-  onHear: () => void;
+  onPick?: () => void;
+  onHear?: () => void;
+  /** An unseen copy for measuring: no name, no data, no presses. */
+  ghost?: boolean;
 }) {
   const family = familyNumber(request.resident);
   const pictures: ReactNode =
@@ -200,15 +236,18 @@ function RequestCard({
       <CrateIcon width={48} height={48} />
     );
   return (
-    <li className="pointer-events-auto relative shrink-0">
+    <li
+      className="pointer-events-auto relative shrink-0"
+      data-ghost={ghost ? request.id : undefined}
+    >
       <button
         type="button"
         className="flex w-full cursor-pointer items-stretch rounded-[28px] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
         style={{ gap: GAP }}
-        aria-label={request.label}
-        data-request={request.id}
-        data-recommended={recommended ? 'true' : undefined}
-        data-family={family ?? undefined}
+        aria-label={ghost ? undefined : request.label}
+        data-request={ghost ? undefined : request.id}
+        data-recommended={recommended && !ghost ? 'true' : undefined}
+        data-family={ghost ? undefined : (family ?? undefined)}
         onClick={onPick}
       >
         <span className="flex min-w-0 flex-1 flex-col items-stretch gap-2">
@@ -249,7 +288,7 @@ function RequestCard({
         />
       </button>
       <span className="absolute right-0 bottom-0">
-        <ReplayButton caption={false} onPress={onHear} />
+        <ReplayButton caption={false} onPress={() => onHear?.()} />
       </span>
     </li>
   );
