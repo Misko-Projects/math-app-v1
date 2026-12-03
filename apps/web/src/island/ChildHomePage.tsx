@@ -24,7 +24,8 @@ import { IslandHub } from './IslandHub';
 import { emptyRecap, type Recap, recapPhrases, sessionRecap } from './recap';
 
 const WindDownRecap = lazy(() => import('./WindDownRecap'));
-const CreatorScreen = lazy(() => import('./CreatorScreen'));
+const loadCreator = () => import('./CreatorScreen');
+const CreatorScreen = lazy(loadCreator);
 
 /**
  * The sunset stays this long before the picker comes back (a tap on "okay" goes sooner): from
@@ -52,6 +53,10 @@ export function ChildHomePage() {
   const navigate = useNavigate();
   const suggestion = suggestionFromState(location.state);
   const changeLook = useCallback(() => setDressing(true), []);
+  // Fetch the creator's chunk ahead, so a tap on the avatar never opens a blank screen.
+  useEffect(() => {
+    void loadCreator().catch((e) => recordDiagnostic('creator.chunk', e));
+  }, []);
   const doneDressing = useCallback(() => {
     setDressing(false);
     setMadeHere(true);

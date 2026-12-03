@@ -62,7 +62,7 @@ export const PICTURES = {
   /** The bottoms on the legs, no shoes. */
   bottom: {
     parts: ['legs', 'bottom'],
-    viewBox: '42 158 116 116',
+    viewBox: '34 128 136 136',
     shows: ['bottom', 'bottomColor', 'skinTone'],
   },
   /** The shoes alone. */

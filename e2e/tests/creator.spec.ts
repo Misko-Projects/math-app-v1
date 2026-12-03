@@ -23,6 +23,7 @@ const CHILD = {
 const VIEWPORTS = [
   { width: 960, height: 600, tile: 80 },
   { width: 1280, height: 800, tile: 96 },
+  { width: 800, height: 1280, tile: 80 },
 ];
 
 interface StoredProfile {
@@ -233,39 +234,41 @@ for (const vp of VIEWPORTS) {
 }
 
 async function checkFit(page: Page, vp: (typeof VIEWPORTS)[number]) {
-  const facts = await creator(page).evaluate((root, size) => {
-    const r = (el: Element) => el.getBoundingClientRect();
-    const targets = Array.from(
-      root.querySelectorAll('[role="tab"], [role="radio"], [role="checkbox"], [data-page-chip]'),
-    );
-    const small = targets
-      .map((el) => r(el))
-      .filter((b) => Math.min(b.width, b.height) < size - 0.5).length;
-    // Neighbours in a row are at least 12 px apart.
-    const rows = new Map<number, DOMRect[]>();
-    for (const el of Array.from(root.querySelectorAll('.ni-creator__grid > *'))) {
-      const b = r(el);
-      rows.set(Math.round(b.top), [...(rows.get(Math.round(b.top)) ?? []), b]);
-    }
-    let tight = 0;
-    for (const row of rows.values()) {
-      row.sort((a, b) => a.left - b.left);
-      for (let i = 1; i < row.length; i += 1) {
-        if ((row[i] as DOMRect).left - (row[i - 1] as DOMRect).right < 11.5) tight += 1;
+  // Polled: a tap re-renders the page in a deferred pass, so measure once the layout has settled.
+  const measure = () =>
+    creator(page).evaluate((root, size) => {
+      const r = (el: Element) => el.getBoundingClientRect();
+      const targets = Array.from(
+        root.querySelectorAll('[role="tab"], [role="radio"], [role="checkbox"], [data-page-chip]'),
+      );
+      const small = targets
+        .map((el) => r(el))
+        .filter((b) => Math.min(b.width, b.height) < size - 0.5).length;
+      // Neighbours in a row are at least 12 px apart.
+      const rows = new Map<number, DOMRect[]>();
+      for (const el of Array.from(root.querySelectorAll('.ni-creator__grid > *'))) {
+        const b = r(el);
+        rows.set(Math.round(b.top), [...(rows.get(Math.round(b.top)) ?? []), b]);
       }
-    }
-    const outside = Array.from(root.querySelectorAll('button, [role="img"]')).filter((el) => {
-      const b = r(el);
-      return b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5 || b.left < -0.5;
-    }).length;
-    return {
-      small,
-      tight,
-      outside,
-      scroll: document.documentElement.scrollHeight - innerHeight,
-    };
-  }, vp.tile);
-  expect(facts).toEqual({ small: 0, tight: 0, outside: 0, scroll: 0 });
+      let tight = 0;
+      for (const row of rows.values()) {
+        row.sort((a, b) => a.left - b.left);
+        for (let i = 1; i < row.length; i += 1) {
+          if ((row[i] as DOMRect).left - (row[i - 1] as DOMRect).right < 11.5) tight += 1;
+        }
+      }
+      const outside = Array.from(root.querySelectorAll('button, [role="img"]')).filter((el) => {
+        const b = r(el);
+        return b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5 || b.left < -0.5;
+      }).length;
+      return {
+        small,
+        tight,
+        outside,
+        scroll: document.documentElement.scrollHeight - innerHeight,
+      };
+    }, vp.tile);
+  await expect.poll(measure).toEqual({ small: 0, tight: 0, outside: 0, scroll: 0 });
 }
 
 test('a tap answers at once: the doll shows a top colour within one frame', async ({ page }) => {

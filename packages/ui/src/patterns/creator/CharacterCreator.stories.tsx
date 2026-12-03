@@ -1,6 +1,6 @@
 import type { AvatarSpec } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { BuildingArtView } from '../../art/buildings/BuildingArt';
 import { pebblingFromResident } from '../../art/characters/pebbling';
 import { type BuddyChoice, CharacterCreator, type EarnInfo, EarnStars } from './CharacterCreator';
@@ -105,7 +105,7 @@ const meta = {
     locked: LOCKED,
     earn: STORY_EARN,
     buddies: STORY_BUDDIES,
-    onDone: () => {},
+    onDone: fn(),
     onHome: () => {},
     backdrop: <div className="absolute inset-0 bg-sea-light" />,
   },
@@ -222,6 +222,38 @@ export const Buddy: Story = {
     await userEvent.click(buddies[0] as HTMLElement);
     await expect(lookOf(canvasElement).buddy).toBe('nib');
     await expect(c.getByTestId('creator-buddy')).toHaveAttribute('data-buddy', 'nib');
+    // The keyboard (R1): arrows move the choice and the focus along the row, wrapping.
+    (buddies[0] as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(lookOf(canvasElement).buddy).toBe('tuck');
+    await expect(row.querySelector('[data-option="tuck"]')).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    await expect(lookOf(canvasElement).buddy).toBe('fig');
+  },
+};
+
+/** Done (R1): during the cheer, Home cannot take the child away; the look is handed over once. */
+export const DoneLocksHome: Story = {
+  args: { start: { tab: 'hair' } },
+  play: async ({ canvasElement, args }) => {
+    const c = within(canvasElement);
+    await userEvent.click(c.getByRole('button', { name: 'Done!' }));
+    await expect(c.getByRole('button', { name: 'Go home' })).toBeDisabled();
+    await waitFor(() => expect(args.onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
+  },
+};
+
+/** Freckles and the beauty mark (R1): each tile shows only its own mark, even with both chosen. */
+export const ExtrasBothMarks: Story = {
+  args: { initial: { ...LIGHT, freckles: true, beautyMark: true }, start: { tab: 'extras' } },
+  play: async ({ canvasElement }) => {
+    const pics = Array.from(
+      canvasElement.querySelectorAll<HTMLImageElement>(
+        '[data-section="marks"] [role="checkbox"] img',
+      ),
+    ).map((img) => img.src);
+    await expect(pics).toHaveLength(2);
+    await expect(pics[0]).not.toBe(pics[1]);
   },
 };
 

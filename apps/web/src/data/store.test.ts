@@ -554,6 +554,29 @@ describe('profiles and settings (LWW per document)', () => {
     await expect(store.setAvatar('019c0000-0000-7000-8000-0000000000ff', look)).rejects.toThrow();
   });
 
+  it('setAvatar writes the look and its avatar.updated event together, or neither (R1)', async () => {
+    const { store } = await familyStore();
+    const before = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    if (!before) throw new Error('no child');
+    const look = { ...before.avatar, hairStyle: 'locs' };
+    const updates = async () => (await store.events()).filter((e) => e.type === 'avatar.updated');
+    // The event write fails once: the profile is rolled back with it.
+    const add = vi.spyOn(store.db.events, 'add').mockRejectedValueOnce(new Error('disk full'));
+    await expect(store.setAvatar(CHILD_K, look, { event: 'creator' })).rejects.toThrow();
+    add.mockRestore();
+    expect((await store.allProfiles()).find((p) => p.id === CHILD_K)?.avatar.hairStyle).toBe(
+      before.avatar.hairStyle,
+    );
+    expect(await updates()).toHaveLength(0);
+    // Confirming again writes both, once.
+    const saved = await store.setAvatar(CHILD_K, look, { event: 'creator' });
+    expect(saved.avatar.hairStyle).toBe('locs');
+    const written = await updates();
+    expect(written).toHaveLength(1);
+    expect(written[0]?.payload).toEqual({ avatar: look, source: 'creator' });
+    expect(written[0]?.childId).toBe(CHILD_K);
+  });
+
   it('a session ends once: a second session.ended for it is refused, whatever its case', async () => {
     const { store } = await familyStore();
     const end = (sessionId: string, reason: 'child-exit' | 'abandoned') =>

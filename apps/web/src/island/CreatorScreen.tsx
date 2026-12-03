@@ -124,12 +124,12 @@ export default function CreatorScreen({
       busy.current = true;
       try {
         const changed = !sameLook(look, child.avatar);
-        if (changed || child.avatarMade !== true) await store.setAvatar(child.id, look);
-        if (changed) {
-          await store.append(
-            'avatar.updated',
-            { avatar: look, source: suggestion ? 'photo-suggestion' : 'creator' },
-            { childId: child.id },
+        // The look and its event commit together (one transaction), or neither does.
+        if (changed || child.avatarMade !== true) {
+          await store.setAvatar(
+            child.id,
+            look,
+            changed ? { event: suggestion ? 'photo-suggestion' : 'creator' } : {},
           );
         }
       } catch (e) {

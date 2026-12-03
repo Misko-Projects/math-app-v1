@@ -193,9 +193,14 @@ export interface DataStore {
   /**
    * Records the look the child confirmed in the Character Creator and marks the creator as done
    * (`avatarMade`), on the current row, as `setGuide` does (a shared field: `updatedAt` moves past
-   * now and the row's stamp). With an unchanged look it only marks the creator as done.
+   * now and the row's stamp). With `event`, the look's `avatar.updated` event is appended in the
+   * same transaction, so the profile and its event commit together or not at all.
    */
-  setAvatar(childId: ChildId, avatar: AvatarSpec): Promise<ChildProfile>;
+  setAvatar(
+    childId: ChildId,
+    avatar: AvatarSpec,
+    opts?: { event?: 'creator' | 'photo-suggestion' },
+  ): Promise<ChildProfile>;
   /** LWW merge (see `MergeSource` for ties); returns how many documents changed. */
   mergeProfiles(profiles: readonly unknown[], opts: { source: MergeSource }): Promise<number>;
   allProfiles(): Promise<ChildProfile[]>;
@@ -830,7 +835,9 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       });
     },
 
-    async setAvatar(childId, avatar) {
+    async setAvatar(childId, avatar, opts = {}) {
+      // The device record first (append needs it), outside the transaction that writes both.
+      await ensureDevice();
       return db.transaction('rw', all, async () => {
         if ((await tombstoned()).has(childKey(childId))) {
           throw new DataStoreError('child_deleted', 'this child was deleted');
@@ -848,6 +855,10 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
           throw new DataStoreError('invalid_profile', 'invalid child profile', parsed.error.issues);
         }
         await db.profiles.put(parsed.data);
+        if (opts.event) {
+          // Nested in this transaction: a failed event write rolls the profile back too.
+          await store.append('avatar.updated', { avatar, source: opts.event }, { childId });
+        }
         return parsed.data;
       });
     },

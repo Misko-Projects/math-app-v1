@@ -127,7 +127,15 @@ export function CharacterCreator({
   const page = tab.pages.find((p) => p.id === pages[tab.id]) ?? (tab.pages[0] as CreatorPage);
   const [wiggle, setWiggle] = useState<string | null>(null);
   const [anim, setAnim] = useState<Anim>(reducedMotion ? null : 'wave');
-  const finishing = useRef(false);
+  // Done plays the cheer, then hands the look over; meanwhile nothing else can leave or change it.
+  const [finishing, setFinishing] = useState(false);
+  const cheerTimer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (cheerTimer.current !== null) window.clearTimeout(cheerTimer.current);
+    },
+    [],
+  );
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const ids = { grain: `cg${uid}`, puff: `cp${uid}` };
 
@@ -172,11 +180,11 @@ export function CharacterCreator({
   };
   const undo = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
   const done = () => {
-    if (finishing.current) return;
-    finishing.current = true;
+    if (finishing) return;
+    setFinishing(true);
     say('ui.avatar.cheer');
     setAnim(reducedMotion ? null : 'cheer');
-    window.setTimeout(() => onDone(look), reducedMotion ? 150 : CHEER_MS);
+    cheerTimer.current = window.setTimeout(() => onDone(look), reducedMotion ? 150 : CHEER_MS);
   };
 
   const selectTab = (id: CreatorTab['id']) => {
@@ -225,7 +233,9 @@ export function CharacterCreator({
       </svg>
       <main className="ni-creator__main">
         <header className="ni-creator__top">
-          <div className="ni-creator__side">{onHome ? <HomeButton onPress={onHome} /> : null}</div>
+          <div className="ni-creator__side">
+            {onHome ? <HomeButton onPress={onHome} disabled={finishing} /> : null}
+          </div>
           <div
             role="tablist"
             aria-label={text('ui.avatar.tabs')}
@@ -369,7 +379,14 @@ export function CharacterCreator({
                         className="ni-pick ni-creator__tile"
                         onClick={() => toggleMark(m)}
                       >
-                        <Picture look={{ ...tileLookNow, [m]: true }} kind="marks" />
+                        <Picture
+                          look={{
+                            ...tileLookNow,
+                            freckles: m === 'freckles',
+                            beautyMark: m === 'beautyMark',
+                          }}
+                          kind="marks"
+                        />
                       </button>
                     ))}
                   </div>
@@ -512,7 +529,7 @@ function OptionGroup({
                 aria-checked={on}
                 aria-disabled={shut || undefined}
                 aria-label={shut && info ? `${name}. ${text(info.line, info.vars)}` : name}
-                tabIndex={on || (current === null && id === null) ? 0 : -1}
+                tabIndex={on || (!options.includes(current) && id === options[0]) ? 0 : -1}
                 data-option={id ?? 'none'}
                 data-selected={on}
                 data-locked={shut || undefined}
@@ -598,9 +615,34 @@ function BuddyRow({
   onPick: (id: string, line: NarrationKey) => void;
 }) {
   const text = useNarrationText();
+  const known = buddies.some((b) => b.id === chosen);
+  // Arrow keys move the choice along the row (a radio group's keyboard), wrapping at the ends.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? 1
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? -1
+          : 0;
+    if (step === 0 || buddies.length === 0) return;
+    e.preventDefault();
+    const i = Math.max(
+      0,
+      buddies.findIndex((b) => b.id === chosen),
+    );
+    const next = buddies[(i + step + buddies.length) % buddies.length] as BuddyChoice;
+    onPick(next.id, next.nameLine);
+    e.currentTarget.querySelector<HTMLElement>(`[data-option="${next.id}"]`)?.focus();
+  };
   return (
-    <div role="radiogroup" aria-label={label} className="ni-creator__buddies" data-section="buddy">
-      {buddies.map((b) => {
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="ni-creator__buddies"
+      data-section="buddy"
+      onKeyDown={onKey}
+    >
+      {buddies.map((b, i) => {
         const on = b.id === chosen;
         return (
           // biome-ignore lint/a11y/useSemanticElements: a felt picture tile (kit .ni-pick) in a radiogroup with roving focus; an input cannot carry the picture and the felt
@@ -610,7 +652,7 @@ function BuddyRow({
             role="radio"
             aria-checked={on}
             aria-label={text(b.nameLine)}
-            tabIndex={on ? 0 : -1}
+            tabIndex={on || (!known && i === 0) ? 0 : -1}
             data-option={b.id}
             data-selected={on}
             className="ni-pick ni-creator__buddy-tile"

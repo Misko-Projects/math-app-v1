@@ -416,3 +416,34 @@
 [data-reduced-motion="true"] .ni-creator__doll[data-anim] .ni-av-arm-r {
   animation: none;
 }
+
+/*
+ * Portrait (06 §1: 800 × 1280 is a design viewport): the doll and its keys stand above the board,
+ * side by side, and Done takes its own line under the tabs; tiles stay 80 px, seven to a row.
+ */
+@media (orientation: portrait) {
+  .ni-creator__main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+    justify-items: center;
+  }
+  .ni-creator__top {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .ni-creator__done {
+    flex: 1 0 100%;
+  }
+  .ni-creator__stage {
+    flex-direction: row;
+    justify-content: center;
+    gap: 24px;
+  }
+  .ni-creator__doll {
+    width: 300px;
+  }
+  .ni-creator__tools {
+    flex-direction: column;
+  }
+}
