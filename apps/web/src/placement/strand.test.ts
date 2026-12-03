@@ -294,9 +294,9 @@ describe('what a mini-placement writes and pays', () => {
     expect(run.done).toBeNull();
     expect(await end(store, p, strand)).toEqual(CARD);
     const done = ofType(await store.events(), 'placement.completed').filter(
-      (e) => e.payload.placementId === strandPlacementId(p.id, strand),
+      (e) => (e.payload as { placementId: string }).placementId === strandPlacementId(p.id, strand),
     );
-    expect(done.map((e) => e.payload.items)).toEqual([1]);
+    expect(done.map((e) => (e.payload as { items: number }).items)).toEqual([1]);
     expect(strandToPlace(await store.events(), graph, p.id, strand)).toBe(false);
   });
 
