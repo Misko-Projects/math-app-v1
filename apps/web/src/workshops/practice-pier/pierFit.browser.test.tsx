@@ -1798,8 +1798,16 @@ describe.each(FIT_VIEWPORTS)(
         show(item, ageMode, {}, undefined, false, boxes);
         const misfit = await measure(template.id);
         if (stageSize() !== pierRoom) {
-          const rows = [...document.querySelectorAll<HTMLElement>("[data-testid=pier] > header, [data-testid=pier] > footer")].map((e) => Math.round(e.getBoundingClientRect().height)).join("/");
-          misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom} (header/footer ${rows})`);
+          const rows = [
+            ...document.querySelectorAll<HTMLElement>(
+              '[data-testid=pier] > header, [data-testid=pier] > footer',
+            ),
+          ]
+            .map((e) => Math.round(e.getBoundingClientRect().height))
+            .join('/');
+          misfit.push(
+            `the workshop area is ${stageSize()}, the pier's is ${pierRoom} (header/footer ${rows})`,
+          );
         }
         const row = document.querySelector<HTMLElement>('[data-testid="placement-progress"]');
         const r = row?.getBoundingClientRect();
@@ -1810,9 +1818,7 @@ describe.each(FIT_VIEWPORTS)(
           misfit.push('the row of boxes wraps');
         }
         if ((box?.width ?? 0) < 22) misfit.push('a box is drawn under 22 px');
-        const skip = document.querySelector<HTMLElement>(
-          'header [data-placement-skip]',
-        );
+        const skip = document.querySelector<HTMLElement>('header [data-placement-skip]');
         const k = skip?.getBoundingClientRect();
         const min = ageMode === 'k' ? 80 : 64;
         if (!k || k.width < min || k.height < min || k.right > width + SLACK_PX) {
