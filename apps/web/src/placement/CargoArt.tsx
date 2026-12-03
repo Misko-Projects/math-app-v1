@@ -4,8 +4,13 @@
 
 import { useNarrationText } from '@number-island/ui';
 
-/** One box. `sorted`: closed and tied with a ribbon. Otherwise: an open, pale box waiting. */
-export function CargoBox({ sorted, size }: { sorted: boolean; size: number }) {
+/**
+ * One box. `waiting`: a closed wooden box from the boat. `sorted`: the same box tied with a
+ * ribbon. `slot`: a box still to come today (the progress row), an outline with a stitched edge.
+ */
+export type BoxState = 'waiting' | 'sorted' | 'slot';
+
+export function CargoBox({ state, size }: { state: BoxState; size: number }) {
   return (
     <svg
       viewBox="0 0 32 32"
@@ -13,57 +18,61 @@ export function CargoBox({ sorted, size }: { sorted: boolean; size: number }) {
       height={size}
       aria-hidden="true"
       focusable="false"
-      data-sorted={sorted ? 'true' : undefined}
+      data-box={state}
     >
-      {sorted ? (
+      {state === 'slot' ? (
         <>
-          <rect x="3" y="7" width="26" height="21" rx="3" fill="var(--color-wood)" />
-          <path d="M3 14h26M3 21h26" stroke="var(--color-wood-deep)" strokeWidth="1.5" />
+          <rect x="3" y="8" width="26" height="20" rx="3" fill="var(--color-paper)" />
           <rect
-            x="3.75"
-            y="7.75"
-            width="24.5"
-            height="19.5"
+            x="4"
+            y="9"
+            width="24"
+            height="18"
+            rx="2.5"
+            fill="none"
+            stroke="var(--color-wood-deep)"
+            strokeWidth="2"
+            strokeDasharray="3 2.5"
+          />
+        </>
+      ) : (
+        <>
+          <rect x="3" y="8" width="26" height="20" rx="3" fill="var(--color-wood)" />
+          <path d="M3 14.5h26M3 21h26" stroke="var(--color-wood-deep)" strokeWidth="1.5" />
+          <rect
+            x="4"
+            y="9"
+            width="24"
+            height="18"
             rx="2.5"
             fill="none"
             stroke="var(--color-wood-deep)"
             strokeWidth="1.5"
             strokeDasharray="2.5 2"
           />
-          <path d="M16 7v21" stroke="var(--color-sunshine)" strokeWidth="3.5" />
-          <path
-            d="M16 7c-2-4-7-4.5-7-1.5S13.5 8 16 7Zm0 0c2-4 7-4.5 7-1.5S18.5 8 16 7Z"
-            fill="var(--color-sunshine)"
-            stroke="var(--color-sunshine-deep)"
-            strokeWidth="1.5"
-          />
-        </>
-      ) : (
-        <>
-          <rect x="3" y="11" width="26" height="17" rx="3" fill="var(--color-sand)" />
-          <rect
-            x="3.75"
-            y="11.75"
-            width="24.5"
-            height="15.5"
-            rx="2.5"
-            fill="none"
-            stroke="var(--color-sand-deep)"
-            strokeWidth="1.5"
-          />
-          <path d="M3 11 8 6M29 11l-5-5" stroke="var(--color-sand-deep)" strokeWidth="1.5" />
+          {state === 'sorted' && (
+            <>
+              <path d="M16 8v20" stroke="var(--color-sunshine)" strokeWidth="3.5" />
+              <path
+                d="M16 8c-2-4-7-4.5-7-1.5S13.5 9 16 8Zm0 0c2-4 7-4.5 7-1.5S18.5 9 16 8Z"
+                fill="var(--color-sunshine)"
+                stroke="var(--color-sunshine-deep)"
+                strokeWidth="1.5"
+              />
+            </>
+          )}
         </>
       )}
     </svg>
   );
 }
 
-/** The minimum drawn size of a box in the progress row (look check: 22 px or more). */
+/** The drawn size of a box in the progress row (look check: 22 px or more; 20 fit at 960 × 600). */
 export const BOX_PX = 24;
 
 /**
- * Progress through today's boxes: one box per probe of the mini-session, closed and tied once
- * sorted (shape, not colour alone). The only progress mark; it says nothing about right or wrong.
+ * Progress through today's boxes: one box per probe of the mini-session, tied once sorted (shape,
+ * not colour alone). The only progress mark; it says nothing about right or wrong.
  */
 export function CargoRow({ done, total }: { done: number; total: number }) {
   const label = useNarrationText()('ui.placement.progress');
@@ -79,26 +88,30 @@ export function CargoRow({ done, total }: { done: number; total: number }) {
     >
       {Array.from({ length: total }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a box has no identity beyond its place
-        <CargoBox key={i} sorted={i < done} size={BOX_PX} />
+        <CargoBox key={i} state={i < done ? 'sorted' : 'slot'} size={BOX_PX} />
       ))}
     </div>
   );
 }
 
-/** A small pile of boxes on the sand (the invitation and the ends of a mini-session). */
-export function CargoPile({ sorted, size }: { sorted: boolean; size: number }) {
-  const s = size / 3;
+/** A pile of boxes on the sand: waiting (the invitation) or sorted (the ends of a mini-session). */
+export function CargoPile({ state, size }: { state: 'waiting' | 'sorted'; size: number }) {
+  const s = size / 2.2;
+  // A heap from the boat leans; a sorted stack stands straight.
+  const tilt = state === 'waiting' ? [-8, 6, -3] : [0, 0, 0];
   return (
-    <div
-      aria-hidden="true"
-      className="grid justify-items-center"
-      style={{ width: size, gridTemplateRows: `${s}px ${s}px` }}
-    >
-      <CargoBox sorted={sorted} size={s * 1.1} />
-      <div className="flex">
-        <CargoBox sorted={sorted} size={s * 1.1} />
-        <CargoBox sorted={sorted} size={s * 1.1} />
-      </div>
+    <div aria-hidden="true" className="flex flex-col items-center" style={{ width: size }}>
+      <span style={{ transform: `rotate(${tilt[2]}deg)`, marginBottom: -s * 0.12 }}>
+        <CargoBox state={state} size={s} />
+      </span>
+      <span className="flex">
+        <span style={{ transform: `rotate(${tilt[0]}deg)` }}>
+          <CargoBox state={state} size={s} />
+        </span>
+        <span style={{ transform: `rotate(${tilt[1]}deg)` }}>
+          <CargoBox state={state} size={s} />
+        </span>
+      </span>
     </div>
   );
 }

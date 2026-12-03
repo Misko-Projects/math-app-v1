@@ -2787,7 +2787,7 @@ ui.placement.start:
   text: "Let's sort!"
   level: K
 ui.placement.skip:
-  text: "I haven't learned this yet"
+  text: "I haven't learned this"
   level: K
 ui.placement.skip.kind:
   text: "That's okay! Here is another box."

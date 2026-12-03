@@ -179,7 +179,7 @@ export default function PlacementScreen({
         testId="placement-invite"
         line="ui.placement.invite"
         follow="ui.placement.invite.skip"
-        picture={<CargoPile sorted={false} size={180} />}
+        boxes="waiting"
         button={{ label: 'ui.placement.start', onPress: () => run && void startRunner(run).catch(raise) }}
         onHome={leave}
       />
@@ -191,16 +191,8 @@ export default function PlacementScreen({
       <StoryScreen
         testId={rest ? 'placement-rest' : 'placement-done'}
         line={rest ? 'ui.placement.rest' : 'ui.placement.done'}
-        picture={
-          <div className="relative">
-            {rest && (
-              <span className="absolute -top-14 -right-10">
-                <FeltMoon size={64} />
-              </span>
-            )}
-            <CargoPile sorted size={180} />
-          </div>
-        }
+        boxes="sorted"
+        night={rest}
         button={{ label: 'ui.placement.to-island', onPress: leave }}
         onHome={leave}
         mood="cheer"
@@ -236,19 +228,22 @@ function ProbeView({
   onError: (e: unknown) => void;
 }) {
   const { say } = useSpeech();
-  const probe = runner.current();
-  const run = runner.run();
+  // This view's probe and the run it belongs to, as of its mount: the runner moves on to the next
+  // probe as soon as an answer is written, while this view still shows the cheer.
+  const [{ probe, run }] = useState(() => ({ probe: runner.current(), run: runner.run() }));
+  const [sorted, setSorted] = useState(run.session.items);
   const [phase, setPhase] = useState<'prompt' | 'answer' | 'checking'>('prompt');
   const [cheer, setCheer] = useState(false);
   const busy = useRef(false);
   const left = useRef(false);
   const trace = useRef<InteractionEvent[]>([]);
-  const clock = useRef(createVisibleClock());
-  const time = useRef(createAnswerTime(() => clock.current.now()));
+  // Latency counts visible time only (04 §2.3), as in a lesson.
+  const [clock] = useState(createVisibleClock);
+  const [time] = useState(() => createAnswerTime(() => clock.now()));
   const idle = useRef<IdleWatch | null>(null);
 
   useEffect(() => {
-    const c = clock.current;
+    const c = clock;
     const watch = createIdleWatch({
       now: () => c.now(),
       schedule: (fn, ms) => {
@@ -263,7 +258,7 @@ function ProbeView({
       watch.stop();
       c.dispose();
     };
-  }, [runner]);
+  }, [runner, clock]);
 
   // The prompt is spoken first; the answer time starts when it is over (04 §2.3).
   useEffect(() => {
@@ -271,7 +266,7 @@ function ProbeView({
     let alive = true;
     const open = () => {
       if (!alive) return;
-      time.current.start();
+      time.start();
       idle.current?.start();
       setPhase('answer');
     };
@@ -279,7 +274,7 @@ function ProbeView({
     return () => {
       alive = false;
     };
-  }, [probe, audio]);
+  }, [probe, audio, time]);
 
   const answer = useCallback(
     (r: ResponseValue) => {
@@ -287,11 +282,12 @@ function ProbeView({
       busy.current = true;
       idle.current?.stop();
       setPhase('checking');
-      const latencyMs = time.current.elapsed();
+      const latencyMs = time.elapsed();
       const skipped = r.kind === 'skip';
       if (skipped) say('ui.placement.skip.kind');
       runner.answer(r, { latencyMs }).then((next) => {
         if (left.current) return;
+        setSorted(next.session.items);
         // The same thanks and cheer for every answer (05 §10: celebrated the same way).
         if (!skipped) say(THANKS[(next.items - 1) % THANKS.length] as NarrationKey);
         setCheer(true);
@@ -300,7 +296,7 @@ function ProbeView({
         }, CHEER_MS);
       }, onError);
     },
-    [phase, runner, say, onAnswered, onError],
+    [phase, runner, say, onAnswered, onError, time],
   );
 
   if (!probe) return null;
@@ -312,8 +308,8 @@ function ProbeView({
       phase={phase}
       cue={null}
       cheer={cheer}
-      progress={{ done: run.session.items, total: run.budget.perSession }}
-      bottom={<CargoRow done={run.session.items} total={run.budget.perSession} />}
+      progress={{ done: sorted, total: run.budget.perSession }}
+      bottom={<CargoRow done={sorted} total={run.budget.perSession} />}
       action={
         <IconButton
           label="ui.placement.skip"
@@ -340,12 +336,24 @@ function ProbeView({
 
 const THANKS = ['ui.placement.thanks.1', 'ui.placement.thanks.2', 'ui.placement.thanks.3'] as const;
 
-/** The invitation and the ends of a mini-session: the guide, the boxes, one big button. */
+/** The drawn height of the guide on a story screen: about 40 % of the screen's height. */
+function useGuideHeight(): number {
+  const [h, setH] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const on = () => setH(window.innerHeight);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return Math.round(Math.min(340, Math.max(220, h * 0.42)));
+}
+
+/** The invitation and the ends of a mini-session: the guide beside the boxes, one big button. */
 function StoryScreen({
   testId,
   line,
   follow,
-  picture,
+  boxes,
+  night = false,
   button,
   onHome,
   mood = 'talk',
@@ -354,13 +362,16 @@ function StoryScreen({
   line: NarrationKey;
   /** A second line said after the first (the invitation: how to say "not yet"). */
   follow?: NarrationKey;
-  picture: React.ReactNode;
+  boxes: 'waiting' | 'sorted';
+  /** "More boxes tomorrow": the moon over the boxes, no sun. */
+  night?: boolean;
   button: { label: NarrationKey; onPress: () => void };
   onHome: () => void;
   mood?: 'talk' | 'cheer';
 }) {
   const { audio } = useAppServices();
   const guide = useGuide();
+  const height = useGuideHeight();
   const tell = useCallback(() => {
     void (async () => {
       await audio.say(line).catch(() => {});
@@ -369,15 +380,28 @@ function StoryScreen({
   }, [audio, line, follow]);
   useEffect(() => tell(), [tell]);
   return (
-    <PlayFrame testId={testId} shore="full" top={<HomeButton onPress={onHome} />}>
-      <div className="flex h-full items-center justify-center gap-10">
-        <Guide guide={guide} mood={mood} height={250} bob />
-        <div className="flex flex-col items-center gap-6">
+    <PlayFrame
+      testId={testId}
+      shore={night ? 'quiet' : 'full'}
+      top={<HomeButton onPress={onHome} />}
+    >
+      <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-8 px-4">
+        <div aria-hidden="true" className="relative flex items-end gap-2">
+          <Guide guide={guide} mood={mood} height={height} bob />
+          <span className="relative">
+            {night && (
+              <span className="absolute left-1/2 -translate-x-1/2" style={{ top: -Math.round(height * 0.3) }}>
+                <FeltMoon size={Math.round(height * 0.26)} />
+              </span>
+            )}
+            <CargoPile state={boxes} size={Math.round(height * 0.62)} />
+          </span>
+        </div>
+        <div className="flex flex-col items-center gap-8">
           <div className="flex items-center gap-4">
             <SpeechBubble say={line} tail="left" tone="sun" showText />
             <ReplayButton onPress={tell} />
           </div>
-          {picture}
           <BigButton
             label={button.label}
             icon={<icons.ArrowIcon tone="light" />}
