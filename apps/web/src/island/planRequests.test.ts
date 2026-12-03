@@ -251,12 +251,10 @@ describe('the Ten-Boat Dock plays only its strands (05 §4 W3: CPS, ADD)', () =>
     );
     // The focus is the request's practice, not a review or warmup before it.
     expect(
-      routeRequest(request('ten-boat-dock', [task('MUL.05', 'review'), task('CPS.03')]))
-        .workshopId,
+      routeRequest(request('ten-boat-dock', [task('MUL.05', 'review'), task('CPS.03')])).workshopId,
     ).toBe('ten-boat-dock');
     expect(
-      routeRequest(request('ten-boat-dock', [task('CPS.03', 'warmup'), task('TIM.06')]))
-        .workshopId,
+      routeRequest(request('ten-boat-dock', [task('CPS.03', 'warmup'), task('TIM.06')])).workshopId,
     ).toBe('practice-pier');
     // A review-only request: its first task.
     expect(routeRequest(request('ten-boat-dock', [task('MEA.05', 'review')])).workshopId).toBe(
@@ -281,7 +279,8 @@ describe('the Ten-Boat Dock plays only its strands (05 §4 W3: CPS, ADD)', () =>
     const dockRequests: PlannedRequest[] = [];
     for (let visit = 0; visit < 4; visit += 1) {
       env.clock.advance(60 * 60_000);
-      for (const r of await plan(store)) expect(r.workshopId, 'no dock yet').not.toBe('ten-boat-dock');
+      for (const r of await plan(store))
+        expect(r.workshopId, 'no dock yet').not.toBe('ten-boat-dock');
     }
     const append = (buildingId: string, plot: [number, number]) =>
       store.append(
@@ -326,8 +325,9 @@ describe('the Ten-Boat Dock plays only its strands (05 §4 W3: CPS, ADD)', () =>
       );
     }
     const strandOf = (r: PlannedRequest) =>
-      (r.tasks.find((t) => t.context === 'lesson' || t.context === 'practice') ?? r.tasks[0])
-        ?.skillId.split('.')[0];
+      (
+        r.tasks.find((t) => t.context === 'lesson' || t.context === 'practice') ?? r.tasks[0]
+      )?.skillId.split('.')[0];
     const toDock = raw.filter((r) => r.workshopId === 'ten-boat-dock');
     expect(toDock.length, 'the planner uses the dock once it stands').toBeGreaterThan(0);
     for (const r of toDock) {

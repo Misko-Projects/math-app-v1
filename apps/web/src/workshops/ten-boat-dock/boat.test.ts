@@ -7,7 +7,15 @@
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
 import * as engine from '@number-island/engine';
-import type { GeneratedItem, ItemTemplate, ResponseValue } from '@number-island/shared';
+import type {
+  GeneratedItem,
+  ItemTemplate,
+  NumberBondConfig,
+  NumberPadConfig,
+  RekenrekConfig,
+  ResponseValue,
+  TenframeFillConfig,
+} from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { boatView, type Crossing, crossing, crew, SEATS } from './boat';
 import { tenBoatDock } from './index';
@@ -93,20 +101,35 @@ describe('the Ten-Boat reads the item and the answer, never a guess', () => {
 
   it('per format: a right answer, a too-few and a too-many', () => {
     // number-bond 7 + ? = 10.
-    const bond = {
+    const bond: NumberBondConfig = {
       format: 'number-bond',
       whole: 10,
       parts: [7, null],
       mode: 'missing-part',
       counters: false,
       nonZero: false,
-    } as const;
+    };
     const n = (value: number): ResponseValue => ({ kind: 'number', value });
-    expect(boatView(crossing(bond, n(3)), true)).toEqual({ seats: true, sails: true, aboard: 10, wait: 0 });
-    expect(boatView(crossing(bond, n(1)), false)).toEqual({ seats: true, sails: false, aboard: 8, wait: 0 });
-    expect(boatView(crossing(bond, n(5)), false)).toEqual({ seats: true, sails: false, aboard: 12, wait: 0 });
+    expect(boatView(crossing(bond, n(3)), true)).toEqual({
+      seats: true,
+      sails: true,
+      aboard: 10,
+      wait: 0,
+    });
+    expect(boatView(crossing(bond, n(1)), false)).toEqual({
+      seats: true,
+      sails: false,
+      aboard: 8,
+      wait: 0,
+    });
+    expect(boatView(crossing(bond, n(5)), false)).toEqual({
+      seats: true,
+      sails: false,
+      aboard: 12,
+      wait: 0,
+    });
     // number-pad 6 + 4 = ?
-    const pad = {
+    const pad: NumberPadConfig = {
       format: 'number-pad',
       stimulus: { kind: 'none' },
       expression: {
@@ -119,12 +142,12 @@ describe('the Ten-Boat reads the item and the answer, never a guess', () => {
         ],
       },
       blanks: [{ id: 'x', maxDigits: 2 }],
-    } as const;
+    };
     expect(boatView(crossing(pad, n(10)), true)).toMatchObject({ seats: true, aboard: 10 });
     expect(boatView(crossing(pad, n(9)), false)).toMatchObject({ seats: true, aboard: 9 });
     expect(boatView(crossing(pad, n(11)), false)).toMatchObject({ seats: true, aboard: 11 });
     // tenframe-fill: make ten in one frame from 6.
-    const frame = {
+    const frame: TenframeFillConfig = {
       format: 'tenframe-fill',
       frames: 1,
       size: 10,
@@ -133,7 +156,7 @@ describe('the Ten-Boat reads the item and the answer, never a guess', () => {
       requireStandardFill: false,
       thenAsk: 'missing',
       skin: 'frame',
-    } as const;
+    };
     const cells = (k: number): ResponseValue => ({
       kind: 'state',
       value: { cells: [Array.from({ length: 10 }, (_, i) => (i < k ? 1 : 0))] },
@@ -144,7 +167,7 @@ describe('the Ten-Boat reads the item and the answer, never a guess', () => {
     // said is never a full boat that stays.
     expect(boatView(crossing(frame, cells(10)), false)).toEqual({ seats: false, sails: false });
     // rekenrek 8 + 7, top row first: ten and some.
-    const rek = {
+    const rek: RekenrekConfig = {
       format: 'rekenrek',
       rows: 2,
       preset: [8, 7],
@@ -152,12 +175,25 @@ describe('the Ten-Boat reads the item and the answer, never a guess', () => {
       target: 15,
       rowRule: 'fill-top-first',
       thenAsk: null,
-    } as const;
-    const rows = (a: number, b: number): ResponseValue => ({ kind: 'state', value: { rows: [a, b] } });
-    expect(boatView(crossing(rek, rows(10, 5)), true)).toEqual({ seats: true, sails: true, aboard: 10, wait: 5 });
-    expect(boatView(crossing(rek, rows(9, 6)), false)).toEqual({ seats: true, sails: false, aboard: 9, wait: 6 });
+    };
+    const rows = (a: number, b: number): ResponseValue => ({
+      kind: 'state',
+      value: { rows: [a, b] },
+    });
+    expect(boatView(crossing(rek, rows(10, 5)), true)).toEqual({
+      seats: true,
+      sails: true,
+      aboard: 10,
+      wait: 5,
+    });
+    expect(boatView(crossing(rek, rows(9, 6)), false)).toEqual({
+      seats: true,
+      sails: false,
+      aboard: 9,
+      wait: 6,
+    });
     // Not about ten: no seats.
-    const small = { ...bond, whole: 6, parts: [2, null] } as const;
+    const small: NumberBondConfig = { ...bond, whole: 6, parts: [2, null] };
     expect(boatView(crossing(small, n(4)), true)).toEqual({ seats: false, sails: true });
     expect(boatView(crossing(small, n(1)), false)).toEqual({ seats: false, sails: false });
   });

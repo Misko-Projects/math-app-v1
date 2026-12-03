@@ -14,7 +14,12 @@
 // ten, the crew the answer puts aboard, the boat sailing for a right answer. It belongs to the
 // task that was answered and to its cue; a new task moors it again, empty.
 
-import { Pebbling, type PebblingPalette, type PebblingSpecies, useNarrationText } from '@number-island/ui';
+import {
+  Pebbling,
+  type PebblingPalette,
+  type PebblingSpecies,
+  useNarrationText,
+} from '@number-island/ui';
 import type { CSSProperties } from 'react';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
@@ -125,7 +130,13 @@ const PEBBLING_PX = 40;
 /** A hull from stern (left) to bow (right), its gunwale at y 34. */
 const HULL = 'M4 32H318C330 32 344 28 352 22C350 42 336 53 314 53H24C12 53 6 44 4 32Z';
 
-export function TenBoat({ view, momentKey }: { view: BoatView | null; momentKey: string | number }) {
+export function TenBoat({
+  view,
+  momentKey,
+}: {
+  view: BoatView | null;
+  momentKey: string | number;
+}) {
   const t = useNarrationText();
   const seats = view?.seats ? view : null;
   const aboard = seats ? Math.min(seats.aboard, SEATS) : 0;
@@ -317,7 +328,10 @@ export function PierCrew({ view }: { view: BoatView | null }) {
 /** What the boat shows for the moment on screen: nothing answered yet is the boat moored, empty. */
 export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given'>): BoatView | null {
   if (!moment.cue || !moment.given) return null;
-  return boatView(crossing(moment.given.widget, moment.given.response), moment.cue.kind === 'right');
+  return boatView(
+    crossing(moment.given.widget, moment.given.response),
+    moment.cue.kind === 'right',
+  );
 }
 
 // ---------------------------------------------------------------- the planks (the tray)
@@ -430,12 +444,7 @@ export function PlankFlight(props: {
   momentKey: string | number;
 }) {
   return (
-    <TrayFlight
-      {...props}
-      target={(i) => `[data-dock-slot="${i}"]`}
-      testId="dock-flight"
-      size={44}
-    >
+    <TrayFlight {...props} target={(i) => `[data-dock-slot="${i}"]`} testId="dock-flight" size={44}>
       <FeltPlank width={22} />
     </TrayFlight>
   );
