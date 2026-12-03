@@ -99,9 +99,12 @@ export function PlayItemScreen({
   onWidgetMount,
   onResponse,
   onInteract,
+  action,
 }: {
   /** A themed workshop's id, on the frame. */
   workshop?: WorkshopId;
+  /** One more control in the top row's right group, where the lightbulb sits (placement: "I haven't learned this"). */
+  action?: ReactNode;
   /** The bottom row, in place of the beads alone. */
   bottom?: ReactNode;
   /** Null while the request loads. */
@@ -188,6 +191,7 @@ export function PlayItemScreen({
             )}
             <CueBadge cue={cue} />
             {item && phase === 'answer' && onHint && !picture && <HintButton onPress={onHint} />}
+            {item && action}
             {phase === 'feedback' && (
               <BigButton
                 label="ui.btn.next"

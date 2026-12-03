@@ -22,6 +22,13 @@ export interface LocalChild {
    * the child meets the creator once, after the guide, before the island.
    */
   avatarMade?: boolean;
+  /**
+   * Whether the placement adventure is offered (05 §10 step 4; default false: the child starts on
+   * the island, as every spec before the adventure expects).
+   */
+  placement?: boolean;
+  /** "Working above grade" (04 §5: priors one grade up; default false). */
+  advanced?: boolean;
 }
 
 /**
@@ -58,7 +65,7 @@ export async function seedLocalChild(
                 name: c.name,
                 birthYear: new Date().getFullYear() - 6,
                 grade: c.grade,
-                advanced: false,
+                advanced: c.advanced === true,
                 avatar: {
                   skinTone: c.look?.skinTone ?? 's03',
                   faceShape: 'round',
@@ -84,6 +91,7 @@ export async function seedLocalChild(
                 picturePasswordHash: null,
                 ...(c.guide === null ? {} : { guide: c.guide ?? 'shelly' }),
                 ...(c.avatarMade === false ? {} : { avatarMade: true }),
+                ...(c.placement === true ? {} : { skipPlacement: true }),
                 createdAt: now + i,
                 updatedAt: now + i,
               });
@@ -212,4 +220,54 @@ export async function seedLocalEvents(page: Page, events: readonly SeedEvent[]):
   );
   await page.goto('/');
   await expect(page.getByTestId('tap-to-start')).toBeVisible();
+}
+
+/**
+ * Writes events straight into this browser's log, as this device would have written them (ids in
+ * ts order), and drops the cached projections so the next boot folds the log again. For a spec's
+ * earlier days only; reload afterwards.
+ */
+export async function seedEvents(
+  page: Page,
+  events: readonly LocalEvent[],
+  contentVersion: string,
+): Promise<void> {
+  await page.evaluate(
+    ({ events, contentVersion }) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('number-island');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction(['device', 'events', 'projections'], 'readwrite');
+          tx.onerror = () => reject(tx.error);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          const device = tx.objectStore('device').get('device');
+          device.onsuccess = () => {
+            const d = device.result as { familyId: string; deviceId: string };
+            events.forEach((e, i) => {
+              const ms = e.ts.toString(16).padStart(12, '0');
+              const id = `${ms.slice(0, 8)}-${ms.slice(8, 12)}-7000-8000-${(i + 1).toString(16).padStart(12, '0')}`;
+              tx.objectStore('events').put({
+                id,
+                familyId: d.familyId,
+                childId: e.childId,
+                deviceId: d.deviceId,
+                ts: e.ts,
+                type: e.type,
+                v: 1,
+                payload: e.payload,
+                contentVersion,
+                synced: 0,
+              });
+            });
+            tx.objectStore('projections').clear();
+          };
+        };
+      }),
+    { events: [...events], contentVersion },
+  );
 }

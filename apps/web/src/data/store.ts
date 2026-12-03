@@ -60,6 +60,7 @@ import type {
   SyncStateRow,
 } from './db';
 import { toEnvelope } from './db';
+import { isMeasuredInitial } from './placementEvents';
 import {
   applyRow,
   childOfSkillsKey,
@@ -161,6 +162,25 @@ export interface DataStore {
     payload: EventPayloads[T],
     opts: { childId: ChildId | null },
   ): Promise<EventEnvelope<T>>;
+  /**
+   * Appends several events of one child in ONE transaction: all are written or none is, and no
+   * reader sees some of them without the others (a placement probe's `attempt` and
+   * `placement.probe`, and the `placement.completed` of the probe that stopped it). Listeners run
+   * after the commit, once per event, in order.
+   */
+  appendBatch(
+    events: readonly {
+      [T in AppendableEventType]: { type: T; payload: EventPayloads[T] };
+    }[AppendableEventType][],
+    opts: {
+      childId: ChildId;
+      /**
+       * Runs first inside the transaction, with the one timestamp every event of the batch gets;
+       * throwing writes nothing (its reads see committed writes).
+       */
+      guard?: (ts: number) => Promise<void>;
+    },
+  ): Promise<AnyEventEnvelope[]>;
   ingest(events: readonly unknown[], opts: { source: 'server' | 'backup' }): Promise<IngestResult>;
   /** The whole log as wire envelopes, sorted by ts then id. */
   events(): Promise<AnyEventEnvelope[]>;
@@ -458,6 +478,15 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       log ??= await foldableLog();
       return log;
     };
+    // Children whose log holds a measured initial placement (read only when a probe arrives).
+    const measured = new Set<string>();
+    if (sortedFresh.some((e) => e.type === 'placement.probe')) {
+      const done = await db.events.where('type').equals('placement.completed').toArray();
+      for (const e of done) {
+        if (e.childId !== null && isMeasuredInitial(toEnvelope(e)))
+          measured.add(childKey(e.childId));
+      }
+    }
     const out: ProjectionRow[] = [];
     for (const key of wanted) {
       const row = rows.get(key);
@@ -468,6 +497,16 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         !row ||
         row.version !== expectedVersion(key, inp) ||
         (first !== undefined && !sortsAfter(row, first)) ||
+        // Which placement events a child's fold counts is decided over the whole log
+        // (`placementEvents.ts`): a completion can change it, and once the log holds a measured
+        // completion any placement event can be one the rule leaves out. Such a row is refolded
+        // whole, in this same transaction, so the cache always equals a full fold.
+        (childOfSkillsKey(key) !== null &&
+          mine.some(
+            (e) =>
+              e.type === 'placement.completed' ||
+              (e.type === 'placement.probe' && measured.has(childOfSkillsKey(key) ?? '')),
+          )) ||
         ((opts.verifyAll || first !== undefined) && !rowIntact(row))
       ) {
         out.push(foldRow(key, await fullLog(), inp));
@@ -543,6 +582,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     type: T,
     payload: EventPayloads[T],
     childId: ChildId | null,
+    /** One timestamp for every event of a batch; otherwise now. */
+    at?: number,
   ): Promise<KnownEventEnvelope> {
     const dev = (await db.device.get('device')) ?? record;
     const parsed = eventEnvelopeSchema.safeParse({
@@ -550,7 +591,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       familyId: dev.familyId,
       childId,
       deviceId: dev.deviceId,
-      ts: now(),
+      ts: at ?? now(),
       type,
       v: 1,
       payload,
@@ -668,6 +709,23 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       });
       notifyAppend(envelope);
       return envelope as EventEnvelope<typeof type>;
+    },
+
+    async appendBatch(events, { childId, guard }) {
+      if (events.some((e) => (e.type as EventType) === 'child.deleted')) {
+        throw new DataStoreError('forbidden_type', 'child.deleted is created only by the server');
+      }
+      const { record } = await ensureDevice();
+      const written = await db.transaction('rw', all, async () => {
+        const ts = now();
+        await guard?.(ts);
+        const out: AnyEventEnvelope[] = [];
+        // Awaited one by one in the async scope: Dexie keeps the transaction open for its zone.
+        for (const e of events) out.push(await writeEvent(record, e.type, e.payload, childId, ts));
+        return out;
+      });
+      for (const e of written) notifyAppend(e);
+      return written;
     },
 
     async ingest(raw, { source }) {

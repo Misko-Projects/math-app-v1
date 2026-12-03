@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@axe-core/playwright": "^4.14.0"
+    "@axe-core/playwright": "^4.14.0",
+    "@number-island/engine": "workspace:*",
+    "@number-island/shared": "workspace:*",
+    "@playwright/test": "1.65.1"
   }
 }

@@ -1,0 +1,76 @@
+// Which placement events a fold of a child's learner state counts (04 §5, 02 "Grade-prior
+// placement", Refs #26). The one place this is decided: the skills projection's full fold, its
+// incremental path (which refolds whole whenever a `placement.completed` comes in) and the
+// placement adventure's start and resume all go through `countedLearnerEvents`.
+//
+// - The zero-probe grade prior (`grade-prior:<grade>[+]`) is the child's starting level until a
+//   measured initial placement (the adventure: strand null, at least one item) has completed.
+//   From then on every grade-prior event is left out, whichever order the events were written or
+//   synced in: the measured posterior is the child's level, and a later grade change by the
+//   parent no longer moves it (it still changes everything else, such as kindergarten mode).
+// - Only the first measured initial placement in fold order counts (two that completed on
+//   offline tablets would otherwise be mixed), and the probes of the placement it completed leave
+//   the fold (a late probe from another tablet would reopen it).
+// - The adventure itself starts and resumes from the log without any grade-prior event: a skill
+//   the grade prior assumed is on the practiced track, and the runner never probes those.
+
+import { isEvent, sortEvents } from '@number-island/engine/shell';
+import type { AnyEventEnvelope, ChildId } from '@number-island/shared';
+
+export const GRADE_PRIOR_PREFIX = 'grade-prior:';
+/** The placement id prefix of the placement adventure (the measured initial placement). */
+export const ADVENTURE_PREFIX = 'adventure:';
+
+const sameChild = (e: AnyEventEnvelope, childId: ChildId): boolean =>
+  e.childId !== null && e.childId.toLowerCase() === childId.toLowerCase();
+
+/** A `placement.completed` of the zero-probe grade prior. */
+export function isGradePrior(e: AnyEventEnvelope): boolean {
+  return isEvent(e, 'placement.completed') && e.payload.placementId.startsWith(GRADE_PRIOR_PREFIX);
+}
+
+/** A completed measured initial placement: strand null, at least one item, not a grade prior. */
+export function isMeasuredInitial(e: AnyEventEnvelope): boolean {
+  return (
+    isEvent(e, 'placement.completed') &&
+    e.payload.strand === null &&
+    e.payload.items > 0 &&
+    !e.payload.placementId.startsWith(GRADE_PRIOR_PREFIX)
+  );
+}
+
+/** Whether the child's log holds a completed measured initial placement. */
+export function hasMeasuredPlacement(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+): boolean {
+  return events.some((e) => sameChild(e, childId) && isMeasuredInitial(e));
+}
+
+/**
+ * The events a fold of `childId`'s learner state counts. `projection`: the grade prior counts
+ * until a measured initial placement exists. `adventure`: the grade prior never counts. Events of
+ * other children pass through untouched (the fold ignores them).
+ */
+export function countedLearnerEvents<E extends AnyEventEnvelope>(
+  events: readonly E[],
+  childId: ChildId,
+  purpose: 'projection' | 'adventure',
+): E[] {
+  const dropPrior = purpose === 'adventure' || hasMeasuredPlacement(events, childId);
+  // Only the first measured initial placement (fold order) counts: two that completed apart
+  // (offline tablets) would otherwise mix their posteriors and union their assumed skills.
+  const first = sortEvents(events.filter((e) => sameChild(e, childId) && isMeasuredInitial(e)))[0];
+  // Its probes leave the fold too: a probe another tablet wrote after the completion would mark
+  // the finished placement as in progress again.
+  const closed = first && isEvent(first, 'placement.completed') ? first.payload.placementId : null;
+  return events.filter(
+    (e) =>
+      !sameChild(e, childId) ||
+      !(
+        (dropPrior && isGradePrior(e)) ||
+        (isMeasuredInitial(e) && e.id !== first?.id) ||
+        (closed !== null && isEvent(e, 'placement.probe') && e.payload.placementId === closed)
+      ),
+  );
+}

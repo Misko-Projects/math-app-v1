@@ -292,3 +292,37 @@ export function CrateIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/**
+ * "I haven't learned this yet" (04 §5, placement): a little sprout in a pot, still growing. Not
+ * a cross, not a frown, nothing red: a thing that is not grown yet, and will be.
+ */
+export function SproutIcon({ tone = 'color', ...props }: IconProps) {
+  const m = mono(tone);
+  const leaf = m ? m.fg : 'var(--color-leaf)';
+  const leafEdge = m ? m.fg : 'var(--color-leaf-deep)';
+  return (
+    <Svg {...props}>
+      <path d="M24 31V19" stroke={leafEdge} strokeWidth="3.5" />
+      <path
+        d="M24 21c-1.5-6-6.5-9.5-13-9 .5 6.5 5.5 10.5 13 9Z"
+        fill={leaf}
+        stroke={leafEdge}
+        strokeWidth="3"
+      />
+      <path
+        d="M24 18.5c1.5-6.5 7-10.5 14-10-.5 7-6 11.5-14 10Z"
+        fill={leaf}
+        stroke={leafEdge}
+        strokeWidth="3"
+      />
+      <path
+        d="M13 30.5h22l-3 11a2 2 0 0 1-2 1.5H18a2 2 0 0 1-2-1.5l-3-11Z"
+        fill={m ? m.fg : 'var(--color-wood)'}
+        stroke={m ? m.fg : 'var(--color-wood-deep)'}
+        strokeWidth="3"
+      />
+      <path d="M15 34.5h18" stroke={m ? m.cut : 'var(--color-wood-deep)'} strokeWidth="2.5" />
+    </Svg>
+  );
+}

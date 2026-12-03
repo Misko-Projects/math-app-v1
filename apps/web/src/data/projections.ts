@@ -36,12 +36,13 @@ import {
   withSettingDefaults,
 } from '@number-island/shared';
 import type { ProjectionRow } from './db';
+import { countedLearnerEvents } from './placementEvents';
 
 /**
  * Bump when any fold the cache stores changes behaviour (engine folds, the inputs passed to them,
  * or the row layout). Every cached row whose version differs is rebuilt from the full log on open.
  */
-export const PROJECTION_VERSION = 3;
+export const PROJECTION_VERSION = 4;
 
 export interface StoreContent {
   /** packages/content build hash; stamped on appended events and part of every row version. */
@@ -149,7 +150,8 @@ export function foldRow(
   const last = sorted[sorted.length - 1] ?? null;
   let data: unknown;
   if (child !== null) {
-    data = foldLearnerState(mine, graph, {
+    // The placement events this fold counts are decided in one place (`placementEvents.ts`).
+    data = foldLearnerState(countedLearnerEvents(mine, child, 'projection'), graph, {
       childId: child,
       isK: inputs.children.get(child) ?? false,
     });

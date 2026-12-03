@@ -8,13 +8,16 @@
 // device). A rewrite leaves out every skill the child has attempts on, so real evidence is never
 // overwritten; it only moves the starting level of untried skills. Two devices may both write
 // one for the same grade: the fold applies the same posterior twice, which changes nothing.
+// Once the placement adventure has completed, no prior is written any more and the folds leave
+// every prior out (`placementEvents.ts`).
 
 import type * as EngineModule from '@number-island/engine';
 import { compareEvents, foldLearnerState, isEvent, sameId } from '@number-island/engine/shell';
 import type { ChildContext, SkillGraph } from '@number-island/shared';
+import { GRADE_PRIOR_PREFIX, hasMeasuredPlacement } from './placementEvents';
 import type { DataStore } from './store';
 
-export const GRADE_PRIOR_PREFIX = 'grade-prior:';
+export { GRADE_PRIOR_PREFIX };
 
 /** The placement id of the grade prior for this grade and "working above grade" setting. */
 export const gradePriorId = (child: Pick<ChildContext, 'grade' | 'advanced'>): string =>
@@ -56,6 +59,9 @@ async function writeIfMissing(
 ): Promise<boolean> {
   const id = gradePriorId(child);
   const rows = await store.db.events.where('type').equals('placement.completed').toArray();
+  // A measured placement (the adventure) freezes the prior: the child's level is what it found,
+  // and a later grade change writes no prior over it (`placementEvents.ts`; #23 resets it).
+  if (hasMeasuredPlacement(rows, child.childId)) return false;
   const latest = rows
     .filter((e) => isEvent(e, 'placement.completed'))
     .filter(
