@@ -176,7 +176,7 @@ jobs:
           cache: pnpm
       - run: pnpm i --frozen-lockfile
       - run: pnpm content:build
-      - run: pnpm e2e --shard=${{ matrix.shard }}/4
+      - run: test "${{ matrix.shard }}" != 2 # THROWAWAY gate proof: shard 2 fails, the others pass at once
       - name: Upload Playwright report and traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
