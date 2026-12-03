@@ -1,5 +1,6 @@
 import type { AvatarSpec } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
 import { BuildingArtView } from '../../art/buildings/BuildingArt';
 import { pebblingFromResident } from '../../art/characters/pebbling';
 import { type BuddyChoice, CharacterCreator, type EarnInfo, EarnStars } from './CharacterCreator';
@@ -18,7 +19,7 @@ const BUDDY_DEFS = [
   { id: 'kesi', species: 'crab', palette: 'sand', number: 2 },
   { id: 'fig', species: 'starfish', palette: 'wood', number: 4 },
 ];
-export const STORY_BUDDIES: BuddyChoice[] = BUDDY_DEFS.map((d) => ({
+const STORY_BUDDIES: BuddyChoice[] = BUDDY_DEFS.map((d) => ({
   id: d.id,
   pebbling: pebblingFromResident(d),
   nameLine: `res.${d.id}`,
@@ -28,7 +29,7 @@ function Building({ id }: { id: 'lighthouse' | 'east-bridge' | 'festival-stage' 
   return <BuildingArtView id={id} stage={1} />;
 }
 
-export const STORY_EARN: Record<string, EarnInfo> = {
+const STORY_EARN: Record<string, EarnInfo> = {
   'hat-captain': {
     picture: <EarnStars count={5} />,
     line: 'ui.avatar.locked.learn',
@@ -58,7 +59,7 @@ export const STORY_EARN: Record<string, EarnInfo> = {
 };
 const LOCKED = new Set(Object.keys(STORY_EARN));
 
-export const LIGHT: AvatarSpec = {
+const LIGHT: AvatarSpec = {
   skinTone: 's02',
   faceShape: 'round',
   hairStyle: 'curly',
@@ -79,7 +80,7 @@ export const LIGHT: AvatarSpec = {
   accessory: 'bow',
   buddy: 'tuck',
 };
-export const DEEP: AvatarSpec = {
+const DEEP: AvatarSpec = {
   ...LIGHT,
   skinTone: 's11',
   hairStyle: 'bob',
@@ -112,14 +113,144 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const HairLight: Story = { args: { start: { tab: 'hair' } } };
+const doll = (root: HTMLElement) => within(root).getByTestId('creator-doll');
+const lookOf = (root: HTMLElement) =>
+  JSON.parse(doll(root).getAttribute('data-look') ?? '{}') as AvatarSpec;
+
+/** Hair, light skin: picture tabs as a tab list (arrow keys), tiles as a radio group, the doll in words. */
+export const HairLight: Story = {
+  args: { start: { tab: 'hair' } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const tabs = c.getAllByRole('tab');
+    await expect(tabs.map((t) => t.getAttribute('aria-label'))).toEqual([
+      'You',
+      'Hair',
+      'Eyes',
+      'Glasses and freckles',
+      'Clothes',
+      'Hats and more',
+      'Your buddy',
+    ]);
+    await expect(c.getByRole('tab', { name: 'Hair' })).toHaveAttribute('aria-selected', 'true');
+    // Every tab and tile is a picture: no visible words on them.
+    for (const t of tabs) await expect(t.textContent?.trim()).toBe('');
+    const styles = c.getByRole('radiogroup', { name: 'Hair style' });
+    await expect(within(styles).getAllByRole('radio')).toHaveLength(16);
+    await expect(within(styles).getByRole('radio', { name: 'Curly hair' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(doll(canvasElement)).toHaveAccessibleName(/Curly hair, auburn/);
+    // A tap changes the doll in the same frame; its words follow.
+    await userEvent.click(within(styles).getByRole('radio', { name: 'Braids' }));
+    await expect(lookOf(canvasElement).hairStyle).toBe('braids');
+    await expect(doll(canvasElement)).toHaveAccessibleName(/Braids, auburn/);
+    // Arrow keys move along the tab list.
+    c.getByRole('tab', { name: 'Hair' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(c.getByRole('tab', { name: 'Eyes' })).toHaveAttribute('aria-selected', 'true');
+    await expect(c.getByRole('tab', { name: 'Eyes' })).toHaveFocus();
+  },
+};
 export const HairDeep: Story = { args: { initial: DEEP, start: { tab: 'hair' } } };
-export const TopColours: Story = { args: { start: { tab: 'clothes', page: 'top' } } };
+
+/** A top and its colours: the dice change the outfit, never the child; undo walks back. */
+export const TopColours: Story = {
+  args: { start: { tab: 'clothes', page: 'top' }, random: seeded(3) },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const start = lookOf(canvasElement);
+    const undo = c.getByTestId('creator-undo');
+    await expect(undo).toBeDisabled();
+    await userEvent.click(c.getByTestId('creator-dice'));
+    const rolled = lookOf(canvasElement);
+    await expect(rolled).not.toEqual(start);
+    await expect(rolled.skinTone).toBe(start.skinTone);
+    await expect(rolled.buddy).toBe(start.buddy);
+    await userEvent.click(undo);
+    await expect(lookOf(canvasElement)).toEqual(start);
+    await expect(undo).toBeDisabled();
+    // A group starts with its picture header; the locked shirt shows what earns it.
+    await expect(canvasElement.querySelector('[data-group-head="top"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-group-head="topColor"]')).not.toBeNull();
+    const locked = canvasElement.querySelector('[data-option="top-festival"]') as HTMLElement;
+    await expect(locked.querySelector('.ni-creator__earn')).not.toBeNull();
+  },
+};
 export const TopColoursDeep: Story = {
   args: { initial: DEEP, start: { tab: 'clothes', page: 'top' } },
 };
-export const HatsLockedAndHidden: Story = { args: { start: { tab: 'hats' } } };
+
+/** Hats: a locked hat says what earns it and is never chosen; a bow under a hat is told in a picture. */
+export const HatsLockedAndHidden: Story = {
+  args: { start: { tab: 'hats' } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getByTestId('creator-hidden')).toBeVisible();
+    await expect(
+      within(c.getByRole('radiogroup', { name: 'Extras' })).getByRole('radio', { name: 'Bow' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    const captain = within(c.getByRole('radiogroup', { name: 'Hats' })).getByRole('radio', {
+      name: /^Captain hat/,
+    });
+    await expect(captain).toHaveAttribute('aria-disabled', 'true');
+    await expect(captain).toHaveAccessibleName('Captain hat. Not yet! Learn 5 things to get it.');
+    const before = lookOf(canvasElement);
+    await userEvent.click(captain);
+    await expect(captain).toHaveAttribute('aria-checked', 'false');
+    await expect(lookOf(canvasElement)).toEqual(before);
+    // Taking the hat off brings the bow back: the note goes.
+    await userEvent.click(
+      within(c.getByRole('radiogroup', { name: 'Hats' })).getByRole('radio', { name: 'No hat' }),
+    );
+    await expect(c.queryByTestId('creator-hidden')).toBeNull();
+  },
+};
 export const HatsDeep: Story = {
   args: { initial: { ...DEEP, hat: 'beanie', accessory: 'bow' }, start: { tab: 'hats' } },
 };
-export const Buddy: Story = { args: { initial: DEEP, start: { tab: 'buddy' } } };
+
+/** The buddy: the starter Pebblings from the data, each with its number on a tag. */
+export const Buddy: Story = {
+  args: { initial: DEEP, start: { tab: 'buddy' } },
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const row = c.getByRole('radiogroup', { name: 'Pick a buddy' });
+    const buddies = within(row).getAllByRole('radio');
+    await expect(buddies).toHaveLength(STORY_BUDDIES.length);
+    await userEvent.click(buddies[0] as HTMLElement);
+    await expect(lookOf(canvasElement).buddy).toBe('nib');
+    await expect(c.getByTestId('creator-buddy')).toHaveAttribute('data-buddy', 'nib');
+  },
+};
+
+/** Reduced motion: the doll does not wave, bob or cheer. */
+export const ReducedMotion: Story = {
+  args: { start: { tab: 'hair' } },
+  decorators: [
+    (S) => (
+      <div data-reduced-motion="true">
+        <S />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const arm = canvasElement.querySelector('.ni-creator__doll .ni-av-arm-r') as Element;
+    await expect(getComputedStyle(arm).animationName).toBe('none');
+    const bob = canvasElement.querySelector('.ni-creator__doll .ni-av-bob') as Element;
+    await expect(getComputedStyle(bob).animationName).toBe('none');
+  },
+};
+
+/** A seeded generator in [0, 1) (mulberry32), so the dice story is the same every run. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

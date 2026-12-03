@@ -270,8 +270,8 @@ export function hatOutline(
       ];
     case 'hat-flower-crown':
       return [
-        [46, BRIM_Y + 4],
-        [154, BRIM_Y + 4],
+        [42, BRIM_Y + 6],
+        [158, BRIM_Y + 6],
         [100, BRIM_Y - 22],
       ];
     case 'hat-festival': {
