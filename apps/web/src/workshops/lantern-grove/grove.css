@@ -79,3 +79,15 @@
 [data-reduced-motion="true"] .ni-grove-lantern {
   animation: none !important;
 }
+
+/* The parade: the lit string travels from the grove to the Storehouse (about 1.6 s). */
+@keyframes ni-grove-parade {
+  0% {
+    transform: translateX(-45%);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}

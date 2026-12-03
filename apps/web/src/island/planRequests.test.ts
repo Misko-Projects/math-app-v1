@@ -113,8 +113,9 @@ describe('workshop registration (02 §5.6)', () => {
   it('a request plays in its registered workshop, and on the Practice Pier when it has none', () => {
     expect(workshopFor('practice-pier').id).toBe('practice-pier');
     expect(workshopFor('road-crew').id).toBe('road-crew');
-    expect(workshopFor('lantern-grove').id).toBe('practice-pier');
-    expect(WORKSHOPS.map((w) => w.id)).toEqual(['practice-pier', 'road-crew']);
+    expect(workshopFor('lantern-grove').id).toBe('lantern-grove');
+    expect(workshopFor('ten-boat-dock').id).toBe('practice-pier');
+    expect(WORKSHOPS.map((w) => w.id)).toEqual(['practice-pier', 'road-crew', 'lantern-grove']);
   });
 
   it('the stand-in products are only for workshops that have not registered, and are real', () => {
@@ -144,12 +145,11 @@ describe('workshop registration (02 §5.6)', () => {
       ['practice-pier', true, []],
     ]);
     for (const cap of available.filter((c) => c.workshopId !== 'practice-pier')) {
-      // Road Crew is registered and brings its formats. A workshop that is not registered yet
-      // hosts no format, so its requests go to the Practice Pier.
+      // Road Crew and Lantern Grove are registered and bring their formats.
       expect(cap.formats).toEqual(
         cap.workshopId === 'road-crew'
           ? ['hundred-chart', 'number-line-jump', 'tap-count', 'order']
-          : [],
+          : ['dot-flash', 'tap-count', 'make-set', 'numeral-pick'],
       );
       expect(cap.residents.length).toBeGreaterThan(0);
       for (const id of cap.residents) {
@@ -315,13 +315,15 @@ describe('the island plan (04 §6.3)', () => {
     expect(requests.length).toBeGreaterThanOrEqual(2);
     expect(requests.length).toBeLessThanOrEqual(3);
     for (const request of requests) {
-      expect(['practice-pier', 'road-crew']).toContain(request.workshopId);
+      expect(['practice-pier', 'road-crew', 'lantern-grove']).toContain(request.workshopId);
       expect(gameData.residents.some((r) => r.id === request.residentId)).toBe(true);
       const made = Object.entries(request.reward.materials);
       expect(made).toHaveLength(1);
       expect(['stone', 'light']).toContain(made[0]?.[0]);
       // Road Crew makes road stones and nothing else.
       if (request.workshopId === 'road-crew') expect(made[0]?.[0]).toBe('stone');
+      // Lantern Grove makes light and nothing else.
+      if (request.workshopId === 'lantern-grove') expect(made[0]?.[0]).toBe('light');
       expect(request.tasks.length).toBeGreaterThan(0);
     }
   });

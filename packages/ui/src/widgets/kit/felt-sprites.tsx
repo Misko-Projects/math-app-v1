@@ -614,35 +614,52 @@ const pebble: FeltDraw = ({ c, grain }) => (
 
 const firefly: FeltDraw = ({ c, grain }) => (
   <>
+    {/* The glow: a soft felt shape around the tail, no stitch and no hard edge. */}
     <Piece
-      d="M13,12C24,7 32,15 31,25C22,28 12,23 13,12Z"
+      d="M32,33C41,33 46,39 46,46C46,53 40,57 32,57C24,57 18,53 18,46C18,39 23,33 32,33Z"
+      fill="#F7E2A8"
+      edge="#F0CB78"
+      keep={false}
+      grain={grain}
+    />
+    <Piece
+      d="M13,11C23,6 31,13 30,22C22,25 12,21 13,11Z"
       fill={CREAM.fill}
       edge={CREAM.edge}
       keep
       grain={grain}
     />
     <Piece
-      d="M51,12C40,7 32,15 33,25C42,28 52,23 51,12Z"
+      d="M51,11C41,6 33,13 34,22C42,25 52,21 51,11Z"
       fill={CREAM.fill}
       edge={CREAM.edge}
       keep
       grain={grain}
     />
-    <Piece d={circlePath(32, 43, 12)} fill={c.accent} edge={MUSTARD.edge} keep grain={grain} />
+    {/* The tail that glows. */}
     <Piece
-      d="M32,16C38,16 41,22 41,30C41,37 37,40 32,40C27,40 23,37 23,30C23,22 26,16 32,16Z"
+      d="M32,38C37,38 40,42 40,46.5C40,51 36.5,53.5 32,53.5C27.5,53.5 24,51 24,46.5C24,42 27,38 32,38Z"
+      fill={c.accent}
+      edge={MUSTARD.edge}
+      keep
+      grain={grain}
+    />
+    {/* The body between the head and the glow. */}
+    <Piece
+      d="M32,22C36.5,22 38.5,27 38.5,32C38.5,38 35.5,42 32,42C28.5,42 25.5,38 25.5,32C25.5,27 27.5,22 32,22Z"
       fill={c.fill}
       edge={c.edge}
       keep={c.keepEdge}
       grain={grain}
     />
-    <Stitch d={circlePath(32, 43.5, 8)} color={MUSTARD.edge} width={1.4} dash="2.6 2.2" />
-    <Bead cx={28.5} cy={24} r={2.4} />
-    <Bead cx={35.5} cy={24} r={2.4} />
-    <Thread d="M29,14Q27,8 23,7M35,14Q37,8 41,7" color={c.edge} width={1.8} />
+    <Piece d={circlePath(32, 18, 7)} fill={c.fill} edge={c.edge} keep grain={grain} />
+    <Thread d="M26.5,31H37.5M27,36H37" color={c.thread} width={1.3} />
+    <Bead cx={29.3} cy={17.5} r={2.1} />
+    <Bead cx={34.7} cy={17.5} r={2.1} />
+    <Thread d="M30,11.5Q28,6 23.5,5M34,11.5Q36,6 40.5,5" color={c.edge} width={1.8} />
     <Only tier="lg">
-      <circle cx={23} cy={7} r={1.8} fill={c.accent} />
-      <circle cx={41} cy={7} r={1.8} fill={c.accent} />
+      <circle cx={23.5} cy={5} r={1.8} fill={c.accent} />
+      <circle cx={40.5} cy={5} r={1.8} fill={c.accent} />
     </Only>
   </>
 );

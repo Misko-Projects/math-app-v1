@@ -14,7 +14,14 @@ export const ROTATION_SPRITES: readonly SpriteId[] = ['shell', 'fish', 'starfish
  * pictures stay as authored. The dressing test derives this list from the shipped content and
  * fails when it changes.
  */
-export const GROVE_UNDRESSED: readonly string[] = [];
+export const GROVE_UNDRESSED: readonly string[] = [
+  'ADD.20.t1', // "@resident has 1 shell and finds 2 more" (story context beach-shells)
+  'ADD.20.t2', // "… has 7 shells and gives 3 away"
+  'ADD.23.t3', // story context beach-shells
+  'CNT.03.t1', // its lesson: "Watch me touch each shell as I count."
+  'CNT.03.t2', // the same lesson
+  'GEO.05.t2', // "The crab is above the jug."
+];
 
 export const groveDressing: WidgetDressing = {
   sprite: (s) => (ROTATION_SPRITES.includes(s) ? 'firefly' : undefined),

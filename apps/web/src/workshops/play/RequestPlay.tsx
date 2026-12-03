@@ -92,7 +92,10 @@ export interface PlayScene {
   /** What the widget and a hint's picture draw in this workshop (render-only, `./dress`). */
   dressing?: WidgetDressing;
   /** Drawn over the frame while a task is on screen (a product flying to the tray); no touch. */
-  over?: (progress: { materialEarned: number }, moment: SceneMoment) => ReactNode;
+  over?: (
+    progress: { done: number; total: number; materialEarned: number },
+    moment: SceneMoment,
+  ) => ReactNode;
 }
 
 /** Where the task on screen is, for what a workshop draws around it (rule 2: feedback is seen first). */
