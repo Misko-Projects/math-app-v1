@@ -553,6 +553,113 @@ describe('review R1 round 1: midnight, two first starts, racing answers', () => 
   });
 });
 
+describe('review round 3: the cache always equals a full fold', () => {
+  /** A finished grade 2 placement's log, and a late probe from a second device. */
+  async function finished() {
+    const env = testEnv();
+    const p = kid('2', true);
+    const store = await open(p, env, 'source');
+    await ensureGradePlacement(engine, store, graph, ctx(p));
+    await startSession(store, p);
+    for (let d = 0; d < 3; d += 1) {
+      const run = await playDay(store, p, true);
+      if (run.done !== null) break;
+      env.clock.advance(DAY);
+      await startSession(store, p);
+    }
+    const events = await store.events();
+    const probe = events.filter((e) => e.type === 'placement.probe').at(-1) as AnyEventEnvelope;
+    const late = {
+      ...probe,
+      id: '019b0000-ffff-7000-8000-0000000000e1',
+      deviceId: '019b0000-ffff-7000-8000-0000000000e9',
+      ts: store.now() + 10,
+    };
+    return { env, p, events, late };
+  }
+
+  const full = (events: AnyEventEnvelope[], p: ChildProfile) =>
+    foldLearnerState(countedLearnerEvents(events, p.id, 'projection'), graph, {
+      childId: p.id,
+      isK: false,
+    });
+
+  it('a late probe synced alone keeps the placement closed', async () => {
+    const { env, p, events, late } = await finished();
+    const store = await open(p, env, 'late-alone');
+    await store.ingest(events, { source: 'server' });
+    await store.ingest([late], { source: 'server' });
+    const cached = await store.skillStates(p.id);
+    expect(cached?.placement.inProgress).toBeNull();
+    const all = await store.events();
+    expect(cached?.skills).toEqual(full(all, p).skills);
+    expect(cached?.placement).toEqual(full(all, p).placement);
+  });
+
+  it('placement events in any arrival order end with the cache equal to a full fold', async () => {
+    const { env, p, events, late } = await finished();
+    const prior = events.find(isGradePrior) as AnyEventEnvelope;
+    const done = events.find(isMeasuredInitial) as AnyEventEnvelope;
+    const probes = events.filter((e) => e.type === 'placement.probe').slice(-2);
+    const rest = events.filter((e) => ![prior, done, ...probes].includes(e));
+    const parts = [prior, ...probes, done, late];
+    const orders = [
+      [0, 1, 2, 3, 4],
+      [4, 3, 2, 1, 0],
+      [3, 4, 0, 1, 2],
+      [4, 0, 3, 2, 1],
+      [1, 3, 4, 2, 0],
+    ];
+    for (const [n, order] of orders.entries()) {
+      const store = await open(p, env, `order-${n}`);
+      await store.ingest(rest, { source: 'server' });
+      for (const i of order)
+        await store.ingest([parts[i] as AnyEventEnvelope], { source: 'server' });
+      const cached = await store.skillStates(p.id);
+      const all = await store.events();
+      expect(cached?.skills, `order ${order}`).toEqual(full(all, p).skills);
+      expect(cached?.placement, `order ${order}`).toEqual(full(all, p).placement);
+      expect(cached?.placement.inProgress, `order ${order}`).toBeNull();
+    }
+  });
+
+  it('every event of a batch carries the one timestamp the guard checked, even as the clock moves', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    let checked = -1;
+    const written = await store.appendBatch(
+      [
+        {
+          type: 'session.started',
+          payload: {
+            sessionId: '019b0000-5e55-7000-8000-0000000aaaa1',
+            budgetMinutes: 10,
+            trigger: 'child',
+          },
+        },
+        {
+          type: 'session.started',
+          payload: {
+            sessionId: '019b0000-5e55-7000-8000-0000000aaaa2',
+            budgetMinutes: 10,
+            trigger: 'child',
+          },
+        },
+      ],
+      {
+        childId: p.id,
+        guard: async (ts) => {
+          checked = ts;
+          // Midnight passes while the batch is being written.
+          env.clock.advance(DAY);
+        },
+      },
+    );
+    expect(written.map((e) => e.ts)).toEqual([checked, checked]);
+  });
+});
+
 describe('days and resuming', () => {
   it('one mini-session a local day: the same day carries on, the next day opens the next one', async () => {
     const env = testEnv();

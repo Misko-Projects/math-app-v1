@@ -53,7 +53,7 @@ import {
 } from './adventure';
 import { CargoBox, CargoPile, CargoRow, FeltMoon, FeltSailboat } from './CargoArt';
 import { inviteShownOn, markInviteShown, markRested, restedDay } from './deviceNotes';
-import { remindAfterPrompt, tellStory } from './tellStory';
+import { openProbe, remindAfterPrompt, tellStory } from './tellStory';
 
 /**
  * The beat between two boxes (look check 2): the guide cheers beside the box getting its bow, the
@@ -311,32 +311,32 @@ function ProbeView({
     };
   }, [runner]);
 
-  // What the sprout key is for follows the prompt each time it is heard to its end.
-  useEffect(() => {
-    if (!probe) return;
-    return remindAfterPrompt(audio, probe.item.prompt.narration, () => left.current);
-  }, [probe, audio]);
-
-  // The prompt is spoken first; the answer time starts when it is over (04 §2.3).
+  // The prompt (and a story's lines) is told first; the answer time starts when it is over
+  // (04 §2.3). The first box of a set then says what the sprout key is for, after the whole telling;
+  // from then on, each time the child hears the prompt again from the bubble, the same line follows.
   useEffect(() => {
     if (!probe) return;
     let alive = true;
-    const open = () => {
-      if (!alive) return;
+    let unsubscribe = () => {};
+    const gone = () => !alive || left.current;
+    void (async () => {
+      const open = await openProbe(
+        audio,
+        () => tellItem(audio, probe.item, gone),
+        run.session.items === 0,
+        gone,
+      );
+      if (!open) return;
+      unsubscribe = remindAfterPrompt(audio, probe.item.prompt.narration, gone);
       time.start();
       idle.current?.start();
       setPhase('answer');
-    };
-    const gone = () => !alive || left.current;
-    void (async () => {
-      const told = await tellItem(audio, probe.item, gone).catch(() => true);
-      if (!told) return;
-      if (!gone()) open();
     })();
     return () => {
       alive = false;
+      unsubscribe();
     };
-  }, [probe, audio, time]);
+  }, [probe, audio, time, run.session.items]);
 
   const answer = useCallback(
     (r: ResponseValue) => {

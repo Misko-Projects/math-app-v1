@@ -2,7 +2,7 @@
 import type { AudioManager } from '@number-island/shared';
 import type { AudioEvent } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
-import { remindAfterPrompt, tellStory } from './tellStory';
+import { openProbe, remindAfterPrompt, tellStory } from './tellStory';
 
 /** A manager that reports its lines as the real one does: a new line cuts the one being said. */
 function reportingAudio() {
@@ -139,5 +139,55 @@ describe('the sprout line after the prompt (review rounds 1 and 2)', () => {
     await settle();
     expect(a.said).toEqual(['p.count.how-many', 'ui.btn.home', 'p.count.how-many']);
     stop();
+  });
+});
+
+describe('the first box of a set (review round 3)', () => {
+  it("says what the sprout is for after a story's whole telling, not after its first line", async () => {
+    const a = reportingAudio();
+    // A story problem: the intro, two story lines and the question, each said to its end.
+    const tell = async () => {
+      for (const key of ['p.story.listen', 'p.story.has', 'p.story.take', 'p.story.q.left']) {
+        const line = a.audio.say(key);
+        await settle();
+        a.finish();
+        await line;
+      }
+      return true;
+    };
+    const opening = openProbe(a.audio, tell, true, () => false);
+    for (let i = 0; i < 50 && !a.said.includes('ui.placement.invite.skip'); i += 1) await settle();
+    await settle();
+    a.finish();
+    expect(await opening).toBe(true);
+    expect(a.said).toEqual([
+      'p.story.listen',
+      'p.story.has',
+      'p.story.take',
+      'p.story.q.left',
+      'ui.placement.invite.skip',
+    ]);
+  });
+
+  it('later boxes open after the telling alone; a box left during it never opens', async () => {
+    const a = reportingAudio();
+    const tell = async () => {
+      const line = a.audio.say('p.count.how-many');
+      await settle();
+      a.finish();
+      await line;
+      return true;
+    };
+    expect(await openProbe(a.audio, tell, false, () => false)).toBe(true);
+    expect(a.said).toEqual(['p.count.how-many']);
+    expect(
+      await openProbe(
+        a.audio,
+        async () => false,
+        true,
+        () => false,
+      ),
+    ).toBe(false);
+    expect(a.said).toEqual(['p.count.how-many']);
   });
 });

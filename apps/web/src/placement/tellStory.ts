@@ -42,3 +42,20 @@ export function remindAfterPrompt(
     if (e.reason === 'done' && !gone()) void tellStory(audio, ['ui.placement.invite.skip'], gone);
   });
 }
+
+/**
+ * A probe's opening: `tell` says the prompt and a story's lines (the app's `tellItem`); then the
+ * first box of a set says what the sprout key is for, after the whole telling (a story's lines
+ * would otherwise cut it off). Resolves whether the box may open for answers.
+ */
+export async function openProbe(
+  audio: AudioManager,
+  tell: () => Promise<boolean>,
+  firstOfSet: boolean,
+  gone: () => boolean,
+): Promise<boolean> {
+  const told = await tell().catch(() => true);
+  if (!told || gone()) return false;
+  if (firstOfSet) await tellStory(audio, ['ui.placement.invite.skip'], gone);
+  return !gone();
+}

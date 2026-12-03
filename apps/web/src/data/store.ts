@@ -60,6 +60,7 @@ import type {
   SyncStateRow,
 } from './db';
 import { toEnvelope } from './db';
+import { isMeasuredInitial } from './placementEvents';
 import {
   applyRow,
   childOfSkillsKey,
@@ -477,6 +478,15 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       log ??= await foldableLog();
       return log;
     };
+    // Children whose log holds a measured initial placement (read only when a probe arrives).
+    const measured = new Set<string>();
+    if (sortedFresh.some((e) => e.type === 'placement.probe')) {
+      const done = await db.events.where('type').equals('placement.completed').toArray();
+      for (const e of done) {
+        if (e.childId !== null && isMeasuredInitial(toEnvelope(e)))
+          measured.add(childKey(e.childId));
+      }
+    }
     const out: ProjectionRow[] = [];
     for (const key of wanted) {
       const row = rows.get(key);
@@ -487,9 +497,16 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         !row ||
         row.version !== expectedVersion(key, inp) ||
         (first !== undefined && !sortsAfter(row, first)) ||
-        // A placement's completion can change which placement events the child's fold counts
-        // (`placementEvents.ts`): the skills row is refolded whole, in this same transaction.
-        (childOfSkillsKey(key) !== null && mine.some((e) => e.type === 'placement.completed')) ||
+        // Which placement events a child's fold counts is decided over the whole log
+        // (`placementEvents.ts`): a completion can change it, and once the log holds a measured
+        // completion any placement event can be one the rule leaves out. Such a row is refolded
+        // whole, in this same transaction, so the cache always equals a full fold.
+        (childOfSkillsKey(key) !== null &&
+          mine.some(
+            (e) =>
+              e.type === 'placement.completed' ||
+              (e.type === 'placement.probe' && measured.has(childOfSkillsKey(key) ?? '')),
+          )) ||
         ((opts.verifyAll || first !== undefined) && !rowIntact(row))
       ) {
         out.push(foldRow(key, await fullLog(), inp));
