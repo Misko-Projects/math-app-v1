@@ -45,7 +45,7 @@ export function GroveParade({ made }: { made: number }) {
         aria-hidden="true"
         viewBox="0 0 640 170"
         className="absolute inset-0 size-full"
-        preserveAspectRatio="xMidYMax slice"
+        preserveAspectRatio="xMinYMax slice"
       >
         <g fill="none" stroke="#e9ddc4" strokeWidth="1.6" strokeDasharray="2.2 1.6" opacity="0.7">
           <path d="M60 18v12M54 24h12M250 30v9M245.5 34.5h9M420 14v10M415 19h10M560 40v8M556 44h8" />
