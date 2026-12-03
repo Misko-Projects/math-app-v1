@@ -1,6 +1,6 @@
 // The request-complete parade (05 §4 rule 3) and the fuller picture of the grove: on the summary,
 // a felt night panel (grain and an even stitch, like every felt surface) whose subject is the
-// string of lanterns the request lit, 48 px tall, strung between two felt trees, travelling towards
+// string of lanterns the request lit (drawn 48 px tall or more), strung between two felt trees, travelling towards
 // the felt Storehouse where the lights go (about 1.6 s). A child can count their lanterns there.
 // Decorative: the summary's buttons work throughout. Reduced motion: a still. A request that made
 // no light shows the trees, an empty string and the Storehouse.
@@ -88,7 +88,7 @@ export function GroveParade({ made }: { made: number }) {
             {Array.from({ length: made }, (_, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: lanterns have no identity beyond their place
               <span key={i} className="flex-none">
-                <Lantern lit height={48} />
+                <Lantern lit height={60} />
               </span>
             ))}
           </div>

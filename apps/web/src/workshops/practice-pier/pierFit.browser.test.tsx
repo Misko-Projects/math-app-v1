@@ -1912,11 +1912,12 @@ describe.each(FIT_VIEWPORTS)(
         const parade = document.querySelector<HTMLElement>('[data-testid="grove-parade"]');
         const lit = [...(parade?.querySelectorAll('[data-lantern="lit"]') ?? [])];
         expect(lit.length).toBe(10);
-        // A child can count them: every lantern at least 48 px tall, inside the picture.
+        // A child can count them: every lantern drawn 48 px tall or more (cap to cap, 24 of
+        // its 28 units; the hanger is the rest), inside the picture.
         const panel = parade?.getBoundingClientRect();
         for (const l of lit) {
           const r = l.getBoundingClientRect();
-          expect(r.height).toBeGreaterThanOrEqual(48);
+          expect((r.height * 24) / 28).toBeGreaterThanOrEqual(48);
           expect(panel && r.right <= panel.right + 1 && r.bottom <= panel.bottom + 1).toBe(true);
         }
       }
