@@ -55,6 +55,18 @@ export function hasMeasuredPlacement(
 }
 
 /**
+ * When the child's measured initial placement completed: the timestamp of the first one in fold
+ * order (the one that counts), or null. The planner's week-one verification runs from it.
+ */
+export function measuredPlacementAt(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+): number | null {
+  const first = sortEvents(events.filter((e) => sameChild(e, childId) && isMeasuredInitial(e)))[0];
+  return first ? first.ts : null;
+}
+
+/**
  * The events a fold of `childId`'s learner state counts. `projection`: the grade prior counts
  * until a measured initial placement exists. `adventure`: the grade prior never counts. Events of
  * other children pass through untouched (the fold ignores them).

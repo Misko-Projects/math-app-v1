@@ -125,6 +125,12 @@ export interface PlanOptions {
   puzzleDecor?: DecorId[];
   /** A remediation queued by adaptNext (AdaptDecision.queueRemediation): the plan's first request becomes that skill's lesson. */
   remediation?: { skillId: SkillId; misconceptionId: MisconceptionId };
+  /**
+   * When the child's measured initial placement completed (its `placement.completed` ts in the
+   * log). Within `verifyEarlyDays` of it, a session with nothing new verifies assumed skills now
+   * (04 §5 week-one verification from day 0). Absent: never.
+   */
+  placedAt?: number;
 }
 
 /** One ranked entry of the new-skill pool (04 §6.2). */
@@ -792,12 +798,18 @@ export function planSession(input: PlanSessionInput, opts: PlanOptions = {}): Se
   const ranked = rankWith(graph, state, now, model, P);
   const concurrent = child.isK ? P.planner.concurrentK : P.planner.concurrentG2;
   const dueList = dueNow(model, state, graph, now, status).filter((r) => plannable.has(r.skillId));
-  // A queued remediation is new work of its own: no early verification beside it.
-  const verify = opts.remediation
-    ? []
-    : verificationNow(model, state, graph, now, ranked, dueList, concurrent).filter((r) =>
-        plannable.has(r.skillId),
-      );
+  // Week one only (from the measured placement's completion, `placedAt`), and never beside a queued
+  // remediation, which is new work of its own.
+  const weekOne =
+    opts.placedAt !== undefined &&
+    now >= opts.placedAt &&
+    now - opts.placedAt < P.planner.verifyEarlyDays * DAY_MS;
+  const verify =
+    opts.remediation || !weekOne
+      ? []
+      : verificationNow(model, state, graph, now, ranked, dueList, concurrent).filter((r) =>
+          plannable.has(r.skillId),
+        );
 
   const ctx: Ctx = {
     P,

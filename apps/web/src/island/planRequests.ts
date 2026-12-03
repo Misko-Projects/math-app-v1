@@ -45,14 +45,17 @@ export function planIslandRequests(
     minutes: number;
     /** A remediation queued in an earlier request (04 §6.4 rule 5): the plan starts with it. */
     remediation?: { skillId: SkillId; misconceptionId: MisconceptionId };
+    /** When the measured initial placement completed (`measuredPlacementAt`): week-one verification. */
+    placedAt?: number | null;
   },
 ): IslandPlan {
-  const { remediation, gameData, inventory, ...rest } = input;
+  const { remediation, gameData, inventory, placedAt, ...rest } = input;
   const plan = engine.planSession(
     { ...rest, workshopsAvailable: workshopCapabilities(gameData, input.island, inventory) },
     {
       puzzleDecor: gameData.decor.filter((d) => d.source === 'puzzle').map((d) => d.id),
       ...(remediation ? { remediation } : {}),
+      ...(placedAt != null ? { placedAt } : {}),
     },
   );
   const requests = plan.requests

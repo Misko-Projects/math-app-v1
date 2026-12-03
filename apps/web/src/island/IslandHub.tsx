@@ -74,6 +74,7 @@ import type { WindDownReason } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { ensureGradePlacement } from '@/data/gradePlacement';
 import { useInventory, useIsland, useProfiles } from '@/data/hooks';
+import { measuredPlacementAt } from '@/data/placementEvents';
 import { HoldToOpen } from '@/parent/HoldToOpen';
 import type { GateHeldState } from '@/parent/ParentGateScreen';
 import { childContext } from '@/runner/childContext';
@@ -406,7 +407,9 @@ export function IslandHub({
       const state = await store.skillStates(child.id);
       if (!state) throw new Error(`Island: no learner state for ${child.id}`);
       const remediation = remediationQueue.peek(child.id);
+      const placedAt = measuredPlacementAt(await store.events(), child.id);
       const planned = planIslandRequests(engine, {
+        placedAt,
         child: ctx,
         state,
         graph,
