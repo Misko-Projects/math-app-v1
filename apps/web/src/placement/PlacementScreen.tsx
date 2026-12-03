@@ -595,7 +595,7 @@ function StoryScreen({
       </span>
       {/* The controls stand above the ground, to the guide's right: nothing on sea or sand. */}
       <div
-        className="relative z-10 flex flex-col items-end gap-2"
+        className="relative z-10 flex flex-col items-end gap-3"
         data-testid="placement-controls"
         style={{ paddingLeft: guideRoom }}
       >

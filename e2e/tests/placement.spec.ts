@@ -268,6 +268,19 @@ async function storyFits(page: Page, testId: string) {
       if (r.top < c.top - 1 || r.left < c.left - 1 || r.right > c.right + 1)
         return `${el.getAttribute('aria-label') ?? el.tagName} outside the card`;
     }
+    // The bubble's row (with the speaker's caption) and the keys' row stand 12 px apart.
+    const rows = Array.from(controls.children) as HTMLElement[];
+    if (rows.length === 2) {
+      const extent = (row: HTMLElement, edge: 'top' | 'bottom') =>
+        Array.from(row.querySelectorAll<HTMLElement>('*'))
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.height > 0)
+          .map((r) => r[edge]);
+      const gap =
+        Math.min(...extent(rows[1] as HTMLElement, 'top')) -
+        Math.max(...extent(rows[0] as HTMLElement, 'bottom'));
+      if (gap < 12 - 0.5) return `the two rows of controls are ${Math.round(gap)} px apart`;
+    }
     const b = boat.getBoundingClientRect();
     const seaBottom = g.top + g.height * 0.38;
     if (b.bottom > seaBottom + 2 || b.bottom < g.top || b.right > g.right || b.left < g.left)
