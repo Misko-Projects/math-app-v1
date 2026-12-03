@@ -49,11 +49,12 @@ export interface PlacementRunnerDeps {
    */
   answered?(placementId: string, seed: number): Promise<boolean>;
   /**
-   * The local day now. An answer given on another day than the one the run was rebuilt on is not
-   * written (`answer` rejects with `DayChanged`): the screen rebuilds the run, which opens the new
-   * day's mini-session, and the same box comes back.
+   * The local day of a timestamp. An answer whose batch is written on another day than the one the
+   * run was rebuilt on is not written (`answer` rejects with `DayChanged`; checked inside the
+   * write's transaction against the batch's one timestamp): the screen rebuilds the run, which
+   * opens the new day's mini-session, and the same box comes back.
    */
-  today?(): string;
+  dayOf?(ts: number): string;
   /**
    * Called as soon as an answer that ended the mini-session or the placement is written, before the
    * screen's beat (a reload during the beat must not lose a frustration stop).
@@ -106,7 +107,7 @@ export function createPlacementRunner(
   const { engine, store, graph, child, session } = deps;
   const ctx = { graph, child };
   let run = start;
-  const startDay = deps.today?.();
+  const startDay = deps.dayOf?.(store.now());
   let idled = false;
   let busy = false;
   let shown: { task: PlannedTask; item: GeneratedItem; probe: Probe } | null = null;
@@ -152,7 +153,6 @@ export function createPlacementRunner(
       busy = true;
       try {
         const { item } = now;
-        if (startDay !== undefined && deps.today?.() !== startDay) throw new DayChanged();
         const latencyMs = Math.max(0, Math.round(meta.latencyMs));
         const skipped = r.kind === 'skip';
         const correct = !skipped && engine.checkResponse(item, r).correct;
@@ -200,7 +200,8 @@ export function createPlacementRunner(
           {
             childId: child.childId,
             // In the write's transaction: of two answers to one box, only the first is written.
-            guard: async () => {
+            guard: async (ts) => {
+              if (startDay !== undefined && deps.dayOf?.(ts) !== startDay) throw new DayChanged();
               if (await deps.answered?.(run.placementId, item.seed)) {
                 throw new ProbeAnsweredElsewhere(run.placementId, item.seed);
               }

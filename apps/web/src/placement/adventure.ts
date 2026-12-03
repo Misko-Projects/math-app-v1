@@ -48,8 +48,8 @@ export function localDay(ts: number): string {
 
 /**
  * What the replay reads: this placement's probes, each seed once (the first in fold order: two
- * paired tablets that both answered one open box count it once, and the device whose answer lost
- * is left out from there on), and one `session.started` at the
+ * paired tablets that both answered one open box count it once; after an offline fork the run may
+ * take later boxes from either tablet, each one the child's real answer), and one `session.started` at the
  * start of each local day that has a session or a probe, so the engine opens one mini-session a
  * day even when an app session ran past midnight. A day whose first event is a probe gets its start
  * just before that probe.
@@ -61,10 +61,6 @@ export function replayEvents(
 ): AnyEventEnvelope[] {
   const days = new Set<string>();
   const seeds = new Set<number>();
-  // A device that answered a box another device had already answered (offline, or two tabs) went
-  // on from a history the replay does not keep: its later boxes are left out too, so the run
-  // follows one consistent answer history.
-  const forked = new Set<string>();
   const out: AnyEventEnvelope[] = [];
   const dayStart = (e: AnyEventEnvelope): AnyEventEnvelope | null => {
     const day = localDay(e.ts);
@@ -86,12 +82,7 @@ export function replayEvents(
       const start = dayStart(e);
       if (start) out.push(start);
     } else if (isEvent(e, 'placement.probe') && e.payload.placementId === placementId) {
-      const device = e.deviceId.toLowerCase();
-      if (forked.has(device)) continue;
-      if (seeds.has(e.payload.seed)) {
-        forked.add(device);
-        continue;
-      }
+      if (seeds.has(e.payload.seed)) continue;
       seeds.add(e.payload.seed);
       const start = dayStart(e);
       if (start) out.push(start);

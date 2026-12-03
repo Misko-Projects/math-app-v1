@@ -2,7 +2,7 @@
 import type { AudioManager } from '@number-island/shared';
 import type { AudioEvent } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
-import { skipReminder, tellStory } from './tellStory';
+import { remindAfterPrompt, tellStory } from './tellStory';
 
 /** A manager that reports its lines as the real one does: a new line cuts the one being said. */
 function reportingAudio() {
@@ -103,10 +103,41 @@ describe('the invitation lines', () => {
   });
 });
 
-describe('the sprout reminder (review R1 round 1)', () => {
-  it('the first box of a set says what the sprout is for; later boxes do not', () => {
-    expect(skipReminder(0)).toEqual(['ui.placement.invite.skip']);
-    expect(skipReminder(1)).toEqual([]);
-    expect(skipReminder(11)).toEqual([]);
+describe('the sprout line after the prompt (review rounds 1 and 2)', () => {
+  it('follows the prompt said to its end, the first time and again from the bubble', async () => {
+    const a = reportingAudio();
+    const stop = remindAfterPrompt(a.audio, 'p.count.how-many', () => false);
+    void a.audio.say('p.count.how-many');
+    await settle();
+    a.finish();
+    await settle();
+    expect(a.said).toEqual(['p.count.how-many', 'ui.placement.invite.skip']);
+    a.finish();
+    // The child taps the bubble: the prompt again, then the sprout line again.
+    void a.audio.say('p.count.how-many');
+    await settle();
+    a.finish();
+    await settle();
+    expect(a.said.slice(2)).toEqual(['p.count.how-many', 'ui.placement.invite.skip']);
+    stop();
+  });
+
+  it('says nothing more after a prompt that was cut off, or once the box has gone', async () => {
+    const a = reportingAudio();
+    let gone = false;
+    const stop = remindAfterPrompt(a.audio, 'p.count.how-many', () => gone);
+    void a.audio.say('p.count.how-many');
+    await settle();
+    a.interrupt('ui.btn.home');
+    await settle();
+    expect(a.said).toEqual(['p.count.how-many', 'ui.btn.home']);
+    a.finish();
+    gone = true;
+    void a.audio.say('p.count.how-many');
+    await settle();
+    a.finish();
+    await settle();
+    expect(a.said).toEqual(['p.count.how-many', 'ui.btn.home', 'p.count.how-many']);
+    stop();
   });
 });

@@ -9,7 +9,8 @@
 //   synced in: the measured posterior is the child's level, and a later grade change by the
 //   parent no longer moves it (it still changes everything else, such as kindergarten mode).
 // - Only the first measured initial placement in fold order counts (two that completed on
-//   offline tablets would otherwise be mixed).
+//   offline tablets would otherwise be mixed), and the probes of the placement it completed leave
+//   the fold (a late probe from another tablet would reopen it).
 // - The adventure itself starts and resumes from the log without any grade-prior event: a skill
 //   the grade prior assumed is on the practiced track, and the runner never probes those.
 
@@ -60,9 +61,16 @@ export function countedLearnerEvents<E extends AnyEventEnvelope>(
   // Only the first measured initial placement (fold order) counts: two that completed apart
   // (offline tablets) would otherwise mix their posteriors and union their assumed skills.
   const first = sortEvents(events.filter((e) => sameChild(e, childId) && isMeasuredInitial(e)))[0];
+  // Its probes leave the fold too: a probe another tablet wrote after the completion would mark
+  // the finished placement as in progress again.
+  const closed = first && isEvent(first, 'placement.completed') ? first.payload.placementId : null;
   return events.filter(
     (e) =>
       !sameChild(e, childId) ||
-      !((dropPrior && isGradePrior(e)) || (isMeasuredInitial(e) && e.id !== first?.id)),
+      !(
+        (dropPrior && isGradePrior(e)) ||
+        (isMeasuredInitial(e) && e.id !== first?.id) ||
+        (closed !== null && isEvent(e, 'placement.probe') && e.payload.placementId === closed)
+      ),
   );
 }

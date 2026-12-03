@@ -53,7 +53,7 @@ import {
 } from './adventure';
 import { CargoBox, CargoPile, CargoRow, FeltMoon, FeltSailboat } from './CargoArt';
 import { inviteShownOn, markInviteShown, markRested, restedDay } from './deviceNotes';
-import { skipReminder, tellStory } from './tellStory';
+import { remindAfterPrompt, tellStory } from './tellStory';
 
 /**
  * The beat between two boxes (look check 2): the guide cheers beside the box getting its bow, the
@@ -113,7 +113,7 @@ export default function PlacementScreen({
               placementId,
               seed,
             ),
-          today: () => localDay(store.now()),
+          dayOf: localDay,
           // Noted at once, before the beat: a reload during it must not lose a frustration stop.
           onStop: (stopped) => {
             if (stopped.session.ended === 'frustration' && stopped.done === null)
@@ -311,6 +311,12 @@ function ProbeView({
     };
   }, [runner]);
 
+  // What the sprout key is for follows the prompt each time it is heard to its end.
+  useEffect(() => {
+    if (!probe) return;
+    return remindAfterPrompt(audio, probe.item.prompt.narration, () => left.current);
+  }, [probe, audio]);
+
   // The prompt is spoken first; the answer time starts when it is over (04 §2.3).
   useEffect(() => {
     if (!probe) return;
@@ -325,17 +331,12 @@ function ProbeView({
     void (async () => {
       const told = await tellItem(audio, probe.item, gone).catch(() => true);
       if (!told) return;
-      // The first box of a mini-session also says what the sprout key is for, so a child who
-      // tapped on before the invitation finished still hears it (and can hear it again by
-      // tapping the bubble's speaker on the invitation tomorrow).
-      const reminder = skipReminder(run.session.items);
-      if (reminder.length > 0) await tellStory(audio, reminder, gone);
       if (!gone()) open();
     })();
     return () => {
       alive = false;
     };
-  }, [probe, audio, time, run.session.items]);
+  }, [probe, audio, time]);
 
   const answer = useCallback(
     (r: ResponseValue) => {

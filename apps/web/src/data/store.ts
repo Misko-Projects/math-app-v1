@@ -173,8 +173,11 @@ export interface DataStore {
     }[AppendableEventType][],
     opts: {
       childId: ChildId;
-      /** Runs first inside the transaction; throwing writes nothing (its reads see committed writes). */
-      guard?: () => Promise<void>;
+      /**
+       * Runs first inside the transaction, with the one timestamp every event of the batch gets;
+       * throwing writes nothing (its reads see committed writes).
+       */
+      guard?: (ts: number) => Promise<void>;
     },
   ): Promise<AnyEventEnvelope[]>;
   ingest(events: readonly unknown[], opts: { source: 'server' | 'backup' }): Promise<IngestResult>;
@@ -562,6 +565,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     type: T,
     payload: EventPayloads[T],
     childId: ChildId | null,
+    /** One timestamp for every event of a batch; otherwise now. */
+    at?: number,
   ): Promise<KnownEventEnvelope> {
     const dev = (await db.device.get('device')) ?? record;
     const parsed = eventEnvelopeSchema.safeParse({
@@ -569,7 +574,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       familyId: dev.familyId,
       childId,
       deviceId: dev.deviceId,
-      ts: now(),
+      ts: at ?? now(),
       type,
       v: 1,
       payload,
@@ -695,10 +700,11 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       }
       const { record } = await ensureDevice();
       const written = await db.transaction('rw', all, async () => {
-        await guard?.();
+        const ts = now();
+        await guard?.(ts);
         const out: AnyEventEnvelope[] = [];
         // Awaited one by one in the async scope: Dexie keeps the transaction open for its zone.
-        for (const e of events) out.push(await writeEvent(record, e.type, e.payload, childId));
+        for (const e of events) out.push(await writeEvent(record, e.type, e.payload, childId, ts));
         return out;
       });
       for (const e of written) notifyAppend(e);

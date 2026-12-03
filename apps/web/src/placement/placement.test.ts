@@ -389,7 +389,7 @@ describe('review R1 round 1: midnight, two first starts, racing answers', () => 
             id,
             seed,
           ),
-        today: () => localDay(store.now()),
+        dayOf: localDay,
       },
       run,
     );
@@ -476,7 +476,7 @@ describe('review R1 round 1: midnight, two first starts, racing answers', () => 
     expect(ofType(await store.events(), 'attempt')).toHaveLength(1);
   });
 
-  it('offline tablets that answered one box differently: the replay follows one history', async () => {
+  it('after an offline fork both tablets go on: each box counts once, and new answers are kept', async () => {
     const env = testEnv();
     const p = kid('K');
     const a = await open(p, env, 'a');
@@ -484,24 +484,72 @@ describe('review R1 round 1: midnight, two first starts, racing answers', () => 
     const shared = (await today(a, p)).run as PlacementRun;
     const b = await open(p, env, 'b');
     await b.ingest(await a.events(), { source: 'server' });
-    // A answers right and goes on; B, offline, skips the same box and goes on.
-    const ra = runnerFor(a, p, shared, true);
-    await ra.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
+    // A answers box 1 and stops; B, offline, answers boxes 1 and 2.
+    await guarded(a, p, shared).answer({ kind: 'skip' }, { latencyMs: 3000 });
     env.clock.advance(1000);
-    const rb = runnerFor(b, p, (await today(b, p)).run as PlacementRun, false);
+    const rb = guarded(b, p, (await today(b, p)).run as PlacementRun);
     await rb.answer({ kind: 'skip' }, { latencyMs: 3000 });
     await rb.answer({ kind: 'skip' }, { latencyMs: 3000 });
-    env.clock.advance(1000);
-    await ra.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
     await a.ingest(await b.events(), { source: 'server' });
-    const events = await a.events();
-    const deviceA = (await a.device()).deviceId.toLowerCase();
-    const kept = replayEvents(events, p.id, shared.placementId).filter(
-      (e) => e.type === 'placement.probe',
+    await b.ingest(await a.events(), { source: 'server' });
+    // Rebuilt on B: boxes 1 and 2 are sorted (A's box 1, B's box 2), and B answers box 3.
+    const onB = (await today(b, p)).run as PlacementRun;
+    expect(onB.items).toBe(2);
+    await guarded(b, p, onB).answer({ kind: 'skip' }, { latencyMs: 3000 });
+    await a.ingest(await b.events(), { source: 'server' });
+    expect((await today(a, p)).run?.items).toBe(3);
+    expect((await today(b, p)).run?.items).toBe(3);
+  });
+
+  it("a completed placement stays closed when another tablet's later probes arrive", async () => {
+    const env = testEnv();
+    const p = kid('2', true);
+    const store = await open(p, env);
+    await startSession(store, p);
+    for (let d = 0; d < 3; d += 1) {
+      const run = await playDay(store, p, true);
+      if (run.done !== null) break;
+      env.clock.advance(DAY);
+      await startSession(store, p);
+    }
+    const events = await store.events();
+    const done = events.find(isMeasuredInitial) as AnyEventEnvelope;
+    const probe = events.filter((e) => e.type === 'placement.probe').at(-1) as AnyEventEnvelope;
+    const before = await store.skillStates(p.id);
+    expect(before?.placement.inProgress).toBeNull();
+    await store.ingest(
+      [
+        { ...probe, id: '019b0000-ffff-7000-8000-0000000000d1', ts: store.now() + 1 },
+        {
+          ...done,
+          id: '019b0000-ffff-7000-8000-0000000000d2',
+          ts: store.now() + 2,
+          payload: { ...(done.payload as object), assumed: [], posterior: {} },
+        },
+      ],
+      { source: 'server' },
     );
-    expect(kept).toHaveLength(2);
-    expect(kept.every((e) => e.deviceId.toLowerCase() === deviceA)).toBe(true);
-    expect((await today(a, p)).run?.items).toBe(2);
+    const after = await store.skillStates(p.id);
+    expect(after?.placement.inProgress).toBeNull();
+    expect(after?.skills).toEqual(before?.skills);
+    store.close();
+    const again = await env.open('test');
+    expect((await again.skillStates(p.id))?.placement.inProgress).toBeNull();
+  });
+
+  it('every event of an answer carries one timestamp, the one the day is checked on', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    await guarded(store, p, (await today(store, p)).run as PlacementRun).answer(
+      { kind: 'skip' },
+      { latencyMs: 3000 },
+    );
+    const written = (await store.events()).filter(
+      (e) => e.type === 'attempt' || e.type === 'placement.probe',
+    );
+    expect(new Set(written.map((e) => e.ts)).size).toBe(1);
   });
 });
 
