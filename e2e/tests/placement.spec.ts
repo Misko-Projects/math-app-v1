@@ -54,7 +54,8 @@ test("a kindergartner's first mini-session, by taps, to its happy end", async ({
   await begin(page, child);
   expect(await placementScreen(page)).toBe('invite');
   // The "not yet" key's picture is shown before the first box, and the line can be heard again.
-  await expect(page.getByTestId('placement-sprout-picture')).toBeVisible();
+  // The "not yet" key is shown (and says what it is for) before the first box.
+  await expect(page.locator('[data-placement-sprout]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hear it again' })).toBeVisible();
   await startSorting(page);
 
@@ -238,27 +239,39 @@ test('a child who has played before is invited once a day until the first box', 
   expect(await placementScreen(page)).toBe('probe');
 });
 
-/** Every part of a story screen inside its card, nothing scrolled, at the tablet viewports. */
+/**
+ * A story screen at a tablet viewport: everything inside its card, nothing scrolled; the ground
+ * (sea over sand) along the card's bottom; no control or caption on sea or sand; the boat wholly
+ * on the water.
+ */
 async function storyFits(page: Page, testId: string) {
   const fit = await page.evaluate((id) => {
     const frame = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
     const card = frame?.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-    if (!frame || !card) return 'no card';
+    const ground = card?.querySelector<HTMLElement>('[data-testid="placement-ground"]');
+    const controls = card?.querySelector<HTMLElement>('[data-testid="placement-controls"]');
+    const boat = card?.querySelector<HTMLElement>('[data-testid="placement-boat"]');
+    if (!frame || !card || !ground || !controls || !boat) return 'a part is missing';
     const c = card.getBoundingClientRect();
     if (card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1)
       return `the card scrolls (${card.scrollWidth}x${card.scrollHeight} in ${card.clientWidth}x${card.clientHeight})`;
-    for (const el of Array.from(
-      card.querySelectorAll<HTMLElement>('button, [data-testid="placement-beach"]'),
-    )) {
+    const g = ground.getBoundingClientRect();
+    if (g.bottom > c.bottom || g.left < c.left || g.right > c.right)
+      return 'the ground leaves the card';
+    if (g.width < c.width - 40)
+      return `the ground is ${Math.round(g.width)} of ${Math.round(c.width)} px wide`;
+    for (const el of Array.from(controls.querySelectorAll<HTMLElement>('*'))) {
       const r = el.getBoundingClientRect();
-      if (
-        r.top < c.top - 1 ||
-        r.bottom > c.bottom + 1 ||
-        r.left < c.left - 1 ||
-        r.right > c.right + 1
-      )
-        return `${el.getAttribute('aria-label') ?? el.dataset.testid} outside the card`;
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.bottom > g.top + 1)
+        return `${el.getAttribute('aria-label') ?? el.tagName} is on the ground (${Math.round(r.bottom)} > ${Math.round(g.top)})`;
+      if (r.top < c.top - 1 || r.left < c.left - 1 || r.right > c.right + 1)
+        return `${el.getAttribute('aria-label') ?? el.tagName} outside the card`;
     }
+    const b = boat.getBoundingClientRect();
+    const seaBottom = g.top + g.height * 0.38;
+    if (b.bottom > seaBottom + 2 || b.bottom < g.top || b.right > g.right || b.left < g.left)
+      return `the boat is not on the water (${Math.round(b.left)}-${Math.round(b.right)}, ${Math.round(b.bottom)} vs sea ${Math.round(g.top)}-${Math.round(seaBottom)})`;
     return 'ok';
   }, testId);
   expect(fit).toBe('ok');

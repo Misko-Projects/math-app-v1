@@ -16,7 +16,6 @@
 import type { ChildProfile, NarrationKey, ResponseValue } from '@number-island/shared';
 import {
   BigButton,
-  FeltRowboat,
   Guide,
   HomeButton,
   IconButton,
@@ -52,7 +51,7 @@ import {
   type PlacementRun,
   probeAnswered,
 } from './adventure';
-import { CargoBox, CargoPile, CargoRow, FeltMoon } from './CargoArt';
+import { CargoBox, CargoPile, CargoRow, FeltMoon, FeltSailboat } from './CargoArt';
 import { inviteShownOn, markInviteShown, markRested, restedDay } from './deviceNotes';
 import { skipReminder, tellStory } from './tellStory';
 
@@ -445,32 +444,66 @@ function SortBeat({ sorted, total }: { sorted: number; total: number }) {
   );
 }
 
+/** The ground's share of the card's height: a band of sea over the sand, along the bottom. */
+const GROUND = 0.4;
+/** The sea's share of the ground (the sand is the rest). */
+const SEA = 0.38;
+
 /**
- * A little beach inside the card for the story screens: a line of sea with the boat that left
- * the boxes, and sand the guide and the boxes stand on. Only behind them, never behind the bubble,
- * the speaker or the big button.
+ * The beach as the ground of the whole card (look check 3): sand edge to edge inside the card's
+ * stitch along the bottom, a band of sea above it with a soft wavy felt edge, and the boat that
+ * left the boxes on the water. Decorative; the controls stand above it, never on it.
  */
-function Beach({ children, height }: { children: ReactNode; height: number }) {
+function Ground() {
   return (
     <div
       aria-hidden="true"
-      className="relative flex items-end gap-2 self-stretch pb-4 pl-6"
-      // The boat has its own place at the water's end, beside the boxes, never behind them.
-      style={{ paddingRight: Math.round(height * 0.36) }}
-      data-testid="placement-beach"
+      data-testid="placement-ground"
+      className="pointer-events-none absolute overflow-hidden"
+      style={{
+        left: 'calc(var(--stitch-inset) + 4px)',
+        right: 'calc(var(--stitch-inset) + 4px)',
+        bottom: 'calc(var(--stitch-inset) + 4px)',
+        height: `${GROUND * 100}%`,
+        borderBottomLeftRadius: 'calc(var(--radius-card) - var(--stitch-inset) - 7px)',
+        borderBottomRightRadius: 'calc(var(--radius-card) - var(--stitch-inset) - 7px)',
+      }}
     >
-      <span
-        className="absolute inset-x-0 rounded-t-[28px] bg-sea"
-        style={{ bottom: Math.round(height * 0.22), height: Math.round(height * 0.2) }}
-      />
-      <span className="absolute" style={{ right: 4, bottom: Math.round(height * 0.33) }}>
-        <FeltRowboat width={Math.round(height * 0.34)} />
-      </span>
-      <span
-        className="absolute inset-x-0 bottom-0 rounded-[24px] bg-sand"
-        style={{ height: Math.round(height * 0.3) }}
-      />
-      <span className="relative flex items-end gap-2">{children}</span>
+      <svg
+        viewBox="0 0 1000 100"
+        preserveAspectRatio="none"
+        width="100%"
+        height="100%"
+        focusable="false"
+        aria-hidden="true"
+        style={{ display: 'block' }}
+      >
+        <path
+          d="M0 6 Q 62 0 125 6 T 250 6 T 375 6 T 500 6 T 625 6 T 750 6 T 875 6 T 1000 6 V100 H0 Z"
+          fill="var(--color-sea)"
+        />
+        <path
+          d="M0 14 Q 62 9 125 14 T 250 14 T 375 14 T 500 14 T 625 14 T 750 14 T 875 14 T 1000 14"
+          fill="none"
+          stroke="var(--color-paper)"
+          strokeWidth="1.2"
+          strokeDasharray="6 5"
+          opacity="0.6"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d={`M0 ${SEA * 100} Q 50 ${SEA * 100 - 4} 100 ${SEA * 100} T 200 ${SEA * 100} T 300 ${SEA * 100} T 400 ${SEA * 100} T 500 ${SEA * 100} T 600 ${SEA * 100} T 700 ${SEA * 100} T 800 ${SEA * 100} T 900 ${SEA * 100} T 1000 ${SEA * 100} V100 H0 Z`}
+          fill="var(--color-sand)"
+        />
+        <path
+          d={`M0 ${SEA * 100 + 5} Q 50 ${SEA * 100 + 1} 100 ${SEA * 100 + 5} T 200 ${SEA * 100 + 5} T 300 ${SEA * 100 + 5} T 400 ${SEA * 100 + 5} T 500 ${SEA * 100 + 5} T 600 ${SEA * 100 + 5} T 700 ${SEA * 100 + 5} T 800 ${SEA * 100 + 5} T 900 ${SEA * 100 + 5} T 1000 ${SEA * 100 + 5}`}
+          fill="none"
+          stroke="var(--color-sand-deep)"
+          strokeWidth="1.5"
+          strokeDasharray="6 5"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
     </div>
   );
 }
@@ -488,10 +521,10 @@ function StoryScreen({
 }: {
   testId: string;
   line: NarrationKey;
-  /** A second line said after the first (the invitation: how to say "not yet", with its picture). */
+  /** A second line said after the first (the invitation: what the sprout key is for). */
   follow?: NarrationKey;
   boxes: 'waiting' | 'sorted';
-  /** "More boxes tomorrow": the moon over the boxes, no sun. */
+  /** "More boxes tomorrow": the moon in the sky, no sun. */
   night?: boolean;
   button: { label: NarrationKey; onPress: () => void };
   onHome: () => void;
@@ -513,52 +546,82 @@ function StoryScreen({
     void tellStory(audio, follow ? [line, follow] : [line], () => gone.current);
   }, [audio, line, follow]);
   useEffect(() => tell(), [tell]);
+  // The guide's width at this height (felt guides are about 0.8 as wide as tall): the controls
+  // start to its right.
+  const guideRoom = Math.round(height * 0.82);
   return (
     <PlayFrame
       testId={testId}
       shore={night ? 'quiet' : 'full'}
-      top={<HomeButton onPress={onHome} />}
+      top={
+        <>
+          <HomeButton onPress={onHome} />
+          {night && (
+            <span aria-hidden="true" className="mr-8 ml-auto" data-testid="placement-moon">
+              <FeltMoon size={72} />
+            </span>
+          )}
+        </>
+      }
     >
-      <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-8">
-        <Beach height={height}>
-          <Guide guide={guide} mood={mood} height={height} bob />
-          <span className="relative">
-            {night && (
-              <span
-                className="absolute left-1/2 -translate-x-1/2"
-                style={{ top: -Math.round(height * 0.3) }}
-              >
-                <FeltMoon size={Math.round(height * 0.26)} />
-              </span>
-            )}
-            <CargoPile state={boxes} size={Math.round(height * 0.62)} />
-          </span>
-        </Beach>
-        <div className="flex flex-col items-center gap-8">
-          <div className="flex items-center gap-4">
-            <SpeechBubble say={line} tail="left" tone="sun" showText />
-            <ReplayButton onPress={tell} />
-          </div>
-          <div className="flex items-center gap-6">
-            {follow && (
-              // The "not yet" key's picture, so a child has seen it before the first box (a
-              // picture, not a control), beside the button so the column stays short at 960 × 600.
-              <span
-                aria-hidden="true"
-                data-testid="placement-sprout-picture"
-                className="ni-sprout-picture flex size-20 shrink-0 items-center justify-center rounded-full border-[3px] border-wood-deep bg-wood p-4"
-              >
-                <icons.SproutIcon tone="navy" />
-              </span>
-            )}
-            <BigButton
-              label={button.label}
-              icon={<icons.ArrowIcon tone="light" />}
-              tone="leaf"
-              showLabel
-              onPress={button.onPress}
+      <Ground />
+      {/* The scene stands on the sand: the guide, the boxes, and the boat on the water. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute flex items-end"
+        style={{
+          left: 'calc(var(--stitch-inset) + 20px)',
+          right: 'calc(var(--stitch-inset) + 20px)',
+          bottom: `calc(${GROUND * (1 - SEA) * 50}% + var(--stitch-inset))`,
+        }}
+      >
+        <Guide guide={guide} mood={mood} height={height} bob />
+        <span className="ml-4">
+          <CargoPile state={boxes} size={Math.round(height * 0.56)} />
+        </span>
+      </div>
+      {/* The boat on the water, past the boxes: its hull on the sea, never on the sand. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute"
+        data-testid="placement-boat"
+        style={{
+          left: `calc(var(--stitch-inset) + ${20 + guideRoom + Math.round(height * 0.56) + 56}px)`,
+          bottom: `calc(${GROUND * (1 - SEA) * 100}% + var(--stitch-inset) + 6px)`,
+        }}
+      >
+        <FeltSailboat height={Math.round(height * 0.42)} />
+      </span>
+      {/* The controls stand above the ground, to the guide's right: nothing on sea or sand. */}
+      <div
+        className="relative z-10 flex flex-col items-end gap-2"
+        data-testid="placement-controls"
+        style={{ paddingLeft: guideRoom }}
+      >
+        <div className="flex items-center gap-4">
+          <SpeechBubble say={line} tail="left" tone="sun" showText />
+          <ReplayButton onPress={tell} />
+        </div>
+        <div className="flex items-center gap-6">
+          {follow && (
+            // The "not yet" key itself: tapping it only says what it is for (on the probe screen
+            // the same key answers "I haven't learned this").
+            <IconButton
+              label={follow}
+              icon={<icons.SproutIcon tone="navy" />}
+              tone="wood"
+              speak="always"
+              caption={false}
+              data={{ 'data-placement-sprout': 'true' }}
             />
-          </div>
+          )}
+          <BigButton
+            label={button.label}
+            icon={<icons.ArrowIcon tone="light" />}
+            tone="leaf"
+            showLabel
+            onPress={button.onPress}
+          />
         </div>
       </div>
     </PlayFrame>

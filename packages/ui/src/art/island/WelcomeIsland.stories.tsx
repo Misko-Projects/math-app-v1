@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { FeltRowboat, WelcomeIsland } from './WelcomeIsland';
+import { WelcomeIsland } from './WelcomeIsland';
 
 /**
  * The felt island behind Welcome, "Who is playing?" and the guide chooser (slice 7), full screen as
@@ -31,21 +31,6 @@ export const Scene: Story = {
     const hut = svg.querySelector('[data-building="driftwood-hut"]') as SVGGElement;
     await expect(hut.querySelector('rect[fill^="url(#welcome-grain-"]')).toBeTruthy();
     // No ink outline and no gradient: felt pieces only.
-    await expect(svg.querySelectorAll('linearGradient, radialGradient').length).toBe(0);
-  },
-};
-
-/** The rowboat on its own (the placement adventure's beach, #26): felt only, decorative. */
-export const Rowboat: Story = {
-  render: () => (
-    <div style={{ padding: 40, background: 'var(--color-sea)' }}>
-      <FeltRowboat width={160} />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const svg = canvasElement.querySelector('svg') as SVGSVGElement;
-    await expect(svg.getAttribute('aria-hidden')).toBe('true');
-    await expect(svg.getBoundingClientRect().width).toBe(160);
     await expect(svg.querySelectorAll('linearGradient, radialGradient').length).toBe(0);
   },
 };

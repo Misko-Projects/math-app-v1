@@ -170,42 +170,16 @@ function Pier() {
   );
 }
 
-/** The rowboat's own drawing, centred on 0,0 (it bobs; reduced motion stops it). */
-function RowboatShape() {
-  return (
-    <g className="motion-loop animate-bob">
-      <path d="M-70 -24H70Q60 18 0 18Q-60 18 -70 -24Z" fill={paint('coral')} />
-      <path d="M-66 -12H66Q63 -4 59 2H-59Q-63 -4 -66 -12Z" fill={paint('paper')} />
-      <Stitch d="M-62 -19H62" color="var(--felt-thread)" />
-      <Stitch d="M-50 9Q0 14 50 9" color="var(--felt-thread)" />
-    </g>
-  );
-}
-
-/**
- * The welcome island's felt rowboat on its own (the placement adventure's beach: the boat that
- * left the boxes). Decorative.
- */
-export function FeltRowboat({ width, className }: { width: number; className?: string }) {
-  return (
-    <svg
-      viewBox="-74 -28 148 50"
-      width={width}
-      height={(width * 50) / 148}
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
-      <RowboatShape />
-    </svg>
-  );
-}
-
 /** A striped felt rowboat moored by the pier; it bobs. */
 function Rowboat() {
   return (
     <g data-part="rowboat" transform="translate(1392 966)">
-      <RowboatShape />
+      <g className="motion-loop animate-bob">
+        <path d="M-70 -24H70Q60 18 0 18Q-60 18 -70 -24Z" fill={paint('coral')} />
+        <path d="M-66 -12H66Q63 -4 59 2H-59Q-63 -4 -66 -12Z" fill={paint('paper')} />
+        <Stitch d="M-62 -19H62" color="var(--felt-thread)" />
+        <Stitch d="M-50 9Q0 14 50 9" color="var(--felt-thread)" />
+      </g>
     </g>
   );
 }

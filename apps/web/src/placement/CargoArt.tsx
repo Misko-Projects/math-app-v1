@@ -145,3 +145,34 @@ export function FeltMoon({ size }: { size: number }) {
     </svg>
   );
 }
+
+/**
+ * The boat that left the boxes: a felt sailboat (hull, mast, sail, a little flag), plain felt
+ * shapes, standing on the water line at its foot.
+ */
+export function FeltSailboat({ height }: { height: number }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      width={height}
+      height={height}
+      aria-hidden="true"
+      focusable="false"
+      data-art="sailboat"
+    >
+      <path d="M33 6v42" stroke="var(--color-wood-deep)" strokeWidth="3" strokeLinecap="round" />
+      <path d="M35 9c10 8 16 20 17 34H35Z" fill="var(--color-paper)" />
+      <path
+        d="M37 13c8 7 12 17 13 28H37Z"
+        fill="none"
+        stroke="var(--color-sand-deep)"
+        strokeWidth="1.2"
+        strokeDasharray="3 2.5"
+      />
+      <path d="M31 14c-6 7-10 17-11 28h11Z" fill="var(--color-sunshine-light)" />
+      <path d="M33 5l9 3-9 3Z" fill="var(--color-sunshine)" />
+      <path d="M6 48h52l-6 11a4 4 0 0 1-3.5 2H15.5a4 4 0 0 1-3.5-2Z" fill="var(--color-coral)" />
+      <path d="M10 52h44" stroke="var(--color-paper)" strokeWidth="1.5" strokeDasharray="3 2.5" />
+    </svg>
+  );
+}
