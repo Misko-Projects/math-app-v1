@@ -12,6 +12,7 @@ import {
   hiddenPieces,
   type NarrationKey,
   randomLook,
+  resolveAvatar,
   sameLook,
 } from '@number-island/shared';
 import {
@@ -19,6 +20,7 @@ import {
   memo,
   type ReactNode,
   useCallback,
+  useDeferredValue,
   useEffect,
   useId,
   useMemo,
@@ -27,18 +29,17 @@ import {
 } from 'react';
 import { DollArt } from '../../art/avatar/AvatarDoll';
 import { PuffDef } from '../../art/avatar/kit';
-import { HAIR } from '../../art/avatar/palette';
+import { CLOTH, HAIR, SKIN } from '../../art/avatar/palette';
 import { Pebbling } from '../../art/characters/Pebbling';
 import type { PebblingSpec } from '../../art/characters/pebbling';
-import { resolveAvatar } from '@number-island/shared';
-import grainUrl from '../../tokens/felt-grain.webp';
-import { useNarrationText, useSpeech } from '../../preferences/UiProvider';
+import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { BigButton } from '../../primitives/BigButton';
 import { IconButton } from '../../primitives/IconButton';
 import { CheckIcon } from '../../primitives/icons';
-import { HomeButton } from '../../primitives/presets';
-import { cropImage, prewarm } from './cropImage';
-import { type Crop, cropOf, tileLook } from './crops';
+import { HomeButton, ReplayButton } from '../../primitives/presets';
+import grainUrl from '../../tokens/felt-grain.webp';
+import { pictureUrl, prewarm } from './cropImage';
+import { type PictureKind, pictureOf, tileLook } from './crops';
 import { DiceIcon, UndoIcon } from './icons';
 import '../../widgets/kit/kit.css';
 import './creator.css';
@@ -66,7 +67,7 @@ export interface CharacterCreatorProps {
   /** What earns each locked option. */
   earn: Readonly<Record<string, EarnInfo>>;
   buddies: readonly BuddyChoice[];
-  /** Done: the look to save (the caller saves only when it differs from the stored one). */
+  /** Done (after the doll's cheer): the look to save; the caller saves only a changed look. */
   onDone: (look: AvatarSpec) => void;
   /** Home: leave with nothing changed. Absent on the first visit. */
   onHome?: () => void;
@@ -88,11 +89,16 @@ export function optionKey(section: CreatorSection, id: string | null): Narration
 }
 
 const MARKS = ['freckles', 'beautyMark'] as const;
+/** How long the doll's cheer plays before Done hands the look over. */
+const CHEER_MS = 1200;
+type Anim = 'wave' | 'think' | 'cheer' | null;
 
 /**
  * The Character Creator (05 §9, 06 §2; issue #19): a dressing-up box for a child who cannot read
- * yet. Seven picture tabs, tiles that show each option on the child's own doll, a live doll with
- * its buddy, a dice and undo, one big Done. Every tab and tile says its name when touched.
+ * yet. Seven picture tabs, tiles that each show only the piece they change (on the child's own
+ * skin and head), a live doll with its buddy on a felt rug, a dice, undo and one big Done. Every
+ * tab, tile and button says its name when touched. A tap changes the doll at once; the tiles that
+ * must be drawn again follow (a deferred render), so a tap never waits for them.
  * Plain CSS classes (creator.css), not Tailwind: the app's Tailwind does not scan this package.
  */
 export function CharacterCreator({
@@ -108,8 +114,11 @@ export function CharacterCreator({
 }: CharacterCreatorProps) {
   const { say } = useSpeech();
   const text = useNarrationText();
+  const { reducedMotion } = useUiPreferences();
   const [history, setHistory] = useState<readonly AvatarSpec[]>([initial]);
   const look = history[history.length - 1] as AvatarSpec;
+  // The tiles follow the doll: a tap commits the doll first, the tiles catch up.
+  const tileLookNow = useDeferredValue(look);
   const [tabId, setTabId] = useState<CreatorTab['id']>(start?.tab ?? 'hair');
   const tab = CREATOR_TABS.find((t) => t.id === tabId) as CreatorTab;
   const [pages, setPages] = useState<Record<string, string>>(
@@ -117,8 +126,13 @@ export function CharacterCreator({
   );
   const page = tab.pages.find((p) => p.id === pages[tab.id]) ?? (tab.pages[0] as CreatorPage);
   const [wiggle, setWiggle] = useState<string | null>(null);
+  const [anim, setAnim] = useState<Anim>(reducedMotion ? null : 'wave');
+  const finishing = useRef(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const ids = { grain: `cg${uid}`, puff: `cp${uid}` };
+
+  // The invitation is spoken as the screen opens (06 §5: no required reading).
+  useEffect(() => say('ui.avatar.invite'), [say]);
 
   const change = useCallback((next: AvatarSpec) => {
     setHistory((h) => (sameLook(h[h.length - 1] as AvatarSpec, next) ? h : [...h, next]));
@@ -133,6 +147,9 @@ export function CharacterCreator({
     hadHidden.current = now;
   }, [hidden.length, say]);
 
+  // While the child looks, draw the other pages' tiles ahead, so a tab opens at once.
+  useEffect(() => prewarm(tileJobs(tileLookNow)), [tileLookNow]);
+
   const pick = (section: CreatorSection, id: string | null) => {
     if (id !== null && locked.has(id)) {
       const info = earn[id];
@@ -141,8 +158,7 @@ export function CharacterCreator({
       return;
     }
     say(optionKey(section, id));
-    if (section === 'buddy') change({ ...look, buddy: id as AvatarSpec['buddy'] });
-    else change({ ...look, [section]: id } as AvatarSpec);
+    change({ ...look, [section]: id } as AvatarSpec);
   };
 
   const toggleMark = (mark: (typeof MARKS)[number]) => {
@@ -150,8 +166,18 @@ export function CharacterCreator({
     change({ ...look, [mark]: !look[mark] });
   };
 
-  const roll = () => change(randomLook(look, random, locked));
+  const roll = () => {
+    change(randomLook(look, random, locked));
+    if (!reducedMotion) setAnim('think');
+  };
   const undo = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
+  const done = () => {
+    if (finishing.current) return;
+    finishing.current = true;
+    say('ui.avatar.cheer');
+    setAnim(reducedMotion ? null : 'cheer');
+    window.setTimeout(() => onDone(look), reducedMotion ? 150 : CHEER_MS);
+  };
 
   const selectTab = (id: CreatorTab['id']) => {
     setTabId(id);
@@ -177,17 +203,19 @@ export function CharacterCreator({
     document.getElementById(`${uid}-tab-${next.id}`)?.focus();
   };
 
-  // While the child looks, draw the other pages' tiles ahead, so a tab opens at once.
-  useEffect(() => prewarm(tileJobs(look)), [look]);
-
   const buddy = buddies.find((b) => b.id === look.buddy) ?? buddies[0];
-  const description = describeLook(look);
 
   return (
     <div className="ni-creator" data-testid="creator">
       {backdrop}
       <div className="ni-creator__veil" />
-      <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        focusable="false"
+        style={{ position: 'absolute' }}
+      >
         <defs>
           <pattern id={ids.grain} width={120} height={120} patternUnits="userSpaceOnUse">
             <image href={grainUrl} width={120} height={120} />
@@ -221,7 +249,7 @@ export function CharacterCreator({
                   className="ni-pick ni-creator__tab"
                   onClick={() => selectTab(t.id)}
                 >
-                  <TabPicture tab={t.id} look={look} buddy={buddy} ids={ids} />
+                  <TabPicture tab={t.id} look={tileLookNow} buddy={buddy} />
                 </button>
               );
             })}
@@ -231,13 +259,24 @@ export function CharacterCreator({
               label="ui.avatar.done"
               icon={<CheckIcon tone="light" />}
               tone="leaf"
-              onPress={() => onDone(look)}
+              onPress={done}
               showLabel
             />
           </div>
         </header>
         <section className="ni-creator__stage">
-          <div className="ni-creator__doll" role="img" aria-label={description} data-testid="creator-doll">
+          <div
+            className="ni-creator__doll"
+            role="img"
+            aria-label={describeLook(look)}
+            data-testid="creator-doll"
+            data-look={JSON.stringify(look)}
+            data-anim={anim ?? undefined}
+            onAnimationEnd={(e) => {
+              if (anim !== 'cheer' && e.animationName.startsWith('ni-creator-arm')) setAnim(null);
+            }}
+          >
+            <span className="ni-creator__rug" aria-hidden="true" />
             <svg viewBox="-4 -26 208 280" className="ni-creator__doll-art" aria-hidden="true">
               <DollArt
                 look={resolveAvatar(look)}
@@ -252,9 +291,7 @@ export function CharacterCreator({
                 <Pebbling {...buddy.pebbling} size={92} />
               </span>
             ) : null}
-            {hidden.length > 0 ? (
-              <HiddenBubble look={look} ids={ids} label={text('ui.avatar.hidden.bow')} />
-            ) : null}
+            {hidden.length > 0 ? <HiddenNote look={look} label={text('ui.avatar.hidden.bow')} /> : null}
           </div>
           <div className="ni-creator__tools">
             <IconButton
@@ -270,6 +307,7 @@ export function CharacterCreator({
               onPress={undo}
               data={{ 'data-testid': 'creator-undo' }}
             />
+            <ReplayButton onPress={() => say('ui.avatar.invite')} />
           </div>
         </section>
         <section
@@ -297,62 +335,67 @@ export function CharacterCreator({
                       say(`ui.avatar.page.${p.id}`);
                     }}
                   >
-                    <PagePicture page={p.id} look={look} ids={ids} />
+                    <PagePicture page={p.id} look={tileLookNow} />
                   </button>
                 );
               })}
             </div>
           ) : null}
-          {page.sections.map((section) =>
-            section === 'marks' ? (
-              <div
-                key="marks"
-                role="group"
-                aria-label={text('ui.avatar.section.marks')}
-                className="ni-creator__grid"
-              >
-                {MARKS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={look[m]}
-                    aria-label={text(`ui.avatar.mark.${m}`)}
-                    data-selected={look[m]}
-                    data-option={m}
-                    className="ni-pick ni-creator__tile"
-                    onClick={() => toggleMark(m)}
-                  >
-                    <DollCrop look={{ ...look, [m]: true }} crop="eyes" ids={ids} />
-                  </button>
-                ))}
-              </div>
-            ) : section === 'buddy' ? (
-              <BuddyRow
-                key="buddy"
-                buddies={buddies}
-                chosen={look.buddy}
-                label={text('ui.avatar.section.buddy')}
-                onPick={(id, line) => {
-                  say(line);
-                  change({ ...look, buddy: id as AvatarSpec['buddy'] });
-                }}
-              />
-            ) : (
-              <OptionGroup
-                key={section}
-                section={section}
-                look={look}
-                locked={locked}
-                earn={earn}
-                hidden={hidden}
-                wiggle={wiggle}
-                ids={ids}
-                onPick={pick}
-                onWiggleEnd={() => setWiggle(null)}
-              />
-            ),
-          )}
+          <div className="ni-creator__board">
+            {page.sections.map((section) =>
+              section === 'marks' ? (
+                <div
+                  key="marks"
+                  role="group"
+                  aria-label={text('ui.avatar.section.marks')}
+                  className="ni-creator__group"
+                  data-section="marks"
+                >
+                  <div className="ni-creator__grid">
+                    <GroupHead section="marks" look={tileLookNow} />
+                    {MARKS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={look[m]}
+                        aria-label={text(`ui.avatar.mark.${m}`)}
+                        data-selected={look[m]}
+                        data-option={m}
+                        className="ni-pick ni-creator__tile"
+                        onClick={() => toggleMark(m)}
+                      >
+                        <Picture look={{ ...tileLookNow, [m]: true }} kind="marks" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : section === 'buddy' ? (
+                <BuddyRow
+                  key="buddy"
+                  buddies={buddies}
+                  chosen={look.buddy}
+                  label={text('ui.avatar.section.buddy')}
+                  onPick={(id, line) => {
+                    say(line);
+                    change({ ...look, buddy: id as AvatarSpec['buddy'] });
+                  }}
+                />
+              ) : (
+                <OptionGroup
+                  key={section}
+                  section={section}
+                  current={look[section] as string | null}
+                  look={tileLookNow}
+                  locked={locked}
+                  earn={earn}
+                  wiggle={wiggle}
+                  onPick={pick}
+                  onWiggleEnd={() => setWiggle(null)}
+                />
+              ),
+            )}
+          </div>
         </section>
       </main>
     </div>
@@ -360,75 +403,63 @@ export function CharacterCreator({
 }
 
 /** Every option tile of every page for this look (what `prewarm` draws ahead). */
-function tileJobs(look: AvatarSpec): (readonly [AvatarSpec, Crop])[] {
-  const jobs: (readonly [AvatarSpec, Crop])[] = [];
+function tileJobs(look: AvatarSpec): (readonly [AvatarSpec, PictureKind])[] {
+  const jobs: (readonly [AvatarSpec, PictureKind])[] = [];
   for (const t of CREATOR_TABS) {
     for (const p of t.pages) {
       for (const section of p.sections) {
         if (section === 'marks' || section === 'buddy') continue;
-        const ids: (string | null)[] = [
-          ...(CREATOR_NONE_FIELDS.has(section) ? [null] : []),
-          ...AVATAR_OPTIONS[section].map((o) => o.id),
-        ];
-        for (const id of ids) jobs.push([tileLook(look, section, id), cropOf(section, id)]);
+        for (const id of optionsOf(section)) {
+          jobs.push([tileLook(look, section, id), pictureOf(section, id)]);
+        }
       }
     }
   }
   return jobs;
 }
 
-interface Ids {
-  grain: string;
-  puff: string;
+function optionsOf(section: AvatarOptionField): (string | null)[] {
+  return [
+    ...(CREATOR_NONE_FIELDS.has(section) ? [null] : []),
+    ...AVATAR_OPTIONS[section].map((o) => o.id),
+  ];
 }
 
-/** The doll in a square crop (a tile, a tab, a chip): a cached picture, no motion. */
-const DollCrop = memo(function DollCrop({
-  look,
-  crop,
-}: {
-  look: AvatarSpec;
-  crop: Crop;
-  ids?: Ids;
-}) {
+/** A piece of the child's doll as a cached picture (a tile, a tab, a chip). */
+const Picture = memo(function Picture({ look, kind }: { look: AvatarSpec; kind: PictureKind }) {
   return (
     <img
-      src={cropImage(look, crop)}
+      src={pictureUrl(look, kind)}
       alt=""
       draggable={false}
-      className="ni-creator__crop"
-      data-crop={crop}
+      className="ni-creator__pic"
+      data-picture={kind}
     />
   );
 });
 
 function OptionGroup({
   section,
+  current,
   look,
   locked,
   earn,
-  hidden,
   wiggle,
-  ids,
   onPick,
   onWiggleEnd,
 }: {
   section: AvatarOptionField;
+  /** The chosen option now (the tiles' look may still be catching up). */
+  current: string | null;
   look: AvatarSpec;
   locked: ReadonlySet<string>;
   earn: Readonly<Record<string, EarnInfo>>;
-  hidden: readonly string[];
   wiggle: string | null;
-  ids: Ids;
   onPick: (section: CreatorSection, id: string | null) => void;
   onWiggleEnd: () => void;
 }) {
   const text = useNarrationText();
-  const options: (string | null)[] = [
-    ...(CREATOR_NONE_FIELDS.has(section) ? [null] : []),
-    ...AVATAR_OPTIONS[section].map((o) => o.id),
-  ];
-  const current = look[section] as string | null;
+  const options = optionsOf(section);
   // Hair colours: the natural ones, then the fun ones on their own row.
   const rows: (string | null)[][] =
     section === 'hairColor'
@@ -450,8 +481,7 @@ function OptionGroup({
     const i = Math.max(0, open.indexOf(current));
     const next = open[(i + step + open.length) % open.length] ?? null;
     onPick(section, next);
-    const el = e.currentTarget.querySelector<HTMLElement>(`[data-option="${next ?? 'none'}"]`);
-    el?.focus();
+    e.currentTarget.querySelector<HTMLElement>(`[data-option="${next ?? 'none'}"]`)?.focus();
   };
   return (
     <div
@@ -462,12 +492,12 @@ function OptionGroup({
       onKeyDown={onKey}
     >
       {rows.map((row, r) => (
-        <div key={r} className="ni-creator__grid">
+        <div key={row[0] ?? 'none'} className="ni-creator__grid">
+          {r === 0 ? <GroupHead section={section} look={look} /> : null}
           {row.map((id) => {
             const on = id === current;
             const shut = id !== null && locked.has(id);
             const info = id !== null ? earn[id] : undefined;
-            const isHidden = id !== null && on && hidden.includes(id);
             const name = text(optionKey(section, id));
             return (
               <button
@@ -477,29 +507,77 @@ function OptionGroup({
                 aria-checked={on}
                 aria-disabled={shut || undefined}
                 aria-label={shut && info ? `${name}. ${text(info.line, info.vars)}` : name}
-                tabIndex={on || (current === undefined && id === options[0]) ? 0 : -1}
+                tabIndex={on || (current === null && id === null) ? 0 : -1}
                 data-option={id ?? 'none'}
                 data-selected={on}
                 data-locked={shut || undefined}
-                data-hidden={isHidden || undefined}
                 data-wiggle={wiggle === id || undefined}
                 className="ni-pick ni-creator__tile"
                 onClick={() => onPick(section, id)}
                 onAnimationEnd={wiggle === id ? onWiggleEnd : undefined}
               >
-                <DollCrop look={tileLook(look, section, id)} crop={cropOf(section, id)} ids={ids} />
+                <span className="ni-creator__tile-pic">
+                  <Picture look={tileLook(look, section, id)} kind={pictureOf(section, id)} />
+                </span>
                 {shut && info ? <span className="ni-creator__earn">{info.picture}</span> : null}
-                {isHidden ? (
-                  <span className="ni-creator__hidden-badge">
-                    <DollCrop look={{ ...look, accessory: null }} crop="head" ids={ids} />
-                  </span>
-                ) : null}
               </button>
             );
           })}
         </div>
       ))}
     </div>
+  );
+}
+
+/** A group's picture header (a felt tag, not a button): what the group changes. */
+function GroupHead({ section, look }: { section: CreatorSection; look: AvatarSpec }) {
+  let pic: ReactNode;
+  if (
+    section === 'hairColor' ||
+    section === 'eyeColor' ||
+    section === 'topColor' ||
+    section === 'bottomColor' ||
+    section === 'shoesColor'
+  ) {
+    pic = <ColourDots />;
+  } else if (section === 'skinTone') {
+    pic = <SkinSwatches tone={look.skinTone} />;
+  } else {
+    const kind: PictureKind =
+      section === 'hairStyle'
+        ? 'hairOnly'
+        : section === 'faceShape'
+          ? 'faceBare'
+          : section === 'eyeShape'
+            ? 'eyeOne'
+            : section === 'eyebrows'
+              ? 'eyes'
+              : section === 'glasses'
+                ? 'glasses'
+                : section === 'hat'
+                  ? 'hat'
+                  : section === 'accessory'
+                    ? 'bow'
+                    : section === 'marks'
+                      ? 'marks'
+                      : section === 'top'
+                        ? 'top'
+                        : section === 'bottom'
+                          ? 'bottom'
+                          : 'shoes';
+    const shown: AvatarSpec = {
+      ...look,
+      glasses: look.glasses ?? 'round',
+      hat: look.hat ?? 'cap',
+      accessory: section === 'accessory' ? 'bow' : look.accessory,
+      freckles: section === 'marks' ? true : look.freckles,
+    };
+    pic = <Picture look={section === 'accessory' ? { ...shown, hat: null } : shown} kind={kind} />;
+  }
+  return (
+    <span className="ni-creator__head" aria-hidden="true" data-group-head={section}>
+      {pic}
+    </span>
   );
 }
 
@@ -545,49 +623,40 @@ function BuddyRow({
   );
 }
 
-/** A tab's picture, cut from the child's own doll (the buddy tab: their buddy). */
+/** A tab's picture: only its subject, large; no two tabs share a silhouette (look check 2). */
 function TabPicture({
   tab,
   look,
   buddy,
-  ids,
 }: {
   tab: CreatorTab['id'];
   look: AvatarSpec;
   buddy: BuddyChoice | undefined;
-  ids: Ids;
 }) {
   switch (tab) {
     case 'me':
-      // The face and skin with the hair cut close, so it is not the Hair tab's picture.
-      return (
-        <DollCrop
-          look={{ ...look, hairStyle: 'buzz', hat: null, glasses: null, accessory: null }}
-          crop="head"
-          ids={ids}
-        />
-      );
+      return <SkinSwatches tone={look.skinTone} />;
     case 'hair':
-      return <DollCrop look={{ ...look, hat: null }} crop="head" ids={ids} />;
+      return <Picture look={look} kind="hairOnly" />;
     case 'eyes':
-      return <DollCrop look={{ ...look, glasses: null }} crop="eyesClose" ids={ids} />;
+      return <Picture look={look} kind="eyeOne" />;
     case 'extras':
-      return <DollCrop look={{ ...look, glasses: look.glasses ?? 'round' }} crop="eyes" ids={ids} />;
+      return <Picture look={{ ...look, glasses: look.glasses ?? 'round' }} kind="glasses" />;
     case 'clothes':
-      return <DollCrop look={look} crop="torso" ids={ids} />;
+      return <Picture look={look} kind="top" />;
     case 'hats':
-      return <DollCrop look={{ ...look, hat: look.hat ?? 'cap' }} crop="head" ids={ids} />;
+      return <Picture look={{ ...look, hat: look.hat ?? 'cap' }} kind="hat" />;
     case 'buddy':
       return buddy ? <Pebbling {...buddy.pebbling} size={64} /> : null;
   }
 }
 
-/** A page chip's picture: the piece on the child's doll, or a felt skein of the hair colour. */
-function PagePicture({ page, look, ids }: { page: string; look: AvatarSpec; ids: Ids }) {
+/** A page chip's picture: the piece alone, or a felt skein of the hair colour. */
+function PagePicture({ page, look }: { page: string; look: AvatarSpec }) {
   if (page === 'hairColor') {
     const c = HAIR[look.hairColor] ?? HAIR.brown;
     return (
-      <svg viewBox="0 0 48 48" className="ni-creator__crop" aria-hidden="true" focusable="false">
+      <svg viewBox="0 0 48 48" className="ni-creator__pic" aria-hidden="true" focusable="false">
         <circle cx="24" cy="24" r="17" fill={c} />
         <path
           d="M11 20c6-5 20-5 26 0M10 27c7-5 21-5 28 0M13 33c6-4 16-4 22 0"
@@ -599,17 +668,43 @@ function PagePicture({ page, look, ids }: { page: string; look: AvatarSpec; ids:
       </svg>
     );
   }
-  const crop: Crop = page === 'top' ? 'torso' : page === 'bottom' ? 'legs' : page === 'shoes' ? 'feet' : 'head';
-  return <DollCrop look={{ ...look, hat: null }} crop={crop} ids={ids} />;
+  const kind: PictureKind =
+    page === 'top' ? 'top' : page === 'bottom' ? 'bottom' : page === 'shoes' ? 'shoes' : 'hairOnly';
+  return <Picture look={look} kind={kind} />;
 }
 
-/** "Your bow is under your hat": the head with the bow, an arrow, the head with the hat. */
-function HiddenBubble({ look, ids, label }: { look: AvatarSpec; ids: Ids; label: string }) {
+/** Three felt skin swatches, the child's own in the middle (the Me tab and the skin group). */
+function SkinSwatches({ tone }: { tone: string }) {
+  const n = Number(tone.slice(1)) || 6;
+  const near = (d: number) => `s${String(Math.min(12, Math.max(1, n + d))).padStart(2, '0')}`;
+  const swatch = (t: string) => SKIN[t]?.fill ?? '#c98d63';
+  return (
+    <svg viewBox="0 0 48 48" className="ni-creator__pic" aria-hidden="true" focusable="false">
+      <circle cx="13" cy="30" r="9" fill={swatch(near(n > 9 ? -6 : 3))} />
+      <circle cx="35" cy="30" r="9" fill={swatch(near(n > 9 ? -3 : 6))} />
+      <circle cx="24" cy="20" r="12" fill={swatch(tone)} />
+    </svg>
+  );
+}
+
+/** Three felt dots: "colours" (the colour groups' header). */
+function ColourDots() {
+  return (
+    <svg viewBox="0 0 48 48" className="ni-creator__pic" aria-hidden="true" focusable="false">
+      <circle cx="16" cy="18" r="9" fill={CLOTH.coral} />
+      <circle cx="32" cy="18" r="9" fill={CLOTH.sea} />
+      <circle cx="24" cy="32" r="9" fill={CLOTH.sunshine} />
+    </svg>
+  );
+}
+
+/** "Your bow is under your hat": the bow alone, an arrow down, the head with the hat. */
+function HiddenNote({ look, label }: { look: AvatarSpec; label: string }) {
   const bow = useMemo(() => ({ ...look, hat: null }), [look]);
   return (
     <div className="ni-creator__bubble" role="note" aria-label={label} data-testid="creator-hidden">
       <span className="ni-creator__bubble-pic">
-        <DollCrop look={bow} crop="head" ids={ids} />
+        <Picture look={bow} kind="bow" />
       </span>
       <svg viewBox="0 0 24 24" className="ni-creator__bubble-arrow" aria-hidden="true">
         <path
@@ -622,7 +717,7 @@ function HiddenBubble({ look, ids, label }: { look: AvatarSpec; ids: Ids; label:
         />
       </svg>
       <span className="ni-creator__bubble-pic">
-        <DollCrop look={look} crop="head" ids={ids} />
+        <Picture look={look} kind="hat" />
       </span>
     </div>
   );

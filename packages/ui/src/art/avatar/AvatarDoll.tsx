@@ -32,6 +32,28 @@ const TILT: Readonly<Record<Expression, number>> = { happy: 0, proud: -4, curiou
 
 const SM_LIFT: Readonly<Record<string, string>> = { s11: 's10', s12: 's11' };
 
+/**
+ * The doll's layers by name. A picture of one piece (the Character Creator's tiles: the hair
+ * alone, a hat alone) draws only some of them; the whole doll draws all of them.
+ */
+export type DollPart =
+  | 'hairBack'
+  | 'cape'
+  | 'legs'
+  | 'shoes'
+  | 'bottom'
+  | 'top'
+  | 'arms'
+  | 'neck'
+  | 'neckAccessory'
+  | 'ears'
+  | 'head'
+  | 'face'
+  | 'hairFront'
+  | 'glasses'
+  | 'bow'
+  | 'hat';
+
 /** The head group's even scale about the neck. */
 export const HEAD_SCALE = 1.2;
 
@@ -40,12 +62,15 @@ function DollPass({
   skin,
   expression,
   motion,
+  parts,
 }: {
   look: ResolvedAvatar;
   skin: SkinFelt;
   expression: Expression;
   motion: boolean;
+  parts: ReadonlySet<DollPart> | null;
 }) {
+  const on = (part: DollPart) => parts === null || parts.has(part);
   const style = hairStyle(look.hairStyle);
   const paint = hairPaint(look.hairColor, look.topColor, skin);
   const hatted = hatCovers(look.hat);
@@ -64,23 +89,26 @@ function DollPass({
         </defs>
       ) : null}
       <g transform={tilt}>
-        <g data-layer="hair-back" data-option={look.hairStyle} clipPath={clip}>
-          {style.back?.(paint)}
-        </g>
+        {on('hairBack') ? (
+          <g data-layer="hair-back" data-option={look.hairStyle} clipPath={clip}>
+            {style.back?.(paint)}
+          </g>
+        ) : null}
       </g>
-      <BackAccessory id={look.accessory} />
-      <Legs skin={skin} />
-      <Shoes id={look.shoes} color={look.shoesColor} skin={skin} />
-      <Bottom id={look.bottom} color={look.bottomColor} />
-      <Top id={look.top} color={look.topColor} />
-      <BottomOver id={look.bottom} color={look.bottomColor} />
-      <Arms skin={skin} top={look.top} color={look.topColor} />
-      <Neck skin={skin} top={look.top} color={look.topColor} />
-      <NeckAccessory id={look.accessory} />
+      {on('cape') ? <BackAccessory id={look.accessory} /> : null}
+      {on('legs') ? <Legs skin={skin} /> : null}
+      {on('shoes') ? <Shoes id={look.shoes} color={look.shoesColor} skin={skin} /> : null}
+      {on('bottom') ? <Bottom id={look.bottom} color={look.bottomColor} /> : null}
+      {on('top') ? <Top id={look.top} color={look.topColor} /> : null}
+      {on('bottom') ? <BottomOver id={look.bottom} color={look.bottomColor} /> : null}
+      {on('arms') ? <Arms skin={skin} top={look.top} color={look.topColor} /> : null}
+      {on('neck') ? <Neck skin={skin} top={look.top} color={look.topColor} /> : null}
+      {on('neckAccessory') ? <NeckAccessory id={look.accessory} /> : null}
       <g transform={tilt}>
-        <Ears skin={skin} />
-        <Head skin={skin} shape={look.faceShape} />
-        <Face
+        {on('ears') ? <Ears skin={skin} /> : null}
+        {on('head') ? <Head skin={skin} shape={look.faceShape} /> : null}
+        {on('face') ? (
+          <Face
           skin={skin}
           eyeShape={look.eyeShape}
           eyeColor={look.eyeColor}
@@ -90,13 +118,16 @@ function DollPass({
           beautyMark={look.beautyMark}
           expression={expression}
           blink={motion}
-        />
-        <g data-layer="hair-front" data-option={look.hairStyle} clipPath={clip}>
-          {style.front(paint)}
-        </g>
-        <Glasses id={look.glasses} />
-        <HeadAccessory id={look.accessory} hat={look.hat} />
-        <Hat id={look.hat} hairClass={style.cls} color={look.shoesColor} />
+          />
+        ) : null}
+        {on('hairFront') ? (
+          <g data-layer="hair-front" data-option={look.hairStyle} clipPath={clip}>
+            {style.front(paint)}
+          </g>
+        ) : null}
+        {on('glasses') ? <Glasses id={look.glasses} /> : null}
+        {on('bow') ? <HeadAccessory id={look.accessory} hat={look.hat} /> : null}
+        {on('hat') ? <Hat id={look.hat} hairClass={style.cls} color={look.shoesColor} /> : null}
       </g>
     </g>
   );
@@ -110,7 +141,8 @@ export function DollArt({
   motion = false,
   grain = null,
   puff = null,
-}: DollProps & { puff?: string | null }) {
+  parts = null,
+}: DollProps & { puff?: string | null; parts?: ReadonlySet<DollPart> | null }) {
   // At the small tier (under 48 px) the two deepest tones draw one step lighter, so a 20 px face
   // still shows its beads and cheeks (owner, look check 2); everywhere else the chosen tone.
   const tone = tier === 'sm' ? (SM_LIFT[look.skinTone] ?? look.skinTone) : look.skinTone;
@@ -121,12 +153,24 @@ export function DollArt({
       <g className={motion ? 'motion-loop ni-av-bob' : undefined}>
         <Doll.Provider value={{ edge: true, tier, grain, puff, edgeW }}>
           <g data-pass="edge">
-            <DollPass look={look} skin={skin} expression={expression} motion={false} />
+            <DollPass
+              look={look}
+              skin={skin}
+              expression={expression}
+              motion={false}
+              parts={parts}
+            />
           </g>
         </Doll.Provider>
         <Doll.Provider value={{ edge: false, tier, grain, puff, edgeW }}>
           <g data-pass="fill">
-            <DollPass look={look} skin={skin} expression={expression} motion={motion} />
+            <DollPass
+              look={look}
+              skin={skin}
+              expression={expression}
+              motion={motion}
+              parts={parts}
+            />
           </g>
         </Doll.Provider>
       </g>

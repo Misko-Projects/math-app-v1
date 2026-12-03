@@ -1,60 +1,128 @@
-import type { AvatarSpec, CreatorSection } from '@number-island/shared';
+import type { AvatarSpec, CreatorSection, ResolvedAvatar } from '@number-island/shared';
+import type { DollPart } from '../../art/avatar/AvatarDoll';
 
 /*
- * Where an option tile looks on the child's own doll (doll units: 200 wide, the feet at y 248, the
- * head scaled 1.2 about the neck at 100, 132). Every crop is square, so a tile never stretches.
+ * The creator's pictures: each shows only the piece that varies, as large as its tile allows, on
+ * the child's own skin and head shape where the piece needs them (look check 2). Doll units: 200
+ * wide, the feet at y 248, the head scaled 1.2 about the neck at (100, 132). Every crop is square.
  */
-export const CROPS = {
-  /** Head and hair, with room above for a tall hat or an afro. */
-  head: '12 -26 176 176',
-  /** The face: eyes, brows, glasses, freckles. */
-  eyes: '46 38 108 108',
-  /** Just the eyes and brows (the Eyes tab's picture). */
-  eyesClose: '60 58 80 80',
-  /** The top, with the arms. */
-  torso: '38 130 124 124',
-  /** The bottoms. */
-  legs: '46 170 108 108',
-  /** The shoes. */
-  feet: '60 204 80 80',
-  /** The whole doll (a cape). */
-  full: '-24 -30 248 288',
-} as const;
 
-export type Crop = keyof typeof CROPS;
+type Field = keyof ResolvedAvatar;
+const FACE: readonly Field[] = [
+  'skinTone',
+  'faceShape',
+  'eyeShape',
+  'eyeColor',
+  'eyebrows',
+  'hairColor',
+  'freckles',
+  'beautyMark',
+];
 
-/** The crop a section's tiles use. */
-export function cropOf(section: CreatorSection, optionId: string | null): Crop {
+interface Picture {
+  readonly parts: readonly DollPart[];
+  readonly viewBox: string;
+  /** The look fields this picture can show (its cache key). */
+  readonly shows: readonly Field[];
+}
+
+export const PICTURES = {
+  /** The hair on the child's own head (skin and hair tiles). */
+  hair: {
+    parts: ['hairBack', 'ears', 'head', 'face', 'hairFront'],
+    viewBox: '14 -18 172 172',
+    shows: [...FACE, 'hairStyle', 'topColor'],
+  },
+  /** The hair alone (the Hair tab; the "no hat" tile). */
+  hairOnly: {
+    parts: ['hairBack', 'hairFront'],
+    viewBox: '14 -18 172 172',
+    shows: ['hairStyle', 'hairColor', 'topColor', 'skinTone'],
+  },
+  /** The head without hair (face shapes). */
+  faceBare: {
+    parts: ['ears', 'head', 'face'],
+    viewBox: '26 8 148 148',
+    shows: FACE,
+  },
+  /** Eyes and brows, close. */
+  eyes: { parts: ['head', 'face'], viewBox: '58 56 84 84', shows: FACE },
+  /** One eye, very close (the Eyes tab). */
+  eyeOne: { parts: ['head', 'face'], viewBox: '56 60 40 40', shows: FACE },
+  /** The cheeks (freckles, beauty mark). */
+  marks: { parts: ['ears', 'head', 'face'], viewBox: '40 34 120 120', shows: FACE },
+  /** Glasses alone. */
+  glasses: { parts: ['glasses'], viewBox: '40 46 120 120', shows: ['glasses'] },
+  /** The top alone, with its sleeves. */
+  top: {
+    parts: ['top', 'arms', 'neck'],
+    viewBox: '28 118 144 144',
+    shows: ['top', 'topColor', 'skinTone'],
+  },
+  /** The bottoms on the legs, no shoes. */
+  bottom: {
+    parts: ['legs', 'bottom'],
+    viewBox: '42 158 116 116',
+    shows: ['bottom', 'bottomColor', 'skinTone'],
+  },
+  /** The shoes alone. */
+  shoes: { parts: ['shoes'], viewBox: '58 200 84 84', shows: ['shoes', 'shoesColor', 'skinTone'] },
+  /** A hat alone. */
+  hat: {
+    parts: ['hat'],
+    viewBox: '28 -52 144 144',
+    shows: ['hat', 'hairStyle', 'shoesColor'],
+  },
+  /** The bow alone. */
+  bow: { parts: ['bow'], viewBox: '118 12 60 60', shows: ['accessory'] },
+  /** A scarf or necklace alone. */
+  neck: { parts: ['neckAccessory'], viewBox: '40 112 120 120', shows: ['accessory', 'topColor'] },
+  /** The cape alone. */
+  cape: { parts: ['cape'], viewBox: '10 100 180 180', shows: ['accessory'] },
+} as const satisfies Record<string, Picture>;
+
+export type PictureKind = keyof typeof PICTURES;
+
+/** The picture a section's tile shows for an option. */
+export function pictureOf(section: CreatorSection, optionId: string | null): PictureKind {
   switch (section) {
+    case 'faceShape':
+      return 'faceBare';
     case 'eyeShape':
     case 'eyeColor':
     case 'eyebrows':
-    case 'glasses':
-    case 'marks':
       return 'eyes';
+    case 'glasses':
+      return optionId === null ? 'eyes' : 'glasses';
+    case 'marks':
+      return 'marks';
     case 'top':
     case 'topColor':
-      return 'torso';
+      return 'top';
     case 'bottom':
     case 'bottomColor':
-      return 'legs';
+      return 'bottom';
     case 'shoes':
     case 'shoesColor':
-      return 'feet';
+      return 'shoes';
+    case 'hat':
+      return optionId === null ? 'hairOnly' : 'hat';
     case 'accessory':
-      return optionId === 'accessory-star-cape'
-        ? 'full'
-        : optionId === 'bow' || optionId === null
-          ? 'head'
-          : 'torso';
+      return optionId === null
+        ? 'top'
+        : optionId === 'bow'
+          ? 'bow'
+          : optionId === 'accessory-star-cape'
+            ? 'cape'
+            : 'neck';
     default:
-      return 'head';
+      return 'hair';
   }
 }
 
 /**
- * The look a tile draws: the child's look with that one option. A bow tile is drawn without the
- * hat, so the bow it offers can be seen.
+ * The look a tile draws: the child's look with that one option. The pictures draw only their own
+ * layers, so a hat or bow never sits on a hair tile; a hat tile draws no bow under it.
  */
 export function tileLook(
   look: AvatarSpec,
@@ -63,12 +131,6 @@ export function tileLook(
 ): AvatarSpec {
   if (section === 'marks' || section === 'buddy') return look;
   const next = { ...look, [section]: optionId } as AvatarSpec;
-  // A hat would hide the hair a hair tile offers, and the bow an accessory tile offers.
-  return section === 'accessory' ||
-    section === 'hairStyle' ||
-    section === 'hairColor' ||
-    section === 'skinTone' ||
-    section === 'faceShape'
-    ? { ...next, hat: null }
-    : next;
+  // The bow picture is drawn only when no hat is worn (the renderer's rule).
+  return section === 'accessory' ? { ...next, hat: null } : next;
 }

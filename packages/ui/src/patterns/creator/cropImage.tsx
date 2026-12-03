@@ -1,14 +1,14 @@
 import { type AvatarSpec, type ResolvedAvatar, resolveAvatar } from '@number-island/shared';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DollArt } from '../../art/avatar/AvatarDoll';
+import { DollArt, type DollPart } from '../../art/avatar/AvatarDoll';
 import { PuffDef } from '../../art/avatar/kit';
-import { CROPS, type Crop } from './crops';
+import { PICTURES, type PictureKind } from './crops';
 
 /*
  * Option tiles as pictures, not live drawings. A doll is ~220 SVG nodes with felt gradients and a
  * drop shadow; a page shows up to 24 tiles plus tabs and chips (~8,000 nodes), ~0.9 s a tab at
  * 6× CPU when drawn live (look check). Each picture is drawn once into a self-contained SVG image,
- * cached by the fields its crop shows. While the screen is idle the pictures of every page are also
+ * cached by the fields it shows. While the screen is idle the pictures of every page are also
  * rasterized ahead into small bitmaps, so opening a tab paints ready bitmaps instead of rasterizing
  * two dozen SVGs at once. Tiles are the md tier without grain (as at small sizes elsewhere); the
  * doll's lift is inlined.
@@ -22,48 +22,21 @@ const TILE_PX = 96;
 const svgs = new Map<string, string>();
 const bitmaps = new Map<string, string>();
 
-type Field = keyof ResolvedAvatar;
-const HEAD: readonly Field[] = [
-  'skinTone',
-  'faceShape',
-  'hairStyle',
-  'hairColor',
-  'eyeShape',
-  'eyeColor',
-  'eyebrows',
-  'glasses',
-  'freckles',
-  'beautyMark',
-  'hat',
-  'accessory',
-  'top',
-  'topColor',
-];
-const BODY: readonly Field[] = [
-  'skinTone',
-  'hairStyle',
-  'top',
-  'topColor',
-  'bottom',
-  'bottomColor',
-  'shoes',
-  'shoesColor',
-  'accessory',
-];
-/** The fields a crop can show: a picture is drawn again only when one of them changes. */
-const SHOWS: Readonly<Record<Crop, readonly Field[] | null>> = {
-  head: HEAD,
-  eyes: HEAD,
-  eyesClose: HEAD,
-  torso: [...BODY, 'hairColor'],
-  legs: BODY,
-  feet: BODY,
-  full: null,
-};
+const PARTS = new Map<PictureKind, ReadonlySet<DollPart>>(
+  (Object.keys(PICTURES) as PictureKind[]).map((k) => [k, new Set(PICTURES[k].parts)]),
+);
 
-function keyOf(look: ResolvedAvatar, crop: Crop): string {
-  const fields = SHOWS[crop] ?? (Object.keys(look) as Field[]);
-  return `${crop}|${fields.map((f) => String(look[f])).join('|')}`;
+/**
+ * A picture without the hat draws the hair whole: a worn hat clips the hair above its brim even
+ * when the hat itself is not in the picture.
+ */
+function lookFor(look: AvatarSpec, kind: PictureKind): ResolvedAvatar {
+  const resolved = resolveAvatar(look);
+  return PARTS.get(kind)?.has('hat') ? resolved : { ...resolved, hat: null };
+}
+
+function keyOf(look: ResolvedAvatar, kind: PictureKind): string {
+  return `${kind}|${PICTURES[kind].shows.map((f) => String(look[f])).join('|')}`;
 }
 
 function remember<V>(map: Map<string, V>, key: string, value: V, drop?: (v: V) => void) {
@@ -78,15 +51,15 @@ function remember<V>(map: Map<string, V>, key: string, value: V, drop?: (v: V) =
   map.set(key, value);
 }
 
-function svgOf(look: ResolvedAvatar, crop: Crop, key: string): string {
+function svgOf(look: ResolvedAvatar, kind: PictureKind, key: string): string {
   const hit = svgs.get(key);
   if (hit !== undefined) return hit;
   const body = renderToStaticMarkup(
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox={CROPS[crop]}>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={PICTURES[kind].viewBox}>
       <defs>
         <PuffDef id="p" />
       </defs>
-      <DollArt look={look} tier="md" grain={null} puff="p" />
+      <DollArt look={look} tier="md" grain={null} puff="p" parts={PARTS.get(kind) ?? null} />
     </svg>,
   );
   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(body.replace('<defs>', `${LIFT}<defs>`))}`;
@@ -94,19 +67,19 @@ function svgOf(look: ResolvedAvatar, crop: Crop, key: string): string {
   return url;
 }
 
-/** The doll in that crop: a ready bitmap when one was drawn ahead, else the SVG picture. */
-export function cropImage(look: AvatarSpec, crop: Crop): string {
-  const resolved = resolveAvatar(look);
-  const key = keyOf(resolved, crop);
-  return bitmaps.get(key) ?? svgOf(resolved, crop, key);
+/** A piece of the doll as a picture: a ready bitmap when one was drawn ahead, else the SVG. */
+export function pictureUrl(look: AvatarSpec, kind: PictureKind): string {
+  const resolved = lookFor(look, kind);
+  const key = keyOf(resolved, kind);
+  return bitmaps.get(key) ?? svgOf(resolved, kind, key);
 }
 
-async function rasterize(look: AvatarSpec, crop: Crop): Promise<void> {
-  const resolved = resolveAvatar(look);
-  const key = keyOf(resolved, crop);
+async function rasterize(look: AvatarSpec, kind: PictureKind): Promise<void> {
+  const resolved = lookFor(look, kind);
+  const key = keyOf(resolved, kind);
   if (bitmaps.has(key)) return;
   const img = new Image();
-  img.src = svgOf(resolved, crop, key);
+  img.src = svgOf(resolved, kind, key);
   await img.decode();
   const px = Math.ceil(TILE_PX * (window.devicePixelRatio || 1));
   const canvas = document.createElement('canvas');
@@ -121,7 +94,7 @@ async function rasterize(look: AvatarSpec, crop: Crop): Promise<void> {
  * Draws and rasterizes pictures ahead while the screen is idle, one at a time, so another tab
  * opens from ready bitmaps. Returns a cancel function (a new look starts a new pass).
  */
-export function prewarm(jobs: readonly (readonly [AvatarSpec, Crop])[]): () => void {
+export function prewarm(jobs: readonly (readonly [AvatarSpec, PictureKind])[]): () => void {
   if (typeof document === 'undefined' || typeof Image === 'undefined') return () => {};
   let i = 0;
   let stopped = false;
@@ -132,18 +105,14 @@ export function prewarm(jobs: readonly (readonly [AvatarSpec, Crop])[]): () => v
       : (cb: () => void) => window.setTimeout(cb, 30);
   const cancel =
     typeof cancelIdleCallback === 'function' ? cancelIdleCallback : window.clearTimeout;
+  const next = () => {
+    if (!stopped) handle = idle(step);
+  };
   const step = () => {
     if (stopped || i >= jobs.length) return;
-    const [look, crop] = jobs[i] as readonly [AvatarSpec, Crop];
+    const [look, kind] = jobs[i] as readonly [AvatarSpec, PictureKind];
     i += 1;
-    rasterize(look, crop).then(
-      () => {
-        if (!stopped) handle = idle(step);
-      },
-      () => {
-        if (!stopped) handle = idle(step);
-      },
-    );
+    rasterize(look, kind).then(next, next);
   };
   handle = idle(step);
   return () => {
