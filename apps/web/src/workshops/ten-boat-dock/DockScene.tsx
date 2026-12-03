@@ -198,17 +198,38 @@ export function TenBoat({
           overflow="visible"
           aria-hidden="true"
         >
-          {/* The mast at the bow; its sail goes up when the boat sails. */}
-          <path d="M284 32V2" stroke="#62574a" strokeWidth="3" strokeLinecap="round" />
+          {/* The mast at the bow, beside the seats. Moored, its sail is furled along it; under
+              way (a right answer, in that task's feedback) the sail is set: drawn, not only moved,
+              so a still and reduced motion show it too. */}
           <path
-            className="ni-dock-boat__sail"
-            d="M286 4L304 26H286Z"
-            fill="#f0c35a"
-            stroke="#8e6741"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-            data-part="sail"
+            d="M284 32V2"
+            stroke="#62574a"
+            strokeWidth="3"
+            strokeLinecap="round"
+            data-part="mast"
           />
+          {sails ? (
+            <path
+              d="M287 2L306 29H287Z"
+              fill="#f0c35a"
+              stroke="#8e6741"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+              data-part="sail"
+            />
+          ) : (
+            <rect
+              x="286"
+              y="5"
+              width="5"
+              height="20"
+              rx="2.5"
+              fill="#f0c35a"
+              stroke="#8e6741"
+              strokeWidth="1.4"
+              data-part="sail-furled"
+            />
+          )}
           {/* Empty seats: the place a Pebbling would sit, dashed. */}
           {Array.from({ length: empty }, (_, k) => (
             <circle
@@ -262,24 +283,24 @@ export function TenBoat({
   );
 }
 
-/** A felt plank lying on its side (the summary's stacks): 56 × 11, two nail heads, a stitch. */
+/** A felt plank lying on its side (the summary's stacks): 56 × 14 (14 px thick: countable in a stack), two nail heads, a stitch. */
 export function FlatPlank() {
   return (
-    <svg width="56" height="11" viewBox="0 0 56 11" aria-hidden="true" data-plank-piece="flat">
-      <rect x="1" y="1" width="54" height="9" rx="3" fill={PLANK_FACE} />
-      <rect x="1" y="6.5" width="54" height="3.5" rx="1.75" fill="#a87b4e" />
+    <svg width="56" height="14" viewBox="0 0 56 14" aria-hidden="true" data-plank-piece="flat">
+      <rect x="1" y="1" width="54" height="12" rx="3" fill={PLANK_FACE} />
+      <rect x="1" y="8.5" width="54" height="4.5" rx="1.75" fill="#a87b4e" />
       <rect
         x="1"
         y="1"
         width="54"
-        height="9"
+        height="12"
         rx="3"
         fill="none"
         stroke={PLANK_EDGE}
         strokeWidth="1.8"
       />
-      <circle cx="6" cy="4.5" r="1.3" fill="#e6ddcb" />
-      <circle cx="50" cy="4.5" r="1.3" fill="#e6ddcb" />
+      <circle cx="6" cy="5.5" r="1.5" fill="#e6ddcb" />
+      <circle cx="50" cy="5.5" r="1.5" fill="#e6ddcb" />
     </svg>
   );
 }

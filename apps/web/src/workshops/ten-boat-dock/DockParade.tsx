@@ -2,7 +2,7 @@
 // a felt day panel (sky over the water, grain and an even stitch like every felt surface). The
 // Ten-Boat comes home with its crew of ten (1 s); then the planks it brought go along the felt pier
 // (the foot band's own piece) to the felt Storehouse at its end (about 2 s in all). The planks lie
-// stacked on the pier, five to a stack, each drawn 56 px long, so a child can count them.
+// stacked on the pier, five to a stack, each drawn 56 px long and 14 px thick, so a child can count them.
 // Decorative: the summary's buttons work throughout. Reduced motion: a still. A request that made
 // no plank shows the boat home and the Storehouse. Nothing moves past where it rests, so no frame
 // of the motion is clipped by the panel.
@@ -36,7 +36,7 @@ export function DockParade({ made }: { made: number }) {
           <TenBoat view={{ seats: true, sails: false, aboard: 10, wait: 0 }} momentKey="parade" />
         </div>
         {/* The felt pier from the boat to the Storehouse; the planks lie on it. */}
-        <div className="ni-dock-pier relative mb-[12px] ms-3 flex h-4 min-w-0 flex-1 rounded-s-[14px] border-e-0">
+        <div className="ni-dock-pier relative mb-1 ms-3 flex h-3 min-w-0 flex-1 rounded-s-[14px] border-e-0">
           <div className="absolute right-3 bottom-full left-4 flex items-end justify-between gap-3">
             <div
               role="img"

@@ -4,7 +4,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PierCrew } from './DockScene';
+import { PierCrew, TenBoat } from './DockScene';
 
 let host: HTMLDivElement | null = null;
 afterEach(() => {
@@ -19,6 +19,32 @@ function render(aboard: number, wait = 0) {
   act(() => root.render(<PierCrew view={{ seats: true, sails: false, aboard, wait }} />));
   return host;
 }
+
+describe('the boat moored and under way (evidence note on #175)', () => {
+  const boat = (view: Parameters<typeof TenBoat>[0]['view']) => {
+    host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(<TenBoat view={view} momentKey={1} />));
+    return host;
+  };
+
+  it('a right answer on an item not about ten sets the sail; moored, it is furled', () => {
+    const moored = boat(null);
+    expect(moored.querySelector('[data-part="sail-furled"]')).not.toBeNull();
+    expect(moored.querySelector('[data-part="sail"]')).toBeNull();
+    host?.remove();
+    const underWay = boat({ seats: false, sails: true });
+    expect(underWay.querySelector('[data-part="sail"]')).not.toBeNull();
+    expect(underWay.querySelector('[data-part="sail-furled"]')).toBeNull();
+    expect(underWay.querySelector('[data-testid="dock-boat"]')?.getAttribute('data-sails')).toBe(
+      'true',
+    );
+    host?.remove();
+    // A wrong answer leaves it furled.
+    expect(boat({ seats: false, sails: false }).querySelector('[data-part="sail"]')).toBeNull();
+  });
+});
 
 describe('the Pebblings who do not fit', () => {
   it('7 + 15 on the pad: ten drawn and a tag of twelve', () => {

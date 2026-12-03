@@ -2075,7 +2075,7 @@ describe.each(FIT_VIEWPORTS)(
         `dock at ${viewport}: gap between the fives ${gap.toFixed(1)} px, within a five ≥ ${within.toFixed(1)} px`,
       );
       expect(gap).toBeGreaterThan(within + 6);
-      const mast = boat?.querySelector('[data-part="sail"]')?.getBoundingClientRect();
+      const mast = boat?.querySelector('[data-part="mast"]')?.getBoundingClientRect();
       expect(mast && mast.left).toBeGreaterThan(boxes[9]?.right ?? Number.POSITIVE_INFINITY);
       console.info(
         `Ten-Boat Dock fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
@@ -2162,9 +2162,19 @@ describe.each(FIT_VIEWPORTS)(
             const planks = [...(parade?.querySelectorAll('[data-plank-piece="flat"]') ?? [])];
             expect(planks.length, what).toBe(made);
             for (const s of planks) {
-              // A child can count them: 48 px long or more.
-              expect(s.getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
+              // A child can count them: 48 px long or more, 14 px thick or more, in the picture.
+              const box = s.getBoundingClientRect();
+              expect(box.width).toBeGreaterThanOrEqual(48);
+              expect(box.height, `${what}: plank thickness`).toBeGreaterThanOrEqual(14);
+              expect(inside(s), `${what}: a plank is clipped`).toBe(true);
             }
+            // Stacks of five, as the boat seats its crew: two stacks for ten.
+            const stacks = [...(parade?.querySelectorAll('[data-stack]') ?? [])].map((x) =>
+              Number(x.getAttribute('data-stack')),
+            );
+            expect(stacks, what).toEqual(
+              Array.from({ length: Math.ceil(made / 5) }, (_, i) => Math.min(5, made - i * 5)),
+            );
             expect(
               parade?.querySelectorAll('[data-testid="dock-parade-boat"] [data-taken="true"]')
                 .length,

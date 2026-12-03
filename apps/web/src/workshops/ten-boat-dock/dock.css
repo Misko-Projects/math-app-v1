@@ -97,24 +97,6 @@
 .ni-dock-beads [role="progressbar"] {
   gap: 0.25rem;
 }
-
-/* The boat: its sail is furled until it sails. */
-.ni-dock-boat__sail {
-  transform-origin: 286px 26px;
-  transform: scaleY(0.25);
-}
-.ni-dock-boat[data-sails="true"] .ni-dock-boat__sail {
-  transform: none;
-  animation: ni-dock-sail-up 350ms ease-out 1 backwards;
-}
-@keyframes ni-dock-sail-up {
-  0% {
-    transform: scaleY(0.25);
-  }
-  100% {
-    transform: none;
-  }
-}
 /* An answer leaves seats empty: they bob once, the reason the boat stays (rule 2). */
 @keyframes ni-dock-seat-bob {
   0%,
@@ -199,7 +181,6 @@
   animation-delay: calc(var(--i) * 60ms);
 }
 @media (prefers-reduced-motion: reduce) {
-  .ni-dock-boat[data-sails="true"] .ni-dock-boat__sail,
   .ni-dock-boat[data-sails="true"] .ni-dock-boat__ride,
   .ni-dock-slot[data-set="true"][data-newest="true"],
   .ni-dock-slot[data-wobble="true"],
@@ -207,7 +188,6 @@
     animation: none;
   }
 }
-[data-reduced-motion="true"] .ni-dock-boat[data-sails="true"] .ni-dock-boat__sail,
 [data-reduced-motion="true"] .ni-dock-boat[data-sails="true"] .ni-dock-boat__ride,
 [data-reduced-motion="true"] .ni-dock-slot[data-set="true"][data-newest="true"],
 [data-reduced-motion="true"] .ni-dock-slot[data-wobble="true"],
