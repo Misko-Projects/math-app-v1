@@ -19,11 +19,12 @@ import { ensureGradePlacement } from '@/data/gradePlacement';
 import { countedLearnerEvents, isGradePrior } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
 import { CHILD_K, fixtureContent, profile, type TestEnv, testEnv } from '@/data/store.test-support';
+import { planIslandRequests } from '@/island/planRequests';
 import { childContext } from '@/runner/childContext';
 import { createPlacementRunner, type PlacementRunner } from '@/runner/PlacementRunner';
 import { adventureState, localDay, type PlacementRun, replayEvents } from './adventure';
 
-const { graph: contentGraph } = fixtureContent();
+const { graph: contentGraph, gameData } = fixtureContent();
 const graph = { ...contentGraph, contentVersion: 'placement-test' };
 const DAY = 86_400_000;
 
@@ -337,6 +338,44 @@ describe('days and resuming', () => {
     await startSession(store, p);
     const picked = replayEvents(await store.events(), p.id, 'adventure:x');
     expect(picked.map((e) => e.type)).toEqual(['session.started', 'session.started']);
+  });
+
+  it('journey 3: grade 2 above grade, all right: grade-3 skills assumed, then verified on the island', async () => {
+    const env = testEnv();
+    const p = kid('2', true);
+    const store = await open(p, env);
+    await ensureGradePlacement(engine, store, graph, ctx(p));
+    await startSession(store, p);
+    for (let d = 0; d < 3; d += 1) {
+      const run = await playDay(store, p, true);
+      if (run.done !== null) break;
+      env.clock.advance(DAY);
+      await startSession(store, p);
+    }
+    const state = await store.skillStates(p.id);
+    if (!state) throw new Error('no learner state');
+    const assumed3 = Object.entries(state.skills)
+      .filter(([id, st]) => st.assumed && graph.skills[id]?.grade === '3')
+      .map(([id]) => id);
+    expect(assumed3.length).toBeGreaterThan(10);
+    // Week-one verification (04 §5): within 1–3 days the island asks review items of assumed
+    // grade-3 skills.
+    const island = await store.island();
+    const inventory = await store.inventory();
+    const { requests } = planIslandRequests(engine, {
+      child: ctx(p),
+      state,
+      graph,
+      gameData,
+      island,
+      inventory,
+      now: store.now() + 2 * DAY,
+      minutes: 15,
+    });
+    const reviewed = requests
+      .flatMap((r) => r.tasks)
+      .filter((t) => assumed3.includes(t.skillId));
+    expect(reviewed.length).toBeGreaterThan(0);
   });
 
   it('a child with a measured placement is never invited again', async () => {
