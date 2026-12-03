@@ -21,8 +21,18 @@ import type { DataStore } from '@/data/store';
 import { CHILD_K, fixtureContent, profile, type TestEnv, testEnv } from '@/data/store.test-support';
 import { planIslandRequests } from '@/island/planRequests';
 import { childContext } from '@/runner/childContext';
-import { createPlacementRunner, type PlacementRunner } from '@/runner/PlacementRunner';
-import { adventureState, localDay, type PlacementRun, replayEvents } from './adventure';
+import {
+  createPlacementRunner,
+  type PlacementRunner,
+  ProbeAnsweredElsewhere,
+} from '@/runner/PlacementRunner';
+import {
+  adventureState,
+  localDay,
+  type PlacementRun,
+  probeAnswered,
+  replayEvents,
+} from './adventure';
 
 const { graph: contentGraph, gameData } = fixtureContent();
 const graph = { ...contentGraph, contentVersion: 'placement-test' };
@@ -274,6 +284,91 @@ describe('the grade prior beside a measured placement', () => {
     store.close();
     const again = await env.open('test');
     expect((await again.skillStates(p.id))?.skills).toEqual(before?.skills);
+  });
+});
+
+describe('review R1: paired tablets, midnight, a frustration stop', () => {
+  it('two paired tablets that answer the same open box count it once, and the second is refused', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const a = await open(p, env, 'a');
+    await startSession(a, p);
+    const start = (await today(a, p)).run as PlacementRun;
+    const ra = runnerFor(a, p, start, false);
+    await ra.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    // Tablet B gets the log, and both show box 2.
+    const b = await open(p, env, 'b');
+    await b.ingest(await a.events(), { source: 'server' });
+    const rb = runnerFor(b, p, (await today(b, p)).run as PlacementRun, false);
+    expect(rb.current()?.task.seed).toBe(ra.current()?.task.seed);
+    await rb.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    // The other tablet already answered it (synced): refused, nothing written.
+    await a.ingest(await b.events(), { source: 'server' });
+    const guarded = createPlacementRunner(
+      {
+        engine: answering(false),
+        store: a,
+        graph,
+        child: ctx(p),
+        hosts: () => true,
+        session: { sessionId: 's', recordMath: () => {}, recordItem: () => {} },
+        answered: async (id, seed) => probeAnswered(await a.events(), id, seed),
+      },
+      ra.run(),
+    );
+    await expect(guarded.answer({ kind: 'skip' }, { latencyMs: 3000 })).rejects.toBeInstanceOf(
+      ProbeAnsweredElsewhere,
+    );
+    // Even when both answers reached the log (no guard), the replay counts the box once.
+    await ra.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    await b.ingest(await a.events(), { source: 'server' });
+    const events = await b.events();
+    expect(ofType(events, 'placement.probe')).toHaveLength(3);
+    expect((await today(b, p)).run?.items).toBe(2);
+  });
+
+  it("a session that ran past midnight: the morning answers are today's, and today gets one set", async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    env.clock.set(new Date(2026, 11, 1, 20, 0).getTime());
+    await startSession(store, p);
+    const r = runnerFor(store, p, (await today(store, p)).run as PlacementRun, false);
+    await r.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    // The tablet sleeps with the box open; the next morning the child answers it.
+    env.clock.set(new Date(2026, 11, 2, 8, 0).getTime());
+    await r.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    // A new app session that morning: the morning answer belongs to today's set.
+    env.clock.advance(60_000);
+    await startSession(store, p);
+    const morning = await today(store, p);
+    expect(morning.status).toBe('play');
+    expect(morning.run?.session).toMatchObject({ index: 1, items: 1 });
+  });
+
+  it('a frustration stop is told before the answer resolves (the beat can be cut by a reload)', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    const stops: PlacementRun[] = [];
+    const r = createPlacementRunner(
+      {
+        engine: answering(false),
+        store,
+        graph,
+        child: ctx(p),
+        hosts: () => true,
+        session: { sessionId: 's', recordMath: () => {}, recordItem: () => {} },
+        onStop: (run) => stops.push(run),
+      },
+      (await today(store, p)).run as PlacementRun,
+    );
+    // Two quick wrong answers in a row: a frustration signal on the second (a rapid tap).
+    await r.answer({ kind: 'number', value: 0 }, { latencyMs: 3000 });
+    expect(stops).toHaveLength(0);
+    await r.answer({ kind: 'number', value: 0 }, { latencyMs: 100 });
+    expect(stops.map((s) => s.session.ended)).toEqual(['frustration']);
   });
 });
 

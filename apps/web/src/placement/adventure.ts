@@ -46,8 +46,11 @@ export function localDay(ts: number): string {
 }
 
 /**
- * What the replay reads: this placement's probes and the first `session.started` of each local
- * day (in fold order), so the engine opens one mini-session a day.
+ * What the replay reads: this placement's probes, each seed once (the first in fold order: two
+ * paired tablets that both answered one open box count it once), and one `session.started` at the
+ * start of each local day that has a session or a probe, so the engine opens one mini-session a
+ * day even when an app session ran past midnight. A day whose first event is a probe gets its start
+ * just before that probe.
  */
 export function replayEvents(
   events: readonly AnyEventEnvelope[],
@@ -55,19 +58,50 @@ export function replayEvents(
   placementId: string,
 ): AnyEventEnvelope[] {
   const days = new Set<string>();
+  const seeds = new Set<number>();
   const out: AnyEventEnvelope[] = [];
+  const dayStart = (e: AnyEventEnvelope): AnyEventEnvelope | null => {
+    const day = localDay(e.ts);
+    if (days.has(day)) return null;
+    days.add(day);
+    if (isEvent(e, 'session.started')) return e;
+    // A start of the day for the replay only (never written), 1 ms before the probe.
+    return {
+      ...e,
+      id: `${e.id}~day`,
+      ts: e.ts - 1,
+      type: 'session.started',
+      payload: { sessionId: `day:${day}`, budgetMinutes: 0, trigger: 'child' },
+    } as AnyEventEnvelope;
+  };
   for (const e of sortEvents(events)) {
     if (e.childId === null || e.childId.toLowerCase() !== childId.toLowerCase()) continue;
     if (isEvent(e, 'session.started')) {
-      const day = localDay(e.ts);
-      if (days.has(day)) continue;
-      days.add(day);
-      out.push(e);
+      const start = dayStart(e);
+      if (start) out.push(start);
     } else if (isEvent(e, 'placement.probe') && e.payload.placementId === placementId) {
+      if (seeds.has(e.payload.seed)) continue;
+      seeds.add(e.payload.seed);
+      const start = dayStart(e);
+      if (start) out.push(start);
       out.push(e);
     }
   }
   return out;
+}
+
+/** Whether the log already holds an answer to this probe of this placement (any device). */
+export function probeAnswered(
+  events: readonly AnyEventEnvelope[],
+  placementId: string,
+  seed: number,
+): boolean {
+  return events.some(
+    (e) =>
+      isEvent(e, 'placement.probe') &&
+      e.payload.placementId === placementId &&
+      e.payload.seed === seed,
+  );
 }
 
 export type AdventureStatus =

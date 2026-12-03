@@ -34,15 +34,26 @@ import { useWindDownAfter } from '@/island/useWindDownAfter';
 import { createAnswerTime } from '@/runner/answerTime';
 import { childContext } from '@/runner/childContext';
 import { createIdleWatch, type IdleWatch } from '@/runner/idleWatch';
-import { createPlacementRunner, type PlacementRunner } from '@/runner/PlacementRunner';
+import {
+  createPlacementRunner,
+  type PlacementRunner,
+  ProbeAnsweredElsewhere,
+} from '@/runner/PlacementRunner';
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock } from '@/runner/visibleClock';
 import { PlayFrame, PlayItemScreen } from '@/workshops/play/PlayScreen';
 import { tellItem } from '@/workshops/play/tellItem';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
-import { type Adventure, adventureState, localDay, type PlacementRun } from './adventure';
+import {
+  type Adventure,
+  adventureState,
+  localDay,
+  type PlacementRun,
+  probeAnswered,
+} from './adventure';
 import { CargoBox, CargoPile, CargoRow, FeltMoon } from './CargoArt';
 import { inviteShownOn, markInviteShown, markRested, restedDay } from './deviceNotes';
+import { tellStory } from './tellStory';
 
 /**
  * The beat between two boxes (look check 2): the guide cheers beside the box getting its bow, the
@@ -75,6 +86,8 @@ export default function PlacementScreen({
   const [view, setView] = useState<View>({ kind: 'loading' });
   const runner = useRef<PlacementRunner | null>(null);
   const [probeNo, setProbeNo] = useState(0);
+  /** The local day the open mini-session belongs to. */
+  const runnerDay = useRef('');
 
   /** Leaves to the island, or to the sunset when the session wound down meanwhile. */
   const leave = useCallback(() => {
@@ -93,6 +106,17 @@ export default function PlacementScreen({
           graph: content.store.graph,
           child: ctx,
           hosts: pierPlayable,
+          answered: async (placementId, seed) =>
+            probeAnswered(
+              await store.db.events.where('type').equals('placement.probe').toArray(),
+              placementId,
+              seed,
+            ),
+          // Noted at once, before the beat: a reload during it must not lose a frustration stop.
+          onStop: (stopped) => {
+            if (stopped.session.ended === 'frustration' && stopped.done === null)
+              markRested(child.id, stopped.placementId, localDay(store.now()));
+          },
           session: {
             sessionId: session.sessionId,
             recordMath: (ms) => controller.recordMath(ms),
@@ -101,17 +125,18 @@ export default function PlacementScreen({
         },
         run,
       );
+      runnerDay.current = localDay(store.now());
       setProbeNo((n) => n + 1);
       setView({ kind: 'probe' });
     },
     [child, store, content, session, controller],
   );
 
-  // What today holds, from the log.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when the screen opens
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
+  // What today holds, from the log: when the screen opens, after a day changed under an open
+  // mini-session, and when another tablet answered the box on screen.
+  const load = useCallback(
+    async (alive: () => boolean) => {
+      runner.current = null;
       const engine = await import('@number-island/engine');
       const ctx = childContext(child, await store.childSettings(child.id));
       const events = await store.events();
@@ -124,7 +149,7 @@ export default function PlacementScreen({
         restedDay: restedDay(child.id),
         now,
       });
-      if (!alive) return;
+      if (!alive()) return;
       switch (adventure.status) {
         case 'done':
         case 'rested':
@@ -137,7 +162,7 @@ export default function PlacementScreen({
               childId: child.id,
             });
           }
-          if (alive) onDone();
+          if (alive()) onDone();
           return;
         case 'invite':
           if (inviteShownOn(child.id) === localDay(now)) {
@@ -151,25 +176,41 @@ export default function PlacementScreen({
           if (adventure.run) await startRunner(adventure.run);
           return;
       }
-    })().catch(raise);
+    },
+    [child, store, content, onDone, startRunner],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when the screen opens
+  useEffect(() => {
+    let alive = true;
+    load(() => alive).catch(raise);
     return () => {
       alive = false;
     };
   }, []);
+
+  /** The log moved under the screen (another tablet, or a new day): start again from it. */
+  const reload = useCallback(() => {
+    setView({ kind: 'loading' });
+    load(() => true).catch(raise);
+  }, [load, raise]);
 
   /** After an answer: the next box, or the end of today's boxes. */
   const afterAnswer = useCallback(
     (run: PlacementRun) => {
       if (leaveForWindDown()) return;
       if (runner.current?.current()) {
+        // A mini-session is a local day: past midnight, the log decides what today holds.
+        if (localDay(store.now()) !== runnerDay.current) {
+          reload();
+          return;
+        }
         setProbeNo((n) => n + 1);
         return;
       }
-      if (run.session.ended === 'frustration')
-        markRested(child.id, run.placementId, localDay(store.now()));
       setView({ kind: run.done !== null ? 'done' : 'rest' });
     },
-    [child.id, leaveForWindDown, store],
+    [leaveForWindDown, store, reload],
   );
 
   if (view.kind === 'loading') return null;
@@ -212,7 +253,7 @@ export default function PlacementScreen({
       audio={audio}
       onLeave={leave}
       onAnswered={afterAnswer}
-      onError={raise}
+      onError={(e) => (e instanceof ProbeAnsweredElsewhere ? reload() : raise(e))}
     />
   );
 }
@@ -441,11 +482,17 @@ function StoryScreen({
   const { audio } = useAppServices();
   const guide = useGuide();
   const height = useGuideHeight();
+  // The lines in order; a line cut off (the child tapped on, the next screen spoke) ends the
+  // telling, and nothing is said once the screen has gone (it would talk over the first box).
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const tell = useCallback(() => {
-    void (async () => {
-      await audio.say(line).catch(() => {});
-      if (follow) await audio.say(follow).catch(() => {});
-    })();
+    void tellStory(audio, follow ? [line, follow] : [line], () => gone.current);
   }, [audio, line, follow]);
   useEffect(() => tell(), [tell]);
   return (

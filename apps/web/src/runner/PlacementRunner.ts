@@ -43,6 +43,24 @@ export interface PlacementRunnerDeps {
   session: Pick<RunnerSession, 'sessionId' | 'recordMath' | 'recordItem'>;
   /** Whether the screen can draw a template (the Practice Pier's `pierPlayable`). */
   hosts(template: ItemTemplate): boolean;
+  /**
+   * Whether the log already holds an answer to this probe (another paired tablet answered the same
+   * open box): then nothing is written and `answer` rejects with `ProbeAnsweredElsewhere`.
+   */
+  answered?(placementId: string, seed: number): Promise<boolean>;
+  /**
+   * Called as soon as an answer that ended the mini-session or the placement is written, before the
+   * screen's beat (a reload during the beat must not lose a frustration stop).
+   */
+  onStop?(run: PlacementRun): void;
+}
+
+/** The probe on screen was answered on another device: rebuild the run from the log. */
+export class ProbeAnsweredElsewhere extends Error {
+  constructor(placementId: string, seed: number) {
+    super(`placement ${placementId}: probe ${seed} was already answered`);
+    this.name = 'ProbeAnsweredElsewhere';
+  }
 }
 
 export interface PlacementRunner {
@@ -119,6 +137,9 @@ export function createPlacementRunner(
       busy = true;
       try {
         const { item } = now;
+        if (await deps.answered?.(run.placementId, item.seed)) {
+          throw new ProbeAnsweredElsewhere(run.placementId, item.seed);
+        }
         const latencyMs = Math.max(0, Math.round(meta.latencyMs));
         const skipped = r.kind === 'skip';
         const correct = !skipped && engine.checkResponse(item, r).correct;
@@ -168,6 +189,7 @@ export function createPlacementRunner(
         session.recordMath(latencyMs);
         session.recordItem();
         run = next;
+        if (next.done !== null || next.session.ended !== null) deps.onStop?.(next);
         present();
         return run;
       } finally {
