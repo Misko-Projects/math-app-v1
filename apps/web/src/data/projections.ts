@@ -36,7 +36,7 @@ import {
   withSettingDefaults,
 } from '@number-island/shared';
 import type { ProjectionRow } from './db';
-import { countedLearnerEvents } from './placementEvents';
+import { countedFamilyEvents, countedLearnerEvents } from './placementEvents';
 
 /**
  * Bump when any fold the cache stores changes behaviour (engine folds, the inputs passed to them,
@@ -156,7 +156,8 @@ export function foldRow(
       isK: inputs.children.get(child) ?? false,
     });
   } else if (key === 'island') data = foldIsland(events, gameData);
-  else if (key === 'inventory') data = foldInventory(events);
+  // A strand mini-placement pays once, whatever tablets wrote (`placementEvents.ts`).
+  else if (key === 'inventory') data = foldInventory(countedFamilyEvents(events));
   else if (key === 'collection') data = foldCollection(events, gameData);
   else data = foldGoals(events, inputs.goalSettings);
   return {

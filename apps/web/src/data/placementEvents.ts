@@ -108,6 +108,39 @@ export function countedLearnerEvents<E extends AnyEventEnvelope>(
   );
 }
 
+/**
+ * A strand mini-placement's payment (`material.produced` whose `requestId` is the placement's
+ * `strand:` id): the rule `countedFamilyEvents` keeps only the first of each.
+ */
+export function isStrandPayment(e: AnyEventEnvelope): boolean {
+  return (
+    isEvent(e, 'material.produced') &&
+    typeof e.payload.requestId === 'string' &&
+    e.payload.requestId.startsWith(STRAND_PLACEMENT_PREFIX)
+  );
+}
+
+/**
+ * The events the family's inventory fold counts: every event, except that a strand
+ * mini-placement pays once (its first payment in fold order). Two offline tablets that both
+ * ended the same child's mini-placement each wrote one; after sync only the first counts.
+ */
+export function countedFamilyEvents<E extends AnyEventEnvelope>(events: readonly E[]): E[] {
+  if (!events.some(isStrandPayment)) return [...events];
+  const first = new Map<string, string>();
+  for (const e of sortEvents(events.filter(isStrandPayment))) {
+    if (!isEvent(e, 'material.produced')) continue;
+    const id = e.payload.requestId as string;
+    if (!first.has(id)) first.set(id, e.id);
+  }
+  return events.filter(
+    (e) =>
+      !isStrandPayment(e) ||
+      !isEvent(e, 'material.produced') ||
+      first.get(e.payload.requestId as string) === e.id,
+  );
+}
+
 /** The id prefix of a per-strand mini-placement (`strand:<childId>:<STRAND>`). */
 export const STRAND_PLACEMENT_PREFIX = 'strand:';
 

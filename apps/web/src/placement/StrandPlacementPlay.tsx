@@ -61,9 +61,15 @@ export async function endStrandPlacement(
       (e) => e.childId !== null && e.childId.toLowerCase() === child.id.toLowerCase(),
     );
     return {
-      answered: mine.some(
-        (e) => isEvent(e, 'placement.probe') && e.payload.placementId === placementId,
-      ),
+      // How many items are answered (each seed once): an answer that commits while the end is
+      // being written changes it, so the guard retries and the completion includes it.
+      answered: new Set(
+        mine.flatMap((e) =>
+          isEvent(e, 'placement.probe') && e.payload.placementId === placementId
+            ? [e.payload.seed]
+            : [],
+        ),
+      ).size,
       completed: mine.some(
         (e) => isEvent(e, 'placement.completed') && e.payload.placementId === placementId,
       ),
@@ -73,7 +79,7 @@ export async function endStrandPlacement(
   for (let tries = 0; tries < 3; tries++) {
     const events = await store.events();
     const before = facts(events);
-    if (!before.answered) return {};
+    if (before.answered === 0) return {};
     const batch: Parameters<DataStore['appendBatch']>[0][number][] = [];
     if (!before.completed) {
       const state = await store.skillStates(child.id);
@@ -122,51 +128,22 @@ export async function endStrandPlacement(
 
 export function StrandPlacementPlay({
   child,
-  request,
   strand,
-  placementId,
-  onEnd,
+  onLeave,
+  track,
 }: {
   child: ChildProfile;
-  /** The planned request it replaces: its materials are what the card promised. */
-  request: PlannedRequest;
   strand: StrandId;
-  placementId: string;
-  /** The request is over (however the child left): what it paid. Called once. */
-  onEnd: (paid: Recipe) => void;
+  /** The child is done (the runner stopped, Home, the wind-down): the host ends the request. */
+  onLeave: () => void;
+  /** Each answer as it is being written: the host waits for it before ending the request. */
+  track: (answer: Promise<unknown>) => void;
 }) {
   const { store, content, audio } = useAppServices();
   const { session, controller } = useSession();
   const raise = useRaise();
   const runner = useRef<PlacementRunner | null>(null);
   const [probeNo, setProbeNo] = useState(0);
-  const ended = useRef(false);
-  const onEndRef = useRef(onEnd);
-  onEndRef.current = onEnd;
-
-  /** Ends the request once: completion and pay, then back to the island. */
-  const end = useCallback(() => {
-    if (ended.current) return;
-    ended.current = true;
-    runner.current = null;
-    void (async () => {
-      const engine = await import('@number-island/engine');
-      return endStrandPlacement(engine, store, {
-        child,
-        graph: content.store.graph,
-        strand,
-        placementId,
-        card: request.reward.materials,
-        sessionId: session?.sessionId ?? null,
-      });
-    })().then(
-      (paid) => onEndRef.current(paid),
-      (e) => {
-        recordDiagnostic('strand-placement.end', e);
-        onEndRef.current({});
-      },
-    );
-  }, [store, content, child, strand, placementId, request, session]);
 
   const load = useCallback(
     async (alive: () => boolean) => {
@@ -183,10 +160,10 @@ export function StrandPlacementPlay({
       });
       if (!alive()) return;
       if (run.done !== null) {
-        end();
+        onLeave();
         return;
       }
-      runner.current = createPlacementRunner(
+      const base = createPlacementRunner(
         {
           engine,
           store,
@@ -207,9 +184,20 @@ export function StrandPlacementPlay({
         },
         run,
       );
+      // Every answer is handed to the host as it is written (an end must wait for it).
+      runner.current = {
+        run: () => base.run(),
+        current: () => base.current(),
+        idle: () => base.idle(),
+        answer: (r, meta) => {
+          const written = base.answer(r, meta);
+          track(written);
+          return written;
+        },
+      };
       setProbeNo((n) => n + 1);
     },
-    [child, store, content, strand, session, controller, end],
+    [child, store, content, strand, session, controller, onLeave, track],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when the screen opens
@@ -221,10 +209,6 @@ export function StrandPlacementPlay({
     };
   }, []);
 
-  // Left by Back or a route change: the request is over all the same.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on unmount only
-  useEffect(() => () => end(), []);
-
   const afterAnswer = useCallback(() => {
     const snap = controller.getSnapshot();
     const windingDown = snap.status === 'active' && snap.windDown !== null;
@@ -232,8 +216,8 @@ export function StrandPlacementPlay({
       setProbeNo((n) => n + 1);
       return;
     }
-    end();
-  }, [controller, end]);
+    onLeave();
+  }, [controller, onLeave]);
 
   const active = runner.current;
   if (!active) return null;
@@ -244,12 +228,12 @@ export function StrandPlacementPlay({
         runner={active}
         audio={audio}
         boxes={false}
-        onLeave={end}
+        onLeave={onLeave}
         onAnswered={afterAnswer}
         // Another tablet answered the same item, or the day changed: the request ends with what
         // was answered (the next plan offers the strand's ordinary request).
         onError={(e) =>
-          e instanceof ProbeAnsweredElsewhere || e instanceof DayChanged ? end() : raise(e)
+          e instanceof ProbeAnsweredElsewhere || e instanceof DayChanged ? onLeave() : raise(e)
         }
       />
     </div>

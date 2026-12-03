@@ -345,6 +345,79 @@ describe('what a mini-placement never touches (the first run and the cargo)', ()
   });
 });
 
+describe('review round 1', () => {
+  it('an answer that commits while the end is being written is in the completion', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const run = await play(store, p, await strandRun(store, p, strand), true, 1);
+    expect(run.done).toBeNull();
+    // The end reads the log before the second answer commits, and writes after it.
+    const r = runnerFor(store, p, run, true);
+    let answer: Promise<unknown> | null = null;
+    let first = true;
+    const racing = {
+      ...store,
+      events: async () => {
+        const snapshot = await store.events();
+        if (first) {
+          first = false;
+          answer = r.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
+          await answer;
+        }
+        return snapshot;
+      },
+    } as DataStore;
+    const paid = await endStrandPlacement(engine, racing, {
+      child: p,
+      graph,
+      strand,
+      placementId: strandPlacementId(p.id, strand),
+      card: CARD,
+      sessionId: 's',
+    });
+    expect(paid).toEqual(CARD);
+    const events = await store.events();
+    const id = strandPlacementId(p.id, strand);
+    const probes = ofType(events, 'placement.probe').filter(
+      (e) => (e.payload as { placementId: string }).placementId === id,
+    );
+    const done = ofType(events, 'placement.completed').filter(
+      (e) => (e.payload as { placementId: string }).placementId === id,
+    );
+    expect(probes).toHaveLength(2);
+    expect(done.map((e) => (e.payload as { items: number }).items)).toEqual([2]);
+  });
+
+  it('two offline tablets that both end the same mini-placement: the card counts once after sync', async () => {
+    const env = testEnv();
+    const { p, store: a } = await placedChild(env, 'K', 'tablet-a');
+    const strand = await aStrandToPlace(a, p);
+    const shared = await a.events();
+    const b = await env.open('tablet-b');
+    await b.putProfile(p);
+    await b.ingest(shared, { source: 'server' });
+    const before = await a.inventory();
+    for (const s of [a, b]) {
+      await play(s, p, await strandRun(s, p, strand), false);
+      expect(await end(s, p, strand)).toEqual(CARD);
+    }
+    const fromA = (await a.events()).slice(shared.length);
+    const fromB = (await b.events()).filter((e) => !shared.some((x) => x.id === e.id));
+    await a.ingest(fromB, { source: 'server' });
+    await b.ingest(fromA, { source: 'server' });
+    for (const s of [a, b]) {
+      const inv = await s.inventory();
+      for (const [m, n] of Object.entries(CARD))
+        expect(inv.materials[m as keyof typeof inv.materials], m).toBe(
+          (before.materials[m as keyof typeof before.materials] ?? 0) + n,
+        );
+      const all = await s.events();
+      expect(ofType(all, 'material.produced')).toHaveLength(2);
+    }
+  });
+});
+
 describe('the cache equals a full fold with strand placements', () => {
   it('in any arrival order, with a second tablet’s copy of the completion and a late probe', async () => {
     const env = testEnv();

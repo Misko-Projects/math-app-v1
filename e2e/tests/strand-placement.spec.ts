@@ -143,6 +143,41 @@ test('a kindergartner reaching a never-placed strand gets its mini-placement as 
   }
 });
 
+test('Back while the mini-placement is still loading: the island offers it again, nothing written', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const child = {
+    id: '019c0000-0000-7000-8000-0000000026c3',
+    name: 'Cal',
+    grade: 'K' as const,
+    advanced: false,
+  };
+  await placed(page, child, 2);
+  const home = page.getByTestId('child-home');
+  await expect(home).toHaveAttribute('data-strand-placement', /.+/);
+  const requestId = (await home.getAttribute('data-strand-placement')) as string;
+  const before = (await localEvents(page)).length;
+  // Hold the mini-placement's screen chunk until the child has gone Back.
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/assets/StrandPlacementPlay-*.js', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.locator(`[data-request="${requestId}"]`).click();
+  await expect(page).toHaveURL(/\/workshop\//);
+  await page.goBack();
+  release();
+  await expect(home).toBeVisible();
+  // The island plans again: the request cards are back, the mini-placement offered again.
+  await expect(home).toHaveAttribute('data-strand-placement', /.+/);
+  await expect(page.locator('[data-request]').first()).toBeEnabled();
+  expect(await localEvents(page)).toHaveLength(before);
+});
+
 test('an advanced grade 2 child who got every box right has verification work on day 0', async ({
   page,
 }) => {
