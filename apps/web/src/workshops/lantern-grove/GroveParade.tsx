@@ -7,10 +7,10 @@
 import { BuildingArtView, useNarrationText, useReducedMotion } from '@number-island/ui';
 import { Lantern } from './GroveScene';
 
-/** A felt tree of the grove: a trunk and a round crown, with a lantern hung on it. */
+/** A felt tree of the grove: a trunk and a round crown, standing on the moss at y 150. */
 function Tree({ x, s = 1 }: { x: number; s?: number }) {
   return (
-    <g transform={`translate(${x} 0) scale(${s})`}>
+    <g transform={`translate(${x} ${150 - 150 * s}) scale(${s})`}>
       <rect x="-6" y="96" width="12" height="54" rx="3" fill="#5c4630" />
       <path d="M0 100V146" stroke="#8e6741" strokeWidth="1.2" strokeDasharray="3 3" />
       <path
@@ -52,12 +52,12 @@ export function GroveParade({ made }: { made: number }) {
         </g>
         <path d="M0 150H640V170H0Z" fill="#354d35" />
         <path d="M0 150H640" stroke="#4a6649" strokeWidth="3" />
-        <Tree x={40} s={0.9} />
-        <Tree x={130} s={0.7} />
+        <Tree x={44} s={0.62} />
+        <Tree x={104} s={0.48} />
       </svg>
-      <div className="relative flex h-[10.5rem] items-end justify-between gap-4 px-6 pb-3">
+      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),18rem)] items-end justify-between gap-4 px-6 pb-2">
         <div
-          className={`flex min-w-0 flex-wrap items-end justify-end gap-2 pb-2 pl-24 ${
+          className={`relative flex min-w-0 flex-wrap items-start justify-end gap-1.5 pt-[3px] pb-3 pl-20 before:absolute before:top-[3px] before:right-0 before:left-20 before:border-t-2 before:border-[#c89a69] before:content-[''] ${
             reduced ? '' : 'motion-safe:animate-[ni-grove-parade_1600ms_ease-out_1]'
           }`}
           data-testid="grove-parade-lanterns"
@@ -65,11 +65,16 @@ export function GroveParade({ made }: { made: number }) {
           {Array.from({ length: made }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: lanterns have no identity beyond their place
             <span key={i} className="flex-none">
-              <Lantern state="lit" size={40} />
+              <Lantern state="lit" size={36} />
             </span>
           ))}
         </div>
-        <BuildingArtView id="storehouse" stage={1} size={150} className="flex-none" />
+        <BuildingArtView
+          id="storehouse"
+          stage={1}
+          size={200}
+          className="h-full w-auto max-w-[40%] flex-none"
+        />
       </div>
     </div>
   );

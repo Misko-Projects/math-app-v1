@@ -653,7 +653,6 @@ const firefly: FeltDraw = ({ c, grain }) => (
       grain={grain}
     />
     <Piece d={circlePath(32, 18, 7)} fill={c.fill} edge={c.edge} keep grain={grain} />
-    <Thread d="M26.5,31H37.5M27,36H37" color={c.thread} width={1.3} />
     <Bead cx={29.3} cy={17.5} r={2.1} />
     <Bead cx={34.7} cy={17.5} r={2.1} />
     <Thread d="M30,11.5Q28,6 23.5,5M34,11.5Q36,6 40.5,5" color={c.edge} width={1.8} />

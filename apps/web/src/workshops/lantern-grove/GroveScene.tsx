@@ -92,7 +92,7 @@ function Moon() {
       width="22"
       height="30"
       viewBox="0 0 22 30"
-      className="absolute top-[8.25rem] right-px"
+      className="absolute top-[8.25rem] right-px -z-10"
       data-part="grove-moon"
     >
       <path
@@ -151,18 +151,19 @@ function Fern({ flip = false, h = 34 }: { flip?: boolean; h?: number }) {
  */
 function GroveScenery() {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       <div
-        className="absolute inset-x-0 top-0 h-[76px]"
+        className="absolute inset-x-0 top-0 -z-10 h-[76px]"
         style={{ backgroundImage: `url("data:image/svg+xml,${STARS}")` }}
         data-part="grove-stars"
       />
       <Moon />
-      <div className="absolute bottom-0 left-0 flex items-end" data-part="grove-ferns">
+      {/* Over the moss floor (the strip behind the footer), in the corners the string never reaches. */}
+      <div className="absolute bottom-0 left-0 z-0 flex items-end" data-part="grove-ferns">
         <Fern h={30} />
         <Fern flip h={22} />
       </div>
-      <div className="absolute right-0 bottom-0 flex items-end" data-part="grove-ferns">
+      <div className="absolute right-0 bottom-0 z-0 flex items-end" data-part="grove-ferns">
         <Fern h={22} />
         <Fern flip h={30} />
       </div>
@@ -193,7 +194,7 @@ export function Lantern({ state, size = 36 }: { state: LanternMark | 'to-come'; 
       aria-hidden="true"
       data-lantern={state}
     >
-      {lit && <circle cx="12" cy="15" r="13" fill="#f0cb78" opacity="0.35" />}
+      {lit && <circle cx="12" cy="15" r="10.5" fill="#f0cb78" opacity="0.22" />}
       <path d="M12 0V3.5" stroke="#c89a69" strokeWidth="1.2" />
       <rect x="5" y="3" width="14" height="3.5" rx="1.2" fill="#8e6741" />
       <rect
