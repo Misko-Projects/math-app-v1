@@ -6,6 +6,9 @@
 // new skill (cycled), and every request may reuse the same due reviews.
 //
 // Readings (recorded for 04 §7b):
+// - Day-0 verification (04 §5, Refs #26): with no frontier skill among the focus skills (only
+//   fact-fluency practice) and no queued remediation, unverified assumed skills (n = 0) join the
+//   due list now, deepest first, at most `concurrent` (`verificationNow`).
 // - Columns: request item counts use the K column for grades K and 1 and G2 otherwise; slices,
 //   concurrency and p* use the K column only for a K child.
 // - Request size: clamp(round(min(minutes·60, 180) / secondsPerItem), requestItems). A lesson task

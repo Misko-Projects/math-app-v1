@@ -136,9 +136,9 @@ State: `p(v)` = probability that skill `v` is known.
 - `p ≤ 0.30` → not known.
 - In between → unknown; the planner introduces these through normal practice.
 
-**Week-one verification:** assumed skills nearest the frontier get review tasks within 1–3 days. Failing one demotes it and every assumed descendant to `ready`/`locked` as the graph dictates.
+**Week-one verification:** assumed skills nearest the frontier get review tasks within 1–3 days. Failing one demotes it and every assumed descendant to `ready`/`locked` as the graph dictates. When a session has nothing new to learn (no frontier skill among its focus skills, only fact-fluency practice), the unverified assumed skills nearest the frontier (deepest first, at most the concurrency limit) are reviewed from day 0, beside the fluency practice (Refs #26).
 
-**Incremental placement:** when a child first reaches a strand they never placed into (e.g. FRA), run a 4–6 item mini-placement inside the first request of that strand.
+**Incremental placement:** when a child first reaches a strand they never placed into (e.g. FRA), run a 4–6 item mini-placement inside the first request of that strand. The request looks ordinary to the child and pays its card's materials whatever the answers; it ends when the runner stops, which can be before 4 items when no candidate remains (02 "Per-strand mini-placement").
 
 **Persistence:** every probe emits `placement.probe` (plus an `attempt` with `context: 'placement'`). When a placement (initial or per strand) stops, the runner emits `placement.completed` with the posterior and the assumed list (02 §5.8). `foldSkillStates` builds `LearnerState.placement.prior` from those events. An unfinished placement resumes from its probes on a later day.
 
