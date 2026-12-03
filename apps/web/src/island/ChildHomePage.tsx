@@ -11,7 +11,7 @@ import {
   SunsetShore,
   useSpeech,
 } from '@number-island/ui';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
@@ -262,6 +262,11 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
     };
   }, [recap, speak, navigate]);
 
+  // The sunset came by itself: the keyboard's focus moves to its "Okay".
+  const okay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    okay.current?.querySelector<HTMLButtonElement>('button:last-of-type')?.focus({ preventScroll: true });
+  }, []);
   return (
     <div className="relative h-dvh min-h-[600px] w-full overflow-hidden" data-testid="sunset">
       <SunsetShore
@@ -278,7 +283,7 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
             />
           </Suspense>
         ) : null}
-        <div className="flex flex-wrap items-center justify-center gap-5">
+        <div ref={okay} className="flex flex-wrap items-center justify-center gap-5">
           <SpeechBubble say="ui.winddown.done" tail="none" tone="sun" showText />
           <ReplayButton onPress={() => void speak()} />
           <BigButton

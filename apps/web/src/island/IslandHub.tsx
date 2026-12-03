@@ -278,13 +278,11 @@ export function IslandHub({
   ];
   // The first run's moment after the first build: the resident at the door, then the day's end.
   const target = firstRun?.kind === 'build' ? firstRun.target : null;
+  // `door`: the guide says a new friend lives here, then the resident says their line from their
+  // card for at least AT_DOOR_MS; `done`: the guide says the day is done, then the sunset.
   const [moment, setMoment] = useState<'door' | 'done' | null>(null);
   const firstLine =
-    moment === 'door' && target?.residentId
-      ? `res.${target.residentId}.hello`
-      : moment !== null
-        ? 'ui.firstrun.day-done'
-        : null;
+    moment === 'door' ? 'ui.firstrun.moved-in' : moment === 'done' ? 'ui.firstrun.day-done' : null;
   const earned = hub.result?.decor ?? [];
   // What the island is busy with: choosing a plot, or a building going up.
   const busy = build.placing !== null || build.construction !== null;
@@ -388,11 +386,14 @@ export function IslandHub({
     let cancel = () => {};
     (async () => {
       await whenQuiet(audio);
+      if (!alive) return;
+      await sayThrough(audio, { key: 'ui.firstrun.moved-in' });
+      await whenQuiet(audio);
+      if (!alive) return;
       const stood = new Promise<void>((resolve) => {
         cancel = buildClock.current.after(AT_DOOR_MS, resolve);
       });
-      if (target.residentId && alive)
-        await sayThrough(audio, { key: `res.${target.residentId}.hello` });
+      if (target.residentId) await sayThrough(audio, { key: `res.${target.residentId}.hello` });
       await stood;
       await whenQuiet(audio);
       if (!alive) return;
@@ -637,15 +638,18 @@ export function IslandHub({
     const b = plotBox(build.construction.plot, build.construction.footprint);
     return sceneMap.point(b.x + b.w / 2, b.y);
   })();
-  // Where the first home's resident stands: on the sand at the home's front right corner, about
-  // as tall as the plot is deep on screen.
+  // Where the first home's resident stands: in front of it, just south of its plot, so the door,
+  // the road's numbered stone and the child's badge on the home all stay in sight; about as tall
+  // as the plot is deep on screen.
   const door = (() => {
     const home = target ? island?.buildings[target.building.id] : undefined;
     if (!home || !sceneMap || moment === null) return null;
     const b = plotBox(home.plot, target?.building.footprint ?? [1, 1]);
-    const at = sceneMap.point(b.x + b.w, b.y + b.h);
-    const top = sceneMap.point(b.x, b.y);
-    return { at, size: Math.max(64, Math.round((at.top - top.top) * 0.9)) };
+    const back = sceneMap.point(b.x, b.y);
+    const front = sceneMap.point(b.x, b.y + b.h);
+    const size = Math.max(40, Math.round((front.top - back.top) * 0.9));
+    const feet = sceneMap.point(b.x + b.w / 2, b.y + b.h);
+    return { at: { left: feet.left, top: feet.top + size + 4 }, size };
   })();
   const buildings = Object.entries(island?.buildings ?? {})
     .map(([instanceId, b]) => ({
@@ -968,11 +972,15 @@ export function IslandHub({
             <MovedInCard
               gameData={gameData}
               residentId={target.residentId}
+              onHear={() => {
+                audio.cancelSpeech();
+                say(`res.${target.residentId}.hello`);
+              }}
               home={
                 <BuildingArtView
                   id={target.building.art.replace(/^building\//, '') as Parameters<typeof BuildingArtView>[0]['id']}
                   stage={target.level}
-                  size={120}
+                  size={72}
                 />
               }
             />

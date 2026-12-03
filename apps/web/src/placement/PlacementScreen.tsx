@@ -565,6 +565,14 @@ function StoryScreen({
   // The guide's width at this height (felt guides are about 0.8 as wide as tall): the controls
   // start to its right.
   const guideRoom = Math.round(height * 0.82);
+  // The screen came by itself (after the island's welcome, at the end of today's boxes): the
+  // keyboard's focus moves to its one big button.
+  const controls = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The big button is the last control of the column.
+    const buttons = controls.current?.querySelectorAll('button');
+    buttons?.[buttons.length - 1]?.focus({ preventScroll: true });
+  }, []);
   return (
     <PlayFrame
       testId={testId}
@@ -610,6 +618,7 @@ function StoryScreen({
       </span>
       {/* The controls stand above the ground, to the guide's right: nothing on sea or sand. */}
       <div
+        ref={controls}
         className="relative z-10 flex flex-col items-end gap-3"
         data-testid="placement-controls"
         style={{ paddingLeft: guideRoom }}

@@ -2826,6 +2826,10 @@ ui.firstrun.build:
   text: "Let's build a home for a new friend!"
   voice: guide
   level: K
+ui.firstrun.moved-in:
+  text: "A new friend lives here now!"
+  voice: guide
+  level: K
 ui.firstrun.day-done:
   text: "What a great first day! The sun is going down."
   voice: guide
