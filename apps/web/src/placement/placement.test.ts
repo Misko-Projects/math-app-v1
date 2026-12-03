@@ -372,9 +372,7 @@ describe('days and resuming', () => {
       now: store.now() + 2 * DAY,
       minutes: 15,
     });
-    const reviewed = requests
-      .flatMap((r) => r.tasks)
-      .filter((t) => assumed3.includes(t.skillId));
+    const reviewed = requests.flatMap((r) => r.tasks).filter((t) => assumed3.includes(t.skillId));
     expect(reviewed.length).toBeGreaterThan(0);
   });
 

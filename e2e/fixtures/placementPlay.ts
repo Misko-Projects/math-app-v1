@@ -2,8 +2,8 @@
 // Playwright's clock (`page.clock.install()` before the app opens): before each answer the clock
 // jumps ahead, so no answer is a rapid tap, and after it the clock runs the beat between boxes.
 
-import { expect, type Locator, type Page } from '@playwright/test';
 import type { GeneratedItem } from '@number-island/shared';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { probeItem } from './placementMirror';
 import { ANSWER } from './workshopPlay';
 
@@ -63,9 +63,17 @@ async function everyGarden(s: Locator, count: number): Promise<void> {
   for (let r = 1; r * r <= area; r += 1) if (area % r === 0) ways.push([r, area / r]);
   for (const [i, [rows, cols]] of ways.slice(0, count).entries()) {
     await s.getByRole('button', { name: new RegExp(`Garden ${i + 1}: rows$`) }).click();
-    await s.getByRole('group', { name: 'Numbers' }).getByRole('button', { name: String(rows), exact: true }).click();
-    await s.getByRole('button', { name: new RegExp(`Garden ${i + 1}: squares in each row$`) }).click();
-    await s.getByRole('group', { name: 'Numbers' }).getByRole('button', { name: String(cols), exact: true }).click();
+    await s
+      .getByRole('group', { name: 'Numbers' })
+      .getByRole('button', { name: String(rows), exact: true })
+      .click();
+    await s
+      .getByRole('button', { name: new RegExp(`Garden ${i + 1}: squares in each row$`) })
+      .click();
+    await s
+      .getByRole('group', { name: 'Numbers' })
+      .getByRole('button', { name: String(cols), exact: true })
+      .click();
   }
   await s.getByRole('button', { name: 'Check' }).click();
 }
@@ -78,7 +86,9 @@ async function orderFromItem(s: Locator, item: GeneratedItem): Promise<void> {
     fixed?: Record<number, string>;
   };
   const fixed = new Set(Object.values(w.fixed ?? {}));
-  const sorted = [...w.items].sort((a, b) => (w.direction === 'desc' ? b.value - a.value : a.value - b.value));
+  const sorted = [...w.items].sort((a, b) =>
+    w.direction === 'desc' ? b.value - a.value : a.value - b.value,
+  );
   const board = s.locator('.ni-ord');
   for (const [i, it] of sorted.entries()) {
     if (fixed.has(it.id)) continue;
@@ -123,7 +133,11 @@ export async function canAnswer(page: Page): Promise<boolean> {
   const format = await stage(page).locator('.ni-widget').getAttribute('data-format');
   if (format && (format in ANSWER || format === 'number-line-jump')) return true;
   if (format === 'puzzle-grid')
-    return (await stage(page).getByRole('button', { name: /Garden \d+: rows$/ }).count()) > 0;
+    return (
+      (await stage(page)
+        .getByRole('button', { name: /Garden \d+: rows$/ })
+        .count()) > 0
+    );
   const item = await currentItem(page);
   if (item.answer.kind === 'number' && (await numberTiles(stage(page)).count()) > 0) return true;
   return (
@@ -178,11 +192,17 @@ export async function answerProbe(page: Page): Promise<string> {
         await typeDigits(s, v);
       }
       await s.getByRole('button', { name: 'Check' }).click();
-    } else if (a.kind === 'number' && typeof a.value === 'number' && (await numberTiles(s).count()) > 0) {
+    } else if (
+      a.kind === 'number' &&
+      typeof a.value === 'number' &&
+      (await numberTiles(s).count()) > 0
+    ) {
       // One number from a row of number tiles (number-bond…): its empty box, then the number.
       const empty = s.getByRole('button', { name: /:$/ });
       if ((await empty.count()) > 0) await empty.first().click();
-      await numberTiles(s).getByRole('button', { name: String(a.value), exact: true }).click();
+      await numberTiles(s)
+        .getByRole('button', { name: String(a.value), exact: true })
+        .click();
       await s.getByRole('button', { name: 'Check' }).click();
     } else {
       throw new Error(`no answerer for ${format} (${item.templateId}, answer ${a.kind})`);

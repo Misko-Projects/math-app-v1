@@ -66,7 +66,10 @@ test('journey 3: grade 2, above grade, every answer right: grade-3 skills assume
   expect(grade3.length).toBeGreaterThan(10);
   // Every live answer was right.
   const live = events.filter(
-    (e) => e.type === 'placement.probe' && e.ts >= START + 2 * DAY && e.payload.placementId === placementId,
+    (e) =>
+      e.type === 'placement.probe' &&
+      e.ts >= START + 2 * DAY &&
+      e.payload.placementId === placementId,
   );
   expect(live.length).toBe(formats.length);
   expect(live.every((e) => e.payload.correct === true)).toBe(true);

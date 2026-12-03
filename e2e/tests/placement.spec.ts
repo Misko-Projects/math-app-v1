@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { type LocalEvent, localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
+import { contentVersion } from '../fixtures/placementMirror';
 import {
   answerProbe,
   canAnswer,
@@ -9,7 +10,6 @@ import {
   sortedToday,
   startSorting,
 } from '../fixtures/placementPlay';
-import { contentVersion } from '../fixtures/placementMirror';
 
 // The placement adventure (05 §10 step 4, 04 §5; Refs #26), tap only, for a child local to this
 // browser (no pairing): a kindergartner's first mini-session to its happy end; "I haven't learned
@@ -76,7 +76,9 @@ test("a kindergartner's first mini-session, by taps, to its happy end", async ({
     new Set([expect.stringMatching(/^adventure:/)]),
   );
   // A kindergarten mini-session is 12 boxes and the placement goes on another day.
-  expect(ofType(events, 'placement.completed').filter((e) => e.payload.items !== 0)).toHaveLength(0);
+  expect(ofType(events, 'placement.completed').filter((e) => e.payload.items !== 0)).toHaveLength(
+    0,
+  );
 
   await page.getByRole('button', { name: 'Go to the island' }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();
