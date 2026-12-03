@@ -1,0 +1,135 @@
+// The placement adventure's state (05 §10 step 4, 04 §5; Refs #26): what the child gets before
+// the island, rebuilt from the event log every time. The run itself is never stored.
+//
+// - Days. One mini-session per local calendar day, for every grade. The engine starts a
+//   mini-session at each `session.started` it is given (`resumePlacement`), so it is given only the
+//   first `session.started` of each local day: Home, a closed tab or a wind-down the same day
+//   carry on the same mini-session, and the next day starts the next one.
+// - A frustration stop is not in the probe events (a probe event cannot carry the signal), so the
+//   device keeps the day of one (`restedToday`); the next day's first session ends it anyway.
+// - The adventure starts and resumes from the log without the grade prior (`placementEvents.ts`).
+
+import type * as EngineModule from '@number-island/engine';
+import { foldLearnerState, isEvent, sortEvents } from '@number-island/engine/shell';
+import type {
+  AnyEventEnvelope,
+  ChildContext,
+  LearnerState,
+  SkillGraph,
+} from '@number-island/shared';
+import {
+  ADVENTURE_PREFIX,
+  countedLearnerEvents,
+  hasMeasuredPlacement,
+} from '@/data/placementEvents';
+
+export type PlacementEngine = Pick<
+  typeof EngineModule,
+  | 'startPlacement'
+  | 'resumePlacement'
+  | 'nextProbe'
+  | 'recordProbe'
+  | 'completePlacement'
+  | 'probeTemplates'
+  | 'generateItem'
+  | 'checkResponse'
+>;
+
+export type PlacementRun = ReturnType<PlacementEngine['startPlacement']>;
+
+/** The local calendar day of a timestamp ("2026-12-02"), in the device's time zone. */
+export function localDay(ts: number): string {
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/**
+ * What the replay reads: this placement's probes and the first `session.started` of each local
+ * day (in fold order), so the engine opens one mini-session a day.
+ */
+export function replayEvents(
+  events: readonly AnyEventEnvelope[],
+  childId: string,
+  placementId: string,
+): AnyEventEnvelope[] {
+  const days = new Set<string>();
+  const out: AnyEventEnvelope[] = [];
+  for (const e of sortEvents(events)) {
+    if (e.childId === null || e.childId.toLowerCase() !== childId.toLowerCase()) continue;
+    if (isEvent(e, 'session.started')) {
+      const day = localDay(e.ts);
+      if (days.has(day)) continue;
+      days.add(day);
+      out.push(e);
+    } else if (isEvent(e, 'placement.probe') && e.payload.placementId === placementId) {
+      out.push(e);
+    }
+  }
+  return out;
+}
+
+export type AdventureStatus =
+  /** A measured initial placement has completed: nothing to offer, ever. */
+  | 'done'
+  /** No adventure has started: the invitation (once a day, until the first probe). */
+  | 'invite'
+  /** A mini-session is open: the next probe. */
+  | 'play'
+  /** Today's mini-session has ended: the island. */
+  | 'rested'
+  /** Every mini-session is used: `placement.completed` is owed (then the island). */
+  | 'finish';
+
+export interface Adventure {
+  status: AdventureStatus;
+  /** The run (for `invite`, a fresh one under a new id). Null when `done`. */
+  run: PlacementRun | null;
+  /** The learner state the run started from (the log without the grade prior). */
+  state: LearnerState | null;
+}
+
+export interface AdventureInput {
+  events: readonly AnyEventEnvelope[];
+  graph: SkillGraph;
+  child: ChildContext;
+  /** A new placement id's random part (a UUID), used only when no run is in progress. */
+  newId: string;
+  /** The day a frustration stop ended a mini-session of this run on this device, if any. */
+  restedDay: { placementId: string; day: string } | null;
+  /** Now (the store's clock). */
+  now: number;
+}
+
+/** The adventure as the log has it now. */
+export function adventureState(engine: PlacementEngine, input: AdventureInput): Adventure {
+  const { events, graph, child } = input;
+  if (hasMeasuredPlacement(events, child.childId)) return { status: 'done', run: null, state: null };
+  const state = foldLearnerState(countedLearnerEvents(events, child.childId, 'adventure'), graph, {
+    childId: child.childId,
+    isK: child.isK,
+  });
+  const inProgress = state.placement.inProgress;
+  if (inProgress === null || !inProgress.startsWith(ADVENTURE_PREFIX)) {
+    const run = engine.startPlacement({
+      graph,
+      child,
+      state,
+      placementId: `${ADVENTURE_PREFIX}${input.newId}`,
+      strand: null,
+    });
+    // A prior that has already converged leaves nothing to ask.
+    if (run.done !== null) return { status: 'done', run: null, state: null };
+    return { status: 'invite', run, state };
+  }
+  const run = engine.resumePlacement(
+    { graph, child, state, placementId: inProgress, strand: null },
+    replayEvents(events, child.childId, inProgress),
+  );
+  if (run.done !== null) return { status: 'finish', run, state };
+  const rested =
+    run.session.ended !== null ||
+    (input.restedDay?.placementId === inProgress && input.restedDay.day === localDay(input.now));
+  return { status: rested ? 'rested' : 'play', run, state };
+}

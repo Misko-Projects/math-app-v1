@@ -26,6 +26,8 @@ import { emptyRecap, type Recap, recapPhrases, sessionRecap } from './recap';
 const WindDownRecap = lazy(() => import('./WindDownRecap'));
 const loadCreator = () => import('./CreatorScreen');
 const CreatorScreen = lazy(loadCreator);
+const loadPlacement = () => import('@/placement/PlacementScreen');
+const PlacementScreen = lazy(loadPlacement);
 
 /**
  * The sunset stays this long before the picker comes back (a tap on "okay" goes sooner): from
@@ -53,6 +55,10 @@ export function ChildHomePage() {
   const navigate = useNavigate();
   const suggestion = suggestionFromState(location.state);
   const changeLook = useCallback(() => setDressing(true), []);
+  // The placement adventure (05 §10 step 4): once per visit of the child's home, after the guide
+  // and the creator. It decides from the log whether today holds anything; else the island.
+  const [placed, setPlaced] = useState(false);
+  const donePlacing = useCallback(() => setPlaced(true), []);
   // Fetch the creator's chunk ahead, so a tap on the avatar never opens a blank screen.
   useEffect(() => {
     void loadCreator().catch((e) => recordDiagnostic('creator.chunk', e));
@@ -85,6 +91,10 @@ export function ChildHomePage() {
             onDone={doneDressing}
             onWindDown={windDown}
           />
+        </Suspense>
+      ) : !placed && child.skipPlacement !== true ? (
+        <Suspense fallback={null}>
+          <PlacementScreen child={child} onDone={donePlacing} onWindDown={windDown} />
         </Suspense>
       ) : (
         <IslandHub

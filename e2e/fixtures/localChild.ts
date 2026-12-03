@@ -22,6 +22,11 @@ export interface LocalChild {
    * the child meets the creator once, after the guide, before the island.
    */
   avatarMade?: boolean;
+  /**
+   * Whether the placement adventure is offered (05 §10 step 4; default false: the child starts on
+   * the island, as every spec before the adventure expects).
+   */
+  placement?: boolean;
 }
 
 /**
@@ -84,6 +89,7 @@ export async function seedLocalChild(
                 picturePasswordHash: null,
                 ...(c.guide === null ? {} : { guide: c.guide ?? 'shelly' }),
                 ...(c.avatarMade === false ? {} : { avatarMade: true }),
+                ...(c.placement === true ? {} : { skipPlacement: true }),
                 createdAt: now + i,
                 updatedAt: now + i,
               });

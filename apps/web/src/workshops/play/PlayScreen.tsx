@@ -99,9 +99,15 @@ export function PlayItemScreen({
   onWidgetMount,
   onResponse,
   onInteract,
+  action,
+  cheer = false,
 }: {
   /** A themed workshop's id, on the frame. */
   workshop?: WorkshopId;
+  /** One more control in the top row's right group, where the lightbulb sits (placement: "I haven't learned this"). */
+  action?: ReactNode;
+  /** The guide cheers at the stage corner without a cue (placement: every answer the same). */
+  cheer?: boolean;
   /** The bottom row, in place of the beads alone. */
   bottom?: ReactNode;
   /** Null while the request loads. */
@@ -151,7 +157,7 @@ export function PlayItemScreen({
           )}
           {/* On a right answer the child's guide cheers at the stage corner (05 §1): an overlay
               that takes no room and no touch, gone with the cue. */}
-          {cue?.kind === 'right' && <GuideCheer guide={guide} />}
+          {(cue?.kind === 'right' || cheer) && <GuideCheer guide={guide} />}
         </>
       }
       top={
@@ -188,6 +194,7 @@ export function PlayItemScreen({
             )}
             <CueBadge cue={cue} />
             {item && phase === 'answer' && onHint && !picture && <HintButton onPress={onHint} />}
+            {item && action}
             {phase === 'feedback' && (
               <BigButton
                 label="ui.btn.next"

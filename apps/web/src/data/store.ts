@@ -161,6 +161,16 @@ export interface DataStore {
     payload: EventPayloads[T],
     opts: { childId: ChildId | null },
   ): Promise<EventEnvelope<T>>;
+  /**
+   * Appends several events of one child in ONE transaction: all are written or none is, and no
+   * reader sees some of them without the others (a placement probe's `attempt` and
+   * `placement.probe`, and the `placement.completed` of the probe that stopped it). Listeners run
+   * after the commit, once per event, in order.
+   */
+  appendBatch(
+    events: readonly { [T in AppendableEventType]: { type: T; payload: EventPayloads[T] } }[AppendableEventType][],
+    opts: { childId: ChildId },
+  ): Promise<AnyEventEnvelope[]>;
   ingest(events: readonly unknown[], opts: { source: 'server' | 'backup' }): Promise<IngestResult>;
   /** The whole log as wire envelopes, sorted by ts then id. */
   events(): Promise<AnyEventEnvelope[]>;
@@ -468,6 +478,9 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         !row ||
         row.version !== expectedVersion(key, inp) ||
         (first !== undefined && !sortsAfter(row, first)) ||
+        // A placement's completion can change which placement events the child's fold counts
+        // (`placementEvents.ts`): the skills row is refolded whole, in this same transaction.
+        (childOfSkillsKey(key) !== null && mine.some((e) => e.type === 'placement.completed')) ||
         ((opts.verifyAll || first !== undefined) && !rowIntact(row))
       ) {
         out.push(foldRow(key, await fullLog(), inp));
@@ -668,6 +681,21 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       });
       notifyAppend(envelope);
       return envelope as EventEnvelope<typeof type>;
+    },
+
+    async appendBatch(events, { childId }) {
+      if (events.some((e) => (e.type as EventType) === 'child.deleted')) {
+        throw new DataStoreError('forbidden_type', 'child.deleted is created only by the server');
+      }
+      const { record } = await ensureDevice();
+      const written = await db.transaction('rw', all, async () => {
+        const out: AnyEventEnvelope[] = [];
+        // Awaited one by one in the async scope: Dexie keeps the transaction open for its zone.
+        for (const e of events) out.push(await writeEvent(record, e.type, e.payload, childId));
+        return out;
+      });
+      for (const e of written) notifyAppend(e);
+      return written;
     },
 
     async ingest(raw, { source }) {

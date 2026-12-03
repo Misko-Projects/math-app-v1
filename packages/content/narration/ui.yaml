@@ -2771,3 +2771,51 @@ ui.avatar.cloth.charcoal:
 ui.avatar.cloth.plum:
   text: "Plum"
   level: K
+
+# The placement adventure (05 §10 step 4, 04 §5; apps/web/src/placement): the child helps their
+# guide sort boxes a boat left on the beach. Every answer gets the same thanks, right or wrong;
+# nothing here says right, wrong or score.
+ui.placement.invite:
+  text: "A boat left boxes on the beach! Help me sort them?"
+  voice: guide
+  level: K
+ui.placement.invite.skip:
+  text: "Not learned it yet? Tap the little plant."
+  voice: guide
+  level: K
+ui.placement.start:
+  text: "Let's sort!"
+  level: K
+ui.placement.skip:
+  text: "I haven't learned this yet"
+  level: K
+ui.placement.skip.kind:
+  text: "That's okay! Here is another box."
+  voice: guide
+  level: K
+ui.placement.thanks.1:
+  text: "Thank you!"
+  voice: guide
+  level: K
+ui.placement.thanks.2:
+  text: "Into the pile!"
+  voice: guide
+  level: K
+ui.placement.thanks.3:
+  text: "One more box sorted!"
+  voice: guide
+  level: K
+ui.placement.rest:
+  text: "Great sorting! More boxes tomorrow!"
+  voice: guide
+  level: K
+ui.placement.done:
+  text: "All sorted! Thank you for your help!"
+  voice: guide
+  level: K
+ui.placement.to-island:
+  text: "Go to the island"
+  level: K
+ui.placement.progress:
+  text: "Boxes sorted"
+  level: K

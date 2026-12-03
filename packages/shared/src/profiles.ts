@@ -31,6 +31,12 @@ export interface ChildProfile {
    * once, after the guide chooser, on the stored look. Synced with the profile (LWW).
    */
   avatarMade?: true;
+  /**
+   * The placement adventure (05 §10 step 4) is not offered to this child: seeded demo and test
+   * profiles that start on the island. Absent for every real child: the adventure is offered until
+   * a measured placement completes (whether one has is read from the event log, not from here).
+   */
+  skipPlacement?: true;
   createdAt: number;
   updatedAt: number;
   deletedAt?: number;
@@ -49,6 +55,7 @@ export const childProfileSchema = z.object({
   picturePasswordHash: z.string().min(1).nullable(),
   guide: guideIdSchema.optional(),
   avatarMade: z.literal(true).optional(),
+  skipPlacement: z.literal(true).optional(),
   createdAt: msEpochSchema,
   updatedAt: msEpochSchema,
   deletedAt: msEpochSchema.optional(),

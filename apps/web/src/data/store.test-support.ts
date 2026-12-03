@@ -140,6 +140,7 @@ export function profile(id: string, grade: ChildProfile['grade'], name = 'Kid'):
     picturePasswordHash: null,
     guide: 'shelly',
     avatarMade: true,
+    skipPlacement: true,
     createdAt: 0,
     updatedAt: 0,
   };
