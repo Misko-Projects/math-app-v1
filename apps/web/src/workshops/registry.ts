@@ -20,23 +20,25 @@ import type {
   InventoryState,
   IslandState,
   MaterialId,
+  PlannedRequest,
+  StrandId,
   WorkshopCapability,
   WorkshopId,
 } from '@number-island/shared';
 import { lanternGrove } from './lantern-grove';
 import { practicePier } from './practice-pier';
 import { roadCrew } from './road-crew';
+import { tenBoatDock } from './ten-boat-dock';
 import type { AppWorkshop } from './types';
 
 /** Every registered workshop. */
-export const WORKSHOPS: readonly AppWorkshop[] = [practicePier, roadCrew, lanternGrove];
+export const WORKSHOPS: readonly AppWorkshop[] = [practicePier, roadCrew, lanternGrove, tenBoatDock];
 
 /**
  * What each workshop makes (05 §4 "Produces") until its module registers; a registered
  * workshop's definition says its own, and its entry here goes. The Puzzle Tower makes no material.
  */
 export const UNREGISTERED_PRODUCTS: Readonly<Record<WorkshopId, readonly MaterialId[]>> = {
-  'ten-boat-dock': ['plank'],
   'treasure-beach': ['gem'],
   'brick-factory': ['brick'],
   'garden-terraces': ['produce'],
@@ -52,6 +54,33 @@ const registered = (id: WorkshopId) => WORKSHOPS.find((w) => w.id === id);
 
 export function workshopFor(id: WorkshopId): AppWorkshop {
   return registered(id) ?? practicePier;
+}
+
+/**
+ * The skill a request is about: its first lesson or practice task, else (a review-only request)
+ * its first task.
+ */
+function focusSkill(request: Pick<PlannedRequest, 'tasks'>): string | undefined {
+  const focus =
+    request.tasks.find((t) => t.context === 'lesson' || t.context === 'practice') ??
+    request.tasks[0];
+  return focus?.skillId;
+}
+
+/**
+ * Where a planned request is played (05 §4 "Strands"): a workshop that names the strands it plays
+ * (`routeStrands`) plays only requests whose focus skill is of one of them; the planner's other
+ * requests for it go to the Practice Pier, which hosts every format, until their own workshop
+ * exists. So the Ten-Boat Dock, the only number-pad host so far, never plays a multiplication or
+ * a clock request. A workshop without `routeStrands` plays every request it is sent.
+ */
+export function routeRequest<R extends Pick<PlannedRequest, 'workshopId' | 'tasks'>>(request: R): R {
+  const strands = registered(request.workshopId)?.routeStrands;
+  if (!strands) return request;
+  const strand = focusSkill(request)?.split('.')[0];
+  return strand !== undefined && strands.includes(strand as StrandId)
+    ? request
+    : { ...request, workshopId: practicePier.id };
 }
 
 /** A workshop that needs no building: its rule is `start` and its level 1 is free. */

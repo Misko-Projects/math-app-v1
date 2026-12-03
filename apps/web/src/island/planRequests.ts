@@ -26,7 +26,7 @@ import type {
 import { measuredPlacementAt } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
 import { playableTasks } from '@/workshops/practice-pier/pierRequest';
-import { workshopCapabilities } from '@/workshops/registry';
+import { routeRequest, workshopCapabilities } from '@/workshops/registry';
 
 export interface IslandPlan {
   requests: PlannedRequest[];
@@ -62,7 +62,7 @@ export function planIslandRequests(
     },
   );
   const requests = plan.requests
-    .map((request) => playableTasks(request, input.graph))
+    .map((request) => playableTasks(routeRequest(request), input.graph))
     .filter((request) => request.tasks.length > 0);
   const [first] = requests;
   const warmup =
