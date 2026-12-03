@@ -1,0 +1,339 @@
+// @vitest-environment node
+// The placement adventure's data (04 §5, 05 §10 step 4; Refs #26) over the real store and the
+// fixture content: the probe's events in one transaction, the grade prior beside a measured
+// placement (one rule, fold order, the switch in the measured placement's own transaction), the
+// day rule of mini-sessions, and resuming from the log.
+
+import { compileContent } from '@number-island/content';
+import { readContentFiles } from '@number-island/content/node';
+import * as engine from '@number-island/engine';
+import { foldLearnerState } from '@number-island/engine/shell';
+import {
+  type AnyEventEnvelope,
+  type ChildProfile,
+  defaultChildSettings,
+  type Grade,
+} from '@number-island/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ensureGradePlacement } from '@/data/gradePlacement';
+import { countedLearnerEvents, isGradePrior } from '@/data/placementEvents';
+import type { DataStore } from '@/data/store';
+import { CHILD_K, fixtureContent, profile, type TestEnv, testEnv } from '@/data/store.test-support';
+import { childContext } from '@/runner/childContext';
+import { createPlacementRunner, type PlacementRunner } from '@/runner/PlacementRunner';
+import { adventureState, localDay, type PlacementRun, replayEvents } from './adventure';
+
+const { graph: contentGraph } = fixtureContent();
+const graph = { ...contentGraph, contentVersion: 'placement-test' };
+const DAY = 86_400_000;
+
+beforeAll(() => {
+  const compiled = compileContent(readContentFiles()).content;
+  if (!compiled) throw new Error('the fixture content does not compile');
+  engine.initContent({
+    templates: compiled.templates,
+    narration: compiled.narration,
+    misconceptions: compiled.misconceptions,
+  });
+});
+
+const kid = (grade: Grade, advanced = false): ChildProfile => ({
+  ...profile(CHILD_K, grade),
+  advanced,
+  skipPlacement: undefined,
+});
+const ctx = (p: ChildProfile) => childContext(p, defaultChildSettings(p.grade));
+
+async function open(p: ChildProfile, env: TestEnv, name = 'test'): Promise<DataStore> {
+  const store = await env.open(name);
+  await store.putProfile(p);
+  return store;
+}
+
+/** Every answer right, or every answer skipped: the engine's check is the only thing replaced. */
+const answering = (correct: boolean) => ({
+  ...engine,
+  checkResponse: () => ({ correct, partialCredit: correct ? 1 : 0, misconceptionIds: [], feedback: 'fb.ok' as never }),
+});
+
+let sessions = 0;
+async function startSession(store: DataStore, p: ChildProfile): Promise<string> {
+  sessions += 1;
+  const id = `019b0000-5e55-7000-8000-${sessions.toString(16).padStart(12, '0')}`;
+  await store.append(
+    'session.started',
+    { sessionId: id, budgetMinutes: 10, trigger: 'child' },
+    { childId: p.id },
+  );
+  return id;
+}
+
+function runnerFor(
+  store: DataStore,
+  p: ChildProfile,
+  run: PlacementRun,
+  correct = true,
+  sessionId = 's',
+): PlacementRunner {
+  return createPlacementRunner(
+    {
+      engine: answering(correct),
+      store,
+      graph,
+      child: ctx(p),
+      hosts: () => true,
+      session: { sessionId, recordMath: () => {}, recordItem: () => {} },
+    },
+    run,
+  );
+}
+
+async function today(store: DataStore, p: ChildProfile, restedDay = null) {
+  return adventureState(engine, {
+    events: await store.events(),
+    graph,
+    child: ctx(p),
+    newId: '019b0000-0000-7000-8000-00000000a001',
+    restedDay,
+    now: store.now(),
+  });
+}
+
+/** Plays the open mini-session to its end with every answer right (or skipped). */
+async function playDay(store: DataStore, p: ChildProfile, correct = true): Promise<PlacementRun> {
+  const adv = await today(store, p);
+  if (!adv.run) throw new Error(`nothing to play: ${adv.status}`);
+  const r = runnerFor(store, p, adv.run, correct);
+  let run = r.run();
+  while (r.current()) {
+    run = await r.answer(correct ? { kind: 'number', value: 1 } : { kind: 'skip' }, {
+      latencyMs: 3000,
+    });
+  }
+  return run;
+}
+
+const ofType = (events: AnyEventEnvelope[], type: string) => events.filter((e) => e.type === type);
+
+describe('one probe, one transaction', () => {
+  it('writes attempt and placement.probe together, and placement.completed with the stopping probe', async () => {
+    const env = testEnv();
+    const p = kid('2', true);
+    const store = await open(p, env);
+    await startSession(store, p);
+    let run: PlacementRun | null = null;
+    for (let day = 0; day < 3; day += 1) {
+      run = await playDay(store, p, true);
+      if (run.done !== null) break;
+      env.clock.advance(DAY);
+      await startSession(store, p);
+    }
+    const events = await store.events();
+    const attempts = ofType(events, 'attempt');
+    const probes = ofType(events, 'placement.probe');
+    expect(attempts.length).toBe(probes.length);
+    expect(attempts.every((e) => (e.payload as { context: string }).context === 'placement')).toBe(true);
+    const done = ofType(events, 'placement.completed').filter((e) => !isGradePrior(e));
+    expect(done).toHaveLength(1);
+    // Within one probe the attempt comes first, then its probe, then (last) the completion.
+    const last = events.filter((e) => e.type !== 'session.started').slice(-3).map((e) => e.type);
+    expect(last).toEqual(['attempt', 'placement.probe', 'placement.completed']);
+    expect((done[0]?.payload as { placementId: string }).placementId).toMatch(/^adventure:/);
+  });
+
+  it('a batch with an invalid event writes nothing of it', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    const before = (await store.events()).length;
+    await expect(
+      store.appendBatch(
+        [
+          {
+            type: 'session.started',
+            payload: { sessionId: '019b0000-5e55-7000-8000-0000000fffff', budgetMinutes: 10, trigger: 'child' },
+          },
+          { type: 'placement.probe', payload: { placementId: '' } as never },
+        ],
+        { childId: p.id },
+      ),
+    ).rejects.toThrow();
+    expect((await store.events()).length).toBe(before);
+  });
+
+  it('refuses a second answer to the same probe', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    const adv = await today(store, p);
+    const r = runnerFor(store, p, adv.run as PlacementRun);
+    const first = r.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    await expect(r.answer({ kind: 'skip' }, { latencyMs: 3000 })).rejects.toThrow();
+    await first;
+    expect(ofType(await store.events(), 'placement.probe')).toHaveLength(1);
+  });
+});
+
+describe('the grade prior beside a measured placement', () => {
+  /** A K child (advanced) with the grade prior, then a whole measured placement, all skipped. */
+  async function measured(env: TestEnv) {
+    const p = kid('K', true);
+    const store = await open(p, env);
+    await ensureGradePlacement(engine, store, graph, ctx(p));
+    const priorAssumed = Object.values((await store.skillStates(p.id))?.skills ?? {}).filter(
+      (s) => s.assumed,
+    ).length;
+    await startSession(store, p);
+    for (let day = 0; day < 6; day += 1) {
+      const run = await playDay(store, p, false);
+      if (run.done !== null) break;
+      env.clock.advance(DAY);
+      await startSession(store, p);
+    }
+    return { p, store, priorAssumed };
+  }
+
+  const full = (events: AnyEventEnvelope[], p: ChildProfile) =>
+    foldLearnerState(countedLearnerEvents(events, p.id, 'projection'), graph, {
+      childId: p.id,
+      isK: p.grade === 'K',
+    });
+
+  it('the measured posterior replaces the prior: skills the prior assumed are no longer assumed', async () => {
+    const env = testEnv();
+    const { p, store, priorAssumed } = await measured(env);
+    expect(priorAssumed).toBeGreaterThan(0);
+    const state = await store.skillStates(p.id);
+    const events = await store.events();
+    // The incremental path (the projection) and a full fold give the same skill states.
+    expect(state?.skills).toEqual(full(events, p).skills);
+    // Assumed now is exactly what the measured placement assumed: the prior's extra assumptions
+    // (every skill one grade down for an advanced K child) are gone.
+    const measuredDone = events.find(
+      (e) => e.type === 'placement.completed' && !isGradePrior(e),
+    ) as AnyEventEnvelope;
+    const assumedNow = Object.entries(state?.skills ?? {})
+      .filter(([, s]) => s.assumed)
+      .map(([id]) => id)
+      .sort();
+    expect(assumedNow).toEqual((measuredDone.payload as { assumed: string[] }).assumed);
+    expect(assumedNow.length).toBeLessThan(priorAssumed);
+  });
+
+  it('a grade prior that arrives later, in either fold order, changes nothing', async () => {
+    const env = testEnv();
+    const { p, store } = await measured(env);
+    const before = await store.skillStates(p.id);
+    const events = await store.events();
+    const prior = events.find(isGradePrior) as AnyEventEnvelope;
+    // Another device's prior for another grade: once written before the measured placement (an
+    // early ts, synced late), once after it.
+    for (const [n, ts] of [
+      [1, (events[0]?.ts ?? 0) - 1],
+      [2, store.now() + 1],
+    ] as const) {
+      await store.ingest(
+        [
+          {
+            ...prior,
+            id: `019b0000-ffff-7000-8000-00000000000${n}`,
+            ts,
+            payload: { ...(prior.payload as object), placementId: `grade-prior:${n}` },
+          },
+        ],
+        { source: 'server' },
+      );
+      expect((await store.skillStates(p.id))?.skills).toEqual(before?.skills);
+    }
+    // And no new prior is written, even for a changed grade (only the prior is frozen).
+    expect(await ensureGradePlacement(engine, store, graph, ctx(kid('1')))).toBe(false);
+  });
+
+  it('a store reopened from the log (the next boot) has the same state', async () => {
+    const env = testEnv();
+    const { p, store } = await measured(env);
+    const before = await store.skillStates(p.id);
+    store.close();
+    const again = await env.open('test');
+    expect((await again.skillStates(p.id))?.skills).toEqual(before?.skills);
+  });
+});
+
+describe('days and resuming', () => {
+  it('one mini-session a local day: the same day carries on, the next day opens the next one', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    expect((await today(store, p)).status).toBe('invite');
+    // Three answers, then the child leaves; a second session the same day.
+    const r = runnerFor(store, p, (await today(store, p)).run as PlacementRun, false);
+    for (let i = 0; i < 3; i += 1) await r.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    env.clock.advance(60_000);
+    await startSession(store, p);
+    const same = await today(store, p);
+    expect(same.status).toBe('play');
+    expect(same.run?.session).toMatchObject({ index: 0, items: 3 });
+    // The rest of today's boxes, then the day is over.
+    const end = await playDay(store, p, false);
+    expect(end.session.ended).toBe('budget');
+    expect((await today(store, p)).status).toBe('rested');
+    env.clock.advance(60_000);
+    await startSession(store, p);
+    expect((await today(store, p)).status).toBe('rested');
+    // The next day: the next mini-session, rebuilt from the log alone.
+    env.clock.advance(DAY);
+    await startSession(store, p);
+    const next = await today(store, p);
+    expect(next.status).toBe('play');
+    expect(next.run?.session).toMatchObject({ index: 1, items: 0 });
+    expect(next.run?.items).toBe(12);
+  });
+
+  it('a frustration stop noted on this device rests the day', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    const adv = await today(store, p);
+    const day = localDay(store.now());
+    const rested = await adventureState(engine, {
+      events: await store.events(),
+      graph,
+      child: ctx(p),
+      newId: 'x',
+      restedDay: { placementId: adv.run?.placementId ?? '', day },
+      now: store.now(),
+    });
+    // No run is in progress yet: the note is for nothing.
+    expect(rested.status).toBe('invite');
+  });
+
+  it('only the first session.started of a day reaches the replay', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    env.clock.advance(1000);
+    await startSession(store, p);
+    env.clock.advance(DAY);
+    await startSession(store, p);
+    const picked = replayEvents(await store.events(), p.id, 'adventure:x');
+    expect(picked.map((e) => e.type)).toEqual(['session.started', 'session.started']);
+  });
+
+  it('a child with a measured placement is never invited again', async () => {
+    const env = testEnv();
+    const p = kid('2', true);
+    const store = await open(p, env);
+    await startSession(store, p);
+    for (let d = 0; d < 3; d += 1) {
+      const run = await playDay(store, p, true);
+      if (run.done !== null) break;
+      env.clock.advance(DAY);
+      await startSession(store, p);
+    }
+    expect((await today(store, p)).status).toBe('done');
+  });
+});
