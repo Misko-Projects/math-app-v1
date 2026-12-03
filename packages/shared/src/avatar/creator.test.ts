@@ -62,9 +62,7 @@ describe('the creator model (05 §9, issue #19)', () => {
     const sections = CREATOR_TABS.flatMap((t) => t.pages.flatMap((p) => p.sections));
     expect(CREATOR_TABS).toHaveLength(7);
     expect(new Set(sections).size).toBe(sections.length);
-    expect([...sections].sort()).toEqual(
-      [...Object.keys(AVATAR_OPTIONS), 'marks', 'buddy'].sort(),
-    );
+    expect([...sections].sort()).toEqual([...Object.keys(AVATAR_OPTIONS), 'marks', 'buddy'].sort());
   });
 
   it('locks what the data starts locked and the family has not unlocked', () => {

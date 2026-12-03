@@ -2,7 +2,7 @@ import type { AvatarSpec } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BuildingArtView } from '../../art/buildings/BuildingArt';
 import { pebblingFromResident } from '../../art/characters/pebbling';
-import { type BuddyChoice, CharacterCreator, EarnStars, type EarnInfo } from './CharacterCreator';
+import { type BuddyChoice, CharacterCreator, type EarnInfo, EarnStars } from './CharacterCreator';
 
 /*
  * The Character Creator (05 §9, 06 §2; issue #19). The fixtures mirror the shipped game data's

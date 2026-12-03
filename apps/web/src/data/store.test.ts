@@ -548,9 +548,7 @@ describe('profiles and settings (LWW per document)', () => {
         source: 'server',
       }),
     ).toBe(1);
-    await expect(
-      store.setAvatar('019c0000-0000-7000-8000-0000000000ff', look),
-    ).rejects.toThrow();
+    await expect(store.setAvatar('019c0000-0000-7000-8000-0000000000ff', look)).rejects.toThrow();
   });
 
   it('a session ends once: a second session.ended for it is refused, whatever its case', async () => {

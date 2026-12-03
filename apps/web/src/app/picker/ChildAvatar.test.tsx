@@ -98,7 +98,9 @@ describe('ChildAvatar (issue #19)', () => {
 
   it('never swaps a shown disc for the doll when the art arrives late (19a follow-up)', async () => {
     const { render, act } = await import('@testing-library/react');
-    const view = render(<ChildAvatar name="Ada" avatar={{ skinTone: 's03' }} index={0} size={168} />);
+    const view = render(
+      <ChildAvatar name="Ada" avatar={{ skinTone: 's03' }} index={0} size={168} />,
+    );
     expect(view.container.querySelector('[data-avatar="plain"]')).not.toBeNull();
     await act(async () => {
       await loadAvatarArt();

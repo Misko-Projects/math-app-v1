@@ -4,7 +4,7 @@ export {
   type BuddyChoice,
   CharacterCreator,
   type CharacterCreatorProps,
-  EarnStars,
   type EarnInfo,
+  EarnStars,
   optionKey,
 } from './CharacterCreator';

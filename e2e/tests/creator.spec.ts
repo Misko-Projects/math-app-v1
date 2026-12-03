@@ -93,7 +93,11 @@ test('a first-run child makes a character from scratch, by taps only', async ({ 
   await pick(page, 'Clothes', 'Shoe colour', 'Navy', 'Shoes');
   await pick(page, 'Hats and more', 'Hats', 'Beanie');
   await tab(page, 'Your buddy').click();
-  await creator(page).getByRole('radiogroup', { name: 'Pick a buddy' }).getByRole('radio').nth(3).click();
+  await creator(page)
+    .getByRole('radiogroup', { name: 'Pick a buddy' })
+    .getByRole('radio')
+    .nth(3)
+    .click();
 
   const chosen = await look(page);
   expect(chosen).toMatchObject({
@@ -239,7 +243,7 @@ async function checkFit(page: Page, vp: (typeof VIEWPORTS)[number]) {
       .filter((b) => Math.min(b.width, b.height) < size - 0.5).length;
     // Neighbours in a row are at least 12 px apart.
     const rows = new Map<number, DOMRect[]>();
-    for (const el of root.querySelectorAll('.ni-creator__grid > *')) {
+    for (const el of Array.from(root.querySelectorAll('.ni-creator__grid > *'))) {
       const b = r(el);
       rows.set(Math.round(b.top), [...(rows.get(Math.round(b.top)) ?? []), b]);
     }
@@ -279,7 +283,9 @@ test('a tap answers at once: the doll shows a top colour within one frame', asyn
         let n = 0;
         const tick = () => {
           n += 1;
-          if ((JSON.parse(doll.dataset.look ?? '{}') as { topColor?: string }).topColor === 'coral') {
+          if (
+            (JSON.parse(doll.dataset.look ?? '{}') as { topColor?: string }).topColor === 'coral'
+          ) {
             resolve(n);
           } else if (n < 10) requestAnimationFrame(tick);
           else resolve(n);

@@ -291,7 +291,9 @@ export function CharacterCreator({
                 <Pebbling {...buddy.pebbling} size={92} />
               </span>
             ) : null}
-            {hidden.length > 0 ? <HiddenNote look={look} label={text('ui.avatar.hidden.bow')} /> : null}
+            {hidden.length > 0 ? (
+              <HiddenNote look={look} label={text('ui.avatar.hidden.bow')} />
+            ) : null}
           </div>
           <div className="ni-creator__tools">
             <IconButton
@@ -344,6 +346,7 @@ export function CharacterCreator({
           <div className="ni-creator__board">
             {page.sections.map((section) =>
               section === 'marks' ? (
+                // biome-ignore lint/a11y/useSemanticElements: a group of on/off tiles laid out by the board grid; a fieldset brings its own box model
                 <div
                   key="marks"
                   role="group"
@@ -354,6 +357,7 @@ export function CharacterCreator({
                   <div className="ni-creator__grid">
                     <GroupHead section="marks" look={tileLookNow} />
                     {MARKS.map((m) => (
+                      // biome-ignore lint/a11y/useSemanticElements: a felt picture tile (kit .ni-pick) that toggles; an input cannot carry the picture and the felt
                       <button
                         key={m}
                         type="button"
@@ -500,6 +504,7 @@ function OptionGroup({
             const info = id !== null ? earn[id] : undefined;
             const name = text(optionKey(section, id));
             return (
+              // biome-ignore lint/a11y/useSemanticElements: a felt picture tile (kit .ni-pick) in a radiogroup with roving focus; an input cannot carry the picture and the felt
               <button
                 key={id ?? 'none'}
                 type="button"
@@ -598,6 +603,7 @@ function BuddyRow({
       {buddies.map((b) => {
         const on = b.id === chosen;
         return (
+          // biome-ignore lint/a11y/useSemanticElements: a felt picture tile (kit .ni-pick) in a radiogroup with roving focus; an input cannot carry the picture and the felt
           <button
             key={b.id}
             type="button"

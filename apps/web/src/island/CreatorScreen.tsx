@@ -18,15 +18,15 @@ import {
 } from '@number-island/shared';
 import {
   BUILDING_IDS,
-  BuildingArtView,
   type BuildingArtId,
+  BuildingArtView,
   pebblingFromResident,
 } from '@number-island/ui';
 import {
   type BuddyChoice,
   CharacterCreator,
-  EarnStars,
   type EarnInfo,
+  EarnStars,
 } from '@number-island/ui/creator';
 import { useCallback, useMemo, useRef } from 'react';
 import { useAppServices } from '@/app/AppServices';
@@ -43,7 +43,9 @@ const BUILDINGS: ReadonlySet<string> = new Set(BUILDING_IDS);
  * What earns each outfit (GameData.outfits): a building as the island draws it, or a star with
  * how many things to learn. Read from the data, so a new outfit rule needs no code here.
  */
-export function earnFor(gameData: Pick<GameData, 'outfits' | 'buildings'>): Record<string, EarnInfo> {
+export function earnFor(
+  gameData: Pick<GameData, 'outfits' | 'buildings'>,
+): Record<string, EarnInfo> {
   const out: Record<string, EarnInfo> = {};
   for (const { option, unlock } of gameData.outfits) {
     if ('building' in unlock) {

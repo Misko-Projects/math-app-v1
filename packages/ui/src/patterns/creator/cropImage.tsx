@@ -55,6 +55,7 @@ function svgOf(look: ResolvedAvatar, kind: PictureKind, key: string): string {
   const hit = svgs.get(key);
   if (hit !== undefined) return hit;
   const body = renderToStaticMarkup(
+    // biome-ignore lint/a11y/noSvgWithoutTitle: drawn into an image whose <img> is decorative (alt="")
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={PICTURES[kind].viewBox}>
       <defs>
         <PuffDef id="p" />
