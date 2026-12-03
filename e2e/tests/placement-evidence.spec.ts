@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { seedEvents, seedLocalChild } from '../fixtures/localChild';
+import { seedEvents, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
 import { allRightDays, contentVersion } from '../fixtures/placementMirror';
 import {
   answerProbe,
@@ -50,6 +50,8 @@ test('storyboard: a kindergartner at 960 × 600 with Shelly', async ({ page }) =
     placement: true,
   };
   await seedLocalChild(page, child);
+  // A new child's first run names the island before the boxes (05 §10 step 3).
+  await seedLocalEvents(page, [{ type: 'island.named', childId: child.id, payload: { name: 'Shell' } }]);
   await openChild(page, child.name);
   expect(await placementScreen(page)).toBe('invite');
   await shot(page, '01-k960-invitation');
@@ -87,7 +89,7 @@ test('storyboard: a kindergartner at 960 × 600 with Shelly', async ({ page }) =
   }
   expect(await placementScreen(page)).toBe('rest');
   await shot(page, '07-k960-more-tomorrow');
-  await page.getByRole('button', { name: 'Go to the island' }).click();
+  await page.getByRole('button', { name: "Let's build!" }).click();
   await page.clock.setSystemTime(START + DAY);
   await page.reload();
   await openChild(page, child.name);
@@ -117,7 +119,11 @@ test('storyboard: grade 2 at 1280 × 800 with 22, to the end of the placement', 
     days: 2,
     start: START,
   });
-  await seedEvents(page, earlier.events, contentVersion());
+  await seedEvents(
+    page,
+    [{ type: 'island.named', childId: child.id, ts: START, payload: { name: 'Shell' } }, ...earlier.events],
+    contentVersion(),
+  );
   await page.reload();
   await openChild(page, child.name);
   let first = true;
