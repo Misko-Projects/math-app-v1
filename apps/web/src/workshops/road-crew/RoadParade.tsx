@@ -48,13 +48,13 @@ export function RoadParade({
       <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-center gap-2 px-5">
         {/* The road's earlier stones, as the island draws them, then the new one: the road is longer. */}
         {behind.map((n) => (
-          <RoadStone key={n} n={n} className="h-[min(66%,84px)] w-auto flex-none" />
+          <RoadStone key={n} n={n} className="h-[min(66%,64px)] w-auto flex-none" />
         ))}
         {laid != null ? (
           <span
             role="img"
             aria-label={narrationText('ui.roadcrew.laid', { n: laid })}
-            className={`flex h-[min(92%,120px)] flex-none ${reduced ? '' : 'ni-road-onto'}`}
+            className={`flex h-[min(92%,90px)] flex-none ${reduced ? '' : 'ni-road-onto'}`}
             data-testid="road-crew-laid"
           >
             <RoadStone n={laid} state="counting" className="h-full w-auto" />
@@ -84,7 +84,7 @@ export function RoadParade({
           id="storehouse"
           stage={1}
           size={200}
-          className="h-[min(86%,150px)] w-auto max-w-[22%] flex-none"
+          className="h-[min(86%,120px)] w-auto max-w-[18%] flex-none"
         />
       </div>
     </div>
