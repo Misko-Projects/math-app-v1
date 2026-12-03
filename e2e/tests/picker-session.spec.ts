@@ -70,6 +70,15 @@ async function chooseGuide(page: Page): Promise<void> {
   await expect(invite.or(page.getByTestId('child-home'))).toBeVisible();
   if (await invite.isVisible()) await invite.getByRole('button', { name: 'Go home' }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();
+  // A new child's first run opens the island with its name sheet (05 §10 step 3), at most once a
+  // visit: closing it leaves the island as usual.
+  const naming = page.getByRole('dialog', { name: 'Name the island' });
+  const asksName = page.getByTestId('island-line').getByText('What is the name of our island?');
+  if ((await asksName.count()) > 0) {
+    await expect(naming).toBeVisible();
+    await naming.getByRole('button', { name: 'Go back' }).click();
+  }
+  await expect(naming).toHaveCount(0);
   await expect(
     page.getByTestId('island-guide').locator('svg[data-character="guide"]'),
   ).toHaveAttribute('data-guide', '22');

@@ -29,6 +29,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useAppServices } from '@/app/AppServices';
 import type { WindDownReason } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
+import { HammerIcon } from '@/island/building/BuildIcons';
 import { useWindDownAfter } from '@/island/useWindDownAfter';
 import { createAnswerTime } from '@/runner/answerTime';
 import { childContext } from '@/runner/childContext';
@@ -72,12 +73,18 @@ type View =
 export default function PlacementScreen({
   child,
   onDone,
+  onHome,
   onWindDown,
+  next = 'island',
 }: {
   child: ChildProfile;
   /** To the island (the adventure is over for today, or there is none). */
   onDone: () => void;
+  /** Home was tapped: the island as usual (default `onDone`). */
+  onHome?: () => void;
   onWindDown: (reason: WindDownReason) => void;
+  /** What the end of today's boxes leads to: the island, or the first build (05 §10 step 5). */
+  next?: 'island' | 'build';
 }) {
   const { store, content, audio } = useAppServices();
   const { session, controller } = useSession();
@@ -93,6 +100,10 @@ export default function PlacementScreen({
   const leave = useCallback(() => {
     if (!leaveForWindDown()) onDone();
   }, [leaveForWindDown, onDone]);
+  /** Home: to the island as usual, or to the sunset when the session wound down meanwhile. */
+  const home = useCallback(() => {
+    if (!leaveForWindDown()) (onHome ?? onDone)();
+  }, [leaveForWindDown, onHome, onDone]);
 
   const startRunner = useCallback(
     async (run: PlacementRun) => {
@@ -227,7 +238,7 @@ export default function PlacementScreen({
           label: 'ui.placement.start',
           onPress: () => run && void startRunner(run).catch(raise),
         }}
-        onHome={leave}
+        onHome={home}
       />
     );
   }
@@ -239,8 +250,12 @@ export default function PlacementScreen({
         line={rest ? 'ui.placement.rest' : 'ui.placement.done'}
         boxes="sorted"
         night={rest}
-        button={{ label: 'ui.placement.to-island', onPress: leave }}
-        onHome={leave}
+        button={
+          next === 'build'
+            ? { label: 'ui.firstrun.build-go', onPress: leave, icon: <HammerIcon size={44} /> }
+            : { label: 'ui.placement.to-island', onPress: leave }
+        }
+        onHome={home}
         mood="cheer"
       />
     );
@@ -252,7 +267,7 @@ export default function PlacementScreen({
       key={probeNo}
       runner={active}
       audio={audio}
-      onLeave={leave}
+      onLeave={home}
       onAnswered={afterAnswer}
       onError={(e) =>
         e instanceof ProbeAnsweredElsewhere || e instanceof DayChanged ? reload() : raise(e)
@@ -527,7 +542,7 @@ function StoryScreen({
   boxes: 'waiting' | 'sorted';
   /** "More boxes tomorrow": the moon in the sky, no sun. */
   night?: boolean;
-  button: { label: NarrationKey; onPress: () => void };
+  button: { label: NarrationKey; onPress: () => void; icon?: ReactNode };
   onHome: () => void;
   mood?: 'talk' | 'cheer';
 }) {
@@ -550,6 +565,14 @@ function StoryScreen({
   // The guide's width at this height (felt guides are about 0.8 as wide as tall): the controls
   // start to its right.
   const guideRoom = Math.round(height * 0.82);
+  // The screen came by itself (after the island's welcome, at the end of today's boxes): the
+  // keyboard's focus moves to its one big button.
+  const controls = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The big button is the last control of the column.
+    const buttons = controls.current?.querySelectorAll('button');
+    buttons?.[buttons.length - 1]?.focus({ preventScroll: true });
+  }, []);
   return (
     <PlayFrame
       testId={testId}
@@ -595,6 +618,7 @@ function StoryScreen({
       </span>
       {/* The controls stand above the ground, to the guide's right: nothing on sea or sand. */}
       <div
+        ref={controls}
         className="relative z-10 flex flex-col items-end gap-3"
         data-testid="placement-controls"
         style={{ paddingLeft: guideRoom }}
@@ -618,7 +642,7 @@ function StoryScreen({
           )}
           <BigButton
             label={button.label}
-            icon={<icons.ArrowIcon tone="light" />}
+            icon={button.icon ?? <icons.ArrowIcon tone="light" />}
             tone="leaf"
             showLabel
             onPress={button.onPress}

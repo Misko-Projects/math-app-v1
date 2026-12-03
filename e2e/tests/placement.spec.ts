@@ -1,5 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type LocalEvent, localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
+import {
+  type LocalEvent,
+  localEvents,
+  seedEvents,
+  seedLocalChild,
+  seedLocalEvents,
+} from '../fixtures/localChild';
 import { contentVersion } from '../fixtures/placementMirror';
 import {
   answerProbe,
@@ -34,6 +40,10 @@ async function begin(page: Page, child: ReturnType<typeof kid>) {
   await page.clock.install({ time: START });
   await page.route('**/audio/manifest.json', (route) => route.abort());
   await seedLocalChild(page, child);
+  // A new child's first run names the island before the boxes (05 §10 step 3): it has a name.
+  await seedLocalEvents(page, [
+    { type: 'island.named', childId: child.id, payload: { name: 'Shell' } },
+  ]);
   await openChild(page, child.name);
 }
 
@@ -81,7 +91,8 @@ test("a kindergartner's first mini-session, by taps, to its happy end", async ({
     0,
   );
 
-  await page.getByRole('button', { name: 'Go to the island' }).click();
+  // A new child's first round leads to the first build (05 §10 step 5), on the island.
+  await page.getByRole('button', { name: "Let's build!" }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();
 });
 
@@ -157,7 +168,8 @@ test('the next mini-session comes on a later day, not the same day', async ({ pa
   await startSorting(page);
   await playToEnd(page);
   expect(await placementScreen(page)).toBe('rest');
-  await page.getByRole('button', { name: 'Go to the island' }).click();
+  // A new child's first round leads to the first build (05 §10 step 5), on the island.
+  await page.getByRole('button', { name: "Let's build!" }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();
 
   // The same day: the island at once.

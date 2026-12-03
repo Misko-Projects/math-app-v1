@@ -2,7 +2,7 @@
 // the calm sunset when it winds down ("Great playing! See you next time!", no guilt, 05 §7), after
 // which the picker returns.
 
-import type { ChildProfile } from '@number-island/shared';
+import type { AnyEventEnvelope, ChildProfile, IslandState, Recipe } from '@number-island/shared';
 import {
   BigButton,
   icons,
@@ -11,14 +11,17 @@ import {
   SunsetShore,
   useSpeech,
 } from '@number-island/ui';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
+import { adventurePlacementId } from '@/placement/adventure';
+import { cargoRule, payCargo } from '@/placement/cargo';
 import { suggestionFromState } from './creatorEntry';
+import { firstBuildTarget, firstRunStep, hasBuilt, isNewcomer } from './firstRun';
 import { GuideScreen } from './GuideScreen';
 import { IslandHub } from './IslandHub';
 import { emptyRecap, type Recap, recapPhrases, sessionRecap } from './recap';
@@ -55,10 +58,71 @@ export function ChildHomePage() {
   const navigate = useNavigate();
   const suggestion = suggestionFromState(location.state);
   const changeLook = useCallback(() => setDressing(true), []);
-  // The placement adventure (05 §10 step 4): once per visit of the child's home, after the guide
-  // and the creator. It decides from the log whether today holds anything; else the island.
-  const [placed, setPlaced] = useState(false);
-  const donePlacing = useCallback(() => setPlaced(true), []);
+  // The rest of the first run (05 §10 steps 3–6; `firstRun.ts` decides the step from the profile
+  // and the log, read again whenever a step ends). The placement adventure has its turn once per
+  // visit; Home on a first-run step leaves to the island as usual for this visit.
+  const { store, content } = useAppServices();
+  const [boxesDone, setBoxesDone] = useState(false);
+  const [left, setLeft] = useState(false);
+  const [log, setLog] = useState<{
+    events: readonly AnyEventEnvelope[];
+    island: IslandState;
+  } | null>(null);
+  const [reads, setReads] = useState(0);
+  const readAgain = useCallback(() => setReads((n) => n + 1), []);
+  // What the boxes gave on this visit, shown beside the Storehouse.
+  const [cargo, setCargo] = useState<Recipe | undefined>(undefined);
+  const donePlacing = useCallback(() => {
+    setBoxesDone(true);
+    readAgain();
+  }, [readAgain]);
+  const homeFromPlacing = useCallback(() => {
+    setBoxesDone(true);
+    setLeft(true);
+    readAgain();
+  }, [readAgain]);
+  const sessionId = session?.sessionId ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when a step ends (`reads`)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const id = childId.toLowerCase();
+      const { gameData } = content.store;
+      let events = await store.events();
+      let island = await store.island();
+      // The boxes become materials: whatever the placement's boxes still owe is paid now.
+      const home = firstBuildTarget(gameData, { buildings: {} });
+      if (home) {
+        const target = firstBuildTarget(gameData, island);
+        const newcomer = isNewcomer(events, id) && !hasBuilt(events, id);
+        const paid = await payCargo(
+          store,
+          id,
+          adventurePlacementId(id),
+          cargoRule(home.recipe, newcomer && target ? target.recipe : null),
+          sessionId,
+        );
+        if (Object.keys(paid).length > 0) {
+          setCargo((had) => {
+            const sum: Recipe = { ...had };
+            for (const [m, n] of Object.entries(paid))
+              sum[m as keyof Recipe] = (sum[m as keyof Recipe] ?? 0) + (n ?? 0);
+            return sum;
+          });
+          events = await store.events();
+          island = await store.island();
+        }
+      }
+      if (alive) setLog({ events, island });
+    })().catch((e) => {
+      // The log could not be read: the island as usual (nothing of the first run is lost).
+      recordDiagnostic('firstrun.read', e);
+      if (alive) setLeft(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [reads, childId, store, content]);
   // Fetch the creator's chunk ahead, so a tap on the avatar never opens a blank screen.
   useEffect(() => {
     void loadCreator().catch((e) => recordDiagnostic('creator.chunk', e));
@@ -67,8 +131,10 @@ export function ChildHomePage() {
   const doneDressing = useCallback(() => {
     setDressing(false);
     setMadeHere(true);
+    // The log may have moved while the character was made (a name synced from another tablet).
+    readAgain();
     if (location.state !== null) void navigate(location.pathname, { replace: true, state: null });
-  }, [location.pathname, location.state, navigate]);
+  }, [location.pathname, location.state, navigate, readAgain]);
   if (profiles === undefined) return null;
   const index = [...profiles]
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
@@ -77,13 +143,36 @@ export function ChildHomePage() {
   // Only a started session plays here: a reload or a typed URL goes back to the picker.
   const playing = session !== null && sameId(session.childId, childId);
   if (!child || (!playing && sunset === null)) return <Navigate to="/" replace />;
+  const step = firstRunStep({
+    child,
+    madeHere,
+    log,
+    gameData: content.store.gameData,
+    boxesDone,
+    left,
+  });
+  const target =
+    log && step === 'build' ? firstBuildTarget(content.store.gameData, log.island) : null;
+  // Whether today's end of the boxes leads to the first build.
+  const afterBoxes =
+    step === 'boxes'
+      ? firstRunStep({
+          child,
+          madeHere,
+          log,
+          gameData: content.store.gameData,
+          boxesDone: true,
+          left,
+          sortedNow: true,
+        })
+      : null;
   return (
     <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} guide={child.guide}>
       {sunset ? (
         <SunsetScreen child={child} session={sunset} />
-      ) : choosing || child.guide === undefined ? (
+      ) : choosing || step === 'guide' ? (
         <GuideScreen child={child} onDone={() => setChoosing(false)} onWindDown={windDown} />
-      ) : dressing || suggestion !== null || (child.avatarMade !== true && !madeHere) ? (
+      ) : dressing || suggestion !== null || step === 'character' ? (
         <Suspense fallback={null}>
           <CreatorScreen
             child={child}
@@ -93,17 +182,36 @@ export function ChildHomePage() {
             onWindDown={windDown}
           />
         </Suspense>
-      ) : !placed && child.skipPlacement !== true ? (
+      ) : step === null ? null : step === 'boxes' ? (
         <Suspense fallback={null}>
-          <PlacementScreen child={child} onDone={donePlacing} onWindDown={windDown} />
+          <PlacementScreen
+            child={child}
+            onDone={donePlacing}
+            onHome={homeFromPlacing}
+            onWindDown={windDown}
+            next={afterBoxes === 'build' ? 'build' : 'island'}
+          />
         </Suspense>
       ) : (
         <IslandHub
+          key={step === 'none' ? 'island' : step}
           child={child}
           index={Math.max(0, index)}
           onWindDown={windDown}
           onChangeGuide={chooseGuide}
           onChangeLook={changeLook}
+          {...(cargo ? { cargo } : {})}
+          {...(step === 'name'
+            ? {
+                firstRun: {
+                  kind: 'name' as const,
+                  onNamed: readAgain,
+                  onLeave: () => setLeft(true),
+                },
+              }
+            : target
+              ? { firstRun: { kind: 'build' as const, target } }
+              : {})}
         />
       )}
     </ChildUi>
@@ -163,6 +271,13 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
     };
   }, [recap, speak, navigate]);
 
+  // The sunset came by itself: the keyboard's focus moves to its "Okay".
+  const okay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    okay.current
+      ?.querySelector<HTMLButtonElement>('button:last-of-type')
+      ?.focus({ preventScroll: true });
+  }, []);
   return (
     <div className="relative h-dvh min-h-[600px] w-full overflow-hidden" data-testid="sunset">
       <SunsetShore
@@ -179,7 +294,7 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
             />
           </Suspense>
         ) : null}
-        <div className="flex flex-wrap items-center justify-center gap-5">
+        <div ref={okay} className="flex flex-wrap items-center justify-center gap-5">
           <SpeechBubble say="ui.winddown.done" tail="none" tone="sun" showText />
           <ReplayButton onPress={() => void speak()} />
           <BigButton

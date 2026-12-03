@@ -41,7 +41,15 @@ test('journey 3: grade 2, above grade, every answer right: grade-3 skills assume
     start: START,
   });
   expect(earlier.done).toBe(false);
-  await seedEvents(page, earlier.events, contentVersion());
+  // A new child's first run named the island before the boxes (05 §10 step 3).
+  await seedEvents(
+    page,
+    [
+      { type: 'island.named', childId: CHILD.id, ts: START, payload: { name: 'Shell' } },
+      ...earlier.events,
+    ],
+    contentVersion(),
+  );
   await page.reload();
   await openChild(page, CHILD.name);
 
@@ -75,7 +83,8 @@ test('journey 3: grade 2, above grade, every answer right: grade-3 skills assume
   expect(live.every((e) => e.payload.correct === true)).toBe(true);
 
   // The island plans from the measured level: the projection holds the grade-3 skills assumed.
-  await page.getByRole('button', { name: 'Go to the island' }).click();
+  // A new child's last box leads to the first build (05 §10 step 5), on the island.
+  await page.getByRole('button', { name: "Let's build!" }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();
   const state = (await learnerProjection(page, CHILD.id)) as unknown as {
     skills: Record<string, { assumed?: boolean }>;

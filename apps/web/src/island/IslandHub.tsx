@@ -47,6 +47,8 @@ import {
   roadMarkBoxes,
   Sheet,
   SpeechBubble,
+  sayLines,
+  sayThrough,
   terrainOf,
   useNarrationText,
   useSpeech,
@@ -84,6 +86,8 @@ import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
+import type { FirstBuildTarget } from './firstRun';
+import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -112,6 +116,16 @@ import {
   markDisplacedTold,
 } from './shared/family';
 import { useWindDownHere } from './useWindDownHere';
+
+/**
+ * A first-run step on the island (05 §10; `firstRun.ts` decides it). `name`: the name sheet opens
+ * by itself; once the island has its name and the welcome has been said, `onNamed`. `build`: the
+ * build sheet opens by itself on the first home; when it stands, its resident moves in, the guide
+ * says the day is done and the day winds down.
+ */
+export type IslandFirstRun =
+  | { kind: 'name'; onNamed: () => void; onLeave: () => void }
+  | { kind: 'build'; target: FirstBuildTarget };
 
 const BuildSheet = lazy(() => import('./building/BuildSheet'));
 // Decorate mode, the decor on the map and the naming step load when they are first needed.
@@ -210,6 +224,8 @@ export function IslandHub({
   onWindDown,
   onChangeGuide,
   onChangeLook,
+  firstRun,
+  cargo,
 }: {
   child: ChildProfile;
   index: number;
@@ -218,6 +234,10 @@ export function IslandHub({
   onChangeGuide?: () => void;
   /** Tapping the child's own avatar opens the Character Creator (05 §9, 06 §2 "Character"). */
   onChangeLook?: () => void;
+  /** A step of the child's first run that happens on the island (`firstRun.ts`). */
+  firstRun?: IslandFirstRun;
+  /** What the adventure's boxes just gave, shown beside the Storehouse as a request's making is. */
+  cargo?: Recipe;
 }) {
   const { say } = useSpeech();
   const text = useNarrationText();
@@ -251,13 +271,29 @@ export function IslandHub({
 
   // The island waits for a request that is still being written (the child just left it).
   const idle = hub.picked === null;
-  const made = hub.result ? units(hub.result.materials) : [];
+  const made = [...(cargo ? units(cargo) : []), ...(hub.result ? units(hub.result.materials) : [])];
+  // The first run's moment after the first build: the resident at the door, then the day's end.
+  const target = firstRun?.kind === 'build' ? firstRun.target : null;
+  // `door`: the guide says a new friend lives here, then the resident says their line from their
+  // card for at least AT_DOOR_MS; `done`: the guide says the day is done, then the sunset.
+  const moment = useMovedIn({
+    target,
+    construction: build.construction,
+    audio,
+    onDone: () => {
+      onWindDown('wind-down');
+      void controller.end('wind-down').catch((e) => recordDiagnostic('session.end', e));
+    },
+    onError: raise,
+  });
+  const firstLine =
+    moment === 'door' ? 'ui.firstrun.moved-in' : moment === 'done' ? 'ui.firstrun.day-done' : null;
   const earned = hub.result?.decor ?? [];
   // What the island is busy with: choosing a plot, or a building going up.
   const busy = build.placing !== null || build.construction !== null;
   // The requests step aside for it, for the walk along the road, which they would cover, and
   // for decorate mode, whose tray stands in their place.
-  const aside = busy || build.counting !== null || decorate.open;
+  const aside = busy || build.counting !== null || decorate.open || moment !== null;
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -275,25 +311,31 @@ export function IslandHub({
   useEffect(() => {
     if (island && displaced === null) setDisplaced(displacedFor(island, child.id));
   }, [island, displaced, child.id]);
-  const line = build.placing
-    ? 'ui.build.place'
-    : build.construction
-      ? 'ui.build.working'
-      : decorate.open && decorate.ready
-        ? decorate.selected
-          ? 'ui.decor.place'
-          : decorate.items.some((i) => i.pos === null)
-            ? 'ui.decor.pick'
-            : 'ui.decor.all'
-        : decorate.capped
-          ? 'ui.decor.closed'
-          : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
-            ? 'ui.island.displaced'
-            : made.length > 0
-              ? 'ui.island.made'
-              : welcome
-                ? welcome.welcome
-                : 'ui.island.hello';
+  const line = firstLine
+    ? firstLine
+    : build.placing
+      ? 'ui.build.place'
+      : build.construction
+        ? 'ui.build.working'
+        : decorate.open && decorate.ready
+          ? decorate.selected
+            ? 'ui.decor.place'
+            : decorate.items.some((i) => i.pos === null)
+              ? 'ui.decor.pick'
+              : 'ui.decor.all'
+          : decorate.capped
+            ? 'ui.decor.closed'
+            : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
+              ? 'ui.island.displaced'
+              : firstRun?.kind === 'name'
+                ? 'ui.island.name.pick'
+                : target
+                  ? 'ui.firstrun.build'
+                  : made.length > 0
+                    ? 'ui.island.made'
+                    : welcome
+                      ? welcome.welcome
+                      : 'ui.island.hello';
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -309,10 +351,35 @@ export function IslandHub({
       countOn(laid);
       return;
     }
-    say(line);
+    if (target && welcome) {
+      // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
+      void sayLines(audio, [{ key: welcome.welcome }, { key: line }]);
+      markWelcomed(child.id, welcome);
+    } else say(line);
     if (displaced.length > 0) markDisplacedTold(displaced);
     if (welcome && line === welcome.welcome) markWelcomed(child.id, welcome);
-  }, [idle, displaced, welcome, line, say, child.id, laid, countOn]);
+  }, [idle, displaced, welcome, line, say, child.id, laid, countOn, audio, target]);
+
+  // The first run's sheets open by themselves, as the guide says what they are for: the name
+  // sheet (the first child), and the build sheet on the first home.
+  const firstKind = firstRun?.kind ?? null;
+  // A name synced from another tablet meanwhile ends the step as naming it here would.
+  const named = firstRun?.kind === 'name' ? firstRun.onNamed : null;
+  const namedElsewhere = firstKind === 'name' && island !== undefined && island.name !== null;
+  useEffect(() => {
+    if (firstKind === 'name' && island && island.name === null)
+      setNaming((n) => (n === 'closed' ? 'open' : n));
+  }, [firstKind, island]);
+  useEffect(() => {
+    if (namedElsewhere && naming === 'closed') named?.();
+  }, [namedElsewhere, naming, named]);
+  const buildOpened = useRef(false);
+  const { ready: buildReady, openSheet } = build;
+  useEffect(() => {
+    if (firstKind !== 'build' || !buildReady || buildOpened.current) return;
+    buildOpened.current = true;
+    openSheet();
+  }, [firstKind, buildReady, openSheet]);
 
   // The wind-down: no item is ever in progress here, so end now and show the sunset.
   useWindDownHere(onWindDown);
@@ -542,6 +609,19 @@ export function IslandHub({
     const b = plotBox(build.construction.plot, build.construction.footprint);
     return sceneMap.point(b.x + b.w / 2, b.y);
   })();
+  // Where the first home's resident stands: in front of it, just south of its plot, so the door,
+  // the road's numbered stone and the child's badge on the home all stay in sight; about as tall
+  // as the plot is deep on screen.
+  const door = (() => {
+    const home = target ? island?.buildings[target.building.id] : undefined;
+    if (!home || !sceneMap || moment === null) return null;
+    const b = plotBox(home.plot, target?.building.footprint ?? [1, 1]);
+    const back = sceneMap.point(b.x, b.y);
+    const front = sceneMap.point(b.x, b.y + b.h);
+    const size = Math.max(40, Math.round((front.top - back.top) * 0.9));
+    const feet = sceneMap.point(b.x + b.w / 2, b.y + b.h);
+    return { at: { left: feet.left, top: feet.top + size + 4 }, size };
+  })();
   const buildings = Object.entries(island?.buildings ?? {})
     .map(([instanceId, b]) => ({
       instanceId,
@@ -678,6 +758,14 @@ export function IslandHub({
                 <HammerIcon size={56} />
               </span>
             </div>
+          ) : null}
+          {moment !== null && target?.residentId && door ? (
+            <ResidentAtDoor
+              gameData={gameData}
+              residentId={target.residentId}
+              at={door.at}
+              size={door.size}
+            />
           ) : null}
         </div>
         {/* Bottom left, on the map's side: Decorate, the island's sign while it has no name, who
@@ -851,6 +939,15 @@ export function IslandHub({
                 />
               )}
             </div>
+          ) : moment !== null && target?.residentId ? (
+            <MovedInCard
+              gameData={gameData}
+              residentId={target.residentId}
+              onHear={() => {
+                audio.cancelSpeech();
+                say(`res.${target.residentId}.hello`);
+              }}
+            />
           ) : !aside ? (
             <RequestColumn
               requests={cards}
@@ -890,15 +987,30 @@ export function IslandHub({
           <NameSheet
             choices={nameChoices}
             open={naming === 'open'}
-            onClose={() => setNaming('used')}
+            onClose={() => {
+              setNaming('used');
+              // Closed without a name on the first run: the island as usual for this visit.
+              if (firstRun?.kind === 'name') firstRun.onLeave();
+            }}
             onName={(name) => {
               setNaming('used');
               // The first child names it: a name that came meanwhile from a sibling stands.
-              nameIsland(store, child.id, name).then((result) => {
-                if (result !== 'ok') return;
+              nameIsland(store, child.id, name).then(async (result) => {
+                const named = firstRun?.kind === 'name' ? firstRun.onNamed : null;
+                if (result !== 'ok') {
+                  named?.();
+                  return;
+                }
                 markWelcomed(child.id, name);
                 audio.stop();
-                say(name.welcome);
+                if (!named) {
+                  say(name.welcome);
+                  return;
+                }
+                // The first run goes on to the beach once the welcome has been said.
+                await sayThrough(audio, { key: name.welcome });
+                await whenQuiet(audio);
+                named();
               }, raise);
             }}
           />
@@ -913,6 +1025,7 @@ export function IslandHub({
             gameData={gameData}
             mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
             onBuy={build.buy}
+            {...(target ? { highlight: target.building.id } : {})}
           />
         </Suspense>
       ) : null}
