@@ -102,7 +102,7 @@ describe('useMovedIn', () => {
 });
 
 describe('useMoments', () => {
-  it('fetches the moment\'s chunk only once the first build is ahead (Refs #35)', async () => {
+  it("fetches the moment's chunk only once the first build is ahead (Refs #35)", async () => {
     const { result, rerender } = renderHook(({ wanted }) => useMoments(wanted, vi.fn()), {
       initialProps: { wanted: false },
     });

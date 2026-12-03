@@ -87,9 +87,9 @@ import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
-import { loadMoments, useMoments, useMovedIn } from './movedIn';
 import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
+import { loadMoments, useMoments, useMovedIn } from './movedIn';
 import {
   type IslandNameChoice,
   islandNames,
