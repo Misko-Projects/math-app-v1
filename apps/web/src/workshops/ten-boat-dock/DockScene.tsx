@@ -285,15 +285,19 @@ export function FlatPlank() {
 }
 
 /**
- * The Pebblings on the pier beside the boat: those who do not fit (more than ten aboard) and
+ * The Pebblings on the pier beside the boat: those who do not fit (more than ten aboard; beyond the room, a tag counts them) and
  * those who wait for the next sailing (ten and some). Two rows of five at most each group; a
  * crowd beyond ten is drawn as ten.
  */
 export function PierCrew({ view }: { view: BoatView | null }) {
   const seats = view?.seats ? view : null;
-  const over = seats ? Math.min(SEATS, Math.max(0, seats.aboard - SEATS)) : 0;
+  const extra = seats ? Math.max(0, seats.aboard - SEATS) : 0;
   const wait = seats ? Math.min(SEATS, seats.wait) : 0;
-  if (!over && !wait) return null;
+  // The pier has room for five columns of two (the widest row the fit check asserts): those
+  // waiting first, then as many who do not fit as there is room for; the tag counts them all.
+  const columns = (n: number) => Math.ceil(n / 2);
+  const over = Math.min(extra, 2 * (5 - columns(wait)));
+  if (!extra && !wait) return null;
   const group = (n: number, kind: string, offset: number) => (
     <div
       className="grid flex-none grid-flow-col grid-rows-2 gap-x-0"
@@ -318,8 +322,18 @@ export function PierCrew({ view }: { view: BoatView | null }) {
     </div>
   );
   return (
-    <div className="-my-2.5 flex h-12 items-center gap-2" aria-hidden="true">
+    <div className="relative -my-2.5 flex h-12 items-center gap-2" aria-hidden="true">
       {over > 0 && group(over, 'over', SEATS)}
+      {/* More than ten do not fit: ten are drawn, and a felt tag says how many there are. */}
+      {extra > over && (
+        <span
+          className="ni-dock-more absolute -top-1 -left-1 z-10"
+          data-testid="dock-pier-more"
+          data-n={extra}
+        >
+          {extra}
+        </span>
+      )}
       {wait > 0 && group(wait, 'wait', 3)}
     </div>
   );

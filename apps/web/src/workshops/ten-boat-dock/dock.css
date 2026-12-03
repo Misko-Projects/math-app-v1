@@ -65,6 +65,24 @@
   border: 2px solid #8e6741;
 }
 
+/* More than ten who do not fit: a felt tag with how many, its ink numeral 9:1 on the felt. */
+.ni-dock-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 1.75rem;
+  padding: 0 0.375rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--dock-pier-edge);
+  background: #fffbf2;
+  color: #3a3128;
+  font-family: var(--font-display, inherit);
+  font-weight: 800;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
 /* The progress beads, small beside the planks (the planks are the product), edged to read on the pier. */
 .ni-dock-beads .ni-bead {
   width: 10px;

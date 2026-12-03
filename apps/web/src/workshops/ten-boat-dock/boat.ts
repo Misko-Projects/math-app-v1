@@ -76,6 +76,25 @@ export function crew(
 const numberOf = (r: ResponseValue): number | null => (r.kind === 'number' ? r.value : null);
 const stateOf = (r: ResponseValue): Record<string, unknown> | null =>
   r.kind === 'state' ? r.value : null;
+/** The number the child said after building (`thenAsk`), if any. */
+const saidOf = (r: ResponseValue): number | null => {
+  const v = stateOf(r)?.value;
+  return isInt(v) ? v : null;
+};
+
+/**
+ * The crew of a built ten: what was built, unless the ten is built and the number said is not the
+ * one the checker wants. Then the boat shows the crew that number would make (`toCrew`), so a full
+ * frame with the wrong number still shows why the boat stays.
+ */
+function builtTen(
+  built: number,
+  said: number | null,
+  expected: number,
+  toCrew: (n: number) => number,
+) {
+  return built === SEATS && said !== null && said !== expected ? toCrew(said) : built;
+}
 
 function tenframe(w: TenframeFillConfig, r: ResponseValue): Crossing {
   const cells = stateOf(r)?.cells;
@@ -83,12 +102,20 @@ function tenframe(w: TenframeFillConfig, r: ResponseValue): Crossing {
   const filled = (f: unknown) => (Array.isArray(f) ? f.filter((x) => x !== 0).length : 0);
   const first = filled(cells[0]);
   const second = filled(cells[1]);
+  const said = saidOf(r);
   if (w.size !== SEATS) return OTHER;
   if (w.goal === 'make-ten') {
-    // The first frame filled to ten (from the second frame's counters when there are two).
-    return w.frames === 1
-      ? { kind: 'ten', aboard: first }
-      : { kind: 'some', aboard: first, wait: second, built: true };
+    // The first frame filled to ten (from the second frame's counters when there are two). In one
+    // frame the child then says how many they added: the counters given plus that number.
+    if (w.frames !== 1) return { kind: 'some', aboard: first, wait: second, built: true };
+    const given = w.prefilled.filter((p) => p.frame === 0).reduce((n, p) => n + p.count, 0);
+    const aboard =
+      w.thenAsk === 'missing'
+        ? builtTen(first, said, SEATS - given, (n) => given + n)
+        : w.thenAsk === 'total'
+          ? builtTen(first, said, SEATS, (n) => n)
+          : first;
+    return { kind: 'ten', aboard };
   }
   const whole =
     w.goal === 'add' && isInt(w.a) && isInt(w.b)
@@ -96,7 +123,12 @@ function tenframe(w: TenframeFillConfig, r: ResponseValue): Crossing {
       : w.goal === 'show-n' && isInt(w.n)
         ? w.n
         : null;
-  if (whole === SEATS) return { kind: 'ten', aboard: first + second };
+  if (whole === SEATS) {
+    // Asked for the total after building: a full ten with another number said is that crew.
+    const built = first + second;
+    const aboard = w.thenAsk === 'total' ? builtTen(built, said, SEATS, (n) => n) : built;
+    return { kind: 'ten', aboard };
+  }
   if (whole !== null && whole > SEATS && w.frames === 2 && w.requireStandardFill) {
     return { kind: 'some', aboard: first, wait: second, built: true };
   }
@@ -109,7 +141,11 @@ function rekenrek(w: RekenrekConfig, r: ResponseValue): Crossing {
   if (!Array.isArray(rows) || !rows.every(isInt)) return OTHER;
   const [top = 0, bottom = 0] = rows as number[];
   const whole = isInt(w.target) ? w.target : isInt(w.a) && isInt(w.b) ? w.a + w.b : null;
-  if (whole === SEATS) return { kind: 'ten', aboard: top + (w.rows === 2 ? bottom : 0) };
+  if (whole === SEATS) {
+    const built = top + (w.rows === 2 ? bottom : 0);
+    const aboard = w.thenAsk === 'total' ? builtTen(built, saidOf(r), SEATS, (n) => n) : built;
+    return { kind: 'ten', aboard };
+  }
   if (whole !== null && whole > SEATS && w.rows === 2 && w.rowRule === 'fill-top-first') {
     return { kind: 'some', aboard: top, wait: bottom, built: true };
   }

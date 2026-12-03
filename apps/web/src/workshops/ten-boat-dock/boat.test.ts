@@ -163,8 +163,34 @@ describe('the Ten-Boat reads the item and the answer, never a guess', () => {
     });
     expect(boatView(crossing(frame, cells(10)), true)).toMatchObject({ seats: true, aboard: 10 });
     expect(boatView(crossing(frame, cells(8)), false)).toMatchObject({ seats: true, aboard: 8 });
-    // A frame holds ten: too many cannot be built in it, and a full frame with the wrong number
-    // said is never a full boat that stays.
+    // A full frame, then the number added said: 4 is right; 2 is the crew of six and two, so the
+    // boat shows eight aboard and two seats empty; 5 is eleven, one who does not fit (R1 of #175).
+    const said = (k: number, value: number): ResponseValue => ({
+      kind: 'state',
+      value: { cells: [Array.from({ length: 10 }, (_, i) => (i < k ? 1 : 0))], value },
+    });
+    expect(boatView(crossing(frame, said(10, 4)), true)).toMatchObject({ seats: true, aboard: 10 });
+    expect(boatView(crossing(frame, said(10, 2)), false)).toMatchObject({ seats: true, aboard: 8 });
+    expect(boatView(crossing(frame, said(10, 5)), false)).toMatchObject({
+      seats: true,
+      aboard: 11,
+    });
+    // The frame short of ten shows what was built, whatever was said.
+    expect(boatView(crossing(frame, said(9, 4)), false)).toMatchObject({ seats: true, aboard: 9 });
+    // The engine's checker agrees: right only with the full frame and the number added.
+    const item = engine.generateItem(
+      templates.find((t) => t.id === 'CPS.03.t1') as ItemTemplate,
+      3,
+    );
+    const w = item.widget as TenframeFillConfig;
+    const given = w.prefilled.reduce((n, p) => n + p.count, 0);
+    for (const v of [SEATS - given - 1, SEATS - given, SEATS - given + 1]) {
+      if (v < 0) continue;
+      const r = said(10, v);
+      const c = crossing(w, r);
+      expect(c.kind === 'ten' && c.aboard === SEATS, `said ${v}`).toBe(right(item, r));
+    }
+    // A frame holds ten: too many cannot be built in it.
     expect(boatView(crossing(frame, cells(10)), false)).toEqual({ seats: false, sails: false });
     // rekenrek 8 + 7, top row first: ten and some.
     const rek: RekenrekConfig = {
