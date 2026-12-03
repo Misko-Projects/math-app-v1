@@ -521,24 +521,26 @@ function StoryScreen({
             <SpeechBubble say={line} tail="left" tone="sun" showText />
             <ReplayButton onPress={tell} />
           </div>
-          {follow && (
-            // The "not yet" key's picture, so a child has seen it before the first box (a
-            // picture, not a control).
-            <span
-              aria-hidden="true"
-              data-testid="placement-sprout-picture"
-              className="ni-sprout-picture flex size-20 items-center justify-center rounded-full border-[3px] border-wood-deep bg-wood p-4"
-            >
-              <icons.SproutIcon tone="navy" />
-            </span>
-          )}
-          <BigButton
-            label={button.label}
-            icon={<icons.ArrowIcon tone="light" />}
-            tone="leaf"
-            showLabel
-            onPress={button.onPress}
-          />
+          <div className="flex items-center gap-6">
+            {follow && (
+              // The "not yet" key's picture, so a child has seen it before the first box (a
+              // picture, not a control), beside the button so the column stays short at 960 × 600.
+              <span
+                aria-hidden="true"
+                data-testid="placement-sprout-picture"
+                className="ni-sprout-picture flex size-20 shrink-0 items-center justify-center rounded-full border-[3px] border-wood-deep bg-wood p-4"
+              >
+                <icons.SproutIcon tone="navy" />
+              </span>
+            )}
+            <BigButton
+              label={button.label}
+              icon={<icons.ArrowIcon tone="light" />}
+              tone="leaf"
+              showLabel
+              onPress={button.onPress}
+            />
+          </div>
         </div>
       </div>
     </PlayFrame>

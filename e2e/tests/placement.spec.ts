@@ -38,12 +38,12 @@ async function begin(page: Page, child: ReturnType<typeof kid>) {
 }
 
 /** Answers (right where the spec can, else "I haven't learned this") until today's boxes end. */
-async function playToEnd(page: Page): Promise<number> {
+async function playToEnd(page: Page, answer = true): Promise<number> {
   let n = 0;
   for (;;) {
     const screen = await placementScreen(page);
     if (screen !== 'probe') return n;
-    if (await canAnswer(page)) await answerProbe(page);
+    if (answer && (await canAnswer(page))) await answerProbe(page);
     else await skipProbe(page);
     n += 1;
   }
@@ -237,3 +237,47 @@ test('a child who has played before is invited once a day until the first box', 
   await startSorting(page);
   expect(await placementScreen(page)).toBe('probe');
 });
+
+/** Every part of a story screen inside its card, nothing scrolled, at the tablet viewports. */
+async function storyFits(page: Page, testId: string) {
+  const fit = await page.evaluate((id) => {
+    const frame = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const card = frame?.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+    if (!frame || !card) return 'no card';
+    const c = card.getBoundingClientRect();
+    if (card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1)
+      return `the card scrolls (${card.scrollWidth}x${card.scrollHeight} in ${card.clientWidth}x${card.clientHeight})`;
+    for (const el of card.querySelectorAll<HTMLElement>(
+      'button, [data-testid="placement-beach"]',
+    )) {
+      const r = el.getBoundingClientRect();
+      if (
+        r.top < c.top - 1 ||
+        r.bottom > c.bottom + 1 ||
+        r.left < c.left - 1 ||
+        r.right > c.right + 1
+      )
+        return `${el.getAttribute('aria-label') ?? el.dataset.testid} outside the card`;
+    }
+    return 'ok';
+  }, testId);
+  expect(fit).toBe('ok');
+}
+
+for (const [width, height, grade, guide] of [
+  [960, 600, 'K', 'shelly'],
+  [1280, 800, '2', '22'],
+] as const) {
+  test(`the story screens fit at ${width} × ${height}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    const child = kid(width === 960 ? 7 : 8, { grade, guide });
+    await begin(page, child);
+    expect(await placementScreen(page)).toBe('invite');
+    await storyFits(page, 'placement-invite');
+    await startSorting(page);
+    await playToEnd(page, false);
+    expect(await placementScreen(page)).toBe('rest');
+    await storyFits(page, 'placement-rest');
+  });
+}

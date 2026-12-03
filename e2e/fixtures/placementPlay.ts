@@ -131,6 +131,9 @@ async function typeOnPad(s: Locator, value: number): Promise<void> {
 /** Whether the spec can answer this probe right in its widget. */
 export async function canAnswer(page: Page): Promise<boolean> {
   const format = await stage(page).locator('.ni-widget').getAttribute('data-format');
+  // The workshop specs' hundred-chart answerer knows only "what comes next".
+  if (format === 'hundred-chart')
+    return (await stage(page).locator('.ni-hc[data-mode="next"]').count()) > 0;
   if (format && (format in ANSWER || format === 'number-line-jump')) return true;
   if (format === 'puzzle-grid')
     return (
@@ -156,7 +159,11 @@ async function currentItem(page: Page) {
  * Answers the probe on screen right, in its real widget: the formats the workshop specs already
  * answer (`ANSWER`), and any item whose answer is one number typed on the widget's pad.
  */
-export async function answerProbe(page: Page): Promise<string> {
+export async function answerProbe(
+  page: Page,
+  /** Called while the beat after the answer is on screen (evidence captures). */
+  atBeat?: () => Promise<void>,
+): Promise<string> {
   const s = stage(page);
   const format = (await s.locator('.ni-widget').getAttribute('data-format')) ?? '';
   await page.clock.fastForward(3000);
@@ -216,6 +223,7 @@ export async function answerProbe(page: Page): Promise<string> {
     }
   }
   await expect(page.getByTestId('placement-beat')).toBeVisible();
+  await atBeat?.();
   await page.clock.runFor(1000);
   return format;
 }

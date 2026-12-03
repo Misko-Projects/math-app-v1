@@ -23,6 +23,15 @@ const START = new Date('2026-12-01T09:00:00').getTime();
 const DAY = 86_400_000;
 
 async function shot(page: Page, name: string) {
+  // A probe's widget is drawn (its code loads on demand), and CSS motion, which runs on real
+  // time rather than the page's clock, has settled.
+  const probe = page.getByTestId('placement-probe');
+  if ((await probe.count()) > 0) {
+    await expect(probe.locator('.ni-widget[data-registered="true"]')).toBeVisible();
+    // A widget that draws its pieces on timers (tap-count) runs on the page's clock.
+    await page.clock.runFor(1500);
+  }
+  await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
@@ -67,13 +76,10 @@ test('storyboard: a kindergartner at 960 × 600 with Shelly', async ({ page }) =
       continue;
     }
     if (skipped && !cheered && (await canAnswer(page))) {
-      await page.clock.fastForward(3000);
-      const answered = answerProbe(page);
-      await expect(page.getByTestId('placement-beat')).toBeVisible();
-      await page.clock.runFor(350);
-      await shot(page, '06-k960-beat');
+      await answerProbe(page, async () => {
+        await shot(page, '06-k960-beat');
+      });
       cheered = true;
-      await answered;
       continue;
     }
     if (await canAnswer(page)) await answerProbe(page);
