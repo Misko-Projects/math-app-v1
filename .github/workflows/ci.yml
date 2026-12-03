@@ -1,6 +1,6 @@
 # CI (docs/spec/09-quality.md §2).
-# Required checks (stable names): verify, e2e, bundle-size. Non-required: visual, and stories and
-# sim, which e2e needs.
+# Required checks (stable names): verify, e2e, bundle-size. Non-required: visual, and stories, sim
+# and the four `e2e (shard n/4)` jobs, which the `e2e` gate needs.
 # The scheduled nightly job lives in nightly.yml so it never reports a check on pull requests.
 # No secrets are used anywhere in CI; every AI provider is mocked.
 name: ci
@@ -148,31 +148,26 @@ jobs:
       - run: pnpm content:build
       - run: pnpm test:sim
 
-  e2e:
-    needs: [verify, stories, sim]
-    # GitHub skips a job whose needed job failed or was cancelled, and counts a skipped job as a
-    # passing required check. So this job always runs, and its first step fails unless `verify`,
-    # `stories` (every entry) and `sim` all succeeded: a failed or timed-out stories entry or
-    # simulator makes the required `e2e` check fail.
-    if: ${{ always() }}
+  # The E2E suite in four Playwright shards (e2e/playwright.config.ts). One job ran 11 to 19 of
+  # its 20 minutes (PR #171); a shard runs about a quarter of the tests. Each shard is its own
+  # runner with its own `pnpm preview:e2e` server and a fresh local D1 (golden-setup, the
+  # dependency project, runs in every shard), so the shards never share a family or a rate
+  # limit. They start next to `verify`, `stories` and `sim`, not after them: the required `e2e`
+  # check below waits for all of them.
+  # Adding a shard is one matrix line (and the total in `--shard`): add one as soon as any shard
+  # takes 8 minutes (Refs #35, 2026-12).
+  e2e-shard:
+    name: e2e (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    # 20, not 15 (Refs #26, PR #171): with 153 tests the suite takes about 13 minutes and one
-    # retried spec put it past 15; a follow-up shards it or trims its slowest specs instead.
-    timeout-minutes: 20
+    timeout-minutes: 12
     # The pinned Playwright image, as for `stories`: no browser download (PLAYWRIGHT_IMAGE).
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
-      - name: Require verify, stories and sim
-        env:
-          VERIFY_RESULT: ${{ needs.verify.result }}
-          STORIES_RESULT: ${{ needs.stories.result }}
-          SIM_RESULT: ${{ needs.sim.result }}
-        run: |
-          echo "verify: $VERIFY_RESULT, stories: $STORIES_RESULT, sim: $SIM_RESULT"
-          test "$VERIFY_RESULT" = success
-          test "$STORIES_RESULT" = success
-          test "$SIM_RESULT" = success
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
@@ -181,17 +176,40 @@ jobs:
           cache: pnpm
       - run: pnpm i --frozen-lockfile
       - run: pnpm content:build
-      - run: pnpm e2e
+      - run: pnpm e2e --shard=${{ matrix.shard }}/4
       - name: Upload Playwright report and traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+  # The required `e2e` check (stable name; branch protection names it). GitHub skips a job whose
+  # needed job failed or was cancelled, and counts a skipped job as a passing required check. So
+  # this job always runs, and fails unless `verify`, `stories` (every entry), `sim` and every
+  # e2e shard succeeded: a failed, cancelled, skipped or timed-out shard makes `e2e` fail.
+  e2e:
+    needs: [verify, stories, sim, e2e-shard]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require verify, stories, sim and every e2e shard
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          STORIES_RESULT: ${{ needs.stories.result }}
+          SIM_RESULT: ${{ needs.sim.result }}
+          SHARDS_RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "verify: $VERIFY_RESULT, stories: $STORIES_RESULT, sim: $SIM_RESULT, e2e shards: $SHARDS_RESULT"
+          test "$VERIFY_RESULT" = success
+          test "$STORIES_RESULT" = success
+          test "$SIM_RESULT" = success
+          test "$SHARDS_RESULT" = success
 
   bundle-size:
     runs-on: ubuntu-latest
