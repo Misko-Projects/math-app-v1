@@ -29,11 +29,21 @@ export const PLANK_FACE = '#c89a69';
 export const PLANK_EDGE = '#7a5634';
 
 /** A felt plank standing on its end (two nail heads, a stitch), or its empty place: the same outline, dashed. 22 × 44. */
-export function FeltPlank({ set = true, width = 22 }: { set?: boolean; width?: number }) {
+export function FeltPlank({
+  set = true,
+  width = 22,
+  className,
+}: {
+  set?: boolean;
+  width?: number;
+  /** Sized by its class instead (height; the width follows). */
+  className?: string;
+}) {
   return (
     <svg
-      width={width}
-      height={width * 2}
+      width={className ? undefined : width}
+      className={className}
+      height={className ? undefined : width * 2}
       viewBox="0 0 22 44"
       overflow="visible"
       aria-hidden="true"
@@ -77,20 +87,10 @@ export function FeltPlank({ set = true, width = 22 }: { set?: boolean; width?: n
 
 // ---------------------------------------------------------------- the ground
 
-/** The dock's felt things where nothing is read or tapped: posts of the piers in the side margins. */
-function DockScenery() {
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-      <div className="ni-dock__post absolute bottom-[3.5rem] left-1 -z-1" />
-      <div className="ni-dock__post absolute right-1 bottom-[3.5rem] -z-1" />
-    </div>
-  );
-}
-
+/** The dock by day: the pier's sky, the water from the mat's foot (the piers are in the footer). */
 export const dockGround: PlayGround = {
   frame: 'ni-dock',
   strip: 'ni-dock__water',
-  scenery: <DockScenery />,
 };
 
 // ---------------------------------------------------------------- the Ten-Boat
@@ -111,15 +111,19 @@ const CREW: readonly { species: PebblingSpecies; palette: PebblingPalette }[] = 
 const crewAt = (i: number) => CREW[i % CREW.length] as (typeof CREW)[number];
 
 /** Where seat i is along the hull (boat units = px), and the boat's box. */
-const SEAT_X0 = 30;
-const SEAT_DX = 23;
-export const BOAT_W = 300;
-export const BOAT_H = 56;
-const seatX = (i: number) => SEAT_X0 + i * SEAT_DX;
-const PEBBLING_PX = 24;
+const SEAT_X0 = 18;
+const SEAT_DX = 31;
+export const BOAT_W = 356;
+export const BOAT_H = 54;
+/** The gap between the two fives (a thwart): the seats read as a ten-frame does, five and five. */
+const FIVE_GAP = 14;
+const seatX = (i: number) => SEAT_X0 + i * SEAT_DX + (i >= 5 ? FIVE_GAP : 0);
+/** The thwart between the fives. */
+export const THWART_X = SEAT_X0 + 4 * SEAT_DX + (SEAT_DX + FIVE_GAP) / 2;
+const PEBBLING_PX = 40;
 
 /** A hull from stern (left) to bow (right), its gunwale at y 34. */
-const HULL = 'M8 33H276C284 33 292 30 296 26C294 40 284 52 266 53H30C18 53 10 45 8 33Z';
+const HULL = 'M4 32H318C330 32 344 28 352 22C350 42 336 53 314 53H24C12 53 6 44 4 32Z';
 
 export function TenBoat({ view, momentKey }: { view: BoatView | null; momentKey: string | number }) {
   const t = useNarrationText();
@@ -161,7 +165,7 @@ export function TenBoat({ view, momentKey }: { view: BoatView | null; momentKey:
               // biome-ignore lint/suspicious/noArrayIndexKey: a seat has no identity beyond its place
               key={i}
               className="absolute"
-              style={{ left: seatX(i) - PEBBLING_PX / 2, top: 6 } as CSSProperties}
+              style={{ left: seatX(i) - PEBBLING_PX / 2, top: 0 } as CSSProperties}
               data-seat={i}
               data-taken="true"
             >
@@ -184,11 +188,11 @@ export function TenBoat({ view, momentKey }: { view: BoatView | null; momentKey:
           aria-hidden="true"
         >
           {/* The mast at the bow; its sail goes up when the boat sails. */}
-          <path d="M280 33V4" stroke="#62574a" strokeWidth="3" strokeLinecap="round" />
+          <path d="M334 32V2" stroke="#62574a" strokeWidth="3" strokeLinecap="round" />
           <path
             className="ni-dock-boat__sail"
-            d="M282 6L298 28H282Z"
-            fill="#fffbf2"
+            d="M336 4L354 26H336Z"
+            fill="#f0c35a"
             stroke="#8e6741"
             strokeWidth="1.6"
             strokeLinejoin="round"
@@ -200,27 +204,42 @@ export function TenBoat({ view, momentKey }: { view: BoatView | null; momentKey:
               // biome-ignore lint/suspicious/noArrayIndexKey: seats have no identity beyond their place
               key={k}
               cx={seatX(aboard + k)}
-              cy={22}
-              r={9}
+              cy={19}
+              r={12}
               fill="#fffbf2"
-              fillOpacity={0.55}
+              fillOpacity={0.9}
               stroke="#2f3e5a"
-              strokeWidth="2"
-              strokeDasharray="3.5 3"
+              strokeWidth="2.5"
+              strokeDasharray="4 3"
+              className="ni-dock-seat-empty"
               data-seat={aboard + k}
               data-taken="false"
             />
           ))}
+          {/* The thwart between the two fives, in the hull's wood (never white: only an empty seat is). */}
+          {seats && (
+            <rect
+              x={THWART_X - 3}
+              y={14}
+              width={6}
+              height={22}
+              rx={2}
+              fill="#c89a69"
+              stroke="#8e6741"
+              strokeWidth="1.5"
+              data-part="thwart"
+            />
+          )}
           <path d={HULL} fill="#3f5e8a" stroke="#2f3e5a" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M14 40H282" stroke="#a4bed5" strokeWidth="1.5" strokeDasharray="5 4" />
+          <path d="M10 42H328" stroke="#a4bed5" strokeWidth="1.5" strokeDasharray="5 4" />
           {seats &&
             Array.from({ length: SEATS }, (_, i) => (
               <path
                 // biome-ignore lint/suspicious/noArrayIndexKey: seats have no identity beyond their place
                 key={i}
-                d={`M${seatX(i) - 8} 33Q${seatX(i)} 39 ${seatX(i) + 8} 33`}
+                d={`M${seatX(i) - 12} 32Q${seatX(i)} 38 ${seatX(i) + 12} 32`}
                 fill="none"
-                stroke="#fffbf2"
+                stroke="#a4bed5"
                 strokeWidth="2"
                 strokeLinecap="round"
                 data-part="seat-dip"
@@ -232,21 +251,24 @@ export function TenBoat({ view, momentKey }: { view: BoatView | null; momentKey:
   );
 }
 
-/** The Ten-Boat's hull alone, its sail up (the summary's boat, home with the planks). */
-export function BoatHull({ height = 40 }: { height?: number }) {
+/** A felt plank lying on its side (the summary's stacks): 56 × 11, two nail heads, a stitch. */
+export function FlatPlank() {
   return (
-    <svg
-      height={height}
-      width={(height * BOAT_W) / 50}
-      viewBox="0 4 300 50"
-      overflow="visible"
-      aria-hidden="true"
-      data-part="boat-hull"
-    >
-      <path d="M280 33V4" stroke="#62574a" strokeWidth="3" strokeLinecap="round" />
-      <path d="M282 6L298 28H282Z" fill="#fffbf2" stroke="#8e6741" strokeWidth="1.6" />
-      <path d={HULL} fill="#3f5e8a" stroke="#2f3e5a" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M14 40H282" stroke="#a4bed5" strokeWidth="1.5" strokeDasharray="5 4" />
+    <svg width="56" height="11" viewBox="0 0 56 11" aria-hidden="true" data-plank-piece="flat">
+      <rect x="1" y="1" width="54" height="9" rx="3" fill={PLANK_FACE} />
+      <rect x="1" y="6.5" width="54" height="3.5" rx="1.75" fill="#a87b4e" />
+      <rect
+        x="1"
+        y="1"
+        width="54"
+        height="9"
+        rx="3"
+        fill="none"
+        stroke={PLANK_EDGE}
+        strokeWidth="1.8"
+      />
+      <circle cx="6" cy="4.5" r="1.3" fill="#e6ddcb" />
+      <circle cx="50" cy="4.5" r="1.3" fill="#e6ddcb" />
     </svg>
   );
 }
@@ -378,7 +400,7 @@ export function DockBottom({
         </div>
         <PierCrew view={view} />
       </div>
-      <div className="flex min-w-0 flex-1 justify-center">
+      <div className="-my-[13px] flex min-w-0 flex-1 justify-center">
         <TenBoat view={view} momentKey={moment.key} />
       </div>
       <div className="ni-dock-pier ni-dock-pier--right -my-2.5 flex h-12 flex-none items-center ps-3 pe-12">

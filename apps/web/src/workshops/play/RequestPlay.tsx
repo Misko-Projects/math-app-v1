@@ -685,6 +685,10 @@ export function RequestPlay({
       onInteract={(e) => {
         idle.current?.touch();
         trace.current.push(e);
+        // The child is at work on another try: the scene no longer shows the answer before it.
+        if (phaseNow.current === 'answer' || phaseNow.current === 'turn') {
+          setGiven((g) => (g ? null : g));
+        }
       }}
     />
   );

@@ -82,7 +82,7 @@
 
 /* The boat: its sail is furled until it sails. */
 .ni-dock-boat__sail {
-  transform-origin: 282px 28px;
+  transform-origin: 336px 26px;
   transform: scaleY(0.25);
 }
 .ni-dock-boat[data-sails="true"] .ni-dock-boat__sail {
@@ -96,6 +96,28 @@
   100% {
     transform: none;
   }
+}
+/* An answer leaves seats empty: they bob once, the reason the boat stays (rule 2). */
+@keyframes ni-dock-seat-bob {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-4px);
+  }
+}
+.ni-dock-seat-empty {
+  transform-box: fill-box;
+  animation: ni-dock-seat-bob 500ms ease-out 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-dock-seat-empty {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-dock-seat-empty {
+  animation: none;
 }
 /* It sails: out along the water and back, rocking a little, within its own place. */
 @keyframes ni-dock-sail {
