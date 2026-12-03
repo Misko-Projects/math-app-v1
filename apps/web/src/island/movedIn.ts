@@ -4,6 +4,7 @@
 
 import type { AudioManager } from '@number-island/shared';
 import { useEffect, useRef, useState } from 'react';
+import { recordDiagnostic } from '@/app/diagnostics';
 import type { FirstBuildTarget } from './firstRun';
 
 export type Moments = typeof import('./firstRunMoments');
@@ -19,26 +20,33 @@ export function loadMoments(): Promise<Moments> {
 }
 
 /**
- * The moment's chunk once it is here; `wanted` fetches it (the first build is ahead). Its
- * components are drawn only from the module this returns, so nothing waits on a Suspense boundary.
+ * The moment's chunk once it is here; `wanted` fetches it (the first build is ahead). A failed
+ * fetch is only noted: nothing needs the chunk before the moment, which tries again when it starts
+ * (`again` changes; without it the day winds down without the moment). Its components are drawn only from the module this
+ * returns, so nothing waits on a Suspense boundary.
  */
-export function useMoments(wanted: boolean, onError: (e: unknown) => void): Moments | null {
+export function useMoments(
+  wanted: boolean,
+  again: unknown,
+  load: () => Promise<Moments> = loadMoments,
+): Moments | null {
   const [moments, setMoments] = useState<Moments | null>(null);
-  const report = useRef(onError);
-  report.current = onError;
+  const loader = useRef(load);
+  loader.current = load;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `again` only asks for another try.
   useEffect(() => {
     if (!wanted || moments) return;
     let alive = true;
-    loadMoments().then(
+    loader.current().then(
       (m) => {
         if (alive) setMoments(m);
       },
-      (e) => report.current(e),
+      (e) => recordDiagnostic('firstrun.moments-chunk', e),
     );
     return () => {
       alive = false;
     };
-  }, [wanted, moments]);
+  }, [wanted, moments, again]);
   return moments;
 }
 
@@ -57,12 +65,15 @@ export function useMovedIn({
   audio,
   onDone,
   onError,
+  load = loadMoments,
 }: {
   target: FirstBuildTarget | null;
   construction: { instanceId: string } | null;
   audio: AudioManager;
   onDone: () => void;
   onError: (e: unknown) => void;
+  /** The chunk's loader (tests replace it). */
+  load?: () => Promise<Moments>;
 }): Moment {
   const [moment, setMoment] = useState<Moment>(null);
   const buildingId = target?.building.id ?? null;
@@ -77,17 +88,22 @@ export function useMovedIn({
       setMoment((m) => (m === null ? 'door' : m));
     lastBuilt.current = null;
   }, [construction, buildingId]);
-  const latest = useRef({ onDone, onError });
-  latest.current = { onDone, onError };
+  const latest = useRef({ onDone, onError, load });
+  latest.current = { onDone, onError, load };
   const started = moment !== null;
   useEffect(() => {
     if (!started) return;
     let alive = true;
     let cancel = () => {};
     (async () => {
-      const { tellMovedIn } = await loadMoments();
+      // Without its chunk (offline before the app was stored) the day still ends as usual, only
+      // without the resident's moment.
+      const moments = await latest.current.load().catch((e: unknown) => {
+        recordDiagnostic('firstrun.moments-chunk', e);
+        return null;
+      });
       if (!alive) return;
-      await tellMovedIn({
+      await moments?.tellMovedIn({
         audio,
         residentId,
         alive: () => alive,

@@ -89,7 +89,7 @@ import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
-import { loadMoments, useMoments, useMovedIn } from './movedIn';
+import { useMoments, useMovedIn } from './movedIn';
 import {
   type IslandNameChoice,
   islandNames,
@@ -106,6 +106,7 @@ import {
   warmupDue,
   withWarmup,
 } from './planRequests';
+import { whenQuiet } from './quiet';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
@@ -291,9 +292,9 @@ export function IslandHub({
     },
     onError: raise,
   });
-  // The moment's chunk, fetched while the first build is ahead; until it is here (it always is
-  // well before the moment starts) the moment draws nothing.
-  const moments = useMoments(target !== null, raise);
+  // The moment's chunk, fetched while the first build is ahead (and again once the moment starts,
+  // should that fetch have failed); until it is here the moment draws nothing.
+  const moments = useMoments(target !== null, moment);
   const firstLine =
     moment === 'door' ? 'ui.firstrun.moved-in' : moment === 'done' ? 'ui.firstrun.day-done' : null;
   const earned = hub.result?.decor ?? [];
@@ -1054,7 +1055,7 @@ export function IslandHub({
                 }
                 // The first run goes on to the beach once the welcome has been said.
                 await sayThrough(audio, { key: name.welcome });
-                await (await loadMoments()).whenQuiet(audio);
+                await whenQuiet(audio);
                 named();
               }, raise);
             }}

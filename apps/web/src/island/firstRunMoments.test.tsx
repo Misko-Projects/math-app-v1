@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import { buildClock, manualClock } from './building/clock';
 import { firstBuildTarget } from './firstRun';
-import { AT_DOOR_MS, QUIET_POLL_MS, whenQuiet } from './firstRunMoments';
-import { loadMoments, useMoments, useMovedIn } from './movedIn';
+import { AT_DOOR_MS } from './firstRunMoments';
+import { loadMoments, type Moments, useMoments, useMovedIn } from './movedIn';
+import { QUIET_POLL_MS, whenQuiet } from './quiet';
 
 const { gameData } = fixtureContent();
 const real = buildClock.current;
@@ -82,6 +83,28 @@ describe('useMovedIn', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it('winds the day down without the moment when its chunk cannot be fetched (review round 1)', async () => {
+    const { audio, said } = slowAudio();
+    const onDone = vi.fn();
+    const onError = vi.fn();
+    const target = firstBuildTarget(gameData, { buildings: {} });
+    const load = () => Promise.reject(new Error('offline'));
+    const { rerender } = renderHook(
+      ({ construction }: { construction: { instanceId: string } | null }) =>
+        useMovedIn({ target, construction, audio, onDone, onError, load }),
+      {
+        initialProps: {
+          construction: { instanceId: 'shell-cottage' } as { instanceId: string } | null,
+        },
+      },
+    );
+    rerender({ construction: null });
+    await flush();
+    expect(said).toEqual([]);
+    expect(onError).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing for a building that is not the first home', async () => {
     const { audio, said } = slowAudio();
     const target = firstBuildTarget(gameData, { buildings: {} });
@@ -103,15 +126,35 @@ describe('useMovedIn', () => {
 
 describe('useMoments', () => {
   it("fetches the moment's chunk only once the first build is ahead (Refs #35)", async () => {
-    const { result, rerender } = renderHook(({ wanted }) => useMoments(wanted, vi.fn()), {
+    const load = vi.fn(loadMoments);
+    const { result, rerender } = renderHook(({ wanted }) => useMoments(wanted, null, load), {
       initialProps: { wanted: false },
     });
     await flush();
+    expect(load).not.toHaveBeenCalled();
     expect(result.current).toBeNull();
     rerender({ wanted: true });
     await flush();
+    expect(load).toHaveBeenCalledTimes(1);
     expect(result.current).toBe(await loadMoments());
     expect(typeof result.current?.MovedInCard).toBe('function');
+  });
+
+  it('a failed fetch throws nothing and is tried again when the moment starts (review round 1)', async () => {
+    const module = await loadMoments();
+    const load = vi
+      .fn<() => Promise<Moments>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(module);
+    const { result, rerender } = renderHook(({ again }) => useMoments(true, again, load), {
+      initialProps: { again: null as string | null },
+    });
+    await flush();
+    expect(result.current).toBeNull();
+    rerender({ again: 'door' });
+    await flush();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current).toBe(module);
   });
 });
 
