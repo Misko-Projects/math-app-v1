@@ -24,6 +24,10 @@ export const GRADE_PRIOR_PREFIX = 'grade-prior:';
 /** The placement id prefix of the placement adventure (the measured initial placement). */
 export const ADVENTURE_PREFIX = 'adventure:';
 
+/** The child's adventure placement id: the same on every device (#23's reset will need its own). */
+export const adventurePlacementId = (childId: string): string =>
+  `${ADVENTURE_PREFIX}${childId.toLowerCase()}`;
+
 const sameChild = (e: AnyEventEnvelope, childId: ChildId): boolean =>
   e.childId !== null && e.childId.toLowerCase() === childId.toLowerCase();
 

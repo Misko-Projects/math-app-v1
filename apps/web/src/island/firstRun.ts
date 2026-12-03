@@ -27,7 +27,7 @@ import type {
   Recipe,
   ResidentId,
 } from '@number-island/shared';
-import { hasMeasuredPlacement } from '@/data/placementEvents';
+import { ADVENTURE_PREFIX, hasMeasuredPlacement } from '@/data/placementEvents';
 
 export type FirstRunStep = 'guide' | 'character' | 'name' | 'boxes' | 'build' | 'none';
 
@@ -53,7 +53,13 @@ export function hasBuilt(events: readonly AnyEventEnvelope[], childId: ChildId):
 
 /** Whether the child has sorted at least one box of the adventure. */
 export function hasSortedBox(events: readonly AnyEventEnvelope[], childId: ChildId): boolean {
-  return events.some((e) => sameChild(e, childId) && isEvent(e, 'placement.probe'));
+  // The adventure's boxes only: a strand's mini-placement (`strand:` ids) sorts no box.
+  return events.some(
+    (e) =>
+      sameChild(e, childId) &&
+      isEvent(e, 'placement.probe') &&
+      e.payload.placementId.startsWith(ADVENTURE_PREFIX),
+  );
 }
 
 export interface FirstBuildTarget {
