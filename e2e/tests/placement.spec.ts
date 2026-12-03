@@ -247,8 +247,8 @@ async function storyFits(page: Page, testId: string) {
     const c = card.getBoundingClientRect();
     if (card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1)
       return `the card scrolls (${card.scrollWidth}x${card.scrollHeight} in ${card.clientWidth}x${card.clientHeight})`;
-    for (const el of card.querySelectorAll<HTMLElement>(
-      'button, [data-testid="placement-beach"]',
+    for (const el of Array.from(
+      card.querySelectorAll<HTMLElement>('button, [data-testid="placement-beach"]'),
     )) {
       const r = el.getBoundingClientRect();
       if (
