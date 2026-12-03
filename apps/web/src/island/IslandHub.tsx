@@ -257,6 +257,8 @@ export function IslandHub({
   const [plan, setPlan] = useState<IslandPlan | null>(null);
   /** The plan's request that is a strand's mini-placement, if any (`placement/strand.ts`). */
   const [mini, setMini] = useState<(PickedPlacement & { requestId: string }) | null>(null);
+  /** The plan's verification reviews: assumed skills not attempted yet (04 §5 week one). */
+  const [verifying, setVerifying] = useState<string[]>([]);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
   const decorate = useDecorate(child);
@@ -426,7 +428,14 @@ export function IslandHub({
         child: ctx,
         state,
       });
+      const checks = new Set<string>();
+      for (const r of planned.requests)
+        for (const t of r.tasks) {
+          const st = state.skills[t.skillId];
+          if (t.context === 'review' && st?.assumed && st.n === 0) checks.add(t.skillId);
+        }
       if (!alive) return;
+      setVerifying([...checks].sort());
       setMini(placement);
       setPlan(planned);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
@@ -662,6 +671,10 @@ export function IslandHub({
       className="relative h-dvh min-h-[600px] w-full overflow-hidden"
       style={HOME_SIZES}
       data-testid="child-home"
+      // Which request is a strand's mini-placement, and which assumed skills the plan verifies
+      // (04 §5): read by tests, never shown.
+      data-strand-placement={mini?.requestId}
+      data-verifying={verifying.join(' ') || undefined}
     >
       <main className="absolute inset-0">
         {/* The top row: Home (back to "Who is playing?") and the guide's line with its speaker,

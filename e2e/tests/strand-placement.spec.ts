@@ -1,0 +1,149 @@
+import { expect, type Page, test } from '@playwright/test';
+import { type LocalEvent, localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
+import { allRightDays, contentVersion } from '../fixtures/placementMirror';
+import { answerProbe, openChild, placementScreen, skipProbe } from '../fixtures/placementPlay';
+
+// Per-strand mini-placement and day 0 for a child who knows it all (04 §5, Refs #26). Each child
+// has finished the placement adventure (written by the same engine in the spec's Node process,
+// every answer right) and starts on the island (no first-run steps: `placement` stays off). The
+// page runs on Playwright's clock.
+
+const START = new Date('2026-12-01T09:00:00').getTime();
+const DAY = 86_400_000;
+
+const ofType = (events: LocalEvent[], type: string) => events.filter((e) => e.type === type);
+
+/** A child whose adventure finished with every answer right, the day before the page's day. */
+async function placed(
+  page: Page,
+  child: { id: string; name: string; grade: 'K' | '2'; advanced: boolean },
+): Promise<void> {
+  await page.clock.install({ time: START + 5 * DAY });
+  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await seedLocalChild(page, child);
+  const placementId = `adventure:${child.id.toLowerCase()}`;
+  const run = allRightDays({
+    childId: child.id,
+    grade: child.grade,
+    advanced: child.advanced,
+    placementId,
+    days: 4,
+    start: START,
+  });
+  expect(run.completed).not.toBeNull();
+  const last = run.events.at(-1) as LocalEvent;
+  await seedEvents(
+    page,
+    [
+      ...run.events,
+      {
+        type: 'placement.completed',
+        childId: child.id,
+        ts: last.ts + 1,
+        payload: run.completed as Record<string, unknown>,
+      },
+    ],
+    contentVersion(),
+  );
+  await page.reload();
+  await openChild(page, child.name);
+  await expect(page.getByTestId('child-home')).toBeVisible();
+}
+
+test('a kindergartner reaching a never-placed strand gets its mini-placement as the first request there', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const child = {
+    id: '019c0000-0000-7000-8000-0000000026c1',
+    name: 'Ada',
+    grade: 'K' as const,
+    advanced: false,
+  };
+  await placed(page, child);
+  const home = page.getByTestId('child-home');
+  await expect(home).toHaveAttribute('data-strand-placement', /.+/);
+  const requestId = (await home.getAttribute('data-strand-placement')) as string;
+
+  // The request card is an ordinary one; tapping it opens the question screen with the sprout key.
+  await page.locator(`[data-request="${requestId}"]`).click();
+  await expect(page.getByTestId('strand-placement')).toBeVisible();
+  const strand = (await page.getByTestId('strand-placement').getAttribute('data-strand')) as string;
+  expect(await placementScreen(page)).toBe('probe');
+  const sprout = page.getByRole('button', { name: "I haven't learned this" });
+  await expect(sprout).toBeVisible();
+  // Kindergarten mode: the key is a whole 80 px target.
+  const box = await sprout.boundingBox();
+  expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(80);
+  // No boxes and no beach: the ordinary progress beads.
+  await expect(page.getByTestId('placement-progress')).toHaveCount(0);
+
+  // One "I haven't learned this", then (if the runner asks more) one answer by taps.
+  await skipProbe(page);
+  let answered = 1;
+  if ((await page.getByTestId('strand-placement').count()) > 0) {
+    if ((await placementScreen(page)) === 'probe') {
+      await answerProbe(page);
+      answered += 1;
+    }
+  }
+
+  // Home in the middle (or the end of it): back on the island, the mini-placement over.
+  if ((await page.getByTestId('strand-placement').count()) > 0) {
+    await placementScreen(page);
+    await page.getByRole('button', { name: 'Go home' }).click();
+  }
+  await expect(home).toBeVisible();
+  const placementId = `strand:${child.id.toLowerCase()}:${strand}`;
+  const events = await localEvents(page);
+  const probes = ofType(events, 'placement.probe').filter(
+    (e) => e.payload.placementId === placementId,
+  );
+  expect(probes).toHaveLength(answered);
+  expect(probes[0]?.payload.skipped).toBe(true);
+  const done = ofType(events, 'placement.completed').filter(
+    (e) => e.payload.placementId === placementId,
+  );
+  expect(done).toHaveLength(1);
+  expect(done[0]?.payload).toMatchObject({ strand, items: answered });
+  // Paid once, the card's materials.
+  const paid = ofType(events, 'material.produced').filter(
+    (e) => e.payload.requestId === placementId,
+  );
+  expect(paid).toHaveLength(1);
+  expect(
+    Object.values(paid[0]?.payload.materials as Record<string, number>).length,
+  ).toBeGreaterThan(0);
+
+  // The strand's next request is an ordinary one: that strand is never offered as a placement again.
+  await expect(async () => {
+    const next = await home.getAttribute('data-strand-placement');
+    expect(next).not.toBe(requestId);
+  }).toPass();
+  const again = await home.getAttribute('data-strand-placement');
+  if (again) {
+    await page.locator(`[data-request="${again}"]`).click();
+    const other = await page.getByTestId('strand-placement').getAttribute('data-strand');
+    expect(other).not.toBe(strand);
+  }
+});
+
+test('an advanced grade 2 child who got every box right has verification work on day 0', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const child = {
+    id: '019c0000-0000-7000-8000-0000000026c2',
+    name: 'Bea',
+    grade: '2' as const,
+    advanced: true,
+  };
+  await placed(page, child);
+  const home = page.getByTestId('child-home');
+  // The plan verifies assumed skills now, beside the fluency practice (not instead of it).
+  await expect(home).toHaveAttribute('data-verifying', /\S/);
+  const verifying = ((await home.getAttribute('data-verifying')) ?? '').split(' ');
+  expect(verifying.length).toBeGreaterThanOrEqual(1);
+  expect(verifying.length).toBeLessThanOrEqual(3);
+  await expect(page.locator('[data-request][data-recommended="true"]')).toBeVisible();
+});
