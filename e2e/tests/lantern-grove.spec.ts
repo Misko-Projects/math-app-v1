@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { type LocalEvent, localEvents, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
+import {
+  type LocalEvent,
+  localEvents,
+  seedLocalChild,
+  seedLocalEvents,
+} from '../fixtures/localChild';
 import { ANSWER, waiting } from '../fixtures/workshopPlay';
 
 // #27, Lantern Grove (W2): a kindergartner who can count to ten (CNT.01, marked mastered by a

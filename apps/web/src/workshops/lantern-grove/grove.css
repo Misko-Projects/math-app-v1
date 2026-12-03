@@ -76,8 +76,9 @@
     animation: none;
   }
 }
-[data-reduced-motion="true"] .ni-grove-lantern {
-  animation: none !important;
+[data-reduced-motion="true"] .ni-grove-lantern[data-flicker="true"],
+[data-reduced-motion="true"] .ni-grove-lantern[data-lit="true"][data-newest="true"] {
+  animation: none;
 }
 
 /* The parade: the lit string travels from the grove to the Storehouse (about 1.6 s). */

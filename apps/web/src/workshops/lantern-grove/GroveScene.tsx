@@ -89,6 +89,7 @@ const STARS = encodeURIComponent(
 function Moon() {
   return (
     <svg
+      aria-hidden="true"
       width="22"
       height="30"
       viewBox="0 0 22 30"
@@ -117,6 +118,7 @@ function Moon() {
 function Fern({ flip = false, h = 34 }: { flip?: boolean; h?: number }) {
   return (
     <svg
+      aria-hidden="true"
       width={(h * 26) / 34}
       height={h}
       viewBox="0 0 26 34"
@@ -280,7 +282,6 @@ export function LanternString({
           const flickers = flicker && i === marks.length;
           return (
             <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: a lantern is its question's place
               key={flickers ? `f${flickerKey}` : i}
               className="ni-grove-lantern relative flex-none"
               data-grove-lantern={i}
@@ -376,7 +377,14 @@ export function LightFlight({
       ?.closest('[data-testid="pier"]')
       ?.querySelector(`[data-grove-lantern="${at}"]`);
     // A light made in an earlier task lands at once; so does one with nowhere to fly.
-    if (flying.key !== momentKey || !flying.marks.includes('lit') || reduced || !el || !area || !target) {
+    if (
+      flying.key !== momentKey ||
+      !flying.marks.includes('lit') ||
+      reduced ||
+      !el ||
+      !area ||
+      !target
+    ) {
       landNow();
       return;
     }

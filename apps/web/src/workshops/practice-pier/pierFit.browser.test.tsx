@@ -49,11 +49,11 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
 import { CargoRow } from '@/placement/CargoArt';
 import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
-import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import { lanternGrove } from '../lantern-grove';
 import { groveDressing } from '../lantern-grove/dressing';
 import { GroveParade } from '../lantern-grove/GroveParade';
 import { groveGround, type LanternMark, LanternString } from '../lantern-grove/GroveScene';
+import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import { roadCrew } from '../road-crew';
 import { RoadCrewBottom } from '../road-crew/RoadCrewScene';
 import {
@@ -1786,121 +1786,125 @@ describe.each(FIT_VIEWPORTS)('Road Crew fits its formats at %s (#27)', (viewport
   });
 });
 
-describe.each(FIT_VIEWPORTS)('Lantern Grove fits its formats at %s (#27)', (viewport: FitViewport) => {
-  /** More questions than a request has (G2: 10 items, a lesson's items and the warm-up besides). */
-  const LANTERNS = 16;
-  const stageSize = () => {
-    const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-    return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
-  };
-
-  it("every template of its formats, dressed, fits its screen with the pier's room; the lantern string fits", async () => {
-    const [width, height] = viewport.split('x').map(Number) as [number, number];
-    await page.viewport(width, height);
-    const { graph } = content.store;
-    const templates = Object.values(graph.templates)
-      .sort((a, b) => a.id.localeCompare(b.id))
-      .filter((t) => lanternGrove.formats.includes(t.format))
-      .filter((t) => !(ONLY && !ONLY.includes(t.format) && !ONLY.includes(t.id)))
-      // What does not fit the pier yet (`pierFitAllowlist.ts`) does not fit here either.
-      .filter((t) => !fitAllowance(t, viewport));
-    for (const format of lanternGrove.formats) {
-      expect(
-        templates.some((t) => t.format === format),
-        format,
-      ).toBe(true);
-    }
-    const failing: string[] = [];
-    for (const template of templates) {
-      const item = engine.generateItem(template, 1);
-      const ageMode = ageModeOf(template);
-      show(item, ageMode);
-      await measure(template.id);
-      const pierRoom = stageSize();
-      const states: FeedbackState[] = ageMode === 'k' ? [{}] : [{}, { line: longestLine(item) }];
-      for (const state of states) {
-        show(item, ageMode, state, undefined, false, undefined, LANTERNS);
-        const misfit = await measure(template.id);
-        if (!state.line && stageSize() !== pierRoom) {
-          misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom}`);
-        }
-        const frame = document.querySelector<HTMLElement>('[data-testid="pier"]');
-        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-        const tray = document.querySelector<HTMLElement>('[data-testid="grove-tray"]');
-        const box = tray?.getBoundingClientRect();
-        const lanterns = [...(tray?.querySelectorAll<HTMLElement>('[data-grove-lantern]') ?? [])];
-        if (frame?.dataset.workshop !== lanternGrove.id) misfit.push('not the Lantern Grove screen');
-        if (lanterns.length !== LANTERNS) misfit.push(`${lanterns.length} lanterns drawn`);
-        if (lanterns.some((l) => l.getBoundingClientRect().width < 36)) {
-          misfit.push('a lantern under 36 px');
-        }
-        if (
-          !box ||
-          box.left < 0 ||
-          box.right > width + SLACK_PX ||
-          box.bottom > height + SLACK_PX ||
-          (stage && box.top < stage.getBoundingClientRect().bottom)
-        ) {
-          misfit.push('the lantern string is off the screen or over the mat');
-        }
-        if (misfit.length > 0) {
-          failing.push(
-            `${template.id} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
-          );
-        }
-      }
-      if (SHOTS.includes(template.id)) {
-        await page.screenshot({ path: `__fit__/${template.id}-lantern-grove-${viewport}.png` });
-      }
-    }
-    console.info(
-      `Lantern Grove fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
-    );
-    expect(failing, 'templates that do not fit the Lantern Grove screen').toEqual([]);
-  });
-
-  it('the summary fits with the parade of the most lanterns a request makes', async () => {
-    const [width, height] = viewport.split('x').map(Number) as [number, number];
-    await page.viewport(width, height);
-    for (const ageMode of ['k', 'g1-up'] as const) {
-      root.render(
-        <UiProvider
-          ageMode={ageMode}
-          reducedMotion
-          narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
-        >
-          <PlayFrame
-            top={<HomeButton onPress={() => {}} />}
-            testId="pier-summary"
-            shore="full"
-            workshop={lanternGrove.id}
-            ground={groveGround}
-          >
-            <div className="flex h-full flex-col items-center justify-center gap-8">
-              <div className="flex items-center gap-5">
-                <SpeechBubble say="ui.grove.done" tail="none" tone="sun" showText />
-                <ReplayButton onPress={() => {}} />
-              </div>
-              <GroveParade made={10} />
-              <BigButton
-                label="ui.btn.okay"
-                icon={<icons.CheckIcon tone="light" />}
-                tone="leaf"
-                showLabel
-                onPress={() => {}}
-              />
-            </div>
-          </PlayFrame>
-        </UiProvider>,
-      );
-      for (let i = 0; i < 10; i += 1) await frame();
+describe.each(FIT_VIEWPORTS)(
+  'Lantern Grove fits its formats at %s (#27)',
+  (viewport: FitViewport) => {
+    /** More questions than a request has (G2: 10 items, a lesson's items and the warm-up besides). */
+    const LANTERNS = 16;
+    const stageSize = () => {
       const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-      expect(stage && misfits(stage), `summary ${ageMode}`).toEqual([]);
-      const parade = document.querySelector<HTMLElement>('[data-testid="grove-parade"]');
-      expect(parade?.querySelectorAll('[data-lantern="lit"]').length).toBe(10);
-    }
-  });
-});
+      return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
+    };
+
+    it("every template of its formats, dressed, fits its screen with the pier's room; the lantern string fits", async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const { graph } = content.store;
+      const templates = Object.values(graph.templates)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .filter((t) => lanternGrove.formats.includes(t.format))
+        .filter((t) => !(ONLY && !ONLY.includes(t.format) && !ONLY.includes(t.id)))
+        // What does not fit the pier yet (`pierFitAllowlist.ts`) does not fit here either.
+        .filter((t) => !fitAllowance(t, viewport));
+      for (const format of lanternGrove.formats) {
+        expect(
+          templates.some((t) => t.format === format),
+          format,
+        ).toBe(true);
+      }
+      const failing: string[] = [];
+      for (const template of templates) {
+        const item = engine.generateItem(template, 1);
+        const ageMode = ageModeOf(template);
+        show(item, ageMode);
+        await measure(template.id);
+        const pierRoom = stageSize();
+        const states: FeedbackState[] = ageMode === 'k' ? [{}] : [{}, { line: longestLine(item) }];
+        for (const state of states) {
+          show(item, ageMode, state, undefined, false, undefined, LANTERNS);
+          const misfit = await measure(template.id);
+          if (!state.line && stageSize() !== pierRoom) {
+            misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom}`);
+          }
+          const frame = document.querySelector<HTMLElement>('[data-testid="pier"]');
+          const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+          const tray = document.querySelector<HTMLElement>('[data-testid="grove-tray"]');
+          const box = tray?.getBoundingClientRect();
+          const lanterns = [...(tray?.querySelectorAll<HTMLElement>('[data-grove-lantern]') ?? [])];
+          if (frame?.dataset.workshop !== lanternGrove.id)
+            misfit.push('not the Lantern Grove screen');
+          if (lanterns.length !== LANTERNS) misfit.push(`${lanterns.length} lanterns drawn`);
+          if (lanterns.some((l) => l.getBoundingClientRect().width < 36)) {
+            misfit.push('a lantern under 36 px');
+          }
+          if (
+            !box ||
+            box.left < 0 ||
+            box.right > width + SLACK_PX ||
+            box.bottom > height + SLACK_PX ||
+            (stage && box.top < stage.getBoundingClientRect().bottom)
+          ) {
+            misfit.push('the lantern string is off the screen or over the mat');
+          }
+          if (misfit.length > 0) {
+            failing.push(
+              `${template.id} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
+            );
+          }
+        }
+        if (SHOTS.includes(template.id)) {
+          await page.screenshot({ path: `__fit__/${template.id}-lantern-grove-${viewport}.png` });
+        }
+      }
+      console.info(
+        `Lantern Grove fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
+      );
+      expect(failing, 'templates that do not fit the Lantern Grove screen').toEqual([]);
+    });
+
+    it('the summary fits with the parade of the most lanterns a request makes', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      for (const ageMode of ['k', 'g1-up'] as const) {
+        root.render(
+          <UiProvider
+            ageMode={ageMode}
+            reducedMotion
+            narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+          >
+            <PlayFrame
+              top={<HomeButton onPress={() => {}} />}
+              testId="pier-summary"
+              shore="full"
+              workshop={lanternGrove.id}
+              ground={groveGround}
+            >
+              <div className="flex h-full flex-col items-center justify-center gap-8">
+                <div className="flex items-center gap-5">
+                  <SpeechBubble say="ui.grove.done" tail="none" tone="sun" showText />
+                  <ReplayButton onPress={() => {}} />
+                </div>
+                <GroveParade made={10} />
+                <BigButton
+                  label="ui.btn.okay"
+                  icon={<icons.CheckIcon tone="light" />}
+                  tone="leaf"
+                  showLabel
+                  onPress={() => {}}
+                />
+              </div>
+            </PlayFrame>
+          </UiProvider>,
+        );
+        for (let i = 0; i < 10; i += 1) await frame();
+        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+        expect(stage && misfits(stage), `summary ${ageMode}`).toEqual([]);
+        const parade = document.querySelector<HTMLElement>('[data-testid="grove-parade"]');
+        expect(parade?.querySelectorAll('[data-lantern="lit"]').length).toBe(10);
+      }
+    });
+  },
+);
 
 describe.each(FIT_VIEWPORTS)(
   'the placement adventure fits its probes at %s (#26)',

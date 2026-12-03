@@ -59,6 +59,7 @@ import type {
 } from '@/runner/TaskRunner';
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
+import type { WidgetDressing } from './dress';
 import {
   Beads,
   BreakOffer,
@@ -69,7 +70,6 @@ import {
   PlayItemScreen,
   type SpokenLine,
 } from './PlayScreen';
-import type { WidgetDressing } from './dress';
 import { tellItem } from './tellItem';
 
 type PierTask = PierItemTask | PierLessonStep;

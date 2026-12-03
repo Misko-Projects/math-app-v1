@@ -63,7 +63,8 @@ function strings(value: unknown, out: string[] = []): string[] {
     const entry = narration[value];
     if (entry) out.push(entry.text);
   } else if (Array.isArray(value)) for (const v of value) strings(v, out);
-  else if (value && typeof value === 'object') for (const v of Object.values(value)) strings(v, out);
+  else if (value && typeof value === 'object')
+    for (const v of Object.values(value)) strings(v, out);
   return out;
 }
 
@@ -152,7 +153,11 @@ describe('Lantern Grove dressing (render-only)', () => {
         const walk = (a: unknown, b: unknown) => {
           if (!a || typeof a !== 'object' || !b || typeof b !== 'object') return;
           const o = a as Record<string, unknown>;
-          if ('count' in o && 'layout' in o && (o.groups !== undefined || o.distractors !== undefined)) {
+          if (
+            'count' in o &&
+            'layout' in o &&
+            (o.groups !== undefined || o.distractors !== undefined)
+          ) {
             expect((b as Record<string, unknown>).sprite, t.id).toBe(o.sprite);
           }
           for (const k of Object.keys(o)) walk(o[k], (b as Record<string, unknown>)[k]);
@@ -163,7 +168,10 @@ describe('Lantern Grove dressing (render-only)', () => {
   });
 
   it('dresses a hint picture and leaves a sprite outside the rotation alone', () => {
-    const shells = { kind: 'objects', set: { count: 3, sprite: 'shell', layout: 'line', layoutSeed: 1 } } as const;
+    const shells = {
+      kind: 'objects',
+      set: { count: 3, sprite: 'shell', layout: 'line', layoutSeed: 1 },
+    } as const;
     expect(dress('X.01.t1', shells, groveDressing)).toEqual({
       kind: 'objects',
       set: { count: 3, sprite: 'firefly', layout: 'line', layoutSeed: 1 },
@@ -175,7 +183,9 @@ describe('Lantern Grove dressing (render-only)', () => {
 
   it('names the same rotation as the generators (engine DEFAULT_SPRITES)', () => {
     const source = readFileSync(
-      fileURLToPath(new URL('../../../../../packages/engine/src/generators/common.ts', import.meta.url)),
+      fileURLToPath(
+        new URL('../../../../../packages/engine/src/generators/common.ts', import.meta.url),
+      ),
       'utf8',
     );
     const list = /DEFAULT_SPRITES = \[([^\]]*)\]/.exec(source)?.[1] ?? '';
