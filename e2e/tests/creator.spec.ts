@@ -190,7 +190,7 @@ test('the dice keep who the child is; undo brings back the look before; locked s
   await tab(page, 'Hats and more').click();
   const captain = option(page, /^Captain hat/, 'Hats');
   await expect(captain).toHaveAttribute('aria-disabled', 'true');
-  await captain.click();
+  await captain.click({ force: true });
   await expect(captain).toHaveAttribute('aria-checked', 'false');
   expect(await look(page)).toEqual(start);
 
@@ -209,7 +209,10 @@ for (const vp of VIEWPORTS) {
     await seedLocalChild(page, CHILD);
     await openChild(page, CHILD.name);
     await page.getByTestId('island-change-look').click();
-    const doll = await page.getByTestId('creator-doll').locator('svg').boundingBox();
+    const doll = await page
+      .getByTestId('creator-doll')
+      .locator('svg.ni-creator__doll-art g[data-avatar-tier]')
+      .boundingBox();
     expect(doll?.height ?? 0).toBeGreaterThanOrEqual(240);
 
     const tabs = creator(page).getByRole('tab');
