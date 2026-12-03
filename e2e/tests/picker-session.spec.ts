@@ -60,6 +60,11 @@ async function chooseGuide(page: Page): Promise<void> {
   if (await creator.isVisible()) {
     await creator.getByRole('button', { name: 'Done!' }).click();
   }
+  // Then the placement adventure's invitation (05 §10 step 4), at most once a day on this device:
+  // Home goes to the island and writes nothing.
+  const invite = page.getByTestId('placement-invite');
+  await expect(invite.or(page.getByTestId('child-home'))).toBeVisible();
+  if (await invite.isVisible()) await invite.getByRole('button', { name: 'Go home' }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();
   await expect(
     page.getByTestId('island-guide').locator('svg[data-character="guide"]'),

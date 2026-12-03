@@ -53,7 +53,12 @@ async function open(p: ChildProfile, env: TestEnv, name = 'test'): Promise<DataS
 /** Every answer right, or every answer skipped: the engine's check is the only thing replaced. */
 const answering = (correct: boolean) => ({
   ...engine,
-  checkResponse: () => ({ correct, partialCredit: correct ? 1 : 0, misconceptionIds: [], feedback: 'fb.ok' as never }),
+  checkResponse: () => ({
+    correct,
+    partialCredit: correct ? 1 : 0,
+    misconceptionIds: [],
+    feedback: 'fb.ok' as never,
+  }),
 });
 
 let sessions = 0;
@@ -132,13 +137,20 @@ describe('one probe, one transaction', () => {
     const attempts = ofType(events, 'attempt');
     const probes = ofType(events, 'placement.probe');
     expect(attempts.length).toBe(probes.length);
-    expect(attempts.every((e) => (e.payload as { context: string }).context === 'placement')).toBe(true);
+    expect(attempts.every((e) => (e.payload as { context: string }).context === 'placement')).toBe(
+      true,
+    );
     const done = ofType(events, 'placement.completed').filter((e) => !isGradePrior(e));
     expect(done).toHaveLength(1);
     // Within one probe the attempt comes first, then its probe, then (last) the completion.
-    const last = events.filter((e) => e.type !== 'session.started').slice(-3).map((e) => e.type);
+    const last = events
+      .filter((e) => e.type !== 'session.started')
+      .slice(-3)
+      .map((e) => e.type);
     expect(last).toEqual(['attempt', 'placement.probe', 'placement.completed']);
-    expect((done[0]?.payload as { placementId: string }).placementId).toMatch(/^adventure:/);
+    expect(String((done[0]?.payload as { placementId?: string } | undefined)?.placementId)).toMatch(
+      /^adventure:/,
+    );
   });
 
   it('a batch with an invalid event writes nothing of it', async () => {
@@ -151,7 +163,11 @@ describe('one probe, one transaction', () => {
         [
           {
             type: 'session.started',
-            payload: { sessionId: '019b0000-5e55-7000-8000-0000000fffff', budgetMinutes: 10, trigger: 'child' },
+            payload: {
+              sessionId: '019b0000-5e55-7000-8000-0000000fffff',
+              budgetMinutes: 10,
+              trigger: 'child',
+            },
           },
           { type: 'placement.probe', payload: { placementId: '' } as never },
         ],

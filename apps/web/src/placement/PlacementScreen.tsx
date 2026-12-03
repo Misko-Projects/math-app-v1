@@ -311,29 +311,39 @@ function ProbeView({
     return <SortBeat sorted={sorted} total={run.budget.perSession} />;
   }
   return (
-    <PlayItemScreen
-      item={probe.item}
-      tier={probe.item.tier}
-      itemKey={`${run.placementId}:${run.items}`}
-      phase={phase}
-      cue={null}
-      progress={{ done: sorted, total: run.budget.perSession }}
-      bottom={<CargoRow done={sorted} total={run.budget.perSession} />}
-      action={
-        <IconButton
-          label="ui.placement.skip"
-          icon={<icons.SproutIcon tone="navy" />}
-          tone="wood"
-          speak="never"
-          disabled={phase !== 'answer'}
-          onPress={() => answer({ kind: 'skip' })}
-        />
-      }
-      onLeave={leave}
-      onNext={() => {}}
-      onResponse={answer}
-      onInteract={() => idle.current?.touch()}
-    />
+    // Which probe this is (its template and seed, as an attempt records them): tests regenerate
+    // the item from them. The answer itself is never on the page.
+    <div
+      className="contents"
+      data-testid="placement-probe"
+      data-template={probe.item.templateId}
+      data-seed={probe.item.seed}
+      data-skill={probe.item.skillId}
+    >
+      <PlayItemScreen
+        item={probe.item}
+        tier={probe.item.tier}
+        itemKey={`${run.placementId}:${run.items}`}
+        phase={phase}
+        cue={null}
+        progress={{ done: sorted, total: run.budget.perSession }}
+        bottom={<CargoRow done={sorted} total={run.budget.perSession} />}
+        action={
+          <IconButton
+            label="ui.placement.skip"
+            icon={<icons.SproutIcon tone="navy" />}
+            tone="wood"
+            speak="never"
+            disabled={phase !== 'answer'}
+            onPress={() => answer({ kind: 'skip' })}
+          />
+        }
+        onLeave={leave}
+        onNext={() => {}}
+        onResponse={answer}
+        onInteract={() => idle.current?.touch()}
+      />
+    </div>
   );
 }
 
