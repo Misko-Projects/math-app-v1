@@ -10,9 +10,9 @@ import { ANSWER, waiting } from '../fixtures/workshopPlay';
 // #27, Lantern Grove (W2): a kindergartner who can count to ten (CNT.01, marked mastered by a
 // parent) gets the grove's request: tap-count, make-set and numeral-pick, opened by the lesson of
 // CNT.02, all in the grove. The questions are counted in fireflies. The child answers some right
-// (a light flies into the question's lantern), one wrong then right, and guesses others wrong
-// twice (the lantern stays dark, with a leaf). At the end the lit lanterns parade to the
-// Storehouse, and back on the island the lights are in it.
+// (the next lantern lights and a light flies into it), one wrong then right, and guesses others
+// (nothing lights). At the end the lit lanterns parade to the Storehouse, and back on the island
+// the lights are in it.
 //
 // The child is local to this browser (no pairing). Time: Playwright's clock; nothing waits on or
 // asserts elapsed real time.
@@ -47,7 +47,6 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
   const stage = page.getByTestId('pier-stage');
   const cue = page.getByTestId('pier-cue');
   const tray = page.getByTestId('grove-tray');
-  const count = async (attr: 'data-made' | 'data-done') => Number(await tray.getAttribute(attr));
   const check = async () => {
     await page.clock.fastForward(3000);
     await stage.getByRole('button', { name: 'Check' }).click();
@@ -61,24 +60,29 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
   };
 
   let lit = 0;
-  let passed = 0;
+  let done = 0;
   let wrongThenRight = false;
   /** Wrong first tries (a guess or the planned wrong answer). */
   let wrongs = 0;
   let fireflies = false;
+  const progress = page.getByTestId('pier-progress');
   /**
-   * A question is resolved: one more lantern is done. A right answer lights it (its light lands),
-   * unless the request's reward is already dealt; one wrong twice leaves it dark with a leaf.
+   * A question is resolved: the beads move on. A right answer lights the next lantern, or, with
+   * every lantern already lit, makes the string glow; a wrong one lights nothing.
    */
   const resolved = async (right: boolean) => {
-    const done = lit + passed + 1;
-    await expect.poll(() => count('data-done')).toBe(done);
-    const made = await count('data-made');
-    expect(made - lit).toBe(right && made > lit ? 1 : 0);
+    done += 1;
+    await expect(progress).toHaveAttribute('aria-valuenow', String(done));
+    const made = Number(await tray.getAttribute('data-made'));
+    const total = Number(await tray.getAttribute('data-total'));
+    if (right && lit < total) expect(made).toBe(lit + 1);
+    else expect(made).toBe(lit);
+    if (right && lit === total) {
+      await expect(tray).toHaveAttribute('data-glow', 'true');
+    }
     lit = made;
-    passed = done - made;
-    await expect(tray.locator('[data-lantern="passed"]')).toHaveCount(passed);
     await expect(tray.locator('[data-lantern="lit"]')).toHaveCount(lit);
+    await expect(tray).toHaveAccessibleName(`Your lanterns: ${lit}`);
   };
 
   for (;;) {
@@ -107,7 +111,7 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
         await expect(cue).toHaveAttribute('data-cue', 'again');
         wrongs += 1;
         expect(await waiting(page)).toBe('answer');
-        expect(await count('data-made')).toBe(lit);
+        expect(Number(await tray.getAttribute('data-made'))).toBe(lit);
         wrongThenRight = true;
       }
       const drawn = stage.locator('.ni-tapc__sprite svg[data-sprite]');
@@ -124,7 +128,7 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
       await resolved(true);
       continue;
     }
-    // A format this spec guesses: wrong twice, the question is passed without a light.
+    // A format this spec guesses: wrong twice lights nothing.
     await guess(format, 0);
     if (screen === 'turn') continue;
     await expect(cue).not.toHaveAttribute('data-cue', 'none');
@@ -142,7 +146,6 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
   expect(fireflies, 'the counted things were fireflies').toBe(true);
   expect(wrongs, 'some answers were wrong').toBeGreaterThan(0);
   expect(lit).toBeGreaterThan(0);
-  expect(passed).toBeGreaterThan(0);
 
   const summary = page.getByTestId('pier-summary');
   await expect(summary).toHaveAttribute('data-workshop', 'lantern-grove');

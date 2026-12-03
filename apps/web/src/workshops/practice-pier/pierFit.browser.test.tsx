@@ -52,7 +52,7 @@ import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
 import { lanternGrove } from '../lantern-grove';
 import { groveDressing } from '../lantern-grove/dressing';
 import { GroveParade } from '../lantern-grove/GroveParade';
-import { groveGround, type LanternMark, LanternString } from '../lantern-grove/GroveScene';
+import { createGroveTally, GroveBottom, groveGround } from '../lantern-grove/GroveScene';
 import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import { roadCrew } from '../road-crew';
 import { RoadCrewBottom } from '../road-crew/RoadCrewScene';
@@ -96,10 +96,12 @@ const FALLBACK = 'the widget did not render (fallback)';
 const CONTROLS =
   'button, input, select, textarea, [role="button"], [role="slider"], [tabindex="0"]';
 
-/** A string of lanterns lit and passed, longer than any request. */
-const GROVE_MARKS: readonly LanternMark[] = Array.from({ length: 24 }, (_, i) =>
-  i % 4 === 2 ? 'passed' : 'lit',
-);
+/** A grove tally with this many lanterns lit. */
+const groveTally = (lit: number) => {
+  const tally = createGroveTally();
+  tally.set({ lit });
+  return tally;
+};
 
 let content: AppContent;
 let host: HTMLDivElement;
@@ -174,7 +176,13 @@ function show(
         dressing={groveLanterns === undefined ? undefined : groveDressing}
         bottom={
           groveLanterns !== undefined ? (
-            <LanternString total={groveLanterns} marks={GROVE_MARKS.slice(0, groveLanterns - 2)} />
+            <GroveBottom
+              done={3}
+              total={groveLanterns + 4}
+              reward={groveLanterns}
+              tally={groveTally(groveLanterns - 2)}
+              moment={{ key: shown, cue: null }}
+            />
           ) : placementBoxes !== undefined ? (
             <CargoRow done={Math.floor(placementBoxes / 2)} total={placementBoxes} />
           ) : roadCrewStones === undefined ? undefined : (
@@ -1789,8 +1797,8 @@ describe.each(FIT_VIEWPORTS)('Road Crew fits its formats at %s (#27)', (viewport
 describe.each(FIT_VIEWPORTS)(
   'Lantern Grove fits its formats at %s (#27)',
   (viewport: FitViewport) => {
-    /** More questions than a request has (G2: 10 items, a lesson's items and the warm-up besides). */
-    const LANTERNS = 16;
+    /** The most lanterns a request has: one per planned item, 10 at most (grade 2). */
+    const LANTERNS = 10;
     const stageSize = () => {
       const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
       return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
@@ -1834,9 +1842,11 @@ describe.each(FIT_VIEWPORTS)(
           if (frame?.dataset.workshop !== lanternGrove.id)
             misfit.push('not the Lantern Grove screen');
           if (lanterns.length !== LANTERNS) misfit.push(`${lanterns.length} lanterns drawn`);
-          if (lanterns.some((l) => l.getBoundingClientRect().width < 36)) {
-            misfit.push('a lantern under 36 px');
+          if (lanterns.some((l) => l.getBoundingClientRect().height < 44)) {
+            misfit.push('a lantern under 44 px tall');
           }
+          // Clear of the ferns in the frame's bottom corners (40 px wide).
+          if (box && box.right > width - 40) misfit.push('the lantern string is over the ferns');
           if (
             !box ||
             box.left < 0 ||
@@ -1900,7 +1910,15 @@ describe.each(FIT_VIEWPORTS)(
         const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
         expect(stage && misfits(stage), `summary ${ageMode}`).toEqual([]);
         const parade = document.querySelector<HTMLElement>('[data-testid="grove-parade"]');
-        expect(parade?.querySelectorAll('[data-lantern="lit"]').length).toBe(10);
+        const lit = [...(parade?.querySelectorAll('[data-lantern="lit"]') ?? [])];
+        expect(lit.length).toBe(10);
+        // A child can count them: every lantern at least 48 px tall, inside the picture.
+        const panel = parade?.getBoundingClientRect();
+        for (const l of lit) {
+          const r = l.getBoundingClientRect();
+          expect(r.height).toBeGreaterThanOrEqual(48);
+          expect(panel && r.right <= panel.right + 1 && r.bottom <= panel.bottom + 1).toBe(true);
+        }
       }
     });
   },

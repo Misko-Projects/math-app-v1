@@ -12,12 +12,13 @@ import { groveDressing } from './dressing';
 import { GroveParade } from './GroveParade';
 import { createGroveTally, GroveBottom, groveGround, LightFlight } from './GroveScene';
 
-/** The lights a request made (the summary's materials). */
+/** Material units: the request's reward (lanterns on the string), or the lights it made. */
 export function rewardUnits(materials: Readonly<Record<string, number | undefined>>): number {
   return Object.values(materials).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 }
 
-export default function LanternGroveWorkshop({ runner, onExit }: AppWorkshopProps) {
+export default function LanternGroveWorkshop({ request, runner, onExit }: AppWorkshopProps) {
+  const reward = rewardUnits(request.reward.materials);
   const tally = useMemo(() => createGroveTally(), []);
 
   const scene = useMemo<PlayScene>(
@@ -26,15 +27,23 @@ export default function LanternGroveWorkshop({ runner, onExit }: AppWorkshopProp
       done: 'ui.grove.done',
       ground: groveGround,
       dressing: groveDressing,
-      bottom: (p, moment) => <GroveBottom total={p.total} tally={tally} moment={moment} />,
+      bottom: (p, moment) => (
+        <GroveBottom done={p.done} total={p.total} reward={reward} tally={tally} moment={moment} />
+      ),
       over: (p, moment) => (
-        <LightFlight done={p.done} earned={p.materialEarned} tally={tally} momentKey={moment.key} />
+        <LightFlight
+          earned={p.materialEarned}
+          reward={reward}
+          cue={moment.cue}
+          tally={tally}
+          momentKey={moment.key}
+        />
       ),
       parade: (summary) => (
         <GroveParade made={rewardUnits(summary.materials as Record<string, number | undefined>)} />
       ),
     }),
-    [tally],
+    [tally, reward],
   );
 
   return (

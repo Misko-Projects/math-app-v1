@@ -1,114 +1,74 @@
 // What Lantern Grove draws around the shared workshop screen (05 §4 W2, rules 2, 3 and 6), without
 // the runner or the store: the grove's ground at dusk (margins only), the string of lanterns that
-// is both the request's progress and its product, and the light that flies from a right answer
-// into its lantern.
+// is the request's product, and the light that flies from a right answer into its lantern.
 //
-// One lantern per question (the runner's `progress().total`, lesson items included), strung across
-// the footer between two posts. A question resolved with a light made lights its lantern; one
-// resolved without (a second wrong, or a right answer past the request's reward: the runner deals
-// at most the reward) is passed: its lantern stays unlit and gets a leaf. So the lit lanterns are
-// always the runner's `materialEarned`, the lights the request has made.
-//
-// The footer keeps the pier's height (28 px), so the widget's room is exactly the pier's; the
-// 36 px lanterns hang over it into the 12 px gap above and the frame's foot below.
+// The footer keeps the pier's height (28 px), so the widget's room is exactly the pier's. In it:
+// the request's progress beads, small, on the left, and the lantern string, one lantern per unit
+// of the request's reward (what the request card promised), strung between two posts. Each rise of
+// the runner's `materialEarned` lights the next unlit lantern; a right answer once the string is
+// full makes the whole string glow; a wrong first try makes the next unlit lantern flicker. The
+// lanterns still unlit at the end are lights not made. The 44 px lanterns hang over the footer
+// into the 12 px gap above and the frame's foot below.
 
 import { useNarrationText, useReducedMotion } from '@number-island/ui';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import type { PlayGround } from '../play/PlayScreen';
+import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
 import './grove.css';
 
-// ---------------------------------------------------------------- the tally
-
-export type LanternMark = 'lit' | 'passed';
+// ---------------------------------------------------------------- the lights shown
 
 /**
- * What each question's lantern shows, in order. Marks are added the moment a question is
- * resolved. It outlives a screen (the break offer), not the request.
+ * The lanterns lit, and the task whose right answer made the full string glow. It outlives a
+ * screen (the break offer), not the request.
  */
 export interface GroveTally {
-  marks(): readonly LanternMark[];
-  add(marks: readonly LanternMark[]): void;
+  lit(): number;
+  glow(): string | number | null;
+  set(next: { lit?: number; glow?: string | number | null }): void;
   subscribe(listener: () => void): () => void;
-  /** The runner's counts as last seen: `done` resolved questions, `lit` of them with a light. */
-  seen: { done: number; lit: number };
 }
 
 export function createGroveTally(): GroveTally {
-  let marks: readonly LanternMark[] = [];
+  let lit = 0;
+  let glow: string | number | null = null;
   const listeners = new Set<() => void>();
   return {
-    marks: () => marks,
-    add(more) {
-      if (more.length === 0) return;
-      marks = [...marks, ...more];
-      for (const l of listeners) l();
+    lit: () => lit,
+    glow: () => glow,
+    set(next) {
+      const l = next.lit ?? lit;
+      const g = next.glow === undefined ? glow : next.glow;
+      if (l === lit && g === glow) return;
+      lit = l;
+      glow = g;
+      for (const f of listeners) f();
     },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    seen: { done: 0, lit: 0 },
   };
 }
 
-/**
- * The marks for questions just resolved: `done` and `earned` are the runner's counts now. The
- * runner resolves a question and counts its light in the same step, so each new question is lit
- * while lights are still unaccounted for.
- */
-export function newMarks(seen: GroveTally['seen'], done: number, earned: number): LanternMark[] {
-  const marks: LanternMark[] = [];
-  let lit = seen.lit;
-  for (let i = seen.done; i < done; i += 1) {
-    if (lit < earned) {
-      marks.push('lit');
-      lit += 1;
-    } else marks.push('passed');
-  }
-  return marks;
-}
-
-const useMarks = (tally: GroveTally) => useSyncExternalStore(tally.subscribe, tally.marks);
-
 // ---------------------------------------------------------------- the ground
 
-/** Stitched stars in a band of sky above the keys' captions (a key or the bubble may cover one). */
-const STARS = encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="168" height="76" viewBox="0 0 168 76">' +
-    '<g fill="none" stroke="#e9ddc4" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.2 1.6" opacity="0.7">' +
-    '<path d="M22 12v12M16 18h12"/><path d="M98 40v9M93.5 44.5h9"/><path d="M146 8v10M141 13h10"/>' +
-    '<path d="M60 56v8M56 60h8"/></g></svg>',
-);
-
-/** The crescent moon: in the right margin under the header, where no key, caption or bubble reaches. */
-function Moon() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="22"
-      height="30"
-      viewBox="0 0 22 30"
-      className="absolute top-[8.25rem] right-px -z-10"
-      data-part="grove-moon"
-    >
-      <path
-        d="M15 2C7 3 2 9 2 15.5S7 28 15 28.5C10 25.5 8 21 8 15.5S10 5 15 2Z"
-        fill="#f6eedb"
-        stroke="#e9ddc4"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M12.5 6C9.5 8.5 8 12 8 15.5S9.5 22.5 12.5 25"
-        fill="none"
-        stroke="#bfa27a"
-        strokeWidth="1"
-        strokeDasharray="2 1.6"
-      />
-    </svg>
-  );
+/** Felt sparkles: four curved points, three sizes, scattered unevenly. */
+function sparkle(x: number, y: number, r: number): string {
+  const k = r * 0.22;
+  return `<path d="M${x} ${y - r}Q${x + k} ${y - k} ${x + r} ${y}Q${x + k} ${y + k} ${x} ${y + r}Q${x - k} ${y + k} ${x - r} ${y}Q${x - k} ${y - k} ${x} ${y - r}Z"/>`;
 }
+
+/** Stars in a band of sky above the keys' captions (a key or the bubble may cover one). */
+const STARS = encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="76" viewBox="0 0 460 76"><g fill="#f0e3c4" stroke="#bfa27a" stroke-width="0.8" opacity="0.85">${[
+    sparkle(38, 22, 6),
+    sparkle(131, 52, 3.5),
+    sparkle(214, 14, 4.5),
+    sparkle(305, 44, 7),
+    sparkle(402, 20, 3.5),
+  ].join('')}</g></svg>`,
+);
 
 /** A felt fern: three leaves on a stem, rooted at its foot. */
 function Fern({ flip = false, h = 34 }: { flip?: boolean; h?: number }) {
@@ -143,10 +103,7 @@ function Fern({ flip = false, h = 34 }: { flip?: boolean; h?: number }) {
   );
 }
 
-/**
- * The grove's felt things where nothing is read or tapped: stars in the sky band, the moon in the
- * right margin, ferns in the frame's bottom corners.
- */
+/** The grove's felt things where nothing is read or tapped: stars in the sky band, ferns in the corners. */
 function GroveScenery() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -155,8 +112,7 @@ function GroveScenery() {
         style={{ backgroundImage: `url("data:image/svg+xml,${STARS}")` }}
         data-part="grove-stars"
       />
-      <Moon />
-      {/* Over the moss floor (the strip behind the footer), in the corners the string never reaches. */}
+      {/* Over the moss floor, in the corners the footer's string never reaches. */}
       <div className="absolute bottom-0 left-0 z-0 flex items-end" data-part="grove-ferns">
         <Fern h={30} />
         <Fern flip h={22} />
@@ -177,20 +133,16 @@ export const groveGround: PlayGround = {
 
 // ---------------------------------------------------------------- a lantern
 
-/**
- * A felt paper lantern (24 × 28 units): to come (linen, dark), lit (mustard, its light inside and
- * a soft glow), or passed (linen, dark, a sage leaf tied at its foot: done without a light).
- */
-export function Lantern({ state, size = 36 }: { state: LanternMark | 'to-come'; size?: number }) {
-  const lit = state === 'lit';
+/** A felt paper lantern (24 × 28 units): linen and dark, or mustard with its light inside. */
+export function Lantern({ lit, height = 44 }: { lit: boolean; height?: number }) {
   return (
     <svg
-      width={size}
-      height={(size * 28) / 24}
+      width={(height * 24) / 28}
+      height={height}
       viewBox="0 0 24 28"
       overflow="visible"
       aria-hidden="true"
-      data-lantern={state}
+      data-lantern={lit ? 'lit' : 'dark'}
     >
       {lit && <circle cx="12" cy="15" r="10.5" fill="#f0cb78" opacity="0.22" />}
       <path d="M12 0V3.5" stroke="#c89a69" strokeWidth="1.2" />
@@ -213,79 +165,67 @@ export function Lantern({ state, size = 36 }: { state: LanternMark | 'to-come'; 
       />
       {lit && <rect x="9.5" y="11" width="5" height="8" rx="2.5" fill="#fffbf2" />}
       <rect x="5" y="23.5" width="14" height="3.5" rx="1.2" fill="#8e6741" />
-      {state === 'passed' && (
-        <path
-          d="M14 25.5C18 24 21 25 22.5 28C18.5 29 15.5 28 14 25.5Z"
-          fill="#7f9c78"
-          stroke="#4a6649"
-          strokeWidth="0.9"
-        />
-      )}
     </svg>
   );
 }
 
 /** A felt post the string is tied to. */
-function Post() {
+function Post({ h = 48 }: { h?: number }) {
   return (
-    <svg width="10" height="44" viewBox="0 0 10 44" aria-hidden="true" className="flex-none">
-      <rect x="2" y="2" width="6" height="42" rx="2" fill="#8e6741" />
-      <path d="M5 6V40" stroke="#c89a69" strokeWidth="1" strokeDasharray="2 2" />
+    <svg width="10" height={h} viewBox={`0 0 10 ${h}`} aria-hidden="true" className="flex-none">
+      <rect x="2" y="2" width="6" height={h - 2} rx="2" fill="#8e6741" />
+      <path d={`M5 6V${h - 4}`} stroke="#c89a69" strokeWidth="1" strokeDasharray="2 2" />
       <circle cx="5" cy="4" r="3.2" fill="#c89a69" stroke="#8e6741" strokeWidth="1.2" />
     </svg>
   );
 }
 
-// ---------------------------------------------------------------- the string (progress and tray)
+// ---------------------------------------------------------------- the string (the tray)
 
 /**
- * The request's lanterns, one per question, strung between two posts: the progress and the lights
- * made. For a screen reader it is the progress bar it replaces (how many are done), and it says
- * the lanterns lit. A wrong answer makes the question's own lantern flicker once (it stays dark).
+ * The request's lanterns, one per unit of its reward, strung between two posts: the lit ones are
+ * the lights made. A wrong first try makes the next dark lantern flicker once; a right answer with
+ * every lantern already lit makes the whole string glow.
  */
 export function LanternString({
   total,
-  marks,
+  lit,
   flicker = false,
   flickerKey,
+  glowing = false,
 }: {
   total: number;
-  marks: readonly LanternMark[];
+  lit: number;
   flicker?: boolean;
   flickerKey?: string | number;
+  glowing?: boolean;
 }) {
-  const t = useNarrationText();
-  const lit = marks.filter((m) => m === 'lit').length;
-  const count = Math.max(total, marks.length);
+  const label = useNarrationText()('ui.grove.tray', { n: lit });
+  const count = Math.max(total, lit);
   return (
     <div
-      role="progressbar"
-      aria-label={t('ui.pier.progress')}
-      aria-valuemin={0}
-      aria-valuemax={count}
-      aria-valuenow={marks.length}
-      aria-valuetext={t('ui.grove.progress', { done: marks.length, total: count, n: lit })}
-      className="relative -my-2 flex h-11 items-start"
+      role="img"
+      aria-label={label}
+      className="relative -my-2.5 flex h-12 items-start"
       data-testid="grove-tray"
       data-made={lit}
-      data-done={marks.length}
       data-total={count}
+      data-glow={glowing ? 'true' : undefined}
     >
       <Post />
       <div className="relative flex items-start gap-1.5 px-1.5 pt-[3px] before:absolute before:inset-x-0 before:top-[3px] before:border-t-2 before:border-[#c89a69] before:content-['']">
         {Array.from({ length: count }, (_, i) => {
-          const mark = marks[i];
-          const flickers = flicker && i === marks.length;
+          const flickers = flicker && i === lit;
           return (
             <span
               key={flickers ? `f${flickerKey}` : i}
               className="ni-grove-lantern relative flex-none"
               data-grove-lantern={i}
-              data-lit={mark === 'lit' ? 'true' : undefined}
-              data-newest={mark === 'lit' && i === marks.length - 1 ? 'true' : undefined}
+              data-lit={i < lit ? 'true' : undefined}
+              data-newest={i === lit - 1 ? 'true' : undefined}
               data-flicker={flickers ? 'true' : undefined}
             >
-              <Lantern state={mark ?? 'to-come'} />
+              <Lantern lit={i < lit} />
             </span>
           );
         })}
@@ -295,24 +235,41 @@ export function LanternString({
   );
 }
 
-/** The footer of a grove task: the lantern string, centred. */
+const useTally = (tally: GroveTally) => ({
+  lit: useSyncExternalStore(tally.subscribe, tally.lit),
+  glow: useSyncExternalStore(tally.subscribe, tally.glow),
+});
+
+/** The footer of a grove task: the request's beads, small, on the left; its lanterns on the right,
+ * both clear of the ferns in the corners. */
 export function GroveBottom({
+  done,
   total,
+  reward,
   tally,
   moment,
 }: {
+  done: number;
   total: number;
+  /** Lanterns on the string: the request's reward units. */
+  reward: number;
   tally: GroveTally;
   moment: Pick<SceneMoment, 'key' | 'cue'>;
 }) {
-  const marks = useMarks(tally);
+  const { lit, glow } = useTally(tally);
   return (
-    <LanternString
-      total={total}
-      marks={marks}
-      flicker={moment.cue?.kind === 'again'}
-      flickerKey={moment.key}
-    />
+    <div className="flex w-full items-center justify-between gap-4 px-12">
+      <div className="ni-grove-beads flex min-w-0">
+        <Beads done={done} total={total} />
+      </div>
+      <LanternString
+        total={reward}
+        lit={lit}
+        flicker={moment.cue?.kind === 'again'}
+        flickerKey={moment.key}
+        glowing={glow !== null && glow === moment.key}
+      />
+    </div>
   );
 }
 
@@ -333,19 +290,22 @@ function Light() {
 const FLIGHT_MS = 700;
 
 /**
- * Over the workshop area: keeps the tally with the runner's counts. When a question is resolved
- * with a light, its lantern lights at once and the light rises from the middle of the widget and
- * flies into it (700 ms; the widget takes no input then: the answer is being shown); the lantern
- * swells as it arrives. A new task stops the flight. Reduced motion: the lantern simply lights.
+ * Over the workshop area: keeps the tally with the runner's count. When `materialEarned` rises
+ * (a right answer), the next lantern lights at once and the light rises from the middle of the
+ * widget and flies into it (700 ms; the widget takes no input then: the answer is being shown);
+ * the lantern swells as it arrives. A right answer with every lantern lit makes the string glow.
+ * A new task stops the flight. Reduced motion: the lantern simply lights.
  */
 export function LightFlight({
-  done,
   earned,
+  reward,
+  cue,
   tally,
   momentKey,
 }: {
-  done: number;
   earned: number;
+  reward: number;
+  cue: SceneMoment['cue'];
   tally: GroveTally;
   momentKey: string | number;
 }) {
@@ -353,21 +313,26 @@ export function LightFlight({
   const box = useRef<HTMLDivElement>(null);
   const orb = useRef<HTMLDivElement>(null);
 
+  // A right answer when the string is already full: the whole string glows for this task.
+  useEffect(() => {
+    if (cue?.kind === 'right' && reward > 0 && earned >= reward && tally.lit() >= reward) {
+      tally.set({ glow: momentKey });
+    }
+  }, [cue, earned, reward, tally, momentKey]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new task stops the flight
   useEffect(() => {
-    const fresh = newMarks(tally.seen, done, earned);
-    tally.seen = { done, lit: tally.seen.lit + fresh.filter((m) => m === 'lit').length };
-    if (fresh.length === 0) return;
-    // The lantern is lit at once: whatever the child taps next (Next on the last question opens the
-    // summary), the light made is on the string. The light's flight into it is the flourish.
-    const at = tally.marks().length + fresh.lastIndexOf('lit');
-    tally.add(fresh);
+    const from = tally.lit();
+    if (earned <= from) return;
+    // The lantern is lit at once: whatever the child taps next (Next on the last question opens
+    // the summary), the light made is on the string. The flight into it is the flourish.
+    tally.set({ lit: earned });
     const el = orb.current;
     const area = box.current?.parentElement;
     const target = area
       ?.closest('[data-testid="pier"]')
-      ?.querySelector(`[data-grove-lantern="${at}"]`);
-    if (!fresh.includes('lit') || reduced || !el || !area || !target || !el.animate) return;
+      ?.querySelector(`[data-grove-lantern="${earned - 1}"]`);
+    if (reduced || !el || !area || !target || !el.animate) return;
     const a = area.getBoundingClientRect();
     const t = target.getBoundingClientRect();
     const x0 = a.width / 2 - 28;
@@ -393,7 +358,7 @@ export function LightFlight({
       run.cancel();
       el.style.visibility = 'hidden';
     };
-  }, [done, earned, reduced, momentKey, tally]);
+  }, [earned, reduced, momentKey, tally]);
 
   return (
     <div

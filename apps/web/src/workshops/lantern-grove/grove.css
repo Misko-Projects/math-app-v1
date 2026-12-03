@@ -93,3 +93,51 @@
     opacity: 1;
   }
 }
+
+/* The progress beads, small beside the lanterns (the lanterns are the product). */
+.ni-grove-beads .ni-bead {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+.ni-grove-beads .ni-bead[data-done="true"] {
+  width: 16px;
+  height: 16px;
+}
+.ni-grove-beads [role="progressbar"] {
+  gap: 0.375rem;
+}
+
+/* A right answer with every lantern lit: the whole string glows once. */
+@keyframes ni-grove-glow {
+  0%,
+  100% {
+    filter: none;
+  }
+  45% {
+    filter: drop-shadow(0 0 6px #f0cb78) drop-shadow(0 0 12px #f0cb78) brightness(1.12);
+  }
+}
+[data-testid="grove-tray"][data-glow="true"] .ni-grove-lantern {
+  animation: ni-grove-glow 1200ms ease-in-out 1;
+}
+[data-reduced-motion="true"] [data-testid="grove-tray"][data-glow="true"] .ni-grove-lantern {
+  animation: none;
+  filter: drop-shadow(0 0 6px #f0cb78);
+}
+
+/* The summary's picture: the grove at night in felt, with an even stitch inside its edge. */
+.ni-grove-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #2b4467;
+  background-blend-mode: soft-light;
+}
+.ni-grove-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed rgb(233 221 196 / 0.55);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
