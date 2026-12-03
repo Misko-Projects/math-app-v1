@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { type LocalEvent, localEvents, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
 import { ANSWER, waiting } from '../fixtures/workshopPlay';
 
@@ -58,6 +58,8 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
   let lit = 0;
   let passed = 0;
   let wrongThenRight = false;
+  /** Wrong first tries (a guess or the planned wrong answer). */
+  let wrongs = 0;
   let fireflies = false;
   /**
    * A question is resolved: one more lantern is done. A right answer lights it (its light lands),
@@ -84,18 +86,33 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
       continue;
     }
     const format = (await stage.locator('.ni-widget').getAttribute('data-format')) ?? '';
-    if (format === 'tap-count') {
-      if ((await stage.locator('svg[data-sprite="firefly"]').count()) > 0) fireflies = true;
-      if (screen === 'answer' && !wrongThenRight) {
+    const answer = ANSWER[format];
+    if (format === 'tap-count' && (await stage.locator('svg[data-sprite="firefly"]').count()) > 0) {
+      fireflies = true;
+    }
+    if (answer) {
+      // A format this spec can answer (the warm-up may bring one the grove does not list).
+      const zero = stage.getByRole('button', { name: '0', exact: true });
+      // Wrong first where the answer is picked (a pad would keep the 0 in its entry).
+      const picked = (await zero.count()) > 0 && (await stage.locator('.ni-pad').count()) === 0;
+      if (format === 'tap-count' && screen === 'answer' && !wrongThenRight && picked) {
         // Wrong first: nothing to count is never the answer; the lantern stays dark.
-        await stage.getByRole('button', { name: '0', exact: true }).click();
+        await zero.click();
         await check();
         await expect(cue).toHaveAttribute('data-cue', 'again');
+        wrongs += 1;
         expect(await waiting(page)).toBe('answer');
         expect(await count('data-made')).toBe(lit);
         wrongThenRight = true;
       }
-      await (ANSWER['tap-count'] as (s: Locator) => Promise<void>)(stage);
+      const drawn = stage.locator('.ni-tapc__sprite svg[data-sprite]');
+      const tappable = stage.getByRole('group', { name: 'Look at the picture' });
+      if (format === 'tap-count' && (await tappable.getByRole('button').count()) === 0) {
+        // A picture to count by eye (pictorial): the fireflies drawn, typed on the pad.
+        for (const digit of String(await drawn.count())) {
+          await stage.getByRole('button', { name: digit, exact: true }).click();
+        }
+      } else await answer(stage);
       await check();
       if (screen === 'turn') continue;
       await expect(cue).toHaveAttribute('data-cue', 'right');
@@ -105,9 +122,11 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
     // A format this spec guesses: wrong twice, the question is passed without a light.
     await guess(format, 0);
     if (screen === 'turn') continue;
+    await expect(cue).not.toHaveAttribute('data-cue', 'none');
     const first = await cue.getAttribute('data-cue');
-    if (first === 'right') {
-      await resolved(true);
+    if (first === 'again') wrongs += 1;
+    if (first !== 'again') {
+      await resolved(first === 'right');
       continue;
     }
     expect(await waiting(page)).toBe('answer');
@@ -116,7 +135,7 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
     await resolved((await cue.getAttribute('data-cue')) === 'right');
   }
   expect(fireflies, 'the counted things were fireflies').toBe(true);
-  expect(wrongThenRight).toBe(true);
+  expect(wrongs, 'some answers were wrong').toBeGreaterThan(0);
   expect(lit).toBeGreaterThan(0);
   expect(passed).toBeGreaterThan(0);
 
