@@ -274,9 +274,20 @@ async function checkFit(page: Page, vp: (typeof VIEWPORTS)[number]) {
         tight,
         outside,
         scroll: document.documentElement.scrollHeight - innerHeight,
+        // The felt board ends inside the screen with the same margin below as at its side (12 px).
+        board: (() => {
+          const b = root.querySelector('.ni-creator__board')?.getBoundingClientRect();
+          return b
+            ? Math.max(
+                0,
+                Math.ceil(b.bottom - (innerHeight - 12)),
+                Math.ceil(b.right - (innerWidth - 12)),
+              )
+            : 0;
+        })(),
       };
     }, vp.tile);
-  await expect.poll(measure).toEqual({ small: 0, tight: 0, outside: 0, scroll: 0 });
+  await expect.poll(measure).toEqual({ small: 0, tight: 0, outside: 0, scroll: 0, board: 0 });
 }
 
 test('a tap answers at once: the doll shows a top colour within one frame', async ({ page }) => {

@@ -48,7 +48,7 @@
   gap: 12px 18px;
   height: 100%;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 8px 12px 12px;
 }
 .ni-creator__top {
   grid-column: 1 / -1;
@@ -186,9 +186,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   align-self: flex-start;
-  padding: 6px;
+  padding: 3px;
   border: 3px solid var(--color-wood-deep);
   border-radius: var(--radius-card);
   background:
