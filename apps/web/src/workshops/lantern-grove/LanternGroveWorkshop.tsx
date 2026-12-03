@@ -7,15 +7,11 @@
 
 import { useMemo } from 'react';
 import { type PlayScene, RequestPlay } from '../play/RequestPlay';
+import { rewardUnits } from '../play/tray';
 import type { AppWorkshopProps } from '../types';
 import { groveDressing } from './dressing';
 import { GroveParade } from './GroveParade';
 import { createGroveTally, GroveBottom, groveGround, LightFlight } from './GroveScene';
-
-/** Material units: the request's reward (lanterns on the string), or the lights it made. */
-export function rewardUnits(materials: Readonly<Record<string, number | undefined>>): number {
-  return Object.values(materials).reduce<number>((sum, n) => sum + (n ?? 0), 0);
-}
 
 export default function LanternGroveWorkshop({ request, runner, onExit }: AppWorkshopProps) {
   const reward = rewardUnits(request.reward.materials);

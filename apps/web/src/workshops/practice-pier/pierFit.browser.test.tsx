@@ -55,7 +55,7 @@ import { GroveParade } from '../lantern-grove/GroveParade';
 import { createGroveTally, GroveBottom, groveGround } from '../lantern-grove/GroveScene';
 import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import { roadCrew } from '../road-crew';
-import { RoadCrewBottom } from '../road-crew/RoadCrewScene';
+import { RoadCrewBottom, roadGround } from '../road-crew/RoadCrewScene';
 import {
   FIT_SEED_EXCEPTIONS,
   FIT_VIEWPORTS,
@@ -172,7 +172,13 @@ function show(
               ? undefined
               : roadCrew.id
         }
-        ground={groveLanterns === undefined ? undefined : groveGround}
+        ground={
+          groveLanterns !== undefined
+            ? groveGround
+            : roadCrewStones === undefined
+              ? undefined
+              : roadGround
+        }
         dressing={groveLanterns === undefined ? undefined : groveDressing}
         bottom={
           groveLanterns !== undefined ? (
@@ -186,7 +192,13 @@ function show(
           ) : placementBoxes !== undefined ? (
             <CargoRow done={Math.floor(placementBoxes / 2)} total={placementBoxes} />
           ) : roadCrewStones === undefined ? undefined : (
-            <RoadCrewBottom done={0} total={5} made={roadCrewStones} />
+            <RoadCrewBottom
+              done={0}
+              total={5}
+              reward={roadCrewStones}
+              tally={groveTally(roadCrewStones)}
+              moment={{ key: shown, cue: null }}
+            />
           )
         }
         action={
