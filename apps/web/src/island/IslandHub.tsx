@@ -87,9 +87,9 @@ import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
+import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
-import { useMoments, useMovedIn } from './movedIn';
 import {
   type IslandNameChoice,
   islandNames,
@@ -106,7 +106,6 @@ import {
   warmupDue,
   withWarmup,
 } from './planRequests';
-import { whenQuiet } from './quiet';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
@@ -292,9 +291,6 @@ export function IslandHub({
     },
     onError: raise,
   });
-  // The moment's chunk, fetched while the first build is ahead (and again once the moment starts,
-  // should that fetch have failed); until it is here the moment draws nothing.
-  const moments = useMoments(target !== null, moment);
   const firstLine =
     moment === 'door' ? 'ui.firstrun.moved-in' : moment === 'done' ? 'ui.firstrun.day-done' : null;
   const earned = hub.result?.decor ?? [];
@@ -805,8 +801,8 @@ export function IslandHub({
               </span>
             </div>
           ) : null}
-          {moments && moment !== null && target?.residentId && door ? (
-            <moments.ResidentAtDoor
+          {moment !== null && target?.residentId && door ? (
+            <ResidentAtDoor
               gameData={gameData}
               residentId={target.residentId}
               at={door.at}
@@ -985,8 +981,8 @@ export function IslandHub({
                 />
               )}
             </div>
-          ) : moments && moment !== null && target?.residentId ? (
-            <moments.MovedInCard
+          ) : moment !== null && target?.residentId ? (
+            <MovedInCard
               gameData={gameData}
               residentId={target.residentId}
               onHear={() => {
