@@ -299,3 +299,88 @@ test('a newcomer on an island whose cottage is at level 3: the island as usual, 
   await expect(page.getByTestId('arrived')).toHaveAttribute('data-count', '12');
   expect(await cargoPaid(page, newcomer.id)).toEqual({ stone: 7, light: 5 });
 });
+
+/** A control's box: at least `min` px each way and wholly on screen. */
+async function fits(page: Page, control: ReturnType<Page['getByRole']>, min: number) {
+  const box = await control.boundingBox();
+  const view = page.viewportSize();
+  expect(box).not.toBeNull();
+  if (!box || !view) return;
+  expect(box.width).toBeGreaterThanOrEqual(min);
+  expect(box.height).toBeGreaterThanOrEqual(min);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+}
+
+const apart = (
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+
+for (const [width, height] of [
+  [960, 600],
+  [1280, 800],
+] as const) {
+  test(`the first run's changed screens fit at ${width}×${height} in kindergarten mode`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    const child = kid(width === 960 ? 9 : 10);
+    await begin(page, child);
+    await openChild(page, child.name);
+    await nameTheIsland(page);
+    await startSorting(page);
+    await playRound(page);
+    // The end of the first round: one big key, 80 px in kindergarten mode.
+    await fits(page, page.getByRole('button', { name: "Let's build!" }), 80);
+    await page.getByRole('button', { name: "Let's build!" }).click();
+    await fits(page, page.getByTestId('build-pointed').getByRole('button'), 80);
+    await buildTheFirstHome(page, 1);
+    // The moment: the card inside the column with nothing clipped, its speaker a whole target.
+    const card = page.getByTestId('moved-in-card');
+    await expect(card).toBeVisible();
+    await fits(page, card.getByRole('button', { name: 'Hear it again' }), 80);
+    // Measured at rest: the entrance (real-time CSS motion) has finished.
+    await card.evaluate((el) =>
+      Promise.all(
+        el
+          .getAnimations({ subtree: true })
+          .filter((a) => a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY)
+          .map((a) => a.finished.catch(() => {})),
+      ),
+    );
+    const clipped = await card.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll('svg, button, span')]
+        .map((c) => {
+          const r = c.getBoundingClientRect();
+          const out = Math.max(
+            box.left - r.left,
+            r.right - box.right,
+            box.top - r.top,
+            r.bottom - box.bottom,
+          );
+          return {
+            what: `${c.tagName}.${String(c.getAttribute('class')).slice(0, 24)}`,
+            out,
+            w: r.width,
+          };
+        })
+        .filter((c) => c.w > 0 && c.out > 1);
+    });
+    expect(clipped).toEqual([]);
+    // Hobb on the map covers neither the road's first stone nor the child's badge on the home.
+    const hobb = await page.getByTestId('moved-in').boundingBox();
+    expect(hobb).not.toBeNull();
+    const stone = await page.locator('[data-stone="1"]').first().boundingBox();
+    if (hobb && stone) expect(apart(hobb, stone)).toBe(true);
+    const badge = await page
+      .locator('[data-testid="building-badges"] [data-badge]')
+      .first()
+      .boundingBox();
+    if (hobb && badge) expect(apart(hobb, badge)).toBe(true);
+  });
+}
