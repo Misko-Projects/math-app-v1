@@ -6,6 +6,9 @@
 // new skill (cycled), and every request may reuse the same due reviews.
 //
 // Readings (recorded for 04 §7b):
+// - Day-0 verification (04 §5, Refs #26): with no frontier skill among the focus skills (only
+//   fact-fluency practice) and no queued remediation, unverified assumed skills (n = 0) join the
+//   due list now, deepest first, at most `concurrent` (`verificationNow`).
 // - Columns: request item counts use the K column for grades K and 1 and G2 otherwise; slices,
 //   concurrency and p* use the K column only for a K child.
 // - Request size: clamp(round(min(minutes·60, 180) / secondsPerItem), requestItems). A lesson task
@@ -122,6 +125,12 @@ export interface PlanOptions {
   puzzleDecor?: DecorId[];
   /** A remediation queued by adaptNext (AdaptDecision.queueRemediation): the plan's first request becomes that skill's lesson. */
   remediation?: { skillId: SkillId; misconceptionId: MisconceptionId };
+  /**
+   * When the child's measured initial placement completed (its `placement.completed` ts in the
+   * log). Within `verifyEarlyDays` of it, a session with nothing new verifies assumed skills now
+   * (04 §5 week-one verification from day 0). Absent: never.
+   */
+  placedAt?: number;
 }
 
 /** One ranked entry of the new-skill pool (04 §6.2). */
@@ -729,6 +738,43 @@ function dueNow(
   return due.sort((a, b) => b.depth - a.depth || a.dueTs - b.dueTs || byId(a.skillId, b.skillId));
 }
 
+/**
+ * Week-one verification from day 0 (04 §5, Refs #26): when the session's focus skills (the top
+ * `limit` of the new-skill pool) hold no frontier skill (only fact-fluency practice), the unverified assumed skills (assumed, never attempted)
+ * join the due list now, deepest first (the ones nearest the frontier), at most `limit` of them.
+ * Their memory would make them due only `assumedIntervalDays` after the placement, so a child for
+ * whom the placement assumed everything would otherwise have nothing but fluency until then. With
+ * a frontier skill among the focus skills this adds nothing and the plan is the one it always was.
+ */
+function verificationNow(
+  model: EloFireModel,
+  state: LearnerState,
+  graph: SkillGraph,
+  now: number,
+  ranked: readonly RankedSkill[],
+  due: readonly DueReview[],
+  limit: number,
+): DueReview[] {
+  if (ranked.slice(0, limit).some((r) => !onTrack(state, r.skillId))) return [];
+  const listed = new Set(due.map((r) => r.skillId));
+  return Object.keys(state.skills)
+    .filter((s) => {
+      const st = state.skills[s];
+      return st?.assumed === true && st.n === 0 && !listed.has(s);
+    })
+    .map(
+      (s): DueReview => ({
+        skillId: s,
+        dueTs: now,
+        retrievability: model.retrievability(state, s, now) ?? 1,
+        depth: graph.depth[s] ?? 0,
+        atRisk: false,
+      }),
+    )
+    .sort((a, b) => b.depth - a.depth || byId(a.skillId, b.skillId))
+    .slice(0, limit);
+}
+
 export function planSession(input: PlanSessionInput, opts: PlanOptions = {}): SessionPlan {
   const P = opts.params ?? PARAMS;
   const { child, state, graph, now, minutes } = input;
@@ -749,6 +795,21 @@ export function planSession(input: PlanSessionInput, opts: PlanOptions = {}): Se
   const byP = (a: SkillId, b: SkillId) => (pRef.get(b) ?? 0) - (pRef.get(a) ?? 0) || byId(a, b);
   const plannable = new Set(skills);
   const onTrackRanked = skills.filter((s) => onTrack(state, s)).sort(byP);
+  const ranked = rankWith(graph, state, now, model, P);
+  const concurrent = child.isK ? P.planner.concurrentK : P.planner.concurrentG2;
+  const dueList = dueNow(model, state, graph, now, status).filter((r) => plannable.has(r.skillId));
+  // Week one only (from the measured placement's completion, `placedAt`), and never beside a queued
+  // remediation, which is new work of its own.
+  const weekOne =
+    opts.placedAt !== undefined &&
+    now >= opts.placedAt &&
+    now - opts.placedAt < P.planner.verifyEarlyDays * DAY_MS;
+  const verify =
+    opts.remediation || !weekOne
+      ? []
+      : verificationNow(model, state, graph, now, ranked, dueList, concurrent).filter((r) =>
+          plannable.has(r.skillId),
+        );
 
   const ctx: Ctx = {
     P,
@@ -760,9 +821,9 @@ export function planSession(input: PlanSessionInput, opts: PlanOptions = {}): Se
     status,
     pRef,
     skills,
-    due: dueNow(model, state, graph, now, status).filter((r) => plannable.has(r.skillId)),
+    due: [...dueList, ...verify],
     onTrackRanked,
-    ranked: rankWith(graph, state, now, model, P),
+    ranked,
     maxRun: P.planner.maxRun,
     runStart: null,
     lessonCost: P.planner.lessonItemCost,
@@ -774,7 +835,6 @@ export function planSession(input: PlanSessionInput, opts: PlanOptions = {}): Se
   const pier = practicePier(input.workshopsAvailable);
 
   // ---------- focus skills and request count ----------
-  const concurrent = child.isK ? P.planner.concurrentK : P.planner.concurrentG2;
   const chosen = ctx.ranked.slice(0, concurrent).map((x) => x.skillId);
   const rem =
     opts.remediation && plannable.has(opts.remediation.skillId) ? opts.remediation.skillId : null;

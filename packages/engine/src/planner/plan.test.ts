@@ -4,6 +4,7 @@ import type {
   ItemTemplate,
   LearnerState,
   PlannedRequest,
+  PlannedTask,
   PlanSessionInput,
   RatedAttempt,
   SessionPlan,
@@ -1069,6 +1070,95 @@ describe('lessons and test-outs (04 §3, 03 §6.5)', () => {
     for (const r of p.requests) {
       expect(r.tasks.some((t) => t.mode === 'lesson' && t.skillId === N)).toBe(false);
     }
+  });
+});
+
+describe('week-one verification from day 0 (04 §5, Refs #26)', () => {
+  /** A measured placement an hour ago that assumed `assumed` (never attempted). */
+  const placed = (assumed: string[]) =>
+    model.applyPlacement(
+      model.init(graph, null),
+      {
+        placementId: 'adventure:x',
+        strand: null,
+        posterior: Object.fromEntries(assumed.map((s) => [s, 0.95])),
+        assumed,
+        items: 12,
+        reason: 'converged',
+      },
+      NOW - 3_600_000,
+    );
+  const tasksOf = (p: SessionPlan, context: PlannedTask['context']) =>
+    p.requests.flatMap((r) => r.tasks.filter((t) => t.context === context).map((t) => t.skillId));
+  const workshops = [HALL, ORCHARD];
+  /** The measured placement completed an hour ago (`placedAt`, from its event in the log). */
+  const week: PlanOptions = { placedAt: NOW - 3_600_000 };
+
+  it('with only fluency to practise, verifies the assumed skills nearest the frontier now, beside the fluency', () => {
+    const s = placed([A, B, C, F, N]);
+    // Assumed skills are due only two days after the placement.
+    expect(model.dueReviews(s, NOW)).toEqual([]);
+    const p = plan(input({ state: s, workshopsAvailable: workshops }), week);
+    // The deepest ones (at most `concurrent`: C, then B and N; C encompasses B, which compression
+    // drops), as ordinary reviews; A, the shallowest, waits for its due date.
+    const reviewed = new Set(tasksOf(p, 'review'));
+    expect(reviewed.has(C)).toBe(true);
+    expect([...reviewed].every((x) => [B, C, N].includes(x))).toBe(true);
+    // In addition to the fluency practice, not instead of it: every request still practises F.
+    for (const r of p.requests) expect(r.tasks.some((t) => t.skillId === F)).toBe(true);
+    // Inside the session budget: the request sizes are the planner's usual range.
+    for (const r of p.requests)
+      expect(itemsOf(r).length).toBeLessThanOrEqual(PARAMS.planner.requestItemsG2[1]);
+  });
+
+  it('a child with a frontier skill to learn is planned as before: no early verification', () => {
+    // A assumed by the placement, B and N ready on the frontier.
+    const s = placed([A]);
+    const p = plan(input({ state: s, workshopsAvailable: workshops }), week);
+    expect(
+      p.requests
+        .flatMap((r) => r.tasks)
+        .some((t) => t.skillId === A && t.mode === 'item' && t.context === 'review'),
+    ).toBe(false);
+    // The same as when the verification is already scheduled for later (A attempted: not "unverified").
+    const verified = {
+      ...s,
+      skills: { ...s.skills, [A]: { ...(s.skills[A] as SkillState), n: 1 } },
+    };
+    expect(plan(input({ state: verified, workshopsAvailable: workshops }), week).requests).toEqual(
+      p.requests,
+    );
+  });
+
+  it('a queued remediation is new work: no early verification beside it', () => {
+    const s = placed([A, B, C, F, N]);
+    const p = plan(input({ state: s, workshopsAvailable: workshops }), {
+      ...week,
+      remediation: { skillId: B, misconceptionId: 'M.TEST' as never },
+    });
+    expect(tasksOf(p, 'review')).toEqual([]);
+  });
+
+  it('a failed verification demotes the skill, and the same day the plan has new work there', () => {
+    const s0 = placed([A, B, C, F, N]);
+    const s = model.apply(s0, synthAttempt(C, 3, { correct: false, context: 'review' }), NOW);
+    expect(s.skills[C]?.assumed).toBe(false);
+    const p = plan(input({ state: s, workshopsAvailable: workshops }), week);
+    // C is off the practiced track: a frontier skill, so it is a focus (new learning) now.
+    expect([...tasksOf(p, 'practice'), ...tasksOf(p, 'lesson')]).toContain(C);
+  });
+
+  it('only in the placement week: day 6 verifies early, day 7 plans as merged, no placement never', () => {
+    const s = placed([A, B, C, F, N]);
+    const at = (days: number, o: PlanOptions) =>
+      tasksOf(plan(input({ state: s, workshopsAvailable: workshops }), o), 'review').filter(
+        (x) => x === C,
+      ).length;
+    // Placement completed `days` (+ 1 h) before NOW; C is not due by its memory alone (I = 2 d
+    // from the placement fold's ts, which is NOW - 1 h), so only the rule can review it.
+    expect(at(6, { placedAt: NOW - 6 * DAY_MS - 3_600_000 })).toBeGreaterThan(0);
+    expect(at(7, { placedAt: NOW - 7 * DAY_MS })).toBe(0);
+    expect(at(0, {})).toBe(0);
   });
 });
 

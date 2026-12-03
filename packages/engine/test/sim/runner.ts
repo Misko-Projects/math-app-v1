@@ -591,6 +591,14 @@ export interface SessionResult {
   elapsedMs: number;
 }
 
+/** When the sim child's placement completed, as the app reads it from the log (04 §5 week one). */
+function placedAtOf(sim: SimChild): { placedAt?: number } {
+  const done = sim.events.find(
+    (e) => e.type === 'placement.completed' && (e.payload as { strand: unknown }).strand === null,
+  );
+  return done ? { placedAt: done.ts } : {};
+}
+
 /** One session at `startTs`: warmup, then plan → pick → run → re-plan until the budget. */
 export function runSession(sim: SimChild, session: number, startTs: number): SessionResult {
   const { child, graph } = sim;
@@ -622,7 +630,7 @@ export function runSession(sim: SimChild, session: number, startTs: number): Ses
         workshopsAvailable: [...sim.workshops],
         island,
       },
-      remediation ? { remediation } : {},
+      { ...(remediation ? { remediation } : {}), ...placedAtOf(sim) },
     );
   };
   let current = plan(startTs, minutes);

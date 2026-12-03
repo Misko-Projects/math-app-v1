@@ -18,8 +18,7 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
-import { adventurePlacementId } from '@/placement/adventure';
-import { cargoRule, payCargo } from '@/placement/cargo';
+import { adventurePlacementId } from '@/data/placementEvents';
 import { suggestionFromState } from './creatorEntry';
 import { firstBuildTarget, firstRunStep, hasBuilt, isNewcomer } from './firstRun';
 import { GuideScreen } from './GuideScreen';
@@ -95,6 +94,8 @@ export function ChildHomePage() {
       if (home) {
         const target = firstBuildTarget(gameData, island);
         const newcomer = isNewcomer(events, id) && !hasBuilt(events, id);
+        // The cargo's rules load with the boxes' screen, off the shell's path (02 §6a).
+        const { cargoRule, payCargo } = await import('@/placement/cargo');
         const paid = await payCargo(
           store,
           id,

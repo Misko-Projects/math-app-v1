@@ -1,0 +1,282 @@
+// Per-strand mini-placement (04 §5 "Incremental placement", Refs #26): when a child first reaches a
+// strand they were never placed into, the first request of that strand is a short placement of
+// that strand, played like the adventure's probes but looking like an ordinary request. Pure rules
+// over the log; loaded on demand with the engine (never on the shell's path, 02 §6a).
+//
+// - When: the child has a measured initial placement (the adventure), and nothing has touched the
+//   strand yet: no `placement.probe` of any placement on one of its skills, no attempt outside a
+//   placement on one, no completed placement of that strand. A child without a measured placement
+//   (the grade prior only, or `skipPlacement`) gets none.
+// - Which request: the first of the plan with a new-learning task (a skill off the practiced
+//   track) in such a strand. If the runner would ask nothing there, the request stays ordinary and
+//   nothing is written.
+// - Its id `strand:<childId>:<STRAND>` is the same on every tablet, and never an `adventure:` or
+//   `grade-prior:` id: the first-run rules and the cargo never see it.
+// - It ends with what was answered, however the child leaves; an unanswered item writes nothing,
+//   so one left before its first answer is offered again. One whose probes are in the log without
+//   its completion (a reload, a closed tab) is completed at the next plan (`openStrandPlacements`).
+// - It pays exactly the request card's materials, once per placement id (`strandPayOwed`).
+
+import { isEvent } from '@number-island/engine/shell';
+import type {
+  AnyEventEnvelope,
+  ChildContext,
+  ChildId,
+  LearnerState,
+  PlannedRequest,
+  Recipe,
+  SkillGraph,
+  StrandId,
+} from '@number-island/shared';
+import { hasMeasuredPlacement, STRAND_PLACEMENT_PREFIX } from '@/data/placementEvents';
+import type { DataStore } from '@/data/store';
+import type { PlacementEngine, PlacementRun } from './adventure';
+
+export const STRAND_PREFIX = STRAND_PLACEMENT_PREFIX;
+
+/** The child's mini-placement of one strand: the same on every device. */
+export const strandPlacementId = (childId: string, strand: StrandId): string =>
+  `${STRAND_PREFIX}${childId.toLowerCase()}:${strand}`;
+
+export const isStrandPlacementId = (placementId: string): boolean =>
+  placementId.startsWith(STRAND_PREFIX);
+
+const sameChild = (e: AnyEventEnvelope, childId: string): boolean =>
+  e.childId !== null && e.childId.toLowerCase() === childId.toLowerCase();
+
+/**
+ * Whether `strand` still waits for its mini-placement: the child has a measured initial placement
+ * and no probe, no attempt outside a placement and no completed strand placement touches it.
+ */
+export function strandToPlace(
+  events: readonly AnyEventEnvelope[],
+  graph: SkillGraph,
+  childId: ChildId,
+  strand: StrandId,
+): boolean {
+  if (!hasMeasuredPlacement(events, childId)) return false;
+  const inStrand = (skillId: string) => graph.skills[skillId]?.strand === strand;
+  for (const e of events) {
+    if (!sameChild(e, childId)) continue;
+    if (isEvent(e, 'placement.probe') && inStrand(e.payload.skillId)) return false;
+    if (isEvent(e, 'attempt') && e.payload.context !== 'placement' && inStrand(e.payload.skillId))
+      return false;
+    if (isEvent(e, 'placement.completed') && e.payload.strand === strand) return false;
+  }
+  return true;
+}
+
+/** The strands a request teaches something new in: its tasks on skills off the practiced track. */
+export function newStrandsOf(
+  request: PlannedRequest,
+  state: LearnerState,
+  graph: SkillGraph,
+): StrandId[] {
+  const out: StrandId[] = [];
+  for (const t of request.tasks) {
+    const st = state.skills[t.skillId];
+    if (st && (st.practicedAt !== null || st.assumed)) continue;
+    const strand = graph.skills[t.skillId]?.strand;
+    if (strand && !out.includes(strand)) out.push(strand);
+  }
+  return out;
+}
+
+export interface MiniPlacement {
+  /** The planned request it replaces: its card, resident and materials. */
+  requestId: string;
+  strand: StrandId;
+  placementId: string;
+}
+
+/**
+ * The plan's mini-placement, if any: the first request with new learning in a strand still to
+ * place whose runner has something to ask. At most one per plan.
+ */
+export function findMiniPlacement(
+  engine: Pick<PlacementEngine, 'startPlacement'>,
+  input: {
+    requests: readonly PlannedRequest[];
+    events: readonly AnyEventEnvelope[];
+    graph: SkillGraph;
+    child: ChildContext;
+    state: LearnerState;
+  },
+): MiniPlacement | null {
+  const { events, graph, child, state } = input;
+  if (!hasMeasuredPlacement(events, child.childId)) return null;
+  const checked = new Map<StrandId, boolean>();
+  for (const request of input.requests) {
+    for (const strand of newStrandsOf(request, state, graph)) {
+      let asks = checked.get(strand);
+      if (asks === undefined) {
+        asks =
+          strandToPlace(events, graph, child.childId, strand) &&
+          startStrandPlacement(engine, { graph, child, state, strand }).done === null;
+        checked.set(strand, asks);
+      }
+      if (asks)
+        return {
+          requestId: request.id,
+          strand,
+          placementId: strandPlacementId(child.childId, strand),
+        };
+    }
+  }
+  return null;
+}
+
+/** A fresh mini-placement of `strand` (the runner's strand budget: one mini-session, ≤ 6 items). */
+export function startStrandPlacement(
+  engine: Pick<PlacementEngine, 'startPlacement'>,
+  input: { graph: SkillGraph; child: ChildContext; state: LearnerState; strand: StrandId },
+): PlacementRun {
+  return engine.startPlacement({
+    ...input,
+    placementId: strandPlacementId(input.child.childId, input.strand),
+  });
+}
+
+/**
+ * The child's strand placements with probes in the log but no completion: a screen that was
+ * closed mid-way (a reload, a closed tab). Sorted.
+ */
+export function openStrandPlacements(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+): { placementId: string; strand: StrandId }[] {
+  const probed = new Map<string, StrandId>();
+  const completed = new Set<string>();
+  for (const e of events) {
+    if (!sameChild(e, childId)) continue;
+    if (isEvent(e, 'placement.completed') && isStrandPlacementId(e.payload.placementId))
+      completed.add(e.payload.placementId);
+    if (isEvent(e, 'placement.probe') && isStrandPlacementId(e.payload.placementId)) {
+      const strand = e.payload.placementId.slice(e.payload.placementId.lastIndexOf(':') + 1);
+      probed.set(e.payload.placementId, strand as StrandId);
+    }
+  }
+  return [...probed]
+    .filter(([id]) => !completed.has(id))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([placementId, strand]) => ({ placementId, strand }));
+}
+
+/**
+ * The run of an open strand placement as its probes left it, stopped: what its completion holds.
+ * Each seed counts once (two tablets that answered one item).
+ */
+export function stoppedStrandRun(
+  engine: Pick<PlacementEngine, 'startPlacement' | 'resumePlacement'>,
+  input: {
+    events: readonly AnyEventEnvelope[];
+    graph: SkillGraph;
+    child: ChildContext;
+    state: LearnerState;
+    strand: StrandId;
+  },
+): PlacementRun {
+  const { events, graph, child, state, strand } = input;
+  const placementId = strandPlacementId(child.childId, strand);
+  const seeds = new Set<number>();
+  const probes = events.filter((e) => {
+    if (!sameChild(e, child.childId) || !isEvent(e, 'placement.probe')) return false;
+    if (e.payload.placementId !== placementId || seeds.has(e.payload.seed)) return false;
+    seeds.add(e.payload.seed);
+    return true;
+  });
+  const run = engine.resumePlacement({ graph, child, state, placementId, strand }, probes);
+  return run.done !== null ? run : { ...run, done: 'budget' };
+}
+
+class SettledMeanwhile extends Error {}
+
+/**
+ * How far a strand placement is in a log: its answered items (each seed once) and whether it has
+ * completed. An answer or a completion that arrives changes it.
+ */
+export function strandProgress(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+  placementId: string,
+): { answered: number; completed: boolean } {
+  const seeds = new Set<number>();
+  let completed = false;
+  for (const e of events) {
+    if (!sameChild(e, childId)) continue;
+    if (isEvent(e, 'placement.probe') && e.payload.placementId === placementId)
+      seeds.add(e.payload.seed);
+    if (isEvent(e, 'placement.completed') && e.payload.placementId === placementId)
+      completed = true;
+  }
+  return { answered: seeds.size, completed };
+}
+
+/**
+ * Writes the completion of every strand placement the log holds open (probes, no completion): a
+ * screen closed mid-way. Before the island plans, so its result counts. It reads the log itself,
+ * and writes each completion in a transaction that first checks the placement's progress is still
+ * what the completion was made from: an answer synced meanwhile (another tablet) makes it start
+ * again from the log, so every answer is in the completion. Resolves whether it wrote any.
+ */
+export async function settleStrandPlacements(
+  engine: Pick<PlacementEngine, 'startPlacement' | 'resumePlacement' | 'completePlacement'>,
+  store: Pick<DataStore, 'events' | 'skillStates' | 'appendBatch' | 'db'>,
+  graph: SkillGraph,
+  child: ChildContext,
+): Promise<boolean> {
+  const first = await store.events();
+  const open = openStrandPlacements(first, child.childId);
+  let wrote = false;
+  for (const { placementId, strand } of open) {
+    for (let tries = 0; tries < 3; tries++) {
+      const events = tries === 0 ? first : await store.events();
+      const before = strandProgress(events, child.childId, placementId);
+      if (before.completed || before.answered === 0) break;
+      const state = await store.skillStates(child.childId);
+      if (!state) return wrote;
+      const run = stoppedStrandRun(engine, { events, graph, child, state, strand });
+      try {
+        await store.appendBatch(
+          [{ type: 'placement.completed', payload: engine.completePlacement(run) }],
+          {
+            childId: child.childId,
+            guard: async () => {
+              const now = (await store.db.events
+                .where('type')
+                .anyOf('placement.completed', 'placement.probe')
+                .toArray()) as AnyEventEnvelope[];
+              const again = strandProgress(now, child.childId, placementId);
+              if (again.answered !== before.answered || again.completed)
+                throw new SettledMeanwhile();
+            },
+          },
+        );
+        wrote = true;
+        break;
+      } catch (e) {
+        if (!(e instanceof SettledMeanwhile)) throw e;
+      }
+    }
+  }
+  return wrote;
+}
+
+/**
+ * What the mini-placement still owes: the request card's materials, unless a payment for this
+ * placement is already in the log (another tablet, an earlier visit). Never more than once.
+ */
+export function strandPayOwed(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+  placementId: string,
+  card: Recipe,
+): Recipe {
+  const paid = events.some(
+    (e) =>
+      sameChild(e, childId) &&
+      isEvent(e, 'material.produced') &&
+      e.payload.requestId === placementId,
+  );
+  return paid ? {} : card;
+}

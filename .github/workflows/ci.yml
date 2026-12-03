@@ -156,7 +156,9 @@ jobs:
     # simulator makes the required `e2e` check fail.
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 20, not 15 (Refs #26, PR #171): with 153 tests the suite takes about 13 minutes and one
+    # retried spec put it past 15; a follow-up shards it or trims its slowest specs instead.
+    timeout-minutes: 20
     # The pinned Playwright image, as for `stories`: no browser download (PLAYWRIGHT_IMAGE).
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579

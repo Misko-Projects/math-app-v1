@@ -6,6 +6,7 @@ import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
 import * as engine from '@number-island/engine';
 import {
+  type AnyEventEnvelope,
   defaultChildSettings,
   type GeneratedItem,
   type PlannedRequest,
@@ -24,7 +25,14 @@ import {
   workshopFor,
 } from '@/workshops/registry';
 import { settleResidents } from './building/actions';
-import { type IslandPlan, planIslandRequests, warmupDue, withWarmup } from './planRequests';
+import {
+  type IslandPlan,
+  planIslandRequests,
+  type StrandRules,
+  strandStep,
+  warmupDue,
+  withWarmup,
+} from './planRequests';
 
 const kid = profile(CHILD_K, 'K');
 const child = childContext(kid, defaultChildSettings('K'));
@@ -391,5 +399,65 @@ describe('the island plan (04 §6.3)', () => {
     const puzzle = gameData.decor.filter((d) => d.source === 'puzzle').map((d) => d.id);
     expect(puzzle.length).toBeGreaterThan(0);
     expect(planSession.mock.calls[0]?.[1]).toMatchObject({ puzzleDecor: puzzle });
+  });
+});
+
+describe('strand placements before a plan (Refs #26, review R3 of PR #171)', () => {
+  const measured = {
+    id: 'e-done',
+    childId: CHILD_K,
+    familyId: 'f',
+    deviceId: 'd',
+    ts: 5,
+    type: 'placement.completed',
+    v: 1,
+    contentVersion: 'x',
+    payload: {
+      placementId: 'adventure:x',
+      strand: null,
+      posterior: {},
+      assumed: [],
+      items: 3,
+      reason: 'budget',
+    },
+  } as unknown as AnyEventEnvelope;
+  const counting = (events: AnyEventEnvelope[]) => {
+    let reads = 0;
+    return {
+      store: {
+        events: async () => {
+          reads += 1;
+          return events;
+        },
+      },
+      reads: () => reads,
+    };
+  };
+
+  it('a child without a measured placement: the log is read once and no strand rules load', async () => {
+    const { store, reads } = counting([]);
+    const load = vi.fn();
+    const settle = vi.fn();
+    const step = await strandStep(store, CHILD_K, load, settle);
+    expect(step).toEqual({ placedAt: null, events: [], strands: null });
+    expect(reads()).toBe(1);
+    expect(load).not.toHaveBeenCalled();
+    expect(settle).not.toHaveBeenCalled();
+  });
+
+  it('a placed child: the rules load; the log is read again only after a strand placement was settled', async () => {
+    const rules = {} as StrandRules;
+    for (const settled of [false, true]) {
+      const { store, reads } = counting([measured]);
+      const step = await strandStep(
+        store,
+        CHILD_K,
+        async () => rules,
+        async () => settled,
+      );
+      expect(step.placedAt).toBe(5);
+      expect(step.strands).toBe(rules);
+      expect(reads()).toBe(settled ? 2 : 1);
+    }
   });
 });

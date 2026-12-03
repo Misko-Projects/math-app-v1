@@ -88,7 +88,7 @@ import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
-import { useHub } from './hub';
+import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
   type IslandNameChoice,
@@ -102,6 +102,7 @@ import {
   type IslandPlan,
   isRemediation,
   planIslandRequests,
+  strandStep,
   warmupDue,
   withWarmup,
 } from './planRequests';
@@ -255,6 +256,10 @@ export function IslandHub({
   const budgetMinutes = session?.budgetMinutes ?? 0;
   const { gameData, graph } = content.store;
   const [plan, setPlan] = useState<IslandPlan | null>(null);
+  /** The plan's request that is a strand's mini-placement, if any (`placement/strand.ts`). */
+  const [mini, setMini] = useState<(PickedPlacement & { requestId: string }) | null>(null);
+  /** The plan's verification reviews: assumed skills not attempted yet (04 §5 week one). */
+  const [verifying, setVerifying] = useState<string[]>([]);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
   const decorate = useDecorate(child);
@@ -395,10 +400,20 @@ export function IslandHub({
       const ctx = childContext(child, await store.childSettings(child.id));
       // The starting level from the profile's grade, written before the first plan (04 §5).
       await ensureGradePlacement(engine, store, graph, ctx);
+      // Strand placements (04 §5 incremental placement): the log is read once; a child with a
+      // measured placement gets the strand rules, and an open one (a reload) is ended first, so
+      // the plan sees its result. A child without one loads and reads nothing more.
+      const step = await strandStep(
+        store,
+        child.id,
+        () => import('@/placement/strand'),
+        (strands) => strands.settleStrandPlacements(engine, store, graph, ctx),
+      );
       const state = await store.skillStates(child.id);
       if (!state) throw new Error(`Island: no learner state for ${child.id}`);
       const remediation = remediationQueue.peek(child.id);
       const planned = planIslandRequests(engine, {
+        placedAt: step.placedAt,
         child: ctx,
         state,
         graph,
@@ -412,7 +427,24 @@ export function IslandHub({
       if (planned.requests.length === 0) throw new Error('Island: the plan holds nothing to play');
       // A queued remediation the plan could not offer is dropped, as before the island chose.
       if (remediation && !planned.requests.some(isRemediation)) remediationQueue.take(child.id);
+      // The first request of a strand the child was never placed into is its mini-placement.
+      const placement =
+        step.strands?.findMiniPlacement(engine, {
+          requests: planned.requests,
+          events: step.events,
+          graph,
+          child: ctx,
+          state,
+        }) ?? null;
+      const checks = new Set<string>();
+      for (const r of planned.requests)
+        for (const t of r.tasks) {
+          const st = state.skills[t.skillId];
+          if (t.context === 'review' && st?.assumed && st.n === 0) checks.add(t.skillId);
+        }
       if (!alive) return;
+      setVerifying([...checks].sort());
+      setMini(placement);
       setPlan(planned);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
       void loadRunner().catch(() => {});
@@ -431,6 +463,12 @@ export function IslandHub({
     firstProblem.tapped();
     audio.stop();
     if (isRemediation(request)) remediationQueue.take(child.id);
+    if (mini?.requestId === request.id) {
+      // A strand's mini-placement: its own items, no warmup before them (the warmup stays owed).
+      hub.pick(request, { strand: mini.strand, placementId: mini.placementId });
+      navigate(`/play/${child.id}/workshop/${request.workshopId}`);
+      return;
+    }
     // The session's easy win comes first, whichever request the child picks (04 §6.1).
     const warmup = plan?.warmup ?? null;
     if (warmupDue(warmup, hub.warmedUp)) {
@@ -641,6 +679,10 @@ export function IslandHub({
       className="relative h-dvh min-h-[600px] w-full overflow-hidden"
       style={HOME_SIZES}
       data-testid="child-home"
+      // Which request is a strand's mini-placement, and which assumed skills the plan verifies
+      // (04 §5): read by tests, never shown.
+      data-strand-placement={mini?.requestId}
+      data-verifying={verifying.join(' ') || undefined}
     >
       <main className="absolute inset-0">
         {/* The top row: Home (back to "Who is playing?") and the guide's line with its speaker,

@@ -19,6 +19,7 @@ import type {
 } from '@number-island/shared';
 import {
   ADVENTURE_PREFIX,
+  adventurePlacementId,
   countedLearnerEvents,
   hasMeasuredPlacement,
 } from '@/data/placementEvents';
@@ -106,9 +107,7 @@ export function probeAnswered(
   );
 }
 
-/** The child's adventure placement id: the same on every device (#23's reset will need its own). */
-export const adventurePlacementId = (childId: string): string =>
-  `${ADVENTURE_PREFIX}${childId.toLowerCase()}`;
+export { adventurePlacementId };
 
 export type AdventureStatus =
   /** A measured initial placement has completed: nothing to offer, ever. */

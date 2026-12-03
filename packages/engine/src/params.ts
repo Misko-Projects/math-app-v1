@@ -142,6 +142,8 @@ export interface EngineParams {
     /** Concurrent learning skills: K ≤ 2, G2 ≤ 3. */
     concurrentK: number;
     concurrentG2: number;
+    /** Days after the measured placement in which a session with nothing new verifies assumed skills now (04 §5). */
+    verifyEarlyDays: number;
     /** §6.2 new-skill score weights. */
     scoreStrandBalance: number;
     scoreUnlockValue: number;
@@ -271,6 +273,7 @@ export const PARAMS: EngineParams = {
     secondsPerItemG2: 20,
     concurrentK: 2,
     concurrentG2: 3,
+    verifyEarlyDays: 7,
     scoreStrandBalance: 1,
     scoreUnlockValue: 1.5,
     scoreGateway: 1,

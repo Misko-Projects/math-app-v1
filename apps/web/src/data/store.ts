@@ -60,7 +60,7 @@ import type {
   SyncStateRow,
 } from './db';
 import { toEnvelope } from './db';
-import { isMeasuredInitial } from './placementEvents';
+import { isMeasuredInitial, isStrandPayment } from './placementEvents';
 import {
   applyRow,
   childOfSkillsKey,
@@ -507,6 +507,9 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
               e.type === 'placement.completed' ||
               (e.type === 'placement.probe' && measured.has(childOfSkillsKey(key) ?? '')),
           )) ||
+        // A strand mini-placement's payment counts once (`countedFamilyEvents`): the inventory
+        // row is refolded whole when one comes in, so a second tablet's copy never adds to it.
+        (key === 'inventory' && mine.some(isStrandPayment)) ||
         ((opts.verifyAll || first !== undefined) && !rowIntact(row))
       ) {
         out.push(foldRow(key, await fullLog(), inp));

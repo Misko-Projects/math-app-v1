@@ -4,7 +4,12 @@
 // shows its requests). However the child leaves, the request is finished first and what it
 // produced goes back to the island with it.
 
-import type { ChildProfile, PlannedRequest, WorkshopExitReason } from '@number-island/shared';
+import type {
+  ChildProfile,
+  PlannedRequest,
+  Recipe,
+  WorkshopExitReason,
+} from '@number-island/shared';
 import {
   type ComponentType,
   lazy,
@@ -21,7 +26,7 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
-import { useHub } from '@/island/hub';
+import { type PickedPlacement, useHub } from '@/island/hub';
 import type { PierTaskRunner, RequestSummary } from '@/runner/TaskRunner';
 import { useRequestRunner } from '@/runner/useRequestRunner';
 import { type DecorGrant, decorGrantFor, settleDecorGrant } from './decorGrant';
@@ -46,7 +51,7 @@ export function WorkshopHost() {
   const { childId = '', workshopId = '' } = useParams();
   const profiles = useProfiles();
   const { session } = useSession();
-  const { picked } = useHub();
+  const { picked, placement } = useHub();
   if (profiles === undefined) return null;
   const child = profiles.find((p) => sameId(p.id, childId));
   // Only a started session plays here, like the island.
@@ -59,8 +64,110 @@ export function WorkshopHost() {
   }
   return (
     <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} guide={child.guide}>
-      <HostedRequest key={picked.id} child={child} session={session} request={picked} />
+      {placement ? (
+        <HostedPlacement key={picked.id} child={child} request={picked} placement={placement} />
+      ) : (
+        <HostedRequest key={picked.id} child={child} session={session} request={picked} />
+      )}
     </ChildUi>
+  );
+}
+
+const StrandPlacementPlay = lazy(() => import('@/placement/StrandPlacementPlay'));
+
+/**
+ * The first request of a strand the child was never placed into: its mini-placement on the pier's
+ * question screen (`placement/StrandPlacementPlay.tsx`). It brings back what it paid, as any
+ * request brings back what it made.
+ */
+function HostedPlacement({
+  child,
+  request,
+  placement,
+}: {
+  child: ChildProfile;
+  request: PlannedRequest;
+  placement: PickedPlacement;
+}) {
+  const navigate = useNavigate();
+  const { store, content } = useAppServices();
+  const { session } = useSession();
+  const { claim, complete } = useHub();
+  const me = useRef({});
+  const [mine, setMine] = useState<boolean | null>(null);
+  const owned = useRef(false);
+  useEffect(() => {
+    const ok = claim(request.id, me.current);
+    owned.current = ok;
+    setMine(ok);
+  }, [claim, request.id]);
+
+  // The answer being written, if any: the end waits for it, so it is in the completion.
+  const pending = useRef<Promise<unknown>>(Promise.resolve());
+  const answered = useRef(false);
+  const track = useCallback((answer: Promise<unknown>) => {
+    answered.current = true;
+    pending.current = answer;
+  }, []);
+  // The request ends once, however the child leaves, also before its screen has loaded (a Back
+  // during the chunk's load): the island always gets its result and plans again.
+  const finishing = useRef<Promise<void> | null>(null);
+  const sessionId = session?.sessionId ?? null;
+  const finish = useCallback((): Promise<void> => {
+    finishing.current ??= (async () => {
+      // Nothing answered (left before the first answer, or before the screen even loaded): there
+      // is nothing to write, so the island gets the request back at once, without waiting for a
+      // download the child has just left.
+      if (!answered.current) {
+        complete(requestResult(request.id, {}, [], null));
+        return;
+      }
+      await pending.current.catch(() => {});
+      let paid: Recipe = {};
+      try {
+        const [engine, { endStrandPlacement }] = await Promise.all([
+          import('@number-island/engine'),
+          import('@/placement/StrandPlacementPlay'),
+        ]);
+        paid = await endStrandPlacement(engine, store, {
+          child,
+          graph: content.store.graph,
+          strand: placement.strand,
+          placementId: placement.placementId,
+          card: request.reward.materials,
+          sessionId,
+        });
+      } catch (e) {
+        recordDiagnostic('strand-placement.end', e);
+      }
+      complete(requestResult(request.id, paid, [], null));
+    })();
+    return finishing.current;
+  }, [store, content, child, placement, request, sessionId, complete]);
+  const leave = useCallback(() => {
+    void finish().then(() => navigate(`/play/${child.id}`, { replace: true }));
+  }, [finish, navigate, child.id]);
+  // Left by Back or a route change. StrictMode's simulated unmount is followed at once by a
+  // remount; a real one is not (as `useRequestRunner`).
+  const mounted = useRef(false);
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      setTimeout(() => {
+        if (!mounted.current && owned.current) void finishRef.current();
+      }, 0);
+    };
+  }, []);
+
+  if (mine === null) return null;
+  if (!mine) return <Navigate to={`/play/${child.id}`} replace />;
+  return (
+    <Suspense fallback={null}>
+      <StrandPlacementPlay child={child} strand={placement.strand} onLeave={leave} track={track} />
+    </Suspense>
   );
 }
 

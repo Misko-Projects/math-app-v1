@@ -106,7 +106,7 @@ export function allRightDays(opts: {
   days: number;
   start: number;
   dayMs?: number;
-}): { events: LocalEvent[]; done: boolean } {
+}): { events: LocalEvent[]; done: boolean; completed: Record<string, unknown> | null } {
   const g = content();
   const child = childOf(opts.childId, opts.grade, opts.advanced);
   const ctx = { graph: g, child };
@@ -171,5 +171,13 @@ export function allRightDays(opts: {
       });
     }
   }
-  return { events, done: run.done !== null };
+  return {
+    events,
+    done: run.done !== null,
+    // The completion the app writes with the stopping probe (for a seeded finished adventure).
+    completed:
+      run.done !== null
+        ? (engine.completePlacement(run) as unknown as Record<string, unknown>)
+        : null,
+  };
 }
