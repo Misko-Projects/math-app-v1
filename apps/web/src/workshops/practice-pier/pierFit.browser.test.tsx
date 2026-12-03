@@ -25,10 +25,14 @@ import type { GeneratedItem, ItemTemplate, StimulusSpec } from '@number-island/s
 import { chartPositionId } from '@number-island/shared';
 import {
   type AgeMode,
+  BigButton,
   createDemoController,
+  HomeButton,
   IconButton,
   icons,
   planLine,
+  ReplayButton,
+  SpeechBubble,
   UiProvider,
   type WidgetDemo,
 } from '@number-island/ui';
@@ -45,7 +49,11 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
 import { CargoRow } from '@/placement/CargoArt';
 import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
-import { BreakOffer, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
+import { lanternGrove } from '../lantern-grove';
+import { groveDressing } from '../lantern-grove/dressing';
+import { GroveParade } from '../lantern-grove/GroveParade';
+import { createGroveTally, GroveBottom, groveGround } from '../lantern-grove/GroveScene';
+import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import { roadCrew } from '../road-crew';
 import { RoadCrewBottom } from '../road-crew/RoadCrewScene';
 import {
@@ -87,6 +95,13 @@ const FALLBACK = 'the widget did not render (fallback)';
 
 const CONTROLS =
   'button, input, select, textarea, [role="button"], [role="slider"], [tabindex="0"]';
+
+/** A grove tally with this many lanterns lit. */
+const groveTally = (lit: number) => {
+  const tally = createGroveTally();
+  tally.set({ lit });
+  return tally;
+};
 
 let content: AppContent;
 let host: HTMLDivElement;
@@ -138,6 +153,8 @@ function show(
   again = false,
   /** In the placement adventure's screen (#26): its box row of this many, its "not yet" key. */
   placementBoxes?: number,
+  /** In Lantern Grove's screen (#27 W2): its ground, its dressing and a string of this many lanterns. */
+  groveLanterns?: number,
 ) {
   const { answer: _answer, ...presented } = item;
   if (!again) shown += 1;
@@ -148,9 +165,25 @@ function show(
       narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
     >
       <PlayItemScreen
-        workshop={roadCrewStones === undefined ? undefined : roadCrew.id}
+        workshop={
+          groveLanterns !== undefined
+            ? lanternGrove.id
+            : roadCrewStones === undefined
+              ? undefined
+              : roadCrew.id
+        }
+        ground={groveLanterns === undefined ? undefined : groveGround}
+        dressing={groveLanterns === undefined ? undefined : groveDressing}
         bottom={
-          placementBoxes !== undefined ? (
+          groveLanterns !== undefined ? (
+            <GroveBottom
+              done={3}
+              total={groveLanterns + 4}
+              reward={groveLanterns}
+              tally={groveTally(groveLanterns - 2)}
+              moment={{ key: shown, cue: null }}
+            />
+          ) : placementBoxes !== undefined ? (
             <CargoRow done={Math.floor(placementBoxes / 2)} total={placementBoxes} />
           ) : roadCrewStones === undefined ? undefined : (
             <RoadCrewBottom done={0} total={5} made={roadCrewStones} />
@@ -1762,6 +1795,137 @@ describe.each(FIT_VIEWPORTS)('Road Crew fits its formats at %s (#27)', (viewport
 });
 
 describe.each(FIT_VIEWPORTS)(
+  'Lantern Grove fits its formats at %s (#27)',
+  (viewport: FitViewport) => {
+    /** The most lanterns a request has: one per planned item, 10 at most (grade 2). */
+    const LANTERNS = 10;
+    const stageSize = () => {
+      const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+      return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
+    };
+
+    it("every template of its formats, dressed, fits its screen with the pier's room; the lantern string fits", async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const { graph } = content.store;
+      const templates = Object.values(graph.templates)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .filter((t) => lanternGrove.formats.includes(t.format))
+        .filter((t) => !(ONLY && !ONLY.includes(t.format) && !ONLY.includes(t.id)))
+        // What does not fit the pier yet (`pierFitAllowlist.ts`) does not fit here either.
+        .filter((t) => !fitAllowance(t, viewport));
+      for (const format of lanternGrove.formats) {
+        expect(
+          templates.some((t) => t.format === format),
+          format,
+        ).toBe(true);
+      }
+      const failing: string[] = [];
+      for (const template of templates) {
+        const item = engine.generateItem(template, 1);
+        const ageMode = ageModeOf(template);
+        show(item, ageMode);
+        await measure(template.id);
+        const pierRoom = stageSize();
+        const states: FeedbackState[] = ageMode === 'k' ? [{}] : [{}, { line: longestLine(item) }];
+        for (const state of states) {
+          show(item, ageMode, state, undefined, false, undefined, LANTERNS);
+          const misfit = await measure(template.id);
+          if (!state.line && stageSize() !== pierRoom) {
+            misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom}`);
+          }
+          const frame = document.querySelector<HTMLElement>('[data-testid="pier"]');
+          const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+          const tray = document.querySelector<HTMLElement>('[data-testid="grove-tray"]');
+          const box = tray?.getBoundingClientRect();
+          const lanterns = [...(tray?.querySelectorAll<HTMLElement>('[data-grove-lantern]') ?? [])];
+          if (frame?.dataset.workshop !== lanternGrove.id)
+            misfit.push('not the Lantern Grove screen');
+          if (lanterns.length !== LANTERNS) misfit.push(`${lanterns.length} lanterns drawn`);
+          if (lanterns.some((l) => l.getBoundingClientRect().height < 44)) {
+            misfit.push('a lantern under 44 px tall');
+          }
+          // Clear of the ferns in the frame's bottom corners (40 px wide).
+          if (box && box.right > width - 40) misfit.push('the lantern string is over the ferns');
+          if (
+            !box ||
+            box.left < 0 ||
+            box.right > width + SLACK_PX ||
+            box.bottom > height + SLACK_PX ||
+            (stage && box.top < stage.getBoundingClientRect().bottom)
+          ) {
+            misfit.push('the lantern string is off the screen or over the mat');
+          }
+          if (misfit.length > 0) {
+            failing.push(
+              `${template.id} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
+            );
+          }
+        }
+        if (SHOTS.includes(template.id)) {
+          await page.screenshot({ path: `__fit__/${template.id}-lantern-grove-${viewport}.png` });
+        }
+      }
+      console.info(
+        `Lantern Grove fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
+      );
+      expect(failing, 'templates that do not fit the Lantern Grove screen').toEqual([]);
+    });
+
+    it('the summary fits with the parade of the most lanterns a request makes', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      for (const ageMode of ['k', 'g1-up'] as const) {
+        root.render(
+          <UiProvider
+            ageMode={ageMode}
+            reducedMotion
+            narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+          >
+            <PlayFrame
+              top={<HomeButton onPress={() => {}} />}
+              testId="pier-summary"
+              shore="full"
+              workshop={lanternGrove.id}
+              ground={groveGround}
+            >
+              <div className="flex h-full flex-col items-center justify-center gap-8">
+                <div className="flex items-center gap-5">
+                  <SpeechBubble say="ui.grove.done" tail="none" tone="sun" showText />
+                  <ReplayButton onPress={() => {}} />
+                </div>
+                <GroveParade made={10} />
+                <BigButton
+                  label="ui.btn.okay"
+                  icon={<icons.CheckIcon tone="light" />}
+                  tone="leaf"
+                  showLabel
+                  onPress={() => {}}
+                />
+              </div>
+            </PlayFrame>
+          </UiProvider>,
+        );
+        for (let i = 0; i < 10; i += 1) await frame();
+        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+        expect(stage && misfits(stage), `summary ${ageMode}`).toEqual([]);
+        const parade = document.querySelector<HTMLElement>('[data-testid="grove-parade"]');
+        const lit = [...(parade?.querySelectorAll('[data-lantern="lit"]') ?? [])];
+        expect(lit.length).toBe(10);
+        // A child can count them: every lantern drawn 48 px tall or more (cap to cap, 24 of
+        // its 28 units; the hanger is the rest), inside the picture.
+        const panel = parade?.getBoundingClientRect();
+        for (const l of lit) {
+          const r = l.getBoundingClientRect();
+          expect((r.height * 24) / 28).toBeGreaterThanOrEqual(48);
+          expect(panel && r.right <= panel.right + 1 && r.bottom <= panel.bottom + 1).toBe(true);
+        }
+      }
+    });
+  },
+);
+
+describe.each(FIT_VIEWPORTS)(
   'the placement adventure fits its probes at %s (#26)',
   (viewport: FitViewport) => {
     const stageSize = () => {
@@ -1968,7 +2132,11 @@ function showLesson(
       narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
     >
       <PlayItemScreen
-        item={{ widget: example.item.widget, prompt: { narration: line.say, vars: line.vars } }}
+        item={{
+          templateId: example.item.templateId,
+          widget: example.item.widget,
+          prompt: { narration: line.say, vars: line.vars },
+        }}
         lesson={{
           onReplay: () => {},
           // "I can try" is offered during the worked examples, from grade 1 (03 §6.2).

@@ -59,12 +59,14 @@ import type {
 } from '@/runner/TaskRunner';
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
+import type { WidgetDressing } from './dress';
 import {
   Beads,
   BreakOffer,
   type Cue,
   type Phase,
   PlayFrame,
+  type PlayGround,
   PlayItemScreen,
   type SpokenLine,
 } from './PlayScreen';
@@ -79,9 +81,30 @@ export interface PlayScene {
   /** The line said, and shown, when the request is over. */
   done: NarrationKey;
   /** The bottom row while a task is on screen: the request's beads and what it has made. */
-  bottom: (progress: { done: number; total: number; materialEarned: number }) => ReactNode;
+  bottom: (
+    progress: { done: number; total: number; materialEarned: number },
+    moment: SceneMoment,
+  ) => ReactNode;
   /** The request-complete parade (05 §4 rule 3), in the summary's middle. */
   parade: (summary: RequestSummary) => ReactNode;
+  /** The workshop's ground around the mat, on every screen of the request. */
+  ground?: PlayGround;
+  /** What the widget and a hint's picture draw in this workshop (render-only, `./dress`). */
+  dressing?: WidgetDressing;
+  /** Drawn over the frame while a task is on screen (a product flying to the tray); no touch. */
+  over?: (
+    progress: { done: number; total: number; materialEarned: number },
+    moment: SceneMoment,
+  ) => ReactNode;
+}
+
+/** Where the task on screen is, for what a workshop draws around it (rule 2: feedback is seen first). */
+export interface SceneMoment {
+  /** The task on screen: changes when a new item or example is shown. */
+  key: number | string;
+  phase: Phase;
+  /** The right / look-again / onward cue of the answer just given. */
+  cue: Cue | null;
 }
 
 /** One request on screen. The runner is the app's (02 §5.6); `onLeave` gets what it produced. */
@@ -561,6 +584,7 @@ export function RequestPlay({
         testId="pier-summary"
         shore="full"
         workshop={scene?.workshop}
+        ground={scene?.ground}
       >
         <div className="flex h-full flex-col items-center justify-center gap-8">
           <div className="flex items-center gap-5">
@@ -584,12 +608,16 @@ export function RequestPlay({
     return (
       <BreakOffer
         workshop={scene?.workshop}
+        ground={scene?.ground}
         onKeep={() => answerBreak(false)}
         onBreak={() => answerBreak(true)}
         onLeave={leave}
       />
     );
   }
+
+  const moment: SceneMoment = { key: itemKey, phase, cue };
+  const progressNow = runner.progress();
 
   const lessonControls = step
     ? {
@@ -615,10 +643,17 @@ export function RequestPlay({
   return (
     <PlayItemScreen
       workshop={scene?.workshop}
-      bottom={scene?.bottom(runner.progress())}
+      ground={scene?.ground}
+      dressing={scene?.dressing}
+      scene={scene?.over?.(progressNow, moment)}
+      bottom={scene?.bottom(progressNow, moment)}
       item={
         item ??
-        (step && { widget: step.widget, prompt: { narration: step.narration, vars: step.vars } })
+        (step && {
+          templateId: step.templateId,
+          widget: step.widget,
+          prompt: { narration: step.narration, vars: step.vars },
+        })
       }
       lesson={lessonControls}
       tier={task?.kind === 'item' ? task.tier : (step?._tier ?? 'abstract')}
@@ -628,7 +663,7 @@ export function RequestPlay({
       line={line}
       picture={picture}
       demo={demo}
-      progress={runner.progress()}
+      progress={progressNow}
       onLeave={leave}
       onNext={goNext}
       onHint={onHint}

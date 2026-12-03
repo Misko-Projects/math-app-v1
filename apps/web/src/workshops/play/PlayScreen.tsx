@@ -39,6 +39,7 @@ import {
   WidgetHost,
 } from '@number-island/ui';
 import { lazy, type ReactNode, Suspense } from 'react';
+import { dress, type WidgetDressing } from './dress';
 import { storyBeingTold } from './tellItem';
 
 // Only a representation hint shows a picture. It is drawn by the widget kit, whose code (and the
@@ -57,6 +58,20 @@ export type Phase =
   | 'turn' // the child's turn in a faded example: the widget takes input
   | 'feedback'; // resolved: "next" moves on
 
+/**
+ * A themed workshop's ground (05 §4): the frame's background in place of the shore's sky, the strip
+ * behind the mat's foot and the footer in place of its sand, and scenery drawn in the margins. The
+ * mat (the widget's room) and every control keep their own surfaces.
+ */
+export interface PlayGround {
+  /** Class of the frame (its background), in place of `ni-shore`. */
+  frame: string;
+  /** Class of the strip behind the mat's foot and the footer, in place of `ni-shore__sand`. */
+  strip: string;
+  /** Drawn in the margins, behind nothing a child reads, taps or counts; no touch. */
+  scenery?: ReactNode;
+}
+
 /** A line being spoken in place of the prompt. */
 export interface SpokenLine {
   say: NarrationKey;
@@ -65,6 +80,8 @@ export interface SpokenLine {
 
 /** What the workshop area shows: an item, or the example of a lesson step with the step's line. */
 export interface PierStage {
+  /** The template the example was made from (what a workshop's dressing is keyed on). */
+  templateId: string;
   widget: WidgetConfig;
   prompt: { narration: NarrationKey; vars?: Record<string, string | number> };
 }
@@ -80,6 +97,9 @@ export interface LessonControls {
 /** One item on screen: Home, the prompt, the cue and "next", the widget, the request's beads. */
 export function PlayItemScreen({
   workshop,
+  ground,
+  dressing,
+  scene,
   bottom,
   item,
   lesson = null,
@@ -103,6 +123,12 @@ export function PlayItemScreen({
 }: {
   /** A themed workshop's id, on the frame. */
   workshop?: WorkshopId;
+  /** A themed workshop's ground. */
+  ground?: PlayGround;
+  /** A themed workshop's dressing of what the widget and a hint's picture draw (render-only). */
+  dressing?: WidgetDressing;
+  /** Drawn over the frame by a themed workshop (a product on its way to the tray); no touch. */
+  scene?: ReactNode;
   /** One more control in the top row's right group, where the lightbulb sits (placement: "I haven't learned this"). */
   action?: ReactNode;
   /** The bottom row, in place of the beads alone. */
@@ -143,18 +169,23 @@ export function PlayItemScreen({
     <PlayFrame
       testId="pier"
       workshop={workshop}
+      ground={ground}
       phase={item ? phase : 'loading'}
       lookAgain={cue?.kind === 'again'}
       over={
         <>
           {picture && picture.kind !== 'none' && (
             <Suspense fallback={null}>
-              <HintPicture spec={picture} onClose={onClosePicture ?? (() => {})} />
+              <HintPicture
+                spec={item ? dress(item.templateId, picture, dressing) : picture}
+                onClose={onClosePicture ?? (() => {})}
+              />
             </Suspense>
           )}
           {/* On a right answer the child's guide cheers at the stage corner (05 §1): an overlay
               that takes no room and no touch, gone with the cue. */}
           {cue?.kind === 'right' && <GuideCheer guide={guide} />}
+          {scene}
         </>
       }
       top={
@@ -208,7 +239,7 @@ export function PlayItemScreen({
       {item && (
         <WidgetHost
           className="size-full"
-          config={item.widget}
+          config={dress(item.templateId, item.widget, dressing)}
           tier={tier}
           itemKey={itemKey}
           disabled={(phase !== 'answer' && phase !== 'turn') || Boolean(picture)}
@@ -232,6 +263,7 @@ export function PlayFrame({
   lookAgain = false,
   over,
   shore = 'quiet',
+  ground,
   children,
 }: {
   top: ReactNode;
@@ -249,18 +281,20 @@ export function PlayFrame({
    * `full` (summary, break) adds the felt sun and one cloud.
    */
   shore?: 'quiet' | 'full';
+  /** A themed workshop's ground in place of the shore (margins only: never behind the mat). */
+  ground?: PlayGround;
   children: ReactNode;
 }) {
   return (
     <div
-      className="ni-shore relative isolate grid h-dvh min-h-[600px] w-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-clip px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className={`${ground?.frame ?? 'ni-shore'} relative isolate grid h-dvh min-h-[600px] w-full grid-rows-[auto_minmax(0,1fr)_auto] gap-3 overflow-clip px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]`}
       data-testid={testId}
       data-workshop={workshop}
       data-phase={phase}
     >
       <header className="flex min-h-24 items-center gap-4">{top}</header>
       <div className="relative grid min-h-0 grid-rows-[minmax(0,1fr)]">
-        <div aria-hidden="true" className="ni-shore__sand" />
+        <div aria-hidden="true" className={ground?.strip ?? 'ni-shore__sand'} />
         <main
           // The edge is a ring, not a wider border: the widget keeps its room and does not move.
           // `ni-mat` draws the felt and its stitch without changing the content box.
@@ -288,7 +322,9 @@ export function PlayFrame({
         {over}
       </div>
       <footer className="flex min-h-7 items-center justify-center">{bottom}</footer>
-      {shore === 'full' && <ShoreSky className="pointer-events-none absolute top-4 right-8" />}
+      {ground
+        ? ground.scenery
+        : shore === 'full' && <ShoreSky className="pointer-events-none absolute top-4 right-8" />}
     </div>
   );
 }
@@ -375,11 +411,13 @@ function LookAgainIcon() {
 /** The break offer after an easy item (04 §6.4 rule 4): keep playing, or stop here with the celebration. */
 export function BreakOffer({
   workshop,
+  ground,
   onKeep,
   onBreak,
   onLeave,
 }: {
   workshop?: WorkshopId;
+  ground?: PlayGround;
   onKeep: () => void;
   onBreak: () => void;
   onLeave: () => void;
@@ -389,6 +427,7 @@ export function BreakOffer({
       top={<HomeButton onPress={onLeave} />}
       testId="pier-break"
       workshop={workshop}
+      ground={ground}
       shore="full"
     >
       <div className="flex h-full flex-col items-center justify-center gap-8">
