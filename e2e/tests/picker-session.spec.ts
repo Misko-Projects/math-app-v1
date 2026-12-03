@@ -162,13 +162,29 @@ const started = async (page: Page) =>
   (await sessionEvents(page)).filter((e) => e.type === 'session.started');
 
 // One paired browser per project: pairing is rate-limited per IP (08 §2: 10 tries per 15 min),
-// and other specs pair too.
-test('the picker, picture passwords and the session lifecycle', async ({ page }) => {
+// and other specs pair too. The parts of the picker's story run in order on that one page, each a
+// test of its own with its own time limit (as one test it took 20 to 34 s of its 30, Refs #35).
+test.describe('the picker, picture passwords and the session lifecycle', () => {
+  test.describe.configure({ mode: 'serial' });
+  let page: Page;
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await pairThisContext(page, 'Picker device');
 
-  await test.step('Tap to start, then picking Mia starts a session; Home ends it', async () => {
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const context = await browser.newContext(testInfo.project.use);
+    page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await pairThisContext(page, 'Picker device');
+  });
+
+  test.afterAll(async () => {
+    await page.context().close();
+  });
+
+  test.afterEach(() => {
+    expect(errors).toEqual([]);
+  });
+
+  test('Tap to start, then picking Mia starts a session; Home ends it', async () => {
     await page.goto('/');
     await tapToStart(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Who is playing?' })).toBeVisible();
@@ -217,7 +233,7 @@ test('the picker, picture passwords and the session lifecycle', async ({ page })
     expect(start?.childId).toBe(end?.childId);
   });
 
-  await test.step('a picture password set in the parent area keeps Leo out until the right pictures', async () => {
+  test('a picture password set in the parent area keeps Leo out until the right pictures', async () => {
     await openParentArea(page);
     const panel = page.getByRole('region', { name: 'Picture passwords' });
     await expect(panel).toBeVisible();
@@ -261,7 +277,7 @@ test('the picker, picture passwords and the session lifecycle', async ({ page })
     await expect.poll(async () => (await started(page)).length).toBe(2);
   });
 
-  await test.step('a second tab leaves the live session alone; it ends once', async () => {
+  test('a second tab leaves the live session alone; it ends once', async () => {
     // Leo is playing in this tab. Opening the app in another tab of the same browser closes only
     // sessions no tab holds (Web Locks), so his stays open.
     const ended = async () => (await sessionEvents(page)).filter((e) => e.type === 'session.ended');
@@ -282,7 +298,7 @@ test('the picker, picture passwords and the session lifecycle', async ({ page })
     expect(ends[0]?.payload).toMatchObject({ reason: 'child-exit' });
   });
 
-  await test.step('during quiet hours the island rests and no session starts', async () => {
+  test('during quiet hours the island rests and no session starts', async () => {
     // Keep this device's settings change local: syncing it would quiet Mia for every other spec.
     await page.route('**/api/sync', (route) => route.abort());
     await page.goto('/');
@@ -304,6 +320,4 @@ test('the picker, picture passwords and the session lifecycle', async ({ page })
     await expect(resting).toBeHidden();
     await expect(card(page, 'Mia')).toBeVisible();
   });
-
-  expect(errors).toEqual([]);
 });
