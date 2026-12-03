@@ -34,7 +34,9 @@ export const RULES = {
   api: { dir: 'apps/api', allowed: ['shared', 'engine'] },
   narration: { dir: 'tools/narration', allowed: ['shared', 'content', 'engine'] },
   'content-check': { dir: 'tools/content-check', allowed: ['shared', 'content', 'engine'] },
-  e2e: { dir: 'e2e', allowed: ['shared'] },
+  // The engine regenerates an item from its template and seed, so a spec knows the answer it enters
+  // in the real widget (journey 3, #26); never imported by the app under test.
+  e2e: { dir: 'e2e', allowed: ['shared', 'engine'] },
 };
 
 const PURE_FORBIDDEN_MODULES = [

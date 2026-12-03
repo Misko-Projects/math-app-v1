@@ -54,7 +54,7 @@ e2e/                    Playwright specs + fixtures
 docs/                   research/, spec/, build/
 ```
 
-Dependency direction (enforced with Biome `noRestrictedImports` or a lint script): `shared` ← `content` ← `engine` ← `ui` ← `web`; `shared`, `engine` ← `api`; `shared`, `content`, `engine` ← `tools/*`. (`content` imports only `shared`; `engine` reads compiled content data through `shared` types and never imports content's compiler.) `shared`, `content` and `engine` must never import React, Dexie or browser globals. The engine also runs in the API (for server-side validation) and in tests.
+Dependency direction (enforced with Biome `noRestrictedImports` or a lint script): `shared` ← `content` ← `engine` ← `ui` ← `web`; `shared`, `engine` ← `api`; `shared`, `content`, `engine` ← `tools/*`; `shared`, `engine` ← `e2e` (a spec regenerates an item from the template and seed on screen, so it knows the answer it enters in the real widget; #26). (`content` imports only `shared`; `engine` reads compiled content data through `shared` types and never imports content's compiler.) `shared`, `content` and `engine` must never import React, Dexie or browser globals. The engine also runs in the API (for server-side validation) and in tests.
 
 ## 3. Runtime topology
 
