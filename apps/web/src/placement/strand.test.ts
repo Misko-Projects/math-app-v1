@@ -18,16 +18,19 @@ import { countedLearnerEvents, hasMeasuredPlacement } from '@/data/placementEven
 import type { DataStore } from '@/data/store';
 import { CHILD_K, fixtureContent, profile, type TestEnv, testEnv } from '@/data/store.test-support';
 import { hasSortedBox, isNewcomer } from '@/island/firstRun';
+import { strandStep } from '@/island/planRequests';
 import { childContext } from '@/runner/childContext';
 import { createPlacementRunner } from '@/runner/PlacementRunner';
 import { adventurePlacementId, adventureState, type PlacementRun } from './adventure';
 import { cargoOwed, cargoRule, placementCargo } from './cargo';
 import { endStrandPlacement } from './StrandPlacementPlay';
+import * as strandRules from './strand';
 import {
   findMiniPlacement,
   openStrandPlacements,
   settleStrandPlacements,
   startStrandPlacement,
+  stoppedStrandRun,
   strandPlacementId,
   strandToPlace,
 } from './strand';
@@ -306,9 +309,7 @@ describe('what a mini-placement writes and pays', () => {
     const strand = await aStrandToPlace(store, p);
     await play(store, p, await strandRun(store, p, strand), true, 2);
     expect(openStrandPlacements(await store.events(), p.id)).toHaveLength(1);
-    expect(await settleStrandPlacements(engine, store, graph, ctx(p), await store.events())).toBe(
-      true,
-    );
+    expect(await settleStrandPlacements(engine, store, graph, ctx(p))).toBe(true);
     expect(openStrandPlacements(await store.events(), p.id)).toEqual([]);
     const done = ofType(await store.events(), 'placement.completed').at(-1);
     expect(done?.payload).toMatchObject({ strand, items: 2 });
@@ -344,6 +345,67 @@ describe('what a mini-placement never touches (the first run and the cargo)', ()
       payload: { placementId: strandPlacementId(CHILD_K, 'FRA' as StrandId) },
     } as unknown as AnyEventEnvelope;
     expect(hasSortedBox([e], CHILD_K)).toBe(false);
+  });
+});
+
+describe('review round 4: a reload, then an answer synced while the strand rules load', () => {
+  it('the completion the next plan writes holds both answers', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const id = strandPlacementId(p.id, strand);
+    // One answer, then the screen was closed (a reload): the placement is open.
+    const run = await play(store, p, await strandRun(store, p, strand), true, 1);
+    expect(run.done).toBeNull();
+    const step = await strandStep(
+      store,
+      p.id,
+      async () => {
+        // Another tablet's second answer to the same run arrives while the rules load.
+        const next = await play(store, p, run, true, 1);
+        expect(next.items).toBe(2);
+        return strandRules;
+      },
+      (rules) => rules.settleStrandPlacements(engine, store, graph, ctx(p)),
+    );
+    expect(step.strands).toBe(strandRules);
+    const events = await store.events();
+    const done = ofType(events, 'placement.completed').filter(
+      (e) => (e.payload as { placementId: string }).placementId === id,
+    );
+    expect(done).toHaveLength(1);
+    const state = await store.skillStates(p.id);
+    if (!state) throw new Error('no state');
+    // The posterior is the replay of both answers.
+    const replay = engine.completePlacement(
+      stoppedStrandRun(engine, { events, graph, child: ctx(p), state, strand }),
+    );
+    expect(done[0]?.payload).toMatchObject({ items: 2, posterior: replay.posterior });
+  });
+
+  it('an answer that commits after the settle read the log is caught by its guard', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const id = strandPlacementId(p.id, strand);
+    const run = await play(store, p, await strandRun(store, p, strand), true, 1);
+    let first = true;
+    const racing = {
+      ...store,
+      events: async () => {
+        const snapshot = await store.events();
+        if (first) {
+          first = false;
+          await play(store, p, run, true, 1);
+        }
+        return snapshot;
+      },
+    } as DataStore;
+    expect(await strandRules.settleStrandPlacements(engine, racing, graph, ctx(p))).toBe(true);
+    const done = ofType(await store.events(), 'placement.completed').filter(
+      (e) => (e.payload as { placementId: string }).placementId === id,
+    );
+    expect(done.map((e) => (e.payload as { items: number }).items)).toEqual([2]);
   });
 });
 

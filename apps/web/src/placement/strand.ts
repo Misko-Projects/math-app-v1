@@ -189,29 +189,75 @@ export function stoppedStrandRun(
   return run.done !== null ? run : { ...run, done: 'budget' };
 }
 
+class SettledMeanwhile extends Error {}
+
 /**
- * Writes the completion of every strand placement `events` holds open (probes, no completion): a
- * screen closed mid-way. Resolves whether it wrote any. Before the island plans, so its result counts. A completion that another
- * tablet wrote meanwhile is harmless: only the first one counts (`countedLearnerEvents`).
+ * How far a strand placement is in a log: its answered items (each seed once) and whether it has
+ * completed. An answer or a completion that arrives changes it.
+ */
+export function strandProgress(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+  placementId: string,
+): { answered: number; completed: boolean } {
+  const seeds = new Set<number>();
+  let completed = false;
+  for (const e of events) {
+    if (!sameChild(e, childId)) continue;
+    if (isEvent(e, 'placement.probe') && e.payload.placementId === placementId)
+      seeds.add(e.payload.seed);
+    if (isEvent(e, 'placement.completed') && e.payload.placementId === placementId)
+      completed = true;
+  }
+  return { answered: seeds.size, completed };
+}
+
+/**
+ * Writes the completion of every strand placement the log holds open (probes, no completion): a
+ * screen closed mid-way. Before the island plans, so its result counts. It reads the log itself,
+ * and writes each completion in a transaction that first checks the placement's progress is still
+ * what the completion was made from: an answer synced meanwhile (another tablet) makes it start
+ * again from the log, so every answer is in the completion. Resolves whether it wrote any.
  */
 export async function settleStrandPlacements(
   engine: Pick<PlacementEngine, 'startPlacement' | 'resumePlacement' | 'completePlacement'>,
-  store: Pick<DataStore, 'skillStates' | 'append'>,
+  store: Pick<DataStore, 'events' | 'skillStates' | 'appendBatch' | 'db'>,
   graph: SkillGraph,
   child: ChildContext,
-  events: readonly AnyEventEnvelope[],
 ): Promise<boolean> {
-  const open = openStrandPlacements(events, child.childId);
-  if (open.length === 0) return false;
+  const first = await store.events();
+  const open = openStrandPlacements(first, child.childId);
   let wrote = false;
-  for (const { strand } of open) {
-    const state = await store.skillStates(child.childId);
-    if (!state) return wrote;
-    const run = stoppedStrandRun(engine, { events, graph, child, state, strand });
-    await store.append('placement.completed', engine.completePlacement(run), {
-      childId: child.childId,
-    });
-    wrote = true;
+  for (const { placementId, strand } of open) {
+    for (let tries = 0; tries < 3; tries++) {
+      const events = tries === 0 ? first : await store.events();
+      const before = strandProgress(events, child.childId, placementId);
+      if (before.completed || before.answered === 0) break;
+      const state = await store.skillStates(child.childId);
+      if (!state) return wrote;
+      const run = stoppedStrandRun(engine, { events, graph, child, state, strand });
+      try {
+        await store.appendBatch(
+          [{ type: 'placement.completed', payload: engine.completePlacement(run) }],
+          {
+            childId: child.childId,
+            guard: async () => {
+              const now = (await store.db.events
+                .where('type')
+                .anyOf('placement.completed', 'placement.probe')
+                .toArray()) as AnyEventEnvelope[];
+              const again = strandProgress(now, child.childId, placementId);
+              if (again.answered !== before.answered || again.completed)
+                throw new SettledMeanwhile();
+            },
+          },
+        );
+        wrote = true;
+        break;
+      } catch (e) {
+        if (!(e instanceof SettledMeanwhile)) throw e;
+      }
+    }
   }
   return wrote;
 }

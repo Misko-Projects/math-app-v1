@@ -407,7 +407,7 @@ export function IslandHub({
         store,
         child.id,
         () => import('@/placement/strand'),
-        (strands, events) => strands.settleStrandPlacements(engine, store, graph, ctx, events),
+        (strands) => strands.settleStrandPlacements(engine, store, graph, ctx),
       );
       const state = await store.skillStates(child.id);
       if (!state) throw new Error(`Island: no learner state for ${child.id}`);

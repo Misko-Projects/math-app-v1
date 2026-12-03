@@ -103,19 +103,20 @@ export interface StrandStep {
  * What the island needs about strand placements before a plan, reading the log once: for a child
  * without a measured initial placement (a first run, the grade prior only) nothing more happens,
  * no strand rules are loaded and the log is not read again. Otherwise the rules load, and a strand
- * placement left open (a reload) is completed first; only then is the log read once more.
+ * placement left open (a reload) is completed first, from the log as it is after the load (the
+ * settle reads it itself, under a guard); the log is read again only when one was completed.
  */
 export async function strandStep(
   store: Pick<DataStore, 'events'>,
   childId: string,
   load: () => Promise<StrandRules>,
-  settle: (strands: StrandRules, events: readonly AnyEventEnvelope[]) => Promise<boolean>,
+  settle: (strands: StrandRules) => Promise<boolean>,
 ): Promise<StrandStep> {
   const events = await store.events();
   const placedAt = measuredPlacementAt(events, childId);
   if (placedAt === null) return { placedAt, events, strands: null };
   const strands = await load();
-  if (!(await settle(strands, events))) return { placedAt, events, strands };
+  if (!(await settle(strands))) return { placedAt, events, strands };
   return { placedAt, events: await store.events(), strands };
 }
 
