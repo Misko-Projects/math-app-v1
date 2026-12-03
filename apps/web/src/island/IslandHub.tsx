@@ -88,7 +88,7 @@ import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
-import { useHub } from './hub';
+import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
   type IslandNameChoice,
@@ -255,6 +255,8 @@ export function IslandHub({
   const budgetMinutes = session?.budgetMinutes ?? 0;
   const { gameData, graph } = content.store;
   const [plan, setPlan] = useState<IslandPlan | null>(null);
+  /** The plan's request that is a strand's mini-placement, if any (`placement/strand.ts`). */
+  const [mini, setMini] = useState<(PickedPlacement & { requestId: string }) | null>(null);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
   const decorate = useDecorate(child);
@@ -395,6 +397,10 @@ export function IslandHub({
       const ctx = childContext(child, await store.childSettings(child.id));
       // The starting level from the profile's grade, written before the first plan (04 §5).
       await ensureGradePlacement(engine, store, graph, ctx);
+      // A strand's mini-placement left in the log without its end (a reload) is ended first, so
+      // the plan sees its result (04 §5 incremental placement; `placement/strand.ts`).
+      const strands = await import('@/placement/strand');
+      await strands.settleStrandPlacements(engine, store, graph, ctx);
       const state = await store.skillStates(child.id);
       if (!state) throw new Error(`Island: no learner state for ${child.id}`);
       const remediation = remediationQueue.peek(child.id);
@@ -412,7 +418,16 @@ export function IslandHub({
       if (planned.requests.length === 0) throw new Error('Island: the plan holds nothing to play');
       // A queued remediation the plan could not offer is dropped, as before the island chose.
       if (remediation && !planned.requests.some(isRemediation)) remediationQueue.take(child.id);
+      // The first request of a strand the child was never placed into is its mini-placement.
+      const placement = strands.findMiniPlacement(engine, {
+        requests: planned.requests,
+        events: await store.events(),
+        graph,
+        child: ctx,
+        state,
+      });
       if (!alive) return;
+      setMini(placement);
       setPlan(planned);
       // Fetched ahead, so a tapped request never waits for its workshop (05 §2).
       void loadRunner().catch(() => {});
@@ -431,6 +446,12 @@ export function IslandHub({
     firstProblem.tapped();
     audio.stop();
     if (isRemediation(request)) remediationQueue.take(child.id);
+    if (mini?.requestId === request.id) {
+      // A strand's mini-placement: its own items, no warmup before them (the warmup stays owed).
+      hub.pick(request, { strand: mini.strand, placementId: mini.placementId });
+      navigate(`/play/${child.id}/workshop/${request.workshopId}`);
+      return;
+    }
     // The session's easy win comes first, whichever request the child picks (04 §6.1).
     const warmup = plan?.warmup ?? null;
     if (warmupDue(warmup, hub.warmedUp)) {

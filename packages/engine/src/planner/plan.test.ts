@@ -4,6 +4,7 @@ import type {
   ItemTemplate,
   LearnerState,
   PlannedRequest,
+  PlannedTask,
   PlanSessionInput,
   RatedAttempt,
   SessionPlan,
@@ -1141,7 +1142,7 @@ describe('week-one verification from day 0 (04 §5, Refs #26)', () => {
     expect(s.skills[C]?.assumed).toBe(false);
     const p = plan(input({ state: s, workshopsAvailable: workshops }));
     // C is off the practiced track: a frontier skill, so it is a focus (new learning) now.
-    expect(tasksOf(p, 'practice').concat(tasksOf(p, 'new'))).toContain(C);
+    expect([...tasksOf(p, 'practice'), ...tasksOf(p, 'lesson')]).toContain(C);
   });
 });
 

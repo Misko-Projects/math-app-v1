@@ -3,7 +3,7 @@
 // (shown on the island as it arrives in the Storehouse), whether the session's warmup was played,
 // and how long the child has been on the island (the non-math time, 05 §8).
 
-import type { DecorId, PlannedRequest, Recipe } from '@number-island/shared';
+import type { DecorId, PlannedRequest, Recipe, StrandId } from '@number-island/shared';
 import { createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
 
 export interface RequestResult {
@@ -43,10 +43,18 @@ export function createNonMathTime(): NonMathTime {
   };
 }
 
+/** The strand's mini-placement a picked request plays instead of its tasks (`placement/strand.ts`). */
+export interface PickedPlacement {
+  strand: StrandId;
+  placementId: string;
+}
+
 export interface Hub {
   /** The request being played, from the tap until its result is in. */
   picked: PlannedRequest | null;
-  pick(request: PlannedRequest): void;
+  /** The picked request's mini-placement, when it is the first request of a strand to place. */
+  placement: PickedPlacement | null;
+  pick(request: PlannedRequest, placement?: PickedPlacement | null): void;
   /**
    * One screen plays a picked request: the first `owner` to claim it. A later one (the browser's
    * Forward into a request that is still being written) is refused, so it never starts again.
@@ -67,6 +75,7 @@ const HubContext = createContext<Hub | null>(null);
 
 export function HubProvider({ children }: { children?: ReactNode }) {
   const [picked, setPicked] = useState<PlannedRequest | null>(null);
+  const [placement, setPlacement] = useState<PickedPlacement | null>(null);
   const [result, setResult] = useState<RequestResult | null>(null);
   const [warmedUp, setWarmedUp] = useState(false);
   const owner = useRef<{ requestId: string; by: object } | null>(null);
@@ -76,11 +85,13 @@ export function HubProvider({ children }: { children?: ReactNode }) {
   const hub = useMemo<Hub>(
     () => ({
       picked,
+      placement,
       result,
-      pick(request) {
+      pick(request, mini = null) {
         owner.current = null;
         setResult(null);
         setPicked(request);
+        setPlacement(mini);
       },
       claim(requestId, by) {
         if (picked?.id !== requestId) return false;
@@ -96,7 +107,7 @@ export function HubProvider({ children }: { children?: ReactNode }) {
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,
     }),
-    [picked, result, warmedUp, time],
+    [picked, placement, result, warmedUp, time],
   );
   return <HubContext.Provider value={hub}>{children}</HubContext.Provider>;
 }

@@ -11,6 +11,9 @@
 // - Only the first measured initial placement in fold order counts (two that completed on
 //   offline tablets would otherwise be mixed), and the probes of the placement it completed leave
 //   the fold (a late probe from another tablet would reopen it).
+// - A per-strand mini-placement (`strand:<childId>:<STRAND>`, `placement/strand.ts`) never touches
+//   the rules above (its strand is not null). Its first completion counts once, a second copy of
+//   it does not, and its probes leave the fold once it has completed.
 // - The adventure itself starts and resumes from the log without any grade-prior event: a skill
 //   the grade prior assumed is on the practiced track, and the runner never probes those.
 
@@ -64,13 +67,39 @@ export function countedLearnerEvents<E extends AnyEventEnvelope>(
   // Its probes leave the fold too: a probe another tablet wrote after the completion would mark
   // the finished placement as in progress again.
   const closed = first && isEvent(first, 'placement.completed') ? first.payload.placementId : null;
+  // A strand mini-placement (`strand:` ids, one per child and strand): its first completion in fold
+  // order counts and any later copy of it does not (two tablets that both ended it), and its probes
+  // leave the fold once it has completed, as the initial placement's do.
+  const strandFirst = new Map<string, string>();
+  for (const e of sortEvents(
+    events.filter((x) => sameChild(x, childId) && isStrandCompletion(x)),
+  )) {
+    if (!isEvent(e, 'placement.completed')) continue;
+    if (!strandFirst.has(e.payload.placementId)) strandFirst.set(e.payload.placementId, e.id);
+  }
   return events.filter(
     (e) =>
       !sameChild(e, childId) ||
       !(
         (dropPrior && isGradePrior(e)) ||
         (isMeasuredInitial(e) && e.id !== first?.id) ||
-        (closed !== null && isEvent(e, 'placement.probe') && e.payload.placementId === closed)
+        (closed !== null && isEvent(e, 'placement.probe') && e.payload.placementId === closed) ||
+        (isStrandCompletion(e) &&
+          isEvent(e, 'placement.completed') &&
+          strandFirst.get(e.payload.placementId) !== e.id) ||
+        (isEvent(e, 'placement.probe') && strandFirst.has(e.payload.placementId))
       ),
+  );
+}
+
+/** The id prefix of a per-strand mini-placement (`strand:<childId>:<STRAND>`). */
+export const STRAND_PLACEMENT_PREFIX = 'strand:';
+
+/** A `placement.completed` of a per-strand mini-placement. */
+function isStrandCompletion(e: AnyEventEnvelope): boolean {
+  return (
+    isEvent(e, 'placement.completed') &&
+    e.payload.strand !== null &&
+    e.payload.placementId.startsWith(STRAND_PLACEMENT_PREFIX)
   );
 }

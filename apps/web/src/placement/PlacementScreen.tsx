@@ -42,7 +42,7 @@ import {
 } from '@/runner/PlacementRunner';
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
-import { PlayFrame, PlayItemScreen } from '@/workshops/play/PlayScreen';
+import { Beads, PlayFrame, PlayItemScreen } from '@/workshops/play/PlayScreen';
 import { tellItem } from '@/workshops/play/tellItem';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
 import {
@@ -277,13 +277,16 @@ export default function PlacementScreen({
 }
 
 /** One probe on the pier's screen. Remounted for every probe (`key`). */
-function ProbeView({
+export function ProbeView({
   runner,
   audio,
   onLeave,
   onAnswered,
   onError,
+  boxes = true,
 }: {
+  /** The adventure's boxes (the box row, a box in the beat); a strand's mini-placement has none. */
+  boxes?: boolean;
   runner: PlacementRunner;
   audio: ReturnType<typeof useAppServices>['audio'];
   onLeave: () => void;
@@ -382,7 +385,7 @@ function ProbeView({
     onLeave();
   };
   if (beat) {
-    return <SortBeat sorted={sorted} total={run.budget.perSession} />;
+    return <SortBeat sorted={sorted} total={run.budget.perSession} boxes={boxes} />;
   }
   return (
     // Which probe this is (its template and seed, as an attempt records them): tests regenerate
@@ -401,7 +404,7 @@ function ProbeView({
         phase={phase}
         cue={null}
         progress={{ done: sorted, total: run.budget.perSession }}
-        bottom={<CargoRow done={sorted} total={run.budget.perSession} />}
+        {...(boxes ? { bottom: <CargoRow done={sorted} total={run.budget.perSession} /> } : {})}
         action={
           <IconButton
             label="ui.placement.skip"
@@ -441,20 +444,22 @@ function useGuideHeight(): number {
  * beside the box that gets its bow; no controls on screen, so nothing is covered. Reduced motion:
  * the same picture, still.
  */
-function SortBeat({ sorted, total }: { sorted: number; total: number }) {
+function SortBeat({ sorted, total, boxes }: { sorted: number; total: number; boxes: boolean }) {
   const guide = useGuide();
   const height = useGuideHeight();
   return (
     <PlayFrame
       testId="placement-beat"
       top={<div className="min-h-24" />}
-      bottom={<CargoRow done={sorted} total={total} />}
+      bottom={
+        boxes ? <CargoRow done={sorted} total={total} /> : <Beads done={sorted} total={total} />
+      }
     >
       <div aria-hidden="true" className="flex h-full items-center justify-center gap-10">
         <span className="motion-safe:animate-[ni-beat-rise_220ms_ease-out_both]">
           <Guide guide={guide} mood="cheer" height={height} />
         </span>
-        <CargoBox state="sorted" size={Math.round(height * 0.5)} tying />
+        {boxes && <CargoBox state="sorted" size={Math.round(height * 0.5)} tying />}
       </div>
     </PlayFrame>
   );

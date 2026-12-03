@@ -4,7 +4,12 @@
 // shows its requests). However the child leaves, the request is finished first and what it
 // produced goes back to the island with it.
 
-import type { ChildProfile, PlannedRequest, WorkshopExitReason } from '@number-island/shared';
+import type {
+  ChildProfile,
+  PlannedRequest,
+  Recipe,
+  WorkshopExitReason,
+} from '@number-island/shared';
 import {
   type ComponentType,
   lazy,
@@ -21,7 +26,7 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
-import { useHub } from '@/island/hub';
+import { type PickedPlacement, useHub } from '@/island/hub';
 import type { PierTaskRunner, RequestSummary } from '@/runner/TaskRunner';
 import { useRequestRunner } from '@/runner/useRequestRunner';
 import { type DecorGrant, decorGrantFor, settleDecorGrant } from './decorGrant';
@@ -46,7 +51,7 @@ export function WorkshopHost() {
   const { childId = '', workshopId = '' } = useParams();
   const profiles = useProfiles();
   const { session } = useSession();
-  const { picked } = useHub();
+  const { picked, placement } = useHub();
   if (profiles === undefined) return null;
   const child = profiles.find((p) => sameId(p.id, childId));
   // Only a started session plays here, like the island.
@@ -59,8 +64,55 @@ export function WorkshopHost() {
   }
   return (
     <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} guide={child.guide}>
-      <HostedRequest key={picked.id} child={child} session={session} request={picked} />
+      {placement ? (
+        <HostedPlacement key={picked.id} child={child} request={picked} placement={placement} />
+      ) : (
+        <HostedRequest key={picked.id} child={child} session={session} request={picked} />
+      )}
     </ChildUi>
+  );
+}
+
+const StrandPlacementPlay = lazy(() => import('@/placement/StrandPlacementPlay'));
+
+/**
+ * The first request of a strand the child was never placed into: its mini-placement on the pier's
+ * question screen (`placement/StrandPlacementPlay.tsx`). It brings back what it paid, as any
+ * request brings back what it made.
+ */
+function HostedPlacement({
+  child,
+  request,
+  placement,
+}: {
+  child: ChildProfile;
+  request: PlannedRequest;
+  placement: PickedPlacement;
+}) {
+  const navigate = useNavigate();
+  const { claim, complete } = useHub();
+  const me = useRef({});
+  const [mine, setMine] = useState<boolean | null>(null);
+  useEffect(() => setMine(claim(request.id, me.current)), [claim, request.id]);
+  const onEnd = useCallback(
+    (paid: Recipe) => {
+      complete(requestResult(request.id, paid, [], null));
+      navigate(`/play/${child.id}`, { replace: true });
+    },
+    [complete, navigate, request.id, child.id],
+  );
+  if (mine === null) return null;
+  if (!mine) return <Navigate to={`/play/${child.id}`} replace />;
+  return (
+    <Suspense fallback={null}>
+      <StrandPlacementPlay
+        child={child}
+        request={request}
+        strand={placement.strand}
+        placementId={placement.placementId}
+        onEnd={onEnd}
+      />
+    </Suspense>
   );
 }
 
