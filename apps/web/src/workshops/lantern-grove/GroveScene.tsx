@@ -267,7 +267,7 @@ export function GroveBottom({
         lit={lit}
         flicker={moment.cue?.kind === 'again'}
         flickerKey={moment.key}
-        glowing={glow !== null && glow === moment.key}
+        glowing={glow !== null && glow === moment.key && moment.cue?.kind === 'right'}
       />
     </div>
   );
@@ -293,18 +293,21 @@ const FLIGHT_MS = 700;
  * Over the workshop area: keeps the tally with the runner's count. When `materialEarned` rises
  * (a right answer), the next lantern lights at once and the light rises from the middle of the
  * widget and flies into it (700 ms; the widget takes no input then: the answer is being shown);
- * the lantern swells as it arrives. A right answer with every lantern lit makes the string glow.
+ * the lantern swells as it arrives. A right answer with every lantern lit makes the string glow
+ * while that answer's feedback shows.
  * A new task stops the flight. Reduced motion: the lantern simply lights.
  */
 export function LightFlight({
   earned,
   reward,
+  phase,
   cue,
   tally,
   momentKey,
 }: {
   earned: number;
   reward: number;
+  phase: SceneMoment['phase'];
   cue: SceneMoment['cue'];
   tally: GroveTally;
   momentKey: string | number;
@@ -313,12 +316,15 @@ export function LightFlight({
   const box = useRef<HTMLDivElement>(null);
   const orb = useRef<HTMLDivElement>(null);
 
-  // A right answer when the string is already full: the whole string glows for this task.
+  // A right answer when the string is already full: the whole string glows, for the task that
+  // earned it and only while its feedback shows. A world cue belongs to its task and its feedback
+  // phase, never to the latest render: when Next shows the next task, the previous right cue is
+  // still there for one render (the play screen clears it after), in another phase.
   useEffect(() => {
-    if (cue?.kind === 'right' && reward > 0 && earned >= reward && tally.lit() >= reward) {
-      tally.set({ glow: momentKey });
-    }
-  }, [cue, earned, reward, tally, momentKey]);
+    const full = reward > 0 && earned >= reward && tally.lit() >= reward;
+    if (phase === 'feedback' && cue?.kind === 'right' && full) tally.set({ glow: momentKey });
+    else if (cue?.kind !== 'right' || phase !== 'feedback') tally.set({ glow: null });
+  }, [phase, cue, earned, reward, tally, momentKey]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new task stops the flight
   useEffect(() => {

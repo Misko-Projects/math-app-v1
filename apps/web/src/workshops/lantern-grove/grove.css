@@ -125,6 +125,12 @@
   animation: none;
   filter: drop-shadow(0 0 6px #f0cb78);
 }
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="grove-tray"][data-glow="true"] .ni-grove-lantern {
+    animation: none;
+    filter: drop-shadow(0 0 6px #f0cb78);
+  }
+}
 
 /* The summary's picture: the grove at night in felt, with an even stitch inside its edge. */
 .ni-grove-panel {

@@ -34,6 +34,7 @@ export default function LanternGroveWorkshop({ request, runner, onExit }: AppWor
         <LightFlight
           earned={p.materialEarned}
           reward={reward}
+          phase={moment.phase}
           cue={moment.cue}
           tally={tally}
           momentKey={moment.key}

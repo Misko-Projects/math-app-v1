@@ -7,7 +7,7 @@ import { UiProvider } from '@number-island/ui';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Cue } from '../play/PlayScreen';
+import type { Cue, Phase } from '../play/PlayScreen';
 import { createGroveTally, GroveBottom, type GroveTally, LightFlight } from './GroveScene';
 
 const TEXT: Record<string, string> = {
@@ -34,7 +34,13 @@ afterEach(() => {
 
 const REWARD = 3;
 
-function screen(tally: GroveTally, earned: number, key: number, cue: Cue | null = null) {
+function screen(
+  tally: GroveTally,
+  earned: number,
+  key: number,
+  cue: Cue | null = null,
+  phase: Phase = cue ? 'feedback' : 'answer',
+) {
   act(() =>
     root.render(
       <UiProvider
@@ -45,7 +51,14 @@ function screen(tally: GroveTally, earned: number, key: number, cue: Cue | null 
       >
         <div data-testid="pier">
           <div>
-            <LightFlight earned={earned} reward={REWARD} cue={cue} tally={tally} momentKey={key} />
+            <LightFlight
+              earned={earned}
+              reward={REWARD}
+              phase={phase}
+              cue={cue}
+              tally={tally}
+              momentKey={key}
+            />
           </div>
           <GroveBottom done={key} total={5} reward={REWARD} tally={tally} moment={{ key, cue }} />
         </div>
@@ -94,4 +107,23 @@ it('a right answer with every lantern lit makes the string glow; none is ever le
   expect(states()).toEqual(['lit', 'lit', 'lit']);
   screen(tally, 3, 5);
   expect(tray().dataset.glow).toBeUndefined();
+});
+
+it('the glow belongs to the task that earned it: Next with the stale cue never lights the next question (R3)', () => {
+  const tally = createGroveTally();
+  // The warm-up and lesson items filled the string before the last question.
+  screen(tally, 1, 1, right);
+  screen(tally, 2, 2, right);
+  screen(tally, 3, 3, right);
+  screen(tally, 3, 4, right);
+  expect(tray().dataset.glow).toBe('true');
+  // Next: the next task renders once with the previous right cue, in the prompt phase.
+  screen(tally, 3, 5, right, 'prompt');
+  expect(tray().dataset.glow).toBeUndefined();
+  screen(tally, 3, 5, null, 'answer');
+  expect(tray().dataset.glow).toBeUndefined();
+  // Its own right answer glows afresh.
+  screen(tally, 3, 5, right);
+  expect(tray().dataset.glow).toBe('true');
+  expect(tally.glow()).toBe(5);
 });
