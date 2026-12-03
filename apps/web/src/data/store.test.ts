@@ -520,13 +520,16 @@ describe('profiles and settings (LWW per document)', () => {
 
   it('setAvatar records the confirmed look and avatarMade past the row stamp (05 §10 step 2)', async () => {
     const { store } = await familyStore();
-    const before = (await store.allProfiles()).find((p) => p.id === CHILD_K);
-    if (!before) throw new Error('no child');
-    // A profile from before the creator: no avatarMade, and it still loads and saves as it is.
-    expect(before.avatarMade).toBeUndefined();
-    await store.mergeProfiles([{ ...before, updatedAt: store.now() + 60_000 }], {
+    const seeded = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    if (!seeded) throw new Error('no child');
+    // A profile from before the creator (no avatarMade), stamped in the future: it loads as it is.
+    const { avatarMade: _seededMade, ...old } = seeded;
+    await store.mergeProfiles([{ ...old, updatedAt: store.now() + 60_000 }], {
       source: 'server',
     });
+    const before = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    if (!before) throw new Error('no child');
+    expect(before.avatarMade).toBeUndefined();
     const look = { ...before.avatar, hairStyle: 'braids', buddy: before.avatar.buddy };
     const saved = await store.setAvatar(CHILD_K, look);
     expect(saved.avatar.hairStyle).toBe('braids');

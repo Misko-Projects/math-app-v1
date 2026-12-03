@@ -873,8 +873,9 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     file: 'apps/web/src/island/IslandHub.tsx',
     where: 'IslandHub',
     category: 'state-ring',
-    hits: 1,
-    reason: 'keyboard focus: the app focus ring (4 px ink, clear of the control)',
+    hits: 2,
+    reason:
+      "keyboard focus: the app focus ring (4 px ink, clear of the control) on the guide and on the child's own avatar (the way into the creator)",
   },
   {
     file: 'packages/ui/src/patterns/RequestColumn.tsx',

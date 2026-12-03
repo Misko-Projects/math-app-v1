@@ -84,13 +84,13 @@ test('a first-run child makes a character from scratch, by taps only', async ({ 
   await pick(page, 'You', 'Skin', 'Skin 11');
   await pick(page, 'You', 'Face', 'Heart face');
   await pick(page, 'Hair', 'Hair style', 'Braids', 'Hair style');
-  await pick(page, 'Hair', 'Hair colour', 'Dark brown', 'Hair colour');
-  await pick(page, 'Eyes', 'Eye colour', 'Hazel');
+  await pick(page, 'Hair', 'Hair color', 'Dark brown', 'Hair color');
+  await pick(page, 'Eyes', 'Eye color', 'Hazel');
   await pick(page, 'Glasses and freckles', 'Glasses', 'Round glasses');
   await pick(page, 'Clothes', 'Tops', 'Hoodie', 'Tops');
-  await pick(page, 'Clothes', 'Top colour', 'Leaf green', 'Tops');
+  await pick(page, 'Clothes', 'Top color', 'Leaf green', 'Tops');
   await pick(page, 'Clothes', 'Bottoms', 'Skirt', 'Bottoms');
-  await pick(page, 'Clothes', 'Shoe colour', 'Navy', 'Shoes');
+  await pick(page, 'Clothes', 'Shoe color', 'Navy', 'Shoes');
   await pick(page, 'Hats and more', 'Hats', 'Beanie');
   await tab(page, 'Your buddy').click();
   await creator(page)
@@ -274,7 +274,7 @@ test('a tap answers at once: the doll shows a top colour within one frame', asyn
   await page.getByTestId('island-change-look').click();
   await tab(page, 'Clothes').click();
   // The worst case (look check): a top colour redraws all twelve style tiles.
-  const coral: Locator = option(page, 'Coral', 'Top colour');
+  const coral: Locator = option(page, 'Coral', 'Top color');
   const frames = await coral.evaluate(
     (el) =>
       new Promise<number>((resolve) => {

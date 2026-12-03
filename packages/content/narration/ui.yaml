@@ -2316,7 +2316,7 @@ ui.avatar.page.hairStyle:
   text: "Hair style"
   level: K
 ui.avatar.page.hairColor:
-  text: "Hair colour"
+  text: "Hair color"
   level: K
 ui.avatar.page.top:
   text: "Tops"
@@ -2337,13 +2337,13 @@ ui.avatar.section.hairStyle:
   text: "Hair style"
   level: K
 ui.avatar.section.hairColor:
-  text: "Hair colour"
+  text: "Hair color"
   level: K
 ui.avatar.section.eyeShape:
   text: "Eyes"
   level: K
 ui.avatar.section.eyeColor:
-  text: "Eye colour"
+  text: "Eye color"
   level: K
 ui.avatar.section.eyebrows:
   text: "Eyebrows"
@@ -2358,19 +2358,19 @@ ui.avatar.section.top:
   text: "Tops"
   level: K
 ui.avatar.section.topColor:
-  text: "Top colour"
+  text: "Top color"
   level: K
 ui.avatar.section.bottom:
   text: "Bottoms"
   level: K
 ui.avatar.section.bottomColor:
-  text: "Bottoms colour"
+  text: "Bottoms color"
   level: K
 ui.avatar.section.shoes:
   text: "Shoes"
   level: K
 ui.avatar.section.shoesColor:
-  text: "Shoe colour"
+  text: "Shoe color"
   level: K
 ui.avatar.section.hat:
   text: "Hats"
