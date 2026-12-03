@@ -58,6 +58,25 @@ export function probeItem(templateId: string, seed: number): GeneratedItem {
   return engine.generateItem(tpl, seed, { difficulty: 0 });
 }
 
+/**
+ * The item an attempt was made on, from what its event records (template, seed, params): a
+ * workshop spec answers it right on its second try, knowing the answer from the log, never the page.
+ */
+export function attemptItem(
+  templateId: string,
+  seed: number,
+  params: Record<string, number | string | boolean>,
+): GeneratedItem {
+  const tpl = content().templates[templateId];
+  if (!tpl) throw new Error(`no template ${templateId}`);
+  return engine.generateItemFromParams(tpl, params, { seed });
+}
+
+/** Every skill id in the built content. */
+export function skillIds(): string[] {
+  return Object.keys(content().skills);
+}
+
 /** The skill's grade label. */
 export function gradeOf(skillId: string): string | undefined {
   return content().skills[skillId]?.grade;
