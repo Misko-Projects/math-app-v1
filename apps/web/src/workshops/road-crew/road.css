@@ -98,20 +98,21 @@
     transform: translateY(-9px);
   }
 }
-[data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot {
+/* On the stone inside its place, so the hop never replaces (and on Next replays) the place's own set animation. */
+[data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot > svg {
   animation: ni-road-hop 450ms ease-out 1 backwards;
   animation-delay: calc(var(--i) * 60ms);
 }
 @media (prefers-reduced-motion: reduce) {
   .ni-road-slot[data-set="true"][data-newest="true"],
   .ni-road-slot[data-wobble="true"],
-  [data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot {
+  [data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot > svg {
     animation: none;
   }
 }
 [data-reduced-motion="true"] .ni-road-slot[data-set="true"][data-newest="true"],
 [data-reduced-motion="true"] .ni-road-slot[data-wobble="true"],
-[data-reduced-motion="true"] [data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot {
+[data-reduced-motion="true"] [data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot > svg {
   animation: none;
 }
 
@@ -138,21 +139,26 @@
   background-blend-mode: soft-light;
   border-top: 3px solid #8fa782;
 }
-/* First the one stone hops from the row onto the road (0.9 s), then the rest go to the Storehouse. */
+/*
+ * First the one stone is set onto the road (0.9 s), then the rest go to the Storehouse. The stone
+ * grows into its place from its foot and never past it: in a 96 px picture its ring is near the
+ * edge, so no frame of the motion may move or scale it beyond where it rests (the fit check
+ * samples the timeline).
+ */
 @keyframes ni-road-onto {
   0% {
-    transform: translate(-40px, 90px) scale(0.8);
+    transform: scale(0.55);
     opacity: 0;
   }
-  30% {
+  35% {
     opacity: 1;
-  }
-  65% {
-    transform: translate(-20px, -24px) scale(1.08);
   }
   100% {
     transform: none;
   }
+}
+.ni-road-onto {
+  transform-origin: 50% 100%;
 }
 @keyframes ni-road-store {
   0% {

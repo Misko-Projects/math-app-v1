@@ -1833,71 +1833,101 @@ describe.each(FIT_VIEWPORTS)('Road Crew fits its formats at %s (#27)', (viewport
       { made: 10, laid: 100 },
       { made: 2, laid: 1 },
     ];
-    for (const ageMode of ['k', 'g1-up'] as const) {
-      for (const { made, laid } of cases) {
-        root.render(
-          <UiProvider
-            ageMode={ageMode}
-            reducedMotion
-            narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
-          >
-            <PlayFrame
-              top={<HomeButton onPress={() => {}} />}
-              testId="pier-summary"
-              shore="full"
-              workshop={roadCrew.id}
-              ground={roadGround}
+    for (const motion of [false, true])
+      for (const ageMode of ['k', 'g1-up'] as const) {
+        for (const { made, laid } of cases) {
+          const what = `summary ${ageMode}${motion ? ' in motion' : ''}, ${made} made, stone ${laid}`;
+          root.render(
+            <UiProvider
+              ageMode={ageMode}
+              reducedMotion={!motion}
+              narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
             >
-              <div className="flex h-full flex-col items-center justify-center gap-8">
-                <div className="flex items-center gap-5">
-                  <SpeechBubble say="ui.roadcrew.done" tail="none" tone="sun" showText />
-                  <ReplayButton onPress={() => {}} />
+              <PlayFrame
+                top={<HomeButton onPress={() => {}} />}
+                testId="pier-summary"
+                shore="full"
+                workshop={roadCrew.id}
+                ground={roadGround}
+              >
+                <div className="flex h-full flex-col items-center justify-center gap-8">
+                  <div className="flex items-center gap-5">
+                    <SpeechBubble say="ui.roadcrew.done" tail="none" tone="sun" showText />
+                    <ReplayButton onPress={() => {}} />
+                  </div>
+                  <RoadParade key={what} made={made} laid={laid} />
+                  <BigButton
+                    label="ui.btn.okay"
+                    icon={<icons.CheckIcon tone="light" />}
+                    tone="leaf"
+                    showLabel
+                    onPress={() => {}}
+                  />
                 </div>
-                <RoadParade made={made} laid={laid} />
-                <BigButton
-                  label="ui.btn.okay"
-                  icon={<icons.CheckIcon tone="light" />}
-                  tone="leaf"
-                  showLabel
-                  onPress={() => {}}
-                />
-              </div>
-            </PlayFrame>
-          </UiProvider>,
-        );
-        for (let i = 0; i < 10; i += 1) await frame();
-        const what = `summary ${ageMode}, ${made} made, stone ${laid}`;
-        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-        expect(stage && misfits(stage), what).toEqual([]);
-        const parade = document.querySelector<HTMLElement>('[data-testid="road-crew-parade"]');
-        const p = parade?.getBoundingClientRect();
-        const border = 3;
-        const inside = (el: Element) => {
-          const r = el.getBoundingClientRect();
-          return (
-            !!p &&
-            r.left >= p.left + border - SLACK_PX &&
-            r.right <= p.right - border + SLACK_PX &&
-            r.top >= p.top + border - SLACK_PX &&
-            r.bottom <= p.bottom - border + SLACK_PX
+              </PlayFrame>
+            </UiProvider>,
           );
-        };
-        const laidStone = parade?.querySelector('[data-testid="road-crew-laid"] svg');
-        // Everything the new stone draws: its ring, its sparkle, its flag, the stone and its number.
-        const marks = [...(laidStone?.querySelectorAll('ellipse, path, text') ?? [])];
-        expect(marks.length, what).toBeGreaterThan(2);
-        for (const m of marks) expect(inside(m), `${what}: ${m.tagName} clipped`).toBe(true);
-        const stored = [
-          ...(parade?.querySelectorAll('[data-testid="road-crew-stored"] svg') ?? []),
-        ];
-        expect(stored.length, what).toBe(made - 1);
-        for (const s of stored) {
-          // A child can count them: 48 px wide or more, inside the picture.
-          expect(s.getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
-          expect(inside(s), `${what}: a stored stone is clipped`).toBe(true);
+          for (let i = 0; i < 10; i += 1) await frame();
+          const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+          expect(stage && misfits(stage), what).toEqual([]);
+          const parade = document.querySelector<HTMLElement>('[data-testid="road-crew-parade"]');
+          const p = parade?.getBoundingClientRect();
+          const border = 3;
+          const laidStone = parade?.querySelector<SVGSVGElement>(
+            '[data-testid="road-crew-laid"] svg',
+          );
+          // Painted bounds: the geometry plus half its stroke (the ring's 4-unit stroke included).
+          const inside = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            const vb = laidStone?.viewBox.baseVal;
+            const scale =
+              el.closest('svg') === laidStone && vb?.height
+                ? (laidStone?.getBoundingClientRect().height ?? 0) / vb.height
+                : 0;
+            const half = (Number(el.getAttribute('stroke-width') ?? 0) / 2) * scale;
+            return (
+              !!p &&
+              r.left - half >= p.left + border - SLACK_PX &&
+              r.right + half <= p.right - border + SLACK_PX &&
+              r.top - half >= p.top + border - SLACK_PX &&
+              r.bottom + half <= p.bottom - border + SLACK_PX
+            );
+          };
+          // Everything the new stone draws: its ring, its sparkle, its flag, the stone and its number.
+          const marks = [...(laidStone?.querySelectorAll('ellipse, path, text') ?? [])];
+          expect(marks.length, what).toBeGreaterThan(2);
+          const motions =
+            parade?.querySelector('[data-testid="road-crew-laid"]')?.getAnimations() ?? [];
+          if (motion)
+            expect(motions.length, `${what}: the stone is set with motion`).toBeGreaterThan(0);
+          // In motion, every frame of the stone's arrival, not only where it rests.
+          for (const t of motion ? [0, 150, 300, 450, 585, 700, 800, 899] : [null]) {
+            for (const a of motions) {
+              a.pause();
+              if (t !== null) a.currentTime = t;
+            }
+            for (const m of marks) {
+              expect(
+                inside(m),
+                `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} clipped`,
+              ).toBe(true);
+            }
+          }
+          // The stones settle (the ring's and the sparkle's endless pulses aside).
+          for (const a of parade?.getAnimations({ subtree: true }) ?? []) {
+            if (a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY) a.finish();
+          }
+          const stored = [
+            ...(parade?.querySelectorAll('[data-testid="road-crew-stored"] svg') ?? []),
+          ];
+          expect(stored.length, what).toBe(made - 1);
+          for (const s of stored) {
+            // A child can count them: 48 px wide or more, inside the picture.
+            expect(s.getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
+            expect(inside(s), `${what}: a stored stone is clipped`).toBe(true);
+          }
         }
       }
-    }
   });
 });
 

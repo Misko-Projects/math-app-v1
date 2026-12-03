@@ -1,7 +1,7 @@
 // The request-complete parade (05 §4 rule 3) and the fuller picture of the road site: on the
 // summary, a felt day panel (sky over grass, grain and an even stitch like every felt surface)
 // across which the island's cream road runs to the felt Storehouse. It shows the two places the
-// stones go, in order: first one stone hops from the request's stones onto the end of the road and
+// stones go, in order: first one stone is set onto the end of the road (it grows into its place) and
 // shows the road's next number (the child's counting made the road longer), after the road's last
 // laid stones; then the other stones travel along the road to the Storehouse (about 2 s in all).
 // The stones are drawn 48 px wide or more, so a child can count them. Decorative: the summary's
@@ -24,6 +24,7 @@ export function RoadParade({
 }) {
   const narrationText = useNarrationText();
   const reduced = useReducedMotion();
+  const pending = laid === undefined;
   const stored = laid == null ? made : made - 1;
   const behind =
     laid == null
@@ -65,13 +66,21 @@ export function RoadParade({
           </span>
         ) : null}
         <div className="min-w-2 flex-1" />
-        {/* The other stones, on their way along the road to the Storehouse. */}
+        {/* The other stones, on their way along the road to the Storehouse. While the road stone is
+            being written they wait, still (nothing is told about the Storehouse yet); the row is
+            drawn anew when the write is in, so their journey starts with the new stone's. */}
         <div
+          key={pending ? 'pending' : 'settled'}
           role="img"
-          aria-label={narrationText('ui.roadcrew.stored', { n: stored })}
-          className={`flex flex-none items-center gap-1 ${reduced ? '' : 'ni-road-store'}`}
+          aria-label={
+            pending
+              ? narrationText('ui.roadcrew.tray', { n: made })
+              : narrationText('ui.roadcrew.stored', { n: stored })
+          }
+          className={`flex flex-none items-center gap-1 ${reduced || pending ? '' : 'ni-road-store'}`}
           data-testid="road-crew-stored"
           data-stones={stored}
+          data-pending={pending ? 'true' : undefined}
         >
           {Array.from({ length: stored }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: stones have no identity beyond their place
