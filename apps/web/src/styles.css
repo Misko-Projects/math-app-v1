@@ -70,27 +70,6 @@
   }
 }
 
-/* Road Crew (05 §4 rule 3): a stone a right answer made drops into the row of stones, and at
-   the end of the request the stones pass by in a line (reduced motion: no movement). */
-@keyframes ni-stone-in {
-  from {
-    transform: translateY(-72px) scale(1.8);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
-}
-@keyframes ni-parade {
-  from {
-    transform: translateX(-40vw);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
 /* The placement adventure (05 §10 step 4): the beat between two boxes. The guide cheers and the
    box gets its bow; then the next box opens into the next question. Reduced motion: a still. */
 @keyframes ni-beat-rise {

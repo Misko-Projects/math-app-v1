@@ -2157,6 +2157,9 @@ ui.roadcrew.tray:
 ui.roadcrew.laid:
   text: "Stone {n} is on the road"
   level: K
+ui.roadcrew.stored:
+  text: "{n} stones go to the storehouse"
+  level: K
 # Lantern Grove (#27, apps/web/src/workshops/lantern-grove): the end of a request, the string of
 # lanterns its right answers have lit, and the lanterns carried to the Storehouse.
 ui.grove.done:

@@ -10,46 +10,23 @@
 // lanterns still unlit at the end are lights not made. The 44 px lanterns hang over the footer
 // into the 12 px gap above and the frame's foot below.
 
-import { useNarrationText, useReducedMotion } from '@number-island/ui';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useNarrationText } from '@number-island/ui';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
+import {
+  createTrayTally,
+  TrayFlight,
+  type TrayTally,
+  trayCheers,
+  useTrayTally,
+} from '../play/tray';
 import './grove.css';
 
 // ---------------------------------------------------------------- the lights shown
 
-/**
- * The lanterns lit, and the task whose right answer made the full string glow. It outlives a
- * screen (the break offer), not the request.
- */
-export interface GroveTally {
-  lit(): number;
-  glow(): string | number | null;
-  set(next: { lit?: number; glow?: string | number | null }): void;
-  subscribe(listener: () => void): () => void;
-}
-
-export function createGroveTally(): GroveTally {
-  let lit = 0;
-  let glow: string | number | null = null;
-  const listeners = new Set<() => void>();
-  return {
-    lit: () => lit,
-    glow: () => glow,
-    set(next) {
-      const l = next.lit ?? lit;
-      const g = next.glow === undefined ? glow : next.glow;
-      if (l === lit && g === glow) return;
-      lit = l;
-      glow = g;
-      for (const f of listeners) f();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
+/** The lanterns lit, and the task whose right answer made the full string glow (`../play/tray`). */
+export type GroveTally = TrayTally;
+export const createGroveTally = createTrayTally;
 
 // ---------------------------------------------------------------- the ground
 
@@ -235,11 +212,6 @@ export function LanternString({
   );
 }
 
-const useTally = (tally: GroveTally) => ({
-  lit: useSyncExternalStore(tally.subscribe, tally.lit),
-  glow: useSyncExternalStore(tally.subscribe, tally.glow),
-});
-
 /** The footer of a grove task: the request's beads, small, on the left; its lanterns on the right,
  * both clear of the ferns in the corners. */
 export function GroveBottom({
@@ -256,7 +228,7 @@ export function GroveBottom({
   tally: GroveTally;
   moment: Pick<SceneMoment, 'key' | 'cue'>;
 }) {
-  const { lit, glow } = useTally(tally);
+  const { lit, glow } = useTrayTally(tally);
   return (
     <div className="flex w-full items-center justify-between gap-4 px-12">
       <div className="ni-grove-beads flex min-w-0">
@@ -267,7 +239,7 @@ export function GroveBottom({
         lit={lit}
         flicker={moment.cue?.kind === 'again'}
         flickerKey={moment.key}
-        glowing={glow !== null && glow === moment.key && moment.cue?.kind === 'right'}
+        glowing={trayCheers(glow, moment)}
       />
     </div>
   );
@@ -287,24 +259,14 @@ function Light() {
   );
 }
 
-const FLIGHT_MS = 700;
-
 /**
- * Over the workshop area: keeps the tally with the runner's count. When `materialEarned` rises
- * (a right answer), the next lantern lights at once and the light rises from the middle of the
- * widget and flies into it (700 ms; the widget takes no input then: the answer is being shown);
- * the lantern swells as it arrives. A right answer with every lantern lit makes the string glow
- * while that answer's feedback shows.
- * A new task stops the flight. Reduced motion: the lantern simply lights.
+ * Over the workshop area (`../play/tray`): when `materialEarned` rises (a right answer), the next
+ * lantern lights at once and the light flies into it from the middle of the widget (700 ms); the
+ * lantern swells as it arrives. A right answer with every lantern lit makes the string glow while
+ * that answer's feedback shows. A new task stops the flight. Reduced motion: the lantern simply
+ * lights.
  */
-export function LightFlight({
-  earned,
-  reward,
-  phase,
-  cue,
-  tally,
-  momentKey,
-}: {
+export function LightFlight(props: {
   earned: number;
   reward: number;
   phase: SceneMoment['phase'];
@@ -312,74 +274,9 @@ export function LightFlight({
   tally: GroveTally;
   momentKey: string | number;
 }) {
-  const reduced = useReducedMotion();
-  const box = useRef<HTMLDivElement>(null);
-  const orb = useRef<HTMLDivElement>(null);
-
-  // A right answer when the string is already full: the whole string glows, for the task that
-  // earned it and only while its feedback shows. A world cue belongs to its task and its feedback
-  // phase, never to the latest render: when Next shows the next task, the previous right cue is
-  // still there for one render (the play screen clears it after), in another phase.
-  useEffect(() => {
-    const full = reward > 0 && earned >= reward && tally.lit() >= reward;
-    if (phase === 'feedback' && cue?.kind === 'right' && full) tally.set({ glow: momentKey });
-    else if (cue?.kind !== 'right' || phase !== 'feedback') tally.set({ glow: null });
-  }, [phase, cue, earned, reward, tally, momentKey]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new task stops the flight
-  useEffect(() => {
-    const from = tally.lit();
-    if (earned <= from) return;
-    // The lantern is lit at once: whatever the child taps next (Next on the last question opens
-    // the summary), the light made is on the string. The flight into it is the flourish.
-    tally.set({ lit: earned });
-    const el = orb.current;
-    const area = box.current?.parentElement;
-    const target = area
-      ?.closest('[data-testid="pier"]')
-      ?.querySelector(`[data-grove-lantern="${earned - 1}"]`);
-    if (reduced || !el || !area || !target || !el.animate) return;
-    const a = area.getBoundingClientRect();
-    const t = target.getBoundingClientRect();
-    const x0 = a.width / 2 - 28;
-    const y0 = a.height * 0.45 - 28;
-    const x1 = t.left + t.width / 2 - a.left - 28;
-    const y1 = t.top + t.height * 0.55 - a.top - 28;
-    const mid = { x: (x0 + x1) / 2, y: Math.min(y0, y1) - 40 };
-    el.style.visibility = 'visible';
-    const run = el.animate(
-      [
-        { transform: `translate(${x0}px, ${y0}px) scale(0.7)`, opacity: 0.5 },
-        { transform: `translate(${mid.x}px, ${mid.y}px) scale(1.25)`, opacity: 1, offset: 0.4 },
-        { transform: `translate(${x1}px, ${y1}px) scale(0.45)`, opacity: 1 },
-      ],
-      { duration: FLIGHT_MS, easing: 'ease-in-out', fill: 'forwards' },
-    );
-    run.onfinish = () => {
-      el.style.visibility = 'hidden';
-    };
-    // A new task or leaving: the flourish stops; the lantern is already lit.
-    return () => {
-      run.onfinish = null;
-      run.cancel();
-      el.style.visibility = 'hidden';
-    };
-  }, [earned, reduced, momentKey, tally]);
-
   return (
-    <div
-      ref={box}
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-30 overflow-visible"
-    >
-      <div
-        ref={orb}
-        className="absolute top-0 left-0"
-        style={{ visibility: 'hidden' }}
-        data-testid="grove-light"
-      >
-        <Light />
-      </div>
-    </div>
+    <TrayFlight {...props} target={(i) => `[data-grove-lantern="${i}"]`} testId="grove-light">
+      <Light />
+    </TrayFlight>
   );
 }

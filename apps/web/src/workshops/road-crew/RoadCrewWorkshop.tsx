@@ -1,7 +1,8 @@
 // Road Crew as a workshop module (02 §5.6; 05 §4 W1). The request is played on the shared
 // workshop screen (`../play/RequestPlay`: the runner, the feedback flow and the lessons, in-world),
-// with the crew's scene: every right answer makes a stone (the runner's count), which drops into
-// the row at the bottom, and at the end the stones parade.
+// with the crew's scene: a stretch of the island's road by day, one place on it for each stone the
+// request promises; every right answer sets the next stone (the runner's count, `../play/tray`),
+// and at the end one stone goes onto the road and the others to the Storehouse.
 //
 // The road physically extends: the parade of a request that made at least one stone lays the
 // road's next stone with one of them (`paradeStone.ts`), and the island counts on to it when the
@@ -13,11 +14,14 @@ import { useAppServices } from '@/app/AppServices';
 import type { RequestSummary } from '@/runner/TaskRunner';
 import { useRaise } from '@/runner/useRequestRunner';
 import { type PlayScene, RequestPlay } from '../play/RequestPlay';
+import { createTrayTally, rewardUnits } from '../play/tray';
 import type { AppWorkshopProps } from '../types';
 import { layParadeStone, stonesMade } from './paradeStone';
-import { RoadCrewBottom, StoneParade } from './RoadCrewScene';
+import { RoadCrewBottom, roadGround, StoneFlight } from './RoadCrewScene';
+import { RoadParade } from './RoadParade';
 
 export default function RoadCrewWorkshop({
+  request,
   runner,
   childId,
   onExit,
@@ -40,14 +44,36 @@ export default function RoadCrewWorkshop({
     [store, childId, gameData, raise, onRoadStone],
   );
 
+  const reward = rewardUnits(request.reward.materials);
+  const tally = useMemo(() => createTrayTally(), []);
+
   const scene = useMemo<PlayScene>(
     () => ({
       workshop: 'road-crew',
       done: 'ui.roadcrew.done',
-      bottom: (p) => <RoadCrewBottom done={p.done} total={p.total} made={p.materialEarned} />,
+      ground: roadGround,
+      bottom: (p, moment) => (
+        <RoadCrewBottom
+          done={p.done}
+          total={p.total}
+          reward={reward}
+          tally={tally}
+          moment={moment}
+        />
+      ),
+      over: (p, moment) => (
+        <StoneFlight
+          earned={p.materialEarned}
+          reward={reward}
+          phase={moment.phase}
+          cue={moment.cue}
+          tally={tally}
+          momentKey={moment.key}
+        />
+      ),
       parade: (summary) => <Parade summary={summary} laid={laid} onShown={lay} />,
     }),
-    [laid, lay],
+    [laid, lay, reward, tally],
   );
 
   return (
@@ -78,5 +104,5 @@ function Parade({
   onShown: (summary: RequestSummary) => void;
 }) {
   useEffect(() => onShown(summary), [onShown, summary]);
-  return <StoneParade made={stonesMade(summary.materials)} laid={laid} />;
+  return <RoadParade made={stonesMade(summary.materials)} laid={laid} />;
 }

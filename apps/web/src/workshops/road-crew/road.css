@@ -1,0 +1,184 @@
+/*
+ * Road Crew's ground (05 §4 W1; felt & stitch, 05 §11): a stretch of the island's road being laid,
+ * by day, in the margins only. The island's felt day sky behind the header and down the 24 px
+ * sides (the shore's own sky, FELT_SCENE.day.sky), the island's grass felt from the mat's foot,
+ * and across the footer the island's cream felt road, edge to edge. The mat stays the shared
+ * linen, so every counted and read mark in the widget keeps its lesson contrast. Literal colours:
+ * the screen is not inside a felt scene root.
+ *
+ * On the road a child counts the stones set: their stone edge (#62574a) is 6.1:1 on the road
+ * (#f6eedb); the empty places are the same edge, dashed. The beads sit on the road too, with an
+ * stone edge (the sand-deep edge of the shore's beads is only 2.1:1 on the road).
+ */
+.ni-road {
+  --road-sky: #c3d3df;
+  --road-grass: #9fb391;
+  --road-grass-edge: #8fa782;
+  --road-felt: #f6eedb;
+  --road-stone-edge: #62574a;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--road-sky);
+  background-blend-mode: soft-light;
+}
+.ni-road__grass {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--road-grass-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--road-grass);
+  background-blend-mode: soft-light;
+}
+/* The road: one plain cream felt strip under the footer, the width of the screen, like the island's. */
+.ni-road__way {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--road-felt);
+  background-blend-mode: soft-light;
+}
+
+/* The progress beads, small beside the stones (the stones are the product), edged to read on the road. */
+.ni-road-beads .ni-bead {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+  border-color: var(--road-stone-edge);
+}
+.ni-road-beads .ni-bead[data-done="true"] {
+  width: 16px;
+  height: 16px;
+}
+.ni-road-beads [role="progressbar"] {
+  gap: 0.375rem;
+}
+
+/* A stone is set: it settles into its place as the flying stone lands (the stone is there at once). */
+@keyframes ni-road-set {
+  0% {
+    transform: translateY(-6px) scale(1.1);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-road-slot[data-set="true"][data-newest="true"] {
+  animation: ni-road-set 300ms ease-out 600ms 1 backwards;
+}
+/* A wrong first try: the next empty place wobbles (two small swings) and stays empty (rule 2). */
+@keyframes ni-road-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-3px) rotate(-14deg);
+  }
+  40%,
+  80% {
+    transform: translateX(3px) rotate(12deg);
+  }
+}
+.ni-road-slot[data-wobble="true"] {
+  animation: ni-road-wobble 900ms ease-in-out 1;
+}
+/* A right answer with every stone set: the row hops once, one stone after another. */
+@keyframes ni-road-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-9px);
+  }
+}
+/* On the stone inside its place, so the hop never replaces (and on Next replays) the place's own set animation. */
+[data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot > svg {
+  animation: ni-road-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-road-slot[data-set="true"][data-newest="true"],
+  .ni-road-slot[data-wobble="true"],
+  [data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot > svg {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-road-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-road-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="road-crew-tray"][data-hop="true"] .ni-road-slot > svg {
+  animation: none;
+}
+
+/* The summary's picture: the road site by day in felt, with an even stitch inside its edge. */
+.ni-road-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d3df;
+  background-blend-mode: soft-light;
+}
+.ni-road-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-road-panel__grass {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #9fb391;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #8fa782;
+}
+/*
+ * First the one stone is set onto the road (0.9 s), then the rest go to the Storehouse. The stone
+ * grows into its place from its foot and never past it: in a 96 px picture its ring is near the
+ * edge, so no frame of the motion may move or scale it beyond where it rests (the fit check
+ * samples the timeline).
+ */
+@keyframes ni-road-onto {
+  0% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-road-onto {
+  transform-origin: 50% 100%;
+}
+@keyframes ni-road-store {
+  0% {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-road-onto {
+  animation: ni-road-onto 900ms ease-out 1 backwards;
+}
+.ni-road-store {
+  animation: ni-road-store 1100ms ease-out 900ms 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-road-onto,
+  .ni-road-store {
+    animation: none;
+  }
+}
