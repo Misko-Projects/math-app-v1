@@ -1,9 +1,8 @@
 import type { AvatarSpec } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { ReactNode } from 'react';
 import { BuildingArtView } from '../../art/buildings/BuildingArt';
-import { pebblingFromResident } from '../../art/characters/pebbling';import { StarIcon } from '../../primitives/icons';
-import { type BuddyChoice, CharacterCreator, type EarnInfo } from './CharacterCreator';
+import { pebblingFromResident } from '../../art/characters/pebbling';
+import { type BuddyChoice, CharacterCreator, EarnStars, type EarnInfo } from './CharacterCreator';
 
 /*
  * The Character Creator (05 §9, 06 §2; issue #19). The fixtures mirror the shipped game data's
@@ -29,45 +28,32 @@ function Building({ id }: { id: 'lighthouse' | 'east-bridge' | 'festival-stage' 
   return <BuildingArtView id={id} stage={1} />;
 }
 
-function Stars({ count }: { count: number }): ReactNode {
-  return (
-    <span className="ni-creator__stars">
-      <StarIcon />
-      <span>{count}</span>
-    </span>
-  );
-}
-
 export const STORY_EARN: Record<string, EarnInfo> = {
   'hat-captain': {
-    picture: <Stars count={5} />,
+    picture: <EarnStars count={5} />,
     line: 'ui.avatar.locked.learn',
     vars: { count: 5 },
   },
   'hat-flower-crown': {
     picture: <Building id="east-bridge" />,
     line: 'ui.avatar.locked.build',
-    vars: { building: 'the Bridge to East Beach' },
   },
   'hat-festival': {
     picture: <Building id="festival-stage" />,
     line: 'ui.avatar.locked.build',
-    vars: { building: 'the Festival Stage' },
   },
   'accessory-shell-necklace': {
     picture: <Building id="lighthouse" />,
     line: 'ui.avatar.locked.build',
-    vars: { building: 'the Lighthouse' },
   },
   'accessory-star-cape': {
-    picture: <Stars count={15} />,
+    picture: <EarnStars count={15} />,
     line: 'ui.avatar.locked.learn',
     vars: { count: 15 },
   },
   'top-festival': {
     picture: <Building id="festival-stage" />,
     line: 'ui.avatar.locked.build',
-    vars: { building: 'the Festival Stage' },
   },
 };
 const LOCKED = new Set(Object.keys(STORY_EARN));

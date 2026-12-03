@@ -2397,10 +2397,13 @@ ui.avatar.mark.beautyMark:
   text: "Beauty mark"
   level: K
 ui.avatar.locked.build:
-  text: "Not yet! Build {building} to get this."
+  text: "Not yet! Build this on your island to get it."
+  level: K
+ui.avatar.locked.later:
+  text: "Not yet! Keep playing to get it."
   level: K
 ui.avatar.locked.learn:
-  text: "Not yet! Learn {count} things to get this."
+  text: "Not yet! Learn {count} things to get it."
   level: K
 ui.avatar.hidden.bow:
   text: "Your bow is under your hat."

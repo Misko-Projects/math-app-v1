@@ -518,6 +518,41 @@ describe('profiles and settings (LWW per document)', () => {
     await expect(store.setGuide('019c0000-0000-7000-8000-0000000000ff', '22')).rejects.toThrow();
   });
 
+  it('setAvatar records the confirmed look and avatarMade past the row stamp (05 §10 step 2)', async () => {
+    const { store } = await familyStore();
+    const before = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    if (!before) throw new Error('no child');
+    // A profile from before the creator: no avatarMade, and it still loads and saves as it is.
+    expect(before.avatarMade).toBeUndefined();
+    await store.mergeProfiles([{ ...before, updatedAt: store.now() + 60_000 }], {
+      source: 'server',
+    });
+    const look = { ...before.avatar, hairStyle: 'braids', buddy: before.avatar.buddy };
+    const saved = await store.setAvatar(CHILD_K, look);
+    expect(saved.avatar.hairStyle).toBe('braids');
+    expect(saved.avatarMade).toBe(true);
+    expect(saved.updatedAt).toBe(store.now() + 60_001);
+    // An older copy without the look does not undo it.
+    expect(
+      await store.mergeProfiles([{ ...before, updatedAt: saved.updatedAt - 1 }], {
+        source: 'server',
+      }),
+    ).toBe(0);
+    const row = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    expect(row?.avatar.hairStyle).toBe('braids');
+    expect(row?.avatarMade).toBe(true);
+    // An old device's copy (it strips avatarMade) that is newer wins whole, as LWW says.
+    const { avatarMade: _made, ...oldDevice } = saved;
+    expect(
+      await store.mergeProfiles([{ ...oldDevice, updatedAt: saved.updatedAt + 1 }], {
+        source: 'server',
+      }),
+    ).toBe(1);
+    await expect(
+      store.setAvatar('019c0000-0000-7000-8000-0000000000ff', look),
+    ).rejects.toThrow();
+  });
+
   it('a session ends once: a second session.ended for it is refused, whatever its case', async () => {
     const { store } = await familyStore();
     const end = (sessionId: string, reason: 'child-exit' | 'abandoned') =>

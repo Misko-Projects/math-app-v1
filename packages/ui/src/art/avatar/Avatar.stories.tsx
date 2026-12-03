@@ -292,3 +292,72 @@ export const ReducedMotion: StoryObj = {
     await expect(getComputedStyle(lids).opacity).toBe('0');
   },
 };
+
+const HAIR_BY_CLASS = ['short', 'long', 'afro', 'hijab'] as const;
+const HATS = ['cap', 'beanie', 'sun-hat', 'hat-captain', 'hat-flower-crown', 'hat-festival'];
+
+/**
+ * The bust makes room for a wide hat (19a follow-up): every hat on every hair class shows whole at
+ * 64 px and at 28 px, points along its outline inside the bust's ring. And a bow draws when no hat
+ * is worn (the bow is hidden only under a hat).
+ */
+export const BustHats: StoryObj = {
+  render: () => (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 12, background: '#f3e6cc' }}>
+      {HATS.flatMap((hat) =>
+        HAIR_BY_CLASS.flatMap((hairStyle) =>
+          [64, 28].map((px) => (
+            <div key={`${hat}-${hairStyle}-${px}`} style={{ width: px, height: px }} data-cell="">
+              <AvatarArt
+                avatar={{ ...ONE, hat, hairStyle, accessory: null }}
+                framing="bust"
+                tier={px >= 48 ? 'md' : 'sm'}
+                ring={RINGS[1] as string}
+                className="size-full"
+              />
+            </div>
+          )),
+        ),
+      )}
+      <div style={{ width: 64, height: 64 }} data-bow="">
+        <AvatarArt
+          avatar={{ ...ONE, hat: null, accessory: 'bow' }}
+          framing="bust"
+          tier="md"
+          ring={RINGS[2] as string}
+          className="size-full"
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const cells = canvasElement.querySelectorAll<HTMLElement>('[data-cell]');
+    await expect(cells.length).toBe(HATS.length * HAIR_BY_CLASS.length * 2);
+    for (const cell of cells) {
+      const svg = cell.querySelector('svg') as SVGSVGElement;
+      const box = svg.getBoundingClientRect();
+      const cx = box.left + box.width / 2;
+      const cy = box.top + box.height / 2;
+      // The bust's clip is r 80 of 200; the hat's edge pass may reach one stroke past its fill.
+      const limit = box.width * 0.4 + 1;
+      const fill = svg.querySelector('[data-pass="fill"]') as Element;
+      const hat = fill.querySelector('[data-layer="hat"]');
+      await expect(hat, 'a hat is drawn').not.toBeNull();
+      for (const path of hat?.querySelectorAll<SVGPathElement>('path') ?? []) {
+        const ctm = path.getScreenCTM();
+        const len = path.getTotalLength();
+        if (!ctm || !(len > 0)) continue;
+        for (let k = 0; k < 24; k += 1) {
+          const p = path.getPointAtLength((len * k) / 24).matrixTransform(ctm);
+          const d = Math.hypot(p.x - cx, p.y - cy);
+          await expect(
+            d <= limit,
+            `${hat?.getAttribute('data-option')} at ${box.width}px: ${d.toFixed(1)} of ${limit.toFixed(1)}`,
+          ).toBe(true);
+        }
+      }
+    }
+    const bow = canvasElement.querySelector('[data-bow] [data-pass="fill"]');
+    await expect(bow?.querySelector('[data-layer="accessory-head"] path')).not.toBeNull();
+  },
+};

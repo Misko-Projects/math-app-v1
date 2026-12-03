@@ -5,6 +5,7 @@
 // plain lettered disc under 16 px or until the art chunk has loaded (avatarArt.ts).
 
 import type { AvatarSpec } from '@number-island/shared';
+import { useState } from 'react';
 import { useAvatarArt } from './avatarArt';
 
 /**
@@ -72,7 +73,11 @@ export function ChildAvatar({
    */
   plain?: boolean;
 }) {
-  const art = useAvatarArt();
+  const loaded = useAvatarArt();
+  // What a child sees never swaps: an avatar first drawn as the lettered disc (the art came after
+  // the picker's 1.5 s fallback) stays a disc while it is on screen; the doll shows next visit.
+  const [drewDisc] = useState(loaded === null);
+  const art = drewDisc ? null : loaded;
   const accent = accentFor(index);
   const initial = initialOf(name) || '?';
   if (plain || size < PLAIN_BELOW || !art) {

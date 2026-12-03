@@ -35,7 +35,7 @@ import type { PebblingSpec } from '../../art/characters/pebbling';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { BigButton } from '../../primitives/BigButton';
 import { IconButton } from '../../primitives/IconButton';
-import { CheckIcon } from '../../primitives/icons';
+import { CheckIcon, StarIcon } from '../../primitives/icons';
 import { HomeButton, ReplayButton } from '../../primitives/presets';
 import grainUrl from '../../tokens/felt-grain.webp';
 import { pictureUrl, prewarm } from './cropImage';
@@ -684,6 +684,16 @@ function SkinSwatches({ tone }: { tone: string }) {
       <circle cx="35" cy="30" r="9" fill={swatch(near(n > 9 ? -3 : 6))} />
       <circle cx="24" cy="20" r="12" fill={swatch(tone)} />
     </svg>
+  );
+}
+
+/** "Learn N things": a felt star with the count as a plain numeral (a locked item's earn picture). */
+export function EarnStars({ count }: { count: number }) {
+  return (
+    <span className="ni-creator__stars">
+      <StarIcon />
+      <span>{count}</span>
+    </span>
   );
 }
 

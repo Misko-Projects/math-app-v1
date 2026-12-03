@@ -2,7 +2,15 @@ import { type AvatarSpec, type ResolvedAvatar, resolveAvatar } from '@number-isl
 import { useId } from 'react';
 import grainUrl from '../../tokens/felt-grain.webp';
 import { Arms, Bottom, BottomOver, Legs, Neck, Shoes, Top } from './body';
-import { BackAccessory, Glasses, Hat, HeadAccessory, hatCovers, NeckAccessory } from './extras';
+import {
+  BackAccessory,
+  Glasses,
+  Hat,
+  HeadAccessory,
+  hatCovers,
+  hatOutline,
+  NeckAccessory,
+} from './extras';
 import { BRIM_Y, Ears, type Expression, Face, Head, NECK } from './face';
 import { hairPaint, hairStyle } from './hair';
 import { type AvatarTier, Doll, PuffDef } from './kit';
@@ -109,15 +117,15 @@ function DollPass({
         {on('head') ? <Head skin={skin} shape={look.faceShape} /> : null}
         {on('face') ? (
           <Face
-          skin={skin}
-          eyeShape={look.eyeShape}
-          eyeColor={look.eyeColor}
-          eyebrows={look.eyebrows}
-          hairColor={look.hairColor}
-          freckles={look.freckles}
-          beautyMark={look.beautyMark}
-          expression={expression}
-          blink={motion}
+            skin={skin}
+            eyeShape={look.eyeShape}
+            eyeColor={look.eyeColor}
+            eyebrows={look.eyebrows}
+            hairColor={look.hairColor}
+            freckles={look.freckles}
+            beautyMark={look.beautyMark}
+            expression={expression}
+            blink={motion}
           />
         ) : null}
         {on('hairFront') ? (
@@ -179,6 +187,39 @@ export function DollArt({
 }
 
 export type AvatarFraming = 'full' | 'bust';
+
+/** The bust's ring (its clip) less one margin, and the point it zooms out about (below the chin). */
+const BUST_R = 77;
+const BUST_PIVOT = { x: 100, y: 140 } as const;
+
+/**
+ * The bust's zoom for a hat: the largest scale (at most 1) about the pivot that keeps every point
+ * of the hat's outline inside the ring, so a wide hat shows whole at 64 px and at 28 px (19a
+ * follow-up). Without a hat, or with one that fits, no zoom.
+ */
+export function bustScale(look: ResolvedAvatar): number {
+  let s = 1;
+  for (const [x, y] of hatOutline(look.hat, hairStyle(look.hairStyle).cls)) {
+    const dx = NECK.x + HEAD_SCALE * (x - NECK.x) - BUST_PIVOT.x;
+    const dy = NECK.y + HEAD_SCALE * (y - NECK.y) + 18 - BUST_PIVOT.y;
+    // |pivot + s·d − centre| = R, with centre (100, 100): a quadratic in s.
+    const oy = BUST_PIVOT.y - 100;
+    const a = dx * dx + dy * dy;
+    const b = 2 * oy * dy;
+    const c = oy * oy - BUST_R * BUST_R;
+    if (a + b + c <= 0) continue;
+    const root = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+    s = Math.min(s, root);
+  }
+  return s;
+}
+
+function bustZoom(look: ResolvedAvatar): string | undefined {
+  const s = bustScale(look);
+  if (s >= 1) return undefined;
+  const { x, y } = BUST_PIVOT;
+  return `translate(${x} ${y}) scale(${s.toFixed(3)}) translate(${-x} ${-y})`;
+}
 
 export interface AvatarArtProps {
   /** A stored spec (any age: unknown ids draw as the category's fallback). */
@@ -262,15 +303,17 @@ export function AvatarArt({
         </g>
       ) : (
         <g clipPath={`url(#c${id})`}>
-          <g transform="translate(0 18)">
-            <DollArt
-              look={look}
-              expression={expression}
-              tier={tier}
-              motion={motion}
-              grain={grain}
-              puff={puff}
-            />
+          <g transform={bustZoom(look)}>
+            <g transform="translate(0 18)">
+              <DollArt
+                look={look}
+                expression={expression}
+                tier={tier}
+                motion={motion}
+                grain={grain}
+                puff={puff}
+              />
+            </g>
           </g>
         </g>
       )}
