@@ -2138,7 +2138,7 @@ describe.each(FIT_VIEWPORTS)(
             };
             const pieces = () => [
               ...(parade?.querySelectorAll(
-                '[data-testid="dock-parade-boat"] [data-seat], [data-testid="dock-parade-boat"] svg, [data-plank-piece="flat"], [data-testid="dock-parade"] img, [data-testid="dock-parade"] svg',
+                '[data-testid="dock-parade-boat"] [data-seat], [data-testid="dock-parade-boat"] svg, [data-plank-piece="flat"], [data-part="storehouse"]',
               ) ?? []),
             ];
             const motions = parade?.getAnimations({ subtree: true }) ?? [];
@@ -2151,11 +2151,14 @@ describe.each(FIT_VIEWPORTS)(
               for (const m of pieces()) {
                 expect(
                   inside(m),
-                  `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} clipped`,
+                  `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} ${m.getAttribute('data-part') ?? m.closest('[data-testid]')?.getAttribute('data-testid')} clipped: ${[m.getBoundingClientRect(), p].map((r) => (r ? [r.left, r.top, r.right, r.bottom].map(Math.round).join(',') : '')).join(' in ')}`,
                 ).toBe(true);
               }
             }
-            for (const a of motions) a.finish();
+            // The motion settles (the Pebblings' endless idle loops aside).
+            for (const a of motions) {
+              if (a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY) a.finish();
+            }
             const planks = [...(parade?.querySelectorAll('[data-plank-piece="flat"]') ?? [])];
             expect(planks.length, what).toBe(made);
             for (const s of planks) {

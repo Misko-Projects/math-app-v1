@@ -117,8 +117,8 @@ const crewAt = (i: number) => CREW[i % CREW.length] as (typeof CREW)[number];
 
 /** Where seat i is along the hull (boat units = px), and the boat's box. */
 const SEAT_X0 = 18;
-const SEAT_DX = 31;
-export const BOAT_W = 356;
+const SEAT_DX = 26;
+export const BOAT_W = 306;
 export const BOAT_H = 54;
 /** The gap between the two fives (a thwart): the seats read as a ten-frame does, five and five. */
 const FIVE_GAP = 14;
@@ -128,7 +128,7 @@ export const THWART_X = SEAT_X0 + 4 * SEAT_DX + (SEAT_DX + FIVE_GAP) / 2;
 const PEBBLING_PX = 40;
 
 /** A hull from stern (left) to bow (right), its gunwale at y 34. */
-const HULL = 'M4 32H318C330 32 344 28 352 22C350 42 336 53 314 53H24C12 53 6 44 4 32Z';
+const HULL = 'M4 32H268C280 32 294 28 302 22C300 42 286 53 264 53H24C12 53 6 44 4 32Z';
 
 export function TenBoat({
   view,
@@ -199,10 +199,10 @@ export function TenBoat({
           aria-hidden="true"
         >
           {/* The mast at the bow; its sail goes up when the boat sails. */}
-          <path d="M334 32V2" stroke="#62574a" strokeWidth="3" strokeLinecap="round" />
+          <path d="M284 32V2" stroke="#62574a" strokeWidth="3" strokeLinecap="round" />
           <path
             className="ni-dock-boat__sail"
-            d="M336 4L354 26H336Z"
+            d="M286 4L304 26H286Z"
             fill="#f0c35a"
             stroke="#8e6741"
             strokeWidth="1.6"
@@ -242,7 +242,7 @@ export function TenBoat({
             />
           )}
           <path d={HULL} fill="#3f5e8a" stroke="#2f3e5a" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d="M10 42H328" stroke="#a4bed5" strokeWidth="1.5" strokeDasharray="5 4" />
+          <path d="M10 42H278" stroke="#a4bed5" strokeWidth="1.5" strokeDasharray="5 4" />
           {seats &&
             Array.from({ length: SEATS }, (_, i) => (
               <path
@@ -296,7 +296,7 @@ export function PierCrew({ view }: { view: BoatView | null }) {
   if (!over && !wait) return null;
   const group = (n: number, kind: string, offset: number) => (
     <div
-      className="grid flex-none grid-flow-col grid-rows-2 gap-x-0.5"
+      className="grid flex-none grid-flow-col grid-rows-2 gap-x-0"
       data-testid={`dock-pier-${kind}`}
       data-n={n}
     >
@@ -304,13 +304,13 @@ export function PierCrew({ view }: { view: BoatView | null }) {
         const c = crewAt(i + offset);
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: a Pebbling here has no identity beyond its place
-          <span key={i} className="flex h-[22px] w-[22px] items-end justify-center">
+          <span key={i} className="flex h-6 w-[22px] items-end justify-center overflow-visible">
             <Pebbling
               species={c.species}
               palette={c.palette}
               number={null}
               pose={kind === 'wait' && view?.sails ? 'wave' : 'idle'}
-              size={22}
+              size={36}
             />
           </span>
         );
@@ -360,7 +360,7 @@ export function PlankTray({
     <div
       role="img"
       aria-label={label}
-      className="relative flex h-12 items-center gap-1.5"
+      className="relative flex h-12 items-center gap-[3px]"
       data-testid="dock-tray"
       data-made={made}
       data-total={count}
@@ -407,8 +407,8 @@ export function DockBottom({
   const { lit, glow } = useTrayTally(tally);
   const view = viewFor(moment);
   return (
-    <div className="flex w-full items-center gap-3">
-      <div className="ni-dock-pier ni-dock-pier--left -my-2.5 flex h-12 flex-none items-center gap-3 ps-12 pe-3">
+    <div className="flex w-full items-center gap-2">
+      <div className="ni-dock-pier ni-dock-pier--left -my-2.5 flex h-12 flex-none items-center gap-2 ps-6 pe-2">
         <div className="ni-dock-beads flex min-w-0">
           <Beads done={done} total={total} />
         </div>
@@ -417,7 +417,7 @@ export function DockBottom({
       <div className="-my-[13px] flex min-w-0 flex-1 justify-center">
         <TenBoat view={view} momentKey={moment.key} />
       </div>
-      <div className="ni-dock-pier ni-dock-pier--right -my-2.5 flex h-12 flex-none items-center ps-3 pe-12">
+      <div className="ni-dock-pier ni-dock-pier--right -my-2.5 flex h-12 flex-none items-center ps-2 pe-6">
         <PlankTray
           total={reward}
           made={lit}

@@ -26,7 +26,7 @@ export function DockParade({ made }: { made: number }) {
       data-made={made}
     >
       <div className="ni-dock-panel__water absolute inset-x-0 top-[78%] bottom-0" />
-      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end ps-5">
+      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end ps-8">
         {/* The boat home on the water, its crew aboard. */}
         <div
           aria-hidden="true"
@@ -36,7 +36,7 @@ export function DockParade({ made }: { made: number }) {
           <TenBoat view={{ seats: true, sails: false, aboard: 10, wait: 0 }} momentKey="parade" />
         </div>
         {/* The felt pier from the boat to the Storehouse; the planks lie on it. */}
-        <div className="ni-dock-pier ni-dock-pier--right relative mb-[12px] ms-3 flex h-4 min-w-0 flex-1 rounded-e-none">
+        <div className="ni-dock-pier relative mb-[12px] ms-3 flex h-4 min-w-0 flex-1 rounded-s-[14px] border-e-0">
           <div className="absolute right-3 bottom-full left-4 flex items-end justify-between gap-3">
             <div
               role="img"
@@ -55,12 +55,14 @@ export function DockParade({ made }: { made: number }) {
                 </div>
               ))}
             </div>
-            <BuildingArtView
-              id="storehouse"
-              stage={1}
-              size={200}
-              className="h-[clamp(2.75rem,calc(100dvh-36rem),7rem)] w-auto flex-none"
-            />
+            <span className="flex h-11 flex-none [@media(min-height:44rem)]:h-24" data-part="storehouse">
+              <BuildingArtView
+                id="storehouse"
+                stage={1}
+                size={200}
+                className="h-full w-auto"
+              />
+            </span>
           </div>
         </div>
       </div>
