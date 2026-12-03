@@ -81,14 +81,13 @@ import { remediationQueue } from '@/runner/remediationQueue';
 import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
 import { HammerIcon, StoneChip } from './building/BuildIcons';
-import { buildClock } from './building/clock';
 import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
-import { AT_DOOR_MS, MovedInCard, ResidentAtDoor, whenQuiet } from './firstRunMoments';
+import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -277,7 +276,16 @@ export function IslandHub({
   const target = firstRun?.kind === 'build' ? firstRun.target : null;
   // `door`: the guide says a new friend lives here, then the resident says their line from their
   // card for at least AT_DOOR_MS; `done`: the guide says the day is done, then the sunset.
-  const [moment, setMoment] = useState<'door' | 'done' | null>(null);
+  const moment = useMovedIn({
+    target,
+    construction: build.construction,
+    audio,
+    onDone: () => {
+      onWindDown('wind-down');
+      void controller.end('wind-down').catch((e) => recordDiagnostic('session.end', e));
+    },
+    onError: raise,
+  });
   const firstLine =
     moment === 'door' ? 'ui.firstrun.moved-in' : moment === 'done' ? 'ui.firstrun.day-done' : null;
   const earned = hub.result?.decor ?? [];
@@ -355,10 +363,16 @@ export function IslandHub({
   // The first run's sheets open by themselves, as the guide says what they are for: the name
   // sheet (the first child), and the build sheet on the first home.
   const firstKind = firstRun?.kind ?? null;
+  // A name synced from another tablet meanwhile ends the step as naming it here would.
+  const named = firstRun?.kind === 'name' ? firstRun.onNamed : null;
+  const namedElsewhere = firstKind === 'name' && island !== undefined && island.name !== null;
   useEffect(() => {
     if (firstKind === 'name' && island && island.name === null)
       setNaming((n) => (n === 'closed' ? 'open' : n));
   }, [firstKind, island]);
+  useEffect(() => {
+    if (namedElsewhere && naming === 'closed') named?.();
+  }, [namedElsewhere, naming, named]);
   const buildOpened = useRef(false);
   const { ready: buildReady, openSheet } = build;
   useEffect(() => {
@@ -366,47 +380,6 @@ export function IslandHub({
     buildOpened.current = true;
     openSheet();
   }, [firstKind, buildReady, openSheet]);
-  // The first home has gone up: its resident moves in.
-  const lastBuilt = useRef<string | null>(null);
-  useEffect(() => {
-    if (build.construction) {
-      lastBuilt.current = build.construction.instanceId;
-      return;
-    }
-    if (target && lastBuilt.current === target.building.id && moment === null) setMoment('door');
-    lastBuilt.current = null;
-  }, [build.construction, target, moment]);
-  // The resident stands at the door with their line for at least AT_DOOR_MS, then the guide says
-  // the day is done, then the sunset: each move waits for quiet, and Home leaves at any time.
-  useEffect(() => {
-    if (moment !== 'door' || !target) return;
-    let alive = true;
-    let cancel = () => {};
-    (async () => {
-      await whenQuiet(audio);
-      if (!alive) return;
-      await sayThrough(audio, { key: 'ui.firstrun.moved-in' });
-      await whenQuiet(audio);
-      if (!alive) return;
-      const stood = new Promise<void>((resolve) => {
-        cancel = buildClock.current.after(AT_DOOR_MS, resolve);
-      });
-      if (target.residentId) await sayThrough(audio, { key: `res.${target.residentId}.hello` });
-      await stood;
-      await whenQuiet(audio);
-      if (!alive) return;
-      setMoment('done');
-      await sayThrough(audio, { key: 'ui.firstrun.day-done' });
-      await whenQuiet(audio);
-      if (!alive) return;
-      onWindDown('wind-down');
-      void controller.end('wind-down').catch((e) => recordDiagnostic('session.end', e));
-    })().catch(raise);
-    return () => {
-      alive = false;
-      cancel();
-    };
-  }, [moment, target, audio, onWindDown, controller, raise]);
 
   // The wind-down: no item is ever in progress here, so end now and show the sunset.
   useWindDownHere(onWindDown);

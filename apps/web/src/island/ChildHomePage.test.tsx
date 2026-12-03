@@ -1509,3 +1509,34 @@ async function a11yStone(app: AppServices) {
     expect(screen.getByTestId('road-next').getAttribute('data-affordable')).toBe('true'),
   );
 }
+
+describe('the first run (05 §10; Refs #26 slice 26b)', () => {
+  it('a name synced from another tablet while the character is made: the boxes come next, no name sheet', async () => {
+    const newcomer = async (app: AppServices) => {
+      const { skipPlacement: _skip, ...rest } = profile(CHILD_K, 'K', 'Mia');
+      await app.store.putProfile({ ...rest, avatarMade: undefined } as never);
+    };
+    const { app } = await renderHome({ before: newcomer });
+    expect(await screen.findByTestId('creator')).toBeTruthy();
+    // The sibling names the island on the other tablet; it syncs in while Mia dresses up.
+    await app.store.ingest(
+      [
+        {
+          id: '019c0000-0000-7000-8000-0000000026d1',
+          familyId: (await app.store.allProfiles())[0]?.familyId,
+          childId: CHILD_G2,
+          deviceId: '019c0000-0000-7000-8000-0000000026d2',
+          ts: app.store.now() - 1000,
+          type: 'island.named',
+          v: 1,
+          payload: { name: 'Shell' },
+          contentVersion: 'sync',
+        },
+      ],
+      { source: 'backup' },
+    );
+    fireEvent.click(within(screen.getByTestId('creator')).getByRole('button', { name: 'Done!' }));
+    expect(await screen.findByTestId('placement-invite', {}, { timeout: 10_000 })).toBeTruthy();
+    expect(screen.queryByTestId('name-sheet')).toBeNull();
+  });
+});

@@ -67,7 +67,12 @@ describe('firstRunStep', () => {
   });
 
   it('the shared test profile and the e2e seed stay on the island; Home leaves for the visit', () => {
-    const child = { id: KID, guide: 'shelly', avatarMade: true as const, skipPlacement: true as const };
+    const child = {
+      id: KID,
+      guide: 'shelly',
+      avatarMade: true as const,
+      skipPlacement: true as const,
+    };
     expect(firstRunStep(base({ child }))).toBe('none');
     expect(firstRunStep(base({ left: true }))).toBe('none');
   });
@@ -139,6 +144,16 @@ describe('firstRunStep', () => {
       'build',
     );
     expect(firstBuildTarget(gameData, isl)).toMatchObject({ level: 2, residentId: 'lark' });
+  });
+
+  it('a newcomer on an island whose cottage is at level 2 gets no build step: level 3 needs planks the boxes never give', () => {
+    const events = [attempt(SIB, 'placement', 5), probe(SIB, 1, 5)];
+    const isl = island({ name: 'Shell', buildings: cottage(2) });
+    const child = { id: SIB, guide: '22', avatarMade: true as const };
+    expect(firstBuildTarget(gameData, isl)).toBeNull();
+    expect(firstRunStep(base({ child, log: { events, island: isl }, boxesDone: true }))).toBe(
+      'none',
+    );
   });
 
   it('a newcomer on an island whose cottage is at level 3 gets no build step', () => {

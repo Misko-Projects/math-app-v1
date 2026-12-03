@@ -67,7 +67,9 @@ export interface FirstBuildTarget {
 /**
  * The first home a newcomer builds: the game data's first home free from the start (Shell
  * Cottage), at its next level. The first child builds level 1 (Hobb moves in), a sibling the
- * next level (Lark). A cottage at level 3 has nothing left: no build step.
+ * next level (Lark). Only a level the boxes can pay for: the boxes give the materials of the
+ * home's level 1 (stones and lights), so a level that needs anything else (level 3's planks) is
+ * no first build, and neither is a cottage at level 3.
  */
 export function firstBuildTarget(
   gameData: Pick<GameData, 'buildings'>,
@@ -81,6 +83,8 @@ export function firstBuildTarget(
   const level = built ? built.level + 1 : 1;
   const def = building.levels.find((l) => l.level === level);
   if (!def) return null;
+  const fromBoxes = new Set(Object.keys(building.levels.find((l) => l.level === 1)?.recipe ?? {}));
+  if (Object.keys(def.recipe).some((m) => !fromBoxes.has(m))) return null;
   const resident = def.unlocks.find((u) => u.startsWith('resident:'));
   return {
     building,

@@ -131,8 +131,10 @@ export function ChildHomePage() {
   const doneDressing = useCallback(() => {
     setDressing(false);
     setMadeHere(true);
+    // The log may have moved while the character was made (a name synced from another tablet).
+    readAgain();
     if (location.state !== null) void navigate(location.pathname, { replace: true, state: null });
-  }, [location.pathname, location.state, navigate]);
+  }, [location.pathname, location.state, navigate, readAgain]);
   if (profiles === undefined) return null;
   const index = [...profiles]
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))

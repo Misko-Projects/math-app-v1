@@ -354,7 +354,7 @@ for (const [width, height] of [
     );
     const clipped = await card.evaluate((el) => {
       const box = el.getBoundingClientRect();
-      return [...el.querySelectorAll('svg, button, span')]
+      return Array.from(el.querySelectorAll('svg, button, span'))
         .map((c) => {
           const r = c.getBoundingClientRect();
           const out = Math.max(
