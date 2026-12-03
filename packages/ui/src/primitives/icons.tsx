@@ -326,23 +326,3 @@ export function SproutIcon({ tone = 'color', ...props }: IconProps) {
     </Svg>
   );
 }
-
-/** The alternative "not yet" picture: a small crate tied with a bow, set aside for later. */
-export function SetAsideIcon({ tone = 'color', ...props }: IconProps) {
-  const m = mono(tone);
-  const wood = m ? m.fg : 'var(--color-wood)';
-  const edge = m ? m.fg : 'var(--color-wood-deep)';
-  const ribbon = m ? m.cut : 'var(--color-sunshine)';
-  return (
-    <Svg {...props}>
-      <rect x="9" y="20" width="30" height="21" rx="3" fill={wood} stroke={edge} strokeWidth="3" />
-      <path d="M24 20v21M9 30.5h30" stroke={ribbon} strokeWidth="3.5" />
-      <path
-        d="M24 20c-3-6-10-7-10-2.5S20.5 21 24 20Zm0 0c3-6 10-7 10-2.5S27.5 21 24 20Z"
-        fill={ribbon}
-        stroke={m ? m.cut : 'var(--color-sunshine-deep)'}
-        strokeWidth="2.5"
-      />
-    </Svg>
-  );
-}

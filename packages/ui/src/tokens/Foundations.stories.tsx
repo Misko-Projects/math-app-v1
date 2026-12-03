@@ -12,6 +12,7 @@ import {
   HomeIcon,
   LightbulbIcon,
   SpeakerIcon,
+  SproutIcon,
   StarIcon,
 } from '../primitives/icons';
 import { NumberDisplay } from '../primitives/NumberDisplay';
@@ -311,6 +312,7 @@ const ICONS = [
   ['star', StarIcon],
   ['hand', HandPointerIcon],
   ['crate', CrateIcon],
+  ['sprout', SproutIcon],
 ] as const;
 
 /** Icons: original, chunky, outlined (05 §11). */

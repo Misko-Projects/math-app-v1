@@ -62,6 +62,7 @@ export function ChildHomePage() {
   // Fetch the creator's chunk ahead, so a tap on the avatar never opens a blank screen.
   useEffect(() => {
     void loadCreator().catch((e) => recordDiagnostic('creator.chunk', e));
+    void loadPlacement().catch((e) => recordDiagnostic('placement.chunk', e));
   }, []);
   const doneDressing = useCallback(() => {
     setDressing(false);
