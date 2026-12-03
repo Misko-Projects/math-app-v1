@@ -1,5 +1,4 @@
-import type { GeneratedItem } from '@number-island/shared';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { answerBlind, answerRight, answerTurn, lastAttempt } from '../fixtures/dockPlay';
 import {
   type LocalEvent,

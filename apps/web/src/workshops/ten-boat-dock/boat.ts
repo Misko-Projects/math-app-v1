@@ -182,7 +182,7 @@ function pad(w: NumberPadConfig, r: ResponseValue): Crossing {
   }
   // `a ± b = c`, either way round, one of the three a blank: a crew of a + b, or c split.
   const tokens = w.expression?.tokens;
-  if (!tokens || tokens.length !== 5) return OTHER;
+  if (tokens?.length !== 5) return OTHER;
   const rel = tokens.findIndex((t) => t.t === 'rel');
   const side = rel === 3 ? tokens.slice(0, 3) : rel === 1 ? tokens.slice(2) : null;
   if (!side || tokens[rel]?.t !== 'rel' || (tokens[rel] as { v: string }).v !== '=') return OTHER;
