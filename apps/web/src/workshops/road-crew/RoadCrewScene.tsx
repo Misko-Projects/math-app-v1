@@ -28,7 +28,7 @@ const STONE =
  * A felt road stone as the island draws it (a cream pebble on its darker side, the stone edge),
  * or its empty place: the same outline, dashed. 56 × 49 units.
  */
-export function FeltStone({ set = true, width = 40 }: { set?: boolean; width?: number }) {
+export function FeltStone({ set = true, width = 44 }: { set?: boolean; width?: number }) {
   return (
     <svg
       width={width}

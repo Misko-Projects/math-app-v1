@@ -70,21 +70,23 @@
 .ni-road-slot[data-set="true"][data-newest="true"] {
   animation: ni-road-set 300ms ease-out 600ms 1 backwards;
 }
-/* A wrong first try: the next empty place gives one small wobble and stays empty (rule 2). */
+/* A wrong first try: the next empty place wobbles (two small swings) and stays empty (rule 2). */
 @keyframes ni-road-wobble {
   0%,
   100% {
     transform: none;
   }
-  25% {
-    transform: rotate(-9deg);
-  }
+  20%,
   60% {
-    transform: rotate(7deg);
+    transform: translateX(-3px) rotate(-14deg);
+  }
+  40%,
+  80% {
+    transform: translateX(3px) rotate(12deg);
   }
 }
 .ni-road-slot[data-wobble="true"] {
-  animation: ni-road-wobble 500ms ease-in-out 1;
+  animation: ni-road-wobble 900ms ease-in-out 1;
 }
 /* A right answer with every stone set: the row hops once, one stone after another. */
 @keyframes ni-road-hop {
@@ -155,7 +157,7 @@
 @keyframes ni-road-store {
   0% {
     transform: translateX(-30%);
-    opacity: 0.4;
+    opacity: 0;
   }
   100% {
     transform: none;
