@@ -42,7 +42,7 @@ import { countedFamilyEvents, countedLearnerEvents } from './placementEvents';
  * Bump when any fold the cache stores changes behaviour (engine folds, the inputs passed to them,
  * or the row layout). Every cached row whose version differs is rebuilt from the full log on open.
  */
-export const PROJECTION_VERSION = 4;
+export const PROJECTION_VERSION = 5;
 
 export interface StoreContent {
   /** packages/content build hash; stamped on appended events and part of every row version. */

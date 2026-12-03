@@ -163,19 +163,26 @@ test('Back while the mini-placement is still loading: the island offers it again
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
+  let held: () => void = () => {};
+  const intercepted = new Promise<void>((resolve) => {
+    held = resolve;
+  });
   await page.route('**/assets/StrandPlacementPlay-*.js', async (route) => {
+    held();
     await gate;
     await route.continue();
   });
   await page.locator(`[data-request="${requestId}"]`).click();
   await expect(page).toHaveURL(/\/workshop\//);
+  await intercepted;
   await page.goBack();
-  release();
+  // While the screen's download is still held: the island plans again, the request cards are
+  // back and the mini-placement is offered again; nothing was written.
   await expect(home).toBeVisible();
-  // The island plans again: the request cards are back, the mini-placement offered again.
   await expect(home).toHaveAttribute('data-strand-placement', /.+/);
   await expect(page.locator('[data-request]').first()).toBeEnabled();
   expect(await localEvents(page)).toHaveLength(before);
+  release();
 });
 
 test('an advanced grade 2 child who got every box right has verification work on day 0', async ({

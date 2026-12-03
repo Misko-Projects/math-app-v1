@@ -104,7 +104,9 @@ function HostedPlacement({
 
   // The answer being written, if any: the end waits for it, so it is in the completion.
   const pending = useRef<Promise<unknown>>(Promise.resolve());
+  const answered = useRef(false);
   const track = useCallback((answer: Promise<unknown>) => {
+    answered.current = true;
     pending.current = answer;
   }, []);
   // The request ends once, however the child leaves, also before its screen has loaded (a Back
@@ -113,6 +115,13 @@ function HostedPlacement({
   const sessionId = session?.sessionId ?? null;
   const finish = useCallback((): Promise<void> => {
     finishing.current ??= (async () => {
+      // Nothing answered (left before the first answer, or before the screen even loaded): there
+      // is nothing to write, so the island gets the request back at once, without waiting for a
+      // download the child has just left.
+      if (!answered.current) {
+        complete(requestResult(request.id, {}, [], null));
+        return;
+      }
       await pending.current.catch(() => {});
       let paid: Recipe = {};
       try {
