@@ -118,9 +118,10 @@ export default function CreatorScreen({
     if (!leave()) onDone();
   }, [leave, onDone]);
 
+  /** Saves, then leaves; false (stay, the work kept) when the save failed. */
   const done = useCallback(
-    async (look: AvatarSpec) => {
-      if (busy.current) return;
+    async (look: AvatarSpec): Promise<boolean> => {
+      if (busy.current) return false;
       busy.current = true;
       try {
         const changed = !sameLook(look, child.avatar);
@@ -134,10 +135,12 @@ export default function CreatorScreen({
         }
       } catch (e) {
         recordDiagnostic('avatar.save', e);
+        return false;
       } finally {
         busy.current = false;
-        finish();
       }
+      finish();
+      return true;
     },
     [child, store, suggestion, finish],
   );
@@ -148,7 +151,7 @@ export default function CreatorScreen({
       locked={locked}
       earn={earn}
       buddies={buddies}
-      onDone={(look) => void done(look)}
+      onDone={done}
       {...(first ? {} : { onHome: finish })}
       backdrop={
         <IslandScene

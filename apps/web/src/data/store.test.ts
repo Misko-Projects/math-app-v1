@@ -560,6 +560,9 @@ describe('profiles and settings (LWW per document)', () => {
     if (!before) throw new Error('no child');
     const look = { ...before.avatar, hairStyle: 'locs' };
     const updates = async () => (await store.events()).filter((e) => e.type === 'avatar.updated');
+    // Listeners hear of the event only after both writes commit (R2), never of a rolled-back one.
+    const heard: string[] = [];
+    const off = store.onAppend((e) => heard.push(e.type));
     // The event write fails once: the profile is rolled back with it.
     const add = vi.spyOn(store.db.events, 'add').mockRejectedValueOnce(new Error('disk full'));
     await expect(store.setAvatar(CHILD_K, look, { event: 'creator' })).rejects.toThrow();
@@ -568,6 +571,7 @@ describe('profiles and settings (LWW per document)', () => {
       before.avatar.hairStyle,
     );
     expect(await updates()).toHaveLength(0);
+    expect(heard).toEqual([]);
     // Confirming again writes both, once.
     const saved = await store.setAvatar(CHILD_K, look, { event: 'creator' });
     expect(saved.avatar.hairStyle).toBe('locs');
@@ -575,6 +579,8 @@ describe('profiles and settings (LWW per document)', () => {
     expect(written).toHaveLength(1);
     expect(written[0]?.payload).toEqual({ avatar: look, source: 'creator' });
     expect(written[0]?.childId).toBe(CHILD_K);
+    expect(heard).toEqual(['avatar.updated']);
+    off();
   });
 
   it('a session ends once: a second session.ended for it is refused, whatever its case', async () => {

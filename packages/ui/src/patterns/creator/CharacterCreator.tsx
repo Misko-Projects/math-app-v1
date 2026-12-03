@@ -67,8 +67,12 @@ export interface CharacterCreatorProps {
   /** What earns each locked option. */
   earn: Readonly<Record<string, EarnInfo>>;
   buddies: readonly BuddyChoice[];
-  /** Done (after the doll's cheer): the look to save; the caller saves only a changed look. */
-  onDone: (look: AvatarSpec) => void;
+  /**
+   * Done (after the doll's cheer): the look to save; the caller saves only a changed look. A
+   * promise of `false` means the save failed: the creator stays open on the same look, so the
+   * child's work is kept and Done can be pressed again.
+   */
+  onDone: (look: AvatarSpec) => unknown;
   /** Home: leave with nothing changed. Absent on the first visit. */
   onHome?: () => void;
   /** Behind the screen (the island scene). */
@@ -130,12 +134,14 @@ export function CharacterCreator({
   // Done plays the cheer, then hands the look over; meanwhile nothing else can leave or change it.
   const [finishing, setFinishing] = useState(false);
   const cheerTimer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (cheerTimer.current !== null) window.clearTimeout(cheerTimer.current);
-    },
-    [],
-  );
+    };
+  }, []);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const ids = { grain: `cg${uid}`, puff: `cp${uid}` };
 
@@ -184,7 +190,18 @@ export function CharacterCreator({
     setFinishing(true);
     say('ui.avatar.cheer');
     setAnim(reducedMotion ? null : 'cheer');
-    cheerTimer.current = window.setTimeout(() => onDone(look), reducedMotion ? 150 : CHEER_MS);
+    cheerTimer.current = window.setTimeout(
+      () => {
+        cheerTimer.current = null;
+        void Promise.resolve(onDone(look)).then((saved) => {
+          if (saved === false && mounted.current) {
+            setFinishing(false);
+            setAnim(null);
+          }
+        });
+      },
+      reducedMotion ? 150 : CHEER_MS,
+    );
   };
 
   const selectTab = (id: CreatorTab['id']) => {

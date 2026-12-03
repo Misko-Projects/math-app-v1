@@ -243,6 +243,22 @@ export const DoneLocksHome: Story = {
   },
 };
 
+/** A failed save (R2): the creator stays open on the child's edits, and Done can be pressed again. */
+export const SaveFails: Story = {
+  args: { start: { tab: 'hair' }, onDone: fn(async () => false) },
+  play: async ({ canvasElement, args }) => {
+    const c = within(canvasElement);
+    const styles = c.getByRole('radiogroup', { name: 'Hair style' });
+    await userEvent.click(within(styles).getByRole('radio', { name: 'Braids' }));
+    await userEvent.click(c.getByRole('button', { name: 'Done!' }));
+    await waitFor(() => expect(args.onDone).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await waitFor(() => expect(c.getByRole('button', { name: 'Go home' })).toBeEnabled());
+    await expect(lookOf(canvasElement).hairStyle).toBe('braids');
+    await userEvent.click(c.getByRole('button', { name: 'Done!' }));
+    await waitFor(() => expect(args.onDone).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  },
+};
+
 /** Freckles and the beauty mark (R1): each tile shows only its own mark, even with both chosen. */
 export const ExtrasBothMarks: Story = {
   args: { initial: { ...LIGHT, freckles: true, beautyMark: true }, start: { tab: 'extras' } },
