@@ -190,6 +190,45 @@ describe('the Ten-Boat reads the item and the answer, never a guess', () => {
       const c = crossing(w, r);
       expect(c.kind === 'ten' && c.aboard === SEATS, `said ${v}`).toBe(right(item, r));
     }
+    // Ten built, then the total said (thenAsk 'total'): 9 said is nine aboard, one seat empty,
+    // in a ten-frame (6 + 4 = ?) and on a ten-bead rekenrek alike (R2 low of #175).
+    const addFrame: TenframeFillConfig = {
+      format: 'tenframe-fill',
+      frames: 1,
+      size: 10,
+      prefilled: [{ frame: 0, color: 'a', count: 6 }],
+      goal: 'add',
+      a: 6,
+      b: 4,
+      requireStandardFill: false,
+      thenAsk: 'total',
+      skin: 'frame',
+    };
+    expect(boatView(crossing(addFrame, said(10, 10)), true)).toMatchObject({ aboard: 10 });
+    expect(boatView(crossing(addFrame, said(10, 9)), false)).toMatchObject({
+      seats: true,
+      aboard: 9,
+    });
+    const rekTotal: RekenrekConfig = {
+      format: 'rekenrek',
+      rows: 2,
+      preset: [6, 0],
+      mode: 'add',
+      target: 10,
+      a: 6,
+      b: 4,
+      rowRule: 'any',
+      thenAsk: 'total',
+    };
+    const rowsSaid = (a: number, b: number, value: number): ResponseValue => ({
+      kind: 'state',
+      value: { rows: [a, b], value },
+    });
+    expect(boatView(crossing(rekTotal, rowsSaid(10, 0, 10)), true)).toMatchObject({ aboard: 10 });
+    expect(boatView(crossing(rekTotal, rowsSaid(6, 4, 9)), false)).toMatchObject({
+      seats: true,
+      aboard: 9,
+    });
     // A frame holds ten: too many cannot be built in it.
     expect(boatView(crossing(frame, cells(10)), false)).toEqual({ seats: false, sails: false });
     // rekenrek 8 + 7, top row first: ten and some.
