@@ -159,7 +159,7 @@ jobs:
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: ${{ matrix.shard == 3 && 1 || 12 }} # THROWAWAY gate proof
     # The pinned Playwright image, as for `stories`: no browser download (PLAYWRIGHT_IMAGE).
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -176,7 +176,7 @@ jobs:
           cache: pnpm
       - run: pnpm i --frozen-lockfile
       - run: pnpm content:build
-      - run: pnpm e2e --shard=${{ matrix.shard }}/4
+      - run: if [ "${{ matrix.shard }}" = 3 ]; then sleep 300; fi # THROWAWAY gate proof: shard 3 times out (cancelled), the others pass at once
       - name: Upload Playwright report and traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
