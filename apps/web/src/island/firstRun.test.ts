@@ -1,14 +1,14 @@
 // The first run's step rule (05 §10; Refs #26 slice 26b) over every state it reads.
 
-import type { AnyEventEnvelope, IslandState } from '@number-island/shared';
+import type { AnyEventEnvelope, ChildId, IslandState } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import { adventurePlacementId } from '@/placement/adventure';
 import { type FirstRunInput, firstBuildTarget, firstRunStep, isNewcomer } from './firstRun';
 
 const { gameData } = fixtureContent();
-const KID = '019a0000-0000-7000-8000-0000000026b1';
-const SIB = '019a0000-0000-7000-8000-0000000026b2';
+const KID = '019a0000-0000-7000-8000-0000000026b1' as ChildId;
+const SIB = '019a0000-0000-7000-8000-0000000026b2' as ChildId;
 let n = 0;
 const ev = (type: string, childId: string | null, payload: unknown, ts: number) =>
   ({
@@ -67,7 +67,7 @@ describe('firstRunStep', () => {
   });
 
   it('the shared test profile and the e2e seed stay on the island; Home leaves for the visit', () => {
-    const child = { id: KID, guide: 'shelly', avatarMade: true, skipPlacement: true };
+    const child = { id: KID, guide: 'shelly', avatarMade: true as const, skipPlacement: true as const };
     expect(firstRunStep(base({ child }))).toBe('none');
     expect(firstRunStep(base({ left: true }))).toBe('none');
   });
@@ -133,7 +133,7 @@ describe('firstRunStep', () => {
       probe(SIB, 1, 5),
     ];
     const isl = island({ name: 'Shell', buildings: cottage(1) });
-    const child = { id: SIB, guide: '22', avatarMade: true };
+    const child = { id: SIB, guide: '22', avatarMade: true as const };
     expect(firstRunStep(base({ child, log: { events, island: isl } }))).toBe('boxes');
     expect(firstRunStep(base({ child, log: { events, island: isl }, boxesDone: true }))).toBe(
       'build',
@@ -144,7 +144,7 @@ describe('firstRunStep', () => {
   it('a newcomer on an island whose cottage is at level 3 gets no build step', () => {
     const events = [attempt(SIB, 'placement', 5), probe(SIB, 1, 5)];
     const isl = island({ name: 'Shell', buildings: cottage(3) });
-    const child = { id: SIB, guide: '22', avatarMade: true };
+    const child = { id: SIB, guide: '22', avatarMade: true as const };
     expect(firstBuildTarget(gameData, isl)).toBeNull();
     expect(firstRunStep(base({ child, log: { events, island: isl }, boxesDone: true }))).toBe(
       'none',
