@@ -23,9 +23,8 @@ import './grove.css';
 export type LanternMark = 'lit' | 'passed';
 
 /**
- * What each question's lantern shows, in order. Marks are added when a question is resolved; a lit
- * one when its light lands (or at once under reduced motion). It outlives a screen (the break
- * offer), not the request.
+ * What each question's lantern shows, in order. Marks are added the moment a question is
+ * resolved. It outlives a screen (the break offer), not the request.
  */
 export interface GroveTally {
   marks(): readonly LanternMark[];
@@ -33,8 +32,6 @@ export interface GroveTally {
   subscribe(listener: () => void): () => void;
   /** The runner's counts as last seen: `done` resolved questions, `lit` of them with a light. */
   seen: { done: number; lit: number };
-  /** Marks whose light is on its way, and the task it was made in. */
-  pending: { marks: readonly LanternMark[]; key: string | number } | null;
 }
 
 export function createGroveTally(): GroveTally {
@@ -52,7 +49,6 @@ export function createGroveTally(): GroveTally {
       return () => listeners.delete(listener);
     },
     seen: { done: 0, lit: 0 },
-    pending: null,
   };
 }
 
@@ -268,7 +264,7 @@ export function LanternString({
       aria-valuemin={0}
       aria-valuemax={count}
       aria-valuenow={marks.length}
-      aria-valuetext={t('ui.grove.tray', { n: lit })}
+      aria-valuetext={t('ui.grove.progress', { done: marks.length, total: count, n: lit })}
       className="relative -my-2 flex h-11 items-start"
       data-testid="grove-tray"
       data-made={lit}
@@ -338,9 +334,9 @@ const FLIGHT_MS = 700;
 
 /**
  * Over the workshop area: keeps the tally with the runner's counts. When a question is resolved
- * with a light, the light rises from the middle of the widget and flies into the question's
- * lantern, which lights as it lands (700 ms; the widget takes no input then: the answer is being
- * shown). A new task lands it at once. Reduced motion: the lantern simply lights.
+ * with a light, its lantern lights at once and the light rises from the middle of the widget and
+ * flies into it (700 ms; the widget takes no input then: the answer is being shown); the lantern
+ * swells as it arrives. A new task stops the flight. Reduced motion: the lantern simply lights.
  */
 export function LightFlight({
   done,
@@ -357,37 +353,21 @@ export function LightFlight({
   const box = useRef<HTMLDivElement>(null);
   const orb = useRef<HTMLDivElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new task stops the flight
   useEffect(() => {
     const fresh = newMarks(tally.seen, done, earned);
     tally.seen = { done, lit: tally.seen.lit + fresh.filter((m) => m === 'lit').length };
-    if (fresh.length > 0) {
-      tally.pending = { marks: [...(tally.pending?.marks ?? []), ...fresh], key: momentKey };
-    }
-    const flying = tally.pending;
-    if (!flying) return;
-    const landNow = () => {
-      if (tally.pending !== flying) return;
-      tally.pending = null;
-      tally.add(flying.marks);
-    };
-    const at = tally.marks().length + flying.marks.lastIndexOf('lit');
+    if (fresh.length === 0) return;
+    // The lantern is lit at once: whatever the child taps next (Next on the last question opens the
+    // summary), the light made is on the string. The light's flight into it is the flourish.
+    const at = tally.marks().length + fresh.lastIndexOf('lit');
+    tally.add(fresh);
     const el = orb.current;
     const area = box.current?.parentElement;
     const target = area
       ?.closest('[data-testid="pier"]')
       ?.querySelector(`[data-grove-lantern="${at}"]`);
-    // A light made in an earlier task lands at once; so does one with nowhere to fly.
-    if (
-      flying.key !== momentKey ||
-      !flying.marks.includes('lit') ||
-      reduced ||
-      !el ||
-      !area ||
-      !target
-    ) {
-      landNow();
-      return;
-    }
+    if (!fresh.includes('lit') || reduced || !el || !area || !target || !el.animate) return;
     const a = area.getBoundingClientRect();
     const t = target.getBoundingClientRect();
     const x0 = a.width / 2 - 28;
@@ -406,9 +386,8 @@ export function LightFlight({
     );
     run.onfinish = () => {
       el.style.visibility = 'hidden';
-      landNow();
     };
-    // Unmounted or re-run: the flight stops; the next run lands it (a new task) or flies it again.
+    // A new task or leaving: the flourish stops; the lantern is already lit.
     return () => {
       run.onfinish = null;
       run.cancel();

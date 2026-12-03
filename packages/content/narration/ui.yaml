@@ -2165,6 +2165,9 @@ ui.grove.done:
 ui.grove.tray:
   text: "Your lanterns: {n}"
   level: K
+ui.grove.progress:
+  text: "{done} of {total} done. Your lanterns: {n}"
+  level: K
 ui.grove.parade:
   text: "{n} lanterns go to the storehouse"
   level: K

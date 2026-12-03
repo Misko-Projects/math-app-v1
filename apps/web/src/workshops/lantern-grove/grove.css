@@ -67,8 +67,9 @@
     transform: scale(1);
   }
 }
+/* Lit at once; the swell waits for the light's flight (700 ms) to arrive. */
 .ni-grove-lantern[data-lit="true"][data-newest="true"] {
-  animation: ni-grove-light 450ms ease-out 1;
+  animation: ni-grove-light 450ms ease-out 600ms 1 backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .ni-grove-lantern[data-flicker="true"],
