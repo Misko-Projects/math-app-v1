@@ -6,8 +6,8 @@
 //   which is where the app starts a new child's adventure, and the spec writes the events.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import * as engine from '../../packages/engine/src/index';
-import { foldLearnerState } from '../../packages/engine/src/shell';
+import * as engine from '@number-island/engine';
+import { foldLearnerState } from '@number-island/engine/shell';
 import {
   type AttemptPayload,
   type ChildContext,
@@ -17,7 +17,7 @@ import {
   type Grade,
   type ItemTemplate,
   type SkillGraph,
-} from '../../packages/shared/src/index';
+} from '@number-island/shared';
 import type { LocalEvent } from './localChild';
 
 const dist = (name: string) =>

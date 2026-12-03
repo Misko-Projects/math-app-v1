@@ -3,7 +3,7 @@
 // jumps ahead, so no answer is a rapid tap, and after it the clock runs the beat between boxes.
 
 import { expect, type Locator, type Page } from '@playwright/test';
-import type { GeneratedItem } from '../../packages/shared/src/index';
+import type { GeneratedItem } from '@number-island/shared';
 import { probeItem } from './placementMirror';
 import { ANSWER } from './workshopPlay';
 

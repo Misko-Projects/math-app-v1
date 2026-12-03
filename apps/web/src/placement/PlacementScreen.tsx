@@ -334,6 +334,8 @@ function ProbeView({
             icon={<icons.SproutIcon tone="navy" />}
             tone="wood"
             speak="never"
+            caption={false}
+            data={{ 'data-placement-skip': 'true' }}
             disabled={phase !== 'answer'}
             onPress={() => answer({ kind: 'skip' })}
           />

@@ -26,6 +26,8 @@ import { chartPositionId } from '@number-island/shared';
 import {
   type AgeMode,
   createDemoController,
+  IconButton,
+  icons,
   planLine,
   UiProvider,
   type WidgetDemo,
@@ -41,6 +43,7 @@ import '@fontsource/andika/latin-700.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
+import { CargoRow } from '@/placement/CargoArt';
 import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
 import { BreakOffer, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import { roadCrew } from '../road-crew';
@@ -133,6 +136,8 @@ function show(
   roadCrewStones?: number,
   /** The same item on screen again (the feedback flow after a Check): the widget keeps its state. */
   again = false,
+  /** In the placement adventure's screen (#26): its box row of this many, its "not yet" key. */
+  placementBoxes?: number,
 ) {
   const { answer: _answer, ...presented } = item;
   if (!again) shown += 1;
@@ -145,8 +150,22 @@ function show(
       <PlayItemScreen
         workshop={roadCrewStones === undefined ? undefined : roadCrew.id}
         bottom={
-          roadCrewStones === undefined ? undefined : (
+          placementBoxes !== undefined ? (
+            <CargoRow done={Math.floor(placementBoxes / 2)} total={placementBoxes} />
+          ) : roadCrewStones === undefined ? undefined : (
             <RoadCrewBottom done={0} total={5} made={roadCrewStones} />
+          )
+        }
+        action={
+          placementBoxes === undefined ? undefined : (
+            <IconButton
+              label="ui.placement.skip"
+              icon={<icons.SproutIcon tone="navy" />}
+              tone="wood"
+              speak="never"
+              caption={false}
+              data={{ 'data-placement-skip': 'true' }}
+            />
           )
         }
         item={presented}
@@ -159,7 +178,7 @@ function show(
         progress={{ done: 0, total: 5 }}
         onLeave={() => {}}
         onNext={() => {}}
-        onHint={() => {}}
+        onHint={placementBoxes === undefined ? () => {} : undefined}
         onReplayPrompt={() => {}}
         onClosePicture={() => {}}
         onResponse={() => {}}
@@ -1741,6 +1760,79 @@ describe.each(FIT_VIEWPORTS)('Road Crew fits its formats at %s (#27)', (viewport
     expect(failing, 'templates that do not fit the Road Crew screen').toEqual([]);
   });
 });
+
+describe.each(FIT_VIEWPORTS)(
+  'the placement adventure fits its probes at %s (#26)',
+  (viewport: FitViewport) => {
+    const stageSize = () => {
+      const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+      return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
+    };
+
+    it('every probe template gets the pier\'s room; the box row and the "not yet" key fit', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const { graph } = content.store;
+      // The templates a probe can draw (04 §5 step 2), as the placement runner picks them.
+      const ids = new Set(
+        Object.keys(graph.skills).flatMap((s) => engine.probeTemplates(graph, s)),
+      );
+      const templates = [...ids]
+        .map((id) => graph.templates[id])
+        .filter(
+          (t): t is ItemTemplate =>
+            t !== undefined && pierPlayable(t) && !fitAllowance(t, viewport),
+        )
+        .filter((t) => !(ONLY && !ONLY.includes(t.format)))
+        .sort((a, b) => a.id.localeCompare(b.id));
+      expect(templates.length).toBeGreaterThan(100);
+      const failing: string[] = [];
+      for (const template of templates) {
+        const item = engine.generateItem(template, 1, { difficulty: 0 });
+        const ageMode = ageModeOf(template);
+        show(item, ageMode);
+        await measure(template.id);
+        const pierRoom = stageSize();
+        // Grade 2 has 20 boxes a day, kindergarten 12.
+        const boxes = ageMode === 'k' ? 12 : 20;
+        show(item, ageMode, {}, undefined, false, boxes);
+        const misfit = await measure(template.id);
+        if (stageSize() !== pierRoom) {
+          const rows = [...document.querySelectorAll<HTMLElement>("[data-testid=pier] > header, [data-testid=pier] > footer")].map((e) => Math.round(e.getBoundingClientRect().height)).join("/");
+          misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom} (header/footer ${rows})`);
+        }
+        const row = document.querySelector<HTMLElement>('[data-testid="placement-progress"]');
+        const r = row?.getBoundingClientRect();
+        const box = row?.querySelector('svg')?.getBoundingClientRect();
+        if (!r || r.left < 0 || r.right > width + SLACK_PX || r.bottom > height + SLACK_PX) {
+          misfit.push('the row of boxes is off the screen');
+        } else if (r.height > (box?.height ?? 0) + SLACK_PX) {
+          misfit.push('the row of boxes wraps');
+        }
+        if ((box?.width ?? 0) < 22) misfit.push('a box is drawn under 22 px');
+        const skip = document.querySelector<HTMLElement>(
+          'header [data-placement-skip]',
+        );
+        const k = skip?.getBoundingClientRect();
+        const min = ageMode === 'k' ? 80 : 64;
+        if (!k || k.width < min || k.height < min || k.right > width + SLACK_PX) {
+          misfit.push(
+            `the "not yet" key is ${k ? `${Math.round(k.width)}x${Math.round(k.height)}` : 'missing'}`,
+          );
+        }
+        if (misfit.length > 0) {
+          failing.push(
+            `${template.id} (${template.format}, ${template.tier}): ${misfit.join('; ')}`,
+          );
+        }
+      }
+      console.info(
+        `placement fit at ${viewport}: ${templates.length} probe templates, ${failing.length} do not fit`,
+      );
+      expect(failing, 'probe templates that do not fit the placement screen').toEqual([]);
+    });
+  },
+);
 
 describe.each(FIT_VIEWPORTS)('the feedback flow fits the pier at %s', (viewport: FitViewport) => {
   const [width, height] = viewport.split('x').map(Number) as [number, number];
