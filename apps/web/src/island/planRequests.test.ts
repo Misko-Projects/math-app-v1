@@ -22,6 +22,7 @@ import {
   UNREGISTERED_PRODUCTS,
   WORKSHOPS,
   workshopCapabilities,
+  routeRequest,
   workshopFor,
 } from '@/workshops/registry';
 import { settleResidents } from './building/actions';
@@ -114,8 +115,14 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('practice-pier').id).toBe('practice-pier');
     expect(workshopFor('road-crew').id).toBe('road-crew');
     expect(workshopFor('lantern-grove').id).toBe('lantern-grove');
-    expect(workshopFor('ten-boat-dock').id).toBe('practice-pier');
-    expect(WORKSHOPS.map((w) => w.id)).toEqual(['practice-pier', 'road-crew', 'lantern-grove']);
+    expect(workshopFor('ten-boat-dock').id).toBe('ten-boat-dock');
+    expect(workshopFor('treasure-beach').id).toBe('practice-pier');
+    expect(WORKSHOPS.map((w) => w.id)).toEqual([
+      'practice-pier',
+      'road-crew',
+      'lantern-grove',
+      'ten-boat-dock',
+    ]);
   });
 
   it('the stand-in products are only for workshops that have not registered, and are real', () => {
@@ -190,7 +197,11 @@ describe('a built workshop makes its product (05 §4; #22 part 2)', () => {
     await placed(store, 'ten-boat-dock', [1, 2]);
     const caps = workshopCapabilities(gameData, await store.island());
     const dock = caps.find((c) => c.workshopId === 'ten-boat-dock');
-    expect(dock).toMatchObject({ available: true, produces: ['plank'], formats: [] });
+    expect(dock).toMatchObject({
+      available: true,
+      produces: ['plank'],
+      formats: ['tenframe-fill', 'number-bond', 'rekenrek', 'number-pad'],
+    });
     expect(dock?.residents).toEqual(expect.arrayContaining(['seela', 'hobb']));
     expect(residentsOf(caps, 'lantern-grove')).not.toContain('seela');
     expect(residentsOf(caps, 'road-crew')).not.toContain('hobb');
@@ -214,6 +225,122 @@ describe('a built workshop makes its product (05 §4; #22 part 2)', () => {
     const summary = await playRight(store, plank);
     expect(summary.materials.plank).toBeGreaterThan(0);
     expect((await store.inventory()).materials.plank).toBe(summary.materials.plank);
+  });
+});
+
+describe('the Ten-Boat Dock plays only its strands (05 §4 W3: CPS, ADD)', () => {
+  const task = (skillId: string, context: PlannedTask['context'] = 'practice'): PlannedTask => ({
+    skillId,
+    templateId: `${skillId}.t1`,
+    seed: 1,
+    context,
+    mode: 'item',
+  });
+  const request = (workshopId: string, tasks: PlannedTask[]) =>
+    ({ workshopId, tasks }) as Pick<PlannedRequest, 'workshopId' | 'tasks'>;
+
+  it('a multiplication number-pad request goes to the Practice Pier, a CPS one stays at the dock', () => {
+    expect(routeRequest(request('ten-boat-dock', [task('MUL.05')])).workshopId).toBe(
+      'practice-pier',
+    );
+    expect(routeRequest(request('ten-boat-dock', [task('CPS.03')])).workshopId).toBe(
+      'ten-boat-dock',
+    );
+    expect(routeRequest(request('ten-boat-dock', [task('ADD.06')])).workshopId).toBe(
+      'ten-boat-dock',
+    );
+    // The focus is the request's practice, not a review or warmup before it.
+    expect(
+      routeRequest(request('ten-boat-dock', [task('MUL.05', 'review'), task('CPS.03')]))
+        .workshopId,
+    ).toBe('ten-boat-dock');
+    expect(
+      routeRequest(request('ten-boat-dock', [task('CPS.03', 'warmup'), task('TIM.06')]))
+        .workshopId,
+    ).toBe('practice-pier');
+    // A review-only request: its first task.
+    expect(routeRequest(request('ten-boat-dock', [task('MEA.05', 'review')])).workshopId).toBe(
+      'practice-pier',
+    );
+    // Workshops that name no strands route as before.
+    expect(routeRequest(request('road-crew', [task('MUL.05')])).workshopId).toBe('road-crew');
+    expect(routeRequest(request('lantern-grove', [task('MUL.05')])).workshopId).toBe(
+      'lantern-grove',
+    );
+  });
+
+  it('before the first home the dock is not offered; once it stands, only CPS and ADD requests play there', async () => {
+    const env = testEnv();
+    const store = await env.open();
+    await store.putProfile(kid);
+    const dockOf = async () =>
+      workshopCapabilities(gameData, await store.island()).find(
+        (c) => c.workshopId === 'ten-boat-dock',
+      );
+    expect((await dockOf())?.available).toBe(false);
+    const dockRequests: PlannedRequest[] = [];
+    for (let visit = 0; visit < 4; visit += 1) {
+      env.clock.advance(60 * 60_000);
+      for (const r of await plan(store)) expect(r.workshopId, 'no dock yet').not.toBe('ten-boat-dock');
+    }
+    const append = (buildingId: string, plot: [number, number]) =>
+      store.append(
+        'building.placed',
+        { instanceId: buildingId, buildingId, plot },
+        { childId: CHILD_K },
+      );
+    await append('shell-cottage', [3, 4]);
+    await append('ten-boat-dock', [1, 2]);
+    expect((await dockOf())?.available).toBe(true);
+    // A child with every skill but the partners of ten (CPS.03) mastered (a parent's
+    // override): it comes next, and the dock is its workshop.
+    for (const s of Object.values(graph.skills)) {
+      if (s.id === 'CPS.03') continue;
+      await store.append('skill.override', { skillId: s.id, to: 'mastered' }, { childId: CHILD_K });
+    }
+    // The planner's own requests for the dock, and where the island plays them.
+    const raw: PlannedRequest[] = [];
+    const spy = {
+      planSession: ((...args: Parameters<typeof engine.planSession>) => {
+        const p = engine.planSession(...args);
+        raw.push(...p.requests);
+        return p;
+      }) as typeof engine.planSession,
+    };
+    const routed: PlannedRequest[] = [];
+    for (let visit = 0; visit < 12; visit += 1) {
+      env.clock.advance(60 * 60_000);
+      const state = await store.skillStates(CHILD_K);
+      if (!state) throw new Error('no learner state');
+      routed.push(
+        ...planIslandRequests(spy, {
+          child,
+          state,
+          graph,
+          gameData,
+          island: await store.island(),
+          inventory: await store.inventory(),
+          now: store.now(),
+          minutes: 10,
+        }).requests,
+      );
+    }
+    const strandOf = (r: PlannedRequest) =>
+      (r.tasks.find((t) => t.context === 'lesson' || t.context === 'practice') ?? r.tasks[0])
+        ?.skillId.split('.')[0];
+    const toDock = raw.filter((r) => r.workshopId === 'ten-boat-dock');
+    expect(toDock.length, 'the planner uses the dock once it stands').toBeGreaterThan(0);
+    for (const r of toDock) {
+      const played = routed.find((x) => x.id === r.id);
+      if (!played) continue; // nothing the screen can show
+      expect(played.workshopId, `${r.id} (${strandOf(r)})`).toBe(
+        ['CPS', 'ADD'].includes(strandOf(r) ?? '') ? 'ten-boat-dock' : 'practice-pier',
+      );
+    }
+    for (const r of routed.filter((x) => x.workshopId === 'ten-boat-dock')) {
+      expect(['CPS', 'ADD'], r.id).toContain(strandOf(r));
+    }
+    dockRequests.push(...routed.filter((x) => x.workshopId === 'ten-boat-dock'));
   });
 });
 
