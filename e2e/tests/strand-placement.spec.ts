@@ -13,10 +13,15 @@ const DAY = 86_400_000;
 
 const ofType = (events: LocalEvent[], type: string) => events.filter((e) => e.type === type);
 
-/** A child whose adventure finished with every answer right, the day before the page's day. */
+/**
+ * A child whose adventure is over, the day before the page's day: every answer right to its end,
+ * or (`boxes`) stopped after that many boxes, as a placement ends that frustration stopped on its
+ * last day: the strands it never reached are still to place.
+ */
 async function placed(
   page: Page,
   child: { id: string; name: string; grade: 'K' | '2'; advanced: boolean },
+  boxes?: number,
 ): Promise<void> {
   await page.clock.install({ time: START + 5 * DAY });
   await page.route('**/audio/manifest.json', (route) => route.abort());
@@ -31,17 +36,27 @@ async function placed(
     start: START,
   });
   expect(run.completed).not.toBeNull();
-  const last = run.events.at(-1) as LocalEvent;
+  let events = run.events;
+  let completed = run.completed as Record<string, unknown>;
+  if (boxes !== undefined) {
+    // The session start, then each box's attempt and probe.
+    events = run.events.slice(0, 1 + 2 * boxes);
+    const probed = events.filter((e) => e.type === 'placement.probe');
+    completed = {
+      placementId,
+      strand: null,
+      posterior: Object.fromEntries(probed.map((e) => [e.payload.skillId, e.payload.posterior])),
+      assumed: [],
+      items: probed.length,
+      reason: 'frustration',
+    };
+  }
+  const last = events.at(-1) as LocalEvent;
   await seedEvents(
     page,
     [
-      ...run.events,
-      {
-        type: 'placement.completed',
-        childId: child.id,
-        ts: last.ts + 1,
-        payload: run.completed as Record<string, unknown>,
-      },
+      ...events,
+      { type: 'placement.completed', childId: child.id, ts: last.ts + 1, payload: completed },
     ],
     contentVersion(),
   );
@@ -60,7 +75,7 @@ test('a kindergartner reaching a never-placed strand gets its mini-placement as 
     grade: 'K' as const,
     advanced: false,
   };
-  await placed(page, child);
+  await placed(page, child, 2);
   const home = page.getByTestId('child-home');
   await expect(home).toHaveAttribute('data-strand-placement', /.+/);
   const requestId = (await home.getAttribute('data-strand-placement')) as string;
