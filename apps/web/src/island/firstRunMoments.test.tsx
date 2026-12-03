@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import { buildClock, manualClock } from './building/clock';
 import { firstBuildTarget } from './firstRun';
-import { AT_DOOR_MS, QUIET_POLL_MS, useMovedIn, whenQuiet } from './firstRunMoments';
+import { AT_DOOR_MS, QUIET_POLL_MS, whenQuiet } from './firstRunMoments';
+import { loadMoments, useMoments, useMovedIn } from './movedIn';
 
 const { gameData } = fixtureContent();
 const real = buildClock.current;
@@ -97,6 +98,20 @@ describe('useMovedIn', () => {
     await flush();
     expect(result.current).toBeNull();
     expect(said).toEqual([]);
+  });
+});
+
+describe('useMoments', () => {
+  it('fetches the moment\'s chunk only once the first build is ahead (Refs #35)', async () => {
+    const { result, rerender } = renderHook(({ wanted }) => useMoments(wanted, vi.fn()), {
+      initialProps: { wanted: false },
+    });
+    await flush();
+    expect(result.current).toBeNull();
+    rerender({ wanted: true });
+    await flush();
+    expect(result.current).toBe(await loadMoments());
+    expect(typeof result.current?.MovedInCard).toBe('function');
   });
 });
 

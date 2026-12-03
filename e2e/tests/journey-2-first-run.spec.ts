@@ -134,12 +134,13 @@ test('golden journey 2: a kindergartner’s first run, by taps, to the sunset', 
   expect(await placementScreen(page)).toBe('rest');
 
   // 5. The first build: "Let's build!", the sheet open on the cottage, a plot, Hobb moves in.
-  // From here the page's clock moves only when this test runs it: an installed clock also flows
-  // with real time, and on a slow runner the seconds spent between the build and the check below
-  // used up Hobb's time at the door (the sunset came "early", Refs #35). The pause lands just
-  // ahead of the page's now, as `pauseAt` cannot go back while the clock flows.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
   await page.getByRole('button', { name: "Let's build!" }).click();
+  // Once the sheet is open the page's clock moves only when this test runs it: an installed clock
+  // also flows with real time, and on a slow runner the seconds spent between the build and the
+  // check below used up Hobb's time at the door (the sunset came "early", Refs #35). The pause
+  // lands just ahead of the page's now, as `pauseAt` cannot go back while the clock flows.
+  await expect(page.getByTestId('build-sheet')).toBeVisible();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
   await buildTheFirstHome(page, 1);
   const card = page.getByTestId('moved-in-card');
   await expect(card).toHaveAttribute('data-resident', 'hobb');

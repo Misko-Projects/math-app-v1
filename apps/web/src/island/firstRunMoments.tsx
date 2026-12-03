@@ -1,5 +1,6 @@
 // The island's part of a child's first run (05 §10 steps 3, 5, 6; Refs #26 slice 26b): waiting for
-// quiet before an automatic move, and the first resident at the door of the home just built.
+// quiet before an automatic move, and the first resident at the door of the home just built. A
+// chunk of its own, off the shell's path (./movedIn loads it; Refs #35).
 
 import type { AudioManager, GameData, ResidentId } from '@number-island/shared';
 import {
@@ -10,9 +11,8 @@ import {
   SpeechBubble,
   sayThrough,
 } from '@number-island/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { buildClock } from './building/clock';
-import type { FirstBuildTarget } from './firstRun';
 
 interface Reporting {
   subscribe(listener: (event: AudioEvent) => void): () => void;
@@ -50,73 +50,41 @@ export function whenQuiet(audio: AudioManager): Promise<void> {
 /** How long the first resident stands at the door, at least, before anything else moves. */
 export const AT_DOOR_MS = 4000;
 
-export type Moment = 'door' | 'done' | null;
-
 /**
- * The first home has gone up (its construction step ended): its resident moves in. `door`: the
- * guide says a new friend lives here, then the resident says their line, standing at the door for
- * at least AT_DOOR_MS; `done`: the guide says the day is done; then `onDone` (the wind-down).
- * Every line waits for quiet. The telling runs once, from the moment it starts to its end (its
- * own `done` does not restart or cancel it); leaving the island ends it.
+ * The first resident's moment from its start (./movedIn's `useMovedIn` starts it): the guide says a
+ * new friend lives here, the resident says their line and stands at the door for at least
+ * AT_DOOR_MS, then `onDoorDone` and the guide says the day is done. Every line waits for quiet.
+ * Resolves at its end, or early once `alive()` is false; `onCancel` receives the door timer's
+ * cancel.
  */
-export function useMovedIn({
-  target,
-  construction,
+export async function tellMovedIn({
   audio,
-  onDone,
-  onError,
+  residentId,
+  alive,
+  onCancel,
+  onDoorDone,
 }: {
-  target: FirstBuildTarget | null;
-  construction: { instanceId: string } | null;
   audio: AudioManager;
-  onDone: () => void;
-  onError: (e: unknown) => void;
-}): Moment {
-  const [moment, setMoment] = useState<Moment>(null);
-  const buildingId = target?.building.id ?? null;
-  const residentId = target?.residentId ?? null;
-  const lastBuilt = useRef<string | null>(null);
-  useEffect(() => {
-    if (construction) {
-      lastBuilt.current = construction.instanceId;
-      return;
-    }
-    if (buildingId !== null && lastBuilt.current === buildingId)
-      setMoment((m) => (m === null ? 'door' : m));
-    lastBuilt.current = null;
-  }, [construction, buildingId]);
-  const latest = useRef({ onDone, onError });
-  latest.current = { onDone, onError };
-  const started = moment !== null;
-  useEffect(() => {
-    if (!started) return;
-    let alive = true;
-    let cancel = () => {};
-    (async () => {
-      await whenQuiet(audio);
-      if (!alive) return;
-      await sayThrough(audio, { key: 'ui.firstrun.moved-in' });
-      await whenQuiet(audio);
-      if (!alive) return;
-      const stood = new Promise<void>((resolve) => {
-        cancel = buildClock.current.after(AT_DOOR_MS, resolve);
-      });
-      if (residentId) await sayThrough(audio, { key: `res.${residentId}.hello` });
-      await stood;
-      await whenQuiet(audio);
-      if (!alive) return;
-      setMoment('done');
-      await sayThrough(audio, { key: 'ui.firstrun.day-done' });
-      await whenQuiet(audio);
-      if (!alive) return;
-      latest.current.onDone();
-    })().catch((e) => latest.current.onError(e));
-    return () => {
-      alive = false;
-      cancel();
-    };
-  }, [started, residentId, audio]);
-  return moment;
+  residentId: ResidentId | null;
+  alive: () => boolean;
+  onCancel: (cancel: () => void) => void;
+  onDoorDone: () => void;
+}): Promise<void> {
+  await whenQuiet(audio);
+  if (!alive()) return;
+  await sayThrough(audio, { key: 'ui.firstrun.moved-in' });
+  await whenQuiet(audio);
+  if (!alive()) return;
+  const stood = new Promise<void>((resolve) => {
+    onCancel(buildClock.current.after(AT_DOOR_MS, resolve));
+  });
+  if (residentId) await sayThrough(audio, { key: `res.${residentId}.hello` });
+  await stood;
+  await whenQuiet(audio);
+  if (!alive()) return;
+  onDoorDone();
+  await sayThrough(audio, { key: 'ui.firstrun.day-done' });
+  await whenQuiet(audio);
 }
 
 /** The resident who just moved in, standing at the door of the home (`at`: its door, in CSS px). */

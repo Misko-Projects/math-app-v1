@@ -87,7 +87,7 @@ import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
-import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
+import { loadMoments, useMoments, useMovedIn } from './movedIn';
 import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -291,6 +291,9 @@ export function IslandHub({
     },
     onError: raise,
   });
+  // The moment's chunk, fetched while the first build is ahead; until it is here (it always is
+  // well before the moment starts) the moment draws nothing.
+  const moments = useMoments(target !== null, raise);
   const firstLine =
     moment === 'door' ? 'ui.firstrun.moved-in' : moment === 'done' ? 'ui.firstrun.day-done' : null;
   const earned = hub.result?.decor ?? [];
@@ -801,8 +804,8 @@ export function IslandHub({
               </span>
             </div>
           ) : null}
-          {moment !== null && target?.residentId && door ? (
-            <ResidentAtDoor
+          {moments && moment !== null && target?.residentId && door ? (
+            <moments.ResidentAtDoor
               gameData={gameData}
               residentId={target.residentId}
               at={door.at}
@@ -981,8 +984,8 @@ export function IslandHub({
                 />
               )}
             </div>
-          ) : moment !== null && target?.residentId ? (
-            <MovedInCard
+          ) : moments && moment !== null && target?.residentId ? (
+            <moments.MovedInCard
               gameData={gameData}
               residentId={target.residentId}
               onHear={() => {
@@ -1051,7 +1054,7 @@ export function IslandHub({
                 }
                 // The first run goes on to the beach once the welcome has been said.
                 await sayThrough(audio, { key: name.welcome });
-                await whenQuiet(audio);
+                await (await loadMoments()).whenQuiet(audio);
                 named();
               }, raise);
             }}
