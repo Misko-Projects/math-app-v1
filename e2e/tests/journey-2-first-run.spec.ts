@@ -7,7 +7,12 @@ import {
   playRound,
   untilSunset,
 } from '../fixtures/firstRunPlay';
-import { localEvents, type SeedEvent, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
+import {
+  localEvents,
+  type SeedEvent,
+  seedLocalChild,
+  seedLocalEvents,
+} from '../fixtures/localChild';
 import { openChild, placementScreen, startSorting } from '../fixtures/placementPlay';
 
 // Golden journey 2 (09 §3) and the first run around it (05 §10; Refs #26 slice 26b), tap only,
@@ -27,7 +32,11 @@ const kid = (n: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-async function begin(page: Page, child: ReturnType<typeof kid>, ...siblings: ReturnType<typeof kid>[]) {
+async function begin(
+  page: Page,
+  child: ReturnType<typeof kid>,
+  ...siblings: ReturnType<typeof kid>[]
+) {
   await page.clock.install({ time: START });
   await page.route('**/audio/manifest.json', (route) => route.abort());
   await seedLocalChild(page, child, ...siblings);
@@ -54,7 +63,11 @@ function builtIsland(by: string, level: 1 | 2 | 3): SeedEvent[] {
   ] as const) {
     if (l > level) break;
     events.push(
-      { type: 'building.upgraded', childId: by, payload: { instanceId: 'shell-cottage', level: l } },
+      {
+        type: 'building.upgraded',
+        childId: by,
+        payload: { instanceId: 'shell-cottage', level: l },
+      },
       {
         type: 'resident.arrived',
         childId: by,
@@ -105,11 +118,7 @@ test('golden journey 2: a kindergartner’s first run, by taps, to the sunset', 
   const creator = page.getByTestId('creator');
   await expect(creator).toBeVisible();
   await creator.getByRole('tab', { name: 'Your buddy', exact: true }).click();
-  await creator
-    .getByRole('radiogroup', { name: 'Pick a buddy' })
-    .getByRole('radio')
-    .nth(1)
-    .click();
+  await creator.getByRole('radiogroup', { name: 'Pick a buddy' }).getByRole('radio').nth(1).click();
   await creator.getByRole('button', { name: 'Done!' }).click();
 
   // 3. The island's name: the sheet opens by itself on the island.
@@ -141,9 +150,9 @@ test('golden journey 2: a kindergartner’s first run, by taps, to the sunset', 
   expect(ofType(events, 'island.named').map((e) => e.payload.name)).toEqual(['Shell']);
   expect(ofType(events, 'placement.probe')).toHaveLength(12);
   expect(await cargoPaid(page, child.id)).toEqual({ stone: 7, light: 5 });
-  expect(
-    ofType(events, 'building.placed').map((e) => [e.childId, e.payload.buildingId]),
-  ).toEqual([[child.id, 'shell-cottage']]);
+  expect(ofType(events, 'building.placed').map((e) => [e.childId, e.payload.buildingId])).toEqual([
+    [child.id, 'shell-cottage'],
+  ]);
   expect(ofType(events, 'resident.arrived').map((e) => e.payload.residentId)).toEqual(['hobb']);
   expect(ofType(events, 'session.ended').map((e) => e.payload.reason)).toContain('wind-down');
 });
@@ -216,9 +225,9 @@ test('a sibling on a named island: no name step, the cottage’s next level, Lar
   expect(await cargoPaid(page, sibling.id)).toEqual({ stone: 8, light: 5 });
   const events = await localEvents(page);
   expect(ofType(events, 'island.named')).toHaveLength(1);
-  expect(
-    ofType(events, 'building.upgraded').map((e) => [e.childId, e.payload.level]),
-  ).toEqual([[sibling.id, 2]]);
+  expect(ofType(events, 'building.upgraded').map((e) => [e.childId, e.payload.level])).toEqual([
+    [sibling.id, 2],
+  ]);
 });
 
 test('a child with weeks of play gets the boxes and their materials, and nothing else', async ({

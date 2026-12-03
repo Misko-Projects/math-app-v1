@@ -130,7 +130,18 @@ async function typeOnPad(s: Locator, value: number): Promise<void> {
 
 /** Whether the spec can answer this probe right in its widget. */
 export async function canAnswer(page: Page): Promise<boolean> {
+  // The widget's controls are drawn (a flash card's after its flash) before the spec looks.
+  await expect(async () => {
+    if ((await stage(page).getByRole('button').count()) === 0) {
+      await page.clock.runFor(500);
+      throw new Error('drawing');
+    }
+  }).toPass();
   const format = await stage(page).locator('.ni-widget').getAttribute('data-format');
+  if (format === 'tenframe-fill' || format === 'shape-sort') {
+    const a = (await currentItem(page)).answer as unknown as { checker?: string };
+    return a.checker === 'tenframe.total' || a.checker === 'select.exactSet';
+  }
   // The workshop specs' hundred-chart answerer knows only "what comes next".
   if (format === 'hundred-chart')
     return (await stage(page).locator('.ni-hc[data-mode="next"]').count()) > 0;
@@ -149,7 +160,7 @@ export async function canAnswer(page: Page): Promise<boolean> {
   );
 }
 
-async function currentItem(page: Page) {
+export async function currentItem(page: Page) {
   const template = (await probe(page).getAttribute('data-template')) ?? '';
   const seed = Number(await probe(page).getAttribute('data-seed'));
   return probeItem(template, seed);
@@ -170,6 +181,20 @@ export async function answerProbe(
   const answer = format === 'order' ? undefined : ANSWER[format];
   if (format === 'order') {
     await orderFromItem(s, await currentItem(page));
+  } else if (format === 'tenframe-fill' || format === 'shape-sort') {
+    const item = await currentItem(page);
+    const a = item.answer as unknown as { target: { n?: number; ids?: string[] } };
+    if (format === 'tenframe-fill') {
+      // Make n: fill the empty boxes after the ones already there, up to n.
+      const start = Number((item.params as { start?: number }).start ?? 0);
+      for (let i = start + 1; i <= (a.target.n ?? 0); i += 1)
+        await s.getByRole('button', { name: `Box ${i}`, exact: true }).click();
+    } else {
+      // Find every one: each card of the set.
+      for (const id of a.target.ids ?? [])
+        await s.locator(`.ni-ssort__card[data-id="${id}"]`).click();
+    }
+    await s.getByRole('button', { name: 'Check' }).click();
   } else if (format === 'number-line-jump') {
     await hopToTarget(s, await currentItem(page));
   } else if (answer) {

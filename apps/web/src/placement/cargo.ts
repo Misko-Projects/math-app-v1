@@ -20,7 +20,10 @@ import type { DataStore } from '@/data/store';
 
 /** A recipe dealt out in turns, one unit of each material while it has some left. */
 export function dealOrder(recipe: Recipe): MaterialId[] {
-  const left = Object.entries(recipe).map(([id, n]) => [id as MaterialId, n ?? 0] as const);
+  // The most-needed material first (ties by id), whatever order the recipe lists them in.
+  const left = Object.entries(recipe)
+    .map(([id, n]) => [id as MaterialId, n ?? 0] as const)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const counts = left.map(([, n]) => n);
   const out: MaterialId[] = [];
   for (let more = true; more; ) {

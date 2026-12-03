@@ -51,7 +51,9 @@ test('storyboard: a kindergartner at 960 × 600 with Shelly', async ({ page }) =
   };
   await seedLocalChild(page, child);
   // A new child's first run names the island before the boxes (05 §10 step 3).
-  await seedLocalEvents(page, [{ type: 'island.named', childId: child.id, payload: { name: 'Shell' } }]);
+  await seedLocalEvents(page, [
+    { type: 'island.named', childId: child.id, payload: { name: 'Shell' } },
+  ]);
   await openChild(page, child.name);
   expect(await placementScreen(page)).toBe('invite');
   await shot(page, '01-k960-invitation');
@@ -121,7 +123,10 @@ test('storyboard: grade 2 at 1280 × 800 with 22, to the end of the placement', 
   });
   await seedEvents(
     page,
-    [{ type: 'island.named', childId: child.id, ts: START, payload: { name: 'Shell' } }, ...earlier.events],
+    [
+      { type: 'island.named', childId: child.id, ts: START, payload: { name: 'Shell' } },
+      ...earlier.events,
+    ],
     contentVersion(),
   );
   await page.reload();

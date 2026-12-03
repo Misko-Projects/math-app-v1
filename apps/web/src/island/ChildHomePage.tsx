@@ -149,7 +149,8 @@ export function ChildHomePage() {
     boxesDone,
     left,
   });
-  const target = log && step === 'build' ? firstBuildTarget(content.store.gameData, log.island) : null;
+  const target =
+    log && step === 'build' ? firstBuildTarget(content.store.gameData, log.island) : null;
   // Whether today's end of the boxes leads to the first build.
   const afterBoxes =
     step === 'boxes'
@@ -199,7 +200,13 @@ export function ChildHomePage() {
           onChangeLook={changeLook}
           {...(cargo ? { cargo } : {})}
           {...(step === 'name'
-            ? { firstRun: { kind: 'name' as const, onNamed: readAgain, onLeave: () => setLeft(true) } }
+            ? {
+                firstRun: {
+                  kind: 'name' as const,
+                  onNamed: readAgain,
+                  onLeave: () => setLeft(true),
+                },
+              }
             : target
               ? { firstRun: { kind: 'build' as const, target } }
               : {})}
@@ -265,7 +272,9 @@ export function SunsetScreen({ child, session }: { child: ChildProfile; session:
   // The sunset came by itself: the keyboard's focus moves to its "Okay".
   const okay = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    okay.current?.querySelector<HTMLButtonElement>('button:last-of-type')?.focus({ preventScroll: true });
+    okay.current
+      ?.querySelector<HTMLButtonElement>('button:last-of-type')
+      ?.focus({ preventScroll: true });
   }, []);
   return (
     <div className="relative h-dvh min-h-[600px] w-full overflow-hidden" data-testid="sunset">

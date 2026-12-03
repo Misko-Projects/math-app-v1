@@ -127,7 +127,11 @@ describe('firstRunStep', () => {
   });
 
   it('a sibling on a named island: no name step, and the cottage’s next level to build', () => {
-    const events = [placed(KID, 'shell-cottage', 1), attempt(SIB, 'placement', 5), probe(SIB, 1, 5)];
+    const events = [
+      placed(KID, 'shell-cottage', 1),
+      attempt(SIB, 'placement', 5),
+      probe(SIB, 1, 5),
+    ];
     const isl = island({ name: 'Shell', buildings: cottage(1) });
     const child = { id: SIB, guide: '22', avatarMade: true };
     expect(firstRunStep(base({ child, log: { events, island: isl } }))).toBe('boxes');

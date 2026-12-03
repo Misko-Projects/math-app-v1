@@ -41,7 +41,9 @@ async function begin(page: Page, child: ReturnType<typeof kid>) {
   await page.route('**/audio/manifest.json', (route) => route.abort());
   await seedLocalChild(page, child);
   // A new child's first run names the island before the boxes (05 §10 step 3): it has a name.
-  await seedLocalEvents(page, [{ type: 'island.named', childId: child.id, payload: { name: 'Shell' } }]);
+  await seedLocalEvents(page, [
+    { type: 'island.named', childId: child.id, payload: { name: 'Shell' } },
+  ]);
   await openChild(page, child.name);
 }
 

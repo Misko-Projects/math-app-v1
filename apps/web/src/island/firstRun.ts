@@ -47,8 +47,7 @@ export function isNewcomer(events: readonly AnyEventEnvelope[], childId: ChildId
 export function hasBuilt(events: readonly AnyEventEnvelope[], childId: ChildId): boolean {
   return events.some(
     (e) =>
-      sameChild(e, childId) &&
-      (isEvent(e, 'building.placed') || isEvent(e, 'building.upgraded')),
+      sameChild(e, childId) && (isEvent(e, 'building.placed') || isEvent(e, 'building.upgraded')),
   );
 }
 

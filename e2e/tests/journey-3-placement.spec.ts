@@ -44,7 +44,10 @@ test('journey 3: grade 2, above grade, every answer right: grade-3 skills assume
   // A new child's first run named the island before the boxes (05 §10 step 3).
   await seedEvents(
     page,
-    [{ type: 'island.named', childId: CHILD.id, ts: START, payload: { name: 'Shell' } }, ...earlier.events],
+    [
+      { type: 'island.named', childId: CHILD.id, ts: START, payload: { name: 'Shell' } },
+      ...earlier.events,
+    ],
     contentVersion(),
   );
   await page.reload();

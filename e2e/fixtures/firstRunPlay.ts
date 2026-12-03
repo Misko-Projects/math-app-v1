@@ -35,7 +35,9 @@ export async function playRound(page: Page, opts: { stopAfter?: number } = {}): 
         .getByTestId('pier-stage')
         .locator('.ni-widget')
         .getAttribute('data-format');
-      round.unanswered.push(format ?? '?');
+      round.unanswered.push(
+        `${format ?? '?'}:${await page.getByTestId('placement-probe').getAttribute('data-template')}`,
+      );
       await skipProbe(page);
       round.skipped += 1;
     }
@@ -70,8 +72,7 @@ export async function untilSunset(page: Page, seconds = 30): Promise<void> {
   await expect(page.getByTestId('sunset')).toBeVisible();
 }
 
-export const ofType = (events: LocalEvent[], type: string) =>
-  events.filter((e) => e.type === type);
+export const ofType = (events: LocalEvent[], type: string) => events.filter((e) => e.type === type);
 
 /** What the adventure's boxes have paid this child, in all. */
 export async function cargoPaid(page: Page, childId: string): Promise<Record<string, number>> {

@@ -44,11 +44,11 @@ import {
   ReplayButton,
   type RequestCardInfo,
   RequestColumn,
-  sayLines,
-  sayThrough,
   roadMarkBoxes,
   Sheet,
   SpeechBubble,
+  sayLines,
+  sayThrough,
   terrainOf,
   useNarrationText,
   useSpeech,
@@ -272,10 +272,7 @@ export function IslandHub({
 
   // The island waits for a request that is still being written (the child just left it).
   const idle = hub.picked === null;
-  const made = [
-    ...(cargo ? units(cargo) : []),
-    ...(hub.result ? units(hub.result.materials) : []),
-  ];
+  const made = [...(cargo ? units(cargo) : []), ...(hub.result ? units(hub.result.materials) : [])];
   // The first run's moment after the first build: the resident at the door, then the day's end.
   const target = firstRun?.kind === 'build' ? firstRun.target : null;
   // `door`: the guide says a new friend lives here, then the resident says their line from their
@@ -309,28 +306,28 @@ export function IslandHub({
   const line = firstLine
     ? firstLine
     : build.placing
-    ? 'ui.build.place'
-    : build.construction
-      ? 'ui.build.working'
-      : decorate.open && decorate.ready
-        ? decorate.selected
-          ? 'ui.decor.place'
-          : decorate.items.some((i) => i.pos === null)
-            ? 'ui.decor.pick'
-            : 'ui.decor.all'
-        : decorate.capped
-          ? 'ui.decor.closed'
-          : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
-            ? 'ui.island.displaced'
-            : firstRun?.kind === 'name'
-              ? 'ui.island.name.pick'
-              : target
-                ? 'ui.firstrun.build'
-            : made.length > 0
-              ? 'ui.island.made'
-              : welcome
-                ? welcome.welcome
-                : 'ui.island.hello';
+      ? 'ui.build.place'
+      : build.construction
+        ? 'ui.build.working'
+        : decorate.open && decorate.ready
+          ? decorate.selected
+            ? 'ui.decor.place'
+            : decorate.items.some((i) => i.pos === null)
+              ? 'ui.decor.pick'
+              : 'ui.decor.all'
+          : decorate.capped
+            ? 'ui.decor.closed'
+            : island && displaced?.some((key) => displacedKeys(island, child.id).includes(key))
+              ? 'ui.island.displaced'
+              : firstRun?.kind === 'name'
+                ? 'ui.island.name.pick'
+                : target
+                  ? 'ui.firstrun.build'
+                  : made.length > 0
+                    ? 'ui.island.made'
+                    : welcome
+                      ? welcome.welcome
+                      : 'ui.island.hello';
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
@@ -353,13 +350,14 @@ export function IslandHub({
     } else say(line);
     if (displaced.length > 0) markDisplacedTold(displaced);
     if (welcome && line === welcome.welcome) markWelcomed(child.id, welcome);
-  }, [idle, displaced, welcome, line, say, child.id, laid, countOn]);
+  }, [idle, displaced, welcome, line, say, child.id, laid, countOn, audio, target]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
   // sheet (the first child), and the build sheet on the first home.
   const firstKind = firstRun?.kind ?? null;
   useEffect(() => {
-    if (firstKind === 'name' && island && island.name === null) setNaming((n) => (n === 'closed' ? 'open' : n));
+    if (firstKind === 'name' && island && island.name === null)
+      setNaming((n) => (n === 'closed' ? 'open' : n));
   }, [firstKind, island]);
   const buildOpened = useRef(false);
   const { ready: buildReady, openSheet } = build;
@@ -978,7 +976,11 @@ export function IslandHub({
               }}
               home={
                 <BuildingArtView
-                  id={target.building.art.replace(/^building\//, '') as Parameters<typeof BuildingArtView>[0]['id']}
+                  id={
+                    target.building.art.replace(/^building\//, '') as Parameters<
+                      typeof BuildingArtView
+                    >[0]['id']
+                  }
                   stage={target.level}
                   size={72}
                 />

@@ -52,6 +52,10 @@ describe('placementCargo', () => {
     ]);
   });
 
+  it('deals the same order whatever order the recipe lists its materials in', () => {
+    expect(dealOrder({ light: 3, stone: 5 })).toEqual(dealOrder({ stone: 5, light: 3 }));
+  });
+
   it('one unit a box, never less than the first build for a newcomer', () => {
     expect(placementCargo([], PID, NEWCOMER)).toEqual({});
     expect(placementCargo(boxes(1), PID, NEWCOMER)).toEqual({ stone: 5, light: 3 });
