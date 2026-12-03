@@ -2819,3 +2819,14 @@ ui.placement.to-island:
 ui.placement.progress:
   text: "Boxes sorted"
   level: K
+ui.firstrun.build-go:
+  text: "Let's build!"
+  level: K
+ui.firstrun.build:
+  text: "Let's build a home for a new friend!"
+  voice: guide
+  level: K
+ui.firstrun.day-done:
+  text: "What a great first day! The sun is going down."
+  voice: guide
+  level: K

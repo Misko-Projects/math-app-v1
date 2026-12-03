@@ -247,11 +247,14 @@ function Card({
   gameData,
   mode,
   onBuy,
+  highlighted = false,
 }: {
   card: BuildCard;
   gameData: Pick<GameData, 'materials' | 'buildings'>;
   mode: PileMode;
   onBuy: (card: BuildCard) => void;
+  /** The first run points here: a sunshine ring around the card's build key (still under reduced motion). */
+  highlighted?: boolean;
 }) {
   const text = useNarrationText();
   const { say } = useSpeech();
@@ -271,7 +274,7 @@ function Card({
           : null;
   // The card's action: Build / Make it bigger, or why not yet (what unlocks it, and the speaker
   // that says why).
-  const buy =
+  const key =
     card.state === 'ready' ? (
       <BigButton
         label={card.instanceId === null ? 'ui.build.build' : 'ui.build.upgrade'}
@@ -280,6 +283,18 @@ function Card({
         onPress={() => onBuy(card)}
       />
     ) : null;
+  const buy =
+    key && highlighted ? (
+      <span
+        className="motion-loop inline-flex rounded-full ring-4 ring-sunshine ring-offset-4 ring-offset-paper"
+        style={{ animation: 'var(--animate-pulse-soft)' }}
+        data-testid="build-pointed"
+      >
+        {key}
+      </span>
+    ) : (
+      key
+    );
   const unlocks =
     card.state === 'locked' ? (
       <>
@@ -387,6 +402,7 @@ export default function BuildSheet({
   gameData,
   mode,
   onBuy,
+  highlight,
 }: {
   open: boolean;
   onClose: () => void;
@@ -395,16 +411,22 @@ export default function BuildSheet({
   mode: PileMode;
   /** The child chose a card that can be bought now. */
   onBuy: (card: BuildCard) => void;
+  /** The building the first run points at (05 §10 step 5): the sheet opens on its page. */
+  highlight?: string;
 }) {
-  const [page, setPage] = useState(0);
-  // Every opening starts on the first page: what can be bought now.
+  const { textLabels } = useUiPreferences();
+  const plan = pagesOf(cards, textLabels);
+  const pointed = Math.max(
+    0,
+    plan.findIndex((p) => p.some((c) => c.building.id === highlight)),
+  );
+  const [page, setPage] = useState(pointed);
+  // Every opening starts on the first page (what can be bought now), or on the pointed card's.
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
-    if (open) setPage(0);
+    if (open) setPage(pointed);
   }
-  const { textLabels } = useUiPreferences();
-  const plan = pagesOf(cards, textLabels);
   const pages = Math.max(1, plan.length);
   const at = Math.min(page, pages - 1);
   const shown = plan[at] ?? [];
@@ -455,6 +477,7 @@ export default function BuildSheet({
               gameData={gameData}
               mode={mode}
               onBuy={onBuy}
+              highlighted={card.building.id === highlight}
             />
           ))}
         </ul>
