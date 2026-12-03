@@ -26,6 +26,11 @@ export interface ChildProfile {
    * kept and drawn as the first guide.
    */
   guide?: GuideId;
+  /**
+   * The child has been through the Character Creator (05 §10 step 2). Absent: the creator opens
+   * once, after the guide chooser, on the stored look. Synced with the profile (LWW).
+   */
+  avatarMade?: true;
   createdAt: number;
   updatedAt: number;
   deletedAt?: number;
@@ -43,6 +48,7 @@ export const childProfileSchema = z.object({
   avatar: avatarSpecSchema,
   picturePasswordHash: z.string().min(1).nullable(),
   guide: guideIdSchema.optional(),
+  avatarMade: z.literal(true).optional(),
   createdAt: msEpochSchema,
   updatedAt: msEpochSchema,
   deletedAt: msEpochSchema.optional(),

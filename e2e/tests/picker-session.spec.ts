@@ -54,6 +54,12 @@ async function chooseGuide(page: Page): Promise<void> {
     await page.getByRole('button', { name: '22, the bunny' }).click();
     await page.getByRole('button', { name: "Let's go!" }).click();
   }
+  // Then, once, the Character Creator (05 §10 step 2): Done keeps the look as it is.
+  const creator = page.getByTestId('creator');
+  await expect(creator.or(page.getByTestId('child-home'))).toBeVisible();
+  if (await creator.isVisible()) {
+    await creator.getByRole('button', { name: 'Done!' }).click();
+  }
   await expect(page.getByTestId('child-home')).toBeVisible();
   await expect(
     page.getByTestId('island-guide').locator('svg[data-character="guide"]'),

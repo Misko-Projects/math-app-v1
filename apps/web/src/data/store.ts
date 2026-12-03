@@ -14,6 +14,7 @@ import {
 } from '@number-island/engine/shell';
 import {
   type AnyEventEnvelope,
+  type AvatarSpec,
   anyEventEnvelopeSchema,
   type ChildId,
   type ChildProfile,
@@ -36,6 +37,7 @@ import {
   type InventoryState,
   type IslandState,
   inboundEventEnvelopeSchema,
+  type KnownEventEnvelope,
   type LearnerState,
   MAX_EVENT_PAYLOAD_BYTES,
   parseSettingsKey,
@@ -189,6 +191,17 @@ export interface DataStore {
    * wins the next LWW sync (08 §4), offline included (it is pushed when the device syncs).
    */
   setGuide(childId: ChildId, guide: GuideId): Promise<ChildProfile>;
+  /**
+   * Records the look the child confirmed in the Character Creator and marks the creator as done
+   * (`avatarMade`), on the current row, as `setGuide` does (a shared field: `updatedAt` moves past
+   * now and the row's stamp). With `event`, the look's `avatar.updated` event is appended in the
+   * same transaction, so the profile and its event commit together or not at all.
+   */
+  setAvatar(
+    childId: ChildId,
+    avatar: AvatarSpec,
+    opts?: { event?: 'creator' | 'photo-suggestion' },
+  ): Promise<ChildProfile>;
   /** LWW merge (see `MergeSource` for ties); returns how many documents changed. */
   mergeProfiles(profiles: readonly unknown[], opts: { source: MergeSource }): Promise<number>;
   allProfiles(): Promise<ChildProfile[]>;
@@ -521,6 +534,78 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
 
   // ---------- API ----------
 
+  /**
+   * Validates and writes one event, inside the caller's transaction (which must be 'rw' over all
+   * tables); listeners are not told: the caller notifies after its transaction commits.
+   */
+  async function writeEvent<T extends AppendableEventType>(
+    record: DeviceRecord,
+    type: T,
+    payload: EventPayloads[T],
+    childId: ChildId | null,
+  ): Promise<KnownEventEnvelope> {
+    const dev = (await db.device.get('device')) ?? record;
+    const parsed = eventEnvelopeSchema.safeParse({
+      id: newId(),
+      familyId: dev.familyId,
+      childId,
+      deviceId: dev.deviceId,
+      ts: now(),
+      type,
+      v: 1,
+      payload,
+      contentVersion: content.contentVersion,
+    });
+    if (!parsed.success) {
+      throw new DataStoreError('invalid_event', `invalid ${type} event`, parsed.error.issues);
+    }
+    // What the server would refuse must never enter the log: the stored payload over 8 KB
+    // (08 §4), measured on the parsed event that is written, or oversized strings (08 §3).
+    const bytes = eventPayloadBytes(parsed.data);
+    if (bytes === null || bytes > MAX_EVENT_PAYLOAD_BYTES) {
+      throw new DataStoreError(
+        'invalid_event',
+        `${type} payload is ${bytes ?? 'not JSON'} bytes; the limit is ${MAX_EVENT_PAYLOAD_BYTES}`,
+      );
+    }
+    if (!admissible(parsed.data)) {
+      throw new DataStoreError(
+        'invalid_event',
+        `type plus contentVersion exceed ${MAX_EVENT_ENVELOPE_STRING_BYTES} bytes`,
+      );
+    }
+    const deleted = await tombstoned();
+    if (childId !== null && deleted.has(childKey(childId))) {
+      throw new DataStoreError('child_deleted', 'this child was deleted');
+    }
+    const e = parsed.data;
+    if (e.type === 'session.ended') {
+      const sessionId = e.payload.sessionId.toLowerCase();
+      const ends = await db.events.where('type').equals('session.ended').toArray();
+      const endsIt = (stored: { payload: unknown }) => {
+        const id = (stored.payload as { sessionId?: unknown }).sessionId;
+        return typeof id === 'string' && id.toLowerCase() === sessionId;
+      };
+      if (ends.some(endsIt)) {
+        throw new DataStoreError('session_ended', 'this session has already ended');
+      }
+    }
+    await db.events.add({ ...e, synced: 0 });
+    await reconcile([e], { deleted });
+    return e;
+  }
+
+  /** Tells the listeners about a committed event; a listener never fails the write. */
+  function notifyAppend(envelope: AnyEventEnvelope) {
+    for (const listener of listeners) {
+      try {
+        listener(envelope);
+      } catch {
+        // A listener (the sync client's nudge) must never fail an append that already committed.
+      }
+    }
+  }
+
   const store: DataStore = {
     db,
     content,
@@ -578,63 +663,10 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       }
       const { record } = await ensureDevice();
       const envelope = await db.transaction('rw', all, async () => {
-        const dev = (await db.device.get('device')) ?? record;
-        const parsed = eventEnvelopeSchema.safeParse({
-          id: newId(),
-          familyId: dev.familyId,
-          childId,
-          deviceId: dev.deviceId,
-          ts: now(),
-          type,
-          v: 1,
-          payload,
-          contentVersion: content.contentVersion,
-        });
-        if (!parsed.success) {
-          throw new DataStoreError('invalid_event', `invalid ${type} event`, parsed.error.issues);
-        }
-        // What the server would refuse must never enter the log: the stored payload over 8 KB
-        // (08 §4), measured on the parsed event that is written, or oversized strings (08 §3).
-        const bytes = eventPayloadBytes(parsed.data);
-        if (bytes === null || bytes > MAX_EVENT_PAYLOAD_BYTES) {
-          throw new DataStoreError(
-            'invalid_event',
-            `${type} payload is ${bytes ?? 'not JSON'} bytes; the limit is ${MAX_EVENT_PAYLOAD_BYTES}`,
-          );
-        }
-        if (!admissible(parsed.data)) {
-          throw new DataStoreError(
-            'invalid_event',
-            `type plus contentVersion exceed ${MAX_EVENT_ENVELOPE_STRING_BYTES} bytes`,
-          );
-        }
-        const deleted = await tombstoned();
-        if (childId !== null && deleted.has(childKey(childId))) {
-          throw new DataStoreError('child_deleted', 'this child was deleted');
-        }
-        const e = parsed.data;
-        if (e.type === 'session.ended') {
-          const sessionId = e.payload.sessionId.toLowerCase();
-          const ends = await db.events.where('type').equals('session.ended').toArray();
-          const endsIt = (stored: { payload: unknown }) => {
-            const id = (stored.payload as { sessionId?: unknown }).sessionId;
-            return typeof id === 'string' && id.toLowerCase() === sessionId;
-          };
-          if (ends.some(endsIt)) {
-            throw new DataStoreError('session_ended', 'this session has already ended');
-          }
-        }
-        await db.events.add({ ...e, synced: 0 });
-        await reconcile([e], { deleted });
-        return e;
+        // Awaited in the async scope: Dexie keeps the transaction open for its own zone only.
+        return await writeEvent(record, type, payload, childId);
       });
-      for (const listener of listeners) {
-        try {
-          listener(envelope);
-        } catch {
-          // A listener (the sync client's nudge) must never fail an append that already committed.
-        }
-      }
+      notifyAppend(envelope);
       return envelope as EventEnvelope<typeof type>;
     },
 
@@ -821,6 +853,43 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         await db.profiles.put(parsed.data);
         return parsed.data;
       });
+    },
+
+    async setAvatar(childId, avatar, opts = {}) {
+      // The device record first (the event needs it), outside the transaction that writes both.
+      const { record } = await ensureDevice();
+      let written: AnyEventEnvelope | null = null;
+      const saved = await db.transaction('rw', all, async () => {
+        if ((await tombstoned()).has(childKey(childId))) {
+          throw new DataStoreError('child_deleted', 'this child was deleted');
+        }
+        const current = await db.profiles.get(childId);
+        if (!current) throw new DataStoreError('invalid_profile', 'no such child profile');
+        const updatedAt = Math.max(now(), current.updatedAt + 1);
+        const parsed = childProfileSchema.safeParse({
+          ...current,
+          avatar,
+          avatarMade: true,
+          updatedAt,
+        });
+        if (!parsed.success) {
+          throw new DataStoreError('invalid_profile', 'invalid child profile', parsed.error.issues);
+        }
+        await db.profiles.put(parsed.data);
+        if (opts.event) {
+          // In this transaction: a failed event write rolls the profile back too.
+          written = await writeEvent(
+            record,
+            'avatar.updated',
+            { avatar, source: opts.event },
+            childId,
+          );
+        }
+        return parsed.data;
+      });
+      // Listeners hear of the event only once both are committed.
+      if (written) notifyAppend(written);
+      return saved;
     },
 
     async mergeProfiles(list, { source }) {

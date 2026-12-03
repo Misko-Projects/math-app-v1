@@ -9,7 +9,8 @@
     "./primitives.css": "./src/styles/primitives.css",
     "./art.css": "./src/art/art.css",
     "./stimulus": "./src/widgets/kit/StimulusView.tsx",
-    "./avatar": "./src/art/avatar/index.ts"
+    "./avatar": "./src/art/avatar/index.ts",
+    "./creator": "./src/patterns/creator/index.ts"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006",

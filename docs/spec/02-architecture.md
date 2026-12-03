@@ -462,8 +462,16 @@ export interface ChildProfile {
   avatar: AvatarSpec;
   picturePasswordHash: string | null; // salted local hash (08 §3)
   guide?: GuideId;                  // the guide the child chose (05 §1, §10); see below
+  avatarMade?: true;                // the child has been through the Character Creator (05 §10 step 2)
   createdAt: number; updatedAt: number; deletedAt?: number;
 }
+// avatarMade: optional like guide, set when the child taps Done in the creator (changed or not),
+// with the same rule: updatedAt moves past now and the row's stamp, so it syncs with the profile
+// (whole-document LWW), offline included; readers that do not know it strip it (z.object). A live
+// profile without it opens the creator once, after the guide chooser, on its stored look. The look
+// itself is `avatar`; each change the child confirms also appends one `avatar.updated` event
+// ({ avatar, source: 'creator' | 'photo-suggestion' }) for the log. Leaving the creator (Home, the
+// wind-down after Done or Home, a reload) writes nothing.
 // GuideId = string (kebab id from the ui guide registry: 'shelly', '22'). Optional, so existing
 // profiles, backups and older devices stay valid with no migration: a profile without it shows the
 // guide chooser before the child's next session. Choosing sets it and moves updatedAt past both now

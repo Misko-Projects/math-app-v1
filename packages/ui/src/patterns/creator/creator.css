@@ -1,0 +1,452 @@
+/*
+ * The Character Creator (06 §2; issue #19). Measured at task 0: tiles 80 px at 960 × 600 (06 §4's
+ * K target) and 96 px at 1280 × 800, 12 px apart, 7 to a row; every page fits with no scroll.
+ * Look check 2: the tiles lie on one felt board in a wood frame; the doll stands on a felt rug; a
+ * group starts with a felt tag picture; a locked item is two tiles wide (the item, pale, and the
+ * building or stars that earn it). No per-tile filters.
+ */
+.ni-creator {
+  --ct: 80px;
+  --cg: 12px;
+  --stage-w: 266px;
+  --doll-h: 334px;
+  --tab: 80px;
+  position: relative;
+  width: 100%;
+  height: var(--creator-h, 100dvh);
+  min-height: 600px;
+  overflow: hidden;
+}
+@media (min-width: 1200px) and (min-height: 760px) {
+  .ni-creator {
+    --ct: 96px;
+    --stage-w: 400px;
+    --doll-h: 500px;
+    --tab: 96px;
+  }
+}
+/* The creator's own quiet backdrop (evidence review): a soft sky over sand felt, no scenery
+   behind any control or caption. */
+.ni-creator__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    linear-gradient(
+      to bottom,
+      var(--color-sky-light) 0%,
+      var(--color-paper) 45%,
+      var(--color-sand) 100%
+    );
+  background-blend-mode: soft-light;
+}
+.ni-creator__main {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--stage-w) 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 12px 18px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px 12px;
+}
+.ni-creator__top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--cg);
+}
+.ni-creator__side {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: var(--tab);
+}
+.ni-creator__done .ni-btn {
+  padding: 0 16px;
+}
+.ni-creator__tabs {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: var(--cg);
+}
+.ni-creator__done {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
+/* Tabs, page chips and tiles are the felt choice tile (kit .ni-pick), square, picture only. */
+.ni-creator .ni-pick.ni-creator__tab,
+.ni-creator .ni-pick.ni-creator__chip,
+.ni-creator .ni-pick.ni-creator__tile {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 5px;
+  --pick-bg: var(--color-paper);
+}
+.ni-creator__tab {
+  width: var(--tab);
+  height: var(--tab);
+}
+.ni-creator__chip,
+.ni-creator__tile {
+  width: var(--ct);
+  height: var(--ct);
+}
+.ni-creator .ni-pick[data-selected="true"] {
+  --pick-bg: var(--color-sunshine-light);
+}
+.ni-creator__pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.ni-creator__tile-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ni-creator__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+}
+.ni-creator__doll {
+  position: relative;
+  width: 100%;
+  height: var(--doll-h);
+}
+/* A round felt rug under the doll's feet (one flat shape, no filter). */
+.ni-creator__rug {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: 78%;
+  height: 13%;
+  transform: translateX(-50%);
+  border: 3px solid var(--color-coral-deep, #b5553f);
+  border-radius: 50%;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-coral-light, #f2b8a6);
+  background-blend-mode: soft-light;
+}
+.ni-creator__rug::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: var(--stitch-width) dashed rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+}
+.ni-creator__doll-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ni-creator__buddy {
+  position: absolute;
+  left: -6px;
+  bottom: -4px;
+  pointer-events: none;
+}
+.ni-creator__tools {
+  display: flex;
+  gap: var(--cg);
+}
+/* Captions wrap inside their button's width, so the three keys fit the stage. */
+.ni-creator__tools .ni-iconbtn-wrap {
+  width: var(--tab);
+}
+.ni-creator__tools .ni-caption {
+  max-width: var(--tab);
+  white-space: normal;
+  text-align: center;
+}
+
+.ni-creator__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cg);
+  min-height: 0;
+}
+.ni-creator__chips {
+  display: flex;
+  gap: var(--cg);
+}
+/* The felt board the tiles lie on: a wood frame (even width), green felt, a running stitch. */
+.ni-creator__board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: flex-start;
+  padding: 3px;
+  border: 3px solid var(--color-wood-deep);
+  border-radius: var(--radius-card);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-leaf-light);
+  background-blend-mode: soft-light;
+}
+.ni-creator__board::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: var(--stitch-width) dashed rgb(255 255 255 / 0.7);
+  border-radius: calc(var(--radius-card) - 4px);
+  pointer-events: none;
+}
+.ni-creator__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cg);
+}
+.ni-creator__grid {
+  display: grid;
+  grid-template-columns: repeat(7, var(--ct));
+  grid-auto-rows: var(--ct);
+  gap: var(--cg);
+}
+/* A group's header: a flat felt tag with the group's picture (not a button: no ledge). */
+.ni-creator__head {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: calc(var(--ct) * 0.72);
+  height: calc(var(--ct) * 0.72);
+  margin: auto;
+  padding: 6px;
+  border-radius: 12px 12px 12px 26px;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    rgb(255 246 226 / 0.75);
+  background-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+/* Locked: two tiles wide; the item pale on the left, what earns it on the right. */
+.ni-creator .ni-pick.ni-creator__tile[data-locked] {
+  grid-column: span 2;
+  width: auto;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.ni-creator__tile[data-locked] .ni-creator__tile-pic {
+  width: calc(var(--ct) - 10px);
+  flex: 0 0 auto;
+  opacity: 0.4;
+}
+.ni-creator__earn {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: calc(var(--radius-pebble) - 8px);
+  background: var(--color-sky-light);
+  overflow: hidden;
+  pointer-events: none;
+}
+.ni-creator__earn > * {
+  width: 100%;
+  height: 100%;
+}
+/* "Learn N things": a star with the count as a plain numeral. */
+.ni-creator__stars {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.ni-creator__stars > svg {
+  position: absolute;
+  inset: 6%;
+  width: 88%;
+  height: 88%;
+}
+.ni-creator__stars > span {
+  position: relative;
+  padding-top: 0.15em;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: calc(var(--ct) * 0.3);
+  font-weight: 800;
+  line-height: 1;
+}
+.ni-creator__tile[data-wiggle] {
+  animation: ni-creator-wiggle 420ms ease-in-out;
+}
+@keyframes ni-creator-wiggle {
+  25% {
+    transform: rotate(-4deg);
+  }
+  75% {
+    transform: rotate(4deg);
+  }
+}
+
+.ni-creator__buddies {
+  display: grid;
+  grid-template-columns: repeat(4, calc(var(--ct) * 1.65));
+  grid-auto-rows: calc(var(--ct) * 1.65);
+  gap: var(--cg);
+}
+.ni-creator .ni-pick.ni-creator__buddy-tile {
+  margin: 0;
+  padding: 4px 4px 30px;
+  --pick-bg: var(--color-paper);
+}
+.ni-creator .ni-pick.ni-creator__buddy-tile[data-selected="true"] {
+  --pick-bg: var(--color-sunshine-light);
+}
+.ni-creator__count {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* The picture note: the bow alone, an arrow down, the hat. */
+.ni-creator__bubble {
+  position: absolute;
+  bottom: 6%;
+  right: -8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border: 3px solid var(--color-sea-dark);
+  border-radius: var(--radius-card);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-paper);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
+}
+.ni-creator__bubble-pic {
+  display: block;
+  width: 52px;
+  height: 52px;
+}
+.ni-creator__bubble-arrow {
+  width: 22px;
+  height: 22px;
+}
+
+/* The doll's arms (pivots at the shoulders, 19a): wave on open, think at the dice, cheer at Done. */
+.ni-creator__doll[data-anim="wave"] .ni-av-arm-r {
+  animation: ni-creator-arm-wave 1.6s ease-in-out 1;
+}
+.ni-creator__doll[data-anim="think"] .ni-av-arm-l {
+  animation: ni-creator-arm-think 0.9s ease-in-out 1;
+}
+.ni-creator__doll[data-anim="cheer"] .ni-av-arm-l {
+  animation: ni-creator-arm-cheer-l 0.6s ease-in-out 2;
+}
+.ni-creator__doll[data-anim="cheer"] .ni-av-arm-r {
+  animation: ni-creator-arm-cheer-r 0.6s ease-in-out 2;
+}
+@keyframes ni-creator-arm-wave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20%,
+  60% {
+    transform: rotate(-140deg);
+  }
+  40%,
+  80% {
+    transform: rotate(-115deg);
+  }
+}
+@keyframes ni-creator-arm-think {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30%,
+  70% {
+    transform: rotate(125deg);
+  }
+}
+@keyframes ni-creator-arm-cheer-l {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(150deg);
+  }
+}
+@keyframes ni-creator-arm-cheer-r {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-150deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ni-creator__tile[data-wiggle],
+  .ni-creator__doll[data-anim] .ni-av-arm-l,
+  .ni-creator__doll[data-anim] .ni-av-arm-r {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-creator__tile[data-wiggle],
+[data-reduced-motion="true"] .ni-creator__doll[data-anim] .ni-av-arm-l,
+[data-reduced-motion="true"] .ni-creator__doll[data-anim] .ni-av-arm-r {
+  animation: none;
+}
+
+/*
+ * Portrait (06 §1: 800 × 1280 is a design viewport): the doll and its keys stand above the board,
+ * side by side, and Done takes its own line under the tabs; tiles stay 80 px, seven to a row.
+ */
+@media (orientation: portrait) {
+  .ni-creator__main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+    justify-items: center;
+  }
+  .ni-creator__top {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .ni-creator__done {
+    flex: 1 0 100%;
+  }
+  .ni-creator__stage {
+    flex-direction: row;
+    justify-content: center;
+    gap: 24px;
+  }
+  .ni-creator__doll {
+    width: 300px;
+  }
+  .ni-creator__tools {
+    flex-direction: column;
+  }
+}

@@ -234,6 +234,65 @@ function FestivalHat({ w }: { w: number }) {
   );
 }
 
+/**
+ * The outermost points of a hat (head units, before the head's scale): its top corners and brim
+ * ends, as each drawing below makes them. A crop that shows the head keeps these inside it (the
+ * bust, AvatarDoll), so a wide hat is never cut (19a follow-up: the captain hat's flared corners).
+ */
+export function hatOutline(
+  id: string | null,
+  hairClass: HairClass,
+): readonly (readonly [number, number])[] {
+  if (!id) return [];
+  const w = BRIM_HALF[hairClass];
+  const cw = crownOf(w);
+  switch (id) {
+    case 'beanie':
+      return [
+        [100 - w - 2, BRIM_Y - 5],
+        [100 + w + 2, BRIM_Y - 5],
+        [100, CROWN - 7],
+      ];
+    case 'sun-hat': {
+      const rx = Math.min(w + 22, 88);
+      return [
+        [100 - rx, BRIM_Y + 2],
+        [100 + rx, BRIM_Y + 2],
+        [100, CROWN + 2],
+      ];
+    }
+    case 'hat-captain':
+      return [
+        [100 - cw, BRIM_Y - 22],
+        [100 + cw, BRIM_Y - 22],
+        [100 - w - 1, BRIM_Y - 6],
+        [100 + w + 1, BRIM_Y - 6],
+      ];
+    case 'hat-flower-crown':
+      return [
+        [42, BRIM_Y + 6],
+        [158, BRIM_Y + 6],
+        [100, BRIM_Y - 22],
+      ];
+    case 'hat-festival': {
+      const half = Math.min(w, 46);
+      return [
+        [100 - half - 1, BRIM_Y + 1],
+        [100 + half + 1, BRIM_Y + 1],
+        [100, CROWN - 10],
+      ];
+    }
+    default: {
+      const t = Math.min(w + 22, 86);
+      return [
+        [100 - w - 1, BRIM_Y - 3],
+        [100 + t, BRIM_Y + 7],
+        [100, CROWN - 4],
+      ];
+    }
+  }
+}
+
 /** Whether a hat hides the hair above BRIM_Y (a flower crown sits on the hair and hides none). */
 export function hatCovers(id: string | null): boolean {
   return id !== null && id !== 'hat-flower-crown';

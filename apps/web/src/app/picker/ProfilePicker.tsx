@@ -7,7 +7,13 @@
 // "Tap to start" covers the picker, and its tap unlocks audio and then asks who is playing.
 
 import type { ChildProfile } from '@number-island/shared';
-import { ReplayButton, useNarrationText, useSpeech } from '@number-island/ui';
+import {
+  Pebbling,
+  pebblingFromResident,
+  ReplayButton,
+  useNarrationText,
+  useSpeech,
+} from '@number-island/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useProfiles } from '@/data/hooks';
@@ -277,6 +283,11 @@ function ProfileCard({
   dimmed: boolean;
   onPress: () => void;
 }) {
+  // The child's buddy (05 §10 step 2) stands at the doll's feet, clear of the letter tag.
+  const { content } = useAppServices();
+  const buddy =
+    content.store.gameData.residents.find((r) => r.id === child.avatar.buddy && r.starterBuddy) ??
+    null;
   return (
     <button
       type="button"
@@ -294,13 +305,24 @@ function ProfileCard({
         dimmed ? 'opacity-60' : '',
       ].join(' ')}
     >
-      <ChildAvatar
-        name={child.name}
-        avatar={child.avatar}
-        index={index}
-        size={168}
-        className="size-[168px] flex-none"
-      />
+      <span className="relative flex-none">
+        <ChildAvatar
+          name={child.name}
+          avatar={child.avatar}
+          index={index}
+          size={168}
+          className="size-[168px]"
+        />
+        {buddy ? (
+          <span
+            className="pointer-events-none absolute -bottom-1 -left-3"
+            data-testid="card-buddy"
+            data-buddy={buddy.id}
+          >
+            <Pebbling {...pebblingFromResident(buddy)} size={56} />
+          </span>
+        ) : null}
+      </span>
       {/* Every card keeps a two-line name box at one size, so cards in a row are the same
           height: a long name wraps onto the second line instead of shrinking. */}
       <span className="flex h-[2.3em] w-full items-center justify-center px-1 font-body text-[1.5rem] leading-[1.15] font-bold text-ink">

@@ -17,6 +17,11 @@ export interface LocalChild {
    * guide chooser before the island.
    */
   guide?: string | null;
+  /**
+   * Whether the child has been through the Character Creator (05 §10 step 2; default true). False:
+   * the child meets the creator once, after the guide, before the island.
+   */
+  avatarMade?: boolean;
 }
 
 /**
@@ -78,6 +83,7 @@ export async function seedLocalChild(
                 },
                 picturePasswordHash: null,
                 ...(c.guide === null ? {} : { guide: c.guide ?? 'shelly' }),
+                ...(c.avatarMade === false ? {} : { avatarMade: true }),
                 createdAt: now + i,
                 updatedAt: now + i,
               });

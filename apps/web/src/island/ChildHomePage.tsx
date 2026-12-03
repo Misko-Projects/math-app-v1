@@ -12,17 +12,20 @@ import {
   useSpeech,
 } from '@number-island/ui';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
+import { suggestionFromState } from './creatorEntry';
 import { GuideScreen } from './GuideScreen';
 import { IslandHub } from './IslandHub';
 import { emptyRecap, type Recap, recapPhrases, sessionRecap } from './recap';
 
 const WindDownRecap = lazy(() => import('./WindDownRecap'));
+const loadCreator = () => import('./CreatorScreen');
+const CreatorScreen = lazy(loadCreator);
 
 /**
  * The sunset stays this long before the picker comes back (a tap on "okay" goes sooner): from
@@ -42,6 +45,23 @@ export function ChildHomePage() {
   // Switching guides (tap the guide on the island, 05 §10); a child with no guide yet chooses first.
   const [choosing, setChoosing] = useState(false);
   const chooseGuide = useCallback(() => setChoosing(true), []);
+  // The Character Creator (05 §9, §10 step 2): from the child's own avatar on the island, once
+  // after the guide for a profile without `avatarMade`, or pre-filled from a photo suggestion (#24).
+  const [dressing, setDressing] = useState(false);
+  const [madeHere, setMadeHere] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const suggestion = suggestionFromState(location.state);
+  const changeLook = useCallback(() => setDressing(true), []);
+  // Fetch the creator's chunk ahead, so a tap on the avatar never opens a blank screen.
+  useEffect(() => {
+    void loadCreator().catch((e) => recordDiagnostic('creator.chunk', e));
+  }, []);
+  const doneDressing = useCallback(() => {
+    setDressing(false);
+    setMadeHere(true);
+    if (location.state !== null) void navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
   if (profiles === undefined) return null;
   const index = [...profiles]
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
@@ -56,12 +76,23 @@ export function ChildHomePage() {
         <SunsetScreen child={child} session={sunset} />
       ) : choosing || child.guide === undefined ? (
         <GuideScreen child={child} onDone={() => setChoosing(false)} onWindDown={windDown} />
+      ) : dressing || suggestion !== null || (child.avatarMade !== true && !madeHere) ? (
+        <Suspense fallback={null}>
+          <CreatorScreen
+            child={child}
+            first={child.avatarMade !== true && !dressing && suggestion === null}
+            suggestion={suggestion}
+            onDone={doneDressing}
+            onWindDown={windDown}
+          />
+        </Suspense>
       ) : (
         <IslandHub
           child={child}
           index={Math.max(0, index)}
           onWindDown={windDown}
           onChangeGuide={chooseGuide}
+          onChangeLook={changeLook}
         />
       )}
     </ChildUi>

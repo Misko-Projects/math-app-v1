@@ -96,6 +96,22 @@ describe('ChildAvatar (issue #19)', () => {
     expect(svg).not.toContain('data-part="eye"');
   });
 
+  it('never swaps a shown disc for the doll when the art arrives late (19a follow-up)', async () => {
+    const { render, act } = await import('@testing-library/react');
+    const view = render(
+      <ChildAvatar name="Ada" avatar={{ skinTone: 's03' }} index={0} size={168} />,
+    );
+    expect(view.container.querySelector('[data-avatar="plain"]')).not.toBeNull();
+    await act(async () => {
+      await loadAvatarArt();
+    });
+    // The same card on screen keeps its disc; a card drawn after the art arrived shows the doll.
+    expect(view.container.querySelector('[data-avatar="plain"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-avatar="full"]')).toBeNull();
+    view.unmount();
+    expect(draw(168)).toContain('data-avatar="full"');
+  });
+
   it('draws the whole doll from 96 px, a bust below, the lettered disc under 16 px', async () => {
     expect(await loadAvatarArt()).not.toBeNull();
     expect(draw(168)).toContain('data-avatar="full"');

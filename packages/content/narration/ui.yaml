@@ -2268,3 +2268,506 @@ ui.ssort.quad.adjacent-pairs.none:
 ui.ssort.quad.none.none:
   text: "Shape {n}: 4 sides, no two the same length, no square corners"
   level: "3"
+
+# The Character Creator (05 §9, 06 §2; issue #19): every tab, tile and button says its name.
+ui.avatar.change:
+  text: "Change how you look"
+  level: K
+ui.avatar.invite:
+  text: "Let's dress up! Tap a picture."
+  level: K
+ui.avatar.cheer:
+  text: "You look great!"
+  level: K
+ui.avatar.tabs:
+  text: "Make your character"
+  level: K
+ui.avatar.done:
+  text: "Done!"
+  level: K
+ui.avatar.random:
+  text: "Surprise me!"
+  level: K
+ui.avatar.undo:
+  text: "Undo"
+  level: K
+ui.avatar.tab.me:
+  text: "You"
+  level: K
+ui.avatar.tab.hair:
+  text: "Hair"
+  level: K
+ui.avatar.tab.eyes:
+  text: "Eyes"
+  level: K
+ui.avatar.tab.extras:
+  text: "Glasses and freckles"
+  level: K
+ui.avatar.tab.clothes:
+  text: "Clothes"
+  level: K
+ui.avatar.tab.hats:
+  text: "Hats and more"
+  level: K
+ui.avatar.tab.buddy:
+  text: "Your buddy"
+  level: K
+ui.avatar.page.hairStyle:
+  text: "Hair style"
+  level: K
+ui.avatar.page.hairColor:
+  text: "Hair color"
+  level: K
+ui.avatar.page.top:
+  text: "Tops"
+  level: K
+ui.avatar.page.bottom:
+  text: "Bottoms"
+  level: K
+ui.avatar.page.shoes:
+  text: "Shoes"
+  level: K
+ui.avatar.section.skinTone:
+  text: "Skin"
+  level: K
+ui.avatar.section.faceShape:
+  text: "Face"
+  level: K
+ui.avatar.section.hairStyle:
+  text: "Hair style"
+  level: K
+ui.avatar.section.hairColor:
+  text: "Hair color"
+  level: K
+ui.avatar.section.eyeShape:
+  text: "Eyes"
+  level: K
+ui.avatar.section.eyeColor:
+  text: "Eye color"
+  level: K
+ui.avatar.section.eyebrows:
+  text: "Eyebrows"
+  level: K
+ui.avatar.section.glasses:
+  text: "Glasses"
+  level: K
+ui.avatar.section.marks:
+  text: "Freckles and beauty mark"
+  level: K
+ui.avatar.section.top:
+  text: "Tops"
+  level: K
+ui.avatar.section.topColor:
+  text: "Top color"
+  level: K
+ui.avatar.section.bottom:
+  text: "Bottoms"
+  level: K
+ui.avatar.section.bottomColor:
+  text: "Bottoms color"
+  level: K
+ui.avatar.section.shoes:
+  text: "Shoes"
+  level: K
+ui.avatar.section.shoesColor:
+  text: "Shoe color"
+  level: K
+ui.avatar.section.hat:
+  text: "Hats"
+  level: K
+ui.avatar.section.accessory:
+  text: "Extras"
+  level: K
+ui.avatar.section.buddy:
+  text: "Pick a buddy"
+  level: K
+ui.avatar.none.glasses:
+  text: "No glasses"
+  level: K
+ui.avatar.none.hat:
+  text: "No hat"
+  level: K
+ui.avatar.none.accessory:
+  text: "Nothing extra"
+  level: K
+ui.avatar.mark.freckles:
+  text: "Freckles"
+  level: K
+ui.avatar.mark.beautyMark:
+  text: "Beauty mark"
+  level: K
+ui.avatar.locked.build:
+  text: "Not yet! Build this on your island to get it."
+  level: K
+ui.avatar.locked.later:
+  text: "Not yet! Keep playing to get it."
+  level: K
+ui.avatar.locked.learn:
+  text: "Not yet! Learn {count} things to get it."
+  level: K
+ui.avatar.hidden.bow:
+  text: "Your bow is under your hat."
+  level: K
+ui.avatar.skinTone.s01:
+  text: "Skin 1"
+  level: K
+ui.avatar.skinTone.s02:
+  text: "Skin 2"
+  level: K
+ui.avatar.skinTone.s03:
+  text: "Skin 3"
+  level: K
+ui.avatar.skinTone.s04:
+  text: "Skin 4"
+  level: K
+ui.avatar.skinTone.s05:
+  text: "Skin 5"
+  level: K
+ui.avatar.skinTone.s06:
+  text: "Skin 6"
+  level: K
+ui.avatar.skinTone.s07:
+  text: "Skin 7"
+  level: K
+ui.avatar.skinTone.s08:
+  text: "Skin 8"
+  level: K
+ui.avatar.skinTone.s09:
+  text: "Skin 9"
+  level: K
+ui.avatar.skinTone.s10:
+  text: "Skin 10"
+  level: K
+ui.avatar.skinTone.s11:
+  text: "Skin 11"
+  level: K
+ui.avatar.skinTone.s12:
+  text: "Skin 12"
+  level: K
+ui.avatar.faceShape.round:
+  text: "Round face"
+  level: K
+ui.avatar.faceShape.oval:
+  text: "Oval face"
+  level: K
+ui.avatar.faceShape.heart:
+  text: "Heart face"
+  level: K
+ui.avatar.faceShape.square:
+  text: "Square face"
+  level: K
+ui.avatar.hairStyle.buzz:
+  text: "Buzz cut"
+  level: K
+ui.avatar.hairStyle.short:
+  text: "Short hair"
+  level: K
+ui.avatar.hairStyle.bob:
+  text: "Bob"
+  level: K
+ui.avatar.hairStyle.long:
+  text: "Long hair"
+  level: K
+ui.avatar.hairStyle.ponytail:
+  text: "Ponytail"
+  level: K
+ui.avatar.hairStyle.pigtails:
+  text: "Pigtails"
+  level: K
+ui.avatar.hairStyle.bun:
+  text: "Bun"
+  level: K
+ui.avatar.hairStyle.curly:
+  text: "Curly hair"
+  level: K
+ui.avatar.hairStyle.coily:
+  text: "Coily hair"
+  level: K
+ui.avatar.hairStyle.afro:
+  text: "Afro"
+  level: K
+ui.avatar.hairStyle.afro-puffs:
+  text: "Afro puffs"
+  level: K
+ui.avatar.hairStyle.braids:
+  text: "Braids"
+  level: K
+ui.avatar.hairStyle.cornrows:
+  text: "Cornrows"
+  level: K
+ui.avatar.hairStyle.locs:
+  text: "Locs"
+  level: K
+ui.avatar.hairStyle.hijab:
+  text: "Hijab"
+  level: K
+ui.avatar.hairStyle.head-wrap:
+  text: "Head wrap"
+  level: K
+ui.avatar.hairColor.black:
+  text: "Black"
+  level: K
+ui.avatar.hairColor.dark-brown:
+  text: "Dark brown"
+  level: K
+ui.avatar.hairColor.brown:
+  text: "Brown"
+  level: K
+ui.avatar.hairColor.light-brown:
+  text: "Light brown"
+  level: K
+ui.avatar.hairColor.auburn:
+  text: "Auburn"
+  level: K
+ui.avatar.hairColor.red:
+  text: "Red"
+  level: K
+ui.avatar.hairColor.blonde:
+  text: "Blonde"
+  level: K
+ui.avatar.hairColor.light-blonde:
+  text: "Light blonde"
+  level: K
+ui.avatar.hairColor.gray:
+  text: "Gray"
+  level: K
+ui.avatar.hairColor.white:
+  text: "White"
+  level: K
+ui.avatar.hairColor.sky-blue:
+  text: "Sky blue"
+  level: K
+ui.avatar.hairColor.lilac:
+  text: "Lilac"
+  level: K
+ui.avatar.hairColor.pink:
+  text: "Pink"
+  level: K
+ui.avatar.hairColor.mint:
+  text: "Mint green"
+  level: K
+ui.avatar.hairColor.teal:
+  text: "Teal"
+  level: K
+ui.avatar.hairColor.orange:
+  text: "Orange"
+  level: K
+ui.avatar.eyeShape.round:
+  text: "Round eyes"
+  level: K
+ui.avatar.eyeShape.almond:
+  text: "Almond eyes"
+  level: K
+ui.avatar.eyeShape.wide:
+  text: "Big eyes"
+  level: K
+ui.avatar.eyeShape.monolid:
+  text: "Monolid eyes"
+  level: K
+ui.avatar.eyeShape.hooded:
+  text: "Hooded eyes"
+  level: K
+ui.avatar.eyeShape.upturned:
+  text: "Upturned eyes"
+  level: K
+ui.avatar.eyeColor.dark-brown:
+  text: "Dark brown"
+  level: K
+ui.avatar.eyeColor.brown:
+  text: "Brown"
+  level: K
+ui.avatar.eyeColor.hazel:
+  text: "Hazel"
+  level: K
+ui.avatar.eyeColor.amber:
+  text: "Amber"
+  level: K
+ui.avatar.eyeColor.green:
+  text: "Green"
+  level: K
+ui.avatar.eyeColor.blue:
+  text: "Blue"
+  level: K
+ui.avatar.eyeColor.gray:
+  text: "Gray"
+  level: K
+ui.avatar.eyeColor.teal:
+  text: "Teal"
+  level: K
+ui.avatar.eyebrows.soft:
+  text: "Soft eyebrows"
+  level: K
+ui.avatar.eyebrows.straight:
+  text: "Straight eyebrows"
+  level: K
+ui.avatar.eyebrows.arched:
+  text: "Arched eyebrows"
+  level: K
+ui.avatar.eyebrows.thick:
+  text: "Thick eyebrows"
+  level: K
+ui.avatar.eyebrows.fine:
+  text: "Thin eyebrows"
+  level: K
+ui.avatar.glasses.round:
+  text: "Round glasses"
+  level: K
+ui.avatar.glasses.square:
+  text: "Square glasses"
+  level: K
+ui.avatar.glasses.oval:
+  text: "Oval glasses"
+  level: K
+ui.avatar.glasses.cat-eye:
+  text: "Cat-eye glasses"
+  level: K
+ui.avatar.glasses.chunky:
+  text: "Big glasses"
+  level: K
+ui.avatar.glasses.wire:
+  text: "Thin glasses"
+  level: K
+ui.avatar.top.tee:
+  text: "T-shirt"
+  level: K
+ui.avatar.top.long-sleeve:
+  text: "Long sleeves"
+  level: K
+ui.avatar.top.stripes:
+  text: "Striped shirt"
+  level: K
+ui.avatar.top.hoodie:
+  text: "Hoodie"
+  level: K
+ui.avatar.top.sweater:
+  text: "Sweater"
+  level: K
+ui.avatar.top.polo:
+  text: "Polo shirt"
+  level: K
+ui.avatar.top.button-up:
+  text: "Button shirt"
+  level: K
+ui.avatar.top.dress:
+  text: "Dress"
+  level: K
+ui.avatar.top.tunic:
+  text: "Tunic"
+  level: K
+ui.avatar.top.raincoat:
+  text: "Raincoat"
+  level: K
+ui.avatar.top.jersey:
+  text: "Sports shirt"
+  level: K
+ui.avatar.top.top-festival:
+  text: "Festival shirt"
+  level: K
+ui.avatar.bottom.shorts:
+  text: "Shorts"
+  level: K
+ui.avatar.bottom.trousers:
+  text: "Trousers"
+  level: K
+ui.avatar.bottom.joggers:
+  text: "Joggers"
+  level: K
+ui.avatar.bottom.leggings:
+  text: "Leggings"
+  level: K
+ui.avatar.bottom.skirt:
+  text: "Skirt"
+  level: K
+ui.avatar.bottom.long-skirt:
+  text: "Long skirt"
+  level: K
+ui.avatar.bottom.overalls:
+  text: "Overalls"
+  level: K
+ui.avatar.bottom.cargo:
+  text: "Cargo shorts"
+  level: K
+ui.avatar.shoes.sneakers:
+  text: "Sneakers"
+  level: K
+ui.avatar.shoes.sandals:
+  text: "Sandals"
+  level: K
+ui.avatar.shoes.boots:
+  text: "Boots"
+  level: K
+ui.avatar.shoes.rain-boots:
+  text: "Rain boots"
+  level: K
+ui.avatar.shoes.slip-ons:
+  text: "Slip-on shoes"
+  level: K
+ui.avatar.shoes.strap-shoes:
+  text: "Strap shoes"
+  level: K
+ui.avatar.hat.cap:
+  text: "Cap"
+  level: K
+ui.avatar.hat.beanie:
+  text: "Beanie"
+  level: K
+ui.avatar.hat.sun-hat:
+  text: "Sun hat"
+  level: K
+ui.avatar.hat.hat-captain:
+  text: "Captain hat"
+  level: K
+ui.avatar.hat.hat-flower-crown:
+  text: "Flower crown"
+  level: K
+ui.avatar.hat.hat-festival:
+  text: "Festival hat"
+  level: K
+ui.avatar.accessory.scarf:
+  text: "Scarf"
+  level: K
+ui.avatar.accessory.bow:
+  text: "Bow"
+  level: K
+ui.avatar.accessory.accessory-shell-necklace:
+  text: "Shell necklace"
+  level: K
+ui.avatar.accessory.accessory-star-cape:
+  text: "Star cape"
+  level: K
+ui.avatar.cloth.sea:
+  text: "Sea blue"
+  level: K
+ui.avatar.cloth.sand:
+  text: "Sand"
+  level: K
+ui.avatar.cloth.coral:
+  text: "Coral"
+  level: K
+ui.avatar.cloth.sunshine:
+  text: "Sunshine yellow"
+  level: K
+ui.avatar.cloth.leaf:
+  text: "Leaf green"
+  level: K
+ui.avatar.cloth.sky:
+  text: "Sky blue"
+  level: K
+ui.avatar.cloth.flower:
+  text: "Flower purple"
+  level: K
+ui.avatar.cloth.navy:
+  text: "Navy"
+  level: K
+ui.avatar.cloth.berry:
+  text: "Berry red"
+  level: K
+ui.avatar.cloth.cream:
+  text: "Cream"
+  level: K
+ui.avatar.cloth.charcoal:
+  text: "Charcoal"
+  level: K
+ui.avatar.cloth.plum:
+  text: "Plum"
+  level: K

@@ -2,7 +2,15 @@ import { type AvatarSpec, type ResolvedAvatar, resolveAvatar } from '@number-isl
 import { useId } from 'react';
 import grainUrl from '../../tokens/felt-grain.webp';
 import { Arms, Bottom, BottomOver, Legs, Neck, Shoes, Top } from './body';
-import { BackAccessory, Glasses, Hat, HeadAccessory, hatCovers, NeckAccessory } from './extras';
+import {
+  BackAccessory,
+  Glasses,
+  Hat,
+  HeadAccessory,
+  hatCovers,
+  hatOutline,
+  NeckAccessory,
+} from './extras';
 import { BRIM_Y, Ears, type Expression, Face, Head, NECK } from './face';
 import { hairPaint, hairStyle } from './hair';
 import { type AvatarTier, Doll, PuffDef } from './kit';
@@ -32,6 +40,28 @@ const TILT: Readonly<Record<Expression, number>> = { happy: 0, proud: -4, curiou
 
 const SM_LIFT: Readonly<Record<string, string>> = { s11: 's10', s12: 's11' };
 
+/**
+ * The doll's layers by name. A picture of one piece (the Character Creator's tiles: the hair
+ * alone, a hat alone) draws only some of them; the whole doll draws all of them.
+ */
+export type DollPart =
+  | 'hairBack'
+  | 'cape'
+  | 'legs'
+  | 'shoes'
+  | 'bottom'
+  | 'top'
+  | 'arms'
+  | 'neck'
+  | 'neckAccessory'
+  | 'ears'
+  | 'head'
+  | 'face'
+  | 'hairFront'
+  | 'glasses'
+  | 'bow'
+  | 'hat';
+
 /** The head group's even scale about the neck. */
 export const HEAD_SCALE = 1.2;
 
@@ -40,12 +70,15 @@ function DollPass({
   skin,
   expression,
   motion,
+  parts,
 }: {
   look: ResolvedAvatar;
   skin: SkinFelt;
   expression: Expression;
   motion: boolean;
+  parts: ReadonlySet<DollPart> | null;
 }) {
+  const on = (part: DollPart) => parts === null || parts.has(part);
   const style = hairStyle(look.hairStyle);
   const paint = hairPaint(look.hairColor, look.topColor, skin);
   const hatted = hatCovers(look.hat);
@@ -64,39 +97,45 @@ function DollPass({
         </defs>
       ) : null}
       <g transform={tilt}>
-        <g data-layer="hair-back" data-option={look.hairStyle} clipPath={clip}>
-          {style.back?.(paint)}
-        </g>
+        {on('hairBack') ? (
+          <g data-layer="hair-back" data-option={look.hairStyle} clipPath={clip}>
+            {style.back?.(paint)}
+          </g>
+        ) : null}
       </g>
-      <BackAccessory id={look.accessory} />
-      <Legs skin={skin} />
-      <Shoes id={look.shoes} color={look.shoesColor} skin={skin} />
-      <Bottom id={look.bottom} color={look.bottomColor} />
-      <Top id={look.top} color={look.topColor} />
-      <BottomOver id={look.bottom} color={look.bottomColor} />
-      <Arms skin={skin} top={look.top} color={look.topColor} />
-      <Neck skin={skin} top={look.top} color={look.topColor} />
-      <NeckAccessory id={look.accessory} />
+      {on('cape') ? <BackAccessory id={look.accessory} /> : null}
+      {on('legs') ? <Legs skin={skin} /> : null}
+      {on('shoes') ? <Shoes id={look.shoes} color={look.shoesColor} skin={skin} /> : null}
+      {on('bottom') ? <Bottom id={look.bottom} color={look.bottomColor} /> : null}
+      {on('top') ? <Top id={look.top} color={look.topColor} /> : null}
+      {on('bottom') ? <BottomOver id={look.bottom} color={look.bottomColor} /> : null}
+      {on('arms') ? <Arms skin={skin} top={look.top} color={look.topColor} /> : null}
+      {on('neck') ? <Neck skin={skin} top={look.top} color={look.topColor} /> : null}
+      {on('neckAccessory') ? <NeckAccessory id={look.accessory} /> : null}
       <g transform={tilt}>
-        <Ears skin={skin} />
-        <Head skin={skin} shape={look.faceShape} />
-        <Face
-          skin={skin}
-          eyeShape={look.eyeShape}
-          eyeColor={look.eyeColor}
-          eyebrows={look.eyebrows}
-          hairColor={look.hairColor}
-          freckles={look.freckles}
-          beautyMark={look.beautyMark}
-          expression={expression}
-          blink={motion}
-        />
-        <g data-layer="hair-front" data-option={look.hairStyle} clipPath={clip}>
-          {style.front(paint)}
-        </g>
-        <Glasses id={look.glasses} />
-        <HeadAccessory id={look.accessory} hat={look.hat} />
-        <Hat id={look.hat} hairClass={style.cls} color={look.shoesColor} />
+        {on('ears') ? <Ears skin={skin} /> : null}
+        {on('head') ? <Head skin={skin} shape={look.faceShape} /> : null}
+        {on('face') ? (
+          <Face
+            skin={skin}
+            eyeShape={look.eyeShape}
+            eyeColor={look.eyeColor}
+            eyebrows={look.eyebrows}
+            hairColor={look.hairColor}
+            freckles={look.freckles}
+            beautyMark={look.beautyMark}
+            expression={expression}
+            blink={motion}
+          />
+        ) : null}
+        {on('hairFront') ? (
+          <g data-layer="hair-front" data-option={look.hairStyle} clipPath={clip}>
+            {style.front(paint)}
+          </g>
+        ) : null}
+        {on('glasses') ? <Glasses id={look.glasses} /> : null}
+        {on('bow') ? <HeadAccessory id={look.accessory} hat={look.hat} /> : null}
+        {on('hat') ? <Hat id={look.hat} hairClass={style.cls} color={look.shoesColor} /> : null}
       </g>
     </g>
   );
@@ -110,7 +149,8 @@ export function DollArt({
   motion = false,
   grain = null,
   puff = null,
-}: DollProps & { puff?: string | null }) {
+  parts = null,
+}: DollProps & { puff?: string | null; parts?: ReadonlySet<DollPart> | null }) {
   // At the small tier (under 48 px) the two deepest tones draw one step lighter, so a 20 px face
   // still shows its beads and cheeks (owner, look check 2); everywhere else the chosen tone.
   const tone = tier === 'sm' ? (SM_LIFT[look.skinTone] ?? look.skinTone) : look.skinTone;
@@ -121,12 +161,24 @@ export function DollArt({
       <g className={motion ? 'motion-loop ni-av-bob' : undefined}>
         <Doll.Provider value={{ edge: true, tier, grain, puff, edgeW }}>
           <g data-pass="edge">
-            <DollPass look={look} skin={skin} expression={expression} motion={false} />
+            <DollPass
+              look={look}
+              skin={skin}
+              expression={expression}
+              motion={false}
+              parts={parts}
+            />
           </g>
         </Doll.Provider>
         <Doll.Provider value={{ edge: false, tier, grain, puff, edgeW }}>
           <g data-pass="fill">
-            <DollPass look={look} skin={skin} expression={expression} motion={motion} />
+            <DollPass
+              look={look}
+              skin={skin}
+              expression={expression}
+              motion={motion}
+              parts={parts}
+            />
           </g>
         </Doll.Provider>
       </g>
@@ -135,6 +187,39 @@ export function DollArt({
 }
 
 export type AvatarFraming = 'full' | 'bust';
+
+/** The bust's ring (its clip) less one margin, and the point it zooms out about (below the chin). */
+const BUST_R = 77;
+const BUST_PIVOT = { x: 100, y: 140 } as const;
+
+/**
+ * The bust's zoom for a hat: the largest scale (at most 1) about the pivot that keeps every point
+ * of the hat's outline inside the ring, so a wide hat shows whole at 64 px and at 28 px (19a
+ * follow-up). Without a hat, or with one that fits, no zoom.
+ */
+export function bustScale(look: ResolvedAvatar): number {
+  let s = 1;
+  for (const [x, y] of hatOutline(look.hat, hairStyle(look.hairStyle).cls)) {
+    const dx = NECK.x + HEAD_SCALE * (x - NECK.x) - BUST_PIVOT.x;
+    const dy = NECK.y + HEAD_SCALE * (y - NECK.y) + 18 - BUST_PIVOT.y;
+    // |pivot + s·d − centre| = R, with centre (100, 100): a quadratic in s.
+    const oy = BUST_PIVOT.y - 100;
+    const a = dx * dx + dy * dy;
+    const b = 2 * oy * dy;
+    const c = oy * oy - BUST_R * BUST_R;
+    if (a + b + c <= 0) continue;
+    const root = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+    s = Math.min(s, root);
+  }
+  return s;
+}
+
+function bustZoom(look: ResolvedAvatar): string | undefined {
+  const s = bustScale(look);
+  if (s >= 1) return undefined;
+  const { x, y } = BUST_PIVOT;
+  return `translate(${x} ${y}) scale(${s.toFixed(3)}) translate(${-x} ${-y})`;
+}
 
 export interface AvatarArtProps {
   /** A stored spec (any age: unknown ids draw as the category's fallback). */
@@ -218,15 +303,17 @@ export function AvatarArt({
         </g>
       ) : (
         <g clipPath={`url(#c${id})`}>
-          <g transform="translate(0 18)">
-            <DollArt
-              look={look}
-              expression={expression}
-              tier={tier}
-              motion={motion}
-              grain={grain}
-              puff={puff}
-            />
+          <g transform={bustZoom(look)}>
+            <g transform="translate(0 18)">
+              <DollArt
+                look={look}
+                expression={expression}
+                tier={tier}
+                motion={motion}
+                grain={grain}
+                puff={puff}
+              />
+            </g>
           </g>
         </g>
       )}

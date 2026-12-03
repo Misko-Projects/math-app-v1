@@ -518,6 +518,71 @@ describe('profiles and settings (LWW per document)', () => {
     await expect(store.setGuide('019c0000-0000-7000-8000-0000000000ff', '22')).rejects.toThrow();
   });
 
+  it('setAvatar records the confirmed look and avatarMade past the row stamp (05 §10 step 2)', async () => {
+    const { store } = await familyStore();
+    const seeded = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    if (!seeded) throw new Error('no child');
+    // A profile from before the creator (no avatarMade), stamped in the future: it loads as it is.
+    const { avatarMade: _seededMade, ...old } = seeded;
+    await store.mergeProfiles([{ ...old, updatedAt: store.now() + 60_000 }], {
+      source: 'server',
+    });
+    const before = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    if (!before) throw new Error('no child');
+    expect(before.avatarMade).toBeUndefined();
+    const look = { ...before.avatar, hairStyle: 'braids', buddy: before.avatar.buddy };
+    const saved = await store.setAvatar(CHILD_K, look);
+    expect(saved.avatar.hairStyle).toBe('braids');
+    expect(saved.avatarMade).toBe(true);
+    expect(saved.updatedAt).toBe(store.now() + 60_001);
+    // An older copy without the look does not undo it.
+    expect(
+      await store.mergeProfiles([{ ...before, updatedAt: saved.updatedAt - 1 }], {
+        source: 'server',
+      }),
+    ).toBe(0);
+    const row = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    expect(row?.avatar.hairStyle).toBe('braids');
+    expect(row?.avatarMade).toBe(true);
+    // An old device's copy (it strips avatarMade) that is newer wins whole, as LWW says.
+    const { avatarMade: _made, ...oldDevice } = saved;
+    expect(
+      await store.mergeProfiles([{ ...oldDevice, updatedAt: saved.updatedAt + 1 }], {
+        source: 'server',
+      }),
+    ).toBe(1);
+    await expect(store.setAvatar('019c0000-0000-7000-8000-0000000000ff', look)).rejects.toThrow();
+  });
+
+  it('setAvatar writes the look and its avatar.updated event together, or neither (R1)', async () => {
+    const { store } = await familyStore();
+    const before = (await store.allProfiles()).find((p) => p.id === CHILD_K);
+    if (!before) throw new Error('no child');
+    const look = { ...before.avatar, hairStyle: 'locs' };
+    const updates = async () => (await store.events()).filter((e) => e.type === 'avatar.updated');
+    // Listeners hear of the event only after both writes commit (R2), never of a rolled-back one.
+    const heard: string[] = [];
+    const off = store.onAppend((e) => heard.push(e.type));
+    // The event write fails once: the profile is rolled back with it.
+    const add = vi.spyOn(store.db.events, 'add').mockRejectedValueOnce(new Error('disk full'));
+    await expect(store.setAvatar(CHILD_K, look, { event: 'creator' })).rejects.toThrow();
+    add.mockRestore();
+    expect((await store.allProfiles()).find((p) => p.id === CHILD_K)?.avatar.hairStyle).toBe(
+      before.avatar.hairStyle,
+    );
+    expect(await updates()).toHaveLength(0);
+    expect(heard).toEqual([]);
+    // Confirming again writes both, once.
+    const saved = await store.setAvatar(CHILD_K, look, { event: 'creator' });
+    expect(saved.avatar.hairStyle).toBe('locs');
+    const written = await updates();
+    expect(written).toHaveLength(1);
+    expect(written[0]?.payload).toEqual({ avatar: look, source: 'creator' });
+    expect(written[0]?.childId).toBe(CHILD_K);
+    expect(heard).toEqual(['avatar.updated']);
+    off();
+  });
+
   it('a session ends once: a second session.ended for it is refused, whatever its case', async () => {
     const { store } = await familyStore();
     const end = (sessionId: string, reason: 'child-exit' | 'abandoned') =>

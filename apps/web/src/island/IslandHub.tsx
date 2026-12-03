@@ -81,6 +81,7 @@ import { workshopFor } from '@/workshops/registry';
 import { HammerIcon, StoneChip } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
+import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import { useHub } from './hub';
@@ -208,12 +209,15 @@ export function IslandHub({
   index,
   onWindDown,
   onChangeGuide,
+  onChangeLook,
 }: {
   child: ChildProfile;
   index: number;
   onWindDown: (reason: WindDownReason) => void;
   /** Tapping the guide opens the guide chooser (05 §10). */
   onChangeGuide?: () => void;
+  /** Tapping the child's own avatar opens the Character Creator (05 §9, 06 §2 "Character"). */
+  onChangeLook?: () => void;
 }) {
   const { say } = useSpeech();
   const text = useNarrationText();
@@ -707,13 +711,26 @@ export function IslandHub({
             />
           ) : null}
           <div className="flex items-center gap-3 shrink-0 rounded-pill bg-paper/90 py-2 pr-6 pl-2 shadow-soft ring-4 ring-sand-deep">
-            <ChildAvatar
-              name={child.name}
-              avatar={child.avatar}
-              index={index}
-              size={64}
-              className="size-16"
-            />
+            {/* The child's own doll opens the dressing-up box; the felt badge says so in a picture. */}
+            <button
+              type="button"
+              onClick={onChangeLook}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(':focus-visible')) say('ui.avatar.change');
+              }}
+              aria-label={text('ui.avatar.change')}
+              data-testid="island-change-look"
+              className="relative size-16 shrink-0 rounded-full focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
+            >
+              <ChildAvatar
+                name={child.name}
+                avatar={child.avatar}
+                index={index}
+                size={64}
+                className="size-16"
+              />
+              <DressUpBadge />
+            </button>
             <span className="flex max-w-[12rem] flex-col font-body text-[1.5rem] leading-tight text-ink">
               <span className="truncate font-bold">{child.name}</span>
               {islandName ? (
