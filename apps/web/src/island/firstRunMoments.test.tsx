@@ -15,19 +15,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A manager whose lines take a moment to say (each ends on a later turn of the event loop). */
+/**
+ * A manager whose lines take a moment to say (each ends on a later turn of the event loop); the
+ * closing line is held until `release()`.
+ */
 function slowAudio() {
   const said: string[] = [];
+  let release = () => {};
   const audio = {
     say: vi.fn(
       (key: string) =>
         new Promise<void>((resolve) => {
           said.push(key);
-          setTimeout(resolve, 0);
+          if (key === 'ui.firstrun.day-done') release = resolve;
+          else setTimeout(resolve, 0);
         }),
     ),
   } as unknown as AudioManager;
-  return { audio, said };
+  return { audio, said, release: () => release() };
 }
 
 const flush = () =>
@@ -39,14 +44,24 @@ describe('useMovedIn', () => {
   it('tells the whole moment and then winds the day down, the closing line included', async () => {
     const clock = manualClock();
     buildClock.current = clock;
-    const { audio, said } = slowAudio();
+    const { audio, said, release } = slowAudio();
     const onDone = vi.fn();
     const target = firstBuildTarget(gameData, { buildings: {} });
     const { result, rerender } = renderHook(
       ({ construction }: { construction: { instanceId: string } | null }) =>
         // A fresh target object every render, as the child's home computes it.
-        useMovedIn({ target: target && { ...target }, construction, audio, onDone, onError: vi.fn() }),
-      { initialProps: { construction: { instanceId: 'shell-cottage' } as { instanceId: string } | null } },
+        useMovedIn({
+          target: target && { ...target },
+          construction,
+          audio,
+          onDone,
+          onError: vi.fn(),
+        }),
+      {
+        initialProps: {
+          construction: { instanceId: 'shell-cottage' } as { instanceId: string } | null,
+        },
+      },
     );
     expect(result.current).toBeNull();
     rerender({ construction: null });
@@ -57,8 +72,11 @@ describe('useMovedIn', () => {
     expect(onDone).not.toHaveBeenCalled();
     act(() => clock.advance(AT_DOOR_MS));
     await flush();
+    // The closing line is being said, `done` has rendered, and nothing has wound down yet.
     expect(result.current).toBe('done');
     expect(said.at(-1)).toBe('ui.firstrun.day-done');
+    expect(onDone).not.toHaveBeenCalled();
+    await act(async () => release());
     await flush();
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -69,7 +87,11 @@ describe('useMovedIn', () => {
     const { result, rerender } = renderHook(
       ({ construction }: { construction: { instanceId: string } | null }) =>
         useMovedIn({ target, construction, audio, onDone: vi.fn(), onError: vi.fn() }),
-      { initialProps: { construction: { instanceId: 'road-crew' } as { instanceId: string } | null } },
+      {
+        initialProps: {
+          construction: { instanceId: 'road-crew' } as { instanceId: string } | null,
+        },
+      },
     );
     rerender({ construction: null });
     await flush();

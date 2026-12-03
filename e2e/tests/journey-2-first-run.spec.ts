@@ -372,6 +372,43 @@ for (const [width, height] of [
         .filter((c) => c.w > 0 && c.out > 1);
     });
     expect(clipped).toEqual([]);
+    // Hobb is the reward: drawn at least 110 px wide on his card.
+    const drawn = await card.getByTestId('moved-in-resident').locator('svg').first().boundingBox();
+    expect(drawn?.width ?? 0).toBeGreaterThanOrEqual(110);
+    // His line is whole in its bubble: the text's box inside the bubble's, which clips nothing.
+    const bubbleClipped = await card.evaluate((el) => {
+      const text = el.querySelector('.ni-bubble__text');
+      const bubble = text?.closest('.ni-bubble');
+      if (!text || !bubble) return ['no bubble text'];
+      const t = text.getBoundingClientRect();
+      const b = bubble.getBoundingClientRect();
+      const out: string[] = [];
+      if (
+        t.left < b.left - 1 ||
+        t.right > b.right + 1 ||
+        t.top < b.top - 1 ||
+        t.bottom > b.bottom + 1
+      )
+        out.push(`text ${Math.round(t.width)}x${Math.round(t.height)} outside its bubble`);
+      if (getComputedStyle(bubble).overflow !== 'visible' && t.height > b.height)
+        out.push('the bubble clips its text');
+      return out;
+    });
+    expect(bubbleClipped).toEqual([]);
+    // The card inside the column, 12 px clear of the lock key and of the column's top row.
+    const cardBox = await card.boundingBox();
+    const column = await page.getByTestId('home-column').boundingBox();
+    const lock = await page.getByRole('button', { name: /Grown-ups/ }).boundingBox();
+    const top = await page.getByTestId('storehouse-open').boundingBox();
+    expect(cardBox && column && lock && top).toBeTruthy();
+    if (cardBox && column && lock && top) {
+      expect(cardBox.x).toBeGreaterThanOrEqual(column.x - 1);
+      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(column.x + column.width + 1);
+      expect(lock.y - (cardBox.y + cardBox.height)).toBeGreaterThanOrEqual(12);
+      expect(cardBox.y - (top.y + top.height)).toBeGreaterThanOrEqual(12);
+    }
+    if (process.env.CARD_SHOTS)
+      await page.screenshot({ path: `${process.env.CARD_SHOTS}/${width}-moved-in-card.png` });
     // Hobb on the map covers neither the road's first stone nor the child's badge on the home.
     const hobb = await page.getByTestId('moved-in').boundingBox();
     expect(hobb).not.toBeNull();

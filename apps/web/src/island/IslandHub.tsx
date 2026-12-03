@@ -947,17 +947,6 @@ export function IslandHub({
                 audio.cancelSpeech();
                 say(`res.${target.residentId}.hello`);
               }}
-              home={
-                <BuildingArtView
-                  id={
-                    target.building.art.replace(/^building\//, '') as Parameters<
-                      typeof BuildingArtView
-                    >[0]['id']
-                  }
-                  stage={target.level}
-                  size={72}
-                />
-              }
             />
           ) : !aside ? (
             <RequestColumn

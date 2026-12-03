@@ -10,7 +10,7 @@ import {
   SpeechBubble,
   sayThrough,
 } from '@number-island/ui';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buildClock } from './building/clock';
 import type { FirstBuildTarget } from './firstRun';
 
@@ -149,21 +149,25 @@ export function ResidentAtDoor({
 }
 
 /**
- * The new resident beside their new home, large, where the requests stand on other days (on the
- * small map of a 960 × 600 screen a resident at the door is only a few pebbles tall), saying their
- * own line from their own bubble, with its speaker. A plain felt card: the wave and the bubble
- * carry the moment. The speaker takes the focus when the card appears.
+ * How tall the new resident is drawn on their card: they are the reward (at least 110 px), and
+ * larger where the screen leaves the room (a 1280 × 800 tablet).
+ */
+export const movedInSize = (screenHeight: number): number => (screenHeight >= 760 ? 160 : 120);
+
+/**
+ * The new resident, large, where the requests stand on other days (on the small map of a
+ * 960 × 600 screen a resident at the door is only a few pebbles tall; their home is on the map),
+ * saying their own line from their own bubble, with its speaker. A plain felt card that grows
+ * upward from the foot of the column: the wave and the bubble carry the moment. The speaker takes
+ * the focus when the card appears.
  */
 export function MovedInCard({
   gameData,
   residentId,
-  home,
   onHear,
 }: {
   gameData: Pick<GameData, 'residents'>;
   residentId: ResidentId;
-  /** The home's picture. */
-  home: ReactNode;
   /** The speaker: the resident's line again. */
   onHear: () => void;
 }) {
@@ -181,15 +185,22 @@ export function MovedInCard({
         data-resident={resident.id}
       >
         <SpeechBubble say={`res.${resident.id}.hello`} tail="bottom-right" showText />
-        <div className="flex items-end justify-between gap-2">
+        <div className="flex items-end justify-between gap-3">
           <span ref={speaker} className="flex shrink-0 self-center">
             <ReplayButton onPress={onHear} />
           </span>
-          <span className="flex items-end gap-1" role="img" aria-label={resident.name}>
-            {home}
-            <span className="motion-entrance block" style={{ animation: 'var(--animate-rise)' }}>
-              <Pebbling {...pebblingFromResident(resident)} size={80} pose="wave" />
-            </span>
+          <span
+            className="motion-entrance block"
+            style={{ animation: 'var(--animate-rise)' }}
+            role="img"
+            aria-label={resident.name}
+            data-testid="moved-in-resident"
+          >
+            <Pebbling
+              {...pebblingFromResident(resident)}
+              size={movedInSize(window.innerHeight)}
+              pose="wave"
+            />
           </span>
         </div>
       </div>
