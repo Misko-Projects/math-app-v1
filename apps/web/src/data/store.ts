@@ -168,7 +168,9 @@ export interface DataStore {
    * after the commit, once per event, in order.
    */
   appendBatch(
-    events: readonly { [T in AppendableEventType]: { type: T; payload: EventPayloads[T] } }[AppendableEventType][],
+    events: readonly {
+      [T in AppendableEventType]: { type: T; payload: EventPayloads[T] };
+    }[AppendableEventType][],
     opts: { childId: ChildId },
   ): Promise<AnyEventEnvelope[]>;
   ingest(events: readonly unknown[], opts: { source: 'server' | 'backup' }): Promise<IngestResult>;

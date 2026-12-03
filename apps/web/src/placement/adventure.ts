@@ -105,7 +105,8 @@ export interface AdventureInput {
 /** The adventure as the log has it now. */
 export function adventureState(engine: PlacementEngine, input: AdventureInput): Adventure {
   const { events, graph, child } = input;
-  if (hasMeasuredPlacement(events, child.childId)) return { status: 'done', run: null, state: null };
+  if (hasMeasuredPlacement(events, child.childId))
+    return { status: 'done', run: null, state: null };
   const state = foldLearnerState(countedLearnerEvents(events, child.childId, 'adventure'), graph, {
     childId: child.childId,
     isK: child.isK,

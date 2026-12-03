@@ -13,14 +13,10 @@
 //   tomorrow!", then the island. The end of the placement: "All sorted!", then the island.
 // - Home in the middle leaves to the island; nothing is lost (the answers are in the log).
 
-import type {
-  ChildProfile,
-  InteractionEvent,
-  NarrationKey,
-  ResponseValue,
-} from '@number-island/shared';
+import type { ChildProfile, NarrationKey, ResponseValue } from '@number-island/shared';
 import {
   BigButton,
+  FeltRowboat,
   Guide,
   HomeButton,
   IconButton,
@@ -30,7 +26,7 @@ import {
   useGuide,
   useSpeech,
 } from '@number-island/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import type { WindDownReason } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
@@ -45,11 +41,15 @@ import { PlayFrame, PlayItemScreen } from '@/workshops/play/PlayScreen';
 import { tellItem } from '@/workshops/play/tellItem';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
 import { type Adventure, adventureState, localDay, type PlacementRun } from './adventure';
-import { CargoPile, CargoRow, FeltMoon } from './CargoArt';
+import { CargoBox, CargoPile, CargoRow, FeltMoon } from './CargoArt';
 import { inviteShownOn, markInviteShown, markRested, restedDay } from './deviceNotes';
 
-/** How long the guide's cheer stays after an answer before the next box (the cheer's own length). */
-export const CHEER_MS = 1200;
+/**
+ * The beat between two boxes (look check 2): the guide cheers beside the box getting its bow, the
+ * same for every answer and for "I haven't learned this". Then the next box opens into its
+ * question. At most 900 ms.
+ */
+export const BEAT_MS = 800;
 
 type View =
   | { kind: 'loading' }
@@ -165,7 +165,8 @@ export default function PlacementScreen({
         setProbeNo((n) => n + 1);
         return;
       }
-      if (run.session.ended === 'frustration') markRested(child.id, run.placementId, localDay(store.now()));
+      if (run.session.ended === 'frustration')
+        markRested(child.id, run.placementId, localDay(store.now()));
       setView({ kind: run.done !== null ? 'done' : 'rest' });
     },
     [child.id, leaveForWindDown, store],
@@ -180,7 +181,10 @@ export default function PlacementScreen({
         line="ui.placement.invite"
         follow="ui.placement.invite.skip"
         boxes="waiting"
-        button={{ label: 'ui.placement.start', onPress: () => run && void startRunner(run).catch(raise) }}
+        button={{
+          label: 'ui.placement.start',
+          onPress: () => run && void startRunner(run).catch(raise),
+        }}
         onHome={leave}
       />
     );
@@ -233,10 +237,9 @@ function ProbeView({
   const [{ probe, run }] = useState(() => ({ probe: runner.current(), run: runner.run() }));
   const [sorted, setSorted] = useState(run.session.items);
   const [phase, setPhase] = useState<'prompt' | 'answer' | 'checking'>('prompt');
-  const [cheer, setCheer] = useState(false);
+  const [beat, setBeat] = useState(false);
   const busy = useRef(false);
   const left = useRef(false);
-  const trace = useRef<InteractionEvent[]>([]);
   // Latency counts visible time only (04 §2.3), as in a lesson.
   const [clock] = useState(createVisibleClock);
   const [time] = useState(() => createAnswerTime(() => clock.now()));
@@ -290,16 +293,23 @@ function ProbeView({
         setSorted(next.session.items);
         // The same thanks and cheer for every answer (05 §10: celebrated the same way).
         if (!skipped) say(THANKS[(next.items - 1) % THANKS.length] as NarrationKey);
-        setCheer(true);
+        setBeat(true);
         setTimeout(() => {
           if (!left.current) onAnswered(next);
-        }, CHEER_MS);
+        }, BEAT_MS);
       }, onError);
     },
     [phase, runner, say, onAnswered, onError, time],
   );
 
   if (!probe) return null;
+  const leave = () => {
+    left.current = true;
+    onLeave();
+  };
+  if (beat) {
+    return <SortBeat sorted={sorted} total={run.budget.perSession} />;
+  }
   return (
     <PlayItemScreen
       item={probe.item}
@@ -307,7 +317,6 @@ function ProbeView({
       itemKey={`${run.placementId}:${run.items}`}
       phase={phase}
       cue={null}
-      cheer={cheer}
       progress={{ done: sorted, total: run.budget.perSession }}
       bottom={<CargoRow done={sorted} total={run.budget.perSession} />}
       action={
@@ -320,16 +329,10 @@ function ProbeView({
           onPress={() => answer({ kind: 'skip' })}
         />
       }
-      onLeave={() => {
-        left.current = true;
-        onLeave();
-      }}
+      onLeave={leave}
       onNext={() => {}}
       onResponse={answer}
-      onInteract={(e) => {
-        trace.current.push(e);
-        idle.current?.touch();
-      }}
+      onInteract={() => idle.current?.touch()}
     />
   );
 }
@@ -347,7 +350,61 @@ function useGuideHeight(): number {
   return Math.round(Math.min(340, Math.max(220, h * 0.42)));
 }
 
-/** The invitation and the ends of a mini-session: the guide beside the boxes, one big button. */
+/**
+ * The beat between two boxes: in the stage, the guide cheering at about the end screen's size
+ * beside the box that gets its bow; no controls on screen, so nothing is covered. Reduced motion:
+ * the same picture, still.
+ */
+function SortBeat({ sorted, total }: { sorted: number; total: number }) {
+  const guide = useGuide();
+  const height = useGuideHeight();
+  return (
+    <PlayFrame
+      testId="placement-beat"
+      top={<div className="min-h-24" />}
+      bottom={<CargoRow done={sorted} total={total} />}
+    >
+      <div aria-hidden="true" className="flex h-full items-center justify-center gap-10">
+        <span className="motion-safe:animate-[ni-beat-rise_220ms_ease-out_both]">
+          <Guide guide={guide} mood="cheer" height={height} />
+        </span>
+        <CargoBox state="sorted" size={Math.round(height * 0.5)} tying />
+      </div>
+    </PlayFrame>
+  );
+}
+
+/**
+ * A little beach inside the card for the story screens: a line of sea with the boat that left
+ * the boxes, and sand the guide and the boxes stand on. Only behind them, never behind the bubble,
+ * the speaker or the big button.
+ */
+function Beach({ children, height }: { children: ReactNode; height: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative flex items-end gap-2 self-stretch pb-4 pl-6"
+      // The boat has its own place at the water's end, beside the boxes, never behind them.
+      style={{ paddingRight: Math.round(height * 0.36) }}
+      data-testid="placement-beach"
+    >
+      <span
+        className="absolute inset-x-0 rounded-t-[28px] bg-sea"
+        style={{ bottom: Math.round(height * 0.22), height: Math.round(height * 0.2) }}
+      />
+      <span className="absolute" style={{ right: 4, bottom: Math.round(height * 0.33) }}>
+        <FeltRowboat width={Math.round(height * 0.34)} />
+      </span>
+      <span
+        className="absolute inset-x-0 bottom-0 rounded-[24px] bg-sand"
+        style={{ height: Math.round(height * 0.3) }}
+      />
+      <span className="relative flex items-end gap-2">{children}</span>
+    </div>
+  );
+}
+
+/** The invitation and the ends of a mini-session: the guide and the boxes on the beach, one big button. */
 function StoryScreen({
   testId,
   line,
@@ -360,7 +417,7 @@ function StoryScreen({
 }: {
   testId: string;
   line: NarrationKey;
-  /** A second line said after the first (the invitation: how to say "not yet"). */
+  /** A second line said after the first (the invitation: how to say "not yet", with its picture). */
   follow?: NarrationKey;
   boxes: 'waiting' | 'sorted';
   /** "More boxes tomorrow": the moon over the boxes, no sun. */
@@ -385,23 +442,37 @@ function StoryScreen({
       shore={night ? 'quiet' : 'full'}
       top={<HomeButton onPress={onHome} />}
     >
-      <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-8 px-4">
-        <div aria-hidden="true" className="relative flex items-end gap-2">
+      <div className="grid h-full grid-cols-[auto_minmax(0,1fr)] items-center gap-8">
+        <Beach height={height}>
           <Guide guide={guide} mood={mood} height={height} bob />
           <span className="relative">
             {night && (
-              <span className="absolute left-1/2 -translate-x-1/2" style={{ top: -Math.round(height * 0.3) }}>
+              <span
+                className="absolute left-1/2 -translate-x-1/2"
+                style={{ top: -Math.round(height * 0.3) }}
+              >
                 <FeltMoon size={Math.round(height * 0.26)} />
               </span>
             )}
             <CargoPile state={boxes} size={Math.round(height * 0.62)} />
           </span>
-        </div>
+        </Beach>
         <div className="flex flex-col items-center gap-8">
           <div className="flex items-center gap-4">
             <SpeechBubble say={line} tail="left" tone="sun" showText />
             <ReplayButton onPress={tell} />
           </div>
+          {follow && (
+            // The "not yet" key's picture, so a child has seen it before the first box (a
+            // picture, not a control).
+            <span
+              aria-hidden="true"
+              data-testid="placement-sprout-picture"
+              className="ni-sprout-picture flex size-20 items-center justify-center rounded-full border-[3px] border-wood-deep bg-wood p-4"
+            >
+              <icons.SproutIcon tone="navy" />
+            </span>
+          )}
           <BigButton
             label={button.label}
             icon={<icons.ArrowIcon tone="light" />}

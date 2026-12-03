@@ -25,10 +25,19 @@ async function walk(page: Page, prefix: string, total: number) {
   await page.getByRole('button', { name: "Let's sort!" }).click();
   const pier = page.getByTestId('pier');
   for (let i = 0; i < total; i++) {
-    await page.locator('[data-testid="pier"][data-phase="answer"], [data-testid="placement-rest"]').first().waitFor({ timeout: 15_000 });
+    await page
+      .locator('[data-testid="pier"][data-phase="answer"], [data-testid="placement-rest"]')
+      .first()
+      .waitFor({ timeout: 15_000 });
     if (await page.getByTestId('placement-rest').isVisible()) {
       const ev = await localEvents(page);
-      console.log(JSON.stringify(ev.filter((e) => e.type === 'placement.probe' || e.type === 'attempt').map((e) => [e.type, e.ts, e.payload.latencyMs, e.payload.skipped])));
+      console.log(
+        JSON.stringify(
+          ev
+            .filter((e) => e.type === 'placement.probe' || e.type === 'attempt')
+            .map((e) => [e.type, e.ts, e.payload.latencyMs, e.payload.skipped]),
+        ),
+      );
     }
     await expect(pier).toHaveAttribute('data-phase', 'answer', { timeout: 15_000 });
     const format = await page.locator('[data-format]').first().getAttribute('data-format');

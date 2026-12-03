@@ -10,7 +10,16 @@ import { useNarrationText } from '@number-island/ui';
  */
 export type BoxState = 'waiting' | 'sorted' | 'slot';
 
-export function CargoBox({ state, size }: { state: BoxState; size: number }) {
+export function CargoBox({
+  state,
+  size,
+  tying = false,
+}: {
+  state: BoxState;
+  size: number;
+  /** The bow is being tied (the beat after an answer); reduced motion: already tied. */
+  tying?: boolean;
+}) {
   return (
     <svg
       viewBox="0 0 32 32"
@@ -51,7 +60,13 @@ export function CargoBox({ state, size }: { state: BoxState; size: number }) {
             strokeDasharray="2.5 2"
           />
           {state === 'sorted' && (
-            <>
+            <g
+              className={
+                tying ? 'motion-safe:animate-[ni-bow-tie_320ms_ease-out_120ms_both]' : undefined
+              }
+              style={{ transformOrigin: '16px 9px' }}
+              data-tying={tying ? 'true' : undefined}
+            >
               <path d="M16 8v20" stroke="var(--color-sunshine)" strokeWidth="3.5" />
               <path
                 d="M16 8c-2-4-7-4.5-7-1.5S13.5 9 16 8Zm0 0c2-4 7-4.5 7-1.5S18.5 9 16 8Z"
@@ -59,7 +74,7 @@ export function CargoBox({ state, size }: { state: BoxState; size: number }) {
                 stroke="var(--color-sunshine-deep)"
                 strokeWidth="1.5"
               />
-            </>
+            </g>
           )}
         </>
       )}

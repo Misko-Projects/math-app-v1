@@ -98,7 +98,7 @@ export {
   TILE_KINDS,
   type TileKind,
 } from './island/TerrainTile';
-export { WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
+export { FeltRowboat, WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
 export { ShoreSky } from './island/WorkshopShore';
 export * from './materials';
 export {
