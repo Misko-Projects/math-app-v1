@@ -11,6 +11,7 @@
 
 import type * as EngineModule from '@number-island/engine';
 import type {
+  AnyEventEnvelope,
   ChildContext,
   GameData,
   InventoryState,
@@ -22,6 +23,8 @@ import type {
   SkillGraph,
   SkillId,
 } from '@number-island/shared';
+import { measuredPlacementAt } from '@/data/placementEvents';
+import type { DataStore } from '@/data/store';
 import { playableTasks } from '@/workshops/practice-pier/pierRequest';
 import { workshopCapabilities } from '@/workshops/registry';
 
@@ -83,6 +86,38 @@ export const withWarmup = (request: PlannedRequest, warmup: PlannedTask): Planne
   ...request,
   tasks: [warmup, ...request.tasks],
 });
+
+/** The strand mini-placement rules (`placement/strand.ts`), loaded on demand. */
+export type StrandRules = typeof import('@/placement/strand');
+
+export interface StrandStep {
+  /** When the child's measured initial placement completed, or null (no strand work then). */
+  placedAt: number | null;
+  /** The log as the plan sees it (after any settled strand placement). */
+  events: AnyEventEnvelope[];
+  /** The strand rules, loaded only for a child with a measured initial placement. */
+  strands: StrandRules | null;
+}
+
+/**
+ * What the island needs about strand placements before a plan, reading the log once: for a child
+ * without a measured initial placement (a first run, the grade prior only) nothing more happens,
+ * no strand rules are loaded and the log is not read again. Otherwise the rules load, and a strand
+ * placement left open (a reload) is completed first; only then is the log read once more.
+ */
+export async function strandStep(
+  store: Pick<DataStore, 'events'>,
+  childId: string,
+  load: () => Promise<StrandRules>,
+  settle: (strands: StrandRules, events: readonly AnyEventEnvelope[]) => Promise<boolean>,
+): Promise<StrandStep> {
+  const events = await store.events();
+  const placedAt = measuredPlacementAt(events, childId);
+  if (placedAt === null) return { placedAt, events, strands: null };
+  const strands = await load();
+  if (!(await settle(strands, events))) return { placedAt, events, strands };
+  return { placedAt, events: await store.events(), strands };
+}
 
 /** A request the planner made for a queued remediation ("Pebbling has an idea!", 04 §6.4 rule 5). */
 export const isRemediation = (request: PlannedRequest) => request.narration === 'req.idea';

@@ -190,27 +190,30 @@ export function stoppedStrandRun(
 }
 
 /**
- * Writes the completion of every strand placement the log holds open (probes, no completion): a
- * screen closed mid-way. Before the island plans, so its result counts. A completion that another
+ * Writes the completion of every strand placement `events` holds open (probes, no completion): a
+ * screen closed mid-way. Resolves whether it wrote any. Before the island plans, so its result counts. A completion that another
  * tablet wrote meanwhile is harmless: only the first one counts (`countedLearnerEvents`).
  */
 export async function settleStrandPlacements(
   engine: Pick<PlacementEngine, 'startPlacement' | 'resumePlacement' | 'completePlacement'>,
-  store: Pick<DataStore, 'events' | 'skillStates' | 'append'>,
+  store: Pick<DataStore, 'skillStates' | 'append'>,
   graph: SkillGraph,
   child: ChildContext,
-): Promise<void> {
-  const events = await store.events();
+  events: readonly AnyEventEnvelope[],
+): Promise<boolean> {
   const open = openStrandPlacements(events, child.childId);
-  if (open.length === 0) return;
+  if (open.length === 0) return false;
+  let wrote = false;
   for (const { strand } of open) {
     const state = await store.skillStates(child.childId);
-    if (!state) return;
+    if (!state) return wrote;
     const run = stoppedStrandRun(engine, { events, graph, child, state, strand });
     await store.append('placement.completed', engine.completePlacement(run), {
       childId: child.childId,
     });
+    wrote = true;
   }
+  return wrote;
 }
 
 /**

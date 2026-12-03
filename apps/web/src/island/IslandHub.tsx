@@ -74,7 +74,6 @@ import type { WindDownReason } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { ensureGradePlacement } from '@/data/gradePlacement';
 import { useInventory, useIsland, useProfiles } from '@/data/hooks';
-import { measuredPlacementAt } from '@/data/placementEvents';
 import { HoldToOpen } from '@/parent/HoldToOpen';
 import type { GateHeldState } from '@/parent/ParentGateScreen';
 import { childContext } from '@/runner/childContext';
@@ -103,6 +102,7 @@ import {
   type IslandPlan,
   isRemediation,
   planIslandRequests,
+  strandStep,
   warmupDue,
   withWarmup,
 } from './planRequests';
@@ -400,16 +400,20 @@ export function IslandHub({
       const ctx = childContext(child, await store.childSettings(child.id));
       // The starting level from the profile's grade, written before the first plan (04 §5).
       await ensureGradePlacement(engine, store, graph, ctx);
-      // A strand's mini-placement left in the log without its end (a reload) is ended first, so
-      // the plan sees its result (04 §5 incremental placement; `placement/strand.ts`).
-      const strands = await import('@/placement/strand');
-      await strands.settleStrandPlacements(engine, store, graph, ctx);
+      // Strand placements (04 §5 incremental placement): the log is read once; a child with a
+      // measured placement gets the strand rules, and an open one (a reload) is ended first, so
+      // the plan sees its result. A child without one loads and reads nothing more.
+      const step = await strandStep(
+        store,
+        child.id,
+        () => import('@/placement/strand'),
+        (strands, events) => strands.settleStrandPlacements(engine, store, graph, ctx, events),
+      );
       const state = await store.skillStates(child.id);
       if (!state) throw new Error(`Island: no learner state for ${child.id}`);
       const remediation = remediationQueue.peek(child.id);
-      const placedAt = measuredPlacementAt(await store.events(), child.id);
       const planned = planIslandRequests(engine, {
-        placedAt,
+        placedAt: step.placedAt,
         child: ctx,
         state,
         graph,
@@ -424,13 +428,14 @@ export function IslandHub({
       // A queued remediation the plan could not offer is dropped, as before the island chose.
       if (remediation && !planned.requests.some(isRemediation)) remediationQueue.take(child.id);
       // The first request of a strand the child was never placed into is its mini-placement.
-      const placement = strands.findMiniPlacement(engine, {
-        requests: planned.requests,
-        events: await store.events(),
-        graph,
-        child: ctx,
-        state,
-      });
+      const placement =
+        step.strands?.findMiniPlacement(engine, {
+          requests: planned.requests,
+          events: step.events,
+          graph,
+          child: ctx,
+          state,
+        }) ?? null;
       const checks = new Set<string>();
       for (const r of planned.requests)
         for (const t of r.tasks) {

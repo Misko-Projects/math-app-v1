@@ -306,7 +306,9 @@ describe('what a mini-placement writes and pays', () => {
     const strand = await aStrandToPlace(store, p);
     await play(store, p, await strandRun(store, p, strand), true, 2);
     expect(openStrandPlacements(await store.events(), p.id)).toHaveLength(1);
-    await settleStrandPlacements(engine, store, graph, ctx(p));
+    expect(await settleStrandPlacements(engine, store, graph, ctx(p), await store.events())).toBe(
+      true,
+    );
     expect(openStrandPlacements(await store.events(), p.id)).toEqual([]);
     const done = ofType(await store.events(), 'placement.completed').at(-1);
     expect(done?.payload).toMatchObject({ strand, items: 2 });
