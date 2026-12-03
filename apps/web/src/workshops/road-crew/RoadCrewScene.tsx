@@ -69,7 +69,7 @@ export function FeltStone({ set = true, width = 44 }: { set?: boolean; width?: n
           d={STONE}
           transform="translate(0 2.5)"
           fill="none"
-          stroke="#5a4a42"
+          stroke="#62574a"
           strokeWidth="2.5"
           strokeDasharray="7 6"
           strokeLinejoin="round"

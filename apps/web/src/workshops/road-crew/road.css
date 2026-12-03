@@ -7,8 +7,8 @@
  * the screen is not inside a felt scene root.
  *
  * On the road a child counts the stones set: their stone edge (#62574a) is 6.1:1 on the road
- * (#f6eedb); the empty places' dashed ink-soft edge 7.4:1. The beads sit on the road too, with an
- * ink-soft edge (the sand-deep edge of the shore's beads is only 2.1:1 on the road).
+ * (#f6eedb); the empty places are the same edge, dashed. The beads sit on the road too, with an
+ * stone edge (the sand-deep edge of the shore's beads is only 2.1:1 on the road).
  */
 .ni-road {
   --road-sky: #c3d3df;
@@ -48,7 +48,7 @@
   width: 12px;
   height: 12px;
   border-width: 2px;
-  border-color: var(--color-ink-soft);
+  border-color: var(--road-stone-edge);
 }
 .ni-road-beads .ni-bead[data-done="true"] {
   width: 16px;
@@ -127,7 +127,7 @@
   position: absolute;
   inset: 6px;
   z-index: 1;
-  border: 1.5px dashed rgb(90 74 66 / 0.45);
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
   border-radius: calc(var(--radius-card) - 8px);
   pointer-events: none;
 }
