@@ -32,7 +32,12 @@ import { tenBoatDock } from './ten-boat-dock';
 import type { AppWorkshop } from './types';
 
 /** Every registered workshop. */
-export const WORKSHOPS: readonly AppWorkshop[] = [practicePier, roadCrew, lanternGrove, tenBoatDock];
+export const WORKSHOPS: readonly AppWorkshop[] = [
+  practicePier,
+  roadCrew,
+  lanternGrove,
+  tenBoatDock,
+];
 
 /**
  * What each workshop makes (05 §4 "Produces") until its module registers; a registered
@@ -74,7 +79,9 @@ function focusSkill(request: Pick<PlannedRequest, 'tasks'>): string | undefined 
  * exists. So the Ten-Boat Dock, the only number-pad host so far, never plays a multiplication or
  * a clock request. A workshop without `routeStrands` plays every request it is sent.
  */
-export function routeRequest<R extends Pick<PlannedRequest, 'workshopId' | 'tasks'>>(request: R): R {
+export function routeRequest<R extends Pick<PlannedRequest, 'workshopId' | 'tasks'>>(
+  request: R,
+): R {
   const strands = registered(request.workshopId)?.routeStrands;
   if (!strands) return request;
   const strand = focusSkill(request)?.split('.')[0];

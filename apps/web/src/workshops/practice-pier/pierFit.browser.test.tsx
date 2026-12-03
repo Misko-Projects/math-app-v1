@@ -50,9 +50,6 @@ import '@/styles.css';
 import { CargoRow } from '@/placement/CargoArt';
 import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
 import { lanternGrove } from '../lantern-grove';
-import { tenBoatDock } from '../ten-boat-dock';
-import { DockParade } from '../ten-boat-dock/DockParade';
-import { DockBottom, dockGround } from '../ten-boat-dock/DockScene';
 import { groveDressing } from '../lantern-grove/dressing';
 import { GroveParade } from '../lantern-grove/GroveParade';
 import { createGroveTally, GroveBottom, groveGround } from '../lantern-grove/GroveScene';
@@ -61,6 +58,9 @@ import type { SceneMoment } from '../play/RequestPlay';
 import { roadCrew } from '../road-crew';
 import { RoadCrewBottom, roadGround } from '../road-crew/RoadCrewScene';
 import { RoadParade } from '../road-crew/RoadParade';
+import { tenBoatDock } from '../ten-boat-dock';
+import { DockParade } from '../ten-boat-dock/DockParade';
+import { DockBottom, dockGround } from '../ten-boat-dock/DockScene';
 import {
   FIT_SEED_EXCEPTIONS,
   FIT_VIEWPORTS,

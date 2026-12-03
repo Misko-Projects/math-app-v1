@@ -17,7 +17,7 @@ import type {
   TenframeFillConfig,
 } from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { boatView, type Crossing, crossing, crew, SEATS } from './boat';
+import { boatView, type Crossing, crew, crossing, SEATS } from './boat';
 import { tenBoatDock } from './index';
 
 const SEEDS = 12;

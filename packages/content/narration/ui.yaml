@@ -2186,10 +2186,10 @@ ui.dock.boat:
   text: "The Ten-Boat"
   level: K
 ui.dock.boat.sails:
-  text: "Ten aboard. The Ten-Boat sails!"
+  text: "Ten on the boat. The Ten-Boat sails!"
   level: K
 ui.dock.boat.empty:
-  text: "{n} aboard. {m} seats are empty"
+  text: "{n} on the boat. {m} places are empty"
   level: K
 ui.dock.boat.over:
   text: "{n} do not fit on the Ten-Boat"

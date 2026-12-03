@@ -55,13 +55,11 @@ export function DockParade({ made }: { made: number }) {
                 </div>
               ))}
             </div>
-            <span className="flex h-11 flex-none [@media(min-height:44rem)]:h-24" data-part="storehouse">
-              <BuildingArtView
-                id="storehouse"
-                stage={1}
-                size={200}
-                className="h-full w-auto"
-              />
+            <span
+              className="flex h-11 flex-none [@media(min-height:44rem)]:h-24"
+              data-part="storehouse"
+            >
+              <BuildingArtView id="storehouse" stage={1} size={200} className="h-full w-auto" />
             </span>
           </div>
         </div>

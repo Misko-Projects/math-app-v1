@@ -19,10 +19,10 @@ import { childContext } from '@/runner/childContext';
 import { createTaskRunner, type RunnerEngine } from '@/runner/TaskRunner';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
 import {
+  routeRequest,
   UNREGISTERED_PRODUCTS,
   WORKSHOPS,
   workshopCapabilities,
-  routeRequest,
   workshopFor,
 } from '@/workshops/registry';
 import { settleResidents } from './building/actions';
