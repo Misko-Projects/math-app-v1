@@ -3,6 +3,7 @@
 
 import type { AudioManager, GameData, ResidentId } from '@number-island/shared';
 import { type AudioEvent, Pebbling, pebblingFromResident } from '@number-island/ui';
+import type { ReactNode } from 'react';
 
 interface Reporting {
   subscribe(listener: (event: AudioEvent) => void): () => void;
@@ -58,6 +59,39 @@ export function ResidentAtDoor({
       <span className="motion-entrance block" style={{ animation: 'var(--animate-rise)' }}>
         <Pebbling {...pebblingFromResident(resident)} size={size} pose="wave" />
       </span>
+    </div>
+  );
+}
+
+/**
+ * The new resident beside their new home, large, where the requests stand on other days: on the
+ * small map of a 960 × 600 screen a resident at the door is only a few pebbles tall.
+ */
+export function MovedInCard({
+  gameData,
+  residentId,
+  home,
+}: {
+  gameData: Pick<GameData, 'residents'>;
+  residentId: ResidentId;
+  /** The home's picture. */
+  home: ReactNode;
+}) {
+  const resident = gameData.residents.find((r) => r.id === residentId);
+  if (!resident) return null;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col justify-end pb-[76px]">
+      <div
+        className="flex items-end justify-center gap-2 rounded-[24px] bg-paper px-4 pt-4 pb-3 shadow-soft ring-4 ring-sunshine"
+        role="img"
+        aria-label={resident.name}
+        data-testid="moved-in-card"
+      >
+        {home}
+        <span className="motion-entrance block" style={{ animation: 'var(--animate-rise)' }}>
+          <Pebbling {...pebblingFromResident(resident)} size={120} pose="wave" />
+        </span>
+      </div>
     </div>
   );
 }

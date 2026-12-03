@@ -88,7 +88,7 @@ import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
-import { AT_DOOR_MS, ResidentAtDoor, whenQuiet } from './firstRunMoments';
+import { AT_DOOR_MS, MovedInCard, ResidentAtDoor, whenQuiet } from './firstRunMoments';
 import { useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -290,7 +290,7 @@ export function IslandHub({
   const busy = build.placing !== null || build.construction !== null;
   // The requests step aside for it, for the walk along the road, which they would cover, and
   // for decorate mode, whose tray stands in their place.
-  const aside = busy || build.counting !== null || decorate.open;
+  const aside = busy || build.counting !== null || decorate.open || moment !== null;
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -964,6 +964,18 @@ export function IslandHub({
                 />
               )}
             </div>
+          ) : moment !== null && target?.residentId ? (
+            <MovedInCard
+              gameData={gameData}
+              residentId={target.residentId}
+              home={
+                <BuildingArtView
+                  id={target.building.art.replace(/^building\//, '') as Parameters<typeof BuildingArtView>[0]['id']}
+                  stage={target.level}
+                  size={120}
+                />
+              }
+            />
           ) : !aside ? (
             <RequestColumn
               requests={cards}

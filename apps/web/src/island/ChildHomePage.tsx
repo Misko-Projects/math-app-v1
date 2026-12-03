@@ -153,7 +153,15 @@ export function ChildHomePage() {
   // Whether today's end of the boxes leads to the first build.
   const afterBoxes =
     step === 'boxes'
-      ? firstRunStep({ child, madeHere, log, gameData: content.store.gameData, boxesDone: true, left })
+      ? firstRunStep({
+          child,
+          madeHere,
+          log,
+          gameData: content.store.gameData,
+          boxesDone: true,
+          left,
+          sortedNow: true,
+        })
       : null;
   return (
     <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} guide={child.guide}>

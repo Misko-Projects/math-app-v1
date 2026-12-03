@@ -105,6 +105,11 @@ export interface FirstRunInput {
   boxesDone: boolean;
   /** Home was tapped on a first-run step of this visit: the island as usual. */
   left: boolean;
+  /**
+   * Asked by the end of today's boxes, before the log is read again: a box has just been sorted
+   * (what the end screen's button leads to).
+   */
+  sortedNow?: boolean;
 }
 
 /** The next step of the child's first run; `null` while the log is read. */
@@ -120,7 +125,7 @@ export function firstRunStep(input: FirstRunInput): FirstRunStep | null {
   if (!input.boxesDone && !hasMeasuredPlacement(log.events, child.id)) return 'boxes';
   if (
     newcomer &&
-    hasSortedBox(log.events, child.id) &&
+    (input.sortedNow === true || hasSortedBox(log.events, child.id)) &&
     !hasBuilt(log.events, child.id) &&
     firstBuildTarget(input.gameData, log.island) !== null
   )
