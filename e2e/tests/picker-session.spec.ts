@@ -48,7 +48,12 @@ async function sessionEvents(page: Page): Promise<StoredEvent[]> {
  */
 async function chooseGuide(page: Page): Promise<void> {
   const chooser = page.getByTestId('guide-chooser');
-  await expect(chooser.or(page.getByTestId('child-home'))).toBeVisible();
+  const invite = page.getByTestId('placement-invite');
+  // The other project may have been through the chooser and the creator already: then the child
+  // meets the placement invitation (once a day on this device) or the island at once.
+  await expect(
+    chooser.or(page.getByTestId('creator')).or(invite).or(page.getByTestId('child-home')),
+  ).toBeVisible();
   if (await chooser.isVisible()) {
     await expect(page.getByRole('button', { name: "Let's go!" })).toBeDisabled();
     await page.getByRole('button', { name: '22, the bunny' }).click();
@@ -56,13 +61,12 @@ async function chooseGuide(page: Page): Promise<void> {
   }
   // Then, once, the Character Creator (05 §10 step 2): Done keeps the look as it is.
   const creator = page.getByTestId('creator');
-  await expect(creator.or(page.getByTestId('child-home'))).toBeVisible();
+  await expect(creator.or(invite).or(page.getByTestId('child-home'))).toBeVisible();
   if (await creator.isVisible()) {
     await creator.getByRole('button', { name: 'Done!' }).click();
   }
   // Then the placement adventure's invitation (05 §10 step 4), at most once a day on this device:
   // Home goes to the island and writes nothing.
-  const invite = page.getByTestId('placement-invite');
   await expect(invite.or(page.getByTestId('child-home'))).toBeVisible();
   if (await invite.isVisible()) await invite.getByRole('button', { name: 'Go home' }).click();
   await expect(page.getByTestId('child-home')).toBeVisible();

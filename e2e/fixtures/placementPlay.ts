@@ -170,6 +170,13 @@ export async function answerProbe(page: Page): Promise<string> {
     const check = s.getByRole('button', { name: 'Check' });
     if ((await check.count()) > 0 && (await check.isEnabled())) await check.click();
   } else {
+    // The widget is drawn (its Check, or a story's Next) before the spec looks at its parts.
+    await expect(
+      s
+        .getByRole('button', { name: 'Check' })
+        .or(s.getByRole('button', { name: 'Next', exact: true }))
+        .first(),
+    ).toBeVisible();
     const item = await currentItem(page);
     const a = item.answer as unknown as { kind: string; value?: number; values?: number[] };
     // A story told card by card (story-problem): "Next" until the answer's pad shows.
