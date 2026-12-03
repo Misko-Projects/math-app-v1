@@ -2157,6 +2157,17 @@ ui.roadcrew.tray:
 ui.roadcrew.laid:
   text: "Stone {n} is on the road"
   level: K
+# Lantern Grove (#27, apps/web/src/workshops/lantern-grove): the end of a request, the string of
+# lanterns its right answers have lit, and the lanterns carried to the Storehouse.
+ui.grove.done:
+  text: "All done! Look at your lanterns!"
+  level: K
+ui.grove.tray:
+  text: "Your lanterns: {n}"
+  level: K
+ui.grove.parade:
+  text: "{n} lanterns go to the storehouse"
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

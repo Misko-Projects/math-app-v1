@@ -1968,7 +1968,11 @@ function showLesson(
       narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
     >
       <PlayItemScreen
-        item={{ widget: example.item.widget, prompt: { narration: line.say, vars: line.vars } }}
+        item={{
+          templateId: example.item.templateId,
+          widget: example.item.widget,
+          prompt: { narration: line.say, vars: line.vars },
+        }}
         lesson={{
           onReplay: () => {},
           // "I can try" is offered during the worked examples, from grade 1 (03 §6.2).

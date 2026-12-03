@@ -1,0 +1,81 @@
+/*
+ * Lantern Grove's ground (05 §4 W2; felt & stitch, 05 §11): the grove at dusk, in the margins only.
+ * A navy felt night behind the header and down the 24 px sides, and a dark moss floor from the
+ * mat's foot under the footer. The mat stays the shared linen, so every counted and read mark in
+ * the widget keeps its lesson contrast. Literal colours: the screen is not inside a scene root,
+ * and the night must not follow the island's sunset theme.
+ *
+ * Outside the mat a child reads only control captions (grade 1 up) and sees the focus ring: both
+ * turn cream on the night (cream #fffbf2 on navy #2b4467 is 9.6:1). The footer's beads and
+ * lanterns sit on the moss (#354d35): the paper bead is 8.0:1, the mustard bead and the lit
+ * lantern 4.3:1, the linen lantern 6.9:1.
+ */
+.ni-grove {
+  --grove-night: #2b4467;
+  --grove-floor: #354d35;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--grove-night);
+  background-blend-mode: soft-light;
+}
+.ni-grove > header .ni-caption {
+  color: var(--color-cloud);
+}
+.ni-grove > header :focus-visible,
+.ni-grove > header .ni-btn:focus-visible,
+.ni-grove > header .ni-btn[data-preview="focus"] {
+  outline-color: var(--color-cloud);
+}
+.ni-grove__floor {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid #4a6649;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--grove-floor);
+  background-blend-mode: soft-light;
+}
+
+/* A wrong answer: the next lantern gives one dim flicker and stays dark (rule 2). */
+@keyframes ni-grove-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  25%,
+  65% {
+    opacity: 0.45;
+  }
+}
+.ni-grove-lantern[data-flicker="true"] {
+  animation: ni-grove-flicker 600ms ease-in-out 1;
+}
+/* A lantern lights: a short swell, then still. */
+@keyframes ni-grove-light {
+  0% {
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.ni-grove-lantern[data-lit="true"][data-newest="true"] {
+  animation: ni-grove-light 450ms ease-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-grove-lantern[data-flicker="true"],
+  .ni-grove-lantern[data-lit="true"][data-newest="true"] {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-grove-lantern {
+  animation: none !important;
+}
