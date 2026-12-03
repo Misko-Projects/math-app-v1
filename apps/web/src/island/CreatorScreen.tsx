@@ -34,7 +34,6 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import type { WindDownReason } from '@/app/session/SessionController';
 import { useCollection } from '@/data/hooks';
 import { starterBuddies } from './creatorEntry';
-import { IslandScene } from './IslandScene';
 import { useWindDownAfter } from './useWindDownAfter';
 
 const BUILDINGS: ReadonlySet<string> = new Set(BUILDING_IDS);
@@ -153,12 +152,6 @@ export default function CreatorScreen({
       buddies={buddies}
       onDone={done}
       {...(first ? {} : { onHome: finish })}
-      backdrop={
-        <IslandScene
-          className="absolute inset-0 size-full"
-          title="A sunny little island with palm trees and friendly shore critters."
-        />
-      }
     />
   );
 }

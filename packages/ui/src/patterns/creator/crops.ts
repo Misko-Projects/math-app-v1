@@ -4,7 +4,8 @@ import type { DollPart } from '../../art/avatar/AvatarDoll';
 /*
  * The creator's pictures: each shows only the piece that varies, as large as its tile allows, on
  * the child's own skin and head shape where the piece needs them (look check 2). Doll units: 200
- * wide, the feet at y 248, the head scaled 1.2 about the neck at (100, 132). Every crop is square.
+ * wide, the feet at y 248, the head scaled 1.2 about the neck at (100, 132). Crops are square, but
+ * the eyes: a strip across both eyes and brows, so the eye shape is the largest thing on its tile.
  */
 
 type Field = keyof ResolvedAvatar;
@@ -46,7 +47,7 @@ export const PICTURES = {
     shows: FACE,
   },
   /** Eyes and brows, close. */
-  eyes: { parts: ['head', 'face'], viewBox: '58 56 84 84', shows: FACE },
+  eyes: { parts: ['head', 'face'], viewBox: '64 50 72 52', shows: FACE },
   /** One eye, very close (the Eyes tab). */
   eyeOne: { parts: ['head', 'face'], viewBox: '56 60 40 40', shows: FACE },
   /** The cheeks (freckles, beauty mark). */

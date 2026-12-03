@@ -107,7 +107,6 @@ const meta = {
     buddies: STORY_BUDDIES,
     onDone: fn(),
     onHome: () => {},
-    backdrop: <div className="absolute inset-0 bg-sea-light" />,
   },
 } satisfies Meta<typeof CharacterCreator>;
 export default meta;

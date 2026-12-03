@@ -407,7 +407,7 @@ const BOB: HairStyle = {
       />
       <P d={lock(118, 29, 147, 66, -10, 0.25)} fill={p.hair} line={p.line} puff lift />
       <P d={lock(100, 26, 128, 62, -12, 0.3)} fill={p.hair} line={p.line} puff grain lift />
-      <P d={lock(94, 26, 56, 66, 13, 0.3)} fill={p.light} line={p.line} puff lift />
+      <P d={lock(94, 26, 56, 66, 13, 0.3)} fill={p.hair} line={p.line} puff lift />
       <Stitch d="M53,66Q48,96 54,122M147,66Q152,96 146,122" color={p.thread} />
       <Stitch d="M96,31Q84,42 68,56" color={p.thread} />
       <Stitch d="M104,31Q114,40 124,52" color={p.thread} />

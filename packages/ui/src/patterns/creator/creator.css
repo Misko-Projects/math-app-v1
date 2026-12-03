@@ -25,15 +25,20 @@
     --tab: 96px;
   }
 }
+/* The creator's own quiet backdrop (evidence review): a soft sky over sand felt, no scenery
+   behind any control or caption. */
 .ni-creator__veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgb(255 250 240 / 0.82),
-    rgb(255 250 240 / 0.55) 55%,
-    rgb(255 250 240 / 0.35)
-  );
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    linear-gradient(
+      to bottom,
+      var(--color-sky-light) 0%,
+      var(--color-paper) 45%,
+      var(--color-sand) 100%
+    );
+  background-blend-mode: soft-light;
 }
 .ni-creator__main {
   position: relative;
@@ -49,11 +54,15 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: var(--cg);
 }
 .ni-creator__side {
   display: flex;
-  flex: 0 0 var(--tab);
+  flex: 0 0 auto;
+  min-width: var(--tab);
+}
+.ni-creator__done .ni-btn {
+  padding: 0 16px;
 }
 .ni-creator__tabs {
   display: flex;
@@ -211,22 +220,16 @@
   position: relative;
   display: block;
   box-sizing: border-box;
-  width: var(--ct);
-  height: var(--ct);
-  padding: 10px;
-  border: 3px solid var(--color-wood-deep);
-  border-radius: 50%;
+  width: calc(var(--ct) * 0.72);
+  height: calc(var(--ct) * 0.72);
+  margin: auto;
+  padding: 6px;
+  border-radius: 12px 12px 12px 26px;
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
-    var(--color-wood);
+    rgb(255 246 226 / 0.75);
   background-blend-mode: soft-light;
-}
-.ni-creator__head::before {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border: var(--stitch-width) dashed rgb(255 255 255 / 0.6);
-  border-radius: 50%;
+  pointer-events: none;
 }
 
 /* Locked: two tiles wide; the item pale on the left, what earns it on the right. */

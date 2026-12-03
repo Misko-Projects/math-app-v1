@@ -20,10 +20,17 @@ const CHILD = {
   look: { skinTone: 's09', hairColor: 'black' },
 };
 
+const K_CHILD = {
+  id: '019c0000-0000-7000-8000-00000000c7e3',
+  name: 'Kit',
+  grade: 'K' as const,
+};
+// Kindergarten mode draws bigger keys (Home, Done): it must fit as well as grade 2 mode.
 const VIEWPORTS = [
-  { width: 960, height: 600, tile: 80 },
-  { width: 1280, height: 800, tile: 96 },
-  { width: 800, height: 1280, tile: 80 },
+  { width: 960, height: 600, tile: 80, child: CHILD },
+  { width: 960, height: 600, tile: 80, child: K_CHILD },
+  { width: 1280, height: 800, tile: 96, child: CHILD },
+  { width: 800, height: 1280, tile: 80, child: CHILD },
 ];
 
 interface StoredProfile {
@@ -207,12 +214,12 @@ test('the dice keep who the child is; undo brings back the look before; locked s
 });
 
 for (const vp of VIEWPORTS) {
-  test(`fits at ${vp.width}×${vp.height}: every page, ${vp.tile} px tiles, 12 px apart, no scroll`, async ({
+  test(`fits at ${vp.width}×${vp.height} (grade ${vp.child.grade}): every page, ${vp.tile} px tiles, 12 px apart, no scroll`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await seedLocalChild(page, CHILD);
-    await openChild(page, CHILD.name);
+    await seedLocalChild(page, vp.child);
+    await openChild(page, vp.child.name);
     await page.getByTestId('island-change-look').click();
     const doll = await page
       .getByTestId('creator-doll')
@@ -259,7 +266,8 @@ async function checkFit(page: Page, vp: (typeof VIEWPORTS)[number]) {
       }
       const outside = Array.from(root.querySelectorAll('button, [role="img"]')).filter((el) => {
         const b = r(el);
-        return b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5 || b.left < -0.5;
+        // Every control stays inside with the screen's margin (8 px), Done and Home included.
+        return b.right > innerWidth - 8 || b.bottom > innerHeight - 4 || b.left < 8 || b.top < 4;
       }).length;
       return {
         small,
