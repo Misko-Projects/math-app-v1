@@ -49,10 +49,24 @@ export interface PlacementRunnerDeps {
    */
   answered?(placementId: string, seed: number): Promise<boolean>;
   /**
+   * The local day now. An answer given on another day than the one the run was rebuilt on is not
+   * written (`answer` rejects with `DayChanged`): the screen rebuilds the run, which opens the new
+   * day's mini-session, and the same box comes back.
+   */
+  today?(): string;
+  /**
    * Called as soon as an answer that ended the mini-session or the placement is written, before the
    * screen's beat (a reload during the beat must not lose a frustration stop).
    */
   onStop?(run: PlacementRun): void;
+}
+
+/** The local day changed under an open mini-session: rebuild the run from the log. */
+export class DayChanged extends Error {
+  constructor() {
+    super('placement: the day changed under the open mini-session');
+    this.name = 'DayChanged';
+  }
 }
 
 /** The probe on screen was answered on another device: rebuild the run from the log. */
@@ -92,6 +106,7 @@ export function createPlacementRunner(
   const { engine, store, graph, child, session } = deps;
   const ctx = { graph, child };
   let run = start;
+  const startDay = deps.today?.();
   let idled = false;
   let busy = false;
   let shown: { task: PlannedTask; item: GeneratedItem; probe: Probe } | null = null;
@@ -137,9 +152,7 @@ export function createPlacementRunner(
       busy = true;
       try {
         const { item } = now;
-        if (await deps.answered?.(run.placementId, item.seed)) {
-          throw new ProbeAnsweredElsewhere(run.placementId, item.seed);
-        }
+        if (startDay !== undefined && deps.today?.() !== startDay) throw new DayChanged();
         const latencyMs = Math.max(0, Math.round(meta.latencyMs));
         const skipped = r.kind === 'skip';
         const correct = !skipped && engine.checkResponse(item, r).correct;
@@ -184,7 +197,15 @@ export function createPlacementRunner(
             { type: 'placement.probe', payload: event },
             ...(completed ? [{ type: 'placement.completed' as const, payload: completed }] : []),
           ],
-          { childId: child.childId },
+          {
+            childId: child.childId,
+            // In the write's transaction: of two answers to one box, only the first is written.
+            guard: async () => {
+              if (await deps.answered?.(run.placementId, item.seed)) {
+                throw new ProbeAnsweredElsewhere(run.placementId, item.seed);
+              }
+            },
+          },
         );
         session.recordMath(latencyMs);
         session.recordItem();

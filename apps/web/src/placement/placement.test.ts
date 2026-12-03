@@ -16,17 +16,19 @@ import {
 } from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ensureGradePlacement } from '@/data/gradePlacement';
-import { countedLearnerEvents, isGradePrior } from '@/data/placementEvents';
+import { countedLearnerEvents, isGradePrior, isMeasuredInitial } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
 import { CHILD_K, fixtureContent, profile, type TestEnv, testEnv } from '@/data/store.test-support';
 import { planIslandRequests } from '@/island/planRequests';
 import { childContext } from '@/runner/childContext';
 import {
   createPlacementRunner,
+  DayChanged,
   type PlacementRunner,
   ProbeAnsweredElsewhere,
 } from '@/runner/PlacementRunner';
 import {
+  adventurePlacementId,
   adventureState,
   localDay,
   type PlacementRun,
@@ -109,7 +111,6 @@ async function today(store: DataStore, p: ChildProfile, restedDay = null) {
     events: await store.events(),
     graph,
     child: ctx(p),
-    newId: '019b0000-0000-7000-8000-00000000a001',
     restedDay,
     now: store.now(),
   });
@@ -372,6 +373,138 @@ describe('review R1: paired tablets, midnight, a frustration stop', () => {
   });
 });
 
+describe('review R1 round 1: midnight, two first starts, racing answers', () => {
+  const guarded = (store: DataStore, p: ChildProfile, run: PlacementRun, correct = false) =>
+    createPlacementRunner(
+      {
+        engine: answering(correct),
+        store,
+        graph,
+        child: ctx(p),
+        hosts: () => true,
+        session: { sessionId: 's', recordMath: () => {}, recordItem: () => {} },
+        answered: async (id, seed) =>
+          probeAnswered(
+            await store.db.events.where('type').equals('placement.probe').toArray(),
+            id,
+            seed,
+          ),
+        today: () => localDay(store.now()),
+      },
+      run,
+    );
+
+  it("an answer given after midnight is not written into yesterday's set; the box comes back today", async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    env.clock.set(new Date(2026, 11, 1, 20, 0).getTime());
+    await startSession(store, p);
+    const r = guarded(store, p, (await today(store, p)).run as PlacementRun);
+    await r.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    const box = r.current()?.task.seed;
+    env.clock.set(new Date(2026, 11, 2, 8, 0).getTime());
+    await expect(r.answer({ kind: 'skip' }, { latencyMs: 3000 })).rejects.toBeInstanceOf(
+      DayChanged,
+    );
+    expect(ofType(await store.events(), 'placement.probe')).toHaveLength(1);
+    // Rebuilt from the log: today's set, and the same box.
+    const morning = await today(store, p);
+    expect(morning.run?.session).toMatchObject({ index: 1, items: 0 });
+    const again = guarded(store, p, morning.run as PlacementRun);
+    expect(again.current()?.task.seed).toBe(box);
+  });
+
+  it('two tablets that both start the adventure start the same placement', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const a = await open(p, env, 'a');
+    const b = await open(p, env, 'b');
+    const ra = (await today(a, p)).run as PlacementRun;
+    const rb = (await today(b, p)).run as PlacementRun;
+    expect(ra.placementId).toBe(adventurePlacementId(p.id));
+    expect(rb.placementId).toBe(ra.placementId);
+  });
+
+  it('of two measured placements that completed apart, only the first counts', async () => {
+    const env = testEnv();
+    const p = kid('2', true);
+    const store = await open(p, env);
+    await startSession(store, p);
+    for (let d = 0; d < 3; d += 1) {
+      const run = await playDay(store, p, true);
+      if (run.done !== null) break;
+      env.clock.advance(DAY);
+      await startSession(store, p);
+    }
+    const events = await store.events();
+    const done = events.find(isMeasuredInitial) as AnyEventEnvelope;
+    // Another tablet's completion, later, that assumed nothing.
+    await store.ingest(
+      [
+        {
+          ...done,
+          id: '019b0000-ffff-7000-8000-0000000000c2',
+          ts: store.now() + 1,
+          payload: { ...(done.payload as object), assumed: [], posterior: {} },
+        },
+      ],
+      { source: 'server' },
+    );
+    const counted = countedLearnerEvents(await store.events(), p.id, 'projection');
+    expect(counted.filter(isMeasuredInitial).map((e) => e.id)).toEqual([done.id]);
+    const state = await store.skillStates(p.id);
+    expect(Object.values(state?.skills ?? {}).some((s) => s.assumed)).toBe(true);
+  });
+
+  it('two tabs answering one box at once: only the first is written', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    const run = (await today(store, p)).run as PlacementRun;
+    const one = guarded(store, p, run);
+    const two = guarded(store, p, run);
+    const results = await Promise.allSettled([
+      one.answer({ kind: 'skip' }, { latencyMs: 3000 }),
+      two.answer({ kind: 'skip' }, { latencyMs: 3000 }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(refused.reason).toBeInstanceOf(ProbeAnsweredElsewhere);
+    expect(ofType(await store.events(), 'placement.probe')).toHaveLength(1);
+    expect(ofType(await store.events(), 'attempt')).toHaveLength(1);
+  });
+
+  it('offline tablets that answered one box differently: the replay follows one history', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const a = await open(p, env, 'a');
+    await startSession(a, p);
+    const shared = (await today(a, p)).run as PlacementRun;
+    const b = await open(p, env, 'b');
+    await b.ingest(await a.events(), { source: 'server' });
+    // A answers right and goes on; B, offline, skips the same box and goes on.
+    const ra = runnerFor(a, p, shared, true);
+    await ra.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
+    env.clock.advance(1000);
+    const rb = runnerFor(b, p, (await today(b, p)).run as PlacementRun, false);
+    await rb.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    await rb.answer({ kind: 'skip' }, { latencyMs: 3000 });
+    env.clock.advance(1000);
+    await ra.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
+    await a.ingest(await b.events(), { source: 'server' });
+    const events = await a.events();
+    const deviceA = (await a.device()).deviceId.toLowerCase();
+    const kept = replayEvents(events, p.id, shared.placementId).filter(
+      (e) => e.type === 'placement.probe',
+    );
+    expect(kept).toHaveLength(2);
+    expect(kept.every((e) => e.deviceId.toLowerCase() === deviceA)).toBe(true);
+    expect((await today(a, p)).run?.items).toBe(2);
+  });
+});
+
 describe('days and resuming', () => {
   it('one mini-session a local day: the same day carries on, the next day opens the next one', async () => {
     const env = testEnv();
@@ -414,7 +547,6 @@ describe('days and resuming', () => {
       events: await store.events(),
       graph,
       child: ctx(p),
-      newId: 'x',
       restedDay: { placementId: adv.run?.placementId ?? '', day },
       now: store.now(),
     });

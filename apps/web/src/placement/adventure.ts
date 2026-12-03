@@ -27,6 +27,7 @@ export type PlacementEngine = Pick<
   typeof EngineModule,
   | 'startPlacement'
   | 'resumePlacement'
+  | 'beginPlacementSession'
   | 'nextProbe'
   | 'recordProbe'
   | 'completePlacement'
@@ -47,7 +48,8 @@ export function localDay(ts: number): string {
 
 /**
  * What the replay reads: this placement's probes, each seed once (the first in fold order: two
- * paired tablets that both answered one open box count it once), and one `session.started` at the
+ * paired tablets that both answered one open box count it once, and the device whose answer lost
+ * is left out from there on), and one `session.started` at the
  * start of each local day that has a session or a probe, so the engine opens one mini-session a
  * day even when an app session ran past midnight. A day whose first event is a probe gets its start
  * just before that probe.
@@ -59,6 +61,10 @@ export function replayEvents(
 ): AnyEventEnvelope[] {
   const days = new Set<string>();
   const seeds = new Set<number>();
+  // A device that answered a box another device had already answered (offline, or two tabs) went
+  // on from a history the replay does not keep: its later boxes are left out too, so the run
+  // follows one consistent answer history.
+  const forked = new Set<string>();
   const out: AnyEventEnvelope[] = [];
   const dayStart = (e: AnyEventEnvelope): AnyEventEnvelope | null => {
     const day = localDay(e.ts);
@@ -80,7 +86,12 @@ export function replayEvents(
       const start = dayStart(e);
       if (start) out.push(start);
     } else if (isEvent(e, 'placement.probe') && e.payload.placementId === placementId) {
-      if (seeds.has(e.payload.seed)) continue;
+      const device = e.deviceId.toLowerCase();
+      if (forked.has(device)) continue;
+      if (seeds.has(e.payload.seed)) {
+        forked.add(device);
+        continue;
+      }
       seeds.add(e.payload.seed);
       const start = dayStart(e);
       if (start) out.push(start);
@@ -103,6 +114,10 @@ export function probeAnswered(
       e.payload.seed === seed,
   );
 }
+
+/** The child's adventure placement id: the same on every device (#23's reset will need its own). */
+export const adventurePlacementId = (childId: string): string =>
+  `${ADVENTURE_PREFIX}${childId.toLowerCase()}`;
 
 export type AdventureStatus =
   /** A measured initial placement has completed: nothing to offer, ever. */
@@ -128,8 +143,6 @@ export interface AdventureInput {
   events: readonly AnyEventEnvelope[];
   graph: SkillGraph;
   child: ChildContext;
-  /** A new placement id's random part (a UUID), used only when no run is in progress. */
-  newId: string;
   /** The day a frustration stop ended a mini-session of this run on this device, if any. */
   restedDay: { placementId: string; day: string } | null;
   /** Now (the store's clock). */
@@ -151,17 +164,23 @@ export function adventureState(engine: PlacementEngine, input: AdventureInput): 
       graph,
       child,
       state,
-      placementId: `${ADVENTURE_PREFIX}${input.newId}`,
+      // One initial placement per child: two tablets that both start it start the same one.
+      placementId: adventurePlacementId(child.childId),
       strand: null,
     });
     // A prior that has already converged leaves nothing to ask.
     if (run.done !== null) return { status: 'done', run: null, state: null };
     return { status: 'invite', run, state };
   }
-  const run = engine.resumePlacement(
+  const replay = replayEvents(events, child.childId, inProgress);
+  let run = engine.resumePlacement(
     { graph, child, state, placementId: inProgress, strand: null },
-    replayEvents(events, child.childId, inProgress),
+    replay,
   );
+  // Today has begun but nothing of it is in the log yet (an app session that ran past midnight):
+  // today's mini-session opens now, as the replay will open it at today's first probe.
+  const lastDay = replay.length > 0 ? localDay((replay.at(-1) as AnyEventEnvelope).ts) : null;
+  if (lastDay !== null && lastDay !== localDay(input.now)) run = engine.beginPlacementSession(run);
   if (run.done !== null) return { status: 'finish', run, state };
   const rested =
     run.session.ended !== null ||

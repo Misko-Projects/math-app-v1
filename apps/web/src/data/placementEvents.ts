@@ -8,10 +8,12 @@
 //   From then on every grade-prior event is left out, whichever order the events were written or
 //   synced in: the measured posterior is the child's level, and a later grade change by the
 //   parent no longer moves it (it still changes everything else, such as kindergarten mode).
+// - Only the first measured initial placement in fold order counts (two that completed on
+//   offline tablets would otherwise be mixed).
 // - The adventure itself starts and resumes from the log without any grade-prior event: a skill
 //   the grade prior assumed is on the practiced track, and the runner never probes those.
 
-import { isEvent } from '@number-island/engine/shell';
+import { isEvent, sortEvents } from '@number-island/engine/shell';
 import type { AnyEventEnvelope, ChildId } from '@number-island/shared';
 
 export const GRADE_PRIOR_PREFIX = 'grade-prior:';
@@ -55,6 +57,12 @@ export function countedLearnerEvents<E extends AnyEventEnvelope>(
   purpose: 'projection' | 'adventure',
 ): E[] {
   const dropPrior = purpose === 'adventure' || hasMeasuredPlacement(events, childId);
-  if (!dropPrior) return [...events];
-  return events.filter((e) => !(sameChild(e, childId) && isGradePrior(e)));
+  // Only the first measured initial placement (fold order) counts: two that completed apart
+  // (offline tablets) would otherwise mix their posteriors and union their assumed skills.
+  const first = sortEvents(events.filter((e) => sameChild(e, childId) && isMeasuredInitial(e)))[0];
+  return events.filter(
+    (e) =>
+      !sameChild(e, childId) ||
+      !((dropPrior && isGradePrior(e)) || (isMeasuredInitial(e) && e.id !== first?.id)),
+  );
 }

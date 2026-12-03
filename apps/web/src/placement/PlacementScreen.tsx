@@ -36,11 +36,12 @@ import { childContext } from '@/runner/childContext';
 import { createIdleWatch, type IdleWatch } from '@/runner/idleWatch';
 import {
   createPlacementRunner,
+  DayChanged,
   type PlacementRunner,
   ProbeAnsweredElsewhere,
 } from '@/runner/PlacementRunner';
 import { useRaise } from '@/runner/useRequestRunner';
-import { createVisibleClock } from '@/runner/visibleClock';
+import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
 import { PlayFrame, PlayItemScreen } from '@/workshops/play/PlayScreen';
 import { tellItem } from '@/workshops/play/tellItem';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
@@ -53,7 +54,7 @@ import {
 } from './adventure';
 import { CargoBox, CargoPile, CargoRow, FeltMoon } from './CargoArt';
 import { inviteShownOn, markInviteShown, markRested, restedDay } from './deviceNotes';
-import { tellStory } from './tellStory';
+import { skipReminder, tellStory } from './tellStory';
 
 /**
  * The beat between two boxes (look check 2): the guide cheers beside the box getting its bow, the
@@ -106,12 +107,14 @@ export default function PlacementScreen({
           graph: content.store.graph,
           child: ctx,
           hosts: pierPlayable,
+          // Read inside the write's own transaction: two tabs cannot both answer one box.
           answered: async (placementId, seed) =>
             probeAnswered(
               await store.db.events.where('type').equals('placement.probe').toArray(),
               placementId,
               seed,
             ),
+          today: () => localDay(store.now()),
           // Noted at once, before the beat: a reload during it must not lose a frustration stop.
           onStop: (stopped) => {
             if (stopped.session.ended === 'frustration' && stopped.done === null)
@@ -145,7 +148,6 @@ export default function PlacementScreen({
         events,
         graph: content.store.graph,
         child: ctx,
-        newId: crypto.randomUUID(),
         restedDay: restedDay(child.id),
         now,
       });
@@ -253,7 +255,9 @@ export default function PlacementScreen({
       audio={audio}
       onLeave={leave}
       onAnswered={afterAnswer}
-      onError={(e) => (e instanceof ProbeAnsweredElsewhere ? reload() : raise(e))}
+      onError={(e) =>
+        e instanceof ProbeAnsweredElsewhere || e instanceof DayChanged ? reload() : raise(e)
+      }
     />
   );
 }
@@ -281,13 +285,16 @@ function ProbeView({
   const [beat, setBeat] = useState(false);
   const busy = useRef(false);
   const left = useRef(false);
-  // Latency counts visible time only (04 §2.3), as in a lesson.
-  const [clock] = useState(createVisibleClock);
-  const [time] = useState(() => createAnswerTime(() => clock.now()));
+  // Latency counts visible time only (04 §2.3), as in a lesson. The clock is made by the effect
+  // that disposes it, so a remount (React's development StrictMode) gets a working one.
+  const clock = useRef<VisibleClock | null>(null);
+  const [time] = useState(() => createAnswerTime(() => clock.current?.now() ?? 0));
   const idle = useRef<IdleWatch | null>(null);
 
   useEffect(() => {
-    const c = clock;
+    left.current = false;
+    const c = createVisibleClock();
+    clock.current = c;
     const watch = createIdleWatch({
       now: () => c.now(),
       schedule: (fn, ms) => {
@@ -301,8 +308,9 @@ function ProbeView({
       left.current = true;
       watch.stop();
       c.dispose();
+      if (clock.current === c) clock.current = null;
     };
-  }, [runner, clock]);
+  }, [runner]);
 
   // The prompt is spoken first; the answer time starts when it is over (04 §2.3).
   useEffect(() => {
@@ -314,11 +322,21 @@ function ProbeView({
       idle.current?.start();
       setPhase('answer');
     };
-    tellItem(audio, probe.item, () => !alive || left.current).then((ok) => ok && open(), open);
+    const gone = () => !alive || left.current;
+    void (async () => {
+      const told = await tellItem(audio, probe.item, gone).catch(() => true);
+      if (!told) return;
+      // The first box of a mini-session also says what the sprout key is for, so a child who
+      // tapped on before the invitation finished still hears it (and can hear it again by
+      // tapping the bubble's speaker on the invitation tomorrow).
+      const reminder = skipReminder(run.session.items);
+      if (reminder.length > 0) await tellStory(audio, reminder, gone);
+      if (!gone()) open();
+    })();
     return () => {
       alive = false;
     };
-  }, [probe, audio, time]);
+  }, [probe, audio, time, run.session.items]);
 
   const answer = useCallback(
     (r: ResponseValue) => {

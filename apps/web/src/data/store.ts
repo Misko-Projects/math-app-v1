@@ -171,7 +171,11 @@ export interface DataStore {
     events: readonly {
       [T in AppendableEventType]: { type: T; payload: EventPayloads[T] };
     }[AppendableEventType][],
-    opts: { childId: ChildId },
+    opts: {
+      childId: ChildId;
+      /** Runs first inside the transaction; throwing writes nothing (its reads see committed writes). */
+      guard?: () => Promise<void>;
+    },
   ): Promise<AnyEventEnvelope[]>;
   ingest(events: readonly unknown[], opts: { source: 'server' | 'backup' }): Promise<IngestResult>;
   /** The whole log as wire envelopes, sorted by ts then id. */
@@ -685,12 +689,13 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       return envelope as EventEnvelope<typeof type>;
     },
 
-    async appendBatch(events, { childId }) {
+    async appendBatch(events, { childId, guard }) {
       if (events.some((e) => (e.type as EventType) === 'child.deleted')) {
         throw new DataStoreError('forbidden_type', 'child.deleted is created only by the server');
       }
       const { record } = await ensureDevice();
       const written = await db.transaction('rw', all, async () => {
+        await guard?.();
         const out: AnyEventEnvelope[] = [];
         // Awaited one by one in the async scope: Dexie keeps the transaction open for its zone.
         for (const e of events) out.push(await writeEvent(record, e.type, e.payload, childId));

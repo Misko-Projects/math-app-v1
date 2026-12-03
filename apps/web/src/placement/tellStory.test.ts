@@ -2,7 +2,7 @@
 import type { AudioManager } from '@number-island/shared';
 import type { AudioEvent } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
-import { tellStory } from './tellStory';
+import { skipReminder, tellStory } from './tellStory';
 
 /** A manager that reports its lines as the real one does: a new line cuts the one being said. */
 function reportingAudio() {
@@ -100,5 +100,13 @@ describe('the invitation lines', () => {
     a.interrupt('ui.btn.home');
     expect(await told).toBe('cut');
     expect(a.said).toEqual(['ui.placement.invite', 'ui.btn.home']);
+  });
+});
+
+describe('the sprout reminder (review R1 round 1)', () => {
+  it('the first box of a set says what the sprout is for; later boxes do not', () => {
+    expect(skipReminder(0)).toEqual(['ui.placement.invite.skip']);
+    expect(skipReminder(1)).toEqual([]);
+    expect(skipReminder(11)).toEqual([]);
   });
 });
