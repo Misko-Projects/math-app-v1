@@ -56,6 +56,7 @@ import { createGroveTally, GroveBottom, groveGround } from '../lantern-grove/Gro
 import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import { roadCrew } from '../road-crew';
 import { RoadCrewBottom, roadGround } from '../road-crew/RoadCrewScene';
+import { RoadParade } from '../road-crew/RoadParade';
 import {
   FIT_SEED_EXCEPTIONS,
   FIT_VIEWPORTS,
@@ -1803,6 +1804,100 @@ describe.each(FIT_VIEWPORTS)('Road Crew fits its formats at %s (#27)', (viewport
       `Road Crew fit at ${viewport}: ${templates.length} K–1 templates, ${failing.length} do not fit`,
     );
     expect(failing, 'templates that do not fit the Road Crew screen').toEqual([]);
+  });
+
+  it('a set stone differs from the road in fill as well as in edge', async () => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    const template = Object.values(content.store.graph.templates).find(
+      (t) => t.format === 'tap-count',
+    ) as ItemTemplate;
+    show(engine.generateItem(template, 1), ageModeOf(template), {}, STONES);
+    for (let i = 0; i < 5; i += 1) await frame();
+    const face = document.querySelector('[data-testid="road-crew-tray"] [data-part="stone-face"]');
+    const road = document.querySelector<HTMLElement>('[data-part="road-way"]');
+    const ratio = contrastRatio(
+      face?.getAttribute('fill') ?? '',
+      road ? getComputedStyle(road).backgroundColor : '',
+    );
+    console.info(`Road Crew set stone on the road: ${ratio.toFixed(2)}:1`);
+    expect(ratio).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it('the summary fits; the new stone, its ring and sparkle are never clipped by the picture', async () => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    // The most stones a request makes (10), a hundredth stone (three digits and its flag), the first.
+    const cases = [
+      { made: 10, laid: 7 },
+      { made: 10, laid: 100 },
+      { made: 2, laid: 1 },
+    ];
+    for (const ageMode of ['k', 'g1-up'] as const) {
+      for (const { made, laid } of cases) {
+        root.render(
+          <UiProvider
+            ageMode={ageMode}
+            reducedMotion
+            narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+          >
+            <PlayFrame
+              top={<HomeButton onPress={() => {}} />}
+              testId="pier-summary"
+              shore="full"
+              workshop={roadCrew.id}
+              ground={roadGround}
+            >
+              <div className="flex h-full flex-col items-center justify-center gap-8">
+                <div className="flex items-center gap-5">
+                  <SpeechBubble say="ui.roadcrew.done" tail="none" tone="sun" showText />
+                  <ReplayButton onPress={() => {}} />
+                </div>
+                <RoadParade made={made} laid={laid} />
+                <BigButton
+                  label="ui.btn.okay"
+                  icon={<icons.CheckIcon tone="light" />}
+                  tone="leaf"
+                  showLabel
+                  onPress={() => {}}
+                />
+              </div>
+            </PlayFrame>
+          </UiProvider>,
+        );
+        for (let i = 0; i < 10; i += 1) await frame();
+        const what = `summary ${ageMode}, ${made} made, stone ${laid}`;
+        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+        expect(stage && misfits(stage), what).toEqual([]);
+        const parade = document.querySelector<HTMLElement>('[data-testid="road-crew-parade"]');
+        const p = parade?.getBoundingClientRect();
+        const border = 3;
+        const inside = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          return (
+            !!p &&
+            r.left >= p.left + border - SLACK_PX &&
+            r.right <= p.right - border + SLACK_PX &&
+            r.top >= p.top + border - SLACK_PX &&
+            r.bottom <= p.bottom - border + SLACK_PX
+          );
+        };
+        const laidStone = parade?.querySelector('[data-testid="road-crew-laid"] svg');
+        // Everything the new stone draws: its ring, its sparkle, its flag, the stone and its number.
+        const marks = [...(laidStone?.querySelectorAll('ellipse, path, text') ?? [])];
+        expect(marks.length, what).toBeGreaterThan(2);
+        for (const m of marks) expect(inside(m), `${what}: ${m.tagName} clipped`).toBe(true);
+        const stored = [
+          ...(parade?.querySelectorAll('[data-testid="road-crew-stored"] svg') ?? []),
+        ];
+        expect(stored.length, what).toBe(made - 1);
+        for (const s of stored) {
+          // A child can count them: 48 px wide or more, inside the picture.
+          expect(s.getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
+          expect(inside(s), `${what}: a stored stone is clipped`).toBe(true);
+        }
+      }
+    }
   });
 });
 
@@ -4706,3 +4801,20 @@ describe.each(FIT_VIEWPORTS)(
     }, 300_000);
   },
 );
+
+/** WCAG contrast of two colours given as #rrggbb or rgb(r, g, b). */
+function contrastRatio(a: string, b: string): number {
+  const rgb = (c: string) =>
+    c.startsWith('#')
+      ? [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16))
+      : (c.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+  const lum = (c: string) => {
+    const [r = 0, g = 0, bl = 0] = rgb(c).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}

@@ -25,7 +25,14 @@ const STONE =
   'M-26 0C-26 -22 -9 -21 0 -20C12 -19 26 -16 26 0C26 17 10 21 0 20C-12 20 -26 16 -26 0Z';
 
 /**
- * A felt road stone as the island draws it (a cream pebble on its darker side, the stone edge),
+ * A set stone's felt: a shade darker than the island's pebble (#e6ddcb is 1.17:1 on the road),
+ * so a set stone differs from an empty place in fill as well as in edge: 1.6:1 on the road
+ * (#f6eedb). The fit check asserts at least 1.5:1. Its stone edge stays 6.1:1 on the road.
+ */
+export const STONE_FACE = '#cbbda2';
+
+/**
+ * A felt road stone as the island draws it (a felt pebble on its darker side, the stone edge),
  * or its empty place: the same outline, dashed. 56 × 49 units.
  */
 export function FeltStone({ set = true, width = 44 }: { set?: boolean; width?: number }) {
@@ -41,7 +48,14 @@ export function FeltStone({ set = true, width = 44 }: { set?: boolean; width?: n
       {set ? (
         <>
           <path d={STONE} transform="translate(0 5)" fill="#62574a" />
-          <path d={STONE} fill="#e6ddcb" stroke="#62574a" strokeWidth="3" strokeLinejoin="round" />
+          <path
+            d={STONE}
+            fill={STONE_FACE}
+            stroke="#62574a"
+            strokeWidth="3"
+            strokeLinejoin="round"
+            data-part="stone-face"
+          />
           <path
             d="M-17 0C-17 -12 -6 -13 0 -13C8 -13 17 -10 17 0C17 10 7 13 0 13C-8 13 -17 10 -17 0Z"
             fill="none"
