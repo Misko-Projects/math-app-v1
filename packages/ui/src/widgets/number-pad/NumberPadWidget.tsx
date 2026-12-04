@@ -1,6 +1,6 @@
 import { formatModel } from '@number-island/engine';
 import type { ExpressionToken, WidgetAction } from '@number-island/shared';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
 import { type AgeMode, BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX } from '../../tokens/tokens';
@@ -49,6 +49,8 @@ const ASK_PART_GAP = 16;
 const TEXT_STEPS = 3;
 /** The least a picture is given before the whole question is scaled instead. */
 const MIN_PICTURE_H = 96;
+/** The least a picture under the sentence is drawn in the two-row pad layout (a target's height). */
+const MIN_SQUEEZED_PICTURE_H = 64;
 
 /** The legibility bars (05 §11, 06 §4): numerals in the sentence, the answer box, a counted thing. */
 const BAR_NUMERAL = 32;
@@ -363,8 +365,15 @@ export function NumberPadWidget({
     const overW = text ? text.offsetWidth > textMaxW + 0.5 : false;
     if (overW && (textStep < maxSteps || (legible && expression && !brk))) return;
     const pictureBox = legible ? askBox : null;
+    // Kindergarten's two-row pad leaves the question a short box: a picture squeezed under the
+    // sentence to less than a target's height goes beside it instead (the next mode).
+    const squeezed =
+      rowPlan?.shape === 'rows' &&
+      mode === 'row' &&
+      (ask.querySelector('.ni-npw__stimulus')?.getBoundingClientRect().height ?? Infinity) <
+        MIN_SQUEEZED_PICTURE_H;
     const miss =
-      legible && overW
+      squeezed || (legible && overW)
         ? 'hard'
         : legibilityMiss(
             ask,
@@ -656,9 +665,24 @@ export function NumberPadWidget({
     Math.min(expression ? 220 : 300, plan.ask.h - (hasText ? textH + ASK_PART_GAP : 0)),
   );
   // A legible layout: the picture alone is scaled, into what the sentence leaves of the box.
-  const pictureBox = beside
-    ? { w: askBox.w - (hasText ? textSize.w + ASK_GAP : 0), h: askBox.h }
-    : { w: askBox.w, h: askBox.h - (hasText ? textH + ASK_PART_GAP : 0) };
+  // Kindergarten's two-row pad: the picture stands at the left of the keys, in the room they leave
+  // (the sentence keeps the whole width above them).
+  const picByKeys =
+    rowed &&
+    !beside &&
+    rowPlan?.shape === 'rows' &&
+    stimulus.kind !== 'none' &&
+    !expressionInStimulus
+      ? {
+          w: Math.max(0, askBox.w - (rowPlan.keys.w + ASK_GAP + button.w) - ASK_GAP),
+          h: rowPlan.keys.h,
+        }
+      : null;
+  const pictureBox = picByKeys
+    ? picByKeys
+    : beside
+      ? { w: askBox.w - (hasText ? textSize.w + ASK_GAP : 0), h: askBox.h }
+      : { w: askBox.w, h: askBox.h - (hasText ? textH + ASK_PART_GAP : 0) };
   const picture =
     stimulus.kind === 'none' ? null : !legible ? (
       <StimulusView
@@ -728,7 +752,16 @@ export function NumberPadWidget({
       data-pad={rowed ? 'row' : undefined}
       data-pad-shape={rowed && rowPlan ? rowPlan.shape : undefined}
       data-ask={mode}
-      style={handRootStyle}
+      data-pic={picByKeys ? 'keys' : undefined}
+      style={
+        picByKeys
+          ? ({
+              ...handRootStyle,
+              '--npw-pic-w': `${picByKeys.w}px`,
+              '--npw-pic-h': `${picByKeys.h}px`,
+            } as CSSProperties)
+          : handRootStyle
+      }
     >
       <div ref={askRef} className="ni-npw__ask" style={{ maxWidth: askBox.w, maxHeight: askBox.h }}>
         {legible ? (
