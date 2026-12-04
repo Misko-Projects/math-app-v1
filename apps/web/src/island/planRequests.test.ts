@@ -122,7 +122,7 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('bakery').id).toBe('bakery');
     expect(workshopFor('market').id).toBe('market');
     expect(workshopFor('clock-tower').id).toBe('clock-tower');
-    expect(workshopFor('builders-yard').id).toBe('practice-pier');
+    expect(workshopFor('builders-yard').id).toBe('builders-yard');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -134,6 +134,7 @@ describe('workshop registration (02 §5.6)', () => {
       'bakery',
       'market',
       'clock-tower',
+      'builders-yard',
     ]);
   });
 
@@ -609,6 +610,70 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('clock-tower', 'MEA.04')).toBe('practice-pier');
   });
 
+  // #32 W10: the yard hosts the lesson and a constructed template of every shape and length skill
+  // whose lesson is a yard format (measured with the planner for every GEO and MEA skill), so once
+  // it stands the planner sends their requests there. One skill a test.
+  it.each([
+    'GEO.01',
+    'GEO.05',
+    'GEO.06',
+    'GEO.07',
+    'GEO.08',
+    'GEO.09',
+    'GEO.10',
+    'MEA.01',
+    'MEA.15',
+    'GEO.02',
+    'GEO.11',
+    'MEA.02',
+    'MEA.07',
+    'MEA.22',
+    'GEO.03',
+    'GEO.12',
+    'GEO.15',
+    'GEO.16',
+    'MEA.03',
+    'MEA.08',
+    'MEA.09',
+    'GEO.13',
+    'GEO.14',
+    'MEA.06',
+    'MEA.11',
+    'MEA.14',
+    'MEA.21',
+  ])(
+    "shapes and lengths (%s) play on the pier, then at the Builder's Yard once it stands (#32 W10)",
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['builders-yard'])).toEqual(['builders-yard']);
+    },
+  );
+
+  // Their lessons are area tiles, a story, a numeral pick or a balance: not yard formats.
+  it.each(['GEO.04', 'MEA.04', 'MEA.10', 'MEA.16', 'MEA.19'])(
+    "with the Builder's Yard standing, %s stays on the pier (#32 W10)",
+    async (skillId) => {
+      expect(await playedFor(skillId, ['builders-yard'])).toEqual(['practice-pier']);
+    },
+  );
+
+  // Area and the number-pad measurement skills stay at the garden: nothing moves away from it.
+  it.each(['MEA.05', 'MEA.12', 'MEA.13', 'MEA.17', 'MEA.18', 'MEA.20'])(
+    "with the garden and the Builder's Yard standing, %s stays at the garden (#32 W10)",
+    async (skillId) => {
+      expect(await playedFor(skillId, ['garden-terraces', 'builders-yard'])).toEqual([
+        'garden-terraces',
+      ]);
+    },
+  );
+
+  it("the Builder's Yard plays its strands only (#32 W10)", () => {
+    expect(route('builders-yard', 'GEO.01')).toBe('builders-yard');
+    expect(route('builders-yard', 'MEA.02')).toBe('builders-yard');
+    expect(route('builders-yard', 'TIM.01')).toBe('practice-pier');
+    expect(route('builders-yard', 'ADD.04')).toBe('practice-pier');
+  });
+
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {
     const shapes = await playedFor('GEO.01', []);
     expect(shapes.length).toBeGreaterThan(0);
@@ -683,29 +748,50 @@ describe('every built workshop can be asked for all it makes (05 §4; #22 part 2
     expect((await store.inventory()).materials.produce).toBe(made.produce);
   });
 
-  it("Builder's Yard and the Weigh Station make both of their materials: the scarcer one first", async () => {
+  it('the Weigh Station (not registered yet) makes both of its materials: the scarcer one first', async () => {
     const env = testEnv();
     const store = await env.open();
     await store.putProfile(kid);
-    await placed(store, 'builders-yard', [1, 2]);
     await placed(store, 'weigh-station', [4, 2]);
     await store.append('road.extended', { to: 80 }, { childId: CHILD_K });
-    await settleResidents(store, CHILD_K, gameData); // Delo (the yard) and Ilo (the station)
+    await settleResidents(store, CHILD_K, gameData); // Ilo (the station)
     const produces = async (id: string) =>
       workshopCapabilities(gameData, await store.island(), await store.inventory()).find(
         (c) => c.workshopId === id,
       )?.produces;
-    expect(await produces('builders-yard')).toEqual(['glass', 'beam']);
     expect(await produces('weigh-station')).toEqual(['rope', 'flag']);
-    // A request makes glass; with glass in the Storehouse the yard's next requests make beams.
-    expect((await earn(env, store, 'glass')).glass).toBeGreaterThan(0);
-    expect(await produces('builders-yard')).toEqual(['beam', 'glass']);
-    expect((await earn(env, store, 'beam')).beam).toBeGreaterThan(0);
     expect((await earn(env, store, 'rope')).rope).toBeGreaterThan(0);
     expect(await produces('weigh-station')).toEqual(['flag', 'rope']);
     expect((await earn(env, store, 'flag')).flag).toBeGreaterThan(0);
     const stored = (await store.inventory()).materials;
-    for (const m of ['glass', 'beam', 'rope', 'flag']) expect(stored[m], m).toBeGreaterThan(0);
+    for (const m of ['rope', 'flag']) expect(stored[m], m).toBeGreaterThan(0);
+  });
+
+  // #32 W10: the registered yard makes its own two products, one unit per item, alternating
+  // (04 §6.3): every request it plays pays both, glass first.
+  it("the Builder's Yard pays glass and beams in every request it plays (#32 W10)", async () => {
+    const env = testEnv();
+    const store = await env.open();
+    await store.putProfile(kid);
+    for (const s of Object.values(graph.skills)) {
+      if (s.id === 'GEO.06') continue;
+      await store.append('skill.override', { skillId: s.id, to: 'mastered' }, { childId: CHILD_K });
+    }
+    await placed(store, 'builders-yard', [1, 2]);
+    expect(
+      workshopCapabilities(gameData, await store.island()).find((c) => c.workshopId === 'builders-yard')
+        ?.produces,
+    ).toEqual(['glass', 'beam']);
+    const yard = (await plan(store)).filter((r) => r.workshopId === 'builders-yard');
+    expect(yard.length).toBeGreaterThan(0);
+    for (const r of yard) {
+      const { glass = 0, beam = 0 } = r.reward.materials;
+      expect(glass, r.id).toBeGreaterThan(0);
+      expect(beam, r.id).toBeGreaterThan(0);
+      expect(glass - beam, r.id).toBeGreaterThanOrEqual(0);
+      expect(glass - beam, r.id).toBeLessThanOrEqual(1);
+      expect(Object.keys(r.reward.materials).sort(), r.id).toEqual(['beam', 'glass']);
+    }
   });
 });
 
