@@ -303,7 +303,7 @@ export function GlassIcon(props: ArtProps) {
   );
 }
 
-/** Beam (Builder's Yard): a long timber with measuring marks and end grain. */
+/** Beam (Builder's Yard): a long timber with its grain, a knot and end grain (no measuring marks). */
 export function BeamIcon(props: ArtProps) {
   const seam = { stroke: paint('sunshine-deep'), strokeWidth: 2, strokeLinejoin: 'round' as const };
   return (
@@ -322,12 +322,15 @@ export function BeamIcon(props: ArtProps) {
         strokeWidth={1.5}
       />
       <circle cx={55} cy={33} r={1} fill={paint('wood-deep')} />
+      {/* One long wavy grain along the face and a knot: wood, never marks to count (no ruler). */}
       <path
-        d="M11 30v6M18 30v4M25 30v6M32 30v4M39 30v6M46 30v4"
-        stroke={paint('ink-soft')}
-        strokeWidth={2}
+        d="M8 38.5C16 35.5 22 40.5 30 37.5S42 35 47 38"
+        fill="none"
+        stroke={paint('sunshine-deep')}
+        strokeWidth={1.6}
         strokeLinecap="round"
       />
+      <ellipse cx={20} cy={34.5} rx={2.6} ry={1.5} fill={paint('sunshine-deep')} />
       <path d="M17 26h24" stroke={paint('sunshine-deep')} strokeWidth={1.6} strokeLinecap="round" />
       <Contour d="M4 30l10-8h46v14l-10 8H4z" color="wood-deep" />
     </MaterialSvg>

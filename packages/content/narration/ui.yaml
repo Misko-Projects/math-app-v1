@@ -2377,6 +2377,32 @@ ui.tower.ferry-waiting:
 ui.tower.ferry-out:
   text: "The boat is out on the water."
   level: "1"
+# W10 Builder's Yard (apps/web/src/workshops/builders-yard): what the yard shows; never a number
+# or a length in the band, and nothing before an answer is accepted.
+ui.yard.done:
+  text: "All done! Look at your glass and wood!"
+  level: K
+ui.yard.tray:
+  text: "Your glass: {glass}. Your wood: {beams}."
+  level: K
+ui.yard.parade:
+  text: "{glass} glass and {beams} wood go to the storehouse"
+  level: K
+ui.yard.yard:
+  text: "The builder's yard"
+  level: K
+ui.yard.glass:
+  text: "New glass for a window!"
+  level: K
+ui.yard.beam:
+  text: "A new piece of wood!"
+  level: K
+ui.yard.waiting:
+  text: "Not yet. Try again!"
+  level: K
+ui.yard.waiting-done:
+  text: "Not this time."
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"
