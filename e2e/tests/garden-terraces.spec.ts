@@ -253,7 +253,7 @@ test('a child plays a Garden Terraces request with wrong and right answers: the 
       true,
     );
     carrots = made;
-    await expect(tray).toHaveAccessibleName(`Your carrots: ${carrots}`);
+    await expect(tray).toHaveAccessibleName(`Your veggies: ${carrots}`);
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(splits.length, 'a right answer showed the fence split').toBeGreaterThan(0);
@@ -265,10 +265,10 @@ test('a child plays a Garden Terraces request with wrong and right answers: the 
     'data-workshop',
     'garden-terraces',
   );
-  await expect(page.getByText('All done! Look at your carrots!')).toBeVisible();
+  await expect(page.getByText('All done! Look at your veggies!')).toBeVisible();
   await expect(page.getByTestId('garden-parade')).toHaveAttribute('data-made', String(carrots));
   await expect(page.getByTestId('garden-parade-carrots')).toHaveAccessibleName(
-    `${carrots} carrots go to the storehouse`,
+    `${carrots} veggies go to the storehouse`,
   );
   await page.getByRole('button', { name: 'Okay!' }).click();
 
