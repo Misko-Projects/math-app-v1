@@ -1,0 +1,341 @@
+/*
+ * The Brick Factory's ground (05 §4 W5; felt & stitch, 05 §11): a clay yard by day, in the margins
+ * only. The pier's own felt day sky behind the header and down the 24 px sides, and from the mat's
+ * foot a pale warm clay yard with a stitch along its top edge. The mat stays the shared linen, so
+ * every counted and read mark in the widget keeps its lesson contrast. Literal colours: the screen
+ * is not inside a felt scene root.
+ *
+ * On the yard a child counts clay units, rods and bricks: the clay edge (#8a4a26) is 5:1 on the
+ * yard (#ead9bf) and the brick edge (#74301d) 7:1; the empty places are the brick edge, dashed.
+ * The beads have a dark edge.
+ */
+.ni-factory {
+  --factory-sky: #c3d3df;
+  --factory-yard: #ead9bf;
+  --factory-yard-edge: #c4a27c;
+  --factory-ink: #62574a;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--factory-sky);
+  background-blend-mode: soft-light;
+}
+.ni-factory__yard {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--factory-yard-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--factory-yard);
+  background-blend-mode: soft-light;
+}
+/* A stitch of cream thread just under the yard's edge. */
+.ni-factory__yard::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the bricks (the bricks are the product), edged to read on the yard. */
+.ni-factory-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--factory-ink);
+}
+.ni-factory-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-factory-beads [role="progressbar"] {
+  gap: 3px;
+}
+
+/* The bricks in fives, one row. */
+.ni-factory-tray {
+  gap: 0.75rem;
+}
+/*
+ * A narrow screen (the 800 px portrait tablet): the band would need about 420 px for two pairs
+ * beside a row of ten bricks and the beads, and has 752 px in all. The fives of bricks stack (two
+ * rows of five, 48 px tall) and the beads wrap in fives, so two pairs keep their full size and
+ * nothing overlaps (review R1 of PR #178).
+ */
+@media (max-width: 899px) {
+  .ni-factory-tray {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+  }
+  .ni-factory-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/*
+ * A fuse or a trade (05 §4 W5: "the fuse and trade animations make regrouping visible"). The
+ * still picture holds both halves; the motion says which way it went, in under a second a pair,
+ * pairs one after another in the order the sum is worked:
+ * - a fuse: a copy of the ten pieces closes up and settles onto the one they become (down onto the
+ *   rod, or along into the pallet), and the one appears as the copy lands;
+ * - a trade: a copy of the one piece drops (down to the row, or along to the rods) and comes apart:
+ *   the ten appear as it lands, from close together to their places.
+ * The copy (the ghost) is unseen before and after its flight, so the motion ends on the still
+ * picture. Reduced motion: the still picture only. Nothing moves past where it rests.
+ */
+.ni-factory-ghost {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes ni-factory-fuse-row {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(var(--dy)) scaleX(0.985);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--dy)) scaleX(0.985);
+  }
+}
+@keyframes ni-factory-fuse-side {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(var(--dx)) scaleX(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx)) scaleX(0.6);
+  }
+}
+@keyframes ni-factory-drop-row {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(var(--dy));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--dy));
+  }
+}
+@keyframes ni-factory-drop-side {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  55% {
+    opacity: 1;
+    transform: translateX(var(--dx));
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+@keyframes ni-factory-settle {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes ni-factory-apart {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ni-factory-pair .ni-factory-ghost--row,
+.ni-factory-pair .ni-factory-ghost--side {
+  transform-origin: left center;
+  animation: 700ms ease-in-out calc(200ms + var(--n) * 900ms) 1 both;
+}
+.ni-factory-pair--fuse .ni-factory-ghost--row {
+  animation-name: ni-factory-fuse-row;
+}
+.ni-factory-pair--fuse .ni-factory-ghost--side {
+  animation-name: ni-factory-fuse-side;
+}
+.ni-factory-pair--trade .ni-factory-ghost--row {
+  animation-name: ni-factory-drop-row;
+}
+.ni-factory-pair--trade .ni-factory-ghost--side {
+  animation-name: ni-factory-drop-side;
+}
+.ni-factory-pair .ni-factory-after {
+  transform-origin: left center;
+  animation: 300ms ease-out calc(650ms + var(--n) * 900ms) 1 backwards;
+}
+.ni-factory-pair--fuse .ni-factory-after {
+  animation-name: ni-factory-settle;
+}
+.ni-factory-pair--trade .ni-factory-after {
+  animation-name: ni-factory-apart;
+}
+/* A wrong answer: the clay slumps into its lump and rests. */
+@keyframes ni-factory-slump {
+  0% {
+    transform: scaleY(1.35);
+    transform-origin: bottom;
+  }
+  100% {
+    transform: none;
+    transform-origin: bottom;
+  }
+}
+.ni-factory-lump {
+  animation: ni-factory-slump 520ms ease-out 1 backwards;
+}
+
+/* A brick is in place: it settles as the flying brick lands (the brick is there at once). */
+@keyframes ni-factory-set {
+  0% {
+    transform: translateY(-6px) scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-factory-slot[data-set="true"][data-newest="true"] {
+  animation: ni-factory-set 300ms ease-out 600ms 1 backwards;
+}
+/* A wrong first try: the next empty place wobbles and stays empty (rule 2). */
+@keyframes ni-factory-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-2px) rotate(-10deg);
+  }
+  40%,
+  80% {
+    transform: translateX(2px) rotate(8deg);
+  }
+}
+.ni-factory-slot[data-wobble="true"] {
+  animation: ni-factory-wobble 900ms ease-in-out 1;
+}
+/* A right answer with every brick in place: the row hops once, one brick after another. */
+@keyframes ni-factory-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-7px);
+  }
+}
+[data-testid="factory-tray"][data-hop="true"] .ni-factory-slot > svg {
+  animation: ni-factory-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-factory-pair .ni-factory-ghost--row,
+  .ni-factory-pair .ni-factory-ghost--side,
+  .ni-factory-pair .ni-factory-after,
+  .ni-factory-lump,
+  .ni-factory-slot[data-set="true"][data-newest="true"],
+  .ni-factory-slot[data-wobble="true"],
+  [data-testid="factory-tray"][data-hop="true"] .ni-factory-slot > svg {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-factory-pair .ni-factory-ghost--row,
+[data-reduced-motion="true"] .ni-factory-pair .ni-factory-ghost--side,
+[data-reduced-motion="true"] .ni-factory-pair .ni-factory-after,
+[data-reduced-motion="true"] .ni-factory-lump,
+[data-reduced-motion="true"] .ni-factory-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-factory-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="factory-tray"][data-hop="true"] .ni-factory-slot > svg {
+  animation: none;
+}
+
+/* The summary's picture: the factory by day in felt, with an even stitch inside its edge. */
+.ni-factory-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d3df;
+  background-blend-mode: soft-light;
+}
+.ni-factory-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-factory-panel__yard {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #ead9bf;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #c4a27c;
+}
+/* The kiln (0–0.8 s), then the bricks go along the yard to the Storehouse (0.8–2 s). Never past where they rest. */
+@keyframes ni-factory-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-factory-store {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-factory-arrive {
+  animation: ni-factory-arrive 800ms ease-out 1 backwards;
+}
+.ni-factory-store {
+  animation: ni-factory-store 1200ms ease-out 800ms 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-factory-arrive,
+  .ni-factory-store {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-factory-arrive,
+[data-reduced-motion="true"] .ni-factory-store {
+  animation: none;
+}

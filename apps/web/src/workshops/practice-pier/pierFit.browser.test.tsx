@@ -49,6 +49,9 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
 import { CargoRow } from '@/placement/CargoArt';
 import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
+import { brickFactory } from '../brick-factory';
+import { FactoryParade } from '../brick-factory/FactoryParade';
+import { FactoryBottom, factoryGround } from '../brick-factory/FactoryScene';
 import { lanternGrove } from '../lantern-grove';
 import { groveDressing } from '../lantern-grove/dressing';
 import { GroveParade } from '../lantern-grove/GroveParade';
@@ -184,6 +187,8 @@ function show(
   dockPlanks?: number,
   /** In Treasure Beach's screen (#28 W4): this many gem places and what the dig shows. */
   beach?: { gems: number; given: SceneMoment['given'] },
+  /** In the Brick Factory's screen (#29 W5): this many brick places, what the kiln's place shows. */
+  factory?: { bricks: number; given: SceneMoment['given']; right?: boolean },
 ) {
   const { answer: _answer, ...presented } = item;
   if (!again) shown += 1;
@@ -195,30 +200,50 @@ function show(
     >
       <PlayItemScreen
         workshop={
-          beach !== undefined
-            ? treasureBeach.id
-            : dockPlanks !== undefined
-              ? tenBoatDock.id
-              : groveLanterns !== undefined
-                ? lanternGrove.id
-                : roadCrewStones === undefined
-                  ? undefined
-                  : roadCrew.id
+          factory !== undefined
+            ? brickFactory.id
+            : beach !== undefined
+              ? treasureBeach.id
+              : dockPlanks !== undefined
+                ? tenBoatDock.id
+                : groveLanterns !== undefined
+                  ? lanternGrove.id
+                  : roadCrewStones === undefined
+                    ? undefined
+                    : roadCrew.id
         }
         ground={
-          beach !== undefined
-            ? beachGround
-            : dockPlanks !== undefined
-              ? dockGround
-              : groveLanterns !== undefined
-                ? groveGround
-                : roadCrewStones === undefined
-                  ? undefined
-                  : roadGround
+          factory !== undefined
+            ? factoryGround
+            : beach !== undefined
+              ? beachGround
+              : dockPlanks !== undefined
+                ? dockGround
+                : groveLanterns !== undefined
+                  ? groveGround
+                  : roadCrewStones === undefined
+                    ? undefined
+                    : roadGround
         }
         dressing={groveLanterns === undefined ? undefined : groveDressing}
         bottom={
-          beach !== undefined ? (
+          factory !== undefined ? (
+            <FactoryBottom
+              done={3}
+              total={factory.bricks + 4}
+              reward={factory.bricks}
+              tally={groveTally(factory.bricks - 1)}
+              moment={{
+                key: shown,
+                cue: factory.given
+                  ? factory.right
+                    ? { kind: 'right', say: 'fb.correct.1' }
+                    : { kind: 'again', say: 'fb.retry' }
+                  : null,
+                given: factory.given,
+              }}
+            />
+          ) : beach !== undefined ? (
             <BeachBottom
               done={3}
               total={beach.gems + 4}
@@ -2958,6 +2983,538 @@ describe.each(FIT_VIEWPORTS)('every lesson fits the pier at %s', (viewport: FitV
 // the shape widgets, whose seeded examples are other shapes and outlines now that the examples aim
 // at the built template stats (#11): a demo that could not place a piece in the new outline would
 // leave the words over an unchanged picture.
+/** A right 701 − 516: two trades (a pallet into rods, then a rod into units), the widest band. */
+const TWO_TRADES = {
+  widget: {
+    format: 'base-ten-trade',
+    start: { hundreds: 7, tens: 0, ones: 1 },
+    operation: { op: '-', operand: { hundreds: 5, tens: 1, ones: 6 } },
+    goal: 'compute',
+    showAlgorithm: true,
+    thenAsk: true,
+  },
+  response: { kind: 'number', value: 185 },
+} as const satisfies NonNullable<SceneMoment['given']>;
+/** A right 65 + 15 on the number pad: one fuse (ten units into a rod). */
+const ONE_FUSE = {
+  widget: {
+    format: 'number-pad',
+    stimulus: { kind: 'none' },
+    expression: {
+      tokens: [
+        { t: 'num', v: 65 },
+        { t: 'op', v: '+' },
+        { t: 'num', v: 15 },
+        { t: 'rel', v: '=' },
+        { t: 'blank', id: 'x' },
+      ],
+    },
+    blanks: [{ id: 'x', maxDigits: 3 }],
+    unit: null,
+  },
+  response: { kind: 'number', value: 80 },
+} as const satisfies NonNullable<SceneMoment['given']>;
+/** A right 93 − 18 on the number pad: one trade (a rod into units). */
+const ONE_TRADE = {
+  ...ONE_FUSE,
+  widget: {
+    ...ONE_FUSE.widget,
+    expression: {
+      tokens: [
+        { t: 'num', v: 93 },
+        { t: 'op', v: '-' },
+        { t: 'num', v: 18 },
+        { t: 'rel', v: '=' },
+        { t: 'blank', id: 'x' },
+      ],
+    },
+  },
+  response: { kind: 'number', value: 75 },
+} as const satisfies NonNullable<SceneMoment['given']>;
+/** A right 34 + 25: no regrouping, so the kiln with its new brick only. */
+const NO_REGROUP = {
+  ...ONE_FUSE,
+  widget: {
+    ...ONE_FUSE.widget,
+    expression: {
+      tokens: [
+        { t: 'num', v: 34 },
+        { t: 'op', v: '+' },
+        { t: 'num', v: 25 },
+        { t: 'rel', v: '=' },
+        { t: 'blank', id: 'x' },
+      ],
+    },
+  },
+  response: { kind: 'number', value: 59 },
+} as const satisfies NonNullable<SceneMoment['given']>;
+
+describe.each(FIT_VIEWPORTS)(
+  'Brick Factory fits its formats at %s (#29)',
+  (viewport: FitViewport) => {
+    /** The most bricks a request makes: one per planned item, 10 at most (grade 2). */
+    const BRICKS = 10;
+    const stageSize = () => {
+      const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+      return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
+    };
+    const boxOf = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+    /** The band's parts do not touch: the beads, the kiln's place and the tray, left to right. */
+    const bandMisfits = (width: number, height: number): string[] => {
+      const beads = boxOf('[data-testid="pier-progress"]');
+      const kiln = boxOf('[data-testid="factory-kiln"]');
+      const tray = boxOf('[data-testid="factory-tray"]');
+      const room = boxOf('[data-testid="pier-stage"]');
+      if (!beads || !kiln || !tray) return ['a part of the band is missing'];
+      const out: string[] = [];
+      if (kiln.left < beads.right + 8) out.push(`the kiln's place (${kiln.left}) meets the beads`);
+      if (kiln.right > tray.left - 8) out.push(`the kiln's place (${kiln.right}) meets the tray`);
+      if (tray.right > width + SLACK_PX || beads.left < 0) out.push('the band is off the screen');
+      if (kiln.bottom > height + SLACK_PX) out.push('the kiln is off the screen');
+      if (room && kiln.top < room.bottom - SLACK_PX) out.push('the band rises into the room');
+      return out;
+    };
+
+    it("every template it plays (PV, MDA) fits with the pier's room; the widest band and ten bricks fit", async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const { graph } = content.store;
+      const strands = brickFactory.routeStrands ?? [];
+      const templates = Object.values(graph.templates)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .filter((t) => brickFactory.formats.includes(t.format))
+        .filter((t) => strands.includes(graph.skills[t.skillId]?.strand as never))
+        .filter((t) => !(ONLY && !ONLY.includes(t.format) && !ONLY.includes(t.id)))
+        .filter((t) => !fitAllowance(t, viewport));
+      for (const format of brickFactory.formats) {
+        expect(
+          templates.some((t) => t.format === format),
+          format,
+        ).toBe(true);
+      }
+      const failing: string[] = [];
+      for (const template of templates) {
+        const item = engine.generateItem(template, 1);
+        const ageMode = ageModeOf(template);
+        show(item, ageMode);
+        await measure(template.id);
+        const pierRoom = stageSize();
+        const states: FeedbackState[] = ageMode === 'k' ? [{}] : [{}, { line: longestLine(item) }];
+        for (const state of states) {
+          show(item, ageMode, state, undefined, false, undefined, undefined, undefined, undefined, {
+            bricks: BRICKS,
+            given: TWO_TRADES,
+            right: true,
+          });
+          const misfit = await measure(template.id);
+          if (!state.line && stageSize() !== pierRoom) {
+            misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom}`);
+          }
+          const frameEl = document.querySelector<HTMLElement>('[data-testid="pier"]');
+          if (frameEl?.dataset.workshop !== brickFactory.id) misfit.push('not the factory screen');
+          const tray = document.querySelector<HTMLElement>('[data-testid="factory-tray"]');
+          if (tray?.dataset.total !== String(BRICKS)) misfit.push('the bricks are not drawn');
+          misfit.push(...bandMisfits(width, height));
+          if (misfit.length > 0) {
+            failing.push(
+              `${template.id} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
+            );
+          }
+        }
+        if (SHOTS.includes(template.id)) {
+          await page.screenshot({ path: `__fit__/${template.id}-brick-factory-${viewport}.png` });
+        }
+      }
+      console.info(
+        `Brick Factory fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
+      );
+      expect(failing, 'templates that do not fit the factory screen').toEqual([]);
+      // Bricks are counted: each is 22 px or more.
+      for (const g of document.querySelectorAll('[data-testid="factory-tray"] svg')) {
+        expect(g.getBoundingClientRect().height).toBeGreaterThanOrEqual(22);
+      }
+    });
+
+    it('the kiln stands still, its brick is a tray brick, ten units stay ten at a glance', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const template = content.store.graph.templates['MDA.03.t4' as never] as ItemTemplate;
+      const item = engine.generateItem(template, 1);
+      const kilnAt: Record<string, number> = {};
+      const rows: string[] = [];
+      for (const [name, given, right] of [
+        ['idle', null, false],
+        ['no regrouping', NO_REGROUP, true],
+        ['wrong', ONE_FUSE, false],
+        ['one fuse', ONE_FUSE, true],
+        ['one trade', ONE_TRADE, true],
+        ['two trades', TWO_TRADES, true],
+      ] as const) {
+        show(item, 'g1-up', {}, undefined, false, undefined, undefined, undefined, undefined, {
+          bricks: BRICKS,
+          given,
+          right,
+        });
+        await measure(template.id);
+        expect(bandMisfits(width, height), name).toEqual([]);
+        const place = boxOf('[data-testid="factory-kiln"]');
+        const oven = boxOf('[data-testid="factory-kiln-oven"]');
+        rows.push(
+          `${name}: kiln's place ${Math.round(place?.left ?? 0)}–${Math.round(place?.right ?? 0)}, kiln ${oven ? `${Math.round(oven.left)}–${Math.round(oven.right)}` : 'aside'}`,
+        );
+        if (name === 'two trades') {
+          expect(oven, 'two pairs take the kiln’s room').toBeUndefined();
+          continue;
+        }
+        expect(oven, name).toBeDefined();
+        kilnAt[name] = Math.round(oven?.left ?? 0);
+        if (name === 'no regrouping') {
+          // The brick just made, in the kiln's mouth, is drawn the size of a brick in the tray.
+          const made = document
+            .querySelector('[data-part="kiln-brick"] svg')
+            ?.getBoundingClientRect();
+          const inTray = document
+            .querySelector('[data-testid="factory-tray"] [data-set="true"] svg')
+            ?.getBoundingClientRect();
+          expect(made?.width).toBeCloseTo(inTray?.width ?? 0, 0);
+          expect(made?.height).toBeCloseTo(inTray?.height ?? 0, 0);
+        }
+        if (name === 'one fuse' || name === 'one trade') {
+          // Ten units, five and five: the gap after the fifth is wider than the others, every unit
+          // is drawn 22 px or more (its edge included), and the rod is as long as the row.
+          const units = [
+            ...document.querySelectorAll(
+              '[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-unit] rect[data-part="clay-face"]',
+            ),
+          ].map((u) => u.getBoundingClientRect());
+          expect(units.length, name).toBe(10);
+          const edge = 1.8;
+          for (const u of units) expect(u.width + edge, name).toBeGreaterThanOrEqual(22);
+          const gaps = units.slice(1).map((u, i) => u.left - (units[i] as DOMRect).right);
+          const five = gaps[4] as number;
+          for (const [i, g] of gaps.entries())
+            if (i !== 4) expect(five, name).toBeGreaterThan(g + 3);
+          const rod = boxOf(
+            '[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-clay="rod"]',
+          );
+          const row = boxOf(
+            '[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-clay="ten-units"]',
+          );
+          expect(rod?.width).toBeCloseTo(row?.width ?? 0, 0);
+          expect(rod?.left).toBeCloseTo(row?.left ?? 0, 0);
+        }
+      }
+      console.info(`Brick Factory band at ${viewport}:\n${rows.join('\n')}`);
+      // One fixed spot: idle, no regrouping, wrong and one pair.
+      expect(new Set(Object.values(kilnAt)).size, JSON.stringify(kilnAt)).toBe(1);
+    });
+
+    it('the fuse and the trade move one way and end on the still picture', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const template = content.store.graph.templates['MDA.03.t4' as never] as ItemTemplate;
+      const item = engine.generateItem(template, 1);
+      for (const given of [ONE_FUSE, ONE_TRADE, TWO_TRADES]) {
+        const boxes = () =>
+          [
+            ...document.querySelectorAll(
+              '[data-testid="factory-pair"] [data-part="before"], [data-testid="factory-pair"] [data-part="after"]',
+            ),
+          ].map((el) => {
+            const r = el.getBoundingClientRect();
+            return [r.left, r.top, r.width, r.height].map(Math.round).join(',');
+          });
+        show(item, 'g1-up', {}, undefined, false, undefined, undefined, undefined, undefined, {
+          bricks: BRICKS,
+          given,
+          right: true,
+        });
+        await measure(template.id);
+        const still = boxes();
+        // The same answer with motion allowed.
+        root.render(
+          <UiProvider
+            ageMode="g1-up"
+            reducedMotion={false}
+            narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+          >
+            <PlayItemScreen
+              workshop={brickFactory.id}
+              ground={factoryGround}
+              bottom={
+                <FactoryBottom
+                  done={3}
+                  total={BRICKS + 4}
+                  reward={BRICKS}
+                  tally={groveTally(BRICKS - 1)}
+                  moment={{ key: `m${shown}`, cue: { kind: 'right', say: 'fb.correct.1' }, given }}
+                />
+              }
+              item={(({ answer: _a, ...rest }) => rest)(item)}
+              tier={item.tier}
+              itemKey={shown}
+              phase="feedback"
+              cue={{ kind: 'right', say: 'fb.correct.1' }}
+              line={null}
+              picture={null}
+              progress={{ done: 3, total: BRICKS + 4 }}
+              onLeave={() => {}}
+              onNext={() => {}}
+              onHint={() => {}}
+              onReplayPrompt={() => {}}
+              onClosePicture={() => {}}
+              onResponse={() => {}}
+              onInteract={() => {}}
+            />
+          </UiProvider>,
+        );
+        for (let i = 0; i < 6; i += 1) await frame();
+        const pairs = [...document.querySelectorAll('[data-testid="factory-pair"]')];
+        const motions = pairs.flatMap((p) => p.getAnimations({ subtree: true }));
+        expect(motions.length, `${given.response.value}: it moves`).toBeGreaterThan(0);
+        // Each pair's motion takes under a second.
+        for (const a of motions) {
+          const timing = a.effect?.getComputedTiming();
+          expect(Number(timing?.duration ?? 0)).toBeLessThan(1000);
+        }
+        // Mid-flight the ghost is on screen and inside the band.
+        for (const a of motions) {
+          a.pause();
+          a.currentTime = Number(a.effect?.getComputedTiming().delay ?? 0) + 300;
+        }
+        for (const g of document.querySelectorAll('[data-part="ghost"]')) {
+          const r = g.getBoundingClientRect();
+          expect(r.right <= width + SLACK_PX && r.bottom <= height + SLACK_PX).toBe(true);
+        }
+        for (const a of motions) a.finish();
+        await frame();
+        for (const g of document.querySelectorAll('[data-part="ghost"]')) {
+          expect(getComputedStyle(g).opacity, 'the ghost ends unseen').toBe('0');
+        }
+        for (const el of document.querySelectorAll('[data-part="after"]')) {
+          expect(getComputedStyle(el).opacity).toBe('1');
+          expect(getComputedStyle(el).transform).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+        }
+        expect(boxes(), 'the motion ends on the still picture').toEqual(still);
+      }
+    });
+
+    it('the summary fits; the kiln, the bricks and the Storehouse are never clipped, at rest or in motion', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      for (const motion of [false, true])
+        for (const ageMode of ['k', 'g1-up'] as const)
+          for (const made of [BRICKS, 3, 0]) {
+            const what = `summary ${ageMode}${motion ? ' in motion' : ''}, ${made} bricks`;
+            root.render(
+              <UiProvider
+                ageMode={ageMode}
+                reducedMotion={!motion}
+                narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+              >
+                <PlayFrame
+                  top={<HomeButton onPress={() => {}} />}
+                  testId="pier-summary"
+                  shore="full"
+                  workshop={brickFactory.id}
+                  ground={factoryGround}
+                >
+                  <div className="flex h-full flex-col items-center justify-center gap-8">
+                    <div className="flex items-center gap-5">
+                      <SpeechBubble say="ui.factory.done" tail="none" tone="sun" showText />
+                      <ReplayButton onPress={() => {}} />
+                    </div>
+                    <FactoryParade key={what} made={made} />
+                    <BigButton
+                      label="ui.btn.okay"
+                      icon={<icons.CheckIcon tone="light" />}
+                      tone="leaf"
+                      showLabel
+                      onPress={() => {}}
+                    />
+                  </div>
+                </PlayFrame>
+              </UiProvider>,
+            );
+            for (let i = 0; i < 10; i += 1) await frame();
+            const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+            expect(stage && misfits(stage), what).toEqual([]);
+            const parade = document.querySelector<HTMLElement>('[data-testid="factory-parade"]');
+            const p = parade?.getBoundingClientRect();
+            const border = 3;
+            const drawn = (el: Element) => {
+              const boxes = [...el.querySelectorAll('path, ellipse, circle, rect, polygon')]
+                .filter((n) => !n.closest('defs, pattern, clipPath, mask'))
+                .map((n) => n.getBoundingClientRect())
+                .filter((r) => r.width > 0 && r.height > 0);
+              const left = Math.min(...boxes.map((r) => r.left));
+              const top = Math.min(...boxes.map((r) => r.top));
+              const right = Math.max(...boxes.map((r) => r.right));
+              const bottom = Math.max(...boxes.map((r) => r.bottom));
+              return { left, top, right, bottom, width: right - left, height: bottom - top };
+            };
+            const boxOfPiece = (el: Element) =>
+              el.getAttribute('data-part') === 'storehouse'
+                ? drawn(el)
+                : el.getBoundingClientRect();
+            const inside = (el: Element) => {
+              const r = boxOfPiece(el);
+              return (
+                !!p &&
+                r.left >= p.left + border - SLACK_PX &&
+                r.right <= p.right - border + SLACK_PX &&
+                r.top >= p.top + border - SLACK_PX &&
+                r.bottom <= p.bottom - border + SLACK_PX
+              );
+            };
+            const pieces = () => [
+              ...(parade?.querySelectorAll(
+                '[data-testid="factory-parade-kiln"] svg, [data-testid="factory-parade-bricks"] > div > svg, [data-part="storehouse"]',
+              ) ?? []),
+            ];
+            const house = parade?.querySelector('[data-part="storehouse"]');
+            const motions = parade?.getAnimations({ subtree: true }) ?? [];
+            if (motion) expect(motions.length, `${what}: it moves`).toBeGreaterThan(0);
+            for (const t of motion ? [0, 250, 500, 800, 1100, 1400, 1700, 1999] : [null]) {
+              for (const a of motions) {
+                a.pause();
+                if (t !== null) a.currentTime = t;
+              }
+              for (const m of pieces()) {
+                expect(
+                  inside(m),
+                  `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} ${m.getAttribute('data-part') ?? m.closest('[data-testid]')?.getAttribute('data-testid')} clipped`,
+                ).toBe(true);
+              }
+            }
+            for (const a of motions) {
+              if (a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY) a.finish();
+            }
+            const bricks = [
+              ...(parade?.querySelectorAll('[data-testid="factory-parade-bricks"] > div > svg') ??
+                []),
+            ];
+            expect(bricks.length, what).toBe(made);
+            for (const b of bricks) {
+              expect(b.getBoundingClientRect().width, `${what}: brick size`).toBeGreaterThanOrEqual(
+                40,
+              );
+            }
+            const groups = [...(parade?.querySelectorAll('[data-group]') ?? [])].map((x) =>
+              Number(x.getAttribute('data-group')),
+            );
+            expect(groups, what).toEqual(
+              Array.from({ length: Math.ceil(made / 5) }, (_, i) => Math.min(5, made - i * 5)),
+            );
+            const store = house ? drawn(house) : null;
+            expect(store?.height ?? 0, `${what}: Storehouse height`).toBeGreaterThanOrEqual(72);
+            expect(
+              Boolean(parade?.querySelector('[data-part="kiln-brick"]')),
+              `${what}: the kiln's brick`,
+            ).toBe(made > 0);
+          }
+    });
+  },
+);
+
+describe('Brick Factory fits its formats at 800x1280, two pairs in portrait (#29, review R1)', () => {
+  it('two pairs, ten bricks and fourteen beads do not overlap, still or in motion', async () => {
+    await page.viewport(800, 1280);
+    const template = content.store.graph.templates['MDA.18.t3' as never] as ItemTemplate;
+    const item = engine.generateItem(template, 1);
+    const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+    const overlaps = (when: string): string[] => {
+      const beads = box('[data-testid="pier-progress"]');
+      const kiln = box('[data-testid="factory-kiln"]');
+      const tray = box('[data-testid="factory-tray"]');
+      const room = box('[data-testid="pier-stage"]');
+      if (!beads || !kiln || !tray) return [`${when}: a part of the band is missing`];
+      const out: string[] = [];
+      // Every drawn piece of the pairs, ghosts included, stays between the beads and the tray.
+      const pieces = [...document.querySelectorAll('[data-testid="factory-kiln"] svg')].map((s) =>
+        s.getBoundingClientRect(),
+      );
+      const left = Math.min(kiln.left, ...pieces.map((p) => p.left));
+      const right = Math.max(kiln.right, ...pieces.map((p) => p.right));
+      if (left < beads.right + 8)
+        out.push(`${when}: the pairs (${left}) meet the beads (${beads.right})`);
+      if (right > tray.left - 8)
+        out.push(`${when}: the pairs (${right}) meet the tray (${tray.left})`);
+      if (tray.right > 800 + SLACK_PX || beads.left < 0) out.push(`${when}: off the screen`);
+      if (room && kiln.top < room.bottom - SLACK_PX)
+        out.push(`${when}: the band rises into the room`);
+      return out;
+    };
+    for (const [given, motion] of [
+      [TWO_TRADES, false],
+      [TWO_TRADES, true],
+      [ONE_FUSE, false],
+    ] as const) {
+      root.render(
+        <UiProvider
+          ageMode="g1-up"
+          reducedMotion={!motion}
+          narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+        >
+          <PlayItemScreen
+            workshop={brickFactory.id}
+            ground={factoryGround}
+            bottom={
+              <FactoryBottom
+                done={3}
+                total={14}
+                reward={10}
+                tally={groveTally(9)}
+                moment={{ key: `p${shown++}`, cue: { kind: 'right', say: 'fb.correct.1' }, given }}
+              />
+            }
+            item={(({ answer: _a, ...rest }) => rest)(item)}
+            tier={item.tier}
+            itemKey={shown}
+            phase="feedback"
+            cue={{ kind: 'right', say: 'fb.correct.1' }}
+            line={null}
+            picture={null}
+            progress={{ done: 3, total: 14 }}
+            onLeave={() => {}}
+            onNext={() => {}}
+            onHint={() => {}}
+            onReplayPrompt={() => {}}
+            onClosePicture={() => {}}
+            onResponse={() => {}}
+            onInteract={() => {}}
+          />
+        </UiProvider>,
+      );
+      for (let i = 0; i < 10; i += 1) await frame();
+      const what = `${given.response.value}${motion ? ' in motion' : ''}`;
+      expect(document.querySelectorAll('[data-testid="factory-pair"]').length, what).toBe(
+        given === TWO_TRADES ? 2 : 1,
+      );
+      expect(overlaps(what)).toEqual([]);
+      // Two rows of five bricks, each brick 22 px or more.
+      const fives = [...document.querySelectorAll('[data-testid="factory-tray"] [data-five]')].map(
+        (f) => f.getBoundingClientRect(),
+      );
+      expect(fives.length, what).toBe(2);
+      expect((fives[1] as DOMRect).top, what).toBeGreaterThan((fives[0] as DOMRect).bottom - 1);
+      if (motion) {
+        const motions = [...document.querySelectorAll('[data-testid="factory-pair"]')].flatMap(
+          (p) => p.getAnimations({ subtree: true }),
+        );
+        expect(motions.length).toBeGreaterThan(0);
+        for (const t of [0, 300, 600, 900, 1200, 1500, 1800]) {
+          for (const a of motions) {
+            a.pause();
+            a.currentTime = t;
+          }
+          expect(overlaps(`${what} at ${t} ms`)).toEqual([]);
+        }
+      }
+    }
+  });
+});
+
 describe('a worked step of a shape lesson changes what the widget shows', () => {
   const SHAPES = ['shape-compose', 'shape-sort'];
 
