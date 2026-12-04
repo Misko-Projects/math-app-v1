@@ -6069,3 +6069,33 @@ function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
 }
+
+// #36 big counts: the largest item each of these templates makes (counting to 39 in ten-frames or on
+// plates of ten), in both modes at the three tablet sizes. No control outside the room, nothing
+// scrolls, targets at the mode's size, counted things at their floor. `VITE_FIT_SHOTS=big` saves them.
+const BIG_COUNTS = ['CNT.19.t1', 'PV.09.t1'] as const;
+describe.each(K_FIT_VIEWPORTS)('the biggest counts fit the pier at %s (#36)', (viewport) => {
+  it.each(['g1-up', 'k'] as const)('in %s mode, every control inside the room', async (mode) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    for (const id of BIG_COUNTS) {
+      const template = content.store.graph.templates[id] as ItemTemplate;
+      let item: GeneratedItem | null = null;
+      for (let seed = 1; seed < 2000 && !item; seed += 1) {
+        const candidate = engine.generateItem(template, seed);
+        if (candidate.params.n === 39) item = candidate;
+      }
+      if (!item) throw new Error(`${id}: no item of 39 in 2000 seeds`);
+      show(item, mode);
+      const misfit = await measure(id);
+      const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+      const misses = stage ? legibilityMisses(stage, item, mode === 'k' ? K_BARS : undefined) : [];
+      const found = [...misfit, ...misses.map((m) => `${m.bar} ${m.px} px (${m.what})`)];
+      if (found.length > 0) failing.push(`${id}: ${found.join('; ')} [${describeParts()}]`);
+      if (SHOTS.includes('big'))
+        await page.screenshot({ path: `__fit__/big-${id}-${mode}-${viewport}.png` });
+    }
+    expect(failing).toEqual([]);
+  });
+});

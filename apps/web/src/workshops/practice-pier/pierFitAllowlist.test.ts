@@ -45,7 +45,7 @@ describe('the pier fit allowlist', () => {
   });
 
   it('lets a template through only at the viewports its entry names', () => {
-    const big = graph.templates['PV.09.t1'];
+    const big = graph.templates['CNT.19.t2'];
     const pad = Object.values(graph.templates).find((t) => t.format === 'number-pad');
     const puzzle = Object.values(graph.templates).find((t) => t.format === 'puzzle-grid');
     if (!big || !pad || !puzzle) throw new Error('the content lacks the templates this test uses');

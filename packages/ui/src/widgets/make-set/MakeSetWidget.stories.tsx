@@ -2186,3 +2186,209 @@ export const FortyTablet: Story = {
     }
   },
 };
+
+// ---------- big counts: every ten-frame in view at a counted size (`packed`, #36) ----------
+
+/** CNT.19.t1, its largest item: put 39 crabs in the boat of 40, tying every full ten. */
+const fortyBoat: ConfigFor<'make-set'> = {
+  format: 'make-set',
+  target: 39,
+  mode: 'make',
+  source: { sprite: 'crab', supply: 40 },
+  container: 'boat',
+  capacity: 40,
+  showRunningCount: false,
+  groupsOf: 10,
+};
+
+const slotAt = (root: HTMLElement, s: number) =>
+  root.querySelector(`.ni-mset__slot[data-slot="${s}"]`) as HTMLElement;
+/** Which slots hold an object, in slot order ("1" filled, "0" empty). */
+const filled = (root: HTMLElement) =>
+  [...root.querySelectorAll('.ni-mset__slot')]
+    .map((el) => (el.querySelector('.ni-mset__item') ? '1' : '0'))
+    .join('');
+const filledTo = (n: number) => '1'.repeat(n) + '0'.repeat(40 - n);
+const grab = (root: HTMLElement) => root.querySelector('.ni-mset__grab') as HTMLElement;
+const framesBox = (root: HTMLElement) => root.querySelector('.ni-mset__frames') as HTMLElement;
+const ringed = (root: HTMLElement) =>
+  [...root.querySelectorAll<HTMLElement>('.ni-mset__slot')]
+    .filter((el) => getComputedStyle(el).outlineStyle === 'solid')
+    .map((el) => Number(el.dataset.slot));
+
+/** Slot `s` alone has the "goes here" ring: ink, 3 px or more, ≥ 3:1 on the cell. */
+async function expectNextRing(root: HTMLElement, s: number) {
+  await expect(ringed(root)).toEqual([s]);
+  const cs = getComputedStyle(slotAt(root, s));
+  await expect(Number.parseFloat(cs.outlineWidth)).toBeGreaterThanOrEqual(3);
+  await expect(contrast(cs.outlineColor, cs.backgroundColor)).toBeGreaterThanOrEqual(3);
+}
+
+/** A touch drag from `el` to `to`, checking `during` with the finger down over `to`. */
+async function touchDragVia(
+  el: HTMLElement,
+  to: { x: number; y: number },
+  during: () => Promise<void>,
+) {
+  await expectHit(el, center(el), 'the dragged object');
+  const from = center(el);
+  const init = (x: number, y: number, buttons: number): PointerEventInit => ({
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    pointerId: 77,
+    pointerType: 'touch',
+    isPrimary: true,
+    clientX: x,
+    clientY: y,
+    button: 0,
+    buttons,
+    width: 24,
+    height: 24,
+    pressure: buttons ? 0.5 : 0,
+  });
+  el.dispatchEvent(new PointerEvent('pointerdown', init(from.x, from.y, 1)));
+  for (let i = 1; i <= 8; i++) {
+    const x = from.x + ((to.x - from.x) * i) / 8;
+    const y = from.y + ((to.y - from.y) * i) / 8;
+    (document.elementFromPoint(x, y) ?? el).dispatchEvent(
+      new PointerEvent('pointermove', init(x, y, 1)),
+    );
+    await nextFrame();
+  }
+  await during();
+  (document.elementFromPoint(to.x, to.y) ?? el).dispatchEvent(
+    new PointerEvent('pointerup', init(to.x, to.y, 0)),
+  );
+  await nextFrame();
+}
+
+/** Packed at this size: no scroll, every frame and slot in the area, the controls at target size. */
+async function expectPackedFits(root: HTMLElement, box: HTMLElement, ageMode: 'k' | 'g1-up') {
+  await waitFor(() => expect(root).toHaveAttribute('data-packed', 'true'));
+  await expect(box.scrollHeight, 'the area does not scroll down').toBeLessThanOrEqual(
+    box.clientHeight + 1,
+  );
+  await expect(box.scrollWidth, 'the area does not scroll across').toBeLessThanOrEqual(
+    box.clientWidth + 1,
+  );
+  const inner = contentBox(box);
+  await expect(root.querySelectorAll('.ni-mset__frame')).toHaveLength(4);
+  const slots = [...root.querySelectorAll<HTMLElement>('.ni-mset__slot')];
+  await expect(slots).toHaveLength(40);
+  for (const el of slots) {
+    const r = el.getBoundingClientRect();
+    // Counted, not reached one by one: ≥ 22 px (06 §4), smaller than a target.
+    await expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(22);
+    await expect(Math.max(r.width, r.height)).toBeLessThan(ageMode === 'k' ? 80 : 64);
+    await expectInside(r, inner, 0, `slot ${el.dataset.slot} in the area`);
+  }
+  const bundleBtn = within(root).getByRole('button', { name: 'Make a ten' });
+  const controls = [...heap(root), bundleBtn, check(root)];
+  for (const el of controls) {
+    await expectInside(el.getBoundingClientRect(), inner, 0, `${describe(el)} in the area`);
+    await expectHit(el, center(el), describe(el));
+    await expectTargetSize(el, ageMode);
+  }
+  await expectTargetGaps(controls);
+  // The frames are a picture: nothing in them is a control of its own.
+  await expect(
+    framesBox(root).querySelectorAll('[role="button"]:not(.ni-mset__grab), button'),
+  ).toHaveLength(0);
+}
+
+/**
+ * K at the pier's 960 × 600 area (CNT.19.t1, 39 of 40): the four ten-frames of full-size targets
+ * fit nowhere, so all four stay in view at a counted size and the boat is the one target. Tap a
+ * crab (the next slot is ringed), tap the boat: the frames fill in order, top frame first, left to
+ * right. A touch drag rings the next slot while the finger is down. The frames are one control
+ * that takes the last crab placed back out (tap it, tap the crate; or drag it to the crate). The
+ * keyboard does the same with Enter. "Make a ten" ties the full tens; Check answers.
+ */
+export const FortyKPierMin: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: fortyBoat },
+  render: inArea('pierMinK'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const box = areaBox(canvasElement);
+    await expectPackedFits(root, box, 'k');
+    await expect(filled(root)).toBe(filledTo(0));
+    await expect(ringed(root)).toEqual([]);
+    await expect(grab(root)).toBeNull();
+
+    // Tap-to-place: the picked-up crab's slot is ringed; a tap on the frames reaches the boat.
+    await userEvent.click(heap(root)[0] as HTMLElement);
+    await expect(root).toHaveAttribute('data-holding', 'true');
+    await expect(slotAt(root, 0)).toHaveAttribute('data-next', 'true');
+    await expectNextRing(root, 0);
+    await userEvent.click(containerPad(root));
+    await waitFor(() => expect(filled(root)).toBe(filledTo(1)));
+    await expect(ringed(root)).toEqual([]);
+    for (let i = 1; i < 12; i++) {
+      await userEvent.click(heap(root)[0] as HTMLElement);
+      await expectNextRing(root, i);
+      // While a crab is held the frames let a tap through to the boat beneath.
+      await expectHit(containerPad(root), center(framesBox(root)), 'the boat under the frames');
+      await userEvent.click(containerPad(root));
+      await waitFor(() => expect(filled(root)).toBe(filledTo(i + 1)));
+    }
+
+    // A touch drag onto the frames: slot 12 is ringed while the finger is down, and it lands there.
+    await touchDragVia(heap(root)[0] as HTMLElement, center(framesBox(root)), async () => {
+      await expectNextRing(root, 12);
+    });
+    await waitFor(() => expect(filled(root)).toBe(filledTo(13)));
+    await expect(ringed(root)).toEqual([]);
+
+    // Take back the last one placed: the frames are one control, named for that crab.
+    await expect(grab(root)).toHaveAccessibleName('Crab 13');
+    await expectHit(grab(root), center(framesBox(root)), 'the frames');
+    await userEvent.click(grab(root));
+    await expect(ringed(root)).toEqual([12]);
+    await userEvent.click(pilePad(root));
+    await waitFor(() => expect(filled(root)).toBe(filledTo(12)));
+    await drag(grab(root), pilePad(root), 'touch');
+    await waitFor(() => expect(filled(root)).toBe(filledTo(11)));
+
+    // The keyboard: Enter on a crab, Enter on the boat; Enter on the frames, Enter on the crate.
+    (heap(root)[0] as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(filled(root)).toBe(filledTo(12)));
+    grab(root).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(filled(root)).toBe(filledTo(11)));
+
+    // Two full tens: "Make a ten" ties both, as before.
+    for (let i = 11; i < 20; i++) {
+      await userEvent.click(heap(root)[0] as HTMLElement);
+      await userEvent.click(containerPad(root));
+    }
+    await waitFor(() => expect(filled(root)).toBe(filledTo(20)));
+    await userEvent.click(within(root).getByRole('button', { name: 'Make a ten' }));
+    await waitFor(() =>
+      expect(root.querySelectorAll('.ni-mset__frame[data-bundled="true"]')).toHaveLength(2),
+    );
+    await expectPackedFits(root, box, 'k');
+    await userEvent.click(check(root));
+    check(root).blur();
+    await expect(args.onResponse).toHaveBeenCalledTimes(1);
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'state',
+      value: expect.objectContaining({ count: 20, bundles: 2 }),
+    });
+  },
+};
+
+/** G1+ at the pier's 960 × 600 area: the same packed boat, the crate and actions beside it. */
+export const FortyG1PierMin: Story = {
+  globals: { ageMode: 'g1-up' },
+  args: { config: fortyBoat },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectPackedFits(root, areaBox(canvasElement), 'g1-up');
+  },
+};

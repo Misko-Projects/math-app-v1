@@ -502,20 +502,6 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     measured: 'story-problem: pieces drawn under their floor',
   },
   {
-    template: 'CNT.19.t1',
-    at: '1280x800',
-    kinds: ['outside'],
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    measured: 'make-set: 534 px too tall; a control 516 px outside the area',
-  },
-  {
-    template: 'PV.09.t1',
-    at: '1280x800',
-    kinds: ['outside'],
-    seeds: [1, 2, 3, 4, 6, 7, 8],
-    measured: 'make-set: 534 px too tall; a control 516 px outside the area',
-  },
-  {
     template: 'CPS.06.t1',
     at: '1280x800',
     kinds: ['outside'],
@@ -711,22 +697,6 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     kinds: ['floor'],
     seeds: [2, 8],
     measured: 'fraction-pick: counted 21 px (part)',
-  },
-  {
-    template: 'CNT.19.t1',
-    at: '800x1280',
-    kinds: ['outside'],
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    measured: 'make-set: 238 px too tall; 194 px too wide; a control 220 px outside the area',
-    group: 'portrait-both-modes',
-  },
-  {
-    template: 'PV.09.t1',
-    at: '800x1280',
-    kinds: ['outside'],
-    seeds: [1, 2, 3, 4, 6, 7, 8],
-    measured: 'make-set: 238 px too tall; 194 px too wide; a control 220 px outside the area',
-    group: 'portrait-both-modes',
   },
   {
     template: 'MEA.02.t1',

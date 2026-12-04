@@ -170,6 +170,18 @@ const ONE_FRAME_TOP = 4;
 const BOW_ROOM = 12 + 17 + 12 + 4 + 8 + 12;
 /** The frame's slide when the ten is tied or untied (make-set.css `.ni-mset__frames`). */
 const SLIDE_MS = 320;
+/**
+ * Big counts (#36): a container whose ten-frames of full-size targets fit nowhere (30 or 40; 20 on a
+ * K tablet, where one frame at a time does not fit either), even with icon-only actions, keeps
+ * every frame in view, drawn at a counted size instead: the largest of these cells that fits (06 §4:
+ * counted things stay ≥ 22 px), 4 px apart. The frames are then a picture and the container is the
+ * one target: an object dropped anywhere on it goes into the next slot (ringed while one is held),
+ * and the frames are one control that takes the last one placed back out (`packed`).
+ */
+const PACKED_CELLS = [40, 36, 32] as const;
+const PACKED_GAP = 4;
+/** `packed` in a short area: the actions in a row under the heap, this far apart. */
+const ACT_ROW_GAP = 24;
 
 type Layout = 'row' | 'stack' | 'column' | 'side' | 'split';
 type Chrome = 'normal' | 'tight';
@@ -216,6 +228,10 @@ interface Plan {
   actUnder: 'box' | 'away' | 'top';
   /** The piles' padding: `compact` where it lets the heap show more objects at once. */
   tray: 'normal' | 'compact';
+  /** `packed` (PACKED_CELLS): the frames' cell; null keeps full-size target cells. */
+  cell: number | null;
+  /** `packed` in `side`: the actions in a row under the heap (not a column). */
+  actRow: boolean;
 }
 /**
  * Layouts in order of preference; the first that fits the measured width and height wins:
@@ -357,6 +373,8 @@ export function MakeSetWidget({
   const markTo = counting ?? countedTo;
   const [closed, setClosed] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  /** `packed`: the pointer whose press on the frames' grab the drag hook took (one at a time). */
+  const grabPointer = useRef<number | null>(null);
   const interactive = tier === 'concrete' && !disabled && !demoBusy;
   /** Between the shown frame and the thing beside it (TENS_GAP, or room for a bow). */
   const tensGap = config.groupsOf === 10 ? TENS_GAP_BOW : TENS_GAP;
@@ -655,8 +673,12 @@ export function MakeSetWidget({
   const slot = MIN_TARGET_PX[ageMode];
   const gap = TARGET_GAP_PX;
   const frames = Math.max(1, Math.ceil(capacity / 10));
-  const frameW = 5 * slot + 4 * gap;
-  const frameH = 2 * slot + gap;
+  /** A ten-frame's cells: full-size targets, or a `packed` cell (PACKED_CELLS). */
+  const frameSize = (cell: number | null) => {
+    const c = cell ?? slot;
+    const g = cell === null ? gap : PACKED_GAP;
+    return { w: 5 * c + 4 * g, h: 2 * c + g };
+  };
   const kind = (hands ? 'basket' : config.container) as ContainerKind;
   const containerName = t(`ui.set.${config.container}`);
 
@@ -668,7 +690,8 @@ export function MakeSetWidget({
    * (CONTAINER_PAD_TIGHT), so the frames always sit ≥ 8 px inside the art. `oneFrame`: one
    * ten-frame, with the small frame (TENS_W wide, BUNDLE_H with the tied ten's tag) beside it.
    */
-  const boxFor = (chrome: Chrome, oneFrame: boolean): Box => {
+  const boxFor = (chrome: Chrome, oneFrame: boolean, cell: number | null = null): Box => {
+    const { w: frameW, h: frameH } = frameSize(cell);
     const tight = chrome === 'tight';
     const edge = tight ? 2 * (6 + 2) : 2 * (14 + 4);
     const frameGap = tight ? 4 : 18;
@@ -736,7 +759,16 @@ export function MakeSetWidget({
         if (grown < PROBE_PX) height = host.clientHeight;
       }
       const a = actionsRef.current?.getBoundingClientRect();
-      const next: Room = { width, height, actionsW: a?.width ?? 0, actionsH: a?.height ?? 0 };
+      let actionsW = a?.width ?? 0;
+      let actionsH = a?.height ?? 0;
+      // Laid in a row (`actRow`): the room keeps the column's size, so the plan does not flip.
+      if (el.dataset.actRow === 'true' && actionsRef.current) {
+        const k = actionsRef.current.children.length;
+        const colGap = el.dataset.bundling === 'true' ? 64 : 32;
+        actionsW = (actionsW - (k - 1) * ACT_ROW_GAP) / k;
+        actionsH = k * actionsH + (k - 1) * colGap;
+      }
+      const next: Room = { width, height, actionsW, actionsH };
       setRoom((r) =>
         r &&
         r.width === next.width &&
@@ -779,29 +811,44 @@ export function MakeSetWidget({
    *   under it, and the take-away pile in a column of its own beside them, showing as many rows
    *   as the height holds (see `planSplit`).
    */
+  /**
+   * The actions in a row (`actRow`), from their measured column: the buttons side by side,
+   * ACT_ROW_GAP apart, as tall as one (they are the same size). Not with a running count.
+   */
+  const actRowSize = (r: Room): [number, number] => {
+    if (config.showRunningCount) return [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    const k = config.groupsOf === 10 ? 2 : 1;
+    const colGap = config.groupsOf === 10 ? 64 : 32;
+    return [k * r.actionsW + (k - 1) * ACT_ROW_GAP, (r.actionsH - (k - 1) * colGap) / k];
+  };
   const planFor = (
     layout: Layout,
     chrome: Chrome,
     reduce: boolean,
     oneFrame: boolean,
     widthOnly = false,
+    cell: number | null = null,
+    actRow = false,
   ): Plan | null => {
     if (!room) return null;
-    if (layout === 'split') return widthOnly ? null : planSplit(chrome, oneFrame);
+    if (layout === 'split') {
+      return widthOnly || cell !== null ? null : planSplit(chrome, oneFrame);
+    }
+    if (actRow && layout !== 'side') return null;
     const side = layout === 'side';
     const g = side ? SIDE_GAP : LAYOUT_GAP;
     const innerW = room.width - 2 * (side ? SIDE_PAD_X : PAD.x);
     const innerH = widthOnly
       ? Number.POSITIVE_INFINITY
       : room.height - 2 * (side || chrome === 'tight' ? 0 : PAD.y);
-    const box = boxFor(chrome, oneFrame);
+    const box = boxFor(chrome, oneFrame, cell);
     const awaySide = side && takeAway ? AWAY_HEAD : 0;
     const stacked = (hs: number[]) => {
       const parts = hs.filter((h) => h > 0);
       return parts.reduce((a, b) => a + b, 0) + Math.max(0, parts.length - 1) * g;
     };
-    const aw = room.actionsW;
-    const ah = room.actionsH;
+    // The actions as measured (a column); `actRow` lays the same buttons in a row (actRowSize).
+    const [aw, ah] = actRow ? actRowSize(room) : [room.actionsW, room.actionsH];
     /** The best heap with a tray: as many rows as fit (all, unless `reduce`), or null. */
     const withTray = (tray: Plan['tray']): Plan | null => {
       const edgeX = tray === 'compact' ? PILE_EDGE_COMPACT : PILE_EDGE;
@@ -855,6 +902,8 @@ export function MakeSetWidget({
             awayRows: null,
             actUnder: 'box',
             tray,
+            cell,
+            actRow,
           };
         }
       }
@@ -940,6 +989,8 @@ export function MakeSetWidget({
         awayRows: awayRows === awayFull ? null : awayRows,
         actUnder,
         tray: 'compact',
+        cell: null,
+        actRow: false,
       };
     };
     const shown = (q: Plan | null) =>
@@ -948,13 +999,30 @@ export function MakeSetWidget({
       .map(variant)
       .reduce<Plan | null>((best, q) => (shown(q) > shown(best) ? q : best), null);
   };
-  const firstFit = (oneFrame: boolean) =>
-    PLANS.reduce<Plan | null>((found, [l, c, r]) => found ?? planFor(l, c, r, oneFrame), null);
+  const firstFit = (oneFrame: boolean, cell: number | null = null, actRow = false) =>
+    PLANS.reduce<Plan | null>(
+      (found, [l, c, r]) => found ?? planFor(l, c, r, oneFrame, false, cell, actRow),
+      null,
+    );
+  /**
+   * Ten-frames of full-size targets fit nowhere, nor one at a time (capacity 11–20, a K tablet), or
+   * three or four of them (capacity 21–40): every frame stays in view at the largest counted cell
+   * that fits (`packed`), the actions in their column or, failing that, in a row under the heap.
+   */
+  const packedFit = (): Plan | null => {
+    for (const cell of PACKED_CELLS) {
+      const found = firstFit(false, cell) ?? firstFit(false, cell, true);
+      if (found) return found;
+    }
+    return null;
+  };
   const fitted: Plan | null = hands
     ? null
     : (firstFit(false) ??
       // Two ten-frames fit nowhere (capacity 11–20): one ten-frame at a time.
-      (frames === 2 ? firstFit(true) : null));
+      (frames === 2 ? firstFit(true) : null) ??
+      // Packed only once the full-size frames fit nowhere even with icon-only actions (below).
+      (frames >= 2 && iconActions ? packedFit() : null));
   // Nothing fits with the actions' words: the buttons go icon-only (their labels stay their
   // names and are spoken), which gives the container their width, and the plan runs again.
   const stuck = !hands && room !== null && fitted === null;
@@ -978,6 +1046,11 @@ export function MakeSetWidget({
   const chrome: Chrome = plan?.chrome ?? 'normal';
   const oneFrame = plan?.oneFrame ?? false;
   const box = plan?.box ?? boxFor('normal', false);
+  /** `packed` (PACKED_CELLS): the frames are a picture of counted cells; the container is the target. */
+  const packedCell = plan?.cell ?? null;
+  const packed = packedCell !== null;
+  const actRow = plan?.actRow ?? false;
+  const { w: frameW, h: frameH } = frameSize(packedCell);
   const heapCols = plan?.heapCols ?? heapCap;
   const awayCols = plan?.awayCols ?? heapCols;
   /** Take-away objects shown at once: all of them, unless a short area holds fewer rows. */
@@ -1181,6 +1254,28 @@ export function MakeSetWidget({
     index: number,
     style?: CSSProperties,
   ) => {
+    const mark =
+      place === 'inside' && markTo !== null && index <= markTo ? (
+        <span className="ni-mset__mark" aria-hidden="true">
+          {index + 1}
+        </span>
+      ) : null;
+    // `packed`: the frames are a picture (the container and the grab are the controls).
+    if (packed && place === 'inside') {
+      return (
+        <div
+          key={id}
+          className="ni-mset__item"
+          aria-hidden="true"
+          data-item={id}
+          data-flying={flyingId === id ? 'true' : undefined}
+          data-counting={counting === index ? 'true' : undefined}
+        >
+          <ObjectSprite sprite={sprite} />
+          {mark}
+        </div>
+      );
+    }
     const label =
       place === 'inside' ? t('ui.set.thing', { thing: thingName, n: index + 1 }) : thingName;
     const props = dnd.itemProps(id, { label });
@@ -1198,14 +1293,63 @@ export function MakeSetWidget({
         data-counting={place === 'inside' && counting === index ? 'true' : undefined}
       >
         <ObjectSprite sprite={sprite} />
-        {place === 'inside' && markTo !== null && index <= markTo ? (
-          <span className="ni-mset__mark" aria-hidden="true">
-            {index + 1}
-          </span>
-        ) : null}
+        {mark}
       </div>
     );
   };
+
+  /**
+   * `packed`: the frames are one control over the objects in them. Dragging or tapping it takes the
+   * last one placed (the crate is its drop target); while an object from outside is held it lets
+   * presses through to the container beneath, which takes it into the next slot. Dragged, it is
+   * that object under the finger, where the press began (as number-bond's piles, #35).
+   */
+  const lastPlaced = lists.inside[lists.inside.length - 1];
+  const grabControl = (() => {
+    if (!packed || lastPlaced === undefined) return null;
+    const props = dnd.itemProps(lastPlaced, {
+      label: t('ui.set.thing', { thing: thingName, n: lists.inside.length }),
+    });
+    const holding = dnd.selected !== null && dnd.selected !== lastPlaced;
+    return (
+      <div
+        {...props}
+        className={[props.className, 'ni-mset__grab', invitedItem === lastPlaced ? 'ni-invite' : '']
+          .filter(Boolean)
+          .join(' ')}
+        data-grab={lastPlaced}
+        style={{ pointerEvents: holding ? 'none' : undefined }}
+        onPointerDown={(e) => {
+          const accepted =
+            grabPointer.current === null &&
+            interactive &&
+            !(e.pointerType === 'mouse' && e.button !== 0);
+          if (accepted) {
+            const id = e.pointerId;
+            grabPointer.current = id;
+            const end = (ev: PointerEvent) => {
+              if (ev.pointerId !== id) return;
+              grabPointer.current = null;
+              window.removeEventListener('pointerup', end);
+              window.removeEventListener('pointercancel', end);
+            };
+            window.addEventListener('pointerup', end);
+            window.addEventListener('pointercancel', end);
+            const r = e.currentTarget.getBoundingClientRect();
+            const half = (packedCell ?? slot) / 2;
+            e.currentTarget.style.setProperty('--grab-x', `${e.clientX - r.left - half}px`);
+            e.currentTarget.style.setProperty('--grab-y', `${e.clientY - r.top - half}px`);
+          }
+          props.onPointerDown(e);
+        }}
+      >
+        <ObjectSprite sprite={sprite} />
+      </div>
+    );
+  })();
+  /** `packed`: an object from outside is held (tap-to-place), so the next slot shows where it goes. */
+  const holdingOut =
+    packed && dnd.selected !== null && !lists.inside.includes(dnd.selected as ItemId);
 
   const pileArea = (which: 'supply' | 'away') => {
     const items = which === 'away' ? lists.away : outside;
@@ -1373,6 +1517,7 @@ export function MakeSetWidget({
             top: box.framesTop,
             left: framesLeft,
             gap: box.frameGap,
+            ...(packed ? { '--slot': `${packedCell}px`, '--target-gap': `${PACKED_GAP}px` } : {}),
             ...(box.frameCols > 1
               ? {
                   display: 'grid',
@@ -1400,6 +1545,8 @@ export function MakeSetWidget({
                   className="ni-mset__slot"
                   data-slot={s}
                   data-off={s >= capacity ? 'true' : undefined}
+                  data-next={packed && s === insideCount && s < capacity ? 'true' : undefined}
+                  data-last={packed && s === insideCount - 1 ? 'true' : undefined}
                 >
                   {id ? renderItem(id, 'inside', s) : null}
                 </div>
@@ -1415,6 +1562,7 @@ export function MakeSetWidget({
             ) : null}
           </div>
         ))}
+        {grabControl}
       </div>
       {tensBeside}
     </div>
@@ -1534,6 +1682,9 @@ export function MakeSetWidget({
       data-one-frame={oneFrame ? 'true' : undefined}
       data-bundling={config.groupsOf === 10 ? 'true' : undefined}
       data-tray={tray === 'compact' ? 'compact' : undefined}
+      data-packed={packed ? 'true' : undefined}
+      data-holding={holdingOut ? 'true' : undefined}
+      data-act-row={actRow ? 'true' : undefined}
       style={
         {
           '--slot': `${slot}px`,
