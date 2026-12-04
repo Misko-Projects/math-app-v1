@@ -9,6 +9,7 @@ export const roadCrew: AppWorkshop = {
   name: 'Road Crew',
   formats: ['hundred-chart', 'number-line-jump', 'tap-count', 'order'],
   strands: ['CNT', 'CMP'],
+  routeStrands: ['CNT', 'CMP'],
   building: 'road-crew',
   produces: ['stone'],
   load: () => import('./RoadCrewWorkshop'),

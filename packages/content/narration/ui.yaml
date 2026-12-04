@@ -2194,6 +2194,38 @@ ui.dock.boat.empty:
 ui.dock.boat.over:
   text: "{n} do not fit on the Ten-Boat"
   level: K
+# Treasure Beach (#28, apps/web/src/workshops/treasure-beach): the end of a request, the gems its
+# right answers have made, the gems carried to the Storehouse, and what the crab's dig shows.
+ui.beach.done:
+  text: "All done! Look at your gems!"
+  level: K
+ui.beach.tray:
+  text: "Your gems: {n}"
+  level: K
+ui.beach.parade:
+  text: "{n} gems go to the storehouse"
+  level: K
+ui.beach.beach:
+  text: "The crab's beach"
+  level: K
+ui.beach.dig.found:
+  text: "You found the treasure!"
+  level: K
+ui.beach.dig.hot:
+  text: "Hot! So close to the treasure"
+  level: K
+ui.beach.dig.warm:
+  text: "Warm. Getting close"
+  level: K
+ui.beach.dig.cool:
+  text: "Cool. The treasure is farther away"
+  level: K
+ui.beach.chest.open:
+  text: "The chest is open!"
+  level: K
+ui.beach.chest.shut:
+  text: "The chest stays closed"
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

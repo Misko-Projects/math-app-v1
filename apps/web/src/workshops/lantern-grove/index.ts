@@ -8,6 +8,7 @@ export const lanternGrove: AppWorkshop = {
   name: 'Lantern Grove',
   formats: ['dot-flash', 'tap-count', 'make-set', 'numeral-pick'],
   strands: ['SUB', 'CNT'],
+  routeStrands: ['SUB', 'CNT'],
   building: 'lantern-grove',
   produces: ['light'],
   load: () => import('./LanternGroveWorkshop'),

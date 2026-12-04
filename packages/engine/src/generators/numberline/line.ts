@@ -84,6 +84,22 @@ export function placementAnswer(c: NumberLinePlaceConfig): AnswerSpec {
   return { kind: 'placement', value: c.target, min: c.min, max: c.max, tolerance };
 }
 
+/**
+ * The answer of a number-line-place item (03 §5.5), from its widget alone: `read` the marked
+ * number exactly, `closer` the benchmark nearer the target (the second one at the halfway point),
+ * `place` the placement within `placementAnswer`'s tolerance. The generators build their answer
+ * with it, and a workshop that shows how close a child came (Treasure Beach) reads the same
+ * tolerance the checker uses.
+ */
+export function numberLineAnswer(c: NumberLinePlaceConfig): AnswerSpec {
+  if (c.mode === 'read') return { kind: 'number', value: c.target };
+  if (c.mode === 'closer' && c.benchmarks) {
+    const [b0, b1] = c.benchmarks;
+    return { kind: 'choice', id: Math.abs(c.target - b0) < Math.abs(b1 - c.target) ? 'b0' : 'b1' };
+  }
+  return placementAnswer(c);
+}
+
 /** A tick every 1 up to 20, every 10 up to 200, every 100 up to 2000. */
 export function niceTick(range: number): number {
   if (range <= 20) return 1;

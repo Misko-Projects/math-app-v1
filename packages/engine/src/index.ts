@@ -416,6 +416,7 @@ export { inDomain, specDomain } from './generators/common';
 export { ANCHOR_SIZE, pointFor } from './generators/geo/position';
 export { QUAD_COLORS, QUAD_SCALES, QUAD_TURNS } from './generators/geo/quads3';
 export { changeHops } from './generators/money/change';
+export { numberLineAnswer } from './generators/numberline/line';
 export { mulDivPicture, mulDivStory } from './generators/story/muldiv';
 export { twoStep, twoStepBar } from './generators/story/twostep';
 export { elapsedHops } from './generators/time/elapsed';

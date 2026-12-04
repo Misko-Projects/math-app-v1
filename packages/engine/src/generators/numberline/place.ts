@@ -37,10 +37,10 @@ import {
   lineFeatures,
   linePicture,
   NUMBER_LINE_PLACE_FEATURES,
+  numberLineAnswer,
   numberLinePlaceFeatures,
   onTick,
   pictureLabelsEvery,
-  placementAnswer,
   snapFor,
 } from './line';
 
@@ -268,19 +268,12 @@ export const numberlinePlace: GeneratorDef = {
           vertical: params.vertical === true,
           valueScale: 1 as const,
         };
-        const nearer =
-          pair && Math.abs(target - pair[0]) < Math.abs(pair[1] - target) ? 'b0' : 'b1';
         p = {
           params,
           vars,
           math: numberLinePlaceFeatures(widget),
           widget,
-          answer:
-            mode === 'read'
-              ? { kind: 'number', value: target }
-              : mode === 'closer'
-                ? { kind: 'choice', id: nearer }
-                : placementAnswer(widget),
+          answer: numberLineAnswer(widget),
         };
         break;
       }
