@@ -87,19 +87,21 @@ const SPLIT_COLS = {
   response: state({ rows: 7, cols: 8, split: 5, value: 56 }),
 } as unknown as Given;
 const NO_SPLIT = { widget: ab(4, 6), response: n0 } as unknown as Given;
-const CRATES_3x9 = {
-  widget: {
-    format: 'equal-groups',
-    groups: 3,
-    perGroup: 9,
-    unknown: 'total',
-    mode: 'read',
-    container: 'basket',
-    sprite: 'shell',
-    maxGroups: 3,
-  },
-  response: n0,
-} as unknown as Given;
+/** `groups` crates of `per` (equal-groups, read): 3 of 9 and, review R1 of PR #179, 4 of 5 and 6 of 4. */
+const crates = (groups: number, per: number) =>
+  ({
+    widget: {
+      format: 'equal-groups',
+      groups,
+      perGroup: per,
+      unknown: 'total',
+      mode: 'read',
+      container: 'basket',
+      sprite: 'shell',
+      maxGroups: groups,
+    },
+    response: n0,
+  }) as unknown as Given;
 const FACT = {
   widget: {
     format: 'number-pad',
@@ -332,7 +334,9 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         ['split of columns', SPLIT_COLS, true, false],
         ['split of rows', SPLIT_ROWS, true, false],
         ['no split', NO_SPLIT, true, false],
-        ['crates', CRATES_3x9, true, false],
+        ['crates 3x9', crates(3, 9), true, false],
+        ['crates 4x5', crates(4, 5), true, false],
+        ['crates 6x4', crates(6, 4), true, false],
         ['plain fact', FACT, true, false],
         ['wrong', SPLIT_COLS, false, false],
         ['missed lesson turn', SPLIT_COLS, false, true],
@@ -413,21 +417,23 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           }
           if (name === 'no split') expect(fence, name).toBeUndefined();
         }
-        if (name === 'crates') {
-          const crates = [...(bed?.querySelectorAll('[data-basket]') ?? [])];
-          expect(crates.length).toBe(3);
-          for (const c of crates) {
+        if (name.startsWith('crates')) {
+          const [groups, per] = name.slice(7).split('x').map(Number) as [number, number];
+          const found = [...(bed?.querySelectorAll('[data-basket]') ?? [])];
+          expect(found.length, name).toBe(groups);
+          for (const c of found) {
             const ps = [...c.querySelectorAll('[data-plant]')].map((p) =>
               p.getBoundingClientRect(),
             );
-            expect(ps.length).toBe(9);
-            for (const p of ps) expect(Math.round(p.width)).toBeGreaterThanOrEqual(22);
+            expect(ps.length, name).toBe(per);
+            for (const p of ps) expect(Math.round(p.width), name).toBeGreaterThanOrEqual(22);
             // Each back plant shows at least two thirds of itself above the front row.
-            const back = ps.slice(0, 5);
-            const front = ps.slice(5);
-            for (const b of back) {
+            const nBack = per > 2 ? Math.ceil(per / 2) : per;
+            const front = ps.slice(nBack);
+            for (const b of ps.slice(0, nBack)) {
+              if (front.length === 0) break;
               const covered = Math.max(0, b.bottom - Math.min(...front.map((f) => f.top)));
-              expect(covered / b.height).toBeLessThanOrEqual(1 / 3 + 0.01);
+              expect(covered / b.height, name).toBeLessThanOrEqual(1 / 3 + 0.01);
             }
           }
           expect(CRATE_DROP / 22).toBeGreaterThanOrEqual(2 / 3);

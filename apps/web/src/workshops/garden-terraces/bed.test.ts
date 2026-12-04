@@ -177,6 +177,51 @@ describe('the garden shows a true bed, a true split, true crates, or nothing (#3
     }
   });
 
+  // Review R1 of PR #179: four crates of five (MUL.04.t1) fell back to the carrot alone.
+  it('shows the crates for every shipped equal-groups size that fits the band; only the largest fall back', () => {
+    const right = { kind: 'right', say: 'fb.correct.1' } as const;
+    const fallbacks = new Set<string>();
+    let crates = 0;
+    for (const t of templates) {
+      for (const seed of SEEDS) {
+        const item = engine.generateItem(t, seed);
+        const given = { widget: item.widget, response: engine.itemExampleCorrect(item) };
+        const raw = gardenView(given, true);
+        if (raw?.kind !== 'baskets') continue;
+        const shown = viewFor({ cue: right, given });
+        if (shown?.kind === 'baskets') crates += 1;
+        else fallbacks.add(`${raw.groups}x${raw.per}`);
+      }
+    }
+    expect(crates).toBeGreaterThan(100);
+    // 36 plants of 22 px in two rows need 414 px; the band's room at 960 × 600 is 407.
+    for (const f of fallbacks) {
+      const [g, p] = f.split('x').map(Number) as [number, number];
+      expect(g * p, `${f} falls back`).toBeGreaterThanOrEqual(30);
+    }
+    const crate = (groups: number, perGroup: number) =>
+      viewFor({
+        cue: right,
+        given: {
+          widget: {
+            format: 'equal-groups',
+            groups,
+            perGroup,
+            unknown: 'total',
+            mode: 'build',
+            container: 'basket',
+            sprite: 'crab',
+            maxGroups: groups,
+          } as unknown as WidgetConfig,
+          response: { kind: 'number', value: groups * perGroup },
+        },
+      });
+    expect(crate(4, 5)).toEqual({ kind: 'baskets', groups: 4, per: 5 });
+    expect(crate(6, 4)).toEqual({ kind: 'baskets', groups: 6, per: 4 });
+    expect(crate(5, 5)).toEqual({ kind: 'baskets', groups: 5, per: 5 });
+    expect(crate(4, 6)).toEqual({ kind: 'baskets', groups: 4, per: 6 });
+  });
+
   it("the child's own line is the fence, wherever it is placed", () => {
     const t = templates.find((x) => x.id === 'MUL.07.t2') as ItemTemplate;
     const item = engine.generateItem(t, 3);

@@ -240,17 +240,21 @@ function Bed({ rows, cols, split }: { rows: number; cols: number; split: BedSpli
   );
 }
 
-/** The crates' layout: two staggered rows of plants (a lone row up to five). */
+/** The crates' layout: two staggered rows of plants (a lone row up to two). */
+/** The room between two crates. */
+const CRATE_GAP = 6;
+
 function crate(per: number) {
-  const back = per > 5 ? Math.ceil(per / 2) : per;
+  // Two staggered rows once a crate holds more than two, so four crates of five keep to the band.
+  const back = per > 2 ? Math.ceil(per / 2) : per;
   const front = per - back;
-  const w = back * SMALL_PITCH + (front === back ? SMALL_PITCH / 2 : 0) + 5;
+  const w = back * SMALL_PITCH + (front === back ? SMALL_PITCH / 2 : 0) + 3;
   return { back, front, w };
 }
 
 /** How wide `groups` crates of `per` are drawn (px). */
 export function basketsWidth(groups: number, per: number): number {
-  return groups * crate(per).w + (groups - 1) * 10;
+  return groups * crate(per).w + (groups - 1) * CRATE_GAP;
 }
 
 /** `groups` crates of `per` plants, each back plant showing at least two thirds of itself. */
@@ -270,12 +274,12 @@ function Baskets({ groups, per }: { groups: number; per: number }) {
     >
       {Array.from({ length: groups }, (_, g) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: crates have no identity beyond their place
-        <g key={g} transform={`translate(${g * (crateW + 10)} 0)`} data-basket="">
+        <g key={g} transform={`translate(${g * (crateW + CRATE_GAP)} 0)`} data-basket="">
           {Array.from({ length: back }, (_, i) => (
             <Plant
               // biome-ignore lint/suspicious/noArrayIndexKey: plants have no identity beyond their place
               key={`b${i}`}
-              x={2.5 + i * SMALL_PITCH}
+              x={1.5 + i * SMALL_PITCH}
               y={0}
               size={SMALL}
               d={(g * per + i) * step}
@@ -285,7 +289,7 @@ function Baskets({ groups, per }: { groups: number; per: number }) {
             <Plant
               // biome-ignore lint/suspicious/noArrayIndexKey: plants have no identity beyond their place
               key={`f${i}`}
-              x={2.5 + SMALL_PITCH / 2 + i * SMALL_PITCH}
+              x={1.5 + SMALL_PITCH / 2 + i * SMALL_PITCH}
               y={CRATE_DROP}
               size={SMALL}
               d={(g * per + back + i) * step}
