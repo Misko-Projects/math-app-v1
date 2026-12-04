@@ -2348,6 +2348,32 @@ ui.market.till:
 ui.market.bag:
   text: "Nothing on the table yet. Try again!"
   level: "1"
+# W9 Clock Tower & Ferry (apps/web/src/workshops/clock-tower): what the harbour shows; never a time
+# and never a number before an answer is accepted.
+ui.tower.done:
+  text: "All done! Look at your tickets!"
+  level: "1"
+ui.tower.tray:
+  text: "Your tickets: {n}"
+  level: "1"
+ui.tower.parade:
+  text: "{n} tickets go to the storehouse"
+  level: "1"
+ui.tower.tower:
+  text: "The clock tower"
+  level: "1"
+ui.tower.stamped:
+  text: "A new ticket for the boat!"
+  level: "1"
+ui.tower.blank:
+  text: "No ticket yet. Try again!"
+  level: "1"
+ui.tower.ferry-waiting:
+  text: "The boat is here. You can build!"
+  level: "1"
+ui.tower.ferry-out:
+  text: "The boat is out on the water."
+  level: "1"
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"
