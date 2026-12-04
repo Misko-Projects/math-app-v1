@@ -10,8 +10,10 @@ import { generateItem, generateItemFromParams, itemFeatures } from '../../items/
 import { itemExampleCorrect, itemSolution, replaySteps } from '../../items/solution';
 import { roundDownAlways, roundWrongPlace } from '../../misconceptions/rules/rounding';
 import { GenerationError } from '../types';
-import { roundOptions } from './round';
+import { pvRound, roundOptions } from './round';
 import { roundTo } from './round-model';
+
+const accepts = pvRound.accepts as NonNullable<typeof pvRound.accepts>;
 
 function tpl(format: ItemFormat, representation: Representation = 'symbols'): ItemTemplate {
   return {
@@ -110,6 +112,55 @@ describe('pv.round', () => {
       labelsEvery: 100,
       marks: [{ at: 347, label: '347', arrow: true }],
     });
+  });
+
+  it.each([
+    // n, place: the line, the answer, a drop accepted, drops refused (n itself, the other benchmark)
+    [12, 10, [5, 25, 1, 5], 10, [12, 20]],
+    [47, 10, [35, 55, 1, 5], 50, [47, 40]],
+    [45, 10, [35, 55, 1, 5], 50, [45, 40]],
+    [347, 100, [250, 450, 10, 50], 300, [347, 350, 400]],
+    [951, 100, [850, 1050, 10, 50], 1000, [951, 900]],
+  ])(
+    'the placement for %i to the nearest %i puts the rounded number on the line (#28)',
+    (n, place, line, v, wrong) => {
+      const item = sound(tpl('number-line-place', 'number-line'), { n, place });
+      if (item.widget.format !== 'number-line-place') throw new Error('format');
+      const [min, max, ticksEvery, labelsEvery] = line as [number, number, number, number];
+      expect(item.widget).toMatchObject({
+        min,
+        max,
+        ticksEvery,
+        labelsEvery,
+        target: v,
+        mode: 'place',
+        hideTarget: true,
+        snap: 'tick',
+      });
+      expect(item.answer).toEqual({ kind: 'placement', value: v, min, max, tolerance: place / 20 });
+      expect(checkResponse(item, { kind: 'placement', value: v }).correct).toBe(true);
+      for (const w of wrong) {
+        expect(checkResponse(item, { kind: 'placement', value: w }).correct, String(w)).toBe(false);
+      }
+      // 20 ticks, both benchmarks strictly inside the line.
+      expect((max - min) / ticksEvery).toBe(20);
+    },
+  );
+
+  it('the placement never draws n within half a tick of the answer, where n itself would snap onto it (#28 R1)', () => {
+    const t = tpl('number-line-place', 'number-line');
+    for (const n of [301, 304, 305, 396, 399]) {
+      expect(accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(false);
+    }
+    for (const n of [306, 394, 347]) {
+      expect(accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(true);
+    }
+    // The pad and the pick still draw them: only a placement snaps.
+    expect(accepts({ n: 301, place: 100, allowHalfway: true }, tpl('number-pad'))).toBe(true);
+    // Every ten is a whole tick or more from n.
+    for (let n = 11; n < 100; n += 1) {
+      if (n % 10 !== 0) expect(accepts({ n, place: 10, allowHalfway: true }, t)).toBe(true);
+    }
   });
 
   it('features follow the params', () => {

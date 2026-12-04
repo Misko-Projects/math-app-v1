@@ -132,5 +132,7 @@ tp.CMP.12.t3.prompt:
   text: "Which ten is closest to {n}?"
 tp.CMP.12.t5.prompt:
   text: "Which hundred is closest to {n}?"
+tp.CMP.12.t6.prompt:
+  text: "Which ten is closest to {n}? Where is that ten on the line?"
 tp.CMP.10.t5.prompt:
   text: "What number is the arrow at? Make a good guess."

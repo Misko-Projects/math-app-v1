@@ -12,14 +12,18 @@
 //                 MC.round-wrong-place)
 //   number-pad    `n` as a numeral, or (number-line representation) marked on the stretch of line
 //                 from b0 to b1 with ticks a tenth of `place` apart; the rounded number is typed
-// The number line with the two benchmarks is numberline.place `closer` (03 §5.5 number-line-place).
+//   number-line-place  `place` mode: the child puts the rounded number on a line from b0 − place/2
+//                 to b1 + place/2 (ticks a tenth of `place`, labels every half place), snapping to
+//                 ticks: a placement within half a tick of `result` (#28: Treasure Beach's dig).
+//                 n is named in the prompt, not drawn (the widget has one target).
+// The number line with n between the two benchmarks is numberline.place `closer` (03 §5.5).
 // Feature values depend on the params only (the learner rebuilds them from params and seed).
 
 import type { LessonStep, ResponseValue } from '@number-island/shared';
 import { numberOptionId, optionNumber } from '../../formats/numeral-pick';
 import { digitCount } from '../../formats/types';
 import { correctFromAnswer, finish, type PartialOutput, pickVars, sampleAll } from '../common';
-import { linePicture } from '../numberline/line';
+import { linePicture, numberLineAnswer } from '../numberline/line';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 import { roundParts, roundTo } from './round-model';
 
@@ -44,7 +48,7 @@ export function roundOptions(p: Record<string, unknown>): number[] {
 
 export const pvRound: GeneratorDef = {
   id: 'pv.round',
-  formats: ['numeral-pick', 'number-pad'],
+  formats: ['numeral-pick', 'number-pad', 'number-line-place'],
   params: {
     n: { type: 'int', default: { kind: 'int', min: 11, max: 99 }, doc: 'the number to round' },
     place: {
@@ -73,10 +77,13 @@ export const pvRound: GeneratorDef = {
   ],
   sample: (spec, rng) => sampleAll(spec, rng),
   derive: (p) => ({ result: roundParts(p).result }),
-  accepts(p) {
-    const { n, place, mid } = roundParts(p);
+  accepts(p, t) {
+    const { n, place, mid, result } = roundParts(p);
     if (!PLACES.has(place) || !Number.isInteger(n)) return false;
     if (p.allowHalfway === false && n === mid) return false;
+    // The placement snaps to ticks a tenth of the place apart and accepts half a tick: n within
+    // that of the answer (301 → 300) would land on it, so placing n itself would score.
+    if (t.format === 'number-line-place' && Math.abs(n - result) <= place / 20) return false;
     // A multiple of the place rounds to itself; there is nothing to decide.
     return n > 0 && n % place !== 0;
   },
@@ -135,6 +142,26 @@ export const pvRound: GeneratorDef = {
           answer: { kind: 'number', value: result },
         };
         break;
+      case 'number-line-place': {
+        // Both benchmarks with half a place beyond them: 20 ticks (47: 35 … 55, labels 35, 40, 45,
+        // 50, 55). Snapping to ticks, the tolerance is half a tick, so n itself is never accepted.
+        const widget = {
+          format: 'number-line-place' as const,
+          min: b0 - place / 2,
+          max: b1 + place / 2,
+          ticksEvery: place / 10,
+          labelsEvery: place / 2,
+          target: result,
+          mode: 'place' as const,
+          snap: 'tick' as const,
+          vertical: false,
+          valueScale: 1 as const,
+          // The target is the answer: the flag must not carry it (#28 R1).
+          hideTarget: true as const,
+        };
+        p = { params, vars, math, widget, answer: numberLineAnswer(widget) };
+        break;
+      }
       default:
         throw new Error(`pv.round cannot build ${t.format}`);
     }
@@ -149,7 +176,9 @@ export const pvRound: GeneratorDef = {
     const action: LessonStep['action'] =
       w.format === 'numeral-pick'
         ? { op: 'tap', args: { id: numberOptionId(result) } }
-        : { op: 'type', args: { blank: 'r', value: result } };
+        : w.format === 'number-line-place'
+          ? { op: 'drop', args: { at: result } }
+          : { op: 'type', args: { blank: 'r', value: result } };
     const id = out.answer.kind === 'choice' ? out.answer.id : null;
     const v = id !== null ? (optionNumber(id) ?? result) : result;
     return [

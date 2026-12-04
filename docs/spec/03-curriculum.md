@@ -1480,9 +1480,10 @@ interface RekenrekConfig extends WidgetBase { format: 'rekenrek'; rows: 1 | 2; p
 ```ts
 interface NumberLinePlaceConfig extends WidgetBase { format: 'number-line-place'; min: number; max: number;
   ticksEvery: number | null; labelsEvery: number | null; target: number; mode: 'place' | 'read' | 'closer';
-  snap: 'tick' | 'none'; benchmarks?: [number, number]; vertical: boolean; valueScale: 1 | 100 }
+  snap: 'tick' | 'none'; benchmarks?: [number, number]; vertical: boolean; valueScale: 1 | 100;
+  hideTarget?: true }
 ```
-- **Answer:** `place` → `placement` `{value, min, max, tolerance}`. With `snap: 'tick'` the tolerance is half a tick (the child must hit the right tick). With `snap: 'none'` (estimation) it is `max(1, 0.05 × (max − min))`. Judgment call: 5% absolute error is a common "close" criterion in number-line estimation research. `read` → `number`, exact. `closer` (`CMP.12`, `PV.08`, `PV.18`) → `choice` `b0` | `b1`. `valueScale: 100` means values are hundredths (`DEC.03`).
+- **Answer:** `place` → `placement` `{value, min, max, tolerance}`. With `snap: 'tick'` the tolerance is half a tick (the child must hit the right tick). With `snap: 'none'` (estimation) it is `max(1, 0.05 × (max − min))`. Judgment call: 5% absolute error is a common "close" criterion in number-line estimation research. `read` → `number`, exact. `closer` (`CMP.12`, `PV.08`, `PV.18`) → `choice` `b0` | `b1`. `pv.round` also builds a `place` item (`PV.08`, `PV.18`, `CMP.12`; #28): the child puts the rounded number on a line from half a place below the lower benchmark to half a place above the upper one, a tick every tenth of the place, snapping to ticks, so the tolerance is half a tick and neither `n` itself nor the other benchmark is accepted. `n` is named in the prompt; the line does not draw it (the closer item shows it). Its target is the answer, so it sets `hideTarget`: the flag is a plain sign with no number, named "Flag", and picking it up says no number. Otherwise the flag carries the target. `valueScale: 100` means values are hundredths (`DEC.03`).
 - **Closeness:** `1 − min(1, |p − v| / (0.25 × (max − min)))`, always reported for `place`.
 - **Features:** `range` (log10(max − min) − 1; 0.4), `ticks.hidden` (0.6), `target.offLabel` (0.4), `target.nearMiddle` (within the middle 30%; 0.3), `mode.read` (0.2), `halfway` (0.6), `negative` (0.5), `decimal` (0.5).
 - **Tiers:** P. **Ops:** `drop {at}`, `show-tick {at}`, `count-ticks {from, to}`, `zoom {from, to}`.

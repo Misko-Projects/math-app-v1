@@ -298,10 +298,14 @@ tp.PV.08.t1.prompt:
   text: "Round {n} to the nearest ten."
 tp.PV.08.t2.prompt:
   text: "Round {target} to the nearest ten. Is it closer to {b0} or to {b1}?"
+tp.PV.08.t5.prompt:
+  text: "Round {n} to the nearest ten. Where is that ten on the line?"
 tp.PV.18.t1.prompt:
   text: "Round {n} to the nearest hundred."
 tp.PV.18.t2.prompt:
   text: "Round {target} to the nearest hundred. Is it closer to {b0} or to {b1}?"
+tp.PV.18.t5.prompt:
+  text: "Round {n} to the nearest hundred. Where is that hundred on the line?"
 
 # K02 slice 2b (#17): estimating by rounding.
 sk.PV.19.intro:
