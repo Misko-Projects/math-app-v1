@@ -18,13 +18,7 @@
 
 import { useNarrationText } from '@number-island/ui';
 import { FracNumeral, ObjectSprite, SeagullArt } from '@number-island/ui/scene-art';
-import {
-  type CSSProperties,
-  type ReactNode,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
@@ -37,7 +31,7 @@ import './bakery.css';
 export const WOOD = { top: '#e6c999', face: '#d9b47e', edge: '#6b4a2b' };
 const INK = '#4a3220';
 export const CRUST = { fill: '#d99a4e', light: '#efc27f', edge: '#8a5626' };
-const DOUGH = { fill: "#e7b36a", edge: "#8a5626" };
+const DOUGH = { fill: '#e7b36a', edge: '#8a5626' };
 const OVEN = { fill: '#e2876b', light: '#f0a98f', edge: '#9c4a35', mouth: '#5b3524' };
 
 /** The footer picture's height (the band is 54 px; the picture overhangs 11 px top and bottom). */
@@ -65,11 +59,18 @@ const GULL_H = 50;
  * is wide, so ten of them fit the tray at 26 px and each is counted at 22 px or more both ways.
  */
 export function Loaf({ size = 34 }: { size?: number }) {
-  const dome = 'M1.5 21.5C.5 10 5.5 2.5 12 2.5S23.5 10 22.5 21.5Q22.3 23 20.5 23H3.5Q1.7 23 1.5 21.5Z';
+  const dome =
+    'M1.5 21.5C.5 10 5.5 2.5 12 2.5S23.5 10 22.5 21.5Q22.3 23 20.5 23H3.5Q1.7 23 1.5 21.5Z';
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" data-part="loaf">
       <path d={dome} fill={CRUST.fill} />
-      <path d="M5 12C6 7.5 8.5 5 12 4.6" stroke={CRUST.light} strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      <path
+        d="M5 12C6 7.5 8.5 5 12 4.6"
+        stroke={CRUST.light}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        fill="none"
+      />
       <path
         d="M7.5 15.5l2.5-4.5M11 16.5l2.5-4.5M14.5 15.5l2.5-4.5"
         stroke={CRUST.edge}
@@ -388,7 +389,12 @@ export function Oven({ loaf = false, size = OVEN_BAND }: { loaf?: boolean; size?
           strokeWidth="1.8"
           strokeLinejoin="round"
         />
-        <path d="M14 53V41C14 33 20 28 28 28S42 33 42 41V53" fill="none" stroke={OVEN.edge} strokeWidth="1.6" />
+        <path
+          d="M14 53V41C14 33 20 28 28 28S42 33 42 41V53"
+          fill="none"
+          stroke={OVEN.edge}
+          strokeWidth="1.6"
+        />
         <path d="M1 53H55" stroke={OVEN.edge} strokeWidth="2" strokeLinecap="round" />
       </svg>
       {loaf ? (

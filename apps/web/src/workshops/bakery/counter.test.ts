@@ -41,7 +41,12 @@ const AGAIN = { kind: 'again' as const, say: 'fb.retry' as never };
 describe('the Bakery shows a true line, a true leftover, or the product alone (#30 W7)', () => {
   it('hosts the four formats of FRA and MUL templates', () => {
     const formats = new Set(templates.map((t) => t.format));
-    expect([...formats].sort()).toEqual(['equal-share', 'fraction-cut', 'fraction-line', 'fraction-pick']);
+    expect([...formats].sort()).toEqual([
+      'equal-share',
+      'fraction-cut',
+      'fraction-line',
+      'fraction-pick',
+    ]);
     expect(templates.length).toBeGreaterThan(40);
   });
 
@@ -80,7 +85,11 @@ describe('the Bakery shows a true line, a true leftover, or the product alone (#
           } else {
             expect(w.mode, id).toBe('pick-picture');
             const chosen = w.options?.find((o) => o.id === (response as { id: string }).id);
-            expect(chosen?.stimulus, id).toMatchObject({ kind: 'fraction', equalParts: true, parts: view.parts });
+            expect(chosen?.stimulus, id).toMatchObject({
+              kind: 'fraction',
+              equalParts: true,
+              parts: view.parts,
+            });
             expect(view.mark, id).toBeNull();
           }
         } else {
@@ -129,7 +138,17 @@ describe('the Bakery shows a true line, a true leftover, or the product alone (#
 
   it('draws nothing it cannot draw truly', () => {
     const line = (max: 1 | 2 | 3, denominator: number, a: number, b: number) =>
-      ({ format: 'fraction-line', max, denominator, ticksShown: true, labels: 'ends', mode: 'place', target: { a, b }, skin: 'line', decimalLabels: false }) as WidgetConfig;
+      ({
+        format: 'fraction-line',
+        max,
+        denominator,
+        ticksShown: true,
+        labels: 'ends',
+        mode: 'place',
+        target: { a, b },
+        skin: 'line',
+        decimalLabels: false,
+      }) as WidgetConfig;
     const p = { kind: 'placement', value: 0 } as const;
     // More than eight intervals would crowd the band: the product alone.
     expect(bakeryView({ widget: line(2, 6, 1, 2), response: p }, true)).toEqual({ kind: 'loaf' });
@@ -142,6 +161,8 @@ describe('the Bakery shows a true line, a true leftover, or the product alone (#
       mark: { a: 5, b: 4 },
     });
     const pick = { format: 'fraction-pick', mode: 'name' } as WidgetConfig;
-    expect(bakeryView({ widget: pick, response: { kind: 'numbers', values: [1, 0] } }, true)).toEqual({ kind: 'loaf' });
+    expect(
+      bakeryView({ widget: pick, response: { kind: 'numbers', values: [1, 0] } }, true),
+    ).toEqual({ kind: 'loaf' });
   });
 });

@@ -35,13 +35,19 @@ const whole = (n: number) => Number.isInteger(n) && n > 0;
 
 function line(max: number, parts: number, mark: Fraction | null): BakeryView {
   if (!whole(max) || !whole(parts) || max * parts > LINE_INTERVALS_MAX) return { kind: 'loaf' };
-  if (mark && (!whole(mark.b) || mark.a < 0 || !Number.isInteger(mark.a) || mark.a / mark.b > max)) {
+  if (
+    mark &&
+    (!whole(mark.b) || mark.a < 0 || !Number.isInteger(mark.a) || mark.a / mark.b > max)
+  ) {
     return { kind: 'loaf' };
   }
   return { kind: 'line', max, parts, mark };
 }
 
-function fractionPicked(widget: Extract<WidgetConfig, { format: 'fraction-pick' }>, r: ResponseValue) {
+function fractionPicked(
+  widget: Extract<WidgetConfig, { format: 'fraction-pick' }>,
+  r: ResponseValue,
+) {
   if (widget.mode === 'name' && r.kind === 'numbers' && r.values.length === 2) {
     const [a, b] = r.values as [number, number];
     return whole(b) ? line(Math.max(1, Math.ceil(a / b)), b, { a, b }) : { kind: 'loaf' as const };

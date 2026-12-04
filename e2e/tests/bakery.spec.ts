@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { enterNumber, lastAttempt } from '../fixtures/dockPlay';
 import {
   type LocalEvent,
@@ -6,7 +6,7 @@ import {
   seedLocalChild,
   seedLocalEvents,
 } from '../fixtures/localChild';
-import { attemptItem, skillIds } from '../fixtures/placementMirror';
+import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { waiting } from '../fixtures/workshopPlay';
 
 // #30, the Bakery (W7): a first-grader whose family has built the Bakery (its rule is FRA.01 or
@@ -24,34 +24,120 @@ import { waiting } from '../fixtures/workshopPlay';
 
 const CHILD = { id: '019c0000-0000-7000-8000-00000000e307', name: 'Tam', grade: '1' as const };
 const SKILL = 'MUL.12';
+/** The session of the attempt seeded before the request (`pastAttempt`). */
+const SEEDED_SESSION = '019c0000-5e55-7000-8000-0000000a77e1';
 
 const of = (events: LocalEvent[], type: string) => events.filter((e) => e.type === type);
 
 type Share = { items: number; recipients: number; ask: string };
 
-/** Deals the item fairly (round by round, the rest to the seagull), then types the share. */
-async function shareRight(stage: Locator, w: Share) {
-  const each = Math.floor(w.items / w.recipients);
-  const deal = stage.getByRole('button', { name: 'Give one to each', exact: true });
-  for (let i = 0; i < each; i += 1) await deal.click();
-  if (w.items % w.recipients > 0) {
-    await stage.getByRole('button', { name: 'Give the seagull what is left', exact: true }).click();
+/** A number on the share's number step: its stepper (read its value, step to `v`), else its pad or tiles. */
+async function entry(stage: Locator, v: number) {
+  const more = stage.getByRole('button', { name: 'One more', exact: true });
+  if ((await more.count()) === 0) {
+    await enterNumber(stage, v);
+    return;
   }
-  await stage.getByRole('button', { name: 'Next', exact: true }).click();
-  await enterNumber(stage, w.ask === 'leftover' ? w.items % w.recipients : each);
+  const less = stage.getByRole('button', { name: 'One less', exact: true });
+  const shown = stage.locator('[aria-label^="Your answer:"]');
+  for (let i = 0; i < 40; i += 1) {
+    const m = /:\s*(\d+)$/.exec((await shown.first().getAttribute('aria-label')) ?? '');
+    const now = m ? Number(m[1]) : null;
+    if (now === v) return;
+    await (now === null || now < v ? more : less).click();
+  }
+  throw new Error(`the stepper did not reach ${v}`);
 }
 
-/** A blind try that is wrong: nothing dealt, 0 typed (every shipped share gives each at least 1). */
-async function shareWrong(stage: Locator) {
-  const next = stage.getByRole('button', { name: 'Next', exact: true });
-  if ((await next.count()) > 0) await next.click();
-  await enterNumber(stage, 0);
+/** Waits (on Playwright's clock) until the share takes the child's taps: a hint's or a lesson's demo may still be playing. */
+async function sharing(page: Page, stage: Locator) {
+  const back = stage.getByRole('button', { name: 'Go back', exact: true });
+  const deal = stage.getByRole('button', { name: 'Give one to each', exact: true });
+  const gull = stage.getByRole('button', { name: 'Give the seagull what is left', exact: true });
+  for (let i = 0; i < 60; i += 1) {
+    if ((await back.count()) > 0 && (await back.isEnabled())) await back.click();
+    // Taking taps: a round can be dealt, or (all dealt) the seagull can be given the rest.
+    if ((await deal.count()) > 0 && (await deal.isEnabled())) return;
+    if ((await gull.count()) > 0 && (await gull.isEnabled())) return;
+    await page.clock.runFor(500);
+  }
+  throw new Error('the share never took a tap');
+}
+
+/** Deals the item fairly (round by round, the rest to the seagull), then types the share. */
+async function shareRight(page: Page, stage: Locator, w: Share) {
+  const each = Math.floor(w.items / w.recipients);
+  await sharing(page, stage);
+  const deal = stage.getByRole('button', { name: 'Give one to each', exact: true });
+  const first = stage.getByRole('button', { name: /^Pebbling 1 has \d+$/ });
+  // Round by round until each has its share (a hint's demo may have dealt some already).
+  for (let i = 0; i < 40; i += 1) {
+    const has = Number(/(\d+)$/.exec((await first.getAttribute('aria-label')) ?? '')?.[1] ?? 0);
+    if (has >= each) break;
+    if (await deal.isEnabled()) await deal.click();
+    await page.clock.runFor(800);
+  }
+  await expect(first).toHaveAccessibleName(`Pebbling 1 has ${each}`);
+  if (w.items % w.recipients > 0) {
+    await stage.getByRole('button', { name: 'Give the seagull what is left', exact: true }).click();
+    await page.clock.runFor(1500);
+  }
+  // Next pulses (the invite ring): never stable, so it is clicked without waiting for that.
+  await stage.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
+  await entry(stage, w.ask === 'leftover' ? w.items % w.recipients : each);
+}
+
+/**
+ * A blind try that is wrong: the share dealt out round by round until no round fits (the widget
+ * says so), the rest to the seagull, and 0 typed (every shipped share gives each at least 1).
+ */
+async function shareWrong(page: Page, stage: Locator) {
+  await sharing(page, stage);
+  const deal = stage.getByRole('button', { name: 'Give one to each', exact: true });
+  const first = stage.getByRole('button', { name: /^Pebbling 1 has \d+$/ });
+  const has = async () =>
+    Number(/(\d+)$/.exec((await first.getAttribute('aria-label')) ?? '')?.[1] ?? 0);
+  // Deal round by round until a round no longer fits (a round then changes nothing).
+  for (let i = 0; i < 20 && (await deal.count()) > 0 && (await deal.isEnabled()); i += 1) {
+    const before = await has();
+    await deal.click();
+    await page.clock.runFor(800);
+    if ((await has()) === before) break;
+  }
+  // A last round that did not go all the way round leaves the first ones one more: put those back.
+  const group = stage.getByRole('group', { name: 'Pebblings' });
+  const basket = stage.getByRole('button', { name: 'Put it back in the basket', exact: true });
+  for (let k = 0; k < 4; k += 1) {
+    const names = await group
+      .getByRole('button', { name: /^Pebbling \d+ has \d+$/ })
+      .evaluateAll((els) =>
+        els.map((e) => Number(/(\d+)$/.exec(e.getAttribute('aria-label') ?? '')?.[1] ?? 0)),
+      );
+    const least = Math.min(...names);
+    const i = names.findIndex((n) => n > least);
+    if (i < 0) break;
+    // Recipient i's last item follows its own button in the group.
+    await group
+      .getByRole('button')
+      .nth(2 * i + 1)
+      .click();
+    await basket.click();
+    await page.clock.runFor(800);
+  }
+  const gull = stage.getByRole('button', { name: 'Give the seagull what is left', exact: true });
+  if ((await gull.count()) > 0 && (await gull.isEnabled())) {
+    await gull.click();
+    await page.clock.runFor(1500);
+  }
+  // Next pulses (the invite ring): never stable, so it is clicked without waiting for that.
+  await stage.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
+  await entry(stage, 0);
 }
 
 test('a child plays a Bakery request with wrong and right answers: flat bread, the seagull with the leftovers, bread, the parade', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/audio/manifest.json', (route) => route.abort());
@@ -65,6 +151,9 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
         childId: CHILD.id,
         payload: { skillId, to: 'mastered' },
       })),
+    // MUL.12's lesson was met before (one practice try, wrong): it plays at the Bakery in the
+    // evidence; here the request is practice, so its real-time worked example does not run.
+    pastAttempt(CHILD.id, 'MUL.12.t1', 0),
     // After the overrides: the Bakery's rule (FRA.01 ready) holds when it is placed.
     {
       type: 'building.placed',
@@ -103,6 +192,7 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
       await page.clock.runFor(500);
     }
   };
+  const attemptCount = async () => of(await localEvents(page), 'attempt').length;
   const ovenX = async () => Math.round((await oven.boundingBox())?.x ?? -1);
   /** The Bakery's seagull after a right share: exactly what the item's own numbers leave over. */
   const gullHolds = async (w: Share) => {
@@ -111,14 +201,15 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
     await expect(page.getByTestId('bakery-leftovers')).toHaveAttribute('data-n', String(left));
     await expect(counter.locator('[data-leftover]')).toHaveCount(left);
     await expect(said).toHaveText(
-      left > 0 ? 'The seagull gets the ones left over.' : 'None left over. The seagull just watches.',
+      left > 0
+        ? 'The seagull gets the ones left over.'
+        : 'None left over. The seagull just watches.',
     );
     return left;
   };
 
   let loaves = 0;
   let wrongs = 0;
-  let turnMisses = 0;
   let retryTurn = false;
   let ovenAt: number | null = null;
   const leftovers: number[] = [];
@@ -151,8 +242,13 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
     }
     const format = (await stage.locator('.ni-widget').getAttribute('data-format')) ?? '';
     await page.clock.fastForward(3000);
-    // Before an answer: the plain counter, nothing about the item.
-    if (!retryTurn) {
+    if (screen === 'turn' && !retryTurn && (await counter.getAttribute('data-view')) === 'flat') {
+      // A lesson turn answered wrong is offered again, with no cue: the Bakery shows flat bread.
+      retryTurn = true;
+    }
+    // Before an answer: the plain counter, nothing about the item. (A warm-up's untouched Check is
+    // a wrong try: its flat bread stays, with its cue, until the child touches the widget again.)
+    if (!retryTurn && (await cue.getAttribute('data-cue')) === 'none') {
       await expect(counter).toHaveAttribute('data-view', 'idle');
       await expect(counter.locator('[data-tick], [data-leftover]')).toHaveCount(0);
     }
@@ -166,34 +262,25 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
       continue;
     }
     if (screen === 'turn') {
-      // A lesson's turn: a blind wrong try; offered again, the right answer (known from the logged
-      // try), so the lesson's own steps (on real time) are not needed.
+      // A lesson's turn: a blind wrong try. A turn's try is not an attempt event, so the spec cannot
+      // learn its numbers; the lesson shows its own solution after the missed turns and goes on.
+      await shareWrong(page, stage);
       if (again) {
-        const tried = await lastAttempt(page);
-        const w = attemptItem(tried.templateId, tried.seed, tried.params).widget as unknown as Share;
-        await shareRight(stage, w);
         // The child is at work on the turn again: the try before is gone from the Bakery.
         await expect(counter).toHaveAttribute('data-view', 'idle');
         await expect(said).toBeEmpty();
-      } else {
-        await shareWrong(stage);
       }
       await check();
-      if (again) continue;
-      const after = await next();
-      if (after === 'turn' && (await cue.getAttribute('data-cue')) !== 'right') {
-        // The turn is offered again, with no cue: the Bakery shows the flat bread all the same.
-        await expect(counter).toHaveAttribute('data-view', 'flat');
-        turnMisses += 1;
-        retryTurn = true;
-      }
       continue;
     }
     await expect(tray).toHaveAttribute('data-made', String(loaves));
-    await shareWrong(stage);
+    const tried = await attemptCount();
+    await shareWrong(page, stage);
     await check();
     await expect(cue).not.toHaveAttribute('data-cue', 'none');
     const first = await cue.getAttribute('data-cue');
+    // The try just made, once it is logged (the cue can show before the event is written).
+    await expect.poll(attemptCount).toBeGreaterThan(tried);
     const attempt = await lastAttempt(page);
     const item = attemptItem(attempt.templateId, attempt.seed, attempt.params);
     const w = item.widget as unknown as Share;
@@ -208,9 +295,7 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
     expect(Number(await tray.getAttribute('data-made'))).toBe(loaves);
     expect(await next()).toBe('answer');
     await readyToAnswer();
-    const back = stage.getByRole('button', { name: 'Go back', exact: true });
-    if ((await back.count()) > 0 && (await back.isEnabled())) await back.click();
-    await shareRight(stage, w);
+    await shareRight(page, stage, w);
     // The child is at work again: the flat bread is gone.
     await expect(counter).toHaveAttribute('data-view', 'idle');
     await check();
@@ -219,12 +304,18 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
     leftovers.push(await gullHolds(w));
     expect(await ovenX()).toBe(ovenAt);
     const made = Number(await tray.getAttribute('data-made'));
-    expect(made === loaves + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(true);
+    expect(made === loaves + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(
+      true,
+    );
     loaves = made;
     await expect(tray).toHaveAccessibleName(`Your bread: ${loaves}`);
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(leftovers.length, 'a right share showed the seagull').toBeGreaterThan(0);
+  expect(
+    leftovers.some((n) => n > 0),
+    'a share left some for the seagull',
+  ).toBe(true);
   expect(loaves).toBeGreaterThan(0);
 
   // The parade: the oven with its loaf, the bread along the floor to the Storehouse.
@@ -239,11 +330,15 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
   await expect(page.getByTestId('child-home')).toBeVisible();
   const events = await localEvents(page);
   expect(of(events, 'material.produced').map((e) => e.payload)).toEqual([
-    expect.objectContaining({ requestId: picked, workshopId: 'bakery', materials: { bread: loaves } }),
+    expect.objectContaining({
+      requestId: picked,
+      workshopId: 'bakery',
+      materials: { bread: loaves },
+    }),
   ]);
-  const attempts = of(events, 'attempt');
+  // The request's own tries (the one seeded before it is not).
+  const attempts = of(events, 'attempt').filter((a) => a.payload.sessionId !== SEEDED_SESSION);
   expect(attempts.filter((a) => a.payload.correct === false).length).toBeGreaterThanOrEqual(wrongs);
   for (const a of attempts) expect(a.payload.workshopId).toBe('bakery');
-  console.log(`bakery e2e: leftovers ${JSON.stringify(leftovers)}, turn misses ${turnMisses}`);
   expect(errors).toEqual([]);
 });
