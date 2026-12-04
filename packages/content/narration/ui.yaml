@@ -1125,6 +1125,8 @@ ui.nlp.line:
   level: K
 ui.nlp.marker:
   text: "Flag {n}"
+ui.nlp.marker-blank:
+  text: "Flag"
   level: K
 ui.nlj.path:
   text: "Number path"

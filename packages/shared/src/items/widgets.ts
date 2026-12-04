@@ -330,6 +330,12 @@ export interface NumberLinePlaceConfig extends WidgetBase {
   benchmarks?: [number, number];
   vertical: boolean;
   valueScale: 1 | 100;
+  /**
+   * `place` only: the flag shows no number, and neither its name nor its spoken word gives the
+   * target (pv.round: the target is the rounded number the child must find, #28). Absent: the flag
+   * carries the target.
+   */
+  hideTarget?: true;
 }
 export const numberLinePlaceConfigSchema = z.object({
   format: z.literal('number-line-place'),
@@ -344,6 +350,7 @@ export const numberLinePlaceConfigSchema = z.object({
   benchmarks: pair.optional(),
   vertical: z.boolean(),
   valueScale: z.literal([1, 100]),
+  hideTarget: z.literal(true).optional(),
 });
 assertType<Equals<z.infer<typeof numberLinePlaceConfigSchema>, NumberLinePlaceConfig>>(true);
 

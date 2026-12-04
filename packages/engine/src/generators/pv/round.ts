@@ -156,6 +156,8 @@ export const pvRound: GeneratorDef = {
           snap: 'tick' as const,
           vertical: false,
           valueScale: 1 as const,
+          // The target is the answer: the flag must not carry it (#28 R1).
+          hideTarget: true as const,
         };
         p = { params, vars, math, widget, answer: numberLineAnswer(widget) };
         break;

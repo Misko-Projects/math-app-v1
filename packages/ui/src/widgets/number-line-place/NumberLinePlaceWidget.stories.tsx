@@ -300,6 +300,50 @@ export const PlaceTapToPlace: Story = {
   },
 };
 
+/** PV.08.t5 (#28), round 47 to the nearest ten: 35–55, a tick every 1, labels every 5. */
+const rounding: Config = {
+  ...place,
+  min: 35,
+  max: 55,
+  labelsEvery: 5,
+  target: 50,
+  hideTarget: true,
+};
+
+/**
+ * hideTarget (#28 R1): the flag is a plain felt sign of the usual size. Its name is "Flag", and
+ * picking it up says no number, so nothing gives the target before the answer. The child's own
+ * placement is answered as usual.
+ */
+export const PlaceHiddenTarget: Story = {
+  args: { config: rounding },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, args, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    const flag = marker(root);
+    await expect(flag.querySelector('.ni-nlp__numeral')).toBeNull();
+    await expect(flag.querySelector('.ni-nlp__sign')).not.toBeNull();
+    await expect(flag).toHaveAccessibleName('Flag');
+    await expect(flag.textContent ?? '').not.toMatch(/\d/);
+    await expectTargetSize(flag, 'g1-up');
+    // Picked up: no number is said; the flag stays nameless.
+    await userEvent.click(flag);
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    await expect(marker(root)).toHaveAccessibleName('Flag');
+    // Planted on the child's own choice (the number itself), then answered as placed.
+    tapAt(strip(root), linePoint(root, rounding, 47.2));
+    await waitFor(() => expect(placedValue(root)).toBe(47));
+    await expect(marker(root)).toHaveAccessibleName('Flag');
+    await expect(marker(root).textContent ?? '').not.toMatch(/\d/);
+    await userEvent.click(checkBtn(root));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'placement', value: 47 });
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    await expectTruthfulLine(root, rounding);
+  },
+};
+
 /** Keyboard: Enter on the flag moves focus to the line; arrows move a ghost pin; Enter plants. */
 export const PlaceKeyboard: Story = {
   play: async ({ canvasElement, args }) => {

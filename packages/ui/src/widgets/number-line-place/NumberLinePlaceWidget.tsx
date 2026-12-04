@@ -335,12 +335,13 @@ function verticalLabels(c: Config, geo: LineGeo): number[] {
 
 // ---------- the flag marker (original art: a sunshine sign on a driftwood post) ----------
 
-function FlagSign({ text, vertical }: { text: string; vertical: boolean }) {
+/** The flag; with no text (hideTarget) a plain felt sign of the same size. */
+function FlagSign({ text, vertical }: { text: string | null; vertical: boolean }) {
   return (
     <span className="ni-nlp__flag" data-orient={vertical ? 'v' : 'h'} aria-hidden="true">
       <span className="ni-nlp__sign">
         <span className="ni-nlp__shell" />
-        <span className="ni-nlp__numeral">{text}</span>
+        {text !== null && <span className="ni-nlp__numeral">{text}</span>}
       </span>
       <span className="ni-nlp__post">
         <span className="ni-nlp__pin" />
@@ -553,7 +554,7 @@ export function NumberLinePlaceWidget({
     disabled: !interactive || mode !== 'place',
     trace,
     onSelect: (item) => {
-      if (item && speakOnTap) sayNumber(showValue(c.target));
+      if (item && speakOnTap && !c.hideTarget) sayNumber(showValue(c.target));
     },
     onPlace: ({ via }) => {
       const raw =
@@ -565,7 +566,7 @@ export function NumberLinePlaceWidget({
   });
 
   const markerProps = dnd.itemProps('marker', {
-    label: t('ui.nlp.marker', { n: fmt(c.target) }),
+    label: c.hideTarget ? t('ui.nlp.marker-blank') : t('ui.nlp.marker', { n: fmt(c.target) }),
   });
   const onMarkerPointerDown = (e: ReactPointerEvent) => {
     markerProps.onPointerDown(e);
@@ -1139,7 +1140,7 @@ export function NumberLinePlaceWidget({
       data-orient={vertical ? 'v' : 'h'}
       onPointerDown={onMarkerPointerDown}
     >
-      <FlagSign text={fmt(c.target)} vertical={vertical} />
+      <FlagSign text={c.hideTarget ? null : fmt(c.target)} vertical={vertical} />
     </div>
   );
 

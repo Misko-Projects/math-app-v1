@@ -13,6 +13,8 @@ import { GenerationError } from '../types';
 import { pvRound, roundOptions } from './round';
 import { roundTo } from './round-model';
 
+const accepts = pvRound.accepts as NonNullable<typeof pvRound.accepts>;
+
 function tpl(format: ItemFormat, representation: Representation = 'symbols'): ItemTemplate {
   return {
     id: `T.round.${format}.${representation}`,
@@ -132,6 +134,7 @@ describe('pv.round', () => {
         labelsEvery,
         target: v,
         mode: 'place',
+        hideTarget: true,
         snap: 'tick',
       });
       expect(item.answer).toEqual({ kind: 'placement', value: v, min, max, tolerance: place / 20 });
@@ -147,18 +150,16 @@ describe('pv.round', () => {
   it('the placement never draws n within half a tick of the answer, where n itself would snap onto it (#28 R1)', () => {
     const t = tpl('number-line-place', 'number-line');
     for (const n of [301, 304, 305, 396, 399]) {
-      expect(pvRound.accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(false);
+      expect(accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(false);
     }
     for (const n of [306, 394, 347]) {
-      expect(pvRound.accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(true);
+      expect(accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(true);
     }
     // The pad and the pick still draw them: only a placement snaps.
-    expect(pvRound.accepts({ n: 301, place: 100, allowHalfway: true }, tpl('number-pad'))).toBe(
-      true,
-    );
+    expect(accepts({ n: 301, place: 100, allowHalfway: true }, tpl('number-pad'))).toBe(true);
     // Every ten is a whole tick or more from n.
     for (let n = 11; n < 100; n += 1) {
-      if (n % 10 !== 0) expect(pvRound.accepts({ n, place: 10, allowHalfway: true }, t)).toBe(true);
+      if (n % 10 !== 0) expect(accepts({ n, place: 10, allowHalfway: true }, t)).toBe(true);
     }
   });
 
