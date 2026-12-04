@@ -6,11 +6,18 @@
 // the ground under it. On the meadow, left to right: the request's progress beads (small), the
 // bed's place, the potting shed (always at one place), and one place per unit of the request's
 // reward: empty, a carrot goes here. Each rise of the runner's `materialEarned` puts the next
-// carrot in place at once (`../play/tray`).
+// carrot in place at once (`../play/tray`); a right answer once every carrot is in place makes the
+// row hop; a wrong first try makes the next place wobble.
 //
-// The bed's place shows only what the item and the accepted answer say (`./bed`): the bed (its
-// front row of plants, its rows, and a fence where the item or the child split it), or the
-// baskets, or nothing (the carrot grows at the shed). A wrong answer shows the empty dug bed.
+// The bed's place shows only what the item and the accepted answer say (`./bed`). An array or a
+// rectangle: the bed on its soil, a gardener's row marker for each of its rows at its left end (in
+// fives) and its front row of plants (in fives); where the item's sentence or the child's own line
+// splits it, a picket fence stands in the gap, among the markers for a split of rows, in the front
+// row for a split of columns. Equal groups: crates of plants, the same in each. Anything else: the
+// carrot at the shed only. A wrong answer, or a lesson turn answered wrong: the empty dug bed, the
+// same whatever the answer was. With motion, the front row is planted, then the markers go in,
+// then the fence drops into its gap (under a second in all); the motion ends on the still picture,
+// which is what reduced motion shows. It all belongs to the task that was answered and to its cue.
 
 import { materialArtFor, useNarrationText } from '@number-island/ui';
 import type { CSSProperties, ReactNode } from 'react';
@@ -24,21 +31,37 @@ import './garden.css';
 
 /** Felt colours, literal (the screen is not in a felt scene root). */
 export const LEAF = { fill: '#79a65f', light: '#a9c98a', edge: '#354d35' };
-export const SOIL = { fill: '#c9a27a', furrow: '#a8805a', edge: '#6b4a2b' };
+export const SOIL = { fill: '#c9a27a', furrow: '#a8805a', edge: '#6b4a2b', stitch: '#f3e2c8' };
 export const WOOD = { fill: '#c08f5c', light: '#d9ad7c', edge: '#6b4a2b' };
+const LABEL = '#fbf3dc';
 
-/** A plant's drawn size (a counted thing is 22 px or more) and the room between two. */
-export const PLANT = 22;
+/** A plant's drawn size in a bed (a counted thing is 22 px or more) and its pitch. */
+export const PLANT = 24;
 const PITCH = PLANT + 2;
+/** A plant in a crate: 22 px drawn, so three crates of nine keep to the band. */
+export const SMALL = 22;
+const SMALL_PITCH = SMALL + 1;
+/** The front row of a crate sits this far below the back row: each back plant shows 2/3 of itself. */
+export const CRATE_DROP = Math.ceil((SMALL * 2) / 3);
 const FIVE_GAP = 6;
 /** The room a fence takes between the two parts of a bed. */
 const FENCE_GAP = 20;
 /** The fence's height: taller than the plants, so it reads as a fence, never as a sign. */
 const FENCE_H = 36;
-/** A row stake: one per row of the bed. */
-const STAKE_W = 7;
-const STAKE_H = 24;
-const STAKE_PITCH = 11;
+/** A row marker: a wooden stake with a cream label, one per row of the bed. */
+export const MARKER_W = 8;
+const MARKER_H = 26;
+const MARKER_PITCH = 11;
+/** The bed's soil strip, under the markers and the plants. */
+const SOIL_H = 12;
+/** The bed's picture height: the fence stands above the plants. */
+const BED_H = FENCE_H + 2;
+
+/** The motion (ms): the row is planted, then the markers go in, then the fence drops. */
+const PLANT_STEP = 35;
+const MARKERS_AT = 480;
+const MARKER_STEP = 25;
+const FENCE_AT = 840;
 
 /** Positions of `n` things at `pitch`, in fives, with a fence gap after `split` of them. */
 function places(n: number, pitch: number, split: number | null, five = FIVE_GAP): number[] {
@@ -56,225 +79,342 @@ function places(n: number, pitch: number, split: number | null, five = FIVE_GAP)
   return xs;
 }
 
+/** Where the fence stands between thing `at - 1` (`size` wide) and thing `at`. */
+const fenceX = (xs: number[], at: number, size: number) => {
+  const left = (xs[at - 1] ?? 0) + size;
+  return left + ((xs[at] ?? left) - left - FENCE_GAP) / 2;
+};
+
+const delay = (ms: number) => ({ '--d': `${Math.round(ms)}ms` }) as CSSProperties;
+
 // ---------------------------------------------------------------- the pieces
 
-/** A felt lettuce: a round head of leaves with a lighter heart. `PLANT` square. */
-function Plant({ x, y, i = 0 }: { x: number; y: number; i?: number }) {
+/** A felt cabbage: a round head of leaves with a lighter heart, `size` px drawn. */
+function Plant({ x, y, size = PLANT, d = 0 }: { x: number; y: number; size?: number; d?: number }) {
+  const head =
+    'M11 21C4.5 21 1 17 1 12.5C1 8 3.5 5.5 6 5C6.5 2.5 8.8 1 11 1S15.5 2.5 16 5C18.5 5.5 21 8 21 12.5C21 17 17.5 21 11 21Z';
   return (
-    <g
-      transform={`translate(${x} ${y})`}
-      className="ni-garden-grow"
-      style={{ '--i': i } as CSSProperties}
-      data-plant=""
-    >
-      <path
-        d="M11 21C4.5 21 1 17 1 12.5C1 8 3.5 5.5 6 5C6.5 2.5 8.8 1 11 1S15.5 2.5 16 5C18.5 5.5 21 8 21 12.5C21 17 17.5 21 11 21Z"
-        fill={LEAF.fill}
-      />
-      <path d="M11 18C7.5 18 6 15.5 6 13C6 10 8.3 8 11 8S16 10 16 13C16 15.5 14.5 18 11 18Z" fill={LEAF.light} />
-      <path d="M11 8.5V17" stroke={LEAF.edge} strokeWidth="1.1" opacity="0.7" />
-      <path
-        d="M11 21C4.5 21 1 17 1 12.5C1 8 3.5 5.5 6 5C6.5 2.5 8.8 1 11 1S15.5 2.5 16 5C18.5 5.5 21 8 21 12.5C21 17 17.5 21 11 21Z"
-        fill="none"
-        stroke={LEAF.edge}
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
+    // The head's art spans 1–21: scaled so its drawn width and height are `size`.
+    <g transform={`translate(${x - size / 20} ${y - size / 20}) scale(${size / 20})`}>
+      <g className="ni-garden-grow" style={delay(d)} data-plant="">
+        <path d={head} fill={LEAF.fill} />
+        <path
+          d="M11 18C7.5 18 6 15.5 6 13C6 10 8.3 8 11 8S16 10 16 13C16 15.5 14.5 18 11 18Z"
+          fill={LEAF.light}
+        />
+        <path d="M11 8.5V17" stroke={LEAF.edge} strokeWidth="1.1" opacity="0.7" />
+        <path d={head} fill="none" stroke={LEAF.edge} strokeWidth="1.8" strokeLinejoin="round" />
+      </g>
     </g>
   );
 }
 
 /**
  * A picket fence seen across a bed: two pointed pickets on a rail, `FENCE_GAP` wide and `h` tall.
- * Pointed tops and an unequal rail keep it from reading as a plus, a minus or an equals sign.
+ * Pointed tops and a rail lower than half keep it from reading as a plus, a minus or an equals sign.
  */
 function Fence({ x, y, h = FENCE_H }: { x: number; y: number; h?: number }) {
-  const picket = (px: number) =>
-    `M${px} ${h}V5L${px + 3} 1L${px + 6} 5V${h}Z`;
+  const picket = (px: number) => `M${px} ${h}V5L${px + 3} 1L${px + 6} 5V${h}Z`;
   return (
-    <g transform={`translate(${x} ${y})`} data-part="fence">
-      <rect x="1" y={h * 0.42} width={FENCE_GAP - 2} height="5" rx="1.5" fill={WOOD.light} stroke={WOOD.edge} strokeWidth="1.4" />
-      {[3, 11].map((px) => (
-        <path key={px} d={picket(px)} fill={WOOD.fill} stroke={WOOD.edge} strokeWidth="1.6" strokeLinejoin="round" />
-      ))}
+    <g transform={`translate(${x} ${y})`}>
+      <g className="ni-garden-fence" style={delay(FENCE_AT)} data-part="fence">
+        <rect
+          x="1"
+          y={h * 0.42}
+          width={FENCE_GAP - 2}
+          height="5"
+          rx="1.5"
+          fill={WOOD.light}
+          stroke={WOOD.edge}
+          strokeWidth="1.4"
+        />
+        {[3, 11].map((px) => (
+          <path
+            key={px}
+            d={picket(px)}
+            fill={WOOD.fill}
+            stroke={WOOD.edge}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+        ))}
+      </g>
     </g>
   );
 }
 
-/** A row stake: a wooden marker with a leaf-green tag, `STAKE_W` × `STAKE_H`. */
-function Stake({ x, y }: { x: number; y: number }) {
+/** A gardener's row marker: a wooden stake pushed into the soil, a small cream label on it. */
+function Marker({ x, y, d }: { x: number; y: number; d: number }) {
   return (
-    <g transform={`translate(${x} ${y})`} data-stake="">
-      <path d={`M1 4L${STAKE_W / 2} 1L${STAKE_W - 1} 4V${STAKE_H - 1}H1Z`} fill={WOOD.fill} stroke={WOOD.edge} strokeWidth="1.4" strokeLinejoin="round" />
-      <rect x="0.7" y="5" width={STAKE_W - 1.4} height="6" rx="1" fill={LEAF.fill} stroke={LEAF.edge} strokeWidth="1.1" />
+    <g transform={`translate(${x} ${y})`}>
+      <g className="ni-garden-marker" style={delay(d)} data-marker="">
+        <path
+          d={`M1 2.5L${MARKER_W / 2} 0.8L${MARKER_W - 1} 2.5V${MARKER_H - 3}L${MARKER_W / 2} ${MARKER_H - 0.8}L1 ${MARKER_H - 3}Z`}
+          fill={WOOD.fill}
+          stroke={WOOD.edge}
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <rect
+          x="1.6"
+          y="4.5"
+          width={MARKER_W - 3.2}
+          height="8"
+          rx="1"
+          fill={LABEL}
+          stroke={WOOD.edge}
+          strokeWidth="0.9"
+        />
+      </g>
     </g>
   );
 }
 
-/** The bed's soil under a row: a felt strip with a furrow stitch. */
-function SoilStrip({ w, y, h = 10 }: { w: number; y: number; h?: number }) {
+/** The bed's soil: a felt strip with a stitch along it. */
+function SoilStrip({ w, y, h = SOIL_H }: { w: number; y: number; h?: number }) {
   return (
     <g data-part="soil">
-      <rect x="0.8" y={y} width={w - 1.6} height={h} rx="4" fill={SOIL.fill} stroke={SOIL.edge} strokeWidth="1.6" />
-      <path d={`M5 ${y + h / 2}H${w - 5}`} stroke="#f3e2c8" strokeWidth="1.1" strokeDasharray="2.4 2" />
+      <rect
+        x="0.8"
+        y={y}
+        width={w - 1.6}
+        height={h}
+        rx="4"
+        fill={SOIL.fill}
+        stroke={SOIL.edge}
+        strokeWidth="1.6"
+      />
+      <path
+        d={`M5 ${y + h / 2}H${w - 5}`}
+        stroke={SOIL.stitch}
+        strokeWidth="1.1"
+        strokeDasharray="2.4 2"
+      />
     </g>
   );
 }
 
-/** Version "row": the row stakes (one per row, a fence among them for a split of rows), then the front row of plants (a fence in it for a split of columns), on its soil. */
-function BedRow({ rows, cols, split }: { rows: number; cols: number; split: BedSplit | null }) {
-  const sx = places(rows, STAKE_PITCH, split?.along === 'rows' ? split.at : null, 5);
-  const stakesW = (sx.at(-1) ?? 0) + STAKE_W;
-  const px = places(cols, PITCH, split?.along === 'cols' ? split.at : null);
-  const rowW = (px.at(-1) ?? 0) + PLANT + 6;
-  const left = stakesW + 12;
-  const w = left + rowW;
-  const H = FENCE_H + 2;
-  const fenceAt = (xs: number[], at: number, pitch: number, size: number) =>
-    (xs[at - 1] ?? 0) + size + (xs[at]! - (xs[at - 1] ?? 0) - size - FENCE_GAP) / 2 + 0 * pitch;
-  return (
-    <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} aria-hidden="true" data-bed="row" overflow="visible">
-      {sx.map((x, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: stakes have no identity beyond their place
-        <Stake key={i} x={x} y={H - STAKE_H - 1} />
-      ))}
-      {split?.along === 'rows' ? (
-        <Fence x={fenceAt(sx, split.at, STAKE_PITCH, STAKE_W)} y={H - 30 - 1} h={30} />
-      ) : null}
-      <g transform={`translate(${left} 0)`}>
-        <SoilStrip w={rowW} y={H - 12} />
-        {px.map((x, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: plants have no identity beyond their place
-          <Plant key={i} x={x + 3} y={H - 12 - PLANT + 6} i={i} />
-        ))}
-        {split?.along === 'cols' ? (
-          <Fence x={fenceAt(px, split.at, PITCH, PLANT) + 3} y={H - FENCE_H - 1} />
-        ) : null}
-      </g>
-    </svg>
-  );
+/** The geometry of a bed's picture (also measured by the fit check). */
+export function bedLayout(rows: number, cols: number, split: BedSplit | null) {
+  const markers = places(rows, MARKER_PITCH, split?.along === 'rows' ? split.at : null, 5);
+  const plants = places(cols, PITCH, split?.along === 'cols' ? split.at : null);
+  const left = 4;
+  const rowX = left + (markers.at(-1) ?? 0) + MARKER_W + 10;
+  const width = rowX + (plants.at(-1) ?? 0) + PLANT + 4;
+  return { markers, plants, left, rowX, width };
 }
 
-/** Version "scale": the whole bed drawn small and to scale (each row a stripe), the front row of plants in front of it; a fence where it is split. */
-function BedScale({ rows, cols, split }: { rows: number; cols: number; split: BedSplit | null }) {
-  const px = places(cols, PITCH, split?.along === 'cols' ? split.at : null);
-  const rowW = (px.at(-1) ?? 0) + PLANT + 6;
-  const PLOT_H = 24;
-  const rowGap = split?.along === 'rows' ? 7 : 0;
-  const stripe = (PLOT_H - rowGap) / rows;
-  const H = PLOT_H + PLANT + 2;
-  const colSplitX =
-    split?.along === 'cols' ? (px[split.at - 1] ?? 0) + PLANT + 3 + ((px[split.at] ?? 0) - (px[split.at - 1] ?? 0) - PLANT - FENCE_GAP) / 2 : null;
-  const plots: [number, number][] =
-    colSplitX === null ? [[0, rowW]] : [[0, colSplitX], [colSplitX + FENCE_GAP, rowW]];
+/**
+ * The bed: one soil strip; at its left end a marker per row standing in the soil (a fence among
+ * them where the rows are split); then the front row of plants on it (a fence in it where the
+ * columns are split).
+ */
+function Bed({ rows, cols, split }: { rows: number; cols: number; split: BedSplit | null }) {
+  const { markers, plants, left, rowX, width } = bedLayout(rows, cols, split);
+  const soilY = BED_H - SOIL_H - 1;
   return (
-    <svg width={rowW} height={H} viewBox={`0 0 ${rowW} ${H}`} aria-hidden="true" data-bed="scale" overflow="visible">
-      {plots.map(([x1, x2]) => (
-        <g key={x1} data-part="plot">
-          <rect x={x1 + 0.8} y="0.8" width={x2 - x1 - 1.6} height={PLOT_H} rx="3" fill={SOIL.fill} stroke={SOIL.edge} strokeWidth="1.6" />
-          {Array.from({ length: rows }, (_, r) => {
-            const y = 1.5 + r * stripe + (split?.along === 'rows' && r >= split.at ? rowGap : 0);
-            return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity beyond their place
-              <rect key={r} x={x1 + 3} y={y + stripe * 0.18} width={x2 - x1 - 6} height={Math.max(1.6, stripe * 0.64)} rx="1" fill={LEAF.fill} stroke={LEAF.edge} strokeWidth="0.8" data-row-stripe="" />
-            );
-          })}
-        </g>
-      ))}
-      {split?.along === 'rows' ? (
-        <g data-part="fence">
-          <rect x="1" y={1.5 + split.at * stripe + 1} width={rowW - 2} height="3" rx="1" fill={WOOD.light} stroke={WOOD.edge} strokeWidth="1" />
-          {Array.from({ length: Math.floor(rowW / 14) }, (_, k) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: pickets have no identity beyond their place
-            <path key={k} d={`M${6 + k * 14} ${1.5 + split.at * stripe + 7}V${1.5 + split.at * stripe - 2}l2 -2l2 2V${1.5 + split.at * stripe + 7}Z`} fill={WOOD.fill} stroke={WOOD.edge} strokeWidth="1" />
-          ))}
-        </g>
-      ) : null}
-      {px.map((x, i) => (
+    <svg
+      width={width}
+      height={BED_H}
+      viewBox={`0 0 ${width} ${BED_H}`}
+      aria-hidden="true"
+      data-bed={`${rows}x${cols}`}
+      overflow="visible"
+    >
+      <SoilStrip w={width} y={soilY} />
+      {plants.map((x, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: plants have no identity beyond their place
-        <Plant key={i} x={x + 3} y={PLOT_H + 2} i={i} />
+        <Plant key={i} x={rowX + x} y={soilY + 6 - PLANT} d={i * PLANT_STEP} />
       ))}
-      {colSplitX !== null ? <Fence x={colSplitX} y={H - FENCE_H - 4} h={FENCE_H + 4} /> : null}
+      {markers.map((x, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: markers have no identity beyond their place
+        <Marker key={i} x={left + x} y={soilY + 8 - MARKER_H} d={MARKERS_AT + i * MARKER_STEP} />
+      ))}
+      {split?.along === 'rows' ? (
+        <Fence x={left + fenceX(markers, split.at, MARKER_W)} y={soilY + 8 - 30} h={30} />
+      ) : null}
+      {split?.along === 'cols' ? (
+        <Fence x={rowX + fenceX(plants, split.at, PLANT)} y={soilY + 8 - FENCE_H} />
+      ) : null}
     </svg>
   );
 }
 
-/** `groups` crates of `per` plants, each crate two staggered rows (a lone row up to five). */
-function Baskets({ groups, per }: { groups: number; per: number }) {
-  const two = per > 5;
-  const back = two ? Math.ceil(per / 2) : per;
+/** The crates' layout: two staggered rows of plants (a lone row up to five). */
+function crate(per: number) {
+  const back = per > 5 ? Math.ceil(per / 2) : per;
   const front = per - back;
-  const crateW = back * PITCH + (two ? PITCH / 2 : 0) + 6;
-  const H = two ? 50 : 36;
-  const total = groups * crateW + (groups - 1) * 10;
+  const w = back * SMALL_PITCH + (front === back ? SMALL_PITCH / 2 : 0) + 5;
+  return { back, front, w };
+}
+
+/** How wide `groups` crates of `per` are drawn (px). */
+export function basketsWidth(groups: number, per: number): number {
+  return groups * crate(per).w + (groups - 1) * 10;
+}
+
+/** `groups` crates of `per` plants, each back plant showing at least two thirds of itself. */
+function Baskets({ groups, per }: { groups: number; per: number }) {
+  const { back, front, w: crateW } = crate(per);
+  const H = front > 0 ? CRATE_DROP + SMALL + 14 : SMALL + 14;
+  const total = basketsWidth(groups, per);
+  const step = Math.min(PLANT_STEP, 700 / (groups * per));
   return (
-    <svg width={total} height={H} viewBox={`0 0 ${total} ${H}`} aria-hidden="true" data-baskets={`${groups}x${per}`} overflow="visible">
-      {Array.from({ length: groups }, (_, g) => {
-        const x0 = g * (crateW + 10);
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: crates have no identity beyond their place
-          <g key={g} transform={`translate(${x0} 0)`} data-basket="">
-            {Array.from({ length: back }, (_, i) => (
+    <svg
+      width={total}
+      height={H}
+      viewBox={`0 0 ${total} ${H}`}
+      aria-hidden="true"
+      data-baskets={`${groups}x${per}`}
+      overflow="visible"
+    >
+      {Array.from({ length: groups }, (_, g) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: crates have no identity beyond their place
+        <g key={g} transform={`translate(${g * (crateW + 10)} 0)`} data-basket="">
+          {Array.from({ length: back }, (_, i) => (
+            <Plant
               // biome-ignore lint/suspicious/noArrayIndexKey: plants have no identity beyond their place
-              <Plant key={`b${i}`} x={3 + i * PITCH} y={0} i={g * per + i} />
-            ))}
-            {Array.from({ length: front }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: plants have no identity beyond their place
-              <Plant key={`f${i}`} x={3 + PITCH / 2 + i * PITCH} y={14} i={g * per + back + i} />
-            ))}
-            <path
-              d={`M1 ${H - 14}H${crateW - 1}L${crateW - 4} ${H - 1}H4Z`}
-              fill={WOOD.fill}
-              stroke={WOOD.edge}
-              strokeWidth="1.6"
-              strokeLinejoin="round"
+              key={`b${i}`}
+              x={2.5 + i * SMALL_PITCH}
+              y={0}
+              size={SMALL}
+              d={(g * per + i) * step}
             />
-            <path d={`M5 ${H - 8}H${crateW - 5}`} stroke={WOOD.light} strokeWidth="1.2" strokeDasharray="2.4 2" />
-          </g>
+          ))}
+          {Array.from({ length: front }, (_, i) => (
+            <Plant
+              // biome-ignore lint/suspicious/noArrayIndexKey: plants have no identity beyond their place
+              key={`f${i}`}
+              x={2.5 + SMALL_PITCH / 2 + i * SMALL_PITCH}
+              y={CRATE_DROP}
+              size={SMALL}
+              d={(g * per + back + i) * step}
+            />
+          ))}
+          <path
+            d={`M1 ${H - 14}H${crateW - 1}L${crateW - 4} ${H - 1}H4Z`}
+            fill={WOOD.fill}
+            stroke={WOOD.edge}
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          <path
+            d={`M5 ${H - 8}H${crateW - 5}`}
+            stroke={WOOD.light}
+            strokeWidth="1.2"
+            strokeDasharray="2.4 2"
+          />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** The empty dug bed: the same soil strip as a bed of three plants, three planting holes, nothing grown. */
+export const DUG_W = 3 * PITCH + 2 * FIVE_GAP + 8;
+function DugBed() {
+  const H = SOIL_H + 10;
+  return (
+    <svg
+      width={DUG_W}
+      height={H}
+      viewBox={`0 0 ${DUG_W} ${H}`}
+      aria-hidden="true"
+      data-part="dug-bed"
+      overflow="visible"
+    >
+      {[0, 1, 2].map((i) => {
+        const cx = 4 + PITCH / 2 + i * (PITCH + FIVE_GAP);
+        return (
+          <path
+            key={`m${i}`}
+            d={`M${cx - 10} ${H - SOIL_H + 1}Q${cx - 5} ${H - SOIL_H - 8} ${cx} ${H - SOIL_H - 6}Q${cx + 6} ${H - SOIL_H - 8} ${cx + 10} ${H - SOIL_H + 1}Z`}
+            fill={SOIL.fill}
+            stroke={SOIL.edge}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
         );
       })}
-    </svg>
-  );
-}
-
-/** The empty dug bed: turned soil with three empty planting holes. 64 × 24. */
-function DugBed() {
-  return (
-    <svg width="64" height="24" viewBox="0 0 64 24" aria-hidden="true" data-part="dug-bed">
-      <path d="M2 22C3 12 12 7 32 7S61 12 62 22Z" fill={SOIL.fill} stroke={SOIL.edge} strokeWidth="1.8" strokeLinejoin="round" />
-      {[16, 32, 48].map((x) => (
-        <ellipse key={x} cx={x} cy="15" rx="5" ry="2.6" fill={SOIL.furrow} stroke={SOIL.edge} strokeWidth="1.2" strokeDasharray="2 1.6" />
+      <SoilStrip w={DUG_W} y={H - SOIL_H - 1} />
+      {[0, 1, 2].map((i) => (
+        <ellipse
+          key={i}
+          cx={4 + PITCH / 2 + i * (PITCH + FIVE_GAP)}
+          cy={H - SOIL_H / 2 - 1}
+          rx="6"
+          ry="2.8"
+          fill={SOIL.furrow}
+          stroke={SOIL.edge}
+          strokeWidth="1.1"
+        />
       ))}
     </svg>
   );
 }
 
-/** A carrot (the product), the kit's produce at a size where its drawn art is 22 px or more. */
+/** A carrot (the product): the kit's produce, drawn 22 px or more. */
 const ProduceArt = materialArtFor('material/produce');
 export function Carrot({ size = 34 }: { size?: number }) {
   return ProduceArt ? <ProduceArt size={size} /> : null;
 }
 
-/** The potting shed: always at one place in the band; after a right answer a carrot leans at its door. 52 × 50. */
+/** The potting shed: at one place in the band whatever the answer; after a right answer a carrot leans at its door. */
 export const SHED_W = 52;
 const SHED_H = 50;
-export function Shed({ carrot = false }: { carrot?: boolean }) {
+export function Shed({ carrot = false, size = SHED_W }: { carrot?: boolean; size?: number }) {
+  const k = size / SHED_W;
   return (
     <span className="relative inline-block leading-[0]">
-      <svg width={SHED_W} height={SHED_H} viewBox={`0 0 ${SHED_W} ${SHED_H}`} aria-hidden="true" data-part="shed" overflow="visible">
+      <svg
+        width={size}
+        height={SHED_H * k}
+        viewBox={`0 0 ${SHED_W} ${SHED_H}`}
+        aria-hidden="true"
+        data-part="shed"
+        overflow="visible"
+      >
         <path d="M6 49V22H46V49Z" fill="#f4ead6" />
         <path d="M6 30H46M6 38H46" stroke="#d9c7a6" strokeWidth="1.2" />
         <path d="M2 23L26 4L50 23Z" fill="#3e6b36" />
-        <path d="M9 19L26 7L41 18" fill="none" stroke="#a9c98a" strokeWidth="1.1" strokeDasharray="2.4 2" />
+        <path
+          d="M9 19L26 7L41 18"
+          fill="none"
+          stroke="#a9c98a"
+          strokeWidth="1.1"
+          strokeDasharray="2.4 2"
+        />
         <path d="M19 49V32C19 29 21.5 27 26 27S33 29 33 32V49Z" fill={WOOD.fill} />
         <circle cx="30.5" cy="40" r="1.4" fill={WOOD.edge} />
-        <path d="M6 49V22H46V49Z" fill="none" stroke={WOOD.edge} strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M2 23L26 4L50 23Z" fill="none" stroke="#2c4a27" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M19 49V32C19 29 21.5 27 26 27S33 29 33 32V49" fill="none" stroke={WOOD.edge} strokeWidth="1.5" />
+        <path
+          d="M6 49V22H46V49Z"
+          fill="none"
+          stroke={WOOD.edge}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M2 23L26 4L50 23Z"
+          fill="none"
+          stroke="#2c4a27"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M19 49V32C19 29 21.5 27 26 27S33 29 33 32V49"
+          fill="none"
+          stroke={WOOD.edge}
+          strokeWidth="1.5"
+        />
       </svg>
       {carrot ? (
-        <span className="absolute leading-[0]" style={{ left: 30, top: 18 }} data-part="shed-carrot">
-          <Carrot />
+        // The carrot just grown, drawn the size of a carrot in the tray, at the door.
+        <span
+          className="absolute leading-[0]"
+          style={{ left: 30 * k, top: SHED_H * k - 32 }}
+          data-part="shed-carrot"
+        >
+          <Carrot size={TRAY_CARROT} />
         </span>
       ) : null}
     </span>
@@ -283,24 +423,24 @@ export function Shed({ carrot = false }: { carrot?: boolean }) {
 
 // ---------------------------------------------------------------- the bed's place
 
-export type BedLook = 'row' | 'scale';
+/** The widest the crates are drawn (px): the bed's room at 960 × 600 is 407. */
+export const BASKETS_MAX = 400;
 
 /** What the garden shows for the moment on screen. */
 export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): GardenView {
   if (!moment.given) return null;
+  // A lesson turn answered wrong shows the dug bed too, though no cue is on screen.
   if (!moment.cue) return moment.missed ? gardenView(moment.given, false) : null;
-  return gardenView(moment.given, moment.cue.kind === 'right');
+  const view = gardenView(moment.given, moment.cue.kind === 'right');
+  // Crates that would not fit the band at 960 are not squeezed: the carrot grows at the shed only.
+  if (view?.kind === 'baskets' && basketsWidth(view.groups, view.per) > BASKETS_MAX) {
+    return { kind: 'grown' };
+  }
+  return view;
 }
 
-export function BedPlace({
-  view,
-  momentKey,
-  look = 'row',
-}: {
-  view: GardenView;
-  momentKey: string | number;
-  look?: BedLook;
-}) {
+/** The bed's place, beside the shed: the bed, the crates or the dug bed, or nothing. */
+export function BedPlace({ view, momentKey }: { view: GardenView; momentKey: string | number }) {
   const t = useNarrationText();
   const label =
     view === null
@@ -313,17 +453,12 @@ export function BedPlace({
             ? t('ui.garden.baskets')
             : t('ui.garden.carrot');
   let picture: ReactNode = null;
-  if (view?.kind === 'bed') {
-    picture =
-      look === 'row' ? <BedRow rows={view.rows} cols={view.cols} split={view.split} /> : <BedScale rows={view.rows} cols={view.cols} split={view.split} />;
-  } else if (view?.kind === 'baskets') {
-    picture = <Baskets groups={view.groups} per={view.per} />;
-  } else if (view?.kind === 'dug') {
-    picture = <DugBed />;
-  }
+  if (view?.kind === 'bed') picture = <Bed rows={view.rows} cols={view.cols} split={view.split} />;
+  else if (view?.kind === 'baskets') picture = <Baskets groups={view.groups} per={view.per} />;
+  else if (view?.kind === 'dug') picture = <DugBed />;
   return (
     <>
-      {/* Said without moving focus (06): what the picture shows; never a number. */}
+      {/* Said without moving focus (06): what the picture shows; never a number or the room's sprite. */}
       <span className="sr-only" aria-live="polite" data-testid="garden-said">
         {view ? label : ''}
       </span>
@@ -331,13 +466,19 @@ export function BedPlace({
         key={momentKey}
         role="img"
         aria-label={label}
-        className="relative flex flex-none items-end gap-3"
+        className="relative flex flex-none items-end"
         style={{ height: SHED_H }}
         data-testid="garden-bed"
         data-view={view === null ? 'idle' : view.kind}
-        data-split={view?.kind === 'bed' && view.split ? `${view.split.along}-${view.split.at}` : undefined}
+        data-split={
+          view?.kind === 'bed' && view.split ? `${view.split.along}-${view.split.at}` : undefined
+        }
       >
-        {picture ? <span className="flex-none leading-[0]">{picture}</span> : null}
+        {picture ? (
+          <span className="flex-none leading-[0]" data-testid="garden-bed-picture">
+            {picture}
+          </span>
+        ) : null}
       </div>
     </>
   );
@@ -345,15 +486,32 @@ export function BedPlace({
 
 // ---------------------------------------------------------------- the carrots (the tray)
 
+/** A carrot in the tray: the art box (its drawn carrot is about 24 × 28 px). */
+export const TRAY_CARROT = 30;
+
 /** An empty place for a carrot: a dashed planting hole. */
 function CarrotPlace() {
   return (
     <svg width="24" height="30" viewBox="0 0 24 30" aria-hidden="true" data-carrot-piece="empty">
-      <ellipse cx="12" cy="22" rx="10" ry="5" fill="none" stroke={SOIL.edge} strokeWidth="1.7" strokeDasharray="3 2.4" />
+      <ellipse
+        cx="12"
+        cy="22"
+        rx="10"
+        ry="5"
+        fill="none"
+        stroke={SOIL.edge}
+        strokeWidth="1.7"
+        strokeDasharray="3 2.4"
+      />
     </svg>
   );
 }
 
+/**
+ * The request's places for carrots, one per unit of its reward: the set ones are the carrots
+ * grown, in fives. A wrong first try makes the next empty place wobble once; a right answer with
+ * every carrot already in place makes the row hop.
+ */
 export function CarrotTray({
   total,
   made,
@@ -397,7 +555,7 @@ export function CarrotTray({
                 data-newest={i === made - 1 ? 'true' : undefined}
                 data-wobble={wobbles ? 'true' : undefined}
               >
-                {i < made ? <Carrot size={30} /> : <CarrotPlace />}
+                {i < made ? <Carrot size={TRAY_CARROT} /> : <CarrotPlace />}
               </span>
             );
           })}
@@ -409,6 +567,7 @@ export function CarrotTray({
 
 // ---------------------------------------------------------------- the ground and the footer
 
+/** The garden by day: the pier's sky, the meadow from the mat's foot (the bed is in the footer). */
 export const gardenGround: PlayGround = {
   frame: 'ni-garden',
   strip: 'ni-garden__meadow',
@@ -421,18 +580,17 @@ export function GardenBottom({
   reward,
   tally,
   moment,
-  look = 'row',
 }: {
   done: number;
   total: number;
+  /** Places for carrots: the request's reward units. */
   reward: number;
   tally: TrayTally;
   moment: Pick<SceneMoment, 'key' | 'cue' | 'given' | 'missed'>;
-  look?: BedLook;
 }) {
   const { lit, glow } = useTrayTally(tally);
   const view = viewFor(moment);
-  const right = view !== null && view.kind !== 'dug';
+  const grown = view !== null && view.kind !== 'dug';
   return (
     <div className="flex w-full items-center gap-3">
       <div className="ni-garden-beads flex min-w-0 flex-none">
@@ -440,10 +598,10 @@ export function GardenBottom({
       </div>
       {/* The bed's place keeps to the shed's side, so the shed never moves. */}
       <div className="-my-[11px] flex min-w-0 flex-1 justify-end">
-        <BedPlace view={view} momentKey={moment.key} look={look} />
+        <BedPlace view={view} momentKey={moment.key} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="garden-shed">
-        <Shed carrot={right} />
+        <Shed carrot={grown} />
       </div>
       <div className="-my-2.5 flex flex-none items-center">
         <CarrotTray
@@ -458,7 +616,11 @@ export function GardenBottom({
   );
 }
 
-/** A carrot flies into its place from the widget when `materialEarned` rises (reduced motion: it is simply there). */
+/**
+ * Over the workshop area (`../play/tray`): when `materialEarned` rises (a right answer), the next
+ * carrot is in place at once and a carrot flies into it from the middle of the widget (700 ms).
+ * Reduced motion: the carrot is simply there.
+ */
 export function CarrotFlight(props: {
   earned: number;
   reward: number;
@@ -468,7 +630,12 @@ export function CarrotFlight(props: {
   momentKey: string | number;
 }) {
   return (
-    <TrayFlight {...props} target={(i) => `[data-garden-slot="${i}"]`} testId="garden-flight" size={44}>
+    <TrayFlight
+      {...props}
+      target={(i) => `[data-garden-slot="${i}"]`}
+      testId="garden-flight"
+      size={44}
+    >
       <Carrot size={52} />
     </TrayFlight>
   );

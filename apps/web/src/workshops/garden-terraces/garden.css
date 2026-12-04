@@ -76,7 +76,11 @@
   }
 }
 
-/* A right answer: the bed's plants come up from the soil, one after another (the still is the bed). */
+/*
+ * A right answer (GardenScene: under a second in all, ending on the still bed): the front row's
+ * plants come up from the soil one after another, then a marker per row goes in, then the fence
+ * drops into its gap. Each part waits unseen until its turn (`backwards`).
+ */
 @keyframes ni-garden-grow {
   0% {
     transform: scale(0.2);
@@ -87,11 +91,29 @@
     opacity: 1;
   }
 }
+@keyframes ni-garden-drop {
+  0% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
 .ni-garden-grow {
   transform-box: fill-box;
   transform-origin: bottom;
-  animation: ni-garden-grow 320ms ease-out 1 backwards;
-  animation-delay: calc(var(--i, 0) * 40ms);
+  animation: ni-garden-grow 200ms ease-out var(--d, 0ms) 1 backwards;
+}
+.ni-garden-marker {
+  animation: ni-garden-drop 140ms ease-in var(--d, 0ms) 1 backwards;
+}
+.ni-garden-fence {
+  animation: ni-garden-drop 140ms ease-in var(--d, 0ms) 1 backwards;
 }
 /* A carrot is in place: it settles as the flying carrot lands (it is there at once). */
 @keyframes ni-garden-set {
@@ -137,6 +159,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ni-garden-grow,
+  .ni-garden-marker,
+  .ni-garden-fence,
   .ni-garden-slot[data-set="true"][data-newest="true"],
   .ni-garden-slot[data-wobble="true"],
   [data-testid="garden-tray"][data-hop="true"] .ni-garden-slot > svg {
@@ -144,6 +168,8 @@
   }
 }
 [data-reduced-motion="true"] .ni-garden-grow,
+[data-reduced-motion="true"] .ni-garden-marker,
+[data-reduced-motion="true"] .ni-garden-fence,
 [data-reduced-motion="true"] .ni-garden-slot[data-set="true"][data-newest="true"],
 [data-reduced-motion="true"] .ni-garden-slot[data-wobble="true"],
 [data-reduced-motion="true"] [data-testid="garden-tray"][data-hop="true"] .ni-garden-slot > svg {

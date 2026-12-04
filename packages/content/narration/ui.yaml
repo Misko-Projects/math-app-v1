@@ -2285,7 +2285,7 @@ ui.garden.bed.split:
   text: "A fence splits the bed. Two parts make the whole bed."
   level: K
 ui.garden.baskets:
-  text: "Baskets of plants, the same in each."
+  text: "Crates of plants, the same in each."
   level: K
 ui.garden.dug:
   text: "The bed is dug, but nothing grew. Try again!"

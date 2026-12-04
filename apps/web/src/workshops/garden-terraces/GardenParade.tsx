@@ -29,7 +29,7 @@ export function GardenParade({ made }: { made: number }) {
           className={`flex flex-none items-end ${reduced ? '' : 'ni-garden-arrive'}`}
           data-testid="garden-parade-shed"
         >
-          <Shed carrot={made > 0} />
+          <Shed carrot={made > 0} size={72} />
         </div>
         <div className="flex min-w-0 flex-1 items-end justify-between gap-3">
           <div
