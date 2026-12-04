@@ -3,7 +3,12 @@ import { createRng } from '@number-island/engine/shell';
 import type { WidgetAction } from '@number-island/shared';
 import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
-import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
+import {
+  useNarrationText,
+  useReducedMotion,
+  useSpeech,
+  useUiPreferences,
+} from '../../preferences/UiProvider';
 import { ArrowIcon, CheckIcon } from '../../primitives/icons';
 import { NumberDisplay } from '../../primitives/NumberDisplay';
 import { MIN_TARGET_PX, TARGET_GAP_PX, TARGET_PX } from '../../tokens/tokens';
@@ -451,6 +456,145 @@ function flatRing(layout: ObjectLayout, step: number): ObjectLayout | null {
  * The kit's plate geometry otherwise (1.05-cell pitch, 0.35 inset, 0.6 between plates). Null for
  * a set with distractors (they sit in a loose row under the kit's plates).
  */
+/**
+ * Big counts (#36): plates of ten whose objects cannot all be full-size targets in the room (three
+ * or four plates at 960 × 600, and K at every tablet size) keep every plate in view. The plate
+ * being counted (`active`, the first with an object not yet counted) is drawn at full size, two
+ * rows of five, and is the only one whose objects are targets; the others stand small in a column
+ * beside it, in their own order, drawn at `small` of a cell (≥ 22 px, counted things), and
+ * reached by nothing (`drawn`). When the plate is counted the next one grows (one calm
+ * move). The rows of the active plate keep the kit's plate geometry (1.05-cell pitch); its inset
+ * is a little tighter (0.25) so a K plate fits beside the others at 960 × 600.
+ */
+const BIG_PLATE = { pitch: 1.05, inset: 0.25 };
+/** The next plate growing: one calm move, well under 0.6 s. */
+const PLATE_SWAP_MS = 360;
+/** A counted thing is drawn at least this big (06 §4). */
+const MIN_COUNTED_PX = 22;
+/** The small plates' object sizes, in cells, largest first (each kept only where it is ≥ 22 px). */
+const SMALL_PLATE_SCALES = [0.36, 0.32, 0.28, 0.26] as const;
+/** Between the big plate and the column of small ones, and between small plates, in cells. */
+const SMALL_PLATE_GAP = { x: 0.2, y: 0.08 };
+/** A layout with small plates (`activePlateLayout`): placed as drawn, no badge bands, no rewrap. */
+const asDrawn = (layout: ObjectLayout) => layout.objects.some((o) => o.drawn);
+
+/** The first plate with an object not yet counted (the last plate once all are). */
+function activePlateOf(layout: ObjectLayout, counted: ReadonlySet<number>): number {
+  const plates = layout.frames.length;
+  for (let g = 0; g < plates; g++) {
+    if (layout.objects.some((o) => o.kind === 'object' && o.group === g && !counted.has(o.index))) {
+      return g;
+    }
+  }
+  return Math.max(0, plates - 1);
+}
+
+/**
+ * Every plate in view where the plates at full size fit nowhere (#36): the plate being counted at
+ * full size, the others small and drawn only (`drawn`), in their own order, in a column beside it
+ * (`side`) or a row under it (`under`, a portrait room).
+ */
+function activePlateLayout(
+  layout: ObjectLayout,
+  active: number,
+  small: number,
+  place: 'side' | 'under' = 'side',
+): ObjectLayout | null {
+  if (layout.frames.length < 3 || layout.objects.some((o) => o.kind !== 'object')) return null;
+  const membersOf = (g: number) => layout.objects.filter((o) => o.group === g);
+  const big = BIG_PLATE;
+  const bigCols = Math.max(1, Math.ceil(membersOf(active).length / 2));
+  const bigW = (bigCols - 1) * big.pitch + 1 + 2 * big.inset;
+  const bigH = big.pitch + 1 + 2 * big.inset;
+  const pitch = small * 1.1;
+  const inset = Math.max(0.08, small * 0.3);
+  const smallW = 4 * pitch + small + 2 * inset;
+  const smallH = pitch + small + 2 * inset;
+  const others = layout.frames.map((_, g) => g).filter((g) => g !== active);
+  const under = place === 'under';
+  // The small plates' run: a column (side) or a row (under), and where each starts along it.
+  const runLength = under
+    ? others.length * smallW + (others.length - 1) * SMALL_PLATE_GAP.x
+    : others.length * smallH + (others.length - 1) * SMALL_PLATE_GAP.y;
+  const width = under ? Math.max(bigW, runLength) : bigW + SMALL_PLATE_GAP.x + smallW;
+  const height = under ? bigH + SMALL_PLATE_GAP.x + smallH : Math.max(bigH, runLength);
+  const moved = new Map<PlacedObject, PlacedObject>();
+  const frames: ObjectLayout['frames'] = [];
+  const bigLeft = under ? (width - bigW) / 2 : 0;
+  const bigTop = under ? 0 : (height - bigH) / 2;
+  frames[active] = { x: bigLeft, y: bigTop, cols: bigW, rows: bigH, kind: 'plate' };
+  membersOf(active).forEach((o, i) => {
+    moved.set(o, {
+      ...o,
+      scale: 1,
+      x: bigLeft + big.inset + (i % bigCols) * big.pitch,
+      y: bigTop + big.inset + Math.floor(i / bigCols) * big.pitch,
+    });
+  });
+  let x0 = under ? (width - runLength) / 2 : bigW + SMALL_PLATE_GAP.x;
+  let y0 = under ? bigH + SMALL_PLATE_GAP.x : (height - runLength) / 2;
+  for (const g of others) {
+    frames[g] = { x: x0, y: y0, cols: smallW, rows: smallH, kind: 'plate' };
+    const [px, py] = [x0, y0];
+    membersOf(g).forEach((o, i) => {
+      moved.set(o, {
+        ...o,
+        scale: small,
+        drawn: true,
+        x: px + inset + (i % 5) * pitch,
+        y: py + inset + Math.floor(i / 5) * pitch,
+      });
+    });
+    if (under) x0 += smallW + SMALL_PLATE_GAP.x;
+    else y0 += smallH + SMALL_PLATE_GAP.y;
+  }
+  if (moved.size !== layout.objects.length) return null;
+  return {
+    ...layout,
+    objects: layout.objects.map((o) => moved.get(o) ?? o),
+    frames,
+    width,
+    height,
+  };
+}
+
+/** The answer step's plates (#36): each 5 × 2 at one cell a crab, a fifth of a cell apart. */
+const ASK_PLATE = { inset: 0.15, gap: 0.2 };
+
+/**
+ * The answer step's picture of many plates, where the kit's row of plates would be drawn under the
+ * least cell (#36): every plate of ten 5 × 2, `perRow` plates a row, in their own order. Drawn
+ * only, never tapped, so the crabs sit a cell apart.
+ */
+function askPlates(layout: ObjectLayout, perRow: number): ObjectLayout | null {
+  if (layout.frames.length < 3 || layout.objects.some((o) => o.kind !== 'object')) return null;
+  const { inset, gap } = ASK_PLATE;
+  const plateW = 5 + 2 * inset;
+  const plateH = 2 + 2 * inset;
+  const moved = new Map<PlacedObject, PlacedObject>();
+  const frames: ObjectLayout['frames'] = [];
+  layout.frames.forEach((_, g) => {
+    const x0 = (g % perRow) * (plateW + gap);
+    const y0 = Math.floor(g / perRow) * (plateH + gap);
+    frames.push({ x: x0, y: y0, cols: plateW, rows: plateH, kind: 'plate' });
+    layout.objects
+      .filter((o) => o.group === g)
+      .forEach((o, i) => {
+        moved.set(o, { ...o, x: x0 + inset + (i % 5), y: y0 + inset + Math.floor(i / 5) });
+      });
+  });
+  if (moved.size !== layout.objects.length) return null;
+  const rows = Math.ceil(layout.frames.length / perRow);
+  const cols = Math.min(perRow, layout.frames.length);
+  return {
+    ...layout,
+    objects: layout.objects.map((o) => moved.get(o) ?? o),
+    frames,
+    width: cols * plateW + (cols - 1) * gap,
+    height: rows * plateH + (rows - 1) * gap,
+  };
+}
+
 function platesInTwoRows(layout: ObjectLayout): ObjectLayout | null {
   if (layout.frames.length < 2 || layout.objects.some((o) => o.kind !== 'object')) return null;
   const pitch = 1.05;
@@ -587,7 +731,7 @@ function badgeRowStretch(
 
 /** The layout with its rows spread `stretch` times further apart (x unchanged). */
 function stretchRows(layout: ObjectLayout, stretch: number): ObjectLayout {
-  if (stretch <= 1) return layout;
+  if (stretch <= 1 || asDrawn(layout)) return layout;
   const lowest = Math.max(0, ...layout.objects.map((o) => o.y));
   return {
     ...layout,
@@ -652,6 +796,8 @@ export function TapCountWidget({
   const interactive = !disabled && !demoBusy;
   const order = countOrder(taps);
   const markOf = new Map(order.map((i, k) => [i, k + 1]));
+  /** Plates of ten (#36): the plate being counted (`activePlateLayout`). */
+  const activePlate = activePlateOf(baseLayout, new Set(order));
   const allCounted = order.length >= n;
   /** Objects are buttons: always in C; in P only when the answer is an object (ordinal). */
   const objectsTappable = concrete || ordinal;
@@ -703,7 +849,8 @@ export function TapCountWidget({
 
   const target = MIN_TARGET_PX[ageMode];
   /** The closest two objects of a layout are, centre to centre, in cells (at most 1.5). */
-  const stepOf = (set: ObjectLayout) => Math.min(1.5, minObjectStep(set));
+  const stepOf = (set: ObjectLayout) =>
+    Math.min(1.5, minObjectStep({ objects: set.objects.filter((o) => !o.drawn) }));
   // Tappable objects: a cell big enough that `step × cell − gap` is a full target.
   const minCellOf = (step: number) =>
     objectsTappable ? Math.max(target, Math.ceil((target + TARGET_GAP_PX) / step)) : 32;
@@ -724,6 +871,8 @@ export function TapCountWidget({
   const cueSize = Math.min(64, Math.round(target * 0.9));
   const empty = baseLayout.objects.length === 0;
   /** The objects in other arrangements of the same kind, for rooms the kit's does not fit. */
+  /** The smallest cell a full-size plate of targets takes (`activePlateLayout`). */
+  const bigMinCell = minCellOf(BIG_PLATE.pitch);
   const reshapedLayouts = useMemo(() => {
     if (ordinal) return [];
     const reshaped =
@@ -732,12 +881,29 @@ export function TapCountWidget({
         : config.set.layout === 'circle'
           ? [flatRing(baseLayout, (target + TARGET_GAP_PX) / target)]
           : config.set.layout === 'groups'
-            ? [platesInTwoRows(baseLayout)]
+            ? [
+                platesInTwoRows(baseLayout),
+                // Last: every plate in view, the one being counted at full size (#36), the
+                // small plates beside it, then under it (portrait).
+                ...(['side', 'under'] as const).flatMap((place) =>
+                  SMALL_PLATE_SCALES.filter((k) => k * bigMinCell >= MIN_COUNTED_PX).map((k) =>
+                    activePlateLayout(baseLayout, activePlate, k, place),
+                  ),
+                ),
+              ]
             : config.set.layout === 'line'
               ? lineInRows(baseLayout)
               : [];
     return reshaped.filter((l): l is ObjectLayout => l !== null);
-  }, [baseLayout, config.set.layout, config.set.layoutSeed, ordinal, target]);
+  }, [
+    baseLayout,
+    config.set.layout,
+    config.set.layoutSeed,
+    ordinal,
+    target,
+    activePlate,
+    bigMinCell,
+  ]);
   // The widget's own width and the height its host gives it (container-relative, 06 §1),
   // measured before the first paint; until they are known, the 1280 × 800 budgets apply. The
   // height is Infinity where the host grows with its content (a plain story stage).
@@ -777,7 +943,7 @@ export function TapCountWidget({
     const wide = el.scrollWidth > el.clientWidth + 1;
     // A set above 20 needs its own tray in the answer step: where none fits, one screen (as before
     // the steps existed), which scrolls from its top-left corner with everything reachable.
-    setSplit(canSplit && (tall || wide) && (!ownTray || ownTrayFits));
+    setSplit(canSplit && (tall || wide) && (!ownTray || ownTrayFits || askAnyFits));
   });
   const actRef = useRef<HTMLDivElement | null>(null);
   const unzoomed = useRef(1);
@@ -956,7 +1122,9 @@ export function TapCountWidget({
     // width go into as few rows of plates as fit, each row centred (29 crabs on three G1 plates:
     // 2 + 1).
     const platesPerRow = (() => {
-      if (config.set.layout !== 'groups' || base.frames.length < 2) return Infinity;
+      if (config.set.layout !== 'groups' || base.frames.length < 2 || asDrawn(base)) {
+        return Infinity;
+      }
       for (let per = base.frames.length; per > 1; per--) {
         if (wrapPlates(base, per).width * minCell <= stackW) return per;
       }
@@ -1096,6 +1264,24 @@ export function TapCountWidget({
     pictureStyle,
     answerBox,
   );
+
+  // The next plate grows as the last one is counted (#36): one calm move of the whole picture (the
+  // same objects, rearranged), none with reduced motion. Every object stays drawn throughout.
+  const reducedMotion = useReducedMotion();
+  const shownPlate = useRef(activePlate);
+  useLayoutEffect(() => {
+    if (shownPlate.current === activePlate) return;
+    shownPlate.current = activePlate;
+    const set = rootRef.current?.querySelector<HTMLElement>('.ni-tapc__set');
+    if (!set || reducedMotion || !asDrawn(layout) || typeof set.animate !== 'function') return;
+    set.animate(
+      [
+        { opacity: 0.55, transform: 'translateX(-16px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: PLATE_SWAP_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+    );
+  }, [activePlate, layout, reducedMotion]);
 
   // ---------- child actions ----------
 
@@ -1365,6 +1551,27 @@ export function TapCountWidget({
   });
 
   const renderObject = (o: PlacedObject, style: CSSProperties) => {
+    // A small plate's object (#36): drawn where it is, never a control; counted ones keep a dot.
+    if (o.drawn) {
+      const counted = markOf.get(o.index);
+      return (
+        <span
+          key={`${o.kind}-${o.index}`}
+          className="ni-tapc__obj"
+          style={style}
+          data-small="true"
+          data-kind={o.kind}
+          data-obj={`obj-${o.index}`}
+          data-marked={counted !== undefined ? 'true' : undefined}
+          aria-hidden="true"
+        >
+          <span className="ni-tapc__sprite" style={{ width: style.width, height: style.height }}>
+            <ObjectSprite sprite={o.sprite} tone={o.tone} variant={o.index} />
+          </span>
+          {counted !== undefined && showMarks ? <span className="ni-tapc__minidot" /> : null}
+        </span>
+      );
+    }
     const left = Number(style.left) + Number(style.width) / 2 - hitSize / 2;
     const top = Number(style.top) + Number(style.height) / 2 - hitSize / 2;
     const spriteSize = Math.min(hitSize, Number(style.width));
@@ -1491,6 +1698,27 @@ export function TapCountWidget({
     },
   };
   /**
+   * The answer step's pictures of many plates where no tray fits (#36): the kit's row, a column,
+   * or two by two; the one with the biggest cell in a box.
+   */
+  const askPlateLayouts = useMemo(() => {
+    const set = countLayout(askSpec);
+    if (!set || config.set.layout !== 'groups') return [];
+    return [set, askPlates(set, 1), askPlates(set, 2)].filter((l): l is ObjectLayout => l !== null);
+  }, [askSpec, config.set.layout]);
+  const askPlatesFor = (box: Size) => {
+    let best: { layout: ObjectLayout; cell: number } | null = null;
+    for (const layout of askPlateLayouts) {
+      const cell = cellToFit(layout, box.w - ASK_CARD_EDGE, box.h - ASK_CARD_EDGE);
+      if (!best || cell > best.cell) best = { layout, cell };
+    }
+    return best;
+  };
+  const askPlatesScore = (box: Size) => {
+    const c = askPlatesFor(box)?.cell ?? 0;
+    return c >= ASK_MIN_CELL ? Math.min(c, 96) : 0;
+  };
+  /**
    * The answer is a pick among numeral cards on every screen (the same `opt-<n>` trace). Up to 20
    * that is the kit's tray; above it (0–30 for sets of 21 to 30) the kit would hand out the number
    * pad, so the step draws the cards itself: the widest tray that fits, with the picture if one
@@ -1509,13 +1737,25 @@ export function TapCountWidget({
         }))
     : [];
   const ownTrayFits = ownTrayPlans.some((c) => c.plan.fits);
+  /**
+   * Above 20 where no tray of cards fits the answer step (0–40 at 960 × 600, #36): the kit's
+   * answer entry (the number pad where it fits), so the item still counts, then answers on one
+   * screen each instead of one screen that scrolls. The answer is the same number.
+   */
+  const askAny =
+    ownTray && !ownTrayFits
+      ? planAsk({ ...askInput, shortPad: true, pictureScore: askPlatesScore })
+      : null;
+  // Only with the picture: every plate stays in view while the child types the answer.
+  const askAnyFits = (askAny?.fits ?? false) && askAny?.picture != null;
   // The steps are chosen only where one of these fits; in a room that shrank afterwards, the
   // narrowest (it overflows downwards, where the area scrolls).
   const ownTrayPick =
     ownTrayPlans.find((c) => c.plan.fits && c.plan.picture) ??
     ownTrayPlans.find((c) => c.plan.fits) ??
-    ownTrayPlans.at(-1);
-  const askPlan = ownTrayPick?.plan ?? planAsk({ ...askInput, trayOnly: true });
+    (askAnyFits ? undefined : ownTrayPlans.at(-1));
+  const askPlan =
+    ownTrayPick?.plan ?? (askAnyFits ? askAny : null) ?? planAsk({ ...askInput, trayOnly: true });
   const stepActions = (
     <StepActions
       actRef={actRef}
@@ -1547,6 +1787,11 @@ export function TapCountWidget({
             <div className="ni-tapc__askpic">
               <FitPicture
                 spec={askSpec}
+                layout={
+                  askPlan === askAny && askPlan.picture
+                    ? askPlatesFor(askPlan.picture)?.layout
+                    : undefined
+                }
                 maxWidth={Math.max(1, (askPlan.picture?.w ?? 0) - ASK_CARD_EDGE)}
                 maxHeight={Math.max(1, (askPlan.picture?.h ?? 0) - ASK_CARD_EDGE)}
                 label={t('ui.widget.picture')}

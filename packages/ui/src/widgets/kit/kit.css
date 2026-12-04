@@ -957,6 +957,12 @@
   /* A key keeps 4 px below it for its ledge (.ni-pad__key margin), as the big keys do. */
   grid-auto-rows: calc(var(--target-min) + 4px);
 }
+.ni-entry[data-compact="true"] .ni-pad[data-shape="4x3"] {
+  grid-template-columns: repeat(4, var(--target-min));
+}
+.ni-entry[data-compact="true"] .ni-pad[data-shape="rows"] {
+  grid-template-columns: repeat(6, var(--target-min));
+}
 
 /* ---------- demo flights (flight.tsx) ---------- */
 

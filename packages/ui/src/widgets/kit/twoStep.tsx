@@ -235,6 +235,13 @@ export interface AskInput {
    * turns it into typing or stepping (tap-count: the same `opt-<n>` trace as on one screen).
    */
   trayOnly?: boolean;
+  /**
+   * After every other entry, the compact pad with its keys 4 × 3 (276 px tall at kindergarten's
+   * 80 px, where the 3 × 4 is 372 px) or in two rows of six (180 px, a strip under a picture): for
+   * a room too short for any other answer control with its picture (tap-count's counts past 20 at
+   * 960 × 600, #36). Off: the plans are unchanged.
+   */
+  shortPad?: boolean;
 }
 
 /** Whether key `a` sorts strictly before `b` (compared entry by entry; equal keys: no). */
@@ -257,7 +264,19 @@ export function planAsk(input: AskInput): AskPlan {
   let least: { plan: AskPlan; over: number } | null = null;
   const every: (EntryLayout | null)[][] = entryGroups(input.max);
   const trays = every.filter((group) => group.every((e) => e?.kind === 'tray'));
-  const numeric = input.trayOnly && trays.length > 0 ? trays : every;
+  const short = (padShape: 'rows' | '4x3', padLayout: 'above' | 'beside'): EntryLayout => ({
+    kind: 'pad',
+    columns: 0,
+    compact: true,
+    padLayout,
+    padShape,
+  });
+  const numeric = [
+    ...(input.trayOnly && trays.length > 0 ? trays : every),
+    ...(input.shortPad && !input.trayOnly
+      ? [[short('4x3', 'beside'), short('4x3', 'above'), short('rows', 'beside')]]
+      : []),
+  ];
   const groups: (EntryLayout | null)[][] = input.control
     ? [[null]]
     : [...numeric, ...(input.max <= STEPPER_MAX && !input.trayOnly ? [[null]] : [])];
@@ -275,7 +294,9 @@ export function planAsk(input: AskInput): AskPlan {
           const aside = act === 'aside';
           if (aside && !(entry?.kind === 'pad' && entry.padLayout === 'beside')) continue;
           const a = actionsSize(button, input.actions, aside ? 'column' : act);
-          const pad = aside ? padParts(input.max, entry?.compact ?? false, input.ageMode) : null;
+          const pad = aside
+            ? padParts(input.max, entry?.compact ?? false, input.ageMode, entry?.padShape)
+            : null;
           const fixed: Size = pad
             ? {
                 w: Math.max(pad.display.w, a.w) + pad.gap + pad.keys.w,

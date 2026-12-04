@@ -6073,7 +6073,7 @@ function contrastRatio(a: string, b: string): number {
 // #36 big counts: the largest item each of these templates makes (counting to 39 in ten-frames or on
 // plates of ten), in both modes at the three tablet sizes. No control outside the room, nothing
 // scrolls, targets at the mode's size, counted things at their floor. `VITE_FIT_SHOTS=big` saves them.
-const BIG_COUNTS = ['CNT.19.t1', 'PV.09.t1'] as const;
+const BIG_COUNTS = ['CNT.19.t1', 'PV.09.t1', 'CNT.19.t2'] as const;
 describe.each(K_FIT_VIEWPORTS)('the biggest counts fit the pier at %s (#36)', (viewport) => {
   it.each(['g1-up', 'k'] as const)('in %s mode, every control inside the room', async (mode) => {
     const [width, height] = viewport.split('x').map(Number) as [number, number];

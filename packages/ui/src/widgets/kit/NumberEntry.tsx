@@ -59,14 +59,22 @@ function displaySize(max: number, ageMode: AgeMode): Size {
 }
 
 /**
- * The keys' box: 3 × 4 keys of --target-big (or --target-min when compact), 12 px apart. A big
- * key is its row less its 4 px ledge margin; a compact key's row is the target plus that margin.
+ * The keys' box: 3 × 4 keys of --target-big (or --target-min when compact), 12 px apart (4 × 3 or
+ * two rows of six for `padShape`). A big key is its row less its 4 px ledge margin; a compact key's
+ * row is the target plus that margin.
  */
-function keysSize(ageMode: AgeMode, compact: boolean): Size {
+function keysSize(ageMode: AgeMode, compact: boolean, shape: PadShape = '3x4'): Size {
   const k = compact ? MIN_TARGET_PX[ageMode] : TARGET_PX[ageMode].big;
   const row = compact ? k + 4 : k;
-  return { w: 3 * k + 2 * TARGET_GAP_PX, h: 4 * row + 3 * TARGET_GAP_PX };
+  const [cols, rows] = shape === '4x3' ? [4, 3] : shape === 'rows' ? [6, 2] : [3, 4];
+  return { w: cols * k + (cols - 1) * TARGET_GAP_PX, h: rows * row + (rows - 1) * TARGET_GAP_PX };
 }
+
+/**
+ * The pad's keys: 3 × 4; or, for a room too short for that (opt-in, `planAsk` `shortPad`), 4 × 3
+ * or two rows of six (1–6, then 7 8 9 0 ⌫).
+ */
+export type PadShape = '3x4' | '4x3' | 'rows';
 
 export interface EntryLayout {
   kind: EntryKind;
@@ -79,11 +87,17 @@ export interface EntryLayout {
   compact: boolean;
   /** Pad: the entered number above the keys or beside them. */
   padLayout: 'above' | 'beside';
+  /** Pad: the keys' shape (absent: 3 × 4). */
+  padShape?: PadShape;
 }
 
 /** The pad's two parts for answers 0 … max: the entered number and the keys. */
-export function padParts(max: number, compact: boolean, ageMode: AgeMode) {
-  return { display: displaySize(max, ageMode), keys: keysSize(ageMode, compact), gap: PAD_GAP };
+export function padParts(max: number, compact: boolean, ageMode: AgeMode, shape?: PadShape) {
+  return {
+    display: displaySize(max, ageMode),
+    keys: keysSize(ageMode, compact, shape),
+    gap: PAD_GAP,
+  };
 }
 
 /** The entry's box for answers 0 … max in `layout` (matches kit.css). */
@@ -100,7 +114,7 @@ export function entrySize(max: number, layout: EntryLayout, ageMode: AgeMode): S
     );
   }
   const d = displaySize(max, ageMode);
-  const k = keysSize(ageMode, layout.compact);
+  const k = keysSize(ageMode, layout.compact, layout.padShape);
   return layout.padLayout === 'above'
     ? { w: Math.max(d.w, k.w), h: d.h + PAD_GAP + k.h }
     : { w: d.w + PAD_GAP + k.w, h: Math.max(d.h, k.h) };
@@ -186,6 +200,7 @@ export function NumberEntry({
   columns,
   compact,
   padLayout,
+  padShape,
   captureKeyboard = true,
   className,
   aside,
@@ -263,6 +278,7 @@ export function NumberEntry({
         disabled={disabled}
         captureKeyboard={captureKeyboard}
         highlighted={typeof highlighted === 'string' ? highlighted : null}
+        shape={padShape}
       />
     </div>
   );
