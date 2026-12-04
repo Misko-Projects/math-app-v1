@@ -1,13 +1,13 @@
 /*
- * The Bakery's ground (05 §4 W7; felt & stitch, 05 §11): a warm bakery floor by day, in the margins
- * only. The pier's own felt day sky behind the header and down the 24 px sides, and from the mat's
- * foot a wheat-coloured floor with a stitch along its top edge. The mat stays the shared linen, so
- * every counted and read mark in the widget keeps its lesson contrast. Literal colours: the screen
- * is not inside a felt scene root.
+ * The Market's ground (05 §4 W8; felt & stitch, 05 §11): a grassy market square by day, in the
+ * margins only. The pier's own felt day sky behind the header and down the 24 px sides, and from
+ * the mat's foot a soft green square with a stitch along its top edge. The mat stays the shared
+ * linen, so every counted and read mark in the widget keeps its lesson contrast. Literal colours:
+ * the screen is not inside a felt scene root.
  *
- * On the floor a child counts loaves and leftovers and reads the counter line: the line's ink
- * (#4a3220) is 7.6:1 on the counter top (#e6c999) and 6.9:1 on its face (#d9b47e); the wood edge
- * (#6b4a2b) is 6:1 on the floor (#ecdcb9). The beads have a dark edge.
+ * In the band a child reads the signs (ink #4a3220 on cream #fbf3dc, 11:1) and counts the island
+ * coins (gold with a deep-gold edge). The table is painted blue felt, the stall wood. The beads
+ * have a dark edge.
  */
 .ni-market {
   --market-sky: #c3d9e6;
@@ -43,7 +43,7 @@
   border-top: 2px dashed rgb(255 251 242 / 0.9);
 }
 
-/* The progress beads, small beside the bread (the bread is the product), edged to read on the floor. */
+/* The progress beads, small beside the island coins (the product), edged to read on the square. */
 .ni-market-beads .ni-bead {
   width: 8px;
   height: 8px;
@@ -109,7 +109,7 @@
   animation: ni-market-lay var(--t, 220ms) ease-out var(--d, 0ms) 1 backwards;
 }
 
-/* The bread in fives, one row. */
+/* The island coins in fives, one row. */
 .ni-market-tray {
   gap: 0.75rem;
 }
@@ -127,7 +127,7 @@
   }
 }
 
-/* The tray (as the garden's): the newest loaf settles, a wrong try wobbles the next place, a full tray hops. */
+/* The tray (as the garden's): the newest coin settles, a wrong try wobbles the next place, a full tray hops. */
 @keyframes ni-market-set {
   0% {
     transform: scale(0.6);
@@ -168,7 +168,7 @@
   animation-delay: calc(var(--i) * 40ms);
 }
 
-/* The summary's picture: the bakery by day in felt, with an even stitch inside its edge. */
+/* The summary's picture: the market square by day in felt, with an even stitch inside its edge. */
 .ni-market-panel {
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),

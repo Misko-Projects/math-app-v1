@@ -51,7 +51,10 @@ function eachItem(f: (item: GeneratedItem) => void) {
 
 const RIGHT = { kind: 'right' as const, say: 'fb.correct.1' as never };
 const AGAIN = { kind: 'again' as const, say: 'fb.retry' as never };
-const tray = (coins: Record<string, number>): ResponseValue => ({ kind: 'state', value: { coins } });
+const tray = (coins: Record<string, number>): ResponseValue => ({
+  kind: 'state',
+  value: { coins },
+});
 
 describe('the Market shows a true count, a true till, or the product alone (#31 W8)', () => {
   it('hosts the four formats of MON, ADD and MDA templates', () => {
@@ -140,7 +143,10 @@ describe('the Market shows a true count, a true till, or the product alone (#31 
   it('any right change the child gives is held as given, smallest first; a count that is not true shows the product alone', () => {
     const mc = (price: number, paid: number) =>
       ({ format: 'make-change', price, paid, purse: 'unlimited', countUpLine: true }) as never;
-    const v = marketView({ widget: mc(63, 100), response: tray({ quarter: 1, penny: 2, dime: 1 }) }, true);
+    const v = marketView(
+      { widget: mc(63, 100), response: tray({ quarter: 1, penny: 2, dime: 1 }) },
+      true,
+    );
     expect(v).toEqual({
       kind: 'count',
       price: 63,
@@ -153,9 +159,15 @@ describe('the Market shows a true count, a true till, or the product alone (#31 
       ],
     });
     // Short of what was paid, past it, more than the tray holds, or not a tray: the product alone.
-    expect(marketView({ widget: mc(63, 100), response: tray({ dime: 1 }) }, true)).toEqual({ kind: 'coin' });
-    expect(marketView({ widget: mc(63, 100), response: tray({ quarter: 2 }) }, true)).toEqual({ kind: 'coin' });
-    expect(marketView({ widget: mc(1, 7), response: tray({ penny: 6 }) }, true)).toEqual({ kind: 'coin' });
+    expect(marketView({ widget: mc(63, 100), response: tray({ dime: 1 }) }, true)).toEqual({
+      kind: 'coin',
+    });
+    expect(marketView({ widget: mc(63, 100), response: tray({ quarter: 2 }) }, true)).toEqual({
+      kind: 'coin',
+    });
+    expect(marketView({ widget: mc(1, 7), response: tray({ penny: 6 }) }, true)).toEqual({
+      kind: 'coin',
+    });
     expect(marketView({ widget: mc(1, 7), response: { kind: 'number', value: 6 } }, true)).toEqual({
       kind: 'coin',
     });

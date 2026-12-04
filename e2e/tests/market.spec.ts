@@ -207,7 +207,8 @@ test('a child plays a Market request with wrong and right answers: the paper bag
     if (first !== 'right') {
       // The right change, counted up from the item's price to what was paid (from the log, not the page).
       const given = countUp(w.price, w.paid);
-      for (const k of SMALL_FIRST) for (let i = 0; i < (given[k] ?? 0); i += 1) await give(stage, k);
+      for (const k of SMALL_FIRST)
+        for (let i = 0; i < (given[k] ?? 0); i += 1) await give(stage, k);
       await check();
       await expect(cue).toHaveAttribute('data-cue', 'right');
       expect((await lastAttempt(page)).correct).toBe(true);
@@ -249,10 +250,13 @@ test('a child plays a Market request with wrong and right answers: the paper bag
   await expect(page.getByTestId('child-home')).toBeVisible();
   const events = await localEvents(page);
   expect(of(events, 'material.produced').map((e) => e.payload)).toEqual([
-    expect.objectContaining({ requestId: picked, workshopId: 'market', materials: { coin: coins } }),
+    expect.objectContaining({
+      requestId: picked,
+      workshopId: 'market',
+      materials: { coin: coins },
+    }),
   ]);
   const attempts = of(events, 'attempt').filter((a) => a.payload.sessionId !== undefined);
   expect(attempts.filter((a) => a.payload.correct === false).length).toBeGreaterThanOrEqual(wrongs);
   expect(errors).toEqual([]);
 });
-

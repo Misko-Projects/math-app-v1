@@ -69,13 +69,33 @@ beforeAll(async () => {
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 type Given = { widget: WidgetConfig; response: ResponseValue };
-const tray = (coins: Record<string, number>): ResponseValue => ({ kind: 'state', value: { coins } });
+const tray = (coins: Record<string, number>): ResponseValue => ({
+  kind: 'state',
+  value: { coins },
+});
 const change = (price: number, paid: number, coins: Record<string, number>): Given => ({
-  widget: { format: 'make-change', price, paid, purse: 'unlimited', countUpLine: true } as WidgetConfig,
+  widget: {
+    format: 'make-change',
+    price,
+    paid,
+    purse: 'unlimited',
+    countUpLine: true,
+  } as WidgetConfig,
   response: tray(coins),
 });
-const count = (coins: string[], bills: number[], unit: 'cents' | 'dollars-cents', answer: number): Given => ({
-  widget: { format: 'coin-count', coins, bills, arrangement: 'mixed', answerUnit: unit } as WidgetConfig,
+const count = (
+  coins: string[],
+  bills: number[],
+  unit: 'cents' | 'dollars-cents',
+  answer: number,
+): Given => ({
+  widget: {
+    format: 'coin-count',
+    coins,
+    bills,
+    arrangement: 'mixed',
+    answerUnit: unit,
+  } as WidgetConfig,
   response:
     unit === 'cents'
       ? { kind: 'number', value: answer }
@@ -207,7 +227,9 @@ function moneyMisfits(): string[] {
   const held = box('[data-testid="market-count"]') ?? box('[data-testid="market-till"]');
   if (!table) return ['no table'];
   if (held && (held.left < table.left - SLACK_PX || held.right > table.right + SLACK_PX))
-    out.push(`the money (${held.left}–${held.right}) leaves the table (${table.left}–${table.right})`);
+    out.push(
+      `the money (${held.left}–${held.right}) leaves the table (${table.left}–${table.right})`,
+    );
   if (held && (held.top < table.top - SLACK_PX || held.bottom > table.bottom + SLACK_PX))
     out.push('the money rises out of the band');
   for (const c of all('[data-testid="market-table"] [data-money] svg[data-diameter]')) {
@@ -215,7 +237,9 @@ function moneyMisfits(): string[] {
     if (d < 22 - 0.01) out.push(`a ${c.getAttribute('data-coin')} is ${d} px`);
   }
   // What a child sees: a coin's drawn felt (not its box, which leaves room for its lift), a sign's frame.
-  const pieces = all('[data-testid="market-table"] [data-money], [data-testid="market-table"] [data-sign]')
+  const pieces = all(
+    '[data-testid="market-table"] [data-money], [data-testid="market-table"] [data-sign]',
+  )
     .map((e) =>
       (e.hasAttribute('data-money')
         ? e.querySelector('.ni-coin-art__disc circle, .ni-bill-art__note rect')
@@ -239,9 +263,12 @@ function moneyMisfits(): string[] {
   // No coin reaches into the room above the band (the mat and its stitched edge).
   const room = box('[data-testid="pier-stage"]');
   for (const r of pieces)
-    if (room && r.top < room.bottom - SLACK_PX) out.push(`a coin (top ${r.top}) reaches the room (${room.bottom})`);
+    if (room && r.top < room.bottom - SLACK_PX)
+      out.push(`a coin (top ${r.top}) reaches the room (${room.bottom})`);
   // A held count: no two signs side by side without a coin over the gap between them.
-  const signs = all('[data-testid="market-count"] [data-sign]').map((e) => e.getBoundingClientRect());
+  const signs = all('[data-testid="market-count"] [data-sign]').map((e) =>
+    e.getBoundingClientRect(),
+  );
   const coinCentres = all('[data-testid="market-count"] [data-count-coin]').map((e) => {
     const r = e.getBoundingClientRect();
     return (r.left + r.right) / 2;
@@ -352,16 +379,44 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
       const states: [string, Given | null, boolean, boolean?][] = [
         ['idle', null, true],
         ['count 5¢ to $1.00, five coins', change(5, 100, { dime: 2, quarter: 3 }), true],
-        ['count 63¢ to $1.00, pennies first', change(63, 100, { penny: 2, dime: 1, quarter: 1 }), true],
+        [
+          'count 63¢ to $1.00, pennies first',
+          change(63, 100, { penny: 2, dime: 1, quarter: 1 }),
+          true,
+        ],
         ['count 35¢ to 50¢', change(35, 50, { nickel: 1, dime: 1 }), true],
         ['till: pay $1.10 with a bill', pay(110, { dollar: 1, dime: 1 }), true],
         [
           'till: count 113¢ in cents',
-          count(['quarter', 'quarter', 'quarter', 'dime', 'dime', 'dime', 'nickel', 'penny', 'penny', 'penny'], [], 'cents', 113),
+          count(
+            [
+              'quarter',
+              'quarter',
+              'quarter',
+              'dime',
+              'dime',
+              'dime',
+              'nickel',
+              'penny',
+              'penny',
+              'penny',
+            ],
+            [],
+            'cents',
+            113,
+          ),
           true,
         ],
-        ['till: count $1.60 with a bill', count(['quarter', 'dime', 'dime', 'dime', 'nickel'], [1], 'dollars-cents', 160), true],
-        ['story', { widget: anItem('MON.03.t1', 1).widget, response: { kind: 'number', value: 1 } }, true],
+        [
+          'till: count $1.60 with a bill',
+          count(['quarter', 'dime', 'dime', 'dime', 'nickel'], [1], 'dollars-cents', 160),
+          true,
+        ],
+        [
+          'story',
+          { widget: anItem('MON.03.t1', 1).widget, response: { kind: 'number', value: 1 } },
+          true,
+        ],
         ['wrong', change(5, 100, { dime: 2 }), false],
         ['missed', change(5, 100, { dime: 2 }), false, true],
       ];
@@ -375,7 +430,9 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         const at = `${Math.round(s?.left ?? -1)},${Math.round(s?.top ?? -1)}`;
         stall ??= at;
         expect(at, `${name}: the stall moved`).toBe(stall);
-        const view = document.querySelector('[data-testid="market-table"]')?.getAttribute('data-view');
+        const view = document
+          .querySelector('[data-testid="market-table"]')
+          ?.getAttribute('data-view');
         const texts = all('[data-testid="market-table"] [data-sign]').map((e) => e.textContent);
         if (name.startsWith('count 5¢')) {
           expect(view, name).toBe('count');
@@ -393,21 +450,21 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           expect(css('[data-sign="step"]'), name).not.toBe(css('[data-sign="paid"]'));
         } else if (name.startsWith('count 63¢')) {
           expect(texts, name).toEqual(['63¢', '64¢', '65¢', '75¢', '$1.00']);
-          expect(all('[data-count-coin] [data-money]').map((e) => e.getAttribute('data-money')), name).toEqual([
-            'penny',
-            'penny',
-            'dime',
-            'quarter',
-          ]);
+          expect(
+            all('[data-count-coin] [data-money]').map((e) => e.getAttribute('data-money')),
+            name,
+          ).toEqual(['penny', 'penny', 'dime', 'quarter']);
         } else if (name.startsWith('count 35¢')) {
           expect(texts, name).toEqual(['35¢', '40¢', '50¢']);
         } else if (name.startsWith('till: pay')) {
           expect(view, name).toBe('till');
           expect(texts, name).toEqual(['$1.10']);
-          expect(all('[data-testid="market-till"] [data-money]').map((e) => e.getAttribute('data-money')), name).toEqual([
-            'dollar',
-            'dime',
-          ]);
+          expect(
+            all('[data-testid="market-till"] [data-money]').map((e) =>
+              e.getAttribute('data-money'),
+            ),
+            name,
+          ).toEqual(['dollar', 'dime']);
         } else if (name.startsWith('till: count 113¢')) {
           expect(texts, name).toEqual(['113¢']);
           expect(all('[data-testid="market-till"] [data-money]').length, name).toBe(10);
@@ -433,14 +490,19 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
       const item = anItem('MON.07.t1', 1);
       const given = change(5, 100, { dime: 2, quarter: 3 });
       const boxes = () =>
-        all('[data-testid="market-count"] [data-sign], [data-testid="market-count"] [data-count-coin]').map((el) => {
+        all(
+          '[data-testid="market-count"] [data-sign], [data-testid="market-count"] [data-count-coin]',
+        ).map((el) => {
           const r = el.getBoundingClientRect();
           return [r.left, r.top, r.width, r.height].map(Math.round).join(',');
         });
       show(item, { market: { given, right: true } });
       await settle('still');
       const still = boxes();
-      expect(document.querySelector('[data-testid="market-table"]')?.getAnimations({ subtree: true }).length).toBe(0);
+      expect(
+        document.querySelector('[data-testid="market-table"]')?.getAnimations({ subtree: true })
+          .length,
+      ).toBe(0);
       show(item, { market: { given, right: true }, reduced: false });
       for (let i = 0; i < 4; i += 1) await frame();
       const table = document.querySelector('[data-testid="market-table"]') as Element;
@@ -456,7 +518,8 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
       // Left to right: each coin, then the count it reaches, then the next coin.
       const order = [...motions].sort((x, y) => x.start - y.start);
       const lefts = order.map((m) => m.el.getBoundingClientRect().left);
-      for (let i = 1; i < lefts.length; i += 1) expect(lefts[i]).toBeGreaterThan(lefts[i - 1] as number);
+      for (let i = 1; i < lefts.length; i += 1)
+        expect(lefts[i]).toBeGreaterThan(lefts[i - 1] as number);
       expect(order[0]?.el.hasAttribute('data-count-coin')).toBe(true);
       expect(order.at(-1)?.el.getAttribute('data-sign')).toBe('paid');
       for (const m of motions) {
@@ -555,10 +618,14 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
             expect((rects[i] as { left: number }).left, what).toBeGreaterThanOrEqual(
               (rects[i - 1] as { right: number }).right - SLACK_PX,
             );
-          const stall = parade?.querySelector('[data-testid="market-parade-stall"] [data-part="stall"]');
+          const stall = parade?.querySelector(
+            '[data-testid="market-parade-stall"] [data-part="stall"]',
+          );
           expect(drawn(stall as Element).width, `${what}: the stall`).toBeGreaterThanOrEqual(64);
           const house = parade?.querySelector('[data-part="storehouse"]');
-          expect(drawn(house as Element).height, `${what}: the Storehouse`).toBeGreaterThanOrEqual(72);
+          expect(drawn(house as Element).height, `${what}: the Storehouse`).toBeGreaterThanOrEqual(
+            72,
+          );
         }
     });
   },

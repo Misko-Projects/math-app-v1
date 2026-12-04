@@ -527,7 +527,18 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
   // #31 W8: the Market hosts the lesson and a constructed template of the money skills and of the
   // story-problem lessons, so once it stands the planner sends their requests there (measured for
   // every MON, ADD and MDA skill). One skill a test.
-  it.each(['MON.02', 'MON.03', 'MON.04', 'MON.05', 'MON.06', 'MON.07', 'ADD.12', 'MDA.06', 'MDA.19', 'MDA.20'])(
+  it.each([
+    'MON.02',
+    'MON.03',
+    'MON.04',
+    'MON.05',
+    'MON.06',
+    'MON.07',
+    'ADD.12',
+    'MDA.06',
+    'MDA.19',
+    'MDA.20',
+  ])(
     'money and story problems (%s) play on the pier, then at the Market once it stands (#31 W8)',
     async (skillId) => {
       expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
@@ -544,9 +555,12 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     ['MDA.15', 'brick-factory', ['market', 'brick-factory']],
     ['MON.01', 'practice-pier', ['market']],
     ['MON.08', 'practice-pier', ['market']],
-  ] as const)('with the Market standing, %s plays at %s (#31 W8)', async (skillId, where, buildings) => {
-    expect(await playedFor(skillId, [...buildings])).toEqual([where]);
-  });
+  ] as const)(
+    'with the Market standing, %s plays at %s (#31 W8)',
+    async (skillId, where, buildings) => {
+      expect(await playedFor(skillId, [...buildings])).toEqual([where]);
+    },
+  );
 
   it('the Market plays its strands only (#31 W8)', () => {
     expect(route('market', 'MON.07')).toBe('market');
