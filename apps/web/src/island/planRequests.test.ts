@@ -499,19 +499,23 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     },
   );
 
-  it('with the garden and the Bakery standing, multiplication stays at the garden; equivalence and comparing stay on the pier (#30 W7)', async () => {
+  it('the Bakery plays its strands only (#30 W7)', () => {
     expect(route('bakery', 'FRA.06')).toBe('bakery');
     expect(route('bakery', 'MUL.05')).toBe('bakery');
     expect(route('bakery', 'ADD.04')).toBe('practice-pier');
     expect(route('bakery', 'MEA.21')).toBe('practice-pier');
-    for (const skillId of ['MUL.03', 'MUL.07', 'MUL.09']) {
-      expect(await playedFor(skillId, ['garden-terraces', 'bakery']), skillId).toEqual([
-        'garden-terraces',
-      ]);
-    }
+  });
+
+  // One skill a test (each plans six visits): the planner's 5 s limit per test.
+  it.each([
+    ['MUL.03', 'garden-terraces'],
+    ['MUL.07', 'garden-terraces'],
+    ['MUL.09', 'garden-terraces'],
     // FRA.05's lesson is a number pad and FRA.06's a comparison: neither is a Bakery format.
-    expect(await playedFor('FRA.05', ['garden-terraces', 'bakery'])).toEqual(['practice-pier']);
-    expect(await playedFor('FRA.06', ['garden-terraces', 'bakery'])).toEqual(['practice-pier']);
+    ['FRA.05', 'practice-pier'],
+    ['FRA.06', 'practice-pier'],
+  ])('with the garden and the Bakery standing, %s plays at %s (#30 W7)', async (skillId, where) => {
+    expect(await playedFor(skillId, ['garden-terraces', 'bakery'])).toEqual([where]);
   });
 
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {
