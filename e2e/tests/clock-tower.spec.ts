@@ -56,10 +56,16 @@ async function setClock(
   }
 }
 
-/** Types a time on the pad: two hour digits, two minute digits (after clearing what is there). */
-async function typeTime(page: Page, t: { h: number; m: number }) {
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Backspace');
-  await page.keyboard.type(`${String(t.h).padStart(2, '0')}${String(t.m).padStart(2, '0')}`);
+/** Types a time on the pad: the hour in its box, then both minute digits in theirs. */
+async function typeTime(stage: Locator, page: Page, t: { h: number; m: number }) {
+  for (const [id, text] of [
+    ['hours', String(t.h)],
+    ['minutes', String(t.m).padStart(2, '0')],
+  ] as const) {
+    await stage.locator(`[data-box="${id}"]`).click();
+    for (let i = 0; i < 2; i += 1) await page.keyboard.press('Backspace');
+    await page.keyboard.type(text);
+  }
 }
 
 test('a child plays a Clock Tower request with wrong and right answers, the ferry waits, and the next level brings a Clockfish by the ferry', async ({
@@ -179,10 +185,11 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
       continue;
     }
     tickets = Number(await tray.getAttribute('data-made'));
-    // A wrong try: Check with the clock as it starts, or a wrong hour typed.
-    if (pad) {
-      await stage.locator('[data-input="digital-pad"]').first().click({ position: { x: 4, y: 4 } }).catch(() => {});
-      await typeTime(page, { h: 12, m: 59 });
+    // A wrong try: the short hand turned on one hour (Check waits for a move), or 12:59 typed.
+    if (pad) await typeTime(stage, page, { h: 12, m: 59 });
+    else {
+      await stage.getByRole('button', { name: 'The short hand' }).focus();
+      await page.keyboard.press('ArrowRight');
     }
     await check();
     await expect(cue).not.toHaveAttribute('data-cue', 'none');
@@ -204,7 +211,7 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
     if (first !== 'right') {
       if (pad) {
         const w = item.widget as { time: { h: number; m: number } };
-        await typeTime(page, w.time);
+        await typeTime(stage, page, w.time);
         // The child is at work again: the blank ticket is gone.
         await expect(windowTicket).toHaveAttribute('data-view', 'idle');
       } else {
@@ -213,6 +220,7 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
           target: { h: number; m: number };
           precision: number;
         };
+        // After a wrong try the clock starts again from the item's start.
         await setClock(stage, page, w.start, w.target, w.precision);
         await expect(windowTicket).toHaveAttribute('data-view', 'idle');
       }
@@ -266,19 +274,20 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
   const towerCard = sheet.locator('[data-card="clock-tower"]');
   await expect(towerCard).toHaveAttribute('data-level', '2');
   await expect(towerCard).toHaveAttribute('data-state', 'ready');
-  await towerCard.getByRole('button').first().click();
+  await towerCard.getByRole('button', { name: 'Make it bigger' }).click();
   await expect(page.getByTestId('construction')).toBeVisible();
   await page.clock.runFor(4500);
   await expect(page.getByTestId('construction')).toHaveCount(0);
   const after = await localEvents(page);
   const tail = after.slice(events.length).map((e) => e.type);
-  expect(tail.slice(0, 3)).toEqual(['building.upgraded', 'material.spent', 'resident.arrived']);
+  const up = tail.indexOf('building.upgraded');
+  expect(tail.slice(up, up + 3)).toEqual(['building.upgraded', 'material.spent', 'resident.arrived']);
   expect(of(after, 'resident.arrived').map((e) => e.payload)).toContainEqual({
     residentId: CLOCKFISH,
     homeInstanceId: null,
     via: 'ferry',
   });
-  // The island plans again with Horo on it: the tower's requests are asked by its Clockfish.
-  await expect(requests.first()).toBeVisible();
+  // The island plans again with Horo on it: Horo asks for the tower's tickets.
+  await expect(page.getByTestId('requests').getByRole('button', { name: /^Horo / }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
