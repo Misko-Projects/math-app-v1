@@ -925,3 +925,9 @@ plant
 sorted
 sorting
 tomorrow
+# W11 survey (#32): the Pebblings counted, by species, in the plural
+snails
+seals
+puffins
+seahorse
+seahorses

@@ -461,6 +461,11 @@ word.odd:
   text: "odd"
 word.more:
   text: "more"
+# data.chart (#32 W11): the opening of a count-and-build prompt, by what the categories are.
+word.count-each-kind:
+  text: "Count each kind."
+word.count-pebblings:
+  text: "Count each kind of Pebbling."
 word.fewer:
   text: "fewer"
 # comparing numbers (K01: CMP)
@@ -696,6 +701,27 @@ noun.firefly.one:
   text: "firefly"
 noun.firefly.many:
   text: "fireflies"
+# The Pebblings a survey counts (data.chart `kinds: pebblings`, #32 W11), by species.
+noun.pebbling-turtle.one:
+  text: "turtle"
+noun.pebbling-turtle.many:
+  text: "turtles"
+noun.pebbling-snail.one:
+  text: "snail"
+noun.pebbling-snail.many:
+  text: "snails"
+noun.pebbling-seal.one:
+  text: "seal"
+noun.pebbling-seal.many:
+  text: "seals"
+noun.pebbling-puffin.one:
+  text: "puffin"
+noun.pebbling-puffin.many:
+  text: "puffins"
+noun.pebbling-seahorse.one:
+  text: "seahorse"
+noun.pebbling-seahorse.many:
+  text: "seahorses"
 noun.fish.one:
   text: "fish"
 noun.fish.many:

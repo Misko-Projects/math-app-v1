@@ -155,6 +155,7 @@ templates:
     representation: tally
     generator: data.chart
     params:
+      kinds: { choice: [objects, pebblings] }
       kind: tally
       data: objects
       question: how-many
@@ -311,6 +312,7 @@ templates:
     representation: picture-graph
     generator: data.chart
     params:
+      kinds: { choice: [objects, pebblings] }
       data: objects
       mode: pictures
       categories: 3

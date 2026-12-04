@@ -438,6 +438,22 @@ ui.sprite.fish:
 ui.sprite.starfish:
   text: "Starfish"
   level: K
+# The survey's Pebblings (#32 W11): the kit's resident drawing of the species, made small.
+ui.sprite.pebbling-turtle:
+  text: "Turtle"
+  level: K
+ui.sprite.pebbling-snail:
+  text: "Snail"
+  level: K
+ui.sprite.pebbling-seal:
+  text: "Seal"
+  level: K
+ui.sprite.pebbling-puffin:
+  text: "Puffin"
+  level: K
+ui.sprite.pebbling-seahorse:
+  text: "Seahorse"
+  level: K
 ui.sprite.crab:
   text: "Crab"
   level: K

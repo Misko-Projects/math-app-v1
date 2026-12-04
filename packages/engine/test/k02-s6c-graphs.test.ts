@@ -15,6 +15,7 @@ import { generateItem } from '../src/items/generate';
 import { itemExampleCorrect, itemSolution } from '../src/items/solution';
 import { compileFixture } from './fixture';
 
+const SURVEY_TEMPLATES = ['DAT.04.t2', 'DAT.09.t1'];
 const SHIPPED_CHART_TEMPLATES = [
   'DAT.02.t1',
   'DAT.02.t2',
@@ -35,21 +36,26 @@ const SHIPPED_CHART_TEMPLATES = [
 ];
 
 /** Recorded on main dcb255b8 with this same function. */
-const FINGERPRINT_ON_MAIN = 'ab8836fc09d258615276c130e46dbdde8a3487023e1b0b00fbb4d0365c4f206b';
+// #32 W11: the same draws as before, without DAT.04.t2 and DAT.09.t1 (main's digest with them, at
+// kinds objects, was ab8836fc…; measured equal before their templates changed).
+const FINGERPRINT_ON_MAIN = '4d163df46c478bb0d5a721ec7bf70bedccabd660da147ba95c0593b3f29fb93f';
 
 describe('data.chart scale 1 is unchanged (K02 s6c)', () => {
   it('every shipped chart template draws the same items on seeds 1–9', () => {
     const { templates } = compileFixture();
     const hash = createHash('sha256');
-    for (const id of SHIPPED_CHART_TEMPLATES) {
+    // #32 W11 gave DAT.04.t2 and DAT.09.t1 a `kinds` choice (objects or Pebblings): their draws
+    // moved on every seed, and w11-survey.test.ts holds them. The rest are unchanged.
+    for (const id of SHIPPED_CHART_TEMPLATES.filter((x) => !SURVEY_TEMPLATES.includes(x))) {
       const t = templates.find((x) => x.id === id);
       expect(t, id).toBeDefined();
       if (!t) continue;
       for (let seed = 1; seed <= 9; seed += 1) {
         const item = generateItem(t, seed);
-        // the two params this slice adds, at their defaults, are the only new keys
-        const { scale, half, ...params } = item.params;
-        expect([scale, half]).toEqual([1, 'none']);
+        // the params added since (scale and half here, kinds in #32 W11), at their defaults, are
+        // the only new keys
+        const { scale, half, kinds, ...params } = item.params;
+        expect([scale, half, kinds]).toEqual([1, 'none', 'objects']);
         hash.update(JSON.stringify([id, seed, item.widget, item.answer, params]));
       }
     }

@@ -2,7 +2,8 @@
 // to three categories (DAT.02, DAT.09). Formats: bar-graph-read, bar-graph-build, number-pad,
 // compare.
 //
-// The categories hold `a`, `b` and (with `categories: 3`) `c`; which island objects they are and
+// The categories hold `a`, `b` and (with `categories: 3`) `c`; which island objects (or, with
+// `kinds: pebblings`, which Pebblings: a survey of residents, #32 W11) they are and
 // their order on the chart is layout. Category ids are the object (noun) ids, labels
 // `noun.<id>.many`. K02 slice 6c (DAT.06, DAT.07): `scale` (default 1) is what one picture or one
 // gridline step stands for, and `a`, `b`, `c` then count pictures or steps, not things: a
@@ -36,7 +37,7 @@ import {
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
-import { SORT_KINDS } from './sort';
+import { PEBBLING_KINDS, SORT_KINDS } from './sort';
 
 /** The questions a template that names none draws from (unchanged since K01, so seeds hold). */
 const DEFAULT_QUESTIONS = ['how-many', 'total', 'difference', 'most', 'least', 'more', 'fewer'];
@@ -58,6 +59,8 @@ export const SCALED_BAR_STEPS_MAX = 8;
 export const SCALED_BUILD_BAR_STEPS_MAX = 6;
 const KINDS = ['picture', 'bar', 'tally', 'table'];
 const DATA = ['objects', 'tally', 'table'];
+/** What the categories are: island objects, or Pebblings (a survey of residents, #32 W11). */
+const POOLS = ['objects', 'pebblings'];
 const MODES = ['bars', 'pictures', 'tally'];
 /** The scene a number-pad picture graph is drawn in (its rows are the categories' pictures). */
 const CHART_SCENE = 'beach-shells';
@@ -163,6 +166,12 @@ export const dataChart: GeneratorDef = {
       default: { kind: 'const', value: 'picture' },
       doc: 'the chart: picture graph, bar graph, tally chart or table',
     },
+    kinds: {
+      type: 'string',
+      values: POOLS,
+      default: { kind: 'const', value: 'objects' },
+      doc: 'the categories: island objects (fish, crab, shell, firefly) or Pebblings (a survey of residents: turtle, snail, seal, puffin, seahorse); one pool an item, never mixed',
+    },
     data: {
       type: 'string',
       values: DATA,
@@ -267,7 +276,9 @@ export const dataChart: GeneratorDef = {
     const vs = values(params);
     const n = vs.length;
     const q = asStr(params.question, 'how-many');
-    const kinds = rng.fork('groups').shuffle(SORT_KINDS).slice(0, n);
+    const pebblings = asStr(params.kinds, 'objects') === 'pebblings';
+    const pool = pebblings ? PEBBLING_KINDS : SORT_KINDS;
+    const kinds = rng.fork('groups').shuffle(pool).slice(0, n);
     const catA = kinds[0] as string;
     const catB = kinds[1] as string;
     const cats: Category[] = kinds.map((k, i) => ({
@@ -296,6 +307,8 @@ export const dataChart: GeneratorDef = {
       unitsA: us[0] as number,
       unitsB: us[1] as number,
       many: 2,
+      // The prompt's opening says what is counted: `word.count-each-kind` or `word.count-pebblings`.
+      count: pebblings ? 'count-pebblings' : 'count-each-kind',
       ask: q === 'least' ? 'fewest' : q === 'fewer' ? 'fewer' : q === 'more' ? 'more' : 'most',
     });
     const numberAnswer =

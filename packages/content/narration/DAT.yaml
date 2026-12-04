@@ -25,7 +25,7 @@ tp.DAT.02.t4.prompt:
 tp.DAT.02.t5.prompt:
   text: "Look at the picture graph. How many things are there in all?"
 tp.DAT.09.t1.prompt:
-  text: "Count each kind. Make one tally mark for each one."
+  text: "{count|word} Make one tally mark for each one."
 tp.DAT.09.t2.prompt:
   text: "Count the tally marks. How many {catA|noun:many} are there?"
 tp.DAT.09.t3.prompt:
@@ -46,7 +46,7 @@ sk.DAT.05.intro:
 tp.DAT.04.t1.prompt:
   text: "Make a bar graph to match the tally marks."
 tp.DAT.04.t2.prompt:
-  text: "Count each kind. Make a picture graph with one picture for each."
+  text: "{count|word} Make a picture graph with one picture for each."
 tp.DAT.04.t3.prompt:
   text: "Make a bar graph to match the table."
 tp.DAT.04.t4.prompt:
