@@ -2171,6 +2171,29 @@ ui.grove.tray:
 ui.grove.parade:
   text: "{n} lanterns go to the storehouse"
   level: K
+# Ten-Boat Dock (#28, apps/web/src/workshops/ten-boat-dock): the end of a request, the planks its
+# right answers have made, the planks carried to the Storehouse, and what the Ten-Boat shows.
+ui.dock.done:
+  text: "All done! Look at your planks!"
+  level: K
+ui.dock.tray:
+  text: "Your planks: {n}"
+  level: K
+ui.dock.parade:
+  text: "{n} planks go to the storehouse"
+  level: K
+ui.dock.boat:
+  text: "The Ten-Boat"
+  level: K
+ui.dock.boat.sails:
+  text: "Ten on the boat. The Ten-Boat sails!"
+  level: K
+ui.dock.boat.empty:
+  text: "{n} on the boat. {m} places are empty"
+  level: K
+ui.dock.boat.over:
+  text: "{n} do not fit on the Ten-Boat"
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

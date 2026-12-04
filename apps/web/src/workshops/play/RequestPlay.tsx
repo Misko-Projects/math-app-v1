@@ -33,6 +33,7 @@ import type {
   ResponseValue,
   StimulusSpec,
   WidgetAction,
+  WidgetConfig,
   WorkshopId,
 } from '@number-island/shared';
 import {
@@ -105,6 +106,8 @@ export interface SceneMoment {
   phase: Phase;
   /** The right / look-again / onward cue of the answer just given. */
   cue: Cue | null;
+  /** The answer that cue is for, as the checker got it, with the widget it was given in; null without a cue. */
+  given: { widget: WidgetConfig; response: ResponseValue } | null;
 }
 
 /** One request on screen. The runner is the app's (02 §5.6); `onLeave` gets what it produced. */
@@ -131,6 +134,7 @@ export function RequestPlay({
     showPhase(p);
   }, []);
   const [cue, setCue] = useState<Cue | null>(null);
+  const [given, setGiven] = useState<SceneMoment['given']>(null);
   const [line, setLine] = useState<SpokenLine | null>(null);
   const [picture, setPicture] = useState<StimulusSpec | null>(null);
   const [breakOffer, setBreakOffer] = useState(false);
@@ -430,6 +434,7 @@ export function RequestPlay({
 
   /** The child's answer on their turn in a faded example. */
   const onTurn = (turn: PierLessonStep, response: ResponseValue) => {
+    setGiven({ widget: turn.widget, response });
     setPhase('checking');
     const latencyMs = time.elapsed();
     time.pause();
@@ -497,6 +502,7 @@ export function RequestPlay({
       end(runner);
       return;
     }
+    if (item) setGiven({ widget: item.widget, response });
     setPhase('checking');
     setLine(null);
     const latencyMs = time.elapsed();
@@ -616,7 +622,7 @@ export function RequestPlay({
     );
   }
 
-  const moment: SceneMoment = { key: itemKey, phase, cue };
+  const moment: SceneMoment = { key: itemKey, phase, cue, given: cue ? given : null };
   const progressNow = runner.progress();
 
   const lessonControls = step
@@ -679,6 +685,10 @@ export function RequestPlay({
       onInteract={(e) => {
         idle.current?.touch();
         trace.current.push(e);
+        // The child is at work on another try: the scene no longer shows the answer before it.
+        if (phaseNow.current === 'answer' || phaseNow.current === 'turn') {
+          setGiven((g) => (g ? null : g));
+        }
       }}
     />
   );

@@ -1,0 +1,259 @@
+/*
+ * The Ten-Boat Dock's ground (05 §4 W3; felt & stitch, 05 §11): a dock by the water, by day, in the
+ * margins only. The pier's own felt day sky behind the header and down the 24 px sides, the
+ * island's shallows felt from the mat's foot, and across the footer a felt pier from each side
+ * with the water between them, where the Ten-Boat floats. The mat stays the shared linen, so every
+ * counted and read mark in the widget keeps its lesson contrast. Literal colours: the screen is not
+ * inside a felt scene root.
+ *
+ * On the piers a child counts the planks: their edge (#7a5634) is 4.6:1 on the pier's felt
+ * (#e9ddc4); the empty places are the same edge, dashed. The beads sit on the pier too, with a
+ * dark edge. On the water the boat's hull (#3f5e8a) is 3.2:1 on the shallows; an empty seat's
+ * dashed ring (#2f3e5a) is 7:1 on its pale fill.
+ */
+.ni-dock {
+  --dock-sky: #c3d3df;
+  --dock-water: #a4bed5;
+  --dock-water-edge: #7f9dbb;
+  --dock-pier: #e9ddc4;
+  --dock-pier-edge: #bfa27a;
+  --dock-ink: #62574a;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--dock-sky);
+  background-blend-mode: soft-light;
+}
+.ni-dock__water {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--dock-water-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--dock-water);
+  background-blend-mode: soft-light;
+}
+/* A pier: plain felt boards from the screen's edge, a stitch inside its edge, no seams. */
+.ni-dock-pier {
+  position: relative;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--dock-pier);
+  background-blend-mode: soft-light;
+  border: 3px solid var(--dock-pier-edge);
+}
+.ni-dock-pier--left {
+  margin-inline-start: -1.5rem;
+  border-inline-start: 0;
+  border-radius: 0 14px 14px 0;
+}
+.ni-dock-pier--right {
+  margin-inline-end: -1.5rem;
+  border-inline-end: 0;
+  border-radius: 14px 0 0 14px;
+}
+/* The piers' posts in the side margins, standing in the water. */
+.ni-dock__post {
+  width: 14px;
+  height: 30px;
+  border-radius: 5px;
+  background: #c89a69;
+  border: 2px solid #8e6741;
+}
+
+/* More than ten who do not fit: a felt tag with how many, its ink numeral 9:1 on the felt. */
+.ni-dock-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 1.75rem;
+  padding: 0 0.375rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--dock-pier-edge);
+  background: #fffbf2;
+  color: #3a3128;
+  font-family: var(--font-display, inherit);
+  font-weight: 800;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+/* The progress beads, small beside the planks (the planks are the product), edged to read on the pier. */
+.ni-dock-beads .ni-bead {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+  border-color: var(--dock-ink);
+}
+.ni-dock-beads .ni-bead[data-done="true"] {
+  width: 13px;
+  height: 13px;
+}
+.ni-dock-beads [role="progressbar"] {
+  gap: 0.25rem;
+}
+/* An answer leaves seats empty: they bob once, the reason the boat stays (rule 2). */
+@keyframes ni-dock-seat-bob {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-4px);
+  }
+}
+.ni-dock-seat-empty {
+  transform-box: fill-box;
+  animation: ni-dock-seat-bob 500ms ease-out 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-dock-seat-empty {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-dock-seat-empty {
+  animation: none;
+}
+/* It sails: out along the water and back, rocking a little, within its own place. */
+@keyframes ni-dock-sail {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateX(10px) rotate(-1.5deg);
+  }
+  60% {
+    transform: translateX(16px) rotate(1deg);
+  }
+}
+.ni-dock-boat[data-sails="true"] .ni-dock-boat__ride {
+  animation: ni-dock-sail 1600ms ease-in-out 200ms 1 backwards;
+}
+
+/* A plank is in place: it settles as the flying plank lands (the plank is there at once). */
+@keyframes ni-dock-set {
+  0% {
+    transform: translateY(-6px) scale(1.1);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-dock-slot[data-set="true"][data-newest="true"] {
+  animation: ni-dock-set 300ms ease-out 600ms 1 backwards;
+}
+/* A wrong first try: the next empty place wobbles and stays empty (rule 2). */
+@keyframes ni-dock-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-2px) rotate(-10deg);
+  }
+  40%,
+  80% {
+    transform: translateX(2px) rotate(8deg);
+  }
+}
+.ni-dock-slot[data-wobble="true"] {
+  animation: ni-dock-wobble 900ms ease-in-out 1;
+}
+/* A right answer with every plank in place: the row hops once, one plank after another. */
+@keyframes ni-dock-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-7px);
+  }
+}
+[data-testid="dock-tray"][data-hop="true"] .ni-dock-slot > svg {
+  animation: ni-dock-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-dock-boat[data-sails="true"] .ni-dock-boat__ride,
+  .ni-dock-slot[data-set="true"][data-newest="true"],
+  .ni-dock-slot[data-wobble="true"],
+  [data-testid="dock-tray"][data-hop="true"] .ni-dock-slot > svg {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-dock-boat[data-sails="true"] .ni-dock-boat__ride,
+[data-reduced-motion="true"] .ni-dock-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-dock-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="dock-tray"][data-hop="true"] .ni-dock-slot > svg {
+  animation: none;
+}
+
+/* The summary's picture: the dock by day in felt, with an even stitch inside its edge. */
+.ni-dock-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d3df;
+  background-blend-mode: soft-light;
+}
+.ni-dock-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-dock-panel__water {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #a4bed5;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #7f9dbb;
+}
+/* The boat comes in to the pier (0–1 s), then the planks go along the pier to the Storehouse (1–2 s). Never past where they rest. */
+@keyframes ni-dock-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-dock-store {
+  0% {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-dock-arrive {
+  animation: ni-dock-arrive 1000ms ease-out 1 backwards;
+}
+.ni-dock-store {
+  animation: ni-dock-store 1000ms ease-out 1000ms 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-dock-arrive,
+  .ni-dock-store {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-dock-arrive,
+[data-reduced-motion="true"] .ni-dock-store {
+  animation: none;
+}

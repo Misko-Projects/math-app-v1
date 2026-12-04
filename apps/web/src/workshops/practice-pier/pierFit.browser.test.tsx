@@ -54,9 +54,13 @@ import { groveDressing } from '../lantern-grove/dressing';
 import { GroveParade } from '../lantern-grove/GroveParade';
 import { createGroveTally, GroveBottom, groveGround } from '../lantern-grove/GroveScene';
 import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
+import type { SceneMoment } from '../play/RequestPlay';
 import { roadCrew } from '../road-crew';
 import { RoadCrewBottom, roadGround } from '../road-crew/RoadCrewScene';
 import { RoadParade } from '../road-crew/RoadParade';
+import { tenBoatDock } from '../ten-boat-dock';
+import { DockParade } from '../ten-boat-dock/DockParade';
+import { DockBottom, dockGround } from '../ten-boat-dock/DockScene';
 import {
   FIT_SEED_EXCEPTIONS,
   FIT_VIEWPORTS,
@@ -96,6 +100,23 @@ const FALLBACK = 'the widget did not render (fallback)';
 
 const CONTROLS =
   'button, input, select, textarea, [role="button"], [role="slider"], [tabindex="0"]';
+
+/**
+ * The widest row the Ten-Boat Dock draws: ten and some built wrong on a rekenrek of 9 + 10, so nine
+ * aboard, one seat empty and ten waiting on the pier.
+ */
+const WIDEST_BOAT = {
+  widget: {
+    format: 'rekenrek',
+    rows: 2,
+    preset: [0, 0],
+    mode: 'make-ten',
+    target: 20,
+    rowRule: 'fill-top-first',
+    thenAsk: null,
+  },
+  response: { kind: 'state', value: { rows: [9, 10] } },
+} as const satisfies NonNullable<SceneMoment['given']>;
 
 /** A grove tally with this many lanterns lit. */
 const groveTally = (lit: number) => {
@@ -156,6 +177,8 @@ function show(
   placementBoxes?: number,
   /** In Lantern Grove's screen (#27 W2): its ground, its dressing and a string of this many lanterns. */
   groveLanterns?: number,
+  /** In the Ten-Boat Dock's screen (#28 W3): this many plank places, the widest boat row. */
+  dockPlanks?: number,
 ) {
   const { answer: _answer, ...presented } = item;
   if (!again) shown += 1;
@@ -167,22 +190,34 @@ function show(
     >
       <PlayItemScreen
         workshop={
-          groveLanterns !== undefined
-            ? lanternGrove.id
-            : roadCrewStones === undefined
-              ? undefined
-              : roadCrew.id
+          dockPlanks !== undefined
+            ? tenBoatDock.id
+            : groveLanterns !== undefined
+              ? lanternGrove.id
+              : roadCrewStones === undefined
+                ? undefined
+                : roadCrew.id
         }
         ground={
-          groveLanterns !== undefined
-            ? groveGround
-            : roadCrewStones === undefined
-              ? undefined
-              : roadGround
+          dockPlanks !== undefined
+            ? dockGround
+            : groveLanterns !== undefined
+              ? groveGround
+              : roadCrewStones === undefined
+                ? undefined
+                : roadGround
         }
         dressing={groveLanterns === undefined ? undefined : groveDressing}
         bottom={
-          groveLanterns !== undefined ? (
+          dockPlanks !== undefined ? (
+            <DockBottom
+              done={3}
+              total={dockPlanks + 4}
+              reward={dockPlanks}
+              tally={groveTally(dockPlanks - 2)}
+              moment={{ key: shown, cue: { kind: 'again', say: 'fb.retry' }, given: WIDEST_BOAT }}
+            />
+          ) : groveLanterns !== undefined ? (
             <GroveBottom
               done={3}
               total={groveLanterns + 4}
@@ -1930,6 +1965,225 @@ describe.each(FIT_VIEWPORTS)('Road Crew fits its formats at %s (#27)', (viewport
       }
   });
 });
+
+describe.each(FIT_VIEWPORTS)(
+  'Ten-Boat Dock fits its formats at %s (#28)',
+  (viewport: FitViewport) => {
+    /** The most planks a request makes: one per planned item, 10 at most (grade 2). */
+    const PLANKS = 10;
+    const stageSize = () => {
+      const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+      return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
+    };
+    /** A drawn Pebbling's painted box: its shapes, not its padded drawing box. */
+    const painted = (el: Element) => {
+      const boxes = [...el.querySelectorAll('path, ellipse, circle, rect')]
+        .filter((n) => !n.closest('defs, pattern, clipPath, mask'))
+        .map((n) => n.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
+      return {
+        left: Math.min(...boxes.map((r) => r.left)),
+        right: Math.max(...boxes.map((r) => r.right)),
+      };
+    };
+
+    it("every template it plays (CPS, ADD) fits with the pier's room; ten seats in two fives and the widest row fit", async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const { graph } = content.store;
+      const strands = tenBoatDock.routeStrands ?? [];
+      const templates = Object.values(graph.templates)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .filter((t) => tenBoatDock.formats.includes(t.format))
+        .filter((t) => strands.includes(graph.skills[t.skillId]?.strand as never))
+        .filter((t) => !(ONLY && !ONLY.includes(t.format) && !ONLY.includes(t.id)))
+        // What does not fit the pier yet (`pierFitAllowlist.ts`) does not fit here either.
+        .filter((t) => !fitAllowance(t, viewport));
+      for (const format of tenBoatDock.formats) {
+        expect(
+          templates.some((t) => t.format === format),
+          format,
+        ).toBe(true);
+      }
+      const failing: string[] = [];
+      for (const template of templates) {
+        const item = engine.generateItem(template, 1);
+        const ageMode = ageModeOf(template);
+        show(item, ageMode);
+        await measure(template.id);
+        const pierRoom = stageSize();
+        const states: FeedbackState[] = ageMode === 'k' ? [{}] : [{}, { line: longestLine(item) }];
+        for (const state of states) {
+          show(item, ageMode, state, undefined, false, undefined, undefined, PLANKS);
+          const misfit = await measure(template.id);
+          if (!state.line && stageSize() !== pierRoom) {
+            misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom}`);
+          }
+          const frameEl = document.querySelector<HTMLElement>('[data-testid="pier"]');
+          if (frameEl?.dataset.workshop !== tenBoatDock.id) misfit.push('not the dock screen');
+          const tray = document.querySelector<HTMLElement>('[data-testid="dock-tray"]');
+          if (tray?.dataset.total !== String(PLANKS)) misfit.push('the planks are not drawn');
+          for (const [what, el] of [
+            ['the planks', tray],
+            ['the boat', document.querySelector('[data-testid="dock-boat"]')],
+            ['the pier crew', document.querySelector('[data-testid="dock-pier-wait"]')],
+          ] as const) {
+            const box = el?.getBoundingClientRect();
+            if (
+              !box ||
+              box.left < 0 ||
+              box.right > width + SLACK_PX ||
+              box.bottom > height + SLACK_PX
+            ) {
+              misfit.push(`${what} off the screen`);
+            }
+          }
+          if (misfit.length > 0) {
+            failing.push(
+              `${template.id} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
+            );
+          }
+        }
+        if (SHOTS.includes(template.id)) {
+          await page.screenshot({ path: `__fit__/${template.id}-ten-boat-dock-${viewport}.png` });
+        }
+      }
+      // The boat on the last screen: nine aboard and one seat empty, in two fives, none of them
+      // drawn narrower than 22 px; the gap between the fives is clear; the mast is beside the seats.
+      const boat = document.querySelector<HTMLElement>('[data-testid="dock-boat"]');
+      const seats = [...(boat?.querySelectorAll('[data-seat]') ?? [])].sort(
+        (a, b) => Number(a.getAttribute('data-seat')) - Number(b.getAttribute('data-seat')),
+      );
+      expect(seats.map((s) => s.getAttribute('data-taken'))).toEqual([
+        ...Array(9).fill('true'),
+        'false',
+      ]);
+      const boxes = seats.map((s) =>
+        s.getAttribute('data-taken') === 'true' ? painted(s) : s.getBoundingClientRect(),
+      );
+      for (const [i, b] of boxes.entries()) {
+        expect(
+          b.right - b.left,
+          `seat ${i} is ${(b.right - b.left).toFixed(1)} px wide`,
+        ).toBeGreaterThanOrEqual(22);
+      }
+      const gap = (boxes[5]?.left ?? 0) - (boxes[4]?.right ?? 0);
+      const within = Math.min(
+        ...[0, 1, 2, 3, 5, 6, 7, 8].map((i) => (boxes[i + 1]?.left ?? 0) - (boxes[i]?.right ?? 0)),
+      );
+      console.info(
+        `dock at ${viewport}: gap between the fives ${gap.toFixed(1)} px, within a five ≥ ${within.toFixed(1)} px`,
+      );
+      expect(gap).toBeGreaterThan(within + 6);
+      const mast = boat?.querySelector('[data-part="mast"]')?.getBoundingClientRect();
+      expect(mast && mast.left).toBeGreaterThan(boxes[9]?.right ?? Number.POSITIVE_INFINITY);
+      console.info(
+        `Ten-Boat Dock fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
+      );
+      expect(failing, 'templates that do not fit the dock screen').toEqual([]);
+    });
+
+    it('the summary fits; the boat and the planks are never clipped, at rest or in motion', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      for (const motion of [false, true])
+        for (const ageMode of ['k', 'g1-up'] as const)
+          for (const made of [PLANKS, 3, 0]) {
+            const what = `summary ${ageMode}${motion ? ' in motion' : ''}, ${made} planks`;
+            root.render(
+              <UiProvider
+                ageMode={ageMode}
+                reducedMotion={!motion}
+                narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+              >
+                <PlayFrame
+                  top={<HomeButton onPress={() => {}} />}
+                  testId="pier-summary"
+                  shore="full"
+                  workshop={tenBoatDock.id}
+                  ground={dockGround}
+                >
+                  <div className="flex h-full flex-col items-center justify-center gap-8">
+                    <div className="flex items-center gap-5">
+                      <SpeechBubble say="ui.dock.done" tail="none" tone="sun" showText />
+                      <ReplayButton onPress={() => {}} />
+                    </div>
+                    <DockParade key={what} made={made} />
+                    <BigButton
+                      label="ui.btn.okay"
+                      icon={<icons.CheckIcon tone="light" />}
+                      tone="leaf"
+                      showLabel
+                      onPress={() => {}}
+                    />
+                  </div>
+                </PlayFrame>
+              </UiProvider>,
+            );
+            for (let i = 0; i < 10; i += 1) await frame();
+            const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+            expect(stage && misfits(stage), what).toEqual([]);
+            const parade = document.querySelector<HTMLElement>('[data-testid="dock-parade"]');
+            const p = parade?.getBoundingClientRect();
+            const border = 3;
+            const inside = (el: Element) => {
+              const r = el.getBoundingClientRect();
+              return (
+                !!p &&
+                r.left >= p.left + border - SLACK_PX &&
+                r.right <= p.right - border + SLACK_PX &&
+                r.top >= p.top + border - SLACK_PX &&
+                r.bottom <= p.bottom - border + SLACK_PX
+              );
+            };
+            const pieces = () => [
+              ...(parade?.querySelectorAll(
+                '[data-testid="dock-parade-boat"] [data-seat], [data-testid="dock-parade-boat"] svg, [data-plank-piece="flat"], [data-part="storehouse"]',
+              ) ?? []),
+            ];
+            const motions = parade?.getAnimations({ subtree: true }) ?? [];
+            if (motion) expect(motions.length, `${what}: it moves`).toBeGreaterThan(0);
+            for (const t of motion ? [0, 250, 500, 800, 1000, 1300, 1600, 1999] : [null]) {
+              for (const a of motions) {
+                a.pause();
+                if (t !== null) a.currentTime = t;
+              }
+              for (const m of pieces()) {
+                expect(
+                  inside(m),
+                  `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} ${m.getAttribute('data-part') ?? m.closest('[data-testid]')?.getAttribute('data-testid')} clipped: ${[m.getBoundingClientRect(), p].map((r) => (r ? [r.left, r.top, r.right, r.bottom].map(Math.round).join(',') : '')).join(' in ')}`,
+                ).toBe(true);
+              }
+            }
+            // The motion settles (the Pebblings' endless idle loops aside).
+            for (const a of motions) {
+              if (a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY) a.finish();
+            }
+            const planks = [...(parade?.querySelectorAll('[data-plank-piece="flat"]') ?? [])];
+            expect(planks.length, what).toBe(made);
+            for (const s of planks) {
+              // A child can count them: 48 px long or more, 14 px thick or more, in the picture.
+              const box = s.getBoundingClientRect();
+              expect(box.width).toBeGreaterThanOrEqual(48);
+              expect(box.height, `${what}: plank thickness`).toBeGreaterThanOrEqual(14);
+              expect(inside(s), `${what}: a plank is clipped`).toBe(true);
+            }
+            // Stacks of five, as the boat seats its crew: two stacks for ten.
+            const stacks = [...(parade?.querySelectorAll('[data-stack]') ?? [])].map((x) =>
+              Number(x.getAttribute('data-stack')),
+            );
+            expect(stacks, what).toEqual(
+              Array.from({ length: Math.ceil(made / 5) }, (_, i) => Math.min(5, made - i * 5)),
+            );
+            expect(
+              parade?.querySelectorAll('[data-testid="dock-parade-boat"] [data-taken="true"]')
+                .length,
+              `${what}: the boat comes home with its crew`,
+            ).toBe(10);
+          }
+    });
+  },
+);
 
 describe.each(FIT_VIEWPORTS)(
   'Lantern Grove fits its formats at %s (#27)',
