@@ -16,6 +16,23 @@
 .ni-cread[data-roomy="true"] {
   justify-content: space-around;
 }
+/*
+ * Kindergarten mode, typed time, on a landscape area that is not roomy (960 × 600 and up to the
+ * roomy size): the face, the answer and the pad side by side, in that order. At 80 px the 3 × 4
+ * pad is 4 × 84 + 3 × 12 = 372 px tall and the 366 px room cannot hold it; the 4 × 3 pad is 356 px
+ * wide, too wide beside the face and the answer (896 of 834 px) and too tall under the answer
+ * (368+ of 366 px). So this pad keeps 78 px keys here (the owner's named exception for this pad at
+ * 960 × 600, at least 76 px): 4 × 82 + 3 × 12 = 364 px tall, and 284 + 232 + 258 px with two 24 px
+ * gaps = 822 of 834 px wide. Every other target, the boxes and Check, stays 80 px.
+ */
+@media (orientation: landscape) {
+  [data-age-mode="k"] .ni-cread[data-input="digital-pad"]:not([data-roomy="true"]) {
+    column-gap: 24px;
+  }
+  [data-age-mode="k"] .ni-cread[data-input="digital-pad"]:not([data-roomy="true"]) .ni-padarea {
+    --target-min: 78px;
+  }
+}
 .ni-cread__face {
   position: relative;
   flex: none;
