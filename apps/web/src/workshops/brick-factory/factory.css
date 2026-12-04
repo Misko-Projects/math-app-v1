@@ -59,23 +59,120 @@
 }
 
 /*
- * A fuse or a trade: the "before" is there at once; the "after" (the rod, the pallet, or the ten
- * pieces) presses into place under it or beside it. Drawn, so a still and reduced motion show
- * both. Pairs follow one another in the order the sum is worked. Never past where they rest.
+ * A fuse or a trade (05 §4 W5: "the fuse and trade animations make regrouping visible"). The
+ * still picture holds both halves; the motion says which way it went, in under a second a pair,
+ * pairs one after another in the order the sum is worked:
+ * - a fuse: a copy of the ten pieces closes up and settles onto the one they become (down onto the
+ *   rod, or along into the pallet), and the one appears as the copy lands;
+ * - a trade: a copy of the one piece drops (down to the row, or along to the rods) and comes apart:
+ *   the ten appear as it lands, from close together to their places.
+ * The copy (the ghost) is unseen before and after its flight, so the motion ends on the still
+ * picture. Reduced motion: the still picture only. Nothing moves past where it rests.
  */
-@keyframes ni-factory-press {
+.ni-factory-ghost {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes ni-factory-fuse-row {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(var(--dy)) scaleX(0.985);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--dy)) scaleX(0.985);
+  }
+}
+@keyframes ni-factory-fuse-side {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(var(--dx)) scaleX(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx)) scaleX(0.6);
+  }
+}
+@keyframes ni-factory-drop-row {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(var(--dy));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(var(--dy));
+  }
+}
+@keyframes ni-factory-drop-side {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  55% {
+    opacity: 1;
+    transform: translateX(var(--dx));
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+@keyframes ni-factory-settle {
   0% {
     opacity: 0;
-    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes ni-factory-apart {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.6);
   }
   100% {
     opacity: 1;
     transform: none;
   }
 }
+.ni-factory-pair .ni-factory-ghost--row,
+.ni-factory-pair .ni-factory-ghost--side {
+  transform-origin: left center;
+  animation: 700ms ease-in-out calc(200ms + var(--n) * 900ms) 1 both;
+}
+.ni-factory-pair--fuse .ni-factory-ghost--row {
+  animation-name: ni-factory-fuse-row;
+}
+.ni-factory-pair--fuse .ni-factory-ghost--side {
+  animation-name: ni-factory-fuse-side;
+}
+.ni-factory-pair--trade .ni-factory-ghost--row {
+  animation-name: ni-factory-drop-row;
+}
+.ni-factory-pair--trade .ni-factory-ghost--side {
+  animation-name: ni-factory-drop-side;
+}
 .ni-factory-pair .ni-factory-after {
-  animation: ni-factory-press 420ms ease-out 1 backwards;
-  animation-delay: calc(250ms + var(--n) * 500ms);
+  transform-origin: left center;
+  animation: 300ms ease-out calc(650ms + var(--n) * 900ms) 1 backwards;
+}
+.ni-factory-pair--fuse .ni-factory-after {
+  animation-name: ni-factory-settle;
+}
+.ni-factory-pair--trade .ni-factory-after {
+  animation-name: ni-factory-apart;
 }
 /* A wrong answer: the clay slumps into its lump and rests. */
 @keyframes ni-factory-slump {
@@ -137,6 +234,8 @@
   animation-delay: calc(var(--i) * 60ms);
 }
 @media (prefers-reduced-motion: reduce) {
+  .ni-factory-pair .ni-factory-ghost--row,
+  .ni-factory-pair .ni-factory-ghost--side,
   .ni-factory-pair .ni-factory-after,
   .ni-factory-lump,
   .ni-factory-slot[data-set="true"][data-newest="true"],
@@ -145,6 +244,8 @@
     animation: none;
   }
 }
+[data-reduced-motion="true"] .ni-factory-pair .ni-factory-ghost--row,
+[data-reduced-motion="true"] .ni-factory-pair .ni-factory-ghost--side,
 [data-reduced-motion="true"] .ni-factory-pair .ni-factory-after,
 [data-reduced-motion="true"] .ni-factory-lump,
 [data-reduced-motion="true"] .ni-factory-slot[data-set="true"][data-newest="true"],
@@ -191,7 +292,7 @@
 }
 @keyframes ni-factory-store {
   0% {
-    transform: translateX(-30%);
+    transform: translateX(-24px);
     opacity: 0;
   }
   100% {

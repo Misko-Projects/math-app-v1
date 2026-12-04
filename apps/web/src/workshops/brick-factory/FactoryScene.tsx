@@ -29,6 +29,8 @@ import './factory.css';
 
 // ---------------------------------------------------------------- clay and bricks
 
+/** The clay yard under the footer (`factory.css` --factory-yard). */
+export const YARD = '#ead9bf';
 /** Raw clay (the units, rods and pallets): its edge is 5:1 on the yard (#ead9bf). */
 export const CLAY = { fill: '#e7a978', side: '#d38d5a', edge: '#8a4a26', stitch: '#fff3e2' };
 /** Fired brick (the product): its edge is 7:1 on the yard. */
@@ -289,29 +291,63 @@ export function FeltBrick({
 
 // ---------------------------------------------------------------- the kiln and the lump
 
-/** The kiln: a round felt oven of fired brick with an arched mouth; `brick` puts a new brick in its mouth. 52 × 50. */
+/** The kiln's size (px): it stands at one place in the band whatever the answer. */
+export const KILN_W = 56;
+const KILN_H = 50;
+const KILN_EDGE = '#8a4a26';
+
+/**
+ * The kiln: a round felt oven of fired brick with an arched mouth, warm inside (not dark);
+ * `brick` puts the brick just made in its mouth, drawn the size of a brick in the tray.
+ */
 export function Kiln({ brick = false }: { brick?: boolean }) {
   return (
-    <svg width="52" height="50" viewBox="0 0 52 50" aria-hidden="true" data-part="kiln">
-      <path d="M4 48V24C4 11 14 3 26 3S48 11 48 24V48Z" fill="#d9a07a" />
-      <path d="M4 40H48V48H4Z" fill="#c98a63" />
-      <path d="M9 21C11 13 18 8 26 8" fill="none" stroke="#fff3e2" strokeWidth="1.2" strokeDasharray="2.6 2.2" />
-      {/* The mouth: warm, not dark. */}
-      <path d="M15 48V36C15 29 20 25 26 25S37 29 37 36V48Z" fill="#f2c15b" />
-      <path d="M18 48V38C18 33 22 30 26 30S34 33 34 38V48Z" fill="#f6d987" />
+    <span className="relative inline-block leading-[0]">
+      <KilnArt />
       {brick ? (
-        <g transform="translate(14 32) scale(0.92)">
+        // The brick just made, the same drawing and size as a brick in the tray, in the mouth.
+        <span className="absolute leading-[0]" style={{ left: 15, top: 26 }} data-part="kiln-brick">
           <FeltBrick size={26} />
-        </g>
+        </span>
       ) : null}
+    </span>
+  );
+}
+
+function KilnArt() {
+  return (
+    <svg
+      width={KILN_W}
+      height={KILN_H}
+      viewBox={`0 0 ${KILN_W} ${KILN_H}`}
+      overflow="visible"
+      aria-hidden="true"
+      data-part="kiln"
+    >
+      <path d="M2 49V24C2 10 13 1 28 1S54 10 54 24V49Z" fill="#d9a07a" />
+      <path d="M2 41H54V49H2Z" fill="#c98a63" />
       <path
-        d="M4 48V24C4 11 14 3 26 3S48 11 48 24V48Z"
+        d="M7 21C9 12 17 6 28 6"
         fill="none"
-        stroke="#8a4a26"
+        stroke="#fff3e2"
+        strokeWidth="1.2"
+        strokeDasharray="2.6 2.2"
+      />
+      <path d="M11 49V34C11 25.5 18.5 20 28 20S45 25.5 45 34V49Z" fill="#f2c15b" />
+      <path d="M14 49V35.5C14 29 20 24.5 28 24.5S42 29 42 35.5V49Z" fill="#f6d987" />
+      <path
+        d="M2 49V24C2 10 13 1 28 1S54 10 54 24V49Z"
+        fill="none"
+        stroke={KILN_EDGE}
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      <path d="M15 48V36C15 29 20 25 26 25S37 29 37 36V48" fill="none" stroke="#8a4a26" strokeWidth="1.6" />
+      <path
+        d="M11 49V34C11 25.5 18.5 20 28 20S45 25.5 45 34V49"
+        fill="none"
+        stroke={KILN_EDGE}
+        strokeWidth="1.6"
+      />
     </svg>
   );
 }
@@ -345,78 +381,68 @@ export function ClayLump() {
 
 // ---------------------------------------------------------------- a fuse or a trade
 
-/** How ten units and their rod stand together: one row over the rod (kept), or a 5+5 block beside it. */
-export type UnitPairLayout = 'row' | 'block';
-
-/** Ten units in a 5 + 5 block (the look check's other arrangement). */
-function UnitBlock() {
-  const w = 5 * UNIT + 4 * UNIT_GAP;
-  return (
-    <svg width={w} height={2 * UNIT + 2} viewBox={`0 0 ${w} ${2 * UNIT + 2}`} aria-hidden="true" data-clay="ten-units">
-      {Array.from({ length: 10 }, (_, i) => (
-        <ClayBar
-          // biome-ignore lint/suspicious/noArrayIndexKey: units have no identity beyond their place
-          key={i}
-          w={UNIT}
-          x={(i % 5) * (UNIT + UNIT_GAP)}
-          y={i < 5 ? 0 : UNIT + 2}
-        />
-      ))}
-    </svg>
-  );
-}
+/** The room between the two halves of a pair (px). */
+const PAIR_GAP_ROW = 4;
+const PAIR_GAP_SIDE = 10;
 
 /**
  * One fuse or trade, as a held picture read top to bottom (units and rod) or left to right (rods
  * and pallet): before, then after. A fuse: the ten pieces, then the one they became. A trade: the
- * one piece, then the ten it was broken into.
+ * one piece, then the ten it was broken into. The picture holds the equivalence; the direction is
+ * the motion's (`factory.css`), where motion is allowed: for a fuse a copy of the ten pieces
+ * closes up and settles into the one, for a trade a copy of the one drops and comes apart into
+ * the ten. The copy (`data-part="ghost"`) ends unseen, so the motion ends on the still picture.
  */
-export function RegroupPair({
-  step,
-  layout = 'row',
-  index = 0,
-}: {
-  step: RegroupStep;
-  layout?: UnitPairLayout;
-  /** Its place among the pairs shown (the order the sum is worked), for the arrival's delay. */
-  index?: number;
-}) {
+export function RegroupPair({ step, index = 0 }: { step: RegroupStep; index?: number }) {
   const style = { '--n': index } as CSSProperties;
   const common = {
-    className: 'ni-factory-pair flex-none',
+    className: `ni-factory-pair ni-factory-pair--${step.kind} relative flex-none`,
     style,
     'data-step': step.kind,
     'data-place': step.place,
     'data-testid': 'factory-pair',
   } as const;
+  const fuse = step.kind === 'fuse';
   if (step.place === 1) {
     const ten = <TenRods />;
     const one = <ClayPallet />;
     return (
       <span {...common} data-layout="side">
-        <span className="flex items-end gap-2.5">
-          {step.kind === 'fuse' ? ten : one}
-          <span className="ni-factory-after">{step.kind === 'fuse' ? one : ten}</span>
-        </span>
-      </span>
-    );
-  }
-  if (layout === 'block') {
-    return (
-      <span {...common} data-layout="block">
-        <span className="flex items-center gap-2.5">
-          {step.kind === 'fuse' ? <UnitBlock /> : <ClayRod />}
-          <span className="ni-factory-after">{step.kind === 'fuse' ? <ClayRod /> : <UnitBlock />}</span>
+        <span className="relative flex items-end" style={{ gap: PAIR_GAP_SIDE }}>
+          <span className="block leading-[0]" data-part="before">
+            {fuse ? ten : one}
+          </span>
+          <span className="ni-factory-after block leading-[0]" data-part="after">
+            {fuse ? one : ten}
+          </span>
+          <span
+            aria-hidden="true"
+            className="ni-factory-ghost ni-factory-ghost--side absolute bottom-0 left-0 leading-[0]"
+            style={{ '--dx': `${(fuse ? RODS_W : PALLET_W) + PAIR_GAP_SIDE}px` } as CSSProperties}
+            data-part="ghost"
+          >
+            {fuse ? ten : one}
+          </span>
         </span>
       </span>
     );
   }
   return (
     <span {...common} data-layout="row">
-      <span className="flex flex-col gap-1">
-        {step.kind === 'fuse' ? <UnitRow /> : <ClayRod />}
-        <span className="ni-factory-after block leading-[0]">
-          {step.kind === 'fuse' ? <ClayRod /> : <UnitRow />}
+      <span className="relative flex flex-col" style={{ gap: PAIR_GAP_ROW }}>
+        <span className="block leading-[0]" data-part="before">
+          {fuse ? <UnitRow /> : <ClayRod />}
+        </span>
+        <span className="ni-factory-after block leading-[0]" data-part="after">
+          {fuse ? <ClayRod /> : <UnitRow />}
+        </span>
+        <span
+          aria-hidden="true"
+          className="ni-factory-ghost ni-factory-ghost--row absolute top-0 left-0 leading-[0]"
+          style={{ '--dy': `${UNIT + PAIR_GAP_ROW}px` } as CSSProperties}
+          data-part="ghost"
+        >
+          {fuse ? <UnitRow /> : <ClayRod />}
         </span>
       </span>
     </span>
@@ -441,18 +467,13 @@ export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): 
 }
 
 /**
- * The kiln's place: the kiln (idle), the kiln with its new brick (a right answer that does not
- * regroup), the fuses and trades (a right answer that does), or the lump (a wrong one).
+ * The kiln's place, read left to right as the factory works: the clay (the fuses and trades of a
+ * right answer that regroups, or the lump after a wrong one), then the kiln, then (in the tray)
+ * the bricks. The kiln stands at the same place in every state, against the tray, with its new
+ * brick in its mouth after a right answer; only two pairs (a three-digit order that regroups
+ * twice) take its room at 960 × 600, so it steps aside for them.
  */
-export function KilnPlace({
-  view,
-  momentKey,
-  layout = 'row',
-}: {
-  view: FactoryView;
-  momentKey: string | number;
-  layout?: UnitPairLayout;
-}) {
+export function KilnPlace({ view, momentKey }: { view: FactoryView; momentKey: string | number }) {
   const t = useNarrationText();
   const steps = view?.kind === 'made' ? view.steps : [];
   const label =
@@ -463,6 +484,7 @@ export function KilnPlace({
         : steps.length > 0
           ? steps.map((s) => t(STEP_LABEL[`${s.kind}-${s.place}`])).join(' ')
           : t('ui.factory.brick');
+  const kiln = steps.length < 2;
   return (
     <>
       {/* Said without moving focus (06: a screen reader hears what the picture shows); never a number. */}
@@ -474,25 +496,24 @@ export function KilnPlace({
         role="img"
         aria-label={label}
         className="ni-factory-kiln relative flex flex-none items-end gap-3"
-        style={{ height: 50 }}
+        style={{ height: KILN_H }}
         data-testid="factory-kiln"
         data-view={view === null ? 'idle' : view.kind}
         data-steps={steps.map((s) => `${s.kind}-${s.place}`).join(' ')}
       >
-        {steps.length > 0 ? (
-          steps.map((s, i) => (
-            <RegroupPair key={`${s.kind}-${s.place}`} step={s} layout={layout} index={i} />
-          ))
-        ) : (
-          <>
+        {steps.map((s, i) => (
+          <RegroupPair key={`${s.kind}-${s.place}`} step={s} index={i} />
+        ))}
+        {view?.kind === 'lump' ? (
+          <span className="ni-factory-lump mb-0.5 flex-none">
+            <ClayLump />
+          </span>
+        ) : null}
+        {kiln ? (
+          <span className="flex-none leading-[0]" data-testid="factory-kiln-oven">
             <Kiln brick={view?.kind === 'made'} />
-            {view?.kind === 'lump' ? (
-              <span className="ni-factory-lump mb-0.5 flex-none">
-                <ClayLump />
-              </span>
-            ) : null}
-          </>
-        )}
+          </span>
+        ) : null}
       </div>
     </>
   );
@@ -565,7 +586,6 @@ export function FactoryBottom({
   reward,
   tally,
   moment,
-  layout = 'row',
 }: {
   done: number;
   total: number;
@@ -573,7 +593,6 @@ export function FactoryBottom({
   reward: number;
   tally: TrayTally;
   moment: Pick<SceneMoment, 'key' | 'cue' | 'given' | 'missed'>;
-  layout?: UnitPairLayout;
 }) {
   const { lit, glow } = useTrayTally(tally);
   const view = viewFor(moment);
@@ -582,8 +601,9 @@ export function FactoryBottom({
       <div className="ni-factory-beads flex min-w-0 flex-none">
         <Beads done={done} total={total} />
       </div>
-      <div className="-my-[11px] flex min-w-0 flex-1 justify-center">
-        <KilnPlace view={view} momentKey={moment.key} layout={layout} />
+      {/* The kiln's place keeps to the tray's side, so the kiln never moves. */}
+      <div className="-my-[11px] flex min-w-0 flex-1 justify-end">
+        <KilnPlace view={view} momentKey={moment.key} />
       </div>
       <div className="-my-2.5 flex flex-none items-center">
         <BrickTray

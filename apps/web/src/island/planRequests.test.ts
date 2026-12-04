@@ -117,13 +117,15 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('lantern-grove').id).toBe('lantern-grove');
     expect(workshopFor('ten-boat-dock').id).toBe('ten-boat-dock');
     expect(workshopFor('treasure-beach').id).toBe('treasure-beach');
-    expect(workshopFor('brick-factory').id).toBe('practice-pier');
+    expect(workshopFor('brick-factory').id).toBe('brick-factory');
+    expect(workshopFor('garden-terraces').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
       'lantern-grove',
       'ten-boat-dock',
       'treasure-beach',
+      'brick-factory',
     ]);
   });
 
@@ -365,6 +367,10 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('treasure-beach', 'CMP.04')).toBe('treasure-beach');
     expect(route('treasure-beach', 'PV.17')).toBe('treasure-beach');
     expect(route('treasure-beach', 'FRA.06')).toBe('practice-pier');
+    expect(route('brick-factory', 'PV.12')).toBe('brick-factory');
+    expect(route('brick-factory', 'MDA.17')).toBe('brick-factory');
+    expect(route('brick-factory', 'ADD.04')).toBe('practice-pier');
+    expect(route('brick-factory', 'MUL.05')).toBe('practice-pier');
     expect(route('road-crew', 'CNT.11')).toBe('road-crew');
     expect(route('road-crew', 'CMP.06')).toBe('road-crew');
     expect(route('road-crew', 'TIM.08')).toBe('practice-pier');
@@ -386,6 +392,12 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     const env = testEnv();
     const store = await env.open();
     await store.putProfile(kid);
+    // The skills first: a workshop unlocked by a skill (the Brick Factory, CPS.04) is placed only
+    // once that skill is practiced.
+    for (const s of Object.values(graph.skills)) {
+      if (s.id === skillId) continue;
+      await store.append('skill.override', { skillId: s.id, to: 'mastered' }, { childId: CHILD_K });
+    }
     for (const [i, buildingId] of buildings.entries()) {
       await store.append(
         'building.placed',
@@ -393,10 +405,8 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
         { childId: CHILD_K },
       );
     }
-    for (const s of Object.values(graph.skills)) {
-      if (s.id === skillId) continue;
-      await store.append('skill.override', { skillId: s.id, to: 'mastered' }, { childId: CHILD_K });
-    }
+    const placed = Object.values((await store.island()).buildings).map((b) => b.buildingId);
+    expect(placed.sort()).toEqual([...buildings].sort());
     const where: string[] = [];
     for (let visit = 0; visit < 6; visit += 1) {
       env.clock.advance(60 * 60_000);
@@ -433,6 +443,23 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
       expect(await playedFor(skillId, ['treasure-beach'])).toEqual(['treasure-beach']);
     },
   );
+
+  // #29: the factory hosts the lesson template and a constructed template of these skills, so the
+  // planner can send their requests there; before it stands they play on the pier.
+  it.each(['PV.12', 'MDA.03', 'MDA.10', 'MDA.17'])(
+    'place value and add/subtract with regrouping (%s) play on the pier, then at the Brick Factory once it stands (#29)',
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['brick-factory'])).toEqual(['brick-factory']);
+    },
+  );
+
+  it('the beach keeps its place-value requests, and a story-problem lesson stays on the pier, with the factory built (#29)', async () => {
+    expect(await playedFor('PV.17', ['treasure-beach', 'brick-factory'])).toEqual([
+      'treasure-beach',
+    ]);
+    expect(await playedFor('MDA.06', ['brick-factory'])).toEqual(['practice-pier']);
+  });
 
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {
     const shapes = await playedFor('GEO.01', []);
