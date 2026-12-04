@@ -61,6 +61,9 @@ import { RoadParade } from '../road-crew/RoadParade';
 import { tenBoatDock } from '../ten-boat-dock';
 import { DockParade } from '../ten-boat-dock/DockParade';
 import { DockBottom, dockGround } from '../ten-boat-dock/DockScene';
+import { treasureBeach } from '../treasure-beach';
+import { BeachParade } from '../treasure-beach/BeachParade';
+import { BeachBottom, beachGround } from '../treasure-beach/BeachScene';
 import {
   FIT_SEED_EXCEPTIONS,
   FIT_VIEWPORTS,
@@ -179,6 +182,8 @@ function show(
   groveLanterns?: number,
   /** In the Ten-Boat Dock's screen (#28 W3): this many plank places, the widest boat row. */
   dockPlanks?: number,
+  /** In Treasure Beach's screen (#28 W4): this many gem places and what the dig shows. */
+  beach?: { gems: number; given: SceneMoment['given'] },
 ) {
   const { answer: _answer, ...presented } = item;
   if (!again) shown += 1;
@@ -190,26 +195,42 @@ function show(
     >
       <PlayItemScreen
         workshop={
-          dockPlanks !== undefined
-            ? tenBoatDock.id
-            : groveLanterns !== undefined
-              ? lanternGrove.id
-              : roadCrewStones === undefined
-                ? undefined
-                : roadCrew.id
+          beach !== undefined
+            ? treasureBeach.id
+            : dockPlanks !== undefined
+              ? tenBoatDock.id
+              : groveLanterns !== undefined
+                ? lanternGrove.id
+                : roadCrewStones === undefined
+                  ? undefined
+                  : roadCrew.id
         }
         ground={
-          dockPlanks !== undefined
-            ? dockGround
-            : groveLanterns !== undefined
-              ? groveGround
-              : roadCrewStones === undefined
-                ? undefined
-                : roadGround
+          beach !== undefined
+            ? beachGround
+            : dockPlanks !== undefined
+              ? dockGround
+              : groveLanterns !== undefined
+                ? groveGround
+                : roadCrewStones === undefined
+                  ? undefined
+                  : roadGround
         }
         dressing={groveLanterns === undefined ? undefined : groveDressing}
         bottom={
-          dockPlanks !== undefined ? (
+          beach !== undefined ? (
+            <BeachBottom
+              done={3}
+              total={beach.gems + 4}
+              reward={beach.gems}
+              tally={groveTally(beach.gems - 1)}
+              moment={{
+                key: shown,
+                cue: beach.given ? { kind: 'again', say: 'fb.retry' } : null,
+                given: beach.given,
+              }}
+            />
+          ) : dockPlanks !== undefined ? (
             <DockBottom
               done={3}
               total={dockPlanks + 4}
@@ -2180,6 +2201,264 @@ describe.each(FIT_VIEWPORTS)(
                 .length,
               `${what}: the boat comes home with its crew`,
             ).toBe(10);
+          }
+    });
+  },
+);
+
+/** A far miss on a 0–20 line: the coolest dig, one ring of rays (the smallest thing the beach draws). */
+const COOL_DIG = {
+  widget: {
+    format: 'number-line-place',
+    min: 0,
+    max: 20,
+    ticksEvery: 1,
+    labelsEvery: 5,
+    target: 3,
+    mode: 'place',
+    snap: 'tick',
+    vertical: false,
+    valueScale: 1,
+  },
+  response: { kind: 'placement', value: 15 },
+} as const satisfies NonNullable<SceneMoment['given']>;
+
+/** A wrong compare answer: the chest stays closed, with a heap of sand beside it. */
+const WRONG_CHEST = {
+  widget: { format: 'compare', mode: 'numbers', left: 3, right: 5, ask: 'more' } as never,
+  response: { kind: 'choice', id: 'left' },
+} as const satisfies NonNullable<SceneMoment['given']>;
+
+describe.each(FIT_VIEWPORTS)(
+  'Treasure Beach fits its formats at %s (#28)',
+  (viewport: FitViewport) => {
+    /** The most gems a request makes: one per planned item, 10 at most (grade 2). */
+    const GEMS = 10;
+    const stageSize = () => {
+      const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+      return stage ? `${stage.clientWidth}x${stage.clientHeight}` : 'no stage';
+    };
+
+    it("every template it plays (CMP, PV) fits with the pier's room; the dig, the chest and ten gems fit", async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const { graph } = content.store;
+      const strands = treasureBeach.routeStrands ?? [];
+      const templates = Object.values(graph.templates)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .filter((t) => treasureBeach.formats.includes(t.format))
+        .filter((t) => strands.includes(graph.skills[t.skillId]?.strand as never))
+        .filter((t) => !(ONLY && !ONLY.includes(t.format) && !ONLY.includes(t.id)))
+        .filter((t) => !fitAllowance(t, viewport));
+      for (const format of treasureBeach.formats) {
+        expect(
+          templates.some((t) => t.format === format),
+          format,
+        ).toBe(true);
+      }
+      const failing: string[] = [];
+      for (const template of templates) {
+        const item = engine.generateItem(template, 1);
+        const ageMode = ageModeOf(template);
+        show(item, ageMode);
+        await measure(template.id);
+        const pierRoom = stageSize();
+        const states: FeedbackState[] = ageMode === 'k' ? [{}] : [{}, { line: longestLine(item) }];
+        for (const state of states) {
+          show(item, ageMode, state, undefined, false, undefined, undefined, undefined, {
+            gems: GEMS,
+            given: COOL_DIG,
+          });
+          const misfit = await measure(template.id);
+          if (!state.line && stageSize() !== pierRoom) {
+            misfit.push(`the workshop area is ${stageSize()}, the pier's is ${pierRoom}`);
+          }
+          const frameEl = document.querySelector<HTMLElement>('[data-testid="pier"]');
+          if (frameEl?.dataset.workshop !== treasureBeach.id) misfit.push('not the beach screen');
+          const tray = document.querySelector<HTMLElement>('[data-testid="beach-tray"]');
+          if (tray?.dataset.total !== String(GEMS)) misfit.push('the gems are not drawn');
+          for (const [what, el] of [
+            ['the gems', tray],
+            ['the dig', document.querySelector('[data-testid="beach-dig"]')],
+            ['the beads', document.querySelector('[data-testid="pier-progress"]')],
+          ] as const) {
+            const box = el?.getBoundingClientRect();
+            if (
+              !box ||
+              box.left < 0 ||
+              box.right > width + SLACK_PX ||
+              box.bottom > height + SLACK_PX
+            ) {
+              misfit.push(`${what} off the screen`);
+            }
+          }
+          if (misfit.length > 0) {
+            failing.push(
+              `${template.id} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
+            );
+          }
+        }
+        if (SHOTS.includes(template.id)) {
+          await page.screenshot({ path: `__fit__/${template.id}-treasure-beach-${viewport}.png` });
+        }
+      }
+      console.info(
+        `Treasure Beach fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
+      );
+      expect(failing, 'templates that do not fit the beach screen').toEqual([]);
+
+      // The coolest dig (the last screen) reads as a dig: its one ring of rays is 22 px or more
+      // across, and the hole is drawn inside it.
+      const dig = document.querySelector<HTMLElement>('[data-testid="beach-dig"]');
+      expect(dig?.dataset.warmth).toBe('cool');
+      expect(dig?.dataset.rays).toBe('1');
+      const rays = [...(dig?.querySelectorAll('[data-part="ray"]') ?? [])].map((r) =>
+        r.getBoundingClientRect(),
+      );
+      const across = Math.max(...rays.map((r) => r.right)) - Math.min(...rays.map((r) => r.left));
+      const tall = Math.max(...rays.map((r) => r.bottom)) - Math.min(...rays.map((r) => r.top));
+      console.info(
+        `beach at ${viewport}: the coolest dig is ${across.toFixed(1)} × ${tall.toFixed(1)} px`,
+      );
+      expect(across).toBeGreaterThanOrEqual(22);
+      expect(tall).toBeGreaterThanOrEqual(22);
+      // Gems are counted: each is 22 px or more.
+      for (const g of document.querySelectorAll('[data-testid="beach-tray"] svg')) {
+        expect(g.getBoundingClientRect().width).toBeGreaterThanOrEqual(22);
+      }
+    });
+
+    it('a wrong compare answer holds a visible state: the band differs from the idle band', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const template = content.store.graph.templates['CMP.02.t1' as never] as ItemTemplate;
+      const item = engine.generateItem(template, 1);
+      const drawn = () => {
+        const dig = document.querySelector<HTMLElement>('[data-testid="beach-dig"]');
+        return [...(dig?.querySelectorAll('[data-part]') ?? [])]
+          .map((el) => el.getAttribute('data-part'))
+          .filter((p) => p !== 'puff')
+          .join(',');
+      };
+      show(item, 'k', {}, undefined, false, undefined, undefined, undefined, {
+        gems: GEMS,
+        given: null,
+      });
+      await measure(template.id);
+      const idle = drawn();
+      show(item, 'k', {}, undefined, false, undefined, undefined, undefined, {
+        gems: GEMS,
+        given: WRONG_CHEST,
+      });
+      await measure(template.id);
+      const wrong = drawn();
+      expect(wrong).toContain('sand-heap');
+      expect(wrong).not.toEqual(idle);
+      const heap = document.querySelector('[data-part="sand-heap"]')?.getBoundingClientRect();
+      expect(heap && heap.width >= 22 && heap.right <= width && heap.bottom <= height).toBe(true);
+    });
+
+    it('the summary fits; the chest, the gems and the Storehouse are never clipped, at rest or in motion', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      for (const motion of [false, true])
+        for (const ageMode of ['k', 'g1-up'] as const)
+          for (const made of [GEMS, 3, 0]) {
+            const what = `summary ${ageMode}${motion ? ' in motion' : ''}, ${made} gems`;
+            root.render(
+              <UiProvider
+                ageMode={ageMode}
+                reducedMotion={!motion}
+                narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+              >
+                <PlayFrame
+                  top={<HomeButton onPress={() => {}} />}
+                  testId="pier-summary"
+                  shore="full"
+                  workshop={treasureBeach.id}
+                  ground={beachGround}
+                >
+                  <div className="flex h-full flex-col items-center justify-center gap-8">
+                    <div className="flex items-center gap-5">
+                      <SpeechBubble say="ui.beach.done" tail="none" tone="sun" showText />
+                      <ReplayButton onPress={() => {}} />
+                    </div>
+                    <BeachParade key={what} made={made} />
+                    <BigButton
+                      label="ui.btn.okay"
+                      icon={<icons.CheckIcon tone="light" />}
+                      tone="leaf"
+                      showLabel
+                      onPress={() => {}}
+                    />
+                  </div>
+                </PlayFrame>
+              </UiProvider>,
+            );
+            for (let i = 0; i < 10; i += 1) await frame();
+            const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+            expect(stage && misfits(stage), what).toEqual([]);
+            const parade = document.querySelector<HTMLElement>('[data-testid="beach-parade"]');
+            const p = parade?.getBoundingClientRect();
+            const border = 3;
+            const inside = (el: Element) => {
+              const r = el.getBoundingClientRect();
+              return (
+                !!p &&
+                r.left >= p.left + border - SLACK_PX &&
+                r.right <= p.right - border + SLACK_PX &&
+                r.top >= p.top + border - SLACK_PX &&
+                r.bottom <= p.bottom - border + SLACK_PX
+              );
+            };
+            const pieces = () => [
+              ...(parade?.querySelectorAll(
+                '[data-testid="beach-parade-chest"] svg, [data-testid="beach-parade-gems"] svg, [data-part="storehouse"]',
+              ) ?? []),
+            ];
+            const motions = parade?.getAnimations({ subtree: true }) ?? [];
+            if (motion) expect(motions.length, `${what}: it moves`).toBeGreaterThan(0);
+            for (const t of motion ? [0, 250, 500, 800, 1100, 1400, 1700, 1999] : [null]) {
+              for (const a of motions) {
+                a.pause();
+                if (t !== null) a.currentTime = t;
+              }
+              for (const m of pieces()) {
+                expect(
+                  inside(m),
+                  `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} ${m.getAttribute('data-part') ?? m.closest('[data-testid]')?.getAttribute('data-testid')} clipped: ${[m.getBoundingClientRect(), p].map((r) => (r ? [r.left, r.top, r.right, r.bottom].map(Math.round).join(',') : '')).join(' in ')}`,
+                ).toBe(true);
+              }
+            }
+            for (const a of motions) {
+              if (a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY) a.finish();
+            }
+            const gems = [
+              ...(parade?.querySelectorAll('[data-testid="beach-parade-gems"] svg') ?? []),
+            ];
+            expect(gems.length, what).toBe(made);
+            for (const g of gems) {
+              // A child can count them: 40 px or more, in the picture.
+              expect(g.getBoundingClientRect().width, `${what}: gem size`).toBeGreaterThanOrEqual(
+                40,
+              );
+            }
+            // Groups of five.
+            const groups = [...(parade?.querySelectorAll('[data-group]') ?? [])].map((x) =>
+              Number(x.getAttribute('data-group')),
+            );
+            expect(groups, what).toEqual(
+              Array.from({ length: Math.ceil(made / 5) }, (_, i) => Math.min(5, made - i * 5)),
+            );
+            // The Storehouse is as large as the panel allows: 72 px or more.
+            const store = parade
+              ?.querySelector('[data-part="storehouse"]')
+              ?.getBoundingClientRect();
+            expect(store?.height ?? 0, `${what}: Storehouse height`).toBeGreaterThanOrEqual(72);
+            expect(
+              parade?.querySelector('[data-chest]')?.getAttribute('data-chest'),
+              `${what}: the chest`,
+            ).toBe(made > 0 ? 'open' : 'shut');
           }
     });
   },

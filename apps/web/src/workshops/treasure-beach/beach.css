@@ -217,7 +217,7 @@
 /* The chest is dug up (0–0.8 s), then the gems go along the sand to the Storehouse (0.8–2 s). Never past where they rest. */
 @keyframes ni-beach-arrive {
   0% {
-    transform: translateY(10px);
+    transform: translateX(-24px);
     opacity: 0;
   }
   40% {

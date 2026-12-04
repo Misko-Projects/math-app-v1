@@ -204,8 +204,8 @@ const CY = 30;
 
 /** Ring k (0 inner): its radius, its rays, a ray's length and width. Each ring is larger and has more rays. */
 const RINGS = [
-  { r: 13, n: 6, len: 6, w: 4.2, fill: '#f6cf55', edge: '#9a6a12' },
-  { r: 20, n: 10, len: 7, w: 4.6, fill: '#f2ad45', edge: '#94591a' },
+  { r: 15, n: 7, len: 7, w: 5, fill: '#f6cf55', edge: '#9a6a12' },
+  { r: 21, n: 10, len: 7, w: 4.8, fill: '#f2ad45', edge: '#94591a' },
   { r: 27, n: 14, len: 7.5, w: 4.8, fill: '#ec8f3e', edge: '#8a4a1c' },
 ] as const;
 
@@ -332,6 +332,33 @@ export function CrabDig({ view, momentKey }: { view: BeachView; momentKey: strin
         data-part="chest"
       >
         <FeltChest open={open} />
+        {/* A wrong compare or order answer: the crab tried here, and a small heap of sand sits by
+            the closed chest for the whole feedback (drawn, so a still and reduced motion show it). */}
+        {shut && (
+          <svg
+            width="26"
+            height="14"
+            viewBox="0 0 26 14"
+            aria-hidden="true"
+            className="absolute bottom-0 -left-5"
+            data-part="sand-heap"
+          >
+            <path
+              d="M1 13C3 6 8 2 13 2C18 2 23 6 25 13Z"
+              fill="#e2c486"
+              stroke="#9c7444"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M6 10C9 7 17 7 20 10"
+              fill="none"
+              stroke="#fff6e0"
+              strokeWidth="1.2"
+              strokeDasharray="2.5 2"
+            />
+          </svg>
+        )}
         {shut && (
           <span aria-hidden="true" className="ni-beach-puff" data-part="puff">
             <i />

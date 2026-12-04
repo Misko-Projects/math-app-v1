@@ -54,7 +54,7 @@ export function BeachParade({ made }: { made: number }) {
             ))}
           </div>
           <span
-            className="flex h-14 flex-none [@media(min-height:44rem)]:h-28"
+            className="flex h-[4.5rem] flex-none [@media(min-height:44rem)]:h-28"
             data-part="storehouse"
           >
             <BuildingArtView id="storehouse" stage={1} size={200} className="h-full w-auto" />
