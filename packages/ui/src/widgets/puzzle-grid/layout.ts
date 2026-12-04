@@ -24,6 +24,8 @@ export interface Box extends Size {
 export const GAP = TARGET_GAP_PX;
 /** The smallest box and card, in any age mode. */
 export const MIN_CELL = 64;
+/** A kindergarten box (06 §4), tried at every column count before a smaller one. */
+const K_CELL = 80;
 /** The largest: a small puzzle grows to here, no further. */
 export const MAX_CELL = 104;
 /** Between the puzzle, the tray and Check. */
@@ -261,21 +263,26 @@ function arranged(
  * from its own 80 px like any other and goes under it only when 80 px does not fit; no room gets
  * boxes under 64 px: one too small for those gets them anyway, `fits: false`, and scrolls.
  */
-export function planPuzzle({ config: c, room, button }: PuzzlePlanInput): PuzzlePlan {
+export function planPuzzle({ config: c, room, button, ageMode }: PuzzlePlanInput): PuzzlePlan {
   const n = trayCards(c);
   const wayChoices =
     c.variant === 'all-ways' || c.variant === 'rect-ways' ? wayColumnChoices(c.rows) : [1];
   const trayChoices = Array.from({ length: n }, (_, i) => i + 1);
   const inRoom = (p: PuzzlePlan) => p.size.w <= room.w && p.size.h <= room.h;
   // The ways to make a number stand one under the other ("a new way in each row") wherever
-  // boxes of 64 px let them; only then do they take a second column, and so on.
-  for (const wayCols of wayChoices) {
-    for (let cell = MAX_CELL; cell >= MIN_CELL; cell -= 2) {
-      for (const arrangement of ['row', 'stack'] as const) {
-        const cols = arrangement === 'row' ? trayChoices : [...trayChoices].reverse();
-        for (const trayCols of cols) {
-          const p = arranged(c, cell, wayCols, trayCols, arrangement, button);
-          if (inRoom(p)) return p;
+  // boxes of 64 px let them; only then do they take a second column, and so on. In kindergarten
+  // mode every column count is tried at 80 px boxes first (06 §4), so the ways take a second
+  // column before the boxes go under 80 px.
+  const floors = ageMode === 'k' ? [K_CELL, MIN_CELL] : [MIN_CELL];
+  for (const floor of floors) {
+    for (const wayCols of wayChoices) {
+      for (let cell = MAX_CELL; cell >= floor; cell -= 2) {
+        for (const arrangement of ['row', 'stack'] as const) {
+          const cols = arrangement === 'row' ? trayChoices : [...trayChoices].reverse();
+          for (const trayCols of cols) {
+            const p = arranged(c, cell, wayCols, trayCols, arrangement, button);
+            if (inRoom(p)) return p;
+          }
         }
       }
     }

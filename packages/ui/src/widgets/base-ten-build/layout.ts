@@ -490,16 +490,6 @@ export function sidePlan(spec: SideSpec, width: number, crowded: boolean, split 
   const trayW = (c: number) => 2 * TRAY_PAD.x + c * s.pileW + (c - 1) * PILE_GAP.x;
   const options = [n, n === 4 || (crowded && n === 3) ? 2 : 0, 1];
   const cells = (s.goal !== null ? 1 : 0) + s.chips.length;
-  // Split: the tray has the width left beside the goal and chips (one per row, their usual size).
-  const askW = split
-    ? Math.max(s.goal?.w ?? 0, ...s.chips.map((c) => c.w)) + (cells > 0 ? SIDE_GAP : 0)
-    : 0;
-  const pileCols = n === 0 ? 1 : (options.find((c) => c > 0 && trayW(c) <= width - askW) ?? 1);
-  let trayH = TRAY_PAD.top + TRAY_PAD.bottom;
-  for (let r = 0; r * pileCols < n; r++) {
-    const row = s.tileH.slice(r * pileCols, (r + 1) * pileCols);
-    trayH += (r > 0 ? PILE_GAP.y : 0) + Math.max(...row);
-  }
   const askCols: 1 | 2 = crowded && cells >= 2 ? 2 : 1;
   const ask = (lg: boolean) => {
     if (cells === 0) return { w: 0, h: 0 };
@@ -526,6 +516,15 @@ export function sidePlan(spec: SideSpec, width: number, crowded: boolean, split 
     });
     return { w: (colW[0] ?? 0) + ASK_GAP + (colW[1] ?? 0), h };
   };
+  // Split: the tray has the width left beside the goal and chips (one per row at their usual
+  // size, or two to a row when crowded).
+  const askW = split && cells > 0 ? ask(false).w + SIDE_GAP : 0;
+  const pileCols = n === 0 ? 1 : (options.find((c) => c > 0 && trayW(c) <= width - askW) ?? 1);
+  let trayH = TRAY_PAD.top + TRAY_PAD.bottom;
+  for (let r = 0; r * pileCols < n; r++) {
+    const row = s.tileH.slice(r * pileCols, (r + 1) * pileCols);
+    trayH += (r > 0 ? PILE_GAP.y : 0) + Math.max(...row);
+  }
   const plan = (lg: boolean): SidePlan => {
     const a = ask(lg);
     if (split) {
@@ -587,6 +586,10 @@ export function sideNeed(
   if (!last) {
     const split = narrowest(false, true);
     if (Number.isFinite(split)) return { width: split, crowded: false, split: true };
+    // Kindergarten's taller goal and chips (a goal and three chips: 372 px in one column at
+    // 960 × 600's 362) sit two to a row beside the tray and "check".
+    const crowdedSplit = spec.k ? narrowest(true, true) : Number.POSITIVE_INFINITY;
+    if (Number.isFinite(crowdedSplit)) return { width: crowdedSplit, crowded: true, split: true };
     return { width: Math.ceil(min), crowded: true };
   }
   return options.find((o) => matFits(o.width)) ?? last;

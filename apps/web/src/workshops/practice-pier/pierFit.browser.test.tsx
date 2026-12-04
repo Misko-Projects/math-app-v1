@@ -78,6 +78,13 @@ import {
   LESSON_OPS_NOT_SHOWN,
   type LegibilityBar,
 } from './pierFitAllowlist';
+import {
+  K_FIT_ALLOWANCES,
+  K_FIT_VIEWPORTS,
+  K_TARGET_EXCEPTIONS,
+  type KFitKind,
+  type KFitViewport,
+} from './pierKFitAllowlist';
 import { pierPlayable } from './pierRequest';
 
 /**
@@ -617,11 +624,15 @@ interface LegibilityMiss {
  * hit (an invisible keyboard proxy with no pointer events is not one; an output a child does not
  * tap is not a control).
  */
-function legibilityMisses(stage: HTMLElement, item: GeneratedItem): LegibilityMiss[] {
+function legibilityMisses(
+  stage: HTMLElement,
+  item: GeneratedItem,
+  bars: Readonly<Record<LegibilityBar, number>> = LEGIBILITY_BARS,
+): LegibilityMiss[] {
   const widget = stage.querySelector<HTMLElement>('.ni-widget');
   if (!widget) return [];
   const worst = new Map<LegibilityBar, LegibilityMiss>();
-  const note = (bar: LegibilityBar, px: number, what: string, min = LEGIBILITY_BARS[bar]) => {
+  const note = (bar: LegibilityBar, px: number, what: string, min = bars[bar]) => {
     const was = worst.get(bar);
     if (px < min - 0.5 && (!was || px < was.px)) {
       worst.set(bar, { bar, px: Math.round(px * 10) / 10, what });
@@ -814,6 +825,110 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     ).toEqual([]);
   });
 });
+
+/**
+ * Kindergarten mode on every grade 1 to 3 template (pierKFitAllowlist.ts says why a kindergartner
+ * can meet any of them): the room rule above, and the bars with the kindergarten target (80 px for
+ * a control and an answer box, 06 §4). An allowance lets a listed seed break only in its listed
+ * kinds; a listed seed that holds fails, so the list only shrinks.
+ */
+const K_BARS: Readonly<Record<LegibilityBar, number>> = { ...LEGIBILITY_BARS, target: 80, box: 80 };
+const K_GRADES = new Set(['1', '2', '3']);
+
+/** The kind of harm of one finding (KFitKind), or null for one no allowance excuses. */
+function kFitKind(finding: string): KFitKind | null {
+  if (finding === FALLBACK) return null;
+  if (/under their floor|^(counted|rod|rodGap) |base-ten pieces drawn/.test(finding))
+    return 'floor';
+  if (/^(target|box|numeral) /.test(finding)) return 'small';
+  return 'outside';
+}
+
+describe.each(K_FIT_VIEWPORTS)(
+  'in kindergarten mode, every grade 1 to 3 template fits the pier at %s',
+  (viewport: KFitViewport) => {
+    it(
+      'nothing outside the room, no scrolling, 80 px targets, counted things at their floor',
+      async () => {
+        const [width, height] = viewport.split('x').map(Number) as [number, number];
+        await page.viewport(width, height);
+        const { graph } = content.store;
+        const templates = Object.values(graph.templates)
+          .filter((t) => K_GRADES.has(graph.skills[t.skillId]?.grade ?? ''))
+          .filter((t) => fitAllowance(t, '960x600')?.kind !== 'no-widget')
+          .sort((a, b) => a.id.localeCompare(b.id));
+        expect(templates.length).toBeGreaterThan(600);
+        const failing: string[] = [];
+        const holdsAgain: string[] = [];
+        let allowed = 0;
+        for (const template of templates) {
+          if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
+          const allowance = K_FIT_ALLOWANCES.find(
+            (a) => a.template === template.id && a.at === viewport,
+          );
+          // On the pier's own allowlist at this landscape size (both modes): checked there.
+          if (viewport !== '800x1280' && fitAllowance(template, viewport)) continue;
+          for (const seed of SEEDS) {
+            const item = engine.generateItem(template, seed);
+            show(item, 'k');
+            const misfit = await measure(template.id);
+            const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+            const worse = stage && !misfit.includes(FALLBACK) ? piecesBelowBest(stage, item) : null;
+            const misses =
+              stage && !misfit.includes(FALLBACK) ? legibilityMisses(stage, item, K_BARS) : [];
+            const findings = [
+              ...misfit,
+              ...(worse ? [worse] : []),
+              ...misses
+                .filter(
+                  (m) =>
+                    !K_TARGET_EXCEPTIONS.some(
+                      (e) =>
+                        m.bar === 'target' &&
+                        e.format === template.format &&
+                        (e.template === undefined || e.template === template.id) &&
+                        (e.control === '*' || e.control === m.what) &&
+                        e.at.includes(viewport) &&
+                        m.px >= e.floorPx - 0.5,
+                    ),
+                )
+                .map((m) => `${m.bar} ${m.px} px (${m.what})`),
+            ];
+            const listed = allowance?.seeds.includes(seed) ? allowance : undefined;
+            if (findings.length === 0) {
+              if (listed) holdsAgain.push(`${template.id} seed ${seed}`);
+              continue;
+            }
+            const excused =
+              listed &&
+              findings.every((f) => {
+                const kind = kFitKind(f);
+                return kind !== null && (listed.group !== undefined || listed.kinds.includes(kind));
+              });
+            if (excused) {
+              allowed += 1;
+              continue;
+            }
+            failing.push(
+              `${template.id} (${template.format}, ${template.tier}) seed ${seed}: ${findings.join('; ')} [${describeParts()}]`,
+            );
+          }
+        }
+        console.info(
+          `pier fit in kindergarten mode at ${viewport}: ${templates.length} templates, ${failing.length} seeds do not fit, ${allowed} allowed`,
+        );
+        if (import.meta.env.VITE_FIT_KLIST === '1')
+          console.info(`KFITLIST ${viewport} ${JSON.stringify(failing)}`);
+        expect(failing, 'grade 1 to 3 screens that do not fit in kindergarten mode').toEqual([]);
+        expect(
+          holdsAgain,
+          'listed kindergarten seeds that fit: remove them from K_FIT_ALLOWANCES',
+        ).toEqual([]);
+      },
+      150_000 * SEEDS.length,
+    );
+  },
+);
 
 // K02 (#17, PR #121). The first render is not the fullest a mat gets: a child trades. For the
 // fullest item each place-value template of disks generates (n = 999), every state the child can

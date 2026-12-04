@@ -12,6 +12,13 @@
   max-width: 1180px;
   padding: 2px 12px;
 }
+/* Kindergarten mode with readout cards: the face, the cards and the buttons stay three columns
+   side by side (288 + up to 212 + 290 px and two 16 px gaps fit the 834 px a 960 × 600 room
+   leaves), so the 80 px buttons stay beside the clock instead of wrapping under it and out of the
+   room. */
+[data-age-mode="k"] .ni-cset:has(> .ni-cset__readouts:not(:empty)) {
+  column-gap: 16px;
+}
 /* A roomy area (kit `useRoomy`): the larger clock, its readouts and its buttons spread across it. */
 .ni-cset[data-roomy="true"] {
   justify-content: space-around;

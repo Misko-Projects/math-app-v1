@@ -357,6 +357,13 @@
   font-weight: 800;
   line-height: 1;
 }
+/* Kindergarten mode: the table's cells are a kindergarten target tall (06 §4: 80 px); the out-cell
+   is a button a child taps to choose which box to fill. */
+[data-age-mode="k"] .ni-pattern__tcell,
+[data-age-mode="k"] .ni-pattern__tcell.ni-number {
+  height: var(--target-min);
+  min-height: var(--target-min);
+}
 /* The child's out-cells take the blank's states (empty, filled, active), over the given look. */
 .ni-pattern__tcell.ni-pattern__blank[data-empty="true"] {
   border-style: dashed;

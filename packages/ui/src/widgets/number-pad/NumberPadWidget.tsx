@@ -1,9 +1,9 @@
 import { formatModel } from '@number-island/engine';
 import type { ExpressionToken, WidgetAction } from '@number-island/shared';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
-import { BAR_ROD_GAP_PX, BAR_ROD_PX } from '../../tokens/tokens';
+import { type AgeMode, BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
 import {
   applyPadKey,
@@ -49,10 +49,13 @@ const ASK_PART_GAP = 16;
 const TEXT_STEPS = 3;
 /** The least a picture is given before the whole question is scaled instead. */
 const MIN_PICTURE_H = 96;
+/** The least a picture under the sentence is drawn in the two-row pad layout (a target's height). */
+const MIN_SQUEEZED_PICTURE_H = 64;
 
 /** The legibility bars (05 §11, 06 §4): numerals in the sentence, the answer box, a counted thing. */
 const BAR_NUMERAL = 32;
-const BAR_BOX = 64;
+/** An answer box is a target (06 §4): 64 px, 80 in kindergarten mode. */
+const BAR_BOX: Readonly<Record<AgeMode, number>> = MIN_TARGET_PX;
 const BAR_COUNTED = 22;
 /** A base-ten rod counted as a piece: ≥ 9 px wide, ≥ 6 px from the next rod in its row. */
 const BAR_ROD = BAR_ROD_PX;
@@ -97,7 +100,10 @@ function useOwnSize(
   return size;
 }
 
-/** Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one. */
+/**
+ * Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one (a
+ * counted thing); `box`: only an answer box under kindergarten's 80 px, yet at least grade 1's 64.
+ */
 function legibilityMiss(
   ask: HTMLElement,
   text: HTMLElement | null,
@@ -107,7 +113,8 @@ function legibilityMiss(
   counted: boolean,
   /** Base-ten pieces counted as pieces (`piecesCounted`). */
   pieces = false,
-): 'hard' | 'soft' | null {
+  ageMode: AgeMode = 'g1-up',
+): 'hard' | 'soft' | 'box' | null {
   if (text && text.offsetWidth > 0) {
     const scale = text.getBoundingClientRect().width / text.offsetWidth;
     for (const el of text.querySelectorAll<HTMLElement>(
@@ -117,15 +124,19 @@ function legibilityMiss(
       if (px < BAR_NUMERAL - 0.5) return 'hard';
     }
   }
+  let small = false;
   for (const b of ask.querySelectorAll<HTMLElement>('.ni-npw__blank')) {
     const r = b.getBoundingClientRect();
-    if (r.height > 0 && Math.min(r.width, r.height) < BAR_BOX - 0.5) return 'hard';
+    const side = Math.min(r.width, r.height);
+    if (r.height > 0 && side < BAR_BOX['g1-up'] - 0.5) return 'hard';
+    if (r.height > 0 && side < BAR_BOX[ageMode] - 0.5) small = true;
   }
   if (box && parts) {
     const r = parts.getBoundingClientRect();
     if (r.width > box.w + 1 || r.height > box.h + 1) return 'hard';
   }
-  return counted && smallestSprite(ask, pieces) < BAR_COUNTED - 0.5 ? 'soft' : null;
+  if (counted && smallestSprite(ask, pieces) < BAR_COUNTED - 0.5) return 'soft';
+  return small ? 'box' : null;
 }
 
 /**
@@ -236,6 +247,11 @@ export function NumberPadWidget({
   const [askTier, setAskTier] = useState<{
     mode: AskMode;
     best: { mode: AskMode; px: number } | null;
+    /**
+     * Kindergarten: the first mode that missed only on its answer box (80 px), kept over any mode
+     * that misses on a counted thing, so a question that held grade 1's bars keeps its layout.
+     */
+    boxOnly?: AskMode;
     final: boolean;
     w: number;
     h: number;
@@ -349,8 +365,15 @@ export function NumberPadWidget({
     const overW = text ? text.offsetWidth > textMaxW + 0.5 : false;
     if (overW && (textStep < maxSteps || (legible && expression && !brk))) return;
     const pictureBox = legible ? askBox : null;
+    // Kindergarten's two-row pad leaves the question a short box: a picture squeezed under the
+    // sentence to less than a target's height goes beside it instead (the next mode).
+    const squeezed =
+      rowPlan?.shape === 'rows' &&
+      mode === 'row' &&
+      (ask.querySelector('.ni-npw__stimulus')?.getBoundingClientRect().height ?? Infinity) <
+        MIN_SQUEEZED_PICTURE_H;
     const miss =
-      legible && overW
+      squeezed || (legible && overW)
         ? 'hard'
         : legibilityMiss(
             ask,
@@ -359,6 +382,7 @@ export function NumberPadWidget({
             pictureBox,
             !isEstimatePicture(stimulus),
             pieces,
+            ageMode,
           );
     if (miss === null) {
       if (legible)
@@ -371,13 +395,25 @@ export function NumberPadWidget({
     const px = miss === 'soft' ? smallestSprite(ask, pieces) : 0;
     const nextBest = miss === 'soft' && (!best || px > best.px) ? { mode, px } : best;
     const seen = `${(sameRoom && askTier.seen) || ''}${miss === 'soft' ? `${mode}:${px.toFixed(2)};` : ''}`;
+    const prevBox = sameRoom ? askTier.boxOnly : undefined;
+    const boxOnly = prevBox ?? (miss === 'box' ? mode : undefined);
     const next = order[order.indexOf(mode) + 1];
     setAskTier(
       next
-        ? { mode: next, best: nextBest, final: false, w: room.w, h: room.h, seen, btn: judgedBtn }
-        : {
-            mode: nextBest?.mode ?? 'fit',
+        ? {
+            mode: next,
             best: nextBest,
+            boxOnly,
+            final: false,
+            w: room.w,
+            h: room.h,
+            seen,
+            btn: judgedBtn,
+          }
+        : {
+            mode: boxOnly ?? nextBest?.mode ?? 'fit',
+            best: nextBest,
+            boxOnly,
             final: true,
             w: room.w,
             h: room.h,
@@ -629,9 +665,24 @@ export function NumberPadWidget({
     Math.min(expression ? 220 : 300, plan.ask.h - (hasText ? textH + ASK_PART_GAP : 0)),
   );
   // A legible layout: the picture alone is scaled, into what the sentence leaves of the box.
-  const pictureBox = beside
-    ? { w: askBox.w - (hasText ? textSize.w + ASK_GAP : 0), h: askBox.h }
-    : { w: askBox.w, h: askBox.h - (hasText ? textH + ASK_PART_GAP : 0) };
+  // Kindergarten's two-row pad: the picture stands at the left of the keys, in the room they leave
+  // (the sentence keeps the whole width above them).
+  const picByKeys =
+    rowed &&
+    !beside &&
+    rowPlan?.shape === 'rows' &&
+    stimulus.kind !== 'none' &&
+    !expressionInStimulus
+      ? {
+          w: Math.max(0, askBox.w - (rowPlan.keys.w + ASK_GAP + button.w) - ASK_GAP),
+          h: rowPlan.keys.h,
+        }
+      : null;
+  const pictureBox = picByKeys
+    ? picByKeys
+    : beside
+      ? { w: askBox.w - (hasText ? textSize.w + ASK_GAP : 0), h: askBox.h }
+      : { w: askBox.w, h: askBox.h - (hasText ? textH + ASK_PART_GAP : 0) };
   const picture =
     stimulus.kind === 'none' ? null : !legible ? (
       <StimulusView
@@ -699,8 +750,18 @@ export function NumberPadWidget({
       data-judged={pieces && askTier.final && sameRoom ? askTier.seen : undefined}
       data-check={rowed ? 'beside' : plan.check}
       data-pad={rowed ? 'row' : undefined}
+      data-pad-shape={rowed && rowPlan ? rowPlan.shape : undefined}
       data-ask={mode}
-      style={handRootStyle}
+      data-pic={picByKeys ? 'keys' : undefined}
+      style={
+        picByKeys
+          ? ({
+              ...handRootStyle,
+              '--npw-pic-w': `${picByKeys.w}px`,
+              '--npw-pic-h': `${picByKeys.h}px`,
+            } as CSSProperties)
+          : handRootStyle
+      }
     >
       <div ref={askRef} className="ni-npw__ask" style={{ maxWidth: askBox.w, maxHeight: askBox.h }}>
         {legible ? (
@@ -718,7 +779,7 @@ export function NumberPadWidget({
           allowDecimal={allowDecimal}
           disabled={!interactive}
           highlighted={pressedKey}
-          shape={rowed ? 'row' : plan.shape}
+          shape={rowed && rowPlan ? rowPlan.shape : plan.shape}
           compact={rowed || plan.compact}
         />
         <CheckButton

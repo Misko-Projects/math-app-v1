@@ -197,21 +197,6 @@ function bandMisfits(width: number, height: number): string[] {
   return out;
 }
 
-/**
- * Known misfits in kindergarten mode (#182; follow-up "Clock widgets overflow the room in
- * kindergarten mode at 960×600 (TIM.01.t2, TIM.01.t3); the pier never checks above-grade templates
- * in kindergarten mode"). The defect is the clock widgets' own kindergarten layout, not the
- * tower's: the room is exactly the pier's, so an advanced kindergartner meets the same overflow on
- * the Practice Pier. Measured at seed 1. Every other template, and these at the other viewports,
- * must fit; an allowance that no longer misfits fails, so it is dropped when the widgets are fixed.
- */
-const K_MODE_ALLOWANCE: Partial<Record<string, Record<string, string>>> = {
-  '960x600': {
-    'TIM.01.t2': 'clock-set: 249 px too tall, a button 242 px outside the room',
-    'TIM.01.t3': 'clock-read (digital pad): 295 px too tall, a button 94 px outside the room',
-  },
-};
-
 /** The widget fits its room (as the pier's fit check asks): nothing taller or wider, no button outside. */
 function roomMisfits(stage: HTMLElement): string[] {
   const out: string[] = [];
@@ -295,12 +280,7 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         const pier = await settle(what);
         const pierRoom = `${pier.clientWidth}x${pier.clientHeight}`;
         const room = roomMisfits(pier);
-        const allowed = ageMode === 'k' ? K_MODE_ALLOWANCE[viewport]?.[template.id] : undefined;
-        const misfit: string[] = allowed
-          ? room.length > 0
-            ? []
-            : [`fits in kindergarten mode now: drop its allowance (${allowed})`]
-          : [...room];
+        const misfit: string[] = [...room];
         // Before an answer: the empty window, and nothing said.
         show(item, { ageMode, tower: { given: null } });
         await settle(what);

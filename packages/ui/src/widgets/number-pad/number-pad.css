@@ -151,6 +151,31 @@
 .ni-npw[data-pad="row"] .ni-npw__controls > :last-child {
   grid-area: check;
 }
+/* Kindergarten's two-row pad (layout.ts planPadRow): the question across the whole width, Check
+   beside the keys, the two centred under it. The question's width is the room's, never its
+   content's (a picture scaled to its box would otherwise resize its own column). */
+.ni-npw[data-pad="row"][data-pad-shape="rows"] {
+  grid-template-areas: "ask ask ask ask" ". keys check .";
+  grid-template-columns: 1fr auto auto 1fr;
+  justify-content: stretch;
+  width: 100%;
+}
+/* With a picture: the picture at the left of the keys, in the room they leave (NumberPadWidget
+   `picByKeys`), the keys and Check to its right. */
+.ni-npw[data-pad="row"][data-pad-shape="rows"][data-pic="keys"] {
+  grid-template-areas: "ask ask ask" ". keys check";
+  grid-template-columns: 1fr auto auto;
+}
+.ni-npw[data-pic="keys"] .ni-npw__stimulus {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--npw-pic-w);
+  height: var(--npw-pic-h);
+}
 /* A legible layout measures the sentence on one row: it steps down, then breaks only before an "=". */
 .ni-npw:not([data-ask="fit"]) .ni-npw__text .ni-expr {
   flex-wrap: nowrap;

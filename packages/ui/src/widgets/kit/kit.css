@@ -738,6 +738,13 @@
 .ni-pad[data-keys="compact"][data-shape="row"] {
   grid-auto-columns: var(--target-min);
 }
+/* Two rows of six (a kindergarten room too narrow for one row): 1–6, then 7 8 9 (.) 0 ⌫. */
+.ni-pad[data-shape="rows"] {
+  grid-template-columns: repeat(6, var(--pad-key, var(--target-big)));
+}
+.ni-pad[data-keys="compact"][data-shape="rows"] {
+  grid-template-columns: repeat(6, var(--target-min));
+}
 .ni-pad__key {
   display: grid;
   place-items: center;

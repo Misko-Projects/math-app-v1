@@ -120,8 +120,16 @@ describe('the one-row pad (legibility bars)', () => {
     expect(row?.ask).toEqual({ w: 858 - 84 - ASK_GAP, h: 358 - 68 - ASK_GAP });
   });
 
-  it('never for K keys, portrait rooms, or a row wider than the room', () => {
-    expect(planPadRow(ROOMS.pierK960, BUTTON.k, 'k', false)).toBeNull();
+  it('K keys wider than the room in one row take two rows, the question the whole width', () => {
+    // 1000 px of 80 px keys in 858: two rows of six (540 × 180) with Check beside them.
+    expect(planPadRow(ROOMS.pierK960, BUTTON.k, 'k', false)).toEqual({
+      ask: { w: 858, h: 366 - 180 - 24 },
+      keys: { w: 540, h: 180 },
+      shape: 'rows',
+    });
+  });
+
+  it('never for portrait rooms or a row wider than the room', () => {
     expect(planPadRow(ROOMS.portrait, BUTTON['g1-up'], 'g1-up', false)).toBeNull();
     expect(planPadRow({ w: 860, h: 358 }, BUTTON['g1-up'], 'g1-up', true)).toBeNull();
   });

@@ -742,7 +742,16 @@ function TradeMat({
   );
   /** The place being typed into (0 = ones). */
   const [activeBox, setActiveBox] = useState(0);
-  const age = ageMode === 'k' ? 'k' : 'g1-up';
+  /**
+   * The owner's exception for kindergarten at 960 × 600 (#36): where K's 80 px parts fit the room
+   * in no arrangement (the item would keep its design height and scroll), the widget takes grade
+   * 1's sizes (64 px targets) and so its two-step layout. Kept for the room it was chosen in.
+   */
+  const [g1Room, setG1Room] = useState<object | null>(null);
+  const age = ageMode === 'k' && g1Room === null ? 'k' : 'g1-up';
+  /** On the root: grade 1's target tokens where K's ancestor set its own. */
+  const ageAttrs =
+    ageMode === 'k' && age === 'g1-up' ? { 'data-age': 'g1-up' as const } : undefined;
   const sizes = ageSizes(age);
   const pictorial = tier !== 'concrete';
 
@@ -753,10 +762,16 @@ function TradeMat({
 
   // ---------- layout ----------
 
+  const measuredAge = useRef<typeof age | null>(null);
+  // The parts are measured again when the age's sizes change (the K exception, g1Room).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: age changes the drawn sizes
   useLayoutEffect(() => {
     const el = mainRef.current;
     const root = rootRef.current;
     if (!el || !root) return;
+    // New sizes: the arrangement is chosen again from what they measure.
+    if (measuredAge.current !== null && measuredAge.current !== age) arranged.current = null;
+    measuredAge.current = age;
     const width = (sel: string) => root.querySelector(sel)?.getBoundingClientRect().width ?? 0;
     const measure = () => {
       const inSide = root
@@ -805,7 +820,7 @@ function TradeMat({
     ro.observe(el);
     ro.observe(root);
     return () => ro.disconnect();
-  }, []);
+  }, [age]);
 
   const baseCaps = useMemo(() => planCaps(config), [config]);
   // Hundreds in play: every piece is a place-value disk (03 §5.5, K02).
@@ -946,6 +961,17 @@ function TradeMat({
     checkInRow,
   ]);
   const { problemInSide, padWide } = side;
+  // K's parts fit no arrangement: grade 1's sizes for this room; a new room asks again.
+  useLayoutEffect(() => {
+    if (g1Room !== null) {
+      if (planRoom !== g1Room) setG1Room(null);
+      return;
+    }
+    if (ageMode === 'k' && planRoom !== null && arranged.current === 'tall') {
+      arranged.current = null;
+      setG1Room(planRoom);
+    }
+  });
   // A change of arrangement moves the pad and "check" to another place in the side panel, which
   // mounts them anew. Whichever of them had the keyboard focus keeps it: noted here, before the
   // change is committed, and given back to its replacement after.
@@ -2252,6 +2278,8 @@ function TradeMat({
         <div
           ref={rootRef}
           className="ni-btt"
+          {...ageAttrs}
+          {...ageAttrs}
           data-pieces="disks"
           data-tier={pictorial ? 'pictorial' : 'concrete'}
           data-disabled={disabled ? 'true' : undefined}
@@ -2323,6 +2351,7 @@ function TradeMat({
       <div
         ref={rootRef}
         className="ni-btt"
+        {...ageAttrs}
         data-pieces={disks ? 'disks' : undefined}
         data-tier={pictorial ? 'pictorial' : 'concrete'}
         data-disabled={disabled ? 'true' : undefined}
@@ -2387,6 +2416,7 @@ function TradeMat({
     <div
       ref={rootRef}
       className="ni-btt"
+      {...ageAttrs}
       data-pieces={disks ? 'disks' : undefined}
       data-tier={pictorial ? 'pictorial' : 'concrete'}
       data-disabled={disabled ? 'true' : undefined}
