@@ -47,10 +47,9 @@ const LINE_Y = 40;
 const TICK_PART = 10;
 const TICK_WHOLE = 15;
 const LABEL_PX = 20;
-const MARK_LOAF = 34;
-/** The tag's width beside the line (a FracNumeral of one-digit parts). */
-const TAG_W = 40;
-const TAG_GAP = 30;
+/** The baker's sign at the counter's left end (a FracNumeral of one-digit parts), and the room before the line's 0. */
+const SIGN_W = 42;
+const SIGN_GAP = 26;
 const END_PAD = 14;
 /** The widest the counter is drawn. */
 export const COUNTER_MAX = 480;
@@ -72,7 +71,8 @@ function LongLoaf({ x0, x1, y, h = 14 }: { x0: number; x1: number; y: number; h?
   const r = Math.min(h / 2, (x1 - x0) / 2);
   const d = `M${x0} ${y + h}V${y + r}Q${x0} ${y} ${x0 + r} ${y}H${x1 - r}Q${x1} ${y} ${x1} ${y + r}V${y + h}Z`;
   return (
-    <g data-part="long-loaf" data-x0={x0} data-x1={x1}>
+    // With motion it grows from 0 to its tick (`ni-bakery-grow`, 700 ms), ending on this still.
+    <g className="ni-bakery-grow" data-part="long-loaf" data-x0={x0} data-x1={x1}>
       <path d={d} fill={CRUST.fill} stroke={CRUST.edge} strokeWidth="1.6" strokeLinejoin="round" />
       <path
         d={`M${x0 + r} ${y + 4}H${x1 - r}`}
@@ -113,25 +113,15 @@ function Plank({ w }: { w: number }) {
   );
 }
 
-export type LineLook = 'point' | 'length';
-
-/** Where the line runs in a counter `w` wide, and the x of a value on it. */
-export function lineGeometry(w: number, max: number, tagged: boolean) {
-  const x0 = END_PAD;
-  const x1 = w - END_PAD - (tagged ? TAG_W + TAG_GAP : 0);
+/** Where the line runs in a counter `w` wide (after the sign at its left end), and the x of a value on it. */
+export function lineGeometry(w: number, max: number, signed: boolean) {
+  const x0 = signed ? SIGN_W + SIGN_GAP : END_PAD;
+  const x1 = w - END_PAD;
   const unit = (x1 - x0) / max;
   return { x0, x1, unit, at: (v: number) => x0 + v * unit };
 }
 
-function CounterLine({
-  view,
-  w,
-  look,
-}: {
-  view: Extract<BakeryView, { kind: 'line' }>;
-  w: number;
-  look: LineLook;
-}) {
+function CounterLine({ view, w }: { view: Extract<BakeryView, { kind: 'line' }>; w: number }) {
   const { max, parts, mark } = view;
   const g = lineGeometry(w, max, mark !== null);
   const ticks = Array.from({ length: max * parts + 1 }, (_, k) => k);
@@ -140,9 +130,7 @@ function CounterLine({
     <>
       <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} aria-hidden="true" overflow="visible">
         <Plank w={w} />
-        {mark && look === 'length' && mark.a > 0 ? (
-          <LongLoaf x0={g.x0} x1={xm} y={LINE_Y - 15} />
-        ) : null}
+        {mark && mark.a > 0 ? <LongLoaf x0={g.x0} x1={xm} y={LINE_Y - 15} /> : null}
         <path
           d={`M${g.x0} ${LINE_Y}H${g.x1}`}
           stroke={INK}
@@ -182,28 +170,13 @@ function CounterLine({
           </text>
         ))}
       </svg>
-      {mark && look === 'point' ? (
-        // The loaf stands on the tip of its tick (the kit's loaf rests 54/64 down its box).
-        <span
-          className="absolute leading-[0]"
-          style={{
-            left: xm - MARK_LOAF / 2,
-            top:
-              LINE_Y -
-              (mark.a % mark.b === 0 ? TICK_WHOLE : TICK_PART) -
-              Math.round((MARK_LOAF * 54) / 64),
-          }}
-          data-part="loaf-mark"
-          data-x={xm}
-        >
-          <Loaf size={MARK_LOAF} />
-        </span>
-      ) : null}
       {mark ? (
+        // The baker's sign names the loaf, then the line measures it: a framed board standing on
+        // the counter's left end, before the 0, never beside a whole number's label.
         <span
-          className="ni-bakery-tag absolute leading-none"
-          style={{ left: g.x1 + TAG_GAP, width: TAG_W, top: 0, height: H }}
-          data-testid="bakery-tag"
+          className="ni-bakery-sign absolute leading-none"
+          style={{ left: 2, width: SIGN_W, top: 1, height: H - 4 }}
+          data-testid="bakery-sign"
           data-a={mark.a}
           data-b={mark.b}
         >
@@ -247,8 +220,9 @@ function GullCounter({ w, leftover, sprite }: { w: number; leftover: number; spr
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: leftovers have no identity beyond their place
             key={i}
-            className="inline-block flex-none leading-[0]"
-            style={{ width: LEFTOVER, height: LEFTOVER }}
+            // With motion each hops to the gull in turn (`ni-bakery-hop-in`), ending where it rests.
+            className="ni-bakery-hop-in inline-block flex-none leading-[0]"
+            style={{ width: LEFTOVER, height: LEFTOVER, '--i': i } as CSSProperties}
             data-leftover={i}
           >
             <ObjectSprite sprite={sprite as never} />
@@ -312,11 +286,9 @@ export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): 
 export function CounterPlace({
   view,
   momentKey,
-  look = 'point',
 }: {
   view: BakeryView;
   momentKey: string | number;
-  look?: LineLook;
 }) {
   const t = useNarrationText();
   const [ref, slot] = useWidth<HTMLDivElement>();
@@ -333,7 +305,7 @@ export function CounterPlace({
             : t('ui.bakery.loaf');
   let picture: ReactNode = null;
   if (w > 0) {
-    if (view?.kind === 'line') picture = <CounterLine view={view} w={w} look={look} />;
+    if (view?.kind === 'line') picture = <CounterLine view={view} w={w} />;
     else if (view?.kind === 'gull')
       picture = <GullCounter w={w} leftover={view.leftover} sprite={view.sprite} />;
     else if (view?.kind === 'flat') picture = <FlatBread w={w} />;
@@ -510,7 +482,6 @@ export function BakeryBottom({
   reward,
   tally,
   moment,
-  look = 'point',
 }: {
   done: number;
   total: number;
@@ -518,7 +489,6 @@ export function BakeryBottom({
   reward: number;
   tally: TrayTally;
   moment: Pick<SceneMoment, 'key' | 'cue' | 'given' | 'missed'>;
-  look?: LineLook;
 }) {
   const { lit, glow } = useTrayTally(tally);
   const view = viewFor(moment);
@@ -528,7 +498,7 @@ export function BakeryBottom({
         <Beads done={done} total={total} />
       </div>
       <div className="-my-[11px] flex min-w-0 flex-1">
-        <CounterPlace view={view} momentKey={moment.key} look={look} />
+        <CounterPlace view={view} momentKey={moment.key} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="bakery-oven">
         <Oven loaf={view?.kind === 'loaf'} />
