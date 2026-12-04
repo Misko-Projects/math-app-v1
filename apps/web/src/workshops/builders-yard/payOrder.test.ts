@@ -85,6 +85,11 @@ describe('viewFor (the yard end shows only what an accepted answer paid)', () =>
     });
   });
 
+  it('a wrong try or a missed turn with the tray full (a right warm-up paid a unit): nothing waits', () => {
+    expect(viewFor({ key: 9, cue: again, given }, order, null, 5)).toBeNull();
+    expect(viewFor({ key: 9, cue: null, given, missed: true }, order, null, 5)).toBeNull();
+  });
+
   it('a request that pays nothing shows nothing', () => {
     expect(viewFor({ key: 1, cue: right, given }, [], null, 0)).toBeNull();
   });

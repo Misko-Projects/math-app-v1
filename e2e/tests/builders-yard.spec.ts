@@ -181,13 +181,16 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
     const first = await cue.getAttribute('data-cue');
     const attempt = await lastAttempt(page);
     const item = attemptItem(attempt.templateId, attempt.seed, attempt.params);
-    const waitsFor = order[Math.min(made, order.length - 1)];
+    // The next place's product; none when the tray is full (a right warm-up can pay a unit).
+    const waitsFor = order[made];
     if (first === 'again') {
       wrongs += 1;
       expect(attempt.correct).toBe(false);
-      // The next place's product waits at the yard's end, drawn; nothing made.
-      await expect(end).toHaveAttribute('data-view', `${waitsFor}-waiting`);
-      await expect(said).toHaveText('Not yet. Try again!');
+      // The next place's product waits at the yard's end, drawn; nothing made. A full tray: nothing.
+      if (waitsFor) {
+        await expect(end).toHaveAttribute('data-view', `${waitsFor}-waiting`);
+        await expect(said).toHaveText('Not yet. Try again!');
+      } else await expect(end).toHaveAttribute('data-view', 'idle');
       expect(await shedX()).toBe(shedAt);
       expect(Number(await tray.getAttribute('data-made'))).toBe(made);
       expect(await next()).toBe('answer');

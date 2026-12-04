@@ -229,7 +229,8 @@ export function createPaidLedger(): PaidLedger {
 
 /**
  * The yard's end for the moment: after a right answer that paid a unit, that unit's product made;
- * after a wrong first try or a missed lesson turn, the product the next place waits for, not made;
+ * after a wrong first try or a missed lesson turn, the product the next place waits for, not made
+ * (nothing when the tray is full);
  * otherwise nothing (before an answer, or a right answer that paid nothing, such as a lesson turn).
  */
 export function viewFor(
@@ -239,10 +240,12 @@ export function viewFor(
   lit: number,
 ): YardView {
   if (!moment.given || order.length === 0) return null;
-  const waiting = (): YardView => ({
-    product: order[Math.min(lit, order.length - 1)] as YardProduct,
-    made: false,
-  });
+  // A full tray (a right warm-up can pay a unit, so it can fill before the last item) has no
+  // next place: nothing waits.
+  const waiting = (): YardView => {
+    const product = order[lit];
+    return product ? { product, made: false } : null;
+  };
   if (!moment.cue) return moment.missed ? waiting() : null;
   if (moment.cue.kind !== 'right') return waiting();
   if (!paid || paid.key !== moment.key) return null;
