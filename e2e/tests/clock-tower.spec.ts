@@ -177,7 +177,8 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
     }
     towerAt ??= await towerX();
     expect(await towerX(), 'the tower keeps its place').toBe(towerAt);
-    const pad = format === 'clock-read' && (await stage.locator('[data-input="digital-pad"]').count()) > 0;
+    const pad =
+      format === 'clock-read' && (await stage.locator('[data-input="digital-pad"]').count()) > 0;
     if (format !== 'clock-set' && !pad) {
       // A warm-up of another format, from the whole record: an untouched Check.
       await page.keyboard.type('1');
@@ -233,7 +234,9 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
     }
     expect(await towerX()).toBe(towerAt);
     const made = Number(await tray.getAttribute('data-made'));
-    expect(made === tickets + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(true);
+    expect(made === tickets + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(
+      true,
+    );
     tickets = made;
     await expect(tray).toHaveAccessibleName(`Your tickets: ${tickets}`);
   }
@@ -258,7 +261,10 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
   const events = await localEvents(page);
   expect(of(events, 'material.produced').filter((e) => e.payload.requestId === picked)).toEqual([
     expect.objectContaining({
-      payload: expect.objectContaining({ workshopId: 'clock-tower', materials: { ticket: tickets } }),
+      payload: expect.objectContaining({
+        workshopId: 'clock-tower',
+        materials: { ticket: tickets },
+      }),
     }),
   ]);
   // The workshop wrote nothing of its own: no spend, no arrival.
@@ -281,13 +287,22 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
   const after = await localEvents(page);
   const tail = after.slice(events.length).map((e) => e.type);
   const up = tail.indexOf('building.upgraded');
-  expect(tail.slice(up, up + 3)).toEqual(['building.upgraded', 'material.spent', 'resident.arrived']);
+  expect(tail.slice(up, up + 3)).toEqual([
+    'building.upgraded',
+    'material.spent',
+    'resident.arrived',
+  ]);
   expect(of(after, 'resident.arrived').map((e) => e.payload)).toContainEqual({
     residentId: CLOCKFISH,
     homeInstanceId: null,
     via: 'ferry',
   });
   // The island plans again with Horo on it: Horo asks for the tower's tickets.
-  await expect(page.getByTestId('requests').getByRole('button', { name: /^Horo / }).first()).toBeVisible();
+  await expect(
+    page
+      .getByTestId('requests')
+      .getByRole('button', { name: /^Horo / })
+      .first(),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });

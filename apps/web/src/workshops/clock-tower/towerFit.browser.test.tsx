@@ -9,8 +9,14 @@
 // Runs in `stories (fit A)` (ci.yml FIT_SPLIT).
 
 import * as engine from '@number-island/engine';
-import type { AgeMode, GeneratedItem, ItemTemplate, ResponseValue, WidgetConfig } from '@number-island/shared';
+import type {
+  GeneratedItem,
+  ItemTemplate,
+  ResponseValue,
+  WidgetConfig,
+} from '@number-island/shared';
 import {
+  type AgeMode,
   BigButton,
   HomeButton,
   icons,
@@ -130,7 +136,13 @@ async function settle(what: string) {
     const widget = stage?.querySelector<HTMLElement>('.ni-widget');
     if (!stage || !widget || widget.querySelector('.ni-widget__loading, [data-judging]')) continue;
     const r = widget.firstElementChild?.getBoundingClientRect();
-    const now = [stage.clientWidth, stage.clientHeight, stage.scrollHeight, r?.width, r?.height].join();
+    const now = [
+      stage.clientWidth,
+      stage.clientHeight,
+      stage.scrollHeight,
+      r?.width,
+      r?.height,
+    ].join();
     same = now === last ? same + 1 : 0;
     last = now;
     if (same >= 3) return stage;
@@ -224,7 +236,12 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           format,
         ).toBe(true);
       const runs: [ItemTemplate, AgeMode | undefined][] = templates.flatMap((t) =>
-        t.skillId === 'TIM.01' ? [[t, undefined], [t, 'k' as AgeMode]] : [[t, undefined]],
+        t.skillId === 'TIM.01'
+          ? [
+              [t, undefined],
+              [t, 'k' as AgeMode],
+            ]
+          : [[t, undefined]],
       ) as [ItemTemplate, AgeMode | undefined][];
       expect(runs.some(([, m]) => m === 'k')).toBe(true);
       const failing: string[] = [];
@@ -254,12 +271,22 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         });
         const stage = await settle(what);
         if (`${stage.clientWidth}x${stage.clientHeight}` !== pierRoom)
-          misfit.push(`the room is ${stage.clientWidth}x${stage.clientHeight}, the pier's ${pierRoom}`);
-        if (document.querySelector<HTMLElement>('[data-testid="pier"]')?.dataset.workshop !== clockTower.id)
+          misfit.push(
+            `the room is ${stage.clientWidth}x${stage.clientHeight}, the pier's ${pierRoom}`,
+          );
+        if (
+          document.querySelector<HTMLElement>('[data-testid="pier"]')?.dataset.workshop !==
+          clockTower.id
+        )
           misfit.push('not the Clock Tower screen');
-        if (document.querySelector('[data-testid="tower-tray"]')?.getAttribute('data-total') !== '10')
+        if (
+          document.querySelector('[data-testid="tower-tray"]')?.getAttribute('data-total') !== '10'
+        )
           misfit.push('the tickets are not drawn');
-        if (document.querySelector('[data-testid="tower-window"]')?.getAttribute('data-view') !== 'stamped')
+        if (
+          document.querySelector('[data-testid="tower-window"]')?.getAttribute('data-view') !==
+          'stamped'
+        )
           misfit.push('no stamped ticket after a right answer');
         const said = document.querySelector('[data-testid="tower-said"]')?.textContent ?? '';
         if (said === '' || /\d/.test(said)) misfit.push(`the tower says "${said}"`);
@@ -293,9 +320,10 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         const win = document.querySelector('[data-testid="tower-window"]');
         expect(win?.getAttribute('data-view'), what).toBe(view);
         if (view !== 'idle')
-          expect(win?.querySelector('[data-part="window-ticket"]')?.getAttribute('data-stamped'), what).toBe(
-            view === 'stamped' ? 'true' : 'false',
-          );
+          expect(
+            win?.querySelector('[data-part="window-ticket"]')?.getAttribute('data-stamped'),
+            what,
+          ).toBe(view === 'stamped' ? 'true' : 'false');
         const t = box('[data-testid="tower-building"]');
         const here = `${Math.round(t?.left ?? -1)},${Math.round(t?.top ?? -1)}`;
         spot ??= here;
@@ -360,7 +388,10 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
             ...ticketArt(),
           ];
           const inside = (el: Element) => {
-            const r = el.tagName.toLowerCase() === 'svg' || el.getAttribute('data-part') === 'storehouse' ? drawn(el) : el.getBoundingClientRect();
+            const r =
+              el.tagName.toLowerCase() === 'svg' || el.getAttribute('data-part') === 'storehouse'
+                ? drawn(el)
+                : el.getBoundingClientRect();
             return (
               !!p &&
               r.left >= p.left + border - SLACK_PX &&
@@ -371,7 +402,9 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           };
           const motions = parade?.getAnimations({ subtree: true }) ?? [];
           if (motion) expect(motions.length, what).toBeGreaterThan(0);
-          for (const t of motion ? [0, 250, 500, 800, 1100, 1400, 1700, 2000, 2300, 2600, 2899] : [null]) {
+          for (const t of motion
+            ? [0, 250, 500, 800, 1100, 1400, 1700, 2000, 2300, 2600, 2899]
+            : [null]) {
             for (const a of motions) {
               a.pause();
               if (t !== null) a.currentTime = t;
@@ -393,7 +426,9 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           // No number and no time in the picture: its words are its labels, said, not drawn.
           expect(/\d/.test(parade?.textContent ?? ''), what).toBe(false);
           const house = parade?.querySelector('[data-part="storehouse"]');
-          expect(drawn(house as Element).height, `${what}: the Storehouse`).toBeGreaterThanOrEqual(72);
+          expect(drawn(house as Element).height, `${what}: the Storehouse`).toBeGreaterThanOrEqual(
+            72,
+          );
         }
     });
   },

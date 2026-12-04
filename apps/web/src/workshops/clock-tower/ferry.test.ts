@@ -11,7 +11,14 @@ import { foldInventory, foldIsland, islandFacts } from '@number-island/engine/sh
 import type { AnyEventEnvelope, EventPayloads, EventType, Recipe } from '@number-island/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DataStore } from '@/data/store';
-import { CHILD_G2, CHILD_K, FAMILY, fixtureContent, profile, testEnv } from '@/data/store.test-support';
+import {
+  CHILD_G2,
+  CHILD_K,
+  FAMILY,
+  fixtureContent,
+  profile,
+  testEnv,
+} from '@/data/store.test-support';
 import { settleResidents, upgradeBuilding } from '@/island/building/actions';
 import { buildCards } from '@/island/building/rules';
 import { ferryState, TOWER_BUILDING } from './ferry';
@@ -118,9 +125,10 @@ describe('tickets bring the Clockfish by the ferry (05 §4 W9; #31)', () => {
     expect(await ferryNow(store)).toBe('waiting');
 
     const before = (await store.events()).length;
-    expect(await upgradeBuilding(store, CHILD_G2, gameData, await towerCard(store))).toMatchObject(
-      { ok: true, level: 2 },
-    );
+    expect(await upgradeBuilding(store, CHILD_G2, gameData, await towerCard(store))).toMatchObject({
+      ok: true,
+      level: 2,
+    });
     const written = (await store.events()).slice(before);
     // The thing built, then its cost, then who it brings (02 §5 "Building").
     expect(written.map((e) => e.type)).toEqual([
@@ -171,7 +179,12 @@ describe('tickets bring the Clockfish by the ferry (05 §4 W9; #31)', () => {
     open.push(bare);
     await bare.append(
       'material.produced',
-      { sessionId: 's', requestId: 'r', workshopId: 'clock-tower', materials: { ticket: 99, stone: 99, light: 99 } },
+      {
+        sessionId: 's',
+        requestId: 'r',
+        workshopId: 'clock-tower',
+        materials: { ticket: 99, stone: 99, light: 99 },
+      },
       { childId: CHILD_K },
     );
     expect(await ferryNow(bare)).toBe('out');

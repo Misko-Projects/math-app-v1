@@ -81,7 +81,14 @@ export function WindowTicket({ stamped, width = 64 }: { stamped: boolean; width?
             fill={FELT.roof}
           />
           {/* The punched hole: the jetty's planks show through it. */}
-          <circle cx="10.5" cy="17" r="3.4" fill={FELT.woodTop} stroke={FELT.roofEdge} strokeWidth="1.4" />
+          <circle
+            cx="10.5"
+            cy="17"
+            r="3.4"
+            fill={FELT.woodTop}
+            stroke={FELT.roofEdge}
+            strokeWidth="1.4"
+          />
           {/* The stamp: a ring of sea ink with a little ferry. */}
           <g transform="rotate(-10 41 17)">
             <circle cx="41" cy="17" r="11" fill="none" stroke={FELT.sea} strokeWidth="2.2" />
@@ -91,8 +98,20 @@ export function WindowTicket({ stamped, width = 64 }: { stamped: boolean; width?
           </g>
         </g>
       ) : null}
-      <path d="M18 4.5V29.5" stroke={FELT.paperEdge} strokeWidth="1.6" strokeDasharray="2 2.6" strokeLinecap="round" />
-      <path d={STUB_PATH} fill="none" stroke={FELT.paperEdge} strokeWidth="1.8" strokeLinejoin="round" />
+      <path
+        d="M18 4.5V29.5"
+        stroke={FELT.paperEdge}
+        strokeWidth="1.6"
+        strokeDasharray="2 2.6"
+        strokeLinecap="round"
+      />
+      <path
+        d={STUB_PATH}
+        fill="none"
+        stroke={FELT.paperEdge}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -120,7 +139,15 @@ export function Jetty({ w, h = 22 }: { w: number; h?: number }) {
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" data-part="jetty">
       {posts.map((px) => (
-        <rect key={px} x={px - 3} y={deck - 2} width="6" height={h - deck + 1} rx="2" fill={FELT.woodEdge} />
+        <rect
+          key={px}
+          x={px - 3}
+          y={deck - 2}
+          width="6"
+          height={h - deck + 1}
+          rx="2"
+          fill={FELT.woodEdge}
+        />
       ))}
       <rect x="1" y="1" width={w - 2} height={deck} rx="3" fill="#d2a874" />
       <path
@@ -129,7 +156,16 @@ export function Jetty({ w, h = 22 }: { w: number; h?: number }) {
         strokeWidth="1.1"
         opacity="0.65"
       />
-      <rect x="1" y="1" width={w - 2} height={deck} rx="3" fill="none" stroke={FELT.woodEdge} strokeWidth="1.8" />
+      <rect
+        x="1"
+        y="1"
+        width={w - 2}
+        height={deck}
+        rx="3"
+        fill="none"
+        stroke={FELT.woodEdge}
+        strokeWidth="1.8"
+      />
     </svg>
   );
 }
@@ -138,7 +174,7 @@ export function Jetty({ w, h = 22 }: { w: number; h?: number }) {
 function Wave({ w = 34 }: { w?: number }) {
   const n = Math.max(2, Math.round(w / 12));
   const step = (w - 4) / n;
-  const d = Array.from({ length: n }, (_, i) => `q${step / 2} -4 ${step} 0`).join(' ');
+  const d = Array.from({ length: n }, () => `q${step / 2} -4 ${step} 0`).join(' ');
   return (
     <svg width={w} height="10" viewBox={`0 0 ${w} 10`} aria-hidden="true" data-part="wave">
       <path
@@ -185,7 +221,11 @@ export function JettyPlace({ view, momentKey }: { view: TowerView; momentKey: st
           <Wave w={46} />
         </span>
       </div>
-      <div className="relative flex-none leading-[0]" style={{ width: JETTY_MAX, height: H }} data-testid="tower-jetty">
+      <div
+        className="relative flex-none leading-[0]"
+        style={{ width: JETTY_MAX, height: H }}
+        data-testid="tower-jetty"
+      >
         <span className="absolute bottom-0 left-0 leading-[0]">
           <Jetty w={JETTY_MAX} />
         </span>
@@ -243,14 +283,50 @@ export function Tower({ size = TOWER_W }: { size?: number }) {
       data-part="tower"
       overflow="visible"
     >
-      <rect x="9" y="14" width="26" height="39" rx="2" fill={FELT.stone} stroke={FELT.stoneEdge} strokeWidth="1.6" />
-      <path d="M13 26H31M13 38H31" stroke={FELT.stoneEdge} strokeWidth="1" strokeDasharray="3 2.4" opacity="0.9" />
-      <path d="M6 15L22 1L38 15Z" fill={FELT.roof} stroke={FELT.roofEdge} strokeWidth="1.6" strokeLinejoin="round" />
+      <rect
+        x="9"
+        y="14"
+        width="26"
+        height="39"
+        rx="2"
+        fill={FELT.stone}
+        stroke={FELT.stoneEdge}
+        strokeWidth="1.6"
+      />
+      <path
+        d="M13 26H31M13 38H31"
+        stroke={FELT.stoneEdge}
+        strokeWidth="1"
+        strokeDasharray="3 2.4"
+        opacity="0.9"
+      />
+      <path
+        d="M6 15L22 1L38 15Z"
+        fill={FELT.roof}
+        stroke={FELT.roofEdge}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
       <PlainFace x={22} y={22} r={7} />
       {/* The ticket window: an opening, a sunshine awning, a counter board. */}
       <rect x="14" y="36" width="16" height="11" rx="1.5" fill="#6d5340" />
-      <path d="M12 36H32L30 32H14Z" fill={FELT.rim} stroke="#b07f1c" strokeWidth="1.2" strokeLinejoin="round" />
-      <rect x="12" y="46" width="20" height="3.5" rx="1" fill={FELT.wood} stroke={FELT.woodEdge} strokeWidth="1.2" />
+      <path
+        d="M12 36H32L30 32H14Z"
+        fill={FELT.rim}
+        stroke="#b07f1c"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="12"
+        y="46"
+        width="20"
+        height="3.5"
+        rx="1"
+        fill={FELT.wood}
+        stroke={FELT.woodEdge}
+        strokeWidth="1.2"
+      />
       <path d="M2 53H42" stroke={FELT.woodEdge} strokeWidth="2" strokeLinecap="round" />
     </svg>
   );

@@ -28,12 +28,50 @@ const PARADE_ART = 58;
 /** The little ferry: a blue hull, a paper cabin with portholes, a coral funnel (the island's). */
 export function Ferry({ width = 84 }: { width?: number }) {
   return (
-    <svg width={width} height={(width * 44) / 84} viewBox="0 0 84 44" aria-hidden="true" data-part="ferry">
-      <rect x="44" y="4" width="9" height="14" rx="1.6" fill={FELT.roof} stroke={FELT.roofEdge} strokeWidth="1.6" />
+    <svg
+      width={width}
+      height={(width * 44) / 84}
+      viewBox="0 0 84 44"
+      aria-hidden="true"
+      data-part="ferry"
+    >
+      <rect
+        x="44"
+        y="4"
+        width="9"
+        height="14"
+        rx="1.6"
+        fill={FELT.roof}
+        stroke={FELT.roofEdge}
+        strokeWidth="1.6"
+      />
       <path d="M44 9H53" stroke={FELT.face} strokeWidth="2.4" />
-      <rect x="22" y="14" width="34" height="15" rx="4" fill={FELT.paper} stroke={FELT.woodEdge} strokeWidth="1.6" />
-      <circle cx="31" cy="21.5" r="3.3" fill={FELT.seaLight} stroke={FELT.woodEdge} strokeWidth="1.5" />
-      <circle cx="43" cy="21.5" r="3.3" fill={FELT.seaLight} stroke={FELT.woodEdge} strokeWidth="1.5" />
+      <rect
+        x="22"
+        y="14"
+        width="34"
+        height="15"
+        rx="4"
+        fill={FELT.paper}
+        stroke={FELT.woodEdge}
+        strokeWidth="1.6"
+      />
+      <circle
+        cx="31"
+        cy="21.5"
+        r="3.3"
+        fill={FELT.seaLight}
+        stroke={FELT.woodEdge}
+        strokeWidth="1.5"
+      />
+      <circle
+        cx="43"
+        cy="21.5"
+        r="3.3"
+        fill={FELT.seaLight}
+        stroke={FELT.woodEdge}
+        strokeWidth="1.5"
+      />
       <path
         d="M4 28H80Q76 41 64 42H20Q8 41 4 28Z"
         fill={FELT.sea}
@@ -84,7 +122,8 @@ export function TowerParade({
       <div className="ni-tower-panel__jetty absolute bottom-[10px] left-[6.5rem] right-4 h-[12px]" />
       <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-3 ps-6 pe-4 pb-2">
         <div
-          role={ferry ? 'img' : undefined}
+          role="img"
+          aria-hidden={ferry === null ? true : undefined}
           aria-label={
             ferry === 'waiting'
               ? narrationText('ui.tower.ferry-waiting')

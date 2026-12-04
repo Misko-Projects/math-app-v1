@@ -576,7 +576,17 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
   // #31 W9: the tower hosts the lesson and a constructed template of every time skill whose lesson
   // is a clock (measured for every TIM skill), so once it stands the planner sends their requests
   // there; elapsed time (TIM.06, TIM.07) plays as setting the clock. One skill a test.
-  it.each(['TIM.01', 'TIM.04', 'TIM.09', 'TIM.02', 'TIM.10', 'TIM.11', 'TIM.03', 'TIM.06', 'TIM.07'])(
+  it.each([
+    'TIM.01',
+    'TIM.04',
+    'TIM.09',
+    'TIM.02',
+    'TIM.10',
+    'TIM.11',
+    'TIM.03',
+    'TIM.06',
+    'TIM.07',
+  ])(
     'telling time (%s) plays on the pier, then at the Clock Tower once it stands (#31 W9)',
     async (skillId) => {
       expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
