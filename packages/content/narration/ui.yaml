@@ -2261,6 +2261,35 @@ ui.factory.trade.pallet:
 ui.factory.lump:
   text: "The clay went soft. Try again!"
   level: K
+# W6 Garden Terraces (apps/web/src/workshops/garden-terraces): what the garden shows; never a number
+# before an answer is accepted, and never the answer's number at all.
+ui.garden.done:
+  text: "All done! Look at your veggies!"
+  level: "2"
+ui.garden.tray:
+  text: "Your veggies: {n}"
+  level: "2"
+ui.garden.parade:
+  text: "{n} veggies go to the storehouse"
+  level: "2"
+ui.garden.garden:
+  text: "The garden"
+  level: "2"
+ui.garden.carrot:
+  text: "New veggies grew!"
+  level: "2"
+ui.garden.bed:
+  text: "A bed of plants grew, row by row."
+  level: "2"
+ui.garden.bed.split:
+  text: "A fence splits the bed. Two parts make the whole bed."
+  level: "2"
+ui.garden.baskets:
+  text: "Crates of plants, the same in each."
+  level: "2"
+ui.garden.dug:
+  text: "The bed is ready, but nothing grew. Try again!"
+  level: "2"
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

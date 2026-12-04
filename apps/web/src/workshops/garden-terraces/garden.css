@@ -1,0 +1,239 @@
+/*
+ * The Garden Terraces' ground (05 §4 W6; felt & stitch, 05 §11): a meadow by day, in the margins
+ * only. The pier's own felt day sky behind the header and down the 24 px sides, and from the mat's
+ * foot a pale meadow with a stitch along its top edge. The mat stays the shared linen, so every
+ * counted and read mark in the widget keeps its lesson contrast. Literal colours: the screen is not
+ * inside a felt scene root.
+ *
+ * On the meadow a child counts plants, stakes, baskets and carrots: the leaf edge (#354d35) is 7:1
+ * on the meadow (#d8e6bf) and 4:1 on the bed's soil (#c9a27a); the wood edge (#6b4a2b) is 6:1 on
+ * the meadow. The beads have a dark edge.
+ */
+.ni-garden {
+  --garden-sky: #c3d9e6;
+  --garden-meadow: #d8e6bf;
+  --garden-meadow-edge: #9cb67a;
+  --garden-ink: #4f5b45;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--garden-sky);
+  background-blend-mode: soft-light;
+}
+.ni-garden__meadow {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--garden-meadow-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--garden-meadow);
+  background-blend-mode: soft-light;
+}
+/* A stitch of cream thread just under the meadow's edge. */
+.ni-garden__meadow::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the carrots (the carrots are the product), edged to read on the meadow. */
+.ni-garden-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--garden-ink);
+}
+.ni-garden-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-garden-beads [role="progressbar"] {
+  gap: 3px;
+}
+
+/* The carrots in fives, one row. */
+.ni-garden-tray {
+  gap: 0.75rem;
+}
+/* A narrow screen (the 800 px portrait tablet): the fives stack and the beads wrap in fives. */
+@media (max-width: 899px) {
+  .ni-garden-tray {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+  }
+  .ni-garden-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/*
+ * A right answer (GardenScene: under a second in all, ending on the still bed): the front row's
+ * plants come up from the soil one after another, then a marker per row goes in, then the fence
+ * drops into its gap. Each part waits unseen until its turn (`backwards`).
+ */
+@keyframes ni-garden-grow {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes ni-garden-drop {
+  0% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-garden-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: ni-garden-grow 200ms ease-out var(--d, 0ms) 1 backwards;
+}
+.ni-garden-marker {
+  animation: ni-garden-drop 140ms ease-in var(--d, 0ms) 1 backwards;
+}
+.ni-garden-fence {
+  animation: ni-garden-drop 140ms ease-in var(--d, 0ms) 1 backwards;
+}
+/* A carrot is in place: it settles as the flying carrot lands (it is there at once). */
+@keyframes ni-garden-set {
+  0% {
+    transform: translateY(-6px) scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-garden-slot[data-set="true"][data-newest="true"] {
+  animation: ni-garden-set 300ms ease-out 600ms 1 backwards;
+}
+@keyframes ni-garden-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-2px) rotate(-10deg);
+  }
+  40%,
+  80% {
+    transform: translateX(2px) rotate(8deg);
+  }
+}
+.ni-garden-slot[data-wobble="true"] {
+  animation: ni-garden-wobble 900ms ease-in-out 1;
+}
+@keyframes ni-garden-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-7px);
+  }
+}
+[data-testid="garden-tray"][data-hop="true"] .ni-garden-slot > svg {
+  animation: ni-garden-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-garden-grow,
+  .ni-garden-marker,
+  .ni-garden-fence,
+  .ni-garden-slot[data-set="true"][data-newest="true"],
+  .ni-garden-slot[data-wobble="true"],
+  [data-testid="garden-tray"][data-hop="true"] .ni-garden-slot > svg {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-garden-grow,
+[data-reduced-motion="true"] .ni-garden-marker,
+[data-reduced-motion="true"] .ni-garden-fence,
+[data-reduced-motion="true"] .ni-garden-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-garden-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="garden-tray"][data-hop="true"] .ni-garden-slot > svg {
+  animation: none;
+}
+
+/* The summary's picture: the garden by day in felt, with an even stitch inside its edge. */
+.ni-garden-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d9e6;
+  background-blend-mode: soft-light;
+}
+.ni-garden-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-garden-panel__meadow {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #d8e6bf;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #9cb67a;
+}
+@keyframes ni-garden-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-garden-store {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-garden-arrive {
+  animation: ni-garden-arrive 800ms ease-out 1 backwards;
+}
+.ni-garden-store {
+  animation: ni-garden-store 1200ms ease-out 800ms 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-garden-arrive,
+  .ni-garden-store {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-garden-arrive,
+[data-reduced-motion="true"] .ni-garden-store {
+  animation: none;
+}
