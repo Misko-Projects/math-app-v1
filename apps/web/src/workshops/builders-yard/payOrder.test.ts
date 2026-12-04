@@ -60,12 +60,15 @@ describe('viewFor (the yard end shows only what an accepted answer paid)', () =>
     expect(viewFor({ key: 1, cue: null, given: null }, order, null, 0)).toBeNull();
   });
 
-  it.each([0, 1, 2, 3, 4])('after a right answer that paid unit %i: that unit’s product, made', (unit) => {
-    expect(viewFor({ key: 7, cue: right, given }, order, { key: 7, unit }, unit + 1)).toEqual({
-      product: order[unit],
-      made: true,
-    });
-  });
+  it.each([0, 1, 2, 3, 4])(
+    'after a right answer that paid unit %i: that unit’s product, made',
+    (unit) => {
+      expect(viewFor({ key: 7, cue: right, given }, order, { key: 7, unit }, unit + 1)).toEqual({
+        product: order[unit],
+        made: true,
+      });
+    },
+  );
 
   it('a right answer that paid nothing (another task paid the last unit): nothing', () => {
     expect(viewFor({ key: 8, cue: right, given }, order, { key: 7, unit: 4 }, 5)).toBeNull();

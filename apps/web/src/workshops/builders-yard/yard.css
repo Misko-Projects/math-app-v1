@@ -186,20 +186,20 @@
 
 /* Reduced motion: every picture is its still, at once. */
 @media (prefers-reduced-motion: reduce) {
-  .ni-yard-slot[data-set="true"][data-newest="true"],
-  .ni-yard-slot[data-wobble="true"],
-  [data-testid="yard-tray"][data-hop="true"] .ni-yard-slot > *,
   .ni-yard-arrive,
   .ni-yard-store,
-  .ni-yard-moment > * {
+  .ni-yard-moment > *,
+  .ni-yard-slot[data-set="true"][data-newest="true"],
+  .ni-yard-slot[data-wobble="true"],
+  [data-testid="yard-tray"][data-hop="true"] .ni-yard-slot > * {
     animation: none;
   }
 }
-[data-reduced-motion="true"] .ni-yard-slot[data-set="true"][data-newest="true"],
-[data-reduced-motion="true"] .ni-yard-slot[data-wobble="true"],
-[data-reduced-motion="true"] [data-testid="yard-tray"][data-hop="true"] .ni-yard-slot > *,
 [data-reduced-motion="true"] .ni-yard-arrive,
 [data-reduced-motion="true"] .ni-yard-store,
-[data-reduced-motion="true"] .ni-yard-moment > * {
+[data-reduced-motion="true"] .ni-yard-moment > *,
+[data-reduced-motion="true"] .ni-yard-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-yard-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="yard-tray"][data-hop="true"] .ni-yard-slot > * {
   animation: none;
 }

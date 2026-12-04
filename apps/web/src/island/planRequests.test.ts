@@ -779,8 +779,9 @@ describe('every built workshop can be asked for all it makes (05 §4; #22 part 2
     }
     await placed(store, 'builders-yard', [1, 2]);
     expect(
-      workshopCapabilities(gameData, await store.island()).find((c) => c.workshopId === 'builders-yard')
-        ?.produces,
+      workshopCapabilities(gameData, await store.island()).find(
+        (c) => c.workshopId === 'builders-yard',
+      )?.produces,
     ).toEqual(['glass', 'beam']);
     const yard = (await plan(store)).filter((r) => r.workshopId === 'builders-yard');
     expect(yard.length).toBeGreaterThan(0);

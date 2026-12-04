@@ -78,7 +78,7 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-product') ?? ''));
   expect(order.length).toBeGreaterThan(1);
   // Pay order: glass, beam, glass, …
-  order.forEach((p, k) => expect(p, `place ${k}`).toBe(k % 2 === 0 ? 'glass' : 'beam'));
+  expect(order).toEqual(order.map((_, k) => (k % 2 === 0 ? 'glass' : 'beam')));
   const check = async () => {
     await page.clock.fastForward(3000);
     const button = stage.getByRole('button', { name: 'Check' });
@@ -89,7 +89,8 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
     const picture = page.getByRole('dialog', { name: 'A picture to help you' });
     for (let i = 0; i < 20; i += 1) {
       if (await picture.isVisible()) await picture.getByRole('button', { name: 'Okay!' }).click();
-      else if ((await stage.locator('.ni-widget[data-format="compare-length"]').count()) > 0) return;
+      else if ((await stage.locator('.ni-widget[data-format="compare-length"]').count()) > 0)
+        return;
       await page.clock.runFor(500);
     }
   };
@@ -170,7 +171,9 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
     // The first try: the first object (pick), or the badges in the order shown (order): wrong
     // when that is not the answer.
     if (ordering) {
-      const ids = await objects.evaluateAll((els) => els.map((e) => e.getAttribute('data-id') ?? ''));
+      const ids = await objects.evaluateAll((els) =>
+        els.map((e) => e.getAttribute('data-id') ?? ''),
+      );
       for (const [k, id] of ids.entries()) await badge(k + 1, id);
     } else await objects.first().click();
     await check();

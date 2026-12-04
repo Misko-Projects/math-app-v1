@@ -15,7 +15,12 @@
 // Runs in `stories (fit A)` (ci.yml FIT_SPLIT).
 
 import * as engine from '@number-island/engine';
-import type { GeneratedItem, ItemTemplate, ResponseValue, WidgetConfig } from '@number-island/shared';
+import type {
+  GeneratedItem,
+  ItemTemplate,
+  ResponseValue,
+  WidgetConfig,
+} from '@number-island/shared';
 import {
   type AgeMode,
   BigButton,
@@ -158,7 +163,13 @@ async function settle(what: string) {
     const widget = stage?.querySelector<HTMLElement>('.ni-widget');
     if (!stage || !widget || widget.querySelector('.ni-widget__loading, [data-judging]')) continue;
     const r = widget.firstElementChild?.getBoundingClientRect();
-    const now = [stage.clientWidth, stage.clientHeight, stage.scrollHeight, r?.width, r?.height].join();
+    const now = [
+      stage.clientWidth,
+      stage.clientHeight,
+      stage.scrollHeight,
+      r?.width,
+      r?.height,
+    ].join();
     same = now === last ? same + 1 : 0;
     last = now;
     if (same >= 3) return stage;
@@ -196,7 +207,8 @@ function bandMisfits(width: number, height: number): string[] {
   if (tray.right > width + SLACK_PX || beads.left < 0) out.push('the band is off the screen');
   if (Math.max(end.bottom, shed.bottom, tray.bottom) > height + SLACK_PX)
     out.push('the band is below the screen');
-  if (document.documentElement.scrollWidth > width + SLACK_PX) out.push('the band widens the screen');
+  if (document.documentElement.scrollWidth > width + SLACK_PX)
+    out.push('the band widens the screen');
   if (room && Math.min(end.top, shed.top, tray.top) < room.bottom - SLACK_PX)
     out.push('the band rises into the room');
   return out;
@@ -277,7 +289,10 @@ describe("the Builder's Yard's allowances (#32 W10)", () => {
     );
     expect(fromPier).toEqual(
       Object.fromEntries(
-        Object.entries(UPRIGHT_ALLOWED).map(([id, m]) => [`${id}@800x1280`, `portrait-both-modes ${m}`]),
+        Object.entries(UPRIGHT_ALLOWED).map(([id, m]) => [
+          `${id}@800x1280`,
+          `portrait-both-modes ${m}`,
+        ]),
       ),
     );
     // None on the pier's grade 1+ list either.
@@ -333,8 +348,13 @@ describe.each(VIEWPORTS)("the Builder's Yard fits its formats at %s (#32 W10)", 
           });
           const stage = await settle(what);
           if (`${stage.clientWidth}x${stage.clientHeight}` !== pierRoom)
-            misfit.push(`the room is ${stage.clientWidth}x${stage.clientHeight}, the pier's ${pierRoom}`);
-          if (document.querySelector<HTMLElement>('[data-testid="pier"]')?.dataset.workshop !== buildersYard.id)
+            misfit.push(
+              `the room is ${stage.clientWidth}x${stage.clientHeight}, the pier's ${pierRoom}`,
+            );
+          if (
+            document.querySelector<HTMLElement>('[data-testid="pier"]')?.dataset.workshop !==
+            buildersYard.id
+          )
             misfit.push("not the Builder's Yard screen");
           if (
             document.querySelector('[data-testid="yard-moment"]')?.getAttribute('data-view') !==
@@ -371,8 +391,18 @@ describe.each(VIEWPORTS)("the Builder's Yard fits its formats at %s (#32 W10)", 
     const given = { widget: item.widget, response: engine.itemExampleCorrect(item) };
     const cases: [string, Yard, string, string][] = [
       ['idle', { given: null, made: 0 }, 'idle', ''],
-      ['right, paid glass', { given, right: true, made: 1, paid: 0 }, 'glass-made', 'New glass for a window!'],
-      ['right, paid a beam', { given, right: true, made: 2, paid: 1 }, 'beam-made', 'A new piece of wood!'],
+      [
+        'right, paid glass',
+        { given, right: true, made: 1, paid: 0 },
+        'glass-made',
+        'New glass for a window!',
+      ],
+      [
+        'right, paid a beam',
+        { given, right: true, made: 2, paid: 1 },
+        'beam-made',
+        'A new piece of wood!',
+      ],
       ['wrong, glass next', { given, made: 2 }, 'glass-waiting', 'Not yet. Try again!'],
       ['wrong, a beam next', { given, made: 1 }, 'beam-waiting', 'Not yet. Try again!'],
       ['missed lesson turn', { given, missed: true, made: 2 }, 'glass-waiting', 'Not this time.'],
@@ -383,7 +413,10 @@ describe.each(VIEWPORTS)("the Builder's Yard fits its formats at %s (#32 W10)", 
       for (const [what, yard, view, line] of cases) {
         show(item, mode, yard);
         await settle(what);
-        expect(document.querySelector('[data-testid="yard-moment"]')?.getAttribute('data-view'), what).toBe(view);
+        expect(
+          document.querySelector('[data-testid="yard-moment"]')?.getAttribute('data-view'),
+          what,
+        ).toBe(view);
         expect(document.querySelector('[data-testid="yard-said"]')?.textContent, what).toBe(line);
         const t = box('[data-testid="yard-building"]');
         const here = `${Math.round(t?.left ?? -1)},${Math.round(t?.top ?? -1)}`;
@@ -443,7 +476,8 @@ describe.each(VIEWPORTS)("the Builder's Yard fits its formats at %s (#32 W10)", 
         const p = parade?.getBoundingClientRect();
         const border = 3;
         const pieceArt = () => [...(parade?.querySelectorAll('[data-parade-piece] svg') ?? [])];
-        const shed = () => parade?.querySelector('[data-testid="yard-parade-shed"] [data-part="shed"]');
+        const shed = () =>
+          parade?.querySelector('[data-testid="yard-parade-shed"] [data-part="shed"]');
         const house = () => parade?.querySelector('[data-part="storehouse"]');
         const inside = (el: Element) => {
           const r = drawn(el);
