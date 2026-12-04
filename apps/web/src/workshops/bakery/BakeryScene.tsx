@@ -16,7 +16,7 @@
 // wrong: flat bread on the counter. These are still pictures (reduced motion shows the same);
 // they belong to the task that was answered and to its cue.
 
-import { materialArtFor, useNarrationText } from '@number-island/ui';
+import { useNarrationText } from '@number-island/ui';
 import { FracNumeral, ObjectSprite, SeagullArt } from '@number-island/ui/scene-art';
 import {
   type CSSProperties,
@@ -41,9 +41,9 @@ const DOUGH = { fill: "#e7b36a", edge: "#8a5626" };
 const OVEN = { fill: '#e2876b', light: '#f0a98f', edge: '#9c4a35', mouth: '#5b3524' };
 
 /** The footer picture's height (the band is 54 px; the picture overhangs 11 px top and bottom). */
-const H = 66;
+const H = 50;
 /** The counter's top edge, where its measuring line is drawn. */
-const LINE_Y = 40;
+const LINE_Y = 26;
 const TICK_PART = 10;
 const TICK_WHOLE = 15;
 const LABEL_PX = 20;
@@ -55,15 +55,30 @@ const END_PAD = 14;
 export const COUNTER_MAX = 480;
 /** A counted leftover beside the seagull (the room's sprite), drawn 22 px or more. */
 export const LEFTOVER = 26;
-export const GULL_W = 55;
-const GULL_H = 64;
+export const GULL_W = 43;
+const GULL_H = 50;
 
 // ---------------------------------------------------------------- bread
 
-const BreadArt = materialArtFor('material/bread');
-/** A loaf (the product): the kit's bread. */
+/**
+ * A loaf (the product): a round felt loaf in the kit bread's colours, drawn nearly as tall as it
+ * is wide, so ten of them fit the tray at 26 px and each is counted at 22 px or more both ways.
+ */
 export function Loaf({ size = 34 }: { size?: number }) {
-  return BreadArt ? <BreadArt size={size} /> : null;
+  const dome = 'M1.5 21.5C.5 10 5.5 2.5 12 2.5S23.5 10 22.5 21.5Q22.3 23 20.5 23H3.5Q1.7 23 1.5 21.5Z';
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" data-part="loaf">
+      <path d={dome} fill={CRUST.fill} />
+      <path d="M5 12C6 7.5 8.5 5 12 4.6" stroke={CRUST.light} strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      <path
+        d="M7.5 15.5l2.5-4.5M11 16.5l2.5-4.5M14.5 15.5l2.5-4.5"
+        stroke={CRUST.edge}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path d={dome} fill="none" stroke={CRUST.edge} strokeWidth="1.4" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 /** A long loaf lying along the counter from x0 to x1, its end exactly at x1. */
@@ -93,7 +108,7 @@ function Plank({ w }: { w: number }) {
       <rect x="1" y={LINE_Y} width={w - 2} height={H - LINE_Y - 1} rx="6" fill={WOOD.face} />
       <rect x="1" y={LINE_Y} width={w - 2} height="7" rx="3" fill={WOOD.top} />
       <path
-        d={`M8 ${H - 7}H${w - 8}`}
+        d={`M8 ${H - 4}H${w - 8}`}
         stroke="#fbf1dc"
         strokeWidth="1.4"
         strokeDasharray="4 3"
@@ -158,7 +173,7 @@ function CounterLine({ view, w }: { view: Extract<BakeryView, { kind: 'line' }>;
             // biome-ignore lint/suspicious/noArrayIndexKey: wholes have no identity beyond their place
             key={n}
             x={g.at(n)}
-            y={H - 9}
+            y={H - 7}
             textAnchor="middle"
             fontFamily="var(--font-display)"
             fontWeight="800"
@@ -212,7 +227,7 @@ function GullCounter({ w, leftover, sprite }: { w: number; leftover: number; spr
       </svg>
       <span
         className="absolute flex items-end gap-1"
-        style={{ right: GULL_W + 10, top: LINE_Y - LEFTOVER - 1 }}
+        style={{ right: GULL_W + 10, top: LINE_Y - LEFTOVER }}
         data-testid="bakery-leftovers"
         data-n={leftover}
       >
@@ -341,8 +356,10 @@ export function CounterPlace({
 
 export const OVEN_W = 56;
 const OVEN_H = 54;
+/** The oven in the band: 49 px tall, inside the footer picture's 50. */
+const OVEN_BAND = 51;
 /** The bread oven: at one place in the band whatever the answer; after a right answer with nothing else to show, a loaf sits in its mouth. */
-export function Oven({ loaf = false, size = OVEN_W }: { loaf?: boolean; size?: number }) {
+export function Oven({ loaf = false, size = OVEN_BAND }: { loaf?: boolean; size?: number }) {
   const k = size / OVEN_W;
   return (
     <span className="relative inline-block leading-[0]" data-loaf={loaf ? 'true' : undefined}>
@@ -378,7 +395,7 @@ export function Oven({ loaf = false, size = OVEN_W }: { loaf?: boolean; size?: n
         // The loaf just baked, the size of a loaf in the tray, in the oven's mouth.
         <span
           className="absolute leading-[0]"
-          style={{ left: 13 * k, top: OVEN_H * k - 30 }}
+          style={{ left: 15 * k, top: OVEN_H * k - TRAY_LOAF }}
           data-part="oven-loaf"
         >
           <Loaf size={TRAY_LOAF} />
@@ -391,14 +408,14 @@ export function Oven({ loaf = false, size = OVEN_W }: { loaf?: boolean; size?: n
 // ---------------------------------------------------------------- the bread (the tray)
 
 /** A loaf in the tray: the art box. */
-export const TRAY_LOAF = 30;
+export const TRAY_LOAF = 26;
 
 /** An empty place for a loaf: a dashed loaf outline. */
 function LoafPlace() {
   return (
-    <svg width="24" height="30" viewBox="0 0 24 30" aria-hidden="true" data-loaf-piece="empty">
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" data-loaf-piece="empty">
       <path
-        d="M2 26C1 18 6 13 12 13S23 18 22 26Z"
+        d="M1.5 21.5C.5 10 5.5 2.5 12 2.5S23.5 10 22.5 21.5Q22.3 23 20.5 23H3.5Q1.7 23 1.5 21.5Z"
         fill="none"
         stroke={WOOD.edge}
         strokeWidth="1.7"
@@ -450,7 +467,7 @@ export function BreadTray({
             return (
               <span
                 key={wobbles ? `w${wobbleKey}` : i}
-                className="ni-bakery-slot relative flex w-6 flex-none justify-center leading-[0]"
+                className="ni-bakery-slot relative flex w-[26px] flex-none justify-center leading-[0]"
                 style={{ '--i': i } as CSSProperties}
                 data-bakery-slot={i}
                 data-set={i < made ? 'true' : undefined}

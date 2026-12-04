@@ -466,7 +466,10 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)('the Bakery fits its form
         expect(document.body.scrollHeight, what).toBeLessThanOrEqual(height + SLACK_PX);
         const loaves = [...(parade?.querySelectorAll('[data-testid="bakery-parade-bread"] > div > svg') ?? [])];
         expect(loaves.length, what).toBe(made);
-        for (const c of loaves) expect(drawn(c).height, what).toBeGreaterThanOrEqual(30);
+        for (const c of loaves) {
+          expect(drawn(c).height, what).toBeGreaterThanOrEqual(22);
+          expect(drawn(c).width, what).toBeGreaterThanOrEqual(40);
+        }
         const oven = parade?.querySelector('[data-testid="bakery-parade-oven"] [data-part="oven"]');
         expect(drawn(oven as Element).width, `${what}: the oven`).toBeGreaterThanOrEqual(64);
         const house = parade?.querySelector('[data-part="storehouse"]');
