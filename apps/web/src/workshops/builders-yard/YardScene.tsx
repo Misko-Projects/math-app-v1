@@ -174,13 +174,18 @@ export function BeamStand({ laid, size = 64 }: { laid: boolean; size?: number })
           />
         </g>
       ) : (
-        <path
-          d="M9 46L52 25"
-          stroke={FELT.woodEdge}
-          strokeWidth="1.4"
-          strokeDasharray="3 2.6"
-          strokeLinecap="round"
-          opacity="0.75"
+        // The beam's place: its outline, dashed, where it will lean (as an empty tray place).
+        <rect
+          x="4"
+          y="38"
+          width={BAND_BEAM}
+          height="10"
+          rx="2.5"
+          transform="rotate(-24 6 44)"
+          fill="none"
+          stroke="#a0711f"
+          strokeWidth="1.6"
+          strokeDasharray="3.5 2.6"
           data-part="empty-beam"
         />
       )}
@@ -409,7 +414,7 @@ export function ProductPlace({ product }: { product: YardProduct }) {
         />
       ) : (
         <path
-          d="M3 20.5L8 16.5H27L22 20.5ZM3 20.5V25.5H22V20.5M22 25.5L27 21.5V16.5"
+          d="M3 20L8 15.5H28V20.5L23 25H3Z"
           fill="none"
           stroke="#a0711f"
           strokeWidth="1.8"
