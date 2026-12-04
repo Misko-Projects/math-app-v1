@@ -1187,7 +1187,10 @@ export function Icon({ kind }: { kind: IconKind }) {
         <g>
           <path d={SCALLOP_SIGN} {...filled('sunshine', 1.8)} />
           <path d="M-.5 5Q-1 1 .5-2.5" {...line('wood-deep', 1.4)} />
-          <path d="M.5-2.5Q-2-4.5-4.5-3M.5-2.5Q3-4.5 4.5-2.5M.5-2.5Q1-5.5-1-6" {...line('leaf-deep', 1.4)} />
+          <path
+            d="M.5-2.5Q-2-4.5-4.5-3M.5-2.5Q3-4.5 4.5-2.5M.5-2.5Q1-5.5-1-6"
+            {...line('leaf-deep', 1.4)}
+          />
         </g>
       );
     case 'clock':
