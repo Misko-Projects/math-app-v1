@@ -286,7 +286,7 @@ export function GlassIcon(props: ArtProps) {
       <path d={frame} {...filled('wood')} />
       <path
         d="M18 49.5V28A14 14 0 0 1 46 28V49.5Z"
-        fill={paint('sky-light')}
+        fill={paint('shallows')}
         stroke={paint('wood-deep')}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -303,7 +303,7 @@ export function GlassIcon(props: ArtProps) {
   );
 }
 
-/** Beam (Builder's Yard): a long timber with measuring marks and end grain. */
+/** Beam (Builder's Yard): a long timber with its grain, a knot and end grain (no measuring marks). */
 export function BeamIcon(props: ArtProps) {
   const seam = { stroke: paint('sunshine-deep'), strokeWidth: 2, strokeLinejoin: 'round' as const };
   return (
@@ -311,23 +311,37 @@ export function BeamIcon(props: ArtProps) {
       <path d="M4 30l10-8h46l-10 8z" fill={paint('sunshine-light')} {...seam} />
       <path d="M4 30h46v14H4z" fill={paint('sunshine')} {...seam} />
       <path d="M50 30l10-8v14l-10 8z" fill={paint('sunshine-deep')} {...seam} />
+      {/* Sawn end grain: two rings round the heart, so it reads as timber, not a gold bar. */}
       <ellipse
         cx={55}
         cy={33}
-        rx={2.4}
-        ry={5}
-        transform="rotate(38 55 33)"
+        rx={3.3}
+        ry={5.6}
+        transform="rotate(20 55 33)"
         fill="none"
         stroke={paint('wood-deep')}
-        strokeWidth={1.5}
+        strokeWidth={1.4}
       />
-      <circle cx={55} cy={33} r={1} fill={paint('wood-deep')} />
+      <ellipse
+        cx={55}
+        cy={33}
+        rx={1.6}
+        ry={2.8}
+        transform="rotate(20 55 33)"
+        fill="none"
+        stroke={paint('wood-deep')}
+        strokeWidth={1.3}
+      />
+      <circle cx={55} cy={33} r={0.8} fill={paint('wood-deep')} />
+      {/* One long wavy grain along the face and a knot: wood, never marks to count (no ruler). */}
       <path
-        d="M11 30v6M18 30v4M25 30v6M32 30v4M39 30v6M46 30v4"
-        stroke={paint('ink-soft')}
-        strokeWidth={2}
+        d="M8 38.5C16 35.5 22 40.5 30 37.5S42 35 47 38"
+        fill="none"
+        stroke={paint('sunshine-deep')}
+        strokeWidth={1.6}
         strokeLinecap="round"
       />
+      <ellipse cx={20} cy={34.5} rx={2.6} ry={1.5} fill={paint('sunshine-deep')} />
       <path d="M17 26h24" stroke={paint('sunshine-deep')} strokeWidth={1.6} strokeLinecap="round" />
       <Contour d="M4 30l10-8h46v14l-10 8H4z" color="wood-deep" />
     </MaterialSvg>

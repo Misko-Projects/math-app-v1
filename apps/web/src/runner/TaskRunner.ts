@@ -250,8 +250,11 @@ interface Current {
   shown: Set<HintStep['level']>;
 }
 
-/** The request's reward, dealt one unit at a time in its own order, up to `units`. */
-function dealMaterials(reward: Recipe, units: number): Recipe {
+/**
+ * The request's reward, dealt one unit at a time in its own order, up to `units`. Exported so a
+ * workshop with two products (the Builder's Yard) shows each unit as the product it really pays.
+ */
+export function dealMaterials(reward: Recipe, units: number): Recipe {
   const out: Recipe = {};
   const left = Object.entries(reward).map(([id, n]) => [id, n ?? 0] as [string, number]);
   let remaining = units;
