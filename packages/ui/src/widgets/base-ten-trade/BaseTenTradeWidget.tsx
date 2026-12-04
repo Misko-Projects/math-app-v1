@@ -762,6 +762,7 @@ function TradeMat({
 
   // ---------- layout ----------
 
+  const measuredAge = useRef<typeof age | null>(null);
   // The parts are measured again when the age's sizes change (the K exception, g1Room).
   // biome-ignore lint/correctness/useExhaustiveDependencies: age changes the drawn sizes
   useLayoutEffect(() => {
@@ -769,7 +770,8 @@ function TradeMat({
     const root = rootRef.current;
     if (!el || !root) return;
     // New sizes: the arrangement is chosen again from what they measure.
-    arranged.current = null;
+    if (measuredAge.current !== null && measuredAge.current !== age) arranged.current = null;
+    measuredAge.current = age;
     const width = (sel: string) => root.querySelector(sel)?.getBoundingClientRect().width ?? 0;
     const measure = () => {
       const inSide = root
