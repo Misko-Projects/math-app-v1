@@ -182,7 +182,7 @@ function show(
         item={presented}
         tier={item.tier}
         itemKey={shown}
-        phase={cue ? 'feedback' : 'answer'}
+        phase="answer"
         cue={null}
         line={null}
         picture={null}
@@ -234,6 +234,7 @@ function bandMisfits(width: number, height: number): string[] {
   if (tray.right > width + SLACK_PX || beads.left < 0) out.push('the band is off the screen');
   if (Math.max(bed.bottom, shed.bottom, tray.bottom) > height + SLACK_PX)
     out.push('the band is below the screen');
+  if (document.documentElement.scrollWidth > width + SLACK_PX) out.push('the band widens the screen');
   if (room && Math.min(bed.top, shed.top) < room.bottom - SLACK_PX)
     out.push('the band rises into the room');
   return out;

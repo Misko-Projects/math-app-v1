@@ -37,7 +37,7 @@ const LABEL = '#fbf3dc';
 
 /** A plant's drawn size in a bed (a counted thing is 22 px or more) and its pitch. */
 export const PLANT = 24;
-const PITCH = PLANT + 2;
+const PITCH = PLANT + 1;
 /** A plant in a crate: 22 px drawn, so three crates of nine keep to the band. */
 export const SMALL = 22;
 const SMALL_PITCH = SMALL + 1;
@@ -45,13 +45,13 @@ const SMALL_PITCH = SMALL + 1;
 export const CRATE_DROP = Math.ceil((SMALL * 2) / 3);
 const FIVE_GAP = 6;
 /** The room a fence takes between the two parts of a bed. */
-const FENCE_GAP = 20;
+const FENCE_GAP = 18;
 /** The fence's height: taller than the plants, so it reads as a fence, never as a sign. */
 const FENCE_H = 36;
 /** A row marker: a wooden stake with a cream label, one per row of the bed. */
 export const MARKER_W = 8;
 const MARKER_H = 26;
-const MARKER_PITCH = 11;
+const MARKER_PITCH = 10;
 /** The bed's soil strip, under the markers and the plants. */
 const SOIL_H = 12;
 /** The bed's picture height: the fence stands above the plants. */
@@ -199,7 +199,7 @@ export function bedLayout(rows: number, cols: number, split: BedSplit | null) {
   const markers = places(rows, MARKER_PITCH, split?.along === 'rows' ? split.at : null, 5);
   const plants = places(cols, PITCH, split?.along === 'cols' ? split.at : null);
   const left = 4;
-  const rowX = left + (markers.at(-1) ?? 0) + MARKER_W + 10;
+  const rowX = left + (markers.at(-1) ?? 0) + MARKER_W + 8;
   const width = rowX + (plants.at(-1) ?? 0) + PLANT + 4;
   return { markers, plants, left, rowX, width };
 }
@@ -593,7 +593,7 @@ export function GardenBottom({
   const grown = view !== null && view.kind !== 'dug';
   return (
     <div className="flex w-full items-center gap-3">
-      <div className="ni-garden-beads flex min-w-0 flex-none">
+      <div className="ni-garden-beads flex min-w-0 flex-none max-[899px]:-my-2">
         <Beads done={done} total={total} />
       </div>
       {/* The bed's place keeps to the shed's side, so the shed never moves. */}
@@ -603,7 +603,8 @@ export function GardenBottom({
       <div className="-my-[11px] flex-none leading-[0]" data-testid="garden-shed">
         <Shed carrot={grown} />
       </div>
-      <div className="-my-2.5 flex flex-none items-center">
+      {/* Upright (under 900 px) the fives stack, 60 px tall: the band keeps the footer's height. */}
+      <div className="-my-2.5 flex flex-none items-center max-[899px]:-my-4">
         <CarrotTray
           total={reward}
           made={lit}
