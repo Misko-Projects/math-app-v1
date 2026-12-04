@@ -834,23 +834,24 @@
   outline: 4px solid var(--color-sea-deep);
   outline-offset: -2px;
 }
-/* Picked up (tap-to-place): the object that will go lifts inside an ink ring, not the whole picture. */
+/* Picked up (tap-to-place): the object that will go has a deep-sea ring, not the whole picture. */
 .ni-mset__grab[data-selected="true"] {
   outline: none;
   filter: none;
 }
 .ni-mset__frames:has(> .ni-mset__grab[data-selected="true"]) .ni-mset__slot[data-last] {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--color-sea-deep);
   outline-offset: -3px;
 }
 /*
- * Where an object goes: while one from outside is held (picked up or dragged), the next slot has an
- * ink ring (≥ 3:1 on the cream cell), so the frames fill in order before the child's eyes.
+ * Where an object goes: while one from outside is held (picked up or dragged), the next slot has a
+ * deep-sea ring (the mat's own hue, ≥ 3:1 on the cream cell), so the frames fill in order before
+ * the child's eyes.
  */
 .ni-mset[data-holding="true"] .ni-mset__slot[data-next],
 .ni-mset[data-packed="true"]:has(.ni-mset__pile .ni-mset__item[data-dragging="true"])
   .ni-mset__slot[data-next] {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--color-sea-deep);
   outline-offset: -3px;
 }
 /* A short area: the actions in a row under the heap (ACT_ROW_GAP). */
