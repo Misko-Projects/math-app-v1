@@ -207,7 +207,6 @@ function bandMisfits(width: number, height: number): string[] {
  */
 const K_MODE_ALLOWANCE: Partial<Record<string, Record<string, string>>> = {
   '960x600': {
-    'TIM.01.t2': 'clock-set: 249 px too tall, a button 242 px outside the room',
     'TIM.01.t3': 'clock-read (digital pad): 295 px too tall, a button 94 px outside the room',
   },
 };
