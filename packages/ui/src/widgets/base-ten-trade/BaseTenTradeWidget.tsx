@@ -768,6 +768,8 @@ function TradeMat({
     const el = mainRef.current;
     const root = rootRef.current;
     if (!el || !root) return;
+    // New sizes: the arrangement is chosen again from what they measure.
+    arranged.current = null;
     const width = (sel: string) => root.querySelector(sel)?.getBoundingClientRect().width ?? 0;
     const measure = () => {
       const inSide = root
@@ -2412,6 +2414,7 @@ function TradeMat({
     <div
       ref={rootRef}
       className="ni-btt"
+      {...ageAttrs}
       data-pieces={disks ? 'disks' : undefined}
       data-tier={pictorial ? 'pictorial' : 'concrete'}
       data-disabled={disabled ? 'true' : undefined}
