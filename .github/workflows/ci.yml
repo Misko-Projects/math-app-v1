@@ -28,8 +28,10 @@ env:
   # (`docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-noble`).
   # (A job's `container.image` cannot read `env`, so the jobs repeat the image.)
   PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-  # The pier fit describes that `stories (fit A)` runs on seed 1; `stories (fit B)` runs the rest.
+  # The pier fit describes that `stories (fit A)` runs on seed 1; `stories (fit B)` runs the rest,
+  # except the kindergarten-mode sweep (FIT_K), which `stories (fit K)` runs on seeds 1 and 2.
   FIT_SPLIT: "every template fits the pier at|the feedback flow fits the pier at|Road Crew fits its formats at|Lantern Grove fits its formats at|Ten-Boat Dock fits its formats at|Treasure Beach fits its formats at|Brick Factory fits its formats at|Garden Terraces fits its formats at|the Bakery fits its formats at|the Market fits its formats at|the Clock Tower fits its formats at"
+  FIT_K: "in kindergarten mode, every grade 1 to 3 template fits the pier at"
 
 jobs:
   verify:
@@ -100,6 +102,9 @@ jobs:
             fit: A
           - part: fit B
             fit: B
+          # Every grade 1 to 3 template in kindergarten mode at three viewports, two seeds.
+          - part: fit K
+            fit: K
           - part: seeds 2,3
             seeds: "2,3"
           - part: seeds 4,5
@@ -125,7 +130,11 @@ jobs:
       - if: matrix.fit == 'A'
         run: pnpm exec vitest run --project web-fit -t "$FIT_SPLIT"
       - if: matrix.fit == 'B'
-        run: pnpm exec vitest run --project web-fit -t "^(?!.*($FIT_SPLIT))"
+        run: pnpm exec vitest run --project web-fit -t "^(?!.*($FIT_SPLIT|$FIT_K))"
+      - if: matrix.fit == 'K'
+        env:
+          VITE_FIT_SEEDS: "1,2"
+        run: pnpm exec vitest run --project web-fit -t "$FIT_K"
       - if: matrix.seeds
         env:
           VITE_FIT_SEEDS: ${{ matrix.seeds }}

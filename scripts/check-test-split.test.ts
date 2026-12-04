@@ -36,7 +36,9 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
 
   it('ci.yml passes the fit halves the same pattern and complement the check lists', () => {
     expect(ci).toContain(`--project web-fit -t "$FIT_SPLIT"`);
-    expect(ci).toContain(`--project web-fit -t "${complement('$FIT_SPLIT')}"`);
+    expect(ci).toContain(`--project web-fit -t "${complement('$FIT_SPLIT|$FIT_K')}"`);
+    expect(ci).toContain(`--project web-fit -t "$FIT_K"`);
+    expect(ci).toMatch(/^ {2}FIT_K: "[^"]+"$/m);
     expect(ci).toContain(`--project ui-stories --shard=${'$'}{{ matrix.ui }}/2`);
     expect(ci).toMatch(/run: node scripts\/check-test-split\.mjs/);
     expect(ci).toMatch(/^ {2}FIT_SPLIT: "[^"]+"$/m);
