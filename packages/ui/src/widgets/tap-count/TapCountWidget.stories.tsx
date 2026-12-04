@@ -1880,6 +1880,31 @@ export const CountTwentyNineThenAnswerTablet: Story = {
   },
 };
 
+/**
+ * Every plate at full size, the pier at 1280 × 800 in Grade 1 (review R2): counting the tenth
+ * crab from the keyboard leaves focus on it, so the next Tab reaches the eleventh and no crab is
+ * skipped.
+ */
+export const KeyboardFullPlatesKeepsFocusPierG1: Story = {
+  args: { config: groupsOfTen },
+  parameters: { area: { w: 1178, h: 558 } },
+  render: renderInArea,
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'build'));
+    await expect(root.querySelectorAll('.ni-tapc__obj[data-small]')).toHaveLength(0);
+    await countAll(root, 9);
+    obj(root, 9).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(obj(root, 9)).toHaveAttribute('data-marked', 'true'));
+    await expect(document.activeElement).toBe(obj(root, 9));
+    await userEvent.tab();
+    await expect(document.activeElement).toBe(obj(root, 10));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(obj(root, 10)).toHaveAttribute('data-marked', 'true'));
+  },
+};
+
 /** CNT.19.t2 seed 1: 24 crabs on two full plates and a plate of four. */
 const twentyFour: ConfigFor<'tap-count'> = {
   ...groupsOfTen,

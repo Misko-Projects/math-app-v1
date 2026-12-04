@@ -1288,9 +1288,14 @@ export function TapCountWidget({
     if (focusNextPlate.current) {
       focusNextPlate.current = false;
       // The focused button became a small plate's drawing (review R1): focus stays in the count.
-      rootRef.current
-        ?.querySelector<HTMLElement>('.ni-tapc__set button.ni-tapc__obj:not([data-marked])')
-        ?.focus({ preventScroll: true });
+      // Where the counted button stays mounted (every plate full size) focus is left where it is
+      // (review R2), so Tab still reaches the next crab.
+      const root = rootRef.current;
+      if (root && !root.contains(document.activeElement)) {
+        root
+          .querySelector<HTMLElement>('.ni-tapc__set button.ni-tapc__obj:not([data-marked])')
+          ?.focus({ preventScroll: true });
+      }
     }
     const set = rootRef.current?.querySelector<HTMLElement>('.ni-tapc__set');
     if (!set || reducedMotion || !asDrawn(layout) || typeof set.animate !== 'function') return;
