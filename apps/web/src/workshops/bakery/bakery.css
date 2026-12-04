@@ -1,0 +1,199 @@
+/*
+ * The Bakery's ground (05 §4 W7; felt & stitch, 05 §11): a warm bakery floor by day, in the margins
+ * only. The pier's own felt day sky behind the header and down the 24 px sides, and from the mat's
+ * foot a wheat-coloured floor with a stitch along its top edge. The mat stays the shared linen, so
+ * every counted and read mark in the widget keeps its lesson contrast. Literal colours: the screen
+ * is not inside a felt scene root.
+ *
+ * On the floor a child counts loaves and leftovers and reads the counter line: the line's ink
+ * (#4a3220) is 7.6:1 on the counter top (#e6c999) and 6.9:1 on its face (#d9b47e); the wood edge
+ * (#6b4a2b) is 6:1 on the floor (#ecdcb9). The beads have a dark edge.
+ */
+.ni-bakery {
+  --bakery-sky: #c3d9e6;
+  --bakery-floor: #ecdcb9;
+  --bakery-floor-edge: #c4a06c;
+  --bakery-ink: #5a4532;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--bakery-sky);
+  background-blend-mode: soft-light;
+}
+.ni-bakery__floor {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--bakery-floor-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--bakery-floor);
+  background-blend-mode: soft-light;
+}
+/* A stitch of cream thread just under the floor's edge. */
+.ni-bakery__floor::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the bread (the bread is the product), edged to read on the floor. */
+.ni-bakery-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--bakery-ink);
+}
+.ni-bakery-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-bakery-beads [role="progressbar"] {
+  gap: 3px;
+}
+
+/* The fraction on the counter, written as the widgets write it, beside the line's end. */
+.ni-bakery-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --frac-digit: 1.8rem;
+}
+.ni-bakery-tag .ni-frac-num {
+  color: #4a3220;
+}
+
+/* The bread in fives, one row. */
+.ni-bakery-tray {
+  gap: 0.75rem;
+}
+/* A narrow screen (the 800 px portrait tablet): the fives stack and the beads wrap in fives. */
+@media (max-width: 899px) {
+  .ni-bakery-tray {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+  }
+  .ni-bakery-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/* The tray (as the garden's): the newest loaf settles, a wrong try wobbles the next place, a full tray hops. */
+@keyframes ni-bakery-set {
+  0% {
+    transform: scale(0.6);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-bakery-slot[data-set="true"][data-newest="true"] {
+  animation: ni-bakery-set 300ms ease-out 600ms 1 backwards;
+}
+@keyframes ni-bakery-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+.ni-bakery-slot[data-wobble="true"] {
+  animation: ni-bakery-wobble 900ms ease-in-out 1;
+}
+@keyframes ni-bakery-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+}
+[data-testid="bakery-tray"][data-hop="true"] .ni-bakery-slot > svg {
+  animation: ni-bakery-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 40ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-bakery-slot[data-set="true"][data-newest="true"],
+  .ni-bakery-slot[data-wobble="true"],
+  [data-testid="bakery-tray"][data-hop="true"] .ni-bakery-slot > svg,
+  .ni-bakery-arrive,
+  .ni-bakery-store {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-bakery-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-bakery-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="bakery-tray"][data-hop="true"] .ni-bakery-slot > svg,
+[data-reduced-motion="true"] .ni-bakery-arrive,
+[data-reduced-motion="true"] .ni-bakery-store {
+  animation: none;
+}
+
+/* The summary's picture: the bakery by day in felt, with an even stitch inside its edge. */
+.ni-bakery-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d9e6;
+  background-blend-mode: soft-light;
+}
+.ni-bakery-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-bakery-panel__floor {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #ecdcb9;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #c4a06c;
+}
+@keyframes ni-bakery-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-bakery-store {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-bakery-arrive {
+  animation: ni-bakery-arrive 800ms ease-out 1 backwards;
+}
+.ni-bakery-store {
+  animation: ni-bakery-store 1200ms ease-out 800ms 1 backwards;
+}
