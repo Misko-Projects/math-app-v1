@@ -321,7 +321,7 @@
   width: 30px;
   height: 30px;
 }
-[data-age-mode="k"] .ni-btt__head .ni-btt__icon {
+[data-age-mode="k"] .ni-btt:not([data-age="g1-up"]) .ni-btt__head .ni-btt__icon {
   width: 40px;
   height: 40px;
 }
@@ -485,7 +485,7 @@
   width: 52px;
   height: 36px;
 }
-[data-age-mode="k"] .ni-btt__trade .ni-btt__tradeicon {
+[data-age-mode="k"] .ni-btt:not([data-age="g1-up"]) .ni-btt__trade .ni-btt__tradeicon {
   width: 62px;
   height: 43px;
 }
@@ -754,7 +754,7 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-[data-age-mode="k"] .ni-btt__work {
+[data-age-mode="k"] .ni-btt:not([data-age="g1-up"]) .ni-btt__work {
   height: 242px;
 }
 .ni-btt__note {
@@ -1088,4 +1088,12 @@ button.ni-btt__box:focus-visible {
 .ni-btt__readmat .ni-btt__pile {
   /* READ_PAD (layout.ts). */
   inset: 4px;
+}
+
+/* Kindergarten's exception at 960 × 600 (BaseTenTradeWidget g1Room): grade 1's target tokens. */
+.ni-btt[data-age="g1-up"] {
+  --target-min: 64px;
+  --target-icon: 72px;
+  --target-big: 76px;
+  --icon-size: 36px;
 }

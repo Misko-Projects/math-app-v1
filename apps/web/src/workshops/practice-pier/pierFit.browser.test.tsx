@@ -886,7 +886,8 @@ describe.each(K_FIT_VIEWPORTS)(
                       (e) =>
                         m.bar === 'target' &&
                         e.format === template.format &&
-                        e.control === m.what &&
+                        (e.template === undefined || e.template === template.id) &&
+                        (e.control === '*' || e.control === m.what) &&
                         e.at.includes(viewport) &&
                         m.px >= e.floorPx - 0.5,
                     ),

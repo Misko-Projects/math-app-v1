@@ -41,6 +41,9 @@ export interface KFitAllowance {
  */
 export interface KTargetException {
   format: ItemFormat;
+  /** One template of the format; absent: every template of it. */
+  template?: TemplateId;
+  /** The control's class, or '*' for every target the widget draws. */
   control: string;
   at: readonly KFitViewport[];
   floorPx: number;
@@ -55,6 +58,23 @@ export const K_TARGET_EXCEPTIONS: readonly KTargetException[] = [
     floorPx: 78,
     reason:
       'Typed time at 960 × 600: the 3 × 4 pad at 80 px is 372 px tall in the 366 px room, and the 4 × 3 pad is 896 of 834 px wide beside the face and 368+ px tall under the answer; its keys are 78 px (owner exception, at least 76 px). Every other target stays 80 px.',
+  },
+  {
+    format: 'base-ten-trade',
+    control: '*',
+    at: ['960x600'],
+    floorPx: 64,
+    reason:
+      "Kindergarten at 960 × 600: where K's 80 px parts fit the room in no arrangement, the widget takes grade 1's sizes and its two-step layout (BaseTenTradeWidget g1Room; owner exception). It stays 80 px at 1280 × 800 and 800 × 1280.",
+  },
+  {
+    format: 'puzzle-grid',
+    template: 'PUZ.03.t2',
+    control: 'ni-pz__cell',
+    at: ['960x600'],
+    floorPx: 78,
+    reason:
+      'Shape fill at 960 × 600: its boxes are 78 px (owner exception). Every other target stays 80 px.',
   },
 ];
 
