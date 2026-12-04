@@ -2247,16 +2247,16 @@ ui.factory.brick:
   text: "A new brick!"
   level: K
 ui.factory.fuse.units:
-  text: "The clay units joined into a rod."
+  text: "The clay pieces went together into a rod."
   level: K
 ui.factory.fuse.rods:
-  text: "The rods joined into a pallet."
+  text: "The rods went together into a pallet."
   level: K
 ui.factory.trade.rod:
-  text: "A rod broke into clay units."
+  text: "A rod split into clay pieces."
   level: K
 ui.factory.trade.pallet:
-  text: "A pallet broke into rods."
+  text: "A pallet split into rods."
   level: K
 ui.factory.lump:
   text: "The clay went soft. Try again!"
