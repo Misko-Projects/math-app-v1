@@ -502,7 +502,9 @@ async function expectFits(canvasElement: HTMLElement, ageMode: AgeMode) {
   await expectFitsArea(areaBox(canvasElement), parts, targets, ageMode);
   await expectNumeralsInside(root);
   await expectFill(areaBox(canvasElement), parts);
-  const minArea = areaBox(canvasElement).dataset.areaSize === 'landscapeMin';
+  const minArea = ['landscapeMin', 'pierMinK'].includes(
+    areaBox(canvasElement).dataset.areaSize ?? '',
+  );
   await expectPoolMargins(root, minArea ? 7 : 16);
   return root;
 }
@@ -603,6 +605,110 @@ export const AreaLandscapeMinNewWayThreeFoundG1: Story = {
     }
     await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
     await throughSteps(root, 'g1-up', canvasElement);
+  },
+};
+
+// ---------- the biggest bonds on the pier (#36) ----------
+
+/**
+ * SUB.06.t1 seed 5 (5 and 2, how many in all?) in kindergarten on the pier at 960 × 600: the bond
+ * of 80 px counters is taller than the room, so its bond step is drawn as piles (34 px counters,
+ * each pool one target), and the asked whole's blank badge opens the answer step as before.
+ */
+export const WholeFromParts52PierK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: { ...wholeFromParts, parts: [5, 2] }, tier: 'concrete' },
+  render: inArea('pierMinK'),
+  play: async ({ canvasElement, args }) => {
+    const root = await expectFits(canvasElement, 'k');
+    await expect(root).toHaveAttribute('data-pile', 'true');
+    await expect(root).toHaveAttribute('data-step', 'bond');
+    // Each pile's pool says how many it holds.
+    await expect(within(root).getByRole('button', { name: /: 5$/ })).toBeInTheDocument();
+    await expect(within(root).getByRole('button', { name: /: 2$/ })).toBeInTheDocument();
+    await throughSteps(root, 'k', canvasElement);
+    await userEvent.click(root.querySelector('button.ni-bondw__badge') as HTMLElement);
+    await waitFor(() => expect(root.dataset.step).toBe('ask'));
+    await userEvent.click(button(root, '7'));
+    await userEvent.click(button(root, 'Check'));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 7 });
+  },
+};
+
+/** CPS.06.t1 seed 6: a new way to make 10, four ways found (one missing). */
+const newWayTen: Config = {
+  format: 'number-bond',
+  whole: 10,
+  parts: [null, null],
+  mode: 'new-way',
+  counters: true,
+  nonZero: true,
+  found: [
+    [1, 9],
+    [2, 8],
+    [3, 7],
+    [5, 5],
+  ],
+};
+
+/** The found ways wrapped: all four small bonds inside the panel, two or more rows. */
+async function expectFoundWrapped(root: HTMLElement) {
+  const panel = root.querySelector('.ni-bondw__found') as HTMLElement;
+  if (root.dataset.pile !== 'true') await expect(panel).toHaveAttribute('data-wrap', 'true');
+  const p = panel.getBoundingClientRect();
+  const bonds = [...panel.querySelectorAll<HTMLElement>('.ni-bondw__mini-bond')];
+  await expect(bonds).toHaveLength(4);
+  const tops = new Set(bonds.map((b) => Math.round(b.getBoundingClientRect().top)));
+  await expect(tops.size, 'more than one row').toBeGreaterThan(1);
+  for (const b of bonds) {
+    const r = b.getBoundingClientRect();
+    await expect(r.left).toBeGreaterThanOrEqual(p.left);
+    await expect(r.right).toBeLessThanOrEqual(p.right);
+    await expect(r.top).toBeGreaterThanOrEqual(p.top);
+    await expect(r.bottom).toBeLessThanOrEqual(p.bottom);
+  }
+}
+
+/**
+ * CPS.06.t1 seed 6 in kindergarten on the pier at 1280 × 800: one row of four found ways under
+ * the bond was 48 px too tall. The found ways wrap two a row beside the bond; where that is not
+ * enough either (this room measures a few px shorter than the pier's), the bond is drawn as piles.
+ * Everything fits, every control at 80 px.
+ */
+export const NewWayFourFoundPierTabletK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: newWayTen, tier: 'concrete' },
+  render: inArea('pierTablet'),
+  play: async ({ canvasElement }) => {
+    const root = await expectFits(canvasElement, 'k');
+    await expectFoundWrapped(root);
+  },
+};
+
+/**
+ * The same on the portrait pier (800 × 1280) in Grade 1: one row of four was 11 px too wide; wrapped,
+ * the bond keeps its 64 px counters. (The area is taller than the story's 900 px viewport, so this
+ * checks the boxes, not touches.)
+ */
+export const NewWayFourFoundPierPortraitG1: Story = {
+  args: { config: newWayTen, tier: 'concrete' },
+  render: inArea('pierPortrait'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await settledAll(root);
+    await expect(root).not.toHaveAttribute('data-pile');
+    const area = areaBox(canvasElement) as HTMLElement;
+    await expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight + 1);
+    await expect(area.scrollWidth).toBeLessThanOrEqual(area.clientWidth + 1);
+    const box = area.getBoundingClientRect();
+    for (const el of targetsOf(root)) {
+      const r = el.getBoundingClientRect();
+      await expect(r.left).toBeGreaterThanOrEqual(box.left);
+      await expect(r.right).toBeLessThanOrEqual(box.right);
+      await expect(r.top).toBeGreaterThanOrEqual(box.top);
+      await expect(r.bottom).toBeLessThanOrEqual(box.bottom);
+    }
+    await expectFoundWrapped(root);
   },
 };
 

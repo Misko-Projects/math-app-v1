@@ -77,6 +77,8 @@ export interface BondPlan {
   fold: boolean;
   /** Concrete: piles (PILE_CELL counters, a pool is one target); the found ways two a row. */
   pile: boolean;
+  /** The found ways wrapped this many a row where one row does not fit (#36); null: one row. */
+  foundPerRow: number | null;
   arrangement: Arrangement;
   /** The answer beside the bond (null: none, or it waits for the answer step). */
   entry: EntryLayout | null;
@@ -229,26 +231,59 @@ function circles(input: BondInput): number[] {
   return [...new Set([1.9 * t, 1.6 * t, 1.35 * t, min].map((c) => Math.max(min, Math.round(c))))];
 }
 
-const mainSize = (input: BondInput, c: number, spread: number, edge: number, fold: boolean) =>
-  input.concrete ? poolsBox(input, edge, fold).size : bondSize(c, spread);
+const mainSize = (
+  input: BondInput,
+  c: number,
+  spread: number,
+  edge: number,
+  fold: boolean,
+  pile = false,
+) => (input.concrete ? poolsBox(input, edge, fold, pile).size : bondSize(c, spread));
 
 export const miniC = (biggest: number) => (String(biggest).length >= 3 ? 100 : 64);
 
 /** The layout for `room` (Infinity height: the host grows with the widget). */
 export function planBond(input: BondInput, room: Size): BondPlan {
   const flat = planWith(input, room, false);
-  if (flat.over === 0 || !input.concrete) return flat.plan;
+  if (flat.over === 0) return flat.plan;
+  if (!input.concrete) return overflowing(input, room, flat).plan;
   const folded = planWith(input, room, true);
   const best = folded.over < flat.over ? folded : flat;
   // Piles only for a split (a number asked has its steps), and only where the bond alone, flat or
   // folded, is taller than the area: a short room (at 1280 × 800 a bond of 64 px counters always
   // fits the height, so the large layout never piles).
   const tall = (f: boolean) => poolsBox(input, POOL_EDGE, f).size.h > room.h;
-  if (best.over === 0 || input.blank || input.askMax !== null || !tall(false) || !tall(true)) {
-    return best.plan;
+  if (best.over === 0) return best.plan;
+  if (!input.blank && input.askMax === null && tall(false) && tall(true)) {
+    const piled = planPile(input, room);
+    return piled.over < best.over ? piled.plan : best.plan;
   }
-  const piled = planPile(input, room);
-  return piled.over < best.over ? piled.plan : best.plan;
+  return overflowing(input, room, best).plan;
+}
+
+/**
+ * Where nothing above fits (#36; it used to overflow): the found ways wrapped (fewer a row: a
+ * portrait area), else piles: the bond step's when a number is asked, or a split's whose found
+ * ways are what overflows. Each only where it overflows less.
+ */
+function overflowing(
+  input: BondInput,
+  room: Size,
+  best: { plan: BondPlan; over: number },
+): { plan: BondPlan; over: number } {
+  let least = best;
+  for (let perRow = input.found - 1; perRow >= 1 && least.over > 0; perRow--) {
+    for (const fold of input.concrete ? [false, true] : [false]) {
+      const wrapped = planWith(input, room, fold, false, perRow);
+      if (wrapped.over < least.over) least = wrapped;
+    }
+  }
+  if (least.over === 0 || !input.concrete) return least;
+  const piled =
+    input.blank || input.askMax !== null
+      ? planWith(input, room, false, true)
+      : planPile(input, room);
+  return piled.over < least.over ? piled : least;
 }
 
 /** The concrete bond as piles (PILE_CELL): the found ways two a row; every arrangement tried. */
@@ -265,6 +300,7 @@ export function planPile(input: BondInput, room: Size): { plan: BondPlan; over: 
           edge,
           fold: false,
           pile: true,
+          foundPerRow: FOUND_PER_ROW_PILE,
           arrangement,
           entry: null,
           ask: null,
@@ -289,9 +325,18 @@ export function planPile(input: BondInput, room: Size): { plan: BondPlan; over: 
   return { plan: { ...all.item, zoom: all.zoom }, over: all.over };
 }
 
-/** The best layout with the parts' pools flat or folded, and how far it overflows `room`. */
-function planWith(input: BondInput, room: Size, fold: boolean): { plan: BondPlan; over: number } {
-  const found = foundSize(input.found);
+/**
+ * The best layout with the parts' pools flat or folded, and how far it overflows `room`; with
+ * `pile`, the pools as piles (#36: a number asked), and the found ways `foundPerRow` a row.
+ */
+function planWith(
+  input: BondInput,
+  room: Size,
+  fold: boolean,
+  pile = false,
+  foundPerRow: number | null = pile ? FOUND_PER_ROW_PILE : null,
+): { plan: BondPlan; over: number } {
+  const found = foundSize(input.found, foundPerRow ?? undefined);
   const handRoom = withInviteRoom(room);
   const spreads: readonly number[] = input.concrete ? [BOND_W] : BOND_SPREADS;
   // Concrete: roomy pools first (a lower rank), tight ones only where roomy ones don't fit.
@@ -315,7 +360,8 @@ function planWith(input: BondInput, room: Size, fold: boolean): { plan: BondPlan
                   spread,
                   edge,
                   fold,
-                  pile: false,
+                  pile,
+                  foundPerRow,
                   arrangement,
                   entry,
                   ask: null,
@@ -328,7 +374,7 @@ function planWith(input: BondInput, room: Size, fold: boolean): { plan: BondPlan
                   sizeAt: (z) =>
                     arrangedSize(
                       arrangement,
-                      sc(mainSize(input, c, spread, edge, fold), z),
+                      sc(mainSize(input, c, spread, edge, fold, pile), z),
                       [sc(found, z), sc(e, z), sc(act(input.button, 1, 'row'), z)],
                       LAYOUT_GAP,
                     ),
@@ -359,7 +405,7 @@ function planWith(input: BondInput, room: Size, fold: boolean): { plan: BondPlan
               sizeAt: (z) =>
                 arrangedSize(
                   arrangement,
-                  sc(mainSize(input, c, spread, edge, fold), z),
+                  sc(mainSize(input, c, spread, edge, fold, pile), z),
                   [sc(found, z), sc(next, z)],
                   LAYOUT_GAP,
                 ),
@@ -405,7 +451,8 @@ function planWith(input: BondInput, room: Size, fold: boolean): { plan: BondPlan
     spread: build.item.spread,
     edge: build.item.edge,
     fold,
-    pile: false,
+    pile,
+    foundPerRow,
     arrangement: build.item.arrangement,
     entry: null,
     ask: ask.item,

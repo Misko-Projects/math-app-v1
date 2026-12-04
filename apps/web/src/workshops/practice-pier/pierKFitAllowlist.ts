@@ -80,8 +80,8 @@ export const K_TARGET_EXCEPTIONS: readonly KTargetException[] = [
 
 /**
  * What does not fit yet, from a seeds 1 to 9 run (one entry per template and viewport, its worst
- * finding as measured). Kind `outside` at a landscape size: number-bond SUB.06.t1 and CPS.06.t1
- * (make-set and tap-count's counts of 30 to 40 fit since #36).
+ * finding as measured). No kind `outside` at a landscape size: number-bond, make-set and
+ * tap-count's biggest items fit since #36.
  * Kind `small`: six number-pad templates whose question keeps its grade 1 layout (answer boxes
  * 65 to 78 px), so a kindergarten-grade question that fits keeps its layout too. Each has a
  * follow-up; `portrait-both-modes` entries do not fit in grade 1+ mode either.
@@ -254,13 +254,6 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     kinds: ['floor'],
     seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     measured: 'hundred-chart: pieces drawn under their floor',
-  },
-  {
-    template: 'SUB.06.t1',
-    at: '960x600',
-    kinds: ['outside'],
-    seeds: [5, 7],
-    measured: 'number-bond: 38 px too tall; a control 35 px outside the area',
   },
   {
     template: 'ADD.08.t3',
@@ -502,13 +495,6 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     measured: 'story-problem: pieces drawn under their floor',
   },
   {
-    template: 'CPS.06.t1',
-    at: '1280x800',
-    kinds: ['outside'],
-    seeds: [6],
-    measured: 'number-bond: 48 px too tall',
-  },
-  {
     template: 'MEA.13.t1',
     at: '800x1280',
     kinds: ['outside', 'floor'],
@@ -745,14 +731,6 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     kinds: ['outside'],
     seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     measured: 'measure-length: 112 px too wide; a control 80 px outside the area',
-    group: 'portrait-both-modes',
-  },
-  {
-    template: 'CPS.06.t1',
-    at: '800x1280',
-    kinds: ['outside'],
-    seeds: [6],
-    measured: 'number-bond: 11 px too wide',
     group: 'portrait-both-modes',
   },
   {

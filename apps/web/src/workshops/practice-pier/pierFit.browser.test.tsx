@@ -6099,3 +6099,31 @@ describe.each(K_FIT_VIEWPORTS)('the biggest counts fit the pier at %s (#36)', (v
     expect(failing).toEqual([]);
   });
 });
+
+/** The number bonds of #36: every seed the sweeps play, in both modes, portrait included. */
+const BIG_BONDS = ['SUB.06.t1', 'CPS.06.t1'] as const;
+describe.each(K_FIT_VIEWPORTS)('the number bonds of #36 fit the pier at %s', (viewport) => {
+  it.each(['g1-up', 'k'] as const)('in %s mode, on seeds 1 to 9', async (mode) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    for (const id of BIG_BONDS) {
+      const template = content.store.graph.templates[id] as ItemTemplate;
+      for (let seed = 1; seed <= 9; seed += 1) {
+        const item = engine.generateItem(template, seed);
+        show(item, mode);
+        const misfit = await measure(id);
+        const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+        const misses = stage
+          ? legibilityMisses(stage, item, mode === 'k' ? K_BARS : undefined)
+          : [];
+        const found = [...misfit, ...misses.map((m) => `${m.bar} ${m.px} px (${m.what})`)];
+        if (found.length > 0)
+          failing.push(`${id} s${seed}: ${found.join('; ')} [${describeParts()}]`);
+        if (SHOTS.includes('bond'))
+          await page.screenshot({ path: `__fit__/bond-${id}-s${seed}-${mode}-${viewport}.png` });
+      }
+    }
+    expect(failing).toEqual([]);
+  });
+});
