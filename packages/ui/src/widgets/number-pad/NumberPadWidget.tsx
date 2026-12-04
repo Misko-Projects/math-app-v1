@@ -3,7 +3,7 @@ import type { ExpressionToken, WidgetAction } from '@number-island/shared';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
-import { BAR_ROD_GAP_PX, BAR_ROD_PX } from '../../tokens/tokens';
+import { type AgeMode, BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
 import {
   applyPadKey,
@@ -52,7 +52,8 @@ const MIN_PICTURE_H = 96;
 
 /** The legibility bars (05 §11, 06 §4): numerals in the sentence, the answer box, a counted thing. */
 const BAR_NUMERAL = 32;
-const BAR_BOX = 64;
+/** An answer box is a target (06 §4): 64 px, 80 in kindergarten mode. */
+const BAR_BOX: Readonly<Record<AgeMode, number>> = MIN_TARGET_PX;
 const BAR_COUNTED = 22;
 /** A base-ten rod counted as a piece: ≥ 9 px wide, ≥ 6 px from the next rod in its row. */
 const BAR_ROD = BAR_ROD_PX;
@@ -107,6 +108,7 @@ function legibilityMiss(
   counted: boolean,
   /** Base-ten pieces counted as pieces (`piecesCounted`). */
   pieces = false,
+  ageMode: AgeMode = 'g1-up',
 ): 'hard' | 'soft' | null {
   if (text && text.offsetWidth > 0) {
     const scale = text.getBoundingClientRect().width / text.offsetWidth;
@@ -119,7 +121,7 @@ function legibilityMiss(
   }
   for (const b of ask.querySelectorAll<HTMLElement>('.ni-npw__blank')) {
     const r = b.getBoundingClientRect();
-    if (r.height > 0 && Math.min(r.width, r.height) < BAR_BOX - 0.5) return 'hard';
+    if (r.height > 0 && Math.min(r.width, r.height) < BAR_BOX[ageMode] - 0.5) return 'hard';
   }
   if (box && parts) {
     const r = parts.getBoundingClientRect();
@@ -359,6 +361,7 @@ export function NumberPadWidget({
             pictureBox,
             !isEstimatePicture(stimulus),
             pieces,
+            ageMode,
           );
     if (miss === null) {
       if (legible)
@@ -699,6 +702,7 @@ export function NumberPadWidget({
       data-judged={pieces && askTier.final && sameRoom ? askTier.seen : undefined}
       data-check={rowed ? 'beside' : plan.check}
       data-pad={rowed ? 'row' : undefined}
+      data-pad-shape={rowed && rowPlan ? rowPlan.shape : undefined}
       data-ask={mode}
       style={handRootStyle}
     >
@@ -718,7 +722,7 @@ export function NumberPadWidget({
           allowDecimal={allowDecimal}
           disabled={!interactive}
           highlighted={pressedKey}
-          shape={rowed ? 'row' : plan.shape}
+          shape={rowed && rowPlan ? rowPlan.shape : plan.shape}
           compact={rowed || plan.compact}
         />
         <CheckButton

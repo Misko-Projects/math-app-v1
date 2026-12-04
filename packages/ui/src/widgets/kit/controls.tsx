@@ -298,7 +298,12 @@ export interface NumberPadKeysProps {
    * `--target-min`, never below.
    */
   /** `row`: every key in one row, 1–9 then 0 then backspace (a short, wide room). */
-  shape?: '3x4' | '4x3' | 'row';
+  /**
+   * `rows`: two rows of six, in counting order: 1–6, then 7 8 9 (.) 0 and backspace (a kindergarten
+   * room too narrow for one row of 80 px keys, 06 §4). Screen, keyboard and screen-reader order
+   * are the same.
+   */
+  shape?: '3x4' | '4x3' | 'row' | 'rows';
   /** Keys of the age mode's minimum target instead of --target-big (short rooms). */
   compact?: boolean;
 }
@@ -404,7 +409,7 @@ export function NumberPadKeys({
         // Without a decimal key the bottom row is a wide 0 (two columns) and backspace: the grid
         // stays 3 × 4 with no empty cell (an empty cell reads as a missing key).
         if (key === null || (key === '.' && !allowDecimal)) return null;
-        const wide = key === '0' && !allowDecimal && shape !== 'row';
+        const wide = key === '0' && !allowDecimal && shape !== 'row' && shape !== 'rows';
         const label =
           key === 'back' ? t('ui.widget.key.back') : key === '.' ? t('ui.widget.key.point') : key;
         return (

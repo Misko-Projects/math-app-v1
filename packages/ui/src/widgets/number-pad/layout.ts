@@ -55,23 +55,36 @@ export function padRowSize(ageMode: AgeMode, allowDecimal: boolean): Size {
   return { w: n * k + (n - 1) * TARGET_GAP_PX, h: k + KEY_LEDGE };
 }
 
+/** The two-row pad's keys (kit `shape="rows"`): six columns, two rows. */
+export function padRowsSize(ageMode: AgeMode): Size {
+  const k = MIN_TARGET_PX[ageMode];
+  return { w: 6 * k + 5 * TARGET_GAP_PX, h: 2 * (k + KEY_LEDGE) + TARGET_GAP_PX };
+}
+
 /**
  * The one-row pad layout (06 §1, the legibility bars): the keys in one row under the question and
- * Check beside the question, so the question gets the room's whole width. Only for g1-up keys
- * (a K row of 80 px keys is wider than the smallest landscape area) and wide rooms; null when the
- * row does not fit.
+ * Check beside the question, so the question gets the room's whole width. Wide rooms only; null
+ * when it does not fit. Kindergarten keys (80 px) take two rows of six where one row is wider than
+ * the room (960 × 600: 1000 px of keys in 858), with Check beside the keys: the question keeps the
+ * whole width and its sentence its numerals, where the 4 × 3 pad and Check beside it left it
+ * 366 px (a sentence of 787 px at 32 px, "9×6 = 5×6 + 4×6 = ☐ + ☐", stays on one row).
  */
 export function planPadRow(
   room: Size,
   button: Size,
   ageMode: AgeMode,
   allowDecimal: boolean,
-): { ask: Size; keys: Size } | null {
-  if (ageMode !== 'g1-up' || room.w < STACK_BELOW_W) return null;
-  const keys = padRowSize(ageMode, allowDecimal);
-  const ask = { w: room.w - button.w - ASK_GAP, h: room.h - keys.h - ASK_GAP };
-  if (keys.w > room.w || ask.w < MIN_ASK.w || ask.h < MIN_ASK.h) return null;
-  return { ask, keys };
+): { ask: Size; keys: Size; shape: 'row' | 'rows' } | null {
+  if (room.w < STACK_BELOW_W) return null;
+  const row = padRowSize(ageMode, allowDecimal);
+  const two = ageMode === 'k' && row.w > room.w;
+  const keys = two ? padRowsSize(ageMode) : row;
+  const ask = two
+    ? { w: room.w, h: room.h - Math.max(keys.h, button.h) - ASK_GAP }
+    : { w: room.w - button.w - ASK_GAP, h: room.h - keys.h - ASK_GAP };
+  const keysW = two ? keys.w + ASK_GAP + button.w : keys.w;
+  if (keysW > room.w || ask.w < MIN_ASK.w || ask.h < MIN_ASK.h) return null;
+  return { ask, keys, shape: two ? 'rows' : 'row' };
 }
 
 /** Where a sentence too wide for one row breaks (`planBreak`). */
