@@ -98,7 +98,10 @@ function useOwnSize(
   return size;
 }
 
-/** Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one. */
+/**
+ * Under the bars in the question as drawn: a hard miss (the sentence or a box), else a soft one (a
+ * counted thing); `box`: only an answer box under kindergarten's 80 px, yet at least grade 1's 64.
+ */
 function legibilityMiss(
   ask: HTMLElement,
   text: HTMLElement | null,
@@ -109,7 +112,7 @@ function legibilityMiss(
   /** Base-ten pieces counted as pieces (`piecesCounted`). */
   pieces = false,
   ageMode: AgeMode = 'g1-up',
-): 'hard' | 'soft' | null {
+): 'hard' | 'soft' | 'box' | null {
   if (text && text.offsetWidth > 0) {
     const scale = text.getBoundingClientRect().width / text.offsetWidth;
     for (const el of text.querySelectorAll<HTMLElement>(
@@ -119,15 +122,19 @@ function legibilityMiss(
       if (px < BAR_NUMERAL - 0.5) return 'hard';
     }
   }
+  let small = false;
   for (const b of ask.querySelectorAll<HTMLElement>('.ni-npw__blank')) {
     const r = b.getBoundingClientRect();
-    if (r.height > 0 && Math.min(r.width, r.height) < BAR_BOX[ageMode] - 0.5) return 'hard';
+    const side = Math.min(r.width, r.height);
+    if (r.height > 0 && side < BAR_BOX['g1-up'] - 0.5) return 'hard';
+    if (r.height > 0 && side < BAR_BOX[ageMode] - 0.5) small = true;
   }
   if (box && parts) {
     const r = parts.getBoundingClientRect();
     if (r.width > box.w + 1 || r.height > box.h + 1) return 'hard';
   }
-  return counted && smallestSprite(ask, pieces) < BAR_COUNTED - 0.5 ? 'soft' : null;
+  if (counted && smallestSprite(ask, pieces) < BAR_COUNTED - 0.5) return 'soft';
+  return small ? 'box' : null;
 }
 
 /**
@@ -238,6 +245,11 @@ export function NumberPadWidget({
   const [askTier, setAskTier] = useState<{
     mode: AskMode;
     best: { mode: AskMode; px: number } | null;
+    /**
+     * Kindergarten: the first mode that missed only on its answer box (80 px), kept over any mode
+     * that misses on a counted thing, so a question that held grade 1's bars keeps its layout.
+     */
+    boxOnly?: AskMode;
     final: boolean;
     w: number;
     h: number;
@@ -374,13 +386,25 @@ export function NumberPadWidget({
     const px = miss === 'soft' ? smallestSprite(ask, pieces) : 0;
     const nextBest = miss === 'soft' && (!best || px > best.px) ? { mode, px } : best;
     const seen = `${(sameRoom && askTier.seen) || ''}${miss === 'soft' ? `${mode}:${px.toFixed(2)};` : ''}`;
+    const prevBox = sameRoom ? askTier.boxOnly : undefined;
+    const boxOnly = prevBox ?? (miss === 'box' ? mode : undefined);
     const next = order[order.indexOf(mode) + 1];
     setAskTier(
       next
-        ? { mode: next, best: nextBest, final: false, w: room.w, h: room.h, seen, btn: judgedBtn }
-        : {
-            mode: nextBest?.mode ?? 'fit',
+        ? {
+            mode: next,
             best: nextBest,
+            boxOnly,
+            final: false,
+            w: room.w,
+            h: room.h,
+            seen,
+            btn: judgedBtn,
+          }
+        : {
+            mode: boxOnly ?? nextBest?.mode ?? 'fit',
+            best: nextBest,
+            boxOnly,
             final: true,
             w: room.w,
             h: room.h,
