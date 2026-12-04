@@ -424,6 +424,15 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(counting).not.toContain('treasure-beach');
   });
 
+  it('rounding (PV.08, PV.18) and closer-to-which (CMP.12) play at the beach once it stands (#28)', async () => {
+    // Their placement templates (PV.08.t5, PV.18.t5, CMP.12.t6) make the beach a candidate, and
+    // their lessons (PV.08.t2, PV.18.t2, CMP.12.t1) are number-line templates it hosts.
+    for (const skillId of ['PV.08', 'PV.18', 'CMP.12']) {
+      expect(await playedFor(skillId, []), skillId).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['treasure-beach']), skillId).toEqual(['treasure-beach']);
+    }
+  });
+
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {
     const shapes = await playedFor('GEO.01', []);
     expect(shapes.length).toBeGreaterThan(0);

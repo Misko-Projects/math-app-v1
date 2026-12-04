@@ -1,5 +1,6 @@
 # Authored lessons (03 §4.5, §6) for the PV gateways (K01: PV.01, PV.09; K02: PV.04, PV.12, PV.15).
-# Other PV skills get an auto lesson (03 §6.4); PV.13 and PV.24 only pin their test-out pool.
+# Other PV skills get an auto lesson (03 §6.4); PV.13 and PV.24 only pin their test-out pool, PV.08 and
+# PV.18 their lesson template (#28).
 strand: PV
 lessons:
   # PV.01 (gateway): 34 is 3 bundles of ten and 4 single sticks. The faded examples move to the
@@ -198,3 +199,30 @@ lessons:
       - { seed: 2730430763, target: typical, childSteps: 2 }
     scaffolded: { count: 2, hintStart: 2 }
     testOut: { items: 3, minCorrect: 3, templateIds: [PV.24.t4] }
+
+  # PV.08, PV.18 (#28): the lesson plays on t2, the number line with n drawn between its two tens
+  # (hundreds), "closer to which?" (as CMP.12's lesson on CMP.12.t1). The auto lesson took t1, the
+  # first pictorial template: a number pad under the stretch from one ten to the next with n
+  # marked, which only the Practice Pier hosts, so no rounding request could play at Treasure
+  # Beach. The examples are exactly the auto lesson's: the same seeds (fnv1a32 of the skill id)
+  # and targets.
+  - skillId: PV.08
+    mode: authored
+    templateId: PV.08.t2
+    worked:
+      - { seed: 717513839, target: easy }
+    faded:
+      - { seed: 717513840, target: typical, childSteps: 1 }
+      - { seed: 717513841, target: typical, childSteps: 2 }
+    scaffolded: { count: 2, hintStart: 2 }
+    testOut: { items: 3, minCorrect: 3 }
+  - skillId: PV.18
+    mode: authored
+    templateId: PV.18.t2
+    worked:
+      - { seed: 2764133094, target: easy }
+    faded:
+      - { seed: 2764133095, target: typical, childSteps: 1 }
+      - { seed: 2764133096, target: typical, childSteps: 2 }
+    scaffolded: { count: 2, hintStart: 2 }
+    testOut: { items: 3, minCorrect: 3 }

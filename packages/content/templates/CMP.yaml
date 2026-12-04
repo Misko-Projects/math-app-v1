@@ -773,6 +773,19 @@ templates:
     difficulty: { base: -1.0 }
     narration: { prompt: tp.CMP.12.t5.prompt, hints: [h.closer.which-hundreds, h.closer.middle] }
 
+  # #28: put the rounded number on the line (a placement, so Treasure Beach hosts CMP.12, and its
+  # dig shows how close). The line runs from half a ten below the lower one to half a
+  # ten above the upper one, a tick every 1; n is named in the prompt.
+  - id: CMP.12.t6
+    skillId: CMP.12
+    format: number-line-place
+    tier: pictorial
+    representation: number-line
+    generator: pv.round
+    params: { n: { int: [11, 99] }, place: 10, allowHalfway: false }
+    difficulty: { base: -0.5 }
+    narration: { prompt: tp.CMP.12.t6.prompt, hints: [h.closer.which-tens, h.closer.middle] }
+
   # ---------- CMP.13 estimate how many in a big group ----------
   # dot-flash weighs each dot above 4 (n.over4); an estimate is not counted, so n.per50 sizes it.
   - id: CMP.13.t1

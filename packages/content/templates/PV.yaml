@@ -494,6 +494,19 @@ templates:
     difficulty: { base: -1.2 }
     narration: { prompt: tp.PV.08.t1.prompt, hints: [h.round.which-tens, h.round.ones-digit] }
 
+  # #28: put the rounded number on the line (a placement, so Treasure Beach hosts PV.08, and its
+  # dig shows how close). The line runs from half a ten below the lower one to half a
+  # ten above the upper one, a tick every 1; n is named in the prompt.
+  - id: PV.08.t5
+    skillId: PV.08
+    format: number-line-place
+    tier: pictorial
+    representation: number-line
+    generator: pv.round
+    params: { n: { int: [11, 99] }, place: 10 }
+    difficulty: { base: -0.7 }
+    narration: { prompt: tp.PV.08.t5.prompt, hints: [h.round.which-tens, h.round.middle-up] }
+
   # ---------- PV.09 ten ones make one ten (gateway) ----------
   - id: PV.09.t1
     skillId: PV.09
@@ -954,6 +967,19 @@ templates:
     params: { n: { int: [101, 999] }, place: 100 }
     difficulty: { base: -1.0 }
     narration: { prompt: tp.PV.18.t1.prompt, hints: [h.round.which-hundreds, h.round.tens-digit] }
+
+  # #28: put the rounded number on the line (a placement, so Treasure Beach hosts PV.18, and its
+  # dig shows how close). The line runs from half a hundred below the lower one to half a
+  # hundred above the upper one, a tick every 10; n is named in the prompt.
+  - id: PV.18.t5
+    skillId: PV.18
+    format: number-line-place
+    tier: pictorial
+    representation: number-line
+    generator: pv.round
+    params: { n: { int: [101, 999] }, place: 100 }
+    difficulty: { base: -1.3 }
+    narration: { prompt: tp.PV.18.t5.prompt, hints: [h.round.which-hundreds, h.round.middle-up] }
 
   # ---------- PV.24 what a digit is worth (K02) ----------
   # The digits of n are all different, so "the 4 in 345" names one digit.
