@@ -25,7 +25,17 @@ type Yaml = { [k: string]: any };
  * expected.
  */
 // MUL.06.t3: the × 0 misconception examples need MUL.06's first mul.facts template in symbols.
-const LATE_PICTORIAL = ['SUB.03.t5', 'CNT.14.t6', 'GEO.05.t3', 'MUL.06.t3'];
+// PV.08.t5, PV.18.t5, CMP.12.t6 (#28): the rounding placements, added after the skills' shipped
+// abstract templates.
+const LATE_PICTORIAL = [
+  'SUB.03.t5',
+  'CNT.14.t6',
+  'GEO.05.t3',
+  'MUL.06.t3',
+  'PV.08.t5',
+  'PV.18.t5',
+  'CMP.12.t6',
+];
 const EXPECTED = (d: Diagnostic) =>
   d.check === 'V10' && LATE_PICTORIAL.some((id) => d.message.startsWith(`${id} (pictorial)`));
 /**
@@ -2076,9 +2086,10 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // unknown and measurement stories (K02 slice 6f) added 3 skills, 10 templates,
       // MC.groups-added and MC.letter-position. The grade 3 puzzles (K02 slice 6g) added 2 skills,
       // 5 templates, MC.turned-garden and MC.regroup-forgotten. The balance riddles (K02 slice 6h)
-      // added 1 skill, 2 templates and 3 riddle misconceptions.
+      // added 1 skill, 2 templates and 3 riddle misconceptions; #28 the rounding placements
+      // PV.08.t5, PV.18.t5 and CMP.12.t6.
       skills: 249,
-      templates: 894,
+      templates: 897,
       misconceptions: 95,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
