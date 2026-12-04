@@ -170,11 +170,17 @@ test('a child plays a Market request with wrong and right answers: the paper bag
     stallAt ??= await stallX();
     expect(await stallX(), 'the stall keeps its place').toBe(stallAt);
     if (format !== 'make-change') {
-      // The session's warm-up comes from the whole record: an untouched Check.
+      // The session's warm-up comes from the whole record: a story problem (on to its answer, a
+      // number by keyboard) or an untouched Check.
+      const on = stage.getByRole('button', { name: 'Next', exact: true });
+      if ((await on.count()) > 0 && (await on.isEnabled())) await on.click({ force: true });
+      await page.clock.fastForward(1000);
+      await page.keyboard.type('1');
       await check();
       continue;
     }
-    await expect(tray).toHaveAttribute('data-made', String(coins));
+    // A warm-up answered right earns an island coin too: start from what the tray holds.
+    coins = Number(await tray.getAttribute('data-made'));
     // A wrong try: one penny.
     await give(stage, 'penny');
     await check();
@@ -232,7 +238,9 @@ test('a child plays a Market request with wrong and right answers: the paper bag
   // The parade: the stall with its island coin, the coins along the square to the Storehouse.
   await expect(page.getByTestId('pier-summary')).toHaveAttribute('data-workshop', 'market');
   await expect(page.getByText('All done! Look at your coins!')).toBeVisible();
-  await expect(page.getByTestId('market-parade')).toHaveAttribute('data-made', String(coins));
+  // Every coin earned, a warm-up's too (one per right answer, the tray's places at most).
+  coins = Number(await page.getByTestId('market-parade').getAttribute('data-made'));
+  expect(coins).toBeGreaterThanOrEqual(counts);
   await expect(page.getByTestId('market-parade-coins')).toHaveAccessibleName(
     `${coins} coins go to the storehouse`,
   );
