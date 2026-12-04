@@ -37,7 +37,7 @@ import './bakery.css';
 export const WOOD = { top: '#e6c999', face: '#d9b47e', edge: '#6b4a2b' };
 const INK = '#4a3220';
 export const CRUST = { fill: '#d99a4e', light: '#efc27f', edge: '#8a5626' };
-const DOUGH = { fill: '#f1ddb2', edge: '#a47b45' };
+const DOUGH = { fill: "#e7b36a", edge: "#8a5626" };
 const OVEN = { fill: '#e2876b', light: '#f0a98f', edge: '#9c4a35', mouth: '#5b3524' };
 
 /** The footer picture's height (the band is 54 px; the picture overhangs 11 px top and bottom). */
@@ -47,10 +47,10 @@ const LINE_Y = 40;
 const TICK_PART = 10;
 const TICK_WHOLE = 15;
 const LABEL_PX = 20;
-const MARK_LOAF = 30;
+const MARK_LOAF = 34;
 /** The tag's width beside the line (a FracNumeral of one-digit parts). */
 const TAG_W = 40;
-const TAG_GAP = 12;
+const TAG_GAP = 30;
 const END_PAD = 14;
 /** The widest the counter is drawn. */
 export const COUNTER_MAX = 480;
@@ -219,7 +219,22 @@ function GullCounter({ w, leftover, sprite }: { w: number; leftover: number; spr
   const right = w - GULL_W - 4;
   return (
     <>
-      <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} aria-hidden="true" overflow="visible">
+      {/* The seagull sits on its post behind the counter's end: the counter hides the post's foot. */}
+      <span
+        className="absolute leading-[0]"
+        style={{ left: right, top: H - GULL_H, width: GULL_W, height: GULL_H }}
+        data-testid="bakery-gull"
+      >
+        <SeagullArt />
+      </span>
+      <svg
+        className="relative"
+        width={w}
+        height={H}
+        viewBox={`0 0 ${w} ${H}`}
+        aria-hidden="true"
+        overflow="visible"
+      >
         <Plank w={w} />
       </svg>
       <span
@@ -240,37 +255,30 @@ function GullCounter({ w, leftover, sprite }: { w: number; leftover: number; spr
           </span>
         ))}
       </span>
-      <span
-        className="absolute leading-[0]"
-        style={{ left: right, top: H - GULL_H + 4, width: GULL_W, height: GULL_H }}
-        data-testid="bakery-gull"
-      >
-        <SeagullArt />
-      </span>
     </>
   );
 }
 
 /** Flat bread on the counter, near the oven: the same warm dough, nothing sad. */
 function FlatBread({ w }: { w: number }) {
-  const x = w - 96;
+  const x = w - 124;
+  const top = LINE_Y - 9;
   return (
     <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} aria-hidden="true" overflow="visible">
       <Plank w={w} />
       <g data-part="flat-bread">
         <path
-          d={`M${x} ${LINE_Y}C${x + 4} ${LINE_Y - 9} ${x + 20} ${LINE_Y - 11} ${x + 40} ${LINE_Y - 10}C${x + 60} ${LINE_Y - 11} ${x + 76} ${LINE_Y - 9} ${x + 80} ${LINE_Y}Z`}
+          d={`M${x} ${LINE_Y}C${x + 2} ${top + 2} ${x + 16} ${top} ${x + 52} ${top}C${x + 88} ${top} ${x + 102} ${top + 2} ${x + 104} ${LINE_Y}Z`}
           fill={DOUGH.fill}
           stroke={DOUGH.edge}
           strokeWidth="1.8"
           strokeLinejoin="round"
         />
         <path
-          d={`M${x + 18} ${LINE_Y - 5}h10M${x + 36} ${LINE_Y - 6}h10M${x + 54} ${LINE_Y - 5}h10`}
-          stroke={DOUGH.edge}
-          strokeWidth="1.4"
+          d={`M${x + 14} ${top + 4}H${x + 90}`}
+          stroke="#f3cf93"
+          strokeWidth="2.2"
           strokeLinecap="round"
-          opacity="0.55"
         />
       </g>
     </svg>
