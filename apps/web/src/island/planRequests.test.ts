@@ -118,7 +118,8 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('ten-boat-dock').id).toBe('ten-boat-dock');
     expect(workshopFor('treasure-beach').id).toBe('treasure-beach');
     expect(workshopFor('brick-factory').id).toBe('brick-factory');
-    expect(workshopFor('garden-terraces').id).toBe('practice-pier');
+    expect(workshopFor('garden-terraces').id).toBe('garden-terraces');
+    expect(workshopFor('bakery').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -126,6 +127,7 @@ describe('workshop registration (02 §5.6)', () => {
       'ten-boat-dock',
       'treasure-beach',
       'brick-factory',
+      'garden-terraces',
     ]);
   });
 
@@ -459,6 +461,30 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
       'treasure-beach',
     ]);
     expect(await playedFor('MDA.06', ['brick-factory'])).toEqual(['practice-pier']);
+  });
+
+  // #30: the garden hosts the lesson template and a constructed template of these skills (number
+  // pad too, for MUL and MEA only: MUL.07's lesson is a number pad), so the planner can send their
+  // requests there; before it stands they play on the pier.
+  it.each(['MUL.03', 'MUL.07', 'MUL.14', 'MEA.12'])(
+    'multiplication and area (%s) play on the pier, then at the Garden Terraces once they stand (#30)',
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['garden-terraces'])).toEqual(['garden-terraces']);
+    },
+  );
+
+  it('the garden takes no number-pad request of another strand; length and sharing stay on the pier (#30)', async () => {
+    expect(route('garden-terraces', 'MUL.09')).toBe('garden-terraces');
+    expect(route('garden-terraces', 'MEA.17')).toBe('garden-terraces');
+    expect(route('garden-terraces', 'ADD.04')).toBe('practice-pier');
+    expect(route('garden-terraces', 'PV.12')).toBe('practice-pier');
+    expect(await playedFor('MDA.03', ['brick-factory', 'garden-terraces'])).toEqual([
+      'brick-factory',
+    ]);
+    // Length (the Builder's Yard's) and equal sharing (the Bakery's lesson) wait for their workshops.
+    expect(await playedFor('MEA.03', ['garden-terraces'])).toEqual(['practice-pier']);
+    expect(await playedFor('MUL.05', ['garden-terraces'])).toEqual(['practice-pier']);
   });
 
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {
