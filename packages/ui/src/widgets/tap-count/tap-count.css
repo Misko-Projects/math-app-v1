@@ -475,3 +475,27 @@ button.ni-tapc__obj:focus-visible {
   background: var(--color-paper);
   box-shadow: var(--shadow-soft);
 }
+
+/*
+ * A small plate's object (#36, plates of ten in view while another is counted): drawn, never a
+ * control (no pointer, no ring). Counted ones keep a dot, the deep sea of the counted dots with a
+ * paper edge, on the drawing's lower middle.
+ */
+.ni-tapc__obj[data-small="true"] {
+  border-radius: 0;
+  pointer-events: none;
+  cursor: default;
+}
+.ni-tapc__minidot {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 42%;
+  height: 42%;
+  translate: -50% 20%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--color-sea-deep);
+  box-shadow: 0 0 0 1.5px var(--color-paper);
+  pointer-events: none;
+}

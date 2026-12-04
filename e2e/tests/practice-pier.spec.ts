@@ -302,3 +302,78 @@ test('a widget that cannot load ends the request and logs no answer', async ({ p
     endedEarly: true,
   });
 });
+
+test('a count past 20 plays through at 960 × 600: every crab in view, counted, answered (#36)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 960, height: 600 });
+  // A fixed clock: the content browser seeds its item from the time it is picked, so the picks
+  // below (at fixed instants) are the same on every run.
+  const start = new Date('2026-03-02T09:00:00Z').getTime();
+  await page.clock.install({ time: start });
+  await seedLocalChild(page, { ...CHILD, id: '019c0000-0000-7000-8000-00000000e2e4' });
+  await page.evaluate(() => localStorage.setItem('ni.dev', '1'));
+  await page.getByTestId('tap-to-start').click();
+  await page.getByRole('button', { name: CHILD.name, exact: true }).click();
+
+  const pier = page.getByTestId('pier');
+  const stage = page.getByTestId('pier-stage');
+  const crabs = stage.locator('.ni-tapc__set [data-obj^="obj-"]');
+  // CNT.19.t2 draws 20 to 39 crabs: pick it until it draws more than 20.
+  let n = 0;
+  for (let k = 1; k <= 12 && n <= 20; k += 1) {
+    if (!(await page.getByTestId('pier-browser').isVisible())) {
+      await page.getByRole('link', { name: 'Content browser (dev)' }).click();
+    }
+    await page.getByRole('searchbox').fill('CNT.19');
+    await page.clock.pauseAt(start + k * 7_001);
+    await page.getByRole('button', { name: /^t2 tap-count / }).click();
+    await page.clock.resume();
+    await expect(pier).toHaveAttribute('data-phase', 'answer');
+    await expect(stage.locator('.ni-widget')).toHaveAttribute('data-format', 'tap-count');
+    await expect(stage.locator('.ni-widget')).toHaveAttribute('data-registered', 'true');
+    await expect(crabs.first()).toBeVisible();
+    n = await crabs.count();
+    if (n <= 20) {
+      await page.goBack();
+      await expect(
+        page.getByTestId('pier-browser').or(page.getByTestId('child-home')),
+      ).toBeVisible();
+    }
+  }
+  expect(n).toBeGreaterThan(20);
+  // The stage never scrolls: every crab is drawn inside it, the ones not being counted small.
+  const noScroll = async () =>
+    expect(
+      await stage.evaluate(
+        (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+      ),
+    ).toBe(true);
+  await noScroll();
+  // Count: tap the next crab not yet counted (only the plate being counted is tapped).
+  for (let i = 0; i < n; i += 1) {
+    await stage.locator('button.ni-tapc__obj:not([data-marked])').first().click();
+    await expect(crabs).toHaveCount(n);
+  }
+  await noScroll();
+  const next = stage.getByRole('button', { name: 'Next', exact: true });
+  if (await next.isVisible()) await next.click();
+  await noScroll();
+  const keys = stage.locator('.ni-pad__key');
+  if ((await keys.count()) > 0) {
+    for (const digit of String(n)) await stage.locator(`.ni-pad__key[data-key="${digit}"]`).click();
+  } else {
+    await stage.getByRole('button', { name: String(n), exact: true }).click();
+  }
+  expect(await check(page, stage, 0)).toBe('right');
+  expect((await attempts(page)).at(-1)).toMatchObject({
+    format: 'tap-count',
+    correct: true,
+    attemptNo: 1,
+    skillId: 'CNT.19',
+  });
+  expect(errors).toEqual([]);
+});

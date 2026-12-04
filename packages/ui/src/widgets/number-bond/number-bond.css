@@ -425,6 +425,11 @@ button.ni-bondw__badge:disabled {
   outline: 4px solid var(--color-ink);
   outline-offset: -6px;
 }
+/* The ways already found, wrapped where one row does not fit (plan `foundPerRow`, #36). */
+.ni-bondw__found[data-wrap="true"] {
+  display: grid;
+  grid-template-columns: repeat(var(--found-cols), auto);
+}
 /* The ways already found, two a row, on the left of the bond and "check". */
 .ni-bondw[data-pile] .ni-bondw__found {
   display: grid;

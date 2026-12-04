@@ -115,9 +115,21 @@ describe('planBond: piles where nothing else fits (#35)', () => {
     }
   });
 
-  it('never piles where the bond fits otherwise, nor a bond that asks a number', () => {
+  it('never piles where the bond fits otherwise; a bond that asks a number only where it overflows', () => {
     expect(planBond(whole5, SHORT).pile).toBe(false);
     expect(planBond(newWay(10), { w: 2000, h: 1200 }).pile).toBe(false);
-    expect(planBond({ ...newWay(10), blank: 'whole', askMax: 10 }, SHORT).pile).toBe(false);
+    const asks = { ...newWay(10), blank: 'whole' as const, askMax: 10 };
+    expect(planBond(asks, { w: 2000, h: 1200 }).pile).toBe(false);
+    // #36: where its bond step is taller than the area at full size (it scrolled), it piles too.
+    expect(planBond(asks, SHORT).pile).toBe(true);
+    expect(planBond(asks, SHORT).steps).toBe(true);
+  });
+
+  it('wraps the found ways where one row of them is wider than the area, before any pile (#36)', () => {
+    const many = { ...newWay(10), found: 4 };
+    expect(planBond(many, { w: 2000, h: 1200 }).foundPerRow).toBeNull();
+    const narrow = planBond(many, { w: 698, h: 1046 });
+    expect(narrow.pile).toBe(false);
+    expect(narrow.foundPerRow).not.toBeNull();
   });
 });

@@ -24,6 +24,8 @@ export interface PlacedObject {
   tone: SpriteTone;
   /** A single object singled out by its own sub-group (an ordinal's "this one"): drawn with a ring. */
   marked?: boolean;
+  /** Drawn only, never reached one by one (tap-count's small plates of ten, #36). */
+  drawn?: boolean;
 }
 
 /** A frame drawn behind objects (ten-frame layouts): `cols × rows` cells at (x, y). */

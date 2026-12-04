@@ -164,10 +164,17 @@ export function widgetArea(vw: number, vh: number) {
   return { width: outer - 2 * 3, height: Math.ceil((0.6 * vw * vh) / outer) - 2 * 3 };
 }
 
+/** The Practice Pier's room as measured (#36), inside the card's 24 px padding and 3 px border. */
+const pierArea = (w: number, h: number) => ({ width: w + 2 * 27, height: h + 2 * 27 });
+
 export const AREA = {
   landscapeMin: widgetArea(960, 600),
   portrait: widgetArea(800, 1280),
   tablet: widgetArea(1280, 800),
+  /** The pier at 960 × 600 in kindergarten, at 1280 × 800, and at 800 × 1280. */
+  pierMinK: pierArea(858, 366),
+  pierTablet: pierArea(1178, 566),
+  pierPortrait: pierArea(698, 1046),
 } as const;
 
 /**

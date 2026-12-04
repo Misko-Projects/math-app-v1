@@ -1732,10 +1732,13 @@ async function expectInHost(root: HTMLElement, els: readonly Element[], ageMode:
   await expectTargetGaps(els as HTMLElement[]);
 }
 
+// Each once: Back and Check may sit inside the entry (the pad's `aside`).
 const answerControls = (root: HTMLElement) => [
-  ...root.querySelectorAll('.ni-entry button, .ni-stepper button, .ni-tapc__asktray .ni-pick'),
-  stepButton(root, 'back'),
-  stepButton(root, 'check'),
+  ...new Set([
+    ...root.querySelectorAll('.ni-entry button, .ni-stepper button, .ni-tapc__asktray .ni-pick'),
+    stepButton(root, 'back'),
+    stepButton(root, 'check'),
+  ]),
 ];
 
 /**
@@ -1877,6 +1880,31 @@ export const CountTwentyNineThenAnswerTablet: Story = {
   },
 };
 
+/**
+ * Every plate at full size, the pier at 1280 × 800 in Grade 1 (review R2): counting the tenth
+ * crab from the keyboard leaves focus on it, so the next Tab reaches the eleventh and no crab is
+ * skipped.
+ */
+export const KeyboardFullPlatesKeepsFocusPierG1: Story = {
+  args: { config: groupsOfTen },
+  parameters: { area: { w: 1178, h: 558 } },
+  render: renderInArea,
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'build'));
+    await expect(root.querySelectorAll('.ni-tapc__obj[data-small]')).toHaveLength(0);
+    await countAll(root, 9);
+    obj(root, 9).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(obj(root, 9)).toHaveAttribute('data-marked', 'true'));
+    await expect(document.activeElement).toBe(obj(root, 9));
+    await userEvent.tab();
+    await expect(document.activeElement).toBe(obj(root, 10));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(obj(root, 10)).toHaveAttribute('data-marked', 'true'));
+  },
+};
+
 /** CNT.19.t2 seed 1: 24 crabs on two full plates and a plate of four. */
 const twentyFour: ConfigFor<'tap-count'> = {
   ...groupsOfTen,
@@ -1907,44 +1935,50 @@ export const CountTwentyFourThenAnswerTablet: Story = {
   },
 };
 
+/** Counts objects 0 … n−1 in order, each once it is a target (the next plate grows, #36). */
+async function countAll(root: HTMLElement, n: number) {
+  for (let i = 0; i < n; i++) {
+    await waitFor(() => expect(obj(root, i).tagName).toBe('BUTTON'));
+    await userEvent.click(obj(root, i));
+    await waitFor(() => expect(obj(root, i)).toHaveAttribute('data-marked', 'true'));
+  }
+}
+
+/** Every counted object of the answer step's picture: all `n` drawn, none under 22 px. */
+async function expectAskPicture(root: HTMLElement, n: number) {
+  const pic = root.querySelector('.ni-tapc__askpic') as HTMLElement;
+  await expect(pic, 'the plates stay in view while the child types').not.toBeNull();
+  const drawn = [...pic.querySelectorAll('.ni-objects__item')];
+  await expect(drawn).toHaveLength(n);
+  for (const el of drawn) {
+    const r = drawnRect(el);
+    await expect(r.right - r.left, 'counted size').toBeGreaterThanOrEqual(22);
+  }
+}
+
 /**
- * CNT.19.t2 with 29 crabs in the pier's area at 960 × 600 in Grade 1 (858 × 358; review of
- * #106): no tray of 31 cards fits an answer step there, so the item stays on one screen, as it
- * was before the steps existed. It scrolls (the template is on the fit allowlist), from its
- * top-left corner: no numeral card lies left of or above where the area can scroll to, and Check
- * is reachable.
+ * CNT.19.t2 with 29 crabs in the pier's area at 960 × 600 in Grade 1 (858 × 358). No tray of 31
+ * cards fits an answer step there (it used to stay on one screen that scrolled, on the fit
+ * allowlist; #36): the item is count-then-answer, and the answer step is the number pad with
+ * every plate in view at counted size, Back and Check, nothing scrolling.
  */
-export const TwentyNineOneScreenPierG1: Story = {
+export const TwentyNineTwoStepsPierG1: Story = {
   args: { config: groupsOfTen },
   parameters: { area: { w: 858, h: 358 } },
   render: renderInArea,
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
-    await settle(root);
-    await expect(root).not.toHaveAttribute('data-step');
-    for (let i = 0; i < 29; i++) await userEvent.click(obj(root, i));
-    await expect(tray(root)).toHaveAttribute('data-shown', 'true');
-    await expect(root).not.toHaveAttribute('data-step');
-    await expect(root.querySelector('.ni-tapc__asktray')).toBeNull();
-    const host = root.closest('.story-host-box') as HTMLElement;
-    host.scrollTop = 0;
-    host.scrollLeft = 0;
-    const origin = host.getBoundingClientRect();
-    const reachable = [...tray(root).querySelectorAll('.ni-pick'), checkButton(root)];
-    await expect(reachable).toHaveLength(32);
-    for (const el of reachable) {
-      const r = el.getBoundingClientRect();
-      await expect(r.left, 'not left of the scroll origin').toBeGreaterThanOrEqual(origin.left);
-      await expect(r.top, 'not above the scroll origin').toBeGreaterThanOrEqual(origin.top);
-      await expect(r.right - origin.left, 'within the scrollable width').toBeLessThanOrEqual(
-        host.scrollWidth,
-      );
-      await expect(r.bottom - origin.top, 'within the scrollable height').toBeLessThanOrEqual(
-        host.scrollHeight,
-      );
-    }
-    await userEvent.click(within(root).getByRole('button', { name: '29' }));
-    await userEvent.click(checkButton(root));
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'build'));
+    await expectInHost(root, objects(root), 'g1-up');
+    await countAll(root, 29);
+    await expectInHost(root, [...objects(root), stepButton(root, 'next')], 'g1-up');
+    await goNext(root);
+    await expect(root.querySelector('.ni-entry')).toHaveAttribute('data-kind', 'pad');
+    await expectInHost(root, answerControls(root), 'g1-up');
+    await expectAskPicture(root, 29);
+    await userEvent.click(key(root, '2'));
+    await userEvent.click(key(root, '9'));
+    await userEvent.click(stepButton(root, 'check'));
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 29 });
   },
 };
@@ -1983,8 +2017,8 @@ function PlatesSweep(args: WidgetHostProps) {
 
 /**
  * CNT.19.t2 with 21 to 30 crabs, over the pier's rooms from 960 × 600 to 1280 × 800: whichever
- * arrangement the item takes (one screen that scrolls, or count-then-answer), once every crab is
- * counted all 31 numeral cards and Check can be reached: none lies left of or above where the
+ * arrangement the item takes (one screen, or count-then-answer), once every crab is counted the
+ * answer control (all 31 numeral cards, or the pad) and Check can be reached: none lies left of or above where the
  * area scrolls to, and all are within its scrollable size.
  */
 const platesSweep = (vw: number): Story => ({
@@ -2002,8 +2036,13 @@ const platesSweep = (vw: number): Story => ({
       });
       const root = await findWidget(canvasElement, ROOT);
       await settle(root);
-      // Plain clicks (no pointer simulation): the sweep is about where the answer ends up.
-      for (let i = 0; i < n; i++) obj(root, i).click();
+      // Plain clicks (no pointer simulation): the sweep is about where the answer ends up. Each
+      // crab once it is a target (where the plates fit nowhere, the next plate grows: #36).
+      for (let i = 0; i < n; i++) {
+        await waitFor(() => expect(obj(root, i).tagName).toBe('BUTTON'));
+        obj(root, i).click();
+        await waitFor(() => expect(obj(root, i)).toHaveAttribute('data-marked', 'true'));
+      }
       // Every crab counted: the tray is in (one screen) or Next is (two steps).
       await waitFor(() =>
         expect(
@@ -2020,8 +2059,11 @@ const platesSweep = (vw: number): Story => ({
       const cards = [
         ...root.querySelectorAll('.ni-tapc__asktray .ni-pick, .ni-tapc__tray .ni-pick'),
       ];
-      await expect(cards, what).toHaveLength(31);
-      for (const el of [...cards, checkButton(root)]) {
+      // The numeral cards 0–30, or (where no tray of them fits the answer step, #36) the pad.
+      const keys = [...root.querySelectorAll('.ni-entry .ni-pad__key')];
+      if (keys.length > 0) await expect(cards, what).toHaveLength(0);
+      else await expect(cards, what).toHaveLength(31);
+      for (const el of [...cards, ...keys, checkButton(root)]) {
         const r = el.getBoundingClientRect();
         await expect(r.left, what).toBeGreaterThanOrEqual(origin.left - 0.5);
         await expect(r.top, what).toBeGreaterThanOrEqual(origin.top - 0.5);
@@ -2037,6 +2079,173 @@ export const PlatesAnswerReachable1040: Story = platesSweep(1040);
 export const PlatesAnswerReachable1120: Story = platesSweep(1120);
 export const PlatesAnswerReachable1200: Story = platesSweep(1200);
 export const PlatesAnswerReachable1280: Story = platesSweep(1280);
+
+// ---------- the biggest counts (#36): the plate being counted at full size, the rest small ----------
+
+/** CNT.19.t2 at its largest: 39 crabs on three plates of ten and one of nine. */
+const thirtyNine: ConfigFor<'tap-count'> = {
+  ...groupsOfTen,
+  set: { ...groupsOfTen.set, count: 39, groups: [10, 10, 10, 9] },
+};
+const PIER_PORTRAIT = { w: 698, h: 1046 };
+const smallOnes = (root: HTMLElement) => [
+  ...root.querySelectorAll<HTMLElement>('.ni-tapc__obj[data-small="true"]'),
+];
+const plateOf = (el: Element) => Math.floor(Number(objIndex(el)) / 10);
+const centre = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};
+
+/**
+ * The small plates: drawn only (no control, no button look), never under 22 px, in the plates'
+ * own order down the column (`side`) or along the row (`under`).
+ */
+async function expectSmallPlates(root: HTMLElement, active: number, place: 'side' | 'under') {
+  const small = smallOnes(root);
+  await expect(small.length).toBe(39 - (active === 3 ? 9 : 10));
+  for (const el of small) {
+    await expect(el.tagName).toBe('SPAN');
+    await expect(el).toHaveAttribute('aria-hidden', 'true');
+    await expect(el.closest('button, [tabindex]')).toBeNull();
+    await expect(plateOf(el)).not.toBe(active);
+    const style = getComputedStyle(el);
+    await expect(style.cursor).not.toBe('pointer');
+    await expect(style.boxShadow).toBe('none');
+    await expect(Number.parseFloat(style.borderTopWidth) || 0).toBe(0);
+    await expect(style.outlineStyle).toBe('none');
+    const r = el.getBoundingClientRect();
+    await expect(Math.min(r.width, r.height), 'counted size').toBeGreaterThanOrEqual(22);
+  }
+  const plates = [...new Set(small.map(plateOf))];
+  const along = (g: number) => {
+    const cs = small.filter((el) => plateOf(el) === g).map(centre);
+    return cs.reduce((a, c) => a + (place === 'side' ? c.y : c.x), 0) / cs.length;
+  };
+  for (let i = 1; i < plates.length; i++) {
+    await expect(along(plates[i] as number), 'plates keep their order').toBeGreaterThan(
+      along(plates[i - 1] as number),
+    );
+  }
+  // Only the plate being counted is tapped: its objects, and no others, are buttons.
+  for (const el of objects(root)) await expect(plateOf(el)).toBe(active);
+}
+
+/** Samples every frame for `ms`: how many crabs are drawn, each with a box. */
+async function drawnEveryFrame(root: HTMLElement, ms: number): Promise<number[]> {
+  const counts: number[] = [];
+  const until = performance.now() + ms;
+  await new Promise<void>((done) => {
+    const tick = () => {
+      const all = [...root.querySelectorAll('.ni-tapc__set [data-obj^="obj-"]')];
+      counts.push(
+        all.filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        }).length,
+      );
+      if (performance.now() < until) requestAnimationFrame(tick);
+      else done();
+    };
+    requestAnimationFrame(tick);
+  });
+  return counts;
+}
+
+const biggestCount =
+  (ageMode: 'k' | 'g1-up', place: 'side' | 'under'): Story['play'] =>
+  async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'build'));
+    await settle(root);
+    await expectSmallPlates(root, 0, place);
+    await expectInHost(root, objects(root), ageMode);
+    await countAll(root, 9);
+    // The tenth crab: plate 1 grows, plate 0 shrinks into the stack with its marks; 39 crabs
+    // drawn on every frame of the move, which is one calm move under 0.6 s.
+    // From the keyboard (review R1): focus moves on to the next plate's first crab.
+    obj(root, 9).focus();
+    await userEvent.keyboard('{Enter}');
+    const set = root.querySelector('.ni-tapc__set') as HTMLElement;
+    const moves = set.getAnimations();
+    await expect(moves).toHaveLength(1);
+    await expect(Number(moves[0]?.effect?.getTiming().duration)).toBeLessThan(600);
+    await expect(new Set(await drawnEveryFrame(root, 450))).toEqual(new Set([39]));
+    await expectSmallPlates(root, 1, place);
+    const plate0 = smallOnes(root).filter((el) => plateOf(el) === 0);
+    await expect(plate0).toHaveLength(10);
+    for (const el of plate0) {
+      await expect(el).toHaveAttribute('data-marked', 'true');
+      await expect(el.querySelector('.ni-tapc__minidot')).not.toBeNull();
+    }
+    await expectInHost(root, objects(root), ageMode);
+    await waitFor(() => expect(document.activeElement).toBe(obj(root, 10)));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(obj(root, 10)).toHaveAttribute('data-marked', 'true'));
+    for (let i = 11; i < 39; i++) {
+      await waitFor(() => expect(obj(root, i).tagName).toBe('BUTTON'));
+      await userEvent.click(obj(root, i));
+      await expect(new Set(await drawnEveryFrame(root, 16))).toEqual(new Set([39]));
+    }
+    await expectSmallPlates(root, 3, place);
+    await expectInHost(root, [...objects(root), stepButton(root, 'next')], ageMode);
+    await goNext(root);
+    await expectInHost(root, answerControls(root), ageMode);
+    await expectAskPicture(root, 39);
+    await userEvent.click(key(root, '3'));
+    await userEvent.click(key(root, '9'));
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 39 });
+    const trace = traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`);
+    await expect(trace.slice(0, 39)).toEqual(Array.from({ length: 39 }, (_, i) => `tap:obj-${i}`));
+  };
+
+/**
+ * CNT.19.t2, 39 crabs, kindergarten, the pier at 960 × 600 (#36): four plates of 80 px targets
+ * fit in no arrangement, so the plate being counted is drawn at full size and the others small
+ * beside it, in order; the answer step is the 4 × 3 pad (80 px keys) beside every plate.
+ */
+export const ThirtyNinePierK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: thirtyNine },
+  parameters: { area: PIER_MIN_K },
+  render: renderInArea,
+  play: biggestCount('k', 'side'),
+};
+
+/** The same in Grade 1 at 960 × 600 (64 px targets). */
+export const ThirtyNinePierG1: Story = {
+  args: { config: thirtyNine },
+  parameters: { area: { w: 858, h: 358 } },
+  render: renderInArea,
+  play: biggestCount('g1-up', 'side'),
+};
+
+/** The same in kindergarten on the portrait pier (800 × 1280): the small plates in a row under. */
+export const ThirtyNinePortraitK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: thirtyNine },
+  parameters: { area: PIER_PORTRAIT },
+  render: renderInArea,
+  play: biggestCount('k', 'under'),
+};
+
+/** With reduced motion the next plate is simply there: no move at all, every crab drawn. */
+export const ThirtyNineReducedMotionK: Story = {
+  globals: { ageMode: 'k', motion: 'reduced' },
+  args: { config: thirtyNine },
+  parameters: { area: PIER_MIN_K },
+  render: renderInArea,
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'build'));
+    await countAll(root, 10);
+    const set = root.querySelector('.ni-tapc__set') as HTMLElement;
+    await expect(set.getAnimations()).toHaveLength(0);
+    await expect(new Set(await drawnEveryFrame(root, 100))).toEqual(new Set([39]));
+    await expectSmallPlates(root, 1, 'side');
+  },
+};
 
 /** On the tablet area the same seven leaves stay on one screen, tray and all (no steps). */
 export const CountOneScreenTabletK: Story = {

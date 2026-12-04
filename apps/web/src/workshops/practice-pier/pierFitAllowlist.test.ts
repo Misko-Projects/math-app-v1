@@ -44,16 +44,15 @@ describe('the pier fit allowlist', () => {
     }
   });
 
-  it('lets a template through only at the viewports its entry names', () => {
-    const big = graph.templates['PV.09.t1'];
-    const pad = Object.values(graph.templates).find((t) => t.format === 'number-pad');
-    const puzzle = Object.values(graph.templates).find((t) => t.format === 'puzzle-grid');
-    if (!big || !pad || !puzzle) throw new Error('the content lacks the templates this test uses');
-    expect(fitAllowance(big, '960x600')?.kind).toBe('misfit');
-    expect(fitAllowance(big, '1280x800')).toBeNull();
+  it('lets no template through: every one must fit at both viewports (#36)', () => {
+    const templates = Object.values(graph.templates);
+    for (const id of ['CNT.19.t1', 'CNT.19.t2', 'PV.09.t1', 'SUB.06.t1', 'CPS.06.t1']) {
+      expect(graph.templates[id], id).toBeDefined();
+    }
     for (const viewport of FIT_VIEWPORTS) {
-      expect(fitAllowance(pad, viewport)).toBeNull();
-      expect(fitAllowance(puzzle, viewport)).toBeNull();
+      for (const template of templates) {
+        expect(fitAllowance(template, viewport), `${template.id} at ${viewport}`).toBeNull();
+      }
       // A format without a widget has nothing to fit (every shipped format has one now, #13).
       expect(fitAllowance({ id: 'X.01.t1', format: 'no-such-format' as never }, viewport)).toEqual({
         kind: 'no-widget',

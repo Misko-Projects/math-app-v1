@@ -903,7 +903,17 @@ export function NumberBondWidget({
 
   const foundBlock =
     found.length > 0 && shownStep === 'bond' ? (
-      <section className="ni-bondw__found" aria-label={t('ui.widget.bond.found')}>
+      <section
+        className="ni-bondw__found"
+        aria-label={t('ui.widget.bond.found')}
+        // Wrapped where one row does not fit (#36); piles keep their two a row (CSS).
+        data-wrap={plan.foundPerRow !== null && !plan.pile ? 'true' : undefined}
+        style={
+          plan.foundPerRow !== null && !plan.pile
+            ? ({ '--found-cols': plan.foundPerRow } as CSSProperties)
+            : undefined
+        }
+      >
         {found.map(([a, b]) => (
           <span
             key={`${a}-${b}`}

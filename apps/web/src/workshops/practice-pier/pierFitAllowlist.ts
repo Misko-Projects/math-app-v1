@@ -19,27 +19,11 @@ export interface FitException {
   templates: readonly TemplateId[];
 }
 
-const SMALL = ['960x600'] as const;
-
-/** Templates whose widget is taller or wider than the area, by widget. */
-export const FIT_EXCEPTIONS: Readonly<Partial<Record<ItemFormat, readonly FitException[]>>> = {
-  'make-set': [
-    {
-      reason:
-        'A container of 30 or 40: three or four ten-frames of 64 px targets are 939 px wide two by two, more than the 858 px area at 960 × 600 (they fit at 1280 × 800); fix: show the tens a page at a time, which changes how the item is shown.',
-      at: SMALL,
-      templates: ['CNT.19.t1', 'PV.09.t1'],
-    },
-  ],
-  'tap-count': [
-    {
-      reason:
-        'Equal groups of ten to count by tapping: three plates of ten 64 px targets are wider than the 858 px area at 960 × 600 and taller than it in two rows (the first seed, two plates of ten and four, fits at 1280 × 800; a third plate of five or more does not); fix: a group layout that pages or reshapes the plates, which changes how the item is shown.',
-      at: SMALL,
-      templates: ['CNT.19.t2'],
-    },
-  ],
-};
+/**
+ * Templates whose widget is taller or wider than the area, by widget. Empty since the biggest
+ * counts fit (#36): every template must fit at both viewports.
+ */
+export const FIT_EXCEPTIONS: Readonly<Partial<Record<ItemFormat, readonly FitException[]>>> = {};
 
 export interface FitSeedException {
   template: TemplateId;

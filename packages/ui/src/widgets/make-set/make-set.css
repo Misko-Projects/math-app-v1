@@ -789,3 +789,74 @@
 .ni-mset[data-disabled="true"] .ni-drop-target:focus-visible {
   outline: none;
 }
+
+/* ---------- big counts: every frame at a counted cell (`packed`, PACKED_CELLS, #36) ---------- */
+
+/* The frames are a picture: the objects in them are drawn, never reached one by one. */
+.ni-mset[data-packed="true"] .ni-mset__frames .ni-mset__slot .ni-mset__item {
+  pointer-events: none;
+}
+/* The one control over the frames: it takes the last object placed (a drag, a tap, the keyboard). */
+.ni-mset__grab {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 24px;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The object it carries shows only while dragged (it is drawn in its slot otherwise). */
+.ni-mset__frames > .ni-mset__grab > .ni-sprite {
+  display: none;
+  pointer-events: none;
+}
+/* Dragged: just that object under the finger, where the press began (the drop test uses its centre). */
+.ni-mset__grab[data-dragging="true"] {
+  inset: auto;
+  left: var(--grab-x, 0px);
+  top: var(--grab-y, 0px);
+  width: var(--slot);
+  height: var(--slot);
+  border-radius: 50%;
+}
+.ni-mset__frames > .ni-mset__grab[data-dragging="true"] > .ni-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ni-mset__frames:has(> .ni-mset__grab[data-dragging="true"])
+  .ni-mset__slot[data-last]
+  .ni-mset__item {
+  visibility: hidden;
+}
+.ni-mset__grab:focus-visible {
+  outline: 4px solid var(--color-sea-deep);
+  outline-offset: -2px;
+}
+/* Picked up (tap-to-place): the object that will go has a deep-sea ring, not the whole picture. */
+.ni-mset__grab[data-selected="true"] {
+  outline: none;
+  filter: none;
+}
+.ni-mset__frames:has(> .ni-mset__grab[data-selected="true"]) .ni-mset__slot[data-last] {
+  outline: 3px solid var(--color-sea-deep);
+  outline-offset: -3px;
+}
+/*
+ * Where an object goes: while one from outside is held (picked up or dragged), the next slot has a
+ * deep-sea ring (the mat's own hue, ≥ 3:1 on the cream cell), so the frames fill in order before
+ * the child's eyes.
+ */
+.ni-mset[data-holding="true"] .ni-mset__slot[data-next],
+.ni-mset[data-packed="true"]:has(.ni-mset__pile .ni-mset__item[data-dragging="true"])
+  .ni-mset__slot[data-next] {
+  outline: 3px solid var(--color-sea-deep);
+  outline-offset: -3px;
+}
+/* A short area: the actions in a row under the heap (ACT_ROW_GAP). */
+.ni-mset[data-act-row="true"] .ni-mset__actions,
+.ni-mset[data-act-row="true"][data-bundling="true"] .ni-mset__actions {
+  flex-direction: row;
+  gap: 24px;
+}
