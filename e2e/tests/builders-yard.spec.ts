@@ -98,6 +98,7 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
   let made = 0;
   let wrongs = 0;
   let paid = 0;
+  let warmUps = 0;
   let shedAt: number | null = null;
 
   /** The next screen that waits for the child; the break offer after an easy item is declined. */
@@ -136,14 +137,42 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
     shedAt ??= await shedX();
     expect(await shedX(), 'the shed keeps its place').toBe(shedAt);
     if (format !== 'compare-length') {
-      // A warm-up of another format, from the whole record: an untouched Check.
-      await page.keyboard.type('1');
+      // A warm-up of another format, from the whole record, answered blind: a sort's cards all
+      // into its first bin, a find-all's first card, else a typed 1.
+      warmUps += 1;
+      expect(warmUps, 'warm-ups end').toBeLessThan(12);
+      const cards = stage.locator('.ni-ssort__tray-cards .ni-ssort__card');
+      if ((await cards.count()) > 0) {
+        while ((await cards.count()) > 0) {
+          await cards.first().click();
+          await stage
+            .locator('.ni-ssort__bin > .ni-ssort__pad')
+            .first()
+            .evaluate((el) => (el as HTMLElement).click());
+        }
+      } else if (format === 'shape-sort') await stage.locator('.ni-ssort__card').first().click();
+      else await page.keyboard.type('1');
       await check();
       continue;
     }
     made = Number(await tray.getAttribute('data-made'));
-    // The first object first: wrong when it is not the one asked for.
-    await stage.locator('.ni-clen__obj').first().click();
+    const objects = stage.locator('.ni-clen__obj');
+    const ordering = (await stage.getByRole('button', { name: 'Number 1' }).count()) > 0;
+    /** Badge k (1-based) onto an object: tap the badge, then the object's lane. */
+    const badge = async (k: number, id: string) => {
+      await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click();
+      // The lane's drop pad, as the widget's own object tap does (a thin ribbon's middle can sit
+      // over the next lane's pad, so a pointer tap there may land in the next lane).
+      await stage
+        .locator(`[data-lane="${id}"] > .ni-clen__pad`)
+        .evaluate((el) => (el as HTMLElement).click());
+    };
+    // The first try: the first object (pick), or the badges in the order shown (order): wrong
+    // when that is not the answer.
+    if (ordering) {
+      const ids = await objects.evaluateAll((els) => els.map((e) => e.getAttribute('data-id') ?? ''));
+      for (const [k, id] of ids.entries()) await badge(k + 1, id);
+    } else await objects.first().click();
     await check();
     await expect(cue).not.toHaveAttribute('data-cue', 'none');
     const first = await cue.getAttribute('data-cue');
@@ -160,8 +189,26 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
       expect(Number(await tray.getAttribute('data-made'))).toBe(made);
       expect(await next()).toBe('answer');
       await readyToAnswer();
-      const answer = item.answer as { kind: 'choice'; id: string };
-      await stage.locator(`.ni-clen__obj[data-id="${answer.id}"]`).click();
+      // The answer is lengths (the logged item's); the objects on screen are found by the length
+      // each is drawn at (the screen may list them in another order than the regenerated item).
+      const objectOf = async (length: number) => {
+        const id = await stage
+          .locator(`.ni-clen__obj[data-length="${length}"]`)
+          .first()
+          .getAttribute('data-id');
+        if (!id) throw new Error(`no object of length ${length}`);
+        return id;
+      };
+      if (ordering) {
+        const { values } = item.answer as { kind: 'numbers'; values: number[] };
+        for (const [k, v] of values.entries()) await badge(k + 1, await objectOf(v));
+      } else {
+        const answer = item.answer as { kind: 'choice'; id: string };
+        const objs = (item.widget as { objects: { id: string; length: number }[] }).objects;
+        const length = objs.find((o) => o.id === answer.id)?.length;
+        if (length === undefined) throw new Error(`no object ${answer.id}`);
+        await stage.locator(`.ni-clen__obj[data-id="${await objectOf(length)}"]`).click();
+      }
       // The child is at work again: the waiting picture is gone.
       await expect(end).toHaveAttribute('data-view', 'idle');
       await check();
