@@ -286,8 +286,10 @@ const RAY_LABEL = {
 } as const;
 
 /** What the beach shows for the moment on screen. */
-export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given'>): BeachView {
-  if (!moment.cue || !moment.given) return null;
+export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): BeachView {
+  if (!moment.given) return null;
+  // A lesson turn answered wrong shows its dig or its closed chest too, though no cue is on screen.
+  if (!moment.cue) return moment.missed ? beachView(moment.given, false) : null;
   return beachView(moment.given, moment.cue.kind === 'right');
 }
 
@@ -309,65 +311,72 @@ export function CrabDig({ view, momentKey }: { view: BeachView; momentKey: strin
         ? t('ui.beach.chest.shut')
         : t('ui.beach.beach');
   return (
-    <div
-      role="img"
-      aria-label={label}
-      className="ni-beach-dig relative flex flex-none items-end gap-1"
-      style={{ height: DIG_H }}
-      data-testid="beach-dig"
-      data-warmth={view?.kind === 'dig' ? view.dig.warmth : undefined}
-      data-rays={miss ? rays(miss) : 0}
-      data-chest={open ? 'open' : 'shut'}
-    >
-      <span className="flex-none self-end" data-part="crab">
-        <Pebbling species="crab" palette="coral" number={null} pose="idle" size={44} />
+    <>
+      {/* Said without moving focus: how close the dig came, or the chest (06: a screen reader hears
+          the result the picture shows). Empty before an answer. */}
+      <span className="sr-only" aria-live="polite" data-testid="beach-dig-said">
+        {view ? label : ''}
       </span>
-      {/* A new task smooths the sand: the key restarts the dig's motion. */}
-      <span key={momentKey} className="relative flex-none" data-part="dig-spot">
-        <Dig n={miss ? rays(miss) : 0} dug={miss !== null} />
-      </span>
-      <span
-        key={`c${momentKey}`}
-        className={`relative mb-0.5 flex-none ${open ? 'ni-beach-chest--open' : ''} ${shut ? 'ni-beach-chest--shut' : ''}`}
-        data-part="chest"
+      <div
+        role="img"
+        aria-label={label}
+        className="ni-beach-dig relative flex flex-none items-end gap-1"
+        style={{ height: DIG_H }}
+        data-testid="beach-dig"
+        data-warmth={view?.kind === 'dig' ? view.dig.warmth : undefined}
+        data-rays={miss ? rays(miss) : 0}
+        data-chest={open ? 'open' : 'shut'}
       >
-        <FeltChest open={open} />
-        {/* A wrong compare or order answer: the crab tried here, and a small heap of sand sits by
+        <span className="flex-none self-end" data-part="crab">
+          <Pebbling species="crab" palette="coral" number={null} pose="idle" size={44} />
+        </span>
+        {/* A new task smooths the sand: the key restarts the dig's motion. */}
+        <span key={momentKey} className="relative flex-none" data-part="dig-spot">
+          <Dig n={miss ? rays(miss) : 0} dug={miss !== null} />
+        </span>
+        <span
+          key={`c${momentKey}`}
+          className={`relative mb-0.5 flex-none ${open ? 'ni-beach-chest--open' : ''} ${shut ? 'ni-beach-chest--shut' : ''}`}
+          data-part="chest"
+        >
+          <FeltChest open={open} />
+          {/* A wrong compare or order answer: the crab tried here, and a small heap of sand sits by
             the closed chest for the whole feedback (drawn, so a still and reduced motion show it). */}
-        {shut && (
-          <svg
-            width="26"
-            height="14"
-            viewBox="0 0 26 14"
-            aria-hidden="true"
-            className="absolute bottom-0 -left-5"
-            data-part="sand-heap"
-          >
-            <path
-              d="M1 13C3 6 8 2 13 2C18 2 23 6 25 13Z"
-              fill="#e2c486"
-              stroke="#9c7444"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M6 10C9 7 17 7 20 10"
-              fill="none"
-              stroke="#fff6e0"
-              strokeWidth="1.2"
-              strokeDasharray="2.5 2"
-            />
-          </svg>
-        )}
-        {shut && (
-          <span aria-hidden="true" className="ni-beach-puff" data-part="puff">
-            <i />
-            <i />
-            <i />
-          </span>
-        )}
-      </span>
-    </div>
+          {shut && (
+            <svg
+              width="26"
+              height="14"
+              viewBox="0 0 26 14"
+              aria-hidden="true"
+              className="absolute bottom-0 -left-5"
+              data-part="sand-heap"
+            >
+              <path
+                d="M1 13C3 6 8 2 13 2C18 2 23 6 25 13Z"
+                fill="#e2c486"
+                stroke="#9c7444"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M6 10C9 7 17 7 20 10"
+                fill="none"
+                stroke="#fff6e0"
+                strokeWidth="1.2"
+                strokeDasharray="2.5 2"
+              />
+            </svg>
+          )}
+          {shut && (
+            <span aria-hidden="true" className="ni-beach-puff" data-part="puff">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -436,7 +445,7 @@ export function BeachBottom({
   /** Places for gems: the request's reward units. */
   reward: number;
   tally: TrayTally;
-  moment: Pick<SceneMoment, 'key' | 'cue' | 'given'>;
+  moment: Pick<SceneMoment, 'key' | 'cue' | 'given' | 'missed'>;
 }) {
   const { lit, glow } = useTrayTally(tally);
   const view = viewFor(moment);

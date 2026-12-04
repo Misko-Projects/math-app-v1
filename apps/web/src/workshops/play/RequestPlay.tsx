@@ -106,8 +106,16 @@ export interface SceneMoment {
   phase: Phase;
   /** The right / look-again / onward cue of the answer just given. */
   cue: Cue | null;
-  /** The answer that cue is for, as the checker got it, with the widget it was given in; null without a cue. */
+  /**
+   * The answer that cue is for, as the checker got it, with the widget it was given in; null
+   * without a cue, except after a missed lesson turn (`missed`).
+   */
   given: { widget: WidgetConfig; response: ResponseValue } | null;
+  /**
+   * A faded example's turn was answered wrong and is offered again: no cue is on screen, but
+   * `given` is that try, until the child touches the widget again.
+   */
+  missed?: boolean;
 }
 
 /** One request on screen. The runner is the app's (02 §5.6); `onLeave` gets what it produced. */
@@ -135,6 +143,8 @@ export function RequestPlay({
   }, []);
   const [cue, setCue] = useState<Cue | null>(null);
   const [given, setGiven] = useState<SceneMoment['given']>(null);
+  /** The task whose lesson turn was just answered wrong (no cue shows for it). */
+  const [missed, setMissed] = useState<string | number | null>(null);
   const [line, setLine] = useState<SpokenLine | null>(null);
   const [picture, setPicture] = useState<StimulusSpec | null>(null);
   const [breakOffer, setBreakOffer] = useState(false);
@@ -447,6 +457,7 @@ export function RequestPlay({
       setCue({ kind: 'right', say: undefined });
       setPhase('feedback');
     } else if (result === 'again') {
+      setMissed(itemKey);
       void giveTurn(turn, stale);
     } else {
       // The demo does the child's steps, on a fresh widget brought to where the turn began.
@@ -622,7 +633,14 @@ export function RequestPlay({
     );
   }
 
-  const moment: SceneMoment = { key: itemKey, phase, cue, given: cue ? given : null };
+  const turnMissed = !cue && missed === itemKey && given !== null;
+  const moment: SceneMoment = {
+    key: itemKey,
+    phase,
+    cue,
+    given: cue || turnMissed ? given : null,
+    ...(turnMissed ? { missed: true } : {}),
+  };
   const progressNow = runner.progress();
 
   const lessonControls = step
@@ -688,6 +706,7 @@ export function RequestPlay({
         // The child is at work on another try: the scene no longer shows the answer before it.
         if (phaseNow.current === 'answer' || phaseNow.current === 'turn') {
           setGiven((g) => (g ? null : g));
+          setMissed(null);
         }
       }}
     />

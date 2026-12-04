@@ -10,19 +10,20 @@ import {
 import { attemptItem, skillIds } from '../fixtures/placementMirror';
 import { waiting } from '../fixtures/workshopPlay';
 
-// #28, Treasure Beach (W4): a kindergartner whose family has built the beach (its rule is a road
-// of 20; the spec places it), and whose every skill but putting numbers to 20 in order (CMP.06) a
-// parent marked mastered, gets the beach's request. Every item is answered wrong first: a number
-// placed on the line digs where the flag is, and the dig shows how close it came (rays, never
-// found), an order or compare answer leaves the chest closed; the dig clears as soon as the child
-// tries again; then right: the treasure is found or the chest opens, and a gem is made. At the end
-// the gems go to the Storehouse, and back on the island they are in it.
+// #28, Treasure Beach (W4): a first-grader whose family has built the beach (its rule is a road
+// of 20; the spec places it), and whose every skill but placing numbers on 0–20 and 0–100 lines
+// (CMP.04) a parent marked mastered, gets the beach's request, opened by CMP.04's lesson in the
+// beach. Every item and lesson turn is answered wrong first: a number placed on the line digs where
+// the flag is, and the dig shows how close it came (rays, never found), also on a lesson turn that
+// has no cue (review R1 of PR #176); an order or compare answer leaves the chest closed; the dig
+// clears as soon as the child tries again; then right: the treasure is found or the chest opens,
+// and a gem is made. At the end the gems go to the Storehouse, and back on the island they are in it.
 //
 // The child is local to this browser (no pairing). The spec learns each item from the attempt the
 // app logged (template, seed, params), never from the page. Time: Playwright's clock; nothing
 // waits on or asserts elapsed real time.
 
-const CHILD = { id: '019c0000-0000-7000-8000-00000000e274', name: 'Tavi', grade: 'K' as const };
+const CHILD = { id: '019c0000-0000-7000-8000-00000000e274', name: 'Tavi', grade: '1' as const };
 
 const of = (events: LocalEvent[], type: string) => events.filter((e) => e.type === type);
 
@@ -42,7 +43,7 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
       payload: { instanceId: 'treasure-beach', buildingId: 'treasure-beach', plot: [1, 2] },
     },
     ...skillIds()
-      .filter((id) => id !== 'CMP.06')
+      .filter((id) => id !== 'CMP.04')
       .map((skillId) => ({
         type: 'skill.override',
         childId: CHILD.id,
@@ -75,6 +76,8 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
   let digs = 0;
   let found = 0;
   let chests = 0;
+  let turnMisses = 0;
+  let retryTurn = false;
   const formats = new Set<string>();
 
   /** The next screen that waits for the child; the break offer after an easy item is declined. */
@@ -105,9 +108,12 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
     }
     const format = (await stage.locator('.ni-widget').getAttribute('data-format')) ?? '';
     await page.clock.fastForward(3000);
-    // Before an answer: smooth sand, the chest closed; nothing about the item is shown.
-    await expect(dig).toHaveAttribute('data-rays', '0');
+    // Before an answer: smooth sand, the chest closed; nothing about the item is shown. A lesson
+    // turn offered again still shows the try before, until the child touches the widget.
+    if (!retryTurn) await expect(dig).toHaveAttribute('data-rays', '0');
     await expect(dig).toHaveAttribute('data-chest', 'shut');
+    const again = retryTurn;
+    retryTurn = false;
     if (!['number-line-place', 'compare', 'order'].includes(format)) {
       // The session's warm-up comes from the whole record (a make-set, say), wherever the request
       // plays: an untouched Check, until the feedback flow moves on. No gem rides on it here.
@@ -118,6 +124,19 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
       // A lesson's turn: a blind try; after two the lesson shows the steps and goes on.
       await answerBlind(stage, format);
       await check();
+      if (again) continue;
+      const after = await next();
+      if (after === 'turn' && (await cue.getAttribute('data-cue')) !== 'right') {
+        // The turn is offered again, with no cue: the beach shows the miss all the same.
+        if (format === 'number-line-place') {
+          expect(Number(await dig.getAttribute('data-rays'))).toBeGreaterThanOrEqual(1);
+        } else {
+          await expect(dig.locator('[data-part="sand-heap"]')).toHaveCount(1);
+        }
+        await expect(page.getByTestId('beach-dig-said')).not.toBeEmpty();
+        turnMisses += 1;
+        retryTurn = true;
+      }
       continue;
     }
     formats.add(format);
@@ -174,6 +193,7 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
   expect(found, 'a right number on the line found the treasure').toBeGreaterThan(0);
   expect(chests, 'a wrong order or compare answer left the chest closed').toBeGreaterThan(0);
   expect(gems).toBeGreaterThan(0);
+  expect(turnMisses, 'a missed lesson turn showed on the beach').toBeGreaterThan(0);
   for (const f of formats) expect(['number-line-place', 'compare', 'order']).toContain(f);
 
   // The parade: the crab by its open chest, the gems along the sand to the Storehouse.
