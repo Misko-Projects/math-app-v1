@@ -116,12 +116,14 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('road-crew').id).toBe('road-crew');
     expect(workshopFor('lantern-grove').id).toBe('lantern-grove');
     expect(workshopFor('ten-boat-dock').id).toBe('ten-boat-dock');
-    expect(workshopFor('treasure-beach').id).toBe('practice-pier');
+    expect(workshopFor('treasure-beach').id).toBe('treasure-beach');
+    expect(workshopFor('brick-factory').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
       'lantern-grove',
       'ten-boat-dock',
+      'treasure-beach',
     ]);
   });
 
@@ -260,10 +262,11 @@ describe('the Ten-Boat Dock plays only its strands (05 §4 W3: CPS, ADD)', () =>
     expect(routeRequest(request('ten-boat-dock', [task('MEA.05', 'review')])).workshopId).toBe(
       'practice-pier',
     );
-    // Workshops that name no strands route as before.
-    expect(routeRequest(request('road-crew', [task('MUL.05')])).workshopId).toBe('road-crew');
+    // Road Crew and the grove declare their strands too (#28 W4): a multiplication request sent
+    // there plays on the pier.
+    expect(routeRequest(request('road-crew', [task('MUL.05')])).workshopId).toBe('practice-pier');
     expect(routeRequest(request('lantern-grove', [task('MUL.05')])).workshopId).toBe(
-      'lantern-grove',
+      'practice-pier',
     );
   });
 
@@ -341,6 +344,93 @@ describe('the Ten-Boat Dock plays only its strands (05 §4 W3: CPS, ADD)', () =>
       expect(['CPS', 'ADD'], r.id).toContain(strandOf(r));
     }
     dockRequests.push(...routed.filter((x) => x.workshopId === 'ten-boat-dock'));
+  });
+});
+
+describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
+  const task = (skillId: string, context: PlannedTask['context'] = 'practice'): PlannedTask => ({
+    skillId,
+    templateId: `${skillId}.t1`,
+    seed: 1,
+    context,
+    mode: 'item',
+  });
+  const route = (workshopId: string, skillId: string) =>
+    routeRequest({ workshopId, tasks: [task(skillId)] } as Pick<
+      PlannedRequest,
+      'workshopId' | 'tasks'
+    >).workshopId;
+
+  it('each workshop plays its declared strands; a request of another strand goes to the Practice Pier', () => {
+    expect(route('treasure-beach', 'CMP.04')).toBe('treasure-beach');
+    expect(route('treasure-beach', 'PV.17')).toBe('treasure-beach');
+    expect(route('treasure-beach', 'FRA.06')).toBe('practice-pier');
+    expect(route('road-crew', 'CNT.11')).toBe('road-crew');
+    expect(route('road-crew', 'CMP.06')).toBe('road-crew');
+    expect(route('road-crew', 'TIM.08')).toBe('practice-pier');
+    expect(route('lantern-grove', 'SUB.01')).toBe('lantern-grove');
+    expect(route('lantern-grove', 'CNT.01')).toBe('lantern-grove');
+    expect(route('lantern-grove', 'GEO.01')).toBe('practice-pier');
+    // Every registered themed workshop declares its strands, and they are the ones it ranks by.
+    for (const w of WORKSHOPS) {
+      if (w.id === 'practice-pier') continue;
+      expect(w.routeStrands, w.id).toEqual(w.strands);
+    }
+  });
+
+  /**
+   * Where the island plays the requests about `skillId` for a child who has mastered every other
+   * skill (a parent's override), with these buildings placed.
+   */
+  async function playedFor(skillId: string, buildings: string[]): Promise<string[]> {
+    const env = testEnv();
+    const store = await env.open();
+    await store.putProfile(kid);
+    for (const [i, buildingId] of buildings.entries()) {
+      await store.append(
+        'building.placed',
+        { instanceId: buildingId, buildingId, plot: [1 + 2 * i, 2] },
+        { childId: CHILD_K },
+      );
+    }
+    for (const s of Object.values(graph.skills)) {
+      if (s.id === skillId) continue;
+      await store.append('skill.override', { skillId: s.id, to: 'mastered' }, { childId: CHILD_K });
+    }
+    const where: string[] = [];
+    for (let visit = 0; visit < 6; visit += 1) {
+      env.clock.advance(60 * 60_000);
+      for (const r of await plan(store)) {
+        const focus =
+          r.tasks.find((t) => t.context === 'lesson' || t.context === 'practice') ?? r.tasks[0];
+        if (focus?.skillId === skillId) where.push(r.workshopId);
+      }
+    }
+    return [...new Set(where)].sort();
+  }
+
+  it('comparing (CMP) plays in Road Crew or on the pier until the beach stands, then mostly at the beach', async () => {
+    const before = await playedFor('CMP.06', []);
+    expect(before.length).toBeGreaterThan(0);
+    expect(before).not.toContain('treasure-beach');
+    const after = await playedFor('CMP.06', ['treasure-beach']);
+    expect(after).toContain('treasure-beach');
+  });
+
+  it('place value (PV) plays at the beach once it stands; counting (CNT) never does', async () => {
+    expect(await playedFor('PV.17', ['treasure-beach'])).toContain('treasure-beach');
+    const counting = await playedFor('CNT.11', ['treasure-beach']);
+    expect(counting.length).toBeGreaterThan(0);
+    expect(counting).not.toContain('treasure-beach');
+  });
+
+  it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {
+    const shapes = await playedFor('GEO.01', []);
+    expect(shapes.length).toBeGreaterThan(0);
+    expect(shapes).not.toContain('lantern-grove');
+    const time = await playedFor('TIM.08', []);
+    expect(time.length).toBeGreaterThan(0);
+    expect(time).not.toContain('road-crew');
   });
 });
 

@@ -29,6 +29,7 @@ import { lanternGrove } from './lantern-grove';
 import { practicePier } from './practice-pier';
 import { roadCrew } from './road-crew';
 import { tenBoatDock } from './ten-boat-dock';
+import { treasureBeach } from './treasure-beach';
 import type { AppWorkshop } from './types';
 
 /** Every registered workshop. */
@@ -37,6 +38,7 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
   roadCrew,
   lanternGrove,
   tenBoatDock,
+  treasureBeach,
 ];
 
 /**
@@ -44,7 +46,6 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
  * workshop's definition says its own, and its entry here goes. The Puzzle Tower makes no material.
  */
 export const UNREGISTERED_PRODUCTS: Readonly<Record<WorkshopId, readonly MaterialId[]>> = {
-  'treasure-beach': ['gem'],
   'brick-factory': ['brick'],
   'garden-terraces': ['produce'],
   bakery: ['bread'],

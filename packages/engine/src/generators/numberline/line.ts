@@ -72,17 +72,7 @@ export function snapFor(line: LineSpec, target: number): 'tick' | 'none' {
   return onTick(line, target) ? 'tick' : 'none';
 }
 
-/**
- * The placement answer (03 §5.5): half a tick when snapping to ticks, else
- * max(1, 5% of the range).
- */
-export function placementAnswer(c: NumberLinePlaceConfig): AnswerSpec {
-  const tolerance =
-    c.snap === 'tick' && c.ticksEvery !== null
-      ? c.ticksEvery / 2
-      : Math.max(1, 0.05 * (c.max - c.min));
-  return { kind: 'placement', value: c.target, min: c.min, max: c.max, tolerance };
-}
+export { numberLineAnswer, placementAnswer } from '../../numberLineAnswer';
 
 /** A tick every 1 up to 20, every 10 up to 200, every 100 up to 2000. */
 export function niceTick(range: number): number {

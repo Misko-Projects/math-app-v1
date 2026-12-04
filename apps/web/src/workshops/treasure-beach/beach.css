@@ -1,0 +1,255 @@
+/*
+ * Treasure Beach's ground (05 §4 W4; felt & stitch, 05 §11): a beach by day, in the margins only.
+ * The pier's own felt day sky behind the header and down the 24 px sides, and from the mat's foot
+ * a golden beach sand, warmer than the pier's shore, with a foam stitch along its top edge. The
+ * mat stays the shared linen, so every counted and read mark in the widget keeps its lesson
+ * contrast. Literal colours: the screen is not inside a felt scene root.
+ *
+ * On the sand a child counts the gems: their edge (#24566a) is 6:1 on the sand (#efd9a4); the empty
+ * places are the same edge, dashed. The beads have a dark edge. The rays round the dig have dark
+ * felt edges (≥ 3:1 on the sand) and read by count and size: one, two or three rings.
+ */
+.ni-beach {
+  --beach-sky: #c3d3df;
+  --beach-sand: #efd9a4;
+  --beach-sand-edge: #c9a76a;
+  --beach-ink: #62574a;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--beach-sky);
+  background-blend-mode: soft-light;
+}
+.ni-beach__sand {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--beach-sand-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--beach-sand);
+  background-blend-mode: soft-light;
+}
+/* The foam: a stitch of white thread just under the sand's edge. */
+.ni-beach__sand::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the gems (the gems are the product), edged to read on the sand. */
+.ni-beach-beads .ni-bead {
+  width: 10px;
+  height: 10px;
+  border-width: 2px;
+  border-color: var(--beach-ink);
+}
+.ni-beach-beads .ni-bead[data-done="true"] {
+  width: 13px;
+  height: 13px;
+}
+.ni-beach-beads [role="progressbar"] {
+  gap: 0.25rem;
+}
+
+/* The dig: the rays come out ring by ring, inner first (drawn, so a still shows them too). */
+@keyframes ni-beach-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ni-beach-ring {
+  transform-box: view-box;
+  animation: ni-beach-ring 320ms ease-out 1 backwards;
+  animation-delay: calc(150ms + var(--k) * 180ms);
+}
+/* The chest dug up: it rises out of the sand and its lid is open (drawn open, so a still shows it). */
+@keyframes ni-beach-chest-up {
+  0% {
+    transform: translateY(8px);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-beach-chest--open {
+  animation: ni-beach-chest-up 420ms ease-out 1 backwards;
+}
+/* A wrong compare: the chest stays shut and gives a small puff of sand, then rests. */
+.ni-beach-puff {
+  position: absolute;
+  inset: auto 0 100% 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.ni-beach-puff i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e2c486;
+  border: 1.5px solid #b08a52;
+  opacity: 0;
+  animation: ni-beach-puff 800ms ease-out 1 forwards;
+}
+.ni-beach-puff i:nth-child(2) {
+  animation-delay: 80ms;
+}
+.ni-beach-puff i:nth-child(3) {
+  animation-delay: 160ms;
+}
+@keyframes ni-beach-puff {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* A gem is in place: it settles as the flying gem lands (the gem is there at once). */
+@keyframes ni-beach-set {
+  0% {
+    transform: translateY(-6px) scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-beach-slot[data-set="true"][data-newest="true"] {
+  animation: ni-beach-set 300ms ease-out 600ms 1 backwards;
+}
+/* A wrong first try: the next empty place wobbles and stays empty (rule 2). */
+@keyframes ni-beach-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-2px) rotate(-10deg);
+  }
+  40%,
+  80% {
+    transform: translateX(2px) rotate(8deg);
+  }
+}
+.ni-beach-slot[data-wobble="true"] {
+  animation: ni-beach-wobble 900ms ease-in-out 1;
+}
+/* A right answer with every gem in place: the row hops once, one gem after another. */
+@keyframes ni-beach-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-7px);
+  }
+}
+[data-testid="beach-tray"][data-hop="true"] .ni-beach-slot > svg {
+  animation: ni-beach-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-beach-ring,
+  .ni-beach-chest--open,
+  .ni-beach-slot[data-set="true"][data-newest="true"],
+  .ni-beach-slot[data-wobble="true"],
+  [data-testid="beach-tray"][data-hop="true"] .ni-beach-slot > svg {
+    animation: none;
+  }
+  .ni-beach-puff {
+    display: none;
+  }
+}
+[data-reduced-motion="true"] .ni-beach-ring,
+[data-reduced-motion="true"] .ni-beach-chest--open,
+[data-reduced-motion="true"] .ni-beach-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-beach-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="beach-tray"][data-hop="true"] .ni-beach-slot > svg {
+  animation: none;
+}
+[data-reduced-motion="true"] .ni-beach-puff {
+  display: none;
+}
+
+/* The summary's picture: the beach by day in felt, with an even stitch inside its edge. */
+.ni-beach-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d3df;
+  background-blend-mode: soft-light;
+}
+.ni-beach-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-beach-panel__sand {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #efd9a4;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #c9a76a;
+}
+/* The chest is dug up (0–0.8 s), then the gems go along the sand to the Storehouse (0.8–2 s). Never past where they rest. */
+@keyframes ni-beach-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-beach-store {
+  0% {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-beach-arrive {
+  animation: ni-beach-arrive 800ms ease-out 1 backwards;
+}
+.ni-beach-store {
+  animation: ni-beach-store 1200ms ease-out 800ms 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-beach-arrive,
+  .ni-beach-store {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-beach-arrive,
+[data-reduced-motion="true"] .ni-beach-store {
+  animation: none;
+}

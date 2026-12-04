@@ -455,6 +455,7 @@ export {
   misconceptionRule,
   registeredRuleIds,
 } from './misconceptions';
+export { numberLineAnswer } from './numberLineAnswer';
 export { DAY_MS, type EngineParams, PARAMS } from './params';
 export * from './placement';
 export * from './planner';
