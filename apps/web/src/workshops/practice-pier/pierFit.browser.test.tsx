@@ -3417,6 +3417,104 @@ describe.each(FIT_VIEWPORTS)(
   },
 );
 
+describe('Brick Factory fits its formats at 800x1280, two pairs in portrait (#29, review R1)', () => {
+  it('two pairs, ten bricks and fourteen beads do not overlap, still or in motion', async () => {
+    await page.viewport(800, 1280);
+    const template = content.store.graph.templates['MDA.18.t3' as never] as ItemTemplate;
+    const item = engine.generateItem(template, 1);
+    const box = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+    const overlaps = (when: string): string[] => {
+      const beads = box('[data-testid="pier-progress"]');
+      const kiln = box('[data-testid="factory-kiln"]');
+      const tray = box('[data-testid="factory-tray"]');
+      const room = box('[data-testid="pier-stage"]');
+      if (!beads || !kiln || !tray) return [`${when}: a part of the band is missing`];
+      const out: string[] = [];
+      // Every drawn piece of the pairs, ghosts included, stays between the beads and the tray.
+      const pieces = [...document.querySelectorAll('[data-testid="factory-kiln"] svg')].map((s) =>
+        s.getBoundingClientRect(),
+      );
+      const left = Math.min(kiln.left, ...pieces.map((p) => p.left));
+      const right = Math.max(kiln.right, ...pieces.map((p) => p.right));
+      if (left < beads.right + 8)
+        out.push(`${when}: the pairs (${left}) meet the beads (${beads.right})`);
+      if (right > tray.left - 8)
+        out.push(`${when}: the pairs (${right}) meet the tray (${tray.left})`);
+      if (tray.right > 800 + SLACK_PX || beads.left < 0) out.push(`${when}: off the screen`);
+      if (room && kiln.top < room.bottom - SLACK_PX)
+        out.push(`${when}: the band rises into the room`);
+      return out;
+    };
+    for (const [given, motion] of [
+      [TWO_TRADES, false],
+      [TWO_TRADES, true],
+      [ONE_FUSE, false],
+    ] as const) {
+      root.render(
+        <UiProvider
+          ageMode="g1-up"
+          reducedMotion={!motion}
+          narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+        >
+          <PlayItemScreen
+            workshop={brickFactory.id}
+            ground={factoryGround}
+            bottom={
+              <FactoryBottom
+                done={3}
+                total={14}
+                reward={10}
+                tally={groveTally(9)}
+                moment={{ key: `p${shown++}`, cue: { kind: 'right', say: 'fb.correct.1' }, given }}
+              />
+            }
+            item={(({ answer: _a, ...rest }) => rest)(item)}
+            tier={item.tier}
+            itemKey={shown}
+            phase="feedback"
+            cue={{ kind: 'right', say: 'fb.correct.1' }}
+            line={null}
+            picture={null}
+            progress={{ done: 3, total: 14 }}
+            onLeave={() => {}}
+            onNext={() => {}}
+            onHint={() => {}}
+            onReplayPrompt={() => {}}
+            onClosePicture={() => {}}
+            onResponse={() => {}}
+            onInteract={() => {}}
+          />
+        </UiProvider>,
+      );
+      for (let i = 0; i < 10; i += 1) await frame();
+      const what = `${given.response.value}${motion ? ' in motion' : ''}`;
+      expect(document.querySelectorAll('[data-testid="factory-pair"]').length, what).toBe(
+        given === TWO_TRADES ? 2 : 1,
+      );
+      expect(overlaps(what)).toEqual([]);
+      // Two rows of five bricks, each brick 22 px or more.
+      const fives = [...document.querySelectorAll('[data-testid="factory-tray"] [data-five]')].map(
+        (f) => f.getBoundingClientRect(),
+      );
+      expect(fives.length, what).toBe(2);
+      expect((fives[1] as DOMRect).top, what).toBeGreaterThan((fives[0] as DOMRect).bottom - 1);
+      if (motion) {
+        const motions = [...document.querySelectorAll('[data-testid="factory-pair"]')].flatMap(
+          (p) => p.getAnimations({ subtree: true }),
+        );
+        expect(motions.length).toBeGreaterThan(0);
+        for (const t of [0, 300, 600, 900, 1200, 1500, 1800]) {
+          for (const a of motions) {
+            a.pause();
+            a.currentTime = t;
+          }
+          expect(overlaps(`${what} at ${t} ms`)).toEqual([]);
+        }
+      }
+    }
+  });
+});
+
 describe('a worked step of a shape lesson changes what the widget shows', () => {
   const SHAPES = ['shape-compose', 'shape-sort'];
 

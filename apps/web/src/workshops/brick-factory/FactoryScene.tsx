@@ -546,32 +546,46 @@ export function BrickTray({
 }) {
   const label = useNarrationText()('ui.factory.tray', { n: made });
   const count = Math.max(total, made);
+  const groups = Array.from({ length: Math.ceil(count / 5) }, (_, g) =>
+    Array.from({ length: Math.min(5, count - g * 5) }, (_, k) => g * 5 + k),
+  );
+  // In fives: one row on a wide screen; on a narrow one (portrait) the fives stack, so the kiln's
+  // place keeps room for two pairs (`factory.css`).
   return (
     <div
       role="img"
       aria-label={label}
-      className="relative flex h-12 items-center"
+      className="ni-factory-tray relative flex h-12 items-center"
       data-testid="factory-tray"
       data-made={made}
       data-total={count}
       data-hop={hop ? 'true' : undefined}
     >
-      {Array.from({ length: count }, (_, i) => {
-        const wobbles = wobble && i === made;
-        return (
-          <span
-            key={wobbles ? `w${wobbleKey}` : i}
-            className={`ni-factory-slot relative flex-none ${i > 0 && i % 5 === 0 ? 'ms-3' : i > 0 ? 'ms-1' : ''}`}
-            style={{ '--i': i } as CSSProperties}
-            data-factory-slot={i}
-            data-set={i < made ? 'true' : undefined}
-            data-newest={i === made - 1 ? 'true' : undefined}
-            data-wobble={wobbles ? 'true' : undefined}
-          >
-            <FeltBrick set={i < made} />
-          </span>
-        );
-      })}
+      {groups.map((group, g) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: groups have no identity beyond their place
+          key={g}
+          className="ni-factory-five flex flex-none items-center gap-1"
+          data-five={g}
+        >
+          {group.map((i) => {
+            const wobbles = wobble && i === made;
+            return (
+              <span
+                key={wobbles ? `w${wobbleKey}` : i}
+                className="ni-factory-slot relative flex-none leading-[0]"
+                style={{ '--i': i } as CSSProperties}
+                data-factory-slot={i}
+                data-set={i < made ? 'true' : undefined}
+                data-newest={i === made - 1 ? 'true' : undefined}
+                data-wobble={wobbles ? 'true' : undefined}
+              >
+                <FeltBrick set={i < made} />
+              </span>
+            );
+          })}
+        </span>
+      ))}
     </div>
   );
 }

@@ -113,7 +113,7 @@ function operandsOf(tokens: readonly ExpressionToken[]): { op: '+' | '-'; nums: 
     }
     const [op] = [...ops];
     if (ops.size !== 1 || groups.length === 0) return null;
-    // A sum of place parts (40 + 20 + 10) + (7 + 2): its columns are those of all the parts.
+    // A sum of place parts (40 + 20 + 10) + (7 + 2): all its parts are addends.
     if (op === '+') return { op, nums: groups.flat() };
     // A difference of place parts (80 − 10) + (13 − 8): minuend and subtrahend, part by part.
     if (op !== '-' || groups.some((g) => g.length !== 2)) return null;
@@ -135,10 +135,59 @@ function operandsOf(tokens: readonly ExpressionToken[]): { op: '+' | '-'; nums: 
   return op === '+' || op === '-' ? { op, nums } : null;
 }
 
-function ofExpression(tokens: readonly ExpressionToken[]): RegroupStep[] {
-  const parsed = operandsOf(tokens);
+/**
+ * The operands of a missing-number order `a + □ = c`, `□ + b = c`, `a − □ = c` or `□ − b = c`
+ * (MDA.22): the known numbers fix the missing one, so the order's columns are known too.
+ */
+function missingOperand(
+  tokens: readonly ExpressionToken[],
+): { op: '+' | '-'; nums: number[] } | null {
+  if (tokens.length !== 5) return null;
+  const [x, o, y, rel, z] = tokens;
+  if (o?.t !== 'op' || (o.v !== '+' && o.v !== '-')) return null;
+  if (rel?.t !== 'rel' || rel.v !== '=' || z?.t !== 'num' || !isCount(z.v)) return null;
+  const c = z.v;
+  if (x?.t === 'num' && isCount(x.v) && y?.t === 'blank') {
+    const b = o.v === '+' ? c - x.v : x.v - c;
+    return b >= 0 ? { op: o.v, nums: [x.v, b] } : null;
+  }
+  if (x?.t === 'blank' && y?.t === 'num' && isCount(y.v)) {
+    const a = o.v === '+' ? c - y.v : c + y.v;
+    return a >= 0 ? { op: o.v, nums: [a, y.v] } : null;
+  }
+  return null;
+}
+
+/**
+ * The fuses of a sum of place parts as written in an expanded form, each part counted in its own
+ * place (the largest power of ten it is a multiple of): 20 + 12 is two tens and twelve ones, so
+ * ten of the ones fuse into a ten (PV.12.t4), where the column sum of 20 and 12 would hide it.
+ */
+function placePartFuses(parts: readonly number[]): RegroupStep[] {
+  const count = [0, 0, 0, 0];
+  for (const n of parts) {
+    if (n === 0) continue;
+    let p = 0;
+    while (p < 3 && n % 10 ** (p + 1) === 0) p += 1;
+    count[p] = (count[p] as number) + n / 10 ** p;
+  }
+  const steps: RegroupStep[] = [];
+  let carry = 0;
+  for (const place of [0, 1] as const) {
+    carry = Math.floor(((count[place] as number) + carry) / 10);
+    if (carry > 0) steps.push({ kind: 'fuse', place });
+  }
+  return steps;
+}
+
+function ofExpression(
+  tokens: readonly ExpressionToken[],
+  /** An expanded form: its addends are place parts, each counted in its own place. */
+  placeParts = false,
+): RegroupStep[] {
+  const parsed = operandsOf(tokens) ?? missingOperand(tokens);
   if (!parsed) return [];
-  if (parsed.op === '+') return fusesOf(parsed.nums);
+  if (parsed.op === '+') return placeParts ? placePartFuses(parsed.nums) : fusesOf(parsed.nums);
   const [a, b, ...rest] = parsed.nums;
   return rest.length === 0 && a !== undefined && b !== undefined ? tradesOf(a, b) : [];
 }
@@ -169,7 +218,7 @@ export function regroupingOf(widget: WidgetConfig): RegroupStep[] {
       return ofBuild(widget);
     case 'expanded-form':
       return widget.mode === 'to-standard' && widget.expression
-        ? ofExpression(widget.expression.tokens)
+        ? ofExpression(widget.expression.tokens, true)
         : [];
     case 'number-pad': {
       if (widget.expression) return ofExpression(widget.expression.tokens);
