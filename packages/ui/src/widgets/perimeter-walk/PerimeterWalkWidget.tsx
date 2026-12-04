@@ -292,7 +292,10 @@ export function PerimeterWalkWidget({
   // size under a dragging finger).
   const designW = Math.min((avail?.width ?? 1100) - 24, 1200);
   // Under the picture: the answer row (one target tall) and the widget's 12 px gap and padding.
-  const designH = Math.min((avail?.height ?? 640) - (minT + 28), 420);
+  // In kindergarten mode the row is 102 px (80 px boxes and the 22 px under them), measured: a
+  // board planned for one 80 px target was 3 px taller than the 960 × 600 room.
+  const answerRowH = ageMode === 'k' ? minT + 22 : minT;
+  const designH = Math.min((avail?.height ?? 640) - (answerRowH + 28), 420);
   const boardX = DIM_LEFT + BORDER + GRIP_RIGHT;
   const squares = (gripBelow: number) => {
     const boardY = DIM_TOP + BORDER + gripBelow;
