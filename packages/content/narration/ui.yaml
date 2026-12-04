@@ -2228,6 +2228,39 @@ ui.beach.chest.open:
 ui.beach.chest.shut:
   text: "The chest is closed"
   level: K
+# The Brick Factory (#29, apps/web/src/workshops/brick-factory): the end of a request, the bricks
+# its right answers have made, the bricks carried to the Storehouse, and what the kiln shows: the
+# fuses and trades an order's own numbers make, or the clay lump after a wrong answer. No number.
+ui.factory.done:
+  text: "All done! Look at your bricks!"
+  level: K
+ui.factory.tray:
+  text: "Your bricks: {n}"
+  level: K
+ui.factory.parade:
+  text: "{n} bricks go to the storehouse"
+  level: K
+ui.factory.factory:
+  text: "The brick factory"
+  level: K
+ui.factory.brick:
+  text: "A new brick!"
+  level: K
+ui.factory.fuse.units:
+  text: "The clay units joined into a rod."
+  level: K
+ui.factory.fuse.rods:
+  text: "The rods joined into a pallet."
+  level: K
+ui.factory.trade.rod:
+  text: "A rod broke into clay units."
+  level: K
+ui.factory.trade.pallet:
+  text: "A pallet broke into rods."
+  level: K
+ui.factory.lump:
+  text: "The clay went soft. Try again!"
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

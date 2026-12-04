@@ -456,6 +456,7 @@ export {
   registeredRuleIds,
 } from './misconceptions';
 export { numberLineAnswer } from './numberLineAnswer';
+export { fusesOf, type RegroupStep, regroupingOf, tradesOf } from './regrouping';
 export { DAY_MS, type EngineParams, PARAMS } from './params';
 export * from './placement';
 export * from './planner';
