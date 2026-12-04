@@ -308,6 +308,20 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
+/**
+ * The amounts the table shows, as a screen reader reads them: the held count's signs in order
+ * (the price, each count reached, what was paid), or the till's one total, written as the signs
+ * write them. Nothing for any other view (and so nothing before an answer is accepted).
+ */
+export function moneyDescription(view: MarketView): string | undefined {
+  if (view?.kind === 'count')
+    return countLayout(view)
+      .signs.map((s) => s.text)
+      .join(', ');
+  if (view?.kind === 'till') return amountText(view.total, view.unit);
+  return undefined;
+}
+
 /** What the Market shows for the moment on screen. */
 export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): MarketView {
   if (!moment.given) return null;
@@ -352,6 +366,9 @@ export function TablePlace({ view, momentKey }: { view: MarketView; momentKey: s
         key={momentKey}
         role="img"
         aria-label={label}
+        // After an accepted answer, the amounts on the table for a screen reader to explore (the
+        // live region above stays a short line with no number).
+        aria-description={moneyDescription(view)}
         className="relative flex-none leading-[0]"
         style={{ width: w, height: H }}
         data-testid="market-table"

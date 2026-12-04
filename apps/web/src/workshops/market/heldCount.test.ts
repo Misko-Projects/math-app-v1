@@ -22,7 +22,7 @@ import {
   TILL_UNITS_MAX,
   trayPieces,
 } from './heldCount';
-import { COUNT_TIMING, countEndsMs, countLayout, viewFor } from './MarketScene';
+import { COUNT_TIMING, countEndsMs, countLayout, moneyDescription, viewFor } from './MarketScene';
 
 let templates: ItemTemplate[] = [];
 let narration: Record<string, { text: string }> = {};
@@ -74,6 +74,17 @@ describe('the Market shows a true count, a true till, or the product alone (#31 
       expect(viewFor({ cue: AGAIN, given })).toEqual({ kind: 'bag' });
       expect(viewFor({ cue: null, given, missed: true })).toEqual({ kind: 'bag' });
       const view = viewFor({ cue: RIGHT, given });
+      // Nothing for a screen reader before an answer is accepted, or for a wrong one.
+      expect(moneyDescription(viewFor({ cue: null, given }))).toBeUndefined();
+      expect(moneyDescription(viewFor({ cue: AGAIN, given }))).toBeUndefined();
+      if (view?.kind === 'count')
+        expect(moneyDescription(view)).toBe(
+          countLayout(view)
+            .signs.map((s) => s.text)
+            .join(', '),
+        );
+      if (view?.kind === 'till')
+        expect(moneyDescription(view)).toBe(amountText(view.total, view.unit));
       const w = item.widget;
       if (w.format === 'make-change') {
         expect(view?.kind, item.templateId).toBe('count');

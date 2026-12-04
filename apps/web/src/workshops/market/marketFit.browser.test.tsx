@@ -434,6 +434,11 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           .querySelector('[data-testid="market-table"]')
           ?.getAttribute('data-view');
         const texts = all('[data-testid="market-table"] [data-sign]').map((e) => e.textContent);
+        // A screen reader can explore the amounts the table shows: exactly its signs, in order.
+        const described = document
+          .querySelector('[data-testid="market-table"]')
+          ?.getAttribute('aria-description');
+        expect(described ?? '', name).toBe(texts.join(', '));
         if (name.startsWith('count 5¢')) {
           expect(view, name).toBe('count');
           expect(texts, name).toEqual(['5¢', '15¢', '25¢', '50¢', '75¢', '$1.00']);
