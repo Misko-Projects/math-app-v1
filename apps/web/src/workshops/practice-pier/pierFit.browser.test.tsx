@@ -2401,8 +2401,24 @@ describe.each(FIT_VIEWPORTS)(
             const parade = document.querySelector<HTMLElement>('[data-testid="beach-parade"]');
             const p = parade?.getBoundingClientRect();
             const border = 3;
+            /** The drawn art's box (its shapes), not its padded drawing box. */
+            const drawn = (el: Element) => {
+              const boxes = [...el.querySelectorAll('path, ellipse, circle, rect, polygon')]
+                .filter((n) => !n.closest('defs, pattern, clipPath, mask'))
+                .map((n) => n.getBoundingClientRect())
+                .filter((r) => r.width > 0 && r.height > 0);
+              const left = Math.min(...boxes.map((r) => r.left));
+              const top = Math.min(...boxes.map((r) => r.top));
+              const right = Math.max(...boxes.map((r) => r.right));
+              const bottom = Math.max(...boxes.map((r) => r.bottom));
+              return { left, top, right, bottom, width: right - left, height: bottom - top };
+            };
+            const boxOf = (el: Element) =>
+              el.getAttribute('data-part') === 'storehouse'
+                ? drawn(el)
+                : el.getBoundingClientRect();
             const inside = (el: Element) => {
-              const r = el.getBoundingClientRect();
+              const r = boxOf(el);
               return (
                 !!p &&
                 r.left >= p.left + border - SLACK_PX &&
@@ -2416,6 +2432,7 @@ describe.each(FIT_VIEWPORTS)(
                 '[data-testid="beach-parade-chest"] svg, [data-testid="beach-parade-gems"] svg, [data-part="storehouse"]',
               ) ?? []),
             ];
+            const house = parade?.querySelector('[data-part="storehouse"]');
             const motions = parade?.getAnimations({ subtree: true }) ?? [];
             if (motion) expect(motions.length, `${what}: it moves`).toBeGreaterThan(0);
             for (const t of motion ? [0, 250, 500, 800, 1100, 1400, 1700, 1999] : [null]) {
@@ -2426,7 +2443,7 @@ describe.each(FIT_VIEWPORTS)(
               for (const m of pieces()) {
                 expect(
                   inside(m),
-                  `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} ${m.getAttribute('data-part') ?? m.closest('[data-testid]')?.getAttribute('data-testid')} clipped: ${[m.getBoundingClientRect(), p].map((r) => (r ? [r.left, r.top, r.right, r.bottom].map(Math.round).join(',') : '')).join(' in ')}`,
+                  `${what}${t === null ? '' : ` at ${t} ms`}: ${m.tagName} ${m.getAttribute('data-part') ?? m.closest('[data-testid]')?.getAttribute('data-testid')} clipped: ${[boxOf(m), p].map((r) => (r ? [r.left, r.top, r.right, r.bottom].map(Math.round).join(',') : '')).join(' in ')}`,
                 ).toBe(true);
               }
             }
@@ -2450,10 +2467,9 @@ describe.each(FIT_VIEWPORTS)(
             expect(groups, what).toEqual(
               Array.from({ length: Math.ceil(made / 5) }, (_, i) => Math.min(5, made - i * 5)),
             );
-            // The Storehouse is as large as the panel allows: 72 px or more.
-            const store = parade
-              ?.querySelector('[data-part="storehouse"]')
-              ?.getBoundingClientRect();
+            // The Storehouse is as large as the panel allows: its drawing is 72 px tall or more.
+            const store = house ? drawn(house) : null;
+            console.info(`${what} at ${viewport}: Storehouse drawn ${store?.height.toFixed(1)} px`);
             expect(store?.height ?? 0, `${what}: Storehouse height`).toBeGreaterThanOrEqual(72);
             expect(
               parade?.querySelector('[data-chest]')?.getAttribute('data-chest'),

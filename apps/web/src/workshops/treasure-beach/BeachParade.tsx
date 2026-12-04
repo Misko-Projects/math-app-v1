@@ -53,11 +53,16 @@ export function BeachParade({ made }: { made: number }) {
               </div>
             ))}
           </div>
-          <span
-            className="flex h-[4.5rem] flex-none [@media(min-height:44rem)]:h-28"
-            data-part="storehouse"
-          >
-            <BuildingArtView id="storehouse" stage={1} size={200} className="h-full w-auto" />
+          {/* The building's drawing box has room round the art (about a quarter of its height):
+              drawn 126 px wide (101 px tall), the Storehouse itself is 72 px or more, standing on
+              the sand with its box's foot hanging into the panel's padding, inside the panel. */}
+          <span className="relative flex h-[4.5rem] w-[7.875rem] flex-none" data-part="storehouse">
+            <BuildingArtView
+              id="storehouse"
+              stage={1}
+              size={126}
+              className="absolute -bottom-[8px] left-0"
+            />
           </span>
         </div>
       </div>

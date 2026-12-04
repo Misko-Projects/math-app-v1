@@ -123,6 +123,11 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
     if (screen === 'turn') {
       // A lesson's turn: a blind try; after two the lesson shows the steps and goes on.
       await answerBlind(stage, format);
+      if (again && format === 'number-line-place') {
+        // The child is at work on the turn again: the try before is gone from the beach.
+        await expect(dig).toHaveAttribute('data-rays', '0');
+        await expect(page.getByTestId('beach-dig-said')).toBeEmpty();
+      }
       await check();
       if (again) continue;
       const after = await next();
