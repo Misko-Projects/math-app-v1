@@ -17,7 +17,7 @@ import { Stall } from './MarketScene';
 
 const GROUP = 5;
 /** The island coin's art box on the summary (its disc is about 41 px). */
-const PARADE_ART = 60;
+const PARADE_ART = 62;
 
 export function MarketParade({
   made,

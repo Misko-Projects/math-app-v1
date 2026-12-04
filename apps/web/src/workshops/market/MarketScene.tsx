@@ -47,7 +47,7 @@ const H = 50;
 /** The table's height: the signs (24 px) stand in front of it. */
 const TABLE_H = 20;
 /** The money widgets' quarter, drawn in the band at this diameter: the dime is then 22 px. */
-export const QUARTER_PX = 30;
+export const QUARTER_PX = 30.3;
 /** A one-dollar bill in the band (the widgets' bill, 235 × 104). */
 export const BILL_H = 22;
 /** The widest the table is drawn. */
@@ -92,7 +92,7 @@ function Sign({
 }
 
 /** A sign's height, and the room between two signs, px. */
-export const SIGN_H = 24;
+export const SIGN_H = 20;
 const SIGN_GAP = 8;
 /** A sign's width for an amount `chars` long ("$1.00" is 5): about 8.4 px a glyph and its frame. */
 export const signWidth = (chars: number): number => Math.ceil(chars * 8.4 + 10);
@@ -180,7 +180,7 @@ function HeldCount({ view }: { view: Extract<MarketView, { kind: 'count' }> }) {
             {
               left: c.cx - 20,
               width: 40,
-              bottom: SIGN_H - 3,
+              bottom: SIGN_H - 2,
               '--d': `${coinDelay(i)}ms`,
               '--t': `${COUNT_TIMING.COIN_IN}ms`,
             } as CSSProperties

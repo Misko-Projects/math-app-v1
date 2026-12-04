@@ -67,7 +67,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  height: 24px;
+  height: 20px;
   padding: 0 5px;
   border: 2px solid #8a5626;
   border-radius: 6px;
@@ -75,7 +75,7 @@
   color: #4a3220;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
   white-space: nowrap;
 }
