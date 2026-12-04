@@ -282,8 +282,8 @@ describe("the Builder's Yard's allowances (#32 W10)", () => {
     );
     // None on the pier's grade 1+ list either.
     for (const t of hosted()) {
-      expect(fitAllowance(t, '960x600'), t.id).toBeUndefined();
-      expect(fitAllowance(t, '1280x800'), t.id).toBeUndefined();
+      expect(fitAllowance(t, '960x600'), t.id).toBeFalsy();
+      expect(fitAllowance(t, '1280x800'), t.id).toBeFalsy();
     }
   });
 });

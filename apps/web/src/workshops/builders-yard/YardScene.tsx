@@ -421,6 +421,7 @@ export function ProductPlace({ product }: { product: YardProduct }) {
           strokeWidth="1.8"
           strokeDasharray="3 2.4"
           strokeLinejoin="round"
+          transform={`rotate(${BEAM_SLANT} 15 20)`}
         />
       )}
     </svg>
@@ -430,6 +431,24 @@ export function ProductPlace({ product }: { product: YardProduct }) {
 /** The kit's piece for a product. */
 export const productArt = (product: YardProduct): ComponentType<ArtProps> =>
   product === 'glass' ? materialArt.glass : materialArt.beam;
+
+/**
+ * A beam is drawn leaning, as at the yard's end: a long, low timber lying level would be under
+ * the 22 px a counted thing needs (it is about 13 px tall in the tray) and would lie like a length.
+ */
+export const BEAM_SLANT = -25;
+
+/** A product's piece as counted (the tray, the flight, the summary): a beam leans. */
+export function ProductPiece({ product, size }: { product: YardProduct; size: number }) {
+  const Piece = productArt(product);
+  return product === 'beam' ? (
+    <span className="inline-block leading-[0]" style={{ transform: `rotate(${BEAM_SLANT}deg)` }}>
+      <Piece size={size} />
+    </span>
+  ) : (
+    <Piece size={size} />
+  );
+}
 
 /**
  * The request's places, one per unit of its reward in pay order: the set ones are the units
@@ -477,7 +496,6 @@ export function YardTray({
         <span key={g} className="flex flex-none items-center gap-1" data-five={g}>
           {group.map((i) => {
             const product = order[i] as YardProduct;
-            const Piece = productArt(product);
             const wobbles = wobble && i === shown;
             return (
               <span
@@ -497,7 +515,7 @@ export function YardTray({
                     data-yard-piece="set"
                     data-product={product}
                   >
-                    <Piece size={TRAY_ART} />
+                    <ProductPiece product={product} size={TRAY_ART} />
                   </span>
                 ) : (
                   <ProductPlace product={product} />
@@ -588,7 +606,6 @@ export function YardFlight(props: {
     if (earned > next && earned <= order.length) ledger.set({ key: momentKey, unit: earned - 1 });
   }, [earned, momentKey, ledger, order.length]);
   const product = order[Math.max(0, Math.min(earned, order.length) - 1)] ?? 'glass';
-  const Piece = productArt(product);
   return (
     <TrayFlight
       {...rest}
@@ -600,7 +617,7 @@ export function YardFlight(props: {
       size={44}
     >
       <span data-product={product} className="leading-[0]">
-        <Piece size={64} />
+        <ProductPiece product={product} size={64} />
       </span>
     </TrayFlight>
   );

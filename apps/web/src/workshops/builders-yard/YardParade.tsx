@@ -8,7 +8,7 @@
 
 import { BuildingArtView, useNarrationText, useReducedMotion } from '@number-island/ui';
 import type { YardProduct } from './payOrder';
-import { productArt, Shed } from './YardScene';
+import { ProductPiece, Shed } from './YardScene';
 
 const GROUP = 5;
 /** A piece's art box on the summary (a pane is drawn about 40 px wide, a beam about 54). */
@@ -16,7 +16,6 @@ const PARADE_ART = 58;
 
 /** One product's pieces, in fives. */
 function ProductGroup({ product, n }: { product: YardProduct; n: number }) {
-  const Piece = productArt(product);
   const fives = Array.from({ length: Math.ceil(n / GROUP) }, (_, g) =>
     Math.min(GROUP, n - g * GROUP),
   );
@@ -32,7 +31,7 @@ function ProductGroup({ product, n }: { product: YardProduct; n: number }) {
           {Array.from({ length: k }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: pieces have no identity beyond their place
             <span key={i} className="-mx-[3px] leading-[0]" data-parade-piece={product}>
-              <Piece size={PARADE_ART} />
+              <ProductPiece product={product} size={PARADE_ART} />
             </span>
           ))}
         </div>
