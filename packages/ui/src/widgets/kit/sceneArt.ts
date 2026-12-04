@@ -3,5 +3,5 @@
 // seagull, and a fraction written the way the widgets write it (the Bakery, 05 §4 W7).
 
 export { SeagullArt } from '../equal-share/art';
-export { FracNumeral } from './FractionView';
+export { FracNumeral } from './FracNumeral';
 export { ObjectSprite } from './sprites';
