@@ -108,6 +108,12 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
     // Before an answer: smooth sand, the chest closed; nothing about the item is shown.
     await expect(dig).toHaveAttribute('data-rays', '0');
     await expect(dig).toHaveAttribute('data-chest', 'shut');
+    if (!['number-line-place', 'compare', 'order'].includes(format)) {
+      // The session's warm-up comes from the whole record (a make-set, say), wherever the request
+      // plays: an untouched Check, until the feedback flow moves on. No gem rides on it here.
+      await check();
+      continue;
+    }
     if (screen === 'turn') {
       // A lesson's turn: a blind try; after two the lesson shows the steps and goes on.
       await answerBlind(stage, format);
@@ -144,7 +150,10 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
       await check();
       await expect(cue).not.toHaveAttribute('data-cue', 'again');
       const second = await lastAttempt(page);
-      expect(second.correct, `${attempt.templateId} second try`).toBe(true);
+      expect(
+        second.correct,
+        `${attempt.templateId} second try: ${JSON.stringify((second as { response?: unknown }).response)} for ${JSON.stringify(item.answer)} ${JSON.stringify(item.widget)}`,
+      ).toBe(true);
       await expect(cue).toHaveAttribute('data-cue', 'right');
     } else {
       expect(first).toBe('right');
