@@ -87,6 +87,35 @@ export function contentVersion(): string {
   return (dist('manifest') as { contentVersion: string }).contentVersion;
 }
 
+/**
+ * One earlier practice attempt on a template (as the app writes it), answered wrong: the skill is
+ * then being learned, past its lesson, so a spec's request starts with practice items.
+ */
+export function pastAttempt(childId: string, templateId: string, ts: number): LocalEvent {
+  const tpl = content().templates[templateId] as ItemTemplate;
+  const item = engine.generateItem(tpl, 1);
+  const attempt: AttemptPayload = {
+    sessionId: '019c0000-5e55-7000-8000-0000000a77e1',
+    skillId: item.skillId,
+    templateId: item.templateId,
+    seed: item.seed,
+    params: item.params,
+    format: item.format,
+    tier: item.tier,
+    representation: tpl.representation ?? FORMAT_DEFAULT_REPRESENTATION[item.format],
+    response: { kind: 'skip' },
+    correct: false,
+    partialCredit: 0,
+    latencyMs: 3000,
+    hintsUsed: 0,
+    attemptNo: 1,
+    misconceptionIds: [],
+    context: 'practice',
+    workshopId: null,
+  };
+  return { type: 'attempt', childId, ts, payload: attempt as unknown as Record<string, unknown> };
+}
+
 /** A right response for an item, as the attempt records it. */
 function responseFor(item: GeneratedItem): AttemptPayload['response'] {
   const a = item.answer as unknown as Record<string, unknown>;

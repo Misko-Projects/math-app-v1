@@ -2290,6 +2290,38 @@ ui.garden.baskets:
 ui.garden.dug:
   text: "The bed is ready, but nothing grew. Try again!"
   level: "2"
+# W7 Bakery (apps/web/src/workshops/bakery): what the bakery shows; never a number before an
+# answer is accepted, never the answer's number, never the room's sprite.
+ui.bakery.done:
+  text: "All done! Look at your bread!"
+  level: "1"
+ui.bakery.tray:
+  text: "Your bread: {n}"
+  level: "1"
+ui.bakery.parade:
+  text: "{n} loaves of bread go to the storehouse"
+  level: "1"
+ui.bakery.bakery:
+  text: "The bakery"
+  level: "1"
+ui.bakery.loaf:
+  text: "A new loaf of bread!"
+  level: "1"
+ui.bakery.line:
+  text: "Look at the counter line. Your bread is there."
+  level: "1"
+ui.bakery.cut:
+  text: "The counter line is cut into equal parts too."
+  level: "1"
+ui.bakery.gull:
+  text: "The seagull gets the ones left over."
+  level: "1"
+ui.bakery.gull.none:
+  text: "None left over. The seagull just watches."
+  level: "1"
+ui.bakery.flat:
+  text: "The bread went flat. Try again!"
+  level: "1"
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

@@ -9,6 +9,7 @@
     "./primitives.css": "./src/styles/primitives.css",
     "./art.css": "./src/art/art.css",
     "./stimulus": "./src/widgets/kit/StimulusView.tsx",
+    "./scene-art": "./src/widgets/kit/sceneArt.ts",
     "./avatar": "./src/art/avatar/index.ts",
     "./creator": "./src/patterns/creator/index.ts"
   },
