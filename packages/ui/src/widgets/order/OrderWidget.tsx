@@ -148,6 +148,36 @@ export function tightPlates(layout: ObjectLayout): ObjectLayout {
 }
 
 /**
+ * Tight plates (`tightPlates`) one above the other, each centred, the first group on top: a card
+ * narrower than tall for a row of cards too wide for its room (kindergarten's 80 px cards in
+ * portrait). Objects keep their order and index.
+ */
+export function stackedPlates(layout: ObjectLayout): ObjectLayout {
+  const tight = tightPlates(layout);
+  if (tight === layout) return layout;
+  const gap = 0.35;
+  const width = Math.max(...tight.frames.map((f) => f.cols));
+  const moved = new Map<PlacedObject, PlacedObject>();
+  const frames: FrameOutline[] = [];
+  let y0 = 0;
+  for (const f of tight.frames) {
+    const dx = (width - f.cols) / 2 - f.x;
+    for (const o of tight.objects) {
+      if (o.x >= f.x - 0.01 && o.x < f.x + f.cols) moved.set(o, { ...o, x: o.x + dx, y: o.y + y0 });
+    }
+    frames.push({ ...f, x: f.x + dx, y: y0 });
+    y0 += f.rows + gap;
+  }
+  return {
+    ...tight,
+    objects: tight.objects.map((o) => moved.get(o) ?? o),
+    frames,
+    width,
+    height: Math.max(1, y0 - gap),
+  };
+}
+
+/**
  * Between cards (≥ the 12 px target gap, 06 §4). The invite ring on a card or slot is drawn over
  * its own edge (no reach), so it stays ≥ 12 px clear of its neighbours, the board's and tray's
  * edges and the cue arrow (one ring at a time).
@@ -354,7 +384,7 @@ interface Shape {
   handOptional?: number;
 }
 
-function sizeOf(s: Shape, p: Plan) {
+function sizeOf(s: Pick<Shape, 'n' | 'tray' | 'check'>, p: Plan) {
   const c = CHROME[p.chrome];
   const row = (k: number) => k * p.w + Math.max(0, k - 1) * CARD_GAP;
   const boardW = row(s.n) + 2 * (c.board.x + BORDER);
@@ -896,31 +926,33 @@ export function OrderWidget({
   const numeralW = (h: number) =>
     Math.max(h, Math.ceil(longest * 0.62 * (fractions ? FRAC_PX : 32)) + 2 * FACE_MARGIN);
 
-  const cardWidth = (pictures: boolean) => (h: number) => {
-    if (words) {
-      const w = Math.max(h, longest * 14 + 2 * CARD_PAD + 8);
-      return { min: w, max: w };
-    }
-    // Cards may be up to 1.6 × as wide as tall where the row has room (06 §1: use the room).
-    if (!pictures) {
-      const w = numeralW(h);
-      return { min: w, max: Math.max(w, Math.round(1.6 * h)) };
-    }
-    // A strip with its fraction at its left: the strip is short, so the card's height does not
-    // set its width; it takes what the row has, at least 120 px of strip.
-    if (fracSide) {
-      const min = fracSideW + cardInset + 176;
-      return { min, max: Math.max(min, Math.round(3.4 * h)) };
-    }
-    const pic = Math.min(
-      Math.round((fracSide ? 3.4 : 2.4) * h),
-      Math.max(h, Math.round(picHeight(h) * aspect) + 2 * PIC_PAD + fracSideW),
-    );
+  const cardWidth =
+    (pictures: boolean, picAspect = aspect) =>
+    (h: number) => {
+      if (words) {
+        const w = Math.max(h, longest * 14 + 2 * CARD_PAD + 8);
+        return { min: w, max: w };
+      }
+      // Cards may be up to 1.6 × as wide as tall where the row has room (06 §1: use the room).
+      if (!pictures) {
+        const w = numeralW(h);
+        return { min: w, max: Math.max(w, Math.round(1.6 * h)) };
+      }
+      // A strip with its fraction at its left: the strip is short, so the card's height does not
+      // set its width; it takes what the row has, at least 120 px of strip.
+      if (fracSide) {
+        const min = fracSideW + cardInset + 176;
+        return { min, max: Math.max(min, Math.round(3.4 * h)) };
+      }
+      const pic = Math.min(
+        Math.round((fracSide ? 3.4 : 2.4) * h),
+        Math.max(h, Math.round(picHeight(h) * picAspect) + 2 * PIC_PAD + fracSideW),
+      );
 
-    if (lines.length === 0) return { min: pic, max: Math.max(pic, Math.round(1.6 * h)) };
-    const max = Math.max(pic, Math.min(3 * h, lineWidth(h)));
-    return { min: Math.min(max, Math.max(pic, Math.round(1.4 * h))), max };
-  };
+      if (lines.length === 0) return { min: pic, max: Math.max(pic, Math.round(1.6 * h)) };
+      const max = Math.max(pic, Math.min(3 * h, lineWidth(h)));
+      return { min: Math.min(max, Math.max(pic, Math.round(1.4 * h))), max };
+    };
   /** A plan's content covers ≥ 62 % of a bounded room (60 % measured, with a margin). */
   const covers = (size: { w: number; h: number }) =>
     room !== null &&
@@ -1051,7 +1083,7 @@ export function OrderWidget({
   // bottom (not 16) and, only for a clearly larger draw, no room held for the guide's hand; then,
   // among plans that reach the bar, the one that covers the most of the room. A card set that
   // holds the bar keeps the plan above, so no screen that held it changes.
-  const plan =
+  const plan1 =
     !pictures || lines.length > 0 || !(share0 < 1 - 0.5 / BAR_COUNTED)
       ? plan0
       : (() => {
@@ -1081,6 +1113,43 @@ export function OrderWidget({
           );
           return legibleShare(p) > share0 ? p : plan0;
         })();
+  // Kindergarten: a row of two-group cards wider than the room (80 px cards in portrait, CPS.06's
+  // ways to make 6) stacks each card's plates, top and bottom, so the row fits at the target.
+  const shapeOfRow = {
+    n,
+    tray: n - fixedIds.size,
+    check: checkSize ?? { w: TARGET_PX[ageMode].big + 8, h: TARGET_PX[ageMode].big + 6 },
+  };
+  const tooWide = (p: Plan) => room !== null && sizeOf(shapeOfRow, p).w > room.width + 0.5;
+  const stackedLayouts = flatLayouts.map((l) => (l ? stackedPlates(l) : null));
+  const canStack =
+    ageMode === 'k' &&
+    pictures &&
+    lines.length === 0 &&
+    flatLayouts.every((l, i) => l !== null && stackedLayouts[i] !== l && l.frames.length >= 2);
+  const stackPlan = (() => {
+    if (!canStack || !tooWide(plan1)) return null;
+    const stackAspect = Math.min(
+      2.4,
+      Math.max(0.8, ...stackedLayouts.map((l) => (l ? l.width / l.height : 1))),
+    );
+    const p = planLayout(
+      {
+        ...shapeOfRow,
+        width: cardWidth(true, stackAspect),
+        target,
+        maxH: Math.round(Math.max(target * 2.2, 150)),
+        compactGain: 12,
+        score: (q, size) =>
+          Math.min(1, countedShare(q, stackedLayouts, true)) * 1e7 +
+          size.w * size.h * (q.chrome === 'compact' ? 1 : 1.15),
+        handOptional: 5e5,
+      },
+      room,
+    );
+    return tooWide(p) ? null : p;
+  })();
+  const plan = stackPlan ?? plan1;
   const legiblePlan = plan !== plan0;
   const picW = plan.w - cardInset - fracSideW;
   const picH = legiblePlan ? picHeightTight(plan.h) : picHeight(plan.h);
@@ -1104,13 +1173,15 @@ export function OrderWidget({
     Math.min(...layouts.map((l) => (l ? cellToFit(l, picW, picH) : Number.POSITIVE_INFINITY)));
   const wrap = !lookMatters && cellOf(wrappedLayouts) > cellOf(flatLayouts);
   // A legible plan draws the way that reaches the most of the bar (the first of equals).
-  const layouts = legiblePlan
-    ? legibleVariants.reduce((a, b) =>
-        countedShare(plan, b, true) > countedShare(plan, a, true) ? b : a,
-      )
-    : wrap
-      ? wrappedLayouts
-      : flatLayouts;
+  const layouts = stackPlan
+    ? stackedLayouts
+    : legiblePlan
+      ? legibleVariants.reduce((a, b) =>
+          countedShare(plan, b, true) > countedShare(plan, a, true) ? b : a,
+        )
+      : wrap
+        ? wrappedLayouts
+        : flatLayouts;
   // Countable pictures share one cell, so a picture's size is never a cue its count doesn't give.
   const sharedCell = cellOf(layouts);
   const layoutOf = new Map(config.items.map((it, i) => [it.id, layouts[i] ?? undefined]));
