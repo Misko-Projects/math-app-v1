@@ -48,6 +48,8 @@ const H = 50;
 /** The tower in the band: inside the footer picture's 50 px. */
 export const TOWER_W = 44;
 const TOWER_H = 54;
+/** The tower in the band: 49 px tall, inside the footer picture's 50 px (as the Market's stall). */
+export const TOWER_BAND = 40;
 
 // ---------------------------------------------------------------- the ticket at the window
 
@@ -256,19 +258,19 @@ export function Tower({ size = TOWER_W }: { size?: number }) {
 
 // ---------------------------------------------------------------- the tickets (the tray)
 
-/** A tray place is this wide; the ticket's art box is larger (the ticket itself is about 26 px). */
-export const TRAY_SLOT = 26;
-export const TRAY_ART = 34;
+/** A tray place is this wide; the ticket's art box is larger (the ticket itself is drawn about 31 × 23 px). */
+export const TRAY_SLOT = 30;
+export const TRAY_ART = 38;
 
 /** An empty place for a ticket: a dashed ticket outline. */
 function TicketPlace() {
   return (
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" data-ticket-piece="empty">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" data-ticket-piece="empty">
       <rect
-        x="2"
-        y="6.5"
-        width="22"
-        height="13"
+        x="2.5"
+        y="7.5"
+        width="25"
+        height="15"
         rx="2.5"
         fill="none"
         stroke={FELT.woodEdge}
@@ -322,7 +324,7 @@ export function TicketTray({
             return (
               <span
                 key={wobbles ? `w${wobbleKey}` : i}
-                className="ni-tower-slot relative flex h-[26px] w-[26px] flex-none items-center justify-center leading-[0]"
+                className="ni-tower-slot relative flex h-[30px] w-[30px] flex-none items-center justify-center leading-[0]"
                 style={{ '--i': i } as CSSProperties}
                 data-tower-slot={i}
                 data-set={i < made ? 'true' : undefined}
@@ -384,7 +386,7 @@ export function TowerBottom({
         <JettyPlace view={view} momentKey={moment.key} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="tower-building">
-        <Tower />
+        <Tower size={TOWER_BAND} />
       </div>
       {/* Upright (under 900 px) the fives stack, 60 px tall: the band keeps the footer's height. */}
       <div className="-my-2.5 flex flex-none items-center max-[899px]:-my-4">
