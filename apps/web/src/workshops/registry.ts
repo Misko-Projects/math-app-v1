@@ -27,6 +27,7 @@ import type {
 } from '@number-island/shared';
 import { bakery } from './bakery';
 import { brickFactory } from './brick-factory';
+import { clockTower } from './clock-tower';
 import { gardenTerraces } from './garden-terraces';
 import { lanternGrove } from './lantern-grove';
 import { market } from './market';
@@ -47,6 +48,7 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
   gardenTerraces,
   bakery,
   market,
+  clockTower,
 ];
 
 /**
@@ -54,7 +56,6 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
  * workshop's definition says its own, and its entry here goes. The Puzzle Tower makes no material.
  */
 export const UNREGISTERED_PRODUCTS: Readonly<Record<WorkshopId, readonly MaterialId[]>> = {
-  'clock-tower': ['ticket'],
   'builders-yard': ['glass', 'beam'],
   'weigh-station': ['rope', 'flag'],
   'rhythm-orchard': ['fruit'],
