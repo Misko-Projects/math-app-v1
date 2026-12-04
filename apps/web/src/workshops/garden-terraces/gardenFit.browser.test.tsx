@@ -209,7 +209,13 @@ async function settle(what: string) {
     const widget = stage?.querySelector<HTMLElement>('.ni-widget');
     if (!stage || !widget || widget.querySelector('.ni-widget__loading, [data-judging]')) continue;
     const r = widget.firstElementChild?.getBoundingClientRect();
-    const now = [stage.clientWidth, stage.clientHeight, stage.scrollHeight, r?.width, r?.height].join();
+    const now = [
+      stage.clientWidth,
+      stage.clientHeight,
+      stage.scrollHeight,
+      r?.width,
+      r?.height,
+    ].join();
     same = now === last ? same + 1 : 0;
     last = now;
     if (same >= 3) return stage;
@@ -228,13 +234,15 @@ function bandMisfits(width: number, height: number): string[] {
   const room = box('[data-testid="pier-stage"]');
   if (!beads || !bed || !shed || !tray) return ['a part of the band is missing'];
   const out: string[] = [];
-  if (bed.width > 0 && bed.left < beads.right + 8) out.push(`the bed (${bed.left}) meets the beads`);
+  if (bed.width > 0 && bed.left < beads.right + 8)
+    out.push(`the bed (${bed.left}) meets the beads`);
   if (bed.right > shed.left - 4) out.push(`the bed (${bed.right}) meets the shed`);
   if (shed.right > tray.left - 4) out.push(`the shed (${shed.right}) meets the tray`);
   if (tray.right > width + SLACK_PX || beads.left < 0) out.push('the band is off the screen');
   if (Math.max(bed.bottom, shed.bottom, tray.bottom) > height + SLACK_PX)
     out.push('the band is below the screen');
-  if (document.documentElement.scrollWidth > width + SLACK_PX) out.push('the band widens the screen');
+  if (document.documentElement.scrollWidth > width + SLACK_PX)
+    out.push('the band widens the screen');
   if (room && Math.min(bed.top, shed.top) < room.bottom - SLACK_PX)
     out.push('the band rises into the room');
   return out;
@@ -270,11 +278,13 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         .filter((t) => gardenTerraces.formats.includes(t.format))
         .filter((t) => strands.includes(graph.skills[t.skillId]?.strand as never))
         .filter(
-          (t) =>
-            viewport === '800x1280' || !fitAllowance(t, viewport as unknown as FitViewport),
+          (t) => viewport === '800x1280' || !fitAllowance(t, viewport as unknown as FitViewport),
         );
       for (const format of gardenTerraces.formats) {
-        expect(templates.some((t) => t.format === format), format).toBe(true);
+        expect(
+          templates.some((t) => t.format === format),
+          format,
+        ).toBe(true);
       }
       const failing: string[] = [];
       for (const template of templates) {
@@ -286,19 +296,26 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         const stage = await settle(template.id);
         const misfit: string[] = [];
         if (`${stage.clientWidth}x${stage.clientHeight}` !== pierRoom)
-          misfit.push(`the room is ${stage.clientWidth}x${stage.clientHeight}, the pier's ${pierRoom}`);
+          misfit.push(
+            `the room is ${stage.clientWidth}x${stage.clientHeight}, the pier's ${pierRoom}`,
+          );
         const frameEl = document.querySelector<HTMLElement>('[data-testid="pier"]');
         if (frameEl?.dataset.workshop !== gardenTerraces.id) misfit.push('not the garden screen');
-        if (document.querySelector('[data-testid="garden-tray"]')?.getAttribute('data-total') !== '10')
+        if (
+          document.querySelector('[data-testid="garden-tray"]')?.getAttribute('data-total') !== '10'
+        )
           misfit.push('the carrots are not drawn');
         if (document.querySelectorAll('[data-testid="garden-bed"] [data-plant]').length !== 10)
           misfit.push('the widest bed is not drawn');
         misfit.push(...bandMisfits(width, height));
-        if (misfit.length > 0) failing.push(`${template.id} (${template.format}): ${misfit.join('; ')}`);
+        if (misfit.length > 0)
+          failing.push(`${template.id} (${template.format}): ${misfit.join('; ')}`);
       }
       expect(failing, 'templates that do not fit the garden screen').toEqual([]);
       // Carrots are counted: each drawn 22 px or more.
-      for (const c of document.querySelectorAll('[data-testid="garden-tray"] [data-set="true"] svg')) {
+      for (const c of document.querySelectorAll(
+        '[data-testid="garden-tray"] [data-set="true"] svg',
+      )) {
         expect(drawn(c).height).toBeGreaterThanOrEqual(22);
         expect(drawn(c).width).toBeGreaterThanOrEqual(22);
       }
@@ -347,8 +364,18 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           expect(drawn(dug as Element).width, name).toBeGreaterThanOrEqual(3 * PLANT);
           expect(DUG_W).toBeGreaterThanOrEqual(3 * PLANT);
         }
-        if (name === 'widest' || name === 'split of columns' || name === 'split of rows' || name === 'no split') {
-          const [rows, cols] = { widest: [10, 10], 'split of columns': [7, 8], 'split of rows': [7, 3], 'no split': [4, 6] }[name];
+        if (
+          name === 'widest' ||
+          name === 'split of columns' ||
+          name === 'split of rows' ||
+          name === 'no split'
+        ) {
+          const [rows, cols] = {
+            widest: [10, 10],
+            'split of columns': [7, 8],
+            'split of rows': [7, 3],
+            'no split': [4, 6],
+          }[name];
           expect(plants.length, `${name}: the front row`).toBe(cols);
           expect(markers.length, `${name}: a marker per row`).toBe(rows);
           for (const p of plants) {
@@ -366,15 +393,23 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           if (name === 'widest' || name === 'split of columns') {
             // The fence stands in the gap after the fifth plant (the child's line), taller than a plant.
             expect(fence, name).toBeDefined();
-            expect((fence as DOMRect).left, name).toBeGreaterThanOrEqual((plants[4] as DOMRect).right - SLACK_PX);
-            expect((fence as DOMRect).right, name).toBeLessThanOrEqual((plants[5] as DOMRect).left + SLACK_PX);
+            expect((fence as DOMRect).left, name).toBeGreaterThanOrEqual(
+              (plants[4] as DOMRect).right - SLACK_PX,
+            );
+            expect((fence as DOMRect).right, name).toBeLessThanOrEqual(
+              (plants[5] as DOMRect).left + SLACK_PX,
+            );
             expect((fence as DOMRect).height, name).toBeGreaterThan((plants[0] as DOMRect).height);
             expect((fence as DOMRect).height, name).toBeGreaterThan(gaps[4] as number);
           }
           if (name === 'split of rows') {
             expect(fence, name).toBeDefined();
-            expect((fence as DOMRect).left).toBeGreaterThanOrEqual((markers[4] as DOMRect).right - SLACK_PX);
-            expect((fence as DOMRect).right).toBeLessThanOrEqual((markers[5] as DOMRect).left + SLACK_PX);
+            expect((fence as DOMRect).left).toBeGreaterThanOrEqual(
+              (markers[4] as DOMRect).right - SLACK_PX,
+            );
+            expect((fence as DOMRect).right).toBeLessThanOrEqual(
+              (markers[5] as DOMRect).left + SLACK_PX,
+            );
           }
           if (name === 'no split') expect(fence, name).toBeUndefined();
         }
@@ -382,7 +417,9 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           const crates = [...(bed?.querySelectorAll('[data-basket]') ?? [])];
           expect(crates.length).toBe(3);
           for (const c of crates) {
-            const ps = [...c.querySelectorAll('[data-plant]')].map((p) => p.getBoundingClientRect());
+            const ps = [...c.querySelectorAll('[data-plant]')].map((p) =>
+              p.getBoundingClientRect(),
+            );
             expect(ps.length).toBe(9);
             for (const p of ps) expect(Math.round(p.width)).toBeGreaterThanOrEqual(22);
             // Each back plant shows at least two thirds of itself above the front row.
@@ -405,7 +442,11 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
       const item = anItem('MUL.07.t2', 3);
       for (const given of [SPLIT_COLS, SPLIT_ROWS, WIDEST]) {
         const boxes = () =>
-          [...document.querySelectorAll('[data-testid="garden-bed"] [data-plant], [data-testid="garden-bed"] [data-marker], [data-testid="garden-bed"] [data-part="fence"]')].map((el) => {
+          [
+            ...document.querySelectorAll(
+              '[data-testid="garden-bed"] [data-plant], [data-testid="garden-bed"] [data-marker], [data-testid="garden-bed"] [data-part="fence"]',
+            ),
+          ].map((el) => {
             const r = el.getBoundingClientRect();
             return [r.left, r.top, r.width, r.height].map(Math.round).join(',');
           });
@@ -430,8 +471,12 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         expect(fence.length).toBe(1);
         const all = [...plants, ...markers, ...fence];
         for (const t of all) expect(t.end).toBeLessThanOrEqual(1000);
-        expect(Math.max(...plants.map((t) => t.start))).toBeLessThan(Math.min(...markers.map((t) => t.start)));
-        expect(Math.max(...markers.map((t) => t.start))).toBeLessThan((fence[0] as { start: number }).start);
+        expect(Math.max(...plants.map((t) => t.start))).toBeLessThan(
+          Math.min(...markers.map((t) => t.start)),
+        );
+        expect(Math.max(...markers.map((t) => t.start))).toBeLessThan(
+          (fence[0] as { start: number }).start,
+        );
         // Mid-way nothing leaves the band.
         for (const t of all) {
           t.a.pause();
@@ -490,7 +535,10 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
             ) ?? []),
           ];
           const inside = (el: Element) => {
-            const r = el.getAttribute('data-part') === 'storehouse' ? drawn(el) : el.getBoundingClientRect();
+            const r =
+              el.getAttribute('data-part') === 'storehouse'
+                ? drawn(el)
+                : el.getBoundingClientRect();
             return (
               !!p &&
               r.left >= p.left + border - SLACK_PX &&
@@ -513,13 +561,20 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
           }
           expect(document.body.scrollWidth, what).toBeLessThanOrEqual(width + SLACK_PX);
           expect(document.body.scrollHeight, what).toBeLessThanOrEqual(height + SLACK_PX);
-          const carrots = [...(parade?.querySelectorAll('[data-testid="garden-parade-carrots"] > div > svg') ?? [])];
+          const carrots = [
+            ...(parade?.querySelectorAll('[data-testid="garden-parade-carrots"] > div > svg') ??
+              []),
+          ];
           expect(carrots.length, what).toBe(made);
           for (const c of carrots) expect(drawn(c).height, what).toBeGreaterThanOrEqual(36);
-          const shed = parade?.querySelector('[data-testid="garden-parade-shed"] [data-part="shed"]');
+          const shed = parade?.querySelector(
+            '[data-testid="garden-parade-shed"] [data-part="shed"]',
+          );
           expect(drawn(shed as Element).width, `${what}: the shed`).toBeGreaterThanOrEqual(64);
           const house = parade?.querySelector('[data-part="storehouse"]');
-          expect(drawn(house as Element).height, `${what}: the Storehouse`).toBeGreaterThanOrEqual(72);
+          expect(drawn(house as Element).height, `${what}: the Storehouse`).toBeGreaterThanOrEqual(
+            72,
+          );
         }
     });
   },

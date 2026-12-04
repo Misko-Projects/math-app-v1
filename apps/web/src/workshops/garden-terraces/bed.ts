@@ -111,7 +111,11 @@ export function gardenView(
     case 'array-build': {
       const v = stateValue(given.response);
       if (w.mode === 'split') {
-        return bed(w.rows, w.cols, typeof v.split === 'number' ? { along: 'cols', at: v.split } : null);
+        return bed(
+          w.rows,
+          w.cols,
+          typeof v.split === 'number' ? { along: 'cols', at: v.split } : null,
+        );
       }
       if (w.mode === 'read') return bed(w.rows, w.cols);
       // A built array: the child's own rectangle, as accepted.
@@ -135,7 +139,9 @@ export function gardenView(
       const pair = factPair(tokens);
       if (s?.kind === 'array') {
         const split =
-          pair && pair[0] === s.rows && pair[1] === s.cols ? sentenceSplit(tokens, pair[0], pair[1]) : null;
+          pair && pair[0] === s.rows && pair[1] === s.cols
+            ? sentenceSplit(tokens, pair[0], pair[1])
+            : null;
         return bed(s.rows, s.cols, split);
       }
       if (s?.kind === 'groups') return baskets(s.groups, s.perGroup);

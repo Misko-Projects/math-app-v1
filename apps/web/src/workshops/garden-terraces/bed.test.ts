@@ -8,7 +8,12 @@
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
 import * as engine from '@number-island/engine';
-import type { GeneratedItem, ItemTemplate, ResponseValue, WidgetConfig } from '@number-island/shared';
+import type {
+  GeneratedItem,
+  ItemTemplate,
+  ResponseValue,
+  WidgetConfig,
+} from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { gardenTerraces } from '.';
 import { gardenView, sentenceSplit } from './bed';
@@ -39,9 +44,12 @@ const num = (v: unknown) => (typeof v === 'number' ? v : Number.NaN);
 function products(item: GeneratedItem): Set<number> {
   const p = item.params as Record<string, unknown>;
   return new Set(
-    [num(p.result), num(p.a) * num(p.b), num(p.groups) * num(p.perGroup), num(p.w) * num(p.h)].filter(
-      Number.isFinite,
-    ),
+    [
+      num(p.result),
+      num(p.a) * num(p.b),
+      num(p.groups) * num(p.perGroup),
+      num(p.w) * num(p.h),
+    ].filter(Number.isFinite),
   );
 }
 
@@ -52,16 +60,23 @@ function strategySplit(item: GeneratedItem): { f: 'a' | 'b' | 'either'; at: numb
   const b = num(p.b);
   const strategy = p.strategy;
   const fam = typeof p.family === 'string' ? Number(p.family.replace(/^x/, '')) : Number.NaN;
-  let f: number;
   let side: 'a' | 'b';
   if (strategy === 'break-apart') {
     side = a >= 6 && a <= 9 ? 'a' : 'b';
   } else if (strategy === 'double' || strategy === 'add-group') {
     side = a === fam ? 'a' : 'b';
   } else return null;
-  f = side === 'a' ? a : b;
+  const f = side === 'a' ? a : b;
   const at =
-    strategy === 'break-apart' ? 5 : strategy === 'double' ? f / 2 : f === 3 ? 2 : f === 6 ? 5 : null;
+    strategy === 'break-apart'
+      ? 5
+      : strategy === 'double'
+        ? f / 2
+        : f === 3
+          ? 2
+          : f === 6
+            ? 5
+            : null;
   if (at === null) return null; // × 9 is 10 × o − o: a difference, no split
   return { f: a === b ? 'either' : side, at };
 }
@@ -84,17 +99,22 @@ describe('the garden shows a true bed, a true split, true crates, or nothing (#3
         const s = w.stimulus as Record<string, unknown> | undefined;
         const view = gardenView(given, true);
         const where = `${t.id} seed ${seed}`;
-        (kinds[view?.kind ?? 'null'] ??= new Set()).add(t.id);
+        const kind = view?.kind ?? 'null';
+        kinds[kind] ??= new Set();
+        kinds[kind].add(t.id);
         // Wrong: the dug bed, whatever the answer.
         expect(gardenView(given, false), where).toEqual({ kind: 'dug' });
         // Before the checker accepts: nothing.
         expect(viewFor({ cue: null, given }), where).toBeNull();
         if (view?.kind === 'bed') {
-          expect(products(item).has(view.rows * view.cols), `${where}: the bed's plants`).toBe(true);
+          expect(products(item).has(view.rows * view.cols), `${where}: the bed's plants`).toBe(
+            true,
+          );
           // Its rows and columns are the ones the child was shown or built.
           if (w.format === 'array-build') {
             const v = (given.response as { value: Record<string, number> }).value;
-            const shown = w.mode === 'read' || w.mode === 'split' ? [w.rows, w.cols] : [v.rows, v.cols];
+            const shown =
+              w.mode === 'read' || w.mode === 'split' ? [w.rows, w.cols] : [v.rows, v.cols];
             expect([view.rows, view.cols], where).toEqual(shown);
           } else if (w.format === 'area-tiles') {
             const r = w.region as { w: number; h: number };
@@ -119,12 +139,15 @@ describe('the garden shows a true bed, a true split, true crates, or nothing (#3
             expect(view.split, where).toEqual({ along: 'cols', at: v.split });
           } else {
             expect(expected, `${where}: a split with no strategy`).not.toBeNull();
-            const along = expected?.f === 'a' ? 'rows' : expected?.f === 'b' ? 'cols' : view.split.along;
+            const along =
+              expected?.f === 'a' ? 'rows' : expected?.f === 'b' ? 'cols' : view.split.along;
             expect(view.split, where).toEqual({ along, at: expected?.at });
           }
           const [whole, other] =
             view.split.along === 'cols' ? [view.cols, view.rows] : [view.rows, view.cols];
-          expect(view.split.at * other + (whole - view.split.at) * other).toBe(view.rows * view.cols);
+          expect(view.split.at * other + (whole - view.split.at) * other).toBe(
+            view.rows * view.cols,
+          );
         }
         // Every strategy item with a bed shows its split.
         if (view?.kind === 'bed' && expected && w.format !== 'array-build') {
@@ -178,12 +201,16 @@ describe('the garden shows a true bed, a true split, true crates, or nothing (#3
     const eq = { t: 'rel', v: '=' };
     const head = [n(7), op('×'), n(8), eq];
     // 7 × 8 = 7 × 5 + 7 × 3: the columns, after 5.
-    expect(sentenceSplit([...head, n(7), op('×'), n(5), op('+'), n(7), op('×'), n(3), eq], 7, 8)).toEqual({
+    expect(
+      sentenceSplit([...head, n(7), op('×'), n(5), op('+'), n(7), op('×'), n(3), eq], 7, 8),
+    ).toEqual({
       along: 'cols',
       at: 5,
     });
     // 7 × 8 = 5 × 8 + 2 × 8: the rows, after 5.
-    expect(sentenceSplit([...head, n(5), op('×'), n(8), op('+'), n(2), op('×'), n(8), eq], 7, 8)).toEqual({
+    expect(
+      sentenceSplit([...head, n(5), op('×'), n(8), op('+'), n(2), op('×'), n(8), eq], 7, 8),
+    ).toEqual({
       along: 'rows',
       at: 5,
     });
@@ -194,7 +221,9 @@ describe('the garden shows a true bed, a true split, true crates, or nothing (#3
     });
     // Not a split: a difference, parts that do not make the whole, a third factor.
     expect(sentenceSplit([...head, n(7), op('×'), n(9), op('−'), n(7)], 7, 8)).toBeNull();
-    expect(sentenceSplit([...head, n(7), op('×'), n(5), op('+'), n(7), op('×'), n(2)], 7, 8)).toBeNull();
+    expect(
+      sentenceSplit([...head, n(7), op('×'), n(5), op('+'), n(7), op('×'), n(2)], 7, 8),
+    ).toBeNull();
     expect(sentenceSplit([...head, n(7), op('×'), n(2), op('×'), n(4)], 7, 8)).toBeNull();
   });
 });

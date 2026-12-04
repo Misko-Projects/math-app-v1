@@ -23,13 +23,7 @@ export default function GardenTerracesWorkshop({ request, runner, onExit }: AppW
       done: 'ui.garden.done',
       ground: gardenGround,
       bottom: (p, moment) => (
-        <GardenBottom
-          done={p.done}
-          total={p.total}
-          reward={reward}
-          tally={tally}
-          moment={moment}
-        />
+        <GardenBottom done={p.done} total={p.total} reward={reward} tally={tally} moment={moment} />
       ),
       over: (p, moment) => (
         <CarrotFlight
