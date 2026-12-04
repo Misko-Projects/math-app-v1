@@ -105,9 +105,56 @@ export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): 
   return moment.cue.kind === 'right' ? 'stamped' : 'blank';
 }
 
+/** The band's jetty is at most this wide, px (it ends at the ticket window). */
+export const JETTY_MAX = 200;
+
 /**
- * The jetty up to the ticket window: its planks across the band's row, and at the window's end
- * the ticket of the moment (stamped or blank) lying on the counter board.
+ * A short jetty: three long boards running its length (no cross joints, so it never reads as a
+ * strip of equal units to count) on three mooring posts standing in the water.
+ */
+export function Jetty({ w, h = 22 }: { w: number; h?: number }) {
+  const deck = 12;
+  const posts = [10, w / 2, w - 10];
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" data-part="jetty">
+      {posts.map((px) => (
+        <rect key={px} x={px - 3} y={deck - 2} width="6" height={h - deck + 1} rx="2" fill={FELT.woodEdge} />
+      ))}
+      <rect x="1" y="1" width={w - 2} height={deck} rx="3" fill="#d2a874" />
+      <path
+        d={`M5 ${1 + deck / 3}H${w - 5}M5 ${1 + (2 * deck) / 3}H${w - 5}`}
+        stroke={FELT.woodEdge}
+        strokeWidth="1.1"
+        opacity="0.65"
+      />
+      <rect x="1" y="1" width={w - 2} height={deck} rx="3" fill="none" stroke={FELT.woodEdge} strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+/** One stitched wave in the open water (decoration; nothing to read or count). */
+function Wave({ w = 34 }: { w?: number }) {
+  const n = Math.max(2, Math.round(w / 12));
+  const step = (w - 4) / n;
+  const d = Array.from({ length: n }, (_, i) => `q${step / 2} -4 ${step} 0`).join(' ');
+  return (
+    <svg width={w} height="10" viewBox={`0 0 ${w} 10`} aria-hidden="true" data-part="wave">
+      <path
+        d={`M2 7 ${d}`}
+        fill="none"
+        stroke="#fffbf2"
+        strokeWidth="1.8"
+        strokeDasharray="3 2.4"
+        strokeLinecap="round"
+        opacity="0.9"
+      />
+    </svg>
+  );
+}
+
+/**
+ * The open water and the short jetty up to the ticket window; at the window's end the ticket of
+ * the moment (stamped or blank) lies on the jetty's last boards.
  */
 export function JettyPlace({ view, momentKey }: { view: TowerView; momentKey: string | number }) {
   const t = useNarrationText();
@@ -123,17 +170,34 @@ export function JettyPlace({ view, momentKey }: { view: TowerView; momentKey: st
       <span className="sr-only" aria-live="polite" data-testid="tower-said">
         {view ? label : ''}
       </span>
-      <div className="ni-tower-jetty absolute inset-x-0 bottom-[3px]" aria-hidden="true" data-part="jetty" />
+      {/* The open water: one or two stitched waves, nothing else (the ferry is the summary's). */}
       <div
-        key={momentKey}
-        role="img"
-        aria-label={label}
-        className={`relative me-1 mb-[9px] leading-[0] ${view ? 'ni-tower-ticket' : ''}`}
-        style={{ width: 64, height: 34 }}
-        data-testid="tower-window"
-        data-view={view ?? 'idle'}
+        className="flex min-w-0 flex-1 items-end justify-around self-stretch overflow-hidden pb-[6px]"
+        aria-hidden="true"
+        data-part="open-water"
       >
-        {view ? <WindowTicket stamped={view === 'stamped'} /> : null}
+        <span className="mb-[14px] leading-[0]">
+          <Wave />
+        </span>
+        <span className="leading-[0] max-[899px]:hidden">
+          <Wave w={46} />
+        </span>
+      </div>
+      <div className="relative flex-none leading-[0]" style={{ width: JETTY_MAX, height: H }} data-testid="tower-jetty">
+        <span className="absolute bottom-0 left-0 leading-[0]">
+          <Jetty w={JETTY_MAX} />
+        </span>
+        <div
+          key={momentKey}
+          role="img"
+          aria-label={label}
+          className={`absolute right-1 bottom-[9px] leading-[0] ${view ? 'ni-tower-ticket' : ''}`}
+          style={{ width: 64, height: 34 }}
+          data-testid="tower-window"
+          data-view={view ?? 'idle'}
+        >
+          {view ? <WindowTicket stamped={view === 'stamped'} /> : null}
+        </div>
       </div>
     </div>
   );
@@ -143,19 +207,21 @@ export function JettyPlace({ view, momentKey }: { view: TowerView; momentKey: st
 
 /** The tower's plain face: its twelve marks, no hands (no time is ever shown). */
 function PlainFace({ x, y, r }: { x: number; y: number; r: number }) {
-  const marks: string[] = [];
-  for (let i = 0; i < 12; i += 1) {
+  // Twelve small dots just inside the rim (the quarters a little larger): marks, never rays.
+  const marks = Array.from({ length: 12 }, (_, i) => {
     const a = (i * Math.PI) / 6;
-    const r0 = r - (i % 3 === 0 ? 2.6 : 1.8);
-    const p = (rr: number) =>
-      `${(x + Math.sin(a) * rr).toFixed(2)} ${(y - Math.cos(a) * rr).toFixed(2)}`;
-    marks.push(`M${p(r0)}L${p(r - 0.7)}`);
-  }
+    return {
+      cx: x + Math.sin(a) * (r - 2),
+      cy: y - Math.cos(a) * (r - 2),
+      r: i % 3 === 0 ? 0.85 : 0.6,
+    };
+  });
   return (
     <g data-part="face">
-      <circle cx={x} cy={y} r={r + 1.8} fill={FELT.rim} />
-      <circle cx={x} cy={y} r={r} fill={FELT.face} stroke={FELT.woodEdge} strokeWidth="1.2" />
-      <path d={marks.join('')} stroke={FELT.ink} strokeWidth="1.1" strokeLinecap="round" />
+      <circle cx={x} cy={y} r={r} fill={FELT.face} stroke={FELT.stoneEdge} strokeWidth="1.6" />
+      {marks.map((m) => (
+        <circle key={`${m.cx}-${m.cy}`} cx={m.cx} cy={m.cy} r={m.r} fill={FELT.ink} data-mark="" />
+      ))}
     </g>
   );
 }

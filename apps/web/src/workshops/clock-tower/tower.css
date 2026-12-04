@@ -42,15 +42,6 @@
   border-top: 2px dashed rgb(255 251 242 / 0.9);
 }
 
-/* The jetty in the band: wooden planks on the water, a stitched seam along them. */
-.ni-tower-jetty {
-  height: 16px;
-  border-radius: 4px;
-  border: 2px solid #8e6741;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 22px, rgb(142 103 65 / 0.55) 22px 24px),
-    #d2a874;
-}
 
 /* The progress beads, small beside the tickets (the product), edged to read on the water. */
 .ni-tower-beads .ni-bead {
@@ -163,12 +154,36 @@
   background-blend-mode: soft-light;
   border-top: 3px solid #6f97ae;
 }
+/* The summary's jetty: long boards running its length (no cross joints), on two mooring posts. */
 .ni-tower-panel__jetty {
   border-radius: 4px;
   border: 2px solid #8e6741;
   background:
-    repeating-linear-gradient(90deg, transparent 0 26px, rgb(142 103 65 / 0.55) 26px 28px),
+    linear-gradient(
+      180deg,
+      transparent 0 30%,
+      rgb(142 103 65 / 0.6) 30% 40%,
+      transparent 40% 62%,
+      rgb(142 103 65 / 0.6) 62% 72%,
+      transparent 72%
+    ),
     #d2a874;
+}
+.ni-tower-panel__jetty::before,
+.ni-tower-panel__jetty::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 6px;
+  height: 8px;
+  border-radius: 0 0 2px 2px;
+  background: #8e6741;
+}
+.ni-tower-panel__jetty::before {
+  left: 14px;
+}
+.ni-tower-panel__jetty::after {
+  right: 14px;
 }
 /* The Build button's hammer, on the Build button's cloud felt, as a sign. */
 .ni-tower-hammer {
