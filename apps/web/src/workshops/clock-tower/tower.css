@@ -203,7 +203,7 @@
 }
 @keyframes ni-tower-store {
   0% {
-    transform: translateX(-24px);
+    transform: translateX(-10px);
     opacity: 0;
   }
   30% {

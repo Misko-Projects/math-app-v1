@@ -88,10 +88,10 @@ export function Ferry({ width = 84 }: { width?: number }) {
 function HammerSign() {
   return (
     <span
-      className="ni-tower-hammer flex h-[46px] w-[46px] flex-none items-center justify-center rounded-full"
+      className="ni-tower-hammer flex h-[40px] w-[40px] flex-none items-center justify-center rounded-full"
       data-part="hammer"
     >
-      <HammerIcon size={34} />
+      <HammerIcon size={30} />
     </span>
   );
 }
@@ -119,7 +119,7 @@ export function TowerParade({
       data-ferry={ferry ?? 'pending'}
     >
       <div className="ni-tower-panel__water absolute inset-x-0 top-[58%] bottom-0" />
-      <div className="ni-tower-panel__jetty absolute bottom-[10px] left-[6.5rem] right-4 h-[12px]" />
+      <div className="ni-tower-panel__jetty absolute bottom-[10px] left-[6.75rem] right-4 h-[12px]" />
       <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-3 ps-6 pe-4 pb-2">
         <div
           role="img"
@@ -131,16 +131,16 @@ export function TowerParade({
                 ? narrationText('ui.tower.ferry-out')
                 : undefined
           }
-          className="relative flex h-full w-[8.5rem] flex-none items-end justify-start"
+          className="relative flex h-full w-[5.5rem] flex-none items-end justify-center"
           data-testid="tower-parade-ferry"
           data-ferry={ferry ?? 'pending'}
         >
           {ferry === 'waiting' ? (
-            <div className={`flex items-end gap-1 ${reduced ? '' : 'ni-tower-dock'}`}>
+            // The hammer stands over the moored ferry (88 px tall together), so the tickets keep
+            // their room beside the tower.
+            <div className={`flex flex-col items-center gap-0.5 ${reduced ? '' : 'ni-tower-dock'}`}>
+              <HammerSign />
               <Ferry width={84} />
-              <div className="mb-[30px]">
-                <HammerSign />
-              </div>
             </div>
           ) : ferry === 'out' ? (
             <div className="absolute bottom-[34%] left-2" data-part="ferry-out">
@@ -159,7 +159,7 @@ export function TowerParade({
           <div
             role="img"
             aria-label={narrationText('ui.tower.parade', { n: made })}
-            className={`flex min-w-0 flex-1 items-end justify-center gap-3 ${reduced ? '' : 'ni-tower-store'}`}
+            className={`flex min-w-0 flex-1 items-end justify-center gap-3 max-[899px]:flex-col max-[899px]:items-center max-[899px]:gap-1 ${reduced ? '' : 'ni-tower-store'}`}
             data-testid="tower-parade-tickets"
             data-tickets={made}
           >

@@ -2368,6 +2368,9 @@ ui.tower.stamped:
 ui.tower.blank:
   text: "No ticket yet. Try again!"
   level: "1"
+ui.tower.blank-done:
+  text: "No ticket this time."
+  level: "1"
 ui.tower.ferry-waiting:
   text: "The boat is here. You can build!"
   level: "1"

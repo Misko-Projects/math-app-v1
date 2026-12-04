@@ -50,6 +50,8 @@ const SLACK_PX = 1;
 const TICKETS = 10;
 const RIGHT = { kind: 'right', say: 'fb.correct.1' } as const;
 const AGAIN = { kind: 'again', say: 'fb.retry' } as const;
+/** The second wrong try: no more tries; the worked answer and Next follow. */
+const ONWARD = { kind: 'onward', say: 'fb.retry' } as const;
 
 beforeAll(async () => {
   content = await loadContent();
@@ -72,7 +74,13 @@ beforeAll(async () => {
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 type Given = { widget: WidgetConfig; response: ResponseValue };
-type Tower = { given: Given | null; right?: boolean; made?: number; missed?: boolean };
+type Tower = {
+  given: Given | null;
+  right?: boolean;
+  made?: number;
+  missed?: boolean;
+  onward?: boolean;
+};
 
 const ageOf = (item: GeneratedItem): AgeMode =>
   content.store.graph.skills[item.skillId]?.grade === 'K' ? 'k' : 'g1-up';
@@ -81,7 +89,7 @@ function show(item: GeneratedItem, opts: { tower?: Tower; ageMode?: AgeMode } = 
   const { answer: _a, ...presented } = item;
   shown += 1;
   const m = opts.tower;
-  const cue = m?.given && !m.missed ? (m.right ? RIGHT : AGAIN) : null;
+  const cue = m?.given && !m.missed ? (m.right ? RIGHT : m.onward ? ONWARD : AGAIN) : null;
   root.render(
     <UiProvider
       ageMode={opts.ageMode ?? ageOf(item)}
@@ -306,19 +314,27 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
       await page.viewport(width, height);
       const item = anItem('TIM.01.t1');
       const given = { widget: item.widget, response: engine.itemExampleCorrect(item) };
-      const cases: [string, Tower, string][] = [
-        ['idle', { given: null, made: 0 }, 'idle'],
-        ['right', { given, right: true, made: 4 }, 'stamped'],
-        ['wrong', { given, right: false, made: 4 }, 'blank'],
-        ['missed lesson turn', { given, missed: true, made: 4 }, 'blank'],
-        ['full tray, right', { given, right: true, made: TICKETS }, 'stamped'],
+      // What the live region says: a retry is invited only when the child may try again.
+      const cases: [string, Tower, string, string][] = [
+        ['idle', { given: null, made: 0 }, 'idle', ''],
+        ['right', { given, right: true, made: 4 }, 'stamped', 'A new ticket for the boat!'],
+        ['wrong', { given, right: false, made: 4 }, 'blank', 'No ticket yet. Try again!'],
+        ['no tries left', { given, onward: true, made: 4 }, 'blank', 'No ticket this time.'],
+        ['missed lesson turn', { given, missed: true, made: 4 }, 'blank', 'No ticket this time.'],
+        [
+          'full tray, right',
+          { given, right: true, made: TICKETS },
+          'stamped',
+          'A new ticket for the boat!',
+        ],
       ];
       let spot: string | null = null;
-      for (const [what, tower, view] of cases) {
+      for (const [what, tower, view, line] of cases) {
         show(item, { tower });
         await settle(what);
         const win = document.querySelector('[data-testid="tower-window"]');
         expect(win?.getAttribute('data-view'), what).toBe(view);
+        expect(document.querySelector('[data-testid="tower-said"]')?.textContent, what).toBe(line);
         if (view !== 'idle')
           expect(
             win?.querySelector('[data-part="window-ticket"]')?.getAttribute('data-stamped'),
@@ -341,6 +357,7 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
       for (const motion of [false, true])
         for (const [made, ferry] of [
           [TICKETS, 'waiting'],
+          [9, 'out'],
           [3, 'out'],
           [0, 'out'],
           [TICKETS, null],
@@ -410,6 +427,21 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
               if (t !== null) a.currentTime = t;
             }
             for (const m of pieces()) expect(inside(m), `${what} at ${t}: clipped`).toBe(true);
+            // Every ticket's drawn felt stays clear of the tower and the Storehouse (#182 R1),
+            // wherever the slide has it.
+            const buildings = [
+              parade?.querySelector('[data-testid="tower-parade-tower"] [data-part="tower"]'),
+              parade?.querySelector('[data-part="storehouse"]'),
+            ].map((b) => drawn(b as Element));
+            for (const [i, c] of ticketArt().entries()) {
+              const r = drawn(c);
+              for (const b of buildings) {
+                const overlap =
+                  Math.min(r.right, b.right) - Math.max(r.left, b.left) > SLACK_PX &&
+                  Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > SLACK_PX;
+                expect(overlap, `${what} at ${t}: ticket ${i} meets a building`).toBe(false);
+              }
+            }
           }
           for (const a of motions) {
             if (a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY) a.finish();

@@ -194,13 +194,22 @@ function Wave({ w = 34 }: { w?: number }) {
  * The open water and the short jetty up to the ticket window; at the window's end the ticket of
  * the moment (stamped or blank) lies on the jetty's last boards.
  */
-export function JettyPlace({ view, momentKey }: { view: TowerView; momentKey: string | number }) {
+export function JettyPlace({
+  view,
+  momentKey,
+  retry = true,
+}: {
+  view: TowerView;
+  momentKey: string | number;
+  /** Whether the child may try this item again (only after an `again` cue). */
+  retry?: boolean;
+}) {
   const t = useNarrationText();
   const label =
     view === 'stamped'
       ? t('ui.tower.stamped')
       : view === 'blank'
-        ? t('ui.tower.blank')
+        ? t(retry ? 'ui.tower.blank' : 'ui.tower.blank-done')
         : t('ui.tower.tower');
   return (
     <div className="relative flex min-w-0 flex-1 items-end justify-end" style={{ height: H }}>
@@ -459,7 +468,7 @@ export function TowerBottom({
         <Beads done={done} total={total} />
       </div>
       <div className="-my-[11px] flex min-w-0 flex-1">
-        <JettyPlace view={view} momentKey={moment.key} />
+        <JettyPlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="tower-building">
         <Tower size={TOWER_BAND} />
