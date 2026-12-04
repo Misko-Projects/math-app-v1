@@ -40,7 +40,8 @@ export const FELT = {
   roofEdge: '#3f6a4b',
   wall: '#f2e2c4',
   wallEdge: '#a0835b',
-  glass: '#b9d8ea',
+  /** The kit's glazing (`shallows`): the same pane in the band, the tray and the Storehouse. */
+  glass: '#a4bed5',
   glassEdge: '#3f6e95',
   sheen: '#fffbf2',
   beam: '#f2c45a',

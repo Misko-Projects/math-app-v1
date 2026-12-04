@@ -1706,13 +1706,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   {
     file: 'packages/ui/src/art/materials/MaterialIcons.tsx',
-    where: 'BeamIcon',
-    category: 'picture-detail',
-    hits: 1,
-    reason: 'the grain lines inside the beam picture',
-  },
-  {
-    file: 'packages/ui/src/art/materials/MaterialIcons.tsx',
     where: 'TicketIcon',
     category: 'picture-detail',
     hits: 1,
