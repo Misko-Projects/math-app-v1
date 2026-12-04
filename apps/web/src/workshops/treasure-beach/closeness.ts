@@ -15,7 +15,7 @@
 // The scene never shows where the treasure is, and no direction: the feedback flow's hints keep
 // that. Compare and order items have no distance: the scene opens a chest or leaves it shut.
 
-import { numberLineAnswer } from '@number-island/engine';
+import { numberLineAnswer } from '@number-island/engine/shell';
 import type { NumberLinePlaceConfig, ResponseValue, WidgetConfig } from '@number-island/shared';
 
 export type Warmth = 'found' | 'hot' | 'warm' | 'cool';

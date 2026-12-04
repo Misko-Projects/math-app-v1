@@ -2209,22 +2209,22 @@ ui.beach.beach:
   text: "The crab's beach"
   level: K
 ui.beach.dig.found:
-  text: "You found the treasure!"
+  text: "You got the treasure!"
   level: K
 ui.beach.dig.hot:
-  text: "Hot! So close to the treasure"
+  text: "So close to the treasure!"
   level: K
 ui.beach.dig.warm:
-  text: "Warm. Getting close"
+  text: "Close to the treasure"
   level: K
 ui.beach.dig.cool:
-  text: "Cool. The treasure is farther away"
+  text: "Not close yet. Look again"
   level: K
 ui.beach.chest.open:
   text: "The chest is open!"
   level: K
 ui.beach.chest.shut:
-  text: "The chest stays closed"
+  text: "The chest is closed"
   level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:

@@ -13,6 +13,9 @@ export {
   itemCoreLoaded,
 } from './item-core';
 export * from './learner';
+// A number-line item's answer from its widget alone (a workshop shows how close an answer came,
+// #28 W4): a pure function of the config; `line.ts` imports only types, no generator.
+export { numberLineAnswer } from './generators/numberline/line';
 export { DAY_MS, type EngineParams, PARAMS } from './params';
 export { createRng, fnv1a32, type Rng } from './rng';
 export * from './signals';
