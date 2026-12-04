@@ -36,7 +36,8 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     where: 'CounterLine',
     category: 'maths',
     hits: 2,
-    reason: "the counter's measuring line and its ticks: marks a child reads to see where a fraction sits",
+    reason:
+      "the counter's measuring line and its ticks: marks a child reads to see where a fraction sits",
   },
   {
     file: 'apps/web/src/island/building/BuildIcons.tsx',
