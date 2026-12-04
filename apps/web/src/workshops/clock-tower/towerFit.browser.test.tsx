@@ -197,6 +197,41 @@ function bandMisfits(width: number, height: number): string[] {
   return out;
 }
 
+/**
+ * Known misfits in kindergarten mode (#182; follow-up "Clock widgets overflow the room in
+ * kindergarten mode at 960×600 (TIM.01.t2, TIM.01.t3); the pier never checks above-grade templates
+ * in kindergarten mode"). The defect is the clock widgets' own kindergarten layout, not the
+ * tower's: the room is exactly the pier's, so an advanced kindergartner meets the same overflow on
+ * the Practice Pier. Measured at seed 1. Every other template, and these at the other viewports,
+ * must fit; an allowance that no longer misfits fails, so it is dropped when the widgets are fixed.
+ */
+const K_MODE_ALLOWANCE: Partial<Record<string, Record<string, string>>> = {
+  '960x600': {
+    'TIM.01.t2': 'clock-set: 249 px too tall, a button 242 px outside the room',
+    'TIM.01.t3': 'clock-read (digital pad): 295 px too tall, a button 94 px outside the room',
+  },
+};
+
+/** The widget fits its room (as the pier's fit check asks): nothing taller or wider, no button outside. */
+function roomMisfits(stage: HTMLElement): string[] {
+  const out: string[] = [];
+  if (stage.scrollHeight - stage.clientHeight > SLACK_PX)
+    out.push(`${Math.round(stage.scrollHeight - stage.clientHeight)} px too tall`);
+  if (stage.scrollWidth - stage.clientWidth > SLACK_PX)
+    out.push(`${Math.round(stage.scrollWidth - stage.clientWidth)} px too wide`);
+  const b = stage.getBoundingClientRect();
+  for (const el of stage.querySelectorAll<HTMLElement>('button')) {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) continue;
+    const by = Math.max(b.left - r.left, b.top - r.top, r.right - b.right, r.bottom - b.bottom);
+    if (by > SLACK_PX) {
+      out.push(`a button ${Math.round(by)} px outside the room`);
+      break;
+    }
+  }
+  return out;
+}
+
 /** No time and no number anywhere in the band: no hands on the tower, no digit in its text. */
 function truthMisfits(): string[] {
   const out: string[] = [];
@@ -259,7 +294,13 @@ describe.each([...FIT_VIEWPORTS, '800x1280'] as const)(
         show(item, { ageMode });
         const pier = await settle(what);
         const pierRoom = `${pier.clientWidth}x${pier.clientHeight}`;
-        const misfit: string[] = [];
+        const room = roomMisfits(pier);
+        const allowed = ageMode === 'k' ? K_MODE_ALLOWANCE[viewport]?.[template.id] : undefined;
+        const misfit: string[] = allowed
+          ? room.length > 0
+            ? []
+            : [`fits in kindergarten mode now: drop its allowance (${allowed})`]
+          : [...room];
         // Before an answer: the empty window, and nothing said.
         show(item, { ageMode, tower: { given: null } });
         await settle(what);
