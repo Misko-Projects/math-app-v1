@@ -15,6 +15,9 @@
 .ni-scomp__relative,
 .ni-scomp__grid-mode {
   display: flex;
+  /* Where the dots at their least spacing and the controls are wider than the area (kindergarten
+     targets in portrait: 552 + 24 + 120 px in 682), the controls go under the grid. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 24px;
