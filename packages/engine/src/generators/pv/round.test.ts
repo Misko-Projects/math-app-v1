@@ -119,19 +119,30 @@ describe('pv.round', () => {
     [45, 10, [35, 55, 1, 5], 50, [45, 40]],
     [347, 100, [250, 450, 10, 50], 300, [347, 350, 400]],
     [951, 100, [850, 1050, 10, 50], 1000, [951, 900]],
-  ])('the placement for %i to the nearest %i puts the rounded number on the line (#28)', (n, place, line, v, wrong) => {
-    const item = sound(tpl('number-line-place', 'number-line'), { n, place });
-    if (item.widget.format !== 'number-line-place') throw new Error('format');
-    const [min, max, ticksEvery, labelsEvery] = line;
-    expect(item.widget).toMatchObject({ min, max, ticksEvery, labelsEvery, target: v, mode: 'place', snap: 'tick' });
-    expect(item.answer).toEqual({ kind: 'placement', value: v, min, max, tolerance: place / 20 });
-    expect(checkResponse(item, { kind: 'placement', value: v }).correct).toBe(true);
-    for (const w of wrong) {
-      expect(checkResponse(item, { kind: 'placement', value: w }).correct, String(w)).toBe(false);
-    }
-    // 20 ticks, both benchmarks strictly inside the line.
-    expect((max - min) / ticksEvery).toBe(20);
-  });
+  ])(
+    'the placement for %i to the nearest %i puts the rounded number on the line (#28)',
+    (n, place, line, v, wrong) => {
+      const item = sound(tpl('number-line-place', 'number-line'), { n, place });
+      if (item.widget.format !== 'number-line-place') throw new Error('format');
+      const [min, max, ticksEvery, labelsEvery] = line as [number, number, number, number];
+      expect(item.widget).toMatchObject({
+        min,
+        max,
+        ticksEvery,
+        labelsEvery,
+        target: v,
+        mode: 'place',
+        snap: 'tick',
+      });
+      expect(item.answer).toEqual({ kind: 'placement', value: v, min, max, tolerance: place / 20 });
+      expect(checkResponse(item, { kind: 'placement', value: v }).correct).toBe(true);
+      for (const w of wrong) {
+        expect(checkResponse(item, { kind: 'placement', value: w }).correct, String(w)).toBe(false);
+      }
+      // 20 ticks, both benchmarks strictly inside the line.
+      expect((max - min) / ticksEvery).toBe(20);
+    },
+  );
 
   it('features follow the params', () => {
     const t = tpl('number-pad');
