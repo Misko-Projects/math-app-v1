@@ -32,6 +32,13 @@ export const NEXT_SLICE_MAX = 0;
 export const INK_ALLOWLIST: readonly InkAllowed[] = [
   // ---------- Maths marks: plain ink, sharp, at their size. Numerals, signs, ticks, axes, grid and cut lines, a number line's pins, bar-model braces and parts, base-ten pieces, arrows of counting, and the "empty" dashed state of a cell or box.
   {
+    file: 'apps/web/src/workshops/bakery/BakeryScene.tsx',
+    where: 'CounterLine',
+    category: 'maths',
+    hits: 2,
+    reason: "the counter's measuring line and its ticks: marks a child reads to see where a fraction sits",
+  },
+  {
     file: 'apps/web/src/island/building/BuildIcons.tsx',
     where: 'StoneChip',
     category: 'maths',
