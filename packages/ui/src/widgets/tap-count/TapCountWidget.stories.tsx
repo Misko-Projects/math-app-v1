@@ -2138,7 +2138,9 @@ const biggestCount =
     await countAll(root, 9);
     // The tenth crab: plate 1 grows, plate 0 shrinks into the stack with its marks; 39 crabs
     // drawn on every frame of the move, which is one calm move under 0.6 s.
-    await userEvent.click(obj(root, 9));
+    // From the keyboard (review R1): focus moves on to the next plate's first crab.
+    obj(root, 9).focus();
+    await userEvent.keyboard('{Enter}');
     const set = root.querySelector('.ni-tapc__set') as HTMLElement;
     const moves = set.getAnimations();
     await expect(moves).toHaveLength(1);
@@ -2152,7 +2154,10 @@ const biggestCount =
       await expect(el.querySelector('.ni-tapc__minidot')).not.toBeNull();
     }
     await expectInHost(root, objects(root), ageMode);
-    for (let i = 10; i < 39; i++) {
+    await waitFor(() => expect(document.activeElement).toBe(obj(root, 10)));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(obj(root, 10)).toHaveAttribute('data-marked', 'true'));
+    for (let i = 11; i < 39; i++) {
       await waitFor(() => expect(obj(root, i).tagName).toBe('BUTTON'));
       await userEvent.click(obj(root, i));
       await expect(new Set(await drawnEveryFrame(root, 16))).toEqual(new Set([39]));

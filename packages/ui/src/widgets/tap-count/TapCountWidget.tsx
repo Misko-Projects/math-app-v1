@@ -500,7 +500,7 @@ function activePlateLayout(
   small: number,
   place: 'side' | 'under' = 'side',
 ): ObjectLayout | null {
-  if (layout.frames.length < 3 || layout.objects.some((o) => o.kind !== 'object')) return null;
+  if (layout.frames.length < 2 || layout.objects.some((o) => o.kind !== 'object')) return null;
   const membersOf = (g: number) => layout.objects.filter((o) => o.group === g);
   const big = BIG_PLATE;
   const bigCols = Math.max(1, Math.ceil(membersOf(active).length / 2));
@@ -567,7 +567,7 @@ const ASK_PLATE = { inset: 0.15, gap: 0.2 };
  * only, never tapped, so the crabs sit a cell apart.
  */
 function askPlates(layout: ObjectLayout, perRow: number): ObjectLayout | null {
-  if (layout.frames.length < 3 || layout.objects.some((o) => o.kind !== 'object')) return null;
+  if (layout.frames.length < 2 || layout.objects.some((o) => o.kind !== 'object')) return null;
   const { inset, gap } = ASK_PLATE;
   const plateW = 5 + 2 * inset;
   const plateH = 2 + 2 * inset;
@@ -1163,6 +1163,15 @@ export function TapCountWidget({
       (onDots || compactPad || answer.exact) && widgetW !== null
         ? widgetW - besideW - 2 * (narrow ? 12 : 24) - gapX - 2 * (cardPadX + 3) - 8
         : 1100 - besideW - 240 - shortfall;
+    /**
+     * Beside a lone Check drawn wider than planned (its word, from Grade 1 on), the picture's
+     * exact room across a room of set size (a widget area, where the root fills the room's width;
+     * review R1: 20 crabs on the portrait pier were 2 px too wide). Elsewhere no further limit.
+     */
+    const sideExactW =
+      widgetW !== null && Number.isFinite(hostH) && buttonOnly && !stepOnly && checkW > besideW
+        ? widgetW - checkW - 2 * (narrow ? 12 : 24) - gapX - 2 * (cardPadX + 3)
+        : Number.POSITIVE_INFINITY;
     const sizeFor = (set: ObjectLayout): { arrange: 'side' | 'stack'; cell: number } => {
       // Nothing to count: an empty dish centred above the answer.
       if (empty) return { arrange: 'stack', cell: 32 };
@@ -1182,7 +1191,9 @@ export function TapCountWidget({
       }
       const sideH = Math.min(340, roomH);
       const sideCell = Math.max(minCell, Math.min(wrappedCap, fitPicture(set, sideW, sideH)));
-      if (set.width * sideCell <= sideW) return { arrange: 'side', cell: sideCell };
+      if (set.width * sideCell <= Math.min(sideW, sideExactW + 1)) {
+        return { arrange: 'side', cell: sideCell };
+      }
       const stackH = Math.min(Math.max(120, 520 - answer.h), roomH - answer.h - 16);
       return {
         arrange: 'stack',
@@ -1215,7 +1226,7 @@ export function TapCountWidget({
     const h = layout.height * cell;
     const fits =
       arrange === 'side'
-        ? w <= sideW + 1 && h <= roomH + 1
+        ? w <= Math.min(sideW, sideExactW) + 1 && h <= roomH + 1
         : w <= stackW + 1 && h + answer.h + 16 <= roomH + 1;
     return { layout, arrange, cell, hitSize: boxFor(cell), wrapRows, ordinalFit, fits };
   };
@@ -1269,9 +1280,18 @@ export function TapCountWidget({
   // same objects, rearranged), none with reduced motion. Every object stays drawn throughout.
   const reducedMotion = useReducedMotion();
   const shownPlate = useRef(activePlate);
+  /** The tapped object had focus (keyboard, switch): the next plate's first object takes it. */
+  const focusNextPlate = useRef(false);
   useLayoutEffect(() => {
     if (shownPlate.current === activePlate) return;
     shownPlate.current = activePlate;
+    if (focusNextPlate.current) {
+      focusNextPlate.current = false;
+      // The focused button became a small plate's drawing (review R1): focus stays in the count.
+      rootRef.current
+        ?.querySelector<HTMLElement>('.ni-tapc__set button.ni-tapc__obj:not([data-marked])')
+        ?.focus({ preventScroll: true });
+    }
     const set = rootRef.current?.querySelector<HTMLElement>('.ni-tapc__set');
     if (!set || reducedMotion || !asDrawn(layout) || typeof set.animate !== 'function') return;
     set.animate(
@@ -1289,6 +1309,9 @@ export function TapCountWidget({
 
   const tapObject = (o: PlacedObject) => {
     if (!interactive) return;
+    focusNextPlate.current =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.classList.contains('ni-tapc__obj');
     if (o.kind === 'distractor') {
       trace('tap', `distractor-${o.index}`);
       if (speakOnTap) say(spriteNameKey(o.sprite));
