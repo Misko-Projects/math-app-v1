@@ -49,6 +49,9 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
 import { CargoRow } from '@/placement/CargoArt';
 import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
+import { brickFactory } from '../brick-factory';
+import { FactoryParade } from '../brick-factory/FactoryParade';
+import { FactoryBottom, factoryGround } from '../brick-factory/FactoryScene';
 import { lanternGrove } from '../lantern-grove';
 import { groveDressing } from '../lantern-grove/dressing';
 import { GroveParade } from '../lantern-grove/GroveParade';
@@ -61,9 +64,6 @@ import { RoadParade } from '../road-crew/RoadParade';
 import { tenBoatDock } from '../ten-boat-dock';
 import { DockParade } from '../ten-boat-dock/DockParade';
 import { DockBottom, dockGround } from '../ten-boat-dock/DockScene';
-import { brickFactory } from '../brick-factory';
-import { FactoryParade } from '../brick-factory/FactoryParade';
-import { FactoryBottom, factoryGround } from '../brick-factory/FactoryScene';
 import { treasureBeach } from '../treasure-beach';
 import { BeachParade } from '../treasure-beach/BeachParade';
 import { BeachBottom, beachGround } from '../treasure-beach/BeachScene';
@@ -203,27 +203,27 @@ function show(
           factory !== undefined
             ? brickFactory.id
             : beach !== undefined
-            ? treasureBeach.id
-            : dockPlanks !== undefined
-              ? tenBoatDock.id
-              : groveLanterns !== undefined
-                ? lanternGrove.id
-                : roadCrewStones === undefined
-                  ? undefined
-                  : roadCrew.id
+              ? treasureBeach.id
+              : dockPlanks !== undefined
+                ? tenBoatDock.id
+                : groveLanterns !== undefined
+                  ? lanternGrove.id
+                  : roadCrewStones === undefined
+                    ? undefined
+                    : roadCrew.id
         }
         ground={
           factory !== undefined
             ? factoryGround
             : beach !== undefined
-            ? beachGround
-            : dockPlanks !== undefined
-              ? dockGround
-              : groveLanterns !== undefined
-                ? groveGround
-                : roadCrewStones === undefined
-                  ? undefined
-                  : roadGround
+              ? beachGround
+              : dockPlanks !== undefined
+                ? dockGround
+                : groveLanterns !== undefined
+                  ? groveGround
+                  : roadCrewStones === undefined
+                    ? undefined
+                    : roadGround
         }
         dressing={groveLanterns === undefined ? undefined : groveDressing}
         bottom={
@@ -3170,7 +3170,9 @@ describe.each(FIT_VIEWPORTS)(
         kilnAt[name] = Math.round(oven?.left ?? 0);
         if (name === 'no regrouping') {
           // The brick just made, in the kiln's mouth, is drawn the size of a brick in the tray.
-          const made = document.querySelector('[data-part="kiln-brick"] svg')?.getBoundingClientRect();
+          const made = document
+            .querySelector('[data-part="kiln-brick"] svg')
+            ?.getBoundingClientRect();
           const inTray = document
             .querySelector('[data-testid="factory-tray"] [data-set="true"] svg')
             ?.getBoundingClientRect();
@@ -3181,16 +3183,23 @@ describe.each(FIT_VIEWPORTS)(
           // Ten units, five and five: the gap after the fifth is wider than the others, every unit
           // is drawn 22 px or more (its edge included), and the rod is as long as the row.
           const units = [
-            ...document.querySelectorAll('[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-unit] rect[data-part="clay-face"]'),
+            ...document.querySelectorAll(
+              '[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-unit] rect[data-part="clay-face"]',
+            ),
           ].map((u) => u.getBoundingClientRect());
           expect(units.length, name).toBe(10);
           const edge = 1.8;
           for (const u of units) expect(u.width + edge, name).toBeGreaterThanOrEqual(22);
           const gaps = units.slice(1).map((u, i) => u.left - (units[i] as DOMRect).right);
           const five = gaps[4] as number;
-          for (const [i, g] of gaps.entries()) if (i !== 4) expect(five, name).toBeGreaterThan(g + 3);
-          const rod = boxOf('[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-clay="rod"]');
-          const row = boxOf('[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-clay="ten-units"]');
+          for (const [i, g] of gaps.entries())
+            if (i !== 4) expect(five, name).toBeGreaterThan(g + 3);
+          const rod = boxOf(
+            '[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-clay="rod"]',
+          );
+          const row = boxOf(
+            '[data-testid="factory-pair"] :is([data-part="before"], [data-part="after"]) [data-clay="ten-units"]',
+          );
           expect(rod?.width).toBeCloseTo(row?.width ?? 0, 0);
           expect(rod?.left).toBeCloseTo(row?.left ?? 0, 0);
         }
@@ -3207,7 +3216,11 @@ describe.each(FIT_VIEWPORTS)(
       const item = engine.generateItem(template, 1);
       for (const given of [ONE_FUSE, ONE_TRADE, TWO_TRADES]) {
         const boxes = () =>
-          [...document.querySelectorAll('[data-testid="factory-pair"] [data-part="before"], [data-testid="factory-pair"] [data-part="after"]')].map((el) => {
+          [
+            ...document.querySelectorAll(
+              '[data-testid="factory-pair"] [data-part="before"], [data-testid="factory-pair"] [data-part="after"]',
+            ),
+          ].map((el) => {
             const r = el.getBoundingClientRect();
             return [r.left, r.top, r.width, r.height].map(Math.round).join(',');
           });
@@ -3341,7 +3354,9 @@ describe.each(FIT_VIEWPORTS)(
               return { left, top, right, bottom, width: right - left, height: bottom - top };
             };
             const boxOfPiece = (el: Element) =>
-              el.getAttribute('data-part') === 'storehouse' ? drawn(el) : el.getBoundingClientRect();
+              el.getAttribute('data-part') === 'storehouse'
+                ? drawn(el)
+                : el.getBoundingClientRect();
             const inside = (el: Element) => {
               const r = boxOfPiece(el);
               return (
@@ -3376,11 +3391,14 @@ describe.each(FIT_VIEWPORTS)(
               if (a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY) a.finish();
             }
             const bricks = [
-              ...(parade?.querySelectorAll('[data-testid="factory-parade-bricks"] > div > svg') ?? []),
+              ...(parade?.querySelectorAll('[data-testid="factory-parade-bricks"] > div > svg') ??
+                []),
             ];
             expect(bricks.length, what).toBe(made);
             for (const b of bricks) {
-              expect(b.getBoundingClientRect().width, `${what}: brick size`).toBeGreaterThanOrEqual(40);
+              expect(b.getBoundingClientRect().width, `${what}: brick size`).toBeGreaterThanOrEqual(
+                40,
+              );
             }
             const groups = [...(parade?.querySelectorAll('[data-group]') ?? [])].map((x) =>
               Number(x.getAttribute('data-group')),

@@ -23,7 +23,13 @@ export default function BrickFactoryWorkshop({ request, runner, onExit }: AppWor
       done: 'ui.factory.done',
       ground: factoryGround,
       bottom: (p, moment) => (
-        <FactoryBottom done={p.done} total={p.total} reward={reward} tally={tally} moment={moment} />
+        <FactoryBottom
+          done={p.done}
+          total={p.total}
+          reward={reward}
+          tally={tally}
+          moment={moment}
+        />
       ),
       over: (p, moment) => (
         <BrickFlight

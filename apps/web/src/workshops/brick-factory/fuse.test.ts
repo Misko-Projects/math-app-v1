@@ -94,7 +94,8 @@ describe('the fuse and the trade', () => {
         const shown = steps.map((s) => s.place).sort();
         const readable =
           item.widget.format !== 'number-pad' || item.widget.expression !== undefined;
-        if (readable && p.unknown === 'result') expect(shown, `${t.id} ${p.a}${op}${p.b}`).toEqual(want);
+        if (readable && p.unknown === 'result')
+          expect(shown, `${t.id} ${p.a}${op}${p.b}`).toEqual(want);
         for (const s of steps) {
           expect(want, `${t.id} ${p.a}${op}${p.b}`).toContain(s.place);
           expect(s.kind, t.id).toBe(op === '+' ? 'fuse' : 'trade');
@@ -121,7 +122,9 @@ describe('the fuse and the trade', () => {
         const p = params(item);
         // Every step is a real rearrangement of the same number: fuses toward canonical, trades away.
         for (const s of steps)
-          expect(s.kind, `${t.id} ${p.from}->${p.to}`).toBe(p.to === 'canonical' ? 'fuse' : 'trade');
+          expect(s.kind, `${t.id} ${p.from}->${p.to}`).toBe(
+            p.to === 'canonical' ? 'fuse' : 'trade',
+          );
         if (steps.length > 0) regroups += 1;
       }
     expect(regroups).toBeGreaterThan(50);

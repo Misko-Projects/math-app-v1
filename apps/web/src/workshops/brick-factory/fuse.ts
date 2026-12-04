@@ -18,10 +18,7 @@ export type FactoryView =
   /** A wrong answer: the clay slumps back into a lump. */
   | { kind: 'lump' };
 
-export function factoryView(
-  given: { widget: WidgetConfig } | null,
-  right: boolean,
-): FactoryView {
+export function factoryView(given: { widget: WidgetConfig } | null, right: boolean): FactoryView {
   if (!given) return null;
   return right ? { kind: 'made', steps: regroupingOf(given.widget) } : { kind: 'lump' };
 }

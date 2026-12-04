@@ -16,8 +16,8 @@ export * from './learner';
 // A number-line item's answer from its widget alone (#28 W4: a workshop shows how close an
 // answer came): a pure function of the config.
 export { numberLineAnswer } from './numberLineAnswer';
+export { DAY_MS, type EngineParams, PARAMS } from './params';
 // The fuses and trades an item's own numbers make (#29 W5: the Brick Factory shows them).
 export { fusesOf, type RegroupStep, regroupingOf, tradesOf } from './regrouping';
-export { DAY_MS, type EngineParams, PARAMS } from './params';
 export { createRng, fnv1a32, type Rng } from './rng';
 export * from './signals';

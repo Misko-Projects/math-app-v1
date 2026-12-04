@@ -200,7 +200,9 @@ test('a child plays a Brick Factory request with wrong and right answers: the lu
     if (want.length > 0) fused += 1;
     if (want.length < 2) expect(await kilnX()).toBe(ovenAt);
     const made = Number(await tray.getAttribute('data-made'));
-    expect(made === bricks + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(true);
+    expect(made === bricks + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(
+      true,
+    );
     bricks = made;
     await expect(tray).toHaveAccessibleName(`Your bricks: ${bricks}`);
   }

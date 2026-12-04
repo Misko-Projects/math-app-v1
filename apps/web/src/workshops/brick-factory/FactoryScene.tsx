@@ -52,7 +52,17 @@ const unitX = (i: number) => i * (UNIT + UNIT_GAP) + (i >= 5 ? FIVE_GAP : 0);
 export const ROW_W = unitX(9) + UNIT;
 
 /** A bar of clay `w` × `UNIT` at (x, y): face, lower side, edge. The edge's outside is the box. */
-function ClayBar({ w, x = 0, y = 0, stitch = true }: { w: number; x?: number; y?: number; stitch?: boolean }) {
+function ClayBar({
+  w,
+  x = 0,
+  y = 0,
+  stitch = true,
+}: {
+  w: number;
+  x?: number;
+  y?: number;
+  stitch?: boolean;
+}) {
   const h = UNIT;
   const i = EDGE / 2;
   return (
@@ -60,12 +70,7 @@ function ClayBar({ w, x = 0, y = 0, stitch = true }: { w: number; x?: number; y?
       <rect x={i} y={i} width={w - EDGE} height={h - EDGE} rx="4" fill={CLAY.fill} />
       <rect x={i} y={h * 0.64} width={w - EDGE} height={h * 0.36 - i} rx="3" fill={CLAY.side} />
       {stitch ? (
-        <path
-          d={`M5 6H${w - 5}`}
-          stroke={CLAY.stitch}
-          strokeWidth="1.1"
-          strokeDasharray="2.4 2"
-        />
+        <path d={`M5 6H${w - 5}`} stroke={CLAY.stitch} strokeWidth="1.1" strokeDasharray="2.4 2" />
       ) : null}
       <rect
         x={i}

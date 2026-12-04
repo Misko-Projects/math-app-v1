@@ -456,10 +456,10 @@ export {
   registeredRuleIds,
 } from './misconceptions';
 export { numberLineAnswer } from './numberLineAnswer';
-export { fusesOf, type RegroupStep, regroupingOf, tradesOf } from './regrouping';
 export { DAY_MS, type EngineParams, PARAMS } from './params';
 export * from './placement';
 export * from './planner';
+export { fusesOf, type RegroupStep, regroupingOf, tradesOf } from './regrouping';
 export { createRng, fnv1a32, type Rng } from './rng';
 export * from './signals';
 export { detectStrategies } from './strategies';
