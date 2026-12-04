@@ -10,7 +10,7 @@ import { generateItem, generateItemFromParams, itemFeatures } from '../../items/
 import { itemExampleCorrect, itemSolution, replaySteps } from '../../items/solution';
 import { roundDownAlways, roundWrongPlace } from '../../misconceptions/rules/rounding';
 import { GenerationError } from '../types';
-import { roundOptions } from './round';
+import { pvRound, roundOptions } from './round';
 import { roundTo } from './round-model';
 
 function tpl(format: ItemFormat, representation: Representation = 'symbols'): ItemTemplate {
@@ -143,6 +143,24 @@ describe('pv.round', () => {
       expect((max - min) / ticksEvery).toBe(20);
     },
   );
+
+  it('the placement never draws n within half a tick of the answer, where n itself would snap onto it (#28 R1)', () => {
+    const t = tpl('number-line-place', 'number-line');
+    for (const n of [301, 304, 305, 396, 399]) {
+      expect(pvRound.accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(false);
+    }
+    for (const n of [306, 394, 347]) {
+      expect(pvRound.accepts({ n, place: 100, allowHalfway: true }, t), String(n)).toBe(true);
+    }
+    // The pad and the pick still draw them: only a placement snaps.
+    expect(pvRound.accepts({ n: 301, place: 100, allowHalfway: true }, tpl('number-pad'))).toBe(
+      true,
+    );
+    // Every ten is a whole tick or more from n.
+    for (let n = 11; n < 100; n += 1) {
+      if (n % 10 !== 0) expect(pvRound.accepts({ n, place: 10, allowHalfway: true }, t)).toBe(true);
+    }
+  });
 
   it('features follow the params', () => {
     const t = tpl('number-pad');

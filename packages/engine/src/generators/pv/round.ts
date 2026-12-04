@@ -77,10 +77,13 @@ export const pvRound: GeneratorDef = {
   ],
   sample: (spec, rng) => sampleAll(spec, rng),
   derive: (p) => ({ result: roundParts(p).result }),
-  accepts(p) {
-    const { n, place, mid } = roundParts(p);
+  accepts(p, t) {
+    const { n, place, mid, result } = roundParts(p);
     if (!PLACES.has(place) || !Number.isInteger(n)) return false;
     if (p.allowHalfway === false && n === mid) return false;
+    // The placement snaps to ticks a tenth of the place apart and accepts half a tick: n within
+    // that of the answer (301 → 300) would land on it, so placing n itself would score.
+    if (t.format === 'number-line-place' && Math.abs(n - result) <= place / 20) return false;
     // A multiple of the place rounds to itself; there is nothing to decide.
     return n > 0 && n % place !== 0;
   },
