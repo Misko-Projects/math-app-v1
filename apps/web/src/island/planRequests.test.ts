@@ -121,7 +121,8 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('garden-terraces').id).toBe('garden-terraces');
     expect(workshopFor('bakery').id).toBe('bakery');
     expect(workshopFor('market').id).toBe('market');
-    expect(workshopFor('clock-tower').id).toBe('practice-pier');
+    expect(workshopFor('clock-tower').id).toBe('clock-tower');
+    expect(workshopFor('builders-yard').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -132,6 +133,7 @@ describe('workshop registration (02 §5.6)', () => {
       'garden-terraces',
       'bakery',
       'market',
+      'clock-tower',
     ]);
   });
 
@@ -569,6 +571,42 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('market', 'MEA.04')).toBe('practice-pier');
     expect(route('market', 'MUL.23')).toBe('practice-pier');
     expect(route('market', 'PUZ.09')).toBe('practice-pier');
+  });
+
+  // #31 W9: the tower hosts the lesson and a constructed template of every time skill whose lesson
+  // is a clock (measured for every TIM skill), so once it stands the planner sends their requests
+  // there; elapsed time (TIM.06, TIM.07) plays as setting the clock. One skill a test.
+  it.each([
+    'TIM.01',
+    'TIM.04',
+    'TIM.09',
+    'TIM.02',
+    'TIM.10',
+    'TIM.11',
+    'TIM.03',
+    'TIM.06',
+    'TIM.07',
+  ])(
+    'telling time (%s) plays on the pier, then at the Clock Tower once it stands (#31 W9)',
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['clock-tower'])).toEqual(['clock-tower']);
+    },
+  );
+
+  // TIM.08's lesson orders events and TIM.05's sorts morning from evening: not tower formats.
+  it.each(['TIM.08', 'TIM.05'])(
+    'with the Clock Tower standing, %s stays on the pier (#31 W9)',
+    async (skillId) => {
+      expect(await playedFor(skillId, ['clock-tower'])).toEqual(['practice-pier']);
+    },
+  );
+
+  it('the Clock Tower plays its strand only (#31 W9)', () => {
+    expect(route('clock-tower', 'TIM.01')).toBe('clock-tower');
+    expect(route('clock-tower', 'TIM.07')).toBe('clock-tower');
+    expect(route('clock-tower', 'MON.02')).toBe('practice-pier');
+    expect(route('clock-tower', 'MEA.04')).toBe('practice-pier');
   });
 
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {

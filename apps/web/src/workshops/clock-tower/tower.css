@@ -1,0 +1,259 @@
+/*
+ * The Clock Tower & Ferry's ground (05 §4 W9; felt & stitch, 05 §11): a harbour by day, in the
+ * margins only. The pier's own felt day sky behind the header and down the 24 px sides, and from
+ * the mat's foot soft blue water with a stitched wave line along its top edge. The mat stays the
+ * shared linen, so every counted and read mark in the widget keeps its lesson contrast. Literal
+ * colours: the screen is not inside a felt scene root.
+ *
+ * In the band a child counts the tickets (paper with a coral stub and an ink-brown contour) on the
+ * jetty's planks. The beads have a dark edge.
+ */
+.ni-tower {
+  --tower-sky: #c3d9e6;
+  --tower-water: #a9c8d8;
+  --tower-water-edge: #6f97ae;
+  --tower-ink: #5a4532;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--tower-sky);
+  background-blend-mode: soft-light;
+}
+.ni-tower__water {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--tower-water-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--tower-water);
+  background-blend-mode: soft-light;
+}
+/* A stitch of cream thread just under the water's edge. */
+.ni-tower__water::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the tickets (the product), edged to read on the water. */
+.ni-tower-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--tower-ink);
+}
+.ni-tower-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-tower-beads [role="progressbar"] {
+  gap: 3px;
+}
+
+/* The tickets in fives, one row, on the jetty's boards. */
+.ni-tower-tray {
+  gap: 0.75rem;
+}
+/* A narrow screen (the 800 px portrait tablet): the fives stack and the beads wrap in fives. */
+@media (max-width: 899px) {
+  .ni-tower-tray {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+  }
+  .ni-tower-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/* The ticket at the window is laid down (a still under reduced motion). */
+@keyframes ni-tower-ticket {
+  0% {
+    transform: translateY(-8px) rotate(-6deg);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-tower-ticket {
+  animation: ni-tower-ticket 260ms ease-out 1 backwards;
+}
+
+/* The tray (as the Market's): the newest ticket settles, a wrong try wobbles the next place, a full tray hops. */
+@keyframes ni-tower-set {
+  0% {
+    transform: scale(0.6);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-tower-slot[data-set="true"][data-newest="true"] {
+  animation: ni-tower-set 300ms ease-out 600ms 1 backwards;
+}
+@keyframes ni-tower-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+.ni-tower-slot[data-wobble="true"] {
+  animation: ni-tower-wobble 900ms ease-in-out 1;
+}
+@keyframes ni-tower-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+}
+[data-testid="tower-tray"][data-hop="true"] .ni-tower-slot > * {
+  animation: ni-tower-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 40ms);
+}
+
+/* The summary's picture: the harbour by day in felt, with an even stitch inside its edge. */
+.ni-tower-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d9e6;
+  background-blend-mode: soft-light;
+}
+.ni-tower-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-tower-panel__water {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #a9c8d8;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #6f97ae;
+}
+/* The summary's jetty: long boards running its length (no cross joints), on two mooring posts. */
+.ni-tower-panel__jetty {
+  border-radius: 4px;
+  border: 2px solid #8e6741;
+  background:
+    linear-gradient(
+      180deg,
+      transparent 0 30%,
+      rgb(142 103 65 / 0.6) 30% 40%,
+      transparent 40% 62%,
+      rgb(142 103 65 / 0.6) 62% 72%,
+      transparent 72%
+    ),
+    #d2a874;
+}
+.ni-tower-panel__jetty::before,
+.ni-tower-panel__jetty::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 6px;
+  height: 8px;
+  border-radius: 0 0 2px 2px;
+  background: #8e6741;
+}
+.ni-tower-panel__jetty::before {
+  left: 14px;
+}
+.ni-tower-panel__jetty::after {
+  right: 14px;
+}
+/* The Build button's hammer, on the Build button's cloud felt, as a sign. */
+.ni-tower-hammer {
+  border: 3px solid #bfa27a;
+  background: #fffbf2;
+}
+@keyframes ni-tower-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-tower-store {
+  0% {
+    transform: translateX(-10px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+/* The waiting ferry glides in to the jetty after the tickets have gone (it ends where it rests). */
+@keyframes ni-tower-dock {
+  0% {
+    transform: translateX(-14px);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-tower-arrive {
+  animation: ni-tower-arrive 800ms ease-out 1 backwards;
+}
+.ni-tower-store {
+  animation: ni-tower-store 1200ms ease-out 800ms 1 backwards;
+}
+.ni-tower-dock {
+  animation: ni-tower-dock 900ms ease-out 2000ms 1 backwards;
+}
+
+/* Reduced motion: every picture is its still, at once. */
+@media (prefers-reduced-motion: reduce) {
+  .ni-tower-slot[data-set="true"][data-newest="true"],
+  .ni-tower-slot[data-wobble="true"],
+  [data-testid="tower-tray"][data-hop="true"] .ni-tower-slot > *,
+  .ni-tower-arrive,
+  .ni-tower-store,
+  .ni-tower-dock,
+  .ni-tower-ticket {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-tower-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-tower-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="tower-tray"][data-hop="true"] .ni-tower-slot > *,
+[data-reduced-motion="true"] .ni-tower-arrive,
+[data-reduced-motion="true"] .ni-tower-store,
+[data-reduced-motion="true"] .ni-tower-dock,
+[data-reduced-motion="true"] .ni-tower-ticket {
+  animation: none;
+}
