@@ -120,7 +120,8 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('brick-factory').id).toBe('brick-factory');
     expect(workshopFor('garden-terraces').id).toBe('garden-terraces');
     expect(workshopFor('bakery').id).toBe('bakery');
-    expect(workshopFor('market').id).toBe('practice-pier');
+    expect(workshopFor('market').id).toBe('market');
+    expect(workshopFor('clock-tower').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -130,6 +131,7 @@ describe('workshop registration (02 §5.6)', () => {
       'brick-factory',
       'garden-terraces',
       'bakery',
+      'market',
     ]);
   });
 
@@ -476,7 +478,7 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     },
   );
 
-  it('the garden takes no number-pad request of another strand; length and sharing stay on the pier (#30)', async () => {
+  it('the garden takes no number-pad request of another strand (#30)', async () => {
     expect(route('garden-terraces', 'MUL.09')).toBe('garden-terraces');
     expect(route('garden-terraces', 'MEA.17')).toBe('garden-terraces');
     expect(route('garden-terraces', 'ADD.04')).toBe('practice-pier');
@@ -484,6 +486,10 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(await playedFor('MDA.03', ['brick-factory', 'garden-terraces'])).toEqual([
       'brick-factory',
     ]);
+  });
+
+  // Split from the test above (three planner sweeps ran 1.7 s locally; CI's limit is 5 s a test).
+  it('length and sharing stay on the pier with the garden built (#30)', async () => {
     // Length (the Builder's Yard's) and equal sharing (the Bakery's lesson) wait for their workshops.
     expect(await playedFor('MEA.03', ['garden-terraces'])).toEqual(['practice-pier']);
     expect(await playedFor('MUL.05', ['garden-terraces'])).toEqual(['practice-pier']);
@@ -516,6 +522,53 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     ['FRA.06', 'practice-pier'],
   ])('with the garden and the Bakery standing, %s plays at %s (#30 W7)', async (skillId, where) => {
     expect(await playedFor(skillId, ['garden-terraces', 'bakery'])).toEqual([where]);
+  });
+
+  // #31 W8: the Market hosts the lesson and a constructed template of the money skills and of the
+  // story-problem lessons, so once it stands the planner sends their requests there (measured for
+  // every MON, ADD and MDA skill). One skill a test.
+  it.each([
+    'MON.02',
+    'MON.03',
+    'MON.04',
+    'MON.05',
+    'MON.06',
+    'MON.07',
+    'ADD.12',
+    'MDA.06',
+    'MDA.19',
+    'MDA.20',
+  ])(
+    'money and story problems (%s) play on the pier, then at the Market once it stands (#31 W8)',
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['market'])).toEqual(['market']);
+    },
+  );
+
+  // Nothing leaves the dock or the factory: their lessons are formats the Market does not host.
+  // MON.01 (a number-pad lesson) and MON.08 (an order lesson) stay on the pier.
+  it.each([
+    ['ADD.06', 'ten-boat-dock', ['market', 'ten-boat-dock']],
+    ['ADD.21', 'ten-boat-dock', ['market', 'ten-boat-dock']],
+    ['MDA.03', 'brick-factory', ['market', 'brick-factory']],
+    ['MDA.15', 'brick-factory', ['market', 'brick-factory']],
+    ['MON.01', 'practice-pier', ['market']],
+    ['MON.08', 'practice-pier', ['market']],
+  ] as const)(
+    'with the Market standing, %s plays at %s (#31 W8)',
+    async (skillId, where, buildings) => {
+      expect(await playedFor(skillId, [...buildings])).toEqual([where]);
+    },
+  );
+
+  it('the Market plays its strands only (#31 W8)', () => {
+    expect(route('market', 'MON.07')).toBe('market');
+    expect(route('market', 'ADD.12')).toBe('market');
+    expect(route('market', 'MDA.19')).toBe('market');
+    expect(route('market', 'MEA.04')).toBe('practice-pier');
+    expect(route('market', 'MUL.23')).toBe('practice-pier');
+    expect(route('market', 'PUZ.09')).toBe('practice-pier');
   });
 
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {

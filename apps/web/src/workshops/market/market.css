@@ -1,0 +1,247 @@
+/*
+ * The Market's ground (05 §4 W8; felt & stitch, 05 §11): a grassy market square by day, in the
+ * margins only. The pier's own felt day sky behind the header and down the 24 px sides, and from
+ * the mat's foot a soft green square with a stitch along its top edge. The mat stays the shared
+ * linen, so every counted and read mark in the widget keeps its lesson contrast. Literal colours:
+ * the screen is not inside a felt scene root.
+ *
+ * In the band a child reads the signs (ink #4a3220 on cream #fbf3dc, 11:1) and counts the island
+ * coins (gold with a deep-gold edge). The table is painted blue felt, the stall wood. The beads
+ * have a dark edge.
+ */
+.ni-market {
+  --market-sky: #c3d9e6;
+  --market-floor: #dbe6b4;
+  --market-floor-edge: #9db36a;
+  --market-ink: #5a4532;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--market-sky);
+  background-blend-mode: soft-light;
+}
+.ni-market__square {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--market-floor-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--market-floor);
+  background-blend-mode: soft-light;
+}
+/* A stitch of cream thread just under the floor's edge. */
+.ni-market__square::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the island coins (the product), edged to read on the square. */
+.ni-market-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--market-ink);
+}
+.ni-market-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-market-beads [role="progressbar"] {
+  gap: 3px;
+}
+
+/*
+ * A price tag: an amount, written as the widgets write it, on its own framed card (an object, never
+ * a bare number beside another). Its ink (#4a3220) is 11:1 on its cream (#fbf3dc).
+ */
+.ni-market-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid #8a5626;
+  border-radius: 6px;
+  background: #fbf3dc;
+  color: #4a3220;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
+}
+/*
+ * The count's two ends wear the room's own cards: the price the "Buy it for" card's sunshine felt,
+ * what was paid the "They gave" card's cloud felt (money.css `.ni-money__tag`), each with that
+ * card's edge, so a child sees where the count starts and where it must end. Ink stays 3:1+.
+ */
+.ni-market-sign[data-sign="price"] {
+  border: 3px solid var(--color-sunshine-deep);
+  background: var(--color-sunshine-light);
+}
+.ni-market-sign[data-sign="paid"] {
+  border: 3px solid var(--color-pebble-deep);
+  background: var(--color-cloud);
+}
+
+/* A right answer: the count is laid out in turn, the price first, then each coin and its sign. */
+@keyframes ni-market-lay {
+  0% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-market-lay,
+.ni-market-sign[data-sign="step"],
+.ni-market-sign[data-sign="paid"] {
+  animation: ni-market-lay var(--t, 220ms) ease-out var(--d, 0ms) 1 backwards;
+}
+
+/* The island coins in fives, one row. */
+.ni-market-tray {
+  gap: 0.75rem;
+}
+/* A narrow screen (the 800 px portrait tablet): the fives stack and the beads wrap in fives. */
+@media (max-width: 899px) {
+  .ni-market-tray {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+  }
+  .ni-market-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/* The tray (as the garden's): the newest coin settles, a wrong try wobbles the next place, a full tray hops. */
+@keyframes ni-market-set {
+  0% {
+    transform: scale(0.6);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-market-slot[data-set="true"][data-newest="true"] {
+  animation: ni-market-set 300ms ease-out 600ms 1 backwards;
+}
+@keyframes ni-market-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+.ni-market-slot[data-wobble="true"] {
+  animation: ni-market-wobble 900ms ease-in-out 1;
+}
+@keyframes ni-market-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+}
+[data-testid="market-tray"][data-hop="true"] .ni-market-slot > * {
+  animation: ni-market-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 40ms);
+}
+
+/* The summary's picture: the market square by day in felt, with an even stitch inside its edge. */
+.ni-market-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d9e6;
+  background-blend-mode: soft-light;
+}
+.ni-market-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-market-panel__square {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #dbe6b4;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #9db36a;
+}
+@keyframes ni-market-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-market-store {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-market-arrive {
+  animation: ni-market-arrive 800ms ease-out 1 backwards;
+}
+.ni-market-store {
+  animation: ni-market-store 1200ms ease-out 800ms 1 backwards;
+}
+
+/* Reduced motion: every picture is its still, at once. */
+@media (prefers-reduced-motion: reduce) {
+  .ni-market-slot[data-set="true"][data-newest="true"],
+  .ni-market-slot[data-wobble="true"],
+  [data-testid="market-tray"][data-hop="true"] .ni-market-slot > *,
+  .ni-market-arrive,
+  .ni-market-store,
+  .ni-market-lay,
+  .ni-market-sign[data-sign],
+  .ni-market-slot[data-set="true"] .ni-market-piece {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-market-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-market-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="market-tray"][data-hop="true"] .ni-market-slot > *,
+[data-reduced-motion="true"] .ni-market-arrive,
+[data-reduced-motion="true"] .ni-market-store,
+[data-reduced-motion="true"] .ni-market-lay,
+[data-reduced-motion="true"] .ni-market-sign[data-sign],
+[data-reduced-motion="true"] .ni-market-slot[data-set="true"] .ni-market-piece {
+  animation: none;
+}

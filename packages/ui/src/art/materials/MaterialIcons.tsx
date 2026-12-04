@@ -16,7 +16,7 @@ import {
  * product), in felt (slice 6, MaterialSvg.tsx): a few cut felt pieces with a little thickness (a
  * side piece or rim), a thin same-hue silhouette edge only as dark as 3:1 needs, a soft CSS lift,
  * no gloss. Every icon has its own silhouette (06 §7: never colour alone): the stone a wide flat
- * oval, the light a lidded jar, the plank a long slanted board, the coin a round disc.
+ * oval, the light a lidded jar, the plank a long slanted board, the coin a scalloped token.
  */
 
 /** Road stone (Road Crew): a flat felt pebble with a side, like the identical stones on the road. */
@@ -182,27 +182,51 @@ export function BreadIcon(props: ArtProps) {
   );
 }
 
+/** An eight-lobed edge around (32, 33): each lobe an arc between two of its neighbours' valleys. */
+function scallopPath(r: number, lobes = 8, depth = 3.2): string {
+  const at = (deg: number, rr: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${(32 + rr * Math.cos(a)).toFixed(2)} ${(33 + rr * Math.sin(a)).toFixed(2)}`;
+  };
+  const step = 360 / lobes;
+  const valley = r - depth;
+  const bulge = (2 * Math.PI * r) / lobes / 2;
+  let d = `M${at(-90 - step / 2, valley)}`;
+  for (let i = 0; i < lobes; i++) {
+    const end = -90 + step / 2 + i * step;
+    d += `A${bulge.toFixed(2)} ${bulge.toFixed(2)} 0 0 1 ${at(end, valley)}`;
+  }
+  return `${d}Z`;
+}
+
 /**
- * Coin (the island's own market coin, not US money): a gold felt disc with a stitched rim ring and a
- * shell sewn on its face. Same felt treatment as the money coins (slice 4b): a thin same-hue edge,
- * a small lift, no gloss.
+ * Coin (the island's own market coin, the Market's product, never US money): a gold felt token with
+ * an eight-lobed scalloped edge, a stitched scallop inside it and a palm sewn on its face. No money
+ * coin is scalloped, gold or palm-faced (the money is round, copper or silver, with a shell, a wave,
+ * a star or a sun), so a child never takes it for money to count (05 §4 W8). No value on it.
  */
 export function CoinIcon(props: ArtProps) {
-  const disc = 'M32 12a21 21 0 1 1 0 42a21 21 0 1 1 0-42z';
+  const edge = scallopPath(22);
   return (
     <MaterialSvg id="coin" {...props}>
-      <path d={disc} {...filled('sunshine')} />
-      <MatGrain d={disc} />
-      <MatStitch d="M32 17.5a15.5 15.5 0 1 1 0 31a15.5 15.5 0 1 1 0-31z" color="sunshine-deep" />
+      <path d={edge} {...filled('sunshine')} />
+      <MatGrain d={edge} />
+      <MatStitch d={scallopPath(17, 8, 2.4)} color="sunshine-deep" />
       <path
-        d="M32 41L24 30.5Q32 22 40 30.5Z M32 41L28 28.2M32 41V26.2M32 41L36 28.2"
-        fill={paint('sunshine-light')}
-        stroke={paint('sunshine-deep')}
-        strokeWidth={2.2}
-        strokeLinejoin="round"
+        d="M31 45Q30 37 33 29"
+        fill="none"
+        stroke={paint('wood-deep')}
+        strokeWidth={2.6}
         strokeLinecap="round"
       />
-      <Contour d={disc} color="sunshine-deep" />
+      <path
+        d="M33 29Q27 24 22 27Q27 26 33 29Q31 22 26 20Q32 21 33 29Q37 22 43 22Q37 24 33 29Q40 27 43 32Q38 28 33 29Z"
+        fill={paint('leaf')}
+        stroke={paint('leaf-deep')}
+        strokeWidth={1.4}
+        strokeLinejoin="round"
+      />
+      <Contour d={edge} color="sunshine-deep" />
     </MaterialSvg>
   );
 }

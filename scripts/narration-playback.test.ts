@@ -77,12 +77,23 @@ afterAll(() => {
   if (outDir) rmSync(outDir, { recursive: true, force: true });
 });
 
+/**
+ * The first id of each narration namespace (`noun.shell` → `shell` for `noun`), found once for
+ * the file: looking it up per slot of every line scanned every key for each, and the two sweeps
+ * below sat at Vitest's 5 s limit in CI as content grew (PRs #180, #181).
+ */
+const FIRST_IDS = (() => {
+  const first = new Map<string, string>();
+  for (const k of Object.keys(narration)) {
+    const ns = k.split('.')[0] ?? '';
+    if (!first.has(ns)) first.set(ns, k.split('.')[1] ?? '');
+  }
+  return first;
+})();
+
 /** One sample value per slot type, so every line can be planned (03 §8.3). */
 function sampleVars(clips: readonly string[]): Record<string, string | number> {
-  const firstId = (ns: string) =>
-    Object.keys(narration)
-      .find((k) => k.startsWith(`${ns}.`))
-      ?.split('.')[1] ?? '';
+  const firstId = (ns: string) => FIRST_IDS.get(ns) ?? '';
   const vars: Record<string, string | number> = {};
   for (const clip of clips) {
     const token = clip.startsWith('$') ? parseSlotToken(clip) : null;
@@ -108,14 +119,15 @@ function sampleVars(clips: readonly string[]): Record<string, string | number> {
   return vars;
 }
 
-/**
- * Plans every line with sample vars and lists each spoken clip the manifest cannot play. With
- * `firstChoice`, a clip counts as missing unless its first candidate is there: the line's own
- * voice (02 §5.5) and, for a number that ends the sentence, its `.end` variant.
- */
-function missingClips(m: AudioManifest | null, firstChoice: boolean) {
-  const missing: string[] = [];
-  let planned = 0;
+type LinePlan = {
+  key: string;
+  clips: NonNullable<NonNullable<ReturnType<typeof planLine>>['clips']>;
+};
+let plansOnce: LinePlan[] | null = null;
+/** Every line planned with sample vars, once for the file (both sweeps read the same plans). */
+function linePlans(): LinePlan[] {
+  if (plansOnce) return plansOnce;
+  const plans: LinePlan[] = [];
   for (const [key, entry] of Object.entries(narration)) {
     let plan: ReturnType<typeof planLine>;
     try {
@@ -125,14 +137,28 @@ function missingClips(m: AudioManifest | null, firstChoice: boolean) {
       throw e;
     }
     if (!plan?.clips) continue;
-    planned += 1;
-    for (const clip of plan.clips) {
+    plans.push({ key, clips: plan.clips });
+  }
+  plansOnce = plans;
+  return plans;
+}
+
+/**
+ * Lists each spoken clip of every planned line (`linePlans`) the manifest cannot play. With
+ * `firstChoice`, a clip counts as missing unless its first candidate is there: the line's own
+ * voice (02 §5.5) and, for a number that ends the sentence, its `.end` variant.
+ */
+function missingClips(m: AudioManifest | null, firstChoice: boolean) {
+  const missing: string[] = [];
+  const plans = linePlans();
+  for (const { key, clips } of plans) {
+    for (const clip of clips) {
       if (clip.optional) continue;
       const tried = firstChoice ? clip.candidates.slice(0, 1) : clip.candidates;
       if (!tried.some((c) => m?.clips[c])) missing.push(`${key}: ${clip.candidates.join(' | ')}`);
     }
   }
-  return { missing, planned };
+  return { missing, planned: plans.length };
 }
 
 describe('stub render → A01 AudioManager', () => {

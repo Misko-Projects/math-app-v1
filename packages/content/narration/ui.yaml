@@ -2322,6 +2322,32 @@ ui.bakery.gull.none:
 ui.bakery.flat:
   text: "The bread went flat. Try again!"
   level: "1"
+# W8 Market (apps/web/src/workshops/market): what the market shows; never a number before an
+# answer is accepted, and never a number at all (the signs on the table carry the amounts).
+ui.market.done:
+  text: "All done! Look at your coins!"
+  level: "1"
+ui.market.tray:
+  text: "Your coins: {n}"
+  level: "1"
+ui.market.parade:
+  text: "{n} coins go to the storehouse"
+  level: "1"
+ui.market.market:
+  text: "The market"
+  level: "1"
+ui.market.coin:
+  text: "A new coin for the island!"
+  level: "1"
+ui.market.count:
+  text: "Look at the table. Count up to what was paid."
+  level: "2"
+ui.market.till:
+  text: "Look at the money on the table."
+  level: "1"
+ui.market.bag:
+  text: "Nothing on the table yet. Try again!"
+  level: "1"
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

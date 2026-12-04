@@ -99,6 +99,17 @@ export function glint(delay = 0): { className: string; style: CSSProperties } {
 /** Detail lines this thin are fine detail (large tier only), unless they are ink marks. */
 const HAIRLINE = 2.2;
 
+/** The island coin's scalloped edge on a sign, about 15 units across (MaterialIcons' CoinIcon). */
+const SCALLOP_SIGN = (() => {
+  const at = (deg: number, r: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  };
+  let d = `M${at(-112.5, 6)}`;
+  for (let i = 0; i < 8; i++) d += `A1.95 1.95 0 0 1 ${at(-67.5 + i * 45, 6)}`;
+  return `${d}Z`;
+})();
+
 const line = (color: PaletteColor, width: number = STROKE.detail) => ({
   // Only set when fine, so it never clears a className given before the spread.
   ...(width <= HAIRLINE && color !== 'ink' ? { className: FINE } : {}),
@@ -1172,9 +1183,14 @@ export function Icon({ kind }: { kind: IconKind }) {
       );
     case 'coin':
       return (
+        // The island coin (material/coin): a scalloped gold token with a palm, never a round coin.
         <g>
-          <circle r={7} {...filled('sunshine', 1.8)} />
-          <circle r={3.5} fill="none" stroke={paint('sunshine-deep')} strokeWidth={1.4} />
+          <path d={SCALLOP_SIGN} {...filled('sunshine', 1.8)} />
+          <path d="M-.5 5Q-1 1 .5-2.5" {...line('wood-deep', 1.4)} />
+          <path
+            d="M.5-2.5Q-2-4.5-4.5-3M.5-2.5Q3-4.5 4.5-2.5M.5-2.5Q1-5.5-1-6"
+            {...line('leaf-deep', 1.4)}
+          />
         </g>
       );
     case 'clock':
