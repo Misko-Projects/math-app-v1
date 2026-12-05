@@ -82,6 +82,12 @@ for (const viewport of VIEWPORTS) {
     await seedLocalChild(page, ADA, BEN);
     await seedLocalEvents(page, sharedIslandEvents);
     await openIsland(page, ADA.name);
+    // The shared island's dock brings Marlo when the island opens and the home is free: his
+    // arrival card shows (#25), and a tap sends it away before the home is used.
+    const arrival = page.getByTestId('arrival');
+    await expect(arrival).toHaveAttribute('data-residents', 'marlo');
+    await arrival.click();
+    await expect(arrival).toHaveCount(0);
 
     // The map: what both children built, and of the two on the same plots only the first.
     const scene = page.locator('[data-scene="island"]');
