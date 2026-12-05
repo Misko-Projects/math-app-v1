@@ -2444,6 +2444,28 @@ ui.station.waiting:
 ui.station.waiting-done:
   text: "Not this time."
   level: K
+# The Rhythm Orchard (#33 W12): its band, tray and summary. Never a number in the band, never a time.
+ui.orchard.done:
+  text: "All done! Look at your fruit!"
+  level: K
+ui.orchard.tray:
+  text: "Your fruit: {n}"
+  level: K
+ui.orchard.parade:
+  text: "{n} fruit go to the storehouse"
+  level: K
+ui.orchard.orchard:
+  text: "The fruit tree"
+  level: K
+ui.orchard.picked:
+  text: "You picked a fruit!"
+  level: K
+ui.orchard.waiting:
+  text: "The fruit is still here. Try again!"
+  level: K
+ui.orchard.waiting-done:
+  text: "Not this time."
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

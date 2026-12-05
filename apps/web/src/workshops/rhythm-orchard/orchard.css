@@ -1,0 +1,228 @@
+/*
+ * The Rhythm Orchard's ground (05 §4 W12; felt & stitch, 05 §11): an orchard meadow by day, in
+ * the margins only. The pier's own felt day sky behind the header and down the 24 px sides, and
+ * from the mat's foot a pale meadow with a stitch along its top edge. The mat stays the shared
+ * linen, so every counted and read mark in the widget keeps its lesson contrast. Literal colours:
+ * the screen is not inside a felt scene root.
+ *
+ * On the meadow a child counts fruit in the tray: the fruit's edge (wood-deep #6d5340) is 6:1 on
+ * the meadow (#dfe8c4), the empty place's dashed edge (#7a5233) 5.5:1. The beads have a dark edge.
+ */
+.ni-orchard {
+  --orchard-sky: #c3d9e6;
+  --orchard-meadow: #dfe8c4;
+  --orchard-meadow-edge: #a3b97c;
+  --orchard-ink: #4f5b45;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--orchard-sky);
+  background-blend-mode: soft-light;
+}
+.ni-orchard__meadow {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--orchard-meadow-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--orchard-meadow);
+  background-blend-mode: soft-light;
+}
+.ni-orchard__meadow::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the fruit (the fruit is the product). */
+.ni-orchard-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--orchard-ink);
+}
+.ni-orchard-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-orchard-beads [role="progressbar"] {
+  gap: 3px;
+}
+
+/* The fruit in fives, one row. */
+.ni-orchard-tray {
+  gap: 0.625rem;
+}
+/* The 800 px portrait tablet: the fives stack and the beads wrap in fives. */
+@media (max-width: 899px) {
+  .ni-orchard-tray {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+  }
+  .ni-orchard-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/*
+ * The waiting fruit sways on its stem to the beat (./pacing: one sway there and back per
+ * `--beat`, 1500–3000 ms, ±3°). Only a turn: no colour, size or brightness changes, nothing
+ * flashes, nothing falls. The tempo is set when the question appears (the tree remounts for each
+ * question) and never changes while it is open.
+ */
+@keyframes ni-orchard-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.ni-orchard-sway {
+  transform-origin: 15px 0;
+  animation: ni-orchard-sway var(--beat, 2000ms) ease-in-out infinite;
+}
+/* The basket comes in under the tree (a right pick, or waiting after a wrong try). */
+@keyframes ni-orchard-moment {
+  0% {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-orchard-moment {
+  animation: ni-orchard-moment 220ms ease-out 1 backwards;
+}
+@keyframes ni-orchard-set {
+  0% {
+    transform: translateY(-6px) scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-orchard-slot[data-set="true"][data-newest="true"] {
+  animation: ni-orchard-set 300ms ease-out 600ms 1 backwards;
+}
+@keyframes ni-orchard-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-2px) rotate(-10deg);
+  }
+  40%,
+  80% {
+    transform: translateX(2px) rotate(8deg);
+  }
+}
+.ni-orchard-slot[data-wobble="true"] {
+  animation: ni-orchard-wobble 900ms ease-in-out 1;
+}
+@keyframes ni-orchard-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-7px);
+  }
+}
+[data-testid="orchard-tray"][data-hop="true"] .ni-orchard-slot > span {
+  animation: ni-orchard-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-orchard-sway,
+  .ni-orchard-moment,
+  .ni-orchard-slot[data-set="true"][data-newest="true"],
+  .ni-orchard-slot[data-wobble="true"],
+  [data-testid="orchard-tray"][data-hop="true"] .ni-orchard-slot > span {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-orchard-sway,
+[data-reduced-motion="true"] .ni-orchard-moment,
+[data-reduced-motion="true"] .ni-orchard-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-orchard-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="orchard-tray"][data-hop="true"] .ni-orchard-slot > span {
+  animation: none;
+}
+
+/* The summary's picture: the orchard by day in felt, with an even stitch inside its edge. */
+.ni-orchard-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d9e6;
+  background-blend-mode: soft-light;
+}
+.ni-orchard-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-orchard-panel__meadow {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #dfe8c4;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #a3b97c;
+}
+@keyframes ni-orchard-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-orchard-store {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.ni-orchard-arrive {
+  animation: ni-orchard-arrive 800ms ease-out 1 backwards;
+}
+.ni-orchard-store {
+  animation: ni-orchard-store 1200ms ease-out 800ms 1 backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-orchard-arrive,
+  .ni-orchard-store {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-orchard-arrive,
+[data-reduced-motion="true"] .ni-orchard-store {
+  animation: none;
+}

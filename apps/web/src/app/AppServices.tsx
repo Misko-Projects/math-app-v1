@@ -53,6 +53,18 @@ function useNarrationResolver(services: AppServices) {
 }
 
 /**
+ * A child's stored settings (02 §5.8 `ChildSettings`), read live; undefined until loaded and
+ * without a child. `ChildUi` reads `speakOnTap` here; the Rhythm Orchard, `timedChallenges`.
+ */
+export function useChildSettings(childId: ChildId | undefined) {
+  const { store } = useAppServices();
+  return useLiveQuery(
+    () => (childId === undefined ? null : store.childSettings(childId)),
+    [store, childId],
+  );
+}
+
+/**
  * Child screens' UI preferences (06 §4 target sizes, §5 reading rules): `k` makes every control
  * K-sized and icon-only. The Profile Picker uses `k` (anyone may be about to play).
  *
@@ -75,10 +87,7 @@ export function ChildUi({
 }) {
   const services = useAppServices();
   const narrationText = useNarrationResolver(services);
-  const settings = useLiveQuery(
-    () => (childId === undefined ? null : services.store.childSettings(childId)),
-    [services.store, childId],
-  );
+  const settings = useChildSettings(childId);
   return (
     <UiProvider
       ageMode={ageMode}

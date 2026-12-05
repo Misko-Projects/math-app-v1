@@ -125,7 +125,8 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('clock-tower').id).toBe('clock-tower');
     expect(workshopFor('builders-yard').id).toBe('builders-yard');
     expect(workshopFor('weigh-station').id).toBe('weigh-station');
-    expect(workshopFor('rhythm-orchard').id).toBe('practice-pier');
+    expect(workshopFor('rhythm-orchard').id).toBe('rhythm-orchard');
+    expect(workshopFor('puzzle-tower').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -139,6 +140,7 @@ describe('workshop registration (02 §5.6)', () => {
       'clock-tower',
       'builders-yard',
       'weigh-station',
+      'rhythm-orchard',
     ]);
   });
 
