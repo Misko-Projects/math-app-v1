@@ -81,6 +81,8 @@ import { childContext } from '@/runner/childContext';
 import { remediationQueue } from '@/runner/remediationQueue';
 import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
+import { ArrivalCard, useArrivals } from './ArrivalCard';
+import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
@@ -138,6 +140,7 @@ const DecorDrag = lazy(() =>
 );
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
+const CollectionBook = lazy(() => import('./book/CollectionBook'));
 
 /** The decorate button's picture: a flower in a pot. */
 function FlowerIcon({ size = 48 }: { size?: number }) {
@@ -264,6 +267,7 @@ export function IslandHub({
   const [verifying, setVerifying] = useState<string[]>([]);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
   const decorate = useDecorate(child);
   const [naming, setNaming] = useState<'closed' | 'open' | 'used'>('closed');
   // Counts the builds of this visit: the island plans again after each (a new workshop or a new
@@ -301,6 +305,20 @@ export function IslandHub({
   // The requests step aside for it, for the walk along the road, which they would cover, and
   // for decorate mode, whose tray stands in their place.
   const aside = busy || build.counting !== null || decorate.open || moment !== null;
+  // The arrival moment: a newcomer is shown once the home is free (never over a sheet, placing,
+  // a write, construction, the stone walk or the first run's own moment at the door).
+  const arrivals = useArrivals(
+    island,
+    build.broughtHere,
+    build.writing,
+    idle &&
+      !aside &&
+      target === null &&
+      !bookOpen &&
+      !storehouseOpen &&
+      !build.sheetOpen &&
+      naming !== 'open',
+  );
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -346,12 +364,13 @@ export function IslandHub({
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
-  // (Road Crew), the island counts on to that stone instead, as it does for its own button.
+  // (Road Crew), the island counts on to that stone instead, as it does for its own button. While
+  // the Collection Book is open both wait for it to close (the book is silent), then happen.
   const greeted = useRef(false);
   const laid = hub.result?.road;
   const { countOn } = build;
   useEffect(() => {
-    if (!idle || displaced === null || welcome === undefined || greeted.current) return;
+    if (!idle || bookOpen || displaced === null || welcome === undefined || greeted.current) return;
     greeted.current = true;
     if (laid !== undefined) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
@@ -365,7 +384,7 @@ export function IslandHub({
     } else say(line);
     if (displaced.length > 0) markDisplacedTold(displaced);
     if (welcome && line === welcome.welcome) markWelcomed(child.id, welcome);
-  }, [idle, displaced, welcome, line, say, child.id, laid, countOn, audio, target]);
+  }, [idle, bookOpen, displaced, welcome, line, say, child.id, laid, countOn, audio, target]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
   // sheet (the first child), and the build sheet on the first home.
@@ -827,6 +846,15 @@ export function IslandHub({
             onPress={decorate.open ? decorate.done : decorate.start}
             data={{ 'data-testid': 'decor-open', 'data-capped': String(decorate.capped) }}
           />
+          {/* The Collection Book: whom the family has met (05 §5). */}
+          <IconButton
+            label="ui.book.open"
+            icon={<BookIcon size={60} />}
+            tone="cloud"
+            disabled={!idle || aside || build.writing}
+            onPress={() => setBookOpen(true)}
+            data={{ 'data-testid': 'book-open' }}
+          />
           {island && island.name === null && nameChoices.length > 0 ? (
             <IconButton
               label="ui.island.name.open"
@@ -1021,6 +1049,30 @@ export function IslandHub({
           }
         />
       </footer>
+      {/* A newcomer's arrival card, once, over the free home. */}
+      {arrivals.ids ? (
+        <ArrivalCard
+          gameData={gameData}
+          ids={arrivals.ids}
+          onClose={arrivals.close}
+          bookButton={() => document.querySelector<HTMLElement>('[data-testid="book-open"]')}
+        />
+      ) : null}
+      {/* The Collection Book: loaded on first open; closing returns the focus to its button. */}
+      {bookOpen && island ? (
+        <Suspense fallback={null}>
+          <CollectionBook
+            gameData={gameData}
+            island={island}
+            onClose={() => {
+              setBookOpen(false);
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLElement>('[data-testid="book-open"]')?.focus(),
+              );
+            }}
+          />
+        </Suspense>
+      ) : null}
       {/* Loaded when it is first opened, and kept: closing returns the focus as any sheet does. */}
       {naming !== 'closed' ? (
         <Suspense fallback={null}>

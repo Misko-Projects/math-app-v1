@@ -6,6 +6,7 @@ export {
   type BuildingArtViewProps,
   buildingArt,
   buildingDrawing,
+  FerryView,
   PlacedBuilding,
   type PlacedBuildingProps,
 } from './BuildingArt';

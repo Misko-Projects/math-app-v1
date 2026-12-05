@@ -67,6 +67,14 @@ for (const viewport of VIEWPORTS) {
     await page.getByTestId('tap-to-start').click();
     await page.getByRole('button', { name: BEN.name, exact: true }).click();
     await expect(page.getByTestId('child-home')).toBeVisible();
+    // The shared island's dock brings Marlo when the island opens, and the home is free: his
+    // arrival card shows (#25), a modal with its card focused; Escape sends it away before
+    // anything is measured, and the focus goes back to the home.
+    const arrival = page.getByTestId('arrival');
+    await expect(arrival).toHaveAttribute('data-residents', 'marlo');
+    await expect(arrival.getByRole('button', { name: 'Marlo' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(arrival).toHaveCount(0);
 
     const cards = page.getByTestId('requests').getByRole('listitem');
     // Three offered: two cards and "1 more" on the small tablet, all three on the large one.

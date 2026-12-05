@@ -173,6 +173,12 @@ test('golden journey 4: a returning child plays three requests, builds, and the 
     await expect(page.getByTestId('construction')).toBeVisible();
     await page.getByRole('button', { name: 'Go on', exact: true }).click();
     await expect(scene.locator('[data-building="shell-cottage"]')).toHaveCount(1);
+    // The home brought Hobb: once the construction is over his arrival card shows (#25), and a
+    // tap sends it away.
+    const arrival = page.getByTestId('arrival');
+    await expect(arrival).toHaveAttribute('data-residents', 'hobb');
+    await arrival.click();
+    await expect(arrival).toHaveCount(0);
     await expect(requests.first()).toBeVisible();
   });
 

@@ -64,16 +64,20 @@ async function pay(
  * island opens. `learners` are the family's learner facts; without them only island rules hold.
  *
  * One pass at a time per store: a pass that starts while another is writing waits for it and
- * then reads the island again, so no arrival is ever written twice. Returns how many arrived.
+ * then reads the island again, so no arrival is ever written twice. Returns how many arrived;
+ * `onArrived` hears each resident this pass wrote (the arrival moment's "brought here").
  */
 export function settleResidents(
   store: Store,
   childId: ChildId,
   gameData: Pick<GameData, 'residents'>,
   learners: Partial<UnlockFacts> = {},
+  onArrived?: (residentId: string) => void,
 ): Promise<number> {
   const before = settling.get(store) ?? Promise.resolve(0);
-  const pass = before.catch(() => 0).then(() => settlePass(store, childId, gameData, learners));
+  const pass = before
+    .catch(() => 0)
+    .then(() => settlePass(store, childId, gameData, learners, onArrived));
   settling.set(store, pass);
   return pass;
 }
@@ -86,6 +90,7 @@ async function settlePass(
   childId: ChildId,
   gameData: Pick<GameData, 'residents'>,
   learners: Partial<UnlockFacts>,
+  onArrived?: (residentId: string) => void,
 ): Promise<number> {
   let arrived = 0;
   const island = await store.island();
@@ -94,7 +99,7 @@ async function settlePass(
     if (resident.arrival.via === 'start' || resident.id in island.residents) continue;
     if (!evaluateUnlock(resident.arrival.unlock, facts)) continue;
     const home = resident.arrival.home ? builtInstance(island, resident.arrival.home) : null;
-    await store.append(
+    const written = await store.append(
       'resident.arrived',
       {
         residentId: resident.id,
@@ -104,6 +109,10 @@ async function settlePass(
       { childId },
     );
     arrived += 1;
+    // Brought by this write only if it is the arrival the island keeps: one that sync delivered
+    // first (an earlier event) wins, and this one is ignored.
+    if (onArrived && (await store.island()).residents[resident.id]?.arrivedTs === written.ts)
+      onArrived(resident.id);
   }
   return arrived;
 }
@@ -115,6 +124,7 @@ export async function placeBuilding(
   gameData: Pick<GameData, 'buildings' | 'materials' | 'island' | 'residents'>,
   card: BuildCard,
   plot: Plot,
+  onArrived?: (residentId: string) => void,
 ): Promise<BuildResult> {
   const { building } = card;
   const island = await store.island();
@@ -139,7 +149,7 @@ export async function placeBuilding(
       ? { kind: 'project', ref: building.id }
       : { kind: 'build', ref: instanceId },
   );
-  await settleResidents(store, childId, gameData);
+  await settleResidents(store, childId, gameData, {}, onArrived);
   return { ok: true, instanceId, level: 1, plot };
 }
 
@@ -149,6 +159,7 @@ export async function upgradeBuilding(
   childId: ChildId,
   gameData: Pick<GameData, 'materials' | 'residents'>,
   card: BuildCard,
+  onArrived?: (residentId: string) => void,
 ): Promise<BuildResult> {
   const { building, level } = card;
   const built = builtInstance(await store.island(), building.id);
@@ -164,7 +175,7 @@ export async function upgradeBuilding(
       ? { kind: 'project', ref: building.id }
       : { kind: 'upgrade', ref: built.instanceId },
   );
-  await settleResidents(store, childId, gameData);
+  await settleResidents(store, childId, gameData, {}, onArrived);
   return { ok: true, instanceId: built.instanceId, level, plot: built.plot };
 }
 
@@ -181,9 +192,10 @@ export function layNextStone(
   store: Store,
   childId: ChildId,
   gameData: Pick<GameData, 'island' | 'residents'>,
+  onArrived?: (residentId: string) => void,
 ): Promise<StoneResult> {
   const before = layingStone.get(store) ?? Promise.resolve();
-  const pass = before.catch(() => {}).then(() => layStonePass(store, childId, gameData));
+  const pass = before.catch(() => {}).then(() => layStonePass(store, childId, gameData, onArrived));
   layingStone.set(store, pass);
   return pass;
 }
@@ -195,6 +207,7 @@ async function layStonePass(
   store: Store,
   childId: ChildId,
   gameData: Pick<GameData, 'island' | 'residents'>,
+  onArrived?: (residentId: string) => void,
 ): Promise<StoneResult> {
   const next = nextStone(gameData, await store.island());
   if (!next) return { ok: false, reason: 'stale' };
@@ -206,6 +219,6 @@ async function layStonePass(
     { materials: { [ROAD_MATERIAL]: ROAD_STONE_COST }, purpose: { kind: 'build', ref: ROAD_REF } },
     { childId },
   );
-  const arrived = await settleResidents(store, childId, gameData);
+  const arrived = await settleResidents(store, childId, gameData, {}, onArrived);
   return { ok: true, to: next.n, arrived };
 }

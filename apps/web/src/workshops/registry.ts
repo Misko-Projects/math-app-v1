@@ -25,6 +25,7 @@ import type {
   WorkshopCapability,
   WorkshopId,
 } from '@number-island/shared';
+import { livesOnIsland } from '../island/met';
 import { bakery } from './bakery';
 import { brickFactory } from './brick-factory';
 import { buildersYard } from './builders-yard';
@@ -176,7 +177,7 @@ export function workshopCapabilities(
   // workshop it lists. So once the Ten-Boat Dock stands, the residents who prefer it ask for
   // planks, whatever else they like; the Practice Pier makes what the resident asks for.
   for (const r of gameData.residents) {
-    if (!r.starterBuddy && !(r.id in island.residents)) continue;
+    if (!livesOnIsland(r, island)) continue;
     const listed = r.affinity.flatMap((id) => caps.find((c) => c.workshopId === id) ?? []);
     const first = listed.find((c) => c.available && c.produces.length > 0);
     for (const cap of first ? [first] : listed) cap.residents.push(r.id);

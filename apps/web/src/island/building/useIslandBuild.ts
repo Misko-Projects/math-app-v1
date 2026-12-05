@@ -102,14 +102,24 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   );
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
+  // The residents this tablet's own build, upgrade or stone brought: the ones the settle pass after
+  // its write wrote (the arrival moment tells them from one that came by sync). `writingNow` is
+  // true from the start of a write until they are known.
+  const brought = useRef(new Set<string>());
+  const bring = useCallback((id: string) => {
+    brought.current.add(id);
+  }, []);
+  const [writingNow, setWritingNow] = useState(false);
   const write = useCallback(
     (fn: () => Promise<void>) => {
       if (writing.current) return;
       writing.current = true;
+      setWritingNow(true);
       fn()
         .catch(raise)
         .finally(() => {
           writing.current = false;
+          setWritingNow(false);
         });
     },
     [raise],
@@ -143,12 +153,12 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
         return;
       }
       write(async () => {
-        const r = await upgradeBuilding(store, child.id, gameData, card);
+        const r = await upgradeBuilding(store, child.id, gameData, card, bring);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
         else say('ui.build.short');
       });
     },
-    [store, child.id, gameData, say, write, startConstruction],
+    [store, child.id, gameData, say, write, startConstruction, bring],
   );
 
   const place = useCallback(
@@ -156,13 +166,13 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
       const card = placing;
       if (!card) return;
       write(async () => {
-        const r = await placeBuilding(store, child.id, gameData, card, plot);
+        const r = await placeBuilding(store, child.id, gameData, card, plot, bring);
         setPlacing(null);
         if (r.ok) startConstruction({ ...r, footprint: card.building.footprint });
         else say(r.reason === 'short' ? 'ui.build.short' : 'ui.build.noroom');
       });
     },
-    [placing, store, child.id, gameData, say, write, startConstruction],
+    [placing, store, child.id, gameData, say, write, startConstruction, bring],
   );
 
   const walk = useCallback(
@@ -207,16 +217,20 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
 
   const layStone = useCallback(() => {
     write(async () => {
-      const r = await layNextStone(store, child.id, gameData);
+      const r = await layNextStone(store, child.id, gameData, bring);
       if (r.ok) {
         walk(countingWalk(gameData, r.to));
         // The longer road brought a resident: the requests are planned again with them.
         if (r.arrived > 0) onBuilt();
       } else if (r.reason === 'short') say('ui.road.short');
     });
-  }, [store, child.id, gameData, say, write, walk, onBuilt]);
+  }, [store, child.id, gameData, say, write, walk, onBuilt, bring]);
 
   return {
+    /** Whether this tablet's own build, upgrade or stone brought this resident. */
+    broughtHere: (id: string) => brought.current.has(id),
+    /** True while this tablet writes a build, an upgrade or a stone (who it brings is not known yet). */
+    writing: writingNow,
     /** The island and the Storehouse are read: the cards say what can be built. */
     ready: island !== undefined && inventory !== undefined,
     cards,

@@ -308,7 +308,7 @@ function ClockFace({ x, y, r }: { x: number; y: number; r: number }) {
 }
 
 /** The little ferry (W9 brings new residents): a hull, a cabin with portholes and a funnel. */
-function Ferry({ x, y, lv, lit }: { x: number; y: number; lv: number; lit: boolean }) {
+export function Ferry({ x, y, lv, lit }: { x: number; y: number; lv: number; lit: boolean }) {
   const bob = loop('bob', { delay: -2.4 });
   return (
     <g data-part="ferry" className={bob.className} style={bob.style}>

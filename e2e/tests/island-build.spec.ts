@@ -136,6 +136,12 @@ test('build the first home: the recipe, a highlighted plot, the construction ste
   await expect(page.getByTestId('construction')).toBeVisible();
   await page.getByRole('button', { name: 'Go on', exact: true }).click();
   await expect(page.getByTestId('construction')).toHaveCount(0);
+  // The home brought Hobb: once the construction is over his arrival card shows (#25), and a
+  // tap sends it away before the home is used again.
+  const arrival = page.getByTestId('arrival');
+  await expect(arrival).toHaveAttribute('data-residents', 'hobb');
+  await arrival.click();
+  await expect(arrival).toHaveCount(0);
   await expect(page.locator('[data-building="shell-cottage"][data-stage="1"]')).toBeVisible();
   await expect(page.getByTestId('requests').locator('[data-request]').first()).toBeVisible();
   expect((await types(page)).slice(1)).toEqual(
@@ -281,6 +287,12 @@ test('while a plot is chosen, every tap reaches the control under it (960 × 600
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name: CHILD.name, exact: true }).click();
   await expect(page.getByTestId('requests').locator('[data-request]').first()).toBeVisible();
+  // The road at 100 brings its ferry residents when the island opens and the home is free: an
+  // arrival card shows (#25), and a tap sends it away before the home is used.
+  const arrival = page.getByTestId('arrival');
+  await expect(arrival).toBeVisible();
+  await arrival.click();
+  await expect(arrival).toHaveCount(0);
   await page.getByRole('button', { name: 'Build', exact: true }).click();
   const sheet = page.getByTestId('build-sheet');
   await expect(sheet).toBeVisible();
@@ -346,6 +358,12 @@ test('a plot under the way back is not offered (960 × 680, a 1 × 1 home, the r
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name: CHILD.name, exact: true }).click();
   await expect(page.getByTestId('requests').locator('[data-request]').first()).toBeVisible();
+  // The dock and the road at 100 bring their ferry residents when the island opens and the home
+  // is free: an arrival card shows (#25), and a tap sends it away before the home is used.
+  const arrival = page.getByTestId('arrival');
+  await expect(arrival).toBeVisible();
+  await arrival.click();
+  await expect(arrival).toHaveCount(0);
   await page.getByRole('button', { name: 'Build', exact: true }).click();
   const sheet = page.getByTestId('build-sheet');
   await expect(sheet).toBeVisible();

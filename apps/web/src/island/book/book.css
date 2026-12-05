@@ -1,0 +1,9 @@
+/* The Collection Book (#25): loaded with the book's chunk. */
+
+/* A Pebbling not met yet: its felt shape (ShapeFilter), still. */
+.ni-book-shape > svg {
+  filter: url(#ni-book-shape);
+}
+.ni-book-shape * {
+  animation: none !important;
+}
