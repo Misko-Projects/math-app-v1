@@ -422,7 +422,7 @@ describe('TaskRunner', () => {
     await writing;
     expect(summary).toMatchObject({ items: 1, firstTryCorrect: 1, reason: 'child-exit' });
     const types = (await store.events()).map((e) => e.type);
-    expect(types).toEqual(['request.accepted', 'attempt', 'request.completed']);
+    expect(types).toEqual(['request.accepted', 'attempt', 'request.completed', 'goal.progress']);
   });
 
   it('drops an inserted task the pier cannot show', async () => {

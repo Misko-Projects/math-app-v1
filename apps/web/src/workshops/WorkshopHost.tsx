@@ -223,22 +223,19 @@ function OwnedRequest({ child, session, request }: HostedProps) {
           : [];
         // A stone that could not be written is on the workshop's error screen; none was laid.
         const laid = await (road.current ?? Promise.resolve(null)).catch(() => null);
-        // The badges owed (and which are the child's fresh work) and a jar this shell filled.
+        // The badges owed (and which are the child's fresh work) and a jar this shell filled: the
+        // island shows at once, and these join its queue when they are read.
         const moments = summary
-          ? await requestMoments(
-              store,
-              child.id,
-              request,
-              summary,
-              await (atStart.current ?? Promise.resolve(new Set<SkillId>())),
-            ).catch((e) => {
-              recordDiagnostic('home.moments', e);
-              return {};
-            })
-          : {};
+          ? (atStart.current ?? Promise.resolve(new Set<SkillId>()))
+              .then((start) => requestMoments(store, child.id, request, summary, start))
+              .catch((e) => {
+                recordDiagnostic('home.moments', e);
+                return {};
+              })
+          : undefined;
         complete({
           ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
-          ...moments,
+          ...(moments ? { moments } : {}),
         });
       })();
     },

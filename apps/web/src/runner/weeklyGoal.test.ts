@@ -61,7 +61,9 @@ describe('one shell per helped Pebbling, exactly once (#25)', () => {
     await appendRequestCompleted(store, child, { ...done('r1'), endedEarly: true });
     await appendRequestCompleted(store, child, done('r2', 1));
     expect(await appendRequestCompleted(store, child, done('r3', 0))).toBe(false);
-    expect((await shells(store)).map((e) => e.payload.requestId)).toEqual(['r1', 'r2']);
+    expect(
+      (await shells(store)).map((e) => (e.payload as { requestId: string }).requestId),
+    ).toEqual(['r1', 'r2']);
   });
 
   it('a failed write keeps nothing, and the next try writes both', async () => {

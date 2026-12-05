@@ -328,15 +328,30 @@ export function IslandHub({
     naming !== 'open';
   // The home's moments go through one queue (homeMoments.ts): never two at once, at most two
   // after a request. The request just finished brings its mastery and full-jar moments.
-  const returned = useMemo(() => {
-    const r = hub.result;
-    if (!r) return null;
-    const brought: HomeMoment[] = [];
-    if (r.mastered && r.mastered.length > 0 && r.workshopId)
-      brought.push({ kind: 'mastery', skills: r.mastered, workshopId: r.workshopId });
-    if (r.jarFilled) brought.push({ kind: 'jar-full', ...r.jarFilled });
-    return { requestId: r.requestId, moments: brought };
-  }, [hub.result]);
+  const [returned, setReturned] = useState<{ requestId: string; moments: HomeMoment[] } | null>(
+    null,
+  );
+  const result = hub.result;
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!result?.moments) return;
+    const { requestId } = result;
+    // Not cancelled when the hub clears its result: only when the home itself goes.
+    void result.moments.then((r) => {
+      if (!live.current) return;
+      const brought: HomeMoment[] = [];
+      if (r.mastered && r.mastered.length > 0 && r.workshopId)
+        brought.push({ kind: 'mastery', skills: r.mastered, workshopId: r.workshopId });
+      if (r.jarFilled) brought.push({ kind: 'jar-full', ...r.jarFilled });
+      setReturned({ requestId, moments: brought });
+    });
+  }, [result]);
   const moments = useHomeMoments(free && !build.writing, returned, hub.takeMoments);
   const arrivals = useArrivals(island, build.broughtHere, build.writing, free && !moments.pending);
   // A newcomer joins the queue (the card shows when its turn comes).
@@ -877,9 +892,9 @@ export function IslandHub({
             />
           ) : null}
         </div>
-        {/* Bottom left, on the map's side: Decorate, the island's sign while it has no name, who
-            is playing (and the island's name), the children of this island, and what the last
-            request brought to the Storehouse. */}
+        {/* Bottom left, on the map's side: Decorate, the Book, the week's shell jar, who is playing
+            with their buddy, then the island's sign while it has no name or else the children of
+            this island, and what the last request brought to the Storehouse. */}
         <div
           className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-wrap items-end gap-3 data-[labels=true]:[&>:first-child]:mr-3"
           style={{
@@ -946,6 +961,13 @@ export function IslandHub({
             {textLabels ? (
               <span className="ni-caption max-w-[7.5rem] truncate" aria-hidden>
                 {child.name}
+              </span>
+            ) : null}
+            {/* The name no longer stands in the pill (the corner stays one row); a screen reader
+                still hears it. */}
+            {islandName ? (
+              <span className="sr-only" data-testid="island-name">
+                {text(islandName.say)}
               </span>
             ) : null}
           </span>

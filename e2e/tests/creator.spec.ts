@@ -149,7 +149,8 @@ test('change one thing and leave: Home and a reload write nothing; Done writes o
   await expect(page.getByTestId('child-home')).toBeVisible();
   const before = await profile(page, CHILD.id);
   const way = page.getByTestId('island-change-look');
-  await expect(way).toHaveAccessibleName('Change how you look');
+  // The pair: the child and their buddy, both of whom open the look (#25).
+  await expect(way).toHaveAccessibleName(new RegExp(`^You and your buddy, ${CHILD.name} and \\w+`));
   await expect(way.getByTestId('dress-up-badge')).toBeVisible();
 
   // Home: nothing written.

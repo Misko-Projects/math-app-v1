@@ -6,7 +6,7 @@ import type { ChildId, PlannedRequest, SkillId } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
 import type { RequestSummary } from '@/runner/TaskRunner';
 import { freshMastery, masteredSkills, settleBadges } from './badges';
-import type { RequestResult } from './hub';
+import type { RequestMoments } from './hub';
 import { jarCount } from './WeeklyJar';
 
 type Store = Pick<
@@ -25,11 +25,11 @@ export async function requestMoments(
   request: Pick<PlannedRequest, 'tasks' | 'workshopId'>,
   summary: Pick<RequestSummary, 'goalCounted'> | null,
   masteredAtStart: ReadonlySet<SkillId>,
-): Promise<Pick<RequestResult, 'workshopId' | 'mastered' | 'jarFilled'>> {
+): Promise<RequestMoments> {
   const written = await settleBadges(store, childId);
   const after = await store.skillStates(childId);
   const mastered = freshMastery(written, request, masteredAtStart, after);
-  let jarFilled: RequestResult['jarFilled'];
+  let jarFilled: RequestMoments['jarFilled'];
   if (summary?.goalCounted) {
     const [goals, settings] = await Promise.all([store.goals(), store.settingsView()]);
     const count = jarCount(

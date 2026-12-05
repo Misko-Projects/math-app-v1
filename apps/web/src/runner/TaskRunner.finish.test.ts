@@ -111,8 +111,13 @@ describe('finish() on the feedback (Home) ends the request as next() would', () 
     await home.right();
     expect((await home.runner.finish()).reason).toBe('complete');
     expect(await home.completed()).toEqual([expect.objectContaining({ endedEarly: false })]);
-    // Nothing but the answer and the end is written: no lesson step, no second end.
-    expect(await home.types()).toEqual(['request.accepted', 'attempt', 'request.completed']);
+    // Nothing but the answer, the end and its shell (#25) is written: no lesson step, no second end.
+    expect(await home.types()).toEqual([
+      'request.accepted',
+      'attempt',
+      'request.completed',
+      'goal.progress',
+    ]);
 
     const next = await start({ tasks: 1 });
     await next.right();
@@ -149,7 +154,12 @@ describe('finish() on the feedback (Home) ends the request as next() would', () 
     const home = await start({ tasks: 3 });
     await home.right();
     expect((await home.runner.finish()).reason).toBe('child-exit');
-    expect(await home.types()).toEqual(['request.accepted', 'attempt', 'request.completed']);
+    expect(await home.types()).toEqual([
+      'request.accepted',
+      'attempt',
+      'request.completed',
+      'goal.progress',
+    ]);
     expect(await home.completed()).toEqual([expect.objectContaining({ endedEarly: true })]);
 
     const next = await start({ tasks: 3 });

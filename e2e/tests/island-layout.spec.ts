@@ -190,7 +190,86 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-// The bottom-left corner wraps rather than clipping: six children on an unnamed island, in
+// #25: the corner holds Decorate, the Book, the week's shell jar, the child with their buddy, and
+// the island's sign (unnamed) or the family (named): one row in both modes, nothing past the map's
+// side or under the request column, the jar's whole 88 px a target, the buddy's face uncovered.
+for (const viewport of VIEWPORTS)
+  for (const child of [ADA, BEN])
+    for (const named of [false, true])
+      test(`the corner at ${viewport.width} × ${viewport.height} (${child.name}, ${named ? 'named' : 'unnamed'}): one row with the jar and the pair`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(viewport);
+        await seedLocalChild(page, ADA, BEN);
+        await seedLocalEvents(page, [
+          ...sharedIslandEvents,
+          ...(named ? [{ type: 'island.named', childId: ADA.id, payload: { name: 'Shell' } }] : []),
+        ]);
+        await page.getByTestId('tap-to-start').click();
+        await page.getByRole('button', { name: child.name, exact: true }).click();
+        await expect(page.getByTestId('requests').getByRole('listitem').first()).toBeVisible();
+        // The newcomers' cards (one at a time) are tapped away first.
+        const arrival = page.getByTestId('arrival');
+        await expect(async () => {
+          if ((await arrival.count()) > 0) await arrival.getByRole('button').first().click();
+          await expect(arrival).toHaveCount(0, { timeout: 1000 });
+        }).toPass();
+        await expect(page.getByTestId('weekly-jar')).toBeVisible();
+        await expect(page.getByTestId('island-buddy')).toBeVisible();
+        await expect(
+          named
+            ? page.getByTestId('island-family')
+            : page.getByRole('button', { name: 'Name the island' }),
+        ).toBeVisible();
+        const corner = await page.evaluate(() => {
+          const box = (el: Element) => el.getBoundingClientRect();
+          const c = document.querySelector('[data-testid="home-corner"]') as HTMLElement;
+          const items = Array.from(c.children)
+            .map(box)
+            .filter((r) => r.width > 0);
+          const jar = document.querySelector('[data-testid="weekly-jar"]') as HTMLElement;
+          const j = box(jar);
+          // The jar takes a tap anywhere on it, top to bottom.
+          const jarTaps = [j.top + 2, j.top + j.height / 2, j.bottom - 2].map((y) => {
+            const hit = document.elementFromPoint(j.left + j.width / 2, y);
+            if (jar.contains(hit)) return 'jar';
+            return (
+              hit?.closest('[data-testid]')?.getAttribute('data-testid') ?? hit?.tagName ?? 'none'
+            );
+          });
+          const buddy = document.querySelector('[data-testid="island-buddy"]') as HTMLElement;
+          const face = Array.from(
+            buddy.querySelectorAll('[data-part="eye"], [data-part="mouth"]'),
+          ).map((p) => {
+            const r = box(p);
+            return buddy.contains(
+              document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2),
+            );
+          });
+          const column = box(document.querySelector('[data-testid="home-column"]') as Element);
+          return {
+            spread:
+              Math.max(...items.map((r) => r.bottom)) - Math.min(...items.map((r) => r.bottom)),
+            bottoms: items.map((r) => Math.round(r.bottom)),
+            right: Math.max(...items.map((r) => r.right)),
+            columnLeft: column.left,
+            bottom: Math.max(...items.map((r) => r.bottom)),
+            jar: [Math.round(j.width), Math.round(j.height)],
+            jarTaps,
+            face,
+          };
+        });
+        // One row, bottom-aligned (a wrapped item would sit a whole row higher).
+        expect(corner.spread, `bottoms ${corner.bottoms.join(', ')}`).toBeLessThanOrEqual(8);
+        expect(corner.right).toBeLessThanOrEqual(corner.columnLeft);
+        expect(corner.bottom).toBeLessThanOrEqual(viewport.height);
+        expect(corner.jar).toEqual([128, 88]);
+        expect(corner.jarTaps).toEqual(['jar', 'jar', 'jar']);
+        expect(corner.face.length).toBeGreaterThan(0);
+        expect(corner.face.every(Boolean), 'the buddy’s eyes and mouth are uncovered').toBe(true);
+      });
+
+// The bottom-left corner wraps rather than clipping: six children on a named island, in
 // portrait, kindergarten mode: every avatar is whole on screen and clear of the parent gate.
 test('in portrait, six children: every avatar in the corner is whole and clear of the gate', async ({
   page,
@@ -204,6 +283,10 @@ test('in portrait, six children: every avatar in the corner is whole and clear o
   const [first, ...rest] = kids;
   if (!first) throw new Error('no child');
   await seedLocalChild(page, first, ...rest);
+  // Named: an unnamed island shows its sign where the family's row stands (#25).
+  await seedLocalEvents(page, [
+    { type: 'island.named', childId: first.id, payload: { name: 'Shell' } },
+  ]);
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name: 'Ada', exact: true }).click();
   await expect(page.getByTestId('requests').getByRole('listitem').first()).toBeVisible();

@@ -14,6 +14,14 @@ export interface RequestResult {
   decor: DecorId[];
   /** The road stone the request's workshop laid (Road Crew): the island counts on to it. */
   road?: number;
+  /**
+   * The home moments the request brought (#25), read after it is written. The island does not
+   * wait for them: it shows at once and the cards join its queue when they are in.
+   */
+  moments?: Promise<RequestMoments>;
+}
+
+export interface RequestMoments {
   /** The workshop the request was played in (the mastery moment draws its building). */
   workshopId?: string;
   /** Skills the child mastered by playing this request, whose badges this tablet just wrote. */

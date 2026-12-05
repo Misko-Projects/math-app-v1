@@ -37,7 +37,7 @@ function fakeStore(state: LearnerState, badges: SkillId[] = []) {
         have.push(payload.id as SkillId);
         return {} as never;
       },
-    },
+    } as unknown as Parameters<typeof settleBadges>[0],
   };
 }
 
