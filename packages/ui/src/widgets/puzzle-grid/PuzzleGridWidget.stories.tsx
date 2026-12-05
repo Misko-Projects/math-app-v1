@@ -1102,7 +1102,11 @@ export const DemoInvite: Story = {
   },
 };
 
-/** speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): a given number only asks to hear, so it speaks; a blank is quiet. */
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): a given number
+ * only asks to hear, so it speaks; an editable box, empty or filled, is quiet (its tap moves the
+ * cursor).
+ */
 export const SpeakOnTapOffGivenClueSpeaks: Story = {
   args: { config: path },
   play: async ({ canvasElement, parameters }) => {
@@ -1112,6 +1116,9 @@ export const SpeakOnTapOffGivenClueSpeaks: Story = {
     const blank = SNAKE.findIndex((_, i) => PATH_BLANKS.has(i));
     const [gr, gc] = SNAKE[given] as [number, number];
     const [br, bc] = SNAKE[blank] as [number, number];
+    await userEvent.click(box(root, br, bc));
+    await userEvent.click(card(root, 80 + blank));
+    await expect(box(root, br, bc)).toHaveTextContent(String(80 + blank));
     audio.sayPhrases.mockClear();
     await userEvent.click(box(root, br, bc));
     await expect(audio.sayPhrases).not.toHaveBeenCalled();

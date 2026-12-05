@@ -334,7 +334,7 @@ export const StonesK: Story = {
 /** Tapping the next stone hops there; tapping any other stone just says its number. */
 export const StonesTapBack: Story = {
   args: { config: stonesBack },
-  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  parameters: { ui: { audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -345,6 +345,10 @@ export const StonesTapBack: Story = {
     await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 8 }]);
     await expect(here(root)).toBe(5);
     await userEvent.click(stone(4));
+    // With speakOnTap off (the default), the legal hop to 4 is quiet: only the stone 8 spoke.
+    await expect(here(root)).toBe(4);
+    await expect(audio.sayPhrases).toHaveBeenCalledTimes(1);
+    await expect(audio.say).not.toHaveBeenCalled();
     await userEvent.click(jump(root, -1));
     await expect(here(root)).toBe(3);
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
