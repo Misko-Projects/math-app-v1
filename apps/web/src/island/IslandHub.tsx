@@ -81,6 +81,8 @@ import { childContext } from '@/runner/childContext';
 import { remediationQueue } from '@/runner/remediationQueue';
 import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
+import { ArrivalCard, useArrivals } from './ArrivalCard';
+import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
@@ -108,7 +110,6 @@ import {
   withWarmup,
 } from './planRequests';
 import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
-import { BookIcon } from './book/BookIcon';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
@@ -304,6 +305,19 @@ export function IslandHub({
   // The requests step aside for it, for the walk along the road, which they would cover, and
   // for decorate mode, whose tray stands in their place.
   const aside = busy || build.counting !== null || decorate.open || moment !== null;
+  // The arrival moment: a newcomer is shown once the home is free (never over a sheet, placing,
+  // the stone walk or the first run's own moment at the door).
+  const arrivals = useArrivals(
+    island,
+    useCallback(() => target === null && build.builtHere(), [target, build.builtHere]),
+    idle &&
+      !aside &&
+      target === null &&
+      !bookOpen &&
+      !storehouseOpen &&
+      !build.sheetOpen &&
+      naming !== 'open',
+  );
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -1034,6 +1048,14 @@ export function IslandHub({
         />
       </footer>
       {/* The Collection Book: loaded on first open; closing returns the focus to its button. */}
+      {arrivals.ids ? (
+        <ArrivalCard
+          gameData={gameData}
+          ids={arrivals.ids}
+          onClose={arrivals.close}
+          bookButton={() => document.querySelector<HTMLElement>('[data-testid="book-open"]')}
+        />
+      ) : null}
       {bookOpen && island ? (
         <Suspense fallback={null}>
           <CollectionBook

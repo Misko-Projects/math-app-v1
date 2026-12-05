@@ -42,7 +42,10 @@ export function InkFit({
     svg.dataset.inkFit = '';
   }, [fitKey]);
   return (
-    <span ref={box} className={['flex items-center justify-center', className].filter(Boolean).join(' ')}>
+    <span
+      ref={box}
+      className={['flex items-center justify-center', className].filter(Boolean).join(' ')}
+    >
       {children}
     </span>
   );

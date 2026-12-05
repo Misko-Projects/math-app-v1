@@ -56,7 +56,8 @@ const level = (l: number | undefined): 1 | 2 | 3 => (l === 2 || l === 3 ? l : 1)
 export function arrivalCue(r: Pick<ResidentDef, 'arrival'>): ArrivalCue {
   const { via, home, unlock } = r.arrival;
   if (via === 'start') return { kind: 'island' };
-  if ('building' in unlock) return { kind: 'building', building: unlock.building, stage: level(unlock.level) };
+  if ('building' in unlock)
+    return { kind: 'building', building: unlock.building, stage: level(unlock.level) };
   if ('roadLength' in unlock) return { kind: 'stone', n: unlock.roadLength };
   if (via === 'home' && home) return { kind: 'building', building: home, stage: 1 };
   return { kind: 'ferry' };

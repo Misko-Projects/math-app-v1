@@ -12,8 +12,8 @@
 
 import type { GameData, IslandState, NarrationKey, ResidentDef } from '@number-island/shared';
 import {
-  BuildingArtView,
   type BuildingArtId,
+  BuildingArtView,
   FerryView,
   fractionParts,
   IconButton,
@@ -126,7 +126,7 @@ function CueArt({ cue }: { cue: ArrivalCue }) {
     case 'island':
       // The starter buddies live on the island itself: the little felt island.
       return (
-        <span className="block h-full w-full overflow-hidden rounded-[16px]">
+        <span className="block h-full w-full overflow-hidden rounded-[16px]" data-clip="">
           <WelcomeIsland title="" className="block h-full w-full" />
         </span>
       );
@@ -180,15 +180,7 @@ function Stitch({ inset, radius }: { inset: number; radius: number }) {
 export const TILE = { stitch: 6, clear: 4, caption: 24 } as const;
 const TILE_IN = TILE.stitch + 2 + TILE.clear;
 
-function Tile({
-  resident,
-  met,
-  onOpen,
-}: {
-  resident: Resident;
-  met: boolean;
-  onOpen: () => void;
-}) {
+function Tile({ resident, met, onOpen }: { resident: Resident; met: boolean; onOpen: () => void }) {
   const text = useNarrationText();
   const label = met
     ? text('ui.book.met', { name: resident.name, n: numberLabel(resident) })
@@ -320,7 +312,15 @@ function Chevron({ back }: { back: boolean }) {
  * Turning the book's pages: one felt pill with two chevrons, shaped unlike the round Back button.
  * At the first or last Pebbling the dead direction is plainly inactive (faded, disabled).
  */
-function PagePill({ onStep, first, last }: { onStep: (d: -1 | 1) => void; first: boolean; last: boolean }) {
+function PagePill({
+  onStep,
+  first,
+  last,
+}: {
+  onStep: (d: -1 | 1) => void;
+  first: boolean;
+  last: boolean;
+}) {
   const text = useNarrationText();
   const { textLabels } = useUiPreferences();
   const half = (d: -1 | 1, off: boolean) => (
@@ -375,23 +375,32 @@ function Page({
   const { textLabels } = useUiPreferences();
   // Which line the next tap plays: the name with hello first, then likes, dislikes, home.
   const turn = useRef(0);
+  /** Counts taps: a line still to come (after the name) plays only if no tap came since. */
+  const playing = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts at its hello line
   useEffect(() => {
     turn.current = 0;
-    return () => audio?.stop();
+    return () => {
+      playing.current += 1;
+      audio?.stop();
+    };
   }, [resident.id, audio]);
   const listen = useCallback(() => {
     if (!audio) return;
     const i = turn.current % BOOK_LINES.length;
     const firstTap = turn.current === 0;
     turn.current += 1;
-    const line = `res.${resident.id}.${BOOK_LINES[i]}`;
-    // One line at a time: a tap while one plays replaces it.
+    const line = `res.${resident.id}.${BOOK_LINES[i]}` as NarrationKey;
+    // One line at a time: a tap while one plays replaces it (and the line after a name with it).
     audio.stop();
-    void (
-      firstTap
-        ? audio.sayPhrases([{ id: `res.${resident.id}` }, { id: line }])
-        : audio.say(line as NarrationKey)
-    ).catch(() => {});
+    playing.current += 1;
+    const tap = playing.current;
+    const name = firstTap
+      ? audio.say(`res.${resident.id}` as NarrationKey).catch(() => {})
+      : Promise.resolve();
+    void name.then(() => {
+      if (playing.current === tap) void audio.say(line).catch(() => {});
+    });
   }, [audio, resident.id]);
 
   const home = homeOf(resident);
@@ -401,7 +410,9 @@ function Page({
       ? text('ui.book.lives', { place: text(buildingName(home.building)) })
       : text(home.kind === 'ferry' ? 'ui.book.home.ferry' : 'ui.book.home.island');
   const [a, b] = favourites.map((w) => text(buildingName(w)));
-  const likes = b ? text('ui.book.likes.two', { a: a ?? '', b }) : text('ui.book.likes.one', { a: a ?? '' });
+  const likes = b
+    ? text('ui.book.likes.two', { a: a ?? '', b })
+    : text('ui.book.likes.one', { a: a ?? '' });
   return (
     <div
       className="flex min-h-0 flex-1 flex-col gap-3"

@@ -102,6 +102,9 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   );
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
+  // When this tablet last finished writing a build, an upgrade or a stone (the arrival moment
+  // tells a newcomer this child's own building brought from one that came by sync).
+  const wroteAt = useRef(Number.NEGATIVE_INFINITY);
   const write = useCallback(
     (fn: () => Promise<void>) => {
       if (writing.current) return;
@@ -110,6 +113,7 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
         .catch(raise)
         .finally(() => {
           writing.current = false;
+          wroteAt.current = Date.now();
         });
     },
     [raise],
@@ -217,6 +221,8 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   }, [store, child.id, gameData, say, write, walk, onBuilt]);
 
   return {
+    /** True while this tablet writes a build, an upgrade or a stone, or did in the last 2 s. */
+    builtHere: () => writing.current || Date.now() - wroteAt.current < 2000,
     /** The island and the Storehouse are read: the cards say what can be built. */
     ready: island !== undefined && inventory !== undefined,
     cards,
