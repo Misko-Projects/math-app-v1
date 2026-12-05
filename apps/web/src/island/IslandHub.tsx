@@ -850,7 +850,7 @@ export function IslandHub({
             label="ui.book.open"
             icon={<BookIcon size={60} />}
             tone="cloud"
-            disabled={aside}
+            disabled={aside || build.writing}
             onPress={() => setBookOpen(true)}
             data={{ 'data-testid': 'book-open' }}
           />

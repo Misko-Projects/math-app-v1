@@ -669,3 +669,47 @@ describe('what the planner may use (02 §5.6)', () => {
     expect(available(caps(priced, ['road-crew']))['road-crew']).toBe(true);
   });
 });
+
+describe('who a build brought (the arrival moment, #25)', () => {
+  it('a build reports the residents its own settle pass wrote', async () => {
+    const { store } = await family();
+    await produce(store, { stone: 5, light: 3 });
+    const brought: string[] = [];
+    const cottage = card(await cardsOf(store), 'shell-cottage');
+    await placeBuilding(store, CHILD_K, gameData, cottage, [3, 4], (id) => brought.push(id));
+    expect(brought).toEqual(['hobb']);
+  });
+
+  it('a resident that arrives by sync during a stone write is not reported as brought by it', async () => {
+    const { store } = await family();
+    await produce(store, { stone: 1 });
+    // While the stone is written, a sibling's Shell Cottage and Hobb's arrival land by sync.
+    const syncing: DataStore = Object.create(store, {
+      append: {
+        value: async (...args: Parameters<DataStore['append']>) => {
+          const r = await store.append(...args);
+          if (args[0] === 'road.extended') {
+            await store.append(
+              'building.placed',
+              { instanceId: 'shell-cottage', buildingId: 'shell-cottage', plot: [3, 4] },
+              { childId: CHILD_G2 },
+            );
+            await store.append(
+              'resident.arrived',
+              { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' },
+              { childId: CHILD_G2 },
+            );
+          }
+          return r;
+        },
+      },
+    });
+    const brought: string[] = [];
+    expect(await layNextStone(syncing, CHILD_K, gameData, (id) => brought.push(id))).toMatchObject({
+      ok: true,
+      to: 1,
+    });
+    expect((await store.island()).residents.hobb).toBeDefined();
+    expect(brought).toEqual([]);
+  });
+});
