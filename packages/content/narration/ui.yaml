@@ -2458,10 +2458,10 @@ ui.orchard.orchard:
   text: "The fruit tree"
   level: K
 ui.orchard.picked:
-  text: "You picked a fruit!"
+  text: "You got a fruit!"
   level: K
 ui.orchard.waiting:
-  text: "The fruit is still here. Try again!"
+  text: "The fruit is here. Try again!"
   level: K
 ui.orchard.waiting-done:
   text: "Not this time."

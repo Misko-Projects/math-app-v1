@@ -258,7 +258,7 @@ test('a second-grader plays a Rhythm Orchard request: a long wait changes nothin
       if (made < places) {
         await expect(tree).toHaveAttribute('data-view', 'waiting');
         await expect(tree.locator('[data-part="tree-fruit"]')).toHaveCount(1);
-        await expect(said).toHaveText('The fruit is still here. Try again!');
+        await expect(said).toHaveText('The fruit is here. Try again!');
       } else await expect(tree).toHaveAttribute('data-view', 'idle');
       expect(Number(await tray.getAttribute('data-made'))).toBe(made);
       expect(await next()).toBe('answer');
@@ -276,7 +276,7 @@ test('a second-grader plays a Rhythm Orchard request: a long wait changes nothin
       if (now === made + 1) {
         // Picked: the fruit in the basket, the tray's next place set.
         await expect(tree).toHaveAttribute('data-view', 'picked');
-        await expect(said).toHaveText('You picked a fruit!');
+        await expect(said).toHaveText('You got a fruit!');
         await expect(
           tray.locator(`[data-fruit-slot="${made}"] [data-fruit-piece="set"]`),
         ).toHaveCount(1);
