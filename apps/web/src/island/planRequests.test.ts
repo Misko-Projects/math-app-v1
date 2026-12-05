@@ -840,6 +840,58 @@ describe('every built workshop can be asked for all it makes (05 §4; #22 part 2
       expect(rope - flag, r.id).toBeLessThanOrEqual(1);
       expect(Object.keys(r.reward.materials), r.id).toEqual(['rope', 'flag']);
     }
+    // With more rope in the Storehouse, the station's requests alternate the two flag first (the
+    // tray shows the order the runner pays, whichever comes first).
+    await store.append(
+      'material.produced',
+      { sessionId: 's', requestId: 'r', workshopId: 'weigh-station', materials: { rope: 3 } },
+      { childId: CHILD_K },
+    );
+    expect(
+      workshopCapabilities(gameData, await store.island(), await store.inventory()).find(
+        (c) => c.workshopId === 'weigh-station',
+      )?.produces,
+    ).toEqual(['flag', 'rope']);
+    for (const r of (await plan(store)).filter((r) => r.workshopId === 'weigh-station')) {
+      const { rope = 0, flag = 0 } = r.reward.materials;
+      expect(rope, r.id).toBeGreaterThan(0);
+      expect(flag - rope, r.id).toBeGreaterThanOrEqual(0);
+      expect(flag - rope, r.id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  // #186 review: a request whose skill the station cannot host is played on the Practice Pier,
+  // which makes only the first product the station lists. The station lists the scarcer first, so
+  // Ilo's pier requests still bring flags once the family has rope (the level 2 upgrade needs both).
+  it('the Practice Pier still brings flags for the Weigh Station: the scarcer product first (#32 W11)', async () => {
+    const env = testEnv();
+    const store = await env.open();
+    await store.putProfile(kid);
+    await placed(store, 'weigh-station', [4, 2]);
+    await store.append('road.extended', { to: 80 }, { childId: CHILD_K });
+    await settleResidents(store, CHILD_K, gameData); // Ilo (the station)
+    const produces = async () =>
+      workshopCapabilities(gameData, await store.island(), await store.inventory()).find(
+        (c) => c.workshopId === 'weigh-station',
+      )?.produces;
+    expect(await produces()).toEqual(['rope', 'flag']);
+    await store.append(
+      'material.produced',
+      { sessionId: 's', requestId: 'r', workshopId: 'weigh-station', materials: { rope: 10 } },
+      { childId: CHILD_K },
+    );
+    expect(await produces()).toEqual(['flag', 'rope']);
+    // A request on the pier (a skill the station cannot host) now pays flags.
+    for (let visit = 0; visit < VISITS; visit += 1) {
+      env.clock.advance(60 * 60_000);
+      const pier = (await plan(store)).find(
+        (r) => r.workshopId === 'practice-pier' && 'flag' in r.reward.materials,
+      );
+      if (!pier) continue;
+      expect(pier.reward.materials.flag).toBeGreaterThan(0);
+      return;
+    }
+    throw new Error(`no pier request paid flags in ${VISITS} visits`);
   });
 
   // #32 W11: "= means the same as". The requests the planner makes at the station serve the box alone on the left (`__ = a + b`) and the box among operations on

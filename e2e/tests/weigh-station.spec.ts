@@ -182,7 +182,10 @@ test('a second-grader plays a Weigh Station request with wrong and right answers
       expect((await lastAttempt(page)).correct).toBe(true);
     }
     if (first === 'again' || first === 'right') {
-      const now = Number(await tray.getAttribute('data-made'));
+      // A confirmed right answer fills the next place while one is open, and nothing once the
+      // tray is full.
+      const now = Math.min(made + 1, order.length);
+      await expect(tray).toHaveAttribute('data-made', String(now));
       if (now === made + 1) {
         // The unit this answer paid: its product, made, at the quay's end and in its place.
         const product = order[made];
@@ -204,10 +207,11 @@ test('a second-grader plays a Weigh Station request with wrong and right answers
   await expect(page.getByTestId('pier-summary')).toHaveAttribute('data-workshop', 'weigh-station');
   await expect(page.getByText('All done! Look at your rope and flags!')).toBeVisible();
   const parade = page.getByTestId('station-parade');
-  const rope = Number(await parade.getAttribute('data-rope'));
-  const flags = Number(await parade.getAttribute('data-flags'));
-  expect(rope + flags).toBe(made);
-  expect(rope - flags === 0 || rope - flags === 1).toBe(true);
+  // What the tray's filled places were, in pay order: the parade and the record agree with it.
+  const rope = order.slice(0, made).filter((p) => p === 'rope').length;
+  const flags = made - rope;
+  await expect(parade).toHaveAttribute('data-rope', String(rope));
+  await expect(parade).toHaveAttribute('data-flags', String(flags));
   await expect(parade.locator('[data-parade-piece="rope"]')).toHaveCount(rope);
   await expect(parade.locator('[data-parade-piece="flag"]')).toHaveCount(flags);
   await page.getByRole('button', { name: 'Okay!' }).click();
