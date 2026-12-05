@@ -30,10 +30,7 @@ export function starStitch(done: number, total: number): StarStitch {
  * rule: `withDecorGrant` grants on `complete`); otherwise nothing is earned and the summary shows
  * the outline as far as it was stitched.
  */
-export function earnedPiece(
-  reason: string,
-  decor: readonly string[] | undefined,
-): string | null {
+export function earnedPiece(reason: string, decor: readonly string[] | undefined): string | null {
   return reason === 'complete' ? (decor?.[0] ?? null) : null;
 }
 
