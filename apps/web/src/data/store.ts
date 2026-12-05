@@ -2,7 +2,6 @@
 // settings documents (LWW), tombstones (08 §4), the device singleton and the local AI line log.
 // The sync client and the backup export/import build on this API (see README.md).
 
-import Dexie from 'dexie';
 import {
   childKey,
   DAY_MS,
@@ -52,6 +51,7 @@ import {
   type WeeklyGoalState,
   withSettingDefaults,
 } from '@number-island/shared';
+import Dexie from 'dexie';
 import type {
   AiLogRow,
   DeviceRecord,
