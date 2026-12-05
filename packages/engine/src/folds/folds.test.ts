@@ -9,8 +9,10 @@ import type {
   UnlockRule,
 } from '@number-island/shared';
 import { collectionStateSchema } from '@number-island/shared';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { foldCollection } from './collection';
+import { FESTIVAL_ITEMS } from './festival';
 import { applyGoalsEvent, foldGoals, initGoals } from './goals';
 import { applyInventoryEvent, foldInventory, initInventory } from './inventory';
 import {
@@ -20,6 +22,7 @@ import {
   initIsland,
   islandFacts,
 } from './island';
+import { sortEvents } from './order';
 import { evaluateUnlock, type UnlockFacts } from './unlock';
 
 const C1 = '019a0000-0000-7000-8000-00000000c001';
@@ -523,7 +526,7 @@ describe('foldIsland', () => {
       [ev('festival.started', { festivalId: 'f', kind: 'storm-watch' }, T0, null)],
       game,
     );
-    expect(s3.festival.active).toEqual({ festivalId: 'f', startedTs: T0 });
+    expect(s3.festival.active).toEqual({ festivalId: 'f', startedTs: T0, occurrence: 1, done: [] });
   });
 
   it('gifts: pending until opened, also when opened before left arrives', () => {
@@ -672,8 +675,9 @@ describe('foldCollection', () => {
       { decorOwned: { 'shell-bench': 2, flag: 1 }, outfitsUnlocked: ['hat-sailor'] },
     ],
     [
-      'festival rewards and decor unlocks add up',
+      'festival rewards and decor unlocks add up (one reward per event, a bare repeat adds none)',
       [
+        ev('festival.started', { festivalId: 'lantern-night', kind: 'festival' }, T0 - 2, null),
         ev(
           'festival.completed',
           { festivalId: 'lantern-night', rewardDecor: ['lantern-string'] },
@@ -684,6 +688,13 @@ describe('foldCollection', () => {
           'festival.completed',
           { festivalId: 'lantern-night', rewardDecor: ['lantern-string'] },
           T0 + 1,
+          null,
+        ),
+        ev('festival.started', { festivalId: 'lantern-night', kind: 'festival' }, T0 + 3, null),
+        ev(
+          'festival.completed',
+          { festivalId: 'lantern-night', rewardDecor: ['lantern-string'] },
+          T0 + 4,
           null,
         ),
         ev('collection.unlocked', { kind: 'decor', id: 'rose' }, T0 + 2),
@@ -999,5 +1010,138 @@ describe('evaluateUnlock', () => {
     ['mastered count not reached', { masteredCount: 5 }, learner, false],
   ])('%s', (_n, rule, f, expected) => {
     expect(evaluateUnlock(rule, f)).toBe(expected);
+  });
+});
+
+describe('weekly event: exactly once across two tablets (05 §7, 02 §4.3)', () => {
+  const started = (ts: number, occurrence?: number, childId: string | null = null) =>
+    ev(
+      'festival.started',
+      occurrence === undefined
+        ? { festivalId: 'lantern-night', kind: 'festival' }
+        : { festivalId: 'lantern-night', kind: 'festival', occurrence },
+      ts,
+      childId,
+    );
+  const item = (ts: number, itemId: string, childId: string, occurrence = 1) =>
+    ev('festival.item', { festivalId: 'lantern-night', occurrence, itemId }, ts, childId);
+  const completed = (ts: number, occurrence?: number) =>
+    ev(
+      'festival.completed',
+      occurrence === undefined
+        ? { festivalId: 'lantern-night', rewardDecor: ['lantern-string'] }
+        : { festivalId: 'lantern-night', rewardDecor: ['lantern-string'], occurrence },
+      ts,
+      null,
+    );
+  const lanterns = (events: AnyEventEnvelope[]) =>
+    foldCollection(events, game).decorOwned['lantern-string'] ?? 0;
+  const noEvent = lanterns([]);
+
+  /** One tablet: starts, adds `n` items and completes when it alone saw ten. */
+  const tablet = (child: string, t0: number, n: number, tag: string) => {
+    const out = [started(t0, 1, child)];
+    for (let k = 0; k < n; k++) out.push(item(t0 + 1 + k, `${tag}:${k}`, child));
+    if (n >= FESTIVAL_ITEMS) out.push(completed(t0 + 1 + n, 1));
+    return out;
+  };
+
+  it.each([
+    ['A first', 0, 5],
+    ['B first', 5, 0],
+  ])('both start, both add, both complete (%s): one completion, decor once', (_n, a, b) => {
+    const log = [...tablet(C1, T0 + a, 10, 'a'), ...tablet(C2, T0 + b, 10, 'b')];
+    const s = foldIsland(log, game);
+    expect(s.festival).toEqual({ active: null, completed: 1, daysOfPlaySinceLast: 0 });
+    expect(lanterns(log)).toBe(noEvent + 1);
+  });
+
+  it('both add the same instant: each item counts once, by whoever did it, capped at ten', () => {
+    const log = [...tablet(C1, T0, 6, 'a'), ...tablet(C2, T0, 6, 'b')];
+    const s = foldIsland(log, game);
+    expect(s.festival.active?.occurrence).toBe(1);
+    expect(s.festival.active?.done).toHaveLength(FESTIVAL_ITEMS);
+    expect(new Set(s.festival.active?.done)).toEqual(new Set([C1, C2]));
+    // A re-delivered item (the same item id) never counts twice.
+    const again = foldIsland([...log, item(T0 + 50, 'a:0', C1)], game);
+    expect(again.festival.active?.done).toEqual(s.festival.active?.done);
+  });
+
+  it('one completes while the other is mid-turn: its later items and completion are ignored', () => {
+    const log = [
+      ...tablet(C1, T0, 10, 'a'),
+      started(T0 + 1, 1, C2),
+      item(T0 + 2, 'b:0', C2),
+      item(T0 + 30, 'b:1', C2),
+      completed(T0 + 31, 1),
+    ];
+    const s = foldIsland(log, game);
+    expect(s.festival).toEqual({ active: null, completed: 1, daysOfPlaySinceLast: 0 });
+    expect(lanterns(log)).toBe(noEvent + 1);
+  });
+
+  it('a start of the next occurrence that sorts before this one ends waits for it', () => {
+    const log = [started(T0, 1), started(T0 + 1, 2), completed(T0 + 2, 1)];
+    const s = foldIsland(log, game);
+    expect(s.festival.completed).toBe(1);
+    expect(s.festival.active).toMatchObject({ occurrence: 2, startedTs: T0 + 1, done: [] });
+    expect(foldIsland([started(T0, 3)], game).festival.active).toBeNull();
+  });
+
+  it('events without an occurrence (old logs, an older build): a completion ends only what is on', () => {
+    const log = [started(T0), completed(T0 + 1), completed(T0 + 2)];
+    expect(foldIsland(log, game).festival.completed).toBe(1);
+    expect(lanterns(log)).toBe(noEvent + 1);
+    const two = [started(T0), completed(T0 + 1), started(T0 + 2), completed(T0 + 3)];
+    expect(foldIsland(two, game).festival.completed).toBe(2);
+    expect(lanterns(two)).toBe(noEvent + 2);
+  });
+
+  it('a deleted child leaves the family its items, as plain badges', () => {
+    const log = [
+      ...tablet(C1, T0, 2, 'a'),
+      ...tablet(C2, T0 + 10, 1, 'b'),
+      ev('child.deleted', { childId: C2 }, T0 + 20, null),
+    ];
+    expect(foldIsland(log, game).festival.active?.done).toEqual([C1, C1, null]);
+  });
+
+  it('property: a two-tablet log folds the same in every arrival order and completes at most once', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 12 }),
+        fc.integer({ min: 0, max: 12 }),
+        fc.integer({ min: -20, max: 20 }),
+        fc.boolean(),
+        fc.boolean(),
+        fc.integer({ min: 0, max: 2 ** 30 }),
+        (na, nb, skew, settleA, settleB, seed) => {
+          const log = [...tablet(C1, T0, na, 'a'), ...tablet(C2, T0 + skew, nb, 'b')];
+          // After a sync, each tablet's settle writes the completion when the fold shows ten.
+          if (foldIsland(log, game).festival.active?.done.length === FESTIVAL_ITEMS) {
+            if (settleA) log.push(completed(T0 + 100, 1));
+            if (settleB || !settleA) log.push(completed(T0 + 101, 1));
+          }
+          const shuffled = [...log];
+          let r = seed;
+          for (let i = shuffled.length - 1; i > 0; i--) {
+            r = (r * 1103515245 + 12345) % 2 ** 31;
+            const j = r % (i + 1);
+            const x = shuffled[i] as AnyEventEnvelope;
+            shuffled[i] = shuffled[j] as AnyEventEnvelope;
+            shuffled[j] = x;
+          }
+          const s = foldIsland(shuffled, game);
+          expect(s).toEqual(foldIsland(log, game));
+          let inc = initIsland(game);
+          for (const e of sortEvents(log)) inc = applyIslandEvent(inc, e, game);
+          expect(inc.festival).toEqual(s.festival);
+          const finished = na + nb >= FESTIVAL_ITEMS;
+          expect(s.festival.completed).toBe(finished ? 1 : 0);
+          expect(lanterns(shuffled)).toBe(noEvent + (finished ? 1 : 0));
+          if (!finished) expect(s.festival.active?.done).toHaveLength(na + nb);
+        },
+      ),
+    );
   });
 });

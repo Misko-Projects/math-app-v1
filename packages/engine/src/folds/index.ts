@@ -8,6 +8,7 @@ export {
   foldCollection,
   initCollection,
 } from './collection';
+export { FESTIVAL_ITEMS } from './festival';
 export {
   applyGoalsEvent,
   DEFAULT_WEEKLY_GOAL,

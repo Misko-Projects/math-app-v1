@@ -35,7 +35,13 @@ export interface IslandState {
   residents: Record<ResidentId, { arrivedTs: number; homeInstanceId: string | null }>;
   projects: Record<BuildingId, { contributed: Recipe; byChild: Record<ChildId, number> }>; // badges only, never shown as scores
   festival: {
-    active: { festivalId: string; startedTs: number } | null;
+    /** The weekly event on now: its n-th `occurrence` and who finished each item, in order. */
+    active: {
+      festivalId: string;
+      startedTs: number;
+      occurrence: number;
+      done: (ChildId | null)[];
+    } | null;
     completed: number;
     daysOfPlaySinceLast: number;
   };
@@ -75,7 +81,14 @@ export const islandStateSchema = z.object({
     z.object({ contributed: recipeSchema, byChild: z.record(childIdSchema, countSchema) }),
   ),
   festival: z.object({
-    active: z.object({ festivalId: z.string().min(1), startedTs: tsSchema }).nullable(),
+    active: z
+      .object({
+        festivalId: z.string().min(1),
+        startedTs: tsSchema,
+        occurrence: z.number().int().positive(),
+        done: z.array(childIdSchema.nullable()),
+      })
+      .nullable(),
     completed: countSchema,
     daysOfPlaySinceLast: countSchema,
   }),

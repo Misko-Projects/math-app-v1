@@ -12,6 +12,12 @@ import type {
 } from '@number-island/shared';
 import { decorIdSchema, residentIdSchema, skillIdSchema } from '@number-island/shared';
 import { z } from 'zod';
+import {
+  type FestivalTrack,
+  festivalCompleteStep,
+  festivalStartStep,
+  stepFestival,
+} from './festival';
 import { eventTime, isEvent, sortEvents } from './order';
 
 const outfitOptionSchema = z.string().min(1);
@@ -29,6 +35,8 @@ export type EngineCollectionState = CollectionState & {
   _instances?: Record<string, { buildingId: BuildingId; level: number }>;
   _pendingUpgrades?: Record<string, number>;
   _roadLength?: number;
+  /** The weekly events' exactly-once track (`festival.ts`): a reward is granted once. */
+  _festival?: FestivalTrack;
   /** Lower-case ids of tombstoned children (08 §4). */
   _deleted?: string[];
 };
@@ -38,6 +46,8 @@ export function initCollection(gameData: GameData): EngineCollectionState {
   for (const d of gameData.decor) if (d.source === 'starter') decorOwned[d.id] = 1;
   return withOutfits({ residents: [], decorOwned, outfitsUnlocked: [], badges: {} }, gameData);
 }
+
+const NO_FESTIVAL: FestivalTrack = { completed: 0, active: null, next: null };
 
 const addDecor = (
   owned: Record<DecorId, number>,
@@ -159,8 +169,21 @@ function applyRaw(
       ? { ...state, _roadLength: e.payload.to }
       : state;
   }
+  if (isEvent(e, 'festival.started')) {
+    const t = state._festival ?? NO_FESTIVAL;
+    const step = festivalStartStep(t, e.payload.occurrence);
+    return step ? { ...state, _festival: stepFestival(t, step, e.payload.occurrence) } : state;
+  }
   if (isEvent(e, 'festival.completed')) {
-    return { ...state, decorOwned: addDecor(state.decorOwned, e.payload.rewardDecor) };
+    // The reward once per occurrence, however many tablets wrote its completion.
+    const t = state._festival ?? NO_FESTIVAL;
+    const step = festivalCompleteStep(t, e.payload.occurrence);
+    if (!step) return state;
+    return {
+      ...state,
+      _festival: stepFestival(t, step, e.payload.occurrence),
+      decorOwned: addDecor(state.decorOwned, e.payload.rewardDecor),
+    };
   }
   if (isEvent(e, 'gift.left')) {
     if (has(state._gifts, e.payload.giftId)) return state;

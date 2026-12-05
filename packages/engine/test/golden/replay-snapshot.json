@@ -1,5 +1,10 @@
 {
   "collection": {
+    "_festival": {
+      "active": null,
+      "completed": 5,
+      "next": null
+    },
     "_gifts": {
       "gift-1": "shell-bench"
     },
@@ -1092,6 +1097,7 @@
         "ts": 1796086800001
       }
     },
+    "_festivalItems": [],
     "_giftsOpened": ["gift-1"],
     "_lastPlayDay": "2026-12-14",
     "_upgrades": {

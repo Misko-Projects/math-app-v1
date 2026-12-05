@@ -69,6 +69,7 @@ export type EventType =
   | 'collection.unlocked'
   | 'festival.started'
   | 'festival.completed'
+  | 'festival.item'
   | 'gift.left'
   | 'gift.opened'
   | 'milestone.defined'
@@ -103,6 +104,7 @@ export const EVENT_TYPES = [
   'collection.unlocked',
   'festival.started',
   'festival.completed',
+  'festival.item',
   'gift.left',
   'gift.opened',
   'milestone.defined',
@@ -279,8 +281,16 @@ export interface EventPayloads {
     via: 'start' | 'home' | 'ferry';
   };
   'collection.unlocked': { kind: 'resident' | 'decor' | 'outfit' | 'badge'; id: string };
-  'festival.started': { festivalId: string; kind: 'festival' | 'storm-watch' };
-  'festival.completed': { festivalId: string; rewardDecor: DecorId[] };
+  // `occurrence`: the family's n-th weekly event (1, 2, …), the same on every tablet (02 §4.3).
+  // Optional only for logs written before it existed; the app always writes it.
+  'festival.started': {
+    festivalId: string;
+    kind: 'festival' | 'storm-watch';
+    occurrence?: number;
+  };
+  'festival.completed': { festivalId: string; rewardDecor: DecorId[]; occurrence?: number };
+  /** One finished item of the weekly event, by `childId` (`itemId` unique per item). */
+  'festival.item': { festivalId: string; occurrence: number; itemId: string };
   'gift.left': {
     giftId: string;
     toChildId: ChildId | null;
@@ -405,10 +415,17 @@ export const eventSchemas = {
   'festival.started': z.object({
     festivalId: idStringSchema,
     kind: z.enum(['festival', 'storm-watch']),
+    occurrence: z.number().int().positive().optional(),
   }),
   'festival.completed': z.object({
     festivalId: idStringSchema,
     rewardDecor: z.array(decorIdSchema),
+    occurrence: z.number().int().positive().optional(),
+  }),
+  'festival.item': z.object({
+    festivalId: idStringSchema,
+    occurrence: z.number().int().positive(),
+    itemId: idStringSchema,
   }),
   'gift.left': z.object({
     giftId: idStringSchema,
