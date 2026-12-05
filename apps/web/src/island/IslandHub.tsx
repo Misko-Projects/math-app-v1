@@ -108,6 +108,7 @@ import {
   withWarmup,
 } from './planRequests';
 import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
+import { BookIcon } from './book/BookIcon';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
@@ -138,6 +139,10 @@ const DecorDrag = lazy(() =>
 );
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
+const CollectionBook = lazy(() => import('./book/CollectionBook'));
+/** Look check only (#25 task 1, removed after it): draws the not-yet-met cue as how it travels. */
+const bookCueVariant = (): 'brings' | 'travels' =>
+  window.localStorage.getItem('ni.lookcheck.bookcue') === 'travels' ? 'travels' : 'brings';
 
 /** The decorate button's picture: a flower in a pot. */
 function FlowerIcon({ size = 48 }: { size?: number }) {
@@ -264,6 +269,7 @@ export function IslandHub({
   const [verifying, setVerifying] = useState<string[]>([]);
   const requests = plan?.requests ?? null;
   const [storehouseOpen, setStorehouseOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
   const decorate = useDecorate(child);
   const [naming, setNaming] = useState<'closed' | 'open' | 'used'>('closed');
   // Counts the builds of this visit: the island plans again after each (a new workshop or a new
@@ -827,6 +833,15 @@ export function IslandHub({
             onPress={decorate.open ? decorate.done : decorate.start}
             data={{ 'data-testid': 'decor-open', 'data-capped': String(decorate.capped) }}
           />
+          {/* The Collection Book: whom the family has met (05 §5). */}
+          <IconButton
+            label="ui.book.open"
+            icon={<BookIcon size={60} />}
+            tone="cloud"
+            disabled={busy || decorate.open}
+            onPress={() => setBookOpen(true)}
+            data={{ 'data-testid': 'book-open' }}
+          />
           {island && island.name === null && nameChoices.length > 0 ? (
             <IconButton
               label="ui.island.name.open"
@@ -1021,6 +1036,22 @@ export function IslandHub({
           }
         />
       </footer>
+      {/* The Collection Book: loaded on first open; closing returns the focus to its button. */}
+      {bookOpen && island ? (
+        <Suspense fallback={null}>
+          <CollectionBook
+            gameData={gameData}
+            island={island}
+            cueVariant={bookCueVariant()}
+            onClose={() => {
+              setBookOpen(false);
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLElement>('[data-testid="book-open"]')?.focus(),
+              );
+            }}
+          />
+        </Suspense>
+      ) : null}
       {/* Loaded when it is first opened, and kept: closing returns the focus as any sheet does. */}
       {naming !== 'closed' ? (
         <Suspense fallback={null}>

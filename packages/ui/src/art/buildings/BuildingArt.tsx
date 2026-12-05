@@ -8,7 +8,7 @@ import { BUILDING_DESIGN, BUILDING_IDS, type BuildingArtId, buildingAnchor } fro
 import { BurrowHouse, DriftwoodHut, ReefHouse, ShellCottage, Storehouse } from './homes';
 import { BuildingGrain, type DrawProps } from './parts';
 import { EastBridge, FestivalStage, Lighthouse } from './projects';
-import { ClockTower, PracticePier, TenBoatDock, TreasureBeach } from './shore';
+import { ClockTower, Ferry, PracticePier, TenBoatDock, TreasureBeach } from './shore';
 import {
   Bakery,
   BrickFactory,
@@ -87,6 +87,41 @@ export function BuildingArtView({
           <Drawing stage={stage} lit={lighting === 'sunset'} />
         </BuildingGrain.Provider>
       </g>
+    </ArtSvg>
+  );
+}
+
+/**
+ * The little ferry alone (W9: it brings new residents) as a standalone felt picture: the
+ * Collection Book's "comes on the ferry".
+ */
+export function FerryView({
+  size = 96,
+  title,
+  className,
+}: {
+  size?: number;
+  title?: string;
+  className?: string;
+}) {
+  const grain = `ferry-grain-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <ArtSvg
+      width={64}
+      height={48}
+      originX={-31}
+      originY={-44}
+      size={size}
+      title={title}
+      className={['ni-felt-scene ni-felt-building', className].filter(Boolean).join(' ')}
+      rootProps={{ 'data-ferry': '' }}
+    >
+      <defs>
+        <FeltGrainDefs id={grain} size={96} />
+      </defs>
+      <BuildingGrain.Provider value={grain}>
+        <Ferry x={0} y={0} lv={3} lit={false} />
+      </BuildingGrain.Provider>
     </ArtSvg>
   );
 }

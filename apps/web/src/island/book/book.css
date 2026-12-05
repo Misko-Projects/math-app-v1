@@ -1,0 +1,17 @@
+/* The Collection Book (#25): loaded with the book's chunk. */
+
+/* A drawing fits its box whole (width and height), centred. */
+.ni-book-art > svg,
+.ni-book-art > .ni-book-shape > svg,
+.ni-book-tab svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* A Pebbling not met yet: its felt shape (ShapeFilter), still. */
+.ni-book-shape > svg {
+  filter: url(#ni-book-shape);
+}
+.ni-book-shape * {
+  animation: none !important;
+}

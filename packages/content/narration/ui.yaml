@@ -122,6 +122,43 @@ ui.island.displaced:
 ui.decor.open:
   text: "Decorate"
   level: K
+# The Collection Book (#25; 05 §5): the Pebblings the family has met, a page each.
+ui.book.open:
+  text: "Our friends"
+  level: K
+ui.book.chapter.small:
+  text: "Friends 0 to 10"
+  level: K
+ui.book.chapter.teens:
+  text: "Friends 11 to 20"
+  level: K
+ui.book.chapter.tens:
+  text: "Tens friends and the Hundred Whale"
+  level: K
+ui.book.chapter.special:
+  text: "Special friends"
+  level: K
+ui.book.listen:
+  text: "Listen to {name}"
+  level: K
+ui.book.met:
+  text: "{name}, {n}"
+  level: K
+ui.book.home.ferry:
+  text: "Came on the ferry"
+  level: K
+ui.book.home.island:
+  text: "Here from the start"
+  level: K
+ui.book.not-met:
+  text: "Not met yet"
+  level: K
+ui.book.prev:
+  text: "The friend before"
+  level: K
+ui.book.next:
+  text: "The next friend"
+  level: K
 ui.decor.pick:
   text: "Pick a thing to put on the island!"
   voice: guide
