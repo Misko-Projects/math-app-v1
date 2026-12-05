@@ -538,22 +538,28 @@ describe.each(VIEWPORTS)('the Puzzle Tower fits its formats at %s (#33 W13)', (v
       for (const piece of pieces)
         for (const recommended of [0, 1]) {
           const what = `${ageMode}, ${piece}${recommended === 0 ? ', pulsing' : ''}`;
-          root.render(
-            <UiProvider ageMode={ageMode} reducedMotion narrationText={() => undefined}>
-              <div style={{ width: 360 }}>
-                <RequestColumn
-                  requests={[
-                    { id: 'tower', label: 'tower', resident: null, pictures: [piece] },
-                    { id: 'pier', label: 'pier', resident: null, pictures: ['material/plank'] },
-                  ]}
-                  recommended={recommended}
-                  onPick={() => {}}
-                  onHear={() => {}}
-                  screenHeight={height}
-                />
-              </div>
-            </UiProvider>,
-          );
+          const draw = (screenHeight: number) =>
+            root.render(
+              <UiProvider ageMode={ageMode} reducedMotion narrationText={() => undefined}>
+                <div style={{ width: 360 }}>
+                  <RequestColumn
+                    requests={[
+                      { id: 'tower', label: 'tower', resident: null, pictures: [piece] },
+                      { id: 'pier', label: 'pier', resident: null, pictures: ['material/plank'] },
+                    ]}
+                    recommended={recommended}
+                    onPick={() => {}}
+                    onHear={() => {}}
+                    screenHeight={screenHeight}
+                  />
+                </div>
+              </UiProvider>,
+            );
+          // The same mounted card first at the other side of the 700 px breakpoint (a rotated
+          // tablet), then at this viewport's height: the piece must be measured afresh.
+          draw(height < 700 ? 800 : 600);
+          for (let i = 0; i < 6; i += 1) await frame();
+          draw(height);
           for (let i = 0; i < 6; i += 1) await frame();
           const card = document.querySelector('[data-request="tower"]');
           const bubble = card?.querySelector<HTMLElement>('.ni-bubble');

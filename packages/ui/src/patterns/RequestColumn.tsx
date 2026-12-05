@@ -353,7 +353,13 @@ function RequestCard({
   const beside = useUiPreferences().ageMode === 'k';
   const pictures: ReactNode = lonePiece ? (
     // Measured once per piece: a new piece is a new picture.
-    <LonePiece key={request.pictures[0]} art={request.pictures[0] as string} size={size} />
+    // Keyed by size too: a new cell size (a rotated tablet) measures the art afresh,
+    // untransformed, not through the old fit.
+    <LonePiece
+      key={`${request.pictures[0]}@${size}`}
+      art={request.pictures[0] as string}
+      size={size}
+    />
   ) : request.pictures.length > 0 ? (
     request.pictures.map((art, n) => (
       // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
