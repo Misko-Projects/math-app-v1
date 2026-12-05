@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { seedLocalChild } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // The guide chooser (05 §1, §10): a child with no guide yet chooses one before the island, once;
 // the choice is kept on the profile; tapping the guide on the island opens the chooser again, and
@@ -17,7 +18,7 @@ test('first start: choose a guide, see it on the island, switch it from the isla
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await seedLocalChild(page, CHILD);
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name: CHILD.name, exact: true }).click();

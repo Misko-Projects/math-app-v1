@@ -7,6 +7,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { attemptItem, skillIds } from '../fixtures/placementMirror';
+import { quietNarration } from '../fixtures/quietNarration';
 import { waiting } from '../fixtures/workshopPlay';
 
 // #29, the Brick Factory (W5): a second-grader whose family has built the factory (its rule is
@@ -45,7 +46,7 @@ test('a child plays a Brick Factory request with wrong and right answers: the lu
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await seedLocalEvents(page, [

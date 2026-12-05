@@ -5,6 +5,7 @@ import {
   seedLocalChild,
   seedLocalEvents,
 } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 import { ANSWER, waiting } from '../fixtures/workshopPlay';
 
 // Golden journey 4 (09 §3), the returning session: pick the profile → the first math interaction
@@ -67,7 +68,7 @@ test('golden journey 4: a returning child plays three requests, builds, and the 
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await seedLocalEvents(page, [

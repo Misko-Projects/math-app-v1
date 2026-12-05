@@ -7,6 +7,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
+import { quietNarration } from '../fixtures/quietNarration';
 import { waiting } from '../fixtures/workshopPlay';
 
 // #31, the Clock Tower & Ferry (W9): a first-grader whose family has built the tower (its rule is
@@ -74,7 +75,7 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
   test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await seedLocalEvents(page, [

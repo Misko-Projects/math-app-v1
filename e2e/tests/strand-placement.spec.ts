@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { type LocalEvent, localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
 import { allRightDays, contentVersion } from '../fixtures/placementMirror';
 import { answerProbe, openChild, placementScreen, skipProbe } from '../fixtures/placementPlay';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // Per-strand mini-placement and day 0 for a child who knows it all (04 §5, Refs #26). Each child
 // has finished the placement adventure (written by the same engine in the spec's Node process,
@@ -24,7 +25,7 @@ async function placed(
   boxes?: number,
 ): Promise<void> {
   await page.clock.install({ time: START + 5 * DAY });
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await seedLocalChild(page, child);
   const placementId = `adventure:${child.id.toLowerCase()}`;
   const run = allRightDays({

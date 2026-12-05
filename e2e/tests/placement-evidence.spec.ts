@@ -9,6 +9,7 @@ import {
   skipProbe,
   startSorting,
 } from '../fixtures/placementPlay';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // The placement adventure's UI evidence (#26 slice 26a), a storyboard at device scale 1: a
 // kindergartner's first mini-session at 960 × 600 with Shelly (the invitation, three probes in
@@ -42,7 +43,7 @@ test('storyboard: a kindergartner at 960 × 600 with Shelly', async ({ page }) =
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 960, height: 600 });
   await page.clock.install({ time: START });
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   const child = {
     id: '019c0000-0000-7000-8000-0000000026e1',
     name: 'Ada',
@@ -103,7 +104,7 @@ test('storyboard: grade 2 at 1280 × 800 with 22, to the end of the placement', 
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.clock.install({ time: START + 2 * DAY });
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   const child = {
     id: '019c0000-0000-7000-8000-0000000026e2',
     name: 'Ben',

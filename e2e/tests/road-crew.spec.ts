@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from '@playwright/test';
 import { type LocalEvent, localEvents, seedLocalChild } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 import { ANSWER, waiting } from '../fixtures/workshopPlay';
 
 // #27, Road Crew (W1): a child picks a request on the island and plays it to its end in the Road
@@ -39,7 +40,7 @@ test('a child plays a Road Crew request with a wrong answer: stones, the parade,
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await page.getByTestId('tap-to-start').click();

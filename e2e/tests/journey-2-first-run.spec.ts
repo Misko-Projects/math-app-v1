@@ -14,6 +14,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { openChild, placementScreen, startSorting } from '../fixtures/placementPlay';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // Golden journey 2 (09 §3) and the first run around it (05 §10; Refs #26 slice 26b), tap only,
 // for children local to this browser (no pairing): a kindergartner's whole first day; Home and a
@@ -38,7 +39,7 @@ async function begin(
   ...siblings: ReturnType<typeof kid>[]
 ) {
   await page.clock.install({ time: START });
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await seedLocalChild(page, child, ...siblings);
 }
 

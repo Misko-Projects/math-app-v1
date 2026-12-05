@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { localEvents, seedLocalChild } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // The Character Creator (05 §9, §10 step 2; 06 §2; issue #19), tap only: a first-run child makes a
 // character from scratch; a child changes one thing and leaves (nothing written); the dice and
@@ -58,7 +59,7 @@ async function profile(page: Page, id: string): Promise<StoredProfile> {
 }
 
 async function openChild(page: Page, name: string) {
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name, exact: true }).click();
 }
