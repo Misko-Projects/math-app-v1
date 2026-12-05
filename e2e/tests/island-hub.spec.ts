@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { localEvents, seedLocalChild } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // #22 part 1, the island's core loop: a child lands on the island, sees the residents' requests,
 // taps the recommended one, answers its first item in the Practice Pier, and comes home with what
@@ -33,7 +34,7 @@ test('the island loop: requests, one item at the pier, materials in the Storehou
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await page.getByTestId('tap-to-start').click();

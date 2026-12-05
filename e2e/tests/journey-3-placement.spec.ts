@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { learnerProjection, localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
 import { allRightDays, contentVersion, gradeOf } from '../fixtures/placementMirror';
 import { answerProbe, openChild, placementScreen } from '../fixtures/placementPlay';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // Golden journey 3 (09 §3; Refs #26): a grade 2 child "working above grade" whose answers are all
 // right ends the placement adventure with grade-3 skills assumed, and the island plans from there.
@@ -29,7 +30,7 @@ test('journey 3: grade 2, above grade, every answer right: grade-3 skills assume
 }) => {
   test.setTimeout(240_000);
   await page.clock.install({ time: START + 2 * DAY });
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await seedLocalChild(page, CHILD);
   const placementId = 'adventure:019c0000-0000-7000-8000-0000000026f4';
   const earlier = allRightDays({
