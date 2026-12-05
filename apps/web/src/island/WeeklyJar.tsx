@@ -5,13 +5,8 @@
 
 import type { ChildId, WeeklyGoalState } from '@number-island/shared';
 import { weekStartOf } from '@number-island/shared';
-import {
-  JAR_MAX_PLACES,
-  useNarrationText,
-  useSpeech,
-  useUiPreferences,
-  WeeklyJarArt,
-} from '@number-island/ui';
+import { useNarrationText, useSpeech, useUiPreferences, WeeklyJarArt } from '@number-island/ui';
+import { jarPlaces } from '@/runner/weeklyGoal';
 
 export interface JarCount {
   /** Places drawn: the week's target, at most JAR_MAX_PLACES. */
@@ -28,7 +23,7 @@ export function jarCount(
   now: number,
   timeZone: string,
 ): JarCount {
-  const places = Math.max(1, Math.min(JAR_MAX_PLACES, Math.floor(target)));
+  const places = jarPlaces(target);
   const mine = goals?.byChild[childId.toLowerCase() as ChildId];
   const shells = mine && mine.weekStart === weekStartOf(now, timeZone) ? mine.progress : 0;
   return { places, shells };

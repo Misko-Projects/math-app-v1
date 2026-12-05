@@ -12,6 +12,7 @@ import {
   BuildingArtView,
   Guide,
   pebblingFromResident,
+  sayLines,
   useNarrationText,
   WeeklyJarArt,
 } from '@number-island/ui';
@@ -42,10 +43,9 @@ export function MasteryCard({
       label={`${text('ui.mastery.got')} ${text('ui.mastery.badge')}`}
       testId="mastery-moment"
       data={{ 'data-building': buildingId }}
-      speak={async (audio) => {
-        await audio.say('ui.mastery.got');
-        await audio.say('ui.mastery.badge');
-      }}
+      // The second line only after the first was said to its end: a card dismissed (its line
+      // stopped) or a line spoken over says no more.
+      speak={(audio) => sayLines(audio, [{ key: 'ui.mastery.got' }, { key: 'ui.mastery.badge' }])}
       onClose={onClose}
       tuckTo={tuckTo}
     >

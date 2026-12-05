@@ -268,7 +268,44 @@ describe('what a mini-placement writes and pays', () => {
     expect(paid.map((e) => e.payload)).toEqual([
       expect.objectContaining({ requestId: strandPlacementId(p.id, strand), materials: CARD }),
     ]);
+    // The child helped that Pebbling: one shell in the week's jar, with the payment (#25).
+    const shells = ofType(await store.events(), 'goal.progress');
+    expect(shells.map((e) => e.payload)).toEqual([
+      expect.objectContaining({ requestId: strandPlacementId(p.id, strand), delta: 1 }),
+    ]);
+    expect(shells[0]?.ts).toBe(paid[0]?.ts);
     expect(strandToPlace(await store.events(), graph, p.id, strand)).toBe(false);
+  });
+
+  it('its shell can fill the jar, and says so once (#25)', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const { weekStartOf } = await import('@number-island/shared');
+    const { timezone } = await store.familySettings();
+    const { weeklyGoal } = await store.childSettings(p.id);
+    for (let i = 0; i < Math.min(10, weeklyGoal) - 1; i++)
+      await store.append(
+        'goal.progress',
+        { weekStart: weekStartOf(store.now(), timezone), delta: 1, requestId: `earlier-${i}` },
+        { childId: p.id },
+      );
+    await play(store, p, await strandRun(store, p, strand), true, 1);
+    const filled: unknown[] = [];
+    const endWith = () =>
+      endStrandPlacement(engine, store, {
+        child: p,
+        graph,
+        strand,
+        placementId: strandPlacementId(p.id, strand),
+        card: CARD,
+        sessionId: 's',
+        onJarFilled: (jar) => filled.push(jar),
+      });
+    await endWith();
+    await endWith();
+    const places = Math.min(10, weeklyGoal);
+    expect(filled).toEqual([{ places, shells: places }]);
   });
 
   it('pays the same for a child who says "I haven’t learned this" to everything', async () => {
@@ -286,6 +323,7 @@ describe('what a mini-placement writes and pays', () => {
     const n = (await store.events()).length;
     expect(await end(store, p, strand)).toEqual({});
     expect(await store.events()).toHaveLength(n);
+    expect(ofType(await store.events(), 'goal.progress')).toHaveLength(0);
     expect(strandToPlace(await store.events(), graph, p.id, strand)).toBe(true);
   });
 

@@ -8,7 +8,7 @@ import type {
   SkillState,
 } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
-import { freshMastery, masteredSkills, settleBadges } from './badges';
+import { masteredSkills, settleBadges } from './badges';
 
 const CHILD = '019a0000-0000-7000-8000-00000000c001' as ChildId;
 const skill = (masteredAt: number | null, override: SkillState['override'] = null) =>
@@ -75,32 +75,6 @@ describe('settleBadges (#25)', () => {
   });
 });
 
-describe('freshMastery: a moment only for the child’s own fresh work (#25)', () => {
-  const request = { tasks: [{ skillId: 'ADD.01' }, { skillId: 'ADD.02' }] } as never;
-  it('a skill of the request mastered during it has a moment', () => {
-    const after = learner({ 'ADD.01': skill(5), 'ADD.02': skill(6) });
-    expect(freshMastery(['ADD.01', 'ADD.02'] as SkillId[], request, new Set(), after)).toEqual([
-      'ADD.01',
-      'ADD.02',
-    ]);
-  });
-  it('back-fill, another skill, one already mastered at the start, or an override: none', () => {
-    const after = learner({
-      'ADD.01': skill(5, 'mastered'),
-      'ADD.02': skill(6),
-      'CNT.04': skill(7),
-    });
-    expect(
-      freshMastery(
-        ['ADD.01', 'ADD.02', 'CNT.04'] as SkillId[],
-        request,
-        new Set(['ADD.02'] as SkillId[]),
-        after,
-      ),
-    ).toEqual([]);
-  });
-});
-
 // Source guards: one writer each, and no look-check trigger left in shipped code.
 const SRC = join(__dirname, '..');
 function files(dir: string): string[] {
@@ -117,11 +91,15 @@ describe('source guards (#25)', () => {
     const writers = sources.filter((s) => /kind:\s*'badge'/.test(s.text)).map((s) => s.path);
     expect(writers).toEqual(['island/badges.ts']);
   });
-  it('only runner/weeklyGoal.ts writes goal.progress', () => {
+  it("goal.progress is written only beside its guard: a request's end and a mini-placement's payment", () => {
     const writers = sources
       .filter((s) => /type:\s*'goal\.progress'|append\(\s*'goal\.progress'/.test(s.text))
-      .map((s) => s.path);
-    expect(writers).toEqual(['runner/weeklyGoal.ts']);
+      .map((s) => s.path)
+      .sort();
+    expect(writers).toEqual(['placement/StrandPlacementPlay.tsx', 'runner/weeklyGoal.ts']);
+    // Each of them guards its shell with `shellGuard` in the same transaction.
+    for (const path of writers)
+      expect(sources.find((s) => s.path === path)?.text).toMatch(/shellGuard\(/);
   });
   it('no look-check trigger is read anywhere', () => {
     const left = sources.filter((s) => /lookmoment|lookflag|lookjar|LOOKCHECK/i.test(s.text));

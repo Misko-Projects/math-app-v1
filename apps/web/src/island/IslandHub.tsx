@@ -352,7 +352,8 @@ export function IslandHub({
       setReturned({ requestId, moments: brought });
     });
   }, [result]);
-  const moments = useHomeMoments(free && !build.writing, returned, hub.takeMoments);
+  const cardFree = free && !build.writing;
+  const moments = useHomeMoments(cardFree, returned, hub.takeMoments);
   const arrivals = useArrivals(island, build.broughtHere, build.writing, free && !moments.pending);
   // A newcomer joins the queue (the card shows when its turn comes).
   const addMoment = moments.add;
@@ -1151,7 +1152,9 @@ export function IslandHub({
           bookButton={() => document.querySelector<HTMLElement>('[data-testid="book-open"]')}
         />
       ) : null}
-      {moments.current?.kind === 'mastery' ? (
+      {/* Lazy: it opens only while the home is still free when its chunk is in (a sheet the
+          child opened meanwhile keeps the screen; the card waits for it to close). */}
+      {moments.current?.kind === 'mastery' && cardFree ? (
         <Suspense fallback={null}>
           <MasteryCard
             gameData={gameData}
@@ -1164,7 +1167,9 @@ export function IslandHub({
           />
         </Suspense>
       ) : null}
-      {moments.current?.kind === 'jar-full' ? (
+      {/* Lazy: it opens only while the home is still free when its chunk is in (a sheet the
+          child opened meanwhile keeps the screen; the card waits for it to close). */}
+      {moments.current?.kind === 'jar-full' && cardFree ? (
         <Suspense fallback={null}>
           <JarFullCard
             guide={child.guide}

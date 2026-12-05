@@ -8,7 +8,6 @@ import type {
   ChildProfile,
   PlannedRequest,
   Recipe,
-  SkillId,
   WorkshopExitReason,
 } from '@number-island/shared';
 import {
@@ -28,9 +27,10 @@ import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
 import { type PickedPlacement, useHub } from '@/island/hub';
-import { masteredNow, requestMoments } from '@/island/requestMoments';
+import { requestMoments } from '@/island/requestMoments';
 import type { PierTaskRunner, RequestSummary } from '@/runner/TaskRunner';
 import { useRequestRunner } from '@/runner/useRequestRunner';
+import type { JarFill } from '@/runner/weeklyGoal';
 import { type DecorGrant, decorGrantFor, settleDecorGrant } from './decorGrant';
 import { workshopFor } from './registry';
 import { requestResult } from './requestResult';
@@ -126,6 +126,7 @@ function HostedPlacement({
       }
       await pending.current.catch(() => {});
       let paid: Recipe = {};
+      let jarFilled: JarFill | null = null;
       try {
         const [engine, { endStrandPlacement }] = await Promise.all([
           import('@number-island/engine'),
@@ -138,11 +139,22 @@ function HostedPlacement({
           placementId: placement.placementId,
           card: request.reward.materials,
           sessionId,
+          onJarFilled: (jar) => {
+            jarFilled = jar;
+          },
         });
       } catch (e) {
         recordDiagnostic('strand-placement.end', e);
       }
-      complete(requestResult(request.id, paid, [], null));
+      // A shell that filled the jar has its moment, as a request's does (no mastery card: probes
+      // place the child, they are not practice).
+      const filled: JarFill | null = jarFilled;
+      complete({
+        ...requestResult(request.id, paid, [], null),
+        ...(filled
+          ? { moments: Promise.resolve({ workshopId: request.workshopId, jarFilled: filled }) }
+          : {}),
+      });
     })();
     return finishing.current;
   }, [store, content, child, placement, request, sessionId, complete]);
@@ -205,9 +217,6 @@ function OwnedRequest({ child, session, request }: HostedProps) {
   // The road stone the workshop is laying at its parade: the island gets the request's result
   // once it is written, whichever way the child left (the workshop's exit, Home, Back).
   const road = useRef<Promise<number | null> | null>(null);
-  // The skills already mastered as the request begins: a badge for one of them has no moment.
-  const atStart = useRef<Promise<Set<SkillId>> | null>(null);
-  atStart.current ??= masteredNow(store, child.id).catch(() => new Set<SkillId>());
   const onRoadStone = useCallback((laying: Promise<number | null>) => {
     road.current = laying;
   }, []);
@@ -223,15 +232,13 @@ function OwnedRequest({ child, session, request }: HostedProps) {
           : [];
         // A stone that could not be written is on the workshop's error screen; none was laid.
         const laid = await (road.current ?? Promise.resolve(null)).catch(() => null);
-        // The badges owed (and which are the child's fresh work) and a jar this shell filled: the
-        // island shows at once, and these join its queue when they are read.
+        // The badges owed, the skills this request's answers mastered and a jar its shell filled:
+        // the island shows at once, and these join its queue when the badges are written.
         const moments = summary
-          ? (atStart.current ?? Promise.resolve(new Set<SkillId>()))
-              .then((start) => requestMoments(store, child.id, request, summary, start))
-              .catch((e) => {
-                recordDiagnostic('home.moments', e);
-                return {};
-              })
+          ? requestMoments(store, child.id, request, summary).catch((e) => {
+              recordDiagnostic('home.moments', e);
+              return {};
+            })
           : undefined;
         complete({
           ...requestResult(request.id, summary?.materials ?? {}, decor, laid),

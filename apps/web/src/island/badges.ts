@@ -3,10 +3,11 @@
 // for every skill of the child that was ever mastered and has no badge yet. It is idempotent and it
 // is the only code that writes a badge (a source guard test holds it). A skill that later needs
 // review keeps its badge (the collection fold keeps the first badge per skill), and mastering it
-// again writes nothing. It runs after each request and when the island opens; only a badge for the
-// child's own fresh work after a request has a moment (`freshMastery`), the rest arrive silently.
+// again writes nothing. It runs after each request and when the island opens. Which pass writes a
+// badge does not decide its moment: a card shows for the skills a request's own answers mastered
+// (`RequestSummary.mastered`, seen by the runner as it wrote the attempt); the rest arrive silently.
 
-import type { ChildId, LearnerState, PlannedRequest, SkillId } from '@number-island/shared';
+import type { ChildId, LearnerState, SkillId } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
 
 type Store = Pick<DataStore, 'skillStates' | 'collection' | 'append'>;
@@ -45,21 +46,4 @@ async function settlePass(store: Store, childId: ChildId): Promise<SkillId[]> {
     written.push(skillId);
   }
   return written;
-}
-
-/**
- * The badges that have a moment: written by this tablet's pass right after a request the child
- * just finished, for a skill of that request that was not mastered when the request began and that
- * the child mastered by playing (a parent's override to mastered has a badge but no moment).
- */
-export function freshMastery(
-  written: readonly SkillId[],
-  request: Pick<PlannedRequest, 'tasks'>,
-  masteredAtStart: ReadonlySet<SkillId>,
-  after: LearnerState | null | undefined,
-): SkillId[] {
-  const played = new Set(request.tasks.map((t) => t.skillId));
-  return written.filter(
-    (s) => played.has(s) && !masteredAtStart.has(s) && after?.skills[s]?.override !== 'mastered',
-  );
 }

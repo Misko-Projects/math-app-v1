@@ -34,6 +34,19 @@ vi.mock('./planRequests', async (original) => {
   return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
 });
 
+// The moment cards' chunk is held until a test lets it load (only the test below shows one).
+const cardsChunk = vi.hoisted(() => {
+  let release = () => {};
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { ready, release: () => release() };
+});
+vi.mock('./moments/MomentCards', async (original) => {
+  await cardsChunk.ready;
+  return original();
+});
+
 // Entering a workshop loads its code and writes to the local database: under a full test run that
 // can take longer than the library's one second, so the waits here are given room.
 configure({ asyncUtilTimeout: 15_000 });
@@ -1602,5 +1615,44 @@ describe('the first run (05 §10; Refs #26 slice 26b)', () => {
     fireEvent.click(within(screen.getByTestId('creator')).getByRole('button', { name: 'Done!' }));
     expect(await screen.findByTestId('placement-invite', {}, { timeout: 10_000 })).toBeTruthy();
     expect(screen.queryByTestId('name-sheet')).toBeNull();
+  });
+});
+
+describe('the home moments (#25)', () => {
+  it('a card whose chunk is still loading waits while the child has the Storehouse open', async () => {
+    const { router } = await renderHome();
+    await bubbles();
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}/probe`);
+    });
+    await screen.findByText('probe');
+    // A request whose shell filled the jar comes back to the island.
+    act(() =>
+      hubNow.current?.complete({
+        requestId: 'r-jar',
+        materials: {},
+        decor: [],
+        moments: Promise.resolve({
+          workshopId: 'practice-pier',
+          jarFilled: { places: 5, shells: 5 },
+        }),
+      }),
+    );
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}`);
+    });
+    await bubbles();
+    // The card's chunk is slow; the child opens the Storehouse meanwhile.
+    fireEvent.click(screen.getByRole('button', { name: 'Storehouse' }));
+    const back = await screen.findByRole('button', { name: 'Go back' });
+    await act(async () => {
+      cardsChunk.release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await settle();
+    expect(screen.queryByTestId('jar-full-moment')).toBeNull();
+    // The Storehouse closes: now the card shows.
+    fireEvent.click(back);
+    expect(await screen.findByTestId('jar-full-moment')).toBeTruthy();
   });
 });
