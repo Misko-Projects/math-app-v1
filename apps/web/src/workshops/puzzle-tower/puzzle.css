@@ -1,0 +1,171 @@
+/*
+ * The Puzzle Tower's ground (05 §4 W13; felt & stitch, 05 §11): a heather hill by day, in the
+ * margins only. The pier's own felt day sky behind the header and down the 24 px sides, and from
+ * the mat's foot a lilac-grey hill with a stitch along its top edge. The mat stays the shared
+ * linen, so every counted and read mark in the widget keeps its lesson contrast. Literal colours:
+ * the screen is not inside a felt scene root.
+ *
+ * In the band nothing is counted: one star being stitched in a sewn pocket of its own, apart from
+ * the puzzle above. No grid, cells, digits, rows or groups anywhere.
+ */
+.ni-ptower {
+  --ptower-sky: #c3d9e6;
+  --ptower-floor: #ddd5e4;
+  --ptower-floor-edge: #9a8daa;
+  --ptower-ink: #4f4560;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--ptower-sky);
+  background-blend-mode: soft-light;
+}
+.ni-ptower__hill {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--ptower-floor-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--ptower-floor);
+  background-blend-mode: soft-light;
+}
+/* A stitch of cream thread just under the hill's edge. */
+.ni-ptower__hill::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the star (the thing being made), edged to read on the hill. */
+.ni-ptower-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--ptower-ink);
+}
+.ni-ptower-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-ptower-beads [role="progressbar"] {
+  gap: 3px;
+}
+@media (max-width: 899px) {
+  .ni-ptower-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/* The star's sewn pocket (cream, an even border on every side). */
+.ni-ptower-pocket {
+  padding: 1px 8px;
+  border: 2px solid var(--ptower-floor-edge);
+  border-radius: 10px;
+  background: #fbf5e6;
+}
+
+/* The newest run glows in once (a right answer); the thread itself never moves. */
+@keyframes ni-ptower-glow {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.ni-ptower-glow {
+  animation: ni-ptower-glow 400ms ease-out 1 backwards;
+}
+
+/* The summary's picture: the hill by day in felt, with an even stitch inside its edge. */
+.ni-ptower-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d9e6;
+  background-blend-mode: soft-light;
+}
+.ni-ptower-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-ptower-panel__hill {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #e2dbe8;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #9a8daa;
+}
+@keyframes ni-ptower-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+/* The closed star shows, then gives way to the piece it pays. */
+@keyframes ni-ptower-star-out {
+  0%,
+  45% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes ni-ptower-piece-in {
+  0%,
+  40% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ni-ptower-arrive {
+  animation: ni-ptower-arrive 800ms ease-out 1 backwards;
+}
+.ni-ptower-star-out {
+  opacity: 0;
+  animation: ni-ptower-star-out 1400ms ease-in 600ms 1 backwards;
+}
+.ni-ptower-piece-in {
+  transform-origin: 50% 100%;
+  animation: ni-ptower-piece-in 1400ms ease-out 600ms 1 backwards;
+}
+
+/* Reduced motion: every picture is its still, at once. */
+@media (prefers-reduced-motion: reduce) {
+  .ni-ptower-arrive,
+  .ni-ptower-star-out,
+  .ni-ptower-piece-in,
+  .ni-ptower-glow {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-ptower-arrive,
+[data-reduced-motion="true"] .ni-ptower-star-out,
+[data-reduced-motion="true"] .ni-ptower-piece-in,
+[data-reduced-motion="true"] .ni-ptower-glow {
+  animation: none;
+}

@@ -1,7 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
-import { materialArtFor } from '../art/registry';
+import { decorArtFor, materialArtFor } from '../art/registry';
 import { useNarrationText, useUiPreferences } from '../preferences/UiProvider';
 import { BigButton } from '../primitives/BigButton';
 import { ArrowIcon, CrateIcon } from '../primitives/icons';
@@ -15,13 +15,21 @@ export interface RequestCardInfo {
   label: string;
   /** The friend who asks, drawn as on the island; null draws no one. */
   resident: PebblingSpec | null;
-  /** Material art ids, one per thing the request makes ("how many" is how many pictures). */
+  /**
+   * Art ids, one per thing the request makes ("how many" is how many pictures): materials, or
+   * for a request that pays only decor (the Puzzle Tower) the piece of decor it pays.
+   */
   pictures: string[];
 }
 
 export interface RequestColumnProps {
-  /** The requests in the planner's order (the first is recommended); null while none is offered. */
+  /** The requests in the planner's order; null while none is offered. */
   requests: readonly RequestCardInfo[] | null;
+  /**
+   * The index of the recommended request, which pulses (default the first). The island passes
+   * the first one not bound to the optional Puzzle Tower; the order is the planner's either way.
+   */
+  recommended?: number;
   onPick: (id: string) => void;
   onHear: (id: string) => void;
   /** The screen's height in px: the cards' pictures and friends are sized for it. */
@@ -80,8 +88,8 @@ export function familyNumber(resident: PebblingSpec | null): number | null {
 }
 
 /**
- * The island's request column (05 §2, 06 §4): a card for each friend asking, the recommended one
- * first, as many whole cards as the column holds. The others wait behind a button that says how
+ * The island's request column (05 §2, 06 §4): a card for each friend asking, in the planner's
+ * order (the recommended one pulses), as many whole cards as the column holds. The others wait behind a button that says how
  * many ("1 more") and turns to them; it never scrolls. With no request it says so in a line.
  *
  * A card is one button (pick the request) with its speaker in the free corner: the bubble shows
@@ -94,6 +102,7 @@ export function RequestColumn({
   onHear,
   screenHeight = 800,
   sayMore,
+  recommended: pulse = 0,
 }: RequestColumnProps) {
   const { ageMode, speakOnTap } = useUiPreferences();
   const sizes = requestSizes(screenHeight, ageMode === 'k');
@@ -179,7 +188,7 @@ export function RequestColumn({
           <RequestCard
             key={request.id}
             request={request}
-            recommended={i === 0}
+            recommended={i === pulse}
             sizes={sizes}
             ghost
           />
@@ -200,7 +209,7 @@ export function RequestColumn({
             <RequestCard
               key={request.id}
               request={request}
-              recommended={i === 0}
+              recommended={i === pulse}
               sizes={sizes}
               onPick={() => onPick(request.id)}
               onHear={() => onHear(request.id)}
@@ -241,7 +250,7 @@ export function RequestColumn({
 }
 
 function Picture({ art, size }: { art: string; size: number }) {
-  const Icon = materialArtFor(art);
+  const Icon = materialArtFor(art) ?? decorArtFor(art);
   // The art is drawn larger than its cell and centred on it, so what is drawn fills the cell.
   const drawn = Math.round(size * PICTURE_ART_SCALE);
   return (

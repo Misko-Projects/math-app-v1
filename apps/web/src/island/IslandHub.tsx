@@ -4,7 +4,8 @@
 //   already laid and the buildings that stand. It is still: no camera, day lighting.
 // - Requests (04 §6.3): the planner's requests as speech bubbles over their residents. A bubble
 //   shows what the request makes (its material, once per unit); the speaker under it says the
-//   resident's line and the material's name. The first request is the recommended one and pulses.
+//   resident's line and the material's name; a decor-only request (the Puzzle Tower) draws its
+//   piece (`requestCards`). The first request not bound to the optional tower pulses.
 //   A tap on a bubble goes straight into its workshop (05 §2: the first problem within 10 s).
 // - Back from a request, what it made is shown beside the Storehouse, where it already is
 //   (`material.produced`), and the island plans again, so the next bubbles reflect what was just
@@ -85,6 +86,7 @@ import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
+import { recommendedRequest, requestPictures } from './requestCards';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
@@ -517,9 +519,7 @@ export function IslandHub({
             ...names,
           ].join(' '),
           resident: spec,
-          pictures: units(request.reward.materials).flatMap(
-            (id) => gameData.materials.find((m) => m.id === id)?.art ?? [],
-          ),
+          pictures: requestPictures(request.reward, gameData),
         };
       }) ?? null,
     [requests, gameData, text],
@@ -993,6 +993,7 @@ export function IslandHub({
           ) : !aside ? (
             <RequestColumn
               requests={cards}
+              recommended={recommendedRequest(requests ?? [])}
               screenHeight={layout?.size.h ?? 800}
               // "2 more" from recorded clips: the number, then the word.
               sayMore={(n) => {

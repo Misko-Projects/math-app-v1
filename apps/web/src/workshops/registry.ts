@@ -33,6 +33,7 @@ import { gardenTerraces } from './garden-terraces';
 import { lanternGrove } from './lantern-grove';
 import { market } from './market';
 import { practicePier } from './practice-pier';
+import { puzzleTower } from './puzzle-tower';
 import { rhythmOrchard } from './rhythm-orchard';
 import { roadCrew } from './road-crew';
 import { tenBoatDock } from './ten-boat-dock';
@@ -55,6 +56,7 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
   buildersYard,
   weighStation,
   rhythmOrchard,
+  puzzleTower,
 ];
 
 /**
