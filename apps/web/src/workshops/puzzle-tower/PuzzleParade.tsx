@@ -7,7 +7,34 @@
 // Reduced motion: a still (the piece). Nothing moves past where it rests.
 
 import { decorArtFor, useNarrationText, useReducedMotion } from '@number-island/ui';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { PuzzleTowerArt, StitchedStar } from './PuzzleScene';
+
+/**
+ * Stands a piece of art on the row's baseline: the kit's decor leaves a different margin under
+ * each piece (a telescope's feet, a statue's plinth), so the drawn foot is measured and the piece
+ * moved down by what is left under it. The tower's foot is its box's bottom, so the two share it.
+ */
+function OnGround({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [drop, setDrop] = useState(0);
+  useLayoutEffect(() => {
+    const svg = ref.current?.querySelector('svg');
+    // In the art's own units, so the entry motion's scale does not change what is measured.
+    if (!svg || typeof svg.getBBox !== 'function') return;
+    const view = svg.viewBox.baseVal;
+    const drawn = svg.getBBox();
+    if (!view || view.height === 0 || drawn.height === 0) return;
+    const scale = svg.clientHeight / view.height;
+    const under = view.y + view.height - (drawn.y + drawn.height);
+    setDrop(Math.max(0, Math.round(under * scale)));
+  }, []);
+  return (
+    <span ref={ref} className="block leading-[0]" style={{ transform: `translateY(${drop}px)` }}>
+      {children}
+    </span>
+  );
+}
 
 /** The piece's art box on the summary. */
 export const PIECE_ART = 84;
@@ -34,8 +61,8 @@ export function PuzzleParade({
       data-testid="tower-parade"
       data-piece={Piece ? piece : 'none'}
     >
-      <div className="ni-ptower-panel__hill absolute inset-x-0 top-[62%] bottom-0" />
-      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-3 ps-6 pe-4 pb-2">
+      <div className="ni-ptower-panel__hill absolute inset-x-0 bottom-0 h-[22px]" />
+      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-3 ps-6 pe-4 pb-[14px]">
         <div
           aria-hidden="true"
           className={`flex flex-none items-end ${reduced ? '' : 'ni-ptower-arrive'}`}
@@ -53,7 +80,7 @@ export function PuzzleParade({
             <>
               {reduced ? null : (
                 <span
-                  className="ni-ptower-star-out absolute bottom-[14px] leading-[0]"
+                  className="ni-ptower-star-out absolute bottom-0 leading-[0]"
                   data-part="parade-star"
                 >
                   <StitchedStar done={1} total={1} size={STAR_ART} />
@@ -63,11 +90,13 @@ export function PuzzleParade({
                 className={`relative leading-[0] ${reduced ? '' : 'ni-ptower-piece-in'}`}
                 data-parade-piece={piece}
               >
-                <Piece size={PIECE_ART} />
+                <OnGround>
+                  <Piece size={PIECE_ART} />
+                </OnGround>
               </span>
             </>
           ) : (
-            <span className="leading-[0] pb-1" data-part="parade-star">
+            <span className="leading-[0]" data-part="parade-star">
               <StitchedStar done={done} total={total} size={STAR_ART} needle={false} />
             </span>
           )}

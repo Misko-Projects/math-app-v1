@@ -36,3 +36,14 @@ export function earnedPiece(
 ): string | null {
   return reason === 'complete' ? (decor?.[0] ?? null) : null;
 }
+
+/**
+ * The summary's line: the new thing for the island only when the piece was earned; otherwise the
+ * pier's plain "All done! Great playing!", which promises nothing.
+ */
+export function summaryLine(
+  reason: string,
+  decor: readonly string[] | undefined,
+): 'ui.puzzle.done' | 'ui.pier.done' {
+  return earnedPiece(reason, decor) ? 'ui.puzzle.done' : 'ui.pier.done';
+}

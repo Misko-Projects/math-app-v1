@@ -13,7 +13,7 @@ import { type PlayScene, RequestPlay } from '../play/RequestPlay';
 import type { AppWorkshopProps } from '../types';
 import { PuzzleParade } from './PuzzleParade';
 import { PuzzleBottom, puzzleGround } from './PuzzleScene';
-import { earnedPiece } from './starProgress';
+import { earnedPiece, summaryLine } from './starProgress';
 
 export default function PuzzleTowerWorkshop({ request, runner, onExit }: AppWorkshopProps) {
   const { content } = useAppServices();
@@ -23,7 +23,7 @@ export default function PuzzleTowerWorkshop({ request, runner, onExit }: AppWork
   const scene = useMemo<PlayScene>(
     () => ({
       workshop: 'puzzle-tower',
-      done: 'ui.puzzle.done',
+      done: (summary) => summaryLine(summary.reason, decor),
       ground: puzzleGround,
       bottom: (p, moment) => <PuzzleBottom done={p.done} total={p.total} moment={moment} />,
       parade: (summary) => {

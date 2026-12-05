@@ -126,7 +126,7 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('builders-yard').id).toBe('builders-yard');
     expect(workshopFor('weigh-station').id).toBe('weigh-station');
     expect(workshopFor('rhythm-orchard').id).toBe('rhythm-orchard');
-    expect(workshopFor('puzzle-tower').id).toBe('practice-pier');
+    expect(workshopFor('puzzle-tower').id).toBe('puzzle-tower');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -141,6 +141,7 @@ describe('workshop registration (02 §5.6)', () => {
       'builders-yard',
       'weigh-station',
       'rhythm-orchard',
+      'puzzle-tower',
     ]);
   });
 
@@ -823,6 +824,38 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('rhythm-orchard', 'ADD.06')).toBe('rhythm-orchard');
     expect(route('rhythm-orchard', 'MUL.09')).toBe('rhythm-orchard');
     expect(route('rhythm-orchard', 'FRA.17')).toBe('practice-pier');
+  });
+
+  // The Puzzle Tower (#33 W13): the PUZ skills whose lesson and evidence it hosts move from the
+  // pier to the tower once it stands.
+  it.each(['PUZ.01', 'PUZ.02', 'PUZ.04', 'PUZ.05', 'PUZ.10'])(
+    '%s plays on the pier, then at the Puzzle Tower once it stands (#33 W13)',
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['puzzle-tower'])).toEqual(['puzzle-tower']);
+    },
+  );
+
+  // Their lessons are shape-compose, order, hundred-chart, array-build or coin-pay: not the tower's.
+  it.each(['PUZ.03', 'PUZ.06', 'PUZ.07', 'PUZ.08', 'PUZ.09'])(
+    'with the Puzzle Tower standing, %s stays on the pier (#33 W13)',
+    async (skillId) => {
+      expect(await playedFor(skillId, ['puzzle-tower'])).toEqual(['practice-pier']);
+    },
+  );
+
+  // The tower is optional: balance and story-problem lessons of core skills never move into it.
+  it.each(['ADD.10', 'ADD.11', 'CMP.08', 'MEA.04', 'MEA.19'])(
+    'with the Puzzle Tower standing, %s still plays on the pier (#33 W13)',
+    async (skillId) => {
+      expect(await playedFor(skillId, ['puzzle-tower'])).toEqual(['practice-pier']);
+    },
+  );
+
+  it('the Puzzle Tower plays PUZ only (#33 W13)', () => {
+    expect(route('puzzle-tower', 'PUZ.04')).toBe('puzzle-tower');
+    expect(route('puzzle-tower', 'ADD.10')).toBe('practice-pier');
+    expect(route('puzzle-tower', 'MEA.04')).toBe('practice-pier');
   });
 });
 

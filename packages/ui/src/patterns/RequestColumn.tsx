@@ -281,7 +281,14 @@ function RequestCard({
   ghost?: boolean;
 }) {
   const family = familyNumber(request.resident);
-  const size = request.pictures.length > sizes.oneRow ? sizes.many : sizes.picture;
+  // A lone piece of decor (a Puzzle Tower request pays one) is drawn at the height of two rows of
+  // pictures, so the thin pieces (the crystal tower, the moon lamp) read; materials are unchanged.
+  const lonePiece = request.pictures.length === 1 && request.pictures[0]?.startsWith('decor/');
+  const size = lonePiece
+    ? 2 * sizes.many + sizes.gap
+    : request.pictures.length > sizes.oneRow
+      ? sizes.many
+      : sizes.picture;
   const beside = useUiPreferences().ageMode === 'k';
   const pictures: ReactNode =
     request.pictures.length > 0 ? (
