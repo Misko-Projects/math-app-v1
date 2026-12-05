@@ -166,6 +166,33 @@ export function openStrandPlacements(
 }
 
 /**
+ * The child's completed strand placements with neither the card's payment nor a shell: the last
+ * answer wrote the completion, and the screen closed before the workshop ended the request (a
+ * reload in the answer's feedback). Each with its completion's time, the week its shell belongs to.
+ */
+export function unshelledStrandPlacements(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+): { placementId: string; ts: number }[] {
+  const completed = new Map<string, number>();
+  const settled = new Set<string>();
+  for (const e of events) {
+    if (!sameChild(e, childId)) continue;
+    if (isEvent(e, 'placement.completed') && isStrandPlacementId(e.payload.placementId)) {
+      const had = completed.get(e.payload.placementId);
+      completed.set(e.payload.placementId, had === undefined ? e.ts : Math.min(had, e.ts));
+    }
+    if (isEvent(e, 'material.produced') && e.payload.requestId !== null)
+      settled.add(e.payload.requestId);
+    if (isEvent(e, 'goal.progress')) settled.add(e.payload.requestId);
+  }
+  return [...completed]
+    .filter(([id]) => !settled.has(id))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([placementId, ts]) => ({ placementId, ts }));
+}
+
+/**
  * The run of an open strand placement as its probes left it, stopped: what its completion holds.
  * Each seed counts once (two tablets that answered one item).
  */
@@ -222,7 +249,8 @@ export function strandProgress(
  * what the completion was made from: an answer synced meanwhile (another tablet) makes it start
  * again from the log, so every answer is in the completion. The completion carries the
  * placement's shell (the child answered, so they helped), unless one is in the log already. Resolves
- * whether it wrote any.
+ * whether it wrote any completion. Then a completed placement left with neither payment nor shell
+ * (a reload after its last answer) gets its shell, in the week it was completed, once.
  */
 export async function settleStrandPlacements(
   engine: Pick<PlacementEngine, 'startPlacement' | 'resumePlacement' | 'completePlacement'>,
@@ -273,6 +301,43 @@ export async function settleStrandPlacements(
         if (e instanceof AlreadyCounted) withShell = false;
         else if (!(e instanceof SettledMeanwhile)) throw e;
       }
+    }
+  }
+  for (const { placementId, ts } of unshelledStrandPlacements(
+    await store.events(),
+    child.childId,
+  )) {
+    const shell = await shellOf(
+      {
+        now: () => ts,
+        familySettings: () => store.familySettings(),
+        childSettings: (id) => store.childSettings(id),
+      },
+      child.childId,
+      placementId,
+    );
+    try {
+      await store.appendBatch([{ type: 'goal.progress', payload: shell.goal }], {
+        childId: child.childId,
+        guard: async () => {
+          const paid = (await store.db.events
+            .where('type')
+            .equals('material.produced')
+            .toArray()) as AnyEventEnvelope[];
+          if (
+            paid.some(
+              (e) =>
+                sameChild(e, child.childId) &&
+                isEvent(e, 'material.produced') &&
+                e.payload.requestId === placementId,
+            )
+          )
+            throw new SettledMeanwhile();
+          await shellGuard(store.db, child.childId, shell.goal, shell.places);
+        },
+      });
+    } catch (e) {
+      if (!(e instanceof SettledMeanwhile) && !(e instanceof AlreadyCounted)) throw e;
     }
   }
   return wrote;

@@ -1,6 +1,7 @@
 // foldGoals (02 §4.3, 05 §7 weekly goal): per child, the current week's progress toward
 // `ChildSettings.weeklyGoal`. Accumulate-only: progress never decreases within a week and a past
 // week is never lost. `goal.progress` carries the week (Monday, family timezone) the app computed.
+// A request's shell counts once: the earliest `goal.progress` of a (child, requestId).
 
 import type {
   AnyEventEnvelope,
@@ -19,6 +20,11 @@ export const DEFAULT_WEEKLY_GOAL = 6;
 /** Private bookkeeping: progress per week per child. */
 export type EngineWeeklyGoalState = WeeklyGoalState & {
   _weeks?: Record<ChildId, Record<string, number>>;
+  /** The shell counted for each request of each child: the earliest of its `goal.progress`. */
+  _shells?: Record<
+    ChildId,
+    Record<string, { ts: number; id: string; weekStart: string; delta: number }>
+  >;
   /** Lower-case ids of tombstoned children (08 §4). */
   _deleted?: string[];
 };
@@ -64,14 +70,26 @@ export function applyGoalsEvent(
   if (isEvent(e, 'goal.progress')) {
     if (e.childId === null) return state;
     const child = childKey(e.childId);
+    // One shell per (child, request): of several (two tablets that each wrote it), the earliest
+    // counts (ts, then event id), whatever order they arrive in, so every tablet agrees on its week.
+    const counted = { ...(own(state._shells, child) ?? {}) };
+    const before = own(counted, e.payload.requestId);
+    if (before && (before.ts < e.ts || (before.ts === e.ts && before.id <= e.id))) return state;
     const weeks = { ...(own(state._weeks, child) ?? {}) };
-    weeks[e.payload.weekStart] =
-      (own(weeks, e.payload.weekStart) ?? 0) + Math.max(0, e.payload.delta);
+    if (before) {
+      const left = (own(weeks, before.weekStart) ?? 0) - before.delta;
+      if (left > 0) weeks[before.weekStart] = left;
+      else delete weeks[before.weekStart];
+    }
+    const delta = Math.max(0, e.payload.delta);
+    weeks[e.payload.weekStart] = (own(weeks, e.payload.weekStart) ?? 0) + delta;
+    counted[e.payload.requestId] = { ts: e.ts, id: e.id, weekStart: e.payload.weekStart, delta };
     const target = weeklyTarget(settings, child);
     return {
       ...state,
       byChild: { ...state.byChild, [child]: summarize(weeks, target) },
       _weeks: { ...state._weeks, [child]: weeks },
+      _shells: { ...state._shells, [child]: counted },
     };
   }
   if (isEvent(e, 'child.deleted')) {
@@ -79,7 +97,13 @@ export function applyGoalsEvent(
     if (state._deleted?.includes(key)) return state;
     const { [key]: _a, ...byChild } = state.byChild;
     const { [key]: _b, ...weeks } = state._weeks ?? {};
-    return { byChild, _weeks: weeks, _deleted: [...(state._deleted ?? []), key].sort() };
+    const { [key]: _c, ...shells } = state._shells ?? {};
+    return {
+      byChild,
+      _weeks: weeks,
+      _shells: shells,
+      _deleted: [...(state._deleted ?? []), key].sort(),
+    };
   }
   return state;
 }
