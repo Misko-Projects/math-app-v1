@@ -107,18 +107,6 @@
   background-blend-mode: soft-light;
   border-top: 3px solid #9a8daa;
 }
-@keyframes ni-ptower-arrive {
-  0% {
-    transform: translateX(-24px);
-    opacity: 0;
-  }
-  40% {
-    opacity: 1;
-  }
-  100% {
-    transform: none;
-  }
-}
 /* The closed star shows, then gives way to the piece it pays. */
 @keyframes ni-ptower-star-out {
   0%,
@@ -142,9 +130,6 @@
     transform: none;
   }
 }
-.ni-ptower-arrive {
-  animation: ni-ptower-arrive 800ms ease-out 1 backwards;
-}
 .ni-ptower-star-out {
   opacity: 0;
   animation: ni-ptower-star-out 1400ms ease-in 600ms 1 backwards;
@@ -156,14 +141,12 @@
 
 /* Reduced motion: every picture is its still, at once. */
 @media (prefers-reduced-motion: reduce) {
-  .ni-ptower-arrive,
   .ni-ptower-star-out,
   .ni-ptower-piece-in,
   .ni-ptower-glow {
     animation: none;
   }
 }
-[data-reduced-motion="true"] .ni-ptower-arrive,
 [data-reduced-motion="true"] .ni-ptower-star-out,
 [data-reduced-motion="true"] .ni-ptower-piece-in,
 [data-reduced-motion="true"] .ni-ptower-glow {

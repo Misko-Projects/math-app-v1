@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
+import { inkBox } from '../art/core/inkBox';
 import { decorArtFor, materialArtFor } from '../art/registry';
 import { useNarrationText, useUiPreferences } from '../preferences/UiProvider';
 import { BigButton } from '../primitives/BigButton';
@@ -264,6 +265,66 @@ function Picture({ art, size }: { art: string; size: number }) {
   );
 }
 
+/**
+ * How far inside its cell a lone piece's drawing stays, in px. The card's bubble pads 8 px; its
+ * stitch lies 5 + 2 px in from the outline, so 3 px in the cell keeps the drawing 4 px clear of
+ * the stitch on every side.
+ */
+export const LONE_PIECE_CLEAR = 3;
+
+/**
+ * A request's lone piece of decor (a Puzzle Tower request pays one): as large as its cell holds.
+ * The kit's pieces draw past their own box (the crystal tower's tips, the moon lamp's post), so
+ * what is drawn (strokes too) is measured and the picture made smaller and centred until it
+ * stays `LONE_PIECE_CLEAR` px inside the cell. Hidden until measured, so it never shows too big.
+ */
+function LonePiece({ art, size }: { art: string; size: number }) {
+  const Icon = decorArtFor(art);
+  const cell = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState<{ scale: number; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = cell.current;
+    const svg = el?.querySelector('svg');
+    if (!el || !svg) return;
+    const c = el.getBoundingClientRect();
+    const ink = inkBox(svg);
+    if (!ink || c.width === 0) return;
+    // Screen px to the cell's own px (the pulse may scale the card).
+    const k = el.offsetWidth / c.width;
+    const room = size - 2 * LONE_PIECE_CLEAR;
+    const scale = Math.min(
+      1,
+      room / ((ink.right - ink.left) * k),
+      room / ((ink.bottom - ink.top) * k),
+    );
+    setFit({
+      scale,
+      x: (c.left + c.width / 2 - (ink.left + ink.right) / 2) * k,
+      y: (c.top + c.height / 2 - (ink.top + ink.bottom) / 2) * k,
+    });
+  }, [size]);
+  return (
+    <span
+      ref={cell}
+      className="flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size, overflow: 'visible' }}
+      data-picture={art}
+    >
+      <span
+        className="block leading-[0]"
+        style={{
+          transform: fit
+            ? `scale(${fit.scale.toFixed(4)}) translate(${fit.x.toFixed(2)}px, ${fit.y.toFixed(2)}px)`
+            : undefined,
+          visibility: fit ? undefined : 'hidden',
+        }}
+      >
+        {Icon ? <Icon size={size} style={{ flex: 'none' }} /> : null}
+      </span>
+    </span>
+  );
+}
+
 function RequestCard({
   request,
   recommended,
@@ -290,15 +351,17 @@ function RequestCard({
       ? sizes.many
       : sizes.picture;
   const beside = useUiPreferences().ageMode === 'k';
-  const pictures: ReactNode =
-    request.pictures.length > 0 ? (
-      request.pictures.map((art, n) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
-        <Picture key={n} art={art} size={size} />
-      ))
-    ) : (
-      <CrateIcon width={48} height={48} />
-    );
+  const pictures: ReactNode = lonePiece ? (
+    // Measured once per piece: a new piece is a new picture.
+    <LonePiece key={request.pictures[0]} art={request.pictures[0] as string} size={size} />
+  ) : request.pictures.length > 0 ? (
+    request.pictures.map((art, n) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
+      <Picture key={n} art={art} size={size} />
+    ))
+  ) : (
+    <CrateIcon width={48} height={48} />
+  );
   const bubble = (
     <SpeechBubble recommended={recommended} tail="bottom-left" className="ni-bubble--card">
       <span

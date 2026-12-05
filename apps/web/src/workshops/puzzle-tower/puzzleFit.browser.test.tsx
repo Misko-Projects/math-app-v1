@@ -6,7 +6,9 @@
 // fits, never touching and never rising into the room; the band shows no number; the tower stands
 // at one place; the star has a run per finished puzzle and closes only at the last; the summary is
 // never clipped, at rest or in motion, its piece never meets the tower and stands on the tower's
-// ground line, for every piece a tower request pays.
+// ground line, for every piece a tower request pays; the tower is there, still, in every frame;
+// the star's points rest on the hill's line. On the island, the tower's card draws its piece
+// inside the bubble's stitch with 4 px clear, for every piece in both age modes.
 //
 // Allowances: none of its own. The pier's kindergarten allowances for tower templates are named
 // here with the pier's numbers, so the two lists never drift apart.
@@ -19,8 +21,10 @@ import {
   BigButton,
   HomeButton,
   icons,
+  inkBox,
   planLine,
   ReplayButton,
+  RequestColumn,
   SpeechBubble,
   UiProvider,
 } from '@number-island/ui';
@@ -448,12 +452,39 @@ describe.each(VIEWPORTS)('the Puzzle Tower fits its formats at %s (#33 W13)', (v
             );
           };
           const motions = parade?.getAnimations({ subtree: true }) ?? [];
-          if (motion) expect(motions.length, what).toBeGreaterThan(0);
+          // Only an earned piece moves (the star gives way to it); nothing earned is a still.
+          if (motion && piece) expect(motions.length, what).toBeGreaterThan(0);
+          const building = parade?.querySelector<HTMLElement>(
+            '[data-testid="tower-parade-building"]',
+          );
+          if ((building?.getAnimations({ subtree: true }).length ?? 0) > 0)
+            failing.push(`${what}: the tower moves`);
+          const hillTop = () =>
+            parade?.querySelector('.ni-ptower-panel__hill')?.getBoundingClientRect().top ?? 0;
+          /** The star's lowest drawn point (with its stroke) against the hill's line. */
+          const starOnLine = (at: string) => {
+            const star = parade?.querySelector('[data-part="parade-star"] svg');
+            if (!star) return;
+            const ink = inkBox(star);
+            const off = (ink?.bottom ?? 0) - hillTop();
+            if (Math.abs(off) > 1.5)
+              failing.push(
+                `${what} at ${at}: the star is ${off.toFixed(1)} px off the hill's line`,
+              );
+          };
+          let towerAt: string | null = null;
           for (const t of motion ? [0, 250, 500, 800, 1100, 1400, 1700, 1999] : [null]) {
             for (const a of motions) {
               a.pause();
               if (t !== null) a.currentTime = t;
             }
+            const tb = drawn(tower() as Element);
+            const here = `${tb.left.toFixed(1)},${tb.bottom.toFixed(1)}`;
+            towerAt ??= here;
+            if (here !== towerAt) failing.push(`${what} at ${t}: the tower moved`);
+            if (Number(getComputedStyle(building as Element).opacity) < 1)
+              failing.push(`${what} at ${t}: the tower is not fully shown`);
+            if (t === null || t === 0) starOnLine(String(t));
             for (const m of [tower(), ...made()])
               if (!inside(m as Element)) {
                 const r = drawn(m as Element);
@@ -475,20 +506,85 @@ describe.each(VIEWPORTS)('the Puzzle Tower fits its formats at %s (#33 W13)', (v
             if (a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY) a.cancel();
             else a.finish();
           for (let i = 0; i < 3; i += 1) await frame();
-          // At rest: the piece (or the star) stands on the tower's ground line.
+          // At rest: the piece stands on the tower's ground line; the star on the hill's line.
           const foot = drawn(tower() as Element).bottom;
-          const shown = piece
-            ? parade?.querySelector('[data-parade-piece] svg')
-            : parade?.querySelector('[data-part="parade-star"] svg');
-          expect(shown, what).toBeTruthy();
-          const off = drawn(shown as Element).bottom - foot;
-          if (Math.abs(off) > 1.5)
-            failing.push(`${what}: ${off.toFixed(1)} px off the ground line`);
+          if (piece) {
+            const shown = parade?.querySelector('[data-parade-piece] svg');
+            expect(shown, what).toBeTruthy();
+            const off = drawn(shown as Element).bottom - foot;
+            if (Math.abs(off) > 1.5)
+              failing.push(`${what}: ${off.toFixed(1)} px off the ground line`);
+          } else {
+            expect(parade?.querySelector('[data-part="parade-star"] svg'), what).toBeTruthy();
+            starOnLine('rest');
+          }
           expect(parade?.getAttribute('data-piece'), what).toBe(piece ?? 'none');
           expect(document.body.scrollWidth, what).toBeLessThanOrEqual(width + SLACK_PX);
           expect(document.body.scrollHeight, what).toBeLessThanOrEqual(height + SLACK_PX);
           expect(/\d/.test(parade?.textContent ?? ''), what).toBe(false);
         }
     expect(failing, 'the summary').toEqual([]);
+  });
+
+  it('the tower’s card draws its piece inside the bubble’s stitch, 4 px clear, for every piece in both age modes', async () => {
+    const [width, height] = size();
+    await page.viewport(width, height);
+    const pieces = content.store.gameData.decor
+      .filter((d) => d.source === 'puzzle')
+      .map((d) => d.art);
+    expect(pieces.length).toBe(4);
+    const failing: string[] = [];
+    for (const ageMode of MODES)
+      for (const piece of pieces)
+        for (const recommended of [0, 1]) {
+          const what = `${ageMode}, ${piece}${recommended === 0 ? ', pulsing' : ''}`;
+          root.render(
+            <UiProvider ageMode={ageMode} reducedMotion narrationText={() => undefined}>
+              <div style={{ width: 360 }}>
+                <RequestColumn
+                  requests={[
+                    { id: 'tower', label: 'tower', resident: null, pictures: [piece] },
+                    { id: 'pier', label: 'pier', resident: null, pictures: ['material/plank'] },
+                  ]}
+                  recommended={recommended}
+                  onPick={() => {}}
+                  onHear={() => {}}
+                  screenHeight={height}
+                />
+              </div>
+            </UiProvider>,
+          );
+          for (let i = 0; i < 6; i += 1) await frame();
+          const card = document.querySelector('[data-request="tower"]');
+          const bubble = card?.querySelector<HTMLElement>('.ni-bubble');
+          const art = card?.querySelector(`[data-picture="${piece}"] svg`);
+          if (!bubble || !art) {
+            failing.push(`${what}: no card`);
+            continue;
+          }
+          const css = getComputedStyle(bubble);
+          const b = bubble.getBoundingClientRect();
+          // The stitch's inner edge: the outline, the stitch's inset and its width.
+          const inset =
+            Number.parseFloat(css.borderTopWidth) +
+            Number.parseFloat(css.getPropertyValue('--stitch-inset')) +
+            Number.parseFloat(css.getPropertyValue('--stitch-width'));
+          const ink = inkBox(art);
+          if (!ink) {
+            failing.push(`${what}: nothing drawn`);
+            continue;
+          }
+          const clear = Math.min(
+            ink.left - (b.left + inset),
+            b.right - inset - ink.right,
+            ink.top - (b.top + inset),
+            b.bottom - inset - ink.bottom,
+          );
+          if (clear < 4 - 0.5) failing.push(`${what}: ${clear.toFixed(1)} px clear of the stitch`);
+          // Larger than a material's picture, so it reads.
+          if (ink.bottom - ink.top < 40)
+            failing.push(`${what}: drawn ${Math.round(ink.bottom - ink.top)} px tall`);
+        }
+    expect(failing, 'the tower’s card').toEqual([]);
   });
 });

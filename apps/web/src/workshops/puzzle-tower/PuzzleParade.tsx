@@ -1,12 +1,12 @@
 // The request-complete parade (05 §4 rule 3) and the fuller picture of the tower: on the summary,
-// a felt day panel (sky over the heather hill). The tower stands at the left (0.8 s); then the
-// closed star becomes the piece the request really pays (`reward.decor`, drawn with the kit's own
+// a felt day panel (sky over the heather hill). The tower stands at the left from the first
+// frame and never moves; the closed star becomes the piece the request really pays (`reward.decor`, drawn with the kit's own
 // art for it, large enough to see), which goes to the island's decorations (about 2 s in all).
 // Nothing earned (the request was left before its end): the tower and the star as far as it was
 // stitched, and no piece; no words of loss. Decorative: the summary's buttons work throughout.
 // Reduced motion: a still (the piece). Nothing moves past where it rests.
 
-import { decorArtFor, useNarrationText, useReducedMotion } from '@number-island/ui';
+import { decorArtFor, inkBox, useNarrationText, useReducedMotion } from '@number-island/ui';
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { PuzzleTowerArt, StitchedStar } from './PuzzleScene';
 
@@ -17,8 +17,20 @@ import { PuzzleTowerArt, StitchedStar } from './PuzzleScene';
  * drawn taller than the row holds (`fit`; the kit's thin pieces reach past their box) is made
  * smaller, from its foot, so it is never cut. Measured as fractions of the drawn box, so the entry
  * motion's scale changes nothing.
+ *
+ * `onLine`: the picture's lowest drawn point (its stroke included) rests on the hill's line
+ * itself. The star needs it: its points would otherwise reach through the line into the hill,
+ * where the tower's and the pieces' broad feet stand.
  */
-function OnGround({ children, fit = false }: { children: ReactNode; fit?: boolean }) {
+function OnGround({
+  children,
+  fit = false,
+  onLine = false,
+}: {
+  children: ReactNode;
+  fit?: boolean;
+  onLine?: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [place, setPlace] = useState({ drop: 0, scale: 1 });
   useLayoutEffect(() => {
@@ -40,8 +52,20 @@ function OnGround({ children, fit = false }: { children: ReactNode; fit?: boolea
       ? row.clientHeight - Number.parseFloat(getComputedStyle(row).paddingBottom)
       : 0;
     const scale = fit && room > 0 && tall > room - 2 ? (room - 2) / tall : 1;
+    if (onLine && row) {
+      // From the row's floor up to the hill's line, and the foot measured with its stroke.
+      const hill = row.parentElement?.querySelector('.ni-ptower-panel__hill');
+      const ink = inkBox(svg);
+      if (hill && ink) {
+        const floor = row.getBoundingClientRect().bottom;
+        const pad = Number.parseFloat(getComputedStyle(row).paddingBottom) / k;
+        const lift = (floor - pad - hill.getBoundingClientRect().top) * k;
+        setPlace({ drop: (box.bottom - ink.bottom) * k - lift, scale: 1 });
+        return;
+      }
+    }
     setPlace({ drop: under * scale, scale });
-  }, [fit]);
+  }, [fit, onLine]);
   return (
     <span
       ref={ref}
@@ -88,7 +112,7 @@ export function PuzzleParade({
       >
         <div
           aria-hidden="true"
-          className={`flex flex-none items-end ${reduced ? '' : 'ni-ptower-arrive'}`}
+          className="flex flex-none items-end"
           data-testid="tower-parade-building"
         >
           <OnGround>
@@ -108,7 +132,7 @@ export function PuzzleParade({
                   className="ni-ptower-star-out absolute bottom-0 leading-[0]"
                   data-part="parade-star"
                 >
-                  <OnGround>
+                  <OnGround onLine>
                     <StitchedStar done={1} total={1} size={STAR_ART} />
                   </OnGround>
                 </span>
@@ -124,7 +148,7 @@ export function PuzzleParade({
             </>
           ) : (
             <span className="leading-[0]" data-part="parade-star">
-              <OnGround>
+              <OnGround onLine>
                 <StitchedStar done={done} total={total} size={STAR_ART} needle={false} />
               </OnGround>
             </span>
