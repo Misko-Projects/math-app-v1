@@ -244,7 +244,7 @@ export const PickLandscapeMinK: Story = {
 export const FairOrNotLandscapeMinK: Story = {
   globals: { ageMode: 'k' },
   args: { config: fairChord },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('landscapeMin'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -451,7 +451,7 @@ export const NameWords: Story = {
  */
 export const CompareAbstract: Story = {
   args: { config: compareSymbols, tier: 'abstract' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

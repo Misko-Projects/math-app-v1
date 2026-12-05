@@ -132,7 +132,9 @@ export function BarGraphReadWidget({
       return;
     }
     trace('tap', `cat-${slot.id}`);
-    if (speakOnTap) speakSlot(slot);
+    // Without a choice the label only asks to hear, so it speaks whatever speakOnTap says (owner's
+    // decision, 2026-12-04); a tap that picks follows speakOnTap.
+    if (speakOnTap || !choice) speakSlot(slot);
     if (choice) apply({ op: 'answer', args: { id: slot.id } });
   };
 

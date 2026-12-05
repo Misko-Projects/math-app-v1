@@ -1395,7 +1395,8 @@ export function BaseTenBuildWidget({
             disabled: !interactive,
             onClick: () => {
               trace('tap', 'goal');
-              if (prefs.speakOnTap) void sayValue(config.target);
+              // A tap that only asks to hear speaks whatever speakOnTap says (owner's decision, 2026-12-04).
+              void sayValue(config.target);
             },
           })}
     >
@@ -1419,7 +1420,7 @@ export function BaseTenBuildWidget({
               disabled: !interactive,
               onClick: () => {
                 trace('tap', `exact-${k}`);
-                if (prefs.speakOnTap) say(line, { n });
+                say(line, { n }); // only asks to hear: speaks whatever speakOnTap says
               },
             })}
       >

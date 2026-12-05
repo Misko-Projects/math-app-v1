@@ -248,9 +248,10 @@ describe('picture password pad', () => {
     const pad = await screen.findByTestId('picture-pad');
     expect(pad).toBeTruthy();
     await waitFor(() => expect(say).toHaveBeenCalledWith('ui.picture.prompt', undefined));
-    // Tapping a picture speaks it and fills a slot; undo takes it back.
+    // Tapping a picture fills a slot, quietly (speakOnTap is off before a child is chosen: the
+    // owner's decision of 2026-12-04); undo takes it back.
     fireEvent.click(screen.getByRole('button', { name: 'Crab' }));
-    expect(say).toHaveBeenCalledWith('ui.picture.crab', undefined);
+    expect(say).not.toHaveBeenCalledWith('ui.picture.crab', undefined);
     expect(screen.getByTestId('password-slots').getAttribute('data-filled')).toBe('1');
     expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Take one back' }));

@@ -306,6 +306,7 @@ export const TouchDrag: Story = {
 
 /** Tap to place: tap the spot (its name is spoken), then a pebbling. */
 export const TapToPlace: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
     const root = await findWidget(canvasElement, ROOT);
@@ -782,6 +783,7 @@ export const Leftover: Story = {
 
 /** `fair-or-not`: a pre-dealt share is a picture; pick "Not fair" and check. */
 export const FairOrNot: Story = {
+  parameters: { ui: { speakOnTap: true } },
   args: { config: fair },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
@@ -1124,5 +1126,19 @@ export const ReducedMotion: Story = {
     await expectShown(root, { shares: [1, 1, 1], pile: 4 });
     await expect(all(root, '[data-flash="true"]')).toHaveLength(0);
     await expect(getComputedStyle(q(root, '.ni-esw__figure')).animationName).toBe('none');
+  },
+};
+
+/** speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): the picture only asks to hear, so it names a plate; an answer is quiet. */
+export const SpeakOnTapOffPictureSpeaks: Story = {
+  args: { config: fair },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = audioOf(parameters);
+    const root = await findWidget(canvasElement, ROOT);
+    clearSpies(audio);
+    await userEvent.click(option(root, 'no'));
+    await expect(said(audio)).toEqual([]);
+    await userEvent.click(q(root, '[data-es-tap^="recipient-"]'));
+    await expect(said(audio)).toHaveLength(1);
   },
 };

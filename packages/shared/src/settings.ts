@@ -26,7 +26,7 @@ export interface ChildSettings {
   captions: boolean; // default: K false, G1+ true
   tapOnly: boolean;
   snapRadiusPx: number; // 06 §7 motor settings (default false, 48)
-  speakOnTap: boolean; // tapping numbers/coins speaks names (default true)
+  speakOnTap: boolean; // tapping numbers/coins speaks names; K button labels (default false, 06 §5)
   weeklyGoal: number; // requests per week (default K 5, G1+ 6)
 }
 
@@ -173,7 +173,7 @@ export function defaultChildSettings(grade: Grade): ChildSettings {
     captions: !isK,
     tapOnly: false,
     snapRadiusPx: 48,
-    speakOnTap: true,
+    speakOnTap: false,
     weeklyGoal: isK ? 5 : 6,
   };
 }

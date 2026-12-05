@@ -745,7 +745,8 @@ export function AreaTilesWidget({
         onClick={() => {
           if (!interactive) return;
           trace('tap', 'picture');
-          speak('ui.widget.at.square');
+          // The picture only asks to hear, so it speaks whatever speakOnTap says (owner's decision, 2026-12-04).
+          say('ui.widget.at.square');
         }}
       >
         {body}

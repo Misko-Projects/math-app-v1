@@ -134,7 +134,7 @@ async function expectTruePurse(root: HTMLElement, config: ConfigFor<'coin-count'
  * the nickel and the quarter, as real coins are.
  */
 export const Cents: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -195,7 +195,7 @@ export const Cents: Story = {
  */
 export const DollarsAndCents: Story = {
   args: { config: dollars },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

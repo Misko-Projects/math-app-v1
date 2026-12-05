@@ -428,7 +428,7 @@ export const AddInProgress: Story = {
  * group ten ones into a ten, check. Answers the mat: 4 tens, 2 ones.
  */
 export const AddCombine: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -491,7 +491,7 @@ export const AddK: Story = {
       thenAsk: false,
     } satisfies Config,
   },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -572,7 +572,7 @@ export const DragCombine: Story = {
  * can't take them, the tens column can.
  */
 export const TapToPlace: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -896,7 +896,7 @@ export const BoxCountHidesCarry: Story = {
  */
 export const SubtractTake: Story = {
   args: { config: take42minus15 },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -937,7 +937,7 @@ const backButton = (root: Element, c: string) =>
  */
 export const TakeTooManyPutBack: Story = {
   args: { config: take42minus15 },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -1562,7 +1562,7 @@ export const CheckWithNothingToTake: Story = {
 
 export const RegroupTo: Story = {
   args: { config: regroup },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

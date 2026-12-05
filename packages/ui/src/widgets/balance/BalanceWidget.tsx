@@ -333,7 +333,8 @@ export function BalanceWidget({
     if (!interactive) return;
     const el = (e.target as Element).closest<HTMLElement>('[data-say]');
     trace('tap', `${of}-${side}`);
-    if (!el || !prefs.speakOnTap) return;
+    // A tap that only asks to hear speaks whatever speakOnTap says (owner's decision, 2026-12-04).
+    if (!el) return;
     const n = Number(el.dataset.say);
     if (el.dataset.say !== '' && Number.isFinite(n)) sayNumber(n);
     else if (el.dataset.sayKey) say(el.dataset.sayKey as NarrationKey);

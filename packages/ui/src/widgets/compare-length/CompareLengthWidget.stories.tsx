@@ -249,7 +249,7 @@ async function expectRingsAround(root: HTMLElement) {
  */
 export const LongerSlideToLineK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -879,7 +879,7 @@ export const DemoReducedMotion: Story = {
  * keyboard and by dragging it right again; each is traced, and the rope is named aloud.
  */
 export const SlideBackUndo: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     const root = await findWidget(canvasElement, ROOT);

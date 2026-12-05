@@ -153,7 +153,7 @@ const built = (root: HTMLElement) => root.querySelector('.ni-bgb__chart') as HTM
  */
 export const ObjectsTallyKTablet: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('tablet'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -566,7 +566,7 @@ export const ScaledPicturesHalvesLandscapeMin: Story = {
  */
 export const UndoOnTheRow: Story = {
   args: { config: tableTally8, tier: 'pictorial' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('tablet'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;

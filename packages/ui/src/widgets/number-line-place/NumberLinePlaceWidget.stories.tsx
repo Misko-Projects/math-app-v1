@@ -271,7 +271,7 @@ export const PlaceDragTouchK: Story = {
  * the teal invite ring; the line stays quiet) and then tap.
  */
 export const PlaceTapToPlace: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -638,7 +638,7 @@ export const Read: Story = {
 export const CloserK: Story = {
   args: { config: closer },
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

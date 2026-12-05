@@ -28,7 +28,8 @@ export interface RequestColumnProps {
   screenHeight?: number;
   /**
    * Says the "more" button's label when it is pressed, from recorded clips (the number, then
-   * "more"); without it the button speaks its label as any button does.
+   * "more"); without it the button speaks its label. Either only when speakOnTap is on (off by
+   * default, owner's decision of 2026-12-04): the press pages the cards, so it is no tap to hear.
    */
   sayMore?: (waiting: number) => void;
 }
@@ -94,7 +95,8 @@ export function RequestColumn({
   screenHeight = 800,
   sayMore,
 }: RequestColumnProps) {
-  const sizes = requestSizes(screenHeight, useUiPreferences().ageMode === 'k');
+  const { ageMode, speakOnTap } = useUiPreferences();
+  const sizes = requestSizes(screenHeight, ageMode === 'k');
   const text = useNarrationText();
   const list = useRef<HTMLUListElement>(null);
   const ghosts = useRef<HTMLDivElement>(null);
@@ -225,9 +227,9 @@ export function RequestColumn({
             icon={<ArrowIcon />}
             tone="cloud"
             showLabel
-            speak={sayMore ? 'never' : 'always'}
+            speak={sayMore || !speakOnTap ? 'never' : 'always'}
             onPress={() => {
-              sayMore?.(waiting);
+              if (speakOnTap) sayMore?.(waiting);
               paged.current = true;
               setFirst((f) => (f + shown) % all.length);
             }}

@@ -252,7 +252,7 @@ export const TapToPlaceK: Story = {
   // In the workshop's tablet widget area (1226 × 493), as the evidence shows it.
   render: inArea('tablet'),
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -1545,7 +1545,7 @@ export const RulerCardsKMinLandscape: Story = {
  */
 export const ObjectCardSpeaksOnTap: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: weightCards, tier: 'pictorial' },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -1560,7 +1560,7 @@ export const ObjectCardSpeaksOnTap: Story = {
 /** A placed numeral speaks again when it is tapped back to the tray; the undo is still traced. */
 export const PlacedNumeralSpeaks: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     const root = await findWidget(canvasElement, ROOT);
@@ -1714,7 +1714,7 @@ export const DailyEventsKTablet: Story = {
  */
 export const DailyEventsKMinLandscape: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: dayEvents, tier: 'pictorial' },
   render: inArea('landscapeMin'),
   play: async ({ canvasElement, parameters }) => {
@@ -1759,7 +1759,7 @@ const partCounts: Config = {
  */
 export const NumeralCardSpeaksWhatItShows: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: partCounts, tier: 'abstract' },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -1912,7 +1912,7 @@ const amounts: ConfigFor<'order'> = {
 /** Purse cards: named by the coins' looks and said as a piece count on tap, never the total. */
 export const MoneyPurseCards: Story = {
   args: { config: purses, tier: 'pictorial' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -1938,7 +1938,7 @@ export const MoneyPurseCards: Story = {
 /** Amount cards say their amount on tap. */
 export const MoneyAmountCards: Story = {
   args: { config: amounts, tier: 'abstract' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -1989,7 +1989,7 @@ export const MoneyOneCoinTap: Story = {
     },
     tier: 'pictorial',
   },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -2200,7 +2200,7 @@ export const FractionStrips: Story = {
   globals: { ageMode: 'g1-up' },
   render: inArea('landscapeMin'),
   args: { config: fractionStrips as WidgetConfig, tier: 'pictorial' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -2237,7 +2237,7 @@ export const FractionCards: Story = {
   globals: { ageMode: 'g1-up' },
   render: inArea('landscapeMin'),
   args: { config: fractionCards as WidgetConfig, tier: 'abstract' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
