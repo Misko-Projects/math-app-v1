@@ -10,6 +10,27 @@ import type { DecorId } from '@number-island/shared';
 
 interface Finishes<S> {
   finish(): Promise<S>;
+  /** The runner's progress: `done` resolved tasks of `total` (`TaskRunner.progress`). */
+  progress?(): { done: number; total: number };
+}
+
+/**
+ * Whether a request's end earns its decor: it ended `complete`; or the child left (Home) on the
+ * feedback of its last task, every task already resolved, so it is finished though the runner
+ * was not moved past that task (it reports `child-exit` then). The Puzzle Tower's star shows
+ * closed at that point, and the piece it promised is the child's. Pure.
+ */
+export function earnsDecor(
+  reason: string,
+  progress: { done: number; total: number } | undefined,
+): boolean {
+  if (reason === 'complete') return true;
+  return (
+    reason === 'child-exit' &&
+    progress !== undefined &&
+    progress.total > 0 &&
+    progress.done >= progress.total
+  );
 }
 
 export interface DecorGrant<R> {
@@ -29,7 +50,7 @@ export function withDecorGrant<S extends { reason: string }, R extends Finishes<
   const finish = () => {
     finishing ??= (async () => {
       const summary = await runner.finish();
-      if (summary.reason !== 'complete') return summary;
+      if (!earnsDecor(summary.reason, runner.progress?.())) return summary;
       // In order, from the first piece not granted yet.
       while (earned.length < decor.length) {
         const id = decor[earned.length] as DecorId;

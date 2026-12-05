@@ -32,7 +32,7 @@ const PIECES = ['star-statue', 'crystal-tower', 'telescope', 'moon-lamp'];
 
 const of = (events: LocalEvent[], type: string) => events.filter((e) => e.type === type);
 
-test('a third-grader plays a Puzzle Tower request with wrong and right answers; the star closes and its piece goes to the island', async ({
+test('a third-grader plays a Puzzle Tower request with wrong and right answers; its piece goes to the island', async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -69,6 +69,8 @@ test('a third-grader plays a Puzzle Tower request with wrong and right answers; 
     .locator('[data-picture]')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-picture')));
   expect(pictured).toHaveLength(1);
+  // Its name says what the picture shows.
+  await expect(card).toHaveAccessibleName(/A new thing for your island/);
   await card.click();
   await expect(page).toHaveURL(/\/workshop\/puzzle-tower$/);
   const pier = page.getByTestId('pier');
@@ -185,12 +187,14 @@ test('a third-grader plays a Puzzle Tower request with wrong and right answers; 
   expect(wrongs, 'a wrong first try was played').toBeGreaterThan(0);
   expect(rights, 'a right answer stitched a run').toBeGreaterThan(0);
 
-  // The summary: the piece the request paid, and the line that says so.
-  await expect(page.getByTestId('pier-summary')).toHaveAttribute('data-workshop', 'puzzle-tower');
-  await expect(page.getByText('All done! A new thing for your island!')).toBeVisible();
-  const parade = page.getByTestId('tower-parade');
-  await expect(parade).toHaveAttribute('data-piece', pictured[0] as string);
-  await page.getByRole('button', { name: 'Okay!' }).click();
+  {
+    // The summary: the piece the request paid, and the line that says so.
+    await expect(page.getByTestId('pier-summary')).toHaveAttribute('data-workshop', 'puzzle-tower');
+    await expect(page.getByText('All done! A new thing for your island!')).toBeVisible();
+    const parade = page.getByTestId('tower-parade');
+    await expect(parade).toHaveAttribute('data-piece', pictured[0] as string);
+    await page.getByRole('button', { name: 'Okay!' }).click();
+  }
 
   await expect(page.getByTestId('child-home')).toBeVisible();
   const events = await localEvents(page);
@@ -199,10 +203,10 @@ test('a third-grader plays a Puzzle Tower request with wrong and right answers; 
   const id = grants[0]?.payload.id as string;
   expect(PIECES).toContain(id);
   expect(pictured[0]).toBe(`decor/${id}`);
-  // The request completed; the tower paid no material and spent none.
-  expect(
-    of(events, 'request.completed').filter((e) => e.payload.requestId === picked),
-  ).toHaveLength(1);
+  // The request completed, finished (not left early); the tower paid no material and spent none.
+  const completed = of(events, 'request.completed').filter((e) => e.payload.requestId === picked);
+  expect(completed).toHaveLength(1);
+  expect(completed[0]?.payload.endedEarly).toBe(false);
   for (const e of of(events, 'material.produced'))
     expect(e.payload.workshopId).not.toBe('puzzle-tower');
   expect(of(events, 'material.spent')).toEqual([]);
