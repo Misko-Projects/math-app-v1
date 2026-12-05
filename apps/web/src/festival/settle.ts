@@ -4,8 +4,8 @@
 // One mechanism for every entry of `festivals` (data order, cycling): the family's n-th event is
 // entry (n − 1) mod length. It starts when nothing is on and the days of play since the last one
 // reached the entry's `everyDaysOfPlay`; it stays until its items are done (no clock). Its
-// completion is written with the item that makes ten (`eventRunner.ts`), or here when the synced
-// fold shows ten done and no tablet wrote it (two tablets each did part of it offline). The folds
+// completion is written here, after a turn and whenever the island opens, once the synced fold
+// shows ten items done (two tablets may each have done part of it offline). The folds
 // keep one start and one completion per occurrence whatever every tablet wrote (02 §4.3), so this
 // only avoids writing what this tablet already sees.
 

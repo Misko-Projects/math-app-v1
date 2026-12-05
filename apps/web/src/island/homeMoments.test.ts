@@ -15,6 +15,7 @@ import {
 const mastery: HomeMoment = { kind: 'mastery', skills: ['ADD.01' as never], workshopId: 'bakery' };
 const jar: HomeMoment = { kind: 'jar-full', places: 5, shells: 5 };
 const arrival = (id: string): HomeMoment => ({ kind: 'arrival', ids: [id as never] });
+const festivalDone: HomeMoment = { kind: 'festival-done', occurrence: 1 };
 
 /** Shows and closes cards until nothing is left, the home free throughout. */
 function drain(s: MomentQueueState): HomeMoment[] {
@@ -33,6 +34,18 @@ describe('the home moments queue (#25)', () => {
     let s = added(initialMoments, arrival('hobb'));
     s = requestReturned(s, [jar, mastery]);
     expect(drain(s).map((m) => m.kind)).toEqual(['mastery', 'jar-full']);
+  });
+
+  it('the family’s finished event comes after the child’s own work and before arrivals', () => {
+    let s = added(initialMoments, arrival('hobb'));
+    s = added(s, festivalDone);
+    expect(drain(s).map((m) => m.kind)).toEqual(['festival-done', 'arrival']);
+    // After a request, mastery and the jar fill the two places and the event card is dropped
+    // here; the island adds it again on its next opening until this child has seen it.
+    s = requestReturned(initialMoments, [festivalDone, jar, mastery]);
+    expect(drain(s).map((m) => m.kind)).toEqual(['mastery', 'jar-full']);
+    s = requestReturned(initialMoments, [festivalDone, jar]);
+    expect(drain(s).map((m) => m.kind)).toEqual(['jar-full', 'festival-done']);
   });
 
   it('never two at once: next() does nothing while a card shows', () => {
@@ -58,7 +71,7 @@ describe('the home moments queue (#25)', () => {
   });
 
   it('property: never more than two after a request, in rank order', () => {
-    const momentArb = fc.constantFrom<HomeMoment>(mastery, jar, arrival('x'));
+    const momentArb = fc.constantFrom<HomeMoment>(mastery, jar, festivalDone, arrival('x'));
     fc.assert(
       fc.property(
         fc.array(momentArb, { maxLength: 6 }),

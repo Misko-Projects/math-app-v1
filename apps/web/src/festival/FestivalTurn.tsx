@@ -55,7 +55,9 @@ export function FestivalTurn({
         requests: nav.requests ?? [],
         state: learner,
         graph,
-        key: turnId,
+        // The same child at the same point of the event gets the same items (the turn's id, which
+        // names its items in the log, stays unique).
+        key: `${child.id}:${active.occurrence}:${active.done.length}`,
         playable: (t) => {
           const tpl = graph.templates[t.templateId];
           return tpl !== undefined && pierPlayable(tpl);
