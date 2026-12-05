@@ -25,12 +25,20 @@ const render = () =>
 
 // Production builds register the service worker after load; an update waits for the next launch
 // (06 §8, src/app/pwa/launch.ts). `pnpm dev` has no service worker.
+const sw =
+  import.meta.env.PROD && 'serviceWorker' in navigator ? navigator.serviceWorker : undefined;
 launchApp({
-  container:
-    import.meta.env.PROD && 'serviceWorker' in navigator ? navigator.serviceWorker : undefined,
+  container: sw,
   render,
   afterLoad: (run) => {
     if (document.readyState === 'complete') run();
     else window.addEventListener('load', run, { once: true });
   },
 });
+
+// Once a worker is active, fill the narration clip cache (02 §6, src/app/pwa/audioWarmup.ts). Its
+// own chunk; failures are quiet (a missing clip is fetched on demand or falls back to Web Speech).
+void sw?.ready
+  .then(() => import('@/app/pwa/audioWarmup'))
+  .then((m) => m.warmAudio())
+  .catch(() => {});

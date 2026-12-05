@@ -47,7 +47,10 @@ describe('service worker (02 §1, 06 §8)', () => {
     expect(precaching.precacheAndRoute).toHaveBeenCalledExactlyOnceWith(manifest);
     expect(precaching.createHandlerBoundToURL).toHaveBeenCalledWith('index.html');
 
-    const route = vi.mocked(routing.registerRoute).mock.calls[0]?.[0] as unknown as {
+    const route = vi
+      .mocked(routing.registerRoute)
+      .mock.calls.map((c) => c[0])
+      .find((r) => r instanceof routing.NavigationRoute) as unknown as {
       handler: unknown;
       options: { denylist?: RegExp[] };
     };
@@ -68,6 +71,44 @@ describe('service worker (02 §1, 06 §8)', () => {
     const { scope, listeners } = await loadWorker();
     expect([...listeners.keys()]).toEqual(['activate']);
     expect(scope.skipWaiting).not.toHaveBeenCalled();
+  });
+
+  it('serves narration clips cache-first from their own cache (02 §6), and nothing else', async () => {
+    const { routing } = await loadWorker();
+    const [match, handler] = vi.mocked(routing.registerRoute).mock.calls[0] as unknown as [
+      (o: { url: URL; sameOrigin: boolean }) => boolean,
+      (o: { request: Request }) => Promise<Response>,
+    ];
+    const at = (path: string, sameOrigin = true) =>
+      match({ url: new URL(path, 'https://island.test'), sameOrigin });
+    expect(at('/audio/0123456789abcdef.ogg')).toBe(true);
+    expect(at('/audio/0123456789abcdef.ogg', false)).toBe(false);
+    expect(at('/audio/manifest.json')).toBe(false);
+    expect(at('/api/audio/0123456789abcdef.ogg')).toBe(false);
+
+    const store = new Map<string, Response>();
+    const cache = {
+      match: vi.fn(async (r: Request) => store.get(r.url)?.clone()),
+      put: vi.fn(async (r: Request, res: Response) => void store.set(r.url, res)),
+    };
+    const open = vi.fn(async () => cache);
+    vi.stubGlobal('caches', { open });
+    const network = vi.fn(async () => new Response('opus', { status: 200 }));
+    vi.stubGlobal('fetch', network);
+    const request = new Request('https://island.test/audio/0123456789abcdef.ogg');
+
+    // A miss goes to the network once and is kept before it is returned; then it never goes again.
+    expect(await (await handler({ request })).text()).toBe('opus');
+    expect(open).toHaveBeenCalledWith('ni-audio-v1');
+    expect(await (await handler({ request })).text()).toBe('opus');
+    expect(network).toHaveBeenCalledOnce();
+
+    // A failed response is passed through and not kept.
+    network.mockImplementationOnce(async () => new Response('', { status: 404 }));
+    const missing = new Request('https://island.test/audio/fedcba9876543210.ogg');
+    expect((await handler({ request: missing })).status).toBe(404);
+    expect(store.has(missing.url)).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it('claims open pages on activate', async () => {
