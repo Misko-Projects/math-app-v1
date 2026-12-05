@@ -85,6 +85,9 @@ async function expectSheetFits(page: Page) {
 test('build the first home: the recipe, a highlighted plot, the construction step', async ({
   page,
 }) => {
+  // Measures every page of the build sheet and walks the whole build: 22–26 s on a CI runner,
+  // so the default 30 s ran out on slower runs while the test was still passing its steps.
+  test.slow();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openIsland(page, { stone: 7, light: 3 });
