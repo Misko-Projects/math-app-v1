@@ -962,11 +962,13 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
         }
         if (decision.action === 'continue') {
           if (decision.tierOverrides) tierOverrides = { ...decision.tierOverrides };
-          if (decision.insert) request.tasks.splice(cur.index + 1, 0, ...hosted(decision.insert));
+          // A turn of the weekly event plays the items it planned, never more (no inserts).
+          if (decision.insert && !deps.event)
+            request.tasks.splice(cur.index + 1, 0, ...hosted(decision.insert));
         } else if (decision.action === 'confidence-then-offer-break') {
           // An easy item first, then the offer (04 §6.4 rule 4). When the pier cannot show the
           // item, the offer comes right away.
-          const confidence = hosted(decision.insert);
+          const confidence = deps.event ? [] : hosted(decision.insert);
           request.tasks.splice(cur.index + 1, 0, ...confidence);
           if (confidence.length > 0) confidenceAt = cur.index + 1;
           else breakPending = true;

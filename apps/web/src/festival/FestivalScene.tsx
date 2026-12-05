@@ -25,6 +25,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
+import { recordDiagnostic } from '@/app/diagnostics';
 import { useSession } from '@/app/session/SessionProvider';
 import { useCollection, useIsland, useProfiles } from '@/data/hooks';
 import DecorLayer from '@/island/decorate/DecorLayer';
@@ -34,7 +35,7 @@ import { badgesFor, CoopRow } from './CoopRow';
 import { festivalDress } from './dress';
 import { FestivalTurn } from './FestivalTurn';
 import { markFestivalSeen } from './seen';
-import { festivalFor } from './settle';
+import { festivalFor, settleFestival } from './settle';
 
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const TOTAL = 10;
@@ -65,18 +66,25 @@ export function FestivalPage() {
   );
 }
 
-/** `/play/:childId/festival/turn`: a turn while the event is on, else back to its scene. */
+/**
+ * `/play/:childId/festival/turn`: a turn while the event is open for items, else back to its scene.
+ * The turn keeps the event it began with: when another tablet finishes it meanwhile, the runner
+ * ends the turn after the item on screen (`stillOn`), never in the middle of an answer.
+ */
 export function FestivalTurnPage() {
   const { childId = '' } = useParams();
   const profiles = useProfiles();
   const { session } = useSession();
   const island = useIsland();
+  const held = useRef<NonNullable<IslandState['festival']['active']> | null>(null);
   if (profiles === undefined || island === undefined) return null;
   const child = profiles.find((p) => sameId(p.id, childId));
   if (!child || session === null || !sameId(session.childId, childId)) {
     return <Navigate to="/" replace />;
   }
-  const active = island.festival.active;
+  const now = island.festival.active;
+  if (held.current === null && now && now.done.length < TOTAL) held.current = now;
+  const active = held.current;
   if (!active) return <Navigate to={`/play/${child.id}/festival`} replace />;
   return (
     <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} childId={child.id} guide={child.guide}>
@@ -97,8 +105,15 @@ export function sceneOf(
 } | null {
   if (state.active) {
     const def = festivals.find((f) => f.id === state.active?.festivalId);
+    // All ten done and the completion not folded yet (it is being written): already its end.
+    const full = state.active.done.length >= TOTAL;
     return def
-      ? { def, occurrence: state.active.occurrence, done: state.active, ended: false }
+      ? {
+          def,
+          occurrence: state.active.occurrence,
+          done: full ? null : state.active,
+          ended: full,
+        }
       : null;
   }
   if (state.completed === 0) return null;
@@ -119,7 +134,7 @@ export function FestivalScene({
   const collection = useCollection();
   const navigate = useNavigate();
   const location = useLocation();
-  const { audio } = useAppServices();
+  const { audio, store } = useAppServices();
   const { ageMode } = useUiPreferences();
   const text = useNarrationText();
   const { say } = useSpeech();
@@ -147,6 +162,12 @@ export function FestivalScene({
     audio.music('festival');
     return () => audio.music(null);
   }, [audio]);
+  // Ten done here but not completed yet (the last item came from another tablet): write it.
+  const owed = island?.festival.active ? island.festival.active.done.length >= TOTAL : false;
+  useEffect(() => {
+    if (!owed) return;
+    void settleFestival(store, gameData).catch((e) => recordDiagnostic('festival.settle', e));
+  }, [owed, store, gameData]);
   // The end, seen here: the home's card does not show it again to this child on this device.
   const endSeen = scene?.ended ? scene.occurrence : null;
   useEffect(() => {

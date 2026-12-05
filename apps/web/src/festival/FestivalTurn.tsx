@@ -107,10 +107,10 @@ function Turn({
   );
   // The completion, when this turn's items made ten (or the synced fold shows ten).
   const settle = useCallback(() => {
-    void settleFestival(store, content.store.gameData, child.id).catch((e) =>
+    void settleFestival(store, content.store.gameData).catch((e) =>
       recordDiagnostic('festival.settle', e),
     );
-  }, [store, content, child.id]);
+  }, [store, content]);
   const runner = useRequestRunner(child, session, request, settle, event);
   if (!runner) return null;
   return (

@@ -38,13 +38,11 @@ export default function FestivalLead({
     if (!planned || !due) return;
     const t = setTimeout(
       () =>
-        void settleFestival(store, gameData, childId).catch((e) =>
-          recordDiagnostic('festival.settle', e),
-        ),
+        void settleFestival(store, gameData).catch((e) => recordDiagnostic('festival.settle', e)),
       0,
     );
     return () => clearTimeout(t);
-  }, [planned, due, store, gameData, childId]);
+  }, [planned, due, store, gameData]);
 
   const { completed, active } = festival;
   useEffect(() => {

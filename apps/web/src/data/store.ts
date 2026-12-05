@@ -174,7 +174,8 @@ export interface DataStore {
       [T in AppendableEventType]: { type: T; payload: EventPayloads[T] };
     }[AppendableEventType][],
     opts: {
-      childId: ChildId;
+      /** Null for a family-level event (the weekly event's start and completion). */
+      childId: ChildId | null;
       /**
        * Runs first inside the transaction, with the one timestamp every event of the batch gets;
        * throwing writes nothing (its reads see committed writes).

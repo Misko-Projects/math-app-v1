@@ -10,7 +10,7 @@
 // only avoids writing what this tablet already sees.
 
 import { FESTIVAL_ITEMS } from '@number-island/engine/shell';
-import type { ChildId, FestivalDef, GameData, IslandState } from '@number-island/shared';
+import type { FestivalDef, GameData, IslandState } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
 
 /** The entry of the family's `occurrence`-th event (1-based), in data order, cycling. */
@@ -48,13 +48,13 @@ export function festivalDue(
 const settling = new WeakMap<object, Promise<FestivalWrite>>();
 
 /**
- * Writes what is owed, at most one event, checked again inside the write's transaction. One pass
+ * Writes what is owed, at most one event, checked again inside the write's transaction. The start
+ * and the completion are the family's (`childId` null), so deleting a child never removes them. One pass
  * at a time per store; idempotent (a second pass sees the event in the fold and writes nothing).
  */
 export function settleFestival(
   store: Pick<DataStore, 'island' | 'appendBatch'>,
   gameData: Pick<GameData, 'festivals'>,
-  childId: ChildId,
 ): Promise<FestivalWrite> {
   const running = settling.get(store);
   if (running) return running;
@@ -71,7 +71,7 @@ export function settleFestival(
       if (due.kind === 'start') {
         await store.appendBatch(
           [{ type: 'festival.started', payload: { festivalId: f.id, kind: f.kind, occurrence } }],
-          { childId, guard },
+          { childId: null, guard },
         );
       } else {
         await store.appendBatch(
@@ -81,7 +81,7 @@ export function settleFestival(
               payload: { festivalId: f.id, rewardDecor: [...f.rewardDecor], occurrence },
             },
           ],
-          { childId, guard },
+          { childId: null, guard },
         );
       }
     } catch (e) {

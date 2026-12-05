@@ -5,7 +5,9 @@
 // device: the first `festival.started` of occurrence c + 1 (c = occurrences completed so far)
 // starts it, the first `festival.completed` of occurrence c + 1 ends it, and every later copy is
 // ignored. A start of c + 2 that sorts before the completion of c + 1 (a clock ahead) waits and
-// starts when c + 1 ends.
+// starts when c + 1 ends. An item of an occurrence whose start sorts after it (its tablet's clock
+// is behind the one that started it) waits in the island fold and counts when that start arrives.
+// The start and the completion are the family's (no child): deleting a child keeps them.
 //
 // Events written before `occurrence` existed, or a copy an older build stored without it (it strips
 // fields it does not know), count as follows: a start without one is occurrence c + 1, and a

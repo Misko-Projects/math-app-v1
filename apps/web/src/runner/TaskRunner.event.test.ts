@@ -76,7 +76,7 @@ async function eventOn() {
     );
     env.clock.advance(DAY);
   }
-  expect(await settleFestival(store, gameData, CHILD_K)).toMatchObject({ kind: 'start' });
+  expect(await settleFestival(store, gameData)).toMatchObject({ kind: 'start' });
   return { store, festival: first };
 }
 
@@ -180,7 +180,7 @@ describe('a turn of the weekly event', () => {
       for (let task = runner.current(); task; task = runner.next())
         await runner.submit(engine.itemExampleCorrect(last()), { latencyMs: 1000 });
       await runner.finish();
-      await settleFestival(store, gameData, CHILD_K);
+      await settleFestival(store, gameData);
     }
     const island = await store.island();
     expect(island.festival).toMatchObject({ active: null, completed: 1 });
@@ -204,5 +204,46 @@ describe('a turn of the weekly event', () => {
     const summary = await runner.finish();
     expect(summary).toMatchObject({ items: 1, reason: 'complete' });
     expect((await store.events()).filter((e) => e.type === 'festival.item')).toHaveLength(1);
+  });
+
+  it('plays the items it planned, never more: adaptation inserts nothing into a turn', async () => {
+    const { store, festival } = await eventOn();
+    const request = await turnRequest(store, 'f', 3);
+    const planned = request.tasks.length;
+    const extra = request.tasks[0];
+    if (!extra) throw new Error('a turn has items');
+    const { engine: spied, last } = spiedEngine();
+    // After every answer the engine asks for a confidence item, then for a remedial one.
+    let calls = 0;
+    const adapting: RunnerEngine = {
+      ...spied,
+      adaptNext: (...args) => {
+        const real = spied.adaptNext(...args);
+        if (real.action !== 'continue') return real;
+        calls += 1;
+        return calls % 2 === 1
+          ? { ...real, action: 'confidence-then-offer-break', insert: [extra] }
+          : { ...real, insert: [extra] };
+      },
+    };
+    const runner = await createTaskRunner({
+      residents: [],
+      engine: adapting,
+      store,
+      graph,
+      child,
+      session,
+      request,
+      hosts: pierPlayable,
+      event: { festivalId: festival.id, occurrence: 1, turnId: 'f', stillOn: () => true },
+    });
+    for (let task = runner.current(); task; task = runner.next()) {
+      await runner.submit(engine.itemExampleCorrect(last()), { latencyMs: 3000 });
+      if (runner.breakOffered()) runner.answerBreak(false);
+    }
+    expect(calls).toBeGreaterThan(0);
+    expect(request.tasks).toHaveLength(planned);
+    await runner.finish();
+    expect((await store.events()).filter((e) => e.type === 'festival.item')).toHaveLength(planned);
   });
 });

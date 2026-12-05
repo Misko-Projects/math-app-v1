@@ -1046,6 +1046,27 @@ describe('weekly event: exactly once across two tablets (05 §7, 02 §4.3)', () 
     return out;
   };
 
+  it('items that sort before their start (a clock behind) count when it arrives, once each', () => {
+    const log = [
+      item(T0, 'slow:0', C2),
+      item(T0 + 1, 'slow:1', C2),
+      item(T0 + 2, 'slow:1', C2), // the same item twice
+      item(T0 + 3, 'next:0', C2, 2), // a later occurrence: not this one's
+      started(T0 + 600, 1, C1),
+      item(T0 + 601, 'fast:0', C1),
+    ];
+    const s = foldIsland(log, game);
+    expect(s.festival.active?.done).toEqual([C2, C2, C1]);
+    // Incremental folding, one event at a time, agrees with the full fold.
+    let inc = initIsland(game);
+    for (const e of log) inc = applyIslandEvent(inc, e, game);
+    expect(inc.festival).toEqual(s.festival);
+    // A completion drops early items of the occurrence it ends.
+    const ended = foldIsland([...log, completed(T0 + 700, 1)], game);
+    expect(ended.festival.active).toBeNull();
+    expect(ended._festivalEarly ?? []).toEqual([]);
+  });
+
   it.each([
     ['A first', 0, 5],
     ['B first', 5, 0],
