@@ -136,7 +136,7 @@ ui.book.chapter.tens:
   text: "Tens friends and the Hundred Whale"
   level: K
 ui.book.chapter.special:
-  text: "Special friends"
+  text: "Part, clock and coin friends"
   level: K
 ui.book.listen:
   text: "Listen to {name}"
@@ -154,7 +154,7 @@ ui.book.likes.two:
   text: "Likes the {a} and the {b}"
   level: K
 ui.book.turn:
-  text: "Turn the page"
+  text: "Turn to the next one"
   level: K
 ui.book.home.ferry:
   text: "Came on the ferry"
@@ -163,7 +163,7 @@ ui.book.home.island:
   text: "Here from the start"
   level: K
 ui.book.not-met:
-  text: "Not met yet"
+  text: "Not here yet"
   level: K
 ui.book.prev:
   text: "The friend before"

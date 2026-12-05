@@ -109,7 +109,7 @@ function CueArt({ cue }: { cue: ArrivalCue }) {
           className="flex aspect-square h-full max-w-full items-center justify-center rounded-full bg-sand font-display font-bold leading-none text-ink"
           style={{
             fontSize: '1.75rem',
-            outline: '3px dashed rgb(58 45 41 / 0.75)',
+            outline: '3px dashed var(--color-sand-deep)',
             outlineOffset: -3,
           }}
           data-stone-chip={cue.n}

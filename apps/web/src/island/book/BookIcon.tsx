@@ -43,12 +43,12 @@ export function BookIcon({ size = 56 }: { size?: number }) {
         rx={7.5}
         ry={6.5}
         fill="#e9ddc4"
-        stroke="#3a2d29"
+        stroke="#bfa27a"
         strokeWidth={1.8}
       />
-      <circle cx={25.2} cy={29} r={1.9} fill="#f2b84b" stroke="#3a2d29" strokeWidth={0.9} />
-      <circle cx={28.5} cy={29} r={1.9} fill="#f2b84b" stroke="#3a2d29" strokeWidth={0.9} />
-      <circle cx={31.8} cy={29} r={1.9} fill="#f2b84b" stroke="#3a2d29" strokeWidth={0.9} />
+      <circle cx={25.2} cy={29} r={1.9} fill="#f2b84b" stroke="#b9821b" strokeWidth={0.9} />
+      <circle cx={28.5} cy={29} r={1.9} fill="#f2b84b" stroke="#b9821b" strokeWidth={0.9} />
+      <circle cx={31.8} cy={29} r={1.9} fill="#f2b84b" stroke="#b9821b" strokeWidth={0.9} />
     </svg>
   );
 }
