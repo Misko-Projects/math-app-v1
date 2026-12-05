@@ -77,8 +77,7 @@ import type { WindDownReason } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { ensureGradePlacement } from '@/data/gradePlacement';
 import { useGoals, useInventory, useIsland, useProfiles, useSettings } from '@/data/hooks';
-import { badgesFor } from '@/festival/CoopRow';
-import { FestivalSign } from '@/festival/FestivalSign';
+import { festivalSeen, markFestivalSeen } from '@/festival/seen';
 import { HoldToOpen } from '@/parent/HoldToOpen';
 import type { GateHeldState } from '@/parent/ParentGateScreen';
 import { childContext } from '@/runner/childContext';
@@ -145,6 +144,8 @@ const DecorDrag = lazy(() =>
   import('./decorate/DecorTray').then((m) => ({ default: m.DecorDrag })),
 );
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
+// The weekly event's sign (#25 slice 3): only while an event is on.
+const FestivalSign = lazy(() => import('@/festival/FestivalSign'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
 const CollectionBook = lazy(() => import('./book/CollectionBook'));
 // The home's own moments (homeMoments.ts), loaded with their art when one first shows.
@@ -153,6 +154,9 @@ const MasteryCard = lazy(() =>
 );
 const JarFullCard = lazy(() =>
   import('./moments/MomentCards').then((m) => ({ default: m.JarFullCard })),
+);
+const FestivalDoneCard = lazy(() =>
+  import('./moments/MomentCards').then((m) => ({ default: m.FestivalDoneCard })),
 );
 
 /** The decorate button's picture: a flower in a pot. */
@@ -372,32 +376,65 @@ export function IslandHub({
       .then((m) => m.settleBadges(store, child.id))
       .catch((e) => recordDiagnostic('badges.settle', e));
   }, [store, child.id]);
-  // The weekly event (#25 slice 3): started or completed once the island has its first plan, so
-  // the write never delays the requests (its rules load then).
+  // The weekly event (#25 slice 3). Its rules and its sign load only when the fold says one is due
+  // or on, and its write waits for the island's first plan, so it never delays the requests.
+  const festival = island?.festival;
+  const festivalOn = festival?.active ?? null;
+  const festivalNext =
+    festival && gameData.festivals.length > 0
+      ? gameData.festivals[festival.completed % gameData.festivals.length]
+      : undefined;
+  const festivalDue =
+    festival !== undefined &&
+    (festivalOn
+      ? festivalOn.done.length >= FESTIVAL_ITEMS
+      : festivalNext !== undefined && festival.daysOfPlaySinceLast >= festivalNext.everyDaysOfPlay);
   const planned = plan !== null;
   useEffect(() => {
-    if (!planned) return;
-    const go = () =>
-      void import('@/festival/settle')
-        .then((m) => m.settleFestival(store, gameData, child.id))
-        .catch((e) => recordDiagnostic('festival.settle', e));
-    const t = setTimeout(go, 0);
+    if (!planned || !festivalDue) return;
+    const t = setTimeout(
+      () =>
+        void import('@/festival/settle')
+          .then((m) => m.settleFestival(store, gameData, child.id))
+          .catch((e) => recordDiagnostic('festival.settle', e)),
+      0,
+    );
     return () => clearTimeout(t);
-  }, [planned, store, gameData, child.id]);
-  const festivalOn = island?.festival.active ?? null;
+  }, [planned, festivalDue, store, gameData, child.id]);
   const festivalDef = festivalOn
     ? gameData.festivals.find((f) => f.id === festivalOn.festivalId)
     : undefined;
   const festivalSign =
     festivalOn && festivalDef ? (
-      <FestivalSign
-        festival={festivalDef}
-        art={gameData.decor.find((d) => d.id === festivalDef.rewardDecor[0])?.art}
-        done={badgesFor(members, festivalOn.done)}
-        total={FESTIVAL_ITEMS}
-        onOpen={() => navigate(`/play/${child.id}/festival`)}
-      />
+      <Suspense fallback={null}>
+        <FestivalSign
+          festival={festivalDef}
+          art={gameData.decor.find((d) => d.id === festivalDef.rewardDecor[0])?.art}
+          members={members}
+          done={festivalOn.done}
+          total={FESTIVAL_ITEMS}
+          onOpen={() =>
+            navigate(`/play/${child.id}/festival`, {
+              state: { requests: (plan?.requests ?? []).map((r) => ({ tasks: r.tasks })) },
+            })
+          }
+        />
+      </Suspense>
     ) : undefined;
+  /** The art of the reward pieces of the family's `occurrence`-th event (data order, cycling). */
+  const festivalPieces = (occurrence: number) => {
+    const list = gameData.festivals;
+    const def = list.length > 0 ? list[(occurrence - 1) % list.length] : undefined;
+    return (def?.rewardDecor ?? [])
+      .map((id) => gameData.decor.find((d) => d.id === id)?.art)
+      .filter((a): a is string => a !== undefined);
+  };
+  // An event the family finished, not yet seen by this child on this device: one card, the latest.
+  const festivalDone = festival?.completed ?? 0;
+  useEffect(() => {
+    if (festivalDone > 0 && festivalSeen(child.id) < festivalDone)
+      addMoment({ kind: 'festival-done', occurrence: festivalDone });
+  }, [festivalDone, child.id, addMoment]);
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -1216,6 +1253,21 @@ export function IslandHub({
             shells={moments.current.shells}
             onClose={moments.close}
             tuckTo={() => document.querySelector<HTMLElement>('[data-testid="weekly-jar"]')}
+          />
+        </Suspense>
+      ) : null}
+      {/* The weekly event's end, for a child who was not there when it ended (seen once). */}
+      {moments.current?.kind === 'festival-done' && cardFree ? (
+        <Suspense fallback={null}>
+          <FestivalDoneCard
+            guide={child.guide}
+            pieces={festivalPieces(moments.current.occurrence)}
+            onClose={() => {
+              if (moments.current?.kind === 'festival-done')
+                markFestivalSeen(child.id, moments.current.occurrence);
+              moments.close();
+            }}
+            tuckTo={() => document.querySelector<HTMLElement>('[data-testid="island-change-look"]')}
           />
         </Suspense>
       ) : null}

@@ -3,9 +3,35 @@
 // are a picture of the event until it is done, when they land in Decorate.
 
 import type { CollectionState, GameData, IslandState, Plot } from '@number-island/shared';
+import { footprintPlots } from '@/island/building/rules';
 import { type DecorItem, decorAnchors, decorItems } from '@/island/decorate/rules';
 
 const PIECES = 4;
+
+/**
+ * Whether an event piece on `plot` keeps clear of everything built: no building plot beside it or
+ * in the three rows behind it (a building's art rises above its plot) or the row in front, and no
+ * road stone (with its number) touching it. Land with no such room gets fewer pieces.
+ */
+export function clearOfBuilt(
+  gameData: Pick<GameData, 'island' | 'buildings'>,
+  island: Pick<IslandState, 'buildings'>,
+  plots: readonly Plot[],
+): boolean {
+  const built = Object.values(island.buildings).flatMap((b) =>
+    footprintPlots(
+      b.plot,
+      gameData.buildings.find((d) => d.id === b.buildingId)?.footprint ?? [1, 1],
+    ),
+  );
+  return plots.every(
+    ([x, y]) =>
+      built.every(([bx, by]) => Math.abs(x - bx) > 1 || y < by - 3 || y > by + 1) &&
+      gameData.island.road.every(
+        (s) => Math.max(Math.abs(x - s.plot[0]), Math.abs(y - s.plot[1])) > 1,
+      ),
+  );
+}
 
 export function festivalDress(
   gameData: Pick<GameData, 'island' | 'buildings' | 'decor'>,
@@ -31,7 +57,9 @@ export function festivalDress(
       def: defs[k % defs.length] as DecorItem['def'],
       pos: null,
     };
-    const anchors = decorAnchors(gameData, island, [...family, ...event], item);
+    const anchors = decorAnchors(gameData, island, [...family, ...event], item).filter((p) =>
+      clearOfBuilt(gameData, island, footprintPlots(p, item.def.footprint)),
+    );
     if (anchors.length === 0) continue;
     // The first in the middle of the open land, then each as far from the others as it can be.
     const pick =

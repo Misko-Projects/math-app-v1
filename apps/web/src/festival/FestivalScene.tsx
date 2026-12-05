@@ -23,7 +23,7 @@ import {
   useUiPreferences,
 } from '@number-island/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { useSession } from '@/app/session/SessionProvider';
 import { useCollection, useIsland, useProfiles } from '@/data/hooks';
@@ -32,6 +32,8 @@ import { landBox, roomCrop } from '@/island/layout';
 import { familyMembers } from '@/island/shared/family';
 import { badgesFor, CoopRow } from './CoopRow';
 import { festivalDress } from './dress';
+import { FestivalTurn } from './FestivalTurn';
+import { markFestivalSeen } from './seen';
 import { festivalFor } from './settle';
 
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -59,6 +61,26 @@ export function FestivalPage() {
   return (
     <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} childId={child.id} guide={child.guide}>
       <FestivalScene child={child} profiles={profiles} />
+    </ChildUi>
+  );
+}
+
+/** `/play/:childId/festival/turn`: a turn while the event is on, else back to its scene. */
+export function FestivalTurnPage() {
+  const { childId = '' } = useParams();
+  const profiles = useProfiles();
+  const { session } = useSession();
+  const island = useIsland();
+  if (profiles === undefined || island === undefined) return null;
+  const child = profiles.find((p) => sameId(p.id, childId));
+  if (!child || session === null || !sameId(session.childId, childId)) {
+    return <Navigate to="/" replace />;
+  }
+  const active = island.festival.active;
+  if (!active) return <Navigate to={`/play/${child.id}/festival`} replace />;
+  return (
+    <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} childId={child.id} guide={child.guide}>
+      <FestivalTurn child={child} session={session} active={active} />
     </ChildUi>
   );
 }
@@ -96,6 +118,8 @@ export function FestivalScene({
   const island = useIsland();
   const collection = useCollection();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { audio } = useAppServices();
   const { ageMode } = useUiPreferences();
   const text = useNarrationText();
   const { say } = useSpeech();
@@ -117,6 +141,17 @@ export function FestivalScene({
           : 'ui.festival.party',
     );
   }, [scene, say]);
+
+  // The festival track, under the family's music setting like every track.
+  useEffect(() => {
+    audio.music('festival');
+    return () => audio.music(null);
+  }, [audio]);
+  // The end, seen here: the home's card does not show it again to this child on this device.
+  const endSeen = scene?.ended ? scene.occurrence : null;
+  useEffect(() => {
+    if (endSeen !== null) markFestivalSeen(child.id, endSeen);
+  }, [endSeen, child.id]);
 
   const rings = island?.ringsUnlocked ?? 1;
   const ring = size.h >= 700 ? (k ? 72 : 64) : k ? 64 : 56;
@@ -145,6 +180,11 @@ export function FestivalScene({
     }))
     .sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]);
   const storm = def.kind === 'storm-watch';
+  // How far the family is: the island answers each item (clouds thin, lanterns light).
+  const share = ended ? 1 : Math.min(1, done.length / TOTAL);
+  const land = landBox(gameData.island, rings);
+  const Rainbow = decorArtFor('decor/rainbow-arch');
+  const rainbowW = land.w * 0.5;
   const terrain = terrainOf(gameData.island, rings);
   const dress = festivalDress(
     gameData,
@@ -152,6 +192,9 @@ export function FestivalScene({
     collection ?? { decorOwned: {} },
     storm ? [] : def.rewardDecor,
   );
+  const litCount = Math.floor(share * dress.event.length);
+  const lit = dress.event.slice(0, litCount);
+  const dim = dress.event.slice(litCount);
 
   return (
     <div
@@ -175,6 +218,20 @@ export function FestivalScene({
         crop={crop}
         title={text(storm ? 'ui.festival.storm' : 'ui.festival.party')}
       >
+        {/* The rainbow stands on the far shore, behind everything built. */}
+        {storm && ended && Rainbow ? (
+          <svg
+            x={land.x + (land.w - rainbowW) / 2}
+            y={land.y - rainbowW * 0.62}
+            width={rainbowW}
+            height={rainbowW}
+            overflow="visible"
+            aria-hidden
+            data-dress="rainbow"
+          >
+            <Rainbow size={rainbowW} />
+          </svg>
+        ) : null}
         {buildings.map((b) => {
           const id = b.art?.replace(/^building\//, '');
           return b.art && buildingArtFor(b.art) && id ? (
@@ -188,14 +245,12 @@ export function FestivalScene({
         })}
         <DecorLayer items={dress.family} selected={null} terrain={terrain} />
         {/* The festival's pieces: dim while it is on, lit when it is done. */}
-        <g
-          data-dress={ended ? 'lit' : 'dim'}
-          style={ended ? undefined : { filter: 'saturate(0.35) brightness(0.92)' }}
-        >
-          <DecorLayer items={dress.event} selected={null} terrain={terrain} />
+        <DecorLayer items={lit} selected={null} terrain={terrain} />
+        <g data-dress="dim" style={{ filter: 'saturate(0.35) brightness(0.92)' }}>
+          <DecorLayer items={dim} selected={null} terrain={terrain} />
         </g>
       </IslandScene>
-      {storm ? <StormDress cleared={ended} size={size} /> : null}
+      {storm && !ended ? <StormDress share={share} size={size} /> : null}
       <header className="absolute top-4 left-4 z-10 flex items-center gap-3">
         <HomeButton onPress={() => navigate(`/play/${child.id}`, { replace: true })} />
       </header>
@@ -219,13 +274,21 @@ export function FestivalScene({
             />
           )}
         </div>
-        {ended ? null : (
+        {ended ? (
+          <BigButton
+            label="ui.btn.okay"
+            icon={<icons.CheckIcon tone="light" />}
+            tone="leaf"
+            showLabel={!k}
+            onPress={() => navigate(`/play/${child.id}`, { replace: true })}
+          />
+        ) : (
           <BigButton
             label="ui.festival.play"
             icon={<icons.ArrowIcon />}
             tone="leaf"
             showLabel={!k}
-            onPress={() => navigate(`/play/${child.id}/festival/turn`)}
+            onPress={() => navigate(`/play/${child.id}/festival/turn`, { state: location.state })}
           />
         )}
       </section>
@@ -244,28 +307,16 @@ function RewardPicture({ pieces, size }: { pieces: readonly string[]; size: numb
   );
 }
 
-/** Soft grey felt clouds and gentle stitched rain; when cleared, the sun and the rainbow. */
-function StormDress({ cleared, size }: { cleared: boolean; size: { w: number; h: number } }) {
-  const Rainbow = decorArtFor('decor/rainbow-arch');
-  if (cleared) {
-    return (
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 flex justify-center"
-        style={{ paddingTop: 40 }}
-        aria-hidden
-        data-dress="rainbow"
-      >
-        {Rainbow ? <Rainbow size={Math.min(360, size.w * 0.4)} /> : null}
-      </div>
-    );
-  }
+/** Soft grey felt clouds and gentle stitched rain, thinning as the family's row fills. */
+function StormDress({ share, size }: { share: number; size: { w: number; h: number } }) {
   const clouds: [number, number, number][] = [
     [0.18, 0.13, 1.5],
     [0.5, 0.09, 1.9],
     [0.82, 0.14, 1.6],
     [0.34, 0.24, 1.2],
     [0.68, 0.25, 1.3],
-  ];
+  ].slice(0, Math.max(1, Math.ceil(5 * (1 - share)))) as [number, number, number][];
+  const drops = Math.max(6, Math.round(28 * (1 - share)));
   return (
     <svg
       className="pointer-events-none absolute inset-0 size-full"
@@ -282,7 +333,7 @@ function StormDress({ cleared, size }: { cleared: boolean; size: { w: number; h:
       </defs>
       <rect x={0} y={0} width={size.w} height={size.h * 0.6} fill="url(#festival-storm-sky)" />
       <g className="motion-loop festival-rain">
-        {Array.from({ length: 28 }, (_, i) => {
+        {Array.from({ length: drops }, (_, i) => {
           const x = ((i * 137) % 100) / 100;
           const y = 0.2 + ((i * 61) % 40) / 100;
           return (

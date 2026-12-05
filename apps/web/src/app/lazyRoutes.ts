@@ -26,6 +26,9 @@ export const lazyRoute = {
   festival: async () => ({
     Component: (await import('@/festival/FestivalScene')).FestivalPage,
   }),
+  festivalTurn: async () => ({
+    Component: (await import('@/festival/FestivalScene')).FestivalTurnPage,
+  }),
   pier: async () => ({
     Component: (await import('@/workshops/practice-pier/PierPage')).PierPage,
   }),

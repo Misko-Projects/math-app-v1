@@ -36,6 +36,7 @@ export function CoopRow({
   ring,
   gap,
   label,
+  plain = false,
 }: {
   /** Who finished each item, in order; null for a child no longer in the family. */
   done: readonly (CoopBadge | null)[];
@@ -44,6 +45,8 @@ export function CoopRow({
   ring: number;
   gap: number;
   label?: string;
+  /** A plain dot in the child's colour with their letter, never a face (the home's small sign). */
+  plain?: boolean;
 }) {
   const perRow = Math.ceil(total / 2);
   return (
@@ -88,7 +91,7 @@ export function CoopRow({
                   avatar={badge.avatar}
                   index={badge.index}
                   size={ring}
-                  plain={ring < 24}
+                  plain={plain || ring < 24}
                   letter={ring >= 40}
                   className="block size-full"
                 />
