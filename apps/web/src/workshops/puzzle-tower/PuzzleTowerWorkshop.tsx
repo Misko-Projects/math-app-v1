@@ -23,7 +23,7 @@ export default function PuzzleTowerWorkshop({ request, runner, onExit }: AppWork
   const scene = useMemo<PlayScene>(
     () => ({
       workshop: 'puzzle-tower',
-      done: 'ui.tower.done',
+      done: 'ui.puzzle.done',
       ground: puzzleGround,
       bottom: (p, moment) => <PuzzleBottom done={p.done} total={p.total} moment={moment} />,
       parade: (summary) => {

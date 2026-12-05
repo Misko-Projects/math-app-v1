@@ -45,7 +45,7 @@ export function PuzzleParade({
         </div>
         <div
           role="img"
-          aria-label={Piece ? t('ui.tower.done') : t('ui.tower.star')}
+          aria-label={Piece ? t('ui.puzzle.done') : t('ui.puzzle.star')}
           className="relative flex min-w-0 flex-1 items-end justify-center"
           data-testid="tower-parade-made"
         >
@@ -68,7 +68,7 @@ export function PuzzleParade({
             </>
           ) : (
             <span className="leading-[0] pb-1" data-part="parade-star">
-              <StitchedStar done={done} total={total} size={STAR_ART} />
+              <StitchedStar done={done} total={total} size={STAR_ART} needle={false} />
             </span>
           )}
         </div>

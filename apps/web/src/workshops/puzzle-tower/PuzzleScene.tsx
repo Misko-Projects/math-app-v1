@@ -112,6 +112,26 @@ function Needle({ x, y, angle }: { x: number; y: number; angle: number }) {
   );
 }
 
+const xy = (x: number, y: number) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+
+/** The thread from its end to the needle's eye, running straight. */
+function straightThread(end: [number, number], rest: [number, number]): string {
+  return `M${xy(end[0], end[1])}L${xy(rest[0] - 15, rest[1])}`;
+}
+
+/** The thread from its end to the needle's eye with one loose loop on the way (calm, drawn). */
+function loopThread(end: [number, number], rest: [number, number]): string {
+  const lx = STAR_BOX + 4;
+  const ly = STAR_BOX - 16;
+  const r = 5;
+  return [
+    `M${xy(end[0], end[1])}`,
+    `Q${xy(lx - 4, ly + r + 6)} ${xy(lx, ly + r)}`,
+    `A${r} ${r} 0 1 1 ${xy(lx + 0.4, ly + r)}`,
+    `Q${xy(lx + 6, ly + r + 3)} ${xy(rest[0] - 15, rest[1])}`,
+  ].join('');
+}
+
 /**
  * The star being stitched: the outline's guide (a fine dashed line where thread will go), the
  * gold thread over the finished part, and the needle. `newest` lights the last run (the cue of a
@@ -123,6 +143,7 @@ export function StitchedStar({
   view = 'idle',
   loose = true,
   size = STAR_BOX,
+  needle = true,
 }: {
   done: number;
   total: number;
@@ -130,13 +151,15 @@ export function StitchedStar({
   /** With a wrong try: the thread hangs in a loop to the needle (true) or runs straight (false). */
   loose?: boolean;
   size?: number;
+  /** Draw the needle (the band); the summary's star has none. */
+  needle?: boolean;
 }) {
   const s = starStitch(done, total);
   const end = pointAt(s.stitched);
   const from = s.runs > 0 ? (s.runs - 1) / s.total : 0;
   const len = (t: number) => (t * 1000).toFixed(1);
   // The needle beside the star (a wrong try): lying in the pocket at the lower right.
-  const rest: [number, number] = [STAR_BOX + 14, STAR_BOX - 6];
+  const rest: [number, number] = [STAR_BOX + 20, STAR_BOX - 5];
   return (
     <svg
       width={(size * (STAR_BOX + 22)) / STAR_BOX}
@@ -191,23 +214,25 @@ export function StitchedStar({
           data-part="star-thread"
         />
       ) : null}
-      {s.closed ? null : view === 'waiting' ? (
+      {s.closed || !needle ? null : view === 'waiting' ? (
         <g data-part="needle-resting" data-loose={loose ? 'true' : 'false'}>
           <path
-            d={
-              loose
-                ? `M${end[0].toFixed(2)} ${end[1].toFixed(2)}C${(end[0] + 6).toFixed(2)} ${(STAR_BOX + 6).toFixed(2)} ${(rest[0] - 22).toFixed(2)} ${(STAR_BOX + 4).toFixed(2)} ${(rest[0] - 15).toFixed(2)} ${rest[1].toFixed(2)}`
-                : `M${end[0].toFixed(2)} ${end[1].toFixed(2)}L${(rest[0] - 15).toFixed(2)} ${rest[1].toFixed(2)}`
-            }
+            d={loose ? loopThread(end, rest) : straightThread(end, rest)}
             fill="none"
             stroke={FELT.thread}
-            strokeWidth="1.6"
+            strokeWidth="2"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           <Needle x={rest[0]} y={rest[1]} angle={0} />
         </g>
       ) : (
-        <Needle x={end[0] + 3} y={end[1] + 3} angle={45} />
+        // The needle in the thread's end, its eye towards the star's middle (inside the outline).
+        <Needle
+          x={end[0]}
+          y={end[1]}
+          angle={(Math.atan2(CY - end[1], CX - end[0]) * 180) / Math.PI + 180}
+        />
       )}
     </svg>
   );
@@ -288,7 +313,7 @@ export function StarPocket({
   return (
     <div
       role="img"
-      aria-label={t('ui.tower.star')}
+      aria-label={t('ui.puzzle.star')}
       className="ni-ptower-pocket relative flex items-center"
       data-testid="tower-star"
       data-runs={s.runs}
