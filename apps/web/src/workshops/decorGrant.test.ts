@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { decorGrantFor, earnsDecor, settleDecorGrant, withDecorGrant } from './decorGrant';
+import { decorGrantFor, settleDecorGrant, withDecorGrant } from './decorGrant';
 
 /** A runner whose `finish()` records the order of what is written. */
-function runnerThatEnds(reason: string, log: string[], progress = { done: 2, total: 2 }) {
+function runnerThatEnds(reason: string, log: string[]) {
   return {
-    progress: () => progress,
+    progress: () => ({ done: 2, total: 2 }),
     finish: async () => {
       if (!log.includes('request.completed')) log.push('request.completed');
       return { reason, items: 2 };
@@ -143,8 +143,7 @@ describe('the decor a request earns (04 §6.3)', () => {
     for (const reason of ['child-exit', 'wind-down', 'frustration']) {
       const log: string[] = [];
       const { runner, earned } = withDecorGrant(
-        // A task is left: the child left before the end.
-        runnerThatEnds(reason, log, { done: 1, total: 2 }),
+        runnerThatEnds(reason, log),
         ['telescope'],
         async (id) => {
           log.push(`grant:${id}`);
@@ -154,29 +153,5 @@ describe('the decor a request earns (04 §6.3)', () => {
       expect(log, reason).toEqual(['request.completed']);
       expect(earned(), reason).toEqual([]);
     }
-  });
-
-  it('Home on the last task’s feedback, every task resolved: the request is finished, its decor earned (#192)', async () => {
-    const log: string[] = [];
-    const { runner, earned } = withDecorGrant(
-      runnerThatEnds('child-exit', log),
-      ['moon-lamp'],
-      async (id) => {
-        log.push(`grant:${id}`);
-      },
-    );
-    await runner.finish();
-    expect(log).toEqual(['request.completed', 'grant:moon-lamp']);
-    expect(earned()).toEqual(['moon-lamp']);
-  });
-
-  it('earnsDecor: complete; or left with every task resolved; nothing else', () => {
-    expect(earnsDecor('complete', undefined)).toBe(true);
-    expect(earnsDecor('child-exit', { done: 7, total: 7 })).toBe(true);
-    expect(earnsDecor('child-exit', { done: 6, total: 7 })).toBe(false);
-    expect(earnsDecor('child-exit', { done: 0, total: 0 })).toBe(false);
-    expect(earnsDecor('child-exit', undefined)).toBe(false);
-    for (const reason of ['wind-down', 'frustration'])
-      expect(earnsDecor(reason, { done: 7, total: 7 }), reason).toBe(false);
   });
 });
