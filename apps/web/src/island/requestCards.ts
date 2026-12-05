@@ -27,7 +27,9 @@ export function requestPictures(
 }
 
 /** The index of the recommended request: the first not bound to the optional tower, else 0. */
-export function recommendedRequest(requests: readonly Pick<PlannedRequest, 'workshopId'>[]): number {
+export function recommendedRequest(
+  requests: readonly Pick<PlannedRequest, 'workshopId'>[],
+): number {
   const i = requests.findIndex((r) => r.workshopId !== OPTIONAL_WORKSHOP);
   return i === -1 ? 0 : i;
 }

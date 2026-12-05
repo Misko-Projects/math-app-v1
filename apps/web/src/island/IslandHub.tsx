@@ -86,7 +86,6 @@ import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
-import { recommendedRequest, requestPictures } from './requestCards';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
@@ -108,6 +107,7 @@ import {
   warmupDue,
   withWarmup,
 } from './planRequests';
+import { recommendedRequest, requestPictures } from './requestCards';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
