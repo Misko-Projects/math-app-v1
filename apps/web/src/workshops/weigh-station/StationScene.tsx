@@ -533,7 +533,7 @@ export function StationBottom({
       <div className="-my-[11px] flex-none leading-[0]" data-testid="station-building">
         <StationLookout />
       </div>
-      {/* Upright (under 900 px) the fives stack, 60 px tall: the band keeps the footer's height. */}
+      {/* One row at every width (station.css): the band keeps the footer's height. */}
       <div className="-my-2.5 flex flex-none items-center max-[899px]:-my-4">
         <StationTray
           order={order}

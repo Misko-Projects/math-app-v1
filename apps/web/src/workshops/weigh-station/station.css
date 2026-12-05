@@ -67,13 +67,12 @@
   border-radius: 10px;
   background: #fbf5e6;
 }
-/* A narrow screen (the 800 px portrait tablet): the fives stack and the beads wrap in fives. */
+/* A narrow screen (the 800 px portrait tablet): the beads wrap in fives. The tray stays one row
+   (ten places are about 360 px, and the band has room): stacked fives in the pocket would make
+   the band 8 px taller than the pier's and squeeze the room. */
 @media (max-width: 899px) {
   .ni-station-tray {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 0;
+    gap: 0.5rem;
   }
   .ni-station-beads [role="progressbar"] {
     flex-wrap: wrap;
