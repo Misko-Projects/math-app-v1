@@ -12,8 +12,9 @@ import { dealMaterials } from '@/runner/TaskRunner';
 import { createPaidLedger, payOrder, viewFor } from '../play/payOrder';
 import type { SceneMoment } from '../play/RequestPlay';
 import { createTrayTally } from '../play/tray';
+import type { AppWorkshopProps } from '../types';
 import { rhythmOrchard } from '.';
-import { bestRun, ghostPlace, ghostShown, runOf } from './ghost';
+import { bestRun, ghostPlace, ghostShown, liveThinking, runOf } from './ghost';
 import { isOrchardProduct, OrchardBottom } from './OrchardScene';
 import {
   BEAT_MAX_MS,
@@ -25,6 +26,35 @@ import {
   paceFor,
   paceSamples,
 } from './pacing';
+import RhythmOrchardWorkshop from './RhythmOrchardWorkshop';
+
+// The workshop's own wiring (the log read, the first beat) is tried with the shared screen reduced
+// to the band of one question, and a store whose log arrives when the test says so.
+const services = vi.hoisted(() => ({
+  events: () => Promise.resolve([] as unknown[]),
+}));
+vi.mock('@/app/AppServices', async (orig) => ({
+  ...(await orig<object>()),
+  useAppServices: () => ({
+    store: { events: () => services.events(), now: () => 0 },
+    content: { store: { graph: { skills: { 'ADD.06': { fluency: { medianLatencyMs: 3000 } } } } } },
+  }),
+  useChildSettings: () => undefined,
+}));
+vi.mock('../play/RequestPlay', async (orig) => ({
+  ...(await orig<object>()),
+  RequestPlay: ({ scene }: { scene: import('../play/RequestPlay').PlayScene }) =>
+    scene.bottom(
+      { done: 0, total: 3 } as never,
+      {
+        key: 'q1',
+        phase: 'answer',
+        cue: null,
+        given: null,
+        item: { skillId: 'ADD.06', params: { a: 3, b: 4, op: '+', unknown: 'result' } },
+      } as SceneMoment,
+    ),
+}));
 
 afterEach(() => {
   cleanup();
@@ -113,6 +143,23 @@ describe('per-fact pacing (05 §4 W12; P = clamp(L / 3, 1500, 3000) ms)', () => 
     expect(factKey({ a: 7, b: 6 })).toBe(factKey({ a: 6, b: 7, op: '×' }));
     expect(factKey({ a: 7, b: 3, op: '-' })).not.toBe(factKey({ a: 3, b: 7, op: '-' }));
     expect(factKey({ n: 4 })).toBeNull();
+    // Two operands: the key is as before.
+    expect(factKey({ a: 7, b: 6, op: '×', unknown: 'result' })).toBe('×|6|7|result');
+  });
+
+  it('a third factor is part of the fact (MUL.16.t3: a × b × c)', () => {
+    const key = (a: number, b: number, c: number) =>
+      factKey({ a, b, c, op: '×', unknown: 'result' });
+    expect(key(2, 3, 4)).not.toBe(key(2, 3, 5));
+    expect(key(2, 3, 4)).not.toBe(factKey({ a: 2, b: 3, op: '×', unknown: 'result' }));
+    expect(key(4, 2, 3)).toBe(key(2, 3, 4));
+    // Two facts that share a and b never share a pace.
+    const samples: PaceSample[] = [
+      { skillId: 'MUL.16', fact: key(2, 3, 5), latencyMs: 9000 },
+      { skillId: 'MUL.16', fact: key(2, 3, 5), latencyMs: 9000 },
+    ];
+    const q = { skillId: 'MUL.16', params: { a: 2, b: 3, c: 4, op: '×', unknown: 'result' } };
+    expect(paceFor(samples, q, graph, false).from).not.toBe('fact');
   });
 
   it('a fact never seen: the child’s own pace on the skill', () => {
@@ -260,11 +307,27 @@ describe('no hurry: waiting changes nothing', () => {
 // ---------------------------------------------------------------- the ghost
 
 describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
-  const orchardRun = (lat: number[], childId = CHILD, endedEarly = false) => [
-    event('request.accepted', { workshopId: 'rhythm-orchard' }, childId),
-    ...lat.map((l) => attempt({ latencyMs: Math.abs(l), correct: l > 0 }, childId)),
-    event('request.completed', { workshopId: 'rhythm-orchard', endedEarly }, childId),
-  ];
+  let sessions = 0;
+  /** One orchard request in its own play session; `paid`: the fruit it recorded (default: every right answer). */
+  const orchardRun = (
+    lat: number[],
+    childId = CHILD,
+    endedEarly = false,
+    paid = lat.filter((l) => l > 0).length,
+  ) => {
+    sessions += 1;
+    const sessionId = `s${sessions}`;
+    return [
+      event('request.accepted', { workshopId: 'rhythm-orchard', sessionId }, childId),
+      ...lat.map((l) => attempt({ latencyMs: Math.abs(l), correct: l > 0, sessionId }, childId)),
+      event(
+        'material.produced',
+        { workshopId: 'rhythm-orchard', sessionId, materials: { fruit: paid } },
+        childId,
+      ),
+      event('request.completed', { workshopId: 'rhythm-orchard', endedEarly, sessionId }, childId),
+    ];
+  };
 
   it('a run is the thinking time at each fruit picked', () => {
     const run = runOf([
@@ -290,7 +353,7 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
 
   it('a run counts its first picks only: right answers after the tray is full pick nothing', () => {
     // Four right answers for three fruit (the request's last item came after the tray filled).
-    const events = [...orchardRun([1000, -500, 1000, 1000, 1000])];
+    const events = [...orchardRun([1000, -500, 1000, 1000, 1000], CHILD, false, 3)];
     expect(bestRun(events, CHILD, 3)).toEqual([1000, 2500, 3500]);
     // A shorter request (fewer fruit) stands for as far as it went; a full one beats it.
     expect(bestRun(orchardRun([1000, -500, 1000]), CHILD, 3)).toEqual([1000, 2500]);
@@ -301,6 +364,56 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
     expect(bestRun(orchardRun([1000, 1000, 1000, 1000, 1000]), CHILD, 3)).toEqual([
       1000, 2000, 3000,
     ]);
+  });
+
+  it('a run is cut at the fruit its request recorded, not at its right answers', () => {
+    // Five right answers, but the request paid two fruit: the run picked two.
+    expect(bestRun(orchardRun([1000, 1000, 1000, 1000, 1000], CHILD, false, 2), CHILD, 3)).toEqual([
+      1000, 2000,
+    ]);
+    // Recorded nothing (no material.produced): no run.
+    const unpaid = orchardRun([1000, 1000, 1000]).filter((e) => e.type !== 'material.produced');
+    expect(bestRun(unpaid, CHILD, 3)).toBeNull();
+  });
+
+  it('two play sessions interleaved in the synced log are read apart', () => {
+    const a = orchardRun([1000, 1000, 1000]);
+    const b = orchardRun([4000, 4000, 4000]);
+    // a.accepted, b.accepted, then their attempts alternating, then each one's payout and end.
+    const mixed = [a[0], b[0], a[1], b[1], a[2], b[2], a[3], b[3], a[4], b[4], a[5], b[5]];
+    expect(mixed.map((e) => e?.type)).toEqual([
+      'request.accepted',
+      'request.accepted',
+      ...Array(6).fill('attempt'),
+      'material.produced',
+      'material.produced',
+      'request.completed',
+      'request.completed',
+    ]);
+    expect(bestRun(mixed as AnyEventEnvelope[], CHILD, 3)).toEqual([1000, 2000, 3000]);
+    // Without a's run, b's own run stands, unmixed with a's attempts.
+    const bOnly = mixed.filter((e) => !a.includes(e as AnyEventEnvelope));
+    expect(bestRun(bOnly as AnyEventEnvelope[], CHILD, 3)).toEqual([4000, 8000, 12000]);
+  });
+
+  it('this run’s thinking time: the latest orchard request’s session only', () => {
+    expect(liveThinking([], CHILD)).toBe(0);
+    const earlier = orchardRun([5000, 5000]);
+    const elsewhereFirst = event('request.accepted', {
+      workshopId: 'rhythm-orchard',
+      sessionId: 'tab',
+    });
+    const now = event('request.accepted', { workshopId: 'rhythm-orchard', sessionId: 'here' });
+    const log = [
+      ...earlier,
+      elsewhereFirst,
+      now,
+      attempt({ latencyMs: 2000, sessionId: 'here' }),
+      attempt({ latencyMs: 9000, sessionId: 'tab' }),
+      attempt({ latencyMs: 1500, correct: false, sessionId: 'here' }),
+      attempt({ latencyMs: 7000, sessionId: 'here' }, 'sibling'),
+    ];
+    expect(liveThinking(log, CHILD)).toBe(3500);
   });
 
   const shown = (isK: boolean, setting: boolean | undefined) => {
@@ -333,5 +446,35 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
     expect(ghost?.closest('[data-fruit-slot]')?.getAttribute('data-fruit-slot')).toBe('1');
     expect(ghost?.textContent).toBe('');
     expect(ghost?.querySelector('path')?.getAttribute('fill')).toBe('none');
+  });
+});
+
+describe('the first question’s beat is the child’s own, however late the log arrives', () => {
+  it('nothing is played until the log is read; then the first beat is from the child’s pace', async () => {
+    // This child's pace on 3 + 4: 9 s (P = 3000 ms). The content's (K): 3000 × 1.5 = 4500 (P = 1500).
+    const pace = Array.from({ length: 5 }, () => attempt({ latencyMs: 9000 }));
+    let arrive: (events: unknown[]) => void = () => {};
+    services.events = () => new Promise((r) => (arrive = r));
+    const view = render(
+      <UiProvider ageMode="k" reducedMotion={false} narrationText={(k) => k}>
+        <RhythmOrchardWorkshop
+          {...({
+            request: { reward: { materials: { fruit: 3 } } },
+            runner: {},
+            onExit: () => {},
+            childId: CHILD,
+          } as unknown as AppWorkshopProps)}
+        />
+      </UiProvider>,
+    );
+    expect(view.container.textContent).toBe('');
+    expect(view.container.innerHTML).not.toContain('--beat');
+    await act(async () => {
+      arrive(pace);
+      await Promise.resolve();
+    });
+    expect(view.container.innerHTML).toContain('--beat: 3000ms');
+    expect(view.container.innerHTML).not.toContain('--beat: 1500ms');
+    services.events = () => Promise.resolve([]);
   });
 });

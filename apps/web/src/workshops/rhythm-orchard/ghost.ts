@@ -32,7 +32,9 @@ export function runOf(attempts: readonly AttemptPayload[]): Run {
  * picks, then the least time at its last. A shorter run (a request of 7 fruit, against one of 9)
  * stands for as far as it went: its ghost stops at its last place. Every right answer picks a
  * fruit until the tray is full (the runner's `earned`), so a right answer after that picks nothing
- * and does not count.
+ * and does not count: a run is cut at the fruit its request recorded (`material.produced`). Each
+ * play session is read on its own (`sessionId`), so two tablets' requests interleaved in the
+ * synced log never mix.
  */
 export function bestRun(
   events: readonly AnyEventEnvelope[],
@@ -40,17 +42,25 @@ export function bestRun(
   fruit: number,
 ): Run | null {
   let best: Run | null = null;
-  let open: AttemptPayload[] = [];
+  const open = new Map<string, AttemptPayload[]>();
+  const paid = new Map<string, number>();
   for (const e of events) {
     if (e.childId !== childId) continue;
-    if (e.type === 'request.accepted') open = [];
-    else if (e.type === 'attempt') {
+    const session = (e.payload as { sessionId?: string | null }).sessionId ?? '';
+    if (e.type === 'request.accepted') {
+      open.set(session, []);
+      paid.delete(session);
+    } else if (e.type === 'attempt') {
       const a = e.payload as AttemptPayload;
-      if (a.workshopId === ORCHARD) open.push(a);
+      if (a.workshopId === ORCHARD) open.get(session)?.push(a);
+    } else if (e.type === 'material.produced') {
+      const p = e.payload as { workshopId: WorkshopId | null; materials: Record<string, number> };
+      if (p.workshopId === ORCHARD) paid.set(session, p.materials.fruit ?? 0);
     } else if (e.type === 'request.completed') {
       const p = e.payload as { workshopId: WorkshopId; endedEarly: boolean };
-      const run = runOf(open).slice(0, fruit);
-      open = [];
+      const run = runOf(open.get(session) ?? []).slice(0, Math.min(fruit, paid.get(session) ?? 0));
+      open.delete(session);
+      paid.delete(session);
       if (p.workshopId !== ORCHARD || p.endedEarly || run.length === 0) continue;
       const better =
         best === null ||
@@ -60,6 +70,32 @@ export function bestRun(
     }
   }
   return best;
+}
+
+/**
+ * This run's thinking time so far (ms): the orchard attempts of the play session of the child's
+ * latest orchard request (its `request.accepted`), since that acceptance. Another tablet's play,
+ * synced in meanwhile, is another session and never counts.
+ */
+export function liveThinking(events: readonly AnyEventEnvelope[], childId: string): number {
+  let session: string | null = null;
+  let since = 0;
+  for (const e of events) {
+    if (e.childId !== childId || e.type !== 'request.accepted') continue;
+    const p = e.payload as { sessionId: string; workshopId: WorkshopId };
+    if (p.workshopId === ORCHARD && e.ts >= since) {
+      session = p.sessionId;
+      since = e.ts;
+    }
+  }
+  if (session === null) return 0;
+  let total = 0;
+  for (const e of events) {
+    if (e.childId !== childId || e.type !== 'attempt' || e.ts < since) continue;
+    const a = e.payload as AttemptPayload;
+    if (a.workshopId === ORCHARD && a.sessionId === session) total += a.latencyMs;
+  }
+  return total;
 }
 
 /**

@@ -15,7 +15,7 @@ import { createPaidLedger, payOrder } from '../play/payOrder';
 import { type PlayScene, RequestPlay, type SceneMoment } from '../play/RequestPlay';
 import { createTrayTally, type TrayTally, useTrayTally } from '../play/tray';
 import type { AppWorkshopProps } from '../types';
-import { bestRun, ghostPlace, ghostShown, type Run } from './ghost';
+import { bestRun, ghostPlace, ghostShown, liveThinking, type Run } from './ghost';
 import { OrchardParade } from './OrchardParade';
 import { FruitFlight, isOrchardProduct, OrchardBottom, orchardGround } from './OrchardScene';
 import { beatMs, createBeatBook, paceFor, paceSamples } from './pacing';
@@ -36,9 +36,9 @@ export default function RhythmOrchardWorkshop({
   const tally = useMemo(() => createTrayTally(), []);
   const ledger = useMemo(() => createPaidLedger(), []);
 
-  // The log as it was when the request began: the child's pace, and their best run.
+  // The log as it was when the request began: the child's pace, and their best run. The request
+  // is played only once it has loaded, so the first question's beat is the child's own too.
   const [log, setLog] = useState<readonly AnyEventEnvelope[] | null>(null);
-  const startedAt = useMemo(() => store.now(), [store]);
   useEffect(() => {
     let alive = true;
     void store.events().then((events) => alive && setLog(events));
@@ -74,7 +74,6 @@ export default function RhythmOrchardWorkshop({
           best={best}
           tally={tally}
           childId={childId}
-          startedAt={startedAt}
           render={(ghostAt) => (
             <OrchardBottom
               done={p.done}
@@ -102,9 +101,10 @@ export default function RhythmOrchardWorkshop({
       ),
       parade: (summary) => <OrchardParade picked={summary.materials.fruit ?? 0} />,
     }),
-    [order, tally, ledger, best, childId, startedAt, beatFor],
+    [order, tally, ledger, best, childId, beatFor],
   );
 
+  if (log === null) return null;
   return (
     <RequestPlay
       runner={runner}
@@ -124,19 +124,18 @@ export default function RhythmOrchardWorkshop({
 
 /**
  * The ghost's place, asked again each time a fruit is picked (the tray's count rises): this run's
- * thinking time so far, from the log, against the best run. Never while the child thinks.
+ * thinking time so far (`liveThinking`: this play session only), against the best run. Never
+ * while the child thinks.
  */
 function GhostedBottom({
   best,
   tally,
   childId,
-  startedAt,
   render,
 }: {
   best: Run | null;
   tally: TrayTally;
   childId: string;
-  startedAt: number;
   render: (ghostAt: number | null) => React.ReactNode;
 }) {
   const { store } = useAppServices();
@@ -146,17 +145,11 @@ function GhostedBottom({
     if (!best || lit === 0) return;
     let alive = true;
     void store.events().then((events) => {
-      let now = 0;
-      for (const e of events) {
-        if (e.type !== 'attempt' || e.childId !== childId || e.ts < startedAt) continue;
-        const a = e.payload as { workshopId: string | null; latencyMs: number };
-        if (a.workshopId === 'rhythm-orchard') now += a.latencyMs;
-      }
-      if (alive) setGhostAt(ghostPlace(best, now));
+      if (alive) setGhostAt(ghostPlace(best, liveThinking(events, childId)));
     });
     return () => {
       alive = false;
     };
-  }, [best, lit, store, childId, startedAt]);
+  }, [best, lit, store, childId]);
   return <>{render(best ? ghostAt : null)}</>;
 }

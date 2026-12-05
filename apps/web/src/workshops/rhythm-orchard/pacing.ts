@@ -34,8 +34,11 @@ export function factKey(params: Params): string | null {
   const op = typeof params.op === 'string' ? params.op : '×';
   const unknown = typeof params.unknown === 'string' ? params.unknown : 'result';
   const turns = op === '+' || op === '×' || op === '*' || op === 'x';
-  const [x, y] = turns && b < a ? [b, a] : [a, b];
-  return `${op}|${x}|${y}|${unknown}`;
+  // A third factor (`c`, as in 2 × 3 × 4) is part of the fact; two-operand keys are unchanged.
+  const c = typeof params.c === 'number' && params.c !== 0 ? params.c : null;
+  const ops = c === null ? [a, b] : [a, b, c];
+  if (turns) ops.sort((p, q) => p - q);
+  return `${op}|${ops.join('|')}|${unknown}`;
 }
 
 /** One correct first try, as the pace reads it. */
