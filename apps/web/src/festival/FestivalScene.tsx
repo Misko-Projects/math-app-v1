@@ -17,6 +17,7 @@ import {
   IslandScene,
   icons,
   PlacedBuilding,
+  terrainOf,
   useNarrationText,
   useSpeech,
   useUiPreferences,
@@ -25,10 +26,12 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { useSession } from '@/app/session/SessionProvider';
-import { useIsland, useProfiles } from '@/data/hooks';
+import { useCollection, useIsland, useProfiles } from '@/data/hooks';
+import DecorLayer from '@/island/decorate/DecorLayer';
 import { landBox, roomCrop } from '@/island/layout';
 import { familyMembers } from '@/island/shared/family';
 import { badgesFor, CoopRow } from './CoopRow';
+import { festivalDress } from './dress';
 import { festivalFor } from './settle';
 
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -91,6 +94,7 @@ export function FestivalScene({
   const { content } = useAppServices();
   const { gameData } = content.store;
   const island = useIsland();
+  const collection = useCollection();
   const navigate = useNavigate();
   const { ageMode } = useUiPreferences();
   const text = useNarrationText();
@@ -141,6 +145,13 @@ export function FestivalScene({
     }))
     .sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]);
   const storm = def.kind === 'storm-watch';
+  const terrain = terrainOf(gameData.island, rings);
+  const dress = festivalDress(
+    gameData,
+    island,
+    collection ?? { decorOwned: {} },
+    storm ? [] : def.rewardDecor,
+  );
 
   return (
     <div
@@ -153,6 +164,8 @@ export function FestivalScene({
         className="absolute inset-0 size-full"
         fit="fill"
         lighting={!storm && ended ? 'sunset' : 'day'}
+        // Under the storm's clouds no sun shows.
+        bareSky={storm && !ended}
         island={{
           rings: gameData.island.rings,
           road: gameData.island.road.filter((s) => s.n <= island.roadLength),
@@ -173,12 +186,16 @@ export function FestivalScene({
             />
           ) : null;
         })}
+        <DecorLayer items={dress.family} selected={null} terrain={terrain} />
+        {/* The festival's pieces: dim while it is on, lit when it is done. */}
+        <g
+          data-dress={ended ? 'lit' : 'dim'}
+          style={ended ? undefined : { filter: 'saturate(0.35) brightness(0.92)' }}
+        >
+          <DecorLayer items={dress.event} selected={null} terrain={terrain} />
+        </g>
       </IslandScene>
-      {storm ? (
-        <StormDress cleared={ended} size={size} />
-      ) : (
-        <FestivalDress lit={ended} pieces={pieces} size={size} />
-      )}
+      {storm ? <StormDress cleared={ended} size={size} /> : null}
       <header className="absolute top-4 left-4 z-10 flex items-center gap-3">
         <HomeButton onPress={() => navigate(`/play/${child.id}`, { replace: true })} />
       </header>
@@ -257,7 +274,13 @@ function StormDress({ cleared, size }: { cleared: boolean; size: { w: number; h:
       aria-hidden
       data-dress="storm"
     >
-      <rect x={0} y={0} width={size.w} height={size.h * 0.45} fill="#8f9aa6" opacity={0.28} />
+      <defs>
+        <linearGradient id="festival-storm-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8f9aa6" stopOpacity="0.34" />
+          <stop offset="1" stopColor="#8f9aa6" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x={0} y={0} width={size.w} height={size.h * 0.6} fill="url(#festival-storm-sky)" />
       <g className="motion-loop festival-rain">
         {Array.from({ length: 28 }, (_, i) => {
           const x = ((i * 137) % 100) / 100;
@@ -281,34 +304,5 @@ function StormDress({ cleared, size }: { cleared: boolean; size: { w: number; h:
         </g>
       ))}
     </svg>
-  );
-}
-
-/** The festival's pieces strung over the island: dim while it is on, lit when it is done. */
-function FestivalDress({
-  lit,
-  pieces,
-  size,
-}: {
-  lit: boolean;
-  pieces: readonly string[];
-  size: { w: number; h: number };
-}): ReactNode {
-  const n = 5;
-  const piece = Math.min(140, size.w / 7);
-  return (
-    <div
-      className="pointer-events-none absolute inset-x-0 flex justify-evenly"
-      style={{ top: 88, filter: lit ? undefined : 'saturate(0.35) brightness(0.92)' }}
-      aria-hidden
-      data-dress={lit ? 'lit' : 'dim'}
-    >
-      {Array.from({ length: n }, (_, i) => {
-        const art = pieces[i % Math.max(1, pieces.length)];
-        const Icon = art ? decorArtFor(art) : undefined;
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed places
-        return Icon ? <Icon key={i} size={piece} /> : null;
-      })}
-    </div>
   );
 }
