@@ -451,8 +451,8 @@ ui.sprite.pebbling-seal:
 ui.sprite.pebbling-puffin:
   text: "Puffin"
   level: K
-ui.sprite.pebbling-seahorse:
-  text: "Seahorse"
+ui.sprite.pebbling-starfish:
+  text: "Starfish"
   level: K
 ui.sprite.crab:
   text: "Crab"

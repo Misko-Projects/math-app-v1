@@ -1023,5 +1023,3 @@ already
 snails
 seals
 puffins
-seahorse
-seahorses

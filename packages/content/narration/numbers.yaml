@@ -718,10 +718,10 @@ noun.pebbling-puffin.one:
   text: "puffin"
 noun.pebbling-puffin.many:
   text: "puffins"
-noun.pebbling-seahorse.one:
-  text: "seahorse"
-noun.pebbling-seahorse.many:
-  text: "seahorses"
+noun.pebbling-starfish.one:
+  text: "starfish"
+noun.pebbling-starfish.many:
+  text: "starfish"
 noun.fish.one:
   text: "fish"
 noun.fish.many:

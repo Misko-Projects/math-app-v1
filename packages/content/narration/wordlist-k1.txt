@@ -929,5 +929,3 @@ tomorrow
 snails
 seals
 puffins
-seahorse
-seahorses

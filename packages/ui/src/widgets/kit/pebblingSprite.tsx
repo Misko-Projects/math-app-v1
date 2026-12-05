@@ -14,7 +14,7 @@ export const PEBBLING_SPRITES = {
   'pebbling-snail': { species: 'snail', palette: 'coral' },
   'pebbling-seal': { species: 'seal', palette: 'sky' },
   'pebbling-puffin': { species: 'puffin', palette: 'sea' },
-  'pebbling-seahorse': { species: 'seahorse', palette: 'sunshine' },
+  'pebbling-starfish': { species: 'starfish', palette: 'sunshine' },
 } as const satisfies Record<string, { species: PebblingSpecies; palette: PebblingPalette }>;
 
 export type PebblingSpriteId = keyof typeof PEBBLING_SPRITES;

@@ -53,7 +53,7 @@ export const PEBBLING_KINDS = [
   'pebbling-snail',
   'pebbling-seal',
   'pebbling-puffin',
-  'pebbling-seahorse',
+  'pebbling-starfish',
 ] as const;
 const COLORS = ['red', 'blue', 'yellow'] as const;
 const SHAPES = ['circle', 'triangle', 'square'] as const;

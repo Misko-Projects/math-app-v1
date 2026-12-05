@@ -170,7 +170,7 @@ export const dataChart: GeneratorDef = {
       type: 'string',
       values: POOLS,
       default: { kind: 'const', value: 'objects' },
-      doc: 'the categories: island objects (fish, crab, shell, firefly) or Pebblings (a survey of residents: turtle, snail, seal, puffin, seahorse); one pool an item, never mixed',
+      doc: 'the categories: island objects (fish, crab, shell, firefly) or Pebblings (a survey of residents: turtle, snail, seal, puffin, starfish); one pool an item, never mixed',
     },
     data: {
       type: 'string',
