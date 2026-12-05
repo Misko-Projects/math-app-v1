@@ -806,7 +806,9 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       },
       { childId },
     );
-  present(0);
+  // A turn of the weekly event that the family finished while it was loading shows no question.
+  if (deps.event && !deps.event.stillOn()) ended = 'complete';
+  else present(0);
   if (!current && !lesson) ended = 'complete';
 
   const submit = (

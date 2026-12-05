@@ -246,4 +246,14 @@ describe('a turn of the weekly event', () => {
     await runner.finish();
     expect((await store.events()).filter((e) => e.type === 'festival.item')).toHaveLength(planned);
   });
+
+  it('shows no question when the family finished the event while the turn was loading', async () => {
+    const { store, festival } = await eventOn();
+    const before = (await store.events()).length;
+    const { runner } = await turn(store, festival.id, 'late', 2, () => false);
+    expect(runner.current()).toBeNull();
+    expect(runner.endReason()).toBe('complete');
+    await runner.finish();
+    expect((await store.events()).length).toBe(before);
+  });
 });

@@ -7,7 +7,7 @@
 import { planEventItems } from '@number-island/engine';
 import type { ChildProfile, IslandState, PlannedRequest } from '@number-island/shared';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
@@ -113,6 +113,10 @@ function Turn({
   }, [store, content]);
   const runner = useRequestRunner(child, session, request, settle, event);
   if (!runner) return null;
+  // The family finished the event while this turn was loading: straight back to its scene.
+  if (runner.current() === null && runner.progress().done === 0 && runner.endReason() !== null) {
+    return <Navigate to={`/play/${child.id}/festival`} replace state={location.state} />;
+  }
   return (
     <RequestPlay
       runner={runner}

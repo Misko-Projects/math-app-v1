@@ -1046,12 +1046,28 @@ describe('weekly event: exactly once across two tablets (05 §7, 02 §4.3)', () 
     return out;
   };
 
+  it('items of a later event that sort before the earlier one even started still count', () => {
+    const slow = [0, 1, 2, 3, 4].map((k) => item(T0 + k, `late:${k}`, C2, 2));
+    const log = [
+      ...slow,
+      started(T0 + 100, 1, C1),
+      ...Array.from({ length: FESTIVAL_ITEMS }, (_, k) => item(T0 + 101 + k, `one:${k}`, C1)),
+      completed(T0 + 200, 1),
+      started(T0 + 300, 2, C1),
+    ];
+    const s = foldIsland(log, game);
+    expect(s.festival.active).toMatchObject({ occurrence: 2, done: Array(5).fill(C2) });
+    let inc = initIsland(game);
+    for (const e of log) inc = applyIslandEvent(inc, e, game);
+    expect(inc.festival).toEqual(s.festival);
+  });
+
   it('items that sort before their start (a clock behind) count when it arrives, once each', () => {
     const log = [
       item(T0, 'slow:0', C2),
       item(T0 + 1, 'slow:1', C2),
       item(T0 + 2, 'slow:1', C2), // the same item twice
-      item(T0 + 3, 'next:0', C2, 2), // a later occurrence: not this one's
+      item(T0 + 3, 'next:0', C2, 2), // a later occurrence: waits for its own start
       started(T0 + 600, 1, C1),
       item(T0 + 601, 'fast:0', C1),
     ];
@@ -1061,10 +1077,10 @@ describe('weekly event: exactly once across two tablets (05 §7, 02 §4.3)', () 
     let inc = initIsland(game);
     for (const e of log) inc = applyIslandEvent(inc, e, game);
     expect(inc.festival).toEqual(s.festival);
-    // A completion drops early items of the occurrence it ends.
+    // A completion drops early items of the occurrence it ends; a later one's wait on.
     const ended = foldIsland([...log, completed(T0 + 700, 1)], game);
     expect(ended.festival.active).toBeNull();
-    expect(ended._festivalEarly ?? []).toEqual([]);
+    expect((ended._festivalEarly ?? []).map((x) => x.itemId)).toEqual(['next:0']);
   });
 
   it.each([
