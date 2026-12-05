@@ -6,7 +6,7 @@
 // - Weekly event done (#25 slice 3): the reward pieces the family earned together, now in
 //   Decorate, and "We did it together!". Nobody is named and nothing is counted.
 
-import type { GameData, GuideId, ResidentId } from '@number-island/shared';
+import type { ChildId, GameData, GuideId, ResidentId } from '@number-island/shared';
 import {
   BadgeRosette,
   BuddyWithBadge,
@@ -19,6 +19,9 @@ import {
   useNarrationText,
   WeeklyJarArt,
 } from '@number-island/ui';
+import { useAppServices } from '@/app/AppServices';
+import { markFestivalSeen } from '@/festival/seen';
+import { festivalFor } from '@/festival/settle';
 import { MomentDialog } from './MomentDialog';
 
 export function MasteryCard({
@@ -106,17 +109,23 @@ export function JarFullCard({
 
 export function FestivalDoneCard({
   guide,
-  pieces,
+  childId,
+  occurrence,
   onClose,
   tuckTo,
 }: {
   guide: GuideId | undefined;
-  /** The art keys of the event's reward decor. */
-  pieces: readonly string[];
+  childId: ChildId;
+  /** The family's finished event: its reward pieces show, and closing marks it seen here. */
+  occurrence: number;
   onClose: () => void;
   tuckTo?: () => HTMLElement | null;
 }) {
   const text = useNarrationText();
+  const { gameData } = useAppServices().content.store;
+  const pieces = (festivalFor(gameData, occurrence)?.rewardDecor ?? [])
+    .map((id) => gameData.decor.find((d) => d.id === id)?.art)
+    .filter((a): a is string => a !== undefined);
   return (
     <MomentDialog
       label={`${text('ui.festival.done')} ${text('ui.festival.reward')}`}
@@ -124,7 +133,10 @@ export function FestivalDoneCard({
       speak={(audio) =>
         sayLines(audio, [{ key: 'ui.festival.done' }, { key: 'ui.festival.reward' }])
       }
-      onClose={onClose}
+      onClose={() => {
+        markFestivalSeen(childId, occurrence);
+        onClose();
+      }}
       tuckTo={tuckTo}
     >
       <span className="flex-none self-end">

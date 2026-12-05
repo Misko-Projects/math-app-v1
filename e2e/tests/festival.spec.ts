@@ -79,7 +79,7 @@ test('a turn of the weekly event: the last two items end it, and the reward is t
   // The sign leads the column: eight of ten, as one picture with a spoken name.
   const sign = page.getByTestId('festival-sign');
   await expect(sign).toHaveAttribute('data-done', '8');
-  await expect(sign).toHaveAccessibleName('Something special is happening on the island!');
+  await expect(sign).toHaveAccessibleName('It is a big day on the island!');
   await sign.click();
   const scene = page.getByTestId('festival-scene');
   await expect(scene).toHaveAttribute('data-state', 'on');

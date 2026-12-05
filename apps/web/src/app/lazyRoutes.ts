@@ -13,6 +13,9 @@ type RouteModule = () => Promise<{ Component: ComponentType }>;
 
 const parentArea = () => import('@/parent/area');
 
+// The weekly event's scene and turn share one chunk and one loader.
+const festivalScene = () => import('@/festival/FestivalScene');
+
 export const lazyRoute = {
   welcome: async () => ({ Component: (await import('./WelcomePage')).WelcomePage }),
   setup: async () => ({ Component: (await import('@/parent/setup/SetupWizard')).SetupWizard }),
@@ -23,12 +26,8 @@ export const lazyRoute = {
   diagnostics: async () => ({ Component: (await parentArea()).DiagnosticsPage }),
   // The dev content browser (#20). It shares the Practice Pier's chunk (02 §6).
   // The weekly event's scene (#25 slice 3): its own chunk, loaded when the child opens it.
-  festival: async () => ({
-    Component: (await import('@/festival/FestivalScene')).FestivalPage,
-  }),
-  festivalTurn: async () => ({
-    Component: (await import('@/festival/FestivalScene')).FestivalTurnPage,
-  }),
+  festival: async () => ({ Component: (await festivalScene()).FestivalPage }),
+  festivalTurn: async () => ({ Component: (await festivalScene()).FestivalTurnPage }),
   pier: async () => ({
     Component: (await import('@/workshops/practice-pier/PierPage')).PierPage,
   }),
