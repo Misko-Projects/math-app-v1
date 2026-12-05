@@ -207,7 +207,9 @@ function bandMisfits(width: number, height: number): string[] {
   if (document.documentElement.scrollWidth > width + SLACK_PX)
     out.push('the band widens the screen');
   if (room && Math.min(tree.top, stand.top, tray.top) < room.bottom - SLACK_PX)
-    out.push('the band rises into the room');
+    out.push(
+      `the band rises into the room (tree ${tree.top}, bandstand ${stand.top}, tray ${tray.top}; room ${room.bottom})`,
+    );
   return out;
 }
 
@@ -408,7 +410,7 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
         ).toBe(view);
         expect(!!document.querySelector('[data-part="tree-fruit"]'), what).toBe(onBough);
         expect(document.querySelector('[data-testid="orchard-said"]')?.textContent, what).toBe(line);
-        for (const f of all('[data-part="tree-fruit"] svg, [data-part="basket-fruit"] svg'))
+        for (const f of all('[data-part="tree-fruit"] > span > svg, [data-part="basket-fruit"] svg'))
           expect(drawn(f).height, `${what}: the fruit's size`).toBeGreaterThanOrEqual(22);
         const t = box('[data-testid="orchard-building"]');
         const here = `${Math.round(t?.left ?? -1)},${Math.round(t?.top ?? -1)}`;

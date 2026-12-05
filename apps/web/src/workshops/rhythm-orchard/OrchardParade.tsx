@@ -23,7 +23,7 @@ export function OrchardParade({ picked }: { picked: number }) {
       data-picked={picked}
     >
       <div className="ni-orchard-panel__meadow absolute inset-x-0 top-[62%] bottom-0" />
-      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-3 ps-8 pe-4 pb-2">
+      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-5 ps-8 pe-4 pb-2">
         <div
           aria-hidden="true"
           className={`flex flex-none items-end gap-1 ${reduced ? '' : 'ni-orchard-arrive'}`}

@@ -60,13 +60,11 @@
 .ni-orchard-tray {
   gap: 0.625rem;
 }
-/* The 800 px portrait tablet: the fives stack and the beads wrap in fives. */
+/* The 800 px portrait tablet: the beads wrap in fives. The tray stays one row (ten places are
+   about 300 px, and the band has room): stacked fives would make the band taller than the pier's. */
 @media (max-width: 899px) {
   .ni-orchard-tray {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 0;
+    gap: 0.5rem;
   }
   .ni-orchard-beads [role="progressbar"] {
     flex-wrap: wrap;
@@ -202,7 +200,7 @@
 }
 @keyframes ni-orchard-store {
   0% {
-    transform: translateX(-24px);
+    transform: translateX(-10px);
     opacity: 0;
   }
   100% {

@@ -58,7 +58,7 @@ const STAND_H = 50;
 export const MOMENT_W = 98;
 const TREE_W = 64;
 /** The fruit on the bough and in the basket: the tray fruit's size and icon (`TRAY_ART`). */
-const FRUIT = 30;
+const FRUIT = 34;
 
 export type OrchardProduct = 'fruit';
 export const isOrchardProduct = (id: string): id is OrchardProduct => id === 'fruit';
@@ -105,17 +105,17 @@ export function FruitTree({ fruit, beatMs }: { fruit: boolean; beatMs: number })
         <path d="M1 49H63" stroke={FELT.barkEdge} strokeWidth="2" strokeLinecap="round" />
       </svg>
       {fruit ? (
-        // Hung from the bough's end (x 50, y 18): a 3 px stem, then the fruit, 30 px, ending at the ground line.
+        // Hung from the bough's end (x 50, y 18): a short stem, then the fruit, 34 px, ending at the ground line.
         <span
           className="ni-orchard-sway absolute leading-[0]"
-          style={{ left: 35, top: 17, '--beat': `${beatMs}ms` } as CSSProperties}
+          style={{ left: 33, top: 17, '--beat': `${beatMs}ms` } as CSSProperties}
           data-part="tree-fruit"
           data-beat={beatMs}
         >
-          <svg width="2" height="4" viewBox="0 0 2 4" aria-hidden="true" className="ms-[14px] block">
+          <svg width="2" height="4" viewBox="0 0 2 4" aria-hidden="true" className="ms-[16px] block">
             <path d="M1 0V4" stroke={FELT.barkEdge} strokeWidth="1.6" />
           </svg>
-          <span className="-mt-[3px] block leading-[0]">
+          <span className="-mt-[5px] block leading-[0]">
             <Fruit size={FRUIT} />
           </span>
         </span>
@@ -134,7 +134,7 @@ export function PickBasket({ holding }: { holding: boolean }) {
       data-holding={holding ? 'true' : 'false'}
     >
       {holding ? (
-        <span className="absolute leading-[0]" style={{ left: 1, top: 0 }} data-part="basket-fruit">
+        <span className="absolute leading-[0]" style={{ left: -1, top: 0 }} data-part="basket-fruit">
           <Fruit size={FRUIT} />
         </span>
       ) : null}
@@ -272,7 +272,7 @@ export function Bandstand({ size = STAND_W }: { size?: number }) {
 
 /** A tray place is this wide; the fruit's art box is a little larger. */
 export const TRAY_SLOT = 28;
-export const TRAY_ART = 30;
+export const TRAY_ART = 34;
 
 /** An empty place: a dashed round outline of a fruit. */
 function FruitPlace() {

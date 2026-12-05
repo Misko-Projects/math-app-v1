@@ -392,9 +392,16 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('lantern-grove', 'SUB.01')).toBe('lantern-grove');
     expect(route('lantern-grove', 'CNT.01')).toBe('lantern-grove');
     expect(route('lantern-grove', 'GEO.01')).toBe('practice-pier');
-    // Every registered themed workshop declares its strands, and they are the ones it ranks by.
+    // Every registered themed workshop declares its strands, and they are the ones it ranks by;
+    // but the Rhythm Orchard, which plays ADD and MUL and ranks by none: the planner sends it the
+    // fact-fluency skills on its own (05 §4 W12 as built), and the six others never move.
     for (const w of WORKSHOPS) {
       if (w.id === 'practice-pier') continue;
+      if (w.id === 'rhythm-orchard') {
+        expect(w.routeStrands, w.id).toEqual(['ADD', 'MUL']);
+        expect(w.strands, w.id).toEqual([]);
+        continue;
+      }
       expect(w.routeStrands, w.id).toEqual(w.strands);
     }
   });
