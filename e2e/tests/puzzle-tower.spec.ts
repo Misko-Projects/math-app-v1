@@ -141,7 +141,7 @@ for (const ending of ['summary', 'home'] as const)
       expect(screen, 'the request ends with its summary').not.toBe('home');
       await expect(pier).toHaveAttribute('data-workshop', 'puzzle-tower');
       if (screen === 'feedback') {
-        const probed = (await lastAttempt(page)).skillId === PROBE;
+        const probed = (await lastAttempt(page)).templateId.startsWith(`${PROBE}.`);
         probes += probed ? 1 : 0;
         if (probed && ending === 'home') {
           await page.getByRole('button', { name: 'Go home' }).click();
