@@ -89,10 +89,14 @@ export function pointAt(t: number): [number, number] {
 /** What the needle is doing: resting at the thread's end, or lying beside the star. */
 export type NeedleView = 'idle' | 'made' | 'waiting';
 
-/** The needle's view for the moment on screen: the cue's, cleared on the child's next touch. */
-export function needleView(moment: Pick<SceneMoment, 'cue' | 'missed'>): NeedleView {
+/**
+ * The needle's view for the moment on screen: a run made (right, or worked through), or the
+ * needle beside the star while the wrong try is what is shown; the child's next touch clears that
+ * try (`given`), and the needle is back at the thread's end.
+ */
+export function needleView(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): NeedleView {
   if (moment.cue?.kind === 'right' || moment.cue?.kind === 'onward') return 'made';
-  if (moment.cue?.kind === 'again' || moment.missed) return 'waiting';
+  if (moment.given && (moment.cue?.kind === 'again' || moment.missed)) return 'waiting';
   return 'idle';
 }
 
@@ -343,7 +347,7 @@ export function PuzzleBottom({
 }: {
   done: number;
   total: number;
-  moment: Pick<SceneMoment, 'key' | 'cue' | 'missed'>;
+  moment: Pick<SceneMoment, 'key' | 'cue' | 'given' | 'missed'>;
   loose?: boolean;
 }) {
   const view = needleView(moment);

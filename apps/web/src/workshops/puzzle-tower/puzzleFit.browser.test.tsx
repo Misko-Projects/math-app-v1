@@ -56,6 +56,11 @@ const TARGET: Record<AgeMode, number> = { k: 80, 'g1-up': 64 };
 const TOTAL = 12;
 const RIGHT = { kind: 'right', say: 'fb.correct.1' } as const;
 const AGAIN = { kind: 'again', say: 'fb.retry' } as const;
+/** A try on screen (the band draws nothing of it). */
+const GIVEN = {
+  widget: {},
+  response: { kind: 'number', value: 0 },
+} as unknown as SceneMoment['given'];
 
 /** The pier's kindergarten allowances for tower templates, with the pier's numbers. */
 const K_ALLOWED: Readonly<Record<string, string>> = {};
@@ -115,7 +120,12 @@ function show(item: GeneratedItem, ageMode: AgeMode, band?: Band) {
             <PuzzleBottom
               done={band.done}
               total={TOTAL}
-              moment={{ key, cue: band.cue ?? null, missed: band.missed }}
+              moment={{
+                key,
+                cue: band.cue ?? null,
+                given: band.cue || band.missed ? GIVEN : null,
+                missed: band.missed,
+              }}
             />
           ) : undefined
         }

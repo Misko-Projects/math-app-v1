@@ -77,16 +77,21 @@ describe('the summary’s piece and line: only what was really granted', () => {
 });
 
 describe('needleView: the needle for the cue on screen', () => {
+  const given = { widget: {}, response: { kind: 'number', value: 0 } };
   it('no cue: idle at the thread’s end', () => {
-    expect(needleView({ cue: null, missed: false } as never)).toBe('idle');
+    expect(needleView({ cue: null, given: null } as never)).toBe('idle');
   });
   it.each(['right', 'onward'] as const)('%s: a run is made', (kind) => {
-    expect(needleView({ cue: { kind }, missed: false } as never)).toBe('made');
+    expect(needleView({ cue: { kind }, given } as never)).toBe('made');
   });
   it('again: the needle waits beside the star', () => {
-    expect(needleView({ cue: { kind: 'again' }, missed: false } as never)).toBe('waiting');
+    expect(needleView({ cue: { kind: 'again' }, given } as never)).toBe('waiting');
   });
-  it('a miss shown without a cue: waiting', () => {
-    expect(needleView({ cue: null, missed: true } as never)).toBe('waiting');
+  it('again, and the child is at work on the next try: back at the thread’s end', () => {
+    expect(needleView({ cue: { kind: 'again' }, given: null } as never)).toBe('idle');
+  });
+  it('a missed lesson turn: waiting, until the child touches the widget', () => {
+    expect(needleView({ cue: null, given, missed: true } as never)).toBe('waiting');
+    expect(needleView({ cue: null, given: null } as never)).toBe('idle');
   });
 });
