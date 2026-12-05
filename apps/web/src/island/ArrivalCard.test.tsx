@@ -10,7 +10,9 @@ import { useArrivals } from './ArrivalCard';
 
 type Residents = IslandState['residents'];
 const island = (...ids: string[]): Pick<IslandState, 'residents'> => ({
-  residents: Object.fromEntries(ids.map((id) => [id, { arrivedTs: 1, homeInstanceId: null }])) as Residents,
+  residents: Object.fromEntries(
+    ids.map((id) => [id, { arrivedTs: 1, homeInstanceId: null }]),
+  ) as Residents,
 });
 
 function setup(builtHere: boolean, free: boolean) {

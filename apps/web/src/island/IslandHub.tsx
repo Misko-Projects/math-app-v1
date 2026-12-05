@@ -1047,7 +1047,7 @@ export function IslandHub({
           }
         />
       </footer>
-      {/* The Collection Book: loaded on first open; closing returns the focus to its button. */}
+      {/* A newcomer's arrival card, once, over the free home. */}
       {arrivals.ids ? (
         <ArrivalCard
           gameData={gameData}
@@ -1056,6 +1056,7 @@ export function IslandHub({
           bookButton={() => document.querySelector<HTMLElement>('[data-testid="book-open"]')}
         />
       ) : null}
+      {/* The Collection Book: loaded on first open; closing returns the focus to its button. */}
       {bookOpen && island ? (
         <Suspense fallback={null}>
           <CollectionBook

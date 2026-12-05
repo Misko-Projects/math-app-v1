@@ -904,14 +904,15 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     where: 'Tile',
     category: 'state-ring',
     hits: 1,
-    reason: "keyboard focus on a book tile: the app focus ring (4 px ink, clear of the tile)",
+    reason: 'keyboard focus on a book tile: the app focus ring (4 px ink, clear of the tile)',
   },
   {
     file: 'apps/web/src/island/book/CollectionBook.tsx',
     where: 'PagePill',
     category: 'state-ring',
     hits: 1,
-    reason: "keyboard focus on a page-turn button: the app focus ring (4 px ink, inside the pill's half)",
+    reason:
+      "keyboard focus on a page-turn button: the app focus ring (4 px ink, inside the pill's half)",
   },
   {
     file: 'apps/web/src/island/book/CollectionBook.tsx',

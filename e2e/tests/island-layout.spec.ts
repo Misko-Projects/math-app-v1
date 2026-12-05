@@ -67,6 +67,12 @@ for (const viewport of VIEWPORTS) {
     await page.getByTestId('tap-to-start').click();
     await page.getByRole('button', { name: BEN.name, exact: true }).click();
     await expect(page.getByTestId('child-home')).toBeVisible();
+    // The shared island's dock brings Marlo when the island opens, and the home is free: his
+    // arrival card shows (#25); one tap sends it away before anything is measured.
+    const arrival = page.getByTestId('arrival');
+    await expect(arrival).toHaveAttribute('data-residents', 'marlo');
+    await arrival.click();
+    await expect(arrival).toHaveCount(0);
 
     const cards = page.getByTestId('requests').getByRole('listitem');
     // Three offered: two cards and "1 more" on the small tablet, all three on the large one.
