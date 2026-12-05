@@ -444,7 +444,8 @@ export function ExpandedFormWidget({
     trace('tap', 'number');
     setInvite(null);
     // The whole number only, never one digit's value (that would give digit-value away).
-    if (speakOnTap) sayNumber(config.target);
+    // A tap that only asks to hear speaks whatever speakOnTap says (owner's decision, 2026-12-04).
+    sayNumber(config.target);
   };
 
   /**

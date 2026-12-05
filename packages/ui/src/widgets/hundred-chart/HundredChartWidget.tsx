@@ -566,8 +566,11 @@ export function HundredChartWidget({
     if (!interactive) return;
     trace('tap', `cell-${num}`);
     setFocusCell(num);
-    // Never say a hidden number: that would give the answer away.
-    if (speakOnTap && !hidden.has(num)) sayNumber(num);
+    // Never say a hidden number: that would give the answer away. A cell whose tap does nothing
+    // else (a shown cell in fill mode, a given term in pattern mode) only asks to hear, so it
+    // speaks whatever speakOnTap says (owner's decision, 2026-12-04); other taps follow it.
+    const hearOnly = (fill && !hidden.has(num)) || (pattern && given.has(num));
+    if ((speakOnTap || hearOnly) && !hidden.has(num)) sayNumber(num);
     if (fill) {
       if (hidden.has(num)) setActive(num);
       return;

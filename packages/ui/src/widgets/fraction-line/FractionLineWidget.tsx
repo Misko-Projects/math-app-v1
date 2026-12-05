@@ -674,7 +674,9 @@ export function FractionLineWidget({
                   onClick={() => {
                     if (!interactive) return;
                     trace('tap', 'dot');
-                    if (speakOnTap) say('ui.frac.dot');
+                    // A click on the dot only asks to hear (a drag moves it): it speaks whatever
+                    // speakOnTap says (owner's decision, 2026-12-04).
+                    say('ui.frac.dot');
                   }}
                   style={dragAt && press.current?.dot ? { visibility: 'hidden' } : undefined}
                 />
