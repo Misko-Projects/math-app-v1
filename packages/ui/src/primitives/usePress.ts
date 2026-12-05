@@ -4,7 +4,9 @@ import { useSpeech, useUiPreferences } from '../preferences/UiProvider';
 
 /**
  * When a control speaks its label on press (06 §5: in K mode every button is an icon with a spoken
- * label). `auto` speaks in K mode only.
+ * label). `auto` speaks in K mode only, and only when the child's `speakOnTap` is on (off by
+ * default since the owner's decision of 2026-12-04). `always` is for a control whose press only
+ * asks to hear its line.
  */
 export type SpeakLabel = 'auto' | 'always' | 'never';
 
@@ -29,10 +31,10 @@ export function usePress({
   debounceMs = 0,
   now,
 }: PressOptions) {
-  const { ageMode } = useUiPreferences();
+  const { ageMode, speakOnTap } = useUiPreferences();
   const { say } = useSpeech();
   const last = useRef(Number.NEGATIVE_INFINITY);
-  const shouldSpeak = speak === 'always' || (speak === 'auto' && ageMode === 'k');
+  const shouldSpeak = speak === 'always' || (speak === 'auto' && ageMode === 'k' && speakOnTap);
   return useCallback(() => {
     const t = (now ?? (() => performance.now()))();
     if (debounceMs > 0 && t - last.current < debounceMs) return;

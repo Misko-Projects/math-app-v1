@@ -168,7 +168,7 @@ export function ChildHomePage() {
         })
       : null;
   return (
-    <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} guide={child.guide}>
+    <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} childId={child.id} guide={child.guide}>
       {sunset ? (
         <SunsetScreen child={child} session={sunset} />
       ) : choosing || step === 'guide' ? (

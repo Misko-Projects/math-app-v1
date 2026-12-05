@@ -974,7 +974,9 @@ export function NumberLineJumpWidget({
       return;
     }
     trace('tap', `stone-${n}`);
-    if (speakOnTap) sayNumber(n);
+    // A stone that is no legal hop does nothing else when tapped, so it says its number whatever
+    // speakOnTap says (owner's decision, 2026-12-04); a legal hop above follows speakOnTap.
+    sayNumber(n);
   };
 
   // Fly the hopper from where it was drawn to where it is drawn now.

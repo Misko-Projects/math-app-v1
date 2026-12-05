@@ -1227,7 +1227,9 @@ export function CompareWidget({
             onClick={() => {
               if (!interactive) return;
               trace('tap', `side-${side}`);
-              if (speakOnTap) speech.speak();
+              // An operand is no answer: the tap only asks to hear, so it speaks whatever
+              // speakOnTap says (owner's decision, 2026-12-04). A side that is picked follows it.
+              speech.speak();
             }}
           />
         ) : (

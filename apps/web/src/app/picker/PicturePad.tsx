@@ -13,6 +13,7 @@ import {
   SpeechBubble,
   useNarrationText,
   useSpeech,
+  useUiPreferences,
 } from '@number-island/ui';
 import { useEffect, useRef, useState } from 'react';
 import { ChildAvatar } from './ChildAvatar';
@@ -39,6 +40,7 @@ export function PicturePad({
   check?: typeof checkPicturePassword;
 }) {
   const { say } = useSpeech();
+  const { speakOnTap } = useUiPreferences();
   const text = useNarrationText();
   const [picked, setPicked] = useState<PictureId[]>([]);
   const [wrong, setWrong] = useState(0);
@@ -57,7 +59,8 @@ export function PicturePad({
   const full = picked.length === PICTURE_PASSWORD_LENGTH;
 
   const tap = (id: PictureId) => {
-    say(PICTURES[id].key);
+    // A picture's name only with speakOnTap (off by default, owner's decision of 2026-12-04).
+    if (speakOnTap) say(PICTURES[id].key);
     if (checking || full || picked.includes(id)) return;
     setPicked((p) => [...p, id]);
     if (message === 'try-again') setMessage(null);

@@ -641,7 +641,7 @@ export const OrdinalPictureFromRight: Story = {
  */
 export const DistractorsPick: Story = {
   args: { config: withDistractors },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

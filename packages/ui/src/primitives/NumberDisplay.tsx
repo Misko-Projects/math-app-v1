@@ -1,5 +1,5 @@
 import type { NarrationKey } from '@number-island/shared';
-import { useNarrationText, useSpeech, useUiPreferences } from '../preferences/UiProvider';
+import { useNarrationText, useSpeech } from '../preferences/UiProvider';
 import { StarIcon } from './icons';
 
 export interface NumberDisplayProps {
@@ -13,7 +13,10 @@ export interface NumberDisplayProps {
   state?: 'idle' | 'active' | 'celebrate';
   /** Narration key for the display's accessible name (e.g. "Your answer"). */
   label?: NarrationKey;
-  /** Speak the number when tapped (06 §5). Defaults to the provider's speakOnTap. */
+  /**
+   * Speak the number when tapped (06 §5). On by default whatever the child's speakOnTap: the tap
+   * does nothing else, so it only asks to hear. `false` makes it a plain display.
+   */
   speakOnTap?: boolean;
   className?: string;
 }
@@ -31,13 +34,12 @@ export function NumberDisplay({
   speakOnTap,
   className,
 }: NumberDisplayProps) {
-  const prefs = useUiPreferences();
   const narrationText = useNarrationText();
   const { sayNumber } = useSpeech();
   const shown = value === null ? '' : String(value);
   const empty = shown === '';
   const numeric = typeof value === 'number' ? value : empty ? null : Number(shown);
-  const speaks = (speakOnTap ?? prefs.speakOnTap) && numeric !== null && Number.isFinite(numeric);
+  const speaks = (speakOnTap ?? true) && numeric !== null && Number.isFinite(numeric);
   const name = label ? narrationText(label) : undefined;
   const body = empty ? (
     <>

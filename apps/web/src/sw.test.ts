@@ -69,7 +69,7 @@ describe('service worker (02 §1, 06 §8)', () => {
 
   it('never skips waiting: no message handler, so an update activates only on the next launch', async () => {
     const { scope, listeners } = await loadWorker();
-    expect([...listeners.keys()]).toEqual(['activate']);
+    expect([...listeners.keys()]).toEqual(['install', 'activate']);
     expect(scope.skipWaiting).not.toHaveBeenCalled();
   });
 
@@ -118,6 +118,78 @@ describe('service worker (02 §1, 06 §8)', () => {
     expect(served.status).toBe(200);
     expect(await served.text()).toBe('opus');
     expect(store.has(full.url)).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('on install, keeps clips an older build precached before Workbox cleans its precache up', async () => {
+    const { listeners } = await loadWorker();
+    type Store = Map<string, Response>;
+    const cacheOf = (store: Store) => ({
+      keys: vi.fn(async () => [...store.keys()].map((u) => new Request(u))),
+      match: vi.fn(async (r: Request | string) => {
+        const key = typeof r === 'string' ? `https://island.test${r}` : r.url;
+        return store.get(key)?.clone();
+      }),
+      put: vi.fn(
+        async (r: string, res: Response) => void store.set(`https://island.test${r}`, res),
+      ),
+    });
+    const precache: Store = new Map([
+      ['https://island.test/audio/00000000000000aa.ogg?__WB_REVISION__=1', new Response('old a')],
+      ['https://island.test/audio/00000000000000bb.ogg?__WB_REVISION__=2', new Response('old b')],
+      ['https://island.test/index.html?__WB_REVISION__=3', new Response('<html>')],
+      ['https://island.test/audio/manifest.json?__WB_REVISION__=4', new Response('{}')],
+    ]);
+    // The clip cache already holds b (fetched on demand): it is not overwritten.
+    const audio: Store = new Map([
+      ['https://island.test/audio/00000000000000bb.ogg', new Response('new b')],
+    ]);
+    const caches = new Map([
+      ['workbox-precache-v2-https://island.test/', cacheOf(precache)],
+      ['ni-audio-v1', cacheOf(audio)],
+      ['other', cacheOf(new Map())],
+    ]);
+    vi.stubGlobal('caches', {
+      keys: vi.fn(async () => [...caches.keys()]),
+      open: vi.fn(async (name: string) => caches.get(name)),
+    });
+
+    const waitUntil = vi.fn();
+    for (const listener of listeners.get('install') ?? []) listener({ waitUntil });
+    expect(waitUntil).toHaveBeenCalledOnce();
+    await waitUntil.mock.calls[0]?.[0];
+
+    expect([...audio.keys()].sort()).toEqual([
+      'https://island.test/audio/00000000000000aa.ogg',
+      'https://island.test/audio/00000000000000bb.ogg',
+    ]);
+    expect(await audio.get('https://island.test/audio/00000000000000aa.ogg')?.text()).toBe('old a');
+    expect(await audio.get('https://island.test/audio/00000000000000bb.ogg')?.text()).toBe('new b');
+
+    // Storage full part-way: the install fails, so the previous worker (and its precache, untouched)
+    // stays in charge; the update never activates having lost a clip.
+    const oldPrecache: Store = new Map([
+      ['https://island.test/audio/00000000000000c1.ogg?__WB_REVISION__=1', new Response('c1')],
+      ['https://island.test/audio/00000000000000c2.ogg?__WB_REVISION__=1', new Response('c2')],
+    ]);
+    const fullAudio = cacheOf(new Map());
+    fullAudio.put
+      .mockImplementationOnce(async () => {})
+      .mockImplementationOnce(async () => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      });
+    const fullCaches = new Map([
+      ['workbox-precache-v2-https://island.test/', cacheOf(oldPrecache)],
+      ['ni-audio-v1', fullAudio],
+    ]);
+    vi.stubGlobal('caches', {
+      keys: vi.fn(async () => [...fullCaches.keys()]),
+      open: vi.fn(async (name: string) => fullCaches.get(name)),
+    });
+    const failing = vi.fn();
+    for (const listener of listeners.get('install') ?? []) listener({ waitUntil: failing });
+    await expect(failing.mock.calls[0]?.[0]).rejects.toThrow('quota');
+    expect(oldPrecache.size).toBe(2);
     vi.unstubAllGlobals();
   });
 

@@ -53,7 +53,9 @@ Parent-area UI uses normal-density, accessible web UI (still touch-friendly, ≥
 ## 5. Audio-first rules
 
 - Every child-facing instruction auto-plays once on entry and has a **replay** button. Tapping any number, coin or shape speaks its name (configurable).
+  *As built (owner's decision, 2026-12-04):* off by default (`speakOnTap`, 02 §5.8): a tap that does something (places, picks, presses a key, moves a stepper) no longer also speaks. A tap whose only purpose is to hear still speaks: the speaker, a speech bubble, a number display, and any control that does nothing else when tapped.
 - K mode: no required reading. All buttons are icons with spoken labels. G2 mode: text is shown alongside the audio.
+  *As built (owner's decision, 2026-12-04):* the button labels are spoken only when `speakOnTap` is on (off by default). K mode still needs no reading: each instruction is spoken on entry and the speaker repeats it.
 - Narration never overlaps itself. New speech cancels old, except feedback after the answer, which waits for the prompt to finish.
 - Audio unlocks on the first tap of the Profile Picker. Show a big "Tap to start" if the context is locked.
 

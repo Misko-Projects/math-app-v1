@@ -538,7 +538,7 @@ export interface ChildSettings {
   timedChallenges: boolean;         // ignored (always off) when isK
   captions: boolean;                // default: K false, G1+ true
   tapOnly: boolean; snapRadiusPx: number;                      // 06 §7 motor settings (default false, 48)
-  speakOnTap: boolean;              // tapping numbers/coins speaks names (default true)
+  speakOnTap: boolean;              // tapping numbers/coins speaks names; K button labels (default false, owner 2026-12-04)
   weeklyGoal: number;               // requests per week (default K 5, G1+ 6)
 }
 // Dexie/D1 settings documents: key "family" → FamilySettings; key "child:<childId>" → ChildSettings.
@@ -731,6 +731,8 @@ export interface EventPayloads {
 }
 ```
 
+*As built (owner's decision, 2026-12-04):* `speakOnTap` defaults to **false** for every child and grade, and it is the one switch for both kinds of tap speech: the tapped thing's name and K mode's spoken button labels. `ChildUi` passes each child's stored value to `UiProvider` (off until it has loaded); screens outside a child's route use `UiProvider`'s default, also false. No child settings document is written at setup, so existing families read the new default with no migration. A tap whose only purpose is to hear (the speaker, a speech bubble, a number display, a given term, a label that is no answer) speaks whatever the setting says.
+
 `WidgetAction` and `InteractionEvent` are defined in 03 §5.1. **F01 acceptance:** every type above, plus 03's referenced types, exists in `packages/shared` with a Zod schema (`eventSchemas`, `settingsSchemas`, `gameDataSchema`, `avatarSpecSchema`, …) before any wave-1 issue starts.
 
 ### 5.9 How the contracts are declared in `packages/shared` (F01, 2026-11-18)
@@ -866,11 +868,11 @@ Contract adjustments made by K02 (#17 slice 6g, grade 3 puzzles PUZ.08 and PUZ.1
 - Time to interactive on a mid-range Android tablet (emulated 4× CPU slowdown) ≤ 3 s from warm cache. CI **reports** this number but does not fail on it (too noisy); Q01 verifies it.
 - 60 fps target and 30 fps floor for island pan and widget drags. At most one WebGL canvas alive at a time.
 - Precache size (shell + content + the narration manifest) ≤ 60 MB; the build fails above it.
-- **Narration clips are warmed, not precached (as built, PR #188, 2026-12-04).** Workbox installs precache entries one at a time, and the K–3 library (~4,800 Opus clips, ~44 MB) would outlast the browser's limit on one install event on a slow connection. So:
-  - *Installed:* the shell, every content JSON file and `audio/manifest.json` (190 entries, 5.4 MB at this PR). Install takes seconds.
+- **Narration clips are warmed, not precached (as built, 2026-12-04, Refs #35).** Workbox installs precache entries one at a time, and the full K–3 library (about 4,800 Opus clips and 44 MB once every line is rendered; 952 clips today) would outlast the browser's limit on one install event on a slow connection. So:
+  - *Installed:* the shell, every content JSON file and `audio/manifest.json` (190 entries, about 5 MB). Install takes seconds.
   - *Warmed:* every clip the manifest names, into the cache `ni-audio-v1`. Once a worker is active, the page (`apps/web/src/app/pwa/audioWarmup.ts`, its own lazy chunk) skips clips already cached, fetches the rest six at a time in the order a child hears them (prompts, stories and their slot words; hints and feedback; the rest; tap names last), and deletes cached clips the manifest no longer names. It runs on every launch, so it resumes after the app is closed part-way and, after an update, fetches only the new build's new clips. A failed fetch is retried on the next launch and is never shown.
   - *Served:* the service worker answers `/audio/<hash>.ogg` cache-first from `ni-audio-v1`; a miss goes to the network and a 200 is kept, so a clip a child needs before the warm-up reaches it plays and stays.
-  - *Offline promise:* the shell, content and engine work offline from the first launch. Recorded narration works offline for every clip once the warm-up has finished (one online launch long enough to fetch ~44 MB; about 15 s against a local server in the pwa e2e); before that, a clip not yet cached falls back to Web Speech (§5.5). Updating from a build that precached clips drops them from the precache, and the warm-up fetches them again; nothing else is lost.
+  - *Offline promise:* the shell, content and engine work offline from the first launch. Recorded narration works offline for every clip once the warm-up has finished (one online launch long enough to fetch the library: 3.4 MB today, about 44 MB once fully rendered, which took 15 s against a local server); before that, a clip not yet cached falls back to Web Speech (§5.5). Updating from a build that precached clips loses nothing: the new worker copies them into `ni-audio-v1` during its install, before Workbox drops them from the precache on activate, so a device offline after the update keeps every clip it had. If a clip cannot be copied (storage full), the install fails and the previous version keeps running with its precache intact; the browser tries the update again later.
 
 ### 6a. The engine's loading boundary (#95, 2026-11-20)
 

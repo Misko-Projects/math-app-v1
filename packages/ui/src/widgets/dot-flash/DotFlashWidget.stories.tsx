@@ -145,7 +145,7 @@ const HELD_MS = 600_000;
  */
 export const DotsPadK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

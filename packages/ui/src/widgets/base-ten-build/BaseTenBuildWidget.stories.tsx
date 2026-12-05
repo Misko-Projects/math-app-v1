@@ -385,7 +385,7 @@ export const Build: Story = {
 export const BuildK: Story = {
   globals: { ageMode: 'k' },
   args: { config: build13 },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as SpyAudio;
     clearSpies(audio);
@@ -507,7 +507,7 @@ export const TouchDrag: Story = {
  * it down. Tapping a piece on the mat says its name too.
  */
 export const TapToPlace: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as SpyAudio;
     clearSpies(audio);
@@ -617,7 +617,7 @@ const putBackByColumn = (ageMode: 'k' | 'g1-up'): Story => ({
   args: {
     config: { ...build34, prebuilt: { hundreds: 0, tens: 4, ones: 4 } } satisfies Config,
   },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as SpyAudio;
     clearSpies(audio);
@@ -808,7 +808,7 @@ export const ArithmeticHidesResult: Story = {
       prebuilt: { hundreds: 0, tens: 2, ones: 4 },
     } satisfies Config,
   },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as SpyAudio;
     clearSpies(audio);
@@ -1144,7 +1144,7 @@ const decimal: Config = {
  */
 export const Decimal: Story = {
   args: { config: { ...decimal, limits: { hundreds: 1, tens: 3 } } satisfies Config },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as SpyAudio;
     clearSpies(audio);

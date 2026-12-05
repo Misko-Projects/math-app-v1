@@ -416,6 +416,7 @@ async function expectReadable(root: HTMLElement) {
 
 /** The largest path in the smallest area: fill, change and empty a box by touch; Check sends. */
 export const NumberPath: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectAreaFit(canvasElement, fit(root, 'g1-up', 'puzzle-grid number-path 906x373'));
@@ -675,6 +676,7 @@ export const AllWaysSmall: Story = {
 
 /** The tower outline: two rectangle boxes side by side are one piece; one alone is half a piece. */
 export const ShapeFill: Story = {
+  parameters: { ui: { speakOnTap: true } },
   args: { config: tower },
   play: async ({ canvasElement, args, parameters }) => {
     const root = await findWidget(canvasElement, ROOT);
@@ -1097,5 +1099,30 @@ export const DemoInvite: Story = {
     await expectRing(root, null);
     demoInvite.invite({ op: 'check-line', args: { index: 0 } });
     await expectRing(root, null);
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): a given number
+ * only asks to hear, so it speaks; an editable box, empty or filled, is quiet (its tap moves the
+ * cursor).
+ */
+export const SpeakOnTapOffGivenClueSpeaks: Story = {
+  args: { config: path },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = audioOf(parameters);
+    const root = await findWidget(canvasElement, ROOT);
+    const given = SNAKE.findIndex((_, i) => !PATH_BLANKS.has(i));
+    const blank = SNAKE.findIndex((_, i) => PATH_BLANKS.has(i));
+    const [gr, gc] = SNAKE[given] as [number, number];
+    const [br, bc] = SNAKE[blank] as [number, number];
+    await userEvent.click(box(root, br, bc));
+    await userEvent.click(card(root, 80 + blank));
+    await expect(box(root, br, bc)).toHaveTextContent(String(80 + blank));
+    audio.sayPhrases.mockClear();
+    await userEvent.click(box(root, br, bc));
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    await userEvent.click(box(root, gr, gc));
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 80 + given }]);
   },
 };

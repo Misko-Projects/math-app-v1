@@ -165,9 +165,16 @@ test.describe('PWA', () => {
       const files = [...new Set(Object.values(audio.clips).map((c) => c.file))];
       const clip = await fetch(`/audio/${files[0]}`);
       const cached = new Set<string>();
+      const precachedAudio: string[] = [];
       for (const name of await caches.keys()) {
         const cache = await caches.open(name);
-        for (const req of await cache.keys()) cached.add(new URL(req.url).pathname);
+        for (const req of await cache.keys()) {
+          const { pathname } = new URL(req.url);
+          cached.add(pathname);
+          if (name.startsWith('workbox-precache') && pathname.endsWith('.ogg')) {
+            precachedAudio.push(pathname);
+          }
+        }
       }
       let api: string;
       try {
@@ -181,6 +188,7 @@ test.describe('PWA', () => {
         clipBytes: (await clip.arrayBuffer()).byteLength,
         missingClips: files.filter((f) => !cached.has(`/audio/${f}`)),
         clipCount: files.length,
+        precachedAudio,
         cachedApi: [...cached].filter((p) => p.startsWith('/api/')),
         api,
       };
@@ -188,6 +196,8 @@ test.describe('PWA', () => {
     // Narration audio: the manifest is precached and every clip is in the warmed audio cache.
     expect(offline.clipCount).toBeGreaterThan(0);
     expect(offline.missingClips).toEqual([]);
+    // Clips are never in Workbox's install-time precache (02 §6: it installs one entry at a time).
+    expect(offline.precachedAudio).toEqual([]);
     expect(offline.clipOk).toBe(true);
     expect(offline.clipType).toContain('audio/ogg');
     expect(offline.clipBytes).toBeGreaterThan(0);

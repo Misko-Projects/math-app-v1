@@ -175,6 +175,7 @@ async function expectTilesReadable(root: HTMLElement) {
 
 /** Numbers on both pans in the smallest area; "the same" answers `true`. */
 export const JudgeNumbers: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectAreaFit(canvasElement, fit(root, 'g1-up', 'balance judge 906x373'));
@@ -249,6 +250,7 @@ export const JudgeObjectsKindergarten: Story = {
 
 /** Kindergarten: the heavy pan is down, and three cards say which side is heavier. */
 export const WhichHeavierKindergarten: Story = {
+  parameters: { ui: { speakOnTap: true } },
   globals: { ageMode: 'k' },
   args: { config: weigh, tier: 'concrete' },
   play: async ({ canvasElement, args, parameters }) => {

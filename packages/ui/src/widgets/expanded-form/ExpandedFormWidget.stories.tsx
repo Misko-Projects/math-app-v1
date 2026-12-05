@@ -329,7 +329,7 @@ async function expectNumeralsAtLeast32(root: HTMLElement, selector: string) {
  * forty-five". Answers the placed values as `numbers`.
  */
 export const Build: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -821,7 +821,7 @@ export const ToStandardUnusualOrder: Story = {
  */
 export const WordsChoice: Story = {
   args: { config: wordsChoice, tier: 'abstract' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

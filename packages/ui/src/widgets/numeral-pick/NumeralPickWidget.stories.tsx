@@ -121,7 +121,7 @@ const ROOT = '.ni-npick';
 /** K mode, a dice picture: tap 7 (spoken), change to 8, check. Cards are K-sized and spaced. */
 export const DiceK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -185,7 +185,7 @@ export const NumberLine: Story = {
 
 /** Word choices speak their own narration key (`speak`), e.g. ordinals. */
 export const OrdinalWords: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: ordinal },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;

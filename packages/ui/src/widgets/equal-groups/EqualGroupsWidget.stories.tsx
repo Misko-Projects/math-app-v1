@@ -319,6 +319,7 @@ export const TouchDrag: Story = {
 
 /** Tap to place: tap the spot (its name is spoken), then a raft. An empty raft says its name. */
 export const TapToPlace: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
     const root = await findWidget(canvasElement, ROOT);

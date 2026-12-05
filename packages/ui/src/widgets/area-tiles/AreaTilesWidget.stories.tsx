@@ -349,6 +349,7 @@ export const TouchPaintFast: Story = {
 
 /** Tap: a bare square gets a tile ("Tile" is spoken); a tap on the tile takes it back. */
 export const TapTile: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
     const root = await findWidget(canvasElement, ROOT);
