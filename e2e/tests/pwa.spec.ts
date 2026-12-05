@@ -100,12 +100,16 @@ test.describe('PWA', () => {
       return {
         scope: reg ? new URL(reg.scope).pathname : null,
         script: navigator.serviceWorker.controller?.scriptURL ?? null,
-        state: navigator.serviceWorker.controller?.state ?? null,
       };
     });
     expect(sw.scope).toBe('/');
     expect(sw.script).toMatch(/\/sw\.js$/);
-    expect(sw.state).toBe('activated');
+    // clients.claim() runs inside the activate event (src/sw.ts), so the page is controlled while
+    // the worker is still `activating`; with the full narration precache, Workbox's activate step
+    // takes long enough to be seen. Wait for the transition instead of sampling it once.
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state ?? null))
+      .toBe('activated');
   });
 
   test('boots offline from the precache: shell, content, narration and deep links', async ({
