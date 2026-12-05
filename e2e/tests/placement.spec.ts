@@ -16,6 +16,7 @@ import {
   sortedToday,
   startSorting,
 } from '../fixtures/placementPlay';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // The placement adventure (05 §10 step 4, 04 §5; Refs #26), tap only, for a child local to this
 // browser (no pairing): a kindergartner's first mini-session to its happy end; "I haven't learned
@@ -38,7 +39,7 @@ const ofType = (events: LocalEvent[], type: string) => events.filter((e) => e.ty
 
 async function begin(page: Page, child: ReturnType<typeof kid>) {
   await page.clock.install({ time: START });
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await seedLocalChild(page, child);
   // A new child's first run names the island before the boxes (05 §10 step 3): it has a name.
   await seedLocalEvents(page, [
@@ -194,7 +195,7 @@ test('a child who has played before is invited once a day until the first box', 
 }) => {
   const child = kid(6);
   await page.clock.install({ time: START });
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await seedLocalChild(page, child);
   // Weeks of play before the adventure existed: an answered item on the island.
   await seedEvents(

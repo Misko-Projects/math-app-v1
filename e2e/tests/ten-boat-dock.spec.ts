@@ -7,6 +7,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { attemptItem, skillIds } from '../fixtures/placementMirror';
+import { quietNarration } from '../fixtures/quietNarration';
 import { waiting } from '../fixtures/workshopPlay';
 
 // #28, Ten-Boat Dock (W3): a kindergartner whose family has built its first home and the dock,
@@ -30,7 +31,7 @@ test('a child plays a Ten-Boat Dock request with wrong and right answers: the bo
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await seedLocalEvents(page, [
