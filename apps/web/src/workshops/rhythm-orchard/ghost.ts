@@ -74,30 +74,28 @@ export function bestRun(
 
 /**
  * This run's thinking time so far (ms): the orchard attempts of the request being played (its
- * `request.accepted`, by `requestId`), in its play session, since that acceptance. Another
- * tablet's play, synced in meanwhile, is another request and session and never counts.
+ * `request.accepted`, by `requestId` in this play session `sessionId`), since that acceptance.
+ * Another tablet's play, synced in meanwhile, is another session and never counts, even under
+ * the same request id (two tablets can plan the same request at the same moment).
  */
 export function liveThinking(
   events: readonly AnyEventEnvelope[],
   childId: string,
   requestId: string,
+  sessionId: string,
 ): number {
-  let session: string | null = null;
-  let since = 0;
+  let since: number | null = null;
   for (const e of events) {
     if (e.childId !== childId || e.type !== 'request.accepted') continue;
     const p = e.payload as { sessionId: string; requestId: string };
-    if (p.requestId === requestId) {
-      session = p.sessionId;
-      since = e.ts;
-    }
+    if (p.requestId === requestId && p.sessionId === sessionId) since = e.ts;
   }
-  if (session === null) return 0;
+  if (since === null) return 0;
   let total = 0;
   for (const e of events) {
     if (e.childId !== childId || e.type !== 'attempt' || e.ts < since) continue;
     const a = e.payload as AttemptPayload;
-    if (a.workshopId === ORCHARD && a.sessionId === session) total += a.latencyMs;
+    if (a.workshopId === ORCHARD && a.sessionId === sessionId) total += a.latencyMs;
   }
   return total;
 }

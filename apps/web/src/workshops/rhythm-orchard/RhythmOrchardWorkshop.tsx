@@ -11,6 +11,7 @@ import type { AnyEventEnvelope } from '@number-island/shared';
 import { useUiPreferences } from '@number-island/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppServices, useChildSettings } from '@/app/AppServices';
+import { useSession } from '@/app/session/SessionProvider';
 import { createPaidLedger, payOrder } from '../play/payOrder';
 import { type PlayScene, RequestPlay, type SceneMoment } from '../play/RequestPlay';
 import { createTrayTally, type TrayTally, useTrayTally } from '../play/tray';
@@ -36,6 +37,7 @@ export default function RhythmOrchardWorkshop({
   const tally = useMemo(() => createTrayTally(), []);
   const ledger = useMemo(() => createPaidLedger(), []);
   const ghostMemo = useMemo<GhostMemo>(() => ({ lit: 0, at: null }), []);
+  const sessionId = useSession().session?.sessionId ?? '';
 
   // The log as it was when the request began: the child's pace, and their best run. The request
   // is played only once it has loaded, so the first question's beat is the child's own too.
@@ -81,6 +83,7 @@ export default function RhythmOrchardWorkshop({
           tally={tally}
           childId={childId}
           requestId={request.id}
+          sessionId={sessionId}
           memo={ghostMemo}
           render={(ghostAt) => (
             <OrchardBottom
@@ -109,7 +112,7 @@ export default function RhythmOrchardWorkshop({
       ),
       parade: (summary) => <OrchardParade picked={summary.materials.fruit ?? 0} />,
     }),
-    [order, tally, ledger, best, childId, request.id, ghostMemo, beatFor],
+    [order, tally, ledger, best, childId, request.id, sessionId, ghostMemo, beatFor],
   );
 
   if (log === null) return null;
@@ -146,6 +149,7 @@ function GhostedBottom({
   tally,
   childId,
   requestId,
+  sessionId,
   memo,
   render,
 }: {
@@ -153,6 +157,7 @@ function GhostedBottom({
   tally: TrayTally;
   childId: string;
   requestId: string;
+  sessionId: string;
   memo: GhostMemo;
   render: (ghostAt: number | null) => React.ReactNode;
 }) {
@@ -161,20 +166,20 @@ function GhostedBottom({
   const [ghostAt, setGhostAt] = useState<number | null>(memo.at);
   useEffect(() => {
     if (!best || lit === 0 || lit === memo.lit) return;
+    // Asked once per pick: a break that comes before the answer does not ask again.
+    memo.lit = lit;
     let alive = true;
     store.events().then(
       (events) => {
-        if (!alive) return;
-        const at = ghostPlace(best, liveThinking(events, childId, requestId));
-        memo.lit = lit;
-        memo.at = at;
-        setGhostAt(at);
+        const at = ghostPlace(best, liveThinking(events, childId, requestId, sessionId));
+        if (memo.lit === lit) memo.at = at;
+        if (alive) setGhostAt(at);
       },
       () => {},
     );
     return () => {
       alive = false;
     };
-  }, [best, lit, store, childId, requestId, memo]);
+  }, [best, lit, store, childId, requestId, sessionId, memo]);
   return <>{render(best ? ghostAt : null)}</>;
 }

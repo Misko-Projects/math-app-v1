@@ -46,6 +46,10 @@ vi.mock('@/app/AppServices', async (orig) => ({
   useAppServices: () => services.app,
   useChildSettings: () => services.settings,
 }));
+vi.mock('@/app/session/SessionProvider', async (orig) => ({
+  ...(await orig<object>()),
+  useSession: () => ({ session: { sessionId: 'here' }, windDown: null }),
+}));
 vi.mock('../play/RequestPlay', async (orig) => ({
   ...(await orig<object>()),
   RequestPlay: ({ scene }: { scene: import('../play/RequestPlay').PlayScene }) => {
@@ -421,7 +425,7 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
   });
 
   it('this run’s thinking time: the request being played, in its session, only', () => {
-    expect(liveThinking([], CHILD, 'r1')).toBe(0);
+    expect(liveThinking([], CHILD, 'r1', 'here')).toBe(0);
     const earlier = orchardRun([5000, 5000]);
     const elsewhereFirst = event('request.accepted', {
       workshopId: 'rhythm-orchard',
@@ -450,8 +454,29 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
       elsewhereLater,
       attempt({ latencyMs: 9000, sessionId: 'tab2' }),
     ];
-    expect(liveThinking(log, CHILD, 'r1')).toBe(3500);
-    expect(liveThinking(log, CHILD, 'r2')).toBe(9000);
+    expect(liveThinking(log, CHILD, 'r1', 'here')).toBe(3500);
+    expect(liveThinking(log, CHILD, 'r2', 'tab2')).toBe(9000);
+  });
+
+  it('two tablets that planned the same request id: only this session’s play counts', () => {
+    const here = event('request.accepted', {
+      workshopId: 'rhythm-orchard',
+      sessionId: 'here',
+      requestId: 'same',
+    });
+    const there = event('request.accepted', {
+      workshopId: 'rhythm-orchard',
+      sessionId: 'there',
+      requestId: 'same',
+    });
+    const log = [
+      here,
+      attempt({ latencyMs: 2000, sessionId: 'here' }),
+      there,
+      attempt({ latencyMs: 9000, sessionId: 'there' }),
+    ];
+    expect(liveThinking(log, CHILD, 'same', 'here')).toBe(2000);
+    expect(liveThinking(log, CHILD, 'same', 'there')).toBe(9000);
   });
 
   const shown = (isK: boolean, setting: boolean | undefined) => {
@@ -598,5 +623,91 @@ describe('the workshop keeps playing, and the ghost keeps its place, whatever th
     view.rerender(play('g1-up'));
     await flush();
     expect(ghostSlot()).toBe('2');
+  });
+});
+
+describe('a break before the pick’s ghost read has answered', () => {
+  afterEach(() => {
+    services.events = () => Promise.resolve([]);
+    services.settings = undefined;
+    services.play = { band: true, earned: 0 };
+  });
+
+  it('the read is not asked again for that fruit when play resumes', async () => {
+    services.settings = { timedChallenges: true };
+    const log: AnyEventEnvelope[] = [
+      event('request.accepted', { workshopId: 'rhythm-orchard', sessionId: 's0', requestId: 'r0' }),
+      ...[1000, 1000, 1000].map((l) => attempt({ latencyMs: l, sessionId: 's0' })),
+      event('material.produced', {
+        workshopId: 'rhythm-orchard',
+        sessionId: 's0',
+        materials: { fruit: 3 },
+      }),
+      event('request.completed', {
+        workshopId: 'rhythm-orchard',
+        sessionId: 's0',
+        endedEarly: false,
+      }),
+      event('request.accepted', {
+        workshopId: 'rhythm-orchard',
+        sessionId: 'here',
+        requestId: 'r1',
+      }),
+      attempt({ latencyMs: 2500, sessionId: 'here' }),
+    ];
+    let reads = 0;
+    const pending: Array<() => void> = [];
+    // The first read (the log, at the start) answers; the pick's read waits until the test says.
+    services.events = () => {
+      reads += 1;
+      if (reads === 1) return Promise.resolve([...log]);
+      return new Promise((r) => pending.push(() => r([...log])));
+    };
+    const props = {
+      request: { id: 'r1', reward: { materials: { fruit: 3 } } },
+      runner: {},
+      onExit: () => {},
+      childId: CHILD,
+    } as unknown as AppWorkshopProps;
+    const play = () => (
+      <UiProvider ageMode="g1-up" reducedMotion={false} narrationText={(k) => k}>
+        <RhythmOrchardWorkshop {...props} />
+      </UiProvider>
+    );
+    const flush = () =>
+      act(async () => {
+        for (let i = 0; i < 5; i += 1) await Promise.resolve();
+      });
+    const view = render(play());
+    await flush();
+    services.play = { band: true, earned: 1 };
+    view.rerender(play());
+    await flush();
+    expect(reads).toBe(2);
+    // The break offer, before the pick's read answers; then back to play, no fruit picked.
+    services.play = { band: false, earned: 1 };
+    view.rerender(play());
+    await flush();
+    services.play = { band: true, earned: 1 };
+    view.rerender(play());
+    await flush();
+    expect(reads).toBe(2);
+    // The late answer still places the ghost (2.5 s: the best run had picked two).
+    await act(async () => {
+      for (const go of pending) go();
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+    });
+    services.play = { band: false, earned: 1 };
+    view.rerender(play());
+    await flush();
+    services.play = { band: true, earned: 1 };
+    view.rerender(play());
+    await flush();
+    const slot = view.container
+      .querySelector('[data-testid="orchard-ghost"]')
+      ?.closest('[data-fruit-slot]')
+      ?.getAttribute('data-fruit-slot');
+    expect(slot).toBe('1');
+    expect(reads).toBe(2);
   });
 });
