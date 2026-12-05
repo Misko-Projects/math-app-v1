@@ -10,7 +10,7 @@
 | State | Zustand for ephemeral UI state; **Dexie 4** (`useLiveQuery`) for persisted state |
 | Animation | **Motion** (`motion/react`) for DOM/SVG; **PixiJS v8**, lazy-loaded, only for particle-heavy mini-games and celebrations |
 | Drag/tap interactions | A shared pointer-events primitive in `packages/ui` (`useDragToTarget`, `useTapToPlace`); no DnD library |
-| PWA | `vite-plugin-pwa` (Workbox `injectManifest`); app shell, content and audio precached |
+| PWA | `vite-plugin-pwa` (Workbox `injectManifest`); app shell, content and the narration manifest precached; narration clips warmed into their own cache after launch (§6) |
 | API | **Hono** on **Cloudflare Workers**, **D1** with **Drizzle ORM**; local via `wrangler dev` (Miniflare, local D1) |
 | Validation | **Zod 4** for content schemas, API DTOs and stored settings |
 | Unit tests | **Vitest** (+ `@cloudflare/vitest-pool-workers` for the API), **fast-check** for property tests |
@@ -65,7 +65,7 @@ Dependency direction (enforced with Biome `noRestrictedImports` or a lint script
 
 **Later (deploy):** one Worker serves static assets plus `/api`, D1 is bound, secrets come from `wrangler secret`. Same origin, so there are no third-party cookie issues.
 
-**Offline:** the app is fully playable with no API: content, audio and engine are local, and progress goes into Dexie. Sync, AI feedback, photo-to-avatar and parent summaries need the API. Each degrades gracefully (§08, §07).
+**Offline:** the app is fully playable with no API: content, audio (once warmed, §6) and engine are local, and progress goes into Dexie. Sync, AI feedback, photo-to-avatar and parent summaries need the API. Each degrades gracefully (§08, §07).
 
 ## 4. Data model: one family event log
 
@@ -867,7 +867,12 @@ Contract adjustments made by K02 (#17 slice 6g, grade 3 puzzles PUZ.08 and PUZ.1
 - Initial JS (app shell + island) ≤ 350 KB gzip; each workshop chunk ≤ 120 KB gzip; Pixi chunk loads only when needed. **Content JSON (`dist/*.json`) is never bundled into JS**: it is fetched as a precached static asset at startup.
 - Time to interactive on a mid-range Android tablet (emulated 4× CPU slowdown) ≤ 3 s from warm cache. CI **reports** this number but does not fail on it (too noisy); Q01 verifies it.
 - 60 fps target and 30 fps floor for island pan and widget drags. At most one WebGL canvas alive at a time.
-- Precache size (shell + content + K–3 narration audio, Opus) ≤ 60 MB.
+- Precache size (shell + content + the narration manifest) ≤ 60 MB; the build fails above it.
+- **Narration clips are warmed, not precached (as built, 2026-12-04, Refs #35).** Workbox installs precache entries one at a time, and the full K–3 library (about 4,800 Opus clips and 44 MB once every line is rendered; 952 clips today) would outlast the browser's limit on one install event on a slow connection. So:
+  - *Installed:* the shell, every content JSON file and `audio/manifest.json` (190 entries, about 5 MB). Install takes seconds.
+  - *Warmed:* every clip the manifest names, into the cache `ni-audio-v1`. Once a worker is active, the page (`apps/web/src/app/pwa/audioWarmup.ts`, its own lazy chunk) skips clips already cached, fetches the rest six at a time in the order a child hears them (prompts, stories and their slot words; hints and feedback; the rest; tap names last), and deletes cached clips the manifest no longer names. It runs on every launch, so it resumes after the app is closed part-way and, after an update, fetches only the new build's new clips. A failed fetch is retried on the next launch and is never shown.
+  - *Served:* the service worker answers `/audio/<hash>.ogg` cache-first from `ni-audio-v1`; a miss goes to the network and a 200 is kept, so a clip a child needs before the warm-up reaches it plays and stays.
+  - *Offline promise:* the shell, content and engine work offline from the first launch. Recorded narration works offline for every clip once the warm-up has finished (one online launch long enough to fetch the library: 3.4 MB today, about 44 MB once fully rendered, which took 15 s against a local server); before that, a clip not yet cached falls back to Web Speech (§5.5). Updating from a build that precached clips loses nothing: the new worker copies them into `ni-audio-v1` during its install, before Workbox drops them from the precache on activate, so a device offline after the update keeps every clip it had. If a clip cannot be copied (storage full), the install fails and the previous version keeps running with its precache intact; the browser tries the update again later.
 
 ### 6a. The engine's loading boundary (#95, 2026-11-20)
 
