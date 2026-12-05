@@ -36,7 +36,7 @@ export default function RhythmOrchardWorkshop({
   );
   const tally = useMemo(() => createTrayTally(), []);
   const ledger = useMemo(() => createPaidLedger(), []);
-  const ghostMemo = useMemo<GhostMemo>(() => ({ lit: 0, at: null }), []);
+  const ghostMemo = useMemo<GhostMemo>(() => ({ lit: 0, at: null, show: null }), []);
   const sessionId = useSession().session?.sessionId ?? '';
 
   // The log as it was when the request began: the child's pace, and their best run. The request
@@ -137,6 +137,8 @@ export default function RhythmOrchardWorkshop({
 interface GhostMemo {
   lit: number;
   at: number | null;
+  /** The band on screen now: a read that answers after a break reaches the band that came back. */
+  show: ((at: number | null) => void) | null;
 }
 
 /**
@@ -165,21 +167,25 @@ function GhostedBottom({
   const { lit } = useTrayTally(tally);
   const [ghostAt, setGhostAt] = useState<number | null>(memo.at);
   useEffect(() => {
+    memo.show = setGhostAt;
+    // A read that answered while the band was away (a break) is shown as the band comes back.
+    setGhostAt(memo.at);
+    return () => {
+      if (memo.show === setGhostAt) memo.show = null;
+    };
+  }, [memo]);
+  useEffect(() => {
     if (!best || lit === 0 || lit === memo.lit) return;
     // Asked once per pick: a break that comes before the answer does not ask again.
     memo.lit = lit;
-    let alive = true;
     store.events().then(
       (events) => {
-        const at = ghostPlace(best, liveThinking(events, childId, requestId, sessionId));
-        if (memo.lit === lit) memo.at = at;
-        if (alive) setGhostAt(at);
+        if (memo.lit !== lit) return; // a newer pick asked again
+        memo.at = ghostPlace(best, liveThinking(events, childId, requestId, sessionId));
+        memo.show?.(memo.at);
       },
       () => {},
     );
-    return () => {
-      alive = false;
-    };
   }, [best, lit, store, childId, requestId, sessionId, memo]);
   return <>{render(best ? ghostAt : null)}</>;
 }

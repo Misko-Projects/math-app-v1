@@ -692,17 +692,11 @@ describe('a break before the pick’s ghost read has answered', () => {
     view.rerender(play());
     await flush();
     expect(reads).toBe(2);
-    // The late answer still places the ghost (2.5 s: the best run had picked two).
+    // The late answer reaches the band that came back (2.5 s: the best run had picked two).
     await act(async () => {
       for (const go of pending) go();
       for (let i = 0; i < 5; i += 1) await Promise.resolve();
     });
-    services.play = { band: false, earned: 1 };
-    view.rerender(play());
-    await flush();
-    services.play = { band: true, earned: 1 };
-    view.rerender(play());
-    await flush();
     const slot = view.container
       .querySelector('[data-testid="orchard-ghost"]')
       ?.closest('[data-fruit-slot]')
