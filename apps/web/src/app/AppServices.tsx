@@ -2,8 +2,9 @@
 // preferences with the AudioManager and narration text (U01, A01). Family audio settings follow
 // the stored settings document live.
 
-import type { NarrationKey } from '@number-island/shared';
+import type { ChildId, NarrationKey } from '@number-island/shared';
 import { type AgeMode, GuideProvider, planLine, UiProvider } from '@number-island/ui';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   createContext,
   type ReactNode,
@@ -53,22 +54,38 @@ function useNarrationResolver(services: AppServices) {
 
 /**
  * Child screens' UI preferences (06 §4 target sizes, §5 reading rules): `k` makes every control
- * K-sized, icon-only and spoken on tap. The Profile Picker uses `k` (anyone may be about to play).
+ * K-sized and icon-only. The Profile Picker uses `k` (anyone may be about to play).
+ *
+ * `speakOnTap` (02 §5.8) is the child's stored setting, read live: off until it has loaded (never a
+ * burst of speech, then silence) and off without a child (the picker), the default since the
+ * owner's decision of 2026-12-04.
  */
 export function ChildUi({
   ageMode,
+  childId,
   guide,
   children,
 }: {
   ageMode: AgeMode;
+  /** The child whose settings apply; omitted on screens before a child is chosen. */
+  childId?: ChildId | undefined;
   /** The child's guide (05 §1), drawn by the screens under this child's route. */
   guide?: string | undefined;
   children: ReactNode;
 }) {
   const services = useAppServices();
   const narrationText = useNarrationResolver(services);
+  const settings = useLiveQuery(
+    () => (childId === undefined ? null : services.store.childSettings(childId)),
+    [services.store, childId],
+  );
   return (
-    <UiProvider ageMode={ageMode} audio={services.audio} narrationText={narrationText}>
+    <UiProvider
+      ageMode={ageMode}
+      speakOnTap={settings?.speakOnTap ?? false}
+      audio={services.audio}
+      narrationText={narrationText}
+    >
       <GuideProvider guide={guide}>{children}</GuideProvider>
     </UiProvider>
   );

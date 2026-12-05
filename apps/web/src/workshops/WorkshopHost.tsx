@@ -63,7 +63,11 @@ export function WorkshopHost() {
     return <Navigate to={`/play/${child.id}`} replace />;
   }
   return (
-    <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} guide={child.guide}>
+    <ChildUi
+      ageMode={child.grade === 'K' ? 'k' : 'g1-up'}
+      childId={child.id}
+      guide={child.guide}
+    >
       {placement ? (
         <HostedPlacement key={picked.id} child={child} request={picked} placement={placement} />
       ) : (
