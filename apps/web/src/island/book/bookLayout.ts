@@ -62,14 +62,11 @@ export function arrivalCue(r: Pick<ResidentDef, 'arrival'>): ArrivalCue {
   return { kind: 'ferry' };
 }
 
-export type TravelCue = ArrivalCue | { kind: 'construction'; building: BuildingId };
-
-/** How it travels (the look check's other variant): a home being built, or the ferry. */
-export function travelCue(r: Pick<ResidentDef, 'arrival'>): TravelCue {
-  const { via, home } = r.arrival;
-  if (via === 'start') return { kind: 'island' };
-  if (via === 'home' && home) return { kind: 'construction', building: home };
-  return { kind: 'ferry' };
+/** A cue as one word, for tests and evidence: `building:bakery:2`, `stone:20`, `ferry`, `island`. */
+export function cueKey(cue: ArrivalCue): string {
+  if (cue.kind === 'building') return `building:${cue.building}:${cue.stage}`;
+  if (cue.kind === 'stone') return `stone:${cue.n}`;
+  return cue.kind;
 }
 
 /** Where a Pebbling lives, drawn on its page: its home, the ferry's dock, or the island itself. */

@@ -6,16 +6,19 @@
 // arrival rule. A child who cannot read uses all of it: the number is the lit pebbles, a name and
 // lines are heard on the listen button or by tapping the Pebbling on its page (content, so they
 // play with "say what is tapped" off), one line per tap, a tap replacing the line before.
+//
+// Every drawing is cropped to its ink and fitted to its box (`InkFit`): on a tile the box is the
+// tile's inner stitched line less 4 px, above the name; in a page's patch, the patch less 12 px.
 
 import type { GameData, IslandState, NarrationKey, ResidentDef } from '@number-island/shared';
 import {
   BuildingArtView,
   type BuildingArtId,
   FerryView,
+  fractionParts,
   IconButton,
   icons,
   Pebbling,
-  fractionParts,
   pebblingFromResident,
   useNarrationText,
   useSpeech,
@@ -33,10 +36,10 @@ import {
   type ChapterId,
   chapterOf,
   chapterResidents,
+  cueKey,
   homeOf,
-  type TravelCue,
-  travelCue,
 } from './bookLayout';
+import { InkFit } from './InkFit';
 import './book.css';
 
 type Resident = GameData['residents'][number];
@@ -45,11 +48,9 @@ export interface CollectionBookProps {
   gameData: Pick<GameData, 'residents'>;
   island: Pick<IslandState, 'residents'>;
   onClose: () => void;
-  /** Look check only: draw the not-yet-met cue as how it travels instead of what brings it. */
-  cueVariant?: 'brings' | 'travels';
 }
 
-/** How a Pebbling's number is said and captioned: 7, ½, 3 o'clock, 25¢. */
+/** How a Pebbling's number is said and captioned: 7, 1/2, 3:00, 25¢. */
 export function numberLabel(r: Pick<ResidentDef, 'number' | 'family'>): string {
   if (r.family === 'fraction') {
     const { parts, filled } = fractionParts(r.number ?? 0);
@@ -85,10 +86,7 @@ function useWindowSize() {
   return size;
 }
 
-/** Columns of a chapter's grid: three rows in landscape, five in portrait (the art stays large). */
-/** The not-yet-met cue's box on a tile: as large as the tile allows (its picture ≥ 44 px drawn). */
-const tileCue = 96;
-
+/** Columns of a chapter's grid: three rows in landscape, up to five in portrait. */
 export function bookColumns(count: number, portrait: boolean): number {
   if (portrait) return count > 12 ? 3 : 2;
   return Math.ceil(count / 3);
@@ -96,34 +94,21 @@ export function bookColumns(count: number, portrait: boolean): number {
 
 const buildingName = (id: string) => `game.building.${id}` as NarrationKey;
 
-/** The one picture of what brings a Pebbling (or how it travels), in a box at least 44 px. */
-function Cue({ cue, size }: { cue: ArrivalCue | TravelCue; size: number }) {
-  const px = Math.max(44, Math.round(size));
-  return (
-    <span
-      className="ni-book-art flex shrink-0 items-center justify-center"
-      style={{ width: cue.kind === 'stone' ? px : Math.round(px * 1.4), height: px }}
-      data-cue={cue.kind}
-    >
-      <CueArt cue={cue} px={px} />
-    </span>
-  );
-}
-
-function CueArt({ cue, px }: { cue: ArrivalCue | TravelCue; px: number }) {
+/** The one picture of a cue (what brings a Pebbling, or where it lives), fitted to its box. */
+function CueArt({ cue }: { cue: ArrivalCue }) {
   switch (cue.kind) {
     case 'building':
-      return <BuildingArtView id={cue.building as BuildingArtId} stage={cue.stage} size={Math.round(px * 1.4)} />;
-    case 'construction':
-      return <BuildingArtView id={cue.building as BuildingArtId} stage="construction" size={Math.round(px * 1.4)} />;
+      return (
+        <InkFit className="h-full w-full" fitKey={`${cue.building}-${cue.stage}`}>
+          <BuildingArtView id={cue.building as BuildingArtId} stage={cue.stage} />
+        </InkFit>
+      );
     case 'stone':
       return (
         <span
-          className="flex items-center justify-center rounded-full bg-sand font-display font-bold leading-none text-ink"
+          className="flex aspect-square h-full max-w-full items-center justify-center rounded-full bg-sand font-display font-bold leading-none text-ink"
           style={{
-            width: px,
-            height: px,
-            fontSize: Math.round(px * 0.45),
+            fontSize: '1.75rem',
             outline: '3px dashed rgb(58 45 41 / 0.75)',
             outlineOffset: -3,
           }}
@@ -133,14 +118,15 @@ function CueArt({ cue, px }: { cue: ArrivalCue | TravelCue; px: number }) {
         </span>
       );
     case 'ferry':
-      return <FerryView size={Math.round(px * 1.15)} />;
+      return (
+        <InkFit className="h-full w-full" fitKey="ferry">
+          <FerryView />
+        </InkFit>
+      );
     case 'island':
       // The starter buddies live on the island itself: the little felt island.
       return (
-        <span
-          className="block overflow-hidden rounded-[16px]"
-          style={{ width: Math.round(px * 1.4), height: px }}
-        >
+        <span className="block h-full w-full overflow-hidden rounded-[16px]">
           <WelcomeIsland title="" className="block h-full w-full" />
         </span>
       );
@@ -150,9 +136,9 @@ function CueArt({ cue, px }: { cue: ArrivalCue | TravelCue; px: number }) {
 /** The felt shape of a Pebbling not met yet: its outline, no face, no pebbles, no name. */
 function NotMetShape({ resident }: { resident: Resident }) {
   return (
-    <span className="ni-book-shape flex h-full w-full items-center justify-center" aria-hidden="true">
-      <Pebbling {...pebblingFromResident(resident)} size="100%" />
-    </span>
+    <InkFit className="ni-book-shape h-full w-full" fitKey={resident.id}>
+      <Pebbling {...pebblingFromResident(resident)} />
+    </InkFit>
   );
 }
 
@@ -161,7 +147,7 @@ function ShapeFilter() {
   return (
     <svg width={0} height={0} className="absolute" aria-hidden="true" focusable="false">
       <filter id="ni-book-shape" colorInterpolationFilters="sRGB">
-        <feMorphology in="SourceAlpha" operator="dilate" radius={4} result="edge" />
+        <feMorphology in="SourceAlpha" operator="dilate" radius={3} result="edge" />
         <feFlood floodColor="#bfa27a" />
         <feComposite in2="edge" operator="in" result="ring" />
         <feMorphology in="SourceAlpha" operator="erode" radius={1} result="body" />
@@ -176,18 +162,32 @@ function ShapeFilter() {
   );
 }
 
+/** The dashed stitch inside a felt card, `inset` px in from its edge (2 px wide). */
+function Stitch({ inset, radius }: { inset: number; radius: number }) {
+  return (
+    <span
+      className="pointer-events-none absolute border-2 border-dashed border-sand-deep/70"
+      style={{ inset, borderRadius: radius }}
+      data-stitch=""
+    />
+  );
+}
+
+/**
+ * Tile geometry (px from the tile's edge): the stitch's inner line is at STITCH + 2; drawings keep
+ * 4 px clear of it; the name sits on the stitch's foot.
+ */
+export const TILE = { stitch: 6, clear: 4, caption: 24 } as const;
+const TILE_IN = TILE.stitch + 2 + TILE.clear;
+
 function Tile({
   resident,
   met,
-  cue,
   onOpen,
-
 }: {
   resident: Resident;
   met: boolean;
-  cue: ArrivalCue | TravelCue;
   onOpen: () => void;
-
 }) {
   const text = useNarrationText();
   const label = met
@@ -201,30 +201,156 @@ function Tile({
       data-testid="book-tile"
       data-resident={resident.id}
       data-met={String(met)}
-      className="ni-book-tile relative flex min-h-0 min-w-0 flex-col items-center justify-end gap-1 overflow-hidden rounded-[20px] bg-paper p-2 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
+      className="ni-book-tile relative min-h-0 min-w-0 overflow-hidden rounded-[20px] bg-paper shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
     >
-      <span className="pointer-events-none absolute inset-[6px] rounded-[15px] border-2 border-dashed border-sand-deep/70" />
+      <Stitch inset={TILE.stitch} radius={15} />
       {met ? (
         <>
-          <span className="ni-book-art flex min-h-0 w-full flex-1 items-center justify-center">
-            <Pebbling {...pebblingFromResident(resident)} size="100%" />
+          <span
+            className="absolute"
+            style={{ inset: `${TILE_IN}px ${TILE_IN}px ${TILE_IN + TILE.caption}px` }}
+            data-tile-art=""
+          >
+            <InkFit className="h-full w-full" fitKey={resident.id}>
+              <Pebbling {...pebblingFromResident(resident)} />
+            </InkFit>
           </span>
-          <span className="relative max-w-full truncate font-body text-[1.05rem] font-bold leading-tight text-ink">
+          <span
+            className="absolute inset-x-0 truncate px-3 text-center font-body text-[1.05rem] font-bold leading-[24px] text-ink"
+            style={{ bottom: TILE.stitch + 3, height: TILE.caption }}
+            data-tile-caption=""
+          >
             {resident.name}
           </span>
         </>
       ) : (
-        // The quiet shape, and beside it the one picture of what brings it.
-        <span className="relative block min-h-0 w-full flex-1">
-          <span className="ni-book-art absolute inset-y-1 left-1 right-[38%] flex items-center justify-center">
+        <>
+          {/* The quiet shape (its felt edge needs 3 px more), and the one picture of what brings it. */}
+          <span
+            className="absolute"
+            style={{ top: TILE_IN + 3, left: TILE_IN + 3, right: TILE_IN + 3, height: '34%' }}
+            data-tile-art=""
+          >
             <NotMetShape resident={resident} />
           </span>
-          <span className="ni-book-cue absolute right-0 bottom-0 flex items-end">
-            <Cue cue={cue} size={tileCue} />
+          <span
+            className="absolute flex items-end justify-center"
+            style={{ left: TILE_IN, right: TILE_IN, bottom: TILE_IN, height: '58%' }}
+            data-tile-cue=""
+            data-cue={cueKey(arrivalCue(resident))}
+          >
+            <CueArt cue={arrivalCue(resident)} />
           </span>
-        </span>
+        </>
       )}
     </button>
+  );
+}
+
+/** A small stitched heart: "likes" (the favourite-math patch), drawn the same in both age modes. */
+function HeartMark() {
+  return (
+    <svg viewBox="0 0 32 30" width={30} height={28} aria-hidden="true" data-heart="">
+      <path
+        d="M16 27C8 21 3 16.5 3 10.5A6.5 6.5 0 0 1 16 7.5a6.5 6.5 0 0 1 13 3C29 16.5 24 21 16 27Z"
+        fill="#d9715c"
+        stroke="#8c3f30"
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16 23C10.5 19 6.5 15.5 6.5 11A3.5 3.5 0 0 1 13 9.5"
+        fill="none"
+        stroke="#fffbf2"
+        strokeWidth={1.4}
+        strokeDasharray="2.4 2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** A page's patch: its pictures fill it with 12 px clear of its border; a caption in grade 1+. */
+function Patch({
+  caption,
+  testid,
+  mark,
+  children,
+}: {
+  caption: string | null;
+  testid: string;
+  mark: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="relative flex min-h-0 flex-1 flex-col gap-1 rounded-[22px] bg-cloud/80 p-3 ring-2 ring-sand-deep/60"
+      data-testid={testid}
+      data-patch=""
+    >
+      <div className="relative flex min-h-0 flex-1 items-stretch gap-3" data-patch-art="">
+        {mark}
+        {children}
+      </div>
+      {caption ? (
+        <span className="shrink-0 text-center font-body text-[1.1rem] font-bold leading-tight text-ink">
+          {caption}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function Chevron({ back }: { back: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width={40} height={40} aria-hidden="true">
+      <path
+        d={back ? 'M15 4 7 12l8 8' : 'M9 4l8 8-8 8'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={3.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Turning the book's pages: one felt pill with two chevrons, shaped unlike the round Back button.
+ * At the first or last Pebbling the dead direction is plainly inactive (faded, disabled).
+ */
+function PagePill({ onStep, first, last }: { onStep: (d: -1 | 1) => void; first: boolean; last: boolean }) {
+  const text = useNarrationText();
+  const { textLabels } = useUiPreferences();
+  const half = (d: -1 | 1, off: boolean) => (
+    <button
+      type="button"
+      disabled={off}
+      onClick={() => onStep(d)}
+      aria-label={text(d < 0 ? 'ui.book.prev' : 'ui.book.next')}
+      data-testid={d < 0 ? 'book-prev' : 'book-next'}
+      className="flex size-[var(--target-icon)] items-center justify-center text-cloud focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-ink enabled:active:brightness-95 disabled:opacity-30"
+    >
+      <Chevron back={d < 0} />
+    </button>
+  );
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div
+        className="relative flex items-center overflow-hidden rounded-full bg-wood shadow-soft ring-4 ring-wood-deep"
+        data-testid="book-pager"
+      >
+        {half(-1, first)}
+        <span className="h-[60%] w-0 border-l-2 border-dashed border-cloud/70" />
+        {half(1, last)}
+      </div>
+      {textLabels ? (
+        <span className="font-body text-[1rem] font-bold leading-tight text-ink">
+          {text('ui.book.turn')}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -232,15 +358,17 @@ function Tile({
 function Page({
   resident,
   met,
-  cue,
   onBack,
   onStep,
+  first,
+  last,
 }: {
   resident: Resident;
   met: boolean;
-  cue: ArrivalCue | TravelCue;
   onBack: () => void;
   onStep: (d: -1 | 1) => void;
+  first: boolean;
+  last: boolean;
 }) {
   const text = useNarrationText();
   const { audio } = useSpeech();
@@ -254,28 +382,45 @@ function Page({
   const listen = useCallback(() => {
     if (!audio) return;
     const i = turn.current % BOOK_LINES.length;
+    const firstTap = turn.current === 0;
     turn.current += 1;
     const line = `res.${resident.id}.${BOOK_LINES[i]}`;
+    // One line at a time: a tap while one plays replaces it.
     audio.stop();
-    void (i === 0 && turn.current === 1
-      ? audio.sayPhrases([{ id: `res.${resident.id}` }, { id: line }])
-      : audio.say(line as NarrationKey)
+    void (
+      firstTap
+        ? audio.sayPhrases([{ id: `res.${resident.id}` }, { id: line }])
+        : audio.say(line as NarrationKey)
     ).catch(() => {});
   }, [audio, resident.id]);
 
   const home = homeOf(resident);
   const favourites = resident.affinity.slice(0, 2);
+  const lives =
+    home.kind === 'building'
+      ? text('ui.book.lives', { place: text(buildingName(home.building)) })
+      : text(home.kind === 'ferry' ? 'ui.book.home.ferry' : 'ui.book.home.island');
+  const [a, b] = favourites.map((w) => text(buildingName(w)));
+  const likes = b ? text('ui.book.likes.two', { a: a ?? '', b }) : text('ui.book.likes.one', { a: a ?? '' });
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="book-page" data-resident={resident.id} data-met={String(met)}>
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-3"
+      data-testid="book-page"
+      data-resident={resident.id}
+      data-met={String(met)}
+    >
       <div className="flex shrink-0 items-start justify-between gap-3">
-        <IconButton label="ui.btn.close" icon={<icons.BackIcon />} tone="cloud" onPress={onBack} data={{ 'data-testid': 'book-page-back' }} />
-        <div className="flex gap-3">
-          <IconButton label="ui.book.prev" icon={<span className="flex -scale-x-100"><icons.ArrowIcon /></span>} tone="wood" onPress={() => onStep(-1)} data={{ 'data-testid': 'book-prev' }} />
-          <IconButton label="ui.book.next" icon={<icons.ArrowIcon />} tone="wood" onPress={() => onStep(1)} data={{ 'data-testid': 'book-next' }} />
-        </div>
+        <IconButton
+          label="ui.btn.close"
+          icon={<icons.BackIcon />}
+          tone="cloud"
+          onPress={onBack}
+          data={{ 'data-testid': 'book-page-back' }}
+        />
+        <PagePill onStep={onStep} first={first} last={last} />
       </div>
-      <div className="relative flex min-h-0 flex-1 gap-4 rounded-[28px] bg-paper p-4 shadow-soft ring-4 ring-sand-deep portrait:flex-col">
-        <span className="pointer-events-none absolute inset-[8px] rounded-[22px] border-2 border-dashed border-sand-deep/70" />
+      <div className="relative flex min-h-0 flex-1 gap-4 rounded-[28px] bg-paper p-5 shadow-soft ring-4 ring-sand-deep portrait:flex-col">
+        <Stitch inset={8} radius={22} />
         {met ? (
           <>
             <div className="relative flex min-h-0 min-w-0 flex-[1.2] flex-col items-center justify-center gap-2">
@@ -284,42 +429,80 @@ function Page({
                 onClick={listen}
                 aria-label={text('ui.book.listen', { name: resident.name })}
                 data-testid="book-portrait"
-                className="ni-book-art flex min-h-0 w-full flex-1 items-center justify-center rounded-[20px] focus-visible:outline-4 focus-visible:outline-ink"
+                className="flex min-h-0 w-full flex-1 items-center justify-center rounded-[20px] focus-visible:outline-4 focus-visible:outline-ink"
               >
-                <Pebbling {...pebblingFromResident(resident)} size="100%" pose="wave" />
+                <InkFit className="h-full w-full" fitKey={resident.id}>
+                  <Pebbling {...pebblingFromResident(resident)} pose="wave" />
+                </InkFit>
               </button>
               <div className="flex shrink-0 items-center gap-3">
-                <IconButton label="ui.book.listen" labelVars={{ name: resident.name }} icon={<icons.SpeakerIcon tone="navy" />} tone="wood" speak="never" onPress={listen} data={{ 'data-testid': 'book-listen' }} />
-                <span className="font-display text-[2rem] font-bold leading-none text-ink">{resident.name}</span>
-                <span className="rounded-full bg-sand px-3 py-1 font-display text-[1.75rem] font-bold leading-none text-ink" data-testid="book-number">
+                <IconButton
+                  label="ui.book.listen"
+                  labelVars={{ name: resident.name }}
+                  icon={<icons.SpeakerIcon tone="navy" />}
+                  tone="wood"
+                  speak="never"
+                  onPress={listen}
+                  data={{ 'data-testid': 'book-listen' }}
+                />
+                <span className="font-display text-[2rem] font-bold leading-none text-ink">
+                  {resident.name}
+                </span>
+                <span
+                  className="rounded-full bg-sand px-3 py-1 font-display text-[1.75rem] font-bold leading-none text-ink"
+                  data-testid="book-number"
+                >
                   {numberLabel(resident)}
                 </span>
               </div>
             </div>
-            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col justify-center gap-3">
-              <Patch caption={textLabels ? text(home.kind === 'building' ? buildingName(home.building) : home.kind === 'ferry' ? 'ui.book.home.ferry' : 'ui.book.home.island') : null} testid="book-home">
-                <span className="flex h-[min(150px,22vh)] items-end justify-center">
-                  <Cue cue={home} size={150} />
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+              <Patch
+                caption={textLabels ? lives : null}
+                testid="book-home"
+                mark={
+                  // The Pebbling itself, small, at the door of its home.
+                  <span className="flex w-[28%] shrink-0 items-end" data-patch-mark="home">
+                    <InkFit className="h-[62%] w-full" fitKey={`${resident.id}-small`}>
+                      <Pebbling {...pebblingFromResident(resident)} />
+                    </InkFit>
+                  </span>
+                }
+              >
+                <span className="flex min-w-0 flex-1" data-patch-picture="">
+                  <CueArt cue={home} />
                 </span>
               </Patch>
-              <Patch caption={textLabels ? favourites.map((w) => text(buildingName(w))).join(' · ') : null} testid="book-favourite">
-                <span className="flex h-[min(130px,20vh)] items-end justify-center gap-4">
-                  {favourites.map((w) => (
-                    <span key={w} className="ni-book-art flex h-full w-[124px] items-end justify-center">
-                      <BuildingArtView id={w as BuildingArtId} stage={3} size={124} />
-                    </span>
-                  ))}
-                </span>
+              <Patch
+                caption={textLabels ? likes : null}
+                testid="book-favourite"
+                mark={
+                  <span className="flex shrink-0 items-start" data-patch-mark="heart">
+                    <HeartMark />
+                  </span>
+                }
+              >
+                {favourites.map((w) => (
+                  <span key={w} className="flex min-w-0 flex-1" data-patch-picture="">
+                    <InkFit className="h-full w-full" fitKey={w}>
+                      <BuildingArtView id={w as BuildingArtId} stage={3} />
+                    </InkFit>
+                  </span>
+                ))}
               </Patch>
             </div>
           </>
         ) : (
           <div className="relative flex min-h-0 flex-1 items-center justify-center gap-8 portrait:flex-col">
-            <span className="ni-book-art flex h-full max-h-[340px] min-h-0 w-[46%] items-center justify-center portrait:w-full">
+            <span className="flex h-[70%] min-h-0 w-[44%] items-center justify-center portrait:h-[40%] portrait:w-[80%]">
               <NotMetShape resident={resident} />
             </span>
-            <span className="flex items-center justify-center" data-testid="book-cue" data-cue={cue.kind}>
-              <Cue cue={cue} size={230} />
+            <span
+              className="flex h-[min(230px,40%)] w-[min(300px,40%)] items-center justify-center portrait:w-[60%]"
+              data-testid="book-cue"
+              data-cue={cueKey(arrivalCue(resident))}
+            >
+              <CueArt cue={arrivalCue(resident)} />
             </span>
           </div>
         )}
@@ -328,26 +511,15 @@ function Page({
   );
 }
 
-function Patch({ caption, testid, children }: { caption: string | null; testid: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-1 rounded-[22px] bg-cloud/80 p-3 ring-2 ring-sand-deep/60" data-testid={testid}>
-      {children}
-      {caption ? <span className="font-body text-[1.1rem] font-bold text-ink">{caption}</span> : null}
-    </div>
-  );
-}
-
-export default function CollectionBook({ gameData, island, onClose, cueVariant = 'brings' }: CollectionBookProps) {
+export default function CollectionBook({ gameData, island, onClose }: CollectionBookProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const text = useNarrationText();
-  const { textLabels } = useUiPreferences();
   const { w, h } = useWindowSize();
   const portrait = h > w;
   const [chapter, setChapter] = useState<ChapterId>('small');
   const [page, setPage] = useState<string | null>(null);
   const order = useMemo(() => bookOrder(gameData.residents), [gameData.residents]);
   const met = useCallback((r: Resident) => livesOnIsland(r, island), [island]);
-  const cueOf = useCallback((r: Resident) => (cueVariant === 'travels' ? travelCue(r) : arrivalCue(r)), [cueVariant]);
 
   useEffect(() => {
     const d = ref.current;
@@ -356,6 +528,7 @@ export default function CollectionBook({ gameData, island, onClose, cueVariant =
   }, []);
 
   const shown = page ? order.find((r) => r.id === page) : undefined;
+  const at = shown ? order.indexOf(shown) : -1;
   const tiles = chapterResidents(gameData.residents, chapter);
   const cols = bookColumns(tiles.length, portrait);
   const rows = Math.ceil(tiles.length / cols);
@@ -364,13 +537,13 @@ export default function CollectionBook({ gameData, island, onClose, cueVariant =
     const was = page;
     setPage(null);
     requestAnimationFrame(() =>
-      ref.current?.querySelector<HTMLElement>(`[data-testid="book-tile"][data-resident="${was}"]`)?.focus(),
+      ref.current
+        ?.querySelector<HTMLElement>(`[data-testid="book-tile"][data-resident="${was}"]`)
+        ?.focus(),
     );
   };
   const step = (d: -1 | 1) => {
-    if (!shown) return;
-    const i = order.indexOf(shown);
-    const next = order[(i + d + order.length) % order.length];
+    const next = order[at + d];
     if (!next) return;
     setPage(next.id);
     setChapter(chapterOf(next));
@@ -389,12 +562,29 @@ export default function CollectionBook({ gameData, island, onClose, cueVariant =
     >
       <ShapeFilter />
       {shown ? (
-        <Page resident={shown} met={met(shown)} cue={cueOf(shown)} onBack={back} onStep={step} />
+        <Page
+          resident={shown}
+          met={met(shown)}
+          onBack={back}
+          onStep={step}
+          first={at === 0}
+          last={at === order.length - 1}
+        />
       ) : (
         <>
           <div className="flex shrink-0 items-start gap-3">
-            <IconButton label="ui.btn.close" icon={<icons.BackIcon />} tone="cloud" onPress={onClose} data={{ 'data-testid': 'book-close' }} />
-            <div className="flex min-w-0 flex-1 justify-center gap-3" role="tablist" aria-label={text('ui.book.open')}>
+            <IconButton
+              label="ui.btn.close"
+              icon={<icons.BackIcon />}
+              tone="cloud"
+              onPress={onClose}
+              data={{ 'data-testid': 'book-close' }}
+            />
+            <div
+              className="flex min-w-0 flex-1 justify-center gap-3"
+              role="tablist"
+              aria-label={text('ui.book.open')}
+            >
               {CHAPTERS.map((c) => (
                 <button
                   key={c}
@@ -408,7 +598,9 @@ export default function CollectionBook({ gameData, island, onClose, cueVariant =
                   className="ni-book-tab flex min-h-[var(--target-icon)] min-w-[calc(var(--target-icon)*1.3)] flex-col items-center justify-center rounded-[20px] bg-paper px-2 py-1 shadow-soft ring-4 ring-sand-deep aria-selected:bg-cloud aria-selected:ring-leaf-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   <span className="pointer-events-none flex h-[calc(var(--target-icon)-16px)] w-[calc(var(--target-icon)*1.1)] items-center justify-center">
-                    <Pebbling {...CHAPTER_ART[c]} size="100%" />
+                    <InkFit className="h-full w-full" fitKey={c}>
+                      <Pebbling {...CHAPTER_ART[c]} />
+                    </InkFit>
                   </span>
                 </button>
               ))}
@@ -426,7 +618,7 @@ export default function CollectionBook({ gameData, island, onClose, cueVariant =
             }}
           >
             {tiles.map((r) => (
-              <Tile key={r.id} resident={r} met={met(r)} cue={cueOf(r)} onOpen={() => setPage(r.id)} />
+              <Tile key={r.id} resident={r} met={met(r)} onOpen={() => setPage(r.id)} />
             ))}
           </div>
         </>

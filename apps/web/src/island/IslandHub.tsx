@@ -140,9 +140,6 @@ const DecorDrag = lazy(() =>
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
 const CollectionBook = lazy(() => import('./book/CollectionBook'));
-/** Look check only (#25 task 1, removed after it): draws the not-yet-met cue as how it travels. */
-const bookCueVariant = (): 'brings' | 'travels' =>
-  window.localStorage.getItem('ni.lookcheck.bookcue') === 'travels' ? 'travels' : 'brings';
 
 /** The decorate button's picture: a flower in a pot. */
 function FlowerIcon({ size = 48 }: { size?: number }) {
@@ -1042,7 +1039,6 @@ export function IslandHub({
           <CollectionBook
             gameData={gameData}
             island={island}
-            cueVariant={bookCueVariant()}
             onClose={() => {
               setBookOpen(false);
               requestAnimationFrame(() =>

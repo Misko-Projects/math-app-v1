@@ -144,6 +144,18 @@ ui.book.listen:
 ui.book.met:
   text: "{name}, {n}"
   level: K
+ui.book.lives:
+  text: "Lives at the {place}"
+  level: K
+ui.book.likes.one:
+  text: "Likes the {a}"
+  level: K
+ui.book.likes.two:
+  text: "Likes the {a} and the {b}"
+  level: K
+ui.book.turn:
+  text: "Turn the page"
+  level: K
 ui.book.home.ferry:
   text: "Came on the ferry"
   level: K
