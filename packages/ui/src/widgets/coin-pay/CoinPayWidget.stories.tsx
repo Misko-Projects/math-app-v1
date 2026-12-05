@@ -222,7 +222,7 @@ async function tapPlace(root: HTMLElement, k: string) {
  * ≥ 12 px apart.
  */
 export const TapToPlace: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -280,7 +280,7 @@ export const TapToPlace: Story = {
 
 /** Drag with a mouse and with a finger, and back: a tray coin dragged to the purse goes home. */
 export const DragMouseAndTouch: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -371,7 +371,7 @@ export const FewestNoTotal: Story = {
 /** A dollar bill in the purse: the response lists `dollar`; the running total reads $1.35. */
 export const DollarBill: Story = {
   args: { config: dollar },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -512,7 +512,7 @@ export const TrayFull: Story = {
  * purse's count comes back, and the running total follows.
  */
 export const TakeBack: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     const root = await findWidget(canvasElement, ROOT);

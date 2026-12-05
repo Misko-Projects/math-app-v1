@@ -242,7 +242,7 @@ export const BeadsTruth: Story = {
 export const MakeTenK: Story = {
   globals: { ageMode: 'k' },
   args: { config: makeTen },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

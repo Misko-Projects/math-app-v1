@@ -306,6 +306,7 @@ export const TouchDrag: Story = {
 
 /** Tap to place: tap the spot (its name is spoken), then a pebbling. */
 export const TapToPlace: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
     const root = await findWidget(canvasElement, ROOT);
@@ -782,6 +783,7 @@ export const Leftover: Story = {
 
 /** `fair-or-not`: a pre-dealt share is a picture; pick "Not fair" and check. */
 export const FairOrNot: Story = {
+  parameters: { ui: { speakOnTap: true } },
   args: { config: fair },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);

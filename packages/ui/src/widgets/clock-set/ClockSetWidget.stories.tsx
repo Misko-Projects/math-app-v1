@@ -180,7 +180,7 @@ async function tapFace(root: HTMLElement, deg: number, r = 110) {
  * the face ≥ 64 px, ≥ 12 px apart.
  */
 export const TapToPlace: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -472,7 +472,7 @@ export const DigitalReadoutsAreNamed: Story = {
 
 /** Tapping the face with no hand chosen says the number nearest the tap (06 §5). */
 export const TapNumberSpeaks: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

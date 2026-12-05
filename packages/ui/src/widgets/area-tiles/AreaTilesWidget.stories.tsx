@@ -349,6 +349,7 @@ export const TouchPaintFast: Story = {
 
 /** Tap: a bare square gets a tile ("Tile" is spoken); a tap on the tile takes it back. */
 export const TapTile: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
     const root = await findWidget(canvasElement, ROOT);
@@ -458,6 +459,7 @@ export const KindergartenSizes: Story = {
 
 /** `count` in the smallest area: the L as a picture, the answer control and Check. */
 export const CountLandscapeMin: Story = {
+  parameters: { ui: { speakOnTap: true } },
   args: { config: count, tier: 'pictorial' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);

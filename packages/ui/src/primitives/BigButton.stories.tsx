@@ -112,6 +112,7 @@ export const StatesG1: Story = {
 
 /** K mode speaks the label on press; G1+ only presses. "Check" ignores a double tap (06 §4). */
 export const SpeaksAndDebounces: Story = {
+  parameters: { ui: { speakOnTap: true } },
   globals: { ageMode: 'k' },
   args: { debounceMs: 400 },
   play: async ({ canvasElement, args }) => {
@@ -126,6 +127,20 @@ export const SpeaksAndDebounces: Story = {
     await new Promise((r) => setTimeout(r, 420));
     await userEvent.click(button);
     await expect(args.onPress).toHaveBeenCalledTimes(2);
+  },
+};
+
+/**
+ * K mode with speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): the
+ * press works and the label is not spoken.
+ */
+export const QuietByDefaultK: Story = {
+  globals: { ageMode: 'k' },
+  play: async ({ canvasElement, args }) => {
+    clearSpies(audio);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Check' }));
+    await expect(args.onPress).toHaveBeenCalledTimes(1);
+    await expect(audio.say).not.toHaveBeenCalled();
   },
 };
 

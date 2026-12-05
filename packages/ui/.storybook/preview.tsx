@@ -28,6 +28,11 @@ export interface UiStoryParameters {
   tapOnly?: boolean;
   snapRadiusPx?: number;
   textLabels?: boolean;
+  /**
+   * The child's speakOnTap (02 §5.8): off by default (the owner's decision of 2026-12-04); a story
+   * that asserts a tapped thing's name or a K button's label asks for it with `true`.
+   */
+  speakOnTap?: boolean;
   /** `centered` (default), `padded` or `flush` (full-bleed scenes). */
   stage?: 'centered' | 'padded' | 'flush';
   /** Render without a UiProvider (to test the primitives' defaults). */
@@ -53,6 +58,7 @@ const withUi: Decorator = (Story, context) => {
       tapOnly={tapOnly}
       snapRadiusPx={ui.snapRadiusPx}
       textLabels={ui.textLabels}
+      speakOnTap={ui.speakOnTap}
       audio={ui.audio ?? loggingAudio}
       narrationText={storyNarrationText}
     >

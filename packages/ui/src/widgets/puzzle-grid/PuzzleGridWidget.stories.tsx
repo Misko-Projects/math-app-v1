@@ -416,6 +416,7 @@ async function expectReadable(root: HTMLElement) {
 
 /** The largest path in the smallest area: fill, change and empty a box by touch; Check sends. */
 export const NumberPath: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectAreaFit(canvasElement, fit(root, 'g1-up', 'puzzle-grid number-path 906x373'));
@@ -675,6 +676,7 @@ export const AllWaysSmall: Story = {
 
 /** The tower outline: two rectangle boxes side by side are one piece; one alone is half a piece. */
 export const ShapeFill: Story = {
+  parameters: { ui: { speakOnTap: true } },
   args: { config: tower },
   play: async ({ canvasElement, args, parameters }) => {
     const root = await findWidget(canvasElement, ROOT);

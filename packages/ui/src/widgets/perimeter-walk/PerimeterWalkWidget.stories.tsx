@@ -1172,7 +1172,7 @@ export const DemoReducedMotion: Story = {
  * said either way, and traced as `undo`.
  */
 export const UnwalkSide: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     const root = await findWidget(canvasElement, ROOT);

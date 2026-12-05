@@ -159,7 +159,7 @@ function spot(root: HTMLElement, u: string, at: number, px: number) {
  */
 export const IterateShellsK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -1292,7 +1292,7 @@ export const DemoReducedMotion: Story = {
  */
 export const LiftUnitWhereItSitsK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     const root = await findWidget(canvasElement, ROOT);

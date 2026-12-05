@@ -211,7 +211,7 @@ export const WithNumerals: Story = {
 /** Hour pick: tapping an hour says it; check sends its id. */
 export const HourPick: Story = {
   args: { config: hourPick },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -233,7 +233,7 @@ export const HourPick: Story = {
 /** a.m. or p.m. (TIM.05-style): two cards. */
 export const AmPm: Story = {
   args: { config: amPm },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

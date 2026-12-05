@@ -288,7 +288,7 @@ async function expectTruthfulRoad(root: HTMLElement, c: Config, at: number) {
 /** Concrete stones in K mode: hop +1 twice, type 6, check. K target sizes and gaps throughout. */
 export const StonesK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -334,7 +334,7 @@ export const StonesK: Story = {
 /** Tapping the next stone hops there; tapping any other stone just says its number. */
 export const StonesTapBack: Story = {
   args: { config: stonesBack },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -1436,7 +1436,7 @@ const changeLine: Config = {
  */
 export const ChangeHopsSayTheHop: Story = {
   args: { config: changeLine },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

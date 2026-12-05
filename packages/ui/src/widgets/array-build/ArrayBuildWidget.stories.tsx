@@ -298,6 +298,7 @@ export const TouchDragRectangle: Story = {
 
 /** Tap: the rectangle reaches the cell that was touched; the sprite's name is spoken. */
 export const TapBoard: Story = {
+  parameters: { ui: { speakOnTap: true } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
     const root = await findWidget(canvasElement, ROOT);
@@ -469,6 +470,7 @@ export const NoGrid: Story = {
 
 /** `read` in the smallest area: the array as a picture, the answer control and Check. */
 export const ReadLandscapeMin: Story = {
+  parameters: { ui: { speakOnTap: true } },
   args: { config: read, tier: 'pictorial' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);
