@@ -922,6 +922,22 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     reason: 'keyboard focus on the arrival card: the app focus ring (4 px ink, clear of the card)',
   },
   {
+    file: 'apps/web/src/island/moments/MomentDialog.tsx',
+    where: 'MomentDialog',
+    category: 'state-ring',
+    hits: 1,
+    reason:
+      'keyboard focus on a mastery or full-jar card: the app focus ring (4 px ink, clear of the card)',
+  },
+  {
+    file: 'apps/web/src/island/WeeklyJar.tsx',
+    where: 'WeeklyJar',
+    category: 'state-ring',
+    hits: 1,
+    reason:
+      'keyboard focus on the bare shell jar: the app focus ring (4 px ink, clear of the jar), its only edge',
+  },
+  {
     file: 'apps/web/src/island/book/CollectionBook.tsx',
     where: 'CollectionBook',
     category: 'state-ring',
