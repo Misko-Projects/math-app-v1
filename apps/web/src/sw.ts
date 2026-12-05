@@ -48,8 +48,9 @@ registerRoute(
 /**
  * Upgrading from a build that precached clips: Workbox's activate cleanup drops them from its
  * precache, so copy them into the clip cache first, while the old precache is still intact. Local
- * copies only, no network; a device offline after the update keeps every clip it had. Quiet on
- * failure (the warm-up fetches whatever is missing on the next online launch).
+ * copies only, no network; a device offline after the update keeps every clip it had. If a clip
+ * cannot be copied (storage full), the install fails: the previous worker stays in charge with its
+ * precache intact, and the browser tries the update again later. Never activate having lost one.
  */
 async function keepPrecachedClips(): Promise<void> {
   const audio = await caches.open(AUDIO_CACHE);
@@ -67,7 +68,7 @@ async function keepPrecachedClips(): Promise<void> {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(keepPrecachedClips().catch(() => {}));
+  event.waitUntil(keepPrecachedClips());
 });
 
 // SPA deep links: the app shell answers every navigation except the API. Workbox tests the

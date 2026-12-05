@@ -166,14 +166,30 @@ describe('service worker (02 §1, 06 §8)', () => {
     expect(await audio.get('https://island.test/audio/00000000000000aa.ogg')?.text()).toBe('old a');
     expect(await audio.get('https://island.test/audio/00000000000000bb.ogg')?.text()).toBe('new b');
 
-    // A failure is quiet: install still succeeds.
+    // Storage full part-way: the install fails, so the previous worker (and its precache, untouched)
+    // stays in charge; the update never activates having lost a clip.
+    const oldPrecache: Store = new Map([
+      ['https://island.test/audio/00000000000000c1.ogg?__WB_REVISION__=1', new Response('c1')],
+      ['https://island.test/audio/00000000000000c2.ogg?__WB_REVISION__=1', new Response('c2')],
+    ]);
+    const fullAudio = cacheOf(new Map());
+    fullAudio.put
+      .mockImplementationOnce(async () => {})
+      .mockImplementationOnce(async () => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      });
+    const fullCaches = new Map([
+      ['workbox-precache-v2-https://island.test/', cacheOf(oldPrecache)],
+      ['ni-audio-v1', fullAudio],
+    ]);
     vi.stubGlobal('caches', {
-      keys: vi.fn(async () => Promise.reject(new Error('no storage'))),
-      open: vi.fn(),
+      keys: vi.fn(async () => [...fullCaches.keys()]),
+      open: vi.fn(async (name: string) => fullCaches.get(name)),
     });
     const failing = vi.fn();
     for (const listener of listeners.get('install') ?? []) listener({ waitUntil: failing });
-    await expect(failing.mock.calls[0]?.[0]).resolves.toBeUndefined();
+    await expect(failing.mock.calls[0]?.[0]).rejects.toThrow('quota');
+    expect(oldPrecache.size).toBe(2);
     vi.unstubAllGlobals();
   });
 
