@@ -5,6 +5,7 @@ import {
   seedLocalChild,
   seedLocalEvents,
 } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 import { ANSWER, waiting } from '../fixtures/workshopPlay';
 
 // #27, Lantern Grove (W2): a kindergartner who can count to ten (CNT.01, marked mastered by a
@@ -27,7 +28,7 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await seedLocalEvents(page, [

@@ -42,6 +42,19 @@ import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 
 /** Island objects the sorts use: contexts.yaml nouns (noun.<id> clips) with art-kit sprites. */
 export const SORT_KINDS = ['fish', 'crab', 'shell', 'firefly'] as const;
+/**
+ * The Pebblings a survey counts (#32 W11, data.chart `kinds: pebblings`): residents' species the kit
+ * draws, picked to differ in outline and colour at counted size. Ids are `pebbling-<species>` (a
+ * sprite and a `noun.<id>` clip of their own), so they never meet the object `crab` or `starfish`.
+ * The engine does not read game state; a test holds each species to the game data's residents.
+ */
+export const PEBBLING_KINDS = [
+  'pebbling-turtle',
+  'pebbling-snail',
+  'pebbling-seal',
+  'pebbling-puffin',
+  'pebbling-starfish',
+] as const;
 const COLORS = ['red', 'blue', 'yellow'] as const;
 const SHAPES = ['circle', 'triangle', 'square'] as const;
 const SIZES = ['big', 'small'] as const;

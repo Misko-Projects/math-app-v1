@@ -7,6 +7,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
+import { quietNarration } from '../fixtures/quietNarration';
 import { waiting } from '../fixtures/workshopPlay';
 
 // #30, the Bakery (W7): a first-grader whose family has built the Bakery (its rule is FRA.01 or
@@ -140,7 +141,7 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
   test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await seedLocalEvents(page, [

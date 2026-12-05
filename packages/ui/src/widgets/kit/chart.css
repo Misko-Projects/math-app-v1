@@ -227,3 +227,16 @@
   border-radius: 14px;
   box-shadow: inset 0 0 0 4px var(--color-sea-deep);
 }
+
+/* A survey Pebbling (#32 W11): the resident drawing fills its cell, standing still (06 §8: counted
+   things do not move; its idle loops and blinks stop). */
+.ni-sprite--pebbling {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+.ni-sprite--pebbling * {
+  animation: none !important;
+}

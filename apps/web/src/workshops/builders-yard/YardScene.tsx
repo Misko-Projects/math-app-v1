@@ -23,6 +23,7 @@ import { type ArtProps, materialArt, useNarrationText } from '@number-island/ui'
 import type { ComponentType, CSSProperties } from 'react';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Beads, type PlayGround } from '../play/PlayScreen';
+import { createPaidLedger, type PaidLedger, type PaidView, viewFor } from '../play/payOrder';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
 import type { YardProduct } from './payOrder';
@@ -194,64 +195,10 @@ export function BeamStand({ laid, size = 64 }: { laid: boolean; size?: number })
   );
 }
 
-/** What the yard's end shows for the moment on screen. */
-export type YardView = null | { product: YardProduct; made: boolean };
+/** What the yard's end shows for the moment on screen (`../play/payOrder` `viewFor`). */
+export type YardView = PaidView<YardProduct>;
 
-/** The unit the latest rise of `materialEarned` paid, and the task whose answer paid it. */
-export interface PaidUnit {
-  key: string | number;
-  unit: number;
-}
-
-/** Which task paid which unit: written by the flight when `materialEarned` rises. */
-export interface PaidLedger {
-  get(): PaidUnit | null;
-  set(next: PaidUnit | null): void;
-  subscribe(listener: () => void): () => void;
-}
-
-export function createPaidLedger(): PaidLedger {
-  let paid: PaidUnit | null = null;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => paid,
-    set(next) {
-      if (next?.key === paid?.key && next?.unit === paid?.unit) return;
-      paid = next;
-      for (const f of listeners) f();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
-
-/**
- * The yard's end for the moment: after a right answer that paid a unit, that unit's product made;
- * after a wrong first try or a missed lesson turn, the product the next place waits for, not made
- * (nothing when the tray is full);
- * otherwise nothing (before an answer, or a right answer that paid nothing, such as a lesson turn).
- */
-export function viewFor(
-  moment: Pick<SceneMoment, 'key' | 'cue' | 'given' | 'missed'>,
-  order: readonly YardProduct[],
-  paid: PaidUnit | null,
-  lit: number,
-): YardView {
-  if (!moment.given || order.length === 0) return null;
-  // A full tray (a right warm-up can pay a unit, so it can fill before the last item) has no
-  // next place: nothing waits.
-  const waiting = (): YardView => {
-    const product = order[lit];
-    return product ? { product, made: false } : null;
-  };
-  if (!moment.cue) return moment.missed ? waiting() : null;
-  if (moment.cue.kind !== 'right') return waiting();
-  if (!paid || paid.key !== moment.key) return null;
-  const product = order[paid.unit];
-  return product ? { product, made: true } : null;
-}
+export { createPaidLedger, viewFor };
 
 /** The narration key for what the yard's end shows. */
 function viewLabel(view: YardView, retry: boolean): string {

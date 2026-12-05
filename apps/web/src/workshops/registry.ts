@@ -37,6 +37,7 @@ import { roadCrew } from './road-crew';
 import { tenBoatDock } from './ten-boat-dock';
 import { treasureBeach } from './treasure-beach';
 import type { AppWorkshop } from './types';
+import { weighStation } from './weigh-station';
 
 /** Every registered workshop. */
 export const WORKSHOPS: readonly AppWorkshop[] = [
@@ -51,6 +52,7 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
   market,
   clockTower,
   buildersYard,
+  weighStation,
 ];
 
 /**
@@ -58,7 +60,6 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
  * workshop's definition says its own, and its entry here goes. The Puzzle Tower makes no material.
  */
 export const UNREGISTERED_PRODUCTS: Readonly<Record<WorkshopId, readonly MaterialId[]>> = {
-  'weigh-station': ['rope', 'flag'],
   'rhythm-orchard': ['fruit'],
 };
 
@@ -110,7 +111,7 @@ function worksFromStart(building: BuildingDef): boolean {
 export function workshopCapabilities(
   gameData: Pick<GameData, 'buildings' | 'residents'>,
   island: Pick<IslandState, 'buildings' | 'residents'>,
-  /** The Storehouse: a stand-in workshop with several products lists the scarcest first. */
+  /** The Storehouse: a workshop with several products lists the scarcest first. */
   inventory: Pick<InventoryState, 'materials'> = { materials: {} },
 ): WorkshopCapability[] {
   const built = new Set(Object.values(island.buildings).map((b) => b.buildingId));
@@ -119,15 +120,17 @@ export function workshopCapabilities(
     const id = building.workshopId;
     if (building.kind !== 'workshop' || id === undefined) continue;
     const module = registered(id);
-    const standIn = UNREGISTERED_PRODUCTS[id];
-    // The Practice Pier makes the first product of the workshop its resident asked for (04
-    // §6.3). A workshop with two (glass and beams, rope and flags) lists first the one the
-    // family has less of, so requests bring both over time.
-    const produces =
-      module?.produces ??
-      (standIn &&
-        [...standIn].sort((a, b) => (inventory.materials[a] ?? 0) - (inventory.materials[b] ?? 0)));
-    if (produces === undefined) continue;
+    const own = module?.produces ?? UNREGISTERED_PRODUCTS[id];
+    if (own === undefined) continue;
+    // The Practice Pier makes only the first product of the workshop its resident asked for (04
+    // §6.3), and a request whose skill the workshop cannot host goes to the pier. So a workshop
+    // with two (glass and beams, rope and flags), registered or not, lists first the one the
+    // family has less of (a tie keeps its own order): pier requests bring both over time, and a
+    // request played at the workshop alternates the two, the scarcer first (its tray shows the
+    // order the runner pays).
+    const produces = [...own].sort(
+      (a, b) => (inventory.materials[a] ?? 0) - (inventory.materials[b] ?? 0),
+    );
     caps.push({
       workshopId: id,
       formats: module ? [...module.formats] : [],

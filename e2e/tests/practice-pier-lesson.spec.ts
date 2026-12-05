@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { localEvents, seedLocalChild } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // #20 part 3: a child is taken through a skill's lesson at the Practice Pier (03 §6): the worked
 // example plays in the widget, the faded examples hand the last part to the child, the scaffolded
@@ -42,7 +43,7 @@ async function until(page: Page, phases: RegExp): Promise<void> {
 test('a child is taken through a lesson at the Practice Pier, into practice', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/audio/manifest.json', (route) => route.abort());
+  await quietNarration(page);
   await page.clock.install();
   await seedLocalChild(page, CHILD);
   await page.evaluate(() => localStorage.setItem('ni.dev', '1'));

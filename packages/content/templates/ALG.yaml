@@ -310,7 +310,7 @@ templates:
     representation: balance
     generator: equality.eq
     params:
-      form: { choice: [_+c=a+b, a+b=_+c, a+b=c+_], weights: [2, 1, 1] }
+      form: { choice: [_+c=a+b, a+b=_+c, a+b=c+_, _=a+b], weights: [2, 1, 1, 1] }
       a: { int: [2, 30] }
       b: { int: [2, 30] }
       c: { int: [1, 30] }

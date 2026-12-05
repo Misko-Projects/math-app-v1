@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { localEvents, seedLocalChild } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // The Character Creator (05 §9, §10 step 2; 06 §2; issue #19), tap only: a first-run child makes a
 // character from scratch; a child changes one thing and leaves (nothing written); the dice and
@@ -58,7 +59,6 @@ async function profile(page: Page, id: string): Promise<StoredProfile> {
 }
 
 async function openChild(page: Page, name: string) {
-  await page.route('**/audio/manifest.json', (route) => route.abort());
   await page.getByTestId('tap-to-start').click();
   await page.getByRole('button', { name, exact: true }).click();
 }
@@ -83,6 +83,7 @@ async function pick(page: Page, tabName: string, group: string, name: string, ch
 }
 
 test('a first-run child makes a character from scratch, by taps only', async ({ page }) => {
+  await quietNarration(page);
   await seedLocalChild(page, NEW_CHILD);
   await openChild(page, NEW_CHILD.name);
   // After the guide (already chosen): the creator, once, with no way out but Done.
@@ -142,6 +143,7 @@ test('a first-run child makes a character from scratch, by taps only', async ({ 
 test('change one thing and leave: Home and a reload write nothing; Done writes one event', async ({
   page,
 }) => {
+  await quietNarration(page);
   await seedLocalChild(page, CHILD);
   await openChild(page, CHILD.name);
   await expect(page.getByTestId('child-home')).toBeVisible();
@@ -179,6 +181,7 @@ test('change one thing and leave: Home and a reload write nothing; Done writes o
 test('the dice keep who the child is; undo brings back the look before; locked stays shut', async ({
   page,
 }) => {
+  await quietNarration(page);
   await seedLocalChild(page, CHILD);
   await openChild(page, CHILD.name);
   await page.getByTestId('island-change-look').click();
@@ -218,6 +221,7 @@ for (const vp of VIEWPORTS) {
     page,
   }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
+    await quietNarration(page);
     await seedLocalChild(page, vp.child);
     await openChild(page, vp.child.name);
     await page.getByTestId('island-change-look').click();
@@ -291,6 +295,7 @@ async function checkFit(page: Page, vp: (typeof VIEWPORTS)[number]) {
 }
 
 test('a tap answers at once: the doll shows a top colour within one frame', async ({ page }) => {
+  await quietNarration(page);
   await seedLocalChild(page, CHILD);
   await openChild(page, CHILD.name);
   await page.getByTestId('island-change-look').click();

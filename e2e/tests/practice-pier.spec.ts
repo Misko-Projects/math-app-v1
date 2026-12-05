@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { learnerProjection, localEvents, seedLocalChild } from '../fixtures/localChild';
+import { quietNarration } from '../fixtures/quietNarration';
 
 // #20 part 1: a child opens Practice Pier and plays real K items of three formats (tap-count,
 // numeral-pick, number-pad) with the real widgets. Every attempt lands in the local event log and
@@ -313,6 +314,7 @@ test('a count past 20 plays through at 960 × 600: every crab in view, counted, 
   // A fixed clock: the content browser seeds its item from the time it is picked, so the picks
   // below (at fixed instants) are the same on every run.
   const start = new Date('2026-03-02T09:00:00Z').getTime();
+  await quietNarration(page);
   await page.clock.install({ time: start });
   await seedLocalChild(page, { ...CHILD, id: '019c0000-0000-7000-8000-00000000e2e4' });
   await page.evaluate(() => localStorage.setItem('ni.dev', '1'));

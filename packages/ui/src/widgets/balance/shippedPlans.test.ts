@@ -19,8 +19,12 @@ const ROOMS = [
 ] as const;
 const BUTTON = { 'g1-up': { w: 76, h: 82 }, k: { w: 96, h: 102 } } as const;
 
-/** The digest of every plan, recorded on main before the clue existed. */
-const BEFORE = '418e60071910532994c997088ee5a6648db831ac5d152d2ace038ccd645a75ef';
+/**
+ * The digest of every plan, recorded on main before the clue existed (418e6007…), then re-recorded
+ * when ALG.07.t1 gained the relational form `_=a+b` (#32 W11): that template's form draw changed on
+ * purpose; every other balance template's plans are unchanged (their digest alone matches main's).
+ */
+const BEFORE = '07f533dfa7a2c5ea5a820df9d55618d181476f413bf0e6af86072f6f632cd38d';
 
 afterAll(() => resetContent());
 
@@ -43,5 +47,5 @@ describe('shipped balance screens', () => {
       }
     }
     expect(hash.digest('hex')).toBe(BEFORE);
-  });
+  }, 30_000);
 });

@@ -438,6 +438,22 @@ ui.sprite.fish:
 ui.sprite.starfish:
   text: "Starfish"
   level: K
+# The survey's Pebblings (#32 W11): the kit's resident drawing of the species, made small.
+ui.sprite.pebbling-turtle:
+  text: "Turtle"
+  level: K
+ui.sprite.pebbling-snail:
+  text: "Snail"
+  level: K
+ui.sprite.pebbling-seal:
+  text: "Seal"
+  level: K
+ui.sprite.pebbling-puffin:
+  text: "Puffin"
+  level: K
+ui.sprite.pebbling-starfish:
+  text: "Starfish"
+  level: K
 ui.sprite.crab:
   text: "Crab"
   level: K
@@ -2401,6 +2417,31 @@ ui.yard.waiting:
   text: "Not yet. Try again!"
   level: K
 ui.yard.waiting-done:
+  text: "Not this time."
+  level: K
+# The Weigh Station & Lookout (#32 W11): its band, tray and summary. Never a number in the band.
+ui.station.done:
+  text: "All done! Look at your rope and flags!"
+  level: K
+ui.station.tray:
+  text: "Your rope: {rope}. Your flags: {flags}."
+  level: K
+ui.station.parade:
+  text: "{rope} rope and {flags} flags go to the storehouse"
+  level: K
+ui.station.quay:
+  text: "The weigh station"
+  level: K
+ui.station.rope:
+  text: "A new rope!"
+  level: K
+ui.station.flag:
+  text: "A new flag!"
+  level: K
+ui.station.waiting:
+  text: "Not yet. Try again!"
+  level: K
+ui.station.waiting-done:
   text: "Not this time."
   level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.

@@ -9,6 +9,7 @@ import {
   type AnyEventEnvelope,
   defaultChildSettings,
   type GeneratedItem,
+  type ItemTemplate,
   type PlannedRequest,
   type PlannedTask,
 } from '@number-island/shared';
@@ -123,6 +124,8 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('market').id).toBe('market');
     expect(workshopFor('clock-tower').id).toBe('clock-tower');
     expect(workshopFor('builders-yard').id).toBe('builders-yard');
+    expect(workshopFor('weigh-station').id).toBe('weigh-station');
+    expect(workshopFor('rhythm-orchard').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -135,6 +138,7 @@ describe('workshop registration (02 §5.6)', () => {
       'market',
       'clock-tower',
       'builders-yard',
+      'weigh-station',
     ]);
   });
 
@@ -674,6 +678,69 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('builders-yard', 'ADD.04')).toBe('practice-pier');
   });
 
+  // #32 W11: the 17 patterns, equality and graph skills whose lesson and at least one constructed
+  // template the station hosts (task 0, measured with the planner: K 4, grade 1 2, grade 2 7,
+  // grade 3 4).
+  it.each([
+    'ALG.01',
+    'ALG.04',
+    'ALG.05',
+    'DAT.10',
+    'DAT.02',
+    'DAT.09',
+    'ALG.06',
+    'ALG.07',
+    'ALG.09',
+    'ALG.10',
+    'DAT.03',
+    'DAT.04',
+    'DAT.05',
+    'ALG.08',
+    'DAT.06',
+    'DAT.07',
+    'DAT.08',
+  ])(
+    '%s plays on the pier, then at the Weigh Station & Lookout once it stands (#32 W11)',
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['weigh-station'])).toEqual(['weigh-station']);
+    },
+  );
+
+  // Their lessons are a shape sort (DAT.01) or the hundred chart (ALG.02, ALG.03): not W11 formats.
+  it.each(['DAT.01', 'ALG.02', 'ALG.03'])(
+    'with the Weigh Station & Lookout standing, %s stays on the pier (#32 W11)',
+    async (skillId) => {
+      expect(await playedFor(skillId, ['weigh-station'])).toEqual(['practice-pier']);
+    },
+  );
+
+  // Balance lessons of other strands stay where they played: nothing moves away from the pier, the
+  // dock or the factory when the station stands.
+  it.each([
+    ['ADD.10', ['weigh-station'], 'practice-pier'],
+    ['ADD.11', ['weigh-station'], 'practice-pier'],
+    ['CMP.08', ['weigh-station'], 'practice-pier'],
+    ['MDA.22', ['weigh-station'], 'practice-pier'],
+    ['MEA.16', ['weigh-station'], 'practice-pier'],
+    ['PUZ.04', ['weigh-station'], 'practice-pier'],
+    ['PUZ.05', ['weigh-station'], 'practice-pier'],
+    ['ADD.05', ['weigh-station', 'ten-boat-dock'], 'ten-boat-dock'],
+    ['MDA.15', ['weigh-station', 'brick-factory'], 'brick-factory'],
+  ] as const)(
+    'with the Weigh Station & Lookout standing, %s still plays where it did (#32 W11)',
+    async (skillId, buildings, where) => {
+      expect(await playedFor(skillId, [...buildings])).toEqual([where]);
+    },
+  );
+
+  it('the Weigh Station & Lookout plays its strands only (#32 W11)', () => {
+    expect(route('weigh-station', 'ALG.07')).toBe('weigh-station');
+    expect(route('weigh-station', 'DAT.04')).toBe('weigh-station');
+    expect(route('weigh-station', 'ADD.10')).toBe('practice-pier');
+    expect(route('weigh-station', 'MEA.16')).toBe('practice-pier');
+  });
+
   it('an undeclared strand no longer plays in the grove (GEO numeral-pick) or Road Crew (TIM order)', async () => {
     const shapes = await playedFor('GEO.01', []);
     expect(shapes.length).toBeGreaterThan(0);
@@ -748,23 +815,128 @@ describe('every built workshop can be asked for all it makes (05 §4; #22 part 2
     expect((await store.inventory()).materials.produce).toBe(made.produce);
   });
 
-  it('the Weigh Station (not registered yet) makes both of its materials: the scarcer one first', async () => {
+  // #32 W11: the registered station makes its own two products, one unit per item, alternating
+  // (04 §6.3): every request it plays pays both, rope first.
+  it('the Weigh Station & Lookout pays rope and flags in every request it plays, rope first (#32 W11)', async () => {
+    const env = testEnv();
+    const store = await env.open();
+    await store.putProfile(kid);
+    for (const s of Object.values(graph.skills)) {
+      if (s.id === 'ALG.05') continue;
+      await store.append('skill.override', { skillId: s.id, to: 'mastered' }, { childId: CHILD_K });
+    }
+    await placed(store, 'weigh-station', [1, 2]);
+    expect(
+      workshopCapabilities(gameData, await store.island()).find(
+        (c) => c.workshopId === 'weigh-station',
+      )?.produces,
+    ).toEqual(['rope', 'flag']);
+    const station = (await plan(store)).filter((r) => r.workshopId === 'weigh-station');
+    expect(station.length).toBeGreaterThan(0);
+    for (const r of station) {
+      const { rope = 0, flag = 0 } = r.reward.materials;
+      expect(flag, r.id).toBeGreaterThan(0);
+      expect(rope - flag, r.id).toBeGreaterThanOrEqual(0);
+      expect(rope - flag, r.id).toBeLessThanOrEqual(1);
+      expect(Object.keys(r.reward.materials), r.id).toEqual(['rope', 'flag']);
+    }
+    // With more rope in the Storehouse, the station's requests alternate the two flag first (the
+    // tray shows the order the runner pays, whichever comes first).
+    await store.append(
+      'material.produced',
+      { sessionId: 's', requestId: 'r', workshopId: 'weigh-station', materials: { rope: 3 } },
+      { childId: CHILD_K },
+    );
+    expect(
+      workshopCapabilities(gameData, await store.island(), await store.inventory()).find(
+        (c) => c.workshopId === 'weigh-station',
+      )?.produces,
+    ).toEqual(['flag', 'rope']);
+    const flagFirst = (await plan(store)).filter((r) => r.workshopId === 'weigh-station');
+    expect(flagFirst.length).toBeGreaterThan(0);
+    for (const r of flagFirst) {
+      const { rope = 0, flag = 0 } = r.reward.materials;
+      expect(rope, r.id).toBeGreaterThan(0);
+      expect(flag - rope, r.id).toBeGreaterThanOrEqual(0);
+      expect(flag - rope, r.id).toBeLessThanOrEqual(1);
+      expect(Object.keys(r.reward.materials), r.id).toEqual(['flag', 'rope']);
+    }
+  });
+
+  // #186 review: a request whose skill the station cannot host is played on the Practice Pier,
+  // which makes only the first product the station lists. The station lists the scarcer first, so
+  // Ilo's pier requests still bring flags once the family has rope (the level 2 upgrade needs both).
+  it('the Practice Pier still brings flags for the Weigh Station: the scarcer product first (#32 W11)', async () => {
     const env = testEnv();
     const store = await env.open();
     await store.putProfile(kid);
     await placed(store, 'weigh-station', [4, 2]);
     await store.append('road.extended', { to: 80 }, { childId: CHILD_K });
     await settleResidents(store, CHILD_K, gameData); // Ilo (the station)
-    const produces = async (id: string) =>
+    const produces = async () =>
       workshopCapabilities(gameData, await store.island(), await store.inventory()).find(
-        (c) => c.workshopId === id,
+        (c) => c.workshopId === 'weigh-station',
       )?.produces;
-    expect(await produces('weigh-station')).toEqual(['rope', 'flag']);
-    expect((await earn(env, store, 'rope')).rope).toBeGreaterThan(0);
-    expect(await produces('weigh-station')).toEqual(['flag', 'rope']);
-    expect((await earn(env, store, 'flag')).flag).toBeGreaterThan(0);
-    const stored = (await store.inventory()).materials;
-    for (const m of ['rope', 'flag']) expect(stored[m], m).toBeGreaterThan(0);
+    expect(await produces()).toEqual(['rope', 'flag']);
+    await store.append(
+      'material.produced',
+      { sessionId: 's', requestId: 'r', workshopId: 'weigh-station', materials: { rope: 10 } },
+      { childId: CHILD_K },
+    );
+    expect(await produces()).toEqual(['flag', 'rope']);
+    // A request on the pier (a skill the station cannot host) now pays flags.
+    for (let visit = 0; visit < VISITS; visit += 1) {
+      env.clock.advance(60 * 60_000);
+      const pier = (await plan(store)).find(
+        (r) => r.workshopId === 'practice-pier' && 'flag' in r.reward.materials,
+      );
+      if (!pier) continue;
+      expect(pier.reward.materials.flag).toBeGreaterThan(0);
+      return;
+    }
+    throw new Error(`no pier request paid flags in ${VISITS} visits`);
+  });
+
+  // #32 W11: "= means the same as". The requests the planner makes at the station serve the box alone on the left (`__ = a + b`) and the box among operations on
+  // both sides (`a + b = __ + c`).
+  it('a request planned at the Weigh Station & Lookout serves both relational forms of equals (#32 W11)', async () => {
+    const env = testEnv();
+    const store = await env.open();
+    await store.putProfile(kid);
+    for (const s of Object.values(graph.skills)) {
+      if (s.id === 'ALG.07') continue;
+      await store.append('skill.override', { skillId: s.id, to: 'mastered' }, { childId: CHILD_K });
+    }
+    await placed(store, 'weigh-station', [1, 2]);
+    const forms = new Set<string>();
+    for (let visit = 0; visit < 8 && forms.size < 2; visit += 1) {
+      env.clock.advance(60 * 60_000);
+      const request = (await plan(store)).find(
+        (r) => r.workshopId === 'weigh-station' && r.tasks.some((t) => t.skillId === 'ALG.07'),
+      );
+      if (!request) continue;
+      const state = await store.skillStates(CHILD_K);
+      if (!state) throw new Error('no learner state');
+      // Each planned ALG.07.t1 task, generated as the runner does (TaskRunner `itemCurrent`).
+      const items = request.tasks
+        .filter((t) => t.templateId === 'ALG.07.t1' && t.mode === 'item')
+        .map((t) =>
+          engine.generateItem(graph.templates['ALG.07.t1'] as ItemTemplate, t.seed, {
+            difficulty: engine.targetDifficulty(state, t.skillId, t.context, child, graph),
+          }),
+        );
+      for (const item of items) {
+        if (item.widget.format !== 'balance') continue;
+        const { left, right } = item.widget;
+        const blankAlone = (side: typeof left) =>
+          side.terms.length === 1 && side.terms.some((t) => 'blank' in t);
+        const ops = (side: typeof left) => side.terms.some((t) => 'op' in t);
+        if (blankAlone(left) && ops(right)) forms.add('__ = a + b');
+        if (ops(left) && ops(right) && [...left.terms, ...right.terms].some((t) => 'blank' in t))
+          forms.add('a + b = __ + c');
+      }
+    }
+    expect([...forms].sort()).toEqual(['__ = a + b', 'a + b = __ + c']);
   });
 
   // #32 W10: the registered yard makes its own two products, one unit per item, alternating
