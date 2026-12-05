@@ -6,9 +6,9 @@
 //
 // It ends when the runner stops (1–6 items), at Home or Back, or at the session's wind-down after
 // the current item. Ending writes, in ONE transaction, the placement's completion when the last
-// answer did not already write it, and the request card's materials, once per placement: the same
-// whatever its length and whatever the answers. Ended before its first answer, it writes nothing
-// and is offered again.
+// answer did not already write it, and the request card's materials with the week's shell (the
+// child helped that Pebbling, #25), once per placement: the same whatever its length and whatever
+// the answers. Ended before its first answer, it writes nothing and is offered again.
 
 import { isEvent } from '@number-island/engine/shell';
 import type {
@@ -31,6 +31,7 @@ import {
   ProbeAnsweredElsewhere,
 } from '@/runner/PlacementRunner';
 import { useRaise } from '@/runner/useRequestRunner';
+import { AlreadyCounted, type JarFill, shellGuard, shellOf } from '@/runner/weeklyGoal';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
 import { type PlacementEngine, probeAnswered } from './adventure';
 import { ProbeView } from './PlacementScreen';
@@ -45,7 +46,10 @@ class ChangedMeanwhile extends Error {}
  */
 export async function endStrandPlacement(
   engine: Pick<PlacementEngine, 'startPlacement' | 'resumePlacement' | 'completePlacement'>,
-  store: Pick<DataStore, 'events' | 'appendBatch' | 'db' | 'skillStates' | 'childSettings'>,
+  store: Pick<
+    DataStore,
+    'events' | 'appendBatch' | 'db' | 'skillStates' | 'childSettings' | 'familySettings' | 'now'
+  >,
   input: {
     child: ChildProfile;
     graph: Parameters<PlacementEngine['startPlacement']>[0]['graph'];
@@ -53,9 +57,14 @@ export async function endStrandPlacement(
     placementId: string;
     card: Recipe;
     sessionId: string | null;
+    /** Called when the shell written with the payment is the one that filled the week's jar. */
+    onJarFilled?: (jar: JarFill) => void;
   },
 ): Promise<Recipe> {
   const { child, placementId } = input;
+  // The card's payment carries the request's shell (one per placement, as the payment is).
+  const shell = await shellOf(store, child.id, placementId);
+  let withShell = true;
   const facts = (events: readonly AnyEventEnvelope[]) => {
     const mine = events.filter(
       (e) => e.childId !== null && e.childId.toLowerCase() === child.id.toLowerCase(),
@@ -105,8 +114,10 @@ export async function endStrandPlacement(
           materials: before.owed,
         },
       });
+      if (withShell) batch.push({ type: 'goal.progress', payload: shell.goal });
     }
     if (batch.length === 0) return {};
+    let jarFilled: JarFill | null = null;
     try {
       await store.appendBatch(batch, {
         childId: child.id,
@@ -116,11 +127,16 @@ export async function endStrandPlacement(
             .anyOf('material.produced', 'placement.completed', 'placement.probe')
             .toArray()) as AnyEventEnvelope[];
           if (JSON.stringify(facts(now)) !== JSON.stringify(before)) throw new ChangedMeanwhile();
+          if (pay && withShell)
+            jarFilled = await shellGuard(store.db, child.id, shell.goal, shell.places);
         },
       });
+      if (jarFilled) input.onJarFilled?.(jarFilled);
       return pay ? before.owed : {};
     } catch (e) {
-      if (!(e instanceof ChangedMeanwhile)) throw e;
+      // A shell of this placement already in the log: the payment goes without one.
+      if (e instanceof AlreadyCounted) withShell = false;
+      else if (!(e instanceof ChangedMeanwhile)) throw e;
     }
   }
   return {};

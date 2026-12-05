@@ -21,6 +21,7 @@ import { hasSortedBox, isNewcomer } from '@/island/firstRun';
 import { strandStep } from '@/island/planRequests';
 import { childContext } from '@/runner/childContext';
 import { createPlacementRunner } from '@/runner/PlacementRunner';
+import { shellOf } from '@/runner/weeklyGoal';
 import { adventurePlacementId, adventureState, type PlacementRun } from './adventure';
 import { cargoOwed, cargoRule, placementCargo } from './cargo';
 import { endStrandPlacement } from './StrandPlacementPlay';
@@ -268,7 +269,44 @@ describe('what a mini-placement writes and pays', () => {
     expect(paid.map((e) => e.payload)).toEqual([
       expect.objectContaining({ requestId: strandPlacementId(p.id, strand), materials: CARD }),
     ]);
+    // The child helped that Pebbling: one shell in the week's jar, with the payment (#25).
+    const shells = ofType(await store.events(), 'goal.progress');
+    expect(shells.map((e) => e.payload)).toEqual([
+      expect.objectContaining({ requestId: strandPlacementId(p.id, strand), delta: 1 }),
+    ]);
+    expect(shells[0]?.ts).toBe(paid[0]?.ts);
     expect(strandToPlace(await store.events(), graph, p.id, strand)).toBe(false);
+  });
+
+  it('its shell can fill the jar, and says so once (#25)', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const { weekStartOf } = await import('@number-island/shared');
+    const { timezone } = await store.familySettings();
+    const { weeklyGoal } = await store.childSettings(p.id);
+    for (let i = 0; i < Math.min(10, weeklyGoal) - 1; i++)
+      await store.append(
+        'goal.progress',
+        { weekStart: weekStartOf(store.now(), timezone), delta: 1, requestId: `earlier-${i}` },
+        { childId: p.id },
+      );
+    await play(store, p, await strandRun(store, p, strand), true, 1);
+    const filled: unknown[] = [];
+    const endWith = () =>
+      endStrandPlacement(engine, store, {
+        child: p,
+        graph,
+        strand,
+        placementId: strandPlacementId(p.id, strand),
+        card: CARD,
+        sessionId: 's',
+        onJarFilled: (jar) => filled.push(jar),
+      });
+    await endWith();
+    await endWith();
+    const places = Math.min(10, weeklyGoal);
+    expect(filled).toEqual([{ places, shells: places }]);
   });
 
   it('pays the same for a child who says "I haven’t learned this" to everything', async () => {
@@ -286,6 +324,7 @@ describe('what a mini-placement writes and pays', () => {
     const n = (await store.events()).length;
     expect(await end(store, p, strand)).toEqual({});
     expect(await store.events()).toHaveLength(n);
+    expect(ofType(await store.events(), 'goal.progress')).toHaveLength(0);
     expect(strandToPlace(await store.events(), graph, p.id, strand)).toBe(true);
   });
 
@@ -313,6 +352,55 @@ describe('what a mini-placement writes and pays', () => {
     expect(openStrandPlacements(await store.events(), p.id)).toEqual([]);
     const done = ofType(await store.events(), 'placement.completed').at(-1);
     expect(done?.payload).toMatchObject({ strand, items: 2 });
+  });
+
+  it('a reload mid-way still earns its shell, once (#25 review round 2)', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const placementId = strandPlacementId(p.id, strand);
+    const shells = async () =>
+      ofType(await store.events(), 'goal.progress').filter(
+        (e) => (e.payload as { requestId: string }).requestId === placementId,
+      );
+    await play(store, p, await strandRun(store, p, strand), true, 2);
+    expect(await settleStrandPlacements(engine, store, graph, ctx(p))).toBe(true);
+    const [shell, ...more] = await shells();
+    expect(more).toEqual([]);
+    const completed = ofType(await store.events(), 'placement.completed').at(-1);
+    expect(shell?.ts).toBe(completed?.ts);
+    // A second settle, and the child's own end after it (another tablet), add none.
+    expect(await settleStrandPlacements(engine, store, graph, ctx(p))).toBe(false);
+    expect(await end(store, p, strand)).toEqual(CARD);
+    expect(await shells()).toHaveLength(1);
+  });
+
+  it('a reload after its last answer (completed, not ended) earns its shell once (#25 review round 3)', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const placementId = strandPlacementId(p.id, strand);
+    const shells = async () =>
+      ofType(await store.events(), 'goal.progress').filter(
+        (e) => (e.payload as { requestId: string }).requestId === placementId,
+      );
+    // Every item answered: the last answer wrote the completion; the request was never ended.
+    await play(store, p, await strandRun(store, p, strand), true);
+    expect(openStrandPlacements(await store.events(), p.id)).toEqual([]);
+    expect(await shells()).toEqual([]);
+    const completed = ofType(await store.events(), 'placement.completed').at(-1);
+    env.clock.advance(DAY);
+    for (let open = 0; open < 3; open++) await settleStrandPlacements(engine, store, graph, ctx(p));
+    const [shell, ...more] = await shells();
+    expect(more).toEqual([]);
+    // Its week is the week it was completed in, not the day the island opened again.
+    const then = { ...store, now: () => completed?.ts ?? 0 };
+    expect(shell?.payload).toMatchObject({
+      weekStart: (await shellOf(then, p.id, placementId)).goal.weekStart,
+    });
+    // Ending it later (another visit) pays the card and adds no shell.
+    expect(await end(store, p, strand)).toEqual(CARD);
+    expect(await shells()).toHaveLength(1);
   });
 });
 
@@ -478,6 +566,34 @@ describe('review round 1', () => {
         );
       const all = await s.events();
       expect(ofType(all, 'material.produced')).toHaveLength(2);
+    }
+  });
+
+  it('one tablet recovers it, the other ends it minutes later: the jar counts one shell after sync (#25 review round 3)', async () => {
+    const env = testEnv();
+    const { p, store: a } = await placedChild(env, 'K', 'tablet-a');
+    const strand = await aStrandToPlace(a, p);
+    const key = p.id.toLowerCase() as keyof Awaited<ReturnType<DataStore['goals']>>['byChild'];
+    const progress = async (s: DataStore) => (await s.goals()).byChild[key]?.progress ?? 0;
+    // Tablet A: one answer, synced to B.
+    await play(a, p, await strandRun(a, p, strand), true, 1);
+    const shared = await a.events();
+    const b = await env.open('tablet-b');
+    await b.putProfile(p);
+    await b.ingest(shared, { source: 'server' });
+    const before = await progress(a);
+    // B opens the child's island: it recovers the open placement, with its shell.
+    expect(await settleStrandPlacements(engine, b, graph, ctx(p))).toBe(true);
+    // Minutes later A, not having B's writes yet, ends it normally, with its own shell.
+    env.clock.advance(5 * 60_000);
+    expect(await end(a, p, strand)).toEqual(CARD);
+    const fromA = (await a.events()).filter((e) => !shared.some((x) => x.id === e.id));
+    const fromB = (await b.events()).filter((e) => !shared.some((x) => x.id === e.id));
+    await a.ingest(fromB, { source: 'server' });
+    await b.ingest(fromA, { source: 'server' });
+    for (const s of [a, b]) {
+      expect(ofType(await s.events(), 'goal.progress')).toHaveLength(2);
+      expect(await progress(s)).toBe(before + 1);
     }
   });
 });

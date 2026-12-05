@@ -422,7 +422,7 @@ describe('TaskRunner', () => {
     await writing;
     expect(summary).toMatchObject({ items: 1, firstTryCorrect: 1, reason: 'child-exit' });
     const types = (await store.events()).map((e) => e.type);
-    expect(types).toEqual(['request.accepted', 'attempt', 'request.completed']);
+    expect(types).toEqual(['request.accepted', 'attempt', 'request.completed', 'goal.progress']);
   });
 
   it('drops an inserted task the pier cannot show', async () => {
@@ -474,4 +474,65 @@ describe('TaskRunner', () => {
       92,
     ]);
   });
+});
+
+describe('the skills a request’s own answers mastered (#25 review)', () => {
+  /**
+   * The real store, whose learner state reports the first attempt's skill as mastered: by that
+   * attempt itself (`mine`), at another time, as a synced attempt would (`elsewhere`), or by a
+   * parent's override that the fold stamps with this attempt's own time (`override`).
+   */
+  function masteringStore(store: DataStore, how: 'mine' | 'elsewhere' | 'override') {
+    let first: { skillId: string; ts: number } | null = null;
+    const wrapped: DataStore = {
+      ...store,
+      append: (async (...args: Parameters<DataStore['append']>) => {
+        const e = await store.append(...args);
+        if (e.type === 'attempt' && first === null)
+          first = { skillId: (e.payload as AttemptPayload).skillId, ts: e.ts };
+        return e;
+      }) as DataStore['append'],
+      skillStates: async (id) => {
+        const s = await store.skillStates(id);
+        if (!s || first === null) return s;
+        const skill = s.skills[first.skillId as keyof typeof s.skills];
+        if (!skill) return s;
+        const masteredAt = how === 'elsewhere' ? first.ts - 60_000 : first.ts;
+        const override = how === 'override' ? ('mastered' as const) : skill.override;
+        return {
+          ...s,
+          skills: { ...s.skills, [first.skillId]: { ...skill, masteredAt, override } },
+        };
+      },
+    };
+    return wrapped;
+  }
+
+  const named = {
+    mine: 'an answer that masters a skill names it',
+    elsewhere: 'mastery from a sync names none',
+    override: 'mastery from an override names none, even stamped with this answer’s time',
+  };
+  for (const how of ['mine', 'elsewhere', 'override'] as const)
+    it(named[how], async () => {
+      const base = await openStore();
+      const request = await plannedRequest(base);
+      const store = masteringStore(base, how);
+      const { engine: spied, last } = spiedEngine();
+      const { session } = fakeSession();
+      const runner = await createTaskRunner({
+        residents: [],
+        engine: spied,
+        store,
+        graph: fixtureContent().graph,
+        child,
+        session,
+        request,
+        hosts: pierPlayable,
+      });
+      await runner.submit(engine.itemExampleCorrect(last()), { latencyMs: 2000 });
+      const summary = await runner.finish();
+      const skill = request.tasks[0]?.skillId;
+      expect(summary.mastered).toEqual(how === 'mine' ? [skill] : []);
+    });
 });

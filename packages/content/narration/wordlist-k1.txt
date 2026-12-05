@@ -929,3 +929,10 @@ tomorrow
 snails
 seals
 puffins
+# The shell jar and mastery badges (#25): the week, the jar's room, a badge for what you've really got
+filled
+week
+room
+badge
+you've
+really

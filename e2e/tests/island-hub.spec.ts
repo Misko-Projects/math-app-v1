@@ -117,6 +117,8 @@ test('the island loop: requests, one item at the pier, materials in the Storehou
     'attempt',
     'material.produced',
     'request.completed',
+    // One shell in the week's jar for the Pebbling helped (#25).
+    'goal.progress',
   ]);
   const events = await localEvents(page);
   const produced = events.find((e) => e.type === 'material.produced')?.payload as {

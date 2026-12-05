@@ -1,0 +1,116 @@
+// One order for the home's moments (#25; 05 §5, §7): the arrival card, the mastery moment and the
+// full-jar moment (slices to come add a festival, a gift and a treasure chest: one entry each in
+// MOMENT_RANK and one case where the home draws them). Never two at once, and never while the home
+// is not free (a sheet, placing, construction, the stone walk, the book, a first-run moment). Each
+// card is 4 s at most or one tap and is spoken once.
+//
+// After one request a child sees at most MAX_AFTER_REQUEST cards: from the moment the request's
+// result is back until the queue first runs empty, the best-ranked are shown and the rest are
+// dropped silently (they are already in their place: the book, the jar, the badge). A dropped card
+// never comes back. Outside that window (a building the child places on the home) cards simply
+// wait their turn.
+
+import type { ResidentId, SkillId } from '@number-island/shared';
+import { useCallback, useEffect, useState } from 'react';
+
+export type HomeMoment =
+  | { kind: 'mastery'; skills: SkillId[]; workshopId: string }
+  | { kind: 'jar-full'; places: number; shells: number }
+  | { kind: 'arrival'; ids: ResidentId[] };
+
+export type MomentKind = HomeMoment['kind'];
+
+/** The order moments are shown in: the child's own work first. Lower goes first. */
+export const MOMENT_RANK: Record<MomentKind, number> = {
+  mastery: 1,
+  'jar-full': 2,
+  arrival: 3,
+};
+
+export const MAX_AFTER_REQUEST = 2;
+
+/** Puts `m` into `queue` by rank (a stable sort: equal ranks keep their order). */
+export function enqueue(queue: readonly HomeMoment[], m: HomeMoment): HomeMoment[] {
+  const at = queue.findIndex((q) => MOMENT_RANK[q.kind] > MOMENT_RANK[m.kind]);
+  return at === -1 ? [...queue, m] : [...queue.slice(0, at), m, ...queue.slice(at)];
+}
+
+export interface MomentQueueState {
+  queue: HomeMoment[];
+  current: HomeMoment | null;
+  /** Cards shown since a request's result came back; null outside that window. */
+  shownAfterRequest: number | null;
+}
+
+export const initialMoments: MomentQueueState = {
+  queue: [],
+  current: null,
+  shownAfterRequest: null,
+};
+
+/** A request's result is back: its window opens with the moments it brought. */
+export function requestReturned(
+  s: MomentQueueState,
+  brought: readonly HomeMoment[],
+): MomentQueueState {
+  return {
+    ...s,
+    queue: brought.reduce(enqueue, s.queue),
+    shownAfterRequest: 0,
+  };
+}
+
+export function added(s: MomentQueueState, m: HomeMoment): MomentQueueState {
+  return { ...s, queue: enqueue(s.queue, m) };
+}
+
+/** The home is free and nothing shows: the next card, or the window closes. */
+export function next(s: MomentQueueState): MomentQueueState {
+  if (s.current !== null) return s;
+  const limited = s.shownAfterRequest !== null && s.shownAfterRequest >= MAX_AFTER_REQUEST;
+  // Past the limit, what the request brought is dropped: it is already in its place.
+  const queue = limited ? [] : s.queue;
+  const [first, ...rest] = queue;
+  if (!first) return { ...s, queue: [], shownAfterRequest: null };
+  return {
+    queue: rest,
+    current: first,
+    shownAfterRequest: s.shownAfterRequest === null ? null : s.shownAfterRequest + 1,
+  };
+}
+
+export function closed(s: MomentQueueState): MomentQueueState {
+  return { ...s, current: null };
+}
+
+/**
+ * The queue on the home. `free` says whether a card may show now; `returned` is the result of the
+ * request the child just finished (its moments, once per request id), or null.
+ */
+export function useHomeMoments(
+  free: boolean,
+  returned: { requestId: string; moments: HomeMoment[] } | null,
+  /** True the first time a request's moments are taken (the hub remembers it across visits). */
+  claim: (requestId: string) => boolean,
+): {
+  current: HomeMoment | null;
+  pending: boolean;
+  add: (m: HomeMoment) => void;
+  close: () => void;
+} {
+  const [s, setS] = useState<MomentQueueState>(initialMoments);
+  useEffect(() => {
+    if (!returned || !claim(returned.requestId)) return;
+    setS((x) => requestReturned(x, returned.moments));
+  }, [returned, claim]);
+  useEffect(() => {
+    if (free && s.current === null && (s.queue.length > 0 || s.shownAfterRequest !== null))
+      setS(next);
+  }, [free, s]);
+  return {
+    current: s.current,
+    pending: s.current !== null || s.queue.length > 0,
+    add: useCallback((m: HomeMoment) => setS((x) => added(x, m)), []),
+    close: useCallback(() => setS(closed), []),
+  };
+}

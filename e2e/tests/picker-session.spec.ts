@@ -212,7 +212,11 @@ test.describe('the picker, picture passwords and the session lifecycle', () => {
     // Set up in the wizard, Mia has no guide yet: she chooses one first (05 §10).
     await chooseGuide(page);
     await expect(page.getByTestId('child-home')).toBeVisible();
-    await expect(page.getByText('Mia', { exact: true })).toBeVisible();
+    // Mia and her buddy stand in the corner, named for a screen reader (a kindergartner's pair
+    // has no caption, #25).
+    await expect(page.getByTestId('island-change-look')).toHaveAccessibleName(
+      /^You and your buddy, Mia and /,
+    );
     await expect
       .poll(async () => (await sessionEvents(page)).map((e) => e.type))
       .toEqual(['session.started']);

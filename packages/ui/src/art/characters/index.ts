@@ -1,5 +1,7 @@
 // Characters (05 §5, §9; 07 §7; U02): Glim and the procedural Pebbling generator. The guides a
 // child chooses are in ../guides.
+
+export { BadgeRosette, BuddyWithBadge } from './BuddyBadge';
 export { CHARACTER_CONTRAST_PAIRS } from './contrast';
 export { GLIM_STATES, Glim, type GlimProps, type GlimState } from './Glim';
 export { Pebbling, type PebblingProps } from './Pebbling';

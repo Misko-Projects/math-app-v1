@@ -23,6 +23,7 @@ import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS, manualClock } from './build
 import { ChildHomePage } from './ChildHomePage';
 import { FIRST_PROBLEM_BUDGET_MS, firstProblem } from './firstProblem';
 import { type Hub, useHub } from './hub';
+import { type IslandNameChoice, markWelcomed } from './naming/names';
 import { PlayLayout } from './PlayLayout';
 import { type IslandPlan, planIslandRequests } from './planRequests';
 import { displacedFor } from './shared/family';
@@ -31,6 +32,19 @@ import { displacedFor } from './shared/family';
 vi.mock('./planRequests', async (original) => {
   const actual = await original<typeof import('./planRequests')>();
   return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
+});
+
+// The moment cards' chunk is held until a test lets it load (only the test below shows one).
+const cardsChunk = vi.hoisted(() => {
+  let release = () => {};
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { ready, release: () => release() };
+});
+vi.mock('./moments/MomentCards', async (original) => {
+  await cardsChunk.ready;
+  return original();
 });
 
 // Entering a workshop loads its code and writes to the local database: under a full test run that
@@ -1120,6 +1134,8 @@ describe('the shared island (05 §3, §6; #22 part 3)', () => {
     const result = await app.store.ingest(theirs.reverse(), { source: 'server' });
     expect(result).toMatchObject({ invalid: 0, dropped: 0 });
     expect(result.added).toHaveLength(theirs.length);
+    // A named island: an unnamed one shows its sign where the family's row stands (#25).
+    await app.store.append('island.named', { name: 'Stone' }, { childId: CHILD_K });
   };
 
   it("two children's events from two tablets render on one island: the map, the road and the Storehouse", async () => {
@@ -1210,7 +1226,14 @@ describe('the shared island (05 §3, §6; #22 part 3)', () => {
   });
 
   it('the child whose placement stood is greeted as ever, and a child alone has no sibling on the map', async () => {
-    const { say } = await renderHome();
+    const { say } = await renderHome({
+      // Named, so the family's row stands in the corner (an unnamed island shows its sign, #25).
+      // and welcomed to it before, so this visit's greeting is the usual one.
+      before: async (a) => {
+        await a.store.append('island.named', { name: 'Stone' }, { childId: CHILD_K });
+        markWelcomed(CHILD_K as never, { name: 'Stone' } as IslandNameChoice);
+      },
+    });
     const family = await screen.findByTestId('island-family');
     await vi.waitFor(() => expect(say).toHaveBeenCalledWith('ui.island.hello', undefined));
     expect(family.querySelectorAll('[data-island-avatar]')).toHaveLength(1);
@@ -1592,5 +1615,44 @@ describe('the first run (05 §10; Refs #26 slice 26b)', () => {
     fireEvent.click(within(screen.getByTestId('creator')).getByRole('button', { name: 'Done!' }));
     expect(await screen.findByTestId('placement-invite', {}, { timeout: 10_000 })).toBeTruthy();
     expect(screen.queryByTestId('name-sheet')).toBeNull();
+  });
+});
+
+describe('the home moments (#25)', () => {
+  it('a card whose chunk is still loading waits while the child has the Storehouse open', async () => {
+    const { router } = await renderHome();
+    await bubbles();
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}/probe`);
+    });
+    await screen.findByText('probe');
+    // A request whose shell filled the jar comes back to the island.
+    act(() =>
+      hubNow.current?.complete({
+        requestId: 'r-jar',
+        materials: {},
+        decor: [],
+        moments: Promise.resolve({
+          workshopId: 'practice-pier',
+          jarFilled: { places: 5, shells: 5 },
+        }),
+      }),
+    );
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}`);
+    });
+    await bubbles();
+    // The card's chunk is slow; the child opens the Storehouse meanwhile.
+    fireEvent.click(screen.getByRole('button', { name: 'Storehouse' }));
+    const back = await screen.findByRole('button', { name: 'Go back' });
+    await act(async () => {
+      cardsChunk.release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await settle();
+    expect(screen.queryByTestId('jar-full-moment')).toBeNull();
+    // The Storehouse closes: now the card shows.
+    fireEvent.click(back);
+    expect(await screen.findByTestId('jar-full-moment')).toBeTruthy();
   });
 });

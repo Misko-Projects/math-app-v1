@@ -29,6 +29,7 @@ import { useProfiles } from '@/data/hooks';
 import { type PickedPlacement, useHub } from '@/island/hub';
 import type { PierTaskRunner, RequestSummary } from '@/runner/TaskRunner';
 import { useRequestRunner } from '@/runner/useRequestRunner';
+import type { JarFill } from '@/runner/weeklyGoal';
 import { type DecorGrant, decorGrantFor, settleDecorGrant } from './decorGrant';
 import { workshopFor } from './registry';
 import { requestResult } from './requestResult';
@@ -124,6 +125,7 @@ function HostedPlacement({
       }
       await pending.current.catch(() => {});
       let paid: Recipe = {};
+      let jarFilled: JarFill | null = null;
       try {
         const [engine, { endStrandPlacement }] = await Promise.all([
           import('@number-island/engine'),
@@ -136,11 +138,22 @@ function HostedPlacement({
           placementId: placement.placementId,
           card: request.reward.materials,
           sessionId,
+          onJarFilled: (jar) => {
+            jarFilled = jar;
+          },
         });
       } catch (e) {
         recordDiagnostic('strand-placement.end', e);
       }
-      complete(requestResult(request.id, paid, [], null));
+      // A shell that filled the jar has its moment, as a request's does (no mastery card: probes
+      // place the child, they are not practice).
+      const filled: JarFill | null = jarFilled;
+      complete({
+        ...requestResult(request.id, paid, [], null),
+        ...(filled
+          ? { moments: Promise.resolve({ workshopId: request.workshopId, jarFilled: filled }) }
+          : {}),
+      });
     })();
     return finishing.current;
   }, [store, content, child, placement, request, sessionId, complete]);
@@ -218,10 +231,23 @@ function OwnedRequest({ child, session, request }: HostedProps) {
           : [];
         // A stone that could not be written is on the workshop's error screen; none was laid.
         const laid = await (road.current ?? Promise.resolve(null)).catch(() => null);
-        complete(requestResult(request.id, summary?.materials ?? {}, decor, laid));
+        // The badges owed, the skills this request's answers mastered and a jar its shell filled:
+        // the island shows at once, and these join its queue when the badges are written.
+        const moments = summary
+          ? import('@/island/requestMoments')
+              .then((m) => m.requestMoments(store, child.id, request, summary))
+              .catch((e) => {
+                recordDiagnostic('home.moments', e);
+                return {};
+              })
+          : undefined;
+        complete({
+          ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
+          ...(moments ? { moments } : {}),
+        });
       })();
     },
-    [complete, request.id],
+    [complete, request, store, child.id],
   );
   const base = useRequestRunner(child, session, request, finished);
   const runner = useMemo(() => {

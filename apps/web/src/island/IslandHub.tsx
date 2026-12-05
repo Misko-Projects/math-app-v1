@@ -23,7 +23,7 @@
 // Wind-down (04 §6.4, 05 §8): no item is ever in progress here, so the session ends at once with
 // the signal's reason and the sunset plays; one that came during a request plays on return.
 
-import type { ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
+import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
 import {
   BigButton,
   BuildingArtView,
@@ -39,6 +39,7 @@ import {
   icons,
   islandRoadPlan,
   materialArtFor,
+  Pebbling,
   PlacedBuilding,
   pebblingFromResident,
   plotBox,
@@ -74,7 +75,7 @@ import { ChildAvatar } from '@/app/picker/ChildAvatar';
 import type { WindDownReason } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { ensureGradePlacement } from '@/data/gradePlacement';
-import { useInventory, useIsland, useProfiles } from '@/data/hooks';
+import { useGoals, useInventory, useIsland, useProfiles, useSettings } from '@/data/hooks';
 import { HoldToOpen } from '@/parent/HoldToOpen';
 import type { GateHeldState } from '@/parent/ParentGateScreen';
 import { childContext } from '@/runner/childContext';
@@ -91,6 +92,7 @@ import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
+import { type HomeMoment, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -121,6 +123,7 @@ import {
   markDisplacedTold,
 } from './shared/family';
 import { useWindDownHere } from './useWindDownHere';
+import { jarCount, WeeklyJar } from './WeeklyJar';
 
 /**
  * A first-run step on the island (05 §10; `firstRun.ts` decides it). `name`: the name sheet opens
@@ -141,6 +144,13 @@ const DecorDrag = lazy(() =>
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
 const CollectionBook = lazy(() => import('./book/CollectionBook'));
+// The home's own moments (homeMoments.ts), loaded with their art when one first shows.
+const MasteryCard = lazy(() =>
+  import('./moments/MomentCards').then((m) => ({ default: m.MasteryCard })),
+);
+const JarFullCard = lazy(() =>
+  import('./moments/MomentCards').then((m) => ({ default: m.JarFullCard })),
+);
 
 /** The decorate button's picture: a flower in a pot. */
 function FlowerIcon({ size = 48 }: { size?: number }) {
@@ -307,18 +317,58 @@ export function IslandHub({
   const aside = busy || build.counting !== null || decorate.open || moment !== null;
   // The arrival moment: a newcomer is shown once the home is free (never over a sheet, placing,
   // a write, construction, the stone walk or the first run's own moment at the door).
-  const arrivals = useArrivals(
-    island,
-    build.broughtHere,
-    build.writing,
+  const free =
     idle &&
-      !aside &&
-      target === null &&
-      !bookOpen &&
-      !storehouseOpen &&
-      !build.sheetOpen &&
-      naming !== 'open',
+    !aside &&
+    target === null &&
+    !bookOpen &&
+    !storehouseOpen &&
+    !build.sheetOpen &&
+    naming !== 'open';
+  // The home's moments go through one queue (homeMoments.ts): never two at once, at most two
+  // after a request. The request just finished brings its mastery and full-jar moments.
+  const [returned, setReturned] = useState<{ requestId: string; moments: HomeMoment[] } | null>(
+    null,
   );
+  const result = hub.result;
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!result?.moments) return;
+    const { requestId } = result;
+    // Not cancelled when the hub clears its result: only when the home itself goes.
+    void result.moments.then((r) => {
+      if (!live.current) return;
+      const brought: HomeMoment[] = [];
+      if (r.mastered && r.mastered.length > 0 && r.workshopId)
+        brought.push({ kind: 'mastery', skills: r.mastered, workshopId: r.workshopId });
+      if (r.jarFilled) brought.push({ kind: 'jar-full', ...r.jarFilled });
+      setReturned({ requestId, moments: brought });
+    });
+  }, [result]);
+  const cardFree = free && !build.writing;
+  const moments = useHomeMoments(cardFree, returned, hub.takeMoments);
+  const arrivals = useArrivals(island, build.broughtHere, build.writing, free && !moments.pending);
+  // A newcomer joins the queue (the card shows when its turn comes).
+  const addMoment = moments.add;
+  const closeArrivals = arrivals.close;
+  useEffect(() => {
+    if (!arrivals.ids) return;
+    addMoment({ kind: 'arrival', ids: arrivals.ids });
+    closeArrivals();
+  }, [arrivals.ids, addMoment, closeArrivals]);
+  // Badges owed for skills mastered before (or elsewhere): written silently when the island opens
+  // (its rules load then, off the shell's path, 02 §6a).
+  useEffect(() => {
+    void import('./badges')
+      .then((m) => m.settleBadges(store, child.id))
+      .catch((e) => recordDiagnostic('badges.settle', e));
+  }, [store, child.id]);
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -550,6 +600,18 @@ export function IslandHub({
     navigate('/', { replace: true });
   };
 
+  // The week's jar (05 §7) and the buddy the child chose (05 §10), for the corner.
+  const goals = useGoals();
+  const settings = useSettings();
+  const jar = jarCount(
+    goals,
+    child.id,
+    settings?.children[child.id.toLowerCase() as ChildId]?.weeklyGoal ?? 6, // settingsView fills defaults; 6 only while it loads
+    store.now(),
+    settings?.family.timezone ?? 'UTC',
+  );
+  const buddy =
+    gameData.residents.find((r) => r.id === child.avatar.buddy && r.starterBuddy) ?? null;
   const islandName = namedAs(gameData, island?.name ?? null);
   const nameChoices = islandNames(gameData);
   const rings = island?.ringsUnlocked ?? 1;
@@ -558,7 +620,7 @@ export function IslandHub({
   // guide's line, the requests or the columns change.
   const layout = useIslandRoom(
     home,
-    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${island?.name ?? ''}`,
+    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}`,
   );
   const crop = useMemo(() => {
     const land = landBox(gameData.island, rings);
@@ -676,6 +738,13 @@ export function IslandHub({
     const feet = sceneMap.point(b.x + b.w / 2, b.y + b.h);
     return { at: { left: feet.left, top: feet.top + size + 4 }, size };
   })();
+  // The level a workshop's building stands at (the mastery card draws it so): 1 to 3.
+  const buildingStage = (buildingId: string): 1 | 2 | 3 => {
+    const levels = Object.values(island?.buildings ?? {})
+      .filter((b) => b.buildingId === buildingId)
+      .map((b) => b.level);
+    return Math.min(3, Math.max(1, ...levels)) as 1 | 2 | 3;
+  };
   const buildings = Object.entries(island?.buildings ?? {})
     .map(([instanceId, b]) => ({
       instanceId,
@@ -826,15 +895,16 @@ export function IslandHub({
             />
           ) : null}
         </div>
-        {/* Bottom left, on the map's side: Decorate, the island's sign while it has no name, who
-            is playing (and the island's name), the children of this island, and what the last
-            request brought to the Storehouse. */}
+        {/* Bottom left, on the map's side: Decorate, the Book, the week's shell jar, who is playing
+            with their buddy, then the island's sign while it has no name or else the children of
+            this island; what the last request brought to the Storehouse stands above it. */}
         <div
-          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-wrap items-end gap-3"
+          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-wrap items-end gap-3 data-[labels=true]:[&>:first-child]:mr-3"
           style={{
             right: 'calc(var(--home-column) + max(1rem, env(safe-area-inset-right)) + 12px)',
           }}
           data-room="bottom"
+          data-labels={String(textLabels)}
           data-testid="home-corner"
         >
           <IconButton
@@ -855,52 +925,85 @@ export function IslandHub({
             onPress={() => setBookOpen(true)}
             data={{ 'data-testid': 'book-open' }}
           />
-          {island && island.name === null && nameChoices.length > 0 ? (
-            <IconButton
-              label="ui.island.name.open"
-              icon={<FlagIcon size={56} />}
-              tone="cloud"
-              disabled={aside}
-              onPress={() => setNaming('open')}
-              data={{ 'data-testid': 'name-open' }}
-            />
-          ) : null}
-          <div className="flex items-center gap-3 shrink-0 rounded-pill bg-paper/90 py-2 pr-6 pl-2 shadow-soft ring-4 ring-sand-deep">
-            {/* The child's own doll opens the dressing-up box; the felt badge says so in a picture. */}
+          {/* The playing child's own shell jar: this week's Pebblings helped (05 §7). */}
+          <WeeklyJar count={jar} />
+          {/* Who is playing: the child's own doll with the buddy they chose a step behind (05 §10).
+              Either figure opens the dressing-up box; the felt badge says so in a picture. */}
+          <span className="ni-iconbtn-wrap">
             <button
               type="button"
               onClick={onChangeLook}
               onFocus={(e) => {
                 if (e.currentTarget.matches(':focus-visible')) say('ui.avatar.change');
               }}
-              aria-label={text('ui.avatar.change')}
+              aria-label={
+                buddy
+                  ? text('ui.pair.label', { child: child.name, buddy: buddy.name })
+                  : text('ui.avatar.change')
+              }
               data-testid="island-change-look"
-              className="relative size-16 shrink-0 rounded-full focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
+              data-buddy={buddy?.id ?? ''}
+              className="relative flex h-[80px] shrink-0 items-end rounded-pill bg-paper/90 py-2 pr-1 pl-1 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
             >
-              <ChildAvatar
-                name={child.name}
-                avatar={child.avatar}
-                index={index}
-                size={64}
-                className="size-16"
-              />
-              <DressUpBadge />
-            </button>
-            <span className="flex max-w-[12rem] flex-col font-body text-[1.5rem] leading-tight text-ink">
-              <span className="truncate font-bold">{child.name}</span>
-              {islandName ? (
-                <span className="truncate" data-testid="island-name">
-                  {text(islandName.say)}
+              {buddy ? (
+                // Whole and in front of the doll's circle (4 px over it), face showing.
+                <span className="relative z-10 -mr-1 flex-none" data-testid="island-buddy">
+                  <Pebbling {...pebblingFromResident(buddy)} size={52} />
                 </span>
               ) : null}
+              <span className="relative size-16 flex-none self-center">
+                <ChildAvatar
+                  name={child.name}
+                  avatar={child.avatar}
+                  index={index}
+                  size={64}
+                  className="size-16"
+                />
+                <DressUpBadge />
+              </span>
+            </button>
+            {textLabels ? (
+              <span className="ni-caption max-w-[7.5rem] truncate" aria-hidden>
+                {child.name}
+              </span>
+            ) : null}
+            {/* The name no longer stands in the pill (the corner stays one row); a screen reader
+                still hears it. */}
+            {islandName ? (
+              <span className="sr-only" data-testid="island-name">
+                {text(islandName.say)}
+              </span>
+            ) : null}
+          </span>
+          {/* While the island has no name its sign stands where the family's row is: the corner
+              stays one row and the jar stays (the pair already shows who is playing). */}
+          {island && island.name === null && nameChoices.length > 0 ? (
+            // Its caption on one line, so the flag stands level with its neighbours (G1+).
+            <span className="flex [&_.ni-caption]:max-w-none [&_.ni-caption]:whitespace-nowrap">
+              <IconButton
+                label="ui.island.name.open"
+                icon={<FlagIcon size={56} />}
+                tone="cloud"
+                disabled={aside}
+                onPress={() => setNaming('open')}
+                data={{ 'data-testid': 'name-open' }}
+              />
             </span>
-          </div>
-          <FamilyAvatars members={members} playing={child.id} />
-          {made.length + earned.length > 0 && !aside ? (
+          ) : (
+            <FamilyAvatars members={members} playing={child.id} />
+          )}
+          {/* Out of the row, above its start: however many things it shows, the row never wraps.
+              It is a room of its own, so the land is drawn above it and it covers nothing. While
+              the requests step aside or a moment's card shows it is hidden, its room kept (the
+              map does not move). */}
+          {made.length + earned.length > 0 ? (
             <div
-              className="flex min-w-0 max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine"
+              className="absolute bottom-full left-0 mb-3 flex w-max max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
               role="img"
               aria-label={text('ui.island.made')}
+              aria-hidden={aside || moments.current !== null || undefined}
+              data-hidden={String(aside || moments.current !== null)}
+              data-room="bottom"
               data-testid="arrived"
               data-count={made.length}
               data-decor={earned.join(' ')}
@@ -1049,14 +1152,42 @@ export function IslandHub({
           }
         />
       </footer>
-      {/* A newcomer's arrival card, once, over the free home. */}
-      {arrivals.ids ? (
+      {/* The home's moments, one at a time over the free home (homeMoments.ts). */}
+      {moments.current?.kind === 'arrival' ? (
         <ArrivalCard
           gameData={gameData}
-          ids={arrivals.ids}
-          onClose={arrivals.close}
+          ids={moments.current.ids}
+          onClose={moments.close}
           bookButton={() => document.querySelector<HTMLElement>('[data-testid="book-open"]')}
         />
+      ) : null}
+      {/* Lazy: it opens only while the home is still free when its chunk is in (a sheet the
+          child opened meanwhile keeps the screen; the card waits for it to close). */}
+      {moments.current?.kind === 'mastery' && cardFree ? (
+        <Suspense fallback={null}>
+          <MasteryCard
+            gameData={gameData}
+            guide={child.guide}
+            buddyId={buddy?.id ?? null}
+            buildingId={moments.current.workshopId}
+            stage={buildingStage(moments.current.workshopId)}
+            onClose={moments.close}
+            tuckTo={() => document.querySelector<HTMLElement>('[data-testid="island-change-look"]')}
+          />
+        </Suspense>
+      ) : null}
+      {/* Lazy: it opens only while the home is still free when its chunk is in (a sheet the
+          child opened meanwhile keeps the screen; the card waits for it to close). */}
+      {moments.current?.kind === 'jar-full' && cardFree ? (
+        <Suspense fallback={null}>
+          <JarFullCard
+            guide={child.guide}
+            places={moments.current.places}
+            shells={moments.current.shells}
+            onClose={moments.close}
+            tuckTo={() => document.querySelector<HTMLElement>('[data-testid="weekly-jar"]')}
+          />
+        </Suspense>
       ) : null}
       {/* The Collection Book: loaded on first open; closing returns the focus to its button. */}
       {bookOpen && island ? (

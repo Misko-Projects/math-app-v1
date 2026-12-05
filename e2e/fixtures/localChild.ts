@@ -211,7 +211,7 @@ export async function seedLocalEvents(page: Page, events: readonly SeedEvent[]):
                 synced: 0,
               });
             });
-            for (const key of ['island', 'inventory', 'collection'])
+            for (const key of ['island', 'inventory', 'collection', 'goals'])
               tx.objectStore('projections').delete(key);
           };
         };

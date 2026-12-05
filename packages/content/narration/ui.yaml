@@ -3215,3 +3215,29 @@ ui.firstrun.day-done:
   text: "What a great first day! The sun is going down."
   voice: guide
   level: K
+
+# #25 slice 2: the weekly jar, the mastery moment and the child with their buddy (05 §5, §7).
+ui.jar.open:
+  text: "Shell jar"
+  level: K
+ui.jar.helped:
+  text: "You helped {n} Pebblings this week. Your jar has room for {t}."
+  level: K
+ui.jar.helped.one:
+  text: "You helped 1 Pebbling this week. Your jar has room for {t}."
+  level: K
+ui.jar.new:
+  text: "A new jar for this week! It has room for {t} shells."
+  level: K
+ui.jar.full:
+  text: "You filled your jar! You helped {n} Pebblings this week."
+  level: K
+ui.mastery.got:
+  text: "You've really got this now!"
+  level: K
+ui.mastery.badge:
+  text: "Your buddy got a badge for it."
+  level: K
+ui.pair.label:
+  text: "You and your buddy, {child} and {buddy}"
+  level: K

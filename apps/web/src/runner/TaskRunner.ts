@@ -71,6 +71,7 @@ import {
 import type { DataStore } from '@/data/store';
 import { buildLesson, type LessonExamplePlay, type LessonScript } from './lesson';
 import { requestingResident, residentEngine } from './resident';
+import { appendRequestCompleted, type GoalStore, type JarFill } from './weeklyGoal';
 
 /** The engine functions the runner calls (the full entry, loaded through a dynamic import). */
 export type RunnerEngine = Pick<
@@ -105,7 +106,8 @@ export interface TaskRunnerDeps {
    * or the first starter buddy when the request names none of them (`resident.ts`).
    */
   residents: readonly Pick<ResidentDef, 'id' | 'name' | 'starterBuddy'>[];
-  store: Pick<DataStore, 'append' | 'skillStates' | 'now'>;
+  /** The goal's parts (`weeklyGoal.ts`) may be left out by a test's thin store. */
+  store: Pick<DataStore, 'skillStates'> & GoalStore;
   graph: SkillGraph;
   child: ChildContext;
   session: RunnerSession;
@@ -132,6 +134,13 @@ export interface RequestSummary {
   reason: RequestEndReason | 'child-exit';
   /** What the request produced: one unit per item answered right, from its reward. */
   materials: Recipe;
+  /** This finish's shell filled the week's jar (decided with the write, `weeklyGoal.ts`). */
+  jarFilled?: JarFill | null;
+  /**
+   * Skills this request's own answers mastered: the attempt this runner wrote is the one that set
+   * the skill's `masteredAt` (not a sync, not a parent's override, not an earlier request).
+   */
+  mastered?: SkillId[];
 }
 
 /** What the screen plays after an answer, beyond the shared contract. */
@@ -288,6 +297,8 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
 
   const done: number[] = [];
   const firstTries: boolean[] = [];
+  // Skills this runner's own answers mastered (`RequestSummary.mastered`).
+  const masteredHere: SkillId[] = [];
   let tierOverrides: Partial<Record<SkillId, Tier>> = {};
   let rapidWrongTaps = 0;
   let longIdles = 0;
@@ -856,10 +867,19 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
         context: cur.task.task.context,
         workshopId: request.workshopId,
       };
-      await store.append('attempt', payload, { childId });
+      const masteredBefore = state.skills[item.skillId]?.masteredAt ?? null;
+      const written = await store.append('attempt', payload, { childId });
       const folded = await store.skillStates(childId);
       if (!folded) throw new Error(`TaskRunner: the learner state of ${childId} is gone`);
       state = folded;
+      const now = state.skills[item.skillId];
+      if (
+        masteredBefore === null &&
+        now?.masteredAt === written.ts &&
+        now.override !== 'mastered' &&
+        !masteredHere.includes(item.skillId)
+      )
+        masteredHere.push(item.skillId);
 
       if (attemptNo === 1) firstTries.push(result.correct);
       if (!result.correct && latencyMs < RAPID_TAP_MS) rapidWrongTaps += 1;
@@ -1033,8 +1053,9 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
         firstTryCorrect: summary.firstTryCorrect,
         endedEarly: summary.reason !== 'complete',
       };
-      await store.append('request.completed', payload, { childId });
-      return summary;
+      // With its shell in the week's jar, in one transaction, at most once per request.
+      const { jarFilled } = await appendRequestCompleted(store, childId, payload);
+      return { ...summary, jarFilled, mastered: [...masteredHere] };
     })();
     // A failed write is not remembered: the next call tries again.
     finished.catch(() => {

@@ -1,0 +1,77 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  added,
+  closed,
+  type HomeMoment,
+  initialMoments,
+  MAX_AFTER_REQUEST,
+  MOMENT_RANK,
+  type MomentQueueState,
+  next,
+  requestReturned,
+} from './homeMoments';
+
+const mastery: HomeMoment = { kind: 'mastery', skills: ['ADD.01' as never], workshopId: 'bakery' };
+const jar: HomeMoment = { kind: 'jar-full', places: 5, shells: 5 };
+const arrival = (id: string): HomeMoment => ({ kind: 'arrival', ids: [id as never] });
+
+/** Shows and closes cards until nothing is left, the home free throughout. */
+function drain(s: MomentQueueState): HomeMoment[] {
+  const shown: HomeMoment[] = [];
+  for (let i = 0; i < 20; i++) {
+    const n = next(s);
+    if (n.current === null) return shown;
+    shown.push(n.current);
+    s = closed(n);
+  }
+  return shown;
+}
+
+describe('the home moments queue (#25)', () => {
+  it('shows the child’s own work first: mastery, then the full jar, then arrivals', () => {
+    let s = added(initialMoments, arrival('hobb'));
+    s = requestReturned(s, [jar, mastery]);
+    expect(drain(s).map((m) => m.kind)).toEqual(['mastery', 'jar-full']);
+  });
+
+  it('never two at once: next() does nothing while a card shows', () => {
+    const s = next(requestReturned(initialMoments, [mastery, jar]));
+    expect(s.current?.kind).toBe('mastery');
+    expect(next(s)).toBe(s);
+  });
+
+  it('after one request at most two cards; the rest are dropped and never come back', () => {
+    let s = requestReturned(initialMoments, [mastery, jar]);
+    s = added(s, arrival('tenley'));
+    expect(drain(s)).toHaveLength(MAX_AFTER_REQUEST);
+    // A dropped arrival does not replay later, when a building brings a newcomer.
+    const later = added({ ...initialMoments }, arrival('hobb'));
+    expect(drain(later).map((m) => (m.kind === 'arrival' ? m.ids[0] : m.kind))).toEqual(['hobb']);
+  });
+
+  it('outside a request’s window, arrivals simply wait their turn', () => {
+    let s = added(initialMoments, arrival('a'));
+    s = added(s, arrival('b'));
+    s = added(s, arrival('c'));
+    expect(drain(s)).toHaveLength(3);
+  });
+
+  it('property: never more than two after a request, in rank order', () => {
+    const momentArb = fc.constantFrom<HomeMoment>(mastery, jar, arrival('x'));
+    fc.assert(
+      fc.property(
+        fc.array(momentArb, { maxLength: 6 }),
+        fc.array(momentArb, { maxLength: 4 }),
+        (brought, extra) => {
+          let s = requestReturned(initialMoments, brought);
+          for (const m of extra) s = added(s, m);
+          const shown = drain(s);
+          expect(shown.length).toBeLessThanOrEqual(MAX_AFTER_REQUEST);
+          const ranks = shown.map((m) => MOMENT_RANK[m.kind]);
+          expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+        },
+      ),
+    );
+  });
+});

@@ -2,6 +2,7 @@
 
 import type {
   AnyEventEnvelope,
+  ChildId,
   EventPayloads,
   EventType,
   GameData,
@@ -10,7 +11,7 @@ import type {
 import { collectionStateSchema } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { foldCollection } from './collection';
-import { foldGoals } from './goals';
+import { applyGoalsEvent, foldGoals, initGoals } from './goals';
 import { applyInventoryEvent, foldInventory, initInventory } from './inventory';
 import {
   applyIslandEvent,
@@ -804,6 +805,49 @@ describe('foldGoals', () => {
     ],
   ])('%s', (_n, events, settings, byChild) => {
     expect(foldGoals(events, settings).byChild).toEqual(byChild);
+  });
+
+  describe('one shell per (child, request), whatever order the tablets sync in (#25)', () => {
+    const shell = (weekStart: string, ts: number, requestId = 'strand:c1:FRA') =>
+      ev('goal.progress', { weekStart, delta: 1, requestId }, ts);
+    // Applied one at a time in arrival order, as the projection cache does after a sync.
+    const arrive = (events: AnyEventEnvelope[]) =>
+      events.reduce((s, e) => applyGoalsEvent(s, e, {}), initGoals()).byChild;
+    const one = { [C1]: { weekStart: '2026-11-02', target: 6, progress: 1, weeksCompleted: 0 } };
+
+    it('two writes of one request count once, in either order', () => {
+      const a = shell('2026-11-02', T0);
+      const b = shell('2026-11-02', T0 + 5 * 60_000);
+      expect(arrive([a, b])).toEqual(one);
+      expect(arrive([b, a])).toEqual(one);
+      expect(foldGoals([b, a], {}).byChild).toEqual(one);
+    });
+
+    it('in different weeks it counts once, in the earlier week, in either order', () => {
+      const early = shell('2026-11-02', T0);
+      const late = shell('2026-11-09', T0 + 7 * 24 * H);
+      for (const order of [
+        [early, late],
+        [late, early],
+      ]) {
+        const s = order.reduce((st, e) => applyGoalsEvent(st, e, {}), initGoals());
+        expect(s.byChild).toEqual(one);
+        expect(s._weeks?.[C1 as ChildId]).toEqual({ '2026-11-02': 1 });
+      }
+    });
+
+    it('a tie on ts keeps the smaller event id, the same on every tablet', () => {
+      const a = shell('2026-11-02', T0);
+      const b = shell('2026-11-09', T0);
+      expect(arrive([b, a])).toEqual(one);
+      expect(arrive([a, b])).toEqual(one);
+    });
+
+    it('two honest requests still give two shells', () => {
+      const both = [shell('2026-11-02', T0, 'r-1'), shell('2026-11-02', T0 + 1, 'r-2')];
+      expect(arrive(both)[C1 as ChildId]?.progress).toBe(2);
+      expect(arrive([...both].reverse())[C1 as ChildId]?.progress).toBe(2);
+    });
   });
 });
 
