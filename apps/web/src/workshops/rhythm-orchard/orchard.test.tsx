@@ -275,7 +275,7 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
     expect(run).toEqual([2000, 6000]);
   });
 
-  it('the best is the child’s own fastest finished run of the same length', () => {
+  it('the best is the child’s own fastest finished run, over this request’s fruit', () => {
     const events = [
       ...orchardRun([4000, 4000, 4000]),
       ...orchardRun([2000, 2000, 3000]),
@@ -286,6 +286,21 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
     expect(bestRun(events, CHILD, 3)).toEqual([2000, 4000, 7000]);
     expect(ghostPlace(bestRun(events, CHILD, 3), 4500)).toBe(1);
     expect(ghostPlace(bestRun(events, CHILD, 3), 1000)).toBeNull();
+  });
+
+  it('a run counts its first picks only: right answers after the tray is full pick nothing', () => {
+    // Four right answers for three fruit (the request's last item came after the tray filled).
+    const events = [...orchardRun([1000, -500, 1000, 1000, 1000])];
+    expect(bestRun(events, CHILD, 3)).toEqual([1000, 2500, 3500]);
+    // A shorter request (fewer fruit) stands for as far as it went; a full one beats it.
+    expect(bestRun(orchardRun([1000, -500, 1000]), CHILD, 3)).toEqual([1000, 2500]);
+    expect(
+      bestRun([...orchardRun([500, 500]), ...orchardRun([3000, 3000, 3000])], CHILD, 3),
+    ).toEqual([3000, 6000, 9000]);
+    // A longer request (9 fruit) is compared over this request's fruit only.
+    expect(bestRun(orchardRun([1000, 1000, 1000, 1000, 1000]), CHILD, 3)).toEqual([
+      1000, 2000, 3000,
+    ]);
   });
 
   const shown = (isK: boolean, setting: boolean | undefined) => {
