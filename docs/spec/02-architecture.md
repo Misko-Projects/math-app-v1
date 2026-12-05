@@ -538,7 +538,7 @@ export interface ChildSettings {
   timedChallenges: boolean;         // ignored (always off) when isK
   captions: boolean;                // default: K false, G1+ true
   tapOnly: boolean; snapRadiusPx: number;                      // 06 §7 motor settings (default false, 48)
-  speakOnTap: boolean;              // tapping numbers/coins speaks names (default true)
+  speakOnTap: boolean;              // tapping numbers/coins speaks names; K button labels (default false, owner 2026-12-04)
   weeklyGoal: number;               // requests per week (default K 5, G1+ 6)
 }
 // Dexie/D1 settings documents: key "family" → FamilySettings; key "child:<childId>" → ChildSettings.
@@ -730,6 +730,8 @@ export interface EventPayloads {
   'child.deleted':     { childId: ChildId };                   // envelope childId = null
 }
 ```
+
+*As built (owner's decision, 2026-12-04):* `speakOnTap` defaults to **false** for every child and grade, and it is the one switch for both kinds of tap speech: the tapped thing's name and K mode's spoken button labels. `ChildUi` passes each child's stored value to `UiProvider` (off until it has loaded); screens outside a child's route use `UiProvider`'s default, also false. No child settings document is written at setup, so existing families read the new default with no migration. A tap whose only purpose is to hear (the speaker, a speech bubble, a number display, a given term, a label that is no answer) speaks whatever the setting says.
 
 `WidgetAction` and `InteractionEvent` are defined in 03 §5.1. **F01 acceptance:** every type above, plus 03's referenced types, exists in `packages/shared` with a Zod schema (`eventSchemas`, `settingsSchemas`, `gameDataSchema`, `avatarSpecSchema`, …) before any wave-1 issue starts.
 
