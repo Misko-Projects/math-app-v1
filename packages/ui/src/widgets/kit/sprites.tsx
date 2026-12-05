@@ -2,6 +2,7 @@ import type { NarrationKey, SpriteId } from '@number-island/shared';
 import { type ReactElement, useId } from 'react';
 import grainUrl from '../../tokens/felt-grain.webp';
 import { drawFelt, FELT_KINDS, isFeltKind } from './felt-sprites';
+import { isPebblingSprite, PEBBLING_SPRITES, PebblingSprite } from './pebblingSprite';
 import { MEASURE_DRAWINGS } from './sprites-measure';
 
 /**
@@ -999,11 +1000,16 @@ const DRAWINGS: Readonly<Record<string, Draw>> = {
 };
 
 /** Sprite ids with their own drawing (others render as a pebble). */
-export const SPRITE_IDS = [...Object.keys(FELT_KINDS), ...Object.keys(DRAWINGS)];
+export const SPRITE_IDS = [
+  ...Object.keys(FELT_KINDS),
+  ...Object.keys(DRAWINGS),
+  ...Object.keys(PEBBLING_SPRITES),
+];
 
 /** The narration key that names a sprite (ui.sprite.<id>), for labels and spoken names. */
 export function spriteNameKey(sprite: SpriteId): NarrationKey {
-  return `ui.sprite.${isFeltKind(sprite) || sprite in DRAWINGS ? sprite : 'pebble'}`;
+  const named = isFeltKind(sprite) || sprite in DRAWINGS || isPebblingSprite(sprite);
+  return `ui.sprite.${named ? sprite : 'pebble'}`;
 }
 
 export interface ObjectSpriteProps {
@@ -1021,6 +1027,8 @@ export interface ObjectSpriteProps {
 /** One countable object (decorative SVG; the surrounding control names it). */
 export function ObjectSprite({ sprite, tone = 'a', variant = 0, className }: ObjectSpriteProps) {
   const grain = `ni-grain${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // A survey's Pebbling (#32 W11): the kit's resident drawing, made small.
+  if (isPebblingSprite(sprite)) return <PebblingSprite sprite={sprite} className={className} />;
   const legacy = DRAWINGS[sprite];
   const felt = legacy === undefined;
   return (

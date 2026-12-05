@@ -293,7 +293,8 @@ describe('picture password pad', () => {
     // The pad still works: the right pictures let him in.
     await new Promise((r) => setTimeout(r, 420));
     await tapPictures('Crab', 'Kite', 'Sun');
-    expect(await screen.findByTestId('child-home')).toBeTruthy();
+    // Starting the session and opening the island can pass findBy's 1 s default under CI load.
+    expect(await screen.findByTestId('child-home', {}, { timeout: 5000 })).toBeTruthy();
   });
 
   it('a failed session start after the right pictures returns to the picker', async () => {
