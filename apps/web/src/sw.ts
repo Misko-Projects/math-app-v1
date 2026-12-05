@@ -45,6 +45,31 @@ registerRoute(
   ({ request }) => audioClipResponse(request),
 );
 
+/**
+ * Upgrading from a build that precached clips: Workbox's activate cleanup drops them from its
+ * precache, so copy them into the clip cache first, while the old precache is still intact. Local
+ * copies only, no network; a device offline after the update keeps every clip it had. Quiet on
+ * failure (the warm-up fetches whatever is missing on the next online launch).
+ */
+async function keepPrecachedClips(): Promise<void> {
+  const audio = await caches.open(AUDIO_CACHE);
+  for (const name of await caches.keys()) {
+    if (!name.startsWith('workbox-precache')) continue;
+    const precache = await caches.open(name);
+    for (const request of await precache.keys()) {
+      // Precache keys may carry Workbox's `__WB_REVISION__` query; the clip cache keys the path.
+      const { pathname } = new URL(request.url);
+      if (!isAudioClipPath(pathname) || (await audio.match(pathname))) continue;
+      const res = await precache.match(request);
+      if (res) await audio.put(pathname, res);
+    }
+  }
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(keepPrecachedClips().catch(() => {}));
+});
+
 // SPA deep links: the app shell answers every navigation except the API. Workbox tests the
 // denylist against the path followed by the query string, so `/api?x=1` has to be named too.
 registerRoute(
