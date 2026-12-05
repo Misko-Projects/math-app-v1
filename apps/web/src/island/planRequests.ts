@@ -26,7 +26,7 @@ import type {
 import { measuredPlacementAt } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
 import { playableTasks } from '@/workshops/practice-pier/pierRequest';
-import { routeRequest, workshopCapabilities } from '@/workshops/registry';
+import { payAsPlayed, routeRequest, workshopCapabilities } from '@/workshops/registry';
 
 export interface IslandPlan {
   requests: PlannedRequest[];
@@ -53,8 +53,9 @@ export function planIslandRequests(
   },
 ): IslandPlan {
   const { remediation, gameData, inventory, placedAt, ...rest } = input;
+  const caps = workshopCapabilities(gameData, input.island, inventory);
   const plan = engine.planSession(
-    { ...rest, workshopsAvailable: workshopCapabilities(gameData, input.island, inventory) },
+    { ...rest, workshopsAvailable: caps },
     {
       puzzleDecor: gameData.decor.filter((d) => d.source === 'puzzle').map((d) => d.id),
       ...(remediation ? { remediation } : {}),
@@ -62,7 +63,7 @@ export function planIslandRequests(
     },
   );
   const requests = plan.requests
-    .map((request) => playableTasks(routeRequest(request), input.graph))
+    .map((request) => playableTasks(payAsPlayed(request, routeRequest(request), caps), input.graph))
     .filter((request) => request.tasks.length > 0);
   const [first] = requests;
   const warmup =

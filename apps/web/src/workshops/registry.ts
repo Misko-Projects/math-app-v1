@@ -100,6 +100,35 @@ export function routeRequest<R extends Pick<PlannedRequest, 'workshopId' | 'task
     : { ...request, workshopId: practicePier.id };
 }
 
+/**
+ * What a request pays where it is played. The planner pays a request it gives the Puzzle Tower
+ * as the tower's (no material, one piece of star decor, 04 §6.3); when its focus is not PUZ it is
+ * played on the Practice Pier (`routeRequest`), and there it pays as the pier pays (the engine's
+ * `requestProducts` for the pier, 04 §6.3): one unit per item of the first product of an
+ * available workshop that lists the asking resident, else of the first available one by id; and
+ * decor only when it holds challenge items, as every other request does. Without this a core
+ * request (a balance or story-problem lesson of ADD, CMP or MEA) made nothing once the tower
+ * stood. Every other request is returned as routed.
+ */
+export function payAsPlayed<
+  R extends Pick<PlannedRequest, 'workshopId' | 'residentId' | 'tasks' | 'reward'>,
+>(planned: Pick<PlannedRequest, 'workshopId'>, routed: R, caps: readonly WorkshopCapability[]): R {
+  if (planned.workshopId !== puzzleTower.id || routed.workshopId === puzzleTower.id) return routed;
+  const available = caps
+    .filter((c) => c.available && c.workshopId !== practicePier.id && c.produces.length > 0)
+    .sort((a, b) => (a.workshopId < b.workshopId ? -1 : a.workshopId > b.workshopId ? 1 : 0));
+  const home = available.find((c) => c.residents.includes(routed.residentId)) ?? available[0];
+  const product = home?.produces[0];
+  const items = routed.tasks.filter((t) => t.mode === 'item').length;
+  const materials = product !== undefined && items > 0 ? { [product]: items } : {};
+  const challenge = routed.tasks.some((t) => t.context === 'challenge');
+  const { decor, ...rest } = routed.reward;
+  return {
+    ...routed,
+    reward: { ...rest, materials, ...(challenge && decor ? { decor } : {}) },
+  };
+}
+
 /** A workshop that needs no building: its rule is `start` and its level 1 is free. */
 function worksFromStart(building: BuildingDef): boolean {
   const first = building.levels.find((l) => l.level === 1);
