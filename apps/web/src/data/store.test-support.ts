@@ -6,11 +6,50 @@ import { compileContent } from '@number-island/content';
 import { readBuiltTemplateStats, readContentFiles } from '@number-island/content/node';
 import { buildSkillGraph } from '@number-island/engine';
 import type { AnyEventEnvelope, ChildProfile } from '@number-island/shared';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory, IDBIndex, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import replayLog from '../../../../packages/engine/test/golden/replay-log.jsonl?raw';
 import { createDb, type NumberIslandDb } from './db';
 import type { StoreContent } from './projections';
 import { createDataStore, type DataStore } from './store';
+
+// Runtime guard: a `nextunique`/`prevunique` cursor on an index that holds no rows fails with
+// "UnknownError: Unable to open cursor" on iPadOS 18.5 WebKit (every browser on that iPad), which
+// once stopped the game from starting on a new device. fake-indexeddb does not fail that way, so
+// every data-layer test that loads this module refuses unique-direction cursors outright and
+// records each attempt (`uniqueCursorCalls`), in case a caller swallows the error.
+const uniqueCursorLog: string[] = [];
+
+/** Every unique-direction cursor any store test asked for, as `Class.method(direction)`. */
+export function uniqueCursorCalls(): readonly string[] {
+  return uniqueCursorLog;
+}
+
+/** Forgets the recorded attempts (the guard's own self-test triggers some on purpose). */
+export function clearUniqueCursorCalls(): void {
+  uniqueCursorLog.length = 0;
+}
+
+const UNIQUE_DIRECTIONS: ReadonlySet<unknown> = new Set(['nextunique', 'prevunique']);
+for (const [name, proto] of [
+  ['IDBIndex', IDBIndex.prototype],
+  ['IDBObjectStore', IDBObjectStore.prototype],
+] as const) {
+  for (const method of ['openCursor', 'openKeyCursor'] as const) {
+    const original = proto[method] as (...args: unknown[]) => unknown;
+    Object.defineProperty(proto, method, {
+      configurable: true,
+      writable: true,
+      value(this: unknown, ...args: unknown[]) {
+        if (UNIQUE_DIRECTIONS.has(args[1])) {
+          const call = `${name}.${method}(${String(args[1])})`;
+          uniqueCursorLog.push(call);
+          throw new Error(`${call}: unique-direction cursors fail on iPadOS 18.5 WebKit`);
+        }
+        return original.apply(this, args);
+      },
+    });
+  }
+}
 
 export const FAMILY = '019a0000-0000-7000-8000-00000000f001';
 export const CHILD_K = '019a0000-0000-7000-8000-00000000c001';

@@ -2,6 +2,7 @@
 // settings documents (LWW), tombstones (08 §4), the device singleton and the local AI line log.
 // The sync client and the backup export/import build on this API (see README.md).
 
+import Dexie from 'dexie';
 import {
   childKey,
   DAY_MS,
@@ -528,12 +529,14 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     if (out.length > 0) await db.projections.bulkPut(out.map(sealRow));
   }
 
+  // Not Dexie's `uniqueKeys`: a unique-direction cursor on an empty index fails ("Unable to open
+  // cursor") on iPadOS 18.5 WebKit, so this skip-scans the same index one child at a time instead.
   async function childIdsInLog(): Promise<string[]> {
-    const keys = await db.events.orderBy('[childId+ts]').uniqueKeys();
     const out = new Set<string>();
-    for (const k of keys) {
-      const id = Array.isArray(k) ? k[0] : null;
-      if (typeof id === 'string') out.add(childKey(id));
+    let row = await db.events.orderBy('[childId+ts]').first();
+    while (row !== undefined && typeof row.childId === 'string') {
+      out.add(childKey(row.childId));
+      row = await db.events.where('[childId+ts]').above([row.childId, Dexie.maxKey]).first();
     }
     return [...out];
   }
