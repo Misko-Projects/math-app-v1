@@ -121,7 +121,13 @@ function column(ageMode: 'k' | 'g1-up', requests: RequestCardInfo[], recommended
   );
 }
 
-const digest = (html: string) => createHash('sha256').update(html).digest('hex').slice(0, 16);
+/** The markup's hash, with the dev server's absolute file paths (`/@fs/<checkout>/packages/…`) cut
+ * to the repository's, so it is the same in every checkout (CI's and a worktree's). */
+const digest = (html: string) =>
+  createHash('sha256')
+    .update(html.replace(/\/@fs\/[^"]*?\/(packages|apps)\//g, '/$1/'))
+    .digest('hex')
+    .slice(0, 16);
 
 describe('RequestColumn: material cards drawn exactly as before', () => {
   // The cards of one, four and eight material pictures (one row, the most in a row, two rows),
@@ -135,7 +141,7 @@ describe('RequestColumn: material cards drawn exactly as before', () => {
     ),
   ];
   // Taken by rendering these cards with the column as it was before the tower's change.
-  const BEFORE = { k: 'e86741557add4809', 'g1-up': 'dc20b56ab5f4ff88' } as const;
+  const BEFORE = { k: '2106d9528af314f7', 'g1-up': '8a871ffab23f9be3' } as const;
   it.each(['k', 'g1-up'] as const)('%s', (ageMode) => {
     const view = column(ageMode, materials);
     expect(digest(view.container.innerHTML)).toBe(BEFORE[ageMode]);
