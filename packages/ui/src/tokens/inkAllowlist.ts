@@ -915,11 +915,11 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
       "keyboard focus on a page-turn button: the app focus ring (4 px ink, inside the pill's half)",
   },
   {
-    file: 'apps/web/src/island/book/CollectionBook.tsx',
-    where: 'Page',
+    file: 'apps/web/src/island/ArrivalCard.tsx',
+    where: 'ArrivalCard',
     category: 'state-ring',
     hits: 1,
-    reason: "keyboard focus on a page's portrait: the app focus ring (4 px ink)",
+    reason: 'keyboard focus on the arrival card: the app focus ring (4 px ink, clear of the card)',
   },
   {
     file: 'apps/web/src/island/book/CollectionBook.tsx',

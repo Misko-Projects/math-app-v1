@@ -94,6 +94,25 @@ export function bookColumns(count: number, portrait: boolean): number {
 
 const buildingName = (id: string) => `game.building.${id}` as NarrationKey;
 
+/** A not-yet-met Pebbling's cue in words, for a screen reader (never its name). */
+export function cueText(text: ReturnType<typeof useNarrationText>, cue: ArrivalCue): string {
+  switch (cue.kind) {
+    case 'building':
+      return cue.stage > 1
+        ? text('ui.book.cue.level', {
+            building: text(buildingName(cue.building)),
+            n: String(cue.stage),
+          })
+        : text('ui.book.cue.building', { building: text(buildingName(cue.building)) });
+    case 'stone':
+      return text('ui.book.cue.stone', { n: String(cue.n) });
+    case 'ferry':
+      return text('ui.book.cue.ferry');
+    default:
+      return text('ui.book.not-met');
+  }
+}
+
 /** The one picture of a cue (what brings a Pebbling, or where it lives), fitted to its box. */
 function CueArt({ cue }: { cue: ArrivalCue }) {
   switch (cue.kind) {
@@ -184,7 +203,7 @@ function Tile({ resident, met, onOpen }: { resident: Resident; met: boolean; onO
   const text = useNarrationText();
   const label = met
     ? text('ui.book.met', { name: resident.name, n: numberLabel(resident) })
-    : text('ui.book.not-met');
+    : cueText(text, arrivalCue(resident));
   return (
     <button
       type="button"
@@ -377,12 +396,15 @@ function Page({
   const turn = useRef(0);
   /** Counts taps: a line still to come (after the name) plays only if no tap came since. */
   const playing = useRef(0);
+  /** Whether this page has spoken: leaving it stops only its own line, never anything else. */
+  const spoke = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page starts at its hello line
   useEffect(() => {
     turn.current = 0;
     return () => {
       playing.current += 1;
-      audio?.stop();
+      if (spoke.current) audio?.stop();
+      spoke.current = false;
     };
   }, [resident.id, audio]);
   const listen = useCallback(() => {
@@ -393,6 +415,7 @@ function Page({
     const line = `res.${resident.id}.${BOOK_LINES[i]}` as NarrationKey;
     // One line at a time: a tap while one plays replaces it (and the line after a name with it).
     audio.stop();
+    spoke.current = true;
     playing.current += 1;
     const tap = playing.current;
     const name = firstTap
@@ -425,6 +448,7 @@ function Page({
           label="ui.btn.close"
           icon={<icons.BackIcon />}
           tone="cloud"
+          speak="never"
           onPress={onBack}
           data={{ 'data-testid': 'book-page-back' }}
         />
@@ -435,17 +459,14 @@ function Page({
         {met ? (
           <>
             <div className="relative flex min-h-0 min-w-0 flex-[1.2] flex-col items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={listen}
-                aria-label={text('ui.book.listen', { name: resident.name })}
+              <div
+                className="flex min-h-0 w-full flex-1 items-center justify-center"
                 data-testid="book-portrait"
-                className="flex min-h-0 w-full flex-1 items-center justify-center rounded-[20px] focus-visible:outline-4 focus-visible:outline-ink"
               >
                 <InkFit className="h-full w-full" fitKey={resident.id}>
                   <Pebbling {...pebblingFromResident(resident)} pose="wave" />
                 </InkFit>
-              </button>
+              </div>
               <div className="flex shrink-0 items-center gap-3">
                 <IconButton
                   label="ui.book.listen"
@@ -512,6 +533,8 @@ function Page({
               className="flex h-[min(230px,40%)] w-[min(300px,40%)] items-center justify-center portrait:w-[60%]"
               data-testid="book-cue"
               data-cue={cueKey(arrivalCue(resident))}
+              role="img"
+              aria-label={cueText(text, arrivalCue(resident))}
             >
               <CueArt cue={arrivalCue(resident)} />
             </span>
@@ -588,6 +611,7 @@ export default function CollectionBook({ gameData, island, onClose }: Collection
               label="ui.btn.close"
               icon={<icons.BackIcon />}
               tone="cloud"
+              speak="never"
               onPress={onClose}
               data={{ 'data-testid': 'book-close' }}
             />

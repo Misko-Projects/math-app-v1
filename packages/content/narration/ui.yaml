@@ -165,6 +165,18 @@ ui.book.home.island:
 ui.book.not-met:
   text: "Not here yet"
   level: K
+ui.book.cue.building:
+  text: "Not here yet. Comes with the {building}."
+  level: K
+ui.book.cue.level:
+  text: "Not here yet. Comes when the {building} gets to level {n}."
+  level: K
+ui.book.cue.stone:
+  text: "Not here yet. Comes at road stone {n}."
+  level: K
+ui.book.cue.ferry:
+  text: "Not here yet. Comes on the ferry."
+  level: K
 ui.book.prev:
   text: "The friend before"
   level: K

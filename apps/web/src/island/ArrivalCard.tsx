@@ -1,56 +1,74 @@
 // The arrival moment (#25; 05 §5 Arrival): after the build, upgrade or road stone that brings a
 // Pebbling, the newcomer is seen on the home and says its hello line once. Short and skippable: it
-// goes after ARRIVAL_MS or one tap anywhere; reduced motion shows it still. Two arrivals at once are
-// one card. It never interrupts a request, a lesson, placing, a sheet or the wind-down: a newcomer
-// this tablet built waits until the island is free again (the construction or the stone walk
-// ends); one that came another way (a sibling's build by sync, a skill when the island opens)
-// gets a card only if the home is free at that instant, and otherwise only fills the book. When
-// the card closes it tucks once toward the Book button (reduced motion: it simply goes).
+// goes after ARRIVAL_MS, one tap anywhere, or Escape / Enter (a modal dialog: the home behind it
+// is inert, and the focus comes back to where it was). Two arrivals at once are one card. It never
+// interrupts a request, a lesson, placing, construction, a sheet or the wind-down: a newcomer this
+// tablet's own write brought waits until the island is free again (the write, the construction or
+// the stone walk ends); one that came another way (a sibling's build by sync, a skill when the
+// island opens) gets a card only if the home is free at that instant, and otherwise only fills the
+// book. When the card closes it tucks once toward the Book button (reduced motion: it simply goes).
 
 import type { GameData, IslandState, ResidentId } from '@number-island/shared';
 import { Pebbling, pebblingFromResident, useReducedMotion, useSpeech } from '@number-island/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export const ARRIVAL_MS = 4000;
 const TUCK_MS = 450;
 
 /**
- * The newcomers to show: residents that appear in `island.residents` during this visit. `builtHere`
- * says whether this tablet's own build brought them; `free` whether the home can show a card now.
+ * The newcomers to show: residents that appear in `island.residents` during this visit.
+ * `broughtHere(id)` says whether this tablet's own build, upgrade or stone brought one; `writing`
+ * is true while such a write is under way (who it brings is not known yet); `free` says whether
+ * the home can show a card now.
  */
 export function useArrivals(
   island: Pick<IslandState, 'residents'> | undefined,
-  builtHere: () => boolean,
+  broughtHere: (id: string) => boolean,
+  writing: boolean,
   free: boolean,
 ): { ids: ResidentId[] | null; close: () => void } {
   const seen = useRef<Set<string> | null>(null);
+  /** Newcomers seen during a write of this tablet's: decided when it ends. */
+  const undecided = useRef<string[]>([]);
   const [pending, setPending] = useState<ResidentId[]>([]);
   const [ids, setIds] = useState<ResidentId[] | null>(null);
-  const freeNow = useRef(free);
-  freeNow.current = free;
+  const now = useRef({ broughtHere, writing, free });
+  now.current = { broughtHere, writing, free };
 
   useEffect(() => {
     if (!island) return;
-    const now = Object.keys(island.residents);
+    const present = Object.keys(island.residents);
     if (seen.current === null) {
       // Whoever lives here when the island first opens is not news.
-      seen.current = new Set(now);
+      seen.current = new Set(present);
       return;
     }
     const known = seen.current;
-    const fresh = now.filter((id) => !known.has(id));
+    const fresh = present.filter((id) => !known.has(id));
     if (fresh.length === 0) return;
     for (const id of fresh) known.add(id);
-    // Not built here and the home is busy: the book shows them, no moment.
-    if (!builtHere() && !freeNow.current) return;
-    setPending((p) => [...p, ...fresh]);
-  }, [island, builtHere]);
+    if (now.current.writing) {
+      undecided.current.push(...fresh);
+      return;
+    }
+    // Brought here: shown when the home is free. From elsewhere: only if it is free right now.
+    const keep = fresh.filter((id) => now.current.broughtHere(id) || now.current.free);
+    if (keep.length > 0) setPending((p) => [...p, ...(keep as ResidentId[])]);
+  }, [island]);
 
   useEffect(() => {
-    if (!free || pending.length === 0 || ids !== null) return;
+    if (writing || undecided.current.length === 0) return;
+    // Seen while this tablet was writing: only the ones its write brought are news.
+    const keep = undecided.current.filter((id) => now.current.broughtHere(id));
+    undecided.current = [];
+    if (keep.length > 0) setPending((p) => [...p, ...(keep as ResidentId[])]);
+  }, [writing]);
+
+  useEffect(() => {
+    if (!free || writing || pending.length === 0 || ids !== null) return;
     setIds(pending);
     setPending([]);
-  }, [free, pending, ids]);
+  }, [free, writing, pending, ids]);
 
   return { ids, close: useCallback(() => setIds(null), []) };
 }
@@ -69,55 +87,85 @@ export function ArrivalCard({
 }) {
   const { audio } = useSpeech();
   const reduced = useReducedMotion();
-  const card = useRef<HTMLDivElement>(null);
-  const [leaving, setLeaving] = useState<{ x: number; y: number } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const card = useRef<HTMLButtonElement>(null);
+  const leaving = useRef(false);
   const residents = ids.flatMap((id) => gameData.residents.find((r) => r.id === id) ?? []);
   const first = residents[0];
 
   const leave = useCallback(() => {
-    if (leaving) return;
+    if (leaving.current) return;
+    leaving.current = true;
     const to = bookButton()?.getBoundingClientRect();
-    const from = card.current?.getBoundingClientRect();
-    if (reduced || !to || !from) return onClose();
-    setLeaving({
-      x: to.left + to.width / 2 - (from.left + from.width / 2),
-      y: to.top + to.height / 2 - (from.top + from.height / 2),
-    });
+    const el = card.current;
+    const from = el?.getBoundingClientRect();
+    if (reduced || !to || !from || !el?.animate) return onClose();
+    const x = to.left + to.width / 2 - (from.left + from.width / 2);
+    const y = to.top + to.height / 2 - (from.top + from.height / 2);
+    // A script animation: it wins over the entrance's filled CSS animation.
+    el.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${x}px, ${y}px) scale(0.2)`, opacity: 0.4 },
+      ],
+      { duration: TUCK_MS, easing: 'ease-in', fill: 'forwards' },
+    );
     window.setTimeout(onClose, TUCK_MS);
-  }, [leaving, bookButton, reduced, onClose]);
+  }, [bookButton, reduced, onClose]);
 
-  // Its hello, once (the first newcomer's when two came together), then it goes by itself.
+  // Modal while it shows: nothing behind it can be reached; closing returns the focus.
+  useLayoutEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal?.();
+    return () => d?.close?.();
+  }, []);
+
+  // Its hello, once (the first newcomer's when two came together), then it goes by itself. A
+  // hello still on its way when the card goes is stopped: the home (or the book) stays quiet.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
-    if (first) void audio?.say(`res.${first.id}.hello`).catch(() => {});
+    let speaking = false;
+    if (first && audio) {
+      speaking = true;
+      void audio
+        .say(`res.${first.id}.hello`)
+        .catch(() => {})
+        .finally(() => {
+          speaking = false;
+        });
+    }
     const t = window.setTimeout(leave, ARRIVAL_MS);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      if (speaking) audio?.stop();
+    };
   }, []);
 
   if (!first) return null;
+  const names = residents.map((r) => r.name).join(', ');
   return (
-    // One tap anywhere closes it.
-    // biome-ignore lint/a11y/noStaticElementInteractions: the whole screen is the skip
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape and the timer close it too
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-ink/15"
+    // One tap anywhere closes it (the backdrop is the dialog itself); Escape too.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the card inside is the keyboard's button
+    <dialog
+      ref={dialog}
+      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink/15 p-0 backdrop:bg-transparent"
+      aria-label={names}
       onClick={leave}
+      onCancel={(e) => {
+        e.preventDefault();
+        leave();
+      }}
       data-testid="arrival"
       data-residents={ids.join(' ')}
     >
-      <div
+      <button
         ref={card}
-        role="status"
-        aria-label={residents.map((r) => r.name).join(', ')}
-        className={`flex items-end gap-2 rounded-[28px] bg-paper p-5 shadow-soft ring-4 ring-sand-deep ${reduced ? '' : 'motion-entrance'}`}
-        style={{
-          animation: reduced ? undefined : 'var(--animate-rise)',
-          transition: leaving
-            ? `transform ${TUCK_MS}ms ease-in, opacity ${TUCK_MS}ms ease-in`
-            : undefined,
-          transform: leaving ? `translate(${leaving.x}px, ${leaving.y}px) scale(0.2)` : undefined,
-          opacity: leaving ? 0.4 : 1,
-        }}
+        type="button"
+        // biome-ignore lint/a11y/noAutofocus: the card is the one thing to do while it shows
+        autoFocus
+        aria-label={names}
+        className={`flex items-end gap-2 rounded-[28px] bg-paper p-5 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink ${reduced ? '' : 'motion-entrance'}`}
+        style={{ animation: reduced ? undefined : 'var(--animate-rise)' }}
       >
         {residents.map((r) => (
           <Pebbling
@@ -127,7 +175,7 @@ export function ArrivalCard({
             pose="wave"
           />
         ))}
-      </div>
-    </div>
+      </button>
+    </dialog>
   );
 }

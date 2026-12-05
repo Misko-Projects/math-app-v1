@@ -306,10 +306,11 @@ export function IslandHub({
   // for decorate mode, whose tray stands in their place.
   const aside = busy || build.counting !== null || decorate.open || moment !== null;
   // The arrival moment: a newcomer is shown once the home is free (never over a sheet, placing,
-  // the stone walk or the first run's own moment at the door).
+  // a write, construction, the stone walk or the first run's own moment at the door).
   const arrivals = useArrivals(
     island,
-    useCallback(() => target === null && build.builtHere(), [target, build.builtHere]),
+    build.broughtHere,
+    build.writing,
     idle &&
       !aside &&
       target === null &&
@@ -849,7 +850,7 @@ export function IslandHub({
             label="ui.book.open"
             icon={<BookIcon size={60} />}
             tone="cloud"
-            disabled={busy || decorate.open}
+            disabled={aside}
             onPress={() => setBookOpen(true)}
             data={{ 'data-testid': 'book-open' }}
           />

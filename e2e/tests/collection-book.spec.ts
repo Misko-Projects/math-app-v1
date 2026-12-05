@@ -76,6 +76,8 @@ test('the Collection Book: met and not yet met, silent until a listen tap, and b
     'building:shell-cottage:1',
   );
   await expect(hobb).not.toContainText('Hobb');
+  // Its cue in words for a screen reader, without its name.
+  await expect(hobb).toHaveAccessibleName(/^Not here yet\. Comes with the /);
 
   // Turning chapters and opening a page is silent.
   await book.locator('[data-testid="book-tab"][data-chapter="special"]').click();
@@ -86,11 +88,24 @@ test('the Collection Book: met and not yet met, silent until a listen tap, and b
   await book.getByTestId('book-page-back').click();
   await nib.click();
   await expect(book.getByTestId('book-page')).toHaveAttribute('data-resident', 'nib');
+  // The big picture is only a picture: tapping it says nothing either.
+  await book.getByTestId('book-portrait').click();
+  await book.getByTestId('book-next').click();
+  await book.getByTestId('book-prev').click();
+  await expect(book.getByTestId('book-page')).toHaveAttribute('data-resident', 'nib');
   expect((await said()).slice(before)).toEqual([]);
 
   // A deliberate tap on the listen button: Nib's name and hello line.
   await book.getByTestId('book-listen').click();
-  await expect.poll(async () => (await said()).slice(before).join(' ')).toContain('Nib');
+  await expect
+    .poll(async () => (await said()).slice(before))
+    .toEqual(['Nib', "Hi, I'm Nib! I love counting stones on the road."]);
+  // The next tap: its likes line, and nothing else.
+  await book.getByTestId('book-listen').click();
+  await expect
+    .poll(async () => (await said()).slice(before + 2))
+    .toEqual(['I like one big stone at a time.']);
+  const spoken = (await said()).length;
 
   // Back to the book, back home: the focus is on the book's button again.
   await book.getByTestId('book-page-back').click();
@@ -98,4 +113,6 @@ test('the Collection Book: met and not yet met, silent until a listen tap, and b
   await book.getByTestId('book-close').click();
   await expect(book).toHaveCount(0);
   await expect(page.getByTestId('book-open')).toBeFocused();
+  // Back and close said nothing.
+  expect((await said()).slice(spoken)).toEqual([]);
 });

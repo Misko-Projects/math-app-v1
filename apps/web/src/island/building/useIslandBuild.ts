@@ -102,21 +102,32 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   );
   const next = useMemo(() => (island ? nextStone(gameData, island) : null), [gameData, island]);
 
-  // When this tablet last finished writing a build, an upgrade or a stone (the arrival moment
-  // tells a newcomer this child's own building brought from one that came by sync).
-  const wroteAt = useRef(Number.NEGATIVE_INFINITY);
+  // The residents this tablet's own build, upgrade or stone brought: those its write added to the
+  // island (the arrival moment tells them from one that came by sync). `writingNow` is true from
+  // the start of a write until they are known.
+  const brought = useRef(new Set<string>());
+  const [writingNow, setWritingNow] = useState(false);
   const write = useCallback(
     (fn: () => Promise<void>) => {
       if (writing.current) return;
       writing.current = true;
-      fn()
+      setWritingNow(true);
+      (async () => {
+        const before = new Set(Object.keys((await store.island()).residents));
+        try {
+          await fn();
+        } finally {
+          for (const id of Object.keys((await store.island()).residents))
+            if (!before.has(id)) brought.current.add(id);
+        }
+      })()
         .catch(raise)
         .finally(() => {
           writing.current = false;
-          wroteAt.current = Date.now();
+          setWritingNow(false);
         });
     },
-    [raise],
+    [store, raise],
   );
 
   const endConstruction = useCallback(() => {
@@ -221,8 +232,10 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   }, [store, child.id, gameData, say, write, walk, onBuilt]);
 
   return {
-    /** True while this tablet writes a build, an upgrade or a stone, or did in the last 2 s. */
-    builtHere: () => writing.current || Date.now() - wroteAt.current < 2000,
+    /** Whether this tablet's own build, upgrade or stone brought this resident. */
+    broughtHere: (id: string) => brought.current.has(id),
+    /** True while this tablet writes a build, an upgrade or a stone (who it brings is not known yet). */
+    writing: writingNow,
     /** The island and the Storehouse are read: the cards say what can be built. */
     ready: island !== undefined && inventory !== undefined,
     cards,
