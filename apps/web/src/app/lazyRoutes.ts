@@ -22,6 +22,10 @@ export const lazyRoute = {
   pairDevice: async () => ({ Component: (await parentArea()).PairDevicePage }),
   diagnostics: async () => ({ Component: (await parentArea()).DiagnosticsPage }),
   // The dev content browser (#20). It shares the Practice Pier's chunk (02 §6).
+  // The weekly event's scene (#25 slice 3): its own chunk, loaded when the child opens it.
+  festival: async () => ({
+    Component: (await import('@/festival/FestivalScene')).FestivalPage,
+  }),
   pier: async () => ({
     Component: (await import('@/workshops/practice-pier/PierPage')).PierPage,
   }),

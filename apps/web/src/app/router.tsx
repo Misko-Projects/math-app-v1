@@ -42,6 +42,7 @@ export const routes: RouteObject[] = [
           { index: true, Component: ChildHomePage },
           { path: 'workshop/:workshopId', Component: WorkshopHost },
           { path: 'pier', lazy: lazyRoute.pier },
+          { path: 'festival', lazy: lazyRoute.festival },
         ],
       },
       { path: 'welcome', lazy: lazyRoute.welcome, handle: FIRST_RUN_HOME },

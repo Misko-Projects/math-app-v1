@@ -3241,3 +3241,30 @@ ui.mastery.badge:
 ui.pair.label:
   text: "You and your buddy, {child} and {buddy}"
   level: K
+ui.festival.on:
+  text: "Something special is happening on the island!"
+  level: K
+ui.festival.storm:
+  text: "Soft grey clouds are over the island. Every answer helps them pass."
+  level: K
+ui.festival.party:
+  text: "The island is getting ready for a festival. Every answer helps."
+  level: K
+ui.festival.together:
+  text: "Everyone in the family can help."
+  level: K
+ui.festival.play:
+  text: "Let's help"
+  level: K
+ui.festival.turn:
+  text: "Good helping! There is more to do another time."
+  level: K
+ui.festival.done:
+  text: "We did it together!"
+  level: K
+ui.festival.rainbow:
+  text: "The clouds have passed. Look, a rainbow!"
+  level: K
+ui.festival.reward:
+  text: "Here is something new for your island."
+  level: K

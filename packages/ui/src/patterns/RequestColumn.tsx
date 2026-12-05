@@ -41,6 +41,11 @@ export interface RequestColumnProps {
    * default, owner's decision of 2026-12-04): the press pages the cards, so it is no tap to hear.
    */
   sayMore?: (waiting: number) => void;
+  /**
+   * Shown above the cards, never paged (the weekly event's sign, #25): the cards fill the room
+   * left under it, and "more" reaches the rest.
+   */
+  lead?: ReactNode;
 }
 
 /** Px between cards, and between the cards and the button that shows the others (06 §4). */
@@ -104,6 +109,7 @@ export function RequestColumn({
   screenHeight = 800,
   sayMore,
   recommended: pulse = 0,
+  lead,
 }: RequestColumnProps) {
   const { ageMode, speakOnTap } = useUiPreferences();
   const sizes = requestSizes(screenHeight, ageMode === 'k');
@@ -171,7 +177,12 @@ export function RequestColumn({
 
   if (all.length === 0)
     return (
-      <div className="flex min-h-0 flex-1 flex-col" data-testid="requests-none">
+      <div
+        className="flex min-h-0 flex-1 flex-col"
+        style={{ gap: GAP }}
+        data-testid="requests-none"
+      >
+        {lead}
         <SpeechBubble say="ui.island.none" tail="none" showText />
       </div>
     );
@@ -195,6 +206,7 @@ export function RequestColumn({
           />
         ))}
       </div>
+      {lead}
       <ul
         ref={list}
         className="flex min-h-0 flex-1 flex-col"

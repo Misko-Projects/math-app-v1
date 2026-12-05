@@ -23,6 +23,7 @@
 // Wind-down (04 §6.4, 05 §8): no item is ever in progress here, so the session ends at once with
 // the signal's reason and the sunset plays; one that came during a request plays on return.
 
+import { FESTIVAL_ITEMS } from '@number-island/engine/shell';
 import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
 import {
   BigButton,
@@ -76,6 +77,8 @@ import type { WindDownReason } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { ensureGradePlacement } from '@/data/gradePlacement';
 import { useGoals, useInventory, useIsland, useProfiles, useSettings } from '@/data/hooks';
+import { badgesFor } from '@/festival/CoopRow';
+import { FestivalSign } from '@/festival/FestivalSign';
 import { HoldToOpen } from '@/parent/HoldToOpen';
 import type { GateHeldState } from '@/parent/ParentGateScreen';
 import { childContext } from '@/runner/childContext';
@@ -369,6 +372,32 @@ export function IslandHub({
       .then((m) => m.settleBadges(store, child.id))
       .catch((e) => recordDiagnostic('badges.settle', e));
   }, [store, child.id]);
+  // The weekly event (#25 slice 3): started or completed once the island has its first plan, so
+  // the write never delays the requests (its rules load then).
+  const planned = plan !== null;
+  useEffect(() => {
+    if (!planned) return;
+    const go = () =>
+      void import('@/festival/settle')
+        .then((m) => m.settleFestival(store, gameData, child.id))
+        .catch((e) => recordDiagnostic('festival.settle', e));
+    const t = setTimeout(go, 0);
+    return () => clearTimeout(t);
+  }, [planned, store, gameData, child.id]);
+  const festivalOn = island?.festival.active ?? null;
+  const festivalDef = festivalOn
+    ? gameData.festivals.find((f) => f.id === festivalOn.festivalId)
+    : undefined;
+  const festivalSign =
+    festivalOn && festivalDef ? (
+      <FestivalSign
+        festival={festivalDef}
+        art={gameData.decor.find((d) => d.id === festivalDef.rewardDecor[0])?.art}
+        done={badgesFor(members, festivalOn.done)}
+        total={FESTIVAL_ITEMS}
+        onOpen={() => navigate(`/play/${child.id}/festival`)}
+      />
+    ) : undefined;
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -1123,6 +1152,7 @@ export function IslandHub({
               requests={cards}
               recommended={recommendedRequest(requests ?? [])}
               screenHeight={layout?.size.h ?? 800}
+              lead={festivalSign}
               // "2 more" from recorded clips: the number, then the word.
               sayMore={(n) => {
                 audio.cancelSpeech();
