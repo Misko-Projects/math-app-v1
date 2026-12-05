@@ -161,12 +161,20 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
     const ordering = (await stage.getByRole('button', { name: 'Number 1' }).count()) > 0;
     /** Badge k (1-based) onto an object: tap the badge, then the object's lane. */
     const badge = async (k: number, id: string) => {
-      await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click();
-      // The lane's drop pad, as the widget's own object tap does (a thin ribbon's middle can sit
-      // over the next lane's pad, so a pointer tap there may land in the next lane).
-      await stage
-        .locator(`[data-lane="${id}"] > .ni-clen__pad`)
-        .evaluate((el) => (el as HTMLElement).click());
+      // Until the badge stands in its lane: a tap made while the widget is still settling can be
+      // lost (seen about 1 run in 9), and then nothing is placed and Check stays disabled.
+      const placed = stage.locator(`[data-lane="${id}"] .ni-clen__badge[data-badge="${k - 1}"]`);
+      await expect(async () => {
+        if ((await placed.count()) === 0) {
+          await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click();
+          // The lane's drop pad, as the widget's own object tap does (a thin ribbon's middle can
+          // sit over the next lane's pad, so a pointer tap there may land in the next lane).
+          await stage
+            .locator(`[data-lane="${id}"] > .ni-clen__pad`)
+            .evaluate((el) => (el as HTMLElement).click());
+        }
+        await expect(placed).toHaveCount(1, { timeout: 500 });
+      }).toPass({ timeout: 5000 });
     };
     // The first try: the first object (pick), or the badges in the order shown (order): wrong
     // when that is not the answer.
