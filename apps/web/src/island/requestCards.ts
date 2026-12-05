@@ -8,7 +8,7 @@
 //   never nudged: the recommended card is the first request not bound to the tower. The order is
 //   the planner's. When every request is the tower's, the first is recommended, as before.
 
-import type { GameData, PlannedRequest, Recipe } from '@number-island/shared';
+import type { GameData, NarrationKey, PlannedRequest, Recipe } from '@number-island/shared';
 
 /** The optional workshop whose requests are never the recommended one. */
 const OPTIONAL_WORKSHOP = 'puzzle-tower';
@@ -32,4 +32,32 @@ export function recommendedRequest(
 ): number {
   const i = requests.findIndex((r) => r.workshopId !== OPTIONAL_WORKSHOP);
   return i === -1 ? 0 : i;
+}
+
+/**
+ * What a card says it makes, as narration keys, for its accessible name and its spoken line: the
+ * name of each material it makes (as before), or for a card that draws a piece of decor (a tower
+ * request) "A new thing for your island", so the words match the picture. The kit's decor has no
+ * names of its own (the decorate tray says "Thing 1").
+ */
+export function rewardWords(
+  reward: PlannedRequest['reward'],
+  gameData: Pick<GameData, 'materials' | 'decor'>,
+): NarrationKey[] {
+  const names = Object.keys(reward.materials as Recipe).flatMap(
+    (id) => gameData.materials.find((m) => m.id === id)?.name ?? [],
+  );
+  if (names.length > 0) return names as NarrationKey[];
+  return requestPictures(reward, gameData).length > 0 ? ['ui.puzzle.card' as NarrationKey] : [];
+}
+
+/**
+ * The requests that may open a strand's mini-placement (`placement/strand.ts`): not the tower's.
+ * A placement pays only the card's materials, and a tower card shows a piece of decor and makes
+ * none; the tower is optional, so a strand is placed from a request on the way.
+ */
+export function placementHosts<R extends Pick<PlannedRequest, 'workshopId'>>(
+  requests: readonly R[],
+): R[] {
+  return requests.filter((r) => r.workshopId !== OPTIONAL_WORKSHOP);
 }

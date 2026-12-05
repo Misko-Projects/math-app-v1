@@ -107,7 +107,7 @@ import {
   warmupDue,
   withWarmup,
 } from './planRequests';
-import { recommendedRequest, requestPictures } from './requestCards';
+import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
@@ -432,7 +432,7 @@ export function IslandHub({
       // The first request of a strand the child was never placed into is its mini-placement.
       const placement =
         step.strands?.findMiniPlacement(engine, {
-          requests: planned.requests,
+          requests: placementHosts(planned.requests),
           events: step.events,
           graph,
           child: ctx,
@@ -482,7 +482,7 @@ export function IslandHub({
 
   const materialOf = (id: string) => gameData.materials.find((m) => m.id === id);
   const hear = (request: PlannedRequest) => {
-    const names = Object.keys(request.reward.materials).flatMap((id) => materialOf(id)?.name ?? []);
+    const names = rewardWords(request.reward, gameData);
     // A Ten Turtle family's number is its name, on its tag: said once, first.
     const resident = gameData.residents.find((r) => r.id === request.residentId);
     const family = familyNumber(resident ? pebblingFromResident(resident) : null);
@@ -503,10 +503,7 @@ export function IslandHub({
     () =>
       requests?.map((request) => {
         const resident = gameData.residents.find((r) => r.id === request.residentId);
-        const names = Object.keys(request.reward.materials).flatMap((id) => {
-          const m = gameData.materials.find((x) => x.id === id);
-          return m ? text(m.name) : [];
-        });
+        const names = rewardWords(request.reward, gameData).map((key) => text(key));
         const spec = resident ? pebblingFromResident(resident) : null;
         const family = familyNumber(spec);
         return {

@@ -6,7 +6,7 @@ import type { PlannedRequest } from '@number-island/shared';
 import { type RequestCardInfo, RequestColumn, UiProvider } from '@number-island/ui';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { recommendedRequest, requestPictures } from './requestCards';
+import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
 
 afterEach(cleanup);
 
@@ -62,6 +62,40 @@ describe('recommendedRequest: the tower is never nudged; the order is the planne
   it('only tower requests: the first pulses, as before', () => {
     expect(recommendedRequest(at('puzzle-tower', 'puzzle-tower'))).toBe(0);
     expect(recommendedRequest([])).toBe(0);
+  });
+});
+
+describe('rewardWords: what a card says it makes matches its picture', () => {
+  it('materials: their names, as before', () => {
+    expect(rewardWords(reward({ materials: { plank: 2, gem: 1 } }), gameData)).toEqual([
+      'game.material.plank',
+      'game.material.gem',
+    ]);
+  });
+  it('materials and challenge decor: the materials only, as the picture', () => {
+    expect(rewardWords(reward({ materials: { gem: 1 }, decor: ['moon-lamp'] }), gameData)).toEqual([
+      'game.material.gem',
+    ]);
+  });
+  it('decor only (a tower card): a new thing for the island', () => {
+    expect(rewardWords(reward({ decor: ['moon-lamp'] }), gameData)).toEqual(['ui.puzzle.card']);
+  });
+  it('nothing drawn: nothing said', () => {
+    expect(rewardWords(reward({}), gameData)).toEqual([]);
+    expect(rewardWords(reward({ decor: ['not-in-the-kit'] }), gameData)).toEqual([]);
+  });
+});
+
+describe('placementHosts: a strand placement never opens from a tower card', () => {
+  it('drops the tower’s requests and keeps the order of the others', () => {
+    const rs = ['puzzle-tower', 'road-crew', 'puzzle-tower', 'practice-pier'].map(
+      (workshopId, i) => ({
+        workshopId,
+        id: `r${i}`,
+      }),
+    );
+    expect(placementHosts(rs).map((r) => r.id)).toEqual(['r1', 'r3']);
+    expect(placementHosts([rs[0] as (typeof rs)[number]])).toEqual([]);
   });
 });
 
