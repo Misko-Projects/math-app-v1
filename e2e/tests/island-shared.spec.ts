@@ -72,6 +72,23 @@ async function expectUncovered(page: Page, selector: string) {
   expect(covered).toEqual([]);
 }
 
+/**
+ * The shared island, named, with both children welcomed to it before: an unnamed island shows its
+ * sign where the family's row stands (#25), and this spec is about the family, not the name.
+ */
+async function seedNamedIsland(page: Page): Promise<void> {
+  await seedLocalEvents(page, [
+    ...sharedIslandEvents,
+    { type: 'island.named', childId: ADA.id, payload: { name: 'Shell' } },
+  ]);
+  await page.evaluate(
+    (ids) => {
+      for (const id of ids) localStorage.setItem(`ni.island.welcomed:${id.toLowerCase()}`, 'Shell');
+    },
+    [ADA.id, BEN.id],
+  );
+}
+
 for (const viewport of VIEWPORTS) {
   test(`two children's island at ${viewport.width} × ${viewport.height}: avatars, badges, the Storehouse and the building that lost its plots`, async ({
     page,
@@ -80,7 +97,7 @@ for (const viewport of VIEWPORTS) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize(viewport);
     await seedLocalChild(page, ADA, BEN);
-    await seedLocalEvents(page, sharedIslandEvents);
+    await seedNamedIsland(page);
     await openIsland(page, ADA.name);
     // The shared island's dock brings Marlo when the island opens and the home is free: his
     // arrival card shows (#25), and a tap sends it away before the home is used.
@@ -158,7 +175,7 @@ for (const viewport of VIEWPORTS) {
 
 test('the child whose building stood is not told anything', async ({ page }) => {
   await seedLocalChild(page, ADA, BEN);
-  await seedLocalEvents(page, sharedIslandEvents);
+  await seedNamedIsland(page);
   await openIsland(page, BEN.name);
   await expect(page.getByText('Hello! Who do you want to help?')).toBeVisible();
   await expect(page.locator('[data-island-avatar]')).toHaveCount(2);
