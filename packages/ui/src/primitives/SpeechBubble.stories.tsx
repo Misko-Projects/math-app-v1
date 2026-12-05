@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { clearSpies, expectTargetSize, spyAudio } from '../test-support/storyHelpers';
 import { NumberDisplay } from './NumberDisplay';
+import { ReplayButton } from './presets';
 import { SpeechBubble } from './SpeechBubble';
 
 const audio = spyAudio();
@@ -153,5 +154,34 @@ export const LongTextStress: Story = {
     const bubble = within(canvasElement).getByRole('button');
     await expect(bubble.scrollWidth).toBeLessThanOrEqual(bubble.clientWidth + 1);
     await expect(bubble.getBoundingClientRect().width).toBeLessThanOrEqual(341);
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8), in K mode: a tap
+ * that only asks to hear still speaks (the bubble, a number display); the replay button runs its
+ * own handler (the instruction again) and never speaks its label.
+ */
+export const HearOnlyWithSpeakOnTapOffK: Story = {
+  globals: { ageMode: 'k' },
+  args: { onReplay: fn() } as never,
+  render: (args) => (
+    <div style={{ display: 'flex', gap: 24, alignItems: 'center' }}>
+      <SpeechBubble say="game.guide.welcome" tail="left" />
+      <NumberDisplay value={7} />
+      <ReplayButton onPress={(args as unknown as { onReplay: () => void }).onReplay} />
+    </div>
+  ),
+  play: async ({ canvasElement, args }) => {
+    clearSpies(audio);
+    const canvas = within(canvasElement);
+    const [bubble, number, replay] = canvas.getAllByRole('button');
+    await userEvent.click(bubble as HTMLElement);
+    await expect(audio.say).toHaveBeenCalledWith('game.guide.welcome', undefined);
+    await userEvent.click(number as HTMLElement);
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 7 }]);
+    await userEvent.click(replay as HTMLElement);
+    await expect((args as unknown as { onReplay: () => void }).onReplay).toHaveBeenCalledTimes(1);
+    await expect(audio.say).toHaveBeenCalledTimes(1);
   },
 };

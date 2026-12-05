@@ -454,7 +454,9 @@ export function FractionLineWidget({
           const kk = typeof action.args?.k === 'number' ? Math.floor(action.args.k) : 0;
           for (let i = 1; i <= kk; i += 1) {
             setShownHops(i);
-            if (speakOnTap) sayNumber(i);
+            // A worked solution's hop count is the lesson's narration, not a tap: it speaks
+            // whatever speakOnTap says (owner's decision, 2026-12-04).
+            sayNumber(i);
             await pause(380);
             if (!alive.current) return;
           }
@@ -674,7 +676,9 @@ export function FractionLineWidget({
                   onClick={() => {
                     if (!interactive) return;
                     trace('tap', 'dot');
-                    if (speakOnTap) say('ui.frac.dot');
+                    // A click on the dot only asks to hear (a drag moves it): it speaks whatever
+                    // speakOnTap says (owner's decision, 2026-12-04).
+                    say('ui.frac.dot');
                   }}
                   style={dragAt && press.current?.dot ? { visibility: 'hidden' } : undefined}
                 />

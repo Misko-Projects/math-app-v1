@@ -197,6 +197,7 @@ export const StatesG1: Story = {
 
 /** A spoken label (06 §5): in K mode a press says the label, then acts. */
 export const SpokenLabel: Story = {
+  parameters: { ui: { speakOnTap: true } },
   globals: { ageMode: 'k' },
   play: async ({ canvasElement, args }) => {
     clearSpies(audio);

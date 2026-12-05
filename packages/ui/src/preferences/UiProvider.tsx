@@ -26,7 +26,10 @@ export interface UiPreferences {
   tapOnly: boolean;
   /** 06 §4/§7 snap distance for drag targets, in CSS px. */
   snapRadiusPx: number;
-  /** 06 §5: tapping a number, coin or shape speaks its name. */
+  /**
+   * 06 §5: tapping a number, coin or shape speaks its name, and K-mode buttons speak their label.
+   * Off by default (owner's decision of 2026-12-04); a tap that only asks to hear speaks anyway.
+   */
   speakOnTap: boolean;
 }
 
@@ -70,7 +73,7 @@ const defaultValue: UiContextValue = {
   reducedMotion: false,
   tapOnly: false,
   snapRadiusPx: DEFAULT_SNAP_RADIUS_PX,
-  speakOnTap: true,
+  speakOnTap: false,
   audio: null,
   narrationText: fallbackNarrationText,
 };
@@ -109,7 +112,7 @@ export function UiProvider({
   reducedMotion,
   tapOnly = false,
   snapRadiusPx = DEFAULT_SNAP_RADIUS_PX,
-  speakOnTap = true,
+  speakOnTap = false,
   audio = null,
   narrationText = fallbackNarrationText,
   className,

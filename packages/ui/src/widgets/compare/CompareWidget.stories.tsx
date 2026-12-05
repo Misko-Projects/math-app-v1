@@ -369,7 +369,7 @@ export const MatchLinesK: Story = {
   // In the workshop's tablet widget area (1226 × 493), as the evidence shows it.
   render: inArea('tablet'),
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: matchMore, tier: 'concrete' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -458,7 +458,7 @@ export const SameOrNotK: Story = {
   // In the workshop's tablet widget area (1226 × 493), as the evidence shows it.
   render: inArea('tablet'),
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: sameOrNot, tier: 'concrete' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -485,7 +485,7 @@ export const SameOrNotK: Story = {
 export const SymbolTap: Story = {
   // In the workshop's tablet widget area (1226 × 493), as the evidence shows it.
   render: inArea('tablet'),
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: symbol, tier: 'abstract' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -699,7 +699,7 @@ export const LineSidesSpeechK: Story = {
 /** A labelled mark (0–100 lines) speaks its number when its side is tapped. */
 export const LabelledLineSpeechK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: hundredLines, tier: 'pictorial' },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -713,7 +713,7 @@ export const LabelledLineSpeechK: Story = {
 /** Tapping a side that is a number speaks it (06 §5). */
 export const NumeralSidesK: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: { ...symbol, ask: 'more' }, tier: 'abstract' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -1427,7 +1427,7 @@ async function expectCompareFits(
  */
 export const MatchTenFallbackKMin: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   args: { config: matchTen, tier: 'concrete' },
   render: inArea('landscapeMin'),
   play: async ({ canvasElement, args, parameters }) => {
@@ -2153,6 +2153,27 @@ export const FractionStripsSameWhole: Story = {
     for (const l of labels) await expect(l).not.toMatch(/third|eighth/);
     // A tap picks the side and stays silent, as FRA.08's taps were (PR #139 review).
     await userEvent.click(root.querySelector('[data-id="left"]') as HTMLElement);
+    await expect(audio.say).not.toHaveBeenCalled();
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): in side-pick mode a side is an answer, so tapping it picks it quietly. (Operand mode, where a
+ * side only asks to hear and speaks with the setting off, is `OperandSpeechK`.)
+ */
+export const SpeakOnTapOffSidePickK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { audio: spyAudio() } },
+  args: { config: { ...symbol, ask: 'more' }, tier: 'abstract' },
+  play: async ({ canvasElement, args, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    await userEvent.click(canvas.getByRole('button', { name: 'Right side: 21' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'choice', id: 'right' });
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
     await expect(audio.say).not.toHaveBeenCalled();
   },
 };

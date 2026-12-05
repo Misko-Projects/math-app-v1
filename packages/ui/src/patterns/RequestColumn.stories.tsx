@@ -236,6 +236,7 @@ export const FamilyAsking: Story = {
 /** "1 more" is said from recorded clips when the island gives it a voice: the number, then "more". */
 const sayMore = fn();
 export const MoreSaysFromClips: Story = {
+  parameters: { ui: { speakOnTap: true } },
   render: () => (
     <div className="bg-sea-light p-4">
       <div className="flex flex-col" style={{ width: 296, height: 452 }} data-testid="column-area">

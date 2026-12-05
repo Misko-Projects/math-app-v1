@@ -209,7 +209,7 @@ const check = (root: HTMLElement) => within(root).getByRole('button', { name: 'C
  */
 export const PictureHowManyKTablet: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('tablet'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -246,7 +246,7 @@ export const PictureHowManyKTablet: Story = {
  */
 export const BarDifferenceTablet: Story = {
   args: { config: barDifference },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('tablet'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -302,7 +302,7 @@ export const BarDifferenceLandscapeMin: Story = {
 export const PictureLeastKLandscapeMin: Story = {
   globals: { ageMode: 'k' },
   args: { config: pictureLeast },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('landscapeMin'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -1010,5 +1010,41 @@ export const Dat03PointMark: Story = {
     await expect(lanes).toHaveLength(1);
     await expect(root.querySelectorAll('.ni-chart__lane')).toHaveLength(1);
     await expect(root.querySelector('.ni-bgr__display')?.textContent ?? '').toBe('');
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): a category label in a how-many or difference question only asks to hear, so it speaks; the
+ * number keys are quiet.
+ */
+export const SpeakOnTapOffDifferenceLabelSpeaks: Story = {
+  args: { config: barDifference },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(within(root).getByRole('button', { name: '6' }));
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    await userEvent.click(within(root).getByRole('button', { name: 'shells' }));
+    await expect(audio.say).toHaveBeenCalledWith('noun.shell.many', undefined);
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): in a which-one question the label is the choice, so tapping it picks quietly.
+ */
+export const SpeakOnTapOffChoicePicksQuietly: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: pictureLeast },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    const shells = within(root).getByRole('button', { name: 'shells' });
+    await userEvent.click(shells);
+    await expect(shells).toHaveAttribute('aria-pressed', 'true');
+    await expect(audio.say).not.toHaveBeenCalled();
   },
 };

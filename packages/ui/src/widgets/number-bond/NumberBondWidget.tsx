@@ -309,7 +309,8 @@ export function NumberBondWidget({
     const known = given(config, slot);
     if (known !== null) {
       trace('tap', slot);
-      if (speakOnTap) sayNumber(known);
+      // A given part: the tap only asks to hear, so it speaks whatever speakOnTap says.
+      sayNumber(known);
       return;
     }
     setActive(slot);

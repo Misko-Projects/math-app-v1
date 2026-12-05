@@ -238,8 +238,9 @@ export function PuzzleGridWidget({
 
   // ---------- child input ----------
 
-  const speak = (value: PuzzleValue) => {
-    if (!prefs.speakOnTap || value === '') return;
+  /** `hearOnly`: a fixed clue, whose tap changes nothing, speaks whatever speakOnTap says. */
+  const speak = (value: PuzzleValue, hearOnly = false) => {
+    if ((!prefs.speakOnTap && !hearOnly) || value === '') return;
     if (typeof value === 'number') sayNumber(value);
     else if (PIECE_NAME[value]) say(PIECE_NAME[value]);
   };
@@ -264,7 +265,8 @@ export function PuzzleGridWidget({
     // Touching a box changes nothing in it: the mark stays until a box changes.
     setInvite(null);
     trace('tap', `cell-${r}-${c}`);
-    speak(valueAt(stateRef.current, r, c));
+    // A fixed clue only asks to hear, so it speaks whatever speakOnTap says (owner's decision, 2026-12-04); a blank moves the cursor, so it follows speakOnTap.
+    speak(valueAt(stateRef.current, r, c), !isBlank(r, c));
     if (isBlank(r, c)) moveCursor([r, c]);
   };
   /** Puts a tray value in the current box; true when it went in. */

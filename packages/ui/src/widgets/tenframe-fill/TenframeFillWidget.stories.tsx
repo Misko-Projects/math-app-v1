@@ -281,7 +281,7 @@ export const Keyboard: Story = {
 export const StandardFillK: Story = {
   globals: { ageMode: 'k' },
   args: { config: show7Standard },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

@@ -168,7 +168,7 @@ async function showCell(root: HTMLElement, n: number) {
 
 /** Next (G1): 12 has a start flag; tap 13 (it speaks), check → number 13. Cell size rule. */
 export const Next: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
@@ -1036,7 +1036,7 @@ export const PatternGivenG1MinLandscape: Story = {
 export const PatternGivenKPortrait: Story = {
   globals: { ageMode: 'k' },
   args: { config: grow },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('portrait'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -1128,5 +1128,37 @@ export const PatternGivenWindowWithFrom: Story = {
     await expectHcFits(canvasElement, root, 'g1-up');
     await expect(givenCells(root)).toEqual([64, 74, 84]);
     await expect(traceOf(args.onInteract)).toEqual([]);
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): in pattern mode a given term only asks to hear, so it speaks; a cell the child picks is quiet.
+ */
+export const SpeakOnTapOffPatternGivenSpeaks: Story = {
+  args: { config: grow },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(cell(root, 10));
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    await userEvent.click(cell(root, 4));
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 4 }]);
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): in next mode a tap on a cell selects it, so it is quiet.
+ */
+export const SpeakOnTapOffNextSelectsQuietly: Story = {
+  args: { config: next },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(cell(root, 30));
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
   },
 };

@@ -9,7 +9,12 @@ import {
   expectSingleInvite,
   inArea,
 } from '../../test-support/fractionStoryArea';
-import { expectTargetGaps, expectTargetSize, pointerDrag } from '../../test-support/storyHelpers';
+import {
+  expectTargetGaps,
+  expectTargetSize,
+  pointerDrag,
+  spyAudio,
+} from '../../test-support/storyHelpers';
 import {
   expectPointerOn,
   expectTraceOrdered,
@@ -412,12 +417,18 @@ export const DemoPartition: Story = {
 
 const hopController: WidgetDemo = createDemoController({ strict: true });
 
-/** Demo on a place item: three hops of a fourth land the dot on 3/4; a label writes 1/4. */
+/**
+ * Demo on a place item: three hops of a fourth land the dot on 3/4; a label writes 1/4. The hops
+ * are counted aloud with speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): a worked solution is narration, not a tap.
+ */
 export const DemoHops: Story = {
   args: { config: placeFourths, disabled: true, demo: hopController },
-  play: async ({ canvasElement }) => {
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     const root = await findWidget(canvasElement, ROOT);
     await hopController.play({ op: 'hop', args: { k: 3 } });
+    for (const n of [1, 2, 3]) await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: n }]);
     await expect(root.querySelector('.ni-fline__hops')).toHaveAttribute('data-hops', '3');
     await expect(root.querySelectorAll('.ni-fline__hop')).toHaveLength(3);
     await hopController.play({ op: 'label', args: { a: 1, b: 4 } });

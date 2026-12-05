@@ -342,7 +342,9 @@ export function PatternExtendWidget({
       return;
     }
     trace('tap', `tok-${i}`);
-    if (speakOnTap) speakToken(token);
+    // Outside core mode the tap only asks to hear, so it speaks whatever speakOnTap says (owner's
+    // decision, 2026-12-04); in core mode it also marks the band, so it follows speakOnTap.
+    if (speakOnTap || mode !== 'core') speakToken(token);
     if (mode !== 'core') return;
     setInvite(null);
     // A tap on the band takes it off (the mark is undone where it sits).
@@ -882,7 +884,8 @@ export function PatternExtendWidget({
                   onClick={() => {
                     if (!interactive) return;
                     trace('tap', `tok-${i}`);
-                    if (speakOnTap) say('ui.widget.pattern.pair', { in: x, out });
+                    // A tap that only asks to hear speaks whatever speakOnTap says (owner's decision, 2026-12-04).
+                    say('ui.widget.pattern.pair', { in: x, out });
                   }}
                 >
                   {/* The numbers print through CSS: the pair's name says them ("In 7, out 10"). */}

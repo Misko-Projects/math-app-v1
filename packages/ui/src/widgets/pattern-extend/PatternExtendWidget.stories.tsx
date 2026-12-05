@@ -245,7 +245,7 @@ async function expectShowsSequence(root: HTMLElement, sequence: (PatternToken | 
  */
 export const ObjectsExtendKTablet: Story = {
   globals: { ageMode: 'k' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('tablet'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -280,7 +280,7 @@ export const ObjectsExtendKTablet: Story = {
 export const ShapesFillTouchKLandscapeMin: Story = {
   globals: { ageMode: 'k' },
   args: { config: shapesFillK, tier: 'pictorial' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('landscapeMin'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -452,7 +452,7 @@ export const CoreDrag: Story = {
  */
 export const NumbersTypedLandscapeMin: Story = {
   args: { config: numbers, tier: 'abstract' },
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   render: inArea('landscapeMin'),
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
@@ -1289,5 +1289,40 @@ export const MachineKeyboard: Story = {
     check(root).focus();
     await userEvent.keyboard('{Enter}');
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [8, 16] });
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): in extend mode a shown unit only asks to hear, so it speaks; picking a unit for the blank is
+ * quiet.
+ */
+export const SpeakOnTapOffExtendShownUnitSpeaksK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(units(root)[1] as HTMLElement);
+    await expect(audio.say).not.toHaveBeenCalled();
+    await userEvent.click(cell(root, 0));
+    await expect(audio.say).toHaveBeenCalledTimes(1);
+  },
+};
+
+/**
+ * speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): in core mode a tap on a unit marks the band, so it is quiet.
+ */
+export const SpeakOnTapOffCoreMarksQuietlyK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: objectsCoreK },
+  parameters: { ui: { audio: spyAudio() } },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    await userEvent.click(cell(root, 0));
+    await expect(cell(root, 0)).toHaveAttribute('data-pending', 'true');
+    await expect(audio.say).not.toHaveBeenCalled();
   },
 };

@@ -134,7 +134,7 @@ async function expectLineTrue(root: HTMLElement, price: number) {
  * name; the line hops exactly; check sends the change. Sizes: coins ≥ 64 px, ≥ 12 px apart.
  */
 export const CountUpByTapping: Story = {
-  parameters: { ui: { audio: spyAudio() } },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

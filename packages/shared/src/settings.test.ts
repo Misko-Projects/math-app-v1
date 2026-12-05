@@ -34,7 +34,7 @@ describe('withSettingDefaults (child)', () => {
         captions,
         tapOnly: false,
         snapRadiusPx: 48,
-        speakOnTap: true,
+        speakOnTap: false, // the owner's decision of 2026-12-04 (02 §5.8)
         weeklyGoal: goal,
       });
       expect(childSettingsSchema.parse(s)).toEqual(s);
