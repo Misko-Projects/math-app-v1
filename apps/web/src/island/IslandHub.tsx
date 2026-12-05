@@ -933,10 +933,11 @@ export function IslandHub({
               onFocus={(e) => {
                 if (e.currentTarget.matches(':focus-visible')) say('ui.avatar.change');
               }}
-              aria-label={text('ui.pair.label', {
-                child: child.name,
-                buddy: buddy?.name ?? '',
-              })}
+              aria-label={
+                buddy
+                  ? text('ui.pair.label', { child: child.name, buddy: buddy.name })
+                  : text('ui.avatar.change')
+              }
               data-testid="island-change-look"
               data-buddy={buddy?.id ?? ''}
               className="relative flex h-[80px] shrink-0 items-end rounded-pill bg-paper/90 py-2 pr-1 pl-1 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"

@@ -286,7 +286,11 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
   await page.clock.runFor(4500);
   await expect(page.getByTestId('construction')).toHaveCount(0);
   const after = await localEvents(page);
-  const tail = after.slice(events.length).map((e) => e.type);
+  // A mastery badge the island settles meanwhile (#25) is its own write, not part of the upgrade.
+  const tail = after
+    .slice(events.length)
+    .filter((e) => !(e.type === 'collection.unlocked' && e.payload.kind === 'badge'))
+    .map((e) => e.type);
   const up = tail.indexOf('building.upgraded');
   expect(tail.slice(up, up + 3)).toEqual([
     'building.upgraded',
