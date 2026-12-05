@@ -11,26 +11,46 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { PuzzleTowerArt, StitchedStar } from './PuzzleScene';
 
 /**
- * Stands a piece of art on the row's baseline: the kit's decor leaves a different margin under
- * each piece (a telescope's feet, a statue's plinth), so the drawn foot is measured and the piece
- * moved down by what is left under it. The tower's foot is its box's bottom, so the two share it.
+ * Stands a picture on the row's ground line: each picture (the tower, a piece of the kit's decor,
+ * the star) leaves a different margin under what it draws (a telescope's feet, a statue's plinth),
+ * so what is drawn is measured and the picture moved down by what is left under it. A picture
+ * drawn taller than the row holds (`fit`; the kit's thin pieces reach past their box) is made
+ * smaller, from its foot, so it is never cut. Measured as fractions of the drawn box, so the entry
+ * motion's scale changes nothing.
  */
-function OnGround({ children }: { children: ReactNode }) {
+function OnGround({ children, fit = false }: { children: ReactNode; fit?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [drop, setDrop] = useState(0);
+  const [place, setPlace] = useState({ drop: 0, scale: 1 });
   useLayoutEffect(() => {
     const svg = ref.current?.querySelector('svg');
-    // In the art's own units, so the entry motion's scale does not change what is measured.
-    if (!svg || typeof svg.getBBox !== 'function') return;
-    const view = svg.viewBox.baseVal;
-    const drawn = svg.getBBox();
-    if (!view || view.height === 0 || drawn.height === 0) return;
-    const scale = svg.clientHeight / view.height;
-    const under = view.y + view.height - (drawn.y + drawn.height);
-    setDrop(Math.max(0, Math.round(under * scale)));
-  }, []);
+    if (!svg) return;
+    const box = svg.getBoundingClientRect();
+    const shapes = [...svg.querySelectorAll('path, ellipse, circle, rect, polygon, line')]
+      .map((n) => n.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+    if (shapes.length === 0 || box.height === 0) return;
+    // From screen px (any scale above) to the picture's own layout px.
+    const k = svg.clientHeight / box.height;
+    const foot = Math.max(...shapes.map((r) => r.bottom));
+    const top = Math.min(...shapes.map((r) => r.top));
+    const under = (box.bottom - foot) * k;
+    const tall = (foot - top) * k;
+    const row = ref.current?.closest<HTMLElement>('[data-ground-row]');
+    const room = row
+      ? row.clientHeight - Number.parseFloat(getComputedStyle(row).paddingBottom)
+      : 0;
+    const scale = fit && room > 0 && tall > room - 2 ? (room - 2) / tall : 1;
+    setPlace({ drop: under * scale, scale });
+  }, [fit]);
   return (
-    <span ref={ref} className="block leading-[0]" style={{ transform: `translateY(${drop}px)` }}>
+    <span
+      ref={ref}
+      className="block leading-[0]"
+      style={{
+        transform: `translateY(${place.drop.toFixed(2)}px) scale(${place.scale.toFixed(4)})`,
+        transformOrigin: '50% 100%',
+      }}
+    >
       {children}
     </span>
   );
@@ -62,13 +82,18 @@ export function PuzzleParade({
       data-piece={Piece ? piece : 'none'}
     >
       <div className="ni-ptower-panel__hill absolute inset-x-0 bottom-0 h-[22px]" />
-      <div className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-3 ps-6 pe-4 pb-[14px]">
+      <div
+        className="relative flex h-[clamp(6rem,calc(100dvh-31.25rem),12rem)] items-end gap-3 ps-6 pe-4 pb-[14px]"
+        data-ground-row
+      >
         <div
           aria-hidden="true"
           className={`flex flex-none items-end ${reduced ? '' : 'ni-ptower-arrive'}`}
           data-testid="tower-parade-building"
         >
-          <PuzzleTowerArt size={42} />
+          <OnGround>
+            <PuzzleTowerArt size={42} />
+          </OnGround>
         </div>
         <div
           role="img"
@@ -83,21 +108,25 @@ export function PuzzleParade({
                   className="ni-ptower-star-out absolute bottom-0 leading-[0]"
                   data-part="parade-star"
                 >
-                  <StitchedStar done={1} total={1} size={STAR_ART} />
+                  <OnGround>
+                    <StitchedStar done={1} total={1} size={STAR_ART} />
+                  </OnGround>
                 </span>
               )}
               <span
                 className={`relative leading-[0] ${reduced ? '' : 'ni-ptower-piece-in'}`}
                 data-parade-piece={piece}
               >
-                <OnGround>
+                <OnGround fit>
                   <Piece size={PIECE_ART} />
                 </OnGround>
               </span>
             </>
           ) : (
             <span className="leading-[0]" data-part="parade-star">
-              <StitchedStar done={done} total={total} size={STAR_ART} needle={false} />
+              <OnGround>
+                <StitchedStar done={done} total={total} size={STAR_ART} needle={false} />
+              </OnGround>
             </span>
           )}
         </div>

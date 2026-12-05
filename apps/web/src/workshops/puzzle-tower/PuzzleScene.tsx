@@ -352,11 +352,16 @@ export function PuzzleBottom({
       <div className="ni-ptower-beads flex min-w-0 flex-none max-[899px]:-my-2">
         <Beads done={done} total={total} />
       </div>
-      <div className="min-w-0 flex-1" style={{ height: H }} aria-hidden="true" data-part="hill" />
+      <div
+        className="-my-[11px] min-w-0 flex-1"
+        style={{ height: H }}
+        aria-hidden="true"
+        data-part="hill"
+      />
       <div className="-my-[11px] flex-none leading-[0]" data-testid="tower-building">
         <PuzzleTowerArt />
       </div>
-      <div className="-my-2.5 flex flex-none items-center" key={view === 'made' ? moment.key : 0}>
+      <div className="-my-3 flex flex-none items-center" key={view === 'made' ? moment.key : 0}>
         <StarPocket done={done} total={total} view={view} loose={loose} />
       </div>
     </div>
