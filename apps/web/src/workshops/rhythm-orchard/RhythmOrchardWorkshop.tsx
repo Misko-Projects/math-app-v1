@@ -9,7 +9,7 @@
 
 import type { AnyEventEnvelope } from '@number-island/shared';
 import { useUiPreferences } from '@number-island/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppServices, useChildSettings } from '@/app/AppServices';
 import { createPaidLedger, payOrder } from '../play/payOrder';
 import { type PlayScene, RequestPlay, type SceneMoment } from '../play/RequestPlay';
@@ -18,7 +18,7 @@ import type { AppWorkshopProps } from '../types';
 import { bestRun, ghostPlace, ghostShown, type Run } from './ghost';
 import { OrchardParade } from './OrchardParade';
 import { FruitFlight, isOrchardProduct, OrchardBottom, orchardGround } from './OrchardScene';
-import { beatMs, paceFor, paceSamples } from './pacing';
+import { beatMs, createBeatBook, paceFor, paceSamples } from './pacing';
 
 export default function RhythmOrchardWorkshop({
   request,
@@ -54,17 +54,13 @@ export default function RhythmOrchardWorkshop({
   );
 
   // The beat of each question, fixed when it first appears: never changed while it is open.
-  const beats = useRef(new Map<string | number, number>());
-  const beatFor = (moment: SceneMoment): number => {
-    const known = beats.current.get(moment.key);
-    if (known !== undefined) return known;
-    const pace = moment.item
-      ? paceFor(samples, moment.item, content.store.graph, isK).ms
-      : paceFor(samples, { skillId: '', params: {} }, content.store.graph, isK).ms;
-    const beat = beatMs(pace);
-    beats.current.set(moment.key, beat);
-    return beat;
-  };
+  const beats = useMemo(() => createBeatBook(), []);
+  const beatFor = (moment: SceneMoment): number =>
+    beats(moment.key, () =>
+      beatMs(
+        paceFor(samples, moment.item ?? { skillId: '', params: {} }, content.store.graph, isK).ms,
+      ),
+    );
 
   const scene = useMemo<PlayScene>(
     () => ({
@@ -104,8 +100,8 @@ export default function RhythmOrchardWorkshop({
       ),
       parade: (summary) => <OrchardParade picked={summary.materials.fruit ?? 0} />,
     }),
-    // biome-ignore lint/correctness/useExhaustiveDependencies: beatFor reads refs and the pace inputs below
-    [order, tally, ledger, best, childId, startedAt, samples, isK],
+    // biome-ignore lint/correctness/useExhaustiveDependencies: beatFor reads the beat book and the pace inputs below
+    [order, tally, ledger, best, childId, startedAt, samples, isK, beats],
   );
 
   return (

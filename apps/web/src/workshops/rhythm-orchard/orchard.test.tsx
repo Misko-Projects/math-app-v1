@@ -1,0 +1,317 @@
+// The Rhythm Orchard (#33 W12): the tray's truth, the per-fact pacing, the ghost, and no hurry.
+// Waiting changes nothing on the screen and nothing the orchard records; the item reaches the band
+// only as a sway duration; the ghost shows only for grade 1+ with the setting on and a best run.
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { AnyEventEnvelope, AttemptPayload, Recipe } from '@number-island/shared';
+import { UiProvider } from '@number-island/ui';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dealMaterials } from '@/runner/TaskRunner';
+import { createPaidLedger, payOrder, viewFor } from '../play/payOrder';
+import type { SceneMoment } from '../play/RequestPlay';
+import { createTrayTally } from '../play/tray';
+import { rhythmOrchard } from '.';
+import { bestRun, ghostPlace, ghostShown, runOf } from './ghost';
+import { isOrchardProduct, OrchardBottom } from './OrchardScene';
+import {
+  BEAT_MAX_MS,
+  BEAT_MIN_MS,
+  beatMs,
+  createBeatBook,
+  factKey,
+  type PaceSample,
+  paceFor,
+  paceSamples,
+} from './pacing';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const CHILD = 'c1';
+const graph = {
+  skills: {
+    'ADD.06': { fluency: { medianLatencyMs: 3000 } },
+    'MUL.09': { fluency: { medianLatencyMs: 4000 } },
+    'FRA.17': {},
+  },
+} as never;
+
+let seq = 0;
+function attempt(p: Partial<AttemptPayload> & { latencyMs: number }, childId = CHILD) {
+  seq += 1;
+  return {
+    id: `e${seq}`,
+    childId,
+    ts: seq,
+    type: 'attempt',
+    payload: {
+      skillId: 'ADD.06',
+      params: { a: 3, b: 4, op: '+', unknown: 'result' },
+      correct: true,
+      attemptNo: 1,
+      hintsUsed: 0,
+      context: 'practice',
+      workshopId: 'rhythm-orchard',
+      ...p,
+    },
+  } as unknown as AnyEventEnvelope;
+}
+const event = (type: string, payload: object, childId = CHILD) => {
+  seq += 1;
+  return { id: `e${seq}`, childId, ts: seq, type, payload } as unknown as AnyEventEnvelope;
+};
+
+describe('the orchard makes fruit, one per right answer (04 §6.3)', () => {
+  it('registers fruit only, number-pad and numeral-pick, and no planner strands', () => {
+    expect(rhythmOrchard.produces).toEqual(['fruit']);
+    expect(rhythmOrchard.formats).toEqual(['number-pad', 'numeral-pick']);
+    expect(rhythmOrchard.strands).toEqual([]);
+    expect(rhythmOrchard.routeStrands).toEqual(['ADD', 'MUL']);
+  });
+
+  // The planned lengths: 7 (K) and 9 (G2/G3) fruit; every length up to 10 is checked.
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('tray place k is fruit the runner pays, %i fruit', (n) => {
+    const reward: Recipe = { fruit: n };
+    const places = payOrder(reward, isOrchardProduct);
+    expect(places).toHaveLength(n);
+    for (let k = 1; k <= n; k += 1) expect(dealMaterials(reward, k)).toEqual({ fruit: k });
+  });
+
+  const places = payOrder({ fruit: 7 }, isOrchardProduct);
+  const given = { widget: {} as never, response: {} as never };
+  const right = { kind: 'right', say: 'fb.correct.1' } as const;
+  const again = { kind: 'again', say: 'fb.retry' } as const;
+  it('picked only by a right answer that paid; a wrong try leaves the fruit waiting', () => {
+    expect(viewFor({ key: 1, cue: null, given: null }, places, null, 0)).toBeNull();
+    expect(viewFor({ key: 2, cue: right, given }, places, { key: 2, unit: 2 }, 3)).toEqual({
+      product: 'fruit',
+      made: true,
+    });
+    expect(viewFor({ key: 3, cue: right, given }, places, { key: 2, unit: 2 }, 3)).toBeNull();
+    expect(viewFor({ key: 4, cue: again, given }, places, null, 3)).toEqual({
+      product: 'fruit',
+      made: false,
+    });
+    expect(viewFor({ key: 5, cue: again, given }, places, null, 7)).toBeNull();
+  });
+});
+
+describe('per-fact pacing (05 §4 W12; P = clamp(L / 3, 1500, 3000) ms)', () => {
+  const q = (params: Record<string, number | string>, skillId = 'ADD.06') => ({ skillId, params });
+
+  it('one fact whatever its order for + and ×; a difference keeps its order', () => {
+    expect(factKey({ a: 3, b: 4, op: '+', unknown: 'result' })).toBe(
+      factKey({ a: 4, b: 3, op: '+', unknown: 'result' }),
+    );
+    expect(factKey({ a: 7, b: 6 })).toBe(factKey({ a: 6, b: 7, op: '×' }));
+    expect(factKey({ a: 7, b: 3, op: '-' })).not.toBe(factKey({ a: 3, b: 7, op: '-' }));
+    expect(factKey({ n: 4 })).toBeNull();
+  });
+
+  it('a fact never seen: the child’s own pace on the skill', () => {
+    const samples: PaceSample[] = [
+      { skillId: 'ADD.06', fact: factKey({ a: 2, b: 5, op: '+' }), latencyMs: 6000 },
+      { skillId: 'ADD.06', fact: factKey({ a: 1, b: 8, op: '+' }), latencyMs: 7200 },
+    ];
+    expect(paceFor(samples, q({ a: 3, b: 4, op: '+' }), graph, false)).toEqual({
+      ms: 6600,
+      from: 'skill',
+    });
+    expect(beatMs(6600)).toBe(2200);
+  });
+
+  it('a new skill: the content’s fluency median, and × 1.5 in kindergarten', () => {
+    expect(paceFor([], q({ a: 3, b: 4, op: '+' }), graph, false)).toEqual({
+      ms: 3000,
+      from: 'content',
+    });
+    expect(paceFor([], q({ a: 3, b: 4, op: '+' }), graph, true)).toEqual({
+      ms: 4500,
+      from: 'content',
+    });
+    expect(beatMs(4500)).toBe(BEAT_MIN_MS);
+  });
+
+  it('a slow fact sways at the slowest beat, never slower', () => {
+    const fact = factKey({ a: 7, b: 8, op: '×' });
+    const samples = [12000, 15000, 14000].map((latencyMs) => ({
+      skillId: 'MUL.09',
+      fact,
+      latencyMs,
+    }));
+    const pace = paceFor(samples, q({ a: 8, b: 7 }, 'MUL.09'), graph, false);
+    expect(pace).toEqual({ ms: 14000, from: 'fact' });
+    expect(beatMs(pace.ms)).toBe(BEAT_MAX_MS);
+  });
+
+  it('a fast fact sways at the fastest beat, never faster', () => {
+    const fact = factKey({ a: 2, b: 2, op: '+' });
+    const samples = [900, 1100].map((latencyMs) => ({ skillId: 'ADD.06', fact, latencyMs }));
+    const pace = paceFor(samples, q({ a: 2, b: 2, op: '+' }), graph, false);
+    expect(pace.from).toBe('fact');
+    expect(beatMs(pace.ms)).toBe(BEAT_MIN_MS);
+  });
+
+  it('a review of another skill without a fluency median: the abstract expected latency', () => {
+    expect(paceFor([], q({}, 'FRA.17'), graph, false)).toEqual({ ms: 8000, from: 'content' });
+  });
+
+  it('reads only this child’s correct, unhinted first tries outside lessons and placement', () => {
+    const events = [
+      attempt({ latencyMs: 1000 }),
+      attempt({ latencyMs: 2000, correct: false }),
+      attempt({ latencyMs: 3000, attemptNo: 2 }),
+      attempt({ latencyMs: 4000, hintsUsed: 1 }),
+      attempt({ latencyMs: 5000, context: 'lesson' }),
+      attempt({ latencyMs: 6000 }, 'c2'),
+      event('request.completed', { workshopId: 'rhythm-orchard', endedEarly: false }),
+    ];
+    expect(paceSamples(events, CHILD).map((s) => s.latencyMs)).toEqual([1000]);
+  });
+
+  it('a question keeps the beat it first got, while the log changes under it', () => {
+    const book = createBeatBook();
+    expect(book('q1', () => 2200)).toBe(2200);
+    expect(book('q1', () => 1500)).toBe(2200);
+    expect(book('q2', () => 1500)).toBe(1500);
+  });
+});
+
+// ---------------------------------------------------------------- the band
+
+const ORDER = payOrder({ fruit: 7 }, isOrchardProduct);
+function band(moment: Partial<SceneMoment>, beat: number, ghostAt: number | null = null, lit = 2) {
+  const tally = createTrayTally();
+  tally.set({ lit });
+  return (
+    <UiProvider ageMode="k" reducedMotion={false} narrationText={(k) => k}>
+      <OrchardBottom
+        done={lit + 1}
+        total={7}
+        order={ORDER}
+        tally={tally}
+        ledger={createPaidLedger()}
+        moment={{ key: 1, cue: null, given: null, ...moment }}
+        beatMs={beat}
+        ghostAt={ghostAt}
+      />
+    </UiProvider>
+  );
+}
+/** The band's markup with the sway's duration taken out. */
+const withoutBeat = (html: string) =>
+  html.replace(/--beat: \d+ms;?/g, '').replace(/data-beat="\d+"/g, '');
+
+describe('the band shows nothing of the item but the sway’s duration', () => {
+  const fact = (a: number, b: number, op: string) => ({
+    skillId: 'ADD.06',
+    params: { a, b, op, unknown: 'result' },
+  });
+
+  it('two different facts draw the same band', () => {
+    const one = render(band({ item: fact(3, 4, '+') }, 2000)).container.innerHTML;
+    cleanup();
+    const two = render(band({ item: fact(9, 8, '-') }, 2000)).container.innerHTML;
+    expect(two).toBe(one);
+  });
+
+  it('the same fact at two paces differs only in the sway’s duration', () => {
+    const slow = render(band({ item: fact(3, 4, '+') }, 3000)).container.innerHTML;
+    cleanup();
+    const fast = render(band({ item: fact(3, 4, '+') }, 1500)).container.innerHTML;
+    expect(fast).not.toBe(slow);
+    expect(withoutBeat(fast)).toBe(withoutBeat(slow));
+    expect(slow).toContain('--beat: 3000ms');
+    expect(fast).toContain('--beat: 1500ms');
+  });
+});
+
+describe('no hurry: waiting changes nothing', () => {
+  it('after 60 s of waiting the fruit, its beat, the band and the tray are unchanged', () => {
+    vi.useFakeTimers();
+    const view = render(band({}, 2200));
+    const before = view.container.innerHTML;
+    expect(view.container.querySelector('[data-part="tree-fruit"]')?.getAttribute('data-beat')).toBe(
+      '2200',
+    );
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(view.container.innerHTML).toBe(before);
+    expect(view.container.querySelectorAll('[data-fruit-piece="set"]')).toHaveLength(2);
+  });
+
+  it('the orchard writes nothing of its own: the runner records every attempt as everywhere', () => {
+    const here = 'src/workshops/rhythm-orchard';
+    const dir = [resolve(here), resolve('apps/web', here)].find((d) => existsSync(d)) as string;
+    for (const f of readdirSync(dir).filter((n) => /\.tsx?$/.test(n) && !n.includes('test'))) {
+      expect(readFileSync(`${dir}/${f}`, 'utf8'), f).not.toMatch(/\.append\(|putEvent|appendEvent/);
+    }
+  });
+});
+
+// ---------------------------------------------------------------- the ghost
+
+describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
+  const orchardRun = (lat: number[], childId = CHILD, endedEarly = false) => [
+    event('request.accepted', { workshopId: 'rhythm-orchard' }, childId),
+    ...lat.map((l) => attempt({ latencyMs: Math.abs(l), correct: l > 0 }, childId)),
+    event('request.completed', { workshopId: 'rhythm-orchard', endedEarly }, childId),
+  ];
+
+  it('a run is the thinking time at each fruit picked', () => {
+    const run = runOf([
+      { latencyMs: 2000, correct: true },
+      { latencyMs: 3000, correct: false },
+      { latencyMs: 1000, correct: true },
+    ] as AttemptPayload[]);
+    expect(run).toEqual([2000, 6000]);
+  });
+
+  it('the best is the child’s own fastest finished run of the same length', () => {
+    const events = [
+      ...orchardRun([4000, 4000, 4000]),
+      ...orchardRun([2000, 2000, 3000]),
+      ...orchardRun([1000, 1000, 1000], 'sibling'),
+      ...orchardRun([500, 500, 500], CHILD, true),
+      ...orchardRun([1000, 1000]),
+    ];
+    expect(bestRun(events, CHILD, 3)).toEqual([2000, 4000, 7000]);
+    expect(ghostPlace(bestRun(events, CHILD, 3), 4500)).toBe(1);
+    expect(ghostPlace(bestRun(events, CHILD, 3), 1000)).toBeNull();
+  });
+
+  const shown = (isK: boolean, setting: boolean | undefined) => {
+    const best = ghostShown(isK, setting) ? bestRun(orchardRun([2000, 2000, 3000]), CHILD, 3) : null;
+    const view = render(band({}, 2000, ghostPlace(best, 4500), 3));
+    const ghost = view.container.querySelector('[data-testid="orchard-ghost"]');
+    const html = view.container.innerHTML;
+    cleanup();
+    return { ghost, html };
+  };
+
+  it('off, or in kindergarten: no trace of it', () => {
+    const none = render(band({}, 2000, null, 3)).container.innerHTML;
+    cleanup();
+    expect(shown(false, false)).toEqual({ ghost: null, html: none });
+    expect(shown(false, undefined)).toEqual({ ghost: null, html: none });
+    expect(shown(true, true)).toEqual({ ghost: null, html: none });
+  });
+
+  it('on with no earlier run: nothing', () => {
+    expect(ghostShown(false, true)).toBe(true);
+    expect(ghostPlace(bestRun([], CHILD, 3), 9000)).toBeNull();
+  });
+
+  it('on with a best run: an outline leaf over the place it had reached; no number, no word', () => {
+    const { ghost } = shown(false, true);
+    expect(ghost).not.toBeNull();
+    expect(ghost?.closest('[data-fruit-slot]')?.getAttribute('data-fruit-slot')).toBe('1');
+    expect(ghost?.textContent).toBe('');
+    expect(ghost?.querySelector('path')?.getAttribute('fill')).toBe('none');
+  });
+});

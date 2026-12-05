@@ -83,6 +83,21 @@ export function paceFor(
   return { ms: content * (isK ? K_FACTOR : 1), from: 'content' };
 }
 
+/**
+ * The beat of each question, fixed the first time it is asked for: a question keeps its beat while
+ * it is open, whatever the log says later (it never speeds up).
+ */
+export function createBeatBook(): (key: string | number, beat: () => number) => number {
+  const book = new Map<string | number, number>();
+  return (key, beat) => {
+    const known = book.get(key);
+    if (known !== undefined) return known;
+    const ms = beat();
+    book.set(key, ms);
+    return ms;
+  };
+}
+
 /** The beat: one sway, ms; P = clamp(L / 3, 1500, 3000). */
 export function beatMs(paceMs: number): number {
   return Math.round(Math.min(BEAT_MAX_MS, Math.max(BEAT_MIN_MS, paceMs / SWAYS_PER_ANSWER)));
