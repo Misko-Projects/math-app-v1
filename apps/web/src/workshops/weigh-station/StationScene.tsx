@@ -352,11 +352,11 @@ export function StationLookout({ size = STATION_W }: { size?: number }) {
       {/* The wide door. */}
       <path d="M7 48V33A3 3 0 0 1 10 30H21A3 3 0 0 1 24 33V48Z" fill={FELT.woodDeep} />
       {/* The cargo hook under the eave. */}
-      <path d="M28 24V28" stroke={FELT.ink} strokeWidth="1.3" />
+      <path d="M28 24V28" stroke={FELT.stoneEdge} strokeWidth="1.3" />
       <path
         d="M28 28c0 3 -3 3 -3 1"
         fill="none"
-        stroke={FELT.ink}
+        stroke={FELT.stoneEdge}
         strokeWidth="1.3"
         strokeLinecap="round"
       />

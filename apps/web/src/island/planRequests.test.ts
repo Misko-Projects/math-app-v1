@@ -852,11 +852,14 @@ describe('every built workshop can be asked for all it makes (05 §4; #22 part 2
         (c) => c.workshopId === 'weigh-station',
       )?.produces,
     ).toEqual(['flag', 'rope']);
-    for (const r of (await plan(store)).filter((r) => r.workshopId === 'weigh-station')) {
+    const flagFirst = (await plan(store)).filter((r) => r.workshopId === 'weigh-station');
+    expect(flagFirst.length).toBeGreaterThan(0);
+    for (const r of flagFirst) {
       const { rope = 0, flag = 0 } = r.reward.materials;
       expect(rope, r.id).toBeGreaterThan(0);
       expect(flag - rope, r.id).toBeGreaterThanOrEqual(0);
       expect(flag - rope, r.id).toBeLessThanOrEqual(1);
+      expect(Object.keys(r.reward.materials), r.id).toEqual(['flag', 'rope']);
     }
   });
 
