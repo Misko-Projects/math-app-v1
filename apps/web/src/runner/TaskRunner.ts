@@ -959,6 +959,27 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
     }
   };
 
+  /**
+   * Moving past a resolved item: the request's end, when it reaches one, or the next task
+   * presented. `next()` and `finish()` share it, so Home on the feedback reports the end "next"
+   * would. Writes nothing; `lesson` means the lesson decides what follows its scaffolded item
+   * (`afterScaffold`, which writes its steps, and which only `next()` goes on to).
+   */
+  const moveOn = (cur: Current): 'moved' | 'lesson' => {
+    // Every task done is a finished request, even when the wind-down fell due on its last answer:
+    // the day still winds down after it (the session's own clock), but what was played is whole.
+    if (!lesson && cur.index === request.tasks.length - 1 && ended !== 'frustration') {
+      ended = 'complete';
+    }
+    // The wind-down may have been signalled while the feedback was showing: no item starts after
+    // it (04 §6.4 rule 6: no overrun beyond the current item).
+    if (windDown()) return 'moved';
+    if (lesson) return 'lesson';
+    present(cur.index + 1);
+    if (!current && !lesson) ended = 'complete';
+    return 'moved';
+  };
+
   const next = (): RunnerTask | null => {
     if (lesson && lesson.pos.at !== 'scaffold') return lessonNext(lesson);
     const cur = current;
@@ -970,12 +991,7 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       return cur.task;
     }
     loggedOnItem = new Set();
-    // The wind-down may have been signalled while the feedback was showing: no item starts after
-    // it (04 §6.4 rule 6: no overrun beyond the current item).
-    if (windDown()) return null;
-    if (lesson) return afterScaffold(lesson, cur);
-    present(cur.index + 1);
-    if (!current && !lesson) ended = 'complete';
+    if (moveOn(cur) === 'lesson') return afterScaffold(lesson as LessonRun, cur);
     return shownTask();
   };
 
@@ -984,6 +1000,11 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       // An answer still being written belongs to this request: count it.
       await submitting?.catch(() => {});
       await hintWrites.catch(() => {});
+      // Left on the feedback of a resolved item (Home): the request ends as "next" would end it,
+      // so a request already over is not reported as left. Tasks still to come leave it
+      // `child-exit`, as before; nothing is written here, no lesson step either.
+      const cur = current;
+      if (cur?.outcome === 'resolved' && !(lesson && lesson.pos.at !== 'scaffold')) moveOn(cur);
       const materials = dealMaterials(request.reward.materials, earned);
       if (!materialWritten && Object.keys(materials).length > 0) {
         const produced: EventPayloads['material.produced'] = {

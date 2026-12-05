@@ -2466,6 +2466,17 @@ ui.orchard.waiting:
 ui.orchard.waiting-done:
   text: "Not this time."
   level: K
+# The Puzzle Tower (#33 W13): its star, its summary and its card. It pays one new thing for the island (decor),
+# never a number, a time or a score.
+ui.puzzle.done:
+  text: "All done! A new thing for your island!"
+  level: K
+ui.puzzle.star:
+  text: "Your star"
+  level: K
+ui.puzzle.card:
+  text: "A new thing for your island"
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

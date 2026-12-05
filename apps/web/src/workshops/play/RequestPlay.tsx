@@ -79,8 +79,11 @@ type PierTask = PierItemTask | PierLessonStep;
 export interface PlayScene {
   /** The workshop on the frame (`data-workshop`). */
   workshop: WorkshopId;
-  /** The line said, and shown, when the request is over. */
-  done: NarrationKey;
+  /**
+   * The line said, and shown, when the request is over; or the line for how it ended (the Puzzle
+   * Tower promises its piece only when the request earned it).
+   */
+  done: NarrationKey | ((summary: RequestSummary) => NarrationKey);
   /** The bottom row while a task is on screen: the request's beads and what it has made. */
   bottom: (
     progress: { done: number; total: number; materialEarned: number },
@@ -133,7 +136,11 @@ export function RequestPlay({
   onLeave: (summary: RequestSummary) => void;
   scene?: PlayScene;
 }) {
-  const doneLine = scene?.done ?? 'ui.pier.done';
+  const done = scene?.done ?? 'ui.pier.done';
+  const lineFor = useCallback(
+    (s: RequestSummary): NarrationKey => (typeof done === 'function' ? done(s) : done),
+    [done],
+  );
   const { audio } = useAppServices();
   const raise = useRaise();
 
@@ -499,10 +506,10 @@ export function RequestPlay({
       setTask(null);
       r.finish().then((s) => {
         setSummary(s);
-        speak(doneLine);
+        speak(lineFor(s));
       }, raise);
     },
-    [raise, speak, doneLine],
+    [raise, speak, lineFor],
   );
 
   const onResponse = (response: ResponseValue) => {
@@ -600,6 +607,7 @@ export function RequestPlay({
   };
 
   if (summary) {
+    const doneLine = lineFor(summary);
     return (
       <PlayFrame
         top={<HomeButton onPress={leave} />}

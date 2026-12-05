@@ -4,7 +4,8 @@
 //   already laid and the buildings that stand. It is still: no camera, day lighting.
 // - Requests (04 §6.3): the planner's requests as speech bubbles over their residents. A bubble
 //   shows what the request makes (its material, once per unit); the speaker under it says the
-//   resident's line and the material's name. The first request is the recommended one and pulses.
+//   resident's line and the material's name; a decor-only request (the Puzzle Tower) draws its
+//   piece (`requestCards`). The first request not bound to the optional tower pulses.
 //   A tap on a bubble goes straight into its workshop (05 §2: the first problem within 10 s).
 // - Back from a request, what it made is shown beside the Storehouse, where it already is
 //   (`material.produced`), and the island plans again, so the next bubbles reflect what was just
@@ -106,6 +107,7 @@ import {
   warmupDue,
   withWarmup,
 } from './planRequests';
+import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
@@ -430,7 +432,7 @@ export function IslandHub({
       // The first request of a strand the child was never placed into is its mini-placement.
       const placement =
         step.strands?.findMiniPlacement(engine, {
-          requests: planned.requests,
+          requests: placementHosts(planned.requests),
           events: step.events,
           graph,
           child: ctx,
@@ -480,7 +482,7 @@ export function IslandHub({
 
   const materialOf = (id: string) => gameData.materials.find((m) => m.id === id);
   const hear = (request: PlannedRequest) => {
-    const names = Object.keys(request.reward.materials).flatMap((id) => materialOf(id)?.name ?? []);
+    const names = rewardWords(request.reward, gameData);
     // A Ten Turtle family's number is its name, on its tag: said once, first.
     const resident = gameData.residents.find((r) => r.id === request.residentId);
     const family = familyNumber(resident ? pebblingFromResident(resident) : null);
@@ -501,10 +503,7 @@ export function IslandHub({
     () =>
       requests?.map((request) => {
         const resident = gameData.residents.find((r) => r.id === request.residentId);
-        const names = Object.keys(request.reward.materials).flatMap((id) => {
-          const m = gameData.materials.find((x) => x.id === id);
-          return m ? text(m.name) : [];
-        });
+        const names = rewardWords(request.reward, gameData).map((key) => text(key));
         const spec = resident ? pebblingFromResident(resident) : null;
         const family = familyNumber(spec);
         return {
@@ -517,9 +516,7 @@ export function IslandHub({
             ...names,
           ].join(' '),
           resident: spec,
-          pictures: units(request.reward.materials).flatMap(
-            (id) => gameData.materials.find((m) => m.id === id)?.art ?? [],
-          ),
+          pictures: requestPictures(request.reward, gameData),
         };
       }) ?? null,
     [requests, gameData, text],
@@ -993,6 +990,7 @@ export function IslandHub({
           ) : !aside ? (
             <RequestColumn
               requests={cards}
+              recommended={recommendedRequest(requests ?? [])}
               screenHeight={layout?.size.h ?? 800}
               // "2 more" from recorded clips: the number, then the word.
               sayMore={(n) => {
