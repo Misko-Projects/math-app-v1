@@ -27,13 +27,16 @@ declare const self: ServiceWorkerGlobalScope & {
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-/** Cache-first for narration clips: a hit never touches the network; a 200 is kept before it returns. */
+/**
+ * Cache-first for narration clips: a hit never touches the network; a 200 is kept before it
+ * returns. A cache that cannot be read or written (storage full) never costs the child the clip.
+ */
 async function audioClipResponse(request: Request): Promise<Response> {
-  const cache = await caches.open(AUDIO_CACHE);
-  const hit = await cache.match(request);
+  const cache = await caches.open(AUDIO_CACHE).catch(() => null);
+  const hit = await cache?.match(request).catch(() => undefined);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.status === 200) await cache.put(request, res.clone());
+  if (cache && res.status === 200) await cache.put(request, res.clone()).catch(() => {});
   return res;
 }
 

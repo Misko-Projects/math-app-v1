@@ -108,6 +108,16 @@ describe('service worker (02 §1, 06 §8)', () => {
     const missing = new Request('https://island.test/audio/fedcba9876543210.ogg');
     expect((await handler({ request: missing })).status).toBe(404);
     expect(store.has(missing.url)).toBe(false);
+
+    // Storage full: the download still reaches the child, unchanged.
+    cache.put.mockImplementationOnce(async () => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    const full = new Request('https://island.test/audio/00000000000000ff.ogg');
+    const served = await handler({ request: full });
+    expect(served.status).toBe(200);
+    expect(await served.text()).toBe('opus');
+    expect(store.has(full.url)).toBe(false);
     vi.unstubAllGlobals();
   });
 
