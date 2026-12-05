@@ -36,7 +36,11 @@ export function PebblingSprite({
       aria-hidden="true"
       data-sprite={sprite}
     >
-      <Pebbling species={species} palette={palette} number={null} pose="idle" size="100%" />
+      {/* The drawing's own pieces (eyes, shell, `data-part`) are not counted things: the sprite
+          as a whole is (`data-decor` keeps the fit checks to the whole). */}
+      <span style={{ display: 'contents' }} data-decor="true">
+        <Pebbling species={species} palette={palette} number={null} pose="idle" size="100%" />
+      </span>
     </span>
   );
 }

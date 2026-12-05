@@ -2419,6 +2419,31 @@ ui.yard.waiting:
 ui.yard.waiting-done:
   text: "Not this time."
   level: K
+# The Weigh Station & Lookout (#32 W11): its band, tray and summary. Never a number in the band.
+ui.station.done:
+  text: "All done! Look at your rope and flags!"
+  level: K
+ui.station.tray:
+  text: "Your rope: {rope}. Your flags: {flags}."
+  level: K
+ui.station.parade:
+  text: "{rope} rope and {flags} flags go to the storehouse"
+  level: K
+ui.station.quay:
+  text: "The weigh station"
+  level: K
+ui.station.rope:
+  text: "A new rope!"
+  level: K
+ui.station.flag:
+  text: "A new flag!"
+  level: K
+ui.station.waiting:
+  text: "Not yet. Try again!"
+  level: K
+ui.station.waiting-done:
+  text: "Not this time."
+  level: K
 # The break offer after an easy item (04 §6.4 rule 4), and the picture a hint shows.
 ui.pier.break:
   text: "Do you want to stop now? We can go and build!"

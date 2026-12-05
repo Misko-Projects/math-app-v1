@@ -1,0 +1,211 @@
+/*
+ * The Weigh Station & Lookout's ground (05 §4 W11; felt & stitch, 05 §11): a quay by day, in the
+ * margins only. The pier's own felt day sky behind the header and down the 24 px sides, and from
+ * the mat's foot a sandy quay with a stitch along its top edge. The mat stays the shared linen, so
+ * every counted and read mark in the widget keeps its lesson contrast. Literal colours: the screen
+ * is not inside a felt scene root.
+ *
+ * In the band a child counts the rope (amber coils with a brown edge) and the flags (coral on a
+ * wooden pole). The beads have a dark edge. The tray sits in a sewn pocket of its own, apart from
+ * the question above. No stripes, rows of bars or ticks anywhere.
+ */
+.ni-station {
+  --station-sky: #c3d9e6;
+  --station-floor: #e9dcc0;
+  --station-floor-edge: #b39466;
+  --station-ink: #5a4532;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--station-sky);
+  background-blend-mode: soft-light;
+}
+.ni-station__quay {
+  position: absolute;
+  z-index: -1;
+  top: 87.5%;
+  bottom: -12rem;
+  left: -1.5rem;
+  right: -1.5rem;
+  pointer-events: none;
+  border-top: 3px solid var(--station-floor-edge);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--station-floor);
+  background-blend-mode: soft-light;
+}
+/* A stitch of cream thread just under the quay's edge. */
+.ni-station__quay::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed rgb(255 251 242 / 0.9);
+}
+
+/* The progress beads, small beside the rope and flags (the product), edged to read on the quay. */
+.ni-station-beads .ni-bead {
+  width: 8px;
+  height: 8px;
+  border-width: 2px;
+  border-color: var(--station-ink);
+}
+.ni-station-beads .ni-bead[data-done="true"] {
+  width: 11px;
+  height: 11px;
+}
+.ni-station-beads [role="progressbar"] {
+  gap: 3px;
+}
+
+/* The places in fives, one row, in a sewn felt pocket (cream, an even brown border on every side):
+   the one row that alternates is framed apart from any pattern in the question. */
+.ni-station-tray {
+  gap: 0.75rem;
+  padding: 2px 8px;
+  border: 2px solid var(--station-floor-edge);
+  border-radius: 10px;
+  background: #fbf5e6;
+}
+/* A narrow screen (the 800 px portrait tablet): the fives stack and the beads wrap in fives. */
+@media (max-width: 899px) {
+  .ni-station-tray {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+  }
+  .ni-station-beads [role="progressbar"] {
+    flex-wrap: wrap;
+    max-width: calc(5 * 11px + 4 * 3px);
+  }
+}
+
+/* The product moment is set down (a still under reduced motion). */
+@keyframes ni-station-moment {
+  0% {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-station-moment > * {
+  animation: ni-station-moment 260ms ease-out 1 backwards;
+}
+
+/* The tray: the newest piece settles, a wrong try wobbles the next place, a full tray hops. */
+@keyframes ni-station-set {
+  0% {
+    transform: scale(0.6);
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-station-slot[data-set="true"][data-newest="true"] {
+  animation: ni-station-set 300ms ease-out 600ms 1 backwards;
+}
+@keyframes ni-station-wobble {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+.ni-station-slot[data-wobble="true"] {
+  animation: ni-station-wobble 900ms ease-in-out 1;
+}
+@keyframes ni-station-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+}
+[data-testid="station-tray"][data-hop="true"] .ni-station-slot > * {
+  animation: ni-station-hop 450ms ease-out 1 backwards;
+  animation-delay: calc(var(--i) * 40ms);
+}
+
+/* The summary's picture: the quay by day in felt, with an even stitch inside its edge. */
+.ni-station-panel {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #c3d9e6;
+  background-blend-mode: soft-light;
+}
+.ni-station-panel::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  border: 1.5px dashed rgb(251 246 234 / 0.85);
+  border-radius: calc(var(--radius-card) - 8px);
+  pointer-events: none;
+}
+.ni-station-panel__quay {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    #ecdfc2;
+  background-blend-mode: soft-light;
+  border-top: 3px solid #b39466;
+}
+@keyframes ni-station-arrive {
+  0% {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ni-station-store {
+  0% {
+    transform: translateX(-10px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.ni-station-arrive {
+  animation: ni-station-arrive 800ms ease-out 1 backwards;
+}
+.ni-station-store {
+  animation: ni-station-store 1200ms ease-out 800ms 1 backwards;
+}
+
+/* Reduced motion: every picture is its still, at once. */
+@media (prefers-reduced-motion: reduce) {
+  .ni-station-arrive,
+  .ni-station-store,
+  .ni-station-moment > *,
+  .ni-station-slot[data-set="true"][data-newest="true"],
+  .ni-station-slot[data-wobble="true"],
+  [data-testid="station-tray"][data-hop="true"] .ni-station-slot > * {
+    animation: none;
+  }
+}
+[data-reduced-motion="true"] .ni-station-arrive,
+[data-reduced-motion="true"] .ni-station-store,
+[data-reduced-motion="true"] .ni-station-moment > *,
+[data-reduced-motion="true"] .ni-station-slot[data-set="true"][data-newest="true"],
+[data-reduced-motion="true"] .ni-station-slot[data-wobble="true"],
+[data-reduced-motion="true"] [data-testid="station-tray"][data-hop="true"] .ni-station-slot > * {
+  animation: none;
+}
