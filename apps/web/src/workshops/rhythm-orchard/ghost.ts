@@ -73,17 +73,21 @@ export function bestRun(
 }
 
 /**
- * This run's thinking time so far (ms): the orchard attempts of the play session of the child's
- * latest orchard request (its `request.accepted`), since that acceptance. Another tablet's play,
- * synced in meanwhile, is another session and never counts.
+ * This run's thinking time so far (ms): the orchard attempts of the request being played (its
+ * `request.accepted`, by `requestId`), in its play session, since that acceptance. Another
+ * tablet's play, synced in meanwhile, is another request and session and never counts.
  */
-export function liveThinking(events: readonly AnyEventEnvelope[], childId: string): number {
+export function liveThinking(
+  events: readonly AnyEventEnvelope[],
+  childId: string,
+  requestId: string,
+): number {
   let session: string | null = null;
   let since = 0;
   for (const e of events) {
     if (e.childId !== childId || e.type !== 'request.accepted') continue;
-    const p = e.payload as { sessionId: string; workshopId: WorkshopId };
-    if (p.workshopId === ORCHARD && e.ts >= since) {
+    const p = e.payload as { sessionId: string; requestId: string };
+    if (p.requestId === requestId) {
       session = p.sessionId;
       since = e.ts;
     }

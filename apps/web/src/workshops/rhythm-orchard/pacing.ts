@@ -38,7 +38,9 @@ export function factKey(params: Params): string | null {
   const c = typeof params.c === 'number' && params.c !== 0 ? params.c : null;
   const ops = c === null ? [a, b] : [a, b, c];
   if (turns) ops.sort((p, q) => p - q);
-  return `${op}|${ops.join('|')}|${unknown}`;
+  // Another form of the question (a turn-around, `3 × 4 = 4 × ?`) is another fact to the child.
+  const form = typeof params.form === 'string' ? `|${params.form}` : '';
+  return `${op}|${ops.join('|')}|${unknown}${form}`;
 }
 
 /** One correct first try, as the pace reads it. */

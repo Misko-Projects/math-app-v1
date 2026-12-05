@@ -35,13 +35,19 @@ export default function RhythmOrchardWorkshop({
   );
   const tally = useMemo(() => createTrayTally(), []);
   const ledger = useMemo(() => createPaidLedger(), []);
+  const ghostMemo = useMemo<GhostMemo>(() => ({ lit: 0, at: null }), []);
 
   // The log as it was when the request began: the child's pace, and their best run. The request
   // is played only once it has loaded, so the first question's beat is the child's own too.
   const [log, setLog] = useState<readonly AnyEventEnvelope[] | null>(null);
   useEffect(() => {
     let alive = true;
-    void store.events().then((events) => alive && setLog(events));
+    // A log that cannot be read is no reason to stop play: the request is played at the
+    // content's pace, without a ghost.
+    store.events().then(
+      (events) => alive && setLog(events),
+      () => alive && setLog([]),
+    );
     return () => {
       alive = false;
     };
@@ -74,6 +80,8 @@ export default function RhythmOrchardWorkshop({
           best={best}
           tally={tally}
           childId={childId}
+          requestId={request.id}
+          memo={ghostMemo}
           render={(ghostAt) => (
             <OrchardBottom
               done={p.done}
@@ -101,7 +109,7 @@ export default function RhythmOrchardWorkshop({
       ),
       parade: (summary) => <OrchardParade picked={summary.materials.fruit ?? 0} />,
     }),
-    [order, tally, ledger, best, childId, beatFor],
+    [order, tally, ledger, best, childId, request.id, ghostMemo, beatFor],
   );
 
   if (log === null) return null;
@@ -122,34 +130,51 @@ export default function RhythmOrchardWorkshop({
   );
 }
 
+/** The ghost's last place and the pick it was asked at: kept while the band is away (a break). */
+interface GhostMemo {
+  lit: number;
+  at: number | null;
+}
+
 /**
- * The ghost's place, asked again each time a fruit is picked (the tray's count rises): this run's
- * thinking time so far (`liveThinking`: this play session only), against the best run. Never
- * while the child thinks.
+ * The ghost's place, asked again each time a fruit is picked (the tray's count rises): this
+ * request's thinking time so far (`liveThinking`), against the best run. Never while the child
+ * thinks: back from the break offer, the band shows the place it had, until the next pick.
  */
 function GhostedBottom({
   best,
   tally,
   childId,
+  requestId,
+  memo,
   render,
 }: {
   best: Run | null;
   tally: TrayTally;
   childId: string;
+  requestId: string;
+  memo: GhostMemo;
   render: (ghostAt: number | null) => React.ReactNode;
 }) {
   const { store } = useAppServices();
   const { lit } = useTrayTally(tally);
-  const [ghostAt, setGhostAt] = useState<number | null>(null);
+  const [ghostAt, setGhostAt] = useState<number | null>(memo.at);
   useEffect(() => {
-    if (!best || lit === 0) return;
+    if (!best || lit === 0 || lit === memo.lit) return;
     let alive = true;
-    void store.events().then((events) => {
-      if (alive) setGhostAt(ghostPlace(best, liveThinking(events, childId)));
-    });
+    store.events().then(
+      (events) => {
+        if (!alive) return;
+        const at = ghostPlace(best, liveThinking(events, childId, requestId));
+        memo.lit = lit;
+        memo.at = at;
+        setGhostAt(at);
+      },
+      () => {},
+    );
     return () => {
       alive = false;
     };
-  }, [best, lit, store, childId]);
+  }, [best, lit, store, childId, requestId, memo]);
   return <>{render(best ? ghostAt : null)}</>;
 }
