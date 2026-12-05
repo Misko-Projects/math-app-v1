@@ -63,15 +63,12 @@ export default defineConfig(({ mode }) => {
         // Classic script: the app registers /sw.js without `type: 'module'`.
         rollupFormat: 'iife',
         // 02 §1, §6: the app shell, every content JSON file (fetched, never bundled) and the
-        // narration audio, so the whole app works offline. Not the `.vite/` build manifest, not
-        // the woff fallbacks (Chrome uses woff2), and never anything under /api/.
-        // (vite-plugin-pwa adds manifest.webmanifest itself.)
-        globPatterns: [
-          '**/*.{html,js,css,woff2,svg,png}',
-          'content/*.json',
-          'audio/manifest.json',
-          'audio/*.ogg',
-        ],
+        // narration manifest. Not the `.vite/` build manifest, not the woff fallbacks (Chrome
+        // uses woff2), and never anything under /api/. (vite-plugin-pwa adds
+        // manifest.webmanifest itself.) Narration clips are not precached: Workbox installs one
+        // entry at a time, and ~5,000 clips outlast one install event. The page warms them into
+        // their own cache after launch (src/app/pwa/audioWarmup.ts; src/sw.ts serves them).
+        globPatterns: ['**/*.{html,js,css,woff2,svg,png}', 'content/*.json', 'audio/manifest.json'],
         maximumFileSizeToCacheInBytes: MAX_PRECACHE_FILE_BYTES,
         manifestTransforms: [checkPrecacheBudget],
       },

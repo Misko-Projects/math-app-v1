@@ -117,6 +117,22 @@ test.describe('PWA', () => {
     context,
   }) => {
     await openControlled(page);
+    // Narration clips are not precached (02 §6): the page warms them into their own cache after
+    // launch. Wait for that to finish (every clip the manifest names is cached), not for a time.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const audio = (await (await fetch('/audio/manifest.json')).json()) as {
+              clips: Record<string, { file: string }>;
+            };
+            const cache = await caches.open('ni-audio-v1');
+            const cached = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
+            return Object.values(audio.clips).filter((c) => !cached.has(`/audio/${c.file}`)).length;
+          }),
+        { timeout: 90_000, intervals: [1_000] },
+      )
+      .toBe(0);
     await context.setOffline(true);
 
     const content: { path: string; status: number; fromServiceWorker: boolean }[] = [];
@@ -169,7 +185,7 @@ test.describe('PWA', () => {
         api,
       };
     });
-    // Narration audio: the manifest and every clip are precached.
+    // Narration audio: the manifest is precached and every clip is in the warmed audio cache.
     expect(offline.clipCount).toBeGreaterThan(0);
     expect(offline.missingClips).toEqual([]);
     expect(offline.clipOk).toBe(true);
