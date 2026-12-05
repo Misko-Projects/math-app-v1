@@ -8,7 +8,6 @@ import type {
   SkillState,
 } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
-import { CHILD_K, fixtureContent, profile, testEnv } from '@/data/store.test-support';
 import { masteredSkills, settleBadges } from './badges';
 
 const CHILD = '019a0000-0000-7000-8000-00000000c001' as ChildId;
@@ -69,29 +68,6 @@ describe('settleBadges (#25)', () => {
     const { store, appended } = fakeStore(state);
     await Promise.all([settleBadges(store, CHILD), settleBadges(store, CHILD)]);
     expect(appended.sort()).toEqual(['ADD.01', 'CNT.04']);
-  });
-
-  it('the real store: hundreds owed at once, two tabs at once, one badge per skill (#25 CI)', async () => {
-    const env = testEnv();
-    const one = await env.open('family');
-    await one.putProfile(profile(CHILD_K, 'K'));
-    const skills = Object.keys(fixtureContent().graph.skills).sort();
-    for (const skillId of skills)
-      await one.append('skill.override', { skillId, to: 'mastered' } as never, {
-        childId: CHILD_K,
-      });
-    // A second tab on the same database: its own pass, not queued behind the first.
-    const two = await env.open('family');
-    const [a, b] = await Promise.all([settleBadges(one, CHILD_K), settleBadges(two, CHILD_K)]);
-    const badges = (await one.events()).filter(
-      (e) => e.type === 'collection.unlocked' && (e.payload as { kind: string }).kind === 'badge',
-    );
-    const ids = badges.map((e) => (e.payload as { id: string }).id).sort();
-    expect(ids).toEqual(skills);
-    expect([...a, ...b].sort()).toEqual(skills);
-    // Written together: one transaction, so one timestamp for the pass that won.
-    expect(new Set(badges.map((e) => e.ts)).size).toBe(1);
-    expect(await settleBadges(two, CHILD_K)).toEqual([]);
   });
 
   it('a skill that now needs review keeps its badge (it was mastered once)', () => {

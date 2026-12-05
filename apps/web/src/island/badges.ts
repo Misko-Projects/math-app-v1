@@ -7,11 +7,10 @@
 // badge does not decide its moment: a card shows for the skills a request's own answers mastered
 // (`RequestSummary.mastered`, seen by the runner as it wrote the attempt); the rest arrive silently.
 
-import type { ChildId, EventEnvelope, LearnerState, SkillId } from '@number-island/shared';
+import type { ChildId, LearnerState, SkillId } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
 
-type Store = Pick<DataStore, 'skillStates' | 'collection' | 'append'> &
-  Partial<Pick<DataStore, 'appendBatch' | 'db'>>;
+type Store = Pick<DataStore, 'skillStates' | 'collection' | 'append'>;
 
 /** The skills of the child that have been mastered (`masteredAt` set), in id order. */
 export function masteredSkills(state: LearnerState | null | undefined): SkillId[] {
@@ -40,61 +39,11 @@ async function settlePass(store: Store, childId: ChildId): Promise<SkillId[]> {
   const have = new Set(
     (collection.badges[childId.toLowerCase() as ChildId] ?? []).map((b) => b.skillId),
   );
-  const mastered = masteredSkills(state);
-  const { appendBatch, db } = store;
-  if (!appendBatch || !db) {
-    // A thin store (tests): one append per badge.
-    const written = mastered.filter((s) => !have.has(s));
-    for (const id of written)
-      await store.append('collection.unlocked', { kind: 'badge', id }, { childId });
-    return written;
+  const written: SkillId[] = [];
+  for (const skillId of masteredSkills(state)) {
+    if (have.has(skillId)) continue;
+    await store.append('collection.unlocked', { kind: 'badge', id: skillId }, { childId });
+    written.push(skillId);
   }
-  // The real store: every owed badge in ONE transaction (a child can have hundreds at once: a
-  // parent's overrides, a sync), and what is owed is read again inside it, so a second pass (two
-  // tabs, a sync landing mid-pass) can never write a badge twice.
-  const me = childId.toLowerCase();
-  let owed = mastered.filter((s) => !have.has(s));
-  for (let tries = 0; tries < 3 && owed.length > 0; tries++) {
-    const batch = owed;
-    try {
-      await appendBatch.call(
-        store,
-        batch.map((id) => ({
-          type: 'collection.unlocked' as const,
-          payload: { kind: 'badge' as const, id },
-        })),
-        {
-          childId,
-          guard: async () => {
-            const now = await badgedIn(db, me);
-            if (batch.some((s) => now.has(s))) throw new BadgedMeanwhile(now);
-          },
-        },
-      );
-      return batch;
-    } catch (e) {
-      if (!(e instanceof BadgedMeanwhile)) throw e;
-      owed = mastered.filter((s) => !e.badged.has(s) && !have.has(s));
-    }
-  }
-  return [];
-}
-
-class BadgedMeanwhile extends Error {
-  constructor(readonly badged: Set<string>) {
-    super('badged meanwhile');
-  }
-}
-
-/** The skills the child has a badge event for in the log (read inside the write's transaction). */
-async function badgedIn(db: DataStore['db'], me: string): Promise<Set<string>> {
-  const unlocked = (await db.events
-    .where('type')
-    .equals('collection.unlocked')
-    .toArray()) as EventEnvelope<'collection.unlocked'>[];
-  return new Set(
-    unlocked
-      .filter((e) => e.childId?.toLowerCase() === me && e.payload.kind === 'badge')
-      .map((e) => e.payload.id),
-  );
+  return written;
 }
