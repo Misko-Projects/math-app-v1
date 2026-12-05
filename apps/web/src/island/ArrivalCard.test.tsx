@@ -70,6 +70,18 @@ describe('useArrivals', () => {
     expect(idle.result.current.ids).toEqual(['tenley']);
   });
 
+  it('shows one card for arrivals from elsewhere written one by one, never a row of cards', () => {
+    // The island-open settle writes Tenley, then Halvie, then Minna, each its own append.
+    const { result, rerender } = setup([], true);
+    rerender({ isl: island('hobb', 'tenley'), writing: false, free: true });
+    rerender({ isl: island('hobb', 'tenley', 'halvie'), writing: false, free: true });
+    rerender({ isl: island('hobb', 'tenley', 'halvie', 'minna'), writing: false, free: true });
+    expect(result.current.ids).toEqual(['tenley']);
+    act(() => result.current.close());
+    rerender({ isl: island('hobb', 'tenley', 'halvie', 'minna'), writing: false, free: true });
+    expect(result.current.ids).toBeNull();
+  });
+
   it('never takes a synced newcomer for one this tablet brought during its own write', () => {
     // A stone that brings nobody is being written when a sibling's Shell Cottage brings Hobb.
     const { result, rerender } = setup([], true);

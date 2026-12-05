@@ -5,8 +5,8 @@
 // interrupts a request, a lesson, placing, construction, a sheet or the wind-down: a newcomer this
 // tablet's own write brought waits until the island is free again (the write, the construction or
 // the stone walk ends); one that came another way (a sibling's build by sync, a skill when the
-// island opens) gets a card only if the home is free at that instant, and otherwise only fills the
-// book. When the card closes it tucks once toward the Book button (reduced motion: it simply goes).
+// island opens) gets a card only if the home is free at that instant and no other card shows or
+// waits, and otherwise only fills the book. When the card closes it tucks once toward the Book button (reduced motion: it simply goes).
 
 import type { GameData, IslandState, ResidentId } from '@number-island/shared';
 import { Pebbling, pebblingFromResident, useReducedMotion, useSpeech } from '@number-island/ui';
@@ -32,8 +32,9 @@ export function useArrivals(
   const undecided = useRef<string[]>([]);
   const [pending, setPending] = useState<ResidentId[]>([]);
   const [ids, setIds] = useState<ResidentId[] | null>(null);
-  const now = useRef({ broughtHere, writing, free });
-  now.current = { broughtHere, writing, free };
+  const now = useRef({ broughtHere, writing, free, quiet: true });
+  // `quiet`: no card shows and none waits. A newcomer from elsewhere never queues behind one.
+  now.current = { broughtHere, writing, free, quiet: ids === null && pending.length === 0 };
 
   useEffect(() => {
     if (!island) return;
@@ -51,9 +52,14 @@ export function useArrivals(
       undecided.current.push(...fresh);
       return;
     }
-    // Brought here: shown when the home is free. From elsewhere: only if it is free right now.
-    const keep = fresh.filter((id) => now.current.broughtHere(id) || now.current.free);
-    if (keep.length > 0) setPending((p) => [...p, ...(keep as ResidentId[])]);
+    // Brought here: shown when the home is free. From elsewhere: only if it is free right now and
+    // no other card shows or waits (several arrivals written one by one are one card, not a row).
+    const quiet = now.current.free && now.current.quiet;
+    const keep = fresh.filter((id) => now.current.broughtHere(id) || quiet);
+    if (keep.length > 0) {
+      now.current.quiet = false;
+      setPending((p) => [...p, ...(keep as ResidentId[])]);
+    }
   }, [island]);
 
   useEffect(() => {
@@ -148,12 +154,18 @@ export function ArrivalCard({
     // biome-ignore lint/a11y/useKeyWithClickEvents: the card inside is the keyboard's button
     <dialog
       ref={dialog}
-      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-ink/15 p-0 backdrop:bg-transparent"
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-ink/15 p-0 backdrop:bg-transparent open:flex"
       aria-label={names}
       onClick={leave}
       onCancel={(e) => {
         e.preventDefault();
         leave();
+      }}
+      // The browser may close it without a cancel (Escape with no tap since): it is gone then.
+      onClose={() => {
+        if (leaving.current) return;
+        leaving.current = true;
+        onClose();
       }}
       data-testid="arrival"
       data-residents={ids.join(' ')}
