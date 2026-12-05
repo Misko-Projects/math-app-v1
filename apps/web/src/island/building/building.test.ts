@@ -712,4 +712,29 @@ describe('who a build brought (the arrival moment, #25)', () => {
     expect((await store.island()).residents.hobb).toBeDefined();
     expect(brought).toEqual([]);
   });
+
+  it('an arrival sync delivers between the settle read and its own write is not reported either', async () => {
+    const { store } = await family();
+    await produce(store, { stone: 5, light: 3 });
+    const synced = fromOtherDevice(
+      'resident.arrived',
+      { residentId: 'hobb', homeInstanceId: 'shell-cottage', via: 'home' },
+      ((await store.events())[0]?.ts ?? 0) - 1000,
+      CHILD_G2,
+    );
+    // The sibling's earlier arrival of Hobb lands just before this tablet writes its own.
+    const late: DataStore = Object.create(store, {
+      append: {
+        value: async (...args: Parameters<DataStore['append']>) => {
+          if (args[0] === 'resident.arrived') await store.ingest([synced], { source: 'server' });
+          return store.append(...args);
+        },
+      },
+    });
+    const brought: string[] = [];
+    const cottage = card(await cardsOf(store), 'shell-cottage');
+    await placeBuilding(late, CHILD_K, gameData, cottage, [3, 4], (id) => brought.push(id));
+    expect((await store.island()).residents.hobb?.arrivedTs).toBe(synced.ts);
+    expect(brought).toEqual([]);
+  });
 });

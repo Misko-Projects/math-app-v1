@@ -99,7 +99,7 @@ async function settlePass(
     if (resident.arrival.via === 'start' || resident.id in island.residents) continue;
     if (!evaluateUnlock(resident.arrival.unlock, facts)) continue;
     const home = resident.arrival.home ? builtInstance(island, resident.arrival.home) : null;
-    await store.append(
+    const written = await store.append(
       'resident.arrived',
       {
         residentId: resident.id,
@@ -109,7 +109,10 @@ async function settlePass(
       { childId },
     );
     arrived += 1;
-    onArrived?.(resident.id);
+    // Brought by this write only if it is the arrival the island keeps: one that sync delivered
+    // first (an earlier event) wins, and this one is ignored.
+    if (onArrived && (await store.island()).residents[resident.id]?.arrivedTs === written.ts)
+      onArrived(resident.id);
   }
   return arrived;
 }

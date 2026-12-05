@@ -163,7 +163,8 @@ export function ArrivalCard({
       }}
       // The browser may close it without a cancel (Escape with no tap since): it is gone then.
       onClose={() => {
-        if (leaving.current) return;
+        // A stale close (an effect cleanup that ran before the dialog was opened again) is not one.
+        if (leaving.current || dialog.current?.open) return;
         leaving.current = true;
         onClose();
       }}

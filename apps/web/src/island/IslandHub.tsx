@@ -364,12 +364,13 @@ export function IslandHub({
 
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
-  // (Road Crew), the island counts on to that stone instead, as it does for its own button.
+  // (Road Crew), the island counts on to that stone instead, as it does for its own button. While
+  // the Collection Book is open both wait for it to close (the book is silent), then happen.
   const greeted = useRef(false);
   const laid = hub.result?.road;
   const { countOn } = build;
   useEffect(() => {
-    if (!idle || displaced === null || welcome === undefined || greeted.current) return;
+    if (!idle || bookOpen || displaced === null || welcome === undefined || greeted.current) return;
     greeted.current = true;
     if (laid !== undefined) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
@@ -383,7 +384,7 @@ export function IslandHub({
     } else say(line);
     if (displaced.length > 0) markDisplacedTold(displaced);
     if (welcome && line === welcome.welcome) markWelcomed(child.id, welcome);
-  }, [idle, displaced, welcome, line, say, child.id, laid, countOn, audio, target]);
+  }, [idle, bookOpen, displaced, welcome, line, say, child.id, laid, countOn, audio, target]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
   // sheet (the first child), and the build sheet on the first home.
@@ -850,7 +851,7 @@ export function IslandHub({
             label="ui.book.open"
             icon={<BookIcon size={60} />}
             tone="cloud"
-            disabled={aside || build.writing}
+            disabled={!idle || aside || build.writing}
             onPress={() => setBookOpen(true)}
             data={{ 'data-testid': 'book-open' }}
           />

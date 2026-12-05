@@ -22,6 +22,7 @@ import { WorkshopHost } from '@/workshops/WorkshopHost';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS, manualClock } from './building/clock';
 import { ChildHomePage } from './ChildHomePage';
 import { FIRST_PROBLEM_BUDGET_MS, firstProblem } from './firstProblem';
+import { type Hub, useHub } from './hub';
 import { PlayLayout } from './PlayLayout';
 import { type IslandPlan, planIslandRequests } from './planRequests';
 import { displacedFor } from './shared/family';
@@ -47,6 +48,13 @@ afterEach(() => {
   restore();
   localStorage.clear();
 });
+
+/** The play area's hub, seen from a page beside the island: a test hands the island a result. */
+const hubNow: { current: Hub | null } = { current: null };
+function HubProbe() {
+  hubNow.current = useHub();
+  return <p>probe</p>;
+}
 
 async function renderHome({
   startSession = true,
@@ -82,6 +90,7 @@ async function renderHome({
         children: [
           { index: true, Component: ChildHomePage },
           { path: 'workshop/:workshopId', Component: WorkshopHost },
+          { path: 'probe', Component: HubProbe },
         ],
       },
     ],
@@ -344,6 +353,8 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     await screen.findByTestId('road-next');
     expect(disabled('build-open')).toBe(true);
     expect(disabled('road-next')).toBe(true);
+    // Nor is the Collection Book opened: the result (a stone to count on) is still to come.
+    expect(disabled('book-open')).toBe(true);
     fireEvent.pointerUp(document.querySelector('[data-hit="next"]') as Element);
     await settle();
     expect(await types(app)).toEqual([
@@ -363,6 +374,7 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     ]);
     expect(disabled('build-open')).toBe(false);
     expect(disabled('road-next')).toBe(false);
+    expect(disabled('book-open')).toBe(false);
   });
 
   it('fetches the workshop ahead, and the first problem is on screen within 10 s of the tap', async () => {
@@ -834,6 +846,48 @@ describe('the Numbered Road (05 §3; #22 part 2)', () => {
     });
     await waitFor(() => expect(say).toHaveBeenCalledWith('ui.road.short', undefined));
     expect(await types(app)).toEqual(before);
+  });
+
+  it('back from Road Crew with the Collection Book opened, the walk waits for the book to close, then counts on', async () => {
+    const clock = manualClock();
+    const real = buildClock.current;
+    buildClock.current = clock;
+    const prev = restore;
+    restore = () => {
+      buildClock.current = real;
+      prev();
+    };
+    const { app, router } = await renderHome({
+      before: async (a) => {
+        await a.store.append('road.extended', { to: 3 }, { childId: CHILD_K });
+      },
+    });
+    await bubbles();
+    const phrases = vi.spyOn(app.audio, 'sayPhrases');
+    const counted = () =>
+      phrases.mock.calls.map(([parts]) => (parts[0] as { number?: number }).number);
+    // Road Crew laid stone 3: its result is in when the child comes back to the island.
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}/probe`);
+    });
+    await screen.findByText('probe');
+    act(() => hubNow.current?.complete({ requestId: 'r-road', materials: {}, decor: [], road: 3 }));
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}`);
+    });
+    // The book is opened as soon as its button shows, before the walk has started.
+    fireEvent.click(await screen.findByTestId('book-open'));
+    const close = await screen.findByTestId('book-close');
+    await settle();
+    await act(async () => clock.advance(COUNT_STEP_MS * 4));
+    expect(counted()).toEqual([]);
+    expect(screen.getByTestId('child-home').querySelector('[data-state="counting"]')).toBeNull();
+    // Closed: the walk still happens, from the first stone.
+    fireEvent.click(close);
+    await waitFor(() => expect(counted()).toEqual([1]));
+    await act(async () => clock.advance(COUNT_STEP_MS));
+    await act(async () => clock.advance(COUNT_STEP_MS));
+    expect(counted()).toEqual([1, 2, 3]);
   });
 
   it('a number still being said holds the walk on its stone, however long it takes', async () => {
