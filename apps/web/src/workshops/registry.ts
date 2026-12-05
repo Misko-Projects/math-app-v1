@@ -33,6 +33,7 @@ import { gardenTerraces } from './garden-terraces';
 import { lanternGrove } from './lantern-grove';
 import { market } from './market';
 import { practicePier } from './practice-pier';
+import { rhythmOrchard } from './rhythm-orchard';
 import { roadCrew } from './road-crew';
 import { tenBoatDock } from './ten-boat-dock';
 import { treasureBeach } from './treasure-beach';
@@ -53,15 +54,14 @@ export const WORKSHOPS: readonly AppWorkshop[] = [
   clockTower,
   buildersYard,
   weighStation,
+  rhythmOrchard,
 ];
 
 /**
  * What each workshop makes (05 §4 "Produces") until its module registers; a registered
  * workshop's definition says its own, and its entry here goes. The Puzzle Tower makes no material.
  */
-export const UNREGISTERED_PRODUCTS: Readonly<Record<WorkshopId, readonly MaterialId[]>> = {
-  'rhythm-orchard': ['fruit'],
-};
+export const UNREGISTERED_PRODUCTS: Readonly<Record<WorkshopId, readonly MaterialId[]>> = {};
 
 const registered = (id: WorkshopId) => WORKSHOPS.find((w) => w.id === id);
 

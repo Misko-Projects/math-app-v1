@@ -116,6 +116,11 @@ export interface SceneMoment {
    * `given` is that try, until the child touches the widget again.
    */
   missed?: boolean;
+  /**
+   * The item on screen, for the Rhythm Orchard's pacing key only (`../rhythm-orchard/pacing`):
+   * nothing drawn may show its numbers. Absent during a lesson step.
+   */
+  item?: { skillId: string; params: Readonly<Record<string, number | string | boolean>> };
 }
 
 /** One request on screen. The runner is the app's (02 §5.6); `onLeave` gets what it produced. */
@@ -640,6 +645,7 @@ export function RequestPlay({
     cue,
     given: cue || turnMissed ? given : null,
     ...(turnMissed ? { missed: true } : {}),
+    ...(item ? { item: { skillId: item.skillId, params: item.params } } : {}),
   };
   const progressNow = runner.progress();
 

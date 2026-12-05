@@ -125,7 +125,8 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('clock-tower').id).toBe('clock-tower');
     expect(workshopFor('builders-yard').id).toBe('builders-yard');
     expect(workshopFor('weigh-station').id).toBe('weigh-station');
-    expect(workshopFor('rhythm-orchard').id).toBe('practice-pier');
+    expect(workshopFor('rhythm-orchard').id).toBe('rhythm-orchard');
+    expect(workshopFor('puzzle-tower').id).toBe('practice-pier');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -139,6 +140,7 @@ describe('workshop registration (02 §5.6)', () => {
       'clock-tower',
       'builders-yard',
       'weigh-station',
+      'rhythm-orchard',
     ]);
   });
 
@@ -390,9 +392,16 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('lantern-grove', 'SUB.01')).toBe('lantern-grove');
     expect(route('lantern-grove', 'CNT.01')).toBe('lantern-grove');
     expect(route('lantern-grove', 'GEO.01')).toBe('practice-pier');
-    // Every registered themed workshop declares its strands, and they are the ones it ranks by.
+    // Every registered themed workshop declares its strands, and they are the ones it ranks by;
+    // but the Rhythm Orchard, which plays ADD and MUL and ranks by none: the planner sends it the
+    // fact-fluency skills on its own (05 §4 W12 as built), and the six others never move.
     for (const w of WORKSHOPS) {
       if (w.id === 'practice-pier') continue;
+      if (w.id === 'rhythm-orchard') {
+        expect(w.routeStrands, w.id).toEqual(['ADD', 'MUL']);
+        expect(w.strands, w.id).toEqual([]);
+        continue;
+      }
       expect(w.routeStrands, w.id).toEqual(w.strands);
     }
   });
@@ -401,7 +410,12 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
    * Where the island plays the requests about `skillId` for a child who has mastered every other
    * skill (a parent's override), with these buildings placed.
    */
-  async function playedFor(skillId: string, buildings: string[]): Promise<string[]> {
+  async function playedFor(
+    skillId: string,
+    buildings: string[],
+    /** The skill was assumed by a placement: practiced, not yet fluent (04 §6.5). */
+    assumed = false,
+  ): Promise<string[]> {
     const env = testEnv();
     const store = await env.open();
     await store.putProfile(kid);
@@ -415,6 +429,20 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
       await store.append(
         'building.placed',
         { instanceId: buildingId, buildingId, plot: [1 + 2 * i, 2] },
+        { childId: CHILD_K },
+      );
+    }
+    if (assumed) {
+      await store.append(
+        'placement.completed',
+        {
+          placementId: 'w12',
+          strand: null,
+          posterior: { [skillId]: 0.9 },
+          assumed: [skillId],
+          items: 3,
+          reason: 'budget',
+        },
         { childId: CHILD_K },
       );
     }
@@ -748,6 +776,53 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     const time = await playedFor('TIM.08', []);
     expect(time.length).toBeGreaterThan(0);
     expect(time).not.toContain('road-crew');
+  });
+
+  // The fact-fluency skills (04 §6.5): practiced and not yet fluent, they play at the Rhythm Orchard
+  // once it stands, and before that where they played.
+  const FLUENCY_HOME = {
+    'ADD.02': 'ten-boat-dock',
+    'ADD.06': 'ten-boat-dock',
+    'ADD.14': 'ten-boat-dock',
+    'ADD.22': 'ten-boat-dock',
+    'MUL.09': 'garden-terraces',
+    'MUL.17': 'garden-terraces',
+  } as const;
+  it.each(Object.entries(FLUENCY_HOME))(
+    'practiced and not yet fluent, %s plays at the Rhythm Orchard once it stands (#33 W12)',
+    async (skillId, home) => {
+      expect(await playedFor(skillId, [home], true)).toEqual([home]);
+      expect(await playedFor(skillId, ['rhythm-orchard', home], true)).toEqual(['rhythm-orchard']);
+    },
+  );
+
+  // Not yet practiced, a fluency skill keeps learning where it did.
+  it.each(Object.entries(FLUENCY_HOME))(
+    'not yet practiced, %s still plays where it did with the Rhythm Orchard standing (#33 W12)',
+    async (skillId, home) => {
+      expect(await playedFor(skillId, ['rhythm-orchard', home])).toEqual([home]);
+    },
+  );
+
+  // Not fluency skills: the orchard lists no planner strands, so none of their requests moves.
+  it.each([
+    ['ADD.21', 'ten-boat-dock'],
+    ['ADD.23', 'ten-boat-dock'],
+    ['ADD.25', 'ten-boat-dock'],
+    ['MUL.07', 'garden-terraces'],
+    ['MUL.08', 'garden-terraces'],
+    ['MUL.23', 'garden-terraces'],
+  ] as const)(
+    'with the Rhythm Orchard standing, %s still plays where it did (#33 W12)',
+    async (skillId, home) => {
+      expect(await playedFor(skillId, ['rhythm-orchard', home])).toEqual([home]);
+    },
+  );
+
+  it('the Rhythm Orchard plays its strands only (#33 W12)', () => {
+    expect(route('rhythm-orchard', 'ADD.06')).toBe('rhythm-orchard');
+    expect(route('rhythm-orchard', 'MUL.09')).toBe('rhythm-orchard');
+    expect(route('rhythm-orchard', 'FRA.17')).toBe('practice-pier');
   });
 });
 
