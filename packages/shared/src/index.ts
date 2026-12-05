@@ -20,4 +20,5 @@ export * from './projections';
 export * from './runner';
 export * from './settings';
 export * from './strands';
+export * from './week';
 export * from './workshop';
