@@ -5,6 +5,8 @@
 export * from './buildings';
 export * from './characters';
 export { type ArtProps, ArtSvg, type ArtSvgProps } from './core/ArtSvg';
+// What a picture really draws (its shapes and their strokes), for fitting it to a place.
+export { inkBox } from './core/inkBox';
 export { hashSeed, paint, SHADE_OF, STROKE, seededRandom } from './core/paint';
 export {
   BUILDING_STAGES,

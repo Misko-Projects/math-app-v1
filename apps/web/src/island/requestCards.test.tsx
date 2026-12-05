@@ -1,0 +1,176 @@
+// The island's request cards (#33 W13): what a card draws of what a request makes, which card
+// pulses, and that a material card is drawn exactly as it was before the Puzzle Tower.
+
+import { createHash } from 'node:crypto';
+import type { PlannedRequest } from '@number-island/shared';
+import { type RequestCardInfo, RequestColumn, UiProvider } from '@number-island/ui';
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
+
+afterEach(cleanup);
+
+const gameData = {
+  materials: [
+    { id: 'plank', name: 'game.material.plank', art: 'material/plank' },
+    { id: 'gem', name: 'game.material.gem', art: 'material/gem' },
+  ],
+  decor: [
+    { id: 'star-statue', art: 'decor/star-statue', footprint: [1, 1], source: 'puzzle' },
+    { id: 'moon-lamp', art: 'decor/moon-lamp', footprint: [1, 1], source: 'puzzle' },
+  ],
+} as never;
+
+const reward = (r: Partial<PlannedRequest['reward']>) =>
+  ({ materials: {}, ...r }) as PlannedRequest['reward'];
+
+describe('requestPictures: one picture per thing the request makes', () => {
+  it('materials: one per unit, as before', () => {
+    expect(requestPictures(reward({ materials: { plank: 2, gem: 1 } }), gameData)).toEqual([
+      'material/plank',
+      'material/plank',
+      'material/gem',
+    ]);
+  });
+
+  it('materials and challenge decor: the materials only (the card is unchanged)', () => {
+    expect(
+      requestPictures(reward({ materials: { gem: 1 }, decor: ['star-statue'] }), gameData),
+    ).toEqual(['material/gem']);
+  });
+
+  it('decor only (the Puzzle Tower): the piece it pays', () => {
+    expect(requestPictures(reward({ decor: ['moon-lamp'] }), gameData)).toEqual([
+      'decor/moon-lamp',
+    ]);
+  });
+
+  it('nothing: no picture', () => {
+    expect(requestPictures(reward({}), gameData)).toEqual([]);
+    expect(requestPictures(reward({ decor: ['not-in-the-kit'] }), gameData)).toEqual([]);
+  });
+});
+
+describe('recommendedRequest: the tower is never nudged; the order is the planner’s', () => {
+  const at = (...ws: string[]) => ws.map((workshopId) => ({ workshopId }));
+  it('the tower first of three: the second pulses', () => {
+    expect(recommendedRequest(at('puzzle-tower', 'ten-boat-dock', 'practice-pier'))).toBe(1);
+  });
+  it('the tower second: the first pulses', () => {
+    expect(recommendedRequest(at('ten-boat-dock', 'puzzle-tower', 'practice-pier'))).toBe(0);
+  });
+  it('only tower requests: the first pulses, as before', () => {
+    expect(recommendedRequest(at('puzzle-tower', 'puzzle-tower'))).toBe(0);
+    expect(recommendedRequest([])).toBe(0);
+  });
+});
+
+describe('rewardWords: what a card says it makes matches its picture', () => {
+  it('materials: their names, as before', () => {
+    expect(rewardWords(reward({ materials: { plank: 2, gem: 1 } }), gameData)).toEqual([
+      'game.material.plank',
+      'game.material.gem',
+    ]);
+  });
+  it('materials and challenge decor: the materials only, as the picture', () => {
+    expect(rewardWords(reward({ materials: { gem: 1 }, decor: ['moon-lamp'] }), gameData)).toEqual([
+      'game.material.gem',
+    ]);
+  });
+  it('decor only (a tower card): a new thing for the island', () => {
+    expect(rewardWords(reward({ decor: ['moon-lamp'] }), gameData)).toEqual(['ui.puzzle.card']);
+  });
+  it('nothing drawn: nothing said', () => {
+    expect(rewardWords(reward({}), gameData)).toEqual([]);
+    expect(rewardWords(reward({ decor: ['not-in-the-kit'] }), gameData)).toEqual([]);
+  });
+});
+
+describe('placementHosts: a strand placement never opens from a tower card', () => {
+  it('drops the tower’s requests and keeps the order of the others', () => {
+    const rs = ['puzzle-tower', 'road-crew', 'puzzle-tower', 'practice-pier'].map(
+      (workshopId, i) => ({
+        workshopId,
+        id: `r${i}`,
+      }),
+    );
+    expect(placementHosts(rs).map((r) => r.id)).toEqual(['r1', 'r3']);
+    expect(placementHosts([rs[0] as (typeof rs)[number]])).toEqual([]);
+  });
+});
+
+const friend = { species: 'turtle', palette: 'coral', number: 3 } as const;
+const card = (id: string, pictures: string[]): RequestCardInfo => ({
+  id,
+  label: `Request ${id}`,
+  resident: friend,
+  pictures,
+});
+
+function column(ageMode: 'k' | 'g1-up', requests: RequestCardInfo[], recommended?: number) {
+  return render(
+    <UiProvider ageMode={ageMode} reducedMotion narrationText={(k) => k}>
+      <RequestColumn
+        requests={requests}
+        recommended={recommended}
+        onPick={() => {}}
+        onHear={() => {}}
+        screenHeight={600}
+      />
+    </UiProvider>,
+  );
+}
+
+/** The markup's hash, with the dev server's absolute file paths (`/@fs/<checkout>/packages/…`) cut
+ * to the repository's, so it is the same in every checkout (CI's and a worktree's). */
+const digest = (html: string) =>
+  createHash('sha256')
+    .update(html.replace(/\/@fs\/[^"]*?\/(packages|apps)\//g, '/$1/'))
+    .digest('hex')
+    .slice(0, 16);
+
+describe('RequestColumn: material cards drawn exactly as before', () => {
+  // The cards of one, four and eight material pictures (one row, the most in a row, two rows),
+  // with the default pulse; the digests were taken from the column before the tower's change.
+  const materials = [
+    card('a', ['material/plank']),
+    card('b', ['material/gem', 'material/gem', 'material/plank', 'material/plank']),
+    card(
+      'c',
+      Array.from({ length: 8 }, () => 'material/plank'),
+    ),
+  ];
+  // Taken by rendering these cards with the column as it was before the tower's change.
+  const BEFORE = { k: '2106d9528af314f7', 'g1-up': '8a871ffab23f9be3' } as const;
+  it.each(['k', 'g1-up'] as const)('%s', (ageMode) => {
+    const view = column(ageMode, materials);
+    expect(digest(view.container.innerHTML)).toBe(BEFORE[ageMode]);
+  });
+});
+
+describe('RequestColumn: the tower’s card and the pulse', () => {
+  const cellOf = (el: Element) => Number.parseFloat((el as HTMLElement).style.width);
+
+  it.each(['k', 'g1-up'] as const)(
+    '%s: a lone piece is drawn at two rows’ height; a material card is not',
+    (ageMode) => {
+      const view = column(ageMode, [
+        card('t', ['decor/crystal-tower']),
+        card('m', ['material/plank']),
+      ]);
+      const [tower, plank] = [...view.container.querySelectorAll('ul [data-picture]')];
+      expect(tower && plank).toBeTruthy();
+      expect(cellOf(tower as Element)).toBeGreaterThan(cellOf(plank as Element));
+    },
+  );
+
+  it('the recommended card pulses, and only it', () => {
+    const view = column('g1-up', [card('t', ['decor/moon-lamp']), card('m', ['material/gem'])], 1);
+    const cards = [...view.container.querySelectorAll('ul > li')];
+    const pulses = cards.map((li) => li.querySelector('[data-recommended="true"]') !== null);
+    expect(pulses).toEqual([false, true]);
+    expect(cards[1]?.querySelector('[data-picture]')?.getAttribute('data-picture')).toBe(
+      'material/gem',
+    );
+  });
+});

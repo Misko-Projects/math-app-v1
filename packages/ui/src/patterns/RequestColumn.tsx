@@ -1,7 +1,8 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
-import { materialArtFor } from '../art/registry';
+import { inkBox } from '../art/core/inkBox';
+import { decorArtFor, materialArtFor } from '../art/registry';
 import { useNarrationText, useUiPreferences } from '../preferences/UiProvider';
 import { BigButton } from '../primitives/BigButton';
 import { ArrowIcon, CrateIcon } from '../primitives/icons';
@@ -15,13 +16,21 @@ export interface RequestCardInfo {
   label: string;
   /** The friend who asks, drawn as on the island; null draws no one. */
   resident: PebblingSpec | null;
-  /** Material art ids, one per thing the request makes ("how many" is how many pictures). */
+  /**
+   * Art ids, one per thing the request makes ("how many" is how many pictures): materials, or
+   * for a request that pays only decor (the Puzzle Tower) the piece of decor it pays.
+   */
   pictures: string[];
 }
 
 export interface RequestColumnProps {
-  /** The requests in the planner's order (the first is recommended); null while none is offered. */
+  /** The requests in the planner's order; null while none is offered. */
   requests: readonly RequestCardInfo[] | null;
+  /**
+   * The index of the recommended request, which pulses (default the first). The island passes
+   * the first one not bound to the optional Puzzle Tower; the order is the planner's either way.
+   */
+  recommended?: number;
   onPick: (id: string) => void;
   onHear: (id: string) => void;
   /** The screen's height in px: the cards' pictures and friends are sized for it. */
@@ -80,8 +89,8 @@ export function familyNumber(resident: PebblingSpec | null): number | null {
 }
 
 /**
- * The island's request column (05 §2, 06 §4): a card for each friend asking, the recommended one
- * first, as many whole cards as the column holds. The others wait behind a button that says how
+ * The island's request column (05 §2, 06 §4): a card for each friend asking, in the planner's
+ * order (the recommended one pulses), as many whole cards as the column holds. The others wait behind a button that says how
  * many ("1 more") and turns to them; it never scrolls. With no request it says so in a line.
  *
  * A card is one button (pick the request) with its speaker in the free corner: the bubble shows
@@ -94,6 +103,7 @@ export function RequestColumn({
   onHear,
   screenHeight = 800,
   sayMore,
+  recommended: pulse = 0,
 }: RequestColumnProps) {
   const { ageMode, speakOnTap } = useUiPreferences();
   const sizes = requestSizes(screenHeight, ageMode === 'k');
@@ -179,7 +189,7 @@ export function RequestColumn({
           <RequestCard
             key={request.id}
             request={request}
-            recommended={i === 0}
+            recommended={i === pulse}
             sizes={sizes}
             ghost
           />
@@ -200,7 +210,7 @@ export function RequestColumn({
             <RequestCard
               key={request.id}
               request={request}
-              recommended={i === 0}
+              recommended={i === pulse}
               sizes={sizes}
               onPick={() => onPick(request.id)}
               onHear={() => onHear(request.id)}
@@ -241,7 +251,7 @@ export function RequestColumn({
 }
 
 function Picture({ art, size }: { art: string; size: number }) {
-  const Icon = materialArtFor(art);
+  const Icon = materialArtFor(art) ?? decorArtFor(art);
   // The art is drawn larger than its cell and centred on it, so what is drawn fills the cell.
   const drawn = Math.round(size * PICTURE_ART_SCALE);
   return (
@@ -251,6 +261,66 @@ function Picture({ art, size }: { art: string; size: number }) {
       data-picture={art}
     >
       {Icon ? <Icon size={drawn} style={{ flex: 'none' }} /> : null}
+    </span>
+  );
+}
+
+/**
+ * How far inside its cell a lone piece's drawing stays, in px. The card's bubble pads 8 px; its
+ * stitch lies 5 + 2 px in from the outline, so 3 px in the cell keeps the drawing 4 px clear of
+ * the stitch on every side.
+ */
+export const LONE_PIECE_CLEAR = 3;
+
+/**
+ * A request's lone piece of decor (a Puzzle Tower request pays one): as large as its cell holds.
+ * The kit's pieces draw past their own box (the crystal tower's tips, the moon lamp's post), so
+ * what is drawn (strokes too) is measured and the picture made smaller and centred until it
+ * stays `LONE_PIECE_CLEAR` px inside the cell. Hidden until measured, so it never shows too big.
+ */
+function LonePiece({ art, size }: { art: string; size: number }) {
+  const Icon = decorArtFor(art);
+  const cell = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState<{ scale: number; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = cell.current;
+    const svg = el?.querySelector('svg');
+    if (!el || !svg) return;
+    const c = el.getBoundingClientRect();
+    const ink = inkBox(svg);
+    if (!ink || c.width === 0) return;
+    // Screen px to the cell's own px (the pulse may scale the card).
+    const k = el.offsetWidth / c.width;
+    const room = size - 2 * LONE_PIECE_CLEAR;
+    const scale = Math.min(
+      1,
+      room / ((ink.right - ink.left) * k),
+      room / ((ink.bottom - ink.top) * k),
+    );
+    setFit({
+      scale,
+      x: (c.left + c.width / 2 - (ink.left + ink.right) / 2) * k,
+      y: (c.top + c.height / 2 - (ink.top + ink.bottom) / 2) * k,
+    });
+  }, [size]);
+  return (
+    <span
+      ref={cell}
+      className="flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size, overflow: 'visible' }}
+      data-picture={art}
+    >
+      <span
+        className="block leading-[0]"
+        style={{
+          transform: fit
+            ? `scale(${fit.scale.toFixed(4)}) translate(${fit.x.toFixed(2)}px, ${fit.y.toFixed(2)}px)`
+            : undefined,
+          visibility: fit ? undefined : 'hidden',
+        }}
+      >
+        {Icon ? <Icon size={size} style={{ flex: 'none' }} /> : null}
+      </span>
     </span>
   );
 }
@@ -272,17 +342,32 @@ function RequestCard({
   ghost?: boolean;
 }) {
   const family = familyNumber(request.resident);
-  const size = request.pictures.length > sizes.oneRow ? sizes.many : sizes.picture;
+  // A lone piece of decor (a Puzzle Tower request pays one) is drawn at the height of two rows of
+  // pictures, so the thin pieces (the crystal tower, the moon lamp) read; materials are unchanged.
+  const lonePiece = request.pictures.length === 1 && request.pictures[0]?.startsWith('decor/');
+  const size = lonePiece
+    ? 2 * sizes.many + sizes.gap
+    : request.pictures.length > sizes.oneRow
+      ? sizes.many
+      : sizes.picture;
   const beside = useUiPreferences().ageMode === 'k';
-  const pictures: ReactNode =
-    request.pictures.length > 0 ? (
-      request.pictures.map((art, n) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
-        <Picture key={n} art={art} size={size} />
-      ))
-    ) : (
-      <CrateIcon width={48} height={48} />
-    );
+  const pictures: ReactNode = lonePiece ? (
+    // Measured once per piece: a new piece is a new picture.
+    // Keyed by size too: a new cell size (a rotated tablet) measures the art afresh,
+    // untransformed, not through the old fit.
+    <LonePiece
+      key={`${request.pictures[0]}@${size}`}
+      art={request.pictures[0] as string}
+      size={size}
+    />
+  ) : request.pictures.length > 0 ? (
+    request.pictures.map((art, n) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the same material is made many times
+      <Picture key={n} art={art} size={size} />
+    ))
+  ) : (
+    <CrateIcon width={48} height={48} />
+  );
   const bubble = (
     <SpeechBubble recommended={recommended} tail="bottom-left" className="ni-bubble--card">
       <span

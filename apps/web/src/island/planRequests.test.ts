@@ -20,6 +20,7 @@ import { childContext } from '@/runner/childContext';
 import { createTaskRunner, type RunnerEngine } from '@/runner/TaskRunner';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
 import {
+  payAsPlayed,
   routeRequest,
   UNREGISTERED_PRODUCTS,
   WORKSHOPS,
@@ -126,7 +127,7 @@ describe('workshop registration (02 §5.6)', () => {
     expect(workshopFor('builders-yard').id).toBe('builders-yard');
     expect(workshopFor('weigh-station').id).toBe('weigh-station');
     expect(workshopFor('rhythm-orchard').id).toBe('rhythm-orchard');
-    expect(workshopFor('puzzle-tower').id).toBe('practice-pier');
+    expect(workshopFor('puzzle-tower').id).toBe('puzzle-tower');
     expect(WORKSHOPS.map((w) => w.id)).toEqual([
       'practice-pier',
       'road-crew',
@@ -141,6 +142,7 @@ describe('workshop registration (02 §5.6)', () => {
       'builders-yard',
       'weigh-station',
       'rhythm-orchard',
+      'puzzle-tower',
     ]);
   });
 
@@ -416,6 +418,17 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     /** The skill was assumed by a placement: practiced, not yet fluent (04 §6.5). */
     assumed = false,
   ): Promise<string[]> {
+    return [
+      ...new Set((await plannedFor(skillId, buildings, assumed)).map((r) => r.workshopId)),
+    ].sort();
+  }
+
+  /** The requests about `skillId` over six visits, as the island plays them (see `playedFor`). */
+  async function plannedFor(
+    skillId: string,
+    buildings: string[],
+    assumed = false,
+  ): Promise<PlannedRequest[]> {
     const env = testEnv();
     const store = await env.open();
     await store.putProfile(kid);
@@ -448,17 +461,21 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     }
     const placed = Object.values((await store.island()).buildings).map((b) => b.buildingId);
     expect(placed.sort()).toEqual([...buildings].sort());
-    const where: string[] = [];
+    const found: PlannedRequest[] = [];
     for (let visit = 0; visit < 6; visit += 1) {
       env.clock.advance(60 * 60_000);
       for (const r of await plan(store)) {
         const focus =
           r.tasks.find((t) => t.context === 'lesson' || t.context === 'practice') ?? r.tasks[0];
-        if (focus?.skillId === skillId) where.push(r.workshopId);
+        if (focus?.skillId === skillId) found.push(r);
       }
     }
-    return [...new Set(where)].sort();
+    return found;
   }
+
+  const units = (r: PlannedRequest) =>
+    Object.values(r.reward.materials as Record<string, number>).reduce((a, n) => a + n, 0);
+  const items = (r: PlannedRequest) => r.tasks.filter((t) => t.mode === 'item').length;
 
   it('comparing (CMP) plays in Road Crew or on the pier until the beach stands, then mostly at the beach', async () => {
     const before = await playedFor('CMP.06', []);
@@ -823,6 +840,58 @@ describe('routing by strand (05 §4 "Strands"; #28 W4)', () => {
     expect(route('rhythm-orchard', 'ADD.06')).toBe('rhythm-orchard');
     expect(route('rhythm-orchard', 'MUL.09')).toBe('rhythm-orchard');
     expect(route('rhythm-orchard', 'FRA.17')).toBe('practice-pier');
+  });
+
+  // The Puzzle Tower (#33 W13): the PUZ skills whose lesson and evidence it hosts move from the
+  // pier to the tower once it stands.
+  it.each(['PUZ.01', 'PUZ.02', 'PUZ.04', 'PUZ.05', 'PUZ.10'])(
+    '%s plays on the pier, then at the Puzzle Tower once it stands (#33 W13)',
+    async (skillId) => {
+      expect(await playedFor(skillId, [])).toEqual(['practice-pier']);
+      expect(await playedFor(skillId, ['puzzle-tower'])).toEqual(['puzzle-tower']);
+    },
+  );
+
+  // Their lessons are shape-compose, order, hundred-chart, array-build or coin-pay: not the tower's.
+  it.each(['PUZ.03', 'PUZ.06', 'PUZ.07', 'PUZ.08', 'PUZ.09'])(
+    'with the Puzzle Tower standing, %s stays on the pier (#33 W13)',
+    async (skillId) => {
+      expect(await playedFor(skillId, ['puzzle-tower'])).toEqual(['practice-pier']);
+    },
+  );
+
+  // The tower is optional: balance and story-problem lessons of core skills never move into it.
+  it.each(['ADD.10', 'ADD.11', 'CMP.08', 'MEA.04', 'MEA.19'])(
+    'with the Puzzle Tower standing, %s still plays on the pier (#33 W13)',
+    async (skillId) => {
+      expect(await playedFor(skillId, ['puzzle-tower'])).toEqual(['practice-pier']);
+    },
+  );
+
+  // A core request the planner gives the tower is played on the pier, and pays as the pier pays:
+  // a material per item, decor only with challenge items (#192 review round 1).
+  it.each(['ADD.10', 'ADD.11', 'CMP.08', 'MEA.04', 'MEA.19'])(
+    'with only the Puzzle Tower built, %s on the pier still makes a material per item (#33 W13)',
+    async (skillId) => {
+      const requests = await plannedFor(skillId, ['puzzle-tower']);
+      expect(requests.length).toBeGreaterThan(0);
+      for (const r of requests) {
+        expect(r.workshopId).toBe('practice-pier');
+        expect(units(r), JSON.stringify(r.reward)).toBe(items(r));
+        expect(units(r)).toBeGreaterThan(0);
+        if (r.reward.decor) expect(r.tasks.some((t) => t.context === 'challenge')).toBe(true);
+      }
+    },
+  );
+
+  it('the pier pays a material per item task, as the planner counts them (#33 W13)', async () => {
+    for (const r of await plannedFor('MEA.19', [])) expect(units(r)).toBe(items(r));
+  });
+
+  it('the Puzzle Tower plays PUZ only (#33 W13)', () => {
+    expect(route('puzzle-tower', 'PUZ.04')).toBe('puzzle-tower');
+    expect(route('puzzle-tower', 'ADD.10')).toBe('practice-pier');
+    expect(route('puzzle-tower', 'MEA.04')).toBe('practice-pier');
   });
 });
 
@@ -1197,5 +1266,63 @@ describe('strand placements before a plan (Refs #26, review R3 of PR #171)', () 
       expect(step.strands).toBe(rules);
       expect(reads()).toBe(settled ? 2 : 1);
     }
+  });
+});
+
+describe('payAsPlayed: a tower request played elsewhere pays as the pier pays (#33 W13)', () => {
+  const cap = (
+    workshopId: string,
+    produces: string[],
+    residents: string[] = [],
+    available = true,
+  ) => ({ workshopId, formats: [], strands: [], available, residents, produces }) as never;
+  const caps = [
+    cap('practice-pier', []),
+    cap('road-crew', ['stone']),
+    cap('lantern-grove', ['light'], ['pip']),
+    cap('ten-boat-dock', ['plank'], ['bo'], false),
+    cap('puzzle-tower', []),
+  ];
+  const item = (context = 'practice') => ({ mode: 'item', context, skillId: 'ADD.10' });
+  const req = (workshopId: string, residentId: string, tasks: object[], decor = ['telescope']) =>
+    ({
+      workshopId,
+      residentId,
+      tasks,
+      reward: { materials: {}, decor },
+    }) as unknown as PlannedRequest;
+  const tower = { workshopId: 'puzzle-tower' };
+
+  it('a request not planned at the tower is returned as routed', () => {
+    const r = req('practice-pier', 'pip', [item()]);
+    expect(payAsPlayed({ workshopId: 'road-crew' }, r, caps)).toBe(r);
+  });
+  it('a tower request played at the tower is returned as it is', () => {
+    const r = req('puzzle-tower', 'pip', [item()]);
+    expect(payAsPlayed(tower, r, caps)).toBe(r);
+  });
+  it('routed away: a unit per item of the resident’s workshop’s first product, no decor', () => {
+    const r = payAsPlayed(
+      tower,
+      req('practice-pier', 'pip', [{ mode: 'lesson' }, item(), item()]),
+      caps,
+    );
+    expect(r.reward).toEqual({ materials: { light: 2 } });
+  });
+  it('a resident of no available workshop: the first available one by id', () => {
+    expect(payAsPlayed(tower, req('practice-pier', 'bo', [item()]), caps).reward).toEqual({
+      materials: { light: 1 },
+    });
+  });
+  it('with challenge items: the decor stays, as on any request', () => {
+    const r = payAsPlayed(tower, req('practice-pier', 'pip', [item(), item('challenge')]), caps);
+    expect(r.reward).toEqual({ materials: { light: 2 }, decor: ['telescope'] });
+  });
+  it('no available workshop makes anything: no material (as the pier would)', () => {
+    expect(
+      payAsPlayed(tower, req('practice-pier', 'pip', [item()]), [caps[0], caps[4]] as never).reward,
+    ).toEqual({
+      materials: {},
+    });
   });
 });
