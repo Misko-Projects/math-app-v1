@@ -45,7 +45,7 @@ export function jarLine({ places, shells }: JarCount): {
   return { key: 'ui.jar.helped', vars: { n: shells, t: places } };
 }
 
-export function WeeklyJar({ count, bare = false }: { count: JarCount; bare?: boolean }) {
+export function WeeklyJar({ count }: { count: JarCount }) {
   const { audio } = useSpeech();
   const { textLabels } = useUiPreferences();
   const text = useNarrationText();
@@ -55,15 +55,12 @@ export function WeeklyJar({ count, bare = false }: { count: JarCount; bare?: boo
     <span className="ni-iconbtn-wrap">
       <button
         type="button"
-        className={bare ? 'rounded-[20px] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95' : 'ni-btn ni-tone-cloud'}
+        // A bare felt jar (look check): its whole 128 × 88 box takes the tap; focus draws a ring.
+        className="flex flex-none items-center justify-center rounded-[20px] p-0 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink active:brightness-95"
         style={{
-          minHeight: 88,
-          filter: bare ? 'drop-shadow(0 3px 3px rgb(58 45 41 / 0.25))' : undefined,
-          // The places are counted pictures: drawn at 1:1 (each shell 22 px wide) in both age modes.
-          width: 140,
+          width: 128,
           height: 88,
-          padding: 0,
-          borderRadius: 24,
+          filter: 'drop-shadow(0 3px 3px rgb(58 45 41 / 0.25))',
         }}
         aria-label={`${label}. ${text(line.key, line.vars)}`}
         onClick={() => {
@@ -74,7 +71,7 @@ export function WeeklyJar({ count, bare = false }: { count: JarCount; bare?: boo
         data-places={count.places}
         data-shells={count.shells}
       >
-        <WeeklyJarArt places={count.places} shells={count.shells} size={136} />
+        <WeeklyJarArt places={count.places} shells={count.shells} size={128} />
       </button>
       {textLabels ? (
         <span className="ni-caption" aria-hidden>

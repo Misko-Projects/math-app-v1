@@ -39,8 +39,8 @@ import {
   icons,
   islandRoadPlan,
   materialArtFor,
-  PlacedBuilding,
   Pebbling,
+  PlacedBuilding,
   pebblingFromResident,
   plotBox,
   ReplayButton,
@@ -83,16 +83,17 @@ import { remediationQueue } from '@/runner/remediationQueue';
 import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
 import { ArrivalCard, useArrivals } from './ArrivalCard';
+import { settleBadges } from './badges';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
-import { jarCount, WeeklyJar } from './WeeklyJar';
 import { useDecorate } from './decorate/useDecorate';
 import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
+import { type HomeMoment, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, useHub } from './hub';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
@@ -123,6 +124,7 @@ import {
   markDisplacedTold,
 } from './shared/family';
 import { useWindDownHere } from './useWindDownHere';
+import { jarCount, WeeklyJar } from './WeeklyJar';
 
 /**
  * A first-run step on the island (05 §10; `firstRun.ts` decides it). `name`: the name sheet opens
@@ -143,7 +145,7 @@ const DecorDrag = lazy(() =>
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
 const CollectionBook = lazy(() => import('./book/CollectionBook'));
-// LOOKCHECK-TEMP: the moment cards, shown by ?lookmoment= until the moments queue lands.
+// The home's own moments (homeMoments.ts), loaded with their art when one first shows.
 const MasteryCard = lazy(() =>
   import('./moments/MomentCards').then((m) => ({ default: m.MasteryCard })),
 );
@@ -316,18 +318,39 @@ export function IslandHub({
   const aside = busy || build.counting !== null || decorate.open || moment !== null;
   // The arrival moment: a newcomer is shown once the home is free (never over a sheet, placing,
   // a write, construction, the stone walk or the first run's own moment at the door).
-  const arrivals = useArrivals(
-    island,
-    build.broughtHere,
-    build.writing,
+  const free =
     idle &&
-      !aside &&
-      target === null &&
-      !bookOpen &&
-      !storehouseOpen &&
-      !build.sheetOpen &&
-      naming !== 'open',
-  );
+    !aside &&
+    target === null &&
+    !bookOpen &&
+    !storehouseOpen &&
+    !build.sheetOpen &&
+    naming !== 'open';
+  // The home's moments go through one queue (homeMoments.ts): never two at once, at most two
+  // after a request. The request just finished brings its mastery and full-jar moments.
+  const returned = useMemo(() => {
+    const r = hub.result;
+    if (!r) return null;
+    const brought: HomeMoment[] = [];
+    if (r.mastered && r.mastered.length > 0 && r.workshopId)
+      brought.push({ kind: 'mastery', skills: r.mastered, workshopId: r.workshopId });
+    if (r.jarFilled) brought.push({ kind: 'jar-full', ...r.jarFilled });
+    return { requestId: r.requestId, moments: brought };
+  }, [hub.result]);
+  const moments = useHomeMoments(free && !build.writing, returned, hub.takeMoments);
+  const arrivals = useArrivals(island, build.broughtHere, build.writing, free && !moments.pending);
+  // A newcomer joins the queue (the card shows when its turn comes).
+  const addMoment = moments.add;
+  const closeArrivals = arrivals.close;
+  useEffect(() => {
+    if (!arrivals.ids) return;
+    addMoment({ kind: 'arrival', ids: arrivals.ids });
+    closeArrivals();
+  }, [arrivals.ids, addMoment, closeArrivals]);
+  // Badges owed for skills mastered before (or elsewhere): written silently when the island opens.
+  useEffect(() => {
+    void settleBadges(store, child.id).catch((e) => recordDiagnostic('badges.settle', e));
+  }, [store, child.id]);
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -571,11 +594,6 @@ export function IslandHub({
   );
   const buddy =
     gameData.residents.find((r) => r.id === child.avatar.buddy && r.starterBuddy) ?? null;
-  // LOOKCHECK-TEMP
-  const lookFlagTop = window.localStorage.getItem('lookflag') === 'top';
-  const [lookMoment, setLookMoment] = useState<string | null>(() =>
-    window.localStorage.getItem('lookmoment'),
-  );
   const islandName = namedAs(gameData, island?.name ?? null);
   const nameChoices = islandNames(gameData);
   const rings = island?.ringsUnlocked ?? 1;
@@ -702,6 +720,13 @@ export function IslandHub({
     const feet = sceneMap.point(b.x + b.w / 2, b.y + b.h);
     return { at: { left: feet.left, top: feet.top + size + 4 }, size };
   })();
+  // The level a workshop's building stands at (the mastery card draws it so): 1 to 3.
+  const buildingStage = (buildingId: string): 1 | 2 | 3 => {
+    const levels = Object.values(island?.buildings ?? {})
+      .filter((b) => b.buildingId === buildingId)
+      .map((b) => b.level);
+    return Math.min(3, Math.max(1, ...levels)) as 1 | 2 | 3;
+  };
   const buildings = Object.entries(island?.buildings ?? {})
     .map(([instanceId, b]) => ({
       instanceId,
@@ -756,19 +781,6 @@ export function IslandHub({
               <ReplayButton onPress={() => say(line)} />
             </span>
           </div>
-          {/* The island's sign while it has no name: the corner keeps the jar (one row). */}
-          {lookFlagTop && island && island.name === null && nameChoices.length > 0 ? (
-            <div className="flex shrink-0">
-              <IconButton
-                label="ui.island.name.open"
-                icon={<FlagIcon size={56} />}
-                tone="cloud"
-                disabled={aside}
-                onPress={() => setNaming('open')}
-                data={{ 'data-testid': 'name-open' }}
-              />
-            </div>
-          ) : null}
         </div>
         {/* The next stone's tap target is art (`data-hit="next"`); its accessible control is the
             road button under the Storehouse. */}
@@ -896,7 +908,7 @@ export function IslandHub({
             data={{ 'data-testid': 'book-open' }}
           />
           {/* The playing child's own shell jar: this week's Pebblings helped (05 §7). */}
-          <WeeklyJar count={jar} bare={window.localStorage.getItem('lookjar') === 'bare'} />
+          <WeeklyJar count={jar} />
           {/* Who is playing: the child's own doll with the buddy they chose a step behind (05 §10).
               Either figure opens the dressing-up box; the felt badge says so in a picture. */}
           <span className="ni-iconbtn-wrap">
@@ -912,10 +924,11 @@ export function IslandHub({
               })}
               data-testid="island-change-look"
               data-buddy={buddy?.id ?? ''}
-              className="relative flex h-[80px] shrink-0 items-end rounded-pill bg-paper/90 py-2 pr-2 pl-1 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
+              className="relative flex h-[80px] shrink-0 items-end rounded-pill bg-paper/90 py-2 pr-1 pl-1 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
             >
               {buddy ? (
-                <span className="-mr-4 flex-none" data-testid="island-buddy">
+                // Whole and in front of the doll's circle (4 px over it), face showing.
+                <span className="relative z-10 -mr-1 flex-none" data-testid="island-buddy">
                   <Pebbling {...pebblingFromResident(buddy)} size={52} />
                 </span>
               ) : null}
@@ -938,15 +951,18 @@ export function IslandHub({
           </span>
           {/* While the island has no name its sign stands where the family's row is: the corner
               stays one row and the jar stays (the pair already shows who is playing). */}
-          {!lookFlagTop && island && island.name === null && nameChoices.length > 0 ? (
-            <IconButton
-              label="ui.island.name.open"
-              icon={<FlagIcon size={56} />}
-              tone="cloud"
-              disabled={aside}
-              onPress={() => setNaming('open')}
-              data={{ 'data-testid': 'name-open' }}
-            />
+          {island && island.name === null && nameChoices.length > 0 ? (
+            // Its caption on one line, so the flag stands level with its neighbours (G1+).
+            <span className="flex [&_.ni-caption]:max-w-none [&_.ni-caption]:whitespace-nowrap">
+              <IconButton
+                label="ui.island.name.open"
+                icon={<FlagIcon size={56} />}
+                tone="cloud"
+                disabled={aside}
+                onPress={() => setNaming('open')}
+                data={{ 'data-testid': 'name-open' }}
+              />
+            </span>
           ) : (
             <FamilyAvatars members={members} playing={child.id} />
           )}
@@ -1103,37 +1119,37 @@ export function IslandHub({
           }
         />
       </footer>
-      {/* A newcomer's arrival card, once, over the free home. */}
-      {arrivals.ids ? (
+      {/* The home's moments, one at a time over the free home (homeMoments.ts). */}
+      {moments.current?.kind === 'arrival' ? (
         <ArrivalCard
           gameData={gameData}
-          ids={arrivals.ids}
-          onClose={arrivals.close}
+          ids={moments.current.ids}
+          onClose={moments.close}
           bookButton={() => document.querySelector<HTMLElement>('[data-testid="book-open"]')}
         />
       ) : null}
-      {/* LOOKCHECK-TEMP */}
-      {lookMoment ? (
+      {moments.current?.kind === 'mastery' ? (
         <Suspense fallback={null}>
-          {lookMoment.startsWith('mastery') ? (
-            <MasteryCard
-              gameData={gameData}
-              guide={child.guide}
-              buddyId={buddy?.id ?? null}
-              buildingId={lookMoment.split(':')[1] ?? 'bakery'}
-              stage={2}
-              onClose={() => setLookMoment(null)}
-              tuckTo={() => document.querySelector<HTMLElement>('[data-testid="island-change-look"]')}
-            />
-          ) : (
-            <JarFullCard
-              guide={child.guide}
-              places={jar.places}
-              shells={jar.shells}
-              onClose={() => setLookMoment(null)}
-              tuckTo={() => document.querySelector<HTMLElement>('[data-testid="weekly-jar"]')}
-            />
-          )}
+          <MasteryCard
+            gameData={gameData}
+            guide={child.guide}
+            buddyId={buddy?.id ?? null}
+            buildingId={moments.current.workshopId}
+            stage={buildingStage(moments.current.workshopId)}
+            onClose={moments.close}
+            tuckTo={() => document.querySelector<HTMLElement>('[data-testid="island-change-look"]')}
+          />
+        </Suspense>
+      ) : null}
+      {moments.current?.kind === 'jar-full' ? (
+        <Suspense fallback={null}>
+          <JarFullCard
+            guide={child.guide}
+            places={moments.current.places}
+            shells={moments.current.shells}
+            onClose={moments.close}
+            tuckTo={() => document.querySelector<HTMLElement>('[data-testid="weekly-jar"]')}
+          />
         </Suspense>
       ) : null}
       {/* The Collection Book: loaded on first open; closing returns the focus to its button. */}

@@ -71,6 +71,7 @@ import {
 import type { DataStore } from '@/data/store';
 import { buildLesson, type LessonExamplePlay, type LessonScript } from './lesson';
 import { requestingResident, residentEngine } from './resident';
+import { appendRequestCompleted, type GoalStore } from './weeklyGoal';
 
 /** The engine functions the runner calls (the full entry, loaded through a dynamic import). */
 export type RunnerEngine = Pick<
@@ -105,7 +106,8 @@ export interface TaskRunnerDeps {
    * or the first starter buddy when the request names none of them (`resident.ts`).
    */
   residents: readonly Pick<ResidentDef, 'id' | 'name' | 'starterBuddy'>[];
-  store: Pick<DataStore, 'append' | 'skillStates' | 'now'>;
+  /** The goal's parts (`weeklyGoal.ts`) may be left out by a test's thin store. */
+  store: Pick<DataStore, 'skillStates'> & GoalStore;
   graph: SkillGraph;
   child: ChildContext;
   session: RunnerSession;
@@ -132,6 +134,8 @@ export interface RequestSummary {
   reason: RequestEndReason | 'child-exit';
   /** What the request produced: one unit per item answered right, from its reward. */
   materials: Recipe;
+  /** This finish put the request's shell in the week's jar (`weeklyGoal.ts`). */
+  goalCounted?: boolean;
 }
 
 /** What the screen plays after an answer, beyond the shared contract. */
@@ -1033,8 +1037,9 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
         firstTryCorrect: summary.firstTryCorrect,
         endedEarly: summary.reason !== 'complete',
       };
-      await store.append('request.completed', payload, { childId });
-      return summary;
+      // With its shell in the week's jar, in one transaction, at most once per request.
+      const goalCounted = await appendRequestCompleted(store, childId, payload);
+      return { ...summary, goalCounted };
     })();
     // A failed write is not remembered: the next call tries again.
     finished.catch(() => {

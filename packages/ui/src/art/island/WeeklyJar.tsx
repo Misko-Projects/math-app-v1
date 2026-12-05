@@ -6,44 +6,49 @@ import { paint } from '../core/paint';
  * The weekly goal's jar (05 §7 "a jar fills with shells"), in felt. A wide jar holds a five frame
  * (target ≤ 5) or a ten frame (6–10): each place is a stitched ring, and each Pebbling helped this
  * week puts one shell in the next ring, so a child who cannot read counts shells and empty rings.
- * Places are 24 units wide at the design size (136 × 88) and a shell is drawn 22 wide, the
- * counted-picture floor, at 1:1. Full:
- * a ribbon ties the lid. Past the target, extra shells sit on the lid, smaller and uncounted.
+ * Places are 22 units wide, 2 apart, at the design size (128 × 88): the counted-picture floor at
+ * 1:1. Full: a ribbon ties the lid. A full jar stays a full jar past the target (the extra shells
+ * still count in the data).
  */
 
 export const JAR_MAX_PLACES = 10;
-export const JAR_DESIGN = { width: 136, height: 88 } as const;
+export const JAR_DESIGN = { width: 128, height: 88 } as const;
 
-const CELL = 24;
-const GAP = 1;
-const LEFT = 6;
-const ROWS_TOP = { one: 40, two: 29 } as const;
+const CELL = 22;
+const GAP = 2;
+const LEFT = 5;
+const ROWS_TOP = { one: 42, two: 31 } as const;
 
 export interface WeeklyJarArtProps extends ArtProps {
   /** Places in the jar: the week's target, at most JAR_MAX_PLACES. */
   places: number;
-  /** Shells this week (may exceed `places`). */
+  /** Shells this week (more than `places` draws a full jar). */
   shells: number;
 }
 
-/** A felt scallop shell, 22 units wide, in a 24-unit cell at (x, y), its top-left corner. */
-function Shell({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
-  const fan = 'M12 20.6L1 9.6C1 4.6 5.8 1.6 12 1.6C18.2 1.6 23 4.6 23 9.6Z';
+/** A felt scallop shell filling a 22-unit cell at (x, y), its top-left corner. */
+function Shell({ x, y }: { x: number; y: number }) {
+  const fan = 'M11 20L0.7 9.4C0.7 4.6 5.2 1.4 11 1.4C16.8 1.4 21.3 4.6 21.3 9.4Z';
   return (
     <g
-      transform={`translate(${x} ${y}) scale(${scale})`}
+      transform={`translate(${x} ${y})`}
       data-part="shell"
       strokeLinejoin="round"
       strokeLinecap="round"
     >
       <path d={fan} fill={paint('sun')} stroke={paint('coral-deep')} strokeWidth={1.4} />
       <path
-        d="M12 19L7 4.2M12 19L12 2.8M12 19L17 4.2M12 19L4 7.4M12 19L20 7.4"
+        d="M11 18.4L6.2 4M11 18.4L11 2.6M11 18.4L15.8 4M11 18.4L3.2 7.2M11 18.4L18.8 7.2"
         fill="none"
         stroke={paint('sun-deep')}
         strokeWidth={1.1}
       />
-      <path d="M9 20.4h6l-1.2 2h-3.6z" fill={paint('coral')} stroke={paint('coral-deep')} strokeWidth={1} />
+      <path
+        d="M8.2 19.6h5.6l-1.1 1.8h-3.4z"
+        fill={paint('coral')}
+        stroke={paint('coral-deep')}
+        strokeWidth={1}
+      />
     </g>
   );
 }
@@ -51,15 +56,16 @@ function Shell({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
 export function WeeklyJarArt({ places: rawPlaces, shells, ...art }: WeeklyJarArtProps) {
   const places = Math.max(1, Math.min(JAR_MAX_PLACES, Math.floor(rawPlaces)));
   const inJar = Math.max(0, Math.min(places, Math.floor(shells)));
-  const extra = Math.max(0, Math.floor(shells) - places);
   const full = inJar >= places;
   const top = places > 5 ? ROWS_TOP.two : ROWS_TOP.one;
   const cells = Array.from({ length: places }, (_, i) => ({
     x: LEFT + (i % 5) * (CELL + GAP),
-    y: top + Math.floor(i / 5) * (CELL + GAP + 1),
+    y: top + Math.floor(i / 5) * (CELL + GAP),
   }));
-  const body = 'M10 21H126C131 21 134 24 134 29V79C134 84 130 87 125 87H11C6 87 2 84 2 79V29C2 24 5 21 10 21Z';
-  const lid = 'M14 8H122C125 8 127 10 127 13V17C127 19 125 21 122 21H14C11 21 9 19 9 17V13C9 10 11 8 14 8Z';
+  const body =
+    'M9 21H119C124 21 127 24 127 29V79C127 84 123 87 118 87H10C5 87 1 84 1 79V29C1 24 4 21 9 21Z';
+  const lid =
+    'M13 8H115C118 8 120 10 120 13V17C120 19 118 21 115 21H13C10 21 8 19 8 17V13C8 10 10 8 13 8Z';
   return (
     <ArtSvg
       width={JAR_DESIGN.width}
@@ -70,7 +76,6 @@ export function WeeklyJarArt({ places: rawPlaces, shells, ...art }: WeeklyJarArt
         'data-art': 'weekly-jar',
         'data-places': places,
         'data-shells': inJar,
-        'data-extra': extra,
         'data-full': String(full),
       }}
     >
@@ -85,7 +90,7 @@ export function WeeklyJarArt({ places: rawPlaces, shells, ...art }: WeeklyJarArt
         opacity={0.9}
       />
       <path
-        d="M7 25H129"
+        d="M6 25H122"
         fill="none"
         stroke={paint('shallows')}
         strokeWidth={1.6}
@@ -113,7 +118,7 @@ export function WeeklyJarArt({ places: rawPlaces, shells, ...art }: WeeklyJarArt
       {/* The lid; a full jar's lid is tied with a ribbon. */}
       <path d={lid} fill={paint('wood')} stroke={paint('wood-deep')} strokeWidth={1.8} />
       <path
-        d="M13 14.5H123"
+        d="M12 14.5H116"
         fill="none"
         stroke={paint('wood-deep')}
         strokeWidth={1.3}
@@ -122,25 +127,20 @@ export function WeeklyJarArt({ places: rawPlaces, shells, ...art }: WeeklyJarArt
       />
       {full ? (
         <g data-part="ribbon" strokeLinejoin="round">
-          <path d="M62 6v17h12V6z" fill={paint('coral')} stroke={paint('coral-deep')} strokeWidth={1.4} />
           <path
-            d="M68 11C62 3 54 4 55 9C56 14 64 13 68 11ZM68 11C74 3 82 4 81 9C80 14 72 13 68 11Z"
+            d="M58 6v17h12V6z"
+            fill={paint('coral')}
+            stroke={paint('coral-deep')}
+            strokeWidth={1.4}
+          />
+          <path
+            d="M64 11C58 3 50 4 51 9C52 14 60 13 64 11ZM64 11C70 3 78 4 77 9C76 14 68 13 64 11Z"
             fill={paint('coral')}
             stroke={paint('coral-deep')}
             strokeWidth={1.4}
           />
         </g>
       ) : null}
-      {/* Past the target: a few more shells rest on the lid (not counted places). */}
-      {Array.from({ length: Math.min(extra, 4) }, (_, i) => (
-        <Shell
-          // biome-ignore lint/suspicious/noArrayIndexKey: decorative heap
-          key={`x${i}`}
-          x={[14, 104, 30, 88][i] as number}
-          y={0}
-          scale={0.62}
-        />
-      ))}
     </ArtSvg>
   );
 }

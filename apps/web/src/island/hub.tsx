@@ -3,7 +3,7 @@
 // (shown on the island as it arrives in the Storehouse), whether the session's warmup was played,
 // and how long the child has been on the island (the non-math time, 05 §8).
 
-import type { DecorId, PlannedRequest, Recipe, StrandId } from '@number-island/shared';
+import type { DecorId, PlannedRequest, Recipe, SkillId, StrandId } from '@number-island/shared';
 import { createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
 
 export interface RequestResult {
@@ -14,6 +14,12 @@ export interface RequestResult {
   decor: DecorId[];
   /** The road stone the request's workshop laid (Road Crew): the island counts on to it. */
   road?: number;
+  /** The workshop the request was played in (the mastery moment draws its building). */
+  workshopId?: string;
+  /** Skills the child mastered by playing this request, whose badges this tablet just wrote. */
+  mastered?: SkillId[];
+  /** This request's shell filled the week's jar: what the jar shows. */
+  jarFilled?: { places: number; shells: number };
 }
 
 /**
@@ -65,6 +71,8 @@ export interface Hub {
   /** The picked request is over (however the child left it). */
   complete(result: RequestResult): void;
   dismissResult(): void;
+  /** True the first time the island takes a request's moments (never twice for one request). */
+  takeMoments(requestId: string): boolean;
   /** A request of this stay started with the plan's warmup (04 §6.1). */
   warmedUp: boolean;
   markWarmedUp(): void;
@@ -79,6 +87,7 @@ export function HubProvider({ children }: { children?: ReactNode }) {
   const [result, setResult] = useState<RequestResult | null>(null);
   const [warmedUp, setWarmedUp] = useState(false);
   const owner = useRef<{ requestId: string; by: object } | null>(null);
+  const momentsTaken = useRef(new Set<string>());
   const nonMath = useRef<NonMathTime | null>(null);
   nonMath.current ??= createNonMathTime();
   const time = nonMath.current;
@@ -103,6 +112,11 @@ export function HubProvider({ children }: { children?: ReactNode }) {
         setResult(done);
       },
       dismissResult: () => setResult(null),
+      takeMoments(requestId) {
+        if (momentsTaken.current.has(requestId)) return false;
+        momentsTaken.current.add(requestId);
+        return true;
+      },
       warmedUp,
       markWarmedUp: () => setWarmedUp(true),
       nonMath: time,

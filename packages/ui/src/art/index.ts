@@ -100,13 +100,13 @@ export {
   TILE_KINDS,
   type TileKind,
 } from './island/TerrainTile';
-export { WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
 export {
   JAR_DESIGN,
   JAR_MAX_PLACES,
   WeeklyJarArt,
   type WeeklyJarArtProps,
 } from './island/WeeklyJar';
+export { WelcomeIsland, type WelcomeIslandProps } from './island/WelcomeIsland';
 export { ShoreSky } from './island/WorkshopShore';
 export * from './materials';
 export {

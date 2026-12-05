@@ -235,4 +235,34 @@ describe('projection fold properties (fixture GameData)', () => {
       { numRuns: 100 },
     );
   });
+
+  it('weekly progress does not decrease when the target setting changes mid-week (#25)', () => {
+    const targets = fc.record({
+      a: fc.integer({ min: 1, max: 30 }),
+      b: fc.integer({ min: 1, max: 30 }),
+    });
+    fc.assert(
+      fc.property(logArb, targets, fc.nat(), (events, t, cut) => {
+        const before = { [CHILD_1]: { weeklyGoal: t.a }, [CHILD_2]: { weeklyGoal: t.a } };
+        const after = { [CHILD_1]: { weeklyGoal: t.b }, [CHILD_2]: { weeklyGoal: t.b } };
+        const sorted = sortEvents(events);
+        const at = sorted.length === 0 ? 0 : cut % (sorted.length + 1);
+        let prev = initGoals();
+        sorted.forEach((e, i) => {
+          const next = applyGoalsEvent(prev, e, i < at ? before : after);
+          for (const [child, g] of Object.entries(prev.byChild)) {
+            const now = next.byChild[child];
+            if (now?.weekStart === g.weekStart)
+              expect(now.progress).toBeGreaterThanOrEqual(g.progress);
+          }
+          prev = next;
+        });
+        // The shells themselves never depend on the target.
+        const plain = foldGoals(events, settings);
+        for (const [child, g] of Object.entries(plain.byChild))
+          expect(prev.byChild[child]?.progress).toBe(g.progress);
+      }),
+      { numRuns: 100 },
+    );
+  });
 });

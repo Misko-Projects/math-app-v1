@@ -8,6 +8,7 @@ import type {
   ChildProfile,
   PlannedRequest,
   Recipe,
+  SkillId,
   WorkshopExitReason,
 } from '@number-island/shared';
 import {
@@ -27,6 +28,7 @@ import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
 import { type PickedPlacement, useHub } from '@/island/hub';
+import { masteredNow, requestMoments } from '@/island/requestMoments';
 import type { PierTaskRunner, RequestSummary } from '@/runner/TaskRunner';
 import { useRequestRunner } from '@/runner/useRequestRunner';
 import { type DecorGrant, decorGrantFor, settleDecorGrant } from './decorGrant';
@@ -203,6 +205,9 @@ function OwnedRequest({ child, session, request }: HostedProps) {
   // The road stone the workshop is laying at its parade: the island gets the request's result
   // once it is written, whichever way the child left (the workshop's exit, Home, Back).
   const road = useRef<Promise<number | null> | null>(null);
+  // The skills already mastered as the request begins: a badge for one of them has no moment.
+  const atStart = useRef<Promise<Set<SkillId>> | null>(null);
+  atStart.current ??= masteredNow(store, child.id).catch(() => new Set<SkillId>());
   const onRoadStone = useCallback((laying: Promise<number | null>) => {
     road.current = laying;
   }, []);
@@ -218,10 +223,26 @@ function OwnedRequest({ child, session, request }: HostedProps) {
           : [];
         // A stone that could not be written is on the workshop's error screen; none was laid.
         const laid = await (road.current ?? Promise.resolve(null)).catch(() => null);
-        complete(requestResult(request.id, summary?.materials ?? {}, decor, laid));
+        // The badges owed (and which are the child's fresh work) and a jar this shell filled.
+        const moments = summary
+          ? await requestMoments(
+              store,
+              child.id,
+              request,
+              summary,
+              await (atStart.current ?? Promise.resolve(new Set<SkillId>())),
+            ).catch((e) => {
+              recordDiagnostic('home.moments', e);
+              return {};
+            })
+          : {};
+        complete({
+          ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
+          ...moments,
+        });
       })();
     },
-    [complete, request.id],
+    [complete, request, store, child.id],
   );
   const base = useRequestRunner(child, session, request, finished);
   const runner = useMemo(() => {
