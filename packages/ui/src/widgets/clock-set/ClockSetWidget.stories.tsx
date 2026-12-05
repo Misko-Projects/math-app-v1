@@ -472,7 +472,7 @@ export const DigitalReadoutsAreNamed: Story = {
 
 /** Tapping the face with no hand chosen says the number nearest the tap (06 §5). */
 export const TapNumberSpeaks: Story = {
-  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  parameters: { ui: { audio: spyAudio() } },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

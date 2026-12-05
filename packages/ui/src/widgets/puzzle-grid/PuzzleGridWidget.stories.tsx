@@ -1101,3 +1101,21 @@ export const DemoInvite: Story = {
     await expectRing(root, null);
   },
 };
+
+/** speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): a given number only asks to hear, so it speaks; a blank is quiet. */
+export const SpeakOnTapOffGivenClueSpeaks: Story = {
+  args: { config: path },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = audioOf(parameters);
+    const root = await findWidget(canvasElement, ROOT);
+    const given = SNAKE.findIndex((_, i) => !PATH_BLANKS.has(i));
+    const blank = SNAKE.findIndex((_, i) => PATH_BLANKS.has(i));
+    const [gr, gc] = SNAKE[given] as [number, number];
+    const [br, bc] = SNAKE[blank] as [number, number];
+    audio.sayPhrases.mockClear();
+    await userEvent.click(box(root, br, bc));
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    await userEvent.click(box(root, gr, gc));
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 80 + given }]);
+  },
+};

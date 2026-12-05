@@ -470,7 +470,6 @@ export const NoGrid: Story = {
 
 /** `read` in the smallest area: the array as a picture, the answer control and Check. */
 export const ReadLandscapeMin: Story = {
-  parameters: { ui: { speakOnTap: true } },
   args: { config: read, tier: 'pictorial' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);

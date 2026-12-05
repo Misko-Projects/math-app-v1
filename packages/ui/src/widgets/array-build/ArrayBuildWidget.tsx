@@ -574,7 +574,8 @@ export function ArrayBuildWidget({
         onClick={() => {
           if (!interactive) return;
           trace('tap', 'picture');
-          speak(spriteKey);
+          // The picture only asks to hear, so it speaks whatever speakOnTap says (owner's decision, 2026-12-04).
+          say(spriteKey);
         }}
       >
         {body}

@@ -252,9 +252,10 @@ export function ClockSetWidget({
       facePad.onClick(e);
       return;
     }
-    // No hand chosen: the face says the number nearest the tap (06 §5).
+    // No hand chosen: the face says the number nearest the tap (06 §5). The tap changes nothing,
+    // so it speaks whatever speakOnTap says (owner's decision, 2026-12-04).
     const p = pointAngle(e.clientX, e.clientY);
-    if (p && speakOnTap) {
+    if (p) {
       const n = Math.round(p.deg / 30) % 12 || 12;
       trace('tap', `numeral-${n}`);
       sayNumber(n);

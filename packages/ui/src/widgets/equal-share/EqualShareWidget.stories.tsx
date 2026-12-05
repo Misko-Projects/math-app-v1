@@ -1128,3 +1128,17 @@ export const ReducedMotion: Story = {
     await expect(getComputedStyle(q(root, '.ni-esw__figure')).animationName).toBe('none');
   },
 };
+
+/** speakOnTap off (the default since the owner's decision of 2026-12-04, 02 §5.8): the picture only asks to hear, so it names a plate; an answer is quiet. */
+export const SpeakOnTapOffPictureSpeaks: Story = {
+  args: { config: fair },
+  play: async ({ canvasElement, parameters }) => {
+    const audio = audioOf(parameters);
+    const root = await findWidget(canvasElement, ROOT);
+    clearSpies(audio);
+    await userEvent.click(option(root, 'no'));
+    await expect(said(audio)).toEqual([]);
+    await userEvent.click(q(root, '[data-es-tap^="recipient-"]'));
+    await expect(said(audio)).toHaveLength(1);
+  },
+};

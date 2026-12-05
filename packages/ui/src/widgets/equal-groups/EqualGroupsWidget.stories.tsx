@@ -618,7 +618,6 @@ export const GroupsAsked: Story = {
 
 /** `read`: the nests are a picture; type the total and check. A tap names what is under it. */
 export const ReadTotal: Story = {
-  parameters: { ui: { speakOnTap: true } },
   args: { config: read, tier: 'pictorial' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);

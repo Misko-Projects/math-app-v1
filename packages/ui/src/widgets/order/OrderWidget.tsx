@@ -614,9 +614,12 @@ export function OrderWidget({
       : it.stimulus
         ? t('ui.order.picture', { n: config.items.indexOf(it) + 1 })
         : String(it.value));
-  /** `hearOnly`: the tap does nothing else (a pinned card), so it speaks whatever speakOnTap says. */
+  /**
+   * `hearOnly`: the tap does nothing else (a pinned card). It and a worked solution's move (`byDemo`,
+   * the lesson's narration) speak whatever speakOnTap says (owner's decision, 2026-12-04).
+   */
   const speakItem = (it: Item, byDemo = false, hearOnly = false) => {
-    if (!speakOnTap && !hearOnly) return;
+    if (!speakOnTap && !hearOnly && !byDemo) return;
     // Numerals speak their name (06 §5): the numeral the card shows, which need not be the value
     // it sorts by (FRA.08.t4 shows a part count and sorts by piece size). A card of objects names
     // its thing ("apple"), never how many or how much: a picture's quantity is the child's to find.

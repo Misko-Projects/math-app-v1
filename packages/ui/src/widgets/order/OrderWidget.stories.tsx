@@ -2038,7 +2038,7 @@ export const ObjectDemoSpeaks: Story = {
     disabled: true,
     demo: objectDemo,
   },
-  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  parameters: { ui: { audio: spyAudio() } },
   play: async ({ canvasElement, parameters }) => {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);

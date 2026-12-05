@@ -459,7 +459,6 @@ export const KindergartenSizes: Story = {
 
 /** `count` in the smallest area: the L as a picture, the answer control and Check. */
 export const CountLandscapeMin: Story = {
-  parameters: { ui: { speakOnTap: true } },
   args: { config: count, tier: 'pictorial' },
   play: async ({ canvasElement, args, parameters }) => {
     const audio = audioOf(parameters);

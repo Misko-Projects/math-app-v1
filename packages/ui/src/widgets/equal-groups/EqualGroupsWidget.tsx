@@ -708,7 +708,8 @@ export function EqualGroupsWidget({
     const id = (e.target as Element).closest<HTMLElement>('[data-eg-tap]')?.dataset.egTap;
     if (!id) return;
     trace('tap', id);
-    speak(id.startsWith('sprite-') ? spriteKey : containerKey(kind));
+    // The picture only asks to hear, so it speaks whatever speakOnTap says (owner's decision, 2026-12-04).
+    say(id.startsWith('sprite-') ? spriteKey : containerKey(kind));
   };
 
   /** What a screen reader hears for a container: its kind, its place and how many it holds. */
