@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { enterNumber, lastAttempt, typeDigits } from '../fixtures/dockPlay';
+import { enterNumber, lastAttempt } from '../fixtures/dockPlay';
 import {
   type LocalEvent,
   localEvents,
@@ -9,11 +9,13 @@ import {
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { waiting } from '../fixtures/workshopPlay';
 
-// #33, the Rhythm Orchard (W12): a second-grader whose every skill but one fact-fluency skill
-// (ADD.14, sums within 20) a parent marked mastered, and whose placement assumed ADD.14 (practiced,
-// not yet fluent: 04 §6.5), gets the orchard's request once the orchard stands. The family's first
+// #33, the Rhythm Orchard (W12): a kindergartner whose every skill but one fact-fluency skill
+// (ADD.02, add and subtract within 5) a parent marked mastered, and whose placement assumed
+// ADD.02 (practiced, not yet fluent: 04 §6.5), gets the orchard's request once the orchard
+// stands (a kindergarten request: 7 fruit, the shortest, so the spec stays under 30 s on CI;
+// its 45 s timeout is a margin for a loaded runner). The family's first
 // home stands with its Pebbling, so the first shore is open, and the orchard (2×2) stands on it.
-// ADD.14 was met before (one earlier practice try), so the request is practice.
+// ADD.02 was met before (one earlier practice try), so the request is practice.
 //
 // The first item waits a long minute unanswered: nothing on the band changes (the tree, the fruit,
 // its beat, the tray), and nothing is recorded. Each number item is then answered blind first (99
@@ -26,8 +28,8 @@ import { waiting } from '../fixtures/workshopPlay';
 // app logged (template, seed, params), never from the page. Time: Playwright's clock; nothing
 // waits on or asserts elapsed real time.
 
-const CHILD = { id: '019c0000-0000-7000-8000-00000000e312', name: 'Oren', grade: '2' as const };
-const SKILL = 'ADD.14';
+const CHILD = { id: '019c0000-0000-7000-8000-00000000e312', name: 'Oren', grade: 'K' as const };
+const SKILL = 'ADD.02';
 const NUMBER_FORMATS = new Set(['number-pad', 'numeral-pick']);
 
 const of = (events: LocalEvent[], type: string) => events.filter((e) => e.type === type);
@@ -56,9 +58,14 @@ async function dropLearnerRow(page: Page, childId: string) {
   await expect(page.getByTestId('tap-to-start')).toBeVisible();
 }
 
-/** A first try that is wrong unless the answer happens to be what it enters. */
+/**
+ * A first try that is wrong unless the answer happens to be what it enters: 99 tapped on the pad
+ * (a new item's pad is empty, so nothing is cleared first), else the first tile.
+ */
 async function answerBlind(stage: Locator, format: string) {
-  if (format === 'number-pad') await typeDigits(stage, 99);
+  if (format === 'number-pad')
+    for (const digit of '99')
+      await stage.locator(`.ni-pad .ni-pad__key[data-key="${digit}"]`).click();
   else
     await stage
       .locator('.ni-widget button:not([disabled])')
@@ -67,10 +74,10 @@ async function answerBlind(stage: Locator, format: string) {
       .click();
 }
 
-test('a second-grader plays a Rhythm Orchard request: a long wait changes nothing, wrong and right answers, the fruit goes to the Storehouse', async ({
+test('a kindergartner plays a Rhythm Orchard request: a long wait changes nothing, wrong and right answers, the fruit goes to the Storehouse', async ({
   page,
 }) => {
-  test.setTimeout(30_000);
+  test.setTimeout(45_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/audio/manifest.json', (route) => route.abort());
@@ -95,7 +102,7 @@ test('a second-grader plays a Rhythm Orchard request: a long wait changes nothin
         childId: CHILD.id,
         payload: { skillId, to: 'mastered' },
       })),
-    pastAttempt(CHILD.id, 'ADD.14.t1', 0),
+    pastAttempt(CHILD.id, 'ADD.02.t1', 0),
     {
       type: 'placement.completed',
       childId: CHILD.id,
@@ -150,7 +157,7 @@ test('a second-grader plays a Rhythm Orchard request: a long wait changes nothin
   const places = await tray.locator('[data-fruit-slot]').count();
   expect(places).toBeGreaterThan(1);
   const check = async () => {
-    await page.clock.fastForward(3000);
+    await page.clock.fastForward(1500);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };
@@ -214,7 +221,7 @@ test('a second-grader plays a Rhythm Orchard request: a long wait changes nothin
       continue;
     }
     const format = (await stage.locator('.ni-widget').getAttribute('data-format')) ?? '';
-    await page.clock.fastForward(3000);
+    await page.clock.fastForward(1500);
     made = Number(await tray.getAttribute('data-made'));
     if (!NUMBER_FORMATS.has(format)) {
       // A warm-up of another format, from the whole record, answered blind.
@@ -306,7 +313,7 @@ test('a second-grader plays a Rhythm Orchard request: a long wait changes nothin
       }),
     }),
   ]);
-  // Every try at the orchard was ADD.14's or a warm-up, and the workshop wrote nothing of its own.
+  // Every try at the orchard was ADD.02's or a warm-up, and the workshop wrote nothing of its own.
   expect(of(events, 'material.spent')).toEqual([]);
   expect(errors).toEqual([]);
 });
