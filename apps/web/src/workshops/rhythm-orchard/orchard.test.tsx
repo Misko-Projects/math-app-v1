@@ -74,12 +74,15 @@ describe('the orchard makes fruit, one per right answer (04 §6.3)', () => {
   });
 
   // The planned lengths: 7 (K) and 9 (G2/G3) fruit; every length up to 10 is checked.
-  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])('tray place k is fruit the runner pays, %i fruit', (n) => {
-    const reward: Recipe = { fruit: n };
-    const places = payOrder(reward, isOrchardProduct);
-    expect(places).toHaveLength(n);
-    for (let k = 1; k <= n; k += 1) expect(dealMaterials(reward, k)).toEqual({ fruit: k });
-  });
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])(
+    'tray place k is fruit the runner pays, %i fruit',
+    (n) => {
+      const reward: Recipe = { fruit: n };
+      const places = payOrder(reward, isOrchardProduct);
+      expect(places).toHaveLength(n);
+      for (let k = 1; k <= n; k += 1) expect(dealMaterials(reward, k)).toEqual({ fruit: k });
+    },
+  );
 
   const places = payOrder({ fruit: 7 }, isOrchardProduct);
   const given = { widget: {} as never, response: {} as never };
@@ -235,9 +238,9 @@ describe('no hurry: waiting changes nothing', () => {
     vi.useFakeTimers();
     const view = render(band({}, 2200));
     const before = view.container.innerHTML;
-    expect(view.container.querySelector('[data-part="tree-fruit"]')?.getAttribute('data-beat')).toBe(
-      '2200',
-    );
+    expect(
+      view.container.querySelector('[data-part="tree-fruit"]')?.getAttribute('data-beat'),
+    ).toBe('2200');
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
@@ -286,7 +289,9 @@ describe('the ghost (G1+, timedChallenges on, self-comparison only)', () => {
   });
 
   const shown = (isK: boolean, setting: boolean | undefined) => {
-    const best = ghostShown(isK, setting) ? bestRun(orchardRun([2000, 2000, 3000]), CHILD, 3) : null;
+    const best = ghostShown(isK, setting)
+      ? bestRun(orchardRun([2000, 2000, 3000]), CHILD, 3)
+      : null;
     const view = render(band({}, 2000, ghostPlace(best, 4500), 3));
     const ghost = view.container.querySelector('[data-testid="orchard-ghost"]');
     const html = view.container.innerHTML;

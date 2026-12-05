@@ -9,7 +9,7 @@
 
 import type { AnyEventEnvelope } from '@number-island/shared';
 import { useUiPreferences } from '@number-island/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppServices, useChildSettings } from '@/app/AppServices';
 import { createPaidLedger, payOrder } from '../play/payOrder';
 import { type PlayScene, RequestPlay, type SceneMoment } from '../play/RequestPlay';
@@ -55,12 +55,14 @@ export default function RhythmOrchardWorkshop({
 
   // The beat of each question, fixed when it first appears: never changed while it is open.
   const beats = useMemo(() => createBeatBook(), []);
-  const beatFor = (moment: SceneMoment): number =>
-    beats(moment.key, () =>
-      beatMs(
-        paceFor(samples, moment.item ?? { skillId: '', params: {} }, content.store.graph, isK).ms,
+  const graph = content.store.graph;
+  const beatFor = useCallback(
+    (moment: SceneMoment): number =>
+      beats(moment.key, () =>
+        beatMs(paceFor(samples, moment.item ?? { skillId: '', params: {} }, graph, isK).ms),
       ),
-    );
+    [beats, samples, graph, isK],
+  );
 
   const scene = useMemo<PlayScene>(
     () => ({
@@ -100,8 +102,7 @@ export default function RhythmOrchardWorkshop({
       ),
       parade: (summary) => <OrchardParade picked={summary.materials.fruit ?? 0} />,
     }),
-    // biome-ignore lint/correctness/useExhaustiveDependencies: beatFor reads the beat book and the pace inputs below
-    [order, tally, ledger, best, childId, startedAt, samples, isK, beats],
+    [order, tally, ledger, best, childId, startedAt, beatFor],
   );
 
   return (

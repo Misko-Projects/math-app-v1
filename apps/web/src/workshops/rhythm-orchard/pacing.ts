@@ -76,9 +76,11 @@ export function paceFor(
 ): { ms: number; from: 'fact' | 'skill' | 'content' } {
   const fact = factKey(question.params);
   const onFact = fact === null ? [] : samples.filter((s) => s.fact === fact).slice(-FACT_WINDOW);
-  if (onFact.length >= MIN_SAMPLES) return { ms: median(onFact.map((s) => s.latencyMs)), from: 'fact' };
+  if (onFact.length >= MIN_SAMPLES)
+    return { ms: median(onFact.map((s) => s.latencyMs)), from: 'fact' };
   const onSkill = samples.filter((s) => s.skillId === question.skillId).slice(-SKILL_WINDOW);
-  if (onSkill.length >= MIN_SAMPLES) return { ms: median(onSkill.map((s) => s.latencyMs)), from: 'skill' };
+  if (onSkill.length >= MIN_SAMPLES)
+    return { ms: median(onSkill.map((s) => s.latencyMs)), from: 'skill' };
   const content = graph.skills[question.skillId as never]?.fluency?.medianLatencyMs ?? FALLBACK_MS;
   return { ms: content * (isK ? K_FACTOR : 1), from: 'content' };
 }

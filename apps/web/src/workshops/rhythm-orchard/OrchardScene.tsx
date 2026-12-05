@@ -77,10 +77,28 @@ export function Fruit({ size }: { size: number }) {
 export function FruitTree({ fruit, beatMs }: { fruit: boolean; beatMs: number }) {
   return (
     <span className="relative inline-block leading-[0]" style={{ width: TREE_W, height: H }}>
-      <svg width={TREE_W} height={H} viewBox={`0 0 ${TREE_W} 50`} aria-hidden="true" data-part="tree">
+      <svg
+        width={TREE_W}
+        height={H}
+        viewBox={`0 0 ${TREE_W} 50`}
+        aria-hidden="true"
+        data-part="tree"
+      >
         {/* The bough the fruit hangs from, reaching out of the crown. */}
-        <path d="M38 22C43 20 47 18.5 51 18.5" fill="none" stroke={FELT.barkEdge} strokeWidth="3" strokeLinecap="round" />
-        <path d="M38 22C43 20 47 18.5 51 18.5" fill="none" stroke={FELT.bark} strokeWidth="1.4" strokeLinecap="round" />
+        <path
+          d="M38 22C43 20 47 18.5 51 18.5"
+          fill="none"
+          stroke={FELT.barkEdge}
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <path
+          d="M38 22C43 20 47 18.5 51 18.5"
+          fill="none"
+          stroke={FELT.bark}
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
         <path d="M22 49V30H28V49Z" fill={FELT.bark} />
         <path d="M22 49V30H28V49" fill="none" stroke={FELT.barkEdge} strokeWidth="1.6" />
         <path
@@ -112,7 +130,13 @@ export function FruitTree({ fruit, beatMs }: { fruit: boolean; beatMs: number })
           data-part="tree-fruit"
           data-beat={beatMs}
         >
-          <svg width="2" height="4" viewBox="0 0 2 4" aria-hidden="true" className="ms-[16px] block">
+          <svg
+            width="2"
+            height="4"
+            viewBox="0 0 2 4"
+            aria-hidden="true"
+            className="ms-[16px] block"
+          >
             <path d="M1 0V4" stroke={FELT.barkEdge} strokeWidth="1.6" />
           </svg>
           <span className="-mt-[5px] block leading-[0]">
@@ -134,7 +158,11 @@ export function PickBasket({ holding }: { holding: boolean }) {
       data-holding={holding ? 'true' : 'false'}
     >
       {holding ? (
-        <span className="absolute leading-[0]" style={{ left: -1, top: 0 }} data-part="basket-fruit">
+        <span
+          className="absolute leading-[0]"
+          style={{ left: -1, top: 0 }}
+          data-part="basket-fruit"
+        >
           <Fruit size={FRUIT} />
         </span>
       ) : null}
@@ -261,8 +289,21 @@ export function Bandstand({ size = STAND_W }: { size?: number }) {
       <path d="M14 30V41Q23 45 32 41V30Z" fill={FELT.drum} />
       <path d="M15 32L19 40L23 32L27 40L31 32" fill="none" stroke={FELT.cream} strokeWidth="1.3" />
       <path d="M14 30V41Q23 45 32 41V30" fill="none" stroke={FELT.roofEdge} strokeWidth="1.5" />
-      <ellipse cx="23" cy="30" rx="9" ry="3" fill={FELT.drumHead} stroke={FELT.roofEdge} strokeWidth="1.4" />
-      <path d="M19 28L13 22M27 28L33 22" stroke={FELT.barkEdge} strokeWidth="1.8" strokeLinecap="round" />
+      <ellipse
+        cx="23"
+        cy="30"
+        rx="9"
+        ry="3"
+        fill={FELT.drumHead}
+        stroke={FELT.roofEdge}
+        strokeWidth="1.4"
+      />
+      <path
+        d="M19 28L13 22M27 28L33 22"
+        stroke={FELT.barkEdge}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
       <path d="M0 49H46" stroke={FELT.barkEdge} strokeWidth="2" strokeLinecap="round" />
     </svg>
   );

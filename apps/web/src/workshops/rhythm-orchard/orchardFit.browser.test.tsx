@@ -122,7 +122,6 @@ function show(item: GeneratedItem, ageMode: AgeMode, tree?: Tree) {
                 key,
                 cue,
                 given: tree.given,
-                item: { skillId: item.skillId, params: item.params },
               }}
               beatMs={2000}
             />
@@ -307,7 +306,15 @@ describe('the Rhythm Orchard’s allowances (#33 W12)', () => {
 
   it('hosts every ADD and MUL fact-fluency skill', () => {
     const skills = new Set(hosted().map((t) => t.skillId));
-    expect([...skills].sort()).toEqual(['ADD.01', 'ADD.02', 'ADD.06', 'ADD.14', 'ADD.22', 'MUL.09', 'MUL.17']);
+    expect([...skills].sort()).toEqual([
+      'ADD.01',
+      'ADD.02',
+      'ADD.06',
+      'ADD.14',
+      'ADD.22',
+      'MUL.09',
+      'MUL.17',
+    ]);
   });
 });
 
@@ -341,7 +348,10 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
           show(item, ageMode, { given: null, made: 2 });
           await settle(what);
           const tree = document.querySelector('[data-testid="orchard-moment"]');
-          if (tree?.getAttribute('data-view') !== 'idle' || !tree.querySelector('[data-part="tree-fruit"]'))
+          if (
+            tree?.getAttribute('data-view') !== 'idle' ||
+            !tree.querySelector('[data-part="tree-fruit"]')
+          )
             misfit.push('the fruit does not wait on the tree before an answer');
           if (document.querySelector('[data-testid="orchard-said"]')?.textContent !== '')
             misfit.push('the orchard speaks before an answer');
@@ -394,9 +404,21 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
     const given = { widget: item.widget, response: engine.itemExampleCorrect(item) };
     const cases: [string, Tree, string, boolean, string][] = [
       ['idle', { given: null, made: 0 }, 'idle', true, ''],
-      ['right, picked', { given, right: true, made: 1, paid: 0 }, 'picked', false, 'You picked a fruit!'],
+      [
+        'right, picked',
+        { given, right: true, made: 1, paid: 0 },
+        'picked',
+        false,
+        'You picked a fruit!',
+      ],
       ['wrong', { given, made: 2 }, 'waiting', true, 'The fruit is still here. Try again!'],
-      ['full tray, right that paid nothing', { given, right: true, made: LONG.length }, 'idle', false, ''],
+      [
+        'full tray, right that paid nothing',
+        { given, right: true, made: LONG.length },
+        'idle',
+        false,
+        '',
+      ],
       ['full tray, wrong', { given, made: LONG.length }, 'idle', false, ''],
     ];
     let spot: string | null = null;
@@ -409,8 +431,12 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
           what,
         ).toBe(view);
         expect(!!document.querySelector('[data-part="tree-fruit"]'), what).toBe(onBough);
-        expect(document.querySelector('[data-testid="orchard-said"]')?.textContent, what).toBe(line);
-        for (const f of all('[data-part="tree-fruit"] > span > svg, [data-part="basket-fruit"] svg'))
+        expect(document.querySelector('[data-testid="orchard-said"]')?.textContent, what).toBe(
+          line,
+        );
+        for (const f of all(
+          '[data-part="tree-fruit"] > span > svg, [data-part="basket-fruit"] svg',
+        ))
           expect(drawn(f).height, `${what}: the fruit's size`).toBeGreaterThanOrEqual(22);
         const t = box('[data-testid="orchard-building"]');
         const here = `${Math.round(t?.left ?? -1)},${Math.round(t?.top ?? -1)}`;
