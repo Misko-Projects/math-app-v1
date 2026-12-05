@@ -298,14 +298,15 @@ function applyRaw(
     const items = state._festivalItems ?? [];
     const early = state._festivalEarly ?? [];
     // An item of an occurrence still to start (its start sorts later: a tablet whose clock is
-    // behind, by minutes or by a whole event): it waits for it. Ten per occurrence are enough.
+    // behind, by minutes or by whole events): it waits for it. Ten per occurrence are enough, and
+    // only occurrences within a year of weekly events are kept (the buffer stays bounded).
     const current = active === null ? state.festival.completed : active.occurrence;
     if (e.payload.occurrence > current) {
       const occ = e.payload.occurrence;
       if (
+        occ > current + EARLY_OCCURRENCES ||
         early.some((x) => x.itemId === e.payload.itemId) ||
-        early.filter((x) => x.occurrence === occ).length >= FESTIVAL_ITEMS ||
-        early.length >= 4 * FESTIVAL_ITEMS
+        early.filter((x) => x.occurrence === occ).length >= FESTIVAL_ITEMS
       )
         return state;
       return {
@@ -396,6 +397,9 @@ function applyRaw(
   if (isEvent(e, 'child.deleted')) return forgetChild(state, e.payload.childId);
   return state;
 }
+
+/** How many occurrences ahead an early item may be and still wait for its start. */
+const EARLY_OCCURRENCES = 52;
 
 /**
  * After a start (or a completion that promoted a waiting start): the early items of the occurrence

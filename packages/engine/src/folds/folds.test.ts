@@ -1046,6 +1046,22 @@ describe('weekly event: exactly once across two tablets (05 §7, 02 §4.3)', () 
     return out;
   };
 
+  it('a tablet weeks behind: every later event keeps all its early items', () => {
+    const early = [1, 2, 3, 4, 5].flatMap((occ) =>
+      Array.from({ length: 9 }, (_, k) => item(T0 + occ * 10 + k, `slow${occ}:${k}`, C2, occ)),
+    );
+    const log = [...early];
+    let t = T0 + 1000;
+    for (const occ of [1, 2, 3, 4]) {
+      log.push(started(t, occ, C1), item(t + 1, `fast${occ}`, C1, occ), completed(t + 2, occ));
+      t += 100;
+    }
+    log.push(started(t, 5, C1));
+    const s = foldIsland(log, game);
+    expect(s.festival).toMatchObject({ completed: 4, active: { occurrence: 5 } });
+    expect(s.festival.active?.done).toEqual(Array(9).fill(C2));
+  });
+
   it('items of a later event that sort before the earlier one even started still count', () => {
     const slow = [0, 1, 2, 3, 4].map((k) => item(T0 + k, `late:${k}`, C2, 2));
     const log = [
