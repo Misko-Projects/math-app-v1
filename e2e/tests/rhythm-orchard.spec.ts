@@ -77,7 +77,8 @@ async function answerBlind(stage: Locator, format: string) {
 test('a kindergartner plays a Rhythm Orchard request: a long wait changes nothing, wrong and right answers, the fruit goes to the Storehouse', async ({
   page,
 }) => {
-  test.setTimeout(45_000);
+  // About 248 seeded skills (every one but ADD.02 overridden) and a whole request: 34-40 s in CI on main.
+  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/audio/manifest.json', (route) => route.abort());
