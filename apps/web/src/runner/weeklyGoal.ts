@@ -1,23 +1,20 @@
 // One shell per helped Pebbling, exactly once (05 §7 weekly goal; 02 §4.3 `goal.progress`). A
 // request the child answered at least one item of counts, however it ended (a break, the wind-down
 // or Home): the child helped. Its `goal.progress` is written in ONE transaction with the request's
-// `request.completed` (a strand's mini-placement: with the card's payment), and the transaction's
-// guard refuses it when the log already holds a `goal.progress` for the same request (a retried
-// finish, a new runner after a reload). The goals fold adds every event it sees, so this file is the
-// only place that writes one (a source guard test holds it). The week is the Monday of the family's
+// `request.completed` (a strand's mini-placement: with the card's payment, or with the completion
+// a reload's settle writes), and the transaction's guard (`shellGuard`) refuses it when the log
+// already holds a `goal.progress` for the same request (a retried finish, a new runner after a
+// reload). The goals fold adds every event it sees, so only these writers write one, each through
+// `shellGuard` (a source guard test holds it). The week is the Monday of the family's
 // time zone (`weekStartOf`). The same guard reads the week's shells before this one, so whether
 // this shell is the one that filled the jar is decided with the write, not read back later.
 
 import type { ChildId, EventEnvelope, EventPayloads } from '@number-island/shared';
 import { weekStartOf } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
+import { jarPlaces } from './jarPlaces';
 
-/** The most places a jar draws (05 §7: a weekly goal above 10 still fills at 10). */
-export const JAR_MAX_PLACES = 10;
-
-/** The jar's places for a weekly goal of `target` requests. */
-export const jarPlaces = (target: number) =>
-  Math.max(1, Math.min(JAR_MAX_PLACES, Math.floor(target)));
+export { JAR_MAX_PLACES, jarPlaces } from './jarPlaces';
 
 /** A jar this shell filled: what the full-jar moment shows. */
 export interface JarFill {

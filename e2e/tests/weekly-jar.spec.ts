@@ -66,13 +66,32 @@ test('one shell per Pebbling helped: the fifth fills the jar, once, and it stays
   await answerNext();
   await page.getByRole('button', { name: 'Go home' }).click();
 
-  // Home: the full-jar card, then the jar with five shells.
+  // Home: the full-jar card, then the jar with five shells. What the request made waits for the
+  // card, then stands above the corner, out of its row (a family of one child).
   const card = page.getByTestId('jar-full-moment');
   await expect(card).toBeVisible();
   await expect(card.getByRole('button')).toHaveAccessibleName(/./);
+  await expect(page.getByTestId('arrived')).toBeHidden();
   await card.getByRole('button').click();
   await expect(card).toHaveCount(0);
   await expect(jar(page)).toHaveAttribute('data-shells', '5');
+  await expect(page.getByTestId('arrived')).toBeVisible();
+  expect(
+    await page.evaluate(() => {
+      const r = (el: Element | null) => (el as Element).getBoundingClientRect();
+      const corner = document.querySelector('[data-testid="home-corner"]') as Element;
+      const items = Array.from(corner.children)
+        .filter((el) => el.getAttribute('data-testid') !== 'arrived')
+        .map(r)
+        .filter((b) => b.width > 0);
+      const chip = r(document.querySelector('[data-testid="arrived"]'));
+      return {
+        oneRow:
+          Math.max(...items.map((b) => b.bottom)) - Math.min(...items.map((b) => b.bottom)) <= 8,
+        above: chip.bottom <= Math.min(...items.map((b) => b.top)),
+      };
+    }),
+  ).toEqual({ oneRow: true, above: true });
   const shells = (await localEvents(page)).filter((e) => e.type === 'goal.progress');
   expect(shells.map((e) => e.payload)).toContainEqual({ weekStart: WEEK, delta: 1, requestId });
   expect(shells).toHaveLength(5);

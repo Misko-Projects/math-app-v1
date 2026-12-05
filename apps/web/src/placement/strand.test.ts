@@ -352,6 +352,27 @@ describe('what a mini-placement writes and pays', () => {
     const done = ofType(await store.events(), 'placement.completed').at(-1);
     expect(done?.payload).toMatchObject({ strand, items: 2 });
   });
+
+  it('a reload mid-way still earns its shell, once (#25 review round 2)', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const placementId = strandPlacementId(p.id, strand);
+    const shells = async () =>
+      ofType(await store.events(), 'goal.progress').filter(
+        (e) => (e.payload as { requestId: string }).requestId === placementId,
+      );
+    await play(store, p, await strandRun(store, p, strand), true, 2);
+    expect(await settleStrandPlacements(engine, store, graph, ctx(p))).toBe(true);
+    const [shell, ...more] = await shells();
+    expect(more).toEqual([]);
+    const completed = ofType(await store.events(), 'placement.completed').at(-1);
+    expect(shell?.ts).toBe(completed?.ts);
+    // A second settle, and the child's own end after it (another tablet), add none.
+    expect(await settleStrandPlacements(engine, store, graph, ctx(p))).toBe(false);
+    expect(await end(store, p, strand)).toEqual(CARD);
+    expect(await shells()).toHaveLength(1);
+  });
 });
 
 describe('what a mini-placement never touches (the first run and the cargo)', () => {

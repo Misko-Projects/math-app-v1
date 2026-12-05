@@ -16,6 +16,8 @@
 //   so one left before its first answer is offered again. One whose probes are in the log without
 //   its completion (a reload, a closed tab) is completed at the next plan (`openStrandPlacements`).
 // - It pays exactly the request card's materials, once per placement id (`strandPayOwed`).
+// - It earns the week's shell once per placement id, however it ends: with the payment, or with
+//   the completion a reload's settle writes (`shellGuard` refuses a second one).
 
 import { isEvent } from '@number-island/engine/shell';
 import type {
@@ -30,6 +32,7 @@ import type {
 } from '@number-island/shared';
 import { hasMeasuredPlacement, STRAND_PLACEMENT_PREFIX } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
+import { AlreadyCounted, shellGuard, shellOf } from '@/runner/weeklyGoal';
 import type { PlacementEngine, PlacementRun } from './adventure';
 
 export const STRAND_PREFIX = STRAND_PLACEMENT_PREFIX;
@@ -217,11 +220,16 @@ export function strandProgress(
  * screen closed mid-way. Before the island plans, so its result counts. It reads the log itself,
  * and writes each completion in a transaction that first checks the placement's progress is still
  * what the completion was made from: an answer synced meanwhile (another tablet) makes it start
- * again from the log, so every answer is in the completion. Resolves whether it wrote any.
+ * again from the log, so every answer is in the completion. The completion carries the
+ * placement's shell (the child answered, so they helped), unless one is in the log already. Resolves
+ * whether it wrote any.
  */
 export async function settleStrandPlacements(
   engine: Pick<PlacementEngine, 'startPlacement' | 'resumePlacement' | 'completePlacement'>,
-  store: Pick<DataStore, 'events' | 'skillStates' | 'appendBatch' | 'db'>,
+  store: Pick<
+    DataStore,
+    'events' | 'skillStates' | 'appendBatch' | 'db' | 'childSettings' | 'familySettings' | 'now'
+  >,
   graph: SkillGraph,
   child: ChildContext,
 ): Promise<boolean> {
@@ -229,6 +237,8 @@ export async function settleStrandPlacements(
   const open = openStrandPlacements(first, child.childId);
   let wrote = false;
   for (const { placementId, strand } of open) {
+    const shell = await shellOf(store, child.childId, placementId);
+    let withShell = true;
     for (let tries = 0; tries < 3; tries++) {
       const events = tries === 0 ? first : await store.events();
       const before = strandProgress(events, child.childId, placementId);
@@ -238,7 +248,10 @@ export async function settleStrandPlacements(
       const run = stoppedStrandRun(engine, { events, graph, child, state, strand });
       try {
         await store.appendBatch(
-          [{ type: 'placement.completed', payload: engine.completePlacement(run) }],
+          [
+            { type: 'placement.completed', payload: engine.completePlacement(run) },
+            ...(withShell ? [{ type: 'goal.progress' as const, payload: shell.goal }] : []),
+          ],
           {
             childId: child.childId,
             guard: async () => {
@@ -249,13 +262,16 @@ export async function settleStrandPlacements(
               const again = strandProgress(now, child.childId, placementId);
               if (again.answered !== before.answered || again.completed)
                 throw new SettledMeanwhile();
+              if (withShell) await shellGuard(store.db, child.childId, shell.goal, shell.places);
             },
           },
         );
         wrote = true;
         break;
       } catch (e) {
-        if (!(e instanceof SettledMeanwhile)) throw e;
+        // A shell of this placement already in the log: the completion goes without one.
+        if (e instanceof AlreadyCounted) withShell = false;
+        else if (!(e instanceof SettledMeanwhile)) throw e;
       }
     }
   }

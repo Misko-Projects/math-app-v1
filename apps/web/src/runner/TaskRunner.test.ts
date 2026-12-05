@@ -479,9 +479,10 @@ describe('TaskRunner', () => {
 describe('the skills a request’s own answers mastered (#25 review)', () => {
   /**
    * The real store, whose learner state reports the first attempt's skill as mastered: by that
-   * attempt itself (`mine`), or at another time, as a synced attempt or an override would (`elsewhere`).
+   * attempt itself (`mine`), at another time, as a synced attempt would (`elsewhere`), or by a
+   * parent's override that the fold stamps with this attempt's own time (`override`).
    */
-  function masteringStore(store: DataStore, how: 'mine' | 'elsewhere') {
+  function masteringStore(store: DataStore, how: 'mine' | 'elsewhere' | 'override') {
     let first: { skillId: string; ts: number } | null = null;
     const wrapped: DataStore = {
       ...store,
@@ -496,15 +497,24 @@ describe('the skills a request’s own answers mastered (#25 review)', () => {
         if (!s || first === null) return s;
         const skill = s.skills[first.skillId as keyof typeof s.skills];
         if (!skill) return s;
-        const masteredAt = how === 'mine' ? first.ts : first.ts - 60_000;
-        return { ...s, skills: { ...s.skills, [first.skillId]: { ...skill, masteredAt } } };
+        const masteredAt = how === 'elsewhere' ? first.ts - 60_000 : first.ts;
+        const override = how === 'override' ? ('mastered' as const) : skill.override;
+        return {
+          ...s,
+          skills: { ...s.skills, [first.skillId]: { ...skill, masteredAt, override } },
+        };
       },
     };
     return wrapped;
   }
 
-  for (const how of ['mine', 'elsewhere'] as const)
-    it(`${how === 'mine' ? 'an answer that masters a skill names it' : 'mastery from a sync or an override names none'}`, async () => {
+  const named = {
+    mine: 'an answer that masters a skill names it',
+    elsewhere: 'mastery from a sync names none',
+    override: 'mastery from an override names none, even stamped with this answer’s time',
+  };
+  for (const how of ['mine', 'elsewhere', 'override'] as const)
+    it(named[how], async () => {
       const base = await openStore();
       const request = await plannedRequest(base);
       const store = masteringStore(base, how);

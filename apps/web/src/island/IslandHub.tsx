@@ -83,7 +83,6 @@ import { remediationQueue } from '@/runner/remediationQueue';
 import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
 import { ArrivalCard, useArrivals } from './ArrivalCard';
-import { settleBadges } from './badges';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
@@ -363,9 +362,12 @@ export function IslandHub({
     addMoment({ kind: 'arrival', ids: arrivals.ids });
     closeArrivals();
   }, [arrivals.ids, addMoment, closeArrivals]);
-  // Badges owed for skills mastered before (or elsewhere): written silently when the island opens.
+  // Badges owed for skills mastered before (or elsewhere): written silently when the island opens
+  // (its rules load then, off the shell's path, 02 §6a).
   useEffect(() => {
-    void settleBadges(store, child.id).catch((e) => recordDiagnostic('badges.settle', e));
+    void import('./badges')
+      .then((m) => m.settleBadges(store, child.id))
+      .catch((e) => recordDiagnostic('badges.settle', e));
   }, [store, child.id]);
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
@@ -618,7 +620,7 @@ export function IslandHub({
   // guide's line, the requests or the columns change.
   const layout = useIslandRoom(
     home,
-    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${island?.name ?? ''}`,
+    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}`,
   );
   const crop = useMemo(() => {
     const land = landBox(gameData.island, rings);
@@ -895,7 +897,7 @@ export function IslandHub({
         </div>
         {/* Bottom left, on the map's side: Decorate, the Book, the week's shell jar, who is playing
             with their buddy, then the island's sign while it has no name or else the children of
-            this island, and what the last request brought to the Storehouse. */}
+            this island; what the last request brought to the Storehouse stands above it. */}
         <div
           className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-wrap items-end gap-3 data-[labels=true]:[&>:first-child]:mr-3"
           style={{
@@ -990,11 +992,18 @@ export function IslandHub({
           ) : (
             <FamilyAvatars members={members} playing={child.id} />
           )}
-          {made.length + earned.length > 0 && !aside ? (
+          {/* Out of the row, above its start: however many things it shows, the row never wraps.
+              It is a room of its own, so the land is drawn above it and it covers nothing. While
+              the requests step aside or a moment's card shows it is hidden, its room kept (the
+              map does not move). */}
+          {made.length + earned.length > 0 ? (
             <div
-              className="flex min-w-0 max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine"
+              className="absolute bottom-full left-0 mb-3 flex w-max max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
               role="img"
               aria-label={text('ui.island.made')}
+              aria-hidden={aside || moments.current !== null || undefined}
+              data-hidden={String(aside || moments.current !== null)}
+              data-room="bottom"
               data-testid="arrived"
               data-count={made.length}
               data-decor={earned.join(' ')}

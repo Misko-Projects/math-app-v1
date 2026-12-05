@@ -96,7 +96,11 @@ describe('source guards (#25)', () => {
       .filter((s) => /type:\s*'goal\.progress'|append\(\s*'goal\.progress'/.test(s.text))
       .map((s) => s.path)
       .sort();
-    expect(writers).toEqual(['placement/StrandPlacementPlay.tsx', 'runner/weeklyGoal.ts']);
+    expect(writers).toEqual([
+      'placement/StrandPlacementPlay.tsx',
+      'placement/strand.ts',
+      'runner/weeklyGoal.ts',
+    ]);
     // Each of them guards its shell with `shellGuard` in the same transaction.
     for (const path of writers)
       expect(sources.find((s) => s.path === path)?.text).toMatch(/shellGuard\(/);

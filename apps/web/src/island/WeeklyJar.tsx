@@ -6,7 +6,7 @@
 import type { ChildId, WeeklyGoalState } from '@number-island/shared';
 import { weekStartOf } from '@number-island/shared';
 import { useNarrationText, useSpeech, useUiPreferences, WeeklyJarArt } from '@number-island/ui';
-import { jarPlaces } from '@/runner/weeklyGoal';
+import { jarPlaces } from '@/runner/jarPlaces';
 
 export interface JarCount {
   /** Places drawn: the week's target, at most JAR_MAX_PLACES. */

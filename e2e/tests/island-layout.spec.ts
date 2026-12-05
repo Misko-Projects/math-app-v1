@@ -18,7 +18,7 @@ const VIEWPORTS = [
 ];
 
 const COVERS =
-  '[data-testid="requests"] > li, [data-testid="island-line"] > *, [data-testid="home-column"], [data-testid="home-corner"]';
+  '[data-testid="requests"] > li, [data-testid="island-line"] > *, [data-testid="home-column"], [data-testid="home-corner"], [data-testid="arrived"]';
 const ON_THE_MAP = [
   '[data-scene="island"] [data-building]',
   '[data-built-by] [data-badge]',
@@ -268,6 +268,133 @@ for (const viewport of VIEWPORTS)
         expect(corner.face.length).toBeGreaterThan(0);
         expect(corner.face.every(Boolean), 'the buddy’s eyes and mouth are uncovered').toBe(true);
       });
+
+/** Plays the child's first request to one right answer and goes home (K: Road Crew; G2: a sum). */
+async function playOneRequest(page: Page) {
+  await page.locator('[data-request][data-recommended="true"]').click();
+  const phase = page.locator('[data-phase]').first();
+  await expect(phase).toBeVisible();
+  const pad = page.locator('main .ni-pad');
+  const type = async (n: number) => {
+    for (const digit of String(n)) await pad.locator(`.ni-pad__key[aria-label="${digit}"]`).click();
+  };
+  // The prompt's button says the sum ("2 + 4 = ?").
+  const sum = page.getByRole('banner').getByRole('button', { name: /^\d+ [+-] \d+ = \?$/ });
+  if ((await sum.count()) > 0) {
+    const said = await sum.evaluate((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
+    const [a, op, b] = said.trim().split(/\s+/);
+    await type(op === '+' ? Number(a) + Number(b) : Number(a) - Number(b));
+  } else {
+    // The chart's "what comes next" (its lesson's turn first, played out on the clock).
+    const chart = page.locator('.ni-hc[data-mode="next"]');
+    const answerNext = async () => {
+      await type(Number(await chart.locator('[data-start="true"]').getAttribute('data-n')) + 1);
+      await page.clock.fastForward(3000);
+      await page.getByRole('button', { name: 'Check' }).click();
+      await expect(phase).toHaveAttribute('data-phase', 'feedback');
+    };
+    const until = async (phases: RegExp) =>
+      expect(async () => {
+        await page.clock.runFor(1000);
+        await expect(phase).toHaveAttribute('data-phase', phases, { timeout: 250 });
+      }).toPass();
+    await until(/turn|answer/);
+    if ((await phase.getAttribute('data-phase')) === 'turn') {
+      await answerNext();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await until(/answer/);
+    }
+    await answerNext();
+    await page.getByRole('button', { name: 'Go home' }).click();
+    return;
+  }
+  await page.clock.fastForward(3000);
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(phase).toHaveAttribute('data-phase', 'feedback');
+  await page.getByRole('button', { name: 'Go home' }).click();
+}
+
+// #25 review: after a request, what it brought to the Storehouse stands above the corner, out of
+// its row, so the row never wraps (a two-child family: the family's row or the island's sign
+// fills it). It covers nothing on the map and nothing tappable, on the tablets and in portrait.
+for (const child of [ADA, BEN])
+  for (const named of [false, true])
+    test(`after a request (${child.name}, ${named ? 'named' : 'unnamed'}): what it made stands above the corner, which stays one row`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize(VIEWPORTS[0] as { width: number; height: number });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.clock.install({ time: new Date('2026-11-18T18:00:00Z') });
+      await seedLocalChild(page, ADA, BEN);
+      await seedLocalEvents(page, [
+        ...sharedIslandEvents,
+        ...(named ? [{ type: 'island.named', childId: ADA.id, payload: { name: 'Shell' } }] : []),
+      ]);
+      await page.getByTestId('tap-to-start').click();
+      await page.getByRole('button', { name: child.name, exact: true }).click();
+      const arrival = page.getByTestId('arrival');
+      const noArrivals = () =>
+        expect(async () => {
+          if ((await arrival.count()) > 0) await arrival.getByRole('button').first().click();
+          await expect(arrival).toHaveCount(0, { timeout: 1000 });
+        }).toPass();
+      await expect(page.locator('[data-request][data-recommended="true"]')).toBeVisible();
+      await noArrivals();
+      await playOneRequest(page);
+      await expect(page.getByTestId('child-home')).toBeVisible();
+      // A newcomer's card (one at a time) may come first: what the request made waits, hidden,
+      // until it has gone.
+      const settle = () =>
+        expect(async () => {
+          await page.clock.runFor(1000);
+          if ((await arrival.count()) > 0) {
+            await expect(page.getByTestId('arrived')).toBeHidden();
+            await arrival.getByRole('button').first().click();
+          }
+          await expect(arrival).toHaveCount(0, { timeout: 500 });
+          await expect(page.getByTestId('arrived')).toBeVisible({ timeout: 500 });
+        }).toPass();
+      for (const viewport of [...VIEWPORTS, { width: 800, height: 1280 }]) {
+        await page.setViewportSize(viewport);
+        await settle();
+        const at = `${viewport.width} × ${viewport.height}`;
+        const look = () =>
+          page.evaluate(() => {
+            const r = (el: Element) => el.getBoundingClientRect();
+            const corner = document.querySelector('[data-testid="home-corner"]') as Element;
+            const chip = document.querySelector('[data-testid="arrived"]') as Element;
+            const items = Array.from(corner.children)
+              .filter((el) => el !== chip)
+              .map(r)
+              .filter((b) => b.width > 0);
+            const c = r(chip);
+            return {
+              rowSpread:
+                Math.max(...items.map((b) => b.bottom)) - Math.min(...items.map((b) => b.bottom)),
+              above: c.bottom <= Math.min(...items.map((b) => b.top)),
+              onScreen: c.left >= 0 && c.top >= 0 && c.right <= innerWidth,
+            };
+          });
+        // Portrait's corner may already take two rows (it wraps rather than clipping).
+        if (viewport.width > viewport.height)
+          await expect.poll(async () => (await look()).rowSpread, at).toBeLessThanOrEqual(8);
+        expect(await look(), at).toMatchObject({ above: true, onScreen: true });
+        await expect
+          .poll(
+            async () =>
+              (
+                await hidden(
+                  page,
+                  `${ON_THE_MAP}, button, [role="button"]`,
+                  '[data-testid="arrived"]',
+                )
+              ).filter((s) => s.includes(' under ')),
+            at,
+          )
+          .toEqual([]);
+      }
+    });
 
 // The bottom-left corner wraps rather than clipping: six children on a named island, in
 // portrait, kindergarten mode: every avatar is whole on screen and clear of the parent gate.

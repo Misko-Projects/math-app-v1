@@ -27,7 +27,6 @@ import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
 import { type PickedPlacement, useHub } from '@/island/hub';
-import { requestMoments } from '@/island/requestMoments';
 import type { PierTaskRunner, RequestSummary } from '@/runner/TaskRunner';
 import { useRequestRunner } from '@/runner/useRequestRunner';
 import type { JarFill } from '@/runner/weeklyGoal';
@@ -235,10 +234,12 @@ function OwnedRequest({ child, session, request }: HostedProps) {
         // The badges owed, the skills this request's answers mastered and a jar its shell filled:
         // the island shows at once, and these join its queue when the badges are written.
         const moments = summary
-          ? requestMoments(store, child.id, request, summary).catch((e) => {
-              recordDiagnostic('home.moments', e);
-              return {};
-            })
+          ? import('@/island/requestMoments')
+              .then((m) => m.requestMoments(store, child.id, request, summary))
+              .catch((e) => {
+                recordDiagnostic('home.moments', e);
+                return {};
+              })
           : undefined;
         complete({
           ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
