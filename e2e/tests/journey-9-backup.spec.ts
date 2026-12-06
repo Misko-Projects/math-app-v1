@@ -348,7 +348,15 @@ test('start placement again from Settings: the child plays the adventure, the is
   await test.step('the island, the collection’s friends and pieces, and the goals are as they were', async () => {
     const after = (await state(page)).projections as Record<string, Record<string, unknown>>;
     const was = before as Record<string, Record<string, unknown>>;
-    expect(after.island).toEqual(was.island);
+    // The days Ada played count toward the weekly event as any play does; nothing else moves.
+    const played = (s: Record<string, unknown> | undefined) => {
+      const { _lastPlayDay: _d, festival, ...rest } = (s ?? {}) as Record<string, unknown> & {
+        festival?: Record<string, unknown>;
+      };
+      const { daysOfPlaySinceLast: _n, ...event } = festival ?? {};
+      return { ...rest, festival: event };
+    };
+    expect(played(after.island)).toEqual(played(was.island));
     expect(after.goals).toEqual(was.goals);
     expect(after.collection?.residents).toEqual(was.collection?.residents);
     expect(after.collection?.decorOwned).toEqual(was.collection?.decorOwned);
