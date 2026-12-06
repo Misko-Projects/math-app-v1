@@ -57,7 +57,7 @@ export const routes: RouteObject[] = [
           ...PARENT_SECTIONS.map((s) =>
             s.path === ''
               ? { index: true, lazy: parentPage(s.page) }
-              : { path: s.path, lazy: parentPage(s.page) },
+              : { path: s.deep ? `${s.path}/*` : s.path, lazy: parentPage(s.page) },
           ),
           { path: 'devices/pair', lazy: lazyRoute.pairDevice },
           { path: 'diagnostics', lazy: lazyRoute.diagnostics },

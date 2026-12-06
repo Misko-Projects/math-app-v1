@@ -11,10 +11,13 @@ export interface ParentSection {
   page: keyof typeof ParentArea;
   /** Other parent pages reached from this section, which show it as the current one. */
   also?: readonly string[];
+  /** The section has addresses below its own (`skills/<strand>/<skill>`). */
+  deep?: boolean;
 }
 
 export const PARENT_SECTIONS: readonly ParentSection[] = [
   { path: '', label: 'Overview', page: 'ParentOverview' },
+  { path: 'skills', label: 'Skills', page: 'ParentSkills', deep: true },
   {
     path: 'family',
     label: 'Family and this device',

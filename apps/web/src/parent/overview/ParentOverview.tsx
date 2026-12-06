@@ -2,14 +2,13 @@
 // the log. It only reads: no event, no setting. The frame paints at once; the child's parts fill
 // in once that child's events are read (`DataStore.childEvents`, after the first paint, only here).
 
-import type { AnyEventEnvelope, ChildProfile, LearnerState } from '@number-island/shared';
+import type { AnyEventEnvelope, LearnerState } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
-import { useDeviceRecord, useSyncState } from '@/app/hooks';
-import { useProfiles, useSettings } from '@/data/hooks';
-import { formatWhen } from '../ParentHome';
-import type { Rebuild } from './examples';
+import { useSyncState } from '@/app/hooks';
+import { useSettings } from '@/data/hooks';
+import { ChildHeader, SyncLine, useChildChoice } from '../childChoice';
 import {
   type AlertView,
   type DayView,
@@ -21,53 +20,9 @@ import {
   PART_FAILED,
   type Part,
 } from './model';
+import { useRebuild } from './useRebuild';
 
-/** This device's choice of child (a view preference, not a setting: nothing is written). */
-export const CHOSEN_CHILD_KEY = 'ni.parent.overviewChild';
-
-function readChoice(): string | null {
-  try {
-    return window.localStorage.getItem(CHOSEN_CHILD_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function keepChoice(id: string): void {
-  try {
-    window.localStorage.setItem(CHOSEN_CHILD_KEY, id);
-  } catch {
-    // Private mode: the choice lasts until the page closes.
-  }
-}
-
-/** A sync older than this may be missing another tablet's newer play. */
-export const STALE_SYNC_MS = 60 * 60_000;
-
-/** The one line on where the numbers come from (06 §3: honest numbers). */
-export function syncLine(paired: boolean, lastSyncAt: number | null, now: number): string {
-  if (!paired) return 'Numbers from this device only: it does not sync.';
-  if (lastSyncAt === null)
-    return 'Numbers from this device. It has not synced yet, so play on another tablet may not be here yet.';
-  const when = formatWhen(lastSyncAt, now);
-  return now - lastSyncAt > STALE_SYNC_MS
-    ? `Numbers from this device. Last synced ${when}, so newer play on another tablet may not be here yet.`
-    : `Numbers from this device. Last synced ${when}.`;
-}
-
-/**
- * The clock's time, read again every `everyMs` while the page is open: the sync line's "an hour
- * ago" and its caution move on without a sync or a click (an offline tablet writes nothing).
- */
-export function useNow(clock: { now(): number }, everyMs = 60_000): number {
-  const [now, setNow] = useState(() => clock.now());
-  useEffect(() => {
-    setNow(clock.now());
-    const id = window.setInterval(() => setNow(clock.now()), everyMs);
-    return () => window.clearInterval(id);
-  }, [clock, everyMs]);
-  return now;
-}
+export { CHOSEN_CHILD_KEY, STALE_SYNC_MS, syncLine, useNow } from '../childChoice';
 
 interface ChildData {
   childId: string;
@@ -75,51 +30,15 @@ interface ChildData {
   state: LearnerState | null;
 }
 
-/** The engine's item core, to rebuild an alert's examples (loaded at boot, its own chunk). */
-function useRebuild(): Rebuild | null {
-  const [rebuild, setRebuild] = useState<Rebuild | null>(null);
-  useEffect(() => {
-    let alive = true;
-    import('@number-island/engine').then(
-      (engine) => {
-        if (alive)
-          setRebuild(
-            () => (t: Parameters<Rebuild>[0], p: Parameters<Rebuild>[1], seed: number) =>
-              engine.generateItemFromParams(t, p, { seed }),
-          );
-      },
-      () => {
-        // Without the item core, examples use their plain fallback.
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return rebuild;
-}
-
 export function ParentOverview() {
-  const { store, content, sync } = useAppServices();
-  const [syncing, setSyncing] = useState(false);
-  const profiles = useProfiles();
+  const { store, content } = useAppServices();
+  const choice = useChildChoice();
+  const { children, child } = choice;
   const settings = useSettings();
   const syncState = useSyncState();
-  const device = useDeviceRecord();
   const rebuild = useRebuild();
-  const clockNow = useNow(store);
-  const [choice, setChoice] = useState<string | null>(readChoice);
   const [data, setData] = useState<ChildData | null>(null);
   const [readFailed, setReadFailed] = useState(false);
-
-  const children = useMemo(
-    () =>
-      [...(profiles ?? [])]
-        .filter((p) => p.deletedAt === undefined)
-        .sort((a, b) => a.createdAt - b.createdAt),
-    [profiles],
-  );
-  const child: ChildProfile | null = children.find((c) => c.id === choice) ?? children[0] ?? null;
   const lastSyncAt = syncState?.lastSyncAt ?? null;
   const childId = child?.id ?? null;
   // A finished sync may bring the other tablet's play: its time is part of what is read.
@@ -157,25 +76,10 @@ export function ParentOverview() {
     });
   }, [child, settings, data, content, store, rebuild]);
 
-  const paired = Boolean(device?.deviceToken);
-
   return (
     <div className="flex flex-col gap-5 short:gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <h1 className="font-display text-4xl font-extrabold short:text-3xl">Overview</h1>
-        {children.length > 1 ? (
-          <ChildPicker
-            options={children}
-            chosen={child?.id ?? null}
-            onChoose={(id) => {
-              keepChoice(id);
-              setChoice(id);
-            }}
-          />
-        ) : null}
-      </div>
-
-      {profiles === undefined ? (
+      <ChildHeader title="Overview" legend="Whose week" choice={choice} />
+      {children === undefined ? (
         <p className="text-lg" role="status">
           Loading…
         </p>
@@ -183,80 +87,11 @@ export function ParentOverview() {
         <p className="text-lg">No children on this island yet.</p>
       ) : (
         <>
-          <div className="-mt-2 flex flex-wrap items-center gap-x-3 text-base text-ink-soft short:-my-2">
-            <p>{syncLine(paired, lastSyncAt, clockNow)}</p>
-            {paired ? (
-              <button
-                type="button"
-                disabled={syncing}
-                onClick={() => {
-                  setSyncing(true);
-                  void sync.syncNow('manual').finally(() => setSyncing(false));
-                }}
-                className="inline-flex min-h-11 items-center rounded-lg font-bold text-ink underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
-              >
-                {syncing ? 'Syncing…' : 'Sync now'}
-              </button>
-            ) : null}
-          </div>
+          <SyncLine />
           {child ? <ChildOverview name={child.name} model={model} failed={readFailed} /> : null}
         </>
       )}
     </div>
-  );
-}
-
-function ChildPicker({
-  options,
-  chosen,
-  onChoose,
-}: {
-  options: readonly ChildProfile[];
-  chosen: string | null;
-  onChoose: (id: string) => void;
-}) {
-  const name = useId();
-  return (
-    <fieldset className="flex flex-wrap items-center gap-3">
-      <legend className="float-left mr-1 text-lg font-bold">Whose week</legend>
-      <div className="flex flex-wrap gap-3">
-        {options.map((c) => {
-          const on = c.id === chosen;
-          return (
-            <label key={c.id} className="cursor-pointer">
-              <input
-                type="radio"
-                name={name}
-                value={c.id}
-                checked={on}
-                onChange={() => onChoose(c.id)}
-                className="peer sr-only"
-              />
-              <span
-                className={[
-                  'inline-flex min-h-12 items-center gap-2 rounded-full px-5 font-display text-lg font-bold ring-2',
-                  'peer-focus-visible:outline-4 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ink',
-                  on ? 'bg-ink text-cloud ring-ink' : 'bg-paper text-ink ring-sand-deep',
-                ].join(' ')}
-              >
-                {on ? (
-                  <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
-                    <path
-                      d="M3 8.5 6.5 12 13 4.5"
-                      className="fill-none stroke-current"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                ) : null}
-                {c.name}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
   );
 }
 
