@@ -11,8 +11,10 @@ import type { ItemFormat, SkillStatus, Tier } from '@number-island/shared';
 export type MapStatus = SkillStatus | 'on-hold';
 
 export const STATUS_WORDS: Readonly<Record<MapStatus, string>> = {
-  locked: 'Not ready yet (needs other skills first)',
-  'on-hold': 'On hold (needs other skills first)',
+  // Rows say only this; "needs other skills first" is said once per strand and in full on the
+  // skill's own page.
+  locked: 'Not ready yet',
+  'on-hold': 'On hold',
   ready: 'Ready to start',
   learning: 'Being learned',
   practiced: 'Can do it',

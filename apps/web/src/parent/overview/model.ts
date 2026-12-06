@@ -25,6 +25,7 @@ import type {
   MisconceptionSpec,
   SkillGraph,
   SkillId,
+  StrandId,
 } from '@number-island/shared';
 import { localDateOf, weekStartOf } from '@number-island/shared';
 import { skillName, strandTitle } from '../curriculumNames';
@@ -41,6 +42,8 @@ export interface OverviewInput {
   /** This child's events only (`DataStore.childEvents`). */
   events: readonly AnyEventEnvelope[];
   state: LearnerState | null;
+  /** The skill-state read failed: only Learned this week and Coming next say so. */
+  stateFailed?: boolean;
   graph: SkillGraph;
   misconceptions: readonly MisconceptionSpec[];
   timezone: string;
@@ -64,11 +67,18 @@ function part<T>(compute: () => T): Part<T> {
   }
 }
 
+/** A skill as the Overview names it, with what its page address needs. */
+export interface SkillName {
+  id: SkillId;
+  strand: StrandId | null;
+  name: string;
+}
+
 export interface AlertView {
   key: string;
   /** What the child tends to do (the misconception's name in content). */
   heading: string;
-  skill: string;
+  skill: SkillName;
   howOften: string;
   lastSeen: string;
   /**
@@ -104,12 +114,19 @@ export interface AccuracyView {
 export interface SkillGroup {
   /** The strand's title, or null when the list is short enough to show ungrouped. */
   title: string | null;
-  skills: string[];
+  skills: SkillName[];
+}
+
+export interface LearnedView {
+  /** Skills the child's own answers mastered this week. */
+  groups: SkillGroup[];
+  /** Skills a parent marked as learned this week (a standing `skill.override`). */
+  marked: SkillName[];
 }
 
 export interface NextView {
-  working: string[];
-  ready: string[];
+  working: SkillName[];
+  ready: SkillName[];
 }
 
 export interface OverviewModel {
@@ -123,7 +140,7 @@ export interface OverviewModel {
   accuracy: Part<AccuracyView>;
   /** null: no active time this week. */
   maths: Part<string | null>;
-  learned: Part<SkillGroup[]>;
+  learned: Part<LearnedView>;
   next: Part<NextView>;
   /** The weekly summary placeholder; null when `ai.parentSummary` is off. */
   summary: string | null;
@@ -192,7 +209,7 @@ function alertsPart(input: OverviewInput): AlertView[] {
       return {
         key: `${a.skillId}|${a.misconceptionId}`,
         heading: spec?.name ?? 'Makes the same kind of mistake more than once',
-        skill: skillName(graph, a.skillId),
+        skill: nameOf(graph, a.skillId),
         howOften: `In ${a.count} of ${child.name}’s last ${plural(a.tries, 'try', 'tries')} on this skill.`,
         lastSeen: `Last seen ${whenSeen(a.lastTs, now, timezone)}.`,
         // Counted over every match, not only the examples shown.
@@ -241,13 +258,22 @@ function weekPart(input: OverviewInput, weekEvents: readonly AnyEventEnvelope[])
   return { summary, days, endings };
 }
 
-function quietWeekText(input: OverviewInput): string {
-  const { events, timezone, now } = input;
+/**
+ * The quiet week's sentence, from the raw events (not `datedAtStart`): an ordinary ending at its
+ * own time (a session that started Sunday and ended after midnight played into this week), an
+ * ending a later sweep wrote for an abandoned session at that session's start.
+ */
+function quietWeekText(input: OverviewInput, raw: readonly AnyEventEnvelope[]): string {
+  const { timezone, now } = input;
+  const starts = new Map<string, number>();
+  for (const e of raw) if (isEvent(e, 'session.started')) starts.set(e.payload.sessionId, e.ts);
   let last: number | null = null;
-  for (const e of events) {
-    if (isEvent(e, 'attempt') || isEvent(e, 'session.ended')) {
-      if (last === null || e.ts > last) last = e.ts;
-    }
+  for (const e of raw) {
+    let ts: number | null = null;
+    if (isEvent(e, 'attempt')) ts = e.ts;
+    else if (isEvent(e, 'session.ended'))
+      ts = e.payload.reason === 'abandoned' ? (starts.get(e.payload.sessionId) ?? e.ts) : e.ts;
+    if (ts !== null && (last === null || ts > last)) last = ts;
   }
   if (last === null) return 'No play on this device since Monday.';
   const lastDay = longDate(localDateOf(last, timezone));
@@ -273,14 +299,16 @@ function accuracyPart(input: OverviewInput): AccuracyView {
   // The controller (04 §7a, elo-fire.ts) looks at a full window of 20 new first tries, steps once
   // when it is out of the band, and stays within limits: this describes the band, never a step
   // happening now.
+  // `_sinceAdjust`: once 20 first tries are in, each new one is checked against the last 20;
+  // after a step the game waits for 20 more first tries before the next.
   if (band.n < 20) lines.push('After 20 questions the game starts tuning how hard they are.');
   else if (band.band === 'below')
     lines.push(
-      'That is fewer than it aims for. After every 20 questions the game checks, and while it stays low it makes the next ones a little easier, up to a limit.',
+      'When it stays below that, the game makes the next questions a little easier, and looks again after another 20 questions.',
     );
   else if (band.band === 'above')
     lines.push(
-      'That is more than it aims for. After every 20 questions the game checks, and while it stays high it makes the next ones a little harder, up to a limit.',
+      'When it stays above that, the game makes the next questions a little harder, and looks again after another 20 questions.',
     );
   else lines.push('That is about where it aims.');
   return { lines };
@@ -300,37 +328,74 @@ function mathsPart(input: OverviewInput): string | null {
   return `About ${tenths} of every 10 minutes of play this week were maths. The rest is time on the island: building, decorating and choosing what to do next.`;
 }
 
-function learnedPart(input: OverviewInput): SkillGroup[] {
+function nameOf(graph: Pick<SkillGraph, 'skills'>, id: SkillId): SkillName {
+  return { id, strand: graph.skills[id]?.strand ?? null, name: skillName(graph, id) };
+}
+
+/**
+ * Skills whose mastery this week is a parent's mark: the override stands and `masteredAt` is the
+ * time of one of the child's `skill.override` events to mastered (applyOverride sets it so).
+ */
+function markedThisWeek(input: OverviewInput): Set<SkillId> {
+  const { state, events, timezone, now } = input;
+  const out = new Set<SkillId>();
+  if (!state) return out;
+  for (const e of events) {
+    if (!isEvent(e, 'skill.override') || e.payload.to !== 'mastered') continue;
+    const st = state.skills[e.payload.skillId];
+    if (st?.override === 'mastered' && st.masteredAt === e.ts && inWeekOf(e.ts, now, timezone))
+      out.add(e.payload.skillId);
+  }
+  return out;
+}
+
+function learnedPart(input: OverviewInput): LearnedView {
   const { state, graph, timezone, now } = input;
-  if (!state) return [];
+  if (input.stateFailed) throw new Error('skill states not read');
+  if (!state) return { groups: [], marked: [] };
+  const marked = markedThisWeek(input);
   const learned = graph.nodes.filter((id) => {
     const at = state.skills[id]?.masteredAt ?? null;
-    return at !== null && inWeekOf(at, now, timezone);
+    return at !== null && inWeekOf(at, now, timezone) && !marked.has(id);
   });
+  const markedNames = graph.nodes.filter((id) => marked.has(id)).map((id) => nameOf(graph, id));
   if (learned.length <= GROUP_ABOVE) {
-    return learned.length === 0
-      ? []
-      : [{ title: null, skills: learned.map((id) => skillName(graph, id)) }];
+    return {
+      groups:
+        learned.length === 0
+          ? []
+          : [{ title: null, skills: learned.map((id) => nameOf(graph, id)) }],
+      marked: markedNames,
+    };
   }
-  const byStrand = new Map<string, string[]>();
+  const byStrand = new Map<string, SkillName[]>();
   for (const id of learned) {
     const strand = graph.skills[id]?.strand;
     const title = strand ? strandTitle(strand) : 'Other';
-    byStrand.set(title, [...(byStrand.get(title) ?? []), skillName(graph, id)]);
+    byStrand.set(title, [...(byStrand.get(title) ?? []), nameOf(graph, id)]);
   }
-  return [...byStrand].map(([title, skills]) => ({ title, skills }));
+  return {
+    groups: [...byStrand].map(([title, skills]) => ({ title, skills })),
+    marked: markedNames,
+  };
+}
+
+/** "You marked 2 skills as learned this week:" (the names follow, each a link). */
+export function markedLead(n: number): string {
+  return `You marked ${plural(n, 'skill')} as learned this week:`;
 }
 
 function nextPart(input: OverviewInput): NextView {
   const { child, state, graph, now } = input;
+  if (input.stateFailed) throw new Error('skill states not read');
   if (!state) return { working: [], ready: [] };
   const model = learnerModelFor(graph, { childId: child.id, isK: child.grade === 'K' });
   const entries = skillMap(model, state, now);
-  const names = (status: string): string[] =>
+  const names = (status: string): SkillName[] =>
     entries
       .filter((e) => e.status === status)
       .slice(0, NEXT_LIMIT)
-      .map((e) => skillName(graph, e.skillId as SkillId));
+      .map((e) => nameOf(graph, e.skillId as SkillId));
   return { working: names('learning'), ready: names('ready') };
 }
 
@@ -360,7 +425,7 @@ export function overviewModel(raw: OverviewInput): OverviewModel {
     noPlay,
     alerts: part(() => alertsPart(input)),
     week: part(() => weekPart(input, weekEvents)),
-    quietWeek: quietWeekText(input),
+    quietWeek: quietWeekText(input, raw.events),
     accuracy: part(() => accuracyPart(input)),
     maths: part(() => mathsPart(input)),
     learned: part(() => learnedPart(input)),

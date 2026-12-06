@@ -16,7 +16,6 @@ import { STRAND_TITLES, skillName, strandTitle } from '../curriculumNames';
 import { exampleText, type Rebuild } from '../overview/examples';
 import {
   chanceWords,
-  count,
   FORMAT_WORDS,
   listWords,
   longDay,
@@ -78,6 +77,13 @@ export interface StrandRow {
   working: string | null;
 }
 
+export interface TopPart {
+  label: string;
+  links: Link[];
+  /** How many more beyond `links` (0: none). */
+  more: number;
+}
+
 export interface GradeGroup {
   title: string;
   skills: SkillRow[];
@@ -122,8 +128,10 @@ export interface Evidence {
   confirmStartAgain: string[];
 }
 
-export const UNDO_TEXT =
-  'There is no undo. Marking it again or starting again sets it anew; neither brings back how it was before.';
+export const UNDO_TEXT = 'There is no undo: neither button brings back how it was before.';
+
+/** Said once under a strand's counts when some of its skills wait for others. */
+export const NOT_READY_REASON = 'Not ready yet: needs other skills first.';
 
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -150,9 +158,10 @@ export function mapStatus(input: SkillsInput, e: SkillMapEntry): MapStatus {
   return e.status === 'locked' && hasHistory(input, e) ? 'on-hold' : e.status;
 }
 
-function rowOf(input: SkillsInput, e: SkillMapEntry): SkillRow {
+function rowOf(input: SkillsInput, e: SkillMapEntry, full = false): SkillRow {
   const status = mapStatus(input, e);
   let words = STATUS_WORDS[status];
+  if (full && (status === 'locked' || status === 'on-hold')) words += ' (needs other skills first)';
   if (e.override === 'mastered' && ON_TRACK.has(e.status)) words += ' (set by you)';
   else if (e.assumed && e.status === 'practiced') words += ' (from the placement check)';
   return { id: e.skillId, name: skillName(input.graph, e.skillId), status, words };
@@ -200,9 +209,38 @@ export function strandRows(input: SkillsInput): StrandRow[] {
         working:
           working.length === 0
             ? null
-            : `Working on: ${listWords(working.slice(0, 2).map((e) => skillName(input.graph, e.skillId)))}${working.length > 2 ? ` and ${count(working.length - 2, 'more')}` : ''}.`,
+            : `Working on: ${someOf(working.map((e) => skillName(input.graph, e.skillId)))}.`,
       };
     });
+}
+
+/** Whether a strand has skills waiting for others (its rows say only "Not ready yet"). */
+export function hasWaiting(statuses: readonly MapStatus[]): boolean {
+  return statuses.some((s) => s === 'locked' || s === 'on-hold');
+}
+
+export const TOP_LIMIT = 3;
+
+/**
+ * The line above the areas: what is being learned, due for another look and ready to start,
+ * across all strands, in graph order, at most `TOP_LIMIT` names each. Empty parts are left out.
+ */
+export function topParts(input: SkillsInput): TopPart[] {
+  const map = entryMap(input);
+  const part = (label: string, status: SkillStatus): TopPart | null => {
+    const ids = input.entries.filter((e) => e.status === status).map((e) => e.skillId);
+    if (ids.length === 0) return null;
+    const links = ids
+      .slice(0, TOP_LIMIT)
+      .map((id) => linkOf(input, map, id))
+      .filter((l): l is Link => l !== null);
+    return { label, links, more: ids.length - links.length };
+  };
+  return [
+    part('Being learned now', 'learning'),
+    part('Due for another look', 'needs-review'),
+    part('Ready to start next', 'ready'),
+  ].filter((p): p is TopPart => p !== null);
 }
 
 /** One strand's skills in graph order, under grade headings. */
@@ -254,7 +292,7 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
   const e = map.get(id);
   if (!e) return null;
   const { name, graph, timezone, now, locale } = input;
-  const row = rowOf(input, e);
+  const row = rowOf(input, e, true);
   const skill = graph.skills[id];
   const place = [strandTitle(e.strand), skill ? GRADE_TITLES[skill.grade] : null]
     .filter(Boolean)
@@ -383,7 +421,10 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
         ? 'Not practised yet: the placement check put this skill as known. The game will check it.'
         : null,
     setByYou,
-    badge: badge ? `Badge earned on ${longDay(badge.ts, timezone, locale)}.` : null,
+    badge:
+      badge && e.override !== 'mastered'
+        ? `Badge earned on ${longDay(badge.ts, timezone, locale)}.`
+        : null,
     onHold,
     needsFirst,
     leadsTo,

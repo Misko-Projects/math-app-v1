@@ -5,20 +5,24 @@
 import type { AnyEventEnvelope, LearnerState } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { useSyncState } from '@/app/hooks';
 import { useSettings } from '@/data/hooks';
 import { ChildHeader, SyncLine, useChildChoice } from '../childChoice';
+import { skillPath } from '../skills/paths';
 import {
   type AlertView,
   type DayView,
   learnedRuleText,
+  markedLead,
   noAlertsText,
   noPlayText,
   type OverviewModel,
   overviewModel,
   PART_FAILED,
   type Part,
+  type SkillName,
 } from './model';
 import { useRebuild } from './useRebuild';
 
@@ -28,6 +32,8 @@ interface ChildData {
   childId: string;
   events: AnyEventEnvelope[];
   state: LearnerState | null;
+  /** The skill-state read failed; the event-based parts still show. */
+  stateFailed: boolean;
 }
 
 export function ParentOverview() {
@@ -48,9 +54,14 @@ export function ParentOverview() {
     if (childId === null || readKey === '') return;
     let alive = true;
     setReadFailed(false);
-    Promise.all([store.childEvents(childId), store.skillStates(childId)]).then(
-      ([events, state]) => {
-        if (alive) setData({ childId, events, state });
+    // Two reads: when only the skill states fail, the parts built from events still show.
+    const states = store.skillStates(childId).then(
+      (state) => ({ state, stateFailed: false }),
+      () => ({ state: null, stateFailed: true }),
+    );
+    Promise.all([store.childEvents(childId), states]).then(
+      ([events, { state, stateFailed }]) => {
+        if (alive) setData({ childId, events, state, stateFailed });
       },
       () => {
         if (alive) setReadFailed(true);
@@ -67,6 +78,7 @@ export function ParentOverview() {
       child: { id: child.id, name: child.name, grade: child.grade },
       events: data.events,
       state: data.state,
+      stateFailed: data.stateFailed,
       graph: content.store.graph,
       misconceptions: content.misconceptions,
       timezone: settings.family.timezone,
@@ -192,21 +204,35 @@ function ChildOverview({
 
           <Section title="Learned this week">
             <PartView part={model.learned}>
-              {(groups) =>
-                groups.length === 0 ? (
-                  <p>Nothing new learned this week. {learnedRuleText(name)}</p>
-                ) : (
-                  <>
-                    {groups.map((g) => (
-                      <div key={g.title ?? 'all'}>
-                        {g.title ? <h3 className="font-bold">{g.title}</h3> : null}
-                        <SkillList skills={g.skills} />
-                      </div>
-                    ))}
-                    <p className="text-base text-ink-soft">{learnedRuleText(name)}</p>
-                  </>
-                )
-              }
+              {({ groups, marked }) => (
+                <>
+                  {groups.length === 0 ? (
+                    <p>Nothing new learned this week. {learnedRuleText(name)}</p>
+                  ) : (
+                    <>
+                      {groups.map((g) => (
+                        <div key={g.title ?? 'all'}>
+                          {g.title ? <h3 className="font-bold">{g.title}</h3> : null}
+                          <SkillList skills={g.skills} />
+                        </div>
+                      ))}
+                      <p className="text-base text-ink-soft">{learnedRuleText(name)}</p>
+                    </>
+                  )}
+                  {marked.length > 0 ? (
+                    <p data-testid="marked-this-week">
+                      {markedLead(marked.length)}{' '}
+                      {marked.map((s, i) => (
+                        <span key={s.id}>
+                          {i > 0 ? (i === marked.length - 1 ? ' and ' : ', ') : null}
+                          <SkillLink skill={s} />
+                        </span>
+                      ))}
+                      .
+                    </p>
+                  ) : null}
+                </>
+              )}
             </PartView>
           </Section>
 
@@ -246,13 +272,26 @@ function ChildOverview({
   );
 }
 
-function SkillList({ skills }: { skills: readonly string[] }) {
+/** A skill's name as a link to its page in the Skills section (plain text without a strand). */
+function SkillLink({ skill }: { skill: SkillName }) {
+  if (!skill.strand) return <>{skill.name}</>;
+  return (
+    <Link
+      to={skillPath(skill.strand, skill.id)}
+      className="rounded underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    >
+      {skill.name}
+    </Link>
+  );
+}
+
+function SkillList({ skills }: { skills: readonly SkillName[] }) {
   return (
     <ul className="mt-1 list-disc pl-6">
-      {skills.map((s, i) => (
-        // Two skills may share a name; the position keeps the keys apart.
-        // biome-ignore lint/suspicious/noArrayIndexKey: a static list
-        <li key={`${i}-${s}`}>{s}</li>
+      {skills.map((s) => (
+        <li key={s.id} className="py-1">
+          <SkillLink skill={s} />
+        </li>
       ))}
     </ul>
   );
@@ -265,7 +304,10 @@ function Alert({ alert }: { alert: AlertView }) {
     <article className="rounded-2xl bg-sand/50 p-4 ring-2 ring-sand-deep short:py-3 max-[480px]:px-3">
       <h3 className="font-display text-xl font-extrabold">{alert.heading}</h3>
       <p className="mt-1">
-        On: <span className="font-bold">{alert.skill}</span>
+        On:{' '}
+        <span className="font-bold">
+          <SkillLink skill={alert.skill} />
+        </span>
       </p>
       <p className="mt-1">
         {alert.howOften} {alert.lastSeen}

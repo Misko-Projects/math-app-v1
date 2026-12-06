@@ -24,11 +24,16 @@ import { ConfirmDialog } from './ConfirmDialog';
 import {
   type Evidence,
   evidence,
+  hasWaiting,
+  NOT_READY_REASON,
   type SkillsInput,
   strandGroups,
   strandRows,
+  type TopPart,
+  topParts,
   UNDO_TEXT,
 } from './model';
+import { skillPath } from './paths';
 import { StatusIcon } from './StatusIcon';
 
 interface ChildData {
@@ -37,9 +42,6 @@ interface ChildData {
   state: LearnerState | null;
   badges: { skillId: SkillId; ts: number }[];
 }
-
-export const skillPath = (strand: string, skill?: string): string =>
-  `/parent/skills/${encodeURIComponent(strand)}${skill ? `/${encodeURIComponent(skill)}` : ''}`;
 
 const linkRow =
   'flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 hover:bg-sand/40 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink';
@@ -114,7 +116,7 @@ export function ParentSkills() {
         <p className="text-lg">No children on this island yet.</p>
       ) : (
         <>
-          <SyncLine />
+          {strand ? null : <SyncLine />}
           {readFailed ? (
             <Panel as="section" className="ni-parent-panel">
               <p className="text-lg">{PART_FAILED}</p>
@@ -153,6 +155,7 @@ function StrandsPage({ input }: { input: SkillsInput }) {
   const rows = strandRows(input);
   return (
     <Panel as="section" title={`${input.name}’s skills by area`} className="ni-parent-panel">
+      <TopLine parts={topParts(input)} />
       <ul className="flex flex-col divide-y-2 divide-sand">
         {rows.map((r) => (
           <li key={r.strand}>
@@ -172,6 +175,33 @@ function StrandsPage({ input }: { input: SkillsInput }) {
   );
 }
 
+/** What is being learned, due and ready across the areas: one line, each name a link. */
+function TopLine({ parts }: { parts: readonly TopPart[] }) {
+  if (parts.length === 0) return null;
+  return (
+    <p className="mb-2 text-lg" data-testid="skills-top-line">
+      {parts.map((part, i) => (
+        <span key={part.label}>
+          {i > 0 ? ' ' : null}
+          <span className="font-bold">{part.label}: </span>
+          {part.links.map((l, j) => (
+            <span key={l.id}>
+              {j > 0 ? (j === part.links.length - 1 && part.more === 0 ? ' and ' : ', ') : null}
+              <Link
+                to={skillPath(l.strand, l.id)}
+                className="rounded underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                {l.name}
+              </Link>
+            </span>
+          ))}
+          {part.more > 0 ? ` and ${part.more} more` : null}.
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function StrandPage({ input, strand }: { input: SkillsInput; strand: StrandId }) {
   const row = strandRows(input).find((r) => r.strand === strand);
   if (!row) return <NotFound />;
@@ -181,6 +211,9 @@ function StrandPage({ input, strand }: { input: SkillsInput; strand: StrandId })
       <BackLink to="/parent/skills">all areas</BackLink>
       <Panel as="section" title={row.title} className="ni-parent-panel">
         <p className="text-lg">{row.summary}</p>
+        {hasWaiting(row.marks) ? (
+          <p className="text-base text-ink-soft">{NOT_READY_REASON}</p>
+        ) : null}
         {groups.map((g) => (
           <div key={g.title} className="mt-4">
             <h3 className="font-display text-lg font-extrabold">{g.title}</h3>
