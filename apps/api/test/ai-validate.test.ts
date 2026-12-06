@@ -100,6 +100,19 @@ describe('answer-leak guard (attempt 1)', () => {
     expect(leaksAnswer('It is half past three.', 'time-3-30')).toBe(true);
     expect(leaksAnswer('Look at the short hand first.', 'time-7-45')).toBe(false);
     expect(leaksAnswer('Which hand points at the 7?', '7:15')).toBe(false);
+    // Before the next hour and "of an hour" forms (TIM.09 half hours, quarter hours).
+    expect(leaksAnswer('It is half an hour before eight.', '7:30')).toBe(true);
+    expect(leaksAnswer('It is thirty minutes before eight.', '7:30')).toBe(true);
+    expect(leaksAnswer('It is half an hour after seven.', '7:30')).toBe(true);
+    expect(leaksAnswer('It is a quarter of an hour after seven.', '7:15')).toBe(true);
+    expect(leaksAnswer('It is forty-five minutes before eight.', '7:15')).toBe(true);
+    expect(leaksAnswer('It is a quarter of an hour before eight.', '7:45')).toBe(true);
+    expect(leaksAnswer('It is three quarters past seven.', '7:45')).toBe(true);
+    expect(leaksAnswer('It is half an hour before four.', 'time-3-30')).toBe(true);
+    expect(leaksAnswer('Which hand is the short one?', '7:30')).toBe(false);
+    // The validator rejects the same line on the first attempt.
+    const clock = input({ correctAnswer: '7:30', childResponse: '8:30' });
+    expect(reasonOf(text('It is half an hour before eight.'), clock)).toBe('answer_leak');
     expect(leaksAnswer('Three quarters are shaded.', '3/4')).toBe(true);
     expect(leaksAnswer('It is three o’clock.', '3:00')).toBe(true);
     expect(leaksAnswer('That is one dollar and twenty-five cents.', '$1.25')).toBe(true);

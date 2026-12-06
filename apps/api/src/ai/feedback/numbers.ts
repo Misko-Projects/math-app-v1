@@ -142,7 +142,8 @@ export function numbersInText(text: string): number[] {
 
 /**
  * The ways an answer's numbers can be said, each a list that must all appear: "7" → [[7]],
- * "7:30" → [[7, 30], [7, 2]] ("half past seven"), "3/4" → [[3, 4]], "1/2" → [[1, 2], [2]]
+ * "7:30" → [[7, 30], [7, 2], [8, 2], [8, 30]] ("half past seven", "half an hour before eight",
+ * "thirty minutes before eight"), "3/4" → [[3, 4]], "1/2" → [[1, 2], [2]]
  * ("half"), "3:00" → [[3, 0], [3]] ("three o'clock"), "$1.25" → [[1.25], [1, 25], [125]] ("one
  * dollar and twenty-five cents", "125 cents"). Empty for a non-numeric answer such as a choice id.
  */
@@ -156,13 +157,16 @@ export function answerNumberSets(answer: string): number[][] {
     const hour = Number(clock[1]);
     const minutes = Number(clock[2]);
     const nextHour = (hour % 12) + 1;
-    // Spoken times: "seven o'clock", "half past seven" (half reads as 2), "quarter past seven",
-    // "quarter to eight" (quarter reads as 4), "fifteen minutes to eight".
+    // Spoken times, after the hour and before the next one (half reads as 2, quarter as 4):
+    // "seven o'clock"; "half past seven", "half an hour after seven", "half an hour before eight",
+    // "thirty minutes before eight"; "(a) quarter (of an hour) past/after seven", "forty-five
+    // minutes before eight"; "quarter (of an hour) to/before eight", "three quarters past seven",
+    // "fifteen minutes to eight".
     if (minutes === 0) sets.push([hour]);
-    if (minutes === 30) sets.push([hour, 2]);
+    if (minutes === 30) sets.push([hour, 2], [nextHour, 2]);
     if (minutes === 15) sets.push([hour, 4]);
-    if (minutes === 45) sets.push([nextHour, 4]);
-    if (minutes > 30) sets.push([nextHour, 60 - minutes]);
+    if (minutes === 45) sets.push([nextHour, 4], [hour, 3, 4]);
+    if (minutes > 0) sets.push([nextHour, 60 - minutes]);
   }
   // A unit fraction is said by its denominator word alone: "a half", "one third" → 1/2, 1/3.
   const unit = /^\s*1\s*\/\s*(\d{1,2})\s*$/.exec(answer);
