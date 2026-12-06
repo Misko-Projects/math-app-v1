@@ -372,6 +372,32 @@ describe('<HomeTreats> look fixes before merge', () => {
     expect(screen.queryByTestId('milestone-words')).toBeNull();
   });
 
+  it('a tap after the chest’s lines are said ends its words but never stops a reached card’s voice', async () => {
+    const app = await renderHome(chestSeed);
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    const sayText = vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const stop = vi.spyOn(app.audio, 'stop');
+    const chest = await screen.findByTestId('milestone-chest');
+    fakeClock();
+    fireEvent.click(chest);
+    await screen.findByTestId('milestone-words');
+    await flush();
+    await flush();
+    // The chest's lines are said; its words still show their reading time. Then a milestone is
+    // reached and its card reads the treat (still speaking).
+    sayText.mockImplementation((() => new Promise<void>(() => {})) as never);
+    await app.store.append('milestone.reached', { milestoneId: 'm1' }, { childId: null });
+    await refresh();
+    const card = await screen.findByTestId('milestone-card');
+    await waitFor(() => expect(sayText).toHaveBeenCalledWith('Picnic'));
+    stop.mockClear();
+    fireEvent.pointerDown(card.querySelector('svg') ?? card);
+    await flush();
+    expect(stop).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('milestone-words')).toBeNull();
+    expect(screen.getByTestId('milestone-card')).toBe(card);
+  });
+
   it('with a voice longer than the reading time the chest’s words go when the voice ends', async () => {
     const app = await renderHome(chestSeed);
     let done = () => {};

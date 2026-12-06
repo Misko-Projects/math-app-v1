@@ -180,15 +180,19 @@ export default function HomeTreats({
   // Which tap's words are showing: a later tap, or a tap anywhere, ends the earlier lines.
   const chestTap = useRef(0);
   const chestTimer = useRef(0);
+  // The tap whose lines the voice is still saying (0: none). Only those lines are the chest's to
+  // stop: once they are said, the voice may be saying something else (a chest card that opened).
+  const chestSpeaking = useRef(0);
   useEffect(() => () => window.clearTimeout(chestTimer.current), []);
   useEffect(() => {
     if (!chestWords) return;
     // Any tap anywhere ends the words at once. The listener only watches (capture, passive),
     // so the tap still reaches what it was aimed at.
     const end = () => {
+      if (chestSpeaking.current !== 0 && chestSpeaking.current === chestTap.current) audio?.stop();
+      chestSpeaking.current = 0;
       chestTap.current += 1;
       window.clearTimeout(chestTimer.current);
-      audio?.stop();
       setChestWords(null);
     };
     window.addEventListener('pointerdown', end, { capture: true, passive: true });
@@ -217,6 +221,7 @@ export default function HomeTreats({
     }, readingMs(shown));
     if (!audio) return;
     audio.stop();
+    chestSpeaking.current = tap;
     void (async () => {
       for (const l of lines) {
         if (chestTap.current !== tap) return;
@@ -232,6 +237,7 @@ export default function HomeTreats({
     })()
       .catch(() => {})
       .finally(() => {
+        if (chestSpeaking.current === tap) chestSpeaking.current = 0;
         voiceDone = true;
         hide();
       });
