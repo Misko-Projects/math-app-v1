@@ -1,0 +1,289 @@
+import type { SkillMapEntry } from '@number-island/engine/shell';
+import {
+  type AnyEventEnvelope,
+  ITEM_FORMATS,
+  type RatedAttempt,
+  type Skill,
+  type SkillId,
+  type SkillStatus,
+  type StrandId,
+} from '@number-island/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  evidence,
+  NOT_READY_REASON,
+  type SkillsInput,
+  strandGroups,
+  strandRows,
+  summaryWords,
+  TOP_LIMIT,
+  topParts,
+  UNDO_TEXT,
+} from './model';
+import { chanceWords, FORMAT_WORDS, STATUS_WORDS, TIER_WORDS } from './words';
+
+// A small graph: A → B → C, A → D; E stands alone in another strand; F, G, H, I, J are ready.
+const TZ = 'America/New_York';
+const NOW = Date.parse('2026-11-04T17:00:00Z');
+const DAY = 86_400_000;
+const DASH = /[‐-―-]/;
+
+const skill = (id: string, strand: string, grade: Skill['grade'] = 'K') =>
+  ({ id, name: `Skill ${id}`, strand, grade }) as unknown as Skill;
+
+const ids = [
+  'CNT.A',
+  'CNT.B',
+  'CNT.C',
+  'CNT.D',
+  'ADD.E',
+  'CNT.F',
+  'CNT.G',
+  'CNT.H',
+  'CNT.I',
+  'CNT.J',
+];
+const graph: SkillsInput['graph'] = {
+  nodes: ids as SkillId[],
+  skills: Object.fromEntries(
+    ids.map((id) => [id, skill(id, id.slice(0, 3), id === 'CNT.C' ? '1' : 'K')]),
+  ) as SkillsInput['graph']['skills'],
+  prereqs: { 'CNT.B': ['CNT.A'], 'CNT.C': ['CNT.B'], 'CNT.D': ['CNT.A'] } as Record<
+    SkillId,
+    SkillId[]
+  >,
+  dependents: { 'CNT.A': ['CNT.B', 'CNT.D'], 'CNT.B': ['CNT.C'] } as Record<SkillId, SkillId[]>,
+  templates: {},
+};
+
+function entry(id: string, status: SkillStatus, over: Partial<SkillMapEntry> = {}): SkillMapEntry {
+  return {
+    skillId: id as SkillId,
+    strand: id.slice(0, 3) as StrandId,
+    status,
+    pRef: 0.5,
+    recent: [],
+    formats: [],
+    tiers: [],
+    nextReviewTs: null,
+    retrievability: null,
+    assumed: false,
+    override: null,
+    ...over,
+  };
+}
+
+function rated(i: number, over: Partial<RatedAttempt> = {}): RatedAttempt {
+  return {
+    ts: NOW - (12 - i) * DAY,
+    sessionId: `s${i}`,
+    correct: true,
+    hinted: false,
+    format: 'tap-count',
+    tier: 'concrete',
+    representation: 'objects',
+    latencyMs: 3000,
+    context: 'practice',
+    ...over,
+  } as RatedAttempt;
+}
+
+function input(entries: SkillMapEntry[], over: Partial<SkillsInput> = {}): SkillsInput {
+  return {
+    name: 'Ada',
+    graph,
+    entries,
+    events: [],
+    badges: [],
+    timezone: TZ,
+    now: NOW,
+    locale: 'en-US',
+    rebuild: null,
+    ...over,
+  };
+}
+
+const base = () => [
+  entry('CNT.A', 'learning', { recent: [rated(1)] }),
+  entry('CNT.B', 'locked'),
+  entry('CNT.C', 'locked'),
+  entry('CNT.D', 'locked'),
+  entry('ADD.E', 'ready'),
+  ...['CNT.F', 'CNT.G', 'CNT.H', 'CNT.I', 'CNT.J'].map((id) => entry(id, 'ready')),
+];
+
+describe('words', () => {
+  it('has words for every status, kind of question and level, with no dash', () => {
+    for (const w of [
+      ...Object.values(STATUS_WORDS),
+      ...Object.values(FORMAT_WORDS),
+      ...Object.values(TIER_WORDS),
+      UNDO_TEXT,
+      NOT_READY_REASON,
+    ])
+      expect(w, w).not.toMatch(DASH);
+    expect(Object.keys(FORMAT_WORDS).sort()).toEqual([...ITEM_FORMATS].sort());
+    expect(new Set(Object.values(STATUS_WORDS)).size).toBe(Object.keys(STATUS_WORDS).length);
+    expect(STATUS_WORDS.practiced).toBe('Can do it');
+    expect(UNDO_TEXT).toBe('There is no undo: neither button brings back how it was before.');
+  });
+
+  it('says the chance of a right first answer in tenths, never 0 or 10 in 10', () => {
+    expect(chanceWords(0.03)).toBe('less than 1 in 10');
+    expect(chanceWords(0.5)).toBe('about 5 in 10');
+    expect(chanceWords(0.86)).toBe('about 9 in 10');
+    expect(chanceWords(0.97)).toBe('more than 9 in 10');
+  });
+});
+
+describe('strands', () => {
+  it('lists strands in curriculum order with plain counts and what is being learned', () => {
+    const rows = strandRows(input(base()));
+    expect(rows.map((r) => r.strand)).toEqual(['CNT', 'ADD']);
+    expect(rows[0]?.summary).toBe('1 being learned, 8 not started.');
+    expect(rows[0]?.working).toBe('Working on: Skill CNT.A.');
+    expect(summaryWords(['mastered', 'practiced', 'fluent', 'needs-review', 'on-hold'])).toBe(
+      '1 learned, 2 can do, 1 due for another look, 1 on hold.',
+    );
+  });
+
+  it('groups a strand by grade in graph order; rows say only "Not ready yet"', () => {
+    const groups = strandGroups(input(base()), 'CNT' as StrandId);
+    expect(groups.map((g) => g.title)).toEqual(['Kindergarten', 'Grade 1']);
+    const b = groups[0]?.skills.find((s) => s.id === 'CNT.B');
+    expect(b?.words).toBe('Not ready yet');
+  });
+
+  it('a locked skill with tries or a badge reads "On hold", never as a loss', () => {
+    const entries = base();
+    entries[1] = entry('CNT.B', 'locked', { recent: [rated(1, { correct: false })] });
+    entries[2] = entry('CNT.C', 'locked');
+    const withBadge = input(entries, { badges: [{ skillId: 'CNT.C' as SkillId, ts: NOW - DAY }] });
+    const rows = strandGroups(withBadge, 'CNT' as StrandId).flatMap((g) => g.skills);
+    expect(rows.find((s) => s.id === 'CNT.B')?.status).toBe('on-hold');
+    expect(rows.find((s) => s.id === 'CNT.C')?.words).toBe('On hold');
+    const ev = evidence(withBadge, 'CNT.C' as SkillId);
+    expect(ev?.row.words).toBe('On hold (needs other skills first)');
+    expect(ev?.onHold).toBe(
+      'Ada reached this skill before. It waits until the skills it needs first are steady again; the badge stays.',
+    );
+  });
+
+  it('the top line: at most three names a part, "and N more", empty parts left out', () => {
+    const parts = topParts(input(base()));
+    expect(parts.map((p) => p.label)).toEqual(['Being learned now', 'Ready to start next']);
+    const ready = parts[1];
+    expect(ready?.links).toHaveLength(TOP_LIMIT);
+    expect(ready?.more).toBe(6 - TOP_LIMIT);
+    expect(ready?.links[0]).toMatchObject({ id: 'ADD.E', strand: 'ADD', name: 'Skill ADD.E' });
+  });
+});
+
+describe('the evidence for one skill', () => {
+  it('lists up to ten tries newest first, with the kind, the level and the day', () => {
+    const recent = Array.from({ length: 10 }, (_, i) =>
+      rated(i, {
+        correct: i % 3 !== 0,
+        hinted: i === 4,
+        format: i % 2 ? 'number-pad' : 'tap-count',
+        tier: i % 2 ? 'abstract' : 'pictorial',
+      }),
+    );
+    const entries = base();
+    entries[0] = entry('CNT.A', 'learning', {
+      recent,
+      pRef: 0.82,
+      formats: ['number-pad', 'tap-count'],
+      tiers: ['pictorial', 'abstract'],
+    });
+    const ev = evidence(input(entries), 'CNT.A' as SkillId);
+    if (!ev) throw new Error('no evidence');
+    expect(ev.tries).toHaveLength(10);
+    // The newest (i = 9, three days ago) comes first.
+    expect(ev.tries[0]?.day).toBe('Sun, Nov 1');
+    expect(ev.tries[0]).toMatchObject({
+      result: 'Not right',
+      kind: 'Typing the answer, with numbers only',
+    });
+    expect(ev.tries[1]).toMatchObject({
+      result: 'Right',
+      kind: 'Counting things by tapping, with pictures',
+    });
+    expect(ev.tries.find((t) => t.result === 'Right, with help')).toBeTruthy();
+    expect(ev.tries.at(-1)?.result).toBe('Not right');
+    expect(ev.chance).toBe(
+      'How likely a right first answer is on a typical question: about 8 in 10.',
+    );
+    expect(ev.alone).toEqual({
+      kinds: 'Typing the answer and counting things by tapping.',
+      levels: 'With pictures and with numbers only.',
+    });
+    expect(ev.triesEmpty).toBeNull();
+    expect(ev.place).toBe('Counting, Kindergarten');
+    for (const line of [ev.chance, ...ev.confirmLearned, ...ev.confirmStartAgain])
+      expect(line.replaceAll('Skill CNT.', '')).not.toMatch(DASH);
+  });
+
+  it('says plainly when there is no evidence yet, and offers no "Start again"', () => {
+    const ev = evidence(input(base()), 'ADD.E' as SkillId);
+    expect(ev?.triesEmpty).toBe(
+      'No tries counted yet. They show here once Ada answers questions on this skill.',
+    );
+    expect(ev?.chance).toBe('No answers yet, so this is the game’s first guess.');
+    expect(ev?.canStartAgain).toBe(false);
+    expect(ev?.canMarkLearned).toBe(true);
+    expect(ev?.next).toBeNull();
+  });
+
+  it('an assumed skill says the placement check put it as known, and when it comes back', () => {
+    const entries = base();
+    entries[0] = entry('CNT.A', 'practiced', { assumed: true, nextReviewTs: NOW + 2 * DAY });
+    const ev = evidence(input(entries), 'CNT.A' as SkillId);
+    expect(ev?.row.words).toBe('Can do it (from the placement check)');
+    expect(ev?.assumed).toBe(
+      'Not practised yet: the placement check put this skill as known. The game will check it.',
+    );
+    expect(ev?.next).toBe('Next check: Friday, November 6.');
+  });
+
+  it('a standing override says "set by you" with the date of the child’s override event', () => {
+    const entries = base();
+    entries[0] = entry('CNT.A', 'mastered', { override: 'mastered', nextReviewTs: NOW + DAY });
+    const events = [
+      { type: 'skill.override', ts: NOW - 9 * DAY, payload: { skillId: 'CNT.A', to: 'reset' } },
+      { type: 'skill.override', ts: NOW - 2 * DAY, payload: { skillId: 'CNT.A', to: 'mastered' } },
+    ] as unknown as AnyEventEnvelope[];
+    const ev = evidence(input(entries, { events }), 'CNT.A' as SkillId);
+    expect(ev?.row.words).toBe('Learned (set by you)');
+    expect(ev?.setByYou).toBe('Marked as learned by you on Monday, November 2.');
+    expect(ev?.canMarkLearned).toBe(false);
+    expect(ev?.canStartAgain).toBe(true);
+  });
+
+  it('marking a skill not yet on the track opens the skills that wait only for it', () => {
+    const ev = evidence(input(base()), 'CNT.A' as SkillId);
+    expect(ev?.confirmLearned).toEqual([
+      'The game will stop teaching it and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game starts teaching it again.',
+      'The skills it needs first are not changed.',
+      'Skills that build on it can start now: Skill CNT.B and Skill CNT.D.',
+    ]);
+    expect(ev?.confirmStartAgain).toEqual([
+      'The game will treat it as new and teach it again. Earlier answers stay in the history but no longer count toward it.',
+    ]);
+  });
+
+  it('marking a skill already on the track opens nothing new and leaves its prerequisites taught', () => {
+    const entries = base();
+    entries[1] = entry('CNT.B', 'needs-review', { recent: [rated(1)] });
+    entries[0] = entry('CNT.A', 'learning', { recent: [rated(1)] });
+    const ev = evidence(input(entries), 'CNT.B' as SkillId);
+    expect(ev?.confirmLearned).toEqual([
+      'The game will count it as learned and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game starts teaching it again.',
+      'The skills it needs first are not changed, so the game still teaches Skill CNT.A.',
+    ]);
+    // Starting it again makes the skill that builds on it (not learned yet) wait.
+    expect(ev?.confirmStartAgain[1]).toBe(
+      'Skills that build on it and are not learned yet wait until it is: Skill CNT.C.',
+    );
+  });
+});
