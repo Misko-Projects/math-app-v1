@@ -104,3 +104,37 @@ describe('saving writes the whole document from the newest stored copy (last wri
     expect((await s.childSettings(CHILD_K as ChildId)).sessionMinutes).toBe(10);
   });
 });
+
+describe('two quick changes on a slow device both stay (#23 review)', () => {
+  it('a second save waits for the first write, then reads the newest copy', async () => {
+    const s = await store();
+    let release = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let first = true;
+    const slow = {
+      childSettings: s.childSettings,
+      familySettings: s.familySettings,
+      putSettings: async (doc: Parameters<DataStore['putSettings']>[0]) => {
+        if (first) {
+          first = false;
+          await held;
+        }
+        return s.putSettings(doc);
+      },
+    };
+    const k = CHILD_K as ChildId;
+    const a = saveChildSetting(slow, k, { sessionMinutes: 20 });
+    const b = saveChildSetting(slow, k, { weeklyGoal: 8 });
+    const c = saveFamilySetting(slow, { volumes: { music: 0.3 } });
+    const d = saveFamilySetting(slow, { voiceRate: 1.2 });
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    await Promise.all([a, b, c, d]);
+    expect(await s.childSettings(k)).toMatchObject({ sessionMinutes: 20, weeklyGoal: 8 });
+    const family = await s.familySettings();
+    expect(family.volumes.music).toBe(0.3);
+    expect(family.voiceRate).toBe(1.2);
+  });
+});

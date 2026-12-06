@@ -118,9 +118,12 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
 
     const music = screen.getByRole('slider', { name: 'Music volume' });
     expect(music.getAttribute('aria-valuetext')).toBe('50 percent');
-    // Arrow keys move it; the change is saved when the key comes up.
+    // A drag's steps (`input`) only move it; the browser's `change` saves it: at the drag's end, on
+    // each arrow key, and on a VoiceOver or TalkBack adjustment, which sends no key or pointer event.
+    fireEvent.input(music, { target: { value: '3' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await app.store.familySettings()).volumes.music).toBe(0.5);
     fireEvent.change(music, { target: { value: '7' } });
-    fireEvent.keyUp(music, { key: 'ArrowRight' });
     await waitFor(async () =>
       expect((await app.store.familySettings()).volumes).toEqual({
         voice: 1,

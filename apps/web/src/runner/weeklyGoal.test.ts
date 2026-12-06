@@ -186,6 +186,17 @@ describe('which shell filled the jar is decided with its write (#25 review)', ()
       expect((await appendRequestCompleted(store, child, done('f'))).jarFilled).toBeNull();
       expect(await jar(store)).toEqual({ count: { places: 3, shells: 6 }, met: true });
     });
+
+    it('raised after an update, over shells written before shells recorded their goal: the jar stays full, no second moment (#23 review)', async () => {
+      const { store } = await open();
+      // Five shells from the previous version, without `target`, at the kindergarten default 5.
+      for (const r of ['a', 'b', 'c', 'd', 'e']) await synced(store, r);
+      expect(await jar(store)).toEqual({ count: { places: 5, shells: 5 }, met: true });
+      await setGoal(store, 6);
+      expect(await jar(store)).toEqual({ count: { places: 5, shells: 5 }, met: true });
+      expect((await appendRequestCompleted(store, child, done('f'))).jarFilled).toBeNull();
+      expect(await jar(store)).toEqual({ count: { places: 6, shells: 6 }, met: true });
+    });
   });
 
   it("last week's shells do not count toward this week's jar", async () => {

@@ -24,26 +24,39 @@ import type { DataStore } from '@/data/store';
 
 type SettingsStore = Pick<DataStore, 'putSettings' | 'childSettings' | 'familySettings'>;
 
-export async function saveChildSetting(
+// Saves on one store run one after another: each reads the newest copy only once the save before
+// it is written, so two quick changes (a slow tablet) never write over each other.
+const queues = new WeakMap<object, Promise<unknown>>();
+function inTurn<T>(store: object, save: () => Promise<T>): Promise<T> {
+  const next = (queues.get(store) ?? Promise.resolve()).catch(() => undefined).then(save);
+  queues.set(store, next);
+  return next;
+}
+
+export function saveChildSetting(
   store: SettingsStore,
   childId: ChildId,
   patch: Partial<ChildSettings>,
 ): Promise<void> {
-  const newest = await store.childSettings(childId);
-  await store.putSettings({ key: settingsKey(childId), value: { ...newest, ...patch } });
+  return inTurn(store, async () => {
+    const newest = await store.childSettings(childId);
+    await store.putSettings({ key: settingsKey(childId), value: { ...newest, ...patch } });
+  });
 }
 
-export async function saveFamilySetting(
+export function saveFamilySetting(
   store: SettingsStore,
   patch: Partial<Omit<FamilySettings, 'volumes'>> & {
     volumes?: Partial<FamilySettings['volumes']>;
   },
 ): Promise<void> {
-  const newest = await store.familySettings();
-  const { volumes, ...rest } = patch;
-  await store.putSettings({
-    key: 'family',
-    value: { ...newest, ...rest, volumes: { ...newest.volumes, ...volumes } },
+  return inTurn(store, async () => {
+    const newest = await store.familySettings();
+    const { volumes, ...rest } = patch;
+    await store.putSettings({
+      key: 'family',
+      value: { ...newest, ...rest, volumes: { ...newest.volumes, ...volumes } },
+    });
   });
 }
 

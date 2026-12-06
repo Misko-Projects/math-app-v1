@@ -10,7 +10,7 @@
 // this shell is the one that filled the jar is decided with the write, not read back later.
 
 import type { ChildId, EventEnvelope, EventPayloads } from '@number-island/shared';
-import { weekMet, weekStartOf } from '@number-island/shared';
+import { defaultChildSettings, weekMet, weekStartOf } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
 import { jarPlaces } from './jarPlaces';
 
@@ -73,9 +73,13 @@ export async function shellGuard(
   const before = week.reduce((n, e) => n + e.payload.delta, 0);
   // A week already met (a shell reached the goal it was earned under, `weekMet`) stays full:
   // raising the goal afterwards brings no second full-jar moment.
-  const fallback = goal.target ?? places;
+  // A shell with no recorded goal was earned before the goal could change: the grade's default.
+  const profile = (await db.profiles.toArray()).find((p) => p.id.toLowerCase() === me);
+  const untargeted = profile
+    ? defaultChildSettings(profile.grade).weeklyGoal
+    : (goal.target ?? places);
   const shells = week.map((e) => ({ ...e.payload, ts: e.ts, id: e.id }));
-  if (weekMet(shells, fallback)) return null;
+  if (weekMet(shells, untargeted)) return null;
   return before < places && before + goal.delta >= places ? { places, shells: places } : null;
 }
 

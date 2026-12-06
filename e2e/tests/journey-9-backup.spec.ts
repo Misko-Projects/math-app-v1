@@ -179,6 +179,7 @@ test('golden journey 9: save a backup, wipe the device, restore it: the same fam
     const dialog = page.getByRole('dialog', { name: 'Remove Kitchen tablet from your family?' });
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expectNoAxeViolations(page, 'Family and this device: the Remove dialog');
+    await fits(page, 'the Remove dialog');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(remove).toBeFocused();
@@ -232,6 +233,7 @@ test('golden journey 9: save a backup, wipe the device, restore it: the same fam
     await expect(dialog).toContainText('This file comes from a different family.');
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await expectNoAxeViolations(page, 'Family and this device: the restore dialog');
+    await fits(page, 'the restore dialog');
     await dialog.getByRole('button', { name: 'Restore' }).click();
     await expect(page.getByText(/^Backup restored: [\d,]+ new records of play/)).toBeVisible();
   });

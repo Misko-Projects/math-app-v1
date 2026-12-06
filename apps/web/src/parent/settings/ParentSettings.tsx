@@ -363,9 +363,22 @@ function Volume({
   const stored = Math.round(value * 10);
   const [shown, setShown] = useState(stored);
   useEffect(() => setShown(stored), [stored]);
-  const commit = () => {
-    if (shown !== stored) onChange(shown / 10);
-  };
+  // Saved on the native `change` event, which the browser fires when a drag is let go, on each
+  // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
+  // every step of a drag).
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef({ stored, onChange });
+  latest.current = { stored, onChange };
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    const save = () => {
+      const v = Number(el.value);
+      if (v !== latest.current.stored) latest.current.onChange(v / 10);
+    };
+    el.addEventListener('change', save);
+    return () => el.removeEventListener('change', save);
+  }, []);
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-bold">
@@ -375,6 +388,7 @@ function Volume({
         </span>
       </label>
       <input
+        ref={input}
         id={id}
         type="range"
         min={0}
@@ -383,9 +397,6 @@ function Volume({
         value={shown}
         aria-valuetext={`${shown * 10} percent`}
         onChange={(e) => setShown(Number(e.target.value))}
-        onPointerUp={commit}
-        onKeyUp={commit}
-        onBlur={commit}
         className="ni-range w-full max-w-sm"
       />
     </div>

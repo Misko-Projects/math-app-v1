@@ -12,7 +12,8 @@ export interface GoalShell {
 
 /**
  * Whether a week's shells met its goal: in (ts, event id) order, some shell brought the week's
- * count to the goal it was earned under (`fallback`, today's goal, for a shell without one). A
+ * count to the goal it was earned under (`fallback` for a shell without one: the grade's default,
+ * the only goal there was before shells recorded theirs, 02 §4.3). A
  * week once met stays met whatever the goal later becomes; a goal changed mid-week counts from
  * the next shell.
  */

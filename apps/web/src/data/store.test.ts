@@ -40,7 +40,15 @@ const KIDS = [
   { id: CHILD_K, isK: true },
   { id: CHILD_G2, isK: false },
 ];
-const GOALS: GoalSettings = { [CHILD_K]: { weeklyGoal: 5 }, [CHILD_G2]: { weeklyGoal: 6 } };
+// `untargeted`: shells without a recorded goal (the replay's) were earned at the grade default (#23).
+const GOALS: GoalSettings = {
+  [CHILD_K]: { weeklyGoal: 5, untargeted: 5 },
+  [CHILD_G2]: { weeklyGoal: 6, untargeted: 6 },
+};
+const G2_GOAL = (weeklyGoal: number): GoalSettings => ({
+  ...GOALS,
+  [CHILD_G2]: { weeklyGoal, untargeted: 6 },
+});
 
 const open: DataStore[] = [];
 async function track(p: Promise<DataStore>): Promise<DataStore> {
@@ -624,12 +632,12 @@ describe('profiles and settings (LWW per document)', () => {
     await store.putSettings(doc);
     expect(await store.mergeSettings([stale], { source: 'server' })).toBe(0);
     expect((await store.childSettings(CHILD_G2)).weeklyGoal).toBe(2);
-    await expectCacheEqualsFold(store, { ...GOALS, [CHILD_G2]: { weeklyGoal: 2 } });
+    await expectCacheEqualsFold(store, G2_GOAL(2));
 
     const fresh = { ...doc, value: { ...doc.value, weeklyGoal: 4 }, updatedAt: t + 5 };
     expect(await store.mergeSettings([fresh], { source: 'server' })).toBe(1);
     expect(await store.allSettings()).toEqual([fresh]);
-    await expectCacheEqualsFold(store, { ...GOALS, [CHILD_G2]: { weeklyGoal: 4 } });
+    await expectCacheEqualsFold(store, G2_GOAL(4));
     await expect(
       store.putSettings({ key: 'family', value: { ...view.family, voiceRate: 3 } }),
     ).rejects.toMatchObject({ code: 'invalid_settings' });
@@ -894,7 +902,7 @@ describe('review round 1 regressions', () => {
     expect(await store.mergeSettings([backupDoc], { source: 'backup' })).toBe(0);
     expect(await store.mergeSettings([serverDoc], { source: 'server' })).toBe(1);
     expect(await store.allSettings()).toEqual([serverDoc]);
-    await expectCacheEqualsFold(store, { ...GOALS, [CHILD_G2]: { weeklyGoal: 2 } });
+    await expectCacheEqualsFold(store, G2_GOAL(2));
   });
 
   it('6. a replaced copy re-discovers its child for the cache', async () => {

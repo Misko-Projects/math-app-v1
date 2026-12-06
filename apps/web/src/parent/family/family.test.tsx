@@ -168,6 +168,7 @@ describe('Backup', () => {
       within(dialog).getByText(/^Made on .*, with Ada and Ben and \d+ records? of play\.$/),
     ).toBeTruthy();
     expect(within(dialog).getByText('A restore can’t be undone.')).toBeTruthy();
+    expect(within(dialog).getByText(/^Nothing on this device is deleted\./)).toBeTruthy();
     expect(within(dialog).queryByText(/different family/)).toBeNull();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
     expect(
@@ -182,6 +183,41 @@ describe('Backup', () => {
         'This file comes from a different family. Restoring adds its children and their play to this family.',
       ),
     ).toBeTruthy();
+  });
+
+  it('a file that deletes a child still on this device says so before anything is written (#23 review)', async () => {
+    const app = await renderPanel(<BackupPanel />, {});
+    await app.store.append(
+      'session.started',
+      { sessionId: 's1', budgetMinutes: 10, trigger: 'child' },
+      { childId: CHILD_K },
+    );
+    const file = await exportBackup(app.store);
+    const template = file.events[0];
+    if (!template) throw new Error('no event to copy');
+    // Ben was deleted from the family on another device: the file carries his tombstone.
+    const tomb = {
+      ...template,
+      id: `${template.id.slice(0, -4)}ffff`,
+      type: 'child.deleted',
+      // Server-authored, as every tombstone in a backup must be (08 §3).
+      deviceId: file.familyId,
+      childId: null,
+      payload: { childId: CHILD_G2 },
+    };
+    const before = await app.store.db.events.toArray();
+    pick(backupToJson({ ...file, events: [...file.events, tomb] } as typeof file));
+    const dialog = await screen.findByRole('dialog', { name: 'Restore this backup?' });
+    expect(
+      within(dialog).getByText(
+        'Ben was deleted from the family on another device. Restoring deletes that child from this device too, with all that child’s play here.',
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(/^Nothing else on this device is deleted\./)).toBeTruthy();
+    expect(within(dialog).queryByText(/^Nothing on this device is deleted/)).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(await app.store.db.events.toArray()).toEqual(before);
+    expect((await app.store.allProfiles()).map((p) => p.name).sort()).toEqual(['Ada', 'Ben']);
   });
 
   it('the words of a result and of a refusal', () => {

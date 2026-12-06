@@ -33,6 +33,8 @@ export const BACKUP_WORDS = {
   restoreHelp: 'Adds the play and settings from a backup file to this device.',
   merge:
     'Nothing on this device is deleted. Play from the file that isn’t here yet is added, and for each child’s settings and the family’s, the newer copy is kept.',
+  mergeAfterRemoval:
+    'Nothing else on this device is deleted. Play from the file that isn’t here yet is added, and for each child’s settings and the family’s, the newer copy is kept.',
   otherFamily:
     'This file comes from a different family. Restoring adds its children and their play to this family.',
   sync: 'Other devices get it the next time they sync.',
@@ -40,15 +42,43 @@ export const BACKUP_WORDS = {
   saveFailed: 'Couldn’t make the backup file. The diagnostics page has the details.',
 } as const;
 
-/** What the restore dialog says about a parsed file. */
-export function restoreLines(file: BackupFile, thisFamily: string): string[] {
+/**
+ * The children on this device the file deletes: a child deleted from the family on another device
+ * travels in the file as a tombstone, and restoring it deletes the child here with all its play
+ * (as the next sync would).
+ */
+export function removedBy(
+  file: BackupFile,
+  here: readonly { id: string; name: string }[],
+): string[] {
+  const gone = new Set(
+    file.events
+      .filter((e) => e.type === 'child.deleted')
+      .map((e) => String((e.payload as { childId: string }).childId).toLowerCase()),
+  );
+  return here.filter((p) => gone.has(p.id.toLowerCase())).map((p) => p.name);
+}
+
+/** What the restore dialog says about a parsed file; `here`: this device's children. */
+export function restoreLines(
+  file: BackupFile,
+  thisFamily: string,
+  here: readonly { id: string; name: string }[] = [],
+): string[] {
   const names = file.profiles.filter((p) => p.deletedAt === undefined).map((p) => p.name);
   const play = file.events.filter((e) => e.type !== 'child.deleted').length;
   const who = names.length > 0 ? listNames(names) : 'no children';
+  const removed = removedBy(file, here);
+  const one = removed.length === 1;
   return [
     `Made on ${dayOf(file.exportedAt)}, with ${who} and ${plural(play, 'record')} of play.`,
     ...(file.familyId.toLowerCase() !== thisFamily.toLowerCase() ? [BACKUP_WORDS.otherFamily] : []),
-    BACKUP_WORDS.merge,
+    ...(removed.length > 0
+      ? [
+          `${listNames(removed)} ${one ? 'was' : 'were'} deleted from the family on another device. Restoring deletes ${one ? 'that child' : 'them'} from this device too, with all ${one ? 'that child’s' : 'their'} play here.`,
+          BACKUP_WORDS.mergeAfterRemoval,
+        ]
+      : [BACKUP_WORDS.merge]),
     BACKUP_WORDS.sync,
     BACKUP_WORDS.noUndo,
   ];
@@ -110,8 +140,8 @@ export function BackupPanel() {
     try {
       const text = await readBackupFile(f);
       const file = parseBackup(text);
-      const { familyId } = await store.device();
-      setPending({ text, lines: restoreLines(file, familyId) });
+      const [{ familyId }, here] = await Promise.all([store.device(), store.allProfiles()]);
+      setPending({ text, lines: restoreLines(file, familyId, here) });
     } catch (err) {
       setNote({ tone: 'error', text: refusal(err) });
       restoreButton.current?.focus();
