@@ -1240,3 +1240,133 @@ describe('weekly event: exactly once across two tablets (05 §7, 02 §4.3)', () 
     );
   });
 });
+
+describe('gifts and milestones in any arrival order (#25)', () => {
+  const trigger: UnlockRule = { building: 'lighthouse' };
+  const left = (id: string, ts: number, to: string | null = null) =>
+    ev('gift.left', { giftId: id, toChildId: to, decorId: 'rose', message: 'Hi' }, ts, null);
+  const defined = (id: string, ts: number, label = 'Pancakes') =>
+    ev('milestone.defined', { milestoneId: id, label, trigger }, ts, null);
+  const reached = (id: string, ts: number, childId: string | null = C1) =>
+    ev('milestone.reached', { milestoneId: id }, ts, childId);
+  const removed = (id: string, ts: number) =>
+    ev('milestone.removed', { milestoneId: id }, ts, null);
+  const rose = (events: AnyEventEnvelope[]) => foldCollection(events, game).decorOwned.rose ?? 0;
+  const incremental = (events: AnyEventEnvelope[]) =>
+    events.reduce((s, e) => applyIslandEvent(s, e, game), initIsland(game));
+
+  it('a gift for everyone opened on two tablets gives one decor, in both orders and on a tie', () => {
+    const gift = left('g', T0);
+    const a = ev('gift.opened', { giftId: 'g' }, T0 + 5, C1);
+    const b = ev('gift.opened', { giftId: 'g' }, T0 + 5, C2);
+    for (const order of [
+      [gift, a, b],
+      [gift, b, a],
+      [a, b, gift],
+      [b, gift, a],
+    ]) {
+      expect(rose(order)).toBe(1);
+      expect(foldIsland(order, game).giftsPending).toEqual([]);
+      expect(incremental(order).giftsPending).toEqual([]);
+    }
+  });
+
+  it('a gift opened before it was left still grants its decor once', () => {
+    const opened = ev('gift.opened', { giftId: 'g' }, T0, C1);
+    expect(rose([opened, left('g', T0 + 1, C1)])).toBe(1);
+    expect(rose([left('g', T0 + 1, C1)])).toBe(0);
+  });
+
+  it('two reaches keep the earliest, whatever order they arrive in', () => {
+    const r1 = reached('m', T0 + 5, C1);
+    const r2 = reached('m', T0 + 9, C2);
+    for (const order of [
+      [defined('m', T0), r1, r2],
+      [defined('m', T0), r2, r1],
+      [r2, defined('m', T0), r1],
+    ]) {
+      expect(foldIsland(order, game).milestones.m?.reachedTs).toBe(T0 + 5);
+      expect(incremental(order).milestones.m?.reachedTs).toBe(T0 + 5);
+    }
+  });
+
+  it('a reach that arrives before its definition is kept; a redefinition keeps reached', () => {
+    const events = [reached('m', T0 + 1), defined('m', T0 + 2), defined('m', T0 + 3, 'Zoo day')];
+    expect(incremental(events).milestones.m).toEqual({
+      label: 'Zoo day',
+      trigger,
+      reachedTs: T0 + 1,
+    });
+  });
+
+  it('a removed milestone never comes back, in any order, reached or not', () => {
+    const d = defined('m', T0);
+    const r = reached('m', T0 + 2);
+    const x = removed('m', T0 + 3);
+    const d2 = defined('m', T0 + 4, 'Again');
+    const orders = [
+      [d, r, x, d2],
+      [x, d, r, d2],
+      [d2, r, x, d],
+      [r, x, d2, d],
+    ];
+    for (const order of orders) {
+      expect(foldIsland(order, game).milestones).toEqual({});
+      expect(incremental(order).milestones).toEqual({});
+    }
+    // Removing one leaves the others alone.
+    const other = foldIsland([d, defined('n', T0 + 1, 'Park'), x], game).milestones;
+    expect(Object.keys(other)).toEqual(['n']);
+  });
+
+  it('an old log without gifts or milestones folds as before', () => {
+    const events = [ev('festival.started', { festivalId: 'f', kind: 'storm-watch' }, T0, null)];
+    const s = foldIsland(events, game);
+    expect(s.giftsPending).toEqual([]);
+    expect(s.milestones).toEqual({});
+    expect(rose(events)).toBe(0);
+  });
+});
+
+describe('weekly goals never go down (property)', () => {
+  const weeks = ['2026-11-02', '2026-11-09', '2026-11-16'];
+  const arbEvent = fc.record({
+    ts: fc.integer({ min: 0, max: 30 * 24 * H }),
+    child: fc.constantFrom(C1, C2),
+    request: fc.integer({ min: 0, max: 12 }),
+  });
+
+  it('appending any goal.progress never lowers a week’s progress nor unsets met', () => {
+    fc.assert(
+      fc.property(fc.array(arbEvent, { maxLength: 30 }), arbEvent, (raw, extra) => {
+        const mk = (r: typeof extra) =>
+          ev(
+            'goal.progress',
+            {
+              weekStart: weeks[r.request % weeks.length] as string,
+              delta: 1,
+              requestId: `q${r.request}`,
+              ...(r.request % 2 ? { target: 3 + (r.request % 4) } : {}),
+            },
+            T0 + r.ts,
+            r.child,
+          );
+        const settings = { [C1]: { weeklyGoal: 3 }, [C2]: { weeklyGoal: 5 } };
+        const before = foldGoals(raw.map(mk), settings);
+        const after = applyGoalsEvent(before, mk(extra), settings);
+        for (const child of [C1, C2]) {
+          const b = before.byChild[child];
+          const a = after.byChild[child];
+          if (!b) continue;
+          expect(a).toBeDefined();
+          if (!a) continue;
+          expect(a.weeksCompleted).toBeGreaterThanOrEqual(b.weeksCompleted);
+          if (a.weekStart === b.weekStart) {
+            expect(a.progress).toBeGreaterThanOrEqual(b.progress);
+            if (b.met) expect(a.met).toBe(true);
+          }
+        }
+      }),
+    );
+  });
+});

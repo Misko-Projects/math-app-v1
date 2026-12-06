@@ -7,7 +7,8 @@
 //   after a build, an upgrade, a road stone or the island opening writes `resident.arrived`,
 //   nothing writes a resident `collection.unlocked`, and none of it draws on a random source.
 
-import type { IslandState, ResidentDef } from '@number-island/shared';
+import { foldCollection } from '@number-island/engine/shell';
+import type { AnyEventEnvelope, IslandState, ResidentDef } from '@number-island/shared';
 import { BUILDING_IDS } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
@@ -165,5 +166,41 @@ describe('collection progress comes only from building and helping', () => {
       expect(`${path} ${/Math\.random|crypto\.|getRandomValues|createRng/.test(src)}`).toBe(
         `${path} false`,
       );
+  });
+});
+
+describe('a gift from home adds only its decoration', () => {
+  it('opening a gift changes decorOwned and nothing else of the collection', () => {
+    const base = {
+      familyId: '019a0000-0000-7000-8000-00000000f001',
+      deviceId: '019a0000-0000-7000-8000-00000000d001',
+      v: 1,
+      contentVersion: 'test',
+    };
+    const child = '019a0000-0000-7000-8000-00000000c001';
+    const events = [
+      {
+        ...base,
+        id: '019a0000-0000-7000-8000-000000000001',
+        childId: null,
+        ts: 1,
+        type: 'gift.left',
+        payload: { giftId: 'g', toChildId: null, decorId: 'star-balloon', message: 'Hi' },
+      },
+      {
+        ...base,
+        id: '019a0000-0000-7000-8000-000000000002',
+        childId: child,
+        ts: 2,
+        type: 'gift.opened',
+        payload: { giftId: 'g' },
+      },
+    ] as AnyEventEnvelope[];
+    const before = foldCollection([], gameData);
+    const after = foldCollection(events, gameData);
+    expect(after.decorOwned['star-balloon']).toBe((before.decorOwned['star-balloon'] ?? 0) + 1);
+    const shown = (c: object) =>
+      Object.entries(c).filter(([k]) => k !== 'decorOwned' && !k.startsWith('_'));
+    expect(shown(after)).toEqual(shown(before));
   });
 });

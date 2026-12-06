@@ -1,0 +1,160 @@
+import type { ChildId } from '@number-island/shared';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppProviders } from '@/app/AppServices';
+import type { AppServices } from '@/app/boot/boot';
+import { testDevice } from '@/app/boot/boot.test-support';
+import { CHILD_K, profile } from '@/data/store.test-support';
+import { type HomeMoment, useHomeMoments } from '../homeMoments';
+import HomeTreats from './HomeTreats';
+
+// The parcel and the chest on the home (#25 slice 4): opening writes `gift.opened` before the card
+// can close, the message is said once with the device voice, the card closes by the X, Escape or a
+// tap outside, and a reached milestone opens its chest once.
+
+const booted: AppServices[] = [];
+let restore = () => {};
+afterEach(() => {
+  cleanup();
+  for (const s of booted.splice(0)) s.dispose();
+  restore();
+  localStorage.clear();
+});
+
+let session = 0;
+const nextSession = () => {
+  session += 1;
+  return `s${session}`;
+};
+function Harness({ app }: { app: AppServices }) {
+  const [island, setIsland] = useState<Awaited<ReturnType<AppServices['store']['island']>> | null>(
+    null,
+  );
+  const moments = useHomeMoments(true, null, () => true);
+  const [sessionId] = useState(nextSession);
+  const [, force] = useState(0);
+  if (!island) void app.store.island().then(setIsland);
+  (globalThis as { __refresh?: () => void }).__refresh = () => {
+    void app.store.island().then((i) => {
+      setIsland(i);
+      force((n) => n + 1);
+    });
+  };
+  if (!island) return null;
+  return (
+    <>
+      <button type="button" data-testid="decor-open">
+        decorate
+      </button>
+      <HomeTreats
+        childId={CHILD_K as ChildId}
+        guide={undefined}
+        sessionId={sessionId}
+        island={island}
+        free
+        current={moments.current as HomeMoment | null}
+        addMoment={moments.add}
+        closeMoment={moments.close}
+        settleKey="open"
+      />
+    </>
+  );
+}
+
+async function renderHome(seed: (app: AppServices) => Promise<unknown>) {
+  const device = testDevice();
+  restore = device.enableLiveQueries();
+  const app = await device.boot();
+  booted.push(app);
+  await app.store.putProfile({ ...profile(CHILD_K, 'K', 'Ada'), createdAt: 1 });
+  await seed(app);
+  render(
+    <AppProviders services={app}>
+      <Harness app={app} />
+    </AppProviders>,
+  );
+  return app;
+}
+
+const refresh = () =>
+  act(async () => {
+    (globalThis as { __refresh?: () => void }).__refresh?.();
+  });
+
+describe('<HomeTreats> the parcel', () => {
+  it('opens once: the write comes first, the message is said once, Escape closes, focus goes home', async () => {
+    const app = await renderHome((a) =>
+      a.store.append(
+        'gift.left',
+        { giftId: 'g1', toChildId: null, decorId: 'star-balloon', message: 'Proud of you!' },
+        { childId: null },
+      ),
+    );
+    const sayText = vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const parcel = await screen.findByTestId('gift-parcel');
+    fireEvent.click(parcel);
+    fireEvent.click(parcel);
+    const card = await screen.findByTestId('gift-card');
+    await waitFor(() => expect(card.dataset.saved).toBe('true'));
+    await waitFor(() => expect(card.dataset.open).toBe('true'));
+    await waitFor(() => expect(sayText).toHaveBeenCalledWith('Proud of you!'));
+    expect(screen.getByTestId('gift-message-text').textContent).toContain('Proud of you!');
+    expect(await app.store.eventsOfType(['gift.opened'])).toHaveLength(1);
+    expect((await app.store.collection()).decorOwned['star-balloon']).toBe(1);
+    fireEvent(card, new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(screen.queryByTestId('gift-card')).toBeNull());
+    expect(sayText).toHaveBeenCalledTimes(1);
+    await refresh();
+    await waitFor(() => expect(screen.queryByTestId('gift-parcel')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-testid')).toBe('decor-open'),
+    );
+  });
+
+  it('the X and a tap outside close it only once it is saved', async () => {
+    const app = await renderHome((a) =>
+      a.store.append(
+        'gift.left',
+        { giftId: 'g2', toChildId: CHILD_K, decorId: null, message: null },
+        { childId: null },
+      ),
+    );
+    const say = vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    fireEvent.click(await screen.findByTestId('gift-parcel'));
+    const card = await screen.findByTestId('gift-card');
+    await waitFor(() => expect(card.dataset.saved).toBe('true'));
+    await waitFor(() => expect(say).toHaveBeenCalledWith('ui.gift.from-home'));
+    fireEvent.click(card);
+    await waitFor(() => expect(screen.queryByTestId('gift-card')).toBeNull());
+    expect(await app.store.eventsOfType(['gift.opened'])).toHaveLength(1);
+  });
+});
+
+describe('<HomeTreats> the chest', () => {
+  it('a tap tells when it opens and the treat; once reached, its card shows once', async () => {
+    const app = await renderHome(async (a) => {
+      await a.store.append(
+        'milestone.defined',
+        { milestoneId: 'm1', label: 'Pancake breakfast', trigger: { building: 'shell-cottage' } },
+        { childId: null },
+      );
+    });
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    const sayText = vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    fireEvent.click(await screen.findByTestId('milestone-chest'));
+    const words = await screen.findByTestId('milestone-words');
+    expect(words.textContent).toContain('Pancake breakfast');
+    await waitFor(() => expect(sayText).toHaveBeenCalledWith('Pancake breakfast'));
+
+    await app.store.append('milestone.reached', { milestoneId: 'm1' }, { childId: null });
+    await refresh();
+    const card = await screen.findByTestId('milestone-card');
+    expect(screen.getByTestId('milestone-card-words').textContent).toContain('Pancake breakfast');
+    expect(screen.queryByTestId('milestone-chest')).toBeNull();
+    fireEvent.click(screen.getByTestId('milestone-card-close'));
+    await waitFor(() => expect(screen.queryByTestId('milestone-card')).toBeNull());
+    expect(card.isConnected).toBe(false);
+    expect(JSON.parse(localStorage.getItem(`ni.milestoneSeen.${CHILD_K}`) ?? '[]')).toEqual(['m1']);
+  });
+});

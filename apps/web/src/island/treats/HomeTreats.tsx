@@ -126,6 +126,7 @@ export default function HomeTreats({
   }, [island.milestones, childId, addMoment]);
 
   const gift = gifts[0] ?? null;
+  const tapped = useRef(new Set<string>());
   const waiting = waitingMilestones(island);
   const chestKey = waiting.map((m) => m.id).join(',');
 
@@ -188,7 +189,12 @@ export default function HomeTreats({
           label={text('ui.gift.here')}
           caption={textLabels ? text('ui.gift.caption') : null}
           disabled={!free}
-          onPress={() => addMoment({ kind: 'gift', giftId: gift.giftId })}
+          onPress={() => {
+            // A double tap opens the card once: each gift joins the queue once on this home.
+            if (tapped.current.has(gift.giftId)) return;
+            tapped.current.add(gift.giftId);
+            addMoment({ kind: 'gift', giftId: gift.giftId });
+          }}
           nudge={!reduced}
           testId="gift-parcel"
           data={{ 'data-gift': gift.giftId, 'data-count': String(gifts.length) }}
