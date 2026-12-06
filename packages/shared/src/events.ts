@@ -306,7 +306,7 @@ export interface EventPayloads {
    */
   'gift.opened': { giftId: string; openedBy?: ChildId };
   'milestone.defined': { milestoneId: string; label: string; trigger: UnlockRule };
-  'milestone.reached': { milestoneId: string };
+  'milestone.reached': { milestoneId: string; label?: string; trigger?: UnlockRule };
   /** The parent took a milestone down (#25 slice 4): it never shows again, whatever arrives later. */
   'milestone.removed': { milestoneId: string };
   /** `target`: the child's weekly goal when the shell was earned (absent on shells before #23). */
@@ -449,7 +449,11 @@ export const eventSchemas = {
     label: z.string().min(1),
     trigger: unlockRuleSchema,
   }),
-  'milestone.reached': z.object({ milestoneId: idStringSchema }),
+  'milestone.reached': z.object({
+    milestoneId: idStringSchema,
+    label: z.string().min(1).optional(),
+    trigger: unlockRuleSchema.optional(),
+  }),
   'milestone.removed': z.object({ milestoneId: idStringSchema }),
   'goal.progress': z.object({
     weekStart: z.iso.date(),

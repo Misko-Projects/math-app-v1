@@ -112,6 +112,38 @@ describe('waiting gifts', () => {
       { giftId: 'g', decorId: null, message: null, forEveryone: true },
     ]);
   });
+
+  it('a family gift opened by a child after that child was removed still waits for the others', () => {
+    const e = (type: string, payload: object, ts: number) =>
+      ({ id: `e${ts}`, type, payload, ts, childId: null }) as unknown as AnyEventEnvelope;
+    const left = e('gift.left', { giftId: 'g', toChildId: null, decorId: null, message: null }, 1);
+    const gone = e('child.deleted', { childId: 'gone-child' }, 5);
+    const lateOpen = e('gift.opened', { giftId: 'g', openedBy: 'gone-child' }, 9);
+    expect(waitingGifts([lateOpen, gone, left], CHILD_K)).toHaveLength(1);
+    const earlyOpen = e('gift.opened', { giftId: 'g', openedBy: 'gone-child' }, 3);
+    expect(waitingGifts([earlyOpen, gone, left], CHILD_K)).toEqual([]);
+  });
+
+  it('a reach names the definition it was earned under', async () => {
+    const store = await family();
+    await store.append(
+      'milestone.defined',
+      { milestoneId: 'm1', label: 'Picnic', trigger: { building: 'shell-cottage' } },
+      { childId: null },
+    );
+    await store.append(
+      'building.placed',
+      { instanceId: 'shell-cottage', buildingId: 'shell-cottage', plot: [3, 4] },
+      { childId: CHILD_K as ChildId },
+    );
+    expect(await settleMilestones(engine, store, graph)).toEqual(['m1']);
+    const [r] = await store.eventsOfType(['milestone.reached']);
+    expect(r?.payload).toEqual({
+      milestoneId: 'm1',
+      label: 'Picnic',
+      trigger: { building: 'shell-cottage' },
+    });
+  });
 });
 
 describe('the one chest', () => {

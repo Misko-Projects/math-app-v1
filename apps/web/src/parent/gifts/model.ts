@@ -5,6 +5,7 @@
 // trigger, reachedTs); its rules are family-wide, so every sentence here says what the rule checks.
 
 import {
+  countedGiftOpenings,
   evaluateUnlock,
   isEvent,
   islandFacts,
@@ -79,13 +80,14 @@ export function giftRows(
   const left = new Map<string, EventEnvelope<'gift.left'>>();
   const opened = new Map<string, EventEnvelope<'gift.opened'>>();
   for (const e of events) {
-    if (isEvent(e, 'gift.left')) {
-      const had = left.get(e.payload.giftId);
-      if (!had || earlier(e, had)) left.set(e.payload.giftId, e);
-    } else if (isEvent(e, 'gift.opened')) {
-      const had = opened.get(e.payload.giftId);
-      if (!had || earlier(e, had)) opened.set(e.payload.giftId, e);
-    }
+    if (!isEvent(e, 'gift.left')) continue;
+    const had = left.get(e.payload.giftId);
+    if (!had || earlier(e, had)) left.set(e.payload.giftId, e);
+  }
+  // An opening written after its opener's tombstone counts for no one (the folds' rule).
+  for (const e of countedGiftOpenings(events)) {
+    const had = opened.get(e.payload.giftId);
+    if (!had || earlier(e, had)) opened.set(e.payload.giftId, e);
   }
   return [...left.values()]
     .sort((a, b) => (earlier(a, b) ? 1 : -1))

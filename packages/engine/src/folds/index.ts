@@ -30,5 +30,11 @@ export {
   islandFacts,
 } from './island';
 export { compareEvents, eventTime, isEvent, sameId, sortEvents } from './order';
-export { childKey, tombstonedChildren, withoutDeletedChildren } from './tombstones';
+export {
+  actorOf,
+  childKey,
+  countedGiftOpenings,
+  tombstonedChildren,
+  withoutDeletedChildren,
+} from './tombstones';
 export { evaluateUnlock, type UnlockFacts } from './unlock';

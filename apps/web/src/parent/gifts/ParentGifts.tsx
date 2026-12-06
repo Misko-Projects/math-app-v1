@@ -51,7 +51,7 @@ import {
   type TriggerNames,
 } from './model';
 
-const READ_TYPES = ['gift.left', 'gift.opened', 'milestone.defined'] as const;
+const READ_TYPES = ['gift.left', 'gift.opened', 'milestone.defined', 'child.deleted'] as const;
 
 type Dialog =
   | { kind: 'gift'; toChildId: ChildId | null; decorId: DecorId | null; message: string | null }

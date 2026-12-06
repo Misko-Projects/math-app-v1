@@ -23,6 +23,7 @@ import {
   islandFacts,
 } from './island';
 import { sortEvents } from './order';
+import { countedGiftOpenings } from './tombstones';
 import { evaluateUnlock, type UnlockFacts } from './unlock';
 
 const C1 = '019a0000-0000-7000-8000-00000000c001';
@@ -1297,6 +1298,68 @@ describe('gifts and milestones in any arrival order (#25)', () => {
       trigger,
       reachedTs: T0 + 1,
     });
+  });
+
+  it('a reach that names its definition keeps that treat, whatever edit arrives, in any order', () => {
+    const d = defined('m', T0);
+    // The child earned "Pancakes" on one tablet; the parent's tablet, offline, changed it later.
+    const r = ev(
+      'milestone.reached',
+      { milestoneId: 'm', label: 'Pancakes', trigger },
+      T0 + 5,
+      null,
+    );
+    const edit = ev(
+      'milestone.defined',
+      { milestoneId: 'm', label: 'Ice cream', trigger: { building: 'shell-cottage' } },
+      T0 + 9,
+      null,
+    );
+    const later = ev(
+      'milestone.reached',
+      { milestoneId: 'm', label: 'Ice cream', trigger: { building: 'shell-cottage' } },
+      T0 + 12,
+      null,
+    );
+    const want = { label: 'Pancakes', trigger, reachedTs: T0 + 5 };
+    for (const order of [
+      [d, r, edit, later],
+      [d, edit, r, later],
+      [edit, later, r, d],
+      [r, edit, d, later],
+      [later, edit, d, r],
+    ]) {
+      expect(foldIsland(order, game).milestones.m).toEqual(want);
+      expect(incremental(order).milestones.m).toEqual(want);
+    }
+  });
+
+  it('a family gift opened after its opener was removed stays waiting; before, it stays opened', () => {
+    const gift = left('g', T0);
+    const gone = ev('child.deleted', { childId: C1 }, T0 + 5, null);
+    const after = ev('gift.opened', { giftId: 'g', openedBy: C1 }, T0 + 9, null);
+    const before = ev('gift.opened', { giftId: 'g', openedBy: C1 }, T0 + 2, null);
+    for (const order of [
+      [gift, gone, after],
+      [gift, after, gone],
+      [after, gone, gift],
+    ]) {
+      expect(foldIsland(order, game).giftsPending).toEqual(['g']);
+      expect(rose(order)).toBe(0);
+      expect(countedGiftOpenings(order)).toEqual([]);
+    }
+    for (const order of [
+      [gift, before, gone],
+      [gone, before, gift],
+    ]) {
+      expect(foldIsland(order, game).giftsPending).toEqual([]);
+      expect(rose(order)).toBe(1);
+      expect(countedGiftOpenings(order)).toEqual([before]);
+    }
+    // A surviving child can still open it.
+    const ben = ev('gift.opened', { giftId: 'g', openedBy: C2 }, T0 + 20, null);
+    expect(foldIsland([gift, gone, after, ben], game).giftsPending).toEqual([]);
+    expect(rose([ben, after, gone, gift])).toBe(1);
   });
 
   it('a removed milestone never comes back, in any order, reached or not', () => {

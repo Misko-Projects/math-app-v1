@@ -14,7 +14,7 @@
 //   set, the first two, then one closing line (`chestLines`).
 
 import type * as EngineModule from '@number-island/engine';
-import { evaluateUnlock, isEvent } from '@number-island/engine/shell';
+import { countedGiftOpenings, evaluateUnlock, isEvent } from '@number-island/engine/shell';
 import type {
   AnyEventEnvelope,
   ChildId,
@@ -81,7 +81,7 @@ const same = (a: string | null | undefined, b: string) =>
 /** The gifts waiting for `childId`, oldest first, from the log's `gift.left` and `gift.opened`. */
 export function waitingGifts(events: readonly AnyEventEnvelope[], childId: string): WaitingGift[] {
   const opened = new Set<string>();
-  for (const e of events) if (isEvent(e, 'gift.opened')) opened.add(e.payload.giftId);
+  for (const e of countedGiftOpenings(events)) opened.add(e.payload.giftId);
   const seen = new Set<string>();
   const out: WaitingGift[] = [];
   for (const e of events) {
@@ -101,7 +101,10 @@ export function waitingGifts(events: readonly AnyEventEnvelope[], childId: strin
 }
 
 export async function readWaitingGifts(store: DataStore, childId: string): Promise<WaitingGift[]> {
-  return waitingGifts(await store.eventsOfType(['gift.left', 'gift.opened']), childId);
+  return waitingGifts(
+    await store.eventsOfType(['gift.left', 'gift.opened', 'child.deleted']),
+    childId,
+  );
 }
 
 class Already extends Error {}
@@ -157,8 +160,13 @@ export async function settleMilestones(
   const due = milestonesDue(island, familyFacts(engine, graph, island, learners, store.now()));
   const written: string[] = [];
   for (const milestoneId of due) {
+    const m = island.milestones[milestoneId];
+    if (!m) continue;
+    // The reach names the definition it held for, so an edit this tablet never saw cannot
+    // rename what was earned.
+    const payload = { milestoneId, label: m.label, trigger: m.trigger };
     try {
-      await store.appendBatch([{ type: 'milestone.reached', payload: { milestoneId } }], {
+      await store.appendBatch([{ type: 'milestone.reached', payload }], {
         childId: null,
         guard: async () => {
           const rows = await store.db.events.where('type').equals('milestone.reached').toArray();

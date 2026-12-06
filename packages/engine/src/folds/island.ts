@@ -14,6 +14,7 @@ import type {
   GameData,
   IslandState,
   Recipe,
+  UnlockRule,
 } from '@number-island/shared';
 import {
   FESTIVAL_ITEMS,
@@ -34,6 +35,8 @@ export type EngineIslandState = IslandState & {
   /** Pending gifts left for one child: gift id → that child's key (a tombstone takes them away). */
   _giftTo?: Record<string, string>;
   _reached?: Record<string, number>;
+  /** The definition a milestone was first reached under, when its reach names one (#25 review). */
+  _reachedAs?: Record<string, { ts: number; label: string; trigger: UnlockRule }>;
   /** Milestones the parent took down: a later `milestone.defined` or `.reached` never revives one. */
   _milestonesRemoved?: string[];
   _lastPlayDay?: string | null;
@@ -404,9 +407,13 @@ function applyRaw(
     return state;
   }
   if (isEvent(e, 'milestone.defined')) {
-    const { milestoneId, label, trigger } = e.payload;
+    const { milestoneId } = e.payload;
     const reachedTs =
       own(state.milestones, milestoneId)?.reachedTs ?? own(state._reached, milestoneId) ?? null;
+    // Reached under a definition it names: an edit made where the reach was not yet known never
+    // renames what the child earned.
+    const as = own(state._reachedAs, milestoneId);
+    const { label, trigger } = as ?? e.payload;
     return {
       ...state,
       milestones: { ...state.milestones, [milestoneId]: { label, trigger, reachedTs } },
@@ -414,19 +421,31 @@ function applyRaw(
   }
   if (isEvent(e, 'milestone.reached')) {
     const id = e.payload.milestoneId;
-    const m = own(state.milestones, id);
-    // The earliest reach is kept whatever order two tablets' reaches arrive in.
     const ts = eventTime(e);
-    if (m) {
-      if (m.reachedTs !== null && m.reachedTs <= ts) return state;
-      return {
+    // The earliest reach that names its definition decides the label and trigger, in any order.
+    let next = state;
+    const { label, trigger } = e.payload;
+    const had = own(state._reachedAs, id);
+    if (label !== undefined && trigger !== undefined && (had === undefined || ts < had.ts)) {
+      const m = own(state.milestones, id);
+      next = {
         ...state,
-        milestones: { ...state.milestones, [id]: { ...m, reachedTs: ts } },
+        _reachedAs: { ...state._reachedAs, [id]: { ts, label, trigger } },
+        ...(m ? { milestones: { ...state.milestones, [id]: { ...m, label, trigger } } } : {}),
       };
     }
-    const seen = own(state._reached, id);
-    if (seen !== undefined && seen <= ts) return state;
-    return { ...state, _reached: { ...state._reached, [id]: ts } };
+    const m = own(next.milestones, id);
+    // The earliest reach is kept whatever order two tablets' reaches arrive in.
+    if (m) {
+      if (m.reachedTs !== null && m.reachedTs <= ts) return next;
+      return {
+        ...next,
+        milestones: { ...next.milestones, [id]: { ...m, reachedTs: ts } },
+      };
+    }
+    const seen = own(next._reached, id);
+    if (seen !== undefined && seen <= ts) return next;
+    return { ...next, _reached: { ...next._reached, [id]: ts } };
   }
   if (isEvent(e, 'child.deleted')) return forgetChild(state, e.payload.childId);
   return state;

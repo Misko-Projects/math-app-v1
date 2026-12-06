@@ -241,6 +241,36 @@ describe('<HomeTreats> round 1 review fixes', () => {
     );
   });
 
+  it('a sync page that brings a sibling’s learning settles a skill milestone before the run ends', async () => {
+    const app = await renderHome(async (a) => {
+      await a.store.append(
+        'gift.left',
+        { giftId: 'g1', toChildId: null, decorId: null, message: 'Hi' },
+        { childId: null },
+      );
+      await a.store.append(
+        'milestone.defined',
+        { milestoneId: 'm1', label: 'Zoo', trigger: { skill: 'ADD.02', atLeast: 'mastered' } },
+        { childId: null },
+      );
+    });
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    await screen.findByTestId('gift-parcel');
+    // A page applies the learning and moves the cursor; the run is cut off before lastSyncAt.
+    await app.store.append('skill.override', { skillId: 'ADD.02', to: 'mastered' } as never, {
+      childId: CHILD_K as ChildId,
+    });
+    await refresh();
+    expect(await app.store.eventsOfType(['milestone.reached'])).toHaveLength(0);
+    await act(async () => {
+      await app.store.updateSyncState({ cursor: 'page-1' });
+    });
+    await waitFor(async () =>
+      expect(await app.store.eventsOfType(['milestone.reached'])).toHaveLength(1),
+    );
+  });
+
   it('a parcel whose opening failed can be tapped again', async () => {
     const app = await renderHome((a) =>
       a.store.append(

@@ -107,7 +107,9 @@ export default function HomeTreats({
 
   // Milestones reached by what just happened: an opening, a request or a build here (settleKey),
   // or what sync brought (a milestone set, a building, a sibling's learning on another tablet).
-  const syncedAt = useSyncState()?.lastSyncAt ?? null;
+  // Each applied page moves the cursor (a run cut short never sets lastSyncAt).
+  const sync = useSyncState();
+  const syncedAt = `${sync?.cursor ?? ''}|${sync?.lastSyncAt ?? ''}`;
   const factsKey = [
     ...Object.values(island.buildings).map((b) => `${b.buildingId}:${b.level}`),
     ...Object.entries(island.milestones)
