@@ -778,7 +778,7 @@ describe('foldGoals', () => {
       'accumulates within the week toward the child’s target',
       [progress('2026-11-02', T0), progress('2026-11-02', T0 + 1)],
       { [C1]: { weeklyGoal: 5 } },
-      { [C1]: { weekStart: '2026-11-02', target: 5, progress: 2, weeksCompleted: 0 } },
+      { [C1]: { weekStart: '2026-11-02', target: 5, progress: 2, met: false, weeksCompleted: 0 } },
     ],
     [
       'a new week starts from 0 and completed weeks are kept',
@@ -787,13 +787,13 @@ describe('foldGoals', () => {
         progress('2026-11-09', T0 + 7 * 24 * H),
       ],
       { [C1]: { weeklyGoal: 5 } },
-      { [C1]: { weekStart: '2026-11-09', target: 5, progress: 1, weeksCompleted: 1 } },
+      { [C1]: { weekStart: '2026-11-09', target: 5, progress: 1, met: false, weeksCompleted: 1 } },
     ],
     [
       'a late event for an earlier week does not change the current week',
       [progress('2026-11-09', T0 + 7 * 24 * H), progress('2026-11-02', T0 + 7 * 24 * H + 1)],
       {},
-      { [C1]: { weekStart: '2026-11-09', target: 6, progress: 1, weeksCompleted: 0 } },
+      { [C1]: { weekStart: '2026-11-09', target: 6, progress: 1, met: false, weeksCompleted: 0 } },
     ],
     [
       'children are independent; default target 6; family-level events ignored',
@@ -804,8 +804,8 @@ describe('foldGoals', () => {
       ],
       { [C2]: { weeklyGoal: 1 } },
       {
-        [C1]: { weekStart: '2026-11-02', target: 6, progress: 1, weeksCompleted: 0 },
-        [C2]: { weekStart: '2026-11-02', target: 1, progress: 1, weeksCompleted: 1 },
+        [C1]: { weekStart: '2026-11-02', target: 6, progress: 1, met: false, weeksCompleted: 0 },
+        [C2]: { weekStart: '2026-11-02', target: 1, progress: 1, met: true, weeksCompleted: 1 },
       },
     ],
     [
@@ -824,7 +824,9 @@ describe('foldGoals', () => {
     // Applied one at a time in arrival order, as the projection cache does after a sync.
     const arrive = (events: AnyEventEnvelope[]) =>
       events.reduce((s, e) => applyGoalsEvent(s, e, {}), initGoals()).byChild;
-    const one = { [C1]: { weekStart: '2026-11-02', target: 6, progress: 1, weeksCompleted: 0 } };
+    const one = {
+      [C1]: { weekStart: '2026-11-02', target: 6, progress: 1, met: false, weeksCompleted: 0 },
+    };
 
     it('two writes of one request count once, in either order', () => {
       const a = shell('2026-11-02', T0);
@@ -852,6 +854,45 @@ describe('foldGoals', () => {
       const b = shell('2026-11-09', T0);
       expect(arrive([b, a])).toEqual(one);
       expect(arrive([a, b])).toEqual(one);
+    });
+
+    it('a week is judged by the goals its shells were earned under, in either arrival order (#23)', () => {
+      const withTarget = (weekStart: string, ts: number, requestId: string, target?: number) =>
+        ev(
+          'goal.progress',
+          { weekStart, delta: 1, requestId, ...(target !== undefined ? { target } : {}) },
+          ts,
+        );
+      // Two tablets: the first shell was earned under a goal of 5, the second under 2 (a parent
+      // lowered it in between). The second brought the week to 2: met.
+      const a = withTarget('2026-11-02', T0, 'r-a', 5);
+      const b = withTarget('2026-11-02', T0 + H, 'r-b', 2);
+      for (const order of [
+        [a, b],
+        [b, a],
+      ])
+        expect(arrive(order)[C1 as ChildId]).toMatchObject({ met: true, weeksCompleted: 1 });
+      // The other way round (2, then 5) the first shell alone did not reach 2: not met.
+      const c = withTarget('2026-11-09', T0 + 7 * 24 * H, 'r-c', 2);
+      const d = withTarget('2026-11-09', T0 + 7 * 24 * H + 1, 'r-d', 5);
+      for (const order of [
+        [c, d],
+        [d, c],
+      ])
+        expect(arrive(order)[C1 as ChildId]).toMatchObject({ met: false, weeksCompleted: 0 });
+      // A past week met stays met when today's goal is raised; a shell without a target uses it.
+      const old = Array.from({ length: 5 }, (_, i) =>
+        withTarget('2026-10-26', T0 - 7 * 24 * H + i, `old-${i}`, 5),
+      );
+      const s = foldGoals([...old, a, b], { [C1]: { weeklyGoal: 10 } });
+      expect(s.byChild[C1 as ChildId]).toMatchObject({ met: true, weeksCompleted: 2 });
+      const bare = Array.from({ length: 5 }, (_, i) =>
+        shell('2026-10-26', T0 - 7 * 24 * H + i, `b-${i}`),
+      );
+      expect(foldGoals(bare, { [C1]: { weeklyGoal: 10 } }).byChild[C1 as ChildId]).toMatchObject({
+        met: false,
+        weeksCompleted: 0,
+      });
     });
 
     it('two honest requests still give two shells', () => {
@@ -935,6 +976,7 @@ describe('review round 1 regressions (PR #54)', () => {
       weekStart: '2026-11-09',
       target: 1,
       progress: 1,
+      met: true,
       weeksCompleted: 2,
     });
   });

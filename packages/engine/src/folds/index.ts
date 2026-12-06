@@ -15,7 +15,9 @@ export {
   type EngineWeeklyGoalState,
   foldGoals,
   type GoalSettings,
+  type GoalShell,
   initGoals,
+  weekMet,
 } from './goals';
 export { applyInventoryEvent, foldInventory, initInventory } from './inventory';
 export {

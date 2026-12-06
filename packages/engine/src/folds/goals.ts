@@ -2,6 +2,8 @@
 // `ChildSettings.weeklyGoal`. Accumulate-only: progress never decreases within a week and a past
 // week is never lost. `goal.progress` carries the week (Monday, family timezone) the app computed.
 // A request's shell counts once: the earliest `goal.progress` of a (child, requestId).
+// A week is met once a shell in it reached the goal it was earned under (`goal.progress.target`,
+// #23); a later change of the goal never un-meets a week, and counts from the next shell.
 
 import type {
   AnyEventEnvelope,
@@ -23,7 +25,7 @@ export type EngineWeeklyGoalState = WeeklyGoalState & {
   /** The shell counted for each request of each child: the earliest of its `goal.progress`. */
   _shells?: Record<
     ChildId,
-    Record<string, { ts: number; id: string; weekStart: string; delta: number }>
+    Record<string, { ts: number; id: string; weekStart: string; delta: number; target?: number }>
   >;
   /** Lower-case ids of tombstoned children (08 §4). */
   _deleted?: string[];
@@ -50,14 +52,55 @@ function weeklyTarget(settings: GoalSettings, child: string): number {
     : DEFAULT_WEEKLY_GOAL;
 }
 
-function summarize(weeks: Record<string, number>, target: number) {
+/** One counted shell, as `weekMet` reads it. */
+export interface GoalShell {
+  ts: number;
+  id: string;
+  delta: number;
+  /** The goal the shell was earned under; absent on shells written before it was recorded. */
+  target?: number | undefined;
+}
+
+/**
+ * Whether a week's shells met its goal: in (ts, event id) order, some shell brought the week's
+ * count to the goal it was earned under (`fallback`, today's goal, for a shell without one). A
+ * week once met stays met whatever the goal later becomes; a goal changed mid-week counts from
+ * the next shell.
+ */
+export function weekMet(shells: readonly GoalShell[], fallback: number): boolean {
+  const ordered = [...shells].sort((a, b) =>
+    a.ts !== b.ts ? a.ts - b.ts : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+  let count = 0;
+  for (const s of ordered) {
+    count += s.delta;
+    if (count >= (s.target ?? fallback)) return true;
+  }
+  return false;
+}
+
+type CountedShell = { ts: number; id: string; weekStart: string; delta: number; target?: number };
+
+function summarize(
+  weeks: Record<string, number>,
+  shells: Record<string, CountedShell>,
+  target: number,
+) {
+  const byWeek = new Map<string, CountedShell[]>();
+  for (const s of Object.values(shells)) {
+    const list = byWeek.get(s.weekStart);
+    if (list) list.push(s);
+    else byWeek.set(s.weekStart, [s]);
+  }
   const starts = Object.keys(weeks).sort();
   const weekStart = starts[starts.length - 1] as string;
+  const met = (w: string) => weekMet(byWeek.get(w) ?? [], target);
   return {
     weekStart,
     target,
     progress: weeks[weekStart] as number,
-    weeksCompleted: starts.filter((w) => (weeks[w] as number) >= target).length,
+    met: met(weekStart),
+    weeksCompleted: starts.filter(met).length,
   };
 }
 
@@ -83,11 +126,17 @@ export function applyGoalsEvent(
     }
     const delta = Math.max(0, e.payload.delta);
     weeks[e.payload.weekStart] = (own(weeks, e.payload.weekStart) ?? 0) + delta;
-    counted[e.payload.requestId] = { ts: e.ts, id: e.id, weekStart: e.payload.weekStart, delta };
+    counted[e.payload.requestId] = {
+      ts: e.ts,
+      id: e.id,
+      weekStart: e.payload.weekStart,
+      delta,
+      ...(e.payload.target !== undefined ? { target: e.payload.target } : {}),
+    };
     const target = weeklyTarget(settings, child);
     return {
       ...state,
-      byChild: { ...state.byChild, [child]: summarize(weeks, target) },
+      byChild: { ...state.byChild, [child]: summarize(weeks, counted, target) },
       _weeks: { ...state._weeks, [child]: weeks },
       _shells: { ...state._shells, [child]: counted },
     };

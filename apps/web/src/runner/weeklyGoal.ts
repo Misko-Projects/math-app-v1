@@ -9,6 +9,7 @@
 // time zone (`weekStartOf`). The same guard reads the week's shells before this one, so whether
 // this shell is the one that filled the jar is decided with the write, not read back later.
 
+import { weekMet } from '@number-island/engine/shell';
 import type { ChildId, EventEnvelope, EventPayloads } from '@number-island/shared';
 import { weekStartOf } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
@@ -41,7 +42,13 @@ export async function shellOf(
     store.childSettings(childId),
   ]);
   return {
-    goal: { weekStart: weekStartOf(store.now(), timezone), delta: 1, requestId },
+    // The goal the shell is earned under: a later change of the goal never un-meets this week.
+    goal: {
+      weekStart: weekStartOf(store.now(), timezone),
+      delta: 1,
+      requestId,
+      target: settings.weeklyGoal,
+    },
     places: jarPlaces(settings.weeklyGoal),
   };
 }
@@ -63,9 +70,18 @@ export async function shellGuard(
   const me = childId.toLowerCase();
   const mine = goals.filter((e) => e.childId?.toLowerCase() === me);
   if (mine.some((e) => e.payload.requestId === goal.requestId)) throw new AlreadyCounted();
-  const before = mine
-    .filter((e) => e.payload.weekStart === goal.weekStart)
-    .reduce((n, e) => n + e.payload.delta, 0);
+  const week = mine.filter((e) => e.payload.weekStart === goal.weekStart);
+  const before = week.reduce((n, e) => n + e.payload.delta, 0);
+  // A week already met (a shell reached the goal it was earned under, `weekMet`) stays full:
+  // raising the goal afterwards brings no second full-jar moment.
+  const fallback = goal.target ?? places;
+  const shells = week.map((e) => ({
+    ts: e.ts,
+    id: e.id,
+    delta: e.payload.delta,
+    target: e.payload.target,
+  }));
+  if (weekMet(shells, fallback)) return null;
   return before < places && before + goal.delta >= places ? { places, shells: places } : null;
 }
 
