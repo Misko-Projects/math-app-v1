@@ -140,6 +140,9 @@ export function DevicesPanel() {
                         Paired {dayOf(d.createdAt)}
                         {d.lastSeenAt !== null ? `. Last connected ${dayOf(d.lastSeenAt)}.` : '.'}
                       </p>
+                      {mine ? (
+                        <p className="text-base text-ink-soft">{DEVICE_WORDS.thisOne}</p>
+                      ) : null}
                     </div>
                     {mine ? null : (
                       <Button
@@ -158,9 +161,6 @@ export function DevicesPanel() {
                 );
               })}
             </ul>
-            {live.some((d) => d.id.toLowerCase() === record?.deviceId.toLowerCase()) ? (
-              <p className="text-base text-ink-soft">{DEVICE_WORDS.thisOne}</p>
-            ) : null}
             {removed.length > 0 ? (
               <p className="text-base text-ink-soft">
                 Removed:{' '}

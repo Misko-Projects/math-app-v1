@@ -106,21 +106,34 @@ export function nearestRate(rate: number): number {
 export const DEFAULT_QUIET_HOURS = { start: '19:30', end: '07:00' } as const;
 
 /** The help line of each child control: what the child then meets, and the grade's default. */
-export function childHelp(grade: Grade) {
+export function childHelp(grade: Grade, name: string) {
   const d = defaultChildSettings(grade);
   const g = gradeName(grade);
+  const isK = grade === 'K';
   return {
     sessionMinutes: `Play winds down gently after this long. For ${g}: ${minutes(d.sessionMinutes)}.`,
     dailyCapMinutes: 'When today’s play reaches this, the island rests until tomorrow.',
     quietHours: 'The island rests during these hours.',
-    weeklyGoal: `Shells your child fills in the jar each week. For ${g}: ${d.weeklyGoal}. A change counts from the next shell. A week already finished stays finished.`,
-    timedChallenges:
-      'In the Rhythm Orchard, a marker shows where your child’s best run had got by now, to race against. Always off in kindergarten.',
-    speakOnTap:
-      grade === 'K'
-        ? 'Tapping a number, coin or shape says its name, and buttons say their label.'
-        : 'Tapping a number, coin or shape says its name.',
+    // A request with at least one answer puts one shell in the jar (`appendRequestCompleted`),
+    // in the jar's own words ("You helped 3 Pebblings this week").
+    weeklyGoal: `Each Pebbling ${name} helps, with at least one question answered, adds a shell to the jar. For ${g}: ${d.weeklyGoal}. A change counts from the next shell. A week already finished stays finished.`,
+    timedChallenges: `In the Rhythm Orchard, a marker shows where ${name}’s best run had got by now, to race against.${isK ? ' Always off in kindergarten.' : ''}`,
+    speakOnTap: isK
+      ? 'Tapping a number, coin or shape says its name, and buttons say their label.'
+      : 'Tapping a number, coin or shape says its name.',
   };
+}
+
+/** "Central Time (America/Chicago)" from Intl; the id alone when Intl names no zone. */
+export function zoneName(id: string): string {
+  try {
+    const part = new Intl.DateTimeFormat('en-US', { timeZone: id, timeZoneName: 'longGeneric' })
+      .formatToParts(new Date())
+      .find((p) => p.type === 'timeZoneName')?.value;
+    return part && !/^(GMT|UTC)/.test(part) && part !== id ? `${part} (${id})` : id;
+  } catch {
+    return id;
+  }
 }
 
 export const SAVE_NOTE = 'Changes save at once. Other devices get them the next time they sync.';

@@ -29,6 +29,19 @@ export function formatWhen(ts: number | null, now = Date.now()): string {
   return new Date(ts).toLocaleString();
 }
 
+/**
+ * The last sync's failure in plain words. `sync.ts` records `<reason>: <message>`: a network or
+ * offline outcome, a refused device ("device not accepted"), or another error. The raw text stays
+ * on the diagnostics page.
+ */
+export function syncErrorLine(lastError: string): string {
+  if (/device not accepted/.test(lastError))
+    return 'This device was removed from the family. Pair it again with a code.';
+  if (/(^|: )(network|offline)\b|failed to fetch/i.test(lastError))
+    return 'The last sync didn’t finish because this device couldn’t reach the server. It retries on its own.';
+  return 'The last sync didn’t finish. It retries on its own. The diagnostics page has the details.';
+}
+
 /** "Mia", "Mia and Leo", "Mia, Leo and Ana". */
 export function listNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? '';
@@ -101,10 +114,7 @@ export function ParentHome() {
               <strong>{formatWhen(syncState?.lastSyncAt ?? null)}</strong>.
             </p>
             {syncState?.lastError ? (
-              <Notice tone="info">
-                The last sync didn’t finish:{' '}
-                <span className="break-words">{syncState.lastError}</span>. It retries on its own.
-              </Notice>
+              <Notice tone="info">{syncErrorLine(syncState.lastError)}</Notice>
             ) : null}
             {syncNote ? (
               <p className="text-base text-ink-soft" role="status">

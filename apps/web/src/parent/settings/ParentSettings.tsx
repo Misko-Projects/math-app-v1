@@ -23,6 +23,7 @@ import {
   saveFamilySetting,
   sessionChoices,
   VOICE_RATES,
+  zoneName,
   zoneOffer,
 } from './model';
 
@@ -105,7 +106,7 @@ function ChildPanel({
   save: Saver;
 }) {
   const { store } = useAppServices();
-  const help = childHelp(child.grade);
+  const help = childHelp(child.grade, child.name);
   const isK = child.grade === 'K';
   const set = (what: string, patch: Partial<ChildSettings>) =>
     save(what, () => saveChildSetting(store, child.id as ChildId, patch));
@@ -203,7 +204,7 @@ function FamilyPanel({ value, save }: { value: FamilySettings; save: Saver }) {
         </Group>
         <Group title="Time zone">
           <p className="text-lg">
-            Time zone: <strong>{value.timezone}</strong>
+            Time zone: <strong>{zoneName(value.timezone)}</strong>
           </p>
           <p className="-mt-3 text-base text-ink-soft">
             Weeks start on Monday and quiet hours follow this time zone. A change applies from now
@@ -216,7 +217,7 @@ function FamilyPanel({ value, save }: { value: FamilySettings; save: Saver }) {
                 onClick={() => set('time zone', { timezone: offer })}
                 className="inline-flex min-h-12 items-center rounded-full bg-paper px-5 font-display text-lg font-bold ring-2 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink"
               >
-                Use this device’s time zone ({offer})
+                Use this device’s time zone: {zoneName(offer)}
               </button>
             </div>
           ) : null}
@@ -369,7 +370,9 @@ function Volume({
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="font-bold">
         {label}
-        <span className="ml-2 font-normal text-ink-soft">{shown * 10} %</span>
+        <span aria-hidden="true" className="ml-2 font-normal text-ink-soft">
+          {shown * 10}%
+        </span>
       </label>
       <input
         id={id}
@@ -383,7 +386,7 @@ function Volume({
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
-        className="h-11 w-full max-w-sm accent-sea-deep"
+        className="ni-range w-full max-w-sm"
       />
     </div>
   );
