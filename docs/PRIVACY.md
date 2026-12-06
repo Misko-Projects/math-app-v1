@@ -19,9 +19,11 @@ consent (`POST /api/ai/consent`); a paired device alone cannot.
   the correct answer, the child's answer (a number or a choice from the question), the attempt
   number, misconception ids and descriptions, and phrase ids. The server builds the request from
   this fixed list of fields and drops everything else. No name, id, birth year, photo or text
-  typed by a child is sent. Before sending, the server checks these fields against the names and
-  birth years it holds for the family (children, family and devices). If any appears, it sends
-  nothing.
+  typed by a child is sent. Before sending, the server checks every one of these fields against
+  what it holds for the family: the ids of the family, the children and the devices, the
+  children's names and birth years, the family's name and the devices' names. It also looks for
+  anything shaped like an id, an email address, a web address or a phone number. If any of these
+  appears, it sends nothing.
 - **What is kept:** the server keeps the checked hint for 30 days, keyed by a hash of the fields
   above, so the same mistake gets the same hint without a new request. It keeps no family, child
   or device id with it. It keeps monthly usage totals (calls, tokens, estimated cost) per family

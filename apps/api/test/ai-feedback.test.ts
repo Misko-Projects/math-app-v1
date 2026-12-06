@@ -341,17 +341,29 @@ describe('POST /api/ai/feedback', () => {
     expect(sentInput.item.params).toEqual({ a: 7 });
   });
 
-  it('refuses client text that carries a child’s, the family’s or a device’s name', async () => {
+  it('refuses client text carrying the family’s ids, names, a birth year, or contact data', async () => {
     const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
-    const { token, familyId } = await aiFamily();
-    await syncOk(token, {
-      profiles: [
-        profileFor(familyId, { name: 'Zephyrine', birthYear: 2019 }),
-        profileFor(familyId, { name: 'Q' }),
-      ],
-    });
+    const { token, familyId, deviceId } = await aiFamily();
+    const zephyrine = profileFor(familyId, { name: 'Zephyrine', birthYear: 2019 });
+    await syncOk(token, { profiles: [zephyrine, profileFor(familyId, { name: 'Q' })] });
     const item = feedbackRequest().item;
+    const ask = (promptText: string): Partial<AiFeedbackRequest> => ({
+      item: { ...item, promptText },
+    });
     const carriers: Partial<AiFeedbackRequest>[] = [
+      // The family's own ids (the child's profile id, the device's, the family's).
+      ask(`For ${zephyrine.id}: 7 and how many make 10?`),
+      ask(`Device ${deviceId.toUpperCase()}: 7 and how many make 10?`),
+      { skill: { id: 'CPS.03', name: `Partners of 10 (${familyId})` } },
+      // Identifying shapes, whoever's they are: an email, a URL, a phone number, a UUID.
+      ask('Mail mom@example.org: 7 and how many make 10?'),
+      {
+        misconceptionLibrary: [
+          { id: 'MC.off-by-one-counting', description: 'see www.example.org' },
+        ],
+      },
+      ask('Call 555-123-4567: 7 and how many make 10?'),
+      { item: { ...item, params: { a: 7, ref: '0190f7a0-2222-7000-8000-00000000abcd' } } },
       // A birth year, and a one-letter nickname.
       { item: { ...item, promptText: 'Born in 2019: 7 and how many make 10?' } },
       { item: { ...item, promptText: 'Q has 7. How many more make 10?' } },

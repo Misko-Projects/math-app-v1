@@ -81,7 +81,12 @@ export async function aiFamily(
       settings: [{ key: 'family', value, updatedAt: Date.now() }],
     });
   }
-  return { familyId: family.familyId, token: device.deviceToken, cookie: family.cookie };
+  return {
+    familyId: family.familyId,
+    deviceId: device.deviceId,
+    token: device.deviceToken,
+    cookie: family.cookie,
+  };
 }
 
 /** POST /api/ai/feedback through the app with an env override. */
