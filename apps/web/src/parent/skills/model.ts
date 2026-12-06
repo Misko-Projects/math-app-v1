@@ -393,7 +393,7 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
   // (`prereqsMet`); a dependent already on the track is not changed.
   const waits = onTrack(id) ? leadsTo.filter((l) => !onTrack(l.id)).map((l) => l.name) : [];
   const confirmStartAgain = [
-    'The game will treat it as new and teach it again. Earlier answers stay in the history but no longer count toward it.',
+    'The game will treat it as new and teach it again. Earlier answers stay in the history, but the tries that count toward learning it start over.',
     ...(waits.length > 0
       ? [`Skills that build on it and are not learned yet wait until it is: ${someOf(waits)}.`]
       : []),

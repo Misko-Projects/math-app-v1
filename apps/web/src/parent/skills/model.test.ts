@@ -268,7 +268,7 @@ describe('the evidence for one skill', () => {
       'Skills that build on it can start now: Skill CNT.B and Skill CNT.D.',
     ]);
     expect(ev?.confirmStartAgain).toEqual([
-      'The game will treat it as new and teach it again. Earlier answers stay in the history but no longer count toward it.',
+      'The game will treat it as new and teach it again. Earlier answers stay in the history, but the tries that count toward learning it start over.',
     ]);
   });
 
