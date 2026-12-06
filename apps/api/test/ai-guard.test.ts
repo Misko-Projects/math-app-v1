@@ -271,6 +271,22 @@ describe('aiGuard', () => {
     ]);
   });
 
+  it('keeps the worst case booked when the connection is lost, so the retry cannot pass the cap', async () => {
+    // The cap fits one reservation (2000 µ$), not two.
+    const capped = aiEnv({ AI_MONTHLY_BUDGET_USD: '0.003' });
+    const s = scripted([{ error: 'network' }, { value: VALID_TEXT_REPLY }]);
+    useProvider(s.provider);
+    const result = await aiGuard({ db: db(), env: capped, familyId: FAMILY }, call());
+    expect(result).toEqual({ ok: false, reason: 'budget' });
+    expect(s.count()).toBe(1);
+    expect(await usageRows()).toEqual([
+      expect.objectContaining({
+        feature: 'feedback',
+        cost: worstCaseMicros(['mock-1'], 1000, 1000),
+      }),
+    ]);
+  });
+
   it('meters what a failed call billed, and nothing for an unbilled error', async () => {
     useProvider(
       new MockProvider({ '*': { error: 'refusal', billed: { inputTokens: 50, outputTokens: 5 } } }),

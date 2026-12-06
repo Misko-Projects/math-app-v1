@@ -120,11 +120,14 @@ export async function aiGuard<T>(ctx: GuardContext, call: GuardCall<T>): Promise
     } catch (error) {
       const failure = error instanceof AiCallError ? error : new AiCallError('unknown');
       lastKind = failure.kind;
-      // A timed-out call may still be billed: keep the worst case booked. Otherwise meter what
-      // the provider reported (a refusal or malformed reply is billed; an HTTP error is not).
+      // A timed-out call, or one whose connection was lost, may still be billed: its usage never
+      // arrived, so the worst case stays booked. Otherwise meter what the provider reported (a
+      // refusal or malformed reply is billed; an HTTP error answer is not).
+      const billingUnknown =
+        (failure.kind === 'timeout' || failure.kind === 'network') && failure.usage === null;
       await settle(ctx.db, reservation, {
         usage: failure.usage,
-        keepReserve: failure.kind === 'timeout' && failure.usage === null,
+        keepReserve: billingUnknown,
         meterFeature: meterFeatureFor(config, failure.usage?.model ?? null),
       });
       // Only the provider's failure kind is logged: never the request, the reply or a key.
