@@ -92,6 +92,13 @@ describe('answer-leak guard (attempt 1)', () => {
     expect(leaksAnswer('It is quarter past seven.', '7:15')).toBe(true);
     expect(leaksAnswer('It is quarter to eight.', '7:45')).toBe(true);
     expect(leaksAnswer('It is quarter to one.', '12:45')).toBe(true);
+    expect(leaksAnswer('It is fifteen minutes to eight.', '7:45')).toBe(true);
+    expect(leaksAnswer('It is twenty to nine.', '8:40')).toBe(true);
+    // The time pick's choice id (TIM.11).
+    expect(leaksAnswer('It is quarter to eight.', 'time-7-45')).toBe(true);
+    expect(leaksAnswer('It is 7:45.', 'time-7-45')).toBe(true);
+    expect(leaksAnswer('It is half past three.', 'time-3-30')).toBe(true);
+    expect(leaksAnswer('Look at the short hand first.', 'time-7-45')).toBe(false);
     expect(leaksAnswer('Which hand points at the 7?', '7:15')).toBe(false);
     expect(leaksAnswer('Three quarters are shaded.', '3/4')).toBe(true);
     expect(leaksAnswer('It is three o’clock.', '3:00')).toBe(true);
