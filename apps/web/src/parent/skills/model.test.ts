@@ -263,7 +263,7 @@ describe('the evidence for one skill', () => {
   it('marking a skill not yet on the track opens the skills that wait only for it', () => {
     const ev = evidence(input(base()), 'CNT.A' as SkillId);
     expect(ev?.confirmLearned).toEqual([
-      'The game will stop teaching it and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game starts teaching it again.',
+      'The game will stop teaching it and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game stops counting it as learned and teaches it again when it is ready.',
       'The skills it needs first are not changed.',
       'Skills that build on it can start now: Skill CNT.B and Skill CNT.D.',
     ]);
@@ -290,12 +290,24 @@ describe('the evidence for one skill', () => {
     ]);
   });
 
+  it('marking a skill whose prerequisite is learned now promises no teaching at once: that prerequisite may be started again later', () => {
+    const entries = base();
+    entries[0] = entry('CNT.A', 'mastered', { recent: [rated(1)] });
+    entries[1] = entry('CNT.B', 'learning', { recent: [rated(1)] });
+    const ev = evidence(input(entries), 'CNT.B' as SkillId);
+    // "Start again" on CNT.A later locks CNT.B (`frontier`): the words hold either way.
+    expect(ev?.confirmLearned[0]).toBe(
+      'The game will stop teaching it and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game stops counting it as learned and teaches it again when it is ready.',
+    );
+    expect(ev?.confirmLearned.join(' ')).not.toMatch(/starts teaching|teach(es)? it again\.$/);
+  });
+
   it('marking a skill the placement check only guessed: one missed check undoes it', () => {
     const entries = base();
     entries[0] = entry('CNT.A', 'practiced', { assumed: true });
     const ev = evidence(input(entries), 'CNT.A' as SkillId);
     expect(ev?.confirmLearned[0]).toBe(
-      'The game will count it as learned and bring it back for a quick check from tomorrow. The placement check only guessed this skill, so if Ada misses that check, the game starts teaching it again.',
+      'The game will count it as learned and bring it back for a quick check from tomorrow. The placement check only guessed this skill, so if Ada misses that check, the game stops counting it as learned and teaches it again when it is ready.',
     );
   });
 

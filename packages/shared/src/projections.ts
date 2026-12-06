@@ -134,6 +134,9 @@ export interface WeeklyGoalState {
       weekStart: string /*ISO date, Monday, family tz*/;
       target: number;
       progress: number;
+      /** This week is met: a shell in it reached the goal it was earned under (stays met). */
+      met: boolean;
+      /** Weeks met, each judged by the goals its shells were earned under. */
       weeksCompleted: number;
     }
   >;
@@ -146,6 +149,7 @@ export const weeklyGoalStateSchema = z.object({
       weekStart: z.iso.date(),
       target: countSchema,
       progress: countSchema,
+      met: z.boolean(),
       weeksCompleted: countSchema,
     }),
   ),

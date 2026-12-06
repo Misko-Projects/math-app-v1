@@ -10,7 +10,7 @@
 // this shell is the one that filled the jar is decided with the write, not read back later.
 
 import type { ChildId, EventEnvelope, EventPayloads } from '@number-island/shared';
-import { weekStartOf } from '@number-island/shared';
+import { defaultChildSettings, weekMet, weekStartOf } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
 import { jarPlaces } from './jarPlaces';
 
@@ -41,7 +41,13 @@ export async function shellOf(
     store.childSettings(childId),
   ]);
   return {
-    goal: { weekStart: weekStartOf(store.now(), timezone), delta: 1, requestId },
+    // The goal the shell is earned under: a later change of the goal never un-meets this week.
+    goal: {
+      weekStart: weekStartOf(store.now(), timezone),
+      delta: 1,
+      requestId,
+      target: settings.weeklyGoal,
+    },
     places: jarPlaces(settings.weeklyGoal),
   };
 }
@@ -63,9 +69,16 @@ export async function shellGuard(
   const me = childId.toLowerCase();
   const mine = goals.filter((e) => e.childId?.toLowerCase() === me);
   if (mine.some((e) => e.payload.requestId === goal.requestId)) throw new AlreadyCounted();
-  const before = mine
-    .filter((e) => e.payload.weekStart === goal.weekStart)
-    .reduce((n, e) => n + e.payload.delta, 0);
+  const week = mine.filter((e) => e.payload.weekStart === goal.weekStart);
+  const before = week.reduce((n, e) => n + e.payload.delta, 0);
+  // A week already met (a shell reached the goal it was earned under, `weekMet`) stays full:
+  // raising the goal afterwards brings no second full-jar moment.
+  // A shell with no recorded goal was earned before the goal could change: the grade's default.
+  // The runner passes the profile's own id.
+  const profile = await db.profiles.get(childId);
+  const shells = week.map((e) => ({ ...e.payload, ts: e.ts, id: e.id }));
+  if (weekMet(shells, profile ? defaultChildSettings(profile.grade).weeklyGoal : places))
+    return null;
   return before < places && before + goal.delta >= places ? { places, shells: places } : null;
 }
 

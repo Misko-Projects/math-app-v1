@@ -93,7 +93,13 @@ test('one shell per Pebbling helped: the fifth fills the jar, once, and it stays
     }),
   ).toEqual({ oneRow: true, above: true });
   const shells = (await localEvents(page)).filter((e) => e.type === 'goal.progress');
-  expect(shells.map((e) => e.payload)).toContainEqual({ weekStart: WEEK, delta: 1, requestId });
+  // The shell records the goal it was earned under (#23).
+  expect(shells.map((e) => e.payload)).toContainEqual({
+    weekStart: WEEK,
+    delta: 1,
+    requestId,
+    target: 5,
+  });
   expect(shells).toHaveLength(5);
 
   // Back again: the jar is still full and the card does not come back.

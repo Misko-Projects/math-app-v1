@@ -16,6 +16,7 @@ import {
   profile,
   testEnv,
 } from '@/data/store.test-support';
+import { saveChildSetting } from '@/parent/settings/model';
 import {
   CHECKPOINT_PREFIX,
   type CheckpointStorage,
@@ -366,6 +367,22 @@ describe('SessionController', () => {
     expect(s.timers.handlers.size).toBe(0);
     expect(s.vis.listeners.size).toBe(0);
     expect(s.storage.map.size).toBe(0);
+  });
+
+  it('reads what the parent Settings page saved, at the next start (#23)', async () => {
+    const s = await setup();
+    expect(await s.controller.canStart(CHILD_K)).toEqual({ ok: true, budgetMinutes: 10 });
+    await saveChildSetting(s.store, CHILD_K, { sessionMinutes: 20 });
+    expect(await s.controller.canStart(CHILD_K)).toEqual({ ok: true, budgetMinutes: 20 });
+    // 09:00 in the family's Chicago (the test clock): quiet hours around it refuse a start.
+    await saveChildSetting(s.store, CHILD_K, { quietHours: { start: '08:00', end: '10:00' } });
+    expect(await s.controller.canStart(CHILD_K)).toEqual({
+      ok: false,
+      reason: 'quiet-hours',
+      opensAt: '10:00',
+    });
+    // The other field the page saved before is kept (the save writes the newest document).
+    expect((await s.store.childSettings(CHILD_K)).sessionMinutes).toBe(20);
   });
 
   it('uses the child’s sessionMinutes, and the G2 default', async () => {

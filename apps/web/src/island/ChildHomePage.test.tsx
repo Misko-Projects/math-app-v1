@@ -34,6 +34,14 @@ vi.mock('./planRequests', async (original) => {
   return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
 });
 
+// The badge back-fill, called through: a test can see when it starts.
+const badgeSpy = vi.hoisted(() => ({ settleBadges: null as unknown as ReturnType<typeof vi.fn> }));
+vi.mock('./badges', async (original) => {
+  const actual = await original<typeof import('./badges')>();
+  badgeSpy.settleBadges = vi.fn(actual.settleBadges);
+  return { ...actual, settleBadges: badgeSpy.settleBadges };
+});
+
 // The moment cards' chunk is held until a test lets it load (only the test below shows one).
 const cardsChunk = vi.hoisted(() => {
   let release = () => {};
@@ -1747,5 +1755,36 @@ describe('the home moments (#25)', () => {
     // The Storehouse closes: now the card shows.
     fireEvent.click(back);
     expect(await screen.findByTestId('jar-full-moment')).toBeTruthy();
+  });
+});
+
+describe('the badge back-fill (badges.ts) waits for the requests to be on screen', () => {
+  it('a sheet open when the first plan arrives holds the back-fill until it closes', async () => {
+    badgeSpy.settleBadges.mockClear();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await renderHome({
+      before: async (app) => {
+        const real = app.store.skillStates.bind(app.store);
+        vi.spyOn(app.store, 'skillStates').mockImplementation(async (id) => {
+          await gate;
+          return real(id);
+        });
+      },
+    });
+    // The child opens the Storehouse before the island has planned.
+    fireEvent.click(await screen.findByRole('button', { name: 'Storehouse' }));
+    const back = await screen.findByRole('button', { name: 'Go back' });
+    await act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await bubbles();
+    await settle();
+    expect(badgeSpy.settleBadges).not.toHaveBeenCalled();
+    fireEvent.click(back);
+    await waitFor(() => expect(badgeSpy.settleBadges).toHaveBeenCalledTimes(1));
   });
 });

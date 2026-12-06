@@ -959,6 +959,13 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     reason: 'keyboard focus: the app focus ring (4 px ink, clear of the control)',
   },
   {
+    file: 'apps/web/src/styles.css',
+    where: '.ni-range:focus-visible',
+    category: 'state-ring',
+    hits: 1,
+    reason: 'keyboard focus on a parent Settings volume slider: the app focus ring (4 px ink)',
+  },
+  {
     file: 'packages/ui/src/styles/primitives.css',
     where: '.ni-btn:focus-visible, .ni-btn[data-preview="focus"]',
     category: 'state-ring',

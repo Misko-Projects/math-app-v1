@@ -4,7 +4,7 @@
 
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
-import { learnerModelFor } from '@number-island/engine/shell';
+import { learnerModelFor, PARAMS } from '@number-island/engine/shell';
 import type {
   AnyEventEnvelope,
   AttemptPayload,
@@ -284,6 +284,29 @@ describe('how hard it feels', () => {
     expect(JSON.stringify(m0(below))).not.toMatch(/every 20/);
     for (const m of [below, above])
       expect(JSON.stringify(m.accuracy)).not.toMatch(/is making|step easier|step harder/);
+  });
+
+  it('at the controller’s limit it says nothing changes (its floor and cap, elo-fire.ts)', () => {
+    const wrong = Array.from({ length: 21 }, (_, i) => attempt(ts(i), { correct: false }));
+    const atFloor = { ...freshState(), successOffset: PARAMS.controller.floor };
+    const below = overviewModel(input({ events: wrong, state: atFloor }));
+    expect(below.accuracy.ok && below.accuracy.value.lines.at(-1)).toBe(
+      'The questions are already as easy as the game makes them, so nothing changes.',
+    );
+    const right = Array.from({ length: 20 }, (_, i) => attempt(ts(i)));
+    const atCap = { ...freshState(), successOffset: PARAMS.controller.cap };
+    const above = overviewModel(
+      input({ child: { id: ADA, name: 'Ada', grade: '2' }, events: right, state: atCap }),
+    );
+    expect(above.accuracy.ok && above.accuracy.value.lines.at(-1)).toBe(
+      'The questions are already as hard as the game makes them, so nothing changes.',
+    );
+    // One step short of the cap the rule still applies.
+    const nearCap = { ...freshState(), successOffset: PARAMS.controller.cap - 0.1 };
+    const near = overviewModel(
+      input({ child: { id: ADA, name: 'Ada', grade: '2' }, events: right, state: nearCap }),
+    );
+    expect(near.accuracy.ok && near.accuracy.value.lines.at(-1)).toMatch(/a little harder/);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { ChildId, EventPayloads, WorkshopId } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { CHILD_K, profile, testEnv } from '@/data/store.test-support';
+import { jarCount } from '@/island/WeeklyJar';
 import { appendRequestCompleted } from './weeklyGoal';
 
 const child = CHILD_K as ChildId;
@@ -30,7 +31,12 @@ describe('one shell per helped Pebbling, exactly once (#25)', () => {
     expect((await appendRequestCompleted(store, child, done('r1'))).counted).toBe(true);
     const goals = await shells(store);
     expect(goals).toHaveLength(1);
-    expect(goals[0]?.payload).toEqual({ weekStart: '2026-11-16', delta: 1, requestId: 'r1' });
+    expect(goals[0]?.payload).toEqual({
+      weekStart: '2026-11-16',
+      delta: 1,
+      requestId: 'r1',
+      target: 5,
+    });
     const completed = (await store.events()).filter((e) => e.type === 'request.completed');
     expect(completed).toHaveLength(1);
     // One transaction: the two events carry one timestamp.
@@ -124,6 +130,73 @@ describe('which shell filled the jar is decided with its write (#25 review)', ()
     await synced(store, 'from-the-other-tablet');
     expect(fourth.jarFilled).toBeNull();
     expect((await store.goals()).byChild[child.toLowerCase()]?.progress).toBe(5);
+  });
+
+  describe('a parent changes the weekly goal mid-week (#23)', () => {
+    const setGoal = async (store: Awaited<ReturnType<typeof open>>['store'], weeklyGoal: number) =>
+      store.putSettings({
+        key: `child:${child}`,
+        value: { ...(await store.childSettings(child)), weeklyGoal },
+      });
+    const jar = async (store: Awaited<ReturnType<typeof open>>['store']) => {
+      const goals = await store.goals();
+      const { weeklyGoal } = await store.childSettings(child);
+      return {
+        count: jarCount(goals, child, weeklyGoal, store.now(), 'America/Chicago'),
+        met: goals.byChild[child.toLowerCase()]?.met,
+      };
+    };
+
+    it('raised after the jar filled: it stays full, with no second full-jar moment', async () => {
+      const { store } = await open();
+      for (const r of ['a', 'b', 'c', 'd']) await appendRequestCompleted(store, child, done(r));
+      expect((await appendRequestCompleted(store, child, done('e'))).jarFilled).toEqual({
+        places: 5,
+        shells: 5,
+      });
+      await setGoal(store, 8);
+      expect(await jar(store)).toEqual({ count: { places: 5, shells: 5 }, met: true });
+      for (const r of ['f', 'g', 'h'])
+        expect((await appendRequestCompleted(store, child, done(r))).jarFilled).toBeNull();
+      expect(await jar(store)).toEqual({ count: { places: 8, shells: 8 }, met: true });
+    });
+
+    it('raised before the jar filled: the new places at once, and it fills at the new goal', async () => {
+      const { store } = await open();
+      for (const r of ['a', 'b', 'c']) await appendRequestCompleted(store, child, done(r));
+      await setGoal(store, 8);
+      expect(await jar(store)).toEqual({ count: { places: 8, shells: 3 }, met: false });
+      for (const r of ['d', 'e', 'f', 'g'])
+        expect((await appendRequestCompleted(store, child, done(r))).jarFilled).toBeNull();
+      expect((await appendRequestCompleted(store, child, done('h'))).jarFilled).toEqual({
+        places: 8,
+        shells: 8,
+      });
+      expect((await jar(store)).met).toBe(true);
+    });
+
+    it('lowered below the shells already in: the jar looks full at once; the week counts as met from the next shell, which brings no moment', async () => {
+      const { store } = await open();
+      await setGoal(store, 8);
+      for (const r of ['a', 'b', 'c', 'd', 'e'])
+        await appendRequestCompleted(store, child, done(r));
+      await setGoal(store, 3);
+      // Those five shells were earned under a goal of 8, which none reached.
+      expect(await jar(store)).toEqual({ count: { places: 3, shells: 5 }, met: false });
+      expect((await appendRequestCompleted(store, child, done('f'))).jarFilled).toBeNull();
+      expect(await jar(store)).toEqual({ count: { places: 3, shells: 6 }, met: true });
+    });
+
+    it('raised after an update, over shells written before shells recorded their goal: the jar stays full, no second moment (#23 review)', async () => {
+      const { store } = await open();
+      // Five shells from the previous version, without `target`, at the kindergarten default 5.
+      for (const r of ['a', 'b', 'c', 'd', 'e']) await synced(store, r);
+      expect(await jar(store)).toEqual({ count: { places: 5, shells: 5 }, met: true });
+      await setGoal(store, 6);
+      expect(await jar(store)).toEqual({ count: { places: 5, shells: 5 }, met: true });
+      expect((await appendRequestCompleted(store, child, done('f'))).jarFilled).toBeNull();
+      expect(await jar(store)).toEqual({ count: { places: 6, shells: 6 }, met: true });
+    });
   });
 
   it("last week's shells do not count toward this week's jar", async () => {

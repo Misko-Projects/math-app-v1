@@ -300,7 +300,8 @@ export interface EventPayloads {
   'gift.opened': { giftId: string };
   'milestone.defined': { milestoneId: string; label: string; trigger: UnlockRule };
   'milestone.reached': { milestoneId: string };
-  'goal.progress': { weekStart: string; delta: 1; requestId: string };
+  /** `target`: the child's weekly goal when the shell was earned (absent on shells before #23). */
+  'goal.progress': { weekStart: string; delta: 1; requestId: string; target?: number };
   'avatar.updated': { avatar: AvatarSpec; source: 'creator' | 'photo-suggestion' };
   'ai.feedback.shown': {
     attemptEventId: EventId;
@@ -444,6 +445,7 @@ export const eventSchemas = {
     weekStart: z.iso.date(),
     delta: z.literal(1),
     requestId: idStringSchema,
+    target: z.number().int().min(1).optional(),
   }),
   'avatar.updated': z.object({
     avatar: avatarSpecSchema,

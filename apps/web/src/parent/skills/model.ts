@@ -411,7 +411,7 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
   // the track (`frontier`); until then it waits.
   const undone =
     prereqsOpen.length === 0
-      ? 'the game starts teaching it again.'
+      ? 'the game stops counting it as learned and teaches it again when it is ready.'
       : 'the game stops counting it as learned, and teaches it again once the skills it needs first are learned.';
   const confirmLearned = [
     `${onTrack(id) ? 'The game will count it as learned' : 'The game will stop teaching it'} and bring it back for a quick check from tomorrow. ${

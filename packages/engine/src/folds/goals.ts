@@ -2,6 +2,8 @@
 // `ChildSettings.weeklyGoal`. Accumulate-only: progress never decreases within a week and a past
 // week is never lost. `goal.progress` carries the week (Monday, family timezone) the app computed.
 // A request's shell counts once: the earliest `goal.progress` of a (child, requestId).
+// A week is met once a shell in it reached the goal it was earned under (`goal.progress.target`,
+// #23); a later change of the goal never un-meets a week, and counts from the next shell.
 
 import type {
   AnyEventEnvelope,
@@ -9,12 +11,20 @@ import type {
   ChildSettings,
   WeeklyGoalState,
 } from '@number-island/shared';
+import { weekMet } from '@number-island/shared';
 import { isEvent, sortEvents } from './order';
 import { own } from './records';
 import { childKey, fromDeletedChild } from './tombstones';
 
-/** The weekly targets by child. A child without settings uses the G1+ default (6, 04 §6.1 / 02 §5.8). */
-export type GoalSettings = Readonly<Record<ChildId, Pick<ChildSettings, 'weeklyGoal'>>>;
+/**
+ * The weekly targets by child. A child without settings uses the G1+ default (6, 04 §6.1 / 02 §5.8).
+ * `untargeted`: the goal a shell that records none was earned under. Shells record their goal from
+ * #23 on, and before it no control could change the goal, so it is the grade's default; when
+ * absent, the current goal stands in.
+ */
+export type GoalSettings = Readonly<
+  Record<ChildId, Pick<ChildSettings, 'weeklyGoal'> & { untargeted?: number }>
+>;
 export const DEFAULT_WEEKLY_GOAL = 6;
 
 /** Private bookkeeping: progress per week per child. */
@@ -23,7 +33,7 @@ export type EngineWeeklyGoalState = WeeklyGoalState & {
   /** The shell counted for each request of each child: the earliest of its `goal.progress`. */
   _shells?: Record<
     ChildId,
-    Record<string, { ts: number; id: string; weekStart: string; delta: number }>
+    Record<string, { ts: number; id: string; weekStart: string; delta: number; target?: number }>
   >;
   /** Lower-case ids of tombstoned children (08 §4). */
   _deleted?: string[];
@@ -38,26 +48,47 @@ export function initGoals(): EngineWeeklyGoalState {
  * spellings of one child are present, the canonical lower-case key wins, then the smallest key,
  * so the result never depends on record order.
  */
-function weeklyTarget(settings: GoalSettings, child: string): number {
-  const exact = own(settings, child);
-  if (exact) return exact.weeklyGoal;
-  const ids = Object.keys(settings)
-    .filter((id) => childKey(id) === child)
-    .sort();
-  const first = ids[0];
-  return first !== undefined
-    ? (own(settings, first)?.weeklyGoal ?? DEFAULT_WEEKLY_GOAL)
-    : DEFAULT_WEEKLY_GOAL;
+function weeklyTarget(
+  settings: GoalSettings,
+  child: string,
+): { target: number; untargeted: number } {
+  const entry =
+    own(settings, child) ??
+    own(
+      settings,
+      Object.keys(settings)
+        .filter((id) => childKey(id) === child)
+        .sort()[0] ?? '',
+    );
+  const target = entry?.weeklyGoal ?? DEFAULT_WEEKLY_GOAL;
+  return { target, untargeted: entry?.untargeted ?? target };
 }
 
-function summarize(weeks: Record<string, number>, target: number) {
+// `weekMet` lives in shared so the child app's write-time check (runner/weeklyGoal) does not pull
+// this whole fold into the initial JS; the fold and the check share the one rule.
+export { type GoalShell, weekMet } from '@number-island/shared';
+
+type CountedShell = { ts: number; id: string; weekStart: string; delta: number; target?: number };
+
+function summarize(
+  weeks: Record<string, number>,
+  shells: Record<string, CountedShell>,
+  { target, untargeted }: { target: number; untargeted: number },
+) {
   const starts = Object.keys(weeks).sort();
   const weekStart = starts[starts.length - 1] as string;
+  const all = Object.values(shells);
+  const met = (w: string) =>
+    weekMet(
+      all.filter((s) => s.weekStart === w),
+      untargeted,
+    );
   return {
     weekStart,
     target,
     progress: weeks[weekStart] as number,
-    weeksCompleted: starts.filter((w) => (weeks[w] as number) >= target).length,
+    met: met(weekStart),
+    weeksCompleted: starts.filter(met).length,
   };
 }
 
@@ -83,11 +114,17 @@ export function applyGoalsEvent(
     }
     const delta = Math.max(0, e.payload.delta);
     weeks[e.payload.weekStart] = (own(weeks, e.payload.weekStart) ?? 0) + delta;
-    counted[e.payload.requestId] = { ts: e.ts, id: e.id, weekStart: e.payload.weekStart, delta };
-    const target = weeklyTarget(settings, child);
+    counted[e.payload.requestId] = {
+      ts: e.ts,
+      id: e.id,
+      weekStart: e.payload.weekStart,
+      delta,
+      ...(e.payload.target !== undefined ? { target: e.payload.target } : {}),
+    };
+    const goal = weeklyTarget(settings, child);
     return {
       ...state,
-      byChild: { ...state.byChild, [child]: summarize(weeks, target) },
+      byChild: { ...state.byChild, [child]: summarize(weeks, counted, goal) },
       _weeks: { ...state._weeks, [child]: weeks },
       _shells: { ...state._shells, [child]: counted },
     };

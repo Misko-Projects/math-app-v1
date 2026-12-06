@@ -3,13 +3,16 @@
 // sign-out) and the diagnostics page. The Overview (`/parent`) is the dashboard.
 
 import { Panel } from '@number-island/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { useDeviceRecord, useSyncState } from '@/app/hooks';
 import { useProfiles } from '@/data/hooks';
 import { ApiError } from './api';
+import { BackupPanel } from './family/Backup';
+import { DevicesPanel } from './family/Devices';
+import { offlineLine, readOfflineFacts } from './family/offline';
 import { Button, Notice } from './kit';
 import { useParentApi, useParentGate } from './ParentContext';
 import { ParentGuides } from './ParentGuides';
@@ -24,6 +27,19 @@ export function formatWhen(ts: number | null, now = Date.now()): string {
   const h = Math.round(m / 60);
   if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
   return new Date(ts).toLocaleString();
+}
+
+/**
+ * The last sync's failure in plain words. `sync.ts` records `<reason>: <message>`: a network or
+ * offline outcome, a refused device ("device not accepted"), or another error. The raw text stays
+ * on the diagnostics page.
+ */
+export function syncErrorLine(lastError: string): string {
+  if (/device not accepted/.test(lastError))
+    return 'This device was removed from the family. Pair it again with a code.';
+  if (/(^|: )(network|offline)\b|failed to fetch/i.test(lastError))
+    return 'The last sync didn’t finish because this device couldn’t reach the server. It retries on its own.';
+  return 'The last sync didn’t finish. It retries on its own. The diagnostics page has the details.';
 }
 
 /** "Mia", "Mia and Leo", "Mia, Leo and Ana". */
@@ -90,6 +106,7 @@ export function ParentHome() {
       <ParentGuides />
 
       <Panel as="section" title="This device">
+        <OfflineLine />
         {paired ? (
           <div className="mt-2 flex flex-col gap-4">
             <p className="text-lg">
@@ -97,10 +114,7 @@ export function ParentHome() {
               <strong>{formatWhen(syncState?.lastSyncAt ?? null)}</strong>.
             </p>
             {syncState?.lastError ? (
-              <Notice tone="info">
-                The last sync didn’t finish:{' '}
-                <span className="break-words">{syncState.lastError}</span>. It retries on its own.
-              </Notice>
+              <Notice tone="info">{syncErrorLine(syncState.lastError)}</Notice>
             ) : null}
             {syncNote ? (
               <p className="text-base text-ink-soft" role="status">
@@ -187,6 +201,10 @@ export function ParentHome() {
         )}
       </Panel>
 
+      <DevicesPanel />
+
+      <BackupPanel />
+
       <Panel as="section" title="Help">
         <p className="mt-2 text-lg">
           Something not working? The{' '}
@@ -200,5 +218,24 @@ export function ParentHome() {
         </p>
       </Panel>
     </div>
+  );
+}
+
+/** Whether this device can play offline, from the facts `readOfflineFacts` can check. */
+function OfflineLine() {
+  const [line, setLine] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readOfflineFacts().then((f) => {
+      if (live) setLine(offlineLine(f));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <p className="mt-2 text-lg" data-testid="offline-line">
+      {line ?? 'Checking whether this device can play offline…'}
+    </p>
   );
 }

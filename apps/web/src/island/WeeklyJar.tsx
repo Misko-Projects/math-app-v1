@@ -23,9 +23,12 @@ export function jarCount(
   now: number,
   timeZone: string,
 ): JarCount {
-  const places = jarPlaces(target);
   const mine = goals?.byChild[childId.toLowerCase() as ChildId];
-  const shells = mine && mine.weekStart === weekStartOf(now, timeZone) ? mine.progress : 0;
+  const thisWeek = mine !== undefined && mine.weekStart === weekStartOf(now, timeZone);
+  const shells = thisWeek ? mine.progress : 0;
+  // A week already met stays full whatever the goal became since (`weekMet`); a week not met yet
+  // takes today's goal at once.
+  const places = thisWeek && mine.met ? Math.min(jarPlaces(target), shells) : jarPlaces(target);
   return { places, shells };
 }
 

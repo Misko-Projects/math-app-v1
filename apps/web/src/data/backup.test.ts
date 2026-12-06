@@ -6,6 +6,7 @@ import {
   type AnyEventEnvelope,
   type BackupFile,
   backupFileSchema,
+  type ChildId,
   type EventPayloads,
   type EventType,
 } from '@number-island/shared';
@@ -381,6 +382,36 @@ describe('import', () => {
     expect((await target.unsynced(10_000)).some((e) => e.type === 'child.deleted')).toBe(false);
 
     expect(await importBackup(target, file)).toEqual({ ...ZERO, rehomed: true });
+  });
+
+  it('a file whose child id has another casing: the parent area’s reads still find that child (#23)', async () => {
+    const env = testEnv();
+    const { store: source } = await sourceStore(env);
+    const file = await exportBackup(source);
+    const upper = CHILD_K.toUpperCase();
+    const shouted = {
+      ...file,
+      events: file.events.map((e) => (e.childId === CHILD_K ? { ...e, childId: upper } : e)),
+    };
+    const target = await sameFamilyDevice(env);
+    await importBackup(target, backupToJson(shouted));
+    const want = (await source.childEvents(CHILD_K as ChildId)).map((e) => e.id);
+    expect(want.length).toBeGreaterThan(0);
+    for (const spelling of [CHILD_K, upper])
+      expect((await target.childEvents(spelling as ChildId)).map((e) => e.id)).toEqual(want);
+    expect(await target.skillStates(upper as ChildId)).toEqual(
+      await target.skillStates(CHILD_K as ChildId),
+    );
+    expect(await target.skillStates(CHILD_K as ChildId)).not.toBeNull();
+    expect(await target.childSettings(upper as ChildId)).toEqual(
+      await source.childSettings(CHILD_K as ChildId),
+    );
+    // Another child is not read with it.
+    expect(
+      (await target.childEvents(CHILD_K as ChildId)).every(
+        (e) => e.childId?.toLowerCase() === CHILD_K,
+      ),
+    ).toBe(true);
   });
 
   it('refuses an invalid file with a typed error and writes nothing', async () => {

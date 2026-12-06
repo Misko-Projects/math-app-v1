@@ -1,0 +1,184 @@
+import type { ChildId } from '@number-island/shared';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppProviders } from '@/app/AppServices';
+import type { AppServices } from '@/app/boot/boot';
+import { testDevice } from '@/app/boot/boot.test-support';
+import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
+import type { ParentApi } from '../api';
+import { CHOSEN_CHILD_KEY } from '../childChoice';
+import { createParentGate } from '../gate';
+import { ParentContextForTests } from '../ParentContext';
+import { ParentSettings } from './ParentSettings';
+
+const booted: AppServices[] = [];
+let restore = () => {};
+afterEach(() => {
+  cleanup();
+  for (const s of booted.splice(0)) s.dispose();
+  restore();
+  localStorage.clear();
+});
+
+async function renderSettings(chosen: string = CHILD_K) {
+  const device = testDevice();
+  restore = device.enableLiveQueries();
+  const app = await device.boot();
+  booted.push(app);
+  await app.store.putProfile(profile(CHILD_K, 'K', 'Ada'));
+  await app.store.putProfile(profile(CHILD_G2, '2', 'Ben'));
+  localStorage.setItem(CHOSEN_CHILD_KEY, chosen);
+  const api = {} as ParentApi;
+  const router = createMemoryRouter(
+    [
+      { path: '/parent/settings', element: <ParentSettings /> },
+      { path: '/parent/family', element: <p>family</p> },
+    ],
+    { initialEntries: ['/parent/settings'] },
+  );
+  render(
+    <AppProviders services={app}>
+      <ParentContextForTests api={api} gate={createParentGate({ store: app.store, api })}>
+        <RouterProvider router={router} />
+      </ParentContextForTests>
+    </AppProviders>,
+  );
+  await screen.findByRole('heading', { name: chosen === CHILD_K ? 'For Ada' : 'For Ben' });
+  return app;
+}
+
+const status = () => document.querySelector('[role="status"].sr-only')?.textContent ?? '';
+const child = (app: AppServices, id: string) => app.store.childSettings(id as ChildId);
+
+describe('<ParentSettings>: every control saves at once, and says so', () => {
+  it('the child’s play time, weekly goal and switches', async () => {
+    const app = await renderSettings(CHILD_G2);
+    fireEvent.change(screen.getByLabelText('Session length'), { target: { value: '25' } });
+    await waitFor(async () => expect((await child(app, CHILD_G2)).sessionMinutes).toBe(25));
+    await waitFor(() => expect(status()).toBe('Saved: session length.'));
+
+    fireEvent.change(screen.getByLabelText('Daily limit'), { target: { value: '45' } });
+    await waitFor(async () => expect((await child(app, CHILD_G2)).dailyCapMinutes).toBe(45));
+    fireEvent.change(screen.getByLabelText('Daily limit'), { target: { value: 'null' } });
+    await waitFor(async () => expect((await child(app, CHILD_G2)).dailyCapMinutes).toBeNull());
+
+    fireEvent.change(screen.getByLabelText('Shells in the jar each week'), {
+      target: { value: '9' },
+    });
+    await waitFor(async () => expect((await child(app, CHILD_G2)).weeklyGoal).toBe(9));
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Race your best run' }));
+    await waitFor(async () => expect((await child(app, CHILD_G2)).timedChallenges).toBe(true));
+    fireEvent.click(screen.getByRole('switch', { name: 'Say numbers when tapped' }));
+    await waitFor(async () => expect((await child(app, CHILD_G2)).speakOnTap).toBe(true));
+    expect(
+      screen.getByRole('switch', { name: 'Say numbers when tapped' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    // Everything saved so far is still there: each save starts from the newest document.
+    expect(await child(app, CHILD_G2)).toMatchObject({
+      sessionMinutes: 25,
+      dailyCapMinutes: null,
+      weeklyGoal: 9,
+      timedChallenges: true,
+    });
+    // Ada's settings are untouched.
+    expect((await child(app, CHILD_K)).sessionMinutes).toBe(10);
+  });
+
+  it('quiet hours: on with a default, then a time; two equal times are refused', async () => {
+    const app = await renderSettings();
+    fireEvent.click(screen.getByRole('switch', { name: 'Quiet hours' }));
+    await waitFor(async () =>
+      expect((await child(app, CHILD_K)).quietHours).toEqual({ start: '19:30', end: '07:00' }),
+    );
+    fireEvent.change(await screen.findByLabelText('From'), { target: { value: '20:15' } });
+    await waitFor(async () =>
+      expect((await child(app, CHILD_K)).quietHours).toEqual({ start: '20:15', end: '07:00' }),
+    );
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '20:15' } });
+    expect(await screen.findByText('Choose two different times.')).toBeTruthy();
+    expect((await child(app, CHILD_K)).quietHours).toEqual({ start: '20:15', end: '07:00' });
+    fireEvent.click(screen.getByRole('switch', { name: 'Quiet hours' }));
+    await waitFor(async () => expect((await child(app, CHILD_K)).quietHours).toBeNull());
+  });
+
+  it('in kindergarten the race switch is off and cannot be turned on', async () => {
+    await renderSettings();
+    const race = screen.getByRole('switch', { name: 'Race your best run' });
+    expect(race.getAttribute('aria-checked')).toBe('false');
+    expect((race as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Always off in kindergarten\.$/)).toBeTruthy();
+  });
+
+  it('the family’s sound: music, a volume by keyboard, voice speed', async () => {
+    const app = await renderSettings();
+    fireEvent.click(screen.getByRole('switch', { name: 'Music' }));
+    await waitFor(async () => expect((await app.store.familySettings()).music).toBe(false));
+
+    const music = screen.getByRole('slider', { name: 'Music volume' });
+    expect(music.getAttribute('aria-valuetext')).toBe('50 percent');
+    // A drag's steps (`input`) only move it; the browser's `change` saves it: at the drag's end, on
+    // each arrow key, and on a VoiceOver or TalkBack adjustment, which sends no key or pointer event.
+    fireEvent.input(music, { target: { value: '3' } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await app.store.familySettings()).volumes.music).toBe(0.5);
+    fireEvent.change(music, { target: { value: '7' } });
+    await waitFor(async () =>
+      expect((await app.store.familySettings()).volumes).toEqual({
+        voice: 1,
+        sfx: 0.8,
+        music: 0.7,
+      }),
+    );
+    await waitFor(() => expect(status()).toBe('Saved: music volume.'));
+
+    fireEvent.change(screen.getByLabelText('Voice speed'), { target: { value: '0.9' } });
+    await waitFor(async () => expect((await app.store.familySettings()).voiceRate).toBe(0.9));
+  });
+
+  it('a quick step and a step back while the first save is slow end at the step back (#23 review)', async () => {
+    const app = await renderSettings();
+    const put = app.store.putSettings.bind(app.store);
+    let release = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const spy = vi
+      .spyOn(app.store, 'putSettings')
+      .mockImplementationOnce(async (doc) => {
+        await held;
+        return put(doc);
+      })
+      .mockImplementation(put);
+    const music = screen.getByRole('slider', { name: 'Music volume' });
+    fireEvent.change(music, { target: { value: '6' } });
+    fireEvent.change(music, { target: { value: '5' } });
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await waitFor(async () => expect((await app.store.familySettings()).volumes.music).toBe(0.5));
+    await waitFor(() =>
+      expect(screen.getByRole('slider', { name: 'Music volume' })).toHaveProperty('value', '5'),
+    );
+  });
+
+  it('the family part links to picture passwords and offers no AI switch', async () => {
+    await renderSettings();
+    const family = screen
+      .getByRole('heading', { name: 'For the family' })
+      .closest('section') as HTMLElement;
+    expect(within(family).getByRole('link', { name: 'Family and this device' })).toBeTruthy();
+    expect(within(family).getByText('Not available yet.')).toBeTruthy();
+    expect(within(family).queryByRole('switch', { name: /AI/ })).toBeNull();
+  });
+
+  it('a failed save says so', async () => {
+    const app = await renderSettings();
+    vi.spyOn(app.store, 'putSettings').mockRejectedValueOnce(new Error('disk full'));
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Session length'), { target: { value: '15' } });
+    });
+    await waitFor(() => expect(status()).toBe('Couldn’t save session length. Try again.'));
+  });
+});

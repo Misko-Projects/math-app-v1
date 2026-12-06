@@ -28,6 +28,7 @@ import {
   type AnyEventEnvelope,
   type ChildId,
   type ChildProfile,
+  defaultChildSettings,
   type GameData,
   type LearnerState,
   parseSettingsKey,
@@ -42,7 +43,7 @@ import { countedFamilyEvents, countedLearnerEvents } from './placementEvents';
  * Bump when any fold the cache stores changes behaviour (engine folds, the inputs passed to them,
  * or the row layout). Every cached row whose version differs is rebuilt from the full log on open.
  */
-export const PROJECTION_VERSION = 7;
+export const PROJECTION_VERSION = 8;
 
 export interface StoreContent {
   /** packages/content build hash; stamped on appended events and part of every row version. */
@@ -112,16 +113,21 @@ export function goalSettingsFor(
     const k = childKey(parsed.childId);
     if (!docs.has(k) || parsed.childId === k) docs.set(k, d);
   }
-  const out: Record<ChildId, { weeklyGoal: number }> = {};
+  const out: Record<ChildId, { weeklyGoal: number; untargeted: number }> = {};
   for (const child of [...new Set([...grades.keys(), ...docs.keys()])].sort()) {
     if (deleted.has(child)) continue;
     const doc = docs.get(child);
+    const grade = grades.get(child) ?? FALLBACK_GRADE;
     const value = withSettingDefaults({
       kind: 'child',
       value: doc?.key === 'family' ? null : doc?.value,
-      grade: grades.get(child) ?? FALLBACK_GRADE,
+      grade,
     });
-    out[child] = { weeklyGoal: value.weeklyGoal };
+    // A shell with no recorded goal was earned before the goal could change: the grade's default.
+    out[child] = {
+      weeklyGoal: value.weeklyGoal,
+      untargeted: defaultChildSettings(grade).weeklyGoal,
+    };
   }
   return out;
 }
