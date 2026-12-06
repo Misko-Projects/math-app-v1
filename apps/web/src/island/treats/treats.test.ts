@@ -89,6 +89,38 @@ describe('waiting gifts', () => {
     expect((await store.collection()).decorOwned['star-balloon']).toBe(1);
   });
 
+  it('a sibling can open a family gift that a removed child’s tablet opened after the removal', async () => {
+    const store = await family();
+    await leave(store, 'all', null);
+    const base = { familyId: FAMILY, childId: null, v: 1 };
+    const tomb = {
+      ...base,
+      id: '019c0000-0000-7000-8000-0000000000ab',
+      deviceId: FAMILY,
+      ts: store.now() + 1000,
+      type: 'child.deleted',
+      payload: { childId: CHILD_K },
+      contentVersion: 'server',
+    } as unknown as AnyEventEnvelope;
+    // Ada's offline tablet opened it after she was removed; sync brings both here.
+    const late = {
+      ...base,
+      id: '019c0000-0000-7000-8000-0000000000ac',
+      deviceId: '019c0000-0000-7000-8000-0000000000dd',
+      ts: store.now() + 2000,
+      type: 'gift.opened',
+      payload: { giftId: 'all', openedBy: CHILD_K },
+      contentVersion: (await store.eventsOfType(['gift.left']))[0]?.contentVersion,
+    } as unknown as AnyEventEnvelope;
+    await store.ingest([tomb, late], { source: 'server' });
+    expect((await readWaitingGifts(store, CHILD_G2)).map((g) => g.giftId)).toEqual(['all']);
+    expect(await openGift(store, CHILD_G2 as ChildId, 'all')).toBe(true);
+    expect(await openGift(store, CHILD_G2 as ChildId, 'all')).toBe(false);
+    expect(await readWaitingGifts(store, CHILD_G2)).toEqual([]);
+    expect((await store.island()).giftsPending).toEqual([]);
+    expect((await store.collection()).decorOwned['star-balloon']).toBe(1);
+  });
+
   it('one gift.opened per gift however often it is tapped, also at once', async () => {
     const store = await family();
     await leave(store, 'g', CHILD_K);

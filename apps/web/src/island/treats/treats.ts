@@ -120,8 +120,14 @@ export async function openGift(
     await store.appendBatch([{ type: 'gift.opened', payload: { giftId, openedBy: childId } }], {
       childId: null,
       guard: async () => {
-        const rows = await store.db.events.where('type').equals('gift.opened').toArray();
-        if (rows.some((r) => (r.payload as { giftId?: string }).giftId === giftId)) {
+        // Only an opening the folds count: one written after its opener's tombstone (a removed
+        // child's offline tablet) leaves the gift for the others to open.
+        const rows = await store.db.events
+          .where('type')
+          .anyOf(['gift.opened', 'child.deleted'])
+          .toArray();
+        const counted = countedGiftOpenings(rows as unknown as AnyEventEnvelope[]);
+        if (counted.some((r) => r.payload.giftId === giftId)) {
           throw new Already();
         }
       },
