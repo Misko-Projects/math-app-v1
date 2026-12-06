@@ -50,6 +50,7 @@ function fakeApi(overrides: Partial<ParentApi> = {}): ParentApi {
     login: vi.fn(async () => ({ expiresAt: 1 })),
     listDevices: vi.fn(async () => []),
     revokeDevice: vi.fn(async () => {}),
+    aiConsent: vi.fn(async () => {}),
     ...overrides,
   };
 }

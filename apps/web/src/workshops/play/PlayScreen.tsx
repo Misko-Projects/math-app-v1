@@ -116,6 +116,7 @@ export function PlayItemScreen({
   onHint,
   onReplayPrompt,
   onClosePicture,
+  helper,
   onWidgetMount,
   onResponse,
   onInteract,
@@ -159,6 +160,11 @@ export function PlayItemScreen({
    */
   onReplayPrompt?: () => void;
   onClosePicture?: () => void;
+  /**
+   * The AI helper's card (07 §7), beside the guide's bubble: the bubble keeps what it holds (the
+   * question's words, or the hint's) and gives the helper the rest of the header.
+   */
+  helper?: ReactNode;
   /** An item's widget is mounted: its code is loaded and it is on screen. */
   onWidgetMount?: () => void;
   onResponse: (response: ResponseValue) => void;
@@ -199,11 +205,14 @@ export function PlayItemScreen({
               inert={storyBeingTold(phase, item)}
               data-telling={storyBeingTold(phase, item) ? 'true' : undefined}
             >
-              {line ? (
-                <SpeechBubble say={line.say} vars={line.vars} tail="left" tone="sun" />
-              ) : (
-                <SpeechBubble say={item.prompt.narration} vars={item.prompt.vars} tail="left" />
-              )}
+              <div className={helper ? 'flex min-w-0 max-w-[45%] shrink' : 'contents'}>
+                {line ? (
+                  <SpeechBubble say={line.say} vars={line.vars} tail="left" tone="sun" />
+                ) : (
+                  <SpeechBubble say={item.prompt.narration} vars={item.prompt.vars} tail="left" />
+                )}
+              </div>
+              {helper}
             </div>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-4">

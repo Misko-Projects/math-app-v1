@@ -34,14 +34,20 @@
 // skill's test-out items is passed over when the test-out succeeded (04 §3: the skill is on the
 // practiced track), and otherwise opens with the transition line (03 §6.5).
 //
-// Not here yet: AI feedback (`onAiFeedback` never calls back, #21).
+// The AI helper (#21, 07 §2): after a wrong answer, when `deps.ai` is given (the family's switch
+// is on; never on a weekly-event turn), the runner asks it for a line. The line is delivered through
+// `onAiFeedback` only if it arrives within `AI_WINDOW_MS` and before the child's next action (a
+// hint, the next answer, moving to another item, leaving); otherwise the request is aborted and
+// nothing is shown or recorded. AI never decides right or wrong, and the attempt is written first.
 
 import type * as EngineModule from '@number-island/engine';
 import {
   type AdaptDecision,
+  type AiFeedbackLine,
   type AttemptPayload,
   type CheckResult,
   type ChildContext,
+  type EventId,
   type EventPayloads,
   FORMAT_DEFAULT_REPRESENTATION,
   type GeneratedItem,
@@ -128,7 +134,53 @@ export interface TaskRunnerDeps {
    * `stillOn()` is false (the family finished the event, on this tablet or another).
    */
   event?: { festivalId: string; occurrence: number; turnId: string; stillOn(): boolean };
+  /**
+   * The AI helper (07 §2), present only while the family's `ai.feedback` is on (its code loads
+   * only then, `@/ai/helper`). Never on a turn of the weekly event.
+   */
+  ai?: AiHelper;
 }
+
+/** What the runner hands the AI helper after a wrong answer: content and the attempt only. */
+export interface AiAsk {
+  item: GeneratedItem;
+  response: ResponseValue;
+  attemptNo: number;
+  misconceptionIds: MisconceptionId[];
+  sameSkillWrongInRow: number;
+}
+
+/** A validated helper line, with what `ai.feedback.shown` records about it. */
+export interface AiReply {
+  line: AiFeedbackLine;
+  misconceptionId: MisconceptionId | null;
+  confidence: number;
+  /** The child has not met the helper yet: it introduces itself first (07 §7, once per child). */
+  intro: boolean;
+}
+
+export interface AiHelper {
+  /** The helper's line for a wrong answer, or null (off, offline, refused, failed: 07 §2). */
+  ask(ask: AiAsk, signal: AbortSignal): Promise<AiReply | null>;
+  /** The line is on screen with these words: one `ai.feedback.shown` and one AI log row. */
+  shown(shown: {
+    reply: AiReply;
+    words: string;
+    attemptEventId: EventId;
+    skillId: SkillId;
+  }): Promise<void>;
+}
+
+/** 07 §2: the helper's line is delivered only if it arrives within 5 s of the answer. */
+export const AI_WINDOW_MS = 5000;
+
+/** 07 §2: the child's response is sent only when it is a number or a choice, never typed text. */
+const AI_RESPONSE_KINDS: ReadonlySet<ResponseValue['kind']> = new Set([
+  'number',
+  'numbers',
+  'choice',
+  'placement',
+]);
 
 export type QueuedRemediation = NonNullable<AdaptDecision['queueRemediation']>;
 
@@ -162,6 +214,14 @@ export interface PierFeedback extends RunnerFeedback {
    * never given the hint, and none is logged.
    */
   shown(): void;
+  /**
+   * The helper's line (07 §2), called at most once, only if it arrived within `AI_WINDOW_MS` and
+   * before the child's next action (a hint, another answer, moving on, leaving). The screen calls
+   * `shown(words)` when the line is on screen; a line never shown records nothing.
+   */
+  onAiFeedback(
+    cb: (line: AiFeedbackLine, shown: (words: string) => void, intro: boolean) => void,
+  ): void;
 }
 
 type LessonStepTask = Extract<RunnerTask, { kind: 'lesson-step' }>;
@@ -323,6 +383,73 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
   let ended: RequestEndReason | null = null;
   let current: Current | null = null;
   let finished: Promise<RequestSummary> | null = null;
+  // The helper's request after the last wrong answer: the child's next action aborts it.
+  let aiAsk: AbortController | null = null;
+  const dropAi = () => {
+    aiAsk?.abort();
+    aiAsk = null;
+  };
+  // Wrong answers in a row per skill in this request (07 §2 `recentPattern`).
+  const wrongInRow = new Map<SkillId, number>();
+
+  /**
+   * Asks the helper for a line about the attempt just written, and returns the feedback's
+   * `onAiFeedback`. A right answer, a weekly-event turn, an answer that is not a number or a
+   * choice, or no helper: no request, and the callback is never called.
+   */
+  const askAi = (
+    item: GeneratedItem,
+    r: ResponseValue,
+    attemptNo: number,
+    misconceptionIds: MisconceptionId[],
+    attemptEventId: EventId,
+  ): PierFeedback['onAiFeedback'] => {
+    const ai = deps.ai;
+    if (!ai || deps.event || !AI_RESPONSE_KINDS.has(r.kind)) return () => {};
+    const ctl = new AbortController();
+    aiAsk = ctl;
+    const timer = setTimeout(() => ctl.abort(), AI_WINDOW_MS);
+    let reply: AiReply | null = null;
+    let deliver: Parameters<PierFeedback['onAiFeedback']>[0] | null = null;
+    const flush = () => {
+      if (!reply || !deliver || ctl.signal.aborted) return;
+      const [line, cb] = [reply, deliver];
+      deliver = null;
+      reply = null;
+      cb(
+        line.line,
+        (words) => {
+          if (finished) return;
+          void ai
+            .shown({ reply: line, words, attemptEventId, skillId: item.skillId })
+            .catch(() => {});
+        },
+        line.intro,
+      );
+    };
+    ai.ask(
+      {
+        item,
+        response: r,
+        attemptNo,
+        misconceptionIds,
+        sameSkillWrongInRow: wrongInRow.get(item.skillId) ?? 0,
+      },
+      ctl.signal,
+    ).then(
+      (got) => {
+        clearTimeout(timer);
+        if (ctl.signal.aborted || !got) return;
+        reply = got;
+        flush();
+      },
+      () => clearTimeout(timer),
+    );
+    return (cb) => {
+      deliver = cb;
+      flush();
+    };
+  };
   /** The submit being written, if any: `finish` waits for it, so its attempt is counted. */
   let submitting: Promise<unknown> | null = null;
   /** Misconceptions already logged on the item on screen: a second try never logs one again. */
@@ -782,6 +909,7 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
   const hint = (): HintStep | null => {
     const cur = current;
     if (cur?.outcome !== 'open' || cur.busy) return null;
+    dropAi();
     const step = pickRung(cur, null);
     if (!step) return null;
     const write = markRung(cur, step.level);
@@ -833,6 +961,7 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       throw new Error('TaskRunner.submit: no item is waiting for an answer');
     }
     cur.busy = true;
+    dropAi();
     try {
       const { item } = cur;
       const { attemptNo } = cur.task;
@@ -889,6 +1018,10 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       };
       const masteredBefore = state.skills[item.skillId]?.masteredAt ?? null;
       const written = await store.append('attempt', payload, { childId });
+      wrongInRow.set(item.skillId, result.correct ? 0 : (wrongInRow.get(item.skillId) ?? 0) + 1);
+      const onAiFeedback = result.correct
+        ? () => {}
+        : askAi(item, r, attemptNo, matched, written.id);
       const folded = await store.skillStates(childId);
       if (!folded) throw new Error(`TaskRunner: the learner state of ${childId} is gone`);
       state = folded;
@@ -990,7 +1123,7 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       return {
         ...result,
         say: { key: say },
-        onAiFeedback: () => {},
+        onAiFeedback,
         retry: decision.action === 'retry',
         hint: step,
         solution,
@@ -1048,11 +1181,13 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       return cur.task;
     }
     loggedOnItem = new Set();
+    dropAi();
     if (moveOn(cur) === 'lesson') return afterScaffold(lesson as LessonRun, cur);
     return shownTask();
   };
 
   const finish = (): Promise<RequestSummary> => {
+    dropAi();
     finished ??= (async () => {
       // An answer still being written belongs to this request: count it.
       await submitting?.catch(() => {});

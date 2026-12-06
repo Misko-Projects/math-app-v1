@@ -1,0 +1,532 @@
+# The AI helper's phrase bank (07 §2, 03 §8.1 `ph.*`): short, kind fragments the helper composes a
+# hint from in phrase mode, with number parts. Every line is spoken in the helper's voice. None
+# gives an answer. A line with no end mark ("Count on from") is a lead-in: the helper follows it
+# with a number part (07 §2 `{ number }`), never the answer on a first try (the server's guard).
+#
+# The id's second part is its group. The app sends a group's ids only with the items it is true
+# for (apps/web/src/ai/phraseBank.ts): `kind` and `think` with every item; a strand group with
+# that strand's skills; a format group only with the formats that draw the thing it names (the
+# empty boxes of a ten frame, the hands of a clock, the jumps on a number line). A line that names
+# a thing must stay true on every item its group goes with.
+#
+# No clips are rendered yet (a narration top-up follows): until then the tablet's voice says them.
+
+# ---------- kind: always ----------
+ph.kind.good-try:
+  text: "Good try."
+  voice: glim
+ph.kind.look-again-together:
+  text: "Let's look again together."
+  voice: glim
+ph.kind.you-can-do-it:
+  text: "You can do it."
+  voice: glim
+ph.kind.take-your-time:
+  text: "Take your time."
+  voice: glim
+ph.kind.mistakes-help:
+  text: "We learn by trying."
+  voice: glim
+ph.kind.almost-there:
+  text: "You are so close."
+  voice: glim
+ph.kind.nice-thinking:
+  text: "I like how you are thinking."
+  voice: glim
+ph.kind.one-more-look:
+  text: "Let's take one more look."
+  voice: glim
+ph.kind.we-can-figure:
+  text: "We can find it together."
+  voice: glim
+ph.kind.puzzles-are-fun:
+  text: "Puzzles like this are fun."
+  voice: glim
+ph.kind.keep-going:
+  text: "Keep going."
+  voice: glim
+ph.kind.step-by-step:
+  text: "Let's do one part at a time."
+  voice: glim
+ph.kind.no-rush:
+  text: "You have lots of time."
+  voice: glim
+ph.kind.brave-try:
+  text: "Thanks for trying."
+  voice: glim
+ph.kind.try-again:
+  text: "Let's try it again."
+  voice: glim
+
+# ---------- think: always ----------
+ph.think.listen-again:
+  text: "Listen to it again."
+  voice: glim
+ph.think.what-does-it-ask:
+  text: "What do we need to find?"
+  voice: glim
+ph.think.go-slowly:
+  text: "Think before you tap."
+  voice: glim
+ph.think.check-before-tap:
+  text: "Check your answer before you tap."
+  voice: glim
+ph.think.look-closely:
+  text: "Look closely at every part."
+  voice: glim
+ph.think.say-it-out-loud:
+  text: "Say it out loud."
+  voice: glim
+ph.think.what-do-you-know:
+  text: "What do you know?"
+  voice: glim
+ph.think.does-it-make-sense:
+  text: "Does your answer look right?"
+  voice: glim
+ph.think.too-big-or-small:
+  text: "Think about how big your answer is."
+  voice: glim
+ph.think.start-with:
+  text: "Start with"
+  voice: glim
+ph.think.think-about:
+  text: "Think about"
+  voice: glim
+ph.think.use-fingers:
+  text: "You can count on your fingers."
+  voice: glim
+ph.think.picture-it:
+  text: "Picture it in your head."
+  voice: glim
+ph.think.one-part-first:
+  text: "Try one part first."
+  voice: glim
+
+# ---------- count: CNT ----------
+ph.count.together:
+  text: "Let's count together."
+  voice: glim
+ph.picture.touch-each:
+  text: "Touch each one as you count."
+  voice: glim
+ph.picture.only-once:
+  text: "Count each thing just one time."
+  voice: glim
+ph.count.start-at-one:
+  text: "Start counting at one."
+  voice: glim
+ph.count.last-number:
+  text: "The last number you say tells how many."
+  voice: glim
+ph.count.slowly:
+  text: "Count again, one at a time."
+  voice: glim
+ph.count.in-order:
+  text: "Say the numbers in order."
+  voice: glim
+ph.picture.count-again:
+  text: "Count them again."
+  voice: glim
+
+# ---------- on: counting on and back (CNT, CPS, ADD, SUB) ----------
+ph.on.bigger-first:
+  text: "Start at the bigger number."
+  voice: glim
+ph.on.count-on-from:
+  text: "Count on from"
+  voice: glim
+ph.on.count-back-from:
+  text: "Count back from"
+  voice: glim
+ph.on.keep-track:
+  text: "Count on your fingers."
+  voice: glim
+ph.on.next-number:
+  text: "Say the next number."
+  voice: glim
+ph.on.one-more:
+  text: "One more is the next number."
+  voice: glim
+ph.on.one-less:
+  text: "One less is the number before."
+  voice: glim
+
+# ---------- addsub: CPS, ADD, SUB ----------
+ph.addsub.put-together:
+  text: "Put the parts together."
+  voice: glim
+ph.addsub.take-away:
+  text: "Take some away."
+  voice: glim
+ph.addsub.missing-part:
+  text: "Which part is missing?"
+  voice: glim
+ph.addsub.what-you-start:
+  text: "Think about what you start with."
+  voice: glim
+ph.addsub.add-back:
+  text: "Check by adding back."
+  voice: glim
+ph.addsub.more-or-less:
+  text: "Do you get more at the end?"
+  voice: glim
+ph.addsub.make-ten:
+  text: "Can you make a ten first?"
+  voice: glim
+ph.addsub.doubles:
+  text: "Do you know a double that helps?"
+  voice: glim
+ph.addsub.whole-and-parts:
+  text: "The whole is both parts together."
+  voice: glim
+ph.addsub.order-does-not:
+  text: "You can add in any order."
+  voice: glim
+ph.tens.ones-first:
+  text: "Try the ones first."
+  voice: glim
+
+# ---------- tens: PV, CPS, MDA ----------
+ph.tens.tens-then-ones:
+  text: "Count the tens, then the ones."
+  voice: glim
+ph.tens.ten-ones:
+  text: "Ten ones make one ten."
+  voice: glim
+ph.tens.tens-place:
+  text: "Look at the tens place."
+  voice: glim
+ph.tens.ones-place:
+  text: "Look at the ones place."
+  voice: glim
+ph.tens.hundreds-place:
+  text: "Look at the hundreds place."
+  voice: glim
+ph.tens.ten-tens:
+  text: "Ten tens make one hundred."
+  voice: glim
+ph.tens.which-digit:
+  text: "Which number is in each place?"
+  voice: glim
+ph.tens.count-by-tens:
+  text: "Count by tens."
+  voice: glim
+
+# ---------- compare: CMP, PV ----------
+ph.compare.which-more:
+  text: "Which one has more?"
+  voice: glim
+ph.compare.which-fewer:
+  text: "Which one has fewer?"
+  voice: glim
+ph.compare.biggest-place:
+  text: "Compare the biggest place first."
+  voice: glim
+ph.compare.one-to-one:
+  text: "Match them one to one."
+  voice: glim
+ph.compare.same-or-not:
+  text: "Are they the same?"
+  voice: glim
+ph.compare.greater-means:
+  text: "Which number is greater?"
+  voice: glim
+ph.compare.less-means:
+  text: "Which number is smaller?"
+  voice: glim
+
+# ---------- groups: MUL, MDA ----------
+ph.groups.equal:
+  text: "Make equal groups."
+  voice: glim
+ph.groups.share-one:
+  text: "Share them one at a time."
+  voice: glim
+ph.groups.count-groups:
+  text: "Count the groups."
+  voice: glim
+ph.groups.in-each:
+  text: "How many are in each group?"
+  voice: glim
+ph.groups.count-by-twos:
+  text: "Count by twos."
+  voice: glim
+ph.groups.count-by-fives:
+  text: "Count by fives."
+  voice: glim
+ph.groups.same-size:
+  text: "Every group is the same size."
+  voice: glim
+ph.groups.fact-you-know:
+  text: "Think of a fact you know."
+  voice: glim
+
+# ---------- parts: FRA ----------
+ph.parts.same-size:
+  text: "Are the parts the same size?"
+  voice: glim
+ph.parts.count-equal:
+  text: "Count the equal parts."
+  voice: glim
+ph.parts.bottom-number:
+  text: "The bottom number tells how many equal parts."
+  voice: glim
+ph.parts.top-number:
+  text: "The top number tells how many parts we count."
+  voice: glim
+ph.parts.more-parts:
+  text: "More parts make each part smaller."
+  voice: glim
+ph.parts.whole:
+  text: "Think about the whole."
+  voice: glim
+
+# ---------- clock: TIM ----------
+ph.hands.short-first:
+  text: "Look at the short hand first."
+  voice: glim
+ph.hands.short-hour:
+  text: "The short hand tells the hour."
+  voice: glim
+ph.hands.long-minutes:
+  text: "The long hand tells the minutes."
+  voice: glim
+ph.hands.by-fives:
+  text: "Count the minutes by fives."
+  voice: glim
+ph.hands.where-long:
+  text: "Where is the long hand?"
+  voice: glim
+ph.hands.hour-between:
+  text: "Is the short hand between two numbers?"
+  voice: glim
+ph.time.which-first:
+  text: "Which one comes first?"
+  voice: glim
+ph.time.sixty:
+  text: "One hour has sixty minutes."
+  voice: glim
+
+# ---------- money: MON ----------
+ph.coins.big-first:
+  text: "Count the biggest coins first."
+  voice: glim
+ph.money.dime:
+  text: "A dime is worth ten cents."
+  voice: glim
+  level: "2"
+ph.money.nickel:
+  text: "A nickel is worth five cents."
+  voice: glim
+  level: "2"
+ph.money.quarter:
+  text: "A quarter is worth twenty five cents."
+  voice: glim
+  level: "2"
+ph.coins.one-by-one:
+  text: "Add the coins one by one."
+  voice: glim
+ph.coins.count-on:
+  text: "Count on as you add each coin."
+  voice: glim
+
+# ---------- measure: MEA ----------
+ph.length.which-longer:
+  text: "Which one is longer?"
+  voice: glim
+ph.ruler.count-units:
+  text: "Count the units."
+  voice: glim
+  level: "2"
+ph.measure.no-gaps:
+  text: "Put them end to end."
+  voice: glim
+ph.measure.same-unit:
+  text: "Count the same way each time."
+  voice: glim
+ph.measure.estimate:
+  text: "Make a good guess first."
+  voice: glim
+ph.balance.heavier:
+  text: "Which one is heavier?"
+  voice: glim
+
+# ---------- shape: GEO ----------
+ph.shape.sides:
+  text: "Count the sides."
+  voice: glim
+ph.shape.corners:
+  text: "Count the corners."
+  voice: glim
+ph.shape.matching-sides:
+  text: "Look for sides that match."
+  voice: glim
+ph.shapes.turn-it:
+  text: "Turn it in your head."
+  voice: glim
+ph.shapes.flat-solid:
+  text: "Is it flat?"
+  voice: glim
+ph.shapes.straight-curved:
+  text: "Are the sides straight?"
+  voice: glim
+
+# ---------- data: DAT ----------
+ph.graph.labels:
+  text: "Look at the names under each bar."
+  voice: glim
+ph.data.find-row:
+  text: "Find the one you need."
+  voice: glim
+ph.data.count-each:
+  text: "Count each kind."
+  voice: glim
+ph.data.how-many-more:
+  text: "Find how many more."
+  voice: glim
+
+# ---------- pattern: ALG, PUZ ----------
+ph.repeat.repeats:
+  text: "What repeats?"
+  voice: glim
+ph.repeat.out-loud:
+  text: "Say the pattern out loud."
+  voice: glim
+ph.pattern.find-rule:
+  text: "What is the pattern?"
+  voice: glim
+ph.pattern.check-rule:
+  text: "Check the pattern each time."
+  voice: glim
+ph.pattern.what-changes:
+  text: "What changes each time?"
+  voice: glim
+ph.pattern.try-each:
+  text: "Try each one."
+  voice: glim
+
+# ---------- formats: only with the formats that draw the thing named ----------
+# frame: tenframe-fill
+ph.frame.empty-boxes:
+  text: "Look at the empty boxes."
+  voice: glim
+ph.frame.full-ten:
+  text: "A full frame is ten."
+  voice: glim
+ph.frame.filled-boxes:
+  text: "Count the filled boxes."
+  voice: glim
+# line: number-line-jump, number-line-place, fraction-line
+ph.jumps.count:
+  text: "Count the jumps."
+  voice: glim
+ph.line.numbers:
+  text: "Look at the numbers on the line."
+  voice: glim
+ph.line.which-way:
+  text: "Which way do you go on the line?"
+  voice: glim
+ph.line.halfway:
+  text: "Find the middle of the line."
+  voice: glim
+# hands: clock-read, clock-set
+ph.hands.read-hands:
+  text: "Where is each hand?"
+  voice: glim
+ph.hands.move-long:
+  text: "Move the long hand a little at a time."
+  voice: glim
+# coins: coin-count, coin-pay, make-change
+ph.coins.sort:
+  text: "Put the same coins together."
+  voice: glim
+ph.coins.each-coin:
+  text: "Look at each coin."
+  voice: glim
+# blocks: base-ten-build, base-ten-trade
+ph.blocks.rods:
+  text: "Each rod is ten."
+  voice: glim
+ph.blocks.flats:
+  text: "Each flat is one hundred."
+  voice: glim
+ph.blocks.trade:
+  text: "Count the tens first."
+  voice: glim
+# chart: hundred-chart
+ph.chart.down:
+  text: "One row down is ten more."
+  voice: glim
+ph.chart.right:
+  text: "One box to the right is one more."
+  voice: glim
+# beads: rekenrek
+ph.beads.move:
+  text: "Slide the beads one at a time."
+  voice: glim
+ph.beads.colors:
+  text: "Look at the color of each bead."
+  voice: glim
+# bond: number-bond
+ph.bond.parts-whole:
+  text: "The two parts make the whole."
+  voice: glim
+# array: array-build, area-tiles
+ph.array.rows:
+  text: "Count the rows."
+  voice: glim
+ph.array.in-row:
+  text: "How many are in one row?"
+  voice: glim
+# graph: bar-graph-build, bar-graph-read
+ph.graph.tops:
+  text: "Look at the top of each bar."
+  voice: glim
+ph.graph.taller:
+  text: "Which bar is taller?"
+  voice: glim
+# balance: balance
+ph.balance.same:
+  text: "Both sides must be the same."
+  voice: glim
+ph.balance.each-side:
+  text: "Count each side."
+  voice: glim
+# picture: tap-count, make-set, dot-flash
+ph.picture.look:
+  text: "Look at the picture again."
+  voice: glim
+ph.flash.small-groups:
+  text: "Look for small groups you know."
+  voice: glim
+# pieces: fraction-cut, fraction-pick, equal-share
+ph.pieces.same:
+  text: "Make every piece the same size."
+  voice: glim
+# ruler: measure-length
+ph.ruler.zero:
+  text: "Line up the end with zero."
+  voice: glim
+  level: "2"
+ph.ruler.stops:
+  text: "Look where it stops."
+  voice: glim
+  level: "2"
+# story: story-problem
+ph.story.what-happens:
+  text: "What is the story about?"
+  voice: glim
+ph.story.start-end:
+  text: "How many at the start, and how many at the end?"
+  voice: glim
+
+# ---------- the helper's introduction (07 §7), once per child ----------
+# Two lines, said one after the other (a K line holds at most two sentences). The helper's name is
+# `AI_HELPER_NAME` (packages/shared/src/api.ts); `ui.helper.hello` is the only line that says it
+# (a test checks both).
+ui.helper.hello:
+  text: "Hi! I'm Glim, a computer helper."
+  voice: glim
+ui.helper.not-a-person:
+  text: "I'm not a person, but I love puzzles!"
+  voice: glim

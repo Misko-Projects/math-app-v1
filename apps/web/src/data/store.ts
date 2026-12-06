@@ -40,6 +40,7 @@ import {
   type KnownEventEnvelope,
   type LearnerState,
   MAX_EVENT_PAYLOAD_BYTES,
+  type MisconceptionId,
   parseSettingsKey,
   type SettingsDocument,
   type SkillId,
@@ -141,6 +142,8 @@ export interface AiLogInput {
   childId: ChildId | null;
   skillId: SkillId | null;
   text: string;
+  /** The helper's guess at the misconception (07 §2, confidence 0.7 or more). */
+  misconceptionId?: MisconceptionId | null;
 }
 
 export interface DataStore {
@@ -1150,13 +1153,20 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       return (row?.data as WeeklyGoalState | undefined) ?? initGoals();
     },
 
-    async logAi({ childId, skillId, text }) {
+    async logAi({ childId, skillId, text, misconceptionId }) {
       // Checked and written in one transaction, so a tombstone cannot slip in between.
       return db.transaction('rw', [db.events, db.aiLog], async () => {
         if (childId !== null && (await tombstoned()).has(childKey(childId))) {
           throw new DataStoreError('child_deleted', 'this child was deleted');
         }
-        const row: AiLogRow = { id: newId(), ts: now(), childId, skillId, text };
+        const row: AiLogRow = {
+          id: newId(),
+          ts: now(),
+          childId,
+          skillId,
+          text,
+          ...(misconceptionId ? { misconceptionId } : {}),
+        };
         await db.aiLog.add(row);
         return row;
       });

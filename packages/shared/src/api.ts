@@ -107,6 +107,11 @@ export interface HealthResponse {
    * remembered as unavailable; null when the feature is unavailable. Optional for older servers.
    */
   aiModels?: { feedback: string | null; vision: string | null; summary: string | null };
+  /**
+   * The deployment's monthly AI cap (`AI_MONTHLY_BUDGET_USD`) and whether any of it is left this
+   * UTC month, for the parent's Settings. Never the amount spent. Optional for older servers.
+   */
+  aiBudget?: { monthlyUsd: number; left: boolean };
 }
 const healthModelSchema = z.string().max(100).nullable();
 export const healthResponseSchema = z.object({
@@ -117,6 +122,7 @@ export const healthResponseSchema = z.object({
   aiModels: z
     .object({ feedback: healthModelSchema, vision: healthModelSchema, summary: healthModelSchema })
     .optional(),
+  aiBudget: z.object({ monthlyUsd: z.number().nonnegative(), left: z.boolean() }).optional(),
 });
 assertType<Equals<z.infer<typeof healthResponseSchema>, HealthResponse>>(true);
 

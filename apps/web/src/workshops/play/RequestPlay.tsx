@@ -26,6 +26,7 @@
 // ordinary items whose first hint plays before the child starts.
 
 import type {
+  AiFeedbackLine,
   HintStep,
   InteractionEvent,
   LessonStep,
@@ -43,6 +44,7 @@ import {
   icons,
   ReplayButton,
   SpeechBubble,
+  useNarrationText,
   type WidgetDemo,
 } from '@number-island/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -163,6 +165,25 @@ export function RequestPlay({
   // A hint that drives the widget, and the worked solution, play on a fresh widget.
   const [restarts, setRestarts] = useState(0);
   const [summary, setSummary] = useState<RequestSummary | null>(null);
+  // The AI helper's line (07 §2, §7): it arrived in time, and shows (`up`) once the screen's own
+  // lines are over. Any action of the child's, or a tap anywhere else, dismisses it; a line that
+  // never shows records nothing. `helperGen` drops a line whose answer the child has moved past.
+  const narrationText = useNarrationText();
+  const [helper, setHelper] = useState<{
+    line: AiFeedbackLine;
+    intro: boolean;
+    shown: (words: string) => void;
+    ui: typeof import('@/ai/screen');
+    up: boolean;
+  } | null>(null);
+  const [helperTalking, setHelperTalking] = useState(false);
+  const helperGen = useRef(0);
+  const dismissHelper = useCallback(() => {
+    helperGen.current += 1;
+    setHelper(null);
+    setHelperTalking(false);
+    audio.cancelHelperLines?.();
+  }, [audio]);
   // The widget's demo mode (03 §6.3). An op the widget does not animate is skipped and noted:
   // the step's line is still spoken.
   const { demo, restartWidget } = useMemo(() => {
@@ -528,15 +549,25 @@ export function RequestPlay({
     if (item) setGiven({ widget: item.widget, response });
     setPhase('checking');
     setLine(null);
+    dismissHelper();
+    const gen = helperGen.current;
     const latencyMs = time.elapsed();
     time.pause();
     runner.submit(response, { latencyMs, trace: [...trace.current] }).then((fb) => {
       // The child left while the answer was being written: no feedback plays on a screen that
       // is gone.
       if (!mounted.current || left.current) return;
-      // The deterministic line plays now; an AI line may follow it (06 §6). Nothing delivers one
-      // until #21.
-      fb.onAiFeedback(() => {});
+      // The deterministic line plays now; the helper's line may follow it (06 §6, 07 §2). The
+      // runner delivers it only within the 5 s window and before the child's next action.
+      fb.onAiFeedback((aiLine, shown, intro) => {
+        void import('@/ai/screen').then(
+          (ui) => {
+            if (!mounted.current || left.current || helperGen.current !== gen) return;
+            setHelper({ line: aiLine, intro, shown, ui, up: false });
+          },
+          (e) => recordDiagnostic('pier.ai', e),
+        );
+      });
       if (fb.retry) {
         audio.sfx('knock');
         setCue({ kind: 'again', say: fb.say.key });
@@ -565,6 +596,7 @@ export function RequestPlay({
   /** The lightbulb: the next rung of the ladder. */
   const onHint = () => {
     if (phaseNow.current !== 'answer') return;
+    dismissHelper();
     const step = runner.hint();
     if (!step) return;
     const shown = runner.current() as PierTask | null;
@@ -581,6 +613,7 @@ export function RequestPlay({
 
   const goNext = () => {
     if (phaseNow.current !== 'feedback') return;
+    dismissHelper();
     // After the easy item that follows a frustration signal: offer a break first.
     if (runner.breakOffered()) {
       setPhase('prompt');
@@ -599,8 +632,34 @@ export function RequestPlay({
     advance(runner);
   };
 
+  // The helper shows once the screen's own lines are over: the item waits for an answer again,
+  // or for "next". Its words go into the log as shown; it says them after the line in progress.
+  useEffect(() => {
+    if (!helper || helper.up || (phase !== 'answer' && phase !== 'feedback')) return;
+    const gen = helperGen.current;
+    setHelper({ ...helper, up: true });
+    helper.shown(helper.ui.helperWords(helper.line, narrationText));
+    setHelperTalking(true);
+    void helper.ui.sayHelper(audio, helper.line, helper.intro).then(() => {
+      if (helperGen.current === gen) setHelperTalking(false);
+    });
+  }, [helper, phase, audio, narrationText]);
+
+  // A tap anywhere but on the helper dismisses it (07 §7).
+  const helperUp = Boolean(helper?.up);
+  useEffect(() => {
+    if (!helperUp) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest('[data-testid="ai-helper"]'))
+        dismissHelper();
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [helperUp, dismissHelper]);
+
   const leave = () => {
     left.current = true;
+    dismissHelper();
     playing.current += 1;
     audio.stop();
     runner.finish().then(onLeave, raise);
@@ -707,16 +766,34 @@ export function RequestPlay({
       onHint={onHint}
       onReplayPrompt={() => {
         // The instruction comes back into the bubble, to hear and (from grade 1) to read.
+        dismissHelper();
         setLine(null);
         if (item) void audio.say(item.prompt.narration, item.prompt.vars).catch(() => {});
       }}
       onClosePicture={() => setPicture(null)}
       // The request's first widget is on screen (05 §2: within 10 s of the tap; once per tap).
+      helper={
+        helper?.up ? (
+          <helper.ui.HelperCard
+            line={helper.line}
+            intro={helper.intro}
+            talking={helperTalking}
+            onReplay={() => {
+              audio.cancelHelperLines?.();
+              setHelperTalking(true);
+              void helper.ui
+                .sayHelper(audio, helper.line, false)
+                .then(() => setHelperTalking(false));
+            }}
+          />
+        ) : null
+      }
       onWidgetMount={firstProblem.shown}
       onResponse={onResponse}
       onInteract={(e) => {
         idle.current?.touch();
         trace.current.push(e);
+        if (phaseNow.current === 'answer' || phaseNow.current === 'turn') dismissHelper();
         // The child is at work on another try: the scene no longer shows the answer before it.
         if (phaseNow.current === 'answer' || phaseNow.current === 'turn') {
           setGiven((g) => (g ? null : g));

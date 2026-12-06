@@ -10,6 +10,7 @@ import type {
   DeviceId,
   EventId,
   FamilyId,
+  MisconceptionId,
   SettingsDocument,
   SkillId,
 } from '@number-island/shared';
@@ -53,6 +54,8 @@ export interface AiLogRow {
   childId: ChildId | null;
   skillId: SkillId | null;
   text: string;
+  /** Rows written before #21 slice 2 have none. Not indexed: no schema version change. */
+  misconceptionId?: MisconceptionId;
 }
 
 export interface SyncStateRow {

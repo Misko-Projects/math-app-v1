@@ -15,6 +15,7 @@ import { placementReset } from '@/data/placementEvents';
 import { ChildHeader, useChildChoice } from '../childChoice';
 import { inputClass } from '../kit';
 import { ConfirmDialog } from '../skills/ConfirmDialog';
+import { AiHelpGroup } from './AiHelp';
 import {
   capChoices,
   childHelp,
@@ -331,7 +332,7 @@ function FamilyPanel({ value, save }: { value: FamilySettings; save: Saver }) {
           </p>
         </Group>
         <Group title="AI help">
-          <p className="text-lg">Not available yet.</p>
+          <AiHelpGroup value={value} save={save} Switch={Switch} />
         </Group>
       </div>
     </Panel>

@@ -244,6 +244,16 @@ export class WebAudioManager implements AudioManager {
     this.#speech.cancel();
   }
 
+  /**
+   * Cuts off the AI helper's lines (`sayPhrases`, `sayText`), playing or queued, and only those:
+   * the screen's own lines play on (07 §7: dismissing the helper stops only its words).
+   */
+  cancelHelperLines(): void {
+    const helper = (l: Line) => l.request.kind === 'phrases' || l.request.kind === 'text';
+    for (const line of this.#queue.filter(helper)) this.#finish(line, 'cancelled');
+    if (this.#current && helper(this.#current)) this.#finish(this.#current, 'cancelled');
+  }
+
   // ---------- sfx, music, volumes ----------
 
   sfx(id: SfxId): void {

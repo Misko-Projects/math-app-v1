@@ -55,6 +55,21 @@ export function useRequestRunner(
       ]);
       const ctx = childContext(child, await store.childSettings(child.id));
       const budgetMs = session.budgetMinutes * 60_000;
+      // The AI helper (07 §2): its code loads only while the family's switch is on, and never for
+      // a turn of the weekly event. The server checks the parent's consent as well.
+      const family = event ? null : await store.familySettings();
+      const ai = family?.['ai.feedback']
+        ? (await import('@/ai/helper')).createAiHelper({
+            store,
+            content: {
+              graph: content.store.graph,
+              misconceptions: content.misconceptions,
+              narrationKeys: Object.keys(content.narration),
+            },
+            child: ctx,
+            mode: family['ai.feedbackMode'],
+          })
+        : undefined;
       return createTaskRunner({
         engine,
         residents: content.store.gameData.residents,
@@ -66,6 +81,7 @@ export function useRequestRunner(
         misconceptions: content.misconceptions,
         queueRemediation: (r) => remediationQueue.add(child.id, r),
         ...(event ? { event } : {}),
+        ...(ai ? { ai } : {}),
         session: {
           sessionId: session.sessionId,
           budgetMs,

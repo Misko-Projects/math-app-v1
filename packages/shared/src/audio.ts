@@ -41,6 +41,7 @@ export interface AudioManager {
   sayText(text: string, opts?: { voice?: 'glim' | 'narrator' }): Promise<void>; // on-device Web Speech only (no cloud TTS)
   sfx(id: SfxId): void;
   music(track: MusicId | null): void;
+  cancelHelperLines?(): void; // stops only the AI helper's lines (sayPhrases, sayText)
   stop(): void;
   setVolumes(v: { voice: number; sfx: number; music: number }): void;
 }
