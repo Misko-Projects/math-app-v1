@@ -39,7 +39,8 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 20, not 15 (#25 slice 4, PR #201): on main it took 14m20s; the gifts tests made it 15m06s.
+    timeout-minutes: 20
     env:
       # 03 §9.4: the content property test runs 100 seeds per template on PRs (500 nightly).
       CONTENT_PROPERTY_N: "100"
