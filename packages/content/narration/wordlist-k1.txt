@@ -936,3 +936,12 @@ room
 badge
 you've
 really
+# A grown-up's gift and treasure chest (#25): a present, its decorations, treats waiting, built, lots of learning, something new
+present
+decorations
+treats
+waiting
+built
+lots
+learning
+something

@@ -112,7 +112,7 @@ export type EventType =
   | 'resident.arrived' | 'collection.unlocked'
   | 'festival.started' | 'festival.completed' | 'festival.item'
   | 'gift.left' | 'gift.opened'
-  | 'milestone.defined' | 'milestone.reached'
+  | 'milestone.defined' | 'milestone.reached' | 'milestone.removed'
   | 'goal.progress'
   | 'avatar.updated'
   | 'ai.feedback.shown'          // the AI line text itself stays in the local aiLog
@@ -193,8 +193,8 @@ Folds must be **deterministic, order-independent given the same set** (sort by `
   - `ringsUnlocked` counts the leading rings whose `unlock` holds over island facts (built building levels, road length, resident count). Rules that need learner facts (`skill`, `skillKind`, `minGrade`, `masteredCount`) are false there, so v1 rings use island facts. Rings never re-lock.
   - `festival.daysOfPlaySinceLast` counts distinct UTC days with a `session.started` (any child) since the last counted `festival.completed`. A session later on the completion's own day counts as the first.
   - **The weekly event counts once (#25 slice 3).** With c occurrences completed, the first `festival.started` of occurrence c + 1 by (ts, id) makes it `active` (`occurrence`, `done: []`); a start of c + 2 that sorts before c + 1 completes waits and becomes active when c + 1 completes; other starts are ignored. A `festival.item` counts when its `occurrence` is the active one, its `itemId` was not counted yet and `done` has fewer than 10 entries: its `childId` is appended to `done` (badge order; a tombstoned child's entries become `null`). An item of the occurrence still to start (its start sorts later: the tablet that wrote the item has a clock behind the one that started it) waits and counts, by the same rule, when that start arrives. The first `festival.completed` of occurrence c + 1 counts (completed + 1, `active` null, days of play restart); later copies are ignored. A start or completion without `occurrence` (logs written before it, or a copy an older build stored after stripping the field it does not know) counts as follows: a start is occurrence c + 1, and a completion ends whatever is active and is ignored when nothing is. The shared rule is `packages/engine/src/folds/festival.ts`. Several tablets may therefore each start, add to and complete the same occurrence offline; after sync every device agrees on one start, at most 10 items, one completion and one reward. The app (`apps/web/src/festival/`) starts occurrence c + 1 when nothing is active and `daysOfPlaySinceLast` reached its entry's `everyDaysOfPlay` (entries in data order, cycling), and writes the completion once the fold shows 10 (after a turn, on the event's scene, or on the next island open). The start and the completion are family events (`childId` null), so deleting a child never removes them.
-  - A gift is pending from `gift.left` until `gift.opened`, in either order.
-  - A milestone takes its label and trigger from the latest `milestone.defined`, and keeps its first `milestone.reached`.
+  - A gift is pending from `gift.left` until `gift.opened`, in either order. A gift left for one child stops waiting at that child's `child.deleted`, whichever arrives first (`_giftTo`, kept only while such a gift waits); the parent page still lists it, "For a child who was removed". A `gift.opened` whose opener (`openedBy`, or an older event's envelope child) was tombstoned before it, in the folds' order, counts for no one (`countedGiftOpenings`, the same rule for the home's parcels and the parent's list): a removed child's offline tablet cannot take a family gift from the others.
+  - A milestone takes its label and trigger from the latest `milestone.defined`, and keeps its earliest `milestone.reached` (smallest `ts`, in any arrival order); redefining a reached milestone keeps it reached. A reach that names its definition (`label`, `trigger`, written by #25 slice 4) fixes them: the earliest such reach decides, and a later `milestone.defined` (an edit made where the reach was not yet known) never renames what was earned (`_reachedAs`). **`milestone.removed` (#25 slice 4)** takes a milestone down for good: the fold drops it and remembers its id (`_milestonesRemoved`), so a `milestone.defined` or `milestone.reached` from another tablet that arrives later never brings it back. The label is the parent's treat in their own words (the parent page allows 80 characters; the schema sets no limit), and the page builds the sentence from the trigger. An older build ignores `milestone.removed` as an unknown type (08 §4) and shows the chest until it updates. `PROJECTION_VERSION` 9.
   - `evaluateUnlock(rule, facts)` is exported for callers that hold learner facts (planner, app shell).
 - **Collection:**
   - `residents` holds arrivals and `collection.unlocked` residents, in arrival order.
@@ -736,9 +736,10 @@ export interface EventPayloads {
   'festival.completed': { festivalId: string; rewardDecor: DecorId[]; occurrence?: number };
   'festival.item':     { festivalId: string; occurrence: number; itemId: string };  // one finished item of the weekly event, by childId; itemId unique per item (#25 slice 3)
   'gift.left':         { giftId: string; toChildId: ChildId | null; decorId: DecorId | null; message: string | null /* ≤ 140 chars, spoken via sayText */ };
-  'gift.opened':       { giftId: string };
+  'gift.opened':       { giftId: string; openedBy?: ChildId };  // envelope childId null since #25 slice 4 (a child's deletion never re-wraps a family gift); openedBy names the opener; older events name it as the envelope's childId
   'milestone.defined': { milestoneId: string; label: string; trigger: UnlockRule };
-  'milestone.reached': { milestoneId: string };
+  'milestone.reached': { milestoneId: string; label?: string; trigger?: UnlockRule };  // label and trigger: the definition it was reached under (#25 slice 4 review); a reached milestone keeps them, so a later edit never renames what the child earned
+  'milestone.removed': { milestoneId: string };  // the parent took it down; later events never revive it (#25 slice 4)
   'goal.progress':     { weekStart: string; delta: 1; requestId: string; target?: number /* weeklyGoal when earned; absent before #23 */ };
   'avatar.updated':    { avatar: AvatarSpec; source: 'creator' | 'photo-suggestion' };
   'ai.feedback.shown': { attemptEventId: EventId; mode: 'phrases' | 'text'; textHash: string;

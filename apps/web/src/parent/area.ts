@@ -2,6 +2,7 @@
 // them all, so a parent page loaded online keeps every other one available offline.
 
 export { DiagnosticsPage } from './DiagnosticsPage';
+export { ParentGifts } from './gifts/ParentGifts';
 export { ParentOverview } from './overview/ParentOverview';
 export { PairDevicePage } from './PairDevicePage';
 export { ParentHome } from './ParentHome';

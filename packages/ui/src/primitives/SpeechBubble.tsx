@@ -9,6 +9,11 @@ export interface SpeechBubbleProps {
   /** The line this bubble says. Its text shows in text mode or with captions; tapping speaks it. */
   say?: NarrationKey;
   vars?: Record<string, string | number>;
+  /**
+   * Words already put together (a grown-up's own words with a spoken line, #25 slice 4): shown
+   * in every mode, as the guide's line is; the caller speaks them.
+   */
+  words?: string;
   /** Pictures inside the bubble (a request's material icons, a count…); always visible. */
   children?: ReactNode;
   tail?: BubbleTail;
@@ -39,6 +44,7 @@ function Tail() {
  */
 export function SpeechBubble({
   say,
+  words,
   vars,
   children,
   tail = 'bottom',
@@ -52,8 +58,8 @@ export function SpeechBubble({
   const { textLabels } = useUiPreferences();
   const narrationText = useNarrationText();
   const speech = useSpeech();
-  const text = say ? narrationText(say, vars) : undefined;
-  const textVisible = Boolean(text) && (showText ?? textLabels);
+  const text = words ?? (say ? narrationText(say, vars) : undefined);
+  const textVisible = Boolean(text) && (words !== undefined || (showText ?? textLabels));
   const showGlyph = !textVisible && children == null;
   const content = (
     <>

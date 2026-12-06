@@ -1,8 +1,11 @@
 // One order for the home's moments (#25; 05 §5, §7): the arrival card, the mastery moment and the
-// full-jar moment, the end of the weekly event (slices to come add a gift and a treasure chest: one entry each in
-// MOMENT_RANK and one case where the home draws them). Never two at once, and never while the home
-// is not free (a sheet, placing, construction, the stone walk, the book, a first-run moment). Each
-// card is 4 s at most or one tap and is spoken once.
+// full-jar moment, the end of the weekly event, a grown-up's gift and treasure chest. Never two at
+// once, and never while the home is not free (a sheet, placing, construction, the stone walk, the
+// book, a first-run moment). Each card is spoken once; the timed ones last 4 s at most or one tap.
+//
+// The gift and the chest (#25 slice 4) are KEPT: a gift opens on the child's own tap (rank 0, so it
+// comes before anything waiting), and a chest that opened waits for the next free home. Neither is
+// dropped or counted by the per-request limit below: they are the grown-up's, not the request's.
 //
 // After one request a child sees at most MAX_AFTER_REQUEST cards: from the moment the request's
 // result is back until the queue first runs empty, the best-ranked are shown and the rest are
@@ -18,17 +21,29 @@ export type HomeMoment =
   | { kind: 'jar-full'; places: number; shells: number }
   | { kind: 'arrival'; ids: ResidentId[] }
   /** The family finished its weekly event (#25 slice 3): its `occurrence`, shown once per child. */
-  | { kind: 'festival-done'; occurrence: number };
+  | { kind: 'festival-done'; occurrence: number }
+  /** The child tapped a waiting gift (#25 slice 4). */
+  | { kind: 'gift'; giftId: string }
+  /** A grown-up's milestone was reached: its chest opens (#25 slice 4). */
+  | { kind: 'milestone'; milestoneId: string };
 
 export type MomentKind = HomeMoment['kind'];
 
-/** The order moments are shown in: the child's own work first. Lower goes first. */
+/**
+ * The order moments are shown in. Lower goes first. A gift the child taps opens before anything
+ * waiting; then the child's own learning; then a grown-up's treat; then the week and the island.
+ */
 export const MOMENT_RANK: Record<MomentKind, number> = {
+  gift: 0,
   mastery: 1,
-  'jar-full': 2,
-  'festival-done': 3,
-  arrival: 4,
+  milestone: 2,
+  'jar-full': 3,
+  'festival-done': 4,
+  arrival: 5,
 };
+
+/** Moments never dropped nor counted by the per-request limit. */
+const KEPT = (m: HomeMoment) => m.kind === 'gift' || m.kind === 'milestone';
 
 export const MAX_AFTER_REQUEST = 2;
 
@@ -72,13 +87,14 @@ export function next(s: MomentQueueState): MomentQueueState {
   if (s.current !== null) return s;
   const limited = s.shownAfterRequest !== null && s.shownAfterRequest >= MAX_AFTER_REQUEST;
   // Past the limit, what the request brought is dropped: it is already in its place.
-  const queue = limited ? [] : s.queue;
+  const queue = limited ? s.queue.filter(KEPT) : s.queue;
   const [first, ...rest] = queue;
   if (!first) return { ...s, queue: [], shownAfterRequest: null };
   return {
     queue: rest,
     current: first,
-    shownAfterRequest: s.shownAfterRequest === null ? null : s.shownAfterRequest + 1,
+    shownAfterRequest:
+      s.shownAfterRequest === null || KEPT(first) ? s.shownAfterRequest : s.shownAfterRequest + 1,
   };
 }
 

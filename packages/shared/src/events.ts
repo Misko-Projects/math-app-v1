@@ -74,6 +74,7 @@ export type EventType =
   | 'gift.opened'
   | 'milestone.defined'
   | 'milestone.reached'
+  | 'milestone.removed'
   | 'goal.progress'
   | 'avatar.updated'
   | 'ai.feedback.shown' // the AI line text itself stays in the local aiLog
@@ -109,6 +110,7 @@ export const EVENT_TYPES = [
   'gift.opened',
   'milestone.defined',
   'milestone.reached',
+  'milestone.removed',
   'goal.progress',
   'avatar.updated',
   'ai.feedback.shown',
@@ -297,9 +299,16 @@ export interface EventPayloads {
     decorId: DecorId | null;
     message: string | null /* ≤ 140 chars, spoken via sayText */;
   };
-  'gift.opened': { giftId: string };
+  /**
+   * Written for the family (envelope childId null), so deleting the child who opened it never
+   * brings the parcel back; `openedBy` names that child for the parent page (#25 slice 4). Older
+   * events carry the opener as the envelope's childId and no `openedBy`.
+   */
+  'gift.opened': { giftId: string; openedBy?: ChildId };
   'milestone.defined': { milestoneId: string; label: string; trigger: UnlockRule };
-  'milestone.reached': { milestoneId: string };
+  'milestone.reached': { milestoneId: string; label?: string; trigger?: UnlockRule };
+  /** The parent took a milestone down (#25 slice 4): it never shows again, whatever arrives later. */
+  'milestone.removed': { milestoneId: string };
   /** `target`: the child's weekly goal when the shell was earned (absent on shells before #23). */
   'goal.progress': { weekStart: string; delta: 1; requestId: string; target?: number };
   'avatar.updated': { avatar: AvatarSpec; source: 'creator' | 'photo-suggestion' };
@@ -434,13 +443,18 @@ export const eventSchemas = {
     decorId: decorIdSchema.nullable(),
     message: z.string().max(140).nullable(),
   }),
-  'gift.opened': z.object({ giftId: idStringSchema }),
+  'gift.opened': z.object({ giftId: idStringSchema, openedBy: childIdSchema.optional() }),
   'milestone.defined': z.object({
     milestoneId: idStringSchema,
     label: z.string().min(1),
     trigger: unlockRuleSchema,
   }),
-  'milestone.reached': z.object({ milestoneId: idStringSchema }),
+  'milestone.reached': z.object({
+    milestoneId: idStringSchema,
+    label: z.string().min(1).optional(),
+    trigger: unlockRuleSchema.optional(),
+  }),
+  'milestone.removed': z.object({ milestoneId: idStringSchema }),
   'goal.progress': z.object({
     weekStart: z.iso.date(),
     delta: z.literal(1),

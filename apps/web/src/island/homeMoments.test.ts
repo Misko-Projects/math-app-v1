@@ -16,6 +16,8 @@ const mastery: HomeMoment = { kind: 'mastery', skills: ['ADD.01' as never], work
 const jar: HomeMoment = { kind: 'jar-full', places: 5, shells: 5 };
 const arrival = (id: string): HomeMoment => ({ kind: 'arrival', ids: [id as never] });
 const festivalDone: HomeMoment = { kind: 'festival-done', occurrence: 1 };
+const gift: HomeMoment = { kind: 'gift', giftId: 'g' };
+const chest = (id: string): HomeMoment => ({ kind: 'milestone', milestoneId: id });
 
 /** Shows and closes cards until nothing is left, the home free throughout. */
 function drain(s: MomentQueueState): HomeMoment[] {
@@ -70,8 +72,24 @@ describe('the home moments queue (#25)', () => {
     expect(drain(s)).toHaveLength(3);
   });
 
-  it('property: never more than two after a request, in rank order', () => {
-    const momentArb = fc.constantFrom<HomeMoment>(mastery, jar, festivalDone, arrival('x'));
+  it('a grown-up’s gift and chests are never dropped nor counted; two chests show one after the other', () => {
+    let s = requestReturned(initialMoments, [jar, mastery, arrival('a')]);
+    s = added(s, chest('m1'));
+    s = added(s, chest('m2'));
+    s = added(s, gift);
+    expect(drain(s)).toEqual([gift, mastery, chest('m1'), chest('m2'), jar]);
+  });
+
+  it('property: never more than two of the request’s cards, in rank order; treats all shown', () => {
+    const momentArb = fc.constantFrom<HomeMoment>(
+      mastery,
+      jar,
+      festivalDone,
+      arrival('x'),
+      gift,
+      chest('m1'),
+      chest('m2'),
+    );
     fc.assert(
       fc.property(
         fc.array(momentArb, { maxLength: 6 }),
@@ -80,7 +98,9 @@ describe('the home moments queue (#25)', () => {
           let s = requestReturned(initialMoments, brought);
           for (const m of extra) s = added(s, m);
           const shown = drain(s);
-          expect(shown.length).toBeLessThanOrEqual(MAX_AFTER_REQUEST);
+          const treat = (m: HomeMoment) => m.kind === 'gift' || m.kind === 'milestone';
+          expect(shown.filter((m) => !treat(m)).length).toBeLessThanOrEqual(MAX_AFTER_REQUEST);
+          expect(shown.filter(treat)).toHaveLength([...brought, ...extra].filter(treat).length);
           const ranks = shown.map((m) => MOMENT_RANK[m.kind]);
           expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
         },

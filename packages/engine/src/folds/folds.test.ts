@@ -23,6 +23,7 @@ import {
   islandFacts,
 } from './island';
 import { sortEvents } from './order';
+import { countedGiftOpenings } from './tombstones';
 import { evaluateUnlock, type UnlockFacts } from './unlock';
 
 const C1 = '019a0000-0000-7000-8000-00000000c001';
@@ -1236,6 +1237,248 @@ describe('weekly event: exactly once across two tablets (05 §7, 02 §4.3)', () 
           expect(lanterns(shuffled)).toBe(noEvent + (finished ? 1 : 0));
           if (!finished) expect(s.festival.active?.done).toHaveLength(na + nb);
         },
+      ),
+    );
+  });
+});
+
+describe('gifts and milestones in any arrival order (#25)', () => {
+  const trigger: UnlockRule = { building: 'lighthouse' };
+  const left = (id: string, ts: number, to: string | null = null) =>
+    ev('gift.left', { giftId: id, toChildId: to, decorId: 'rose', message: 'Hi' }, ts, null);
+  const defined = (id: string, ts: number, label = 'Pancakes') =>
+    ev('milestone.defined', { milestoneId: id, label, trigger }, ts, null);
+  const reached = (id: string, ts: number, childId: string | null = C1) =>
+    ev('milestone.reached', { milestoneId: id }, ts, childId);
+  const removed = (id: string, ts: number) =>
+    ev('milestone.removed', { milestoneId: id }, ts, null);
+  const rose = (events: AnyEventEnvelope[]) => foldCollection(events, game).decorOwned.rose ?? 0;
+  const incremental = (events: AnyEventEnvelope[]) =>
+    events.reduce((s, e) => applyIslandEvent(s, e, game), initIsland(game));
+
+  it('a gift for everyone opened on two tablets gives one decor, in both orders and on a tie', () => {
+    const gift = left('g', T0);
+    const a = ev('gift.opened', { giftId: 'g' }, T0 + 5, C1);
+    const b = ev('gift.opened', { giftId: 'g' }, T0 + 5, C2);
+    for (const order of [
+      [gift, a, b],
+      [gift, b, a],
+      [a, b, gift],
+      [b, gift, a],
+    ]) {
+      expect(rose(order)).toBe(1);
+      expect(foldIsland(order, game).giftsPending).toEqual([]);
+      expect(incremental(order).giftsPending).toEqual([]);
+    }
+  });
+
+  it('a gift opened before it was left still grants its decor once', () => {
+    const opened = ev('gift.opened', { giftId: 'g' }, T0, C1);
+    expect(rose([opened, left('g', T0 + 1, C1)])).toBe(1);
+    expect(rose([left('g', T0 + 1, C1)])).toBe(0);
+  });
+
+  it('two reaches keep the earliest, whatever order they arrive in', () => {
+    const r1 = reached('m', T0 + 5, C1);
+    const r2 = reached('m', T0 + 9, C2);
+    for (const order of [
+      [defined('m', T0), r1, r2],
+      [defined('m', T0), r2, r1],
+      [r2, defined('m', T0), r1],
+    ]) {
+      expect(foldIsland(order, game).milestones.m?.reachedTs).toBe(T0 + 5);
+      expect(incremental(order).milestones.m?.reachedTs).toBe(T0 + 5);
+    }
+  });
+
+  it('a reach that arrives before its definition is kept; a redefinition keeps reached', () => {
+    const events = [reached('m', T0 + 1), defined('m', T0 + 2), defined('m', T0 + 3, 'Zoo day')];
+    expect(incremental(events).milestones.m).toEqual({
+      label: 'Zoo day',
+      trigger,
+      reachedTs: T0 + 1,
+    });
+  });
+
+  it('a reach that names its definition keeps that treat, whatever edit arrives, in any order', () => {
+    const d = defined('m', T0);
+    // The child earned "Pancakes" on one tablet; the parent's tablet, offline, changed it later.
+    const r = ev(
+      'milestone.reached',
+      { milestoneId: 'm', label: 'Pancakes', trigger },
+      T0 + 5,
+      null,
+    );
+    const edit = ev(
+      'milestone.defined',
+      { milestoneId: 'm', label: 'Ice cream', trigger: { building: 'shell-cottage' } },
+      T0 + 9,
+      null,
+    );
+    const later = ev(
+      'milestone.reached',
+      { milestoneId: 'm', label: 'Ice cream', trigger: { building: 'shell-cottage' } },
+      T0 + 12,
+      null,
+    );
+    const want = { label: 'Pancakes', trigger, reachedTs: T0 + 5 };
+    for (const order of [
+      [d, r, edit, later],
+      [d, edit, r, later],
+      [edit, later, r, d],
+      [r, edit, d, later],
+      [later, edit, d, r],
+    ]) {
+      expect(foldIsland(order, game).milestones.m).toEqual(want);
+      expect(incremental(order).milestones.m).toEqual(want);
+    }
+  });
+
+  it('a family gift opened after its opener was removed stays waiting; before, it stays opened', () => {
+    const gift = left('g', T0);
+    const gone = ev('child.deleted', { childId: C1 }, T0 + 5, null);
+    const after = ev('gift.opened', { giftId: 'g', openedBy: C1 }, T0 + 9, null);
+    const before = ev('gift.opened', { giftId: 'g', openedBy: C1 }, T0 + 2, null);
+    for (const order of [
+      [gift, gone, after],
+      [gift, after, gone],
+      [after, gone, gift],
+    ]) {
+      expect(foldIsland(order, game).giftsPending).toEqual(['g']);
+      expect(rose(order)).toBe(0);
+      expect(countedGiftOpenings(order)).toEqual([]);
+    }
+    for (const order of [
+      [gift, before, gone],
+      [gone, before, gift],
+    ]) {
+      expect(foldIsland(order, game).giftsPending).toEqual([]);
+      expect(rose(order)).toBe(1);
+      expect(countedGiftOpenings(order)).toEqual([before]);
+    }
+    // A surviving child can still open it.
+    const ben = ev('gift.opened', { giftId: 'g', openedBy: C2 }, T0 + 20, null);
+    expect(foldIsland([gift, gone, after, ben], game).giftsPending).toEqual([]);
+    expect(rose([ben, after, gone, gift])).toBe(1);
+  });
+
+  it('a removed milestone never comes back, in any order, reached or not', () => {
+    const d = defined('m', T0);
+    const r = reached('m', T0 + 2);
+    const x = removed('m', T0 + 3);
+    const d2 = defined('m', T0 + 4, 'Again');
+    const orders = [
+      [d, r, x, d2],
+      [x, d, r, d2],
+      [d2, r, x, d],
+      [r, x, d2, d],
+    ];
+    for (const order of orders) {
+      expect(foldIsland(order, game).milestones).toEqual({});
+      expect(incremental(order).milestones).toEqual({});
+    }
+    // Removing one leaves the others alone.
+    const other = foldIsland([d, defined('n', T0 + 1, 'Park'), x], game).milestones;
+    expect(Object.keys(other)).toEqual(['n']);
+  });
+
+  it('a gift left for a child who was removed waits for no one, in either order', () => {
+    const named = left('g', T0, C2);
+    const all = left('h', T0 + 1);
+    const gone = ev('child.deleted', { childId: C2 }, T0 + 2, null);
+    const late = left('k', T0 + 3, C2);
+    for (const order of [
+      [named, all, gone, late],
+      [gone, late, all, named],
+      [late, named, gone, all],
+    ]) {
+      expect(foldIsland(order, game).giftsPending).toEqual(['h']);
+      expect(foldIsland(order, game)).not.toHaveProperty('_giftTo');
+      expect([...incremental(order).giftsPending].sort()).toEqual(['h']);
+    }
+  });
+
+  it('an old log without gifts or milestones folds as before', () => {
+    const events = [ev('festival.started', { festivalId: 'f', kind: 'storm-watch' }, T0, null)];
+    const s = foldIsland(events, game);
+    expect(s.giftsPending).toEqual([]);
+    expect(s.milestones).toEqual({});
+    expect(rose(events)).toBe(0);
+  });
+});
+
+describe('weekly goals never go down (property)', () => {
+  // Found by this property (follow-up, not changed here): when a week mixes targets (a grown-up
+  // changed the goal mid-week) AND a second copy of an already counted request arrives later with
+  // an earlier ts (two tablets wrote it), the copy moves that request earlier and `met` can turn
+  // false: e.g. q6@0 (goal 3), q3@1 (target 6), q0@1 (goal 3) is met at q0; q0@0 arriving later
+  // makes q3 the third shell, against 6. Below, each half of that holds on its own.
+  const weeks = ['2026-11-02', '2026-11-09', '2026-11-16'];
+  const settings = { [C1]: { weeklyGoal: 3 }, [C2]: { weeklyGoal: 5 } };
+  const arbEvent = fc.record({
+    ts: fc.integer({ min: 0, max: 30 * 24 * H }),
+    child: fc.constantFrom(C1, C2),
+    request: fc.integer({ min: 0, max: 12 }),
+    target: fc.integer({ min: 2, max: 7 }),
+  });
+  type Raw = { ts: number; child: string; request: number; target: number };
+
+  function neverLower(raw: Raw[], extra: Raw, mk: (r: Raw, i: number) => AnyEventEnvelope) {
+    const before = foldGoals(
+      raw.map((r, i) => mk(r, i)),
+      settings,
+    );
+    const after = applyGoalsEvent(before, mk(extra, raw.length), settings);
+    for (const child of [C1, C2]) {
+      const b = before.byChild[child];
+      const a = after.byChild[child];
+      if (!b) continue;
+      expect(a).toBeDefined();
+      if (!a) continue;
+      expect(a.weeksCompleted).toBeGreaterThanOrEqual(b.weeksCompleted);
+      if (a.weekStart === b.weekStart) {
+        expect(a.progress).toBeGreaterThanOrEqual(b.progress);
+        if (b.met) expect(a.met).toBe(true);
+      }
+    }
+  }
+
+  it('a new request’s progress, whatever its target, never lowers a week nor unsets met', () => {
+    fc.assert(
+      fc.property(fc.array(arbEvent, { maxLength: 30 }), arbEvent, (raw, extra) =>
+        neverLower(raw, extra, (r, i) =>
+          ev(
+            'goal.progress',
+            {
+              weekStart: weeks[r.request % weeks.length] as string,
+              delta: 1,
+              requestId: `new-${i}`,
+              ...(r.request % 2 ? { target: r.target } : {}),
+            },
+            T0 + r.ts,
+            r.child,
+          ),
+        ),
+      ),
+    );
+  });
+
+  it('a copy of a request already counted (any order, one target a week) never lowers it', () => {
+    fc.assert(
+      fc.property(fc.array(arbEvent, { maxLength: 30 }), arbEvent, (raw, extra) =>
+        neverLower(raw, extra, (r) =>
+          ev(
+            'goal.progress',
+            {
+              weekStart: weeks[r.request % weeks.length] as string,
+              delta: 1,
+              requestId: `q${r.request}`,
+              target: r.child === C1 ? 3 : 5,
+            },
+            T0 + r.ts,
+            r.child,
+          ),
+        ),
       ),
     );
   });
