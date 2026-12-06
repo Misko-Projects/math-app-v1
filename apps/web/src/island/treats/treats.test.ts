@@ -7,7 +7,14 @@ import * as engine from '@number-island/engine';
 import type { AnyEventEnvelope, ChildId, UnlockRule } from '@number-island/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DataStore } from '@/data/store';
-import { CHILD_G2, CHILD_K, fixtureContent, profile, testEnv } from '@/data/store.test-support';
+import {
+  CHILD_G2,
+  CHILD_K,
+  FAMILY,
+  fixtureContent,
+  profile,
+  testEnv,
+} from '@/data/store.test-support';
 import {
   CHEST_TELLS,
   chestLines,
@@ -51,6 +58,35 @@ describe('waiting gifts', () => {
     expect(await openGift(store, CHILD_G2 as ChildId, 'all')).toBe(true);
     expect((await readWaitingGifts(store, CHILD_K)).map((g) => g.giftId)).toEqual(['ada']);
     expect(await readWaitingGifts(store, CHILD_G2)).toEqual([]);
+  });
+
+  it('a family gift stays opened, its decoration kept, when the child who opened it is removed', async () => {
+    const store = await family();
+    await leave(store, 'all', null);
+    expect(await openGift(store, CHILD_K as ChildId, 'all')).toBe(true);
+    const [opened] = await store.eventsOfType(['gift.opened']);
+    expect(opened?.childId).toBeNull();
+    expect(opened?.payload).toEqual({ giftId: 'all', openedBy: CHILD_K });
+    // An opening written the old way, as Ada's own event, goes with her (the hazard fixed here).
+    await leave(store, 'old', null);
+    await store.append('gift.opened', { giftId: 'old' }, { childId: CHILD_K as ChildId });
+    // The parent removes Ada: her events are purged; the family's opening is not hers.
+    const tomb = {
+      id: '019c0000-0000-7000-8000-0000000000aa',
+      familyId: FAMILY,
+      childId: null,
+      deviceId: FAMILY,
+      ts: store.now() + 1000,
+      type: 'child.deleted',
+      v: 1,
+      payload: { childId: CHILD_K },
+      contentVersion: 'server',
+    } as unknown as AnyEventEnvelope;
+    await store.ingest([tomb], { source: 'server' });
+    expect(await store.eventsOfType(['gift.opened'])).toHaveLength(1);
+    expect((await readWaitingGifts(store, CHILD_G2)).map((g) => g.giftId)).toEqual(['old']);
+    expect((await store.island()).giftsPending).toEqual(['old']);
+    expect((await store.collection()).decorOwned['star-balloon']).toBe(1);
   });
 
   it('one gift.opened per gift however often it is tapped, also at once', async () => {

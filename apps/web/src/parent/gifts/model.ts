@@ -99,7 +99,7 @@ export function giftRows(
         decorId: g.payload.decorId,
         message: g.payload.message,
         leftTs: g.ts,
-        opened: o ? { ts: o.ts, by: nameOf(o.childId) } : null,
+        opened: o ? { ts: o.ts, by: nameOf(o.payload.openedBy ?? o.childId) } : null,
       };
     });
 }

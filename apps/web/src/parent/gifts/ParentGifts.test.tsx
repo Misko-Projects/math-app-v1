@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
-import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
+import { CHILD_G2, CHILD_K, FAMILY, profile } from '@/data/store.test-support';
 import { ParentGifts } from './ParentGifts';
 
 // The Gifts page with a real store (#23, #25 slice 4): one confirm writes one event, however fast
@@ -112,5 +112,59 @@ describe('<ParentGifts>', () => {
     fireEvent.click(remove);
     await waitFor(() => expect(screen.queryByTestId('milestone-row')).toBeNull());
     expect(await ofType(app, 'milestone.removed')).toHaveLength(1);
+  });
+
+  it('a gift for a child removed while the dialog is open is not left', async () => {
+    const app = await renderGifts();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ben' }));
+    fireEvent.change(screen.getByTestId('gift-message'), { target: { value: 'Hi Ben' } });
+    fireEvent.click(screen.getByTestId('gift-leave'));
+    const dialog = await screen.findByRole('dialog');
+    await app.store.ingest(
+      [
+        {
+          id: '019c0000-0000-7000-8000-0000000000bb',
+          familyId: FAMILY,
+          childId: null,
+          deviceId: FAMILY,
+          ts: app.store.now() + 1000,
+          type: 'child.deleted',
+          v: 1,
+          payload: { childId: CHILD_G2 },
+          contentVersion: 'server',
+        } as never,
+      ],
+      { source: 'server' },
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave the gift' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await ofType(app, 'gift.left')).toHaveLength(0);
+    expect(
+      screen.getByText('That child was removed, so the gift was not left.', {
+        selector: '[role=status]',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('a change to a milestone reached meanwhile is not written', async () => {
+    const app = await renderGifts();
+    fireEvent.change(screen.getByTestId('milestone-treat'), { target: { value: 'Zoo' } });
+    fireEvent.click(screen.getByTestId('milestone-set'));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Set the milestone' }),
+    );
+    const row = await screen.findByTestId('milestone-row');
+    fireEvent.click(within(row).getByRole('button', { name: 'Change' }));
+    fireEvent.change(screen.getByTestId('milestone-treat'), { target: { value: 'Aquarium' } });
+    fireEvent.click(screen.getByTestId('milestone-set'));
+    const dialog = await screen.findByRole('dialog');
+    const [defined] = await ofType(app, 'milestone.defined');
+    const milestoneId = (defined?.payload as { milestoneId: string } | undefined)?.milestoneId ?? '';
+    // Another tablet reached it meanwhile.
+    await app.store.append('milestone.reached', { milestoneId }, { childId: null });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save the change' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await ofType(app, 'milestone.defined')).toHaveLength(1);
+    expect((await app.store.island()).milestones[milestoneId]?.label).toBe('Zoo');
   });
 });

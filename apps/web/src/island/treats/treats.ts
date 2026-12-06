@@ -106,15 +106,16 @@ export async function readWaitingGifts(store: DataStore, childId: string): Promi
 
 class Already extends Error {}
 
-/** Writes `gift.opened` by `childId` once per gift; false when this device already holds one. */
+/** Writes `gift.opened` for `childId` once per gift; false when this device already holds one. */
 export async function openGift(
   store: DataStore,
   childId: ChildId,
   giftId: string,
 ): Promise<boolean> {
   try {
-    await store.appendBatch([{ type: 'gift.opened', payload: { giftId } }], {
-      childId,
+    // A family event naming its opener: removing that child later never re-wraps the gift.
+    await store.appendBatch([{ type: 'gift.opened', payload: { giftId, openedBy: childId } }], {
+      childId: null,
       guard: async () => {
         const rows = await store.db.events.where('type').equals('gift.opened').toArray();
         if (rows.some((r) => (r.payload as { giftId?: string }).giftId === giftId)) {

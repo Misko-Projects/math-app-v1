@@ -187,3 +187,74 @@ describe('<HomeTreats> the chest', () => {
     expect(JSON.parse(localStorage.getItem(`ni.milestoneSeen.${CHILD_K}`) ?? '[]')).toEqual(['m1']);
   });
 });
+
+describe('<HomeTreats> round 1 review fixes', () => {
+  it('the chest says the building by the same name it shows', async () => {
+    const app = await renderHome((a) =>
+      a.store.append(
+        'milestone.defined',
+        { milestoneId: 'm1', label: 'Picnic', trigger: { building: 'shell-cottage' } },
+        { childId: null },
+      ),
+    );
+    const say = vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    fireEvent.click(await screen.findByTestId('milestone-chest'));
+    const words = (await screen.findByTestId('milestone-words')).textContent ?? '';
+    await waitFor(() =>
+      expect(say).toHaveBeenCalledWith('ui.milestone.when-built', expect.anything()),
+    );
+    const vars = say.mock.calls.find(([k]) => k === 'ui.milestone.when-built')?.[1] as {
+      building: string;
+    };
+    expect(vars.building).not.toBe('shell-cottage');
+    expect(words).toContain(vars.building);
+  });
+
+  it('a parcel whose opening failed can be tapped again', async () => {
+    const app = await renderHome((a) =>
+      a.store.append(
+        'gift.left',
+        { giftId: 'g1', toChildId: null, decorId: null, message: 'Hi' },
+        { childId: null },
+      ),
+    );
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const batch = vi.spyOn(app.store, 'appendBatch').mockRejectedValueOnce(new Error('disk full'));
+    fireEvent.click(await screen.findByTestId('gift-parcel'));
+    await waitFor(() => expect(screen.getByTestId('gift-card').dataset.saved).toBe('true'));
+    fireEvent.click(screen.getByTestId('gift-card-close'));
+    await waitFor(() => expect(screen.queryByTestId('gift-card')).toBeNull());
+    fireEvent.click(await screen.findByTestId('gift-parcel'));
+    await screen.findByTestId('gift-card');
+    await waitFor(() => expect(batch).toHaveBeenCalledTimes(2));
+  });
+
+  it('a chest card removed while speaking says no more and closes nothing later', async () => {
+    const app = await renderHome(async (a) => {
+      await a.store.append(
+        'milestone.defined',
+        { milestoneId: 'm1', label: 'Pancakes', trigger: { building: 'shell-cottage' } },
+        { childId: null },
+      );
+      await a.store.append('milestone.reached', { milestoneId: 'm1' }, { childId: null });
+    });
+    let opened = () => {};
+    vi.spyOn(app.audio, 'say').mockImplementation(((key: string) =>
+      key === 'ui.milestone.open'
+        ? new Promise<void>((r) => {
+            opened = r;
+          })
+        : Promise.resolve()) as never);
+    const sayText = vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const stop = vi.spyOn(app.audio, 'stop');
+    await screen.findByTestId('milestone-card');
+    await app.store.append('milestone.removed', { milestoneId: 'm1' }, { childId: null });
+    await refresh();
+    await waitFor(() => expect(screen.queryByTestId('milestone-card')).toBeNull());
+    expect(stop).toHaveBeenCalled();
+    await act(async () => opened());
+    expect(sayText).not.toHaveBeenCalledWith('Pancakes');
+  });
+});

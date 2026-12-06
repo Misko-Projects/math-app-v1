@@ -90,7 +90,8 @@ test('golden journey 8: a parent leaves a gift, the child opens it and hears the
     await expect(page.getByTestId('decor-open')).toBeFocused();
     const opened = (await localEvents(page)).filter((e) => e.type === 'gift.opened');
     expect(opened).toHaveLength(1);
-    expect(opened[0]?.childId).toBe(ADA.id);
+    expect(opened[0]?.childId).toBeNull();
+    expect(opened[0]?.payload).toMatchObject({ openedBy: ADA.id });
     await expect
       .poll(
         async () =>

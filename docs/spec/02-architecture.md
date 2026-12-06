@@ -736,7 +736,7 @@ export interface EventPayloads {
   'festival.completed': { festivalId: string; rewardDecor: DecorId[]; occurrence?: number };
   'festival.item':     { festivalId: string; occurrence: number; itemId: string };  // one finished item of the weekly event, by childId; itemId unique per item (#25 slice 3)
   'gift.left':         { giftId: string; toChildId: ChildId | null; decorId: DecorId | null; message: string | null /* ≤ 140 chars, spoken via sayText */ };
-  'gift.opened':       { giftId: string };
+  'gift.opened':       { giftId: string; openedBy?: ChildId };  // envelope childId null since #25 slice 4 (a child's deletion never re-wraps a family gift); openedBy names the opener; older events name it as the envelope's childId
   'milestone.defined': { milestoneId: string; label: string; trigger: UnlockRule };
   'milestone.reached': { milestoneId: string };
   'milestone.removed': { milestoneId: string };  // the parent took it down; later events never revive it (#25 slice 4)

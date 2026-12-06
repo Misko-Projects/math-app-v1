@@ -58,6 +58,9 @@ type Dialog =
   | { kind: 'milestone'; milestoneId: string; label: string; trigger: UnlockRule; isNew: boolean }
   | { kind: 'remove'; row: MilestoneRow };
 
+/** A write refused because the log changed meanwhile; its message is said to the parent. */
+class Refused extends Error {}
+
 export function ParentGifts() {
   const { store, content } = useAppServices();
   const profiles = useProfiles();
@@ -116,6 +119,12 @@ export function ParentGifts() {
   const day = (ts: number) => longDay(ts, timezone);
   const facts = useMemo(() => (island ? parentFacts(island, learners) : null), [island, learners]);
 
+  /** What the log already says, read inside the write's own transaction. */
+  const logged = async (type: 'child.deleted' | 'milestone.reached' | 'milestone.removed') =>
+    (await store.db.events.where('type').equals(type).toArray()).map(
+      (r) => r.payload as { childId?: string; milestoneId?: string },
+    );
+
   const write = async (what: string, run: () => Promise<unknown>) => {
     if (writing.current) return;
     writing.current = true;
@@ -127,6 +136,13 @@ export function ParentGifts() {
       setDialog(null);
       setEditing(null);
     } catch (e) {
+      if (e instanceof Refused) {
+        // Something changed meanwhile (on this tablet or by sync): nothing is written.
+        setNote(e.message);
+        setDialog(null);
+        setEditing(null);
+        return;
+      }
       recordDiagnostic('gifts.write', e);
       setNote(`Couldn’t save ${what}. Try again.`);
     } finally {
@@ -141,24 +157,52 @@ export function ParentGifts() {
   const confirm = () => {
     if (!dialog) return;
     if (dialog.kind === 'gift') {
+      const to = dialog.toChildId;
       void write('the gift', () =>
-        store.append(
-          'gift.left',
+        store.appendBatch(
+          [
+            {
+              type: 'gift.left',
+              payload: {
+                giftId: newId(),
+                toChildId: to,
+                decorId: dialog.decorId,
+                message: dialog.message,
+              },
+            },
+          ],
           {
-            giftId: newId(),
-            toChildId: dialog.toChildId,
-            decorId: dialog.decorId,
-            message: dialog.message,
+            childId: null,
+            // A child removed meanwhile could never open it: it is not left.
+            guard: async () => {
+              if (to === null) return;
+              const gone = await logged('child.deleted');
+              if (gone.some((d) => d.childId?.toLowerCase() === to.toLowerCase()))
+                throw new Refused('That child was removed, so the gift was not left.');
+            },
           },
-          { childId: null },
         ),
       );
     } else if (dialog.kind === 'milestone') {
+      const { milestoneId, label, trigger, isNew } = dialog;
       void write('the milestone', () =>
-        store.append(
-          'milestone.defined',
-          { milestoneId: dialog.milestoneId, label: dialog.label, trigger: dialog.trigger },
-          { childId: null },
+        store.appendBatch(
+          [{ type: 'milestone.defined', payload: { milestoneId, label, trigger } }],
+          {
+            childId: null,
+            // A change to one reached or removed meanwhile would rewrite a treat already earned.
+            guard: async () => {
+              if (isNew) return;
+              const done = [
+                ...(await logged('milestone.reached')),
+                ...(await logged('milestone.removed')),
+              ];
+              if (done.some((m) => m.milestoneId === milestoneId))
+                throw new Refused(
+                  'That milestone was reached or removed meanwhile, so it was not changed.',
+                );
+            },
+          },
         ),
       );
     } else {
@@ -350,6 +394,10 @@ function GiftForm({
 }) {
   const { audio } = useSpeech();
   const [to, setTo] = useState<string>(kids[0]?.id ?? 'all');
+  // A child removed while the page is open is no longer offered (nor kept chosen).
+  useEffect(() => {
+    if (to !== 'all' && !kids.some((k) => k.id === to)) setTo(kids[0]?.id ?? 'all');
+  }, [kids, to]);
   const [piece, setPiece] = useState<string>(pieces[0] ?? NO_PIECE);
   const [raw, setRaw] = useState('');
   const pieceName_ = useId();

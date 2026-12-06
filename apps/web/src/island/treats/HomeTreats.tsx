@@ -35,6 +35,7 @@ import {
 } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
+import { useSyncState } from '@/app/hooks';
 import type { HomeMoment } from '../homeMoments';
 import {
   type ChestLine,
@@ -104,14 +105,24 @@ export default function HomeTreats({
     };
   }, [store, childId, pendingKey, written]);
 
-  // Milestones reached by what just happened (an opening, a request, a build).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once per settle key
+  // Milestones reached by what just happened: an opening, a request or a build here (settleKey),
+  // or what sync brought (a milestone set, a building, a sibling's learning on another tablet).
+  const syncedAt = useSyncState()?.lastSyncAt ?? null;
+  const factsKey = [
+    ...Object.values(island.buildings).map((b) => `${b.buildingId}:${b.level}`),
+    ...Object.entries(island.milestones)
+      .filter(([, m]) => m.reachedTs === null)
+      .map(([id]) => id),
+  ]
+    .sort()
+    .join(',');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per settle key, facts or sync
   useEffect(() => {
     if (!Object.values(island.milestones).some((m) => m.reachedTs === null)) return;
     void import('@number-island/engine')
       .then((engine) => settleMilestones(engine, store, content.store.graph))
       .catch((e) => recordDiagnostic('milestones.settle', e));
-  }, [settleKey]);
+  }, [settleKey, factsKey, syncedAt]);
 
   // Each reached milestone this child has not seen open here joins the queue once (two reached
   // together: two cards, one after the other).
@@ -175,7 +186,13 @@ export default function HomeTreats({
     void (async () => {
       for (const l of lines) {
         if ('text' in l) await audio.sayText(l.text);
-        else await audio.say(l.key, l.building ? { ...l.vars, building: lineWords(l) } : l.vars);
+        else
+          await audio.say(
+            l.key,
+            l.building
+              ? { ...l.vars, building: text(`game.building.${l.building}` as NarrationKey) }
+              : l.vars,
+          );
       }
     })().catch(() => {});
   };
@@ -249,6 +266,7 @@ export default function HomeTreats({
           childId={childId}
           guide={guide}
           onOpened={() => setWritten((n) => n + 1)}
+          onFailed={() => tapped.current.delete(cardGift.giftId)}
           onClose={() => {
             closeMoment();
             focusOn('decor-open');
@@ -424,12 +442,15 @@ function GiftCard({
   childId,
   guide,
   onOpened,
+  onFailed,
   onClose,
 }: {
   gift: WaitingGift;
   childId: ChildId;
   guide: GuideId | undefined;
   onOpened: () => void;
+  /** The write failed: the parcel stays, and a tap tries again. */
+  onFailed: () => void;
   onClose: () => void;
 }) {
   const { store } = useAppServices();
@@ -455,6 +476,7 @@ function GiftCard({
       },
       (e) => {
         recordDiagnostic('gifts.open', e);
+        onFailed();
         // The write failed: the parcel waits for another try, and the card can still be closed.
         setSaved(true);
         throw e;
@@ -542,19 +564,27 @@ function ChestCard({
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
     onShown();
+    // Gone before it closed (its milestone removed meanwhile): its lines stop, and its timer can
+    // never close the card that comes next.
+    let alive = true;
+    const on = () => alive && !closed.current;
     let t = 0;
     void (async () => {
       if (audio) {
         await audio.say('ui.milestone.open');
-        if (!closed.current) await audio.sayText(label);
-        if (!closed.current) await audio.say('ui.milestone.ask');
+        if (on()) await audio.sayText(label);
+        if (on()) await audio.say('ui.milestone.ask');
       }
     })()
       .catch(() => {})
       .finally(() => {
-        if (!closed.current) t = window.setTimeout(close, 4000);
+        if (on()) t = window.setTimeout(close, 4000);
       });
-    return () => window.clearTimeout(t);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+      if (!closed.current) audio?.stop();
+    };
   }, []);
   return (
     <TreatDialog
