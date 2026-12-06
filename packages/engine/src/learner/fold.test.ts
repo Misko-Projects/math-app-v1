@@ -10,13 +10,17 @@ import { A, attempt, B, day, syntheticGraph } from './synthetic.test-support';
 const graph = syntheticGraph();
 const CHILD = '019c0000-0000-7000-8000-0000000c0de1' as ChildId;
 let n = 0;
+const nextN = (): number => {
+  n += 1;
+  return n;
+};
 
 function env(
   type: AnyEventEnvelope['type'],
   payload: unknown,
   ts: number,
   device: string,
-  id = `${ts.toString(16).padStart(12, '0')}-${device}-${(n += 1)}`,
+  id = `${ts.toString(16).padStart(12, '0')}-${device}-${nextN()}`,
 ): AnyEventEnvelope {
   return {
     id,

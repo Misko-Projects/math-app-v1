@@ -103,12 +103,12 @@ test('a parent marks a skill as learned, sees "set by you", the planner moves on
     await page.getByRole('link', { name: 'Skills', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Ada’s skills by area' })).toBeVisible();
     await expect(page.getByTestId('skills-top-line')).toContainText('Being learned now:');
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, 'Skills: the areas');
     await fits(page, 'areas');
     await page.locator('a[href$="/skills/CNT"]').click();
     await expect(page.getByRole('heading', { level: 2, name: /^Counting/ })).toBeVisible();
     await expect(page.getByText('Not ready yet: needs other skills first.')).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, 'Skills: one area');
     await fits(page, 'area');
   });
 
@@ -117,14 +117,14 @@ test('a parent marks a skill as learned, sees "set by you", the planner moves on
     await page.locator(`a[href$="/${SKILL}"]`).click();
     await expect(page.getByRole('heading', { name: 'Last tries counted' })).toBeVisible();
     await expect(page.getByText('Being learned', { exact: true })).toBeVisible();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, 'Skills: the skill page');
     await fits(page, 'skill');
     const mark = page.getByRole('button', { name: 'Mark as learned' });
     await mark.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('The game will stop teaching it');
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await expectNoAxeViolations(page);
+    await expectNoAxeViolations(page, 'Skills: the Mark as learned dialog');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(mark).toBeFocused();
