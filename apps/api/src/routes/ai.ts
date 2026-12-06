@@ -1,21 +1,24 @@
 import {
   type AiFeedbackRequest,
   type AiFeedbackResponse,
+  aiConsentRequestSchema,
   aiFeedbackOutputSchema,
   aiFeedbackRequestSchema,
   type FamilySettings,
   familySettingsSchema,
+  type OkResponse,
 } from '@number-island/shared';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { countCacheHit } from '../ai/budget';
+import { readAiConsent, writeAiConsent } from '../ai/consent';
 import { feedbackCacheKey, readFeedbackCache, writeFeedbackCache } from '../ai/feedback/cache';
-import { carriesPersonalWord, familyPersonalWords } from '../ai/feedback/personal';
+import { carriesPersonalData, familyPersonalData } from '../ai/feedback/personal';
 import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../ai/feedback/prompt';
 import { buildFeedbackInput } from '../ai/feedback/request';
 import { validateFeedback } from '../ai/feedback/validate';
 import { aiGuard } from '../ai/guard';
-import { requireDevice } from '../auth/middleware';
+import { requireDevice, requireParent } from '../auth/middleware';
 import type { Db } from '../db/client';
 import { settings } from '../db/schema';
 import type { AppBindings, Env } from '../env';
@@ -55,7 +58,23 @@ async function familyAi(
 
 const NONE: AiFeedbackResponse = { feedback: null };
 
-export const aiRoutes = new Hono<AppBindings>().post(
+export const aiRoutes = new Hono<AppBindings>();
+
+/** POST /ai/consent: the parent's AI consent (07 §8.6). Parent session only; devices cannot. */
+aiRoutes.post(
+  '/ai/consent',
+  requireJsonContentType,
+  limitBody(1 * KB),
+  requireParent,
+  jsonBody(aiConsentRequestSchema),
+  async (c) => {
+    await writeAiConsent(c.get('db'), c.get('familyId'), c.req.valid('json'), c.get('now'));
+    const res: OkResponse = { ok: true };
+    return c.json(res);
+  },
+);
+
+aiRoutes.post(
   '/ai/feedback',
   requireJsonContentType,
   limitBody(MAX_BODY),
@@ -78,14 +97,21 @@ async function feedback(
   familyId: string,
   body: AiFeedbackRequest,
 ): Promise<AiFeedbackResponse> {
-  const family = await familyAi(db, familyId);
-  if (!family['ai.feedback']) return NONE;
+  // Both switches: the parent's server-side consent, and the synced family switch (either one
+  // off stops the feature at once). A device alone can turn the family switch on, not consent.
+  const [family, consent] = await Promise.all([
+    familyAi(db, familyId),
+    readAiConsent(db, familyId),
+  ]);
+  const enabled = family['ai.feedback'] && consent.feedback;
+  if (!enabled) return NONE;
 
   const input = buildFeedbackInput(body, family['ai.feedbackMode']);
   if (!input) return NONE;
-  // Client text that carries a child's, the family's or a device's name never reaches a provider.
-  if (carriesPersonalWord(input, await familyPersonalWords(db, familyId))) {
-    console.warn('ai feedback: refused (personal word)');
+  // Client text carrying a child's name or birth year, the family's or a device's name never
+  // reaches a provider.
+  if (carriesPersonalData(input, await familyPersonalData(db, familyId))) {
+    console.warn('ai feedback: refused (personal data)');
     return NONE;
   }
 
@@ -104,7 +130,7 @@ async function feedback(
     { db, env, familyId },
     {
       feature: 'feedback',
-      enabled: family['ai.feedback'],
+      enabled,
       inputChars: FEEDBACK_SYSTEM_PROMPT.length + JSON.stringify(input).length,
       maxTokens: FEEDBACK_MAX_TOKENS,
       run: (provider, signal) =>

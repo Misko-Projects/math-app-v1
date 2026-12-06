@@ -120,11 +120,13 @@ export async function aiGuard<T>(ctx: GuardContext, call: GuardCall<T>): Promise
     } catch (error) {
       const failure = error instanceof AiCallError ? error : new AiCallError('unknown');
       lastKind = failure.kind;
-      // A timed-out call, or one whose connection was lost, may still be billed: its usage never
+      // A call that timed out, lost its connection, or failed in a way the adapter cannot classify
+      // (a reply body that broke after its headers, say) may still be billed: its usage never
       // arrived, so the worst case stays booked. Otherwise meter what the provider reported (a
       // refusal or malformed reply is billed; an HTTP error answer is not).
       const billingUnknown =
-        (failure.kind === 'timeout' || failure.kind === 'network') && failure.usage === null;
+        (failure.kind === 'timeout' || failure.kind === 'network' || failure.kind === 'unknown') &&
+        failure.usage === null;
       await settle(ctx.db, reservation, {
         usage: failure.usage,
         keepReserve: billingUnknown,

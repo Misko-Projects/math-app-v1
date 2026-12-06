@@ -405,6 +405,23 @@ export const aiFeedbackResponseSchema = z.object({
 });
 assertType<Equals<z.infer<typeof aiFeedbackResponseSchema>, AiFeedbackResponse>>(true);
 
+// ---------- POST /ai/consent (07 §8.6, 08 §8: AI settings are parent-only) ----------
+
+/**
+ * The parent's AI consent, kept on the server where only a parent session can write it. An AI
+ * feature calls a provider only while both this consent and the synced family switch
+ * (`ai.feedback` …) are on; either one off is the immediate kill switch. Returns `OkResponse`.
+ */
+export interface AiConsentRequest {
+  feedback: boolean;
+  parentSummary: boolean;
+  avatarPhoto: boolean;
+}
+export const aiConsentRequestSchema = z
+  .object({ feedback: z.boolean(), parentSummary: z.boolean(), avatarPhoto: z.boolean() })
+  .strict();
+assertType<Equals<z.infer<typeof aiConsentRequestSchema>, AiConsentRequest>>(true);
+
 // ---------- POST /ai/avatar-from-photo (07 §4) ----------
 
 /** 07 §4: ≤ 2 MB body. Base64 keeps the route JSON-only, as 08 §3 CSRF rules require. */
@@ -613,6 +630,13 @@ export const apiRoutes = {
     auth: 'device',
     request: aiFeedbackRequestSchema,
     response: aiFeedbackResponseSchema,
+  },
+  aiConsent: {
+    method: 'POST',
+    path: '/api/ai/consent',
+    auth: 'parent',
+    request: aiConsentRequestSchema,
+    response: okResponseSchema,
   },
   aiAvatarFromPhoto: {
     method: 'POST',

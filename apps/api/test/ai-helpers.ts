@@ -7,7 +7,7 @@ import {
 import { expect } from 'vitest';
 import type { Env } from '../src/env';
 import { app } from '../src/index';
-import { ORIGIN, pairDevice, setupFamily, syncOk } from './helpers';
+import { api, ORIGIN, pairDevice, setupFamily, syncOk } from './helpers';
 
 // Helpers for the AI tests. Tests never reach a provider: they use MockProvider, or a real
 // provider class with a stub fetch that records what would have been sent.
@@ -45,12 +45,32 @@ export function aiEnv(overrides: Partial<Env> = {}): Env {
   };
 }
 
-/** A family with a paired tablet whose synced family settings set the AI switches. */
+/** POST /api/ai/consent with a parent session cookie. */
+export async function putConsent(
+  cookie: string,
+  consent: { feedback: boolean; parentSummary?: boolean; avatarPhoto?: boolean },
+): Promise<Response> {
+  return api('/api/ai/consent', {
+    method: 'POST',
+    cookie,
+    body: { parentSummary: false, avatarPhoto: false, ...consent },
+  });
+}
+
+/**
+ * A family with a paired tablet whose synced family settings set the AI switches. The parent's
+ * server-side consent follows the feedback switch unless `consent` says otherwise.
+ */
 export async function aiFamily(
-  ai: { feedback: boolean; mode?: 'phrases' | 'text' } | null = { feedback: true },
+  ai: { feedback: boolean; mode?: 'phrases' | 'text'; consent?: boolean } | null = {
+    feedback: true,
+  },
 ) {
   const family = await setupFamily();
   const device = await pairDevice(family.cookie);
+  if (ai !== null && (ai.consent ?? ai.feedback)) {
+    expect((await putConsent(family.cookie, { feedback: true })).status).toBe(200);
+  }
   if (ai !== null) {
     const value = {
       ...defaultFamilySettings('UTC'),
@@ -61,7 +81,7 @@ export async function aiFamily(
       settings: [{ key: 'family', value, updatedAt: Date.now() }],
     });
   }
-  return { familyId: family.familyId, token: device.deviceToken };
+  return { familyId: family.familyId, token: device.deviceToken, cookie: family.cookie };
 }
 
 /** POST /api/ai/feedback through the app with an env override. */

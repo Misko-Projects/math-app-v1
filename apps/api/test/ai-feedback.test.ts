@@ -22,10 +22,11 @@ import {
   openAiError,
   openAiReply,
   postFeedback,
+  putConsent,
   stubFetch,
   VALID_TEXT_REPLY,
 } from './ai-helpers';
-import { ORIGIN, profileFor, syncOk } from './helpers';
+import { api, ORIGIN, pairDevice, profileFor, sync, syncOk } from './helpers';
 
 // POST /api/ai/feedback (07 §2) and GET /api/health's AI fields (07 §1).
 
@@ -107,6 +108,71 @@ describe('POST /api/ai/feedback', () => {
     expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).not.toBeNull();
     const value = { ...defaultFamilySettings('UTC'), 'ai.feedback': false };
     await syncOk(token, { settings: [{ key: 'family', value, updatedAt: Date.now() + 1000 }] });
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toBeNull();
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('keeps the budget booked when a reply breaks after its headers', async () => {
+    // HTTP 200, then the body stream fails: the provider may have billed, usage never arrived.
+    const stub = useOpenAiStub(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"id":"resp_'));
+              controller.error(new Error('connection reset'));
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    const { token } = await aiFamily();
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest(), openAiEnv()))).toBeNull();
+    const calls = stub.sent.length;
+    expect(calls).toBeGreaterThanOrEqual(1);
+    const { results } = await env.DB.prepare(
+      'SELECT SUM(est_cost_micros) AS booked FROM ai_usage',
+    ).all<{ booked: number }>();
+    const booked = results[0]?.booked ?? 0;
+    // The worst case of every attempt stays booked, nothing released.
+    expect(booked).toBeGreaterThan(0);
+    // A cap with no room left for another worst case: the next, different request is refused.
+    const capped = { ...openAiEnv(), AI_MONTHLY_BUDGET_USD: String((booked + 1) / 1_000_000) };
+    await postFeedback(token, feedbackRequest({ childResponse: '5' }), capped);
+    expect(stub.sent).toHaveLength(calls);
+  });
+
+  it('needs the parent’s consent: a device alone cannot turn feedback on', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    // The device syncs a family document with feedback on; the parent never consented.
+    const { token, cookie } = await aiFamily({ feedback: true, consent: false });
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toBeNull();
+    // A device token cannot give consent, and the consent row is neither pushed nor pulled.
+    const byDevice = await api('/api/ai/consent', {
+      method: 'POST',
+      token,
+      body: { feedback: true, parentSummary: false, avatarPhoto: false },
+    });
+    expect(byDevice.status).toBe(401);
+    const pushed = await sync(token, {
+      settings: [
+        {
+          key: 'server:ai-consent',
+          value: { feedback: true, parentSummary: false, avatarPhoto: false },
+          updatedAt: Date.now() + 1000,
+        } as never,
+      ],
+    });
+    expect(pushed.status).toBe(400);
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toBeNull();
+    expect(mock.calls).toHaveLength(0);
+    // The parent consents: feedback runs. The parent withdraws: it stops at once.
+    expect((await putConsent(cookie, { feedback: true })).status).toBe(200);
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toEqual(
+      VALID_TEXT_REPLY,
+    );
+    expect((await putConsent(cookie, { feedback: false })).status).toBe(200);
     expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toBeNull();
     expect(mock.calls).toHaveLength(1);
   });
@@ -278,9 +344,17 @@ describe('POST /api/ai/feedback', () => {
   it('refuses client text that carries a child’s, the family’s or a device’s name', async () => {
     const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
     const { token, familyId } = await aiFamily();
-    await syncOk(token, { profiles: [profileFor(familyId, { name: 'Zephyrine' })] });
+    await syncOk(token, {
+      profiles: [
+        profileFor(familyId, { name: 'Zephyrine', birthYear: 2019 }),
+        profileFor(familyId, { name: 'Q' }),
+      ],
+    });
     const item = feedbackRequest().item;
     const carriers: Partial<AiFeedbackRequest>[] = [
+      // A birth year, and a one-letter nickname.
+      { item: { ...item, promptText: 'Born in 2019: 7 and how many make 10?' } },
+      { item: { ...item, promptText: 'Q has 7. How many more make 10?' } },
       { item: { ...item, promptText: 'Zephyrine has 7. How many more make 10?' } },
       { skill: { id: 'CPS.03', name: 'Partners of 10 for zephyrine' } },
       {
@@ -301,6 +375,15 @@ describe('POST /api/ai/feedback', () => {
     // The same request without the name is answered.
     const plain = await postFeedback(token, feedbackRequest(), openAiEnv());
     expect(await feedbackOf(plain)).toEqual(VALID_TEXT_REPLY);
+    expect(stub.sent).toHaveLength(1);
+  });
+
+  it('screens only caller text: a device named "Grade 2 iPad" blocks nothing', async () => {
+    const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
+    const { token, cookie } = await aiFamily();
+    await pairDevice(cookie, 'Grade 2 iPad');
+    const res = await postFeedback(token, feedbackRequest({ grade: '2' }), openAiEnv());
+    expect(await feedbackOf(res)).toEqual(VALID_TEXT_REPLY);
     expect(stub.sent).toHaveLength(1);
   });
 
