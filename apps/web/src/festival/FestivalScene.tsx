@@ -4,8 +4,11 @@
 //
 // One mechanism, a skin per entry: Storm Watch is soft grey felt clouds and gentle stitched rain
 // over the island that clear to the rainbow when the last item is done (no lightning, no thunder,
-// nothing in danger); a festival hangs its reward pieces over the island, dim while it is on and
-// lit when it is done. No clock anywhere, no numbers, no names: the rings are the places left.
+// nothing in danger). A festival is an evening: a soft evening sky while it is on (the full one at
+// its end), its floats round the island in the shallows (lanterns, drum lanterns or shells, on
+// every island however built: floats.ts) lighting in pairs as the row fills, and its reward pieces
+// on free ground where there is some, dim while it is on and lit when it is done. No clock
+// anywhere, no numbers, no names: the rings are the places left.
 
 import type { ChildProfile, FestivalDef, IslandState } from '@number-island/shared';
 import {
@@ -22,18 +25,27 @@ import {
   useSpeech,
   useUiPreferences,
 } from '@number-island/ui';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { useSession } from '@/app/session/SessionProvider';
 import { useCollection, useIsland, useProfiles } from '@/data/hooks';
 import DecorLayer from '@/island/decorate/DecorLayer';
-import { landBox, roomCrop } from '@/island/layout';
+import { landBox } from '@/island/layout';
 import { familyMembers } from '@/island/shared/family';
 import { badgesFor, CoopRow } from './CoopRow';
 import { festivalDress } from './dress';
+import { FestivalFloats } from './FestivalFloats';
 import { FestivalTurn } from './FestivalTurn';
+import {
+  festivalFloats,
+  floatKindOf,
+  floatObstacles,
+  litSlots,
+  sceneFrame,
+  sceneRoom,
+} from './floats';
 import { markFestivalSeen } from './seen';
 import { festivalFor, settleFestival } from './settle';
 
@@ -175,15 +187,35 @@ export function FestivalScene({
   }, [endSeen, child.id]);
 
   const rings = island?.ringsUnlocked ?? 1;
-  const ring = size.h >= 700 ? (k ? 72 : 64) : k ? 64 : 56;
-  const gap = 12;
-  const panelH = 2 * ring + gap + 32;
-  const portrait = size.h > size.w;
-  const crop = useMemo(() => {
-    const land = landBox(gameData.island, rings);
-    const room = { left: 16, top: 112, right: size.w - 16, bottom: size.h - panelH - 32 };
-    return roomCrop(land, room, size, portrait ? 520 : 800);
-  }, [gameData.island, rings, size, panelH, portrait]);
+  const evening = scene !== null && scene.def.kind !== 'storm-watch';
+  const { ring, gap } = sceneRoom(size, k);
+  // The land framed in the room; a festival's frame also holds its floats (floats.ts).
+  const { crop, floatSize, horizon } = useMemo(
+    () => sceneFrame(gameData.island, rings, size, k, evening),
+    [gameData.island, rings, size, k, evening],
+  );
+  // The floats ride where nothing is built; placed once per island state and size.
+  const sceneDef = scene?.def;
+  const dress = useMemo(
+    () =>
+      island && sceneDef
+        ? festivalDress(
+            gameData,
+            island,
+            collection ?? { decorOwned: {} },
+            sceneDef.kind === 'storm-watch' ? [] : sceneDef.rewardDecor,
+          )
+        : { family: [], event: [] },
+    [island, sceneDef, collection, gameData],
+  );
+  // The floats keep clear of everything built and every piece of decor, the event's included.
+  const floats = useMemo(() => {
+    if (!island || !floatSize) return [];
+    const decor = [...dress.family, ...dress.event].flatMap((i) =>
+      i.pos ? [{ art: i.def.art, pos: i.pos }] : [],
+    );
+    return festivalFloats(gameData, island, floatSize, floatObstacles(gameData, island, decor));
+  }, [island, floatSize, gameData, dress]);
 
   if (!island) return null;
   if (!scene) return <Navigate to={`/play/${child.id}`} replace />;
@@ -207,12 +239,6 @@ export function FestivalScene({
   const Rainbow = decorArtFor('decor/rainbow-arch');
   const rainbowW = land.w * 0.5;
   const terrain = terrainOf(gameData.island, rings);
-  const dress = festivalDress(
-    gameData,
-    island,
-    collection ?? { decorOwned: {} },
-    storm ? [] : def.rewardDecor,
-  );
   const litCount = Math.floor(share * dress.event.length);
   const lit = dress.event.slice(0, litCount);
   const dim = dress.event.slice(litCount);
@@ -227,7 +253,7 @@ export function FestivalScene({
       <IslandScene
         className="absolute inset-0 size-full"
         fit="fill"
-        lighting={!storm && ended ? 'sunset' : 'day'}
+        lighting={evening ? 'sunset' : 'day'}
         // Under the storm's clouds no sun shows.
         bareSky={storm && !ended}
         island={{
@@ -236,6 +262,7 @@ export function FestivalScene({
         }}
         ringsUnlocked={rings}
         roadLength={island.roadLength}
+        horizon={horizon}
         crop={crop}
         title={text(storm ? 'ui.festival.storm' : 'ui.festival.party')}
       >
@@ -253,6 +280,14 @@ export function FestivalScene({
             <Rainbow size={rainbowW} />
           </svg>
         ) : null}
+        {floatSize ? (
+          <FestivalFloats
+            floats={floats}
+            size={floatSize}
+            kind={floatKindOf(def.id)}
+            lit={litSlots(floats, ended ? TOTAL : done.length, TOTAL)}
+          />
+        ) : null}
         {buildings.map((b) => {
           const id = b.art?.replace(/^building\//, '');
           return b.art && buildingArtFor(b.art) && id ? (
@@ -261,17 +296,31 @@ export function FestivalScene({
               id={id as Parameters<typeof PlacedBuilding>[0]['id']}
               plot={b.plot}
               stage={b.level}
+              lighting={evening ? 'sunset' : 'day'}
             />
           ) : null;
         })}
         <DecorLayer items={dress.family} selected={null} terrain={terrain} />
         {/* The festival's pieces: dim while it is on, lit when it is done. */}
-        <DecorLayer items={lit} selected={null} terrain={terrain} />
+        <DecorLayer
+          items={lit}
+          selected={null}
+          terrain={terrain}
+          lighting={ended ? 'sunset' : undefined}
+        />
         <g data-dress="dim" style={{ filter: 'saturate(0.35) brightness(0.92)' }}>
           <DecorLayer items={dim} selected={null} terrain={terrain} />
         </g>
       </IslandScene>
       {storm && !ended ? <StormDress share={share} size={size} /> : null}
+      {/* While the festival is on, its evening is a soft one: a light wash over the sunset. */}
+      {evening && !ended ? (
+        <div
+          className="pointer-events-none absolute inset-0 bg-paper/25"
+          aria-hidden
+          data-dress="soft-evening"
+        />
+      ) : null}
       <header className="absolute top-4 left-4 z-10 flex items-center gap-3">
         <HomeButton onPress={() => navigate(`/play/${child.id}`, { replace: true })} />
       </header>
