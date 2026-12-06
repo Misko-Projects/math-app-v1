@@ -92,6 +92,24 @@ function attemptPayload(
   };
 }
 
+/** Different items with the same mistake, so an alert's examples are not one item three times. */
+const VARIANTS: Readonly<
+  Record<string, (i: number) => { params: Record<string, number | string>; response: number }>
+> = {
+  'MC.count-start-number': (i) => {
+    const a = [5, 7, 6][i % 3] as number;
+    const b = [3, 4, 2][i % 3] as number;
+    return { params: { a, b, op: '+', unknown: 'result' }, response: a + b - 1 };
+  },
+  'MC.teen-reversal': (i) => {
+    const n = 13 + 3 * i;
+    return {
+      params: { n, mode: 'how-many' },
+      response: Number(String(n).split('').reverse().join('')),
+    };
+  },
+};
+
 export interface SeedChild {
   id: string;
   /** Skills the child practises (each needs a template answered with a number). */
@@ -177,8 +195,23 @@ export function playedWeeks(
     const start = now - (k + 1) * DAY - 2 * 60 * MIN;
     for (let i = 0; i < 3; i += 1) {
       const ex = examples[i % examples.length] as (typeof examples)[number];
-      const item = engine.generateItemFromParams(template, ex.params, { seed: 50 + i });
-      const response = (ex.response as { value: number }).value;
+      let made: { item: GeneratedItem; response: number } | null = null;
+      const variant = VARIANTS[id]?.(i);
+      if (variant) {
+        try {
+          made = {
+            item: engine.generateItemFromParams(template, variant.params, { seed: 50 + i }),
+            response: variant.response,
+          };
+        } catch {
+          made = null;
+        }
+      }
+      made ??= {
+        item: engine.generateItemFromParams(template, ex.params, { seed: 50 + i }),
+        response: (ex.response as { value: number }).value,
+      };
+      const { item, response } = made;
       events.push({
         type: 'attempt',
         childId: child.id,

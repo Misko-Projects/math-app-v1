@@ -129,8 +129,20 @@ export function ParentOverview() {
   const paired = Boolean(device?.deviceToken);
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="font-display text-4xl font-extrabold">Overview</h1>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <h1 className="font-display text-4xl font-extrabold">Overview</h1>
+        {children.length > 1 ? (
+          <ChildPicker
+            children={children}
+            chosen={child?.id ?? null}
+            onChoose={(id) => {
+              keepChoice(id);
+              setChoice(id);
+            }}
+          />
+        ) : null}
+      </div>
 
       {profiles === undefined ? (
         <p className="text-lg" role="status">
@@ -140,19 +152,9 @@ export function ParentOverview() {
         <p className="text-lg">No children on this island yet.</p>
       ) : (
         <>
-          {children.length > 1 ? (
-            <ChildPicker
-              children={children}
-              chosen={child?.id ?? null}
-              onChoose={(id) => {
-                keepChoice(id);
-                setChoice(id);
-              }}
-            />
-          ) : null}
-          <p className="text-base text-ink-soft">
+          <p className="-mt-2 text-base text-ink-soft">
             {paired
-              ? `Numbers from this device. Last synced ${formatWhen(lastSyncAt)}, so play on another tablet may not be here yet.`
+              ? `Numbers from this device. Last synced ${formatWhen(lastSyncAt)}, so play on another device may not be here yet.`
               : 'Numbers from this device only.'}
           </p>
           {child ? (
@@ -175,8 +177,8 @@ function ChildPicker({
 }) {
   const name = useId();
   return (
-    <fieldset>
-      <legend className="mb-2 text-lg font-bold">Whose week</legend>
+    <fieldset className="flex flex-wrap items-center gap-3">
+      <legend className="float-left mr-1 text-lg font-bold">Whose week</legend>
       <div className="flex flex-wrap gap-3">
         {children.map((c) => {
           const on = c.id === chosen;
@@ -456,9 +458,9 @@ function DayPicture({ days }: { days: readonly DayView[] }) {
                 className="w-full max-w-8 rounded-t-md bg-sea-deep"
                 style={{ height: `${Math.max(4, Math.round((d.minutes / max) * 64))}px` }}
               />
-            ) : (
+            ) : d.minutes === 0 ? (
               <span className="h-0.5 w-full max-w-8 bg-sand-deep" />
-            )}
+            ) : null}
           </span>
           <span aria-hidden="true" className="text-base font-bold tabular-nums">
             {d.minutes === null ? ' ' : d.minutes === 0 ? '·' : d.minutes}

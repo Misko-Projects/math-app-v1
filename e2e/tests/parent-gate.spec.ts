@@ -158,7 +158,9 @@ test.describe('parent gate', () => {
     for (const d of E2E_FAMILY.pin)
       await page.getByRole('button', { name: d, exact: true }).click();
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await expect(page.getByRole('heading', { name: 'Parent area' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    await page.getByRole('link', { name: 'Family and this device' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Family and this device' })).toBeVisible();
 
     // Diagnostics still opens when the connection drops right after the parent area opened: the
     // parent pages are one on-demand file, so it came with the parent home (no own file to fetch).
@@ -175,7 +177,7 @@ test.describe('parent gate', () => {
       await context.setOffline(false);
     }
     await page.goBack();
-    await expect(page.getByRole('heading', { name: 'Parent area' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Family and this device' })).toBeVisible();
 
     // Back to the island locks the area: the browser's Back shows the gate, not the parent page.
     await page.getByRole('button', { name: 'Back to the island' }).click();
@@ -185,7 +187,7 @@ test.describe('parent gate', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/parent$/);
     await expect(page.getByRole('heading', { name: 'Grown-ups only' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Parent area' })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Parent area' })).toHaveCount(0);
     // This history entry carries the corner hold from moments ago, so the gate may go straight to
     // the PIN pad; otherwise it asks for the hold first. Either way the PIN is still needed.
     const gateLock = page.getByRole('button', { name: 'Grown-ups: press and hold for 2 seconds' });
@@ -194,7 +196,9 @@ test.describe('parent gate', () => {
     // A typed PIN and Enter unlock at once (focus starts on the 1 key).
     await page.keyboard.type(E2E_FAMILY.pin);
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Parent area' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    await page.getByRole('link', { name: 'Family and this device' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Family and this device' })).toBeVisible();
 
     // Signing this device out closes the parent area and ends the parent session. The device no
     // longer syncs: it lands on the join page, which says so; Back returns to the child home.

@@ -143,7 +143,12 @@ function answeredText(
 
 function rightAnswer(item: GeneratedItem | null): number | null {
   const a = item?.answer;
-  return a && a.kind === 'number' ? num(a.value) : null;
+  if (!a) return null;
+  // A number-line item takes its answer as a position on the line, and a manipulative's target
+  // may carry the number it makes (`target.value`); both read as a number.
+  if (a.kind === 'number' || a.kind === 'placement') return num(a.value);
+  if (a.kind === 'state') return num(a.target.value);
+  return null;
 }
 
 /** The example as one sentence. Never throws; never shows params, JSON or ids. */
@@ -164,7 +169,9 @@ export function exampleText(
   }
   // An item whose right answer is what the child gave is not the item the child answered.
   const right = rightAnswer(item);
-  if (item && right !== null && ex.response.kind === 'number' && ex.response.value === right) {
+  const given =
+    ex.response.kind === 'number' || ex.response.kind === 'placement' ? ex.response.value : null;
+  if (item && right !== null && given === right) {
     item = null;
   }
 
