@@ -159,7 +159,8 @@ describe('<ParentGifts>', () => {
     fireEvent.click(screen.getByTestId('milestone-set'));
     const dialog = await screen.findByRole('dialog');
     const [defined] = await ofType(app, 'milestone.defined');
-    const milestoneId = (defined?.payload as { milestoneId: string } | undefined)?.milestoneId ?? '';
+    const milestoneId =
+      (defined?.payload as { milestoneId: string } | undefined)?.milestoneId ?? '';
     // Another tablet reached it meanwhile.
     await app.store.append('milestone.reached', { milestoneId }, { childId: null });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save the change' }));
