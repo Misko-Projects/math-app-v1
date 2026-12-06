@@ -22,7 +22,11 @@ async function aiHealth(db: Db, env: Env, feature: AiFeature) {
   const status = featureStatus(env, feature);
   if (!status.ok) return { available: false, model: null };
   const { model, fallbackModel } = status.config;
-  return { available: true, model: await effectiveModel(modelStatus(db), model, fallbackModel) };
+  try {
+    return { available: true, model: await effectiveModel(modelStatus(db), model, fallbackModel) };
+  } catch {
+    return { available: true, model }; // health never fails on the model-status lookup
+  }
 }
 
 export const app = new Hono<AppBindings>().basePath('/api');

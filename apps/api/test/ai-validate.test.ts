@@ -83,6 +83,15 @@ describe('answer-leak guard (attempt 1)', () => {
     expect(leaksAnswer('It shows seven thirty.', '7:30')).toBe(true);
     expect(leaksAnswer('Which hand is on 7?', '7:30')).toBe(false);
   });
+  it('rejects fractions, o’clock times and money said in words', () => {
+    expect(leaksAnswer('It is one half.', '1/2')).toBe(true);
+    expect(leaksAnswer('Three quarters are shaded.', '3/4')).toBe(true);
+    expect(leaksAnswer('It is three o’clock.', '3:00')).toBe(true);
+    expect(leaksAnswer('That is one dollar and twenty-five cents.', '$1.25')).toBe(true);
+    expect(leaksAnswer('That makes 125 cents.', '$1.25')).toBe(true);
+    expect(leaksAnswer('Count the 25 cents first.', '$1.25')).toBe(false);
+    expect(leaksAnswer('It is forty cents.', '$0.40')).toBe(true);
+  });
   it('rejects revealsAnswer', () => {
     expect(reasonOf(text('Look again.', { revealsAnswer: true }), k)).toBe('reveals_answer');
   });

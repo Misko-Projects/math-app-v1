@@ -36,8 +36,31 @@ const TENS: Record<string, number> = {
   ninety: 90,
 };
 const SCALES: Record<string, number> = { hundred: 100, thousand: 1000 };
+/**
+ * Words that stand for a number on their own: fraction words ("one half" gives away 1/2) and a
+ * dozen. "the third box" then counts as a 3 too, which only errs towards rejecting.
+ */
+const STANDALONE: Record<string, number> = {
+  half: 2,
+  halves: 2,
+  third: 3,
+  thirds: 3,
+  fourth: 4,
+  fourths: 4,
+  quarter: 4,
+  quarters: 4,
+  fifth: 5,
+  fifths: 5,
+  sixth: 6,
+  sixths: 6,
+  eighth: 8,
+  eighths: 8,
+  tenth: 10,
+  tenths: 10,
+  dozen: 12,
+};
 
-/** Cardinal number words only: ordinals ("first", "third") are ordinary hint words. */
+/** Cardinal number words that combine into larger numbers. */
 function isNumberWord(word: string): boolean {
   return word in UNITS || word in TENS || word in SCALES;
 }
@@ -61,7 +84,10 @@ function numberWordValues(words: string[]): number[] {
     if (word === 'and' && inRun && i + 1 < words.length && isNumberWord(words[i + 1] as string)) {
       continue;
     }
-    if (word in UNITS) {
+    if (word in STANDALONE) {
+      flush();
+      out.push(STANDALONE[word] as number);
+    } else if (word in UNITS) {
       const v = UNITS[word] as number;
       // "seven thirty", "two three": a unit after a unit or a teen starts a new number.
       if (inRun && (lastKind === 'unit' || (lastKind === 'ten' && current % 10 !== 0))) flush();
@@ -115,11 +141,34 @@ export function numbersInText(text: string): number[] {
 }
 
 /**
- * The numbers an answer consists of: "7" → [7], "seven" → [7], "7:30" → [7, 30], "3/4" → [3, 4],
- * "$1.25" → [1.25]. Empty for a non-numeric answer such as a choice id.
+ * The ways an answer's numbers can be said, each a list that must all appear: "7" → [[7]],
+ * "7:30" → [[7, 30]], "3/4" → [[3, 4]], "3:00" → [[3, 0], [3]] ("three o'clock"), "$1.25" →
+ * [[1.25], [1, 25], [125]] ("one dollar and twenty-five cents", "125 cents"). Empty for a
+ * non-numeric answer such as a choice id.
  */
-export function answerNumbers(answer: string): number[] {
-  return numbersInText(answer);
+export function answerNumberSets(answer: string): number[][] {
+  const base = numbersInText(answer);
+  if (base.length === 0) return [];
+  const sets = [base];
+  const clock = /^\s*(\d{1,2}):00\s*$/.exec(answer);
+  if (clock) sets.push([Number(clock[1])]);
+  const money = /^\s*\$?\s*(\d+)\.(\d{2})\s*$/.exec(answer);
+  if (money) {
+    const dollars = Number(money[1]);
+    const cents = Number(money[2]);
+    sets.push(dollars > 0 ? [dollars, cents] : [cents], [dollars * 100 + cents]);
+  }
+  return sets;
+}
+
+function allPresent(needed: number[], present: number[]): boolean {
+  const pool = [...present];
+  for (const n of needed) {
+    const at = pool.indexOf(n);
+    if (at === -1) return false;
+    pool.splice(at, 1);
+  }
+  return true;
 }
 
 function normalise(text: string): string {
@@ -144,14 +193,6 @@ export function leaksAnswer(text: string, answer: string): boolean {
   const after = /\d$/.test(target) ? '(?![0-9]|[.,][0-9])' : '';
   if (new RegExp(`(?<![a-z0-9])${escapeRegExp(target)}${after}`).test(said)) return true;
 
-  const needed = answerNumbers(answer);
-  if (needed.length === 0) return false;
   const present = numbersInText(text);
-  const pool = [...present];
-  for (const n of needed) {
-    const at = pool.indexOf(n);
-    if (at === -1) return false;
-    pool.splice(at, 1);
-  }
-  return true;
+  return answerNumberSets(answer).some((needed) => allPresent(needed, present));
 }
