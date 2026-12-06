@@ -36,17 +36,23 @@ export interface FamilyLearner {
   profile: Pick<ChildProfile, 'id' | 'grade'>;
   state: LearnerState;
   /**
-   * The picture as if no placement reset had happened (`DataStore.everSkillStates`), for a child
-   * whose log holds one. Unlock facts take, per skill, the higher of the two: a reset never locks
+   * The pictures of each earlier placement epoch (`DataStore.everSkillStates`), for a child whose
+   * log holds a reset. Unlock facts take, per skill, the highest of them all: a reset never locks
    * again what was earned (#23 slice 5).
    */
-  ever?: LearnerState | null;
+  ever?: readonly LearnerState[] | null;
 }
 
-/** The skills a child has learned (`masteredAt` set) in either picture: one count for every reader. */
+/** Every picture of a learner: the current one, then each earlier epoch's. */
+const picturesOf = (learner: Pick<FamilyLearner, 'state' | 'ever'>): LearnerState[] => [
+  learner.state,
+  ...(learner.ever ?? []),
+];
+
+/** The skills a child has learned (`masteredAt` set) in any picture: one count for every reader. */
 export function learnedSkills(learner: Pick<FamilyLearner, 'state' | 'ever'>): Set<SkillId> {
   const out = new Set<SkillId>();
-  for (const p of learner.ever ? [learner.state, learner.ever] : [learner.state]) {
+  for (const p of picturesOf(learner)) {
     for (const [s, st] of Object.entries(p.skills))
       if ((st?.masteredAt ?? null) !== null) out.add(s as SkillId);
   }
@@ -76,13 +82,13 @@ export function familyFacts(
   now: number,
 ): UnlockFacts {
   const children = learners.map((learner) => {
-    const { profile, state, ever } = learner;
+    const { profile } = learner;
     const model = engine.learnerModelFor(graph, {
       childId: profile.id,
       isK: profile.grade === 'K',
     });
     const learned = learnedSkills(learner);
-    const pictures = ever ? [state, ever] : [state];
+    const pictures = picturesOf(learner);
     return {
       grade: profile.grade,
       atLeast: (s: SkillId, level: 'ready' | 'practiced' | 'mastered') => {

@@ -110,7 +110,8 @@ export function applyGoalsEvent(
         delta: e.payload.delta,
         ...(e.payload.target !== undefined ? { target: e.payload.target } : {}),
       },
-    ];
+      // Kept in fold order (ts, then id), so the stored state too is the same in any arrival order.
+    ].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const goal = weeklyTarget(settings, child);
     const weeks = { ...(own(state._weeks, child) ?? {}), [w]: weekProgress(next) };
     const metBefore = own(state._met, child) ?? [];

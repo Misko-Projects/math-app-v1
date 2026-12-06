@@ -65,7 +65,7 @@ import { isMeasuredInitial, isStrandPayment } from './placementEvents';
 import {
   applyRow,
   childOfSkillsKey,
-  everLearnerState,
+  everLearnerStates,
   expectedVersion,
   FALLBACK_GRADE,
   FAMILY_KEYS,
@@ -240,11 +240,11 @@ export interface DataStore {
   settingsView(): Promise<SettingsView>;
   skillStates(childId: ChildId): Promise<LearnerState | null>;
   /**
-   * The child's learner state as if no placement reset had happened (`everLearnerState`), or
-   * null when the child's log holds no reset (then `skillStates` is the whole picture). Unlock
-   * facts read both, so a reset never locks again what was earned (#23 slice 5).
+   * The child's learner state in each earlier placement epoch (`everLearnerStates`), or null when
+   * the child's log holds no reset (then `skillStates` is the whole picture). Unlock facts read
+   * them all, so a reset never locks again what was earned (#23 slice 5).
    */
-  everSkillStates(childId: ChildId): Promise<LearnerState | null>;
+  everSkillStates(childId: ChildId): Promise<LearnerState[] | null>;
   island(): Promise<IslandState>;
   inventory(): Promise<InventoryState>;
   collection(): Promise<CollectionState>;
@@ -1118,7 +1118,7 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
       const resets = await db.events.where('type').equals('placement.reset').toArray();
       if (!resets.some((r) => r.childId !== null && childKey(r.childId) === key)) return null;
       const profile = await db.profiles.get(childId);
-      return everLearnerState(
+      return everLearnerStates(
         await store.childEvents(childId),
         childId,
         content.graph,

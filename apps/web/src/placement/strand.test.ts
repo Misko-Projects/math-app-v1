@@ -414,6 +414,29 @@ describe('what a mini-placement writes and pays', () => {
     expect(await end(store, p, strand)).toEqual(CARD);
     expect(await shells()).toHaveLength(1);
   });
+
+  it('a placement reset before the next visit still recovers the shell it earned, once (#23 review round 1)', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const placementId = strandPlacementId(p.id, strand);
+    const shells = async () =>
+      ofType(await store.events(), 'goal.progress').filter(
+        (e) => (e.payload as { requestId: string }).requestId === placementId,
+      );
+    await play(store, p, await strandRun(store, p, strand), true);
+    const completed = ofType(await store.events(), 'placement.completed').at(-1);
+    env.clock.advance(60_000);
+    await store.append('placement.reset', { resetId: 'r1' }, { childId: p.id });
+    env.clock.advance(DAY);
+    for (let open = 0; open < 3; open++) await settleStrandPlacements(engine, store, graph, ctx(p));
+    const [shell, ...more] = await shells();
+    expect(more).toEqual([]);
+    const then = { ...store, now: () => completed?.ts ?? 0 };
+    expect(shell?.payload).toMatchObject({
+      weekStart: (await shellOf(then, p.id, placementId)).goal.weekStart,
+    });
+  });
 });
 
 describe('what a mini-placement never touches (the first run and the cargo)', () => {

@@ -1484,8 +1484,8 @@ describe('weekly goals never go down (property)', () => {
           );
           const inOrder = foldGoals(log, settings);
           const arrived = shuffled.reduce((s, e) => applyGoalsEvent(s, e, settings), initGoals());
-          expect(arrived.byChild).toEqual(inOrder.byChild);
-          expect(arrived._met).toEqual(inOrder._met);
+          // The whole state, its kept copies too, not only what readers see.
+          expect(arrived).toEqual(inOrder);
         },
       ),
     );

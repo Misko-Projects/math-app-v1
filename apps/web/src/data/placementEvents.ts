@@ -45,37 +45,78 @@ const sameChild = (e: AnyEventEnvelope, childId: ChildId): boolean =>
 const sortsAtOrBefore = (e: AnyEventEnvelope, cut: { ts: number; id: string }): boolean =>
   e.ts < cut.ts || (e.ts === cut.ts && e.id <= cut.id);
 
-/** The child's newest `placement.reset` in fold order (ts, then id), or null. */
-export function placementReset(
-  events: readonly AnyEventEnvelope[],
-  childId: ChildId,
-): { resetId: string; ts: number; id: string } | null {
-  let cut: { resetId: string; ts: number; id: string } | null = null;
+type Cut = { resetId: string; ts: number; id: string };
+
+/** The child's `placement.reset`s in fold order (ts, then id). */
+function placementResets(events: readonly AnyEventEnvelope[], childId: ChildId): Cut[] {
+  const cuts: Cut[] = [];
   for (const e of events)
-    if (
-      sameChild(e, childId) &&
-      isEvent(e, 'placement.reset') &&
-      (cut === null || !sortsAtOrBefore(e, cut))
-    )
-      cut = { resetId: e.payload.resetId, ts: e.ts, id: e.id };
-  return cut;
+    if (sameChild(e, childId) && isEvent(e, 'placement.reset'))
+      cuts.push({ resetId: e.payload.resetId, ts: e.ts, id: e.id });
+  return cuts.sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** The child's newest `placement.reset` in fold order (ts, then id), or null. */
+export function placementReset(events: readonly AnyEventEnvelope[], childId: ChildId): Cut | null {
+  return placementResets(events, childId).at(-1) ?? null;
+}
+
+/**
+ * Whether a placement id (adventure or strand check) belongs to the run of reset `resetId`. A run
+ * of an earlier reset, or of none, that a tablet left open and answers after the cut is
+ * superseded: its probes and completion would otherwise resume or finish the new adventure.
+ */
+function ofReset(placementId: string, childId: ChildId, resetId: string): boolean {
+  const child = childId.toLowerCase();
+  if (placementId.startsWith(ADVENTURE_PREFIX))
+    return placementId === adventurePlacementId(childId, resetId);
+  if (placementId.startsWith(STRAND_PLACEMENT_PREFIX))
+    return placementId.startsWith(`${STRAND_PLACEMENT_PREFIX}${child}:${resetId}:`);
+  return true;
+}
+
+/** `events` cut at `cut`: the child's events at or before it, and runs of earlier resets, are out. */
+function cutAt<E extends AnyEventEnvelope>(events: readonly E[], childId: ChildId, cut: Cut): E[] {
+  return events.filter(
+    (e) =>
+      !sameChild(e, childId) ||
+      e.type === 'skill.override' ||
+      (!sortsAtOrBefore(e, cut) &&
+        !(
+          (isEvent(e, 'placement.probe') || isEvent(e, 'placement.completed')) &&
+          !ofReset(e.payload.placementId, childId, cut.resetId)
+        )),
+  );
 }
 
 /**
  * The log as the child's placement sees it: the child's events at or before the newest reset are
- * out, except `skill.override`. The ONE cut line; everything placement-shaped reads through it.
- * A log without a reset is returned as it is.
+ * out, except `skill.override`, and so are probes and completions of an adventure or strand check
+ * of an earlier reset (a tablet that kept one open). The ONE cut line; everything placement-shaped
+ * reads through it. A log without a reset is returned as it is.
  */
 export function sinceReset<E extends AnyEventEnvelope>(
   events: readonly E[],
   childId: ChildId,
 ): E[] {
   const cut = placementReset(events, childId);
-  return cut
-    ? events.filter(
-        (e) => !sameChild(e, childId) || e.type === 'skill.override' || !sortsAtOrBefore(e, cut),
-      )
-    : [...events];
+  return cut ? cutAt(events, childId, cut) : [...events];
+}
+
+/**
+ * The log as each earlier placement of the child saw it: the whole log (the first placement),
+ * then the log cut at each reset but the newest (whose picture is the projection's own). Each
+ * epoch's own adventure is the first measured one in it, so folding every epoch is what the
+ * child ever reached (#23 slice 5): a skill one middle adventure assumed is not lost by the next
+ * reset. Empty when the child has no reset.
+ */
+export function earlierEpochs<E extends AnyEventEnvelope>(
+  events: readonly E[],
+  childId: ChildId,
+): E[][] {
+  const cuts = placementResets(events, childId);
+  if (cuts.length === 0) return [];
+  return [[...events], ...cuts.slice(0, -1).map((cut) => cutAt(events, childId, cut))];
 }
 
 /** The child's current adventure id: its own reset's, or the first one's. */
@@ -124,8 +165,8 @@ export function measuredPlacementAt(
  * The events a fold of `childId`'s learner state counts. `projection`: the grade prior counts
  * until a measured initial placement exists. `adventure`: the grade prior never counts. Both read
  * the log since the child's newest reset (`sinceReset`). `ever`: the projection's rules over the
- * whole log, as if no reset had happened: what the child ever reached, which unlock facts read so
- * that a reset never locks again what was earned. Events of other children pass through untouched
+ * log as given, uncut: one of `earlierEpochs`, which unlock facts read so that a reset never
+ * locks again what was earned. Events of other children pass through untouched
  * (the fold ignores them).
  */
 export function countedLearnerEvents<E extends AnyEventEnvelope>(
@@ -133,7 +174,7 @@ export function countedLearnerEvents<E extends AnyEventEnvelope>(
   childId: ChildId,
   purpose: 'projection' | 'adventure' | 'ever',
 ): E[] {
-  // `ever`: the picture as if no reset had happened (unlock facts, #23 slice 5); otherwise the cut.
+  // `ever`: an earlier epoch's log, already cut by the caller (unlock facts, #23 slice 5).
   const events = purpose === 'ever' ? [...all] : sinceReset(all, childId);
   const dropPrior =
     purpose === 'adventure' || events.some((e) => sameChild(e, childId) && isMeasuredInitial(e));

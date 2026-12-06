@@ -26,10 +26,16 @@ function write(k: string, v: string): void {
   }
 }
 
-export const inviteShownOn = (childId: string): string | null => read(key(INVITE, childId));
+// The invitation note names its adventure (`<placementId>|<day>`): after a placement reset the
+// new adventure is a new invitation, even on a day the old one was shown (#23 slice 5).
+export const inviteShownOn = (childId: string, placementId: string): string | null => {
+  const raw = read(key(INVITE, childId));
+  const at = raw?.lastIndexOf('|') ?? -1;
+  return raw && at >= 0 && raw.slice(0, at) === placementId ? raw.slice(at + 1) : null;
+};
 
-export const markInviteShown = (childId: string, day: string): void =>
-  write(key(INVITE, childId), day);
+export const markInviteShown = (childId: string, placementId: string, day: string): void =>
+  write(key(INVITE, childId), `${placementId}|${day}`);
 
 export function restedDay(childId: string): { placementId: string; day: string } | null {
   const raw = read(key(RESTED, childId));

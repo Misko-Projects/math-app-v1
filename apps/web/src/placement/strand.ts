@@ -208,7 +208,9 @@ export function unshelledStrandPlacements(
 ): { placementId: string; ts: number }[] {
   const completed = new Map<string, number>();
   const settled = new Set<string>();
-  for (const e of sinceReset(events, childId)) {
+  // The whole log, not `sinceReset`: a shell earned before a reset is the child's all the same
+  // (the goals fold never sees the cut), and each reset's checks have ids of their own.
+  for (const e of events) {
     if (!sameChild(e, childId)) continue;
     if (isEvent(e, 'placement.completed') && isStrandPlacementId(e.payload.placementId)) {
       const had = completed.get(e.payload.placementId);

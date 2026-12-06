@@ -176,14 +176,17 @@ export default function PlacementScreen({
           }
           if (alive()) onDone();
           return;
-        case 'invite':
-          if (inviteShownOn(child.id) === localDay(now)) {
+        case 'invite': {
+          // The note names this adventure: a reset's new one is invited the same day (#23).
+          const placementId = adventure.run?.placementId ?? '';
+          if (inviteShownOn(child.id, placementId) === localDay(now)) {
             onDone();
             return;
           }
-          markInviteShown(child.id, localDay(now));
+          markInviteShown(child.id, placementId, localDay(now));
           setView({ kind: 'invite', adventure });
           return;
+        }
         case 'play':
           if (adventure.run) await startRunner(adventure.run);
           return;

@@ -252,6 +252,52 @@ describe('the adventure after a reset', () => {
     expect(resumed.run?.placementId).toBe(adventurePlacementId(p.id, 'r1'));
   });
 
+  it('an adventure a tablet kept open across the reset can neither resume nor stand for the new one (review round 1)', async () => {
+    const env = testEnv();
+    const p = kid('2');
+    const store = await open(p, env, 'kept-open');
+    await ensureGradePlacement(engine, store, graph, ctx(p));
+    await startSession(store, p);
+    const first = await today(store, p);
+    if (!first.run) throw new Error('no run');
+    const old = runnerFor(store, p, first.run);
+    await old.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
+    await reset(env, store, p, 'r1');
+    // The old screen goes on after the reset: a probe, then its completion, under the old id.
+    let run = old.run();
+    if (old.current()) run = await old.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
+    // Its budget runs out there: the screen writes the completion under the old id.
+    await store.append(
+      'placement.completed',
+      engine.completePlacement(run.done === null ? { ...run, done: 'budget' } : run),
+      { childId: p.id },
+    );
+    const events = await store.events();
+    const oldId = adventurePlacementId(p.id);
+    expect(
+      events.some(
+        (e) =>
+          e.type === 'placement.completed' &&
+          (e.payload as { placementId: string }).placementId === oldId,
+      ),
+    ).toBe(true);
+    expect(hasMeasuredPlacement(events, p.id)).toBe(false);
+    expect(measuredPlacementAt(events, p.id)).toBeNull();
+    const adv = await today(store, p);
+    expect(adv.status).toBe('invite');
+    expect(adv.run?.placementId).toBe(adventurePlacementId(p.id, 'r1'));
+    expect(
+      firstRunStep({
+        child: { id: p.id, guide: 'guide-a', avatarMade: true } as never,
+        madeHere: false,
+        log: { events, island: { name: 'Isle', buildings: {} } },
+        gameData,
+        boxesDone: false,
+        left: false,
+      }),
+    ).toBe('boxes');
+  });
+
   it('offers the boxes again without the welcome, even to a profile that skips placement', async () => {
     const { env, p, store } = await placed();
     const child = { id: p.id, guide: 'guide-a' as never, avatarMade: true, skipPlacement: true };
@@ -396,6 +442,58 @@ describe('what a reset never touches', () => {
     const facts = familyFacts(engine, graph, island, learners, store.now());
     for (const s of reached) expect(facts.skillAtLeast?.(s, 'practiced'), s).toBe(true);
     expect(facts.maxMasteredCount).toBe(factsBefore.maxMasteredCount);
+    expect(parentFacts(island, learners).maxMasteredCount).toBe(facts.maxMasteredCount);
+  });
+
+  it('a second reset keeps what the adventure between the two reached (review round 1)', async () => {
+    // A real adventure's completion, as the template of two written here.
+    const template = (await (await placed('template')).store.events()).find(
+      isMeasuredInitial,
+    ) as AnyEventEnvelope & { payload: { posterior: Record<string, number>; assumed: string[] } };
+    const extra = template.payload.assumed[0] as SkillId;
+    expect(extra).toBeDefined();
+    const env = testEnv();
+    const p = kid('2', true);
+    const store = await open(p, env, 'middle');
+    const adventure = async (placementId: string, reached: string[]) => {
+      env.clock.advance(60_000);
+      await store.append(
+        'placement.completed',
+        {
+          ...template.payload,
+          placementId,
+          posterior: Object.fromEntries(
+            Object.keys(template.payload.posterior).map((s) => [
+              s,
+              reached.includes(s) ? 0.99 : 0.05,
+            ]),
+          ),
+          assumed: reached,
+        } as never,
+        { childId: p.id },
+      );
+    };
+    // The first adventure reached nothing of `extra`; the one after the first reset reached it.
+    await adventure(adventurePlacementId(p.id), []);
+    await reset(env, store, p, 'r1');
+    await adventure(adventurePlacementId(p.id, 'r1'), [extra]);
+    const firstReached: string[] = [];
+    const island = await store.island();
+    const between = familyFacts(
+      engine,
+      graph,
+      island,
+      await loadFamilyLearners(store, [p]),
+      store.now(),
+    );
+    expect(between.skillAtLeast?.(extra, 'practiced')).toBe(true);
+    await reset(env, store, p, 'r2');
+    const learners = await loadFamilyLearners(store, [p]);
+    expect(learners[0]?.ever).toHaveLength(2);
+    const facts = familyFacts(engine, graph, island, learners, store.now());
+    expect(facts.skillAtLeast?.(extra, 'practiced')).toBe(true);
+    for (const s of firstReached)
+      expect(facts.skillAtLeast?.(s as SkillId, 'practiced'), s).toBe(true);
     expect(parentFacts(island, learners).maxMasteredCount).toBe(facts.maxMasteredCount);
   });
 
