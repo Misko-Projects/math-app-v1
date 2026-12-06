@@ -171,6 +171,8 @@ function ChildOverview({
       {model.noPlay ? (
         <Section title="This week">
           <p>{noPlayText(name)}</p>
+          {/* A parent can mark skills before the first session: those marks still show. */}
+          {model.learned.ok ? <MarkedLine marked={model.learned.value.marked} /> : null}
         </Section>
       ) : (
         <>
@@ -219,18 +221,7 @@ function ChildOverview({
                       <p className="text-base text-ink-soft">{learnedRuleText(name)}</p>
                     </>
                   )}
-                  {marked.length > 0 ? (
-                    <p data-testid="marked-this-week">
-                      {markedLead(marked.length)}{' '}
-                      {marked.map((s, i) => (
-                        <span key={s.id}>
-                          {i > 0 ? (i === marked.length - 1 ? ' and ' : ', ') : null}
-                          <SkillLink skill={s} />
-                        </span>
-                      ))}
-                      .
-                    </p>
-                  ) : null}
+                  <MarkedLine marked={marked} />
                 </>
               )}
             </PartView>
@@ -282,6 +273,23 @@ function SkillLink({ skill }: { skill: SkillName }) {
     >
       {skill.name}
     </Link>
+  );
+}
+
+/** "You marked 2 skills as learned this week: A and B." Nothing when there are none. */
+function MarkedLine({ marked }: { marked: readonly SkillName[] }) {
+  if (marked.length === 0) return null;
+  return (
+    <p data-testid="marked-this-week">
+      {markedLead(marked.length)}{' '}
+      {marked.map((s, i) => (
+        <span key={s.id}>
+          {i > 0 ? (i === marked.length - 1 ? ' and ' : ', ') : null}
+          <SkillLink skill={s} />
+        </span>
+      ))}
+      .
+    </p>
   );
 }
 

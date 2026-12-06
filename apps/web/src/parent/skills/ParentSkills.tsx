@@ -254,6 +254,9 @@ function SkillPage({
   const [done, setDone] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const opener = useRef<HTMLButtonElement | null>(null);
+  // After a change the button that opened the dialog may be gone (a learned skill has no
+  // Mark as learned): focus goes to the sentence that says what happened.
+  const said = useRef<HTMLParagraphElement | null>(null);
   if (!ev) return <NotFound />;
   return (
     <>
@@ -340,7 +343,12 @@ function SkillPage({
           ) : null}
         </div>
         <p className="text-base text-ink-soft">{UNDO_TEXT}</p>
-        <p role="status" className="text-base font-bold">
+        <p
+          ref={said}
+          role="status"
+          tabIndex={-1}
+          className="rounded text-base font-bold focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
           {done}
         </p>
         {failed ? (
@@ -368,10 +376,11 @@ function SkillPage({
             try {
               await onOverride(to);
               setDone(to === 'mastered' ? 'Marked as learned.' : 'Started again.');
+              said.current?.focus();
             } catch {
               setFailed(true);
+              opener.current?.focus();
             }
-            opener.current?.focus();
           }}
         />
       ) : null}

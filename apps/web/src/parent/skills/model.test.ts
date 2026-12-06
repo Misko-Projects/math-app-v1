@@ -268,7 +268,8 @@ describe('the evidence for one skill', () => {
       'Skills that build on it can start now: Skill CNT.B and Skill CNT.D.',
     ]);
     expect(ev?.confirmStartAgain).toEqual([
-      'The game will treat it as new and teach it again. Earlier answers stay in the history, but the tries that count toward learning it start over.',
+      'The game will treat it as new and teach it again.',
+      'Earlier answers stay in the history, but the tries that count toward learning it start over.',
     ]);
   });
 
@@ -279,11 +280,44 @@ describe('the evidence for one skill', () => {
     const ev = evidence(input(entries), 'CNT.B' as SkillId);
     expect(ev?.confirmLearned).toEqual([
       'The game will count it as learned and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game starts teaching it again.',
-      'The skills it needs first are not changed, so the game still teaches Skill CNT.A.',
+      'The skills it needs first are not changed. Still to learn: Skill CNT.A.',
     ]);
-    // Starting it again makes the skill that builds on it (not learned yet) wait.
-    expect(ev?.confirmStartAgain[1]).toBe(
+    // Started again, it waits for its prerequisite (`frontier`), and so does what builds on it.
+    expect(ev?.confirmStartAgain).toEqual([
+      'The game will treat it as new. It teaches it again once these are learned: Skill CNT.A.',
+      'Earlier answers stay in the history, but the tries that count toward learning it start over.',
       'Skills that build on it and are not learned yet wait until it is: Skill CNT.C.',
+    ]);
+  });
+
+  it('marking a skill the placement check only guessed: one missed check undoes it', () => {
+    const entries = base();
+    entries[0] = entry('CNT.A', 'practiced', { assumed: true });
+    const ev = evidence(input(entries), 'CNT.A' as SkillId);
+    expect(ev?.confirmLearned[0]).toBe(
+      'The game will count it as learned and bring it back for a quick check from tomorrow. The placement check only guessed this skill, so if Ada misses that check, the game starts teaching it again.',
     );
+  });
+
+  it('a skill started again keeps "On hold" while its tries are in the log', () => {
+    const entries = base();
+    // After a reset the window is empty, the attempt events stay.
+    entries[1] = entry('CNT.B', 'locked', { override: 'reset' });
+    const events = [
+      { type: 'attempt', ts: NOW - 3 * DAY, payload: { skillId: 'CNT.B' } },
+    ] as unknown as AnyEventEnvelope[];
+    const ev = evidence(input(entries, { events }), 'CNT.B' as SkillId);
+    expect(ev?.row.status).toBe('on-hold');
+    expect(strandRows(input(entries, { events }))[0]?.summary).toContain('1 on hold');
+  });
+
+  it('a skill whose check is due shows under "Due for another look" and its page says due now', () => {
+    const entries = base();
+    // Mastered, its first check a day later is due though retrievability is still high.
+    entries[3] = entry('CNT.D', 'mastered', { override: 'mastered', nextReviewTs: NOW - 1000 });
+    const parts = topParts(input(entries));
+    const due = parts.find((p) => p.label === 'Due for another look');
+    expect(due?.links.map((l) => l.id)).toEqual(['CNT.D']);
+    expect(evidence(input(entries), 'CNT.D' as SkillId)?.next).toBe('Next check: due now.');
   });
 });

@@ -149,8 +149,25 @@ function badgeOf(input: SkillsInput, id: SkillId) {
   return input.badges.find((b) => b.skillId === id) ?? null;
 }
 
+const triedCache = new WeakMap<readonly AnyEventEnvelope[], Set<SkillId>>();
+
+/** Every skill with an attempt in the child's log (a reset keeps the events, not the window). */
+function triedSkills(input: SkillsInput): Set<SkillId> {
+  let tried = triedCache.get(input.events);
+  if (!tried) {
+    tried = new Set();
+    for (const ev of input.events) {
+      if (ev.type === 'attempt') tried.add((ev.payload as AttemptPayload).skillId);
+    }
+    triedCache.set(input.events, tried);
+  }
+  return tried;
+}
+
 function hasHistory(input: SkillsInput, e: SkillMapEntry): boolean {
-  return e.recent.length > 0 || badgeOf(input, e.skillId) !== null;
+  return (
+    e.recent.length > 0 || badgeOf(input, e.skillId) !== null || triedSkills(input).has(e.skillId)
+  );
 }
 
 /** The status the map shows: `locked` with history reads "on hold", never as a loss. */
@@ -227,8 +244,11 @@ export const TOP_LIMIT = 3;
  */
 export function topParts(input: SkillsInput): TopPart[] {
   const map = entryMap(input);
+  const now = input.now;
   const part = (label: string, status: SkillStatus): TopPart | null => {
-    const ids = input.entries.filter((e) => e.status === status).map((e) => e.skillId);
+    const ids = input.entries
+      .filter((e) => e.status === status || (status === 'needs-review' && checkDue(e, now)))
+      .map((e) => e.skillId);
     if (ids.length === 0) return null;
     const links = ids
       .slice(0, TOP_LIMIT)
@@ -287,6 +307,11 @@ function attemptsOf(input: SkillsInput, id: SkillId): Map<number, AttemptPayload
   return out;
 }
 
+/** On the track with its check due (the planner's `dueReviews`): the page says "due now". */
+function checkDue(e: SkillMapEntry, now: number): boolean {
+  return ON_TRACK.has(e.status) && e.nextReviewTs !== null && e.nextReviewTs <= now;
+}
+
 export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
   const map = entryMap(input);
   const e = map.get(id);
@@ -340,7 +365,7 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
   const next =
     e.nextReviewTs === null || !ON_TRACK.has(e.status)
       ? null
-      : e.nextReviewTs <= now
+      : checkDue(e, now)
         ? 'Next check: due now.'
         : `Next check: ${longDay(e.nextReviewTs, timezone, locale)}.`;
 
@@ -383,17 +408,26 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
         )
         .map((l) => l.name);
   const confirmLearned = [
-    `${onTrack(id) ? 'The game will count it as learned' : 'The game will stop teaching it'} and bring it back for a quick check from tomorrow. If ${name} misses two checks in a row, the game starts teaching it again.`,
+    `${onTrack(id) ? 'The game will count it as learned' : 'The game will stop teaching it'} and bring it back for a quick check from tomorrow. ${
+      // The placement check's guess stays a guess (`reviewFailure`): one miss undoes it.
+      e.assumed
+        ? `The placement check only guessed this skill, so if ${name} misses that check, the game starts teaching it again.`
+        : `If ${name} misses two checks in a row, the game starts teaching it again.`
+    }`,
     prereqsOpen.length === 0
       ? 'The skills it needs first are not changed.'
-      : `The skills it needs first are not changed, so the game still teaches ${someOf(prereqsOpen)}.`,
+      : `The skills it needs first are not changed. Still to learn: ${someOf(prereqsOpen)}.`,
     ...(opens.length > 0 ? [`Skills that build on it can start now: ${someOf(opens)}.`] : []),
   ];
   // A reset takes this skill off the track: a dependent not on track waits for it again
   // (`prereqsMet`); a dependent already on the track is not changed.
   const waits = onTrack(id) ? leadsTo.filter((l) => !onTrack(l.id)).map((l) => l.name) : [];
+  // After a reset the skill is taught only once its prerequisites are on the track (`frontier`).
   const confirmStartAgain = [
-    'The game will treat it as new and teach it again. Earlier answers stay in the history, but the tries that count toward learning it start over.',
+    prereqsOpen.length === 0
+      ? 'The game will treat it as new and teach it again.'
+      : `The game will treat it as new. It teaches it again once these are learned: ${someOf(prereqsOpen)}.`,
+    'Earlier answers stay in the history, but the tries that count toward learning it start over.',
     ...(waits.length > 0
       ? [`Skills that build on it and are not learned yet wait until it is: ${someOf(waits)}.`]
       : []),

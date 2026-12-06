@@ -369,10 +369,14 @@ export function IslandHub({
   }, [arrivals.ids, addMoment, closeArrivals]);
   // Badges owed for skills mastered before (or elsewhere: a parent's marks, a sync): written
   // silently once the island's first plan is on screen, in small chunks (`badges.ts`), so they
-  // never delay the requests. Its rules load then, off the shell's path (02 §6a).
-  const planShown = plan !== null;
+  // never delay the requests. Its rules load then, off the shell's path (02 §6a). "On screen"
+  // means the requests themselves: while they step aside (decorate mode opened before the plan
+  // arrived, a moment) the back-fill waits; it starts once per child.
+  const planShown = plan !== null && !aside;
+  const settledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!planShown) return;
+    if (!planShown || settledFor.current === child.id) return;
+    settledFor.current = child.id;
     void import('./badges')
       .then((m) => m.settleBadges(store, child.id))
       .catch((e) => recordDiagnostic('badges.settle', e));

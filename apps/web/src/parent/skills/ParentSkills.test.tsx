@@ -86,6 +86,9 @@ describe('<ParentSkills> a skill’s page', () => {
     // A learned skill offers only "Start again".
     expect(screen.queryByRole('button', { name: 'Mark as learned' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start again' })).toBeTruthy();
+    // The button that opened the dialog is gone: keyboard focus is on what happened, in the page.
+    expect(document.activeElement).toBe(screen.getByText('Marked as learned.'));
+    expect(document.activeElement?.isConnected).toBe(true);
   });
 
   it('an untouched skill offers no "Start again"', async () => {
