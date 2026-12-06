@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { type LocalEvent, localEvents, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
+import {
+  type LocalEvent,
+  localEvents,
+  seedLocalChild,
+  seedLocalEvents,
+} from '../fixtures/localChild';
 import { attemptItem } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
 import { ANSWER, waiting } from '../fixtures/workshopPlay';
@@ -86,14 +91,13 @@ function steppedDown(list: readonly Attempt[]): boolean {
   return false;
 }
 
-// A Kindergarten child plays on a tablet: the journey runs on the tablet project only. The play
-// path depends on the screen (the desktop's items differ), and the parent page's fit step sets
-// its own viewport sizes.
-test.skip(({}, info) => info.project.name !== 'android-tablet', 'a tablet journey');
-
 test('golden journey 5: wrong answers bring hints, an easier tier and an alert for the parent', async ({
   page,
 }) => {
+  // A Kindergarten child plays on a tablet: the journey runs on the tablet project only. The
+  // play path depends on the screen (the desktop's items differ), and the parent page's fit step
+  // sets its own viewport sizes.
+  test.skip(test.info().project.name !== 'android-tablet', 'a tablet journey');
   test.setTimeout(60_000);
   expect(misconception, `${RULE} is shipped content`).toBeTruthy();
   const errors: string[] = [];
@@ -163,7 +167,8 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
         await choices.first().click();
       } else {
         const answer = ANSWER[format];
-        if (!answer) throw new Error(`journey 5 cannot answer "${format}" (fixtures/workshopPlay.ts)`);
+        if (!answer)
+          throw new Error(`journey 5 cannot answer "${format}" (fixtures/workshopPlay.ts)`);
         await answer(stage);
       }
       const wasRetry = retry !== null;
@@ -183,7 +188,11 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
         }
       }).toPass();
       const last = (await localEvents(page)).filter((e) => e.type === 'attempt').at(-1);
-      const p = last?.payload as { templateId: string; seed: number; params: Record<string, number> };
+      const p = last?.payload as {
+        templateId: string;
+        seed: number;
+        params: Record<string, number>;
+      };
       const answer = attemptItem(p.templateId, p.seed, p.params).answer;
       retry =
         answer.kind === 'choice'
@@ -250,17 +259,24 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
     const first = page.getByRole('article').first();
     const button = first.getByRole('button', { name: /^(Show|Hide) / });
     const box = await button.boundingBox();
-    expect(box && box.y + box.height, '960×600: the examples button above the fold').toBeLessThanOrEqual(600);
+    expect(
+      box && box.y + box.height,
+      '960×600: the examples button above the fold',
+    ).toBeLessThanOrEqual(600);
   });
 
   await test.step('a child with no play, and the Family section', async () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByText('Ben', { exact: true }).click();
-    await expect(page.getByText('Ben has no play on this device yet.', { exact: false })).toBeVisible();
+    await expect(
+      page.getByText('Ben has no play on this device yet.', { exact: false }),
+    ).toBeVisible();
     await expect(page.getByText('Nothing to flag.', { exact: false })).toBeVisible();
     await expectNoAxeViolations(page, 'Overview with no play');
     await page.getByRole('link', { name: 'Family and this device' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Family and this device' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Family and this device' }),
+    ).toBeVisible();
     await expectNoAxeViolations(page, 'Family and this device');
   });
 

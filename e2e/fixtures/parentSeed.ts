@@ -134,11 +134,13 @@ export function playedWeeks(
   const events: LocalEvent[] = [];
   const pools = child.skills.map((s) => ({ skillId: s, templates: numberTemplates(s) }));
   const usable = pools.filter((p) => p.templates.length > 0);
-  if (usable.length === 0) throw new Error(`no number-answer template for ${child.skills.join(', ')}`);
+  if (usable.length === 0)
+    throw new Error(`no number-answer template for ${child.skills.join(', ')}`);
 
   // Play days, oldest first: four a week, the last one yesterday.
   const days: number[] = [];
-  for (let d = weeks * 7; d >= 1; d -= 1) if (d % 7 !== 3 && d % 7 !== 5 && d % 7 !== 6) days.push(d);
+  for (let d = weeks * 7; d >= 1; d -= 1)
+    if (d % 7 !== 3 && d % 7 !== 5 && d % 7 !== 6) days.push(d);
   let n = 0;
   for (const d of days) {
     const sessionId = `seed-${child.id.slice(-4)}-${d}`;

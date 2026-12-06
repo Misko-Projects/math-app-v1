@@ -104,17 +104,19 @@ export function ParentOverview() {
         .sort((a, b) => a.createdAt - b.createdAt),
     [profiles],
   );
-  const child: ChildProfile | null =
-    children.find((c) => c.id === choice) ?? children[0] ?? null;
+  const child: ChildProfile | null = children.find((c) => c.id === choice) ?? children[0] ?? null;
   const lastSyncAt = syncState?.lastSyncAt ?? null;
+  const childId = child?.id ?? null;
+  // A finished sync may bring the other tablet's play: its time is part of what is read.
+  const readKey = `${childId}|${lastSyncAt ?? ''}`;
 
   useEffect(() => {
-    if (!child) return;
+    if (childId === null || readKey === '') return;
     let alive = true;
     setReadFailed(false);
-    Promise.all([store.childEvents(child.id), store.skillStates(child.id)]).then(
+    Promise.all([store.childEvents(childId), store.skillStates(childId)]).then(
       ([events, state]) => {
-        if (alive) setData({ childId: child.id, events, state });
+        if (alive) setData({ childId, events, state });
       },
       () => {
         if (alive) setReadFailed(true);
@@ -123,8 +125,7 @@ export function ParentOverview() {
     return () => {
       alive = false;
     };
-    // A finished sync may bring the other tablet's play: read again.
-  }, [store, child?.id, lastSyncAt]);
+  }, [store, childId, readKey]);
 
   const model: OverviewModel | null = useMemo(() => {
     if (!child || !settings || !data || data.childId !== child.id) return null;
@@ -149,7 +150,7 @@ export function ParentOverview() {
         <h1 className="font-display text-4xl font-extrabold short:text-3xl">Overview</h1>
         {children.length > 1 ? (
           <ChildPicker
-            children={children}
+            options={children}
             chosen={child?.id ?? null}
             onChoose={(id) => {
               keepChoice(id);
@@ -183,9 +184,7 @@ export function ParentOverview() {
               </button>
             ) : null}
           </div>
-          {child ? (
-            <ChildOverview name={child.name} model={model} failed={readFailed} />
-          ) : null}
+          {child ? <ChildOverview name={child.name} model={model} failed={readFailed} /> : null}
         </>
       )}
     </div>
@@ -193,11 +192,11 @@ export function ParentOverview() {
 }
 
 function ChildPicker({
-  children,
+  options,
   chosen,
   onChoose,
 }: {
-  children: readonly ChildProfile[];
+  options: readonly ChildProfile[];
   chosen: string | null;
   onChoose: (id: string) => void;
 }) {
@@ -206,7 +205,7 @@ function ChildPicker({
     <fieldset className="flex flex-wrap items-center gap-3">
       <legend className="float-left mr-1 text-lg font-bold">Whose week</legend>
       <div className="flex flex-wrap gap-3">
-        {children.map((c) => {
+        {options.map((c) => {
           const on = c.id === chosen;
           return (
             <label key={c.id} className="cursor-pointer">
@@ -255,7 +254,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function PartView<T>({ part, children }: { part: Part<T>; children: (value: T) => ReactNode }) {
-  return part.ok ? <>{children(part.value)}</> : <p>{PART_FAILED}</p>;
+  return part.ok ? children(part.value) : <p>{PART_FAILED}</p>;
 }
 
 function ChildOverview({

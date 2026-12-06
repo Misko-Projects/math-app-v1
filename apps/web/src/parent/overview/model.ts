@@ -140,7 +140,9 @@ function addDays(isoDate: string, days: number): string {
 }
 
 function daysBetween(fromIso: string, toIso: string): number {
-  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / DAY_MS);
+  return Math.round(
+    (Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / DAY_MS,
+  );
 }
 
 function longDate(isoDate: string): string {
@@ -216,10 +218,8 @@ function weekPart(input: OverviewInput, weekEvents: readonly AnyEventEnvelope[])
   const summary = `${plural(minutes, 'minute')} in ${plural(started, 'session')} since Monday.`;
   const e = signals?.endings ?? { natural: 0, abandoned: 0, other: 0 };
   const parts: string[] = [];
-  if (e.natural > 0)
-    parts.push(`${e.natural} ended with the goodbye at the end of playtime`);
-  if (e.abandoned > 0)
-    parts.push(`${e.abandoned} stopped partway because the app was closed`);
+  if (e.natural > 0) parts.push(`${e.natural} ended with the goodbye at the end of playtime`);
+  if (e.abandoned > 0) parts.push(`${e.abandoned} stopped partway because the app was closed`);
   if (e.other > 0)
     parts.push(`${e.other} ended when ${child.name} chose to stop or a time limit was reached`);
   const endings =
@@ -287,7 +287,9 @@ function learnedPart(input: OverviewInput): SkillGroup[] {
     return at !== null && inWeekOf(at, now, timezone);
   });
   if (learned.length <= GROUP_ABOVE) {
-    return learned.length === 0 ? [] : [{ title: null, skills: learned.map((id) => skillName(graph, id)) }];
+    return learned.length === 0
+      ? []
+      : [{ title: null, skills: learned.map((id) => skillName(graph, id)) }];
   }
   const byStrand = new Map<string, string[]>();
   for (const id of learned) {
