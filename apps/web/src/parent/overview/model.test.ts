@@ -197,6 +197,27 @@ describe('this week', () => {
       'No play on this device since Monday. Last played on Sunday, November 1.',
     );
   });
+
+  it('a Sunday session that plays on past midnight keeps its totals on Sunday and owns the Monday play (review round 2)', () => {
+    // Started Sunday, November 1, 23:55 EST; a question at Monday 00:01; ended Monday 00:03.
+    const sundayLate = Date.parse('2026-11-02T04:55:00Z');
+    const sessionId = 'sun-late';
+    const events = [
+      env('session.started', { sessionId, budgetMinutes: 15, trigger: 'child' }, sundayLate),
+      attempt(sundayLate + 6 * MIN),
+      env(
+        'session.ended',
+        { sessionId, reason: 'wind-down', activeMs: 8 * MIN, mathMs: 4 * MIN, items: 3 },
+        sundayLate + 8 * MIN,
+      ),
+    ];
+    const m = overviewModel(input({ events }));
+    expect(m.week).toEqual({ ok: true, value: null });
+    expect(m.quietWeek).toBe(
+      'No session has started since Monday. The last one began before Monday and went on until Monday, November 2.',
+    );
+    expect(m.quietWeek).not.toMatch(/No play/);
+  });
 });
 
 describe('how hard it feels', () => {
@@ -287,6 +308,36 @@ describe('alerts', () => {
     // A wrong-answer alert has no such line.
     const wrong = overviewModel(input({ events }));
     expect(wrong.alerts.ok && wrong.alerts.value.every((a) => a.rightAnswers === null)).toBe(true);
+  });
+
+  it('right or wrong is told from every match, not only the three examples shown (review round 2)', () => {
+    const recount = (h: number, correct: boolean) =>
+      attempt(at(h), {
+        skillId: 'CNT.04' as SkillId,
+        correct,
+        response: { kind: 'number', value: correct ? 4 : 5 },
+        misconceptionIds: ['MC.recount-from-one'],
+      });
+    // One wrong, then three right: the examples are the three right ones.
+    const wrongFirst = overviewModel(
+      input({ events: [recount(0, false), recount(1, true), recount(2, true), recount(3, true)] }),
+    );
+    if (!wrongFirst.alerts.ok) throw new Error('alerts failed');
+    expect(wrongFirst.alerts.value[0]?.howOften).toMatch(/^In 4 of /);
+    expect(wrongFirst.alerts.value[0]?.examples).toHaveLength(3);
+    expect(wrongFirst.alerts.value[0]?.rightAnswers).toBe(
+      'Some answers were right: what the game noticed is how Ada got there.',
+    );
+    // One right, then three wrong: the only right answer is not among the examples.
+    const rightFirst = overviewModel(
+      input({
+        events: [recount(0, true), recount(1, false), recount(2, false), recount(3, false)],
+      }),
+    );
+    if (!rightFirst.alerts.ok) throw new Error('alerts failed');
+    expect(rightFirst.alerts.value[0]?.rightAnswers).toBe(
+      'Some answers were right: what the game noticed is how Ada got there.',
+    );
   });
 
   it('never use or name another child', () => {

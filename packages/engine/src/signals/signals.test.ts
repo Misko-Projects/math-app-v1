@@ -280,6 +280,7 @@ describe('misconceptionAlerts (04 §6.4 rule 5)', () => {
       misconceptionId: M1,
       skillId: A,
       count: 4,
+      rightCount: 0,
       tries: 4,
       lastTs: T0 + 4 * MIN,
       examples: [4, 3, 2].map((k) => ({
@@ -293,6 +294,16 @@ describe('misconceptionAlerts (04 §6.4 rule 5)', () => {
       parentTip: specs[0]?.parentTip ?? null,
       remediation: [B, A],
     });
+  });
+
+  it('counts right answers over every match, beyond the 3 examples (review round 2)', () => {
+    const events = [true, false, false, false].map((correct, k) =>
+      hit(A, T0 + k * MIN, [M1], { correct }),
+    );
+    const [alert] = misconceptionAlerts(events, CHILD, specs);
+    expect(alert?.count).toBe(4);
+    expect(alert?.rightCount).toBe(1);
+    expect(alert?.examples.some((ex) => ex.correct)).toBe(false);
   });
 
   it('an unknown misconception id still alerts, with no tip and no remediation', () => {

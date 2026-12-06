@@ -100,6 +100,8 @@ export interface MisconceptionAlert {
   skillId: SkillId;
   /** Matching attempts among the child's last 10 non-placement attempts on the skill. */
   count: number;
+  /** How many of the `count` matches were right answers (a process rule can match those). */
+  rightCount: number;
   /** The attempts looked at on the skill: its last 10 non-placement attempts, or fewer. */
   tries: number;
   /** ts of the newest matching attempt. */
@@ -145,6 +147,7 @@ export function misconceptionAlerts(
         misconceptionId,
         skillId,
         count: hits.length,
+        rightCount: hits.filter((h) => h.payload.correct).length,
         tries: window.length,
         lastTs: (newestFirst[0] as (typeof hits)[number]).ts,
         examples: newestFirst.slice(0, MISCONCEPTION_EXAMPLES).map((h) => ({

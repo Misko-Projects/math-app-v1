@@ -195,9 +195,11 @@ function alertsPart(input: OverviewInput): AlertView[] {
         skill: skillName(graph, a.skillId),
         howOften: `In ${a.count} of ${child.name}’s last ${plural(a.tries, 'try', 'tries')} on this skill.`,
         lastSeen: `Last seen ${whenSeen(a.lastTs, now, timezone)}.`,
-        rightAnswers: a.examples.some((ex) => ex.correct)
-          ? `${a.examples.every((ex) => ex.correct) ? 'The answers were right' : 'Some answers were right'}: what the game noticed is how ${child.name} got there.`
-          : null,
+        // Counted over every match, not only the examples shown.
+        rightAnswers:
+          a.rightCount > 0
+            ? `${a.rightCount === a.count ? 'The answers were right' : 'Some answers were right'}: what the game noticed is how ${child.name} got there.`
+            : null,
         tip: spec?.parentTip?.trim() || null,
         examples,
       };
@@ -240,15 +242,20 @@ function weekPart(input: OverviewInput, weekEvents: readonly AnyEventEnvelope[])
 }
 
 function quietWeekText(input: OverviewInput): string {
-  const { events, timezone } = input;
+  const { events, timezone, now } = input;
   let last: number | null = null;
   for (const e of events) {
     if (isEvent(e, 'attempt') || isEvent(e, 'session.ended')) {
       if (last === null || e.ts > last) last = e.ts;
     }
   }
-  const base = 'No play on this device since Monday.';
-  return last === null ? base : `${base} Last played on ${longDate(localDateOf(last, timezone))}.`;
+  if (last === null) return 'No play on this device since Monday.';
+  const lastDay = longDate(localDateOf(last, timezone));
+  // A session that began before Monday is counted on its start day, but its play after midnight is
+  // still play this week: say so rather than "no play".
+  if (inWeekOf(last, now, timezone))
+    return `No session has started since Monday. The last one began before Monday and went on until ${lastDay}.`;
+  return `No play on this device since Monday. Last played on ${lastDay}.`;
 }
 
 function accuracyPart(input: OverviewInput): AccuracyView {
