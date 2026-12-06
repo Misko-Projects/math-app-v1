@@ -25,6 +25,7 @@ import {
 } from '@number-island/ui';
 import { GiftParcelArt, TreasureChestArt } from '@number-island/ui/treats-art';
 import {
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
   useCallback,
@@ -169,12 +170,27 @@ export default function HomeTreats({
           ...(l.building ? { building: text(`game.building.${l.building}` as NarrationKey) } : {}),
         });
   const [chestWords, setChestWords] = useState<string | null>(null);
+  // Which tap's words are showing: a later tap, or a tap anywhere, ends the earlier lines.
+  const chestTap = useRef(0);
   useEffect(() => {
     if (!chestWords) return;
-    const t = window.setTimeout(() => setChestWords(null), 8000);
-    return () => window.clearTimeout(t);
-  }, [chestWords]);
+    // Any tap anywhere ends the words at once. The listener only watches (capture, passive),
+    // so the tap still reaches what it was aimed at.
+    const end = () => {
+      chestTap.current += 1;
+      audio?.stop();
+      setChestWords(null);
+    };
+    window.addEventListener('pointerdown', end, { capture: true, passive: true });
+    // Without a voice the words stay a while for reading.
+    const t = audio ? 0 : window.setTimeout(end, 8000);
+    return () => {
+      window.removeEventListener('pointerdown', end, { capture: true });
+      window.clearTimeout(t);
+    };
+  }, [chestWords, audio]);
   const tapChest = () => {
+    const tap = ++chestTap.current;
     const lines = chestLines(waiting);
     // Each line ends as a sentence on screen (a grown-up's words may have no full stop).
     setChestWords(
@@ -187,6 +203,7 @@ export default function HomeTreats({
     audio.stop();
     void (async () => {
       for (const l of lines) {
+        if (chestTap.current !== tap) return;
         if ('text' in l) await audio.sayText(l.text);
         else
           await audio.say(
@@ -196,7 +213,12 @@ export default function HomeTreats({
               : l.vars,
           );
       }
-    })().catch(() => {});
+    })()
+      .catch(() => {})
+      // The words go when the voice has said them (unless another tap already ended them).
+      .finally(() => {
+        if (chestTap.current === tap) setChestWords(null);
+      });
   };
 
   const showingGift = current?.kind === 'gift' && free;
@@ -222,10 +244,11 @@ export default function HomeTreats({
             addMoment({ kind: 'gift', giftId: gift.giftId });
           }}
           nudge={!reduced}
+          compact={textLabels}
           testId="gift-parcel"
           data={{ 'data-gift': gift.giftId, 'data-count': String(gifts?.length ?? 0) }}
         >
-          <GiftParcelArt size={80} />
+          <GiftParcelArt size={textLabels ? 54 : 80} />
         </TreatButton>
       ) : null}
       {waiting.length > 0 ? (
@@ -236,10 +259,11 @@ export default function HomeTreats({
             disabled={!free}
             onPress={tapChest}
             nudge={false}
+            compact={textLabels}
             testId="milestone-chest"
             data={{ 'data-milestones': chestKey, 'data-count': String(waiting.length) }}
           >
-            <TreasureChestArt size={80} />
+            <TreasureChestArt size={textLabels ? 54 : 80} />
             {waiting.length > 1 ? (
               <span
                 className="absolute -top-1 -right-1 flex size-8 items-center justify-center rounded-full bg-paper font-display text-lg font-bold text-ink ring-2 ring-sand-deep"
@@ -252,7 +276,8 @@ export default function HomeTreats({
           {chestWords ? (
             // Beside the chest, over the map: it takes no room of its own (the land does not move).
             <span
-              className="absolute top-0 left-full z-10 ml-3 w-max max-w-[20rem]"
+              className="ni-chest-words absolute top-0 left-full z-10 ml-3 w-max max-w-[20rem]"
+              style={{ '--chest-mid': textLabels ? '32px' : '46px' } as CSSProperties}
               data-testid="milestone-words"
               aria-live="polite"
             >
@@ -307,6 +332,7 @@ function TreatButton({
   disabled,
   onPress,
   nudge,
+  compact,
   testId,
   data,
   children,
@@ -317,6 +343,8 @@ function TreatButton({
   disabled: boolean;
   onPress: () => void;
   nudge: boolean;
+  /** Grade 2's captioned row: 64 px tiles (the kit's minimum target), so the row costs the map little. */
+  compact: boolean;
   testId: string;
   data: Record<`data-${string}`, string>;
   children: ReactNode;
@@ -340,7 +368,9 @@ function TreatButton({
     return () => window.clearInterval(t);
   }, [nudge]);
   return (
-    <span className="ni-iconbtn-wrap">
+    // Grade 2: the caption on one line beside its tile, so the row is only a tile tall (the map
+    // gives up no more than 15% of its width to it at 960 × 600).
+    <span className={compact ? 'flex items-center gap-2' : 'ni-iconbtn-wrap'}>
       <button
         ref={ref}
         type="button"
@@ -349,12 +379,15 @@ function TreatButton({
         onClick={onPress}
         data-testid={testId}
         {...data}
-        className="relative flex size-[92px] items-center justify-center rounded-card bg-paper/85 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95 disabled:opacity-100"
+        className={`relative flex ${compact ? 'size-[64px]' : 'size-[92px]'} items-center justify-center rounded-card bg-paper/85 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95 disabled:opacity-100`}
       >
         {children}
       </button>
       {caption ? (
-        <span className="ni-caption" aria-hidden>
+        <span
+          className={compact ? 'ni-caption max-w-none whitespace-nowrap text-left' : 'ni-caption'}
+          aria-hidden
+        >
           {caption}
         </span>
       ) : null}
@@ -557,6 +590,8 @@ function ChestCard({
   const { audio } = useSpeech();
   const text = useNarrationText();
   const closed = useRef(false);
+  const replayed = useRef(false);
+  const timer = useRef(0);
   const close = useCallback(() => {
     if (closed.current) return;
     closed.current = true;
@@ -569,8 +604,8 @@ function ChestCard({
     // Gone before it closed (its milestone removed meanwhile): its lines stop, and its timer can
     // never close the card that comes next.
     let alive = true;
-    const on = () => alive && !closed.current;
-    let t = 0;
+    // A replay takes over: the card's own lines stop and it waits for the child to close it.
+    const on = () => alive && !closed.current && !replayed.current;
     void (async () => {
       if (audio) {
         await audio.say('ui.milestone.open');
@@ -580,14 +615,22 @@ function ChestCard({
     })()
       .catch(() => {})
       .finally(() => {
-        if (on()) t = window.setTimeout(close, 4000);
+        if (on()) timer.current = window.setTimeout(close, 4000);
       });
     return () => {
       alive = false;
-      window.clearTimeout(t);
+      window.clearTimeout(timer.current);
       if (!closed.current) audio?.stop();
     };
   }, []);
+  // The treat again. A child who asked to hear it is listening: the card's own lines and its
+  // closing timer end, and the X (or Escape, or a tap outside) closes it.
+  const replay = () => {
+    replayed.current = true;
+    window.clearTimeout(timer.current);
+    audio?.stop();
+    void audio?.sayText(label).catch(() => {});
+  };
   return (
     <TreatDialog
       label={`${text('ui.milestone.open')} ${label}`}
@@ -599,8 +642,12 @@ function ChestCard({
         <Guide guide={guide} mood="cheer" height={150} />
       </span>
       <TreasureChestArt open size={200} />
-      <span className="max-w-[18rem] self-center" data-testid="milestone-card-words">
-        <SpeechBubble words={label} tail="left" />
+      {/* As on the gift card: the words, and under them the button that says them again. */}
+      <span className="flex max-w-[18rem] flex-col items-start gap-2 self-center">
+        <span data-testid="milestone-card-words">
+          <SpeechBubble words={label} tail="left" onPress={replay} />
+        </span>
+        <ReplayButton onPress={replay} />
       </span>
     </TreatDialog>
   );

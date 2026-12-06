@@ -318,3 +318,70 @@ describe('<HomeTreats> round 1 review fixes', () => {
     expect(sayText).not.toHaveBeenCalledWith('Pancakes');
   });
 });
+
+describe('<HomeTreats> look fixes before merge', () => {
+  const chestSeed = (a: AppServices) =>
+    a.store.append(
+      'milestone.defined',
+      { milestoneId: 'm1', label: 'Picnic', trigger: { building: 'shell-cottage' } },
+      { childId: null },
+    );
+
+  it('the chest’s words go when the voice ends', async () => {
+    const app = await renderHome(chestSeed);
+    let done = () => {};
+    vi.spyOn(app.audio, 'say').mockImplementation(
+      (() =>
+        new Promise<void>((r) => {
+          done = r;
+        })) as never,
+    );
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    fireEvent.click(await screen.findByTestId('milestone-chest'));
+    await screen.findByTestId('milestone-words');
+    // Each line in turn: the words stay while the voice is speaking.
+    for (let i = 0; i < 4 && screen.queryByTestId('milestone-words'); i += 1) {
+      await act(async () => done());
+    }
+    await waitFor(() => expect(screen.queryByTestId('milestone-words')).toBeNull());
+  });
+
+  it('a tap anywhere ends the chest’s words at once, and still reaches what it was aimed at', async () => {
+    const app = await renderHome(chestSeed);
+    vi.spyOn(app.audio, 'say').mockImplementation((() => new Promise<void>(() => {})) as never);
+    const stop = vi.spyOn(app.audio, 'stop');
+    fireEvent.click(await screen.findByTestId('milestone-chest'));
+    await screen.findByTestId('milestone-words');
+    const other = screen.getByTestId('decor-open');
+    const clicked = vi.fn();
+    other.addEventListener('click', clicked);
+    stop.mockClear();
+    fireEvent.pointerDown(other);
+    fireEvent.click(other);
+    await waitFor(() => expect(screen.queryByTestId('milestone-words')).toBeNull());
+    expect(stop).toHaveBeenCalled();
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('the chest card says the treat again from its replay button, and then waits to be closed', async () => {
+    const app = await renderHome(async (a) => {
+      await chestSeed(a);
+      await a.store.append('milestone.reached', { milestoneId: 'm1' }, { childId: null });
+    });
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    const sayText = vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const card = await screen.findByTestId('milestone-card');
+    await waitFor(() => expect(sayText).toHaveBeenCalledWith('Picnic'));
+    sayText.mockClear();
+    // The replay button: the card's one button besides the words and the close (its label comes
+    // from the narration table, which this harness does not load).
+    const replay = [...card.querySelectorAll('button')].find(
+      (b) =>
+        b.getAttribute('aria-label') !== 'Picnic' && b.getAttribute('aria-label') !== 'Go back',
+    );
+    expect(replay).toBeTruthy();
+    fireEvent.click(replay as HTMLButtonElement);
+    expect(sayText).toHaveBeenCalledWith('Picnic');
+    expect(screen.getByTestId('milestone-card')).toBe(card);
+  });
+});

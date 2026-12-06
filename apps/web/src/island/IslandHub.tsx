@@ -839,7 +839,7 @@ export function IslandHub({
             the land is drawn below it (it is empty, and takes no room, when nothing waits). */}
         {island && treats ? (
           <div
-            className="pointer-events-none absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex min-h-[92px] items-start gap-3 *:pointer-events-auto"
+            className="pointer-events-none absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex min-h-[64px] items-start gap-3 *:pointer-events-auto"
             // Below Home and its caption (text mode), whatever the screen's height.
             style={{
               top: 'calc(max(1rem, env(safe-area-inset-top)) + clamp(96px, 16vh, 128px) + 16px)',

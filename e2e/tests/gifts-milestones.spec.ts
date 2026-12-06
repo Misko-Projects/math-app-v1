@@ -191,6 +191,28 @@ async function targets(page: Page): Promise<{ what: string; w: number; h: number
   });
 }
 
+/** Kindergarten's approved cost of the row at 960 × 600 (its 92 px tiles under Home). */
+const MIN_K = 0.82;
+
+/** Closes the cards that open by themselves on arrival (a newcomer, a reached chest). */
+async function closeArrivalCards(page: Page) {
+  for (let i = 0; i < 4; i += 1) {
+    const card = page.locator('[data-testid="arrival"], [data-testid="milestone-card"]');
+    if ((await card.count()) === 0) {
+      await page.waitForTimeout(0);
+      break;
+    }
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+  }
+}
+
+/** The island's land on screen, in CSS px (the map's main thing; the row must not shrink it much). */
+async function landWidth(page: Page): Promise<number> {
+  const box = await page.locator('[data-layer="island"]').first().boundingBox();
+  return Math.round(box?.width ?? 0);
+}
+
 for (const child of [ADA, BEN]) {
   for (const viewport of [
     { width: 960, height: 600 },
@@ -204,21 +226,33 @@ for (const child of [ADA, BEN]) {
       await quietNarration(page);
       await page.setViewportSize(viewport);
       await seedLocalChild(page, ADA, BEN);
-      await seedLocalEvents(page, [...sharedIslandEvents, ...TREATS]);
+      await seedLocalEvents(page, sharedIslandEvents);
+      // The same home with no row first: the island's width it gives up to the row is measured.
+      await page.getByTestId('tap-to-start').click();
+      await page.getByRole('button', { name: child.name, exact: true }).click();
+      await expect(page.getByTestId('child-home')).toBeVisible();
+      await closeArrivalCards(page);
+      await expect(page.getByTestId('home-treats')).toHaveCount(0);
+      await expect.poll(() => landWidth(page)).toBeGreaterThan(0);
+      const bare = await landWidth(page);
+      await seedLocalEvents(page, TREATS);
+      await page.goto('/');
       await page.getByTestId('tap-to-start').click();
       await page.getByRole('button', { name: child.name, exact: true }).click();
       await expect(page.getByTestId('child-home')).toBeVisible();
       // Cards that open by themselves on arrival (a newcomer, the reached chest) go first.
-      for (let i = 0; i < 4; i += 1) {
-        const card = page.locator('[data-testid="arrival"], [data-testid="milestone-card"]');
-        if ((await card.count()) === 0) {
-          await page.waitForTimeout(0);
-          break;
-        }
-        await page.keyboard.press('Escape');
-        await expect(card).toHaveCount(0);
-      }
+      await closeArrivalCards(page);
       await expect(page.getByTestId('gift-parcel')).toBeVisible();
+      // The land settles once the row is measured; then its width with the row is read.
+      await expect.poll(() => landWidth(page)).toBeLessThan(bare);
+      await page.waitForTimeout(300);
+      const withRow = await landWidth(page);
+      const widths = `island ${bare} px with no row, ${withRow} px with the row (${Math.round((withRow / bare) * 100)}%)`;
+      test.info().annotations.push({ type: 'widths', description: widths });
+      console.log(`widths ${child.name} ${viewport.width}×${viewport.height}: ${widths}`);
+      // The row keeps at least 85% of the island's width in grade 2 (with its captions it once cost
+      // a third of the map); kindergarten keeps the cost it was approved at.
+      expect(withRow / bare, widths).toBeGreaterThanOrEqual(child.grade === 'K' ? MIN_K : 0.85);
       await expect(page.getByTestId('milestone-chest')).toBeVisible();
       const caption = page.getByTestId('home-treats').getByText('A present');
       if (child.grade === 'K') await expect(caption).toHaveCount(0);
