@@ -294,8 +294,12 @@ test('while a plot is chosen, every tap reaches the control under it (960 × 600
   // arrival card shows (#25), and a tap sends it away before the home is used.
   const arrival = page.getByTestId('arrival');
   await expect(arrival).toBeVisible();
-  await arrival.click();
-  await expect(arrival).toHaveCount(0);
+  // A tap can land while the card is still coming in, and a second card can follow the first
+  // (each arrival is its own card): tap until none is left.
+  await expect(async () => {
+    if ((await arrival.count()) > 0) await arrival.click();
+    await expect(arrival).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Build', exact: true }).click();
   const sheet = page.getByTestId('build-sheet');
   await expect(sheet).toBeVisible();
@@ -365,8 +369,12 @@ test('a plot under the way back is not offered (960 × 680, a 1 × 1 home, the r
   // is free: an arrival card shows (#25), and a tap sends it away before the home is used.
   const arrival = page.getByTestId('arrival');
   await expect(arrival).toBeVisible();
-  await arrival.click();
-  await expect(arrival).toHaveCount(0);
+  // A tap can land while the card is still coming in, and a second card can follow the first
+  // (each arrival is its own card): tap until none is left.
+  await expect(async () => {
+    if ((await arrival.count()) > 0) await arrival.click();
+    await expect(arrival).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Build', exact: true }).click();
   const sheet = page.getByTestId('build-sheet');
   await expect(sheet).toBeVisible();

@@ -1,5 +1,5 @@
 // One order for the home's moments (#25; 05 §5, §7): the arrival card, the mastery moment and the
-// full-jar moment (slices to come add a festival, a gift and a treasure chest: one entry each in
+// full-jar moment, the end of the weekly event (slices to come add a gift and a treasure chest: one entry each in
 // MOMENT_RANK and one case where the home draws them). Never two at once, and never while the home
 // is not free (a sheet, placing, construction, the stone walk, the book, a first-run moment). Each
 // card is 4 s at most or one tap and is spoken once.
@@ -16,7 +16,9 @@ import { useCallback, useEffect, useState } from 'react';
 export type HomeMoment =
   | { kind: 'mastery'; skills: SkillId[]; workshopId: string }
   | { kind: 'jar-full'; places: number; shells: number }
-  | { kind: 'arrival'; ids: ResidentId[] };
+  | { kind: 'arrival'; ids: ResidentId[] }
+  /** The family finished its weekly event (#25 slice 3): its `occurrence`, shown once per child. */
+  | { kind: 'festival-done'; occurrence: number };
 
 export type MomentKind = HomeMoment['kind'];
 
@@ -24,7 +26,8 @@ export type MomentKind = HomeMoment['kind'];
 export const MOMENT_RANK: Record<MomentKind, number> = {
   mastery: 1,
   'jar-full': 2,
-  arrival: 3,
+  'festival-done': 3,
+  arrival: 4,
 };
 
 export const MAX_AFTER_REQUEST = 2;

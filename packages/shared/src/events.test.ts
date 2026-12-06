@@ -137,6 +137,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   'collection.unlocked': { kind: 'decor', id: 'shell-lamp' },
   'festival.started': { festivalId: 'lantern-night', kind: 'festival' },
   'festival.completed': { festivalId: 'lantern-night', rewardDecor: ['lantern-post'] },
+  'festival.item': { festivalId: 'storm-watch', occurrence: 2, itemId: 'turn-1:0' },
   'gift.left': {
     giftId: 'g-1',
     toChildId: childId,

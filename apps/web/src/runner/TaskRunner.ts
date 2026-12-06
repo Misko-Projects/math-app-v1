@@ -121,6 +121,13 @@ export interface TaskRunnerDeps {
   misconceptions?: readonly Pick<MisconceptionSpec, 'id' | 'feedback'>[];
   /** Takes a remediation `adaptNext` queued (04 §6.4 rule 5); the next plan starts with it. */
   queueRemediation?(remediation: QueuedRemediation): void;
+  /**
+   * A turn of the weekly event (#25 slice 3) instead of a request: each resolved item writes one
+   * `festival.item` for the family; nothing else is written for the turn (no acceptance, no
+   * materials, no `request.completed`, no shell). The turn ends at the next item boundary once
+   * `stillOn()` is false (the family finished the event, on this tablet or another).
+   */
+  event?: { festivalId: string; occurrence: number; turnId: string; stillOn(): boolean };
 }
 
 export type QueuedRemediation = NonNullable<AdaptDecision['queueRemediation']>;
@@ -322,6 +329,16 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
   let loggedOnItem = new Set<MisconceptionId>();
   /** `lesson.step` events of resolved scaffolded items not written yet (a write that failed). */
   const owedSteps: EventPayloads['lesson.step'][] = [];
+  /** `festival.item`s of resolved items not yet written (a failed write is retried). */
+  const owedItems: EventPayloads['festival.item'][] = [];
+  const writeOwedItems = async () => {
+    while (owedItems.length > 0) {
+      await store.append('festival.item', owedItems[0] as EventPayloads['festival.item'], {
+        childId,
+      });
+      owedItems.shift();
+    }
+  };
   const writeOwedSteps = async () => {
     while (owedSteps.length > 0) {
       await store.append('lesson.step', owedSteps[0] as EventPayloads['lesson.step'], { childId });
@@ -777,18 +794,21 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
     if (decision.queueRemediation) deps.queueRemediation?.(decision.queueRemediation);
   };
 
-  await store.append(
-    'request.accepted',
-    {
-      sessionId: session.sessionId,
-      requestId: request.id,
-      residentId: request.residentId,
-      workshopId: request.workshopId,
-      taskCount: request.tasks.length,
-    },
-    { childId },
-  );
-  present(0);
+  if (!deps.event)
+    await store.append(
+      'request.accepted',
+      {
+        sessionId: session.sessionId,
+        requestId: request.id,
+        residentId: request.residentId,
+        workshopId: request.workshopId,
+        taskCount: request.tasks.length,
+      },
+      { childId },
+    );
+  // A turn of the weekly event that the family finished while it was loading shows no question.
+  if (deps.event && !deps.event.stillOn()) ended = 'complete';
+  else present(0);
   if (!current && !lesson) ended = 'complete';
 
   const submit = (
@@ -933,13 +953,24 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
           await writeOwedSteps().catch(() => {});
         }
         if (result.correct) earned += 1;
+        // The weekly event: this item is the family's, right or helped (it cannot be failed).
+        if (deps.event) {
+          owedItems.push({
+            festivalId: deps.event.festivalId,
+            occurrence: deps.event.occurrence,
+            itemId: `${deps.event.turnId}:${cur.index}`,
+          });
+          await writeOwedItems().catch(() => {});
+        }
         if (decision.action === 'continue') {
           if (decision.tierOverrides) tierOverrides = { ...decision.tierOverrides };
-          if (decision.insert) request.tasks.splice(cur.index + 1, 0, ...hosted(decision.insert));
+          // A turn of the weekly event plays the items it planned, never more (no inserts).
+          if (decision.insert && !deps.event)
+            request.tasks.splice(cur.index + 1, 0, ...hosted(decision.insert));
         } else if (decision.action === 'confidence-then-offer-break') {
           // An easy item first, then the offer (04 §6.4 rule 4). When the pier cannot show the
           // item, the offer comes right away.
-          const confidence = hosted(decision.insert);
+          const confidence = deps.event ? [] : hosted(decision.insert);
           request.tasks.splice(cur.index + 1, 0, ...confidence);
           if (confidence.length > 0) confidenceAt = cur.index + 1;
           else breakPending = true;
@@ -994,6 +1025,12 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
     // The wind-down may have been signalled while the feedback was showing: no item starts after
     // it (04 §6.4 rule 6: no overrun beyond the current item).
     if (windDown()) return 'moved';
+    // The family finished the event meanwhile: this turn ends kindly here.
+    if (deps.event && !deps.event.stillOn()) {
+      if (!ended) ended = 'complete';
+      current = null;
+      return 'moved';
+    }
     if (lesson) return 'lesson';
     present(cur.index + 1);
     if (!current && !lesson) ended = 'complete';
@@ -1025,6 +1062,18 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       // `child-exit`, as before; nothing is written here, no lesson step either.
       const cur = current;
       if (cur?.outcome === 'resolved' && !(lesson && lesson.pos.at !== 'scaffold')) moveOn(cur);
+      if (deps.event) {
+        // A turn of the weekly event: its items are all it writes.
+        await writeOwedItems();
+        return {
+          items: firstTries.length,
+          firstTryCorrect: firstTries.filter(Boolean).length,
+          reason: current === null && lesson === null && ended ? ended : 'child-exit',
+          materials: {},
+          jarFilled: null,
+          mastered: [...masteredHere],
+        };
+      }
       const materials = dealMaterials(request.reward.materials, earned);
       if (!materialWritten && Object.keys(materials).length > 0) {
         const produced: EventPayloads['material.produced'] = {

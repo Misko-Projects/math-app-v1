@@ -10,12 +10,15 @@ export default function DecorLayer({
   items,
   selected,
   terrain,
+  lighting,
 }: {
   items: readonly DecorItem[];
   /** The piece in hand, drawn a little see-through while it waits for its new plot. */
   selected: string | null;
   /** The island's terrain per plot (`x,y`): a piece's edge follows the ground under its front. */
   terrain: ReadonlyMap<string, TerrainKind>;
+  /** Sunset lights the pieces' lamps and lanterns (a festival's pieces at its end). */
+  lighting?: 'day' | 'sunset';
 }) {
   return (
     // Felt decor (slice 7): the scene's felt palette, a silhouette per piece and one lift for the
@@ -40,6 +43,7 @@ export default function DecorLayer({
             >
               <DecorPiece
                 id={id}
+                lighting={lighting}
                 ground={groundUnder(terrain, item.pos, DECOR[id].footprint)}
                 {...decorAnchor(id, item.pos)}
               />

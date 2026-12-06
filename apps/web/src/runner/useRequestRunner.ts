@@ -12,7 +12,7 @@ import { useSession } from '@/app/session/SessionProvider';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
 import { childContext } from './childContext';
 import { remediationQueue } from './remediationQueue';
-import type { PierTaskRunner, RequestSummary } from './TaskRunner';
+import type { PierTaskRunner, RequestSummary, TaskRunnerDeps } from './TaskRunner';
 
 /** The runner's code loads on demand (02 §6); the island fetches it ahead with its requests. */
 export const loadRunner = () => import('./TaskRunner');
@@ -37,6 +37,8 @@ export function useRequestRunner(
   session: ActiveSession,
   request: PlannedRequest,
   onFinished?: (summary: RequestSummary | null) => void,
+  /** A turn of the weekly event instead of a request (`TaskRunnerDeps.event`). */
+  event?: TaskRunnerDeps['event'],
 ): PierTaskRunner | null {
   const { store, content } = useAppServices();
   const { controller } = useSession();
@@ -63,6 +65,7 @@ export function useRequestRunner(
         hosts: pierPlayable,
         misconceptions: content.misconceptions,
         queueRemediation: (r) => remediationQueue.add(child.id, r),
+        ...(event ? { event } : {}),
         session: {
           sessionId: session.sessionId,
           budgetMs,
@@ -80,7 +83,7 @@ export function useRequestRunner(
     return () => {
       alive = false;
     };
-  }, [child, session, request, store, content, controller, raise]);
+  }, [child, session, request, store, content, controller, raise, event]);
 
   // StrictMode's simulated unmount is followed at once by a remount; a real one is not.
   const mounted = useRef(false);

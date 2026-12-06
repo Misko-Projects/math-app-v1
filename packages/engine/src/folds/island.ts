@@ -15,6 +15,13 @@ import type {
   IslandState,
   Recipe,
 } from '@number-island/shared';
+import {
+  FESTIVAL_ITEMS,
+  type FestivalTrack,
+  festivalCompleteStep,
+  festivalStartStep,
+  stepFestival,
+} from './festival';
 import { eventTime, isEvent, sameId, sortEvents } from './order';
 import { own } from './records';
 import { childKey, fromDeletedChild } from './tombstones';
@@ -26,6 +33,15 @@ export type EngineIslandState = IslandState & {
   _giftsOpened?: string[];
   _reached?: Record<string, number>;
   _lastPlayDay?: string | null;
+  /** The weekly event's item ids counted for the active occurrence (each once). */
+  _festivalItems?: string[];
+  /** A start of the next occurrence that sorted before the active one ended (`festival.ts`). */
+  _festivalNext?: { festivalId: string; startedTs: number; occurrence: number };
+  /**
+   * Items of an occurrence whose start has not been folded yet (a tablet whose clock is behind
+   * the one that started it): they count when that start arrives (festival.ts).
+   */
+  _festivalEarly?: { occurrence: number; itemId: string; childId: ChildId | null }[];
   /** Lower-case ids of tombstoned children (08 §4). */
   _deleted?: string[];
   /** Placements that lost their plots to an earlier one, by instance id. */
@@ -96,6 +112,12 @@ function withRings(state: EngineIslandState, gameData: GameData): EngineIslandSt
   }
   return n > state.ringsUnlocked ? { ...state, ringsUnlocked: n } : state;
 }
+
+const trackOf = (state: EngineIslandState): FestivalTrack => ({
+  completed: state.festival.completed,
+  active: state.festival.active?.occurrence ?? null,
+  next: state._festivalNext?.occurrence ?? null,
+});
 
 const utcDay = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 
@@ -247,21 +269,94 @@ function applyRaw(
     };
   }
   if (isEvent(e, 'festival.started')) {
+    const occ = e.payload.occurrence;
+    const step = festivalStartStep(trackOf(state), occ);
+    if (step === 'start') {
+      const occurrence = occ ?? state.festival.completed + 1;
+      const active = { festivalId: e.payload.festivalId, startedTs: eventTime(e), occurrence };
+      return takeEarly({
+        ...state,
+        _festivalItems: [],
+        festival: { ...state.festival, active: { ...active, done: [] } },
+      });
+    }
+    if (step === 'wait' && occ !== undefined) {
+      return {
+        ...state,
+        _festivalNext: {
+          festivalId: e.payload.festivalId,
+          startedTs: eventTime(e),
+          occurrence: occ,
+        },
+      };
+    }
+    return state;
+  }
+  if (isEvent(e, 'festival.item')) {
+    // Each item once, for the active occurrence only, up to the event's total (festival.ts).
+    const active = state.festival.active;
+    const items = state._festivalItems ?? [];
+    const early = state._festivalEarly ?? [];
+    // An item of an occurrence still to start (its start sorts later: a tablet whose clock is
+    // behind, by minutes or by whole events): it waits for it. Ten per occurrence are enough, and
+    // only occurrences within a year of weekly events are kept (the buffer stays bounded).
+    const current = active === null ? state.festival.completed : active.occurrence;
+    if (e.payload.occurrence > current) {
+      const occ = e.payload.occurrence;
+      if (
+        occ > current + EARLY_OCCURRENCES ||
+        early.some((x) => x.itemId === e.payload.itemId) ||
+        early.filter((x) => x.occurrence === occ).length >= FESTIVAL_ITEMS
+      )
+        return state;
+      return {
+        ...state,
+        _festivalEarly: [
+          ...early,
+          { occurrence: e.payload.occurrence, itemId: e.payload.itemId, childId: e.childId },
+        ],
+      };
+    }
+    if (
+      active === null ||
+      e.payload.occurrence !== active.occurrence ||
+      active.done.length >= FESTIVAL_ITEMS ||
+      items.includes(e.payload.itemId)
+    ) {
+      return state;
+    }
     return {
       ...state,
-      festival: {
-        ...state.festival,
-        active: { festivalId: e.payload.festivalId, startedTs: eventTime(e) },
-      },
+      _festivalItems: [...items, e.payload.itemId],
+      festival: { ...state.festival, active: { ...active, done: [...active.done, e.childId] } },
     };
   }
   if (isEvent(e, 'festival.completed')) {
+    const t = trackOf(state);
+    const step = festivalCompleteStep(t, e.payload.occurrence);
+    if (step !== 'complete') return state;
+    const after = stepFestival(t, step, e.payload.occurrence);
+    const next = state._festivalNext;
+    const { _festivalNext: _n, ...rest } = state;
     // Days of play restart: a session later on the same day counts as the first day since.
-    return {
-      ...state,
+    return takeEarly({
+      ...rest,
       _lastPlayDay: null,
-      festival: { active: null, completed: state.festival.completed + 1, daysOfPlaySinceLast: 0 },
-    };
+      _festivalItems: [],
+      festival: {
+        active:
+          after.active !== null && next !== undefined
+            ? {
+                festivalId: next.festivalId,
+                startedTs: next.startedTs,
+                occurrence: next.occurrence,
+                done: [],
+              }
+            : null,
+        completed: after.completed,
+        daysOfPlaySinceLast: 0,
+      },
+    });
   }
   if (isEvent(e, 'gift.left')) {
     const id = e.payload.giftId;
@@ -303,6 +398,38 @@ function applyRaw(
   return state;
 }
 
+/** How many occurrences ahead an early item may be and still wait for its start. */
+const EARLY_OCCURRENCES = 52;
+
+/**
+ * After a start (or a completion that promoted a waiting start): the early items of the occurrence
+ * now active count, in their order, once each, up to the total; those of finished occurrences go.
+ */
+function takeEarly(state: EngineIslandState): EngineIslandState {
+  const early = state._festivalEarly;
+  if (!early || early.length === 0) return state;
+  const active = state.festival.active;
+  const now = active?.occurrence ?? state.festival.completed + 1;
+  let items = state._festivalItems ?? [];
+  let done = active?.done ?? [];
+  if (active) {
+    for (const x of early) {
+      if (x.occurrence !== active.occurrence || done.length >= FESTIVAL_ITEMS) continue;
+      if (items.includes(x.itemId)) continue;
+      items = [...items, x.itemId];
+      done = [...done, x.childId];
+    }
+  }
+  const keep = early.filter((x) => x.occurrence > (active ? active.occurrence : now - 1));
+  const { _festivalEarly: _e, ...rest } = state;
+  return {
+    ...rest,
+    ...(keep.length > 0 ? { _festivalEarly: keep } : {}),
+    _festivalItems: items,
+    festival: { ...state.festival, active: active ? { ...active, done } : null },
+  };
+}
+
 /** A tombstone keeps the shared island but drops the deleted child's attributions (08 §4). */
 function forgetChild(state: EngineIslandState, childId: ChildId): EngineIslandState {
   const key = childKey(childId);
@@ -326,7 +453,29 @@ function forgetChild(state: EngineIslandState, childId: ChildId): EngineIslandSt
     }),
   );
   const deleted = [...(state._deleted ?? []), key].sort();
-  const next: EngineIslandState = { ...state, buildings, decor, projects, _deleted: deleted };
+  const active = state.festival.active;
+  const festival = active
+    ? {
+        ...state.festival,
+        active: {
+          ...active,
+          done: active.done.map((c) => (c !== null && sameId(c, childId) ? null : c)),
+        },
+      }
+    : state.festival;
+  const next: EngineIslandState = {
+    ...state,
+    buildings,
+    decor,
+    projects,
+    festival,
+    _deleted: deleted,
+  };
+  if (state._festivalEarly) {
+    next._festivalEarly = state._festivalEarly.map((x) =>
+      x.childId !== null && sameId(x.childId, childId) ? { ...x, childId: null } : x,
+    );
+  }
   if (state._displaced) {
     // A displaced placement is only a message for its child: it goes with the child.
     next._displaced = Object.fromEntries(

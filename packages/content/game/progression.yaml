@@ -15,9 +15,9 @@ festivals:
       everyDaysOfPlay: 7,
       rewardDecor: [lantern-string, paper-lanterns],
     }
+  - { id: storm-watch, kind: storm-watch, everyDaysOfPlay: 7, rewardDecor: [rainbow-arch] }
   - { id: shell-parade, kind: festival, everyDaysOfPlay: 7, rewardDecor: [shell-chime, bunting] }
   - { id: drum-dance, kind: festival, everyDaysOfPlay: 7, rewardDecor: [festival-drum] }
-  - { id: storm-watch, kind: storm-watch, everyDaysOfPlay: 7, rewardDecor: [rainbow-arch] }
 
 outfits:
   - { option: hat-captain, unlock: { masteredCount: 5 } } # mastery

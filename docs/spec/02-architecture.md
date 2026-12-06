@@ -110,7 +110,7 @@ export type EventType =
   | 'building.placed' | 'building.upgraded' | 'decor.placed' | 'decor.moved' | 'decor.removed'
   | 'island.named' | 'road.extended'
   | 'resident.arrived' | 'collection.unlocked'
-  | 'festival.started' | 'festival.completed'
+  | 'festival.started' | 'festival.completed' | 'festival.item'
   | 'gift.left' | 'gift.opened'
   | 'milestone.defined' | 'milestone.reached'
   | 'goal.progress'
@@ -191,13 +191,14 @@ Folds must be **deterministic, order-independent given the same set** (sort by `
   - `projects` sums `material.spent` with `purpose.kind: 'project'` (ref = building id).
   - `roadLength` starts at 0 and keeps its maximum.
   - `ringsUnlocked` counts the leading rings whose `unlock` holds over island facts (built building levels, road length, resident count). Rules that need learner facts (`skill`, `skillKind`, `minGrade`, `masteredCount`) are false there, so v1 rings use island facts. Rings never re-lock.
-  - `festival.daysOfPlaySinceLast` counts distinct UTC days with a `session.started` (any child) since the last `festival.completed`. A session later on the completion's own day counts as the first.
+  - `festival.daysOfPlaySinceLast` counts distinct UTC days with a `session.started` (any child) since the last counted `festival.completed`. A session later on the completion's own day counts as the first.
+  - **The weekly event counts once (#25 slice 3).** With c occurrences completed, the first `festival.started` of occurrence c + 1 by (ts, id) makes it `active` (`occurrence`, `done: []`); a start of c + 2 that sorts before c + 1 completes waits and becomes active when c + 1 completes; other starts are ignored. A `festival.item` counts when its `occurrence` is the active one, its `itemId` was not counted yet and `done` has fewer than 10 entries: its `childId` is appended to `done` (badge order; a tombstoned child's entries become `null`). An item of the occurrence still to start (its start sorts later: the tablet that wrote the item has a clock behind the one that started it) waits and counts, by the same rule, when that start arrives. The first `festival.completed` of occurrence c + 1 counts (completed + 1, `active` null, days of play restart); later copies are ignored. A start or completion without `occurrence` (logs written before it, or a copy an older build stored after stripping the field it does not know) counts as follows: a start is occurrence c + 1, and a completion ends whatever is active and is ignored when nothing is. The shared rule is `packages/engine/src/folds/festival.ts`. Several tablets may therefore each start, add to and complete the same occurrence offline; after sync every device agrees on one start, at most 10 items, one completion and one reward. The app (`apps/web/src/festival/`) starts occurrence c + 1 when nothing is active and `daysOfPlaySinceLast` reached its entry's `everyDaysOfPlay` (entries in data order, cycling), and writes the completion once the fold shows 10 (after a turn, on the event's scene, or on the next island open). The start and the completion are family events (`childId` null), so deleting a child never removes them.
   - A gift is pending from `gift.left` until `gift.opened`, in either order.
   - A milestone takes its label and trigger from the latest `milestone.defined`, and keeps its first `milestone.reached`.
   - `evaluateUnlock(rule, facts)` is exported for callers that hold learner facts (planner, app shell).
 - **Collection:**
   - `residents` holds arrivals and `collection.unlocked` residents, in arrival order.
-  - `decorOwned` starts with every `source: 'starter'` decor at 1, then adds building-level unlocks (`decor:<id>`, once per level reached), `festival.completed.rewardDecor`, the decor of an opened gift (once per gift), and `collection.unlocked` decor. `collection.unlocked` therefore records only grants that no other event already implies. A grant enters the projection only when its id matches the kind's grammar (skill id for `badge`, kebab-case for `resident` and `decor`, non-empty for `outfit`), both from `collection.unlocked` and from building-level `decor:`/`outfit:` unlocks. With validated `GameData` (`gameDataSchema`, as the content compiler emits it), the collection state therefore always satisfies `collectionStateSchema`.
+  - `decorOwned` starts with every `source: 'starter'` decor at 1, then adds building-level unlocks (`decor:<id>`, once per level reached), `festival.completed.rewardDecor` (once per counted completion, by the island's rule above), the decor of an opened gift (once per gift), and `collection.unlocked` decor. `collection.unlocked` therefore records only grants that no other event already implies. A grant enters the projection only when its id matches the kind's grammar (skill id for `badge`, kebab-case for `resident` and `decor`, non-empty for `outfit`), both from `collection.unlocked` and from building-level `decor:`/`outfit:` unlocks. With validated `GameData` (`gameDataSchema`, as the content compiler emits it), the collection state therefore always satisfies `collectionStateSchema`.
   - `outfitsUnlocked` holds `outfit:<option>` level unlocks, `collection.unlocked` outfits, and `GameData.outfits` whose rule holds over buildings, road, residents and badges (`masteredCount` = the most badges of one child).
   - `badges` holds a child's `collection.unlocked` badges (`id` = skill id), the first per skill. The app emits one when it sees a skill reach `mastered`.
 - **Goals:** `goal.progress` carries the week. A request's shell counts once per child: of several `goal.progress` with one `requestId` (two tablets that each wrote it), the fold keeps the earliest (`ts`, then event id), whatever order they arrive in, so every tablet puts it in the same week (#25; request ids are plan instances, `<hash>-<plan ms>-r<i>`, and a strand placement's id is played once). A child's current week is the latest week it has progress for. `progress` is that week's count, and `weeksCompleted` counts the weeks whose count reached the target. The attempt event does not carry the item's difficulty, so the learner rebuilds it from `templateId`, `params` and `seed` through the generator registry (04 §2.2).
@@ -618,7 +619,7 @@ export interface IslandState {
   decor: Record<string /*instanceId*/, { decorId: DecorId; pos: Plot; placedBy: ChildId | null; ts: number }>;
   residents: Record<ResidentId, { arrivedTs: number; homeInstanceId: string | null }>;
   projects: Record<BuildingId, { contributed: Recipe; byChild: Record<ChildId, number> }>; // badges only, never shown as scores
-  festival: { active: { festivalId: string; startedTs: number } | null; completed: number; daysOfPlaySinceLast: number };
+  festival: { active: { festivalId: string; startedTs: number; occurrence: number; done: (ChildId | null)[] } | null; completed: number; daysOfPlaySinceLast: number };
   giftsPending: string[];           // gift ids not yet opened (per child filtering in UI)
   milestones: Record<string, { label: string; trigger: UnlockRule; reachedTs: number | null }>;
 }
@@ -731,8 +732,9 @@ export interface EventPayloads {
   'road.extended':     { to: number };                         // Road Crew; projection keeps the max
   'resident.arrived':  { residentId: ResidentId; homeInstanceId: string | null; via: 'start' | 'home' | 'ferry' };
   'collection.unlocked': { kind: 'resident' | 'decor' | 'outfit' | 'badge'; id: string };
-  'festival.started':  { festivalId: string; kind: 'festival' | 'storm-watch' };
-  'festival.completed': { festivalId: string; rewardDecor: DecorId[] };
+  'festival.started':  { festivalId: string; kind: 'festival' | 'storm-watch'; occurrence?: number }; // occurrence: the family's n-th weekly event (1, 2, …); optional only in logs older than #25 slice 3
+  'festival.completed': { festivalId: string; rewardDecor: DecorId[]; occurrence?: number };
+  'festival.item':     { festivalId: string; occurrence: number; itemId: string };  // one finished item of the weekly event, by childId; itemId unique per item (#25 slice 3)
   'gift.left':         { giftId: string; toChildId: ChildId | null; decorId: DecorId | null; message: string | null /* ≤ 140 chars, spoken via sayText */ };
   'gift.opened':       { giftId: string };
   'milestone.defined': { milestoneId: string; label: string; trigger: UnlockRule };

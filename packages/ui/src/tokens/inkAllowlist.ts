@@ -878,6 +878,13 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     reason: 'keyboard focus: the app focus ring (4 px ink, clear of the control)',
   },
   {
+    file: 'apps/web/src/festival/FestivalSign.tsx',
+    where: 'FestivalSign',
+    category: 'state-ring',
+    hits: 1,
+    reason: "keyboard focus on the weekly event's sign: the app focus ring (4 px ink, clear of it)",
+  },
+  {
     file: 'apps/web/src/island/IslandHub.tsx',
     where: 'IslandHub',
     category: 'state-ring',

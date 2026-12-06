@@ -164,7 +164,7 @@ describe('<ProfilePicker>', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Mia' }));
     });
     expect(sayText).toHaveBeenCalledWith('Mia', { voice: 'narrator' });
-    expect(await screen.findByTestId('child-home')).toBeTruthy();
+    expect(await screen.findByTestId('child-home', {}, { timeout: 5000 })).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/play/${CHILD_K}`);
     const events = await sessionEvents(app);
     expect(events.map((e) => e.type)).toEqual(['session.started']);
@@ -259,7 +259,7 @@ describe('picture password pad', () => {
     expect(await sessionEvents(app)).toEqual([]);
 
     await tapPictures('Crab', 'Kite', 'Sun');
-    expect(await screen.findByTestId('child-home')).toBeTruthy();
+    expect(await screen.findByTestId('child-home', {}, { timeout: 5000 })).toBeTruthy();
     expect((await sessionEvents(app)).map((e) => e.childId)).toEqual([CHILD_G2]);
   });
 

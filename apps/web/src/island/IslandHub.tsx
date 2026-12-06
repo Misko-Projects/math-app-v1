@@ -142,6 +142,8 @@ const DecorDrag = lazy(() =>
   import('./decorate/DecorTray').then((m) => ({ default: m.DecorDrag })),
 );
 const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
+// The weekly event's sign (#25 slice 3): only while an event is on.
+const FestivalLead = lazy(() => import('@/festival/FestivalLead'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
 const CollectionBook = lazy(() => import('./book/CollectionBook'));
 // The home's own moments (homeMoments.ts), loaded with their art when one first shows.
@@ -150,6 +152,9 @@ const MasteryCard = lazy(() =>
 );
 const JarFullCard = lazy(() =>
   import('./moments/MomentCards').then((m) => ({ default: m.JarFullCard })),
+);
+const FestivalDoneCard = lazy(() =>
+  import('./moments/MomentCards').then((m) => ({ default: m.FestivalDoneCard })),
 );
 
 /** The decorate button's picture: a flower in a pot. */
@@ -369,6 +374,19 @@ export function IslandHub({
       .then((m) => m.settleBadges(store, child.id))
       .catch((e) => recordDiagnostic('badges.settle', e));
   }, [store, child.id]);
+  // The weekly event (#25 slice 3): its sign, its writes and its end card's cue load on demand.
+  const festival = island?.festival;
+  const festivalLead = festival ? (
+    <Suspense fallback={null}>
+      <FestivalLead
+        childId={child.id}
+        festival={festival}
+        members={members}
+        requests={plan?.requests}
+        addMoment={addMoment}
+      />
+    </Suspense>
+  ) : undefined;
   // The time outside workshops (05 §8) runs while the child is on the island.
   useEffect(() => {
     hub.nonMath.arrive(controller.activeMs());
@@ -1123,6 +1141,7 @@ export function IslandHub({
               requests={cards}
               recommended={recommendedRequest(requests ?? [])}
               screenHeight={layout?.size.h ?? 800}
+              lead={festivalLead}
               // "2 more" from recorded clips: the number, then the word.
               sayMore={(n) => {
                 audio.cancelSpeech();
@@ -1186,6 +1205,18 @@ export function IslandHub({
             shells={moments.current.shells}
             onClose={moments.close}
             tuckTo={() => document.querySelector<HTMLElement>('[data-testid="weekly-jar"]')}
+          />
+        </Suspense>
+      ) : null}
+      {/* The weekly event's end, for a child who was not there when it ended (seen once). */}
+      {moments.current?.kind === 'festival-done' && cardFree ? (
+        <Suspense fallback={null}>
+          <FestivalDoneCard
+            guide={child.guide}
+            childId={child.id}
+            occurrence={moments.current.occurrence}
+            onClose={moments.close}
+            tuckTo={() => document.querySelector<HTMLElement>('[data-testid="island-change-look"]')}
           />
         </Suspense>
       ) : null}
