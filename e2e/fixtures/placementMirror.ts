@@ -50,6 +50,11 @@ function content(): SkillGraph {
   return graph;
 }
 
+/** The shipped skill graph, built as the app builds it (for the planner's frontier in a spec). */
+export function skillGraph(): SkillGraph {
+  return content();
+}
+
 /** The probe's item, made exactly as the app makes it (04 §5: reference difficulty). */
 export function probeItem(templateId: string, seed: number): GeneratedItem {
   const g = content();
