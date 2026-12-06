@@ -208,7 +208,37 @@ describe('<HomeTreats> round 1 review fixes', () => {
       building: string;
     };
     expect(vars.building).not.toBe('shell-cottage');
+    // The name alone, not the whole sentence said again inside itself.
+    expect(vars.building).not.toMatch(/opens/i);
     expect(words).toContain(vars.building);
+  });
+
+  it('a milestone synced in while the home stays open opens when its building already stands', async () => {
+    const app = await renderHome(async (a) => {
+      await a.store.append(
+        'gift.left',
+        { giftId: 'g1', toChildId: null, decorId: null, message: 'Hi' },
+        { childId: null },
+      );
+      await a.store.append(
+        'building.placed',
+        { instanceId: 'shell-cottage', buildingId: 'shell-cottage', plot: [3, 4] },
+        { childId: CHILD_K as ChildId },
+      );
+    });
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    await screen.findByTestId('gift-parcel');
+    // The definition arrives by sync: the settle key ("open") does not change.
+    await app.store.append(
+      'milestone.defined',
+      { milestoneId: 'm1', label: 'Picnic', trigger: { building: 'shell-cottage' } },
+      { childId: null },
+    );
+    await refresh();
+    await waitFor(async () =>
+      expect(await app.store.eventsOfType(['milestone.reached'])).toHaveLength(1),
+    );
   });
 
   it('a parcel whose opening failed can be tapped again', async () => {
