@@ -365,17 +365,15 @@ function Volume({
   useEffect(() => setShown(stored), [stored]);
   // Saved on the native `change` event, which the browser fires when a drag is let go, on each
   // arrow key, and when VoiceOver or TalkBack adjusts the slider (React's onChange is `input`,
-  // every step of a drag).
+  // every step of a drag). Every one is saved, even back to the stored value: an earlier save may
+  // still be on its way, and saves run in turn, so the last one is what stays.
   const input = useRef<HTMLInputElement>(null);
-  const latest = useRef({ stored, onChange });
-  latest.current = { stored, onChange };
+  const latest = useRef(onChange);
+  latest.current = onChange;
   useEffect(() => {
     const el = input.current;
     if (!el) return;
-    const save = () => {
-      const v = Number(el.value);
-      if (v !== latest.current.stored) latest.current.onChange(v / 10);
-    };
+    const save = () => latest.current(Number(el.value) / 10);
     el.addEventListener('change', save);
     return () => el.removeEventListener('change', save);
   }, []);

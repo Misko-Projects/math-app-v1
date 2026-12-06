@@ -137,6 +137,32 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
     await waitFor(async () => expect((await app.store.familySettings()).voiceRate).toBe(0.9));
   });
 
+  it('a quick step and a step back while the first save is slow end at the step back (#23 review)', async () => {
+    const app = await renderSettings();
+    const put = app.store.putSettings.bind(app.store);
+    let release = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const spy = vi
+      .spyOn(app.store, 'putSettings')
+      .mockImplementationOnce(async (doc) => {
+        await held;
+        return put(doc);
+      })
+      .mockImplementation(put);
+    const music = screen.getByRole('slider', { name: 'Music volume' });
+    fireEvent.change(music, { target: { value: '6' } });
+    fireEvent.change(music, { target: { value: '5' } });
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await waitFor(async () => expect((await app.store.familySettings()).volumes.music).toBe(0.5));
+    await waitFor(() =>
+      expect(screen.getByRole('slider', { name: 'Music volume' })).toHaveProperty('value', '5'),
+    );
+  });
+
   it('the family part links to picture passwords and offers no AI switch', async () => {
     await renderSettings();
     const family = screen
