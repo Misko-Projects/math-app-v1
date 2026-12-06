@@ -27,9 +27,6 @@ ph.kind.take-your-time:
 ph.kind.mistakes-help:
   text: "We learn by trying."
   voice: glim
-ph.kind.almost-there:
-  text: "You are so close."
-  voice: glim
 ph.kind.nice-thinking:
   text: "I like how you are thinking."
   voice: glim
@@ -83,7 +80,7 @@ ph.think.what-do-you-know:
 ph.think.does-it-make-sense:
   text: "Does your answer look right?"
   voice: glim
-ph.think.too-big-or-small:
+ph.on.how-big:
   text: "Think about how big your answer is."
   voice: glim
 ph.think.start-with:
@@ -91,9 +88,6 @@ ph.think.start-with:
   voice: glim
 ph.think.think-about:
   text: "Think about"
-  voice: glim
-ph.think.use-fingers:
-  text: "You can count on your fingers."
   voice: glim
 ph.think.picture-it:
   text: "Picture it in your head."
@@ -129,9 +123,6 @@ ph.picture.count-again:
   voice: glim
 
 # ---------- on: counting on and back (CNT, CPS, ADD, SUB) ----------
-ph.on.bigger-first:
-  text: "Start at the bigger number."
-  voice: glim
 ph.on.count-on-from:
   text: "Count on from"
   voice: glim
@@ -156,7 +147,7 @@ ph.addsub.put-together:
   text: "Put the parts together."
   voice: glim
 ph.addsub.take-away:
-  text: "Take some away."
+  text: "Do you need to add? Do you need to take away?"
   voice: glim
 ph.addsub.missing-part:
   text: "Which part is missing?"
@@ -165,7 +156,7 @@ ph.addsub.what-you-start:
   text: "Think about what you start with."
   voice: glim
 ph.addsub.add-back:
-  text: "Check by adding back."
+  text: "Check your answer another way."
   voice: glim
 ph.addsub.more-or-less:
   text: "Do you get more at the end?"
@@ -199,9 +190,6 @@ ph.tens.tens-place:
 ph.tens.ones-place:
   text: "Look at the ones place."
   voice: glim
-ph.tens.hundreds-place:
-  text: "Look at the hundreds place."
-  voice: glim
 ph.tens.ten-tens:
   text: "Ten tens make one hundred."
   voice: glim
@@ -219,7 +207,7 @@ ph.compare.which-more:
 ph.compare.which-fewer:
   text: "Which one has fewer?"
   voice: glim
-ph.compare.biggest-place:
+ph.tens.biggest-place:
   text: "Compare the biggest place first."
   voice: glim
 ph.compare.one-to-one:
@@ -300,9 +288,6 @@ ph.hands.where-long:
 ph.hands.hour-between:
   text: "Is the short hand between two numbers?"
   voice: glim
-ph.time.which-first:
-  text: "Which one comes first?"
-  voice: glim
 ph.time.sixty:
   text: "One hour has sixty minutes."
   voice: glim
@@ -338,9 +323,6 @@ ph.ruler.count-units:
   text: "Count the units."
   voice: glim
   level: "2"
-ph.measure.no-gaps:
-  text: "Put them end to end."
-  voice: glim
 ph.measure.same-unit:
   text: "Count the same way each time."
   voice: glim
@@ -426,9 +408,6 @@ ph.line.numbers:
 ph.line.which-way:
   text: "Which way do you go on the line?"
   voice: glim
-ph.line.halfway:
-  text: "Find the middle of the line."
-  voice: glim
 # hands: clock-read, clock-set
 ph.hands.read-hands:
   text: "Where is each hand?"
@@ -450,8 +429,8 @@ ph.blocks.rods:
 ph.blocks.flats:
   text: "Each flat is one hundred."
   voice: glim
-ph.blocks.trade:
-  text: "Count the tens first."
+ph.blocks.each-kind:
+  text: "Count each kind of block."
   voice: glim
 # chart: hundred-chart
 ph.chart.down:
@@ -486,9 +465,6 @@ ph.graph.taller:
   text: "Which bar is taller?"
   voice: glim
 # balance: balance
-ph.balance.same:
-  text: "Both sides must be the same."
-  voice: glim
 ph.balance.each-side:
   text: "Count each side."
   voice: glim
@@ -501,13 +477,9 @@ ph.flash.small-groups:
   voice: glim
 # pieces: fraction-cut, fraction-pick, equal-share
 ph.pieces.same:
-  text: "Make every piece the same size."
+  text: "Equal parts are the same size."
   voice: glim
 # ruler: measure-length
-ph.ruler.zero:
-  text: "Line up the end with zero."
-  voice: glim
-  level: "2"
 ph.ruler.stops:
   text: "Look where it stops."
   voice: glim
@@ -515,9 +487,6 @@ ph.ruler.stops:
 # story: story-problem
 ph.story.what-happens:
   text: "What is the story about?"
-  voice: glim
-ph.story.start-end:
-  text: "How many at the start, and how many at the end?"
   voice: glim
 
 # ---------- the helper's introduction (07 §7), once per child ----------

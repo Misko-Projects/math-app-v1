@@ -74,7 +74,7 @@ export function AiHelpGroup({
   }) => ReactNode;
 }) {
   const api = useParentApi();
-  const { store } = useAppServices();
+  const { store, sync } = useAppServices();
   const [health, setHealth] = useState<HealthResponse | null | 'unreachable'>(null);
   const [busy, setBusy] = useState(false);
   const { aiConsent } = api;
@@ -105,10 +105,13 @@ export function AiHelpGroup({
           // off until their features exist.
           await aiConsent({ feedback: true, parentSummary: false, avatarPhoto: false });
           await saveFamilySetting(store, { 'ai.feedback': true });
+          // The server needs the family switch too: send it now, not at the next sync.
+          void sync.syncNow('manual');
         } else {
           // Off at once here (and on the other tablets after a sync); the server needs both the
           // switch and the consent, so it is off even if withdrawing the consent fails now.
           await saveFamilySetting(store, { 'ai.feedback': false });
+          void sync.syncNow('manual');
           await aiConsent({ feedback: false, parentSummary: false, avatarPhoto: false }).catch(
             (e: unknown) => recordDiagnostic('settings.ai', e),
           );

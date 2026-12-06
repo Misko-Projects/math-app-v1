@@ -34,7 +34,14 @@ export interface AiHelperDeps {
   online?: () => boolean;
 }
 
-/** The line to deliver, or null when the reply does not match the family's mode or is empty. */
+/**
+ * The longest text line the helper shows. The server takes up to 240 characters; past this one
+ * the line, with the introduction before it, no longer fits the header at 960×600 without
+ * making it taller (`helperSize`), so it is dropped like any other failure: silently.
+ */
+export const AI_TEXT_MAX_CHARS = 160;
+
+/** The line to deliver, or null when the reply does not match the family's mode, is empty or is too long. */
 export function replyLine(
   out: AiFeedbackOutput,
   mode: AiHelperDeps['mode'],
@@ -44,7 +51,7 @@ export function replyLine(
     return out.phrases.length > 0 ? { mode: 'phrases', parts: out.phrases } : null;
   }
   const text = out.text.trim();
-  return text ? { mode: 'text', text } : null;
+  return text && text.length <= AI_TEXT_MAX_CHARS ? { mode: 'text', text } : null;
 }
 
 async function sha256Hex(text: string): Promise<string> {

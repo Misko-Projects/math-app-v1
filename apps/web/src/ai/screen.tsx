@@ -14,8 +14,15 @@ import { useEffect, useState } from 'react';
 /** The helper's introduction (07 §7), said before its first line to a child. */
 export const HELPER_INTRO: readonly NarrationKey[] = ['ui.helper.hello', 'ui.helper.not-a-person'];
 
-/** Words over this length are set smaller, so the longest line fits the header at 960×600. */
-const LONG_WORDS = 90;
+/**
+ * The words' size by length: the longest line the server accepts (28 words) fits the header at
+ * 960×600 without making it taller (`.ni-helper` in styles.css).
+ */
+export function helperSize(words: string): 'l' | 'm' | 's' | 'xs' {
+  if (words.length <= 60) return 'l';
+  if (words.length <= 110) return 'm';
+  return words.length <= 170 ? 's' : 'xs';
+}
 
 type NarrationText = (key: NarrationKey, vars?: Record<string, string | number>) => string;
 
@@ -68,6 +75,7 @@ export function HelperCard({ line, intro, talking, onReplay }: HelperCardProps) 
   const words = helperWords(line, narrationText);
   const introWords = intro ? HELPER_INTRO.map((k) => narrationText(k)).join(' ') : '';
   const shown = intro ? `${introWords} ${words}` : words;
+  const size = helperSize(shown);
   const [state, setState] = useState<'appear' | 'talk' | 'idle'>('appear');
   useEffect(() => {
     const t = setTimeout(() => setState('idle'), 600);
@@ -78,10 +86,13 @@ export function HelperCard({ line, intro, talking, onReplay }: HelperCardProps) 
       className="ni-helper flex min-w-0 flex-1 items-center gap-2"
       data-testid="ai-helper"
       data-mode={line.mode}
-      data-long={shown.length > LONG_WORDS ? 'true' : undefined}
+      data-size={size}
     >
       <span className="shrink-0" aria-hidden="true">
-        <Glim size={60} state={state === 'appear' ? 'appear' : talking ? 'talk' : 'idle'} />
+        <Glim
+          size={size === 's' || size === 'xs' ? 44 : 56}
+          state={state === 'appear' ? 'appear' : talking ? 'talk' : 'idle'}
+        />
       </span>
       <SpeechBubble words={shown} tail="left" tone="sky" onPress={onReplay} className="min-w-0" />
     </div>

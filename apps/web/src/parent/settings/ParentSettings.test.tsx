@@ -29,7 +29,8 @@ async function renderSettings(chosen: string = CHILD_K) {
   await app.store.putProfile(profile(CHILD_K, 'K', 'Ada'));
   await app.store.putProfile(profile(CHILD_G2, '2', 'Ben'));
   localStorage.setItem(CHOSEN_CHILD_KEY, chosen);
-  const api = {} as ParentApi;
+  // The server out of reach: the AI help group says so and offers no switch.
+  const api = { health: () => Promise.reject(new Error('offline')) } as unknown as ParentApi;
   const router = createMemoryRouter(
     [
       { path: '/parent/settings', element: <ParentSettings /> },
@@ -163,14 +164,16 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
     );
   });
 
-  it('the family part links to picture passwords and offers no AI switch', async () => {
+  it('the family part links to picture passwords; with the server out of reach, no hints switch', async () => {
     await renderSettings();
     const family = screen
       .getByRole('heading', { name: 'For the family' })
       .closest('section') as HTMLElement;
     expect(within(family).getByRole('link', { name: 'Family and this device' })).toBeTruthy();
-    expect(within(family).getByText('Not available yet.')).toBeTruthy();
-    expect(within(family).queryByRole('switch', { name: /AI/ })).toBeNull();
+    expect(
+      await within(family).findByText(/Couldn’t reach your Number Island server/),
+    ).toBeTruthy();
+    expect(within(family).queryByRole('switch', { name: /Hints from/ })).toBeNull();
   });
 
   it('a failed save says so', async () => {

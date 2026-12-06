@@ -171,6 +171,8 @@ export function PlayItemScreen({
   onInteract: (event: InteractionEvent) => void;
 }) {
   const guide = useGuide();
+  // The helper folds the bubble only when it holds other words than the question's.
+  const fold = Boolean(helper && line && item && line.say !== item.prompt.narration);
   return (
     <PlayFrame
       testId="pier"
@@ -205,9 +207,17 @@ export function PlayItemScreen({
               inert={storyBeingTold(phase, item)}
               data-telling={storyBeingTold(phase, item) ? 'true' : undefined}
             >
-              <div className={helper ? 'flex min-w-0 max-w-[45%] shrink' : 'contents'}>
+              {/* With the helper up, a hint's or a feedback line's words fold into the speaker
+                  (a tap says them again); the question's words stay, wherever they are. */}
+              <div className={helper && !fold ? 'flex min-w-0 max-w-[45%] shrink' : 'contents'}>
                 {line ? (
-                  <SpeechBubble say={line.say} vars={line.vars} tail="left" tone="sun" />
+                  <SpeechBubble
+                    say={line.say}
+                    vars={line.vars}
+                    tail="left"
+                    tone="sun"
+                    {...(fold ? { showText: false } : {})}
+                  />
                 ) : (
                   <SpeechBubble say={item.prompt.narration} vars={item.prompt.vars} tail="left" />
                 )}
