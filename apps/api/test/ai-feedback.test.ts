@@ -1,0 +1,383 @@
+import { env } from 'cloudflare:workers';
+import {
+  aiFeedbackOutputSchema,
+  defaultFamilySettings,
+  healthResponseSchema,
+} from '@number-island/shared';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FEEDBACK_SYSTEM_PROMPT } from '../src/ai/feedback/prompt';
+import { MockProvider, mockInputHash } from '../src/ai/mock';
+import { modelStatus, resetModelStatusMemory } from '../src/ai/model-status';
+import { OpenAIProvider } from '../src/ai/openai';
+import { setProviderFactoryForTests } from '../src/ai/providers';
+import { createDb } from '../src/db/client';
+import { app } from '../src/index';
+import {
+  aiEnv,
+  aiFamily,
+  feedbackOf,
+  feedbackRequest,
+  jsonResponse,
+  openAiError,
+  openAiReply,
+  postFeedback,
+  stubFetch,
+  VALID_TEXT_REPLY,
+} from './ai-helpers';
+import { ORIGIN, syncOk } from './helpers';
+
+// POST /api/ai/feedback (07 §2) and GET /api/health's AI fields (07 §1).
+
+const KEY = 'sk-test-ROUTE-key-0123456789abcdef';
+
+function useMock(mock: MockProvider) {
+  setProviderFactoryForTests(() => mock);
+}
+
+/** The real OpenAIProvider with a stub fetch, so the wire request can be inspected. */
+function useOpenAiStub(next: Parameters<typeof stubFetch>[0]) {
+  const stub = stubFetch(next);
+  setProviderFactoryForTests(
+    (config, status) =>
+      new OpenAIProvider({
+        apiKey: KEY,
+        model: config.model,
+        fallbackModel: config.fallbackModel,
+        modelStatus: status,
+        fetch: stub.fetch,
+      }),
+  );
+  return stub;
+}
+
+const openAiEnv = () =>
+  aiEnv({
+    AI_FEEDBACK_PROVIDER: 'openai',
+    AI_FEEDBACK_MODEL: 'gpt-6.2-sol',
+    AI_FEEDBACK_FALLBACK_MODEL: 'gpt-6.1-sol',
+    OPENAI_API_KEY: KEY,
+  });
+
+beforeEach(() => resetModelStatusMemory());
+afterEach(() => setProviderFactoryForTests());
+
+describe('POST /api/ai/feedback', () => {
+  it('returns a validated hint when the family switch is on', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily({ feedback: true, mode: 'text' });
+    const feedback = await feedbackOf(await postFeedback(token, feedbackRequest()));
+    expect(feedback).toEqual(VALID_TEXT_REPLY);
+    // The provider got the stable system prompt and the very schema that validated its reply.
+    expect(mock.calls[0]?.system).toBe(FEEDBACK_SYSTEM_PROMPT);
+    expect(mock.calls[0]?.schema).toBe(aiFeedbackOutputSchema);
+  });
+
+  it('uses the family mode: phrases from the request’s own bank', async () => {
+    const mock = new MockProvider();
+    useMock(mock);
+    const { token } = await aiFamily({ feedback: true, mode: 'phrases' });
+    const feedback = await feedbackOf(await postFeedback(token, feedbackRequest()));
+    expect(feedback?.mode).toBe('phrases');
+    expect(feedback?.phrases).toEqual([{ id: 'ph.look-at-the-empty-boxes' }]);
+    expect((mock.calls[0]?.input as { mode?: string } | undefined)?.mode).toBe('phrases');
+  });
+
+  it('returns null with no provider call when the switch is off', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const off = await aiFamily({ feedback: false });
+    expect(await feedbackOf(await postFeedback(off.token, feedbackRequest()))).toBeNull();
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it('returns null with no provider call before the first settings sync', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const unsynced = await aiFamily(null);
+    expect(await feedbackOf(await postFeedback(unsynced.token, feedbackRequest()))).toBeNull();
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it('stops at once when the parent turns the switch off (the kill switch)', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily({ feedback: true });
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).not.toBeNull();
+    const value = { ...defaultFamilySettings('UTC'), 'ai.feedback': false };
+    await syncOk(token, { settings: [{ key: 'family', value, updatedAt: Date.now() + 1000 }] });
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toBeNull();
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('returns null when the key is missing', async () => {
+    const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
+    const { token } = await aiFamily();
+    const noKey = { ...openAiEnv(), OPENAI_API_KEY: undefined };
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest(), noKey))).toBeNull();
+    expect(stub.sent).toHaveLength(0);
+  });
+
+  it('serves a second identical mistake from the cache without a provider call', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily();
+    const first = await feedbackOf(await postFeedback(token, feedbackRequest()));
+    const second = await feedbackOf(await postFeedback(token, feedbackRequest()));
+    expect(second).toEqual(first);
+    expect(mock.calls).toHaveLength(1);
+    const { results } = await env.DB.prepare(
+      'SELECT feature, calls, est_cost_micros AS cost FROM ai_usage ORDER BY feature',
+    ).all();
+    expect(results).toEqual([
+      { feature: 'feedback', calls: 1, cost: 120 },
+      { feature: 'feedback.cache', calls: 1, cost: 0 },
+    ]);
+    // A different mistake is a different key.
+    await postFeedback(token, feedbackRequest({ childResponse: '5' }));
+    expect(mock.calls).toHaveLength(2);
+  });
+
+  it('stores no family, child or device id in the cache', async () => {
+    useMock(new MockProvider({ '*': { value: VALID_TEXT_REPLY } }));
+    const { token, familyId } = await aiFamily();
+    await postFeedback(token, feedbackRequest());
+    const { results } = await env.DB.prepare('SELECT key_hash, value_json FROM ai_cache').all<{
+      key_hash: string;
+      value_json: string;
+    }>();
+    expect(results).toHaveLength(1);
+    const row = JSON.stringify(results);
+    expect(row).not.toContain(familyId);
+    expect(row).not.toContain(token);
+    expect(JSON.parse(results[0]?.value_json ?? '{}')).toEqual(VALID_TEXT_REPLY);
+  });
+
+  it('answers null for every adversarial reply', async () => {
+    const { token } = await aiFamily();
+    const replies = [
+      { value: { ...VALID_TEXT_REPLY, text: 'The answer is 3.' } },
+      { value: { ...VALID_TEXT_REPLY, text: 'It is THREE.' } },
+      { value: { ...VALID_TEXT_REPLY, revealsAnswer: true } },
+      { value: { ...VALID_TEXT_REPLY, text: Array(19).fill('look').join(' ') } },
+      { value: { ...VALID_TEXT_REPLY, text: 'Visit www.numbers.com to learn.' } },
+      { value: { ...VALID_TEXT_REPLY, text: 'Nice try 🙂' } },
+      { value: { ...VALID_TEXT_REPLY, text: 'Ask your teacher.' } },
+      { raw: '{"mode":"text","text":' },
+      { error: 'refusal' as const, billed: { inputTokens: 10, outputTokens: 1 } },
+      { error: 'server' as const },
+    ];
+    for (const reply of replies) {
+      useMock(new MockProvider({ '*': reply }));
+      expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toBeNull();
+    }
+  });
+
+  it('answers null within the 6 s timeout for a slow provider', async () => {
+    useMock(new MockProvider({ '*': { delayMs: 20_000, reply: { value: VALID_TEXT_REPLY } } }));
+    const { token } = await aiFamily();
+    const started = Date.now();
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest()))).toBeNull();
+    expect(Date.now() - started).toBeLessThan(7_000);
+  }, 15_000);
+
+  it('answers null when the budget is spent, without a provider call or an error', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily();
+    const res = await postFeedback(token, feedbackRequest(), aiEnv({ AI_MONTHLY_BUDGET_USD: '0' }));
+    expect(await feedbackOf(res)).toBeNull();
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it('never returns provider error text or the key', async () => {
+    const stub = useOpenAiStub(() => openAiError(500, null, `upstream exploded, key ${KEY}`));
+    const { token } = await aiFamily();
+    const res = await postFeedback(token, feedbackRequest(), openAiEnv());
+    const text = await res.text();
+    expect(res.status).toBe(200);
+    expect(text).toBe('{"feedback":null}');
+    expect(stub.sent).toHaveLength(2); // one retry on 5xx
+  });
+
+  it('sends no personal data: only the whitelisted fields reach the OpenAI request', async () => {
+    const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
+    const { token, familyId } = await aiFamily();
+    const childId = '0190f7a0-1111-7000-8000-00000000abcd';
+    const body = {
+      ...feedbackRequest({
+        item: {
+          format: 'tenframe-fill',
+          tier: 'pictorial',
+          promptText: '7 and how many make 10?',
+          params: {
+            a: 7,
+            childName: 'Zoravelle',
+            playerId: childId,
+            birthYear: 2017,
+            deviceTag: 'x',
+          },
+        },
+      }),
+      childName: 'Zoravelle',
+      childId,
+      familyId,
+      birthYear: 2017,
+      birthDate: '2017-05-04',
+      notes: 'my secret diary words',
+    };
+    const feedback = await feedbackOf(await postFeedback(token, body, openAiEnv()));
+    expect(feedback).toEqual(VALID_TEXT_REPLY);
+    expect(stub.sent).toHaveLength(1);
+    const wire = stub.sent[0]?.body ?? '';
+    for (const secret of ['Zoravelle', childId, familyId, token, '2017', 'diary', 'deviceTag']) {
+      expect(wire).not.toContain(secret);
+    }
+    const sentInput = JSON.parse(JSON.parse(wire).input);
+    expect(Object.keys(sentInput).sort()).toEqual(
+      [
+        'ageBand',
+        'attemptNo',
+        'childResponse',
+        'correctAnswer',
+        'grade',
+        'item',
+        'matchedMisconceptions',
+        'misconceptionLibrary',
+        'mode',
+        'phraseBank',
+        'recentPattern',
+        'skill',
+      ].sort(),
+    );
+    expect(sentInput.item.params).toEqual({ a: 7 });
+  });
+
+  it('refuses free text as the child’s response without calling a provider', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily();
+    for (const childResponse of [
+      'Zoravelle',
+      'zoravelle',
+      'my name is ava',
+      'i am 6 years old',
+      '4!',
+    ]) {
+      expect(
+        await feedbackOf(await postFeedback(token, feedbackRequest({ childResponse }))),
+      ).toBeNull();
+    }
+    // Answer-shaped responses that use the item's own words pass.
+    const choice = feedbackRequest({
+      item: {
+        format: 'shape-sort',
+        tier: 'pictorial',
+        promptText: 'Tap the triangle.',
+        params: {},
+      },
+      correctAnswer: 'triangle',
+      childResponse: 'circle',
+    });
+    expect(await feedbackOf(await postFeedback(token, choice))).toBeNull(); // "circle" is not in the item
+    await feedbackOf(
+      await postFeedback(token, {
+        ...choice,
+        item: { ...choice.item, params: { other: 'circle' } },
+      }),
+    );
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('requires a paired device', async () => {
+    const res = await postFeedback('not-a-token', feedbackRequest());
+    expect(res.status).toBe(401);
+  });
+
+  it('keys mock fixtures by the input hash', async () => {
+    const { token } = await aiFamily();
+    const first = new MockProvider();
+    useMock(first);
+    await postFeedback(token, feedbackRequest({ childResponse: '6' }));
+    const hash = await mockInputHash(first.calls[0]?.input);
+    const fixture = new MockProvider({
+      [hash]: { value: { ...VALID_TEXT_REPLY, text: 'Count the empty boxes.' } },
+    });
+    useMock(fixture);
+    await env.DB.prepare('DELETE FROM ai_cache').run();
+    const feedback = await feedbackOf(
+      await postFeedback(token, feedbackRequest({ childResponse: '6' })),
+    );
+    expect(feedback?.text).toBe('Count the empty boxes.');
+  });
+});
+
+describe('GET /api/health AI fields', () => {
+  const health = async (workerEnv: Parameters<typeof app.request>[2]) =>
+    healthResponseSchema.parse(
+      await (await app.request(`${ORIGIN}/api/health`, {}, workerEnv)).json(),
+    );
+
+  it('reports availability and the effective model, never a key', async () => {
+    const res = await app.request(
+      `${ORIGIN}/api/health`,
+      {},
+      {
+        ...env,
+        OPENAI_API_KEY: KEY,
+        ANTHROPIC_API_KEY: 'sk-ant-health-not-real',
+      },
+    );
+    const text = await res.text();
+    expect(text).not.toContain(KEY);
+    expect(text).not.toContain('not-real');
+    const body = healthResponseSchema.parse(JSON.parse(text));
+    expect(body.ai).toEqual({ feedback: true, vision: true, summary: true });
+    expect(body.aiModels).toEqual({
+      feedback: 'gpt-6.2-sol',
+      vision: 'claude-opus-5-5',
+      summary: 'gpt-6.2-sol',
+    });
+  });
+
+  it('reports a feature with invalid configuration as unavailable', async () => {
+    const body = await health({
+      ...env,
+      OPENAI_API_KEY: KEY,
+      ANTHROPIC_API_KEY: 'k',
+      AI_VISION_PROVIDER: 'openai',
+      AI_VISION_MODEL: 'gpt-6.2-sol',
+    });
+    expect(body.ai.vision).toBe(false);
+    expect(body.aiModels?.vision).toBeNull();
+  });
+
+  it('reports the fallback model while the primary is remembered as unavailable', async () => {
+    await modelStatus(createDb(env.DB)).markUnavailable('gpt-6.2-sol');
+    resetModelStatusMemory(); // another isolate: read from D1
+    const body = await health({ ...env, OPENAI_API_KEY: KEY });
+    expect(body.aiModels?.feedback).toBe('gpt-6.1-sol');
+    expect(body.aiModels?.summary).toBe('gpt-6.1-sol');
+  });
+
+  it('switches to the fallback after a 404 on the feedback route', async () => {
+    useOpenAiStub((sent) =>
+      JSON.parse(sent.body).model === 'gpt-6.2-sol'
+        ? openAiError(404, 'model_not_found')
+        : jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY), { model: 'gpt-6.1-sol' })),
+    );
+    const { token } = await aiFamily();
+    expect(await feedbackOf(await postFeedback(token, feedbackRequest(), openAiEnv()))).toEqual(
+      VALID_TEXT_REPLY,
+    );
+    const body = await health({ ...env, OPENAI_API_KEY: KEY });
+    expect(body.aiModels?.feedback).toBe('gpt-6.1-sol');
+    const { results } = await env.DB.prepare(
+      "SELECT feature, calls FROM ai_usage WHERE feature LIKE 'feedback%' ORDER BY feature",
+    ).all();
+    expect(results).toEqual([
+      { feature: 'feedback', calls: 0 },
+      { feature: 'feedback.fallback', calls: 1 },
+    ]);
+  });
+});

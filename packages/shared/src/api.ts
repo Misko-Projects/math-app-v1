@@ -101,13 +101,22 @@ export interface HealthResponse {
   ok: boolean;
   version: string;
   contentVersion: string;
-  ai: { feedback: boolean; vision: boolean; summary: boolean }; // which features have keys configured
+  ai: { feedback: boolean; vision: boolean; summary: boolean }; // which features are available
+  /**
+   * The model each available feature calls now (07 §1): the fallback model while the primary is
+   * remembered as unavailable; null when the feature is unavailable. Optional for older servers.
+   */
+  aiModels?: { feedback: string | null; vision: string | null; summary: string | null };
 }
+const healthModelSchema = z.string().max(100).nullable();
 export const healthResponseSchema = z.object({
   ok: z.boolean(),
   version: z.string(),
   contentVersion: z.string(),
   ai: z.object({ feedback: z.boolean(), vision: z.boolean(), summary: z.boolean() }),
+  aiModels: z
+    .object({ feedback: healthModelSchema, vision: healthModelSchema, summary: healthModelSchema })
+    .optional(),
 });
 assertType<Equals<z.infer<typeof healthResponseSchema>, HealthResponse>>(true);
 
@@ -315,6 +324,12 @@ export const syncResponseSchema = z.object({
 assertType<Equals<z.infer<typeof syncResponseSchema>, SyncResponse>>(true);
 
 // ---------- POST /ai/feedback (07 §2) ----------
+
+/**
+ * The helper character who speaks every AI line (07 §7). The one place its name is set: the
+ * server's system prompt reads it, and the client should too. The owner has not confirmed it yet.
+ */
+export const AI_HELPER_NAME = 'Glim';
 
 /** Built by the TaskRunner from whitelisted fields only: no names, ids or birth dates (07 §8). */
 export interface AiFeedbackRequest {

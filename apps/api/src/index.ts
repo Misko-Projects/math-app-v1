@@ -1,9 +1,12 @@
 import { type HealthResponse, healthResponseSchema } from '@number-island/shared';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { createDb } from './db/client';
+import { type AiFeature, featureStatus } from './ai/config';
+import { effectiveModel, modelStatus } from './ai/model-status';
+import { createDb, type Db } from './db/client';
 import type { AppBindings, Env } from './env';
 import { ApiError, errorBody } from './lib/errors';
+import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
 import { backupRoutes } from './routes/backup';
 import { childRoutes } from './routes/children';
@@ -11,16 +14,15 @@ import { deviceRoutes } from './routes/devices';
 import { syncRoutes } from './routes/sync';
 import { API_VERSION, CONTENT_VERSION } from './version';
 
-/** True when the key for the configured provider is present. Never exposes the value. */
-function hasKeyFor(provider: string, env: Env): boolean {
-  switch (provider) {
-    case 'openai':
-      return Boolean(env.OPENAI_API_KEY);
-    case 'anthropic':
-      return Boolean(env.ANTHROPIC_API_KEY);
-    default:
-      return false;
-  }
+/**
+ * Whether a feature can run (valid configuration and its provider's key; the family's switch is not
+ * health's business) and the model it calls now (07 §1). Never exposes a key.
+ */
+async function aiHealth(db: Db, env: Env, feature: AiFeature) {
+  const status = featureStatus(env, feature);
+  if (!status.ok) return { available: false, model: null };
+  const { model, fallbackModel } = status.config;
+  return { available: true, model: await effectiveModel(modelStatus(db), model, fallbackModel) };
 }
 
 export const app = new Hono<AppBindings>().basePath('/api');
@@ -33,16 +35,19 @@ app.use(async (c, next) => {
   if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
 });
 
-app.get('/health', (c) => {
+app.get('/health', async (c) => {
+  const db = c.get('db');
+  const [feedback, vision, summary] = await Promise.all([
+    aiHealth(db, c.env, 'feedback'),
+    aiHealth(db, c.env, 'vision'),
+    aiHealth(db, c.env, 'summary'),
+  ]);
   const body: HealthResponse = healthResponseSchema.parse({
     ok: true,
     version: API_VERSION,
     contentVersion: CONTENT_VERSION,
-    ai: {
-      feedback: hasKeyFor(c.env.AI_FEEDBACK_PROVIDER, c.env),
-      vision: hasKeyFor(c.env.AI_VISION_PROVIDER, c.env),
-      summary: hasKeyFor(c.env.AI_SUMMARY_PROVIDER, c.env),
-    },
+    ai: { feedback: feedback.available, vision: vision.available, summary: summary.available },
+    aiModels: { feedback: feedback.model, vision: vision.model, summary: summary.model },
   });
   return c.json(body);
 });
@@ -52,6 +57,7 @@ app.route('/', deviceRoutes);
 app.route('/', syncRoutes);
 app.route('/', backupRoutes);
 app.route('/', childRoutes);
+app.route('/', aiRoutes);
 
 app.notFound((c) => c.json(errorBody('not_found', 'Unknown API route.'), 404));
 

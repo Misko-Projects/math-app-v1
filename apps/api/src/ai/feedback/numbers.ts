@@ -1,0 +1,157 @@
+// Numbers in a line of text, written as digits or as English number words, for the answer-leak
+// guard (07 §2). Case-insensitive. "30" is the number 30, never a "3" inside it.
+
+const UNITS: Record<string, number> = {
+  zero: 0,
+  none: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+};
+const TENS: Record<string, number> = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fourty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+};
+const SCALES: Record<string, number> = { hundred: 100, thousand: 1000 };
+
+/** Cardinal number words only: ordinals ("first", "third") are ordinary hint words. */
+function isNumberWord(word: string): boolean {
+  return word in UNITS || word in TENS || word in SCALES;
+}
+
+/** Parses runs of number words ("twenty-three", "one hundred and five") into values. */
+function numberWordValues(words: string[]): number[] {
+  const out: number[] = [];
+  let total = 0;
+  let current = 0;
+  let inRun = false;
+  let lastKind: 'unit' | 'ten' | 'scale' | null = null;
+  const flush = () => {
+    if (inRun) out.push(total + current);
+    total = 0;
+    current = 0;
+    inRun = false;
+    lastKind = null;
+  };
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i] as string;
+    if (word === 'and' && inRun && i + 1 < words.length && isNumberWord(words[i + 1] as string)) {
+      continue;
+    }
+    if (word in UNITS) {
+      const v = UNITS[word] as number;
+      // "seven thirty", "two three": a unit after a unit or a teen starts a new number.
+      if (inRun && (lastKind === 'unit' || (lastKind === 'ten' && current % 10 !== 0))) flush();
+      current += v;
+      inRun = true;
+      lastKind = 'unit';
+    } else if (word in TENS) {
+      if (inRun && lastKind !== 'scale') flush();
+      current += TENS[word] as number;
+      inRun = true;
+      lastKind = 'ten';
+    } else if (word in SCALES) {
+      const scale = SCALES[word] as number;
+      if (!inRun) current = 1; // "hundred" alone, as in "a hundred"
+      if (scale === 100) current *= 100;
+      else {
+        total += current * scale;
+        current = 0;
+      }
+      inRun = true;
+      lastKind = 'scale';
+    } else {
+      flush();
+    }
+  }
+  flush();
+  return out;
+}
+
+/** Lowercase words, splitting on anything that is not a letter (hyphens included). */
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+}
+
+/** Every number in `text`, from digits (1,000 and 2.5 included) and from number words. */
+export function numbersInText(text: string): number[] {
+  const out: number[] = [];
+  for (const match of text.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
+    const raw = match[0].replace(/,(?=\d{3}(?:\D|$))/g, '').replace(/,+$/, '');
+    const parts = raw.split(',');
+    for (const part of parts) {
+      const value = Number(part);
+      if (part !== '' && Number.isFinite(value)) out.push(value);
+    }
+  }
+  out.push(...numberWordValues(words(text)));
+  return out;
+}
+
+/**
+ * The numbers an answer consists of: "7" → [7], "seven" → [7], "7:30" → [7, 30], "3/4" → [3, 4],
+ * "$1.25" → [1.25]. Empty for a non-numeric answer such as a choice id.
+ */
+export function answerNumbers(answer: string): number[] {
+  return numbersInText(answer);
+}
+
+function normalise(text: string): string {
+  return text.toLowerCase().replace(/[-_]+/g, ' ').replace(/[’']/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * True when `text` gives the answer away: every number the answer is made of appears in the text
+ * (as digits or words, any case), or the answer itself appears as a whole word or phrase
+ * ("triangle" in "triangles" too). Errs towards rejecting: a rejected line becomes the
+ * deterministic line, a leaked answer cannot be taken back.
+ */
+export function leaksAnswer(text: string, answer: string): boolean {
+  const target = normalise(answer);
+  if (target === '') return false;
+  const said = normalise(text);
+  // A word may be followed by more letters (plurals); a number may not run on ("3" is not in "30").
+  const after = /\d$/.test(target) ? '(?![0-9]|[.,][0-9])' : '';
+  if (new RegExp(`(?<![a-z0-9])${escapeRegExp(target)}${after}`).test(said)) return true;
+
+  const needed = answerNumbers(answer);
+  if (needed.length === 0) return false;
+  const present = numbersInText(text);
+  const pool = [...present];
+  for (const n of needed) {
+    const at = pool.indexOf(n);
+    if (at === -1) return false;
+    pool.splice(at, 1);
+  }
+  return true;
+}
