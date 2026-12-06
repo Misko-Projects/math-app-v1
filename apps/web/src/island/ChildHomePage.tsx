@@ -18,7 +18,7 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
-import { adventurePlacementId } from '@/data/placementEvents';
+import { currentAdventureId } from '@/data/placementEvents';
 import { suggestionFromState } from './creatorEntry';
 import { firstBuildTarget, firstRunStep, hasBuilt, isNewcomer } from './firstRun';
 import { GuideScreen } from './GuideScreen';
@@ -99,7 +99,7 @@ export function ChildHomePage() {
         const paid = await payCargo(
           store,
           id,
-          adventurePlacementId(id),
+          currentAdventureId(events, id),
           cargoRule(home.recipe, newcomer && target ? target.recipe : null),
           sessionId,
         );

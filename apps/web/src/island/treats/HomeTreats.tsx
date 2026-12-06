@@ -78,6 +78,8 @@ export interface HomeTreatsProps {
   closeMoment: () => void;
   /** Changes on opening the island, after each request and after each build: milestones settle. */
   settleKey: string;
+  /** The Decorate button's own check (`Decorate.canOpen`): whether it would open now. */
+  canDecorate: () => boolean;
 }
 
 export default function HomeTreats({
@@ -90,6 +92,7 @@ export default function HomeTreats({
   addMoment,
   closeMoment,
   settleKey,
+  canDecorate,
 }: HomeTreatsProps) {
   const { store, content } = useAppServices();
   const { audio } = useSpeech();
@@ -180,15 +183,19 @@ export default function HomeTreats({
   // Which tap's words are showing: a later tap, or a tap anywhere, ends the earlier lines.
   const chestTap = useRef(0);
   const chestTimer = useRef(0);
+  // The tap whose lines the voice is still saying (0: none). Only those lines are the chest's to
+  // stop: once they are said, the voice may be saying something else (a chest card that opened).
+  const chestSpeaking = useRef(0);
   useEffect(() => () => window.clearTimeout(chestTimer.current), []);
   useEffect(() => {
     if (!chestWords) return;
     // Any tap anywhere ends the words at once. The listener only watches (capture, passive),
     // so the tap still reaches what it was aimed at.
     const end = () => {
+      if (chestSpeaking.current !== 0 && chestSpeaking.current === chestTap.current) audio?.stop();
+      chestSpeaking.current = 0;
       chestTap.current += 1;
       window.clearTimeout(chestTimer.current);
-      audio?.stop();
       setChestWords(null);
     };
     window.addEventListener('pointerdown', end, { capture: true, passive: true });
@@ -217,6 +224,7 @@ export default function HomeTreats({
     }, readingMs(shown));
     if (!audio) return;
     audio.stop();
+    chestSpeaking.current = tap;
     void (async () => {
       for (const l of lines) {
         if (chestTap.current !== tap) return;
@@ -232,6 +240,7 @@ export default function HomeTreats({
     })()
       .catch(() => {})
       .finally(() => {
+        if (chestSpeaking.current === tap) chestSpeaking.current = 0;
         voiceDone = true;
         hide();
       });
@@ -308,6 +317,7 @@ export default function HomeTreats({
           gift={cardGift}
           childId={childId}
           guide={guide}
+          canDecorate={canDecorate}
           onOpened={() => setWritten((n) => n + 1)}
           onFailed={() => tapped.current.delete(cardGift.giftId)}
           onClose={() => {
@@ -492,6 +502,7 @@ function GiftCard({
   gift,
   childId,
   guide,
+  canDecorate,
   onOpened,
   onFailed,
   onClose,
@@ -499,6 +510,7 @@ function GiftCard({
   gift: WaitingGift;
   childId: ChildId;
   guide: GuideId | undefined;
+  canDecorate: () => boolean;
   onOpened: () => void;
   /** The write failed: the parcel stays, and a tap tries again. */
   onFailed: () => void;
@@ -542,7 +554,10 @@ function GiftCard({
         if (!audio || closed.current) return;
         if (gift.message) await audio.sayText(gift.message);
         else await audio.say('ui.gift.from-home');
-        if (gift.decorId && !closed.current) await audio.say('ui.gift.placed');
+        // Where the decoration is, and whether the flower opens now: the Decorate button's own
+        // check, read as the line is said (the session's time may have run out meanwhile).
+        if (gift.decorId && !closed.current)
+          await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
       })
       .catch(() => {});
   }, []);

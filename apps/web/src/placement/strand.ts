@@ -30,16 +30,36 @@ import type {
   SkillGraph,
   StrandId,
 } from '@number-island/shared';
-import { hasMeasuredPlacement, STRAND_PLACEMENT_PREFIX } from '@/data/placementEvents';
+import {
+  hasMeasuredPlacement,
+  placementReset,
+  STRAND_PLACEMENT_PREFIX,
+  sinceReset,
+} from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
 import { AlreadyCounted, shellGuard, shellOf } from '@/runner/weeklyGoal';
 import type { PlacementEngine, PlacementRun } from './adventure';
 
 export const STRAND_PREFIX = STRAND_PLACEMENT_PREFIX;
 
-/** The child's mini-placement of one strand: the same on every device. */
-export const strandPlacementId = (childId: string, strand: StrandId): string =>
-  `${STRAND_PREFIX}${childId.toLowerCase()}:${strand}`;
+/**
+ * The child's mini-placement of one strand: the same on every device, and one per placement reset
+ * (`strand:<child>:<STRAND>` before any, `strand:<child>:<resetId>:<STRAND>` after one), so a
+ * strand checked again after a reset is paid and shelled as its own (the strand stays last).
+ */
+export const strandPlacementId = (
+  childId: string,
+  strand: StrandId,
+  resetId: string | null = null,
+): string =>
+  `${STRAND_PREFIX}${childId.toLowerCase()}:${resetId === null ? '' : `${resetId}:`}${strand}`;
+
+/** The strand placement id for `strand` since the child's newest reset in `events`. */
+export const currentStrandPlacementId = (
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+  strand: StrandId,
+): string => strandPlacementId(childId, strand, placementReset(events, childId)?.resetId ?? null);
 
 export const isStrandPlacementId = (placementId: string): boolean =>
   placementId.startsWith(STRAND_PREFIX);
@@ -59,7 +79,8 @@ export function strandToPlace(
 ): boolean {
   if (!hasMeasuredPlacement(events, childId)) return false;
   const inStrand = (skillId: string) => graph.skills[skillId]?.strand === strand;
-  for (const e of events) {
+  // Since the newest reset: after one, every strand waits for its check again.
+  for (const e of sinceReset(events, childId)) {
     if (!sameChild(e, childId)) continue;
     if (isEvent(e, 'placement.probe') && inStrand(e.payload.skillId)) return false;
     if (isEvent(e, 'attempt') && e.payload.context !== 'placement' && inStrand(e.payload.skillId))
@@ -115,14 +136,20 @@ export function findMiniPlacement(
       if (asks === undefined) {
         asks =
           strandToPlace(events, graph, child.childId, strand) &&
-          startStrandPlacement(engine, { graph, child, state, strand }).done === null;
+          startStrandPlacement(engine, {
+            graph,
+            child,
+            state,
+            strand,
+            placementId: currentStrandPlacementId(events, child.childId, strand),
+          }).done === null;
         checked.set(strand, asks);
       }
       if (asks)
         return {
           requestId: request.id,
           strand,
-          placementId: strandPlacementId(child.childId, strand),
+          placementId: currentStrandPlacementId(events, child.childId, strand),
         };
     }
   }
@@ -132,12 +159,16 @@ export function findMiniPlacement(
 /** A fresh mini-placement of `strand` (the runner's strand budget: one mini-session, ≤ 6 items). */
 export function startStrandPlacement(
   engine: Pick<PlacementEngine, 'startPlacement'>,
-  input: { graph: SkillGraph; child: ChildContext; state: LearnerState; strand: StrandId },
+  input: {
+    graph: SkillGraph;
+    child: ChildContext;
+    state: LearnerState;
+    strand: StrandId;
+    /** `currentStrandPlacementId`: the plan decided it from the log. */
+    placementId: string;
+  },
 ): PlacementRun {
-  return engine.startPlacement({
-    ...input,
-    placementId: strandPlacementId(input.child.childId, input.strand),
-  });
+  return engine.startPlacement(input);
 }
 
 /**
@@ -150,7 +181,8 @@ export function openStrandPlacements(
 ): { placementId: string; strand: StrandId }[] {
   const probed = new Map<string, StrandId>();
   const completed = new Set<string>();
-  for (const e of events) {
+  // Since the newest reset: one left open before it is out of the picture, never completed now.
+  for (const e of sinceReset(events, childId)) {
     if (!sameChild(e, childId)) continue;
     if (isEvent(e, 'placement.completed') && isStrandPlacementId(e.payload.placementId))
       completed.add(e.payload.placementId);
@@ -176,6 +208,8 @@ export function unshelledStrandPlacements(
 ): { placementId: string; ts: number }[] {
   const completed = new Map<string, number>();
   const settled = new Set<string>();
+  // The whole log, not `sinceReset`: a shell earned before a reset is the child's all the same
+  // (the goals fold never sees the cut), and each reset's checks have ids of their own.
   for (const e of events) {
     if (!sameChild(e, childId)) continue;
     if (isEvent(e, 'placement.completed') && isStrandPlacementId(e.payload.placementId)) {
@@ -204,10 +238,10 @@ export function stoppedStrandRun(
     child: ChildContext;
     state: LearnerState;
     strand: StrandId;
+    placementId: string;
   },
 ): PlacementRun {
-  const { events, graph, child, state, strand } = input;
-  const placementId = strandPlacementId(child.childId, strand);
+  const { events, graph, child, state, strand, placementId } = input;
   const seeds = new Set<number>();
   const probes = events.filter((e) => {
     if (!sameChild(e, child.childId) || !isEvent(e, 'placement.probe')) return false;
@@ -273,7 +307,7 @@ export async function settleStrandPlacements(
       if (before.completed || before.answered === 0) break;
       const state = await store.skillStates(child.childId);
       if (!state) return wrote;
-      const run = stoppedStrandRun(engine, { events, graph, child, state, strand });
+      const run = stoppedStrandRun(engine, { events, graph, child, state, strand, placementId });
       try {
         await store.appendBatch(
           [

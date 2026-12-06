@@ -65,6 +65,7 @@ import { isMeasuredInitial, isStrandPayment } from './placementEvents';
 import {
   applyRow,
   childOfSkillsKey,
+  everLearnerStates,
   expectedVersion,
   FALLBACK_GRADE,
   FAMILY_KEYS,
@@ -238,6 +239,12 @@ export interface DataStore {
   childSettings(childId: ChildId): Promise<ChildSettings>;
   settingsView(): Promise<SettingsView>;
   skillStates(childId: ChildId): Promise<LearnerState | null>;
+  /**
+   * The child's learner state in each earlier placement epoch (`everLearnerStates`), or null when
+   * the child's log holds no reset (then `skillStates` is the whole picture). Unlock facts read
+   * them all, so a reset never locks again what was earned (#23 slice 5).
+   */
+  everSkillStates(childId: ChildId): Promise<LearnerState[] | null>;
   island(): Promise<IslandState>;
   inventory(): Promise<InventoryState>;
   collection(): Promise<CollectionState>;
@@ -492,6 +499,10 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         if (e.childId !== null && isMeasuredInitial(toEnvelope(e)))
           measured.add(childKey(e.childId));
       }
+      // After a reset a probe can be one the cut leaves out (a run of an earlier reset that a
+      // tablet kept open, `sinceReset`): such a child's row is refolded whole on a probe too.
+      const resets = await db.events.where('type').equals('placement.reset').toArray();
+      for (const e of resets) if (e.childId !== null) measured.add(childKey(e.childId));
     }
     const out: ProjectionRow[] = [];
     for (const key of wanted) {
@@ -506,11 +517,14 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         // Which placement events a child's fold counts is decided over the whole log
         // (`placementEvents.ts`): a completion can change it, and once the log holds a measured
         // completion any placement event can be one the rule leaves out. Such a row is refolded
-        // whole, in this same transaction, so the cache always equals a full fold.
+        // whole, in this same transaction, so the cache always equals a full fold. A reset cuts
+        // the child's fold (`sinceReset`): it is refolded whole too; an event from before the cut
+        // that arrives later sorts before the row's last event, which refolds it already.
         (childOfSkillsKey(key) !== null &&
           mine.some(
             (e) =>
               e.type === 'placement.completed' ||
+              e.type === 'placement.reset' ||
               (e.type === 'placement.probe' && measured.has(childOfSkillsKey(key) ?? '')),
           )) ||
         // A strand mini-placement's payment counts once (`countedFamilyEvents`): the inventory
@@ -1101,6 +1115,19 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     async skillStates(childId) {
       const row = await db.projections.get(skillsKey(childId));
       return row ? (row.data as LearnerState) : null;
+    },
+
+    async everSkillStates(childId) {
+      const key = childKey(childId);
+      const resets = await db.events.where('type').equals('placement.reset').toArray();
+      if (!resets.some((r) => r.childId !== null && childKey(r.childId) === key)) return null;
+      const profile = await db.profiles.get(childId);
+      return everLearnerStates(
+        await store.childEvents(childId),
+        childId,
+        content.graph,
+        profile?.grade === 'K',
+      );
     },
 
     async island() {

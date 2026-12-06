@@ -1,9 +1,10 @@
 // foldGoals (02 §4.3, 05 §7 weekly goal): per child, the current week's progress toward
 // `ChildSettings.weeklyGoal`. Accumulate-only: progress never decreases within a week and a past
 // week is never lost. `goal.progress` carries the week (Monday, family timezone) the app computed.
-// A request's shell counts once: the earliest `goal.progress` of a (child, requestId).
+// A request's shell counts once in a week, however many copies tablets wrote (`weekProgress`).
 // A week is met once a shell in it reached the goal it was earned under (`goal.progress.target`,
-// #23); a later change of the goal never un-meets a week, and counts from the next shell.
+// #23; `weekMet`); a later change of the goal never un-meets a week, and counts from the next
+// shell. Both read the set of a week's copies: neither goes down, and arrival order never matters.
 
 import type {
   AnyEventEnvelope,
@@ -11,7 +12,7 @@ import type {
   ChildSettings,
   WeeklyGoalState,
 } from '@number-island/shared';
-import { weekMet } from '@number-island/shared';
+import { weekMet, weekProgress } from '@number-island/shared';
 import { isEvent, sortEvents } from './order';
 import { own } from './records';
 import { childKey, fromDeletedChild } from './tombstones';
@@ -27,14 +28,14 @@ export type GoalSettings = Readonly<
 >;
 export const DEFAULT_WEEKLY_GOAL = 6;
 
-/** Private bookkeeping: progress per week per child. */
+/** Private bookkeeping, per child: every copy of each week's shells, and what each week shows. */
 export type EngineWeeklyGoalState = WeeklyGoalState & {
+  /** Progress per week (each request once, `weekProgress`). */
   _weeks?: Record<ChildId, Record<string, number>>;
-  /** The shell counted for each request of each child: the earliest of its `goal.progress`. */
-  _shells?: Record<
-    ChildId,
-    Record<string, { ts: number; id: string; weekStart: string; delta: number; target?: number }>
-  >;
+  /** Every `goal.progress` of each week, copies included (two tablets that each wrote one). */
+  _copies?: Record<ChildId, Record<string, GoalCopy[]>>;
+  /** The weeks that are met (`weekMet`), sorted: a week once met stays met. */
+  _met?: Record<ChildId, string[]>;
   /** Lower-case ids of tombstoned children (08 §4). */
   _deleted?: string[];
 };
@@ -66,29 +67,19 @@ function weeklyTarget(
 
 // `weekMet` lives in shared so the child app's write-time check (runner/weeklyGoal) does not pull
 // this whole fold into the initial JS; the fold and the check share the one rule.
-export { type GoalShell, weekMet } from '@number-island/shared';
+export { type GoalShell, weekMet, weekProgress } from '@number-island/shared';
 
-type CountedShell = { ts: number; id: string; weekStart: string; delta: number; target?: number };
+type GoalCopy = { ts: number; id: string; requestId: string; delta: number; target?: number };
 
-function summarize(
-  weeks: Record<string, number>,
-  shells: Record<string, CountedShell>,
-  { target, untargeted }: { target: number; untargeted: number },
-) {
+function summarize(weeks: Record<string, number>, met: readonly string[], target: number) {
   const starts = Object.keys(weeks).sort();
   const weekStart = starts[starts.length - 1] as string;
-  const all = Object.values(shells);
-  const met = (w: string) =>
-    weekMet(
-      all.filter((s) => s.weekStart === w),
-      untargeted,
-    );
   return {
     weekStart,
     target,
     progress: weeks[weekStart] as number,
-    met: met(weekStart),
-    weeksCompleted: starts.filter(met).length,
+    met: met.includes(weekStart),
+    weeksCompleted: met.length,
   };
 }
 
@@ -101,32 +92,39 @@ export function applyGoalsEvent(
   if (isEvent(e, 'goal.progress')) {
     if (e.childId === null) return state;
     const child = childKey(e.childId);
-    // One shell per (child, request): of several (two tablets that each wrote it), the earliest
-    // counts (ts, then event id), whatever order they arrive in, so every tablet agrees on its week.
-    const counted = { ...(own(state._shells, child) ?? {}) };
-    const before = own(counted, e.payload.requestId);
-    if (before && (before.ts < e.ts || (before.ts === e.ts && before.id <= e.id))) return state;
-    const weeks = { ...(own(state._weeks, child) ?? {}) };
-    if (before) {
-      const left = (own(weeks, before.weekStart) ?? 0) - before.delta;
-      if (left > 0) weeks[before.weekStart] = left;
-      else delete weeks[before.weekStart];
-    }
-    const delta = Math.max(0, e.payload.delta);
-    weeks[e.payload.weekStart] = (own(weeks, e.payload.weekStart) ?? 0) + delta;
-    counted[e.payload.requestId] = {
-      ts: e.ts,
-      id: e.id,
-      weekStart: e.payload.weekStart,
-      delta,
-      ...(e.payload.target !== undefined ? { target: e.payload.target } : {}),
-    };
+    // Every copy is kept (two tablets can each write one for a request): a request counts once
+    // in a week (`weekProgress`), and a copy that arrives later, with any ts, only adds to what
+    // reaches a goal (`weekMet`). So progress never goes down, a met week stays met, and the order
+    // copies arrive in never matters. A request whose copies fall either side of Monday counts in
+    // both weeks (accepted: neither week goes down; it needs two tablets at midnight).
+    const w = e.payload.weekStart;
+    const byWeek = own(state._copies, child) ?? {};
+    const copies = own(byWeek, w) ?? [];
+    if (copies.some((c) => c.id === e.id)) return state;
+    const next: GoalCopy[] = [
+      ...copies,
+      {
+        ts: e.ts,
+        id: e.id,
+        requestId: e.payload.requestId,
+        delta: e.payload.delta,
+        ...(e.payload.target !== undefined ? { target: e.payload.target } : {}),
+      },
+      // Kept in fold order (ts, then id), so the stored state too is the same in any arrival order.
+    ].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const goal = weeklyTarget(settings, child);
+    const weeks = { ...(own(state._weeks, child) ?? {}), [w]: weekProgress(next) };
+    const metBefore = own(state._met, child) ?? [];
+    const met =
+      metBefore.includes(w) || !weekMet(next, goal.untargeted)
+        ? metBefore
+        : [...metBefore, w].sort();
     return {
       ...state,
-      byChild: { ...state.byChild, [child]: summarize(weeks, counted, goal) },
+      byChild: { ...state.byChild, [child]: summarize(weeks, met, goal.target) },
       _weeks: { ...state._weeks, [child]: weeks },
-      _shells: { ...state._shells, [child]: counted },
+      _copies: { ...state._copies, [child]: { ...byWeek, [w]: next } },
+      _met: { ...state._met, [child]: met },
     };
   }
   if (isEvent(e, 'child.deleted')) {
@@ -134,11 +132,13 @@ export function applyGoalsEvent(
     if (state._deleted?.includes(key)) return state;
     const { [key]: _a, ...byChild } = state.byChild;
     const { [key]: _b, ...weeks } = state._weeks ?? {};
-    const { [key]: _c, ...shells } = state._shells ?? {};
+    const { [key]: _c, ...copies } = state._copies ?? {};
+    const { [key]: _d, ...met } = state._met ?? {};
     return {
       byChild,
       _weeks: weeks,
-      _shells: shells,
+      _copies: copies,
+      _met: met,
       _deleted: [...(state._deleted ?? []), key].sort(),
     };
   }

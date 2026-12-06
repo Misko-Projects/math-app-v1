@@ -3278,6 +3278,10 @@ ui.gift.from-home:
 ui.gift.placed:
   text: "It is with your decorations. Tap the flower to put it out."
   level: K
+# Said instead when decorating is closed for now (the Decorate button's own check, #25 slice 5).
+ui.gift.placed-later:
+  text: "It is with your decorations. Help a friend, then put it out."
+  level: K
 ui.milestone.closed:
   text: "A treasure chest from home!"
   level: K

@@ -9,7 +9,6 @@ import type {
   ChildId,
   ChildProfile,
   DecorId,
-  LearnerState,
   SkillId,
   UnlockRule,
 } from '@number-island/shared';
@@ -28,6 +27,7 @@ import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { useSyncState } from '@/app/hooks';
 import { useIsland, useProfiles, useSettings } from '@/data/hooks';
+import { type FamilyLearner, loadFamilyLearners } from '@/island/building/familyFacts';
 import { STRAND_TITLES } from '../curriculumNames';
 import { Button, inputClass, Notice } from '../kit';
 import { ConfirmDialog } from '../skills/ConfirmDialog';
@@ -70,7 +70,7 @@ export function ParentGifts() {
   const text = useNarrationText();
   const [written, setWritten] = useState(0);
   const [events, setEvents] = useState<AnyEventEnvelope[] | null>(null);
-  const [learners, setLearners] = useState<(LearnerState | null)[]>([]);
+  const [learners, setLearners] = useState<FamilyLearner[]>([]);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [editing, setEditing] = useState<MilestoneRow | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -89,12 +89,13 @@ export function ParentGifts() {
     let alive = true;
     Promise.all([
       store.eventsOfType(READ_TYPES),
-      Promise.all(children.map((c) => store.skillStates(c.id as ChildId))),
+      // The milestone rule's own learners (`loadFamilyLearners`), so the page counts as it does.
+      loadFamilyLearners(store, children),
     ]).then(
       ([read, states]) => {
         if (!alive) return;
         setEvents(read);
-        setLearners(states.map((s) => s ?? null));
+        setLearners(states);
       },
       (e: unknown) => {
         recordDiagnostic('gifts.read', e);

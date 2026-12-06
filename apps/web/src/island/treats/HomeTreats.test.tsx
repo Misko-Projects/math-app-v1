@@ -57,10 +57,14 @@ function Harness({ app }: { app: AppServices }) {
         addMoment={moments.add}
         closeMoment={moments.close}
         settleKey="open"
+        canDecorate={() => decorating.open}
       />
     </>
   );
 }
+
+/** What the Decorate button's check answers in these tests (`Decorate.canOpen`). */
+const decorating = { open: true };
 
 async function renderHome(seed: (app: AppServices) => Promise<unknown>) {
   const device = testDevice();
@@ -129,6 +133,31 @@ describe('<HomeTreats> the parcel', () => {
     await waitFor(() => expect(screen.queryByTestId('gift-card')).toBeNull());
     expect(await app.store.eventsOfType(['gift.opened'])).toHaveLength(1);
   });
+
+  it.each([
+    [true, 'ui.gift.placed', 'ui.gift.placed-later'],
+    [false, 'ui.gift.placed-later', 'ui.gift.placed'],
+  ])(
+    'a gift with a piece: decorating open %s says %s, never %s (#25 slice 5)',
+    async (open, said, never) => {
+      decorating.open = open;
+      try {
+        const app = await renderHome((a) =>
+          a.store.append(
+            'gift.left',
+            { giftId: `gp-${open}`, toChildId: CHILD_K, decorId: 'star-balloon', message: null },
+            { childId: null },
+          ),
+        );
+        const say = vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+        fireEvent.click(await screen.findByTestId('gift-parcel'));
+        await waitFor(() => expect(say).toHaveBeenCalledWith(said));
+        expect(say).not.toHaveBeenCalledWith(never);
+      } finally {
+        decorating.open = true;
+      }
+    },
+  );
 });
 
 describe('<HomeTreats> the guide’s lines', () => {
@@ -370,6 +399,32 @@ describe('<HomeTreats> look fixes before merge', () => {
     fireEvent.pointerDown(screen.getByTestId('decor-open'));
     await flush();
     expect(screen.queryByTestId('milestone-words')).toBeNull();
+  });
+
+  it('a tap after the chest’s lines are said ends its words but never stops a reached card’s voice', async () => {
+    const app = await renderHome(chestSeed);
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    const sayText = vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const stop = vi.spyOn(app.audio, 'stop');
+    const chest = await screen.findByTestId('milestone-chest');
+    fakeClock();
+    fireEvent.click(chest);
+    await screen.findByTestId('milestone-words');
+    await flush();
+    await flush();
+    // The chest's lines are said; its words still show their reading time. Then a milestone is
+    // reached and its card reads the treat (still speaking).
+    sayText.mockImplementation((() => new Promise<void>(() => {})) as never);
+    await app.store.append('milestone.reached', { milestoneId: 'm1' }, { childId: null });
+    await refresh();
+    const card = await screen.findByTestId('milestone-card');
+    await waitFor(() => expect(sayText).toHaveBeenCalledWith('Picnic'));
+    stop.mockClear();
+    fireEvent.pointerDown(card.querySelector('svg') ?? card);
+    await flush();
+    expect(stop).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('milestone-words')).toBeNull();
+    expect(screen.getByTestId('milestone-card')).toBe(card);
   });
 
   it('with a voice longer than the reading time the chest’s words go when the voice ends', async () => {

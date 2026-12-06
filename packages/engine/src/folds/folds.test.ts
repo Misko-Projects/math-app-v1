@@ -837,7 +837,13 @@ describe('foldGoals', () => {
       expect(foldGoals([b, a], {}).byChild).toEqual(one);
     });
 
-    it('in different weeks it counts once, in the earlier week, in either order', () => {
+    // Copies either side of Monday count once in each week (accepted: moving the request to one
+    // week would lower the other, and it needs two tablets writing it across midnight).
+    const both = {
+      [C1]: { weekStart: '2026-11-09', target: 6, progress: 1, met: false, weeksCompleted: 0 },
+    };
+
+    it('in different weeks it counts once in each week, in either order', () => {
       const early = shell('2026-11-02', T0);
       const late = shell('2026-11-09', T0 + 7 * 24 * H);
       for (const order of [
@@ -845,16 +851,16 @@ describe('foldGoals', () => {
         [late, early],
       ]) {
         const s = order.reduce((st, e) => applyGoalsEvent(st, e, {}), initGoals());
-        expect(s.byChild).toEqual(one);
-        expect(s._weeks?.[C1 as ChildId]).toEqual({ '2026-11-02': 1 });
+        expect(s.byChild).toEqual(both);
+        expect(s._weeks?.[C1 as ChildId]).toEqual({ '2026-11-02': 1, '2026-11-09': 1 });
       }
     });
 
-    it('a tie on ts keeps the smaller event id, the same on every tablet', () => {
+    it('a tie on ts gives the same weeks on every tablet', () => {
       const a = shell('2026-11-02', T0);
       const b = shell('2026-11-09', T0);
-      expect(arrive([b, a])).toEqual(one);
-      expect(arrive([a, b])).toEqual(one);
+      expect(arrive([b, a])).toEqual(both);
+      expect(arrive([a, b])).toEqual(both);
     });
 
     it('a week is judged by the goals its shells were earned under, in either arrival order (#23)', () => {
@@ -1408,11 +1414,6 @@ describe('gifts and milestones in any arrival order (#25)', () => {
 });
 
 describe('weekly goals never go down (property)', () => {
-  // Found by this property (follow-up, not changed here): when a week mixes targets (a grown-up
-  // changed the goal mid-week) AND a second copy of an already counted request arrives later with
-  // an earlier ts (two tablets wrote it), the copy moves that request earlier and `met` can turn
-  // false: e.g. q6@0 (goal 3), q3@1 (target 6), q0@1 (goal 3) is met at q0; q0@0 arriving later
-  // makes q3 the third shell, against 6. Below, each half of that holds on its own.
   const weeks = ['2026-11-02', '2026-11-09', '2026-11-16'];
   const settings = { [C1]: { weeklyGoal: 3 }, [C2]: { weeklyGoal: 5 } };
   const arbEvent = fc.record({
@@ -1423,63 +1424,89 @@ describe('weekly goals never go down (property)', () => {
   });
   type Raw = { ts: number; child: string; request: number; target: number };
 
-  function neverLower(raw: Raw[], extra: Raw, mk: (r: Raw, i: number) => AnyEventEnvelope) {
-    const before = foldGoals(
-      raw.map((r, i) => mk(r, i)),
-      settings,
+  // Any mix: new requests and copies of earlier ones (two tablets), any week, with or without a
+  // target, and targets that change mid-week (a grown-up changed the goal).
+  const mk = (r: Raw): AnyEventEnvelope =>
+    ev(
+      'goal.progress',
+      {
+        weekStart: weeks[(r.request + (r.ts % 2)) % weeks.length] as string,
+        delta: 1,
+        requestId: `q${r.request}`,
+        ...(r.target % 3 ? { target: r.target } : {}),
+      },
+      T0 + r.ts,
+      r.child,
     );
-    const after = applyGoalsEvent(before, mk(extra, raw.length), settings);
-    for (const child of [C1, C2]) {
-      const b = before.byChild[child];
-      const a = after.byChild[child];
-      if (!b) continue;
-      expect(a).toBeDefined();
-      if (!a) continue;
-      expect(a.weeksCompleted).toBeGreaterThanOrEqual(b.weeksCompleted);
-      if (a.weekStart === b.weekStart) {
-        expect(a.progress).toBeGreaterThanOrEqual(b.progress);
-        if (b.met) expect(a.met).toBe(true);
-      }
-    }
-  }
 
-  it('a new request’s progress, whatever its target, never lowers a week nor unsets met', () => {
+  it('appending any events to any log never lowers a week’s progress nor unsets met', () => {
     fc.assert(
-      fc.property(fc.array(arbEvent, { maxLength: 30 }), arbEvent, (raw, extra) =>
-        neverLower(raw, extra, (r, i) =>
-          ev(
-            'goal.progress',
-            {
-              weekStart: weeks[r.request % weeks.length] as string,
-              delta: 1,
-              requestId: `new-${i}`,
-              ...(r.request % 2 ? { target: r.target } : {}),
-            },
-            T0 + r.ts,
-            r.child,
-          ),
-        ),
+      fc.property(
+        fc.array(arbEvent, { maxLength: 30 }),
+        fc.array(arbEvent, { minLength: 1, maxLength: 6 }),
+        (raw, extra) => {
+          const log = raw.map(mk);
+          const more = extra.map(mk);
+          const before = foldGoals(log, settings);
+          const after = more.reduce((s, e) => applyGoalsEvent(s, e, settings), before);
+          // The incremental path and a full fold agree.
+          expect(after.byChild).toEqual(foldGoals([...log, ...more], settings).byChild);
+          for (const child of [C1, C2]) {
+            const b = before.byChild[child];
+            const a = after.byChild[child];
+            if (!b) continue;
+            expect(a).toBeDefined();
+            if (!a) continue;
+            expect(a.weeksCompleted).toBeGreaterThanOrEqual(b.weeksCompleted);
+            for (const [w, n] of Object.entries(before._weeks?.[child as ChildId] ?? {}))
+              expect(after._weeks?.[child as ChildId]?.[w] ?? 0).toBeGreaterThanOrEqual(n);
+            for (const w of before._met?.[child as ChildId] ?? [])
+              expect(after._met?.[child as ChildId]).toContain(w);
+            if (a.weekStart === b.weekStart) {
+              expect(a.progress).toBeGreaterThanOrEqual(b.progress);
+              if (b.met) expect(a.met).toBe(true);
+            }
+          }
+        },
       ),
     );
   });
 
-  it('a copy of a request already counted (any order, one target a week) never lowers it', () => {
+  it('the same events give the same weeks in any arrival order', () => {
     fc.assert(
-      fc.property(fc.array(arbEvent, { maxLength: 30 }), arbEvent, (raw, extra) =>
-        neverLower(raw, extra, (r) =>
-          ev(
-            'goal.progress',
-            {
-              weekStart: weeks[r.request % weeks.length] as string,
-              delta: 1,
-              requestId: `q${r.request}`,
-              target: r.child === C1 ? 3 : 5,
-            },
-            T0 + r.ts,
-            r.child,
-          ),
-        ),
+      fc.property(
+        fc.array(arbEvent, { maxLength: 25 }),
+        fc.integer({ min: 0, max: 1000 }),
+        (raw, seed) => {
+          const log = raw.map(mk);
+          const shuffled = [...log].sort(
+            (a, b) => ((a.ts * 31 + seed) % 97) - ((b.ts * 31 + seed) % 97),
+          );
+          const inOrder = foldGoals(log, settings);
+          const arrived = shuffled.reduce((s, e) => applyGoalsEvent(s, e, settings), initGoals());
+          // The whole state, its kept copies too, not only what readers see.
+          expect(arrived).toEqual(inOrder);
+        },
       ),
     );
+  });
+
+  it('a mixed-target week met at q0 stays met when an earlier copy of q0 arrives later', () => {
+    // The counterexample of the earlier rule: q6@0 (goal 3), q3@1 (target 6), q0@1 (goal 3) is
+    // met at q0; q0@0, written by a second tablet, arrives later and made q3 the third shell,
+    // against 6, so the week turned not met.
+    const week = '2026-11-02';
+    const shell = (req: string, ts: number, target: number) =>
+      ev('goal.progress', { weekStart: week, delta: 1, requestId: req, target }, T0 + ts, C1);
+    const q6 = shell('q6', 0, 3);
+    const q3 = shell('q3', 1, 6);
+    const q0late = shell('q0', 1, 3);
+    const q0early = shell('q0', 0, 3);
+    const s3 = { [C1]: { weeklyGoal: 3 } };
+    const met = foldGoals([q6, q3, q0late], s3);
+    expect(met.byChild[C1]?.met).toBe(true);
+    const after = applyGoalsEvent(met, q0early, s3);
+    expect(after.byChild[C1]).toMatchObject({ met: true, progress: 3, weeksCompleted: 1 });
+    expect(foldGoals([q0early, q6, q3, q0late], s3).byChild[C1]).toEqual(after.byChild[C1]);
   });
 });

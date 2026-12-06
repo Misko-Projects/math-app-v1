@@ -149,7 +149,13 @@ async function aStrandToPlace(store: DataStore, p: ChildProfile): Promise<Strand
   if (!state) throw new Error('no state');
   for (const strand of strandsOf()) {
     if (!strandToPlace(events, graph, p.id, strand)) continue;
-    const run = startStrandPlacement(engine, { graph, child: ctx(p), state, strand });
+    const run = startStrandPlacement(engine, {
+      graph,
+      child: ctx(p),
+      state,
+      strand,
+      placementId: strandPlacementId(p.id, strand),
+    });
     if (run.done === null) return strand;
   }
   throw new Error('the adventure left no strand to place');
@@ -158,7 +164,13 @@ async function aStrandToPlace(store: DataStore, p: ChildProfile): Promise<Strand
 async function strandRun(store: DataStore, p: ChildProfile, strand: StrandId) {
   const state = await store.skillStates(p.id);
   if (!state) throw new Error('no state');
-  return startStrandPlacement(engine, { graph, child: ctx(p), state, strand });
+  return startStrandPlacement(engine, {
+    graph,
+    child: ctx(p),
+    state,
+    strand,
+    placementId: strandPlacementId(p.id, strand),
+  });
 }
 
 const end = (store: DataStore, p: ChildProfile, strand: StrandId) =>
@@ -402,6 +414,40 @@ describe('what a mini-placement writes and pays', () => {
     expect(await end(store, p, strand)).toEqual(CARD);
     expect(await shells()).toHaveLength(1);
   });
+
+  it('a placement reset before the next visit still recovers the shell it earned, once (#23 review round 1)', async () => {
+    const env = testEnv();
+    const { p, store } = await placedChild(env);
+    const strand = await aStrandToPlace(store, p);
+    const placementId = strandPlacementId(p.id, strand);
+    const shells = async () =>
+      ofType(await store.events(), 'goal.progress').filter(
+        (e) => (e.payload as { requestId: string }).requestId === placementId,
+      );
+    await play(store, p, await strandRun(store, p, strand), true);
+    const completed = ofType(await store.events(), 'placement.completed').at(-1);
+    env.clock.advance(60_000);
+    await store.append('placement.reset', { resetId: 'r1' }, { childId: p.id });
+    env.clock.advance(DAY);
+    // Through the island's own entry (review round 2): the new adventure has not ended, so the
+    // child has no measured placement and no strand work is offered, but the shell is recovered.
+    for (let open = 0; open < 3; open++) {
+      const step = await strandStep(
+        store,
+        p.id,
+        async () => strandRules,
+        (rules) => rules.settleStrandPlacements(engine, store, graph, ctx(p)),
+      );
+      expect(step.placedAt).toBeNull();
+      expect(step.strands).toBeNull();
+    }
+    const [shell, ...more] = await shells();
+    expect(more).toEqual([]);
+    const then = { ...store, now: () => completed?.ts ?? 0 };
+    expect(shell?.payload).toMatchObject({
+      weekStart: (await shellOf(then, p.id, placementId)).goal.weekStart,
+    });
+  });
 });
 
 describe('what a mini-placement never touches (the first run and the cargo)', () => {
@@ -466,7 +512,7 @@ describe('review round 4: a reload, then an answer synced while the strand rules
     if (!state) throw new Error('no state');
     // The posterior is the replay of both answers.
     const replay = engine.completePlacement(
-      stoppedStrandRun(engine, { events, graph, child: ctx(p), state, strand }),
+      stoppedStrandRun(engine, { events, graph, child: ctx(p), state, strand, placementId: id }),
     );
     expect(done[0]?.payload).toMatchObject({ items: 2, posterior: replay.posterior });
   });

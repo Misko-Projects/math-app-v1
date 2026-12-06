@@ -1,7 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
-import { seedEvents, seedLocalChild } from '../fixtures/localChild';
+import { localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
 import { playedWeeks } from '../fixtures/parentSeed';
-import { contentVersion } from '../fixtures/placementMirror';
+import { allRightDays, contentVersion } from '../fixtures/placementMirror';
+import {
+  answerProbe,
+  canAnswer,
+  openChild,
+  placementScreen,
+  skipProbe,
+  startSorting,
+} from '../fixtures/placementPlay';
 import { quietNarration } from '../fixtures/quietNarration';
 import { expectNoAxeViolations } from '../support/axe';
 import { giveStubToken, openStubbedParentArea, stubParentServer } from '../support/parentGateStub';
@@ -245,6 +253,119 @@ test('golden journey 9: save a backup, wipe the device, restore it: the same fam
     await settingsShow(page, 'Ben', '15', '8');
     await page.getByRole('navigation').getByRole('link', { name: 'Skills', exact: true }).click();
     await expect(page.getByRole('heading', { name: /’s skills by area$/ })).toBeVisible();
+  });
+  expect(errors).toEqual([]);
+});
+
+// Start placement again (06 §3 Settings, #23 slice 5): the same two-child family with weeks of
+// play. The parent starts Ada's placement again from Settings; Ada's next play is the adventure
+// (its earlier days written by the same engine in Node, as journey 3 does, the last one tapped in
+// the real widgets), with no first-run step again; the island is as it was.
+test('start placement again from Settings: the child plays the adventure, the island stays', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'android-tablet', 'a tablet journey');
+  test.setTimeout(120_000);
+  const START = new Date('2026-12-01T09:00:00').getTime();
+  const DAY = 86_400_000;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.install({ time: START });
+  await quietNarration(page);
+  await stubParentServer(page);
+  await seedLocalChild(page, ADA, BEN);
+  await giveStubToken(page);
+  await seedEvents(
+    page,
+    [
+      ...playedWeeks({ id: ADA.id, skills: ['CNT.03', 'CNT.05'] }, START, { seed: 3, weeks: 3 }),
+      ...playedWeeks({ id: BEN.id, skills: ['ADD.02', 'CMP.01'] }, START, { seed: 5, weeks: 3 }),
+    ].sort((a, b) => a.ts - b.ts),
+    contentVersion(),
+  );
+  await openStubbedParentArea(page);
+  const before = (await state(page)).projections;
+
+  await test.step('Settings: the row, the confirmation (axe), one event, then the row waits', async () => {
+    await page.getByRole('navigation').getByRole('link', { name: 'Settings', exact: true }).click();
+    await page
+      .getByRole('group', { name: 'Whose settings' })
+      .getByText('Ada', { exact: true })
+      .click();
+    const row = page.getByTestId('placement-row');
+    await expect(row).toHaveText(
+      'Ada has not done the placement adventure yet. The game started from kindergarten.',
+    );
+    await page.getByRole('button', { name: 'Start placement again' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start placement again for Ada?' });
+    await expect(dialog).toContainText('This cannot be undone.');
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expectNoAxeViolations(page, 'Settings: the start placement again dialog');
+    await dialog.getByRole('button', { name: 'Start again' }).click();
+    await expect(row).toHaveText('Placement starts again the next time Ada plays.');
+    await expect(page.getByRole('button', { name: 'Start placement again' })).toHaveCount(0);
+    const resets = (await localEvents(page)).filter((e) => e.type === 'placement.reset');
+    expect(resets).toHaveLength(1);
+    await page.getByRole('navigation').getByRole('link', { name: 'Skills', exact: true }).click();
+    await expect(page.getByTestId('placement-started')).toContainText('Placement started again on');
+    await page.getByRole('button', { name: 'Back to the island' }).click();
+  });
+
+  await test.step('Ada’s next play is the adventure, to its end, with no first-run step again', async () => {
+    const reset = (await localEvents(page)).find((e) => e.type === 'placement.reset');
+    const resetId = (reset?.payload as { resetId?: string } | undefined)?.resetId;
+    expect(resetId).toBeTruthy();
+    const placementId = `adventure:${ADA.id.toLowerCase()}:${resetId}`;
+    // The earlier days by the engine (every answer right); the last day is tapped below.
+    const opts = { childId: ADA.id, grade: 'K' as const, advanced: false, placementId };
+    let days = 1;
+    while (!allRightDays({ ...opts, days, start: START + DAY }).done) days += 1;
+    const earlier = allRightDays({ ...opts, days: days - 1, start: START + DAY });
+    await seedEvents(page, earlier.events, contentVersion());
+    await page.clock.setSystemTime(START + days * DAY);
+    await page.reload();
+    await openChild(page, ADA.name);
+    let screen = await placementScreen(page);
+    if (screen === 'invite') {
+      await startSorting(page);
+      screen = await placementScreen(page);
+    }
+    while (screen === 'probe') {
+      if (await canAnswer(page)) await answerProbe(page);
+      else await skipProbe(page);
+      screen = await placementScreen(page);
+    }
+    expect(screen).toBe('done');
+    const done = (await localEvents(page)).filter(
+      (e) => e.type === 'placement.completed' && e.payload.placementId === placementId,
+    );
+    expect(done).toHaveLength(1);
+    // Not a newcomer: no first build after the boxes, straight to the island.
+    await expect(page.getByRole('button', { name: "Let's build!" })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Go to the island' }).click();
+    await expect(page.getByTestId('child-home')).toBeVisible();
+  });
+
+  await test.step('the island, the collection’s friends and pieces, and the goals are as they were', async () => {
+    const after = (await state(page)).projections as Record<string, Record<string, unknown>>;
+    const was = before as Record<string, Record<string, unknown>>;
+    // The days Ada played count toward the weekly event as any play does; nothing else moves.
+    const played = (s: Record<string, unknown> | undefined) => {
+      const {
+        _lastPlayDay: _d,
+        festival,
+        ...rest
+      } = (s ?? {}) as Record<string, unknown> & {
+        festival?: Record<string, unknown>;
+      };
+      const { daysOfPlaySinceLast: _n, ...event } = festival ?? {};
+      return { ...rest, festival: event };
+    };
+    expect(played(after.island)).toEqual(played(was.island));
+    expect(after.goals).toEqual(was.goals);
+    expect(after.collection?.residents).toEqual(was.collection?.residents);
+    expect(after.collection?.decorOwned).toEqual(was.collection?.decorOwned);
+    expect(after.collection?.outfitsUnlocked).toEqual(was.collection?.outfitsUnlocked);
   });
   expect(errors).toEqual([]);
 });

@@ -19,11 +19,11 @@ import type {
   DecorId,
   EventEnvelope,
   IslandState,
-  LearnerState,
   SkillGraph,
   SkillId,
   UnlockRule,
 } from '@number-island/shared';
+import { type FamilyLearner, learnedSkills } from '@/island/building/familyFacts';
 
 export const MESSAGE_MAX = 140;
 /** The treat's words: the event schema sets no limit, the page keeps it to one short line. */
@@ -170,20 +170,14 @@ export function milestoneRows(
 
 /**
  * What this device knows of the family, for "already happened": the island's buildings and each
- * child's learned skills (a parent's "Mark as learned" counts: it sets `masteredAt`).
+ * child's learned skills (a parent's "Mark as learned" counts: it sets `masteredAt`). The count
+ * is the milestone rule's own (`learnedSkills`: after a placement reset, what was ever learned).
  */
 export function parentFacts(
   island: IslandState,
-  learners: readonly (LearnerState | null | undefined)[],
+  learners: readonly Pick<FamilyLearner, 'state' | 'ever'>[],
 ): UnlockFacts {
-  const mastered = learners.map(
-    (l) =>
-      new Set(
-        Object.entries(l?.skills ?? {})
-          .filter(([, s]) => (s?.masteredAt ?? null) !== null)
-          .map(([id]) => id),
-      ),
-  );
+  const mastered = learners.map(learnedSkills);
   return {
     ...islandFacts(island),
     skillAtLeast: (skill, level) => level === 'mastered' && mastered.some((m) => m.has(skill)),

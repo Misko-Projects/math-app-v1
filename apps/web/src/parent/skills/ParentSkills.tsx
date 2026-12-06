@@ -20,6 +20,7 @@ import { useSettings } from '@/data/hooks';
 import { ChildHeader, SyncLine, useChildChoice } from '../childChoice';
 import { PART_FAILED } from '../overview/model';
 import { useRebuild } from '../overview/useRebuild';
+import { placementStartedLine } from '../settings/model';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
   type Evidence,
@@ -99,6 +100,12 @@ export function ParentSkills() {
     };
   }, [child, settings, data, content, store, rebuild]);
 
+  // After "Start placement again" the skill picture is new: say since when (one plain sentence).
+  const started =
+    child && settings && data && data.childId === child.id
+      ? placementStartedLine(data.events, child.id as ChildId, settings.family.timezone)
+      : null;
+
   const override = async (to: 'mastered' | 'reset') => {
     if (!child || !skill) return;
     await store.append('skill.override', { skillId: skill, to }, { childId: child.id });
@@ -117,6 +124,11 @@ export function ParentSkills() {
       ) : (
         <>
           {strand ? null : <SyncLine />}
+          {!strand && started ? (
+            <p className="text-lg" data-testid="placement-started">
+              {started}
+            </p>
+          ) : null}
           {readFailed ? (
             <Panel as="section" className="ni-parent-panel">
               <p className="text-lg">{PART_FAILED}</p>

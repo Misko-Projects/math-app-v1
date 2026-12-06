@@ -25,7 +25,7 @@ import type {
   UnlockRule,
 } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
-import { type FamilyLearner, familyFacts } from '../building/familyFacts';
+import { familyFacts, loadFamilyLearners } from '../building/familyFacts';
 
 /** One spoken line: a narration key (with its building id, named by the caller) or a grown-up's words. */
 export type ChestLine =
@@ -158,11 +158,7 @@ export async function settleMilestones(
   const island = await store.island();
   if (!Object.values(island.milestones).some((m) => m.reachedTs === null)) return [];
   const profiles = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
-  const learners: FamilyLearner[] = [];
-  for (const p of profiles) {
-    const state = await store.skillStates(p.id as ChildId);
-    if (state) learners.push({ profile: p, state });
-  }
+  const learners = await loadFamilyLearners(store, profiles);
   const due = milestonesDue(island, familyFacts(engine, graph, island, learners, store.now()));
   const written: string[] = [];
   for (const milestoneId of due) {

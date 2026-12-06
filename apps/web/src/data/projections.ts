@@ -37,13 +37,13 @@ import {
   withSettingDefaults,
 } from '@number-island/shared';
 import type { ProjectionRow } from './db';
-import { countedFamilyEvents, countedLearnerEvents } from './placementEvents';
+import { countedFamilyEvents, countedLearnerEvents, earlierEpochs } from './placementEvents';
 
 /**
  * Bump when any fold the cache stores changes behaviour (engine folds, the inputs passed to them,
  * or the row layout). Every cached row whose version differs is rebuilt from the full log on open.
  */
-export const PROJECTION_VERSION = 9;
+export const PROJECTION_VERSION = 10;
 
 export interface StoreContent {
   /** packages/content build hash; stamped on appended events and part of every row version. */
@@ -141,6 +141,23 @@ export function relevant(key: ProjectionKey, e: AnyEventEnvelope): boolean {
     return typeof id === 'string' && childKey(id) === child;
   }
   return e.childId !== null && childKey(e.childId) === child;
+}
+
+/**
+ * The child's learner state in each earlier placement epoch (`earlierEpochs`, `countedLearnerEvents`
+ * 'ever'): what unlock facts read beside the projection, so a reset never locks again what was
+ * earned. Not cached: it is folded only for a child whose log holds a reset (empty otherwise).
+ */
+export function everLearnerStates(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+  graph: SkillGraph,
+  isK: boolean,
+): LearnerState[] {
+  const mine = events.filter((e) => relevant(skillsKey(childId), e));
+  return earlierEpochs(mine, childId).map((epoch) =>
+    foldLearnerState(countedLearnerEvents(epoch, childId, 'ever'), graph, { childId, isK }),
+  );
 }
 
 /** The full fold of one row over the whole log. */

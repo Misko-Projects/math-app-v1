@@ -27,15 +27,20 @@ import type {
   Recipe,
   ResidentId,
 } from '@number-island/shared';
-import { ADVENTURE_PREFIX, hasMeasuredPlacement } from '@/data/placementEvents';
+import { ADVENTURE_PREFIX, hasMeasuredPlacement, placementReset } from '@/data/placementEvents';
 
 export type FirstRunStep = 'guide' | 'character' | 'name' | 'boxes' | 'build' | 'none';
 
 const sameChild = (e: AnyEventEnvelope, childId: ChildId): boolean =>
   e.childId !== null && e.childId.toLowerCase() === childId.toLowerCase();
 
-/** Whether the child's first attempt was a placement box, or there is none yet. */
+/**
+ * Whether the child's first attempt was a placement box, or there is none yet. Never after a
+ * placement reset: that child knows the island, so the welcome (naming it, the first build, the
+ * cargo's floor) is not given a second time (#23 slice 5).
+ */
 export function isNewcomer(events: readonly AnyEventEnvelope[], childId: ChildId): boolean {
+  if (placementReset(events, childId) !== null) return false;
   for (const e of sortEvents(events)) {
     if (!sameChild(e, childId) || !isEvent(e, 'attempt')) continue;
     return e.payload.context === 'placement';
@@ -126,7 +131,10 @@ export function firstRunStep(input: FirstRunInput): FirstRunStep | null {
   const { child, log } = input;
   if (child.guide === undefined) return 'guide';
   if (child.avatarMade !== true && !input.madeHere) return 'character';
-  if (child.skipPlacement === true || input.left) return 'none';
+  if (input.left) return 'none';
+  // A profile that skips the adventure skips it until a grown-up starts placement again.
+  if (child.skipPlacement === true && log !== null && placementReset(log.events, child.id) === null)
+    return 'none';
   if (log === null) return null;
   const newcomer = isNewcomer(log.events, child.id);
   if (newcomer && log.island.name === null && (input.gameData.island?.names ?? []).length > 0)

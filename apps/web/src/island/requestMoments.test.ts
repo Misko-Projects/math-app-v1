@@ -73,3 +73,27 @@ describe('a request’s moments (#25 review)', () => {
     expect(moments.jarFilled).toEqual({ places: 5, shells: 5 });
   });
 });
+
+describe('a skill learned again brings no second mastery card (#23 slice 5)', () => {
+  it('after placement starts again, re-mastering a badged skill keeps its badge and shows no card', async () => {
+    const env = testEnv();
+    const s = await env.open();
+    await s.append('skill.override', { skillId: ADD, to: 'mastered' }, { childId: CHILD });
+    expect(await settleBadges(s, CHILD)).toEqual([ADD]);
+    // The picture starts again (a reset, then "Practice again"), and the child masters it anew.
+    env.clock.advance(60_000);
+    await s.append('placement.reset', { resetId: 'r1' }, { childId: CHILD });
+    await s.append('skill.override', { skillId: ADD, to: 'reset' }, { childId: CHILD });
+    env.clock.advance(60_000);
+    await s.append('skill.override', { skillId: ADD, to: 'mastered' }, { childId: CHILD });
+    const moments = await requestMoments(
+      s,
+      CHILD,
+      { workshopId: 'bakery' as never },
+      { mastered: [ADD] },
+    );
+    expect(moments.mastered).toBeUndefined();
+    const badges = (await s.collection()).badges[CHILD.toLowerCase() as ChildId] ?? [];
+    expect(badges.map((b) => b.skillId)).toEqual([ADD]);
+  });
+});
