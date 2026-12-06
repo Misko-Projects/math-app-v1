@@ -20,6 +20,7 @@ import {
   GROUP_ABOVE,
   inWeekOf,
   learnedRuleText,
+  markedLead,
   noPlayText,
   type OverviewInput,
   overviewModel,
@@ -136,7 +137,7 @@ describe('empty states', () => {
     expect(m.week).toEqual({ ok: true, value: null });
     expect(m.accuracy).toEqual({ ok: true, value: { lines: ['No questions answered yet.'] } });
     expect(m.maths).toEqual({ ok: true, value: null });
-    expect(m.learned).toEqual({ ok: true, value: [] });
+    expect(m.learned).toEqual({ ok: true, value: { groups: [], marked: [] } });
     expect(m.summary).toBeNull();
     expect(noPlayText('Ada')).toBe(
       'Ada has no play on this device yet. After the first session, or the first sync from another tablet, this page fills in.',
@@ -218,7 +219,29 @@ describe('this week', () => {
     );
     expect(m.quietWeek).not.toMatch(/No play/);
   });
+
+  it('a Sunday session whose last question was before midnight and that ended after it played into this week (follow-up of #198)', () => {
+    // Started Sunday, November 1, 23:50 EST; last question 23:55; ended normally Monday 00:05.
+    const sundayLate = Date.parse('2026-11-02T04:50:00Z');
+    const sessionId = 'sun-edge';
+    const events = [
+      env('session.started', { sessionId, budgetMinutes: 15, trigger: 'child' }, sundayLate),
+      attempt(sundayLate + 5 * MIN),
+      env(
+        'session.ended',
+        { sessionId, reason: 'wind-down', activeMs: 14 * MIN, mathMs: 6 * MIN, items: 3 },
+        sundayLate + 15 * MIN,
+      ),
+    ];
+    const m = overviewModel(input({ events }));
+    expect(m.week).toEqual({ ok: true, value: null });
+    expect(m.quietWeek).toBe(
+      'No session has started since Monday. The last one began before Monday and went on until Monday, November 2.',
+    );
+  });
 });
+
+const m0 = (m: ReturnType<typeof overviewModel>) => m.accuracy;
 
 describe('how hard it feels', () => {
   const ts = (i: number) => Date.parse('2026-11-03T15:00:00Z') + i * MIN;
@@ -244,7 +267,7 @@ describe('how hard it feels', () => {
     const wrong = Array.from({ length: 21 }, (_, i) => attempt(ts(i), { correct: false }));
     const below = overviewModel(input({ events: wrong }));
     expect(below.accuracy.ok && below.accuracy.value.lines.at(-1)).toBe(
-      'That is fewer than it aims for. After every 20 questions the game checks, and while it stays low it makes the next ones a little easier, up to a limit.',
+      'When it stays below that, the game makes the next questions a little easier, and looks again after another 20 questions.',
     );
     const right = Array.from({ length: 20 }, (_, i) => attempt(ts(i)));
     const above = overviewModel(
@@ -253,7 +276,12 @@ describe('how hard it feels', () => {
     expect(above.accuracy.ok && above.accuracy.value.lines[1]).toBe(
       'The game aims for about 17 in 20, so questions feel just hard enough.',
     );
-    expect(above.accuracy.ok && above.accuracy.value.lines.at(-1)).toMatch(/a little harder/);
+    expect(above.accuracy.ok && above.accuracy.value.lines.at(-1)).toBe(
+      'When it stays above that, the game makes the next questions a little harder, and looks again after another 20 questions.',
+    );
+    // The sentence describes the rolling window (every new first try is checked against the last
+    // 20), not a check "after every 20 questions" (review follow-up of #198).
+    expect(JSON.stringify(m0(below))).not.toMatch(/every 20/);
     for (const m of [below, above])
       expect(JSON.stringify(m.accuracy)).not.toMatch(/is making|step easier|step harder/);
   });
@@ -366,9 +394,19 @@ describe('learned this week', () => {
   it('lists a few skills by name, ungrouped', () => {
     const ids = graph.nodes.slice(0, 3);
     const m = overviewModel(input({ state: masteredIn(ids), events: [attempt(thisWeek)] }));
-    expect(m.learned.ok && m.learned.value).toEqual([
-      { title: null, skills: ids.map((id) => graph.skills[id]?.name) },
-    ]);
+    expect(m.learned.ok && m.learned.value).toEqual({
+      groups: [
+        {
+          title: null,
+          skills: ids.map((id) => ({
+            id,
+            strand: graph.skills[id]?.strand,
+            name: graph.skills[id]?.name,
+          })),
+        },
+      ],
+      marked: [],
+    });
   });
 
   it(`groups by strand above ${GROUP_ABOVE}`, () => {
@@ -383,9 +421,60 @@ describe('learned this week', () => {
       .slice(0, GROUP_ABOVE + 3);
     const m = overviewModel(input({ state: masteredIn(ids), events: [attempt(thisWeek)] }));
     if (!m.learned.ok) throw new Error('learned failed');
-    expect(m.learned.value.length).toBeGreaterThan(1);
-    expect(m.learned.value.every((g) => g.title !== null && !g.title.includes('.'))).toBe(true);
-    expect(m.learned.value.flatMap((g) => g.skills)).toHaveLength(ids.length);
+    const { groups } = m.learned.value;
+    expect(groups.length).toBeGreaterThan(1);
+    expect(groups.every((g) => g.title !== null && !g.title.includes('.'))).toBe(true);
+    expect(groups.flatMap((g) => g.skills)).toHaveLength(ids.length);
+  });
+
+  it('tells skills a parent marked this week apart from the ones the child earned', () => {
+    const [earned, marked, markedBefore] = graph.nodes.slice(0, 3) as [SkillId, SkillId, SkillId];
+    const state = masteredIn([earned]);
+    const markedTs = thisWeek + 60 * MIN;
+    state.skills[marked] = {
+      ...state.skills[marked],
+      masteredAt: markedTs,
+      override: 'mastered',
+    } as LearnerState['skills'][SkillId];
+    // Marked last week: not this week's news at all.
+    const lastWeek = Date.parse('2026-10-28T15:00:00Z');
+    state.skills[markedBefore] = {
+      ...state.skills[markedBefore],
+      masteredAt: lastWeek,
+      override: 'mastered',
+    } as LearnerState['skills'][SkillId];
+    const m = overviewModel(
+      input({
+        state,
+        events: [
+          attempt(thisWeek),
+          env('skill.override', { skillId: marked, to: 'mastered' }, markedTs),
+          env('skill.override', { skillId: markedBefore, to: 'mastered' }, lastWeek),
+        ],
+      }),
+    );
+    if (!m.learned.ok) throw new Error('learned failed');
+    expect(m.learned.value.groups.flatMap((g) => g.skills).map((s) => s.id)).toEqual([earned]);
+    expect(m.learned.value.marked.map((s) => s.id)).toEqual([marked]);
+    expect(markedLead(1)).toBe('You marked 1 skill as learned this week:');
+    expect(markedLead(2)).toBe('You marked 2 skills as learned this week:');
+  });
+
+  it('a skill the parent marked, then the child earned again after a reset, counts as earned', () => {
+    const [id] = graph.nodes.slice(0, 1) as [SkillId];
+    const state = masteredIn([id]);
+    // The override event is older than the mastery: the standing state is the child's own.
+    state.skills[id] = { ...state.skills[id], override: null } as LearnerState['skills'][SkillId];
+    const m = overviewModel(
+      input({
+        state,
+        events: [
+          attempt(thisWeek),
+          env('skill.override', { skillId: id, to: 'mastered' }, thisWeek - MIN),
+        ],
+      }),
+    );
+    expect(m.learned.ok && m.learned.value.marked).toEqual([]);
   });
 
   it('states the mastery rule (04 §7a) in plain words', () => {
@@ -409,5 +498,21 @@ describe('a part that cannot be read', () => {
     expect(m.learned).toEqual({ ok: false });
     expect(m.alerts.ok).toBe(true);
     expect(m.accuracy.ok).toBe(true);
+  });
+
+  it('a failed skill-state read fails only Learned this week and Coming next (follow-up of #198)', () => {
+    const m = overviewModel(
+      input({
+        state: null,
+        stateFailed: true,
+        events: [attempt(Date.parse('2026-11-03T15:00:00Z'))],
+      }),
+    );
+    expect(m.learned).toEqual({ ok: false });
+    expect(m.next).toEqual({ ok: false });
+    expect(m.alerts.ok).toBe(true);
+    expect(m.week.ok).toBe(true);
+    expect(m.accuracy.ok).toBe(true);
+    expect(m.maths.ok).toBe(true);
   });
 });

@@ -1447,6 +1447,60 @@ describe('decorate mode and its caps (05 §6, §8; 06 §2; #22 part 4)', () => {
     held.mockRestore();
   });
 
+  it('owed badges wait while decorate mode, opened before the plan, hides the requests (#23)', async () => {
+    clockFor();
+    const home = await renderHome();
+    const { app, router, tick } = home;
+    // A request played: decorating is open for this session.
+    await playFor(home, 6 * 60_000);
+    await settle();
+    // Then a parent's mark (synced from another device) owes a badge.
+    await app.store.append(
+      'skill.override',
+      { skillId: 'CNT.04', to: 'mastered' },
+      { childId: CHILD_K },
+    );
+    const badges = async () =>
+      (await app.store.events()).filter((e) => e.type === 'collection.unlocked').length;
+    const owedBefore = await badges();
+    // The island opens again and its plan is slow to come (the learner state is read late).
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = app.store.skillStates.bind(app.store);
+    const held = vi.spyOn(app.store, 'skillStates').mockImplementation(async (id) => {
+      await gate;
+      return read(id);
+    });
+    const planner = vi.mocked(planIslandRequests);
+    const plans = planner.mock.calls.length;
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}/probe`);
+    });
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    fireEvent.click(await screen.findByTestId('decor-open'));
+    await screen.findByTestId('decor-tray');
+    await act(async () => {
+      release();
+      await gate;
+    });
+    await waitFor(() => expect(planner.mock.calls.length).toBeGreaterThan(plans));
+    await settle();
+    await settle();
+    // The plan is in, but the requests stepped aside: nothing is written yet.
+    expect(screen.queryByTestId('requests')).toBeNull();
+    expect(await badges()).toBe(owedBefore);
+    fireEvent.click(
+      within(screen.getByTestId('decor-tray')).getByRole('button', { name: 'Okay!' }),
+    );
+    expect((await bubbles()).length).toBeGreaterThan(0);
+    await waitFor(async () => expect(await badges()).toBe(owedBefore + 1));
+    held.mockRestore();
+  });
+
   it('"Okay" leaves the mode, and the requests come back', async () => {
     clockFor();
     const home = await renderHome();
@@ -1619,6 +1673,45 @@ describe('the first run (05 §10; Refs #26 slice 26b)', () => {
 });
 
 describe('the home moments (#25)', () => {
+  it('owed badges wait while a returning request’s card holds the requests (#23)', async () => {
+    const { app, router } = await renderHome();
+    await bubbles();
+    await settle();
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}/probe`);
+    });
+    await screen.findByText('probe');
+    // Meanwhile a parent's mark (synced from another device) owes a badge.
+    await app.store.append(
+      'skill.override',
+      { skillId: 'CNT.04', to: 'mastered' },
+      { childId: CHILD_K },
+    );
+    // A request comes back with a moment: its card (its chunk held in this file) stands over the
+    // island as it opens again and plans.
+    act(() =>
+      hubNow.current?.complete({
+        requestId: 'r-jar',
+        materials: {},
+        decor: [],
+        moments: Promise.resolve({
+          workshopId: 'practice-pier',
+          jarFilled: { places: 5, shells: 5 },
+        }),
+      }),
+    );
+    const planner = vi.mocked(planIslandRequests);
+    const plans = planner.mock.calls.length;
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}`);
+    });
+    await waitFor(() => expect(planner.mock.calls.length).toBeGreaterThan(plans));
+    await settle();
+    await settle();
+    const badges = (await app.store.events()).filter((e) => e.type === 'collection.unlocked');
+    expect(badges).toHaveLength(0);
+  });
+
   it('a card whose chunk is still loading waits while the child has the Storehouse open', async () => {
     const { router } = await renderHome();
     await bubbles();

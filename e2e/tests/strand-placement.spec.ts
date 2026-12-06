@@ -144,46 +144,52 @@ test('a kindergartner reaching a never-placed strand gets its mini-placement as 
   }
 });
 
-test('Back while the mini-placement is still loading: the island offers it again, nothing written', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  const child = {
-    id: '019c0000-0000-7000-8000-0000000026c3',
-    name: 'Cal',
-    grade: 'K' as const,
-    advanced: false,
-  };
-  await placed(page, child, 2);
-  const home = page.getByTestId('child-home');
-  await expect(home).toHaveAttribute('data-strand-placement', /.+/);
-  const requestId = (await home.getAttribute('data-strand-placement')) as string;
-  const before = (await localEvents(page)).length;
-  // Hold the mini-placement's screen chunk until the child has gone Back.
-  let release: () => void = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
+// The service worker's precache can serve the held chunk, so the route never fires (it raced
+// and timed out on CI, on main's code too). Blocked here as in commit 928187c7.
+test.describe('with the service worker blocked', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('Back while the mini-placement is still loading: the island offers it again, nothing written', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const child = {
+      id: '019c0000-0000-7000-8000-0000000026c3',
+      name: 'Cal',
+      grade: 'K' as const,
+      advanced: false,
+    };
+    await placed(page, child, 2);
+    const home = page.getByTestId('child-home');
+    await expect(home).toHaveAttribute('data-strand-placement', /.+/);
+    const requestId = (await home.getAttribute('data-strand-placement')) as string;
+    const before = (await localEvents(page)).length;
+    // Hold the mini-placement's screen chunk until the child has gone Back.
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => {};
+    const intercepted = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    await page.route('**/assets/StrandPlacementPlay-*.js', async (route) => {
+      held();
+      await gate;
+      await route.continue();
+    });
+    await page.locator(`[data-request="${requestId}"]`).click();
+    await expect(page).toHaveURL(/\/workshop\//);
+    await intercepted;
+    await page.goBack();
+    // While the screen's download is still held: the island plans again, the request cards are
+    // back and the mini-placement is offered again; nothing was written.
+    await expect(home).toBeVisible();
+    await expect(home).toHaveAttribute('data-strand-placement', /.+/);
+    await expect(page.locator('[data-request]').first()).toBeEnabled();
+    expect(await localEvents(page)).toHaveLength(before);
+    release();
   });
-  let held: () => void = () => {};
-  const intercepted = new Promise<void>((resolve) => {
-    held = resolve;
-  });
-  await page.route('**/assets/StrandPlacementPlay-*.js', async (route) => {
-    held();
-    await gate;
-    await route.continue();
-  });
-  await page.locator(`[data-request="${requestId}"]`).click();
-  await expect(page).toHaveURL(/\/workshop\//);
-  await intercepted;
-  await page.goBack();
-  // While the screen's download is still held: the island plans again, the request cards are
-  // back and the mini-placement is offered again; nothing was written.
-  await expect(home).toBeVisible();
-  await expect(home).toHaveAttribute('data-strand-placement', /.+/);
-  await expect(page.locator('[data-request]').first()).toBeEnabled();
-  expect(await localEvents(page)).toHaveLength(before);
-  release();
 });
 
 test('an advanced grade 2 child who got every box right has verification work on day 0', async ({

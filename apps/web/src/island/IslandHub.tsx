@@ -367,13 +367,21 @@ export function IslandHub({
     addMoment({ kind: 'arrival', ids: arrivals.ids });
     closeArrivals();
   }, [arrivals.ids, addMoment, closeArrivals]);
-  // Badges owed for skills mastered before (or elsewhere): written silently when the island opens
-  // (its rules load then, off the shell's path, 02 §6a).
+  // Badges owed for skills mastered before (or elsewhere: a parent's marks, a sync): written
+  // silently once the island's first plan is on screen, in small chunks (`badges.ts`), so they
+  // never delay the requests. Its rules load then, off the shell's path (02 §6a). "On screen"
+  // means the requests themselves: while they step aside (decorate mode opened before the plan
+  // arrived) or a moment's card holds them (an arrival at the open) the back-fill waits; it
+  // starts once per child.
+  const planShown = plan !== null && !aside && moments.current === null;
+  const settledFor = useRef<string | null>(null);
   useEffect(() => {
+    if (!planShown || settledFor.current === child.id) return;
+    settledFor.current = child.id;
     void import('./badges')
       .then((m) => m.settleBadges(store, child.id))
       .catch((e) => recordDiagnostic('badges.settle', e));
-  }, [store, child.id]);
+  }, [store, child.id, planShown]);
   // The weekly event (#25 slice 3): its sign, its writes and its end card's cue load on demand.
   const festival = island?.festival;
   const festivalLead = festival ? (
