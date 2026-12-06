@@ -105,13 +105,19 @@ async function nextScreen(page: Page): Promise<Screen> {
   return screen as unknown as Screen;
 }
 
-/** The most attempts matching RULE on any one skill (an alert counts per skill, 04 §7). */
+/**
+ * The most attempts matching RULE among one skill's last 10 tries: an alert counts per skill, in
+ * that window (04 §7, MISCONCEPTION_WINDOW), so older matches no longer count.
+ */
 function matchesOnOneSkill(list: readonly Attempt[]): number {
-  const bySkill = new Map<string, number>();
-  for (const a of list)
-    if (a.misconceptionIds.includes(RULE))
-      bySkill.set(a.skillId, (bySkill.get(a.skillId) ?? 0) + 1);
-  return Math.max(0, ...bySkill.values());
+  const bySkill = new Map<string, Attempt[]>();
+  for (const a of list) bySkill.set(a.skillId, [...(bySkill.get(a.skillId) ?? []), a]);
+  return Math.max(
+    0,
+    ...[...bySkill.values()].map(
+      (tries) => tries.slice(-10).filter((a) => a.misconceptionIds.includes(RULE)).length,
+    ),
+  );
 }
 
 /** Two first tries wrong at one tier, then a later first try on the skill one tier lower. */

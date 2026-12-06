@@ -287,6 +287,7 @@ describe('misconceptionAlerts (04 §6.4 rule 5)', () => {
         seed: 1,
         params: { a: k, b: 3 },
         response: { kind: 'number', value: k + 4 },
+        correct: false,
         ts: T0 + k * MIN,
       })),
       parentTip: specs[0]?.parentTip ?? null,

@@ -71,6 +71,11 @@ export interface AlertView {
   skill: string;
   howOften: string;
   lastSeen: string;
+  /**
+   * When some flagged answers were right (a process rule, 03 §7.2): it is the way of working the
+   * game noticed, not a wrong answer.
+   */
+  rightAnswers: string | null;
   /** The suggested activity away from the tablet (`parentTip`), when content has one. */
   tip: string | null;
   examples: string[];
@@ -190,6 +195,9 @@ function alertsPart(input: OverviewInput): AlertView[] {
         skill: skillName(graph, a.skillId),
         howOften: `In ${a.count} of ${child.name}’s last ${plural(a.tries, 'try', 'tries')} on this skill.`,
         lastSeen: `Last seen ${whenSeen(a.lastTs, now, timezone)}.`,
+        rightAnswers: a.examples.some((ex) => ex.correct)
+          ? `${a.examples.every((ex) => ex.correct) ? 'The answers were right' : 'Some answers were right'}: what the game noticed is how ${child.name} got there.`
+          : null,
         tip: spec?.parentTip?.trim() || null,
         examples,
       };
@@ -255,12 +263,18 @@ function accuracyPart(input: OverviewInput): AccuracyView {
     `Right on the first try: ${right} of the last ${plural(band.n, 'question')}.`,
     `The game aims for about ${aim} in 20, so questions feel just hard enough.`,
   ];
-  // The controller (04 §7a, elo-fire.ts) moves only with a full window of 20.
+  // The controller (04 §7a, elo-fire.ts) looks at a full window of 20 new first tries, steps once
+  // when it is out of the band, and stays within limits: this describes the band, never a step
+  // happening now.
   if (band.n < 20) lines.push('After 20 questions the game starts tuning how hard they are.');
   else if (band.band === 'below')
-    lines.push('That is fewer than it aims for, so it is making the questions a step easier.');
+    lines.push(
+      'That is fewer than it aims for. After every 20 questions the game checks, and while it stays low it makes the next ones a little easier, up to a limit.',
+    );
   else if (band.band === 'above')
-    lines.push('That is more than it aims for, so it is making the questions a step harder.');
+    lines.push(
+      'That is more than it aims for. After every 20 questions the game checks, and while it stays high it makes the next ones a little harder, up to a limit.',
+    );
   else lines.push('That is about where it aims.');
   return { lines };
 }
@@ -313,7 +327,25 @@ function nextPart(input: OverviewInput): NextView {
   return { working: names('learning'), ready: names('ready') };
 }
 
-export function overviewModel(input: OverviewInput): OverviewModel {
+/**
+ * Each `session.ended` dated at its session's start, when this device has the start. A session
+ * left open is ended by the next app start's sweep (SessionController), maybe days later; its
+ * minutes, ending and maths time belong to the day it was played (as `playedMsOnDay` counts it).
+ */
+export function datedAtStart(events: readonly AnyEventEnvelope[]): AnyEventEnvelope[] {
+  const starts = new Map<string, number>();
+  for (const e of events) {
+    if (isEvent(e, 'session.started')) starts.set(e.payload.sessionId, e.ts);
+  }
+  return events.map((e) => {
+    if (!isEvent(e, 'session.ended')) return e;
+    const start = starts.get(e.payload.sessionId);
+    return start === undefined || start === e.ts ? e : { ...e, ts: start };
+  });
+}
+
+export function overviewModel(raw: OverviewInput): OverviewModel {
+  const input = { ...raw, events: datedAtStart(raw.events) };
   const { events, timezone, now, aiSummary } = input;
   const noPlay = !events.some((e) => isEvent(e, 'attempt') || isEvent(e, 'session.ended'));
   const weekEvents = events.filter((e) => inWeekOf(e.ts, now, timezone));

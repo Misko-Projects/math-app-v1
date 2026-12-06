@@ -24,6 +24,8 @@ export interface ExampleInput {
   seed: number;
   params: ParamValues;
   response: ResponseValue;
+  /** Whether the answer was right: a process rule (03 §7.2) can flag how a right answer was made. */
+  correct?: boolean;
 }
 
 /** Rebuilds an item from fixed params (the engine's `generateItemFromParams`). */
@@ -33,21 +35,31 @@ export type Rebuild = (
   seed: number,
 ) => GeneratedItem;
 
-type Sentence = (p: ParamValues) => string | null;
+/** A sentence from the params and the template's format, or null to use the item's own prompt. */
+type Sentence = (p: ParamValues, format: string) => string | null;
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Sentences for the generators whose prompts need their picture (the shipped rules' formats). */
+/**
+ * Sentences for the generators whose prompts need their picture (the shipped rules' formats).
+ * The comparisons name only the two-group `compare` format, with the `ask` the child had (more,
+ * fewer or same); ordering, balance and the others use the rebuilt item's prompt.
+ */
 const PARAM_SENTENCES: Readonly<Record<string, Sentence>> = {
   'count.set': (p) => (num(p.n) === null ? null : `Counting ${p.n} things.`),
-  'compare.sets': (p) =>
-    num(p.a) === null || num(p.b) === null ? null : `Which group has more, ${p.a} or ${p.b}?`,
-  'compare.numbers': (p) => {
-    if (num(p.a) === null || num(p.b) === null) return null;
+  'compare.sets': (p, format) => {
+    if (format !== 'compare' || num(p.a) === null || num(p.b) === null) return null;
+    if (p.ask === 'same') return `Do the groups of ${p.a} and ${p.b} have the same?`;
+    if (p.ask === 'fewer') return `Which group has fewer, ${p.a} or ${p.b}?`;
+    return p.ask === undefined || p.ask === 'more'
+      ? `Which group has more, ${p.a} or ${p.b}?`
+      : null;
+  },
+  'compare.numbers': (p, format) => {
+    if (format !== 'compare' || num(p.a) === null || num(p.b) === null) return null;
     if (p.ask === 'symbol') return `Which sign goes between ${p.a} and ${p.b}?`;
-    return p.ask === 'less'
-      ? `Which is less, ${p.a} or ${p.b}?`
-      : `Which is greater, ${p.a} or ${p.b}?`;
+    if (p.ask === 'fewer') return `Which is less, ${p.a} or ${p.b}?`;
+    return p.ask === undefined || p.ask === 'more' ? `Which is greater, ${p.a} or ${p.b}?` : null;
   },
   'pv.number': (p) => (num(p.n) === null ? null : `Showing the number ${p.n}.`),
   'story.addsub': (p) =>
@@ -167,19 +179,20 @@ export function exampleText(
       item = null;
     }
   }
-  // An item whose right answer is what the child gave is not the item the child answered.
+  // A wrong answer equal to the rebuilt item's right answer means it is not the item answered.
+  // (A right answer flagged by a process rule, `correct`, is expected to equal it.)
   const right = rightAnswer(item);
   const given =
     ex.response.kind === 'number' || ex.response.kind === 'placement' ? ex.response.value : null;
-  if (item && right !== null && given === right) {
+  if (item && ex.correct !== true && right !== null && given === right) {
     item = null;
   }
 
   let question: string | null = null;
   const sentence = template ? PARAM_SENTENCES[template.generator] : undefined;
-  if (sentence) {
+  if (sentence && template) {
     try {
-      question = sentence(ex.params);
+      question = sentence(ex.params, template.format);
     } catch {
       question = null;
     }
@@ -195,6 +208,7 @@ export function exampleText(
   } catch {
     // keep the plain fallback
   }
+  if (ex.correct === true) return `${question} ${answered}, which is right.`;
   const r = rightAnswer(item);
   return r === null
     ? `${question} ${answered}.`

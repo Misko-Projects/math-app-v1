@@ -127,3 +127,74 @@ describe('examples that no longer hold', () => {
     expect(text).toMatch(/\? Gave a different answer; the answer is 8\.$/);
   });
 });
+
+describe('the question the child was asked (review round 1)', () => {
+  const t = (id: string) => templates[id] as ItemTemplate;
+
+  it('a two-group comparison keeps "fewer" (CMP.05.t1, MC.perceptual-size)', () => {
+    expect(
+      exampleText(
+        {
+          templateId: t('CMP.05.t1').id,
+          seed: 1,
+          params: { a: 7, b: 4, ask: 'fewer' },
+          response: { kind: 'choice', id: 'left' },
+        },
+        templates,
+        null,
+      ),
+    ).toBe('Which group has fewer, 7 or 4? Chose 7.');
+  });
+
+  it('ordering three groups is not read as a two-group comparison (CMP.05.t4)', () => {
+    const text = exampleText(
+      {
+        templateId: t('CMP.05.t4').id,
+        seed: 1,
+        params: { a: 7, b: 4, c: 9, ask: 'fewer' },
+        response: { kind: 'choice', id: 'left' },
+      },
+      templates,
+      null,
+    );
+    expect(text).not.toMatch(/Which group has/);
+    expect(text).toMatch(/^A question on this skill\./);
+  });
+
+  it('a number comparison keeps "fewer" as "less" (CMP.07.t1)', () => {
+    expect(
+      exampleText(
+        {
+          templateId: t('CMP.07.t1').id,
+          seed: 1,
+          params: { a: 31, b: 13, ask: 'fewer' },
+          response: { kind: 'choice', id: 'left' },
+        },
+        templates,
+        null,
+      ),
+    ).toBe('Which is less, 31 or 13? Chose 31.');
+  });
+});
+
+describe('a process rule on a right answer (review round 1)', () => {
+  const template = (Object.values(templates) as ItemTemplate[]).find(
+    (t) => t.generator === 'count.set',
+  ) as ItemTemplate;
+
+  it('says the answer was right, and claims no other answer', () => {
+    expect(
+      exampleText(
+        {
+          templateId: template.id,
+          seed: 1,
+          params: { n: 4 },
+          response: { kind: 'number', value: 4 },
+          correct: true,
+        },
+        templates,
+        rebuild,
+      ),
+    ).toBe('Counting 4 things. Answered 4, which is right.');
+  });
+});

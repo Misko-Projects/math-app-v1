@@ -90,6 +90,8 @@ export interface MisconceptionExample {
   seed: number;
   params: ParamValues;
   response: ResponseValue;
+  /** A process rule (03 §7.2) can match a right answer: the way of working is what it flags. */
+  correct: boolean;
   ts: number;
 }
 
@@ -150,6 +152,7 @@ export function misconceptionAlerts(
           seed: h.payload.seed,
           params: { ...h.payload.params },
           response: h.payload.response,
+          correct: h.payload.correct,
           ts: h.ts,
         })),
         parentTip: spec?.parentTip ?? null,

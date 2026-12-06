@@ -174,6 +174,29 @@ describe('this week', () => {
       'How sessions ended: 1 ended with the goodbye at the end of playtime and 1 stopped partway because the app was closed.',
     );
   });
+
+  it('a Sunday session closed by Monday’s sweep stays on Sunday (review round 1)', () => {
+    // Started Sunday, November 1, 20:00 EST; the app was closed, and the next start (Monday
+    // afternoon) wrote its end with the saved totals.
+    const sunday = Date.parse('2026-11-02T01:00:00Z');
+    const mondaySweep = Date.parse('2026-11-02T20:00:00Z');
+    const sessionId = 'sun-1';
+    const events = [
+      env('session.started', { sessionId, budgetMinutes: 15, trigger: 'child' }, sunday),
+      attempt(sunday + MIN),
+      env(
+        'session.ended',
+        { sessionId, reason: 'abandoned', activeMs: 8 * MIN, mathMs: 4 * MIN, items: 3 },
+        mondaySweep,
+      ),
+    ];
+    const m = overviewModel(input({ events }));
+    expect(m.week).toEqual({ ok: true, value: null });
+    expect(m.maths).toEqual({ ok: true, value: null });
+    expect(m.quietWeek).toBe(
+      'No play on this device since Monday. Last played on Sunday, November 1.',
+    );
+  });
 });
 
 describe('how hard it feels', () => {
@@ -194,10 +217,14 @@ describe('how hard it feels', () => {
     });
   });
 
-  it('below the band it makes questions easier, above it harder (K and grade 2 targets)', () => {
-    const wrong = Array.from({ length: 20 }, (_, i) => attempt(ts(i), { correct: i % 2 === 0 }));
+  it('below or above the band it says what the game checks, never that it is stepping now', () => {
+    // 21 wrong first tries: the controller stepped at 20 and does not step again at 21 (04 §7a,
+    // elo-fire.ts), so the page describes the band and the rule, not a change happening now.
+    const wrong = Array.from({ length: 21 }, (_, i) => attempt(ts(i), { correct: false }));
     const below = overviewModel(input({ events: wrong }));
-    expect(below.accuracy.ok && below.accuracy.value.lines.at(-1)).toMatch(/a step easier/);
+    expect(below.accuracy.ok && below.accuracy.value.lines.at(-1)).toBe(
+      'That is fewer than it aims for. After every 20 questions the game checks, and while it stays low it makes the next ones a little easier, up to a limit.',
+    );
     const right = Array.from({ length: 20 }, (_, i) => attempt(ts(i)));
     const above = overviewModel(
       input({ child: { id: ADA, name: 'Ada', grade: '2' }, events: right }),
@@ -205,7 +232,9 @@ describe('how hard it feels', () => {
     expect(above.accuracy.ok && above.accuracy.value.lines[1]).toBe(
       'The game aims for about 17 in 20, so questions feel just hard enough.',
     );
-    expect(above.accuracy.ok && above.accuracy.value.lines.at(-1)).toMatch(/a step harder/);
+    expect(above.accuracy.ok && above.accuracy.value.lines.at(-1)).toMatch(/a little harder/);
+    for (const m of [below, above])
+      expect(JSON.stringify(m.accuracy)).not.toMatch(/is making|step easier|step harder/);
   });
 });
 
@@ -238,6 +267,26 @@ describe('alerts', () => {
     for (const a of m.alerts.value) {
       for (const ex of a.examples) expect(ex).not.toMatch(/[{}[\]]|MC\.|[‒-―]/);
     }
+  });
+
+  it('a process rule on right answers says the answers were right (review round 1)', () => {
+    const recount = [0, 1].map((h) =>
+      attempt(at(h), {
+        skillId: 'CNT.04' as SkillId,
+        correct: true,
+        response: { kind: 'number', value: 4 },
+        misconceptionIds: ['MC.recount-from-one'],
+      }),
+    );
+    const m = overviewModel(input({ events: recount }));
+    if (!m.alerts.ok) throw new Error('alerts failed');
+    expect(m.alerts.value[0]?.rightAnswers).toBe(
+      'The answers were right: what the game noticed is how Ada got there.',
+    );
+    expect(m.alerts.value[0]?.examples.every((ex) => ex.endsWith('which is right.'))).toBe(true);
+    // A wrong-answer alert has no such line.
+    const wrong = overviewModel(input({ events }));
+    expect(wrong.alerts.ok && wrong.alerts.value.every((a) => a.rightAnswers === null)).toBe(true);
   });
 
   it('never use or name another child', () => {

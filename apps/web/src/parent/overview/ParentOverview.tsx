@@ -55,6 +55,20 @@ export function syncLine(paired: boolean, lastSyncAt: number | null, now: number
     : `Numbers from this device. Last synced ${when}.`;
 }
 
+/**
+ * The clock's time, read again every `everyMs` while the page is open: the sync line's "an hour
+ * ago" and its caution move on without a sync or a click (an offline tablet writes nothing).
+ */
+export function useNow(clock: { now(): number }, everyMs = 60_000): number {
+  const [now, setNow] = useState(() => clock.now());
+  useEffect(() => {
+    setNow(clock.now());
+    const id = window.setInterval(() => setNow(clock.now()), everyMs);
+    return () => window.clearInterval(id);
+  }, [clock, everyMs]);
+  return now;
+}
+
 interface ChildData {
   childId: string;
   events: AnyEventEnvelope[];
@@ -93,6 +107,7 @@ export function ParentOverview() {
   const syncState = useSyncState();
   const device = useDeviceRecord();
   const rebuild = useRebuild();
+  const clockNow = useNow(store);
   const [choice, setChoice] = useState<string | null>(readChoice);
   const [data, setData] = useState<ChildData | null>(null);
   const [readFailed, setReadFailed] = useState(false);
@@ -169,7 +184,7 @@ export function ParentOverview() {
       ) : (
         <>
           <div className="-mt-2 flex flex-wrap items-center gap-x-3 text-base text-ink-soft short:-my-2">
-            <p>{syncLine(paired, lastSyncAt, store.now())}</p>
+            <p>{syncLine(paired, lastSyncAt, clockNow)}</p>
             {paired ? (
               <button
                 type="button"
@@ -290,7 +305,7 @@ function ChildOverview({
             ) : (
               <>
                 <p>
-                  Mistakes like these are a normal part of learning, and the game gives extra
+                  Patterns like these are a normal part of learning, and the game gives extra
                   practice on them. Here is something to try together.
                 </p>
                 <ul className="flex flex-col gap-4 short:gap-3">
@@ -420,6 +435,7 @@ function Alert({ alert }: { alert: AlertView }) {
       <p className="mt-1">
         {alert.howOften} {alert.lastSeen}
       </p>
+      {alert.rightAnswers ? <p className="mt-1">{alert.rightAnswers}</p> : null}
       {alert.tip ? (
         <div className="mt-3 rounded-xl bg-paper p-3 short:mt-2 short:py-2">
           <p className="font-bold">Try this together, away from the tablet:</p>
