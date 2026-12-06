@@ -7,7 +7,6 @@
 // its answer depends on home-screen install and WebKit's own rules, and it cannot be checked.
 
 import { AUDIO_CACHE } from '@/app/pwa/audioCache';
-import { warmupOrder } from '@/app/pwa/audioWarmup';
 
 export interface OfflineFacts {
   /** A service worker controls this page. */
@@ -42,6 +41,8 @@ export async function readOfflineFacts(deps: OfflineDeps = browserDeps): Promise
   try {
     const manifest = await deps.fetchManifest();
     if (manifest) {
+      // Loaded on demand, as main.tsx does, so the parent chunk does not share it with the boot.
+      const { warmupOrder } = await import('@/app/pwa/audioWarmup');
       const wanted = new Set(warmupOrder(manifest.clips ?? {}).map((f) => `/audio/${f}`));
       const cached = new Set(await deps.cachedPaths());
       let saved = 0;

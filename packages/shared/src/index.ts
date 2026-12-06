@@ -21,4 +21,5 @@ export * from './runner';
 export * from './settings';
 export * from './strands';
 export * from './week';
+export * from './weekMet';
 export * from './workshop';
