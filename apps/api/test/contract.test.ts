@@ -26,6 +26,7 @@ const OWNED_ELSEWHERE: ReadonlySet<ApiRouteName> = new Set([
   'aiFeedback',
   'aiAvatarFromPhoto',
   'aiParentSummary',
+  'aiConsent',
 ]);
 
 interface Ctx {

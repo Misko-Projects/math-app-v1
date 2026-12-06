@@ -19,7 +19,8 @@ One exception to whole-body validation: `POST /sync` is parsed with `syncRequest
 | `POST /devices/pair/complete` | none + code | `{ deviceId, deviceToken, familyId }`. Code is single-use; 5 tries max. |
 | `GET /devices` · `DELETE /devices/:id` | parent | List / revoke devices |
 | `POST /sync` | device (Bearer) | Push/pull events, settings and profiles (§4) |
-| `POST /ai/feedback` | device | 07 §2 |
+| `POST /ai/feedback` | device | 07 §2. Calls a provider only while both the parent's consent (`POST /ai/consent`) and the synced `ai.feedback` switch are on. |
+| `POST /ai/consent` | parent | Body `{ feedback, parentSummary, avatarPhoto }` (booleans): the parent's AI consent. It is kept on the server only and is not a settings document, so devices neither push nor pull it. Added in AI1 (#21); see 02 F7. |
 | `POST /ai/avatar-from-photo` | parent | 07 §4 |
 | `POST /ai/parent-summary` | parent | 07 §5 |
 | `GET /export` · `POST /import` | parent | Full family backup (JSON) and restore |

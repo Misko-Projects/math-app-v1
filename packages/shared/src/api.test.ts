@@ -257,6 +257,7 @@ describe('API DTOs', () => {
         'POST /api/ai/feedback',
         'POST /api/ai/avatar-from-photo',
         'POST /api/ai/parent-summary',
+        'POST /api/ai/consent',
         'GET /api/export',
         'POST /api/import',
         'DELETE /api/children/:id',

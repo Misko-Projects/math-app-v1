@@ -16,6 +16,7 @@ describe('GET /api/health', () => {
       version: '0.0.0',
       contentVersion: 'dev',
       ai: { feedback: false, vision: false, summary: false },
+      aiModels: { feedback: null, vision: null, summary: null },
     });
   });
 

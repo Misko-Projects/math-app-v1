@@ -101,13 +101,22 @@ export interface HealthResponse {
   ok: boolean;
   version: string;
   contentVersion: string;
-  ai: { feedback: boolean; vision: boolean; summary: boolean }; // which features have keys configured
+  ai: { feedback: boolean; vision: boolean; summary: boolean }; // which features are available
+  /**
+   * The model each available feature calls now (07 §1): the fallback model while the primary is
+   * remembered as unavailable; null when the feature is unavailable. Optional for older servers.
+   */
+  aiModels?: { feedback: string | null; vision: string | null; summary: string | null };
 }
+const healthModelSchema = z.string().max(100).nullable();
 export const healthResponseSchema = z.object({
   ok: z.boolean(),
   version: z.string(),
   contentVersion: z.string(),
   ai: z.object({ feedback: z.boolean(), vision: z.boolean(), summary: z.boolean() }),
+  aiModels: z
+    .object({ feedback: healthModelSchema, vision: healthModelSchema, summary: healthModelSchema })
+    .optional(),
 });
 assertType<Equals<z.infer<typeof healthResponseSchema>, HealthResponse>>(true);
 
@@ -316,6 +325,12 @@ assertType<Equals<z.infer<typeof syncResponseSchema>, SyncResponse>>(true);
 
 // ---------- POST /ai/feedback (07 §2) ----------
 
+/**
+ * The helper character who speaks every AI line (07 §7). The one place its name is set: the
+ * server's system prompt reads it, and the client should too. The owner has not confirmed it yet.
+ */
+export const AI_HELPER_NAME = 'Glim';
+
 /** Built by the TaskRunner from whitelisted fields only: no names, ids or birth dates (07 §8). */
 export interface AiFeedbackRequest {
   ageBand: AgeBand;
@@ -389,6 +404,23 @@ export const aiFeedbackResponseSchema = z.object({
   feedback: aiFeedbackOutputSchema.nullable(),
 });
 assertType<Equals<z.infer<typeof aiFeedbackResponseSchema>, AiFeedbackResponse>>(true);
+
+// ---------- POST /ai/consent (07 §8.6, 08 §8: AI settings are parent-only) ----------
+
+/**
+ * The parent's AI consent, kept on the server where only a parent session can write it. An AI
+ * feature calls a provider only while both this consent and the synced family switch
+ * (`ai.feedback` …) are on; either one off is the immediate kill switch. Returns `OkResponse`.
+ */
+export interface AiConsentRequest {
+  feedback: boolean;
+  parentSummary: boolean;
+  avatarPhoto: boolean;
+}
+export const aiConsentRequestSchema = z
+  .object({ feedback: z.boolean(), parentSummary: z.boolean(), avatarPhoto: z.boolean() })
+  .strict();
+assertType<Equals<z.infer<typeof aiConsentRequestSchema>, AiConsentRequest>>(true);
 
 // ---------- POST /ai/avatar-from-photo (07 §4) ----------
 
@@ -598,6 +630,13 @@ export const apiRoutes = {
     auth: 'device',
     request: aiFeedbackRequestSchema,
     response: aiFeedbackResponseSchema,
+  },
+  aiConsent: {
+    method: 'POST',
+    path: '/api/ai/consent',
+    auth: 'parent',
+    request: aiConsentRequestSchema,
+    response: okResponseSchema,
   },
   aiAvatarFromPhoto: {
     method: 'POST',

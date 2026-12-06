@@ -177,6 +177,13 @@ test('a child plays a Market request with wrong and right answers: the paper bag
       if ((await on.count()) > 0 && (await on.isEnabled())) await on.click({ force: true });
       await page.clock.fastForward(1000);
       await page.keyboard.type('1');
+      // A story problem with an open answer has two parts ("How many could be red, and how many
+      // white?"): its Check waits until every empty part ("…: ?") holds a number.
+      const empty = stage.getByRole('button', { name: /: \?$/ });
+      for (let i = 0; i < 4 && (await empty.count()) > 0; i += 1) {
+        await empty.first().click();
+        await page.keyboard.type('1');
+      }
       await check();
       continue;
     }

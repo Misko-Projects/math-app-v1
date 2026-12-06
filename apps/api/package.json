@@ -15,11 +15,13 @@
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@hono/zod-validator": "^0.9.1",
     "@number-island/engine": "workspace:*",
     "@number-island/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.19",
+    "openai": "^7.71.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

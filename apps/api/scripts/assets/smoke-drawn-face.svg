@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384">
+  <title>Drawn cartoon face for the AI smoke test (an illustration, not a photo)</title>
+  <rect width="384" height="384" fill="#dff3f7"/>
+  <!-- hair (back) -->
+  <circle cx="120" cy="150" r="58" fill="#7a4a24"/>
+  <circle cx="192" cy="112" r="70" fill="#7a4a24"/>
+  <circle cx="264" cy="150" r="58" fill="#7a4a24"/>
+  <circle cx="110" cy="210" r="44" fill="#7a4a24"/>
+  <circle cx="274" cy="210" r="44" fill="#7a4a24"/>
+  <!-- neck and shirt -->
+  <rect x="166" y="270" width="52" height="50" rx="12" fill="#e9b48a"/>
+  <path d="M84 384 C96 318 140 300 192 300 C244 300 288 318 300 384 Z" fill="#4f8fd8"/>
+  <!-- face -->
+  <ellipse cx="192" cy="200" rx="92" ry="100" fill="#f1c39c"/>
+  <!-- curly fringe -->
+  <circle cx="140" cy="122" r="26" fill="#7a4a24"/>
+  <circle cx="176" cy="112" r="26" fill="#7a4a24"/>
+  <circle cx="212" cy="112" r="26" fill="#7a4a24"/>
+  <circle cx="246" cy="124" r="26" fill="#7a4a24"/>
+  <!-- ears -->
+  <ellipse cx="100" cy="206" rx="14" ry="22" fill="#e9b48a"/>
+  <ellipse cx="284" cy="206" rx="14" ry="22" fill="#e9b48a"/>
+  <!-- eyebrows -->
+  <path d="M138 168 Q156 158 174 166" stroke="#5a3418" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M210 166 Q228 158 246 168" stroke="#5a3418" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <!-- eyes -->
+  <circle cx="156" cy="196" r="9" fill="#2f6b3a"/>
+  <circle cx="228" cy="196" r="9" fill="#2f6b3a"/>
+  <circle cx="159" cy="193" r="3" fill="#fff"/>
+  <circle cx="231" cy="193" r="3" fill="#fff"/>
+  <!-- round glasses -->
+  <circle cx="156" cy="196" r="26" fill="none" stroke="#333" stroke-width="5"/>
+  <circle cx="228" cy="196" r="26" fill="none" stroke="#333" stroke-width="5"/>
+  <path d="M182 196 Q192 188 202 196" stroke="#333" stroke-width="5" fill="none"/>
+  <!-- freckles -->
+  <g fill="#c98a5e">
+    <circle cx="140" cy="232" r="3"/><circle cx="150" cy="240" r="3"/><circle cx="132" cy="242" r="3"/>
+    <circle cx="244" cy="232" r="3"/><circle cx="234" cy="240" r="3"/><circle cx="252" cy="242" r="3"/>
+  </g>
+  <!-- nose and smile -->
+  <path d="M192 212 Q186 232 194 236" stroke="#c98a5e" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M158 254 Q192 282 226 254" stroke="#8a3b2e" stroke-width="7" fill="none" stroke-linecap="round"/>
+</svg>
