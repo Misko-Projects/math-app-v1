@@ -85,6 +85,14 @@ describe('answer-leak guard (attempt 1)', () => {
   });
   it('rejects fractions, o’clock times and money said in words', () => {
     expect(leaksAnswer('It is one half.', '1/2')).toBe(true);
+    // Spoken forms of shipped answers (FRA.03 halves, TIM.02 half hours, quarter hours).
+    expect(leaksAnswer('It is half.', '1/2')).toBe(true);
+    expect(leaksAnswer('Each part is a third.', '1/3')).toBe(true);
+    expect(leaksAnswer('It is half past seven.', '7:30')).toBe(true);
+    expect(leaksAnswer('It is quarter past seven.', '7:15')).toBe(true);
+    expect(leaksAnswer('It is quarter to eight.', '7:45')).toBe(true);
+    expect(leaksAnswer('It is quarter to one.', '12:45')).toBe(true);
+    expect(leaksAnswer('Which hand points at the 7?', '7:15')).toBe(false);
     expect(leaksAnswer('Three quarters are shaded.', '3/4')).toBe(true);
     expect(leaksAnswer('It is three o’clock.', '3:00')).toBe(true);
     expect(leaksAnswer('That is one dollar and twenty-five cents.', '$1.25')).toBe(true);
