@@ -10,6 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { countCacheHit } from '../ai/budget';
 import { feedbackCacheKey, readFeedbackCache, writeFeedbackCache } from '../ai/feedback/cache';
+import { carriesPersonalWord, familyPersonalWords } from '../ai/feedback/personal';
 import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../ai/feedback/prompt';
 import { buildFeedbackInput } from '../ai/feedback/request';
 import { validateFeedback } from '../ai/feedback/validate';
@@ -82,6 +83,11 @@ async function feedback(
 
   const input = buildFeedbackInput(body, family['ai.feedbackMode']);
   if (!input) return NONE;
+  // Client text that carries a child's, the family's or a device's name never reaches a provider.
+  if (carriesPersonalWord(input, await familyPersonalWords(db, familyId))) {
+    console.warn('ai feedback: refused (personal word)');
+    return NONE;
+  }
 
   const key = await feedbackCacheKey(input);
   const now = Date.now();

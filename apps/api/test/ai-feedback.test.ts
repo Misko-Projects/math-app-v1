@@ -25,7 +25,7 @@ import {
   stubFetch,
   VALID_TEXT_REPLY,
 } from './ai-helpers';
-import { ORIGIN, syncOk } from './helpers';
+import { ORIGIN, profileFor, syncOk } from './helpers';
 
 // POST /api/ai/feedback (07 §2) and GET /api/health's AI fields (07 §1).
 
@@ -273,6 +273,35 @@ describe('POST /api/ai/feedback', () => {
       ].sort(),
     );
     expect(sentInput.item.params).toEqual({ a: 7 });
+  });
+
+  it('refuses client text that carries a child’s, the family’s or a device’s name', async () => {
+    const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
+    const { token, familyId } = await aiFamily();
+    await syncOk(token, { profiles: [profileFor(familyId, { name: 'Zephyrine' })] });
+    const item = feedbackRequest().item;
+    const carriers: Partial<AiFeedbackRequest>[] = [
+      { item: { ...item, promptText: 'Zephyrine has 7. How many more make 10?' } },
+      { skill: { id: 'CPS.03', name: 'Partners of 10 for zephyrine' } },
+      {
+        misconceptionLibrary: [
+          { id: 'MC.off-by-one-counting', description: 'ZEPHYRINE counts on' },
+        ],
+      },
+      { item: { ...item, params: { a: 7, who: 'zephyrine' } } },
+      // The family's name ("The Rivers"), from setup.
+      { item: { ...item, promptText: 'The Rivers have 7 shells. How many more make 10?' } },
+    ];
+    for (const carrier of carriers) {
+      expect(
+        await feedbackOf(await postFeedback(token, feedbackRequest(carrier), openAiEnv())),
+      ).toBeNull();
+    }
+    expect(stub.sent).toHaveLength(0);
+    // The same request without the name is answered.
+    const plain = await postFeedback(token, feedbackRequest(), openAiEnv());
+    expect(await feedbackOf(plain)).toEqual(VALID_TEXT_REPLY);
+    expect(stub.sent).toHaveLength(1);
   });
 
   it('refuses free text as the child’s response without calling a provider', async () => {
