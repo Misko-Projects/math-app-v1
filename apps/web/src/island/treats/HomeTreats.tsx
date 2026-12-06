@@ -170,20 +170,16 @@ export default function HomeTreats({
   const current_ = current;
   const showingGift = current_?.kind === 'gift' && free;
   const showingChest = current_?.kind === 'milestone' && free;
-  const cardGift = showingGift ? gifts.find((g) => g.giftId === current_.giftId) : undefined;
+  // The card keeps the gift it opened: once `gift.opened` is written it is no longer waiting.
+  const known = useRef(new Map<string, WaitingGift>());
+  for (const g of gifts) known.current.set(g.giftId, g);
+  const cardGift = showingGift ? known.current.get(current_.giftId) : undefined;
   const cardChest = showingChest ? island.milestones[current_.milestoneId] : undefined;
 
   return (
     <>
       {gift || chest ? (
-        <div
-          className="pointer-events-none absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-col items-start gap-3 *:pointer-events-auto"
-          style={{
-            top: 'calc(max(1rem, env(safe-area-inset-top)) + clamp(96px, 16vh, 128px) + 16px)',
-          }}
-          data-room="left"
-          data-testid="home-treats"
-        >
+        <>
           {gift ? (
             <TreatButton
               label={text('ui.gift.here')}
@@ -226,7 +222,7 @@ export default function HomeTreats({
               ) : null}
             </span>
           ) : null}
-        </div>
+        </>
       ) : null}
       {cardGift ? (
         <GiftCard

@@ -647,9 +647,11 @@ export function IslandHub({
   const terrain = useMemo(() => terrainOf(gameData.island, rings), [gameData.island, rings]);
   // The land is drawn in the room the controls leave (`layout.ts`): measured again when the
   // guide's line, the requests or the columns change.
+  const treats =
+    !!island && (island.giftsPending.length > 0 || Object.keys(island.milestones).length > 0);
   const layout = useIslandRoom(
     home,
-    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}`,
+    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}:${treats}`,
   );
   const crop = useMemo(() => {
     const land = landBox(gameData.island, rings);
@@ -829,20 +831,32 @@ export function IslandHub({
             </span>
           </div>
         </div>
-        {island && (island.giftsPending.length > 0 || Object.keys(island.milestones).length > 0) ? (
-          <Suspense fallback={null}>
-            <HomeTreats
-              childId={child.id}
-              guide={child.guide}
-              sessionId={sessionId}
-              island={island}
-              free={cardFree}
-              current={moments.current}
-              addMoment={addMoment}
-              closeMoment={moments.close}
-              settleKey={`${idle}:${planKey}`}
-            />
-          </Suspense>
+        {/* A grown-up's parcel and chest, in a row under Home: a room of its own at the top, so
+            the land is drawn below it (it is empty, and takes no room, when nothing waits). */}
+        {island && treats ? (
+          <div
+            className="pointer-events-none absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex h-[92px] items-start gap-3 *:pointer-events-auto"
+            // Below Home and its caption (text mode), whatever the screen's height.
+            style={{
+              top: 'calc(max(1rem, env(safe-area-inset-top)) + clamp(96px, 16vh, 128px) + 16px)',
+            }}
+            data-room="top"
+            data-testid="home-treats"
+          >
+            <Suspense fallback={null}>
+              <HomeTreats
+                childId={child.id}
+                guide={child.guide}
+                sessionId={sessionId}
+                island={island}
+                free={cardFree}
+                current={moments.current}
+                addMoment={addMoment}
+                closeMoment={moments.close}
+                settleKey={`${idle}:${planKey}`}
+              />
+            </Suspense>
+          </div>
         ) : null}
         {/* The next stone's tap target is art (`data-hit="next"`); its accessible control is the
             road button under the Storehouse. */}
