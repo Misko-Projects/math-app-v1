@@ -236,6 +236,8 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
       [960, 600],
       [800, 1280],
       [390, 844],
+      // WCAG 1.4.10 reflow: 320 CSS px wide.
+      [320, 640],
     ] as const) {
       await page.setViewportSize({ width: w, height: h });
       await page.evaluate(() => window.scrollTo(0, 0));
