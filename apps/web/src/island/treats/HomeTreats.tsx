@@ -1,16 +1,15 @@
 // A grown-up's gift and treasure chest on the child's home (#25 slice 4; 05 §7), loaded on demand
-// once the island holds a gift or a milestone. They stand in a column at the map's left edge under
-// the Home button: things that wait, not timed cards. A gift never expires, never counts down and
-// is never dropped; it waits until the child it is for taps it. A chest waits until its milestone
-// is reached, then opens once for each child on this device (the home's moment queue, rank 2).
+// once the island holds a gift or a milestone. They stand in a row under the Home button (the hub
+// gives the row a room of its own): things that wait, not timed cards. A gift never expires, never
+// counts down and is never dropped; it waits until the child it is for taps it. One chest stands
+// for every milestone still waiting; each milestone, once reached, opens with its own card, once
+// for each child on this device (the home's moment queue, rank 2).
+//
+// Words: what the guide says over a grown-up's words is shown as words in every mode, as the
+// guide's own line is (a kindergartner who reads, a grown-up reading over a shoulder, a muted
+// tablet). Captions under the two buttons follow the other buttons: text mode only.
 
-import type {
-  ChildId,
-  GuideId,
-  IslandState,
-  NarrationKey,
-  UnlockRule,
-} from '@number-island/shared';
+import type { ChildId, GuideId, IslandState, NarrationKey } from '@number-island/shared';
 import {
   type DecorId as ArtDecorId,
   DECOR_IDS,
@@ -19,17 +18,28 @@ import {
   Guide,
   icons,
   ReplayButton,
+  SpeechBubble,
   TreasureChestArt,
   useNarrationText,
   useReducedMotion,
   useSpeech,
   useUiPreferences,
 } from '@number-island/ui';
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type MouseEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import type { HomeMoment } from '../homeMoments';
 import {
+  type ChestLine,
+  chestLines,
   markMilestoneSeen,
   milestoneSeen,
   openGift,
@@ -37,21 +47,16 @@ import {
   sayOncePerVisit,
   settleMilestones,
   type WaitingGift,
+  waitingMilestones,
 } from './treats';
 
 const drawn = (id: string | null): id is ArtDecorId =>
   id !== null && (DECOR_IDS as readonly string[]).includes(id);
 
-/** The words a child hears for when a chest opens: a fixed line, never "you", never a count. */
-function whenLine(rule: UnlockRule): { key: NarrationKey; vars?: Record<string, string | number> } {
-  if ('building' in rule) {
-    return (rule.level ?? 1) > 1
-      ? { key: 'ui.milestone.when-level', vars: { building: rule.building, n: rule.level ?? 1 } }
-      : { key: 'ui.milestone.when-built', vars: { building: rule.building } };
-  }
-  if ('masteredCount' in rule) return { key: 'ui.milestone.when-count' };
-  return { key: 'ui.milestone.when-skill' };
-}
+const focusOn = (testId: string) =>
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus(),
+  );
 
 export interface HomeTreatsProps {
   childId: ChildId;
@@ -108,7 +113,8 @@ export default function HomeTreats({
       .catch((e) => recordDiagnostic('milestones.settle', e));
   }, [settleKey]);
 
-  // A reached milestone this child has not seen open here joins the queue once.
+  // Each reached milestone this child has not seen open here joins the queue once (two reached
+  // together: two cards, one after the other).
   const queued = useRef(new Set<string>());
   useEffect(() => {
     const seen = milestoneSeen(childId);
@@ -120,129 +126,129 @@ export default function HomeTreats({
   }, [island.milestones, childId, addMoment]);
 
   const gift = gifts[0] ?? null;
-  const chests = Object.entries(island.milestones)
-    .filter(([, m]) => m.reachedTs === null)
-    .reverse();
-  const chest = chests[0] ?? null;
-  const chestId = chest?.[0] ?? null;
+  const waiting = waitingMilestones(island);
+  const chestKey = waiting.map((m) => m.id).join(',');
 
-  // The guide says a waiting gift's line, and a chest's first line, once per visit when the home
+  // The guide says a waiting gift's line, and the chest's first line, once per visit when the home
   // is free and nothing else is being said; a busy voice is tried again a moment later.
   const [tick, setTick] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick retries a busy voice
   useEffect(() => {
-    if (!free || !audio || (!gift && !chestId)) return;
+    if (!free || !audio || (!gift && chestKey === '')) return;
     // The manager reports whether a line is being said (the shared interface does not promise it).
     if ((audio as { speaking?: boolean }).speaking === true) {
       const t = window.setTimeout(() => setTick((n) => n + 1), 1500);
       return () => window.clearTimeout(t);
     }
     if (gift && sayOncePerVisit(sessionId, 'gift')) void audio.say('ui.gift.here').catch(() => {});
-    else if (chestId && sayOncePerVisit(sessionId, `chest:${chestId}`))
+    else if (chestKey !== '' && sayOncePerVisit(sessionId, `chest:${chestKey}`))
       void audio.say('ui.milestone.closed').catch(() => {});
-  }, [free, audio, gift?.giftId, chestId, sessionId, tick]);
+  }, [free, audio, gift?.giftId, chestKey, sessionId, tick]);
 
-  // The closed chest's words, shown to a child who reads for a few seconds after a tap.
+  // A line's words: a key with its building named, or the grown-up's own words.
+  const lineWords = (l: ChestLine) =>
+    'text' in l
+      ? l.text
+      : text(l.key, {
+          ...l.vars,
+          ...(l.building ? { building: text(`game.building.${l.building}` as NarrationKey) } : {}),
+        });
   const [chestWords, setChestWords] = useState<string | null>(null);
   useEffect(() => {
     if (!chestWords) return;
-    const t = window.setTimeout(() => setChestWords(null), 6000);
+    const t = window.setTimeout(() => setChestWords(null), 8000);
     return () => window.clearTimeout(t);
   }, [chestWords]);
   const tapChest = () => {
-    if (!chest) return;
-    const [, m] = chest;
-    const when = whenLine(m.trigger);
-    const vars = when.vars?.building
-      ? { ...when.vars, building: text(`game.building.${when.vars.building}` as NarrationKey) }
-      : when.vars;
-    if (textLabels)
-      setChestWords(`${text('ui.milestone.closed')} ${text(when.key, vars)} ${m.label}`);
+    const lines = chestLines(waiting);
+    setChestWords(lines.map(lineWords).join(' '));
     if (!audio) return;
     audio.stop();
     void (async () => {
-      await audio.say('ui.milestone.closed');
-      await audio.say(when.key, vars);
-      await audio.sayText(m.label);
+      for (const l of lines) {
+        if ('text' in l) await audio.sayText(l.text);
+        else await audio.say(l.key, l.building ? { ...l.vars, building: lineWords(l) } : l.vars);
+      }
     })().catch(() => {});
   };
 
-  const current_ = current;
-  const showingGift = current_?.kind === 'gift' && free;
-  const showingChest = current_?.kind === 'milestone' && free;
+  const showingGift = current?.kind === 'gift' && free;
+  const showingChest = current?.kind === 'milestone' && free;
   // The card keeps the gift it opened: once `gift.opened` is written it is no longer waiting.
   const known = useRef(new Map<string, WaitingGift>());
   for (const g of gifts) known.current.set(g.giftId, g);
-  const cardGift = showingGift ? known.current.get(current_.giftId) : undefined;
-  const cardChest = showingChest ? island.milestones[current_.milestoneId] : undefined;
+  const cardGift = current?.kind === 'gift' ? known.current.get(current.giftId) : undefined;
+  const cardChest =
+    current?.kind === 'milestone' ? island.milestones[current.milestoneId] : undefined;
 
   return (
     <>
-      {gift || chest ? (
-        <>
-          {gift ? (
-            <TreatButton
-              label={text('ui.gift.here')}
-              disabled={!free}
-              onPress={() => addMoment({ kind: 'gift', giftId: gift.giftId })}
-              nudge={!reduced}
-              testId="gift-parcel"
-              data={{ 'data-gift': gift.giftId, 'data-count': String(gifts.length) }}
-            >
-              <GiftParcelArt size={80} />
-            </TreatButton>
-          ) : null}
-          {chest ? (
-            <span className="relative flex items-start gap-2">
-              <TreatButton
-                label={text('ui.milestone.closed')}
-                disabled={!free}
-                onPress={tapChest}
-                nudge={false}
-                testId="milestone-chest"
-                data={{ 'data-milestone': chest[0], 'data-count': String(chests.length) }}
+      {gift ? (
+        <TreatButton
+          label={text('ui.gift.here')}
+          caption={textLabels ? text('ui.gift.caption') : null}
+          disabled={!free}
+          onPress={() => addMoment({ kind: 'gift', giftId: gift.giftId })}
+          nudge={!reduced}
+          testId="gift-parcel"
+          data={{ 'data-gift': gift.giftId, 'data-count': String(gifts.length) }}
+        >
+          <GiftParcelArt size={80} />
+        </TreatButton>
+      ) : null}
+      {waiting.length > 0 ? (
+        <span className="relative flex items-start gap-3">
+          <TreatButton
+            label={text('ui.milestone.closed')}
+            caption={textLabels ? text('ui.milestone.caption') : null}
+            disabled={!free}
+            onPress={tapChest}
+            nudge={false}
+            testId="milestone-chest"
+            data={{ 'data-milestones': chestKey, 'data-count': String(waiting.length) }}
+          >
+            <TreasureChestArt size={80} />
+            {waiting.length > 1 ? (
+              <span
+                className="absolute -top-1 -right-1 flex size-8 items-center justify-center rounded-full bg-paper font-display text-lg font-bold text-ink ring-2 ring-sand-deep"
+                aria-hidden
               >
-                <TreasureChestArt size={80} />
-                {chests.length > 1 ? (
-                  <span
-                    className="absolute -top-1 -right-1 flex size-8 items-center justify-center rounded-full bg-paper font-display text-lg font-bold text-ink ring-2 ring-sand-deep"
-                    aria-hidden
-                  >
-                    {chests.length}
-                  </span>
-                ) : null}
-              </TreatButton>
-              {chestWords ? (
-                <span
-                  className="max-w-[16rem] rounded-card bg-cloud px-4 py-2 font-display text-lg font-bold text-ink shadow-soft ring-2 ring-sand-deep"
-                  data-testid="milestone-words"
-                >
-                  {chestWords}
-                </span>
-              ) : null}
+                {waiting.length}
+              </span>
+            ) : null}
+          </TreatButton>
+          {chestWords ? (
+            <span className="max-w-[20rem]" data-testid="milestone-words" aria-live="polite">
+              <SpeechBubble words={chestWords} tail="left" />
             </span>
           ) : null}
-        </>
+        </span>
       ) : null}
-      {cardGift ? (
+      {showingGift && cardGift ? (
         <GiftCard
           key={cardGift.giftId}
           gift={cardGift}
           childId={childId}
           guide={guide}
           onOpened={() => setWritten((n) => n + 1)}
-          onClose={closeMoment}
+          onClose={() => {
+            closeMoment();
+            focusOn('decor-open');
+          }}
         />
       ) : showingGift ? (
         <Closer onClose={closeMoment} />
       ) : null}
       {showingChest && cardChest ? (
         <ChestCard
-          key={current_.milestoneId}
+          key={current.milestoneId}
           label={cardChest.label}
           guide={guide}
-          onShown={() => markMilestoneSeen(childId, current_.milestoneId)}
-          onClose={closeMoment}
+          onShown={() => markMilestoneSeen(childId, current.milestoneId)}
+          onClose={() => {
+            closeMoment();
+            focusOn(waiting.length > 0 ? 'milestone-chest' : 'island-change-look');
+          }}
         />
       ) : showingChest ? (
         <Closer onClose={closeMoment} />
@@ -259,6 +265,7 @@ function Closer({ onClose }: { onClose: () => void }) {
 
 function TreatButton({
   label,
+  caption,
   disabled,
   onPress,
   nudge,
@@ -267,6 +274,8 @@ function TreatButton({
   children,
 }: {
   label: string;
+  /** Shown under the button in text mode, as under the home's other buttons. */
+  caption: string | null;
   disabled: boolean;
   onPress: () => void;
   nudge: boolean;
@@ -293,31 +302,43 @@ function TreatButton({
     return () => window.clearInterval(t);
   }, [nudge]);
   return (
-    <button
-      ref={ref}
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onPress}
-      data-testid={testId}
-      {...data}
-      className="relative flex size-[92px] items-center justify-center rounded-card bg-paper/85 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95 disabled:opacity-100"
-    >
-      {children}
-    </button>
+    <span className="ni-iconbtn-wrap">
+      <button
+        ref={ref}
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        onClick={onPress}
+        data-testid={testId}
+        {...data}
+        className="relative flex size-[92px] items-center justify-center rounded-card bg-paper/85 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95 disabled:opacity-100"
+      >
+        {children}
+      </button>
+      {caption ? (
+        <span className="ni-caption" aria-hidden>
+          {caption}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
-/** The frame of the gift and chest cards: modal over the home, focus kept, Escape closes. */
+/**
+ * The frame of the gift and chest cards: modal over the home (the home behind is inert), closed by
+ * its X, a tap outside the card or Escape, once `closable` (the gift card: once it is opened).
+ */
 function TreatDialog({
   label,
   testId,
+  closable,
   onClose,
   children,
   data,
 }: {
   label: string;
   testId: string;
+  closable: boolean;
   onClose: () => void;
   children: ReactNode;
   data?: Record<`data-${string}`, string>;
@@ -330,16 +351,22 @@ function TreatDialog({
     if (d && !d.open) d.showModal?.();
     return () => d?.close?.();
   }, []);
+  const outside = (e: MouseEvent<HTMLDialogElement>) => {
+    if (e.target === e.currentTarget && closable) onClose();
+  };
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape and the X are the keyboard's ways out
     <dialog
       ref={dialog}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-ink/15 p-0 backdrop:bg-transparent open:flex"
       aria-label={label}
+      onClick={outside}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        if (closable) onClose();
       }}
       data-testid={testId}
+      data-closable={String(closable)}
       {...data}
     >
       <div
@@ -352,7 +379,8 @@ function TreatDialog({
           // biome-ignore lint/a11y/noAutofocus: closing is the one thing to do while the card shows
           autoFocus
           aria-label={text('ui.btn.close')}
-          onClick={onClose}
+          onClick={() => closable && onClose()}
+          aria-disabled={!closable}
           data-testid={`${testId}-close`}
           className="absolute top-3 right-3 flex size-16 items-center justify-center rounded-full bg-cloud ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
         >
@@ -366,11 +394,12 @@ function TreatDialog({
 const UNWRAP_MS = 700;
 
 /**
- * Opening a gift: the parcel unwraps, the piece shows large, and only then is `gift.opened`
- * written (guarded, once): the piece is the child's from that moment, so a reload after it never
- * loses the gift, and a reload before it leaves the parcel waiting. Then the grown-up's message
- * is said once with the device voice (`sayText`), or a short line when there is none, and where
- * the piece went. The message replays from its bubble until the card is closed.
+ * Opening a gift. `gift.opened` is written first, as the card appears (guarded, once): the card
+ * cannot be closed until it is, so a close during the unwrapping never leaves the parcel waiting,
+ * and a reload after it never loses the gift or doubles the piece. The parcel unwraps, the piece
+ * shows large, then the grown-up's message is said once with the device voice (`sayText`), or a
+ * short line when there is none, then where the piece went. The message shows as words and
+ * replays from them until the card is closed.
  */
 function GiftCard({
   gift,
@@ -388,9 +417,9 @@ function GiftCard({
   const { store } = useAppServices();
   const { audio } = useSpeech();
   const text = useNarrationText();
-  const { textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
   const closed = useRef(false);
   const close = useCallback(() => {
     if (closed.current) return;
@@ -401,30 +430,43 @@ function GiftCard({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
-    const t = window.setTimeout(
+    const write = openGift(store, childId, gift.giftId).then(
       () => {
-        setOpen(true);
-        void openGift(store, childId, gift.giftId)
-          .then(async () => {
-            onOpened();
-            if (!audio || closed.current) return;
-            if (gift.message) await audio.sayText(gift.message);
-            else await audio.say('ui.gift.from-home');
-            if (gift.decorId && !closed.current) await audio.say('ui.gift.placed');
-          })
-          .catch((e) => recordDiagnostic('gifts.open', e));
+        setSaved(true);
+        onOpened();
       },
-      reduced ? 0 : UNWRAP_MS,
+      (e) => {
+        recordDiagnostic('gifts.open', e);
+        // The write failed: the parcel waits for another try, and the card can still be closed.
+        setSaved(true);
+        throw e;
+      },
     );
-    return () => window.clearTimeout(t);
+    const unwrap = new Promise<void>((resolve) =>
+      window.setTimeout(resolve, reduced ? 0 : UNWRAP_MS),
+    );
+    void unwrap.then(() => setOpen(true));
+    void Promise.all([write, unwrap])
+      .then(async () => {
+        if (!audio || closed.current) return;
+        if (gift.message) await audio.sayText(gift.message);
+        else await audio.say('ui.gift.from-home');
+        if (gift.decorId && !closed.current) await audio.say('ui.gift.placed');
+      })
+      .catch(() => {});
   }, []);
 
+  const replay = () => {
+    audio?.stop();
+    void audio?.sayText(gift.message ?? '').catch(() => {});
+  };
   return (
     <TreatDialog
       label={text('ui.gift.from-home')}
       testId="gift-card"
+      closable={saved}
       onClose={close}
-      data={{ 'data-open': String(open), 'data-gift': gift.giftId }}
+      data={{ 'data-open': String(open), 'data-saved': String(saved), 'data-gift': gift.giftId }}
     >
       <span className="flex-none self-end">
         <Guide guide={guide} mood={open ? 'cheer' : 'talk'} height={150} />
@@ -440,7 +482,7 @@ function GiftCard({
           </span>
         ) : null}
         <span
-          className={open ? '' : reduced ? '' : 'motion-loop'}
+          className={open || reduced ? '' : 'motion-loop'}
           style={open || reduced ? undefined : { animation: 'var(--animate-pulse-soft)' }}
         >
           <GiftParcelArt open={open} size={open && gift.decorId ? 120 : 180} />
@@ -448,25 +490,10 @@ function GiftCard({
       </span>
       {open && gift.message ? (
         <span className="flex max-w-[20rem] flex-col items-start gap-2 self-center">
-          {textLabels ? (
-            <button
-              type="button"
-              onClick={() => {
-                audio?.stop();
-                void audio?.sayText(gift.message ?? '').catch(() => {});
-              }}
-              className="rounded-card bg-cloud px-4 py-3 text-left font-display text-xl font-bold break-words text-ink ring-2 ring-sand-deep focus-visible:outline-4 focus-visible:outline-ink"
-              data-testid="gift-message-text"
-            >
-              {gift.message}
-            </button>
-          ) : null}
-          <ReplayButton
-            onPress={() => {
-              audio?.stop();
-              void audio?.sayText(gift.message ?? '').catch(() => {});
-            }}
-          />
+          <span data-testid="gift-message-text">
+            <SpeechBubble words={gift.message} tail="left" onPress={replay} />
+          </span>
+          <ReplayButton onPress={replay} />
         </span>
       ) : null}
     </TreatDialog>
@@ -487,7 +514,6 @@ function ChestCard({
 }) {
   const { audio } = useSpeech();
   const text = useNarrationText();
-  const { textLabels } = useUiPreferences();
   const closed = useRef(false);
   const close = useCallback(() => {
     if (closed.current) return;
@@ -516,20 +542,16 @@ function ChestCard({
     <TreatDialog
       label={`${text('ui.milestone.open')} ${label}`}
       testId="milestone-card"
+      closable
       onClose={close}
     >
       <span className="flex-none self-end">
         <Guide guide={guide} mood="cheer" height={150} />
       </span>
       <TreasureChestArt open size={200} />
-      {textLabels ? (
-        <span
-          className="max-w-[18rem] self-center rounded-card bg-cloud px-4 py-3 font-display text-xl font-bold break-words text-ink ring-2 ring-sand-deep"
-          data-testid="milestone-card-words"
-        >
-          {label}
-        </span>
-      ) : null}
+      <span className="max-w-[18rem] self-center" data-testid="milestone-card-words">
+        <SpeechBubble words={label} tail="left" />
+      </span>
     </TreatDialog>
   );
 }

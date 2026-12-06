@@ -109,6 +109,10 @@
   .ni-parent-panel .ni-panel__title {
     margin-bottom: 6px;
   }
+  /* A confirmation dialog keeps the side's inside space on top: its heading clears the stitching. */
+  .ni-panel.ni-parent-panel[role="dialog"] {
+    padding-top: 24px;
+  }
 }
 @media (max-width: 480px) {
   .ni-panel.ni-parent-panel {

@@ -16,6 +16,7 @@ import type {
 import { newId } from '@number-island/shared';
 import {
   type DecorId as ArtDecorId,
+  DECOR,
   DECOR_IDS,
   DecorSvg,
   Panel,
@@ -319,6 +320,15 @@ function Pills<T extends string>({
 
 const NO_PIECE = 'none';
 
+/** Every piece is drawn in one picture box, centred, its proportions kept (the decor tray's rule). */
+const PIECE_BOX = 80;
+
+function PiecePicture({ id, box }: { id: string; box: number }) {
+  if (!drawn(id)) return null;
+  const v = DECOR[id].viewBox;
+  return <DecorSvg id={id} size={Math.min(box, (box * v.w) / v.h)} aria-hidden />;
+}
+
 /** A piece the kit draws (a log from a newer build may name one it does not). */
 const drawn = (id: string | null): id is ArtDecorId =>
   id !== null && (DECOR_IDS as readonly string[]).includes(id);
@@ -384,19 +394,19 @@ function GiftForm({
                   />
                   <span
                     className={[
-                      'flex h-full min-h-32 flex-col items-center justify-center gap-2 rounded-2xl p-3 text-center font-bold ring-2',
+                      'flex h-full flex-col items-center justify-start gap-2 rounded-2xl p-3 text-center font-bold ring-2',
                       'peer-focus-visible:outline-4 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ink',
                       on ? 'bg-sky-light ring-4 ring-ink' : 'bg-paper ring-sand-deep',
                     ].join(' ')}
                     data-testid={`gift-piece-${id}`}
                   >
-                    {id === NO_PIECE ? (
-                      <span className="flex h-16 items-center text-base font-normal text-ink-soft">
-                        Just a message
-                      </span>
-                    ) : drawn(id) ? (
-                      <DecorSvg id={id} size={64} aria-hidden />
-                    ) : null}
+                    <span className="flex size-20 items-center justify-center">
+                      {id === NO_PIECE ? (
+                        <span className="text-base font-normal text-ink-soft">Just a message</span>
+                      ) : (
+                        <PiecePicture id={id} box={PIECE_BOX} />
+                      )}
+                    </span>
                     {id === NO_PIECE ? 'No decoration' : pieceName(id)}
                   </span>
                 </label>
@@ -472,8 +482,8 @@ function GiftList({ rows, day }: { rows: readonly GiftRow[]; day: (ts: number) =
               data-testid="gift-row"
               data-opened={String(g.opened !== null)}
             >
-              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-sand/60">
-                {drawn(g.decorId) ? <DecorSvg id={g.decorId} size={52} aria-hidden /> : null}
+              <span className="flex size-24 shrink-0 items-center justify-center rounded-2xl bg-sand/60">
+                {g.decorId ? <PiecePicture id={g.decorId} box={PIECE_BOX} /> : null}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="font-bold">
@@ -573,7 +583,7 @@ function Milestones({
     <Panel as="section" title="Milestones" className="ni-parent-panel">
       <div className="flex flex-col gap-5">
         <p>
-          Set a real world treat for something that happens on the island. Your children see a
+          Set a real-world treat for something that happens on the island. Your children see a
           closed treasure chest that opens when it happens.
         </p>
         {editing ? <Notice>Changing: {milestoneSentence(editing, names)}</Notice> : null}
@@ -585,13 +595,13 @@ function Milestones({
             id={treatId}
             value={treat}
             maxLength={TREAT_MAX}
-            placeholder="Pancake breakfast!"
             onChange={(e) => setTreat(e.target.value)}
             className={inputClass}
             data-testid="milestone-treat"
           />
           <p className="text-base text-ink-soft">
-            {treat.length} of {TREAT_MAX}. The children hear these words read aloud.
+            For example: Pancake breakfast! {treat.length} of {TREAT_MAX}. Your children hear these
+            words read aloud.
           </p>
         </div>
         <Pills<TriggerKind>

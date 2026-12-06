@@ -3299,3 +3299,12 @@ ui.milestone.open:
 ui.milestone.ask:
   text: "Ask your grown up about it!"
   level: K
+ui.milestone.more:
+  text: "More treats are waiting inside."
+  level: K
+ui.gift.caption:
+  text: "A present"
+  level: K
+ui.milestone.caption:
+  text: "Treasure chest"
+  level: K

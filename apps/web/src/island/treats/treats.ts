@@ -9,7 +9,9 @@
 //   each request and after each build (the hub's plan key) and writes `milestone.reached` once per
 //   milestone under the same kind of guard. Its rules are family-wide.
 // - Each child sees a chest open once per device (`milestoneSeen`), and hears a waiting gift's or a
-//   new chest's line at most once per island visit (`saidThisVisit`).
+//   new chest's line at most once per island visit (`sayOncePerVisit`).
+// - One chest stands for every milestone still waiting; a tap tells them in the order they were
+//   set, the first two, then one closing line (`chestLines`).
 
 import type * as EngineModule from '@number-island/engine';
 import { evaluateUnlock, isEvent } from '@number-island/engine/shell';
@@ -18,10 +20,53 @@ import type {
   ChildId,
   DecorId,
   IslandState,
+  NarrationKey,
   SkillGraph,
+  UnlockRule,
 } from '@number-island/shared';
 import type { DataStore } from '@/data/store';
 import { type FamilyLearner, familyFacts } from '../building/familyFacts';
+
+/** One spoken line: a narration key (with its building id, named by the caller) or a grown-up's words. */
+export type ChestLine =
+  | { key: NarrationKey; vars?: Record<string, string | number>; building?: string }
+  | { text: string };
+
+/** When a chest opens, in a child's words: a fixed line, never "you", never a count. */
+export function whenLine(rule: UnlockRule): ChestLine {
+  if ('building' in rule) {
+    return (rule.level ?? 1) > 1
+      ? { key: 'ui.milestone.when-level', vars: { n: rule.level ?? 1 }, building: rule.building }
+      : { key: 'ui.milestone.when-built', building: rule.building };
+  }
+  if ('masteredCount' in rule) return { key: 'ui.milestone.when-count' };
+  return { key: 'ui.milestone.when-skill' };
+}
+
+export const CHEST_TELLS = 2;
+
+/**
+ * What the one chest says on a tap: "A treasure chest from home!", then for each waiting milestone
+ * in the order they were set (at most CHEST_TELLS) when it opens and the grown-up's words, then
+ * "More treats are waiting inside." when there are more.
+ */
+export function chestLines(
+  waiting: readonly { label: string; trigger: UnlockRule }[],
+): ChestLine[] {
+  const lines: ChestLine[] = [{ key: 'ui.milestone.closed' }];
+  for (const m of waiting.slice(0, CHEST_TELLS)) lines.push(whenLine(m.trigger), { text: m.label });
+  if (waiting.length > CHEST_TELLS) lines.push({ key: 'ui.milestone.more' });
+  return lines;
+}
+
+/** The milestones still waiting, in the order they were set (the fold keeps first-defined order). */
+export function waitingMilestones(
+  island: Pick<IslandState, 'milestones'>,
+): { id: string; label: string; trigger: UnlockRule }[] {
+  return Object.entries(island.milestones)
+    .filter(([, m]) => m.reachedTs === null)
+    .map(([id, m]) => ({ id, label: m.label, trigger: m.trigger }));
+}
 
 export interface WaitingGift {
   giftId: string;
