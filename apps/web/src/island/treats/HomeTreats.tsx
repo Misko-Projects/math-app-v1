@@ -54,6 +54,13 @@ import {
 const drawn = (id: string | null): id is ArtDecorId =>
   id !== null && (DECOR_IDS as readonly string[]).includes(id);
 
+/**
+ * How long words stay on screen for reading, from when they appear: 8 s, or 400 ms a word if that
+ * is longer, at most 20 s. A voice that ends sooner (or a tablet with none) never cuts them short.
+ */
+export const readingMs = (words: string) =>
+  Math.min(20_000, Math.max(8_000, words.split(/\s+/).filter(Boolean).length * 400));
+
 const focusOn = (testId: string) =>
   requestAnimationFrame(() =>
     document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus(),
@@ -172,33 +179,42 @@ export default function HomeTreats({
   const [chestWords, setChestWords] = useState<string | null>(null);
   // Which tap's words are showing: a later tap, or a tap anywhere, ends the earlier lines.
   const chestTap = useRef(0);
+  const chestTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(chestTimer.current), []);
   useEffect(() => {
     if (!chestWords) return;
     // Any tap anywhere ends the words at once. The listener only watches (capture, passive),
     // so the tap still reaches what it was aimed at.
     const end = () => {
       chestTap.current += 1;
+      window.clearTimeout(chestTimer.current);
       audio?.stop();
       setChestWords(null);
     };
     window.addEventListener('pointerdown', end, { capture: true, passive: true });
-    // Without a voice the words stay a while for reading.
-    const t = audio ? 0 : window.setTimeout(end, 8000);
-    return () => {
-      window.removeEventListener('pointerdown', end, { capture: true });
-      window.clearTimeout(t);
-    };
+    return () => window.removeEventListener('pointerdown', end, { capture: true });
   }, [chestWords, audio]);
   const tapChest = () => {
     const tap = ++chestTap.current;
     const lines = chestLines(waiting);
     // Each line ends as a sentence on screen (a grown-up's words may have no full stop).
-    setChestWords(
-      lines
-        .map(lineWords)
-        .map((w) => (/[.!?]$/.test(w.trim()) ? w.trim() : `${w.trim()}.`))
-        .join(' '),
-    );
+    const shown = lines
+      .map(lineWords)
+      .map((w) => (/[.!?]$/.test(w.trim()) ? w.trim() : `${w.trim()}.`))
+      .join(' ');
+    setChestWords(shown);
+    // The words stay long enough to read, and until the voice has said them if that is later
+    // (a muted tablet's line ends at once): whichever comes last hides them.
+    let voiceDone = !audio;
+    let readDone = false;
+    const hide = () => {
+      if (chestTap.current === tap && voiceDone && readDone) setChestWords(null);
+    };
+    window.clearTimeout(chestTimer.current);
+    chestTimer.current = window.setTimeout(() => {
+      readDone = true;
+      hide();
+    }, readingMs(shown));
     if (!audio) return;
     audio.stop();
     void (async () => {
@@ -215,9 +231,9 @@ export default function HomeTreats({
       }
     })()
       .catch(() => {})
-      // The words go when the voice has said them (unless another tap already ended them).
       .finally(() => {
-        if (chestTap.current === tap) setChestWords(null);
+        voiceDone = true;
+        hide();
       });
   };
 
@@ -606,6 +622,9 @@ function ChestCard({
     let alive = true;
     // A replay takes over: the card's own lines stop and it waits for the child to close it.
     const on = () => alive && !closed.current && !replayed.current;
+    // It closes itself 4 s after the voice ends, but never before its words have had their reading
+    // time (a muted tablet's lines end at once).
+    const readUntil = Date.now() + readingMs(label);
     void (async () => {
       if (audio) {
         await audio.say('ui.milestone.open');
@@ -615,7 +634,8 @@ function ChestCard({
     })()
       .catch(() => {})
       .finally(() => {
-        if (on()) timer.current = window.setTimeout(close, 4000);
+        if (on())
+          timer.current = window.setTimeout(close, Math.max(0, readUntil - Date.now()) + 4000);
       });
     return () => {
       alive = false;

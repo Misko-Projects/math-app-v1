@@ -235,12 +235,18 @@ for (const child of [ADA, BEN]) {
       await expect(page.getByTestId('home-treats')).toHaveCount(0);
       await expect.poll(() => landWidth(page)).toBeGreaterThan(0);
       const bare = await landWidth(page);
-      await seedLocalEvents(page, TREATS);
+      await seedLocalEvents(page, [...sharedIslandEvents, ...TREATS]);
       await page.goto('/');
       await page.getByTestId('tap-to-start').click();
       await page.getByRole('button', { name: child.name, exact: true }).click();
       await expect(page.getByTestId('child-home')).toBeVisible();
-      // Cards that open by themselves on arrival (a newcomer, the reached chest) go first.
+      // Cards that open by themselves on arrival (a newcomer, the reached chest) go first. The
+      // reached chest opens once its milestone settles: it has shown (marked seen) before they close.
+      await expect
+        .poll(() =>
+          page.evaluate((id) => localStorage.getItem(`ni.milestoneSeen.${id}`) ?? '', child.id),
+        )
+        .toContain('ms-reached');
       await closeArrivalCards(page);
       await expect(page.getByTestId('gift-parcel')).toBeVisible();
       // The land settles once the row is measured; then its width with the row is read.

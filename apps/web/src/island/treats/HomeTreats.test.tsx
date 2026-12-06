@@ -7,7 +7,7 @@ import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
 import { CHILD_K, profile } from '@/data/store.test-support';
 import { type HomeMoment, useHomeMoments } from '../homeMoments';
-import HomeTreats from './HomeTreats';
+import HomeTreats, { readingMs } from './HomeTreats';
 
 // The parcel and the chest on the home (#25 slice 4): opening writes `gift.opened` before the card
 // can close, the message is said once with the device voice, the card closes by the X, Escape or a
@@ -327,7 +327,52 @@ describe('<HomeTreats> look fixes before merge', () => {
       { childId: null },
     );
 
-  it('the chest’s words go when the voice ends', async () => {
+  // Only the component's own timers and clock are faked, from the tap on: the store's stay real.
+  const fakeClock = () =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
+  afterEach(() => vi.useRealTimers());
+  const flush = () => act(async () => {});
+  const advance = (ms: number) => act(async () => void vi.advanceTimersByTime(ms));
+
+  it('reading time is 8 s, or 400 ms a word if longer, at most 20 s', () => {
+    expect(readingMs('Picnic.')).toBe(8_000);
+    expect(readingMs(Array(30).fill('word').join(' '))).toBe(12_000);
+    expect(readingMs(Array(80).fill('word').join(' '))).toBe(20_000);
+  });
+
+  it('with no usable voice (the lines end at once) the chest’s words stay their reading time', async () => {
+    const app = await renderHome(chestSeed);
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const chest = await screen.findByTestId('milestone-chest');
+    fakeClock();
+    fireEvent.click(chest);
+    const shown = (await screen.findByTestId('milestone-words')).textContent ?? '';
+    await flush();
+    await flush();
+    // The speech has resolved: the words are still there.
+    expect(screen.getByTestId('milestone-words')).toBeTruthy();
+    await advance(readingMs(shown) - 50);
+    expect(screen.getByTestId('milestone-words')).toBeTruthy();
+    await advance(100);
+    expect(screen.queryByTestId('milestone-words')).toBeNull();
+  });
+
+  it('with no usable voice a tap anywhere still ends the words at once', async () => {
+    const app = await renderHome(chestSeed);
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    const chest = await screen.findByTestId('milestone-chest');
+    fakeClock();
+    fireEvent.click(chest);
+    await screen.findByTestId('milestone-words');
+    await flush();
+    fireEvent.pointerDown(screen.getByTestId('decor-open'));
+    await flush();
+    expect(screen.queryByTestId('milestone-words')).toBeNull();
+  });
+
+  it('with a voice longer than the reading time the chest’s words go when the voice ends', async () => {
     const app = await renderHome(chestSeed);
     let done = () => {};
     vi.spyOn(app.audio, 'say').mockImplementation(
@@ -337,13 +382,38 @@ describe('<HomeTreats> look fixes before merge', () => {
         })) as never,
     );
     vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
-    fireEvent.click(await screen.findByTestId('milestone-chest'));
+    const chest = await screen.findByTestId('milestone-chest');
+    fakeClock();
+    fireEvent.click(chest);
     await screen.findByTestId('milestone-words');
-    // Each line in turn: the words stay while the voice is speaking.
+    // Past the longest reading time, the voice still speaking: the words stay.
+    await advance(21_000);
+    expect(screen.getByTestId('milestone-words')).toBeTruthy();
+    // Each line in turn ends; the words go with the last.
     for (let i = 0; i < 4 && screen.queryByTestId('milestone-words'); i += 1) {
       await act(async () => done());
     }
     await waitFor(() => expect(screen.queryByTestId('milestone-words')).toBeNull());
+  });
+
+  it('the chest card’s closing waits for its words’ reading time when the voice ends at once', async () => {
+    const app = await renderHome(chestSeed);
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    await screen.findByTestId('milestone-chest');
+    fakeClock();
+    await app.store.append('milestone.reached', { milestoneId: 'm1' }, { childId: null });
+    await refresh();
+    await screen.findByTestId('milestone-card');
+    await flush();
+    await flush();
+    // Not 4 s after a voice that ended at once: the reading time, then 4 s.
+    await advance(4_500);
+    expect(screen.getByTestId('milestone-card')).toBeTruthy();
+    await advance(readingMs('Picnic') + 4_000 - 4_500 - 600);
+    expect(screen.getByTestId('milestone-card')).toBeTruthy();
+    await advance(1_200);
+    await waitFor(() => expect(screen.queryByTestId('milestone-card')).toBeNull());
   });
 
   it('a tap anywhere ends the chest’s words at once, and still reaches what it was aimed at', async () => {
