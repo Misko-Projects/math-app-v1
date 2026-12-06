@@ -1,0 +1,24 @@
+// The parent area's sections (06 §3). Its navigation (`ParentLayout`) and its routes (`router.tsx`)
+// both read this one list, so adding a section is one line here, naming a page that
+// `@/parent/area` exports. Only pages that exist are listed: no placeholders, no dead links.
+
+import type * as ParentArea from '@/parent/area';
+
+export interface ParentSection {
+  /** Below `/parent`; '' is the area's own address. */
+  path: string;
+  label: string;
+  page: keyof typeof ParentArea;
+  /** Other parent pages reached from this section, which show it as the current one. */
+  also?: readonly string[];
+}
+
+export const PARENT_SECTIONS: readonly ParentSection[] = [
+  { path: '', label: 'Overview', page: 'ParentOverview' },
+  {
+    path: 'family',
+    label: 'Family and this device',
+    page: 'ParentHome',
+    also: ['devices', 'diagnostics'],
+  },
+];

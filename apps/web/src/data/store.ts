@@ -186,6 +186,8 @@ export interface DataStore {
   ingest(events: readonly unknown[], opts: { source: 'server' | 'backup' }): Promise<IngestResult>;
   /** The whole log as wire envelopes, sorted by ts then id. */
   events(): Promise<AnyEventEnvelope[]>;
+  /** One child's events, as `events()` gives them (the parent Overview reads only these). */
+  childEvents(childId: ChildId): Promise<AnyEventEnvelope[]>;
   unsynced(limit?: number): Promise<AnyEventEnvelope[]>;
   markSynced(ids: readonly EventId[]): Promise<void>;
   /** `pushed` maps a rejection's `index` to an id when the server could not name it. */
@@ -815,6 +817,15 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
 
     async events() {
       return sortEvents((await foldableLog()).map(toEnvelope));
+    },
+
+    async childEvents(childId) {
+      // A plain range read on the `[childId+ts]` index: no unique-direction cursor (iPadOS 18.5).
+      const rows = await db.events
+        .where('[childId+ts]')
+        .between([childId, Dexie.minKey], [childId, Dexie.maxKey])
+        .toArray();
+      return sortEvents(rows.filter(foldable).map(toEnvelope));
     },
 
     async unsynced(limit = 500) {

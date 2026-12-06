@@ -19,6 +19,7 @@ import type {
   SkillState,
   SkillStatus,
   StrandId,
+  TemplateId,
   Tier,
 } from '@number-island/shared';
 import { TIERS } from '@number-island/shared';
@@ -84,6 +85,9 @@ export const MISCONCEPTION_MIN_MATCHES = 2;
 export const MISCONCEPTION_EXAMPLES = 3;
 
 export interface MisconceptionExample {
+  /** The attempt's template and seed: with `params` they rebuild the exact item it answered. */
+  templateId: TemplateId;
+  seed: number;
   params: ParamValues;
   response: ResponseValue;
   ts: number;
@@ -94,6 +98,8 @@ export interface MisconceptionAlert {
   skillId: SkillId;
   /** Matching attempts among the child's last 10 non-placement attempts on the skill. */
   count: number;
+  /** The attempts looked at on the skill: its last 10 non-placement attempts, or fewer. */
+  tries: number;
   /** ts of the newest matching attempt. */
   lastTs: number;
   /** Up to 3 matching attempts, newest first. */
@@ -137,8 +143,11 @@ export function misconceptionAlerts(
         misconceptionId,
         skillId,
         count: hits.length,
+        tries: window.length,
         lastTs: (newestFirst[0] as (typeof hits)[number]).ts,
         examples: newestFirst.slice(0, MISCONCEPTION_EXAMPLES).map((h) => ({
+          templateId: h.payload.templateId,
+          seed: h.payload.seed,
           params: { ...h.payload.params },
           response: h.payload.response,
           ts: h.ts,

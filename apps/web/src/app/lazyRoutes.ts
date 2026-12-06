@@ -8,6 +8,7 @@
 
 import type { ComponentType } from 'react';
 import { WORKSHOPS } from '@/workshops/registry';
+import type { ParentSection } from './parentSections';
 
 type RouteModule = () => Promise<{ Component: ComponentType }>;
 
@@ -21,7 +22,6 @@ export const lazyRoute = {
   setup: async () => ({ Component: (await import('@/parent/setup/SetupWizard')).SetupWizard }),
   join: async () => ({ Component: (await import('./JoinPage')).JoinPage }),
   parentLayout: async () => ({ Component: (await parentArea()).ParentLayout }),
-  parentHome: async () => ({ Component: (await parentArea()).ParentHome }),
   pairDevice: async () => ({ Component: (await parentArea()).PairDevicePage }),
   diagnostics: async () => ({ Component: (await parentArea()).DiagnosticsPage }),
   // The dev content browser (#20). It shares the Practice Pier's chunk (02 §6).
@@ -32,6 +32,11 @@ export const lazyRoute = {
     Component: (await import('@/workshops/practice-pier/PierPage')).PierPage,
   }),
 } satisfies Record<string, RouteModule>;
+
+/** A parent section's page (`parentSections.ts`), from the parent area's one file. */
+export const parentPage =
+  (page: ParentSection['page']): RouteModule =>
+  async () => ({ Component: (await parentArea())[page] as ComponentType });
 
 /** Every registered workshop's screen (02 §5.6 `load`), so a tapped request never waits for it. */
 const workshopChunks = WORKSHOPS.map((w) => w.load);

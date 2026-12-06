@@ -2,7 +2,8 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { ChildHomePage } from '@/island/ChildHomePage';
 import { PlayLayout } from '@/island/PlayLayout';
 import { WorkshopHost } from '@/workshops/WorkshopHost';
-import { lazyRoute } from './lazyRoutes';
+import { lazyRoute, parentPage } from './lazyRoutes';
+import { PARENT_SECTIONS } from './parentSections';
 import { ProfilePicker } from './picker/ProfilePicker';
 import { RootLayout } from './RootLayout';
 import { FIRST_RUN_HOME, RouteError } from './RouteError';
@@ -53,7 +54,11 @@ export const routes: RouteObject[] = [
         path: 'parent',
         lazy: lazyRoute.parentLayout,
         children: [
-          { index: true, lazy: lazyRoute.parentHome },
+          ...PARENT_SECTIONS.map((s) =>
+            s.path === ''
+              ? { index: true, lazy: parentPage(s.page) }
+              : { path: s.path, lazy: parentPage(s.page) },
+          ),
           { path: 'devices/pair', lazy: lazyRoute.pairDevice },
           { path: 'diagnostics', lazy: lazyRoute.diagnostics },
         ],

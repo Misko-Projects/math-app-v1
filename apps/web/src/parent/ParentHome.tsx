@@ -1,6 +1,6 @@
-// The parent area's home. The dashboard, skill map, settings and backups arrive with P01; this
-// page holds what the app shell owns: picture passwords, this device (sync, pairing another device,
-// sign-out) and the diagnostics page.
+// The parent area's "Family and this device" section (`/parent/family`): what the app shell owns:
+// the family's names, picture passwords, guides, this device (sync, pairing another device,
+// sign-out) and the diagnostics page. The Overview (`/parent`) is the dashboard.
 
 import { Panel } from '@number-island/ui';
 import { useState } from 'react';
@@ -62,7 +62,7 @@ export function ParentHome() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="font-display text-4xl font-extrabold">Parent area</h1>
+      <h1 className="font-display text-4xl font-extrabold">Family and this device</h1>
 
       <Panel as="section" title="Your family">
         <p className="mt-2 text-lg">

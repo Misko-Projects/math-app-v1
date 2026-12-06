@@ -5,3 +5,4 @@ export { DiagnosticsPage } from './DiagnosticsPage';
 export { PairDevicePage } from './PairDevicePage';
 export { ParentHome } from './ParentHome';
 export { ParentLayout } from './ParentLayout';
+export { ParentOverview } from './overview/ParentOverview';

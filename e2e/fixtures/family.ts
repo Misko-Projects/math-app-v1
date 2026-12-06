@@ -54,5 +54,5 @@ export async function openParentArea(page: Page): Promise<void> {
   await expect(page.getByText('Enter your parent PIN')).toBeVisible();
   for (const d of E2E_FAMILY.pin) await page.getByRole('button', { name: d, exact: true }).click();
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('heading', { name: 'Parent area' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 }

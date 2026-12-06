@@ -254,6 +254,8 @@ describe('misconceptionAlerts (04 §6.4 rule 5)', () => {
     );
     const alerts = misconceptionAlerts(events, CHILD, specs);
     expect(alerts[0]?.count ?? null).toBe(count);
+    // "in 2 of the last 10 tries": the window, not every attempt ever made.
+    if (count !== null) expect(alerts[0]?.tries).toBe(10);
   });
 
   it('placement attempts do not take window slots', () => {
@@ -278,8 +280,11 @@ describe('misconceptionAlerts (04 §6.4 rule 5)', () => {
       misconceptionId: M1,
       skillId: A,
       count: 4,
+      tries: 4,
       lastTs: T0 + 4 * MIN,
       examples: [4, 3, 2].map((k) => ({
+        templateId: `${A}.t3`,
+        seed: 1,
         params: { a: k, b: 3 },
         response: { kind: 'number', value: k + 4 },
         ts: T0 + k * MIN,
