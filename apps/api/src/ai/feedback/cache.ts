@@ -6,29 +6,18 @@ import { canonicalJson } from '../canonical';
 import type { FeedbackProviderInput } from './request';
 
 // Feedback results cached for 30 days in `ai_cache` (07 §2, 08 §8): identical mistakes cost
-// nothing the second time. The key hashes the whitelisted input only (07 §2: skill, item, params,
-// response, attempt, mode, age band, plus grade, answer and phrase bank, which change what a valid
-// reply is); it holds no family, child or device id. The value is the validated output only.
+// nothing the second time. The key hashes the whole whitelisted provider input (07 §2's skill,
+// item, params, response, attempt, mode and age band, and every other field the prompt carries);
+// it holds no family, child or device id. The value is the validated output only.
 
 export const FEEDBACK_CACHE_MS = 30 * 24 * 60 * 60 * 1000;
 const FEATURE = 'feedback';
 
 export async function feedbackCacheKey(input: FeedbackProviderInput): Promise<string> {
-  const material = canonicalJson({
-    v: 1,
-    skill: input.skill.id,
-    format: input.item.format,
-    tier: input.item.tier,
-    prompt: input.item.promptText,
-    params: input.item.params,
-    correctAnswer: input.correctAnswer,
-    childResponse: input.childResponse,
-    attemptNo: input.attemptNo,
-    mode: input.mode,
-    ageBand: input.ageBand,
-    grade: input.grade,
-    phraseBank: [...input.phraseBank].sort(),
-  });
+  // Every field the provider sees is in the key, so no request can seed a reply that a request
+  // with different misconceptions, pattern or skill name is then served. The bank's order is not
+  // meaning, so it is sorted.
+  const material = canonicalJson({ v: 2, ...input, phraseBank: [...input.phraseBank].sort() });
   return `feedback:${await sha256Hex(material)}`;
 }
 

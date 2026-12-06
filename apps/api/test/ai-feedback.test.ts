@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import {
+  type AiFeedbackRequest,
   aiFeedbackOutputSchema,
   defaultFamilySettings,
   healthResponseSchema,
@@ -136,6 +137,27 @@ describe('POST /api/ai/feedback', () => {
     // A different mistake is a different key.
     await postFeedback(token, feedbackRequest({ childResponse: '5' }));
     expect(mock.calls).toHaveLength(2);
+  });
+
+  it('keys the cache on every field the provider sees, so no request seeds another’s reply', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily();
+    await postFeedback(token, feedbackRequest());
+    const variants: Partial<AiFeedbackRequest>[] = [
+      { misconceptionLibrary: [{ id: 'MC.off-by-one-counting', description: 'counts one less' }] },
+      { matchedMisconceptions: [] },
+      { recentPattern: { sameSkillWrongInRow: 3 } },
+      { skill: { id: 'CPS.03', name: 'Make ten' } },
+    ];
+    for (const v of variants) await postFeedback(token, feedbackRequest(v));
+    expect(mock.calls).toHaveLength(1 + variants.length);
+    // The phrase bank's order alone is not a new key.
+    await postFeedback(
+      token,
+      feedbackRequest({ phraseBank: ['ph.lets-count-together', 'ph.look-at-the-empty-boxes'] }),
+    );
+    expect(mock.calls).toHaveLength(1 + variants.length);
   });
 
   it('stores no family, child or device id in the cache', async () => {
