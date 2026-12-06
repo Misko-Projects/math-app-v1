@@ -1,6 +1,6 @@
 # CI (docs/spec/09-quality.md §2).
 # Required checks (stable names): verify, e2e, bundle-size. Non-required: visual, and stories, sim
-# and the six `e2e (shard n/6)` jobs, which the `e2e` gate needs.
+# and the seven `e2e (shard n/7)` jobs, which the `e2e` gate needs.
 # The scheduled nightly job lives in nightly.yml so it never reports a check on pull requests.
 # No secrets are used anywhere in CI; every AI provider is mocked.
 name: ci
@@ -161,8 +161,8 @@ jobs:
       - run: pnpm content:build
       - run: pnpm test:sim
 
-  # The E2E suite in six Playwright shards (e2e/playwright.config.ts). One job ran 11 to 19 of
-  # its 20 minutes (PR #171); a shard runs about a sixth of the tests. Each shard is its own
+  # The E2E suite in seven Playwright shards (e2e/playwright.config.ts). One job ran 11 to 19 of
+  # its 20 minutes (PR #171); a shard runs about a seventh of the tests. Each shard is its own
   # runner with its own `pnpm preview:e2e` server and a fresh local D1 (golden-setup, the
   # dependency project, runs in every shard), so the shards never share a family or a rate
   # limit. They start next to `verify`, `stories` and `sim`, not after them: the required `e2e`
@@ -170,9 +170,10 @@ jobs:
   # Adding a shard is one matrix line (and the total in `--shard`): add one as soon as any shard
   # takes 8 minutes (Refs #35, 2026-12). The fifth came with PR #198 (Refs #23): shard 2 of 4
   # took 9m54s and 8m13s, then was cancelled at the 12-minute limit on a slow runner. The sixth
-  # came with PR #199 (Refs #23): shard 3 of 5 took 8m33s.
+  # came with PR #199 (Refs #23): shard 3 of 5 took 8m33s. The seventh came with PR #201 (Refs #25):
+  # shard 6 of 6 took 8m40s.
   e2e-shard:
-    name: e2e (shard ${{ matrix.shard }}/6)
+    name: e2e (shard ${{ matrix.shard }}/7)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     # The pinned Playwright image, as for `stories`: no browser download (PLAYWRIGHT_IMAGE).
@@ -181,7 +182,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -191,7 +192,7 @@ jobs:
           cache: pnpm
       - run: pnpm i --frozen-lockfile
       - run: pnpm content:build
-      - run: pnpm e2e --shard=${{ matrix.shard }}/6
+      - run: pnpm e2e --shard=${{ matrix.shard }}/7
       - name: Upload Playwright report and traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
