@@ -58,8 +58,7 @@ export function cleanTreat(raw: string): string | null {
 const sameChild = (a: string | null | undefined, b: string | null | undefined) =>
   a != null && b != null && a.toLowerCase() === b.toLowerCase();
 
-const earlier = (a: EventEnvelope, b: EventEnvelope) =>
-  a.ts !== b.ts ? a.ts < b.ts : a.id < b.id;
+const earlier = (a: EventEnvelope, b: EventEnvelope) => (a.ts !== b.ts ? a.ts < b.ts : a.id < b.id);
 
 export interface GiftRow {
   giftId: string;

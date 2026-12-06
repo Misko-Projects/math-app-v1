@@ -188,6 +188,8 @@ export interface DataStore {
   events(): Promise<AnyEventEnvelope[]>;
   /** One child's events, as `events()` gives them (the parent Overview reads only these). */
   childEvents(childId: ChildId): Promise<AnyEventEnvelope[]>;
+  /** The events of these types, as `events()` gives them (gifts and milestones, #25 slice 4). */
+  eventsOfType(types: readonly EventType[]): Promise<AnyEventEnvelope[]>;
   unsynced(limit?: number): Promise<AnyEventEnvelope[]>;
   markSynced(ids: readonly EventId[]): Promise<void>;
   /** `pushed` maps a rejection's `index` to an id when the server could not name it. */
@@ -834,6 +836,14 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
           .filter((r) => r.childId !== null && childKey(r.childId) === key && foldable(r))
           .map(toEnvelope),
       );
+    },
+
+    async eventsOfType(types) {
+      // A plain read on the `type` index per type (no unique-direction cursor, iPadOS 18.5).
+      const rows = (
+        await Promise.all(types.map((t) => db.events.where('type').equals(t).toArray()))
+      ).flat();
+      return sortEvents(rows.filter(foldable).map(toEnvelope));
     },
 
     async unsynced(limit = 500) {

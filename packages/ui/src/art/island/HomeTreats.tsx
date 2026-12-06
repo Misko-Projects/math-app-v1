@@ -41,17 +41,8 @@ export function GiftParcelArt({ open = false, ...art }: GiftParcelArtProps) {
         {open ? (
           <>
             {/* The inside, shaded, and the lid set down at a tilt on the left. */}
-            <path
-              d="M15 36H65L61 42H19Z"
-              fill={paint('coral-deep')}
-              opacity={0.35}
-            />
-            <path
-              d="M36 36V76M44 36V76"
-              stroke={paint('sunshine')}
-              strokeWidth={3}
-              fill="none"
-            />
+            <path d="M15 36H65L61 42H19Z" fill={paint('coral-deep')} opacity={0.35} />
+            <path d="M36 36V76M44 36V76" stroke={paint('sunshine')} strokeWidth={3} fill="none" />
             <g transform="rotate(-24 8 30)">
               <path
                 d="M-2 22H40C42 22 43 23 43 25V31C43 33 42 34 40 34H-2C-4 34 -5 33 -5 31V25C-5 23 -4 22 -2 22Z"
@@ -165,18 +156,9 @@ export function TreasureChestArt({ open = false, ...art }: TreasureChestArtProps
           strokeWidth={2}
         />
         <path d="M14 46V70M66 46V70" stroke={paint('sun')} strokeWidth={1.4} {...stitch} />
-        <path
-          d="M10 54H70V60H10Z"
-          fill={paint('sun-deep')}
-          opacity={0.55}
-        />
+        <path d="M10 54H70V60H10Z" fill={paint('sun-deep')} opacity={0.55} />
         {open ? (
-          <path
-            d="M10 40H70"
-            stroke={paint('wood-deep')}
-            strokeWidth={3}
-            strokeLinecap="round"
-          />
+          <path d="M10 40H70" stroke={paint('wood-deep')} strokeWidth={3} strokeLinecap="round" />
         ) : (
           <>
             {/* The lid, closed: a rounded top. */}
@@ -186,8 +168,18 @@ export function TreasureChestArt({ open = false, ...art }: TreasureChestArtProps
               stroke={paint('wood-deep')}
               strokeWidth={2}
             />
-            <path d="M14 34C16 24 26 19 40 19C54 19 64 24 66 34" stroke={paint('sun')} strokeWidth={1.4} {...stitch} />
-            <path d="M34 14.5V40M46 14.5V40" stroke={paint('sun-deep')} strokeWidth={3} opacity={0.55} />
+            <path
+              d="M14 34C16 24 26 19 40 19C54 19 64 24 66 34"
+              stroke={paint('sun')}
+              strokeWidth={1.4}
+              {...stitch}
+            />
+            <path
+              d="M34 14.5V40M46 14.5V40"
+              stroke={paint('sun-deep')}
+              strokeWidth={3}
+              opacity={0.55}
+            />
           </>
         )}
         {/* The clasp. */}

@@ -145,6 +145,8 @@ const DecorLayer = lazy(() => import('./decorate/DecorLayer'));
 // The weekly event's sign (#25 slice 3): only while an event is on.
 const FestivalLead = lazy(() => import('@/festival/FestivalLead'));
 const NameSheet = lazy(() => import('./naming/NameSheet'));
+// A grown-up's gift and treasure chest (#25 slice 4): loaded once the island holds one.
+const HomeTreats = lazy(() => import('./treats/HomeTreats'));
 const CollectionBook = lazy(() => import('./book/CollectionBook'));
 // The home's own moments (homeMoments.ts), loaded with their art when one first shows.
 const MasteryCard = lazy(() =>
@@ -827,6 +829,21 @@ export function IslandHub({
             </span>
           </div>
         </div>
+        {island && (island.giftsPending.length > 0 || Object.keys(island.milestones).length > 0) ? (
+          <Suspense fallback={null}>
+            <HomeTreats
+              childId={child.id}
+              guide={child.guide}
+              sessionId={sessionId}
+              island={island}
+              free={cardFree}
+              current={moments.current}
+              addMoment={addMoment}
+              closeMoment={moments.close}
+              settleKey={`${idle}:${planKey}`}
+            />
+          </Suspense>
+        ) : null}
         {/* The next stone's tap target is art (`data-hit="next"`); its accessible control is the
             road button under the Storehouse. */}
         <div

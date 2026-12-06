@@ -50,7 +50,7 @@ import {
   type TriggerNames,
 } from './model';
 
-const READ_TYPES = new Set(['gift.left', 'gift.opened', 'milestone.defined']);
+const READ_TYPES = ['gift.left', 'gift.opened', 'milestone.defined'] as const;
 
 type Dialog =
   | { kind: 'gift'; toChildId: ChildId | null; decorId: DecorId | null; message: string | null }
@@ -76,9 +76,7 @@ export function ParentGifts() {
 
   const children = useMemo(
     () =>
-      profiles
-        ?.filter((p) => p.deletedAt === undefined)
-        .sort((a, b) => a.createdAt - b.createdAt),
+      profiles?.filter((p) => p.deletedAt === undefined).sort((a, b) => a.createdAt - b.createdAt),
     [profiles],
   );
   const readKey = `${syncState?.lastSyncAt ?? ''}|${written}|${children?.length ?? -1}`;
@@ -86,12 +84,12 @@ export function ParentGifts() {
     if (!children || readKey === '') return;
     let alive = true;
     Promise.all([
-      store.events(),
+      store.eventsOfType(READ_TYPES),
       Promise.all(children.map((c) => store.skillStates(c.id as ChildId))),
     ]).then(
-      ([all, states]) => {
+      ([read, states]) => {
         if (!alive) return;
-        setEvents(all.filter((e) => READ_TYPES.has(e.type)));
+        setEvents(read);
         setLearners(states.map((s) => s ?? null));
       },
       (e: unknown) => {
@@ -115,10 +113,7 @@ export function ParentGifts() {
   );
   const timezone = settings?.family.timezone ?? 'UTC';
   const day = (ts: number) => longDay(ts, timezone);
-  const facts = useMemo(
-    () => (island ? parentFacts(island, learners) : null),
-    [island, learners],
-  );
+  const facts = useMemo(() => (island ? parentFacts(island, learners) : null), [island, learners]);
 
   const write = async (what: string, run: () => Promise<unknown>) => {
     if (writing.current) return;
@@ -195,7 +190,7 @@ export function ParentGifts() {
       ) : (
         <>
           <GiftForm
-            children={children}
+            kids={children}
             pieces={gameData.decor.filter((d) => d.source === 'gift').map((d) => d.id as DecorId)}
             busy={busy}
             onLeave={(g) => setDialog({ kind: 'gift', ...g })}
@@ -329,18 +324,22 @@ const drawn = (id: string | null): id is ArtDecorId =>
   id !== null && (DECOR_IDS as readonly string[]).includes(id);
 
 function GiftForm({
-  children,
+  kids,
   pieces,
   busy,
   onLeave,
 }: {
-  children: readonly ChildProfile[];
+  kids: readonly ChildProfile[];
   pieces: readonly DecorId[];
   busy: boolean;
-  onLeave: (g: { toChildId: ChildId | null; decorId: DecorId | null; message: string | null }) => void;
+  onLeave: (g: {
+    toChildId: ChildId | null;
+    decorId: DecorId | null;
+    message: string | null;
+  }) => void;
 }) {
   const { audio } = useSpeech();
-  const [to, setTo] = useState<string>(children[0]?.id ?? 'all');
+  const [to, setTo] = useState<string>(kids[0]?.id ?? 'all');
   const [piece, setPiece] = useState<string>(pieces[0] ?? NO_PIECE);
   const [raw, setRaw] = useState('');
   const pieceName_ = useId();
@@ -356,7 +355,7 @@ function GiftForm({
         <Pills
           legend="Who is it for?"
           options={[
-            ...children.map((c) => ({ id: c.id as string, label: c.name })),
+            ...kids.map((c) => ({ id: c.id as string, label: c.name })),
             { id: 'all', label: 'Everyone' },
           ]}
           value={to}
@@ -534,7 +533,7 @@ function Milestones({
   const [level, setLevel] = useState<number>(t && 'building' in t ? (t.level ?? 1) : 1);
   const strandIds = [...strands.keys()];
   const [strand, setStrand] = useState<string>(
-    t && 'skill' in t ? t.skill.split('.')[0] ?? '' : (strandIds[0] ?? ''),
+    t && 'skill' in t ? (t.skill.split('.')[0] ?? '') : (strandIds[0] ?? ''),
   );
   const strandSkills = strands.get(strand) ?? [];
   const [skill, setSkill] = useState<string>(t && 'skill' in t ? t.skill : '');
@@ -577,11 +576,7 @@ function Milestones({
           Set a real world treat for something that happens on the island. Your children see a
           closed treasure chest that opens when it happens.
         </p>
-        {editing ? (
-          <Notice>
-            Changing: {milestoneSentence(editing, names)}
-          </Notice>
-        ) : null}
+        {editing ? <Notice>Changing: {milestoneSentence(editing, names)}</Notice> : null}
         <div className="flex flex-col gap-1.5">
           <label htmlFor={treatId} className="font-bold">
             What is the treat?
@@ -722,8 +717,8 @@ function Milestones({
               ))}
             </select>
             <p className="text-base text-ink-soft">
-              It opens when one of your children alone has learned this many skills. It does not
-              add your children together. The most any child has learned so far is{' '}
+              It opens when one of your children alone has learned this many skills. It does not add
+              your children together. The most any child has learned so far is{' '}
               {facts.maxMasteredCount ?? 0}.
             </p>
           </div>
@@ -766,7 +761,10 @@ function Milestones({
           {rows.length === 0 ? (
             <p className="text-lg">No milestones yet.</p>
           ) : (
-            <ul className="flex flex-col divide-y-2 divide-sand-deep/50" data-testid="milestone-list">
+            <ul
+              className="flex flex-col divide-y-2 divide-sand-deep/50"
+              data-testid="milestone-list"
+            >
               {rows.map((m) => (
                 <li
                   key={m.milestoneId}
