@@ -100,13 +100,7 @@ export {
   TILE_KINDS,
   type TileKind,
 } from './island/TerrainTile';
-export {
-  GiftParcelArt,
-  type GiftParcelArtProps,
-  TREAT_DESIGN,
-  TreasureChestArt,
-  type TreasureChestArtProps,
-} from './island/HomeTreats';
+// The parcel and the chest (#25 slice 4) load with the home's treats: `@number-island/ui/treats-art`.
 export {
   JAR_DESIGN,
   JAR_MAX_PLACES,

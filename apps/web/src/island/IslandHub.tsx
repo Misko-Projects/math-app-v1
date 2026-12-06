@@ -647,8 +647,12 @@ export function IslandHub({
   const terrain = useMemo(() => terrainOf(gameData.island, rings), [gameData.island, rings]);
   // The land is drawn in the room the controls leave (`layout.ts`): measured again when the
   // guide's line, the requests or the columns change.
+  // The row stays while a gift's or chest's card shows: opening the last gift empties it, and the
+  // card (and the moment it closes) must outlive that.
+  const treatCard = moments.current?.kind === 'gift' || moments.current?.kind === 'milestone';
   const treats =
-    !!island && (island.giftsPending.length > 0 || Object.keys(island.milestones).length > 0);
+    !!island &&
+    (island.giftsPending.length > 0 || Object.keys(island.milestones).length > 0 || treatCard);
   const layout = useIslandRoom(
     home,
     `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}:${treats}`,

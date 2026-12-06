@@ -11,7 +11,8 @@
     "./stimulus": "./src/widgets/kit/StimulusView.tsx",
     "./scene-art": "./src/widgets/kit/sceneArt.ts",
     "./avatar": "./src/art/avatar/index.ts",
-    "./creator": "./src/patterns/creator/index.ts"
+    "./creator": "./src/patterns/creator/index.ts",
+    "./treats-art": "./src/art/island/HomeTreats.tsx"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006",

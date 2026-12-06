@@ -14,17 +14,16 @@ import {
   type DecorId as ArtDecorId,
   DECOR_IDS,
   DecorSvg,
-  GiftParcelArt,
   Guide,
   icons,
   ReplayButton,
   SpeechBubble,
-  TreasureChestArt,
   useNarrationText,
   useReducedMotion,
   useSpeech,
   useUiPreferences,
 } from '@number-island/ui';
+import { GiftParcelArt, TreasureChestArt } from '@number-island/ui/treats-art';
 import {
   type MouseEvent,
   type ReactNode,
