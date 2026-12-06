@@ -104,19 +104,27 @@ export function sinceReset<E extends AnyEventEnvelope>(
 }
 
 /**
- * The log as each earlier placement of the child saw it: the whole log (the first placement),
- * then the log cut at each reset but the newest (whose picture is the projection's own). Each
- * epoch's own adventure is the first measured one in it, so folding every epoch is what the
- * child ever reached (#23 slice 5): a skill one middle adventure assumed is not lost by the next
- * reset. Empty when the child has no reset.
+ * The log as each earlier placement of the child saw it, frozen at the reset that ended it: the
+ * first placement's (up to the first reset), then each reset's but the newest (from it up to the
+ * next; the newest's picture is the projection's own). The child's events after the reset that
+ * ended an epoch never reach it (`skill.override`s aside), so a review that goes wrong later
+ * cannot take back what that epoch reached. Folding every epoch is what the child ever reached
+ * (#23 slice 5): nothing reached in any placement is lost by a later reset or a later answer.
+ * Empty when the child has no reset.
  */
 export function earlierEpochs<E extends AnyEventEnvelope>(
   events: readonly E[],
   childId: ChildId,
 ): E[][] {
   const cuts = placementResets(events, childId);
-  if (cuts.length === 0) return [];
-  return [[...events], ...cuts.slice(0, -1).map((cut) => cutAt(events, childId, cut))];
+  const until = (log: readonly E[], end: Cut) =>
+    log.filter(
+      (e) => !sameChild(e, childId) || e.type === 'skill.override' || sortsAtOrBefore(e, end),
+    );
+  return cuts.map((end, i) => {
+    const start = i === 0 ? null : (cuts[i - 1] as Cut);
+    return until(start === null ? events : cutAt(events, childId, start), end);
+  });
 }
 
 /** The child's current adventure id: its own reset's, or the first one's. */

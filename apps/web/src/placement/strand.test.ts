@@ -429,7 +429,18 @@ describe('what a mini-placement writes and pays', () => {
     env.clock.advance(60_000);
     await store.append('placement.reset', { resetId: 'r1' }, { childId: p.id });
     env.clock.advance(DAY);
-    for (let open = 0; open < 3; open++) await settleStrandPlacements(engine, store, graph, ctx(p));
+    // Through the island's own entry (review round 2): the new adventure has not ended, so the
+    // child has no measured placement and no strand work is offered, but the shell is recovered.
+    for (let open = 0; open < 3; open++) {
+      const step = await strandStep(
+        store,
+        p.id,
+        async () => strandRules,
+        (rules) => rules.settleStrandPlacements(engine, store, graph, ctx(p)),
+      );
+      expect(step.placedAt).toBeNull();
+      expect(step.strands).toBeNull();
+    }
     const [shell, ...more] = await shells();
     expect(more).toEqual([]);
     const then = { ...store, now: () => completed?.ts ?? 0 };

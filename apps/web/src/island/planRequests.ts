@@ -23,7 +23,7 @@ import type {
   SkillGraph,
   SkillId,
 } from '@number-island/shared';
-import { measuredPlacementAt } from '@/data/placementEvents';
+import { measuredPlacementAt, placementReset } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
 import { playableTasks } from '@/workshops/practice-pier/pierRequest';
 import { payAsPlayed, routeRequest, workshopCapabilities } from '@/workshops/registry';
@@ -115,10 +115,18 @@ export async function strandStep(
 ): Promise<StrandStep> {
   const events = await store.events();
   const placedAt = measuredPlacementAt(events, childId);
-  if (placedAt === null) return { placedAt, events, strands: null };
+  // After a placement reset the child has no measured placement until the new adventure ends,
+  // but a strand check from before the reset may still owe its shell: the settle runs (it
+  // recovers that shell from the whole log), and no strand work is offered (#23 review round 2).
+  if (placedAt === null && placementReset(events, childId) === null)
+    return { placedAt, events, strands: null };
   const strands = await load();
-  if (!(await settle(strands))) return { placedAt, events, strands };
-  return { placedAt, events: await store.events(), strands };
+  const settled = await settle(strands);
+  return {
+    placedAt,
+    events: settled ? await store.events() : events,
+    strands: placedAt === null ? null : strands,
+  };
 }
 
 /** A request the planner made for a queued remediation ("Pebbling has an idea!", 04 §6.4 rule 5). */

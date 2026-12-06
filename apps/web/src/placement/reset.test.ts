@@ -266,6 +266,12 @@ describe('the adventure after a reset', () => {
     // The old screen goes on after the reset: a probe, then its completion, under the old id.
     let run = old.run();
     if (old.current()) run = await old.answer({ kind: 'number', value: 1 }, { latencyMs: 3000 });
+    expect(run.done).toBeNull();
+    // A late answer that does not finish it: the cache stays a full fold, nothing in progress
+    // (review round 2).
+    const midway = await store.events();
+    expect((await store.skillStates(p.id))?.placement).toEqual(full(midway, p).placement);
+    expect((await store.skillStates(p.id))?.placement.inProgress).toBeNull();
     // Its budget runs out there: the screen writes the completion under the old id.
     await store.append(
       'placement.completed',
@@ -495,6 +501,32 @@ describe('what a reset never touches', () => {
     for (const s of firstReached)
       expect(facts.skillAtLeast?.(s as SkillId, 'practiced'), s).toBe(true);
     expect(parentFacts(island, learners).maxMasteredCount).toBe(facts.maxMasteredCount);
+
+    // Review round 2: the newest adventure assumes it too, then its reviews go wrong. The
+    // projection may demote it; what the earlier placements reached is frozen at their reset.
+    await adventure(adventurePlacementId(p.id, 'r2'), [extra]);
+    const attempt = (await (await placed('attempts')).store.events()).find(
+      (e) => e.type === 'attempt',
+    ) as AnyEventEnvelope & { payload: Record<string, unknown> };
+    for (let n = 0; n < 8; n += 1) {
+      env.clock.advance(DAY);
+      await store.append(
+        'attempt',
+        {
+          ...attempt.payload,
+          skillId: extra,
+          seed: 900 + n,
+          correct: false,
+          partialCredit: 0,
+          context: 'review',
+        } as never,
+        { childId: p.id },
+      );
+    }
+    const later = await loadFamilyLearners(store, [p]);
+    expect(later[0]?.ever).toEqual(learners[0]?.ever);
+    const after = familyFacts(engine, graph, island, later, store.now());
+    expect(after.skillAtLeast?.(extra, 'practiced')).toBe(true);
   });
 
   it('a strand checked again after a reset pays once under its own id, however many tablets end it', () => {

@@ -499,6 +499,10 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
         if (e.childId !== null && isMeasuredInitial(toEnvelope(e)))
           measured.add(childKey(e.childId));
       }
+      // After a reset a probe can be one the cut leaves out (a run of an earlier reset that a
+      // tablet kept open, `sinceReset`): such a child's row is refolded whole on a probe too.
+      const resets = await db.events.where('type').equals('placement.reset').toArray();
+      for (const e of resets) if (e.childId !== null) measured.add(childKey(e.childId));
     }
     const out: ProjectionRow[] = [];
     for (const key of wanted) {
