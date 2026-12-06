@@ -7,6 +7,8 @@ import {
   childHelp,
   goalChoices,
   nearestRate,
+  placementRow,
+  placementStartedLine,
   saveChildSetting,
   saveFamilySetting,
   sessionChoices,
@@ -136,5 +138,54 @@ describe('two quick changes on a slow device both stay (#23 review)', () => {
     const family = await s.familySettings();
     expect(family.volumes.music).toBe(0.3);
     expect(family.voiceRate).toBe(1.2);
+  });
+});
+
+describe('the Placement row and the parent pages’ sentence (#23 slice 5)', () => {
+  const ev = (type: string, ts: number, payload: unknown, n: number) =>
+    ({
+      id: `019b0000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+      familyId: 'f',
+      childId: CHILD_G2,
+      deviceId: 'd',
+      ts,
+      type,
+      v: 1,
+      payload,
+    }) as never;
+  const ben = { ...profile(CHILD_G2, '2', 'Ben'), advanced: true };
+  const T = Date.UTC(2026, 11, 4, 15);
+  const done = ev(
+    'placement.completed',
+    T,
+    {
+      placementId: 'adventure:x',
+      strand: null,
+      posterior: {},
+      assumed: [],
+      items: 5,
+      reason: 'budget',
+    },
+    1,
+  );
+  const reset = ev('placement.reset', T + 1000, { resetId: 'r1' }, 2);
+
+  it('none yet, working above grade; done on its day; waiting after a reset; the day it started again', () => {
+    expect(placementRow(ben, [], 'UTC')).toEqual({
+      sentence:
+        'Ben has not done the placement adventure yet. The game started from grade 2, working above grade.',
+      canReset: true,
+    });
+    expect(placementRow(ben, [done], 'UTC').sentence).toBe(
+      'Ben did the placement adventure on Friday, December 4.',
+    );
+    expect(placementRow(ben, [done, reset], 'UTC')).toEqual({
+      sentence: 'Placement starts again the next time Ben plays.',
+      canReset: false,
+    });
+    expect(placementStartedLine([done], CHILD_G2 as ChildId, 'UTC')).toBeNull();
+    expect(placementStartedLine([done, reset], CHILD_G2 as ChildId, 'UTC')).toBe(
+      'Placement started again on Friday, December 4.',
+    );
   });
 });

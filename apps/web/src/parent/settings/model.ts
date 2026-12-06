@@ -175,7 +175,7 @@ export interface PlacementRow {
  * reset still waiting for its adventure, the day the counting adventure finished, or none yet.
  */
 export function placementRow(
-  child: Pick<ChildProfile, 'id' | 'name' | 'grade'>,
+  child: Pick<ChildProfile, 'id' | 'name' | 'grade' | 'advanced'>,
   events: readonly AnyEventEnvelope[],
   timezone: string,
 ): PlacementRow {
@@ -192,7 +192,7 @@ export function placementRow(
       canReset: true,
     };
   return {
-    sentence: `${child.name} has not done the placement adventure yet. The game started from ${gradeName(child.grade)}.`,
+    sentence: `${child.name} has not done the placement adventure yet. The game started from ${gradeName(child.grade)}${child.advanced ? ', working above grade' : ''}.`,
     canReset: true,
   };
 }
