@@ -2,7 +2,7 @@
 // the log. It only reads: no event, no setting. The frame paints at once; the child's parts fill
 // in once that child's events are read (`DataStore.childEvents`, after the first paint, only here).
 
-import type { AnyEventEnvelope, LearnerState } from '@number-island/shared';
+import type { AnyEventEnvelope, ChildId, LearnerState } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -10,6 +10,7 @@ import { useAppServices } from '@/app/AppServices';
 import { useSyncState } from '@/app/hooks';
 import { useSettings } from '@/data/hooks';
 import { ChildHeader, SyncLine, useChildChoice } from '../childChoice';
+import { placementStartedLine } from '../settings/model';
 import { skillPath } from '../skills/paths';
 import {
   type AlertView,
@@ -88,6 +89,12 @@ export function ParentOverview() {
     });
   }, [child, settings, data, content, store, rebuild]);
 
+  // Time played and days stay (history); the skill picture starts again after a reset: say since when.
+  const started =
+    child && settings && data && data.childId === child.id
+      ? placementStartedLine(data.events, child.id as ChildId, settings.family.timezone)
+      : null;
+
   return (
     <div className="flex flex-col gap-5 short:gap-3">
       <ChildHeader title="Overview" legend="Whose week" choice={choice} />
@@ -100,6 +107,11 @@ export function ParentOverview() {
       ) : (
         <>
           <SyncLine />
+          {started ? (
+            <p className="text-lg" data-testid="placement-started">
+              {started}
+            </p>
+          ) : null}
           {child ? <ChildOverview name={child.name} model={model} failed={readFailed} /> : null}
         </>
       )}

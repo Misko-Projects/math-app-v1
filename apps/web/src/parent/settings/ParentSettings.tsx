@@ -9,19 +9,24 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
-import { useSettings } from '@/data/hooks';
+import { useChildEvents, useSettings } from '@/data/hooks';
+import { placementReset } from '@/data/placementEvents';
 import { ChildHeader, useChildChoice } from '../childChoice';
 import { inputClass } from '../kit';
+import { ConfirmDialog } from '../skills/ConfirmDialog';
 import {
   capChoices,
   childHelp,
   DEFAULT_QUIET_HOURS,
   goalChoices,
   nearestRate,
+  placementRow,
+  resetPlacementLines,
   SAVE_NOTE,
   saveChildSetting,
   saveFamilySetting,
   sessionChoices,
+  startPlacementAgain,
   VOICE_RATES,
   zoneName,
   zoneOffer,
@@ -68,7 +73,13 @@ export function ParentSettings() {
       ) : (
         <>
           {child && childSettings ? (
-            <ChildPanel key={child.id} child={child} value={childSettings} save={save} />
+            <ChildPanel
+              key={child.id}
+              child={child}
+              value={childSettings}
+              timezone={settings.family.timezone}
+              save={save}
+            />
           ) : (
             <p className="text-lg">No children on this island yet.</p>
           )}
@@ -99,10 +110,12 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 function ChildPanel({
   child,
   value,
+  timezone,
   save,
 }: {
   child: ChildProfile;
   value: ChildSettings;
+  timezone: string;
   save: Saver;
 }) {
   const { store } = useAppServices();
@@ -158,8 +171,89 @@ function ChildPanel({
             onChange={(on) => set('say numbers when tapped', { speakOnTap: on })}
           />
         </Group>
+        <Group title="Placement">
+          <PlacementControl child={child} timezone={timezone} save={save} />
+        </Group>
       </div>
     </Panel>
+  );
+}
+
+/**
+ * Start placement again (06 §3, #23 slice 5): what the game knows today, and one button that asks
+ * first. A confirm writes one event; while it waits for the child's adventure, no button.
+ */
+function PlacementControl({
+  child,
+  timezone,
+  save,
+}: {
+  child: ChildProfile;
+  timezone: string;
+  save: Saver;
+}) {
+  const { store } = useAppServices();
+  const events = useChildEvents(child.id as ChildId);
+  const [asking, setAsking] = useState(false);
+  // The newest reset when a confirm was taken: until the log has a newer one, the button stays
+  // away, so a second tap (or a second confirm) writes nothing more.
+  const [sent, setSent] = useState<string | null>(null);
+  const writing = useRef(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const hintId = useId();
+  if (!events) return null;
+  const row = placementRow(child, events, timezone);
+  const newest = placementReset(events, child.id as ChildId)?.id ?? '';
+  const offered = row.canReset && (sent === null || sent !== newest);
+  return (
+    <div className="flex flex-col gap-2">
+      <p id={hintId} className="text-lg" data-testid="placement-row">
+        {row.sentence}
+      </p>
+      {offered ? (
+        <div>
+          <button
+            ref={opener}
+            type="button"
+            aria-describedby={hintId}
+            onClick={() => setAsking(true)}
+            className="inline-flex min-h-12 items-center rounded-full bg-paper px-5 font-display text-lg font-bold ring-2 ring-ink focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink"
+          >
+            Start placement again
+          </button>
+        </div>
+      ) : null}
+      {asking ? (
+        <ConfirmDialog
+          title={`Start placement again for ${child.name}?`}
+          lines={resetPlacementLines(child.name)}
+          confirm="Start again"
+          onCancel={() => {
+            setAsking(false);
+            opener.current?.focus();
+          }}
+          onConfirm={() => {
+            if (writing.current) return;
+            writing.current = true;
+            setAsking(false);
+            setSent(newest);
+            save('placement starts again', () =>
+              startPlacementAgain(store, child.id as ChildId).then(
+                () => {
+                  writing.current = false;
+                },
+                (e: unknown) => {
+                  // Not written: the button comes back so the grown-up can try again.
+                  writing.current = false;
+                  setSent(null);
+                  throw e;
+                },
+              ),
+            );
+          }}
+        />
+      ) : null}
+    </div>
   );
 }
 

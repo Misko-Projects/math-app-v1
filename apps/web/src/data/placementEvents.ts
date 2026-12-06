@@ -65,7 +65,10 @@ export function placementReset(
  * out, except `skill.override`. The ONE cut line; everything placement-shaped reads through it.
  * A log without a reset is returned as it is.
  */
-export function sinceReset<E extends AnyEventEnvelope>(events: readonly E[], childId: ChildId): E[] {
+export function sinceReset<E extends AnyEventEnvelope>(
+  events: readonly E[],
+  childId: ChildId,
+): E[] {
   let cut: AnyEventEnvelope | null = null;
   for (const e of events) {
     if (!sameChild(e, childId) || !isEvent(e, 'placement.reset')) continue;

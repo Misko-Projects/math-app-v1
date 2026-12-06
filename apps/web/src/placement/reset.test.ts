@@ -385,7 +385,13 @@ describe('what a reset never touches', () => {
     const learners = await loadFamilyLearners(store, [p]);
     expect(learners[0]?.ever).not.toBeNull();
     // The new picture alone would lock them again.
-    const cutOnly = familyFacts(engine, graph, island, [{ profile: p, state: learners[0]?.state as LearnerState }], store.now());
+    const cutOnly = familyFacts(
+      engine,
+      graph,
+      island,
+      [{ profile: p, state: learners[0]?.state as LearnerState }],
+      store.now(),
+    );
     expect(reached.some((s) => !cutOnly.skillAtLeast?.(s, 'practiced'))).toBe(true);
     const facts = familyFacts(engine, graph, island, learners, store.now());
     for (const s of reached) expect(facts.skillAtLeast?.(s, 'practiced'), s).toBe(true);

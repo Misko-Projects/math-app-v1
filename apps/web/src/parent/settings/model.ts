@@ -13,14 +13,19 @@
 // is kept.
 
 import {
+  type AnyEventEnvelope,
   type ChildId,
+  type ChildProfile,
   type ChildSettings,
   defaultChildSettings,
   type FamilySettings,
   type Grade,
+  newId,
   settingsKey,
 } from '@number-island/shared';
+import { measuredPlacementAt, placementReset } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
+import { longDay } from '../skills/words';
 
 type SettingsStore = Pick<DataStore, 'putSettings' | 'childSettings' | 'familySettings'>;
 
@@ -154,4 +159,68 @@ export const SAVE_NOTE = 'Changes save at once. Other devices get them the next 
 /** The time zone line: the stored zone, and this device's when it differs. */
 export function zoneOffer(stored: string, device: string | undefined): string | null {
   return device && device !== stored ? device : null;
+}
+
+// ---------- Start placement again (06 §3 Settings, #23 slice 5) ----------
+
+/** What the Placement row says, and whether its button is offered. */
+export interface PlacementRow {
+  sentence: string;
+  /** False while a reset waits for its adventure: one is enough. */
+  canReset: boolean;
+}
+
+/**
+ * The Placement row from the child's own events (`placementEvents.ts` decides what counts): a
+ * reset still waiting for its adventure, the day the counting adventure finished, or none yet.
+ */
+export function placementRow(
+  child: Pick<ChildProfile, 'id' | 'name' | 'grade'>,
+  events: readonly AnyEventEnvelope[],
+  timezone: string,
+): PlacementRow {
+  const id = child.id as ChildId;
+  const at = measuredPlacementAt(events, id);
+  if (placementReset(events, id) !== null && at === null)
+    return {
+      sentence: `Placement starts again the next time ${child.name} plays.`,
+      canReset: false,
+    };
+  if (at !== null)
+    return {
+      sentence: `${child.name} did the placement adventure on ${longDay(at, timezone)}.`,
+      canReset: true,
+    };
+  return {
+    sentence: `${child.name} has not done the placement adventure yet. The game started from ${gradeName(child.grade)}.`,
+    canReset: true,
+  };
+}
+
+/** The confirmation's words: what starts again, what stays, the parent's own choices, no undo. */
+export function resetPlacementLines(name: string): string[] {
+  return [
+    `The game forgets what it has learned about what ${name} knows, and starts again from ${name}’s grade. The next time ${name} plays, the short placement adventure comes first.`,
+    'Everything on the island stays: buildings, decorations, friends, shells, the jar, badges, gifts and treats. Nothing that was unlocked locks again.',
+    'What you chose on the Skills page stays: a skill you marked as learned stays learned.',
+    'This cannot be undone.',
+  ];
+}
+
+/** The one event a confirmed reset writes, for the child on its envelope. */
+export async function startPlacementAgain(
+  store: Pick<DataStore, 'append'>,
+  childId: ChildId,
+): Promise<void> {
+  await store.append('placement.reset', { resetId: newId() }, { childId });
+}
+
+/** The sentence Skills and Overview show while the picture is new (since the newest reset). */
+export function placementStartedLine(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+  timezone: string,
+): string | null {
+  const reset = placementReset(events, childId);
+  return reset ? `Placement started again on ${longDay(reset.ts, timezone)}.` : null;
 }

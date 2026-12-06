@@ -182,3 +182,68 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
     await waitFor(() => expect(status()).toBe('Couldn’t save session length. Try again.'));
   });
 });
+
+describe('<ParentSettings>: start placement again (#23 slice 5)', () => {
+  const resets = async (app: AppServices) => app.store.eventsOfType(['placement.reset']);
+  const row = () => screen.getByTestId('placement-row').textContent;
+
+  it('says the game started from the grade; the dialog tells what starts again and what stays', async () => {
+    const app = await renderSettings(CHILD_K);
+    await waitFor(() =>
+      expect(row()).toBe(
+        'Ada has not done the placement adventure yet. The game started from kindergarten.',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start placement again' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Start placement again for Ada?' });
+    const text = dialog.textContent ?? '';
+    expect(text).toContain('starts again from Ada’s grade');
+    expect(text).toContain('the short placement adventure comes first');
+    expect(text).toContain(
+      'Everything on the island stays: buildings, decorations, friends, shells, the jar, badges, gifts and treats.',
+    );
+    expect(text).toContain('a skill you marked as learned stays learned');
+    expect(text).toContain('This cannot be undone.');
+    expect(text).not.toMatch(/[–—-]/);
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    // Cancel writes nothing and gives the focus back to the button.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement?.textContent).toBe('Start placement again');
+    expect(await resets(app)).toHaveLength(0);
+  });
+
+  it('one confirm, even tapped twice, writes one event; then the row waits and offers no button', async () => {
+    const app = await renderSettings(CHILD_K);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start placement again' }));
+    const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
+      name: 'Start again',
+    });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(row()).toBe('Placement starts again the next time Ada plays.'));
+    expect(screen.queryByRole('button', { name: 'Start placement again' })).toBeNull();
+    const written = await resets(app);
+    expect(written).toHaveLength(1);
+    expect(written[0]?.childId?.toLowerCase()).toBe(CHILD_K.toLowerCase());
+    await waitFor(() => expect(status()).toBe('Saved: placement starts again.'));
+  });
+
+  it('after the adventure the row gives its day, and the button is offered again', async () => {
+    const app = await renderSettings(CHILD_K);
+    await app.store.append(
+      'placement.completed',
+      {
+        placementId: `adventure:${CHILD_K.toLowerCase()}`,
+        strand: null,
+        posterior: {},
+        assumed: [],
+        items: 4,
+        reason: 'converged',
+      },
+      { childId: CHILD_K },
+    );
+    await waitFor(() => expect(row()).toMatch(/^Ada did the placement adventure on \w+day, /));
+    expect(screen.getByRole('button', { name: 'Start placement again' })).toBeTruthy();
+  });
+});

@@ -51,7 +51,8 @@ export const strandPlacementId = (
   childId: string,
   strand: StrandId,
   resetId: string | null = null,
-): string => `${STRAND_PREFIX}${childId.toLowerCase()}:${resetId === null ? '' : `${resetId}:`}${strand}`;
+): string =>
+  `${STRAND_PREFIX}${childId.toLowerCase()}:${resetId === null ? '' : `${resetId}:`}${strand}`;
 
 /** The strand placement id for `strand` since the child's newest reset in `events`. */
 export const currentStrandPlacementId = (
