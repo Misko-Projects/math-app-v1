@@ -100,6 +100,7 @@ export async function endStrandPlacement(
         child: ctx,
         state,
         strand: input.strand,
+        placementId,
       });
       batch.push({ type: 'placement.completed', payload: engine.completePlacement(run) });
     }
@@ -145,11 +146,14 @@ export async function endStrandPlacement(
 export function StrandPlacementPlay({
   child,
   strand,
+  placementId,
   onLeave,
   track,
 }: {
   child: ChildProfile;
   strand: StrandId;
+  /** The plan's placement id (`findMiniPlacement`: one per strand and placement reset). */
+  placementId: string;
   /** The child is done (the runner stopped, Home, the wind-down): the host ends the request. */
   onLeave: () => void;
   /** Each answer as it is being written: the host waits for it before ending the request. */
@@ -173,6 +177,7 @@ export function StrandPlacementPlay({
         child: ctx,
         state,
         strand,
+        placementId,
       });
       if (!alive()) return;
       if (run.done !== null) {
@@ -213,7 +218,7 @@ export function StrandPlacementPlay({
       };
       setProbeNo((n) => n + 1);
     },
-    [child, store, content, strand, session, controller, onLeave, track],
+    [child, store, content, strand, placementId, session, controller, onLeave, track],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once, when the screen opens

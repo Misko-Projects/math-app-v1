@@ -54,6 +54,7 @@ export type EventType =
   | 'placement.probe' // placement answers (also emit 'attempt')
   | 'placement.completed' // initial or per-strand placement finished (posterior persisted)
   | 'skill.override' // parent marks mastered / reset (audited)
+  | 'placement.reset' // parent starts the child's placement again (#23 slice 5)
   | 'request.accepted'
   | 'request.completed'
   | 'material.produced'
@@ -90,6 +91,7 @@ export const EVENT_TYPES = [
   'placement.probe',
   'placement.completed',
   'skill.override',
+  'placement.reset',
   'request.accepted',
   'request.completed',
   'material.produced',
@@ -245,6 +247,8 @@ export interface EventPayloads {
     reason: 'converged' | 'budget' | 'frustration';
   };
   'skill.override': { skillId: SkillId; to: 'mastered' | 'reset' };
+  /** The child (envelope) starts placement again: the learner fold counts nothing before it. */
+  'placement.reset': { resetId: string };
   'request.accepted': {
     sessionId: string;
     requestId: string;
@@ -374,6 +378,7 @@ export const eventSchemas = {
     reason: z.enum(['converged', 'budget', 'frustration']),
   }),
   'skill.override': z.object({ skillId: skillIdSchema, to: z.enum(['mastered', 'reset']) }),
+  'placement.reset': z.object({ resetId: idStringSchema }),
   'request.accepted': z.object({
     sessionId: idStringSchema,
     requestId: idStringSchema,

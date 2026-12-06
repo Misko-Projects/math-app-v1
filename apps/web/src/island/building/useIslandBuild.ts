@@ -17,7 +17,7 @@ import { useInventory, useIsland } from '@/data/hooks';
 import { useRaise } from '@/runner/useRequestRunner';
 import { layNextStone, placeBuilding, settleResidents, upgradeBuilding } from './actions';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS } from './clock';
-import { familyFacts } from './familyFacts';
+import { familyFacts, loadFamilyLearners } from './familyFacts';
 import {
   type BuildCard,
   buildCards,
@@ -64,14 +64,11 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
     (async () => {
       const engine = await import('@number-island/engine');
       const profiles = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
-      const found = await Promise.all(
-        profiles.map(async (profile) => ({ profile, state: await store.skillStates(profile.id) })),
-      );
       const facts = familyFacts(
         engine,
         graph,
         await store.island(),
-        found.flatMap((l) => (l.state ? [{ profile: l.profile, state: l.state }] : [])),
+        await loadFamilyLearners(store, profiles),
         store.now(),
       );
       if (alive) setLearners(facts);

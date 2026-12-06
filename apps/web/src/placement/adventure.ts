@@ -21,7 +21,9 @@ import {
   ADVENTURE_PREFIX,
   adventurePlacementId,
   countedLearnerEvents,
+  currentAdventureId,
   hasMeasuredPlacement,
+  sinceReset,
 } from '@/data/placementEvents';
 
 export type PlacementEngine = Pick<
@@ -155,14 +157,15 @@ export function adventureState(engine: PlacementEngine, input: AdventureInput): 
       child,
       state,
       // One initial placement per child: two tablets that both start it start the same one.
-      placementId: adventurePlacementId(child.childId),
+      placementId: currentAdventureId(events, child.childId),
       strand: null,
     });
     // A prior that has already converged leaves nothing to ask.
     if (run.done !== null) return { status: 'done', run: null, state: null };
     return { status: 'invite', run, state };
   }
-  const replay = replayEvents(events, child.childId, inProgress);
+  // Since the newest reset: the days before it are not days of this adventure.
+  const replay = replayEvents(sinceReset(events, child.childId), child.childId, inProgress);
   let run = engine.resumePlacement(
     { graph, child, state, placementId: inProgress, strand: null },
     replay,

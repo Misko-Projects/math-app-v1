@@ -179,7 +179,13 @@ function HostedPlacement({
   if (!mine) return <Navigate to={`/play/${child.id}`} replace />;
   return (
     <Suspense fallback={null}>
-      <StrandPlacementPlay child={child} strand={placement.strand} onLeave={leave} track={track} />
+      <StrandPlacementPlay
+        child={child}
+        strand={placement.strand}
+        placementId={placement.placementId}
+        onLeave={leave}
+        track={track}
+      />
     </Suspense>
   );
 }

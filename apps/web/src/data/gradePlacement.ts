@@ -14,7 +14,7 @@
 import type * as EngineModule from '@number-island/engine';
 import { compareEvents, foldLearnerState, isEvent, sameId } from '@number-island/engine/shell';
 import type { ChildContext, SkillGraph } from '@number-island/shared';
-import { GRADE_PRIOR_PREFIX, hasMeasuredPlacement } from './placementEvents';
+import { GRADE_PRIOR_PREFIX, hasMeasuredPlacement, sinceReset } from './placementEvents';
 import type { DataStore } from './store';
 
 export { GRADE_PRIOR_PREFIX };
@@ -58,9 +58,13 @@ async function writeIfMissing(
   child: ChildContext,
 ): Promise<boolean> {
   const id = gradePriorId(child);
-  const rows = await store.db.events.where('type').equals('placement.completed').toArray();
+  // With the resets: after one, only what follows it counts (`sinceReset`), so a new prior is due.
+  const rows = sinceReset(
+    await store.db.events.where('type').anyOf('placement.completed', 'placement.reset').toArray(),
+    child.childId,
+  );
   // A measured placement (the adventure) freezes the prior: the child's level is what it found,
-  // and a later grade change writes no prior over it (`placementEvents.ts`; #23 resets it).
+  // and a later grade change writes no prior over it (`placementEvents.ts`) until a reset.
   if (hasMeasuredPlacement(rows, child.childId)) return false;
   const latest = rows
     .filter((e) => isEvent(e, 'placement.completed'))

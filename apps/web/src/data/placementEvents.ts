@@ -16,6 +16,14 @@
 //   it does not, and its probes leave the fold once it has completed.
 // - The adventure itself starts and resumes from the log without any grade-prior event: a skill
 //   the grade prior assumed is on the practiced track, and the runner never probes those.
+// - Start placement again (#23 slice 5): the child's newest `placement.reset` in fold order (ts,
+//   then id) is a cut line. Every event of that child at or before it leaves the learner fold
+//   (attempts, sessions, probes, completions, strand checks, the earlier grade prior), except the
+//   parent's own `skill.override`s, which are statements, not measurements, and keep their order.
+//   Everything above then runs on what is left, so after a reset the child is where a new child
+//   of that grade is: a new grade prior is written (`ensureGradePlacement`), and the adventure and
+//   the strand checks have ids of their own reset, so "only the first counts" holds per reset.
+//   Other children's events, and every fold other than the learner's, never see the cut.
 
 import { isEvent, sortEvents } from '@number-island/engine/shell';
 import type { AnyEventEnvelope, ChildId } from '@number-island/shared';
@@ -24,12 +32,56 @@ export const GRADE_PRIOR_PREFIX = 'grade-prior:';
 /** The placement id prefix of the placement adventure (the measured initial placement). */
 export const ADVENTURE_PREFIX = 'adventure:';
 
-/** The child's adventure placement id: the same on every device (#23's reset will need its own). */
-export const adventurePlacementId = (childId: string): string =>
-  `${ADVENTURE_PREFIX}${childId.toLowerCase()}`;
+/**
+ * The child's adventure placement id: the same on every device, and one per reset
+ * (`adventure:<child>` before any, `adventure:<child>:<resetId>` after one).
+ */
+export const adventurePlacementId = (childId: string, resetId: string | null = null): string =>
+  `${ADVENTURE_PREFIX}${childId.toLowerCase()}${resetId === null ? '' : `:${resetId}`}`;
 
 const sameChild = (e: AnyEventEnvelope, childId: ChildId): boolean =>
   e.childId !== null && e.childId.toLowerCase() === childId.toLowerCase();
+
+const sortsAtOrBefore = (e: AnyEventEnvelope, cut: AnyEventEnvelope): boolean =>
+  e.ts < cut.ts || (e.ts === cut.ts && e.id <= cut.id);
+
+/** The child's newest `placement.reset` in fold order (ts, then id), or null. */
+export function placementReset(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+): { resetId: string; ts: number; id: string } | null {
+  let cut: AnyEventEnvelope | null = null;
+  for (const e of events) {
+    if (!sameChild(e, childId) || !isEvent(e, 'placement.reset')) continue;
+    if (cut === null || !sortsAtOrBefore(e, cut)) cut = e;
+  }
+  return cut && isEvent(cut, 'placement.reset')
+    ? { resetId: cut.payload.resetId, ts: cut.ts, id: cut.id }
+    : null;
+}
+
+/**
+ * The log as the child's placement sees it: the child's events at or before the newest reset are
+ * out, except `skill.override`. The ONE cut line; everything placement-shaped reads through it.
+ * A log without a reset is returned as it is.
+ */
+export function sinceReset<E extends AnyEventEnvelope>(events: readonly E[], childId: ChildId): E[] {
+  let cut: AnyEventEnvelope | null = null;
+  for (const e of events) {
+    if (!sameChild(e, childId) || !isEvent(e, 'placement.reset')) continue;
+    if (cut === null || !sortsAtOrBefore(e, cut)) cut = e;
+  }
+  if (cut === null) return [...events];
+  const line = cut;
+  return events.filter(
+    (e) => !sameChild(e, childId) || e.type === 'skill.override' || !sortsAtOrBefore(e, line),
+  );
+}
+
+/** The child's current adventure id: its own reset's, or the first one's. */
+export function currentAdventureId(events: readonly AnyEventEnvelope[], childId: ChildId): string {
+  return adventurePlacementId(childId, placementReset(events, childId)?.resetId ?? null);
+}
 
 /** A `placement.completed` of the zero-probe grade prior. */
 export function isGradePrior(e: AnyEventEnvelope): boolean {
@@ -46,37 +98,46 @@ export function isMeasuredInitial(e: AnyEventEnvelope): boolean {
   );
 }
 
-/** Whether the child's log holds a completed measured initial placement. */
+/** Whether the child's log holds a completed measured initial placement (since the newest reset). */
 export function hasMeasuredPlacement(
   events: readonly AnyEventEnvelope[],
   childId: ChildId,
 ): boolean {
-  return events.some((e) => sameChild(e, childId) && isMeasuredInitial(e));
+  return sinceReset(events, childId).some((e) => sameChild(e, childId) && isMeasuredInitial(e));
 }
 
 /**
  * When the child's measured initial placement completed: the timestamp of the first one in fold
- * order (the one that counts), or null. The planner's week-one verification runs from it.
+ * order since the newest reset (the one that counts), or null. The planner's week-one
+ * verification runs from it.
  */
 export function measuredPlacementAt(
   events: readonly AnyEventEnvelope[],
   childId: ChildId,
 ): number | null {
-  const first = sortEvents(events.filter((e) => sameChild(e, childId) && isMeasuredInitial(e)))[0];
+  const first = sortEvents(
+    sinceReset(events, childId).filter((e) => sameChild(e, childId) && isMeasuredInitial(e)),
+  )[0];
   return first ? first.ts : null;
 }
 
 /**
  * The events a fold of `childId`'s learner state counts. `projection`: the grade prior counts
- * until a measured initial placement exists. `adventure`: the grade prior never counts. Events of
- * other children pass through untouched (the fold ignores them).
+ * until a measured initial placement exists. `adventure`: the grade prior never counts. Both read
+ * the log since the child's newest reset (`sinceReset`). `ever`: the projection's rules over the
+ * whole log, as if no reset had happened: what the child ever reached, which unlock facts read so
+ * that a reset never locks again what was earned. Events of other children pass through untouched
+ * (the fold ignores them).
  */
 export function countedLearnerEvents<E extends AnyEventEnvelope>(
-  events: readonly E[],
+  all: readonly E[],
   childId: ChildId,
-  purpose: 'projection' | 'adventure',
+  purpose: 'projection' | 'adventure' | 'ever',
 ): E[] {
-  const dropPrior = purpose === 'adventure' || hasMeasuredPlacement(events, childId);
+  // `ever`: the picture as if no reset had happened (unlock facts, #23 slice 5); otherwise the cut.
+  const events = purpose === 'ever' ? [...all] : sinceReset(all, childId);
+  const dropPrior =
+    purpose === 'adventure' || events.some((e) => sameChild(e, childId) && isMeasuredInitial(e));
   // Only the first measured initial placement (fold order) counts: two that completed apart
   // (offline tablets) would otherwise mix their posteriors and union their assumed skills.
   const first = sortEvents(events.filter((e) => sameChild(e, childId) && isMeasuredInitial(e)))[0];

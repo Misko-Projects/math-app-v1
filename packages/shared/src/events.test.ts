@@ -101,6 +101,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
     reason: 'converged',
   },
   'skill.override': { skillId: 'CPS.03', to: 'mastered' },
+  'placement.reset': { resetId: '019a0000-0000-7000-8000-0000000000aa' },
   'request.accepted': {
     sessionId,
     requestId,

@@ -9,6 +9,7 @@
 import type * as EngineModule from '@number-island/engine';
 import { islandFacts, type UnlockFacts } from '@number-island/engine/shell';
 import type {
+  ChildId,
   ChildProfile,
   Grade,
   IslandState,
@@ -18,6 +19,7 @@ import type {
   SkillStatus,
 } from '@number-island/shared';
 import { GRADES } from '@number-island/shared';
+import type { DataStore } from '@/data/store';
 
 const READY: readonly SkillStatus[] = [
   'ready',
@@ -33,6 +35,37 @@ const PRACTICED: readonly SkillStatus[] = ['practiced', 'fluent', 'mastered', 'n
 export interface FamilyLearner {
   profile: Pick<ChildProfile, 'id' | 'grade'>;
   state: LearnerState;
+  /**
+   * The picture as if no placement reset had happened (`DataStore.everSkillStates`), for a child
+   * whose log holds one. Unlock facts take, per skill, the higher of the two: a reset never locks
+   * again what was earned (#23 slice 5).
+   */
+  ever?: LearnerState | null;
+}
+
+/** The skills a child has learned (`masteredAt` set) in either picture: one count for every reader. */
+export function learnedSkills(learner: Pick<FamilyLearner, 'state' | 'ever'>): Set<SkillId> {
+  const out = new Set<SkillId>();
+  for (const p of learner.ever ? [learner.state, learner.ever] : [learner.state]) {
+    for (const [s, st] of Object.entries(p.skills))
+      if ((st?.masteredAt ?? null) !== null) out.add(s as SkillId);
+  }
+  return out;
+}
+
+/** Every child's learner state and, after a reset, its "ever" picture: what unlock facts read. */
+export async function loadFamilyLearners(
+  store: Pick<DataStore, 'skillStates' | 'everSkillStates'>,
+  profiles: readonly Pick<ChildProfile, 'id' | 'grade'>[],
+): Promise<FamilyLearner[]> {
+  const found = await Promise.all(
+    profiles.map(async (profile) => {
+      const id = profile.id as ChildId;
+      const [state, ever] = await Promise.all([store.skillStates(id), store.everSkillStates(id)]);
+      return state ? [{ profile, state, ever }] : [];
+    }),
+  );
+  return found.flat();
 }
 
 export function familyFacts(
@@ -42,21 +75,24 @@ export function familyFacts(
   learners: readonly FamilyLearner[],
   now: number,
 ): UnlockFacts {
-  const children = learners.map(({ profile, state }) => {
+  const children = learners.map((learner) => {
+    const { profile, state, ever } = learner;
     const model = engine.learnerModelFor(graph, {
       childId: profile.id,
       isK: profile.grade === 'K',
     });
-    const mastered = (s: SkillId) => (state.skills[s]?.masteredAt ?? null) !== null;
+    const learned = learnedSkills(learner);
+    const pictures = ever ? [state, ever] : [state];
     return {
       grade: profile.grade,
       atLeast: (s: SkillId, level: 'ready' | 'practiced' | 'mastered') => {
         if (!(s in graph.skills)) return false;
-        if (level === 'mastered') return mastered(s);
-        const status = model.status(state, s, now);
-        return (level === 'ready' ? READY : PRACTICED).includes(status) || mastered(s);
+        if (learned.has(s)) return true;
+        if (level === 'mastered') return false;
+        const wanted = level === 'ready' ? READY : PRACTICED;
+        return pictures.some((p) => wanted.includes(model.status(p, s, now)));
       },
-      masteredCount: Object.keys(state.skills).filter(mastered).length,
+      masteredCount: learned.size,
     };
   });
   const maxGrade = children.reduce<Grade | null>(

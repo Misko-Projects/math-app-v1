@@ -143,6 +143,28 @@ export function relevant(key: ProjectionKey, e: AnyEventEnvelope): boolean {
   return e.childId !== null && childKey(e.childId) === child;
 }
 
+/**
+ * The child's learner state as if no placement reset had happened (`countedLearnerEvents` 'ever'):
+ * what unlock facts read beside the projection, so a reset never locks again what was earned.
+ * Not cached: it is folded only for a child whose log holds a reset.
+ */
+export function everLearnerState(
+  events: readonly AnyEventEnvelope[],
+  childId: ChildId,
+  graph: SkillGraph,
+  isK: boolean,
+): LearnerState {
+  return foldLearnerState(
+    countedLearnerEvents(
+      events.filter((e) => relevant(skillsKey(childId), e)),
+      childId,
+      'ever',
+    ),
+    graph,
+    { childId, isK },
+  );
+}
+
 /** The full fold of one row over the whole log. */
 export function foldRow(
   key: ProjectionKey,

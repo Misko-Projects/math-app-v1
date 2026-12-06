@@ -149,7 +149,13 @@ async function aStrandToPlace(store: DataStore, p: ChildProfile): Promise<Strand
   if (!state) throw new Error('no state');
   for (const strand of strandsOf()) {
     if (!strandToPlace(events, graph, p.id, strand)) continue;
-    const run = startStrandPlacement(engine, { graph, child: ctx(p), state, strand });
+    const run = startStrandPlacement(engine, {
+      graph,
+      child: ctx(p),
+      state,
+      strand,
+      placementId: strandPlacementId(p.id, strand),
+    });
     if (run.done === null) return strand;
   }
   throw new Error('the adventure left no strand to place');
@@ -158,7 +164,13 @@ async function aStrandToPlace(store: DataStore, p: ChildProfile): Promise<Strand
 async function strandRun(store: DataStore, p: ChildProfile, strand: StrandId) {
   const state = await store.skillStates(p.id);
   if (!state) throw new Error('no state');
-  return startStrandPlacement(engine, { graph, child: ctx(p), state, strand });
+  return startStrandPlacement(engine, {
+    graph,
+    child: ctx(p),
+    state,
+    strand,
+    placementId: strandPlacementId(p.id, strand),
+  });
 }
 
 const end = (store: DataStore, p: ChildProfile, strand: StrandId) =>
@@ -466,7 +478,7 @@ describe('review round 4: a reload, then an answer synced while the strand rules
     if (!state) throw new Error('no state');
     // The posterior is the replay of both answers.
     const replay = engine.completePlacement(
-      stoppedStrandRun(engine, { events, graph, child: ctx(p), state, strand }),
+      stoppedStrandRun(engine, { events, graph, child: ctx(p), state, strand, placementId: id }),
     );
     expect(done[0]?.payload).toMatchObject({ items: 2, posterior: replay.posterior });
   });
