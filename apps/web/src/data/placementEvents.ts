@@ -42,7 +42,7 @@ export const adventurePlacementId = (childId: string, resetId: string | null = n
 const sameChild = (e: AnyEventEnvelope, childId: ChildId): boolean =>
   e.childId !== null && e.childId.toLowerCase() === childId.toLowerCase();
 
-const sortsAtOrBefore = (e: AnyEventEnvelope, cut: AnyEventEnvelope): boolean =>
+const sortsAtOrBefore = (e: AnyEventEnvelope, cut: { ts: number; id: string }): boolean =>
   e.ts < cut.ts || (e.ts === cut.ts && e.id <= cut.id);
 
 /** The child's newest `placement.reset` in fold order (ts, then id), or null. */
@@ -50,14 +50,15 @@ export function placementReset(
   events: readonly AnyEventEnvelope[],
   childId: ChildId,
 ): { resetId: string; ts: number; id: string } | null {
-  let cut: AnyEventEnvelope | null = null;
-  for (const e of events) {
-    if (!sameChild(e, childId) || !isEvent(e, 'placement.reset')) continue;
-    if (cut === null || !sortsAtOrBefore(e, cut)) cut = e;
-  }
-  return cut && isEvent(cut, 'placement.reset')
-    ? { resetId: cut.payload.resetId, ts: cut.ts, id: cut.id }
-    : null;
+  let cut: { resetId: string; ts: number; id: string } | null = null;
+  for (const e of events)
+    if (
+      sameChild(e, childId) &&
+      isEvent(e, 'placement.reset') &&
+      (cut === null || !sortsAtOrBefore(e, cut))
+    )
+      cut = { resetId: e.payload.resetId, ts: e.ts, id: e.id };
+  return cut;
 }
 
 /**
@@ -69,22 +70,17 @@ export function sinceReset<E extends AnyEventEnvelope>(
   events: readonly E[],
   childId: ChildId,
 ): E[] {
-  let cut: AnyEventEnvelope | null = null;
-  for (const e of events) {
-    if (!sameChild(e, childId) || !isEvent(e, 'placement.reset')) continue;
-    if (cut === null || !sortsAtOrBefore(e, cut)) cut = e;
-  }
-  if (cut === null) return [...events];
-  const line = cut;
-  return events.filter(
-    (e) => !sameChild(e, childId) || e.type === 'skill.override' || !sortsAtOrBefore(e, line),
-  );
+  const cut = placementReset(events, childId);
+  return cut
+    ? events.filter(
+        (e) => !sameChild(e, childId) || e.type === 'skill.override' || !sortsAtOrBefore(e, cut),
+      )
+    : [...events];
 }
 
 /** The child's current adventure id: its own reset's, or the first one's. */
-export function currentAdventureId(events: readonly AnyEventEnvelope[], childId: ChildId): string {
-  return adventurePlacementId(childId, placementReset(events, childId)?.resetId ?? null);
-}
+export const currentAdventureId = (events: readonly AnyEventEnvelope[], childId: ChildId) =>
+  adventurePlacementId(childId, placementReset(events, childId)?.resetId ?? null);
 
 /** A `placement.completed` of the zero-probe grade prior. */
 export function isGradePrior(e: AnyEventEnvelope): boolean {

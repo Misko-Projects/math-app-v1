@@ -3,7 +3,6 @@
 // read (`useLiveQuery`), and returns `undefined` while its first read is in flight.
 
 import type {
-  AnyEventEnvelope,
   ChildId,
   ChildProfile,
   CollectionState,
@@ -33,15 +32,6 @@ export function useSkillStates(childId: ChildId | null): LearnerState | null | u
   const store = useDataStore();
   return useLiveQuery(
     () => (childId === null ? null : store.skillStates(childId)),
-    [store, childId],
-  );
-}
-
-/** The child's own events (the `[childId+ts]` index), live; null for no child. */
-export function useChildEvents(childId: ChildId | null): AnyEventEnvelope[] | null | undefined {
-  const store = useDataStore();
-  return useLiveQuery(
-    () => (childId === null ? null : store.childEvents(childId)),
     [store, childId],
   );
 }

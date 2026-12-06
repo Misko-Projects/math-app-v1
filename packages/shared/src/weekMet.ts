@@ -19,19 +19,27 @@ export interface GoalShell {
   target?: number | undefined;
 }
 
-const requestOf = (s: GoalShell) => s.requestId ?? `#${s.id}`;
-
-/** The week's progress: each request once, at the largest delta of its copies. */
-export function weekProgress(shells: readonly GoalShell[]): number {
+/**
+ * Walks the shells in (ts, event id) order counting each request once (at its largest delta so
+ * far); stops when `stop(count, shell)` holds. Returns the last count.
+ */
+function walk(shells: readonly GoalShell[], stop: (n: number, s: GoalShell) => boolean): number {
   const best = new Map<string, number>();
-  for (const s of shells) {
-    const k = requestOf(s);
-    best.set(k, Math.max(best.get(k) ?? 0, Math.max(0, s.delta)));
-  }
   let n = 0;
-  for (const d of best.values()) n += d;
+  // Event ids are unique, so (ts, id) is a total order.
+  for (const s of [...shells].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))) {
+    const k = s.requestId ?? s.id;
+    const had = best.get(k) ?? 0;
+    const d = Math.max(had, s.delta, 0);
+    best.set(k, d);
+    n += d - had;
+    if (stop(n, s)) break;
+  }
   return n;
 }
+
+/** The week's progress: each request once, at the largest delta of its copies. */
+export const weekProgress = (shells: readonly GoalShell[]): number => walk(shells, () => false);
 
 /**
  * Whether a week's shells met its goal: some copy, in (ts, event id) order, brought the count of
@@ -41,17 +49,7 @@ export function weekProgress(shells: readonly GoalShell[]): number {
  * mid-week counts from the next shell.
  */
 export function weekMet(shells: readonly GoalShell[], fallback: number): boolean {
-  // Event ids are unique, so (ts, id) is a total order.
-  const ordered = [...shells].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
-  const best = new Map<string, number>();
-  let count = 0;
-  for (const s of ordered) {
-    const k = requestOf(s);
-    const had = best.get(k) ?? 0;
-    const d = Math.max(had, Math.max(0, s.delta));
-    best.set(k, d);
-    count += d - had;
-    if (count >= (s.target ?? fallback)) return true;
-  }
-  return false;
+  let met = false;
+  walk(shells, (n, s) => (met = n >= (s.target ?? fallback)));
+  return met;
 }

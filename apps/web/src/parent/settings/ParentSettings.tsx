@@ -5,11 +5,12 @@
 
 import type { ChildId, ChildProfile, ChildSettings, FamilySettings } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
-import { useChildEvents, useSettings } from '@/data/hooks';
+import { useSettings } from '@/data/hooks';
 import { placementReset } from '@/data/placementEvents';
 import { ChildHeader, useChildChoice } from '../childChoice';
 import { inputClass } from '../kit';
@@ -193,7 +194,8 @@ function PlacementControl({
   save: Saver;
 }) {
   const { store } = useAppServices();
-  const events = useChildEvents(child.id as ChildId);
+  // The child's own events, live: the row follows a reset or an adventure synced in.
+  const events = useLiveQuery(() => store.childEvents(child.id as ChildId), [store, child.id]);
   const [asking, setAsking] = useState(false);
   // The newest reset when a confirm was taken: until the log has a newer one, the button stays
   // away, so a second tap (or a second confirm) writes nothing more.

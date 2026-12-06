@@ -17,7 +17,6 @@ import { useInventory, useIsland } from '@/data/hooks';
 import { useRaise } from '@/runner/useRequestRunner';
 import { layNextStone, placeBuilding, settleResidents, upgradeBuilding } from './actions';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS } from './clock';
-import { familyFacts, loadFamilyLearners } from './familyFacts';
 import {
   type BuildCard,
   buildCards,
@@ -62,7 +61,11 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const engine = await import('@number-island/engine');
+      // The unlock facts load with the engine, off the shell's path (02 §6a).
+      const [engine, { familyFacts, loadFamilyLearners }] = await Promise.all([
+        import('@number-island/engine'),
+        import('./familyFacts'),
+      ]);
       const profiles = (await store.allProfiles()).filter((p) => p.deletedAt === undefined);
       const facts = familyFacts(
         engine,

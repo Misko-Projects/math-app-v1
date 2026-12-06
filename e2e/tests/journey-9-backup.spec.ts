@@ -313,7 +313,8 @@ test('start placement again from Settings: the child plays the adventure, the is
 
   await test.step('Ada’s next play is the adventure, to its end, with no first-run step again', async () => {
     const reset = (await localEvents(page)).find((e) => e.type === 'placement.reset');
-    const resetId = (reset?.payload as { resetId: string }).resetId;
+    const resetId = (reset?.payload as { resetId?: string } | undefined)?.resetId;
+    expect(resetId).toBeTruthy();
     const placementId = `adventure:${ADA.id.toLowerCase()}:${resetId}`;
     // The earlier days by the engine (every answer right); the last day is tapped below.
     const opts = { childId: ADA.id, grade: 'K' as const, advanced: false, placementId };
@@ -350,7 +351,11 @@ test('start placement again from Settings: the child plays the adventure, the is
     const was = before as Record<string, Record<string, unknown>>;
     // The days Ada played count toward the weekly event as any play does; nothing else moves.
     const played = (s: Record<string, unknown> | undefined) => {
-      const { _lastPlayDay: _d, festival, ...rest } = (s ?? {}) as Record<string, unknown> & {
+      const {
+        _lastPlayDay: _d,
+        festival,
+        ...rest
+      } = (s ?? {}) as Record<string, unknown> & {
         festival?: Record<string, unknown>;
       };
       const { daysOfPlaySinceLast: _n, ...event } = festival ?? {};
