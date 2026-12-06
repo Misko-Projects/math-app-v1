@@ -18,9 +18,8 @@ export interface GoalShell {
  * the next shell.
  */
 export function weekMet(shells: readonly GoalShell[], fallback: number): boolean {
-  const ordered = [...shells].sort((a, b) =>
-    a.ts !== b.ts ? a.ts - b.ts : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
+  // Event ids are unique, so (ts, id) is a total order.
+  const ordered = [...shells].sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1));
   let count = 0;
   for (const s of ordered) {
     count += s.delta;

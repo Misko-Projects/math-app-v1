@@ -74,12 +74,11 @@ export async function shellGuard(
   // A week already met (a shell reached the goal it was earned under, `weekMet`) stays full:
   // raising the goal afterwards brings no second full-jar moment.
   // A shell with no recorded goal was earned before the goal could change: the grade's default.
-  const profile = (await db.profiles.toArray()).find((p) => p.id.toLowerCase() === me);
-  const untargeted = profile
-    ? defaultChildSettings(profile.grade).weeklyGoal
-    : (goal.target ?? places);
+  // The runner passes the profile's own id.
+  const profile = await db.profiles.get(childId);
   const shells = week.map((e) => ({ ...e.payload, ts: e.ts, id: e.id }));
-  if (weekMet(shells, untargeted)) return null;
+  if (weekMet(shells, profile ? defaultChildSettings(profile.grade).weeklyGoal : places))
+    return null;
   return before < places && before + goal.delta >= places ? { places, shells: places } : null;
 }
 

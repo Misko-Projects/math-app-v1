@@ -52,10 +52,14 @@ function weeklyTarget(
   settings: GoalSettings,
   child: string,
 ): { target: number; untargeted: number } {
-  const first = Object.keys(settings)
-    .filter((id) => childKey(id) === child)
-    .sort()[0];
-  const entry = own(settings, child) ?? (first !== undefined ? own(settings, first) : undefined);
+  const entry =
+    own(settings, child) ??
+    own(
+      settings,
+      Object.keys(settings)
+        .filter((id) => childKey(id) === child)
+        .sort()[0] ?? '',
+    );
   const target = entry?.weeklyGoal ?? DEFAULT_WEEKLY_GOAL;
   return { target, untargeted: entry?.untargeted ?? target };
 }
