@@ -115,15 +115,22 @@ export function callerText(input: FeedbackProviderInput): string[] {
 
 const UUID = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-/** A scheme or "www.", or a host name ending in a common top-level domain. */
-const URL_LIKE = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)|\b[a-z0-9-]+\.(?:com|org|net|edu|gov|info)\b/i;
+/**
+ * A scheme or "www.", a host name ending in a common generic top-level domain
+ * ("rivers-family.com", "northstar-family.io"), or a standalone two-label name ending in a
+ * shorter or country domain ("northstar.co", "rivers.uk"). The shorter domains only count as a
+ * whole word of two labels, so dotted content keys such as "ui.widget.es.deal-round" do not.
+ * A shipped content test proves no prompt, skill, misconception or narration line matches.
+ */
+const URL_LIKE =
+  /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)|\b[a-z0-9-]+\.(?:com|org|net|edu|gov|info|biz|io|app|dev|xyz)\b|(?<![\w.-])[a-z0-9-]+\.(?:co|ai|me|ly|site|online|family|us|uk|ca|au|nz|ie|de|fr|es|it|nl|in)(?![\w-]|\.\w)/i;
 /**
  * A phone number: an international "+" and 8 or more digits, or the 3-3-4 North American shape
- * with dashes, dots or brackets ("555-123-4567", "(555) 123-4567", "555.123.4567"). Plain spaces
- * alone between groups are not enough: "500 750 1000" is a count, not a phone number.
+ * with dashes, dots, brackets or plain spaces ("555-123-4567", "(555) 123-4567",
+ * "555.123.4567", "202 555 0142"). A shipped content test proves no prompt matches.
  */
 const PHONE =
-  /\+\d[\d\s().-]{7,}\d|\(?\b\d{3}\)?[-.)]\s?\d{3}[-.]\d{4}\b|\(\d{3}\)\s?\d{3}[\s.-]\d{4}/;
+  /\+\d[\d\s().-]{7,}\d|\(?\b\d{3}\)?[-.)\s]\s?\d{3}[-.\s]\d{4}\b|\(\d{3}\)\s?\d{3}[\s.-]\d{4}/;
 
 /** The shape that identifies a person in `text` (whoever's it is), or null. */
 export function identifyingShape(text: string): 'uuid' | 'email' | 'url' | 'phone' | null {

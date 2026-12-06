@@ -363,6 +363,8 @@ describe('POST /api/ai/feedback', () => {
         ],
       },
       ask('Call 555-123-4567: 7 and how many make 10?'),
+      ask('Call 202 555 0142: 7 and how many make 10?'),
+      ask('See northstar-family.io: 7 and how many make 10?'),
       { item: { ...item, params: { a: 7, ref: '0190f7a0-2222-7000-8000-00000000abcd' } } },
       // A birth year, and a one-letter nickname.
       { item: { ...item, promptText: 'Born in 2019: 7 and how many make 10?' } },

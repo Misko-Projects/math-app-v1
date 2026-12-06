@@ -88,22 +88,26 @@ describe('the identifying-shape screen and the shipped content', () => {
       ['See https://example.org/kids', 'url'],
       ['See www.example.org', 'url'],
       ['Visit rivers-family.com', 'url'],
+      ['Visit northstar-family.io', 'url'],
+      ['Visit northstar.co.', 'url'],
       ['Call 555-123-4567', 'phone'],
       ['Call (555) 123-4567', 'phone'],
       ['Call 555.123.4567', 'phone'],
       ['Call +44 20 7946 0958', 'phone'],
+      ['Call 202 555 0142', 'phone'],
     ] as const) {
       expect(identifyingShape(text), text).toBe(shape);
     }
     for (const text of [
       '1,000,000 is one million.',
-      '500 750 1000: count on by 250.',
+      '500, 750, 1000: count on by 250.',
       '$12.50 and $0.75 make how much?',
       '7:45 is a quarter to eight.',
       '4,567 + 3,215 = ?',
       '123 + 456 + 789 = ?',
       '3.5 + 2.25 = ?',
       '1/2 of 10 is 5.',
+      'ui.widget.es.deal-round',
     ]) {
       expect(identifyingShape(text), text).toBeNull();
     }
