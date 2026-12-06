@@ -371,9 +371,10 @@ export function IslandHub({
   // silently once the island's first plan is on screen, in small chunks (`badges.ts`), so they
   // never delay the requests. Its rules load then, off the shell's path (02 §6a). "On screen"
   // means the requests themselves: while they step aside (decorate mode opened before the plan
-  // arrived) or a moment's card holds them (an arrival at the open) the back-fill waits; it
-  // starts once per child.
-  const planShown = plan !== null && !aside && moments.current === null;
+  // arrived), a sheet covers them (the Storehouse, the Book, a build sheet, the naming sheet) or a
+  // moment's card holds them (an arrival at the open) the back-fill waits; it starts once per
+  // child.
+  const planShown = plan !== null && free && moments.current === null;
   const settledFor = useRef<string | null>(null);
   useEffect(() => {
     if (!planShown || settledFor.current === child.id) return;
