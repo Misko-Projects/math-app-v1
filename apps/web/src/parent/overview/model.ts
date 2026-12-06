@@ -14,6 +14,7 @@ import {
   learnerModelFor,
   mathDensity,
   misconceptionAlerts,
+  PARAMS,
   skillMap,
   timeSignals,
 } from '@number-island/engine/shell';
@@ -287,6 +288,7 @@ function quietWeekText(input: OverviewInput, raw: readonly AnyEventEnvelope[]): 
 function accuracyPart(input: OverviewInput): AccuracyView {
   const { child, events } = input;
   const band = accuracyBand(events, child.id, { isK: child.grade === 'K' });
+  const offset = input.state?.successOffset ?? null;
   if (band.accuracy === null || band.n === 0) {
     return { lines: ['No questions answered yet.'] };
   }
@@ -302,13 +304,18 @@ function accuracyPart(input: OverviewInput): AccuracyView {
   // `_sinceAdjust`: once 20 first tries are in, each new one is checked against the last 20;
   // after a step the game waits for 20 more first tries before the next.
   if (band.n < 20) lines.push('After 20 questions the game starts tuning how hard they are.');
+  // At the controller's floor or cap a step changes nothing (`Math.max(floor, …)`, `Math.min(cap, …)`).
   else if (band.band === 'below')
     lines.push(
-      'When it stays below that, the game makes the next questions a little easier, and looks again after another 20 questions.',
+      offset !== null && offset <= PARAMS.controller.floor
+        ? 'The questions are already as easy as the game makes them, so nothing changes.'
+        : 'When it stays below that, the game makes the next questions a little easier, and looks again after another 20 questions.',
     );
   else if (band.band === 'above')
     lines.push(
-      'When it stays above that, the game makes the next questions a little harder, and looks again after another 20 questions.',
+      offset !== null && offset >= PARAMS.controller.cap
+        ? 'The questions are already as hard as the game makes them, so nothing changes.'
+        : 'When it stays above that, the game makes the next questions a little harder, and looks again after another 20 questions.',
     );
   else lines.push('That is about where it aims.');
   return { lines };
