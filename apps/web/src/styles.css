@@ -18,6 +18,9 @@
  */
 @source "../../../packages/ui/src";
 
+/* `short:` — a short screen (a 960 × 600 tablet held sideways), for the parent area's density. */
+@custom-variant short (@media (max-height: 700px));
+
 @layer base {
   html,
   body,
@@ -91,5 +94,27 @@
   }
   100% {
     transform: scale(1);
+  }
+}
+
+/*
+ * The parent Overview's panels (06 §3, normal density): on a short tablet (960 × 600) a little
+ * less padding keeps the first alert's suggestion above the fold, and on a phone held upright the
+ * stitched line goes so the alert cards keep the width for text.
+ */
+@media (max-height: 700px) {
+  .ni-panel.ni-parent-panel {
+    padding: 12px 24px 16px;
+  }
+  .ni-parent-panel .ni-panel__title {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 480px) {
+  .ni-panel.ni-parent-panel {
+    padding: 16px 12px;
+  }
+  .ni-panel.ni-parent-panel::before {
+    display: none;
   }
 }

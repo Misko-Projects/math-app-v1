@@ -41,6 +41,20 @@ function keepChoice(id: string): void {
   }
 }
 
+/** A sync older than this may be missing another tablet's newer play. */
+export const STALE_SYNC_MS = 60 * 60_000;
+
+/** The one line on where the numbers come from (06 §3: honest numbers). */
+export function syncLine(paired: boolean, lastSyncAt: number | null, now: number): string {
+  if (!paired) return 'Numbers from this device only: it does not sync.';
+  if (lastSyncAt === null)
+    return 'Numbers from this device. It has not synced yet, so play on another tablet may not be here yet.';
+  const when = formatWhen(lastSyncAt, now);
+  return now - lastSyncAt > STALE_SYNC_MS
+    ? `Numbers from this device. Last synced ${when}, so newer play on another tablet may not be here yet.`
+    : `Numbers from this device. Last synced ${when}.`;
+}
+
 interface ChildData {
   childId: string;
   events: AnyEventEnvelope[];
@@ -72,7 +86,8 @@ function useRebuild(): Rebuild | null {
 }
 
 export function ParentOverview() {
-  const { store, content } = useAppServices();
+  const { store, content, sync } = useAppServices();
+  const [syncing, setSyncing] = useState(false);
   const profiles = useProfiles();
   const settings = useSettings();
   const syncState = useSyncState();
@@ -129,9 +144,9 @@ export function ParentOverview() {
   const paired = Boolean(device?.deviceToken);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5 short:gap-3">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <h1 className="font-display text-4xl font-extrabold">Overview</h1>
+        <h1 className="font-display text-4xl font-extrabold short:text-3xl">Overview</h1>
         {children.length > 1 ? (
           <ChildPicker
             children={children}
@@ -152,11 +167,22 @@ export function ParentOverview() {
         <p className="text-lg">No children on this island yet.</p>
       ) : (
         <>
-          <p className="-mt-2 text-base text-ink-soft">
-            {paired
-              ? `Numbers from this device. Last synced ${formatWhen(lastSyncAt)}, so play on another device may not be here yet.`
-              : 'Numbers from this device only.'}
-          </p>
+          <div className="-mt-2 flex flex-wrap items-center gap-x-3 text-base text-ink-soft short:-my-2">
+            <p>{syncLine(paired, lastSyncAt, store.now())}</p>
+            {paired ? (
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={() => {
+                  setSyncing(true);
+                  void sync.syncNow('manual').finally(() => setSyncing(false));
+                }}
+                className="inline-flex min-h-11 items-center rounded-lg font-bold text-ink underline decoration-2 underline-offset-4 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+              >
+                {syncing ? 'Syncing…' : 'Sync now'}
+              </button>
+            ) : null}
+          </div>
           {child ? (
             <ChildOverview name={child.name} model={model} failed={readFailed} />
           ) : null}
@@ -222,8 +248,8 @@ function ChildPicker({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Panel as="section" title={title}>
-      <div className="mt-3 flex flex-col gap-3 text-lg">{children}</div>
+    <Panel as="section" title={title} className="ni-parent-panel">
+      <div className="flex flex-col gap-3 text-lg short:gap-2">{children}</div>
     </Panel>
   );
 }
@@ -256,7 +282,7 @@ function ChildOverview({
     );
   }
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 short:gap-4">
       <Section title="Things to know">
         <PartView part={model.alerts}>
           {(alerts) =>
@@ -265,10 +291,10 @@ function ChildOverview({
             ) : (
               <>
                 <p>
-                  Mistakes like these are a normal part of learning. The game gives extra practice
-                  when it sees one; here is something you can try together.
+                  Mistakes like these are a normal part of learning, and the game gives extra
+                  practice on them. Here is something to try together.
                 </p>
-                <ul className="flex flex-col gap-4">
+                <ul className="flex flex-col gap-4 short:gap-3">
                   {alerts.map((a) => (
                     <li key={a.key}>
                       <Alert alert={a} />
@@ -387,7 +413,7 @@ function Alert({ alert }: { alert: AlertView }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   return (
-    <article className="rounded-2xl bg-sand/50 p-4 ring-2 ring-sand-deep">
+    <article className="rounded-2xl bg-sand/50 p-4 ring-2 ring-sand-deep short:py-3 max-[480px]:px-3">
       <h3 className="font-display text-xl font-extrabold">{alert.heading}</h3>
       <p className="mt-1">
         On: <span className="font-bold">{alert.skill}</span>
@@ -396,7 +422,7 @@ function Alert({ alert }: { alert: AlertView }) {
         {alert.howOften} {alert.lastSeen}
       </p>
       {alert.tip ? (
-        <div className="mt-3 rounded-xl bg-paper p-3">
+        <div className="mt-3 rounded-xl bg-paper p-3 short:mt-2 short:py-2">
           <p className="font-bold">Try this together, away from the tablet:</p>
           <p className="mt-1">{alert.tip}</p>
         </div>

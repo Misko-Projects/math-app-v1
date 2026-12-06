@@ -161,7 +161,7 @@ export function ParentLayout() {
         </div>
         <SectionNav />
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-5xl px-6 py-8 short:py-4 max-[480px]:px-4">
         <Outlet />
       </main>
     </div>
