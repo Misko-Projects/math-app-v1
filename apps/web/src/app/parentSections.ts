@@ -18,6 +18,7 @@ export interface ParentSection {
 export const PARENT_SECTIONS: readonly ParentSection[] = [
   { path: '', label: 'Overview', page: 'ParentOverview' },
   { path: 'skills', label: 'Skills', page: 'ParentSkills', deep: true },
+  { path: 'settings', label: 'Settings', page: 'ParentSettings' },
   {
     path: 'family',
     label: 'Family and this device',

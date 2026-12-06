@@ -1,0 +1,454 @@
+// The parent area's Settings section (`/parent/settings`, 06 §3 Settings): first the chosen child's
+// settings (the same picker and remembered choice as the Overview), then the family's. Every
+// control here is obeyed by the game (see ./model.ts); each change saves at once and a polite
+// status says so. Picture passwords stay in "Family and this device", linked from here.
+
+import type { ChildId, ChildProfile, ChildSettings, FamilySettings } from '@number-island/shared';
+import { Panel } from '@number-island/ui';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { useAppServices } from '@/app/AppServices';
+import { recordDiagnostic } from '@/app/diagnostics';
+import { useSettings } from '@/data/hooks';
+import { ChildHeader, useChildChoice } from '../childChoice';
+import { inputClass } from '../kit';
+import {
+  capChoices,
+  childHelp,
+  DEFAULT_QUIET_HOURS,
+  goalChoices,
+  nearestRate,
+  SAVE_NOTE,
+  saveChildSetting,
+  saveFamilySetting,
+  sessionChoices,
+  VOICE_RATES,
+  zoneOffer,
+} from './model';
+
+type Saver = (what: string, write: () => Promise<void>) => void;
+
+/** One status line per page: "Saved: …" after a write, or what failed. */
+function useSaver(): [Saver, string | null] {
+  const [note, setNote] = useState<string | null>(null);
+  const seq = useRef(0);
+  const save: Saver = (what, write) => {
+    const n = ++seq.current;
+    write().then(
+      () => {
+        if (n === seq.current) setNote(`Saved: ${what}.`);
+      },
+      (e: unknown) => {
+        recordDiagnostic('settings.save', e);
+        if (n === seq.current) setNote(`Couldn’t save ${what}. Try again.`);
+      },
+    );
+  };
+  return [save, note];
+}
+
+export function ParentSettings() {
+  const choice = useChildChoice();
+  const settings = useSettings();
+  const [save, note] = useSaver();
+  const { children, child } = choice;
+  const childSettings = child ? settings?.children[child.id.toLowerCase()] : undefined;
+  return (
+    <div className="flex flex-col gap-5 short:gap-3">
+      <ChildHeader title="Settings" legend="Whose settings" choice={choice} />
+      <p className="-mt-2 text-base text-ink-soft short:-my-2">{SAVE_NOTE}</p>
+      <p role="status" className="sr-only">
+        {note ?? ''}
+      </p>
+      {children === undefined || settings === undefined ? (
+        <p className="text-lg" role="status">
+          Loading…
+        </p>
+      ) : (
+        <>
+          {child && childSettings ? (
+            <ChildPanel key={child.id} child={child} value={childSettings} save={save} />
+          ) : (
+            <p className="text-lg">No children on this island yet.</p>
+          )}
+          <FamilyPanel value={settings.family} save={save} />
+        </>
+      )}
+      {note ? (
+        <p
+          aria-hidden="true"
+          className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full bg-ink px-5 py-2 font-bold text-cloud shadow-ledge"
+        >
+          {note}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 border-t-2 border-sand-deep/50 pt-4 first:border-t-0 first:pt-0">
+      <h3 className="font-display text-xl font-bold">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+function ChildPanel({
+  child,
+  value,
+  save,
+}: {
+  child: ChildProfile;
+  value: ChildSettings;
+  save: Saver;
+}) {
+  const { store } = useAppServices();
+  const help = childHelp(child.grade);
+  const isK = child.grade === 'K';
+  const set = (what: string, patch: Partial<ChildSettings>) =>
+    save(what, () => saveChildSetting(store, child.id as ChildId, patch));
+  return (
+    <Panel as="section" title={`For ${child.name}`} className="ni-parent-panel">
+      <div className="flex flex-col gap-5">
+        <Group title="Play time">
+          <Select
+            label="Session length"
+            hint={help.sessionMinutes}
+            value={value.sessionMinutes}
+            choices={sessionChoices(value.sessionMinutes)}
+            onChange={(n) => set('session length', { sessionMinutes: n as number })}
+          />
+          <Select
+            label="Daily limit"
+            hint={help.dailyCapMinutes}
+            value={value.dailyCapMinutes}
+            choices={capChoices(value.dailyCapMinutes)}
+            onChange={(n) => set('daily limit', { dailyCapMinutes: n as number | null })}
+          />
+          <QuietHours
+            value={value.quietHours}
+            hint={help.quietHours}
+            onChange={(q) => set('quiet hours', { quietHours: q })}
+          />
+        </Group>
+        <Group title="Weekly goal">
+          <Select
+            label="Shells in the jar each week"
+            hint={help.weeklyGoal}
+            value={value.weeklyGoal}
+            choices={goalChoices(value.weeklyGoal)}
+            onChange={(n) => set('weekly goal', { weeklyGoal: n as number })}
+          />
+        </Group>
+        <Group title="In the game">
+          <Switch
+            label="Race your best run"
+            hint={help.timedChallenges}
+            on={!isK && value.timedChallenges}
+            disabled={isK}
+            onChange={(on) => set('race your best run', { timedChallenges: on })}
+          />
+          <Switch
+            label="Say numbers when tapped"
+            hint={help.speakOnTap}
+            on={value.speakOnTap}
+            onChange={(on) => set('say numbers when tapped', { speakOnTap: on })}
+          />
+        </Group>
+      </div>
+    </Panel>
+  );
+}
+
+function FamilyPanel({ value, save }: { value: FamilySettings; save: Saver }) {
+  const { store } = useAppServices();
+  const set = (what: string, patch: Parameters<typeof saveFamilySetting>[1]) =>
+    save(what, () => saveFamilySetting(store, patch));
+  const here = deviceZone();
+  const offer = zoneOffer(value.timezone, here);
+  return (
+    <Panel as="section" title="For the family" className="ni-parent-panel">
+      <div className="flex flex-col gap-5">
+        <Group title="Sound">
+          <Switch
+            label="Music"
+            hint="Background music. It plays softer while someone speaks."
+            on={value.music}
+            onChange={(on) => set('music', { music: on })}
+          />
+          <Volume
+            label="Voice volume"
+            value={value.volumes.voice}
+            onChange={(v) => set('voice volume', { volumes: { voice: v } })}
+          />
+          <Volume
+            label="Sounds volume"
+            value={value.volumes.sfx}
+            onChange={(v) => set('sounds volume', { volumes: { sfx: v } })}
+          />
+          <Volume
+            label="Music volume"
+            value={value.volumes.music}
+            onChange={(v) => set('music volume', { volumes: { music: v } })}
+          />
+          <Select
+            label="Voice speed"
+            hint="How fast every spoken line plays."
+            value={nearestRate(value.voiceRate)}
+            choices={VOICE_RATES}
+            onChange={(n) => set('voice speed', { voiceRate: n as number })}
+          />
+        </Group>
+        <Group title="Time zone">
+          <p className="text-lg">
+            Time zone: <strong>{value.timezone}</strong>
+          </p>
+          <p className="-mt-3 text-base text-ink-soft">
+            Weeks start on Monday and quiet hours follow this time zone. A change applies from now
+            on.
+          </p>
+          {offer ? (
+            <div>
+              <button
+                type="button"
+                onClick={() => set('time zone', { timezone: offer })}
+                className="inline-flex min-h-12 items-center rounded-full bg-paper px-5 font-display text-lg font-bold ring-2 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink"
+              >
+                Use this device’s time zone ({offer})
+              </button>
+            </div>
+          ) : null}
+        </Group>
+        <Group title="Picture passwords">
+          <p className="text-lg">
+            Each child’s picture password is in{' '}
+            <Link
+              to="/parent/family"
+              className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4"
+            >
+              Family and this device
+            </Link>
+            .
+          </p>
+        </Group>
+        <Group title="AI help">
+          <p className="text-lg">Not available yet.</p>
+        </Group>
+      </div>
+    </Panel>
+  );
+}
+
+function deviceZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function Hint({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="text-base text-ink-soft">
+      {children}
+    </p>
+  );
+}
+
+function Select<T extends number | null>({
+  label,
+  hint,
+  value,
+  choices,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: T;
+  choices: readonly { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-bold">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={String(value)}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(e) => {
+          const c = choices.find((x) => String(x.value) === e.target.value);
+          if (c) onChange(c.value);
+        }}
+        className={`${inputClass} max-w-xs`}
+      >
+        {choices.map((c) => (
+          <option key={String(c.value)} value={String(c.value)}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+      {hint ? <Hint id={`${id}-hint`}>{hint}</Hint> : null}
+    </div>
+  );
+}
+
+function Switch({
+  label,
+  hint,
+  on,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  on: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-4">
+        <button
+          id={id}
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          disabled={disabled}
+          onClick={() => onChange(!on)}
+          className={[
+            'relative inline-flex h-11 w-[72px] flex-none items-center rounded-full ring-2 transition-colors',
+            'focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink',
+            'disabled:cursor-not-allowed disabled:opacity-55',
+            on ? 'bg-sea-deep ring-sea-deep' : 'bg-paper ring-sand-deep',
+          ].join(' ')}
+        >
+          <span
+            aria-hidden="true"
+            className={[
+              'absolute top-1 size-9 rounded-full shadow-ledge transition-[left]',
+              on ? 'left-[32px] bg-cloud' : 'left-1 bg-sand-deep',
+            ].join(' ')}
+          />
+        </button>
+        <label htmlFor={id} className="font-bold">
+          {label}
+          <span aria-hidden="true" className="ml-2 font-normal text-ink-soft">
+            {on ? 'On' : 'Off'}
+          </span>
+        </label>
+      </div>
+      {hint ? <Hint id={`${id}-hint`}>{hint}</Hint> : null}
+    </div>
+  );
+}
+
+function Volume({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  const id = useId();
+  const stored = Math.round(value * 10);
+  const [shown, setShown] = useState(stored);
+  useEffect(() => setShown(stored), [stored]);
+  const commit = () => {
+    if (shown !== stored) onChange(shown / 10);
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-bold">
+        {label}
+        <span className="ml-2 font-normal text-ink-soft">{shown * 10} %</span>
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={10}
+        step={1}
+        value={shown}
+        aria-valuetext={`${shown * 10} percent`}
+        onChange={(e) => setShown(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        className="h-11 w-full max-w-sm accent-sea-deep"
+      />
+    </div>
+  );
+}
+
+function QuietHours({
+  value,
+  hint,
+  onChange,
+}: {
+  value: ChildSettings['quietHours'];
+  hint: string;
+  onChange: (q: ChildSettings['quietHours']) => void;
+}) {
+  const id = useId();
+  const [error, setError] = useState<string | null>(null);
+  const change = (start: string, end: string) => {
+    if (start === end) {
+      setError('Choose two different times.');
+      return;
+    }
+    setError(null);
+    onChange({ start, end });
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <Switch
+        label="Quiet hours"
+        hint={hint}
+        on={value !== null}
+        onChange={(on) => onChange(on ? { ...DEFAULT_QUIET_HOURS } : null)}
+      />
+      {value ? (
+        <div className="flex flex-wrap items-end gap-4 pl-1">
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-from`} className="font-bold">
+              From
+            </label>
+            <input
+              id={`${id}-from`}
+              type="time"
+              value={value.start}
+              onChange={(e) => e.target.value && change(e.target.value, value.end)}
+              className={`${inputClass} w-40`}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={`${id}-to`} className="font-bold">
+              To
+            </label>
+            <input
+              id={`${id}-to`}
+              type="time"
+              value={value.end}
+              onChange={(e) => e.target.value && change(value.start, e.target.value)}
+              className={`${inputClass} w-40`}
+            />
+          </div>
+        </div>
+      ) : null}
+      {error ? (
+        <p role="alert" className="font-bold text-coral-deep">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

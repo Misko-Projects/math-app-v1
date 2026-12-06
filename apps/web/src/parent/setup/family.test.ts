@@ -48,6 +48,8 @@ function fakeApi(overrides: Partial<ParentApi> = {}): ParentApi {
     pairStart: vi.fn(async () => ({ code: '123456', expiresAt: 1 })),
     pairComplete: vi.fn(async () => ids),
     login: vi.fn(async () => ({ expiresAt: 1 })),
+    listDevices: vi.fn(async () => []),
+    revokeDevice: vi.fn(async () => {}),
     ...overrides,
   };
 }

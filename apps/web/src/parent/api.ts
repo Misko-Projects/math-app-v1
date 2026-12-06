@@ -6,6 +6,7 @@ import {
   type ApiErrorCode,
   apiErrorBodySchema,
   apiRoutes,
+  type DeviceInfo,
   type HealthResponse,
   type PairCompleteRequest,
   type PairCompleteResponse,
@@ -91,6 +92,10 @@ export interface ParentApi {
   logout(): Promise<void>;
   pairStart(): Promise<PairStartResponse>;
   pairComplete(body: PairCompleteRequest): Promise<PairCompleteResponse>;
+  /** Every device of the family, removed ones included (08 §2, parent session). */
+  listDevices(): Promise<DeviceInfo[]>;
+  /** Removes a device: its token stops working at once; its events stay (08 §2). Idempotent. */
+  revokeDevice(id: string): Promise<void>;
 }
 
 export function createParentApi(fetchImpl?: FetchLike): ParentApi {
@@ -105,6 +110,11 @@ export function createParentApi(fetchImpl?: FetchLike): ParentApi {
     },
     pairStart: () => call(f, apiRoutes.pairStart),
     pairComplete: (body) => call(f, apiRoutes.pairComplete, { body }),
+    listDevices: async () => (await call(f, apiRoutes.listDevices)).devices,
+    revokeDevice: async (id) => {
+      const route = apiRoutes.revokeDevice;
+      await call(f, { ...route, path: route.path.replace(':id', encodeURIComponent(id)) });
+    },
   };
 }
 

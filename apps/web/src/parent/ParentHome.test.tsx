@@ -31,7 +31,11 @@ describe('<ParentHome> for a family with no children', () => {
     const app = await device.boot();
     booted.push(app);
     await app.sync.adopt({ familyId: SERVER_FAMILY, deviceId: SERVER_DEVICE, deviceToken: TOKEN });
-    const api = { logout: vi.fn(), pairStart: vi.fn() } as unknown as ParentApi;
+    const api = {
+      logout: vi.fn(),
+      pairStart: vi.fn(),
+      listDevices: vi.fn(async () => []),
+    } as unknown as ParentApi;
     const router = createMemoryRouter([{ path: '/parent', element: <ParentHome /> }], {
       initialEntries: ['/parent'],
     });
@@ -64,7 +68,11 @@ describe('<ParentHome> for a family with no children', () => {
     booted.push(app);
     // Never paired: no device token, so This device offers joining instead of syncing.
     expect((await app.store.device()).deviceToken).toBeUndefined();
-    const api = { logout: vi.fn(), pairStart: vi.fn() } as unknown as ParentApi;
+    const api = {
+      logout: vi.fn(),
+      pairStart: vi.fn(),
+      listDevices: vi.fn(async () => []),
+    } as unknown as ParentApi;
     const router = createMemoryRouter([{ path: '/parent', element: <ParentHome /> }], {
       initialEntries: ['/parent'],
     });

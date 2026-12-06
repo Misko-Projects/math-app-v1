@@ -6,4 +6,5 @@ export { ParentOverview } from './overview/ParentOverview';
 export { PairDevicePage } from './PairDevicePage';
 export { ParentHome } from './ParentHome';
 export { ParentLayout } from './ParentLayout';
+export { ParentSettings } from './settings/ParentSettings';
 export { ParentSkills } from './skills/ParentSkills';
