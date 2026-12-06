@@ -38,7 +38,7 @@ import {
 } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
 import { CHILD_K, fixtureContent, profile, type TestEnv, testEnv } from '@/data/store.test-support';
-import { familyFacts, loadFamilyLearners } from '@/island/building/familyFacts';
+import { familyFacts, learnedSkills, loadFamilyLearners } from '@/island/building/familyFacts';
 import { firstRunStep } from '@/island/firstRun';
 import { parentFacts } from '@/parent/gifts/model';
 import { childContext } from '@/runner/childContext';
@@ -202,6 +202,45 @@ describe('the cut line', () => {
     const after = await store.skillStates(p.id);
     expect(after?.skills[skill]?.masteredAt).not.toBeNull();
     expect(after?.skills[skill]?.override).toBe('mastered');
+  });
+
+  it('"Mark as learned" after the reset is never backdated into the earlier placement (review round 3)', async () => {
+    const { env, p, store } = await placed();
+    const skill = Object.keys(graph.skills).find(
+      (s) => graph.skills[s as SkillId]?.grade === '3',
+    ) as SkillId;
+    expect((await store.skillStates(p.id))?.skills[skill]?.masteredAt ?? null).toBeNull();
+    await reset(env, store, p, 'r1');
+    await store.append('skill.override', { skillId: skill, to: 'mastered' }, { childId: p.id });
+    const attempt = (await store.events()).find((e) => e.type === 'attempt') as AnyEventEnvelope & {
+      payload: Record<string, unknown>;
+    };
+    for (let n = 0; n < 8; n += 1) {
+      env.clock.advance(DAY);
+      await store.append(
+        'attempt',
+        {
+          ...attempt.payload,
+          skillId: skill,
+          seed: 700 + n,
+          correct: false,
+          partialCredit: 0,
+          context: 'review',
+        } as never,
+        { childId: p.id },
+      );
+    }
+    const [learner] = await loadFamilyLearners(store, [p]);
+    if (!learner) throw new Error('no learner');
+    expect(learner.ever).toHaveLength(1);
+    expect(learner.ever?.[0]?.skills[skill]?.masteredAt ?? null).toBeNull();
+    // Learned only as far as the current picture says: one count for Gifts and the milestones.
+    const now = learner.state.skills[skill]?.masteredAt ?? null;
+    expect(learnedSkills(learner).has(skill)).toBe(now !== null);
+    const island = await store.island();
+    expect(parentFacts(island, [learner]).maxMasteredCount).toBe(
+      familyFacts(engine, graph, island, [learner], store.now()).maxMasteredCount,
+    );
   });
 
   it('a log without a reset folds exactly as before', async () => {

@@ -107,7 +107,7 @@ export function sinceReset<E extends AnyEventEnvelope>(
  * The log as each earlier placement of the child saw it, frozen at the reset that ended it: the
  * first placement's (up to the first reset), then each reset's but the newest (from it up to the
  * next; the newest's picture is the projection's own). The child's events after the reset that
- * ended an epoch never reach it (`skill.override`s aside), so a review that goes wrong later
+ * ended an epoch never reach it, overrides too, so a review that goes wrong later
  * cannot take back what that epoch reached. Folding every epoch is what the child ever reached
  * (#23 slice 5): nothing reached in any placement is lost by a later reset or a later answer.
  * Empty when the child has no reset.
@@ -117,10 +117,10 @@ export function earlierEpochs<E extends AnyEventEnvelope>(
   childId: ChildId,
 ): E[][] {
   const cuts = placementResets(events, childId);
+  // Overrides too: one written after the epoch ended is the current picture's (which reads every
+  // override), never backdated into a placement that did not have it (review round 3).
   const until = (log: readonly E[], end: Cut) =>
-    log.filter(
-      (e) => !sameChild(e, childId) || e.type === 'skill.override' || sortsAtOrBefore(e, end),
-    );
+    log.filter((e) => !sameChild(e, childId) || sortsAtOrBefore(e, end));
   return cuts.map((end, i) => {
     const start = i === 0 ? null : (cuts[i - 1] as Cut);
     return until(start === null ? events : cutAt(events, childId, start), end);
