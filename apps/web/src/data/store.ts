@@ -821,11 +821,19 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
 
     async childEvents(childId) {
       // A plain range read on the `[childId+ts]` index: no unique-direction cursor (iPadOS 18.5).
+      // Child ids compare case-insensitively, as in the folds (02 §4.3): an import or an older
+      // tablet may have written another spelling. Every spelling of the id sorts between its
+      // upper-case and lower-case forms, so one range holds them all; the filter keeps this child.
+      const key = childKey(childId);
       const rows = await db.events
         .where('[childId+ts]')
-        .between([childId, Dexie.minKey], [childId, Dexie.maxKey])
+        .between([childId.toUpperCase(), Dexie.minKey], [key, Dexie.maxKey])
         .toArray();
-      return sortEvents(rows.filter(foldable).map(toEnvelope));
+      return sortEvents(
+        rows
+          .filter((r) => r.childId !== null && childKey(r.childId) === key && foldable(r))
+          .map(toEnvelope),
+      );
     },
 
     async unsynced(limit = 500) {

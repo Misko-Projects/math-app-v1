@@ -137,7 +137,6 @@ describe('which shell filled the jar is decided with its write (#25 review)', ()
       store.putSettings({
         key: `child:${child}`,
         value: { ...(await store.childSettings(child)), weeklyGoal },
-        updatedAt: 0,
       });
     const jar = async (store: Awaited<ReturnType<typeof open>>['store']) => {
       const goals = await store.goals();
