@@ -239,6 +239,8 @@ test.describe('the picker, picture passwords and the session lifecycle', () => {
 
   test('a picture password set in the parent area keeps Leo out until the right pictures', async () => {
     await openParentArea(page);
+    // Picture passwords live in the Family section.
+    await page.getByRole('link', { name: 'Family and this device' }).click();
     const panel = page.getByRole('region', { name: 'Picture passwords' });
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: /^(Set|Change) Leo’s picture password$/ }).click();

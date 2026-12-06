@@ -105,6 +105,7 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
 
   // The second device has the family: through the parent gate, its parent area lists both children.
   await openParentArea(second);
+  await second.getByRole('link', { name: 'Family and this device' }).click();
   await expect(second.getByText(/^(Mia and Leo|Leo and Mia) play on this island\.$/)).toBeVisible();
   await laptop.close();
 

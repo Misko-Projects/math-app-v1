@@ -2,7 +2,8 @@
 // the header only (06 §8), and Lock / Back to the island.
 
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { PARENT_SECTIONS, type ParentSection } from '@/app/parentSections';
 import type { ParentApi } from './api';
 import { Button, GateIcon, OfflineCloud } from './kit';
 import { useParentApi, useParentGate, useParentUnlocked } from './ParentContext';
@@ -56,6 +57,46 @@ function useServerReachable(api: ParentApi, enabled: boolean): boolean | null {
     };
   }, [api, enabled]);
   return reachable;
+}
+
+/** The section that `pathname` (under /parent) belongs to. */
+export function currentSection(pathname: string): ParentSection | null {
+  const first = pathname.replace(/^\/parent\/?/, '').split('/')[0] ?? '';
+  return (
+    PARENT_SECTIONS.find((s) =>
+      s.path === '' ? first === '' : s.path === first || (s.also ?? []).includes(first),
+    ) ?? null
+  );
+}
+
+/** The sections, as plain links: the current one is marked by a bar and `aria-current`. */
+function SectionNav() {
+  const { pathname } = useLocation();
+  const current = currentSection(pathname);
+  return (
+    <nav aria-label="Parent area" className="mx-auto max-w-5xl px-4 sm:px-6">
+      <ul className="flex flex-wrap gap-x-2">
+        {PARENT_SECTIONS.map((s) => {
+          const here = s === current;
+          return (
+            <li key={s.path}>
+              <Link
+                to={s.path ? `/parent/${s.path}` : '/parent'}
+                aria-current={here ? 'page' : undefined}
+                className={[
+                  'inline-flex min-h-12 items-center border-b-4 px-2 text-lg font-bold',
+                  'focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-ink',
+                  here ? 'border-ink text-ink' : 'border-transparent text-ink-soft hover:text-ink',
+                ].join(' ')}
+              >
+                {s.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
 }
 
 export function ParentLayout() {
@@ -118,8 +159,9 @@ export function ParentLayout() {
             </Button>
           </div>
         </div>
+        <SectionNav />
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-8">
+      <main className="mx-auto max-w-5xl px-6 py-8 short:py-4 max-[480px]:px-4">
         <Outlet />
       </main>
     </div>

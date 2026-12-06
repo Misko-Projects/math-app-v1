@@ -174,7 +174,7 @@ export function ParentGateScreen() {
               <PadKey label="Delete" glyph="⌫" onPress={() => press('back')} disabled={busy} />
               <PadKey label="0" onPress={() => press('0')} disabled={busy} />
               <PadKey
-                label="Unlock"
+                label="OK, unlock"
                 glyph="OK"
                 tone="primary"
                 onPress={() => press('ok')}

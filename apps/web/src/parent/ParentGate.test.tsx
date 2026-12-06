@@ -108,13 +108,13 @@ describe('parent gate UI', () => {
     // Tapping keys at random without the PIN keeps it shut.
     const key = (name: string) => screen.getByRole('button', { name });
     for (const d of ['1', '1', '1', '1']) fireEvent.click(key(d));
-    fireEvent.click(key('Unlock'));
+    fireEvent.click(key('OK, unlock'));
     expect(await screen.findByText('That PIN isn’t right. Try again.')).toBeTruthy();
     expect(screen.queryByText('secret parent page')).toBeNull();
 
     // The parent's PIN opens it.
     for (const d of ['2', '4', '6', '8']) fireEvent.click(key(d));
-    fireEvent.click(key('Unlock'));
+    fireEvent.click(key('OK, unlock'));
     expect(await screen.findByText('secret parent page')).toBeTruthy();
   });
 
@@ -152,7 +152,7 @@ describe('parent gate UI', () => {
     await openPad();
     const key = (name: string) => screen.getByRole('button', { name });
     for (const d of ['2', '4', '6', '8']) fireEvent.click(key(d));
-    fireEvent.click(key('Unlock')); // the check is on its way…
+    fireEvent.click(key('OK, unlock')); // the check is on its way…
     await act(async () => {
       await router.navigate('/'); // …and the parent leaves for the island
     });
@@ -180,7 +180,7 @@ describe('parent gate UI', () => {
     await openPad();
     const key = (name: string) => screen.getByRole('button', { name });
     for (const d of ['2', '4', '6', '8']) fireEvent.click(key(d));
-    fireEvent.click(key('Unlock')); // the first check is on its way…
+    fireEvent.click(key('OK, unlock')); // the first check is on its way…
     await waitFor(() => expect(first).not.toBeNull());
     await act(async () => {
       await router.navigate('/'); // …the parent leaves…
@@ -190,7 +190,7 @@ describe('parent gate UI', () => {
     });
     await openPad();
     for (const d of ['2', '4', '6', '8']) fireEvent.click(key(d));
-    fireEvent.click(key('Unlock'));
+    fireEvent.click(key('OK, unlock'));
     expect(await screen.findByText('secret parent page')).toBeTruthy();
     await act(async () => {
       first?.(); // only now does the first check answer
@@ -205,7 +205,7 @@ describe('parent gate UI', () => {
     await openPad();
     const key = (name: string) => screen.getByRole('button', { name });
     for (const d of ['2', '4', '6', '8']) fireEvent.click(key(d));
-    fireEvent.click(key('Unlock'));
+    fireEvent.click(key('OK, unlock'));
     expect(await screen.findByText('secret parent page')).toBeTruthy();
     await act(async () => {
       await router.navigate('/'); // Back to the island
