@@ -1044,12 +1044,14 @@
     },
     "byChild": {
       "019a0000-0000-7000-8000-00000000c001": {
+        "met": false,
         "progress": 3,
         "target": 5,
         "weekStart": "2026-12-14",
         "weeksCompleted": 6
       },
       "019a0000-0000-7000-8000-00000000c002": {
+        "met": false,
         "progress": 2,
         "target": 6,
         "weekStart": "2026-12-14",
