@@ -9,7 +9,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { ANSWER, waiting } from '../fixtures/workshopPlay';
+import { ANSWER, type Screen } from '../fixtures/workshopPlay';
 import { expectNoAxeViolations } from '../support/axe';
 import { giveStubToken, openStubbedParentArea, stubParentServer } from '../support/parentGateStub';
 
@@ -79,6 +79,41 @@ async function say(stage: Locator, n: number): Promise<void> {
   for (const d of String(n)) await stage.locator(`.ni-pad__key[aria-label="${d}"]`).click();
 }
 
+/**
+ * `waiting` (fixtures/workshopPlay.ts), plus the frustration check-in that wrong answers can
+ * bring ("Do you want to stop now?"): Ada plays more.
+ */
+async function nextScreen(page: Page): Promise<Screen> {
+  const playMore = page.getByRole('button', { name: 'Play more', exact: true });
+  let screen: Screen | null = null;
+  await expect(async () => {
+    if (await playMore.isVisible()) {
+      await playMore.click();
+      throw new Error('checked in');
+    }
+    screen = await page.evaluate(() => {
+      if (document.querySelector('[data-testid="child-home"]')) return 'home';
+      if (document.querySelector('[data-testid="pier-summary"]')) return 'summary';
+      const phase = document.querySelector('[data-testid="pier"]')?.getAttribute('data-phase');
+      return phase === 'feedback' || phase === 'turn' || phase === 'answer' ? phase : null;
+    });
+    if (screen === null) {
+      await page.clock.runFor(1000);
+      throw new Error('still playing');
+    }
+  }).toPass();
+  return screen as unknown as Screen;
+}
+
+/** The most attempts matching RULE on any one skill (an alert counts per skill, 04 §7). */
+function matchesOnOneSkill(list: readonly Attempt[]): number {
+  const bySkill = new Map<string, number>();
+  for (const a of list)
+    if (a.misconceptionIds.includes(RULE))
+      bySkill.set(a.skillId, (bySkill.get(a.skillId) ?? 0) + 1);
+  return Math.max(0, ...bySkill.values());
+}
+
 /** Two first tries wrong at one tier, then a later first try on the skill one tier lower. */
 function steppedDown(list: readonly Attempt[]): boolean {
   const firsts = list.filter((a) => a.skillId === SKILL && a.attemptNo === 1);
@@ -128,7 +163,7 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
     let retry: number | null = null;
     let played = 1;
     for (let step = 0; step < 60; step += 1) {
-      const screen = await waiting(page);
+      const screen = await nextScreen(page);
       if (screen === 'home' || screen === 'summary') {
         // The request is over before the journey's end: the next one (at most three in all).
         if (screen === 'summary') await page.getByRole('button', { name: 'Okay!' }).click();
@@ -145,8 +180,7 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
       }
       if (retry === null) {
         const list = await attempts(page);
-        if (steppedDown(list) && list.filter((a) => a.misconceptionIds.includes(RULE)).length >= 2)
-          break;
+        if (steppedDown(list) && matchesOnOneSkill(list) >= 2) break;
       }
       const widget = stage.locator('.ni-widget');
       const format = (await widget.getAttribute('data-format')) ?? '';
@@ -165,6 +199,25 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
       } else if (miss) {
         // The picture is not readable here: the first choice, right or not.
         await choices.first().click();
+      } else if (format === 'tap-count') {
+        // A concrete count, right: tap every thing. Some items take the count from the taps
+        // alone and go straight to Next; the others then ask how many.
+        const things = stage
+          .getByRole('group', { name: 'Look at the picture' })
+          .getByRole('button');
+        const count = await things.count();
+        for (let i = 0; i < count; i += 1) await things.nth(i).click();
+        const choice = stage.getByRole('button', { name: String(count), exact: true });
+        const next = page.getByRole('button', { name: 'Next', exact: true });
+        await expect(choice.or(next).first()).toBeVisible();
+        if (!(await choice.isVisible())) {
+          retry = null;
+          continue;
+        }
+        await choice.click();
+      } else if (format === 'make-set') {
+        // Some runs reach a make-set item (the plan depends on timing): its untouched raft is a
+        // wrong answer, as in lantern-grove.spec.ts. Never pictorial, it cannot fake a step-down.
       } else {
         const answer = ANSWER[format];
         if (!answer)
@@ -206,8 +259,8 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
     const misses = list.filter((a) => a.skillId === SKILL && a.attemptNo === 1 && !a.correct);
     expect(misses.length, 'wrong first tries on CNT.03').toBeGreaterThanOrEqual(2);
     expect(
-      list.filter((a) => a.misconceptionIds.includes(RULE)).length,
-      `attempts matching ${RULE}`,
+      matchesOnOneSkill(list),
+      `attempts on one skill matching ${RULE} (an alert needs 2)`,
     ).toBeGreaterThanOrEqual(2);
     expect(hintSeen, 'a hint played after a wrong try').toBe(true);
     expect(
@@ -220,7 +273,11 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
   await test.step('the parent opens the gate and sees the alert with its activity', async () => {
     await openStubbedParentArea(page, { pageClock: true });
     await expect(page.getByRole('radio', { name: 'Ada' })).toBeChecked();
-    const alert = page.getByRole('article').filter({ hasText: misconception?.name ?? RULE });
+    // The rule can match on more than one counting skill: the newest alert comes first.
+    const alert = page
+      .getByRole('article')
+      .filter({ hasText: misconception?.name ?? RULE })
+      .first();
     await expect(alert).toBeVisible();
     await expect(alert.getByText('Try this together, away from the tablet:')).toBeVisible();
     await expect(alert.getByText(misconception?.parentTip.trim() ?? '')).toBeVisible();
