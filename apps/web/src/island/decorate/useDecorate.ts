@@ -34,6 +34,8 @@ export interface Decorate {
   selected: DecorItem | null;
   /** Where the piece in hand may go. */
   anchors: Plot[];
+  /** Whether `start` would open decorating now (the session's non-math time is not used up). */
+  canOpen(): boolean;
   start(): void;
   done(): void;
   select(instanceId: string | null): void;
@@ -62,6 +64,8 @@ export function useDecorate(child: ChildProfile): Decorate {
     const active = controller.activeMs();
     return nonMathLeft(active, hub.nonMath.ms(active));
   }, [controller, hub.nonMath]);
+  /** Whether the Decorate button would open now (the one check: `start` and the gift's line). */
+  const canOpen = useCallback(() => left() >= 1, [left]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -133,8 +137,9 @@ export function useDecorate(child: ChildProfile): Decorate {
     items,
     selected,
     anchors,
+    canOpen,
     start() {
-      if (left() < 1) {
+      if (!canOpen()) {
         setCapped(true);
         audio.stop();
         say('ui.decor.closed');

@@ -57,10 +57,14 @@ function Harness({ app }: { app: AppServices }) {
         addMoment={moments.add}
         closeMoment={moments.close}
         settleKey="open"
+        canDecorate={() => decorating.open}
       />
     </>
   );
 }
+
+/** What the Decorate button's check answers in these tests (`Decorate.canOpen`). */
+const decorating = { open: true };
 
 async function renderHome(seed: (app: AppServices) => Promise<unknown>) {
   const device = testDevice();
@@ -129,6 +133,31 @@ describe('<HomeTreats> the parcel', () => {
     await waitFor(() => expect(screen.queryByTestId('gift-card')).toBeNull());
     expect(await app.store.eventsOfType(['gift.opened'])).toHaveLength(1);
   });
+
+  it.each([
+    [true, 'ui.gift.placed', 'ui.gift.placed-later'],
+    [false, 'ui.gift.placed-later', 'ui.gift.placed'],
+  ])(
+    'a gift with a piece: decorating open %s says %s, never %s (#25 slice 5)',
+    async (open, said, never) => {
+      decorating.open = open;
+      try {
+        const app = await renderHome((a) =>
+          a.store.append(
+            'gift.left',
+            { giftId: `gp-${open}`, toChildId: CHILD_K, decorId: 'star-balloon', message: null },
+            { childId: null },
+          ),
+        );
+        const say = vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+        fireEvent.click(await screen.findByTestId('gift-parcel'));
+        await waitFor(() => expect(say).toHaveBeenCalledWith(said));
+        expect(say).not.toHaveBeenCalledWith(never);
+      } finally {
+        decorating.open = true;
+      }
+    },
+  );
 });
 
 describe('<HomeTreats> the guide’s lines', () => {

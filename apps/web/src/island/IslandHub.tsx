@@ -858,6 +858,7 @@ export function IslandHub({
                 addMoment={addMoment}
                 closeMoment={moments.close}
                 settleKey={`${idle}:${planKey}`}
+                canDecorate={decorate.canOpen}
               />
             </Suspense>
           </div>

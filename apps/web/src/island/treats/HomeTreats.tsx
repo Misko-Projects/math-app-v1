@@ -78,6 +78,8 @@ export interface HomeTreatsProps {
   closeMoment: () => void;
   /** Changes on opening the island, after each request and after each build: milestones settle. */
   settleKey: string;
+  /** The Decorate button's own check (`Decorate.canOpen`): whether it would open now. */
+  canDecorate: () => boolean;
 }
 
 export default function HomeTreats({
@@ -90,6 +92,7 @@ export default function HomeTreats({
   addMoment,
   closeMoment,
   settleKey,
+  canDecorate,
 }: HomeTreatsProps) {
   const { store, content } = useAppServices();
   const { audio } = useSpeech();
@@ -314,6 +317,7 @@ export default function HomeTreats({
           gift={cardGift}
           childId={childId}
           guide={guide}
+          canDecorate={canDecorate}
           onOpened={() => setWritten((n) => n + 1)}
           onFailed={() => tapped.current.delete(cardGift.giftId)}
           onClose={() => {
@@ -498,6 +502,7 @@ function GiftCard({
   gift,
   childId,
   guide,
+  canDecorate,
   onOpened,
   onFailed,
   onClose,
@@ -505,6 +510,7 @@ function GiftCard({
   gift: WaitingGift;
   childId: ChildId;
   guide: GuideId | undefined;
+  canDecorate: () => boolean;
   onOpened: () => void;
   /** The write failed: the parcel stays, and a tap tries again. */
   onFailed: () => void;
@@ -548,7 +554,10 @@ function GiftCard({
         if (!audio || closed.current) return;
         if (gift.message) await audio.sayText(gift.message);
         else await audio.say('ui.gift.from-home');
-        if (gift.decorId && !closed.current) await audio.say('ui.gift.placed');
+        // Where the decoration is, and whether the flower opens now: the Decorate button's own
+        // check, read as the line is said (the session's time may have run out meanwhile).
+        if (gift.decorId && !closed.current)
+          await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
       })
       .catch(() => {});
   }, []);
