@@ -1319,6 +1319,22 @@ describe('gifts and milestones in any arrival order (#25)', () => {
     expect(Object.keys(other)).toEqual(['n']);
   });
 
+  it('a gift left for a child who was removed waits for no one, in either order', () => {
+    const named = left('g', T0, C2);
+    const all = left('h', T0 + 1);
+    const gone = ev('child.deleted', { childId: C2 }, T0 + 2, null);
+    const late = left('k', T0 + 3, C2);
+    for (const order of [
+      [named, all, gone, late],
+      [gone, late, all, named],
+      [late, named, gone, all],
+    ]) {
+      expect(foldIsland(order, game).giftsPending).toEqual(['h']);
+      expect(foldIsland(order, game)).not.toHaveProperty('_giftTo');
+      expect([...incremental(order).giftsPending].sort()).toEqual(['h']);
+    }
+  });
+
   it('an old log without gifts or milestones folds as before', () => {
     const events = [ev('festival.started', { festivalId: 'f', kind: 'storm-watch' }, T0, null)];
     const s = foldIsland(events, game);

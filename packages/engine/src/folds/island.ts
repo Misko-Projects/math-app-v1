@@ -31,6 +31,8 @@ import { evaluateUnlock, type UnlockFacts } from './unlock';
 export type EngineIslandState = IslandState & {
   _upgrades?: Record<string, 2 | 3>;
   _giftsOpened?: string[];
+  /** Pending gifts left for one child: gift id → that child's key (a tombstone takes them away). */
+  _giftTo?: Record<string, string>;
   _reached?: Record<string, number>;
   /** Milestones the parent took down: a later `milestone.defined` or `.reached` never revives one. */
   _milestonesRemoved?: string[];
@@ -363,16 +365,26 @@ function applyRaw(
   if (isEvent(e, 'gift.left')) {
     const id = e.payload.giftId;
     if (state.giftsPending.includes(id) || state._giftsOpened?.includes(id)) return state;
-    return { ...state, giftsPending: [...state.giftsPending, id] };
+    const to = e.payload.toChildId === null ? null : childKey(e.payload.toChildId);
+    // A gift for a child who was removed waits for no one (in either order: see forgetChild).
+    if (to !== null && state._deleted?.includes(to)) return state;
+    return {
+      ...state,
+      giftsPending: [...state.giftsPending, id],
+      ...(to !== null ? { _giftTo: { ...state._giftTo, [id]: to } } : {}),
+    };
   }
   if (isEvent(e, 'gift.opened')) {
     const id = e.payload.giftId;
     if (state._giftsOpened?.includes(id)) return state;
-    return {
-      ...state,
-      giftsPending: state.giftsPending.filter((g) => g !== id),
-      _giftsOpened: [...(state._giftsOpened ?? []), id],
-    };
+    return withoutGiftTo(
+      {
+        ...state,
+        giftsPending: state.giftsPending.filter((g) => g !== id),
+        _giftsOpened: [...(state._giftsOpened ?? []), id],
+      },
+      (gift) => gift === id,
+    );
   }
   if (isEvent(e, 'milestone.removed')) {
     const id = e.payload.milestoneId;
@@ -453,6 +465,18 @@ function takeEarly(state: EngineIslandState): EngineIslandState {
 }
 
 /** A tombstone keeps the shared island but drops the deleted child's attributions (08 §4). */
+/** The state with the named gifts that `drop` matches forgotten (no `_giftTo` key once empty). */
+function withoutGiftTo(
+  state: EngineIslandState,
+  drop: (giftId: string) => boolean,
+): EngineIslandState {
+  if (!state._giftTo) return state;
+  const kept = Object.entries(state._giftTo).filter(([id]) => !drop(id));
+  if (kept.length === Object.keys(state._giftTo).length) return state;
+  const { _giftTo: _all, ...rest } = state;
+  return kept.length > 0 ? { ...rest, _giftTo: Object.fromEntries(kept) } : rest;
+}
+
 function forgetChild(state: EngineIslandState, childId: ChildId): EngineIslandState {
   const key = childKey(childId);
   if (state._deleted?.includes(key)) return state;
@@ -497,6 +521,20 @@ function forgetChild(state: EngineIslandState, childId: ChildId): EngineIslandSt
     next._festivalEarly = state._festivalEarly.map((x) =>
       x.childId !== null && sameId(x.childId, childId) ? { ...x, childId: null } : x,
     );
+  }
+  if (state._giftTo) {
+    // A gift waiting for this child alone waits for no one now.
+    const gone = new Set(
+      Object.entries(state._giftTo)
+        .filter(([, to]) => to === key)
+        .map(([id]) => id),
+    );
+    if (gone.size > 0) {
+      next.giftsPending = state.giftsPending.filter((g) => !gone.has(g));
+      const kept = withoutGiftTo(next, (gift) => gone.has(gift))._giftTo;
+      if (kept) next._giftTo = kept;
+      else delete next._giftTo;
+    }
   }
   if (state._displaced) {
     // A displaced placement is only a message for its child: it goes with the child.

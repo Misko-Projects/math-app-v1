@@ -252,7 +252,7 @@ export function ParentGifts() {
             milestoneSentence(dialog.row, names),
             dialog.row.reachedTs === null
               ? 'Your children will no longer see its treasure chest.'
-              : 'It is taken off this list. Your children already saw its chest open.',
+              : 'It is taken off this list. A child who has not seen its chest open yet will not see it now.',
             'A removed milestone cannot be brought back.',
           ]}
           confirm="Remove"
