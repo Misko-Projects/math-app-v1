@@ -407,12 +407,18 @@ export function evidence(input: SkillsInput, id: SkillId): Evidence | null {
           (l) => !onTrack(l.id) && (graph.prereqs[l.id] ?? []).every((p) => p === id || onTrack(p)),
         )
         .map((l) => l.name);
+  // Undone by missed checks (`demote`), it is taught again only once its prerequisites are on
+  // the track (`frontier`); until then it waits.
+  const undone =
+    prereqsOpen.length === 0
+      ? 'the game starts teaching it again.'
+      : 'the game stops counting it as learned, and teaches it again once the skills it needs first are learned.';
   const confirmLearned = [
     `${onTrack(id) ? 'The game will count it as learned' : 'The game will stop teaching it'} and bring it back for a quick check from tomorrow. ${
       // The placement check's guess stays a guess (`reviewFailure`): one miss undoes it.
       e.assumed
-        ? `The placement check only guessed this skill, so if ${name} misses that check, the game starts teaching it again.`
-        : `If ${name} misses two checks in a row, the game starts teaching it again.`
+        ? `The placement check only guessed this skill, so if ${name} misses that check, ${undone}`
+        : `If ${name} misses two checks in a row, ${undone}`
     }`,
     prereqsOpen.length === 0
       ? 'The skills it needs first are not changed.'

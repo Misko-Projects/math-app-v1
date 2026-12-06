@@ -279,7 +279,7 @@ describe('the evidence for one skill', () => {
     entries[0] = entry('CNT.A', 'learning', { recent: [rated(1)] });
     const ev = evidence(input(entries), 'CNT.B' as SkillId);
     expect(ev?.confirmLearned).toEqual([
-      'The game will count it as learned and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game starts teaching it again.',
+      'The game will count it as learned and bring it back for a quick check from tomorrow. If Ada misses two checks in a row, the game stops counting it as learned, and teaches it again once the skills it needs first are learned.',
       'The skills it needs first are not changed. Still to learn: Skill CNT.A.',
     ]);
     // Started again, it waits for its prerequisite (`frontier`), and so does what builds on it.
@@ -296,6 +296,16 @@ describe('the evidence for one skill', () => {
     const ev = evidence(input(entries), 'CNT.A' as SkillId);
     expect(ev?.confirmLearned[0]).toBe(
       'The game will count it as learned and bring it back for a quick check from tomorrow. The placement check only guessed this skill, so if Ada misses that check, the game starts teaching it again.',
+    );
+  });
+
+  it('a guessed skill whose prerequisite was started again: a miss does not promise teaching', () => {
+    const entries = base();
+    entries[0] = entry('CNT.A', 'ready', { override: 'reset' });
+    entries[1] = entry('CNT.B', 'practiced', { assumed: true });
+    const ev = evidence(input(entries), 'CNT.B' as SkillId);
+    expect(ev?.confirmLearned[0]).toBe(
+      'The game will count it as learned and bring it back for a quick check from tomorrow. The placement check only guessed this skill, so if Ada misses that check, the game stops counting it as learned, and teaches it again once the skills it needs first are learned.',
     );
   });
 
