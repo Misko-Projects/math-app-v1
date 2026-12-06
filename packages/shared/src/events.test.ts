@@ -151,6 +151,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
     trigger: { all: [{ skill: 'CPS.03', atLeast: 'mastered' }, { roadLength: 20 }] },
   },
   'milestone.reached': { milestoneId: 'm-1' },
+  'milestone.removed': { milestoneId: 'm-1' },
   'goal.progress': { weekStart: '2026-11-16', delta: 1, requestId },
   'avatar.updated': { avatar, source: 'creator' },
   'ai.feedback.shown': {

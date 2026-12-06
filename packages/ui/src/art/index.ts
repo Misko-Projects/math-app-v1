@@ -101,6 +101,13 @@ export {
   type TileKind,
 } from './island/TerrainTile';
 export {
+  GiftParcelArt,
+  type GiftParcelArtProps,
+  TREAT_DESIGN,
+  TreasureChestArt,
+  type TreasureChestArtProps,
+} from './island/HomeTreats';
+export {
   JAR_DESIGN,
   JAR_MAX_PLACES,
   WeeklyJarArt,

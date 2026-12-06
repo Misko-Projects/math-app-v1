@@ -32,6 +32,8 @@ export type EngineIslandState = IslandState & {
   _upgrades?: Record<string, 2 | 3>;
   _giftsOpened?: string[];
   _reached?: Record<string, number>;
+  /** Milestones the parent took down: a later `milestone.defined` or `.reached` never revives one. */
+  _milestonesRemoved?: string[];
   _lastPlayDay?: string | null;
   /** The weekly event's item ids counted for the active occurrence (each once). */
   _festivalItems?: string[];
@@ -372,6 +374,23 @@ function applyRaw(
       _giftsOpened: [...(state._giftsOpened ?? []), id],
     };
   }
+  if (isEvent(e, 'milestone.removed')) {
+    const id = e.payload.milestoneId;
+    if (state._milestonesRemoved?.includes(id)) return state;
+    const milestones = { ...state.milestones };
+    delete milestones[id];
+    return {
+      ...state,
+      milestones,
+      _milestonesRemoved: [...(state._milestonesRemoved ?? []), id],
+    };
+  }
+  if (
+    (isEvent(e, 'milestone.defined') || isEvent(e, 'milestone.reached')) &&
+    state._milestonesRemoved?.includes(e.payload.milestoneId)
+  ) {
+    return state;
+  }
   if (isEvent(e, 'milestone.defined')) {
     const { milestoneId, label, trigger } = e.payload;
     const reachedTs =
@@ -384,15 +403,18 @@ function applyRaw(
   if (isEvent(e, 'milestone.reached')) {
     const id = e.payload.milestoneId;
     const m = own(state.milestones, id);
+    // The earliest reach is kept whatever order two tablets' reaches arrive in.
+    const ts = eventTime(e);
     if (m) {
-      if (m.reachedTs !== null) return state;
+      if (m.reachedTs !== null && m.reachedTs <= ts) return state;
       return {
         ...state,
-        milestones: { ...state.milestones, [id]: { ...m, reachedTs: eventTime(e) } },
+        milestones: { ...state.milestones, [id]: { ...m, reachedTs: ts } },
       };
     }
-    if (own(state._reached, id) !== undefined) return state;
-    return { ...state, _reached: { ...state._reached, [id]: eventTime(e) } };
+    const seen = own(state._reached, id);
+    if (seen !== undefined && seen <= ts) return state;
+    return { ...state, _reached: { ...state._reached, [id]: ts } };
   }
   if (isEvent(e, 'child.deleted')) return forgetChild(state, e.payload.childId);
   return state;

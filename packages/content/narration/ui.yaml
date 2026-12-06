@@ -3268,3 +3268,34 @@ ui.festival.rainbow:
 ui.festival.reward:
   text: "Here is a new thing for your island."
   level: K
+# ---------- gifts and treasure chests from home (#25 slice 4; 05 §7) ----------
+ui.gift.here:
+  text: "A present for you! Tap to open it."
+  level: K
+ui.gift.from-home:
+  text: "A present from home, just for you!"
+  level: K
+ui.gift.placed:
+  text: "It is with your decorations. Tap the flower to put it out."
+  level: K
+ui.milestone.closed:
+  text: "A treasure chest from home!"
+  level: K
+ui.milestone.when-built:
+  text: "It opens when the {building} is built."
+  level: K
+ui.milestone.when-level:
+  text: "It opens when the {building} gets to level {n}."
+  level: K
+ui.milestone.when-skill:
+  text: "It opens when something new is learned."
+  level: K
+ui.milestone.when-count:
+  text: "It opens after lots more learning."
+  level: K
+ui.milestone.open:
+  text: "The treasure chest is open!"
+  level: K
+ui.milestone.ask:
+  text: "Ask your grown up about it!"
+  level: K

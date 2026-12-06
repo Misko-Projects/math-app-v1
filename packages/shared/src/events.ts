@@ -74,6 +74,7 @@ export type EventType =
   | 'gift.opened'
   | 'milestone.defined'
   | 'milestone.reached'
+  | 'milestone.removed'
   | 'goal.progress'
   | 'avatar.updated'
   | 'ai.feedback.shown' // the AI line text itself stays in the local aiLog
@@ -109,6 +110,7 @@ export const EVENT_TYPES = [
   'gift.opened',
   'milestone.defined',
   'milestone.reached',
+  'milestone.removed',
   'goal.progress',
   'avatar.updated',
   'ai.feedback.shown',
@@ -300,6 +302,8 @@ export interface EventPayloads {
   'gift.opened': { giftId: string };
   'milestone.defined': { milestoneId: string; label: string; trigger: UnlockRule };
   'milestone.reached': { milestoneId: string };
+  /** The parent took a milestone down (#25 slice 4): it never shows again, whatever arrives later. */
+  'milestone.removed': { milestoneId: string };
   /** `target`: the child's weekly goal when the shell was earned (absent on shells before #23). */
   'goal.progress': { weekStart: string; delta: 1; requestId: string; target?: number };
   'avatar.updated': { avatar: AvatarSpec; source: 'creator' | 'photo-suggestion' };
@@ -441,6 +445,7 @@ export const eventSchemas = {
     trigger: unlockRuleSchema,
   }),
   'milestone.reached': z.object({ milestoneId: idStringSchema }),
+  'milestone.removed': z.object({ milestoneId: idStringSchema }),
   'goal.progress': z.object({
     weekStart: z.iso.date(),
     delta: z.literal(1),
