@@ -131,6 +131,35 @@ describe('<HomeTreats> the parcel', () => {
   });
 });
 
+describe('<HomeTreats> the guide’s lines', () => {
+  it('the parcel’s line once per visit, and the chest’s line never while a card shows', async () => {
+    const app = await renderHome(async (a) => {
+      await a.store.append(
+        'gift.left',
+        { giftId: 'g3', toChildId: null, decorId: null, message: 'Hello!' },
+        { childId: null },
+      );
+      await a.store.append(
+        'milestone.defined',
+        { milestoneId: 'm9', label: 'Zoo', trigger: { building: 'lighthouse' } },
+        { childId: null },
+      );
+    });
+    const say = vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    vi.spyOn(app.audio, 'sayText').mockResolvedValue(undefined as never);
+    await waitFor(() => expect(say).toHaveBeenCalledWith('ui.gift.here'));
+    fireEvent.click(await screen.findByTestId('gift-parcel'));
+    const card = await screen.findByTestId('gift-card');
+    await waitFor(() => expect(card.dataset.open).toBe('true'));
+    await refresh();
+    expect(say).not.toHaveBeenCalledWith('ui.milestone.closed');
+    fireEvent.click(screen.getByTestId('gift-card-close'));
+    await waitFor(() => expect(screen.queryByTestId('gift-card')).toBeNull());
+    await waitFor(() => expect(say).toHaveBeenCalledWith('ui.milestone.closed'));
+    expect(say.mock.calls.filter(([k]) => k === 'ui.gift.here')).toHaveLength(1);
+  });
+});
+
 describe('<HomeTreats> the chest', () => {
   it('a tap tells when it opens and the treat; once reached, its card shows once', async () => {
     const app = await renderHome(async (a) => {

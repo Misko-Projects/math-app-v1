@@ -16,14 +16,16 @@ import {
 } from './model';
 
 let n = 0;
-const e = (type: string, payload: object, ts: number, childId: string | null = null) =>
-  ({
-    id: `e${(n += 1).toString().padStart(4, '0')}`,
+const e = (type: string, payload: object, ts: number, childId: string | null = null) => {
+  n += 1;
+  return {
+    id: `e${n.toString().padStart(4, '0')}`,
     type,
     payload,
     ts,
     childId,
-  }) as unknown as AnyEventEnvelope;
+  } as unknown as AnyEventEnvelope;
+};
 const kids = [
   { id: CHILD_K, name: 'Ada' },
   { id: CHILD_G2, name: 'Ben' },

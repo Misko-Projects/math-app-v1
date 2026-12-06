@@ -87,7 +87,8 @@ export default function HomeTreats({
   const text = useNarrationText();
   const { textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
-  const [gifts, setGifts] = useState<WaitingGift[]>([]);
+  // null until the log is first read: the guide waits for it, so a waiting gift is named first.
+  const [gifts, setGifts] = useState<WaitingGift[] | null>(null);
   const [written, setWritten] = useState(0);
   const pendingKey = island.giftsPending.join(',');
 
@@ -124,7 +125,7 @@ export default function HomeTreats({
     }
   }, [island.milestones, childId, addMoment]);
 
-  const gift = gifts[0] ?? null;
+  const gift = gifts?.[0] ?? null;
   const tapped = useRef(new Set<string>());
   const waiting = waitingMilestones(island);
   const chestKey = waiting.map((m) => m.id).join(',');
@@ -134,7 +135,8 @@ export default function HomeTreats({
   const [tick, setTick] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick retries a busy voice
   useEffect(() => {
-    if (!free || !audio || (!gift && chestKey === '')) return;
+    // Not while a card shows (a gift's message or a chest's words are being said then).
+    if (!free || current !== null || !audio || gifts === null || (!gift && chestKey === '')) return;
     // The manager reports whether a line is being said (the shared interface does not promise it).
     if ((audio as { speaking?: boolean }).speaking === true) {
       const t = window.setTimeout(() => setTick((n) => n + 1), 1500);
@@ -143,7 +145,7 @@ export default function HomeTreats({
     if (gift && sayOncePerVisit(sessionId, 'gift')) void audio.say('ui.gift.here').catch(() => {});
     else if (chestKey !== '' && sayOncePerVisit(sessionId, `chest:${chestKey}`))
       void audio.say('ui.milestone.closed').catch(() => {});
-  }, [free, audio, gift?.giftId, chestKey, sessionId, tick]);
+  }, [free, current, audio, gift?.giftId, chestKey, sessionId, tick]);
 
   // A line's words: a key with its building named, or the grown-up's own words.
   const lineWords = (l: ChestLine) =>
@@ -161,7 +163,13 @@ export default function HomeTreats({
   }, [chestWords]);
   const tapChest = () => {
     const lines = chestLines(waiting);
-    setChestWords(lines.map(lineWords).join(' '));
+    // Each line ends as a sentence on screen (a grown-up's words may have no full stop).
+    setChestWords(
+      lines
+        .map(lineWords)
+        .map((w) => (/[.!?]$/.test(w.trim()) ? w.trim() : `${w.trim()}.`))
+        .join(' '),
+    );
     if (!audio) return;
     audio.stop();
     void (async () => {
@@ -176,7 +184,7 @@ export default function HomeTreats({
   const showingChest = current?.kind === 'milestone' && free;
   // The card keeps the gift it opened: once `gift.opened` is written it is no longer waiting.
   const known = useRef(new Map<string, WaitingGift>());
-  for (const g of gifts) known.current.set(g.giftId, g);
+  for (const g of gifts ?? []) known.current.set(g.giftId, g);
   const cardGift = current?.kind === 'gift' ? known.current.get(current.giftId) : undefined;
   const cardChest =
     current?.kind === 'milestone' ? island.milestones[current.milestoneId] : undefined;
@@ -196,7 +204,7 @@ export default function HomeTreats({
           }}
           nudge={!reduced}
           testId="gift-parcel"
-          data={{ 'data-gift': gift.giftId, 'data-count': String(gifts.length) }}
+          data={{ 'data-gift': gift.giftId, 'data-count': String(gifts?.length ?? 0) }}
         >
           <GiftParcelArt size={80} />
         </TreatButton>
@@ -223,7 +231,12 @@ export default function HomeTreats({
             ) : null}
           </TreatButton>
           {chestWords ? (
-            <span className="max-w-[20rem]" data-testid="milestone-words" aria-live="polite">
+            // Beside the chest, over the map: it takes no room of its own (the land does not move).
+            <span
+              className="absolute top-0 left-full z-10 ml-3 w-max max-w-[20rem]"
+              data-testid="milestone-words"
+              aria-live="polite"
+            >
               <SpeechBubble words={chestWords} tail="left" />
             </span>
           ) : null}
