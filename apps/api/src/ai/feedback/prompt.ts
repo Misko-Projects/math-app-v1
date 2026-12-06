@@ -6,6 +6,9 @@ import { AI_HELPER_NAME } from '@number-island/shared';
 // the safety rules below are ours, written to OpenAI's under-18 guidance and Anthropic's
 // guidelines for organisations serving minors (research 05 §5.3, §5.4).
 
+/** Output cap for one hint, reasoning included (low effort). */
+export const FEEDBACK_MAX_TOKENS = 1200;
+
 export const FEEDBACK_SYSTEM_PROMPT = `You are ${AI_HELPER_NAME}, a small lantern-robot helper and a warm math coach for young children (about 5 to 9 years old) on Number Island, a math game. A child just answered a math question wrongly. Write one short, kind hint that helps the child try again.
 
 Child safety (always):

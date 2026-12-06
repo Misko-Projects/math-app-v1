@@ -10,7 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { countCacheHit } from '../ai/budget';
 import { feedbackCacheKey, readFeedbackCache, writeFeedbackCache } from '../ai/feedback/cache';
-import { FEEDBACK_SYSTEM_PROMPT } from '../ai/feedback/prompt';
+import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../ai/feedback/prompt';
 import { buildFeedbackInput } from '../ai/feedback/request';
 import { validateFeedback } from '../ai/feedback/validate';
 import { aiGuard } from '../ai/guard';
@@ -27,8 +27,6 @@ import { jsonBody, KB, limitBody, requireJsonContentType } from '../lib/http';
 
 /** Covers the 07 §2 input at its schema caps (300 phrase ids, 32 library entries). */
 const MAX_BODY = 64 * KB;
-/** Output cap for one hint, reasoning included (low effort). */
-export const FEEDBACK_MAX_TOKENS = 1200;
 
 /**
  * The family's AI switches: the synced family settings document (08 §4). Before the first sync,
