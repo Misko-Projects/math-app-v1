@@ -3,6 +3,7 @@ import {
   aiFeedbackRequestSchema,
   avatarSuggestionSchema,
 } from '@number-island/shared';
+import { z } from 'zod';
 import { AnthropicProvider } from '../src/ai/anthropic';
 import { worstCaseMicros } from '../src/ai/config';
 import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../src/ai/feedback/prompt';
@@ -12,6 +13,17 @@ import type { ModelStatus } from '../src/ai/model-status';
 import { OpenAIProvider } from '../src/ai/openai';
 import { AiCallError, type TextProvider, type Usage } from '../src/ai/types';
 import { smokeFixtures } from './ai-smoke-fixtures';
+
+/**
+ * The vision request's schema: the shared AvatarSuggestion with skin tone as an enum. The shared
+ * schema checks skin tone with a refine, which a provider's JSON schema cannot carry; the reply is
+ * still validated with the shared schema. #24 generates the full enums from the creator's lists.
+ */
+const SKIN_TONES = Array.from({ length: 12 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`) as [
+  string,
+  ...string[],
+];
+const visionSchema = avatarSuggestionSchema.extend({ skinTone: z.enum(SKIN_TONES) });
 
 // The live AI smoke test (07 §9), bundled by scripts/ai-smoke.mjs and run in Node. It calls the
 // real providers through the same provider classes, prompt, request builder and validators as the
@@ -29,6 +41,8 @@ export interface SmokeOptions {
   };
   /** The extra Claude models to try as the feedback alternative (07 §1). */
   anthropicTextModels: string[];
+  /** Runs only the vision request (a re-measure after a vision-only change). */
+  visionOnly?: boolean;
   maxUsd: number;
   image: Uint8Array;
   log: (line: string) => void;
@@ -162,7 +176,7 @@ export async function runSmoke(
   const { keys, config } = opts;
 
   // 1. The configured feedback provider (07 §1 default: OpenAI with its fallback model).
-  if (config.feedbackProvider === 'openai') {
+  if (config.feedbackProvider === 'openai' && !opts.visionOnly) {
     if (keys.openai) {
       const fallback = config.feedbackFallback || null;
       await feedbackRun(
@@ -206,7 +220,7 @@ export async function runSmoke(
           system:
             'You map an illustrated cartoon character to avatar creator options. Choose only from the options the schema allows. Describe style only: never infer race, ethnicity, age or any other sensitive trait.',
           image: { mediaType: 'image/png', data: opts.image },
-          schema: avatarSuggestionSchema,
+          schema: visionSchema,
           schemaName: 'avatar',
           maxTokens: 2_000,
           effort: 'low',
@@ -214,7 +228,8 @@ export async function runSmoke(
         });
         run.latencies.push(performance.now() - started);
         record(run, result.usage);
-        run.ok++;
+        if (avatarSuggestionSchema.safeParse(result.value).success) run.ok++;
+        else run.rejected.schema = 1;
         run.samples.push(JSON.stringify(result.value));
       } catch (error) {
         run.latencies.push(performance.now() - started);
@@ -229,7 +244,7 @@ export async function runSmoke(
   }
 
   // 3. The Claude text alternative for feedback (07 §1: one config line), cheapest first.
-  for (const model of opts.anthropicTextModels) {
+  for (const model of opts.visionOnly ? [] : opts.anthropicTextModels) {
     if (!keys.anthropic) {
       opts.log(
         `feedback / anthropic ${model}: live run pending a key (ANTHROPIC_API_KEY is not set)`,

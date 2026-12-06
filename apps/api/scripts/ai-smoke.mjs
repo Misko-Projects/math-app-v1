@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `pnpm ai:smoke` (09 §1, 07 §9): the live AI smoke test with real keys. NEVER runs in CI.
 //
-//   pnpm ai:smoke [--max-usd 1.00] [--no-claude-text] [--claude-text-models a,b]
+//   pnpm ai:smoke [--max-usd 1.00] [--no-claude-text] [--claude-text-models a,b] [--vision-only]
 //
 // - 20 fixture feedback requests on the configured feedback provider (wrangler.jsonc vars), one
 //   vision request on a drawn test face (scripts/assets/smoke-drawn-face.png, not a photo), then
@@ -27,11 +27,12 @@ if (process.env.CI) {
 }
 
 function parseArgs(argv) {
-  const out = { maxUsd: 1, claudeText: ['claude-haiku-5-5', 'claude-opus-5-5'] };
+  const out = { maxUsd: 1, claudeText: ['claude-haiku-5-5', 'claude-opus-5-5'], visionOnly: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--max-usd') out.maxUsd = Number(argv[++i]);
     else if (arg === '--no-claude-text') out.claudeText = [];
+    else if (arg === '--vision-only') out.visionOnly = true;
     else if (arg === '--claude-text-models') {
       out.claudeText = String(argv[++i]).split(',').filter(Boolean);
     } else {
@@ -102,6 +103,7 @@ try {
       visionModel: vars.AI_VISION_MODEL,
     },
     anthropicTextModels: args.claudeText,
+    visionOnly: args.visionOnly,
     maxUsd: args.maxUsd,
     image: new Uint8Array(readFileSync(join(API_DIR, 'scripts', 'assets', 'smoke-drawn-face.png'))),
     log: (line) => console.log(line),
