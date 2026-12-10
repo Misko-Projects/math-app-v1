@@ -104,7 +104,6 @@ function input(over: Partial<OverviewInput> = {}): OverviewInput {
     misconceptions,
     timezone: TZ,
     now: NOW,
-    aiSummary: false,
     rebuild: null,
     ...over,
   };
@@ -138,7 +137,6 @@ describe('empty states', () => {
     expect(m.accuracy).toEqual({ ok: true, value: { lines: ['No questions answered yet.'] } });
     expect(m.maths).toEqual({ ok: true, value: null });
     expect(m.learned).toEqual({ ok: true, value: { groups: [], marked: [] } });
-    expect(m.summary).toBeNull();
     expect(noPlayText('Ada')).toBe(
       'Ada has no play on this device yet. After the first session, or the first sync from another tablet, this page fills in.',
     );
@@ -154,10 +152,6 @@ describe('empty states', () => {
     expect(m.quietWeek).toBe(
       'No play on this device since Monday. Last played on Thursday, October 29.',
     );
-  });
-
-  it('the weekly summary placeholder shows only with ai.parentSummary on', () => {
-    expect(overviewModel(input({ aiSummary: true })).summary).toMatch(/later update/);
   });
 });
 

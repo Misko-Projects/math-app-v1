@@ -153,11 +153,26 @@ export function identifyingShape(text: string): 'uuid' | 'email' | 'url' | 'phon
  * word, a child's birth year, or an identifying shape.
  */
 export function carriesPersonalData(input: FeedbackProviderInput, personal: PersonalData): boolean {
-  return callerText(input).some((t) => {
-    const lower = t.toLowerCase();
-    for (const id of personal.ids) if (lower.includes(id)) return true;
-    if (words(t).some((w) => personal.words.has(w) && !VOCABULARY.has(w))) return true;
-    if ((t.match(/\d+/g) ?? []).some((n) => personal.numbers.has(n))) return true;
-    return identifyingShape(t) !== null;
-  });
+  return callerText(input).some((t) => textCarriesPersonalData(t, personal));
+}
+
+/**
+ * True when `text` holds one of the family's ids, a name word of at least `minWordLength` letters
+ * that is not a content word, a child's birth year, or an identifying shape.
+ */
+export function textCarriesPersonalData(
+  text: string,
+  personal: PersonalData,
+  minWordLength = 1,
+): boolean {
+  const lower = text.toLowerCase();
+  for (const id of personal.ids) if (lower.includes(id)) return true;
+  if (
+    words(text).some(
+      (w) => w.length >= minWordLength && personal.words.has(w) && !VOCABULARY.has(w),
+    )
+  )
+    return true;
+  if ((text.match(/\d+/g) ?? []).some((n) => personal.numbers.has(n))) return true;
+  return identifyingShape(text) !== null;
 }

@@ -9,6 +9,9 @@
   "compatibility_date": "2026-08-15",
   "observability": { "enabled": false },
 
+  // Daily at 03:17 UTC: delete expired ai_cache rows (08 §8 retention; `scheduled` in src/index.ts).
+  "triggers": { "crons": ["17 3 * * *"] },
+
   // D1 (08 §5). The database_id is a local-only placeholder: Miniflare keys local state by it.
   // Replace it with the real id from `wrangler d1 create number-island` when deploying.
   "d1_databases": [

@@ -49,8 +49,6 @@ export interface OverviewInput {
   misconceptions: readonly MisconceptionSpec[];
   timezone: string;
   now: number;
-  /** `ai.parentSummary` (07 §8.6). */
-  aiSummary: boolean;
   /** Rebuilds an example's item; null while the engine's item core is not loaded. */
   rebuild: Rebuild | null;
 }
@@ -143,8 +141,6 @@ export interface OverviewModel {
   maths: Part<string | null>;
   learned: Part<LearnedView>;
   next: Part<NextView>;
-  /** The weekly summary placeholder; null when `ai.parentSummary` is off. */
-  summary: string | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -425,7 +421,7 @@ export function datedAtStart(events: readonly AnyEventEnvelope[]): AnyEventEnvel
 
 export function overviewModel(raw: OverviewInput): OverviewModel {
   const input = { ...raw, events: datedAtStart(raw.events) };
-  const { events, timezone, now, aiSummary } = input;
+  const { events, timezone, now } = input;
   const noPlay = !events.some((e) => isEvent(e, 'attempt') || isEvent(e, 'session.ended'));
   const weekEvents = events.filter((e) => inWeekOf(e.ts, now, timezone));
   return {
@@ -437,7 +433,6 @@ export function overviewModel(raw: OverviewInput): OverviewModel {
     maths: part(() => mathsPart(input)),
     learned: part(() => learnedPart(input)),
     next: part(() => nextPart(input)),
-    summary: aiSummary ? 'A weekly summary written by AI arrives with a later update.' : null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { type AiConsentRequest, aiConsentRequestSchema } from '@number-island/shared';
+import { type AiConsent, type AiConsentRequest, aiConsentSchema } from '@number-island/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { settings } from '../db/schema';
@@ -11,10 +11,10 @@ import { settings } from '../db/schema';
 
 export const AI_CONSENT_KEY = 'server:ai-consent';
 
-const NONE: AiConsentRequest = { feedback: false, parentSummary: false, avatarPhoto: false };
+const NONE: AiConsent = { feedback: false, parentSummary: false, avatarPhoto: false };
 
 /** The family's consent; every feature off when none was given or the row does not parse. */
-export async function readAiConsent(db: Db, familyId: string): Promise<AiConsentRequest> {
+export async function readAiConsent(db: Db, familyId: string): Promise<AiConsent> {
   const [row] = await db
     .select({ valueJson: settings.valueJson })
     .from(settings)
@@ -22,19 +22,22 @@ export async function readAiConsent(db: Db, familyId: string): Promise<AiConsent
     .limit(1);
   if (!row) return NONE;
   try {
-    const parsed = aiConsentRequestSchema.safeParse(JSON.parse(row.valueJson));
+    const parsed = aiConsentSchema.safeParse(JSON.parse(row.valueJson));
     return parsed.success ? parsed.data : NONE;
   } catch {
     return NONE;
   }
 }
 
+/** Merges `change` into the stored consent (07 §8.6). */
 export async function writeAiConsent(
   db: Db,
   familyId: string,
-  consent: AiConsentRequest,
+  change: AiConsentRequest,
   now: number,
 ): Promise<void> {
+  // A merge: a feature the request leaves out keeps its stored value.
+  const consent: AiConsent = { ...(await readAiConsent(db, familyId)), ...change };
   const valueJson = JSON.stringify(consent);
   await db
     .insert(settings)

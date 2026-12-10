@@ -2,7 +2,7 @@
 
 import type { AgeBand, ChildContext, ChildProfile, ChildSettings } from '@number-island/shared';
 
-const AGE_BAND: Record<ChildProfile['grade'], AgeBand> = {
+export const AGE_BAND: Record<ChildProfile['grade'], AgeBand> = {
   K: '5-6',
   '1': '5-6',
   '2': '7-8',

@@ -4,6 +4,8 @@
 
 import {
   type AiConsentRequest,
+  type ParentSummaryRequest,
+  type ParentSummaryResponse,
   type ApiErrorCode,
   apiErrorBodySchema,
   apiRoutes,
@@ -99,6 +101,8 @@ export interface ParentApi {
   revokeDevice(id: string): Promise<void>;
   /** The parent's AI consent on the server (07 §8.6; parent session only). */
   aiConsent(body: AiConsentRequest): Promise<void>;
+  /** AI's wording of a week's summary (07 §5; parent session only); null = show the template. */
+  parentSummary(body: ParentSummaryRequest, signal?: AbortSignal): Promise<ParentSummaryResponse>;
 }
 
 export function createParentApi(fetchImpl?: FetchLike): ParentApi {
@@ -117,6 +121,8 @@ export function createParentApi(fetchImpl?: FetchLike): ParentApi {
     aiConsent: async (body) => {
       await call(f, apiRoutes.aiConsent, { body });
     },
+    parentSummary: (body, signal) =>
+      call(f, apiRoutes.aiParentSummary, signal ? { body, signal } : { body }),
     revokeDevice: async (id) => {
       const route = apiRoutes.revokeDevice;
       await call(f, { ...route, path: route.path.replace(':id', encodeURIComponent(id)) });
