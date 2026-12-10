@@ -605,14 +605,14 @@ const AI_FEATURES: {
   {
     key: 'parentSummary',
     title: 'Weekly summary for you',
-    body: 'A plain-language summary of the week’s progress in the parent area.',
+    body: 'A plain-language summary of the week’s progress in the parent area. Not available yet: your choice is kept for when it is.',
     provider: 'summary',
     keyName: 'OPENAI_API_KEY',
   },
   {
     key: 'avatarPhoto',
     title: 'Make a character from a photo',
-    body: 'In the parent area, a photo suggests a look for the character creator. The photo is never stored.',
+    body: 'In the parent area, a photo suggests a look for the character creator. The photo is never stored. Not available yet: your choice is kept for when it is.',
     provider: 'vision',
     keyName: 'ANTHROPIC_API_KEY',
   },

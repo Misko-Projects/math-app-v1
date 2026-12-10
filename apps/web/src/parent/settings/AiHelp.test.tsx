@@ -101,6 +101,9 @@ describe('the AI help state', () => {
       model: 'gpt-4o-mini',
       monthlyUsd: 10,
     });
+    // An older server, with no model or budget in its health: ready, with neither sentence.
+    const { aiBudget: _budget, aiModels: _models, ...older } = health();
+    expect(aiHelpState(older)).toEqual({ kind: 'ready', model: null, monthlyUsd: null });
     expect(providerOf('gpt-4o-mini')).toBe('OpenAI');
     expect(providerOf('claude-haiku')).toBe('Anthropic');
     expect(providerOf('mock-feedback')).toBe('test');
