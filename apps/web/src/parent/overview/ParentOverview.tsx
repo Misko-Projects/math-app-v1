@@ -135,6 +135,7 @@ export function ParentOverview() {
         events,
         state: data.state,
         graph,
+        misconceptions: content.misconceptions,
         timezone,
         now,
       };

@@ -10,6 +10,7 @@ import {
   isEvent,
   learnerModelFor,
   mathDensity,
+  misconceptionAlerts,
   skillMap,
   timeSignals,
 } from '@number-island/engine/shell';
@@ -18,6 +19,7 @@ import type {
   ChildId,
   LearnerState,
   MisconceptionId,
+  MisconceptionSpec,
   SkillGraph,
   SkillId,
 } from '@number-island/shared';
@@ -36,8 +38,6 @@ export function lastWeekStart(now: number, timezone: string): string {
 
 /** Skills, misconceptions and lists the template and the request carry at most. */
 export const UPCOMING_LIMIT = 5;
-/** A misconception noticed this many times in the week is worth a line. */
-export const WATCH_MIN = 2;
 
 export interface WeekStats {
   weekStart: string;
@@ -50,7 +50,11 @@ export interface WeekStats {
   inProgress: SkillId[];
   /** Ready to start now. */
   upcoming: SkillId[];
-  /** Noticed at least `WATCH_MIN` times in the week, most often first. */
+  /**
+   * What the Overview's alert rule (`misconceptionAlerts`: the last tries on a skill) flagged at the
+   * end of the week, kept when its newest match fell in the week; most often first. The card and
+   * "Things to know" use one rule, so the page never says two different things.
+   */
   misconceptions: { id: MisconceptionId; count: number }[];
   /** First tries of the week against the game's aim; null with no first try. */
   accuracy: 'low' | 'medium' | 'high' | null;
@@ -67,13 +71,15 @@ export interface WeekInput {
   events: readonly AnyEventEnvelope[];
   state: LearnerState | null;
   graph: SkillGraph;
+  misconceptions: readonly MisconceptionSpec[];
   timezone: string;
   now: number;
   weekStart: string;
 }
 
 export function weekStats(input: WeekInput): WeekStats {
-  const { childId, isK, events, state, graph, timezone, now, weekStart } = input;
+  const { childId, isK, events, state, graph, misconceptions: specs, timezone, now, weekStart } =
+    input;
   const inWeek = (ts: number) => weekStartOf(ts, timezone) === weekStart;
   const week = events.filter((e) => inWeek(e.ts));
 
@@ -91,13 +97,11 @@ export function weekStats(input: WeekInput): WeekStats {
     : [];
 
   const practised = new Map<SkillId, number>();
-  const seen = new Map<MisconceptionId, number>();
   let attempts = 0;
   for (const e of week) {
     if (!isEvent(e, 'attempt') || e.payload.context === 'placement') continue;
     attempts++;
     practised.set(e.payload.skillId, (practised.get(e.payload.skillId) ?? 0) + 1);
-    for (const id of new Set(e.payload.misconceptionIds)) seen.set(id, (seen.get(id) ?? 0) + 1);
   }
   const masteredSet = new Set(mastered);
   const order = new Map(graph.nodes.map((id, i) => [id, i]));
@@ -115,8 +119,14 @@ export function weekStats(input: WeekInput): WeekStats {
       .map((e) => e.skillId as SkillId);
   }
 
+  // The alert rule as it stood when the week ended: only tries up to the week's end count.
+  const upToWeekEnd = events.filter((e) => weekStartOf(e.ts, timezone) <= weekStart);
+  const seen = new Map<MisconceptionId, number>();
+  for (const a of misconceptionAlerts(upToWeekEnd, childId, specs)) {
+    if (!inWeek(a.lastTs)) continue;
+    seen.set(a.misconceptionId, (seen.get(a.misconceptionId) ?? 0) + a.count);
+  }
   const misconceptions = [...seen]
-    .filter(([, n]) => n >= WATCH_MIN)
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
     .map(([id, count]) => ({ id, count }));
 

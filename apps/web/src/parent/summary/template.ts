@@ -43,7 +43,10 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-/** "Ada sometimes counts the starting number when counting on. Seen 3 times last week." */
+/**
+ * "Ada sometimes counts the starting number when counting on. Seen in 3 recent tries last week."
+ * The count is the alert rule's: matches among the last tries on a skill (`weekStats`).
+ */
 export function watchLine(
   ctx: Pick<TemplateContext, 'name' | 'misconception'>,
   id: MisconceptionId,
@@ -53,7 +56,7 @@ export function watchLine(
   const spec = ctx.misconception(id);
   if (!spec) return null;
   const words = WATCH_WORDING[id] ?? lowerFirst(spec.name.trim());
-  return `${ctx.name} sometimes ${words}. Seen ${plural(count, 'time')} ${WHEN[period]}.`;
+  return `${ctx.name} sometimes ${words}. Seen in ${plural(count, 'recent try', 'recent tries')} ${WHEN[period]}.`;
 }
 
 export const ACCURACY_LINES: Record<'low' | 'medium' | 'high', string> = {

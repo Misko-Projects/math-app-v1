@@ -75,7 +75,7 @@ describe('the template', () => {
       ACCURACY_LINES.medium,
     ]);
     expect(t.watchFor).toEqual([
-      'Ada sometimes counts the starting number when counting on. Seen 3 times last week.',
+      'Ada sometimes counts the starting number when counting on. Seen in 3 recent tries last week.',
     ]);
     expect(t.tryAtHome).toHaveLength(2);
     expect(t.tryAtHome[0]).toBe(specs.get('MC.count-start-number')?.parentTip?.trim());
@@ -141,7 +141,7 @@ describe('the template', () => {
       'this',
     );
     expect(t.headline).toBe('Ada kept practising 1 skill so far this week.');
-    expect(t.watchFor[0]).toMatch(/Seen 2 times so far this week\.$/);
+    expect(t.watchFor[0]).toMatch(/Seen in 2 recent tries so far this week\.$/);
   });
 
   it('lists name two skills, then how many more', () => {
@@ -165,9 +165,11 @@ describe('watch lines', () => {
       const line = watchLine(ctx('Ada'), m.id as MisconceptionId, 2, 'last');
       expect(line, m.id).not.toBeNull();
       // A verb in the third person follows, the sentence ends once, and "it" never means the child.
-      expect(line, m.id).toMatch(/^Ada sometimes [a-z][a-z-]*s\b[^]*\. Seen 2 times last week\.$/);
+      expect(line, m.id).toMatch(/^Ada sometimes [a-z][a-z-]*s\b[^]*\. Seen in 2 recent tries last week\.$/);
       expect(line, m.id).not.toMatch(/\b(?:it|its) (?:sees|thinks|knows)\b/);
       expect(line, m.id).not.toMatch(/\bsometimes (?:always|with|when|never)\b/i);
+      // Classroom slang a parent may not use: "timesing" reads as "multiplying".
+      expect(line, m.id).not.toMatch(/timesing/i);
       lines.push(`- ${m.id}: ${line}`);
     }
     expect(lines.length).toBe(compiled.misconceptions.length);
