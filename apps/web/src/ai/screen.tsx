@@ -108,14 +108,13 @@ export async function playHelper(
 
 /**
  * The helper's turn on the play screen. What is on show (`showing`) and whether it talks
- * (`talking`) follow the turn; the line goes into the log (`shown`) only when its words are on
- * screen, after the introduction. A helper that is gone (`alive` false: dismissed, or the screen
- * left any way) shows, says and records nothing more.
+ * (`talking`) follow the turn. A helper that is gone (`alive` false: dismissed, or the screen
+ * left any way) shows and says nothing more. The log is not written here: `HelperCard` records the
+ * line once its words are committed to the screen.
  */
 export async function runHelperTurn(
   audio: HelperAudio,
-  helper: { line: AiFeedbackLine; intro: boolean; shown: (words: string) => void },
-  narrationText: NarrationText,
+  helper: { line: AiFeedbackLine; intro: boolean },
   view: {
     alive: () => boolean;
     showing: (what: 'intro' | 'line') => void;
@@ -127,10 +126,7 @@ export async function runHelperTurn(
   view.talking(true);
   await playHelper(audio, helper.line, helper.intro, {
     alive: view.alive,
-    onLine: () => {
-      view.showing('line');
-      helper.shown(helperWords(helper.line, narrationText));
-    },
+    onLine: () => view.showing('line'),
     ...(view.wait ? { wait: view.wait } : {}),
   });
   if (view.alive()) view.talking(false);
@@ -144,10 +140,16 @@ export interface HelperCardProps {
   talking: boolean;
   /** A tap on the helper says its line again. */
   onReplay: () => void;
+  /**
+   * The line's words are on screen (committed, never before): called once per line, with the
+   * words shown. The log row and the event are written from here, so a helper dismissed or left
+   * before its line shows records nothing.
+   */
+  onShown: (words: string) => void;
 }
 
 /** The helper and its words. */
-export function HelperCard({ line, showing, talking, onReplay }: HelperCardProps) {
+export function HelperCard({ line, showing, talking, onReplay, onShown }: HelperCardProps) {
   const narrationText = useNarrationText();
   const shown =
     showing === 'intro'
@@ -163,6 +165,15 @@ export function HelperCard({ line, showing, talking, onReplay }: HelperCardProps
     const next = smallerSize(size);
     if (height > HELPER_MAX_HEIGHT_PX && next) setFit({ words: shown, size: next });
   }, [size, shown]);
+  // Runs after the line's words are committed: once per line.
+  const recorded = useRef<AiFeedbackLine | null>(null);
+  const onShownNow = useRef(onShown);
+  onShownNow.current = onShown;
+  useEffect(() => {
+    if (showing !== 'line' || recorded.current === line) return;
+    recorded.current = line;
+    onShownNow.current(shown);
+  }, [showing, line, shown]);
   const [state, setState] = useState<'appear' | 'talk' | 'idle'>('appear');
   useEffect(() => {
     const t = setTimeout(() => setState('idle'), 600);

@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AI_HELPER_NAME, type AiFeedbackLine, type NarrationKey } from '@number-island/shared';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HELPER_INTRO,
@@ -86,44 +87,48 @@ describe('the helper’s turn', () => {
     expect(audio.sayText).not.toHaveBeenCalled();
   });
 
-  it('on the play screen: the line is logged only when its words show, after the introduction', async () => {
+  it('on the play screen: the introduction, then the line, then quiet', async () => {
     const { audio, said } = fakeAudio();
     const steps: string[] = [];
-    const shown = vi.fn((words: string) => steps.push(`logged ${words}`));
-    await runHelperTurn(audio, { line: LINE, intro: true, shown }, (k) => k, {
-      alive: () => true,
-      showing: (what) => steps.push(`showing ${what}`),
-      talking: (on) => steps.push(`talking ${on}`),
-      wait: async () => {
-        steps.push(`intro said: ${said.length}`);
+    await runHelperTurn(
+      audio,
+      { line: LINE, intro: true },
+      {
+        alive: () => true,
+        showing: (what) => steps.push(`showing ${what}`),
+        talking: (on) => steps.push(`talking ${on}`),
+        wait: async () => {
+          steps.push(`intro said: ${said.length}`);
+        },
       },
-    });
+    );
     expect(steps).toEqual([
       'showing intro',
       'talking true',
       'intro said: 1',
       'showing line',
-      'logged Touch each one as you count.',
       'talking false',
     ]);
   });
 
-  it('on the play screen: dismissed or left during the introduction, nothing is logged, shown or said', async () => {
+  it('on the play screen: dismissed or left during the introduction, the line is never shown or said', async () => {
     const { audio, said } = fakeAudio();
     let alive = true;
-    const shown = vi.fn();
     const showing: string[] = [];
     const talking: boolean[] = [];
-    await runHelperTurn(audio, { line: LINE, intro: true, shown }, (k) => k, {
-      alive: () => alive,
-      showing: (what) => showing.push(what),
-      talking: (on) => talking.push(on),
-      // The child dismisses the helper, or the screen goes away, while the introduction is on.
-      wait: async () => {
-        alive = false;
+    await runHelperTurn(
+      audio,
+      { line: LINE, intro: true },
+      {
+        alive: () => alive,
+        showing: (what) => showing.push(what),
+        talking: (on) => talking.push(on),
+        // The child dismisses the helper, or the screen goes away, while the introduction is on.
+        wait: async () => {
+          alive = false;
+        },
       },
-    });
-    expect(shown).not.toHaveBeenCalled();
+    );
     expect(showing).toEqual(['intro']);
     expect(talking).toEqual([true]);
     expect(said).toEqual([HELPER_INTRO.join(' ')]);
@@ -138,15 +143,90 @@ describe('the helper’s turn', () => {
   });
 });
 
+/** The play screen's part: the card is up until dismissed; what it shows comes from the turn. */
+function Host({
+  onShown,
+  control,
+}: {
+  onShown: (words: string) => void;
+  control: { show?: (what: 'intro' | 'line') => void; dismiss?: () => void };
+}) {
+  const [up, setUp] = useState(true);
+  const [showing, setShowing] = useState<'intro' | 'line'>('intro');
+  control.show = setShowing;
+  control.dismiss = () => setUp(false);
+  return up ? (
+    <HelperCard
+      line={LINE}
+      showing={showing}
+      talking={false}
+      onReplay={() => {}}
+      onShown={onShown}
+    />
+  ) : null;
+}
+
+describe('the helper card’s log', () => {
+  it('records the line once, with its words, after they are committed to the screen', () => {
+    const shown = vi.fn();
+    const control: Parameters<typeof Host>[0]['control'] = {};
+    render(<Host onShown={shown} control={control} />);
+    expect(shown).not.toHaveBeenCalled(); // the introduction is not the line
+    act(() => control.show?.('line'));
+    expect(screen.getByTestId('ai-helper').textContent).toContain('Touch each one as you count.');
+    expect(shown).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveBeenCalledWith('Touch each one as you count.');
+    act(() => control.show?.('line'));
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
+  it('a dismissal before the line commits records nothing, and its words never show', () => {
+    const shown = vi.fn();
+    const control: Parameters<typeof Host>[0]['control'] = {};
+    render(<Host onShown={shown} control={control} />);
+    // The introduction ends (the line is queued) and a tap dismisses the helper before React
+    // commits that update.
+    act(() => {
+      control.show?.('line');
+      control.dismiss?.();
+    });
+    expect(screen.queryByTestId('ai-helper')).toBeNull();
+    expect(screen.queryByText(/Touch each one/)).toBeNull();
+    expect(shown).not.toHaveBeenCalled();
+  });
+
+  it('a screen left during the introduction records nothing', () => {
+    const shown = vi.fn();
+    const control: Parameters<typeof Host>[0]['control'] = {};
+    const { unmount } = render(<Host onShown={shown} control={control} />);
+    unmount();
+    expect(shown).not.toHaveBeenCalled();
+  });
+});
+
 describe('the helper card', () => {
   it('shows the introduction alone, then the line alone', () => {
     const { rerender } = render(
-      <HelperCard line={LINE} showing="intro" talking={false} onReplay={() => {}} />,
+      <HelperCard
+        line={LINE}
+        showing="intro"
+        talking={false}
+        onReplay={() => {}}
+        onShown={() => {}}
+      />,
     );
     const card = screen.getByTestId('ai-helper');
     expect(card.dataset.showing).toBe('intro');
     expect(card.textContent).not.toContain('Touch each one');
-    rerender(<HelperCard line={LINE} showing="line" talking={false} onReplay={() => {}} />);
+    rerender(
+      <HelperCard
+        line={LINE}
+        showing="line"
+        talking={false}
+        onReplay={() => {}}
+        onShown={() => {}}
+      />,
+    );
     expect(card.dataset.showing).toBe('line');
     expect(card.textContent).toContain('Touch each one as you count.');
   });
@@ -168,7 +248,15 @@ describe('the helper card', () => {
           y: 0,
         } as DOMRect;
       });
-    render(<HelperCard line={LINE} showing="line" talking={false} onReplay={() => {}} />);
+    render(
+      <HelperCard
+        line={LINE}
+        showing="line"
+        talking={false}
+        onReplay={() => {}}
+        onShown={() => {}}
+      />,
+    );
     expect(screen.getByTestId('ai-helper').dataset.size).toBe('s');
     expect(heights.s).toBeLessThanOrEqual(HELPER_MAX_HEIGHT_PX);
     spy.mockRestore();
@@ -179,7 +267,15 @@ describe('the helper card', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       height: 56,
     } as DOMRect);
-    render(<HelperCard line={LINE} showing="line" talking={false} onReplay={() => {}} />);
+    render(
+      <HelperCard
+        line={LINE}
+        showing="line"
+        talking={false}
+        onReplay={() => {}}
+        onShown={() => {}}
+      />,
+    );
     act(() => {});
     expect(screen.getByTestId('ai-helper').dataset.size).toBe('l');
   });

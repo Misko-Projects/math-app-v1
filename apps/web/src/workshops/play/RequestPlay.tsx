@@ -44,7 +44,6 @@ import {
   icons,
   ReplayButton,
   SpeechBubble,
-  useNarrationText,
   type WidgetDemo,
 } from '@number-island/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -168,7 +167,6 @@ export function RequestPlay({
   // The AI helper's line (07 §2, §7): it arrived in time, and shows (`up`) once the screen's own
   // lines are over. Any action of the child's, or a tap anywhere else, dismisses it; a line that
   // never shows records nothing. `helperGen` drops a line whose answer the child has moved past.
-  const narrationText = useNarrationText();
   const [helper, setHelper] = useState<{
     line: AiFeedbackLine;
     intro: boolean;
@@ -638,19 +636,20 @@ export function RequestPlay({
 
   // The helper shows once the screen's own lines are over: the item waits for an answer again,
   // or for "next". It says its words after the line in progress. The line goes into the log when
-  // its words are on screen (after the introduction), never for a line dismissed before that.
-  // A helper that is gone (dismissed, or the screen left any way) shows and says nothing more.
+  // its words are committed to the screen (HelperCard's `onShown`, after the introduction), never
+  // for a line dismissed before that. A helper that is gone (dismissed, or the screen left any
+  // way) shows and says nothing more.
   useEffect(() => {
     if (!helper || helper.up || (phase !== 'answer' && phase !== 'feedback')) return;
     const gen = helperGen.current;
     const alive = () => helperGen.current === gen && mounted.current && !left.current;
     setHelper({ ...helper, up: true });
-    void helper.ui.runHelperTurn(audio, helper, narrationText, {
+    void helper.ui.runHelperTurn(audio, helper, {
       alive,
       showing: setHelperShowing,
       talking: setHelperTalking,
     });
-  }, [helper, phase, audio, narrationText]);
+  }, [helper, phase, audio]);
 
   // A tap anywhere but on the helper dismisses it (07 §7).
   const helperUp = Boolean(helper?.up);
@@ -795,6 +794,7 @@ export function RequestPlay({
                   : helper.ui.sayLine(audio, helper.line);
               void said.then(() => setHelperTalking(false));
             }}
+            onShown={helper.shown}
           />
         ) : null
       }
