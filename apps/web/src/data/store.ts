@@ -63,6 +63,7 @@ import type {
 } from './db';
 import { toEnvelope } from './db';
 import { isMeasuredInitial, isStrandPayment } from './placementEvents';
+import { forgetSavedSummaries } from './savedSummaries';
 import {
   applyRow,
   childOfSkillsKey,
@@ -437,6 +438,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     await db.settings.bulkDelete(settings);
     await db.aiLog.bulkDelete(ai);
     await db.projections.bulkDelete(rows);
+    // The parent area's saved AI summaries of these children (`savedSummaries`).
+    forgetSavedSummaries(children);
     return events.length + profiles.length + settings.length + ai.length + rows.length > 0;
   }
 

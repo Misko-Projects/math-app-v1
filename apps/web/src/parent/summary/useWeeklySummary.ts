@@ -12,6 +12,11 @@ import {
   parentSummarySchema,
 } from '@number-island/shared';
 import { useEffect, useMemo, useState } from 'react';
+import {
+  forgetSavedSummaries,
+  SAVED_SUMMARY_PREFIX as PREFIX,
+  savedSummaryKey as keyOf,
+} from '../../data/savedSummaries';
 import { AGE_BAND } from '../../runner/childContext';
 import type { ParentApi } from '../api';
 import type { WeekStats } from './week';
@@ -54,10 +59,6 @@ function storage(): Storage | null {
   }
 }
 
-function keyOf(childId: ChildId, weekStart: string): string {
-  return `${PREFIX}${childId.toLowerCase()}:${weekStart}`;
-}
-
 export function readSaved(childId: ChildId, weekStart: string): Saved | null {
   try {
     const raw = storage()?.getItem(keyOf(childId, weekStart));
@@ -96,18 +97,7 @@ export function writeSaved(childId: ChildId, weekStart: string, saved: Saved): v
 
 /** Forgets every saved reply (the switch turned off). */
 export function clearSaved(): void {
-  const s = storage();
-  if (!s) return;
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < s.length; i++) {
-      const key = s.key(i);
-      if (key?.startsWith(PREFIX)) keys.push(key);
-    }
-    for (const k of keys) s.removeItem(k);
-  } catch {
-    // nothing to do
-  }
+  forgetSavedSummaries();
 }
 
 export type AiSummaryState =

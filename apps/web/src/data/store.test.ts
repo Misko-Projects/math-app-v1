@@ -21,6 +21,7 @@ import {
 } from '@number-island/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dataHash, PROJECTION_VERSION } from './projections';
+import { savedSummaryKey } from './savedSummaries';
 import type { DataStore } from './store';
 import { DataStoreError } from './store';
 import {
@@ -332,6 +333,9 @@ describe('tombstones (08 §4)', () => {
       { childId: CHILD_K },
     );
     await store.logAi({ childId: CHILD_K, skillId: null, text: 'Nice counting!' });
+    // The parent area's saved AI summaries: the deleted child's go, the other child's stay.
+    localStorage.setItem(savedSummaryKey(CHILD_K, '2026-11-02'), '{}');
+    localStorage.setItem(savedSummaryKey(CHILD_G2, '2026-11-02'), '{}');
 
     // Server-authored tombstone (02 §5.9 S2); the id case differs (compared case-insensitively).
     const tomb = serverEvent(
@@ -355,6 +359,9 @@ describe('tombstones (08 §4)', () => {
     expect(await store.skillStates(CHILD_K)).toBeNull();
     expect(await store.deletedChildren()).toEqual(new Set([CHILD_K]));
     expect(await store.db.projections.get(`skills:${CHILD_K}`)).toBeUndefined();
+    expect(localStorage.getItem(savedSummaryKey(CHILD_K, '2026-11-02'))).toBeNull();
+    expect(localStorage.getItem(savedSummaryKey(CHILD_G2, '2026-11-02'))).toBe('{}');
+    localStorage.clear();
 
     const { gameData } = fixtureContent();
     expect(await store.island()).toEqual(foldIsland(events, gameData));
@@ -395,8 +402,10 @@ describe('tombstones (08 §4)', () => {
       { ...stray, synced: 1 },
     ]);
     db.close();
+    localStorage.setItem(savedSummaryKey(CHILD_K, '2026-11-02'), '{}');
     const store = await track(env.open());
     expect((await store.events()).map((e) => e.id)).toEqual([tomb.id]);
+    expect(localStorage.getItem(savedSummaryKey(CHILD_K, '2026-11-02'))).toBeNull();
     expect((await store.island()).name).toBeNull();
   });
 });
