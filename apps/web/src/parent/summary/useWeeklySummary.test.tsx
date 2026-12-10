@@ -43,6 +43,9 @@ const SUMMARY: ParentSummary = {
   tryAtHome: ['Count spoons.', 'Count steps.'],
 };
 
+const STATS = stats();
+const NOW_FN = () => NOW;
+
 function api(reply: () => Promise<{ summary: ParentSummary | null }>) {
   return { parentSummary: vi.fn(reply) } as unknown as ParentApi & {
     parentSummary: ReturnType<typeof vi.fn>;
@@ -145,6 +148,61 @@ describe('useWeeklySummary', () => {
     const later = hook(a, { now: NOW + NULL_KEEP_MS + 1 });
     await waitFor(() => expect(later.result.current).toEqual({ kind: 'none' }));
     expect(a.parentSummary).toHaveBeenCalledTimes(2);
+  });
+
+  it('no AI version: asked once more after the next sync (a switch just turned on), not after every sync', async () => {
+    const a = api(async () => ({ summary: null }));
+    let syncedAt: number | null = 100;
+    const { result, rerender } = renderHook(() =>
+      useWeeklySummary({
+        api: a,
+        childId: ADA,
+        grade: '1',
+        stats: STATS,
+        enabled: true,
+        now: NOW_FN,
+        syncedAt,
+      }),
+    );
+    await waitFor(() => expect(result.current).toEqual({ kind: 'none' }));
+    expect(a.parentSummary).toHaveBeenCalledTimes(1);
+    // The same sync seen again: nothing new.
+    rerender();
+    await act(async () => {});
+    expect(a.parentSummary).toHaveBeenCalledTimes(1);
+    // A sync completes after the answer (the switch has reached the server): asked once more.
+    syncedAt = 200;
+    rerender();
+    await waitFor(() => expect(a.parentSummary).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current).toEqual({ kind: 'none' }));
+    // Later syncs do not ask again within the hour.
+    syncedAt = 300;
+    rerender();
+    await act(async () => {});
+    expect(a.parentSummary).toHaveBeenCalledTimes(2);
+  });
+
+  it('a sync while a request is on its way does not interrupt it', async () => {
+    let answer: (v: { summary: ParentSummary | null }) => void = () => {};
+    const a = api(() => new Promise((r) => (answer = r)));
+    let syncedAt: number | null = 100;
+    const { result, rerender } = renderHook(() =>
+      useWeeklySummary({
+        api: a,
+        childId: ADA,
+        grade: '1',
+        stats: STATS,
+        enabled: true,
+        now: NOW_FN,
+        syncedAt,
+      }),
+    );
+    await act(async () => {});
+    syncedAt = 200;
+    rerender();
+    await act(async () => answer({ summary: SUMMARY }));
+    expect(result.current).toEqual({ kind: 'ai', summary: SUMMARY });
+    expect(a.parentSummary).toHaveBeenCalledTimes(1);
   });
 
   it('a failed request (offline, server error) shows the template and is not saved', async () => {

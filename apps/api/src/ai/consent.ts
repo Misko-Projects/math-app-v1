@@ -36,14 +36,18 @@ export async function writeAiConsent(
   change: AiConsentRequest,
   now: number,
 ): Promise<void> {
-  // A merge: a feature the request leaves out keeps its stored value.
-  const consent: AiConsent = { ...(await readAiConsent(db, familyId)), ...change };
-  const valueJson = JSON.stringify(consent);
-  await db
-    .insert(settings)
-    .values({ familyId, key: AI_CONSENT_KEY, valueJson, updatedAt: now })
-    .onConflictDoUpdate({
-      target: [settings.familyId, settings.key],
-      set: { valueJson, updatedAt: now },
-    });
+  // A merge in one statement: a feature the request leaves out keeps its stored value, and two
+  // parents changing different features at once both keep their change. A stored row that does
+  // not parse is replaced (it reads as all off).
+  const fresh = JSON.stringify({ ...NONE, ...change });
+  await db.$client
+    .prepare(
+      `INSERT INTO settings (family_id, key, value_json, updated_at) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (family_id, key) DO UPDATE SET
+         value_json = CASE WHEN json_valid(settings.value_json)
+           THEN json_patch(settings.value_json, ?5) ELSE excluded.value_json END,
+         updated_at = ?4`,
+    )
+    .bind(familyId, AI_CONSENT_KEY, fresh, now, JSON.stringify(change))
+    .run();
 }

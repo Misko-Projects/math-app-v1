@@ -3,7 +3,7 @@
 
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
-import { misconceptionAlerts } from '@number-island/engine/shell';
+import { foldLearnerState, misconceptionAlerts } from '@number-island/engine/shell';
 import type {
   AnyEventEnvelope,
   AttemptPayload,
@@ -116,5 +116,53 @@ describe('watch for: the alert rule at the end of last week', () => {
   it('leaves out an alert whose newest match was before the week', () => {
     const events = [attempt(LAST_MONDAY - 3 * DAY, true), attempt(LAST_MONDAY - 2 * DAY, true)];
     expect(stats(events).misconceptions).toEqual([]);
+  });
+});
+
+describe('a week that is over reads as it stood on its last day', () => {
+  function override(ts: number, to: 'mastered' | 'reset'): AnyEventEnvelope {
+    return {
+      id: `e${String(++seq).padStart(6, '0')}`,
+      familyId: 'fam-1',
+      childId: ADA,
+      deviceId: 'dev-1',
+      ts,
+      type: 'skill.override',
+      v: 1,
+      contentVersion: 'test',
+      payload: { skillId: SKILL, to },
+    } as AnyEventEnvelope;
+  }
+  const withState = (events: AnyEventEnvelope[]) =>
+    weekStats({
+      childId: ADA,
+      isK: false,
+      events,
+      state: foldLearnerState(events, graph, { childId: ADA }),
+      graph,
+      misconceptions,
+      timezone: TZ,
+      now: NOW,
+      weekStart: lastWeekStart(NOW, TZ),
+    });
+
+  it('a skill practised last week and marked learned this Monday stays in last week’s practice', () => {
+    const lastWeek = [0, 1, 2].map((i) => attempt(LAST_MONDAY + i * HOUR, false));
+    const before = withState(lastWeek);
+    expect(before.inProgress).toEqual([SKILL]);
+    const all = [...lastWeek, override(THIS_MONDAY, 'mastered')];
+    // Today's state has the mark, which would have dropped the skill from last week's list.
+    expect(foldLearnerState(all, graph, { childId: ADA }).skills[SKILL]?.masteredAt).not.toBeNull();
+    expect(withState(all)).toEqual(before);
+  });
+
+  it('this week’s play, mistakes, marks and resets never change last week’s numbers or request', () => {
+    const lastWeek = [0, 1, 2].map((i) => attempt(LAST_MONDAY + i * HOUR, i < 2));
+    const later = [
+      ...[0, 1, 2, 3].map((i) => attempt(THIS_MONDAY + i * 60_000, i % 2 === 0)),
+      override(THIS_MONDAY + DAY, 'mastered'),
+      override(THIS_MONDAY + DAY + HOUR, 'reset'),
+    ];
+    expect(withState([...lastWeek, ...later])).toEqual(withState(lastWeek));
   });
 });

@@ -26,6 +26,8 @@ export interface TemplateContext {
 export type Period = 'last' | 'this';
 
 const WHEN: Record<Period, string> = { last: 'last week', this: 'so far this week' };
+/** The alert's count is a rolling one (the latest tries on a skill), as of the week's end. */
+const UP_TO: Record<Period, string> = { last: 'up to the end of last week', this: 'up to now' };
 
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -44,7 +46,7 @@ function lowerFirst(text: string): string {
 }
 
 /**
- * "Ada sometimes counts the starting number when counting on. Seen in 3 recent tries last week."
+ * "Ada sometimes counts the starting number when counting on. Seen in 3 of the latest tries up to the end of last week."
  * The count is the alert rule's: matches among the last tries on a skill (`weekStats`).
  */
 export function watchLine(
@@ -56,7 +58,7 @@ export function watchLine(
   const spec = ctx.misconception(id);
   if (!spec) return null;
   const words = WATCH_WORDING[id] ?? lowerFirst(spec.name.trim());
-  return `${ctx.name} sometimes ${words}. Seen in ${plural(count, 'recent try', 'recent tries')} ${WHEN[period]}.`;
+  return `${ctx.name} sometimes ${words}. Seen in ${count} of the latest tries ${UP_TO[period]}.`;
 }
 
 export const ACCURACY_LINES: Record<'low' | 'medium' | 'high', string> = {

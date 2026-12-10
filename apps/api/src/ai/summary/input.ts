@@ -71,7 +71,9 @@ export function buildSummaryInput(body: ParentSummaryRequest, now: number): Summ
   const seen = new Map<string, number>();
   for (const m of body.misconceptions) {
     if (MISCONCEPTIONS[m.id] === undefined) return { ok: false, reason: 'misconception' };
-    seen.set(m.id, (seen.get(m.id) ?? 0) + m.count);
+    // The tablet sends each id once; a repeat could add up to any number (a birth year, say).
+    if (seen.has(m.id)) return { ok: false, reason: 'misconception' };
+    seen.set(m.id, m.count);
   }
   const patternsNoticed = [...seen]
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))

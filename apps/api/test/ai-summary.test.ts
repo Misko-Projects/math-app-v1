@@ -5,12 +5,14 @@ import {
   type ParentSummaryResponse,
 } from '@number-island/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { worstCaseMicros } from '../src/ai/config';
 import { readAiConsent } from '../src/ai/consent';
 import { readAiCache, writeAiCache } from '../src/ai/feedback/cache';
 import { MOCK_SUMMARY_HEADLINE, MockProvider } from '../src/ai/mock';
 import { resetModelStatusMemory } from '../src/ai/model-status';
 import { setProviderFactoryForTests } from '../src/ai/providers';
-import { SUMMARY_SYSTEM_PROMPT } from '../src/ai/summary/prompt';
+import { buildSummaryInput } from '../src/ai/summary/input';
+import { SUMMARY_MAX_TOKENS, SUMMARY_SYSTEM_PROMPT } from '../src/ai/summary/prompt';
 import { createDb } from '../src/db/client';
 import { app, scheduled } from '../src/index';
 import { aiEnv } from './ai-helpers';
@@ -178,7 +180,9 @@ describe('POST /api/ai/parent-summary', () => {
     const { cookie } = await summaryFamily({ children: 3 });
     const monday = lastMonday();
     const old = new Date(Date.parse(`${monday}T00:00:00Z`) - 63 * DAY).toISOString().slice(0, 10);
-    const thisWeek = new Date(Date.parse(`${monday}T00:00:00Z`) + 7 * DAY)
+    // Two weeks on: a week still to come on any day the test runs (last week's Monday + 7 is
+    // accepted from Sunday 10:00 UTC, when the next Monday has begun at UTC+14).
+    const thisWeek = new Date(Date.parse(`${monday}T00:00:00Z`) + 14 * DAY)
       .toISOString()
       .slice(0, 10);
     const tuesday = new Date(Date.parse(`${monday}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
@@ -210,6 +214,45 @@ describe('POST /api/ai/parent-summary', () => {
     const noConsent = await summaryFamily({ consent: false });
     expect(await summaryOf(await post(noConsent.cookie, request()))).toBeNull();
     expect(mock.calls).toHaveLength(0);
+  });
+
+  it('no live child: no provider call and no slot taken', async () => {
+    const { cookie } = await summaryFamily({ children: 0 });
+    expect(await summaryOf(await post(cookie, request()))).toBeNull();
+    expect(mock.calls).toHaveLength(0);
+    const [row] = await db()
+      .$client.prepare("SELECT calls FROM ai_usage WHERE feature = 'summary.week'")
+      .all()
+      .then((r) => r.results);
+    expect(row).toBeUndefined();
+  });
+
+  it('a repeated misconception id is refused: counts never add up to another number', async () => {
+    const { cookie } = await summaryFamily();
+    // Five valid entries for one id would add up to a birth year (2019).
+    const misconceptions = [500, 500, 500, 500, 19].map((count) => ({
+      id: 'MC.count-start-number',
+      count,
+    })) as ParentSummaryRequest['misconceptions'];
+    expect(await summaryOf(await post(cookie, request({ misconceptions })))).toBeNull();
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it('two consent changes at once both stay (one statement, no lost update)', async () => {
+    const family = await setupFamily();
+    const set = (body: unknown) => api('/api/ai/consent', { cookie: family.cookie, body });
+    const both = await Promise.all([set({ feedback: true }), set({ parentSummary: true })]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(await readAiConsent(db(), family.familyId)).toMatchObject({
+      feedback: true,
+      parentSummary: true,
+    });
+    // A withdrawal is never undone by a change to the other feature made at the same time.
+    await Promise.all([set({ feedback: false }), set({ parentSummary: true })]);
+    expect(await readAiConsent(db(), family.familyId)).toMatchObject({
+      feedback: false,
+      parentSummary: true,
+    });
   });
 
   it('consent merges: turning the summary on keeps the hints consent, and the other way round', async () => {
@@ -262,6 +305,27 @@ describe('POST /api/ai/parent-summary', () => {
     expect(await summaryOf(await post(cookie, request(), spent))).toBeNull();
     expect(mock.calls).toHaveLength(0);
     expect(await summaryOf(await post(cookie, request()))).not.toBeNull();
+  });
+
+  it('a call that reached the provider keeps the week’s slot, even when the budget stops its retry', async () => {
+    const { cookie } = await summaryFamily();
+    const body = request();
+    const built = buildSummaryInput(body, Date.now());
+    if (!built.ok) throw new Error('the fixture request is refused');
+    const worst = worstCaseMicros(
+      ['mock-1'],
+      SUMMARY_SYSTEM_PROMPT.length + JSON.stringify(built.value).length,
+      SUMMARY_MAX_TOKENS,
+    );
+    // Room for one reservation, not two: the lost connection keeps the first one booked.
+    const oneCall = summaryEnv({ AI_MONTHLY_BUDGET_USD: String((worst * 1.5) / 1_000_000) });
+    mock = new MockProvider({ '*': { error: 'network' } });
+    expect(await summaryOf(await post(cookie, body, oneCall))).toBeNull();
+    expect(mock.calls).toHaveLength(1);
+    // The one child's slot for the week is used: new numbers with money to spare are refused.
+    mock = new MockProvider();
+    expect(await summaryOf(await post(cookie, request()))).toBeNull();
+    expect(mock.calls).toHaveLength(0);
   });
 
   it('no key on the server: null and the slot is given back', async () => {

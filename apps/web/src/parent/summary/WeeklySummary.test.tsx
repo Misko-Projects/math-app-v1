@@ -20,7 +20,7 @@ const TEMPLATE: SummaryText = {
   headline: 'Ada played maths on 3 days last week, 42 minutes in all.',
   highlights: ['Learned: Add within 10.'],
   watchFor: [
-    'Ada sometimes counts the starting number when counting on. Seen in 3 recent tries last week.',
+    'Ada sometimes counts the starting number when counting on. Seen in 3 of the latest tries up to the end of last week.',
   ],
   tryAtHome: ['Count spoons.', 'Count steps.'],
 };

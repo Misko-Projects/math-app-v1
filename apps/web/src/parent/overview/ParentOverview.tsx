@@ -156,6 +156,7 @@ export function ParentOverview() {
     stats: week && !week.firstWeek ? week.last : null,
     enabled: settings?.family['ai.parentSummary'] ?? false,
     now,
+    syncedAt: syncState?.lastSyncAt ?? null,
   });
   // Switched off, here or on another tablet (after its sync): this tablet's saved AI wording goes.
   const summaryOff = settings !== undefined && !settings.family['ai.parentSummary'];

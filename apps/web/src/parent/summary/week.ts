@@ -7,6 +7,7 @@
 
 import {
   accuracyBand,
+  foldLearnerState,
   isEvent,
   learnerModelFor,
   mathDensity,
@@ -24,6 +25,7 @@ import type {
   SkillId,
 } from '@number-island/shared';
 import { weekStartOf } from '@number-island/shared';
+import { countedLearnerEvents } from '../../data/placementEvents';
 
 const DAY_MS = 86_400_000;
 
@@ -98,9 +100,22 @@ export function weekStats(input: WeekInput): WeekStats {
   const days = Object.values(minutesByDay).filter((m) => m >= 0.5).length;
   const sessions = week.filter((e) => isEvent(e, 'session.started')).length;
 
-  const mastered = state
+  // A week that is over is read as it stood on its last day: play, a mastery or a parent's reset
+  // after it never rewrites it (nor the request made from it). The week still going reads now.
+  const upToWeekEnd = events.filter((e) => weekStartOf(e.ts, timezone) <= weekStart);
+  const over = weekStart < weekStartOf(now, timezone);
+  const endState =
+    state && over
+      ? foldLearnerState(countedLearnerEvents(upToWeekEnd, childId, 'projection'), graph, {
+          childId,
+          isK,
+        })
+      : state;
+  const endNow = over ? upToWeekEnd.reduce((t, e) => Math.max(t, e.ts), 0) || now : now;
+
+  const mastered = endState
     ? graph.nodes.filter((id) => {
-        const st = state.skills[id];
+        const st = endState.skills[id];
         return st?.masteredAt != null && inWeek(st.masteredAt) && st.override !== 'mastered';
       })
     : [];
@@ -115,21 +130,20 @@ export function weekStats(input: WeekInput): WeekStats {
   const masteredSet = new Set(mastered);
   const order = new Map(graph.nodes.map((id, i) => [id, i]));
   const inProgress = [...practised]
-    .filter(([id]) => !masteredSet.has(id) && state?.skills[id]?.masteredAt == null)
+    .filter(([id]) => !masteredSet.has(id) && endState?.skills[id]?.masteredAt == null)
     .sort((a, b) => b[1] - a[1] || (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0))
     .map(([id]) => id);
 
   let upcoming: SkillId[] = [];
-  if (state) {
+  if (endState) {
     const model = learnerModelFor(graph, { childId, isK });
-    upcoming = skillMap(model, state, now)
+    upcoming = skillMap(model, endState, endNow)
       .filter((e) => e.status === 'ready')
       .slice(0, UPCOMING_LIMIT)
       .map((e) => e.skillId as SkillId);
   }
 
   // The alert rule as it stood when the week ended: only tries up to the week's end count.
-  const upToWeekEnd = events.filter((e) => weekStartOf(e.ts, timezone) <= weekStart);
   const seen = new Map<MisconceptionId, number>();
   for (const a of misconceptionAlerts(upToWeekEnd, childId, specs)) {
     if (!inWeek(a.lastTs)) continue;

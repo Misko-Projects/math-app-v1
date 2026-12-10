@@ -11,7 +11,7 @@ import {
   type ParentSummaryRequest,
   parentSummarySchema,
 } from '@number-island/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   forgetSavedSummaries,
   savedSummaryKey as keyOf,
@@ -48,6 +48,10 @@ interface Saved {
   request: string;
   summary: ParentSummary | null;
   at: number;
+  /** For a "no AI version" answer: this tablet's last sync when it came (`syncState.lastSyncAt`). */
+  syncAt?: number | null;
+  /** For a "no AI version" answer: it was already asked again after a sync. */
+  retried?: boolean;
 }
 
 function storage(): Storage | null {
@@ -105,14 +109,20 @@ export type AiSummaryState =
   | { kind: 'none' }
   | { kind: 'ai'; summary: ParentSummary };
 
-/** A saved reply still good for these numbers at `now`, or undefined to ask. */
+/**
+ * A saved reply still good for these numbers at `now`, or undefined to ask. A "no AI version"
+ * answer is asked again once after the next sync: a switch just turned on may not have reached the
+ * server when the Overview first asked.
+ */
 export function savedFor(
   saved: Saved | null,
   request: string,
   now: number,
+  syncedAt: number | null = null,
 ): AiSummaryState | undefined {
   if (!saved || saved.request !== request) return undefined;
   if (saved.summary) return { kind: 'ai', summary: saved.summary };
+  if (!saved.retried && syncedAt !== null && syncedAt !== (saved.syncAt ?? null)) return undefined;
   return now - saved.at < NULL_KEEP_MS ? { kind: 'none' } : undefined;
 }
 
@@ -124,8 +134,13 @@ export function useWeeklySummary(args: {
   /** `ai.parentSummary`, the family's synced switch. */
   enabled: boolean;
   now: () => number;
+  /** This tablet's last successful sync (`syncState.lastSyncAt`). */
+  syncedAt?: number | null;
 }): AiSummaryState {
   const { api, childId, grade, stats, enabled, now } = args;
+  const syncedAt = args.syncedAt ?? null;
+  const syncedRef = useRef(syncedAt);
+  syncedRef.current = syncedAt;
   // The request as text: the effect runs again only when the numbers change.
   const requestJson = useMemo(
     () =>
@@ -135,6 +150,11 @@ export function useWeeklySummary(args: {
     [stats, grade],
   );
   const [state, setState] = useState<AiSummaryState>({ kind: 'off' });
+  // A sync matters only to a "no AI version" answer; it never interrupts a request on its way (the
+  // key holds still while one is asked for).
+  const retryRef = useRef<number | null>(null);
+  if (state.kind === 'none') retryRef.current = syncedAt;
+  const retryKey = retryRef.current;
 
   useEffect(() => {
     if (!enabled || !childId || !requestJson) {
@@ -142,11 +162,14 @@ export function useWeeklySummary(args: {
       return;
     }
     const request = JSON.parse(requestJson) as ParentSummaryRequest;
-    const saved = savedFor(readSaved(childId, request.weekStart), requestJson, now());
+    const before = readSaved(childId, request.weekStart);
+    // retryKey is the last sync while a "no AI version" answer shows: a new one asks once more.
+    const saved = savedFor(before, requestJson, now(), retryKey ?? syncedRef.current);
     if (saved) {
       setState(saved);
       return;
     }
+    const again = before?.request === requestJson && before.summary === null;
     const ctl = new AbortController();
     setState({ kind: 'asking' });
     api.parentSummary(request, ctl.signal).then(
@@ -156,6 +179,8 @@ export function useWeeklySummary(args: {
           request: requestJson,
           summary: res.summary,
           at: now(),
+          syncAt: syncedRef.current,
+          retried: again,
         });
         setState(res.summary ? { kind: 'ai', summary: res.summary } : { kind: 'none' });
       },
@@ -165,7 +190,7 @@ export function useWeeklySummary(args: {
       },
     );
     return () => ctl.abort();
-  }, [api, childId, requestJson, enabled, now]);
+  }, [api, childId, requestJson, enabled, now, retryKey]);
 
   return state;
 }

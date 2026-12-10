@@ -75,7 +75,7 @@ describe('the template', () => {
       ACCURACY_LINES.medium,
     ]);
     expect(t.watchFor).toEqual([
-      'Ada sometimes counts the starting number when counting on. Seen in 3 recent tries last week.',
+      'Ada sometimes counts the starting number when counting on. Seen in 3 of the latest tries up to the end of last week.',
     ]);
     expect(t.tryAtHome).toHaveLength(2);
     expect(t.tryAtHome[0]).toBe(specs.get('MC.count-start-number')?.parentTip?.trim());
@@ -152,7 +152,7 @@ describe('the template', () => {
       'this',
     );
     expect(t.headline).toBe('Ada kept practising 1 skill so far this week.');
-    expect(t.watchFor[0]).toMatch(/Seen in 2 recent tries so far this week\.$/);
+    expect(t.watchFor[0]).toMatch(/Seen in 2 of the latest tries up to now\.$/);
   });
 
   it('lists name two skills, then how many more', () => {
@@ -177,7 +177,7 @@ describe('watch lines', () => {
       expect(line, m.id).not.toBeNull();
       // A verb in the third person follows, the sentence ends once, and "it" never means the child.
       expect(line, m.id).toMatch(
-        /^Ada sometimes [a-z][a-z-]*s\b[\s\S]*\. Seen in 2 recent tries last week\.$/,
+        /^Ada sometimes [a-z][a-z-]*s\b[\s\S]*\. Seen in 2 of the latest tries up to the end of last week\.$/,
       );
       expect(line, m.id).not.toMatch(/\b(?:it|its) (?:sees|thinks|knows)\b/);
       expect(line, m.id).not.toMatch(/\bsometimes (?:always|with|when|never)\b/i);

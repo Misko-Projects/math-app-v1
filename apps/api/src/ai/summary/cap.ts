@@ -16,13 +16,13 @@ export async function summaryCacheKey(input: SummaryProviderInput): Promise<stri
   return `summary:${await sha256Hex(canonicalJson({ v: 1, ...input }))}`;
 }
 
-/** Children of the family that are not deleted (at least 1, so a fresh family can ask). */
+/** Children of the family that are not deleted: the week's cap (0 when none is left). */
 export async function liveChildren(db: Db, familyId: string): Promise<number> {
   const row = await db.$client
     .prepare('SELECT COUNT(*) AS n FROM profiles WHERE family_id = ?1 AND deleted_at IS NULL')
     .bind(familyId)
     .first<{ n: number }>();
-  return Math.max(1, row?.n ?? 0);
+  return row?.n ?? 0;
 }
 
 /**
@@ -33,6 +33,8 @@ export async function takeWeekSlot(
   db: Db,
   args: { familyId: string; weekStart: string; cap: number },
 ): Promise<boolean> {
+  // No live child, no paid call (the INSERT below would otherwise take a first slot).
+  if (args.cap <= 0) return false;
   const row = await db.$client
     .prepare(
       `INSERT INTO ai_usage (family_id, day, feature, calls, input_units, output_units, est_cost_micros)
