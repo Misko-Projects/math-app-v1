@@ -122,7 +122,14 @@ describe('the template', () => {
 
   it('an empty week says so, and still offers two ideas', () => {
     const t = templateSummary(
-      stats({ empty: true, minutes: 0, sessions: 0, days: 0, accuracy: null, upcoming: [S('CNT.07')] }),
+      stats({
+        empty: true,
+        minutes: 0,
+        sessions: 0,
+        days: 0,
+        accuracy: null,
+        upcoming: [S('CNT.07')],
+      }),
       ctx('Ada'),
       'last',
     );
@@ -136,7 +143,11 @@ describe('the template', () => {
 
   it('this week so far uses its own words', () => {
     const t = templateSummary(
-      stats({ mastered: [], inProgress: [S('ADD.03')], misconceptions: [{ id: 'MC.count-start-number', count: 2 }] }),
+      stats({
+        mastered: [],
+        inProgress: [S('ADD.03')],
+        misconceptions: [{ id: 'MC.count-start-number', count: 2 }],
+      }),
       ctx('Ada'),
       'this',
     );
@@ -165,7 +176,9 @@ describe('watch lines', () => {
       const line = watchLine(ctx('Ada'), m.id as MisconceptionId, 2, 'last');
       expect(line, m.id).not.toBeNull();
       // A verb in the third person follows, the sentence ends once, and "it" never means the child.
-      expect(line, m.id).toMatch(/^Ada sometimes [a-z][a-z-]*s\b[^]*\. Seen in 2 recent tries last week\.$/);
+      expect(line, m.id).toMatch(
+        /^Ada sometimes [a-z][a-z-]*s\b[\s\S]*\. Seen in 2 recent tries last week\.$/,
+      );
       expect(line, m.id).not.toMatch(/\b(?:it|its) (?:sees|thinks|knows)\b/);
       expect(line, m.id).not.toMatch(/\bsometimes (?:always|with|when|never)\b/i);
       // Classroom slang a parent may not use: "timesing" reads as "multiplying".
@@ -174,7 +187,8 @@ describe('watch lines', () => {
     }
     expect(lines.length).toBe(compiled.misconceptions.length);
     expect(lines.length).toBeGreaterThanOrEqual(95);
-    if (process.env.SUMMARY_TEXT_OUT) writeFileSync(process.env.SUMMARY_TEXT_OUT, `${lines.join('\n')}\n`);
+    if (process.env.SUMMARY_TEXT_OUT)
+      writeFileSync(process.env.SUMMARY_TEXT_OUT, `${lines.join('\n')}\n`);
   });
 
   it('every reworded entry is a misconception content has', () => {

@@ -209,7 +209,10 @@ describe('Settings, AI help', () => {
     const aiConsent = vi.fn(async (c: AiConsentRequest) => {
       calls.push(`consent ${JSON.stringify(c)}`);
     });
-    const app = await renderAt('/parent/settings', { health: async () => withSummary(), aiConsent });
+    const app = await renderAt('/parent/settings', {
+      health: async () => withSummary(),
+      aiConsent,
+    });
     const on = await screen.findByRole('switch', { name: SUMMARY_LABEL });
     expect(on.getAttribute('aria-checked')).toBe('false');
     const text = summaryGroup().textContent ?? '';
@@ -252,7 +255,10 @@ describe('Settings, AI help', () => {
     const aiConsent = vi.fn(async () => {
       throw new Error('offline');
     });
-    const app = await renderAt('/parent/settings', { health: async () => withSummary(), aiConsent });
+    const app = await renderAt('/parent/settings', {
+      health: async () => withSummary(),
+      aiConsent,
+    });
     fireEvent.click(await screen.findByRole('switch', { name: SUMMARY_LABEL }));
     await waitFor(() => expect(aiConsent).toHaveBeenCalled());
     await act(async () => {});

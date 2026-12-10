@@ -19,7 +19,9 @@ afterEach(cleanup);
 const TEMPLATE: SummaryText = {
   headline: 'Ada played maths on 3 days last week, 42 minutes in all.',
   highlights: ['Learned: Add within 10.'],
-  watchFor: ['Ada sometimes counts the starting number when counting on. Seen in 3 recent tries last week.'],
+  watchFor: [
+    'Ada sometimes counts the starting number when counting on. Seen in 3 recent tries last week.',
+  ],
   tryAtHome: ['Count spoons.', 'Count steps.'],
 };
 const AI = {
@@ -77,7 +79,9 @@ describe('<WeeklySummary>', () => {
     expect(within(c).getByText(AI.headline)).toBeTruthy();
     expect(within(c).getByText(AI_SOURCE)).toBeTruthy();
     expect(within(c).queryByRole('heading', { name: 'Things to watch for' })).toBeNull();
-    fireEvent.click(within(c).getByRole('button', { name: 'Show the version made by Number Island' }));
+    fireEvent.click(
+      within(c).getByRole('button', { name: 'Show the version made by Number Island' }),
+    );
     expect(text.dataset.source).toBe('template');
     expect(within(c).getByText(TEMPLATE.headline)).toBeTruthy();
     expect(within(c).getByText(TEMPLATE_SOURCE)).toBeTruthy();
@@ -102,7 +106,13 @@ describe('<WeeklySummary>', () => {
   });
 
   it('the parent words have no dash characters', () => {
-    for (const t of [AI_SOURCE, TEMPLATE_SOURCE, ASKING, firstWeekText('Ada'), weekRange('2026-11-02')]) {
+    for (const t of [
+      AI_SOURCE,
+      TEMPLATE_SOURCE,
+      ASKING,
+      firstWeekText('Ada'),
+      weekRange('2026-11-02'),
+    ]) {
       expect(t).not.toMatch(/[‐-―-]/);
     }
   });

@@ -78,8 +78,17 @@ export interface WeekInput {
 }
 
 export function weekStats(input: WeekInput): WeekStats {
-  const { childId, isK, events, state, graph, misconceptions: specs, timezone, now, weekStart } =
-    input;
+  const {
+    childId,
+    isK,
+    events,
+    state,
+    graph,
+    misconceptions: specs,
+    timezone,
+    now,
+    weekStart,
+  } = input;
   const inWeek = (ts: number) => weekStartOf(ts, timezone) === weekStart;
   const week = events.filter((e) => inWeek(e.ts));
 

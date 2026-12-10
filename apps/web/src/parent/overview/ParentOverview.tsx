@@ -2,12 +2,7 @@
 // the log. It only reads: no event, no setting. The frame paints at once; the child's parts fill
 // in once that child's events are read (`DataStore.childEvents`, after the first paint, only here).
 
-import type {
-  AnyEventEnvelope,
-  ChildId,
-  LearnerState,
-  ParentSummary,
-} from '@number-island/shared';
+import type { AnyEventEnvelope, ChildId, LearnerState, ParentSummary } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';

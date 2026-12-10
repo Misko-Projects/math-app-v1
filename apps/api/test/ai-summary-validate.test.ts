@@ -34,7 +34,10 @@ const GOOD = {
     'Counting on is coming along with practice.',
   ],
   watchFor: ['Your child sometimes counts the starting number when counting on.'],
-  tryAtHome: ['At dinner, count the forks together.', 'Count on from 5 while walking up the stairs.'],
+  tryAtHome: [
+    'At dinner, count the forks together.',
+    'Count on from 5 while walking up the stairs.',
+  ],
 };
 
 const check = (over: Partial<typeof GOOD>, input = INPUT) =>
@@ -47,10 +50,19 @@ describe('validateSummary', () => {
   });
 
   it('counts: three highlights, two ideas, watch lines only for patterns, at most two', () => {
-    expect(check({ highlights: GOOD.highlights.slice(0, 2) })).toEqual({ ok: false, reason: 'count' });
-    expect(check({ tryAtHome: [GOOD.tryAtHome[0] as string] })).toEqual({ ok: false, reason: 'count' });
+    expect(check({ highlights: GOOD.highlights.slice(0, 2) })).toEqual({
+      ok: false,
+      reason: 'count',
+    });
+    expect(check({ tryAtHome: [GOOD.tryAtHome[0] as string] })).toEqual({
+      ok: false,
+      reason: 'count',
+    });
     expect(check({}, { ...INPUT, patternsNoticed: [] })).toEqual({ ok: false, reason: 'count' });
-    expect(validateSummary({ headline: 'x' }, INPUT, PERSONAL)).toEqual({ ok: false, reason: 'schema' });
+    expect(validateSummary({ headline: 'x' }, INPUT, PERSONAL)).toEqual({
+      ok: false,
+      reason: 'schema',
+    });
   });
 
   it('length and sentences', () => {
@@ -60,14 +72,24 @@ describe('validateSummary', () => {
   });
 
   it('plain characters only: no dash, markup, emoji or line break; a hyphen inside a word is fine', () => {
-    for (const line of ['Your child added – well.', '**Great** week.', 'Fun week 🎉.', 'Line\nbreak.']) {
+    for (const line of [
+      'Your child added – well.',
+      '**Great** week.',
+      'Fun week 🎉.',
+      'Line\nbreak.',
+    ]) {
       expect(withLine(line), line).toEqual({ ok: false, reason: 'characters' });
     }
     expect(withLine('Your child practised two-step counting.').ok).toBe(true);
   });
 
   it('no link of any kind', () => {
-    for (const line of ['See https://example.com today.', 'Visit www.example.org.', 'Try mathgames.io now.', 'Write to us at help@x']) {
+    for (const line of [
+      'See https://example.com today.',
+      'Visit www.example.org.',
+      'Try mathgames.io now.',
+      'Write to us at help@x',
+    ]) {
       expect(withLine(line).ok, line).toBe(false);
     }
   });

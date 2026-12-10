@@ -49,7 +49,10 @@ function api(reply: () => Promise<{ summary: ParentSummary | null }>) {
   };
 }
 
-function hook(a: ParentApi, over: { enabled?: boolean; stats?: WeekStats | null; now?: number } = {}) {
+function hook(
+  a: ParentApi,
+  over: { enabled?: boolean; stats?: WeekStats | null; now?: number } = {},
+) {
   // Stable, as the Overview's `useCallback` is: a new function would ask again.
   const t = over.now ?? NOW;
   const now = () => t;
@@ -177,7 +180,10 @@ describe('saved summaries on this tablet', () => {
     expect(readSaved(ADA, WEEK)).toEqual({ request: '{}', summary: null, at: 1 });
     localStorage.setItem(savedSummaryKey(ADA, WEEK), '{"request":1}');
     expect(readSaved(ADA, WEEK)).toBeNull();
-    localStorage.setItem(savedSummaryKey(ADA, WEEK), '{"request":"x","at":1,"summary":{"headline":7}}');
+    localStorage.setItem(
+      savedSummaryKey(ADA, WEEK),
+      '{"request":"x","at":1,"summary":{"headline":7}}',
+    );
     expect(readSaved(ADA, WEEK)).toBeNull();
   });
 
@@ -189,9 +195,9 @@ describe('saved summaries on this tablet', () => {
         at: i,
       });
     }
-    expect(Object.keys(localStorage).filter((k) => k.startsWith('ni.parentSummary.v1:'))).toHaveLength(
-      SAVED_MAX,
-    );
+    expect(
+      Object.keys(localStorage).filter((k) => k.startsWith('ni.parentSummary.v1:')),
+    ).toHaveLength(SAVED_MAX);
     expect(readSaved(ADA, '2026-01-01')).toBeNull();
     expect(readSaved(ADA, `2026-01-${SAVED_MAX + 3}`)).not.toBeNull();
   });

@@ -63,7 +63,6 @@ import type {
 } from './db';
 import { toEnvelope } from './db';
 import { isMeasuredInitial, isStrandPayment } from './placementEvents';
-import { forgetSavedSummaries } from './savedSummaries';
 import {
   applyRow,
   childOfSkillsKey,
@@ -83,6 +82,7 @@ import {
   sortsAfter,
   stableJson,
 } from './projections';
+import { forgetSavedSummaries } from './savedSummaries';
 
 export type DataStoreErrorCode =
   | 'invalid_event'

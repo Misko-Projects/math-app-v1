@@ -1,6 +1,7 @@
 // Where the parent area keeps AI summaries on this tablet (localStorage, one entry per child and
 // week, written by `parent/summary/useWeeklySummary`). Only the forgetting lives here, in the
-// store's chunk, so a child's purge also forgets that child's saved summaries.
+// store's chunk, so a child's purge also forgets that child's saved summaries. Kept tiny: this
+// file is in the initial JS.
 
 export const SAVED_SUMMARY_PREFIX = 'ni.parentSummary.v1:';
 
@@ -12,16 +13,9 @@ export function savedSummaryKey(childId: string, weekStart: string): string {
 /** Forgets the saved summaries of these children (lower-case ids), or every one with no set. */
 export function forgetSavedSummaries(children?: ReadonlySet<string>): void {
   try {
-    const s = globalThis.localStorage;
-    if (!s) return;
-    const keys: string[] = [];
-    for (let i = 0; i < s.length; i++) {
-      const key = s.key(i);
-      if (!key?.startsWith(SAVED_SUMMARY_PREFIX)) continue;
-      const child = key.slice(SAVED_SUMMARY_PREFIX.length).split(':')[0] ?? '';
-      if (!children || children.has(child)) keys.push(key);
-    }
-    for (const k of keys) s.removeItem(k);
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith(SAVED_SUMMARY_PREFIX) && (!children || children.has(k.split(':')[1] ?? '')))
+        localStorage.removeItem(k);
   } catch {
     // A refused storage holds nothing to forget.
   }

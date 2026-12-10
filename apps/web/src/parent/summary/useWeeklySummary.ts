@@ -14,8 +14,8 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import {
   forgetSavedSummaries,
-  SAVED_SUMMARY_PREFIX as PREFIX,
   savedSummaryKey as keyOf,
+  SAVED_SUMMARY_PREFIX as PREFIX,
 } from '../../data/savedSummaries';
 import { AGE_BAND } from '../../runner/childContext';
 import type { ParentApi } from '../api';
@@ -25,7 +25,6 @@ import type { WeekStats } from './week';
 export const NULL_KEEP_MS = 60 * 60 * 1000;
 /** Saved replies kept on this tablet, newest first. */
 export const SAVED_MAX = 24;
-const PREFIX = 'ni.parentSummary.v1:';
 
 /** The request for a week: numbers and content ids only (no name, no id of the child). */
 export function summaryRequest(stats: WeekStats, grade: Grade): ParentSummaryRequest {

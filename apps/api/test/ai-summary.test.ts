@@ -26,7 +26,9 @@ const db = () => createDb(env.DB);
 function lastMonday(now = Date.now()): string {
   const d = new Date(now);
   const sinceMonday = (d.getUTCDay() + 6) % 7;
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - (sinceMonday + 7) * DAY)
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - (sinceMonday + 7) * DAY,
+  )
     .toISOString()
     .slice(0, 10);
 }
@@ -161,7 +163,10 @@ describe('POST /api/ai/parent-summary', () => {
     for (const body of [
       { ...request(), childName: 'Ada' },
       { ...request(), skillsMastered: [{ id: 'CNT.01', name: 'Ada counts' }] },
-      { ...request(), misconceptions: [{ id: 'MC.count-start-number', count: 2, description: 'x' }] },
+      {
+        ...request(),
+        misconceptions: [{ id: 'MC.count-start-number', count: 2, description: 'x' }],
+      },
       { ...request(), weekStart: 'last week' },
     ]) {
       expect((await post(cookie, body)).status, JSON.stringify(body)).toBe(400);
@@ -173,13 +178,17 @@ describe('POST /api/ai/parent-summary', () => {
     const { cookie } = await summaryFamily({ children: 3 });
     const monday = lastMonday();
     const old = new Date(Date.parse(`${monday}T00:00:00Z`) - 63 * DAY).toISOString().slice(0, 10);
-    const thisWeek = new Date(Date.parse(`${monday}T00:00:00Z`) + 7 * DAY).toISOString().slice(0, 10);
+    const thisWeek = new Date(Date.parse(`${monday}T00:00:00Z`) + 7 * DAY)
+      .toISOString()
+      .slice(0, 10);
     const tuesday = new Date(Date.parse(`${monday}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
     for (const body of [
       request({ skillsMastered: ['CNT.99'] as ParentSummaryRequest['skillsMastered'] }),
       request({ upcomingSkills: ['ZZZ.01'] as ParentSummaryRequest['upcomingSkills'] }),
       request({
-        misconceptions: [{ id: 'MC.not-a-thing', count: 2 }] as ParentSummaryRequest['misconceptions'],
+        misconceptions: [
+          { id: 'MC.not-a-thing', count: 2 },
+        ] as ParentSummaryRequest['misconceptions'],
       }),
       request({ weekStart: old }),
       request({ weekStart: thisWeek }),
@@ -241,7 +250,9 @@ describe('POST /api/ai/parent-summary', () => {
     expect(await summaryOf(await post(two.cookie, request()))).toBeNull();
     expect(mock.calls).toHaveLength(2);
     // Another week has its own slots.
-    const before = new Date(Date.parse(`${lastMonday()}T00:00:00Z`) - 7 * DAY).toISOString().slice(0, 10);
+    const before = new Date(Date.parse(`${lastMonday()}T00:00:00Z`) - 7 * DAY)
+      .toISOString()
+      .slice(0, 10);
     expect(await summaryOf(await post(two.cookie, request({ weekStart: before })))).not.toBeNull();
   });
 
@@ -255,7 +266,11 @@ describe('POST /api/ai/parent-summary', () => {
 
   it('no key on the server: null and the slot is given back', async () => {
     const { cookie } = await summaryFamily();
-    const none = summaryEnv({ AI_SUMMARY_PROVIDER: 'openai', AI_SUMMARY_MODEL: 'gpt-6.2-sol', OPENAI_API_KEY: '' });
+    const none = summaryEnv({
+      AI_SUMMARY_PROVIDER: 'openai',
+      AI_SUMMARY_MODEL: 'gpt-6.2-sol',
+      OPENAI_API_KEY: '',
+    });
     setProviderFactoryForTests();
     expect(await summaryOf(await post(cookie, request(), none))).toBeNull();
     setProviderFactoryForTests(() => mock);
