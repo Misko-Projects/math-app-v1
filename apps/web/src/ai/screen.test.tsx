@@ -168,7 +168,11 @@ function Host({
 
 describe('the helper card’s log', () => {
   it('records the line once, with its words, after they are committed to the screen', () => {
-    const shown = vi.fn();
+    // At the moment it is called, the card in the DOM already holds the words it records.
+    const onScreen: (string | null | undefined)[] = [];
+    const shown = vi.fn(() => {
+      onScreen.push(screen.queryByTestId('ai-helper')?.textContent);
+    });
     const control: Parameters<typeof Host>[0]['control'] = {};
     render(<Host onShown={shown} control={control} />);
     expect(shown).not.toHaveBeenCalled(); // the introduction is not the line
@@ -176,6 +180,8 @@ describe('the helper card’s log', () => {
     expect(screen.getByTestId('ai-helper').textContent).toContain('Touch each one as you count.');
     expect(shown).toHaveBeenCalledTimes(1);
     expect(shown).toHaveBeenCalledWith('Touch each one as you count.');
+    expect(onScreen).toHaveLength(1);
+    expect(onScreen[0]).toContain('Touch each one as you count.');
     act(() => control.show?.('line'));
     expect(shown).toHaveBeenCalledTimes(1);
   });
