@@ -10,7 +10,7 @@ One exception to whole-body validation: `POST /sync` is parsed with `syncRequest
 
 | Method & path | Auth | Purpose |
 |---|---|---|
-| `GET /health` | none | `{ ok, version, contentVersion, ai: { feedback, vision, summary } }`. The `ai` flags show which features have keys configured (never the keys). |
+| `GET /health` | none | `{ ok, version, contentVersion, ai: { feedback, vision, summary } }`. The `ai` flags show which features have keys configured (never the keys). Optional `aiModels` (02 F6) and `aiBudget: { monthlyUsd, left }` (02 F8: the monthly cap and whether any is left, never the amount spent). |
 | `POST /setup` | none (only while no family exists) | Create the family, parent passphrase and PIN. Returns a parent session cookie and the first device's token. |
 | `POST /auth/login` | none | Parent passphrase → session cookie (`HttpOnly; SameSite=Strict; Max-Age=43200`, plus `Secure` **if and only if the request arrived over HTTPS**, so login works over `pnpm dev:lan` HTTP on the tablet). Rate-limited to 5 attempts per 15 min per IP. |
 | `POST /auth/logout` | parent | Revoke the session. |

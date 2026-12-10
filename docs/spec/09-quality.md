@@ -18,6 +18,7 @@
 | `pnpm storybook` | Widgets, avatar, art gallery, Content Browser |
 | `pnpm narration:render` | Render missing narration clips (07 §3; `gemini` needs a key, `kokoro` runs locally; never in CI) |
 | `pnpm narration:audition` | Render the same 5 lines in each candidate voice into `tmp/audition/` (07 §3) |
+| `pnpm ai:table` | Writes the AI feedback server's content table (`apps/api/src/ai/feedback/content-table.gen.json`, 02 F8) from the built content; run after `pnpm content:build` whenever content changes. A content-check test fails when the committed table is stale |
 | `pnpm ai:smoke` | Live AI smoke test with real keys: 20 feedback requests + 1 vision request; prints latency p50/p95 and cost per model (07 §9). Never in CI |
 | `pnpm secrets:link` | Writes `apps/api/.dev.vars` from the user-owned secrets file (08 §6) |
 | `pnpm db:reset` / `pnpm db:seed` | Recreate the local D1 database (migrated) / add a demo family with dev-only credentials (08 §5). `pnpm dev` applies pending migrations itself |
