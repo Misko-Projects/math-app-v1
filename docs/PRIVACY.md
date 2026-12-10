@@ -89,7 +89,8 @@ It is never asked in the background, from the child's side, or for the week stil
 - **Kept on the tablet:** the AI wording is saved in this tablet's browser storage
   (`localStorage`, under `ni.parentSummary.v1:`), per child and week, so reopening the Overview
   does not ask again. It is never synced. At most the newest 24 are kept; a "no AI version" answer
-  is kept one hour. Turning the switch off in Settings deletes every saved summary on that tablet,
-  and removing a child deletes that child's when the tablet next opens or syncs. (Today a tablet
+  is kept one hour. Turning the switch off in Settings deletes every saved summary on that tablet;
+  another tablet deletes its own the next time a parent opens its Overview after a sync. Removing a
+  child deletes that child's when the tablet next opens or syncs. (Today a tablet
   has no unpair, erase or change-of-family action; clearing the browser's site data deletes them
   too.)

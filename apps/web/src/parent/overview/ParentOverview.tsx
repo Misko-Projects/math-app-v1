@@ -20,7 +20,7 @@ import {
   templateSummary,
   withName,
 } from '../summary/template';
-import { useWeeklySummary } from '../summary/useWeeklySummary';
+import { clearSaved, useWeeklySummary } from '../summary/useWeeklySummary';
 import { WeeklySummary } from '../summary/WeeklySummary';
 import { lastWeekStart, noFullWeekYet, type WeekStats, weekStats } from '../summary/week';
 import {
@@ -157,6 +157,11 @@ export function ParentOverview() {
     enabled: settings?.family['ai.parentSummary'] ?? false,
     now,
   });
+  // Switched off, here or on another tablet (after its sync): this tablet's saved AI wording goes.
+  const summaryOff = settings !== undefined && !settings.family['ai.parentSummary'];
+  useEffect(() => {
+    if (summaryOff) clearSaved();
+  }, [summaryOff]);
   const summary =
     child && week ? (
       <WeeklySummary
