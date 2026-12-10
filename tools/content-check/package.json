@@ -9,7 +9,8 @@
   "scripts": {
     "build": "tsx src/build-cli.ts",
     "check": "tsx src/cli.ts",
-    "sample": "tsx src/sample.ts"
+    "sample": "tsx src/sample.ts",
+    "ai-table": "tsx src/ai-table-cli.ts"
   },
   "dependencies": {
     "@number-island/content": "workspace:*",

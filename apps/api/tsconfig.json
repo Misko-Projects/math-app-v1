@@ -5,6 +5,12 @@
     "lib": ["ES2023"],
     "types": ["@cloudflare/workers-types", "@cloudflare/vitest-pool-workers/types"]
   },
-  "include": ["src", "test", "scripts/ai-smoke-run.ts", "scripts/ai-smoke-fixtures.ts"],
+  "include": [
+    "src",
+    "src/**/*.json",
+    "test",
+    "scripts/ai-smoke-run.ts",
+    "scripts/ai-smoke-fixtures.ts"
+  ],
   "references": [{ "path": "../../packages/shared" }]
 }

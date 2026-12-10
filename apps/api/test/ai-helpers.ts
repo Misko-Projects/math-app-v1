@@ -29,7 +29,7 @@ export function feedbackRequest(overrides: Partial<AiFeedbackRequest> = {}): AiF
     matchedMisconceptions: ['MC.off-by-one-counting'],
     misconceptionLibrary: [{ id: 'MC.off-by-one-counting', description: 'counts one extra' }],
     recentPattern: { sameSkillWrongInRow: 1 },
-    phraseBank: ['ph.look-at-the-empty-boxes', 'ph.lets-count-together'],
+    phraseBank: ['ph.frame.empty-boxes', 'ph.count.together'],
     ...overrides,
   };
 }

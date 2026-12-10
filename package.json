@@ -24,6 +24,7 @@
     "content:build": "pnpm --filter @number-island/content-check build",
     "content:validate": "pnpm --filter @number-island/content validate && pnpm --filter @number-island/content-check check",
     "content:sample": "pnpm --filter @number-island/content-check sample",
+    "ai:table": "pnpm --filter @number-island/content-check ai-table",
     "e2e": "pnpm browsers && playwright test -c e2e/playwright.config.ts",
     "e2e:smoke:webkit": "playwright test -c e2e/playwright.config.ts --project=webkit-smoke",
     "storybook": "pnpm --filter @number-island/ui storybook",

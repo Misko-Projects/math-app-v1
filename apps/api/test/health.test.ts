@@ -17,6 +17,8 @@ describe('GET /api/health', () => {
       contentVersion: 'dev',
       ai: { feedback: false, vision: false, summary: false },
       aiModels: { feedback: null, vision: null, summary: null },
+      // The monthly cap and whether any is left; the amount spent is never sent.
+      aiBudget: { monthlyUsd: 10, left: true },
     });
   });
 
@@ -38,6 +40,13 @@ describe('GET /api/health', () => {
       vision: true,
       summary: true,
     });
+  });
+
+  it('reports the monthly cap as spent when nothing of it is left, never the amount spent', async () => {
+    const res = await app.request('/api/health', {}, { ...env, AI_MONTHLY_BUDGET_USD: '0' });
+    const body = healthResponseSchema.parse(await res.json());
+    expect(body.aiBudget).toEqual({ monthlyUsd: 0, left: false });
+    expect(Object.keys(body.aiBudget ?? {}).sort()).toEqual(['left', 'monthlyUsd']);
   });
 
   it('maps each feature to its configured provider key', async () => {

@@ -337,6 +337,14 @@ assertType<Equals<z.infer<typeof syncResponseSchema>, SyncResponse>>(true);
  */
 export const AI_HELPER_NAME = 'Glim';
 
+/**
+ * The longest text-mode line, in characters, the helper's bubble can show at 960×600 in 16 px
+ * type without making the header taller or reaching the stage's cue (07 §7). The server's system
+ * prompt asks for no more and its validator refuses a longer line, so no line is paid for and then
+ * dropped; the tablet drops a longer one too, as a backstop.
+ */
+export const AI_TEXT_MAX_CHARS = 110;
+
 /** Built by the TaskRunner from whitelisted fields only: no names, ids or birth dates (07 §8). */
 export interface AiFeedbackRequest {
   ageBand: AgeBand;

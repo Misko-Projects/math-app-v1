@@ -2,6 +2,12 @@ import * as engine from '@number-island/engine';
 import type { ItemTemplate } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { identifyingShape } from '../src/ai/feedback/personal';
+import {
+  GATE_CONTENT_VERSION,
+  gateWords,
+  phraseText,
+  VOCABULARY,
+} from '../src/ai/feedback/vocabulary';
 
 // The identifying-shape screen (UUID, email, URL, phone) must never refuse text the shipped
 // content can put in a feedback request. This runs it over every template's prompt at many seeds
@@ -24,6 +30,8 @@ const dist = import.meta.glob('../../../packages/content/dist/*.json', {
 const file = (name: string) => dist[`../../../packages/content/dist/${name}.json`];
 
 const SEEDS = 24;
+/** Twice the seeds the server's table read (AI_TABLE_SEEDS in tools/content-check). */
+const GATE_SEEDS = 48;
 
 describe('the identifying-shape screen and the shipped content', () => {
   const templates = file('templates') as ItemTemplate[] | undefined;
@@ -61,6 +69,62 @@ describe('the identifying-shape screen and the shipped content', () => {
     }
     expect(prompts).toBeGreaterThan(templates.length * SEEDS);
     expect(refused).toEqual([]);
+  });
+
+  it('the content gate refuses no word a shipped item can send, at twice the seeds its table read', {
+    timeout: 300_000,
+  }, () => {
+    if (!templates) return;
+    engine.initContent({
+      templates,
+      narration: file('narration') as never,
+      misconceptions: file('misconceptions') as never,
+      templateStats: file('template-stats') as never,
+    });
+    const residents = ((file('game') as { residents?: { name: string }[] } | undefined)
+      ?.residents ?? [{ name: 'Nib' }]) as { name: string }[];
+    const refused = new Map<string, string>();
+    let items = 0;
+    for (const t of templates) {
+      for (let seed = 1; seed <= GATE_SEEDS; seed += 1) {
+        for (const target of [undefined, { difficulty: 0 }, { difficulty: 1 }]) {
+          let item: ReturnType<typeof engine.generateItem>;
+          try {
+            item = engine.generateItem(t, seed, target);
+          } catch {
+            continue;
+          }
+          items += 1;
+          // The tablet puts the resident who asked in a story's place (runner/resident.ts).
+          const who = residents[seed % residents.length]?.name ?? 'Nib';
+          const texts = [
+            item.prompt.text.replaceAll('@resident', who),
+            ...Object.entries(item.params).flatMap(([k, v]) =>
+              typeof v === 'string' ? [k, v.replaceAll('@resident', who)] : [k],
+            ),
+            item.answer.kind === 'choice' ? item.answer.id : '',
+          ];
+          for (const text of texts) {
+            for (const w of gateWords(text)) {
+              if (!VOCABULARY.has(w)) refused.set(w, `${t.id}: ${text}`);
+            }
+          }
+        }
+      }
+    }
+    expect(items).toBeGreaterThan(templates.length * GATE_SEEDS);
+    expect([...refused]).toEqual([]);
+    // Every skill, misconception and phrase the content ships is in the server's table.
+    const skills = (file('skills') ?? []) as { id: string }[];
+    const misconceptions = (file('misconceptions') ?? []) as { id: string }[];
+    const narration = (file('narration') ?? {}) as Record<string, unknown>;
+    expect(GATE_CONTENT_VERSION).toBe(
+      (file('manifest') as { contentVersion: string }).contentVersion,
+    );
+    for (const id of Object.keys(narration).filter((k) => k.startsWith('ph.'))) {
+      expect(phraseText(id), id).toBeDefined();
+    }
+    expect(skills.length + misconceptions.length).toBeGreaterThan(300);
   });
 
   it('refuses no shipped skill, misconception or narration key', () => {
