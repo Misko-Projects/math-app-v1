@@ -152,10 +152,10 @@ export async function answerWrong(page: Page): Promise<boolean> {
     await choices.last().click();
     return true;
   }
-  // A number chart ("What number comes next?"): 1 never comes next.
+  // A number chart ("What number comes next?"): its first cell, the lowest, never comes next.
   const chart = stage.getByRole('group', { name: 'Number chart' });
   if ((await chart.count()) > 0) {
-    await chart.getByRole('button', { name: '1', exact: true }).click();
+    await chart.getByRole('button').first().click({ timeout: 10_000 });
     const check = page.getByRole('button', { name: 'Check', exact: true });
     if ((await check.count()) > 0 && (await check.first().isEnabled())) await check.first().click();
     return true;

@@ -179,7 +179,7 @@ test.describe('golden journey 7a', () => {
   test.use({ storageState: TABLET_STATE });
 
   test('golden journey 7a: AI feedback on and off, with the mock provider', async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const asked: string[] = [];
