@@ -110,9 +110,10 @@ export type AiSummaryState =
   | { kind: 'ai'; summary: ParentSummary };
 
 /**
- * How many new syncs a "no AI version" answer is asked again after. Two are enough for a switch
- * turned on before the answer came: syncs run one at a time, so the first to finish after the answer
- * may have started before the switch, and the second started after the first finished.
+ * How many new syncs a "no AI version" answer is asked again after. The switch is written before
+ * the request is sent, and syncs run one at a time: the first to finish after the request was sent
+ * may have started before the switch, and the second started after the first finished, so it
+ * carries the switch.
  */
 export const NULL_RETRIES = 2;
 
@@ -175,7 +176,7 @@ export function useWeeklySummary(args: {
     failedRef.current = false;
     const request = JSON.parse(requestJson) as ParentSummaryRequest;
     const before = readSaved(childId, request.weekStart);
-    // retryKey is the last sync while a "no AI version" answer shows: a new one asks once more.
+    // retryKey is the last sync while a "no AI version" answer shows: a new one asks again.
     const saved = savedFor(before, requestJson, now(), retryKey ?? syncedRef.current);
     if (saved) {
       setState(saved);
@@ -183,6 +184,9 @@ export function useWeeklySummary(args: {
     }
     const retries =
       before?.request === requestJson && before.summary === null ? (before.retries ?? 0) + 1 : 0;
+    // The sync this request was sent after: a sync that finishes while it is on its way may carry
+    // the switch, so a "no AI version" reply counts against the sync before it, not the one after.
+    const askedAfter = syncedRef.current;
     const ctl = new AbortController();
     setState({ kind: 'asking' });
     api.parentSummary(request, ctl.signal).then(
@@ -192,7 +196,7 @@ export function useWeeklySummary(args: {
           request: requestJson,
           summary: res.summary,
           at: now(),
-          syncAt: syncedRef.current,
+          syncAt: askedAfter,
           retries,
         });
         setState(res.summary ? { kind: 'ai', summary: res.summary } : { kind: 'none' });

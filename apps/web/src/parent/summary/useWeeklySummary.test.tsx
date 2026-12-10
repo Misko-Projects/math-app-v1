@@ -241,6 +241,36 @@ describe('useWeeklySummary', () => {
     expect(a.parentSummary).toHaveBeenCalledTimes(1);
   });
 
+  it('no AI version from a request sent before a sync that finished while it was on its way: asked again', async () => {
+    let answer: (v: { summary: ParentSummary | null }) => void = () => {};
+    const a = api(
+      vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((r) => (answer = r)))
+        .mockImplementation(async () => ({ summary: SUMMARY })),
+    );
+    let syncedAt: number | null = 100;
+    const { result, rerender } = renderHook(() =>
+      useWeeklySummary({
+        api: a,
+        childId: ADA,
+        grade: '1',
+        stats: STATS,
+        enabled: true,
+        now: NOW_FN,
+        syncedAt,
+      }),
+    );
+    await act(async () => {});
+    expect(result.current).toEqual({ kind: 'asking' });
+    // The sync carrying the switch finishes while the first request (switch off) is on its way.
+    syncedAt = 200;
+    rerender();
+    await act(async () => answer({ summary: null }));
+    await waitFor(() => expect(result.current).toEqual({ kind: 'ai', summary: SUMMARY }));
+    expect(a.parentSummary).toHaveBeenCalledTimes(2);
+  });
+
   it('a failed request (offline, server error) shows the template and is not saved', async () => {
     const a = api(async () => {
       throw new Error('offline');
