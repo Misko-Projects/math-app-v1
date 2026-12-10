@@ -511,7 +511,9 @@ export const parentSummaryRequestSchema = z
     upcomingSkills: z.array(skillIdSchema).max(100),
     misconceptions: z
       .array(
-        z.object({ id: misconceptionIdSchema, count: z.number().int().positive().max(500) }).strict(),
+        z
+          .object({ id: misconceptionIdSchema, count: z.number().int().positive().max(500) })
+          .strict(),
       )
       .max(32),
     minutes: z.number().nonnegative().max(1440), // a day of play at most; never a year

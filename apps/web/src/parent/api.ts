@@ -4,8 +4,6 @@
 
 import {
   type AiConsentRequest,
-  type ParentSummaryRequest,
-  type ParentSummaryResponse,
   type ApiErrorCode,
   apiErrorBodySchema,
   apiRoutes,
@@ -15,6 +13,8 @@ import {
   type PairCompleteResponse,
   type PairStartResponse,
   type ParentSessionResponse,
+  type ParentSummaryRequest,
+  type ParentSummaryResponse,
   type SetupRequest,
   type SetupResponse,
 } from '@number-island/shared';

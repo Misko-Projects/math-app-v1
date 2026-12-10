@@ -61,7 +61,12 @@ function mockSummary(patterns: number) {
       'Your child kept trying when a question took a second go.',
       'Most of the time on the island went to maths questions.',
     ],
-    watchFor: patterns > 0 ? ['Your child sometimes repeats the same kind of slip. The game gives extra practice on it.'] : [],
+    watchFor:
+      patterns > 0
+        ? [
+            'Your child sometimes repeats the same kind of slip. The game gives extra practice on it.',
+          ]
+        : [],
     tryAtHome: [
       'At dinner, count the forks and spoons together and ask how many in all.',
       'In the car, take turns saying the number that comes after one you choose.',

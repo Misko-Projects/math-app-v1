@@ -1,5 +1,5 @@
-import { sha256Hex } from '../../lib/crypto';
 import type { Db } from '../../db/client';
+import { sha256Hex } from '../../lib/crypto';
 import { canonicalJson } from '../canonical';
 import type { SummaryProviderInput } from './input';
 

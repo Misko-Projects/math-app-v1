@@ -52,7 +52,12 @@ export async function readAiCache(
 }
 
 /** Stores a validated output and deletes this feature's expired rows (08 §8 retention). */
-export function writeFeedbackCache(db: Db, key: string, value: unknown, now: number): Promise<void> {
+export function writeFeedbackCache(
+  db: Db,
+  key: string,
+  value: unknown,
+  now: number,
+): Promise<void> {
   return writeAiCache(db, FEATURE, key, value, now);
 }
 

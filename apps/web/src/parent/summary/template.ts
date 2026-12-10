@@ -64,7 +64,11 @@ export const ACCURACY_LINES: Record<'low' | 'medium' | 'high', string> = {
 };
 
 /** The template's words for one week. */
-export function templateSummary(stats: WeekStats, ctx: TemplateContext, period: Period): SummaryText {
+export function templateSummary(
+  stats: WeekStats,
+  ctx: TemplateContext,
+  period: Period,
+): SummaryText {
   const { name } = ctx;
   const when = WHEN[period];
   const names = (ids: readonly SkillId[]) => ids.map((id) => ctx.skillName(id));
@@ -79,7 +83,9 @@ export function templateSummary(stats: WeekStats, ctx: TemplateContext, period: 
     const next = stats.upcoming[0];
     return {
       headline:
-        period === 'last' ? `${name} did not play last week.` : `${name} has not played yet this week.`,
+        period === 'last'
+          ? `${name} did not play last week.`
+          : `${name} has not played yet this week.`,
       highlights: next ? [`Coming next: ${ctx.skillName(next)}.`] : [],
       watchFor: [],
       tryAtHome,

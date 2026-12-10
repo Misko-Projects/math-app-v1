@@ -1,10 +1,12 @@
-// Settings, "AI help" (07 §2, §7, §8.6): the helper's hints for the children, off by default.
-// Turning them on posts the parent's consent to the server (only a parent session can) and then
-// writes the synced family switch `ai.feedback`; turning them off writes the switch first (every
-// tablet stops after a sync) and then withdraws the consent (the server stops at once). The
-// group says what is sent, to which provider and model, what it costs at most each month, and
-// what the provider does with it, exactly as docs/PRIVACY.md says. With no key on the server, or
-// the month's budget used up, the switch is not offered as if it worked.
+// Settings, "AI help" (07 §2, §5, §7, §8.6): the helper's hints for the children and the weekly
+// summary for the parent, each off by default. Turning one on posts the parent's consent for that
+// feature to the server (only a parent session can; the server merges it, so the other feature's
+// consent stays as it was) and then writes the synced family switch (`ai.feedback`,
+// `ai.parentSummary`); turning it off writes the switch first (every tablet stops after a sync)
+// and then withdraws the consent (the server stops at once). Each part says what is sent, to which
+// provider and model, what it costs at most each month, and what the provider does with it,
+// exactly as docs/PRIVACY.md says. With no key on the server, or the month's budget used up, a
+// switch is not offered as if it worked.
 //
 // Every sentence that names the helper takes its name from `AI_HELPER_NAME`.
 
@@ -14,6 +16,7 @@ import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { useParentApi } from '../ParentContext';
+import { clearSaved } from '../summary/useWeeklySummary';
 import { saveFamilySetting } from './model';
 
 const NAME = AI_HELPER_NAME;
@@ -44,9 +47,11 @@ export function usd(amount: number): string {
   return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
 }
 
-/** The month's cap, for the whole family. */
-export function costLine(monthlyUsd: number): string {
-  return `It costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the hints stop until the next month.`;
+/** The month's cap, for the whole family (hints and the summary share it). */
+export function costLine(monthlyUsd: number, feature: 'feedback' | 'summary' = 'feedback'): string {
+  return feature === 'feedback'
+    ? `It costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the hints stop until the next month.`
+    : `All AI together costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the summary made by Number Island shows until the next month.`;
 }
 
 type State =
@@ -56,18 +61,32 @@ type State =
   | { kind: 'spent'; monthlyUsd: number }
   | { kind: 'ready'; model: string | null; monthlyUsd: number | null };
 
-export function aiHelpState(health: HealthResponse | null | 'unreachable'): State {
+export function aiHelpState(
+  health: HealthResponse | null | 'unreachable',
+  feature: 'feedback' | 'summary' = 'feedback',
+): State {
   if (health === null) return { kind: 'checking' };
   if (health === 'unreachable') return { kind: 'unreachable' };
-  if (!health.ai.feedback) return { kind: 'no-key' };
+  if (!health.ai[feature]) return { kind: 'no-key' };
   if (health.aiBudget && !health.aiBudget.left)
     return { kind: 'spent', monthlyUsd: health.aiBudget.monthlyUsd };
   return {
     kind: 'ready',
-    model: health.aiModels?.feedback ?? null,
+    model: health.aiModels?.[feature] ?? null,
     monthlyUsd: health.aiBudget?.monthlyUsd ?? null,
   };
 }
+
+/** What the weekly summary with AI is, for the switch's hint (Settings) and the wizard's row. */
+export const SUMMARY_IS =
+  'Once a week, when you open the Overview, AI rewrites last week’s summary in friendlier words. Without it you still get the same summary, made by Number Island.';
+
+/** What is sent for the summary: the words of docs/PRIVACY.md. */
+export const SUMMARY_SENT =
+  'What is sent: your child’s age range and grade, and last week’s numbers: the skills learned, practised and coming next, the kinds of mistakes the game noticed and how often, minutes played and how first tries went. Nothing personal: no name, no birthday.';
+
+/** The summary's own limit, under the family's monthly cap. */
+export const SUMMARY_LIMIT = 'At most one request a week for each child.';
 
 export function AiHelpGroup({
   value,
@@ -113,9 +132,9 @@ export function AiHelpGroup({
     save(`hints from ${NAME}`, async () => {
       try {
         if (next) {
-          // Consent first: a switch that is on must work. The weekly summary and the photo stay
-          // off until their features exist.
-          await aiConsent({ feedback: true, parentSummary: false, avatarPhoto: false });
+          // Consent first: a switch that is on must work. Only this feature's consent: the server
+          // keeps the others as they are.
+          await aiConsent({ feedback: true });
           await saveFamilySetting(store, { 'ai.feedback': true });
           // The server needs the family switch too: send it now, not at the next sync.
           void sync.syncNow('manual');
@@ -124,8 +143,8 @@ export function AiHelpGroup({
           // switch and the consent, so it is off even if withdrawing the consent fails now.
           await saveFamilySetting(store, { 'ai.feedback': false });
           void sync.syncNow('manual');
-          await aiConsent({ feedback: false, parentSummary: false, avatarPhoto: false }).catch(
-            (e: unknown) => recordDiagnostic('settings.ai', e),
+          await aiConsent({ feedback: false }).catch((e: unknown) =>
+            recordDiagnostic('settings.ai', e),
           );
         }
       } finally {
@@ -133,6 +152,34 @@ export function AiHelpGroup({
       }
     });
   };
+
+  const summaryState = aiHelpState(health, 'summary');
+  const summaryOn = value['ai.parentSummary'];
+  const turnSummary = (next: boolean) => {
+    setBusy(true);
+    save('the weekly summary with AI', async () => {
+      try {
+        if (next) {
+          await aiConsent({ parentSummary: true });
+          await saveFamilySetting(store, { 'ai.parentSummary': true });
+          void sync.syncNow('manual');
+        } else {
+          await saveFamilySetting(store, { 'ai.parentSummary': false });
+          void sync.syncNow('manual');
+          // What this tablet kept from AI goes too; the Overview shows the template at once.
+          clearSaved();
+          await aiConsent({ parentSummary: false }).catch((e: unknown) =>
+            recordDiagnostic('settings.ai', e),
+          );
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+  };
+  const summaryOff = summaryOn ? (
+    <Switch label={SUMMARY_LABEL} on disabled={busy} onChange={() => turnSummary(false)} />
+  ) : null;
 
   const setMode = (mode: FamilySettings['ai.feedbackMode']) =>
     save(`how ${NAME} talks`, async () => {
@@ -221,12 +268,62 @@ export function AiHelpGroup({
           See what {NAME} said
         </Link>
       </p>
+      <div
+        className="flex flex-col gap-4 border-t-2 border-sand-deep pt-4"
+        data-testid="ai-summary"
+      >
+        {summaryState.kind === 'checking' ? null : summaryState.kind === 'unreachable' ? (
+          <>
+            <p className="text-lg">
+              Couldn’t reach your Number Island server, so the weekly summary with AI can’t be
+              turned on now. The summary made by Number Island still shows on the Overview.
+            </p>
+            {summaryOff}
+          </>
+        ) : summaryState.kind === 'no-key' ? (
+          <>
+            <p className="text-lg">
+              The weekly summary with AI needs an AI key on your Number Island server, and the
+              server has none. The summary made by Number Island still shows on the Overview.
+            </p>
+            {summaryOff}
+          </>
+        ) : summaryState.kind === 'spent' ? (
+          <>
+            <p className="text-lg">
+              This month’s AI budget of {usd(summaryState.monthlyUsd)} is used up. The Overview
+              shows the summary made by Number Island until the first day of next month.
+            </p>
+            {summaryOff}
+          </>
+        ) : (
+          <>
+            <Switch
+              label={SUMMARY_LABEL}
+              hint={SUMMARY_IS}
+              on={summaryOn}
+              disabled={busy}
+              onChange={turnSummary}
+            />
+            <p className="text-base">{SUMMARY_SENT}</p>
+            <ProviderLine model={summaryState.model} />
+            <p className="text-base">
+              {SUMMARY_LIMIT}
+              {summaryState.monthlyUsd !== null
+                ? ` ${costLine(summaryState.monthlyUsd, 'summary')}`
+                : ''}
+            </p>
+          </>
+        )}
+      </div>
       <p className="text-base text-ink-soft">
-        The weekly summary and making a character from a photo are not available yet.
+        Making a character from a photo is not available yet.
       </p>
     </div>
   );
 }
+
+export const SUMMARY_LABEL = 'Weekly summary with AI';
 
 /** Which provider and model the hints go to, and what it does with them; nothing for no model. */
 export function ProviderLine({ model }: { model: string | null }) {

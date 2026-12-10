@@ -9,19 +9,19 @@ import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { useSyncState } from '@/app/hooks';
 import { useSettings } from '@/data/hooks';
-import { useParentApi } from '../ParentContext';
 import { ChildHeader, SyncLine, useChildChoice } from '../childChoice';
 import { skillName } from '../curriculumNames';
+import { useParentApi } from '../ParentContext';
 import { placementStartedLine } from '../settings/model';
 import { skillPath } from '../skills/paths';
 import { type SummaryText, type TemplateContext, templateSummary } from '../summary/template';
 import { useWeeklySummary } from '../summary/useWeeklySummary';
-import { lastWeekStart, noFullWeekYet, type WeekStats, weekStats } from '../summary/week';
 import { WeeklySummary } from '../summary/WeeklySummary';
+import { lastWeekStart, noFullWeekYet, type WeekStats, weekStats } from '../summary/week';
 import {
   type AlertView,
-  datedAtStart,
   type DayView,
+  datedAtStart,
   learnedRuleText,
   markedLead,
   noAlertsText,
@@ -353,7 +353,6 @@ function ChildOverview({
           </Section>
         </>
       )}
-
     </div>
   );
 }

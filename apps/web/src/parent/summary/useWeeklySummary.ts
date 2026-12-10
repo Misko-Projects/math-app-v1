@@ -117,7 +117,11 @@ export type AiSummaryState =
   | { kind: 'ai'; summary: ParentSummary };
 
 /** A saved reply still good for these numbers at `now`, or undefined to ask. */
-export function savedFor(saved: Saved | null, request: string, now: number): AiSummaryState | undefined {
+export function savedFor(
+  saved: Saved | null,
+  request: string,
+  now: number,
+): AiSummaryState | undefined {
   if (!saved || saved.request !== request) return undefined;
   if (saved.summary) return { kind: 'ai', summary: saved.summary };
   return now - saved.at < NULL_KEEP_MS ? { kind: 'none' } : undefined;
@@ -133,18 +137,22 @@ export function useWeeklySummary(args: {
   now: () => number;
 }): AiSummaryState {
   const { api, childId, grade, stats, enabled, now } = args;
-  const request = useMemo(
-    () => (stats && grade && !stats.empty && stats.minutes > 0 ? summaryRequest(stats, grade) : null),
+  // The request as text: the effect runs again only when the numbers change.
+  const requestJson = useMemo(
+    () =>
+      stats && grade && !stats.empty && stats.minutes > 0
+        ? JSON.stringify(summaryRequest(stats, grade))
+        : null,
     [stats, grade],
   );
-  const requestJson = request ? JSON.stringify(request) : null;
   const [state, setState] = useState<AiSummaryState>({ kind: 'off' });
 
   useEffect(() => {
-    if (!enabled || !childId || !request || !requestJson) {
+    if (!enabled || !childId || !requestJson) {
       setState({ kind: 'off' });
       return;
     }
+    const request = JSON.parse(requestJson) as ParentSummaryRequest;
     const saved = savedFor(readSaved(childId, request.weekStart), requestJson, now());
     if (saved) {
       setState(saved);
@@ -155,7 +163,11 @@ export function useWeeklySummary(args: {
     api.parentSummary(request, ctl.signal).then(
       (res) => {
         if (ctl.signal.aborted) return;
-        writeSaved(childId, request.weekStart, { request: requestJson, summary: res.summary, at: now() });
+        writeSaved(childId, request.weekStart, {
+          request: requestJson,
+          summary: res.summary,
+          at: now(),
+        });
         setState(res.summary ? { kind: 'ai', summary: res.summary } : { kind: 'none' });
       },
       () => {
@@ -164,8 +176,6 @@ export function useWeeklySummary(args: {
       },
     );
     return () => ctl.abort();
-    // `request` is described by `requestJson`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, childId, requestJson, enabled, now]);
 
   return state;

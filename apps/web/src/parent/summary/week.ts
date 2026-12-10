@@ -86,9 +86,7 @@ export function weekStats(input: WeekInput): WeekStats {
   const mastered = state
     ? graph.nodes.filter((id) => {
         const st = state.skills[id];
-        return (
-          st?.masteredAt != null && inWeek(st.masteredAt) && st.override !== 'mastered'
-        );
+        return st?.masteredAt != null && inWeek(st.masteredAt) && st.override !== 'mastered';
       })
     : [];
 
@@ -123,7 +121,8 @@ export function weekStats(input: WeekInput): WeekStats {
     .map(([id, count]) => ({ id, count }));
 
   const band = accuracyBand(week, childId, { isK }).band;
-  const accuracy = band === 'below' ? 'low' : band === 'above' ? 'high' : band === 'on' ? 'medium' : null;
+  const accuracy =
+    band === 'below' ? 'low' : band === 'above' ? 'high' : band === 'on' ? 'medium' : null;
 
   let active = 0;
   let maths = 0;
@@ -133,8 +132,7 @@ export function weekStats(input: WeekInput): WeekStats {
     maths += Math.min(s.mathMs, s.activeMs);
   }
 
-  const empty =
-    attempts === 0 && sessions === 0 && !week.some((e) => isEvent(e, 'session.ended'));
+  const empty = attempts === 0 && sessions === 0 && !week.some((e) => isEvent(e, 'session.ended'));
   return {
     weekStart,
     minutes,

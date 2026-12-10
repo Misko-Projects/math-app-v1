@@ -98,7 +98,10 @@ export function WeeklySummary({
             >
               <Summary text={showAi && ai.kind === 'ai' ? ai.summary : template} />
             </div>
-            <p className="text-base text-ink-soft" role={ai.kind === 'asking' ? 'status' : undefined}>
+            <p
+              className="text-base text-ink-soft"
+              role={ai.kind === 'asking' ? 'status' : undefined}
+            >
               {showAi ? AI_SOURCE : ai.kind === 'asking' ? ASKING : TEMPLATE_SOURCE}
             </p>
             {ai.kind === 'ai' ? (
@@ -107,7 +110,9 @@ export function WeeklySummary({
                 className="inline-flex min-h-11 items-center self-start text-base font-bold underline decoration-2 underline-offset-4"
                 onClick={() => setPlain(!plain)}
               >
-                {plain ? 'Show the version written by AI' : 'Show the version made by Number Island'}
+                {plain
+                  ? 'Show the version written by AI'
+                  : 'Show the version made by Number Island'}
               </button>
             ) : null}
           </>

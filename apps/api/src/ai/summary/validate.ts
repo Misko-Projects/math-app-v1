@@ -112,17 +112,128 @@ const PRONOUN = /\b(?:he|she|him|her|his|hers|himself|herself)\b/i;
  * "count", "number") are deliberately not topic words.
  */
 export const TOPICS: readonly (readonly string[])[] = [
-  ['fraction', 'fractions', 'numerator', 'numerators', 'denominator', 'denominators', 'halves', 'thirds', 'fourths', 'sixths', 'eighths', 'unit fraction'],
-  ['multiply', 'multiplying', 'multiplication', 'multiplied', 'times table', 'times tables', 'equal groups'],
+  [
+    'fraction',
+    'fractions',
+    'numerator',
+    'numerators',
+    'denominator',
+    'denominators',
+    'halves',
+    'thirds',
+    'fourths',
+    'sixths',
+    'eighths',
+    'unit fraction',
+  ],
+  [
+    'multiply',
+    'multiplying',
+    'multiplication',
+    'multiplied',
+    'times table',
+    'times tables',
+    'equal groups',
+  ],
   ['divide', 'dividing', 'division', 'divided', 'quotient', 'share equally', 'sharing equally'],
   ['array', 'arrays'],
-  ['clock', 'clocks', "o'clock", 'o’clock', 'hour hand', 'minute hand', 'tell time', 'telling time', 'tell the time', 'telling the time'],
-  ['money', 'coin', 'coins', 'cent', 'cents', 'dollar', 'dollars', 'penny', 'pennies', 'nickel', 'nickels', 'dime', 'dimes'],
+  [
+    'clock',
+    'clocks',
+    "o'clock",
+    'o’clock',
+    'hour hand',
+    'minute hand',
+    'tell time',
+    'telling time',
+    'tell the time',
+    'telling the time',
+  ],
+  [
+    'money',
+    'coin',
+    'coins',
+    'cent',
+    'cents',
+    'dollar',
+    'dollars',
+    'penny',
+    'pennies',
+    'nickel',
+    'nickels',
+    'dime',
+    'dimes',
+  ],
   ['area'],
   ['perimeter'],
-  ['triangle', 'triangles', 'rectangle', 'rectangles', 'hexagon', 'hexagons', 'pentagon', 'pentagons', 'quadrilateral', 'quadrilaterals', 'cube', 'cubes', 'cylinder', 'cylinders', 'cone', 'cones', 'sphere', 'spheres', 'shape', 'shapes'],
-  ['measure', 'measuring', 'measurement', 'ruler', 'rulers', 'length', 'lengths', 'inch', 'inches', 'centimeter', 'centimeters', 'centimetre', 'centimetres', 'meter', 'meters', 'metre', 'metres', 'weigh', 'weighing', 'weight', 'mass', 'gram', 'grams', 'kilogram', 'kilograms', 'volume', 'liter', 'liters', 'litre', 'litres', 'capacity'],
-  ['graph', 'graphs', 'chart', 'charts', 'tally', 'tallies', 'pictograph', 'pictographs', 'line plot', 'line plots', 'data'],
+  [
+    'triangle',
+    'triangles',
+    'rectangle',
+    'rectangles',
+    'hexagon',
+    'hexagons',
+    'pentagon',
+    'pentagons',
+    'quadrilateral',
+    'quadrilaterals',
+    'cube',
+    'cubes',
+    'cylinder',
+    'cylinders',
+    'cone',
+    'cones',
+    'sphere',
+    'spheres',
+    'shape',
+    'shapes',
+  ],
+  [
+    'measure',
+    'measuring',
+    'measurement',
+    'ruler',
+    'rulers',
+    'length',
+    'lengths',
+    'inch',
+    'inches',
+    'centimeter',
+    'centimeters',
+    'centimetre',
+    'centimetres',
+    'meter',
+    'meters',
+    'metre',
+    'metres',
+    'weigh',
+    'weighing',
+    'weight',
+    'mass',
+    'gram',
+    'grams',
+    'kilogram',
+    'kilograms',
+    'volume',
+    'liter',
+    'liters',
+    'litre',
+    'litres',
+    'capacity',
+  ],
+  [
+    'graph',
+    'graphs',
+    'chart',
+    'charts',
+    'tally',
+    'tallies',
+    'pictograph',
+    'pictographs',
+    'line plot',
+    'line plots',
+    'data',
+  ],
   ['pattern', 'patterns'],
   ['place value', 'hundreds', 'thousand', 'thousands'],
   ['number line', 'number lines'],
@@ -135,10 +246,10 @@ export const TOPICS: readonly (readonly string[])[] = [
   ['decimal', 'decimals', 'decimal point'],
 ];
 
-function escape(s: string): string {
+function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
-const TOPIC_RES = TOPICS.map((g) => new RegExp(`\\b(?:${g.map(escape).join('|')})\\b`, 'i'));
+const TOPIC_RES = TOPICS.map((g) => new RegExp(`\\b(?:${g.map(escapeRe).join('|')})\\b`, 'i'));
 
 /** Numbers up to 10 are ordinary words ("two ideas", "3 times"); larger ones must be in the input. */
 const SMALL_NUMBER = 10;
@@ -166,11 +277,7 @@ export function validateSummary(
     tryAtHome: parsed.data.tryAtHome.map((s) => s.trim()),
   };
   const maxWatch = Math.min(2, input.patternsNoticed.length);
-  if (
-    out.highlights.length !== 3 ||
-    out.tryAtHome.length !== 2 ||
-    out.watchFor.length > maxWatch
-  )
+  if (out.highlights.length !== 3 || out.tryAtHome.length !== 2 || out.watchFor.length > maxWatch)
     return { ok: false, reason: 'count' };
 
   const lines: { text: string; cap: number }[] = [
@@ -200,9 +307,10 @@ export function validateSummary(
     if (words.some((w) => DENY.has(w))) return { ok: false, reason: 'deny_word' };
     if (JUDGEMENT.some((re) => re.test(text))) return { ok: false, reason: 'judgement' };
     if (PRONOUN.test(text)) return { ok: false, reason: 'pronoun' };
-    if (new RegExp(`\\b${escape(AI_HELPER_NAME)}\\b`, 'i').test(text))
+    if (new RegExp(`\\b${escapeRe(AI_HELPER_NAME)}\\b`, 'i').test(text))
       return { ok: false, reason: 'helper_name' };
-    for (const re of TOPIC_RES) if (re.test(text) && !re.test(source)) return { ok: false, reason: 'topic' };
+    for (const re of TOPIC_RES)
+      if (re.test(text) && !re.test(source)) return { ok: false, reason: 'topic' };
     for (const n of numbersIn(text))
       if (Number(n) > SMALL_NUMBER && !inputNumbers.has(n)) return { ok: false, reason: 'number' };
     // Names of three letters or more: a short nickname would match ordinary words.
@@ -212,7 +320,11 @@ export function validateSummary(
     ok: true,
     value: {
       headline: out.headline,
-      highlights: [out.highlights[0], out.highlights[1], out.highlights[2]] as [string, string, string],
+      highlights: [out.highlights[0], out.highlights[1], out.highlights[2]] as [
+        string,
+        string,
+        string,
+      ],
       watchFor: out.watchFor,
       tryAtHome: [out.tryAtHome[0], out.tryAtHome[1]] as [string, string],
     },

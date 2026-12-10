@@ -15,14 +15,19 @@ import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { countCacheHit } from '../ai/budget';
 import { readAiConsent, writeAiConsent } from '../ai/consent';
-import { feedbackCacheKey, readFeedbackCache, writeFeedbackCache } from '../ai/feedback/cache';
+import {
+  feedbackCacheKey,
+  readAiCache,
+  readFeedbackCache,
+  writeAiCache,
+  writeFeedbackCache,
+} from '../ai/feedback/cache';
 import { carriesPersonalData, familyPersonalData } from '../ai/feedback/personal';
 import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../ai/feedback/prompt';
 import { buildFeedbackInput } from '../ai/feedback/request';
 import { validateFeedback } from '../ai/feedback/validate';
 import { contentGate } from '../ai/feedback/vocabulary';
 import { aiGuard } from '../ai/guard';
-import { readAiCache, writeAiCache } from '../ai/feedback/cache';
 import {
   liveChildren,
   returnWeekSlot,
@@ -195,7 +200,13 @@ aiRoutes.post(
   async (c) => {
     try {
       return c.json(
-        await parentSummary(c.get('db'), c.env, c.get('familyId'), c.req.valid('json'), c.get('now')),
+        await parentSummary(
+          c.get('db'),
+          c.env,
+          c.get('familyId'),
+          c.req.valid('json'),
+          c.get('now'),
+        ),
       );
     } catch {
       console.warn('ai summary: internal');
@@ -266,7 +277,11 @@ async function parentSummary(
   );
   if (!result.ok) {
     // No provider was called: the week's slot is given back.
-    if (result.reason === 'unavailable' || result.reason === 'budget' || result.reason === 'disabled')
+    if (
+      result.reason === 'unavailable' ||
+      result.reason === 'budget' ||
+      result.reason === 'disabled'
+    )
       await returnWeekSlot(db, slot);
     return NO_SUMMARY;
   }

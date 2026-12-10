@@ -173,3 +173,70 @@ export function OfflineCloud({ label = 'Offline: changes sync when the server is
     </span>
   );
 }
+
+/**
+ * An on/off switch with its label and an optional hint (Settings and the setup wizard). A
+ * `locked` switch cannot be turned on (no key, budget spent, not available): it shows Off, is
+ * announced as unavailable, and its reason is the hint.
+ */
+export function Switch({
+  label,
+  hint,
+  on,
+  disabled = false,
+  locked = false,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  on: boolean;
+  disabled?: boolean;
+  locked?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-4">
+        <button
+          id={id}
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-disabled={locked || undefined}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          disabled={disabled}
+          onClick={() => {
+            if (!locked) onChange(!on);
+          }}
+          className={[
+            'relative inline-flex h-11 w-[72px] flex-none items-center rounded-full ring-2 transition-colors',
+            'focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink',
+            'disabled:cursor-not-allowed disabled:opacity-55',
+            locked ? 'cursor-not-allowed' : '',
+            on ? 'bg-sea-deep ring-sea-deep' : 'bg-paper ring-sand-deep',
+          ].join(' ')}
+        >
+          <span
+            aria-hidden="true"
+            className={[
+              'absolute top-1 size-9 rounded-full shadow-ledge transition-[left]',
+              on ? 'left-[32px] bg-cloud' : 'left-1 bg-sand-deep',
+            ].join(' ')}
+          />
+        </button>
+        <label htmlFor={id} className="font-bold">
+          {label}
+          <span aria-hidden="true" className="ml-2 font-normal text-ink-soft">
+            {on ? 'On' : 'Off'}
+          </span>
+        </label>
+      </div>
+      {hint ? (
+        <p id={`${id}-hint`} className="text-base text-ink-soft">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
