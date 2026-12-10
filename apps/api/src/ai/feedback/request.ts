@@ -67,7 +67,7 @@ function clean(text: string, max: number): string {
 }
 
 /** Words an answer may use without the item using them (place value, comparisons, units). */
-const MATH_WORDS = new Set(
+export const MATH_WORDS: ReadonlySet<string> = new Set(
   (
     'and or ones tens hundreds thousands one ten hundred thousand more less than equal equals ' +
     'same half halves third thirds fourth fourths quarter quarters cent cents dollar dollars ' +

@@ -81,7 +81,7 @@ describe('POST /api/ai/feedback', () => {
     const { token } = await aiFamily({ feedback: true, mode: 'phrases' });
     const feedback = await feedbackOf(await postFeedback(token, feedbackRequest()));
     expect(feedback?.mode).toBe('phrases');
-    expect(feedback?.phrases).toEqual([{ id: 'ph.look-at-the-empty-boxes' }]);
+    expect(feedback?.phrases).toEqual([{ id: 'ph.frame.empty-boxes' }]);
     expect((mock.calls[0]?.input as { mode?: string } | undefined)?.mode).toBe('phrases');
   });
 
@@ -211,17 +211,27 @@ describe('POST /api/ai/feedback', () => {
     const { token } = await aiFamily();
     await postFeedback(token, feedbackRequest());
     const variants: Partial<AiFeedbackRequest>[] = [
-      { misconceptionLibrary: [{ id: 'MC.off-by-one-counting', description: 'counts one less' }] },
+      { misconceptionLibrary: [{ id: 'MC.count-all-instead', description: 'counts all' }] },
       { matchedMisconceptions: [] },
       { recentPattern: { sameSkillWrongInRow: 3 } },
-      { skill: { id: 'CPS.03', name: 'Make ten' } },
+      { attemptNo: 2 },
     ];
     for (const v of variants) await postFeedback(token, feedbackRequest(v));
+    expect(mock.calls).toHaveLength(1 + variants.length);
+    // The tablet's skill name and misconception descriptions are not what the provider sees (the
+    // server sends its own), so they are not a new key either.
+    await postFeedback(token, feedbackRequest({ skill: { id: 'CPS.03', name: 'Make ten' } }));
+    await postFeedback(
+      token,
+      feedbackRequest({
+        misconceptionLibrary: [{ id: 'MC.off-by-one-counting', description: 'counts one less' }],
+      }),
+    );
     expect(mock.calls).toHaveLength(1 + variants.length);
     // The phrase bank's order alone is not a new key.
     await postFeedback(
       token,
-      feedbackRequest({ phraseBank: ['ph.lets-count-together', 'ph.look-at-the-empty-boxes'] }),
+      feedbackRequest({ phraseBank: ['ph.count.together', 'ph.frame.empty-boxes'] }),
     );
     expect(mock.calls).toHaveLength(1 + variants.length);
   });
@@ -345,7 +355,7 @@ describe('POST /api/ai/feedback', () => {
     const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
     const { token, familyId, deviceId } = await aiFamily();
     const zephyrine = profileFor(familyId, { name: 'Zephyrine', birthYear: 2019 });
-    await syncOk(token, { profiles: [zephyrine, profileFor(familyId, { name: 'Q' })] });
+    await syncOk(token, { profiles: [zephyrine] });
     const item = feedbackRequest().item;
     const ask = (promptText: string): Partial<AiFeedbackRequest> => ({
       item: { ...item, promptText },
@@ -354,29 +364,20 @@ describe('POST /api/ai/feedback', () => {
       // The family's own ids (the child's profile id, the device's, the family's).
       ask(`For ${zephyrine.id}: 7 and how many make 10?`),
       ask(`Device ${deviceId.toUpperCase()}: 7 and how many make 10?`),
-      { skill: { id: 'CPS.03', name: `Partners of 10 (${familyId})` } },
+      ask(`${familyId} 7 and how many make 10?`),
       // Identifying shapes, whoever's they are: an email, a URL, a phone number, a UUID.
       ask('Mail mom@example.org: 7 and how many make 10?'),
-      {
-        misconceptionLibrary: [
-          { id: 'MC.off-by-one-counting', description: 'see www.example.org' },
-        ],
-      },
       ask('Call 555-123-4567: 7 and how many make 10?'),
+      ask('Call 202 555 0142: 7 and how many make 10?'),
+      ask('See northstar-family.io: 7 and how many make 10?'),
       { item: { ...item, params: { a: 7, ref: '0190f7a0-2222-7000-8000-00000000abcd' } } },
-      // A birth year, and a one-letter nickname.
-      { item: { ...item, promptText: 'Born in 2019: 7 and how many make 10?' } },
-      { item: { ...item, promptText: 'Q has 7. How many more make 10?' } },
-      { item: { ...item, promptText: 'Zephyrine has 7. How many more make 10?' } },
-      { skill: { id: 'CPS.03', name: 'Partners of 10 for zephyrine' } },
-      {
-        misconceptionLibrary: [
-          { id: 'MC.off-by-one-counting', description: 'ZEPHYRINE counts on' },
-        ],
-      },
+      // A birth year (digits are not words: the content gate lets them through).
+      ask('7 and how many make 10? 2019'),
+      // A name that is not a content word, wherever it is.
+      ask('Zephyrine has 7. How many more make 10?'),
       { item: { ...item, params: { a: 7, who: 'zephyrine' } } },
       // The family's name ("The Rivers"), from setup.
-      { item: { ...item, promptText: 'The Rivers have 7 shells. How many more make 10?' } },
+      ask('The Rivers have 7 shells. How many more make 10?'),
     ];
     for (const carrier of carriers) {
       expect(
@@ -388,6 +389,132 @@ describe('POST /api/ai/feedback', () => {
     const plain = await postFeedback(token, feedbackRequest(), openAiEnv());
     expect(await feedbackOf(plain)).toEqual(VALID_TEXT_REPLY);
     expect(stub.sent).toHaveLength(1);
+  });
+
+  it('sends the server’s own skill name and misconception descriptions, never the tablet’s', async () => {
+    const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
+    const { token, familyId } = await aiFamily();
+    const body = feedbackRequest({
+      skill: { id: 'CPS.03', name: `Partners of 10 for zephyrine (${familyId})` },
+      misconceptionLibrary: [
+        { id: 'MC.off-by-one-counting', description: 'ZEPHYRINE, see www.example.org' },
+      ],
+    });
+    expect(await feedbackOf(await postFeedback(token, body, openAiEnv()))).toEqual(
+      VALID_TEXT_REPLY,
+    );
+    const wire = stub.sent[0]?.body ?? '';
+    for (const secret of ['zephyrine', 'ZEPHYRINE', familyId, 'example.org']) {
+      expect(wire).not.toContain(secret);
+    }
+    const sentInput = JSON.parse(JSON.parse(wire).input);
+    expect(sentInput.skill).toEqual({
+      id: 'CPS.03',
+      name: 'Partners of 10: find the number that makes 10',
+    });
+    expect(sentInput.misconceptionLibrary[0].id).toBe('MC.off-by-one-counting');
+    expect(sentInput.misconceptionLibrary[0].description).not.toContain('ZEPHYRINE');
+  });
+
+  it('a name that is also a content word does not silence the family (Will, Penny, May, "Look tablet")', async () => {
+    const stub = useOpenAiStub(() => jsonResponse(openAiReply(JSON.stringify(VALID_TEXT_REPLY))));
+    const { token, familyId, cookie } = await aiFamily();
+    await pairDevice(cookie, 'Look tablet');
+    await syncOk(token, {
+      profiles: ['Will', 'Penny', 'May'].map((name) => profileFor(familyId, { name })),
+    });
+    const item = feedbackRequest().item;
+    for (const promptText of [
+      'A penny, a nickel, a dime and a quarter are each worth a different amount.',
+      'Which group has more? They may be the same.',
+      'This will be 10. Look at the ten frame.',
+    ]) {
+      const res = await postFeedback(
+        token,
+        feedbackRequest({ item: { ...item, promptText } }),
+        openAiEnv(),
+      );
+      expect(await feedbackOf(res), promptText).toEqual(VALID_TEXT_REPLY);
+    }
+    expect(stub.sent).toHaveLength(3);
+    // A name outside the content's words is still refused.
+    await syncOk(token, { profiles: [profileFor(familyId, { name: 'Zoravelle' })] });
+    const named = feedbackRequest({ item: { ...item, promptText: 'Zoravelle has 7 shells.' } });
+    expect(await feedbackOf(await postFeedback(token, named, openAiEnv()))).toBeNull();
+    expect(stub.sent).toHaveLength(3);
+  });
+
+  it('a clock, fraction or money answer as the tablet writes it passes the screens, and a spoken leak of it is refused', async () => {
+    const { token } = await aiFamily();
+    const cases = [
+      { correctAnswer: '7:30', childResponse: '8:30', leak: 'It is half past seven.' },
+      { correctAnswer: '1/2', childResponse: '2/1', leak: 'It is half.' },
+      { correctAnswer: '$1.05', childResponse: '$5.01', leak: 'It is one dollar and five cents.' },
+    ];
+    for (const c of cases) {
+      const request = feedbackRequest({
+        correctAnswer: c.correctAnswer,
+        childResponse: c.childResponse,
+      });
+      useMock(new MockProvider({ '*': { value: VALID_TEXT_REPLY } }));
+      expect(await feedbackOf(await postFeedback(token, request)), c.correctAnswer).toEqual(
+        VALID_TEXT_REPLY,
+      );
+      useMock(new MockProvider({ '*': { value: { ...VALID_TEXT_REPLY, text: c.leak } } }));
+      const leaked = feedbackRequest({
+        correctAnswer: c.correctAnswer,
+        childResponse: c.childResponse,
+        attemptNo: 1,
+        recentPattern: { sameSkillWrongInRow: 2 },
+      });
+      expect(await feedbackOf(await postFeedback(token, leaked)), c.leak).toBeNull();
+    }
+  });
+
+  it('the device names the setup wizard suggests silence nothing', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token, cookie } = await aiFamily();
+    // Every name `guessDeviceName` (apps/web/src/parent/setup/family.ts) can suggest.
+    for (const name of ['Android phone', 'Android tablet', 'iPad', 'iPhone', 'Mac', 'Computer']) {
+      await pairDevice(cookie, name);
+    }
+    const item = feedbackRequest().item;
+    for (const promptText of [
+      'Tap the triangle.',
+      'How many shells? Count them.',
+      '7 and how many make 10?',
+    ]) {
+      const res = await postFeedback(token, feedbackRequest({ item: { ...item, promptText } }));
+      expect(await feedbackOf(res), promptText).toEqual(VALID_TEXT_REPLY);
+    }
+  });
+
+  it('a request from newer content (an id the server does not know) gets no line', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily();
+    for (const v of [
+      { skill: { id: 'CPS.99', name: 'Something new' } },
+      { matchedMisconceptions: ['MC.brand-new'] },
+      {
+        misconceptionLibrary: [{ id: 'MC.brand-new', description: 'new' }],
+        matchedMisconceptions: [],
+      },
+      { item: { ...feedbackRequest().item, promptText: 'Zorbify 7 and how many make 10?' } },
+    ] satisfies Partial<AiFeedbackRequest>[]) {
+      expect(await feedbackOf(await postFeedback(token, feedbackRequest(v)))).toBeNull();
+    }
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it('in phrase mode, a phrase id the server does not ship gets no line', async () => {
+    const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+    useMock(mock);
+    const { token } = await aiFamily({ feedback: true, mode: 'phrases' });
+    const unknownPhrase = feedbackRequest({ phraseBank: ['ph.frame.empty-boxes', 'ph.new.line'] });
+    expect(await feedbackOf(await postFeedback(token, unknownPhrase))).toBeNull();
+    expect(mock.calls).toHaveLength(0);
   });
 
   it('screens only caller text: a device named "Grade 2 iPad" blocks nothing', async () => {

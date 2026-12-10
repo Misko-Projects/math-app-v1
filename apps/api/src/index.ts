@@ -1,7 +1,8 @@
 import { type HealthResponse, healthResponseSchema } from '@number-island/shared';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { type AiFeature, featureStatus } from './ai/config';
+import { monthTotalMicros } from './ai/budget';
+import { type AiFeature, featureStatus, monthlyBudgetMicros } from './ai/config';
 import { effectiveModel, modelStatus } from './ai/model-status';
 import { createDb, type Db } from './db/client';
 import type { AppBindings, Env } from './env';
@@ -29,6 +30,18 @@ async function aiHealth(db: Db, env: Env, feature: AiFeature) {
   }
 }
 
+/** The monthly cap and whether any of it is left (the amount spent is never sent). */
+async function aiBudget(db: Db, env: Env, now: number) {
+  const cap = monthlyBudgetMicros(env);
+  let left = false;
+  try {
+    left = (await monthTotalMicros(db, now)) < cap;
+  } catch {
+    // unknown: reported as spent, so Settings never offers a switch that might not work
+  }
+  return { monthlyUsd: cap / 1_000_000, left };
+}
+
 export const app = new Hono<AppBindings>().basePath('/api');
 
 app.use(async (c, next) => {
@@ -41,10 +54,11 @@ app.use(async (c, next) => {
 
 app.get('/health', async (c) => {
   const db = c.get('db');
-  const [feedback, vision, summary] = await Promise.all([
+  const [feedback, vision, summary, budget] = await Promise.all([
     aiHealth(db, c.env, 'feedback'),
     aiHealth(db, c.env, 'vision'),
     aiHealth(db, c.env, 'summary'),
+    aiBudget(db, c.env, c.get('now')),
   ]);
   const body: HealthResponse = healthResponseSchema.parse({
     ok: true,
@@ -52,6 +66,7 @@ app.get('/health', async (c) => {
     contentVersion: CONTENT_VERSION,
     ai: { feedback: feedback.available, vision: vision.available, summary: summary.available },
     aiModels: { feedback: feedback.model, vision: vision.model, summary: summary.model },
+    aiBudget: budget,
   });
   return c.json(body);
 });

@@ -16,6 +16,7 @@
       "!**/test-results",
       "!**/playwright-report",
       "!**/worker-configuration.d.ts",
+      "!**/*.gen.json",
       "!**/*.md",
       "!docs/plan",
       "!e2e/__screenshots__"

@@ -37,10 +37,14 @@ assertType<Equals<z.infer<typeof phrasePartSchema>, PhrasePart>>(true);
 export interface AudioManager {
   unlock(): Promise<void>; // call on first user gesture
   say(key: NarrationKey, vars?: Record<string, string | number>): Promise<void>; // stitches clips
-  sayPhrases(parts: ({ id: string } | { number: number })[]): Promise<void>; // AI phrase-bank lines (pre-rendered clips)
-  sayText(text: string, opts?: { voice?: 'glim' | 'narrator' }): Promise<void>; // on-device Web Speech only (no cloud TTS)
+  sayPhrases(
+    parts: ({ id: string } | { number: number })[],
+    opts?: { helper?: boolean },
+  ): Promise<void>; // AI phrase-bank lines (pre-rendered clips)
+  sayText(text: string, opts?: { voice?: 'glim' | 'narrator'; helper?: boolean }): Promise<void>; // on-device Web Speech only (no cloud TTS)
   sfx(id: SfxId): void;
   music(track: MusicId | null): void;
+  cancelHelperLines?(): void; // stops only the AI helper's lines (sayPhrases, sayText with helper: true)
   stop(): void;
   setVolumes(v: { voice: number; sfx: number; music: number }): void;
 }

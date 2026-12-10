@@ -61,6 +61,7 @@ export const routes: RouteObject[] = [
           ),
           { path: 'devices/pair', lazy: lazyRoute.pairDevice },
           { path: 'diagnostics', lazy: lazyRoute.diagnostics },
+          { path: 'settings/ai-log', lazy: lazyRoute.aiLog },
         ],
       },
       { path: '*', element: <Navigate to="/" replace /> },

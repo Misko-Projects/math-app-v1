@@ -2,7 +2,13 @@
 // children, pair this device (`POST /setup`), show whether the server has AI keys, choose the AI
 // features (all off by default, 07 §8.6). Parent-facing: inline copy (02 §7).
 
-import { type ChildProfile, type Grade, type HealthResponse, newId } from '@number-island/shared';
+import {
+  AI_HELPER_NAME,
+  type ChildProfile,
+  type Grade,
+  type HealthResponse,
+  newId,
+} from '@number-island/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
@@ -12,6 +18,7 @@ import { ApiError, describeApiError } from '../api';
 import { Button, Field, Notice, OkIcon, TextInput, WarnIcon } from '../kit';
 import { useParentApi, useParentGate } from '../ParentContext';
 import { listNames } from '../ParentHome';
+import { costLine, HINTS_ARE, ProviderLine, usd, WHAT_IS_SENT } from '../settings/AiHelp';
 import {
   type AiChoices,
   CHILD_NAME_MAX,
@@ -590,26 +597,31 @@ const AI_FEATURES: {
 }[] = [
   {
     key: 'feedback',
-    title: 'Glim’s friendly tips',
-    body: 'A short, personal encouragement line after an answer. Only the math (never names or ages) is sent.',
+    title: `Hints from ${AI_HELPER_NAME}`,
+    body: `${HINTS_ARE} ${WHAT_IS_SENT}`,
     provider: 'feedback',
     keyName: 'OPENAI_API_KEY',
   },
   {
     key: 'parentSummary',
     title: 'Weekly summary for you',
-    body: 'A plain-language summary of the week’s progress in the parent area.',
+    body: 'A plain-language summary of the week’s progress in the parent area. Not available yet: your choice is kept for when it is.',
     provider: 'summary',
     keyName: 'OPENAI_API_KEY',
   },
   {
     key: 'avatarPhoto',
     title: 'Make a character from a photo',
-    body: 'In the parent area, a photo suggests a look for the character creator. The photo is never stored.',
+    body: 'In the parent area, a photo suggests a look for the character creator. The photo is never stored. Not available yet: your choice is kept for when it is.',
     provider: 'vision',
     keyName: 'ANTHROPIC_API_KEY',
   },
 ];
+
+/** The month's AI budget is used up: the hints cannot run, so the wizard does not offer them. */
+function budgetSpent(h: HealthResponse, key: keyof AiChoices): boolean {
+  return key === 'feedback' && h.aiBudget !== undefined && !h.aiBudget.left;
+}
 
 export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<void> }) {
   const api = useParentApi();
@@ -636,7 +648,7 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
         setHealth(h);
         // A choice made while the keys were being checked does not survive a missing key.
         setChoices((c) => ({
-          feedback: c.feedback && h.ai.feedback,
+          feedback: c.feedback && h.ai.feedback && !budgetSpent(h, 'feedback'),
           parentSummary: c.parentSummary && h.ai.summary,
           avatarPhoto: c.avatarPhoto && h.ai.vision,
         }));
@@ -668,7 +680,9 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
       <ul className="flex flex-col gap-3">
         {AI_FEATURES.map((f) => {
           const hasKey = health && health !== 'unknown' ? health.ai[f.provider] : null;
-          const disabled = hasKey === false;
+          const spent =
+            hasKey === true && health && health !== 'unknown' ? budgetSpent(health, f.key) : false;
+          const disabled = hasKey === false || spent;
           // Without a key there is no control to label: a plain row with an "Off" mark.
           const Row = disabled ? 'div' : 'label';
           return (
@@ -693,9 +707,27 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-xl font-bold">{f.title}</span>
                   <span className="block text-base text-ink-soft">{f.body}</span>
+                  {f.key === 'feedback' && hasKey && !spent && health && health !== 'unknown' ? (
+                    <span className="mt-1 block text-ink-soft">
+                      <ProviderLine model={health.aiModels?.feedback ?? null} />
+                      {health.aiBudget ? (
+                        <span className="block text-base">
+                          {costLine(health.aiBudget.monthlyUsd)}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
                   <span className="mt-2 flex items-start gap-2 text-base font-bold">
                     {hasKey === null ? (
                       <span className="text-ink-soft">Checking the server…</span>
+                    ) : spent && health && health !== 'unknown' && health.aiBudget ? (
+                      <>
+                        <WarnIcon />
+                        <span>
+                          This month’s AI budget of {usd(health.aiBudget.monthlyUsd)} is used up.
+                          You can turn the hints on later in Settings.
+                        </span>
+                      </>
                     ) : hasKey ? (
                       <>
                         <OkIcon />
@@ -727,15 +759,31 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
             // Save exactly what the wizard shows: a feature whose key is missing is Off.
             const keyFor = (k: keyof AiChoices) =>
               health && health !== 'unknown'
-                ? health.ai[AI_FEATURES.find((f) => f.key === k)?.provider ?? 'feedback']
+                ? health.ai[AI_FEATURES.find((f) => f.key === k)?.provider ?? 'feedback'] &&
+                  !budgetSpent(health, k)
                 : true;
             setSaveError(null);
+            const chosen: AiChoices = {
+              feedback: choices.feedback && keyFor('feedback'),
+              parentSummary: choices.parentSummary && keyFor('parentSummary'),
+              avatarPhoto: choices.avatarPhoto && keyFor('avatarPhoto'),
+            };
+            // The server needs the parent's consent as well as the family switch (07 §8.6): post
+            // what the parent chose first, so a switch that is on works. All off: nothing to post.
+            if (chosen.feedback || chosen.parentSummary || chosen.avatarPhoto) {
+              try {
+                await api.aiConsent(chosen);
+              } catch (e) {
+                recordDiagnostic('setup.ai-consent', e);
+                setSaveError(
+                  'Couldn’t reach your Number Island server, so those choices aren’t saved. Try again, or leave them off and turn them on later in Settings.',
+                );
+                setBusy(false);
+                return;
+              }
+            }
             try {
-              await onDone({
-                feedback: choices.feedback && keyFor('feedback'),
-                parentSummary: choices.parentSummary && keyFor('parentSummary'),
-                avatarPhoto: choices.avatarPhoto && keyFor('avatarPhoto'),
-              });
+              await onDone(chosen);
             } catch (e) {
               // The device's storage refused the write (quota, a failed transaction): say so and
               // keep the choices, so Save and finish can be tried again.

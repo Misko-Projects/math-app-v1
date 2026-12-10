@@ -107,6 +107,11 @@ export interface HealthResponse {
    * remembered as unavailable; null when the feature is unavailable. Optional for older servers.
    */
   aiModels?: { feedback: string | null; vision: string | null; summary: string | null };
+  /**
+   * The deployment's monthly AI cap (`AI_MONTHLY_BUDGET_USD`) and whether any of it is left this
+   * UTC month, for the parent's Settings. Never the amount spent. Optional for older servers.
+   */
+  aiBudget?: { monthlyUsd: number; left: boolean };
 }
 const healthModelSchema = z.string().max(100).nullable();
 export const healthResponseSchema = z.object({
@@ -117,6 +122,7 @@ export const healthResponseSchema = z.object({
   aiModels: z
     .object({ feedback: healthModelSchema, vision: healthModelSchema, summary: healthModelSchema })
     .optional(),
+  aiBudget: z.object({ monthlyUsd: z.number().nonnegative(), left: z.boolean() }).optional(),
 });
 assertType<Equals<z.infer<typeof healthResponseSchema>, HealthResponse>>(true);
 
@@ -330,6 +336,14 @@ assertType<Equals<z.infer<typeof syncResponseSchema>, SyncResponse>>(true);
  * server's system prompt reads it, and the client should too. The owner has not confirmed it yet.
  */
 export const AI_HELPER_NAME = 'Glim';
+
+/**
+ * The longest text-mode line, in characters, the helper's bubble can show at 960×600 in 16 px
+ * type without making the header taller or reaching the stage's cue (07 §7). The server's system
+ * prompt asks for no more and its validator refuses a longer line, so no line is paid for and then
+ * dropped; the tablet drops a longer one too, as a backstop.
+ */
+export const AI_TEXT_MAX_CHARS = 110;
 
 /** Built by the TaskRunner from whitelisted fields only: no names, ids or birth dates (07 §8). */
 export interface AiFeedbackRequest {

@@ -1,0 +1,246 @@
+// Settings, "AI help" (07 §2, §7, §8.6): the helper's hints for the children, off by default.
+// Turning them on posts the parent's consent to the server (only a parent session can) and then
+// writes the synced family switch `ai.feedback`; turning them off writes the switch first (every
+// tablet stops after a sync) and then withdraws the consent (the server stops at once). The
+// group says what is sent, to which provider and model, what it costs at most each month, and
+// what the provider does with it, exactly as docs/PRIVACY.md says. With no key on the server, or
+// the month's budget used up, the switch is not offered as if it worked.
+//
+// Every sentence that names the helper takes its name from `AI_HELPER_NAME`.
+
+import { AI_HELPER_NAME, type FamilySettings, type HealthResponse } from '@number-island/shared';
+import { type ReactNode, useEffect, useId, useState } from 'react';
+import { Link } from 'react-router';
+import { useAppServices } from '@/app/AppServices';
+import { recordDiagnostic } from '@/app/diagnostics';
+import { useParentApi } from '../ParentContext';
+import { saveFamilySetting } from './model';
+
+const NAME = AI_HELPER_NAME;
+
+/** Who runs a model, from its id; null for one we do not know. */
+export function providerOf(model: string): 'OpenAI' | 'Anthropic' | 'test' | null {
+  if (/^gpt-/.test(model)) return 'OpenAI';
+  if (/^claude-/.test(model)) return 'Anthropic';
+  if (/^mock-/.test(model)) return 'test';
+  return null;
+}
+
+/** What the provider does with the data: the words of docs/PRIVACY.md and 07 §7, no stronger. */
+const PROVIDER_TERMS: Record<'OpenAI' | 'Anthropic', string> = {
+  OpenAI:
+    'OpenAI says this data is not used for training unless you opt in, and abuse monitoring logs are kept for up to 30 days.',
+  Anthropic: 'Anthropic says this data is not used for training and is deleted within 30 days.',
+};
+
+/** What the hints are, for the switch's hint (Settings) and the wizard's row. */
+export const HINTS_ARE = `When your child gets an answer wrong, ${NAME}, a computer helper, can add a short hint after the usual one. ${NAME} never gives the answer and never decides what is right.`;
+
+/** What is sent for a hint: the words of docs/PRIVACY.md. */
+export const WHAT_IS_SENT =
+  'What is sent: your child’s age range and grade, the question, the right answer and your child’s answer. Nothing personal: no name, no birthday, nothing your child could type.';
+
+export function usd(amount: number): string {
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+}
+
+/** The month's cap, for the whole family. */
+export function costLine(monthlyUsd: number): string {
+  return `It costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the hints stop until the next month.`;
+}
+
+type State =
+  | { kind: 'checking' }
+  | { kind: 'unreachable' }
+  | { kind: 'no-key' }
+  | { kind: 'spent'; monthlyUsd: number }
+  | { kind: 'ready'; model: string | null; monthlyUsd: number | null };
+
+export function aiHelpState(health: HealthResponse | null | 'unreachable'): State {
+  if (health === null) return { kind: 'checking' };
+  if (health === 'unreachable') return { kind: 'unreachable' };
+  if (!health.ai.feedback) return { kind: 'no-key' };
+  if (health.aiBudget && !health.aiBudget.left)
+    return { kind: 'spent', monthlyUsd: health.aiBudget.monthlyUsd };
+  return {
+    kind: 'ready',
+    model: health.aiModels?.feedback ?? null,
+    monthlyUsd: health.aiBudget?.monthlyUsd ?? null,
+  };
+}
+
+export function AiHelpGroup({
+  value,
+  save,
+  Switch,
+}: {
+  value: FamilySettings;
+  /** The page's saver: "Saved: …", or what failed, in its status line. */
+  save: (what: string, write: () => Promise<void>) => void;
+  Switch: (props: {
+    label: string;
+    hint?: string;
+    on: boolean;
+    disabled?: boolean;
+    onChange: (on: boolean) => void;
+  }) => ReactNode;
+}) {
+  const api = useParentApi();
+  const { store, sync } = useAppServices();
+  const [health, setHealth] = useState<HealthResponse | null | 'unreachable'>(null);
+  const [busy, setBusy] = useState(false);
+  const { aiConsent } = api;
+  const modeId = useId();
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 5000);
+    api.health(ctl.signal).then(
+      (h) => setHealth(h),
+      () => setHealth('unreachable'),
+    );
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [api]);
+
+  const state = aiHelpState(health);
+  const on = value['ai.feedback'];
+
+  const turn = (next: boolean) => {
+    setBusy(true);
+    save(`hints from ${NAME}`, async () => {
+      try {
+        if (next) {
+          // Consent first: a switch that is on must work. The weekly summary and the photo stay
+          // off until their features exist.
+          await aiConsent({ feedback: true, parentSummary: false, avatarPhoto: false });
+          await saveFamilySetting(store, { 'ai.feedback': true });
+          // The server needs the family switch too: send it now, not at the next sync.
+          void sync.syncNow('manual');
+        } else {
+          // Off at once here (and on the other tablets after a sync); the server needs both the
+          // switch and the consent, so it is off even if withdrawing the consent fails now.
+          await saveFamilySetting(store, { 'ai.feedback': false });
+          void sync.syncNow('manual');
+          await aiConsent({ feedback: false, parentSummary: false, avatarPhoto: false }).catch(
+            (e: unknown) => recordDiagnostic('settings.ai', e),
+          );
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+  };
+
+  const setMode = (mode: FamilySettings['ai.feedbackMode']) =>
+    save(`how ${NAME} talks`, async () => {
+      await saveFamilySetting(store, { 'ai.feedbackMode': mode });
+      // The server answers in the family's mode: send it now, not at the next sync.
+      void sync.syncNow('manual');
+    });
+
+  const offSwitch = on ? (
+    <Switch label={`Hints from ${NAME}`} on disabled={busy} onChange={() => turn(false)} />
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="ai-help">
+      {state.kind === 'checking' ? (
+        <p className="text-lg" role="status">
+          Checking your Number Island server…
+        </p>
+      ) : state.kind === 'unreachable' ? (
+        <>
+          <p className="text-lg">
+            Couldn’t reach your Number Island server, so the hints can’t be turned on now. Try again
+            later.
+          </p>
+          {offSwitch}
+        </>
+      ) : state.kind === 'no-key' ? (
+        <>
+          <p className="text-lg">
+            Hints from {NAME} need an AI key on your Number Island server, and the server has none.
+            Everything else works without it.
+          </p>
+          {offSwitch}
+        </>
+      ) : state.kind === 'spent' ? (
+        <>
+          <p className="text-lg">
+            This month’s AI budget of {usd(state.monthlyUsd)} is used up. {NAME} is quiet until the
+            first day of next month.
+          </p>
+          {offSwitch}
+        </>
+      ) : (
+        <>
+          <Switch
+            label={`Hints from ${NAME}`}
+            hint={HINTS_ARE}
+            on={on}
+            disabled={busy}
+            onChange={turn}
+          />
+          <p className="text-base">{WHAT_IS_SENT}</p>
+          <ProviderLine model={state.model} />
+          {state.monthlyUsd !== null ? (
+            <p className="text-base">{costLine(state.monthlyUsd)}</p>
+          ) : null}
+          {on ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="font-bold">How {NAME} talks</legend>
+              {(
+                [
+                  ['phrases', `Ready-made phrases in ${NAME}’s own voice (recommended)`],
+                  ['text', 'Its own short sentences, read by this tablet’s voice'],
+                ] as const
+              ).map(([mode, label]) => (
+                <label key={mode} className="flex min-h-11 items-center gap-3 text-lg">
+                  <input
+                    type="radio"
+                    name={modeId}
+                    className="size-6 accent-sea-deep"
+                    checked={value['ai.feedbackMode'] === mode}
+                    onChange={() => setMode(mode)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+        </>
+      )}
+      <p className="text-base">
+        <Link
+          to="/parent/settings/ai-log"
+          className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4"
+        >
+          See what {NAME} said
+        </Link>
+      </p>
+      <p className="text-base text-ink-soft">
+        The weekly summary and making a character from a photo are not available yet.
+      </p>
+    </div>
+  );
+}
+
+/** Which provider and model the hints go to, and what it does with them; nothing for no model. */
+export function ProviderLine({ model }: { model: string | null }) {
+  const provider = model ? providerOf(model) : null;
+  if (!model || !provider) return null;
+  if (provider === 'test')
+    return (
+      <span className="block text-base">
+        This server uses a test stand in ({model}): nothing is sent to an AI company.
+      </span>
+    );
+  return (
+    <span className="block text-base">
+      It goes to {provider}, model {model}. {PROVIDER_TERMS[provider]}
+    </span>
+  );
+}

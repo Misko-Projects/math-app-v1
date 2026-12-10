@@ -60,7 +60,9 @@ describe('settleBadges (#25, #23)', () => {
     const counts = await written();
     expect(counts.size).toBe(all.length);
     expect([...counts.values()].every((n) => n === 1)).toBe(true);
-  });
+    // Over 200 skills written through the store on a fake IndexedDB: slower than vitest's 5 s
+    // default on a loaded CI runner (as store.cursors.test.ts and floats.test.ts allow).
+  }, 60_000);
 
   it('two passes at once, or a request’s own pass beside a back-fill, write each badge once', async () => {
     const ids = Array.from({ length: 30 }, (_, i) => `CNT.${String(i + 1).padStart(2, '0')}`);

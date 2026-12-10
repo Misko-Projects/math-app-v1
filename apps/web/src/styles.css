@@ -172,3 +172,24 @@
 .ni-chest-words .ni-bubble[data-tail="left"] .ni-bubble__tail {
   top: calc(var(--chest-mid, 46px) - 17px);
 }
+
+/* The AI helper's words (#21, 07 §7) in the question screen's header: they never make the header
+ * taller (the stage and the widget below must not move), so a longer line is set smaller. */
+.ni-helper .ni-bubble {
+  min-height: 0;
+  padding: 8px 18px;
+  --text-bubble: 1.25rem;
+  --text-bubble--line-height: 1.25;
+}
+.ni-helper[data-size="m"] .ni-bubble {
+  --text-bubble: 1.125rem;
+}
+.ni-helper[data-size="s"] .ni-bubble {
+  padding: 7px 14px;
+  --text-bubble: 1rem;
+  --text-bubble--line-height: 1.2;
+}
+/* Fill each line: a long helper line takes the fewest lines the header allows. */
+.ni-helper .ni-bubble__text {
+  text-wrap: wrap;
+}

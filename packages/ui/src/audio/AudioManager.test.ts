@@ -444,6 +444,39 @@ describe('cancel and queue semantics (06 §5)', () => {
     ]);
   });
 
+  it('cancelHelperLines stops only the lines tagged as the helper, not a widget reading numbers', async () => {
+    const { manager, ctx, speech } = await setup();
+    void manager.say('fb.retry');
+    void manager.sayPhrases([{ number: 7 }]);
+    void manager.sayPhrases([{ id: 'ph.look-at-the-empty-boxes' }], { helper: true });
+    void manager.sayText('Look at the top row.', { helper: true });
+    await flush();
+    manager.cancelHelperLines();
+    ctx.advance(2);
+    await flush();
+    ctx.advance(2);
+    await flush();
+    const played = labels(clipSources(ctx));
+    expect(played[0]).toBe('fb.retry#0');
+    expect(played.length).toBeGreaterThan(1);
+    expect(played.some((l) => l.startsWith('ph.look-at-the-empty-boxes'))).toBe(false);
+    expect(speech.lines).toHaveLength(0);
+  });
+
+  it('cancelHelperLines cuts off a helper line that is playing', async () => {
+    const { manager, ctx } = await setup();
+    let done = false;
+    void manager.sayPhrases([{ id: 'ph.look-at-the-empty-boxes' }], { helper: true }).then(() => {
+      done = true;
+    });
+    await flush();
+    expect(labels(clipSources(ctx))).toEqual(['ph.look-at-the-empty-boxes#0']);
+    manager.cancelHelperLines();
+    await flush();
+    expect(done).toBe(true);
+    expect(clipSources(ctx)[0]?.stoppedAt).not.toBeNull();
+  });
+
   it('a new prompt also drops queued feedback', async () => {
     const { manager, ctx } = await setup();
     void manager.say('p.count.how-many');

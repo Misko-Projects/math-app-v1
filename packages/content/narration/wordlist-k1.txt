@@ -134,6 +134,7 @@ come
 comes
 coming
 compare
+computer
 cone
 cones
 corn
@@ -321,6 +322,7 @@ heavy
 hello
 help
 helped
+helper
 helping
 helps
 her
@@ -505,6 +507,7 @@ pebbles
 pebbling
 pebblings
 pencil
+person
 pick
 picture
 pie

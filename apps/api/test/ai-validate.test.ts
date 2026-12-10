@@ -1,6 +1,11 @@
-import type { AiFeedbackOutput, AiFeedbackRequest } from '@number-island/shared';
+import {
+  AI_TEXT_MAX_CHARS,
+  type AiFeedbackOutput,
+  type AiFeedbackRequest,
+} from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { leaksAnswer, numbersInText } from '../src/ai/feedback/numbers';
+import { FEEDBACK_SYSTEM_PROMPT } from '../src/ai/feedback/prompt';
 import { buildFeedbackInput, type FeedbackProviderInput } from '../src/ai/feedback/request';
 import { syllables, validateFeedback } from '../src/ai/feedback/validate';
 import { feedbackRequest } from './ai-helpers';
@@ -132,6 +137,29 @@ describe('answer-leak guard (attempt 1)', () => {
     expect(reasonOf(phrases([{ id: 'ph.count-to-ten' }]), p)).toBe('answer_leak');
     expect(reasonOf(phrases([{ id: 'ph.try-again' }, { number: 7 }]), p)).toBe('ok');
   });
+  it('reads a phrase’s own words, not its id: a line that says the answer is refused', () => {
+    // Each of these lines says a number in words ("A dime is worth ten cents.").
+    for (const [id, answer] of [
+      ['ph.money.dime', '10'],
+      ['ph.tens.ten-ones', '10'],
+      ['ph.frame.full-ten', '10'],
+      ['ph.blocks.rods', '10'],
+      ['ph.time.sixty', '60'],
+      ['ph.chart.down', '10'],
+    ] as const) {
+      const first = input(
+        { correctAnswer: answer, phraseBank: [id, 'ph.kind.good-try'] },
+        'phrases',
+      );
+      expect(reasonOf(phrases([{ id }]), first), id).toBe('answer_leak');
+      expect(reasonOf(phrases([{ id: 'ph.kind.good-try' }]), first), id).toBe('ok');
+      const second = input(
+        { correctAnswer: answer, attemptNo: 2, phraseBank: [id, 'ph.kind.good-try'] },
+        'phrases',
+      );
+      expect(reasonOf(phrases([{ id }]), second), id).toBe('ok');
+    }
+  });
   it('allows the answer on attempt 2', () => {
     const second = input({ correctAnswer: '3', attemptNo: 2 });
     expect(reasonOf(text('Count with me: one, two, three.'), second)).toBe('ok');
@@ -143,11 +171,27 @@ describe('text mode', () => {
   const g1 = input({ grade: '1', ageBand: '7-8' });
 
   it('rejects over-length lines by grade (18 words K, 28 words G1+)', () => {
-    const words = (n: number) => `${Array.from({ length: n }, () => 'look').join(' ')}.`;
+    // Short words, so the word cap is met before the character cap.
+    const words = (n: number) => `${Array.from({ length: n }, () => 'go').join(' ')}.`;
     expect(reasonOf(text(words(18)), k)).toBe('ok');
     expect(reasonOf(text(words(19)), k)).toBe('too_long');
     expect(reasonOf(text(words(28)), g1)).toBe('ok');
     expect(reasonOf(text(words(29)), g1)).toBe('too_long');
+  });
+  it('refuses a line longer than the helper’s bubble shows (AI_TEXT_MAX_CHARS), and the prompt asks for no more', () => {
+    // Long words, so the character cap is met before the word cap.
+    const line = (n: number) => {
+      let s = 'Look';
+      while (s.length + ' together'.length < n) s += ' together';
+      return `${s}.`;
+    };
+    expect(line(AI_TEXT_MAX_CHARS).length).toBeGreaterThan(AI_TEXT_MAX_CHARS - 9);
+    expect(line(AI_TEXT_MAX_CHARS).length).toBeLessThanOrEqual(AI_TEXT_MAX_CHARS);
+    expect(reasonOf(text(line(AI_TEXT_MAX_CHARS)), g1)).toBe('ok');
+    const over = `${line(AI_TEXT_MAX_CHARS)} Go together.`;
+    expect(over.length).toBeGreaterThan(AI_TEXT_MAX_CHARS);
+    expect(reasonOf(text(over), g1)).toBe('too_long');
+    expect(FEEDBACK_SYSTEM_PROMPT).toContain(`${AI_TEXT_MAX_CHARS} characters`);
   });
   it('checks the K reading level, with the math allow-list', () => {
     expect(syllables('understanding')).toBe(4);

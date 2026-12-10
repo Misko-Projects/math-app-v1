@@ -17,6 +17,7 @@ import { carriesPersonalData, familyPersonalData } from '../ai/feedback/personal
 import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../ai/feedback/prompt';
 import { buildFeedbackInput } from '../ai/feedback/request';
 import { validateFeedback } from '../ai/feedback/validate';
+import { contentGate } from '../ai/feedback/vocabulary';
 import { aiGuard } from '../ai/guard';
 import { requireDevice, requireParent } from '../auth/middleware';
 import type { Db } from '../db/client';
@@ -106,10 +107,17 @@ async function feedback(
   const enabled = family['ai.feedback'] && consent.feedback;
   if (!enabled) return NONE;
 
-  const input = buildFeedbackInput(body, family['ai.feedbackMode']);
-  if (!input) return NONE;
-  // Client text carrying a child's name or birth year, the family's or a device's name never
-  // reaches a provider.
+  const built = buildFeedbackInput(body, family['ai.feedbackMode']);
+  if (!built) return NONE;
+  // Only the content's own ids and words, with the server's skill and misconception names.
+  const gated = contentGate(built);
+  if (!gated.ok) {
+    console.warn(`ai feedback: refused (content ${gated.reason})`);
+    return NONE;
+  }
+  const input = gated.value;
+  // Then the family's own ids, a child's birth year, a name that is not a content word, and the
+  // shapes that identify anyone (an email, a phone number, a link) never reach a provider.
   if (carriesPersonalData(input, await familyPersonalData(db, familyId))) {
     console.warn('ai feedback: refused (personal data)');
     return NONE;

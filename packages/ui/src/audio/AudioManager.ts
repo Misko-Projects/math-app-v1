@@ -104,8 +104,8 @@ export const LOAD_TIMEOUT_MS = 5000;
 
 type LineRequest =
   | { kind: 'key'; key: NarrationKey; vars?: Record<string, string | number> }
-  | { kind: 'phrases'; parts: PhrasePart[] }
-  | { kind: 'text'; text: string; voice: NarrationVoice };
+  | { kind: 'phrases'; parts: PhrasePart[]; helper: boolean }
+  | { kind: 'text'; text: string; voice: NarrationVoice; helper: boolean };
 
 interface Line {
   id: number;
@@ -227,12 +227,21 @@ export class WebAudioManager implements AudioManager {
     return this.#submit({ kind: 'key', key, ...(vars ? { vars } : {}) }, queued);
   }
 
-  sayPhrases(parts: ({ id: string } | { number: number })[]): Promise<void> {
-    return this.#submit({ kind: 'phrases', parts: [...parts] }, true);
+  sayPhrases(
+    parts: ({ id: string } | { number: number })[],
+    opts?: { helper?: boolean },
+  ): Promise<void> {
+    return this.#submit(
+      { kind: 'phrases', parts: [...parts], helper: opts?.helper === true },
+      true,
+    );
   }
 
-  sayText(text: string, opts?: { voice?: 'glim' | 'narrator' }): Promise<void> {
-    return this.#submit({ kind: 'text', text, voice: opts?.voice ?? 'glim' }, true);
+  sayText(text: string, opts?: { voice?: 'glim' | 'narrator'; helper?: boolean }): Promise<void> {
+    return this.#submit(
+      { kind: 'text', text, voice: opts?.voice ?? 'glim', helper: opts?.helper === true },
+      true,
+    );
   }
 
   /** Cuts off the line in progress and drops queued lines, leaving music and SFX alone. */
@@ -242,6 +251,17 @@ export class WebAudioManager implements AudioManager {
     for (const line of queued) this.#finish(line, 'cancelled');
     if (this.#current) this.#finish(this.#current, 'cancelled');
     this.#speech.cancel();
+  }
+
+  /**
+   * Cuts off the AI helper's lines (`sayPhrases` and `sayText` with `helper: true`), playing or
+   * queued, and only those: the screen's own lines, a widget's spoken numbers among them, play on
+   * (07 §7: dismissing the helper stops only its words).
+   */
+  cancelHelperLines(): void {
+    const helper = (l: Line) => l.request.kind !== 'key' && l.request.helper;
+    for (const line of this.#queue.filter(helper)) this.#finish(line, 'cancelled');
+    if (this.#current && helper(this.#current)) this.#finish(this.#current, 'cancelled');
   }
 
   // ---------- sfx, music, volumes ----------

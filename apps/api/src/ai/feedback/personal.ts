@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../../db/client';
 import { devices, families, profiles } from '../../db/schema';
 import type { FeedbackProviderInput } from './request';
+import { VOCABULARY } from './vocabulary';
 
 // The request's item text, skill name, misconception descriptions, answers and string params come
 // from the client (07 §2). Before anything reaches a provider, the server screens that
@@ -13,6 +14,12 @@ import type { FeedbackProviderInput } from './request';
 // A request that carries one is refused (no AI line), never scrubbed and sent. A test runs the
 // shape screen over every prompt, skill name and misconception description the content ships, so
 // it never refuses real math.
+//
+// This screen runs after the content gate (vocabulary.ts), which already refuses every word that
+// is not the content's. A name that is also a content word ("May", "Penny", "Will", the "Look" of
+// "Look tablet") is not refused here: in the request it is the content's word, and refusing it
+// would silence every hint for that family. Ids, birth years and the shapes are refused whatever
+// they are.
 
 /** Words a family or device name often holds that are not personal on their own. */
 const NOT_PERSONAL = new Set([
@@ -115,15 +122,22 @@ export function callerText(input: FeedbackProviderInput): string[] {
 
 const UUID = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-/** A scheme or "www.", or a host name ending in a common top-level domain. */
-const URL_LIKE = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)|\b[a-z0-9-]+\.(?:com|org|net|edu|gov|info)\b/i;
+/**
+ * A scheme or "www.", a host name ending in a common generic top-level domain
+ * ("rivers-family.com", "northstar-family.io"), or a standalone two-label name ending in a
+ * shorter or country domain ("northstar.co", "rivers.uk"). The shorter domains only count as a
+ * whole word of two labels, so dotted content keys such as "ui.widget.es.deal-round" do not.
+ * A shipped content test proves no prompt, skill, misconception or narration line matches.
+ */
+const URL_LIKE =
+  /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)|\b[a-z0-9-]+\.(?:com|org|net|edu|gov|info|biz|io|app|dev|xyz)\b|(?<![\w.-])[a-z0-9-]+\.(?:co|ai|me|ly|site|online|family|us|uk|ca|au|nz|ie|de|fr|es|it|nl|in)(?![\w-]|\.\w)/i;
 /**
  * A phone number: an international "+" and 8 or more digits, or the 3-3-4 North American shape
- * with dashes, dots or brackets ("555-123-4567", "(555) 123-4567", "555.123.4567"). Plain spaces
- * alone between groups are not enough: "500 750 1000" is a count, not a phone number.
+ * with dashes, dots, brackets or plain spaces ("555-123-4567", "(555) 123-4567",
+ * "555.123.4567", "202 555 0142"). A shipped content test proves no prompt matches.
  */
 const PHONE =
-  /\+\d[\d\s().-]{7,}\d|\(?\b\d{3}\)?[-.)]\s?\d{3}[-.]\d{4}\b|\(\d{3}\)\s?\d{3}[\s.-]\d{4}/;
+  /\+\d[\d\s().-]{7,}\d|\(?\b\d{3}\)?[-.)\s]\s?\d{3}[-.\s]\d{4}\b|\(\d{3}\)\s?\d{3}[\s.-]\d{4}/;
 
 /** The shape that identifies a person in `text` (whoever's it is), or null. */
 export function identifyingShape(text: string): 'uuid' | 'email' | 'url' | 'phone' | null {
@@ -135,14 +149,14 @@ export function identifyingShape(text: string): 'uuid' | 'email' | 'url' | 'phon
 }
 
 /**
- * True when caller-supplied text carries this family's ids, one of its names, a child's birth
- * year, or an identifying shape.
+ * True when caller-supplied text carries this family's ids, one of its names that is not a content
+ * word, a child's birth year, or an identifying shape.
  */
 export function carriesPersonalData(input: FeedbackProviderInput, personal: PersonalData): boolean {
   return callerText(input).some((t) => {
     const lower = t.toLowerCase();
     for (const id of personal.ids) if (lower.includes(id)) return true;
-    if (words(t).some((w) => personal.words.has(w))) return true;
+    if (words(t).some((w) => personal.words.has(w) && !VOCABULARY.has(w))) return true;
     if ((t.match(/\d+/g) ?? []).some((n) => personal.numbers.has(n))) return true;
     return identifyingShape(t) !== null;
   });

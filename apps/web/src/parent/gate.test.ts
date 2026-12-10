@@ -22,6 +22,7 @@ function fakeApi(pin: (token: string, pin: string) => Promise<{ expiresAt: numbe
     login: unused,
     listDevices: unused,
     revokeDevice: unused,
+    aiConsent: unused,
   };
 }
 

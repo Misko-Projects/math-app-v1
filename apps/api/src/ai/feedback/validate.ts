@@ -1,6 +1,11 @@
-import { type AiFeedbackOutput, aiFeedbackOutputSchema } from '@number-island/shared';
+import {
+  AI_TEXT_MAX_CHARS,
+  type AiFeedbackOutput,
+  aiFeedbackOutputSchema,
+} from '@number-island/shared';
 import { leaksAnswer } from './numbers';
 import type { FeedbackProviderInput } from './request';
+import { phraseText } from './vocabulary';
 
 // Output filtering for feedback (07 §2, §8.2). Every check failing means the deterministic line:
 // the route answers { feedback: null }. AI never decides right or wrong.
@@ -29,7 +34,8 @@ export const MAX_WORDS = { K: 18, other: 28 } as const;
 export const MAX_PHRASE_PARTS = 8;
 /** Number slots must be whole or two-decimal numbers in 0..1000 (the v1 curriculum's range). */
 export const NUMBER_SLOT_MAX = 1000;
-const MAX_TEXT_CHARS = 240;
+/** What the helper's bubble can show (AI_TEXT_MAX_CHARS); the prompt asks for no more. */
+export const MAX_TEXT_CHARS = AI_TEXT_MAX_CHARS;
 
 /** Letters, digits, spaces and . , ! ? ' ’ - : only. Emojis, symbols, slashes and @ fail. */
 const ALLOWED_CHARS = /^[A-Za-z0-9 .,!?'’:-]+$/;
@@ -183,8 +189,9 @@ export function validateFeedback(raw: unknown, input: FeedbackProviderInput): Fe
       if ('id' in part) {
         if (!bank.has(part.id)) return { ok: false, reason: 'unknown_phrase' };
         hasPhrase = true;
-        // The id's words ("ph.count-to-ten") are what the child hears.
-        spoken += ` ${part.id.replace(/^[a-z]+\./, '').replace(/[.-]+/g, ' ')}`;
+        // The line's own words ("A dime is worth ten cents.") are what the child hears. The
+        // content gate admits only shipped ids, so every id has its words.
+        spoken += ` ${phraseText(part.id) ?? part.id.replace(/[.-]+/g, ' ')}`;
       } else {
         const n = part.number;
         if (
