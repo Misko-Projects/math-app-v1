@@ -8,6 +8,9 @@ import {
   tabletToken,
 } from '../fixtures/aiPlay';
 import { E2E_FAMILY, openParentArea } from '../fixtures/family';
+import { seedEvents } from '../fixtures/localChild';
+import { playedWeeks } from '../fixtures/parentSeed';
+import { contentVersion } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
 import { recordSpeech } from '../fixtures/recordSpeech';
 import { expectNoAxeViolations } from '../support/axe';
@@ -279,4 +282,134 @@ test.describe('golden journey 7a', () => {
     }
     expect(errors).toEqual([]);
   });
+
+  test('golden journey 7a: the weekly summary, AI off then on, with the mock provider', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/ai/parent-summary')) asked.push(r.url());
+    });
+    await quietNarration(page);
+    await page.goto('/');
+    const token = await tabletToken(page);
+    const family = await tabletFamilySettings(page);
+    /** The family switch on the server, as a tablet's sync would leave it. */
+    const serverSwitch = async (on: boolean) => {
+      const res = await page.request.post('/api/sync', {
+        headers: { authorization: `Bearer ${token}` },
+        data: {
+          cursor: null,
+          events: [],
+          profiles: [],
+          settings: [
+            {
+              key: 'family',
+              value: { ...family.value, 'ai.parentSummary': on },
+              updatedAt: Date.now(),
+            },
+          ],
+        },
+      });
+      expect(res.status()).toBe(200);
+    };
+
+    // Nothing reaches the server's sync from here: Ben and his weeks stay on this tablet.
+    await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
+    await seedTabletChildren(page, [SUMMARY_CHILD]);
+    const day = 86_400_000;
+    const d = new Date();
+    const monday =
+      Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) -
+      ((d.getUTCDay() + 6) % 7) * day;
+    await seedEvents(
+      page,
+      playedWeeks(
+        {
+          id: SUMMARY_CHILD.id,
+          skills: ['MDA.01', 'MDA.12', 'PV.03', 'MUL.01'],
+          mistakes: ['MC.borrow-no-decrement'],
+        },
+        monday + 2 * 3_600_000,
+        { seed: 5, weeks: 3 },
+      ),
+      contentVersion(),
+    );
+    await page.reload();
+
+    const overview = async () => {
+      await openParentArea(page);
+      await page.getByRole('link', { name: 'Overview' }).first().click();
+      await page
+        .getByRole('group', { name: 'Whose week' })
+        .getByText(SUMMARY_CHILD.name, { exact: true })
+        .click();
+      const card = page.getByTestId('weekly-summary');
+      await expect(card).toBeVisible();
+      return card;
+    };
+    const text = page.getByTestId('weekly-summary-text');
+
+    try {
+      await test.step('AI off: the summary made by Number Island, and nothing is asked', async () => {
+        const card = await overview();
+        await expect(text).toHaveAttribute('data-source', 'template');
+        await expect(card.getByText('Made by Number Island from last week’s play.')).toBeVisible();
+        await expect(card).not.toContainText('written by AI');
+        await expectNoAxeViolations(page, 'the Overview with the weekly summary');
+        expect(asked).toEqual([]);
+      });
+
+      await test.step('the parent turns the summary on in Settings', async () => {
+        const group = await openSettings(page);
+        const sw = group.getByRole('switch', { name: SUMMARY_SWITCH });
+        await sw.click();
+        await expect(sw).toHaveAttribute('aria-checked', 'true');
+        await expect(page.getByTestId('ai-summary')).toContainText('At most one request a week');
+        await expectNoAxeViolations(page, 'Settings, weekly summary on');
+        await serverSwitch(true);
+      });
+
+      await test.step('AI on: the mock provider’s wording, said to be written by AI, asked once', async () => {
+        const card = await overview();
+        await expect(text).toHaveAttribute('data-source', 'ai', { timeout: 30_000 });
+        await expect(text).toContainText(`A steady week of maths for ${SUMMARY_CHILD.name}.`);
+        await expect(card.getByText(/^Written by AI from last week’s numbers\./)).toBeVisible();
+        await card.getByRole('button', { name: 'Show the version made by Number Island' }).click();
+        await expect(text).toHaveAttribute('data-source', 'template');
+        expect(asked).toHaveLength(1);
+        // Reopened: the saved wording, with no second request.
+        await page.getByRole('link', { name: 'Settings' }).first().click();
+        await overview();
+        await expect(text).toHaveAttribute('data-source', 'ai');
+        expect(asked).toHaveLength(1);
+      });
+
+      await test.step('turned off: the summary made by Number Island again', async () => {
+        const group = await openSettings(page);
+        const sw = group.getByRole('switch', { name: SUMMARY_SWITCH });
+        await sw.click();
+        await expect(sw).toHaveAttribute('aria-checked', 'false');
+        await overview();
+        await expect(text).toHaveAttribute('data-source', 'template');
+        expect(asked).toHaveLength(1);
+      });
+    } finally {
+      // Off on the server too: the other projects never meet the AI summary.
+      await serverSwitch(false);
+      await page.request.post('/api/ai/consent', { data: { parentSummary: false } });
+    }
+    expect(errors).toEqual([]);
+  });
 });
+
+/** A child kept on this tablet only, with three weeks of play, for the summary half. */
+const SUMMARY_CHILD = {
+  id: '019c0000-0000-7000-8000-0000000007b2',
+  name: 'Ben',
+  grade: '2',
+} as const;
+const SUMMARY_SWITCH = /^Weekly summary with AI/;
