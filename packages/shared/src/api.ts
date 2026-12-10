@@ -516,7 +516,7 @@ export const parentSummaryRequestSchema = z
           .strict(),
       )
       .max(32),
-    minutes: z.number().nonnegative().max(1440), // a day of play at most; never a year
+    minutes: z.number().nonnegative().max(1440), // 24 hours in a week at most, so never a year
     accuracyBand: z.enum(['low', 'medium', 'high']),
     mathDensity: unitIntervalSchema,
   })

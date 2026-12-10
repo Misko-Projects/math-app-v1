@@ -124,6 +124,7 @@ interface VisionProvider { analyzeImage<T>(req: { system: string; image: { media
 
 - **Input:** aggregated stats only (skills mastered, in progress, misconceptions with counts, minutes, accuracy band, math density, upcoming skills), with the child referred to as "your child".
 - **Output:** `{ headline, highlights[3], watchFor[≤2], tryAtHome[2] }`, where `tryAtHome` holds short offline activity ideas tied to current skills. Cached per child per week. Without AI, a deterministic template produces the same structure from the stats.
+- **As built (#21 slice 3):** the Overview always shows the template for the last full week (Monday to Sunday in the family's zone), plus "this week so far" from the template only. With the family switch and the parent's consent on, the tablet asks once, when a parent opens the Overview and holds no saved reply for that child and week's numbers; never in the background or from a child's screen. The tablet sends ids and numbers (02 F9); the server sends names and descriptions from its content table, "your child", and no date. "Things to watch for" lists what the Overview's alert rule (the last tries on a skill) flagged at the end of that week. The reply passes the output checks in `apps/api/src/ai/summary/validate.ts` (length, plain characters, no link, no judgement or diagnosis, no pronoun, no topic or number above 10 that the input lacks, nothing personal) or the parent reads the template. The server keeps a checked reply 30 days, keyed by a hash of the input; the tablet keeps the newest 24 replies (`docs/PRIVACY.md`).
 
 ## 6. Build-time content drafting (optional, `tools/content-draft`)
 
@@ -156,4 +157,4 @@ Agents may use Claude at build time to draft story-problem wording, hint ladders
 - All AI routes are tested with `MockProvider` fixtures, including adversarial outputs: answer leaks, over-length lines, unknown phrase ids, refusals, timeouts and budget exhaustion.
 - A contract test checks that the JSON schema sent to the provider is generated from the same Zod schema used for validation.
 - The narration tool is tested with the `stub` provider (idempotency, manifest, cost estimate).
-- A live smoke test (`pnpm ai:smoke`, needs keys, never in CI) runs 20 fixture feedback requests and 1 vision request (on a stock non-child test image, e.g. an illustrated face from the repo's test assets) and prints latency p50/p95 and estimated cost per model.
+- A live smoke test (`pnpm ai:smoke`, needs keys, never in CI) runs 20 fixture feedback requests, 10 varied weekly summaries on the configured summary model (`--summary-only` for those alone) and 1 vision request (on a stock non-child test image, e.g. an illustrated face from the repo's test assets) and prints latency p50/p95 and estimated cost per model.
