@@ -43,6 +43,7 @@ export function buildAiRequest(
   child: Pick<ChildContext, 'ageBand' | 'grade'>,
   ask: AiAsk,
   content: AiRequestContent,
+  round: { paced: boolean } = { paced: false },
 ): AiFeedbackRequest | null {
   const { item } = ask;
   const correctAnswer = answerText(item.answer);
@@ -70,6 +71,6 @@ export function buildAiRequest(
     matchedMisconceptions: ask.misconceptionIds.slice(0, 16),
     misconceptionLibrary: library,
     recentPattern: { sameSkillWrongInRow: ask.sameSkillWrongInRow },
-    phraseBank: phraseIdsFor(item.skillId, item.format, content.narrationKeys),
+    phraseBank: phraseIdsFor(item.skillId, item.format, content.narrationKeys, round),
   };
 }

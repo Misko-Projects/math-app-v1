@@ -177,6 +177,7 @@ export function RequestPlay({
     up: boolean;
   } | null>(null);
   const [helperTalking, setHelperTalking] = useState(false);
+  const [helperShowing, setHelperShowing] = useState<'intro' | 'line'>('line');
   const helperGen = useRef(0);
   const dismissHelper = useCallback(() => {
     helperGen.current += 1;
@@ -637,12 +638,19 @@ export function RequestPlay({
   useEffect(() => {
     if (!helper || helper.up || (phase !== 'answer' && phase !== 'feedback')) return;
     const gen = helperGen.current;
+    const alive = () => helperGen.current === gen;
+    setHelperShowing(helper.intro ? 'intro' : 'line');
     setHelper({ ...helper, up: true });
     helper.shown(helper.ui.helperWords(helper.line, narrationText));
     setHelperTalking(true);
-    void helper.ui.sayHelper(audio, helper.line, helper.intro).then(() => {
-      if (helperGen.current === gen) setHelperTalking(false);
-    });
+    void helper.ui
+      .playHelper(audio, helper.line, helper.intro, {
+        alive,
+        onLine: () => setHelperShowing('line'),
+      })
+      .then(() => {
+        if (alive()) setHelperTalking(false);
+      });
   }, [helper, phase, audio, narrationText]);
 
   // A tap anywhere but on the helper dismisses it (07 §7).
@@ -776,14 +784,17 @@ export function RequestPlay({
         helper?.up ? (
           <helper.ui.HelperCard
             line={helper.line}
-            intro={helper.intro}
+            showing={helperShowing}
             talking={helperTalking}
             onReplay={() => {
+              // A tap says again what is on show.
               audio.cancelHelperLines?.();
               setHelperTalking(true);
-              void helper.ui
-                .sayHelper(audio, helper.line, false)
-                .then(() => setHelperTalking(false));
+              const said =
+                helperShowing === 'intro'
+                  ? helper.ui.sayIntro(audio)
+                  : helper.ui.sayLine(audio, helper.line);
+              void said.then(() => setHelperTalking(false));
             }}
           />
         ) : null

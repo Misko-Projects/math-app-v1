@@ -203,7 +203,7 @@ export function PlayItemScreen({
             // While a story is being told the bubble takes no touch: nothing speaks over the
             // story (`storyBeingTold`).
             <div
-              className="flex min-w-0 flex-1 items-center"
+              className="flex min-w-0 flex-1 items-center self-stretch"
               inert={storyBeingTold(phase, item)}
               data-telling={storyBeingTold(phase, item) ? 'true' : undefined}
             >

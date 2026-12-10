@@ -185,18 +185,9 @@
   --text-bubble: 1.125rem;
 }
 .ni-helper[data-size="s"] .ni-bubble {
-  padding: 6px 14px;
+  padding: 7px 14px;
   --text-bubble: 1rem;
   --text-bubble--line-height: 1.2;
-}
-.ni-helper[data-size="xs"] .ni-bubble {
-  padding: 5px 12px;
-  --text-bubble: 0.9375rem;
-  --text-bubble--line-height: 1.05;
-}
-/* The longest lines need the stitch's room: the solid outline stays. */
-.ni-helper[data-size="xs"] .ni-bubble::before {
-  display: none;
 }
 /* Fill each line: a long helper line takes the fewest lines the header allows. */
 .ni-helper .ni-bubble__text {

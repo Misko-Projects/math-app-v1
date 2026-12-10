@@ -9,19 +9,32 @@
 import type { AiFeedbackLine, AudioManager, NarrationKey } from '@number-island/shared';
 import { SpeechBubble, useNarrationText } from '@number-island/ui';
 import { Glim } from '@number-island/ui/glim';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** The helper's introduction (07 §7), said before its first line to a child. */
 export const HELPER_INTRO: readonly NarrationKey[] = ['ui.helper.hello', 'ui.helper.not-a-person'];
 
 /**
- * The words' size by length: the longest line the server accepts (28 words) fits the header at
- * 960×600 without making it taller (`.ni-helper` in styles.css).
+ * The introduction is on show at least this long, then the line takes its place: a child who
+ * cannot hear it (no voice, audio locked) can still read it.
  */
-export function helperSize(words: string): 'l' | 'm' | 's' | 'xs' {
-  if (words.length <= 60) return 'l';
-  if (words.length <= 110) return 'm';
-  return words.length <= 170 ? 's' : 'xs';
+export const HELPER_INTRO_MIN_MS = 3500;
+
+/** The words' sizes, largest first: 20, 18 and 16 px (`.ni-helper` in styles.css). */
+export const HELPER_SIZES = ['l', 'm', 's'] as const;
+export type HelperSize = (typeof HELPER_SIZES)[number];
+
+/**
+ * The helper's tallest, in px. It sits at the header's top (y 16 at 960×600), and the stage's
+ * round cue starts at y 100 on a kindergartner's screen (108 from grade 1): 80 px keeps it 4 px
+ * clear of the cue and leaves the header its height. The words take the largest size that fits;
+ * the longest line the server lets through (`AI_TEXT_MAX_CHARS`) fits in 16 px.
+ */
+export const HELPER_MAX_HEIGHT_PX = 80;
+
+/** The size to try after `size` when the words do not fit, or null at the smallest. */
+export function smallerSize(size: HelperSize): HelperSize | null {
+  return HELPER_SIZES[HELPER_SIZES.indexOf(size) + 1] ?? null;
 }
 
 type NarrationText = (key: NarrationKey, vars?: Record<string, string | number>) => string;
@@ -44,25 +57,48 @@ export function helperWords(line: AiFeedbackLine, narrationText: NarrationText):
   );
 }
 
+type HelperAudio = Pick<AudioManager, 'sayPhrases' | 'sayText'>;
+
+/** Says the helper's introduction in its voice. Resolves at once when nothing can speak. */
+export async function sayIntro(audio: HelperAudio): Promise<void> {
+  await audio.sayPhrases(HELPER_INTRO.map((id) => ({ id }))).catch(() => {});
+}
+
 /**
  * Says the line in the helper's voice: phrase mode from the phrase clips (`sayPhrases`), text
  * mode with the tablet's own voice (`sayText`). Both wait for the line in progress. Resolves when
  * it has been said, or at once when nothing can speak (no voice, audio locked).
  */
-export async function sayHelper(
-  audio: Pick<AudioManager, 'sayPhrases' | 'sayText'>,
+export async function sayLine(audio: HelperAudio, line: AiFeedbackLine): Promise<void> {
+  const said = line.mode === 'phrases' ? audio.sayPhrases(line.parts) : audio.sayText(line.text);
+  await said.catch(() => {});
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The helper's turn: with `intro`, the introduction alone (said, and on show for at least
+ * `HELPER_INTRO_MIN_MS`), then the line alone (`onLine` puts it on show) and said. Stops as soon as
+ * the helper is gone (`alive` false): nothing more is shown or said.
+ */
+export async function playHelper(
+  audio: HelperAudio,
   line: AiFeedbackLine,
   intro: boolean,
+  hooks: { alive: () => boolean; onLine: () => void; wait?: (ms: number) => Promise<void> },
 ): Promise<void> {
-  const said: Promise<void>[] = [];
-  if (intro) said.push(audio.sayPhrases(HELPER_INTRO.map((id) => ({ id }))));
-  said.push(line.mode === 'phrases' ? audio.sayPhrases(line.parts) : audio.sayText(line.text));
-  await Promise.all(said.map((p) => p.catch(() => {})));
+  if (intro) {
+    await Promise.all([sayIntro(audio), (hooks.wait ?? sleep)(HELPER_INTRO_MIN_MS)]);
+    if (!hooks.alive()) return;
+  }
+  hooks.onLine();
+  await sayLine(audio, line);
 }
 
 export interface HelperCardProps {
   line: AiFeedbackLine;
-  intro: boolean;
+  /** What is on show: the introduction (before a child's first line) or the line. */
+  showing: 'intro' | 'line';
   /** Whether its words are being said now (the drawing talks). */
   talking: boolean;
   /** A tap on the helper says its line again. */
@@ -70,12 +106,22 @@ export interface HelperCardProps {
 }
 
 /** The helper and its words. */
-export function HelperCard({ line, intro, talking, onReplay }: HelperCardProps) {
+export function HelperCard({ line, showing, talking, onReplay }: HelperCardProps) {
   const narrationText = useNarrationText();
-  const words = helperWords(line, narrationText);
-  const introWords = intro ? HELPER_INTRO.map((k) => narrationText(k)).join(' ') : '';
-  const shown = intro ? `${introWords} ${words}` : words;
-  const size = helperSize(shown);
+  const shown =
+    showing === 'intro'
+      ? HELPER_INTRO.map((k) => narrationText(k)).join(' ')
+      : helperWords(line, narrationText);
+  // The largest size whose words fit (measured before the screen is painted).
+  // New words start again from the largest size.
+  const [fit, setFit] = useState<{ words: string; size: HelperSize }>({ words: shown, size: 'l' });
+  const size = fit.words === shown ? fit.size : 'l';
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const height = card.current?.getBoundingClientRect().height ?? 0;
+    const next = smallerSize(size);
+    if (height > HELPER_MAX_HEIGHT_PX && next) setFit({ words: shown, size: next });
+  }, [size, shown]);
   const [state, setState] = useState<'appear' | 'talk' | 'idle'>('appear');
   useEffect(() => {
     const t = setTimeout(() => setState('idle'), 600);
@@ -83,14 +129,16 @@ export function HelperCard({ line, intro, talking, onReplay }: HelperCardProps) 
   }, []);
   return (
     <div
-      className="ni-helper flex min-w-0 flex-1 items-center gap-2"
+      ref={card}
+      className="ni-helper flex min-w-0 flex-1 items-center gap-2 self-start"
       data-testid="ai-helper"
       data-mode={line.mode}
       data-size={size}
+      data-showing={showing}
     >
       <span className="shrink-0" aria-hidden="true">
         <Glim
-          size={size === 's' || size === 'xs' ? 44 : 56}
+          size={size === 's' ? 44 : 56}
           state={state === 'appear' ? 'appear' : talking ? 'talk' : 'idle'}
         />
       </span>

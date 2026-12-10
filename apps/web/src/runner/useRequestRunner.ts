@@ -68,6 +68,7 @@ export function useRequestRunner(
             },
             child: ctx,
             mode: family['ai.feedbackMode'],
+            paced: request.workshopId === 'rhythm-orchard',
           })
         : undefined;
       return createTaskRunner({

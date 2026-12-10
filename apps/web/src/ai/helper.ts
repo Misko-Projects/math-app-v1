@@ -7,6 +7,7 @@
 // with AI off. Nothing is retried or queued, and nothing about a request is logged.
 
 import {
+  AI_TEXT_MAX_CHARS,
   type AiFeedbackLine,
   type AiFeedbackOutput,
   aiFeedbackResponseSchema,
@@ -30,18 +31,17 @@ export interface AiHelperDeps {
   content: AiRequestContent;
   child: Pick<ChildContext, 'childId' | 'ageBand' | 'grade'>;
   mode: FamilySettings['ai.feedbackMode'];
+  /** A paced round (the Rhythm Orchard): no "take your time" lines go with it. */
+  paced?: boolean;
   fetch?: FetchLike;
   online?: () => boolean;
 }
 
 /**
- * The longest text line the helper shows. The server takes up to 240 characters; past this one
- * the line, with the introduction before it, no longer fits the header at 960×600 without
- * making it taller (`helperSize`), so it is dropped like any other failure: silently.
+ * The line to deliver, or null when the reply does not match the family's mode, is empty, or is
+ * longer than the bubble can show (`AI_TEXT_MAX_CHARS`: the server refuses such a line already;
+ * this is the backstop).
  */
-export const AI_TEXT_MAX_CHARS = 160;
-
-/** The line to deliver, or null when the reply does not match the family's mode, is empty or is too long. */
 export function replyLine(
   out: AiFeedbackOutput,
   mode: AiHelperDeps['mode'],
@@ -75,7 +75,7 @@ export function createAiHelper(deps: AiHelperDeps): AiHelper {
   async function ask(a: AiAsk, signal: AbortSignal): Promise<AiReply | null> {
     try {
       if (!online()) return null;
-      const body = buildAiRequest(deps.child, a, deps.content);
+      const body = buildAiRequest(deps.child, a, deps.content, { paced: deps.paced === true });
       if (!body) return null;
       const { deviceToken } = await deps.store.device();
       if (!deviceToken || signal.aborted) return null;

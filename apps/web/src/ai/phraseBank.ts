@@ -62,6 +62,29 @@ function fits(rule: Rule, strand: string, format: ItemFormat): boolean {
   return rule.formats.includes(format);
 }
 
+/** The formats that count objects one by one from one (the other counting formats count on). */
+export const OBJECT_COUNTING_FORMATS: readonly ItemFormat[] = ['tap-count', 'make-set'];
+/** The formats shown only briefly: the child cannot take their time over them. */
+export const BRIEF_FORMATS: readonly ItemFormat[] = ['dot-flash'];
+
+interface PhraseAt {
+  strand: string;
+  format: ItemFormat;
+  /** A paced round (the Rhythm Orchard): the fruit sways to the child's pace, a ghost may race. */
+  paced: boolean;
+}
+
+/** Lines true on fewer items than their group: each goes only where its test holds. */
+export const PHRASE_LIMITS: Readonly<Record<string, (at: PhraseAt) => boolean>> = {
+  // "Start counting at one." is wrong advice on "count on from 7".
+  'ph.count.start-at-one': (at) => OBJECT_COUNTING_FORMATS.includes(at.format),
+  // "You can add in any order." is not true of taking away.
+  'ph.addsub.order-does-not': (at) => at.strand !== 'SUB',
+  // No "take your time" where the item flashes by or the round keeps a pace.
+  'ph.kind.take-your-time': (at) => !at.paced && !BRIEF_FORMATS.includes(at.format),
+  'ph.kind.no-rush': (at) => !at.paced && !BRIEF_FORMATS.includes(at.format),
+};
+
 /**
  * The phrase ids for an item, from the shipped keys: the item's format groups first (the most
  * specific), then its strand's, then the ones for every item, at most `MAX_PHRASE_IDS`.
@@ -70,13 +93,17 @@ export function phraseIdsFor(
   skillId: SkillId,
   format: ItemFormat,
   keys: Iterable<string>,
+  round: { paced: boolean } = { paced: false },
 ): NarrationKey[] {
   const strand = skillId.split('.')[0] ?? '';
+  const at: PhraseAt = { strand, format, paced: round.paced };
   const tiers: string[][] = [[], [], []];
   for (const key of keys) {
     const group = phraseGroup(key);
     const rule = group ? PHRASE_GROUPS[group] : undefined;
     if (!rule || !fits(rule, strand, format)) continue;
+    const limit = PHRASE_LIMITS[key];
+    if (limit && !limit(at)) continue;
     const tier = 'formats' in rule ? 0 : 'strands' in rule ? 1 : 2;
     tiers[tier]?.push(key);
   }
