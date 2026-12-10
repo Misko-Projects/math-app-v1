@@ -135,11 +135,8 @@ describe('Settings, AI help', () => {
 
     fireEvent.click(on);
     await waitFor(async () => expect((await app.store.familySettings())['ai.feedback']).toBe(true));
-    expect(aiConsent).toHaveBeenCalledWith({
-      feedback: true,
-      parentSummary: false,
-      avatarPhoto: false,
-    });
+    // Only the feature changed: the server keeps the weekly summary's consent as it was.
+    expect(aiConsent).toHaveBeenCalledWith({ feedback: true });
     expect(calls).toEqual(['consent true', 'switch true']);
     // On: how the helper talks.
     const phrases = await within(group()).findByRole('radio', { name: /Ready-made phrases/ });

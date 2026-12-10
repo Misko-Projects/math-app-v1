@@ -6,6 +6,8 @@ import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
 import { CHILD_K, profile } from '@/data/store.test-support';
+import type { ParentApi } from '../api';
+import { ParentContextForTests } from '../ParentContext';
 import { noPlayText } from './model';
 import { ParentOverview } from './ParentOverview';
 
@@ -36,7 +38,9 @@ describe('<ParentOverview> before the first session', () => {
     });
     render(
       <AppProviders services={app}>
-        <RouterProvider router={router} />
+        <ParentContextForTests api={{} as ParentApi}>
+          <RouterProvider router={router} />
+        </ParentContextForTests>
       </AppProviders>,
     );
     expect(await screen.findByText(noPlayText('Mia'))).toBeTruthy();

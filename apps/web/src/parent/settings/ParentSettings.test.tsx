@@ -171,7 +171,7 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
       .closest('section') as HTMLElement;
     expect(within(family).getByRole('link', { name: 'Family and this device' })).toBeTruthy();
     expect(
-      await within(family).findByText(/Couldn’t reach your Number Island server/),
+      await within(family).findByText(/Couldn’t reach your Number Island server, so the hints/),
     ).toBeTruthy();
     expect(within(family).queryByRole('switch', { name: /Hints from/ })).toBeNull();
   });
