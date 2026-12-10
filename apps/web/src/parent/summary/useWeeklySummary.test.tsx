@@ -150,8 +150,10 @@ describe('useWeeklySummary', () => {
     expect(a.parentSummary).toHaveBeenCalledTimes(2);
   });
 
-  it('no AI version: asked once more after the next sync (a switch just turned on), not after every sync', async () => {
-    const a = api(async () => ({ summary: null }));
+  it('no AI version: asked again after each of the next two syncs (a switch just turned on), then not within the hour', async () => {
+    // The server says "no AI version" until the switch reaches it: here only with the second sync.
+    let serverOn = false;
+    const a = api(async () => ({ summary: serverOn ? SUMMARY : null }));
     let syncedAt: number | null = 100;
     const { result, rerender } = renderHook(() =>
       useWeeklySummary({
@@ -170,16 +172,50 @@ describe('useWeeklySummary', () => {
     rerender();
     await act(async () => {});
     expect(a.parentSummary).toHaveBeenCalledTimes(1);
-    // A sync completes after the answer (the switch has reached the server): asked once more.
+    // A sync that started before the switch was turned on finishes: asked again, still none.
     syncedAt = 200;
     rerender();
     await waitFor(() => expect(a.parentSummary).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current).toEqual({ kind: 'none' }));
-    // Later syncs do not ask again within the hour.
+    // The queued sync carrying the switch finishes: asked again, and the AI wording shows.
+    serverOn = true;
     syncedAt = 300;
     rerender();
+    await waitFor(() => expect(result.current).toEqual({ kind: 'ai', summary: SUMMARY }));
+    expect(a.parentSummary).toHaveBeenCalledTimes(3);
+  });
+
+  it('no AI version after two syncs: later syncs do not ask again within the hour', async () => {
+    const a = api(async () => ({ summary: null }));
+    let syncedAt: number | null = 100;
+    const { result, rerender } = renderHook(() =>
+      useWeeklySummary({
+        api: a,
+        childId: ADA,
+        grade: '1',
+        stats: STATS,
+        enabled: true,
+        now: NOW_FN,
+        syncedAt,
+      }),
+    );
+    await waitFor(() => expect(result.current).toEqual({ kind: 'none' }));
+    for (const [at, calls] of [
+      [200, 2],
+      [300, 3],
+    ] as const) {
+      syncedAt = at;
+      rerender();
+      await waitFor(() => expect(a.parentSummary).toHaveBeenCalledTimes(calls));
+      await waitFor(() => expect(result.current).toEqual({ kind: 'none' }));
+    }
+    syncedAt = 400;
+    rerender();
     await act(async () => {});
-    expect(a.parentSummary).toHaveBeenCalledTimes(2);
+    syncedAt = 500;
+    rerender();
+    await act(async () => {});
+    expect(a.parentSummary).toHaveBeenCalledTimes(3);
   });
 
   it('a sync while a request is on its way does not interrupt it', async () => {
@@ -212,6 +248,33 @@ describe('useWeeklySummary', () => {
     const { result } = hook(a);
     await waitFor(() => expect(result.current).toEqual({ kind: 'none' }));
     expect(readSaved(ADA, WEEK)).toBeNull();
+  });
+
+  it('a failed request is not asked again on later syncs, only on the next visit', async () => {
+    const a = api(async () => {
+      throw new Error('server error');
+    });
+    let syncedAt: number | null = 100;
+    const { result, rerender } = renderHook(() =>
+      useWeeklySummary({
+        api: a,
+        childId: ADA,
+        grade: '1',
+        stats: STATS,
+        enabled: true,
+        now: NOW_FN,
+        syncedAt,
+      }),
+    );
+    await waitFor(() => expect(result.current).toEqual({ kind: 'none' }));
+    await act(async () => {});
+    for (const at of [200, 300]) {
+      syncedAt = at;
+      rerender();
+      await act(async () => {});
+      expect(result.current).toEqual({ kind: 'none' });
+    }
+    expect(a.parentSummary).toHaveBeenCalledTimes(1);
   });
 
   it('a reply that never comes stays "asking" and is dropped when the parent leaves', async () => {

@@ -37,15 +37,21 @@ export async function writeAiConsent(
   now: number,
 ): Promise<void> {
   // A merge in one statement: a feature the request leaves out keeps its stored value, and two
-  // parents changing different features at once both keep their change. A stored row that does
-  // not parse is replaced (it reads as all off).
+  // parents changing different features at once both keep their change. A stored row that
+  // readAiConsent would not accept (not JSON, a field that is not true or false, an extra key) is
+  // replaced: it reads as all off, so the change starts from all off too.
   const fresh = JSON.stringify({ ...NONE, ...change });
   await db.$client
     .prepare(
       `INSERT INTO settings (family_id, key, value_json, updated_at) VALUES (?1, ?2, ?3, ?4)
        ON CONFLICT (family_id, key) DO UPDATE SET
-         value_json = CASE WHEN json_valid(settings.value_json)
-           THEN json_patch(settings.value_json, ?5) ELSE excluded.value_json END,
+         value_json = CASE WHEN json_valid(settings.value_json) THEN
+           CASE WHEN json_type(settings.value_json, '$.feedback') IN ('true', 'false')
+             AND json_type(settings.value_json, '$.parentSummary') IN ('true', 'false')
+             AND json_type(settings.value_json, '$.avatarPhoto') IN ('true', 'false')
+             AND json_remove(settings.value_json, '$.feedback', '$.parentSummary', '$.avatarPhoto') = '{}'
+           THEN json_patch(settings.value_json, ?5) ELSE excluded.value_json END
+         ELSE excluded.value_json END,
          updated_at = ?4`,
     )
     .bind(familyId, AI_CONSENT_KEY, fresh, now, JSON.stringify(change))

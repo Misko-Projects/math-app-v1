@@ -50,8 +50,8 @@ interface Saved {
   at: number;
   /** For a "no AI version" answer: this tablet's last sync when it came (`syncState.lastSyncAt`). */
   syncAt?: number | null;
-  /** For a "no AI version" answer: it was already asked again after a sync. */
-  retried?: boolean;
+  /** For a "no AI version" answer: how many times it was asked again after a new sync. */
+  retries?: number;
 }
 
 function storage(): Storage | null {
@@ -110,9 +110,16 @@ export type AiSummaryState =
   | { kind: 'ai'; summary: ParentSummary };
 
 /**
+ * How many new syncs a "no AI version" answer is asked again after. Two are enough for a switch
+ * turned on before the answer came: syncs run one at a time, so the first to finish after the answer
+ * may have started before the switch, and the second started after the first finished.
+ */
+export const NULL_RETRIES = 2;
+
+/**
  * A saved reply still good for these numbers at `now`, or undefined to ask. A "no AI version"
- * answer is asked again once after the next sync: a switch just turned on may not have reached the
- * server when the Overview first asked.
+ * answer is asked again after each new sync, up to NULL_RETRIES times: a switch just turned on may
+ * not have reached the server when the Overview first asked.
  */
 export function savedFor(
   saved: Saved | null,
@@ -122,7 +129,10 @@ export function savedFor(
 ): AiSummaryState | undefined {
   if (!saved || saved.request !== request) return undefined;
   if (saved.summary) return { kind: 'ai', summary: saved.summary };
-  if (!saved.retried && syncedAt !== null && syncedAt !== (saved.syncAt ?? null)) return undefined;
+  const retries = saved.retries ?? 0;
+  if (retries < NULL_RETRIES && syncedAt !== null && syncedAt !== (saved.syncAt ?? null)) {
+    return undefined;
+  }
   return now - saved.at < NULL_KEEP_MS ? { kind: 'none' } : undefined;
 }
 
@@ -150,10 +160,11 @@ export function useWeeklySummary(args: {
     [stats, grade],
   );
   const [state, setState] = useState<AiSummaryState>({ kind: 'off' });
-  // A sync matters only to a "no AI version" answer; it never interrupts a request on its way (the
-  // key holds still while one is asked for).
+  // A sync matters only to a saved "no AI version" answer; it never interrupts a request on its way
+  // (the key holds still while one is asked for), and a request that failed waits for the next visit.
   const retryRef = useRef<number | null>(null);
-  if (state.kind === 'none') retryRef.current = syncedAt;
+  const failedRef = useRef(false);
+  if (state.kind === 'none' && !failedRef.current) retryRef.current = syncedAt;
   const retryKey = retryRef.current;
 
   useEffect(() => {
@@ -161,6 +172,7 @@ export function useWeeklySummary(args: {
       setState({ kind: 'off' });
       return;
     }
+    failedRef.current = false;
     const request = JSON.parse(requestJson) as ParentSummaryRequest;
     const before = readSaved(childId, request.weekStart);
     // retryKey is the last sync while a "no AI version" answer shows: a new one asks once more.
@@ -169,7 +181,8 @@ export function useWeeklySummary(args: {
       setState(saved);
       return;
     }
-    const again = before?.request === requestJson && before.summary === null;
+    const retries =
+      before?.request === requestJson && before.summary === null ? (before.retries ?? 0) + 1 : 0;
     const ctl = new AbortController();
     setState({ kind: 'asking' });
     api.parentSummary(request, ctl.signal).then(
@@ -180,13 +193,15 @@ export function useWeeklySummary(args: {
           summary: res.summary,
           at: now(),
           syncAt: syncedRef.current,
-          retried: again,
+          retries,
         });
         setState(res.summary ? { kind: 'ai', summary: res.summary } : { kind: 'none' });
       },
       () => {
         // Offline, a lapsed parent session, a server error: the template, and ask on the next visit.
-        if (!ctl.signal.aborted) setState({ kind: 'none' });
+        if (ctl.signal.aborted) return;
+        failedRef.current = true;
+        setState({ kind: 'none' });
       },
     );
     return () => ctl.abort();

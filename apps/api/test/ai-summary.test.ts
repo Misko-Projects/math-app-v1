@@ -6,7 +6,7 @@ import {
 } from '@number-island/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { worstCaseMicros } from '../src/ai/config';
-import { readAiConsent } from '../src/ai/consent';
+import { AI_CONSENT_KEY, readAiConsent } from '../src/ai/consent';
 import { readAiCache, writeAiCache } from '../src/ai/feedback/cache';
 import { MOCK_SUMMARY_HEADLINE, MockProvider } from '../src/ai/mock';
 import { resetModelStatusMemory } from '../src/ai/model-status';
@@ -253,6 +253,29 @@ describe('POST /api/ai/parent-summary', () => {
       feedback: false,
       parentSummary: true,
     });
+  });
+
+  it('a stored consent the reader would not accept is replaced: the change starts from all off', async () => {
+    const family = await setupFamily();
+    const set = (body: unknown) => api('/api/ai/consent', { cookie: family.cookie, body });
+    expect((await set({ feedback: false })).status).toBe(200);
+    for (const bad of [
+      '{"feedback":"bad","parentSummary":false,"avatarPhoto":false}',
+      '{"feedback":true,"parentSummary":false,"avatarPhoto":false,"extra":1}',
+      '{"feedback":true}',
+      '[true]',
+      'not json',
+    ]) {
+      await env.DB.prepare('UPDATE settings SET value_json = ?1 WHERE family_id = ?2 AND key = ?3')
+        .bind(bad, family.familyId, AI_CONSENT_KEY)
+        .run();
+      expect((await set({ parentSummary: true })).status).toBe(200);
+      expect(await readAiConsent(db(), family.familyId)).toEqual({
+        feedback: false,
+        parentSummary: true,
+        avatarPhoto: false,
+      });
+    }
   });
 
   it('consent merges: turning the summary on keeps the hints consent, and the other way round', async () => {
