@@ -1,10 +1,31 @@
-import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { expect, type Page, test } from '@playwright/test';
+import {
+  pierScreen,
+  playWrongUntil,
+  seedTabletChildren,
+  tabletFamilySettings,
+  tabletToken,
+} from '../fixtures/aiPlay';
 import { E2E_FAMILY, openParentArea } from '../fixtures/family';
+import { quietNarration } from '../fixtures/quietNarration';
+import { recordSpeech } from '../fixtures/recordSpeech';
+import { expectNoAxeViolations } from '../support/axe';
 
 // Golden journey 1 (09 §3): parent setup wizard → add 2 children → pair the device. Runs once per
 // E2E run, in the `golden-setup` project (Android-tablet emulation), against a fresh database:
 // `POST /setup` works only while no family exists (08 §2). It then pairs a second device with a
 // code and opens the parent area through the gate there.
+//
+// Golden journey 7a (the feedback half) runs next, on the same tablet, before every other project:
+// it turns the helper on and leaves it off again, so no other spec ever meets it.
+
+/** Journey 1's paired tablet, for journey 7a (this run's output folder, cleaned each run). */
+const TABLET_STATE = fileURLToPath(
+  new URL('../test-results/journey-1-tablet.json', import.meta.url),
+);
+
+test.describe.configure({ mode: 'serial' });
 
 test('golden journey 1: fresh setup, two children, this device paired, a second device joins', async ({
   page,
@@ -109,5 +130,151 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   await expect(second.getByText(/^(Mia and Leo|Leo and Mia) play on this island\.$/)).toBeVisible();
   await laptop.close();
 
+  // Golden journey 7a starts from this paired tablet (no new pairing, 08 §2 rate limit).
+  await page.context().storageState({ path: TABLET_STATE, indexedDB: true });
   expect(errors).toEqual([]);
+});
+
+/** A child kept on this tablet only: the family on the server never has her. */
+const ADA = { id: '019c0000-0000-7000-8000-0000000007a1', name: 'Ada', grade: 'K' } as const;
+/** The e2e server's mock provider answers a text-mode request with this line. */
+const MOCK_LINE = "Let's look again together.";
+
+/** Asks the server for a line as the tablet would; true when it answers with one in `mode`. */
+async function serverAnswers(page: Page, token: string, mode: 'text' | null): Promise<boolean> {
+  const res = await page.request.post('/api/ai/feedback', {
+    headers: { authorization: `Bearer ${token}` },
+    data: {
+      ageBand: '5-6',
+      grade: 'K',
+      skill: { id: 'CPS.03', name: 'Partners of 10' },
+      item: {
+        format: 'tenframe-fill',
+        tier: 'pictorial',
+        promptText: '7 and how many make 10?',
+        params: { a: 7 },
+      },
+      correctAnswer: '3',
+      childResponse: '4',
+      attemptNo: 1,
+      matchedMisconceptions: [],
+      misconceptionLibrary: [],
+      recentPattern: { sameSkillWrongInRow: 1 },
+      phraseBank: ['ph.frame.empty-boxes'],
+    },
+  });
+  const body = (await res.json()) as { feedback: { mode: string } | null };
+  return mode === null ? body.feedback === null : body.feedback?.mode === mode;
+}
+
+async function openSettings(page: Page) {
+  await openParentArea(page);
+  await page.getByRole('link', { name: 'Settings' }).first().click();
+  const group = page.getByTestId('ai-help');
+  await group.scrollIntoViewIfNeeded();
+  return group;
+}
+
+test.describe('golden journey 7a', () => {
+  test.use({ storageState: TABLET_STATE });
+
+  test('golden journey 7a: AI feedback on and off, with the mock provider', async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/ai/feedback')) asked.push(r.url());
+    });
+    await quietNarration(page);
+    const said = await recordSpeech(page);
+    await page.goto('/');
+    const token = await tabletToken(page);
+    // The family document as journey 1 left it (hints off), to put back on the server at the end.
+    const family = await tabletFamilySettings(page);
+
+    try {
+      await test.step('the parent turns the hints on in Settings, in text mode', async () => {
+        const group = await openSettings(page);
+        const hints = group.getByRole('switch', { name: /^Hints from / });
+        await hints.click();
+        await expect(hints).toHaveAttribute('aria-checked', 'true');
+        const text = group.getByRole('radio', { name: /Its own short sentences/ });
+        await text.click();
+        await expect(text).toBeChecked();
+        await expect(group.getByText(/This server uses a test stand in/)).toBeVisible();
+        await expectNoAxeViolations(page, 'Settings, AI help on');
+        // The consent is posted and the family switch synced: the server answers in text mode.
+        await expect.poll(() => serverAnswers(page, token, 'text'), { timeout: 30_000 }).toBe(true);
+      });
+
+      // From here nothing reaches the server's sync: Ada stays on this tablet.
+      await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
+      await seedTabletChildren(page, [ADA]);
+
+      await test.step('a wrong answer brings the helper: its introduction, then its line, said', async () => {
+        await playWrongUntil(page, ADA.name, async (screen) => screen === 'helper');
+        const helper = page.getByTestId('ai-helper');
+        await expect(helper).toHaveAttribute('data-showing', 'intro');
+        await expect(helper).toHaveAttribute('data-showing', 'line', { timeout: 15_000 });
+        await expect(helper).toContainText(MOCK_LINE);
+        await expect.poll(said, { timeout: 10_000 }).toContain(MOCK_LINE);
+        await page.getByTestId('pier').getByRole('button', { name: 'Go home' }).click();
+      });
+
+      await test.step('the AI log has the line', async () => {
+        const group = await openSettings(page);
+        await group.getByRole('link', { name: /^See what .+ said$/ }).click();
+        const log = page.getByTestId('ai-log');
+        await expect(log).toBeVisible();
+        await page
+          .getByRole('group', { name: 'Whose lines' })
+          .getByText(ADA.name, { exact: true })
+          .click();
+        await expect(page.getByRole('radio', { name: ADA.name })).toBeChecked();
+        await expect(log.getByText(`“${MOCK_LINE}”`)).toBeVisible();
+        await expect(log.getByText(/Kept for 90 days, on this tablet only/)).toBeVisible();
+        await expectNoAxeViolations(page, 'the AI log');
+      });
+
+      await test.step('the parent turns the hints off: the same play has only the game’s own feedback', async () => {
+        const group = await openSettings(page);
+        const hints = group.getByRole('switch', { name: /^Hints from / });
+        await hints.click();
+        await expect(hints).toHaveAttribute('aria-checked', 'false');
+        // The consent is withdrawn at once: the server answers nothing.
+        await expect.poll(() => serverAnswers(page, token, null), { timeout: 15_000 }).toBe(true);
+        asked.length = 0;
+        await playWrongUntil(page, ADA.name, async (screen) => screen === 'feedback');
+        // Past the helper's 5 s window: still no helper, and no request was made.
+        await page.waitForTimeout(6000);
+        await expect(page.getByTestId('ai-helper')).toHaveCount(0);
+        expect(['feedback', 'answer']).toContain(await pierScreen(page));
+        expect(asked).toEqual([]);
+      });
+    } finally {
+      // The family switch off on the server too, without Ada: the other projects never meet the
+      // helper.
+      const res = await page.request.post('/api/sync', {
+        headers: { authorization: `Bearer ${token}` },
+        data: {
+          cursor: null,
+          events: [],
+          profiles: [],
+          settings: [
+            {
+              key: 'family',
+              value: { ...family.value, 'ai.feedback': false },
+              updatedAt: Date.now(),
+            },
+          ],
+        },
+      });
+      expect(res.status()).toBe(200);
+      await page.request.post('/api/ai/consent', {
+        data: { feedback: false, parentSummary: false, avatarPhoto: false },
+      });
+    }
+    expect(errors).toEqual([]);
+  });
 });

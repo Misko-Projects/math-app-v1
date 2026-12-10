@@ -135,7 +135,11 @@ export function AiHelpGroup({
   };
 
   const setMode = (mode: FamilySettings['ai.feedbackMode']) =>
-    save(`how ${NAME} talks`, () => saveFamilySetting(store, { 'ai.feedbackMode': mode }));
+    save(`how ${NAME} talks`, async () => {
+      await saveFamilySetting(store, { 'ai.feedbackMode': mode });
+      // The server answers in the family's mode: send it now, not at the next sync.
+      void sync.syncNow('manual');
+    });
 
   const offSwitch = on ? (
     <Switch label={`Hints from ${NAME}`} on disabled={busy} onChange={() => turn(false)} />
