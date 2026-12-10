@@ -444,6 +444,33 @@ describe('POST /api/ai/feedback', () => {
     expect(stub.sent).toHaveLength(3);
   });
 
+  it('a clock, fraction or money answer as the tablet writes it passes the screens, and a spoken leak of it is refused', async () => {
+    const { token } = await aiFamily();
+    const cases = [
+      { correctAnswer: '7:30', childResponse: '8:30', leak: 'It is half past seven.' },
+      { correctAnswer: '1/2', childResponse: '2/1', leak: 'It is half.' },
+      { correctAnswer: '$1.05', childResponse: '$5.01', leak: 'It is one dollar and five cents.' },
+    ];
+    for (const c of cases) {
+      const request = feedbackRequest({
+        correctAnswer: c.correctAnswer,
+        childResponse: c.childResponse,
+      });
+      useMock(new MockProvider({ '*': { value: VALID_TEXT_REPLY } }));
+      expect(await feedbackOf(await postFeedback(token, request)), c.correctAnswer).toEqual(
+        VALID_TEXT_REPLY,
+      );
+      useMock(new MockProvider({ '*': { value: { ...VALID_TEXT_REPLY, text: c.leak } } }));
+      const leaked = feedbackRequest({
+        correctAnswer: c.correctAnswer,
+        childResponse: c.childResponse,
+        attemptNo: 1,
+        recentPattern: { sameSkillWrongInRow: 2 },
+      });
+      expect(await feedbackOf(await postFeedback(token, leaked)), c.leak).toBeNull();
+    }
+  });
+
   it('the device names the setup wizard suggests silence nothing', async () => {
     const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
     useMock(mock);

@@ -302,6 +302,31 @@ describe('Setup Wizard: AI helpers', () => {
     expect(order).toEqual(['consent', 'save']);
   });
 
+  it('when this month’s budget is used up, the hints are not offered and are saved off', async () => {
+    const aiConsent = vi.fn(async () => {});
+    const api = {
+      health: vi.fn(async () => ({ ...allKeys, aiBudget: { monthlyUsd: 10, left: false } })),
+      aiConsent,
+    } as unknown as ParentApi;
+    const saved: AiChoices[] = [];
+    render(
+      <ParentContextForTests api={api}>
+        <AiStep onDone={async (c) => void saved.push(c)} />
+      </ParentContextForTests>,
+    );
+    const save = await screen.findByRole('button', { name: 'Save and finish' });
+    expect(
+      screen.queryByRole('checkbox', { name: new RegExp(`Hints from ${AI_HELPER_NAME}`) }),
+    ).toBeNull();
+    expect(screen.getByText(/This month’s AI budget of \$10 is used up\./)).toBeTruthy();
+    expect(screen.queryByText(/It goes to OpenAI/)).toBeNull();
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    expect(aiConsent).not.toHaveBeenCalled();
+    expect(saved).toEqual([{ feedback: false, parentSummary: false, avatarPhoto: false }]);
+  });
+
   it('a consent the server did not take saves nothing and says so; all off posts nothing', async () => {
     const aiConsent = vi.fn(async () => {
       throw new ApiError('network', 0, 'offline');

@@ -12,6 +12,7 @@ import type {
   MisconceptionSpec,
   ResponseValue,
   SkillGraph,
+  WidgetConfig,
 } from '@number-island/shared';
 import type { AiAsk } from '@/runner/TaskRunner';
 import { phraseIdsFor } from './phraseBank';
@@ -23,14 +24,45 @@ export interface AiRequestContent {
   narrationKeys: Iterable<string>;
 }
 
-/** An answer or a response as the server reads it: a number, numbers, a choice id; else null. */
-export function answerText(v: AnswerSpec | ResponseValue): string | null {
+/**
+ * How a pair of numbers is written for the item's widget: a time ("7:30"), a fraction ("1/2") or
+ * dollars and cents ("$1.25"), the forms the server's answer-leak guard reads as spoken times,
+ * fraction words and money (apps/api/src/ai/feedback/numbers.ts). Null: a plain list.
+ */
+export function pairForm(widget: WidgetConfig | undefined): 'time' | 'fraction' | 'money' | null {
+  if (!widget) return null;
+  if (widget.format === 'clock-read' && widget.input === 'digital-pad') return 'time';
+  if (widget.format === 'fraction-pick' && widget.mode === 'name') return 'fraction';
+  if (widget.format === 'fraction-line' && widget.mode === 'read') return 'fraction';
+  if (widget.format === 'coin-count' && widget.answerUnit === 'dollars-cents') return 'money';
+  return null;
+}
+
+function writePair(form: NonNullable<ReturnType<typeof pairForm>>, a: number, b: number): string {
+  const two = String(b).padStart(2, '0');
+  if (form === 'time') return `${a}:${two}`;
+  if (form === 'money') return `$${a}.${two}`;
+  return `${a}/${b}`;
+}
+
+/**
+ * An answer or a response as the server reads it: a number, numbers, a choice id; else null. A
+ * pair of numbers on a clock, fraction or money item is written as such (`pairForm`).
+ */
+export function answerText(v: AnswerSpec | ResponseValue, widget?: WidgetConfig): string | null {
   switch (v.kind) {
     case 'number':
     case 'placement':
       return Number.isFinite(v.value) ? String(v.value) : null;
-    case 'numbers':
-      return v.values.length > 0 && v.values.every(Number.isFinite) ? v.values.join(', ') : null;
+    case 'numbers': {
+      if (v.values.length === 0 || !v.values.every(Number.isFinite)) return null;
+      const form = pairForm(widget);
+      const [a, b] = v.values;
+      if (form && v.values.length === 2 && a !== undefined && b !== undefined) {
+        return writePair(form, a, b);
+      }
+      return v.values.join(', ');
+    }
     case 'choice':
       return v.id;
     default:
@@ -46,8 +78,8 @@ export function buildAiRequest(
   round: { paced: boolean } = { paced: false },
 ): AiFeedbackRequest | null {
   const { item } = ask;
-  const correctAnswer = answerText(item.answer);
-  const childResponse = answerText(ask.response);
+  const correctAnswer = answerText(item.answer, item.widget);
+  const childResponse = answerText(ask.response, item.widget);
   if (correctAnswer === null || childResponse === null) return null;
   const skill = content.graph.skills[item.skillId];
   if (!skill) return null;

@@ -14,7 +14,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import type { AiAsk } from '@/runner/TaskRunner';
 import { phraseIdsFor } from './phraseBank';
-import { type AiRequestContent, answerText, buildAiRequest } from './request';
+import { type AiRequestContent, answerText, buildAiRequest, pairForm } from './request';
 
 let content: AiRequestContent;
 let narrationKeys: string[] = [];
@@ -143,5 +143,50 @@ describe('the AI feedback request', () => {
     expect(answerText({ kind: 'choice', id: 'triangle' })).toBe('triangle');
     expect(answerText({ kind: 'number', value: Number.NaN })).toBeNull();
     expect(answerText({ kind: 'skip' })).toBeNull();
+  });
+
+  it('writes a clock, fraction or money pair as the leak guard reads it, on every shipped item', () => {
+    const shapes = { time: /^\d{1,2}:\d{2}$/, fraction: /^\d+\/\d+$/, money: /^\$\d+\.\d{2}$/ };
+    const seen = new Set<string>();
+    for (const t of Object.values(fixtureContent().graph.templates)) {
+      for (let seed = 1; seed <= 6; seed += 1) {
+        const it3 = engine.generateItem(t, seed);
+        const form = pairForm(it3.widget);
+        if (!form || it3.answer.kind !== 'numbers') continue;
+        seen.add(`${t.id}:${form}`);
+        const ask: AiAsk = {
+          item: it3,
+          response: { kind: 'numbers', values: [...it3.answer.values].reverse() },
+          attemptNo: 1,
+          misconceptionIds: [],
+          sameSkillWrongInRow: 1,
+        };
+        const body = buildAiRequest(child, ask, content);
+        expect(body?.correctAnswer, t.id).toMatch(shapes[form]);
+        expect(body?.childResponse, t.id).toMatch(shapes[form]);
+      }
+    }
+    // The shipped items the review named: a clock reading and a ruler fraction.
+    expect(seen).toContain('TIM.04.t3:time');
+    expect(seen).toContain('FRA.04.t2:fraction');
+    expect([...seen].some((s) => s.endsWith(':money'))).toBe(true);
+    expect(
+      answerText({ kind: 'numbers', values: [7, 30] }, {
+        format: 'clock-read',
+        input: 'digital-pad',
+      } as never),
+    ).toBe('7:30');
+    expect(
+      answerText({ kind: 'numbers', values: [1, 2] }, {
+        format: 'fraction-line',
+        mode: 'read',
+      } as never),
+    ).toBe('1/2');
+    expect(
+      answerText({ kind: 'numbers', values: [1, 5] }, {
+        format: 'coin-count',
+        answerUnit: 'dollars-cents',
+      } as never),
+    ).toBe('$1.05');
   });
 });

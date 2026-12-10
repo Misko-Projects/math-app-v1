@@ -18,7 +18,7 @@ import { ApiError, describeApiError } from '../api';
 import { Button, Field, Notice, OkIcon, TextInput, WarnIcon } from '../kit';
 import { useParentApi, useParentGate } from '../ParentContext';
 import { listNames } from '../ParentHome';
-import { costLine, HINTS_ARE, ProviderLine, WHAT_IS_SENT } from '../settings/AiHelp';
+import { costLine, HINTS_ARE, ProviderLine, usd, WHAT_IS_SENT } from '../settings/AiHelp';
 import {
   type AiChoices,
   CHILD_NAME_MAX,
@@ -618,6 +618,11 @@ const AI_FEATURES: {
   },
 ];
 
+/** The month's AI budget is used up: the hints cannot run, so the wizard does not offer them. */
+function budgetSpent(h: HealthResponse, key: keyof AiChoices): boolean {
+  return key === 'feedback' && h.aiBudget !== undefined && !h.aiBudget.left;
+}
+
 export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<void> }) {
   const api = useParentApi();
   const [health, setHealth] = useState<HealthResponse | null | 'unknown'>(null);
@@ -643,7 +648,7 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
         setHealth(h);
         // A choice made while the keys were being checked does not survive a missing key.
         setChoices((c) => ({
-          feedback: c.feedback && h.ai.feedback,
+          feedback: c.feedback && h.ai.feedback && !budgetSpent(h, 'feedback'),
           parentSummary: c.parentSummary && h.ai.summary,
           avatarPhoto: c.avatarPhoto && h.ai.vision,
         }));
@@ -675,7 +680,9 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
       <ul className="flex flex-col gap-3">
         {AI_FEATURES.map((f) => {
           const hasKey = health && health !== 'unknown' ? health.ai[f.provider] : null;
-          const disabled = hasKey === false;
+          const spent =
+            hasKey === true && health && health !== 'unknown' ? budgetSpent(health, f.key) : false;
+          const disabled = hasKey === false || spent;
           // Without a key there is no control to label: a plain row with an "Off" mark.
           const Row = disabled ? 'div' : 'label';
           return (
@@ -700,7 +707,7 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-xl font-bold">{f.title}</span>
                   <span className="block text-base text-ink-soft">{f.body}</span>
-                  {f.key === 'feedback' && hasKey && health && health !== 'unknown' ? (
+                  {f.key === 'feedback' && hasKey && !spent && health && health !== 'unknown' ? (
                     <span className="mt-1 block text-ink-soft">
                       <ProviderLine model={health.aiModels?.feedback ?? null} />
                       {health.aiBudget ? (
@@ -713,6 +720,14 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
                   <span className="mt-2 flex items-start gap-2 text-base font-bold">
                     {hasKey === null ? (
                       <span className="text-ink-soft">Checking the server…</span>
+                    ) : spent && health && health !== 'unknown' && health.aiBudget ? (
+                      <>
+                        <WarnIcon />
+                        <span>
+                          This month’s AI budget of {usd(health.aiBudget.monthlyUsd)} is used up.
+                          You can turn the hints on later in Settings.
+                        </span>
+                      </>
                     ) : hasKey ? (
                       <>
                         <OkIcon />
@@ -744,7 +759,8 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
             // Save exactly what the wizard shows: a feature whose key is missing is Off.
             const keyFor = (k: keyof AiChoices) =>
               health && health !== 'unknown'
-                ? health.ai[AI_FEATURES.find((f) => f.key === k)?.provider ?? 'feedback']
+                ? health.ai[AI_FEATURES.find((f) => f.key === k)?.provider ?? 'feedback'] &&
+                  !budgetSpent(health, k)
                 : true;
             setSaveError(null);
             const chosen: AiChoices = {

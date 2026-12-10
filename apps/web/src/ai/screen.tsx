@@ -59,9 +59,17 @@ export function helperWords(line: AiFeedbackLine, narrationText: NarrationText):
 
 type HelperAudio = Pick<AudioManager, 'sayPhrases' | 'sayText'>;
 
+/** The helper's lines are tagged, so dismissing it cancels them and nothing else. */
+const HELPER = { helper: true } as const;
+
 /** Says the helper's introduction in its voice. Resolves at once when nothing can speak. */
 export async function sayIntro(audio: HelperAudio): Promise<void> {
-  await audio.sayPhrases(HELPER_INTRO.map((id) => ({ id }))).catch(() => {});
+  await audio
+    .sayPhrases(
+      HELPER_INTRO.map((id) => ({ id })),
+      HELPER,
+    )
+    .catch(() => {});
 }
 
 /**
@@ -70,7 +78,10 @@ export async function sayIntro(audio: HelperAudio): Promise<void> {
  * it has been said, or at once when nothing can speak (no voice, audio locked).
  */
 export async function sayLine(audio: HelperAudio, line: AiFeedbackLine): Promise<void> {
-  const said = line.mode === 'phrases' ? audio.sayPhrases(line.parts) : audio.sayText(line.text);
+  const said =
+    line.mode === 'phrases'
+      ? audio.sayPhrases(line.parts, HELPER)
+      : audio.sayText(line.text, HELPER);
   await said.catch(() => {});
 }
 
@@ -93,6 +104,36 @@ export async function playHelper(
   }
   hooks.onLine();
   await sayLine(audio, line);
+}
+
+/**
+ * The helper's turn on the play screen. What is on show (`showing`) and whether it talks
+ * (`talking`) follow the turn; the line goes into the log (`shown`) only when its words are on
+ * screen, after the introduction. A helper that is gone (`alive` false: dismissed, or the screen
+ * left any way) shows, says and records nothing more.
+ */
+export async function runHelperTurn(
+  audio: HelperAudio,
+  helper: { line: AiFeedbackLine; intro: boolean; shown: (words: string) => void },
+  narrationText: NarrationText,
+  view: {
+    alive: () => boolean;
+    showing: (what: 'intro' | 'line') => void;
+    talking: (on: boolean) => void;
+    wait?: (ms: number) => Promise<void>;
+  },
+): Promise<void> {
+  view.showing(helper.intro ? 'intro' : 'line');
+  view.talking(true);
+  await playHelper(audio, helper.line, helper.intro, {
+    alive: view.alive,
+    onLine: () => {
+      view.showing('line');
+      helper.shown(helperWords(helper.line, narrationText));
+    },
+    ...(view.wait ? { wait: view.wait } : {}),
+  });
+  if (view.alive()) view.talking(false);
 }
 
 export interface HelperCardProps {

@@ -13,6 +13,7 @@ import {
   HelperCard,
   helperWords,
   playHelper,
+  runHelperTurn,
   smallerSize,
 } from './screen';
 
@@ -83,6 +84,49 @@ describe('the helper’s turn', () => {
     expect(onLine).toHaveBeenCalledTimes(1);
     expect(said).toEqual(['ph.kind.good-try']);
     expect(audio.sayText).not.toHaveBeenCalled();
+  });
+
+  it('on the play screen: the line is logged only when its words show, after the introduction', async () => {
+    const { audio, said } = fakeAudio();
+    const steps: string[] = [];
+    const shown = vi.fn((words: string) => steps.push(`logged ${words}`));
+    await runHelperTurn(audio, { line: LINE, intro: true, shown }, (k) => k, {
+      alive: () => true,
+      showing: (what) => steps.push(`showing ${what}`),
+      talking: (on) => steps.push(`talking ${on}`),
+      wait: async () => {
+        steps.push(`intro said: ${said.length}`);
+      },
+    });
+    expect(steps).toEqual([
+      'showing intro',
+      'talking true',
+      'intro said: 1',
+      'showing line',
+      'logged Touch each one as you count.',
+      'talking false',
+    ]);
+  });
+
+  it('on the play screen: dismissed or left during the introduction, nothing is logged, shown or said', async () => {
+    const { audio, said } = fakeAudio();
+    let alive = true;
+    const shown = vi.fn();
+    const showing: string[] = [];
+    const talking: boolean[] = [];
+    await runHelperTurn(audio, { line: LINE, intro: true, shown }, (k) => k, {
+      alive: () => alive,
+      showing: (what) => showing.push(what),
+      talking: (on) => talking.push(on),
+      // The child dismisses the helper, or the screen goes away, while the introduction is on.
+      wait: async () => {
+        alive = false;
+      },
+    });
+    expect(shown).not.toHaveBeenCalled();
+    expect(showing).toEqual(['intro']);
+    expect(talking).toEqual([true]);
+    expect(said).toEqual([HELPER_INTRO.join(' ')]);
   });
 
   it('a lead-in phrase takes its number in the words shown', () => {

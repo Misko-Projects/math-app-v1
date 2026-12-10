@@ -414,8 +414,11 @@ export function RequestPlay({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      // Left any way (Home, the browser's back button): the helper's words stop with the screen.
+      helperGen.current += 1;
+      audio.cancelHelperLines?.();
     };
-  }, []);
+  }, [audio]);
 
   const show = (r: PierTaskRunner, upcoming: PierTask | null) => {
     if (upcoming) setTask(upcoming);
@@ -634,23 +637,19 @@ export function RequestPlay({
   };
 
   // The helper shows once the screen's own lines are over: the item waits for an answer again,
-  // or for "next". Its words go into the log as shown; it says them after the line in progress.
+  // or for "next". It says its words after the line in progress. The line goes into the log when
+  // its words are on screen (after the introduction), never for a line dismissed before that.
+  // A helper that is gone (dismissed, or the screen left any way) shows and says nothing more.
   useEffect(() => {
     if (!helper || helper.up || (phase !== 'answer' && phase !== 'feedback')) return;
     const gen = helperGen.current;
-    const alive = () => helperGen.current === gen;
-    setHelperShowing(helper.intro ? 'intro' : 'line');
+    const alive = () => helperGen.current === gen && mounted.current && !left.current;
     setHelper({ ...helper, up: true });
-    helper.shown(helper.ui.helperWords(helper.line, narrationText));
-    setHelperTalking(true);
-    void helper.ui
-      .playHelper(audio, helper.line, helper.intro, {
-        alive,
-        onLine: () => setHelperShowing('line'),
-      })
-      .then(() => {
-        if (alive()) setHelperTalking(false);
-      });
+    void helper.ui.runHelperTurn(audio, helper, narrationText, {
+      alive,
+      showing: setHelperShowing,
+      talking: setHelperTalking,
+    });
   }, [helper, phase, audio, narrationText]);
 
   // A tap anywhere but on the helper dismisses it (07 §7).
