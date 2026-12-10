@@ -10,7 +10,8 @@
     "src/**/*.json",
     "test",
     "scripts/ai-smoke-run.ts",
-    "scripts/ai-smoke-fixtures.ts"
+    "scripts/ai-smoke-fixtures.ts",
+    "scripts/ai-smoke-summary-fixtures.ts"
   ],
   "references": [{ "path": "../../packages/shared" }]
 }

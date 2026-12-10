@@ -11,8 +11,12 @@ import { buildFeedbackInput } from '../src/ai/feedback/request';
 import { validateFeedback } from '../src/ai/feedback/validate';
 import type { ModelStatus } from '../src/ai/model-status';
 import { OpenAIProvider } from '../src/ai/openai';
+import { buildSummaryInput } from '../src/ai/summary/input';
+import { SUMMARY_MAX_TOKENS, SUMMARY_SYSTEM_PROMPT } from '../src/ai/summary/prompt';
+import { summaryOutputSchema, validateSummary } from '../src/ai/summary/validate';
 import { AiCallError, type TextProvider, type Usage } from '../src/ai/types';
 import { smokeFixtures } from './ai-smoke-fixtures';
+import { SMOKE_NOW, summarySmokeFixtures } from './ai-smoke-summary-fixtures';
 
 /**
  * The vision request's schema: the shared AvatarSuggestion with skin tone as an enum. The shared
@@ -37,12 +41,17 @@ export interface SmokeOptions {
     feedbackProvider: string;
     feedbackModel: string;
     feedbackFallback: string;
+    summaryProvider: string;
+    summaryModel: string;
+    summaryFallback: string;
     visionModel: string;
   };
   /** The extra Claude models to try as the feedback alternative (07 §1). */
   anthropicTextModels: string[];
   /** Runs only the vision request (a re-measure after a vision-only change). */
   visionOnly?: boolean;
+  /** Runs only the weekly summary on its configured model. */
+  summaryOnly?: boolean;
   maxUsd: number;
   image: Uint8Array;
   log: (line: string) => void;
@@ -173,29 +182,153 @@ export async function runSmoke(
     }
   }
 
-  const { keys, config } = opts;
-
-  // 1. The configured feedback provider (07 §1 default: OpenAI with its fallback model).
-  if (config.feedbackProvider === 'openai' && !opts.visionOnly) {
-    if (keys.openai) {
-      const fallback = config.feedbackFallback || null;
-      await feedbackRun(
-        `feedback / openai ${config.feedbackModel}${fallback ? ` (fallback ${fallback})` : ''}`,
-        new OpenAIProvider({
-          apiKey: keys.openai,
-          model: config.feedbackModel,
-          fallbackModel: fallback,
-          modelStatus: memoryStatus(),
-        }),
-        [config.feedbackModel, ...(fallback ? [fallback] : [])],
+  /** The weekly summary (07 §5) on its configured model: ten varied weeks, each checked. */
+  async function summaryRun(label: string, provider: TextProvider, models: string[]) {
+    const run: Run = {
+      label,
+      latencies: [],
+      costMicros: 0,
+      ok: 0,
+      rejected: {},
+      failed: {},
+      models: new Set(),
+      samples: [],
+      stopped: null,
+    };
+    runs.push(run);
+    // The smoke has no family: nothing personal to look for beyond the shape checks.
+    const personal = {
+      ids: new Set<string>(),
+      words: new Set<string>(),
+      numbers: new Set<string>(),
+    };
+    for (const request of summarySmokeFixtures()) {
+      if (stoppedForUsage) {
+        run.stopped = 'usage limit';
+        break;
+      }
+      const built = buildSummaryInput(request, SMOKE_NOW);
+      if (!built.ok) throw new Error(`a summary smoke fixture is refused (${built.reason})`);
+      const input = built.value;
+      const worst = worstCaseMicros(
+        models,
+        SUMMARY_SYSTEM_PROMPT.length + JSON.stringify(input).length,
+        SUMMARY_MAX_TOKENS,
       );
-    } else {
-      opts.log('feedback / openai: live run pending a key (OPENAI_API_KEY is not set)');
+      if (totalMicros + worst > capMicros) {
+        run.stopped = `--max-usd reached before call ${run.latencies.length + 1}`;
+        break;
+      }
+      const started = performance.now();
+      try {
+        const result = await provider.generateJson({
+          system: SUMMARY_SYSTEM_PROMPT,
+          input,
+          schema: summaryOutputSchema,
+          schemaName: 'parent_summary',
+          maxTokens: SUMMARY_MAX_TOKENS,
+          effort: 'low',
+          signal: AbortSignal.timeout(30_000),
+        });
+        run.latencies.push(performance.now() - started);
+        record(run, result.usage);
+        const check = validateSummary(result.value, input, personal);
+        if (check.ok) {
+          run.ok++;
+          if (run.samples.length < 3) {
+            run.samples.push(
+              `[${request.grade}] ${check.value.headline} | ${check.value.highlights[0]} | ${check.value.tryAtHome[0]}`,
+            );
+          }
+        } else {
+          run.rejected[check.reason] = (run.rejected[check.reason] ?? 0) + 1;
+        }
+      } catch (error) {
+        run.latencies.push(performance.now() - started);
+        const failure = error instanceof AiCallError ? error : new AiCallError('unknown');
+        record(run, failure.usage);
+        run.failed[failure.kind] = (run.failed[failure.kind] ?? 0) + 1;
+        if (failure.kind === 'usage_limit') {
+          stoppedForUsage = true;
+          run.stopped = 'usage limit reported by the provider: stopped at once, no retry';
+        }
+        if (failure.kind === 'auth') {
+          run.stopped = 'the key was refused (auth)';
+          break;
+        }
+      }
     }
   }
 
-  // 2. One vision request on the drawn test face (07 §9), Claude only.
-  if (keys.anthropic && !stoppedForUsage) {
+  const { keys, config } = opts;
+
+  /** The configured provider of a text feature, or null with the reason logged. */
+  function configured(
+    feature: string,
+    provider: string,
+    model: string,
+    fallbackModel: string,
+  ): { label: string; provider: TextProvider; models: string[] } | null {
+    const fallback = fallbackModel || null;
+    const models = [model, ...(fallback && provider === 'openai' ? [fallback] : [])];
+    if (provider === 'openai') {
+      if (!keys.openai) {
+        opts.log(`${feature} / openai: live run pending a key (OPENAI_API_KEY is not set)`);
+        return null;
+      }
+      return {
+        label: `${feature} / openai ${model}${fallback ? ` (fallback ${fallback})` : ''}`,
+        provider: new OpenAIProvider({
+          apiKey: keys.openai,
+          model,
+          fallbackModel: fallback,
+          modelStatus: memoryStatus(),
+        }),
+        models,
+      };
+    }
+    if (provider === 'anthropic') {
+      if (!keys.anthropic) {
+        opts.log(`${feature} / anthropic: live run pending a key (ANTHROPIC_API_KEY is not set)`);
+        return null;
+      }
+      return {
+        label: `${feature} / anthropic ${model}`,
+        provider: new AnthropicProvider({ apiKey: keys.anthropic, model }),
+        models,
+      };
+    }
+    opts.log(`${feature}: provider ${provider} is not one the smoke test runs`);
+    return null;
+  }
+
+  // 1. The configured feedback provider (07 §1 default: OpenAI with its fallback model; Anthropic
+  //    when the configuration says so).
+  if (!opts.visionOnly && !opts.summaryOnly) {
+    const feedback = configured(
+      'feedback',
+      config.feedbackProvider,
+      config.feedbackModel,
+      config.feedbackFallback,
+    );
+    if (feedback) await feedbackRun(feedback.label, feedback.provider, feedback.models);
+  }
+
+  // 2. The weekly summary on its configured model (07 §5).
+  if (!opts.visionOnly && !stoppedForUsage) {
+    const summary = configured(
+      'summary',
+      config.summaryProvider,
+      config.summaryModel,
+      config.summaryFallback,
+    );
+    if (summary) await summaryRun(summary.label, summary.provider, summary.models);
+  }
+
+  // 3. One vision request on the drawn test face (07 §9), Claude only.
+  if (opts.summaryOnly) {
+    // Not asked for.
+  } else if (keys.anthropic && !stoppedForUsage) {
     const run: Run = {
       label: `vision / anthropic ${config.visionModel}`,
       latencies: [],
@@ -243,8 +376,12 @@ export async function runSmoke(
     opts.log('vision / anthropic: live run pending a key (ANTHROPIC_API_KEY is not set)');
   }
 
-  // 3. The Claude text alternative for feedback (07 §1: one config line), cheapest first.
-  for (const model of opts.visionOnly ? [] : opts.anthropicTextModels) {
+  // 4. The Claude text alternative for feedback (07 §1: one config line), cheapest first. The
+  //    configured model already ran in step 1 when feedback is configured on Anthropic.
+  const alternatives = opts.anthropicTextModels.filter(
+    (m) => !(config.feedbackProvider === 'anthropic' && m === config.feedbackModel),
+  );
+  for (const model of opts.visionOnly || opts.summaryOnly ? [] : alternatives) {
     if (!keys.anthropic) {
       opts.log(
         `feedback / anthropic ${model}: live run pending a key (ANTHROPIC_API_KEY is not set)`,
