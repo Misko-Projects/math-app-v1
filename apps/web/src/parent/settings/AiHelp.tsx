@@ -33,8 +33,20 @@ const PROVIDER_TERMS: Record<'OpenAI' | 'Anthropic', string> = {
   Anthropic: 'Anthropic says this data is not used for training and is deleted within 30 days.',
 };
 
+/** What the hints are, for the switch's hint (Settings) and the wizard's row. */
+export const HINTS_ARE = `When your child gets an answer wrong, ${NAME}, a computer helper, can add a short hint after the usual one. ${NAME} never gives the answer and never decides what is right.`;
+
+/** What is sent for a hint: the words of docs/PRIVACY.md. */
+export const WHAT_IS_SENT =
+  'What is sent: your child’s age range and grade, the question, the right answer and your child’s answer. Nothing personal: no name, no birthday, nothing your child could type.';
+
 export function usd(amount: number): string {
   return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+}
+
+/** The month's cap, for the whole family. */
+export function costLine(monthlyUsd: number): string {
+  return `It costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the hints stop until the next month.`;
 }
 
 type State =
@@ -163,21 +175,15 @@ export function AiHelpGroup({
         <>
           <Switch
             label={`Hints from ${NAME}`}
-            hint={`When your child gets an answer wrong, ${NAME}, a computer helper, can add a short hint after the usual one. ${NAME} never gives the answer and never decides what is right.`}
+            hint={HINTS_ARE}
             on={on}
             disabled={busy}
             onChange={turn}
           />
-          <p className="text-base">
-            What is sent: your child’s age range and grade, the question, the right answer and your
-            child’s answer. Nothing personal: no name, no birthday, nothing your child could type.
-          </p>
+          <p className="text-base">{WHAT_IS_SENT}</p>
           <ProviderLine model={state.model} />
           {state.monthlyUsd !== null ? (
-            <p className="text-base">
-              It costs at most {usd(state.monthlyUsd)} a month for your whole family. After that,
-              the hints stop until the next month.
-            </p>
+            <p className="text-base">{costLine(state.monthlyUsd)}</p>
           ) : null}
           {on ? (
             <fieldset className="flex flex-col gap-2">
@@ -218,18 +224,19 @@ export function AiHelpGroup({
   );
 }
 
-function ProviderLine({ model }: { model: string | null }) {
+/** Which provider and model the hints go to, and what it does with them; nothing for no model. */
+export function ProviderLine({ model }: { model: string | null }) {
   const provider = model ? providerOf(model) : null;
   if (!model || !provider) return null;
   if (provider === 'test')
     return (
-      <p className="text-base">
+      <span className="block text-base">
         This server uses a test stand in ({model}): nothing is sent to an AI company.
-      </p>
+      </span>
     );
   return (
-    <p className="text-base">
+    <span className="block text-base">
       It goes to {provider}, model {model}. {PROVIDER_TERMS[provider]}
-    </p>
+    </span>
   );
 }

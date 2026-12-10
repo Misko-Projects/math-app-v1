@@ -2,7 +2,13 @@
 // children, pair this device (`POST /setup`), show whether the server has AI keys, choose the AI
 // features (all off by default, 07 §8.6). Parent-facing: inline copy (02 §7).
 
-import { type ChildProfile, type Grade, type HealthResponse, newId } from '@number-island/shared';
+import {
+  AI_HELPER_NAME,
+  type ChildProfile,
+  type Grade,
+  type HealthResponse,
+  newId,
+} from '@number-island/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
@@ -12,6 +18,7 @@ import { ApiError, describeApiError } from '../api';
 import { Button, Field, Notice, OkIcon, TextInput, WarnIcon } from '../kit';
 import { useParentApi, useParentGate } from '../ParentContext';
 import { listNames } from '../ParentHome';
+import { costLine, HINTS_ARE, ProviderLine, WHAT_IS_SENT } from '../settings/AiHelp';
 import {
   type AiChoices,
   CHILD_NAME_MAX,
@@ -590,8 +597,8 @@ const AI_FEATURES: {
 }[] = [
   {
     key: 'feedback',
-    title: 'Glim’s friendly tips',
-    body: 'A short, personal encouragement line after an answer. Only the math (never names or ages) is sent.',
+    title: `Hints from ${AI_HELPER_NAME}`,
+    body: `${HINTS_ARE} ${WHAT_IS_SENT}`,
     provider: 'feedback',
     keyName: 'OPENAI_API_KEY',
   },
@@ -693,6 +700,16 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-xl font-bold">{f.title}</span>
                   <span className="block text-base text-ink-soft">{f.body}</span>
+                  {f.key === 'feedback' && hasKey && health && health !== 'unknown' ? (
+                    <span className="mt-1 block text-ink-soft">
+                      <ProviderLine model={health.aiModels?.feedback ?? null} />
+                      {health.aiBudget ? (
+                        <span className="block text-base">
+                          {costLine(health.aiBudget.monthlyUsd)}
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
                   <span className="mt-2 flex items-start gap-2 text-base font-bold">
                     {hasKey === null ? (
                       <span className="text-ink-soft">Checking the server…</span>
@@ -730,12 +747,27 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
                 ? health.ai[AI_FEATURES.find((f) => f.key === k)?.provider ?? 'feedback']
                 : true;
             setSaveError(null);
+            const chosen: AiChoices = {
+              feedback: choices.feedback && keyFor('feedback'),
+              parentSummary: choices.parentSummary && keyFor('parentSummary'),
+              avatarPhoto: choices.avatarPhoto && keyFor('avatarPhoto'),
+            };
+            // The server needs the parent's consent as well as the family switch (07 §8.6): post
+            // what the parent chose first, so a switch that is on works. All off: nothing to post.
+            if (chosen.feedback || chosen.parentSummary || chosen.avatarPhoto) {
+              try {
+                await api.aiConsent(chosen);
+              } catch (e) {
+                recordDiagnostic('setup.ai-consent', e);
+                setSaveError(
+                  'Couldn’t reach your Number Island server, so those choices aren’t saved. Try again, or leave them off and turn them on later in Settings.',
+                );
+                setBusy(false);
+                return;
+              }
+            }
             try {
-              await onDone({
-                feedback: choices.feedback && keyFor('feedback'),
-                parentSummary: choices.parentSummary && keyFor('parentSummary'),
-                avatarPhoto: choices.avatarPhoto && keyFor('avatarPhoto'),
-              });
+              await onDone(chosen);
             } catch (e) {
               // The device's storage refused the write (quota, a failed transaction): say so and
               // keep the choices, so Save and finish can be tried again.

@@ -1,4 +1,4 @@
-import type { HealthResponse } from '@number-island/shared';
+import { AI_HELPER_NAME, type HealthResponse } from '@number-island/shared';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -9,6 +9,7 @@ import { testDevice } from '@/app/boot/boot.test-support';
 import { ApiError, type ParentApi } from '../api';
 import { createParentGate } from '../gate';
 import { ParentContextForTests } from '../ParentContext';
+import { WHAT_IS_SENT } from '../settings/AiHelp';
 import type { AiChoices, NewChild } from './family';
 import { AiStep, ChildrenStep, DeviceStep, SetupWizard } from './SetupWizard';
 
@@ -219,6 +220,7 @@ describe('Setup Wizard: AI helpers', () => {
         contentVersion: 'dev',
         ai: { feedback: true, vision: false, summary: false },
       })),
+      aiConsent: vi.fn(async () => {}),
     } as unknown as ParentApi;
     const tries: AiChoices[] = [];
     const onDone = vi.fn(async (c: AiChoices) => {
@@ -247,5 +249,83 @@ describe('Setup Wizard: AI helpers', () => {
       { feedback: true, parentSummary: false, avatarPhoto: false },
       { feedback: true, parentSummary: false, avatarPhoto: false },
     ]);
+  });
+
+  const allKeys: HealthResponse = {
+    ok: true,
+    version: '0',
+    contentVersion: 'dev',
+    ai: { feedback: true, vision: true, summary: true },
+    aiModels: { feedback: 'gpt-4o-mini', vision: null, summary: null },
+    aiBudget: { monthlyUsd: 10, left: true },
+  };
+
+  it('posts the consent the parent chose before saving the switches, and says what is sent and where', async () => {
+    const order: string[] = [];
+    const consent: AiChoices[] = [];
+    const api = {
+      health: vi.fn(async () => allKeys),
+      aiConsent: vi.fn(async (c: AiChoices) => {
+        order.push('consent');
+        consent.push(c);
+      }),
+    } as unknown as ParentApi;
+    const saved: AiChoices[] = [];
+    render(
+      <ParentContextForTests api={api}>
+        <AiStep
+          onDone={async (c) => {
+            order.push('save');
+            saved.push(c);
+          }}
+        />
+      </ParentContextForTests>,
+    );
+    const save = await screen.findByRole('button', { name: 'Save and finish' });
+    const hints = screen.getByRole('checkbox', {
+      name: new RegExp(`Hints from ${AI_HELPER_NAME}`),
+    });
+    expect(hints.textContent).toBe('');
+    const row = hints.closest('li') as HTMLElement;
+    expect(row.textContent).toContain(WHAT_IS_SENT);
+    expect(row.textContent).toContain('It goes to OpenAI, model gpt-4o-mini.');
+    expect(row.textContent).toContain('$10 a month for your whole family');
+    fireEvent.click(hints);
+    // The weekly summary too: posted as the parent chose it.
+    fireEvent.click(screen.getAllByRole('checkbox')[1] as HTMLElement);
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    const chosen = { feedback: true, parentSummary: true, avatarPhoto: false };
+    expect(consent).toEqual([chosen]);
+    expect(saved).toEqual([chosen]);
+    expect(order).toEqual(['consent', 'save']);
+  });
+
+  it('a consent the server did not take saves nothing and says so; all off posts nothing', async () => {
+    const aiConsent = vi.fn(async () => {
+      throw new ApiError('network', 0, 'offline');
+    });
+    const api = { health: vi.fn(async () => allKeys), aiConsent } as unknown as ParentApi;
+    const saved: AiChoices[] = [];
+    render(
+      <ParentContextForTests api={api}>
+        <AiStep onDone={async (c) => void saved.push(c)} />
+      </ParentContextForTests>,
+    );
+    const save = await screen.findByRole('button', { name: 'Save and finish' });
+    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement);
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    expect(saved).toEqual([]);
+    expect(screen.getByText(/Couldn’t reach your Number Island server/)).toBeTruthy();
+    // Turned off again: nothing to consent to, so nothing is posted and the wizard finishes.
+    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }));
+    });
+    expect(aiConsent).toHaveBeenCalledTimes(1);
+    expect(saved).toEqual([{ feedback: false, parentSummary: false, avatarPhoto: false }]);
   });
 });
