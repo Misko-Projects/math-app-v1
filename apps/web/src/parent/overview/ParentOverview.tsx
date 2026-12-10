@@ -2,7 +2,12 @@
 // the log. It only reads: no event, no setting. The frame paints at once; the child's parts fill
 // in once that child's events are read (`DataStore.childEvents`, after the first paint, only here).
 
-import type { AnyEventEnvelope, ChildId, LearnerState } from '@number-island/shared';
+import type {
+  AnyEventEnvelope,
+  ChildId,
+  LearnerState,
+  ParentSummary,
+} from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -14,7 +19,12 @@ import { skillName } from '../curriculumNames';
 import { useParentApi } from '../ParentContext';
 import { placementStartedLine } from '../settings/model';
 import { skillPath } from '../skills/paths';
-import { type SummaryText, type TemplateContext, templateSummary } from '../summary/template';
+import {
+  type SummaryText,
+  type TemplateContext,
+  templateSummary,
+  withName,
+} from '../summary/template';
 import { useWeeklySummary } from '../summary/useWeeklySummary';
 import { WeeklySummary } from '../summary/WeeklySummary';
 import { lastWeekStart, noFullWeekYet, type WeekStats, weekStats } from '../summary/week';
@@ -160,7 +170,7 @@ export function ParentOverview() {
         weekStart={week.weekStart}
         firstWeek={week.firstWeek}
         template={week.firstWeek ? null : week.template}
-        ai={ai}
+        ai={ai.kind === 'ai' ? { kind: 'ai', summary: named(ai.summary, child.name) } : ai}
         thisWeek={week.thisWeek}
       />
     ) : null;
@@ -195,6 +205,17 @@ export function ParentOverview() {
       )}
     </div>
   );
+}
+
+/** AI's "your child" as the child's name, on this tablet only. */
+function named(s: ParentSummary, name: string): ParentSummary {
+  const n = (t: string) => withName(t, name);
+  return {
+    headline: n(s.headline),
+    highlights: [n(s.highlights[0]), n(s.highlights[1]), n(s.highlights[2])],
+    watchFor: s.watchFor.map(n),
+    tryAtHome: [n(s.tryAtHome[0]), n(s.tryAtHome[1])],
+  };
 }
 
 /** The Monday a week after `weekStart`. */

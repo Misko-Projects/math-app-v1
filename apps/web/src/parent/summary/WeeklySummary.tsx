@@ -119,7 +119,13 @@ export function WeeklySummary({
         )}
         {thisWeek ? (
           <details className="group" open={firstWeek}>
-            <summary className="inline-flex min-h-11 cursor-pointer items-center font-bold">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden">
+              <span
+                aria-hidden="true"
+                className="inline-block text-xl leading-none transition-transform group-open:rotate-90"
+              >
+                ›
+              </span>
               This week so far
             </summary>
             <div className="flex flex-col gap-3 pt-1 short:gap-2">

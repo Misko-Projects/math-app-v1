@@ -213,7 +213,7 @@ export function Switch({
             'relative inline-flex h-11 w-[72px] flex-none items-center rounded-full ring-2 transition-colors',
             'focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink',
             'disabled:cursor-not-allowed disabled:opacity-55',
-            locked ? 'cursor-not-allowed' : '',
+            locked ? 'cursor-not-allowed opacity-55' : '',
             on ? 'bg-sea-deep ring-sea-deep' : 'bg-paper ring-sand-deep',
           ].join(' ')}
         >

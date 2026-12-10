@@ -71,17 +71,19 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   await page.getByLabel('Name for this device').fill(E2E_FAMILY.deviceName);
   await page.getByRole('button', { name: 'Create our island' }).click();
 
-  // 4. AI helpers: each feature is a checkbox when the server has its key, else "Off" with what
-  //    it needs. CI has no keys; a developer's `pnpm secrets:link` may provide some, so the step
-  //    follows what /api/health reports. Every feature is saved off unless chosen.
+  // 4. AI helpers: every feature is a switch, off. A feature the server has no key for, and the
+  //    photo (not available yet), is locked Off with what it needs. The e2e server runs the mock
+  //    provider for hints and the summary; the step follows what /api/health reports.
   await expect(page.getByRole('heading', { name: 'AI helpers (optional)' })).toBeVisible();
   const health = (await (await page.request.get('/api/health')).json()) as {
-    ai: Record<string, boolean>;
+    ai: { feedback: boolean; summary: boolean; vision: boolean };
   };
-  const withKey = Object.values(health.ai).filter(Boolean).length;
-  await expect(page.getByRole('checkbox')).toHaveCount(withKey);
-  await expect(page.getByText('Off', { exact: true })).toHaveCount(3 - withKey);
-  if (withKey < 3) {
+  const switches = page.getByRole('switch');
+  await expect(switches).toHaveCount(3);
+  await expect(page.locator('[role="switch"][aria-checked="true"]')).toHaveCount(0);
+  const locked = 1 + (health.ai.feedback ? 0 : 1) + (health.ai.summary ? 0 : 1);
+  await expect(page.locator('[role="switch"][aria-disabled="true"]')).toHaveCount(locked);
+  if (!health.ai.feedback || !health.ai.summary) {
     await expect(page.getByText(/Needs (OPENAI|ANTHROPIC)_API_KEY/).first()).toBeVisible();
   }
   await page.getByRole('button', { name: 'Save and finish' }).click();
@@ -202,7 +204,7 @@ test.describe('golden journey 7a', () => {
         const text = group.getByRole('radio', { name: /Its own short sentences/ });
         await text.click();
         await expect(text).toBeChecked();
-        await expect(group.getByText(/This server uses a test stand in/)).toBeVisible();
+        await expect(group.getByText(/This server uses a test stand in/).first()).toBeVisible();
         await expectNoAxeViolations(page, 'Settings, AI help on');
         // The consent is posted and the family switch synced: the server answers in text mode.
         await expect.poll(() => serverAnswers(page, token, 'text'), { timeout: 30_000 }).toBe(true);
