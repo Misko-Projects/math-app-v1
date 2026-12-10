@@ -46,8 +46,9 @@ consent (`POST /api/ai/consent`); a paired device alone cannot.
 **Feedback hints on the tablet** (07 §2, §7). The hint code loads only while the family's switch
 is on. A parent turns the hints on in Settings or in the setup wizard; both post the parent's
 consent to the server first (the wizard posts exactly what the parent chose, and nothing when
-everything is off; Settings posts the weekly summary and the photo feature as off). Turning the hints off in Settings writes the family
-switch first, so every tablet stops after its next sync, and then withdraws the consent.
+everything is off; Settings posts only the feature it changes, and the server keeps the others as
+they were). Turning the hints off in Settings writes the family switch first, so every tablet
+stops after its next sync, and then withdraws the consent.
 
 - **What the tablet sends:** the fields listed above, built from the game's content and the
   answer only. A hint that does not arrive within 5 seconds of the answer, and before the child's
@@ -62,3 +63,34 @@ switch first, so every tablet stops after its next sync, and then withdraws the 
   that tablet only and never synced. Parents read it from Settings, under AI help. A
   synced `ai.feedback.shown` event records that a line was shown, with a hash of its words, not
   the words.
+
+**Weekly summary** (`POST /api/ai/parent-summary`, 07 §5). The Overview always shows a summary of
+last week made by Number Island from the child's play, on the tablet, with nothing sent. A parent
+may turn on "Weekly summary with AI" in Settings or the setup wizard; then, once a week, when a
+parent opens the Overview, the tablet asks the family server for AI's wording of the same summary.
+It is never asked in the background, from the child's side, or for the week still going.
+
+- **What is sent:** the age band, the grade, the Monday the week starts, the ids of the skills
+  learned, practised and coming next, the ids of the mistakes seen with how often, the minutes
+  played, a first-try accuracy band (low, medium, high) and the share of play that was maths. No
+  name, child id, device id or birth year is sent, and the tablet sends no text: the server looks
+  up the skill names and mistake descriptions by id in its content table and refuses an unknown
+  id. The provider gets those names and numbers, the child called "your child", and not the week's
+  date.
+- **Checked:** only a parent session can ask, and only with the switch on and the parent's
+  consent on the server. The server checks the reply before it is returned: length, plain
+  characters, no link, no judgement of the child, no pronoun, no skill or number that was not in
+  the request, and none of the family's names or ids. Any failure, a slow reply (30 seconds) or the
+  budget used up gives no AI version, and the parent sees Number Island's own summary.
+- **Limits:** at most one new AI summary per child a week for the family (the server counts per
+  family and week, up to the number of children), within the same monthly budget as the hints.
+- **Kept on the server:** the checked summary for 30 days, keyed by a hash of the fields sent, with
+  no family, child or device id; a daily job deletes older entries.
+- **Kept on the tablet:** the AI wording is saved in this tablet's browser storage
+  (`localStorage`, under `ni.parentSummary.v1:`), per child and week, so reopening the Overview
+  does not ask again. It is never synced. At most the newest 24 are kept; a "no AI version" answer
+  is kept one hour. Turning the switch off in Settings deletes every saved summary on that tablet;
+  another tablet deletes its own the next time a parent opens its Overview after a sync. Removing a
+  child deletes that child's when the tablet next opens or syncs. (Today a tablet
+  has no unpair, erase or change-of-family action; clearing the browser's site data deletes them
+  too.)

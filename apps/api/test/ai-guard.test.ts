@@ -277,7 +277,8 @@ describe('aiGuard', () => {
     const s = scripted([{ error: 'network' }, { value: VALID_TEXT_REPLY }]);
     useProvider(s.provider);
     const result = await aiGuard({ db: db(), env: capped, familyId: FAMILY }, call());
-    expect(result).toEqual({ ok: false, reason: 'budget' });
+    // The provider was called once: the result names that failure, not the budget.
+    expect(result).toEqual({ ok: false, reason: 'network' });
     expect(s.count()).toBe(1);
     expect(await usageRows()).toEqual([
       expect.objectContaining({

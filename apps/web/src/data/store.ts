@@ -82,6 +82,7 @@ import {
   sortsAfter,
   stableJson,
 } from './projections';
+import { forgetSavedSummaries } from './savedSummaries';
 
 export type DataStoreErrorCode =
   | 'invalid_event'
@@ -437,6 +438,8 @@ export async function createDataStore(opts: DataStoreOptions): Promise<DataStore
     await db.settings.bulkDelete(settings);
     await db.aiLog.bulkDelete(ai);
     await db.projections.bulkDelete(rows);
+    // The parent area's saved AI summaries of these children (`savedSummaries`).
+    forgetSavedSummaries(children);
     return events.length + profiles.length + settings.length + ai.length + rows.length > 0;
   }
 

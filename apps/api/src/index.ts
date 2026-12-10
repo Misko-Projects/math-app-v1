@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { monthTotalMicros } from './ai/budget';
 import { type AiFeature, featureStatus, monthlyBudgetMicros } from './ai/config';
+import { purgeExpiredAiCache } from './ai/feedback/cache';
 import { effectiveModel, modelStatus } from './ai/model-status';
 import { createDb, type Db } from './db/client';
 import type { AppBindings, Env } from './env';
@@ -99,4 +100,22 @@ app.onError((err, c) => {
   return c.json(errorBody('internal', 'Something went wrong.'), 500);
 });
 
-export default app;
+/**
+ * The daily `scheduled` run (wrangler `triggers.crons`): deletes expired `ai_cache` rows, so the
+ * 30-day retention (08 §8) never waits for a later write. A failure is logged by name only.
+ */
+export async function scheduled(env: Env, now = Date.now()): Promise<number> {
+  try {
+    return await purgeExpiredAiCache(createDb(env.DB), now);
+  } catch (err) {
+    console.error('scheduled purge failed:', err instanceof Error ? err.name : 'unknown');
+    return 0;
+  }
+}
+
+export default {
+  fetch: app.fetch,
+  scheduled: (_controller, env, ctx) => {
+    ctx.waitUntil(scheduled(env));
+  },
+} satisfies ExportedHandler<Env>;

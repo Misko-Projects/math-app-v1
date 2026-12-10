@@ -195,9 +195,11 @@ describe('Setup Wizard: AI helpers', () => {
         <AiStep onDone={async (c) => void saved.push(c)} />
       </ParentContextForTests>,
     );
-    // Checked while the keys are still being checked…
-    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement);
-    // …then the server reports no key for it.
+    // While the keys are still being checked, the switches wait…
+    const first = screen.getAllByRole('switch')[0] as HTMLButtonElement;
+    expect(first.disabled).toBe(true);
+    fireEvent.click(first);
+    // …then the server reports no key for it, and its switch stays locked Off.
     await act(async () => {
       answer({
         ok: true,
@@ -206,7 +208,15 @@ describe('Setup Wizard: AI helpers', () => {
         ai: { feedback: false, vision: true, summary: false },
       });
     });
-    expect(screen.getAllByText('Off')).toHaveLength(2);
+    // One control for every row: three switches, all Off, each locked with its reason.
+    const switches = screen.getAllByRole('switch');
+    expect(switches).toHaveLength(3);
+    for (const sw of switches) {
+      expect(sw.getAttribute('aria-checked')).toBe('false');
+      expect(sw.getAttribute('aria-disabled')).toBe('true');
+    }
+    fireEvent.click(switches[0] as HTMLElement);
+    expect(switches[0]?.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }));
     await act(async () => {});
     expect(saved).toEqual([{ feedback: false, parentSummary: false, avatarPhoto: false }]);
@@ -233,7 +243,7 @@ describe('Setup Wizard: AI helpers', () => {
       </ParentContextForTests>,
     );
     const save = await screen.findByRole('button', { name: 'Save and finish' });
-    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement);
+    fireEvent.click(screen.getAllByRole('switch')[0] as HTMLElement);
     await act(async () => {
       fireEvent.click(save);
     });
@@ -282,7 +292,7 @@ describe('Setup Wizard: AI helpers', () => {
       </ParentContextForTests>,
     );
     const save = await screen.findByRole('button', { name: 'Save and finish' });
-    const hints = screen.getByRole('checkbox', {
+    const hints = screen.getByRole('switch', {
       name: new RegExp(`Hints from ${AI_HELPER_NAME}`),
     });
     expect(hints.textContent).toBe('');
@@ -292,7 +302,7 @@ describe('Setup Wizard: AI helpers', () => {
     expect(row.textContent).toContain('$10 a month for your whole family');
     fireEvent.click(hints);
     // The weekly summary too: posted as the parent chose it.
-    fireEvent.click(screen.getAllByRole('checkbox')[1] as HTMLElement);
+    fireEvent.click(screen.getAllByRole('switch')[1] as HTMLElement);
     await act(async () => {
       fireEvent.click(save);
     });
@@ -315,10 +325,12 @@ describe('Setup Wizard: AI helpers', () => {
       </ParentContextForTests>,
     );
     const save = await screen.findByRole('button', { name: 'Save and finish' });
-    expect(
-      screen.queryByRole('checkbox', { name: new RegExp(`Hints from ${AI_HELPER_NAME}`) }),
-    ).toBeNull();
-    expect(screen.getByText(/This month’s AI budget of \$10 is used up\./)).toBeTruthy();
+    // Shown locked Off with the reason, for the hints and the weekly summary alike.
+    const hints = screen.getByRole('switch', { name: new RegExp(`Hints from ${AI_HELPER_NAME}`) });
+    expect(hints.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(hints);
+    expect(hints.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getAllByText(/This month’s AI budget of \$10 is used up\./)).toHaveLength(2);
     expect(screen.queryByText(/It goes to OpenAI/)).toBeNull();
     await act(async () => {
       fireEvent.click(save);
@@ -339,14 +351,14 @@ describe('Setup Wizard: AI helpers', () => {
       </ParentContextForTests>,
     );
     const save = await screen.findByRole('button', { name: 'Save and finish' });
-    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement);
+    fireEvent.click(screen.getAllByRole('switch')[0] as HTMLElement);
     await act(async () => {
       fireEvent.click(save);
     });
     expect(saved).toEqual([]);
     expect(screen.getByText(/Couldn’t reach your Number Island server/)).toBeTruthy();
     // Turned off again: nothing to consent to, so nothing is posted and the wizard finishes.
-    fireEvent.click(screen.getAllByRole('checkbox')[0] as HTMLElement);
+    fireEvent.click(screen.getAllByRole('switch')[0] as HTMLElement);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save and finish' }));
     });

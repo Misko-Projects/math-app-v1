@@ -50,9 +50,39 @@ function wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
   });
 }
 
+/** The mock's weekly summary (07 §5 shape), which passes every output check; journey 7a shows it. */
+export const MOCK_SUMMARY_HEADLINE = 'A steady week of maths for your child.';
+
+function mockSummary(patterns: number) {
+  return {
+    headline: MOCK_SUMMARY_HEADLINE,
+    highlights: [
+      'Your child came back to play on more than one day, which is how skills stick.',
+      'Your child kept trying when a question took a second go.',
+      'Most of the time on the island went to maths questions.',
+    ],
+    watchFor:
+      patterns > 0
+        ? [
+            'Your child sometimes repeats the same kind of slip. The game gives extra practice on it.',
+          ]
+        : [],
+    tryAtHome: [
+      'At dinner, count the forks and spoons together and ask how many in all.',
+      'In the car, take turns saying the number that comes after one you choose.',
+    ],
+  };
+}
+
 /** A safe default line for an input without a fixture (07 §2 output shape). */
 function defaultReply(input: unknown): MockReply {
-  const req = (input ?? {}) as { mode?: string; phraseBank?: string[] };
+  const req = (input ?? {}) as {
+    mode?: string;
+    phraseBank?: string[];
+    child?: string;
+    patternsNoticed?: unknown[];
+  };
+  if (req.child === 'your child') return { value: mockSummary(req.patternsNoticed?.length ?? 0) };
   if (req.mode === 'phrases' && Array.isArray(req.phraseBank) && req.phraseBank[0]) {
     return {
       value: {

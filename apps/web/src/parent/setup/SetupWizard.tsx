@@ -15,10 +15,19 @@ import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { useDeviceRecord } from '@/app/hooks';
 import { ApiError, describeApiError } from '../api';
-import { Button, Field, Notice, OkIcon, TextInput, WarnIcon } from '../kit';
+import { Button, Field, Notice, OkIcon, Switch, TextInput, WarnIcon } from '../kit';
 import { useParentApi, useParentGate } from '../ParentContext';
 import { listNames } from '../ParentHome';
-import { costLine, HINTS_ARE, ProviderLine, usd, WHAT_IS_SENT } from '../settings/AiHelp';
+import {
+  costLine,
+  HINTS_ARE,
+  ProviderLine,
+  SUMMARY_IS,
+  SUMMARY_LIMIT,
+  SUMMARY_SENT,
+  usd,
+  WHAT_IS_SENT,
+} from '../settings/AiHelp';
 import {
   type AiChoices,
   CHILD_NAME_MAX,
@@ -594,6 +603,8 @@ const AI_FEATURES: {
   body: string;
   provider: keyof HealthResponse['ai'];
   keyName: string;
+  /** False for a feature that does not exist yet: its row is locked Off. */
+  available?: false;
 }[] = [
   {
     key: 'feedback',
@@ -604,23 +615,24 @@ const AI_FEATURES: {
   },
   {
     key: 'parentSummary',
-    title: 'Weekly summary for you',
-    body: 'A plain-language summary of the week’s progress in the parent area. Not available yet: your choice is kept for when it is.',
+    title: 'Weekly summary with AI',
+    body: `${SUMMARY_IS} ${SUMMARY_SENT}`,
     provider: 'summary',
     keyName: 'OPENAI_API_KEY',
   },
   {
     key: 'avatarPhoto',
     title: 'Make a character from a photo',
-    body: 'In the parent area, a photo suggests a look for the character creator. The photo is never stored. Not available yet: your choice is kept for when it is.',
+    body: 'In the parent area, a photo suggests a look for the character creator. The photo is never stored. Not available yet: it stays off, and you can turn it on in Settings once it is.',
     provider: 'vision',
     keyName: 'ANTHROPIC_API_KEY',
+    available: false,
   },
 ];
 
-/** The month's AI budget is used up: the hints cannot run, so the wizard does not offer them. */
-function budgetSpent(h: HealthResponse, key: keyof AiChoices): boolean {
-  return key === 'feedback' && h.aiBudget !== undefined && !h.aiBudget.left;
+/** The month's AI budget is used up: no AI feature can run, so the wizard does not offer them. */
+function budgetSpent(h: HealthResponse, _key: keyof AiChoices): boolean {
+  return h.aiBudget !== undefined && !h.aiBudget.left;
 }
 
 export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<void> }) {
@@ -649,8 +661,8 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
         // A choice made while the keys were being checked does not survive a missing key.
         setChoices((c) => ({
           feedback: c.feedback && h.ai.feedback && !budgetSpent(h, 'feedback'),
-          parentSummary: c.parentSummary && h.ai.summary,
-          avatarPhoto: c.avatarPhoto && h.ai.vision,
+          parentSummary: c.parentSummary && h.ai.summary && !budgetSpent(h, 'parentSummary'),
+          avatarPhoto: false,
         }));
       },
       () => {
@@ -682,69 +694,59 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
           const hasKey = health && health !== 'unknown' ? health.ai[f.provider] : null;
           const spent =
             hasKey === true && health && health !== 'unknown' ? budgetSpent(health, f.key) : false;
-          const disabled = hasKey === false || spent;
-          // Without a key there is no control to label: a plain row with an "Off" mark.
-          const Row = disabled ? 'div' : 'label';
+          // One control for every row: a switch. A row that cannot be turned on (no key, the
+          // budget spent, not available yet) shows the same switch locked Off, with the reason.
+          const locked = f.available === false || hasKey === false || spent;
           return (
             <li key={f.key} className="rounded-3xl bg-cloud p-5 ring-2 ring-sand-deep">
-              <Row
-                className={['flex items-start gap-4', disabled ? '' : 'cursor-pointer'].join(' ')}
-              >
-                {disabled ? (
-                  // Not available: a plain "Off" label rather than a faint disabled checkbox.
-                  <span className="mt-0.5 flex-none rounded-full bg-pebble px-3 py-1 font-display text-base font-bold text-ink ring-2 ring-pebble-deep">
-                    Off
-                  </span>
-                ) : (
-                  <input
-                    type="checkbox"
-                    className="mt-1 size-7 flex-none accent-[var(--color-sea-deep)]"
-                    checked={choices[f.key]}
-                    disabled={busy}
-                    onChange={(e) => setChoices({ ...choices, [f.key]: e.target.checked })}
-                  />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block font-display text-xl font-bold">{f.title}</span>
-                  <span className="block text-base text-ink-soft">{f.body}</span>
-                  {f.key === 'feedback' && hasKey && !spent && health && health !== 'unknown' ? (
-                    <span className="mt-1 block text-ink-soft">
-                      <ProviderLine model={health.aiModels?.feedback ?? null} />
-                      {health.aiBudget ? (
-                        <span className="block text-base">
-                          {costLine(health.aiBudget.monthlyUsd)}
-                        </span>
-                      ) : null}
+              <Switch
+                label={f.title}
+                hint={f.body}
+                on={choices[f.key] && !locked}
+                locked={locked}
+                disabled={busy || (hasKey === null && f.available !== false)}
+                onChange={(on) => setChoices({ ...choices, [f.key]: on })}
+              />
+              {!locked && hasKey && health && health !== 'unknown' ? (
+                <span className="mt-1 block text-ink-soft">
+                  <ProviderLine model={health.aiModels?.[f.provider] ?? null} />
+                  {health.aiBudget ? (
+                    <span className="block text-base">
+                      {f.key === 'parentSummary'
+                        ? `${SUMMARY_LIMIT} ${costLine(health.aiBudget.monthlyUsd, 'summary')}`
+                        : costLine(health.aiBudget.monthlyUsd)}
                     </span>
                   ) : null}
-                  <span className="mt-2 flex items-start gap-2 text-base font-bold">
-                    {hasKey === null ? (
-                      <span className="text-ink-soft">Checking the server…</span>
-                    ) : spent && health && health !== 'unknown' && health.aiBudget ? (
-                      <>
-                        <WarnIcon />
-                        <span>
-                          This month’s AI budget of {usd(health.aiBudget.monthlyUsd)} is used up.
-                          You can turn the hints on later in Settings.
-                        </span>
-                      </>
-                    ) : hasKey ? (
-                      <>
-                        <OkIcon />
-                        <span>Key found on the server</span>
-                      </>
-                    ) : (
-                      <>
-                        <WarnIcon />
-                        <span>
-                          Needs <code className="font-mono">{f.keyName}</code> in the server’s
-                          secrets file.
-                        </span>
-                      </>
-                    )}
-                  </span>
                 </span>
-              </Row>
+              ) : null}
+              {f.available === false ? null : (
+                <span className="mt-2 flex items-start gap-2 text-base font-bold">
+                  {hasKey === null ? (
+                    <span className="text-ink-soft">Checking the server…</span>
+                  ) : spent && health && health !== 'unknown' && health.aiBudget ? (
+                    <>
+                      <WarnIcon />
+                      <span>
+                        This month’s AI budget of {usd(health.aiBudget.monthlyUsd)} is used up. You
+                        can turn this on later in Settings.
+                      </span>
+                    </>
+                  ) : hasKey ? (
+                    <>
+                      <OkIcon />
+                      <span>Key found on the server</span>
+                    </>
+                  ) : (
+                    <>
+                      <WarnIcon />
+                      <span>
+                        Needs <code className="font-mono">{f.keyName}</code> in the server’s secrets
+                        file.
+                      </span>
+                    </>
+                  )}
+                </span>
+              )}
             </li>
           );
         })}
@@ -766,7 +768,8 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
             const chosen: AiChoices = {
               feedback: choices.feedback && keyFor('feedback'),
               parentSummary: choices.parentSummary && keyFor('parentSummary'),
-              avatarPhoto: choices.avatarPhoto && keyFor('avatarPhoto'),
+              // Not available yet: never consented to here.
+              avatarPhoto: false,
             };
             // The server needs the parent's consent as well as the family switch (07 §8.6): post
             // what the parent chose first, so a switch that is on works. All off: nothing to post.

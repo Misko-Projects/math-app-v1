@@ -139,7 +139,8 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
   // play path depends on the screen (the desktop's items differ), and the parent page's fit step
   // sets its own viewport sizes.
   test.skip(test.info().project.name !== 'android-tablet', 'a tablet journey');
-  test.setTimeout(60_000);
+  // Up to three requests of play, then five sizes and three axe scans: CI runs take 25 to 60 s.
+  test.setTimeout(90_000);
   expect(misconception, `${RULE} is shipped content`).toBeTruthy();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

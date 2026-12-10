@@ -2,19 +2,31 @@
 // the log. It only reads: no event, no setting. The frame paints at once; the child's parts fill
 // in once that child's events are read (`DataStore.childEvents`, after the first paint, only here).
 
-import type { AnyEventEnvelope, ChildId, LearnerState } from '@number-island/shared';
+import type { AnyEventEnvelope, ChildId, LearnerState, ParentSummary } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
-import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { useSyncState } from '@/app/hooks';
 import { useSettings } from '@/data/hooks';
 import { ChildHeader, SyncLine, useChildChoice } from '../childChoice';
+import { skillName } from '../curriculumNames';
+import { useParentApi } from '../ParentContext';
 import { placementStartedLine } from '../settings/model';
 import { skillPath } from '../skills/paths';
 import {
+  type SummaryText,
+  type TemplateContext,
+  templateSummary,
+  withName,
+} from '../summary/template';
+import { clearSaved, useWeeklySummary } from '../summary/useWeeklySummary';
+import { WeeklySummary } from '../summary/WeeklySummary';
+import { lastWeekStart, noFullWeekYet, type WeekStats, weekStats } from '../summary/week';
+import {
   type AlertView,
   type DayView,
+  datedAtStart,
   learnedRuleText,
   markedLead,
   noAlertsText,
@@ -84,10 +96,86 @@ export function ParentOverview() {
       misconceptions: content.misconceptions,
       timezone: settings.family.timezone,
       now: store.now(),
-      aiSummary: settings.family['ai.parentSummary'],
       rebuild,
     });
   }, [child, settings, data, content, store, rebuild]);
+
+  // The weekly summary (07 §5): last full week, and this week so far, from the same events.
+  const week = useMemo((): {
+    weekStart: string;
+    firstWeek: boolean;
+    last: WeekStats;
+    template: SummaryText;
+    thisWeek: SummaryText | null;
+  } | null => {
+    if (!child || !settings || !data || data.childId !== child.id) return null;
+    try {
+      const timezone = settings.family.timezone;
+      const now = store.now();
+      const events = datedAtStart(data.events);
+      const graph = content.store.graph;
+      const specs = new Map(content.misconceptions.map((m) => [m.id, m]));
+      const ctx: TemplateContext = {
+        name: child.name,
+        skillName: (id) => skillName(graph, id),
+        strandOf: (id) => graph.skills[id]?.strand ?? null,
+        misconception: (id) => {
+          const m = specs.get(id);
+          return m ? { name: m.name, parentTip: m.parentTip?.trim() || null } : null;
+        },
+      };
+      const base = {
+        childId: child.id as ChildId,
+        isK: child.grade === 'K',
+        events,
+        state: data.state,
+        graph,
+        misconceptions: content.misconceptions,
+        timezone,
+        now,
+      };
+      const weekStart = lastWeekStart(now, timezone);
+      const last = weekStats({ ...base, weekStart });
+      const current = weekStats({ ...base, weekStart: addWeek(weekStart) });
+      return {
+        weekStart,
+        firstWeek: noFullWeekYet(events, timezone, now),
+        last,
+        template: templateSummary(last, ctx, 'last'),
+        thisWeek: current.empty ? null : templateSummary(current, ctx, 'this'),
+      };
+    } catch {
+      return null;
+    }
+  }, [child, settings, data, content, store]);
+  const now = useCallback(() => store.now(), [store]);
+  const ai = useWeeklySummary({
+    api: useParentApi(),
+    childId: (child?.id as ChildId | undefined) ?? null,
+    grade: child?.grade ?? null,
+    stats: week && !week.firstWeek ? week.last : null,
+    enabled: settings?.family['ai.parentSummary'] ?? false,
+    now,
+    syncedAt: syncState?.lastSyncAt ?? null,
+  });
+  // Switched off, here or on another tablet (after its sync): this tablet's saved AI wording goes.
+  const summaryOff = settings !== undefined && !settings.family['ai.parentSummary'];
+  useEffect(() => {
+    if (summaryOff) clearSaved();
+  }, [summaryOff]);
+  const summary =
+    child && week ? (
+      <WeeklySummary
+        // A new child's card starts on the version its own week shows.
+        key={`${child.id}|${week.weekStart}`}
+        name={child.name}
+        weekStart={week.weekStart}
+        firstWeek={week.firstWeek}
+        template={week.firstWeek ? null : week.template}
+        ai={ai.kind === 'ai' ? { kind: 'ai', summary: named(ai.summary, child.name) } : ai}
+        thisWeek={week.thisWeek}
+      />
+    ) : null;
 
   // Time played and days stay (history); the skill picture starts again after a reset: say since when.
   const started =
@@ -112,11 +200,29 @@ export function ParentOverview() {
               {started}
             </p>
           ) : null}
-          {child ? <ChildOverview name={child.name} model={model} failed={readFailed} /> : null}
+          {child ? (
+            <ChildOverview name={child.name} model={model} failed={readFailed} summary={summary} />
+          ) : null}
         </>
       )}
     </div>
   );
+}
+
+/** AI's "your child" as the child's name, on this tablet only. */
+function named(s: ParentSummary, name: string): ParentSummary {
+  const n = (t: string) => withName(t, name);
+  return {
+    headline: n(s.headline),
+    highlights: [n(s.highlights[0]), n(s.highlights[1]), n(s.highlights[2])],
+    watchFor: s.watchFor.map(n),
+    tryAtHome: [n(s.tryAtHome[0]), n(s.tryAtHome[1])],
+  };
+}
+
+/** The Monday a week after `weekStart`. */
+function addWeek(weekStart: string): string {
+  return new Date(Date.parse(`${weekStart}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -135,10 +241,13 @@ function ChildOverview({
   name,
   model,
   failed,
+  summary,
 }: {
   name: string;
   model: OverviewModel | null;
   failed: boolean;
+  /** The weekly summary card, under "Things to know". */
+  summary: ReactNode;
 }) {
   if (failed) {
     return (
@@ -179,6 +288,8 @@ function ChildOverview({
           }
         </PartView>
       </Section>
+
+      {summary}
 
       {model.noPlay ? (
         <Section title="This week">
@@ -265,12 +376,6 @@ function ChildOverview({
           </Section>
         </>
       )}
-
-      {model.summary ? (
-        <Section title="Weekly summary">
-          <p>{model.summary}</p>
-        </Section>
-      ) : null}
     </div>
   );
 }

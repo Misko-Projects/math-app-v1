@@ -16,12 +16,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/AppServices';
 import type { AppServices } from '@/app/boot/boot';
 import { testDevice } from '@/app/boot/boot.test-support';
+import { savedSummaryKey } from '@/data/savedSummaries';
 import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
 import type { ParentApi } from '../api';
 import { CHOSEN_CHILD_KEY } from '../childChoice';
 import { createParentGate } from '../gate';
 import { ParentContextForTests } from '../ParentContext';
-import { aiHelpState, costLine, providerOf, WHAT_IS_SENT } from './AiHelp';
+import {
+  aiHelpState,
+  costLine,
+  providerOf,
+  SUMMARY_IS,
+  SUMMARY_LABEL,
+  SUMMARY_LIMIT,
+  SUMMARY_SENT,
+  WHAT_IS_SENT,
+} from './AiHelp';
 import { AiLogPage, childLines } from './AiLogPage';
 import { ParentSettings } from './ParentSettings';
 
@@ -135,11 +145,8 @@ describe('Settings, AI help', () => {
 
     fireEvent.click(on);
     await waitFor(async () => expect((await app.store.familySettings())['ai.feedback']).toBe(true));
-    expect(aiConsent).toHaveBeenCalledWith({
-      feedback: true,
-      parentSummary: false,
-      avatarPhoto: false,
-    });
+    // Only the feature changed: the server keeps the weekly summary's consent as it was.
+    expect(aiConsent).toHaveBeenCalledWith({ feedback: true });
     expect(calls).toEqual(['consent true', 'switch true']);
     // On: how the helper talks.
     const phrases = await within(group()).findByRole('radio', { name: /Ready-made phrases/ });
@@ -186,6 +193,117 @@ describe('Settings, AI help', () => {
     );
     expect(await screen.findByText(/This month’s AI budget of \$10 is used up\./)).toBeTruthy();
     expect(hintsSwitch()?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  const withSummary = (over: Partial<HealthResponse> = {}) =>
+    health({
+      ai: { feedback: true, vision: false, summary: true },
+      aiModels: { feedback: 'gpt-4o-mini', vision: null, summary: 'claude-haiku-4-5' },
+      ...over,
+    });
+  const summaryGroup = () => screen.getByTestId('ai-summary');
+  const summarySwitch = () => screen.queryByRole('switch', { name: SUMMARY_LABEL });
+
+  it('weekly summary, ready: says what is sent and the limits; on posts its consent alone, then the switch', async () => {
+    const calls: string[] = [];
+    const aiConsent = vi.fn(async (c: AiConsentRequest) => {
+      calls.push(`consent ${JSON.stringify(c)}`);
+    });
+    const app = await renderAt('/parent/settings', {
+      health: async () => withSummary(),
+      aiConsent,
+    });
+    const on = await screen.findByRole('switch', { name: SUMMARY_LABEL });
+    expect(on.getAttribute('aria-checked')).toBe('false');
+    const text = summaryGroup().textContent ?? '';
+    for (const t of [SUMMARY_IS, SUMMARY_SENT, SUMMARY_LIMIT, costLine(10, 'summary')]) {
+      expect(text).toContain(t);
+    }
+    expect(text).toContain('It goes to Anthropic');
+    expect(text.replaceAll('claude-haiku-4-5', '')).not.toMatch(/[‐-―-]/);
+    expect(text).not.toMatch(/Glim/);
+
+    fireEvent.click(on);
+    await waitFor(async () =>
+      expect((await app.store.familySettings())['ai.parentSummary']).toBe(true),
+    );
+    expect(calls).toEqual(['consent {"parentSummary":true}']);
+    expect((await app.store.familySettings())['ai.feedback']).toBe(false);
+  });
+
+  it('weekly summary, off: writes the switch, forgets the saved AI summaries, then withdraws consent', async () => {
+    const app = await boot();
+    await app.store.putSettings({
+      key: 'family',
+      value: { ...(await app.store.familySettings()), 'ai.parentSummary': true },
+    });
+    localStorage.setItem(savedSummaryKey(CHILD_K, '2026-11-02'), '{}');
+    const aiConsent = vi.fn(async (_c: AiConsentRequest) => {
+      // The switch is already off and the summaries gone when the consent is withdrawn.
+      expect((await app.store.familySettings())['ai.parentSummary']).toBe(false);
+      expect(localStorage.getItem(savedSummaryKey(CHILD_K, '2026-11-02'))).toBeNull();
+    });
+    await renderAt('/parent/settings', { health: async () => withSummary(), aiConsent }, app);
+    const sw = await screen.findByRole('switch', { name: SUMMARY_LABEL });
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(sw);
+    await waitFor(() => expect(aiConsent).toHaveBeenCalledWith({ parentSummary: false }));
+    expect(localStorage.getItem(CHOSEN_CHILD_KEY)).toBe(CHILD_K);
+  });
+
+  it('weekly summary, a consent the server refused leaves the switch off', async () => {
+    const aiConsent = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    const app = await renderAt('/parent/settings', {
+      health: async () => withSummary(),
+      aiConsent,
+    });
+    fireEvent.click(await screen.findByRole('switch', { name: SUMMARY_LABEL }));
+    await waitFor(() => expect(aiConsent).toHaveBeenCalled());
+    await act(async () => {});
+    expect((await app.store.familySettings())['ai.parentSummary']).toBe(false);
+  });
+
+  it('weekly summary, no key or server out of reach: says the Number Island summary still shows; no switch to turn on', async () => {
+    await renderAt('/parent/settings', { health: async () => health() });
+    expect(
+      await within(await screen.findByTestId('ai-summary')).findByText(
+        /needs an AI key on your Number Island server, and the server has none\. The summary made by Number Island still shows on the Overview\./,
+      ),
+    ).toBeTruthy();
+    expect(summarySwitch()).toBeNull();
+    cleanup();
+    await renderAt('/parent/settings', {
+      health: async () => {
+        throw new Error('offline');
+      },
+    });
+    expect(
+      await within(await screen.findByTestId('ai-summary')).findByText(
+        /Couldn’t reach your Number Island server, so the weekly summary with AI can’t be turned on now\./,
+      ),
+    ).toBeTruthy();
+    expect(summarySwitch()).toBeNull();
+  });
+
+  it('weekly summary, budget used up: says so; a switch already on can still be turned off', async () => {
+    const app = await boot();
+    await app.store.putSettings({
+      key: 'family',
+      value: { ...(await app.store.familySettings()), 'ai.parentSummary': true },
+    });
+    await renderAt(
+      '/parent/settings',
+      { health: async () => withSummary({ aiBudget: { monthlyUsd: 10, left: false } }) },
+      app,
+    );
+    expect(
+      await within(await screen.findByTestId('ai-summary')).findByText(
+        /shows the summary made by Number Island until the first day of next month/,
+      ),
+    ).toBeTruthy();
+    expect(summarySwitch()?.getAttribute('aria-checked')).toBe('true');
   });
 
   it('links to the AI log', async () => {

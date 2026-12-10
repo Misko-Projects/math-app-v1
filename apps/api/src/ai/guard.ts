@@ -104,7 +104,9 @@ export async function aiGuard<T>(ctx: GuardContext, call: GuardCall<T>): Promise
       capMicros: cap,
       now: now(),
     });
-    if (!reservation) return { ok: false, reason: 'budget' };
+    // On the retry, the first attempt already reached the provider: report its failure, so a
+    // caller never reads "budget" as "no provider was called".
+    if (!reservation) return { ok: false, reason: attempt === 1 ? 'budget' : lastKind };
 
     try {
       const result = await withDeadline(

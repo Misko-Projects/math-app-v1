@@ -1,4 +1,4 @@
-import { type AiConsentRequest, aiConsentRequestSchema } from '@number-island/shared';
+import { type AiConsent, type AiConsentRequest, aiConsentSchema } from '@number-island/shared';
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { settings } from '../db/schema';
@@ -11,10 +11,10 @@ import { settings } from '../db/schema';
 
 export const AI_CONSENT_KEY = 'server:ai-consent';
 
-const NONE: AiConsentRequest = { feedback: false, parentSummary: false, avatarPhoto: false };
+const NONE: AiConsent = { feedback: false, parentSummary: false, avatarPhoto: false };
 
 /** The family's consent; every feature off when none was given or the row does not parse. */
-export async function readAiConsent(db: Db, familyId: string): Promise<AiConsentRequest> {
+export async function readAiConsent(db: Db, familyId: string): Promise<AiConsent> {
   const [row] = await db
     .select({ valueJson: settings.valueJson })
     .from(settings)
@@ -22,25 +22,38 @@ export async function readAiConsent(db: Db, familyId: string): Promise<AiConsent
     .limit(1);
   if (!row) return NONE;
   try {
-    const parsed = aiConsentRequestSchema.safeParse(JSON.parse(row.valueJson));
+    const parsed = aiConsentSchema.safeParse(JSON.parse(row.valueJson));
     return parsed.success ? parsed.data : NONE;
   } catch {
     return NONE;
   }
 }
 
+/** Merges `change` into the stored consent (07 §8.6). */
 export async function writeAiConsent(
   db: Db,
   familyId: string,
-  consent: AiConsentRequest,
+  change: AiConsentRequest,
   now: number,
 ): Promise<void> {
-  const valueJson = JSON.stringify(consent);
-  await db
-    .insert(settings)
-    .values({ familyId, key: AI_CONSENT_KEY, valueJson, updatedAt: now })
-    .onConflictDoUpdate({
-      target: [settings.familyId, settings.key],
-      set: { valueJson, updatedAt: now },
-    });
+  // A merge in one statement: a feature the request leaves out keeps its stored value, and two
+  // parents changing different features at once both keep their change. A stored row that
+  // readAiConsent would not accept (not JSON, a field that is not true or false, an extra key) is
+  // replaced: it reads as all off, so the change starts from all off too.
+  const fresh = JSON.stringify({ ...NONE, ...change });
+  await db.$client
+    .prepare(
+      `INSERT INTO settings (family_id, key, value_json, updated_at) VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT (family_id, key) DO UPDATE SET
+         value_json = CASE WHEN json_valid(settings.value_json) THEN
+           CASE WHEN json_type(settings.value_json, '$.feedback') IN ('true', 'false')
+             AND json_type(settings.value_json, '$.parentSummary') IN ('true', 'false')
+             AND json_type(settings.value_json, '$.avatarPhoto') IN ('true', 'false')
+             AND json_remove(settings.value_json, '$.feedback', '$.parentSummary', '$.avatarPhoto') = '{}'
+           THEN json_patch(settings.value_json, ?5) ELSE excluded.value_json END
+         ELSE excluded.value_json END,
+         updated_at = ?4`,
+    )
+    .bind(familyId, AI_CONSENT_KEY, fresh, now, JSON.stringify(change))
+    .run();
 }

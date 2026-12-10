@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // `pnpm ai:smoke` (09 §1, 07 §9): the live AI smoke test with real keys. NEVER runs in CI.
 //
-//   pnpm ai:smoke [--max-usd 1.00] [--no-claude-text] [--claude-text-models a,b] [--vision-only]
+//   pnpm ai:smoke [--max-usd 1.00] [--no-claude-text] [--claude-text-models a,b]
+//                 [--vision-only | --summary-only]
 //
-// - 20 fixture feedback requests on the configured feedback provider (wrangler.jsonc vars), one
+// - 20 fixture feedback requests on the configured feedback provider (wrangler.jsonc vars, OpenAI
+//   or Anthropic), 10 varied weekly summaries on the configured summary model (07 §5), one
 //   vision request on a drawn test face (scripts/assets/smoke-drawn-face.png, not a photo), then
-//   the 20 requests on each Claude text alternative (07 §1).
+//   the 20 feedback requests on each Claude text alternative (07 §1).
 // - Prints latency p50/p95 and the measured cost per model. Stops before any call that could take
 //   the run past --max-usd (default 1.00), and at once on a provider usage-limit error.
 // - Keys come from the environment or the user-owned secrets file (08 §6). A key is never printed.
@@ -27,18 +29,28 @@ if (process.env.CI) {
 }
 
 function parseArgs(argv) {
-  const out = { maxUsd: 1, claudeText: ['claude-haiku-5-5', 'claude-opus-5-5'], visionOnly: false };
+  const out = {
+    maxUsd: 1,
+    claudeText: ['claude-haiku-5-5', 'claude-opus-5-5'],
+    visionOnly: false,
+    summaryOnly: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--max-usd') out.maxUsd = Number(argv[++i]);
     else if (arg === '--no-claude-text') out.claudeText = [];
     else if (arg === '--vision-only') out.visionOnly = true;
+    else if (arg === '--summary-only') out.summaryOnly = true;
     else if (arg === '--claude-text-models') {
       out.claudeText = String(argv[++i]).split(',').filter(Boolean);
     } else {
       console.error(`ai:smoke: unknown argument ${arg}`);
       process.exit(1);
     }
+  }
+  if (out.visionOnly && out.summaryOnly) {
+    console.error('ai:smoke: --vision-only and --summary-only cannot be used together.');
+    process.exit(1);
   }
   if (!Number.isFinite(out.maxUsd) || out.maxUsd <= 0) {
     console.error('ai:smoke: --max-usd must be a positive number of dollars.');
@@ -100,10 +112,14 @@ try {
       feedbackProvider: vars.AI_FEEDBACK_PROVIDER,
       feedbackModel: vars.AI_FEEDBACK_MODEL,
       feedbackFallback: vars.AI_FEEDBACK_FALLBACK_MODEL,
+      summaryProvider: vars.AI_SUMMARY_PROVIDER,
+      summaryModel: vars.AI_SUMMARY_MODEL,
+      summaryFallback: vars.AI_SUMMARY_FALLBACK_MODEL,
       visionModel: vars.AI_VISION_MODEL,
     },
     anthropicTextModels: args.claudeText,
     visionOnly: args.visionOnly,
+    summaryOnly: args.summaryOnly,
     maxUsd: args.maxUsd,
     image: new Uint8Array(readFileSync(join(API_DIR, 'scripts', 'assets', 'smoke-drawn-face.png'))),
     log: (line) => console.log(line),

@@ -51,6 +51,7 @@ function fakeApi(overrides: Partial<ParentApi> = {}): ParentApi {
     listDevices: vi.fn(async () => []),
     revokeDevice: vi.fn(async () => {}),
     aiConsent: vi.fn(async () => {}),
+    parentSummary: vi.fn(async () => ({ summary: null })),
     ...overrides,
   };
 }

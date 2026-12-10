@@ -13,7 +13,7 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import { useSettings } from '@/data/hooks';
 import { placementReset } from '@/data/placementEvents';
 import { ChildHeader, useChildChoice } from '../childChoice';
-import { inputClass } from '../kit';
+import { inputClass, Switch } from '../kit';
 import { ConfirmDialog } from '../skills/ConfirmDialog';
 import { AiHelpGroup } from './AiHelp';
 import {
@@ -390,58 +390,6 @@ function Select<T extends number | null>({
           </option>
         ))}
       </select>
-      {hint ? <Hint id={`${id}-hint`}>{hint}</Hint> : null}
-    </div>
-  );
-}
-
-function Switch({
-  label,
-  hint,
-  on,
-  disabled = false,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  on: boolean;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-4">
-        <button
-          id={id}
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-describedby={hint ? `${id}-hint` : undefined}
-          disabled={disabled}
-          onClick={() => onChange(!on)}
-          className={[
-            'relative inline-flex h-11 w-[72px] flex-none items-center rounded-full ring-2 transition-colors',
-            'focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink',
-            'disabled:cursor-not-allowed disabled:opacity-55',
-            on ? 'bg-sea-deep ring-sea-deep' : 'bg-paper ring-sand-deep',
-          ].join(' ')}
-        >
-          <span
-            aria-hidden="true"
-            className={[
-              'absolute top-1 size-9 rounded-full shadow-ledge transition-[left]',
-              on ? 'left-[32px] bg-cloud' : 'left-1 bg-sand-deep',
-            ].join(' ')}
-          />
-        </button>
-        <label htmlFor={id} className="font-bold">
-          {label}
-          <span aria-hidden="true" className="ml-2 font-normal text-ink-soft">
-            {on ? 'On' : 'Off'}
-          </span>
-        </label>
-      </div>
       {hint ? <Hint id={`${id}-hint`}>{hint}</Hint> : null}
     </div>
   );

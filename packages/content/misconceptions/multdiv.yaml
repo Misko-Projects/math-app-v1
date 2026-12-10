@@ -85,7 +85,7 @@ misconceptions:
         match: false
 
   - id: MC.double-once
-    name: Doubles only once when timesing by 4 or 8
+    name: Doubles only once when multiplying by 4 or 8
     detect: { kind: answer, rule: doubleOnce }
     appliesTo: { generators: [mul.facts] }
     skills: [MUL.14]
@@ -103,7 +103,7 @@ misconceptions:
         match: false
 
   - id: MC.tens-dropped
-    name: Drops the zero when timesing by a multiple of ten
+    name: Drops the zero when multiplying by a multiple of ten
     detect: { kind: answer, rule: tensDropped }
     appliesTo: { generators: [mul.tens] }
     skills: [MUL.11]

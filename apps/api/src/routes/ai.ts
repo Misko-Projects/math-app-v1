@@ -7,18 +7,37 @@ import {
   type FamilySettings,
   familySettingsSchema,
   type OkResponse,
+  type ParentSummaryRequest,
+  type ParentSummaryResponse,
+  parentSummaryRequestSchema,
 } from '@number-island/shared';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { countCacheHit } from '../ai/budget';
 import { readAiConsent, writeAiConsent } from '../ai/consent';
-import { feedbackCacheKey, readFeedbackCache, writeFeedbackCache } from '../ai/feedback/cache';
+import {
+  feedbackCacheKey,
+  readAiCache,
+  readFeedbackCache,
+  writeAiCache,
+  writeFeedbackCache,
+} from '../ai/feedback/cache';
 import { carriesPersonalData, familyPersonalData } from '../ai/feedback/personal';
 import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../ai/feedback/prompt';
 import { buildFeedbackInput } from '../ai/feedback/request';
 import { validateFeedback } from '../ai/feedback/validate';
 import { contentGate } from '../ai/feedback/vocabulary';
 import { aiGuard } from '../ai/guard';
+import {
+  liveChildren,
+  returnWeekSlot,
+  SUMMARY_CACHE_FEATURE,
+  summaryCacheKey,
+  takeWeekSlot,
+} from '../ai/summary/cap';
+import { buildSummaryInput } from '../ai/summary/input';
+import { SUMMARY_MAX_TOKENS, SUMMARY_SYSTEM_PROMPT } from '../ai/summary/prompt';
+import { summaryOutputSchema, validateSummary } from '../ai/summary/validate';
 import { requireDevice, requireParent } from '../auth/middleware';
 import type { Db } from '../db/client';
 import { settings } from '../db/schema';
@@ -40,7 +59,7 @@ const MAX_BODY = 64 * KB;
 async function familyAi(
   db: Db,
   familyId: string,
-): Promise<Pick<FamilySettings, 'ai.feedback' | 'ai.feedbackMode'>> {
+): Promise<Pick<FamilySettings, 'ai.feedback' | 'ai.feedbackMode' | 'ai.parentSummary'>> {
   const [row] = await db
     .select({ valueJson: settings.valueJson })
     .from(settings)
@@ -54,7 +73,7 @@ async function familyAi(
       // fall through to "off"
     }
   }
-  return { 'ai.feedback': false, 'ai.feedbackMode': 'phrases' };
+  return { 'ai.feedback': false, 'ai.feedbackMode': 'phrases', 'ai.parentSummary': false };
 }
 
 const NONE: AiFeedbackResponse = { feedback: null };
@@ -163,4 +182,114 @@ async function feedback(
   }
   await writeFeedbackCache(db, key, check.value, now);
   return { feedback: check.value };
+}
+
+// POST /ai/parent-summary (07 §5): AI rewrites a week's summary for the parent. Parent session
+// only. Every kind of failure answers 200 { summary: null } and the parent reads the template the
+// tablet made from the same numbers. Neither the body, nor the reply, nor any provider error text
+// is logged or returned.
+
+const NO_SUMMARY: ParentSummaryResponse = { summary: null };
+
+aiRoutes.post(
+  '/ai/parent-summary',
+  requireJsonContentType,
+  limitBody(16 * KB),
+  requireParent,
+  jsonBody(parentSummaryRequestSchema),
+  async (c) => {
+    try {
+      return c.json(
+        await parentSummary(
+          c.get('db'),
+          c.env,
+          c.get('familyId'),
+          c.req.valid('json'),
+          c.get('now'),
+        ),
+      );
+    } catch {
+      console.warn('ai summary: internal');
+      return c.json(NO_SUMMARY);
+    }
+  },
+);
+
+async function parentSummary(
+  db: Db,
+  env: Env,
+  familyId: string,
+  body: ParentSummaryRequest,
+  now: number,
+): Promise<ParentSummaryResponse> {
+  // Both switches: the parent's server-side consent and the synced family switch.
+  const [family, consent] = await Promise.all([
+    familyAi(db, familyId),
+    readAiConsent(db, familyId),
+  ]);
+  const enabled = family['ai.parentSummary'] && consent.parentSummary;
+  if (!enabled) return NO_SUMMARY;
+
+  const built = buildSummaryInput(body, now);
+  if (!built.ok) {
+    console.warn(`ai summary: refused (${built.reason})`);
+    return NO_SUMMARY;
+  }
+  const input = built.value;
+  // A week without play has nothing for AI to rewrite.
+  if (input.minutesPlayed === 0) return NO_SUMMARY;
+  const personal = await familyPersonalData(db, familyId);
+
+  const key = await summaryCacheKey(input);
+  const cached = await readAiCache(db, SUMMARY_CACHE_FEATURE, key, now);
+  if (cached !== null) {
+    const check = validateSummary(cached, input, personal);
+    if (check.ok) {
+      await countCacheHit(db, { familyId, feature: 'summary.cache', now });
+      return { summary: check.value };
+    }
+  }
+
+  const slot = { familyId, weekStart: body.weekStart };
+  if (!(await takeWeekSlot(db, { ...slot, cap: await liveChildren(db, familyId) }))) {
+    console.warn('ai summary: refused (weekly cap)');
+    return NO_SUMMARY;
+  }
+  const result = await aiGuard(
+    { db, env, familyId },
+    {
+      feature: 'summary',
+      enabled,
+      inputChars: SUMMARY_SYSTEM_PROMPT.length + JSON.stringify(input).length,
+      maxTokens: SUMMARY_MAX_TOKENS,
+      run: (provider, signal) =>
+        provider.generateJson({
+          system: SUMMARY_SYSTEM_PROMPT,
+          input,
+          // The same Zod schema generates the provider's JSON schema and validates the reply.
+          schema: summaryOutputSchema,
+          schemaName: 'parent_summary',
+          maxTokens: SUMMARY_MAX_TOKENS,
+          effort: 'low',
+          signal,
+        }),
+    },
+  );
+  if (!result.ok) {
+    // No provider was called: the week's slot is given back.
+    if (
+      result.reason === 'unavailable' ||
+      result.reason === 'budget' ||
+      result.reason === 'disabled'
+    )
+      await returnWeekSlot(db, slot);
+    return NO_SUMMARY;
+  }
+  const check = validateSummary(result.value, input, personal);
+  if (!check.ok) {
+    console.warn(`ai summary: rejected (${check.reason})`);
+    return NO_SUMMARY;
+  }
+  await writeAiCache(db, SUMMARY_CACHE_FEATURE, key, check.value, now);
+  return { summary: check.value };
 }

@@ -21,14 +21,24 @@ export async function feedbackCacheKey(input: FeedbackProviderInput): Promise<st
   return `feedback:${await sha256Hex(material)}`;
 }
 
-export async function readFeedbackCache(db: Db, key: string, now: number): Promise<unknown> {
+export function readFeedbackCache(db: Db, key: string, now: number): Promise<unknown> {
+  return readAiCache(db, FEATURE, key, now);
+}
+
+/** A cached value of `feature` younger than 30 days, or null. */
+export async function readAiCache(
+  db: Db,
+  feature: string,
+  key: string,
+  now: number,
+): Promise<unknown> {
   const [row] = await db
     .select({ valueJson: aiCache.valueJson })
     .from(aiCache)
     .where(
       and(
         eq(aiCache.keyHash, key),
-        eq(aiCache.feature, FEATURE),
+        eq(aiCache.feature, feature),
         gt(aiCache.createdAt, now - FEEDBACK_CACHE_MS),
       ),
     )
@@ -42,8 +52,19 @@ export async function readFeedbackCache(db: Db, key: string, now: number): Promi
 }
 
 /** Stores a validated output and deletes this feature's expired rows (08 §8 retention). */
-export async function writeFeedbackCache(
+export function writeFeedbackCache(
   db: Db,
+  key: string,
+  value: unknown,
+  now: number,
+): Promise<void> {
+  return writeAiCache(db, FEATURE, key, value, now);
+}
+
+/** Stores a validated output of `feature` and deletes its expired rows (08 §8 retention). */
+export async function writeAiCache(
+  db: Db,
+  feature: string,
   key: string,
   value: unknown,
   now: number,
@@ -51,13 +72,26 @@ export async function writeFeedbackCache(
   await db.batch([
     db
       .delete(aiCache)
-      .where(and(eq(aiCache.feature, FEATURE), lt(aiCache.createdAt, now - FEEDBACK_CACHE_MS))),
+      .where(and(eq(aiCache.feature, feature), lt(aiCache.createdAt, now - FEEDBACK_CACHE_MS))),
     db
       .insert(aiCache)
-      .values({ keyHash: key, feature: FEATURE, valueJson: JSON.stringify(value), createdAt: now })
+      .values({ keyHash: key, feature, valueJson: JSON.stringify(value), createdAt: now })
       .onConflictDoUpdate({
         target: aiCache.keyHash,
         set: { valueJson: JSON.stringify(value), createdAt: now },
       }),
   ]);
+}
+
+/**
+ * Deletes every expired `ai_cache` row, whatever its feature (08 §8: entries are deleted after 30
+ * days). The Worker's daily `scheduled` run calls it, so retention never waits for a later write.
+ * Returns the number of rows deleted.
+ */
+export async function purgeExpiredAiCache(db: Db, now: number): Promise<number> {
+  const res = await db.$client
+    .prepare('DELETE FROM ai_cache WHERE created_at < ?1')
+    .bind(now - FEEDBACK_CACHE_MS)
+    .run();
+  return res.meta.changes ?? 0;
 }

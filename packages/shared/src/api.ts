@@ -424,16 +424,36 @@ assertType<Equals<z.infer<typeof aiFeedbackResponseSchema>, AiFeedbackResponse>>
 /**
  * The parent's AI consent, kept on the server where only a parent session can write it. An AI
  * feature calls a provider only while both this consent and the synced family switch
- * (`ai.feedback` …) are on; either one off is the immediate kill switch. Returns `OkResponse`.
+ * (`ai.feedback` …) are on; either one off is the immediate kill switch.
  */
-export interface AiConsentRequest {
+export interface AiConsent {
   feedback: boolean;
   parentSummary: boolean;
   avatarPhoto: boolean;
 }
-export const aiConsentRequestSchema = z
+export const aiConsentSchema = z
   .object({ feedback: z.boolean(), parentSummary: z.boolean(), avatarPhoto: z.boolean() })
   .strict();
+assertType<Equals<z.infer<typeof aiConsentSchema>, AiConsent>>(true);
+
+/**
+ * POST /ai/consent: the features to change. The server merges it into the stored consent (a
+ * feature left out keeps its value), so turning one feature on or off never touches another.
+ * Older builds send all three fields. At least one field. Returns `OkResponse`.
+ */
+export interface AiConsentRequest {
+  feedback?: boolean;
+  parentSummary?: boolean;
+  avatarPhoto?: boolean;
+}
+export const aiConsentRequestSchema = z
+  .object({
+    feedback: z.boolean().optional(),
+    parentSummary: z.boolean().optional(),
+    avatarPhoto: z.boolean().optional(),
+  })
+  .strict()
+  .refine((c) => Object.keys(c).length > 0, 'expected at least one feature');
 assertType<Equals<z.infer<typeof aiConsentRequestSchema>, AiConsentRequest>>(true);
 
 // ---------- POST /ai/avatar-from-photo (07 §4) ----------
@@ -463,41 +483,44 @@ assertType<Equals<z.infer<typeof avatarFromPhotoResponseSchema>, AvatarFromPhoto
 
 // ---------- POST /ai/parent-summary (07 §5) ----------
 
-const skillRefSchema = z.object({ id: skillIdSchema, name: z.string().min(1).max(120) });
-
-/** Aggregated stats only; the child is "your child" (no name or id). */
+/**
+ * A week of one child's play, as numbers and content ids only (07 §5). No name, no id of a child,
+ * device or family, and no text: the server takes every skill name and misconception description
+ * from its own content table by id. The schema is strict, so a request carrying names or any other
+ * field is refused.
+ */
 export interface ParentSummaryRequest {
   ageBand: AgeBand;
   grade: Grade;
-  weekStart: string; // ISO date, Monday, family tz
-  skillsMastered: { id: SkillId; name: string }[];
-  skillsInProgress: { id: SkillId; name: string }[];
-  upcomingSkills: { id: SkillId; name: string }[];
-  misconceptions: { id: MisconceptionId; description: string; count: number }[];
+  weekStart: string; // ISO date, a Monday in the family's time zone; the week summarised
+  skillsMastered: SkillId[];
+  skillsInProgress: SkillId[];
+  upcomingSkills: SkillId[];
+  misconceptions: { id: MisconceptionId; count: number }[];
   minutes: number;
   accuracyBand: 'low' | 'medium' | 'high';
   mathDensity: number; // 0..1 share of session time spent on math (05 §8)
 }
-export const parentSummaryRequestSchema = z.object({
-  ageBand: ageBandSchema,
-  grade: gradeSchema,
-  weekStart: z.iso.date(),
-  skillsMastered: z.array(skillRefSchema).max(100),
-  skillsInProgress: z.array(skillRefSchema).max(100),
-  upcomingSkills: z.array(skillRefSchema).max(100),
-  misconceptions: z
-    .array(
-      z.object({
-        id: misconceptionIdSchema,
-        description: z.string().max(300),
-        count: z.number().int().positive(),
-      }),
-    )
-    .max(32),
-  minutes: z.number().nonnegative(),
-  accuracyBand: z.enum(['low', 'medium', 'high']),
-  mathDensity: unitIntervalSchema,
-});
+export const parentSummaryRequestSchema = z
+  .object({
+    ageBand: ageBandSchema,
+    grade: gradeSchema,
+    weekStart: z.iso.date(),
+    skillsMastered: z.array(skillIdSchema).max(100),
+    skillsInProgress: z.array(skillIdSchema).max(100),
+    upcomingSkills: z.array(skillIdSchema).max(100),
+    misconceptions: z
+      .array(
+        z
+          .object({ id: misconceptionIdSchema, count: z.number().int().positive().max(500) })
+          .strict(),
+      )
+      .max(32),
+    minutes: z.number().nonnegative().max(1440), // 24 hours in a week at most, so never a year
+    accuracyBand: z.enum(['low', 'medium', 'high']),
+    mathDensity: unitIntervalSchema,
+  })
+  .strict();
 assertType<Equals<z.infer<typeof parentSummaryRequestSchema>, ParentSummaryRequest>>(true);
 
 /** 07 §5 output (also produced by the deterministic template without AI). */
