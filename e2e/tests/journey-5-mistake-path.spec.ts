@@ -233,6 +233,21 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
       }
       const wasRetry = retry !== null;
       retry = null;
+      // The hint phase is watched, not polled: a short one (text mode hands the item back after the
+      // feedback line, #34) cannot slip between two polls.
+      if (miss && !wasRetry) {
+        await pier.evaluate((el) => {
+          const w = window as unknown as { __hintSeen?: boolean };
+          w.__hintSeen = false;
+          const seen = () => {
+            if (el.getAttribute('data-phase') === 'hint') w.__hintSeen = true;
+          };
+          new MutationObserver(seen).observe(el, {
+            attributes: true,
+            attributeFilter: ['data-phase'],
+          });
+        });
+      }
       await stage.getByRole('button', { name: 'Check' }).click();
       if (!miss || wasRetry) continue;
       const cue = page.getByTestId('pier-cue');
@@ -241,12 +256,13 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
       // The wrong first try: the hint ladder plays before the second try.
       await expect(async () => {
         const phase = await pier.getAttribute('data-phase');
-        if (phase === 'hint') hintSeen = true;
         if (phase !== 'answer') {
           await page.clock.runFor(500);
           throw new Error(`still ${phase}`);
         }
       }).toPass();
+      if (await page.evaluate(() => (window as unknown as { __hintSeen?: boolean }).__hintSeen))
+        hintSeen = true;
       const last = (await localEvents(page)).filter((e) => e.type === 'attempt').at(-1);
       const p = last?.payload as {
         templateId: string;
