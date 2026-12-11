@@ -128,7 +128,7 @@ test('golden journey 9: save a backup, wipe the device, restore it: the same fam
     await page.getByLabel('Shells in the jar each week').selectOption('8');
     await expect(page.getByText('Saved: weekly goal.').first()).toBeAttached();
     await page.getByRole('switch', { name: 'Quiet hours' }).click();
-    await expect(page.getByLabel('From')).toBeVisible();
+    await expect(page.getByLabel('From', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page, 'Settings');
     await fits(page, 'Settings');
     await page.getByRole('switch', { name: 'Quiet hours' }).click();

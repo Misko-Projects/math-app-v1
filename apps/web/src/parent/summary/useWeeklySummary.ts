@@ -48,7 +48,7 @@ interface Saved {
   request: string;
   summary: ParentSummary | null;
   at: number;
-  /** For a "no AI version" answer: this tablet's last sync when it came (`syncState.lastSyncAt`). */
+  /** For a "no AI version" answer: this tablet's last sync when the request was sent (`syncState.lastSyncAt`). */
   syncAt?: number | null;
   /** For a "no AI version" answer: how many times it was asked again after a new sync. */
   retries?: number;

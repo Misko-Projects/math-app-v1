@@ -9,6 +9,7 @@ import { savedSummaryKey } from '@/data/savedSummaries';
 import { CHILD_K, profile } from '@/data/store.test-support';
 import type { ParentApi } from '../api';
 import { ParentContextForTests } from '../ParentContext';
+import { NO_PLAY_SOURCE, TEMPLATE_SOURCE } from '../summary/WeeklySummary';
 import { noPlayText } from './model';
 import { ParentOverview } from './ParentOverview';
 
@@ -71,5 +72,34 @@ describe('<ParentOverview> before the first session', () => {
     await waitFor(() =>
       expect(localStorage.getItem(savedSummaryKey(CHILD_K, '2026-11-02'))).toBeNull(),
     );
+  });
+});
+
+describe('<ParentOverview> the weekly summary’s source line', () => {
+  it('a week with a session but no whole minute of play still says it was made from that play', async () => {
+    const device = testDevice();
+    restore = device.enableLiveQueries();
+    const app = await device.boot();
+    booted.push(app);
+    await app.store.putProfile({ ...profile(CHILD_K, 'K', 'Mia'), createdAt: 1 });
+    // Wednesday of last week (the test clock stands on Wednesday 18 November 2026): a session
+    // starts and nothing is played, so last week has play but rounds to 0 minutes.
+    const today = device.clock.now();
+    device.clock.set(today - 7 * 86_400_000);
+    await app.session.start(CHILD_K);
+    device.clock.set(today);
+    const router = createMemoryRouter([{ path: '/parent', element: <ParentOverview /> }], {
+      initialEntries: ['/parent'],
+    });
+    render(
+      <AppProviders services={app}>
+        <ParentContextForTests api={{} as ParentApi}>
+          <RouterProvider router={router} />
+        </ParentContextForTests>
+      </AppProviders>,
+    );
+    const card = await screen.findByTestId('weekly-summary');
+    expect(card.textContent).toContain(TEMPLATE_SOURCE);
+    expect(card.textContent).not.toContain(NO_PLAY_SOURCE);
   });
 });

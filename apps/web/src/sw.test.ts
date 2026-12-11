@@ -67,6 +67,21 @@ describe('service worker (02 §1, 06 §8)', () => {
     expect(denied('/apiary?x=1')).toBe(false);
   });
 
+  it('a photo is never cached: no route of the worker takes /api/ai/avatar-from-photo (#24)', async () => {
+    const { routing } = await loadWorker();
+    const url = new URL('https://island.test/api/ai/avatar-from-photo');
+    for (const [match] of vi.mocked(routing.registerRoute).mock.calls as unknown as [unknown][]) {
+      if (typeof match === 'function')
+        expect(
+          (match as (o: { url: URL; sameOrigin: boolean }) => boolean)({ url, sameOrigin: true }),
+        ).toBe(false);
+      else {
+        const deny = (match as { options?: { denylist?: RegExp[] } }).options?.denylist ?? [];
+        expect(deny.some((re) => re.test(url.pathname))).toBe(true);
+      }
+    }
+  });
+
   it('never skips waiting: no message handler, so an update activates only on the next launch', async () => {
     const { scope, listeners } = await loadWorker();
     expect([...listeners.keys()]).toEqual(['install', 'activate']);

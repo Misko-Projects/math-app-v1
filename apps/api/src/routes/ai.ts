@@ -1,18 +1,28 @@
 import {
   type AiFeedbackRequest,
   type AiFeedbackResponse,
+  type AvatarFromPhotoResponse,
   aiConsentRequestSchema,
   aiFeedbackOutputSchema,
   aiFeedbackRequestSchema,
+  avatarFromPhotoRequestSchema,
+  avatarVisionSchema,
   type FamilySettings,
   familySettingsSchema,
   type OkResponse,
   type ParentSummaryRequest,
   type ParentSummaryResponse,
   parentSummaryRequestSchema,
+  suggestionFromVision,
 } from '@number-island/shared';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
+import {
+  AVATAR_IMAGE_INPUT_CHARS,
+  AVATAR_MAX_TOKENS,
+  AVATAR_SYSTEM_PROMPT,
+} from '../ai/avatar/prompt';
+import { familyDay, returnTry, takeTry, triesLeft } from '../ai/avatar/tries';
 import { countCacheHit } from '../ai/budget';
 import { readAiConsent, writeAiConsent } from '../ai/consent';
 import {
@@ -38,11 +48,13 @@ import {
 import { buildSummaryInput } from '../ai/summary/input';
 import { SUMMARY_MAX_TOKENS, SUMMARY_SYSTEM_PROMPT } from '../ai/summary/prompt';
 import { summaryOutputSchema, validateSummary } from '../ai/summary/validate';
+import { AiCallError } from '../ai/types';
 import { requireDevice, requireParent } from '../auth/middleware';
 import type { Db } from '../db/client';
 import { settings } from '../db/schema';
 import type { AppBindings, Env } from '../env';
-import { jsonBody, KB, limitBody, requireJsonContentType } from '../lib/http';
+import { ApiError } from '../lib/errors';
+import { jsonBody, KB, limitBody, MB, requireJsonContentType } from '../lib/http';
 
 // POST /ai/feedback (07 §2): an optional AI hint after a wrong attempt. Every kind of failure —
 // the family's switch off, no key, the budget, a provider error, a timeout, a rejected reply —
@@ -59,7 +71,12 @@ const MAX_BODY = 64 * KB;
 async function familyAi(
   db: Db,
   familyId: string,
-): Promise<Pick<FamilySettings, 'ai.feedback' | 'ai.feedbackMode' | 'ai.parentSummary'>> {
+): Promise<
+  Pick<
+    FamilySettings,
+    'ai.feedback' | 'ai.feedbackMode' | 'ai.parentSummary' | 'ai.avatarPhoto' | 'timezone'
+  >
+> {
   const [row] = await db
     .select({ valueJson: settings.valueJson })
     .from(settings)
@@ -73,7 +90,13 @@ async function familyAi(
       // fall through to "off"
     }
   }
-  return { 'ai.feedback': false, 'ai.feedbackMode': 'phrases', 'ai.parentSummary': false };
+  return {
+    'ai.feedback': false,
+    'ai.feedbackMode': 'phrases',
+    'ai.parentSummary': false,
+    'ai.avatarPhoto': false,
+    timezone: 'UTC',
+  };
 }
 
 const NONE: AiFeedbackResponse = { feedback: null };
@@ -292,4 +315,109 @@ async function parentSummary(
   }
   await writeAiCache(db, SUMMARY_CACHE_FEATURE, key, check.value, now);
   return { summary: check.value };
+}
+
+// POST /ai/avatar-from-photo (07 §4, #24): a look for the character creator from a photo. Parent
+// session only, both switches on, a try left today. The photo is decoded in memory, handed to the
+// vision provider once and dropped: it is never cached, stored, metered or logged, and every log
+// line here is a fixed word. Every failure after the checks answers 200 { suggestion: null }.
+
+/** 07 §4: a body over 2 MB is refused before it is read (the base64 cap plus the JSON around it). */
+const PHOTO_MAX_BODY = 2 * MB;
+
+/** A JPEG starts with the SOI marker and a segment marker. */
+function isJpeg(bytes: Uint8Array): boolean {
+  return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+function decodeBase64(data: string): Uint8Array | null {
+  try {
+    const bin = atob(data);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+aiRoutes.post(
+  '/ai/avatar-from-photo',
+  requireJsonContentType,
+  limitBody(PHOTO_MAX_BODY),
+  requireParent,
+  jsonBody(avatarFromPhotoRequestSchema),
+  async (c) => {
+    const db = c.get('db');
+    const familyId = c.get('familyId');
+    const [family, consent] = await Promise.all([
+      familyAi(db, familyId),
+      readAiConsent(db, familyId),
+    ]);
+    // Both switches: the parent's server-side consent and the synced family switch.
+    if (!(family['ai.avatarPhoto'] && consent.avatarPhoto))
+      throw new ApiError('forbidden', 'Making a look from a photo is turned off.');
+    const image = decodeBase64(c.req.valid('json').photo.data);
+    if (image === null || !isJpeg(image))
+      throw new ApiError('validation_failed', 'photo.data: expected a JPEG image');
+    try {
+      return c.json(
+        await avatarFromPhoto(db, c.env, familyId, image, family.timezone, c.get('now')),
+      );
+    } catch {
+      console.warn('ai vision: internal');
+      const res: AvatarFromPhotoResponse = { suggestion: null, triesLeft: 0, refused: null };
+      return c.json(res);
+    }
+  },
+);
+
+async function avatarFromPhoto(
+  db: Db,
+  env: Env,
+  familyId: string,
+  image: Uint8Array,
+  timeZone: string,
+  now: number,
+): Promise<AvatarFromPhotoResponse> {
+  const day = familyDay(now, timeZone);
+  if (!(await takeTry(db, familyId, day))) {
+    console.warn('ai vision: refused (daily tries)');
+    return { suggestion: null, triesLeft: 0, refused: 'tries' };
+  }
+  const result = await aiGuard(
+    { db, env, familyId },
+    {
+      feature: 'vision',
+      enabled: true,
+      inputChars: AVATAR_SYSTEM_PROMPT.length + AVATAR_IMAGE_INPUT_CHARS,
+      maxTokens: AVATAR_MAX_TOKENS,
+      // The photo goes to the provider once: no second request after any failure.
+      retry: false,
+      run: (provider, signal) => {
+        // config.ts refuses a vision provider without image support; this keeps the type honest.
+        if (!provider.analyzeImage) throw new AiCallError('bad_request');
+        return provider.analyzeImage({
+          system: AVATAR_SYSTEM_PROMPT,
+          image: { mediaType: 'image/jpeg', data: image },
+          // The same Zod schema generates the provider's JSON schema and validates the reply.
+          schema: avatarVisionSchema,
+          schemaName: 'avatar_look',
+          maxTokens: AVATAR_MAX_TOKENS,
+          effort: 'low',
+          signal,
+        });
+      },
+    },
+  );
+  if (!result.ok) {
+    // No provider was called: the try is given back.
+    if (result.reason === 'unavailable' || result.reason === 'budget')
+      await returnTry(db, familyId, day);
+    else console.warn(`ai vision: failed (${result.reason})`);
+    return { suggestion: null, triesLeft: await triesLeft(db, familyId, day), refused: null };
+  }
+  const suggestion = suggestionFromVision(result.value);
+  if (suggestion === null) console.warn('ai vision: no look');
+  return { suggestion, triesLeft: await triesLeft(db, familyId, day), refused: null };
 }

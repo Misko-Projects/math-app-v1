@@ -8,6 +8,7 @@ import {
   AI_SOURCE,
   ASKING,
   firstWeekText,
+  NO_PLAY_SOURCE,
   SUMMARY_TITLE,
   TEMPLATE_SOURCE,
   WeeklySummary,
@@ -57,6 +58,12 @@ describe('<WeeklySummary>', () => {
     expect(within(c).getByText(TEMPLATE_SOURCE)).toBeTruthy();
     expect(within(c).queryByRole('button')).toBeNull();
     expect(c.textContent).not.toMatch(/AI/);
+  });
+
+  it('a week without play: its own source line, not "from last week’s play"', () => {
+    const c = card({ played: false });
+    expect(within(c).getByText(NO_PLAY_SOURCE)).toBeTruthy();
+    expect(within(c).queryByText(TEMPLATE_SOURCE)).toBeNull();
   });
 
   it('asking: the template stays, with a status line', () => {

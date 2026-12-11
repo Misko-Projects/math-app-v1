@@ -8,8 +8,15 @@ import {
   tabletToken,
 } from '../fixtures/aiPlay';
 import { E2E_FAMILY, openParentArea } from '../fixtures/family';
-import { seedEvents } from '../fixtures/localChild';
+import { localEvents, seedEvents } from '../fixtures/localChild';
 import { playedWeeks } from '../fixtures/parentSeed';
+import {
+  drawnFaceJpeg,
+  EXIF_MARKER,
+  everythingTheBrowserKeeps,
+  jpegFacts,
+  withExif,
+} from '../fixtures/photoPlay';
 import { contentVersion } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
 import { recordSpeech } from '../fixtures/recordSpeech';
@@ -74,9 +81,9 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   await page.getByLabel('Name for this device').fill(E2E_FAMILY.deviceName);
   await page.getByRole('button', { name: 'Create our island' }).click();
 
-  // 4. AI helpers: every feature is a switch, off. A feature the server has no key for, and the
-  //    photo (not available yet), is locked Off with what it needs. The e2e server runs the mock
-  //    provider for hints and the summary; the step follows what /api/health reports.
+  // 4. AI helpers: every feature is a switch, off. A feature the server has no key for is locked
+  //    Off with what it needs. The e2e server runs the mock provider for hints, the summary and
+  //    the photo; the step follows what /api/health reports.
   await expect(page.getByRole('heading', { name: 'AI helpers (optional)' })).toBeVisible();
   const health = (await (await page.request.get('/api/health')).json()) as {
     ai: { feedback: boolean; summary: boolean; vision: boolean };
@@ -84,9 +91,10 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   const switches = page.getByRole('switch');
   await expect(switches).toHaveCount(3);
   await expect(page.locator('[role="switch"][aria-checked="true"]')).toHaveCount(0);
-  const locked = 1 + (health.ai.feedback ? 0 : 1) + (health.ai.summary ? 0 : 1);
+  const locked =
+    (health.ai.feedback ? 0 : 1) + (health.ai.summary ? 0 : 1) + (health.ai.vision ? 0 : 1);
   await expect(page.locator('[role="switch"][aria-disabled="true"]')).toHaveCount(locked);
-  if (!health.ai.feedback || !health.ai.summary) {
+  if (!health.ai.feedback || !health.ai.summary || !health.ai.vision) {
     await expect(page.getByText(/Needs (OPENAI|ANTHROPIC)_API_KEY/).first()).toBeVisible();
   }
   await page.getByRole('button', { name: 'Save and finish' }).click();
@@ -405,6 +413,157 @@ test.describe('golden journey 7a', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('golden journey 7b', () => {
+  test.use({ storageState: TABLET_STATE });
+
+  test('golden journey 7b: a look from a drawn photo, with the mock provider; the child confirms it', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const sent: Buffer[] = [];
+    page.on('request', (r) => {
+      if (!r.url().includes('/api/ai/avatar-from-photo')) return;
+      const body = r.postDataJSON() as { photo: { data: string } };
+      sent.push(Buffer.from(body.photo.data, 'base64'));
+    });
+    await quietNarration(page);
+    await page.goto('/');
+    const token = await tabletToken(page);
+    const family = await tabletFamilySettings(page);
+    const serverSwitch = async (on: boolean) => {
+      const res = await page.request.post('/api/sync', {
+        headers: { authorization: `Bearer ${token}` },
+        data: {
+          cursor: null,
+          events: [],
+          profiles: [],
+          settings: [
+            {
+              key: 'family',
+              value: { ...family.value, 'ai.avatarPhoto': on },
+              updatedAt: Date.now(),
+            },
+          ],
+        },
+      });
+      expect(res.status()).toBe(200);
+    };
+
+    // Nothing reaches the server's sync from here: Cy and the look stay on this tablet.
+    await page.route('**/api/sync', (route) => route.abort('internetdisconnected'));
+    await seedTabletChildren(page, [PHOTO_CHILD]);
+    await page.reload();
+    const photo = withExif(await drawnFaceJpeg(page));
+    expect(photo.includes(Buffer.from(EXIF_MARKER))).toBe(true);
+
+    try {
+      await test.step('the parent turns the photo switch on in Settings', async () => {
+        const group = await openSettings(page);
+        const photoGroup = page.getByTestId('ai-photo');
+        const sw = photoGroup.getByRole('switch', { name: PHOTO_SWITCH });
+        await sw.click();
+        await expect(sw).toHaveAttribute('aria-checked', 'true');
+        await expect(photoGroup).toContainText('At most 3 photos a day.');
+        await expect(group).toBeVisible();
+        await expectNoAxeViolations(page, 'Settings, look from a photo on');
+        await serverSwitch(true);
+      });
+
+      await test.step('the privacy note comes before any photo is chosen', async () => {
+        await page
+          .getByTestId('ai-photo')
+          .getByRole('link', { name: 'Make a look from a photo' })
+          .click();
+        await page
+          .getByRole('group', { name: 'Whose look' })
+          .getByText(PHOTO_CHILD.name, { exact: true })
+          .click();
+        const note = page.getByTestId('photo-privacy');
+        await expect(note).toContainText('not kept on this device or on your Number Island server');
+        await expectNoAxeViolations(page, 'the look from a photo page');
+      });
+
+      await test.step('a drawn face is sent once: made smaller, with no EXIF', async () => {
+        await page.locator('input[type=file]:not([capture])').setInputFiles({
+          name: 'drawn-face.jpg',
+          mimeType: 'image/jpeg',
+          buffer: photo,
+        });
+        await page.getByRole('button', { name: 'Send this photo' }).click();
+        const result = page.getByTestId('photo-result');
+        await expect(result).toBeVisible({ timeout: 30_000 });
+        await expectNoAxeViolations(page, 'the look from a photo, result');
+        expect(sent).toHaveLength(1);
+        const up = sent[0] as Buffer;
+        const facts = jpegFacts(up);
+        expect(facts.markers).not.toContain(0xe1);
+        expect(up.includes(Buffer.from('Exif'))).toBe(false);
+        expect(up.includes(Buffer.from(EXIF_MARKER))).toBe(false);
+        expect(Math.max(facts.width, facts.height)).toBeLessThanOrEqual(768);
+        expect(Math.max(facts.width, facts.height)).toBeGreaterThan(0);
+        await result.getByRole('button', { name: `Send to ${PHOTO_CHILD.name}’s creator` }).click();
+        await expect(page.getByTestId('photo-last')).toContainText(
+          `This look is waiting for ${PHOTO_CHILD.name}.`,
+        );
+      });
+
+      await test.step('nothing the browser keeps holds a piece of the photo', async () => {
+        const up = (sent[0] as Buffer).toString('base64');
+        const kept = await everythingTheBrowserKeeps(page);
+        for (const at of [200, up.length >> 1, up.length - 200])
+          expect(kept).not.toContain(up.slice(at, at + 48));
+      });
+
+      await test.step('the child arrives: the creator opens on the look, the child taps Done', async () => {
+        await page.goto('/');
+        await page.getByTestId('tap-to-start').click();
+        await page.getByRole('button', { name: PHOTO_CHILD.name, exact: true }).click();
+        const creator = page.getByTestId('creator');
+        await expect(creator).toBeVisible({ timeout: 15_000 });
+        const look = JSON.parse(
+          (await creator.getByTestId('creator-doll').getAttribute('data-look')) ?? '{}',
+        );
+        expect(look).toMatchObject(MOCK_LOOK);
+        await creator.getByRole('button', { name: 'Done!' }).click();
+        await expect(creator).toHaveCount(0, { timeout: 15_000 });
+        const mine = (await localEvents(page)).filter((e) => e.childId === PHOTO_CHILD.id);
+        const updated = mine.filter((e) => e.type === 'avatar.updated');
+        expect(updated).toHaveLength(1);
+        expect(updated[0]?.payload).toMatchObject({ source: 'photo-suggestion' });
+        expect(
+          mine.filter((e) => e.type === 'avatar.suggestion').map((e) => e.payload.action),
+        ).toEqual(['offered', 'used']);
+      });
+    } finally {
+      // Off on the server too: the other projects never meet the photo feature.
+      await serverSwitch(false);
+      await page.request.post('/api/ai/consent', { data: { avatarPhoto: false } });
+    }
+    expect(sent).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+});
+
+/** A child kept on this tablet only, for the photo half. */
+const PHOTO_CHILD = {
+  id: '019c0000-0000-7000-8000-0000000007c1',
+  name: 'Cy',
+  grade: 'K',
+} as const;
+const PHOTO_SWITCH = /^Make a look from a photo/;
+/** The e2e server's mock vision provider answers with this look. */
+const MOCK_LOOK = {
+  skinTone: 's04',
+  hairStyle: 'curly',
+  hairColor: 'auburn',
+  eyeColor: 'green',
+  eyebrows: 'arched',
+  glasses: 'round',
+  freckles: true,
+} as const;
 
 /** A child kept on this tablet only, with three weeks of play, for the summary half. */
 const SUMMARY_CHILD = {

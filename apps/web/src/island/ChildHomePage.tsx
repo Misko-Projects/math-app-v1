@@ -2,7 +2,14 @@
 // the calm sunset when it winds down ("Great playing! See you next time!", no guilt, 05 §7), after
 // which the picker returns.
 
-import type { AnyEventEnvelope, ChildProfile, IslandState, Recipe } from '@number-island/shared';
+import {
+  type AnyEventEnvelope,
+  type ChildProfile,
+  type IslandState,
+  type Recipe,
+  type SuggestionRecord,
+  waitingSuggestion,
+} from '@number-island/shared';
 import {
   BigButton,
   icons,
@@ -12,14 +19,14 @@ import {
   useSpeech,
 } from '@number-island/ui';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
 import { currentAdventureId } from '@/data/placementEvents';
-import { suggestionFromState } from './creatorEntry';
+
 import { firstBuildTarget, firstRunStep, hasBuilt, isNewcomer } from './firstRun';
 import { GuideScreen } from './GuideScreen';
 import { IslandHub } from './IslandHub';
@@ -39,6 +46,13 @@ export const SUNSET_MS = 9000;
 
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/**
+ * Play sessions whose arrival already decided on a look from a photo (#24). The home remounts on
+ * the way back from a workshop; the decision belongs to the session, so a look that synced in
+ * during it waits for the next session's arrival.
+ */
+const photoArrivals = new Set<string>();
+
 export function ChildHomePage() {
   const { childId = '' } = useParams();
   const profiles = useProfiles();
@@ -53,9 +67,9 @@ export function ChildHomePage() {
   // after the guide for a profile without `avatarMade`, or pre-filled from a photo suggestion (#24).
   const [dressing, setDressing] = useState(false);
   const [madeHere, setMadeHere] = useState(false);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const suggestion = suggestionFromState(location.state);
+  // A look from a photo waiting for this child (#24): decided once, when the child arrives on the
+  // plain island. A look that syncs in during the visit waits for the next arrival.
+  const [photoLook, setPhotoLook] = useState<SuggestionRecord | null | undefined>(undefined);
   const changeLook = useCallback(() => setDressing(true), []);
   // The rest of the first run (05 §10 steps 3–6; `firstRun.ts` decides the step from the profile
   // and the log, read again whenever a step ends). The placement adventure has its turn once per
@@ -132,10 +146,30 @@ export function ChildHomePage() {
   const doneDressing = useCallback(() => {
     setDressing(false);
     setMadeHere(true);
+    setPhotoLook(null);
     // The log may have moved while the character was made (a name synced from another tablet).
     readAgain();
-    if (location.state !== null) void navigate(location.pathname, { replace: true, state: null });
-  }, [location.pathname, location.state, navigate, readAgain]);
+  }, [readAgain]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: decided once a session, at the first read of the log
+  useEffect(() => {
+    if (photoLook !== undefined || log === null || profiles === undefined) return;
+    const me = profiles.find((p) => sameId(p.id, childId));
+    if (!me || sessionId === null) return;
+    if (photoArrivals.has(sessionId)) {
+      setPhotoLook(null);
+      return;
+    }
+    photoArrivals.add(sessionId);
+    const arrival = firstRunStep({
+      child: me,
+      madeHere,
+      log,
+      gameData: content.store.gameData,
+      boxesDone,
+      left,
+    });
+    setPhotoLook(arrival === 'none' ? waitingSuggestion(log.events, me.id, store.now()) : null);
+  }, [log, profiles, sessionId]);
   if (profiles === undefined) return null;
   const index = [...profiles]
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
@@ -173,12 +207,12 @@ export function ChildHomePage() {
         <SunsetScreen child={child} session={sunset} />
       ) : choosing || step === 'guide' ? (
         <GuideScreen child={child} onDone={() => setChoosing(false)} onWindDown={windDown} />
-      ) : dressing || suggestion !== null || step === 'character' ? (
+      ) : dressing || photoLook || step === 'character' ? (
         <Suspense fallback={null}>
           <CreatorScreen
             child={child}
-            first={child.avatarMade !== true && !dressing && suggestion === null}
-            suggestion={suggestion}
+            first={child.avatarMade !== true && !dressing && !photoLook}
+            suggestion={dressing ? null : (photoLook ?? null)}
             onDone={doneDressing}
             onWindDown={windDown}
           />

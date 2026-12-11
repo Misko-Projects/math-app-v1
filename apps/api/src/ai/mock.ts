@@ -51,6 +51,17 @@ function wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
 }
 
 /** The mock's weekly summary (07 §5 shape), which passes every output check; journey 7a shows it. */
+/** The mock vision reply (#24, golden journey 7b): one face and a fixed look of creator ids. */
+export const MOCK_LOOK = {
+  skinTone: 's04',
+  hairStyle: 'curly',
+  hairColor: 'auburn',
+  eyeColor: 'green',
+  eyebrows: 'arched',
+  glasses: 'round',
+  freckles: true,
+} as const;
+
 export const MOCK_SUMMARY_HEADLINE = 'A steady week of maths for your child.';
 
 function mockSummary(patterns: number) {
@@ -135,7 +146,7 @@ export class MockProvider implements TextProvider, VisionProvider {
       schemaName: req.schemaName,
       maxTokens: req.maxTokens,
     });
-    const reply = this.fixtures['*'] ?? { error: 'invalid_output' };
+    const reply = this.fixtures['*'] ?? { value: { people: 'one', look: MOCK_LOOK } };
     return this.answer(reply, req);
   }
 

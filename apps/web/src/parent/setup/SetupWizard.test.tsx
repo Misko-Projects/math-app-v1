@@ -205,7 +205,7 @@ describe('Setup Wizard: AI helpers', () => {
         ok: true,
         version: '0',
         contentVersion: 'dev',
-        ai: { feedback: false, vision: true, summary: false },
+        ai: { feedback: false, vision: false, summary: false },
       });
     });
     // One control for every row: three switches, all Off, each locked with its reason.
@@ -330,13 +330,36 @@ describe('Setup Wizard: AI helpers', () => {
     expect(hints.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(hints);
     expect(hints.getAttribute('aria-checked')).toBe('false');
-    expect(screen.getAllByText(/This month’s AI budget of \$10 is used up\./)).toHaveLength(2);
+    expect(screen.getAllByText(/This month’s AI budget of \$10 is used up\./)).toHaveLength(3);
     expect(screen.queryByText(/It goes to OpenAI/)).toBeNull();
     await act(async () => {
       fireEvent.click(save);
     });
     expect(aiConsent).not.toHaveBeenCalled();
     expect(saved).toEqual([{ feedback: false, parentSummary: false, avatarPhoto: false }]);
+  });
+
+  it('the photo row is a real switch: on, it posts its consent and saves the family switch', async () => {
+    const aiConsent = vi.fn(async () => {});
+    const api = { health: vi.fn(async () => allKeys), aiConsent } as unknown as ParentApi;
+    const saved: AiChoices[] = [];
+    render(
+      <ParentContextForTests api={api}>
+        <AiStep onDone={async (c) => void saved.push(c)} />
+      </ParentContextForTests>,
+    );
+    const save = await screen.findByRole('button', { name: 'Save and finish' });
+    const photo = screen.getByRole('switch', { name: /^Make a look from a photo/ });
+    expect(photo.getAttribute('aria-disabled')).not.toBe('true');
+    expect(screen.getByText(/One photo, made smaller|one photo, made smaller/)).toBeTruthy();
+    expect(screen.getByText(/At most 3 photos a day\./)).toBeTruthy();
+    fireEvent.click(photo);
+    await act(async () => {
+      fireEvent.click(save);
+    });
+    const chosen = { feedback: false, parentSummary: false, avatarPhoto: true };
+    expect(aiConsent).toHaveBeenCalledWith(chosen);
+    expect(saved).toEqual([chosen]);
   });
 
   it('a consent the server did not take saves nothing and says so; all off posts nothing', async () => {

@@ -472,12 +472,20 @@ export const avatarFromPhotoRequestSchema = z.object({
 });
 assertType<Equals<z.infer<typeof avatarFromPhotoRequestSchema>, AvatarFromPhotoRequest>>(true);
 
-/** `null` = no suggestion; the parent uses the manual creator. */
+/**
+ * `suggestion: null` = no look this time; the parent can use the creator by hand. `triesLeft`: the
+ * photos the family may still send today (its own time zone). `refused: 'tries'`: none was left, so
+ * the photo was not looked at (#24).
+ */
 export interface AvatarFromPhotoResponse {
   suggestion: AvatarSuggestion | null;
+  triesLeft: number;
+  refused: 'tries' | null;
 }
 export const avatarFromPhotoResponseSchema = z.object({
   suggestion: avatarSuggestionSchema.nullable(),
+  triesLeft: z.number().int().min(0),
+  refused: z.literal('tries').nullable(),
 });
 assertType<Equals<z.infer<typeof avatarFromPhotoResponseSchema>, AvatarFromPhotoResponse>>(true);
 

@@ -5,6 +5,8 @@
 import {
   type AiConsentRequest,
   type ApiErrorCode,
+  type AvatarFromPhotoRequest,
+  type AvatarFromPhotoResponse,
   apiErrorBodySchema,
   apiRoutes,
   type DeviceInfo,
@@ -103,6 +105,11 @@ export interface ParentApi {
   aiConsent(body: AiConsentRequest): Promise<void>;
   /** AI's wording of a week's summary (07 §5; parent session only); null = show the template. */
   parentSummary(body: ParentSummaryRequest, signal?: AbortSignal): Promise<ParentSummaryResponse>;
+  /** A look from a photo (07 §4; parent session only), sent once and never retried. */
+  avatarFromPhoto(
+    body: AvatarFromPhotoRequest,
+    signal?: AbortSignal,
+  ): Promise<AvatarFromPhotoResponse>;
 }
 
 export function createParentApi(fetchImpl?: FetchLike): ParentApi {
@@ -123,6 +130,8 @@ export function createParentApi(fetchImpl?: FetchLike): ParentApi {
     },
     parentSummary: (body, signal) =>
       call(f, apiRoutes.aiParentSummary, signal ? { body, signal } : { body }),
+    avatarFromPhoto: (body, signal) =>
+      call(f, apiRoutes.aiAvatarFromPhoto, signal ? { body, signal } : { body }),
     revokeDevice: async (id) => {
       const route = apiRoutes.revokeDevice;
       await call(f, { ...route, path: route.path.replace(':id', encodeURIComponent(id)) });

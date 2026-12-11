@@ -52,6 +52,7 @@ function fakeApi(overrides: Partial<ParentApi> = {}): ParentApi {
     revokeDevice: vi.fn(async () => {}),
     aiConsent: vi.fn(async () => {}),
     parentSummary: vi.fn(async () => ({ summary: null })),
+    avatarFromPhoto: vi.fn(async () => ({ suggestion: null, triesLeft: 3, refused: null })),
     ...overrides,
   };
 }
