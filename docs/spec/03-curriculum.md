@@ -2446,7 +2446,7 @@ As built (C01): the misconception rows list only the fixture skills, and the thr
 6. **Lesson.** Leave it auto unless the skill is a gateway or the auto example is unclear. Write an authored lesson in `lessons/<STRAND>.yaml` when needed (§4.5, §6).
 7. **Narration** for every new key (`sk.*`, `tp.*`, hints, `ls.*`, `fb.mc.*`), within §8.5.
 8. **Run** `pnpm content:build && pnpm content:validate`. Fix every error and read the warnings.
-9. **Look at it.** Run `pnpm content:sample --strand <STRAND>`, which prints 3 rendered items per strand (prompt text, widget summary, answer, hint ladder, difficulty breakdown). Paste the output in the PR (K01/K02 acceptance). When the widgets exist, also open the Storybook **Content Browser** (a dev-only story in `packages/ui`, built by U03): pick a template, scrub the seed and target sliders, and check the widget visually.
+9. **Look at it.** Run `pnpm content:sample --strand <STRAND>`, which prints 3 rendered items per strand (prompt text, widget summary, answer, hint ladder, difficulty breakdown). Paste the output in the PR (K01/K02 acceptance). Then open the **Content Browser**: dev-only, in the Practice Pier (`/play/<child>/pier?browse` with the dev flag, `localStorage["ni.dev"] = "1"`; it loads in the Pier's lazy chunk, never in initial JS). Tick **Inspect** and pick a template (or go straight to `?browse&inspect=<templateId>&seed=<n>&target=<difficulty>`): set the seed, move the difficulty target across the template's range (`template-stats.json`), and check the real widget beside the read-out of narration text, hint ladder, answer and difficulty breakdown; answering shows the engine's verdict. Without Inspect a template plays through the runner.
 
 ### 10.2 Adding a generator
 

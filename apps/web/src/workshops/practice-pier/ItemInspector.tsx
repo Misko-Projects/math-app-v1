@@ -1,0 +1,192 @@
+// The dev Content Browser's Inspect view (03 §10.1 step 9): one template, a seed field and a
+// difficulty target, the real widget for the item they make, and the read-out a reviewer checks:
+// the prompt's narration text, the hint ladder, the answer, the difficulty breakdown, and the
+// engine's verdict on each response. Dev flag only (the Practice Pier's `?browse`); never a child.
+
+import { checkResponse } from '@number-island/engine';
+import type { ItemTemplate, ResponseValue, SkillGraph } from '@number-island/shared';
+import { createDemoController, HomeButton, WidgetHost } from '@number-island/ui';
+import { useMemo, useState } from 'react';
+import { PlayFrame } from '../play/PlayScreen';
+import {
+  answerText,
+  difficultyBreakdown,
+  hintLines,
+  type Inspect,
+  inspectItem,
+  targetRange,
+} from './itemReadout';
+
+interface Verdict {
+  n: number;
+  correct: boolean;
+  detail: string;
+}
+
+const signed = (x: number) => `${x < 0 ? '−' : '+'} ${Math.abs(x)}`;
+
+export function ItemInspector({
+  graph,
+  template,
+  initial,
+  onLeave,
+}: {
+  graph: SkillGraph;
+  template: ItemTemplate;
+  initial: Inspect;
+  onLeave: () => void;
+}) {
+  const range = targetRange(graph, template.id);
+  const [seed, setSeed] = useState(initial.seed);
+  const [target, setTarget] = useState(initial.target ?? range.median);
+  const [verdicts, setVerdicts] = useState<Verdict[]>([]);
+  const item = useMemo(() => inspectItem(template, seed, target), [template, seed, target]);
+  const demo = useMemo(() => createDemoController(), []);
+  const breakdown = difficultyBreakdown(template, item);
+  const itemKey = `${template.id}:${seed}:${target}`;
+
+  const respond = (r: ResponseValue) => {
+    const c = checkResponse(item, r);
+    setVerdicts((v) => [
+      ...v.slice(-2),
+      {
+        n: (v.at(-1)?.n ?? 0) + 1,
+        correct: c.correct,
+        detail: [c.feedback, ...c.misconceptionIds].filter(Boolean).join(' · '),
+      },
+    ]);
+  };
+  const reset = (next: () => void) => {
+    setVerdicts([]);
+    next();
+  };
+  const last = verdicts.at(-1);
+  const field = 'h-11 rounded-pill border-[3px] border-sand-deep bg-paper px-3 text-ink';
+  const step = `${field} min-w-11 font-bold`;
+
+  return (
+    <PlayFrame
+      testId="pier-inspect"
+      phase={last ? (last.correct ? 'accepted' : 'again') : 'answer'}
+      top={
+        <>
+          <HomeButton onPress={onLeave} />
+          <h1 className="font-display text-[1.25rem] font-bold text-ink">
+            {template.id} {template.format} ({template.tier})
+          </h1>
+          <div className="ml-auto flex items-center gap-2 font-body text-[1rem] text-ink">
+            <span>Seed</span>
+            <button
+              type="button"
+              className={step}
+              onClick={() => reset(() => setSeed((s) => Math.max(1, s - 1)))}
+              aria-label="Seed down"
+            >
+              −
+            </button>
+            <input
+              aria-label="Seed"
+              type="number"
+              min={1}
+              value={seed}
+              onChange={(e) =>
+                reset(() => setSeed(Math.max(1, Math.floor(Number(e.target.value) || 1))))
+              }
+              className={`${field} w-20`}
+            />
+            <button
+              type="button"
+              className={step}
+              onClick={() => reset(() => setSeed((s) => s + 1))}
+              aria-label="Seed up"
+            >
+              +
+            </button>
+            <label className="ml-3 flex items-center gap-2">
+              Target
+              <input
+                type="range"
+                min={range.min}
+                max={range.max}
+                step={0.05}
+                value={target}
+                onChange={(e) => reset(() => setTarget(Number(e.target.value)))}
+                className="w-36"
+              />
+              <output className="w-12 tabular-nums">{target.toFixed(2)}</output>
+            </label>
+          </div>
+        </>
+      }
+    >
+      <div className="grid size-full min-h-0 grid-cols-[minmax(0,1fr)_21rem] gap-3">
+        <div className="flex min-h-0 flex-col gap-2">
+          <output
+            data-testid="pier-verdict"
+            data-verdict={last ? (last.correct ? 'accepted' : 'again') : 'none'}
+            className={`rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
+              last?.correct
+                ? 'border-leaf bg-leaf/15 text-ink'
+                : 'border-sand-deep bg-paper text-ink'
+            }`}
+          >
+            {last
+              ? `${last.correct ? '✓ Accepted' : '✗ Not yet'} (try ${last.n})${last.detail ? `: ${last.detail}` : ''}`
+              : 'Waiting for an answer'}
+          </output>
+          <div className="min-h-0 flex-1">
+            <WidgetHost
+              className="size-full"
+              config={item.widget}
+              tier={template.tier}
+              itemKey={itemKey}
+              disabled={last?.correct === true}
+              demo={demo}
+              onResponse={respond}
+              onInteract={() => {}}
+            />
+          </div>
+        </div>
+        <section
+          aria-label="Read-out"
+          className="min-h-0 overflow-y-auto rounded-card border-[3px] border-sand-deep bg-paper/80 p-3 font-body text-[0.875rem] leading-snug text-ink"
+        >
+          <h2 className="font-bold">Narration</h2>
+          <p data-testid="readout-prompt">{item.prompt.text}</p>
+          <p className="text-ink-soft">{item.prompt.narration}</p>
+          <h2 className="mt-2 font-bold">Hints</h2>
+          <ol data-testid="readout-hints" className="flex flex-col gap-1">
+            {hintLines(item).map((h) => (
+              <li key={h.level}>
+                <b>
+                  {h.level} {h.kind}:
+                </b>{' '}
+                {h.text}
+                {h.extras.length > 0 && (
+                  <span className="text-ink-soft"> [{h.extras.join(', ')}]</span>
+                )}
+              </li>
+            ))}
+          </ol>
+          <h2 className="mt-2 font-bold">Answer</h2>
+          <p data-testid="readout-answer" className="break-words">
+            {answerText(item)}
+          </p>
+          <h2 className="mt-2 font-bold">Difficulty</h2>
+          <p data-testid="readout-difficulty">
+            {breakdown.total.toFixed(2)} = base {breakdown.base}
+            {breakdown.terms.map((t) => (
+              <span key={t.feature}>
+                {' '}
+                {signed(t.weight)} × {t.value} <span className="text-ink-soft">{t.feature}</span>
+              </span>
+            ))}
+          </p>
+          <p className="text-ink-soft">
+            target {target.toFixed(2)} (range {range.min} … {range.max}, median {range.median})
+          </p>
+        </section>
+      </div>
+    </PlayFrame>
+  );
+}

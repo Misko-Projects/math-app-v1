@@ -18,6 +18,8 @@ import { useProfiles } from '@/data/hooks';
 import { useRequestRunner } from '@/runner/useRequestRunner';
 import { PlayFrame } from '../play/PlayScreen';
 import { RequestPlay } from '../play/RequestPlay';
+import { ItemInspector } from './ItemInspector';
+import { type Inspect, inspectFromQuery } from './itemReadout';
 import {
   type BrowsePick,
   browseRequest,
@@ -36,6 +38,7 @@ export function PierPage() {
   const profiles = useProfiles();
   const { session } = useSession();
   const [browsing, setBrowsing] = useState<BrowsePick | null>(null);
+  const [inspecting, setInspecting] = useState<Inspect | null>(() => inspectFromQuery(query));
   if (profiles === undefined) return null;
   const child = profiles.find((p) => sameId(p.id, childId));
   // Only a started session plays here, like the child home.
@@ -47,8 +50,14 @@ export function PierPage() {
   if (!query.has('browse') || !devFlag()) return <Navigate to={`/play/${child.id}`} replace />;
   return (
     <ChildUi ageMode={child.grade === 'K' ? 'k' : 'g1-up'} childId={child.id} guide={child.guide}>
-      {browsing === null ? (
-        <ContentBrowser onPick={setBrowsing} onLeave={home} />
+      {inspecting !== null ? (
+        <InspectedTemplate
+          key={inspecting.templateId}
+          inspect={inspecting}
+          onLeave={() => setInspecting(null)}
+        />
+      ) : browsing === null ? (
+        <ContentBrowser onPick={setBrowsing} onInspect={setInspecting} onLeave={home} />
       ) : (
         <BrowsedRequest
           key={`${browsing.skillId}:${browsing.templateId}:${browsing.lesson === true}`}
@@ -60,6 +69,21 @@ export function PierPage() {
       )}
     </ChildUi>
   );
+}
+
+/** The Inspect view for a template of the content (or a note when the id is unknown). */
+function InspectedTemplate({ inspect, onLeave }: { inspect: Inspect; onLeave: () => void }) {
+  const { content } = useAppServices();
+  const graph = content.store.graph;
+  const template = graph.templates[inspect.templateId];
+  if (!template) {
+    return (
+      <PlayFrame testId="pier-inspect" top={<HomeButton onPress={onLeave} />}>
+        <p className="font-body text-[1.25rem] text-ink">No template {inspect.templateId}.</p>
+      </PlayFrame>
+    );
+  }
+  return <ItemInspector graph={graph} template={template} initial={inspect} onLeave={onLeave} />;
 }
 
 /** The content browser's pick as a request, with its own runner. */
@@ -86,15 +110,19 @@ function BrowsedRequest({
 /** The dev content browser: every skill with templates. A skill plays one item of each of its templates; a template chip plays that template alone. */
 function ContentBrowser({
   onPick,
+  onInspect,
   onLeave,
 }: {
   onPick: (pick: BrowsePick) => void;
+  /** With Inspect on, a template chip opens the Inspect view instead of playing. */
+  onInspect: (inspect: Inspect) => void;
   onLeave: () => void;
 }) {
   const { content } = useAppServices();
   const graph = content.store.graph;
   const skills = useMemo(() => browseSkills(graph), [graph]);
   const [filter, setFilter] = useState('');
+  const [inspect, setInspect] = useState(false);
   const shown = skills.filter((s) =>
     `${s.skillId} ${graph.skills[s.skillId]?.name ?? ''} ${s.templates.map((t) => t.format).join(' ')}`
       .toLowerCase()
@@ -109,7 +137,16 @@ function ContentBrowser({
         <>
           <HomeButton onPress={onLeave} />
           <h1 className="font-display text-[1.75rem] font-bold text-ink">Content browser (dev)</h1>
-          <label className="ml-auto flex items-center gap-3 font-body text-[1.125rem] text-ink">
+          <label className="ml-auto flex items-center gap-2 font-body text-[1.125rem] text-ink">
+            <input
+              type="checkbox"
+              checked={inspect}
+              onChange={(e) => setInspect(e.target.checked)}
+              className="size-6"
+            />
+            Inspect
+          </label>
+          <label className="flex items-center gap-3 font-body text-[1.125rem] text-ink">
             Find
             <input
               type="search"
@@ -152,7 +189,11 @@ function ContentBrowser({
                   className={chip}
                   disabled={!pierPlayable(t)}
                   title={pierMisfit(t) ?? undefined}
-                  onClick={() => onPick({ skillId: s.skillId, templateId: t.id })}
+                  onClick={() =>
+                    inspect
+                      ? onInspect({ templateId: t.id, seed: 1, target: null })
+                      : onPick({ skillId: s.skillId, templateId: t.id })
+                  }
                 >
                   {t.id.slice(s.skillId.length + 1)} {t.format} ({t.tier})
                 </button>
