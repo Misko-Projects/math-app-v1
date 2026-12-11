@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { AvatarSpec } from './avatar';
-import { avatarSpecSchema } from './avatar';
+import type { AvatarSpec, AvatarSuggestion } from './avatar';
+import { avatarSpecSchema, avatarSuggestionSchema } from './avatar';
 import type { LessonPhase, Plot, Recipe } from './basics';
 import { lessonPhaseSchema, plotSchema, recipeSchema } from './basics';
 import type { UnlockRule } from './gamedata';
@@ -78,6 +78,7 @@ export type EventType =
   | 'milestone.removed'
   | 'goal.progress'
   | 'avatar.updated'
+  | 'avatar.suggestion' // a look from a photo, waiting for the child (#24)
   | 'ai.feedback.shown' // the AI line text itself stays in the local aiLog
   | 'child.deleted'; // tombstone (08 §4)
 
@@ -115,6 +116,7 @@ export const EVENT_TYPES = [
   'milestone.removed',
   'goal.progress',
   'avatar.updated',
+  'avatar.suggestion',
   'ai.feedback.shown',
   'child.deleted',
 ] as const;
@@ -316,6 +318,13 @@ export interface EventPayloads {
   /** `target`: the child's weekly goal when the shell was earned (absent on shells before #23). */
   'goal.progress': { weekStart: string; delta: 1; requestId: string; target?: number };
   'avatar.updated': { avatar: AvatarSpec; source: 'creator' | 'photo-suggestion' };
+  /**
+   * A look made from a photo (#24), for the child in the envelope's childId: option ids only, never
+   * the photo. `offered` by the parent; `withdrawn` when the parent takes it back; `used` when the
+   * child taps Done in the creator it opened; `kept` when the child left that creator without Done.
+   * A newer offer replaces an older one. Strict: no other field can ride on it.
+   */
+  'avatar.suggestion': AvatarSuggestionPayload;
   'ai.feedback.shown': {
     attemptEventId: EventId;
     mode: 'phrases' | 'text';
@@ -325,6 +334,10 @@ export interface EventPayloads {
   };
   'child.deleted': { childId: ChildId }; // envelope childId = null
 }
+
+export type AvatarSuggestionPayload =
+  | { suggestionId: string; action: 'offered'; look: AvatarSuggestion }
+  | { suggestionId: string; action: 'withdrawn' | 'used' | 'kept' };
 
 /** Payload schemas, one per EventType. `z.object` everywhere: unknown payload fields are stripped (02 §4.2). */
 export const eventSchemas = {
@@ -470,6 +483,17 @@ export const eventSchemas = {
     avatar: avatarSpecSchema,
     source: z.enum(['creator', 'photo-suggestion']),
   }),
+  'avatar.suggestion': z.discriminatedUnion('action', [
+    z.strictObject({
+      suggestionId: z.uuid(),
+      action: z.literal('offered'),
+      look: avatarSuggestionSchema.strict(),
+    }),
+    z.strictObject({
+      suggestionId: z.uuid(),
+      action: z.enum(['withdrawn', 'used', 'kept']),
+    }),
+  ]),
   'ai.feedback.shown': z.object({
     attemptEventId: eventIdSchema,
     mode: z.enum(['phrases', 'text']),

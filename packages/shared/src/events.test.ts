@@ -155,6 +155,19 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   'milestone.removed': { milestoneId: 'm-1' },
   'goal.progress': { weekStart: '2026-11-16', delta: 1, requestId },
   'avatar.updated': { avatar, source: 'creator' },
+  'avatar.suggestion': {
+    suggestionId: '019c0000-0000-7000-8000-00000000a024',
+    action: 'offered',
+    look: {
+      skinTone: avatar.skinTone,
+      hairStyle: avatar.hairStyle,
+      hairColor: avatar.hairColor,
+      eyeColor: avatar.eyeColor,
+      eyebrows: avatar.eyebrows,
+      glasses: avatar.glasses,
+      freckles: avatar.freckles,
+    },
+  },
   'ai.feedback.shown': {
     attemptEventId: newId(),
     mode: 'phrases',
