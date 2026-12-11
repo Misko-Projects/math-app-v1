@@ -76,10 +76,10 @@ export function ItemInspector({
       top={
         <>
           <HomeButton onPress={onLeave} />
-          <h1 className="font-display text-[1.25rem] font-bold text-ink">
+          <h1 className="min-w-0 truncate font-display text-[1.125rem] font-bold text-ink">
             {template.id} {template.format} ({template.tier})
           </h1>
-          <div className="ml-auto flex items-center gap-2 font-body text-[1rem] text-ink">
+          <div className="ml-auto flex shrink-0 items-center gap-2 font-body text-[1rem] text-ink">
             <span>Seed</span>
             <button
               type="button"
@@ -124,7 +124,7 @@ export function ItemInspector({
         </>
       }
     >
-      <div className="grid size-full min-h-0 grid-cols-[minmax(0,1fr)_21rem] gap-3">
+      <div className="grid size-full min-h-0 grid-cols-[minmax(0,1fr)_22rem] gap-3">
         <div className="flex min-h-0 flex-col gap-2">
           <output
             data-testid="pier-verdict"
@@ -154,13 +154,13 @@ export function ItemInspector({
         </div>
         <section
           aria-label="Read-out"
-          className="min-h-0 overflow-y-auto rounded-card border-[3px] border-sand-deep bg-paper/80 p-3 font-body text-[0.875rem] leading-snug text-ink"
+          className="min-h-0 overflow-y-auto rounded-card border-[3px] border-sand-deep bg-paper/80 px-3 py-2 font-body text-[0.8125rem] leading-tight text-ink"
         >
           <h2 className="font-bold">Narration</h2>
           <p data-testid="readout-prompt">{item.prompt.text}</p>
           <p className="text-ink-soft">{item.prompt.narration}</p>
-          <h2 className="mt-2 font-bold">Hints</h2>
-          <ol data-testid="readout-hints" className="flex flex-col gap-1">
+          <h2 className="mt-1.5 font-bold">Hints</h2>
+          <ol data-testid="readout-hints" className="flex flex-col gap-0.5">
             {hintLines(engine, item).map((h) => (
               <li key={h.level}>
                 <b>
@@ -173,11 +173,11 @@ export function ItemInspector({
               </li>
             ))}
           </ol>
-          <h2 className="mt-2 font-bold">Answer</h2>
+          <h2 className="mt-1.5 font-bold">Answer</h2>
           <p data-testid="readout-answer" className="break-words">
             {answerText(item)}
           </p>
-          <h2 className="mt-2 font-bold">Difficulty</h2>
+          <h2 className="mt-1.5 font-bold">Difficulty</h2>
           <p data-testid="readout-difficulty">
             {breakdown.total.toFixed(2)} = base {breakdown.base}
             {breakdown.terms.map((t) => (
