@@ -50,6 +50,19 @@ const cardsChunk = vi.hoisted(() => {
   });
   return { ready, release: () => release() };
 });
+// The island map, passed through and counted: a test can see when the map is drawn again (#34).
+const sceneRenders = vi.hoisted(() => ({ n: 0 }));
+vi.mock('@number-island/ui', async (original) => {
+  const ui = await original<typeof import('@number-island/ui')>();
+  const Scene = ui.IslandScene;
+  return {
+    ...ui,
+    IslandScene: (props: Parameters<typeof Scene>[0]) => {
+      sceneRenders.n += 1;
+      return <Scene {...props} />;
+    },
+  };
+});
 vi.mock('./moments/MomentCards', async (original) => {
   await cardsChunk.ready;
   return original();
@@ -336,6 +349,20 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
       phrases.mock.invocationCallOrder[1] as number,
     );
     expect(say).not.toHaveBeenCalled();
+  });
+
+  it('the map is not drawn again when the home changes around it, e.g. a sheet opens (#34)', async () => {
+    const { say } = await renderHome();
+    await bubbles();
+    await vi.waitFor(() => expect(say).toHaveBeenCalledWith('ui.island.hello', undefined));
+    await settle();
+    const drawn = sceneRenders.n;
+    expect(drawn).toBeGreaterThan(0);
+    // The Storehouse is the home's own state: the hub renders again, the map does not.
+    fireEvent.click(screen.getByRole('button', { name: 'Storehouse' }));
+    expect(await screen.findByText(/The Storehouse is empty/)).toBeTruthy();
+    await settle();
+    expect(sceneRenders.n).toBe(drawn);
   });
 
   it('Back and then Forward while the request is still being written does not start it again', async () => {

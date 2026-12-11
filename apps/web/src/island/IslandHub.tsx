@@ -671,6 +671,12 @@ export function IslandHub({
     () => gameData.island.road.filter((s) => s.n <= roadTo),
     [gameData.island.road, roadTo],
   );
+  // One object while the rings and the road stay: the map's own memos (land, terrain, road plan)
+  // are keyed on it.
+  const sceneIsland = useMemo(
+    () => ({ rings: gameData.island.rings, road }),
+    [gameData.island.rings, road],
+  );
   const sceneMap = useSceneMap(sceneBox, crop);
   // The horizon just under the top row: the cloud bank's scallops start at the map's room, so
   // they never run behind a caption, the same on every island (the land is always below it).
@@ -680,15 +686,8 @@ export function IslandHub({
   // The road's numerals as the scene draws them: the built-by tags keep clear of them.
   const roadMarks = useMemo(
     () =>
-      roadMarkBoxes(
-        islandRoadPlan(
-          { rings: gameData.island.rings, road },
-          rings,
-          island?.roadLength ?? 0,
-          build.counting,
-        ),
-      ),
-    [gameData.island.rings, road, rings, island?.roadLength, build.counting],
+      roadMarkBoxes(islandRoadPlan(sceneIsland, rings, island?.roadLength ?? 0, build.counting)),
+    [sceneIsland, rings, island?.roadLength, build.counting],
   );
   // The buttons that lie over the map while a plot is chosen (the corners, the guide's replay,
   // the way back), as boxes inside the scene, measured after they are laid out: the way back
@@ -780,13 +779,73 @@ export function IslandHub({
       .map((b) => b.level);
     return Math.min(3, Math.max(1, ...levels)) as 1 | 2 | 3;
   };
-  const buildings = Object.entries(island?.buildings ?? {})
-    .map(([instanceId, b]) => ({
-      instanceId,
-      ...b,
-      art: gameData.buildings.find((d) => d.id === b.buildingId)?.art,
-    }))
-    .sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]);
+  // Keyed on what the buildings are, not on the projection object: the island is read again
+  // several times as a return settles, with the same buildings (#34).
+  const builtKey = JSON.stringify(island?.buildings ?? {});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `builtKey` stands for `island.buildings`.
+  const buildings = useMemo(
+    () =>
+      Object.entries(island?.buildings ?? {})
+        .map(([instanceId, b]) => ({
+          instanceId,
+          ...b,
+          art: gameData.buildings.find((d) => d.id === b.buildingId)?.art,
+        }))
+        .sort((a, b) => a.plot[1] - b.plot[1] || a.plot[0] - b.plot[0]),
+    [builtKey, gameData.buildings],
+  );
+  const selectedDecor = decorate.open ? (decorate.selected?.instanceId ?? null) : null;
+  // The map, drawn again only when something it shows changes: the requests, the guide's line,
+  // the jar and the moments re-render the home many times as a return settles, and the whole map
+  // re-rendered with each (#34).
+  const scene = useMemo(
+    () => (
+      <IslandScene
+        className="absolute inset-0 size-full"
+        fit="fill"
+        // The top row lies over the sky: no sun or cloud shows behind a control.
+        bareSky
+        horizon={horizon}
+        island={sceneIsland}
+        ringsUnlocked={rings}
+        roadLength={island?.roadLength ?? 0}
+        counting={build.counting}
+        plotMarkers={plotMarkers}
+        crop={crop}
+        title="The island, seen from above, in a calm sea."
+      >
+        {buildings.map((b) => {
+          const id = b.art?.replace(/^building\//, '');
+          return b.art && buildingArtFor(b.art) && id ? (
+            <PlacedBuilding
+              key={b.instanceId}
+              id={id as Parameters<typeof PlacedBuilding>[0]['id']}
+              plot={b.plot}
+              stage={b.level}
+            />
+          ) : null;
+        })}
+        {decorate.items.some((i) => i.pos !== null) ? (
+          <Suspense fallback={null}>
+            <DecorLayer items={decorate.items} terrain={terrain} selected={selectedDecor} />
+          </Suspense>
+        ) : null}
+      </IslandScene>
+    ),
+    [
+      horizon,
+      sceneIsland,
+      rings,
+      island?.roadLength,
+      build.counting,
+      plotMarkers,
+      crop,
+      buildings,
+      decorate.items,
+      terrain,
+      selectedDecor,
+    ],
+  );
 
   const picture = (id: string, key: string | number, size: number) => {
     const Icon = materialArtFor(materialOf(id)?.art ?? '');
@@ -874,41 +933,7 @@ export function IslandHub({
             if (idle && (e.target as Element).closest?.('[data-hit="next"]')) build.layStone();
           }}
         >
-          <IslandScene
-            className="absolute inset-0 size-full"
-            fit="fill"
-            // The top row lies over the sky: no sun or cloud shows behind a control.
-            bareSky
-            horizon={horizon}
-            island={{ rings: gameData.island.rings, road }}
-            ringsUnlocked={rings}
-            roadLength={island?.roadLength ?? 0}
-            counting={build.counting}
-            plotMarkers={plotMarkers}
-            crop={crop}
-            title="The island, seen from above, in a calm sea."
-          >
-            {buildings.map((b) => {
-              const id = b.art?.replace(/^building\//, '');
-              return b.art && buildingArtFor(b.art) && id ? (
-                <PlacedBuilding
-                  key={b.instanceId}
-                  id={id as Parameters<typeof PlacedBuilding>[0]['id']}
-                  plot={b.plot}
-                  stage={b.level}
-                />
-              ) : null;
-            })}
-            {decorate.items.some((i) => i.pos !== null) ? (
-              <Suspense fallback={null}>
-                <DecorLayer
-                  items={decorate.items}
-                  terrain={terrain}
-                  selected={decorate.open ? (decorate.selected?.instanceId ?? null) : null}
-                />
-              </Suspense>
-            ) : null}
-          </IslandScene>
+          {scene}
           {island ? (
             <BuildingBadges
               map={sceneMap}
