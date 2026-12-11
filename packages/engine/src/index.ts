@@ -435,7 +435,6 @@ export {
 export { isConstructedTemplate, templateAnswerKind } from './items/answer-kind';
 export { attemptDifficulty } from './items/attempt-difficulty';
 export { checkResponse, detectProcessMisconceptions, matches } from './items/check';
-export { COUNTING_PRAISE_FORMATS, praiseKey } from './items/praise';
 export { type DevEvent, setDevLogger } from './items/devlog';
 export { difficulty, featureWeight, resolvedWeights } from './items/difficulty';
 export {
@@ -447,6 +446,7 @@ export {
 } from './items/generate';
 export { buildHints } from './items/hints';
 export { ITEM_CORE_MARKS } from './items/install';
+export { COUNTING_PRAISE_FORMATS, praiseKey } from './items/praise';
 export { itemExampleCorrect, itemSolution, replaySteps } from './items/solution';
 export * from './learner';
 export {
