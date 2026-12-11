@@ -30,6 +30,8 @@ export function firstWeekText(name: string): string {
 
 export const AI_SOURCE = 'Written by AI from last week’s numbers. Nothing personal was sent.';
 export const TEMPLATE_SOURCE = 'Made by Number Island from last week’s play.';
+/** The source line for a week with no play: there was no play to make it from. */
+export const NO_PLAY_SOURCE = 'Made by Number Island. There was no play last week.';
 export const ASKING = 'Asking AI for a friendlier wording of this summary…';
 
 function Lines({ title, lines }: { title: string; lines: readonly string[] }) {
@@ -70,6 +72,7 @@ export function WeeklySummary({
   template,
   ai,
   thisWeek,
+  played = true,
 }: {
   name: string;
   weekStart: string;
@@ -80,6 +83,8 @@ export function WeeklySummary({
   ai: AiSummaryState;
   /** This week so far, from the template only; null when there is no play this week. */
   thisWeek: SummaryText | null;
+  /** Whether last week had any play (its template then has nothing it was made from). */
+  played?: boolean;
 }): ReactNode {
   const [plain, setPlain] = useState(false);
   const showAi = ai.kind === 'ai' && !plain;
@@ -102,7 +107,13 @@ export function WeeklySummary({
               className="text-base text-ink-soft"
               role={ai.kind === 'asking' ? 'status' : undefined}
             >
-              {showAi ? AI_SOURCE : ai.kind === 'asking' ? ASKING : TEMPLATE_SOURCE}
+              {showAi
+                ? AI_SOURCE
+                : ai.kind === 'asking'
+                  ? ASKING
+                  : played
+                    ? TEMPLATE_SOURCE
+                    : NO_PLAY_SOURCE}
             </p>
             {ai.kind === 'ai' ? (
               <button

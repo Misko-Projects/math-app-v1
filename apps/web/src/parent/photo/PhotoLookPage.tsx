@@ -299,8 +299,8 @@ function PhotoFlow({
           <div className="flex flex-col gap-4" data-testid="photo-result">
             <Compare child={child} index={index} now={child.avatar} next={lookOf(step.look)} />
             <p className="text-base">
-              {name} chooses. The new look waits in {name}’s character creator, and {name} can
-              change anything before tapping Done.
+              {name} chooses. When you send it, the new look waits in {name}’s character creator,
+              and {name} can change anything before tapping Done.
             </p>
             <div className="flex flex-wrap gap-3">
               <Button
