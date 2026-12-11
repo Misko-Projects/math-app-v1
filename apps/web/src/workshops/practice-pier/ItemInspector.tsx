@@ -81,17 +81,20 @@ export function ItemInspector({
       Read-out
     </label>
   );
+  const verdictText = last
+    ? `${last.correct ? '✓ Accepted' : '✗ Not yet'} (try ${last.n})${last.detail ? `: ${last.detail}` : ''}`
+    : 'Waiting for an answer';
+  // The strip may cut a long verdict short; the read-out repeats it in full.
   const verdict = (
     <output
       data-testid="pier-verdict"
       data-verdict={last ? (last.correct ? 'accepted' : 'again') : 'none'}
+      title={verdictText}
       className={`w-0 min-w-0 flex-1 truncate rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
         last?.correct ? 'border-leaf bg-leaf/15 text-ink' : 'border-sand-deep bg-paper text-ink'
       }`}
     >
-      {last
-        ? `${last.correct ? '✓ Accepted' : '✗ Not yet'} (try ${last.n})${last.detail ? `: ${last.detail}` : ''}`
-        : 'Waiting for an answer'}
+      {verdictText}
     </output>
   );
 
@@ -220,6 +223,10 @@ export function ItemInspector({
             </p>
             <p className="text-ink-soft">
               target {target.toFixed(2)} (range {range.min} … {range.max}, median {range.median})
+            </p>
+            <h2 className="mt-1.5 font-bold">Verdict</h2>
+            <p data-testid="readout-verdict" className="break-words">
+              {verdictText}
             </p>
           </section>
         </div>
