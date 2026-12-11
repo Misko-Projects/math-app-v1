@@ -158,14 +158,15 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   'avatar.suggestion': {
     suggestionId: '019c0000-0000-7000-8000-00000000a024',
     action: 'offered',
+    // Ids from the creator's own lists: the event refuses anything else.
     look: {
-      skinTone: avatar.skinTone,
-      hairStyle: avatar.hairStyle,
-      hairColor: avatar.hairColor,
-      eyeColor: avatar.eyeColor,
-      eyebrows: avatar.eyebrows,
-      glasses: avatar.glasses,
-      freckles: avatar.freckles,
+      skinTone: 's04',
+      hairStyle: 'curly',
+      hairColor: 'auburn',
+      eyeColor: 'green',
+      eyebrows: 'arched',
+      glasses: 'round',
+      freckles: true,
     },
   },
   'ai.feedback.shown': {

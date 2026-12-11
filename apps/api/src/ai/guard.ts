@@ -43,6 +43,11 @@ export interface GuardCall<T> {
   /** Characters of system prompt + input, for the worst-case reservation. */
   inputChars: number;
   maxTokens: number;
+  /**
+   * False: one attempt only, never a second request with the same input. A photo (#24) is sent
+   * once, as the parent was told, even after a failure that is worth retrying.
+   */
+  retry?: boolean;
   run(provider: Provider, signal: AbortSignal): Promise<ProviderResult<T>>;
 }
 
@@ -137,7 +142,8 @@ export async function aiGuard<T>(ctx: GuardContext, call: GuardCall<T>): Promise
       // Only the provider's failure kind is logged: never the request, the reply or a key.
       console.warn(`ai ${call.feature}: ${failure.kind}`);
       const backoff = BACKOFF_MS * attempt + Math.floor(Math.random() * 200);
-      if (!failure.retryable || attempt === 2 || deadline - now() < backoff + 500) break;
+      if (call.retry === false || !failure.retryable || attempt === 2) break;
+      if (deadline - now() < backoff + 500) break;
       await sleep(backoff);
     }
   }

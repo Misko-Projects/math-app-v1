@@ -229,6 +229,28 @@ describe('POST /api/ai/avatar-from-photo', () => {
       expect(res.suggestion).toBeNull();
       expect(stub.sent).toHaveLength(1);
     });
+
+    it('a retryable failure (503): the photo is still sent once, and one try is used', async () => {
+      const { cookie } = await photoFamily();
+      const stub = stubFetch(() => jsonResponse({ type: 'error' }, 503));
+      setProviderFactoryForTests(
+        () =>
+          new AnthropicProvider({
+            apiKey: 'test-key',
+            model: 'claude-opus-5-5',
+            fetch: stub.fetch,
+          }),
+      );
+      const workerEnv = visionEnv({
+        AI_VISION_PROVIDER: 'anthropic',
+        AI_VISION_MODEL: 'claude-opus-5-5',
+        ANTHROPIC_API_KEY: 'test-key',
+      });
+      const res = await answer(await post({ cookie }, photoBody(), workerEnv));
+      expect(res.suggestion).toBeNull();
+      expect(res.triesLeft).toBe(2);
+      expect(stub.sent).toHaveLength(1);
+    });
   });
 
   it('no key, or the budget spent: null, and the try is given back', async () => {
@@ -351,8 +373,18 @@ describe('avatar.suggestion events on the sync push path', () => {
       look: { ...look, photo: 'x' },
     });
     const closedWithLook = event({ suggestionId: newId(), action: 'used', look });
-    const res = await syncOk(token, { events: [good, extra, extraInLook, closedWithLook] });
+    // A recognised field holding something that is not a creator choice (text, a photo piece).
+    const offList = event({
+      suggestionId: newId(),
+      action: 'offered',
+      look: { ...look, hairStyle: PHOTO_B64.slice(0, 64) },
+    });
+    const res = await syncOk(token, {
+      events: [good, extra, extraInLook, closedWithLook, offList],
+    });
     expect(res.accepted).toEqual([good.id]);
-    expect(res.rejected.map((r) => r.index)).toEqual([1, 2, 3]);
+    expect(res.rejected.map((r) => r.index)).toEqual([1, 2, 3, 4]);
+    const pulled = await syncOk(token, { events: [] });
+    expect(JSON.stringify(pulled)).not.toContain(PHOTO_B64.slice(0, 64));
   });
 });

@@ -392,6 +392,8 @@ async function avatarFromPhoto(
       enabled: true,
       inputChars: AVATAR_SYSTEM_PROMPT.length + AVATAR_IMAGE_INPUT_CHARS,
       maxTokens: AVATAR_MAX_TOKENS,
+      // The photo goes to the provider once: no second request after any failure.
+      retry: false,
       run: (provider, signal) => {
         // config.ts refuses a vision provider without image support; this keeps the type honest.
         if (!provider.analyzeImage) throw new AiCallError('bad_request');

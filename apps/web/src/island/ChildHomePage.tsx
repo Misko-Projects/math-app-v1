@@ -46,6 +46,13 @@ export const SUNSET_MS = 9000;
 
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/**
+ * Play sessions whose arrival already decided on a look from a photo (#24). The home remounts on
+ * the way back from a workshop; the decision belongs to the session, so a look that synced in
+ * during it waits for the next session's arrival.
+ */
+const photoArrivals = new Set<string>();
+
 export function ChildHomePage() {
   const { childId = '' } = useParams();
   const profiles = useProfiles();
@@ -143,11 +150,16 @@ export function ChildHomePage() {
     // The log may have moved while the character was made (a name synced from another tablet).
     readAgain();
   }, [readAgain]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: decided once, at the first read of the log
+  // biome-ignore lint/correctness/useExhaustiveDependencies: decided once a session, at the first read of the log
   useEffect(() => {
     if (photoLook !== undefined || log === null || profiles === undefined) return;
     const me = profiles.find((p) => sameId(p.id, childId));
-    if (!me) return;
+    if (!me || sessionId === null) return;
+    if (photoArrivals.has(sessionId)) {
+      setPhotoLook(null);
+      return;
+    }
+    photoArrivals.add(sessionId);
     const arrival = firstRunStep({
       child: me,
       madeHere,
@@ -157,7 +169,7 @@ export function ChildHomePage() {
       left,
     });
     setPhotoLook(arrival === 'none' ? waitingSuggestion(log.events, me.id, store.now()) : null);
-  }, [log, profiles]);
+  }, [log, profiles, sessionId]);
   if (profiles === undefined) return null;
   const index = [...profiles]
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AvatarSpec, AvatarSuggestion } from './avatar';
 import { avatarSpecSchema, avatarSuggestionSchema } from './avatar';
+import { avatarVisionLookSchema } from './avatar/vision';
 import type { LessonPhase, Plot, Recipe } from './basics';
 import { lessonPhaseSchema, plotSchema, recipeSchema } from './basics';
 import type { UnlockRule } from './gamedata';
@@ -487,7 +488,12 @@ export const eventSchemas = {
     z.strictObject({
       suggestionId: z.uuid(),
       action: z.literal('offered'),
-      look: avatarSuggestionSchema.strict(),
+      // Every value from the creator's own lists (the reply schema's enums), never free text.
+      look: avatarSuggestionSchema
+        .strict()
+        .refine((look) => avatarVisionLookSchema.safeParse(look).success, {
+          message: 'look: every value must be one of the character creator’s options',
+        }),
     }),
     z.strictObject({
       suggestionId: z.uuid(),

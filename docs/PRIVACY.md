@@ -115,8 +115,8 @@ is chosen.
 - **Never kept:** the photo is not written to the server's database, its AI cache (this route is
   never cached), any log, or the usage rows (which hold the feature name, the day and counts); not
   to the tablet's database, local or session storage, the service worker's caches, the page
-  history, or a retry queue. The tablet never sends it again after a failure; the server may
-  call the provider a second time, from memory, after a failure that is worth retrying. Tests search each of these for a
+  history, or a retry queue. Neither the tablet nor the server sends it a second time, even
+  after a failure. Tests search each of these for a
   piece of the photo (`apps/api/test/ai-avatar-photo.test.ts`,
   `apps/web/src/parent/photo/PhotoLookPage.test.tsx`, `apps/web/src/sw.test.ts`, golden journey 7b).
 - **What is kept:** the suggested look, as a synced `avatar.suggestion` event for that child, with

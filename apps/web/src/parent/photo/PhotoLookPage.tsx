@@ -80,30 +80,7 @@ export function PhotoLookPage() {
         </p>
       ) : child === null ? (
         <p className="text-lg">Add a child first, in Family and this device.</p>
-      ) : !on ? (
-        <Notice>
-          Making a look from a photo is turned off. You can turn it on in{' '}
-          <Link to="/parent/settings" className="font-bold underline">
-            Settings, AI help
-          </Link>
-          .
-        </Notice>
-      ) : state.kind === 'unreachable' ? (
-        <Notice tone="error">
-          Couldn’t reach your Number Island server. Check the connection and try again.
-        </Notice>
-      ) : state.kind === 'no-key' ? (
-        <Notice>
-          Making a look from a photo needs an AI key from Anthropic on your Number Island server,
-          and the server has none. You can make {child.name}’s look by hand in the character
-          creator.
-        </Notice>
-      ) : state.kind === 'spent' ? (
-        <Notice>
-          This month’s AI budget of {usd(state.monthlyUsd)} is used up. You can make a look from a
-          photo again on the first day of next month.
-        </Notice>
-      ) : (
+      ) : on && state.kind === 'ready' ? (
         <PhotoFlow
           key={child.id}
           child={child}
@@ -111,6 +88,41 @@ export function PhotoLookPage() {
           model={state.model}
           monthlyUsd={state.monthlyUsd}
         />
+      ) : (
+        // No new photo can be sent now, but a look already waiting can still be taken back: that
+        // is a write on this device, with no request.
+        <>
+          {!on ? (
+            <Notice>
+              Making a look from a photo is turned off. You can turn it on in{' '}
+              <Link to="/parent/settings" className="font-bold underline">
+                Settings, AI help
+              </Link>
+              .
+            </Notice>
+          ) : state.kind === 'unreachable' ? (
+            <Notice tone="error">
+              Couldn’t reach your Number Island server. Check the connection and try again.
+            </Notice>
+          ) : state.kind === 'no-key' ? (
+            <Notice>
+              Making a look from a photo needs an AI key from Anthropic on your Number Island
+              server, and the server has none. You can make {child.name}’s look by hand in the
+              character creator.
+            </Notice>
+          ) : state.kind === 'spent' ? (
+            <Notice>
+              This month’s AI budget of {usd(state.monthlyUsd)} is used up. You can make a look from
+              a photo again on the first day of next month.
+            </Notice>
+          ) : null}
+          <LastLook
+            key={child.id}
+            child={child}
+            index={Math.max(0, children.indexOf(child))}
+            canSend={false}
+          />
+        </>
       )}
       <p>
         <Link to="/parent/settings" className={linkClass}>
@@ -134,7 +146,6 @@ function PhotoFlow({
 }) {
   const { store, content } = useAppServices();
   const api = useParentApi();
-  const navigate = useNavigate();
   const collection = useCollection();
   const [step, setStep] = useState<Step>({ kind: 'pick' });
   const [busy, setBusy] = useState(false);
@@ -149,16 +160,6 @@ function PhotoFlow({
   useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
   useEffect(() => () => sending.current?.abort(), []);
 
-  const events = useLiveQuery(() => store.eventsOfType(['avatar.suggestion']), [store]);
-  // A look offered more than 14 days ago no longer opens for the child (waitingSuggestion), so the
-  // parent reads that it waited too long rather than that it is waiting.
-  const last = useMemo(() => {
-    const record = events ? latestSuggestion(events, child.id) : undefined;
-    if (!record || !events) return record;
-    const tooOld =
-      record.state === 'waiting' && waitingSuggestion(events, child.id, store.now()) === null;
-    return { ...record, state: tooOld ? ('too-old' as const) : record.state };
-  }, [events, child.id, store]);
   const locked = useMemo(
     () => lockedOptions(content.store.gameData.outfits, collection?.outfitsUnlocked ?? []),
     [content, collection],
@@ -180,11 +181,21 @@ function PhotoFlow({
   };
 
   const send = async () => {
-    if (step.kind !== 'chosen') return;
+    // One request per photo: a second tap while the photo is being read sends nothing.
+    if (step.kind !== 'chosen' || sending.current) return;
     const ctl = new AbortController();
     sending.current = ctl;
-    const data = await base64Of(step.photo);
     setStep({ kind: 'sending' });
+    let data: string;
+    try {
+      data = await base64Of(step.photo);
+    } catch (err) {
+      sending.current = null;
+      recordDiagnostic('photo.read', err);
+      setStep({ kind: 'not-a-photo' });
+      return;
+    }
+    if (ctl.signal.aborted) return;
     // A reply that never comes: the server gives up after 30 s, so past PHOTO_WAIT_MS the request
     // is dropped and the parent reads the same words as for a lost connection.
     let late = false;
@@ -215,19 +226,13 @@ function PhotoFlow({
     }
   };
 
-  const write = async (
-    payload:
-      | { action: 'offered'; look: AvatarSuggestion }
-      | { action: 'withdrawn'; suggestionId: string },
-  ) => {
+  const offer = async (look: AvatarSuggestion) => {
     setBusy(true);
     setError(null);
     try {
       await store.append(
         'avatar.suggestion',
-        payload.action === 'offered'
-          ? { suggestionId: newId(), action: 'offered', look: payload.look }
-          : { suggestionId: payload.suggestionId, action: 'withdrawn' },
+        { suggestionId: newId(), action: 'offered', look },
         { childId: child.id },
       );
       setStep({ kind: 'pick' });
@@ -323,10 +328,7 @@ function PhotoFlow({
               and {name} can change anything before tapping Done.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Button
-                disabled={busy}
-                onClick={() => void write({ action: 'offered', look: step.look })}
-              >
+              <Button disabled={busy} onClick={() => void offer(step.look)}>
                 Send to {name}’s creator
               </Button>
               <Button variant="secondary" onClick={() => setStep({ kind: 'pick' })}>
@@ -382,42 +384,108 @@ function PhotoFlow({
           {action}
           {error ? <Notice tone="error">{error}</Notice> : null}
         </Panel>
-        {last && step.kind !== 'result' ? (
-          <Panel as="section" title="The last look you sent" className="ni-parent-panel">
-            <div className="flex flex-col gap-3" data-testid="photo-last">
-              <Compare child={child} index={index} now={child.avatar} next={lookOf(last.look)} />
-              <p className="text-base">{lastLookLine(last.state, name)}</p>
-              <div className="flex flex-wrap gap-3">
-                {last.state === 'waiting' ? (
-                  <>
-                    <Button
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() =>
-                        void write({ action: 'withdrawn', suggestionId: last.suggestionId })
-                      }
-                    >
-                      Take it back
-                    </Button>
-                    <Button variant="secondary" onClick={() => void navigate('/')}>
-                      Go to the children’s screen
-                    </Button>
-                  </>
-                ) : last.state === 'used' ? null : (
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => void write({ action: 'offered', look: last.look })}
-                  >
-                    Send it again
-                  </Button>
-                )}
-              </div>
-            </div>
-          </Panel>
-        ) : null}
+        {step.kind !== 'result' ? <LastLook child={child} index={index} canSend /> : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * The last look sent to this child and what became of it. Taking a waiting look back is a write
+ * on this device, so it is offered whenever the page shows a child, even with the feature off,
+ * no key, the budget spent or no connection; sending a look again only while photos can be sent.
+ */
+function LastLook({
+  child,
+  index,
+  canSend,
+}: {
+  child: ChildProfile;
+  index: number;
+  canSend: boolean;
+}) {
+  const { store, content } = useAppServices();
+  const navigate = useNavigate();
+  const collection = useCollection();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = child.name;
+  const events = useLiveQuery(() => store.eventsOfType(['avatar.suggestion']), [store]);
+  // A look offered more than 14 days ago no longer opens for the child (waitingSuggestion), so the
+  // parent reads that it waited too long rather than that it is waiting.
+  const last = useMemo(() => {
+    const record = events ? latestSuggestion(events, child.id) : undefined;
+    if (!record || !events) return record;
+    const tooOld =
+      record.state === 'waiting' && waitingSuggestion(events, child.id, store.now()) === null;
+    return { ...record, state: tooOld ? ('too-old' as const) : record.state };
+  }, [events, child.id, store]);
+  const locked = useMemo(
+    () => lockedOptions(content.store.gameData.outfits, collection?.outfitsUnlocked ?? []),
+    [content, collection],
+  );
+  if (!last) return null;
+
+  const write = async (
+    payload:
+      | { action: 'offered'; look: AvatarSuggestion }
+      | { action: 'withdrawn'; suggestionId: string },
+  ) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await store.append(
+        'avatar.suggestion',
+        payload.action === 'offered'
+          ? { suggestionId: newId(), action: 'offered', look: payload.look }
+          : { suggestionId: payload.suggestionId, action: 'withdrawn' },
+        { childId: child.id },
+      );
+    } catch (err) {
+      recordDiagnostic('photo.offer', err);
+      setError('That didn’t save on this device. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel as="section" title="The last look you sent" className="ni-parent-panel">
+      <div className="flex flex-col gap-3" data-testid="photo-last">
+        <Compare
+          child={child}
+          index={index}
+          now={child.avatar}
+          next={creatorStartFromSuggestion(child.avatar, last.look, locked)}
+        />
+        <p className="text-base">{lastLookLine(last.state, name)}</p>
+        <div className="flex flex-wrap gap-3">
+          {last.state === 'waiting' ? (
+            <>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void write({ action: 'withdrawn', suggestionId: last.suggestionId })}
+              >
+                Take it back
+              </Button>
+              <Button variant="secondary" onClick={() => void navigate('/')}>
+                Go to the children’s screen
+              </Button>
+            </>
+          ) : last.state === 'used' || !canSend ? null : (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void write({ action: 'offered', look: last.look })}
+            >
+              Send it again
+            </Button>
+          )}
+        </div>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+      </div>
+    </Panel>
   );
 }
 

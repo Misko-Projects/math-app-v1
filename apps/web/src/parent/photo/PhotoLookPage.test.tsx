@@ -22,6 +22,7 @@ import { createParentGate } from '../gate';
 import { ParentContextForTests } from '../ParentContext';
 import { lastLookLine, triesLine } from './model';
 import { PHOTO_WAIT_MS, PhotoLookPage } from './PhotoLookPage';
+import { base64Of } from './shrink';
 
 /** The redrawn photo: stand-in bytes, not a picture of anyone. */
 const PHOTO_BYTES = new Uint8Array(3000).map((_, i) => (i * 31 + 7) % 251);
@@ -32,6 +33,7 @@ const PIECE = PHOTO_B64.slice(800, 864);
 vi.mock('./shrink', async (orig) => ({
   ...(await orig<typeof import('./shrink')>()),
   shrinkToJpeg: vi.fn(async () => new Blob([PHOTO_BYTES], { type: 'image/jpeg' })),
+  base64Of: vi.fn((await orig<typeof import('./shrink')>()).base64Of),
 }));
 
 const LOOK: AvatarSuggestion = {
@@ -288,6 +290,26 @@ describe('from a photo to a waiting look', () => {
     }
   });
 
+  it('two taps on Send while the photo is still being read: one request', async () => {
+    let release: (value: string) => void = () => {};
+    vi.mocked(base64Of).mockImplementationOnce(
+      () => new Promise<string>((resolve) => (release = resolve)),
+    );
+    const avatarFromPhoto = vi.fn(async (_body: unknown) => reply());
+    await renderPage({ avatarFromPhoto });
+    await choosePhoto();
+    const sendButton = screen.getByRole('button', { name: 'Send this photo' });
+    await act(async () => {
+      fireEvent.click(sendButton);
+      fireEvent.click(sendButton);
+    });
+    await act(async () => {
+      release(PHOTO_B64);
+    });
+    expect(await screen.findByText('From the photo')).toBeTruthy();
+    expect(avatarFromPhoto).toHaveBeenCalledTimes(1);
+  });
+
   it('no look, and no tries left: their own words', async () => {
     const avatarFromPhoto = vi
       .fn()
@@ -344,6 +366,26 @@ describe('the last look you sent', () => {
     expect(screen.queryByText(lastLookLine('waiting', 'Ada'))).toBeNull();
     expect(screen.queryByRole('button', { name: 'Take it back' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Send it again' })).toBeTruthy();
+  });
+
+  it('with the feature turned off, a waiting look can still be taken back, and not sent again', async () => {
+    const app = await boot(false);
+    await app.store.append(
+      'avatar.suggestion',
+      { suggestionId: '019c0000-0000-7000-8000-000000005003', action: 'offered', look: LOOK },
+      { childId: CHILD_K },
+    );
+    await renderPage({}, app);
+    expect(await screen.findByText(/is turned off/)).toBeTruthy();
+    expect(await screen.findByText(lastLookLine('waiting', 'Ada'))).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Take it back' }));
+    });
+    expect(await screen.findByText(lastLookLine('withdrawn', 'Ada'))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send it again' })).toBeNull();
+    expect(
+      latestSuggestion(await app.store.eventsOfType(['avatar.suggestion']), CHILD_K)?.state,
+    ).toBe('withdrawn');
   });
 
   it('says in plain words what the child did', () => {

@@ -174,7 +174,7 @@ export function ParentOverview() {
         template={week.firstWeek ? null : week.template}
         ai={ai.kind === 'ai' ? { kind: 'ai', summary: named(ai.summary, child.name) } : ai}
         thisWeek={week.thisWeek}
-        played={!week.firstWeek && week.last.minutes > 0}
+        played={!week.firstWeek && !week.last.empty}
       />
     ) : null;
 

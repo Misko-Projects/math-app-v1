@@ -1848,4 +1848,24 @@ describe('a look from a photo waiting for the child (#24)', () => {
     expect(screen.queryByTestId('creator')).toBeNull();
     expect(await closings(app)).toEqual([]);
   });
+
+  it('a look that syncs in while the child is in a workshop does not open on the way home', async () => {
+    const { app, router } = await renderHome();
+    await bubbles();
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}/probe`);
+    });
+    await screen.findByText('probe');
+    await act(async () => {
+      await offer(app);
+    });
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}`);
+    });
+    await bubbles();
+    await settle();
+    await settle();
+    expect(screen.queryByTestId('creator')).toBeNull();
+    expect(await closings(app)).toEqual([]);
+  });
 });
