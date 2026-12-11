@@ -25,6 +25,10 @@ import { ParentContextForTests } from '../ParentContext';
 import {
   aiHelpState,
   costLine,
+  PHOTO_IS,
+  PHOTO_LABEL,
+  PHOTO_LIMIT,
+  PHOTO_SENT,
   providerOf,
   SUMMARY_IS,
   SUMMARY_LABEL,
@@ -304,6 +308,88 @@ describe('Settings, AI help', () => {
       ),
     ).toBeTruthy();
     expect(summarySwitch()?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  const withPhoto = (over: Partial<HealthResponse> = {}) =>
+    health({
+      ai: { feedback: true, vision: true, summary: true },
+      aiModels: { feedback: 'gpt-4o-mini', vision: 'claude-opus-5-5', summary: 'gpt-4o-mini' },
+      ...over,
+    });
+  const photoGroup = () => screen.getByTestId('ai-photo');
+  const photoSwitch = () => screen.queryByRole('switch', { name: PHOTO_LABEL });
+
+  it('the photo, ready: says what is sent, to whom and the limits; on posts its consent alone, then the switch', async () => {
+    const calls: string[] = [];
+    const aiConsent = vi.fn(async (c: AiConsentRequest) => {
+      calls.push(`consent ${JSON.stringify(c)}`);
+    });
+    const app = await renderAt('/parent/settings', { health: async () => withPhoto(), aiConsent });
+    const on = await screen.findByRole('switch', { name: PHOTO_LABEL });
+    expect(on.getAttribute('aria-checked')).toBe('false');
+    expect(within(group()).getAllByRole('switch')).toHaveLength(3);
+    const text = photoGroup().textContent ?? '';
+    for (const t of [PHOTO_IS, PHOTO_SENT, PHOTO_LIMIT, costLine(10, 'photo')]) {
+      expect(text).toContain(t);
+    }
+    expect(text).toContain('It goes to Anthropic, model claude-opus-5-5.');
+    expect(text.replaceAll('claude-opus-5-5', '')).not.toMatch(/[‐-―-]/);
+    expect(text).not.toMatch(/Glim|not available/);
+    // The way in shows once the switch is on.
+    expect(screen.queryByRole('link', { name: 'Make a look from a photo' })).toBeNull();
+    fireEvent.click(on);
+    await waitFor(async () =>
+      expect((await app.store.familySettings())['ai.avatarPhoto']).toBe(true),
+    );
+    expect(calls).toEqual(['consent {"avatarPhoto":true}']);
+    expect(await screen.findByRole('link', { name: 'Make a look from a photo' })).toBeTruthy();
+  });
+
+  it('the photo, off: writes the switch first, then withdraws the consent', async () => {
+    const app = await boot();
+    await app.store.putSettings({
+      key: 'family',
+      value: { ...(await app.store.familySettings()), 'ai.avatarPhoto': true },
+    });
+    const aiConsent = vi.fn(async (_c: AiConsentRequest) => {
+      expect((await app.store.familySettings())['ai.avatarPhoto']).toBe(false);
+    });
+    await renderAt('/parent/settings', { health: async () => withPhoto(), aiConsent }, app);
+    const sw = await screen.findByRole('switch', { name: PHOTO_LABEL });
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(sw);
+    await waitFor(() => expect(aiConsent).toHaveBeenCalledWith({ avatarPhoto: false }));
+  });
+
+  it('the photo, no key, out of reach or budget used up: says so; no switch to turn on', async () => {
+    await renderAt('/parent/settings', { health: async () => health() });
+    expect(
+      await within(await screen.findByTestId('ai-photo')).findByText(
+        /needs an AI key from Anthropic on your Number Island server, and the server has none/,
+      ),
+    ).toBeTruthy();
+    expect(photoSwitch()).toBeNull();
+    cleanup();
+    await renderAt('/parent/settings', {
+      health: async () => withPhoto({ aiBudget: { monthlyUsd: 10, left: false } }),
+    });
+    expect(
+      await within(await screen.findByTestId('ai-photo')).findByText(
+        /You can make a look from a photo again on the first day of next month/,
+      ),
+    ).toBeTruthy();
+    expect(photoSwitch()).toBeNull();
+    cleanup();
+    await renderAt('/parent/settings', {
+      health: async () => {
+        throw new Error('offline');
+      },
+    });
+    expect(
+      await within(await screen.findByTestId('ai-photo')).findByText(
+        /so making a look from a photo can’t be turned on now/,
+      ),
+    ).toBeTruthy();
   });
 
   it('links to the AI log', async () => {

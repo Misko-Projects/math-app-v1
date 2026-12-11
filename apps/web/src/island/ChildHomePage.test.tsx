@@ -1788,3 +1788,64 @@ describe('the badge back-fill (badges.ts) waits for the requests to be on screen
     await waitFor(() => expect(badgeSpy.settleBadges).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('a look from a photo waiting for the child (#24)', () => {
+  const LOOK = {
+    skinTone: 's04',
+    hairStyle: 'curly',
+    hairColor: 'auburn',
+    eyeColor: 'green',
+    eyebrows: 'arched',
+    glasses: 'round',
+    freckles: true,
+  } as const;
+  const SID = '019c0000-0000-7000-8000-000000002401';
+  const offer = async (app: AppServices) => {
+    await app.store.append(
+      'avatar.suggestion',
+      { suggestionId: SID, action: 'offered', look: LOOK },
+      { childId: CHILD_K },
+    );
+  };
+  const closings = async (app: AppServices) =>
+    (await app.store.eventsOfType(['avatar.suggestion']))
+      .map((e) => e.payload as { action: string })
+      .filter((p) => p.action !== 'offered')
+      .map((p) => p.action);
+
+  it('opens the creator on it at arrival; Done saves it as photo-suggestion and marks it used', async () => {
+    const { app } = await renderHome({ before: offer });
+    const creator = await screen.findByTestId('creator');
+    const doll = JSON.parse(
+      within(creator).getByTestId('creator-doll').getAttribute('data-look') ?? '{}',
+    );
+    expect(doll).toMatchObject(LOOK);
+    fireEvent.click(within(creator).getByRole('button', { name: 'Done!' }));
+    await waitFor(async () => expect(await closings(app)).toEqual(['used']));
+    const updates = (await app.store.eventsOfType(['avatar.updated'])).map((e) => e.payload);
+    expect(updates).toEqual([expect.objectContaining({ source: 'photo-suggestion' })]);
+    expect((await app.store.allProfiles())[0]?.avatar).toMatchObject(LOOK);
+  });
+
+  it('leaving by Home saves nothing and marks it kept, so it does not open again', async () => {
+    const { app } = await renderHome({ before: offer });
+    const creator = await screen.findByTestId('creator');
+    fireEvent.click(within(creator).getByRole('button', { name: 'Go home' }));
+    await waitFor(async () => expect(await closings(app)).toEqual(['kept']));
+    expect(await app.store.eventsOfType(['avatar.updated'])).toEqual([]);
+    expect((await app.store.allProfiles())[0]?.avatar.hairStyle).toBe('short');
+    expect(await screen.findByTestId('requests')).toBeTruthy();
+  });
+
+  it('a look that syncs in while the child is on the island waits for the next arrival', async () => {
+    const { app } = await renderHome();
+    await bubbles();
+    await act(async () => {
+      await offer(app);
+    });
+    await settle();
+    await settle();
+    expect(screen.queryByTestId('creator')).toBeNull();
+    expect(await closings(app)).toEqual([]);
+  });
+});
