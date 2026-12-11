@@ -7,6 +7,7 @@ import {
   type AiConsentRequest,
   type ChildId,
   type HealthResponse,
+  latestSuggestion,
   type MisconceptionId,
   type SkillId,
 } from '@number-island/shared';
@@ -22,6 +23,7 @@ import type { ParentApi } from '../api';
 import { CHOSEN_CHILD_KEY } from '../childChoice';
 import { createParentGate } from '../gate';
 import { ParentContextForTests } from '../ParentContext';
+import { PhotoLookPage } from '../photo/PhotoLookPage';
 import {
   aiHelpState,
   costLine,
@@ -80,6 +82,7 @@ async function renderAt(path: string, api: Partial<ParentApi>, app?: AppServices
       { path: '/parent/settings', element: <ParentSettings /> },
       { path: '/parent/settings/ai-log', element: <AiLogPage /> },
       { path: '/parent/family', element: <p>family</p> },
+      { path: '/parent/photo-look', element: <PhotoLookPage /> },
     ],
     { initialEntries: [path] },
   );
@@ -389,6 +392,76 @@ describe('Settings, AI help', () => {
       await within(await screen.findByTestId('ai-photo')).findByText(
         /so making a look from a photo can’t be turned on now/,
       ),
+    ).toBeTruthy();
+  });
+
+  it('a look still waits: turned off, the way to take it back stays, and taking it back works', async () => {
+    const app = await boot();
+    await app.store.putSettings({
+      key: 'family',
+      value: { ...(await app.store.familySettings()), 'ai.avatarPhoto': true },
+    });
+    await app.store.append(
+      'avatar.suggestion',
+      {
+        suggestionId: '019c0000-0000-7000-8000-000000005101',
+        action: 'offered',
+        look: {
+          skinTone: 's04',
+          hairStyle: 'curly',
+          hairColor: 'auburn',
+          eyeColor: 'green',
+          eyebrows: 'arched',
+          glasses: 'round',
+          freckles: true,
+        },
+      },
+      { childId: CHILD_K },
+    );
+    const aiConsent = vi.fn(async (_c: AiConsentRequest) => {});
+    await renderAt('/parent/settings', { health: async () => withPhoto(), aiConsent }, app);
+    const sw = await screen.findByRole('switch', { name: PHOTO_LABEL });
+    fireEvent.click(sw);
+    await waitFor(() => expect(aiConsent).toHaveBeenCalledWith({ avatarPhoto: false }));
+    expect(photoSwitch()?.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(await screen.findByRole('link', { name: 'Take back a look you sent' }));
+    expect(await screen.findByText(/is turned off/)).toBeTruthy();
+    const takeBack = await screen.findByRole('button', { name: 'Take it back' });
+    await act(async () => {
+      fireEvent.click(takeBack);
+    });
+    await waitFor(async () =>
+      expect(
+        latestSuggestion(await app.store.eventsOfType(['avatar.suggestion']), CHILD_K)?.state,
+      ).toBe('withdrawn'),
+    );
+    expect((await app.store.familySettings())['ai.avatarPhoto']).toBe(false);
+  });
+
+  it('a look still waits and the server has no key: the way to take it back shows', async () => {
+    const app = await boot();
+    await app.store.append(
+      'avatar.suggestion',
+      {
+        suggestionId: '019c0000-0000-7000-8000-000000005102',
+        action: 'offered',
+        look: {
+          skinTone: 's04',
+          hairStyle: 'curly',
+          hairColor: 'auburn',
+          eyeColor: 'green',
+          eyebrows: 'arched',
+          glasses: 'round',
+          freckles: true,
+        },
+      },
+      { childId: CHILD_K },
+    );
+    await renderAt('/parent/settings', { health: async () => health() }, app);
+    expect(
+      await within(await screen.findByTestId('ai-photo')).findByRole('link', {
+        name: 'Take back a look you sent',
+      }),
     ).toBeTruthy();
   });
 

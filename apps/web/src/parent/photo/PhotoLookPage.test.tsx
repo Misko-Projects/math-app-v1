@@ -22,7 +22,7 @@ import { createParentGate } from '../gate';
 import { ParentContextForTests } from '../ParentContext';
 import { lastLookLine, triesLine } from './model';
 import { PHOTO_WAIT_MS, PhotoLookPage } from './PhotoLookPage';
-import { base64Of } from './shrink';
+import { base64Of, shrinkToJpeg } from './shrink';
 
 /** The redrawn photo: stand-in bytes, not a picture of anyone. */
 const PHOTO_BYTES = new Uint8Array(3000).map((_, i) => (i * 31 + 7) % 251);
@@ -288,6 +288,29 @@ describe('from a photo to a waiting look', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('another child chosen while the photo is still being redrawn: no preview is made of it', async () => {
+    let finish: (photo: Blob) => void = () => {};
+    vi.mocked(shrinkToJpeg).mockImplementationOnce(
+      () => new Promise<Blob>((resolve) => (finish = resolve)),
+    );
+    await renderPage({});
+    const input = (await screen.findAllByLabelText('Choose a photo'))[0] as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], 'face.jpg', { type: 'image/jpeg' });
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+    });
+    const made = vi.mocked(URL.createObjectURL).mock.calls.length;
+    // Ben: the flow for Ada goes away before her photo is ready.
+    await act(async () => {
+      fireEvent.click(screen.getByText('Ben', { exact: true }));
+    });
+    await act(async () => {
+      finish(new Blob([PHOTO_BYTES], { type: 'image/jpeg' }));
+    });
+    expect(vi.mocked(URL.createObjectURL).mock.calls.length).toBe(made);
+    expect(screen.queryByRole('img', { name: /as you chose to send/ })).toBeNull();
   });
 
   it('two taps on Send while the photo is still being read: one request', async () => {

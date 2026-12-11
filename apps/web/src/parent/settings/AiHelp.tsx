@@ -10,11 +10,18 @@
 //
 // Every sentence that names the helper takes its name from `AI_HELPER_NAME`.
 
-import { AI_HELPER_NAME, type FamilySettings, type HealthResponse } from '@number-island/shared';
+import {
+  AI_HELPER_NAME,
+  type FamilySettings,
+  type HealthResponse,
+  waitingSuggestion,
+} from '@number-island/shared';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
+import { useProfiles } from '@/data/hooks';
 import { useParentApi } from '../ParentContext';
 import { clearSaved } from '../summary/useWeeklySummary';
 import { saveFamilySetting } from './model';
@@ -221,6 +228,10 @@ export function AiHelpGroup({
   const photoOff = photoOn ? (
     <Switch label={PHOTO_LABEL} on disabled={busy} onChange={() => turnPhoto(false)} />
   ) : null;
+  // A look sent to a child that still waits can be taken back from the photo page, whatever the
+  // switch, the key, the budget or the connection: so the way there stays while one waits.
+  const lookWaits = useLookWaiting();
+  const takeBack = lookWaits ? <PhotoLinks label="Take back a look you sent" /> : null;
 
   const setMode = (mode: FamilySettings['ai.feedbackMode']) =>
     save(`how ${NAME} talks`, async () => {
@@ -365,6 +376,7 @@ export function AiHelpGroup({
               turned on now. The character creator works as always.
             </p>
             {photoOff}
+            {takeBack}
           </>
         ) : photoState.kind === 'no-key' ? (
           <>
@@ -373,6 +385,7 @@ export function AiHelpGroup({
               server, and the server has none. The character creator works as always.
             </p>
             {photoOff}
+            {takeBack}
           </>
         ) : photoState.kind === 'spent' ? (
           <>
@@ -381,6 +394,7 @@ export function AiHelpGroup({
               from a photo again on the first day of next month.
             </p>
             {photoOff}
+            {takeBack}
           </>
         ) : (
           <>
@@ -397,7 +411,7 @@ export function AiHelpGroup({
               {PHOTO_LIMIT}
               {photoState.monthlyUsd !== null ? ` ${costLine(photoState.monthlyUsd, 'photo')}` : ''}
             </p>
-            {photoOn ? <PhotoLinks /> : null}
+            {photoOn ? <PhotoLinks label="Make a look from a photo" /> : takeBack}
           </>
         )}
       </div>
@@ -408,17 +422,27 @@ export function AiHelpGroup({
 export const SUMMARY_LABEL = 'Weekly summary with AI';
 
 /** The way in: the photo page, which chooses the child. */
-function PhotoLinks() {
+function PhotoLinks({ label }: { label: string }) {
   return (
     <p className="text-base">
       <Link
         to="/parent/photo-look"
         className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4"
       >
-        Make a look from a photo
+        {label}
       </Link>
     </p>
   );
+}
+
+/** True while a look from a photo waits for any child of this family (#24). */
+function useLookWaiting(): boolean {
+  const { store } = useAppServices();
+  const profiles = useProfiles();
+  const events = useLiveQuery(() => store.eventsOfType(['avatar.suggestion']), [store]);
+  if (!events || !profiles) return false;
+  const now = store.now();
+  return profiles.some((p) => waitingSuggestion(events, p.id, now) !== null);
 }
 
 /** Which provider and model the hints go to, and what it does with them; nothing for no model. */

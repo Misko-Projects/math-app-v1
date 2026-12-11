@@ -158,7 +158,15 @@ function PhotoFlow({
   // The preview's object URL lives only while it is shown; leaving the page cancels a request.
   const preview = step.kind === 'chosen' ? step.preview : null;
   useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
-  useEffect(() => () => sending.current?.abort(), []);
+  // Gone (another child, another page): a photo still being redrawn is dropped, never previewed.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      sending.current?.abort();
+    };
+  }, []);
 
   const locked = useMemo(
     () => lockedOptions(content.store.gameData.outfits, collection?.outfitsUnlocked ?? []),
@@ -173,6 +181,7 @@ function PhotoFlow({
     if (!file) return;
     try {
       const photo = await shrinkToJpeg(file);
+      if (gone.current) return;
       setStep({ kind: 'chosen', photo, preview: URL.createObjectURL(photo) });
     } catch (err) {
       recordDiagnostic('photo.decode', err);
