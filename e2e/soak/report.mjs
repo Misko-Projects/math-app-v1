@@ -215,7 +215,11 @@ function measureRun(f) {
 
   // ---- frames per kind of moment ----
   const byKind = {};
-  for (const x of sp) (byKind[kindOf(x.s)] ??= []).push([x.from, x.to]);
+  for (const x of sp) {
+    const k = kindOf(x.s);
+    byKind[k] = byKind[k] ?? [];
+    byKind[k].push([x.from, x.to]);
+  }
   for (const [k, ranges] of Object.entries(byKind)) {
     const st = frameStats(f.probe.frames, ranges);
     if (st) out.frames[k] = st;
@@ -384,7 +388,8 @@ const pooled = {};
 for (const r of runs)
   for (const [k, v] of Object.entries(r.frames)) {
     const key = `${r.kind}|${k}`;
-    const p = (pooled[key] ??= { frames: 0, p95: [], worst: 0, below30ms: 0 });
+    pooled[key] = pooled[key] ?? { frames: 0, p95: [], worst: 0, below30ms: 0 };
+    const p = pooled[key];
     p.frames += v.frames;
     p.p95.push(v.p95);
     p.worst = Math.max(p.worst, v.worst ?? 0);
@@ -412,11 +417,11 @@ md.push(
   '|---|---|---|---|---|---|---|---|---|',
 );
 for (const r of runs.filter((x) => x.kind === 'plain' || x.kind === 'soak'))
-  r.requests.forEach((q, i) =>
+  r.requests.forEach((q, i) => {
     md.push(
       `| ${r.run} | ${i + 1} | ${q.workshop} | ${fmt(q.tapToWidgetMs)} | ${fmt(q.tapToAnswerableMs)} | ${q.items} | ${q.wrongFirst} | ${q.opaque.join(',') || '–'} | ${q.end} |`,
-    ),
-  );
+    );
+  });
 md.push('', '## Heap and console', '');
 for (const r of runs.filter((x) => x.kind === 'soak' || x.kind === 'plain'))
   md.push(
