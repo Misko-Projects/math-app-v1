@@ -1,5 +1,5 @@
-// Settings, "AI help" (07 §2, §5, §7, §8.6): the helper's hints for the children and the weekly
-// summary for the parent, each off by default. Turning one on posts the parent's consent for that
+// Settings, "AI help" (07 §2, §4, §5, §7, §8.6): the helper's hints for the children, the weekly
+// summary for the parent and making a look from a photo (#24), each off by default. Turning one on posts the parent's consent for that
 // feature to the server (only a parent session can; the server merges it, so the other feature's
 // consent stays as it was) and then writes the synced family switch (`ai.feedback`,
 // `ai.parentSummary`); turning it off writes the switch first (every tablet stops after a sync)
@@ -47,12 +47,26 @@ export function usd(amount: number): string {
   return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
 }
 
-/** The month's cap, for the whole family (hints and the summary share it). */
-export function costLine(monthlyUsd: number, feature: 'feedback' | 'summary' = 'feedback'): string {
-  return feature === 'feedback'
-    ? `It costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the hints stop until the next month.`
-    : `All AI together costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the summary made by Number Island shows until the next month.`;
+/** The month's cap, for the whole family (every AI feature shares it). */
+export function costLine(
+  monthlyUsd: number,
+  feature: 'feedback' | 'summary' | 'photo' = 'feedback',
+): string {
+  if (feature === 'feedback')
+    return `It costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the hints stop until the next month.`;
+  if (feature === 'summary')
+    return `All AI together costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the summary made by Number Island shows until the next month.`;
+  return `All AI together costs at most ${usd(monthlyUsd)} a month for your whole family. After that, making a look from a photo stops until the next month.`;
 }
+
+/** Making a look from a photo (07 §4, #24): the switch's label, hint and what is sent. */
+export const PHOTO_LABEL = 'Make a look from a photo';
+export const PHOTO_IS =
+  'A photo of your child suggests a look in their character creator. Your child changes anything and taps Done. No picture of your child is made.';
+export const PHOTO_SENT =
+  'What is sent: one photo, made smaller, with where and when it was taken removed. Only the creator’s choices come back: skin colour, hair, eye colour, eyebrows, glasses and freckles. The photo is not kept on this device or on your Number Island server. The suggested look is kept with your family’s data like any other look.';
+/** The photo's own limit, under the family's monthly cap. */
+export const PHOTO_LIMIT = 'At most 3 photos a day.';
 
 type State =
   | { kind: 'checking' }
@@ -63,7 +77,7 @@ type State =
 
 export function aiHelpState(
   health: HealthResponse | null | 'unreachable',
-  feature: 'feedback' | 'summary' = 'feedback',
+  feature: 'feedback' | 'summary' | 'vision' = 'feedback',
 ): State {
   if (health === null) return { kind: 'checking' };
   if (health === 'unreachable') return { kind: 'unreachable' };
@@ -179,6 +193,32 @@ export function AiHelpGroup({
   };
   const summaryOff = summaryOn ? (
     <Switch label={SUMMARY_LABEL} on disabled={busy} onChange={() => turnSummary(false)} />
+  ) : null;
+
+  const photoState = aiHelpState(health, 'vision');
+  const photoOn = value['ai.avatarPhoto'];
+  const turnPhoto = (next: boolean) => {
+    setBusy(true);
+    save('making a look from a photo', async () => {
+      try {
+        if (next) {
+          await aiConsent({ avatarPhoto: true });
+          await saveFamilySetting(store, { 'ai.avatarPhoto': true });
+          void sync.syncNow('manual');
+        } else {
+          await saveFamilySetting(store, { 'ai.avatarPhoto': false });
+          void sync.syncNow('manual');
+          await aiConsent({ avatarPhoto: false }).catch((e: unknown) =>
+            recordDiagnostic('settings.ai', e),
+          );
+        }
+      } finally {
+        setBusy(false);
+      }
+    });
+  };
+  const photoOff = photoOn ? (
+    <Switch label={PHOTO_LABEL} on disabled={busy} onChange={() => turnPhoto(false)} />
   ) : null;
 
   const setMode = (mode: FamilySettings['ai.feedbackMode']) =>
@@ -316,14 +356,69 @@ export function AiHelpGroup({
           </>
         )}
       </div>
-      <p className="text-base text-ink-soft">
-        Making a character from a photo is not available yet.
-      </p>
+      <div className="flex flex-col gap-4 border-t-2 border-sand-deep pt-4" data-testid="ai-photo">
+        {photoState.kind === 'checking' ? null : photoState.kind === 'unreachable' ? (
+          <>
+            <p className="text-lg">
+              Couldn’t reach your Number Island server, so making a look from a photo can’t be
+              turned on now. The character creator works as always.
+            </p>
+            {photoOff}
+          </>
+        ) : photoState.kind === 'no-key' ? (
+          <>
+            <p className="text-lg">
+              Making a look from a photo needs an AI key from Anthropic on your Number Island
+              server, and the server has none. The character creator works as always.
+            </p>
+            {photoOff}
+          </>
+        ) : photoState.kind === 'spent' ? (
+          <>
+            <p className="text-lg">
+              This month’s AI budget of {usd(photoState.monthlyUsd)} is used up. You can make a look
+              from a photo again on the first day of next month.
+            </p>
+            {photoOff}
+          </>
+        ) : (
+          <>
+            <Switch
+              label={PHOTO_LABEL}
+              hint={PHOTO_IS}
+              on={photoOn}
+              disabled={busy}
+              onChange={turnPhoto}
+            />
+            <p className="text-base">{PHOTO_SENT}</p>
+            <ProviderLine model={photoState.model} />
+            <p className="text-base">
+              {PHOTO_LIMIT}
+              {photoState.monthlyUsd !== null ? ` ${costLine(photoState.monthlyUsd, 'photo')}` : ''}
+            </p>
+            {photoOn ? <PhotoLinks /> : null}
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
 export const SUMMARY_LABEL = 'Weekly summary with AI';
+
+/** The way in: the photo page, which chooses the child. */
+function PhotoLinks() {
+  return (
+    <p className="text-base">
+      <Link
+        to="/parent/photo-look"
+        className="inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4"
+      >
+        Make a look from a photo
+      </Link>
+    </p>
+  );
+}
 
 /** Which provider and model the hints go to, and what it does with them; nothing for no model. */
 export function ProviderLine({ model }: { model: string | null }) {

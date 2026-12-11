@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AvatarSuggestion } from '../avatar';
-import { type AvatarOption, AVATAR_OPTIONS } from './options';
+import { AVATAR_OPTIONS, type AvatarOption } from './options';
 
 /*
  * The photo → look reply (07 §4, #24). The provider's JSON schema and the server's check are the

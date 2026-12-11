@@ -2,18 +2,18 @@ import {
   type AiFeedbackRequest,
   type AiFeedbackResponse,
   type AvatarFromPhotoResponse,
-  avatarFromPhotoRequestSchema,
-  avatarVisionSchema,
-  suggestionFromVision,
   aiConsentRequestSchema,
   aiFeedbackOutputSchema,
   aiFeedbackRequestSchema,
+  avatarFromPhotoRequestSchema,
+  avatarVisionSchema,
   type FamilySettings,
   familySettingsSchema,
   type OkResponse,
   type ParentSummaryRequest,
   type ParentSummaryResponse,
   parentSummaryRequestSchema,
+  suggestionFromVision,
 } from '@number-island/shared';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -38,7 +38,6 @@ import { buildFeedbackInput } from '../ai/feedback/request';
 import { validateFeedback } from '../ai/feedback/validate';
 import { contentGate } from '../ai/feedback/vocabulary';
 import { aiGuard } from '../ai/guard';
-import { AiCallError } from '../ai/types';
 import {
   liveChildren,
   returnWeekSlot,
@@ -49,6 +48,7 @@ import {
 import { buildSummaryInput } from '../ai/summary/input';
 import { SUMMARY_MAX_TOKENS, SUMMARY_SYSTEM_PROMPT } from '../ai/summary/prompt';
 import { summaryOutputSchema, validateSummary } from '../ai/summary/validate';
+import { AiCallError } from '../ai/types';
 import { requireDevice, requireParent } from '../auth/middleware';
 import type { Db } from '../db/client';
 import { settings } from '../db/schema';

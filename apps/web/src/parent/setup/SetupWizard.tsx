@@ -21,6 +21,10 @@ import { listNames } from '../ParentHome';
 import {
   costLine,
   HINTS_ARE,
+  PHOTO_IS,
+  PHOTO_LABEL,
+  PHOTO_LIMIT,
+  PHOTO_SENT,
   ProviderLine,
   SUMMARY_IS,
   SUMMARY_LIMIT,
@@ -622,11 +626,10 @@ const AI_FEATURES: {
   },
   {
     key: 'avatarPhoto',
-    title: 'Make a character from a photo',
-    body: 'In the parent area, a photo suggests a look for the character creator. The photo is never stored. Not available yet: it stays off, and you can turn it on in Settings once it is.',
+    title: PHOTO_LABEL,
+    body: `${PHOTO_IS} ${PHOTO_SENT}`,
     provider: 'vision',
     keyName: 'ANTHROPIC_API_KEY',
-    available: false,
   },
 ];
 
@@ -662,7 +665,7 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
         setChoices((c) => ({
           feedback: c.feedback && h.ai.feedback && !budgetSpent(h, 'feedback'),
           parentSummary: c.parentSummary && h.ai.summary && !budgetSpent(h, 'parentSummary'),
-          avatarPhoto: false,
+          avatarPhoto: c.avatarPhoto && h.ai.vision && !budgetSpent(h, 'avatarPhoto'),
         }));
       },
       () => {
@@ -714,7 +717,9 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
                     <span className="block text-base">
                       {f.key === 'parentSummary'
                         ? `${SUMMARY_LIMIT} ${costLine(health.aiBudget.monthlyUsd, 'summary')}`
-                        : costLine(health.aiBudget.monthlyUsd)}
+                        : f.key === 'avatarPhoto'
+                          ? `${PHOTO_LIMIT} ${costLine(health.aiBudget.monthlyUsd, 'photo')}`
+                          : costLine(health.aiBudget.monthlyUsd)}
                     </span>
                   ) : null}
                 </span>
@@ -768,8 +773,7 @@ export function AiStep({ onDone }: { onDone: (choices: AiChoices) => Promise<voi
             const chosen: AiChoices = {
               feedback: choices.feedback && keyFor('feedback'),
               parentSummary: choices.parentSummary && keyFor('parentSummary'),
-              // Not available yet: never consented to here.
-              avatarPhoto: false,
+              avatarPhoto: choices.avatarPhoto && keyFor('avatarPhoto'),
             };
             // The server needs the parent's consent as well as the family switch (07 §8.6): post
             // what the parent chose first, so a switch that is on works. All off: nothing to post.

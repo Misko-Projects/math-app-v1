@@ -6,14 +6,18 @@
 // Done saves the look on the profile (`store.setAvatar`, LWW like the guide) and, when it changed,
 // appends one `avatar.updated` event; both are local first, so offline works. Home, a reload or
 // leaving the route writes nothing. The session's wind-down waits until the child leaves.
+//
+// Opened on a look from a photo (#24): Done also writes `avatar.suggestion` `used`, and Home writes
+// `kept` and saves nothing, so the look stops waiting and the parent page can say what happened.
+// A reload writes nothing: the look still waits, for the next arrival.
 
 import {
   type AvatarSpec,
-  type AvatarSuggestion,
   type ChildProfile,
   creatorStartFromSuggestion,
   type GameData,
   lockedOptions,
+  type SuggestionRecord,
   sameLook,
 } from '@number-island/shared';
 import {
@@ -90,8 +94,8 @@ export default function CreatorScreen({
   child: ChildProfile;
   /** The first visit (05 §10 step 2): no Home, Done is the way on. */
   first: boolean;
-  /** A photo suggestion (#24) to start from; Done then saves with source `photo-suggestion`. */
-  suggestion: AvatarSuggestion | null;
+  /** A look from a photo (#24) to start from; Done then saves with source `photo-suggestion`. */
+  suggestion: SuggestionRecord | null;
   /** After Done (saved) or Home (nothing written). */
   onDone: () => void;
   onWindDown: (reason: WindDownReason) => void;
@@ -110,12 +114,30 @@ export default function CreatorScreen({
   // The visit's starting look is fixed when it opens (a sync landing mid-visit does not reset it).
   const initial = useRef<AvatarSpec | null>(null);
   initial.current ??= suggestion
-    ? creatorStartFromSuggestion(child.avatar, suggestion, locked)
+    ? creatorStartFromSuggestion(child.avatar, suggestion.look, locked)
     : child.avatar;
 
   const finish = useCallback(() => {
     if (!leave()) onDone();
   }, [leave, onDone]);
+
+  /** The look from a photo stops waiting: `used` after Done, `kept` after Home. */
+  const close = useCallback(
+    async (action: 'used' | 'kept') => {
+      if (!suggestion) return;
+      await store
+        .append(
+          'avatar.suggestion',
+          { suggestionId: suggestion.suggestionId, action },
+          { childId: child.id },
+        )
+        .catch((e: unknown) => recordDiagnostic('avatar.suggestion', e));
+    },
+    [store, suggestion, child.id],
+  );
+  const home = useCallback(() => {
+    void close('kept').then(finish);
+  }, [close, finish]);
 
   /** Saves, then leaves; false (stay, the work kept) when the save failed. */
   const done = useCallback(
@@ -138,10 +160,11 @@ export default function CreatorScreen({
       } finally {
         busy.current = false;
       }
+      await close('used');
       finish();
       return true;
     },
-    [child, store, suggestion, finish],
+    [child, store, suggestion, finish, close],
   );
 
   return (
@@ -151,7 +174,7 @@ export default function CreatorScreen({
       earn={earn}
       buddies={buddies}
       onDone={done}
-      {...(first ? {} : { onHome: finish })}
+      {...(first ? {} : { onHome: home })}
     />
   );
 }
