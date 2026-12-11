@@ -591,7 +591,7 @@ export function IslandHub({
     const resident = gameData.residents.find((r) => r.id === request.residentId);
     const family = familyNumber(resident ? pebblingFromResident(resident) : null);
     // Where it is played, last (its building's own name clip), as the card shows it (#34).
-    const place = requestPlace(request, gameData, island);
+    const place = requestPlace(request, gameData, island, mini?.requestId === request.id);
     // One line, said now: it replaces what is being said (phrases would otherwise wait their
     // turn), and whatever is said next (another speaker, a button's name) replaces all of it.
     audio.cancelSpeech();
@@ -613,7 +613,8 @@ export function IslandHub({
         const names = rewardWords(request.reward, gameData).map((key) => text(key));
         const spec = resident ? pebblingFromResident(resident) : null;
         const family = familyNumber(spec);
-        const place = requestPlace(request, gameData, island);
+        // A strand's mini-placement is played on the pier's question screen: its card says so.
+        const place = requestPlace(request, gameData, island, mini?.requestId === request.id);
         return {
           id: request.id,
           // A Ten Turtle family's number is part of its name (its tag): said with it. The place
@@ -630,7 +631,7 @@ export function IslandHub({
           place: place ? { art: place.art, stage: place.stage, name: place.name } : null,
         };
       }) ?? null,
-    [requests, gameData, text, island],
+    [requests, gameData, text, island, mini],
   );
 
   const goHome = async () => {

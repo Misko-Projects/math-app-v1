@@ -1,4 +1,5 @@
 import './island.test-support';
+import type { PlannedRequest } from '@number-island/shared';
 import {
   act,
   cleanup,
@@ -25,13 +26,22 @@ import { FIRST_PROBLEM_BUDGET_MS, firstProblem } from './firstProblem';
 import { type Hub, useHub } from './hub';
 import { type IslandNameChoice, markWelcomed } from './naming/names';
 import { PlayLayout } from './PlayLayout';
-import { type IslandPlan, planIslandRequests } from './planRequests';
+import { type IslandPlan, planIslandRequests, type StrandRules, strandStep } from './planRequests';
 import { displacedFor } from './shared/family';
 
 // The island's planner, called through: the tests can see when the island plans and with what.
+// Its strand step too: a test can hand the island a strand's mini-placement (#34).
+const strandSpy = vi.hoisted(() => ({
+  actual: null as unknown as typeof import('./planRequests').strandStep,
+}));
 vi.mock('./planRequests', async (original) => {
   const actual = await original<typeof import('./planRequests')>();
-  return { ...actual, planIslandRequests: vi.fn(actual.planIslandRequests) };
+  strandSpy.actual = actual.strandStep;
+  return {
+    ...actual,
+    planIslandRequests: vi.fn(actual.planIslandRequests),
+    strandStep: vi.fn(actual.strandStep),
+  };
 });
 
 // The badge back-fill, called through: a test can see when it starts.
@@ -334,6 +344,41 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     expect(`building/${router.state.location.pathname.split('/').at(-1)}`).toBe(shown);
   });
 
+  it("a strand's mini-placement planned for a workshop shows and says the pier, where it is played (#34)", async () => {
+    // The strand rules pick the first request planned for a workshop other than the pier: the
+    // tap opens the placement on the pier's question screen, not that workshop.
+    let picked: string | null = null;
+    vi.mocked(strandStep).mockImplementation(async (...args) => {
+      const step = await strandSpy.actual(...args);
+      const strands = {
+        findMiniPlacement: (_engine: unknown, input: { requests: readonly PlannedRequest[] }) => {
+          const r = input.requests.find((q) => q.workshopId !== 'practice-pier');
+          picked = r?.id ?? null;
+          return r ? { requestId: r.id, strand: 'ADD', placementId: 'mini-1' } : null;
+        },
+      } as unknown as StrandRules;
+      return { ...step, strands };
+    });
+    try {
+      const { app } = await renderHome();
+      const phrases = vi.spyOn(app.audio, 'sayPhrases');
+      const all = await bubbles();
+      expect(picked).not.toBeNull();
+      const card = all.find((b) => b.getAttribute('data-request') === picked) as HTMLElement;
+      expect(card).toBeDefined();
+      expect(card.querySelector('.ni-place-tag')?.getAttribute('data-place')).toBe(
+        'building/practice-pier',
+      );
+      expect(card.getAttribute('aria-label')).toMatch(/ Practice Pier$/);
+      fireEvent.click(
+        within(card.closest('li') as HTMLElement).getByRole('button', { name: 'Hear it again' }),
+      );
+      expect(phrases.mock.calls[0]?.[0]?.at(-1)).toEqual({ id: 'game.building.practice-pier' });
+    } finally {
+      vi.mocked(strandStep).mockImplementation(strandSpy.actual);
+    }
+  });
+
   it('the speaker beside a resident says the request and the material as one line that a new one replaces', async () => {
     const { app, say } = await renderHome();
     const phrases = vi.spyOn(app.audio, 'sayPhrases');
@@ -347,16 +392,20 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     // One call for the whole line: speech that comes after it (another speaker, the Storehouse's
     // name) replaces all of it, and nothing of it is said later.
     expect(phrases).toHaveBeenCalledTimes(1);
+    // Last, the place its own card shows (its tag), never a fixed or a neighbour's place (#34).
+    const placeSaid = (bubble: HTMLElement | undefined) =>
+      `game.building.${bubble?.querySelector('.ni-place-tag')?.getAttribute('data-place')?.replace('building/', '')}`;
     expect(phrases.mock.calls[0]?.[0]).toEqual([
       { id: 'req.help' },
       { id: expect.stringMatching(/^game\.material\.(stone|light)$/) },
-      { id: expect.stringMatching(/^game\.building\.(road-crew|lantern-grove|practice-pier)$/) },
+      { id: placeSaid(first) },
     ]);
     // Phrases wait their turn behind speech in progress, so each replay cancels that first.
     const cancel = vi.spyOn(app.audio, 'cancelSpeech');
     fireEvent.click(speaker(second));
     await settle();
     expect(phrases).toHaveBeenCalledTimes(2);
+    expect(phrases.mock.calls[1]?.[0]?.at(-1)).toEqual({ id: placeSaid(second) });
     expect(cancel).toHaveBeenCalled();
     expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
       phrases.mock.invocationCallOrder[1] as number,

@@ -221,6 +221,23 @@ describe('requestPlace: a card names where the tap takes the child (#34)', () =>
     });
   });
 
+  it("a strand's mini-placement is played on the pier's question screen: its card shows the pier", () => {
+    // The plan gives it a workshop the strand plays in; the tap opens the placement instead.
+    const routed = routeRequest(asked('brick-factory', 'MDA.15'));
+    expect(routed.workshopId).toBe('brick-factory');
+    const island = {
+      buildings: {
+        a: { buildingId: 'brick-factory', plot: [1, 1], level: 2, placedBy: null, ts: 1 },
+      },
+    } as never;
+    expect(requestPlace(routed, content, island, true)).toEqual({
+      art: 'building/practice-pier',
+      stage: 1,
+      name: 'game.building.practice-pier',
+    });
+    expect(requestPlace(routed, content, island, false)?.name).toBe('game.building.brick-factory');
+  });
+
   it('every workshop a request can go to has a place, drawn by the kit', () => {
     for (const w of WORKSHOPS) {
       const place = requestPlace({ workshopId: w.id }, content, undefined);

@@ -10,7 +10,9 @@
 // - Every card says where it is played (#34): the routed request's workshop, drawn as its own
 //   building at the level it stands, and named by its building's name. A request a workshop
 //   does not play goes to the Practice Pier and still pays that workshop's material, so a card
-//   with bricks can be played on the pier; the place tells the child before the tap.
+//   with bricks can be played on the pier; the place tells the child before the tap. A strand's
+//   mini-placement (04 §4) is played on the pier's question screen whatever its workshop, so
+//   its card shows the pier.
 
 import type {
   GameData,
@@ -30,18 +32,24 @@ export interface RequestPlace {
   name: NarrationKey;
 }
 
+/** The workshop whose question screen a strand's mini-placement plays on. */
+const PLACEMENT_WORKSHOP = 'practice-pier';
+
 /**
  * Where a request is played: the building of its `workshopId`, which is the workshop the tap
- * opens (the routed one), so the card can never name another place. Null when no building is
- * that workshop's.
+ * opens (the routed one), so the card can never name another place. A strand's mini-placement
+ * (`miniPlacement`) plays on the pier's question screen instead (`WorkshopHost`'s
+ * `HostedPlacement`), so its place is the pier. Null when no building is that workshop's.
  */
 export function requestPlace(
   request: Pick<PlannedRequest, 'workshopId'>,
   gameData: Pick<GameData, 'buildings'>,
   island: Pick<IslandState, 'buildings'> | undefined,
+  miniPlacement = false,
 ): RequestPlace | null {
+  const workshopId = miniPlacement ? PLACEMENT_WORKSHOP : request.workshopId;
   const building = gameData.buildings.find(
-    (b) => b.kind === 'workshop' && b.workshopId === request.workshopId,
+    (b) => b.kind === 'workshop' && b.workshopId === workshopId,
   );
   if (!building) return null;
   const levels = Object.values(island?.buildings ?? {})
