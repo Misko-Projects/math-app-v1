@@ -55,6 +55,7 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import { firstProblem } from '@/island/firstProblem';
 import { type AnswerTime, createAnswerTime } from '@/runner/answerTime';
 import { createIdleWatch, type IdleWatch } from '@/runner/idleWatch';
+import { createItemSpan, type ItemSpan } from '@/runner/itemSpan';
 import { createSayAgain, type SayAgain } from '@/runner/sayAgain';
 import type {
   PierItemTask,
@@ -248,6 +249,19 @@ export function RequestPlay({
   const trace = useRef<InteractionEvent[]>([]);
   const runnerNow = useRef(runner);
   runnerNow.current = runner;
+  // Math time (04 §7a): each item's span, from its prompt to the end of its feedback.
+  const spanRef = useRef<ItemSpan | null>(null);
+  spanRef.current ??= createItemSpan({
+    now: clockNow,
+    record: (ms) => runnerNow.current.itemTime(ms),
+    schedule: (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    },
+  });
+  const span = spanRef.current;
+  // Left any way (Home, the browser's back button): the item on screen still counts up to now.
+  useEffect(() => () => span.end(), [span]);
   // The long-idle signal (04 §6.4 rule 4): 45 s of visible time without a touch while answering.
   const idle = useRef<IdleWatch | null>(null);
   useEffect(() => {
@@ -301,6 +315,7 @@ export function RequestPlay({
     if (!item) return;
     let alive = true;
     playing.current += 1;
+    span.start();
     trace.current = [];
     setCue(null);
     setLine(null);
@@ -346,7 +361,7 @@ export function RequestPlay({
       alive = false;
       playing.current += 1;
     };
-  }, [item, audio, setPhase, time]);
+  }, [item, audio, setPhase, time, span]);
 
   /** Speaks a line with its words in the bubble; resolves when it has been said. */
   const sayLine = useCallback(
@@ -461,6 +476,7 @@ export function RequestPlay({
     }
     setLine(null);
     setPhase('feedback');
+    span.endAfter(Promise.resolve());
   };
 
   // Leaving another way than Home (the browser's back button) still completes the request: the
@@ -513,6 +529,7 @@ export function RequestPlay({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new step is what plays
   useEffect(() => {
     if (!step || started.current === step) return;
+    span.start();
     started.current = step;
     playing.current += 1;
     const mine = playing.current;
@@ -550,6 +567,7 @@ export function RequestPlay({
     if (result === 'done') {
       audio.sfx('chime');
       setCue({ kind: 'right', say: undefined });
+      span.endAfter(Promise.resolve());
       setPhase('feedback');
     } else if (result === 'again') {
       setMissed(itemKey);
@@ -586,13 +604,14 @@ export function RequestPlay({
 
   const end = useCallback(
     (r: PierTaskRunner) => {
+      span.end();
       setTask(null);
       r.finish().then((s) => {
         setSummary(s);
         speak(lineFor(s));
       }, raise);
     },
-    [raise, speak, lineFor],
+    [raise, speak, lineFor, span],
   );
 
   const onResponse = (response: ResponseValue) => {
@@ -650,7 +669,9 @@ export function RequestPlay({
         if (fb.correct) audio.sfx('chime');
         setCue({ kind: fb.correct ? 'right' : 'onward', say: fb.say.key });
         setPhase('feedback');
-        speak(fb.say.key);
+        // The item's math time ends with its feedback: at Next, or 1.5 s after this line (04 §7a).
+        const key = fb.say.key;
+        span.endAfter(key ? audio.say(key).catch(() => {}) : Promise.resolve());
       }
     }, raise);
   };
@@ -676,6 +697,7 @@ export function RequestPlay({
   const goNext = () => {
     if (phaseNow.current !== 'feedback') return;
     dismissHelper();
+    span.end();
     // After the easy item that follows a frustration signal: offer a break first.
     if (runner.breakOffered()) {
       setPhase('prompt');
@@ -724,6 +746,7 @@ export function RequestPlay({
   }, [helperUp, dismissHelper]);
 
   const leave = () => {
+    span.end();
     left.current = true;
     dismissHelper();
     playing.current += 1;
