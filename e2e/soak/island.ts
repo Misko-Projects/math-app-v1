@@ -309,6 +309,26 @@ export async function settleHome(page: Page, polls = 240): Promise<string[] | nu
     }
     const goOn = page.getByRole('button', { name: 'Go on', exact: true });
     if (await goOn.isVisible().catch(() => false)) await goOn.click().catch(() => {});
+    // The festival scene after a festival request: its card, then home.
+    if (
+      await page
+        .getByTestId('festival-scene')
+        .isVisible()
+        .catch(() => false)
+    ) {
+      const okay = page.getByRole('button', { name: 'Okay!', exact: true });
+      const goHome = page.getByRole('button', { name: 'Go home', exact: true });
+      await page.waitForTimeout(1500);
+      if (await okay.isVisible().catch(() => false)) {
+        await okay.click().catch(() => {});
+        tapped.push('festival-okay');
+        await page.waitForTimeout(1000);
+      }
+      if (await goHome.isVisible().catch(() => false)) {
+        await goHome.click().catch(() => {});
+        tapped.push('festival-home');
+      }
+    }
     await page.waitForTimeout(250);
   }
   return tapped;
