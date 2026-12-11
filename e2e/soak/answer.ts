@@ -81,11 +81,35 @@ async function orderRight(stage: Locator, item: GeneratedItem): Promise<boolean>
   return true;
 }
 
+/** Make a set: things from the heap into the container (or back) until it holds `count`. */
+async function makeSet(stage: Locator, count: number): Promise<boolean> {
+  const board = stage.locator('.ni-mset');
+  const inside = board.locator('[data-place-item]:not(.ni-mset__heap [data-place-item])');
+  for (let i = 0; i < 30; i += 1) {
+    const n = await inside.count();
+    if (n === count) return true;
+    if (n < count) {
+      const spare = board.locator('.ni-mset__heap [data-place-item]');
+      if ((await spare.count()) === 0) return false;
+      await spare.first().click();
+      await board.locator('[data-place-target="container"]').click();
+    } else {
+      await inside.last().click();
+      await board.locator('[data-place-target="pile"]').click();
+    }
+  }
+  return false;
+}
+
 /** Answers the item right in its widget. False: this script does not drive that widget yet. */
 export async function answerByItem(stage: Locator, item: GeneratedItem): Promise<boolean> {
   const a = item.answer as Answer;
   const f = item.widget.format;
   if (f === 'order') return orderRight(stage, item);
+  if (f === 'make-set' && a.kind === 'state') {
+    const count = (a.target as { count?: number }).count;
+    if (typeof count === 'number') return makeSet(stage, count);
+  }
   if (f === 'number-line-place' && a.kind === 'placement') {
     await plantAt(stage, a.value);
     return true;

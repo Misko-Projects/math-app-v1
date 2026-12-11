@@ -28,6 +28,11 @@ export interface WorkshopPlan {
   build: string | null;
   /** An earlier practice try on this template: the request opens with practice, not the lesson. */
   past?: string;
+  /**
+   * The skills a parent marked mastered (default: every skill but `skill`). The two workshops that
+   * work from the start get a new child's request as their specs seed it.
+   */
+  mastered?: string[];
   /** Extra events (the orchard's placement, the first home). */
   extra?: (childId: string) => SeedEvent[];
 }
@@ -43,8 +48,8 @@ const placed = (childId: string, id: string, plot: [number, number]): SeedEvent 
  * pier: a skill no built workshop hosts goes there (05 §4), here telling time without the tower.
  */
 export const WORKSHOPS: WorkshopPlan[] = [
-  { id: 'road-crew', skill: 'CNT.07', skillGrade: 'K', build: null },
-  { id: 'lantern-grove', skill: 'SUB.01', skillGrade: 'K', build: null },
+  { id: 'road-crew', skill: 'CNT.01', skillGrade: 'K', build: null, mastered: [] },
+  { id: 'lantern-grove', skill: 'SUB.01', skillGrade: 'K', build: null, mastered: ['CNT.01'] },
   {
     id: 'ten-boat-dock',
     skill: 'CPS.03',
@@ -122,13 +127,11 @@ export async function seedTour(page: Page, grade: Grade, w: WorkshopPlan): Promi
     ...(w.extra?.(c) ?? []).filter(
       (e) => e.type === 'building.placed' || e.type === 'resident.arrived',
     ),
-    ...skillIds()
-      .filter((id) => id !== w.skill)
-      .map((skillId) => ({
-        type: 'skill.override',
-        childId: c,
-        payload: { skillId, to: 'mastered' },
-      })),
+    ...(w.mastered ?? skillIds().filter((id) => id !== w.skill)).map((skillId) => ({
+      type: 'skill.override',
+      childId: c,
+      payload: { skillId, to: 'mastered' },
+    })),
     ...(w.past ? [pastAttempt(c, w.past, 0) as unknown as SeedEvent] : []),
     ...(w.extra?.(c) ?? []).filter(
       (e) => e.type !== 'building.placed' && e.type !== 'resident.arrived',

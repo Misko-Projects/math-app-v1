@@ -173,17 +173,24 @@ export function probe(): void {
     return (origConnect as any).call(this, dest, ...rest);
   } as typeof origConnect;
 
+  /** The bus a source reaches (breadth first through what it connects to), and the gains on the way. */
   const route = (src: AudioNode) => {
-    let node: AudioNode | undefined = src;
-    let gain = 1;
-    for (let hop = 0; hop < 8 && node; hop += 1) {
-      const bus = buses.get(node);
-      if (bus === 'voice' || bus === 'sfx' || bus === 'music') {
-        return { bus, gain, busGain: (node as GainNode).gain.value };
+    let level: { node: AudioNode; gain: number }[] = [{ node: src, gain: 1 }];
+    const seen = new Set<AudioNode>();
+    for (let hop = 0; hop < 12 && level.length > 0; hop += 1) {
+      const next: { node: AudioNode; gain: number }[] = [];
+      for (const { node, gain } of level) {
+        if (seen.has(node)) continue;
+        seen.add(node);
+        const bus = buses.get(node);
+        if (bus === 'voice' || bus === 'sfx' || bus === 'music') {
+          return { bus, gain, busGain: (node as GainNode).gain.value };
+        }
+        if (bus === 'duck') return { bus: 'music' as const, gain, busGain: null };
+        const g = node instanceof GainNode && node !== src ? gain * node.gain.value : gain;
+        for (const d of edges.get(node) ?? []) next.push({ node: d, gain: g });
       }
-      if (bus === 'duck') return { bus: 'music' as const, gain, busGain: null };
-      if (node instanceof GainNode && node !== src) gain *= node.gain.value;
-      node = edges.get(node)?.[0];
+      level = next;
     }
     return { bus: 'other' as const, gain: null, busGain: null };
   };
@@ -199,22 +206,6 @@ export function probe(): void {
     const begin = at(node, when);
     const buffer = node instanceof AudioBufferSourceNode ? node.buffer : null;
     const file = buffer ? (fileOf.get(buffer) ?? null) : null;
-    // Music plays many notes: only its count matters (the sfx and voice lines are kept whole).
-    if (r.bus === 'music') {
-      soak.sounds.push({
-        id: nextId++,
-        bus: 'music',
-        kind,
-        file: null,
-        t: begin,
-        dur: null,
-        stopAt: null,
-        end: null,
-        gain: r.gain,
-        busGain: r.busGain,
-      });
-      return;
-    }
     const sound: ProbeSound = {
       id: nextId++,
       bus: r.bus,
@@ -228,7 +219,17 @@ export function probe(): void {
       busGain: r.busGain,
     };
     soak.sounds.push(sound);
+    // A source may be connected after its start is scheduled: routed again once it has been.
+    const reroute = () => {
+      if (sound.bus !== 'other') return;
+      const again = route(node);
+      sound.bus = again.bus;
+      sound.gain = again.gain;
+      sound.busGain = again.busGain;
+    };
+    if (r.bus === 'other') setTimeout(reroute, 0);
     node.addEventListener('ended', () => {
+      reroute();
       sound.end = performance.now();
     });
     const origStop = node.stop;

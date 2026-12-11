@@ -93,6 +93,7 @@ async function oneRequest(page: Page, rec: Recorder, how: 'tap' | 'festival'): P
     shot: (label) => rec.shot(label),
   });
   log.requestId = picked.id;
+  if (how === 'tap') log.workshop = picked.workshop;
   await rec.note('request-end', log);
   if (log.end === 'summary') {
     await page.waitForTimeout(1500);
