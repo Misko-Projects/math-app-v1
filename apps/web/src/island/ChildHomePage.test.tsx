@@ -713,7 +713,10 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     // Enabled once the island and the Storehouse are read.
     await waitFor(() => expect(open.disabled).toBe(false));
     fireEvent.click(open);
-    return screen.findByTestId('build-sheet');
+    const sheet = await screen.findByTestId('build-sheet');
+    // The sheet becomes modal on the frame after it shows (#34).
+    await waitFor(() => expect(sheet.closest('dialog')?.open).toBe(true));
+    return sheet;
   };
   /** The card of a building, paging forward through the sheet until it shows. */
   const cardOf = (sheet: HTMLElement, id: string) => {
