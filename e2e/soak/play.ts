@@ -141,7 +141,12 @@ async function reaction(page: Page): Promise<string | null> {
     if (!pier) return null;
     const who = pier.querySelector('[data-character="guide"], [data-buddy], [data-pebbling]');
     if (!who) return null;
-    return `${who.getAttribute('data-character') ?? who.getAttribute('data-buddy') ?? 'pebbling'}:${who.getAttribute('data-mood') ?? ''}`;
+    // Each drawing gets a number once: the same mood shown again (a think on the second wrong try
+    // remounts the overlay) is a new reaction, not the old one still on screen.
+    const tagged = who as Element & { __soakId?: number };
+    const w = window as unknown as { __soakNext?: number };
+    tagged.__soakId ??= w.__soakNext = (w.__soakNext ?? 0) + 1;
+    return `${who.getAttribute('data-character') ?? who.getAttribute('data-buddy') ?? 'pebbling'}:${who.getAttribute('data-mood') ?? ''}#${tagged.__soakId}`;
   });
 }
 
