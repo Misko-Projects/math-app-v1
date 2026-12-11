@@ -13,3 +13,18 @@ export function GuideCheer({ guide }: { guide: string | null | undefined }) {
     </div>
   );
 }
+
+/**
+ * The guide noticing a wrong try (05 §4, #34): in the same corner as the cheer, the guide's
+ * `think` mood for about 1.2 s, then gone. Kind and quiet: no sound, no head-shake, nothing red
+ * (05 "hard nos"). It leans in gently rather than rising like the cheer. Like the cheer, it takes
+ * no room and no touch, is hidden from screen readers (the look-again cue speaks), and only fades
+ * under reduced motion.
+ */
+export function GuideThink({ guide }: { guide: string | null | undefined }) {
+  return (
+    <div className="ni-guide-cheer ni-guide-think" aria-hidden="true" data-testid="guide-think">
+      <Guide guide={guide} mood="think" height={104} />
+    </div>
+  );
+}

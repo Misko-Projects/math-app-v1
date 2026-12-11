@@ -61,8 +61,8 @@ Parent-area UI uses normal-density, accessible web UI (still touch-friendly, ≥
 
 ## 6. Feedback and celebration
 
-- **Correct:** pebble chime, product pop, buddy reaction, and a short varied praise line that is process-focused when possible ("You made a ten first!").
-- **Incorrect:** soft knock, diegetic cue, then the hint ladder (04 §6.4). Language is always growth-oriented ("Let's look again together"). Never red X's or buzzers. Mistakes are never shown to the sibling.
+- **Correct:** pebble chime, product pop, buddy reaction, and a short varied praise line that is process-focused when possible ("You made a ten first!") and fits the item: no counting praise after an item that is not counting (03 §5.7, #34).
+- **Incorrect:** soft knock, diegetic cue, the guide's quiet `think` look at the stage corner (05 intro, #34), then the hint ladder (04 §6.4). Language is always growth-oriented ("Let's look again together"). Never red X's or buzzers. Mistakes are never shown to the sibling.
 - **AI feedback** (when enabled): the deterministic line plays immediately; a personalised AI line from Glim, the helper robot, follows if ready within 5 s (07 §2). If it isn't ready, it is skipped silently.
 - **Streak moments** (3 correct in a row): buddy dance. Request complete: parade. Build: confetti burst (Pixi), max 2 s.
 

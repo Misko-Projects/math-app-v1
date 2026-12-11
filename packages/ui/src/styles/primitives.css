@@ -1522,6 +1522,34 @@ button.ni-number {
 [data-reduced-motion="true"] .ni-guide-cheer {
   animation-name: ni-guide-cheer-fade;
 }
+/* The guide noticing a wrong try (#34): the cheer's corner and timing, a gentle lean in instead of
+   the cheer's rise (no shake). */
+.ni-guide-think {
+  animation-name: ni-guide-think;
+}
+@keyframes ni-guide-think {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px) rotate(-3deg);
+  }
+  18%,
+  78% {
+    opacity: 1;
+    transform: translateX(0) rotate(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0) rotate(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ni-guide-think {
+    animation-name: ni-guide-cheer-fade;
+  }
+}
+[data-reduced-motion="true"] .ni-guide-think {
+  animation-name: ni-guide-cheer-fade;
+}
 
 /* A request card's bubble (the island's request column): a tighter pad and a smaller tail, so its
    counted pictures and the friend below it are drawn larger in the column. The outline keeps its
