@@ -8,7 +8,7 @@
 
 import type { ChildProfile, PlannedRequest } from '@number-island/shared';
 import { HomeButton } from '@number-island/ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { devFlag } from '@/app/devFlag';
@@ -19,7 +19,7 @@ import { useRequestRunner } from '@/runner/useRequestRunner';
 import { PlayFrame } from '../play/PlayScreen';
 import { RequestPlay } from '../play/RequestPlay';
 import { ItemInspector } from './ItemInspector';
-import { type Inspect, inspectFromQuery } from './itemReadout';
+import { type Inspect, inspectFromQuery, type ReadoutEngine } from './itemReadout';
 import {
   type BrowsePick,
   browseRequest,
@@ -76,6 +76,15 @@ function InspectedTemplate({ inspect, onLeave }: { inspect: Inspect; onLeave: ()
   const { content } = useAppServices();
   const graph = content.store.graph;
   const template = graph.templates[inspect.templateId];
+  // The engine's item core is its own chunk, loaded with import() as the runner loads it.
+  const [engine, setEngine] = useState<ReadoutEngine | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import('@number-island/engine').then((m) => live && setEngine(m));
+    return () => {
+      live = false;
+    };
+  }, []);
   if (!template) {
     return (
       <PlayFrame testId="pier-inspect" top={<HomeButton onPress={onLeave} />}>
@@ -83,7 +92,16 @@ function InspectedTemplate({ inspect, onLeave }: { inspect: Inspect; onLeave: ()
       </PlayFrame>
     );
   }
-  return <ItemInspector graph={graph} template={template} initial={inspect} onLeave={onLeave} />;
+  if (engine === null) return null;
+  return (
+    <ItemInspector
+      engine={engine}
+      graph={graph}
+      template={template}
+      initial={inspect}
+      onLeave={onLeave}
+    />
+  );
 }
 
 /** The content browser's pick as a request, with its own runner. */

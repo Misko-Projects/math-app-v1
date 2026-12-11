@@ -31,9 +31,9 @@ describe('the Content Browser read-out (03 §10.1 step 9)', () => {
   it('a seed and a target give the same item every time, and the target moves it', () => {
     for (const t of templates) {
       const { min, max } = targetRange(graph, t.id);
-      const a = inspectItem(t, 7, min);
-      expect(inspectItem(t, 7, min), t.id).toEqual(a);
-      const hard = inspectItem(t, 7, max);
+      const a = inspectItem(engine, t, 7, min);
+      expect(inspectItem(engine, t, 7, min), t.id).toEqual(a);
+      const hard = inspectItem(engine, t, 7, max);
       // Aiming higher never gives an easier item.
       expect(hard.difficulty, t.id).toBeGreaterThanOrEqual(a.difficulty - 1e-9);
     }
@@ -44,17 +44,17 @@ describe('the Content Browser read-out (03 §10.1 step 9)', () => {
       const range = targetRange(graph, t.id);
       expect(range.min, t.id).toBeLessThanOrEqual(range.median);
       expect(range.median, t.id).toBeLessThanOrEqual(range.max);
-      const item = inspectItem(t, 3, range.median);
+      const item = inspectItem(engine, t, 3, range.median);
       expect(item.prompt.text.trim(), t.id).not.toBe('');
       expect(answerText(item), t.id).not.toBe('');
-      const hints = hintLines(item);
+      const hints = hintLines(engine, item);
       expect(hints.length, t.id).toBe(item.hints.length);
       for (const h of hints) {
         expect(h.text.trim(), `${t.id} hint ${h.level}`).not.toBe('');
         // Every variable is filled in: no {placeholder} left in a line a child hears.
         expect(h.text, `${t.id} hint ${h.level}`).not.toMatch(/\{\w+\}/);
       }
-      const d = difficultyBreakdown(t, item);
+      const d = difficultyBreakdown(engine, t, item);
       expect(d.base, t.id).toBe(t.difficulty.base);
       expect(d.total, t.id).toBe(item.difficulty);
       for (const term of d.terms) expect(term.value, `${t.id} ${term.feature}`).not.toBe(0);

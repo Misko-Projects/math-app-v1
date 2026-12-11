@@ -3,7 +3,6 @@
 // the prompt's narration text, the hint ladder, the answer, the difficulty breakdown, and the
 // engine's verdict on each response. Dev flag only (the Practice Pier's `?browse`); never a child.
 
-import { checkResponse } from '@number-island/engine';
 import type { ItemTemplate, ResponseValue, SkillGraph } from '@number-island/shared';
 import { createDemoController, HomeButton, WidgetHost } from '@number-island/ui';
 import { useMemo, useState } from 'react';
@@ -14,6 +13,7 @@ import {
   hintLines,
   type Inspect,
   inspectItem,
+  type ReadoutEngine,
   targetRange,
 } from './itemReadout';
 
@@ -26,11 +26,13 @@ interface Verdict {
 const signed = (x: number) => `${x < 0 ? '−' : '+'} ${Math.abs(x)}`;
 
 export function ItemInspector({
+  engine,
   graph,
   template,
   initial,
   onLeave,
 }: {
+  engine: ReadoutEngine;
   graph: SkillGraph;
   template: ItemTemplate;
   initial: Inspect;
@@ -40,13 +42,16 @@ export function ItemInspector({
   const [seed, setSeed] = useState(initial.seed);
   const [target, setTarget] = useState(initial.target ?? range.median);
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
-  const item = useMemo(() => inspectItem(template, seed, target), [template, seed, target]);
+  const item = useMemo(
+    () => inspectItem(engine, template, seed, target),
+    [engine, template, seed, target],
+  );
   const demo = useMemo(() => createDemoController(), []);
-  const breakdown = difficultyBreakdown(template, item);
+  const breakdown = difficultyBreakdown(engine, template, item);
   const itemKey = `${template.id}:${seed}:${target}`;
 
   const respond = (r: ResponseValue) => {
-    const c = checkResponse(item, r);
+    const c = engine.checkResponse(item, r);
     setVerdicts((v) => [
       ...v.slice(-2),
       {
@@ -156,7 +161,7 @@ export function ItemInspector({
           <p className="text-ink-soft">{item.prompt.narration}</p>
           <h2 className="mt-2 font-bold">Hints</h2>
           <ol data-testid="readout-hints" className="flex flex-col gap-1">
-            {hintLines(item).map((h) => (
+            {hintLines(engine, item).map((h) => (
               <li key={h.level}>
                 <b>
                   {h.level} {h.kind}:

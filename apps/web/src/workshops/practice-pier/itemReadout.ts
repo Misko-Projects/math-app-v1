@@ -1,9 +1,17 @@
 // The dev Content Browser's read-out (03 §10.1 step 9): for one template at a seed and a
 // difficulty target, the item the engine makes and what a reviewer checks on it: the prompt's
 // narration text, the hint ladder, the answer and the difficulty breakdown. The same lines
-// `pnpm content:sample` prints. Dev flag only; lives in the Practice Pier's lazy chunk.
+// `pnpm content:sample` prints. Dev flag only; lives in the Practice Pier's lazy chunk. The engine
+// comes in as a parameter (the app loads its item core with `import()`, 02 §6a), so the Pier chunk
+// never bundles it.
 
-import { featureWeight, generateItem, itemFeatures, registry, render } from '@number-island/engine';
+/** The engine functions the read-out uses. */
+export type ReadoutEngine = Pick<
+  typeof EngineModule,
+  'featureWeight' | 'generateItem' | 'itemFeatures' | 'registry' | 'render' | 'checkResponse'
+>;
+
+import type * as EngineModule from '@number-island/engine';
 import type { GeneratedItem, ItemTemplate, SkillGraph } from '@number-island/shared';
 
 export interface TargetRange {
@@ -22,8 +30,13 @@ export function targetRange(graph: SkillGraph, templateId: string): TargetRange 
 }
 
 /** The item at a seed and target, exactly as the runner would generate it. */
-export function inspectItem(template: ItemTemplate, seed: number, target: number): GeneratedItem {
-  return generateItem(template, seed, { difficulty: target });
+export function inspectItem(
+  engine: ReadoutEngine,
+  template: ItemTemplate,
+  seed: number,
+  target: number,
+): GeneratedItem {
+  return engine.generateItem(template, seed, { difficulty: target });
 }
 
 export function answerText(item: GeneratedItem): string {
@@ -50,11 +63,11 @@ export interface HintLine {
   extras: string[];
 }
 
-export function hintLines(item: GeneratedItem): HintLine[] {
+export function hintLines(engine: ReadoutEngine, item: GeneratedItem): HintLine[] {
   return item.hints.map((h) => ({
     level: h.level,
     kind: h.kind,
-    text: render(h.say, h.vars ?? {}),
+    text: engine.render(h.say, h.vars ?? {}),
     extras: [
       ...(h.actions ?? []).map((a) => `op ${a.op}`),
       ...(h.overlay ? [`overlay ${h.overlay.kind}`] : []),
@@ -70,15 +83,16 @@ export interface DifficultyBreakdown {
 }
 
 export function difficultyBreakdown(
+  engine: ReadoutEngine,
   template: ItemTemplate,
   item: GeneratedItem,
 ): DifficultyBreakdown {
-  const g = registry.get(template.generator);
-  const terms = Object.entries(itemFeatures(item, template))
+  const g = engine.registry.get(template.generator);
+  const terms = Object.entries(engine.itemFeatures(item, template))
     .filter(([, x]) => x !== 0)
     .map(([feature, x]) => ({
       feature,
-      weight: g ? (featureWeight(template, g, feature) ?? 0) : 0,
+      weight: g ? (engine.featureWeight(template, g, feature) ?? 0) : 0,
       value: Number(x.toFixed(3)),
     }));
   return { total: item.difficulty, base: template.difficulty.base, terms };
