@@ -87,9 +87,10 @@ async function oneRequest(
   page: Page,
   rec: Recorder,
   how: 'first' | 'recommended' | 'festival',
+  makes: string[] = [],
 ): Promise<RequestLog> {
   let picked: { id: string | null; workshop: string } = { id: null, workshop: 'festival' };
-  if (how !== 'festival') picked = await pickRequest(page, how);
+  if (how !== 'festival') picked = await pickRequest(page, how, makes);
   await rec.note('request-start', picked);
   const log = await playRequest(page, {
     wrongEvery: 3,
@@ -172,7 +173,7 @@ for (const grade of GRADES) {
         expect(await settleHome(page)).not.toBeNull();
         await rec.shot('arrival');
         await page.waitForTimeout(2000);
-        const log = await oneRequest(page, rec, 'first');
+        const log = await oneRequest(page, rec, 'first', w.makes);
         expect(log.workshop, 'the request was played in its workshop').toBe(w.id);
         expect(log.end, log.stuck ?? '').toBe('summary');
         await settleHome(page);

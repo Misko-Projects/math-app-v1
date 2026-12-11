@@ -24,6 +24,8 @@ export interface WorkshopPlan {
   skill: string;
   /** The skill's grade (content): the grade that is "on level" here. */
   skillGrade: 'K' | '1' | '2' | '3';
+  /** What the workshop makes (05 §4): its request card shows these pictures. */
+  makes?: string[];
   /** Built before the child arrives (none: a workshop that works from the start, or the pier). */
   build: string | null;
   /** An earlier practice try on this template: the request opens with practice, not the lesson. */
@@ -48,23 +50,78 @@ const placed = (childId: string, id: string, plot: [number, number]): SeedEvent 
  * pier: a skill no built workshop hosts goes there (05 §4), here telling time without the tower.
  */
 export const WORKSHOPS: WorkshopPlan[] = [
-  { id: 'road-crew', skill: 'CNT.01', skillGrade: 'K', build: null, mastered: [] },
-  { id: 'lantern-grove', skill: 'SUB.01', skillGrade: 'K', build: null, mastered: ['CNT.01'] },
+  {
+    id: 'road-crew',
+    makes: ['stone'],
+    skill: 'CNT.01',
+    skillGrade: 'K',
+    build: null,
+    mastered: [],
+  },
+  {
+    id: 'lantern-grove',
+    makes: ['light'],
+    skill: 'SUB.01',
+    skillGrade: 'K',
+    build: null,
+    mastered: ['CNT.01'],
+  },
   {
     id: 'ten-boat-dock',
+    makes: ['plank'],
     skill: 'CPS.03',
     skillGrade: 'K',
     build: 'ten-boat-dock',
     extra: (c) => [placed(c, 'shell-cottage', [3, 4])],
   },
-  { id: 'treasure-beach', skill: 'CMP.04', skillGrade: '1', build: 'treasure-beach' },
-  { id: 'brick-factory', skill: 'MDA.15', skillGrade: '2', build: 'brick-factory' },
-  { id: 'garden-terraces', skill: 'MUL.07', skillGrade: '3', build: 'garden-terraces' },
-  { id: 'bakery', skill: 'MUL.12', skillGrade: '1', build: 'bakery', past: 'MUL.12.t1' },
-  { id: 'market', skill: 'MON.07', skillGrade: '3', build: 'market', past: 'MON.07.t1' },
-  { id: 'clock-tower', skill: 'TIM.01', skillGrade: '1', build: 'clock-tower', past: 'TIM.01.t1' },
+  {
+    id: 'treasure-beach',
+    makes: ['gem'],
+    skill: 'CMP.04',
+    skillGrade: '1',
+    build: 'treasure-beach',
+  },
+  {
+    id: 'brick-factory',
+    makes: ['brick'],
+    skill: 'MDA.15',
+    skillGrade: '2',
+    build: 'brick-factory',
+  },
+  {
+    id: 'garden-terraces',
+    makes: ['produce'],
+    skill: 'MUL.07',
+    skillGrade: '3',
+    build: 'garden-terraces',
+  },
+  {
+    id: 'bakery',
+    makes: ['bread'],
+    skill: 'MUL.12',
+    skillGrade: '1',
+    build: 'bakery',
+    past: 'MUL.12.t1',
+  },
+  {
+    id: 'market',
+    makes: ['coin'],
+    skill: 'MON.07',
+    skillGrade: '3',
+    build: 'market',
+    past: 'MON.07.t1',
+  },
+  {
+    id: 'clock-tower',
+    makes: ['ticket'],
+    skill: 'TIM.01',
+    skillGrade: '1',
+    build: 'clock-tower',
+    past: 'TIM.01.t1',
+  },
   {
     id: 'builders-yard',
+    makes: ['glass', 'beam'],
     skill: 'MEA.01',
     skillGrade: 'K',
     build: 'builders-yard',
@@ -72,6 +129,7 @@ export const WORKSHOPS: WorkshopPlan[] = [
   },
   {
     id: 'weigh-station',
+    makes: ['rope', 'flag'],
     skill: 'ALG.07',
     skillGrade: '2',
     build: 'weigh-station',
@@ -79,6 +137,7 @@ export const WORKSHOPS: WorkshopPlan[] = [
   },
   {
     id: 'rhythm-orchard',
+    makes: ['fruit'],
     skill: 'ADD.02',
     skillGrade: 'K',
     build: 'rhythm-orchard',
@@ -259,14 +318,26 @@ export async function settleHome(page: Page, polls = 240): Promise<string[] | nu
 export async function pickRequest(
   page: Page,
   which: 'first' | 'recommended',
+  /** The materials of the workshop wanted: the card whose pictures show one of them. */
+  makes: string[] = [],
 ): Promise<{ id: string | null; workshop: string }> {
+  const all = page.getByTestId('requests').locator('[data-request]');
+  const making = makes.length
+    ? page
+        .getByTestId('requests')
+        .locator('li')
+        .filter({ has: page.locator(makes.map((m) => `[data-picture="${m}"]`).join(', ')) })
+        .locator('[data-request]')
+    : null;
   const recommended = page.locator(
     '[data-testid="requests"] [data-request][data-recommended="true"]',
   );
   const card =
-    which === 'recommended' && (await recommended.count()) > 0
-      ? recommended.first()
-      : page.getByTestId('requests').locator('[data-request]').first();
+    making && (await making.count()) > 0
+      ? making.first()
+      : which === 'recommended' && (await recommended.count()) > 0
+        ? recommended.first()
+        : all.first();
   const id = await card.getAttribute('data-request');
   await card.click();
   await page.waitForURL(/\/workshop\//, { timeout: 30_000 });

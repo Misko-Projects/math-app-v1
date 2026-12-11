@@ -387,6 +387,7 @@ md.push(
 const pooled = {};
 for (const r of runs)
   for (const [k, v] of Object.entries(r.frames)) {
+    if (!v) continue;
     const key = `${r.kind}|${k}`;
     pooled[key] = pooled[key] ?? { frames: 0, p95: [], worst: 0, below30ms: 0 };
     const p = pooled[key];

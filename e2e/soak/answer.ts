@@ -179,9 +179,29 @@ async function fillBlanks(stage: Locator, values: number[]) {
 
 /** An array to split: its line put in (one press), then Next (garden-terraces.spec). */
 async function placeLine(stage: Locator) {
-  if (!(await has(stage.locator('.ni-abw__line'))))
-    await stage.getByRole('button', { name: 'Move the line right', exact: true }).click();
+  const move = stage.getByRole('button', { name: 'Move the line right', exact: true });
+  if (!(await has(stage.locator('.ni-abw__line'))) && (await has(move))) await move.click();
   await nextStep(stage);
+}
+
+/** Badge k (1-based) onto an object's lane: tap the badge, then the lane's pad. */
+async function badge(stage: Locator, k: number, id: string) {
+  await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click();
+  await stage.locator(`[data-place-target="${id}"]`).click();
+}
+
+/** The number chart's hidden cells (fill mode): each one's own number, typed on the pad. */
+async function fillChart(stage: Locator, wrong: boolean): Promise<boolean> {
+  const hidden = stage.locator('.ni-hc__cell[data-hidden="true"]');
+  const n = await hidden.count();
+  if (n === 0) return false;
+  for (let i = 0; i < n; i += 1) {
+    const cell = hidden.nth(i);
+    if ((await cell.getAttribute('data-active')) !== 'true') await cell.click().catch(() => {});
+    const value = Number(await cell.getAttribute('data-n'));
+    await typeDigits(stage, wrong ? value + 1 : value);
+  }
+  return true;
 }
 
 /** Change: each piece from the purse to the tray, counted up from the price (market.spec). */
@@ -242,9 +262,7 @@ async function lengths(stage: Locator, item: GeneratedItem): Promise<boolean> {
   const a = item.answer;
   if (a.kind === 'numbers') {
     for (const [k, v] of a.values.entries()) {
-      const id = await objectOf(v);
-      await stage.getByRole('button', { name: `Number ${k + 1}`, exact: true }).click();
-      await stage.locator(`[data-lane="${id}"] > .ni-clen__pad`).click();
+      await badge(stage, k + 1, (await objectOf(v)) ?? '');
     }
     return true;
   }
@@ -332,7 +350,11 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
 
 /** A right first try, from what the widget shows (no item needed). */
 export const READ_RIGHT: Record<string, (stage: Locator) => Promise<void>> = {
-  'hundred-chart': ANSWER['hundred-chart'] as (stage: Locator) => Promise<void>,
+  // "What comes next?" (the cell after the marked one), or the chart's hidden cells (fill).
+  'hundred-chart': async (stage) => {
+    if (await fillChart(stage, false)) return;
+    await (ANSWER['hundred-chart'] as (stage: Locator) => Promise<void>)(stage);
+  },
   order: ANSWER.order as (stage: Locator) => Promise<void>,
   'tap-count': ANSWER['tap-count'] as (stage: Locator) => Promise<void>,
 };
@@ -409,9 +431,16 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
     return;
   }
   if (format === 'compare-length') {
-    await stage.locator('.ni-clen__obj').first().click();
+    const ids = await stage
+      .locator('.ni-clen__obj')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-id') ?? ''));
+    if (await has(stage.getByRole('button', { name: 'Number 1', exact: true }))) {
+      // The badges in the reverse of the order shown (rarely the order asked for).
+      for (const [k, id] of [...ids].reverse().entries()) await badge(stage, k + 1, id);
+    } else await stage.locator('.ni-clen__obj').first().click();
     return;
   }
+  if (format === 'hundred-chart' && (await fillChart(stage, true))) return;
   if (format === 'make-set' && (await has(stage.locator('.ni-mset__hands')))) {
     // One finger up on the first hand: a guess (Check waits for a move).
     await stage
@@ -461,5 +490,9 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
   const control = stage.locator(
     '.ni-widget button:not([disabled]):not([aria-label="Check"]):not([aria-label="Next"]):not([aria-label="Help me"])',
   );
-  if (await has(control)) await control.first().click();
+  if (await has(control))
+    await control
+      .first()
+      .click({ timeout: 3000 })
+      .catch(() => {});
 }
