@@ -18,6 +18,7 @@ import {
   latestSuggestion,
   lockedOptions,
   newId,
+  waitingSuggestion,
 } from '@number-island/shared';
 import { Panel } from '@number-island/ui';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -46,6 +47,9 @@ type Step =
 
 const linkClass =
   'inline-flex min-h-11 items-center font-bold underline decoration-2 underline-offset-4';
+
+/** How long the page waits for a reply (the server's own deadline is 30 s). */
+export const PHOTO_WAIT_MS = 40_000;
 
 export function PhotoLookPage() {
   const choice = useChildChoice();
@@ -146,10 +150,15 @@ function PhotoFlow({
   useEffect(() => () => sending.current?.abort(), []);
 
   const events = useLiveQuery(() => store.eventsOfType(['avatar.suggestion']), [store]);
-  const last = useMemo(
-    () => (events ? latestSuggestion(events, child.id) : undefined),
-    [events, child.id],
-  );
+  // A look offered more than 14 days ago no longer opens for the child (waitingSuggestion), so the
+  // parent reads that it waited too long rather than that it is waiting.
+  const last = useMemo(() => {
+    const record = events ? latestSuggestion(events, child.id) : undefined;
+    if (!record || !events) return record;
+    const tooOld =
+      record.state === 'waiting' && waitingSuggestion(events, child.id, store.now()) === null;
+    return { ...record, state: tooOld ? ('too-old' as const) : record.state };
+  }, [events, child.id, store]);
   const locked = useMemo(
     () => lockedOptions(content.store.gameData.outfits, collection?.outfitsUnlocked ?? []),
     [content, collection],
@@ -176,21 +185,32 @@ function PhotoFlow({
     sending.current = ctl;
     const data = await base64Of(step.photo);
     setStep({ kind: 'sending' });
+    // A reply that never comes: the server gives up after 30 s, so past PHOTO_WAIT_MS the request
+    // is dropped and the parent reads the same words as for a lost connection.
+    let late = false;
+    const wait = setTimeout(() => {
+      late = true;
+      ctl.abort();
+    }, PHOTO_WAIT_MS);
     try {
       const res = await api.avatarFromPhoto(
         { photo: { mediaType: 'image/jpeg', data } },
         ctl.signal,
       );
-      if (ctl.signal.aborted) return;
+      if (ctl.signal.aborted) {
+        if (late) setStep({ kind: 'unreachable' });
+        return;
+      }
       if (res.refused === 'tries') setStep({ kind: 'no-tries' });
       else if (res.suggestion)
         setStep({ kind: 'result', look: res.suggestion, triesLeft: res.triesLeft });
       else setStep({ kind: 'no-look', triesLeft: res.triesLeft });
     } catch (err) {
-      if (ctl.signal.aborted) return;
+      if (ctl.signal.aborted && !late) return;
       recordDiagnostic('photo.send', err);
       setStep({ kind: 'unreachable' });
     } finally {
+      clearTimeout(wait);
       sending.current = null;
     }
   };

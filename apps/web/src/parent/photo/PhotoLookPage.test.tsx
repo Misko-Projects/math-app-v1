@@ -21,7 +21,7 @@ import { CHOSEN_CHILD_KEY } from '../childChoice';
 import { createParentGate } from '../gate';
 import { ParentContextForTests } from '../ParentContext';
 import { lastLookLine, triesLine } from './model';
-import { PhotoLookPage } from './PhotoLookPage';
+import { PHOTO_WAIT_MS, PhotoLookPage } from './PhotoLookPage';
 
 /** The redrawn photo: stand-in bytes, not a picture of anyone. */
 const PHOTO_BYTES = new Uint8Array(3000).map((_, i) => (i * 31 + 7) % 251);
@@ -71,8 +71,12 @@ afterEach(() => {
   revoked.length = 0;
 });
 
+/** The test device `boot` last made (its clock moves time for the two-week test). */
+let lastDevice: ReturnType<typeof testDevice>;
+
 async function boot(on = true) {
   const device = testDevice();
+  lastDevice = device;
   restore = device.enableLiveQueries();
   const app = await device.boot();
   booted.push(app);
@@ -256,6 +260,34 @@ describe('from a photo to a waiting look', () => {
     expect(await everythingStored(app)).not.toContain(PIECE);
   });
 
+  it('a reply that never comes: after the wait, the lost connection words, and nothing is kept', async () => {
+    try {
+      const avatarFromPhoto = vi.fn(
+        (_body: unknown, signal?: AbortSignal) =>
+          new Promise<AvatarFromPhotoResponse>((_resolve, reject) => {
+            signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            );
+          }),
+      );
+      const { app } = await renderPage({ avatarFromPhoto });
+      await choosePhoto();
+      // Only the page's own wait is faked, after the store has opened.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      await send();
+      expect(await screen.findByText(/Looking at the photo/)).toBeTruthy();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(PHOTO_WAIT_MS);
+      });
+      expect(await screen.findByText(/Couldn’t reach your Number Island server/)).toBeTruthy();
+      expect(avatarFromPhoto).toHaveBeenCalledTimes(1);
+      expect(avatarFromPhoto.mock.calls[0]?.[1]?.aborted).toBe(true);
+      expect(await everythingStored(app)).not.toContain(PIECE);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('no look, and no tries left: their own words', async () => {
     const avatarFromPhoto = vi
       .fn()
@@ -298,7 +330,26 @@ describe('the last look you sent', () => {
     expect(avatarFromPhoto).not.toHaveBeenCalled();
   });
 
+  it('a look older than two weeks no longer says it is waiting, and can be sent again', async () => {
+    const avatarFromPhoto = vi.fn(async () => reply());
+    const app = await boot();
+    await app.store.append(
+      'avatar.suggestion',
+      { suggestionId: '019c0000-0000-7000-8000-000000005002', action: 'offered', look: LOOK },
+      { childId: CHILD_K },
+    );
+    lastDevice.clock.advance(15 * 86_400_000);
+    await renderPage({ avatarFromPhoto }, app);
+    expect(await screen.findByText(lastLookLine('too-old', 'Ada'))).toBeTruthy();
+    expect(screen.queryByText(lastLookLine('waiting', 'Ada'))).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Take it back' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send it again' })).toBeTruthy();
+  });
+
   it('says in plain words what the child did', () => {
+    expect(lastLookLine('too-old', 'Ada')).toBe(
+      'This look waited two weeks, so Ada won’t see it now.',
+    );
     expect(lastLookLine('kept', 'Ada')).toBe('Ada chose to keep the old look.');
     expect(lastLookLine('used', 'Ada')).toBe('Ada used this look.');
     expect(triesLine(0)).toBe('That was the last photo for today. You can try again tomorrow.');

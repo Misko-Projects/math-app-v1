@@ -3,8 +3,10 @@
 import type { SuggestionState } from '@number-island/shared';
 
 /** What happened to the last look sent to `name`, in a sentence a parent reads once. */
-export function lastLookLine(state: SuggestionState, name: string): string {
+export function lastLookLine(state: SuggestionState | 'too-old', name: string): string {
   switch (state) {
+    case 'too-old':
+      return `This look waited two weeks, so ${name} won’t see it now.`;
     case 'waiting':
       return `This look is waiting for ${name}. It opens the next time ${name} comes to the island.`;
     case 'withdrawn':
