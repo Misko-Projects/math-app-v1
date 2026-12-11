@@ -1,0 +1,201 @@
+// The acceptance of the game-feel pass (#34), from the app's own telemetry in a pass's run files
+// (`e2e/soak/out/<pass>-*.json`, written by `soak.spec.ts`):
+//
+// - math density: `session.ended.mathMs / activeMs` of the run's session (04 §7, §7a: item spans
+//   over active time), at least 70% (01, 05 §8), for every accept tour and first run;
+// - first problem: the app's own measure, tap on a request -> its first widget mounted
+//   (`island/firstProblem.ts`, a `first-problem` performance measure; 05 §2), at most 10 s, for
+//   every accept tour. A first run has no request before its placement, so it reports n/a;
+// - reported beside them, not gated: tap -> first item answerable, and session.started -> first
+//   item answerable (01 / 09 journey 4 read "first math interaction"), each flagged over 10 s;
+// - errors: console errors, page errors (uncaught exceptions; Playwright reports unhandled
+//   rejections there too) and the probe's own unhandled-rejection and error events, per run, and
+//   every console warning class once. A soak run (`soak <grade>`) passes with zero errors.
+//
+// Usage: node e2e/soak/accept.mjs [pass]   (default `accept`; exit 1 when anything misses)
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const OUT = fileURLToPath(new URL('./out/', import.meta.url));
+const pass = process.argv[2] ?? 'accept';
+const DENSITY = 0.7;
+const FIRST_PROBLEM_MS = 10_000;
+
+const files = readdirSync(OUT)
+  .filter((f) => f.startsWith(`${pass}-`) && f.endsWith('.json'))
+  .sort();
+if (files.length === 0) {
+  console.error(`no run files for pass "${pass}" in ${OUT}`);
+  process.exit(1);
+}
+
+const s1 = (ms) => (ms === null || ms === undefined ? 'n/a' : `${(ms / 1000).toFixed(1)} s`);
+const pct = (x) => (x === null ? 'n/a' : `${Math.round(x * 100)}%`);
+const isAcceptTour = (r) =>
+  r.kind === 'tour' && r.notes.some((n) => n.what === 'meta' && n.data?.accept === true);
+
+/** The run's own session: the first one started after the run began, and its end. */
+function session(run) {
+  const began = Date.parse(run.startedAt) - 60_000;
+  const started = run.events.find((e) => e.type === 'session.started' && e.ts >= began);
+  if (!started) return { started: null, ended: null };
+  const ended = run.events.find(
+    (e) => e.type === 'session.ended' && e.payload.sessionId === started.payload.sessionId,
+  );
+  return { started, ended: ended ?? null };
+}
+
+/** Console errors, page errors and the probe's rejection/error events. */
+function errorsOf(run) {
+  return [
+    ...run.console.filter((c) => c.type === 'error').map((c) => `console: ${c.text}`),
+    ...run.pageErrors.map((e) => `page: ${e.text}`),
+    ...(run.accept?.rejections ?? []).map((r) => `${r.kind}: ${r.text}`),
+  ];
+}
+
+const warningClass = (text) =>
+  text
+    .replace(/https?:\/\/\S+/g, '<url>')
+    .replace(/\d+/g, '#')
+    .slice(0, 100);
+
+const rows = [];
+const soaks = [];
+const warnings = new Map();
+let failed = false;
+
+for (const f of files) {
+  const run = JSON.parse(readFileSync(`${OUT}${f}`, 'utf8'));
+  for (const c of run.console.filter((x) => x.type === 'warning')) {
+    const k = warningClass(c.text);
+    warnings.set(k, (warnings.get(k) ?? 0) + 1);
+  }
+  const errors = errorsOf(run);
+  if (run.kind === 'soak') {
+    const ends = run.events.filter((e) => e.type === 'session.ended');
+    const heap = run.heap.map((h) => h.cdp).filter((x) => x !== null);
+    soaks.push({
+      run: run.run,
+      cpu: run.cpuThrottle,
+      load: run.load.before[0]?.toFixed(2),
+      minutes: run.notes.find((n) => n.what === 'soak')?.data?.minutes ?? null,
+      sessions: run.notes.find((n) => n.what === 'soak')?.data?.sessions ?? null,
+      sessionsEnded: ends.length,
+      heapMB: heap.length
+        ? `${(heap[0] / 1e6).toFixed(1)} → ${(heap.at(-1) / 1e6).toFixed(1)}`
+        : 'n/a',
+      errors,
+    });
+    if (errors.length > 0 || !run.notes.some((n) => n.what === 'soak')) failed = true;
+    continue;
+  }
+  const first = run.kind === 'first-run';
+  if (!first && !isAcceptTour(run)) continue;
+  const { started, ended } = session(run);
+  const density =
+    ended && ended.payload.activeMs > 0 ? ended.payload.mathMs / ended.payload.activeMs : null;
+  const fp = started ? run.accept.firstProblem.find((m) => m.at >= started.ts) : undefined;
+  const after = (t) => (t === undefined ? undefined : run.accept.answerable.find((a) => a >= t));
+  const fpAnswerable = fp ? after(fp.at) : undefined;
+  const tapAnswerable = fp && fpAnswerable !== undefined ? fpAnswerable - fp.at : null;
+  const startAnswerable = started ? (after(started.ts) ?? null) : null;
+  const routed = run.notes.find((n) => n.what === 'routed')?.data;
+  const row = {
+    run: run.run.slice(pass.length + 1),
+    played: routed ? routed.playedIn : first ? 'placement + first day' : '?',
+    density,
+    items: ended?.payload.items ?? null,
+    activeMs: ended?.payload.activeMs ?? null,
+    mathMs: ended?.payload.mathMs ?? null,
+    end: ended?.payload.reason ?? 'no session.ended',
+    tapMount: fp ? fp.ms : null,
+    tapAnswerable,
+    sessionAnswerable: started && startAnswerable !== null ? startAnswerable - started.ts : null,
+    errors: errors.length,
+    cpu: run.cpuThrottle,
+    load: run.load.before[0]?.toFixed(2),
+    misses: [],
+  };
+  if (first) {
+    // Where a first session's time goes: onboarding (start -> first placement box), placement
+    // (-> placement.completed), the first day's play (-> session.ended).
+    const done = run.events.find(
+      (e) => e.type === 'placement.completed' && started && e.ts >= started.ts,
+    );
+    const boxAt = startAnswerable;
+    row.split =
+      started && ended
+        ? {
+            onboarding: boxAt !== null ? boxAt - started.ts : null,
+            placement: boxAt !== null && done ? done.ts - boxAt : null,
+            play: done ? ended.ts - done.ts : null,
+          }
+        : null;
+  }
+  if (density === null || density < DENSITY) row.misses.push(`density ${pct(density)} < 70%`);
+  if (!first && (row.tapMount === null || row.tapMount > FIRST_PROBLEM_MS))
+    row.misses.push(`first problem ${s1(row.tapMount)} > 10 s`);
+  if (row.misses.length > 0) failed = true;
+  rows.push(row);
+}
+
+const out = [];
+out.push(`# Acceptance, pass "${pass}" (#34)`, '');
+out.push(
+  'Gated: math density ≥ 70% (session.ended.mathMs / activeMs) and tap → first widget ≤ 10 s (the',
+  "app's first-problem measure). Reported, not gated: tap → first answerable, session start → first",
+  'answerable (⚠ over 10 s).',
+  '',
+);
+out.push(
+  '| run | played in | density | math / active | items | first problem (tap → widget) | tap → answerable | session → answerable | end | errors | CPU | load | result |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+);
+const flag = (ms) => (ms !== null && ms > FIRST_PROBLEM_MS ? `${s1(ms)} ⚠` : s1(ms));
+for (const r of rows) {
+  out.push(
+    `| ${r.run} | ${r.played} | ${pct(r.density)} | ${s1(r.mathMs)} / ${s1(r.activeMs)} | ${r.items ?? 'n/a'} | ${s1(r.tapMount)} | ${flag(r.tapAnswerable)} | ${flag(r.sessionAnswerable)} | ${r.end} | ${r.errors} | ${r.cpu}× | ${r.load} | ${r.misses.length ? `MISS: ${r.misses.join('; ')}` : 'pass'} |`,
+  );
+}
+const splits = rows.filter((r) => r.split);
+if (splits.length > 0) {
+  out.push(
+    '',
+    'First runs, where the session went: onboarding (start → first box), placement, play.',
+    '',
+  );
+  for (const r of splits)
+    out.push(
+      `- ${r.run}: onboarding ${s1(r.split.onboarding)}, placement ${s1(r.split.placement)}, play ${s1(r.split.play)}`,
+    );
+}
+if (soaks.length > 0) {
+  out.push(
+    '',
+    '## Soak runs (errors: console errors, page errors, unhandled rejections, error events)',
+    '',
+  );
+  out.push(
+    '| run | CPU | load | minutes | sessions (ended) | heap MB | errors |',
+    '|---|---|---|---|---|---|---|',
+  );
+  for (const s of soaks)
+    out.push(
+      `| ${s.run} | ${s.cpu}× | ${s.load} | ${s.minutes} | ${s.sessions} (${s.sessionsEnded}) | ${s.heapMB} | ${s.errors.length} |`,
+    );
+  for (const s of soaks) for (const e of s.errors) out.push(`- ${s.run}: ${e}`);
+}
+out.push('', '## Console warning classes (each once, with its count)', '');
+if (warnings.size === 0) out.push('- none');
+for (const [k, n] of warnings) out.push(`- ${n}× ${k}`);
+out.push('', failed ? 'RESULT: MISS' : 'RESULT: PASS');
+
+const text = out.join('\n');
+writeFileSync(`${OUT}report-accept-${pass}.md`, `${text}\n`);
+writeFileSync(
+  `${OUT}report-accept-${pass}.json`,
+  JSON.stringify({ rows, soaks, warnings: [...warnings] }, null, 1),
+);
+console.log(text);
+process.exit(failed ? 1 : 0);

@@ -32,9 +32,19 @@ export interface RunFile {
   pageErrors: { t: number; text: string }[];
   heap: { t: number; used: number | null; cdp: number | null; at: string }[];
   notes: Note[];
-  probe: Omit<ProbeDrain, 'now' | 'heap'>;
+  probe: Pick<ProbeDrain, 'marks' | 'frames' | 'sounds' | 'taps'>;
   events: LocalEvent[];
   dumps: string[];
+  /**
+   * For the acceptance (`accept.mjs`, #34), on the wall clock (epoch ms) so they line up with the
+   * events' `ts`: the app's own tap -> first widget measures, each entry into the answer phase
+   * (a widget the child can answer), and the page's unhandled rejections and error events.
+   */
+  accept: {
+    firstProblem: { at: number; ms: number }[];
+    answerable: number[];
+    rejections: { at: number; kind: string; text: string }[];
+  };
 }
 
 /** The three busiest processes (for the load line in the report). */
@@ -71,6 +81,7 @@ export class Recorder {
       probe: { marks: [], frames: [], sounds: [], taps: [] },
       events: [],
       dumps: [],
+      accept: { firstProblem: [], answerable: [], rejections: [] },
     };
     page.on('console', (m) => {
       if (m.type() === 'error' || m.type() === 'warning')
@@ -108,7 +119,19 @@ export class Recorder {
     for (const x of d.frames) this.file.probe.frames.push(Math.round(x * 10) / 10);
     this.file.probe.sounds.push(...d.sounds);
     this.file.probe.taps.push(...d.taps);
+    const a = this.file.accept;
+    for (const m of d.firstProblem) a.firstProblem.push({ at: d.origin + m.t, ms: m.ms });
+    for (const r of d.rejections)
+      a.rejections.push({ at: d.origin + r.t, kind: r.kind, text: r.text });
+    for (const m of d.marks) {
+      const answering = m.s.startsWith('pier:answer');
+      if (answering && !this.#answering) a.answerable.push(d.origin + m.t);
+      this.#answering = answering;
+    }
   }
+
+  /** Whether the last screen state seen was the answer phase (marks are state changes). */
+  #answering = false;
 
   /** The heap now: the page's own figure, and the V8 heap after a garbage collection. */
   async heap(at: string): Promise<void> {
