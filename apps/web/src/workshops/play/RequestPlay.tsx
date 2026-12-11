@@ -631,6 +631,10 @@ export function RequestPlay({
     setPhase('checking');
     setLine(null);
     dismissHelper();
+    // A reader may answer while the prompt (or a hint's line) is still being said: it stops at the
+    // submit (#34). Feedback lines wait for the line in progress, so without this the praise would
+    // be queued behind the prompt and the look-again line would hold the widget for its length.
+    if (reads.current) audio.cancelSpeech?.();
     const gen = helperGen.current;
     const latencyMs = time.elapsed();
     time.pause();

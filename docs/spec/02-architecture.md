@@ -370,6 +370,7 @@ export interface AudioManager {
   sayText(text: string, opts?: { voice?: 'glim' | 'narrator' }): Promise<void>; // on-device Web Speech only (no cloud TTS)
   sfx(id: SfxId): void;
   music(track: MusicId | null): void;
+  cancelSpeech?(): void;                                 // #34: cuts the line in progress and drops queued lines (music, SFX play on); a reader's submit stops the prompt
   stop(): void;
   setVolumes(v: { voice: number; sfx: number; music: number }): void;
 }
