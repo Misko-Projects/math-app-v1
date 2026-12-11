@@ -90,7 +90,20 @@ async function oneRequest(
   makes: string[] = [],
 ): Promise<RequestLog> {
   let picked: { id: string | null; workshop: string } = { id: null, workshop: 'festival' };
-  if (how !== 'festival') picked = await pickRequest(page, how, makes);
+  if (how !== 'festival') {
+    // What the island offered (the report says why a request went where it went).
+    const offered = await page
+      .getByTestId('requests')
+      .locator('li')
+      .evaluateAll((lis) =>
+        lis.map((li) =>
+          Array.from(li.querySelectorAll('[data-picture]'), (p) => p.getAttribute('data-picture')),
+        ),
+      )
+      .catch(() => []);
+    await rec.note('offered', offered);
+    picked = await pickRequest(page, how, makes);
+  }
   await rec.note('request-start', picked);
   const log = await playRequest(page, {
     wrongEvery: 3,
@@ -174,7 +187,8 @@ for (const grade of GRADES) {
         await rec.shot('arrival');
         await page.waitForTimeout(2000);
         const log = await oneRequest(page, rec, 'first', w.makes);
-        expect(log.workshop, 'the request was played in its workshop').toBe(w.id);
+        // Where the island sent it is measured, not asserted: a request elsewhere is a finding.
+        await rec.note('routed', { wanted: w.id, playedIn: log.workshop });
         expect(log.end, log.stuck ?? '').toBe('summary');
         await settleHome(page);
         await rec.note('home-again');

@@ -177,7 +177,8 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
     const key = `${screen}:${format}:${progress}:${(await attempts(page)).length}`;
     repeats = key === lastKey ? repeats + 1 : 0;
     lastKey = key;
-    if (repeats >= 6) {
+    // A lesson's turn is tried again until the lesson shows its own solution: more room there.
+    if (repeats >= (screen === 'turn' ? 10 : 6)) {
       opts.dump(`stuck-${workshop}-${format}`, await stage.innerHTML().catch(() => ''));
       log.stuck = `the ${format} item took no answer`;
       return log;

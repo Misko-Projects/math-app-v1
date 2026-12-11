@@ -177,6 +177,32 @@ async function fillBlanks(stage: Locator, values: number[]) {
   }
 }
 
+/** Hops on the number line from the start to the target, biggest allowed hop first (placementPlay). */
+async function hop(stage: Locator, w: { start: number; target: number; allowedJumps: number[] }) {
+  let at = w.start;
+  for (let n = 0; n < 40 && at !== w.target; n += 1) {
+    const left = w.target - at;
+    const by = w.allowedJumps
+      .filter((j) => Math.sign(j) === Math.sign(left) && Math.abs(j) <= Math.abs(left))
+      .sort((a, b) => Math.abs(b) - Math.abs(a))[0];
+    if (by === undefined) return false;
+    await stage
+      .getByRole('button', { name: by > 0 ? `Hop ${by}` : `Hop back ${-by}`, exact: true })
+      .click();
+    at += by;
+  }
+  return true;
+}
+
+/** A widget's build step's "Next" (it pulses, so it is tapped without waiting for it to settle). */
+async function stepOn(stage: Locator) {
+  const next = stage.locator('.ni-steps').getByRole('button', { name: 'Next', exact: true });
+  if ((await has(next)) && (await next.isEnabled())) {
+    await next.click({ force: true });
+    await stage.page().waitForTimeout(900);
+  }
+}
+
 /** An array to split: its line put in (one press), then Next (garden-terraces.spec). */
 async function placeLine(stage: Locator) {
   const move = stage.getByRole('button', { name: 'Move the line right', exact: true });
@@ -195,11 +221,17 @@ async function fillChart(stage: Locator, wrong: boolean): Promise<boolean> {
   const hidden = stage.locator('.ni-hc__cell[data-hidden="true"]');
   const n = await hidden.count();
   if (n === 0) return false;
-  for (let i = 0; i < n; i += 1) {
-    const cell = hidden.nth(i);
-    if ((await cell.getAttribute('data-active')) !== 'true') await cell.click().catch(() => {});
-    const value = Number(await cell.getAttribute('data-n'));
-    await typeDigits(stage, wrong ? value + 1 : value);
+  // The chart takes the typed number into its active cell and moves on to the next hidden one.
+  const active = stage.locator('.ni-hc__cell[data-active="true"]');
+  let last = -1;
+  for (let i = 0; i < n + 2; i += 1) {
+    if (!(await has(active))) break;
+    const value = Number(await active.first().getAttribute('data-n'));
+    if (value === last) break;
+    last = value;
+    for (const digit of String(wrong ? value + 1 : value))
+      await stage.locator(`.ni-pad__key[data-key="${digit}"]`).click();
+    await stage.page().waitForTimeout(400);
   }
   return true;
 }
@@ -251,7 +283,7 @@ async function share(stage: Locator, w: { items: number; recipients: number; ask
     await gull.click();
     await page.waitForTimeout(1500);
   }
-  await stage.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
+  await stepOn(stage);
   return number(stage, w.ask === 'leftover' ? w.items % w.recipients : each);
 }
 
@@ -337,8 +369,18 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
     if (typeof t.value === 'number') await enterNumber(stage, t.value);
     return true;
   }
+  if (f === 'number-line-jump' && Array.isArray(w.allowedJumps)) {
+    const hopped = await hop(
+      stage,
+      w as unknown as { start: number; target: number; allowedJumps: number[] },
+    );
+    if (!hopped) return false;
+    if (a.kind === 'number' && (await has(stage.locator('.ni-pad')))) return number(stage, a.value);
+    return true;
+  }
   if (a.kind === 'number') {
-    await nextStep(stage);
+    if (await has(stage.locator('.ni-steps'))) await stepOn(stage);
+    else await nextStep(stage);
     return number(stage, a.value);
   }
   if (a.kind === 'choice') return choose(stage, a.id);
@@ -451,16 +493,23 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
       .catch(() => {});
     return;
   }
+  if (format === 'number-line-jump') {
+    // One hop from the start: short of any target a request asks for.
+    const hops = stage.getByRole('button', { name: /^Hop / });
+    if (await has(hops)) await hops.first().click();
+    if (!(await has(stage.locator('.ni-pad')))) return;
+  }
   if (format === 'equal-share') {
-    // Nothing dealt: on to the number, and the smallest step of the stepper.
-    const next = stage.getByRole('button', { name: 'Next', exact: true });
-    if (await has(next)) await next.click({ force: true });
+    // One round dealt, then on to the number (below).
+    const deal = stage.getByRole('button', { name: 'Give one to each', exact: true });
+    if ((await has(deal)) && (await deal.isEnabled())) await deal.click();
+    await stage.page().waitForTimeout(900);
   }
   // Something on the story's mat first, then its number step.
-  if (await has(stage.getByRole('button', { name: 'Add a counter', exact: true }))) {
+  if (await has(stage.getByRole('button', { name: 'Add a counter', exact: true })))
     await stage.getByRole('button', { name: 'Add a counter', exact: true }).click();
-    await nextStep(stage);
-  }
+  // A widget that builds first (sharing, groups, a story's mat): nothing built, on to its number.
+  await stepOn(stage);
   // A number entry: a number no item here asks for.
   if (await has(stage.locator('button[data-blank]'))) {
     await fillBlanks(stage, [99, 99, 99]);

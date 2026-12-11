@@ -326,7 +326,9 @@ export async function pickRequest(
     ? page
         .getByTestId('requests')
         .locator('li')
-        .filter({ has: page.locator(makes.map((m) => `[data-picture="${m}"]`).join(', ')) })
+        .filter({
+          has: page.locator(makes.map((m) => `[data-picture="material/${m}"]`).join(', ')),
+        })
         .locator('[data-request]')
     : null;
   const recommended = page.locator(
