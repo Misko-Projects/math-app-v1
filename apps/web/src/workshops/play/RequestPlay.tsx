@@ -348,10 +348,15 @@ export function RequestPlay({
       setPhase('answer');
       // The telling's end runs the clock only while nothing has taken over since: a hint the child
       // asks for cuts the prompt short, and its own line's end runs the clock (02 §5.6 "Latency").
+      const takenOver = () => playing.current !== opening;
       const done = () => {
-        if (!gone() && playing.current === opening) time.go();
+        if (!gone() && !takenOver()) time.go();
       };
-      tellItem(audio, item, () => gone() || touched.current !== begun).then(done, done);
+      // A story's next line starts only while the child has neither started nor asked for a hint.
+      tellItem(audio, item, () => gone() || touched.current !== begun || takenOver()).then(
+        done,
+        done,
+      );
       return () => {
         alive = false;
         playing.current += 1;
@@ -413,11 +418,12 @@ export function RequestPlay({
         ? new Promise<void>((r) => setTimeout(r, HAND_BACK_BEAT_MS))
         : Promise.resolve();
       // The rung counts as shown (`hint.used`) once the child can see it: its demonstration
-      // starting, or its words reaching the bubble. A child who leaves in the beat has seen neither.
+      // starting on the fresh widget, or its words reaching the bubble. A child who leaves before
+      // (in the beat, or while the widget is rebuilt) has seen neither.
       if (back.demo.length > 0) {
-        feedback?.shown();
         await restartWidget();
         if (stale()) return;
+        feedback?.shown();
         for (const action of back.demo) {
           await act(action);
           if (stale()) return;

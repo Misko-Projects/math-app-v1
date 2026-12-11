@@ -148,6 +148,37 @@ describe('RequestPlay: when the widget takes input (#34)', () => {
   });
 });
 
+describe('RequestPlay: a hint during a story opening (#34)', () => {
+  it('stops the story: no story line starts once the lightbulb has taken over', async () => {
+    const t = fixtureContent().graph.templates['ADD.12.t1'];
+    if (!t) throw new Error('no ADD.12.t1');
+    const { answer: _answer, ...shown } = engine.generateItem(t, 3);
+    const item = shown as PresentedItem;
+    if (item.widget.format !== 'story-problem') throw new Error('not a story');
+    const storyKeys = item.widget.lines.map((l) => l.key);
+    const runner = runnerFor(item);
+    runner.hint = vi.fn(() => ({ level: 2, say: 'h.add.join', actions: [] })) as never;
+    const view = render(
+      <UiProvider ageMode="g1-up" textLabels>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    await waitFor(() => expect(said.map((s) => s.key)).toContain(item.prompt.narration));
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    const bulb = await waitFor(() => {
+      const b = view.container.querySelector('.ni-hint');
+      if (!b) throw new Error('no lightbulb');
+      return b.closest('button') ?? b;
+    });
+    fireEvent.click(bulb);
+    await waitFor(() => expect(said.map((s) => s.key)).toContain('h.add.join'));
+    // The hint's line cut the instruction short.
+    said.find((s) => s.key === item.prompt.narration)?.end();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(said.map((s) => s.key).filter((k) => storyKeys.includes(k))).toEqual([]);
+  });
+});
+
 describe('RequestPlay: the item span when the child leaves (#34, 04 §7a)', () => {
   it('reports the time on screen once, read before the visible clock stops', async () => {
     const item = anItem();
@@ -170,7 +201,8 @@ describe('RequestPlay: a wrong try hands the item back (#34)', () => {
   async function wrongTry(textLabels: boolean) {
     const item = anItem();
     const runner = runnerFor(item);
-    const hint = { level: 1, say: 'h.replay', actions: [] };
+    // Level 1, as the engine builds it: its line, then the prompt again.
+    const hint = { level: 1, say: 'h.replay', actions: [{ op: 'replay-prompt' }] };
     const shown = vi.fn();
     vi.mocked(runner.submit).mockResolvedValue({
       correct: false,
@@ -217,6 +249,41 @@ describe('RequestPlay: a wrong try hands the item back (#34)', () => {
     expect(shown).not.toHaveBeenCalled();
   });
 
+  it('a demonstration rung is not shown to a reader who leaves before the fresh widget is up', async () => {
+    const item = anItem();
+    const runner = runnerFor(item);
+    const shown = vi.fn();
+    let answer: (fb: unknown) => void = () => {};
+    vi.mocked(runner.submit).mockReturnValue(
+      new Promise((r) => {
+        answer = r as (fb: unknown) => void;
+      }) as ReturnType<PierTaskRunner['submit']>,
+    );
+    const view = render(
+      <UiProvider ageMode="g1-up" textLabels>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    fireEvent.click(await view.findByRole('button', { name: '0' }));
+    fireEvent.click(view.getByRole('button', { name: /check/i }));
+    await waitFor(() => expect(runner.submit).toHaveBeenCalled());
+    answer({
+      correct: false,
+      retry: true,
+      hint: { level: 3, say: 'h.replay', actions: [{ op: 'highlight', target: 'objects' }] },
+      say: { key: 'fb.tap-count.retry' },
+      shown,
+      onAiFeedback: () => {},
+    });
+    // The wrong answer is in; the child leaves before the screen renders the fresh widget.
+    await Promise.resolve();
+    await Promise.resolve();
+    view.unmount();
+    await new Promise((r) => setTimeout(r, HAND_BACK_BEAT_MS + 200));
+    expect(shown).not.toHaveBeenCalled();
+  });
+
   it('a kindergartner has it once the feedback and the hint have been said, as before', async () => {
     const { view } = await wrongTry(false);
     await new Promise((r) => setTimeout(r, HAND_BACK_BEAT_MS + 300));
@@ -226,8 +293,15 @@ describe('RequestPlay: a wrong try hands the item back (#34)', () => {
     await waitFor(() => expect(said.map((s) => s.key)).toContain('h.replay'));
     await new Promise((r) => setTimeout(r, HAND_BACK_BEAT_MS + 300));
     expect(phaseOf(view.container)).toBe('hint');
-    // Once the hint has been said, the widget is the child's again.
+    // The hint's line ends; the prompt is said again, and the widget still waits for it.
+    const prompts = () => said.filter((s) => s.key === anItem().prompt.narration);
+    const before = prompts().length;
     said.find((s) => s.key === 'h.replay')?.end();
+    await waitFor(() => expect(prompts().length).toBe(before + 1));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(phaseOf(view.container)).toBe('hint');
+    // Once the prompt has been said again, the widget is the child's again.
+    prompts().at(-1)?.end();
     await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
   });
 });
