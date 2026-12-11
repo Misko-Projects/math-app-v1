@@ -68,10 +68,11 @@ describe('the Content Browser read-out (03 §10.1 step 9)', () => {
   it('?inspect opens a template at a seed and target; bad values fall back', () => {
     const q = (s: string) => inspectFromQuery(new URLSearchParams(s));
     expect(q('browse')).toBeNull();
-    expect(q('browse&inspect=ADD.08.t1&seed=12&target=-0.5')).toEqual({
+    expect(q('browse&inspect=ADD.08.t1&seed=12&target=-0.5&readout=0')).toEqual({
       templateId: 'ADD.08.t1',
       seed: 12,
       target: -0.5,
+      readout: false,
     });
     expect(q('inspect=ADD.08.t1&seed=0&target=x')).toEqual({
       templateId: 'ADD.08.t1',

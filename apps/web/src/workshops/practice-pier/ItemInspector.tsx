@@ -42,6 +42,7 @@ export function ItemInspector({
   const [seed, setSeed] = useState(initial.seed);
   const [target, setTarget] = useState(initial.target ?? range.median);
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
+  const [readout, setReadout] = useState(initial.readout !== false);
   const item = useMemo(
     () => inspectItem(engine, template, seed, target),
     [engine, template, seed, target],
@@ -120,11 +121,23 @@ export function ItemInspector({
               />
               <output className="w-12 tabular-nums">{target.toFixed(2)}</output>
             </label>
+            {/* Off: the widget gets the whole width, as a workshop gives it. */}
+            <label className="ml-2 flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={readout}
+                onChange={(e) => setReadout(e.target.checked)}
+                className="size-6"
+              />
+              Read-out
+            </label>
           </div>
         </>
       }
     >
-      <div className="grid size-full min-h-0 grid-cols-[minmax(0,1fr)_22rem] gap-3">
+      <div
+        className={`grid size-full min-h-0 gap-3 ${readout ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}
+      >
         <div className="flex min-h-0 flex-col gap-2">
           <output
             data-testid="pier-verdict"
@@ -154,6 +167,7 @@ export function ItemInspector({
         </div>
         <section
           aria-label="Read-out"
+          hidden={!readout}
           className="min-h-0 overflow-y-auto rounded-card border-[3px] border-sand-deep bg-paper/80 px-3 py-2 font-body text-[0.8125rem] leading-tight text-ink"
         >
           <h2 className="font-bold">Narration</h2>

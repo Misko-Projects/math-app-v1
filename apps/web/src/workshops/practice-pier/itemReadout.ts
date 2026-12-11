@@ -104,10 +104,12 @@ export interface Inspect {
   seed: number;
   /** Null: the template's median (the reference target). */
   target: number | null;
+  /** False: the read-out panel starts hidden (`&readout=0`). */
+  readout?: boolean;
 }
 
 /**
- * `?browse&inspect=<templateId>[&seed=<n>][&target=<difficulty>]` opens the Inspect view at once
+ * `?browse&inspect=<templateId>[&seed=<n>][&target=<difficulty>][&readout=0]` opens the Inspect view
  * (bookmarkable; recordings use it).
  */
 export function inspectFromQuery(query: URLSearchParams): Inspect | null {
@@ -119,5 +121,6 @@ export function inspectFromQuery(query: URLSearchParams): Inspect | null {
     templateId,
     seed: Number.isInteger(seed) && seed > 0 ? seed : 1,
     target: target !== null && Number.isFinite(Number(target)) ? Number(target) : null,
+    ...(query.get('readout') === '0' ? { readout: false } : {}),
   };
 }
