@@ -2,7 +2,7 @@
 
 export { GuideProvider, useGuide } from './context';
 export { Guide, type GuideProps } from './Guide';
-export { GuideCheer } from './GuideCheer';
+export { GuideCheer, GuideThink } from './GuideCheer';
 export { GuideNameTag } from './GuideNameTag';
 export { GUIDES, type GuideDef, guideById, guideLabel, isKnownGuide } from './registry';
 export { GUIDE_MOODS, type GuideMood } from './types';

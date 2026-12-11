@@ -191,6 +191,21 @@ describe('the hint ladder', () => {
     ]);
   });
 
+  it('praise fits the try: a first try never hears "kept trying", a right second try may (#34)', async () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const first = await start([task(template(COUNT), seed)]);
+      const once = await first.right();
+      expect(once.say.key).toBe(engine.praiseKey('tap-count', first.last().seed, 1));
+      expect(once.say.key).not.toBe('fb.correct.4');
+
+      const twice = await start([task(template(COUNT), seed)]);
+      (await twice.runner.submit(wrong, meta)).shown();
+      twice.runner.next();
+      const again = await twice.right();
+      expect(again.say.key).toBe(engine.praiseKey('tap-count', twice.last().seed, 2));
+    }
+  });
+
   it('the lightbulb climbs the rungs in order, each used once, and a hinted right answer is half credit', async () => {
     // A template with all three hint keys: rungs 2, 3 and 4.
     const full = Object.values(graph().templates).find(

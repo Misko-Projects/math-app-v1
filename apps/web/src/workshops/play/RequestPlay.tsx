@@ -8,9 +8,12 @@
 // progress as beads. At the end a short summary, then back to the island (which plays the
 // sunset when the session is winding down).
 //
-// One item on screen: the prompt is spoken first and the widget takes no input until it has
-// finished (item ready: latency is measured from there, 04 §2.3). After a wrong first try the same
-// widget stays, with the child's work in it, for the second try.
+// One item on screen: the prompt is spoken first and, without text mode (K), the widget takes no
+// input until it has finished (item ready: latency is measured from there, 04 §2.3). In text mode
+// (grade 1+) the words are on screen, so the widget takes input at once and the latency runs from
+// the first input or the prompt's end, whichever comes first (#34, `itemOpening`). After a wrong
+// first try the same widget stays, with the child's work in it, for the second try; in text mode
+// it is the child's again a beat later, while the feedback line plays on.
 //
 // A wrong answer (06 §6, 04 §6.4, #20 part 2): a soft knock and the cue at the widget, the
 // feedback line, then a hint from the ladder (03 §5.8). A hint that drives the widget plays on a
@@ -44,6 +47,7 @@ import {
   icons,
   ReplayButton,
   SpeechBubble,
+  useUiPreferences,
   type WidgetDemo,
 } from '@number-island/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -52,6 +56,7 @@ import { recordDiagnostic } from '@/app/diagnostics';
 import { firstProblem } from '@/island/firstProblem';
 import { type AnswerTime, createAnswerTime } from '@/runner/answerTime';
 import { createIdleWatch, type IdleWatch } from '@/runner/idleWatch';
+import { createItemSpan, type ItemSpan } from '@/runner/itemSpan';
 import { createSayAgain, type SayAgain } from '@/runner/sayAgain';
 import type {
   PierItemTask,
@@ -62,6 +67,7 @@ import type {
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
 import type { WidgetDressing } from './dress';
+import { HAND_BACK_BEAT_MS, handBack, opensAtOnce } from './itemOpening';
 import {
   Beads,
   BreakOffer,
@@ -144,6 +150,13 @@ export function RequestPlay({
   );
   const { audio } = useAppServices();
   const raise = useRaise();
+  // Text mode (06 §5, grade 1+): the words are on screen, so the widget need not wait for a line
+  // to be said (`itemOpening`). As of now, for the effects and handlers.
+  const { textLabels } = useUiPreferences();
+  const reads = useRef(textLabels);
+  reads.current = textLabels;
+  /** Counts the child's inputs on the widget: a line said meanwhile stops before its next part. */
+  const touched = useRef(0);
 
   const [task, setTask] = useState<PierTask | null>(null);
   const [phase, showPhase] = useState<Phase>('prompt');
@@ -227,6 +240,9 @@ export function RequestPlay({
     const c = createVisibleClock();
     clock.current = c;
     return () => {
+      // Left any way (Home, the browser's back button): the item on screen still counts up to now,
+      // read while this clock still runs (04 §7a).
+      spanRef.current?.end();
       clock.current = null;
       c.dispose();
     };
@@ -237,6 +253,17 @@ export function RequestPlay({
   const trace = useRef<InteractionEvent[]>([]);
   const runnerNow = useRef(runner);
   runnerNow.current = runner;
+  // Math time (04 §7a): each item's span, from its prompt to the end of its feedback.
+  const spanRef = useRef<ItemSpan | null>(null);
+  spanRef.current ??= createItemSpan({
+    now: clockNow,
+    record: (ms) => runnerNow.current.itemTime(ms),
+    schedule: (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      return () => clearTimeout(id);
+    },
+  });
+  const span = spanRef.current;
   // The long-idle signal (04 §6.4 rule 4): 45 s of visible time without a touch while answering.
   const idle = useRef<IdleWatch | null>(null);
   useEffect(() => {
@@ -290,6 +317,7 @@ export function RequestPlay({
     if (!item) return;
     let alive = true;
     playing.current += 1;
+    span.start();
     trace.current = [];
     setCue(null);
     setLine(null);
@@ -307,9 +335,35 @@ export function RequestPlay({
       time.start();
       setPhase('answer');
     };
+    const gone = () => !alive || left.current;
+    const now = taskNow.current;
+    const scaffolded = now?.kind === 'item' && Boolean(now._nudge);
+    if (opensAtOnce({ textLabels: reads.current, scaffolded })) {
+      // A reader may start at once (#34): the prompt plays on while the child works, a story stops
+      // at the child's first input (the widget's own read-aloud takes over), and the answer time
+      // runs from the first input or the end of the telling, whichever comes first.
+      const begun = touched.current;
+      const opening = playing.current;
+      time.arm('start');
+      setPhase('answer');
+      // The telling's end runs the clock only while nothing has taken over since: a hint the child
+      // asks for cuts the prompt short, and its own line's end runs the clock (02 §5.6 "Latency").
+      const takenOver = () => playing.current !== opening;
+      const done = () => {
+        if (!gone() && !takenOver()) time.go();
+      };
+      // A story's next line starts only while the child has neither started nor asked for a hint.
+      tellItem(audio, item, () => gone() || touched.current !== begun || takenOver()).then(
+        done,
+        done,
+      );
+      return () => {
+        alive = false;
+        playing.current += 1;
+      };
+    }
     // The prompt, and a story problem's story with it: the answer time starts when the telling
     // is over (`tellItem`), and never for an item the child has left.
-    const gone = () => !alive || left.current;
     tellItem(audio, item, gone).then((open) => {
       if (open) ready();
     }, ready);
@@ -317,7 +371,7 @@ export function RequestPlay({
       alive = false;
       playing.current += 1;
     };
-  }, [item, audio, setPhase, time]);
+  }, [item, audio, setPhase, time, span]);
 
   /** Speaks a line with its words in the bubble; resolves when it has been said. */
   const sayLine = useCallback(
@@ -351,12 +405,58 @@ export function RequestPlay({
     const stale = () => playing.current !== mine;
     setPhase('hint');
     setPicture(null);
+    const back = handBack(step, { textLabels: reads.current, opening });
+    if (back.early) {
+      // Text mode (#34): the item is the child's again a beat after a wrong try, while the feedback
+      // line is still being said. A rung that drives the widget plays its demonstration first (on
+      // a fresh widget, during the feedback line), so the child's work never replaces it half-way.
+      // The rung's words go in the bubble then; its line follows the feedback line, and the replay
+      // rung's prompt follows unless the child has started meanwhile. The answer time runs from
+      // the first input or the end of those lines.
+      const heard = feedback ? sayLine(feedback.say) : Promise.resolve();
+      const beat = feedback
+        ? new Promise<void>((r) => setTimeout(r, HAND_BACK_BEAT_MS))
+        : Promise.resolve();
+      // The rung counts as shown (`hint.used`) once the child can see it: its demonstration
+      // starting on the fresh widget, or its words reaching the bubble. A child who leaves before
+      // (in the beat, or while the widget is rebuilt) has seen neither.
+      if (back.demo.length > 0) {
+        await restartWidget();
+        if (stale()) return;
+        feedback?.shown();
+        for (const action of back.demo) {
+          await act(action);
+          if (stale()) return;
+        }
+      }
+      await beat;
+      if (stale()) return;
+      if (back.demo.length === 0) feedback?.shown();
+      const begun = touched.current;
+      if (step.overlay && step.overlay.kind !== 'none') setPicture(step.overlay);
+      setLine({ say: step.say, vars: step.vars });
+      time.arm(feedback ? 'start' : 'resume');
+      setPhase('answer');
+      void (async () => {
+        await heard;
+        if (stale()) return;
+        // The words are in the bubble already; say them, unless the child has answered again.
+        if (step.say && phaseNow.current === 'answer') {
+          await audio.say(step.say, step.vars).catch(() => {});
+        }
+        if (back.replayPrompt && item && !stale() && touched.current === begun) {
+          await sayLine(item.prompt.narration, item.prompt.vars);
+        }
+        if (!stale()) time.go();
+      })();
+      return;
+    }
     if (feedback) {
       await sayLine(feedback.say);
       if (stale()) return;
       feedback.shown();
     }
-    const actions = (step.actions ?? []).filter((a) => a.op !== 'replay-prompt');
+    const actions = back.demo;
     // The widget's part of a hint plays on a fresh widget, not on top of the child's work.
     const fresh = actions.length > 0 ? restartWidget() : null;
     await sayLine(step.say, step.vars);
@@ -401,6 +501,7 @@ export function RequestPlay({
     }
     setLine(null);
     setPhase('feedback');
+    span.endAfter(Promise.resolve());
   };
 
   // Leaving another way than Home (the browser's back button) still completes the request: the
@@ -453,6 +554,7 @@ export function RequestPlay({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new step is what plays
   useEffect(() => {
     if (!step || started.current === step) return;
+    span.start();
     started.current = step;
     playing.current += 1;
     const mine = playing.current;
@@ -490,6 +592,7 @@ export function RequestPlay({
     if (result === 'done') {
       audio.sfx('chime');
       setCue({ kind: 'right', say: undefined });
+      span.endAfter(Promise.resolve());
       setPhase('feedback');
     } else if (result === 'again') {
       setMissed(itemKey);
@@ -526,13 +629,14 @@ export function RequestPlay({
 
   const end = useCallback(
     (r: PierTaskRunner) => {
+      span.end();
       setTask(null);
       r.finish().then((s) => {
         setSummary(s);
         speak(lineFor(s));
       }, raise);
     },
-    [raise, speak, lineFor],
+    [raise, speak, lineFor, span],
   );
 
   const onResponse = (response: ResponseValue) => {
@@ -552,6 +656,10 @@ export function RequestPlay({
     setPhase('checking');
     setLine(null);
     dismissHelper();
+    // A reader may answer while the prompt (or a hint's line) is still being said: it stops at the
+    // submit (#34). Feedback lines wait for the line in progress, so without this the praise would
+    // be queued behind the prompt and the look-again line would hold the widget for its length.
+    if (reads.current) audio.cancelSpeech?.();
     const gen = helperGen.current;
     const latencyMs = time.elapsed();
     time.pause();
@@ -590,7 +698,9 @@ export function RequestPlay({
         if (fb.correct) audio.sfx('chime');
         setCue({ kind: fb.correct ? 'right' : 'onward', say: fb.say.key });
         setPhase('feedback');
-        speak(fb.say.key);
+        // The item's math time ends with its feedback: at Next, or 1.5 s after this line (04 §7a).
+        const key = fb.say.key;
+        span.endAfter(key ? audio.say(key).catch(() => {}) : Promise.resolve());
       }
     }, raise);
   };
@@ -616,6 +726,7 @@ export function RequestPlay({
   const goNext = () => {
     if (phaseNow.current !== 'feedback') return;
     dismissHelper();
+    span.end();
     // After the easy item that follows a frustration signal: offer a break first.
     if (runner.breakOffered()) {
       setPhase('prompt');
@@ -664,6 +775,7 @@ export function RequestPlay({
   }, [helperUp, dismissHelper]);
 
   const leave = () => {
+    span.end();
     left.current = true;
     dismissHelper();
     playing.current += 1;
@@ -803,6 +915,9 @@ export function RequestPlay({
       onInteract={(e) => {
         idle.current?.touch();
         trace.current.push(e);
+        touched.current += 1;
+        // Text mode: the first input starts an armed answer time (`answerTime`); otherwise no-op.
+        if (phaseNow.current === 'answer') time.go();
         if (phaseNow.current === 'answer' || phaseNow.current === 'turn') dismissHelper();
         // The child is at work on another try: the scene no longer shows the answer before it.
         if (phaseNow.current === 'answer' || phaseNow.current === 'turn') {

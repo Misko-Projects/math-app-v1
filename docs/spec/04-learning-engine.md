@@ -44,7 +44,7 @@ e     = score − P
 ns   += 1
 ```
 
-`expectedLatency` = the template's `expectedLatencyMs` (default 8,000 ms abstract, 12,000 ms manipulative), × 1.5 for K children. Latency is measured from item ready (prompt narration finished) to submit (02 §4.2).
+`expectedLatency` = the template's `expectedLatencyMs` (default 8,000 ms abstract, 12,000 ms manipulative), × 1.5 for K children. Latency is measured from item ready (prompt narration finished) to submit (02 §4.2). In text mode (grade 1+), where the widget takes input while the prompt is still spoken, a child who starts before the prompt ends is timed from their first input, so "slow" keeps meaning slow to work it out, not slow to listen (02 §5.6 "Latency", #34).
 
 **Context weights.** These multiply `w` above:
 
@@ -194,7 +194,7 @@ Fact-fluency skills that are `practiced` but not `fluent` are routed to the flue
 - Misconception alerts: misconception id, skill, examples (item params plus response), suggested offline activity (from content).
 - Time: minutes per day per child, sessions started by the child vs. prompted, natural vs. abandoned endings.
 - Accuracy band: rolling first-try accuracy vs. target.
-- Math density: math-interaction ms / active ms per session (the web app records interaction time).
+- Math density: math-interaction ms / active ms per session (the web app records interaction time: each item's span, §7a).
 
 ## 7a. Readings fixed by E02 (2026-11-18)
 
@@ -213,6 +213,13 @@ Points §2–§5 leave open, as `elo-fire-v1` implements them (all parameters in
 - **Passed reviews:** `memory.reviewsPassed` keeps every passed review until the skill is mastered, so early reviews never displace the qualifying ones. After mastery it keeps the last 10.
 - **Private fields:** the model keeps some bookkeeping in `_`-prefixed fields (02 §5.8). Schema validation strips them, and the model then degrades conservatively: a test-out in progress ends, fluency samples accumulate again, hits with unknown attempt numbers expire (stale evidence must not trigger a remediation; rebuild from the events to keep them), and the controller may adjust once more.
 - **Misconception hits:** hits from every non-placement attempt on the skill (lessons and retries included), keeping those from its 10 most recent such attempts. The window counts attempts in fold order, so equal timestamps don't matter.
+- **Math interaction (§7 math density; #34, 2026-12-11).**
+  - *What counts.* "Math interaction" is the time a child spends inside an item: from its prompt starting, through answering, checking, feedback, hints and lesson steps, to the end of that item's feedback. An item's span ends at Next or 1.5 s after its feedback line, whichever comes first (`FEEDBACK_GRACE_MS` in `apps/web/src/runner/itemSpan.ts`), so a child who leaves the tablet on the feedback screen does not count as doing math. A lesson's steps follow each other without Next, so one span covers them.
+  - *What does not count.* The island, picking a request, building, decorating, the parade and the request summary, the break offer, page loads and the wind-down are not math. This matches 05 §8, which caps the non-math time at 25%.
+  - *Placement.* A placement probe counts from its prompt to the end of its thanks beat. The thanks beat is a fixed 0.8 s (`BEAT_MS`), so the screen reports the visible time from the prompt to the answer plus 0.8 s when the answer is written. The 0.8 s is credited in full even if the child leaves or the page is hidden during the beat, and the write itself (milliseconds) is not counted.
+  - *How it is recorded.* The span is measured on the visible clock and reported once per item (`PierTaskRunner.itemTime` → `SessionController.recordMath`; placement: `PlacementRunner.answer`'s `itemMs`).
+  - *What changed.* Until #34 only the answer phase counted (`latencyMs` per try). The spoken prompt, hints and feedback were left out, which put a quick, accurate child near 20% against a 70% bar.
+  - *What did not change.* `session.ended.mathMs` and the dashboard's density keep their fields. Past sessions keep the values they were written with, so the dashboard's density trend steps up at this build. Latency (§2.3) is a separate clock and keeps its meaning.
 
 ## 7b. Readings fixed by E03 (2026-11-18)
 

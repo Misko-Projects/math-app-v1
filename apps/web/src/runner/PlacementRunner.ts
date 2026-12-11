@@ -85,8 +85,12 @@ export interface PlacementRunner {
   current(): Probe | null;
   /** A long idle period while the probe waited for an answer (a frustration signal). */
   idle(): void;
-  /** The child's answer, or `skip` ("I haven't learned this"). Resolves once it is written. */
-  answer(r: ResponseValue, meta: { latencyMs: number }): Promise<PlacementRun>;
+  /**
+   * The child's answer, or `skip` ("I haven't learned this"). Resolves once it is written.
+   * `itemMs` is the probe's span on screen, from its prompt to the end of its thanks beat: the
+   * session's math time (04 §7a); without it the latency counts, as before.
+   */
+  answer(r: ResponseValue, meta: { latencyMs: number; itemMs?: number }): Promise<PlacementRun>;
 }
 
 /** k for a k-choice item (the BKT guess becomes 1/k), when the widget lists its choices. */
@@ -208,7 +212,11 @@ export function createPlacementRunner(
             },
           },
         );
-        session.recordMath(latencyMs);
+        session.recordMath(
+          meta.itemMs !== undefined && Number.isFinite(meta.itemMs)
+            ? Math.max(0, Math.round(meta.itemMs))
+            : latencyMs,
+        );
         session.recordItem();
         run = next;
         if (next.done !== null || next.session.ended !== null) deps.onStop?.(next);

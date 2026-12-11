@@ -217,14 +217,18 @@ function measureRun(f) {
   out.frames.all = frameStats(f.probe.frames, [[0, Number.POSITIVE_INFINITY]]);
 
   // ---- narration: lines, overlaps, cut lines, silences ----
-  // Played clips only (a clip cancelled while pending never sounded): audio-rules.mjs.
-  const voice = played(f.probe.sounds.filter((s) => s.bus === 'voice')).map((s) => ({
-    ...s,
-    key: s.file ? keyOf.get(s.file) : (s.text ?? null),
-    stopEnd: endOf(s),
-  }));
-  const lines = groupLines(voice);
-  for (const l of lines) l.keys = l.clips.map((c) => c.key);
+  // Lines are grouped from every clip, so a cancelled line keeps its plan; only played clips
+  // count as heard (audio-rules.mjs). `voice` is the played clips.
+  const voiceAll = f.probe.sounds
+    .filter((s) => s.bus === 'voice')
+    .map((s) => ({
+      ...s,
+      key: s.file ? keyOf.get(s.file) : (s.text ?? null),
+      stopEnd: endOf(s),
+    }));
+  const voice = played(voiceAll);
+  const lines = groupLines(voiceAll);
+  for (const l of lines) l.keys = played(l.clips).map((c) => c.key);
   const overlapList = overlaps(lines).map((o) => ({
     at: round(o.b.t),
     ms: round(o.ms),
@@ -338,7 +342,7 @@ const fmt = (x) =>
 const md = [];
 md.push(`# Scripted play-through (#34): measurements${onlyPass ? ` (${onlyPass})` : ''}`, '');
 md.push(
-  `Runs: ${runs.length}. Generated ${new Date().toISOString()}. Times on the page's clock; tablet profile 960×600; CPU slowed: ${[...new Set(runs.map((r) => `${r.cpuThrottle ?? '?'}×`))].map((c) => `${c} (${runs.filter((r) => `${r.cpuThrottle ?? '?'}×` === c).length} runs)`).join(', ')}. Input: Playwright pointer actions (mouse-type pointer events on a touch-capable profile), not touch events; DOM-click fallbacks (compare-length lanes): ${runs.reduce((a, r) => a + (r.syntheticTaps ?? 0), 0)}${runs.some((r) => r.syntheticTaps === null || r.syntheticTaps < 0) ? ' (not recorded in some runs)' : ''}.`,
+  `Runs: ${runs.length}. Generated ${new Date().toISOString()}. Times on the page's clock; tablet profile 960×600; CPU slowed: ${[...new Set(runs.map((r) => `${r.cpuThrottle ?? '?'}×`))].map((c) => `${c} (${runs.filter((r) => `${r.cpuThrottle ?? '?'}×` === c).length} runs)`).join(', ')}. Input: Playwright pointer actions (mouse-type pointer events on a touch-capable profile), not touch events; DOM-click fallbacks (compare-length lanes): ${runs.reduce((a, r) => a + Math.max(r.syntheticTaps ?? 0, 0), 0)}${runs.some((r) => !(r.syntheticTaps >= 0)) ? ` (not recorded in ${runs.filter((r) => !(r.syntheticTaps >= 0)).length} runs)` : ''}.`,
   '',
 );
 md.push('## Per request', '');

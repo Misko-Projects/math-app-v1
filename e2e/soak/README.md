@@ -12,6 +12,7 @@ pnpm soak                      # every run (several hours); pick runs with --gre
 pnpm soak --grep "tour K"      # one grade's workshops
 pnpm soak:report m             # out/soak.md and out/soak.json for pass "m"
 pnpm soak:test                 # unit tests for the report's audio rules (lines, overlaps, effects)
+node e2e/soak/itemloop.mjs before after   # the item loop (#34): density old/new, prompt→answerable, locked after wrong, guide, praise by format
 ```
 
 Runs (`soak.spec.ts`):
@@ -35,6 +36,7 @@ Environment:
 | `SOAK_VIDEO` | off | `1`: Playwright video of each run |
 | `SOAK_FULL` | on | `0`: tours play the request only (no build-to-sunset) |
 | `SOAK_MINUTES` | 20 | the soak's length |
+| `SOAK_WRONG_EVERY` | 3 | every n-th answerable item is answered wrong first; the others right from the item on screen |
 
 Files: `probe.ts` (in-page recorder: screen states, frames, sounds and their bus, taps),
 `record.ts` (console, heap, CPU throttle, load, the run file), `play.ts` (drives one request),
