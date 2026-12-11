@@ -16,6 +16,7 @@ test-results/
 playwright-report/
 blob-report/
 e2e/.cache/
+e2e/soak/out/
 docs/build/.published.json
 apps/web/src/**/__fit__/
 .vitest-attachments/

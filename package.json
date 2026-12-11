@@ -29,6 +29,8 @@
     "e2e:smoke:webkit": "playwright test -c e2e/playwright.config.ts --project=webkit-smoke",
     "storybook": "pnpm --filter @number-island/ui storybook",
     "visual": "playwright test -c e2e/playwright.visual.config.ts",
+    "soak": "pnpm browsers && playwright test -c e2e/soak/playwright.soak.config.ts",
+    "soak:report": "node e2e/soak/report.mjs",
     "visual:update": "node scripts/visual-update.mjs",
     "narration:render": "pnpm content:build && pnpm --filter @number-island/narration render",
     "narration:audition": "pnpm --filter @number-island/narration audition",

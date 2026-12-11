@@ -1,0 +1,309 @@
+// The in-page probe of the scripted play-through (#34): an init script that records, on the page's
+// own clock (`performance.now`), what the child sees and hears, without touching the app:
+//
+// - `marks`: every change of the screen's state (a short signature read once per frame: the
+//   workshop's phase and cue, the parade, the island, the book, the sunset…);
+// - `frames`: the length of every animation frame (requestAnimationFrame deltas);
+// - `sounds`: every Web Audio source started (clip or synthesized), tagged with the bus it plays
+//   on (voice, sfx or music) by following the graph the AudioManager builds (02 §5.5), its clip
+//   file for a voice line, its planned length, its gain path at start, and when it ended or was
+//   stopped; Web Speech utterances too (the fallback for a line without clips);
+// - `taps`: every pointerdown (the child's input), with the element's test id.
+//
+// The harness drains it (`drain`) so the arrays stay small over a 20-minute run.
+
+export interface ProbeMark {
+  t: number;
+  s: string;
+}
+export interface ProbeSound {
+  id: number;
+  bus: 'voice' | 'sfx' | 'music' | 'other';
+  kind: 'clip' | 'synth' | 'speech';
+  file: string | null;
+  text?: string;
+  t: number;
+  /** Planned length (ms) for a clip, null when unknown. */
+  dur: number | null;
+  /** `stop()` called at (ms), null when it ran out by itself. */
+  stopAt: number | null;
+  end: number | null;
+  /** The product of the gains on the path to the bus, and the bus's own gain, at start. */
+  gain: number | null;
+  busGain: number | null;
+}
+export interface ProbeDrain {
+  now: number;
+  marks: ProbeMark[];
+  /** Pairs: [t, dt] flattened. */
+  frames: number[];
+  sounds: ProbeSound[];
+  taps: { t: number; id: string }[];
+  heap: number | null;
+}
+
+declare global {
+  interface Window {
+    __soak?: {
+      marks: ProbeMark[];
+      frames: number[];
+      sounds: ProbeSound[];
+      taps: { t: number; id: string }[];
+      state: string;
+    };
+  }
+}
+
+/** The init script. Self-contained: Playwright serializes it into the page. */
+export function probe(): void {
+  if (window.__soak) return;
+  const soak = { marks: [], frames: [], sounds: [], taps: [], state: '' } as NonNullable<
+    Window['__soak']
+  >;
+  window.__soak = soak;
+
+  // ---- the screen's state, once per frame ----
+  const q = (sel: string) => document.querySelector(sel);
+  const signature = (): string => {
+    if (q('[data-testid="sunset"]')) return 'sunset';
+    if (q('[data-testid="construction"]')) return 'construction';
+    if (q('[data-testid="arrival"]')) return 'arrival';
+    if (q('[data-testid="jar-full-moment"]')) return 'jar-moment';
+    if (q('[data-testid="collection-book"]')) return 'book';
+    if (q('[data-testid="build-sheet"]')) return 'build-sheet';
+    if (q('[data-testid="decor-tray"]')) return 'decor';
+    if (q('[data-testid="plot-targets"] button')) return 'plots';
+    if (q('[data-testid="pier-summary"]')) return 'parade';
+    const pier = q('[data-testid="pier"]');
+    if (pier) {
+      const phase = pier.getAttribute('data-phase') ?? '?';
+      const cue = q('[data-testid="pier-cue"]')?.getAttribute('data-cue') ?? 'none';
+      const hint = q('[role="dialog"][aria-label="A picture to help you"]') ? ':hint' : '';
+      return `pier:${phase}:${cue}${hint}`;
+    }
+    if (q('[data-testid="child-home"]')) {
+      return q('[data-testid="requests"] [data-request]') ? 'home' : 'home:busy';
+    }
+    if (q('[data-testid="tap-to-start"]')) return 'tap-to-start';
+    const named = q('main [data-testid]')?.getAttribute('data-testid');
+    return `page:${location.pathname}${named ? `#${named}` : ''}`;
+  };
+  let last = -1;
+  const frame = (t: number) => {
+    if (last >= 0) soak.frames.push(t, t - last);
+    last = t;
+    const s = signature();
+    if (s !== soak.state) {
+      soak.state = s;
+      soak.marks.push({ t, s });
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  // A hidden page runs no frames: the gap is not a dropped frame.
+  document.addEventListener('visibilitychange', () => {
+    last = -1;
+  });
+
+  // ---- the child's taps ----
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      const el = e.target instanceof Element ? e.target : null;
+      const id =
+        el?.closest('[data-testid]')?.getAttribute('data-testid') ??
+        el?.closest('button')?.getAttribute('aria-label') ??
+        el?.tagName ??
+        '';
+      soak.taps.push({ t: performance.now(), id });
+    },
+    true,
+  );
+
+  // ---- audio: clip files, the graph, sources ----
+  const fileOf = new WeakMap<object, string>();
+  const origArrayBuffer = Response.prototype.arrayBuffer;
+  Response.prototype.arrayBuffer = function (this: Response) {
+    const url = this.url;
+    return origArrayBuffer.call(this).then((buf) => {
+      if (url.includes('/audio/')) fileOf.set(buf, url.slice(url.lastIndexOf('/') + 1));
+      return buf;
+    });
+  };
+  const Ctx = window.BaseAudioContext ?? window.AudioContext;
+  if (!Ctx) return;
+  const origDecode = Ctx.prototype.decodeAudioData;
+  Ctx.prototype.decodeAudioData = function (this: BaseAudioContext, data: ArrayBuffer, ...rest) {
+    const file = fileOf.get(data);
+    const p = origDecode.call(this, data, ...(rest as [])) as Promise<AudioBuffer>;
+    return p.then((audio) => {
+      if (file) fileOf.set(audio, file);
+      return audio;
+    });
+  } as typeof origDecode;
+
+  // The AudioManager builds: compressor, then master, voice, sfx, music, duck gains (in order).
+  const buses = new WeakMap<AudioNode, 'voice' | 'sfx' | 'music' | 'master' | 'duck'>();
+  const pending = new WeakMap<BaseAudioContext, number>();
+  const ORDER = ['master', 'voice', 'sfx', 'music', 'duck'] as const;
+  const origComp = Ctx.prototype.createDynamicsCompressor;
+  Ctx.prototype.createDynamicsCompressor = function (this: BaseAudioContext) {
+    pending.set(this, 0);
+    return origComp.call(this);
+  };
+  const origGain = Ctx.prototype.createGain;
+  Ctx.prototype.createGain = function (this: BaseAudioContext) {
+    const g = origGain.call(this);
+    const i = pending.get(this);
+    if (i !== undefined && i < ORDER.length) {
+      buses.set(g, ORDER[i] as (typeof ORDER)[number]);
+      pending.set(this, i + 1);
+    }
+    return g;
+  };
+  const edges = new WeakMap<AudioNode, AudioNode[]>();
+  const origConnect = AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (this: AudioNode, dest: unknown, ...rest: unknown[]) {
+    if (dest instanceof AudioNode) {
+      const list = edges.get(this) ?? [];
+      list.push(dest);
+      edges.set(this, list);
+    }
+    // biome-ignore lint/suspicious/noExplicitAny: the overloads of connect
+    return (origConnect as any).call(this, dest, ...rest);
+  } as typeof origConnect;
+
+  const route = (src: AudioNode) => {
+    let node: AudioNode | undefined = src;
+    let gain = 1;
+    for (let hop = 0; hop < 8 && node; hop += 1) {
+      const bus = buses.get(node);
+      if (bus === 'voice' || bus === 'sfx' || bus === 'music') {
+        return { bus, gain, busGain: (node as GainNode).gain.value };
+      }
+      if (bus === 'duck') return { bus: 'music' as const, gain, busGain: null };
+      if (node instanceof GainNode && node !== src) gain *= node.gain.value;
+      node = edges.get(node)?.[0];
+    }
+    return { bus: 'other' as const, gain: null, busGain: null };
+  };
+
+  let nextId = 1;
+  /** A time on the audio clock (`when`), in `performance.now` ms; now when it is in the past. */
+  const at = (node: AudioNode, when: unknown) => {
+    const ahead = typeof when === 'number' ? when - node.context.currentTime : 0;
+    return performance.now() + Math.max(0, ahead) * 1000;
+  };
+  const watch = (node: AudioScheduledSourceNode, kind: 'clip' | 'synth', when: unknown) => {
+    const r = route(node);
+    const begin = at(node, when);
+    const buffer = node instanceof AudioBufferSourceNode ? node.buffer : null;
+    const file = buffer ? (fileOf.get(buffer) ?? null) : null;
+    // Music plays many notes: only its count matters (the sfx and voice lines are kept whole).
+    if (r.bus === 'music') {
+      soak.sounds.push({
+        id: nextId++,
+        bus: 'music',
+        kind,
+        file: null,
+        t: begin,
+        dur: null,
+        stopAt: null,
+        end: null,
+        gain: r.gain,
+        busGain: r.busGain,
+      });
+      return;
+    }
+    const sound: ProbeSound = {
+      id: nextId++,
+      bus: r.bus,
+      kind,
+      file,
+      t: begin,
+      dur: buffer ? Math.round(buffer.duration * 1000) : null,
+      stopAt: null,
+      end: null,
+      gain: r.gain,
+      busGain: r.busGain,
+    };
+    soak.sounds.push(sound);
+    node.addEventListener('ended', () => {
+      sound.end = performance.now();
+    });
+    const origStop = node.stop;
+    node.stop = function (this: AudioScheduledSourceNode, when?: number) {
+      if (sound.stopAt === null) sound.stopAt = at(this, when);
+      return origStop.call(this, when);
+    };
+  };
+  const origBufStart = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args) {
+    watch(this, 'clip', args[0]);
+    return origBufStart.apply(this, args as Parameters<typeof origBufStart>);
+  };
+  const origOscStart = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (this: OscillatorNode, ...args) {
+    watch(this, 'synth', args[0]);
+    return origOscStart.apply(this, args as Parameters<typeof origOscStart>);
+  };
+
+  const synth = window.speechSynthesis;
+  if (synth) {
+    const origSpeak = synth.speak.bind(synth);
+    synth.speak = (u: SpeechSynthesisUtterance) => {
+      const sound: ProbeSound = {
+        id: nextId++,
+        bus: 'voice',
+        kind: 'speech',
+        file: null,
+        text: u.text.slice(0, 80),
+        t: performance.now(),
+        dur: null,
+        stopAt: null,
+        end: null,
+        gain: u.volume,
+        busGain: null,
+      };
+      soak.sounds.push(sound);
+      u.addEventListener('end', () => {
+        sound.end = performance.now();
+      });
+      u.addEventListener('error', () => {
+        sound.end ??= performance.now();
+      });
+      origSpeak(u);
+    };
+    const origCancel = synth.cancel.bind(synth);
+    synth.cancel = () => {
+      const now = performance.now();
+      for (const s of soak.sounds)
+        if (s.kind === 'speech' && s.end === null && s.stopAt === null) s.stopAt = now;
+      origCancel();
+    };
+  }
+}
+
+/** Takes what the probe gathered since the last drain (sounds still playing are kept). */
+export function drainScript(): ProbeDrain {
+  const s = window.__soak;
+  const now = performance.now();
+  const perf = performance as Performance & { memory?: { usedJSHeapSize: number } };
+  if (!s) return { now, marks: [], frames: [], sounds: [], taps: [], heap: null };
+  // A sound that may still end is kept for the next drain (and reported once it has ended, or
+  // when it is 60 s old).
+  const done = s.sounds.filter((x) => x.end !== null || x.bus === 'music' || now - x.t > 60_000);
+  s.sounds = s.sounds.filter((x) => !done.includes(x));
+  const out: ProbeDrain = {
+    now,
+    marks: s.marks,
+    frames: s.frames,
+    sounds: done,
+    taps: s.taps,
+    heap: perf.memory?.usedJSHeapSize ?? null,
+  };
+  s.marks = [];
+  s.frames = [];
+  s.taps = [];
+  return out;
+}

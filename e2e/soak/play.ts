@@ -1,0 +1,267 @@
+// Plays a request in a workshop (or on the pier) the way a child does, on the real clock: waits for
+// each screen that takes the child's taps, answers through the real widget, and records what
+// happened to each item. The answer is computed from the item: a planned wrong first try reveals
+// it (the app logs the item only with a try: `attempt` → template, seed, params → the engine
+// regenerates it, as the workshop specs do); a right first try reads it from the widget where the
+// widget shows it (`READ_RIGHT`). Nothing here asserts elapsed time: waits are bounded by counts.
+import type { GeneratedItem } from '@number-island/shared';
+import type { Locator, Page } from '@playwright/test';
+import { localEvents } from '../fixtures/localChild';
+import { attemptItem } from '../fixtures/placementMirror';
+import { answerByItem, answerWrong, READ_RIGHT } from './answer';
+
+export type Screen = 'home' | 'summary' | 'feedback' | 'turn' | 'answer' | 'sunset';
+
+export interface ItemLog {
+  format: string;
+  phase: 'answer' | 'turn';
+  /** The plan: a wrong first try (to see the hint), or a right one. */
+  plannedWrong: boolean;
+  /** A right first try was planned but the widget does not show its answer. */
+  opaque: boolean;
+  /** What the app logged for each try of this item (true: correct). */
+  tries: boolean[];
+  /** The answer could not be entered from the item (the widget is not driven by this script). */
+  unanswerable: boolean;
+  /** The guide (or buddy) reacted on screen after the try: [right, wrong] counts. */
+  reacted: { right: number; wrong: number; rightSeen: number; wrongSeen: number };
+}
+
+export interface RequestLog {
+  workshop: string;
+  requestId: string | null;
+  items: ItemLog[];
+  end: Screen | 'stuck';
+  stuck?: string;
+}
+
+const sleep = (page: Page, ms: number) => page.waitForTimeout(ms);
+
+/** The screen now, or null while something plays (a demo, a line, a transition). */
+export async function screenNow(page: Page): Promise<Screen | null> {
+  return page.evaluate(() => {
+    if (document.querySelector('[data-testid="sunset"]')) return 'sunset';
+    if (document.querySelector('[data-testid="pier-summary"]')) return 'summary';
+    if (document.querySelector('[data-testid="child-home"]')) return 'home';
+    const phase = document.querySelector('[data-testid="pier"]')?.getAttribute('data-phase');
+    return phase === 'feedback' || phase === 'turn' || phase === 'answer' ? phase : null;
+  });
+}
+
+/**
+ * Waits for a screen that takes the child's taps: closes a hint's picture, declines the break
+ * offer. At most `polls` × 250 ms (a stuck screen is reported, never asserted on time).
+ */
+export async function nextScreen(page: Page, polls = 480): Promise<Screen | null> {
+  const picture = page.getByRole('dialog', { name: 'A picture to help you' });
+  const playMore = page.getByRole('button', { name: 'Play more', exact: true });
+  for (let i = 0; i < polls; i += 1) {
+    if (await playMore.isVisible().catch(() => false)) await playMore.click();
+    if (await picture.isVisible().catch(() => false)) {
+      await sleep(page, 1200);
+      await picture
+        .getByRole('button', { name: 'Okay!' })
+        .click()
+        .catch(() => {});
+      continue;
+    }
+    const s = await screenNow(page);
+    if (s) return s;
+    await sleep(page, 250);
+  }
+  return null;
+}
+
+/** Presses Check where the widget has one (a choice widget may take its answer at the tap). */
+export async function check(stage: Locator) {
+  const button = stage.getByRole('button', { name: 'Check', exact: true });
+  for (let i = 0; i < 8; i += 1) {
+    if ((await button.count()) === 0) return;
+    if (await button.isEnabled()) {
+      await button.click();
+      return;
+    }
+    await stage.page().waitForTimeout(250);
+  }
+}
+
+async function attempts(page: Page) {
+  return (await localEvents(page))
+    .filter((e) => e.type === 'attempt')
+    .map(
+      (e) =>
+        e.payload as {
+          templateId: string;
+          seed: number;
+          params: Record<string, number | string | boolean>;
+          correct: boolean;
+        },
+    );
+}
+
+/** Whether the guide or a buddy is on the stage now, and its mood. */
+async function reaction(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const pier = document.querySelector('[data-testid="pier"]');
+    if (!pier) return null;
+    const who = pier.querySelector('[data-character="guide"], [data-buddy], [data-pebbling]');
+    if (!who) return null;
+    return `${who.getAttribute('data-character') ?? who.getAttribute('data-buddy') ?? 'pebbling'}:${who.getAttribute('data-mood') ?? ''}`;
+  });
+}
+
+/** After a try: the cue it got, and whether a character showed up (or changed mood) for it. */
+async function afterTry(
+  page: Page,
+  before: string | null,
+): Promise<{ cue: string; moved: boolean }> {
+  const cue = page.getByTestId('pier-cue');
+  let moved = false;
+  let seen = 'none';
+  for (let i = 0; i < 12; i += 1) {
+    const r = await reaction(page);
+    if (r !== null && r !== before) moved = true;
+    seen = (await cue.getAttribute('data-cue').catch(() => null)) ?? 'none';
+    if (seen !== 'none' && (moved || i >= 6)) break;
+    await sleep(page, 150);
+  }
+  return { cue: seen, moved };
+}
+
+export interface PlayOptions {
+  /** Every n-th answerable item is answered wrong first (3: one in three). */
+  wrongEvery: number;
+  /** Where to write a widget's markup when the script cannot answer it. */
+  dump: (name: string, body: string) => void;
+  /** Thinking time before the first tap on an item (ms). */
+  think?: number;
+  /** A frame for the contact sheet (the recording pass); the first of each label counts. */
+  shot?: (label: string) => Promise<void>;
+}
+
+/** Plays the request that is open until its parade (or the sunset), item by item. */
+export async function playRequest(page: Page, opts: PlayOptions): Promise<RequestLog> {
+  const pier = page.getByTestId('pier');
+  const stage = page.getByTestId('pier-stage');
+  const workshop = (await pier.getAttribute('data-workshop').catch(() => null)) ?? '?';
+  const log: RequestLog = { workshop, requestId: null, items: [], end: 'stuck' };
+  let answerable = 0;
+  let lastKey = '';
+  let repeats = 0;
+  for (let guard = 0; guard < 120; guard += 1) {
+    const screen = await nextScreen(page);
+    if (screen === null) {
+      log.stuck = 'no screen took taps';
+      return log;
+    }
+    if (screen === 'summary' || screen === 'home' || screen === 'sunset') {
+      log.end = screen;
+      return log;
+    }
+    if (screen === 'feedback') {
+      await sleep(page, 600);
+      await page
+        .getByRole('button', { name: 'Next', exact: true })
+        .click()
+        .catch(() => {});
+      continue;
+    }
+    const format = (await stage.locator('.ni-widget').first().getAttribute('data-format')) ?? '?';
+    const progress =
+      (await page
+        .getByTestId('pier-progress')
+        .textContent()
+        .catch(() => '')) ?? '';
+    const key = `${screen}:${format}:${progress}:${(await attempts(page)).length}`;
+    repeats = key === lastKey ? repeats + 1 : 0;
+    lastKey = key;
+    if (repeats >= 6) {
+      opts.dump(`stuck-${workshop}-${format}`, await stage.innerHTML().catch(() => ''));
+      log.stuck = `the ${format} item took no answer`;
+      return log;
+    }
+    await sleep(page, opts.think ?? 1500);
+    const item: ItemLog = {
+      format,
+      phase: screen,
+      plannedWrong: false,
+      opaque: false,
+      tries: [],
+      unanswerable: false,
+      reacted: { right: 0, wrong: 0, rightSeen: 0, wrongSeen: 0 },
+    };
+    const tally = async (cue: string, moved: boolean) => {
+      if (cue === 'right') await opts.shot?.('right');
+      else if (cue !== 'none' && opts.shot) {
+        await sleep(page, 1200);
+        await opts.shot('wrong-hint');
+      }
+      if (cue === 'right') {
+        item.reacted.rightSeen += 1;
+        if (moved) item.reacted.right += 1;
+      } else if (cue !== 'none') {
+        item.reacted.wrongSeen += 1;
+        if (moved) item.reacted.wrong += 1;
+      }
+    };
+    const before = await attempts(page);
+    if (screen === 'turn') {
+      // A lesson's turn: the example shows what to do; a wrong turn is corrected by the demo.
+      const read = READ_RIGHT[format];
+      if (read) await read(stage).catch(() => answerWrong(stage, format));
+      else await answerWrong(stage, format);
+      await check(stage);
+      log.items.push(item);
+      continue;
+    }
+    answerable += 1;
+    const read = READ_RIGHT[format];
+    item.plannedWrong = answerable % opts.wrongEvery === 1 || opts.wrongEvery === 1;
+    if (!item.plannedWrong && !read) item.opaque = true;
+    if (answerable === 1) await opts.shot?.('first-problem');
+    const r0 = await reaction(page);
+    if (!item.plannedWrong && read) {
+      await read(stage);
+      await check(stage);
+      const t = await afterTry(page, r0);
+      await tally(t.cue, t.moved);
+    } else {
+      await answerWrong(stage, format);
+      await check(stage);
+      const t = await afterTry(page, r0);
+      await tally(t.cue, t.moved);
+      const tried = await attempts(page);
+      const last = tried.length > before.length ? tried.at(-1) : undefined;
+      // A wrong try that turned out right (a blind guess can hit): nothing more to do.
+      if (last && !last.correct) {
+        const next = await nextScreen(page);
+        if (next === 'answer') {
+          let generated: GeneratedItem | null = null;
+          try {
+            generated = attemptItem(last.templateId, last.seed, last.params);
+          } catch {
+            generated = null;
+          }
+          await sleep(page, opts.think ?? 1500);
+          const r1 = await reaction(page);
+          const ok = generated ? await answerByItem(stage, generated).catch(() => false) : false;
+          if (!ok) {
+            item.unanswerable = true;
+            opts.dump(
+              `item-${workshop}-${format}-${last.templateId}`,
+              `${JSON.stringify({ widget: generated?.widget, answer: generated?.answer })}\n\n${await stage.innerHTML().catch(() => '')}`,
+            );
+            await answerWrong(stage, format);
+          }
+          await check(stage);
+          const t2 = await afterTry(page, r1);
+          await tally(t2.cue, t2.moved);
+        }
+      }
+    }
+    item.tries = (await attempts(page)).slice(before.length).map((a) => a.correct);
+    log.items.push(item);
+  }
+  log.stuck = 'more than 120 screens in one request';
+  return log;
+}
