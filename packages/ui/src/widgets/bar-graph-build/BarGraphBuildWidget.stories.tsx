@@ -250,6 +250,7 @@ export const TableTallyKeyboard: Story = {
     await expectChartShows(built(root), { apple: 4, crab: 1, fish: 8 });
     check(root).focus();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'state',
       value: { values: [4, 1, 8] },

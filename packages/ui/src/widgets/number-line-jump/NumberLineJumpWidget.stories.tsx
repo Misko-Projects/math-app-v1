@@ -472,6 +472,7 @@ export const Keyboard: Story = {
     await waitFor(() => expect(root.querySelectorAll('.ni-numberline__jump')).toHaveLength(3));
     (document.activeElement as HTMLElement | null)?.blur();
     await userEvent.keyboard('13{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'state',
       value: { jumps: [1, 1, 1], value: 13 },

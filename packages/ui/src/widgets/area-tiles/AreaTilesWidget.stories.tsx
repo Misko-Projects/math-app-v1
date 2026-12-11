@@ -400,6 +400,7 @@ export const KeyboardTile: Story = {
     await enterNumber(root, 2);
     stepButton(root, 'check').focus();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith(state({ tiles: '11', value: 2 }));
   },
 };
@@ -424,6 +425,8 @@ export const TileAsk: Story = {
     });
     await userEvent.click(stepButton(root, 'check'));
     await expect(args.onResponse).toHaveBeenCalledWith(state({ tiles: '1'.repeat(12), value: 12 }));
+    // The taps that built the answer are in the trace.
+    await expect(steps(args).filter((s) => s.startsWith('tap:')).length).toBeGreaterThan(0);
   },
 };
 

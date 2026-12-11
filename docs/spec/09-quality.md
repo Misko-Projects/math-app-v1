@@ -15,7 +15,7 @@
 | `pnpm content:build` / `pnpm content:validate` | 03 §9 |
 | `pnpm content:sample [--strand X]` | Prints 3 rendered items per strand (prompt, widget summary, answer, hints, difficulty) for PR review (03 §10.1) |
 | `pnpm e2e` | Playwright (Chromium desktop + Android-tablet emulation) against `pnpm preview:full` |
-| `pnpm storybook` | Widgets, avatar, art gallery, Content Browser |
+| `pnpm storybook` | Widgets, avatar, art gallery (the Content Browser is in the app: 03 §10.1 step 9) |
 | `pnpm narration:render` | Render missing narration clips (07 §3; `gemini` needs a key, `kokoro` runs locally; never in CI) |
 | `pnpm narration:audition` | Render the same 5 lines in each candidate voice into `tmp/audition/` (07 §3) |
 | `pnpm ai:table` | Writes the AI feedback server's content table (`apps/api/src/ai/feedback/content-table.gen.json`, 02 F8) from the built content; run after `pnpm content:build` whenever content changes. A content-check test fails when the committed table is stale |

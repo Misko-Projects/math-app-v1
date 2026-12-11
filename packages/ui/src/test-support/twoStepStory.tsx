@@ -229,6 +229,32 @@ export async function enterNumber(root: HTMLElement, n: number) {
   for (let i = 0; i < n; i += 1) await userEvent.click(more);
 }
 
+/** `enterNumber` by keyboard: each control focused and pressed with Enter. */
+export async function enterNumberByKeyboard(root: HTMLElement, n: number) {
+  const press = async (el: Element | null) => {
+    (el as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+  };
+  const entry = root.querySelector('.ni-entry');
+  if (entry?.getAttribute('data-kind') === 'tray') {
+    await press(within(entry as HTMLElement).getByRole('button', { name: String(n) }));
+    return;
+  }
+  if (entry) {
+    for (const ch of String(n)) await press(entry.querySelector(`.ni-pad__key[data-key="${ch}"]`));
+    return;
+  }
+  for (let i = 0; i < n; i += 1)
+    await press(root.querySelector('.ni-stepper__key[data-key="more"]'));
+}
+
+/** A step button by keyboard (focus and Enter); after Next, waits for the ask step. */
+export async function pressStep(root: HTMLElement, cue: 'next' | 'back' | 'check') {
+  stepButton(root, cue).focus();
+  await userEvent.keyboard('{Enter}');
+  if (cue === 'next') await waitFor(() => expect(root).toHaveAttribute('data-step', 'ask'));
+}
+
 /**
  * A touch drag between two points of the page, as a finger makes it: down on `el` at `from`,
  * moves in steps, up at `to`.

@@ -349,6 +349,7 @@ export const TableMostKeyboard: Story = {
     );
     check(root).focus();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'choice', id: 'fish' });
   },
 };

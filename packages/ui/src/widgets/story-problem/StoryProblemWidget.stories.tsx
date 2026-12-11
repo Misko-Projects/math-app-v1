@@ -418,6 +418,29 @@ export const AnswerBothParts: Story = {
   },
 };
 
+/**
+ * The abstract tier (grade 2+, 03 §5.5): no scene picture, narration plus text, as the shipped
+ * abstract story templates (MDA, MON) generate it (`scene: { kind: 'none' }`). Answered by keyboard.
+ */
+export const AbstractNoScene: Story = {
+  tags: ['!visual'],
+  args: { config: { ...takeFrom, scene: { kind: 'none' } } as WidgetConfig, tier: 'abstract' },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(root).toHaveAttribute('data-tier', 'abstract');
+    await expect(root.querySelector('.ni-story__scene .ni-story__item')).toBeNull();
+    stepButton(root, 'next').focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'ask'));
+    key(root, '2').focus();
+    await userEvent.keyboard('{Enter}');
+    stepButton(root, 'check').focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 2 });
+  },
+};
+
 /** Keyboard: Tab to Next, Enter; the pad's keys with Enter; Check with Enter. */
 export const Keyboard: Story = {
   tags: ['!visual'],
@@ -432,6 +455,7 @@ export const Keyboard: Story = {
     await userEvent.keyboard('{Enter}');
     stepButton(root, 'check').focus();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 2 });
   },
 };

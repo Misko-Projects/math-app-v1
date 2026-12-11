@@ -12,6 +12,7 @@ import {
 import {
   clickAt,
   enterNumber,
+  enterNumberByKeyboard,
   expectAreaFit,
   expectCountable,
   expectNote,
@@ -21,6 +22,7 @@ import {
   goNext,
   inArea,
   namedStory,
+  pressStep,
   secondFingerTap,
   stepButton,
   touchDragBetween,
@@ -320,6 +322,30 @@ export const TapToPlace: Story = {
     await userEvent.click(recipient(root, 2));
     await expect(said(audio)).toEqual(['ui.widget.es.kind.pebbling']);
     await expect(steps(args)).toEqual(['tap:pile', 'tap:recipient-0', 'tap:recipient-2']);
+  },
+};
+
+/** Keyboard all the way: 12 shells dealt to 3 pebblings, Next, the number, Check. */
+export const KeyboardToAnswer: Story = {
+  tags: ['!visual'],
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    for (let round = 0; round < 4; round += 1) {
+      for (const i of [0, 1, 2]) {
+        take(root).focus();
+        await userEvent.keyboard('{Enter}');
+        if (i > 0) await userEvent.keyboard('{ArrowRight}'.repeat(i));
+        await userEvent.keyboard('{Enter}');
+      }
+    }
+    await expectShown(root, { shares: [4, 4, 4], pile: 0 });
+    await pressStep(root, 'next');
+    await enterNumberByKeyboard(root, 4);
+    await pressStep(root, 'check');
+    await expect(args.onResponse).toHaveBeenCalledWith(
+      state({ shares: [4, 4, 4], leftover: 0, value: 4 }),
+    );
+    await expect(steps(args).filter((s) => s.startsWith('tap:recipient-'))).toHaveLength(12);
   },
 };
 
@@ -837,6 +863,7 @@ export const FixUnfairShare: Story = {
     await goNext(root);
     await enterNumber(root, 4);
     await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith(
       state({ shares: [4, 4], leftover: 0, value: 4 }),
     );

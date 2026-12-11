@@ -744,6 +744,7 @@ export const DesignSameArea: Story = {
       }),
     ).toBeInTheDocument();
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onInteract).toHaveBeenCalled();
     const target = { area: 12, differentFrom: { w: 6, h: 2 } };
     const r = (args.onResponse as ReturnType<typeof fn>).mock.calls.at(-1)?.[0] as ResponseValue & {
       value: Record<string, unknown>;

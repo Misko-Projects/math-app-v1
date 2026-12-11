@@ -373,6 +373,7 @@ export const Keyboard: Story = {
     check.focus();
     await userEvent.keyboard('{Enter}{Enter}');
     await userEvent.click(check);
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledTimes(1);
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [6, 7, 8, 9] });
   },

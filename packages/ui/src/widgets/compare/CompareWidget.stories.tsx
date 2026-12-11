@@ -592,6 +592,7 @@ export const SymbolKeyboard: Story = {
     // A double Enter and a Check tap inside 400 ms answer once (06 §4).
     await userEvent.keyboard('{Enter}{Enter}');
     await userEvent.click(check);
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledTimes(1);
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'choice', id: '=' });
   },
