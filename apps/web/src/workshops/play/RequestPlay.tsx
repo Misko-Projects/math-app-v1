@@ -240,6 +240,9 @@ export function RequestPlay({
     const c = createVisibleClock();
     clock.current = c;
     return () => {
+      // Left any way (Home, the browser's back button): the item on screen still counts up to now,
+      // read while this clock still runs (04 §7a).
+      spanRef.current?.end();
       clock.current = null;
       c.dispose();
     };
@@ -261,8 +264,6 @@ export function RequestPlay({
     },
   });
   const span = spanRef.current;
-  // Left any way (Home, the browser's back button): the item on screen still counts up to now.
-  useEffect(() => () => span.end(), [span]);
   // The long-idle signal (04 §6.4 rule 4): 45 s of visible time without a touch while answering.
   const idle = useRef<IdleWatch | null>(null);
   useEffect(() => {
@@ -342,10 +343,13 @@ export function RequestPlay({
       // at the child's first input (the widget's own read-aloud takes over), and the answer time
       // runs from the first input or the end of the telling, whichever comes first.
       const begun = touched.current;
+      const opening = playing.current;
       time.arm('start');
       setPhase('answer');
+      // The telling's end runs the clock only while nothing has taken over since: a hint the child
+      // asks for cuts the prompt short, and its own line's end runs the clock (02 §5.6 "Latency").
       const done = () => {
-        if (!gone()) time.go();
+        if (!gone() && playing.current === opening) time.go();
       };
       tellItem(audio, item, () => gone() || touched.current !== begun).then(done, done);
       return () => {
@@ -405,11 +409,13 @@ export function RequestPlay({
       // rung's prompt follows unless the child has started meanwhile. The answer time runs from
       // the first input or the end of those lines.
       const heard = feedback ? sayLine(feedback.say) : Promise.resolve();
-      feedback?.shown();
       const beat = feedback
         ? new Promise<void>((r) => setTimeout(r, HAND_BACK_BEAT_MS))
         : Promise.resolve();
+      // The rung counts as shown (`hint.used`) once the child can see it: its demonstration
+      // starting, or its words reaching the bubble. A child who leaves in the beat has seen neither.
       if (back.demo.length > 0) {
+        feedback?.shown();
         await restartWidget();
         if (stale()) return;
         for (const action of back.demo) {
@@ -419,6 +425,7 @@ export function RequestPlay({
       }
       await beat;
       if (stale()) return;
+      if (back.demo.length === 0) feedback?.shown();
       const begun = touched.current;
       if (step.overlay && step.overlay.kind !== 'none') setPicture(step.overlay);
       setLine({ say: step.say, vars: step.vars });

@@ -111,6 +111,58 @@ describe('RequestPlay: when the widget takes input (#34)', () => {
     for (const s of said) s.end();
     await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
   });
+
+  it("a hint asked for during the prompt keeps the clock stopped until the hint's line ends", async () => {
+    const item = anItem();
+    const runner = runnerFor(item);
+    runner.hint = vi.fn(() => ({ level: 2, say: 'h.add.join', actions: [] })) as never;
+    vi.mocked(runner.submit).mockReturnValue(new Promise(() => {}));
+    const view = render(
+      <UiProvider ageMode="g1-up" textLabels>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    const bulb = await waitFor(() => {
+      const b = view.container.querySelector('.ni-hint');
+      if (!b) throw new Error('no lightbulb');
+      return b.closest('button') ?? b;
+    });
+    fireEvent.click(bulb);
+    await waitFor(() => expect(said.map((s) => s.key)).toContain('h.add.join'));
+    // The hint's line cut the prompt short: the prompt's promise settles now.
+    for (const s of said.filter((x) => x.key !== 'h.add.join')) s.end();
+    const HOLD = 400;
+    await new Promise((r) => setTimeout(r, HOLD));
+    said.find((s) => s.key === 'h.add.join')?.end();
+    const hintEnded = performance.now();
+    await new Promise((r) => setTimeout(r, 0));
+    fireEvent.click(await view.findByRole('button', { name: '0' }));
+    fireEvent.click(view.getByRole('button', { name: /check/i }));
+    const checked = performance.now();
+    await waitFor(() => expect(runner.submit).toHaveBeenCalled());
+    const meta = vi.mocked(runner.submit).mock.calls[0]?.[1];
+    // The answering time is what came after the hint; the HOLD spent listening to it is not in it
+    // (with the bug it would be, on top of the same after-hint time).
+    expect(meta?.latencyMs).toBeLessThan(checked - hintEnded + HOLD / 2);
+  });
+});
+
+describe('RequestPlay: the item span when the child leaves (#34, 04 §7a)', () => {
+  it('reports the time on screen once, read before the visible clock stops', async () => {
+    const item = anItem();
+    const runner = runnerFor(item);
+    const view = render(
+      <UiProvider ageMode="g1-up" textLabels>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    await new Promise((r) => setTimeout(r, 120));
+    view.unmount();
+    expect(runner.itemTime).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(runner.itemTime).mock.calls[0]?.[0]).toBeGreaterThanOrEqual(100);
+  });
 });
 
 describe('RequestPlay: a wrong try hands the item back (#34)', () => {
@@ -119,12 +171,13 @@ describe('RequestPlay: a wrong try hands the item back (#34)', () => {
     const item = anItem();
     const runner = runnerFor(item);
     const hint = { level: 1, say: 'h.replay', actions: [] };
+    const shown = vi.fn();
     vi.mocked(runner.submit).mockResolvedValue({
       correct: false,
       retry: true,
       hint,
       say: { key: 'fb.tap-count.retry' },
-      shown: vi.fn(),
+      shown,
       onAiFeedback: () => {},
     } as unknown as Awaited<ReturnType<PierTaskRunner['submit']>>);
     const view = render(
@@ -141,22 +194,40 @@ describe('RequestPlay: a wrong try hands the item back (#34)', () => {
     fireEvent.click(await view.findByRole('button', { name: '0' }));
     fireEvent.click(view.getByRole('button', { name: /check/i }));
     await waitFor(() => expect(said.map((s) => s.key)).toContain('fb.tap-count.retry'));
-    return view;
+    return { view, shown };
   }
 
   it('a reader has it again a beat later, while the feedback line is still being said', async () => {
-    const view = await wrongTry(true);
+    const { view, shown } = await wrongTry(true);
     expect(phaseOf(view.container)).toBe('hint');
+    // The rung's words are not up yet: it is not recorded as shown.
+    expect(shown).not.toHaveBeenCalled();
     await waitFor(() => expect(phaseOf(view.container)).toBe('answer'), {
       timeout: HAND_BACK_BEAT_MS + 1_000,
     });
+    expect(shown).toHaveBeenCalledTimes(1);
     // The feedback line has not ended; the hint's line waits for it.
     expect(said.map((s) => s.key)).not.toContain('h.replay');
   });
 
+  it('a reader who leaves during the beat has not been shown the hint', async () => {
+    const { view, shown } = await wrongTry(true);
+    view.unmount();
+    await new Promise((r) => setTimeout(r, HAND_BACK_BEAT_MS + 200));
+    expect(shown).not.toHaveBeenCalled();
+  });
+
   it('a kindergartner has it once the feedback and the hint have been said, as before', async () => {
-    const view = await wrongTry(false);
+    const { view } = await wrongTry(false);
     await new Promise((r) => setTimeout(r, HAND_BACK_BEAT_MS + 300));
     expect(phaseOf(view.container)).toBe('hint');
+    // The feedback line ends; the hint's line plays and the widget still waits for it.
+    said.find((s) => s.key === 'fb.tap-count.retry')?.end();
+    await waitFor(() => expect(said.map((s) => s.key)).toContain('h.replay'));
+    await new Promise((r) => setTimeout(r, HAND_BACK_BEAT_MS + 300));
+    expect(phaseOf(view.container)).toBe('hint');
+    // Once the hint has been said, the widget is the child's again.
+    said.find((s) => s.key === 'h.replay')?.end();
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
   });
 });
