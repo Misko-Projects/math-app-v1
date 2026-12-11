@@ -174,8 +174,9 @@ describe('TaskRunner', () => {
     const state = await store.skillStates(CHILD_K);
     expect(state?.nTotal).toBe(played);
     for (const a of logged) expect(state?.skills[a.skillId]?.n).toBeGreaterThan(0);
-    // Math density (04 §7): the runner reports each item and its interaction time to the session.
-    expect(log).toEqual({ items: played, mathMs: played * 2346 });
+    // Math density (04 §7, §7a): the runner reports each item to the session; its math time is the
+    // item span the screen reports (`itemTime`), never the answer latency.
+    expect(log).toEqual({ items: played, mathMs: 0 });
   });
 
   it('a wrong first try is tried again on the same item; a second wrong moves on', async () => {
@@ -415,9 +416,14 @@ describe('TaskRunner', () => {
 
     // The child presses Check and then Home before the write has finished.
     const writing = runner.submit(engine.itemExampleCorrect(last()), { latencyMs: 1500 });
-    // The session has the item and its time at once: a session that ends now (the child left
-    // during a wind-down, and the child home ends it) saves totals that include this answer.
-    expect(log).toEqual({ items: 1, mathMs: 1500 });
+    // The session has the item at once: a session that ends now (the child left during a
+    // wind-down, and the child home ends it) saves totals that include this answer. Its math time
+    // is the screen's item span, which the screen reports when it leaves (`itemTime`).
+    expect(log).toEqual({ items: 1, mathMs: 0 });
+    runner.itemTime(4_200.4);
+    runner.itemTime(-5);
+    runner.itemTime(Number.NaN);
+    expect(log).toEqual({ items: 1, mathMs: 4_200 });
     const summary = await runner.finish();
     await writing;
     expect(summary).toMatchObject({ items: 1, firstTryCorrect: 1, reason: 'child-exit' });

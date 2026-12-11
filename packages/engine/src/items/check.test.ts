@@ -384,14 +384,15 @@ describe('matches: choice, placement, state', () => {
 
 describe('checkResponse: feedback keys', () => {
   it.each([
+    // A number-pad item: the general lines only (1, 3, 5, 6), by seed (`praise.ts`).
     [0, 'fb.correct.1'],
-    [1, 'fb.correct.2'],
-    [5, 'fb.correct.6'],
-    [6, 'fb.correct.1'],
-    [13, 'fb.correct.2'],
+    [1, 'fb.correct.3'],
+    [5, 'fb.correct.3'],
+    [6, 'fb.correct.5'],
+    [13, 'fb.correct.3'],
     [-1, 'fb.correct.6'],
-    [-6, 'fb.correct.1'],
-    [-7, 'fb.correct.6'],
+    [-6, 'fb.correct.5'],
+    [-7, 'fb.correct.3'],
   ])('a correct answer with seed %s → %s', (seed, key) => {
     const res = checkResponse(item({ kind: 'number', value: 1 }, { seed }), {
       kind: 'number',
@@ -520,7 +521,7 @@ describe('answer-rule priority and dedupe (03 §7.1)', () => {
       correct: true,
       partialCredit: 1,
       misconceptionIds: [],
-      feedback: 'fb.correct.5',
+      feedback: 'fb.correct.1',
     });
     expect(applicableMisconceptions(generated, ['answer', 'state', 'process'])).toEqual([]);
     expect(

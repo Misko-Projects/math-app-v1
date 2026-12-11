@@ -248,9 +248,10 @@ describe('TaskRunner: lessons', () => {
     // The practice item planned after the lesson is played, in its own context.
     expect(tries.at(-1)).toMatchObject({ context: 'practice', correct: true });
     expect(request.tasks.at(-1)?.mode).toBe('item');
-    // The child's turns count as math time; only real items count as items.
+    // Only real items count as items. Math time is the screen's item span (`itemTime`, 04 §7a):
+    // the runner adds none of its own, not even for the child's turns.
     expect(math.items).toBe(lesson.scaffolded.count + 1);
-    expect(math.ms).toBeGreaterThanOrEqual(SLOW);
+    expect(math.ms).toBe(0);
   });
 
   it('shortens the lesson for a child who shows they have it (03 §6.2)', async () => {

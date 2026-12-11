@@ -14,6 +14,7 @@ import { sameRect } from '../check/state/rect.perimeterArea';
 import { boundMisconceptions, boundTemplate } from '../content/binding';
 import { applicableMisconceptions, type ProcessMeta, sameResponse } from '../misconceptions';
 import { devLog } from './devlog';
+import { praiseKey } from './praise';
 
 const round6 = (x: number): number => Math.round(x * 1e6) / 1e6;
 
@@ -162,7 +163,7 @@ export function checkResponse(item: GeneratedItem, r: ResponseValue): CheckResul
   const misconceptionIds = correct ? [] : answerMisconceptions(item, r);
   const library = boundMisconceptions();
   const feedback = correct
-    ? `fb.correct.${1 + (((item.seed % 6) + 6) % 6)}`
+    ? praiseKey(item.widget.format, item.seed)
     : misconceptionIds.length > 0
       ? (library.find((m) => m.id === misconceptionIds[0])?.feedback ?? retryFeedbackFor(item, r))
       : retryFeedbackFor(item, r);

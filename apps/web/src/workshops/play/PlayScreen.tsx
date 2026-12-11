@@ -26,6 +26,7 @@ import type {
 import {
   BigButton,
   GuideCheer,
+  GuideThink,
   HintButton,
   HomeButton,
   icons,
@@ -192,7 +193,7 @@ export function PlayItemScreen({
           )}
           {/* On a right answer the child's guide cheers at the stage corner (05 §1): an overlay
               that takes no room and no touch, gone with the cue. */}
-          {cue?.kind === 'right' && <GuideCheer guide={guide} />}
+          {cue && <GuideReaction guide={guide} cue={cue} />}
           {scene}
         </>
       }
@@ -381,6 +382,19 @@ const CUE_TONE: Record<Cue['kind'], string> = {
 };
 
 /** The right / look-again cue (06 §6: never a red X): a picture, with the spoken line as its text. */
+/**
+ * The guide's reaction to the answer just given, at the stage corner (05 §4, #34): a cheer on a
+ * right answer, `think` on a wrong try (a look-again or an onward cue). Only one shows at a time,
+ * so the think never overlaps or replaces the cheer; a new cue kind plays its reaction afresh.
+ */
+export function GuideReaction({ guide, cue }: { guide: string | null | undefined; cue: Cue }) {
+  return cue.kind === 'right' ? (
+    <GuideCheer key="right" guide={guide} />
+  ) : (
+    <GuideThink key={cue.kind} guide={guide} />
+  );
+}
+
 function CueBadge({ cue }: { cue: Cue | null }) {
   const narrationText = useNarrationText();
   return (

@@ -90,6 +90,7 @@ export type RunnerEngine = Pick<
   | 'generateItemFromParams'
   | 'itemSolution'
   | 'PARAMS'
+  | 'praiseKey'
   | 'targetDifficulty'
 >;
 
@@ -266,6 +267,11 @@ export interface PierTaskRunner extends TaskRunner {
     r: ResponseValue,
     meta: { latencyMs: number; trace?: InteractionEvent[] },
   ): Promise<PierFeedback>;
+  /**
+   * The visible time one item (or a run of lesson steps) was on screen, from its prompt to the end
+   * of its feedback (`itemSpan`): the session's math time (04 §7, §7a). Reported by the screen.
+   */
+  itemTime(ms: number): void;
   /** A long idle period while an item waited for an answer (04 §6.4 rule 4). */
   idle(): void;
   /** Whether the break is on offer: the confidence item is resolved and the child has not chosen. */
@@ -820,7 +826,6 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
     const { pos } = run;
     const e = example(run, pos.ex);
     const latencyMs = Math.max(0, Math.round(meta.latencyMs));
-    session.recordMath(latencyMs);
     if (engine.checkResponse(e.item, r).correct) {
       pos.outcome = 'done';
       pos.fast = pos.tries === 0 && latencyMs <= expectedLatencyMs(e.template);
@@ -967,9 +972,9 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
       const { attemptNo } = cur.task;
       const latencyMs = Math.max(0, Math.round(meta.latencyMs));
       const checked = engine.checkResponse(item, r);
-      // The session's totals are counted before anything is awaited: a session that ends while
+      // The item count is taken before anything is awaited: a session that ends while
       // this answer is being written (the child leaves during a wind-down) still holds it.
-      session.recordMath(latencyMs);
+      // Math time is the item span the screen reports (`itemTime`, 04 §7a), not the latency.
       if (attemptNo === 1) session.recordItem();
       // The widget stays mounted for the second try, so the trace (and often the answer) of the
       // first try is still there. One slip is one hit: a misconception is logged once per item.
@@ -1115,6 +1120,8 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
         if (result.correct) {
           const [strategy] = engine.detectStrategies(item, r, { ...meta, latencyMs });
           if (strategy) say = strategy.replace(/^strategy\./, 'fb.praise.');
+          // Right after a wrong try: "You kept trying" about half the time (03 §5.7, #34).
+          else if (attemptNo > 1) say = engine.praiseKey(item.widget.format, item.seed, attemptNo);
         } else {
           // Moving on after the last try: never the "one more time" line.
           say = solution ? 'fb.reveal' : 'fb.skip';
@@ -1263,6 +1270,9 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
         0,
       ),
     }),
+    itemTime: (ms) => {
+      if (Number.isFinite(ms) && ms > 0) session.recordMath(Math.round(ms));
+    },
     idle: () => {
       if (current?.outcome === 'open') longIdles += 1;
     },

@@ -1908,11 +1908,21 @@ generator = boundTemplates[item.templateId]?.generator   // 02 §5.9 E3: only te
 mcs       = correct || generator is undefined ? []
           : answer/state misconception rules (§7) that apply to generator and item.skillId
             and match (item, r), sorted by priority desc, then id
-feedback  = correct ? 'fb.correct.' + (1 + item.seed mod 6)
+feedback  = correct ? praiseKey(item.format, item.seed)   // the praise lines that fit the item, below
           : mcs.length ? library[mcs[0]].feedback
           : 'fb.' + item.format + '.retry'
 return { correct, partialCredit: correct ? 1 : 0, misconceptionIds: mcs, feedback, closeness }
 ```
+
+**Praise that fits the item (#34).** `praiseKey(format, seed, attemptNo = 1)` (engine
+`items/praise.ts`) chooses among the six `fb.correct.*` lines only those that fit, by seed.
+- `1`, `3`, `5` and `6` are general.
+- `2` ("You counted carefully") is added for the counting formats only: `tap-count`, `make-set`,
+  `tenframe-fill` and `coin-count`. `dot-flash` is seeing at a glance, not counting.
+- `4` ("You kept trying") is never said on a first try. The `TaskRunner` uses it for a right answer
+  after a wrong try about half of the time (by seed); the other half gets a line that fits.
+
+Strategy praise (below) still replaces the line when a strategy shows.
 
 `matches` by answer kind:
 
