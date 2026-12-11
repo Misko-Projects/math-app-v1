@@ -435,6 +435,7 @@ export {
 export { isConstructedTemplate, templateAnswerKind } from './items/answer-kind';
 export { attemptDifficulty } from './items/attempt-difficulty';
 export { checkResponse, detectProcessMisconceptions, matches } from './items/check';
+export { COUNTING_PRAISE_FORMATS, praiseKey } from './items/praise';
 export { type DevEvent, setDevLogger } from './items/devlog';
 export { difficulty, featureWeight, resolvedWeights } from './items/difficulty';
 export {

@@ -90,6 +90,7 @@ export type RunnerEngine = Pick<
   | 'generateItemFromParams'
   | 'itemSolution'
   | 'PARAMS'
+  | 'praiseKey'
   | 'targetDifficulty'
 >;
 
@@ -1115,6 +1116,8 @@ export async function createTaskRunner(deps: TaskRunnerDeps): Promise<PierTaskRu
         if (result.correct) {
           const [strategy] = engine.detectStrategies(item, r, { ...meta, latencyMs });
           if (strategy) say = strategy.replace(/^strategy\./, 'fb.praise.');
+          // Right after a wrong try: "You kept trying" about half the time (03 §5.7, #34).
+          else if (attemptNo > 1) say = engine.praiseKey(item.widget.format, item.seed, attemptNo);
         } else {
           // Moving on after the last try: never the "one more time" line.
           say = solution ? 'fb.reveal' : 'fb.skip';
