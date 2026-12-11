@@ -942,6 +942,60 @@ function CropToggle() {
   );
 }
 
+function RerenderCounter() {
+  const [n, setN] = useState(0);
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100vh', overflow: 'hidden' }}>
+      <button
+        type="button"
+        data-rerender
+        onClick={() => setN((v) => v + 1)}
+        style={{ position: 'absolute', top: 8, left: 8, zIndex: 1 }}
+      >
+        Re-render {n}
+      </button>
+      <IslandScene
+        island={SAMPLE_ISLAND}
+        ringsUnlocked={3}
+        roadLength={20}
+        crop={CLOSE_UP}
+        fit="fill"
+        title="The island map"
+      />
+    </div>
+  );
+}
+
+/**
+ * Test only (not a gallery view): a re-render that changes nothing the scale depends on does not
+ * read the map's screen matrix again (each read forces a layout of the whole map, #34).
+ */
+export const NoMeasureOnRerender: Story = {
+  tags: ['!visual'],
+  parameters: { controls: { disable: true } },
+  render: () => <RerenderCounter />,
+  play: async ({ canvasElement }) => {
+    const svg = canvasElement.querySelector('svg[data-scene="island"]') as SVGSVGElement;
+    await waitFor(() => expect(svg.style.getPropertyValue('--felt-u')).not.toBe('1'));
+    const read = SVGSVGElement.prototype.getScreenCTM;
+    let reads = 0;
+    SVGSVGElement.prototype.getScreenCTM = function (this: SVGSVGElement) {
+      if (this === svg) reads += 1;
+      return read.call(this);
+    };
+    try {
+      const button = canvasElement.querySelector('[data-rerender]') as HTMLButtonElement;
+      for (let i = 1; i <= 5; i += 1) {
+        await userEvent.click(button);
+        await waitFor(() => expect(button.textContent).toBe(`Re-render ${i}`));
+      }
+      await expect(reads).toBe(0);
+    } finally {
+      SVGSVGElement.prototype.getScreenCTM = read;
+    }
+  },
+};
+
 /**
  * Test only (not a gallery view): switching the same mounted scene from a close-up to the whole
  * map, which shrinks it without resizing the element, keeps the next stone's tap target
