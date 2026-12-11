@@ -92,9 +92,7 @@ export async function check(stage: Locator) {
  * presented item, which has no answer), so the engine can regenerate it for a right first try.
  * Script-only: the app exposes nothing for it. Null during a lesson step or when not found.
  */
-async function presented(
-  page: Page,
-): Promise<{
+async function presented(page: Page): Promise<{
   templateId: string;
   seed: number;
   params: Record<string, number | string | boolean>;

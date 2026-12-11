@@ -187,9 +187,13 @@ async function hop(stage: Locator, w: { start: number; target: number; allowedJu
       .filter((j) => Math.sign(j) === Math.sign(left) && Math.abs(j) <= Math.abs(left))
       .sort((a, b) => Math.abs(b) - Math.abs(a))[0];
     if (by === undefined) return false;
-    await stage
-      .getByRole('button', { name: by > 0 ? `Hop ${by}` : `Hop back ${-by}`, exact: true })
-      .click();
+    const button = stage.getByRole('button', {
+      name: by > 0 ? `Hop ${by}` : `Hop back ${-by}`,
+      exact: true,
+    });
+    // A hop that is not on offer (blocked, or the hopper is not where the item started): no hop.
+    if (!(await has(button)) || !(await button.first().isEnabled())) return false;
+    await button.first().click();
     at += by;
   }
   return true;
@@ -652,7 +656,7 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
   if (format === 'number-line-jump') {
     // One hop from the start: short of any target a request asks for.
     const hops = stage.getByRole('button', { name: /^Hop / });
-    if (await has(hops)) await hops.first().click();
+    if ((await has(hops)) && (await hops.first().isEnabled())) await hops.first().click();
     if (!(await has(stage.locator('.ni-pad')))) return;
   }
   if (format === 'equal-share') {

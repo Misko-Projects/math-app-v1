@@ -82,7 +82,9 @@ export function probe(): void {
       const cue = q('[data-testid="pier-cue"]')?.getAttribute('data-cue') ?? 'none';
       const hint = q('[role="dialog"][aria-label="A picture to help you"]') ? ':hint' : '';
       // ':w' once a widget is mounted (the moment the app's first-problem timer stops, 05 §2).
-      const widget = pier.querySelector('.ni-widget') ? ':w' : '';
+      // With it, the widget's format (`:f=<format>`), so a praise line can be told by format (#34).
+      const w = pier.querySelector('.ni-widget');
+      const widget = w ? `:f=${w.getAttribute('data-format') ?? '?'}:w` : '';
       return `pier:${phase}:${cue}${hint}${widget}`;
     }
     if (q('[data-testid="child-home"]')) {
