@@ -201,6 +201,28 @@ describe('one probe, one transaction', () => {
     await first;
     expect(ofType(await store.events(), 'placement.probe')).toHaveLength(1);
   });
+
+  it('counts the probe span as math time, not the latency (04 §7a, #34)', async () => {
+    const env = testEnv();
+    const p = kid('K');
+    const store = await open(p, env);
+    await startSession(store, p);
+    const adv = await today(store, p);
+    const math: number[] = [];
+    const r = createPlacementRunner(
+      {
+        engine: answering(true),
+        store,
+        graph,
+        child: ctx(p),
+        hosts: () => true,
+        session: { sessionId: 's', recordMath: (ms) => math.push(ms), recordItem: () => {} },
+      },
+      adv.run as PlacementRun,
+    );
+    await r.answer({ kind: 'skip' }, { latencyMs: 3_000, itemMs: 9_400.6 });
+    expect(math).toEqual([9_401]);
+  });
 });
 
 describe('the grade prior beside a measured placement', () => {

@@ -309,6 +309,8 @@ export function ProbeView({
   // that disposes it, so a remount (React's development StrictMode) gets a working one.
   const clock = useRef<VisibleClock | null>(null);
   const [time] = useState(() => createAnswerTime(() => clock.current?.now() ?? 0));
+  /** When the probe on screen started (its prompt), on the visible clock: its math span (04 §7a). */
+  const spanFrom = useRef(0);
   const idle = useRef<IdleWatch | null>(null);
 
   useEffect(() => {
@@ -339,6 +341,7 @@ export function ProbeView({
     if (!probe) return;
     let alive = true;
     let unsubscribe = () => {};
+    spanFrom.current = clock.current?.now() ?? 0;
     const gone = () => !alive || left.current;
     void (async () => {
       const open = await openProbe(
@@ -368,7 +371,9 @@ export function ProbeView({
       const latencyMs = time.elapsed();
       const skipped = r.kind === 'skip';
       if (skipped) say('ui.placement.skip.kind');
-      runner.answer(r, { latencyMs }).then((next) => {
+      // The probe's span: from its prompt to the end of the thanks beat (04 §7a, #34).
+      const itemMs = (clock.current?.now() ?? 0) - spanFrom.current + BEAT_MS;
+      runner.answer(r, { latencyMs, itemMs }).then((next) => {
         if (left.current) return;
         setSorted(next.session.items);
         // The same thanks and cheer for every answer (05 §10: celebrated the same way).
