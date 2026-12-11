@@ -178,7 +178,12 @@ export const onLevel = (w: WorkshopPlan): Grade =>
   w.skillGrade === 'K' || w.skillGrade === '1' ? 'K' : '2';
 
 /** Opens the app once, stores the child, then the workshop's island and skills. */
-export async function seedTour(page: Page, grade: Grade, w: WorkshopPlan): Promise<void> {
+export async function seedTour(
+  page: Page,
+  grade: Grade,
+  w: WorkshopPlan,
+  more: readonly SeedEvent[] = [],
+): Promise<void> {
   const child = CHILDREN[grade];
   await seedLocalChild(page, child);
   const c = child.id;
@@ -198,7 +203,8 @@ export async function seedTour(page: Page, grade: Grade, w: WorkshopPlan): Promi
     // After the overrides: the workshop's rule holds when it is placed.
     ...(w.build ? [placed(c, w.build, [1, 2])] : []),
   ];
-  await seedLocalEvents(page, events);
+  // One call: seedLocalEvents numbers its ids from 1, so a second call would overwrite these.
+  await seedLocalEvents(page, [...events, ...more]);
   if (w.id === 'rhythm-orchard') await dropLearnerRow(page, c);
 }
 

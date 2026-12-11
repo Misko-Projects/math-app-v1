@@ -17,7 +17,8 @@ const manifest = JSON.parse(readFileSync(`${ROOT}apps/web/public/audio/manifest.
 const keyOf = new Map(
   Object.entries(manifest.clips).map(([k, v]) => [v.file, k.replace(/#\d+$/, '')]),
 );
-const isNumberKey = (k) => /^(num|den|ord|time|money)\./.test(k ?? '');
+// A spoken number, also under a voice prefix (`guide:num.23`, `glim:num.23`).
+const isNumberKey = (k) => /^(?:[a-z]+:)?(num|den|ord|time|money)\./.test(k ?? '');
 
 const FPS30 = 1000 / 30;
 const round = (x) => (x === null || x === undefined || Number.isNaN(x) ? null : Math.round(x));
@@ -62,14 +63,14 @@ function frameStats(frames, ranges) {
     if (ranges.some(([a, b]) => t >= a && t < b)) dts.push(frames[i + 1]);
   }
   if (dts.length === 0) return null;
-  // A frame longer than 1 s is a hidden page or a stalled renderer, counted apart.
-  const real = dts.filter((d) => d < 1000);
+  // Every interval counts, stalls included (the probe restarts its baseline when the page is
+  // hidden, so a long interval is a visible stall); those of 1 s or more are also counted apart.
   return {
     frames: dts.length,
-    worst: round(Math.max(...real)),
-    p95: round(pct(real, 95)),
-    below30ms: round(real.filter((d) => d > FPS30).reduce((s, d) => s + d, 0)),
-    longStalls: dts.length - real.length,
+    worst: round(Math.max(...dts)),
+    p95: round(pct(dts, 95)),
+    below30ms: round(dts.filter((d) => d > FPS30).reduce((s, d) => s + d, 0)),
+    longStalls: dts.filter((d) => d >= 1000).length,
   };
 }
 
@@ -85,8 +86,12 @@ function measureRun(f) {
     grade: f.grade,
     workshop: f.workshop,
     pass: f.pass,
+    cpuThrottle: f.cpuThrottle ?? null,
     load: f.load,
     onLevel: notes.find((n) => n.what === 'meta')?.data?.onLevel ?? null,
+    // Where the island sent the tour's request: a different place is a finding, and the run's
+    // measurements are of that place, not of the intended workshop.
+    routed: notes.find((n) => n.what === 'routed')?.data ?? null,
     requests: [],
     console: {
       errors: f.console.filter((c) => c.type === 'error').length + f.pageErrors.length,
@@ -102,9 +107,17 @@ function measureRun(f) {
       ],
     },
     heap: f.heap,
+    // Play only: the festival setup's seeded session starts (soak.spec festivalOn, ids
+    // `soak-day-*`) end as abandoned with no active time; counted in seededSessions instead.
+    seededSessions: f.events.filter(
+      (e) => e.type === 'session.ended' && String(e.payload.sessionId).startsWith('soak-day-'),
+    ).length,
     sessions: f.events
-      .filter((e) => e.type === 'session.ended')
+      .filter(
+        (e) => e.type === 'session.ended' && !String(e.payload.sessionId).startsWith('soak-day-'),
+      )
       .map((e) => ({
+        sessionId: e.payload.sessionId,
         activeMs: e.payload.activeMs,
         mathMs: e.payload.mathMs,
         items: e.payload.items,
@@ -117,7 +130,7 @@ function measureRun(f) {
     dumps: f.dumps,
   };
 
-  // ---- each request: tap → first problem, its items, the beats, the parade ----
+  // ---- each request: tap → first problem, its items, the hints ----
   const starts = notes.filter((n) => n.what === 'request-start');
   const ends = notes.filter((n) => n.what === 'request-end');
   starts.forEach((start, i) => {
@@ -129,23 +142,11 @@ function measureRun(f) {
     const inPier = after((s) => s.startsWith('pier:'));
     const reqSpans = sp.filter((x) => x.from >= start.t && x.from < (endNote?.t ?? end));
     const log = endNote?.data ?? { items: [], end: 'stuck' };
-    // The beat after a right answer, without the time a feedback screen waited for "Next".
-    const beats = [];
+    // The guide's cheer and the parade are not timed here: the probe has no animation start and
+    // end for them, and the screen spans around them depend on when the script taps.
     const hints = [];
     for (let k = 0; k < reqSpans.length; k += 1) {
       const x = reqSpans[k];
-      if (/:right/.test(x.s) && !/:right/.test(reqSpans[k - 1]?.s ?? '')) {
-        let len = 0;
-        for (
-          let j = k;
-          j < reqSpans.length &&
-          !/^pier:(prompt|answer|turn):none/.test(reqSpans[j].s) &&
-          reqSpans[j].s !== 'parade';
-          j += 1
-        )
-          if (!reqSpans[j].s.startsWith('pier:feedback')) len += reqSpans[j].to - reqSpans[j].from;
-        beats.push(len);
-      }
       if (/^pier:checking/.test(x.s) && /:(again|onward)/.test(reqSpans[k + 1]?.s ?? '')) {
         let len = 0;
         for (
@@ -159,8 +160,6 @@ function measureRun(f) {
         hints.push(len);
       }
     }
-    const parade = sp.find((x) => x.s === 'parade' && x.from >= start.t);
-    const paradeTap = parade ? taps.find((t) => t.t >= parade.from && t.t <= parade.to) : null;
     const items = log.items.filter((it) => it.phase === 'answer');
     out.requests.push({
       workshop: log.workshop,
@@ -185,19 +184,7 @@ function measureRun(f) {
         }),
         { right: 0, rightSeen: 0, wrong: 0, wrongSeen: 0 },
       ),
-      rightBeatMs: {
-        n: beats.length,
-        median: round(pct(beats, 50)),
-        max: round(Math.max(0, ...beats)),
-      },
       hintMs: { n: hints.length, median: round(pct(hints, 50)), max: round(Math.max(0, ...hints)) },
-      // To the first tap on the parade (the script taps 0.8 s after its button is enabled).
-      paradeMs:
-        parade && paradeTap
-          ? round(paradeTap.t - parade.from - 800)
-          : parade
-            ? round(parade.to - parade.from)
-            : null,
       requestMs: endNote ? round(endNote.t - start.t) : null,
     });
   });
@@ -235,12 +222,14 @@ function measureRun(f) {
       stopEnd: s.stopAt ?? s.end ?? (s.dur ? s.t + s.dur : s.t),
     }))
     .sort((a, b) => a.t - b.t);
-  // A line: clips scheduled back to back (gap < 60 ms).
+  // A line: clips scheduled back to back (each within 60 ms of the previous clip's end, either
+  // side). A clip that starts well before the previous one ends is another line playing over it,
+  // so it starts a new line and the overlap below can see it.
   const lines = [];
   for (const v of voice) {
     const last = lines.at(-1);
     const vEnd = v.dur ? v.t + v.dur : (v.end ?? v.t);
-    if (last && v.t - last.plannedEnd < 60 && v.t >= last.t) {
+    if (last && Math.abs(v.t - last.plannedEnd) < 60) {
       last.clips.push(v);
       last.plannedEnd = Math.max(last.plannedEnd, vEnd);
     } else lines.push({ t: v.t, plannedEnd: vEnd, clips: [v] });
@@ -259,7 +248,8 @@ function measureRun(f) {
     if (b.t < a.actualEnd - 80)
       overlaps.push({ at: round(b.t), ms: round(a.actualEnd - b.t), a: a.keys[0], b: b.keys[0] });
   }
-  // Cut lines that were cut by a tap (the child moved on) or by a new line.
+  // Cut lines and what cut them: a tap in the 400 ms before the cut (the child moved on), else a
+  // new line starting within 100 ms of it, else unknown. A tap after the cut is not its cause.
   const cut = lines
     .filter((l) => l.cut)
     .map((l) => ({
@@ -267,7 +257,12 @@ function measureRun(f) {
       key: l.keys[0],
       heardMs: round(l.cutAt - l.t),
       plannedMs: round(l.plannedEnd - l.t),
-      byTap: taps.some((t) => t.t <= l.cutAt + 50 && t.t >= l.cutAt - 400),
+      byTap: taps.some((t) => t.t <= l.cutAt && t.t >= l.cutAt - 400),
+      cause: taps.some((t) => t.t <= l.cutAt && t.t >= l.cutAt - 400)
+        ? 'tap'
+        : lines.some((o) => o !== l && Math.abs(o.t - l.cutAt) < 100)
+          ? 'new line'
+          : 'unknown',
       state: sp.find((x) => x.from <= l.cutAt && x.to > l.cutAt)?.s ?? null,
     }));
   // Silences: in a state that takes no taps, no line playing for more than 3 s.
@@ -306,14 +301,20 @@ function measureRun(f) {
   // ---- effects: how many, their levels, and those over a spoken number ----
   const sfx = f.probe.sounds.filter((s) => s.bus === 'sfx').sort((a, b) => a.t - b.t);
   const effects = [];
+  // An effect: its sources started within 120 ms; it lasts until its last source ends (later
+  // notes and tails included), so one already sounding when a number starts is still over it.
+  const endOf = (s) => s.stopAt ?? s.end ?? (s.dur ? s.t + s.dur : s.t);
   for (const s of sfx) {
     const last = effects.at(-1);
-    if (last && s.t - last.t < 120) last.sources += 1;
-    else effects.push({ t: s.t, sources: 1, busGain: s.busGain });
+    if (last && s.t - last.t < 120) {
+      last.sources += 1;
+      last.end = Math.max(last.end, endOf(s));
+    } else effects.push({ t: s.t, end: endOf(s), sources: 1, busGain: s.busGain });
   }
+  const during = (e, a, b) => e.t < b && e.end > a;
   const numberClips = voice.filter((v) => isNumberKey(v.key));
-  const overNumber = effects.filter((e) => numberClips.some((c) => e.t >= c.t && e.t < c.stopEnd));
-  const overVoice = effects.filter((e) => lines.some((l) => e.t >= l.t && e.t < l.actualEnd));
+  const overNumber = effects.filter((e) => numberClips.some((c) => during(e, c.t, c.stopEnd)));
+  const overVoice = effects.filter((e) => lines.some((l) => during(e, l.t, l.actualEnd)));
   out.sfx = {
     effects: effects.length,
     overVoice: overVoice.length,
@@ -363,12 +364,12 @@ const fmt = (x) =>
 const md = [];
 md.push(`# Scripted play-through (#34): measurements${onlyPass ? ` (${onlyPass})` : ''}`, '');
 md.push(
-  `Runs: ${runs.length}. Generated ${new Date().toISOString()}. Times on the page's clock; tablet profile 960×600, CPU slowed ${runs[0]?.load ? '4×' : ''}.`,
+  `Runs: ${runs.length}. Generated ${new Date().toISOString()}. Times on the page's clock; tablet profile 960×600; CPU slowed: ${[...new Set(runs.map((r) => `${r.cpuThrottle ?? '?'}×`))].map((c) => `${c} (${runs.filter((r) => `${r.cpuThrottle ?? '?'}×` === c).length} runs)`).join(', ')}. Input: Playwright pointer actions (mouse-type pointer events on a touch-capable profile), not touch events.`,
   '',
 );
 md.push('## Per request', '');
 md.push(
-  '| run | lvl | tap→widget | tap→answerable | items (wrong 1st / opaque) | right beat med/max | hint med/max | parade | guide right/wrong | voice lines / cut / overlap / silences>3s | sfx (over number) | frames p95 / worst / <30fps | console e/w |',
+  '| run | cpu | lvl | played in | tap→widget | tap→answerable | items (wrong 1st / opaque) | hint med/max | guide right/wrong | voice lines / cut / overlap / silences>3s | sfx (over number) | frames p95 / worst / <30fps / stalls ≥1 s | console e/w |',
 );
 md.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const r of runs) {
@@ -376,7 +377,7 @@ for (const r of runs) {
   const n = r.narration;
   const fr = r.frames.all;
   md.push(
-    `| ${r.run} | ${r.onLevel === null ? '' : r.onLevel ? 'on' : 'off'} | ${fmt(rq?.tapToWidgetMs)} | ${fmt(rq?.tapToAnswerableMs)} | ${rq ? `${rq.items} (${rq.wrongFirst} / ${rq.opaque.join(',') || '–'})${rq.unanswerable.length ? ` unans: ${rq.unanswerable.join(',')}` : ''}${rq.end !== 'summary' ? ` **${rq.end}**` : ''}` : '–'} | ${rq ? `${fmt(rq.rightBeatMs.median)} / ${fmt(rq.rightBeatMs.max)}` : '–'} | ${rq ? `${fmt(rq.hintMs.median)} / ${fmt(rq.hintMs.max)}` : '–'} | ${fmt(rq?.paradeMs)} | ${rq ? `${rq.reacted.right}/${rq.reacted.rightSeen} · ${rq.reacted.wrong}/${rq.reacted.wrongSeen}` : '–'} | ${n.lines} / ${n.cut.length} / ${n.overlaps.length} / ${n.silences.length} | ${r.sfx.effects} (${r.sfx.overNumber.length}) | ${fr ? `${fmt(fr.p95)} / ${fmt(fr.worst)} / ${fmt(fr.below30ms)}` : '–'} | ${r.console.errors}/${r.console.warnings} |`,
+    `| ${r.run} | ${r.cpuThrottle ?? '?'}× | ${r.onLevel === null ? '' : r.onLevel ? 'on' : 'off'} | ${r.routed ? (r.routed.playedIn === r.routed.wanted ? r.routed.playedIn : `**${r.routed.playedIn}** (not ${r.routed.wanted})`) : (rq?.workshop ?? '–')} | ${fmt(rq?.tapToWidgetMs)} | ${fmt(rq?.tapToAnswerableMs)} | ${rq ? `${rq.items} (${rq.wrongFirst} / ${rq.opaque.join(',') || '–'})${rq.unanswerable.length ? ` unans: ${rq.unanswerable.join(',')}` : ''}${rq.end !== 'summary' ? ` **${rq.end}**` : ''}` : '–'} | ${rq ? `${fmt(rq.hintMs.median)} / ${fmt(rq.hintMs.max)}` : '–'} | ${rq ? `${rq.reacted.right}/${rq.reacted.rightSeen} · ${rq.reacted.wrong}/${rq.reacted.wrongSeen}` : '–'} | ${n.lines} / ${n.cut.length} / ${n.overlaps.length} / ${n.silences.length} | ${r.sfx.effects} (${r.sfx.overNumber.length}) | ${fr ? `${fmt(fr.p95)} / ${fmt(fr.worst)} / ${fmt(fr.below30ms)} / ${fr.longStalls}` : '–'} | ${r.console.errors}/${r.console.warnings} |`,
   );
 }
 md.push('', '## Frames by moment (all runs pooled per kind of run)', '');
@@ -407,15 +408,10 @@ md.push(
   '| run | sessions | active | math | density | items | end |',
   '|---|---|---|---|---|---|---|',
 );
-// Sessions with no active time and no end of their own are the festival setup's seeded
-// session.started events (soak.spec festivalOn), not play: left out, and counted here.
-let seeded = 0;
+// The festival setup's seeded sessions are already out of r.sessions (measureRun); counted here.
+const seeded = runs.reduce((a, r) => a + r.seededSessions, 0);
 for (const r of runs)
   for (const s of r.sessions) {
-    if (!s.activeMs && s.reason === 'abandoned') {
-      seeded += 1;
-      continue;
-    }
     md.push(
       `| ${r.run} (${r.kind}) | | ${fmt(s.activeMs)} | ${fmt(s.mathMs)} | ${s.activeMs ? `${Math.round((100 * s.mathMs) / s.activeMs)}%` : '–'} | ${s.items} | ${s.reason} |`,
     );

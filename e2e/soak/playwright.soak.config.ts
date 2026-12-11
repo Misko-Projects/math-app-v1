@@ -49,7 +49,9 @@ export default defineConfig({
   },
   projects: [{ name: 'tablet-960' }],
   webServer: {
-    command: `pnpm content:build && pnpm --filter @number-island/web build && node apps/api/scripts/db-e2e.mjs && pnpm --filter @number-island/api exec wrangler dev --port ${PORT} --ip 127.0.0.1 --env preview --persist-to .wrangler/e2e`,
+    // Its own database (apps/api/.wrangler/soak), never the E2E one: db-e2e.mjs wipes
+    // .wrangler/e2e, which a running `pnpm e2e` server uses.
+    command: `pnpm content:build && pnpm --filter @number-island/web build && node -e "require('node:fs').rmSync('apps/api/.wrangler/soak',{recursive:true,force:true})" && pnpm --filter @number-island/api exec wrangler d1 migrations apply DB --local --env preview --persist-to .wrangler/soak && pnpm --filter @number-island/api exec wrangler dev --port ${PORT} --ip 127.0.0.1 --env preview --persist-to .wrangler/soak`,
     cwd: '../..',
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,

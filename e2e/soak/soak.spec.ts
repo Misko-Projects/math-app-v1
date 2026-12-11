@@ -15,12 +15,7 @@
 //
 // The child is local to the browser: no device is paired.
 import { expect, type Page, test } from '@playwright/test';
-import {
-  type LocalChild,
-  type SeedEvent,
-  seedLocalChild,
-  seedLocalEvents,
-} from '../fixtures/localChild';
+import { type LocalChild, type SeedEvent, seedLocalChild } from '../fixtures/localChild';
 import { probeItem } from '../fixtures/placementMirror';
 import { answerByItem, answerWrong } from './answer';
 import {
@@ -128,6 +123,7 @@ async function oneRequest(
 async function untilSunsetEnds(page: Page, rec: Recorder, polls = 2400): Promise<boolean> {
   const sunset = page.getByTestId('sunset');
   let seen = false;
+  let ended = false;
   for (let i = 0; i < polls; i += 1) {
     if ((await sunset.count()) > 0) {
       if (!seen) await rec.note('sunset');
@@ -141,12 +137,16 @@ async function untilSunsetEnds(page: Page, rec: Recorder, polls = 2400): Promise
         await page.waitForTimeout(4000);
         await button.click().catch(() => {});
       }
-    } else if (seen) break;
+    } else if (seen) {
+      ended = true;
+      break;
+    }
     if (i % 40 === 0) await rec.drain();
     await page.waitForTimeout(250);
   }
-  await rec.note('sunset-end', { seen });
-  return seen;
+  // Ended only when the sunset was seen and then left the screen; still showing is not an end.
+  await rec.note('sunset-end', { seen, ended });
+  return ended;
 }
 
 /** A context's page, recorded. */
@@ -170,13 +170,18 @@ for (const grade of GRADES) {
         pass: PASS,
       });
       try {
-        await seedTour(page, grade, w);
         const child = CHILDREN[grade];
+        // The full tour's materials and festival history go in the same seed as the workshop's
+        // setup (a second seed call would overwrite its first events).
+        await seedTour(
+          page,
+          grade,
+          w,
+          full
+            ? [tourMaterials(child.id), ...(FESTIVAL[grade] === w.id ? festivalOn(child.id) : [])]
+            : [],
+        );
         if (full) {
-          await seedLocalEvents(page, [
-            tourMaterials(child.id),
-            ...(FESTIVAL[grade] === w.id ? festivalOn(child.id) : []),
-          ]);
           // The shortest session a parent can set: the wind-down comes after the tour.
           await setSessionMinutes(page, child.id, 5);
         }

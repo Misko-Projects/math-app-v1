@@ -1,7 +1,7 @@
 # Soak: a scripted play-through with measurements (#34)
 
-A kindergartner and a second-grader play the real app on the tablet profile (960×600, touch,
-CPU slowed 4×), with real pointer input, against the local app and API. It records what a child
+A kindergartner and a second-grader play the real app on the tablet profile (960×600, touch-capable,
+CPU slowed 4×), with Playwright pointer actions (mouse-type pointer events, not touch events), against the local app and API. It records what a child
 would see and hear, then `report.mjs` turns it into one JSON and one table. It is not a test of
 behaviour: it asserts only that each run reached the place it was driving to, and never on
 elapsed real time. It is not part of CI (`e2e/playwright.config.ts` runs `e2e/tests` only).
