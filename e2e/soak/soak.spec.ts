@@ -312,7 +312,7 @@ test('soak K', async ({ page }) => {
       // The picker (after a sunset), behind "Tap to start" only the first time.
       const card = page.getByRole('button', { name: child.name, exact: true });
       const start = page.getByTestId('tap-to-start');
-      await expect(start.or(card)).toBeVisible({ timeout: 60_000 });
+      await expect(start.or(card).first()).toBeVisible({ timeout: 60_000 });
       if (await start.isVisible()) await start.click();
       await card.click();
       await expect(page.getByTestId('child-home')).toBeVisible({ timeout: 30_000 });
