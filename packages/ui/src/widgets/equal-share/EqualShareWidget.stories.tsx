@@ -334,7 +334,7 @@ export const KeyboardToAnswer: Story = {
       for (const i of [0, 1, 2]) {
         take(root).focus();
         await userEvent.keyboard('{Enter}');
-        await userEvent.keyboard('{ArrowRight}'.repeat(i));
+        if (i > 0) await userEvent.keyboard('{ArrowRight}'.repeat(i));
         await userEvent.keyboard('{Enter}');
       }
     }

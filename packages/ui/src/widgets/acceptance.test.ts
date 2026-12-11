@@ -4,19 +4,17 @@ import { describe, expect, it } from 'vitest';
 import {
   bindsDemo,
   declarations,
-  INPUT,
-  RESPONSE,
-  SIZE_HELPERS,
-  sizeHelpersIn,
-  TRACE,
   FORMAT_TIERS,
+  INPUT,
   metaTier,
   NO_DRAG,
   type Path,
   provesPath,
   provesSize,
   provesSpeech,
+  SIZE_HELPERS,
   type Story,
+  sizeHelpersIn,
   stories,
   storyTier,
   usesDragHook,
@@ -77,7 +75,7 @@ describe('widget acceptance (#12, #13, #14): every format', () => {
     }
   });
 
-  it.each([...ITEM_FORMATS])('%s', async (format) => {
+  it.each([...ITEM_FORMATS])('%s', (format) => {
     const all = storiesOf(format);
     const play = all.filter((s) => s.hasPlay);
     const src = widgetSource(format);
@@ -95,17 +93,17 @@ describe('widget acceptance (#12, #13, #14): every format', () => {
     for (const path of PATHS) {
       if (path === 'touch-drag' && noDrag !== undefined) continue;
       if (!play.some((s) => provesPath(s, path))) {
-        missing.push(`no play story drives ${path} and asserts onResponse and the trace`);
-        // DEBUG-ACC
-        const inp = play.filter((s) => INPUT[path].test(s.body));
-        missing.push(`  [${path}: input in ${inp.length}; +resp ${inp.filter((s) => RESPONSE.test(s.body)).map((s) => s.name).join(',')}; +trace ${inp.filter((s) => TRACE.test(s.body)).map((s) => s.name).join(',')}]`);
+        const driven = play.filter((s) => INPUT[path].test(s.body));
+        const lacks = driven.length === 0 ? 'no story drives it' : 'none asserts both';
+        missing.push(
+          `${path}: no play story drives it and asserts onResponse and the trace (${lacks})`,
+        );
       }
     }
     if (!play.some(provesSpeech)) missing.push('no play story asserts speech (audio.say*)');
-    if (!play.some((s) => provesSize(s, s.sizeHelpers))) missing.push('no play story asserts the size rules');
+    if (!play.some((s) => provesSize(s, s.sizeHelpers)))
+      missing.push('no play story asserts the size rules');
 
-    // DEBUG-ACC
-    if (process.env.ACC_OUT) (await import('node:fs')).appendFileSync(process.env.ACC_OUT, `${format} | ${missing.join('; ')}\n`);
     expect(missing.join('; ')).toBe('');
   });
 });
@@ -144,13 +142,17 @@ describe('widget acceptance: special criteria', () => {
 // One negative case per rule: a source that lacks the thing must fail.
 describe('acceptance rules reject what they should', () => {
   const story = (play: string, extra = '') =>
-    stories(`${extra}\nexport const S: Story = {\n  args: { tier: 'concrete' },\n  play: async ({ args }) => {\n${play}\n  },\n};\n`)[0] as Story;
+    stories(
+      `${extra}\nexport const S: Story = {\n  args: { tier: 'concrete' },\n  play: async ({ args }) => {\n${play}\n  },\n};\n`,
+    )[0] as Story;
 
   it('a path needs the input, the response and the trace in the same story', () => {
     const full = `await userEvent.click(b);\nawait expect(args.onResponse).toHaveBeenCalledWith(r);\nawait expect(args.onInteract).toHaveBeenCalled();`;
     expect(provesPath(story(full), 'tap')).toBe(true);
     expect(provesPath(story(full.replace('userEvent.click(b)', 'noop()')), 'tap')).toBe(false);
-    expect(provesPath(story(full.replace('onResponse).toHave', 'onResponse).not.toHave')), 'tap')).toBe(false);
+    expect(
+      provesPath(story(full.replace('onResponse).toHave', 'onResponse).not.toHave')), 'tap'),
+    ).toBe(false);
     expect(provesPath(story(full.replace('onInteract', 'other')), 'tap')).toBe(false);
     // In another story: not this one.
     const two = stories(
@@ -163,23 +165,37 @@ describe('acceptance rules reject what they should', () => {
     const helper = `async function press(el) {\n  await userEvent.keyboard('{Enter}');\n}\n`;
     const asserts = `await expect(args.onResponse).toHaveBeenCalled();\nawait traceOf(args.onInteract);`;
     expect(provesPath(story(`await press(x);\n${asserts}`, helper), 'keyboard')).toBe(true);
-    expect(provesPath(story(`// await userEvent.keyboard('{Enter}');\n${asserts}`), 'keyboard')).toBe(false);
+    expect(
+      provesPath(story(`// await userEvent.keyboard('{Enter}');\n${asserts}`), 'keyboard'),
+    ).toBe(false);
   });
 
   it('touch-drag needs a touch input', () => {
     const asserts = `await expect(args.onResponse).toHaveBeenCalled();\nawait expect(args.onInteract).toHaveBeenCalled();`;
-    expect(provesPath(story(`await pointerDrag(a, to, 'touch');\n${asserts}`), 'touch-drag')).toBe(true);
+    expect(provesPath(story(`await pointerDrag(a, to, 'touch');\n${asserts}`), 'touch-drag')).toBe(
+      true,
+    );
     expect(provesPath(story(`await pointerDrag(a, to);\n${asserts}`), 'touch-drag')).toBe(false);
   });
 
   it('speech and size must be asserted in a play function', () => {
-    expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledWith('num.3');`))).toBe(true);
+    expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledWith('num.3');`))).toBe(
+      true,
+    );
     expect(provesSpeech(story(`await expect(audio.say).not.toHaveBeenCalled();`))).toBe(false);
     expect(provesSpeech(story(`/* expect(audio.say).toHaveBeenCalled() */`))).toBe(false);
     expect(provesSize(story(`await expectTargetSize(b, 'k');`))).toBe(true);
     expect(provesSize(story(`const s = 'expectTargetSize';`))).toBe(false);
-    const noPlay = stories(`export const S: Story = { args: { x: expectTargetSize(b) } };`)[0] as Story;
+    const noPlay = stories(
+      `export const S: Story = { args: { x: expectTargetSize(b) } };`,
+    )[0] as Story;
     expect(provesSize(noPlay)).toBe(false);
+    // An area helper counts only when imported from a module that measures targets.
+    const fits = story(`await expectFitsArea(box, parts);`);
+    const counted = `import {\n  expectFitsArea,\n} from '../../test-support/chartArea';`;
+    const notCounted = `import { expectFitsArea } from '../../test-support/areaStory';`;
+    expect(provesSize(fits, sizeHelpersIn(counted))).toBe(true);
+    expect(provesSize(fits, sizeHelpersIn(notCounted))).toBe(false);
   });
 
   it('a story without its own tier takes the meta default', () => {

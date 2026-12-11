@@ -244,7 +244,8 @@ export async function enterNumberByKeyboard(root: HTMLElement, n: number) {
     for (const ch of String(n)) await press(entry.querySelector(`.ni-pad__key[data-key="${ch}"]`));
     return;
   }
-  for (let i = 0; i < n; i += 1) await press(root.querySelector('.ni-stepper__key[data-key="more"]'));
+  for (let i = 0; i < n; i += 1)
+    await press(root.querySelector('.ni-stepper__key[data-key="more"]'));
 }
 
 /** A step button by keyboard (focus and Enter); after Next, waits for the ask step. */

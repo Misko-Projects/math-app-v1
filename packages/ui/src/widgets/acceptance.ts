@@ -88,7 +88,9 @@ const called = (spy: string) =>
 
 /** The spy handed to a reader (`lastState(args.onResponse)`) or its calls read (`.mock.calls`). */
 const read = (spy: string) =>
-  new RegExp(`\\b(?!expect\\b)\\w+\\(\\s*(?:args\\.)?${spy}\\s*[,)]|${spy}(?:\\s+as\\b[^)]*\\))?\\.mock\\.calls`);
+  new RegExp(
+    `\\b(?!expect\\b)\\w+\\(\\s*(?:args\\.)?${spy}\\s*[,)]|${spy}(?:\\s+as\\b[^)]*\\))?\\.mock\\.calls`,
+  );
 const either = (a: RegExp, b: RegExp) => new RegExp(`${a.source}|${b.source}`);
 
 /** The response is checked: a positive expectation on `onResponse`, or its value read to check. */
@@ -163,7 +165,12 @@ export function stories(src: string): Story[] {
   };
   return decls
     .filter((d) => d.exported && /^[A-Z]/.test(d.name))
-    .map((d) => ({ name: d.name, own: d.text, body: expand(d), hasPlay: /\bplay\s*:/.test(d.text) }));
+    .map((d) => ({
+      name: d.name,
+      own: d.text,
+      body: expand(d),
+      hasPlay: /\bplay\s*:/.test(d.text),
+    }));
 }
 
 /** The meta's default tier (`args: { tier }` in the default export), if any. */
@@ -199,14 +206,14 @@ export function sizeHelpersIn(src: string): string[] {
   const out: string[] = [];
   for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[./]*test-support\/(\w+)'/g)) {
     const names = (m[1] ?? '').split(',').map((n) => n.trim().split(/\s+as\s+/)[0]);
-    for (const helper of SIZE_HELPERS[m[2] ?? ''] ?? []) if (names.includes(helper)) out.push(helper);
+    for (const helper of SIZE_HELPERS[m[2] ?? ''] ?? [])
+      if (names.includes(helper)) out.push(helper);
   }
   return out;
 }
 
 export const provesSize = (s: Story, helpers: readonly string[] = []) =>
-  s.hasPlay &&
-  (SIZE.test(s.body) || helpers.some((h) => new RegExp(`\\b${h}\\(`).test(s.body)));
+  s.hasPlay && (SIZE.test(s.body) || helpers.some((h) => new RegExp(`\\b${h}\\(`).test(s.body)));
 
 /** The widget source uses the kit's drag hook. */
 export const usesDragHook = (widgetSrc: string) =>
