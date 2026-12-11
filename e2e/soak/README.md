@@ -4,12 +4,14 @@ A kindergartner and a second-grader play the real app on the tablet profile (960
 CPU slowed 4×), with Playwright pointer actions (mouse-type pointer events, not touch events), against the local app and API. It records what a child
 would see and hear, then `report.mjs` turns it into one JSON and one table. It is not a test of
 behaviour: it asserts only that each run reached the place it was driving to, and never on
-elapsed real time. It is not part of CI (`e2e/playwright.config.ts` runs `e2e/tests` only).
+elapsed real time. Where the compare-length lanes ignore a pointer tap, the script falls back to a
+DOM click; the report header prints how many such fallbacks the runs used. It is not part of CI (`e2e/playwright.config.ts` runs `e2e/tests` only).
 
 ```sh
 pnpm soak                      # every run (several hours); pick runs with --grep
 pnpm soak --grep "tour K"      # one grade's workshops
 pnpm soak:report m             # out/soak.md and out/soak.json for pass "m"
+pnpm soak:test                 # unit tests for the report's audio rules (lines, overlaps, effects)
 ```
 
 Runs (`soak.spec.ts`):

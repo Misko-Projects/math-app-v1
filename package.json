@@ -41,7 +41,8 @@
     "preview:full": "pnpm --filter @number-island/web build && pnpm --filter @number-island/api preview",
     "preview:e2e": "pnpm --filter @number-island/web build && pnpm --filter @number-island/api preview:e2e",
     "bundle-size": "node scripts/bundle-size.mjs",
-    "verify": "pnpm content:build && pnpm typecheck && pnpm lint && pnpm content:validate && pnpm test && pnpm build"
+    "verify": "pnpm content:build && pnpm typecheck && pnpm lint && pnpm content:validate && pnpm test && pnpm build",
+    "soak:test": "node --test e2e/soak/audio-rules.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

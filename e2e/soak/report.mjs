@@ -7,6 +7,7 @@
 // by the probe; nothing is asserted. What each number means is written beside it in soak.md.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { during, endOf, groupEffects, groupLines, overlaps, played } from './audio-rules.mjs';
 
 const OUT = fileURLToPath(new URL('./out/', import.meta.url));
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -87,6 +88,8 @@ function measureRun(f) {
     workshop: f.workshop,
     pass: f.pass,
     cpuThrottle: f.cpuThrottle ?? null,
+    // DOM clicks the script made instead of pointer input (compare-length lane fallback).
+    syntheticTaps: f.syntheticTaps ?? null,
     load: f.load,
     onLevel: notes.find((n) => n.what === 'meta')?.data?.onLevel ?? null,
     // Where the island sent the tour's request: a different place is a finding, and the run's
@@ -214,40 +217,20 @@ function measureRun(f) {
   out.frames.all = frameStats(f.probe.frames, [[0, Number.POSITIVE_INFINITY]]);
 
   // ---- narration: lines, overlaps, cut lines, silences ----
-  const voice = f.probe.sounds
-    .filter((s) => s.bus === 'voice')
-    .map((s) => ({
-      ...s,
-      key: s.file ? keyOf.get(s.file) : (s.text ?? null),
-      stopEnd: s.stopAt ?? s.end ?? (s.dur ? s.t + s.dur : s.t),
-    }))
-    .sort((a, b) => a.t - b.t);
-  // A line: clips scheduled back to back (each within 60 ms of the previous clip's end, either
-  // side). A clip that starts well before the previous one ends is another line playing over it,
-  // so it starts a new line and the overlap below can see it.
-  const lines = [];
-  for (const v of voice) {
-    const last = lines.at(-1);
-    const vEnd = v.dur ? v.t + v.dur : (v.end ?? v.t);
-    if (last && Math.abs(v.t - last.plannedEnd) < 60) {
-      last.clips.push(v);
-      last.plannedEnd = Math.max(last.plannedEnd, vEnd);
-    } else lines.push({ t: v.t, plannedEnd: vEnd, clips: [v] });
-  }
-  for (const l of lines) {
-    const stopped = l.clips.map((c) => c.stopAt).filter((x) => x !== null && x !== undefined);
-    l.cutAt = stopped.length ? Math.min(...stopped) : null;
-    l.actualEnd = l.cutAt !== null && l.cutAt < l.plannedEnd - 80 ? l.cutAt : l.plannedEnd;
-    l.cut = l.cutAt !== null && l.cutAt < l.plannedEnd - 80;
-    l.keys = l.clips.map((c) => c.key);
-  }
-  const overlaps = [];
-  for (let i = 1; i < lines.length; i += 1) {
-    const a = lines[i - 1];
-    const b = lines[i];
-    if (b.t < a.actualEnd - 80)
-      overlaps.push({ at: round(b.t), ms: round(a.actualEnd - b.t), a: a.keys[0], b: b.keys[0] });
-  }
+  // Played clips only (a clip cancelled while pending never sounded): audio-rules.mjs.
+  const voice = played(f.probe.sounds.filter((s) => s.bus === 'voice')).map((s) => ({
+    ...s,
+    key: s.file ? keyOf.get(s.file) : (s.text ?? null),
+    stopEnd: endOf(s),
+  }));
+  const lines = groupLines(voice);
+  for (const l of lines) l.keys = l.clips.map((c) => c.key);
+  const overlapList = overlaps(lines).map((o) => ({
+    at: round(o.b.t),
+    ms: round(o.ms),
+    a: o.a.keys[0],
+    b: o.b.keys[0],
+  }));
   // Cut lines and what cut them: a tap in the 400 ms before the cut (the child moved on), else a
   // new line starting within 100 ms of it, else unknown. A tap after the cut is not its cause.
   const cut = lines
@@ -283,7 +266,7 @@ function measureRun(f) {
   out.narration = {
     lines: lines.length,
     speechFallback: voice.filter((v) => v.kind === 'speech').length,
-    overlaps,
+    overlaps: overlapList,
     cut,
     silences,
     lineMs: {
@@ -299,19 +282,10 @@ function measureRun(f) {
   };
 
   // ---- effects: how many, their levels, and those over a spoken number ----
-  const sfx = f.probe.sounds.filter((s) => s.bus === 'sfx').sort((a, b) => a.t - b.t);
-  const effects = [];
-  // An effect: its sources started within 120 ms; it lasts until its last source ends (later
-  // notes and tails included), so one already sounding when a number starts is still over it.
-  const endOf = (s) => s.stopAt ?? s.end ?? (s.dur ? s.t + s.dur : s.t);
-  for (const s of sfx) {
-    const last = effects.at(-1);
-    if (last && s.t - last.t < 120) {
-      last.sources += 1;
-      last.end = Math.max(last.end, endOf(s));
-    } else effects.push({ t: s.t, end: endOf(s), sources: 1, busGain: s.busGain });
-  }
-  const during = (e, a, b) => e.t < b && e.end > a;
+  const sfx = played(f.probe.sounds.filter((s) => s.bus === 'sfx'));
+  // One effect per run of sources started within 120 ms of each other, lasting to its last
+  // source's end (audio-rules.mjs), so a chime still sounding when a number starts is over it once.
+  const effects = groupEffects(sfx);
   const numberClips = voice.filter((v) => isNumberKey(v.key));
   const overNumber = effects.filter((e) => numberClips.some((c) => during(e, c.t, c.stopEnd)));
   const overVoice = effects.filter((e) => lines.some((l) => during(e, l.t, l.actualEnd)));
@@ -323,16 +297,16 @@ function measureRun(f) {
       state: sp.find((x) => x.from <= e.t && x.to > e.t)?.s ?? null,
     })),
     sfxBusGain: [...new Set(sfx.map((s) => s.busGain).filter((x) => x !== null))],
-    musicNotes: f.probe.sounds.filter((s) => s.bus === 'music').length,
+    musicNotes: played(f.probe.sounds.filter((s) => s.bus === 'music')).length,
     musicBusGain: [
       ...new Set(
-        f.probe.sounds
+        played(f.probe.sounds)
           .filter((s) => s.bus === 'music')
           .map((s) => s.busGain)
           .filter((x) => x !== null),
       ),
     ],
-    unrouted: f.probe.sounds.filter((s) => s.bus === 'other').length,
+    unrouted: played(f.probe.sounds.filter((s) => s.bus === 'other')).length,
   };
   out.notes = notes
     .filter((n) =>
@@ -364,7 +338,7 @@ const fmt = (x) =>
 const md = [];
 md.push(`# Scripted play-through (#34): measurements${onlyPass ? ` (${onlyPass})` : ''}`, '');
 md.push(
-  `Runs: ${runs.length}. Generated ${new Date().toISOString()}. Times on the page's clock; tablet profile 960×600; CPU slowed: ${[...new Set(runs.map((r) => `${r.cpuThrottle ?? '?'}×`))].map((c) => `${c} (${runs.filter((r) => `${r.cpuThrottle ?? '?'}×` === c).length} runs)`).join(', ')}. Input: Playwright pointer actions (mouse-type pointer events on a touch-capable profile), not touch events.`,
+  `Runs: ${runs.length}. Generated ${new Date().toISOString()}. Times on the page's clock; tablet profile 960×600; CPU slowed: ${[...new Set(runs.map((r) => `${r.cpuThrottle ?? '?'}×`))].map((c) => `${c} (${runs.filter((r) => `${r.cpuThrottle ?? '?'}×` === c).length} runs)`).join(', ')}. Input: Playwright pointer actions (mouse-type pointer events on a touch-capable profile), not touch events; DOM-click fallbacks (compare-length lanes): ${runs.reduce((a, r) => a + (r.syntheticTaps ?? 0), 0)}${runs.some((r) => r.syntheticTaps === null || r.syntheticTaps < 0) ? ' (not recorded in some runs)' : ''}.`,
   '',
 );
 md.push('## Per request', '');
