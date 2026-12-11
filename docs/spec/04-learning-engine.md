@@ -44,7 +44,7 @@ e     = score − P
 ns   += 1
 ```
 
-`expectedLatency` = the template's `expectedLatencyMs` (default 8,000 ms abstract, 12,000 ms manipulative), × 1.5 for K children. Latency is measured from item ready (prompt narration finished) to submit (02 §4.2).
+`expectedLatency` = the template's `expectedLatencyMs` (default 8,000 ms abstract, 12,000 ms manipulative), × 1.5 for K children. Latency is measured from item ready (prompt narration finished) to submit (02 §4.2). In text mode (grade 1+), where the widget takes input while the prompt is still spoken, a child who starts before the prompt ends is timed from their first input, so "slow" keeps meaning slow to work it out, not slow to listen (02 §5.6 "Latency", #34).
 
 **Context weights.** These multiply `w` above:
 

@@ -8,9 +8,11 @@
 // progress as beads. At the end a short summary, then back to the island (which plays the
 // sunset when the session is winding down).
 //
-// One item on screen: the prompt is spoken first and the widget takes no input until it has
-// finished (item ready: latency is measured from there, 04 §2.3). After a wrong first try the same
-// widget stays, with the child's work in it, for the second try.
+// One item on screen: the prompt is spoken first and, without text mode (K), the widget takes no
+// input until it has finished (item ready: latency is measured from there, 04 §2.3). In text mode
+// (grade 1+) the words are on screen, so the widget takes input at once and the latency runs from
+// the first input or the prompt's end, whichever comes first (#34, `itemOpening`). After a wrong
+// first try the same widget stays, with the child's work in it, for the second try.
 //
 // A wrong answer (06 §6, 04 §6.4, #20 part 2): a soft knock and the cue at the widget, the
 // feedback line, then a hint from the ladder (03 §5.8). A hint that drives the widget plays on a
@@ -44,6 +46,7 @@ import {
   icons,
   ReplayButton,
   SpeechBubble,
+  useUiPreferences,
   type WidgetDemo,
 } from '@number-island/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -62,6 +65,7 @@ import type {
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
 import type { WidgetDressing } from './dress';
+import { opensAtOnce } from './itemOpening';
 import {
   Beads,
   BreakOffer,
@@ -144,6 +148,13 @@ export function RequestPlay({
   );
   const { audio } = useAppServices();
   const raise = useRaise();
+  // Text mode (06 §5, grade 1+): the words are on screen, so the widget need not wait for a line
+  // to be said (`itemOpening`). As of now, for the effects and handlers.
+  const { textLabels } = useUiPreferences();
+  const reads = useRef(textLabels);
+  reads.current = textLabels;
+  /** Counts the child's inputs on the widget: a line said meanwhile stops before its next part. */
+  const touched = useRef(0);
 
   const [task, setTask] = useState<PierTask | null>(null);
   const [phase, showPhase] = useState<Phase>('prompt');
@@ -307,9 +318,27 @@ export function RequestPlay({
       time.start();
       setPhase('answer');
     };
+    const gone = () => !alive || left.current;
+    const now = taskNow.current;
+    const scaffolded = now?.kind === 'item' && Boolean(now._nudge);
+    if (opensAtOnce({ textLabels: reads.current, scaffolded })) {
+      // A reader may start at once (#34): the prompt plays on while the child works, a story stops
+      // at the child's first input (the widget's own read-aloud takes over), and the answer time
+      // runs from the first input or the end of the telling, whichever comes first.
+      const begun = touched.current;
+      time.arm('start');
+      setPhase('answer');
+      const done = () => {
+        if (!gone()) time.go();
+      };
+      tellItem(audio, item, () => gone() || touched.current !== begun).then(done, done);
+      return () => {
+        alive = false;
+        playing.current += 1;
+      };
+    }
     // The prompt, and a story problem's story with it: the answer time starts when the telling
     // is over (`tellItem`), and never for an item the child has left.
-    const gone = () => !alive || left.current;
     tellItem(audio, item, gone).then((open) => {
       if (open) ready();
     }, ready);
@@ -803,6 +832,9 @@ export function RequestPlay({
       onInteract={(e) => {
         idle.current?.touch();
         trace.current.push(e);
+        touched.current += 1;
+        // Text mode: the first input starts an armed answer time (`answerTime`); otherwise no-op.
+        if (phaseNow.current === 'answer') time.go();
         if (phaseNow.current === 'answer' || phaseNow.current === 'turn') dismissHelper();
         // The child is at work on another try: the scene no longer shows the answer before it.
         if (phaseNow.current === 'answer' || phaseNow.current === 'turn') {

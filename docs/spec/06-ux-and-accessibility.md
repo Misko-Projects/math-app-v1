@@ -56,7 +56,8 @@ Parent-area UI uses normal-density, accessible web UI (still touch-friendly, ≥
   *As built (owner's decision, 2026-12-04):* off by default (`speakOnTap`, 02 §5.8): a tap that does something (places, picks, presses a key, moves a stepper) no longer also speaks. A tap whose only purpose is to hear still speaks: the speaker, a speech bubble, a number display, and any control that does nothing else when tapped.
 - K mode: no required reading. All buttons are icons with spoken labels. G2 mode: text is shown alongside the audio.
   *As built (owner's decision, 2026-12-04):* the button labels are spoken only when `speakOnTap` is on (off by default). K mode still needs no reading: each instruction is spoken on entry and the speaker repeats it.
-- Narration never overlaps itself. New speech cancels old, except feedback after the answer, which waits for the prompt to finish.
+- **Text mode starts at once (#34).** With text labels on (grade 1+, `UiPreferences.textLabels`), the instruction's words are on screen, so the item's widget takes input as soon as it is shown. The spoken prompt plays on while the child works and gives way when the child submits (the feedback line replaces it). A story problem's telling stops at the child's first input, so the widget's own read-aloud never talks over it. Without text mode (K) nothing changes: the widget waits for the prompt (02 §5.6 "Latency", `apps/web/src/workshops/play/itemOpening.ts`).
+- Narration never overlaps itself. New speech cancels old, except feedback after the answer, which waits for the prompt to finish. *As built:* the feedback line replaces a prompt still playing in text mode (above).
 - Audio unlocks on the first tap of the Profile Picker. Show a big "Tap to start" if the context is locked.
 
 ## 6. Feedback and celebration
