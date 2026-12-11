@@ -5,10 +5,10 @@
 // | an item opens              | after the prompt (and a story) is said    | at once; the prompt plays on; a story stops at the     |
 // |                            |                                           | child's first input                                    |
 // | a scaffolded lesson item   | its opening hint first                    | the same (the hint opens the try)                      |
-// | a wrong try, plain rung    | feedback line, hint line (level 1: the    | feedback line, then at once; the hint's words are in   |
-// |                            | prompt again), then open                  | the bubble and its line plays on until the next input  |
-// | a wrong try, rung that     | feedback line, hint line, its             | feedback line, its demonstration (with its line), then |
-// | drives the widget          | demonstration, then open                  | open; the line plays on                                |
+// | a wrong try, plain rung    | feedback line, hint line (level 1: the    | at once (a 0.6 s beat), the feedback line plays on;    |
+// |                            | prompt again), then open                  | the hint's words in the bubble, its line follows      |
+// | a wrong try, rung that     | feedback line, hint line, its             | its demonstration (during the feedback line), then     |
+// | drives the widget          | demonstration, then open                  | open; the hint's line follows                         |
 // | the lightbulb              | the rung, then open                       | as a wrong try, without the feedback line              |
 // | the worked solution        | it plays, then Next                       | the same                                               |
 //
@@ -22,6 +22,14 @@ export function opensAtOnce(o: { textLabels: boolean; scaffolded: boolean }): bo
   return o.textLabels && !o.scaffolded;
 }
 
+/**
+ * Text mode: how long a wrong try's "think again" moment lasts before the item is the child's
+ * again (unless a demonstration takes longer). Long enough that the try visibly ends (the hint
+ * phase, the guide's think, the bubble's new words) and a double tap on Check does not send
+ * the same answer twice; short enough that a reader does not wait for the feedback line.
+ */
+export const HAND_BACK_BEAT_MS = 600;
+
 export interface HandBack {
   /** The widget is the child's again before the rung's line has been said. */
   early: boolean;
@@ -32,8 +40,8 @@ export interface HandBack {
 }
 
 /**
- * How a hint rung hands the item back. In text mode the child may act once the feedback line has
- * been said (and the rung's demonstration, if it drives the widget, has played); without text
+ * How a hint rung hands the item back. In text mode the child may act a beat after a wrong try
+ * (once the rung's demonstration, if it drives the widget, has played); without text
  * mode the rung plays in full first, as before. A rung that opens a scaffolded try always plays in
  * full.
  */

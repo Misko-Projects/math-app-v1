@@ -12,7 +12,8 @@
 // input until it has finished (item ready: latency is measured from there, 04 §2.3). In text mode
 // (grade 1+) the words are on screen, so the widget takes input at once and the latency runs from
 // the first input or the prompt's end, whichever comes first (#34, `itemOpening`). After a wrong
-// first try the same widget stays, with the child's work in it, for the second try.
+// first try the same widget stays, with the child's work in it, for the second try; in text mode
+// it is the child's again a beat later, while the feedback line plays on.
 //
 // A wrong answer (06 §6, 04 §6.4, #20 part 2): a soft knock and the cue at the widget, the
 // feedback line, then a hint from the ladder (03 §5.8). A hint that drives the widget plays on a
@@ -66,7 +67,7 @@ import type {
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
 import type { WidgetDressing } from './dress';
-import { handBack, opensAtOnce } from './itemOpening';
+import { HAND_BACK_BEAT_MS, handBack, opensAtOnce } from './itemOpening';
 import {
   Beads,
   BreakOffer,
@@ -395,41 +396,52 @@ export function RequestPlay({
     const stale = () => playing.current !== mine;
     setPhase('hint');
     setPicture(null);
-    if (feedback) {
-      await sayLine(feedback.say);
-      if (stale()) return;
-      feedback.shown();
-    }
     const back = handBack(step, { textLabels: reads.current, opening });
     if (back.early) {
-      // Text mode (#34): the item is the child's again once the feedback line has been said. A rung
-      // that drives the widget plays its demonstration first (on a fresh widget, with its line), so
-      // the child's work never replaces it half-way. The rung's words stay in the bubble and its
-      // line plays on; the replay rung's prompt follows unless the child has started meanwhile. The
-      // answer time runs from the first input or the end of the line.
-      const said = back.demo.length > 0 ? restartWidget() : null;
-      const line = sayLine(step.say, step.vars);
-      if (said) {
-        await said;
+      // Text mode (#34): the item is the child's again a beat after a wrong try, while the feedback
+      // line is still being said. A rung that drives the widget plays its demonstration first (on
+      // a fresh widget, during the feedback line), so the child's work never replaces it half-way.
+      // The rung's words go in the bubble then; its line follows the feedback line, and the replay
+      // rung's prompt follows unless the child has started meanwhile. The answer time runs from
+      // the first input or the end of those lines.
+      const heard = feedback ? sayLine(feedback.say) : Promise.resolve();
+      feedback?.shown();
+      const beat = feedback
+        ? new Promise<void>((r) => setTimeout(r, HAND_BACK_BEAT_MS))
+        : Promise.resolve();
+      if (back.demo.length > 0) {
+        await restartWidget();
         if (stale()) return;
         for (const action of back.demo) {
           await act(action);
           if (stale()) return;
         }
       }
+      await beat;
+      if (stale()) return;
       const begun = touched.current;
       if (step.overlay && step.overlay.kind !== 'none') setPicture(step.overlay);
       setLine({ say: step.say, vars: step.vars });
       time.arm(feedback ? 'start' : 'resume');
       setPhase('answer');
       void (async () => {
-        await line;
+        await heard;
+        if (stale()) return;
+        // The words are in the bubble already; say them, unless the child has answered again.
+        if (step.say && phaseNow.current === 'answer') {
+          await audio.say(step.say, step.vars).catch(() => {});
+        }
         if (back.replayPrompt && item && !stale() && touched.current === begun) {
           await sayLine(item.prompt.narration, item.prompt.vars);
         }
         if (!stale()) time.go();
       })();
       return;
+    }
+    if (feedback) {
+      await sayLine(feedback.say);
+      if (stale()) return;
+      feedback.shown();
     }
     const actions = back.demo;
     // The widget's part of a hint plays on a fresh widget, not on top of the child's work.

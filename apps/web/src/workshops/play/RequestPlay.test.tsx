@@ -6,10 +6,11 @@ import { readContentFiles } from '@number-island/content/node';
 import * as engine from '@number-island/engine';
 import type { AudioManager, NarrationKey, PresentedItem } from '@number-island/shared';
 import { UiProvider } from '@number-island/ui';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import type { PierTaskRunner } from '@/runner/TaskRunner';
+import { HAND_BACK_BEAT_MS } from './itemOpening';
 
 const said: { key: NarrationKey; end: () => void }[] = [];
 const audio = {
@@ -109,5 +110,53 @@ describe('RequestPlay: when the widget takes input (#34)', () => {
     expect(phaseOf(view.container)).toBe('prompt');
     for (const s of said) s.end();
     await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+  });
+});
+
+describe('RequestPlay: a wrong try hands the item back (#34)', () => {
+  /** A wrong try on a tap-count item whose feedback line ("look again") never ends. */
+  async function wrongTry(textLabels: boolean) {
+    const item = anItem();
+    const runner = runnerFor(item);
+    const hint = { level: 1, say: 'h.replay', actions: [] };
+    vi.mocked(runner.submit).mockResolvedValue({
+      correct: false,
+      retry: true,
+      hint,
+      say: { key: 'fb.tap-count.retry' },
+      shown: vi.fn(),
+      onAiFeedback: () => {},
+    } as unknown as Awaited<ReturnType<PierTaskRunner['submit']>>);
+    const view = render(
+      <UiProvider ageMode={textLabels ? 'g1-up' : 'k'} textLabels={textLabels}>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    if (!textLabels) {
+      await waitFor(() => expect(said.length).toBeGreaterThan(0));
+      for (const s of said) s.end();
+    }
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    // The pad's 0 is never this item's count (CNT.02 counts from 1).
+    fireEvent.click(await view.findByRole('button', { name: '0' }));
+    fireEvent.click(view.getByRole('button', { name: /check/i }));
+    await waitFor(() => expect(said.map((s) => s.key)).toContain('fb.tap-count.retry'));
+    return view;
+  }
+
+  it('a reader has it again a beat later, while the feedback line is still being said', async () => {
+    const view = await wrongTry(true);
+    expect(phaseOf(view.container)).toBe('hint');
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'), {
+      timeout: HAND_BACK_BEAT_MS + 1_000,
+    });
+    // The feedback line has not ended; the hint's line waits for it.
+    expect(said.map((s) => s.key)).not.toContain('h.replay');
+  });
+
+  it('a kindergartner has it once the feedback and the hint have been said, as before', async () => {
+    const view = await wrongTry(false);
+    await new Promise((r) => setTimeout(r, HAND_BACK_BEAT_MS + 300));
+    expect(phaseOf(view.container)).toBe('hint');
   });
 });
