@@ -85,7 +85,7 @@ export function ItemInspector({
     <output
       data-testid="pier-verdict"
       data-verdict={last ? (last.correct ? 'accepted' : 'again') : 'none'}
-      className={`min-w-0 flex-1 truncate rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
+      className={`w-0 min-w-0 flex-1 truncate rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
         last?.correct ? 'border-leaf bg-leaf/15 text-ink' : 'border-sand-deep bg-paper text-ink'
       }`}
     >
