@@ -143,7 +143,7 @@ describe('widget acceptance: special criteria', () => {
 describe('acceptance rules reject what they should', () => {
   const story = (play: string, extra = '') =>
     stories(
-      `${extra}\nexport const S: Story = {\n  args: { tier: 'concrete' },\n  play: async ({ args }) => {\n${play}\n  },\n};\n`,
+      `${extra}\nexport const S: Story = {\n  args: { tier: 'concrete' },\n  play: async ({ args }) => {\n${play.replace(/^/gm, '    ')}\n  },\n};\n`,
     )[0] as Story;
 
   it('a path needs the input, the response and the trace in the same story', () => {
@@ -163,11 +163,28 @@ describe('acceptance rules reject what they should', () => {
 
   it('a helper the play function calls counts; a comment does not', () => {
     const helper = `async function press(el) {\n  await userEvent.keyboard('{Enter}');\n}\n`;
-    const asserts = `await expect(args.onResponse).toHaveBeenCalled();\nawait traceOf(args.onInteract);`;
+    const asserts = `await expect(args.onResponse).toHaveBeenCalled();\nawait expect(traceOf(args.onInteract)).toHaveLength(1);`;
     expect(provesPath(story(`await press(x);\n${asserts}`, helper), 'keyboard')).toBe(true);
     expect(
       provesPath(story(`// await userEvent.keyboard('{Enter}');\n${asserts}`), 'keyboard'),
     ).toBe(false);
+  });
+
+  it('a reader counts only when an expectation checks what it read', () => {
+    const tap = `await userEvent.click(b);\nawait expect(args.onResponse).toHaveBeenCalled();\n`;
+    // A bare read checks nothing.
+    expect(provesPath(story(`${tap}traceOf(args.onInteract);`), 'tap')).toBe(false);
+    expect(provesPath(story(`${tap}const t = traceOf(args.onInteract);`), 'tap')).toBe(false);
+    // Read inside an expectation, or kept in a name an expectation uses.
+    expect(
+      provesPath(story(`${tap}await expect(traceOf(args.onInteract)).toEqual(x);`), 'tap'),
+    ).toBe(true);
+    expect(
+      provesPath(
+        story(`${tap}const t = traceOf(args.onInteract).map(f);\nawait expect(t).toEqual(x);`),
+        'tap',
+      ),
+    ).toBe(true);
   });
 
   it('touch-drag needs a touch input', () => {
@@ -183,9 +200,16 @@ describe('acceptance rules reject what they should', () => {
       true,
     );
     expect(provesSpeech(story(`await expect(audio.say).not.toHaveBeenCalled();`))).toBe(false);
+    // A silence check is not proof of speech.
+    expect(provesSpeech(story(`await expect(said(audio)).toEqual([]);`))).toBe(false);
+    expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledTimes(0);`))).toBe(false);
+    expect(provesSpeech(story(`await expect(said(audio)).toEqual(['num.3']);`))).toBe(true);
+    expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledTimes(1);`))).toBe(true);
     expect(provesSpeech(story(`/* expect(audio.say).toHaveBeenCalled() */`))).toBe(false);
     expect(provesSize(story(`await expectTargetSize(b, 'k');`))).toBe(true);
     expect(provesSize(story(`const s = 'expectTargetSize';`))).toBe(false);
+    // Where a tap lands is not a size.
+    expect(provesSize(story(`await expectHit(button);`))).toBe(false);
     const noPlay = stories(
       `export const S: Story = { args: { x: expectTargetSize(b) } };`,
     )[0] as Story;

@@ -86,22 +86,48 @@ export const INPUT: Record<Path, RegExp> = {
 const called = (spy: string) =>
   new RegExp(`expect\\(\\s*[\\w.?!]*${spy}[\\w.?!]*\\s*\\)\\s*\\.(?!not\\b)to\\w+\\(`);
 
-/** The spy handed to a reader (`lastState(args.onResponse)`) or its calls read (`.mock.calls`). */
-const read = (spy: string) =>
-  new RegExp(
-    `\\b(?!expect\\b)\\w+\\(\\s*(?:args\\.)?${spy}\\s*[,)]|${spy}(?:\\s+as\\b[^)]*\\))?\\.mock\\.calls`,
-  );
-const either = (a: RegExp, b: RegExp) => new RegExp(`${a.source}|${b.source}`);
+/** A reader of the spy: `lastState(args.onResponse)`, `traceOf(args.onInteract)`, `.mock.calls`. */
+const reader = (spy: string) =>
+  `(?:\\b(?!expect\\b)\\w+\\(\\s*(?:args\\.)?${spy}\\s*[,)]|${spy}(?:\\s+as\\b[^)]*\\))?\\.mock\\.calls)`;
 
-/** The response is checked: a positive expectation on `onResponse`, or its value read to check. */
-export const RESPONSE = either(called('onResponse'), read('onResponse'));
-/** The trace is checked: likewise for `onInteract` (`traceOf(args.onInteract)` is a reader). */
-export const TRACE = either(called('onInteract'), read('onInteract'));
-/** Speech through the AudioManager spy (`spyAudio()`): `say`, `sayPhrases` or `sayText`. */
-export const SPEECH =
-  /expect\([^;\n]*(?:\bsaid\w*\(|\.(?:say|sayPhrases|sayText)\b)[^;\n]*\)\s*\.(?!not\b)to\w+\(/;
-/** The size rules of 06 §4–§6: hit-target size and gaps, as the story helpers measure them. */
-export const SIZE = /expectTarget(Size|Gaps)?\(|expectControls\(|expectHit\(/;
+/**
+ * The spy is checked: a positive expectation on it, a reader of it inside an expectation (`expect`
+ * or an `expect…` assertion helper such as `expectTraceOrdered`), or a
+ * reader's result kept in a name that an expectation then uses. A bare read checks nothing.
+ */
+export function checks(spy: string, body: string): boolean {
+  if (called(spy).test(body)) return true;
+  const r = reader(spy);
+  if (new RegExp(`expect\\w*\\([^;]*${r}`).test(body)) return true;
+  for (const m of body.matchAll(new RegExp(`(?:const|let)\\s+(\\w+)\\s*=[^;]*${r}`, 'g'))) {
+    if (new RegExp(`expect\\w*\\([^;]*\\b${m[1]}\\b`).test(body)) return true;
+  }
+  return false;
+}
+
+/** The response is checked (see `checks`). */
+export const RESPONSE = { test: (body: string) => checks('onResponse', body) };
+/** The trace is checked (see `checks`). */
+export const TRACE = { test: (body: string) => checks('onInteract', body) };
+
+/** An expectation on the AudioManager spy (`spyAudio()`): `say`, `sayPhrases`, `sayText`. */
+const SPEECH_EXPECT =
+  /expect\([^;\n]*(?:\bsaid\w*\(|\.(?:say|sayPhrases|sayText)\b)[^;\n]*\)\s*\.(?!not\b)(to\w+)\(([^)]*)\)/g;
+/** A matcher that proves silence, not speech: `toEqual([])`, `toHaveBeenCalledTimes(0)`, ... */
+const SILENT = (matcher: string, arg: string) =>
+  /^to(BeUndefined|BeNull|BeFalsy)$/.test(matcher) ||
+  (/^to(HaveLength|HaveBeenCalledTimes|Be|Equal|StrictEqual)$/.test(matcher) &&
+    /^\s*(0|\[\s*\]|''|""|false)\s*$/.test(arg));
+/** Speech: an expectation that something was said (a silence check does not count). */
+export const SPEECH = {
+  test: (body: string) =>
+    [...body.matchAll(SPEECH_EXPECT)].some((m) => !SILENT(m[1] ?? '', m[2] ?? '')),
+};
+/**
+ * The size rules of 06 §4–§6: hit-target size and gaps, as the story helpers measure them
+ * (`expectHit` only checks where a tap lands, so it is not a size check).
+ */
+export const SIZE = /expectTarget(Size|Gaps)?\(|expectControls\(/;
 
 /** Removes comments, so a rule never matches prose. Keeps strings (a URL has no `//` here). */
 export function stripComments(src: string): string {
