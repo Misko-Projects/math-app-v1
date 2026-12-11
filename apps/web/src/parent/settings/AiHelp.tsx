@@ -56,7 +56,8 @@ export function costLine(
     return `It costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the hints stop until the next month.`;
   if (feature === 'summary')
     return `All AI together costs at most ${usd(monthlyUsd)} a month for your whole family. After that, the summary made by Number Island shows until the next month.`;
-  return `All AI together costs at most ${usd(monthlyUsd)} a month for your whole family. After that, making a look from a photo stops until the next month.`;
+  // One photo: the #24 smoke run measured $0.0082 on claude-opus-5-5, rounded up to a whole cent.
+  return `One photo costs about 1 cent. All AI together costs at most ${usd(monthlyUsd)} a month for your whole family. After that, making a look from a photo stops until the next month.`;
 }
 
 /** Making a look from a photo (07 §4, #24): the switch's label, hint and what is sent. */

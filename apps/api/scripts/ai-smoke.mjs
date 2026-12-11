@@ -6,7 +6,7 @@
 //
 // - 20 fixture feedback requests on the configured feedback provider (wrangler.jsonc vars, OpenAI
 //   or Anthropic), 10 varied weekly summaries on the configured summary model (07 §5), one
-//   vision request on a drawn test face (scripts/assets/smoke-drawn-face.png, not a photo), then
+//   vision request on a drawn test face (scripts/assets/smoke-drawn-face.jpg, not a photo), then
 //   the 20 feedback requests on each Claude text alternative (07 §1).
 // - Prints latency p50/p95 and the measured cost per model. Stops before any call that could take
 //   the run past --max-usd (default 1.00), and at once on a provider usage-limit error.
@@ -121,7 +121,7 @@ try {
     visionOnly: args.visionOnly,
     summaryOnly: args.summaryOnly,
     maxUsd: args.maxUsd,
-    image: new Uint8Array(readFileSync(join(API_DIR, 'scripts', 'assets', 'smoke-drawn-face.png'))),
+    image: new Uint8Array(readFileSync(join(API_DIR, 'scripts', 'assets', 'smoke-drawn-face.jpg'))),
     log: (line) => console.log(line),
   });
   if (result.stoppedForUsage) exitCode = 2;

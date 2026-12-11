@@ -149,7 +149,7 @@ describe('the page before a photo', () => {
     expect(note.textContent).toContain('kept with your family’s data like any other look');
     expect(note.textContent).toContain('It goes to Anthropic, model claude-opus-5-5.');
     expect(note.textContent).toContain('At most 3 photos a day.');
-    expect(note.textContent).toContain('All AI together costs at most $10 a month');
+    expect(note.textContent).toContain('One photo costs about 1 cent. All AI together costs at most $10 a month');
     expect(note.textContent).not.toMatch(/[–—]/);
   });
 

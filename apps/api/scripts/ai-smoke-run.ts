@@ -1,10 +1,11 @@
 import {
   aiFeedbackOutputSchema,
   aiFeedbackRequestSchema,
-  avatarSuggestionSchema,
+  avatarVisionSchema,
+  suggestionFromVision,
 } from '@number-island/shared';
-import { z } from 'zod';
 import { AnthropicProvider } from '../src/ai/anthropic';
+import { AVATAR_MAX_TOKENS, AVATAR_SYSTEM_PROMPT } from '../src/ai/avatar/prompt';
 import { worstCaseMicros } from '../src/ai/config';
 import { FEEDBACK_MAX_TOKENS, FEEDBACK_SYSTEM_PROMPT } from '../src/ai/feedback/prompt';
 import { buildFeedbackInput } from '../src/ai/feedback/request';
@@ -18,16 +19,6 @@ import { AiCallError, type TextProvider, type Usage } from '../src/ai/types';
 import { smokeFixtures } from './ai-smoke-fixtures';
 import { SMOKE_NOW, summarySmokeFixtures } from './ai-smoke-summary-fixtures';
 
-/**
- * The vision request's schema: the shared AvatarSuggestion with skin tone as an enum. The shared
- * schema checks skin tone with a refine, which a provider's JSON schema cannot carry; the reply is
- * still validated with the shared schema. #24 generates the full enums from the creator's lists.
- */
-const SKIN_TONES = Array.from({ length: 12 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`) as [
-  string,
-  ...string[],
-];
-const visionSchema = avatarSuggestionSchema.extend({ skinTone: z.enum(SKIN_TONES) });
 
 // The live AI smoke test (07 §9), bundled by scripts/ai-smoke.mjs and run in Node. It calls the
 // real providers through the same provider classes, prompt, request builder and validators as the
@@ -325,7 +316,8 @@ export async function runSmoke(
     if (summary) await summaryRun(summary.label, summary.provider, summary.models);
   }
 
-  // 3. One vision request on the drawn test face (07 §9), Claude only.
+  // 3. One vision request on the drawn test face (07 §9), Claude only, with the route's own
+  //    prompt, reply schema and output cap (#24).
   if (opts.summaryOnly) {
     // Not asked for.
   } else if (keys.anthropic && !stoppedForUsage) {
@@ -350,18 +342,17 @@ export async function runSmoke(
           apiKey: keys.anthropic,
           model: config.visionModel,
         }).analyzeImage({
-          system:
-            'You map an illustrated cartoon character to avatar creator options. Choose only from the options the schema allows. Describe style only: never infer race, ethnicity, age or any other sensitive trait.',
-          image: { mediaType: 'image/png', data: opts.image },
-          schema: visionSchema,
-          schemaName: 'avatar',
-          maxTokens: 2_000,
+          system: AVATAR_SYSTEM_PROMPT,
+          image: { mediaType: 'image/jpeg', data: opts.image },
+          schema: avatarVisionSchema,
+          schemaName: 'avatar_look',
+          maxTokens: AVATAR_MAX_TOKENS,
           effort: 'low',
           signal: AbortSignal.timeout(60_000),
         });
         run.latencies.push(performance.now() - started);
         record(run, result.usage);
-        if (avatarSuggestionSchema.safeParse(result.value).success) run.ok++;
+        if (suggestionFromVision(result.value)) run.ok++;
         else run.rejected.schema = 1;
         run.samples.push(JSON.stringify(result.value));
       } catch (error) {
