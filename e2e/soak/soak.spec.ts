@@ -101,7 +101,7 @@ async function oneRequest(
   }
   await rec.note('request-start', picked);
   const log = await playRequest(page, {
-    wrongEvery: 3,
+    wrongEvery: Number(process.env.SOAK_WRONG_EVERY ?? 3),
     dump: (name, body) => rec.dump(name, body),
     shot: (label) => rec.shot(label),
     tick: () => rec.drain(),
