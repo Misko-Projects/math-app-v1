@@ -65,7 +65,7 @@ import type {
 import { useRaise } from '@/runner/useRequestRunner';
 import { createVisibleClock, type VisibleClock } from '@/runner/visibleClock';
 import type { WidgetDressing } from './dress';
-import { opensAtOnce } from './itemOpening';
+import { handBack, opensAtOnce } from './itemOpening';
 import {
   Beads,
   BreakOffer,
@@ -385,7 +385,38 @@ export function RequestPlay({
       if (stale()) return;
       feedback.shown();
     }
-    const actions = (step.actions ?? []).filter((a) => a.op !== 'replay-prompt');
+    const back = handBack(step, { textLabels: reads.current, opening });
+    if (back.early) {
+      // Text mode (#34): the item is the child's again once the feedback line has been said. A rung
+      // that drives the widget plays its demonstration first (on a fresh widget, with its line), so
+      // the child's work never replaces it half-way. The rung's words stay in the bubble and its
+      // line plays on; the replay rung's prompt follows unless the child has started meanwhile. The
+      // answer time runs from the first input or the end of the line.
+      const said = back.demo.length > 0 ? restartWidget() : null;
+      const line = sayLine(step.say, step.vars);
+      if (said) {
+        await said;
+        if (stale()) return;
+        for (const action of back.demo) {
+          await act(action);
+          if (stale()) return;
+        }
+      }
+      const begun = touched.current;
+      if (step.overlay && step.overlay.kind !== 'none') setPicture(step.overlay);
+      setLine({ say: step.say, vars: step.vars });
+      time.arm(feedback ? 'start' : 'resume');
+      setPhase('answer');
+      void (async () => {
+        await line;
+        if (back.replayPrompt && item && !stale() && touched.current === begun) {
+          await sayLine(item.prompt.narration, item.prompt.vars);
+        }
+        if (!stale()) time.go();
+      })();
+      return;
+    }
+    const actions = back.demo;
     // The widget's part of a hint plays on a fresh widget, not on top of the child's work.
     const fresh = actions.length > 0 ? restartWidget() : null;
     await sayLine(step.say, step.vars);
