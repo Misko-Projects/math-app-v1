@@ -41,7 +41,8 @@ consent (`POST /api/ai/consent`); a paired device alone cannot.
 - **At the provider:** requests to OpenAI ask it not to store the response (`store: false`).
   OpenAI says API data is not used for training unless you opt in, and abuse monitoring logs are
   kept for up to 30 days. Anthropic says API data is not used for training and is deleted within
-  30 days.
+  30 days. A photo for a look (below) goes to Anthropic only, never to OpenAI, under the same
+  statement.
 
 **Feedback hints on the tablet** (07 §2, §7). The hint code loads only while the family's switch
 is on. A parent turns the hints on in Settings or in the setup wizard; both post the parent's
@@ -94,3 +95,35 @@ It is never asked in the background, from the child's side, or for the week stil
   child deletes that child's when the tablet next opens or syncs. (Today a tablet
   has no unpair, erase or change-of-family action; clearing the browser's site data deletes them
   too.)
+
+**A look from a photo** (`POST /api/ai/avatar-from-photo`, 07 §4, #24). Off until a parent turns on
+"Make a look from a photo" in Settings or the setup wizard, which posts the parent's consent to the
+server. Only a parent session can ask, and only while that consent and the family switch are both
+on, a key is set and the monthly budget has room. The page shows a privacy note before any photo
+is chosen.
+
+- **What is sent:** one photo, once. The tablet draws it at most 768 pixels on its longer side and
+  saves it again as a JPEG, which drops the camera's details (EXIF: where and when it was taken).
+  The server refuses a body over 2 MB or anything that is not a JPEG before any provider sees it,
+  and sends the photo to Anthropic's vision model in memory, with a fixed instruction and a reply
+  schema.
+- **What comes back:** only ids from the character creator's own lists (skin colour swatch, hair
+  style, hair colour, eye colour, eyebrows, glasses, freckles), plus whether the photo had one face.
+  The schema is generated from those lists; anything else (another value, an extra field, text, a
+  refusal, no face or more than one) gives no look. Nothing about age, race or anything else is
+  asked for or kept. No picture of the child is made.
+- **Never kept:** the photo is not written to the server's database, its AI cache (this route is
+  never cached), any log, or the usage rows (which hold the feature name, the day and counts); not
+  to the tablet's database, local or session storage, the service worker's caches, the page
+  history, or a retry queue. The tablet never sends it again after a failure; the server may
+  call the provider a second time, from memory, after a failure that is worth retrying. Tests search each of these for a
+  piece of the photo (`apps/api/test/ai-avatar-photo.test.ts`,
+  `apps/web/src/parent/photo/PhotoLookPage.test.tsx`, `apps/web/src/sw.test.ts`, golden journey 7b).
+- **What is kept:** the suggested look, as a synced `avatar.suggestion` event for that child, with
+  the family's other data, also after the parent takes it back. The child sees it in their own
+  character creator the next time they come to the island; Done saves it as their look
+  (`avatar.updated`, source `photo-suggestion`), and leaving saves nothing. A parent can never
+  change a child's look directly.
+- **Limits:** at most 3 photos a day for the family (the family's own day), within the same
+  monthly budget as the other AI features. A photo that never reached the provider (no key, the
+  budget used up) does not count.
