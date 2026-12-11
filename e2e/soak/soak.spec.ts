@@ -160,7 +160,8 @@ for (const grade of GRADES) {
   for (const w of WORKSHOPS) {
     test(`tour ${grade} ${w.id}`, async ({ page }) => {
       test.setTimeout(20 * 60_000);
-      const full = FULL_TOUR[grade].includes(w.id);
+      // SOAK_FULL=0: the request only (the screenshot pass), no build-to-sunset tour.
+      const full = process.env.SOAK_FULL !== '0' && FULL_TOUR[grade].includes(w.id);
       const rec = await recorded(page, {
         run: runName('tour', grade, w.id),
         kind: 'tour',
