@@ -35,7 +35,9 @@ const PHOTO_B64 = b64(PHOTO);
 /** A piece from the middle of the photo's base64, searched for everywhere afterwards. */
 const PIECE = PHOTO_B64.slice(1000, 1064);
 /** The same bytes as hex, for a store that kept them raw. */
-const PIECE_HEX = Array.from(PHOTO.subarray(800, 832), (b) => b.toString(16).padStart(2, '0')).join('');
+const PIECE_HEX = Array.from(PHOTO.subarray(800, 832), (b) => b.toString(16).padStart(2, '0')).join(
+  '',
+);
 
 const visionEnv = (over: Parameters<typeof aiEnv>[0] = {}) =>
   aiEnv({ AI_VISION_PROVIDER: 'mock', AI_VISION_MODEL: 'mock-1', ...over });
@@ -46,7 +48,10 @@ async function photoFamily(
   const family = await setupFamily();
   const device = await pairDevice(family.cookie);
   if (opts.consent ?? true) {
-    const res = await api('/api/ai/consent', { cookie: family.cookie, body: { avatarPhoto: true } });
+    const res = await api('/api/ai/consent', {
+      cookie: family.cookie,
+      body: { avatarPhoto: true },
+    });
     expect(res.status).toBe(200);
   }
   const value: Record<string, unknown> = {
@@ -186,7 +191,10 @@ describe('POST /api/ai/avatar-from-photo', () => {
     const cases: [string, unknown][] = [
       ['a value outside an enum', { ...good, look: { ...MOCK_LOOK, hairStyle: 'mohawk' } }],
       ['an extra field', { ...good, age: 6 }],
-      ['a free-text field beside valid ids', { ...good, look: { ...MOCK_LOOK, note: 'a smiling child' } }],
+      [
+        'a free-text field beside valid ids',
+        { ...good, look: { ...MOCK_LOOK, note: 'a smiling child' } },
+      ],
       ['an empty object', {}],
       ['no face', { people: 'none', look: null }],
       ['more than one person', { people: 'more', look: { ...MOCK_LOOK } }],
@@ -205,7 +213,12 @@ describe('POST /api/ai/avatar-from-photo', () => {
       const { cookie } = await photoFamily();
       const stub = stubFetch(() => jsonResponse(anthropicReply('', 'refusal')));
       setProviderFactoryForTests(
-        () => new AnthropicProvider({ apiKey: 'test-key', model: 'claude-opus-5-5', fetch: stub.fetch }),
+        () =>
+          new AnthropicProvider({
+            apiKey: 'test-key',
+            model: 'claude-opus-5-5',
+            fetch: stub.fetch,
+          }),
       );
       const workerEnv = visionEnv({
         AI_VISION_PROVIDER: 'anthropic',
@@ -255,9 +268,9 @@ describe('POST /api/ai/avatar-from-photo', () => {
     const at = Date.UTC(2026, 11, 10, 3, 30);
     vi.spyOn(Date, 'now').mockReturnValue(at);
     await answer(await post({ cookie }, photoBody()));
-    const rows = await env.DB.prepare(
-      "SELECT day FROM ai_usage WHERE feature = 'vision.day'",
-    ).all<{ day: string }>();
+    const rows = await env.DB.prepare("SELECT day FROM ai_usage WHERE feature = 'vision.day'").all<{
+      day: string;
+    }>();
     expect(rows.results.map((r) => r.day)).toContain('2026-12-09');
   });
 });

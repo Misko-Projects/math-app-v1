@@ -2,7 +2,11 @@
 // the last look's panel, and the photo held in memory only: after a request it is in no Dexie
 // table, no local or session storage, no history state, and a failed request is never retried.
 
-import type { AvatarFromPhotoResponse, AvatarSuggestion, HealthResponse } from '@number-island/shared';
+import type {
+  AvatarFromPhotoResponse,
+  AvatarSuggestion,
+  HealthResponse,
+} from '@number-island/shared';
 import { latestSuggestion } from '@number-island/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -149,7 +153,9 @@ describe('the page before a photo', () => {
     expect(note.textContent).toContain('kept with your family’s data like any other look');
     expect(note.textContent).toContain('It goes to Anthropic, model claude-opus-5-5.');
     expect(note.textContent).toContain('At most 3 photos a day.');
-    expect(note.textContent).toContain('One photo costs about 1 cent. All AI together costs at most $10 a month');
+    expect(note.textContent).toContain(
+      'One photo costs about 1 cent. All AI together costs at most $10 a month',
+    );
     expect(note.textContent).not.toMatch(/[–—]/);
   });
 
@@ -159,7 +165,9 @@ describe('the page before a photo', () => {
       [
         async () =>
           void (await renderPage({
-            health: vi.fn(async () => health({ ai: { feedback: false, vision: false, summary: false } })),
+            health: vi.fn(async () =>
+              health({ ai: { feedback: false, vision: false, summary: false } }),
+            ),
           })),
         /needs an AI key from Anthropic/,
       ],
@@ -187,7 +195,7 @@ describe('the page before a photo', () => {
 
 describe('from a photo to a waiting look', () => {
   it('shows the look beside the current one, then sends option ids only to the child', async () => {
-    const avatarFromPhoto = vi.fn(async () => reply());
+    const avatarFromPhoto = vi.fn(async (_body: unknown) => reply());
     const { app } = await renderPage({ avatarFromPhoto });
     await choosePhoto();
     expect(screen.getByRole('img', { name: 'Ada, as you chose to send' })).toBeTruthy();
@@ -201,7 +209,9 @@ describe('from a photo to a waiting look', () => {
     expect(screen.getByText(/When you send it, the new look waits/)).toBeTruthy();
     expect(screen.getByText(triesLine(2))).toBeTruthy();
     // Nothing was written before the parent sends it.
-    expect(latestSuggestion(await app.store.eventsOfType(['avatar.suggestion']), CHILD_K)).toBeNull();
+    expect(
+      latestSuggestion(await app.store.eventsOfType(['avatar.suggestion']), CHILD_K),
+    ).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send to Ada’s creator' }));
     });
@@ -209,7 +219,11 @@ describe('from a photo to a waiting look', () => {
     const events = await app.store.eventsOfType(['avatar.suggestion']);
     expect(events).toHaveLength(1);
     expect(events[0]?.childId).toBe(CHILD_K);
-    expect(Object.keys(events[0]?.payload ?? {}).sort()).toEqual(['action', 'look', 'suggestionId']);
+    expect(Object.keys(events[0]?.payload ?? {}).sort()).toEqual([
+      'action',
+      'look',
+      'suggestionId',
+    ]);
     expect(await screen.findByText(lastLookLine('waiting', 'Ada'))).toBeTruthy();
     // The preview's object URL is gone.
     expect(revoked).toContain('blob:preview-1');

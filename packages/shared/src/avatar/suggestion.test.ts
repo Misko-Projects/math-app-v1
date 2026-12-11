@@ -60,14 +60,22 @@ describe('the waiting look (latestSuggestion, waitingSuggestion)', () => {
 
   it('a newer offer replaces an older one; closing the older one leaves the newer waiting', () => {
     const other = { ...LOOK, hairStyle: 'bob' };
-    const log = [offered(ADA, 1000, S1), offered(ADA, 2000, S2, other), closed(ADA, 3000, S1, 'used')];
+    const log = [
+      offered(ADA, 1000, S1),
+      offered(ADA, 2000, S2, other),
+      closed(ADA, 3000, S1, 'used'),
+    ];
     const s = waitingSuggestion(log, ADA, 4000);
     expect(s?.suggestionId).toBe(S2);
     expect(s?.look.hairStyle).toBe('bob');
   });
 
   it('two tablets: events in any order fold the same (by ts, then id)', () => {
-    const log = [offered(ADA, 1000, S1), closed(ADA, 2000, S1, 'kept'), closed(ADA, 2500, S1, 'used')];
+    const log = [
+      offered(ADA, 1000, S1),
+      closed(ADA, 2000, S1, 'kept'),
+      closed(ADA, 2500, S1, 'used'),
+    ];
     expect(latestSuggestion(log, ADA)?.state).toBe('used');
     expect(latestSuggestion([...log].reverse(), ADA)?.state).toBe('used');
   });
@@ -82,7 +90,9 @@ describe('the waiting look (latestSuggestion, waitingSuggestion)', () => {
 describe('the avatar.suggestion payload is strict (no photo can ride on it)', () => {
   const schema = eventSchemas['avatar.suggestion'];
   it('takes option ids only', () => {
-    expect(schema.safeParse({ suggestionId: S1, action: 'offered', look: LOOK }).success).toBe(true);
+    expect(schema.safeParse({ suggestionId: S1, action: 'offered', look: LOOK }).success).toBe(
+      true,
+    );
     expect(schema.safeParse({ suggestionId: S1, action: 'used' }).success).toBe(true);
   });
   it('refuses an extra field, a field inside the look, a look on a closing, a non-uuid id', () => {

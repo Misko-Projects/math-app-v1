@@ -19,7 +19,6 @@ import { AiCallError, type TextProvider, type Usage } from '../src/ai/types';
 import { smokeFixtures } from './ai-smoke-fixtures';
 import { SMOKE_NOW, summarySmokeFixtures } from './ai-smoke-summary-fixtures';
 
-
 // The live AI smoke test (07 §9), bundled by scripts/ai-smoke.mjs and run in Node. It calls the
 // real providers through the same provider classes, prompt, request builder and validators as the
 // Worker, stops before a call that could pass `maxUsd`, and stops at once on a usage-limit error.

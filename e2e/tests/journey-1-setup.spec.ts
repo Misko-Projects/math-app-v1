@@ -9,6 +9,7 @@ import {
 } from '../fixtures/aiPlay';
 import { E2E_FAMILY, openParentArea } from '../fixtures/family';
 import { localEvents, seedEvents } from '../fixtures/localChild';
+import { playedWeeks } from '../fixtures/parentSeed';
 import {
   drawnFaceJpeg,
   EXIF_MARKER,
@@ -16,7 +17,6 @@ import {
   jpegFacts,
   withExif,
 } from '../fixtures/photoPlay';
-import { playedWeeks } from '../fixtures/parentSeed';
 import { contentVersion } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
 import { recordSpeech } from '../fixtures/recordSpeech';
@@ -504,9 +504,7 @@ test.describe('golden journey 7b', () => {
         expect(up.includes(Buffer.from(EXIF_MARKER))).toBe(false);
         expect(Math.max(facts.width, facts.height)).toBeLessThanOrEqual(768);
         expect(Math.max(facts.width, facts.height)).toBeGreaterThan(0);
-        await result
-          .getByRole('button', { name: `Send to ${PHOTO_CHILD.name}’s creator` })
-          .click();
+        await result.getByRole('button', { name: `Send to ${PHOTO_CHILD.name}’s creator` }).click();
         await expect(page.getByTestId('photo-last')).toContainText(
           `This look is waiting for ${PHOTO_CHILD.name}.`,
         );
