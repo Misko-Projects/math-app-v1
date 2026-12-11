@@ -283,8 +283,13 @@ async function plainSession(page: Page, rec: Recorder): Promise<number> {
     const log = await oneRequest(page, rec, 'recommended');
     played += 1;
     if (log.end === 'stuck') {
+      // The script could not finish this request: the child's own way out (Go home), then on.
       await rec.note('stuck', log.stuck);
-      break;
+      const home = page.getByRole('button', { name: 'Go home' }).first();
+      if (!(await home.isVisible().catch(() => false))) break;
+      await home.click();
+      await rec.note('left-stuck-request');
+      continue;
     }
     if (log.end === 'sunset') break;
   }

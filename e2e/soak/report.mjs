@@ -407,11 +407,21 @@ md.push(
   '| run | sessions | active | math | density | items | end |',
   '|---|---|---|---|---|---|---|',
 );
+// Sessions with no active time and no end of their own are the festival setup's seeded
+// session.started events (soak.spec festivalOn), not play: left out, and counted here.
+let seeded = 0;
 for (const r of runs)
-  for (const s of r.sessions)
+  for (const s of r.sessions) {
+    if (!s.activeMs && s.reason === 'abandoned') {
+      seeded += 1;
+      continue;
+    }
     md.push(
       `| ${r.run} (${r.kind}) | | ${fmt(s.activeMs)} | ${fmt(s.mathMs)} | ${s.activeMs ? `${Math.round((100 * s.mathMs) / s.activeMs)}%` : '–'} | ${s.items} | ${s.reason} |`,
     );
+  }
+if (seeded > 0)
+  md.push('', `Left out: ${seeded} seeded sessions (festival setup; no active time, no play).`);
 md.push('', '## Plain sessions and the soak: every request', '');
 md.push(
   '| run | # | workshop | tap→widget | tap→answerable | items | wrong 1st | opaque | end |',
