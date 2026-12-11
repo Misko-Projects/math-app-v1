@@ -119,11 +119,22 @@ export function ArrivalCard({
     window.setTimeout(onClose, TUCK_MS);
   }, [bookButton, reduced, onClose]);
 
-  // Modal while it shows: nothing behind it can be reached; closing returns the focus.
+  // Modal while it shows: nothing behind it can be reached; closing returns the focus. Opened on
+  // the next frame, not in the commit that mounts it: making the home inert restyles the whole
+  // page, and stacked on the island's own commit that frame ran long (#34). The card is the same,
+  // one frame later.
   useLayoutEffect(() => {
     const d = dialog.current;
-    if (d && !d.open) d.showModal?.();
-    return () => d?.close?.();
+    if (!d) return;
+    const open = () => {
+      if (d.isConnected && !d.open) d.showModal?.();
+    };
+    const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(open) : null;
+    if (frame === null) open();
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      d.close?.();
+    };
   }, []);
 
   // Its hello, once (the first newcomer's when two came together), then it goes by itself. A

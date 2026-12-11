@@ -1,7 +1,8 @@
 import type { IslandState } from '@number-island/shared';
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { useArrivals } from './ArrivalCard';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fixtureContent } from '@/data/store.test-support';
+import { ArrivalCard, useArrivals } from './ArrivalCard';
 
 // When a newcomer gets an arrival card (#25): whoever lives here when the island opens is not news;
 // a Pebbling this tablet's own write brought waits for the write and for the home to be free, then
@@ -90,5 +91,49 @@ describe('useArrivals', () => {
     rerender({ isl: island('nib', 'lark'), writing: false, free: false });
     rerender({ isl: island('nib', 'lark'), writing: false, free: true });
     expect(result.current.ids).toBeNull();
+  });
+});
+
+describe('<ArrivalCard>', () => {
+  it('opens as a modal on the frame after it mounts, not in the commit that mounts it (#34)', () => {
+    const { gameData } = fixtureContent();
+    const resident = gameData.residents[0];
+    if (!resident) throw new Error('the fixture has no resident');
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    const opened: boolean[] = [];
+    // jsdom has no showModal: record when it is called and mark the dialog open.
+    const proto = HTMLDialogElement.prototype as { showModal?: () => void };
+    const had = proto.showModal;
+    proto.showModal = function (this: HTMLDialogElement) {
+      opened.push(true);
+      this.setAttribute('open', '');
+    };
+    try {
+      render(
+        <ArrivalCard
+          gameData={gameData}
+          ids={[resident.id]}
+          onClose={() => {}}
+          bookButton={() => null}
+        />,
+      );
+      const dialog = document.querySelector('dialog') as HTMLDialogElement;
+      expect(opened).toHaveLength(0);
+      expect(dialog.open).toBe(false);
+      act(() => {
+        for (const cb of frames.splice(0)) cb(0);
+      });
+      expect(opened).toHaveLength(1);
+      expect(dialog.open).toBe(true);
+    } finally {
+      if (had) proto.showModal = had;
+      else delete proto.showModal;
+      cleanup();
+      vi.restoreAllMocks();
+    }
   });
 });
