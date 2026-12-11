@@ -119,9 +119,10 @@ for (const f of files) {
   };
   if (first) {
     // Where a first session's time goes: onboarding (start -> first placement box), placement
-    // (-> placement.completed), the first day's play (-> session.ended).
-    const done = run.events.find(
-      (e) => e.type === 'placement.completed' && started && e.ts >= started.ts,
+    // (-> its last box answered; `placement.completed` may be the grade prior written on entry),
+    // the first day's rest, build and sunset (-> session.ended).
+    const done = run.events.findLast(
+      (e) => e.type === 'placement.probe' && started && e.ts >= started.ts,
     );
     const boxAt = startAnswerable;
     row.split =
