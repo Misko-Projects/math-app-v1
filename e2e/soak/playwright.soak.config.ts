@@ -43,6 +43,8 @@ export default defineConfig({
     serviceWorkers: 'block',
     video: video ? { mode: 'on', size: { width: 960, height: 600 } } : 'off',
     trace: 'off',
+    // A control that never takes the tap fails the step (and the run says where), never hangs.
+    actionTimeout: 15_000,
     launchOptions: { args: ['--autoplay-policy=user-gesture-required'] },
   },
   projects: [{ name: 'tablet-960' }],

@@ -256,12 +256,15 @@ export async function settleHome(page: Page, polls = 240): Promise<string[] | nu
 }
 
 /** Taps the recommended request (else the first). Returns its id and workshop. */
-export async function pickRequest(page: Page): Promise<{ id: string | null; workshop: string }> {
+export async function pickRequest(
+  page: Page,
+  which: 'first' | 'recommended',
+): Promise<{ id: string | null; workshop: string }> {
   const recommended = page.locator(
     '[data-testid="requests"] [data-request][data-recommended="true"]',
   );
   const card =
-    (await recommended.count()) > 0
+    which === 'recommended' && (await recommended.count()) > 0
       ? recommended.first()
       : page.getByTestId('requests').locator('[data-request]').first();
   const id = await card.getAttribute('data-request');

@@ -16,6 +16,10 @@ const has = async (l: Locator) => (await l.count()) > 0;
 
 /** A number on whatever entry the widget offers: pad, number tiles, or a stepper. */
 async function number(stage: Locator, v: number): Promise<boolean> {
+  // A pad's keys stay disabled while a hint or a line plays: wait until they take taps.
+  const key = stage.locator('.ni-pad .ni-pad__key').first();
+  for (let i = 0; i < 40 && (await has(key)) && !(await key.isEnabled()); i += 1)
+    await stage.page().waitForTimeout(250);
   if (
     (await has(stage.locator('.ni-pad'))) ||
     (await has(stage.getByRole('button', { name: String(v), exact: true })))
@@ -101,6 +105,159 @@ async function makeSet(stage: Locator, count: number): Promise<boolean> {
   return false;
 }
 
+/** Make a set with the fingers of two hands (a "hands" container): up or down to `count`. */
+async function fingers(stage: Locator, count: number): Promise<boolean> {
+  const hands = stage.locator('.ni-mset__handbox');
+  const read = async () => {
+    const labels = await stage
+      .locator('[aria-label^="Left hand:"], [aria-label^="Right hand:"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+    const n = (side: string) =>
+      Number(/:\s*(\d+)/.exec(labels.find((l) => l.startsWith(side)) ?? '')?.[1] ?? 0);
+    return { left: n('Left'), right: n('Right') };
+  };
+  for (let i = 0; i < 25; i += 1) {
+    const { left, right } = await read();
+    const total = left + right;
+    if (total === count) return true;
+    const up = total < count;
+    const hand = up ? (left < 5 ? 0 : 1) : right > 0 ? 1 : 0;
+    await hands
+      .nth(hand)
+      .getByRole('button', { name: up ? 'Finger up' : 'Finger down', exact: true })
+      .click();
+  }
+  return false;
+}
+
+/** Turns the clock from `from` to `to` with its hands' keys (as clock-tower.spec does). */
+async function setClock(
+  stage: Locator,
+  from: { h: number; m: number },
+  to: { h: number; m: number },
+  precision: number,
+) {
+  const minutes = (t: { h: number; m: number }) => ((t.h % 12) * 60 + t.m) % 720;
+  const delta = (minutes(to) - minutes(from) + 720) % 720;
+  const hours = Math.floor(delta / 60);
+  const rest = delta - hours * 60;
+  const page = stage.page();
+  if (hours > 0) {
+    await stage.getByRole('button', { name: 'The short hand' }).focus();
+    for (let i = 0; i < hours; i += 1) await page.keyboard.press('ArrowRight');
+  }
+  if (rest > 0) {
+    await stage.getByRole('button', { name: 'The long hand' }).focus();
+    for (let i = 0; i < rest / precision; i += 1) await page.keyboard.press('ArrowRight');
+  }
+}
+
+/** Types a time on the clock's pad: the hour in its box, then the minutes in theirs. */
+async function typeTime(stage: Locator, t: { h: number; m: number }) {
+  const page = stage.page();
+  for (const [id, text] of [
+    ['hours', String(t.h)],
+    ['minutes', String(t.m).padStart(2, '0')],
+  ] as const) {
+    await stage.locator(`[data-box="${id}"]`).click();
+    for (let i = 0; i < 2; i += 1) await page.keyboard.press('Backspace');
+    await page.keyboard.type(text);
+  }
+}
+
+/** The blanks of a sentence (array-build, area): each tapped, then its number typed. */
+async function fillBlanks(stage: Locator, values: number[]) {
+  const page = stage.page();
+  const blanks = stage.locator('button[data-blank]');
+  const n = Math.max(1, await blanks.count());
+  for (let i = 0; i < n; i += 1) {
+    if (n > 1) await blanks.nth(i).click();
+    for (let k = 0; k < 3; k += 1) await page.keyboard.press('Backspace');
+    await page.keyboard.type(String(values[i] ?? 1));
+  }
+}
+
+/** An array to split: its line put in (one press), then Next (garden-terraces.spec). */
+async function placeLine(stage: Locator) {
+  if (!(await has(stage.locator('.ni-abw__line'))))
+    await stage.getByRole('button', { name: 'Move the line right', exact: true }).click();
+  await nextStep(stage);
+}
+
+/** Change: each piece from the purse to the tray, counted up from the price (market.spec). */
+const CENTS: Record<string, number> = { penny: 1, nickel: 5, dime: 10, quarter: 25, dollar: 100 };
+const SMALL_FIRST = ['penny', 'nickel', 'dime', 'quarter', 'dollar'];
+function countUp(price: number, paid: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  let at = price;
+  while (at < paid) {
+    const k = [...SMALL_FIRST]
+      .reverse()
+      .find((p) => at % (CENTS[p] as number) === 0 && at + (CENTS[p] as number) <= paid) as string;
+    out[k] = (out[k] ?? 0) + 1;
+    at += CENTS[k] as number;
+  }
+  return out;
+}
+async function give(stage: Locator, piece: string) {
+  await stage.locator(`[data-id="purse-${piece}"]`).first().click();
+  await stage.locator('[data-zone="tray"] > .ni-money__pad').click();
+}
+async function emptyTray(stage: Locator) {
+  for (let i = 0; i < 12; i += 1) {
+    const top = stage.locator('[data-id^="tray-"]').first();
+    if (!(await has(top))) return;
+    await top.click();
+    await stage.locator('[data-zone="purse"] > .ni-money__pad').click();
+  }
+}
+
+/** Sharing: dealt round by round, the rest to the seagull, then the share (bakery.spec). */
+async function share(stage: Locator, w: { items: number; recipients: number; ask: string }) {
+  const page = stage.page();
+  const back = stage.getByRole('button', { name: 'Go back', exact: true });
+  if ((await has(back)) && (await back.isEnabled())) await back.click();
+  const each = Math.floor(w.items / w.recipients);
+  const deal = stage.getByRole('button', { name: 'Give one to each', exact: true });
+  const first = stage.getByRole('button', { name: /^Pebbling 1 has \d+$/ });
+  for (let i = 0; i < 40; i += 1) {
+    const now = Number(/(\d+)$/.exec((await first.getAttribute('aria-label')) ?? '')?.[1] ?? 0);
+    if (now >= each) break;
+    if (await deal.isEnabled()) await deal.click();
+    await page.waitForTimeout(800);
+  }
+  if (w.items % w.recipients > 0) {
+    const gull = stage.getByRole('button', { name: 'Give the seagull what is left', exact: true });
+    await gull.click();
+    await page.waitForTimeout(1500);
+  }
+  await stage.getByRole('button', { name: 'Next', exact: true }).click({ force: true });
+  return number(stage, w.ask === 'leftover' ? w.items % w.recipients : each);
+}
+
+/** Compare lengths: the object picked, or the badges in order (builders-yard.spec). */
+async function lengths(stage: Locator, item: GeneratedItem): Promise<boolean> {
+  const objectOf = async (length: number) =>
+    stage.locator(`.ni-clen__obj[data-length="${length}"]`).first().getAttribute('data-id');
+  const a = item.answer;
+  if (a.kind === 'numbers') {
+    for (const [k, v] of a.values.entries()) {
+      const id = await objectOf(v);
+      await stage.getByRole('button', { name: `Number ${k + 1}`, exact: true }).click();
+      await stage.locator(`[data-lane="${id}"] > .ni-clen__pad`).click();
+    }
+    return true;
+  }
+  if (a.kind === 'choice') {
+    const objs = (item.widget as unknown as { objects: { id: string; length: number }[] }).objects;
+    const length = objs.find((o) => o.id === a.id)?.length;
+    if (length === undefined) return false;
+    await stage.locator(`.ni-clen__obj[data-id="${await objectOf(length)}"]`).click();
+    return true;
+  }
+  return false;
+}
+
 /** Answers the item right in its widget. False: this script does not drive that widget yet. */
 export async function answerByItem(stage: Locator, item: GeneratedItem): Promise<boolean> {
   const a = item.answer as Answer;
@@ -108,7 +265,41 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
   if (f === 'order') return orderRight(stage, item);
   if (f === 'make-set' && a.kind === 'state') {
     const count = (a.target as { count?: number }).count;
-    if (typeof count === 'number') return makeSet(stage, count);
+    if (typeof count !== 'number') return false;
+    return (await has(stage.locator('.ni-mset__hands')))
+      ? fingers(stage, count)
+      : makeSet(stage, count);
+  }
+  const w = item.widget as unknown as Record<string, unknown>;
+  if (f === 'clock-set') {
+    await setClock(
+      stage,
+      w.start as { h: number; m: number },
+      w.target as { h: number; m: number },
+      Number(w.precision ?? 60),
+    );
+    return true;
+  }
+  if (f === 'clock-read' && (await has(stage.locator('[data-box="hours"]')))) {
+    await typeTime(stage, w.time as { h: number; m: number });
+    return true;
+  }
+  if (f === 'make-change') {
+    await emptyTray(stage);
+    const given = countUp(Number(w.price), Number(w.paid));
+    for (const k of SMALL_FIRST) for (let i = 0; i < (given[k] ?? 0); i += 1) await give(stage, k);
+    return true;
+  }
+  if (f === 'equal-share') {
+    return share(stage, w as unknown as { items: number; recipients: number; ask: string });
+  }
+  if (f === 'compare-length') return lengths(stage, item);
+  if (f === 'array-build' || (await has(stage.locator('button[data-blank]')))) {
+    if (f === 'array-build') await placeLine(stage);
+    const values = a.kind === 'numbers' ? a.values : a.kind === 'number' ? [a.value] : null;
+    if (!values) return false;
+    await fillBlanks(stage, values);
+    return true;
   }
   if (f === 'number-line-place' && a.kind === 'placement') {
     await plantAt(stage, a.value);
@@ -198,7 +389,59 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
     }
     return;
   }
+  if (format === 'clock-set') {
+    // The short hand on by one hour (Check waits for a move).
+    await stage.getByRole('button', { name: 'The short hand' }).focus();
+    await stage.page().keyboard.press('ArrowRight');
+    return;
+  }
+  if (format === 'clock-read' && (await has(stage.locator('[data-box="hours"]')))) {
+    await typeTime(stage, { h: 12, m: 59 });
+    return;
+  }
+  if (format === 'make-change') {
+    await give(stage, 'penny');
+    return;
+  }
+  if (format === 'array-build') {
+    await placeLine(stage);
+    await fillBlanks(stage, [1, 1, 1]);
+    return;
+  }
+  if (format === 'compare-length') {
+    await stage.locator('.ni-clen__obj').first().click();
+    return;
+  }
+  if (format === 'make-set' && (await has(stage.locator('.ni-mset__hands')))) {
+    // One finger up on the first hand: a guess (Check waits for a move).
+    await stage
+      .locator('.ni-mset__handbox')
+      .first()
+      .getByRole('button', { name: 'Finger up', exact: true })
+      .click()
+      .catch(() => {});
+    return;
+  }
+  if (format === 'equal-share') {
+    // Nothing dealt: on to the number, and the smallest step of the stepper.
+    const next = stage.getByRole('button', { name: 'Next', exact: true });
+    if (await has(next)) await next.click({ force: true });
+  }
+  // Something on the story's mat first, then its number step.
+  if (await has(stage.getByRole('button', { name: 'Add a counter', exact: true }))) {
+    await stage.getByRole('button', { name: 'Add a counter', exact: true }).click();
+    await nextStep(stage);
+  }
   // A number entry: a number no item here asks for.
+  if (await has(stage.locator('button[data-blank]'))) {
+    await fillBlanks(stage, [99, 99, 99]);
+    return;
+  }
+  const more = stage.getByRole('button', { name: 'One more', exact: true });
+  if (await has(more)) {
+    await more.click();
+    return;
+  }
   if (await has(stage.locator('.ni-pad'))) {
     await typeDigits(stage, 99);
     return;
@@ -213,5 +456,10 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
     await pick.last().click();
     return;
   }
-  // Otherwise the widget as it stands (an untouched Check is a wrong try).
+  // Otherwise the widget's first enabled control, as the workshop specs answer a warm-up blind
+  // (a piece moved, a card picked); an untouched Check is a wrong try too.
+  const control = stage.locator(
+    '.ni-widget button:not([disabled]):not([aria-label="Check"]):not([aria-label="Next"]):not([aria-label="Help me"])',
+  );
+  if (await has(control)) await control.first().click();
 }

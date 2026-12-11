@@ -83,17 +83,22 @@ function festivalOn(childId: string): SeedEvent[] {
 }
 
 /** Plays the open request to its parade and back to the island; drains the probe after. */
-async function oneRequest(page: Page, rec: Recorder, how: 'tap' | 'festival'): Promise<RequestLog> {
+async function oneRequest(
+  page: Page,
+  rec: Recorder,
+  how: 'first' | 'recommended' | 'festival',
+): Promise<RequestLog> {
   let picked: { id: string | null; workshop: string } = { id: null, workshop: 'festival' };
-  if (how === 'tap') picked = await pickRequest(page);
+  if (how !== 'festival') picked = await pickRequest(page, how);
   await rec.note('request-start', picked);
   const log = await playRequest(page, {
     wrongEvery: 3,
     dump: (name, body) => rec.dump(name, body),
     shot: (label) => rec.shot(label),
+    tick: () => rec.drain(),
   });
   log.requestId = picked.id;
-  if (how === 'tap') log.workshop = picked.workshop;
+  if (how !== 'festival') log.workshop = picked.workshop;
   await rec.note('request-end', log);
   if (log.end === 'summary') {
     await page.waitForTimeout(1500);
@@ -167,7 +172,7 @@ for (const grade of GRADES) {
         expect(await settleHome(page)).not.toBeNull();
         await rec.shot('arrival');
         await page.waitForTimeout(2000);
-        const log = await oneRequest(page, rec, 'tap');
+        const log = await oneRequest(page, rec, 'first');
         expect(log.workshop, 'the request was played in its workshop').toBe(w.id);
         expect(log.end, log.stuck ?? '').toBe('summary');
         await settleHome(page);
@@ -259,7 +264,7 @@ async function plainSession(page: Page, rec: Recorder): Promise<number> {
     if (home === null) break;
     await page.waitForTimeout(2000);
     if ((await page.getByTestId('sunset').count()) > 0) break;
-    const log = await oneRequest(page, rec, 'tap');
+    const log = await oneRequest(page, rec, 'recommended');
     played += 1;
     if (log.end === 'stuck') {
       await rec.note('stuck', log.stuck);

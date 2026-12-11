@@ -137,6 +137,8 @@ export interface PlayOptions {
   think?: number;
   /** A frame for the contact sheet (the recording pass); the first of each label counts. */
   shot?: (label: string) => Promise<void>;
+  /** After each item (the harness drains the probe). */
+  tick?: () => Promise<void>;
 }
 
 /** Plays the request that is open until its parade (or the sunset), item by item. */
@@ -230,7 +232,12 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
       await check(stage);
       const t = await afterTry(page, r0);
       await tally(t.cue, t.moved);
-      const tried = await attempts(page);
+      // The try is logged just after its cue shows: wait for it (at most 20 polls).
+      let tried = await attempts(page);
+      for (let i = 0; i < 20 && tried.length <= before.length; i += 1) {
+        await sleep(page, 150);
+        tried = await attempts(page);
+      }
       const last = tried.length > before.length ? tried.at(-1) : undefined;
       // A wrong try that turned out right (a blind guess can hit): nothing more to do.
       if (last && !last.correct) {
@@ -261,6 +268,7 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
     }
     item.tries = (await attempts(page)).slice(before.length).map((a) => a.correct);
     log.items.push(item);
+    await opts.tick?.();
   }
   log.stuck = 'more than 120 screens in one request';
   return log;

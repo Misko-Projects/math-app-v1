@@ -79,7 +79,9 @@ export function probe(): void {
       const phase = pier.getAttribute('data-phase') ?? '?';
       const cue = q('[data-testid="pier-cue"]')?.getAttribute('data-cue') ?? 'none';
       const hint = q('[role="dialog"][aria-label="A picture to help you"]') ? ':hint' : '';
-      return `pier:${phase}:${cue}${hint}`;
+      // ':w' once a widget is mounted (the moment the app's first-problem timer stops, 05 §2).
+      const widget = pier.querySelector('.ni-widget') ? ':w' : '';
+      return `pier:${phase}:${cue}${hint}${widget}`;
     }
     if (q('[data-testid="child-home"]')) {
       return q('[data-testid="requests"] [data-request]') ? 'home' : 'home:busy';
