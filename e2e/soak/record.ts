@@ -160,6 +160,10 @@ export class Recorder {
     await this.drain();
     this.file.events = await localEvents(this.#page).catch(() => []);
     this.file.load.after = loadavg();
+    // Taps the script made as DOM clicks, not pointer input (compare-length's lane fallback).
+    (this.file as unknown as { syntheticTaps: number }).syntheticTaps = await this.#page
+      .evaluate(() => (window as unknown as { __soakSynthetic?: number }).__soakSynthetic ?? 0)
+      .catch(() => -1);
     mkdirSync(OUT, { recursive: true });
     const path = `${OUT}${this.file.run}.json`;
     writeFileSync(path, JSON.stringify(this.file));

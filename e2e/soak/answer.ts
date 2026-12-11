@@ -212,8 +212,27 @@ async function placeLine(stage: Locator) {
 
 /** Badge k (1-based) onto an object's lane: tap the badge, then the lane's pad. */
 async function badge(stage: Locator, k: number, id: string) {
-  await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click();
-  await stage.locator(`[data-place-target="${id}"]`).click();
+  const placed = stage.locator(`[data-lane="${id}"] .ni-clen__badge[data-badge="${k - 1}"]`);
+  const pad = stage.locator(`[data-lane="${id}"] > .ni-clen__pad`);
+  for (let i = 0; i < 3 && (await placed.count()) === 0; i += 1) {
+    await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click({ force: true });
+    // A real tap at the pad's left end: a thin ribbon's middle can sit over the next lane's pad.
+    const box = await pad.boundingBox();
+    if (box)
+      await pad.click({
+        force: true,
+        position: { x: Math.min(12, box.width / 2), y: box.height / 2 },
+      });
+    await stage.page().waitForTimeout(400);
+  }
+  if ((await placed.count()) > 0) return;
+  // The spec's own fallback (a DOM click on the pad); counted, so the report can say so.
+  await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click({ force: true });
+  await pad.evaluate((el) => {
+    const w = window as unknown as { __soakSynthetic?: number };
+    w.__soakSynthetic = (w.__soakSynthetic ?? 0) + 1;
+    (el as HTMLElement).click();
+  });
 }
 
 /** The number chart's hidden cells (fill mode): each one's own number, typed on the pad. */
@@ -275,12 +294,12 @@ async function share(stage: Locator, w: { items: number; recipients: number; ask
   for (let i = 0; i < 40; i += 1) {
     const now = Number(/(\d+)$/.exec((await first.getAttribute('aria-label')) ?? '')?.[1] ?? 0);
     if (now >= each) break;
-    if (await deal.isEnabled()) await deal.click();
+    if (await deal.isEnabled()) await deal.click({ force: true });
     await page.waitForTimeout(800);
   }
   if (w.items % w.recipients > 0) {
     const gull = stage.getByRole('button', { name: 'Give the seagull what is left', exact: true });
-    await gull.click();
+    await gull.click({ force: true });
     await page.waitForTimeout(1500);
   }
   await stepOn(stage);
@@ -397,7 +416,15 @@ export const READ_RIGHT: Record<string, (stage: Locator) => Promise<void>> = {
     if (await fillChart(stage, false)) return;
     await (ANSWER['hundred-chart'] as (stage: Locator) => Promise<void>)(stage);
   },
-  order: ANSWER.order as (stage: Locator) => Promise<void>,
+  // Number cards only: picture cards (no number label) are read from the logged item instead.
+  order: async (stage) => {
+    const labels = await stage
+      .locator('.ni-ord__tray [data-place-item]')
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label') ?? ''));
+    if (labels.length === 0 || labels.some((l) => !/^\d+$/.test(l)))
+      throw new Error('order: picture cards');
+    await (ANSWER.order as (stage: Locator) => Promise<void>)(stage);
+  },
   'tap-count': ANSWER['tap-count'] as (stage: Locator) => Promise<void>,
 };
 
@@ -502,7 +529,7 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
   if (format === 'equal-share') {
     // One round dealt, then on to the number (below).
     const deal = stage.getByRole('button', { name: 'Give one to each', exact: true });
-    if ((await has(deal)) && (await deal.isEnabled())) await deal.click();
+    if ((await has(deal)) && (await deal.isEnabled())) await deal.click({ force: true });
     await stage.page().waitForTimeout(900);
   }
   // Something on the story's mat first, then its number step.

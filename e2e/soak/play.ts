@@ -223,13 +223,20 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
     if (!item.plannedWrong && !read) item.opaque = true;
     if (answerable === 1) await opts.shot?.('first-problem');
     const r0 = await reaction(page);
+    let readOk = false;
     if (!item.plannedWrong && read) {
-      await read(stage);
+      readOk = await read(stage).then(
+        () => true,
+        () => false,
+      );
+      if (!readOk) item.opaque = true;
+    }
+    if (readOk) {
       await check(stage);
       const t = await afterTry(page, r0);
       await tally(t.cue, t.moved);
     } else {
-      await answerWrong(stage, format);
+      await answerWrong(stage, format).catch(() => undefined);
       await check(stage);
       const t = await afterTry(page, r0);
       await tally(t.cue, t.moved);

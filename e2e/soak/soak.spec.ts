@@ -216,7 +216,8 @@ for (const grade of GRADES) {
               await settleHome(page);
             } else await rec.note('festival', 'no festival sign on the island');
           }
-          // Then the child waits on the island for the wind-down at the session's budget.
+          // Idle time does not count toward the session: play on to the wind-down.
+          await plainSession(page, rec);
           expect(await untilSunsetEnds(page, rec)).toBe(true);
         }
         await rec.heap('end');
@@ -362,6 +363,7 @@ async function firstRun(page: Page, rec: Recorder, child: LocalChild) {
   await page.waitForTimeout(2500);
   await rec.shot('invite');
   await page.getByRole('button', { name: "Let's sort!" }).click();
+  await expect(page.getByTestId('placement-invite')).toHaveCount(0, { timeout: 30_000 });
   await rec.note('sorting');
   const stage = page.getByTestId('pier-stage');
   const boxes = { answered: 0, skipped: 0, unanswered: [] as string[] };
@@ -432,15 +434,18 @@ async function placementScreen(page: Page): Promise<string | null> {
   for (let i = 0; i < 480; i += 1) {
     const s = await page.evaluate(() => {
       const has = (id: string) => document.querySelector(`[data-testid="${id}"]`) !== null;
+      const phase = document
+        .querySelector('[data-testid="placement-probe"] [data-testid="pier"]')
+        ?.getAttribute('data-phase');
+      if (phase === 'answer') return 'probe';
+      // A probe on screen in another phase (loading, checking): keep polling.
+      if (has('placement-probe')) return null;
       if (has('placement-invite')) return 'invite';
       if (has('placement-rest')) return 'rest';
       if (has('placement-done')) return 'done';
       if (has('build-sheet')) return 'build';
-      if (has('child-home') && !has('placement-probe')) return 'home';
-      const phase = document
-        .querySelector('[data-testid="placement-probe"] [data-testid="pier"]')
-        ?.getAttribute('data-phase');
-      return phase === 'answer' ? 'probe' : null;
+      if (has('child-home')) return 'home';
+      return null;
     });
     if (s) return s;
     await page.waitForTimeout(250);
