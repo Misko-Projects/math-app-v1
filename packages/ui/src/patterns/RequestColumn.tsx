@@ -1,8 +1,9 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { PlaceTagArt, placeArtId } from '../art/buildings/placeTag';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
-import { buildingArtFor, decorArtFor, materialArtFor } from '../art/registry';
+import { decorArtFor, materialArtFor } from '../art/registry';
 import { useNarrationText, useUiPreferences } from '../preferences/UiProvider';
 import { BigButton } from '../primitives/BigButton';
 import { ArrowIcon, CrateIcon } from '../primitives/icons';
@@ -25,8 +26,10 @@ export interface RequestCardInfo {
    * Where the request is played (#34): that workshop's building art id and level, drawn small on
    * a felt disc beside the friend. A request a workshop does not play is played on the Practice
    * Pier and still makes that workshop's material, so the place is what tells the child.
+   * `name` is the place's narration key: its caption under the disc when captions show (the
+   * card's own name already says it).
    */
-  place?: { art: string; stage: 1 | 2 | 3 } | null;
+  place?: { art: string; stage: 1 | 2 | 3; name?: string } | null;
 }
 
 export interface RequestColumnProps {
@@ -92,9 +95,12 @@ export function requestSizes(height: number, kindergarten: boolean) {
  * every one of them can be seen; how many the family is stands on its tag.
  */
 const FAMILY = 140;
-/** The place's felt disc, and its building drawn inside the disc's stitch, in px (#34). */
+/**
+ * The place's felt disc, and the window its building shows through: the disc inside its 3 px rim
+ * (the stitch is drawn over the art), in px (#34).
+ */
 const PLACE_TAG = 56;
-const PLACE_ART = 40;
+const PLACE_ART = 50;
 
 /** A Ten Turtle family (Ten Turtles, and a friend for the ones): its number is its name. */
 export function familyNumber(resident: PebblingSpec | null): number | null {
@@ -371,7 +377,9 @@ function RequestCard({
     : request.pictures.length > sizes.oneRow
       ? sizes.many
       : sizes.picture;
-  const beside = useUiPreferences().ageMode === 'k';
+  const { ageMode, textLabels } = useUiPreferences();
+  const beside = ageMode === 'k';
+  const say = useNarrationText();
   const pictures: ReactNode = lonePiece ? (
     // Measured once per piece: a new piece is a new picture.
     // Keyed by size too: a new cell size (a rotated tablet) measures the art afresh,
@@ -421,18 +429,29 @@ function RequestCard({
     </>
   );
   // Where it is played: the place's building on a felt disc, beside the friend (under the bubble,
-  // so it never lies over a picture).
-  const Place = request.place ? buildingArtFor(request.place.art) : undefined;
-  const place =
-    Place && request.place ? (
+  // so it never lies over a picture); its name under it when captions show (as the buttons'). The
+  // caption is not read out: the card's name ends with it.
+  const disc =
+    request.place && placeArtId(request.place.art) ? (
       <span
         className="ni-place-tag"
         data-place={request.place.art}
         style={{ width: PLACE_TAG, height: PLACE_TAG }}
       >
-        <Place stage={request.place.stage} size={PLACE_ART} style={{ flex: 'none' }} />
+        <PlaceTagArt art={request.place.art} stage={request.place.stage} size={PLACE_ART} />
       </span>
     ) : null;
+  const place =
+    disc && textLabels && request.place?.name ? (
+      <span className="flex shrink-0 flex-col items-center gap-1">
+        {disc}
+        <span className="ni-caption" aria-hidden="true" data-place-caption="">
+          {say(request.place.name)}
+        </span>
+      </span>
+    ) : (
+      disc
+    );
   // The speaker's place: the speaker stands in it (the card's corner), so it never lies over the
   // bubble or the friend, and stays 12 px under the bubble.
   const speakerPlace = (

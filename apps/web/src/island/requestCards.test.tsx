@@ -3,7 +3,13 @@
 
 import { createHash } from 'node:crypto';
 import type { PlannedRequest } from '@number-island/shared';
-import { buildingArtFor, type RequestCardInfo, RequestColumn, UiProvider } from '@number-island/ui';
+import {
+  buildingArtFor,
+  placeCrop,
+  type RequestCardInfo,
+  RequestColumn,
+  UiProvider,
+} from '@number-island/ui';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
@@ -220,18 +226,30 @@ describe('requestPlace: a card names where the tap takes the child (#34)', () =>
       const place = requestPlace({ workshopId: w.id }, content, undefined);
       expect(place, w.id).not.toBeNull();
       expect(buildingArtFor(place?.art ?? ''), w.id).toBeDefined();
+      // Its tag shows the drawing's middle (the kit knows what each stage covers), never the
+      // whole design box where a low workshop is a thin strip.
+      for (const stage of [1, 2, 3] as const)
+        expect(placeCrop(place?.art ?? '', stage), `${w.id}@${stage}`).not.toBeNull();
     }
   });
 
   it('the card draws its place on a disc beside the friend, and its pictures as before', () => {
     const placed = { ...card('a', ['material/brick', 'material/brick']) };
-    placed.place = { art: 'building/practice-pier', stage: 1 };
+    placed.place = { art: 'building/practice-pier', stage: 1, name: 'game.building.practice-pier' };
     for (const ageMode of ['k', 'g1-up'] as const) {
       const view = column(ageMode, [placed, card('b', ['material/gem'])]);
       const [first, second] = view.container.querySelectorAll('button[data-request]');
       const tag = first?.querySelector('.ni-place-tag');
       expect(tag?.getAttribute('data-place')).toBe('building/practice-pier');
-      expect(tag?.querySelector('svg[data-building="practice-pier"], svg')).not.toBeNull();
+      expect(tag?.querySelector('svg[data-building="practice-pier"]')).not.toBeNull();
+      // Its name as a caption from grade 1 (captions show), none for the kindergartner; never read
+      // out twice (the card's name ends with it).
+      const caption = first?.querySelector('[data-place-caption]');
+      if (ageMode === 'k') expect(caption).toBeNull();
+      else {
+        expect(caption?.textContent).toBe('game.building.practice-pier');
+        expect(caption?.getAttribute('aria-hidden')).toBe('true');
+      }
       // Not in the bubble: the pictures are the bubble's only content.
       expect(tag?.closest('.ni-bubble')).toBeNull();
       expect(first?.querySelectorAll('[data-picture]')).toHaveLength(2);

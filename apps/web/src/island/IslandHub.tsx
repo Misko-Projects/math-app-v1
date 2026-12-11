@@ -627,7 +627,7 @@ export function IslandHub({
           ].join(' '),
           resident: spec,
           pictures: requestPictures(request.reward, gameData),
-          place: place ? { art: place.art, stage: place.stage } : null,
+          place: place ? { art: place.art, stage: place.stage, name: place.name } : null,
         };
       }) ?? null,
     [requests, gameData, text, island],
