@@ -355,7 +355,7 @@ function PhotoFlow({
   })();
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid items-start gap-5 md:grid-cols-2">
       {note}
       <div className="flex flex-col gap-5">
         <Panel as="section" title={`A look for ${name}`} className="ni-parent-panel">
@@ -422,7 +422,14 @@ function Compare({
         ] as const
       ).map(([label, look]) => (
         <figure key={label} className="flex flex-col items-center gap-2">
-          <ChildAvatar name={child.name} avatar={look} index={index} size={140} letter={false} />
+          <ChildAvatar
+            name={child.name}
+            avatar={look}
+            index={index}
+            size={144}
+            className="size-36 flex-none"
+            letter={false}
+          />
           <figcaption className="font-display text-lg font-bold">{label}</figcaption>
         </figure>
       ))}

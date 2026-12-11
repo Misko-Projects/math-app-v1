@@ -74,9 +74,9 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   await page.getByLabel('Name for this device').fill(E2E_FAMILY.deviceName);
   await page.getByRole('button', { name: 'Create our island' }).click();
 
-  // 4. AI helpers: every feature is a switch, off. A feature the server has no key for, and the
-  //    photo (not available yet), is locked Off with what it needs. The e2e server runs the mock
-  //    provider for hints and the summary; the step follows what /api/health reports.
+  // 4. AI helpers: every feature is a switch, off. A feature the server has no key for is locked
+  //    Off with what it needs. The e2e server runs the mock provider for hints, the summary and
+  //    the photo; the step follows what /api/health reports.
   await expect(page.getByRole('heading', { name: 'AI helpers (optional)' })).toBeVisible();
   const health = (await (await page.request.get('/api/health')).json()) as {
     ai: { feedback: boolean; summary: boolean; vision: boolean };
@@ -84,9 +84,10 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   const switches = page.getByRole('switch');
   await expect(switches).toHaveCount(3);
   await expect(page.locator('[role="switch"][aria-checked="true"]')).toHaveCount(0);
-  const locked = 1 + (health.ai.feedback ? 0 : 1) + (health.ai.summary ? 0 : 1);
+  const locked =
+    (health.ai.feedback ? 0 : 1) + (health.ai.summary ? 0 : 1) + (health.ai.vision ? 0 : 1);
   await expect(page.locator('[role="switch"][aria-disabled="true"]')).toHaveCount(locked);
-  if (!health.ai.feedback || !health.ai.summary) {
+  if (!health.ai.feedback || !health.ai.summary || !health.ai.vision) {
     await expect(page.getByText(/Needs (OPENAI|ANTHROPIC)_API_KEY/).first()).toBeVisible();
   }
   await page.getByRole('button', { name: 'Save and finish' }).click();
