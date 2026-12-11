@@ -314,6 +314,7 @@ export const SplitCounters: Story = {
     // Maths truth: whole = part + part, always (the counters never leave the bond).
     await expect(inPool(root, 'whole') + inPool(root, 'part-0') + inPool(root, 'part-1')).toBe(6);
     await userEvent.click(button(root, 'Check'));
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'state', value: { parts: [1, 2] } });
   },
 };

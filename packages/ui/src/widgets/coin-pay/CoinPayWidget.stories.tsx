@@ -333,6 +333,13 @@ export const Keyboard: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(trayDrawn(root)).toEqual({ dime: 1 });
     await expect(args.onInteract).toHaveBeenCalled();
+    // Check with Enter sends what the tray holds.
+    check(root).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'state',
+      value: { coins: { penny: 0, nickel: 0, dime: 1, quarter: 0 } },
+    });
   },
 };
 

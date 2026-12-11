@@ -365,6 +365,7 @@ export const ShapesExtendKeyboard: Story = {
     await userEvent.keyboard('{Enter}');
     check(root).focus();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'state',
       value: { tokens: [rCircle, bSquare] },

@@ -347,6 +347,7 @@ export const Keyboard: Story = {
     await expect(document.activeElement).toBe(checkBtn(root));
     keyboardDemo.invite(null);
     await userEvent.click(checkBtn(root));
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 92 });
   },
 };

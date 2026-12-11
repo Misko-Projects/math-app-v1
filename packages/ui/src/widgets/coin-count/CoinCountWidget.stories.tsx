@@ -251,6 +251,7 @@ export const Keyboard: Story = {
     await expect(pieces(root)[0]).toHaveAttribute('data-marked', 'true');
     (document.activeElement as HTMLElement | null)?.blur();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 51 });
   },
 };

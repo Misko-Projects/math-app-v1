@@ -189,6 +189,7 @@ export const TooMuchShows: Story = {
     await tapPlace(root, 'dime');
     await expectLineTrue(root, 65);
     await userEvent.click(check(root));
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'state',
       value: { coins: { penny: 0, nickel: 0, dime: 1, quarter: 1 } },
@@ -210,6 +211,7 @@ export const KeyboardAcrossADollar: Story = {
     await expect(trayDrawn(root)).toEqual({ dollar: 1, dime: 1, nickel: 1 });
     check(root).focus();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({
       kind: 'state',
       value: { coins: { penny: 0, nickel: 1, dime: 1, quarter: 0, dollar: 1 } },

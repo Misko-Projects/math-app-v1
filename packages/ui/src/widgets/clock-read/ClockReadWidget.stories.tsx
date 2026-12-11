@@ -204,6 +204,7 @@ export const WithNumerals: Story = {
     await userEvent.keyboard('30');
     (document.activeElement as HTMLElement | null)?.blur();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [5, 30] });
   },
 };

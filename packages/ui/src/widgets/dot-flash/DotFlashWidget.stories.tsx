@@ -198,6 +198,7 @@ export const FingersKeyboard: Story = {
     await userEvent.keyboard('0');
     await userEvent.keyboard('{Enter}{Enter}');
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(args.onResponse).toHaveBeenCalledTimes(1);
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 10 });
     for (const k of root.querySelectorAll('.ni-pad__key')) await expectTargetSize(k, 'g1-up');

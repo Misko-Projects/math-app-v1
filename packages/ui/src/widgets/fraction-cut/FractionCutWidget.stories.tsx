@@ -293,6 +293,7 @@ export const SquareFourthsKeyboardTablet: Story = {
     await expectEqualShares(measuredShares(stage(root)), 4);
     check(root).focus();
     await userEvent.keyboard('{Enter}');
+    await expect(args.onInteract).toHaveBeenCalled();
     await expect(lastResponse(args.onResponse)).toEqual({
       kind: 'state',
       value: { regions: [0.25, 0.25, 0.25, 0.25], shaded: [] },

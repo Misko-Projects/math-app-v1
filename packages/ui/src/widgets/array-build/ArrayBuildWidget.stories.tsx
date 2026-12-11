@@ -293,6 +293,9 @@ export const TouchDragRectangle: Story = {
     // Dragging back makes it smaller again.
     await touchDragBetween(board(root), cellPoint(root, 2, 3), cellPoint(root, 0, 1));
     await expectShown(root, 1, 2);
+    // Check sends the rectangle the finger left.
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith(state({ rows: 1, cols: 2 }));
   },
 };
 
