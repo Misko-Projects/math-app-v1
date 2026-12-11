@@ -2,7 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
-import { decorArtFor, materialArtFor } from '../art/registry';
+import { buildingArtFor, decorArtFor, materialArtFor } from '../art/registry';
 import { useNarrationText, useUiPreferences } from '../preferences/UiProvider';
 import { BigButton } from '../primitives/BigButton';
 import { ArrowIcon, CrateIcon } from '../primitives/icons';
@@ -21,6 +21,12 @@ export interface RequestCardInfo {
    * for a request that pays only decor (the Puzzle Tower) the piece of decor it pays.
    */
   pictures: string[];
+  /**
+   * Where the request is played (#34): that workshop's building art id and level, drawn small on
+   * a felt disc beside the friend. A request a workshop does not play is played on the Practice
+   * Pier and still makes that workshop's material, so the place is what tells the child.
+   */
+  place?: { art: string; stage: 1 | 2 | 3 } | null;
 }
 
 export interface RequestColumnProps {
@@ -86,6 +92,9 @@ export function requestSizes(height: number, kindergarten: boolean) {
  * every one of them can be seen; how many the family is stands on its tag.
  */
 const FAMILY = 140;
+/** The place's felt disc, and its building drawn inside the disc's stitch, in px (#34). */
+const PLACE_TAG = 56;
+const PLACE_ART = 40;
 
 /** A Ten Turtle family (Ten Turtles, and a friend for the ones): its number is its name. */
 export function familyNumber(resident: PebblingSpec | null): number | null {
@@ -411,6 +420,19 @@ function RequestCard({
       ) : null}
     </>
   );
+  // Where it is played: the place's building on a felt disc, beside the friend (under the bubble,
+  // so it never lies over a picture).
+  const Place = request.place ? buildingArtFor(request.place.art) : undefined;
+  const place =
+    Place && request.place ? (
+      <span
+        className="ni-place-tag"
+        data-place={request.place.art}
+        style={{ width: PLACE_TAG, height: PLACE_TAG }}
+      >
+        <Place stage={request.place.stage} size={PLACE_ART} style={{ flex: 'none' }} />
+      </span>
+    ) : null;
   // The speaker's place: the speaker stands in it (the card's corner), so it never lies over the
   // bubble or the friend, and stays 12 px under the bubble.
   const speakerPlace = (
@@ -443,7 +465,10 @@ function RequestCard({
           <>
             <span className="flex min-w-0 flex-1 flex-col gap-2">
               {bubble}
-              <span className="flex items-end gap-2">{friend}</span>
+              <span className="flex items-end gap-2">
+                {friend}
+                {place}
+              </span>
             </span>
             {speakerPlace}
           </>
@@ -454,6 +479,7 @@ function RequestCard({
             {bubble}
             <span className="flex items-end gap-2">
               {friend}
+              {place}
               {speakerPlace}
             </span>
           </>

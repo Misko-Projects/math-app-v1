@@ -384,6 +384,34 @@ button.ni-bubble:active::after {
   pointer-events: none;
 }
 
+/*
+ * A request card's place (#34): the building where it is played, on a round felt disc in the
+ * bubble's own felt, outline and even stitch, so it reads as part of the card.
+ */
+.ni-place-tag {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--color-sea-deep);
+  border-radius: 9999px;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
+  overflow: hidden;
+}
+.ni-place-tag::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed rgb(63 94 138 / 0.5);
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
 button.ni-bubble {
   appearance: none;
   cursor: pointer;

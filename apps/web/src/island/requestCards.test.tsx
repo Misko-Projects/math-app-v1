@@ -3,10 +3,18 @@
 
 import { createHash } from 'node:crypto';
 import type { PlannedRequest } from '@number-island/shared';
-import { type RequestCardInfo, RequestColumn, UiProvider } from '@number-island/ui';
+import { buildingArtFor, type RequestCardInfo, RequestColumn, UiProvider } from '@number-island/ui';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
+import { fixtureContent } from '@/data/store.test-support';
+import { routeRequest, WORKSHOPS } from '@/workshops/registry';
+import {
+  placementHosts,
+  recommendedRequest,
+  requestPictures,
+  requestPlace,
+  rewardWords,
+} from './requestCards';
 
 afterEach(cleanup);
 
@@ -172,5 +180,63 @@ describe('RequestColumn: the tower’s card and the pulse', () => {
     expect(cards[1]?.querySelector('[data-picture]')?.getAttribute('data-picture')).toBe(
       'material/gem',
     );
+  });
+});
+
+describe('requestPlace: a card names where the tap takes the child (#34)', () => {
+  const content = fixtureContent().gameData;
+  const task = (skillId: string) =>
+    ({ skillId, mode: 'item', context: 'practice' }) as PlannedRequest['tasks'][number];
+  const asked = (workshopId: string, skillId: string) =>
+    ({ workshopId, tasks: [task(skillId)] }) as Pick<PlannedRequest, 'workshopId' | 'tasks'>;
+
+  it('a request the factory does not play is played on the pier, and its card shows the pier', () => {
+    // An ADD request sent to the Brick Factory (it hosts number-pad, but plays PV and MDA only).
+    const routed = routeRequest(asked('brick-factory', 'ADD.01'));
+    expect(routed.workshopId).toBe('practice-pier');
+    const place = requestPlace(routed, content, undefined);
+    expect(place?.art).toBe('building/practice-pier');
+    expect(place?.name).toBe('game.building.practice-pier');
+  });
+
+  it('a request the factory plays stays there, and its card shows the factory at its level', () => {
+    const routed = routeRequest(asked('brick-factory', 'MDA.15'));
+    expect(routed.workshopId).toBe('brick-factory');
+    const island = {
+      buildings: {
+        a: { buildingId: 'brick-factory', plot: [1, 1], level: 2, placedBy: null, ts: 1 },
+      },
+    } as never;
+    const place = requestPlace(routed, content, island);
+    expect(place).toEqual({
+      art: 'building/brick-factory',
+      stage: 2,
+      name: 'game.building.brick-factory',
+    });
+  });
+
+  it('every workshop a request can go to has a place, drawn by the kit', () => {
+    for (const w of WORKSHOPS) {
+      const place = requestPlace({ workshopId: w.id }, content, undefined);
+      expect(place, w.id).not.toBeNull();
+      expect(buildingArtFor(place?.art ?? ''), w.id).toBeDefined();
+    }
+  });
+
+  it('the card draws its place on a disc beside the friend, and its pictures as before', () => {
+    const placed = { ...card('a', ['material/brick', 'material/brick']) };
+    placed.place = { art: 'building/practice-pier', stage: 1 };
+    for (const ageMode of ['k', 'g1-up'] as const) {
+      const view = column(ageMode, [placed, card('b', ['material/gem'])]);
+      const [first, second] = view.container.querySelectorAll('button[data-request]');
+      const tag = first?.querySelector('.ni-place-tag');
+      expect(tag?.getAttribute('data-place')).toBe('building/practice-pier');
+      expect(tag?.querySelector('svg[data-building="practice-pier"], svg')).not.toBeNull();
+      // Not in the bubble: the pictures are the bubble's only content.
+      expect(tag?.closest('.ni-bubble')).toBeNull();
+      expect(first?.querySelectorAll('[data-picture]')).toHaveLength(2);
+      expect(second?.querySelector('.ni-place-tag')).toBeNull();
+      view.unmount();
+    }
   });
 });

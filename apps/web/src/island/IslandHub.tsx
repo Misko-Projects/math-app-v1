@@ -111,7 +111,13 @@ import {
   warmupDue,
   withWarmup,
 } from './planRequests';
-import { placementHosts, recommendedRequest, requestPictures, rewardWords } from './requestCards';
+import {
+  placementHosts,
+  recommendedRequest,
+  requestPictures,
+  requestPlace,
+  rewardWords,
+} from './requestCards';
 import { Storehouse } from './Storehouse';
 import {
   BuildingBadges,
@@ -584,6 +590,8 @@ export function IslandHub({
     // A Ten Turtle family's number is its name, on its tag: said once, first.
     const resident = gameData.residents.find((r) => r.id === request.residentId);
     const family = familyNumber(resident ? pebblingFromResident(resident) : null);
+    // Where it is played, last (its building's own name clip), as the card shows it (#34).
+    const place = requestPlace(request, gameData, island);
     // One line, said now: it replaces what is being said (phrases would otherwise wait their
     // turn), and whatever is said next (another speaker, a button's name) replaces all of it.
     audio.cancelSpeech();
@@ -592,6 +600,7 @@ export function IslandHub({
         ...(family !== null ? [{ number: family }] : []),
         { id: request.narration },
         ...names.map((id) => ({ id })),
+        ...(place ? [{ id: place.name }] : []),
       ])
       .catch(() => {});
   };
@@ -604,20 +613,24 @@ export function IslandHub({
         const names = rewardWords(request.reward, gameData).map((key) => text(key));
         const spec = resident ? pebblingFromResident(resident) : null;
         const family = familyNumber(spec);
+        const place = requestPlace(request, gameData, island);
         return {
           id: request.id,
-          // A Ten Turtle family's number is part of its name (its tag): said with it.
+          // A Ten Turtle family's number is part of its name (its tag): said with it. The place
+          // comes last, as the card shows it.
           label: [
             ...(resident ? [resident.name] : []),
             ...(family !== null ? [String(family)] : []),
             text(request.narration, request.vars),
             ...names,
+            ...(place ? [text(place.name)] : []),
           ].join(' '),
           resident: spec,
           pictures: requestPictures(request.reward, gameData),
+          place: place ? { art: place.art, stage: place.stage } : null,
         };
       }) ?? null,
-    [requests, gameData, text],
+    [requests, gameData, text, island],
   );
 
   const goHome = async () => {

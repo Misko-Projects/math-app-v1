@@ -298,7 +298,7 @@ describe('the guide (05 §1, §10)', () => {
 
 describe('requests on the island (05 §2, 04 §6.3)', () => {
   it('shows the plan as bubbles over residents: a picture of what each makes, the first one recommended', async () => {
-    const { app } = await renderHome();
+    const { app, router } = await renderHome();
     const requests = await bubbles();
     expect(requests.length).toBeGreaterThanOrEqual(2);
     expect(requests.length).toBeLessThanOrEqual(3);
@@ -309,10 +309,16 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     ]);
     expect(requests[0]?.querySelector('.ni-bubble[data-recommended="true"]')).toBeTruthy();
     for (const bubble of requests) {
-      // The name says who asks, the line, and the material; the picture shows one per unit.
+      // The name says who asks, the line, the material and where it is played; the picture shows
+      // one per unit, and the place is drawn beside the friend (#34).
       expect(bubble.getAttribute('aria-label')).toMatch(
-        /^\S+ Can you help me make some things\? (road stones|light)$/,
+        /^\S+ Can you help me make some things\? (road stones|light) (Road Crew|Lantern Grove|Practice Pier)$/,
       );
+      const place = bubble.querySelector('.ni-place-tag')?.getAttribute('data-place');
+      const named = /(Road Crew|Lantern Grove|Practice Pier)$/.exec(
+        bubble.getAttribute('aria-label') ?? '',
+      )?.[1];
+      expect(place).toBe(`building/${named?.toLowerCase().replace(' ', '-')}`);
       expect(bubble.querySelectorAll('.ni-bubble svg').length).toBeGreaterThanOrEqual(1);
       // The resident who asks stands under its bubble, and the speaker has its own place.
       expect(bubble.querySelectorAll('svg[data-pebbling]')).toHaveLength(1);
@@ -320,6 +326,12 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     }
     // Nothing is written by looking, only the child's starting level (04 §5) before the plan.
     expect(await types(app)).toEqual(['session.started', 'placement.completed']);
+    // The tap opens the place the card shows (#34): the card can never name another place.
+    const first = requests[0] as HTMLElement;
+    const shown = first.querySelector('.ni-place-tag')?.getAttribute('data-place');
+    fireEvent.click(first);
+    await vi.waitFor(() => expect(router.state.location.pathname).toMatch(/\/workshop\/[a-z-]+$/));
+    expect(`building/${router.state.location.pathname.split('/').at(-1)}`).toBe(shown);
   });
 
   it('the speaker beside a resident says the request and the material as one line that a new one replaces', async () => {
@@ -338,6 +350,7 @@ describe('requests on the island (05 §2, 04 §6.3)', () => {
     expect(phrases.mock.calls[0]?.[0]).toEqual([
       { id: 'req.help' },
       { id: expect.stringMatching(/^game\.material\.(stone|light)$/) },
+      { id: expect.stringMatching(/^game\.building\.(road-crew|lantern-grove|practice-pier)$/) },
     ]);
     // Phrases wait their turn behind speech in progress, so each replay cancels that first.
     const cancel = vi.spyOn(app.audio, 'cancelSpeech');
