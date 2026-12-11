@@ -13,6 +13,19 @@ export type ReadoutEngine = Pick<
 
 import type * as EngineModule from '@number-island/engine';
 import type { GeneratedItem, ItemTemplate, SkillGraph } from '@number-island/shared';
+import { type Resident, requestingResident, residentEngine } from '@/runner/resident';
+
+/**
+ * The engine as the runner presents it for the content browser's request (`residentId: 'guide'`,
+ * pierRequest): every item, hint and story about the resident who asked, with the runner's own
+ * functions, so a `@resident` never reaches the widget or the read-out.
+ */
+export function inspectEngine<E extends typeof EngineModule>(
+  engine: E,
+  residents: readonly Resident[],
+): E {
+  return residentEngine(engine, requestingResident(residents, 'guide'));
+}
 
 export interface TargetRange {
   min: number;
@@ -73,6 +86,13 @@ export function hintLines(engine: ReadoutEngine, item: GeneratedItem): HintLine[
       ...(h.overlay ? [`overlay ${h.overlay.kind}`] : []),
     ],
   }));
+}
+
+/** A verdict's feedback line as the child hears it, with its key: "Try again. (fb.x.retry)". */
+export function feedbackText(engine: ReadoutEngine, key: string): string {
+  if (!key) return '';
+  const text = engine.render(key);
+  return text === key ? key : `${text} (${key})`;
 }
 
 export interface DifficultyBreakdown {

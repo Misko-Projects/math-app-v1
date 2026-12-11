@@ -10,6 +10,7 @@ import { PlayFrame } from '../play/PlayScreen';
 import {
   answerText,
   difficultyBreakdown,
+  feedbackText,
   hintLines,
   type Inspect,
   inspectItem,
@@ -58,7 +59,9 @@ export function ItemInspector({
       {
         n: (v.at(-1)?.n ?? 0) + 1,
         correct: c.correct,
-        detail: [c.feedback, ...c.misconceptionIds].filter(Boolean).join(' · '),
+        detail: [feedbackText(engine, c.feedback), ...c.misconceptionIds]
+          .filter(Boolean)
+          .join(' · '),
       },
     ]);
   };
@@ -106,7 +109,8 @@ export function ItemInspector({
       phase={last ? (last.correct ? 'accepted' : 'again') : 'answer'}
       top={
         <>
-          <HomeButton onPress={onLeave} />
+          {/* No caption: the dev header is the same for every grade (a G1+ child sees one, 06 §5). */}
+          <HomeButton onPress={onLeave} caption={false} />
           <h1
             className={`min-w-0 truncate font-display text-[1.125rem] font-bold text-ink ${readout ? 'flex-1' : 'max-w-[16rem]'}`}
           >

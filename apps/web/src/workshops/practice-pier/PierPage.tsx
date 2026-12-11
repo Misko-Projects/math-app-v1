@@ -19,7 +19,7 @@ import { useRequestRunner } from '@/runner/useRequestRunner';
 import { PlayFrame } from '../play/PlayScreen';
 import { RequestPlay } from '../play/RequestPlay';
 import { ItemInspector } from './ItemInspector';
-import { type Inspect, inspectFromQuery, type ReadoutEngine } from './itemReadout';
+import { type Inspect, inspectEngine, inspectFromQuery, type ReadoutEngine } from './itemReadout';
 import {
   type BrowsePick,
   browseRequest,
@@ -75,19 +75,23 @@ export function PierPage() {
 function InspectedTemplate({ inspect, onLeave }: { inspect: Inspect; onLeave: () => void }) {
   const { content } = useAppServices();
   const graph = content.store.graph;
+  const residents = content.store.gameData.residents;
   const template = graph.templates[inspect.templateId];
-  // The engine's item core is its own chunk, loaded with import() as the runner loads it.
+  // The engine's item core is its own chunk, loaded with import() as the runner loads it, and
+  // presents its items about the resident who asked, as the runner does.
   const [engine, setEngine] = useState<ReadoutEngine | null>(null);
   useEffect(() => {
     let live = true;
-    void import('@number-island/engine').then((m) => live && setEngine(m));
+    void import('@number-island/engine').then(
+      (m) => live && setEngine(inspectEngine(m, residents)),
+    );
     return () => {
       live = false;
     };
-  }, []);
+  }, [residents]);
   if (!template) {
     return (
-      <PlayFrame testId="pier-inspect" top={<HomeButton onPress={onLeave} />}>
+      <PlayFrame testId="pier-inspect" top={<HomeButton onPress={onLeave} caption={false} />}>
         <p className="font-body text-[1.25rem] text-ink">No template {inspect.templateId}.</p>
       </PlayFrame>
     );
