@@ -20,6 +20,8 @@ Open app → pick profile (avatar tap + picture password)
 
 **First problem within 10 s:** on a returning session, the recommended request is pre-highlighted. One tap goes straight into the workshop, with the walk skipped or playing over the loading time.
 
+**A card says where it is played (#34).** Every request card shows the place the tap opens, beside the friend who asks: that place's building, drawn at the level it stands on the island (level 1 when it does not stand yet), on a small felt disc under the bubble, never over a picture. The place is the workshop the request is routed to (`routeRequest`), not the workshop whose material the card shows: a request a standing workshop does not play goes to the Practice Pier and still pays that workshop's material, and its card shows the pier. A strand's mini-placement (04 §5) is played on the pier's question screen whatever the card's workshop, so its card shows the pier too. From grade 1 (text labels on) the building's name is written under the disc; in kindergarten there is no caption. The card's accessible name and the line its speaker says both end with the place's name (its building's own clip), after what the friend asks and the materials. A card without a place (no building is that workshop's) is drawn as before.
+
 ## 3. The island
 
 - **Map:** a gently tilted top-down island on a 12 × 8 plot grid, layered sea with parallax, day/sunset lighting. It starts as a sandbar (3 plots) and expands in rings as projects complete. Coordinates exist in data from day one; they become a math mechanic in later grades.
