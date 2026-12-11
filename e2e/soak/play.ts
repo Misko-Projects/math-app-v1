@@ -233,7 +233,15 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
       unanswerable: false,
       reacted: { right: 0, wrong: 0, rightSeen: 0, wrongSeen: 0 },
     };
-    const tally = async (cue: string, moved: boolean) => {
+    const tally = async (cue: string, moved: boolean, triesBefore: number) => {
+      // Only a Check that logged a try counts: a press that sent nothing (a used-up hop path) still
+      // shows the previous try's cue, which is not a new wrong try to react to.
+      let logged = false;
+      for (let i = 0; i < 20 && !logged; i += 1) {
+        logged = (await attempts(page)).length > triesBefore;
+        if (!logged) await sleep(page, 150);
+      }
+      if (!logged) return;
       if (cue === 'right') await opts.shot?.('right');
       else if (cue !== 'none' && opts.shot) {
         await sleep(page, 1200);
@@ -288,14 +296,14 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
     if (readOk) {
       await check(stage);
       const t = await afterTry(page, r0);
-      await tally(t.cue, t.moved);
+      await tally(t.cue, t.moved, before.length);
     } else {
       await answerWrong(stage, format).catch((e: Error) => {
         item.error = e.message.split('\n')[0];
       });
       await check(stage);
       const t = await afterTry(page, r0);
-      await tally(t.cue, t.moved);
+      await tally(t.cue, t.moved, before.length);
       // The try is logged just after its cue shows: wait for it (at most 20 polls).
       let tried = await attempts(page);
       for (let i = 0; i < 20 && tried.length <= before.length; i += 1) {
@@ -326,7 +334,7 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
           }
           await check(stage);
           const t2 = await afterTry(page, r1);
-          await tally(t2.cue, t2.moved);
+          await tally(t2.cue, t2.moved, tried.length);
         }
       }
     }
