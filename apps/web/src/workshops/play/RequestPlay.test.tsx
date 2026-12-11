@@ -305,3 +305,71 @@ describe('RequestPlay: a wrong try hands the item back (#34)', () => {
     await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
   });
 });
+
+describe('RequestPlay: Check stays off until the answer changes (#34)', () => {
+  /** A wrong try on a tap-count item, then the item handed back to the child. */
+  async function handedBack(textLabels: boolean, pad = false) {
+    const shown = anItem();
+    // The number-pad layout types digits and Enter from the keyboard (desktop).
+    const item = pad
+      ? ({ ...shown, widget: { ...shown.widget, input: 'pad' } } as PresentedItem)
+      : shown;
+    const runner = runnerFor(item);
+    vi.mocked(runner.submit).mockResolvedValue({
+      correct: false,
+      retry: true,
+      say: { key: 'fb.tap-count.retry' },
+      shown: () => {},
+      onAiFeedback: () => {},
+    } as unknown as Awaited<ReturnType<PierTaskRunner['submit']>>);
+    const view = render(
+      <UiProvider ageMode={textLabels ? 'g1-up' : 'k'} textLabels={textLabels}>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    if (!textLabels) {
+      await waitFor(() => expect(said.length).toBeGreaterThan(0));
+      for (const s of said) s.end();
+    }
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    fireEvent.click(await view.findByRole('button', { name: '0' }));
+    const check = () => view.getByRole('button', { name: /check/i }) as HTMLButtonElement;
+    expect(check().disabled).toBe(false);
+    fireEvent.click(check());
+    await waitFor(() => expect(runner.submit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    return { view, runner, check };
+  }
+
+  for (const reader of [false, true]) {
+    it(`${reader ? 'a reader' : 'a kindergartner'}: off after a wrong try, on once the answer changes`, async () => {
+      const { view, runner, check } = await handedBack(reader);
+      expect(check().disabled).toBe(true);
+      // Pressing the dead Check sends nothing and does not count as a change.
+      fireEvent.pointerDown(check());
+      fireEvent.click(check());
+      expect(runner.submit).toHaveBeenCalledTimes(1);
+      expect(check().disabled).toBe(true);
+      // The child changes the answer: Check is live again and sends it.
+      fireEvent.click(view.getByRole('button', { name: '1' }));
+      await waitFor(() => expect(check().disabled).toBe(false));
+      await new Promise((r) => setTimeout(r, 450)); // Check's own 400 ms debounce
+      fireEvent.click(check());
+      await waitFor(() => expect(runner.submit).toHaveBeenCalledTimes(2));
+    });
+  }
+
+  it("the keyboard's Enter does not send the same wrong answer again", async () => {
+    const { runner, check } = await handedBack(true, true);
+    await new Promise((r) => setTimeout(r, 450));
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(runner.submit).toHaveBeenCalledTimes(1);
+    // A digit typed changes the answer, and Enter sends it.
+    fireEvent.keyDown(document.body, { key: '1' });
+    await waitFor(() => expect(check().disabled).toBe(false));
+    await new Promise((r) => setTimeout(r, 450));
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    await waitFor(() => expect(runner.submit).toHaveBeenCalledTimes(2));
+  });
+});
