@@ -7,8 +7,60 @@
 // - The Puzzle Tower is optional (05 §4 W13; 03 §2 PUZ "never on the critical path"), so it is
 //   never nudged: the recommended card is the first request not bound to the tower. The order is
 //   the planner's. When every request is the tower's, the first is recommended, as before.
+// - Every card says where it is played (#34): the routed request's workshop, drawn as its own
+//   building at the level it stands, and named by its building's name. A request a workshop
+//   does not play goes to the Practice Pier and still pays that workshop's material, so a card
+//   with bricks can be played on the pier; the place tells the child before the tap. A strand's
+//   mini-placement (04 §4) is played on the pier's question screen whatever its workshop, so
+//   its card shows the pier.
 
-import type { GameData, NarrationKey, PlannedRequest, Recipe } from '@number-island/shared';
+import type {
+  GameData,
+  IslandState,
+  NarrationKey,
+  PlannedRequest,
+  Recipe,
+} from '@number-island/shared';
+
+/** Where a request is played, as its card shows it. */
+export interface RequestPlace {
+  /** The place's building art id (`building/<id>`). */
+  art: string;
+  /** The level its drawing shows: the highest level it stands at on the island, else 1. */
+  stage: 1 | 2 | 3;
+  /** The building's name (`game.building.<id>`). */
+  name: NarrationKey;
+}
+
+/** The workshop whose question screen a strand's mini-placement plays on. */
+const PLACEMENT_WORKSHOP = 'practice-pier';
+
+/**
+ * Where a request is played: the building of its `workshopId`, which is the workshop the tap
+ * opens (the routed one), so the card can never name another place. A strand's mini-placement
+ * (`miniPlacement`) plays on the pier's question screen instead (`WorkshopHost`'s
+ * `HostedPlacement`), so its place is the pier. Null when no building is that workshop's.
+ */
+export function requestPlace(
+  request: Pick<PlannedRequest, 'workshopId'>,
+  gameData: Pick<GameData, 'buildings'>,
+  island: Pick<IslandState, 'buildings'> | undefined,
+  miniPlacement = false,
+): RequestPlace | null {
+  const workshopId = miniPlacement ? PLACEMENT_WORKSHOP : request.workshopId;
+  const building = gameData.buildings.find(
+    (b) => b.kind === 'workshop' && b.workshopId === workshopId,
+  );
+  if (!building) return null;
+  const levels = Object.values(island?.buildings ?? {})
+    .filter((b) => b.buildingId === building.id)
+    .map((b) => b.level);
+  return {
+    art: building.art,
+    stage: (levels.length > 0 ? Math.max(...levels) : 1) as 1 | 2 | 3,
+    name: `game.building.${building.id}` as NarrationKey,
+  };
+}
 
 /** The optional workshop whose requests are never the recommended one. */
 const OPTIONAL_WORKSHOP = 'puzzle-tower';

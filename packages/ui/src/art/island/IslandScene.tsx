@@ -185,9 +185,10 @@ export function IslandScene({
   }, [plots]);
   const view = crop ?? { x: 0, y: 0, w: SCENE_W, h: SCENE_H };
   // CSS px per scene unit as drawn, so the next stone's tap target stays ≥ 80 px however small
-  // the map is (portrait, small screens, a wider crop; 06 §1, §4). Measured after every render
-  // (a new crop or fit changes the scale without resizing the element) and on every resize; the
-  // state only changes when the scale does.
+  // the map is (portrait, small screens, a wider crop; 06 §1, §4). Measured when what sets the
+  // scale changes (a new crop, fit or size changes it without resizing the element) and on every
+  // resize; the state only changes when the scale does. Not after every render: reading the
+  // matrix forces a layout of the whole map, and the island re-renders often (#34).
   const svgRef = useRef<SVGSVGElement>(null);
   const [pxPerUnit, setPxPerUnit] = useState(0);
   const measure = useCallback(() => {
@@ -196,9 +197,10 @@ export function IslandScene({
     const next = Math.hypot(m.a, m.b);
     setPxPerUnit((prev) => (Math.abs(prev - next) > 1e-4 ? next : prev));
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the scale's inputs, not read here.
   useLayoutEffect(() => {
     measure();
-  });
+  }, [measure, view.x, view.y, view.w, view.h, fit, size]);
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg || typeof ResizeObserver === 'undefined') return;

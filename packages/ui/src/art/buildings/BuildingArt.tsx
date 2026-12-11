@@ -50,6 +50,8 @@ export const buildingDrawing: Readonly<Record<BuildingArtId, ComponentType<DrawP
 
 export interface BuildingArtViewProps extends BuildingArtProps {
   id: BuildingArtId;
+  /** Part of the scene to show instead of the design box, in scene units (a place tag, #34). */
+  crop?: { x: number; y: number; w: number; h: number };
 }
 
 /** A building as a standalone SVG at its design box (one CSS px per scene unit by default). */
@@ -61,9 +63,10 @@ export function BuildingArtView({
   title,
   className,
   style,
+  crop,
 }: BuildingArtViewProps) {
   const Drawing = buildingDrawing[id];
-  const vb = BUILDING_DESIGN[id].viewBox;
+  const vb = crop ?? BUILDING_DESIGN[id].viewBox;
   const grain = `bldg-grain-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <ArtSvg

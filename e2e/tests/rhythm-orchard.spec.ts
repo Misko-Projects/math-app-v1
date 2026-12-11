@@ -135,14 +135,15 @@ test('a kindergartner plays a Rhythm Orchard request: a long wait changes nothin
   for (const plot of ['1,2', '2,2', '1,3', '2,3'])
     await expect(page.locator(`[data-terrain][data-plot="${plot}"]`), plot).toHaveCount(1);
 
-  // The orchard's requests: each asks for fruit, its one product, and nothing else.
+  // The orchard's requests: each asks for fruit, its one product, and nothing else, and its card
+  // names the orchard as the place it is played (#34).
   const requests = page.getByTestId('requests').locator('[data-request]');
   await expect(requests.first()).toBeVisible();
   const labels = await requests.evaluateAll((els) =>
     els.map((e) => e.getAttribute('aria-label') ?? ''),
   );
   expect(labels.length).toBeGreaterThan(0);
-  for (const label of labels) expect(label).toMatch(/\? fruit$/);
+  for (const label of labels) expect(label).toMatch(/\? fruit Rhythm Orchard$/);
   const request = requests.first();
   const picked = await request.getAttribute('data-request');
   await request.click();

@@ -81,8 +81,16 @@ test('a kindergartner reaching a never-placed strand gets its mini-placement as 
   await expect(home).toHaveAttribute('data-strand-placement', /.+/);
   const requestId = (await home.getAttribute('data-strand-placement')) as string;
 
-  // The request card is an ordinary one; tapping it opens the question screen with the sprout key.
-  await page.locator(`[data-request="${requestId}"]`).click();
+  // The request card is an ordinary one, but it is played on the pier's question screen
+  // whichever workshop the plan gave it, so its place tag and name are the pier's (#34).
+  const card = page.locator(`[data-request="${requestId}"]`);
+  await expect(card.locator('svg[data-building]')).toHaveAttribute(
+    'data-building',
+    'practice-pier',
+  );
+  await expect(card).toHaveAccessibleName(/ Practice Pier$/);
+  // Tapping it opens the question screen with the sprout key.
+  await card.click();
   await expect(page.getByTestId('strand-placement')).toBeVisible();
   const strand = (await page.getByTestId('strand-placement').getAttribute('data-strand')) as string;
   expect(await placementScreen(page)).toBe('probe');

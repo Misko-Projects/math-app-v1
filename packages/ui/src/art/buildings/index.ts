@@ -20,3 +20,4 @@ export {
   buildingAnchor,
   COAST_BUILDINGS,
 } from './design';
+export { PLACE_INK, PlaceTagArt, placeArtId, placeCrop } from './placeTag';
