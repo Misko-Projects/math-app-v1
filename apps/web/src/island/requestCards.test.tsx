@@ -247,7 +247,7 @@ describe('requestPlace: a card names where the tap takes the child (#34)', () =>
       const caption = first?.querySelector('[data-place-caption]');
       if (ageMode === 'k') expect(caption).toBeNull();
       else {
-        expect(caption?.textContent).toBe('game.building.practice-pier');
+        expect(caption?.textContent?.trim()).toBe('game.building.practice-pier');
         expect(caption?.getAttribute('aria-hidden')).toBe('true');
       }
       // Not in the bubble: the pictures are the bubble's only content.

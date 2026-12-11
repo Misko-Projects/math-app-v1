@@ -446,12 +446,24 @@ function RequestCard({
       <span className="flex shrink-0 flex-col items-center gap-1">
         {disc}
         <span className="ni-caption" aria-hidden="true" data-place-caption="">
-          {say(request.place.name)}
+          {/* A space first (not drawn: a line's leading space collapses) keeps its words apart
+              from the family's number in the card's visible text, which its name must contain. */}
+          {` ${say(request.place.name)}`}
         </span>
       </span>
     ) : (
       disc
     );
+  // With a place, the friend's row may wrap: the place sits beside the friend when there is room,
+  // else it starts a line under it (a Ten Turtle family and its number take the row), and from
+  // grade 1 the speaker's place keeps the card's corner on that line (#34). The friend and its
+  // number stay together. A card without a place is drawn exactly as before.
+  const row = place ? 'flex flex-wrap items-end gap-2' : 'flex items-end gap-2';
+  const friendGroup = place ? (
+    <span className="flex shrink-0 items-end gap-2">{friend}</span>
+  ) : (
+    friend
+  );
   // The speaker's place: the speaker stands in it (the card's corner), so it never lies over the
   // bubble or the friend, and stays 12 px under the bubble.
   const speakerPlace = (
@@ -484,8 +496,8 @@ function RequestCard({
           <>
             <span className="flex min-w-0 flex-1 flex-col gap-2">
               {bubble}
-              <span className="flex items-end gap-2">
-                {friend}
+              <span className={row}>
+                {friendGroup}
                 {place}
               </span>
             </span>
@@ -496,8 +508,8 @@ function RequestCard({
           // speaker under it.
           <>
             {bubble}
-            <span className="flex items-end gap-2">
-              {friend}
+            <span className={row}>
+              {friendGroup}
               {place}
               {speakerPlace}
             </span>

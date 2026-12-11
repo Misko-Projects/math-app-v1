@@ -233,6 +233,107 @@ export const FamilyAsking: Story = {
   },
 };
 
+/** A card's parts that must each have their own room (#34): none may lie on another. */
+async function expectPartsApart(canvasElement: HTMLElement) {
+  const cards = canvasElement.querySelectorAll('[data-testid="requests"] > li');
+  await expect(cards.length).toBeGreaterThan(0);
+  for (const li of cards) {
+    const parts = [
+      ['friend', li.querySelector('[data-request] svg[data-pebbling]')],
+      ['badge', li.querySelector('[data-family-tag]')],
+      ['tag', li.querySelector('.ni-place-tag')],
+      ['caption', li.querySelector('[data-place-caption]')],
+      ['speaker', li.querySelector('.ni-replay')],
+    ].filter((p): p is [string, Element] => p[1] !== null);
+    const boxes = parts.map(([name, el]) => [name, el.getBoundingClientRect()] as const);
+    for (let i = 0; i < boxes.length; i += 1)
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const [an, a] = boxes[i] as (typeof boxes)[number];
+        const [bn, b] = boxes[j] as (typeof boxes)[number];
+        const apart =
+          a.right <= b.left + 0.5 ||
+          b.right <= a.left + 0.5 ||
+          a.bottom <= b.top + 0.5 ||
+          b.bottom <= a.top + 0.5;
+        await expect(apart, `${an} and ${bn} overlap`).toBe(true);
+      }
+    // The caption is whole: not cut (its text fits its box).
+    const caption = li.querySelector('[data-place-caption]') as HTMLElement | null;
+    if (caption) await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth + 1);
+  }
+}
+
+/** The places' names, as game.yaml has them (the caption shows the same words). */
+const PLACE_NAMES: Record<string, string> = {
+  'weigh-station': 'Weigh Station and Lookout',
+  'practice-pier': 'Practice Pier',
+  'garden-terraces': 'Garden Terraces',
+  'road-crew': 'Road Crew',
+};
+
+/** A card played at `id`: its name ends with the place's (the app's names do: requestPlace). */
+const placed = (r: RequestCardInfo, id: string): RequestCardInfo => ({
+  ...r,
+  label: `${r.label} ${PLACE_NAMES[id] ?? id}`,
+  place: { art: `building/${id}`, stage: 3, name: `game.building.${id}` },
+});
+
+/**
+ * Every card shows where it is played (#34): a Ten Turtle family and its number take the row, so
+ * the place (the longest name, the Weigh Station and Lookout) goes under it; the speaker keeps its
+ * corner. Grade 1+ captions the place; nothing lies on anything else.
+ */
+export const PlacesNeverOverlap: Story = {
+  render: () => (
+    <InColumn
+      requests={[
+        placed(
+          { ...request('Sixty', turtles, seven('plank')), label: 'Sixty 60' },
+          'weigh-station',
+        ),
+        placed(
+          { ...request('Ten', { ...turtles, number: 10 }, seven('brick')), label: 'Ten 10' },
+          'practice-pier',
+        ),
+        placed(MOST[1] as RequestCardInfo, 'garden-terraces'),
+      ]}
+      at="960"
+      mode="g"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-place-caption]')?.textContent?.trim()).toBe(
+      'Weigh Station and Lookout',
+    );
+    await expectPartsApart(canvasElement);
+    await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+
+/** The same for the kindergartner: icons only, the speaker beside the card. */
+export const PlacesNeverOverlapK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { textLabels: false } },
+  render: () => (
+    <InColumn
+      requests={[
+        placed(
+          { ...request('Ten', { ...turtles, number: 10 }, seven('brick')), label: 'Ten 10' },
+          'practice-pier',
+        ),
+        placed(MOST[0] as RequestCardInfo, 'road-crew'),
+      ]}
+      at="960"
+      mode="k"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-place-caption]')).toBeNull();
+    await expectPartsApart(canvasElement);
+    await expectColumnFits(canvasElement, 'k');
+  },
+};
+
 /** "1 more" is said from recorded clips when the island gives it a voice: the number, then "more". */
 const sayMore = fn();
 export const MoreSaysFromClips: Story = {

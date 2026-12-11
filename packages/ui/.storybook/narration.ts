@@ -2,6 +2,7 @@
 // so stories show (and play functions assert) the same words the app will speak. The app resolves
 // keys through the compiled narration.json instead (02 §5.5).
 import commonYaml from '../../content/narration/common.yaml?raw';
+import gameYaml from '../../content/narration/game.yaml?raw';
 import numbersYaml from '../../content/narration/numbers.yaml?raw';
 import uiYaml from '../../content/narration/ui.yaml?raw';
 import type { NarrationTextResolver } from '../src/preferences/UiProvider';
@@ -37,6 +38,8 @@ export function parseNarrationText(source: string): Record<string, string> {
 const texts = {
   ...parseNarrationText(numbersYaml),
   ...parseNarrationText(commonYaml),
+  // game.yaml: the places' names (a request card's place caption).
+  ...parseNarrationText(gameYaml),
   ...parseNarrationText(uiYaml),
 };
 
