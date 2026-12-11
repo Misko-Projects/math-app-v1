@@ -94,7 +94,11 @@ export async function check(stage: Locator) {
  */
 async function presented(
   page: Page,
-): Promise<{ templateId: string; seed: number; params: Record<string, number | string | boolean> } | null> {
+): Promise<{
+  templateId: string;
+  seed: number;
+  params: Record<string, number | string | boolean>;
+} | null> {
   return page
     .evaluate(() => {
       const el = document.querySelector('[data-testid="pier-stage"]');
@@ -104,7 +108,11 @@ async function presented(
       let f = key ? ((el as unknown as Record<string, Fiber>)[key] ?? null) : null;
       for (let i = 0; f && i < 60; i += 1, f = f.return ?? null) {
         const it = f.memoizedProps?.item as
-          | { templateId?: string; seed?: number; params?: Record<string, number | string | boolean> }
+          | {
+              templateId?: string;
+              seed?: number;
+              params?: Record<string, number | string | boolean>;
+            }
           | undefined;
         if (it && typeof it.seed === 'number' && it.templateId && it.params)
           return { templateId: it.templateId, seed: it.seed, params: it.params };

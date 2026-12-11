@@ -205,6 +205,56 @@ async function stepOn(stage: Locator) {
 }
 
 /** An array to split: its line put in (one press), then Next (garden-terraces.spec). */
+/**
+ * Array build, "make the rows" (`build-dims`): steps the pad's buttons until the board reads
+ * "<rows> rows of <cols>" (its accessible name), then checks. False when it never gets there.
+ */
+async function buildDims(stage: Locator, rows: number, cols: number): Promise<boolean> {
+  const board = stage.locator('.ni-abw__board');
+  const btn = (name: string) => stage.getByRole('button', { name, exact: true });
+  const read = async () => {
+    const label = (await board.first().getAttribute('aria-label')) ?? '';
+    const m = /(\d+)\s+rows?\s+of\s+(\d+)/.exec(label);
+    return m ? { r: Number(m[1]), c: Number(m[2]) } : { r: 0, c: 0 };
+  };
+  for (let i = 0; i < 40; i += 1) {
+    const { r, c } = await read();
+    // Check is the caller's (play.ts `check`).
+    if (r === rows && c === cols) return true;
+    if (r !== rows) await btn(r < rows ? 'One more row' : 'Take a row away').click();
+    else await btn(c < cols ? 'One more in each row' : 'One less in each row').click();
+  }
+  return false;
+}
+
+/**
+ * Equal groups, build mode: one thing at a time from the supply into each container until each
+ * holds `perGroup`, then Next, then the total (when the item asks it). Only from an empty build:
+ * a widget past its build step (a second try) is left to the caller's fallback.
+ */
+async function equalGroups(
+  stage: Locator,
+  t: { groups?: number; perGroup?: number; value?: number },
+): Promise<boolean> {
+  const root = stage.locator('.ni-egw[data-mode="build"]');
+  if (!(await has(root)) || typeof t.groups !== 'number' || typeof t.perGroup !== 'number')
+    return false;
+  if ((await root.getAttribute('data-step')) === 'ask') return false;
+  for (let g = 0; g < t.groups; g += 1) {
+    const target = stage.locator(`[data-place-target="group-${g}"]`);
+    if (!(await has(target))) return false;
+    for (let k = 0; k < t.perGroup; k += 1) {
+      await stage.locator('[data-place-item="supply"]').first().click();
+      await target.first().click();
+    }
+  }
+  await stepOn(stage);
+  if (typeof t.value === 'number' && (await has(stage.locator('.ni-entry')))) {
+    if (!(await choose(stage, `opt-${t.value}`))) return number(stage, t.value);
+  }
+  return true;
+}
+
 async function placeLine(stage: Locator) {
   const move = stage.getByRole('button', { name: 'Move the line right', exact: true });
   if (!(await has(stage.locator('.ni-abw__line'))) && (await has(move))) await move.click();
@@ -416,6 +466,14 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
     return share(stage, w as unknown as { items: number; recipients: number; ask: string });
   }
   if (f === 'compare-length') return lengths(stage, item);
+  if (f === 'equal-groups' && w.mode === 'build' && a.kind === 'state') {
+    return equalGroups(stage, a.target as { groups?: number; perGroup?: number; value?: number });
+  }
+  if (f === 'array-build' && w.mode === 'build-dims' && a.kind === 'state') {
+    const t = a.target as { rows?: number; cols?: number };
+    if (typeof t.rows !== 'number' || typeof t.cols !== 'number') return false;
+    return buildDims(stage, t.rows, t.cols);
+  }
   if (f === 'array-build' || (await has(stage.locator('button[data-blank]')))) {
     if (f === 'array-build') await placeLine(stage);
     const values = a.kind === 'numbers' ? a.values : a.kind === 'number' ? [a.value] : null;
@@ -446,7 +504,9 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
       stage,
       w as unknown as { start: number; target: number; allowedJumps: number[] },
     );
-    if (!hopped) return false;
+    // A "where do you land?" path whose hops are used up (the stones stay where the last try
+    // left them): the number is the answer, so it goes on the pad.
+    if (!hopped && !(a.kind === 'number' && (await has(stage.locator('.ni-pad'))))) return false;
     if (a.kind === 'number' && (await has(stage.locator('.ni-pad')))) return number(stage, a.value);
     return true;
   }
@@ -556,6 +616,11 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
         await binTap(stage, await stage.locator('.ni-ssort__bin').first().getAttribute('data-bin'));
       }
     } else await stage.locator('.ni-ssort__card').first().click();
+    return;
+  }
+  if (format === 'array-build' && (await has(stage.locator('.ni-abw[data-mode="build-dims"]')))) {
+    // One row of one: short of any array an item asks for (Check waits for a row).
+    await stage.getByRole('button', { name: 'One more row', exact: true }).click();
     return;
   }
   if (format === 'array-build') {
