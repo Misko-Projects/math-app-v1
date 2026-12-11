@@ -77,10 +77,15 @@ export function ItemInspector({
       top={
         <>
           <HomeButton onPress={onLeave} />
-          <h1 className="min-w-0 truncate font-display text-[1.125rem] font-bold text-ink">
+          <h1 className="min-w-0 flex-1 truncate font-display text-[1.125rem] font-bold text-ink">
             {template.id} {template.format} ({template.tier})
           </h1>
-          <div className="ml-auto flex shrink-0 items-center gap-2 font-body text-[1rem] text-ink">
+        </>
+      }
+    >
+      <div className="flex size-full min-h-0 flex-col gap-2">
+        <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 font-body text-[1rem] text-ink">
             <span>Seed</span>
             <button
               type="button"
@@ -98,7 +103,7 @@ export function ItemInspector({
               onChange={(e) =>
                 reset(() => setSeed(Math.max(1, Math.floor(Number(e.target.value) || 1))))
               }
-              className={`${field} w-20`}
+              className={`${field} w-16`}
             />
             <button
               type="button"
@@ -108,7 +113,7 @@ export function ItemInspector({
             >
               +
             </button>
-            <label className="ml-3 flex items-center gap-2">
+            <label className="ml-2 flex items-center gap-2">
               Target
               <input
                 type="range"
@@ -117,7 +122,7 @@ export function ItemInspector({
                 step={0.05}
                 value={target}
                 onChange={(e) => reset(() => setTarget(Number(e.target.value)))}
-                className="w-36"
+                className="w-28"
               />
               <output className="w-12 tabular-nums">{target.toFixed(2)}</output>
             </label>
@@ -132,17 +137,10 @@ export function ItemInspector({
               Read-out
             </label>
           </div>
-        </>
-      }
-    >
-      <div
-        className={`grid size-full min-h-0 gap-3 ${readout ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}
-      >
-        <div className="flex min-h-0 flex-col gap-2">
           <output
             data-testid="pier-verdict"
             data-verdict={last ? (last.correct ? 'accepted' : 'again') : 'none'}
-            className={`rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
+            className={`min-w-0 flex-1 truncate rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
               last?.correct
                 ? 'border-leaf bg-leaf/15 text-ink'
                 : 'border-sand-deep bg-paper text-ink'
@@ -152,59 +150,65 @@ export function ItemInspector({
               ? `${last.correct ? '✓ Accepted' : '✗ Not yet'} (try ${last.n})${last.detail ? `: ${last.detail}` : ''}`
               : 'Waiting for an answer'}
           </output>
-          <div className="min-h-0 flex-1">
-            <WidgetHost
-              className="size-full"
-              config={item.widget}
-              tier={template.tier}
-              itemKey={itemKey}
-              disabled={last?.correct === true}
-              demo={demo}
-              onResponse={respond}
-              onInteract={() => {}}
-            />
-          </div>
         </div>
-        <section
-          aria-label="Read-out"
-          hidden={!readout}
-          className="min-h-0 overflow-y-auto rounded-card border-[3px] border-sand-deep bg-paper/80 px-3 py-2 font-body text-[0.8125rem] leading-tight text-ink"
+        <div
+          className={`grid min-h-0 flex-1 gap-3 ${readout ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}
         >
-          <h2 className="font-bold">Narration</h2>
-          <p data-testid="readout-prompt">{item.prompt.text}</p>
-          <p className="text-ink-soft">{item.prompt.narration}</p>
-          <h2 className="mt-1.5 font-bold">Hints</h2>
-          <ol data-testid="readout-hints" className="flex flex-col gap-0.5">
-            {hintLines(engine, item).map((h) => (
-              <li key={h.level}>
-                <b>
-                  {h.level} {h.kind}:
-                </b>{' '}
-                {h.text}
-                {h.extras.length > 0 && (
-                  <span className="text-ink-soft"> [{h.extras.join(', ')}]</span>
-                )}
-              </li>
-            ))}
-          </ol>
-          <h2 className="mt-1.5 font-bold">Answer</h2>
-          <p data-testid="readout-answer" className="break-words">
-            {answerText(item)}
-          </p>
-          <h2 className="mt-1.5 font-bold">Difficulty</h2>
-          <p data-testid="readout-difficulty">
-            {breakdown.total.toFixed(2)} = base {breakdown.base}
-            {breakdown.terms.map((t) => (
-              <span key={t.feature}>
-                {' '}
-                {signed(t.weight)} × {t.value} <span className="text-ink-soft">{t.feature}</span>
-              </span>
-            ))}
-          </p>
-          <p className="text-ink-soft">
-            target {target.toFixed(2)} (range {range.min} … {range.max}, median {range.median})
-          </p>
-        </section>
+          <div className="flex min-h-0 min-w-0 flex-col gap-2">
+            <div className="min-h-0 flex-1">
+              <WidgetHost
+                className="size-full"
+                config={item.widget}
+                tier={template.tier}
+                itemKey={itemKey}
+                disabled={last?.correct === true}
+                demo={demo}
+                onResponse={respond}
+                onInteract={() => {}}
+              />
+            </div>
+          </div>
+          <section
+            aria-label="Read-out"
+            hidden={!readout}
+            className="min-h-0 overflow-y-auto rounded-card border-[3px] border-sand-deep bg-paper/80 px-3 py-2 font-body text-[0.8125rem] leading-tight text-ink"
+          >
+            <h2 className="font-bold">Narration</h2>
+            <p data-testid="readout-prompt">{item.prompt.text}</p>
+            <p className="text-ink-soft">{item.prompt.narration}</p>
+            <h2 className="mt-1.5 font-bold">Hints</h2>
+            <ol data-testid="readout-hints" className="flex flex-col gap-0.5">
+              {hintLines(engine, item).map((h) => (
+                <li key={h.level}>
+                  <b>
+                    {h.level} {h.kind}:
+                  </b>{' '}
+                  {h.text}
+                  {h.extras.length > 0 && (
+                    <span className="text-ink-soft"> [{h.extras.join(', ')}]</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <h2 className="mt-1.5 font-bold">Answer</h2>
+            <p data-testid="readout-answer" className="break-words">
+              {answerText(item)}
+            </p>
+            <h2 className="mt-1.5 font-bold">Difficulty</h2>
+            <p data-testid="readout-difficulty">
+              {breakdown.total.toFixed(2)} = base {breakdown.base}
+              {breakdown.terms.map((t) => (
+                <span key={t.feature}>
+                  {' '}
+                  {signed(t.weight)} × {t.value} <span className="text-ink-soft">{t.feature}</span>
+                </span>
+              ))}
+            </p>
+            <p className="text-ink-soft">
+              target {target.toFixed(2)} (range {range.min} … {range.max}, median {range.median})
+            </p>
+          </section>
+        </div>
       </div>
     </PlayFrame>
   );
