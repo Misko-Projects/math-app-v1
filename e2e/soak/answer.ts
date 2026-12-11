@@ -4,7 +4,8 @@
 // helpers (e2e/fixtures/dockPlay, beachPlay, workshopPlay and the specs' own), all through the
 // widgets' own controls: taps, and the keys a widget offers where the specs use them (the number
 // line's strip, the rekenrek's rows, the clock's hands).
-import type { GeneratedItem } from '@number-island/shared';
+import { ruleMatches } from '@number-island/engine';
+import type { GeneratedItem, SortRule } from '@number-island/shared';
 import type { Locator } from '@playwright/test';
 import { plantAt } from '../fixtures/beachPlay';
 import { enterNumber, fillBoxes, nextStep, setRow, typeDigits } from '../fixtures/dockPlay';
@@ -210,24 +211,75 @@ async function placeLine(stage: Locator) {
   await nextStep(stage);
 }
 
+/**
+ * A real tap on a drop pad, at a point where the pad (or something inside it) is the topmost
+ * element: cards and art can sit over most of a pad. Throws when no such point is found.
+ */
+async function padTap(pad: Locator) {
+  const point = await pad.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    for (const fy of [0.15, 0.5, 0.85, 0.3, 0.7])
+      for (const fx of [0.1, 0.5, 0.9, 0.3, 0.7]) {
+        const x = r.left + r.width * fx;
+        const y = r.top + r.height * fy;
+        const top = document.elementFromPoint(x, y);
+        if (top && (top === el || el.contains(top))) return { x, y };
+      }
+    return null;
+  });
+  if (!point) throw new Error('no open point on the drop pad');
+  await pad.page().mouse.click(point.x, point.y);
+  await pad.page().waitForTimeout(300);
+}
+
+/** A real tap on a sorting bin's pad. */
+async function binTap(stage: Locator, bin: string | null) {
+  await padTap(stage.locator(`.ni-ssort__bin[data-bin="${bin}"] > .ni-ssort__pad`));
+}
+
+/** Shape sort: sort mode by the bins' rules (cards no bin takes stay in the tray); find-all by ids. */
+async function shapeSort(stage: Locator, target: Record<string, unknown>): Promise<boolean> {
+  const ids = target.ids as string[] | undefined;
+  if (Array.isArray(ids)) {
+    for (const id of ids) await stage.locator(`.ni-ssort__card[data-id="${id}"]`).click();
+    return true;
+  }
+  const cards = target.cards as { id: string; props: Record<string, unknown> }[] | undefined;
+  const bins = target.bins as { id: string; rule: SortRule }[] | undefined;
+  if (!cards || !bins) return false;
+  for (const c of cards) {
+    const bin = bins.find((b) => ruleMatches(b.rule, c.props))?.id ?? 'tray';
+    const card = stage.locator(`.ni-ssort__card[data-id="${c.id}"]`);
+    // Already where it belongs (a card for no bin starts in the tray): leave it.
+    const home = bin === 'tray' ? '.ni-ssort__tray' : `.ni-ssort__bin[data-bin="${bin}"]`;
+    if (await has(stage.locator(`${home} .ni-ssort__card[data-id="${c.id}"]`))) continue;
+    await card.click();
+    if (bin === 'tray') await padTap(stage.locator('.ni-ssort__tray > .ni-ssort__pad'));
+    else await binTap(stage, bin);
+  }
+  return true;
+}
+
 /** Badge k (1-based) onto an object's lane: tap the badge, then the lane's pad. */
 async function badge(stage: Locator, k: number, id: string) {
   const placed = stage.locator(`[data-lane="${id}"] .ni-clen__badge[data-badge="${k - 1}"]`);
   const pad = stage.locator(`[data-lane="${id}"] > .ni-clen__pad`);
   for (let i = 0; i < 3 && (await placed.count()) === 0; i += 1) {
-    await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click({ force: true });
-    // A real tap at the pad's left end: a thin ribbon's middle can sit over the next lane's pad.
-    const box = await pad.boundingBox();
+    await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click();
+    await stage.page().waitForTimeout(300);
+    // A real tap on the object, near its left end at its lane's middle height: the widget places
+    // the held badge in that object's lane (the pad itself sits under the object).
+    const obj = stage.locator(`.ni-clen__obj[data-id="${id}"]`);
+    const box = await obj.boundingBox();
     if (box)
-      await pad.click({
-        force: true,
-        position: { x: Math.min(12, box.width / 2), y: box.height / 2 },
-      });
+      await obj
+        .click({ force: true, position: { x: 16, y: box.height / 2 } })
+        .catch(() => undefined);
     await stage.page().waitForTimeout(400);
   }
   if ((await placed.count()) > 0) return;
   // The spec's own fallback (a DOM click on the pad); counted, so the report can say so.
-  await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click({ force: true });
+  await stage.getByRole('button', { name: `Number ${k}`, exact: true }).click();
   await pad.evaluate((el) => {
     const w = window as unknown as { __soakSynthetic?: number };
     w.__soakSynthetic = (w.__soakSynthetic ?? 0) + 1;
@@ -332,6 +384,7 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
   const a = item.answer as Answer;
   const f = item.widget.format;
   if (f === 'order') return orderRight(stage, item);
+  if (f === 'shape-sort' && a.kind === 'state') return shapeSort(stage, a.target);
   if (f === 'make-set' && a.kind === 'state') {
     const count = (a.target as { count?: number }).count;
     if (typeof count !== 'number') return false;
@@ -492,6 +545,17 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
   }
   if (format === 'make-change') {
     await give(stage, 'penny');
+    return;
+  }
+  if (format === 'shape-sort') {
+    // Sort: every tray card into the first bin (some belong in the other). Find-all: one card.
+    const cards = stage.locator('.ni-ssort__tray .ni-ssort__card');
+    if ((await has(stage.locator('.ni-ssort__bin'))) && (await has(cards))) {
+      for (let i = 0; i < 12 && (await has(cards)); i += 1) {
+        await cards.first().click();
+        await binTap(stage, await stage.locator('.ni-ssort__bin').first().getAttribute('data-bin'));
+      }
+    } else await stage.locator('.ni-ssort__card').first().click();
     return;
   }
   if (format === 'array-build') {

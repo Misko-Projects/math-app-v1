@@ -14,6 +14,8 @@ export type Screen = 'home' | 'summary' | 'feedback' | 'turn' | 'answer' | 'suns
 
 export interface ItemLog {
   format: string;
+  /** The first line of an error the script caught while answering. */
+  error?: string;
   phase: 'answer' | 'turn';
   /** The plan: a wrong first try (to see the hint), or a right one. */
   plannedWrong: boolean;
@@ -236,7 +238,9 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
       const t = await afterTry(page, r0);
       await tally(t.cue, t.moved);
     } else {
-      await answerWrong(stage, format).catch(() => undefined);
+      await answerWrong(stage, format).catch((e: Error) => {
+        item.error = e.message.split('\n')[0];
+      });
       await check(stage);
       const t = await afterTry(page, r0);
       await tally(t.cue, t.moved);
