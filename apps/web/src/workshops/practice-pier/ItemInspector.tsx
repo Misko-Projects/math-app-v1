@@ -70,6 +70,33 @@ export function ItemInspector({
   const field = 'h-11 rounded-pill border-[3px] border-sand-deep bg-paper px-3 text-ink';
   const step = `${field} min-w-11 font-bold`;
 
+  const readoutToggle = (
+    <label className="flex shrink-0 items-center gap-2 font-body text-[1rem] text-ink">
+      <input
+        type="checkbox"
+        checked={readout}
+        onChange={(e) => setReadout(e.target.checked)}
+        className="size-6"
+      />
+      Read-out
+    </label>
+  );
+  const verdict = (
+    <output
+      data-testid="pier-verdict"
+      data-verdict={last ? (last.correct ? 'accepted' : 'again') : 'none'}
+      className={`min-w-0 flex-1 truncate rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
+        last?.correct ? 'border-leaf bg-leaf/15 text-ink' : 'border-sand-deep bg-paper text-ink'
+      }`}
+    >
+      {last
+        ? `${last.correct ? '✓ Accepted' : '✗ Not yet'} (try ${last.n})${last.detail ? `: ${last.detail}` : ''}`
+        : 'Waiting for an answer'}
+    </output>
+  );
+
+  // Read-out off: the widget gets the whole workshop area (as a child sees it); the verdict and
+  // the toggle sit in the top bar. Read-out on: seed and target above, the read-out beside.
   return (
     <PlayFrame
       testId="pier-inspect"
@@ -77,96 +104,83 @@ export function ItemInspector({
       top={
         <>
           <HomeButton onPress={onLeave} />
-          <h1 className="min-w-0 flex-1 truncate font-display text-[1.125rem] font-bold text-ink">
+          <h1
+            className={`min-w-0 truncate font-display text-[1.125rem] font-bold text-ink ${readout ? 'flex-1' : 'max-w-[16rem]'}`}
+          >
             {template.id} {template.format} ({template.tier})
           </h1>
+          {!readout && (
+            <>
+              {readoutToggle}
+              {verdict}
+            </>
+          )}
         </>
       }
     >
       <div className="flex size-full min-h-0 flex-col gap-2">
-        <div className="flex shrink-0 items-center gap-3">
-          <div className="flex shrink-0 items-center gap-2 font-body text-[1rem] text-ink">
-            <span>Seed</span>
-            <button
-              type="button"
-              className={step}
-              onClick={() => reset(() => setSeed((s) => Math.max(1, s - 1)))}
-              aria-label="Seed down"
-            >
-              −
-            </button>
-            <input
-              aria-label="Seed"
-              type="number"
-              min={1}
-              value={seed}
-              onChange={(e) =>
-                reset(() => setSeed(Math.max(1, Math.floor(Number(e.target.value) || 1))))
-              }
-              className={`${field} w-16`}
-            />
-            <button
-              type="button"
-              className={step}
-              onClick={() => reset(() => setSeed((s) => s + 1))}
-              aria-label="Seed up"
-            >
-              +
-            </button>
-            <label className="ml-2 flex items-center gap-2">
-              Target
+        {readout && (
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 font-body text-[1rem] text-ink">
+              <span>Seed</span>
+              <button
+                type="button"
+                className={step}
+                onClick={() => reset(() => setSeed((s) => Math.max(1, s - 1)))}
+                aria-label="Seed down"
+              >
+                −
+              </button>
               <input
-                type="range"
-                min={range.min}
-                max={range.max}
-                step={0.05}
-                value={target}
-                onChange={(e) => reset(() => setTarget(Number(e.target.value)))}
-                className="w-28"
+                aria-label="Seed"
+                type="number"
+                min={1}
+                value={seed}
+                onChange={(e) =>
+                  reset(() => setSeed(Math.max(1, Math.floor(Number(e.target.value) || 1))))
+                }
+                className={`${field} w-16`}
               />
-              <output className="w-12 tabular-nums">{target.toFixed(2)}</output>
-            </label>
-            {/* Off: the widget gets the whole width, as a workshop gives it. */}
-            <label className="ml-2 flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={readout}
-                onChange={(e) => setReadout(e.target.checked)}
-                className="size-6"
-              />
-              Read-out
-            </label>
+              <button
+                type="button"
+                className={step}
+                onClick={() => reset(() => setSeed((s) => s + 1))}
+                aria-label="Seed up"
+              >
+                +
+              </button>
+              <label className="ml-2 flex items-center gap-2">
+                Target
+                <input
+                  type="range"
+                  min={range.min}
+                  max={range.max}
+                  step={0.05}
+                  value={target}
+                  onChange={(e) => reset(() => setTarget(Number(e.target.value)))}
+                  className="w-28"
+                />
+                <output className="w-12 tabular-nums">{target.toFixed(2)}</output>
+              </label>
+            </div>
+            {readoutToggle}
+            {verdict}
           </div>
-          <output
-            data-testid="pier-verdict"
-            data-verdict={last ? (last.correct ? 'accepted' : 'again') : 'none'}
-            className={`min-w-0 flex-1 truncate rounded-card border-[3px] px-3 py-1 font-body text-[1.125rem] font-bold ${
-              last?.correct
-                ? 'border-leaf bg-leaf/15 text-ink'
-                : 'border-sand-deep bg-paper text-ink'
-            }`}
-          >
-            {last
-              ? `${last.correct ? '✓ Accepted' : '✗ Not yet'} (try ${last.n})${last.detail ? `: ${last.detail}` : ''}`
-              : 'Waiting for an answer'}
-          </output>
-        </div>
+        )}
         <div
           className={`grid min-h-0 flex-1 gap-3 ${readout ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-1'}`}
         >
-          <div className="flex min-h-0 min-w-0 flex-col gap-2">
-            <div className="min-h-0 flex-1">
-              <WidgetHost
-                className="size-full"
-                config={item.widget}
-                tier={template.tier}
-                itemKey={itemKey}
-                disabled={last?.correct === true}
-                demo={demo}
-                onResponse={respond}
-                onInteract={() => {}}
-              />
-            </div>
+          <div className="min-h-0 min-w-0">
+            <WidgetHost
+              className="size-full"
+              config={item.widget}
+              tier={template.tier}
+              itemKey={itemKey}
+              disabled={last?.correct === true}
+              demo={demo}
+              onResponse={respond}
+              onInteract={() => {}}
+            />
           </div>
           <section
             aria-label="Read-out"
