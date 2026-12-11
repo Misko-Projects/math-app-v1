@@ -177,6 +177,32 @@ describe('RequestPlay: a hint during a story opening (#34)', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(said.map((s) => s.key).filter((k) => storyKeys.includes(k))).toEqual([]);
   });
+
+  it("a reader's first input on the widget stops the telling at once (06 §5)", async () => {
+    const t = fixtureContent().graph.templates['ADD.12.t1'];
+    if (!t) throw new Error('no ADD.12.t1');
+    const { answer: _answer, ...shown } = engine.generateItem(t, 3);
+    const item = shown as PresentedItem;
+    const runner = runnerFor(item);
+    const view = render(
+      <UiProvider ageMode="g1-up" textLabels>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    await waitFor(() => expect(said.map((s) => s.key)).toContain(item.prompt.narration));
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    const widget = await waitFor(() => {
+      const w = view.container.querySelector('.ni-widget [data-format], .ni-widget > *');
+      if (!w) throw new Error('no widget');
+      return w;
+    });
+    expect(audio.cancelSpeech).not.toHaveBeenCalled();
+    fireEvent.pointerDown(widget);
+    expect(audio.cancelSpeech).toHaveBeenCalledTimes(1);
+    // Only the first input stops it.
+    fireEvent.pointerDown(widget);
+    expect(audio.cancelSpeech).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('RequestPlay: the item span when the child leaves (#34, 04 §7a)', () => {

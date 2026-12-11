@@ -67,9 +67,9 @@ describe('WidgetHost: the check lock (#34)', () => {
     expect(onAnswerInput).toHaveBeenCalledTimes(2);
   });
 
-  it('reports nothing while unlocked', async () => {
+  it('reports input while unlocked too (a story stops at the first input)', async () => {
     const { view, onAnswerInput } = host(false);
     fireEvent.pointerDown(await view.findByText('piece'));
-    expect(onAnswerInput).not.toHaveBeenCalled();
+    expect(onAnswerInput).toHaveBeenCalledTimes(1);
   });
 });

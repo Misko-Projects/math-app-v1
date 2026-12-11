@@ -74,8 +74,9 @@ export interface WidgetHostProps {
    */
   checkLocked?: boolean;
   /**
-   * A pointer press or key in the widget that is not on a "check" button (Enter, Tab and modifier keys excepted), so the
-   * host can lift `checkLocked` for a widget that does not trace a change. Only while locked.
+   * The child's input on the widget, reported before the widget handles it: a pointer press or a
+   * key that is not on a "check" button (Enter, Tab and modifier keys excepted). The host lifts
+   * `checkLocked` on it for a widget that does not trace a change, and stops a story's telling.
    */
   onAnswerInput?: () => void;
 }
@@ -164,7 +165,7 @@ export function WidgetHost({
     );
   }
   const input = (target: EventTarget, key?: string) => {
-    if (!checkLocked || !onAnswerInput || (key !== undefined && NOT_INPUT_KEYS.has(key))) return;
+    if (!onAnswerInput || (key !== undefined && NOT_INPUT_KEYS.has(key))) return;
     if (target instanceof Element && target.closest(`.${CHECK_CLASS}`)) return;
     onAnswerInput();
   };

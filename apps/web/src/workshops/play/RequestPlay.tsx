@@ -172,6 +172,8 @@ export function RequestPlay({
   // "check" is disabled, and the same answer sent again (a widget's keyboard path) is dropped.
   const [checkLocked, showCheckLocked] = useState(false);
   const wrongAnswer = useRef<string | null>(null);
+  // A reader's story problem is being told (06 §5): the telling stops at the first input.
+  const telling = useRef(false);
   const lockCheck = useCallback((response: ResponseValue | null) => {
     wrongAnswer.current = response ? JSON.stringify(response) : null;
     showCheckLocked(response !== null);
@@ -358,7 +360,10 @@ export function RequestPlay({
       // The telling's end runs the clock only while nothing has taken over since: a hint the child
       // asks for cuts the prompt short, and its own line's end runs the clock (02 §5.6 "Latency").
       const takenOver = () => playing.current !== opening;
+      telling.current = item.widget.format === 'story-problem';
       const done = () => {
+        // A telling of an item that is gone must not end the next item's.
+        if (!gone()) telling.current = false;
         if (!gone() && !takenOver()) time.go();
       };
       // A story's next line starts only while the child has neither started nor asked for a hint.
@@ -368,6 +373,7 @@ export function RequestPlay({
       );
       return () => {
         alive = false;
+        telling.current = false;
         playing.current += 1;
       };
     }
@@ -929,7 +935,14 @@ export function RequestPlay({
       onResponse={onResponse}
       checkLocked={checkLocked}
       onAnswerInput={() => {
-        if (phaseNow.current === 'answer') lockCheck(null);
+        if (phaseNow.current !== 'answer') return;
+        lockCheck(null);
+        // A reader's first input stops the story being told (06 §5), before the widget's own
+        // read-aloud of the same tap can start.
+        if (telling.current) {
+          telling.current = false;
+          audio.cancelSpeech?.();
+        }
       }}
       onInteract={(e) => {
         if (phaseNow.current === 'answer') lockCheck(null);
