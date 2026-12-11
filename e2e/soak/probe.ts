@@ -31,6 +31,8 @@ export interface ProbeSound {
   /** The product of the gains on the path to the bus, and the bus's own gain, at start. */
   gain: number | null;
   busGain: number | null;
+  /** The playback instance (a line or an effect) the source belongs to; null when unknown. */
+  group?: number | null;
 }
 export interface ProbeDrain {
   now: number;
@@ -176,25 +178,38 @@ export function probe(): void {
   } as typeof origConnect;
 
   /** The bus a source reaches (breadth first through what it connects to), and the gains on the way. */
+  // The last gain before the bus is the playback instance (a line's gain, an effect's master
+  // gain): sources that share it are one line or one effect.
+  const groupIds = new WeakMap<AudioNode, number>();
+  let nextGroup = 1;
+  const groupOf = (n: AudioNode | null) => {
+    if (!n) return null;
+    if (!groupIds.has(n)) groupIds.set(n, nextGroup++);
+    return groupIds.get(n) ?? null;
+  };
+  type Hop = { node: AudioNode; gain: number; via: AudioNode | null };
   const route = (src: AudioNode) => {
-    let level: { node: AudioNode; gain: number }[] = [{ node: src, gain: 1 }];
+    let level: Hop[] = [{ node: src, gain: 1, via: null }];
     const seen = new Set<AudioNode>();
     for (let hop = 0; hop < 12 && level.length > 0; hop += 1) {
-      const next: { node: AudioNode; gain: number }[] = [];
-      for (const { node, gain } of level) {
+      const next: Hop[] = [];
+      for (const { node, gain, via } of level) {
         if (seen.has(node)) continue;
         seen.add(node);
         const bus = buses.get(node);
         if (bus === 'voice' || bus === 'sfx' || bus === 'music') {
-          return { bus, gain, busGain: (node as GainNode).gain.value };
+          return { bus, gain, busGain: (node as GainNode).gain.value, group: groupOf(via) };
         }
-        if (bus === 'duck') return { bus: 'music' as const, gain, busGain: null };
-        const g = node instanceof GainNode && node !== src ? gain * node.gain.value : gain;
-        for (const d of edges.get(node) ?? []) next.push({ node: d, gain: g });
+        if (bus === 'duck')
+          return { bus: 'music' as const, gain, busGain: null, group: groupOf(via) };
+        const isGain = node instanceof GainNode && node !== src;
+        const g = isGain ? gain * node.gain.value : gain;
+        for (const d of edges.get(node) ?? [])
+          next.push({ node: d, gain: g, via: isGain ? node : via });
       }
       level = next;
     }
-    return { bus: 'other' as const, gain: null, busGain: null };
+    return { bus: 'other' as const, gain: null, busGain: null, group: null };
   };
 
   let nextId = 1;
@@ -219,6 +234,7 @@ export function probe(): void {
       end: null,
       gain: r.gain,
       busGain: r.busGain,
+      group: r.group,
     };
     soak.sounds.push(sound);
     // A source may be connected after its start is scheduled: routed again once it has been.
@@ -228,6 +244,7 @@ export function probe(): void {
       sound.bus = again.bus;
       sound.gain = again.gain;
       sound.busGain = again.busGain;
+      sound.group = again.group;
     };
     if (r.bus === 'other') setTimeout(reroute, 0);
     node.addEventListener('ended', () => {
@@ -267,6 +284,7 @@ export function probe(): void {
         end: null,
         gain: u.volume,
         busGain: null,
+        group: null,
       };
       soak.sounds.push(sound);
       u.addEventListener('end', () => {
