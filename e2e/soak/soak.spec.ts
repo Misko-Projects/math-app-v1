@@ -83,6 +83,7 @@ async function oneRequest(
   rec: Recorder,
   how: 'first' | 'recommended' | 'festival',
   makes: string[] = [],
+  place?: string,
 ): Promise<RequestLog> {
   let picked: { id: string | null; workshop: string; matched?: boolean } = {
     id: null,
@@ -100,7 +101,7 @@ async function oneRequest(
       )
       .catch(() => []);
     await rec.note('offered', offered);
-    picked = await pickRequest(page, how, makes);
+    picked = await pickRequest(page, how, makes, place);
   }
   await rec.note('request-start', picked);
   const log = await playRequest(page, {
@@ -257,7 +258,9 @@ for (const grade of GRADES) {
         await rec.note('home');
         expect(await settleHome(page)).not.toBeNull();
         await page.waitForTimeout(2000);
-        const log = await oneRequest(page, rec, 'first', w.makes);
+        // Its card: one showing its material, or for a workshop that makes none of its own, one
+        // whose place tag is its building.
+        const log = await oneRequest(page, rec, 'first', w.makes, `building/${w.id}`);
         await rec.note('routed', { wanted: w.id, playedIn: log.workshop, matched: log.matched });
         // The request played is one for this workshop's material, never a stand-in card.
         expect(log.matched, `a request card for ${w.id}`).toBe(true);

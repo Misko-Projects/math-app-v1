@@ -21,10 +21,19 @@ const pass = process.argv[2] ?? 'accept';
 const DENSITY = 0.7;
 const FIRST_PROBLEM_MS = 10_000;
 
-const files = readdirSync(OUT)
-  .filter((f) => f.startsWith(`${pass}-`) && f.endsWith('.json'))
-  .sort();
-if (files.length === 0) {
+// This pass's run files: the pass each records, never a name prefix (`accept-before` is another).
+const runs = readdirSync(OUT)
+  .filter((f) => f.startsWith(`${pass}-`) && f.endsWith('.json') && !f.startsWith('report-'))
+  .sort()
+  .map((f) => {
+    try {
+      return JSON.parse(readFileSync(`${OUT}${f}`, 'utf8'));
+    } catch {
+      return null;
+    }
+  })
+  .filter((r) => r !== null && r.pass === pass);
+if (runs.length === 0) {
   console.error(`no run files for pass "${pass}" in ${OUT}`);
   process.exit(1);
 }
@@ -67,8 +76,7 @@ const soaks = [];
 const warnings = new Map();
 let failed = false;
 
-for (const f of files) {
-  const run = JSON.parse(readFileSync(`${OUT}${f}`, 'utf8'));
+for (const run of runs) {
   for (const c of run.console.filter((x) => x.type === 'warning')) {
     const k = warningClass(c.text);
     warnings.set(k, (warnings.get(k) ?? 0) + 1);

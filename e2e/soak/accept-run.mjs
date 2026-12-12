@@ -4,7 +4,7 @@
 // a Playwright failure (a run stuck, a server that did not start) fails it even when the report
 // built from the rest would pass.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const PASS = 'accept';
@@ -13,7 +13,16 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 let stale = [];
 try {
-  stale = readdirSync(OUT).filter((f) => f.startsWith(`${PASS}-`) && f.endsWith('.json'));
+  // Only this pass's own run files (the pass each records): another pass named `accept-…`
+  // keeps its files.
+  stale = readdirSync(OUT).filter((f) => {
+    if (!f.startsWith(`${PASS}-`) || !f.endsWith('.json')) return false;
+    try {
+      return JSON.parse(readFileSync(`${OUT}${f}`, 'utf8')).pass === PASS;
+    } catch {
+      return false;
+    }
+  });
 } catch {
   // No `out` yet: nothing earlier to remove.
 }

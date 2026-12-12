@@ -349,15 +349,23 @@ export async function pickRequest(
   which: 'first' | 'recommended',
   /** The materials of the workshop wanted: the card whose pictures show one of them. */
   makes: string[] = [],
+  /**
+   * For a workshop that makes nothing of its own (the Practice Pier, the Puzzle Tower's decor):
+   * the card whose place tag is its building, that is a request the island routes there.
+   */
+  place?: string,
 ): Promise<{ id: string | null; workshop: string; matched: boolean }> {
   const all = page.getByTestId('requests').locator('[data-request]');
-  const making = makes.length
+  const want = makes.length
+    ? makes.map((m) => `[data-picture="material/${m}"]`).join(', ')
+    : place
+      ? `[data-place="${place}"]`
+      : null;
+  const making = want
     ? page
         .getByTestId('requests')
         .locator('li')
-        .filter({
-          has: page.locator(makes.map((m) => `[data-picture="material/${m}"]`).join(', ')),
-        })
+        .filter({ has: page.locator(want) })
         .locator('[data-request]')
     : null;
   const recommended = page.locator(
