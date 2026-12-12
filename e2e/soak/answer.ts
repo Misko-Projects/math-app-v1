@@ -202,7 +202,13 @@ async function hop(stage: Locator, w: { start: number; target: number; allowedJu
     });
     // A hop that is not on offer (blocked, or the hopper is not where the item started): no hop.
     if (!(await has(button)) || !(await button.first().isEnabled())) return false;
+    // Each hop draws its arc (`data-hop`) once it lands: wait for it, so the next tap is not
+    // made while the hopper is still in the air.
+    const arcs = stage.locator('[data-hop]');
+    const before = await arcs.count();
     await button.first().click();
+    for (let i = 0; i < 20 && (await arcs.count()) <= before; i += 1)
+      await stage.page().waitForTimeout(100);
     at += by;
   }
   return true;
@@ -481,7 +487,8 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
   if (f === 'compare-length') return lengths(stage, item);
   // Counting by tapping (the grove's fireflies): each one not yet counted, then the number.
   if (f === 'tap-count' && a.kind === 'number') {
-    const left = stage.locator('.ni-tapc__obj:not([data-marked])');
+    // Only the counting buttons (concrete): a picture to count by eye has no buttons.
+    const left = stage.locator('button.ni-tapc__obj[data-kind="object"]:not([data-marked])');
     for (let i = 0; i < 40 && (await has(left)); i += 1) await left.first().click();
     await nextStep(stage);
     return number(stage, a.value);
@@ -528,6 +535,10 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
     // left them): the number is the answer, so it goes on the pad.
     if (!hopped && !(a.kind === 'number' && (await has(stage.locator('.ni-pad'))))) return false;
     if (a.kind === 'number' && (await has(stage.locator('.ni-pad')))) return number(stage, a.value);
+    // Hops, then "where did you land?" (`thenAsk: 'landing'`): the landing goes on the pad.
+    const landing = a.kind === 'state' ? (a.target as { value?: unknown }).value : undefined;
+    if (typeof landing === 'number' && (await has(stage.locator('.ni-pad'))))
+      return number(stage, landing);
     return true;
   }
   if (a.kind === 'number') {

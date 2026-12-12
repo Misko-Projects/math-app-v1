@@ -1,0 +1,116 @@
+# Number Island v1: QA report (#35)
+
+The final QA of v1: the golden journeys of 09 §3 in CI, the bundle budgets, and the time to
+interactive on the children's tablet. Slice 1 of #35 (PR #215).
+
+## Golden journeys (09 §3)
+
+From CI run [48964664259](https://github.com/Misko-Projects/math-app-v1/actions/runs/48964664259) on
+`d59f973b` (all 25 checks green; e2e in 10 shards, 2 workers, retries 1; no retry was needed; the
+longest shard ran 6.6 min in Playwright, 7 min 45 s as a job). The tenth shard came with this PR:
+with journey 4 playing its recorded narration, shard 8 of 9 took 8 min 45 s (09 §2).
+Durations are each test's own time in that run. Journeys 1, 7a and 7b are the `golden-setup` project
+and run in every shard first, on the tablet profile: their duration is the range over the ten shards.
+The others run in both Playwright projects unless marked: "tablet" journeys skip the desktop.
+
+| Journey | Spec › test | Shard | Duration | Green | What the test proves |
+|---|---|---|---|---|---|
+| 1 | `journey-1-setup.spec.ts` › golden journey 1: fresh setup, two children, this device paired, a second device joins | every (golden-setup) | 7.4–10.7 s | ✓ | On a fresh database the parent's setup wizard creates the family and two children and pairs this device; a second device pairs with a code and opens the parent area through the gate. |
+| 2 | `journey-2-first-run.spec.ts` › golden journey 2: a kindergartner’s first run, by taps, to the sunset | 3 desktop, 8 tablet | 19.9 s, 19.1 s | ✓ | A kindergartner's whole first day, by taps alone, from the first-run steps to the sunset (the other tests of the file cover Home and reload, siblings, day 2). |
+| 3 | `journey-3-placement.spec.ts` › journey 3: grade 2, above grade, every answer right: grade-3 skills assumed | 4 desktop, 9 tablet | 18.7 s, 25.2 s | ✓ | A second-grader working above grade, every answer right (the third day played in the real widgets): the placement ends with grade-3 skills assumed, and the island plans from there. |
+| 4 | `journey-4-returning.spec.ts` › golden journey 4: a returning child completes requests in three themed workshops, builds, and the day winds down | 4 desktop, 9 tablet | 3.3 min, 3.7 min | ✓ | A returning child plays three themed workshops (Lantern Grove, Road Crew, Builders' Yard; the Practice Pier does not count), every answer right; the profile tap → the first answer taken is ≤ 10 s (and the app's first-problem measure), the session's first try is the warm-up; she builds what the day paid for, decorates, and the day winds down at the K budget. |
+| 5 | `journey-5-mistake-path.spec.ts` › golden journey 5: wrong answers bring hints, an easier tier and an alert for the parent | 9 (tablet) | 32.1 s | ✓ | Off-by-one counts bring the hint ladder, the tier step-down to concrete and a misconception alert the parent sees in the Overview, with its activity. |
+| 6 | `journey-6-offline-sync.spec.ts` › golden journey 6: a request played offline reaches the second device once the tablet is back online | 4 desktop, 9 tablet | 41.0 s, 40.9 s | ✓ | Offline, the page reloads from the service worker and a full request is played with no `/api/sync` answered; back online the sync carries it, and the second device's Storehouse count rises by exactly the request's net (then its log holds the request's id). |
+| 7a | `journey-1-setup.spec.ts` › golden journey 7a: AI feedback on and off, with the mock provider | every (golden-setup) | 46.1–49.5 s | ✓ | With the mock provider, a parent turns AI hints on: a wrong answer brings the helper's line, logged; turned off, only the game's own feedback plays. |
+| 7a | `journey-1-setup.spec.ts` › golden journey 7a: the weekly summary, AI off then on, with the mock provider | every (golden-setup) | 19.5–22.4 s | ✓ | The weekly summary is the game's own with AI off, the mock provider's (labelled as AI) with it on, and the game's own again when off. |
+| 7b | `journey-1-setup.spec.ts` › golden journey 7b: a look from a drawn photo, with the mock provider; the child confirms it | every (golden-setup) | 8.5–10.6 s | ✓ | A photo look: the privacy note first, one small EXIF-free image sent, nothing of it kept in the browser, and the child confirms the look in the creator. |
+| 8 | `journey-8-parent-child.spec.ts` › golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message | 9 (tablet) | 9.0 s | ✓ | In one paired test: the parent sees the played skill's own tries as its evidence rows, newest first, marks it learned (the override is saved), leaves a gift, and the child opens it and hears the message. |
+| 9 | `journey-9-backup.spec.ts` › golden journey 9: save a backup, wipe the device, restore it: the same family comes back | 9 (tablet) | 14.9 s | ✓ | A backup saved through the real button, the browser's data wiped, and the restore brings back the same island, skills, goals and settings. |
+
+Journey 4's time numbers in that run (test annotations):
+
+| Project | App's first-problem measure (`performance.measure('first-problem')`) | Profile tap → first answer taken (page clock) |
+|---|---|---|
+| android-tablet | 771 ms | 4760 ms |
+| chromium-desktop | 717 ms | 4139 ms |
+
+Both are asserted ≤ 10 s. The profile-tap time is 09 §3's measure: the tap on the child's name →
+the first screen that takes an answer (the warm-up item, its widget loaded, its recorded prompt
+said: a kindergartner without text labels answers once the prompt is over), on the page's clock,
+which the test does not move in that span (real time). The first-problem measure is the app's
+own (request tap → first task on screen, 05 §2). Journey 4 plays the recorded narration
+throughout, as a child hears it.
+
+## Bundle (`pnpm bundle-size`, 02 §6)
+
+Gzip sizes from a local build of this branch (no app code differs from `d59f973b`); CI's `bundle-size` job passed on `d59f973b`.
+
+| Bundle | gzip | Budget | Status |
+|---|---|---|---|
+| initial JS (19 files) | 349.0 KB | 350.0 KB | ok |
+| workshop bakery | 24.0 KB | 120.0 KB | ok |
+| workshop brick-factory | 13.8 KB | 120.0 KB | ok |
+| workshop builders-yard | 19.2 KB | 120.0 KB | ok |
+| workshop clock-tower | 12.8 KB | 120.0 KB | ok |
+| workshop garden-terraces | 13.7 KB | 120.0 KB | ok |
+| workshop lantern-grove | 11.8 KB | 120.0 KB | ok |
+| workshop market | 24.3 KB | 120.0 KB | ok |
+| workshop practice-pier | 12.2 KB | 120.0 KB | ok |
+| workshop puzzle-tower | 11.0 KB | 120.0 KB | ok |
+| workshop rhythm-orchard | 20.4 KB | 120.0 KB | ok |
+| workshop road-crew | 11.3 KB | 120.0 KB | ok |
+| workshop ten-boat-dock | 13.1 KB | 120.0 KB | ok |
+| workshop treasure-beach | 12.7 KB | 120.0 KB | ok |
+| workshop weigh-station | 19.1 KB | 120.0 KB | ok |
+| engine item core (1 file, loaded at boot) | 224.2 KB | none | lazy |
+
+## Time to interactive (`pnpm perf:report`)
+
+Measured with `pnpm perf:report` (`e2e/perf/`, not run in CI) at `c7312bf6` (the app's code is
+`9d4dcb9d`'s: nothing in `apps/` or `packages/` changed since).
+
+**No network throttling, and the server is local** (the built app served by the Worker on the same
+machine): the numbers are CPU-bound. The CPU is slowed 4× through CDP
+(`Emulation.setCPUThrottlingRate`); a fixed loop timed on the measured page showed 3.4× to 4×.
+Profile: Chromium, 960×600 CSS pixels at 2×, touch, an Android tablet user agent. Machine: 12 cores;
+1-minute load average before each run 0.86 to 3.6 (median 1.28).
+
+**Definition.** A target is *usable* when it is visible (opacity and visibility), not disabled, and
+not inside an inert or `aria-hidden` part, first seen in an animation frame. It is *interactive* when
+usable and then 500 ms pass with no long task (a main-thread task of 50 ms or more, from
+`PerformanceObserver` `longtask`). The time to interactive is the end of the last long task before
+that quiet window, or the moment the target became usable if no long task followed it. Boot is
+timed from the navigation start, the other steps from the tap's `pointerdown`.
+
+- boot → picker: navigation start → "Tap to start" interactive;
+- picker tap → island ready: the tap on the child's name → the first request card interactive;
+- request tap → first widget: the tap on that card → the item's widget interactive, with its own
+  code loaded (`.ni-widget` holding neither the `.ni-widget__loading` mark nor the coming-soon
+  `.ni-placeholder` drawn when a widget fails to load; a run that shows it fails).
+
+**Cold:** a new context, service worker blocked, HTTP cache cleared. **Warm:** the service worker
+active and the whole path loaded once in the context; the page is then loaded again. A
+Kindergarten child and a second-grader (both working above grade), 5 runs each per mode.
+
+| Measure | Child | Cold median | Cold worst | Warm median | Warm worst |
+|---|---|---|---|---|---|
+| boot → picker | K | 401 ms | 465 ms | 438 ms | 469 ms |
+| boot → picker | G2 | 400 ms | 404 ms | 499 ms | 532 ms |
+| picker tap → island ready | K | 849 ms | 867 ms | 1027 ms | 1066 ms |
+| picker tap → island ready | G2 | 951 ms | 960 ms | 1308 ms | 1462 ms |
+| request tap → first widget | K | 740 ms | 757 ms | 821 ms | 1009 ms |
+| request tap → first widget | G2 | 755 ms | 771 ms | 930 ms | 1080 ms |
+| app's first-problem measure | K | 716 ms | 722 ms | 778 ms | 970 ms |
+| app's first-problem measure | G2 | 729 ms | 735 ms | 884 ms | 1009 ms |
+
+Reading them:
+
+- Every step is under the 3 s target of `bundle-budgets.json` (`tti.targetMs`, reported, not
+  enforced, 02 §6), at 4× CPU.
+- Warm is slower than cold here: with a local server the network costs almost nothing, and the
+  service worker's fetch handling adds work on the throttled main thread. On a real network warm
+  would gain what cold spends on downloads; these runs do not measure that.
+- The app's first-problem measure ends when the runner marks the first task shown; the loaded
+  widget is interactive 24 to 46 ms after that (medians). An earlier run of the script timed the
+  widget's loading placeholder instead (about 440 ms); the review caught it and these numbers
+  replace it.

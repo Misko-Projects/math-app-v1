@@ -140,7 +140,11 @@ test('a second-grader plays a Weigh Station request with wrong and right answers
     stationAt ??= await stationX();
     expect(await stationX(), 'the station keeps its place').toBe(stationAt);
     made = Number(await tray.getAttribute('data-made'));
-    if (!NUMBER_FORMATS.has(format)) {
+    // A balance item can also ask "Does it balance?" with a choice (The same / Not the same): no
+    // number to enter, so it is a warm-up like another format's (the plan drew one on #215's CI).
+    const choice =
+      (await stage.getByRole('button', { name: 'Not the same', exact: true }).count()) > 0;
+    if (!NUMBER_FORMATS.has(format) || choice) {
       // A warm-up of another format, from the whole record, answered blind: the widget's first
       // enabled control tapped (a piece moved, a card picked), or a typed 1; then Check.
       warmUps += 1;

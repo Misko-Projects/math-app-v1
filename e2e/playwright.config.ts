@@ -15,7 +15,8 @@ const wantsWebkit =
   process.env.E2E_WEBKIT === '1' || process.argv.some((arg) => arg.includes('webkit-smoke'));
 if (wantsWebkit) process.env.E2E_WEBKIT = '1';
 
-const PORT = 8787;
+// E2E_PORT moves the run off :8787 (two worktrees on one machine); `preview:e2e` reads it too.
+const PORT = Number(process.env.E2E_PORT ?? 8787);
 const baseURL = `http://127.0.0.1:${PORT}`;
 
 // Same Chrome major as the bundled Chromium, on an Android 16 tablet (tablet UAs omit "Mobile").

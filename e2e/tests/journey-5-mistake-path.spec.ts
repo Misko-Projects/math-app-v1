@@ -80,6 +80,13 @@ async function say(stage: Locator, n: number): Promise<void> {
 }
 
 /**
+ * Real time between two steps of the fake clock while the pier plays on its own. `toPass`'s
+ * default backs off to 1 s, and a request has dozens of such steps: that wait, not the play, made
+ * most of the journey's time (#35). The clock still moves by the same steps.
+ */
+const POLL = [50];
+
+/**
  * `waiting` (fixtures/workshopPlay.ts), plus the frustration check-in that wrong answers can
  * bring ("Do you want to stop now?"): Ada plays more.
  */
@@ -101,7 +108,7 @@ async function nextScreen(page: Page): Promise<Screen> {
       await page.clock.runFor(1000);
       throw new Error('still playing');
     }
-  }).toPass();
+  }).toPass({ intervals: POLL });
   return screen as unknown as Screen;
 }
 
@@ -139,7 +146,8 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
   // play path depends on the screen (the desktop's items differ), and the parent page's fit step
   // sets its own viewport sizes.
   test.skip(test.info().project.name !== 'android-tablet', 'a tablet journey');
-  // Up to three requests of play, then five sizes and three axe scans: CI runs take 25 to 60 s.
+  // Up to three requests of play, then five sizes and three axe scans: 19 to 31 s locally (#35),
+  // under half the limit; before the short polls, CI runs took 25 to 60 s.
   test.setTimeout(90_000);
   expect(misconception, `${RULE} is shipped content`).toBeTruthy();
   const errors: string[] = [];
@@ -262,7 +270,7 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
           await page.clock.runFor(500);
           throw new Error(`still ${phase}`);
         }
-      }).toPass();
+      }).toPass({ intervals: POLL });
       if (await page.evaluate(() => (window as unknown as { __hintSeen?: boolean }).__hintSeen))
         hintSeen = true;
       const last = (await localEvents(page)).filter((e) => e.type === 'attempt').at(-1);

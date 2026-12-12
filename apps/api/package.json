@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node scripts/db-migrate.mjs && wrangler dev --port 8787 --ip 127.0.0.1",
     "preview": "node scripts/db-migrate.mjs --env preview && wrangler dev --port 8787 --ip 127.0.0.1 --env preview",
-    "preview:e2e": "node scripts/db-e2e.mjs && wrangler dev --port 8787 --ip 127.0.0.1 --env preview --persist-to .wrangler/e2e --var AI_FEEDBACK_PROVIDER:mock --var AI_FEEDBACK_MODEL:mock-1 --var AI_SUMMARY_PROVIDER:mock --var AI_SUMMARY_MODEL:mock-1 --var AI_VISION_PROVIDER:mock --var AI_VISION_MODEL:mock-1",
+    "preview:e2e": "node scripts/db-e2e.mjs && wrangler dev --port ${E2E_PORT:-8787} --ip 127.0.0.1 --env preview --persist-to .wrangler/e2e --var AI_FEEDBACK_PROVIDER:mock --var AI_FEEDBACK_MODEL:mock-1 --var AI_SUMMARY_PROVIDER:mock --var AI_SUMMARY_MODEL:mock-1 --var AI_VISION_PROVIDER:mock --var AI_VISION_MODEL:mock-1",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:reset": "node scripts/db-reset.mjs",
     "db:seed": "node scripts/db-seed.ts",

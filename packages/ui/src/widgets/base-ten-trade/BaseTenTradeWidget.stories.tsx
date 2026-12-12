@@ -2269,8 +2269,13 @@ export const PierResizeAfterSplitsScrolls: Story = {
  * Review round 1 (#126): split after split on 98 − 19. Splits stop while every piece still fits
  * (layout.ts stepsHold): the pieces stay countable, the mat stays above the pad row in the answer
  * step, and with every one taken the take-away box holds them all.
+ *
+ * Reduced motion, so each of the 36 moves lands at once; the layout is the same. With each move
+ * flying (about 0.9 s), the story took 37 s of its 45 s alone and timed out under full-suite load
+ * (#35). Every check runs on the settled mat, as before.
  */
 export const PierSmallSplitsStayInRoom: Story = {
+  globals: { motion: 'reduced' },
   args: { config: pierTake, tier: 'concrete' },
   tags: ['!visual'],
   render: inRoom('small'),

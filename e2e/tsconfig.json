@@ -5,6 +5,6 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": ["playwright.config.ts", "tests", "fixtures", "support", "soak"],
+  "include": ["playwright.config.ts", "tests", "fixtures", "support", "soak", "perf"],
   "references": [{ "path": "../packages/shared" }, { "path": "../packages/engine" }]
 }

@@ -1,6 +1,7 @@
 // The family that golden journey 1 creates in each E2E run's fresh database (the
 // `golden-setup` project runs first; every other project depends on it). Later specs sign in with
 // these credentials to pair their own browser context with a code (see `pairThisContext`).
+import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
 export const E2E_FAMILY = {
@@ -13,6 +14,18 @@ export const E2E_FAMILY = {
     { name: 'Leo', birthYear: '2018', grade: '2nd grade', advanced: true },
   ],
 } as const;
+
+/**
+ * The two devices golden journey 1 pairs, saved with their local store (this run's output folder,
+ * cleaned each run): the tablet that `POST /setup` paired (journeys 6, 7a, 7b) and the laptop that
+ * joined with a code (journey 6). Reusing them costs no pairing (08 §2: 10 per 15 min per IP).
+ */
+export const TABLET_STATE = fileURLToPath(
+  new URL('../test-results/journey-1-tablet.json', import.meta.url),
+);
+export const LAPTOP_STATE = fileURLToPath(
+  new URL('../test-results/journey-1-laptop.json', import.meta.url),
+);
 
 /** Press and hold an element for `ms` with the primary pointer (the parent gate's 2 s hold). */
 export async function holdFor(page: Page, selector: ReturnType<Page['getByRole']>, ms = 2300) {

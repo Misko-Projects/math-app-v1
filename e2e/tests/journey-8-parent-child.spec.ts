@@ -6,7 +6,7 @@ import { quietNarration } from '../fixtures/quietNarration';
 import { familyProjection, recordSpeech } from '../fixtures/recordSpeech';
 import { giveStubToken, openStubbedParentArea, stubParentServer } from '../support/parentGateStub';
 
-// Golden journey 8 (#23, #25 slice 4), a parent and a child on one tablet: the parent opens a
+// Golden journey 8 (09 §3; #23, #25 slice 4), a parent and a child on one tablet: the parent opens a
 // skill's evidence, marks it learned, leaves a gift with a message and a decoration, and leaves the
 // parent area; the child opens the waiting parcel, hears the message in the device's own voice,
 // and owns the decoration.
@@ -19,8 +19,19 @@ const ADA = { id: '019c0000-0000-7000-8000-00000000e8a1', name: 'Ada', grade: 'K
 const SKILL = 'CNT.05';
 const MESSAGE = 'Ada, you counted so well this week!';
 const PIECE = 'star-balloon';
+/** The parent's words for the kinds of question and levels of CNT.05's templates (06 §3). */
+const KIND_WORDS: Record<string, string> = {
+  'tap-count': 'counting things by tapping',
+  'numeral-pick': 'choosing the right number',
+  'number-pad': 'typing the answer',
+};
+const LEVEL_WORDS: Record<string, string> = {
+  concrete: 'with objects to move',
+  pictorial: 'with pictures',
+  abstract: 'with numbers only',
+};
 
-test('golden journey 8: a parent leaves a gift, the child opens it and hears the message', async ({
+test('golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message', async ({
   page,
 }) => {
   test.skip(test.info().project.name !== 'android-tablet', 'a tablet journey');
@@ -45,9 +56,46 @@ test('golden journey 8: a parent leaves a gift, the child opens it and hears the
     await page.locator('a[href$="/skills/CNT"]').click();
     await page.locator(`a[href$="/${SKILL}"]`).click();
     await expect(page.getByRole('heading', { name: 'Last tries counted' })).toBeVisible();
+    // The evidence is the child's own play on this skill: one row per try, newest first, up to 10.
+    const tries = played.filter((e) => e.type === 'attempt' && e.payload.skillId === SKILL);
+    expect(tries.length).toBeGreaterThan(0);
+    const rows = page
+      .getByText('Newest first, up to 10.')
+      .locator('xpath=following-sibling::ol[1]/li');
+    await expect(rows).toHaveCount(Math.min(tries.length, 10));
+    // This skill's tries, not the other seeded skill's: each row's result, newest first, is the
+    // right or wrong of this skill's own last tries.
+    const newest = [...tries].sort((a, b) => b.ts - a.ts).slice(0, 10);
+    const shown = await rows.evaluateAll((lis) =>
+      lis.map((li) => ({
+        result: li.querySelector('span.font-bold')?.textContent ?? '',
+        lines: Array.from(li.querySelectorAll('p.text-base')).map((p) => p.textContent ?? ''),
+      })),
+    );
+    expect(shown.map((r) => r.result.startsWith('Right'))).toEqual(
+      newest.map((t) => t.payload.correct === true),
+    );
+    // Each row is that try: its kind of question and level (06 §3's words for the try's format
+    // and tier), and the question itself rebuilt from it.
+    expect(shown.map((r) => r.lines[0])).toEqual(
+      newest.map((t) => {
+        const kind = KIND_WORDS[t.payload.format as string];
+        const level = LEVEL_WORDS[t.payload.tier as string];
+        if (!kind || !level) throw new Error(`no words for ${t.payload.format} ${t.payload.tier}`);
+        return `${kind.charAt(0).toUpperCase()}${kind.slice(1)}, ${level}`;
+      }),
+    );
+    for (const [i, r] of shown.entries())
+      expect(r.lines[1]?.trim(), `row ${i + 1}: the question asked`).toBeTruthy();
     await page.getByRole('button', { name: 'Mark as learned' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Mark as learned' }).click();
+    // The override is saved (in the log) and the skill map shows it as the parent's.
     await expect(page.getByText(/^Marked as learned by you on /)).toBeVisible();
+    await expect(page.getByText('Learned (set by you)', { exact: true }).first()).toBeVisible();
+    const overrides = (await localEvents(page)).filter((e) => e.type === 'skill.override');
+    expect(overrides.map((e) => e.payload)).toContainEqual(
+      expect.objectContaining({ skillId: SKILL, to: 'mastered' }),
+    );
   });
 
   await test.step('the parent leaves a gift with a message', async () => {

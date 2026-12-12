@@ -82,27 +82,46 @@ export const INPUT: Record<Path, RegExp> = {
   keyboard: /userEvent\.(keyboard|type|tab)\(|new KeyboardEvent\(/,
 };
 
-/** A positive (not `.not.`) expectation on a spy whose expression matches `spy`. */
-const called = (spy: string) =>
-  new RegExp(`expect\\(\\s*[\\w.?!]*${spy}[\\w.?!]*\\s*\\)\\s*\\.(?!not\\b)to\\w+\\(`);
+/**
+ * A matcher that does not prove something happened: one of nothing (`toEqual([])`,
+ * `toHaveBeenCalledTimes(0)`, ...) or an upper bound (`toBeLessThan(1)` is none at all, #35).
+ */
+const SILENT = (matcher: string, arg: string) =>
+  /^to(BeUndefined|BeNull|BeFalsy|BeLessThan|BeLessThanOrEqual)$/.test(matcher) ||
+  (/^to(HaveLength|HaveBeenCalledTimes|Be|Equal|StrictEqual)$/.test(matcher) &&
+    /^\s*(0|\[\s*\]|''|""|false)\s*$/.test(arg));
+
+/**
+ * An expectation statement that proves something happened: no `.not.`, no silent matcher. An
+ * assertion helper with no matcher (`expectTraceOrdered(...)`) counts.
+ */
+function proves(statement: string): boolean {
+  const m = [...statement.matchAll(/\.(not\.)?(to\w+)\(/g)].at(-1);
+  if (!m) return /^\s*(?:await\s+)?expect\w+\(/.test(statement);
+  const arg = statement.slice((m.index ?? 0) + m[0].length).replace(/\)\s*$/, '');
+  return m[1] === undefined && !SILENT(m[2] ?? '', arg);
+}
 
 /** A reader of the spy: `lastState(args.onResponse)`, `traceOf(args.onInteract)`, `.mock.calls`. */
 const reader = (spy: string) =>
   `(?:\\b(?!expect\\b)\\w+\\(\\s*(?:args\\.)?${spy}\\s*[,)]|${spy}(?:\\s+as\\b[^)]*\\))?\\.mock\\.calls)`;
 
 /**
- * The spy is checked: a positive expectation on it, a reader of it inside an expectation (`expect`
- * or an `expect…` assertion helper such as `expectTraceOrdered`), or a
- * reader's result kept in a name that an expectation then uses. A bare read checks nothing.
+ * The spy is checked: an expectation on it, a reader of it inside an expectation (`expect` or an
+ * `expect…` assertion helper such as `expectTraceOrdered`), or a reader's result kept in a name
+ * that an expectation then uses. A bare read checks nothing; neither does an expectation of no
+ * call or an empty trace (`toHaveBeenCalledTimes(0)`, `toHaveLength(0)`), nor a `.not.` one.
  */
 export function checks(spy: string, body: string): boolean {
-  if (called(spy).test(body)) return true;
+  const statements = body.split(';').filter((st) => /\bexpect\w*\(/.test(st));
   const r = reader(spy);
-  if (new RegExp(`expect\\w*\\([^;]*${r}`).test(body)) return true;
-  for (const m of body.matchAll(new RegExp(`(?:const|let)\\s+(\\w+)\\s*=[^;]*${r}`, 'g'))) {
-    if (new RegExp(`expect\\w*\\([^;]*\\b${m[1]}\\b`).test(body)) return true;
-  }
-  return false;
+  const on = [
+    new RegExp(`expect\\(\\s*[\\w.?!]*${spy}[\\w.?!]*\\s*\\)`),
+    new RegExp(`expect\\w*\\([^;]*${r}`),
+  ];
+  for (const m of body.matchAll(new RegExp(`(?:const|let)\\s+(\\w+)\\s*=[^;]*${r}`, 'g')))
+    on.push(new RegExp(`expect\\w*\\([^;]*\\b${m[1]}\\b`));
+  return statements.some((st) => on.some((re) => re.test(st)) && proves(st));
 }
 
 /** The response is checked (see `checks`). */
@@ -113,21 +132,18 @@ export const TRACE = { test: (body: string) => checks('onInteract', body) };
 /** An expectation on the AudioManager spy (`spyAudio()`): `say`, `sayPhrases`, `sayText`. */
 const SPEECH_EXPECT =
   /expect\([^;\n]*(?:\bsaid\w*\(|\.(?:say|sayPhrases|sayText)\b)[^;\n]*\)\s*\.(?!not\b)(to\w+)\(([^)]*)\)/g;
-/** A matcher that proves silence, not speech: `toEqual([])`, `toHaveBeenCalledTimes(0)`, ... */
-const SILENT = (matcher: string, arg: string) =>
-  /^to(BeUndefined|BeNull|BeFalsy)$/.test(matcher) ||
-  (/^to(HaveLength|HaveBeenCalledTimes|Be|Equal|StrictEqual)$/.test(matcher) &&
-    /^\s*(0|\[\s*\]|''|""|false)\s*$/.test(arg));
 /** Speech: an expectation that something was said (a silence check does not count). */
 export const SPEECH = {
   test: (body: string) =>
     [...body.matchAll(SPEECH_EXPECT)].some((m) => !SILENT(m[1] ?? '', m[2] ?? '')),
 };
 /**
- * The size rules of 06 §4–§6: hit-target size and gaps, as the story helpers measure them
- * (`expectHit` only checks where a tap lands, so it is not a size check).
+ * The size rules of 06 §4–§6, as the story helpers measure them: a target's width and height
+ * (`expectTargetSize`, `expectTarget`, or `expectControls`, which also checks the gaps). Gaps alone
+ * (`expectTargetGaps`) leave the controls' size unmeasured, and `expectHit` only checks where a
+ * tap lands (#35).
  */
-export const SIZE = /expectTarget(Size|Gaps)?\(|expectControls\(/;
+export const SIZE = /expectTarget(Size)?\(|expectControls\(/;
 
 /** Removes comments, so a rule never matches prose. Keeps strings (a URL has no `//` here). */
 export function stripComments(src: string): string {

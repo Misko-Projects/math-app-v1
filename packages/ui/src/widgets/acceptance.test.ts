@@ -43,10 +43,16 @@ const of = (sources: Record<string, string>, format: string) =>
 
 /** Every play story of a format, from all its stories files. */
 function storiesOf(format: ItemFormat) {
-  return of(storySources, format).flatMap(([, src]) => {
+  return of(storySources, format).flatMap(([path, src]) => {
     const fallback = metaTier(src);
     const sizeHelpers = sizeHelpersIn(src);
-    return stories(src).map((s) => ({ ...s, tier: storyTier(s, fallback), sizeHelpers }));
+    const file = path.split('/').at(-1);
+    return stories(src).map((s) => ({
+      ...s,
+      tier: storyTier(s, fallback),
+      sizeHelpers,
+      at: `${file} › ${s.name}`,
+    }));
   });
 }
 const widgetSource = (format: ItemFormat) =>
@@ -75,16 +81,24 @@ describe('widget acceptance (#12, #13, #14): every format', () => {
     }
   });
 
-  it.each([...ITEM_FORMATS])('%s', (format) => {
+  it.for([...ITEM_FORMATS])('%s', async (format, { annotate }) => {
     const all = storiesOf(format);
     const play = all.filter((s) => s.hasPlay);
     const src = widgetSource(format);
     const missing: string[] = [];
+    // Each rule is attributed to the first story that proves it (file › story).
+    const proofs: string[] = [];
+    const proven = (rule: string, by: (s: (typeof play)[number]) => boolean) => {
+      const s = play.find(by);
+      if (s) proofs.push(`${rule}: ${s.at}`);
+      return s !== undefined;
+    };
 
     if (play.length === 0) missing.push('no story with a play function');
     if (!bindsDemo(src)) missing.push('widget does not bind useWidgetDemo (demo mode)');
     for (const tier of FORMAT_TIERS[format]) {
-      if (!play.some((s) => s.tier === tier)) missing.push(`no play story at tier ${tier}`);
+      if (!proven(`tier ${tier}`, (s) => s.tier === tier))
+        missing.push(`no play story at tier ${tier}`);
     }
     const noDrag = NO_DRAG[format];
     if (noDrag !== undefined && usesDragHook(src)) {
@@ -92,7 +106,7 @@ describe('widget acceptance (#12, #13, #14): every format', () => {
     }
     for (const path of PATHS) {
       if (path === 'touch-drag' && noDrag !== undefined) continue;
-      if (!play.some((s) => provesPath(s, path))) {
+      if (!proven(path, (s) => provesPath(s, path))) {
         const driven = play.filter((s) => INPUT[path].test(s.body));
         const lacks = driven.length === 0 ? 'no story drives it' : 'none asserts both';
         missing.push(
@@ -100,10 +114,11 @@ describe('widget acceptance (#12, #13, #14): every format', () => {
         );
       }
     }
-    if (!play.some(provesSpeech)) missing.push('no play story asserts speech (audio.say*)');
-    if (!play.some((s) => provesSize(s, s.sizeHelpers)))
+    if (!proven('speech', provesSpeech)) missing.push('no play story asserts speech (audio.say*)');
+    if (!proven('size', (s) => provesSize(s, s.sizeHelpers)))
       missing.push('no play story asserts the size rules');
 
+    await annotate(proofs.join('\n'));
     expect(missing.join('; ')).toBe('');
   });
 });
@@ -187,6 +202,22 @@ describe('acceptance rules reject what they should', () => {
     ).toBe(true);
   });
 
+  it('no call and no trace prove nothing; a nested matcher still counts', () => {
+    const tap = `await userEvent.click(b);\nawait expect(args.onInteract).toHaveBeenCalled();\n`;
+    const resp = (check: string) => provesPath(story(`${tap}${check}`), 'tap');
+    expect(resp('await expect(args.onResponse).toHaveBeenCalledTimes(0);')).toBe(false);
+    expect(resp('await expect(args.onResponse.mock.calls.length).toBeLessThan(1);')).toBe(false);
+    expect(resp('await expect(lastState(args.onResponse)).toBeUndefined();')).toBe(false);
+    expect(
+      resp('await expect(args.onResponse).toHaveBeenCalledWith(expect.objectContaining(r));'),
+    ).toBe(true);
+    const click = `await userEvent.click(b);\nawait expect(args.onResponse).toHaveBeenCalled();\n`;
+    const trace = (check: string) => provesPath(story(`${click}${check}`), 'tap');
+    expect(trace('await expect(traceOf(args.onInteract)).toHaveLength(0);')).toBe(false);
+    expect(trace('const t = traceOf(args.onInteract);\nawait expect(t).toEqual([]);')).toBe(false);
+    expect(trace('await expectTraceOrdered(traceOf(args.onInteract), ["a"]);')).toBe(true);
+  });
+
   it('touch-drag needs a touch input', () => {
     const asserts = `await expect(args.onResponse).toHaveBeenCalled();\nawait expect(args.onInteract).toHaveBeenCalled();`;
     expect(provesPath(story(`await pointerDrag(a, to, 'touch');\n${asserts}`), 'touch-drag')).toBe(
@@ -203,6 +234,10 @@ describe('acceptance rules reject what they should', () => {
     // A silence check is not proof of speech.
     expect(provesSpeech(story(`await expect(said(audio)).toEqual([]);`))).toBe(false);
     expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledTimes(0);`))).toBe(false);
+    // Fewer than one call is none, and an upper bound never proves a line was said (#35).
+    expect(provesSpeech(story(`await expect(said(audio).length).toBeLessThan(1);`))).toBe(false);
+    expect(provesSpeech(story(`await expect(said(audio).length).toBeLessThan(3);`))).toBe(false);
+    expect(provesSpeech(story(`await expect(said(audio).length).toBeGreaterThan(0);`))).toBe(true);
     expect(provesSpeech(story(`await expect(said(audio)).toEqual(['num.3']);`))).toBe(true);
     expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledTimes(1);`))).toBe(true);
     expect(provesSpeech(story(`/* expect(audio.say).toHaveBeenCalled() */`))).toBe(false);
@@ -210,6 +245,10 @@ describe('acceptance rules reject what they should', () => {
     expect(provesSize(story(`const s = 'expectTargetSize';`))).toBe(false);
     // Where a tap lands is not a size.
     expect(provesSize(story(`await expectHit(button);`))).toBe(false);
+    // Gaps alone leave the controls' size unmeasured (#35).
+    expect(provesSize(story(`await expectTargetGaps([a, b]);`))).toBe(false);
+    expect(provesSize(story(`await expectTarget(handle, 'k', 'the handle');`))).toBe(true);
+    expect(provesSize(story(`await expectControls(root, 'k');`))).toBe(true);
     const noPlay = stories(
       `export const S: Story = { args: { x: expectTargetSize(b) } };`,
     )[0] as Story;
