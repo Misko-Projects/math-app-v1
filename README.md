@@ -61,11 +61,14 @@ Without a key, the game uses its own hints, its own weekly summary and the chara
 
 The tablet and the computer must be on the same home network.
 
-1. On the computer, stop `pnpm dev` and run `pnpm preview:lan`. It builds the game, then serves it to the home network, the way a deployment would. It keeps the same island as `pnpm dev`.
-2. On the tablet, open `http://<computer-address>:8787`, where `<computer-address>` is the computer's address on your network (the network settings of the computer show it).
-3. Choose **Join with a code**. On a device that is already set up, a grown-up opens the parent area, goes to **Family and this device** and taps **Pair a new device** to get the code.
+Set up the island first with `pnpm dev` (above): `pnpm preview:lan` refuses to start until a family exists.
 
-Anyone on your home network can open that address while the game runs; the parent area stays behind the passphrase and PIN. `pnpm dev:lan` (port 5173) also reaches tablets: it is the development server, for changing the game. `pnpm dev:https` does the same over `https://` with a certificate made on your computer; the tablet warns about it the first time.
+1. On the computer, stop `pnpm dev` and run `pnpm preview:lan`. It builds the game, then serves it to the home network, the way a deployment would. It keeps the same island as `pnpm dev`.
+2. On the computer, open `http://localhost:8787`. It is a new address for the browser, so join it once: **Join with a code**, then **Use the parent passphrase instead**, type the passphrase and a name for the computer, then **Join**.
+3. On the tablet, open `http://<computer-address>:8787`, where `<computer-address>` is the computer's address on your network (the network settings of the computer show it), and choose **Join with a code**.
+4. On the computer, open the parent area, go to **Family and this device** and tap **Pair a new device** to get a code, then type it on the tablet with a name for it and tap **Join**.
+
+Anyone on your home network can open that address while the game runs; the parent area stays behind the passphrase and PIN. It is plain HTTP, so the passphrase and the family's data cross the network unencrypted: use it only on a home network you trust, never on shared or public Wi-Fi. `pnpm dev:lan` (port 5173) also reaches tablets: it is the development server, for changing the game. `pnpm dev:https` does the same over `https://` with a certificate made on your computer; the tablet warns about it the first time.
 
 Over the home network the tablet plays while the computer is running, and nothing is kept for offline play: no offline play and no installed app over plain HTTP. That needs HTTPS with a certificate the tablet trusts (a certificate authority installed on the tablet, or a real domain, [`docs/DEPLOY.md`](docs/DEPLOY.md)), and this guide does not set that up. You can add the page to the tablet's home screen from the browser menu, but it still needs the computer. More in [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md).
 

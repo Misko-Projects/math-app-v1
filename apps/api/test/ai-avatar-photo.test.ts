@@ -181,6 +181,7 @@ describe('POST /api/ai/avatar-from-photo', () => {
         PHOTO.subarray(0, PHOTO.length - 2), // cut short
         jpegBytes({ width: 769 }),
         jpegBytes({ frame: 0xc3 }),
+        jpegBytes({ scanIds: [[1, 2, 9]] }), // a scan naming a component the frame lacks
       ]) {
         await expectError(await post({ cookie }, photoBody(b64(bytes))), 400, 'validation_failed');
       }

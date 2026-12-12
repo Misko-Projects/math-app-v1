@@ -629,6 +629,25 @@ describe('POST /api/ai/feedback', () => {
       expect(await booked()).toEqual({ micros: 0, calls: 0 });
     });
 
+    it('no key, no count: a device is not limited after the key is added', async () => {
+      const { token, deviceId } = await aiFamily();
+      const noKey = aiEnv({
+        AI_FEEDBACK_PROVIDER: 'openai',
+        AI_FEEDBACK_MODEL: 'gpt-6.2-sol',
+        AI_FEEDBACK_FALLBACK_MODEL: 'gpt-6.1-sol',
+        OPENAI_API_KEY: '',
+      });
+      for (let i = 0; i < 3; i++) await postFeedback(token, fresh(i), noKey);
+      const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM rate_limits WHERE key = ?1')
+        .bind(await sha256Hex(`${quarter.bucket}:${deviceId}`))
+        .first<{ n: number }>();
+      expect(rows?.n).toBe(0);
+      const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+      useMock(mock);
+      expect(await feedbackOf(await postFeedback(token, fresh(3)))).toEqual(VALID_TEXT_REPLY);
+      expect(mock.calls).toHaveLength(1);
+    });
+
     it('a switched-off family is not counted: nothing would reach a provider', async () => {
       const { token, deviceId } = await aiFamily({ feedback: false });
       for (let i = 0; i < 3; i++) await postFeedback(token, fresh(i));

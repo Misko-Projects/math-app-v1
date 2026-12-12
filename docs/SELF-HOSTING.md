@@ -30,8 +30,16 @@ children play is exactly what was built. Run it again after an update, so it bui
 version. `pnpm dev:lan` also reaches tablets; it is the development server, which rebuilds the
 game as its files change.
 
+Set up the island first, on the computer: run `pnpm dev`, open `http://localhost:5173` and make
+the family. `pnpm preview:lan` refuses to start until a family exists, so that nobody else on the
+network can be first to set it up.
+
 Anyone on the home network can open the game's address while it runs. The parent area stays behind
 the parent passphrase and PIN, and a tablet joins the family only with a code from the parent area.
+`pnpm preview:lan` and `pnpm dev:lan` are plain HTTP: the parent passphrase, the sign-in cookie,
+each device's key and the children's play cross the network unencrypted, and another device on
+the same network could read them. Use them only on a home network you trust, never on shared or
+public Wi-Fi.
 Under `pnpm preview:lan` the limits on wrong tries (5 passphrase tries, 10 pairing tries, each per
 15 minutes) count every device on the network together, because the server cannot tell their
 addresses apart reliably: after 5 wrong passphrases anywhere at home, signing in waits 15 minutes.
@@ -69,11 +77,16 @@ Stop any of them with `Ctrl+C`. Only one can run at a time, because they share t
 1. Start the game with `pnpm preview:lan` on the computer.
 2. On the tablet, open `http://<computer-address>:8787` (`:5173` with `pnpm dev:lan`) and choose
    **Join with a code**.
-3. On a device that is already set up (the computer's browser, for example), open the parent area:
-   press and hold the grown-ups' lock for 2 seconds, then type the parent PIN. Go to
-   **Family and this device** and tap **Pair a new device**. It shows a 6-digit code that works
-   for 10 minutes, once.
+3. On a device that is already set up, open the parent area: press and hold the grown-ups' lock
+   for 2 seconds, then type the parent PIN. Go to **Family and this device** and tap
+   **Pair a new device**. It shows a 6-digit code that works for 10 minutes, once.
 4. Type the code and a name for the tablet, then **Join**.
+
+If the family was set up with `pnpm dev`, the computer's browser at `http://localhost:8787` is a
+new address with its own storage, so it is not set up there yet. Join it first: open
+`http://localhost:8787`, choose **Join with a code**, then **Use the parent passphrase instead**,
+type the passphrase and a name for the computer, and tap **Join**. The family's children and play
+arrive with its first sync; then make the tablet's code there (step 3).
 
 The children arrive on the tablet with its first sync. If the parent area there says
 "No children on this island yet", tap **Sync now**. The same page lists the family's devices and

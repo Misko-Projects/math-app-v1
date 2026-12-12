@@ -8,8 +8,8 @@
 // fonts the stylesheets pull in are listed. Workspace packages are this repository's own (MIT,
 // LICENSE). A bundled package with no licence file and no licence field fails the build.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 /**
  * The few Vite plugin hooks used here, typed locally so that `scripts/` (which has no `vite`
@@ -42,6 +42,37 @@ export function packageDirOf(id: string): string | null {
   const take = rest[0]?.startsWith('@') ? 2 : 1;
   if (rest.length <= take || rest[0] === '.pnpm') return null;
   return path.slice(0, at) + '/node_modules/' + rest.slice(0, take).join('/');
+}
+
+/** A bare `@import` in a stylesheet: `@import "pkg";`, `@import 'pkg/x.css'`, `@import url("pkg")`. */
+const CSS_BARE_IMPORT = /@import\s+(?:url\(\s*)?["']([^"'./][^"']*)["']/g;
+
+/**
+ * The node_modules package directories a project stylesheet (`id`, a `.css` file outside
+ * node_modules) imports by bare name, found the way Node finds packages: the nearest
+ * `node_modules/<name>` above the stylesheet. Third-party stylesheets are already listed by their
+ * own module id; a name that resolves to nothing is skipped (its CSS plugin reports it).
+ */
+export function cssPackageImports(id: string): string[] {
+  const path = id.split('?')[0] ?? '';
+  if (!path.endsWith('.css') || path.startsWith('\0') || packageDirOf(path)) return [];
+  if (!existsSync(path)) return [];
+  const out: string[] = [];
+  for (const m of readFileSync(path, 'utf8').matchAll(CSS_BARE_IMPORT)) {
+    const parts = (m[1] ?? '').split('/');
+    const name = parts[0]?.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? '');
+    for (let dir = dirname(path); ; dir = dirname(dir)) {
+      const candidate = join(dir, 'node_modules', name);
+      if (existsSync(join(candidate, 'package.json'))) {
+        const real = realpathSync(candidate).replace(/\\/g, '/');
+        // A workspace package (this repository's own, linked into node_modules) is not third-party.
+        if (packageDirOf(`${real}/x`)) out.push(packageDirOf(`${real}/x`) as string);
+        break;
+      }
+      if (dirname(dir) === dir) break;
+    }
+  }
+  return out;
 }
 
 export interface BundledPackage {
@@ -114,6 +145,9 @@ export function thirdPartyLicenses(): { app: LicensePlugin; sw: LicensePlugin } 
       for (const id of ids) {
         const dir = packageDirOf(id);
         if (dir) dirs.add(dir);
+        // A stylesheet's own `@import "package"` is expanded by its CSS plugin (Tailwind) and
+        // leaves no module id of its own, so the stylesheet is read for them.
+        for (const imported of cssPackageImports(id)) dirs.add(imported);
       }
     }
   };

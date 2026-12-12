@@ -19,6 +19,15 @@ describe('isWholeJpeg: accepted', () => {
     ],
     ['one pixel', jpegBytes({ width: 1, height: 1 })],
     [
+      'progressive, one component per scan, as encoders write it',
+      jpegBytes({
+        frame: 0xc2,
+        scans: [filler(60), filler(30, 3), filler(30, 5), filler(30, 7)],
+        scanIds: [[1, 2, 3], [1], [2], [3]],
+      }),
+    ],
+    ['component ids that do not start at 1', jpegBytes({ frameIds: [0, 1, 2] })],
+    [
       'restart markers and stuffed 0xFF bytes in the coded data',
       jpegBytes({
         scans: [
@@ -90,6 +99,17 @@ describe('isWholeJpeg: refused', () => {
     ['a second SOI', concat([0xff, 0xd8], ok)],
     ['a stray byte between segments', concat(ok.subarray(0, 2), [0x00], ok.subarray(2))],
     ['0xFF as the last coded byte, with no EOI', concat(ok.subarray(0, ok.length - 2), [0xff])],
+    ['a scan naming a component the frame lacks', jpegBytes({ scanIds: [[1, 2, 9]] })],
+    ['a scan naming one component twice', jpegBytes({ scanIds: [[1, 1, 2]] })],
+    [
+      'a scan naming more components than the frame has',
+      jpegBytes({ components: 1, scanIds: [[1, 2]] }),
+    ],
+    ['a frame with one component id twice', jpegBytes({ frameIds: [1, 1, 2] })],
+    [
+      'a later progressive scan naming an unknown component',
+      jpegBytes({ frame: 0xc2, scans: [filler(40), filler(40, 3)], scanIds: [[1, 2, 3], [7]] }),
+    ],
   ];
   for (const [name, bytes] of cases) it(name, () => expect(isWholeJpeg(bytes)).toBe(false));
 });

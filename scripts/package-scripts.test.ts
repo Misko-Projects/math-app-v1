@@ -41,15 +41,27 @@ describe('preview:lan', () => {
     for (const name of ['dev', 'preview', 'preview:lan']) {
       const script = api[name] ?? '';
       expect(script, name).toMatch(
-        /^node scripts\/db-migrate\.mjs( --env preview)? && wrangler dev /,
+        /^node scripts\/db-migrate\.mjs( --env preview)? && (node scripts\/lan-ready\.mjs --env preview && )?wrangler dev /,
       );
       // The default store, apps/api/.wrangler/state; only the e2e server keeps its own.
       expect(script, name).not.toContain('--persist-to');
     }
     expect(api['preview:lan']?.split(' && ')[0]).toBe(api.preview?.split(' && ')[0]);
-    expect(api['preview:lan']).toBe(
-      `${api.preview?.replace('--ip 127.0.0.1', '--ip 0.0.0.0')} --var CLIENT_ADDRESS:shared`,
-    );
+    const lanFromPreview = (api.preview ?? '')
+      .replace(' && wrangler dev', ' && node scripts/lan-ready.mjs --env preview && wrangler dev')
+      .replace('--ip 127.0.0.1', '--ip 0.0.0.0');
+    expect(api['preview:lan']).toBe(`${lanFromPreview} --var CLIENT_ADDRESS:shared`);
     expect(api['preview:e2e']).toContain('--persist-to .wrangler/e2e');
+  });
+
+  it('opens to the home network only once the island is set up (lan-ready.mjs)', async () => {
+    const { familyCount, NOT_SET_UP } = (await import(
+      new URL('../apps/api/scripts/lan-ready.mjs', import.meta.url).href
+    )) as { familyCount(output: string): number | null; NOT_SET_UP: string };
+    expect(familyCount('[{"results":[{"n":1}],"success":true}]')).toBe(1);
+    expect(familyCount('[{"results":[{"n":0}],"success":true}]')).toBe(0);
+    expect(familyCount('not json')).toBeNull();
+    expect(familyCount('[]')).toBeNull();
+    expect(NOT_SET_UP).toContain('pnpm dev');
   });
 });

@@ -17,6 +17,7 @@ const WEB = fileURLToPath(new URL('../apps/web/', import.meta.url));
 interface LicensesModule {
   THIRD_PARTY_FILE: string;
   packageDirOf(id: string): string | null;
+  cssPackageImports(id: string): string[];
   readPackage(dir: string): { name: string };
   renderLicenses(
     packages: {
@@ -28,8 +29,14 @@ interface LicensesModule {
   ): string;
   thirdPartyLicenses(): { app: TestPlugin; sw: TestPlugin };
 }
-const { packageDirOf, readPackage, renderLicenses, THIRD_PARTY_FILE, thirdPartyLicenses } =
-  (await import(pathToFileURL(join(WEB, 'third-party-licenses.ts')).href)) as LicensesModule;
+const {
+  cssPackageImports,
+  packageDirOf,
+  readPackage,
+  renderLicenses,
+  THIRD_PARTY_FILE,
+  thirdPartyLicenses,
+} = (await import(pathToFileURL(join(WEB, 'third-party-licenses.ts')).href)) as LicensesModule;
 
 /** The web app's own Vite (`scripts/` has none), typed as much as this test uses. */
 interface TestPlugin {
@@ -69,6 +76,20 @@ describe('packageDirOf', () => {
     ['a virtual module', '\0vite/preload-helper.js'],
     ['the .pnpm folder itself', '/r/node_modules/.pnpm/x'],
   ])('%s is not a third-party package', (_, id) => expect(packageDirOf(id)).toBeNull());
+});
+
+describe('cssPackageImports', () => {
+  it('finds Tailwind behind the game stylesheet’s @import "tailwindcss", and no workspace package', () => {
+    const names = cssPackageImports(join(WEB, 'src/styles.css')).map((d) => readPackage(d).name);
+    expect(names).toContain('tailwindcss');
+    // `@import "@number-island/ui/theme.css"` is this repository's own package.
+    expect(names.some((n) => n.startsWith('@number-island/'))).toBe(false);
+  });
+
+  it('reads only project stylesheets', () => {
+    expect(cssPackageImports(join(WEB, 'src/main.tsx'))).toEqual([]);
+    expect(cssPackageImports('\0virtual.css')).toEqual([]);
+  });
 });
 
 describe('renderLicenses', () => {

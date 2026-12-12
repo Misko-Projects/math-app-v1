@@ -25,6 +25,7 @@ import {
 } from '../ai/avatar/prompt';
 import { familyDay, returnTry, takeTry, triesLeft } from '../ai/avatar/tries';
 import { countCacheHit } from '../ai/budget';
+import { featureStatus } from '../ai/config';
 import { readAiConsent, writeAiConsent } from '../ai/consent';
 import {
   feedbackCacheKey,
@@ -189,8 +190,10 @@ async function feedback(
     }
   }
 
-  // Only a call that would reach a provider counts against the device's limits, and a limited
-  // call stops here: before the budget reservation, so it spends nothing.
+  // Only a call that would reach a provider counts against the device's limits: none while the
+  // feature has no key or a bad configuration. A limited call stops here, before the budget
+  // reservation, so it spends nothing.
+  if (!featureStatus(env, 'feedback').ok) return NONE;
   for (const rule of AI_FEEDBACK_DEVICE_LIMITS) await hitRateLimit(db, rule, deviceId, now);
 
   const result = await aiGuard(

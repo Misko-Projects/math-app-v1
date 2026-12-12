@@ -18,7 +18,8 @@ const be16 = (b: Uint8Array, i: number) => ((b[i] ?? 0) << 8) | (b[i + 1] ?? 0);
 
 /**
  * True when `bytes` is one structurally whole JPEG: SOI, length-checked segments, exactly one
- * accepted frame header with each side 1..`maxSide` px and 1 or 3 components, at least one scan
+ * accepted frame header with each side 1..`maxSide` px and 1 or 3 distinct components, at least one
+ * scan naming only the frame's components, each once
  * (restart markers and stuffed 0xFF bytes allowed in its data), and EOI as the very last bytes.
  */
 export function isWholeJpeg(bytes: Uint8Array, maxSide = PHOTO_MAX_SIDE_PX): boolean {
@@ -26,6 +27,8 @@ export function isWholeJpeg(bytes: Uint8Array, maxSide = PHOTO_MAX_SIDE_PX): boo
   if (n < 4 || bytes[0] !== 0xff || bytes[1] !== SOI) return false;
   let pos = 2;
   let frame = false;
+  /** The frame's component ids: every scan may name only these, each once. */
+  let ids = new Set<number>();
   let scans = 0;
   while (pos < n) {
     if (bytes[pos] !== 0xff) return false;
@@ -50,13 +53,21 @@ export function isWholeJpeg(bytes: Uint8Array, maxSide = PHOTO_MAX_SIDE_PX): boo
       if (components !== 1 && components !== 3) return false;
       if (len !== 8 + 3 * components) return false;
       if (height < 1 || width < 1 || height > maxSide || width > maxSide) return false;
+      ids = new Set(Array.from({ length: components }, (_, i) => bytes[seg + 6 + 3 * i] as number));
+      if (ids.size !== components) return false;
       frame = true;
     }
     pos += len;
     if (marker !== SOS) continue;
     if (!frame) return false;
     const inScan = bytes[seg] as number;
-    if (inScan < 1 || inScan > 4 || len !== 6 + 2 * inScan) return false;
+    if (inScan < 1 || inScan > ids.size || len !== 6 + 2 * inScan) return false;
+    const named = new Set<number>();
+    for (let i = 0; i < inScan; i++) {
+      const id = bytes[seg + 1 + 2 * i] as number;
+      if (!ids.has(id) || named.has(id)) return false;
+      named.add(id);
+    }
     // The entropy-coded data runs to the next marker that is not a stuffed byte or a restart.
     const start = pos;
     while (pos < n) {
