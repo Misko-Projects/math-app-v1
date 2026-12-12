@@ -89,10 +89,11 @@ children's names.
 
 ```sh
 mkdir -p ../island-backups
-cp -R apps/api/.wrangler/state/v3/d1 "../island-backups/d1-$(date +%Y-%m-%d)"
+cp -R apps/api/.wrangler/state/v3/d1 "../island-backups/d1-$(date +%Y-%m-%d-%H%M%S)"
 ```
 
-This copies the whole database folder next to the `math-app-v1` folder, under the date.
+This copies the whole database folder into `island-backups`, next to the `math-app-v1` folder,
+under the date and time.
 
 ## Restoring
 
@@ -102,12 +103,12 @@ and for each child's settings and the family's the newer copy is kept. It cannot
 devices get the restored play at their next sync. On a computer set up afresh, finish the setup
 wizard first, then restore: the file's children and play join the new family.
 
-**From a copy of the database.** Stop the game, then replace the folder with the copy (use the date
-of the copy you want):
+**From a copy of the database.** Stop the game, then replace the folder with the copy (use the name
+of the copy you want; `ls ../island-backups` lists them):
 
 ```sh
 rm -rf apps/api/.wrangler/state/v3/d1
-cp -R ../island-backups/d1-2026-12-01 apps/api/.wrangler/state/v3/d1
+cp -R ../island-backups/d1-2026-12-01-203000 apps/api/.wrangler/state/v3/d1
 ```
 
 Start the game again. Devices that played after that copy was made still hold their newer play and
