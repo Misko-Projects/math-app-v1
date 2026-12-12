@@ -100,6 +100,17 @@ for (const viewport of VIEWPORTS) {
         h: document.documentElement.scrollHeight - innerHeight,
       })),
     ).toEqual({ w: 0, h: 0 });
+    // The guide, its bubble and the replay are three targets that do different things: 12 px
+    // apart (06 §4; #35 audit), the line still in one row with them.
+    const line = await page.getByTestId('island-line').evaluate((row) =>
+      [...row.children].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      }),
+    );
+    expect(line).toHaveLength(3);
+    for (let i = 1; i < line.length; i += 1)
+      expect(line[i].left - line[i - 1].right).toBeGreaterThanOrEqual(12);
 
     // The others are a press away: "1 more" shows the request that waited, and it too lies off
     // the map, whole, with nothing scrolling.

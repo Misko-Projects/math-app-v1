@@ -895,8 +895,9 @@ export function IslandHub({
               onPress={() => void goHome()}
             />
           </div>
+          {/* The guide, its bubble and the replay do different things: 12 px apart (06 §4). */}
           <div
-            className="flex min-w-0 flex-1 items-center justify-center gap-1"
+            className="flex min-w-0 flex-1 items-center justify-center gap-3"
             data-testid="island-line"
           >
             {/* The child's guide says the island's line; tapping the guide switches it (05 §10). */}
