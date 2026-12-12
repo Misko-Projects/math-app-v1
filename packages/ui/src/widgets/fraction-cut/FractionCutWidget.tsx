@@ -13,6 +13,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -30,6 +31,7 @@ import {
 import { BigButton } from '../../primitives/BigButton';
 import { ArrowIcon, BackIcon, CheckIcon } from '../../primitives/icons';
 import { CHECK_DEBOUNCE_MS } from '../../tokens/tokens';
+import { CHECK_CLASS, CheckLockContext } from '../checkLock';
 import { useWidgetDemo } from '../demo';
 import {
   applyPadKey,
@@ -246,6 +248,7 @@ export function FractionCutWidget({
    */
   const [previewPart, setPreviewPart] = useState<number | null>(null);
   const interactive = !disabled && !demoBusy;
+  const checkLocked = useContext(CheckLockContext);
 
   const k = ageMode === 'k';
   const knifePx = k ? 80 : 64;
@@ -1323,7 +1326,8 @@ export function FractionCutWidget({
                   icon={<CheckIcon />}
                   tone="sun"
                   debounceMs={CHECK_DEBOUNCE_MS}
-                  disabled={!interactive || response === null}
+                  disabled={!interactive || response === null || checkLocked}
+                  className={CHECK_CLASS}
                   onPress={submit}
                   showLabel={false}
                 />

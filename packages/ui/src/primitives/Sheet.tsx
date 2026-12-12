@@ -40,8 +40,22 @@ export function Sheet({
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (!open) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+    // Opened on the next frame, not in the commit that shows it: making the page inert restyles
+    // all of it, and stacked on the commit that mounts the sheet (the island after placing a
+    // building) that frame ran long (#34, as the arrival card). The sheet is the same, one frame
+    // later. Closing stays immediate.
+    const show = () => {
+      if (dialog.isConnected && !dialog.open) dialog.showModal();
+    };
+    const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(show) : null;
+    if (frame === null) show();
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
   }, [open]);
 
   return (

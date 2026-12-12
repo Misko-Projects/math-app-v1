@@ -23,6 +23,18 @@ export async function waiting(page: Page): Promise<Screen> {
   return screen as unknown as Screen;
 }
 
+/**
+ * After a wrong try Check stays off until the child works on the item again (#34). A spec that
+ * tries an untouched widget again (a blind warm-up) first taps the widget's edge, as a child
+ * comes back to it: nothing on it changes, and Check is on again.
+ */
+export async function touchAgain(stage: Locator): Promise<void> {
+  const locked = stage.locator('.ni-widget[data-check-locked]');
+  if ((await locked.count()) === 0) return;
+  await locked.first().dispatchEvent('pointerdown');
+  await expect(stage.locator('.ni-widget[data-check-locked]')).toHaveCount(0);
+}
+
 /** How a spec answers each format it meets, in the real widget, right. */
 export const ANSWER: Record<string, (stage: Locator) => Promise<void>> = {
   // "What comes next?" on the number chart: the cell after the marked one, or, where the chart

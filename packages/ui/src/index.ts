@@ -74,6 +74,7 @@ export { VisuallyHidden } from './primitives/VisuallyHidden';
 export { CVD_FILTERS, type CvdFilter, simulateCvd } from './tokens/cvd';
 // Design tokens (TypeScript mirror of theme.css).
 export * from './tokens/tokens';
+export { CHECK_CLASS, CheckLockContext } from './widgets/checkLock';
 // Widget registry (02 §5.2, 03 §6.3); see widgets/README.md.
 export {
   createDemoController,

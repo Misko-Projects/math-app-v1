@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #30, the Bakery (W7): a first-grader whose family has built the Bakery (its rule is FRA.01 or
 // MUL.05 ready, which the parent's overrides give), and whose every skill but sharing by dealing
@@ -181,6 +181,7 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
   const oven = page.getByTestId('bakery-oven');
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

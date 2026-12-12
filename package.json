@@ -31,6 +31,7 @@
     "visual": "playwright test -c e2e/playwright.visual.config.ts",
     "soak": "pnpm browsers && playwright test -c e2e/soak/playwright.soak.config.ts",
     "soak:report": "node e2e/soak/report.mjs",
+    "soak:accept": "node e2e/soak/accept-run.mjs",
     "visual:update": "node scripts/visual-update.mjs",
     "narration:render": "pnpm content:build && pnpm --filter @number-island/narration render",
     "narration:audition": "pnpm --filter @number-island/narration audition",
@@ -42,7 +43,7 @@
     "preview:e2e": "pnpm --filter @number-island/web build && pnpm --filter @number-island/api preview:e2e",
     "bundle-size": "node scripts/bundle-size.mjs",
     "verify": "pnpm content:build && pnpm typecheck && pnpm lint && pnpm content:validate && pnpm test && pnpm build",
-    "soak:test": "node --test e2e/soak/audio-rules.test.mjs"
+    "soak:test": "node --test e2e/soak/audio-rules.test.mjs e2e/soak/accept.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

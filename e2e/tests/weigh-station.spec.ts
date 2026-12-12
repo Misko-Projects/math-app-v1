@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #32, the Weigh Station & Lookout (W11): a second-grader whose family has built the station (its
 // rule is ALG.01 ready, which the parent's overrides give), and whose every skill but the balance's
@@ -83,6 +83,7 @@ test('a second-grader plays a Weigh Station request with wrong and right answers
   expect(order).toEqual(order.map((_, k) => (k % 2 === 0 ? 'rope' : 'flag')));
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { learnerProjection, localEvents, seedLocalChild } from '../fixtures/localChild';
 import { quietNarration } from '../fixtures/quietNarration';
+import { touchAgain } from '../fixtures/workshopPlay';
 
 // #20 part 1: a child opens Practice Pier and plays real K items of three formats (tap-count,
 // numeral-pick, number-pad) with the real widgets. Every attempt lands in the local event log and
@@ -37,6 +38,7 @@ const attempts = async (page: Page) =>
 /** Presses the widget's Check after a jump in time, and returns the cue the pier then shows. */
 async function check(page: Page, stage: Locator, logged: number): Promise<string> {
   await page.clock.fastForward(3000);
+  await touchAgain(stage);
   await stage.getByRole('button', { name: 'Check' }).click();
   await expect.poll(async () => (await attempts(page)).length).toBe(logged + 1);
   const cue = page.getByTestId('pier-cue');

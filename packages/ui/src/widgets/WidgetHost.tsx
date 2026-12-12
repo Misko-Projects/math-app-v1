@@ -18,6 +18,7 @@ import {
   useMemo,
   useRef,
 } from 'react';
+import { CHECK_CLASS, CheckLockContext } from './checkLock';
 import { createDemoController, type WidgetDemo } from './demo';
 import { PlaceholderWidget } from './PlaceholderWidget';
 import { widgetRegistry } from './registry';
@@ -67,7 +68,23 @@ export interface WidgetHostProps {
    * placeholder counts, for a format without a widget). Once per mounted instance.
    */
   onWidgetMount?: () => void;
+  /**
+   * After a wrong try (#34): every "check" button stays off until the child works on the item
+   * again. Provided to the widgets as `CheckLockContext`.
+   */
+  checkLocked?: boolean;
+  /**
+   * The child's input on the widget, reported before the widget handles it: a pointer press, a
+   * click (a switch or screen reader activates with a click alone) or a key that is not on a
+   * "check" button (Enter, Tab and modifier keys excepted). Keys typed with nothing focused count
+   * too: a widget's number pad takes them from the page. The caller lifts `checkLocked` on it for
+   * a widget that does not trace a change, and stops a story's telling.
+   */
+  onAnswerInput?: () => void;
 }
+
+/** Keys that move focus or submit, and so never change an answer. */
+const NOT_INPUT_KEYS = new Set(['Enter', 'Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape']);
 
 /** Mounts with the widget beside it (inside its Suspense boundary), and says so. */
 function Mounted({ onMount }: { onMount: (() => void) | undefined }) {
@@ -117,6 +134,8 @@ export function WidgetHost({
   registry = widgetRegistry,
   className,
   onWidgetMount,
+  checkLocked = false,
+  onAnswerInput,
 }: WidgetHostProps) {
   const instanceKey = `${config.format}:${itemKey ?? ''}`;
   const fallbackDemo = useMemo(() => createDemoController(), []);
@@ -147,14 +166,34 @@ export function WidgetHost({
       </WidgetErrorBoundary>
     );
   }
+  const input = (target: EventTarget | null, key?: string) => {
+    if (!onAnswerInput || (key !== undefined && NOT_INPUT_KEYS.has(key))) return;
+    if (target instanceof Element && target.closest(`.${CHECK_CLASS}`)) return;
+    onAnswerInput();
+  };
+  const latestInput = useRef(input);
+  latestInput.current = input;
+  // Keys typed with nothing focused land on the page, where a widget's pad hears them.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target === document.body || e.target === document.documentElement)
+        latestInput.current(e.target, e.key);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, []);
   return (
     <div
       className={['ni-widget', className].filter(Boolean).join(' ')}
       data-format={config.format}
       data-tier={tier}
       data-registered={loader ? 'true' : 'false'}
+      data-check-locked={checkLocked ? 'true' : undefined}
+      onPointerDownCapture={(e) => input(e.target)}
+      onClickCapture={(e) => input(e.target)}
+      onKeyDownCapture={(e) => input(e.target, e.key)}
     >
-      {body}
+      <CheckLockContext.Provider value={checkLocked}>{body}</CheckLockContext.Provider>
     </div>
   );
 }

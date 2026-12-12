@@ -8,7 +8,11 @@
 //   on (voice, sfx or music) by following the graph the AudioManager builds (02 §5.5), its clip
 //   file for a voice line, its planned length, its gain path at start, and when it ended or was
 //   stopped; Web Speech utterances too (the fallback for a line without clips);
-// - `taps`: every pointerdown (the child's input), with the element's test id.
+// - `taps`: every pointerdown (the child's input), with the element's test id;
+// - `rejections`: every unhandled promise rejection and uncaught error event (with the console and
+//   Playwright's page errors, what the soak counts as an error);
+// - the app's own `first-problem` measures (tap → first widget, `island/firstProblem.ts`), taken
+//   from the performance timeline at each drain, with the page's time origin.
 //
 // The harness drains it (`drain`) so the arrays stay small over a 20-minute run.
 
@@ -42,6 +46,11 @@ export interface ProbeDrain {
   sounds: ProbeSound[];
   taps: { t: number; id: string }[];
   heap: number | null;
+  /** The page's `performance.timeOrigin` (epoch ms): t + origin is the wall clock. */
+  origin: number;
+  /** The app's first-problem measures since the last drain: tap at `t`, time to the widget `ms`. */
+  firstProblem: { t: number; ms: number }[];
+  rejections: { t: number; kind: 'rejection' | 'error'; text: string }[];
 }
 
 declare global {
@@ -51,6 +60,7 @@ declare global {
       frames: number[];
       sounds: ProbeSound[];
       taps: { t: number; id: string }[];
+      rejections: { t: number; kind: 'rejection' | 'error'; text: string }[];
       state: string;
     };
   }
@@ -59,10 +69,23 @@ declare global {
 /** The init script. Self-contained: Playwright serializes it into the page. */
 export function probe(): void {
   if (window.__soak) return;
-  const soak = { marks: [], frames: [], sounds: [], taps: [], state: '' } as NonNullable<
-    Window['__soak']
-  >;
+  const soak = {
+    marks: [],
+    frames: [],
+    sounds: [],
+    taps: [],
+    rejections: [],
+    state: '',
+  } as NonNullable<Window['__soak']>;
   window.__soak = soak;
+  const why = (x: unknown) =>
+    String(x instanceof Error ? `${x.name}: ${x.message}` : (x ?? 'unknown')).slice(0, 400);
+  window.addEventListener('unhandledrejection', (e) => {
+    soak.rejections.push({ t: performance.now(), kind: 'rejection', text: why(e.reason) });
+  });
+  window.addEventListener('error', (e) => {
+    soak.rejections.push({ t: performance.now(), kind: 'error', text: why(e.error ?? e.message) });
+  });
 
   // ---- the screen's state, once per frame ----
   const q = (sel: string) => document.querySelector(sel);
@@ -83,8 +106,10 @@ export function probe(): void {
       const hint = q('[role="dialog"][aria-label="A picture to help you"]') ? ':hint' : '';
       // ':w' once a widget is mounted (the moment the app's first-problem timer stops, 05 §2).
       // With it, the widget's format (`:f=<format>`), so a praise line can be told by format (#34).
+      // Not while its code still loads: the wrapper then holds only the Suspense fallback.
       const w = pier.querySelector('.ni-widget');
-      const widget = w ? `:f=${w.getAttribute('data-format') ?? '?'}:w` : '';
+      const loaded = w !== null && w.querySelector('.ni-widget__loading') === null;
+      const widget = w ? `:f=${w.getAttribute('data-format') ?? '?'}${loaded ? ':w' : ''}` : '';
       return `pier:${phase}:${cue}${hint}${widget}`;
     }
     if (q('[data-testid="child-home"]')) {
@@ -312,7 +337,22 @@ export function drainScript(): ProbeDrain {
   const s = window.__soak;
   const now = performance.now();
   const perf = performance as Performance & { memory?: { usedJSHeapSize: number } };
-  if (!s) return { now, marks: [], frames: [], sounds: [], taps: [], heap: null };
+  const origin = performance.timeOrigin;
+  const measures = performance.getEntriesByName('first-problem', 'measure');
+  const firstProblem = measures.map((m) => ({ t: m.startTime, ms: m.duration }));
+  performance.clearMeasures('first-problem');
+  if (!s)
+    return {
+      now,
+      marks: [],
+      frames: [],
+      sounds: [],
+      taps: [],
+      heap: null,
+      origin,
+      firstProblem,
+      rejections: [],
+    };
   // A sound that may still end is kept for the next drain (and reported once it has ended, or
   // when it is 60 s old).
   const done = s.sounds.filter((x) => x.end !== null || x.bus === 'music' || now - x.t > 60_000);
@@ -324,9 +364,13 @@ export function drainScript(): ProbeDrain {
     sounds: done,
     taps: s.taps,
     heap: perf.memory?.usedJSHeapSize ?? null,
+    origin,
+    firstProblem,
+    rejections: s.rejections,
   };
   s.marks = [];
   s.frames = [];
   s.taps = [];
+  s.rejections = [];
   return out;
 }

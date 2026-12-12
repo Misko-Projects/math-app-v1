@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #33, the Puzzle Tower (W13): a third-grader whose family has built the tower (it opens from
 // grade 1) and whose every skill but the balance puzzle's (PUZ.05) a parent marked mastered gets
@@ -94,6 +94,7 @@ for (const ending of ['summary', 'home'] as const)
     await expect(star).toHaveAttribute('data-closed', 'false');
     const check = async () => {
       await page.clock.fastForward(3000);
+      await touchAgain(stage);
       const button = stage.getByRole('button', { name: 'Check' });
       if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
     };

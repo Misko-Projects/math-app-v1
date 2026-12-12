@@ -44,7 +44,7 @@ Measured locally, with no third-party analytics:
 | Metric | Target |
 |---|---|
 | Time from opening the app to the first math interaction (returning child) | ≤ 10 s |
-| Math density (share of active session time spent in math interactions) | ≥ 70% |
+| Math density (share of active session time spent in math interactions; per returning play session, 04 §7a) | ≥ 70% |
 | Rolling first-try accuracy per child | 80–90% (K: 85–90%) |
 | Child-initiated sessions per week (parent-observed) | ≥ 4 in the first month |
 | Sessions ending naturally (wind-down) vs. abandoned | ≥ 80% natural |

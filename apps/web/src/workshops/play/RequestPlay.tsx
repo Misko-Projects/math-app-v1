@@ -168,6 +168,16 @@ export function RequestPlay({
     showPhase(p);
   }, []);
   const [cue, setCue] = useState<Cue | null>(null);
+  // Check stays off after a wrong try until the child changes the answer (#34): the widget's
+  // "check" is disabled, and the same answer sent again (a widget's keyboard path) is dropped.
+  const [checkLocked, showCheckLocked] = useState(false);
+  const wrongAnswer = useRef<string | null>(null);
+  // A reader's story problem is being told (06 §5): the telling stops at the first input.
+  const telling = useRef(false);
+  const lockCheck = useCallback((response: ResponseValue | null) => {
+    wrongAnswer.current = response ? JSON.stringify(response) : null;
+    showCheckLocked(response !== null);
+  }, []);
   const [given, setGiven] = useState<SceneMoment['given']>(null);
   /** The task whose lesson turn was just answered wrong (no cue shows for it). */
   const [missed, setMissed] = useState<string | number | null>(null);
@@ -322,6 +332,7 @@ export function RequestPlay({
     setCue(null);
     setLine(null);
     setPicture(null);
+    lockCheck(null);
     setPhase('prompt');
     const ready = () => {
       if (!alive) return;
@@ -349,16 +360,22 @@ export function RequestPlay({
       // The telling's end runs the clock only while nothing has taken over since: a hint the child
       // asks for cuts the prompt short, and its own line's end runs the clock (02 §5.6 "Latency").
       const takenOver = () => playing.current !== opening;
+      telling.current = item.widget.format === 'story-problem';
       const done = () => {
+        // A telling of an item that is gone must not end the next item's.
+        if (!gone()) telling.current = false;
         if (!gone() && !takenOver()) time.go();
       };
-      // A story's next line starts only while the child has neither started nor asked for a hint.
-      tellItem(audio, item, () => gone() || touched.current !== begun || takenOver()).then(
-        done,
-        done,
-      );
+      // A story's next line starts only while the child has neither started nor asked for a hint,
+      // and while the first input has not stopped the telling (a press, before any traced move).
+      tellItem(
+        audio,
+        item,
+        () => gone() || !telling.current || touched.current !== begun || takenOver(),
+      ).then(done, done);
       return () => {
         alive = false;
+        telling.current = false;
         playing.current += 1;
       };
     }
@@ -371,7 +388,7 @@ export function RequestPlay({
       alive = false;
       playing.current += 1;
     };
-  }, [item, audio, setPhase, time, span]);
+  }, [item, audio, setPhase, time, span, lockCheck]);
 
   /** Speaks a line with its words in the bubble; resolves when it has been said. */
   const sayLine = useCallback(
@@ -652,6 +669,11 @@ export function RequestPlay({
       end(runner);
       return;
     }
+    if (wrongAnswer.current !== null) {
+      // Check is off until the answer changes: the same wrong answer is not sent again.
+      if (JSON.stringify(response) === wrongAnswer.current) return;
+      lockCheck(null);
+    }
     if (item) setGiven({ widget: item.widget, response });
     setPhase('checking');
     setLine(null);
@@ -679,6 +701,7 @@ export function RequestPlay({
         );
       });
       if (fb.retry) {
+        lockCheck(response);
         audio.sfx('knock');
         setCue({ kind: 'again', say: fb.say.key });
         const again = runner.next() as PierTask | null;
@@ -912,7 +935,19 @@ export function RequestPlay({
       }
       onWidgetMount={firstProblem.shown}
       onResponse={onResponse}
+      checkLocked={checkLocked}
+      onAnswerInput={() => {
+        if (phaseNow.current !== 'answer' && phaseNow.current !== 'turn') return;
+        lockCheck(null);
+        // A reader's first input stops the story being told (06 §5), before the widget's own
+        // read-aloud of the same tap can start.
+        if (telling.current) {
+          telling.current = false;
+          audio.cancelSpeech?.();
+        }
+      }}
       onInteract={(e) => {
+        if (phaseNow.current === 'answer' || phaseNow.current === 'turn') lockCheck(null);
         idle.current?.touch();
         trace.current.push(e);
         touched.current += 1;

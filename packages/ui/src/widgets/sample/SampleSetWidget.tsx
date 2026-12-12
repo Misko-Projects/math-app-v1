@@ -1,5 +1,13 @@
 import type { WidgetAction } from '@number-island/shared';
-import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
 import {
@@ -12,6 +20,7 @@ import { BigButton } from '../../primitives/BigButton';
 import { CheckIcon, HandPointerIcon } from '../../primitives/icons';
 import { NumberDisplay } from '../../primitives/NumberDisplay';
 import { CHECK_DEBOUNCE_MS, DURATION_MS } from '../../tokens/tokens';
+import { CHECK_CLASS, CheckLockContext } from '../checkLock';
 import { useWidgetDemo, wait } from '../demo';
 import type { ConfigFor, WidgetProps } from '../types';
 
@@ -192,6 +201,7 @@ export function SampleSetWidget({
   const pile = allIds.filter((id) => !inBasket.includes(id));
   const full = inBasket.length >= capacity;
   const interactive = tier === 'concrete' && !disabled && !demoBusy;
+  const checkLocked = useContext(CheckLockContext);
   const pebbleName = narrationText('ui.widget.pebble');
 
   const addToBasket = useCallback(
@@ -419,7 +429,8 @@ export function SampleSetWidget({
             icon={<CheckIcon />}
             tone="sun"
             debounceMs={CHECK_DEBOUNCE_MS}
-            disabled={!interactive}
+            disabled={!interactive || checkLocked}
+            className={CHECK_CLASS}
             onPress={() =>
               onResponse({
                 kind: 'state',

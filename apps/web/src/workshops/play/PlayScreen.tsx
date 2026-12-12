@@ -121,6 +121,8 @@ export function PlayItemScreen({
   onWidgetMount,
   onResponse,
   onInteract,
+  checkLocked,
+  onAnswerInput,
   action,
 }: {
   /** A themed workshop's id, on the frame. */
@@ -170,6 +172,9 @@ export function PlayItemScreen({
   onWidgetMount?: () => void;
   onResponse: (response: ResponseValue) => void;
   onInteract: (event: InteractionEvent) => void;
+  /** After a wrong try, Check stays off until the child changes the answer (#34; `WidgetHost`). */
+  checkLocked?: boolean;
+  onAnswerInput?: () => void;
 }) {
   const guide = useGuide();
   // The helper folds the bubble only when it holds other words than the question's.
@@ -267,6 +272,8 @@ export function PlayItemScreen({
           onWidgetMount={onWidgetMount}
           onResponse={onResponse}
           onInteract={onInteract}
+          checkLocked={checkLocked}
+          onAnswerInput={onAnswerInput}
         />
       )}
     </PlayFrame>

@@ -35,6 +35,11 @@ export interface WorkshopPlan {
    * work from the start get a new child's request as their specs seed it.
    */
   mastered?: string[];
+  /**
+   * The child not marked advanced, as the workshop's own spec seeds it: an advanced child's grade
+   * prior is a grade up (04 §5), and with it the planner sends these requests to another workshop.
+   */
+  advanced?: false;
   /** Extra events (the orchard's placement, the first home). */
   extra?: (childId: string) => SeedEvent[];
 }
@@ -65,6 +70,7 @@ export const WORKSHOPS: WorkshopPlan[] = [
     skillGrade: 'K',
     build: null,
     mastered: ['CNT.01'],
+    advanced: false,
   },
   {
     id: 'ten-boat-dock',
@@ -73,6 +79,7 @@ export const WORKSHOPS: WorkshopPlan[] = [
     skillGrade: 'K',
     build: 'ten-boat-dock',
     extra: (c) => [placed(c, 'shell-cottage', [3, 4])],
+    advanced: false,
   },
   {
     id: 'treasure-beach',
@@ -185,7 +192,7 @@ export async function seedTour(
   more: readonly SeedEvent[] = [],
 ): Promise<void> {
   const child = CHILDREN[grade];
-  await seedLocalChild(page, child);
+  await seedLocalChild(page, w.advanced === false ? { ...child, advanced: false } : child);
   const c = child.id;
   const events: SeedEvent[] = [
     ...(w.extra?.(c) ?? []).filter(
@@ -349,22 +356,31 @@ export async function pickRequest(
   which: 'first' | 'recommended',
   /** The materials of the workshop wanted: the card whose pictures show one of them. */
   makes: string[] = [],
-): Promise<{ id: string | null; workshop: string }> {
+  /**
+   * For a workshop that makes nothing of its own (the Practice Pier, the Puzzle Tower's decor):
+   * the card whose place tag is its building, that is a request the island routes there.
+   */
+  place?: string,
+): Promise<{ id: string | null; workshop: string; matched: boolean }> {
   const all = page.getByTestId('requests').locator('[data-request]');
-  const making = makes.length
+  const want = makes.length
+    ? makes.map((m) => `[data-picture="material/${m}"]`).join(', ')
+    : place
+      ? `[data-place="${place}"]`
+      : null;
+  const making = want
     ? page
         .getByTestId('requests')
         .locator('li')
-        .filter({
-          has: page.locator(makes.map((m) => `[data-picture="material/${m}"]`).join(', ')),
-        })
+        .filter({ has: page.locator(want) })
         .locator('[data-request]')
     : null;
   const recommended = page.locator(
     '[data-testid="requests"] [data-request][data-recommended="true"]',
   );
+  const matched = making !== null && (await making.count()) > 0;
   const card =
-    making && (await making.count()) > 0
+    making && matched
       ? making.first()
       : which === 'recommended' && (await recommended.count()) > 0
         ? recommended.first()
@@ -373,7 +389,7 @@ export async function pickRequest(
   await card.click();
   await page.waitForURL(/\/workshop\//, { timeout: 30_000 });
   const workshop = /\/workshop\/([^/?#]+)/.exec(page.url())?.[1] ?? '?';
-  return { id, workshop };
+  return { id, workshop, matched };
 }
 
 /** After the parade: its "Okay!" (or whatever ends it), back on the island. */

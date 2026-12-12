@@ -13,7 +13,34 @@ pnpm soak --grep "tour K"      # one grade's workshops
 pnpm soak:report m             # out/soak.md and out/soak.json for pass "m"
 pnpm soak:test                 # unit tests for the report's audio rules (lines, overlaps, effects)
 node e2e/soak/itemloop.mjs before after   # the item loop (#34): density old/new, prompt→answerable, locked after wrong, guide, praise by format
+pnpm soak:accept               # the acceptance (#34): accept tours + first runs, then accept.mjs (exit 1 on a miss)
+SOAK_PASS=s20 pnpm soak --grep "^soak "   # the 20-minute soak per grade; then: node e2e/soak/accept.mjs s20
 ```
+
+**Acceptance (`accept.mjs`).** From the app's own telemetry only, gated on every returning
+session (the accept tours): math density is `session.ended.mathMs / activeMs` of the run's
+session (04 §7a), at least 70%; first problem is the app's `first-problem` performance measure
+(tap on a request → its first widget mounted, `island/firstProblem.ts`, 05 §2), at most 10 s.
+RESULT is PASS when every gated run passes (a pass with none is a miss). Beside them, not gated: tap → first answerable,
+and session start → first answerable (⚠ over 10 s). Errors are console errors, page errors
+(uncaught exceptions; Playwright reports unhandled rejections there too) and the probe's own
+`unhandledrejection` / `error` events; console warnings are listed once per class. A soak run
+passes with zero errors. Tables: `out/report-accept-<pass>.md` and `.json`.
+
+A measure that is missing or not a number is a miss, never a pass, and so is a run file of the
+pass that cannot be read. A pass's files are the ones whose recorded `pass` is its name. An accept
+tour plays a request card that shows its workshop's material, or, for a workshop that makes none
+of its own, whose place tag is its building; with no such card the tour fails and the report
+misses it. The Lantern Grove and Ten-Boat Dock tours seed a child not marked advanced, as their
+own specs do: an advanced child's grade prior is a grade up (04 §5), and the planner then sends
+their requests elsewhere. `pnpm soak:accept` (`accept-run.mjs`) first removes the run files of an
+earlier invocation of the pass, then runs the pass and the report, and fails if any run did not
+complete even when the rest would pass.
+
+First runs are played and printed with where their time went (onboarding, placement, play), not
+gated: a first day is the onboarding session: it ends at the first build; reported, not held to
+the 70% bar (04 §7a). They use the child's default session length (`settings.ts`, K 10 min). A
+first run with errors still misses.
 
 Runs (`soak.spec.ts`):
 
@@ -23,7 +50,9 @@ Runs (`soak.spec.ts`):
 - `plain <grade>`: one session at a believable level and default settings, the recommended request
   again and again until the app's own wind-down. Its `session.ended` gives the math density.
 - `first-run <grade>`: a new child from the guide chooser to the first sunset.
-- `soak K`: plain sessions back to back for `SOAK_MINUTES` (20), heap at each session end.
+- `accept tour <grade> <workshop>`: one request in each workshop on the grade's level, then the
+  island's exit (the session ends, `child-exit`), for `pnpm soak:accept`.
+- `soak <grade>`: plain sessions back to back for `SOAK_MINUTES` (20), heap at each session end.
 
 Environment:
 

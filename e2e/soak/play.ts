@@ -35,6 +35,8 @@ export interface RequestLog {
   items: ItemLog[];
   end: Screen | 'stuck';
   stuck?: string;
+  /** The card picked shows the wanted workshop's material (no fallback to another card). */
+  matched?: boolean;
 }
 
 const sleep = (page: Page, ms: number) => page.waitForTimeout(ms);

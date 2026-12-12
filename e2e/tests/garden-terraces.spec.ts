@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #30, the Garden Terraces (W6): a third-grader whose family has built the garden (its rule is
 // MUL.02 ready, which the parent's overrides give), and whose every skill but breaking a factor
@@ -112,6 +112,7 @@ test('a child plays a Garden Terraces request with wrong and right answers: the 
   const shed = page.getByTestId('garden-shed');
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

@@ -83,8 +83,12 @@ async function oneRequest(
   rec: Recorder,
   how: 'first' | 'recommended' | 'festival',
   makes: string[] = [],
+  place?: string,
 ): Promise<RequestLog> {
-  let picked: { id: string | null; workshop: string } = { id: null, workshop: 'festival' };
+  let picked: { id: string | null; workshop: string; matched?: boolean } = {
+    id: null,
+    workshop: 'festival',
+  };
   if (how !== 'festival') {
     // What the island offered (the report says why a request went where it went).
     const offered = await page
@@ -97,7 +101,7 @@ async function oneRequest(
       )
       .catch(() => []);
     await rec.note('offered', offered);
-    picked = await pickRequest(page, how, makes);
+    picked = await pickRequest(page, how, makes, place);
   }
   await rec.note('request-start', picked);
   const log = await playRequest(page, {
@@ -107,6 +111,7 @@ async function oneRequest(
     tick: () => rec.drain(),
   });
   log.requestId = picked.id;
+  log.matched = picked.matched;
   if (how !== 'festival') log.workshop = picked.workshop;
   await rec.note('request-end', log);
   if (log.end === 'summary') {
@@ -233,6 +238,56 @@ for (const grade of GRADES) {
     });
   }
 
+  // The acceptance (#34, `pnpm soak:accept`): one request in each workshop the grade plays at
+  // its level, then the island's own exit, so the session ends and `session.ended` gives the
+  // app's math density; the app's first-problem measure gives tap -> first widget.
+  for (const w of WORKSHOPS.filter((x) => onLevel(x) === grade)) {
+    test(`accept tour ${grade} ${w.id}`, async ({ page }) => {
+      test.setTimeout(15 * 60_000);
+      const rec = await recorded(page, {
+        run: runName('accept', grade, w.id),
+        kind: 'tour',
+        grade,
+        workshop: w.id,
+        pass: PASS,
+      });
+      try {
+        await seedTour(page, grade, w, []);
+        await rec.note('meta', {
+          onLevel: true,
+          skill: w.skill,
+          full: false,
+          accept: true,
+          // The child seeded: the grade's advanced child, or one not marked advanced (island.ts).
+          advanced: w.advanced !== false && CHILDREN[grade].advanced === true,
+        });
+        await enter(page, CHILDREN[grade].name);
+        await rec.note('home');
+        expect(await settleHome(page)).not.toBeNull();
+        await page.waitForTimeout(2000);
+        // Its card: one showing its material, or for a workshop that makes none of its own, one
+        // whose place tag is its building.
+        const log = await oneRequest(page, rec, 'first', w.makes, `building/${w.id}`);
+        await rec.note('routed', { wanted: w.id, playedIn: log.workshop, matched: log.matched });
+        // The request played is one for this workshop's material, never a stand-in card.
+        expect(log.matched, `a request card for ${w.id}`).toBe(true);
+        expect(log.end, log.stuck ?? '').toBe('summary');
+        expect(await settleHome(page)).not.toBeNull();
+        // Back on the island: a film of the request (#34) runs from request-start to here.
+        await rec.note('home-again');
+        await page.waitForTimeout(1500);
+        // The island's exit: the session ends (`child-exit`) and the picker shows.
+        await page.getByTestId('child-home').getByRole('button', { name: 'Go home' }).click();
+        await expect(
+          page.getByRole('button', { name: CHILDREN[grade].name, exact: true }),
+        ).toBeVisible({ timeout: 60_000 });
+        await rec.note('session-ended');
+      } finally {
+        await rec.save();
+      }
+    });
+  }
+
   test(`plain ${grade}`, async ({ page }) => {
     test.setTimeout(45 * 60_000);
     const rec = await recorded(page, {
@@ -271,6 +326,7 @@ for (const grade of GRADES) {
         placement: true,
       };
       await seedLocalChild(page, child);
+      await rec.note('meta', { advanced: child.advanced === true });
       await firstRun(page, rec, child);
     } finally {
       await rec.save();
@@ -302,42 +358,43 @@ async function plainSession(page: Page, rec: Recorder): Promise<number> {
   return played;
 }
 
-test('soak K', async ({ page }) => {
-  const minutes = Number(process.env.SOAK_MINUTES ?? 20);
-  test.setTimeout((minutes + 25) * 60_000);
-  const rec = await recorded(page, {
-    run: runName('soak', 'K'),
-    kind: 'soak',
-    grade: 'K',
-    workshop: null,
-    pass: PASS,
-  });
-  try {
-    const child = CHILDREN.K;
-    await seedLocalChild(page, child);
-    await rec.heap('start');
-    const until = Date.now() + minutes * 60_000;
-    let sessions = 0;
-    // The loop's length is the soak's length: nothing is asserted on time.
-    while (Date.now() < until) {
-      // The picker (after a sunset), behind "Tap to start" only the first time.
-      const card = page.getByRole('button', { name: child.name, exact: true });
-      const start = page.getByTestId('tap-to-start');
-      await expect(start.or(card).first()).toBeVisible({ timeout: 60_000 });
-      if (await start.isVisible()) await start.click();
-      await card.click();
-      await expect(page.getByTestId('child-home')).toBeVisible({ timeout: 30_000 });
-      await plainSession(page, rec);
-      expect(await untilSunsetEnds(page, rec)).toBe(true);
-      sessions += 1;
-      await rec.heap(`session ${sessions} end`);
+for (const grade of GRADES)
+  test(`soak ${grade}`, async ({ page }) => {
+    const minutes = Number(process.env.SOAK_MINUTES ?? 20);
+    test.setTimeout((minutes + 25) * 60_000);
+    const rec = await recorded(page, {
+      run: runName('soak', grade),
+      kind: 'soak',
+      grade,
+      workshop: null,
+      pass: PASS,
+    });
+    try {
+      const child = CHILDREN[grade];
+      await seedLocalChild(page, child);
+      await rec.heap('start');
+      const until = Date.now() + minutes * 60_000;
+      let sessions = 0;
+      // The loop's length is the soak's length: nothing is asserted on time.
+      while (Date.now() < until) {
+        // The picker (after a sunset), behind "Tap to start" only the first time.
+        const card = page.getByRole('button', { name: child.name, exact: true });
+        const start = page.getByTestId('tap-to-start');
+        await expect(start.or(card).first()).toBeVisible({ timeout: 60_000 });
+        if (await start.isVisible()) await start.click();
+        await card.click();
+        await expect(page.getByTestId('child-home')).toBeVisible({ timeout: 30_000 });
+        await plainSession(page, rec);
+        expect(await untilSunsetEnds(page, rec)).toBe(true);
+        sessions += 1;
+        await rec.heap(`session ${sessions} end`);
+      }
+      await rec.note('soak', { sessions, minutes });
+      await rec.heap('end');
+    } finally {
+      await rec.save();
     }
-    await rec.note('soak', { sessions, minutes });
-    await rec.heap('end');
-  } finally {
-    await rec.save();
-  }
-});
+  });
 
 /** A new child's first day: guide, character, the island's name, the boxes, the first home. */
 async function firstRun(page: Page, rec: Recorder, child: LocalChild) {

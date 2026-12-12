@@ -9,7 +9,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { ANSWER, type Screen } from '../fixtures/workshopPlay';
+import { ANSWER, type Screen, touchAgain } from '../fixtures/workshopPlay';
 import { expectNoAxeViolations } from '../support/axe';
 import { giveStubToken, openStubbedParentArea, stubParentServer } from '../support/parentGateStub';
 
@@ -225,6 +225,8 @@ test('golden journey 5: wrong answers bring hints, an easier tier and an alert f
       } else if (format === 'make-set') {
         // Some runs reach a make-set item (the plan depends on timing): its untouched raft is a
         // wrong answer, as in lantern-grove.spec.ts. Never pictorial, it cannot fake a step-down.
+        // Tried again, it is touched first: Check stays off after a wrong try until then (#34).
+        await touchAgain(stage);
       } else {
         const answer = ANSWER[format];
         if (!answer)

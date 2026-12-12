@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #29, the Brick Factory (W5): a second-grader whose family has built the factory (its rule is
 // CPS.04 practiced, which the parent's overrides give), and whose every skill but adding two-digit
@@ -81,6 +81,7 @@ test('a child plays a Brick Factory request with wrong and right answers: the lu
   const oven = page.getByTestId('factory-kiln-oven');
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

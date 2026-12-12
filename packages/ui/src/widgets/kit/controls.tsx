@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -18,6 +19,7 @@ import {
 import { BigButton } from '../../primitives/BigButton';
 import { CheckIcon } from '../../primitives/icons';
 import { CHECK_DEBOUNCE_MS } from '../../tokens/tokens';
+import { CHECK_CLASS, CheckLockContext } from '../checkLock';
 import { wait } from '../demo';
 import './kit.css';
 
@@ -44,20 +46,20 @@ export interface CheckButtonProps {
 
 /** The widget's "check" button: debounced ≥ 400 ms (06 §4), icon-only with a spoken label in K. */
 export function CheckButton({ onPress, disabled, invited, compact }: CheckButtonProps) {
+  // After a wrong try the host keeps Check off until the child changes the answer (#34).
+  const locked = useContext(CheckLockContext);
   return (
     <BigButton
       label="ui.btn.check"
       icon={<CheckIcon />}
       tone="sun"
       debounceMs={CHECK_DEBOUNCE_MS}
-      disabled={disabled}
+      disabled={disabled || locked}
       onPress={onPress}
       showLabel={compact ? false : undefined}
-      className={
-        [compact ? 'ni-check--compact' : '', invited ? 'ni-invite' : '']
-          .filter(Boolean)
-          .join(' ') || undefined
-      }
+      className={[CHECK_CLASS, compact ? 'ni-check--compact' : '', invited ? 'ni-invite' : '']
+        .filter(Boolean)
+        .join(' ')}
     />
   );
 }
