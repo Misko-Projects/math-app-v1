@@ -9,7 +9,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #28, Treasure Beach (W4): a first-grader whose family has built the beach (its rule is a road
 // of 20; the spec places it), and whose every skill but placing numbers on 0–20 and 0–100 lines
@@ -68,6 +68,7 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
   const dig = page.getByTestId('beach-dig');
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

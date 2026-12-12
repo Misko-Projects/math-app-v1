@@ -67,6 +67,32 @@ describe('WidgetHost: the check lock (#34)', () => {
     expect(onAnswerInput).toHaveBeenCalledTimes(2);
   });
 
+  it('reports a click alone (a switch or screen reader activates with no pointer press)', async () => {
+    const { view, onAnswerInput } = host(false);
+    fireEvent.click(await view.findByText('check'));
+    expect(onAnswerInput).not.toHaveBeenCalled();
+    fireEvent.click(view.getByText('piece'));
+    expect(onAnswerInput).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a key typed with nothing focused (a pad hears it from the page), not Enter', async () => {
+    const { view, onAnswerInput } = host(true);
+    await view.findByText('piece');
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(onAnswerInput).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: '1' });
+    expect(onAnswerInput).toHaveBeenCalledTimes(1);
+    // A key on a control outside the widget is not the widget's input.
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    fireEvent.keyDown(outside, { key: '1' });
+    outside.remove();
+    expect(onAnswerInput).toHaveBeenCalledTimes(1);
+    view.unmount();
+    fireEvent.keyDown(document.body, { key: '2' });
+    expect(onAnswerInput).toHaveBeenCalledTimes(1);
+  });
+
   it('reports input while unlocked too (a story stops at the first input)', async () => {
     const { view, onAnswerInput } = host(false);
     fireEvent.pointerDown(await view.findByText('piece'));

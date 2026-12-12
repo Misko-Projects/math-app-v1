@@ -74,9 +74,11 @@ export interface WidgetHostProps {
    */
   checkLocked?: boolean;
   /**
-   * The child's input on the widget, reported before the widget handles it: a pointer press or a
-   * key that is not on a "check" button (Enter, Tab and modifier keys excepted). The host lifts
-   * `checkLocked` on it for a widget that does not trace a change, and stops a story's telling.
+   * The child's input on the widget, reported before the widget handles it: a pointer press, a
+   * click (a switch or screen reader activates with a click alone) or a key that is not on a
+   * "check" button (Enter, Tab and modifier keys excepted). Keys typed with nothing focused count
+   * too: a widget's number pad takes them from the page. The caller lifts `checkLocked` on it for
+   * a widget that does not trace a change, and stops a story's telling.
    */
   onAnswerInput?: () => void;
 }
@@ -164,11 +166,22 @@ export function WidgetHost({
       </WidgetErrorBoundary>
     );
   }
-  const input = (target: EventTarget, key?: string) => {
+  const input = (target: EventTarget | null, key?: string) => {
     if (!onAnswerInput || (key !== undefined && NOT_INPUT_KEYS.has(key))) return;
     if (target instanceof Element && target.closest(`.${CHECK_CLASS}`)) return;
     onAnswerInput();
   };
+  const latestInput = useRef(input);
+  latestInput.current = input;
+  // Keys typed with nothing focused land on the page, where a widget's pad hears them.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target === document.body || e.target === document.documentElement)
+        latestInput.current(e.target, e.key);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, []);
   return (
     <div
       className={['ni-widget', className].filter(Boolean).join(' ')}
@@ -177,6 +190,7 @@ export function WidgetHost({
       data-registered={loader ? 'true' : 'false'}
       data-check-locked={checkLocked ? 'true' : undefined}
       onPointerDownCapture={(e) => input(e.target)}
+      onClickCapture={(e) => input(e.target)}
       onKeyDownCapture={(e) => input(e.target, e.key)}
     >
       <CheckLockContext.Provider value={checkLocked}>{body}</CheckLockContext.Provider>

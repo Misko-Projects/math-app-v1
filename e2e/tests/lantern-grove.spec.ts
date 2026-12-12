@@ -6,7 +6,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { quietNarration } from '../fixtures/quietNarration';
-import { ANSWER, waiting } from '../fixtures/workshopPlay';
+import { ANSWER, touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #27, Lantern Grove (W2): a kindergartner who can count to ten (CNT.01, marked mastered by a
 // parent) gets the grove's request: tap-count, make-set and numeral-pick, opened by the lesson of
@@ -50,6 +50,7 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
   const tray = page.getByTestId('grove-tray');
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     await stage.getByRole('button', { name: 'Check' }).click();
   };
   /** A guess: the first card, then the next; make-set's untouched raft (never the answer). */

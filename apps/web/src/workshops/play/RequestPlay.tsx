@@ -935,7 +935,7 @@ export function RequestPlay({
       onResponse={onResponse}
       checkLocked={checkLocked}
       onAnswerInput={() => {
-        if (phaseNow.current !== 'answer') return;
+        if (phaseNow.current !== 'answer' && phaseNow.current !== 'turn') return;
         lockCheck(null);
         // A reader's first input stops the story being told (06 §5), before the widget's own
         // read-aloud of the same tap can start.
@@ -945,7 +945,7 @@ export function RequestPlay({
         }
       }}
       onInteract={(e) => {
-        if (phaseNow.current === 'answer') lockCheck(null);
+        if (phaseNow.current === 'answer' || phaseNow.current === 'turn') lockCheck(null);
         idle.current?.touch();
         trace.current.push(e);
         touched.current += 1;
