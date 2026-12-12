@@ -27,7 +27,13 @@
 // is quiet.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { type Browser, type BrowserContextOptions, type Page, test } from '@playwright/test';
+import {
+  type Browser,
+  type BrowserContextOptions,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
 import { type LocalChild, seedLocalChild } from '../fixtures/localChild';
 
 const RUNS = Number(process.env.PERF_RUNS ?? 5);
@@ -50,8 +56,9 @@ const CHILDREN: { label: string; child: LocalChild }[] = [
 const TARGETS = {
   picker: '[data-testid="tap-to-start"]',
   island: '[data-testid="requests"] [data-request]',
-  // The widget itself, loaded: WidgetHost draws .ni-widget around a loading mark first.
-  widget: '.ni-widget:not(:has(.ni-widget__loading))',
+  // The widget itself, loaded: WidgetHost draws .ni-widget around a loading mark first, and
+  // around the coming-soon placeholder when the widget fails to load (that run fails, below).
+  widget: '.ni-widget:not(:has(.ni-widget__loading, .ni-placeholder))',
 } as const;
 type Target = keyof typeof TARGETS;
 
@@ -211,6 +218,7 @@ async function run(
     const island = await interactive(page, 'island', await lastTap(page));
     await page.getByTestId('requests').locator('[data-request]').first().tap();
     const widget = await interactive(page, 'widget', await lastTap(page));
+    expect(await page.locator('.ni-placeholder').count(), 'the widget, not its fallback').toBe(0);
     const firstProblem =
       (await state(page)).measures.filter((m) => m.name === 'first-problem').at(-1)?.duration ??
       null;
