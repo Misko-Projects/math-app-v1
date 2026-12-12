@@ -245,6 +245,10 @@ describe('acceptance rules reject what they should', () => {
     expect(provesSize(story(`const s = 'expectTargetSize';`))).toBe(false);
     // Where a tap lands is not a size.
     expect(provesSize(story(`await expectHit(button);`))).toBe(false);
+    // Gaps alone leave the controls' size unmeasured (#35).
+    expect(provesSize(story(`await expectTargetGaps([a, b]);`))).toBe(false);
+    expect(provesSize(story(`await expectTarget(handle, 'k', 'the handle');`))).toBe(true);
+    expect(provesSize(story(`await expectControls(root, 'k');`))).toBe(true);
     const noPlay = stories(
       `export const S: Story = { args: { x: expectTargetSize(b) } };`,
     )[0] as Story;

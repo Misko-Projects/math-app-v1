@@ -138,10 +138,12 @@ export const SPEECH = {
     [...body.matchAll(SPEECH_EXPECT)].some((m) => !SILENT(m[1] ?? '', m[2] ?? '')),
 };
 /**
- * The size rules of 06 §4–§6: hit-target size and gaps, as the story helpers measure them
- * (`expectHit` only checks where a tap lands, so it is not a size check).
+ * The size rules of 06 §4–§6, as the story helpers measure them: a target's width and height
+ * (`expectTargetSize`, `expectTarget`, or `expectControls`, which also checks the gaps). Gaps alone
+ * (`expectTargetGaps`) leave the controls' size unmeasured, and `expectHit` only checks where a
+ * tap lands (#35).
  */
-export const SIZE = /expectTarget(Size|Gaps)?\(|expectControls\(/;
+export const SIZE = /expectTarget(Size)?\(|expectControls\(/;
 
 /** Removes comments, so a rule never matches prose. Keeps strings (a URL has no `//` here). */
 export function stripComments(src: string): string {
