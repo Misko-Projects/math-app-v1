@@ -112,18 +112,20 @@ async function localEvent(page: Page, type: string, childId: string) {
 }
 
 /**
- * The Storehouse on screen and the local log it was drawn from: read again until no event arrived
- * (a sync) while the piles were read.
+ * The Storehouse on screen and the local log it was drawn from: read twice, again until no event
+ * arrived (a sync) meanwhile and both reads agree. The screen is a live query of the log, a render
+ * behind a write: the second read, the sheet opened again later, shows what the first missed.
  */
 async function steadyStorehouse(page: Page) {
   for (let i = 0; i < 5; i += 1) {
     const ids = (await logOf(page)).map((e) => e.id).join();
     const piles = await storehouse(page);
+    const again = await storehouse(page);
     const events = await logOf(page);
-    if (events.map((e) => e.id).join() === ids)
+    if (events.map((e) => e.id).join() === ids && JSON.stringify(piles) === JSON.stringify(again))
       return { piles, events, log: new Set(events.map((e) => e.id)) };
   }
-  throw new Error('the local log kept changing while the Storehouse was read');
+  throw new Error('the local log or the Storehouse kept changing while it was read');
 }
 
 /** Each material's net change (made less spent) in these events. */
@@ -254,22 +256,26 @@ test('golden journey 6: a request played offline reaches the second device once 
           (await localEvent(laptop, 'request.completed', child.id)).map((e) => e.id),
         )
         .toEqual([completedId]);
-      const { piles: after, events } = await steadyStorehouse(laptop);
-      // The family's Storehouse can change by another device's play meanwhile: what the laptop
-      // logged since "before" for anyone but this child is counted in, so the child's reward is
-      // checked exactly (credited once).
-      const others = netMaterials(
-        events.filter((e) => !seenBefore.has(e.id) && e.childId?.toLowerCase() !== child.id),
-      );
-      for (const [material, k] of Object.entries(made)) {
-        if (k <= 0) continue;
-        const pile = after[material];
-        expect(pile, `the ${material} pile on the laptop`).toBeDefined();
-        expect(pile?.count, `the ${material} pile: before + this request's net (+ others')`).toBe(
-          (before[material]?.count ?? 0) + k + (others[material] ?? 0),
+      // The screen can draw the synced log a render later: read until it shows exactly the
+      // expected count (a reward credited twice never does).
+      await expect(async () => {
+        const { piles: after, events } = await steadyStorehouse(laptop);
+        // The family's Storehouse can change by another device's play meanwhile: what the laptop
+        // logged since "before" for anyone but this child is counted in, so the child's reward is
+        // checked exactly (credited once).
+        const others = netMaterials(
+          events.filter((e) => !seenBefore.has(e.id) && e.childId?.toLowerCase() !== child.id),
         );
-        expect(pile?.badges, `${material}: the child's badge`).toContain(child.id);
-      }
+        for (const [material, k] of Object.entries(made)) {
+          if (k <= 0) continue;
+          const pile = after[material];
+          expect(pile, `the ${material} pile on the laptop`).toBeDefined();
+          expect(pile?.count, `the ${material} pile: before + this request's net (+ others')`).toBe(
+            (before[material]?.count ?? 0) + k + (others[material] ?? 0),
+          );
+          expect(pile?.badges, `${material}: the child's badge`).toContain(child.id);
+        }
+      }).toPass({ timeout: 15_000 });
     });
 
     expect(errors).toEqual([]);
