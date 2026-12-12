@@ -45,7 +45,7 @@ Some records stop working at a set time but stay in storage until a later cleanu
 | Play, settings and profiles | never | when deleted (below) |
 | A parent session (passphrase login) | 12 hours after login, or at log out | at log out, or when a later login clears expired ones (`apps/api/src/routes/auth.ts`) |
 | A parent session from the PIN (the in-app parent gate) | 10 minutes after the PIN | the same way as a parent session |
-| A pairing code | 10 minutes after it was made, or after 5 wrong tries | at once when it is used; an unused one when a parent next asks for a new code (`apps/api/src/routes/devices.ts`) |
+| A pairing code | 10 minutes after it was made, or after 5 wrong tries | at once when it is used; an unused one once it has expired, when a parent next asks for a new code (`apps/api/src/routes/devices.ts`) |
 | A cached AI reply on the server | 30 days after it was saved: never used again | when a newer reply of the same kind is saved, or by the server's daily run, which runs on a deployment's schedule but not under `pnpm dev` (`apps/api/src/ai/feedback/cache.ts`) |
 | A line in a device's AI log | never: parents can read it in Settings until it is removed | once it is older than 90 days, the next time the game opens on that device (`apps/web/src/data/store.ts`) |
 

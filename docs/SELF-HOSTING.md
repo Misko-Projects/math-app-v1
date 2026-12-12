@@ -145,7 +145,9 @@ What a rollback brings back, and what it loses:
   again, and a child removed after it reappears with their play. So start the game first with
   `pnpm dev`, which tablets cannot reach, and remove those devices again in the parent area
   (**Family and this device**) before you start `pnpm preview:lan`. The parent area cannot remove a
-  child yet.
+  child yet. If you removed a child after the copy was made (only possible through
+  `DELETE /api/children/:id` today), keep the game on `pnpm dev` and remove the child again the
+  same way before you start `pnpm preview:lan`.
 - **Play already sent after the copy was made is lost on the computer.** Devices still show it but
   do not send it again; play they had not sent yet still arrives at their next sync. To bring the
   rest back, save a backup file on each device **before** you restore the copy. Afterwards,
