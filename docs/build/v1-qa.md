@@ -36,8 +36,9 @@ What each journey proves is in the table of the next section ("Golden journeys")
 **2. Budgets and performance.** Bundle (below): initial JS 349.1 of 350 KB, every workshop chunk
 11.1 to 24.4 of 120 KB; CI's `bundle-size` job passed in the run above. Time to interactive (below,
 `pnpm perf:report`, 960×600 tablet, 4× CPU): every step under the 3 s target except the K child's
-request tap → first widget taking input, 4.9 s cold median, which waits for the spoken prompt (the
-problem is on screen at 0.7 s); the reported target is not enforced (02 §6). Narration: 0 clips to
+request tap → first widget taking input, 4.9 s cold median (the problem is on screen at 0.7 s; in
+K mode input opens only after the prompt's narration step, which this probe did not time); the
+reported target is not enforced (02 §6). Narration: 0 clips to
 render, no spend.
 
 **3. A clean clone plays.** One timed run of the README quick start, without keys
@@ -67,8 +68,9 @@ repository**.
 - No real tablet was used in this QA: every tablet run is Chromium's tablet emulation. The owner
   verification checklist in `docs/PLAYTEST.md` covers a real tablet.
 - The performance numbers come from a local server without network throttling.
-- The K widget step of the time to interactive is over the 3 s target by the length of the spoken
-  prompt (above).
+- The K widget step of the time to interactive is over the 3 s target (above). The code opens
+  input after the prompt's narration step; the probe times input opening, not the clip's
+  playback, so how much of the gap is the clip itself is not measured.
 - Left from the closing slice, as follow-ups: the shape-sort e2e compares slot ids, not the cards'
   identities; journey 4 does not assert that the warm-up prompt clip ended before its timer stops;
   journey 8 checks that each evidence row has a question, not that it is that try's question.
@@ -165,7 +167,9 @@ timed from the navigation start, the other steps from the tap's `pointerdown`.
   input: its own code loaded (`.ni-widget` holding neither the `.ni-widget__loading` mark nor the
   coming-soon `.ni-placeholder` drawn when a widget fails to load; a run that shows it fails), on
   a play screen whose `data-phase` is `answer`. In K mode an item takes input only once its
-  prompt has been spoken (06 §5), so this step includes the recorded prompt.
+  prompt has been told (06 §5; `tellItem` resolves when its lines are said, cut off or stopped), so
+this step includes that narration step. The probe records when input opens; it does not record the
+clip's start, end or source.
 
 **Cold:** a new context, service worker blocked, HTTP cache cleared. **Warm:** the service worker
 active and the whole path loaded once in the context; the page is then loaded again. A
@@ -185,9 +189,11 @@ Kindergarten child and a second-grader (both working above grade), 5 runs each p
 Reading them:
 
 - **The K widget step misses the 3 s target of `bundle-budgets.json` (`tti.targetMs`, reported,
-  not enforced, 02 §6) by 1.9 to 2.1 s, because of the prompt's length**, not the code: the first
-  problem is on screen in 714 ms (cold median), and the widget opens to input when its recorded
-  prompt has been said, about 4.1 s later. A kindergartner is meant to hear the question before
+  not enforced, 02 §6) by 1.9 to 2.1 s.** The first problem is on screen in 714 ms (cold median),
+  and the widget opens to input about 4.1 s later. In K mode the play screen enters `answer` only
+  after the prompt's narration step (`tellItem`), so the expected gate is the prompt; this probe
+  times input opening and did not time the clip's playback, so it does not show how much of the
+  4.1 s the clip takes. A kindergartner is meant to hear the question before
   answering (06 §5; journey 4 holds the profile tap → first answer to 10 s with the prompt
   included, 4.1 to 4.8 s in CI). Every other step, and every G2 step, is under 3 s at 4× CPU.
 - Warm is slower than cold here: with a local server the network costs almost nothing, and the
