@@ -55,8 +55,11 @@ async function storehouse(page: Page): Promise<Record<string, Pile>> {
       ]),
     ),
   );
-  await page.keyboard.press('Escape');
-  await expect(list.or(empty)).toHaveCount(0);
+  // The sheet takes keys once it is modal, a frame after it opens (#213): Escape until it closes.
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(list.or(empty)).toHaveCount(0, { timeout: 500 });
+  }).toPass();
   return piles;
 }
 
