@@ -213,18 +213,26 @@ async function reaction(page: Page): Promise<string | null> {
 async function afterTry(
   page: Page,
   before: string | null,
-): Promise<{ cue: string; moved: boolean }> {
+): Promise<{ cue: string; moved: boolean; shown: boolean }> {
   const cue = page.getByTestId('pier-cue');
   let moved = false;
   let seen = 'none';
+  let shown = false;
   for (let i = 0; i < 12; i += 1) {
     const r = await reaction(page);
     if (r !== null && r !== before) moved = true;
     seen = (await cue.getAttribute('data-cue').catch(() => null)) ?? 'none';
-    if (seen !== 'none' && (moved || i >= 6)) break;
+    // The cue as drawn: its badge's icon on screen, not only the status attribute.
+    if (seen !== 'none' && !shown)
+      shown = await cue
+        .locator('svg')
+        .first()
+        .isVisible()
+        .catch(() => false);
+    if (seen !== 'none' && shown && (moved || i >= 6)) break;
     await sleep(page, 150);
   }
-  return { cue: seen, moved };
+  return { cue: seen, moved, shown };
 }
 
 export interface PlayOptions {
@@ -292,7 +300,7 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
       unanswerable: false,
       reacted: { right: 0, wrong: 0, rightSeen: 0, wrongSeen: 0 },
     };
-    const tally = async (cue: string, moved: boolean, triesBefore: number) => {
+    const tally = async (cue: string, moved: boolean, shown: boolean, triesBefore: number) => {
       // Only a Check that logged a try counts: a press that sent nothing (a used-up hop path) still
       // shows the previous try's cue, which is not a new wrong try to react to.
       let logged = false;
@@ -307,10 +315,10 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
         await opts.shot('wrong-hint');
       }
       if (cue === 'right') {
-        item.reacted.rightSeen += 1;
+        if (shown) item.reacted.rightSeen += 1;
         if (moved) item.reacted.right += 1;
       } else if (cue !== 'none') {
-        item.reacted.wrongSeen += 1;
+        if (shown) item.reacted.wrongSeen += 1;
         if (moved) item.reacted.wrong += 1;
       }
     };
@@ -357,14 +365,14 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
     if (readOk) {
       await check(stage);
       const t = await afterTry(page, r0);
-      await tally(t.cue, t.moved, before.length);
+      await tally(t.cue, t.moved, t.shown, before.length);
     } else {
       await answerWrong(stage, format).catch((e: Error) => {
         item.error = e.message.split('\n')[0];
       });
       await check(stage);
       const t = await afterTry(page, r0);
-      await tally(t.cue, t.moved, before.length);
+      await tally(t.cue, t.moved, t.shown, before.length);
       // The try is logged just after its cue shows: wait for it (at most 20 polls).
       let tried = await attempts(page);
       for (let i = 0; i < 20 && tried.length <= before.length; i += 1) {
@@ -395,7 +403,7 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
           }
           await check(stage);
           const t2 = await afterTry(page, r1);
-          await tally(t2.cue, t2.moved, tried.length);
+          await tally(t2.cue, t2.moved, t2.shown, tried.length);
         }
       }
     }

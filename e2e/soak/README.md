@@ -15,6 +15,7 @@ pnpm soak:test                 # unit tests for the report's audio rules (lines,
 node e2e/soak/itemloop.mjs before after   # the item loop (#34): density old/new, prompt→answerable, locked after wrong, guide, praise by format
 pnpm soak:accept               # the acceptance (#34): accept tours + first runs, then accept.mjs (exit 1 on a miss)
 SOAK_PASS=s20 pnpm soak --grep "^soak "   # the 20-minute soak per grade; then: node e2e/soak/accept.mjs s20
+SOAK_PASS=demo SOAK_VIDEO=1 SOAK_CPU=1 SOAK_PORT=8798 pnpm soak --grep "demo [K2]$"   # the #35 demo: one request per grade at real speed, one wrong answer; videos in e2e/soak/out/test-results/
 ```
 
 **Acceptance (`accept.mjs`).** From the app's own telemetry only, gated on every returning

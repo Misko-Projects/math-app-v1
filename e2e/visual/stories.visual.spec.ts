@@ -9,9 +9,11 @@ interface IndexEntry {
 /**
  * The story walk is split into this many tests (story i goes to test i mod CHUNKS), so Playwright
  * runs them on parallel workers and CI can shard them (`--shard`) across jobs. One test walking
- * every story ran ~14 min of the job's 15 (PR #140). Every story is still compared once.
+ * every story ran ~14 min of the job's 15 (PR #140). Every story is still compared once. Six
+ * parts, two per CI shard (`visual (1)` to `visual (3)`, #35). Baselines are named by story id, so
+ * the split does not rename or change any.
  */
-const CHUNKS = 4;
+const CHUNKS = 6;
 
 /** Storybook render phases after which a story's play function has ended (storybook 10). */
 const STORY_DONE = ['finished', 'errored', 'aborted'];

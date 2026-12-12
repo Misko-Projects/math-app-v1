@@ -578,6 +578,13 @@ export async function answerWrong(stage: Locator, format: string): Promise<void>
     const chart = stage.locator('.ni-hc[data-mode="next"]');
     if (await has(chart)) {
       const start = Number(await chart.locator('[data-start="true"]').getAttribute('data-n'));
+      // A chart with a number pad takes the number typed, not a tapped cell (#35 demo).
+      const pad = stage.locator('.ni-pad');
+      if (await has(pad)) {
+        for (const digit of String(start + 2))
+          await pad.locator(`.ni-pad__key[aria-label="${digit}"]`).click();
+        return;
+      }
       const cell = chart.locator(`[data-n="${start + 2}"]`);
       if (await has(cell)) {
         await cell.click();

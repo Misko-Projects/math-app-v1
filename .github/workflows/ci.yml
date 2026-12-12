@@ -250,14 +250,15 @@ jobs:
   visual:
     # Non-required. Baselines are generated only inside this pinned image (09 §2).
     if: github.event_name == 'pull_request' || github.event_name == 'push'
-    # The story walk is four tests (e2e/visual/stories.visual.spec.ts), two per shard: one job
-    # walking every story ran ~14 min of its 15 (PR #140). Each part logs its story counts.
+    # The story walk is six tests (e2e/visual/stories.visual.spec.ts), two per shard: one job
+    # walking every story ran ~14 min of its 15 (PR #140); two shards of two parts each ran 11.2 to
+    # 13.7 min (#35). Each part logs its story counts.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
     steps:
@@ -268,7 +269,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm i --frozen-lockfile
-      - run: pnpm visual --shard=${{ matrix.shard }}/2
+      - run: pnpm visual --shard=${{ matrix.shard }}/3
       - name: Upload visual diffs
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

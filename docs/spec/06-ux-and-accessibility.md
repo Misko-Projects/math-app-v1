@@ -43,7 +43,7 @@ Parent-area UI uses normal-density, accessible web UI (still touch-friendly, ≥
 
 ## 4. Touch and interaction rules (children)
 
-- Hit targets **≥ 2 cm (≥ 80 CSS px) for K, ≥ 64 px for G1+**, with ≥ 12 px spacing.
+- Hit targets **≥ 2 cm (≥ 80 CSS px) for K, ≥ 64 px for G1+**, with ≥ 12 px spacing. One named exception: the clock-read number keys in K mode on a landscape screen below the roomy size (960 × 600) are 78 px, because the 3 × 4 pad at 80 px does not fit beside the clock (the owner's decision, recorded in `packages/ui/src/widgets/clock-read/clock-read.css`); every other target there stays 80 px.
 - Every drag interaction has a **tap-to-select → tap-to-place** alternative. Snap to targets within 48 px. A mis-drop returns the item gently with no sound penalty.
 - No multi-finger gestures are required. Rotation (shapes) uses a rotate button.
 - No hover-only affordances. No long-press requirements for children, except the parent gate.

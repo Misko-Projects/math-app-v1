@@ -921,7 +921,7 @@ describe('the Numbered Road (05 §3; #22 part 2)', () => {
     const phrases = vi.spyOn(app.audio, 'sayPhrases');
     await bubbles();
     const home = screen.getByTestId('child-home');
-    const next = await screen.findByRole('button', { name: 'Lay the next stone' });
+    const next = await screen.findByRole('button', { name: 'Lay the next stone 3' });
     expect(next.getAttribute('data-stone')).toBe('3');
     expect(next.getAttribute('data-affordable')).toBe('true');
     expect(home.querySelectorAll('[data-hit="next"]')).toHaveLength(1);
@@ -1042,7 +1042,7 @@ describe('the Numbered Road (05 §3; #22 part 2)', () => {
     const cancel = vi.spyOn(app.audio, 'cancelSpeech');
     await bubbles();
     const home = screen.getByTestId('child-home');
-    const lay = await screen.findByRole('button', { name: 'Lay the next stone' });
+    const lay = await screen.findByRole('button', { name: /^Lay the next stone \d+$/ });
     await act(async () => {
       fireEvent.click(lay);
     });
@@ -1097,7 +1097,7 @@ describe('the Numbered Road (05 §3; #22 part 2)', () => {
     });
     const planner = vi.mocked(planIslandRequests);
     await bubbles();
-    const lay = await screen.findByRole('button', { name: 'Lay the next stone' });
+    const lay = await screen.findByRole('button', { name: 'Lay the next stone 20' });
     expect(lay.getAttribute('data-stone')).toBe('20');
     const residentsPlanned = () =>
       Object.keys(planner.mock.calls.at(-1)?.[1].island.residents ?? {}).sort();

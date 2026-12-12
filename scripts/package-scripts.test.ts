@@ -112,9 +112,13 @@ describe('preview:lan', () => {
       expect(stderr).toContain(NOT_SET_UP_LINE);
     });
 
-    it('refuses when the reply cannot be read, or wrangler fails', () => {
+    it('refuses when the reply cannot be read', () => {
       expect(run('not json').code).toBe(1);
-      expect(run('', 3).code).not.toBe(0);
+    });
+
+    it('refuses when wrangler fails, with its exit code, even if its reply reads as a family', () => {
+      // Valid JSON naming a family: only the exit code can make this fail.
+      expect(run('[{"results":[{"n":1}],"success":true}]', 3).code).toBe(3);
     });
   });
 });
