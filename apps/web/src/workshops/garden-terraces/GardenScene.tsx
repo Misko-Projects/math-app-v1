@@ -21,7 +21,7 @@
 
 import { materialArtFor, useNarrationText } from '@number-island/ui';
 import type { CSSProperties, ReactNode } from 'react';
-import { Beads, type PlayGround } from '../play/PlayScreen';
+import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
 import { type BedSplit, type GardenView, gardenView } from './bed';
@@ -451,7 +451,7 @@ export function BedPlace({
 }: {
   view: GardenView;
   momentKey: string | number;
-  /** Whether the child may try this item again (only after an `again` cue): else the last try's line. */
+  /** Whether the child may try this item again (`mayRetry`: not after the last try): else the last try's line. */
   retry?: boolean;
 }) {
   const t = useNarrationText();
@@ -611,7 +611,7 @@ export function GardenBottom({
       </div>
       {/* The bed's place keeps to the shed's side, so the shed never moves. */}
       <div className="-my-[11px] flex min-w-0 flex-1 justify-end">
-        <BedPlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
+        <BedPlace view={view} momentKey={moment.key} retry={mayRetry(moment.cue)} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="garden-shed">
         <Shed carrot={grown} />

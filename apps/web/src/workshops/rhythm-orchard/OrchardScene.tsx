@@ -22,7 +22,7 @@
 import { materialArt, useNarrationText } from '@number-island/ui';
 import type { CSSProperties } from 'react';
 import { useEffect, useSyncExternalStore } from 'react';
-import { Beads, type PlayGround } from '../play/PlayScreen';
+import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import { type PaidLedger, type PaidView, viewFor } from '../play/payOrder';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
@@ -476,7 +476,7 @@ export function OrchardBottom({
           waits={lit < order.length}
           beatMs={beatMs}
           momentKey={moment.key}
-          retry={moment.cue?.kind === 'again'}
+          retry={mayRetry(moment.cue)}
         />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="orchard-building">

@@ -21,7 +21,7 @@
 import type { RegroupStep } from '@number-island/engine/shell';
 import { useNarrationText } from '@number-island/ui';
 import type { CSSProperties } from 'react';
-import { Beads, type PlayGround } from '../play/PlayScreen';
+import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
 import { type FactoryView, factoryView } from './fuse';
@@ -485,7 +485,7 @@ export function KilnPlace({
 }: {
   view: FactoryView;
   momentKey: string | number;
-  /** Whether the child may try this item again (only after an `again` cue): else the last try's line. */
+  /** Whether the child may try this item again (`mayRetry`: not after the last try): else the last try's line. */
   retry?: boolean;
 }) {
   const t = useNarrationText();
@@ -631,7 +631,7 @@ export function FactoryBottom({
       </div>
       {/* The kiln's place keeps to the tray's side, so the kiln never moves. */}
       <div className="-my-[11px] flex min-w-0 flex-1 justify-end">
-        <KilnPlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
+        <KilnPlace view={view} momentKey={moment.key} retry={mayRetry(moment.cue)} />
       </div>
       <div className="-my-2.5 flex flex-none items-center">
         <BrickTray

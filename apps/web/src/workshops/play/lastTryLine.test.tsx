@@ -1,5 +1,5 @@
 // #35 (bug bash 1, A1): after a wrong try the scene says what it shows and asks for another try;
-// after the last try (no `again` cue) it must not ask for one. The Clock Tower, the Builder's
+// after the last try (the `onward` cue) it must not ask for one. The Clock Tower, the Builder's
 // Yard, the Weigh Station and the Rhythm Orchard already said so; these four scenes did not.
 
 import { UiProvider } from '@number-island/ui';
@@ -10,6 +10,7 @@ import { CounterPlace } from '../bakery/BakeryScene';
 import { KilnPlace } from '../brick-factory/FactoryScene';
 import { BedPlace } from '../garden-terraces/GardenScene';
 import { TablePlace } from '../market/MarketScene';
+import { mayRetry } from './PlayScreen';
 
 afterEach(cleanup);
 
@@ -58,5 +59,16 @@ describe('the scene line after a wrong try (#35 A1)', () => {
     expect(said(testId, place(true))).toBe(key);
     cleanup();
     expect(said(testId, place(false))).toBe(`${key}-done`);
+  });
+});
+
+describe('mayRetry: which moments still ask for another try', () => {
+  it('a wrong try with tries left, and a lesson turn offered again (no cue), ask again', () => {
+    expect(mayRetry({ kind: 'again' })).toBe(true);
+    expect(mayRetry(null)).toBe(true);
+    expect(mayRetry(undefined)).toBe(true);
+  });
+  it('after the last try (onward) the scene does not ask for another one', () => {
+    expect(mayRetry({ kind: 'onward' })).toBe(false);
   });
 });

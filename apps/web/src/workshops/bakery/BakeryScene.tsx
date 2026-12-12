@@ -19,7 +19,7 @@
 import { useNarrationText } from '@number-island/ui';
 import { FracNumeral, ObjectSprite, SeagullArt } from '@number-island/ui/scene-art';
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { Beads, type PlayGround } from '../play/PlayScreen';
+import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
 import { type BakeryView, bakeryView } from './counter';
@@ -306,7 +306,7 @@ export function CounterPlace({
 }: {
   view: BakeryView;
   momentKey: string | number;
-  /** Whether the child may try this item again (only after an `again` cue): else the last try's line. */
+  /** Whether the child may try this item again (`mayRetry`: not after the last try): else the last try's line. */
   retry?: boolean;
 }) {
   const t = useNarrationText();
@@ -524,7 +524,7 @@ export function BakeryBottom({
         <Beads done={done} total={total} />
       </div>
       <div className="-my-[11px] flex min-w-0 flex-1">
-        <CounterPlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
+        <CounterPlace view={view} momentKey={moment.key} retry={mayRetry(moment.cue)} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="bakery-oven">
         <Oven loaf={view?.kind === 'loaf'} />
