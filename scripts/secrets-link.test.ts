@@ -30,8 +30,8 @@ describe('secrets:link', () => {
       source,
       [
         '# comment',
-        'export OPENAI_API_KEY="sk-open #not-a-comment"',
-        "ANTHROPIC_API_KEY='sk-ant'",
+        'export OPENAI_API_KEY="fake-openai-value #not-a-comment"',
+        "ANTHROPIC_API_KEY='fake-anthropic-value'",
         'GEMINI_API_KEY=gm-secret',
         'UNRELATED=1',
       ].join('\n'),
@@ -46,14 +46,14 @@ describe('secrets:link', () => {
     expect(result.status).toBe('written');
     expect(result.keys).toEqual(['OPENAI_API_KEY', 'ANTHROPIC_API_KEY']);
     const written = readFileSync(target, 'utf8');
-    expect(written).toContain('OPENAI_API_KEY="sk-open #not-a-comment"');
-    expect(written).toContain('ANTHROPIC_API_KEY="sk-ant"');
+    expect(written).toContain('OPENAI_API_KEY="fake-openai-value #not-a-comment"');
+    expect(written).toContain('ANTHROPIC_API_KEY="fake-anthropic-value"');
     expect(written).not.toContain('GEMINI');
     expect(written).not.toContain('UNRELATED');
     expect(statSync(target).mode & 0o777).toBe(0o600);
     const allLogs = logs.join('\n');
-    expect(allLogs).not.toContain('sk-open');
-    expect(allLogs).not.toContain('sk-ant');
+    expect(allLogs).not.toContain('fake-openai-value');
+    expect(allLogs).not.toContain('fake-anthropic-value');
   });
 
   describe('with nothing to link, a .dev.vars an earlier run wrote', () => {
@@ -155,14 +155,14 @@ describe('secrets:link', () => {
   it('ends a quoted value at its closing quote, ignoring a trailing comment', () => {
     const env = parseEnv(
       [
-        'OPENAI_API_KEY="sk-abc" # personal key',
-        "ANTHROPIC_API_KEY='sk-ant' #note",
+        'OPENAI_API_KEY="fake-openai-other" # personal key',
+        "ANTHROPIC_API_KEY='fake-anthropic-value' #note",
         'BROKEN="unterminated',
       ].join('\n'),
     );
     expect(Object.fromEntries(env)).toEqual({
-      OPENAI_API_KEY: 'sk-abc',
-      ANTHROPIC_API_KEY: 'sk-ant',
+      OPENAI_API_KEY: 'fake-openai-other',
+      ANTHROPIC_API_KEY: 'fake-anthropic-value',
     });
   });
 });
