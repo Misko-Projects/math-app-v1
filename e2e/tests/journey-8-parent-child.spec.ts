@@ -6,7 +6,7 @@ import { quietNarration } from '../fixtures/quietNarration';
 import { familyProjection, recordSpeech } from '../fixtures/recordSpeech';
 import { giveStubToken, openStubbedParentArea, stubParentServer } from '../support/parentGateStub';
 
-// Golden journey 8 (#23, #25 slice 4), a parent and a child on one tablet: the parent opens a
+// Golden journey 8 (09 §3; #23, #25 slice 4), a parent and a child on one tablet: the parent opens a
 // skill's evidence, marks it learned, leaves a gift with a message and a decoration, and leaves the
 // parent area; the child opens the waiting parcel, hears the message in the device's own voice,
 // and owns the decoration.
@@ -20,7 +20,7 @@ const SKILL = 'CNT.05';
 const MESSAGE = 'Ada, you counted so well this week!';
 const PIECE = 'star-balloon';
 
-test('golden journey 8: a parent leaves a gift, the child opens it and hears the message', async ({
+test('golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message', async ({
   page,
 }) => {
   test.skip(test.info().project.name !== 'android-tablet', 'a tablet journey');
@@ -45,9 +45,21 @@ test('golden journey 8: a parent leaves a gift, the child opens it and hears the
     await page.locator('a[href$="/skills/CNT"]').click();
     await page.locator(`a[href$="/${SKILL}"]`).click();
     await expect(page.getByRole('heading', { name: 'Last tries counted' })).toBeVisible();
+    // The evidence is the child's own play on this skill: one row per try, newest first, up to 10.
+    const tries = played.filter((e) => e.type === 'attempt' && e.payload.skillId === SKILL);
+    expect(tries.length).toBeGreaterThan(0);
+    await expect(
+      page.getByText('Newest first, up to 10.').locator('xpath=following-sibling::ol[1]/li'),
+    ).toHaveCount(Math.min(tries.length, 10));
     await page.getByRole('button', { name: 'Mark as learned' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Mark as learned' }).click();
+    // The override is saved (in the log) and the skill map shows it as the parent's.
     await expect(page.getByText(/^Marked as learned by you on /)).toBeVisible();
+    await expect(page.getByText('Learned (set by you)', { exact: true }).first()).toBeVisible();
+    const overrides = (await localEvents(page)).filter((e) => e.type === 'skill.override');
+    expect(overrides.map((e) => e.payload)).toContainEqual(
+      expect.objectContaining({ skillId: SKILL, to: 'mastered' }),
+    );
   });
 
   await test.step('the parent leaves a gift with a message', async () => {
