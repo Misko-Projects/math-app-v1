@@ -366,11 +366,13 @@ export function RequestPlay({
         if (!gone()) telling.current = false;
         if (!gone() && !takenOver()) time.go();
       };
-      // A story's next line starts only while the child has neither started nor asked for a hint.
-      tellItem(audio, item, () => gone() || touched.current !== begun || takenOver()).then(
-        done,
-        done,
-      );
+      // A story's next line starts only while the child has neither started nor asked for a hint,
+      // and while the first input has not stopped the telling (a press, before any traced move).
+      tellItem(
+        audio,
+        item,
+        () => gone() || !telling.current || touched.current !== begun || takenOver(),
+      ).then(done, done);
       return () => {
         alive = false;
         telling.current = false;

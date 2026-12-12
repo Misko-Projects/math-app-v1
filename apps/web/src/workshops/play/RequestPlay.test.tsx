@@ -202,6 +202,17 @@ describe('RequestPlay: a hint during a story opening (#34)', () => {
     // Only the first input stops it.
     fireEvent.pointerDown(widget);
     expect(audio.cancelSpeech).toHaveBeenCalledTimes(1);
+    // The cancel cuts the prompt off (its promise settles): the story's lines do not start then,
+    // though no click or traced move has come yet (a press held down).
+    const story = (item.widget as unknown as { lines: { key: NarrationKey }[] }).lines.map(
+      (l) => l.key,
+    );
+    expect(story.length).toBeGreaterThan(0);
+    for (const s of [...said]) s.end();
+    await new Promise((r) => setTimeout(r, 50));
+    for (const s of [...said]) s.end();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(said.map((s) => s.key).filter((k) => story.includes(k))).toEqual([]);
   });
 });
 
