@@ -927,7 +927,11 @@ describe('the Numbered Road (05 §3; #22 part 2)', () => {
       fireEvent.click(next);
     });
     await waitFor(async () => expect((await app.store.island()).roadLength).toBe(3));
-    expect((await types(app)).slice(-2)).toEqual(['road.extended', 'material.spent']);
+    // The stone is paid in a second write after the road's (building/actions.ts): under load the
+    // road can be read longer before the payment is in (#35), so the pair is waited for too.
+    await waitFor(async () =>
+      expect((await types(app)).slice(-2)).toEqual(['road.extended', 'material.spent']),
+    );
     // The walk: 1, 2, 3, each said as it is counted, on the build clock.
     const counted = () =>
       phrases.mock.calls.map(([parts]) => (parts[0] as { number?: number }).number);
