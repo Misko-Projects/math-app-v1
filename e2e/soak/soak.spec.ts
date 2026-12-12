@@ -335,6 +335,60 @@ for (const grade of GRADES) {
 }
 
 /** Request after request, as the island recommends, until the sunset shows. */
+// The demo of #35 (issue #35's fourth criterion): one request per grade, as a child plays it, at
+// real speed for a video (SOAK_VIDEO=1 SOAK_CPU=1 SOAK_WRONG_EVERY=1000 SOAK_PASS=demo; the
+// README says how). The welcome, the Profile Picker, the island and its request cards, one
+// request in its workshop (the first item answered wrong once, the others right), the parade,
+// and the island again with the Storehouse opened. Any console error or page error fails it.
+const DEMO: Record<Grade, string> = { K: 'lantern-grove', '2': 'market' };
+for (const grade of GRADES)
+  test(`demo ${grade}`, async ({ page }) => {
+    test.setTimeout(15 * 60_000);
+    const w = WORKSHOPS.find((x) => x.id === DEMO[grade]);
+    if (!w) throw new Error(`no workshop ${DEMO[grade]}`);
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 300));
+    });
+    page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 300)));
+    const rec = await recorded(page, {
+      run: runName('demo', grade),
+      kind: 'tour',
+      grade,
+      workshop: w.id,
+      pass: PASS,
+    });
+    try {
+      const child = CHILDREN[grade];
+      await seedTour(page, grade, w, []);
+      await rec.note('welcome');
+      await page.waitForTimeout(1500);
+      await page.getByTestId('tap-to-start').click();
+      const name = page.getByRole('button', { name: child.name, exact: true });
+      await expect(name).toBeVisible();
+      await rec.note('picker');
+      await page.waitForTimeout(3000);
+      await name.click();
+      await expect(page.getByTestId('child-home')).toBeVisible({ timeout: 30_000 });
+      expect(await settleHome(page)).not.toBeNull();
+      await rec.note('home');
+      // The island and its request cards, long enough to be seen.
+      await page.waitForTimeout(6000);
+      const log = await oneRequest(page, rec, 'first', w.makes);
+      expect(log.end, log.stuck ?? '').toBe('summary');
+      await settleHome(page);
+      await rec.note('home-again');
+      await page.waitForTimeout(2500);
+      await page.getByTestId('storehouse-open').click();
+      await rec.note('storehouse');
+      await page.waitForTimeout(5000);
+      await rec.note('demo-end');
+      expect(errors, 'no console or page error during the demo').toEqual([]);
+    } finally {
+      await rec.save();
+    }
+  });
+
 async function plainSession(page: Page, rec: Recorder): Promise<number> {
   let played = 0;
   for (let i = 0; i < 40; i += 1) {
