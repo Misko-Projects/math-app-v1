@@ -172,29 +172,29 @@ every visible control's size and its distance to the others, its accessible name
 | # | Check | Where | Result | Fixed or listed |
 |---|---|---|---|---|
 | 1 | axe, parent area (WCAG 2.2 AA) | 25 screens and dialogs, in CI: journeys 1, 5 and 9, `parent-gate`, `parent-skills`, `gifts-milestones` | green in CI | covered by CI, not repeated |
-| 2 | axe, child screens | the 87 screens above | no colour-contrast, name or role finding; `label-content-name-mismatch` on 6 screens (the picker card and the next road stone); `target-size` once (the make-set pile's pad) | label in name: listed (3); the pad: passes, below |
+| 2 | axe, child screens | the 87 screens above | no colour-contrast, name or role finding; `label-content-name-mismatch` on 6 screens (the picker card and the next road stone); `target-size` once (the make-set pile's pad) | label in name: the road stone fixed (#35 closing slice), the picker card kept by design, below; the pad: passes, below |
 | 3 | Keyboard: reach, operation, traps | Tab walk on the 87 screens; per widget, the 43 story and test files in CI that drive keys | every enabled control is reached; a grid or group (hundred chart, pattern, shape compose, tap count, sort) is one Tab stop and arrow keys inside it (06 §7); a disabled Check is skipped; focus moved on every Tab, never held | pass |
 | 4 | Focus visible | every Tab stop | each has its ring and is on screen | pass |
-| 5 | Touch targets (K ≥ 80 px, grade 1+ ≥ 64 px, 12 px apart) | the 87 screens; per widget, 41 stories in CI at their designed sizes | the island's guide, its line and the replay stood 4 px apart; in K mode the clock-read number keys are 78 px (TIM.01 is grade 1, met by an advanced kindergartner); the parent gate's button is 64 px (a grown-ups' control) | the island row fixed (12 px, `island-layout` measures it); clock-read listed (2) |
+| 5 | Touch targets (K ≥ 80 px, grade 1+ ≥ 64 px, 12 px apart) | the 87 screens; per widget, 41 stories in CI at their designed sizes | the island's guide, its line and the replay stood 4 px apart; in K mode the clock-read number keys are 78 px (TIM.01 is grade 1, met by an advanced kindergartner); the parent gate's button is 64 px (a grown-ups' control) | the island row fixed (12 px, `island-layout` measures it); in text mode the row's last caption keeps 12 px from the first card's star (13 px at 960 × 600 and 1280 × 800, measured, closing slice); clock-read keys: the documented exception, below |
 | 6 | Contrast (≥ 4.5:1 for numerals and controls) | axe colour-contrast on the 87 screens; the disabled Check | no finding; a disabled label is ink-soft on pebble, 6.2:1, and a disabled button differs from an enabled one by its dashed edge, flat face and grey glyph, not by colour (PR #213's evidence) | pass, no change |
 | 7 | Reduced motion | welcome, picker, island; the confetti | with `reduce`, no CSS or Web Animation runs (8 or more looping on each screen without it); confetti is off (`Confetti.tsx`); the Pixi canvas was not measured | pass |
 | 8 | Speech: a spoken name for every child control in K mode | every control on the K screens | the kit's buttons are named by a narration key (`IconButton` `label: NarrationKey`) and every line has its clip (`narration:render --dry-run`: 0 to render); an item's objects ("Box 3", a coin) and request cards are spoken by the item's prompt, the card's line, or a tap when `speakOnTap` is on (06 §5, as built) | pass |
 
-Why two findings are not fixed here:
+Findings kept, and why:
 
 - **The make-set pile's pad** (`target-size`): the pad lies under the pile's own objects on purpose
   (`isPad` in `packages/ui/src/test-support/controlChecks.ts`), and a tap on an object in the
   container sends it to the pile, so the same action has a full-size target (the "equivalent"
   exception of WCAG 2.5.8).
-- **Label in name** (`label-content-name-mismatch`, WCAG 2.5.3): axe compares the name with the
-  text drawn on the control. The picker card is named by the child's name, and its doll's letter
-  tag is drawn text; the next stone is named "Lay the next stone", and its numeral is drawn text.
-  `aria-hidden` does not change this check (axe reads what is on screen), so a fix changes either
-  the art or the spoken name. Follow-up (3).
-
-Follow-ups from the audit (numbered with the rest of #35 slice 2's):
-
-2. In K mode at 960 × 600, the clock-read item's number keys are 78 px, 2 px under 06 §4 (an
-   item-screen layout change).
-3. Label in name on the picker card and the next road stone: drop the drawn letter and numeral
-   from inside the controls, or add them to the names (which changes a spoken label).
+- **The clock-read number keys in K mode at 960 × 600 are 78 px.** This is the owner's named
+  exception for this pad, recorded in `packages/ui/src/widgets/clock-read/clock-read.css` and in
+  06 §4: at 80 px the 3 × 4 pad (keys with their 4 px ledge, 12 px apart) needs 372 px of the
+  366 px beside the clock. Every other target on that screen is 80 px. Not a defect.
+- **Label in name** (`label-content-name-mismatch`, WCAG 2.5.3), 6 screens:
+  - the next road stone, 3 screens: fixed in the closing slice. Its accessible name now holds the
+    numeral drawn on it ("Lay the next stone 12"), in K mode and in text mode; the spoken label
+    and the caption are unchanged (`IconButton`'s `nameSuffix`).
+  - the Profile Picker card, 3 screens: kept by design. The card's accessible name is the child's
+    name, which is what a speech-input user says and what a screen reader should announce; the
+    letter on the doll's badge is decoration (the first letter of that name). axe counts the
+    badge as part of the card's visible text, so it reports the card. No change and no follow-up.
