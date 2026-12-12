@@ -202,7 +202,13 @@ async function hop(stage: Locator, w: { start: number; target: number; allowedJu
     });
     // A hop that is not on offer (blocked, or the hopper is not where the item started): no hop.
     if (!(await has(button)) || !(await button.first().isEnabled())) return false;
+    // Each hop draws its arc (`data-hop`) once it lands: wait for it, so the next tap is not
+    // made while the hopper is still in the air.
+    const arcs = stage.locator('[data-hop]');
+    const before = await arcs.count();
     await button.first().click();
+    for (let i = 0; i < 20 && (await arcs.count()) <= before; i += 1)
+      await stage.page().waitForTimeout(100);
     at += by;
   }
   return true;
@@ -529,6 +535,10 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
     // left them): the number is the answer, so it goes on the pad.
     if (!hopped && !(a.kind === 'number' && (await has(stage.locator('.ni-pad'))))) return false;
     if (a.kind === 'number' && (await has(stage.locator('.ni-pad')))) return number(stage, a.value);
+    // Hops, then "where did you land?" (`thenAsk: 'landing'`): the landing goes on the pad.
+    const landing = a.kind === 'state' ? (a.target as { value?: unknown }).value : undefined;
+    if (typeof landing === 'number' && (await has(stage.locator('.ni-pad'))))
+      return number(stage, landing);
     return true;
   }
   if (a.kind === 'number') {

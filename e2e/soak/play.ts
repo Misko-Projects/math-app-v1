@@ -98,6 +98,7 @@ async function presented(page: Page): Promise<{
   templateId: string;
   seed: number;
   params: Record<string, number | string | boolean>;
+  widget?: Record<string, unknown>;
 } | null> {
   return page
     .evaluate(() => {
@@ -115,11 +116,67 @@ async function presented(page: Page): Promise<{
             }
           | undefined;
         if (it && typeof it.seed === 'number' && it.templateId && it.params)
-          return { templateId: it.templateId, seed: it.seed, params: it.params };
+          return {
+            templateId: it.templateId,
+            seed: it.seed,
+            params: it.params,
+            widget: (it as { widget?: Record<string, unknown> }).widget,
+          };
       }
       return null;
     })
     .catch(() => null);
+}
+
+/**
+ * The regenerated item with the cards as they are on screen. The play screen can show another
+ * card set than the item regenerated from its template, seed and params (shape-sort, #35), so an
+ * answer naming card ids is rebuilt on the shown cards.
+ */
+function withShownCards(item: GeneratedItem, shown?: Record<string, unknown>): GeneratedItem {
+  type Card = { id: string; card?: Record<string, unknown> };
+  const was = (item.widget as unknown as { cards?: Card[] }).cards;
+  const now = shown?.cards as Card[] | undefined;
+  if (!Array.isArray(was) || !Array.isArray(now)) return item;
+  // What the card is, without its ids (a shape card repeats its own) and how it is drawn (a
+  // shape's turn, size and fill; sorting rules read the shape and `props`).
+  const key = (c?: Card) => {
+    const { id: _id, rotationDeg: _r, scale: _s, color: _c, ...rest } = c?.card ?? {};
+    return JSON.stringify(rest);
+  };
+  const regen = (id: string) => was.find((c) => c.id === id);
+  const answer = item.answer as unknown as { kind: string; target?: Record<string, unknown> };
+  const target = answer.target ? { ...answer.target } : undefined;
+  // Find-all: every shown card that is one of the cards the regenerated item picks.
+  if (target && Array.isArray(target.ids)) {
+    const picked = new Set((target.ids as string[]).map((id) => key(regen(id))));
+    target.ids = now.filter((c) => picked.has(key(c))).map((c) => c.id);
+  }
+  // Sort: the shown cards, each with what the bins' rules read (from a regenerated card that is
+  // the same, else from the card itself).
+  if (target && Array.isArray(target.cards)) {
+    const read = new Map(
+      (target.cards as { id: string; props: Record<string, unknown> }[]).map((c) => [
+        key(regen(c.id)),
+        c.props,
+      ]),
+    );
+    target.cards = now.map((c) => {
+      const own = c.card ?? {};
+      return {
+        id: c.id,
+        props: read.get(key(c)) ?? {
+          ...(typeof own.shape === 'string' ? { shape: own.shape } : {}),
+          ...((own.props as Record<string, unknown>) ?? {}),
+        },
+      };
+    });
+  }
+  return {
+    ...item,
+    widget: shown as unknown as GeneratedItem['widget'],
+    answer: { ...answer, target } as unknown as GeneratedItem['answer'],
+  };
 }
 
 async function attempts(page: Page) {
@@ -279,7 +336,9 @@ export async function playRequest(page: Page, opts: PlayOptions): Promise<Reques
       const shown = await presented(page);
       let generated: GeneratedItem | null = null;
       try {
-        generated = shown ? attemptItem(shown.templateId, shown.seed, shown.params) : null;
+        generated = shown
+          ? withShownCards(attemptItem(shown.templateId, shown.seed, shown.params), shown.widget)
+          : null;
       } catch {
         generated = null;
       }
