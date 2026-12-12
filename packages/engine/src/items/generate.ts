@@ -8,7 +8,7 @@ import { constraintHolds } from '../content/expr';
 import { render } from '../content/render';
 import { registry } from '../generators';
 import { GenerationError, type GeneratorDef, type GeneratorOutput } from '../generators/types';
-import { createRng } from '../rng';
+import { createRng, type Rng } from '../rng';
 import { devLog } from './devlog';
 import { difficulty, resolvedWeights } from './difficulty';
 
@@ -54,21 +54,9 @@ export function generateItem(
   const n = target ? CANDIDATES_WITH_TARGET : 1;
   const candidates: Candidate[] = [];
   for (let i = 0; i < n; i += 1) {
-    const r = root.fork(`c${i}`);
-    let params: ParamValues | null = null;
-    for (let k = 0; k < REJECTION_TRIES; k += 1) {
-      const raw =
-        target && g.sampleToward && i % 2 === 1
-          ? g.sampleToward(spec, r, target.difficulty, weights)
-          : g.sample(spec, r);
-      const p = { ...raw, ...g.derive(raw) };
-      if (accepted(t, g, p)) {
-        params = p;
-        break;
-      }
-    }
-    if (!params) continue;
-    const out = g.build({ params, template: t, rng: r.fork('build') });
+    const drawn = drawCandidate(t, g, spec, weights, root, i, target);
+    if (!drawn) continue;
+    const out = g.build({ params: drawn.params, template: t, rng: drawn.rng.fork('build') });
     candidates.push({ i, out, d: difficulty(t, g, out.features) });
   }
   if (candidates.length === 0) {
@@ -90,7 +78,70 @@ export function generateItem(
       });
     }
   }
-  const out = best.out;
+  return itemOf(t, seed, best.out, best.d);
+}
+
+/**
+ * Candidate `i` of `generateItem(t, seed, target?)`: its params and its stream in the state its
+ * build forks from (after the draws that sampled it). Null when every rejection try failed.
+ * `generateItem` and `rebuildItem` both draw through here, so they consume the stream alike.
+ */
+function drawCandidate(
+  t: ItemTemplate,
+  g: GeneratorDef,
+  spec: Record<string, ParamSpec>,
+  weights: Record<string, number>,
+  root: Rng,
+  i: number,
+  target: { difficulty: number } | undefined,
+): { params: ParamValues; rng: Rng } | null {
+  const r = root.fork(`c${i}`);
+  for (let k = 0; k < REJECTION_TRIES; k += 1) {
+    const raw =
+      target && g.sampleToward && i % 2 === 1
+        ? g.sampleToward(spec, r, target.difficulty, weights)
+        : g.sample(spec, r);
+    const p = { ...raw, ...g.derive(raw) };
+    if (accepted(t, g, p)) return { params: p, rng: r };
+  }
+  return null;
+}
+
+/**
+ * The item an attempt was shown, rebuilt from what the attempt stores: its template, seed and
+ * params (02 §5.8). `generateItem` builds the chosen candidate from that candidate's own stream,
+ * so the item cannot be rebuilt from the params alone (`generateItemFromParams` draws a different
+ * stream: other shapes on the cards, other choices, other story nouns). This replays the
+ * candidates in `generateItem`'s order (c0, c1, …), each sampled as the original call sampled it,
+ * and builds the first one whose params are the stored ones from its stream as the original build
+ * saw it. The first match is the one shown: an earlier candidate with the same params would have
+ * the same difficulty and win the tie. The odd candidates of a targeted call use `sampleToward`;
+ * the only generator with one (compare.numbers) ignores the target, so any target replays them.
+ * Null when no candidate has these params (an authored example, a lesson's fixed params, content
+ * that changed since): the caller falls back to `generateItemFromParams`.
+ */
+export function rebuildItem(
+  t: ItemTemplate,
+  seed: number,
+  params: Readonly<ParamValues>,
+): GeneratedItem | null {
+  const g = requireGenerator(t);
+  const root = createRng(seed).fork(t.id);
+  const spec = mergedSpec(t, g);
+  const weights = resolvedWeights(t, g);
+  const wanted = canonicalJson(params);
+  for (let i = 0; i < CANDIDATES_WITH_TARGET; i += 1) {
+    const drawn = drawCandidate(t, g, spec, weights, root, i, { difficulty: 0 });
+    if (!drawn) continue;
+    const out = g.build({ params: drawn.params, template: t, rng: drawn.rng.fork('build') });
+    if (canonicalJson(out.params) === wanted) {
+      return itemOf(t, seed, out, difficulty(t, g, out.features));
+    }
+  }
+  return null;
+}
+
+function itemOf(t: ItemTemplate, seed: number, out: GeneratorOutput, d: number): GeneratedItem {
   return {
     templateId: t.id,
     skillId: t.skillId,
@@ -106,7 +157,7 @@ export function generateItem(
     widget: out.widget,
     answer: out.answer,
     hints: out.hints,
-    difficulty: best.d,
+    difficulty: d,
   };
 }
 
