@@ -64,6 +64,8 @@ interface Run {
   mode: Mode;
   child: string;
   load: number;
+  /** A fixed loop's time on the measured page over its time before the slow-down. */
+  slowdown: number;
   picker: Sample;
   island: Sample;
   widget: Sample;
@@ -153,6 +155,15 @@ async function interactive(page: Page, target: Target, from: number): Promise<Sa
 }
 
 const lastTap = async (page: Page) => (await state(page)).taps.at(-1) ?? 0;
+
+/** A fixed busy loop's time on the page: read before the slow-down and on the measured page. */
+const spin = (page: Page) =>
+  page.evaluate(() => {
+    const t = performance.now();
+    let x = 0;
+    for (let i = 0; i < 20_000_000; i += 1) x += i % 7;
+    return x > 0 ? performance.now() - t : 0;
+  });
 const loadAverage = () => Number(readFileSync('/proc/loadavg', 'utf8').split(' ')[0]);
 
 /** The path once, as a child takes it: picker, the child's name, the first card, its widget. */
@@ -188,6 +199,7 @@ async function run(
     } else {
       await cdp.send('Network.clearBrowserCache');
     }
+    const fast = await spin(page);
     await page.goto('about:blank');
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     const load = loadAverage();
@@ -201,7 +213,9 @@ async function run(
     const firstProblem =
       (await state(page)).measures.filter((m) => m.name === 'first-problem').at(-1)?.duration ??
       null;
-    return { mode, child: label, load, picker, island, widget, firstProblem };
+    // The slow-down the measured page really had (the same loop, after the measures).
+    const slowdown = Math.round(((await spin(page)) / fast) * 10) / 10;
+    return { mode, child: label, load, slowdown, picker, island, widget, firstProblem };
   } finally {
     await context.close();
   }
@@ -240,10 +254,12 @@ function table(runs: Run[]): string {
     );
   }
   const loads = runs.map((r) => r.load);
+  const slow = runs.map((r) => r.slowdown);
   rows.push(
     '',
     `${runs.length} runs, ${RUNS} per mode and child; CPU ${CPU}× slower (CDP); no network throttling, local server.`,
     `1-minute load average before each run: ${Math.min(...loads)} to ${Math.max(...loads)} (median ${median(loads)}).`,
+    `Slow-down measured on the page (a fixed loop): ${Math.min(...slow)}× to ${Math.max(...slow)}×.`,
   );
   return rows.join('\n');
 }
@@ -258,7 +274,7 @@ test('time to interactive on the tablet, cold and warm', async ({ browser }, tes
         const r = await run(browser, use, mode, label, child);
         runs.push(r);
         console.log(
-          `${mode} ${label} #${i + 1} load ${r.load}: picker ${r.picker.tti} ms, island ${r.island.tti} ms, widget ${r.widget.tti} ms (first problem ${r.firstProblem === null ? '-' : Math.round(r.firstProblem)} ms)`,
+          `${mode} ${label} #${i + 1} load ${r.load}, slow-down ${r.slowdown}×: picker ${r.picker.tti} ms, island ${r.island.tti} ms, widget ${r.widget.tti} ms (first problem ${r.firstProblem === null ? '-' : Math.round(r.firstProblem)} ms)`,
         );
       }
   const md = table(runs);
