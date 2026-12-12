@@ -157,14 +157,27 @@ function PhotoFlow({
 
   // The preview's object URL lives only while it is shown; leaving the page cancels a request.
   const preview = step.kind === 'chosen' ? step.preview : null;
-  useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
+  // Every URL made here, until it is revoked: one made just before the page goes away (its step
+  // never shown) would otherwise live until the tab closes.
+  const made = useRef(new Set<string>());
+  useEffect(
+    () => () => {
+      if (!preview) return;
+      URL.revokeObjectURL(preview);
+      made.current.delete(preview);
+    },
+    [preview],
+  );
   // Gone (another child, another page): a photo still being redrawn is dropped, never previewed.
   const gone = useRef(false);
   useEffect(() => {
     gone.current = false;
+    const urls = made.current;
     return () => {
       gone.current = true;
       sending.current?.abort();
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls.clear();
     };
   }, []);
 
@@ -182,7 +195,9 @@ function PhotoFlow({
     try {
       const photo = await shrinkToJpeg(file);
       if (gone.current) return;
-      setStep({ kind: 'chosen', photo, preview: URL.createObjectURL(photo) });
+      const url = URL.createObjectURL(photo);
+      made.current.add(url);
+      setStep({ kind: 'chosen', photo, preview: url });
     } catch (err) {
       recordDiagnostic('photo.decode', err);
       setStep({ kind: 'not-a-photo' });

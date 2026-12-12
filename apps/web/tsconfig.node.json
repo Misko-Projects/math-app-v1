@@ -3,13 +3,18 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "build/tsc/node",
-    "types": ["node"]
+    "types": ["node"],
+    // Node runs these files as they are, so their relative imports name the .ts file (Vite's native
+    // config loader needs the extension).
+    "allowImportingTsExtensions": true
   },
   "include": [
     "vite.config.ts",
     "content-assets.ts",
     "vitest.config.ts",
     "vitest.sync.config.ts",
-    "vitest.fit.config.ts"
+    "vitest.fit.config.ts",
+    "third-party-licenses.ts",
+    "dev-proxy.ts"
   ]
 }

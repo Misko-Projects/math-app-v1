@@ -174,6 +174,13 @@ describe('asking for a line', () => {
       { reply: async () => new Response('{}', { status: 403 }) },
       { reply: async () => new Response('down', { status: 503 }) },
       {
+        reply: async () =>
+          Response.json(
+            { error: { code: 'rate_limited', message: 'Too many attempts. Try again later.' } },
+            { status: 429, headers: { 'Retry-After': '600' } },
+          ),
+      },
+      {
         reply: async () => {
           throw new TypeError('Failed to fetch');
         },

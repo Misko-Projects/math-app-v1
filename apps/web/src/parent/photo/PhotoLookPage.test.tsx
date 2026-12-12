@@ -313,6 +313,35 @@ describe('from a photo to a waiting look', () => {
     expect(screen.queryByRole('img', { name: /as you chose to send/ })).toBeNull();
   });
 
+  it('a preview made just as the page goes away is revoked when it unmounts', async () => {
+    let finish: (photo: Blob) => void = () => {};
+    vi.mocked(shrinkToJpeg).mockImplementationOnce(
+      () => new Promise<Blob>((resolve) => (finish = resolve)),
+    );
+    await renderPage({});
+    const input = (await screen.findAllByLabelText('Choose a photo'))[0] as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], 'face.jpg', { type: 'image/jpeg' });
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+    });
+    const before = vi.mocked(URL.createObjectURL).mock.results.length;
+    // The photo is ready and Ben is chosen in the same batch: Ada's preview URL is made, but her
+    // flow unmounts before its step is ever shown.
+    await act(async () => {
+      finish(new Blob([PHOTO_BYTES], { type: 'image/jpeg' }));
+      await Promise.resolve();
+      await Promise.resolve();
+      fireEvent.click(screen.getByText('Ben', { exact: true }));
+    });
+    const urls = vi
+      .mocked(URL.createObjectURL)
+      .mock.results.slice(before)
+      .map((r) => r.value as string);
+    expect(urls).toHaveLength(1);
+    expect(revoked).toEqual(expect.arrayContaining(urls));
+    expect(screen.queryByRole('img', { name: /as you chose to send/ })).toBeNull();
+  });
+
   it('two taps on Send while the photo is still being read: one request', async () => {
     let release: (value: string) => void = () => {};
     vi.mocked(base64Of).mockImplementationOnce(

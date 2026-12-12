@@ -1,10 +1,12 @@
 import { env } from 'cloudflare:workers';
 import { parentSessionResponseSchema, setupResponseSchema } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
+import { app } from '../src/index';
 import {
   api,
   expectError,
   json,
+  ORIGIN,
   PASSPHRASE,
   PIN,
   pairDevice,
@@ -154,6 +156,49 @@ describe('POST /api/auth/login', () => {
     for (let i = 0; i < 5; i++) await login('wrong passphrase!', via('192.168.1.40'));
     await expectError(await login(PASSPHRASE, via('192.168.1.40')), 429, 'rate_limited');
     expect((await login(PASSPHRASE, via('192.168.1.41'))).status).toBe(200);
+  });
+
+  describe('CLIENT_ADDRESS=shared (pnpm preview:lan: wrangler open to the home network, no proxy)', () => {
+    const sharedEnv = { ...env, CLIENT_ADDRESS: 'shared' };
+    const lanLogin = (passphrase: string, headers: Record<string, string>) =>
+      app.request(
+        `${ORIGIN}/api/auth/login`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...headers },
+          body: JSON.stringify({ passphrase }),
+        },
+        sharedEnv,
+      );
+
+    it('a client that sends its own address headers cannot leave the one shared limit', async () => {
+      await setupFamily();
+      // wrangler dev passes a client's own CF-Connecting-IP through: each try claims a new address.
+      const spoofs: Record<string, string>[] = [
+        { 'cf-connecting-ip': '203.0.113.1' },
+        { 'cf-connecting-ip': '203.0.113.2' },
+        { 'cf-connecting-ip': '127.0.0.1', 'x-forwarded-for': '198.51.100.1' },
+        { 'cf-connecting-ip': '127.0.0.1', 'x-forwarded-for': '198.51.100.2' },
+        {},
+      ];
+      for (const headers of spoofs)
+        await expectError(await lanLogin('wrong passphrase!', headers), 401, 'invalid_credentials');
+      await expectError(
+        await lanLogin(PASSPHRASE, { 'cf-connecting-ip': '203.0.113.99' }),
+        429,
+        'rate_limited',
+      );
+    });
+
+    it('a forwarded HTTPS claim is ignored: the cookie is Secure only over real HTTPS', async () => {
+      await setupFamily();
+      const res = await lanLogin(PASSPHRASE, {
+        'cf-connecting-ip': '127.0.0.1',
+        'x-forwarded-proto': 'https',
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('set-cookie')).not.toMatch(/;\s*Secure/i);
+    });
   });
 
   it('opens a new window once 15 minutes have passed', async () => {
