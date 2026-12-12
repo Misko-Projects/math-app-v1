@@ -144,8 +144,9 @@ pnpm build
 **First look at the DNS records** of your domain in the Cloudflare dashboard. A domain moved from
 another registrar often arrives with a parking record on the bare domain (and on `www`). On the
 first deploy, a record already at the exact name of your address stopped the custom domain from
-attaching until that record was deleted; wrangler then made its own. Delete only the record at
-your address's exact name, and leave mail records (`MX`, and the `TXT` records for mail) alone.
+attaching until that record was deleted; wrangler then made its own. Delete only that blocking
+record (such as the parking record), and leave mail records (`MX`, and the `TXT` records for mail)
+alone, even at the same name.
 See [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
 
 Then from `apps/api`:
@@ -196,21 +197,31 @@ Worker, database and address. The first deploy ran a second island this way, at
    `second.example.com` exactly as in step 0, with that family's own allow list.
 2. **Its own configuration file** beside the first, in `apps/api`, for example
    `wrangler.second.jsonc`: a copy of your edited `wrangler.jsonc` with its own `name` (for
-   example `number-island-second`), its own D1 `database_name` and `database_id`, and its own
-   address in `routes`. Keep the same `vars`, `assets`, `workers_dev`, `preview_urls` and cron
-   trigger. The file holds your account's database id, so never commit it.
-3. **`-c wrangler.second.jsonc` on every `wrangler` command** for that island, from `apps/api`:
+   example `number-island-second`), its own D1 `database_name` (for example
+   `number-island-second`) and its own address in `routes`. Keep the same `vars`, `assets`,
+   `workers_dev`, `preview_urls` and cron trigger. The copy still holds the first island's
+   `database_id`: step 4 replaces it. The file holds your account's database id, so never
+   commit it.
+3. **`-c wrangler.second.jsonc` on every `wrangler` command** for that island, from `apps/api`.
+   A command without `-c` acts on the first island. Create its database:
 
    ```sh
    pnpm exec wrangler d1 create number-island-second -c wrangler.second.jsonc
+   ```
+
+4. **Put the new database's id in the file before anything else.** Replace the copied
+   `database_id` in the top-level `d1_databases` entry of `wrangler.second.jsonc` with the id
+   that `d1 create` just printed. Until you do, the second Worker would use the first family's
+   database. Then:
+
+   ```sh
    pnpm exec wrangler d1 migrations apply number-island-second --remote -c wrangler.second.jsonc
    pnpm exec wrangler deploy --env="" -c wrangler.second.jsonc
    ```
 
-   The same goes for `secret put` and `triggers deploy`. A command without `-c` acts on the
-   first island.
+   The same goes for `secret put` and `triggers deploy`: always with `-c wrangler.second.jsonc`.
 
-4. **The same checks.** Look at the DNS records for `second.example.com` before its deploy, as in
+5. **The same checks.** Look at the DNS records for `second.example.com` before its deploy, as in
    step 5, and do the check from step 0 at `https://second.example.com` before that family runs
    the setup wizard.
 
@@ -230,8 +241,10 @@ Each island uses one of each, so the cron triggers run out first, at five island
 - The schedule `17 3 * * *` is listed for the Worker (dashboard: **Workers & Pages** > your Worker >
   **Settings** > **Triggers**). If it is missing, see "If the schedule fails" in step 5.
 - The cron trigger runs once a day and deletes AI cache entries older than 30 days.
-- Before the deploy, no other DNS record sat at the address's exact name, and mail records were
-  left as they were.
+- Before the deploy, only the record that blocked the custom domain (such as a parking record) was
+  deleted from the address's exact name, and mail records were left as they were.
+- A second island's Worker is bound to its own database: the `database_id` in its configuration
+  file is the one its own `d1 create` printed, not the first island's.
 - After a second deploy with a new migration, the family's data is still there.
 - A backup file saved before the deploy restores after it.
 - Before setup, the address shows the Access sign-in page to anyone else, `POST /api/setup`
