@@ -6,7 +6,6 @@ import {
   seedLocalChild,
   seedLocalEvents,
 } from '../fixtures/localChild';
-import { waiting } from '../fixtures/workshopPlay';
 import { playRequest } from '../soak/play';
 
 // Golden journey 4 (09 §3), the returning session: pick the profile → the first math interaction
@@ -22,12 +21,12 @@ import { playRequest } from '../soak/play';
 //   played yet, and checks the workshop it opens.
 // - "Build": the first building the day's materials pay for, from the Build sheet, on a plot.
 // - "Pick profile → first math interaction within 10 s (measured)": from the tap on the profile
-//   to the first screen that takes an answer (the warm-up item, its widget loaded), on the
-//   page's clock, which runs in real time and also moves by every step the test takes: held to
-//   10 s. The session's first try is checked to be that warm-up (context `warmup`, CNT.01). The app's own measure, the `first-problem` entry
-//   (apps/web/src/island/firstProblem.ts: the tap on a request to its first task on screen), is
-//   kept as the app records it (`keepMeasures`) and held to the same budget. Both go into the
-//   test's annotations.
+//   to the first screen that takes an answer (the warm-up item, its widget loaded, its recorded
+//   prompt said), on the page's clock, which nothing moves meanwhile (real time): held to 10 s.
+//   The session's first try is checked to be that warm-up (context `warmup`, CNT.01). The app's
+//   own measure, the `first-problem` entry (apps/web/src/island/firstProblem.ts: the tap on a
+//   request to its first task on screen), is kept as the app records it (`keepMeasures`) and held
+//   to the same budget. Both go into the test's annotations.
 // - The child is local to this browser (no pairing, no sync), with a Storehouse from earlier
 //   sessions. Every item is answered right in its real widget (the soak's answerer,
 //   e2e/soak/play.ts).
@@ -182,15 +181,19 @@ test('golden journey 4: a returning child completes requests in three themed wor
       await expect(page.getByTestId('pier')).toHaveAttribute('data-workshop', w.id);
 
       if (n === 1) {
-        // The first math interaction (09 §3: from picking the profile). `waiting` plays out what
-        // plays by itself on the page's clock, which runs in real time and also moves by every
-        // step the test takes: the profile tap → the first screen that takes an answer, within
-        // 10 s. That screen is the session's warm-up (04 §6.1): Ada's highest practiced-track
-        // skill is CNT.01 (mastered), so rule (a) makes it one CNT.01 item, not a lesson (a
-        // lesson is rule (e), for a child who has answered nothing).
+        // The first math interaction (09 §3: from picking the profile): the profile tap → the
+        // first screen that takes an answer, its recorded prompt said, within 10 s. Nothing has
+        // moved the page's clock since the tap, so it has run in real time. That screen is the
+        // session's warm-up (04 §6.1): Ada's highest practiced-track skill is CNT.01 (mastered),
+        // so rule (a) makes it one CNT.01 item, not a lesson (a lesson is rule (e), for a child
+        // who has answered nothing).
         const stage = page.getByTestId('pier-stage');
         triedBefore = of(await localEvents(page), 'attempt').length;
-        expect(await waiting(page), 'the warm-up item takes an answer').toBe('answer');
+        await expect(page.getByTestId('pier'), 'the warm-up item takes an answer').toHaveAttribute(
+          'data-phase',
+          'answer',
+          { timeout: 2 * FIRST_PROBLEM_BUDGET_MS },
+        );
         await expect(stage.locator('.ni-widget')).toHaveAttribute('data-registered', 'true');
         await expect(stage.locator('.ni-widget__loading')).toHaveCount(0);
         const fromPick = (await pageNow(page)) - pickedAt;
