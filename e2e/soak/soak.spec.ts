@@ -84,6 +84,7 @@ async function oneRequest(
   how: 'first' | 'recommended' | 'festival',
   makes: string[] = [],
   place?: string,
+  wrongEvery = Number(process.env.SOAK_WRONG_EVERY ?? 3),
 ): Promise<RequestLog> {
   let picked: { id: string | null; workshop: string; matched?: boolean } = {
     id: null,
@@ -105,7 +106,7 @@ async function oneRequest(
   }
   await rec.note('request-start', picked);
   const log = await playRequest(page, {
-    wrongEvery: Number(process.env.SOAK_WRONG_EVERY ?? 3),
+    wrongEvery,
     dump: (name, body) => rec.dump(name, body),
     shot: (label) => rec.shot(label),
     tick: () => rec.drain(),
@@ -336,8 +337,8 @@ for (const grade of GRADES) {
 
 /** Request after request, as the island recommends, until the sunset shows. */
 // The demo of #35 (issue #35's fourth criterion): one request per grade, as a child plays it, at
-// real speed for a video (SOAK_VIDEO=1 SOAK_CPU=1 SOAK_WRONG_EVERY=1000 SOAK_PASS=demo; the
-// README says how). The welcome, the Profile Picker, the island and its request cards, one
+// real speed for a video (SOAK_VIDEO=1 SOAK_CPU=1 SOAK_PASS=demo; the README says how). It plans
+// its own single wrong answer (the first item), whatever SOAK_WRONG_EVERY says. The welcome, the Profile Picker, the island and its request cards, one
 // request in its workshop (the first item answered wrong once, the others right), the parade,
 // and the island again with the Storehouse opened. Any console error or page error fails it.
 const DEMO: Record<Grade, string> = { K: 'lantern-grove', '2': 'market' };
@@ -374,10 +375,10 @@ for (const grade of GRADES)
       await rec.note('home');
       // The island and its request cards, long enough to be seen.
       await page.waitForTimeout(6000);
-      const log = await oneRequest(page, rec, 'first', w.makes);
+      const log = await oneRequest(page, rec, 'first', w.makes, undefined, Number.MAX_SAFE_INTEGER);
       expect(log.end, log.stuck ?? '').toBe('summary');
-      // The demo shows exactly one wrong answer, as the app logged it, and the guide's cue on
-      // screen after it (a planned wrong guess that turned out right would leave none).
+      // The demo shows exactly one wrong answer, as the app logged it, and the drawn cue visible
+      // after it (a planned wrong guess that turned out right would leave none).
       const wrong = log.items.filter((it) => it.tries.includes(false));
       expect(
         log.items.flatMap((it) => it.tries).filter((t) => !t),
