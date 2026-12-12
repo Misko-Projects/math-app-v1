@@ -591,7 +591,9 @@ for (const viewport of VIEWPORTS)
           starGap: (() => {
             const first = document.querySelector('[data-testid="requests"] [data-request]');
             const star = first?.querySelector('.ni-bubble__badge');
-            const captions = Array.from(document.querySelectorAll('[data-shore-clear] .ni-caption'));
+            const captions = Array.from(
+              document.querySelectorAll('[data-shore-clear] .ni-caption'),
+            );
             if (captions.length === 0 || !star) return null;
             // The recommended card pulses (06 §2): the star is measured at rest.
             const bubble = star.closest('.ni-bubble') as HTMLElement;
@@ -642,7 +644,7 @@ for (const viewport of VIEWPORTS)
           fit.starGap,
           'px between the lowest caption of the top row and the first card (its star)',
         ).toBeGreaterThanOrEqual(12);
-      expect(fit.shore,'px between the lowest caption and the cloud bank').toBeGreaterThanOrEqual(
+      expect(fit.shore, 'px between the lowest caption and the cloud bank').toBeGreaterThanOrEqual(
         0,
       );
       expect(fit.scroll).toEqual([0, 0]);
