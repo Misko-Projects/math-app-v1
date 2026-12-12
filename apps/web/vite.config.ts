@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { contentAssets } from './content-assets.ts';
+import { dropClientAddressHeaders } from './dev-proxy.ts';
 import { thirdPartyLicenses } from './third-party-licenses.ts';
 
 // Palette (05 §11); mirrors the design tokens in packages/ui/src/tokens/theme.css.
@@ -124,7 +125,13 @@ export default defineConfig(({ mode }) => {
         // `xfwd` adds X-Forwarded-For/-Proto, which the API trusts only from loopback: per-client
         // login rate limits for tablets on `pnpm dev:lan`, and `Secure` cookies under
         // `pnpm dev:https` (08 §2, apps/api/src/lib/http.ts).
-        '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false, xfwd: true },
+        // A client's own `CF-Connecting-IP` is dropped (dev-proxy.ts), so it cannot pick its address.
+        '/api': {
+          target: 'http://127.0.0.1:8787',
+          changeOrigin: false,
+          xfwd: true,
+          configure: dropClientAddressHeaders,
+        },
       },
     },
     preview: { port: 4173, strictPort: true },

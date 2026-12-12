@@ -19,6 +19,8 @@ export interface Env {
   AI_VISION_PROVIDER: string;
   AI_VISION_MODEL: string;
   PBKDF2_ITERATIONS: string;
+  /** `shared` under `pnpm preview:lan` only: one rate-limit subject for every client (lib/http.ts). */
+  CLIENT_ADDRESS?: string;
 
   // secrets (optional; `pnpm secrets:link` writes them to `.dev.vars`).
   OPENAI_API_KEY?: string;

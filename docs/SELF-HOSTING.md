@@ -32,6 +32,9 @@ game as its files change.
 
 Anyone on the home network can open the game's address while it runs. The parent area stays behind
 the parent passphrase and PIN, and a tablet joins the family only with a code from the parent area.
+Under `pnpm preview:lan` the limits on wrong tries (5 passphrase tries, 10 pairing tries, each per
+15 minutes) count every device on the network together, because the server cannot tell their
+addresses apart reliably: after 5 wrong passphrases anywhere at home, signing in waits 15 minutes.
 
 What this means on a tablet:
 

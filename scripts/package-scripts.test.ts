@@ -27,6 +27,8 @@ describe('preview:lan', () => {
     expect(flag(args, 'ip')).toBe('0.0.0.0');
     expect(flag(args, 'port')).toBe('8787');
     expect(flag(args, 'env')).toBe('preview');
+    // No proxy in front: the API trusts no client-sent address and counts all clients together.
+    expect(flag(args, 'var')).toBe('CLIENT_ADDRESS:shared');
   });
 
   it('only preview:lan and dev:lan reach the home network; the rest stay on this computer', () => {
@@ -45,6 +47,9 @@ describe('preview:lan', () => {
       expect(script, name).not.toContain('--persist-to');
     }
     expect(api['preview:lan']?.split(' && ')[0]).toBe(api.preview?.split(' && ')[0]);
+    expect(api['preview:lan']).toBe(
+      `${api.preview?.replace('--ip 127.0.0.1', '--ip 0.0.0.0')} --var CLIENT_ADDRESS:shared`,
+    );
     expect(api['preview:e2e']).toContain('--persist-to .wrangler/e2e');
   });
 });

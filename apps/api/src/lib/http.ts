@@ -10,19 +10,32 @@ import { ApiError, describeZodError } from './errors';
 
 const LOOPBACK = /^(?:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3})$/;
 
+/**
+ * `CLIENT_ADDRESS=shared` (`pnpm preview:lan`): `wrangler dev` is open to the home network with
+ * no proxy in front, and it passes a client's own `CF-Connecting-IP` through unchanged, so no
+ * header names the real peer. Every client then shares one rate-limit subject, and no forwarded
+ * header is trusted: a spoofed address can neither escape a limit nor claim HTTPS.
+ */
+export const SHARED_CLIENT = 'home-network';
+const sharedClientAddress = (c: Context) =>
+  (c.env as { CLIENT_ADDRESS?: string } | undefined)?.CLIENT_ADDRESS === 'shared';
+
 /** The direct peer is this machine: only then are proxy headers (the Vite dev proxy) trusted. */
 function peerIsLoopback(c: Context): boolean {
+  if (sharedClientAddress(c)) return false;
   const peer = c.req.header('cf-connecting-ip');
   return peer === undefined || LOOPBACK.test(peer);
 }
 
 /**
  * The client's IP, for rate limiting. Cloudflare (and `wrangler dev`) set `CF-Connecting-IP`. In
- * local dev the peer is the Vite proxy on loopback, which appends the real client to
- * `X-Forwarded-For` (`xfwd`), so a loopback peer's last forwarded hop is used. A client can never
- * spoof it: off loopback the header is ignored, and the proxy appends the true peer last.
+ * local dev the peer is the Vite proxy on loopback, which drops a client's own `CF-Connecting-IP`
+ * and appends the real client to `X-Forwarded-For` (`xfwd`), so a loopback peer's last forwarded
+ * hop is used. Off loopback the forwarded header is ignored. Under `CLIENT_ADDRESS=shared` every
+ * client is the one subject `SHARED_CLIENT`.
  */
 export function clientIp(c: Context): string {
+  if (sharedClientAddress(c)) return SHARED_CLIENT;
   const peer = c.req.header('cf-connecting-ip');
   if (peerIsLoopback(c)) {
     const forwarded = c.req.header('x-forwarded-for');

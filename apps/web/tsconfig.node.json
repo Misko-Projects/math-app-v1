@@ -14,6 +14,7 @@
     "vitest.config.ts",
     "vitest.sync.config.ts",
     "vitest.fit.config.ts",
-    "third-party-licenses.ts"
+    "third-party-licenses.ts",
+    "dev-proxy.ts"
   ]
 }
