@@ -29,6 +29,8 @@ if (files.length === 0) {
   process.exit(1);
 }
 
+/** A measured number: finite, else the run has no measure (a miss, never a pass). */
+const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const s1 = (ms) => (ms === null || ms === undefined ? 'n/a' : `${(ms / 1000).toFixed(1)} s`);
 const pct = (x) => (x === null ? 'n/a' : `${Math.round(x * 100)}%`);
 const isAcceptTour = (r) =>
@@ -93,8 +95,9 @@ for (const f of files) {
   const first = run.kind === 'first-run';
   if (!first && !isAcceptTour(run)) continue;
   const { started, ended } = session(run);
-  const density =
-    ended && ended.payload.activeMs > 0 ? ended.payload.mathMs / ended.payload.activeMs : null;
+  const mathMs = num(ended?.payload.mathMs);
+  const activeMs = num(ended?.payload.activeMs);
+  const density = mathMs !== null && activeMs !== null && activeMs > 0 ? mathMs / activeMs : null;
   const fp = started ? run.accept.firstProblem.find((m) => m.at >= started.ts) : undefined;
   const after = (t) => (t === undefined ? undefined : run.accept.answerable.find((a) => a >= t));
   const fpAnswerable = fp ? after(fp.at) : undefined;
@@ -106,10 +109,10 @@ for (const f of files) {
     played: routed ? routed.playedIn : first ? 'placement + first day' : '?',
     density,
     items: ended?.payload.items ?? null,
-    activeMs: ended?.payload.activeMs ?? null,
-    mathMs: ended?.payload.mathMs ?? null,
+    activeMs,
+    mathMs,
     end: ended?.payload.reason ?? 'no session.ended',
-    tapMount: fp ? fp.ms : null,
+    tapMount: num(fp?.ms),
     tapAnswerable,
     sessionAnswerable: started && startAnswerable !== null ? startAnswerable - started.ts : null,
     errors: errors.length,
@@ -135,6 +138,7 @@ for (const f of files) {
         : null;
   }
   if (density === null || density < DENSITY) row.misses.push(`density ${pct(density)} < 70%`);
+  if (!first && routed?.matched !== true) row.misses.push('no request card for its workshop');
   if (!first && (row.tapMount === null || row.tapMount > FIRST_PROBLEM_MS))
     row.misses.push(`first problem ${s1(row.tapMount)} > 10 s`);
   if (row.misses.length > 0) failed = true;

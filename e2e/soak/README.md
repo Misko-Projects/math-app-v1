@@ -26,6 +26,14 @@ and session start → first answerable (⚠ over 10 s). Errors are console error
 `unhandledrejection` / `error` events; console warnings are listed once per class. A soak run
 passes with zero errors. Tables: `out/report-accept-<pass>.md` and `.json`.
 
+A measure that is missing or not a number is a miss, never a pass. An accept tour plays a request
+card that shows its workshop's material (the island may route it elsewhere: the table says where
+it played); with no such card the tour fails and the report misses it. `pnpm soak:accept`
+(`accept-run.mjs`) first removes the `accept-*` run files of an earlier invocation, then runs the
+pass and the report, and fails if any run did not complete even when the rest would pass.
+First runs are measured as the app plays a first day: the child's default session length
+(`settings.ts`, K 10 min), ended by the first day's own wind-down after the first build.
+
 Runs (`soak.spec.ts`):
 
 - `tour <grade> <workshop>`: home → one request in the workshop → parade → home, for all 14

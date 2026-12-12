@@ -126,7 +126,8 @@ export class Recorder {
     for (const r of d.rejections)
       a.rejections.push({ at: d.origin + r.t, kind: r.kind, text: r.text });
     for (const m of d.marks) {
-      const answering = m.s.startsWith('pier:answer');
+      // Answerable: the answer phase with its widget's code loaded (`:w`), not its fallback.
+      const answering = m.s.startsWith('pier:answer') && m.s.endsWith(':w');
       if (answering && !this.#answering) a.answerable.push(d.origin + m.t);
       this.#answering = answering;
     }

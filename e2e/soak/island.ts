@@ -349,7 +349,7 @@ export async function pickRequest(
   which: 'first' | 'recommended',
   /** The materials of the workshop wanted: the card whose pictures show one of them. */
   makes: string[] = [],
-): Promise<{ id: string | null; workshop: string }> {
+): Promise<{ id: string | null; workshop: string; matched: boolean }> {
   const all = page.getByTestId('requests').locator('[data-request]');
   const making = makes.length
     ? page
@@ -363,8 +363,9 @@ export async function pickRequest(
   const recommended = page.locator(
     '[data-testid="requests"] [data-request][data-recommended="true"]',
   );
+  const matched = making !== null && (await making.count()) > 0;
   const card =
-    making && (await making.count()) > 0
+    making && matched
       ? making.first()
       : which === 'recommended' && (await recommended.count()) > 0
         ? recommended.first()
@@ -373,7 +374,7 @@ export async function pickRequest(
   await card.click();
   await page.waitForURL(/\/workshop\//, { timeout: 30_000 });
   const workshop = /\/workshop\/([^/?#]+)/.exec(page.url())?.[1] ?? '?';
-  return { id, workshop };
+  return { id, workshop, matched };
 }
 
 /** After the parade: its "Okay!" (or whatever ends it), back on the island. */

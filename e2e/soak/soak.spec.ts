@@ -84,7 +84,10 @@ async function oneRequest(
   how: 'first' | 'recommended' | 'festival',
   makes: string[] = [],
 ): Promise<RequestLog> {
-  let picked: { id: string | null; workshop: string } = { id: null, workshop: 'festival' };
+  let picked: { id: string | null; workshop: string; matched?: boolean } = {
+    id: null,
+    workshop: 'festival',
+  };
   if (how !== 'festival') {
     // What the island offered (the report says why a request went where it went).
     const offered = await page
@@ -107,6 +110,7 @@ async function oneRequest(
     tick: () => rec.drain(),
   });
   log.requestId = picked.id;
+  log.matched = picked.matched;
   if (how !== 'festival') log.workshop = picked.workshop;
   await rec.note('request-end', log);
   if (log.end === 'summary') {
@@ -254,7 +258,9 @@ for (const grade of GRADES) {
         expect(await settleHome(page)).not.toBeNull();
         await page.waitForTimeout(2000);
         const log = await oneRequest(page, rec, 'first', w.makes);
-        await rec.note('routed', { wanted: w.id, playedIn: log.workshop });
+        await rec.note('routed', { wanted: w.id, playedIn: log.workshop, matched: log.matched });
+        // The request played is one for this workshop's material, never a stand-in card.
+        expect(log.matched, `a request card for ${w.id}`).toBe(true);
         expect(log.end, log.stuck ?? '').toBe('summary');
         expect(await settleHome(page)).not.toBeNull();
         // Back on the island: a film of the request (#34) runs from request-start to here.

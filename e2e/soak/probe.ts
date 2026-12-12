@@ -106,8 +106,10 @@ export function probe(): void {
       const hint = q('[role="dialog"][aria-label="A picture to help you"]') ? ':hint' : '';
       // ':w' once a widget is mounted (the moment the app's first-problem timer stops, 05 §2).
       // With it, the widget's format (`:f=<format>`), so a praise line can be told by format (#34).
+      // Not while its code still loads: the wrapper then holds only the Suspense fallback.
       const w = pier.querySelector('.ni-widget');
-      const widget = w ? `:f=${w.getAttribute('data-format') ?? '?'}:w` : '';
+      const loaded = w !== null && w.querySelector('.ni-widget__loading') === null;
+      const widget = w ? `:f=${w.getAttribute('data-format') ?? '?'}${loaded ? ':w' : ''}` : '';
       return `pier:${phase}:${cue}${hint}${widget}`;
     }
     if (q('[data-testid="child-home"]')) {
