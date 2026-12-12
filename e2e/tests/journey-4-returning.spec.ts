@@ -7,6 +7,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { quietNarration } from '../fixtures/quietNarration';
+import { waiting } from '../fixtures/workshopPlay';
 import { playRequest } from '../soak/play';
 
 // Golden journey 4 (09 §3), the returning session: pick the profile → the first math interaction
@@ -21,11 +22,13 @@ import { playRequest } from '../soak/play';
 //   rotate with the plan, so each round taps a card whose place tag (#212) is one of the three not
 //   played yet, and checks the workshop it opens.
 // - "Build": the first building the day's materials pay for, from the Build sheet, on a plot.
-// - "The first math interaction within 10 s (measured)": the app's own measure, the
-//   `first-problem` performance entry (apps/web/src/island/firstProblem.ts: the tap on a request
-//   to its first task on screen), is kept as the app records it (`keepMeasures`) and held to its
-//   budget. The time from the tap on the profile to the first widget is recorded in the test's
-//   annotations (reported, not asserted: CI timing is noisy).
+// - "Pick profile → first math interaction within 10 s (measured)": from the tap on the profile
+//   to the first screen that takes an answer (the warm-up lesson's turn, its widget loaded), on
+//   the page's clock, which runs in real time and also moves by every step the test takes (the
+//   lesson's demo included): held to 10 s. The app's own measure, the `first-problem` entry
+//   (apps/web/src/island/firstProblem.ts: the tap on a request to its first task on screen), is
+//   kept as the app records it (`keepMeasures`) and held to the same budget. Both go into the
+//   test's annotations.
 // - The child is local to this browser (no pairing, no sync), with a Storehouse from earlier
 //   sessions. Every item is answered right in its real widget (the soak's answerer,
 //   e2e/soak/play.ts).
@@ -68,6 +71,9 @@ async function keepMeasures(page: Page): Promise<void> {
     }) as typeof performance.measure;
   });
 }
+
+/** The page's clock (Playwright's: real time, plus every step the test moves it by). */
+const pageNow = (page: Page) => page.evaluate(() => Date.now());
 
 /** The app's own first-problem measures so far (ms), oldest first. */
 const firstProblems = (page: Page) =>
@@ -123,7 +129,7 @@ test('golden journey 4: a returning child completes requests in three themed wor
 
   await test.step('pick the profile: the island, with a request for each workshop', async () => {
     await page.getByTestId('tap-to-start').click();
-    pickedAt = Date.now();
+    pickedAt = await pageNow(page);
     await page.getByRole('button', { name: CHILD.name, exact: true }).click();
     await expect(page.getByTestId('child-home')).toBeVisible();
     await expect(page.locator('[data-request][data-recommended="true"]')).toHaveCount(1);
@@ -175,13 +181,21 @@ test('golden journey 4: a returning child completes requests in three themed wor
       await expect(page.getByTestId('pier')).toHaveAttribute('data-workshop', w.id);
 
       if (n === 1) {
-        // The first math interaction: a widget takes the child's answer, and the app measured the
-        // tap to it within the budget.
-        await expect(page.getByTestId('pier-stage').locator('.ni-widget')).toHaveAttribute(
-          'data-registered',
-          'true',
+        // The first math interaction (09 §3: from picking the profile). The session's warm-up
+        // comes first (04 §6.1): for a child who has answered nothing yet, the lesson of the first
+        // skill, whose demo plays by itself up to the child's turn. `waiting` plays it out on the
+        // page's clock, which runs in real time and also moves by every step the test takes: the
+        // profile tap → the first screen that takes an answer, demo included, within 10 s.
+        const stage = page.getByTestId('pier-stage');
+        expect(await waiting(page), "the warm-up lesson, up to the child's turn").toBe('turn');
+        await expect(stage.locator('.ni-widget')).toHaveAttribute('data-registered', 'true');
+        await expect(stage.locator('.ni-widget__loading')).toHaveCount(0);
+        const fromPick = (await pageNow(page)) - pickedAt;
+        expect(fromPick, 'profile tap → the first answer taken (page clock)').toBeLessThanOrEqual(
+          FIRST_PROBLEM_BUDGET_MS,
         );
-        const fromPick = Date.now() - pickedAt;
+        expect(of(await localEvents(page), 'lesson.step').length).toBeGreaterThan(0);
+        // The app's own measure (request tap → first task), a separate number.
         await expect.poll(() => firstProblems(page)).toHaveLength(1);
         const [measured] = await firstProblems(page);
         expect(measured, 'first-problem (tap on a request → its first task)').toBeLessThanOrEqual(
@@ -192,7 +206,10 @@ test('golden journey 4: a returning child completes requests in three themed wor
             type: 'first-problem ms (app measure)',
             description: String(Math.round(measured ?? -1)),
           },
-          { type: 'profile tap → first widget ms (wall clock)', description: String(fromPick) },
+          {
+            type: 'profile tap → first answer taken ms (page clock)',
+            description: String(Math.round(fromPick)),
+          },
         );
         const accepted = of(await localEvents(page), 'request.accepted');
         expect(accepted).toHaveLength(1);
