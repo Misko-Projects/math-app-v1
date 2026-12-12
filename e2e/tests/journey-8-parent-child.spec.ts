@@ -48,9 +48,17 @@ test('golden journey 8: a parent sees a skill’s evidence, marks it learned and
     // The evidence is the child's own play on this skill: one row per try, newest first, up to 10.
     const tries = played.filter((e) => e.type === 'attempt' && e.payload.skillId === SKILL);
     expect(tries.length).toBeGreaterThan(0);
-    await expect(
-      page.getByText('Newest first, up to 10.').locator('xpath=following-sibling::ol[1]/li'),
-    ).toHaveCount(Math.min(tries.length, 10));
+    const rows = page
+      .getByText('Newest first, up to 10.')
+      .locator('xpath=following-sibling::ol[1]/li');
+    await expect(rows).toHaveCount(Math.min(tries.length, 10));
+    // This skill's tries, not the other seeded skill's: each row's result, newest first, is the
+    // right or wrong of this skill's own last tries.
+    const newest = [...tries].sort((a, b) => b.ts - a.ts).slice(0, 10);
+    const shown = await rows.locator('span.font-bold').allTextContents();
+    expect(shown.map((r) => r.startsWith('Right'))).toEqual(
+      newest.map((t) => t.payload.correct === true),
+    );
     await page.getByRole('button', { name: 'Mark as learned' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Mark as learned' }).click();
     // The override is saved (in the log) and the skill map shows it as the parent's.
