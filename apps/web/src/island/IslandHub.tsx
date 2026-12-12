@@ -1178,6 +1178,8 @@ export function IslandHub({
             {build.next ? (
               <IconButton
                 label="ui.road.next"
+                // The stone's numeral is drawn on the button: its name says it too (WCAG 2.5.3).
+                nameSuffix={String(build.next.n)}
                 icon={
                   // Wider than the button's icon box, and centred on it.
                   <span className="flex" style={{ flex: 'none', margin: -10 }}>

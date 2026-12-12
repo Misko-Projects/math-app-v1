@@ -23,6 +23,11 @@ export interface IconButtonProps {
   previewState?: 'pressed' | 'focus';
   /** Extra data attributes for presets (glow, playing…). */
   data?: Record<`data-${string}`, string | undefined>;
+  /**
+   * Text drawn inside the icon (a stone's numeral), added after the label in the accessible name
+   * so the name holds what is on screen (label in name, WCAG 2.5.3). Not captioned, not spoken.
+   */
+  nameSuffix?: string;
 }
 
 /**
@@ -43,6 +48,7 @@ export function IconButton({
   className,
   previewState,
   data,
+  nameSuffix,
 }: IconButtonProps) {
   const { textLabels } = useUiPreferences();
   const text = useNarrationText()(label, labelVars);
@@ -54,8 +60,8 @@ export function IconButton({
       <button
         type="button"
         className={['ni-btn', 'ni-iconbtn', `ni-tone-${tone}`, className].filter(Boolean).join(' ')}
-        aria-label={showCaption ? undefined : text}
-        aria-labelledby={showCaption ? captionId : undefined}
+        aria-label={nameSuffix ? `${text} ${nameSuffix}` : showCaption ? undefined : text}
+        aria-labelledby={showCaption && !nameSuffix ? captionId : undefined}
         aria-pressed={pressed}
         data-preview={previewState}
         disabled={disabled}
