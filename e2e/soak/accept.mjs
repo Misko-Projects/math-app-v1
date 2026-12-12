@@ -2,10 +2,13 @@
 // (`e2e/soak/out/<pass>-*.json`, written by `soak.spec.ts`):
 //
 // - math density: `session.ended.mathMs / activeMs` of the run's session (04 §7, §7a: item spans
-//   over active time), at least 70% (01, 05 §8), for every accept tour and first run;
+//   over active time), at least 70% (01, 05 §8), for every accept tour (a returning session);
 // - first problem: the app's own measure, tap on a request -> its first widget mounted
 //   (`island/firstProblem.ts`, a `first-problem` performance measure; 05 §2), at most 10 s, for
-//   every accept tour. A first run has no request before its placement, so it reports n/a;
+//   every accept tour;
+// - first runs (a child's first day) are played and reported with where their time went, not
+//   gated: a first day is the onboarding session (05 §10), it ends at the first build (04 §7a). A
+//   first run with errors still misses;
 // - reported beside them, not gated: tap -> first item answerable, and session.started -> first
 //   item answerable (01 / 09 journey 4 read "first math interaction"), each flagged over 10 s;
 // - errors: console errors, page errors (uncaught exceptions; Playwright reports unhandled
@@ -117,9 +120,11 @@ for (const run of runs) {
   const tapAnswerable = fp && fpAnswerable !== undefined ? fpAnswerable - fp.at : null;
   const startAnswerable = started ? (after(started.ts) ?? null) : null;
   const routed = run.notes.find((n) => n.what === 'routed')?.data;
+  const advanced = run.notes.find((n) => n.what === 'meta')?.data?.advanced;
   const row = {
     run: run.run.slice(pass.length + 1),
     played: routed ? routed.playedIn : first ? 'placement + first day' : '?',
+    child: advanced === true ? 'advanced' : advanced === false ? 'not advanced' : '?',
     density,
     items: ended?.payload.items ?? null,
     activeMs,
@@ -150,40 +155,63 @@ for (const run of runs) {
           }
         : null;
   }
-  if (density === null || density < DENSITY) row.misses.push(`density ${pct(density)} < 70%`);
-  if (!first && routed?.matched !== true) row.misses.push('no request card for its workshop');
-  if (!first && (row.tapMount === null || row.tapMount > FIRST_PROBLEM_MS))
-    row.misses.push(`first problem ${s1(row.tapMount)} > 10 s`);
+  if (first) {
+    if (errors.length > 0) row.misses.push(`${errors.length} errors`);
+  } else {
+    if (density === null || density < DENSITY) row.misses.push(`density ${pct(density)} < 70%`);
+    if (routed?.matched !== true) row.misses.push('no request card for its workshop');
+    if (row.tapMount === null || row.tapMount > FIRST_PROBLEM_MS)
+      row.misses.push(`first problem ${s1(row.tapMount)} > 10 s`);
+  }
+  row.first = first;
   if (row.misses.length > 0) failed = true;
   rows.push(row);
 }
 
+// Nothing gated is no pass: a pass of first runs alone measures no returning session.
+const gated = rows.filter((r) => !r.first).length + soaks.length;
+if (gated === 0) failed = true;
+
 const out = [];
 out.push(`# Acceptance, pass "${pass}" (#34)`, '');
 out.push(
-  'Gated: math density ≥ 70% (session.ended.mathMs / activeMs) and tap → first widget ≤ 10 s (the',
-  "app's first-problem measure). Reported, not gated: tap → first answerable, session start → first",
-  'answerable (⚠ over 10 s).',
+  'Gated, on every returning session (the accept tours): math density ≥ 70%',
+  "(session.ended.mathMs / activeMs) and tap → first widget ≤ 10 s (the app's first-problem",
+  'measure). Reported, not gated: tap → first answerable, session start → first answerable (⚠ over',
+  '10 s).',
+  '',
+  "Child: the child seeded. Advanced is the grade's advanced child; not advanced is one seeded as the",
+  "workshop's own spec seeds it (Lantern Grove, Ten-Boat Dock): for an advanced kindergartner the",
+  'planner routes every card elsewhere, so those two are not the advanced child playing.',
   '',
 );
-out.push(
-  '| run | played in | density | math / active | items | first problem (tap → widget) | tap → answerable | session → answerable | end | errors | CPU | load | result |',
-  '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
-);
+const header = [
+  '| run | child | played in | density | math / active | items | first problem (tap → widget) | tap → answerable | session → answerable | end | errors | CPU | load | result |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+];
 const flag = (ms) => (ms !== null && ms > FIRST_PROBLEM_MS ? `${s1(ms)} ⚠` : s1(ms));
-for (const r of rows) {
-  out.push(
-    `| ${r.run} | ${r.played} | ${pct(r.density)} | ${s1(r.mathMs)} / ${s1(r.activeMs)} | ${r.items ?? 'n/a'} | ${s1(r.tapMount)} | ${flag(r.tapAnswerable)} | ${flag(r.sessionAnswerable)} | ${r.end} | ${r.errors} | ${r.cpu}× | ${r.load} | ${r.misses.length ? `MISS: ${r.misses.join('; ')}` : 'pass'} |`,
-  );
-}
-const splits = rows.filter((r) => r.split);
-if (splits.length > 0) {
+const line = (r, ok) =>
+  `| ${r.run} | ${r.child} | ${r.played} | ${pct(r.density)} | ${s1(r.mathMs)} / ${s1(r.activeMs)} | ${r.items ?? 'n/a'} | ${s1(r.tapMount)} | ${flag(r.tapAnswerable)} | ${flag(r.sessionAnswerable)} | ${r.end} | ${r.errors} | ${r.cpu}× | ${r.load} | ${r.misses.length ? `MISS: ${r.misses.join('; ')}` : ok} |`;
+out.push(...header);
+for (const r of rows.filter((x) => !x.first)) out.push(line(r, 'pass'));
+const firsts = rows.filter((r) => r.first);
+if (firsts.length > 0) {
   out.push(
     '',
-    'First runs, where the session went: onboarding (start → first box), placement, play.',
+    '## First runs (reported, not gated)',
+    '',
+    'A first day is the onboarding session: it ends at the first build; reported, not held to the 70%',
+    'bar. A first run with errors still misses.',
+    '',
+    ...header,
+  );
+  for (const r of firsts) out.push(line(r, 'reported'));
+  out.push(
+    '',
+    'Where each first session went: onboarding (start → first box), placement, play.',
     '',
   );
-  for (const r of splits)
+  for (const r of firsts.filter((x) => x.split))
     out.push(
       `- ${r.run}: onboarding ${s1(r.split.onboarding)}, placement ${s1(r.split.placement)}, play ${s1(r.split.play)}`,
     );
@@ -207,6 +235,8 @@ if (soaks.length > 0) {
 out.push('', '## Console warning classes (each once, with its count)', '');
 if (warnings.size === 0) out.push('- none');
 for (const [k, n] of warnings) out.push(`- ${n}× ${k}`);
+if (gated === 0)
+  out.push('', 'No returning session or soak run in this pass: nothing gated (a miss).');
 if (unreadable.length > 0) {
   out.push('', '## Unreadable run files (each a miss)', '');
   for (const f of unreadable) out.push(`- ${f}`);

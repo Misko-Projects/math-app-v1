@@ -253,7 +253,14 @@ for (const grade of GRADES) {
       });
       try {
         await seedTour(page, grade, w, []);
-        await rec.note('meta', { onLevel: true, skill: w.skill, full: false, accept: true });
+        await rec.note('meta', {
+          onLevel: true,
+          skill: w.skill,
+          full: false,
+          accept: true,
+          // The child seeded: the grade's advanced child, or one not marked advanced (island.ts).
+          advanced: w.advanced !== false && CHILDREN[grade].advanced === true,
+        });
         await enter(page, CHILDREN[grade].name);
         await rec.note('home');
         expect(await settleHome(page)).not.toBeNull();
@@ -319,6 +326,7 @@ for (const grade of GRADES) {
         placement: true,
       };
       await seedLocalChild(page, child);
+      await rec.note('meta', { advanced: child.advanced === true });
       await firstRun(page, rec, child);
     } finally {
       await rec.save();

@@ -171,7 +171,16 @@ async function fillBlanks(stage: Locator, values: number[]) {
   const page = stage.page();
   const blanks = stage.locator('button[data-blank]');
   const n = Math.max(1, await blanks.count());
+  // A tray of number tiles (a number bond's pictorial tier): the blank, then its tile.
+  const tray = stage.locator('.ni-entry[data-kind="tray"]');
   for (let i = 0; i < n; i += 1) {
+    if (await has(tray)) {
+      if (await has(blanks)) await blanks.nth(Math.min(i, (await blanks.count()) - 1)).click();
+      // A number the tray does not hold (a blind wrong try): its last tile.
+      const tile = tray.locator(`.ni-pick[aria-label="${values[i] ?? 1}"]`);
+      await ((await has(tile)) ? tile : tray.locator('.ni-pick')).last().click();
+      continue;
+    }
     if (n > 1) await blanks.nth(i).click();
     for (let k = 0; k < 3; k += 1) await page.keyboard.press('Backspace');
     await page.keyboard.type(String(values[i] ?? 1));
@@ -470,6 +479,13 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
     return share(stage, w as unknown as { items: number; recipients: number; ask: string });
   }
   if (f === 'compare-length') return lengths(stage, item);
+  // Counting by tapping (the grove's fireflies): each one not yet counted, then the number.
+  if (f === 'tap-count' && a.kind === 'number') {
+    const left = stage.locator('.ni-tapc__obj:not([data-marked])');
+    for (let i = 0; i < 40 && (await has(left)); i += 1) await left.first().click();
+    await nextStep(stage);
+    return number(stage, a.value);
+  }
   if (f === 'equal-groups' && w.mode === 'build' && a.kind === 'state') {
     return equalGroups(stage, a.target as { groups?: number; perGroup?: number; value?: number });
   }

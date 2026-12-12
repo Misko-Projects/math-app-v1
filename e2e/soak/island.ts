@@ -35,6 +35,11 @@ export interface WorkshopPlan {
    * work from the start get a new child's request as their specs seed it.
    */
   mastered?: string[];
+  /**
+   * The child not marked advanced, as the workshop's own spec seeds it: an advanced child's grade
+   * prior is a grade up (04 §5), and with it the planner sends these requests to another workshop.
+   */
+  advanced?: false;
   /** Extra events (the orchard's placement, the first home). */
   extra?: (childId: string) => SeedEvent[];
 }
@@ -65,6 +70,7 @@ export const WORKSHOPS: WorkshopPlan[] = [
     skillGrade: 'K',
     build: null,
     mastered: ['CNT.01'],
+    advanced: false,
   },
   {
     id: 'ten-boat-dock',
@@ -73,6 +79,7 @@ export const WORKSHOPS: WorkshopPlan[] = [
     skillGrade: 'K',
     build: 'ten-boat-dock',
     extra: (c) => [placed(c, 'shell-cottage', [3, 4])],
+    advanced: false,
   },
   {
     id: 'treasure-beach',
@@ -185,7 +192,7 @@ export async function seedTour(
   more: readonly SeedEvent[] = [],
 ): Promise<void> {
   const child = CHILDREN[grade];
-  await seedLocalChild(page, child);
+  await seedLocalChild(page, w.advanced === false ? { ...child, advanced: false } : child);
   const c = child.id;
   const events: SeedEvent[] = [
     ...(w.extra?.(c) ?? []).filter(
