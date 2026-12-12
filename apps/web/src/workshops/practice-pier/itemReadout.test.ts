@@ -118,7 +118,10 @@ describe('the Content Browser read-out (03 §10.1 step 9)', () => {
         }
     }
     expect(found).toEqual([]);
-  });
+    // Every template × 3 seeds × 3 targets, each item generated and checked twice: CPU work that
+    // grows with the content. It took 2–5 s on CI's verify job and timed out once at the 5 s
+    // default (#215); fewer items would check less, so the limit is raised instead (#35).
+  }, 20_000);
 
   it('a feedback key reads as its line with the key after it; a missing line stays the key', () => {
     const r = { ...engine, render: (k: string) => (k === 'fb.x' ? 'Try again.' : k) };
