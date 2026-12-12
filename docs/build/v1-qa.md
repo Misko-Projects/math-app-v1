@@ -44,37 +44,42 @@ throughout, as a child hears it.
 
 ## Bundle (`pnpm bundle-size`, 02 §6)
 
-Gzip sizes from a local build of this branch (no app code differs from `d59f973b`); CI's `bundle-size` job passed on `d59f973b`.
+Gzip sizes from a local build of the closing slice's branch (#35, after its fixes: the road stone's
+accessible name and the island row's inset add 0.1 KB to the initial JS); CI's `bundle-size` job
+checks the same budgets on every head.
 
 | Bundle | gzip | Budget | Status |
 |---|---|---|---|
-| initial JS (19 files) | 349.0 KB | 350.0 KB | ok |
-| workshop bakery | 24.0 KB | 120.0 KB | ok |
-| workshop brick-factory | 13.8 KB | 120.0 KB | ok |
+| initial JS (19 files) | 349.1 KB | 350.0 KB | ok |
+| workshop bakery | 24.1 KB | 120.0 KB | ok |
+| workshop brick-factory | 13.9 KB | 120.0 KB | ok |
 | workshop builders-yard | 19.2 KB | 120.0 KB | ok |
 | workshop clock-tower | 12.8 KB | 120.0 KB | ok |
 | workshop garden-terraces | 13.7 KB | 120.0 KB | ok |
 | workshop lantern-grove | 11.8 KB | 120.0 KB | ok |
-| workshop market | 24.3 KB | 120.0 KB | ok |
+| workshop market | 24.4 KB | 120.0 KB | ok |
 | workshop practice-pier | 12.2 KB | 120.0 KB | ok |
-| workshop puzzle-tower | 11.0 KB | 120.0 KB | ok |
-| workshop rhythm-orchard | 20.4 KB | 120.0 KB | ok |
-| workshop road-crew | 11.3 KB | 120.0 KB | ok |
-| workshop ten-boat-dock | 13.1 KB | 120.0 KB | ok |
-| workshop treasure-beach | 12.7 KB | 120.0 KB | ok |
-| workshop weigh-station | 19.1 KB | 120.0 KB | ok |
-| engine item core (1 file, loaded at boot) | 224.2 KB | none | lazy |
+| workshop puzzle-tower | 11.1 KB | 120.0 KB | ok |
+| workshop rhythm-orchard | 20.5 KB | 120.0 KB | ok |
+| workshop road-crew | 11.4 KB | 120.0 KB | ok |
+| workshop ten-boat-dock | 13.2 KB | 120.0 KB | ok |
+| workshop treasure-beach | 12.8 KB | 120.0 KB | ok |
+| workshop weigh-station | 19.2 KB | 120.0 KB | ok |
+| engine item core (1 file, loaded at boot) | 224.3 KB | none | lazy |
+
+Narration (`pnpm narration:render --dry-run`, same branch, content version `7362a70a11d66961`):
+6314 clips needed, 6314 rendered, 0 to render; no text-to-speech call and no spend ($0.0000).
 
 ## Time to interactive (`pnpm perf:report`)
 
-Measured with `pnpm perf:report` (`e2e/perf/`, not run in CI) at `c7312bf6` (the app's code is
-`9d4dcb9d`'s: nothing in `apps/` or `packages/` changed since).
+Measured with `pnpm perf:report` (`e2e/perf/`, not run in CI) on the closing slice's branch (#35),
+after its widget target was corrected to wait until the item takes input (below).
 
 **No network throttling, and the server is local** (the built app served by the Worker on the same
 machine): the numbers are CPU-bound. The CPU is slowed 4× through CDP
-(`Emulation.setCPUThrottlingRate`); a fixed loop timed on the measured page showed 3.4× to 4×.
+(`Emulation.setCPUThrottlingRate`); a fixed loop timed on the measured page showed 2.9× to 4.2×.
 Profile: Chromium, 960×600 CSS pixels at 2×, touch, an Android tablet user agent. Machine: 12 cores;
-1-minute load average before each run 0.86 to 3.6 (median 1.28).
+1-minute load average before each run 0.95 to 3.55 (median 2.83).
 
 **Definition.** A target is *usable* when it is visible (opacity and visibility), not disabled, and
 not inside an inert or `aria-hidden` part, first seen in an animation frame. It is *interactive* when
@@ -85,9 +90,11 @@ timed from the navigation start, the other steps from the tap's `pointerdown`.
 
 - boot → picker: navigation start → "Tap to start" interactive;
 - picker tap → island ready: the tap on the child's name → the first request card interactive;
-- request tap → first widget: the tap on that card → the item's widget interactive, with its own
-  code loaded (`.ni-widget` holding neither the `.ni-widget__loading` mark nor the coming-soon
-  `.ni-placeholder` drawn when a widget fails to load; a run that shows it fails).
+- request tap → first widget: the tap on that card → the item's widget interactive and taking
+  input: its own code loaded (`.ni-widget` holding neither the `.ni-widget__loading` mark nor the
+  coming-soon `.ni-placeholder` drawn when a widget fails to load; a run that shows it fails), on
+  a play screen whose `data-phase` is `answer`. In K mode an item takes input only once its
+  prompt has been spoken (06 §5), so this step includes the recorded prompt.
 
 **Cold:** a new context, service worker blocked, HTTP cache cleared. **Warm:** the service worker
 active and the whole path loaded once in the context; the page is then loaded again. A
@@ -95,26 +102,28 @@ Kindergarten child and a second-grader (both working above grade), 5 runs each p
 
 | Measure | Child | Cold median | Cold worst | Warm median | Warm worst |
 |---|---|---|---|---|---|
-| boot → picker | K | 401 ms | 465 ms | 438 ms | 469 ms |
-| boot → picker | G2 | 400 ms | 404 ms | 499 ms | 532 ms |
-| picker tap → island ready | K | 849 ms | 867 ms | 1027 ms | 1066 ms |
-| picker tap → island ready | G2 | 951 ms | 960 ms | 1308 ms | 1462 ms |
-| request tap → first widget | K | 740 ms | 757 ms | 821 ms | 1009 ms |
-| request tap → first widget | G2 | 755 ms | 771 ms | 930 ms | 1080 ms |
-| app's first-problem measure | K | 716 ms | 722 ms | 778 ms | 970 ms |
-| app's first-problem measure | G2 | 729 ms | 735 ms | 884 ms | 1009 ms |
+| boot → picker | K | 450 ms | 662 ms | 601 ms | 654 ms |
+| boot → picker | G2 | 392 ms | 616 ms | 486 ms | 514 ms |
+| picker tap → island ready | K | 899 ms | 971 ms | 966 ms | 1052 ms |
+| picker tap → island ready | G2 | 956 ms | 1003 ms | 1343 ms | 1429 ms |
+| request tap → first widget, taking input | K | **4856 ms** | **5005 ms** | **5034 ms** | **5095 ms** |
+| request tap → first widget, taking input | G2 | 755 ms | 771 ms | 844 ms | 1000 ms |
+| app's first-problem measure | K | 714 ms | 733 ms | 776 ms | 805 ms |
+| app's first-problem measure | G2 | 729 ms | 734 ms | 783 ms | 951 ms |
 
 Reading them:
 
-- Every step is under the 3 s target of `bundle-budgets.json` (`tti.targetMs`, reported, not
-  enforced, 02 §6), at 4× CPU.
+- **The K widget step misses the 3 s target of `bundle-budgets.json` (`tti.targetMs`, reported,
+  not enforced, 02 §6) by 1.9 to 2.1 s, because of the prompt's length**, not the code: the first
+  problem is on screen in 714 ms (cold median), and the widget opens to input when its recorded
+  prompt has been said, about 4.1 s later. A kindergartner is meant to hear the question before
+  answering (06 §5; journey 4 holds the profile tap → first answer to 10 s with the prompt
+  included, 4.1 to 4.8 s in CI). Every other step, and every G2 step, is under 3 s at 4× CPU.
 - Warm is slower than cold here: with a local server the network costs almost nothing, and the
   service worker's fetch handling adds work on the throttled main thread. On a real network warm
   would gain what cold spends on downloads; these runs do not measure that.
-- The app's first-problem measure ends when the runner marks the first task shown; the loaded
-  widget is interactive 24 to 46 ms after that (medians). An earlier run of the script timed the
-  widget's loading placeholder instead (about 440 ms); the review caught it and these numbers
-  replace it.
+- The earlier table (slice 1) timed the widget drawn and quiet but still locked during the K
+  prompt (740 ms cold median); the review of PR #215 caught it and these numbers replace it.
 
 ## Requests played on the Practice Pier (planner check, slice 2)
 
