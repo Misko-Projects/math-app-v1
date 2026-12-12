@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { contentAssets } from './content-assets';
+import { thirdPartyLicenses } from './third-party-licenses';
 
 // Palette (05 §11); mirrors the design tokens in packages/ui/src/tokens/theme.css.
 const THEME_COLOR = '#3f5e8a';
@@ -44,11 +45,14 @@ export const SECRET_FILE_DENY = [
 // 02 §3: Vite on :5173 proxies /api to `wrangler dev` on :8787 so the browser sees one origin.
 // `--mode https` (pnpm dev:https) adds a self-signed certificate for LAN tablet testing.
 export default defineConfig(({ mode }) => {
+  // dist/THIRD-PARTY-LICENSES.txt from the app and service-worker bundles (LICENSES-ASSETS.md).
+  const licenses = thirdPartyLicenses();
   const plugins: PluginOption[] = [
     react(),
     tailwindcss(),
     // Content JSON as static assets under /content/ (02 §6).
     contentAssets(),
+    licenses.app,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -71,6 +75,7 @@ export default defineConfig(({ mode }) => {
         globPatterns: ['**/*.{html,js,css,woff2,svg,png}', 'content/*.json', 'audio/manifest.json'],
         maximumFileSizeToCacheInBytes: MAX_PRECACHE_FILE_BYTES,
         manifestTransforms: [checkPrecacheBudget],
+        buildPlugins: { vite: [licenses.sw] },
       },
       manifest: {
         name: 'Number Island',

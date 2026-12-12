@@ -10,6 +10,7 @@
     "content-assets.ts",
     "vitest.config.ts",
     "vitest.sync.config.ts",
-    "vitest.fit.config.ts"
+    "vitest.fit.config.ts",
+    "third-party-licenses.ts"
   ]
 }
