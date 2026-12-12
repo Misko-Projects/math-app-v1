@@ -24,7 +24,7 @@
 import { materialArt, useNarrationText } from '@number-island/ui';
 import type { CSSProperties } from 'react';
 import { useEffect, useSyncExternalStore } from 'react';
-import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
+import { Beads, type PlayGround } from '../play/PlayScreen';
 import { type PaidLedger, type PaidView, viewFor } from '../play/payOrder';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
@@ -259,7 +259,7 @@ export function QuayPlace({
 }: {
   view: StationView;
   momentKey: string | number;
-  /** Whether the child may try this item again (`mayRetry`: not after the last try). */
+  /** Whether the child may try this item again (only after an `again` cue). */
   retry?: boolean;
 }) {
   const t = useNarrationText();
@@ -528,7 +528,7 @@ export function StationBottom({
         <Beads done={done} total={total} />
       </div>
       <div className="-my-[11px] flex min-w-0 flex-1">
-        <QuayPlace view={view} momentKey={moment.key} retry={mayRetry(moment.cue)} />
+        <QuayPlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="station-building">
         <StationLookout />
