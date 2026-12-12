@@ -90,9 +90,9 @@ They come from the "Owner verification" notes of the merged pull requests and sp
 
 **Installing on the tablet**
 
-- [ ] Log in from the real tablet over `pnpm dev:lan` (plain HTTP), and pair it with a code.
+- [ ] Log in from the real tablet over `pnpm preview:lan` (plain HTTP), and pair it with a code.
 - [ ] Install the game from Chrome on the Amazon tablet ("Add to Home screen" or the install
-      prompt), and start it offline. This needs the built game (not `pnpm dev:lan` or
+      prompt), and start it offline. This needs the built game (not `pnpm preview:lan`, `pnpm dev:lan` or
       `pnpm dev:https`, which never keep the game for offline play) served at an HTTPS address
       the tablet trusts, such as a deployment ([`DEPLOY.md`](DEPLOY.md)). Nothing in this
       repository serves that on the home network yet; see [`SELF-HOSTING.md`](SELF-HOSTING.md).
@@ -144,7 +144,7 @@ Open a new issue on GitHub and paste this:
 **Child:** kindergartner / second-grader (no names, please)
 **Day of the playtest:** 1 / 2 / 3
 **Device:** tablet model and browser, or computer and browser
-**How the game was running:** pnpm dev:lan / pnpm dev:https / pnpm preview:full / other
+**How the game was running:** pnpm preview:lan / pnpm dev:lan / pnpm dev:https / pnpm preview:full / other
 
 **What happened**
 (What was on the screen, what the child did or said.)
