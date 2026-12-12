@@ -42,6 +42,7 @@ import {
   useWidgetRoom,
   type WidgetRoom,
 } from '../kit';
+import { formatNumeral } from '../numerals';
 import type { ConfigFor, WidgetProps } from '../types';
 import './number-line-place.css';
 
@@ -276,7 +277,8 @@ type Fmt = (v: number) => string;
 function formatter(c: Config): Fmt {
   return (v) => {
     const shown = c.valueScale === 100 ? Number((v / 100).toFixed(2)) : Number(v.toFixed(6));
-    return shown < 0 ? `−${Math.abs(shown)}` : String(shown);
+    const group = c.groupThousands === true;
+    return shown < 0 ? `−${formatNumeral(-shown, group)}` : formatNumeral(shown, group);
   };
 }
 

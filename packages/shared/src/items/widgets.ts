@@ -45,13 +45,21 @@ const pair = z.tuple([z.number(), z.number()]);
 export interface WidgetBase {
   format: ItemFormat;
   theme?: string; // workshop skin id, visual only
+  /**
+   * Every numeral of 1,000 or more on this item's screen is drawn with a thousands comma (cards,
+   * line labels, expression tokens, pictures, the typed answer, option labels and accessible
+   * names); a typed answer stays a plain number (#17 slice 7a, set by the template's
+   * `groupThousands`). Absent: numerals are drawn as they always were.
+   */
+  groupThousands?: true;
 }
 export const widgetBaseSchema = z.object({
   format: itemFormatSchema,
   theme: z.string().optional(),
+  groupThousands: z.literal(true).optional(),
 });
 assertType<Equals<z.infer<typeof widgetBaseSchema>, WidgetBase>>(true);
-const base = { theme: z.string().optional() };
+const base = { theme: z.string().optional(), groupThousands: z.literal(true).optional() };
 
 // 03 §5.5 tap-count
 export interface TapCountConfig extends WidgetBase {

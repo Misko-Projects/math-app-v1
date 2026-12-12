@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { CHECK_CLASS, CheckLockContext } from './checkLock';
 import { createDemoController, type WidgetDemo } from './demo';
+import { GroupThousandsContext } from './numerals';
 import { PlaceholderWidget } from './PlaceholderWidget';
 import { widgetRegistry } from './registry';
 import type { WidgetLoader, WidgetProps, WidgetRegistry } from './types';
@@ -193,7 +194,11 @@ export function WidgetHost({
       onClickCapture={(e) => input(e.target)}
       onKeyDownCapture={(e) => input(e.target, e.key)}
     >
-      <CheckLockContext.Provider value={checkLocked}>{body}</CheckLockContext.Provider>
+      <CheckLockContext.Provider value={checkLocked}>
+        <GroupThousandsContext.Provider value={config.groupThousands === true}>
+          {body}
+        </GroupThousandsContext.Provider>
+      </CheckLockContext.Provider>
     </div>
   );
 }

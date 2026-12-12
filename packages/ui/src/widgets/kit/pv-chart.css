@@ -1,0 +1,75 @@
+/*
+ * The place-value chart (PvChartView, pvChart.ts). Felt & Stitch: a cloud felt sheet with the
+ * grain and the warm felt edge (no ink outline, no gloss, no shadow); the header band is sky felt;
+ * the columns are parted by running stitches in sand thread; a marked place is sunshine felt. The
+ * digits, the sign and the rule under the second number are the mathematics, in ink.
+ */
+.ni-pvc {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: 3px solid var(--felt-edge);
+  border-radius: 10px;
+  overflow: hidden;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+}
+.ni-pvc__head,
+.ni-pvc__row {
+  display: flex;
+  flex: none;
+}
+.ni-pvc__head {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sky-light);
+  background-blend-mode: soft-light;
+}
+.ni-pvc__name,
+.ni-pvc__cell,
+.ni-pvc__op {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.ni-pvc__name {
+  padding: 0 4px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.ni-pvc__cell {
+  font-weight: 800;
+  line-height: 1;
+}
+/* A running stitch between columns, the same inset from the top and the bottom of the chart. */
+.ni-pvc__name + .ni-pvc__name,
+.ni-pvc__cell + .ni-pvc__cell {
+  border-left: var(--stitch-width) dashed var(--color-sand-deep);
+}
+.ni-pvc__name[data-mark="true"],
+.ni-pvc__cell[data-mark="true"] {
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
+  background-blend-mode: soft-light;
+}
+.ni-pvc__op {
+  font-weight: 800;
+  line-height: 1;
+}
+/* The rule of the written algorithm: a mathematics mark, drawn as an ink bar across the digits. */
+.ni-pvc__rule {
+  flex: none;
+  box-sizing: border-box;
+  padding: 3px 0;
+  background: var(--color-ink) content-box;
+}

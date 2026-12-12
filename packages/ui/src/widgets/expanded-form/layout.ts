@@ -112,12 +112,17 @@ export function expressionSize(
   tokens: readonly ExpressionToken[],
   blankDigits: number,
   availPx: number,
+  group = false,
 ): 'lg' | 'md' {
   const LG = 72;
+  // A thousands comma is about 0.3 em (grouping items, #17 slice 7a).
+  const commas = (digits: number) => (group ? Math.floor((digits - 1) / 3) * 0.3 : 0);
   let em = 0;
   for (const tok of tokens) {
-    if (tok.t === 'num') em += String(tok.v).length * 0.6;
-    else if (tok.t === 'blank') em += blankDigits * 0.62 + 0.8 + 0.1;
+    if (tok.t === 'num') {
+      const digits = String(tok.v).length;
+      em += digits * 0.6 + (digits >= 4 ? commas(digits) : 0);
+    } else if (tok.t === 'blank') em += blankDigits * 0.62 + 0.8 + 0.1 + commas(blankDigits);
     else em += 0.6;
   }
   const px = em * LG + Math.max(0, tokens.length - 1) * 26;

@@ -30,6 +30,7 @@ export const STIMULUS_KINDS = {
   expression: 'drawn',
   scene: 'drawn',
   'area-model': 'drawn',
+  'pv-chart': 'drawn',
 } as const satisfies Record<StimulusSpec['kind'], 'drawn' | 'placeholder'>;
 
 export type StimulusKind = StimulusSpec['kind'];

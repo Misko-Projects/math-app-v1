@@ -16,10 +16,13 @@ import { describeGridParts, GridPartsView } from './GridPartsView';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
 import { NumberLineView } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
+import { PvChartView } from './PvChartView';
+import { describePvChart } from './pvChart';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
 import { ObjectSprite } from './sprites';
 import { STIMULUS_KINDS } from './stimulusKinds';
 import './kit.css';
+import { useNumeral } from '../numerals';
 
 /** Between the two strips of a two-strip picture (FRA.05): close, so their cuts read as one column. */
 const TWO_STRIPS_GAP = 10;
@@ -92,6 +95,7 @@ export function StimulusView({
   baseTenRows = false,
 }: StimulusViewProps) {
   const t = useNarrationText();
+  const num = useNumeral();
   const name = label ?? t('ui.widget.picture');
   const cls = ['ni-stimulus', className].filter(Boolean).join(' ');
   switch (spec.kind) {
@@ -378,6 +382,19 @@ export function StimulusView({
             maxWidth={maxWidth}
             maxHeight={maxHeight}
             label={label ? `${label}: ${describeAreaModel(spec, t)}` : describeAreaModel(spec, t)}
+          />
+        </div>
+      );
+    case 'pv-chart':
+      return (
+        <div className={cls} data-kind="pv-chart">
+          <PvChartView
+            spec={spec}
+            maxWidth={maxWidth}
+            maxHeight={maxHeight}
+            label={
+              label ? `${label}: ${describePvChart(spec, t, num)}` : describePvChart(spec, t, num)
+            }
           />
         </div>
       );
@@ -778,10 +795,11 @@ export function ExpressionView({
   breakAt?: { at: number; indent: number };
 }) {
   const t = useNarrationText();
+  const num = useNumeral();
   const token = (tok: ExpressionToken, i: number): ReactNode => {
     switch (tok.t) {
       case 'num':
-        return <span className="ni-expr__num">{tok.v}</span>;
+        return <span className="ni-expr__num">{num(tok.v)}</span>;
       case 'op':
         return <span className="ni-expr__op">{OP_GLYPH[tok.v] ?? tok.v}</span>;
       case 'rel':

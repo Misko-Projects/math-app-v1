@@ -1,7 +1,8 @@
 import { lineSteps } from '@number-island/engine';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useContext, useId } from 'react';
 import { pictureProps } from './a11y';
 import './kit.css';
+import { formatNumeral, GroupThousandsContext } from '../numerals';
 
 /**
  * A number line (03 §5.1 `number-line` stimulus): ticks, numerals (≥ 32 px, 05 §11), marks and
@@ -154,7 +155,7 @@ export function NumberLineView({
   marks = [],
   jumps = [],
   width = 880,
-  format = numeralText,
+  format: formatProp,
   label,
   headroom,
   pad: padProp,
@@ -165,6 +166,12 @@ export function NumberLineView({
   children,
   className,
 }: NumberLineViewProps) {
+  const group = useContext(GroupThousandsContext);
+  const format =
+    formatProp ??
+    (group
+      ? (v: number) => (v < 0 ? `−${formatNumeral(-v, true)}` : formatNumeral(v, true))
+      : numeralText);
   const arrowId = `ni-arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const s = numberLineViewScale({ min, max, width, format, headroom: LINE_Y, pad: padProp });
   const pad = s.pad;

@@ -1,6 +1,7 @@
 import {
   blankIds,
   EF_TARGET_MAX,
+  EF_TARGET_MAX_GROUPED,
   type ExpandedFormState,
   type FormatModel,
   formatModel,
@@ -48,6 +49,7 @@ import {
   trayValueOf,
 } from './layout';
 import './expanded-form.css';
+import { groupDigitText } from '../numerals';
 
 /**
  * `expanded-form` (03 §5.5): place-value cards (300, 40, 5) and expanded expressions. The widget
@@ -226,6 +228,7 @@ export function ExpandedFormWidget({
 }: WidgetProps<Config>) {
   const model = requireModel();
   const t = useNarrationText();
+  const group = config.groupThousands === true;
   const { say, sayNumber } = useSpeech();
   const { speakOnTap, ageMode } = useUiPreferences();
   const reduced = useReducedMotion();
@@ -288,7 +291,7 @@ export function ExpandedFormWidget({
     mode === 'fill'
       ? targetDigits
       : mode === 'words'
-        ? String(EF_TARGET_MAX).length + 1
+        ? String(group ? EF_TARGET_MAX_GROUPED : EF_TARGET_MAX).length + 1
         : targetDigits + 1;
 
   // ---------- state (the engine model) ----------
@@ -758,6 +761,8 @@ export function ExpandedFormWidget({
     const id = padSlots[i];
     if (id === undefined) return null;
     const text = texts[i] ?? '';
+    // Typed digits drawn with thousands commas on a grouping item (#17 slice 7a).
+    const shown = groupDigitText(text, group);
     const isActive = i === active && !disabled;
     const key = `blank-${id}`;
     return (
@@ -768,11 +773,13 @@ export function ExpandedFormWidget({
             .filter(Boolean)
             .join(' ')}
           data-size={size === 'md' ? undefined : size}
-          style={{ minWidth: `${maxDigits * 0.62 + 0.8}em` }}
+          style={{
+            minWidth: `${maxDigits * 0.62 + 0.8 + (group ? Math.floor((maxDigits - 1) / 3) * 0.3 : 0)}em`,
+          }}
           data-state={isActive ? 'active' : 'idle'}
           data-empty={text === '' ? 'true' : undefined}
           data-blank={id}
-          aria-label={`${blankName(i, padSlots.length)}: ${text}`.trim()}
+          aria-label={`${blankName(i, padSlots.length)}: ${shown}`.trim()}
           aria-current={isActive ? 'true' : undefined}
           disabled={disabled}
           onClick={() => {
@@ -782,7 +789,7 @@ export function ExpandedFormWidget({
             setActive(i);
           }}
         >
-          {text === '' ? <span className="ni-number__slot" /> : <span>{text}</span>}
+          {text === '' ? <span className="ni-number__slot" /> : <span>{shown}</span>}
           {isActive ? <span className="ni-number__caret" /> : null}
         </button>
       </span>
@@ -1018,7 +1025,7 @@ export function ExpandedFormWidget({
       </>
     );
   } else if (mode === 'fill' && hasCards && config.expression) {
-    const size = expressionSize(config.expression.tokens, targetDigits, 980);
+    const size = expressionSize(config.expression.tokens, targetDigits, 980, group);
     body = (
       <>
         <div
@@ -1107,7 +1114,7 @@ export function ExpandedFormWidget({
         </>
       );
     } else if (expr) {
-      const size = expressionSize(expr.tokens, maxDigits, Math.min(760, plan.ask.w - 56));
+      const size = expressionSize(expr.tokens, maxDigits, Math.min(760, plan.ask.w - 56), group);
       const inExpr = ids.length > 0;
       ask = (
         <>

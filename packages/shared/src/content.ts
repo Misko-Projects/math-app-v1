@@ -187,6 +187,8 @@ export interface ItemTemplate {
   difficulty: { base: number; features: Record<string, number> }; // LLTM-style, 04 §2.2
   narration: { prompt: NarrationKey; hints: NarrationKey[] }; // hints: 1–3 keys (03 §4.3)
   distractors?: { rule: MisconceptionId }[];
+  /** Numerals of 1,000 or more drawn with a thousands comma on the item's screen (#17 slice 7a). */
+  groupThousands?: true;
 }
 export const itemTemplateSchema = z.object({
   id: templateIdSchema,
@@ -204,6 +206,7 @@ export const itemTemplateSchema = z.object({
     hints: z.array(narrationKeySchema).min(1).max(3),
   }),
   distractors: z.array(z.object({ rule: misconceptionIdSchema })).optional(),
+  groupThousands: z.literal(true).optional(),
 });
 assertType<Equals<z.infer<typeof itemTemplateSchema>, ItemTemplate>>(true);
 

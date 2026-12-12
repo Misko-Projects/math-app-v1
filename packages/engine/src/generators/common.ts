@@ -224,7 +224,8 @@ export function finish(g: GeneratorDef, ctx: BuildContext, p: PartialOutput): Ge
   const out: GeneratorOutput = {
     params: p.params,
     vars: p.vars,
-    widget: p.widget,
+    // The template's thousands commas (#17 slice 7a) reach every numeral the widget draws.
+    widget: ctx.template.groupThousands ? { ...p.widget, groupThousands: true } : p.widget,
     answer: p.answer,
     hints: [],
     features,

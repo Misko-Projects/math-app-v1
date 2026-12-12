@@ -810,6 +810,7 @@ function check(c: LoadedContent, d: Diagnostics): CompiledContent | null {
       difficulty: { base: v.difficulty.base, features: v.difficulty.features ?? {} },
       narration: v.narration,
       ...(v.distractors ? { distractors: v.distractors } : {}),
+      ...(v.groupThousands ? { groupThousands: true as const } : {}),
     };
   });
   const outMisconceptions: MisconceptionSpec[] = [...misconceptions.keys()].sort(cmp).map((id) => {

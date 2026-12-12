@@ -702,6 +702,20 @@ export type StimulusSpec =
       unknown: 'w' | 'h' | 'area';
       unit: 'ft' | 'm';
     }
+  | {
+      /**
+       * A place-value chart (#17 slice 7a: PV.20–PV.23, MDA.23): `places` columns from the ones
+       * up (1–6, to the hundred thousands), each headed by its place name; each row's digits sit
+       * in their places, right-aligned. With `op` the last number row is written with + or −, a
+       * rule under it and an empty answer row (the column algorithm, the answer never drawn).
+       * `mark` is a place drawn highlighted (the place a number is rounded to).
+       */
+      kind: 'pv-chart';
+      places: number;
+      rows: number[];
+      op?: '+' | '-';
+      mark?: number;
+    }
   | { kind: 'groups'; groups: number; perGroup: number; sprite: SpriteId }
   | { kind: 'array'; rows: number; cols: number; sprite?: SpriteId; split?: { atCol: number } }
   | {
@@ -735,6 +749,8 @@ export type StimulusSpec =
 
 /** An area-model rectangle's side is at most this long (MUL.23: factors to 10). */
 export const AREA_MODEL_SIDE_MAX = 10;
+/** The most columns a `pv-chart` draws: ones to hundred thousands (#17 slice 7a). */
+export const PV_CHART_PLACES_MAX = 6;
 const numOrQ = z.union([z.number(), z.literal('?')]);
 /** A bar-model amount; null is the first step's result of a two-step model. */
 const barAmount = z.union([z.number(), z.literal('?'), z.null()]);
@@ -796,6 +812,17 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     letter: z.string().length(1).optional(),
   }),
   z.object({ kind: z.literal('number-bond'), whole: numOrQ, parts: z.array(numOrQ) }),
+  z
+    .object({
+      kind: z.literal('pv-chart'),
+      places: z.number().int().min(1).max(PV_CHART_PLACES_MAX),
+      rows: z.array(z.number().int().min(0)).min(1).max(2),
+      op: z.enum(['+', '-']).optional(),
+      mark: z.number().int().min(0).optional(),
+    })
+    .refine((c) => c.rows.every((n) => String(n).length <= c.places), 'a row wider than the chart')
+    .refine((c) => (c.op === undefined) === (c.rows.length === 1), 'op needs exactly two rows')
+    .refine((c) => c.mark === undefined || c.mark < c.places, 'mark outside the chart'),
   z.object({
     kind: z.literal('area-model'),
     w: z.number().int().min(1).max(AREA_MODEL_SIDE_MAX),

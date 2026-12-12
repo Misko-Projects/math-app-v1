@@ -22,6 +22,7 @@ import {
   useSubmitGuard,
   useWidgetRoom,
 } from '../kit';
+import { groupDigitText } from '../numerals';
 import type { ConfigFor, WidgetProps } from '../types';
 import { ASK_GAP, MIN_ASK, planBreak, planPad, planPadRow } from './layout';
 import './number-pad.css';
@@ -208,6 +209,12 @@ const UNIT_SUFFIX: Partial<Record<NonNullable<Config['unit']>, string>> = {
   'sq-units': 'sq units',
 };
 
+/** A blank's width in em: its digits, plus room for the commas a grouping item draws. */
+function blankEm(maxDigits: number, group: boolean): number {
+  const digits = Math.max(1, maxDigits);
+  return digits * 0.62 + 0.8 + (group ? Math.floor((digits - 1) / 3) * 0.3 : 0);
+}
+
 export function NumberPadWidget({
   config,
   tier,
@@ -217,6 +224,7 @@ export function NumberPadWidget({
   demo,
 }: WidgetProps<Config>) {
   const t = useNarrationText();
+  const group = config.groupThousands === true;
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
   const pause = useDemoPause();
@@ -600,6 +608,9 @@ export function NumberPadWidget({
     const i = blanks.findIndex((b) => b.id === id);
     if (i < 0) return <span className="ni-expr__blank" />;
     const text = texts[i] ?? '';
+    // Typed digits drawn with thousands commas on a grouping item (#17 slice 7a); the answer
+    // itself stays the plain number.
+    const shown = groupDigitText(text, group);
     const isActive = i === active && !disabled;
     // A box in a stacked fraction is named by its place and the number beside it, so a screen
     // reader hears "missing top number, over 8" (K02 slice 5c); never the answer.
@@ -630,11 +641,11 @@ export function NumberPadWidget({
             .join(' ')}
           data-size="lg"
           // Same width empty or full, sized for the blank's digits (no jump as the child types).
-          style={{ minWidth: `${Math.max(1, blanks[i]?.maxDigits ?? 1) * 0.62 + 0.8}em` }}
+          style={{ minWidth: `${blankEm(blanks[i]?.maxDigits ?? 1, group)}em` }}
           data-state={isActive ? 'active' : 'idle'}
           data-empty={text === '' ? 'true' : undefined}
           data-blank={id}
-          aria-label={`${name}: ${text}`.trim()}
+          aria-label={`${name}: ${shown}`.trim()}
           aria-current={isActive ? 'true' : undefined}
           disabled={!interactive}
           onClick={() => {
@@ -642,7 +653,7 @@ export function NumberPadWidget({
             setActive(i);
           }}
         >
-          {text === '' ? <span className="ni-number__slot" /> : <span>{text}</span>}
+          {text === '' ? <span className="ni-number__slot" /> : <span>{shown}</span>}
           {isActive ? <span className="ni-number__caret" /> : null}
         </button>
         {suffix ? <span className="ni-npw__unit">{suffix}</span> : null}
