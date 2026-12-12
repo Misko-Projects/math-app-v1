@@ -521,7 +521,7 @@ for (const viewport of VIEWPORTS)
   for (const child of [ADA, BEN])
     test(`the home fits at ${viewport.width} × ${viewport.height} (${child.name}): map size, size bars, no scroll`, async ({
       page,
-    }) => {
+    }, testInfo) => {
       await page.setViewportSize(viewport);
       // Both with the bunny, 22: the narrower guide, whose button must still be a whole target.
       await seedLocalChild(page, { ...ADA, guide: '22' }, { ...BEN, guide: '22' });
@@ -584,6 +584,32 @@ for (const viewport of VIEWPORTS)
             ).map((c) => box(c).bottom);
             return bank ? box(bank).top - Math.max(0, ...captions) : -1;
           })(),
+          // The captions of the column's top row (text mode) and the star badge that stands above
+          // the first request card's edge: how far apart the drawn words and the star are, the
+          // larger of the horizontal and the vertical gap between their boxes, for the nearest
+          // caption. null when the row draws no caption (K mode) or the first card has no star.
+          starGap: (() => {
+            const first = document.querySelector('[data-testid="requests"] [data-request]');
+            const star = first?.querySelector('.ni-bubble__badge');
+            const captions = Array.from(document.querySelectorAll('[data-shore-clear] .ni-caption'));
+            if (captions.length === 0 || !star) return null;
+            // The recommended card pulses (06 §2): the star is measured at rest.
+            const bubble = star.closest('.ni-bubble') as HTMLElement;
+            const pulse = bubble.style.animation;
+            bubble.style.animation = 'none';
+            const s = box(star);
+            bubble.style.animation = pulse;
+            return Math.min(
+              ...captions.flatMap((c) => {
+                // The words as drawn, line by line, not the caption's box.
+                const range = document.createRange();
+                range.selectNodeContents(c);
+                return Array.from(range.getClientRects()).map((r) =>
+                  Math.max(s.left - r.right, r.left - s.right, s.top - r.bottom, r.top - s.bottom),
+                );
+              }),
+            );
+          })(),
           targets,
           pictures,
           gaps,
@@ -609,7 +635,14 @@ for (const viewport of VIEWPORTS)
         min,
       );
       expect(fit.outside).toBe(0);
-      expect(fit.shore, 'px between the lowest caption and the cloud bank').toBeGreaterThanOrEqual(
+      testInfo.annotations.push({ type: 'star gap', description: String(fit.starGap) });
+      if (child.grade === 'K') expect(fit.starGap, 'K mode draws no captions').toBeNull();
+      else
+        expect(
+          fit.starGap,
+          'px between the lowest caption of the top row and the first card (its star)',
+        ).toBeGreaterThanOrEqual(12);
+      expect(fit.shore,'px between the lowest caption and the cloud bank').toBeGreaterThanOrEqual(
         0,
       );
       expect(fit.scroll).toEqual([0, 0]);

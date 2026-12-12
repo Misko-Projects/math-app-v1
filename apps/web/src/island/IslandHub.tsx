@@ -1148,8 +1148,14 @@ export function IslandHub({
           <div
             className="flex shrink-0 items-start justify-between gap-2"
             // As tall as a two-line caption ("Lay the next stone") whether or not one shows, so
-            // the shore under it is in the same place on every island.
-            style={textLabels ? { minHeight: 'calc(var(--target-icon) + 51px)' } : undefined}
+            // the shore under it is in the same place on every island. Inset from the right so
+            // the last caption's words keep 12 px from the star that stands above the first
+            // request card's corner (the room under the row is the cards', #35).
+            style={
+              textLabels
+                ? { minHeight: 'calc(var(--target-icon) + 51px)', paddingRight: 12 }
+                : undefined
+            }
             data-shore-clear=""
           >
             <IconButton
