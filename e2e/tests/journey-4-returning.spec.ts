@@ -23,9 +23,9 @@ import { playRequest } from '../soak/play';
 //   played yet, and checks the workshop it opens.
 // - "Build": the first building the day's materials pay for, from the Build sheet, on a plot.
 // - "Pick profile → first math interaction within 10 s (measured)": from the tap on the profile
-//   to the first screen that takes an answer (the warm-up lesson's turn, its widget loaded), on
-//   the page's clock, which runs in real time and also moves by every step the test takes (the
-//   lesson's demo included): held to 10 s. The app's own measure, the `first-problem` entry
+//   to the first screen that takes an answer (the warm-up item, its widget loaded), on the
+//   page's clock, which runs in real time and also moves by every step the test takes: held to
+//   10 s. The session's first try is checked to be that warm-up (context `warmup`, CNT.01). The app's own measure, the `first-problem` entry
 //   (apps/web/src/island/firstProblem.ts: the tap on a request to its first task on screen), is
 //   kept as the app records it (`keepMeasures`) and held to the same budget. Both go into the
 //   test's annotations.
@@ -138,6 +138,7 @@ test('golden journey 4: a returning child completes requests in three themed wor
   const played: string[] = [];
   const playedIn: string[] = [];
   let roadStones = 0;
+  let triedBefore = 0;
   for (const n of [1, 2, 3]) {
     await test.step(`request ${n}: in a workshop not played yet, to its end, paid in its material`, async () => {
       await expect(requests.first()).toBeVisible();
@@ -181,20 +182,21 @@ test('golden journey 4: a returning child completes requests in three themed wor
       await expect(page.getByTestId('pier')).toHaveAttribute('data-workshop', w.id);
 
       if (n === 1) {
-        // The first math interaction (09 §3: from picking the profile). The session's warm-up
-        // comes first (04 §6.1): for a child who has answered nothing yet, the lesson of the first
-        // skill, whose demo plays by itself up to the child's turn. `waiting` plays it out on the
-        // page's clock, which runs in real time and also moves by every step the test takes: the
-        // profile tap → the first screen that takes an answer, demo included, within 10 s.
+        // The first math interaction (09 §3: from picking the profile). `waiting` plays out what
+        // plays by itself on the page's clock, which runs in real time and also moves by every
+        // step the test takes: the profile tap → the first screen that takes an answer, within
+        // 10 s. That screen is the session's warm-up (04 §6.1): Ada's highest practiced-track
+        // skill is CNT.01 (mastered), so rule (a) makes it one CNT.01 item, not a lesson (a
+        // lesson is rule (e), for a child who has answered nothing).
         const stage = page.getByTestId('pier-stage');
-        expect(await waiting(page), "the warm-up lesson, up to the child's turn").toBe('turn');
+        triedBefore = of(await localEvents(page), 'attempt').length;
+        expect(await waiting(page), 'the warm-up item takes an answer').toBe('answer');
         await expect(stage.locator('.ni-widget')).toHaveAttribute('data-registered', 'true');
         await expect(stage.locator('.ni-widget__loading')).toHaveCount(0);
         const fromPick = (await pageNow(page)) - pickedAt;
         expect(fromPick, 'profile tap → the first answer taken (page clock)').toBeLessThanOrEqual(
           FIRST_PROBLEM_BUDGET_MS,
         );
-        expect(of(await localEvents(page), 'lesson.step').length).toBeGreaterThan(0);
         // The app's own measure (request tap → first task), a separate number.
         await expect.poll(() => firstProblems(page)).toHaveLength(1);
         const [measured] = await firstProblems(page);
@@ -231,6 +233,14 @@ test('golden journey 4: a returning child completes requests in three themed wor
       expect(wrong, `request ${n}: every try right (${items.join(', ')})`).toEqual([]);
       expect(log.workshop).toBe(w.id);
       expect(log.items.length, `request ${n} had items to answer`).toBeGreaterThan(0);
+      if (n === 1) {
+        // The session's first try is the warm-up, on CNT.01 (04 §6.1 rule (a), above).
+        const first = of(await localEvents(page), 'attempt')[triedBefore]?.payload;
+        expect(first, 'the first try of the session').toMatchObject({
+          context: 'warmup',
+          skillId: 'CNT.01',
+        });
+      }
       if (log.end === 'summary') await page.getByRole('button', { name: 'Okay!' }).click();
       await expect(page.getByTestId('child-home')).toBeVisible();
       // The request's result is in (what it made, a road stone laid): the island offers requests.
