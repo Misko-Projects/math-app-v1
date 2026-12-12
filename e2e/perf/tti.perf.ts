@@ -3,7 +3,8 @@
 // What is measured, per run, in one browser context with one child:
 //   boot → picker              navigation start → "Tap to start" usable
 //   picker tap → island ready  the tap on the child's name → the first request card usable
-//   request tap → first widget the tap on that card → the item's widget usable
+//   request tap → first widget the tap on that card → the item's widget usable and taking input
+//                              (the play screen's data-phase=answer: in K mode, after the prompt)
 // for a Kindergarten child and a second-grader (both "working above grade", as the trial's
 // children), cold and warm, PERF_RUNS runs each (default 5): the median and the worst.
 //
@@ -58,7 +59,9 @@ const TARGETS = {
   island: '[data-testid="requests"] [data-request]',
   // The widget itself, loaded: WidgetHost draws .ni-widget around a loading mark first, and
   // around the coming-soon placeholder when the widget fails to load (that run fails, below).
-  widget: '.ni-widget:not(:has(.ni-widget__loading, .ni-placeholder))',
+  // And taking input: the play screen's `data-phase` is `answer` only once the item is ready for
+  // an answer; in K mode that is after the spoken prompt, while the widget is drawn but locked.
+  widget: '[data-phase="answer"] .ni-widget:not(:has(.ni-widget__loading, .ni-placeholder))',
 } as const;
 type Target = keyof typeof TARGETS;
 
