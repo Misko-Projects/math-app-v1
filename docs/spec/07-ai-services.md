@@ -136,8 +136,9 @@ Agents may use Claude at build time to draft story-problem wording, hint ladders
 - **Glim**, a small lantern-robot helper, delivers every AI-originated line. Glim introduces itself on first appearance: "Hi! I'm Glim, a computer helper. I'm not a person, but I love puzzles!" Glim appears only when AI feedback is on.
 - The parent area has an **AI log** listing every AI line shown to each child (stored locally in Dexie table `aiLog`: timestamp, child, skill, line text; retained 90 days), so parents can audit.
 - The parent settings page and `docs/PRIVACY.md` state which provider is used, what is sent and retention, and a COPPA statement suited to self-hosting:
-  - OpenAI API: not used for training unless opted in; abuse logs kept up to 30 days.
-  - Anthropic API: not used for training; deleted within 30 days.
+  - OpenAI API: not used for training unless opted in; abuse monitoring logs kept up to 30 days, or longer when required by law or to protect its services or others from harm.
+  - Anthropic API: not used for training by default; deleted within 30 days, except when kept longer to enforce its usage policy or by law.
+  - Both checked against the providers' published pages on 2026-12-12 (`docs/PRIVACY.md` cites them).
 
 ## 8. Child-safety safeguards (OpenAI under-18 guidance and Anthropic guidelines for organisations serving minors)
 

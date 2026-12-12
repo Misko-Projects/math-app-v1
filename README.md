@@ -1,36 +1,96 @@
 # Number Island (math-app-v1)
 
-An open-source, adaptive math game for kids, from kindergarten through grade 3 first, with a design that extends to grade 8 and beyond. Two siblings share an island. Every building is a workshop where doing real math is how things get built. The game works out what each child has mastered, teaches what they're ready for next, and brings older skills back before they fade.
+Number Island is a math game for children in kindergarten through grade 3. Two siblings share an island. Every building is a workshop where doing real math is how things get built. The game works out what each child has mastered, teaches what they are ready for next, and brings older skills back before they fade. Shelly the turtle and 22 the bunny are the guides; Glim is the helper.
 
-It runs in any modern browser and installs as an app on Android tablets, including Amazon's Alexa and Kids Tablets. Each family hosts its own copy with its own API keys. There is no public service, no ads and no tracking.
+Each family runs its own copy on its own computer. There is no public service, no ads and no tracking.
 
-## Status
+## Status: v1, playable on your own computer
 
-Research and specs are complete, and v1 is being built. See:
+What v1 includes (the full list is in [`docs/spec/01-product.md`](docs/spec/01-product.md)):
 
-- [`docs/spec/`](docs/spec/README.md): the binding specification (product, architecture, curriculum, learning engine, game design, UX, AI, backend, quality)
-- [`docs/build/`](docs/build/plan.md): build plan, issue breakdown and orchestration prompt
-- [`docs/research/`](docs/research/): background research behind the decisions
-- [`docs/plan/index.html`](docs/plan/index.html): the interactive options/plan document
+- a setup wizard for a parent, with a passphrase, a PIN and the children;
+- a character creator, a placement adventure that finds where each child is, the island with its residents, building and festivals;
+- 13 workshop games and the Practice Pier, covering kindergarten to grade 3;
+- every prompt spoken aloud, sound effects and music;
+- a parent area with each child's skills, time limits, AI settings, gifts and backups;
+- tablets that join the family with a code and keep in step with the computer.
+
+What v1 does not include:
+
+- a hosted service or an app store listing: you run it yourself;
+- offline play on a tablet over your home network (see [Play on a tablet](#play-on-a-tablet-at-home));
+- grades 4 and up;
+- a tested cloud deployment ([`docs/DEPLOY.md`](docs/DEPLOY.md) is a prepared recipe that nobody has run yet).
 
 ## Quick start
 
-You need Node 24 (see `.nvmrc`) and pnpm 10 (`corepack enable` picks the pinned version).
+You need `git`, Node 24 (the version in `.nvmrc`; [nvm](https://github.com/nvm-sh/nvm) installs it with `nvm install 24`) and pnpm 10. Turn pnpm on once with `corepack enable`, which picks the version this repository pins.
 
 ```sh
+git clone https://github.com/Misko-Projects/math-app-v1.git
+cd math-app-v1
 pnpm i
-pnpm secrets:link   # optional: copies your API keys from ~/.config/math-app-v1/secrets.env; fine if the file is missing
-pnpm dev            # open http://localhost:5173
+pnpm secrets:link   # optional: copies API keys from ~/.config/math-app-v1/secrets.env; fine if the file is missing
+pnpm dev
 ```
 
-To run the tests (`pnpm verify`, `pnpm e2e`), the scripts download Playwright's Chromium on first use. On Linux, Chromium also needs some system libraries; install them once with `pnpm exec playwright install-deps chromium`, which asks for your password to run the system package manager (macOS and Windows need nothing extra).
+Wait until the terminal shows `Local:   http://localhost:5173/`, then open that address. The welcome screen asks a grown-up to set up the island: a family name, a passphrase, a PIN, then each child. After that, tap to start, pick a child and play.
 
-`pnpm dev:lan` serves the app on your home network so a tablet can open `http://<laptop-ip>:5173`. Contributor commands and rules are in [`AGENTS.md`](AGENTS.md).
+The first `pnpm dev` also prints a few messages that look like problems but are expected:
+
+- Vite's note about `configLoader: 'native'`;
+- wrangler asking whether to apply a migration, and answering yes by itself;
+- `Scheduled Workers are not automatically triggered during local development`;
+- `Network: use --host to expose` (that is what `pnpm dev:lan` is for).
+
+Press `Ctrl+C` in the terminal to stop the game.
+
+## With and without API keys
+
+Everything works with no keys at all, including every spoken prompt: the narration clips are already in the repository.
+
+Keys add three optional AI features, each off until a parent turns it on:
+
+| Key in `~/.config/math-app-v1/secrets.env` | Adds |
+|---|---|
+| `OPENAI_API_KEY=...` | AI hints after a wrong answer, and an AI wording of the weekly summary |
+| `ANTHROPIC_API_KEY=...` | "Make a look from a photo" for a child's character |
+
+Without a key, the game uses its own hints, its own weekly summary and the character creator by hand. After you change the secrets file, run `pnpm secrets:link` again and restart `pnpm dev`. What each feature sends, and to whom, is in [`docs/PRIVACY.md`](docs/PRIVACY.md).
+
+## Play on a tablet at home
+
+The tablet and the computer must be on the same home network.
+
+1. On the computer, run `pnpm dev:lan` instead of `pnpm dev`.
+2. On the tablet, open `http://<computer-address>:5173`, where `<computer-address>` is the computer's address on your network (the network settings of the computer show it).
+3. Choose **Join with a code**. On a device that is already set up, a grown-up opens the parent area, goes to **Family and this device** and taps **Pair a new device** to get the code.
+
+`pnpm dev:https` does the same over `https://` with a certificate made on your computer. The tablet warns about it the first time; that is expected.
+
+Over the home network the tablet plays while the computer is running, and nothing is kept for offline play. A browser keeps a game for offline play only when it comes from the same device or over HTTPS with a certificate the tablet trusts, and neither is set up yet. You can add the page to the tablet's home screen from the browser menu, but it still needs the computer. More in [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md).
+
+## Your family's data and backups
+
+The family's data lives on the computer, in `apps/api/.wrangler/state/v3/d1/`, and each device keeps its own copy in its browser. To back up, open the parent area, go to **Family and this device** and choose **Save a backup file**. [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md) explains backups, restoring and updating without losing anything.
 
 ## Troubleshooting
 
+**`Error: Port 5173 is already in use` (or 8787).** Another program, often an earlier `pnpm dev` in another terminal, is using the port. Stop it (`Ctrl+C` in that terminal) and start again. The ports cannot be changed yet.
+
+**The page does not load right after `pnpm dev`.** The first start builds the game's content. Wait for the `Local:` line, then reload.
+
 **The parent area says "No children on this island yet."** On a device you just paired, this usually means the family's children haven't arrived yet: they come with the first sync, so a failed or slow sync shows an empty family for a while. Tap **Sync now** in the parent area, and check that the device is on the same network as the island server (and that the server is running). Nothing is lost while you wait; the children's profiles stay on the server.
+
+## More documents
+
+- [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md): running it at home for real use, backups, updates
+- [`docs/PLAYTEST.md`](docs/PLAYTEST.md): a three-day playtest for each child, and the checks only a parent can do
+- [`docs/PRIVACY.md`](docs/PRIVACY.md): what is stored, what the AI features send, and how to delete it
+- [`docs/DEPLOY.md`](docs/DEPLOY.md): a prepared, untested recipe for Cloudflare
+- [`LICENSES-ASSETS.md`](LICENSES-ASSETS.md): fonts, sounds, art and libraries, with their licences
+- [`AGENTS.md`](AGENTS.md): commands and rules for contributors; [`docs/spec/`](docs/spec/README.md) is the full specification
 
 ## License
 
-MIT (code). Third-party assets and their licences are listed in `LICENSES-ASSETS.md`.
+MIT for the code (`LICENSE`). Third-party assets and their licences are listed in [`LICENSES-ASSETS.md`](LICENSES-ASSETS.md).
