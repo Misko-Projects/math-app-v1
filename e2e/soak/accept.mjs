@@ -21,18 +21,23 @@ const pass = process.argv[2] ?? 'accept';
 const DENSITY = 0.7;
 const FIRST_PROBLEM_MS = 10_000;
 
-// This pass's run files: the pass each records, never a name prefix (`accept-before` is another).
+// This pass's run files: the pass each records, never a name prefix (`accept-before` is another;
+// a report file records none). A file that cannot be read is a miss: it may be a run of this pass
+// cut off while written, and it must never drop out of a passing table.
+const unreadable = [];
 const runs = readdirSync(OUT)
-  .filter((f) => f.startsWith(`${pass}-`) && f.endsWith('.json') && !f.startsWith('report-'))
+  .filter((f) => f.startsWith(`${pass}-`) && f.endsWith('.json'))
   .sort()
   .map((f) => {
     try {
       return JSON.parse(readFileSync(`${OUT}${f}`, 'utf8'));
     } catch {
+      unreadable.push(f);
       return null;
     }
   })
   .filter((r) => r !== null && r.pass === pass);
+for (const f of unreadable) console.error(`unreadable run file ${f}: MISS`);
 if (runs.length === 0) {
   console.error(`no run files for pass "${pass}" in ${OUT}`);
   process.exit(1);
@@ -74,7 +79,7 @@ const warningClass = (text) =>
 const rows = [];
 const soaks = [];
 const warnings = new Map();
-let failed = false;
+let failed = unreadable.length > 0;
 
 for (const run of runs) {
   for (const c of run.console.filter((x) => x.type === 'warning')) {
@@ -202,6 +207,10 @@ if (soaks.length > 0) {
 out.push('', '## Console warning classes (each once, with its count)', '');
 if (warnings.size === 0) out.push('- none');
 for (const [k, n] of warnings) out.push(`- ${n}× ${k}`);
+if (unreadable.length > 0) {
+  out.push('', '## Unreadable run files (each a miss)', '');
+  for (const f of unreadable) out.push(`- ${f}`);
+}
 out.push('', failed ? 'RESULT: MISS' : 'RESULT: PASS');
 
 const text = out.join('\n');

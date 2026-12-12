@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #31, the Clock Tower & Ferry (W9): a first-grader whose family has built the tower (its rule is
 // TIM.01 ready, which the parent's overrides give), and whose every skill but telling time to the
@@ -124,6 +124,7 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
   const tower = page.getByTestId('tower-building');
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

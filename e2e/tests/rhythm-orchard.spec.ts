@@ -7,7 +7,7 @@ import {
   seedLocalEvents,
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #33, the Rhythm Orchard (W12): a kindergartner whose every skill but one fact-fluency skill
 // (ADD.02, add and subtract within 5) a parent marked mastered, and whose placement assumed
@@ -160,6 +160,7 @@ test('a kindergartner plays a Rhythm Orchard request: a long wait changes nothin
   expect(places).toBeGreaterThan(1);
   const check = async () => {
     await page.clock.fastForward(1500);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

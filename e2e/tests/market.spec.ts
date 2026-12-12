@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #31, the Market (W8): a third-grader whose family has built the Market (its rule is MON.01
 // ready, which the parent's overrides give), and whose every skill but making change by counting
@@ -112,6 +112,7 @@ test('a child plays a Market request with wrong and right answers: the paper bag
   const stall = page.getByTestId('market-stall');
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };

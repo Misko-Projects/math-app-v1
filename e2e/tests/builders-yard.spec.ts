@@ -8,7 +8,7 @@ import {
 } from '../fixtures/localChild';
 import { attemptItem, pastAttempt, skillIds } from '../fixtures/placementMirror';
 import { quietNarration } from '../fixtures/quietNarration';
-import { waiting } from '../fixtures/workshopPlay';
+import { touchAgain, waiting } from '../fixtures/workshopPlay';
 
 // #32, the Builder's Yard (W10): a kindergartner (kindergarten mode: 9 of a kindergartner's 10
 // shape and length skills play here) whose family has built the yard (its rule is GEO.01 ready,
@@ -82,6 +82,7 @@ test("a kindergartner plays a Builder's Yard request with wrong and right answer
   expect(order).toEqual(order.map((_, k) => (k % 2 === 0 ? 'glass' : 'beam')));
   const check = async () => {
     await page.clock.fastForward(3000);
+    await touchAgain(stage);
     const button = stage.getByRole('button', { name: 'Check' });
     if ((await button.count()) > 0 && (await button.isEnabled())) await button.click();
   };
