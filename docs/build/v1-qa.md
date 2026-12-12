@@ -5,33 +5,34 @@ interactive on the children's tablet. Slice 1 of #35 (PR #215).
 
 ## Golden journeys (09 §3)
 
-From CI run [48957169493](https://github.com/Misko-Projects/math-app-v1/actions/runs/48957169493) on
-`df5e06dd` (all 24 checks green; e2e in 9 shards, 2 workers, retries 1; no retry was needed; the
-longest shard ran 6.7 min in Playwright, 7 min 48 s as a job).
+From CI run [48964664259](https://github.com/Misko-Projects/math-app-v1/actions/runs/48964664259) on
+`d59f973b` (all 25 checks green; e2e in 10 shards, 2 workers, retries 1; no retry was needed; the
+longest shard ran 6.6 min in Playwright, 7 min 45 s as a job). The tenth shard came with this PR:
+with journey 4 playing its recorded narration, shard 8 of 9 took 8 min 45 s (09 §2).
 Durations are each test's own time in that run. Journeys 1, 7a and 7b are the `golden-setup` project
-and run in every shard first, on the tablet profile: their duration is the range over the nine shards.
+and run in every shard first, on the tablet profile: their duration is the range over the ten shards.
 The others run in both Playwright projects unless marked: "tablet" journeys skip the desktop.
 
 | Journey | Spec › test | Shard | Duration | Green | What the test proves |
 |---|---|---|---|---|---|
-| 1 | `journey-1-setup.spec.ts` › golden journey 1: fresh setup, two children, this device paired, a second device joins | every (golden-setup) | 8.3–13.5 s | ✓ | On a fresh database the parent's setup wizard creates the family and two children and pairs this device; a second device pairs with a code and opens the parent area through the gate. |
-| 2 | `journey-2-first-run.spec.ts` › golden journey 2: a kindergartner’s first run, by taps, to the sunset | 3 desktop, 7 tablet | 17.2 s, 15.6 s | ✓ | A kindergartner's whole first day, by taps alone, from the first-run steps to the sunset (the other tests of the file cover Home and reload, siblings, day 2). |
-| 3 | `journey-3-placement.spec.ts` › journey 3: grade 2, above grade, every answer right: grade-3 skills assumed | 3 desktop, 8 tablet | 15.1 s, 16.3 s | ✓ | A second-grader working above grade, every answer right (the third day played in the real widgets): the placement ends with grade-3 skills assumed, and the island plans from there. |
-| 4 | `journey-4-returning.spec.ts` › golden journey 4: a returning child completes requests in three themed workshops, builds, and the day winds down | 3 desktop, 8 tablet | 2.0 min, 2.1 min | ✓ | A returning child plays three themed workshops (Lantern Grove, Road Crew, Builders' Yard; the Practice Pier does not count), every answer right; the profile tap → the first answer taken is ≤ 10 s (and the app's first-problem measure), the session's first try is the warm-up; she builds what the day paid for, decorates, and the day winds down at the K budget. |
-| 5 | `journey-5-mistake-path.spec.ts` › golden journey 5: wrong answers bring hints, an easier tier and an alert for the parent | 8 (tablet) | 22.1 s | ✓ | Off-by-one counts bring the hint ladder, the tier step-down to concrete and a misconception alert the parent sees in the Overview, with its activity. |
-| 6 | `journey-6-offline-sync.spec.ts` › golden journey 6: a request played offline reaches the second device once the tablet is back online | 3 desktop, 8 tablet | 37.3 s, 37.0 s | ✓ | Offline, the page reloads from the service worker and a full request is played with no `/api/sync` answered; back online the sync carries it, and the second device's Storehouse count rises by exactly the request's net (then its log holds the request's id). |
-| 7a | `journey-1-setup.spec.ts` › golden journey 7a: AI feedback on and off, with the mock provider | every (golden-setup) | 46.6–53.6 s | ✓ | With the mock provider, a parent turns AI hints on: a wrong answer brings the helper's line, logged; turned off, only the game's own feedback plays. |
-| 7a | `journey-1-setup.spec.ts` › golden journey 7a: the weekly summary, AI off then on, with the mock provider | every (golden-setup) | 19.8–24.3 s | ✓ | The weekly summary is the game's own with AI off, the mock provider's (labelled as AI) with it on, and the game's own again when off. |
-| 7b | `journey-1-setup.spec.ts` › golden journey 7b: a look from a drawn photo, with the mock provider; the child confirms it | every (golden-setup) | 8.8–10.5 s | ✓ | A photo look: the privacy note first, one small EXIF-free image sent, nothing of it kept in the browser, and the child confirms the look in the creator. |
-| 8 | `journey-8-parent-child.spec.ts` › golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message | 8 (tablet) | 7.7 s | ✓ | In one paired test: the parent sees the played skill's own tries as its evidence rows, newest first, marks it learned (the override is saved), leaves a gift, and the child opens it and hears the message. |
-| 9 | `journey-9-backup.spec.ts` › golden journey 9: save a backup, wipe the device, restore it: the same family comes back | 8 (tablet) | 13.9 s | ✓ | A backup saved through the real button, the browser's data wiped, and the restore brings back the same island, skills, goals and settings. |
+| 1 | `journey-1-setup.spec.ts` › golden journey 1: fresh setup, two children, this device paired, a second device joins | every (golden-setup) | 7.4–10.7 s | ✓ | On a fresh database the parent's setup wizard creates the family and two children and pairs this device; a second device pairs with a code and opens the parent area through the gate. |
+| 2 | `journey-2-first-run.spec.ts` › golden journey 2: a kindergartner’s first run, by taps, to the sunset | 3 desktop, 8 tablet | 19.9 s, 19.1 s | ✓ | A kindergartner's whole first day, by taps alone, from the first-run steps to the sunset (the other tests of the file cover Home and reload, siblings, day 2). |
+| 3 | `journey-3-placement.spec.ts` › journey 3: grade 2, above grade, every answer right: grade-3 skills assumed | 4 desktop, 9 tablet | 18.7 s, 25.2 s | ✓ | A second-grader working above grade, every answer right (the third day played in the real widgets): the placement ends with grade-3 skills assumed, and the island plans from there. |
+| 4 | `journey-4-returning.spec.ts` › golden journey 4: a returning child completes requests in three themed workshops, builds, and the day winds down | 4 desktop, 9 tablet | 3.3 min, 3.7 min | ✓ | A returning child plays three themed workshops (Lantern Grove, Road Crew, Builders' Yard; the Practice Pier does not count), every answer right; the profile tap → the first answer taken is ≤ 10 s (and the app's first-problem measure), the session's first try is the warm-up; she builds what the day paid for, decorates, and the day winds down at the K budget. |
+| 5 | `journey-5-mistake-path.spec.ts` › golden journey 5: wrong answers bring hints, an easier tier and an alert for the parent | 9 (tablet) | 32.1 s | ✓ | Off-by-one counts bring the hint ladder, the tier step-down to concrete and a misconception alert the parent sees in the Overview, with its activity. |
+| 6 | `journey-6-offline-sync.spec.ts` › golden journey 6: a request played offline reaches the second device once the tablet is back online | 4 desktop, 9 tablet | 41.0 s, 40.9 s | ✓ | Offline, the page reloads from the service worker and a full request is played with no `/api/sync` answered; back online the sync carries it, and the second device's Storehouse count rises by exactly the request's net (then its log holds the request's id). |
+| 7a | `journey-1-setup.spec.ts` › golden journey 7a: AI feedback on and off, with the mock provider | every (golden-setup) | 46.1–49.5 s | ✓ | With the mock provider, a parent turns AI hints on: a wrong answer brings the helper's line, logged; turned off, only the game's own feedback plays. |
+| 7a | `journey-1-setup.spec.ts` › golden journey 7a: the weekly summary, AI off then on, with the mock provider | every (golden-setup) | 19.5–22.4 s | ✓ | The weekly summary is the game's own with AI off, the mock provider's (labelled as AI) with it on, and the game's own again when off. |
+| 7b | `journey-1-setup.spec.ts` › golden journey 7b: a look from a drawn photo, with the mock provider; the child confirms it | every (golden-setup) | 8.5–10.6 s | ✓ | A photo look: the privacy note first, one small EXIF-free image sent, nothing of it kept in the browser, and the child confirms the look in the creator. |
+| 8 | `journey-8-parent-child.spec.ts` › golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message | 9 (tablet) | 9.0 s | ✓ | In one paired test: the parent sees the played skill's own tries as its evidence rows, newest first, marks it learned (the override is saved), leaves a gift, and the child opens it and hears the message. |
+| 9 | `journey-9-backup.spec.ts` › golden journey 9: save a backup, wipe the device, restore it: the same family comes back | 9 (tablet) | 14.9 s | ✓ | A backup saved through the real button, the browser's data wiped, and the restore brings back the same island, skills, goals and settings. |
 
 Journey 4's time numbers in that run (test annotations):
 
 | Project | App's first-problem measure (`performance.measure('first-problem')`) | Profile tap → first answer taken (page clock) |
 |---|---|---|
-| android-tablet | 718 ms | 2528 ms |
-| chromium-desktop | 713 ms | 2442 ms |
+| android-tablet | 771 ms | 4760 ms |
+| chromium-desktop | 717 ms | 4139 ms |
 
 Both are asserted ≤ 10 s. The profile-tap time is 09 §3's measure: the tap on the child's name →
 the first screen that takes an answer (the warm-up item, its widget loaded, its recorded prompt
@@ -42,7 +43,7 @@ throughout, as a child hears it.
 
 ## Bundle (`pnpm bundle-size`, 02 §6)
 
-Gzip sizes from a local build of this branch (no app code differs from `df5e06dd`); CI's `bundle-size` job passed on `df5e06dd`.
+Gzip sizes from a local build of this branch (no app code differs from `d59f973b`); CI's `bundle-size` job passed on `d59f973b`.
 
 | Bundle | gzip | Budget | Status |
 |---|---|---|---|
