@@ -415,7 +415,7 @@ export function ProbeView({
         itemKey={`${run.placementId}:${run.items}`}
         phase={phase}
         cue={null}
-        progress={{ done: sorted, total: total(1) }}
+        progress={{ done: sorted, total: total(1), open: !boxes }}
         {...(boxes ? { bottom: <CargoRow done={sorted} total={run.budget.perSession} /> } : {})}
         action={
           <IconButton
@@ -464,7 +464,11 @@ function SortBeat({ sorted, total, boxes }: { sorted: number; total: number; box
       testId="placement-beat"
       top={<div className="min-h-24" />}
       bottom={
-        boxes ? <CargoRow done={sorted} total={total} /> : <Beads done={sorted} total={total} />
+        boxes ? (
+          <CargoRow done={sorted} total={total} />
+        ) : (
+          <Beads done={sorted} total={total} open />
+        )
       }
     >
       <div aria-hidden="true" className="flex h-full items-center justify-center gap-10">
