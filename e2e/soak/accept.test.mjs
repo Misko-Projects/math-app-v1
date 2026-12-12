@@ -82,11 +82,19 @@ test('first runs alone gate nothing: a miss', () => {
 
 test('a run file of the pass that cannot be read fails the pass, it is not dropped', () => {
   run('accept', 'K-bakery');
-  writeFileSync(join(out, 'accept-K-market.json'), '{"pass":"accept",');
+  writeFileSync(join(out, 'accept-accept-K-market.json'), '{"pass":"accept",');
   const r = accept();
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /accept-K-market\.json/);
+  assert.match(r.stdout, /accept-accept-K-market\.json/);
   assert.match(r.stdout, /RESULT: MISS/);
+});
+
+test("an unreadable file of another pass whose name starts with this one's is not this pass's", () => {
+  run('accept', 'accept-K-bakery');
+  writeFileSync(join(out, 'accept-before-accept-K-market.json'), '{"pass":"accept-before",');
+  assert.equal(accept().status, 0);
+  writeFileSync(join(out, 'accept-accept-K-market.json'), '{"pass":"accept",');
+  assert.equal(accept().status, 1);
 });
 
 test('a pass named report-* reads its own run files', () => {

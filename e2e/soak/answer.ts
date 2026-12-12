@@ -481,7 +481,8 @@ export async function answerByItem(stage: Locator, item: GeneratedItem): Promise
   if (f === 'compare-length') return lengths(stage, item);
   // Counting by tapping (the grove's fireflies): each one not yet counted, then the number.
   if (f === 'tap-count' && a.kind === 'number') {
-    const left = stage.locator('.ni-tapc__obj:not([data-marked])');
+    // Only the counting buttons (concrete): a picture to count by eye has no buttons.
+    const left = stage.locator('button.ni-tapc__obj[data-kind="object"]:not([data-marked])');
     for (let i = 0; i < 40 && (await has(left)); i += 1) await left.first().click();
     await nextStep(stage);
     return number(stage, a.value);

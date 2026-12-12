@@ -26,7 +26,10 @@ const FIRST_PROBLEM_MS = 10_000;
 
 // This pass's run files: the pass each records, never a name prefix (`accept-before` is another;
 // a report file records none). A file that cannot be read is a miss: it may be a run of this pass
-// cut off while written, and it must never drop out of a passing table.
+// cut off while written, and it must never drop out of a passing table. Its pass is read from its
+// name, as soak.spec names a run (`<pass>-<kind>-…`): `accept-before-accept-K-market` is not `accept`'s.
+const KINDS = ['tour', 'accept', 'plain', 'first-run', 'soak'];
+const ownName = (f) => KINDS.some((k) => f.startsWith(`${pass}-${k}-`));
 const unreadable = [];
 const runs = readdirSync(OUT)
   .filter((f) => f.startsWith(`${pass}-`) && f.endsWith('.json'))
@@ -35,7 +38,8 @@ const runs = readdirSync(OUT)
     try {
       return JSON.parse(readFileSync(`${OUT}${f}`, 'utf8'));
     } catch {
-      unreadable.push(f);
+      if (ownName(f)) unreadable.push(f);
+      else console.error(`unreadable run file ${f}: not this pass's by its name, skipped`);
       return null;
     }
   })
