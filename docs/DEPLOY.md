@@ -32,6 +32,16 @@ and install it as an app, which they cannot do over the home network today
   table or migration: the suggestion travels as an `avatar.suggestion` event, which a tablet on an
   older build stores and ignores, so the server and the tablets can be updated in either order.
 
+## 0. Keep the address private until setup is done
+
+Whoever finishes the setup wizard first owns the island: `POST /api/setup` asks for no proof that
+the caller owns the Cloudflare account, and closes once a family exists. So the address must not
+be open to everyone between the first deploy and the end of setup. Before step 5, put the
+Worker's addresses (the `workers.dev` one and your own domain) behind
+[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/), allowing
+only your own sign-in, and keep it there at least until the setup wizard has finished. Check that
+a private browser window gets the Access sign-in page, not the game, before you run the wizard.
+
 ## 1. Sign in and create the database
 
 ```sh
@@ -100,8 +110,8 @@ pnpm exec wrangler deploy
 ```
 
 Wrangler warns that the file defines several environments and none was chosen: the top level is
-the one meant here. It prints the Worker's `workers.dev` address. Open it and run the setup wizard
-at once, because whoever opens it first creates the family.
+the one meant here. It prints the Worker's `workers.dev` address. With Access in place (step 0), open
+it, sign in through Access and run the setup wizard.
 
 ## 6. Your own address (optional)
 
@@ -136,3 +146,7 @@ deploy again:
 - The cron trigger runs once a day and deletes AI cache entries older than 30 days.
 - After a second deploy with a new migration, the family's data is still there.
 - A backup file saved before the deploy restores after it.
+- Before setup, the address shows the Access sign-in page to anyone else, and `POST /api/setup`
+  cannot be reached without it.
+- The deployed files carry the third-party licence notices ([`../LICENSES-ASSETS.md`](../LICENSES-ASSETS.md)):
+  the build does not add them yet.

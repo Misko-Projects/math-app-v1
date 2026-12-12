@@ -57,4 +57,4 @@ The game and the API Worker depend on these open-source libraries at runtime (`p
 | The API Worker | `openai`, `@anthropic-ai/sdk`, `drizzle-orm`, `@opentelemetry/api` | Apache-2.0 |
 | The API Worker | `fast-sha256` | Unlicense |
 
-The production build keeps no licence comments in its JavaScript files; the notices are in the packages above.
+**Not yet shipped with the built game.** The production build (`apps/web/dist`) keeps no licence comments in its JavaScript files and contains no licence or NOTICE files, so a copy served to other people (a deployment) does not yet carry these notices, which the MIT, Apache-2.0, ISC, BSD-3-Clause and OFL licences ask for. Until the build adds them, whoever deploys must copy each package's licence file, and Dexie's `NOTICE`, into the served files ([`docs/DEPLOY.md`](docs/DEPLOY.md) lists it under what a first deploy must verify).

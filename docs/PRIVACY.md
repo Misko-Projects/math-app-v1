@@ -20,7 +20,7 @@ On the family's computer (the server's database, `apps/api/.wrangler/state/v3/d1
 - **Settings:** the family's and each child's settings.
 - **Devices:** each paired device's name, when it was added and last seen, and a hash of its
   token. Pairing codes are kept as hashes for 10 minutes.
-- **Parent sessions:** a hash of each session, until it expires (12 hours after login).
+- **Parent sessions:** a hash of each session (see [How long it is kept](#how-long-it-is-kept)).
 - **Rate limits:** counts of recent tries, keyed by a hash of the address or device, never the
   address itself.
 - **AI usage and cache:** see [AI services](#ai-services-server) below.
@@ -38,17 +38,23 @@ narration ship with the game ([`../LICENSES-ASSETS.md`](../LICENSES-ASSETS.md)).
 
 ## How long it is kept
 
-- Play, settings and profiles: until they are deleted (below).
-- Parent sessions: 12 hours; the in-app parent gate: 10 minutes idle. Pairing codes: 10 minutes.
-- Cached AI replies on the server: 30 days. A reply older than that is never used again. It is
-  deleted when a newer reply of the same kind is saved, and by the server's daily run, which
-  runs on a deployment's schedule but not under `pnpm dev` (`apps/api/src/ai/feedback/cache.ts`).
-- The AI log on a device: 90 days.
+Some records stop working at a set time but stay in storage until a later cleanup removes them:
+
+| Record | Stops working | Removed |
+|---|---|---|
+| Play, settings and profiles | never | when deleted (below) |
+| A parent session (passphrase login) | 12 hours after login, or at log out | at log out, or when a later login clears expired ones (`apps/api/src/routes/auth.ts`) |
+| A parent session from the PIN (the in-app parent gate) | 10 minutes after the PIN | the same way as a parent session |
+| A pairing code | 10 minutes after it was made, or once used | when a parent next asks for a new code (`apps/api/src/routes/devices.ts`) |
+| A cached AI reply on the server | 30 days after it was saved: never used again | when a newer reply of the same kind is saved, or by the server's daily run, which runs on a deployment's schedule but not under `pnpm dev` (`apps/api/src/ai/feedback/cache.ts`) |
+| A line in a device's AI log | 90 days | the next time the game opens on that device (`apps/web/src/data/store.ts`) |
 
 ## Deleting data
 
-- **One device's copy:** clear the browser's site data for the game's address on that device.
-  The family's data stays on the computer, and the device can join again with a code.
+- **One device's copy:** first tap **Sync now** in the parent area and check that it worked, or
+  save a backup file on that device: play the device has not sent to the computer yet exists only
+  there. Then clear the browser's site data for the game's address on that device. What reached
+  the computer stays there, and the device can join again with a code.
 - **A device's access:** in the parent area, **Family and this device**, **Remove** it.
 - **One child:** the server can delete a child and every event of theirs, and tells every device
   to do the same at its next sync (`DELETE /api/children/:id`, parent only). The parent area has

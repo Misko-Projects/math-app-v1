@@ -98,21 +98,36 @@ under the date and time.
 ## Restoring
 
 **From a backup file.** In the parent area, **Family and this device**, choose
-**Restore from a backup file**. A restore adds what is missing: nothing on the device is deleted,
-and for each child's settings and the family's the newer copy is kept. It cannot be undone. Other
-devices get the restored play at their next sync. On a computer set up afresh, finish the setup
-wizard first, then restore: the file's children and play join the new family.
+**Restore from a backup file**. A restore adds what is missing, and for each child's settings and
+the family's the newer copy is kept. It deletes nothing on the device, with one exception: a child
+the file records as removed from the family is removed from the device too, with all their play.
+It cannot be undone. The restored play is sent to the computer at the next sync, and other devices
+get it from there. On a computer set up afresh, finish the setup wizard first, then restore: the
+file's children and play join the new family.
 
-**From a copy of the database.** Stop the game, then replace the folder with the copy (use the name
-of the copy you want; `ls ../island-backups` lists them):
+**From a copy of the database.** Use this only when the computer's database is lost or broken,
+and prefer the backup file otherwise: play that the devices sent to the computer after the copy was
+made is not sent again (see below). Stop the game, then run these three lines, with the name of the
+copy you want in the first one (`ls ../island-backups` lists them):
 
 ```sh
-rm -rf apps/api/.wrangler/state/v3/d1
-cp -R ../island-backups/d1-2026-12-01-203000 apps/api/.wrangler/state/v3/d1
+B=../island-backups/d1-2026-12-01-203000
+cp -R "$B" apps/api/.wrangler/state/v3/d1.restoring \
+  && mv apps/api/.wrangler/state/v3/d1 "../island-backups/d1-before-restore-$(date +%Y-%m-%d-%H%M%S)" \
+  && mv apps/api/.wrangler/state/v3/d1.restoring apps/api/.wrangler/state/v3/d1
 ```
 
-Start the game again. Devices that played after that copy was made still hold their newer play and
-send it at their next sync.
+The copy is made first; only when it has worked is the current database moved aside, into
+`island-backups` as `d1-before-restore-...`, so nothing is deleted. If the first line fails (a
+wrong name, a full disk), the current database is untouched: delete
+`apps/api/.wrangler/state/v3/d1.restoring` if it exists and try again.
+
+Start the game again. Play the devices had not sent yet still arrives at their next sync. Play they
+had already sent after the copy was made stays on those devices but is not sent again, so the
+computer and newly paired devices will not have it. To bring it back, save a backup file on each
+of those devices **before** you restore the copy, and afterwards restore each file on a device
+that has just joined the family with a code: the play it adds is sent to the computer at its next
+sync.
 
 ## Updating to a newer version
 
@@ -121,11 +136,14 @@ Stop the game, make a copy of the database (above), then:
 ```sh
 git pull
 pnpm i
+pnpm content:build
 pnpm dev:lan
 ```
 
-`pnpm dev`, `pnpm dev:lan`, `pnpm dev:https` and `pnpm preview:full` apply any new database
-changes by themselves before they start, and keep the family's data.
+`pnpm content:build` rebuilds the game's problems and narration lists from the new version; the
+game rebuilds them by itself only when they are missing. `pnpm dev`, `pnpm dev:lan`,
+`pnpm dev:https` and `pnpm preview:full` apply any new database changes by themselves before they
+start, and keep the family's data.
 
 ## When a tablet shows an older version
 

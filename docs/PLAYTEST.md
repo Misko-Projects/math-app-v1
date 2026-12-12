@@ -92,9 +92,10 @@ They come from the "Owner verification" notes of the merged pull requests and sp
 
 - [ ] Log in from the real tablet over `pnpm dev:lan` (plain HTTP), and pair it with a code.
 - [ ] Install the game from Chrome on the Amazon tablet ("Add to Home screen" or the install
-      prompt), and start it offline. Over the home network this needs HTTPS (`pnpm dev:https` or a
-      Chrome setting); see [`SELF-HOSTING.md`](SELF-HOSTING.md) for why offline play does not
-      work there today.
+      prompt), and start it offline. This needs the built game (not `pnpm dev:lan` or
+      `pnpm dev:https`, which never keep the game for offline play) served at an HTTPS address
+      the tablet trusts, such as a deployment ([`DEPLOY.md`](DEPLOY.md)). Nothing in this
+      repository serves that on the home network yet; see [`SELF-HOSTING.md`](SELF-HOSTING.md).
 - [ ] On Android, a game resumed from the background is not a new start: an update applies only
       after the game is fully closed and opened again.
 
