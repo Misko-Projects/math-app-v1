@@ -190,10 +190,12 @@ Reading them:
 
 - **The K widget step misses the 3 s target of `bundle-budgets.json` (`tti.targetMs`, reported,
   not enforced, 02 §6) by 1.9 to 2.1 s.** The first problem is on screen in 714 ms (cold median),
-  and the widget opens to input about 4.1 s later. In K mode the play screen enters `answer` only
+  and the widget-taking-input median is about 4.1 s higher (a difference between the two
+  medians, not a paired delay: the app's measure starts in the tap handler, this one at
+  `pointerdown`). In K mode the play screen enters `answer` only
   after the prompt's narration step (`tellItem`), so the expected gate is the prompt; this probe
-  times input opening and did not time the clip's playback, so it does not show how much of the
-  4.1 s the clip takes. A kindergartner is meant to hear the question before
+  times input opening and did not time the clip's playback, so it does not show how much of that
+  difference the clip takes. A kindergartner is meant to hear the question before
   answering (06 §5; journey 4 holds the profile tap → first answer to 10 s with the prompt
   included, 4.1 to 4.8 s in CI). Every other step, and every G2 step, is under 3 s at 4× CPU.
 - Warm is slower than cold here: with a local server the network costs almost nothing, and the
