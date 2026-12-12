@@ -13,6 +13,8 @@ import { OpenAIProvider } from '../src/ai/openai';
 import { setProviderFactoryForTests } from '../src/ai/providers';
 import { createDb } from '../src/db/client';
 import { app } from '../src/index';
+import { sha256Hex } from '../src/lib/crypto';
+import { AI_FEEDBACK_DEVICE_LIMITS, type RateLimitRule } from '../src/lib/rate-limit';
 import {
   aiEnv,
   aiFamily,
@@ -560,6 +562,100 @@ describe('POST /api/ai/feedback', () => {
       }),
     );
     expect(mock.calls).toHaveLength(1);
+  });
+
+  describe('the per-device limits (08 §3)', () => {
+    const [quarter, day] = AI_FEEDBACK_DEVICE_LIMITS as [RateLimitRule, RateLimitRule];
+    const booked = async () =>
+      (await env.DB.prepare(
+        "SELECT COALESCE(SUM(est_cost_micros), 0) AS micros, COALESCE(SUM(calls), 0) AS calls FROM ai_usage WHERE feature = 'feedback'",
+      ).first<{ micros: number; calls: number }>()) ?? { micros: 0, calls: 0 };
+    /** A different wrong answer each time, so no call is a cache hit. */
+    const fresh = (i: number) => feedbackRequest({ childResponse: String(100 + i) });
+
+    it('are 60 per 15 min and 400 per 24 h, named in one place', () => {
+      expect(quarter).toEqual({ bucket: 'ai-feedback', limit: 60, windowMs: 15 * 60 * 1000 });
+      expect(day).toEqual({ bucket: 'ai-feedback-day', limit: 400, windowMs: 24 * 60 * 60 * 1000 });
+    });
+
+    it('a device looping on fresh mistakes gets 429 after 60 calls; the limited call books nothing', async () => {
+      const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+      useMock(mock);
+      const { token, cookie } = await aiFamily();
+      for (let i = 0; i < quarter.limit; i++) {
+        const res = await postFeedback(token, fresh(i));
+        expect(res.status, `call ${i + 1}`).toBe(200);
+      }
+      expect(mock.calls).toHaveLength(quarter.limit);
+      const before = await booked();
+
+      const limited = await postFeedback(token, fresh(quarter.limit));
+      expect(limited.status).toBe(429);
+      expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+      expect(((await limited.json()) as { error: { code: string } }).error.code).toBe(
+        'rate_limited',
+      );
+      // No provider call, and no reservation against the monthly budget.
+      expect(mock.calls).toHaveLength(quarter.limit);
+      expect(await booked()).toEqual(before);
+
+      // The cache still answers a mistake this device already asked about: it costs nothing.
+      const repeat = await postFeedback(token, fresh(0));
+      expect(repeat.status).toBe(200);
+      expect(await feedbackOf(repeat)).toEqual(VALID_TEXT_REPLY);
+      expect(mock.calls).toHaveLength(quarter.limit);
+
+      // Another tablet of the same family is not limited by this one.
+      const other = await pairDevice(cookie, 'Second tablet');
+      const res = await postFeedback(other.deviceToken, fresh(999));
+      expect(res.status).toBe(200);
+      expect(mock.calls).toHaveLength(quarter.limit + 1);
+    });
+
+    it('the day limit holds when the 15-minute windows have room', async () => {
+      const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+      useMock(mock);
+      const { token, deviceId } = await aiFamily();
+      // This device has already used today's 400 (seeded, so the test need not make 400 calls).
+      const key = await sha256Hex(`${day.bucket}:${deviceId}`);
+      await env.DB.prepare(
+        'INSERT INTO rate_limits (bucket, key, window_start, count) VALUES (?1, ?2, ?3, ?4)',
+      )
+        .bind(day.bucket, key, Date.now() - 60_000, day.limit)
+        .run();
+      const res = await postFeedback(token, fresh(1));
+      expect(res.status).toBe(429);
+      expect(mock.calls).toHaveLength(0);
+      expect(await booked()).toEqual({ micros: 0, calls: 0 });
+    });
+
+    it('no key, no count: a device is not limited after the key is added', async () => {
+      const { token, deviceId } = await aiFamily();
+      const noKey = aiEnv({
+        AI_FEEDBACK_PROVIDER: 'openai',
+        AI_FEEDBACK_MODEL: 'gpt-6.2-sol',
+        AI_FEEDBACK_FALLBACK_MODEL: 'gpt-6.1-sol',
+        OPENAI_API_KEY: '',
+      });
+      for (let i = 0; i < 3; i++) await postFeedback(token, fresh(i), noKey);
+      const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM rate_limits WHERE key = ?1')
+        .bind(await sha256Hex(`${quarter.bucket}:${deviceId}`))
+        .first<{ n: number }>();
+      expect(rows?.n).toBe(0);
+      const mock = new MockProvider({ '*': { value: VALID_TEXT_REPLY } });
+      useMock(mock);
+      expect(await feedbackOf(await postFeedback(token, fresh(3)))).toEqual(VALID_TEXT_REPLY);
+      expect(mock.calls).toHaveLength(1);
+    });
+
+    it('a switched-off family is not counted: nothing would reach a provider', async () => {
+      const { token, deviceId } = await aiFamily({ feedback: false });
+      for (let i = 0; i < 3; i++) await postFeedback(token, fresh(i));
+      const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM rate_limits WHERE key = ?1')
+        .bind(await sha256Hex(`${quarter.bucket}:${deviceId}`))
+        .first<{ n: number }>();
+      expect(rows?.n).toBe(0);
+    });
   });
 
   it('requires a paired device', async () => {

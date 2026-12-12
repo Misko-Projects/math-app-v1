@@ -24,6 +24,16 @@ export const PAIR_LIMIT: RateLimitRule = { bucket: 'pair', limit: 10, windowMs: 
 export const SETUP_LIMIT: RateLimitRule = { bucket: 'setup', limit: 10, windowMs: FIFTEEN_MINUTES };
 
 /**
+ * 08 §3: AI feedback calls that would reach a provider, per device: 60 per 15 min and 400 per
+ * 24 h. A child gets at most two hints per item, so play stays far below both; a device looping
+ * on the route stops here long before the family's monthly AI budget. Cache hits do not count.
+ */
+export const AI_FEEDBACK_DEVICE_LIMITS: readonly RateLimitRule[] = [
+  { bucket: 'ai-feedback', limit: 60, windowMs: FIFTEEN_MINUTES },
+  { bucket: 'ai-feedback-day', limit: 400, windowMs: 24 * 60 * 60 * 1000 },
+];
+
+/**
  * Counts one attempt for `subject` and throws 429 `rate_limited` (with `Retry-After`) once the
  * window's count exceeds the limit. The subject is hashed, so IPs are never stored.
  */

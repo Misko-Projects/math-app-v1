@@ -158,4 +158,6 @@ the one meant here. Do the check from step 0 in a private window, then open
 - Before setup, the address shows the Access sign-in page to anyone else, `POST /api/setup`
   cannot be reached without it, and the Worker has no `workers.dev` or preview address.
 - The deployed files carry the third-party licence notices ([`../LICENSES-ASSETS.md`](../LICENSES-ASSETS.md)):
-  the build does not add them yet.
+  after `pnpm build`, `apps/web/dist/THIRD-PARTY-LICENSES.txt` exists, and in a private browser
+  window (signed in through Access while it is on) `https://island.example.com/THIRD-PARTY-LICENSES.txt`
+  shows the notices.

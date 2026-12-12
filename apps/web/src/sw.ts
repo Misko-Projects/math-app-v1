@@ -71,10 +71,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(keepPrecachedClips());
 });
 
-// SPA deep links: the app shell answers every navigation except the API. Workbox tests the
+// SPA deep links: the app shell answers every navigation except the API and the third-party
+// licence notices the build writes (apps/web/third-party-licenses.ts). Workbox tests the
 // denylist against the path followed by the query string, so `/api?x=1` has to be named too.
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/^\/api(\/|\?|$)/] }),
+  new NavigationRoute(createHandlerBoundToURL('index.html'), {
+    denylist: [/^\/api(\/|\?|$)/, /^\/THIRD-PARTY-LICENSES\.txt(\?|$)/],
+  }),
 );
 
 // Update flow (06 §8: "a new service worker activates on the next app launch, never

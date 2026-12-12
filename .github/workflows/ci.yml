@@ -167,17 +167,21 @@ jobs:
   # dependency project, runs in every shard), so the shards never share a family or a rate
   # limit. They start next to `verify`, `stories` and `sim`, not after them: the required `e2e`
   # check below waits for all of them.
-  # Adding a shard is one matrix line (and the total in `--shard`): add one as soon as any shard
-  # takes 8 minutes (Refs #35, 2026-12). The fifth came with PR #198 (Refs #23): shard 2 of 4
+  # Adding a shard is one matrix line (and the total in `--shard`): add one as soon as any shard's
+  # tests take 8 minutes, measured on the tests' own time (Playwright's run), not on the job
+  # (Refs #35, 2026-12). The fifth came with PR #198 (Refs #23): shard 2 of 4
   # took 9m54s and 8m13s, then was cancelled at the 12-minute limit on a slow runner. The sixth
   # came with PR #199 (Refs #23): shard 3 of 5 took 8m33s. The seventh came with PR #201 (Refs #25):
   # shard 6 of 6 took 8m40s. The eighth came with PR #205 (Refs #21): shard 7 of 7 took 8m21s. The ninth came
   # with PR #208 (Refs #24): shards 4 and 8 of 8 took 8m12s and 8m24s. The tenth came with PR #215
   # (Refs #35): shard 8 of 9 took 8m45s once journey 4 played its recorded narration.
+  # The job limit is 15 minutes, not 12, to leave room for a slow container start: on PR #216
+  # (Refs #35), shard 5 of 10 waited 5.5 minutes for the runner to start the Playwright container,
+  # and 19 of its 28 tests had passed at normal speed when the job was cancelled at 12 minutes.
   e2e-shard:
     name: e2e (shard ${{ matrix.shard }}/10)
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     # The pinned Playwright image, as for `stories`: no browser download (PLAYWRIGHT_IMAGE).
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579

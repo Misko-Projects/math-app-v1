@@ -65,6 +65,10 @@ describe('service worker (02 §1, 06 §8)', () => {
     expect(denied('/play?api=1')).toBe(false);
     expect(denied('/apiary')).toBe(false);
     expect(denied('/apiary?x=1')).toBe(false);
+    // The licence notices the build writes are a file, not a page of the game (#35).
+    expect(denied('/THIRD-PARTY-LICENSES.txt')).toBe(true);
+    expect(denied('/THIRD-PARTY-LICENSES.txt?v=2')).toBe(true);
+    expect(denied('/THIRD-PARTY-LICENSES.txt.html')).toBe(false);
   });
 
   it('a photo is never cached: no route of the worker takes /api/ai/avatar-from-photo (#24)', async () => {
