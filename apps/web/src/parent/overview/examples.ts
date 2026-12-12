@@ -28,7 +28,7 @@ export interface ExampleInput {
   correct?: boolean;
 }
 
-/** Rebuilds an item from fixed params (the engine's `generateItemFromParams`). */
+/** Rebuilds the item an attempt was shown (the engine's `rebuildItem`, else `generateItemFromParams`). */
 export type Rebuild = (
   template: ItemTemplate,
   params: Readonly<ParamValues>,

@@ -2338,6 +2338,9 @@ ui.factory.trade.pallet:
 ui.factory.lump:
   text: "The clay went soft. Try again!"
   level: K
+ui.factory.lump-done:
+  text: "Not this time."
+  level: K
 # W6 Garden Terraces (apps/web/src/workshops/garden-terraces): what the garden shows; never a number
 # before an answer is accepted, and never the answer's number at all.
 ui.garden.done:
@@ -2367,6 +2370,9 @@ ui.garden.baskets:
 ui.garden.dug:
   text: "The bed is ready, but nothing grew. Try again!"
   level: "2"
+ui.garden.dug-done:
+  text: "Not this time."
+  level: K
 # W7 Bakery (apps/web/src/workshops/bakery): what the bakery shows; never a number before an
 # answer is accepted, never the answer's number, never the room's sprite.
 ui.bakery.done:
@@ -2399,6 +2405,9 @@ ui.bakery.gull.none:
 ui.bakery.flat:
   text: "The bread went flat. Try again!"
   level: "1"
+ui.bakery.flat-done:
+  text: "Not this time."
+  level: K
 # W8 Market (apps/web/src/workshops/market): what the market shows; never a number before an
 # answer is accepted, and never a number at all (the signs on the table carry the amounts).
 ui.market.done:
@@ -2425,6 +2434,9 @@ ui.market.till:
 ui.market.bag:
   text: "Nothing on the table yet. Try again!"
   level: "1"
+ui.market.bag-done:
+  text: "Not this time."
+  level: K
 # W9 Clock Tower & Ferry (apps/web/src/workshops/clock-tower): what the harbour shows; never a time
 # and never a number before an answer is accepted.
 ui.tower.done:

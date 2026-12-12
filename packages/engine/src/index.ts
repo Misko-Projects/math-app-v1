@@ -443,6 +443,7 @@ export {
   itemFeatures,
   itemKey,
   mergedSpec,
+  rebuildItem,
 } from './items/generate';
 export { buildHints } from './items/hints';
 export { ITEM_CORE_MARKS } from './items/install';

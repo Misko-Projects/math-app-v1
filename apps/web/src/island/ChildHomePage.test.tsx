@@ -172,7 +172,7 @@ const settle = () =>
   });
 
 describe('<ChildHomePage>: the island', () => {
-  it('greets the child once, with a replay button and a Home button', async () => {
+  it('greets the child once, with a replay button and an All done button', async () => {
     const { say } = await renderHome();
     expect(await screen.findByTestId('child-home')).toBeTruthy();
     // Spoken from an effect once the session is ready: wait for it rather than racing it.
@@ -181,7 +181,9 @@ describe('<ChildHomePage>: the island', () => {
     say.mockClear();
     fireEvent.click(screen.getAllByRole('button', { name: 'Hear it again' })[0] as HTMLElement);
     expect(say).toHaveBeenCalledWith('ui.island.hello', undefined);
-    expect(screen.getByRole('button', { name: 'Go home' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All done' })).toBeTruthy();
+    // The island's exit leaves the island: it is not called Home, which goes back to it (#35).
+    expect(screen.queryByRole('button', { name: 'Go home' })).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
   });
 
@@ -224,11 +226,11 @@ describe('<ChildHomePage>: the island', () => {
     expect(await ended(app)).toHaveLength(1);
   });
 
-  it('Home ends the session as a child exit', async () => {
+  it('All done ends the session as a child exit', async () => {
     const { app, router } = await renderHome();
     await screen.findByTestId('child-home');
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Go home' }));
+      fireEvent.click(screen.getByRole('button', { name: 'All done' }));
     });
     await screen.findByText('picker');
     expect(router.state.location.pathname).toBe('/');

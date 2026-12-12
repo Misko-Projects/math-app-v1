@@ -302,6 +302,9 @@ export interface CheckResult {
 }
 
 export function generateItem(t: ItemTemplate, seed: number, target?: { difficulty: number }): GeneratedItem;
+// The item an attempt was shown, from what it stores (#35): replays generateItem's candidates
+// in order and builds the first whose params equal `params`; null when none does.
+export function rebuildItem(t: ItemTemplate, seed: number, params: ParamValues): GeneratedItem | null;
 export function checkResponse(item: GeneratedItem, r: ResponseValue): CheckResult;
 export function detectProcessMisconceptions(item: GeneratedItem, r: ResponseValue,
   meta: { latencyMs: number; trace?: InteractionEvent[] }): MisconceptionId[]; // process misconceptions only (03 §5.7, §7.1)

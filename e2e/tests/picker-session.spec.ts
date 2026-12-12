@@ -221,7 +221,7 @@ test.describe('the picker, picture passwords and the session lifecycle', () => {
       .poll(async () => (await sessionEvents(page)).map((e) => e.type))
       .toEqual(['session.started']);
 
-    await page.getByRole('button', { name: 'Go home' }).click();
+    await page.getByRole('button', { name: 'All done' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(card(page, 'Mia')).toBeVisible();
     await expect
@@ -295,7 +295,7 @@ test.describe('the picker, picture passwords and the session lifecycle', () => {
     expect(await ended()).toHaveLength(1);
     await second.close();
 
-    await page.getByRole('button', { name: 'Go home' }).click();
+    await page.getByRole('button', { name: 'All done' }).click();
     await expect(card(page, 'Leo')).toBeVisible();
     await expect.poll(async () => (await ended()).length).toBe(2);
     const leo = (await started(page))[1]?.payload.sessionId;

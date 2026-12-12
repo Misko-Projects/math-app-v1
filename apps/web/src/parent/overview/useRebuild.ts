@@ -12,8 +12,10 @@ export function useRebuild(): Rebuild | null {
       (engine) => {
         if (alive)
           setRebuild(
+            // The item the attempt was shown (`rebuildItem` replays the draw that made it); an
+            // example no draw makes (fixed params) is built from its params as before.
             () => (t: Parameters<Rebuild>[0], p: Parameters<Rebuild>[1], seed: number) =>
-              engine.generateItemFromParams(t, p, { seed }),
+              engine.rebuildItem(t, seed, p) ?? engine.generateItemFromParams(t, p, { seed }),
           );
       },
       () => {

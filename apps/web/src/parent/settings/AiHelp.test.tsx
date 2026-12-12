@@ -129,6 +129,17 @@ describe('the AI help state', () => {
 });
 
 describe('Settings, AI help', () => {
+  it('names what Anthropic says about training and how long it keeps the data (#35)', async () => {
+    await renderAt('/parent/settings', {
+      health: async () =>
+        health({ aiModels: { feedback: 'claude-haiku', vision: null, summary: null } }),
+    });
+    await screen.findByRole('switch', { name: `Hints from ${NAME}` });
+    expect(group().textContent).toContain(
+      'Anthropic says this data is not used for training by default and is deleted within 30 days, unless it must be kept longer to enforce its usage policy or by law.',
+    );
+  });
+
   it('ready: says what is sent, to whom, and the monthly cap; on posts consent first, off writes the switch first', async () => {
     const calls: string[] = [];
     const aiConsent = vi.fn(async (c: AiConsentRequest) => {
@@ -143,7 +154,7 @@ describe('Settings, AI help', () => {
     const on = await screen.findByRole('switch', { name: `Hints from ${NAME}` });
     expect(group().textContent).toContain(WHAT_IS_SENT);
     expect(group().textContent).toContain(
-      'It goes to OpenAI, model gpt-4o-mini. OpenAI says this data is not used for training unless you opt in, and abuse monitoring logs are kept for up to 30 days.',
+      'It goes to OpenAI, model gpt-4o-mini. OpenAI says this data is not used for training unless you opt in, and abuse monitoring logs are kept for up to 30 days, or longer when the law requires it.',
     );
     expect(group().textContent).toContain(costLine(10));
     // No dash in the parent's words (the model's id is a name, not words).

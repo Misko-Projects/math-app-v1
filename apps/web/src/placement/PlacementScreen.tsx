@@ -392,8 +392,12 @@ export function ProbeView({
     left.current = true;
     onLeave();
   };
+  // A strand's mini-placement (no boxes) ends when its runner has nothing left to ask, often after
+  // one to three items (04 §5): its beads promise no count, only the answered ones and the one on
+  // screen (#35). The adventure's box row counts its session's real budget, as before.
+  const total = (open: number) => (boxes ? run.budget.perSession : sorted + open);
   if (beat) {
-    return <SortBeat sorted={sorted} total={run.budget.perSession} boxes={boxes} />;
+    return <SortBeat sorted={sorted} total={total(0)} boxes={boxes} />;
   }
   return (
     // Which probe this is (its template and seed, as an attempt records them): tests regenerate
@@ -411,7 +415,7 @@ export function ProbeView({
         itemKey={`${run.placementId}:${run.items}`}
         phase={phase}
         cue={null}
-        progress={{ done: sorted, total: run.budget.perSession }}
+        progress={{ done: sorted, total: total(1), open: !boxes }}
         {...(boxes ? { bottom: <CargoRow done={sorted} total={run.budget.perSession} /> } : {})}
         action={
           <IconButton
@@ -460,7 +464,11 @@ function SortBeat({ sorted, total, boxes }: { sorted: number; total: number; box
       testId="placement-beat"
       top={<div className="min-h-24" />}
       bottom={
-        boxes ? <CargoRow done={sorted} total={total} /> : <Beads done={sorted} total={total} />
+        boxes ? (
+          <CargoRow done={sorted} total={total} />
+        ) : (
+          <Beads done={sorted} total={total} open />
+        )
       }
     >
       <div aria-hidden="true" className="flex h-full items-center justify-center gap-10">

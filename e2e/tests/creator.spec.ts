@@ -132,7 +132,7 @@ test('a first-run child makes a character from scratch, by taps only', async ({ 
   expect(updates).toHaveLength(1);
   expect(updates[0]?.payload).toMatchObject({ source: 'creator', avatar: chosen });
   // The buddy stands by the doll on the picker card.
-  await page.getByRole('button', { name: 'Go home' }).click();
+  await page.getByRole('button', { name: 'All done' }).click();
   await page.goto('/');
   await page.getByTestId('tap-to-start').click();
   await expect(

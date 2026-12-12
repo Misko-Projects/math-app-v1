@@ -39,8 +39,9 @@ export function providerOf(model: string): 'OpenAI' | 'Anthropic' | 'test' | nul
 /** What the provider does with the data: the words of docs/PRIVACY.md and 07 §7, no stronger. */
 const PROVIDER_TERMS: Record<'OpenAI' | 'Anthropic', string> = {
   OpenAI:
-    'OpenAI says this data is not used for training unless you opt in, and abuse monitoring logs are kept for up to 30 days.',
-  Anthropic: 'Anthropic says this data is not used for training and is deleted within 30 days.',
+    'OpenAI says this data is not used for training unless you opt in, and abuse monitoring logs are kept for up to 30 days, or longer when the law requires it.',
+  Anthropic:
+    'Anthropic says this data is not used for training by default and is deleted within 30 days, unless it must be kept longer to enforce its usage policy or by law.',
 };
 
 /** What the hints are, for the switch's hint (Settings) and the wizard's row. */

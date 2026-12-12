@@ -203,12 +203,12 @@ test('a child plays a request at the Practice Pier: three formats, every attempt
     // Only first tries are rated (04 §2.3).
     await expect.poll(async () => (await learnerProjection(page, CHILD.id))?.nTotal).toBe(items);
 
-    // Okay returns to the browser; Home, then Home again, ends the session.
+    // Okay returns to the browser; Home returns to the island, and its All done ends the session.
     await page.getByRole('button', { name: 'Okay!' }).click();
     await expect(page.getByTestId('pier-browser')).toBeVisible();
     await page.getByRole('button', { name: 'Go home' }).click();
     await expect(page.getByTestId('child-home')).toBeVisible();
-    await page.getByRole('button', { name: 'Go home' }).click();
+    await page.getByRole('button', { name: 'All done' }).click();
     await expect(
       page.getByTestId('tap-to-start').or(page.getByText('Who is playing?')),
     ).toBeVisible();
