@@ -3,6 +3,77 @@
 The final QA of v1: the golden journeys of 09 §3 in CI, the bundle budgets, and the time to
 interactive on the children's tablet. Slice 1 of #35 (PR #215). Slice 2 (the bug bash of what a
 child or parent sees) adds which requests the Practice Pier plays, and an accessibility audit.
+The closing slice (PR #218) corrects the time to interactive, re-reads the budgets and adds the
+acceptance table below.
+
+## v1 acceptance (issue #35)
+
+The four criteria of #35 and their evidence. CI evidence is run
+[48993233298](https://github.com/Misko-Projects/math-app-v1/actions/runs/48993233298) on `b15d8eee`,
+the parent of the commit that adds this section (this section is documentation only, so the run on
+its own commit tests the same code): all 26 checks green, no test failed, none retried.
+
+**1. The golden journeys of 09 §3 pass in CI.** Journeys 1, 7a and 7b are the `golden-setup`
+project and run first in each of the ten e2e shards (tablet profile); the others run in the
+`chromium-desktop` and `android-tablet` projects, or the tablet only where marked.
+
+| Journey | Spec › test | Where it ran green in run 48993233298 | Duration |
+|---|---|---|---|
+| 1 | `journey-1-setup.spec.ts` › golden journey 1: fresh setup, two children, this device paired, a second device joins | all 10 shards | 7.9–12.0 s |
+| 2 | `journey-2-first-run.spec.ts` › golden journey 2: a kindergartner’s first run, by taps, to the sunset | shard 3 (desktop), shard 8 (tablet) | 18.4 s, 21.9 s |
+| 3 | `journey-3-placement.spec.ts` › journey 3: grade 2, above grade, every answer right: grade-3 skills assumed | shard 3 (desktop), shard 8 (tablet) | 20.7 s, 14.6 s |
+| 4 | `journey-4-returning.spec.ts` › golden journey 4: a returning child completes requests in three themed workshops, builds, and the day winds down | shard 3 (desktop), shard 9 (tablet) | 3.3 min, 3.5 min |
+| 5 | `journey-5-mistake-path.spec.ts` › golden journey 5: wrong answers bring hints, an easier tier and an alert for the parent | shard 9 (tablet only) | 28.7 s |
+| 6 | `journey-6-offline-sync.spec.ts` › golden journey 6: a request played offline reaches the second device once the tablet is back online | shard 4 (desktop), shard 9 (tablet) | 45.8 s, 43.6 s |
+| 7a | `journey-1-setup.spec.ts` › golden journey 7a: AI feedback on and off, with the mock provider | all 10 shards | 46.5–50.1 s |
+| 7a | `journey-1-setup.spec.ts` › golden journey 7a: the weekly summary, AI off then on, with the mock provider | all 10 shards | 19.9–22.3 s |
+| 7b | `journey-1-setup.spec.ts` › golden journey 7b: a look from a drawn photo, with the mock provider; the child confirms it | all 10 shards | 8.8–10.9 s |
+| 8 | `journey-8-parent-child.spec.ts` › golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message | shard 9 (tablet only) | 7.4 s |
+| 9 | `journey-9-backup.spec.ts` › golden journey 9: save a backup, wipe the device, restore it: the same family comes back | shard 9 (tablet only) | 12.7 s |
+
+What each journey proves is in the table of the next section ("Golden journeys").
+
+**2. Budgets and performance.** Bundle (below): initial JS 349.1 of 350 KB, every workshop chunk
+11.1 to 24.4 of 120 KB; CI's `bundle-size` job passed in the run above. Time to interactive (below,
+`pnpm perf:report`, 960×600 tablet, 4× CPU): every step under the 3 s target except the K child's
+request tap → first widget taking input, 4.9 s cold median, which waits for the spoken prompt (the
+problem is on screen at 0.7 s); the reported target is not enforced (02 §6). Narration: 0 clips to
+render, no spend.
+
+**3. A clean clone plays.** One timed run of the README quick start, without keys
+(`MATH_APP_SECRETS` pointing at a file that does not exist): `git clone` over HTTPS of the PR
+branch (3.4 s), `pnpm i` (7.4 s), `pnpm secrets:link` (no file: it says how to add keys and
+exits 0) and `pnpm dev` until `Local: http://localhost:5173/` (9.8 s together), then in a browser the setup
+wizard (family, one kindergartner, this device, AI helpers left off) and the child's first run (guide,
+character, the placement's start) to the first answered problem: **35.4 s**
+from the first command. The pnpm package store and the Playwright browsers were warm (this
+machine had installed the same lockfile before); the taps were scripted, so no reading or typing
+time is included. A cold store downloads the packages first and takes longer.
+
+**4. The demo.** Two parts recorded on the PR branch from the built game served by the soak's own
+local server (`demo K` and `demo 2` in `e2e/soak/soak.spec.ts`; the command is in
+`e2e/soak/README.md`): Playwright video at 960×600, real speed, no sound track, sample children,
+one wrong answer per part, and no console or page error (the run fails on one). Kindergarten (K
+mode, no text labels): 86.0 s, of which 84.0 s is real-speed play and one marked cut skips five
+problems (72 s). Grade 2 (text mode): 59.9 s, uncut. Each shows the profile picker, the island and
+its request cards, one request in its workshop with right answers and one wrong answer and its
+cue, the reward, and the island again with the Storehouse. The videos are **not stored in the
+repository**.
+
+### Known gaps
+
+- Offline play at home needs a certificate the tablet trusts (`docs/SELF-HOSTING.md`); offline
+  was verified in Chromium only (journey 6, in CI), never on a tablet's own browser.
+- No real tablet was used in this QA: every tablet run is Chromium's tablet emulation. The owner
+  verification checklist in `docs/PLAYTEST.md` covers a real tablet.
+- The performance numbers come from a local server without network throttling.
+- The K widget step of the time to interactive is over the 3 s target by the length of the spoken
+  prompt (above).
+- Left from the closing slice, as follow-ups: the shape-sort e2e compares slot ids, not the cards'
+  identities; journey 4 does not assert that the warm-up prompt clip ended before its timer stops;
+  journey 8 checks that each evidence row has a question, not that it is that try's question.
+- The Profile Picker card is reported by axe's label-in-name rule and kept by design (the
+  accessibility section).
 
 ## Golden journeys (09 §3)
 
