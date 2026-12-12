@@ -376,6 +376,14 @@ for (const grade of GRADES)
       await page.waitForTimeout(6000);
       const log = await oneRequest(page, rec, 'first', w.makes);
       expect(log.end, log.stuck ?? '').toBe('summary');
+      // The demo shows exactly one wrong answer, as the app logged it, and the guide's cue on
+      // screen after it (a planned wrong guess that turned out right would leave none).
+      const wrong = log.items.filter((it) => it.tries.includes(false));
+      expect(
+        log.items.flatMap((it) => it.tries).filter((t) => !t),
+        'one wrong try logged',
+      ).toHaveLength(1);
+      expect(wrong[0]?.reacted.wrongSeen ?? 0, 'the wrong-answer cue was seen').toBeGreaterThan(0);
       await settleHome(page);
       await rec.note('home-again');
       await page.waitForTimeout(2500);
