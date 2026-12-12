@@ -56,6 +56,7 @@ import { settings } from '../db/schema';
 import type { AppBindings, Env } from '../env';
 import { ApiError } from '../lib/errors';
 import { jsonBody, KB, limitBody, MB, requireJsonContentType } from '../lib/http';
+import { AI_FEEDBACK_DEVICE_LIMITS, hitRateLimit } from '../lib/rate-limit';
 
 // POST /ai/feedback (07 §2): an optional AI hint after a wrong attempt. Every kind of failure —
 // the family's switch off, no key, the budget, a provider error, a timeout, a rejected reply —
@@ -126,8 +127,18 @@ aiRoutes.post(
   jsonBody(aiFeedbackRequestSchema),
   async (c) => {
     try {
-      return c.json(await feedback(c.get('db'), c.env, c.get('familyId'), c.req.valid('json')));
-    } catch {
+      return c.json(
+        await feedback(
+          c.get('db'),
+          c.env,
+          c.get('familyId'),
+          c.get('deviceId'),
+          c.req.valid('json'),
+        ),
+      );
+    } catch (error) {
+      // The device's own limit answers 429 (08 §3); the tablet plays its deterministic line.
+      if (error instanceof ApiError && error.code === 'rate_limited') throw error;
       // A storage error is still only "no AI line this time".
       console.warn('ai feedback: internal');
       return c.json(NONE);
@@ -139,6 +150,7 @@ async function feedback(
   db: Db,
   env: Env,
   familyId: string,
+  deviceId: string,
   body: AiFeedbackRequest,
 ): Promise<AiFeedbackResponse> {
   // Both switches: the parent's server-side consent, and the synced family switch (either one
@@ -176,6 +188,10 @@ async function feedback(
       return { feedback: check.value };
     }
   }
+
+  // Only a call that would reach a provider counts against the device's limits, and a limited
+  // call stops here: before the budget reservation, so it spends nothing.
+  for (const rule of AI_FEEDBACK_DEVICE_LIMITS) await hitRateLimit(db, rule, deviceId, now);
 
   const result = await aiGuard(
     { db, env, familyId },

@@ -42,7 +42,8 @@ Errors use `{ error: { code, message } }` with stable `code` strings. Never retu
     - login: 5 per 15 min per IP; a successful login clears that IP's count;
     - PIN: 5 per 15 min per device;
     - pairing: 10 per 15 min per IP, on top of each code's 5 tries (a wrong code counts against every live code, a success against none, decided in the same transaction as the claim);
-    - setup: 10 per 15 min per IP.
+    - setup: 10 per 15 min per IP;
+    - AI feedback (`POST /ai/feedback`): 60 per 15 min and 400 per 24 h per device (`AI_FEEDBACK_DEVICE_LIMITS` in `apps/api/src/lib/rate-limit.ts`, #35). Only a call that would reach a provider counts: a cache hit, or a family with feedback off, is not counted and is not limited. The limit is checked before the budget reservation, so a limited call spends nothing, and the tablet plays its deterministic line (07 §2). Without it, one paired device could spend the family's monthly AI budget in a loop.
     A limited request gets `429 rate_limited` with `Retry-After`.
   - The client IP is `CF-Connecting-IP`. When that peer is loopback (the Vite dev proxy), the API uses the last `X-Forwarded-For` hop instead, and treats `X-Forwarded-Proto: https` as HTTPS for the `Secure` flag (`pnpm dev:https`). The proxy sets `xfwd`.
   - A device may not push events with `deviceId` equal to the family id (the server's pseudo-device, 02 §5.9 S2). Those are rejected as `forbidden`, except tombstone relays. Other device ids are accepted, because a re-paired device or a restored local log legitimately relays events recorded under an earlier device id.
