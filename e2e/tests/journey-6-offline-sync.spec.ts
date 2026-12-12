@@ -20,9 +20,10 @@ import { playRequest } from '../soak/play';
 //   service worker off the network: the app reloads from the precache, plays from its local store,
 //   and no `/api/sync` call gets through until the network is back.
 // - The island change is read on the laptop's screen, as a child or a parent would see it: the
-//   Storehouse's pile of each material the request made holds at least that many more, and carries
-//   the child's badge, which it did not before (the Storehouse is the family's, so another spec's
-//   device may add to a pile in the meantime; only this child's play can bring her badge). Second,
+//   Storehouse's pile of each material the request made holds exactly that many more, and carries
+//   the child's badge, which it did not before. The Storehouse is the family's, so another spec's
+//   device may change a pile in the meantime: what the laptop logged since for anyone else is
+//   counted in, and the child's reward must be credited exactly once. Second,
 //   the laptop's local log holds the tablet's `request.completed` event, by id.
 
 const CHILDREN: Record<string, TabletChild> = {
@@ -66,11 +67,18 @@ async function openIsland(page: Page, child: TabletChild): Promise<void> {
   await expect(page.getByTestId('child-home')).toBeVisible();
 }
 
-/** One event of this device's local log, by type and child, with its id. */
-async function localEvent(page: Page, type: string, childId: string) {
+interface Logged {
+  id: string;
+  type: string;
+  childId: string | null;
+  payload: Record<string, unknown>;
+}
+
+/** This device's whole local log. */
+function logOf(page: Page): Promise<Logged[]> {
   return page.evaluate(
-    ({ type, childId }) =>
-      new Promise<{ id: string; payload: Record<string, unknown> }[]>((resolve, reject) => {
+    () =>
+      new Promise<Logged[]>((resolve, reject) => {
         const open = indexedDB.open('number-island');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
@@ -80,22 +88,51 @@ async function localEvent(page: Page, type: string, childId: string) {
           req.onsuccess = () => {
             db.close();
             resolve(
-              (
-                req.result as {
-                  id: string;
-                  type: string;
-                  childId: string | null;
-                  payload: Record<string, unknown>;
-                }[]
-              )
-                .filter((e) => e.type === type && e.childId?.toLowerCase() === childId)
-                .map(({ id, payload }) => ({ id, payload })),
+              (req.result as Logged[]).map(({ id, type, childId, payload }) => ({
+                id,
+                type,
+                childId,
+                payload,
+              })),
             );
           };
         };
       }),
-    { type, childId: childId.toLowerCase() },
   );
+}
+
+/** The events of this device's local log of one type and child, with their ids. */
+async function localEvent(page: Page, type: string, childId: string) {
+  return (await logOf(page))
+    .filter((e) => e.type === type && e.childId?.toLowerCase() === childId.toLowerCase())
+    .map(({ id, payload }) => ({ id, payload }));
+}
+
+/**
+ * The Storehouse on screen and the local log it was drawn from: read again until no event arrived
+ * (a sync) while the piles were read.
+ */
+async function steadyStorehouse(page: Page) {
+  for (let i = 0; i < 5; i += 1) {
+    const ids = (await logOf(page)).map((e) => e.id).join();
+    const piles = await storehouse(page);
+    const events = await logOf(page);
+    if (events.map((e) => e.id).join() === ids)
+      return { piles, events, log: new Set(events.map((e) => e.id)) };
+  }
+  throw new Error('the local log kept changing while the Storehouse was read');
+}
+
+/** Each material's net change (made less spent) in these events. */
+function netMaterials(events: Logged[]): Record<string, number> {
+  const net: Record<string, number> = {};
+  for (const e of events) {
+    const sign = e.type === 'material.produced' ? 1 : e.type === 'material.spent' ? -1 : 0;
+    if (sign === 0) continue;
+    for (const [m, k] of Object.entries(e.payload.materials as Record<string, number>))
+      net[m] = (net[m] ?? 0) + sign * k;
+  }
+  return net;
 }
 
 /** A sync call that reached the server and carried `needle` (a profile or an event id). */
@@ -144,10 +181,11 @@ test('golden journey 6: a request played offline reaches the second device once 
     const { page: laptop } = await open(LAPTOP_STATE);
     laptop.on('pageerror', (e) => errors.push(`laptop: ${e.message}`));
     let before: Record<string, Pile> = {};
+    let seenBefore = new Set<string>();
     await test.step('the laptop shows the child and the Storehouse before', async () => {
       await laptop.goto('/');
       await openIsland(laptop, child);
-      before = await storehouse(laptop);
+      ({ piles: before, log: seenBefore } = await steadyStorehouse(laptop));
       for (const [material, pile] of Object.entries(before))
         expect(pile.badges, `${material} before the request`).not.toContain(child.id);
     });
@@ -213,12 +251,20 @@ test('golden journey 6: a request played offline reaches the second device once 
           (await localEvent(laptop, 'request.completed', child.id)).map((e) => e.id),
         )
         .toEqual([completedId]);
-      const after = await storehouse(laptop);
+      const { piles: after, events } = await steadyStorehouse(laptop);
+      // The family's Storehouse can change by another device's play meanwhile: what the laptop
+      // logged since "before" for anyone but this child is counted in, so the child's reward is
+      // checked exactly (credited once).
+      const others = netMaterials(
+        events.filter((e) => !seenBefore.has(e.id) && e.childId?.toLowerCase() !== child.id),
+      );
       for (const [material, k] of Object.entries(made)) {
         if (k <= 0) continue;
         const pile = after[material];
         expect(pile, `the ${material} pile on the laptop`).toBeDefined();
-        expect(pile?.count).toBeGreaterThanOrEqual((before[material]?.count ?? 0) + k);
+        expect(pile?.count, `the ${material} pile: before + this request's net (+ others')`).toBe(
+          (before[material]?.count ?? 0) + k + (others[material] ?? 0),
+        );
         expect(pile?.badges, `${material}: the child's badge`).toContain(child.id);
       }
     });
