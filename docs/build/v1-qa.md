@@ -34,9 +34,11 @@ Journey 4's time numbers in that run (test annotations):
 | chromium-desktop | 713 ms | 2442 ms |
 
 Both are asserted ≤ 10 s. The profile-tap time is 09 §3's measure: the tap on the child's name →
-the first screen that takes an answer (the warm-up item, its widget loaded), on the page's clock
-(Playwright's installed clock: real time plus the test's own clock steps). The first-problem
-measure is the app's own (request tap → first task on screen, 05 §2).
+the first screen that takes an answer (the warm-up item, its widget loaded, its recorded prompt
+said: a kindergartner without text labels answers once the prompt is over), on the page's clock,
+which the test does not move in that span (real time). The first-problem measure is the app's
+own (request tap → first task on screen, 05 §2). Journey 4 plays the recorded narration
+throughout, as a child hears it.
 
 ## Bundle (`pnpm bundle-size`, 02 §6)
 
@@ -63,14 +65,14 @@ Gzip sizes from a local build of this branch (no app code differs from `df5e06dd
 
 ## Time to interactive (`pnpm perf:report`)
 
-Measured with `pnpm perf:report` (`e2e/perf/`, not run in CI) at `b95a18e3` (the app's code is
+Measured with `pnpm perf:report` (`e2e/perf/`, not run in CI) at `c7312bf6` (the app's code is
 `9d4dcb9d`'s: nothing in `apps/` or `packages/` changed since).
 
 **No network throttling, and the server is local** (the built app served by the Worker on the same
 machine): the numbers are CPU-bound. The CPU is slowed 4× through CDP
-(`Emulation.setCPUThrottlingRate`); a fixed loop timed on the measured page showed 2.9× to 4× (one run at 2.9×, the rest 3.5× or more).
+(`Emulation.setCPUThrottlingRate`); a fixed loop timed on the measured page showed 3.4× to 4×.
 Profile: Chromium, 960×600 CSS pixels at 2×, touch, an Android tablet user agent. Machine: 12 cores;
-1-minute load average before each run 2.21 to 3.57 (median 2.69).
+1-minute load average before each run 0.86 to 3.6 (median 1.28).
 
 **Definition.** A target is *usable* when it is visible (opacity and visibility), not disabled, and
 not inside an inert or `aria-hidden` part, first seen in an animation frame. It is *interactive* when
@@ -82,7 +84,8 @@ timed from the navigation start, the other steps from the tap's `pointerdown`.
 - boot → picker: navigation start → "Tap to start" interactive;
 - picker tap → island ready: the tap on the child's name → the first request card interactive;
 - request tap → first widget: the tap on that card → the item's widget interactive, with its own
-  code loaded (`.ni-widget` holding no `.ni-widget__loading` placeholder).
+  code loaded (`.ni-widget` holding neither the `.ni-widget__loading` mark nor the coming-soon
+  `.ni-placeholder` drawn when a widget fails to load; a run that shows it fails).
 
 **Cold:** a new context, service worker blocked, HTTP cache cleared. **Warm:** the service worker
 active and the whole path loaded once in the context; the page is then loaded again. A
@@ -90,14 +93,14 @@ Kindergarten child and a second-grader (both working above grade), 5 runs each p
 
 | Measure | Child | Cold median | Cold worst | Warm median | Warm worst |
 |---|---|---|---|---|---|
-| boot → picker | K | 411 ms | 435 ms | 451 ms | 490 ms |
-| boot → picker | G2 | 403 ms | 405 ms | 505 ms | 532 ms |
-| picker tap → island ready | K | 848 ms | 862 ms | 1016 ms | 1132 ms |
-| picker tap → island ready | G2 | 952 ms | 967 ms | 1376 ms | 1429 ms |
-| request tap → first widget | K | 739 ms | 756 ms | 813 ms | 818 ms |
-| request tap → first widget | G2 | 754 ms | 771 ms | 849 ms | 925 ms |
-| app's first-problem measure | K | 714 ms | 722 ms | 767 ms | 775 ms |
-| app's first-problem measure | G2 | 729 ms | 731 ms | 803 ms | 870 ms |
+| boot → picker | K | 401 ms | 465 ms | 438 ms | 469 ms |
+| boot → picker | G2 | 400 ms | 404 ms | 499 ms | 532 ms |
+| picker tap → island ready | K | 849 ms | 867 ms | 1027 ms | 1066 ms |
+| picker tap → island ready | G2 | 951 ms | 960 ms | 1308 ms | 1462 ms |
+| request tap → first widget | K | 740 ms | 757 ms | 821 ms | 1009 ms |
+| request tap → first widget | G2 | 755 ms | 771 ms | 930 ms | 1080 ms |
+| app's first-problem measure | K | 716 ms | 722 ms | 778 ms | 970 ms |
+| app's first-problem measure | G2 | 729 ms | 735 ms | 884 ms | 1009 ms |
 
 Reading them:
 
@@ -107,6 +110,6 @@ Reading them:
   service worker's fetch handling adds work on the throttled main thread. On a real network warm
   would gain what cold spends on downloads; these runs do not measure that.
 - The app's first-problem measure ends when the runner marks the first task shown; the loaded
-  widget is interactive 25 to 46 ms after that (medians). An earlier run of the script timed the
+  widget is interactive 24 to 46 ms after that (medians). An earlier run of the script timed the
   widget's loading placeholder instead (about 440 ms); the review caught it and these numbers
   replace it.
