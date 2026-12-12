@@ -1,5 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // The commands a family runs (README, docs/SELF-HOSTING.md): the ones that serve the game keep
 // one local database, so switching between them never shows an empty island.
@@ -64,4 +68,55 @@ describe('preview:lan', () => {
     expect(familyCount('[]')).toBeNull();
     expect(NOT_SET_UP).toContain('pnpm dev');
   });
+
+  // The script itself, run as `pnpm preview:lan` runs it, with a stand-in `pnpm` first on PATH
+  // that answers `pnpm exec wrangler d1 execute ...` with a canned reply.
+  describe('lan-ready.mjs as a command', () => {
+    const script = fileURLToPath(new URL('../apps/api/scripts/lan-ready.mjs', import.meta.url));
+    let bin: string;
+    beforeAll(() => {
+      bin = mkdtempSync(join(tmpdir(), 'lan-ready-'));
+      writeFileSync(
+        join(bin, 'pnpm'),
+        '#!/bin/sh\nprintf \'%s\\n\' "$*" > "$FAKE_ARGS"\nprintf \'%s\' "$FAKE_OUT"\nexit "$FAKE_EXIT"\n',
+      );
+      chmodSync(join(bin, 'pnpm'), 0o755);
+    });
+    afterAll(() => rmSync(bin, { recursive: true, force: true }));
+
+    const run = (out: string, exit = 0) => {
+      const args = join(bin, 'args');
+      const result = spawnSync(process.execPath, [script, '--env', 'preview'], {
+        env: {
+          ...process.env,
+          PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`,
+          FAKE_ARGS: args,
+          FAKE_OUT: out,
+          FAKE_EXIT: String(exit),
+        },
+        encoding: 'utf8',
+      });
+      return { code: result.status, stderr: result.stderr, asked: readFileSync(args, 'utf8') };
+    };
+
+    it('starts (exit 0) once a family exists, asking the preview database', () => {
+      const { code, asked } = run('[{"results":[{"n":1}],"success":true}]');
+      expect(code).toBe(0);
+      expect(asked).toContain('exec wrangler d1 execute DB --local --env preview --json');
+      expect(asked).toContain('FROM families');
+    });
+
+    it('refuses (exit 1) on an empty island, and says to set up with pnpm dev', () => {
+      const { code, stderr } = run('[{"results":[{"n":0}],"success":true}]');
+      expect(code).toBe(1);
+      expect(stderr).toContain(NOT_SET_UP_LINE);
+    });
+
+    it('refuses when the reply cannot be read, or wrangler fails', () => {
+      expect(run('not json').code).toBe(1);
+      expect(run('', 3).code).not.toBe(0);
+    });
+  });
 });
+
+const NOT_SET_UP_LINE = 'run `pnpm dev`, open http://localhost:5173 on this computer';
