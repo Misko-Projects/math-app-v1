@@ -25,8 +25,9 @@ export const SETUP_LIMIT: RateLimitRule = { bucket: 'setup', limit: 10, windowMs
 
 /**
  * 08 §3: AI feedback calls that would reach a provider, per device: 60 per 15 min and 400 per
- * 24 h. A child gets at most two hints per item, so play stays far below both; a device looping
- * on the route stops here long before the family's monthly AI budget. Cache hits do not count.
+ * 24 h. A child gets at most two hints per item, so play stays far below both. These bound the
+ * request rate of one device only: they do not cap spend, and the family's monthly AI budget is
+ * its own, separate check (08 §3). Cache hits do not count.
  */
 export const AI_FEEDBACK_DEVICE_LIMITS: readonly RateLimitRule[] = [
   { bucket: 'ai-feedback', limit: 60, windowMs: FIFTEEN_MINUTES },
