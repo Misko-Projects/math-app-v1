@@ -100,7 +100,7 @@ function probe(targets: Record<string, string>) {
   const frame = (t: number) => {
     for (const [key, selector] of Object.entries(targets)) {
       const ok = usable(document.querySelector(selector));
-      if (ok && !was[key]) (perf.usable[key] ??= []).push(t);
+      if (ok && !was[key]) perf.usable[key] = [...(perf.usable[key] ?? []), t];
       was[key] = ok;
     }
     requestAnimationFrame(frame);
