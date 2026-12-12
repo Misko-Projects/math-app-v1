@@ -43,6 +43,13 @@ public Wi-Fi.
 Under `pnpm preview:lan` the limits on wrong tries (5 passphrase tries, 10 pairing tries, each per
 15 minutes) count every device on the network together, because the server cannot tell their
 addresses apart reliably: after 5 wrong passphrases anywhere at home, signing in waits 15 minutes.
+So a child pressing at the parent sign-in on one tablet can block the parent's sign-in from the
+computer or another device for a while. Each limit (sign-in 5, pairing 10, first setup 10) is a
+window of 15 minutes that starts at the first counted try, so a block ends at most 15 minutes after
+that try; the refusal tells the browser how many seconds are left. The counts are kept in the
+game's local database, not in the server's memory, so restarting `pnpm preview:lan` does not
+clear them: wait until the window ends. A correct passphrase clears the sign-in count, but it
+cannot be entered while the block lasts.
 
 What this means on a tablet:
 
