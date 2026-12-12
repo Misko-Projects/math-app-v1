@@ -13,7 +13,8 @@ and install it as an app, which they cannot do over the home network today
 
 ## What you need
 
-- A Cloudflare account, and a domain on it if you want your own address.
+- A Cloudflare account with a domain on it. This recipe serves the game only on your own
+  address (`island.example.com` below), so that it can be private from the first deploy.
 - This repository, installed as in the [README quick start](../README.md#quick-start).
 - Every `wrangler` command below runs from `apps/api`, as `pnpm exec wrangler ...`.
 
@@ -35,12 +36,19 @@ and install it as an app, which they cannot do over the home network today
 ## 0. Keep the address private until setup is done
 
 Whoever finishes the setup wizard first owns the island: `POST /api/setup` asks for no proof that
-the caller owns the Cloudflare account, and closes once a family exists. So the address must not
-be open to everyone between the first deploy and the end of setup. Before step 5, put the
-Worker's addresses (the `workers.dev` one and your own domain) behind
-[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/), allowing
-only your own sign-in, and keep it there at least until the setup wizard has finished. Check that
-a private browser window gets the Access sign-in page, not the game, before you run the wizard.
+the caller owns the Cloudflare account, and closes once a family exists. So nobody else may reach
+the game between the first deploy and the end of setup. This recipe does that in three parts:
+
+1. **Before any deploy,** create a
+   [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/)
+   application for `island.example.com` (your own address), allowing only your own sign-in. An
+   Access application protects a hostname of your domain whether or not anything is served there
+   yet.
+2. **Serve nothing anywhere else:** step 2 turns off the Worker's `workers.dev` address and its
+   preview addresses, and routes the Worker to `island.example.com` only.
+3. **Check before setup:** after step 5, a private browser window opening
+   `https://island.example.com` must get the Access sign-in page, not the game. Keep Access in
+   place at least until the setup wizard has finished.
 
 ## 1. Sign in and create the database
 
@@ -54,7 +62,8 @@ pnpm exec wrangler d1 create number-island
 
 ## 2. Edit `apps/api/wrangler.jsonc` by hand
 
-The top level of the file is what `wrangler deploy` uses. Today it has two gaps:
+The top level of the file is what `wrangler deploy` uses. Today it has two gaps, and this recipe
+adds a third change for step 0:
 
 1. **The database id is a placeholder** (`00000000-0000-4000-8000-000000000000`, which local
    development uses). Replace it in the top-level `d1_databases` entry with the id from step 1:
@@ -74,6 +83,15 @@ The top level of the file is what `wrangler deploy` uses. Today it has two gaps:
      "not_found_handling": "single-page-application",
      "run_worker_first": ["/api/*"]
    },
+   ```
+
+3. **Only your own address serves the Worker.** Add this at the top level too, with your
+   address in place of `island.example.com`:
+
+   ```jsonc
+   "workers_dev": false,
+   "preview_urls": false,
+   "routes": [{ "pattern": "island.example.com", "custom_domain": true }],
    ```
 
 Do not commit these edits to a shared copy: the database id belongs to your account.
@@ -110,19 +128,10 @@ pnpm exec wrangler deploy
 ```
 
 Wrangler warns that the file defines several environments and none was chosen: the top level is
-the one meant here. It prints the Worker's `workers.dev` address. With Access in place (step 0), open
-it, sign in through Access and run the setup wizard.
+the one meant here. Do the check from step 0 in a private window, then open
+`https://island.example.com`, sign in through Access and run the setup wizard.
 
-## 6. Your own address (optional)
-
-With a domain on the same Cloudflare account, add a route at the top level of `wrangler.jsonc` and
-deploy again:
-
-```jsonc
-"routes": [{ "pattern": "island.example.com", "custom_domain": true }],
-```
-
-## 7. Plan notes
+## 6. Plan notes
 
 - **Password hashing and CPU time.** The parent passphrase and PIN are hashed with
   100,000 rounds of PBKDF2 (`PBKDF2_ITERATIONS` in `wrangler.jsonc`; 100,000 is also the highest
@@ -146,7 +155,7 @@ deploy again:
 - The cron trigger runs once a day and deletes AI cache entries older than 30 days.
 - After a second deploy with a new migration, the family's data is still there.
 - A backup file saved before the deploy restores after it.
-- Before setup, the address shows the Access sign-in page to anyone else, and `POST /api/setup`
-  cannot be reached without it.
+- Before setup, the address shows the Access sign-in page to anyone else, `POST /api/setup`
+  cannot be reached without it, and the Worker has no `workers.dev` or preview address.
 - The deployed files carry the third-party licence notices ([`../LICENSES-ASSETS.md`](../LICENSES-ASSETS.md)):
   the build does not add them yet.

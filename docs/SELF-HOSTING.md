@@ -106,28 +106,36 @@ get it from there. On a computer set up afresh, finish the setup wizard first, t
 file's children and play join the new family.
 
 **From a copy of the database.** Use this only when the computer's database is lost or broken,
-and prefer the backup file otherwise: play that the devices sent to the computer after the copy was
-made is not sent again (see below). Stop the game, then run these three lines, with the name of the
-copy you want in the first one (`ls ../island-backups` lists them):
+and prefer the backup file otherwise: rolling back has limits (below). Stop the game, then run
+these lines, with the name of the copy you want in the first one (`ls ../island-backups` lists
+them):
 
 ```sh
 B=../island-backups/d1-2026-12-01-203000
-cp -R "$B" apps/api/.wrangler/state/v3/d1.restoring \
-  && mv apps/api/.wrangler/state/v3/d1 "../island-backups/d1-before-restore-$(date +%Y-%m-%d-%H%M%S)" \
-  && mv apps/api/.wrangler/state/v3/d1.restoring apps/api/.wrangler/state/v3/d1
+D=apps/api/.wrangler/state/v3
+rm -rf "$D/d1.restoring" && mkdir -p "$D" && cp -R "$B" "$D/d1.restoring" \
+  && { [ ! -e "$D/d1" ] || mv "$D/d1" "../island-backups/d1-before-restore-$(date +%Y-%m-%d-%H%M%S)"; } \
+  && mv "$D/d1.restoring" "$D/d1"
 ```
 
-The copy is made first; only when it has worked is the current database moved aside, into
-`island-backups` as `d1-before-restore-...`, so nothing is deleted. If the first line fails (a
-wrong name, a full disk), the current database is untouched: delete
-`apps/api/.wrangler/state/v3/d1.restoring` if it exists and try again.
+The copy is made first. Only when it has worked is the current database, if there is one, moved
+aside into `island-backups` as `d1-before-restore-...`; nothing is deleted. A wrong name or a full
+disk stops it before the current database is touched. It also works when the database folder is
+already gone, and it can simply be run again.
 
-Start the game again. Play the devices had not sent yet still arrives at their next sync. Play they
-had already sent after the copy was made stays on those devices but is not sent again, so the
-computer and newly paired devices will not have it. To bring it back, save a backup file on each
-of those devices **before** you restore the copy, and afterwards restore each file on a device
-that has just joined the family with a code: the play it adds is sent to the computer at its next
-sync.
+What a rollback brings back, and what it loses:
+
+- **Removed devices and children come back.** A device removed after the copy was made can sync
+  again, and a child removed after it reappears with their play. So start the game first with
+  `pnpm dev`, which tablets cannot reach, and remove those devices again in the parent area
+  (**Family and this device**) before you start `pnpm dev:lan`. The parent area cannot remove a
+  child yet.
+- **Play already sent after the copy was made is lost on the computer.** Devices still show it but
+  do not send it again; play they had not sent yet still arrives at their next sync. To bring the
+  rest back, save a backup file on each device **before** you restore the copy. Afterwards,
+  restore each file in a browser that has never held this family (another browser profile, or a
+  device whose site data was cleared), after joining it to the family with a code: only play that
+  browser does not hold yet is sent to the computer.
 
 ## Updating to a newer version
 
