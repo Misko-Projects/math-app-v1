@@ -331,7 +331,16 @@ export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): 
 }
 
 /** The stall's table, beside the stall: bare, the held count, the till, or the empty bag. */
-export function TablePlace({ view, momentKey }: { view: MarketView; momentKey: string | number }) {
+export function TablePlace({
+  view,
+  momentKey,
+  retry = true,
+}: {
+  view: MarketView;
+  momentKey: string | number;
+  /** Whether the child may try this item again (only after an `again` cue): else the last try's line. */
+  retry?: boolean;
+}) {
   const t = useNarrationText();
   const [ref, slot] = useWidth<HTMLDivElement>();
   const w = Math.min(slot, TABLE_MAX);
@@ -339,7 +348,7 @@ export function TablePlace({ view, momentKey }: { view: MarketView; momentKey: s
     view === null
       ? t('ui.market.market')
       : view.kind === 'bag'
-        ? t('ui.market.bag')
+        ? t(retry ? 'ui.market.bag' : 'ui.market.bag-done')
         : view.kind === 'count'
           ? t('ui.market.count')
           : view.kind === 'till'
@@ -598,7 +607,7 @@ export function MarketBottom({
         <Beads done={done} total={total} />
       </div>
       <div className="-my-[11px] flex min-w-0 flex-1">
-        <TablePlace view={view} momentKey={moment.key} />
+        <TablePlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="market-stall">
         <Stall coin={view?.kind === 'coin'} Coin={Coin} />

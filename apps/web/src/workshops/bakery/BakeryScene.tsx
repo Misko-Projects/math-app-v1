@@ -302,9 +302,12 @@ export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): 
 export function CounterPlace({
   view,
   momentKey,
+  retry = true,
 }: {
   view: BakeryView;
   momentKey: string | number;
+  /** Whether the child may try this item again (only after an `again` cue): else the last try's line. */
+  retry?: boolean;
 }) {
   const t = useNarrationText();
   const [ref, slot] = useWidth<HTMLDivElement>();
@@ -313,7 +316,7 @@ export function CounterPlace({
     view === null
       ? t('ui.bakery.bakery')
       : view.kind === 'flat'
-        ? t('ui.bakery.flat')
+        ? t(retry ? 'ui.bakery.flat' : 'ui.bakery.flat-done')
         : view.kind === 'line'
           ? t(view.mark ? 'ui.bakery.line' : 'ui.bakery.cut')
           : view.kind === 'gull'
@@ -521,7 +524,7 @@ export function BakeryBottom({
         <Beads done={done} total={total} />
       </div>
       <div className="-my-[11px] flex min-w-0 flex-1">
-        <CounterPlace view={view} momentKey={moment.key} />
+        <CounterPlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="bakery-oven">
         <Oven loaf={view?.kind === 'loaf'} />

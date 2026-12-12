@@ -444,13 +444,22 @@ export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): 
 }
 
 /** The bed's place, beside the shed: the bed, the crates or the dug bed, or nothing. */
-export function BedPlace({ view, momentKey }: { view: GardenView; momentKey: string | number }) {
+export function BedPlace({
+  view,
+  momentKey,
+  retry = true,
+}: {
+  view: GardenView;
+  momentKey: string | number;
+  /** Whether the child may try this item again (only after an `again` cue): else the last try's line. */
+  retry?: boolean;
+}) {
   const t = useNarrationText();
   const label =
     view === null
       ? t('ui.garden.garden')
       : view.kind === 'dug'
-        ? t('ui.garden.dug')
+        ? t(retry ? 'ui.garden.dug' : 'ui.garden.dug-done')
         : view.kind === 'bed'
           ? t(view.split ? 'ui.garden.bed.split' : 'ui.garden.bed')
           : view.kind === 'baskets'
@@ -602,7 +611,7 @@ export function GardenBottom({
       </div>
       {/* The bed's place keeps to the shed's side, so the shed never moves. */}
       <div className="-my-[11px] flex min-w-0 flex-1 justify-end">
-        <BedPlace view={view} momentKey={moment.key} />
+        <BedPlace view={view} momentKey={moment.key} retry={moment.cue?.kind === 'again'} />
       </div>
       <div className="-my-[11px] flex-none leading-[0]" data-testid="garden-shed">
         <Shed carrot={grown} />
