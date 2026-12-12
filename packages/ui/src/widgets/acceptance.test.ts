@@ -206,6 +206,7 @@ describe('acceptance rules reject what they should', () => {
     const tap = `await userEvent.click(b);\nawait expect(args.onInteract).toHaveBeenCalled();\n`;
     const resp = (check: string) => provesPath(story(`${tap}${check}`), 'tap');
     expect(resp('await expect(args.onResponse).toHaveBeenCalledTimes(0);')).toBe(false);
+    expect(resp('await expect(args.onResponse.mock.calls.length).toBeLessThan(1);')).toBe(false);
     expect(resp('await expect(lastState(args.onResponse)).toBeUndefined();')).toBe(false);
     expect(
       resp('await expect(args.onResponse).toHaveBeenCalledWith(expect.objectContaining(r));'),
@@ -233,6 +234,10 @@ describe('acceptance rules reject what they should', () => {
     // A silence check is not proof of speech.
     expect(provesSpeech(story(`await expect(said(audio)).toEqual([]);`))).toBe(false);
     expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledTimes(0);`))).toBe(false);
+    // Fewer than one call is none, and an upper bound never proves a line was said (#35).
+    expect(provesSpeech(story(`await expect(said(audio).length).toBeLessThan(1);`))).toBe(false);
+    expect(provesSpeech(story(`await expect(said(audio).length).toBeLessThan(3);`))).toBe(false);
+    expect(provesSpeech(story(`await expect(said(audio).length).toBeGreaterThan(0);`))).toBe(true);
     expect(provesSpeech(story(`await expect(said(audio)).toEqual(['num.3']);`))).toBe(true);
     expect(provesSpeech(story(`await expect(audio.say).toHaveBeenCalledTimes(1);`))).toBe(true);
     expect(provesSpeech(story(`/* expect(audio.say).toHaveBeenCalled() */`))).toBe(false);

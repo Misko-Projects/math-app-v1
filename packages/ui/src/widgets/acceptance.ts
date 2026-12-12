@@ -84,10 +84,10 @@ export const INPUT: Record<Path, RegExp> = {
 
 /**
  * A matcher that does not prove something happened: one of nothing (`toEqual([])`,
- * `toHaveBeenCalledTimes(0)`, `toHaveLength(0)`, ...).
+ * `toHaveBeenCalledTimes(0)`, ...) or an upper bound (`toBeLessThan(1)` is none at all, #35).
  */
 const SILENT = (matcher: string, arg: string) =>
-  /^to(BeUndefined|BeNull|BeFalsy)$/.test(matcher) ||
+  /^to(BeUndefined|BeNull|BeFalsy|BeLessThan|BeLessThanOrEqual)$/.test(matcher) ||
   (/^to(HaveLength|HaveBeenCalledTimes|Be|Equal|StrictEqual)$/.test(matcher) &&
     /^\s*(0|\[\s*\]|''|""|false)\s*$/.test(arg));
 
