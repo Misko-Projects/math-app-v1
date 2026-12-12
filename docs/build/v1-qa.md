@@ -114,3 +114,37 @@ Reading them:
   widget is interactive 24 to 46 ms after that (medians). An earlier run of the script timed the
   widget's loading placeholder instead (about 440 ms); the review caught it and these numbers
   replace it.
+
+## Requests played on the Practice Pier (planner check, slice 2)
+
+A ten-day planner run per profile (the real planner, content and routing; a generous island where
+every unlocked workshop is built; the child picks the recommended card). A card plays on the pier
+when the workshop that asks for it does not play its strand (05 §4 "Strands"), or for a strand's
+mini-placement (04 §4).
+
+| Profile | Cards in 10 days | On the pier | of which mini-placements | Share on the pier |
+|---|---|---|---|---|
+| Kindergarten, advanced (placement assumed K) | 93 | 48 | 9 | 52 % |
+| Kindergarten, not advanced | 90 | 26 | 4 | 29 % |
+| Grade 2, advanced | 114 | 10 | 8 | 9 % |
+
+Why they are on the pier: no standing workshop that owns the request's strand hosts the format the
+planner chose for it. Routing follows 04 §6.3 and 05 §4 and does not skip a workshop that could
+play the request. A rule that sent such a request to a standing strand owner before the pier was
+built and measured: over grades K, 1 and 2, every strand, four island layouts and six visits each
+(3,162 planned requests, 894 of them routed to the pier) it moved none, and the ten-day tables
+were identical. It was not merged.
+
+The skill and format pairs behind most of the pier cards (asking workshop, skill, formats):
+
+- Brick Factory, Rhythm Orchard, Ten-Boat Dock: CNT.11 in number-pad (18 cards). Road Crew owns CNT
+  but hosts its hundred-chart and number-line-jump templates, not number-pad.
+- Rhythm Orchard: MON.01 in number-pad or numeral-pick (13); CMP.09 in number-pad or numeral-pick
+  (8; its number-line-place template has no host).
+- Ten-Boat Dock, Rhythm Orchard: CNT.14 and SUB.03 in number-pad, numeral-pick or tenframe-fill (18).
+- Lantern Grove, Road Crew: GEO.07 and CNT.09 in numeral-pick (4); Brick Factory: ALG.06 in
+  number-pad (2).
+
+Which themed workshop should host number-pad, numeral-pick and number-line-place for these strands,
+each dressed for that workshop (art and words), is a content decision after v1 (follow-up 1 of #35
+slice 2).
