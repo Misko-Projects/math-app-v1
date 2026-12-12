@@ -190,7 +190,10 @@ test('golden journey 6: a request played offline reaches the second device once 
       for (const spent of await localEvent(tablet, 'material.spent', child.id))
         for (const [m, k] of Object.entries(spent.payload.materials as Record<string, number>))
           made[m] = (made[m] ?? 0) - k;
-      expect(Object.values(made).some((k) => k > 0), 'something reaches the Storehouse').toBe(true);
+      expect(
+        Object.values(made).some((k) => k > 0),
+        'something reaches the Storehouse',
+      ).toBe(true);
       // Nothing got through while offline: no sync call was answered.
       expect(answeredOffline).toEqual([]);
     });
@@ -206,7 +209,9 @@ test('golden journey 6: a request played offline reaches the second device once 
       await laptop.reload();
       await openIsland(laptop, child);
       await expect
-        .poll(async () => (await localEvent(laptop, 'request.completed', child.id)).map((e) => e.id))
+        .poll(async () =>
+          (await localEvent(laptop, 'request.completed', child.id)).map((e) => e.id),
+        )
         .toEqual([completedId]);
       const after = await storehouse(laptop);
       for (const [material, k] of Object.entries(made)) {

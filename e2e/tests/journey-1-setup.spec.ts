@@ -29,7 +29,6 @@ import { expectNoAxeViolations } from '../support/axe';
 // Golden journey 7a (the feedback half) runs next, on the same tablet, before every other project:
 // it turns the helper on and leaves it off again, so no other spec ever meets it.
 
-
 test.describe.configure({ mode: 'serial' });
 
 test('golden journey 1: fresh setup, two children, this device paired, a second device joins', async ({
