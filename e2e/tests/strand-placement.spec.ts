@@ -101,12 +101,22 @@ test('a kindergartner reaching a never-placed strand gets its mini-placement as 
   expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(80);
   // No boxes and no beach: the ordinary progress beads.
   await expect(page.getByTestId('placement-progress')).toHaveCount(0);
+  // The runner can stop after any answer (04 §5), so the beads promise no count: the answered
+  // ones, filled, and one open bead for the question on screen (#35).
+  const beads = async (done: number) => {
+    const row = page.getByTestId('pier-progress');
+    await expect(row.locator('.ni-bead')).toHaveCount(done + 1);
+    await expect(row.locator('.ni-bead[data-done="true"]')).toHaveCount(done);
+    await expect(row).toHaveAttribute('aria-valuemax', String(done + 1));
+  };
+  await beads(0);
 
   // One "I haven't learned this", then (if the runner asks more) one answer by taps.
   await skipProbe(page);
   let answered = 1;
   if ((await page.getByTestId('strand-placement').count()) > 0) {
     if ((await placementScreen(page)) === 'probe') {
+      await beads(1);
       await answerProbe(page);
       answered += 1;
     }
