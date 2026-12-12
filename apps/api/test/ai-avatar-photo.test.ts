@@ -16,19 +16,14 @@ import type { VisionRequest } from '../src/ai/types';
 import { app } from '../src/index';
 import { aiEnv, anthropicReply, jsonResponse, stubFetch } from './ai-helpers';
 import { api, expectError, ORIGIN, pairDevice, profileFor, setupFamily, syncOk } from './helpers';
+import { concat, filler, jpegBytes } from './jpeg-bytes';
 
 // POST /api/ai/avatar-from-photo (07 §4, #24): parent only, both switches, a JPEG of at most 2 MB,
 // 3 tries a family a day in its own time zone, the monthly budget, an enum-only reply, and a photo
 // that never reaches a store, a log or a response.
 
-/** A stand-in JPEG made of bytes, not a picture of anyone: the SOI marker, a filler, the EOI. */
-function standInJpeg(size = 4000): Uint8Array {
-  const out = new Uint8Array(size);
-  out.set([0xff, 0xd8, 0xff, 0xe0]);
-  for (let i = 4; i < size - 2; i++) out[i] = (i * 37 + 11) % 251;
-  out.set([0xff, 0xd9], size - 2);
-  return out;
-}
+/** A stand-in JPEG made of bytes, not a picture of anyone: every marker, filler for the picture. */
+const standInJpeg = (size = 4000) => jpegBytes({ size });
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const PHOTO = standInJpeg();
 const PHOTO_B64 = b64(PHOTO);
@@ -176,6 +171,22 @@ describe('POST /api/ai/avatar-from-photo', () => {
         expect(await res.text()).not.toContain(PIECE);
       }
       expect(mock.calls).toHaveLength(0);
+    });
+
+    it('bytes that are not one whole JPEG of at most 768 px: 400, the same error, no provider call, no try used', async () => {
+      const { cookie } = await photoFamily();
+      for (const bytes of [
+        concat([0xff, 0xd8, 0xff, 0xe0], filler(4000), [0xff, 0xd9]), // the signature alone
+        concat(PHOTO, [0x00, 0x01]), // something riding after EOI
+        PHOTO.subarray(0, PHOTO.length - 2), // cut short
+        jpegBytes({ width: 769 }),
+        jpegBytes({ frame: 0xc3 }),
+      ]) {
+        await expectError(await post({ cookie }, photoBody(b64(bytes))), 400, 'validation_failed');
+      }
+      expect(mock.calls).toHaveLength(0);
+      const ok = await answer(await post({ cookie }, photoBody()));
+      expect(ok.triesLeft).toBe(2);
     });
 
     it('a body over 2 MB: 413', async () => {

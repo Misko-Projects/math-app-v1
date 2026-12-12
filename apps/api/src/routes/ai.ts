@@ -17,6 +17,7 @@ import {
 } from '@number-island/shared';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { isWholeJpeg } from '../ai/avatar/jpeg';
 import {
   AVATAR_IMAGE_INPUT_CHARS,
   AVATAR_MAX_TOKENS,
@@ -325,11 +326,6 @@ async function parentSummary(
 /** 07 §4: a body over 2 MB is refused before it is read (the base64 cap plus the JSON around it). */
 const PHOTO_MAX_BODY = 2 * MB;
 
-/** A JPEG starts with the SOI marker and a segment marker. */
-function isJpeg(bytes: Uint8Array): boolean {
-  return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-}
-
 function decodeBase64(data: string): Uint8Array | null {
   try {
     const bin = atob(data);
@@ -358,7 +354,8 @@ aiRoutes.post(
     if (!(family['ai.avatarPhoto'] && consent.avatarPhoto))
       throw new ApiError('forbidden', 'Making a look from a photo is turned off.');
     const image = decodeBase64(c.req.valid('json').photo.data);
-    if (image === null || !isJpeg(image))
+    // One whole JPEG, SOI to EOI, at most 768 px a side; anything else never reaches a provider.
+    if (image === null || !isWholeJpeg(image))
       throw new ApiError('validation_failed', 'photo.data: expected a JPEG image');
     try {
       return c.json(
