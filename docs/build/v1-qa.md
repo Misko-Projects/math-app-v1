@@ -16,25 +16,26 @@ The others run in both Playwright projects unless marked: "tablet" journeys skip
 | 1 | `journey-1-setup.spec.ts` › golden journey 1: fresh setup, two children, this device paired, a second device joins | every (golden-setup) | 7.6–10.7 s | ✓ | On a fresh database the parent's setup wizard creates the family and two children and pairs this device; a second device pairs with a code and opens the parent area through the gate. |
 | 2 | `journey-2-first-run.spec.ts` › golden journey 2: a kindergartner’s first run, by taps, to the sunset | 3 desktop, 7 tablet | 16.0 s, 21.4 s | ✓ | A kindergartner's whole first day, by taps alone, from the first-run steps to the sunset (the other tests of the file cover Home and reload, siblings, day 2). |
 | 3 | `journey-3-placement.spec.ts` › journey 3: grade 2, above grade, every answer right: grade-3 skills assumed | 3 desktop, 8 tablet | 13.7 s, 15.6 s | ✓ | A second-grader working above grade, every answer right (the third day played in the real widgets): the placement ends with grade-3 skills assumed, and the island plans from there. |
-| 4 | `journey-4-returning.spec.ts` › golden journey 4: a returning child completes requests in three themed workshops, builds, and the day winds down | 3 desktop, 8 tablet | 1.9 min, 2.0 min | ✓ | A returning child plays three themed workshops (Lantern Grove, Road Crew, Builders' Yard; the Practice Pier does not count), every answer right; the app's own first-problem measure is ≤ 10 s; she builds what the day paid for, decorates, and the day winds down at the K budget. |
+| 4 | `journey-4-returning.spec.ts` › golden journey 4: a returning child completes requests in three themed workshops, builds, and the day winds down | 3 desktop, 8 tablet | 1.9 min, 2.0 min | ✓ | A returning child plays three themed workshops (Lantern Grove, Road Crew, Builders' Yard; the Practice Pier does not count), every answer right; the profile tap → the first answer taken is ≤ 10 s (and the app's first-problem measure), the session's first try is the warm-up; she builds what the day paid for, decorates, and the day winds down at the K budget. |
 | 5 | `journey-5-mistake-path.spec.ts` › golden journey 5: wrong answers bring hints, an easier tier and an alert for the parent | 8 (tablet) | 18.7 s | ✓ | Off-by-one counts bring the hint ladder, the tier step-down to concrete and a misconception alert the parent sees in the Overview, with its activity. |
-| 6 | `journey-6-offline-sync.spec.ts` › golden journey 6: a request played offline reaches the second device once the tablet is back online | 3 desktop, 8 tablet | 30.8 s, 30.4 s | ✓ | Offline, the page reloads from the service worker and a full request is played with no `/api/sync` answered; back online the sync carries it, and the second device's Storehouse count rises by what was made (then its log holds the request's id). |
+| 6 | `journey-6-offline-sync.spec.ts` › golden journey 6: a request played offline reaches the second device once the tablet is back online | 3 desktop, 8 tablet | 30.8 s, 30.4 s | ✓ | Offline, the page reloads from the service worker and a full request is played with no `/api/sync` answered; back online the sync carries it, and the second device's Storehouse count rises by exactly the request's net (then its log holds the request's id). |
 | 7a | `journey-1-setup.spec.ts` › golden journey 7a: AI feedback on and off, with the mock provider | every (golden-setup) | 46.0–49.9 s | ✓ | With the mock provider, a parent turns AI hints on: a wrong answer brings the helper's line, logged; turned off, only the game's own feedback plays. |
 | 7a | `journey-1-setup.spec.ts` › golden journey 7a: the weekly summary, AI off then on, with the mock provider | every (golden-setup) | 19.6–22.4 s | ✓ | The weekly summary is the game's own with AI off, the mock provider's (labelled as AI) with it on, and the game's own again when off. |
 | 7b | `journey-1-setup.spec.ts` › golden journey 7b: a look from a drawn photo, with the mock provider; the child confirms it | every (golden-setup) | 8.6–10.5 s | ✓ | A photo look: the privacy note first, one small EXIF-free image sent, nothing of it kept in the browser, and the child confirms the look in the creator. |
-| 8 | `journey-8-parent-child.spec.ts` › golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message | 8 (tablet) | 7.2 s | ✓ | In one paired test: the parent sees the played skill's evidence rows, marks it learned (the override is saved), leaves a gift, and the child opens it and hears the message. |
+| 8 | `journey-8-parent-child.spec.ts` › golden journey 8: a parent sees a skill’s evidence, marks it learned and leaves a gift; the child opens it and hears the message | 8 (tablet) | 7.2 s | ✓ | In one paired test: the parent sees the played skill's own tries as its evidence rows, newest first, marks it learned (the override is saved), leaves a gift, and the child opens it and hears the message. |
 | 9 | `journey-9-backup.spec.ts` › golden journey 9: save a backup, wipe the device, restore it: the same family comes back | 8 (tablet) | 12.1 s | ✓ | A backup saved through the real button, the browser's data wiped, and the restore brings back the same island, skills, goals and settings. |
 
 Journey 4's time numbers in that run (test annotations):
 
-| Project | App's first-problem measure (`performance.measure('first-problem')`) | Profile tap → first widget (wall clock, as reported) |
+| Project | App's first-problem measure (`performance.measure('first-problem')`) | Profile tap → first answer taken (page clock) |
 |---|---|---|
 | android-tablet | 741 ms | 2417 ms |
 | chromium-desktop | 724 ms | 1629 ms |
 
-The first-problem measure is the app's own (request tap → first task on screen, 05 §2), and the
-10 s budget is asserted on it. The profile-tap time is reported, not asserted: it spans the
-picker, the island and the first request under Playwright's installed clock.
+Both are asserted ≤ 10 s. The profile-tap time is 09 §3's measure: the tap on the child's name →
+the first screen that takes an answer (the warm-up item, its widget loaded), on the page's clock
+(Playwright's installed clock: real time plus the test's own clock steps). The first-problem
+measure is the app's own (request tap → first task on screen, 05 §2).
 
 ## Bundle (`pnpm bundle-size`, 02 §6)
 
@@ -105,6 +106,6 @@ Reading them:
   service worker's fetch handling adds work on the throttled main thread. On a real network warm
   would gain what cold spends on downloads; these runs do not measure that.
 - The app's first-problem measure ends when the runner marks the first task shown; the loaded
-  widget is interactive 10 to 50 ms after that (medians). An earlier run of the script timed the
+  widget is interactive 25 to 46 ms after that (medians). An earlier run of the script timed the
   widget's loading placeholder instead (about 440 ms); the review caught it and these numbers
   replace it.
