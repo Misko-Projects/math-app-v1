@@ -6,6 +6,9 @@
 //                             reduced
 //   MC.borrow-across-zero     403 − 127 → 376: borrowing from a zero turns it into 9, and the column
 //                             past the zero is not reduced (K02 slice 2b)
+//   MC.carry-twice            4,825 + 3,597 → 8,532: each carried one is added twice (#17 slice 7a)
+//   MC.column-sum-concat      47 + 38 → 715: each column's whole sum is written down, no carry
+//                             (#17 slice 7a)
 // Each applies only with a carry (addition) or a borrow (subtraction), where the buggy answer
 // differs from the right one; elsewhere predict is null and nothing matches.
 
@@ -34,8 +37,30 @@ const columns = (a: number[], b: number[], f: (x: number, y: number) => number):
     Array.from({ length: Math.max(a.length, b.length) }, (_, k) => f(a[k] ?? 0, b[k] ?? 0)),
   );
 
+/** The column algorithm with each carry worth `carry` (1 is right; 2 adds every carry twice). */
+const carried = (a: number[], b: number[], carry: number): number => {
+  const out: number[] = [];
+  let c = 0;
+  for (let k = 0; k < Math.max(a.length, b.length); k += 1) {
+    const sum = (a[k] ?? 0) + (b[k] ?? 0) + c;
+    out.push(sum % 10);
+    c = sum >= 10 ? carry : 0;
+  }
+  return fromColumns(out) + c * 10 ** out.length;
+};
+
 const BUGS: Record<string, { op: '+' | '-'; bug: ColumnBug }> = {
   forgotToRegroupAdd: { op: '+', bug: (a, b) => columns(a, b, (x, y) => (x + y) % 10) },
+  carryTwice: { op: '+', bug: (a, b) => carried(a, b, 2) },
+  columnSumConcat: {
+    op: '+',
+    bug: (a, b) =>
+      Number(
+        Array.from({ length: Math.max(a.length, b.length) }, (_, k) => (a[k] ?? 0) + (b[k] ?? 0))
+          .reverse()
+          .join(''),
+      ),
+  },
   smallerFromLarger: { op: '-', bug: (a, b) => columns(a, b, (x, y) => Math.abs(x - y)) },
   borrowNoDecrement: {
     op: '-',
@@ -78,8 +103,10 @@ export function columnBug(id: string, item: GeneratedItem): { v: number; r: numb
   const v = op === '+' ? nums.reduce((s, x) => s + x, 0) : a - b;
   const ds = nums.map(digitsOf);
   const width = Math.max(...ds.map((d) => d.length));
+  // The two-addend bugs of #17 slice 7a read only `a + b`.
+  if (op === '+' && id !== 'forgotToRegroupAdd' && more.length > 0) return null;
   const r =
-    op === '+'
+    op === '+' && id === 'forgotToRegroupAdd'
       ? fromColumns(
           Array.from({ length: width }, (_, k) => ds.reduce((s, d) => s + (d[k] ?? 0), 0) % 10),
         )
@@ -109,3 +136,5 @@ export const forgotToRegroupAdd = columnRule('forgotToRegroupAdd');
 export const smallerFromLarger = columnRule('smallerFromLarger');
 export const borrowNoDecrement = columnRule('borrowNoDecrement');
 export const borrowAcrossZero = columnRule('borrowAcrossZero');
+export const carryTwice = columnRule('carryTwice');
+export const columnSumConcat = columnRule('columnSumConcat');

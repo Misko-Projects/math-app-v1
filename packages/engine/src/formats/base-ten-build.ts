@@ -108,16 +108,15 @@ export const MAT_MAX_FLAT: Readonly<Pieces> = { thousands: 9, hundreds: 14, tens
  * Whether the mat draws place-value disks (place-value.ts): hundreds are in play, that is the tray
  * offers flats, some start on the mat, or the item asks for some (`exact`). Two mats keep their
  * proportional pieces: the decimal mat (`wholeIs: 'flat'`), where the flat is one whole and its
- * size is the meaning. A mat with thousands (a four-digit number, #17 slice 7a) draws a thousands
- * disk beside the others.
+ * size is the meaning, and a mat with thousands, unless the item draws its numerals with thousands
+ * commas (`groupThousands`, #17 slice 7a, PV.23): then a thousands disk labelled 1,000 joins the
+ * others, because a thousand cube drawn to scale leaves the ones and tens too small to count.
  */
 export function buildShowsDisks(
-  c: Pick<Config, 'wholeIs' | 'pieces' | 'prebuilt' | 'exact'>,
+  c: Pick<Config, 'wholeIs' | 'pieces' | 'prebuilt' | 'exact' | 'groupThousands'>,
 ): boolean {
   if (c.wholeIs === 'flat') return false;
-  // A four-digit mat (PV.23, #17 slice 7a) is disks too: a thousand cube drawn to scale beside
-  // ones would leave the ones and tens too small to count.
-  if (c.pieces.thousands || (c.prebuilt?.thousands ?? 0) > 0) return true;
+  if (c.pieces.thousands || (c.prebuilt?.thousands ?? 0) > 0) return c.groupThousands === true;
   return (
     c.pieces.hundreds ||
     (c.prebuilt?.hundreds ?? 0) > 0 ||

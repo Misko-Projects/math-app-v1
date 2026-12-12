@@ -28,6 +28,13 @@
 //                `{ value: 345 }`). A build that starts with pieces shows no goal card, so
 //                nothing on screen says 40; every kind of n is on offer, so 4 ones is the
 //                face-value slip
+//   ten-times    (#17 slice 7a, PV.21) number-pad: 10 × n = ? (`tenAsk` product), or ? × 10 = 10n
+//                (factor: the number ten times smaller); with the pv-chart representation the
+//                chart shows the given number, so every digit is seen to move one place
+//
+// #17 slice 7a also draws n to 999,999 on symbols, words and the pv-chart picture (PV.20, PV.23),
+// limits a build's pieces by `digitSumMax` (a short build: 4,006 is ten disks), and sizes a
+// grouping template's answer box for seven digits whatever the answer (the box never hints).
 //
 // `wholeIs: flat` (decimals) reads every count in hundredths (flat 100, rod 10, unit 1); it is
 // drawn only as base-ten pieces. Feature values depend on the params (and the template's format)
@@ -54,6 +61,7 @@ import {
   correctFromAnswer,
   finish,
   numberOptions,
+  numeralLabel,
   type PartialOutput,
   pickVars,
   sampleAll,
@@ -71,6 +79,7 @@ export const PV_MODES = [
   'expanded',
   'digit-value',
   'exact',
+  'ten-times',
 ] as const;
 export type PvMode = (typeof PV_MODES)[number];
 export const PV_ZEROS = ['any', 'none', 'internal', 'trailing', 'some'] as const;
@@ -314,6 +323,7 @@ function pictureOf(
       ...(wholeIs === 'flat' ? { wholeIs } : {}),
     };
   }
+  if (rep === 'pv-chart') return { kind: 'pv-chart', places: digitsOf(n).length, rows: [n] };
   const top = Math.min(10, n);
   const rest = Math.max(0, n - 10);
   switch (rep) {
@@ -444,6 +454,17 @@ export const pvNumber: GeneratorDef = {
       default: { kind: 'const', value: 1000 },
       doc: 'dot-flash: flash time in ms',
     },
+    tenAsk: {
+      type: 'string',
+      values: ['product', 'factor'],
+      default: { kind: 'const', value: 'product' },
+      doc: 'ten-times: product (10 × n = ?) or factor (? × 10 = 10n)',
+    },
+    digitSumMax: {
+      type: 'int',
+      default: { kind: 'const', value: 0 },
+      doc: '0: off; otherwise the digits of n add up to at most this (a short build)',
+    },
     digitMax: {
       type: 'int',
       default: { kind: 'const', value: 9 },
@@ -477,6 +498,10 @@ export const pvNumber: GeneratorDef = {
     'mode.read': { weight: -0.2, doc: 'base-ten-build: read a built number' },
     'limits.tight': { weight: 0.5, doc: 'base-ten-build: the pieces on offer force a trade' },
     'mode.words': { weight: 0.4, doc: 'expanded-form: words mode' },
+    'tenTimes.factor': {
+      weight: 0.4,
+      doc: 'ten-times: the number ten times smaller is asked (? × 10 = 34,500)',
+    },
   },
   narration: [
     'gen.pv.number.ones',
@@ -499,6 +524,8 @@ export const pvNumber: GeneratorDef = {
     'gen.pv.number.place-thousands',
     'gen.pv.number.place-ten-thousands',
     'gen.pv.number.place-hundred-thousands',
+    'gen.pv.number.ten-left',
+    'gen.pv.number.ten-right',
   ],
   sample(spec, rng) {
     const p = sampleAll(spec, rng);
@@ -542,6 +569,19 @@ export const pvNumber: GeneratorDef = {
     if (!Number.isInteger(n) || n < 1) return false;
     if (digits > 0 && nd !== digits) return false;
     if (!zerosMatch(n, asStr(p.zeros, 'any'))) return false;
+    const sumMax = asNum(p.digitSumMax, 0);
+    if (sumMax > 0 && digitsOf(n).reduce((a, x) => a + x, 0) > sumMax) return false;
+    if (mode === 'ten-times') {
+      if (t.format !== 'number-pad') return false;
+      // 10 × n stays within the six-column chart (999,999).
+      if (n * 10 > 999_999) return false;
+    }
+    // Past four digits only numerals, names and the place-value chart are drawn.
+    if (
+      n > 9999 &&
+      !(repOf(t) === 'pv-chart' || ['symbols', 'words', 'expanded'].includes(repOf(t)))
+    )
+      return false;
     if (nonCanonical && n < 10) return false;
     if (p.unusualOrder === true && mode !== 'expanded') return false;
     const counts = placeCounts(n, nonCanonical);
@@ -784,7 +824,7 @@ export const pvNumber: GeneratorDef = {
           const values = valueOptions(d, place, (xs) => rng.fork('layout').shuffle(xs));
           opts = {
             diagnostic: 0,
-            options: values.map((v) => ({ id: numberOptionId(v), label: String(v) })),
+            options: values.map((v) => ({ id: numberOptionId(v), label: numeralLabel(t, v) })),
           };
           stimulus = { kind: 'none' };
         } else return unsupported();
@@ -798,6 +838,44 @@ export const pvNumber: GeneratorDef = {
         break;
       }
       case 'number-pad': {
+        // A grouping template's box holds seven digits whatever the answer, so its size never
+        // hints how long the answer is (#17 slice 7a; 6f follow-up (c)).
+        const boxDigits = t.groupThousands ? 7 : maxDigits;
+        if (mode === 'ten-times') {
+          const factor = asStr(params.tenAsk, 'product') === 'factor';
+          const big = n * 10;
+          const shown = factor ? big : n;
+          p = {
+            params,
+            vars,
+            math: { ...math, 'tenTimes.factor': factor ? 1 : 0 },
+            widget: {
+              format: 'number-pad',
+              stimulus: pictureOf(repOf(t), shown, placeCounts(shown, false), 'unit'),
+              expression: {
+                tokens: factor
+                  ? [
+                      { t: 'blank', id: 'x' },
+                      { t: 'op', v: '×' },
+                      { t: 'num', v: 10 },
+                      { t: 'rel', v: '=' },
+                      { t: 'num', v: big },
+                    ]
+                  : [
+                      { t: 'num', v: 10 },
+                      { t: 'op', v: '×' },
+                      { t: 'num', v: n },
+                      { t: 'rel', v: '=' },
+                      { t: 'blank', id: 'x' },
+                    ],
+              },
+              blanks: [{ id: 'x', maxDigits: boxDigits }],
+              unit: null,
+            },
+            answer: { kind: 'number', value: factor ? n : big },
+          };
+          break;
+        }
         if (mode !== 'read' && mode !== 'write' && mode !== 'expanded' && mode !== 'digit-value')
           return unsupported();
         p = withOverlay({
@@ -808,7 +886,7 @@ export const pvNumber: GeneratorDef = {
             format: 'number-pad',
             stimulus: mode === 'digit-value' ? { kind: 'none' } : picture,
             ...(mode === 'expanded' ? { expression: { tokens: expression } } : {}),
-            blanks: [{ id: 'x', maxDigits }],
+            blanks: [{ id: 'x', maxDigits: boxDigits }],
             unit: null,
           },
           answer: { kind: 'number', value: asked },
@@ -1101,6 +1179,15 @@ export const pvNumber: GeneratorDef = {
           final({ op: 'tap', args: { id: numberOptionId(answer) } }),
         ];
       case 'number-pad':
+        if (mode === 'ten-times') {
+          // Ten times: every digit moves one place left (a zero holds the ones); a tenth of it:
+          // every digit moves one place right.
+          const factor = asStr(out.params.tenAsk, 'product') === 'factor';
+          return [
+            say(factor ? 'gen.pv.number.ten-right' : 'gen.pv.number.ten-left', {}),
+            final({ op: 'type', args: { blank: 'x', value: answer } }),
+          ];
+        }
         return [
           mode === 'digit-value'
             ? say(`gen.pv.number.place-${PLACES[place] ?? 'ones'}`, {})

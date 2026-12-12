@@ -10,6 +10,8 @@ import { coinsAsOnes, coinValueBySize } from './rules/coins';
 import {
   borrowAcrossZero,
   borrowNoDecrement,
+  carryTwice,
+  columnSumConcat,
   forgotToRegroupAdd,
   smallerFromLarger,
 } from './rules/columnBugs';
@@ -86,7 +88,7 @@ import {
 } from './rules/quads';
 import { recountFromOne } from './rules/recountFromOne';
 import { riddleClueNumber, riddleCountedThings, riddleLooseForgotten } from './rules/riddle';
-import { roundDownAlways, roundWrongPlace } from './rules/rounding';
+import { roundDownAlways, roundInChain, roundWrongPlace } from './rules/rounding';
 import {
   rulerCountTicks,
   rulerReadEnd,
@@ -171,11 +173,14 @@ const RULES: Record<string, MisconceptionRule> = {
   // K02 (#17): multi-digit column bugs
   forgotToRegroupAdd: forgotToRegroupAdd,
   borrowAcrossZero: borrowAcrossZero,
+  carryTwice: carryTwice,
+  columnSumConcat: columnSumConcat,
   smallerFromLarger: smallerFromLarger,
   borrowNoDecrement: borrowNoDecrement,
   // K02 (#17): rounding
   roundDownAlways: roundDownAlways,
   roundWrongPlace: roundWrongPlace,
+  roundInChain: roundInChain,
   // K02 (#17) slice 3a: equal groups
   addInsteadOfMultiply: addInsteadOfMultiply,
   skipCountSlip: skipCountSlip,

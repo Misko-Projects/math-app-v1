@@ -30,6 +30,14 @@
 // MDA.18, and `zeroTens` draws such minuends (403, 400). A three-digit sum on expanded-form lists the places in order without brackets,
 // 300 + 200 + 40 + 30 + 7 + 2 = ? (the bracketed form needs 19 tokens; the format takes 17), and
 // the number pad's worked solution goes place by place from the ones.
+// #17 slice 7a (MDA.23): with the template's `groupThousands` a and b reach six digits (the result
+// at most 999,999). `strategy: algorithm` also plays the number pad with the pv-chart
+// representation (the two numbers written in place columns, + or −, a rule and an empty answer
+// row; the whole answer is typed, the box sized for seven digits), and numeral-pick (addition with
+// a carry): the sum among three answers each made by one column bug on this very sum (a carry
+// forgotten, a carry added twice, each column's whole sum written down). All three keep the
+// answer's ones digit, so no option is ruled out by its last digit; draws where two of them agree
+// are refused.
 
 import type {
   ExpressionToken,
@@ -38,6 +46,7 @@ import type {
   ResponseValue,
   StimulusSpec,
 } from '@number-island/shared';
+import { numberOptionId } from '../../formats/numeral-pick';
 import type { Column, Hto } from '../../formats/place-value';
 import { digitCount } from '../../formats/types';
 import {
@@ -45,6 +54,7 @@ import {
   asStr,
   correctFromAnswer,
   finish,
+  numeralLabel,
   type PartialOutput,
   pickVars,
   sampleAll,
@@ -296,6 +306,39 @@ export function groupedTokens(
   return [...out, { t: 'rel', v: '=' }, { t: 'blank', id: 'x' }];
 }
 
+/** The largest number of a grouping (six-digit) template (#17 slice 7a). */
+export const MDA_BIG_MAX = 999_999;
+
+/**
+ * The three wrong sums of a + b a pick offers (#17 slice 7a, MDA.23), each one column bug on this
+ * sum: the carries forgotten, every carry added twice, each column's whole sum written down. Null
+ * when a + b has no carry, or when two of them (or one and the sum) agree.
+ */
+export function bugAnswers(a: number, b: number): [number, number, number] | null {
+  const da = String(a).split('').reverse().map(Number);
+  const db = String(b).split('').reverse().map(Number);
+  const width = Math.max(da.length, db.length);
+  const col = (k: number) => (da[k] ?? 0) + (db[k] ?? 0);
+  let forgot = 0;
+  let twice = 0;
+  let carry = 0;
+  for (let k = 0; k < width; k += 1) {
+    forgot += (col(k) % 10) * 10 ** k;
+    const s2 = col(k) + carry;
+    twice += (s2 % 10) * 10 ** k;
+    carry = s2 >= 10 ? 2 : 0;
+  }
+  twice += carry * 10 ** width;
+  const concat = Number(
+    Array.from({ length: width }, (_, k) => col(k))
+      .reverse()
+      .join(''),
+  );
+  const out: [number, number, number] = [forgot, twice, concat];
+  const all = new Set([a + b, ...out]);
+  return all.size === 4 ? out : null;
+}
+
 export const mdaAddSub: GeneratorDef = {
   id: 'mda.addsub',
   formats: [
@@ -305,6 +348,7 @@ export const mdaAddSub: GeneratorDef = {
     'number-line-jump',
     'expanded-form',
     'hundred-chart',
+    'numeral-pick',
   ],
   params: {
     a: { type: 'int', default: { kind: 'int', min: 10, max: 89 }, doc: 'the first number' },
@@ -468,7 +512,8 @@ export const mdaAddSub: GeneratorDef = {
     const result = resultOf(p);
     if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1) return false;
     if (!plus && a < b) return false;
-    if (result < 1 || result > 9999) return false;
+    if (result < 1 || result > (t.groupThousands ? MDA_BIG_MAX : 9999)) return false;
+    if (Math.max(a, b) > (t.groupThousands ? MDA_BIG_MAX : Number.POSITIVE_INFINITY)) return false;
     const digitsA = asNum(p.digitsA);
     const digitsB = asNum(p.digitsB);
     if (digitsA > 0 && digitCount(a) !== digitsA) return false;
@@ -494,8 +539,22 @@ export const mdaAddSub: GeneratorDef = {
     if (change && t.format !== 'number-pad' && t.format !== 'number-line-jump') return false;
     // Counting up from b to a subtracts; it asks for the result.
     if (asStr(p.strategy, 'none') === 'count-up' && (plus || change)) return false;
-    // The column algorithm is written beside the trade mat only.
-    if (asStr(p.strategy, 'none') === 'algorithm' && t.format !== 'base-ten-trade') return false;
+    // The column algorithm is written beside the trade mat, in the pad's place-value chart, or
+    // worked for a pick (#17 slice 7a).
+    if (
+      asStr(p.strategy, 'none') === 'algorithm' &&
+      t.format !== 'base-ten-trade' &&
+      !(t.format === 'number-pad' && t.representation === 'pv-chart' && !change) &&
+      t.format !== 'numeral-pick'
+    )
+      return false;
+    if (t.format === 'number-pad' && t.representation === 'pv-chart') {
+      if (asStr(p.strategy, 'none') !== 'algorithm' || n > 2) return false;
+    }
+    if (t.format === 'numeral-pick') {
+      if (!plus || change || n > 2) return false;
+      return bugAnswers(a, b) !== null;
+    }
     const diff = differenceLine(p);
     if (t.format === 'number-line-jump' && diff && diff.from >= diff.to) return false;
     switch (t.format) {
@@ -556,6 +615,28 @@ export const mdaAddSub: GeneratorDef = {
               { t: 'blank', id: 'x' },
             ];
         const picture = t.representation === 'base-ten' || t.representation === 'bundles';
+        if (t.representation === 'pv-chart') {
+          // The written algorithm (#17 slice 7a): the chart is the question, the answer typed
+          // whole in a box that holds seven digits whatever the answer.
+          p = {
+            params,
+            vars,
+            math,
+            widget: {
+              format: 'number-pad',
+              stimulus: {
+                kind: 'pv-chart',
+                places: digitCount(Math.max(a, b, result)),
+                rows: [a, b],
+                op: plus ? '+' : '-',
+              },
+              blanks: [{ id: 'x', maxDigits: 7 }],
+              unit: null,
+            },
+            answer: { kind: 'number', value: result },
+          };
+          break;
+        }
         p = {
           params,
           vars,
@@ -691,6 +772,27 @@ export const mdaAddSub: GeneratorDef = {
         };
         break;
       }
+      case 'numeral-pick': {
+        const bugs = bugAnswers(a, b);
+        if (!bugs) throw new RangeError('mda.addsub: a numeral-pick sum needs three column bugs');
+        const values = ctx.rng.fork('layout').shuffle([result, ...bugs]);
+        p = {
+          params,
+          vars,
+          math: { ...math, 'distractors.diagnostic': 3 },
+          widget: {
+            format: 'numeral-pick',
+            stimulus: {
+              kind: 'expression',
+              expr: { tokens: [{ t: 'num', v: a }, opToken, { t: 'num', v: b }] },
+            },
+            options: values.map((v) => ({ id: numberOptionId(v), label: numeralLabel(t, v) })),
+            layout: 'grid',
+          },
+          answer: { kind: 'choice', id: numberOptionId(result) },
+        };
+        break;
+      }
       default:
         throw new Error(`mda.addsub cannot build ${t.format}`);
     }
@@ -743,6 +845,11 @@ export const mdaAddSub: GeneratorDef = {
     const bt = Math.floor(b / 10) % 10;
     const bo = b % 10;
     switch (w.format) {
+      case 'numeral-pick':
+        return [
+          say(plus ? 'gen.mda.addsub.columns-add' : 'gen.mda.addsub.columns-take', {}),
+          final({ op: 'tap', args: { id: numberOptionId(answer) } }),
+        ];
       case 'number-pad': {
         const strategy = asStr(p.strategy, 'none') as Strategy;
         const split = strategy === 'next-ten' && !change ? nextTenSplit(a, b, plus) : null;
