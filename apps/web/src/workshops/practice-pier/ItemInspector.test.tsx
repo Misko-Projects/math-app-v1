@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import { ItemInspector } from './ItemInspector';
-import { inspectItem, targetRange } from './itemReadout';
+import { inspectEngine } from './itemReadout';
 
 // The widget itself is covered by its stories; here a stand-in sends the responses the test picks.
 let send: (r: ResponseValue) => void = () => {};
@@ -18,7 +18,7 @@ vi.mock('@number-island/ui', async (original) => ({
   },
 }));
 
-const graph = fixtureContent().graph;
+const { graph, gameData } = fixtureContent();
 
 beforeAll(() => {
   const compiled = compileContent(readContentFiles()).content;
@@ -32,42 +32,49 @@ beforeAll(() => {
 
 afterEach(() => cleanup());
 
-/** A template whose answer is one number, so a wrong and a right response are easy to make. */
-const numberTemplate = Object.values(graph.templates).find(
-  (t) => inspectItem(engine, t, 1, targetRange(graph, t.id).median).answer.kind === 'number',
-);
+/**
+ * One fixed item (#35): a story template about the resident who asked, seed 1, at the median
+ * target (no target given). The engine is the route's (PierPage's InspectedTemplate): the item
+ * names the resident as the runner does, so the pinned prompt shows Nib, not "@resident".
+ */
+const TEMPLATE = 'ADD.20.t4';
 
 describe('the Inspect view (03 §10.1 step 9)', () => {
   it('shows the read-out and the verdict, the full verdict also in the read-out', () => {
-    const t = numberTemplate;
-    if (!t) throw new Error('no template with a number answer in the fixture content');
-    // With no target the view aims at the template's median difficulty.
-    const item = inspectItem(engine, t, 1, targetRange(graph, t.id).median);
-    if (item.answer.kind !== 'number') throw new Error('not a number answer');
-    const value = item.answer.value;
+    const t = graph.templates[TEMPLATE];
+    if (!t) throw new Error(`${TEMPLATE} is not in the content`);
     render(
       <ItemInspector
-        engine={engine}
+        engine={inspectEngine(engine, gameData.residents)}
         graph={graph}
         template={t}
         initial={{ templateId: t.id, seed: 1, target: null }}
         onLeave={() => {}}
       />,
     );
-    for (const id of ['readout-prompt', 'readout-hints', 'readout-answer', 'readout-difficulty']) {
+    expect(screen.getByTestId('readout-prompt').textContent).toBe(
+      'Nib has 5 red and 3 white shells. How many in all?',
+    );
+    for (const id of ['readout-hints', 'readout-difficulty']) {
       expect(screen.getByTestId(id).textContent, id).not.toBe('');
     }
-    expect(screen.getByTestId('readout-answer').textContent).toContain(`number ${value}`);
+    expect(screen.getByTestId('readout-hints').textContent).not.toContain('@');
+    expect(screen.getByTestId('readout-answer').textContent).toContain('number 8');
     expect(screen.getByTestId('pier-verdict').dataset.verdict).toBe('none');
     expect(screen.getByTestId('readout-verdict').textContent).toBe('Waiting for an answer');
 
-    // A wrong answer, then the right one: the strip and the read-out both say so.
-    act(() => send({ kind: 'number', value: value + 1 }));
+    // A wrong answer, then the right one: the strip and the read-out both say so, with the
+    // feedback line rendered (and its key).
+    act(() => send({ kind: 'number', value: 9 }));
     expect(screen.getByTestId('pier-verdict').dataset.verdict).toBe('again');
-    expect(screen.getByTestId('readout-verdict').textContent).toMatch(/^✗ Not yet \(try 1\)/);
-    act(() => send({ kind: 'number', value }));
+    expect(screen.getByTestId('readout-verdict').textContent).toBe(
+      "✗ Not yet (try 1): Let's look again. Then tap the number. (fb.number-pad.retry)",
+    );
+    act(() => send({ kind: 'number', value: 8 }));
     expect(screen.getByTestId('pier-verdict').dataset.verdict).toBe('accepted');
-    expect(screen.getByTestId('readout-verdict').textContent).toMatch(/^✓ Accepted \(try 2\)/);
+    expect(screen.getByTestId('readout-verdict').textContent).toBe(
+      "✓ Accepted (try 2): That's it! Great thinking. (fb.correct.3)",
+    );
     expect(screen.getByTestId('pier-verdict').title).toBe(
       screen.getByTestId('readout-verdict').textContent,
     );
