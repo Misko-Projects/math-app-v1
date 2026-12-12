@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
 import {
   pierScreen,
@@ -7,7 +6,7 @@ import {
   tabletFamilySettings,
   tabletToken,
 } from '../fixtures/aiPlay';
-import { E2E_FAMILY, openParentArea } from '../fixtures/family';
+import { E2E_FAMILY, LAPTOP_STATE, openParentArea, TABLET_STATE } from '../fixtures/family';
 import { localEvents, seedEvents } from '../fixtures/localChild';
 import { playedWeeks } from '../fixtures/parentSeed';
 import {
@@ -30,10 +29,6 @@ import { expectNoAxeViolations } from '../support/axe';
 // Golden journey 7a (the feedback half) runs next, on the same tablet, before every other project:
 // it turns the helper on and leaves it off again, so no other spec ever meets it.
 
-/** Journey 1's paired tablet, for journey 7a (this run's output folder, cleaned each run). */
-const TABLET_STATE = fileURLToPath(
-  new URL('../test-results/journey-1-tablet.json', import.meta.url),
-);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -141,6 +136,8 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   await openParentArea(second);
   await second.getByRole('link', { name: 'Family and this device' }).click();
   await expect(second.getByText(/^(Mia and Leo|Leo and Mia) play on this island\.$/)).toBeVisible();
+  // Golden journey 6 opens both devices again (no new pairing, 08 §2 rate limit).
+  await laptop.storageState({ path: LAPTOP_STATE, indexedDB: true });
   await laptop.close();
 
   // Golden journey 7a starts from this paired tablet (no new pairing, 08 §2 rate limit).
