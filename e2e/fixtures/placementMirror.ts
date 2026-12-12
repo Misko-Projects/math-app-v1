@@ -74,7 +74,10 @@ export function attemptItem(
 ): GeneratedItem {
   const tpl = content().templates[templateId];
   if (!tpl) throw new Error(`no template ${templateId}`);
-  return engine.generateItemFromParams(tpl, params, { seed });
+  // The item the child was shown (`rebuildItem`), else built from the params (#35).
+  return (
+    engine.rebuildItem(tpl, seed, params) ?? engine.generateItemFromParams(tpl, params, { seed })
+  );
 }
 
 /** Every skill id in the built content. */

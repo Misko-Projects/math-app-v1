@@ -21,7 +21,7 @@
 import type { RegroupStep } from '@number-island/engine/shell';
 import { useNarrationText } from '@number-island/ui';
 import type { CSSProperties } from 'react';
-import { Beads, type PlayGround } from '../play/PlayScreen';
+import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
 import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
 import { type FactoryView, factoryView } from './fuse';
@@ -478,14 +478,23 @@ export function viewFor(moment: Pick<SceneMoment, 'cue' | 'given' | 'missed'>): 
  * brick in its mouth after a right answer; only two pairs (a three-digit order that regroups
  * twice) take its room at 960 × 600, so it steps aside for them.
  */
-export function KilnPlace({ view, momentKey }: { view: FactoryView; momentKey: string | number }) {
+export function KilnPlace({
+  view,
+  momentKey,
+  retry = true,
+}: {
+  view: FactoryView;
+  momentKey: string | number;
+  /** Whether the child may try this item again (`mayRetry`: not after the last try): else the last try's line. */
+  retry?: boolean;
+}) {
   const t = useNarrationText();
   const steps = view?.kind === 'made' ? view.steps : [];
   const label =
     view === null
       ? t('ui.factory.factory')
       : view.kind === 'lump'
-        ? t('ui.factory.lump')
+        ? t(retry ? 'ui.factory.lump' : 'ui.factory.lump-done')
         : steps.length > 0
           ? steps.map((s) => t(STEP_LABEL[`${s.kind}-${s.place}`])).join(' ')
           : t('ui.factory.brick');
@@ -622,7 +631,7 @@ export function FactoryBottom({
       </div>
       {/* The kiln's place keeps to the tray's side, so the kiln never moves. */}
       <div className="-my-[11px] flex min-w-0 flex-1 justify-end">
-        <KilnPlace view={view} momentKey={moment.key} />
+        <KilnPlace view={view} momentKey={moment.key} retry={mayRetry(moment.cue)} />
       </div>
       <div className="-my-2.5 flex flex-none items-center">
         <BrickTray

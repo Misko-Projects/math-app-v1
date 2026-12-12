@@ -161,7 +161,8 @@ test('a child plays a Brick Factory request with wrong and right answers: the lu
         // The turn is offered again, with no cue: the factory shows the lump all the same.
         await expect(kiln).toHaveAttribute('data-view', 'lump');
         await expect(kiln.locator('[data-testid="factory-pair"]')).toHaveCount(0);
-        await expect(page.getByTestId('factory-said')).not.toBeEmpty();
+        // The turn is the child's again, so the factory asks for another try (#35).
+        await expect(page.getByTestId('factory-said')).toHaveText('The clay went soft. Try again!');
         turnMisses += 1;
         retryTurn = true;
       }

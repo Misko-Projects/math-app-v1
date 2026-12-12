@@ -1,7 +1,8 @@
 # Number Island v1: QA report (#35)
 
 The final QA of v1: the golden journeys of 09 §3 in CI, the bundle budgets, and the time to
-interactive on the children's tablet. Slice 1 of #35 (PR #215).
+interactive on the children's tablet. Slice 1 of #35 (PR #215). Slice 2 (the bug bash of what a
+child or parent sees) adds which requests the Practice Pier plays, and an accessibility audit.
 
 ## Golden journeys (09 §3)
 
@@ -114,3 +115,77 @@ Reading them:
   widget is interactive 24 to 46 ms after that (medians). An earlier run of the script timed the
   widget's loading placeholder instead (about 440 ms); the review caught it and these numbers
   replace it.
+
+## Requests played on the Practice Pier (planner check, slice 2)
+
+A ten-day planner run per profile (the real planner, content and routing; a generous island where
+every unlocked workshop is built; the child picks the recommended card). A card plays on the pier
+when the workshop that asks for it does not play its strand (05 §4 "Strands"), or for a strand's
+mini-placement (04 §4).
+
+| Profile | Cards in 10 days | On the pier | of which mini-placements | Share on the pier |
+|---|---|---|---|---|
+| Kindergarten, advanced (placement assumed K) | 93 | 48 | 9 | 52 % |
+| Kindergarten, not advanced | 90 | 26 | 4 | 29 % |
+| Grade 2, advanced | 114 | 10 | 8 | 9 % |
+
+Why they are on the pier: no standing workshop that owns the request's strand hosts the format the
+planner chose for it. Routing follows 04 §6.3 and 05 §4 and does not skip a workshop that could
+play the request. A rule that sent such a request to a standing strand owner before the pier was
+built and measured: over grades K, 1 and 2, every strand, four island layouts and six visits each
+(3,162 planned requests, 894 of them routed to the pier) it moved none, and the ten-day tables
+were identical. It was not merged.
+
+The skill and format pairs behind most of the pier cards (asking workshop, skill, formats):
+
+- Brick Factory, Rhythm Orchard, Ten-Boat Dock: CNT.11 in number-pad (18 cards). Road Crew owns CNT
+  but hosts its hundred-chart and number-line-jump templates, not number-pad.
+- Rhythm Orchard: MON.01 in number-pad or numeral-pick (13); CMP.09 in number-pad or numeral-pick
+  (8; its number-line-place template has no host).
+- Ten-Boat Dock, Rhythm Orchard: CNT.14 and SUB.03 in number-pad, numeral-pick or tenframe-fill (18).
+- Lantern Grove, Road Crew: GEO.07 and CNT.09 in numeral-pick (4); Brick Factory: ALG.06 in
+  number-pad (2).
+
+Which themed workshop should host number-pad, numeral-pick and number-line-place for these strands,
+each dressed for that workshop (art and words), is a content decision after v1 (follow-up 1 of #35
+slice 2).
+
+## Accessibility (slice 2 audit)
+
+A one-off audit at 960 × 600 (the small tablet, 06 §1) on this branch, against 06 §4, §5 and §7,
+in Chromium: the welcome screen, the Profile Picker and the island for a kindergartner (K mode), a
+second-grader (text mode) and a kindergartner with `prefers-reduced-motion`, and one item of each
+of the 39 widget formats from the content browser, for both children (87 screens). On each
+screen: axe-core with the WCAG 2.0–2.2 A and AA rules (`e2e/support/axe.ts`, no rule changed),
+every visible control's size and its distance to the others, its accessible name, a Tab walk
+(each stop, its focus ring, whether it is on screen) and the animations running.
+
+| # | Check | Where | Result | Fixed or listed |
+|---|---|---|---|---|
+| 1 | axe, parent area (WCAG 2.2 AA) | 25 screens and dialogs, in CI: journeys 1, 5 and 9, `parent-gate`, `parent-skills`, `gifts-milestones` | green in CI | covered by CI, not repeated |
+| 2 | axe, child screens | the 87 screens above | no colour-contrast, name or role finding; `label-content-name-mismatch` on 6 screens (the picker card and the next road stone); `target-size` once (the make-set pile's pad) | label in name: listed (3); the pad: passes, below |
+| 3 | Keyboard: reach, operation, traps | Tab walk on the 87 screens; per widget, the 43 story and test files in CI that drive keys | every enabled control is reached; a grid or group (hundred chart, pattern, shape compose, tap count, sort) is one Tab stop and arrow keys inside it (06 §7); a disabled Check is skipped; focus moved on every Tab, never held | pass |
+| 4 | Focus visible | every Tab stop | each has its ring and is on screen | pass |
+| 5 | Touch targets (K ≥ 80 px, grade 1+ ≥ 64 px, 12 px apart) | the 87 screens; per widget, 41 stories in CI at their designed sizes | the island's guide, its line and the replay stood 4 px apart; in K mode the clock-read number keys are 78 px (TIM.01 is grade 1, met by an advanced kindergartner); the parent gate's button is 64 px (a grown-ups' control) | the island row fixed (12 px, `island-layout` measures it); clock-read listed (2) |
+| 6 | Contrast (≥ 4.5:1 for numerals and controls) | axe colour-contrast on the 87 screens; the disabled Check | no finding; a disabled label is ink-soft on pebble, 6.2:1, and a disabled button differs from an enabled one by its dashed edge, flat face and grey glyph, not by colour (PR #213's evidence) | pass, no change |
+| 7 | Reduced motion | welcome, picker, island; the confetti | with `reduce`, no CSS or Web Animation runs (8 or more looping on each screen without it); confetti is off (`Confetti.tsx`); the Pixi canvas was not measured | pass |
+| 8 | Speech: a spoken name for every child control in K mode | every control on the K screens | the kit's buttons are named by a narration key (`IconButton` `label: NarrationKey`) and every line has its clip (`narration:render --dry-run`: 0 to render); an item's objects ("Box 3", a coin) and request cards are spoken by the item's prompt, the card's line, or a tap when `speakOnTap` is on (06 §5, as built) | pass |
+
+Why two findings are not fixed here:
+
+- **The make-set pile's pad** (`target-size`): the pad lies under the pile's own objects on purpose
+  (`isPad` in `packages/ui/src/test-support/controlChecks.ts`), and a tap on an object in the
+  container sends it to the pile, so the same action has a full-size target (the "equivalent"
+  exception of WCAG 2.5.8).
+- **Label in name** (`label-content-name-mismatch`, WCAG 2.5.3): axe compares the name with the
+  text drawn on the control. The picker card is named by the child's name, and its doll's letter
+  tag is drawn text; the next stone is named "Lay the next stone", and its numeral is drawn text.
+  `aria-hidden` does not change this check (axe reads what is on screen), so a fix changes either
+  the art or the spoken name. Follow-up (3).
+
+Follow-ups from the audit (numbered with the rest of #35 slice 2's):
+
+2. In K mode at 960 × 600, the clock-read item's number keys are 78 px, 2 px under 06 §4 (an
+   item-screen layout change).
+3. Label in name on the picker card and the next road stone: drop the drawn letter and numeral
+   from inside the controls, or add them to the names (which changes a spoken label).

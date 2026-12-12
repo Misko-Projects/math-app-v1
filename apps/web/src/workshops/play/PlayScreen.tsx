@@ -50,6 +50,13 @@ const HintPicture = lazy(() => import('@/runner/HintPicture'));
 
 export type Cue = { kind: 'right' | 'again' | 'onward'; say: NarrationKey | undefined };
 
+/**
+ * Whether the child may still try the item on screen: a scene's place asks for another try
+ * unless the last try is over (`onward`). A lesson turn offered again carries no cue (#35).
+ */
+export const mayRetry = (cue: Pick<Cue, 'kind'> | null | undefined): boolean =>
+  cue?.kind !== 'onward';
+
 export type Phase =
   | 'prompt' // the prompt is being spoken; no input yet
   | 'answer' // item ready: the widget takes input
@@ -151,7 +158,8 @@ export function PlayItemScreen({
   picture?: StimulusSpec | null;
   /** Drives the widget for a hint's actions and the worked solution. */
   demo?: WidgetDemo;
-  progress: { done: number; total: number };
+  /** `open`: the total is not known in advance (a strand's mini-placement): no count is claimed. */
+  progress: { done: number; total: number; open?: boolean };
   onLeave: () => void;
   onNext: () => void;
   /** The lightbulb: the next hint. Shown while the item takes an answer. */
@@ -259,7 +267,7 @@ export function PlayItemScreen({
           </div>
         </>
       }
-      bottom={bottom ?? <Beads done={progress.done} total={progress.total} />}
+      bottom={bottom ?? <Beads done={progress.done} total={progress.total} open={progress.open} />}
     >
       {item && (
         <WidgetHost
@@ -356,16 +364,28 @@ export function PlayFrame({
   );
 }
 
-/** Progress through the request: one bead per item, filled when done (shape and fill, not colour alone). */
-export function Beads({ done, total }: { done: number; total: number }) {
+/**
+ * Progress through the request: one bead per item, filled when done (shape and fill, not colour
+ * alone). `open`: the run's length is not known (a strand's mini-placement ends when its runner
+ * has nothing left to ask), so the bar is indeterminate and claims no count or end (#35).
+ */
+export function Beads({
+  done,
+  total,
+  open = false,
+}: {
+  done: number;
+  total: number;
+  open?: boolean;
+}) {
   const label = useNarrationText()('ui.pier.progress');
   return (
     <div
       role="progressbar"
       aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={total}
-      aria-valuenow={done}
+      aria-valuemin={open ? undefined : 0}
+      aria-valuemax={open ? undefined : total}
+      aria-valuenow={open ? undefined : done}
       className="flex items-center gap-2"
       data-testid="pier-progress"
     >

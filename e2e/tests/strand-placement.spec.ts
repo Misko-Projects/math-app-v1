@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { type LocalEvent, localEvents, seedEvents, seedLocalChild } from '../fixtures/localChild';
 import { allRightDays, contentVersion } from '../fixtures/placementMirror';
-import { answerProbe, openChild, placementScreen, skipProbe } from '../fixtures/placementPlay';
+import { answerProbe, openChild, placementScreen } from '../fixtures/placementPlay';
 import { quietNarration } from '../fixtures/quietNarration';
 
 // Per-strand mini-placement and day 0 for a child who knows it all (04 §5, Refs #26). Each child
@@ -101,12 +101,30 @@ test('a kindergartner reaching a never-placed strand gets its mini-placement as 
   expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(80);
   // No boxes and no beach: the ordinary progress beads.
   await expect(page.getByTestId('placement-progress')).toHaveCount(0);
+  // The runner can stop after any answer (04 §5), so the beads promise no count: the answered
+  // ones, filled, and one open bead for the question on screen; to a screen reader the bar is
+  // indeterminate, never "1 of 1" before the next question (#35).
+  const beads = async (done: number, open = 1) => {
+    const row = page.getByTestId('pier-progress');
+    await expect(row.locator('.ni-bead')).toHaveCount(done + open);
+    await expect(row.locator('.ni-bead[data-done="true"]')).toHaveCount(done);
+    await expect(row).toHaveAttribute('role', 'progressbar');
+    await expect(row).not.toHaveAttribute('aria-valuenow');
+    await expect(row).not.toHaveAttribute('aria-valuemax');
+  };
+  await beads(0);
 
-  // One "I haven't learned this", then (if the runner asks more) one answer by taps.
-  await skipProbe(page);
+  // One "I haven't learned this" (its beat shows the answered bead, and claims no end), then (if
+  // the runner asks more) one answer by taps.
+  await page.clock.fastForward(3000);
+  await sprout.click();
+  await expect(page.getByTestId('placement-beat')).toBeVisible();
+  await beads(1, 0);
+  await page.clock.runFor(1000);
   let answered = 1;
   if ((await page.getByTestId('strand-placement').count()) > 0) {
     if ((await placementScreen(page)) === 'probe') {
+      await beads(1);
       await answerProbe(page);
       answered += 1;
     }

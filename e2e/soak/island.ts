@@ -331,8 +331,9 @@ export async function settleHome(page: Page, polls = 240): Promise<string[] | nu
     ) {
       const scene = page.getByTestId('festival-scene');
       const okay = scene.getByRole('button', { name: 'Okay!', exact: true });
-      // The scene's own way back only: "Okay!" already returns to the island, whose Home (also
-      // "Go home") leaves to "Who is playing?" and ended the full tour there (#34 slice 3).
+      // The scene's own way back only: "Okay!" already returns to the island, whose exit (then
+      // "Go home", "All done" since #35) leaves to "Who is playing?" and ended the full tour
+      // there (#34 slice 3).
       const goHome = scene.getByRole('button', { name: 'Go home', exact: true });
       await page.waitForTimeout(1500);
       if (await okay.isVisible().catch(() => false)) {
