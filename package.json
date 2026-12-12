@@ -30,6 +30,7 @@
     "storybook": "pnpm --filter @number-island/ui storybook",
     "visual": "playwright test -c e2e/playwright.visual.config.ts",
     "soak": "pnpm browsers && playwright test -c e2e/soak/playwright.soak.config.ts",
+    "perf:report": "pnpm browsers && playwright test -c e2e/perf/playwright.perf.config.ts",
     "soak:report": "node e2e/soak/report.mjs",
     "soak:accept": "node e2e/soak/accept-run.mjs",
     "visual:update": "node scripts/visual-update.mjs",
