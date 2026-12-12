@@ -6,7 +6,6 @@ import {
   seedLocalChild,
   seedLocalEvents,
 } from '../fixtures/localChild';
-import { quietNarration } from '../fixtures/quietNarration';
 import { waiting } from '../fixtures/workshopPlay';
 import { playRequest } from '../soak/play';
 
@@ -33,8 +32,8 @@ import { playRequest } from '../soak/play';
 //   sessions. Every item is answered right in its real widget (the soak's answerer,
 //   e2e/soak/play.ts).
 //
-// Time: the page runs on Playwright's clock (running, not paused), and no line is spoken in real
-// time (the audio manifest is not served). Only the wind-down moves the clock to the budget.
+// Time: the page runs on Playwright's clock (running, not paused), and the recorded lines play in
+// real time, as a child hears them. Only the wind-down moves the clock to the budget.
 
 const CHILD = {
   id: '019c0000-0000-7000-8000-00000000e4a1',
@@ -89,7 +88,8 @@ test('golden journey 4: a returning child completes requests in three themed wor
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await quietNarration(page);
+  // The recorded narration plays (no quietNarration): a kindergartner without text labels answers
+  // once the prompt has been said (02 §5.3), so the 10 s below holds the prompt's real clip.
   await page.clock.install();
   await keepMeasures(page);
   await seedLocalChild(page, CHILD);
