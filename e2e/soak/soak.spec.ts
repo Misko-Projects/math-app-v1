@@ -277,7 +277,7 @@ for (const grade of GRADES) {
         await rec.note('home-again');
         await page.waitForTimeout(1500);
         // The island's exit: the session ends (`child-exit`) and the picker shows.
-        await page.getByTestId('child-home').getByRole('button', { name: 'Go home' }).click();
+        await page.getByTestId('child-home').getByRole('button', { name: 'All done' }).click();
         await expect(
           page.getByRole('button', { name: CHILDREN[grade].name, exact: true }),
         ).toBeVisible({ timeout: 60_000 });

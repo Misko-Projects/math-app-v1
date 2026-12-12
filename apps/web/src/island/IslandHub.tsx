@@ -33,7 +33,6 @@ import {
   Guide,
   guideById,
   guideLabel,
-  HomeButton,
   IconButton,
   IslandScene,
   icons,
@@ -878,14 +877,23 @@ export function IslandHub({
       data-verifying={verifying.join(' ') || undefined}
     >
       <main className="absolute inset-0">
-        {/* The top row: Home (back to "Who is playing?") and the guide's line with its speaker,
+        {/* The top row: All done (back to "Who is playing?") and the guide's line with its speaker,
             in the room left of the column. */}
         <div
           className="pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(max(1rem,env(safe-area-inset-right))+var(--home-column)+12px)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
           data-room="top"
         >
           <div className="flex shrink-0 items-center gap-4">
-            <HomeButton onPress={() => void goHome()} />
+            {/* "All done" ends the play session and leaves for "Who is playing?". Not the house:
+                every other Home (a workshop, the festival, the placement) goes back to the island,
+                and a kindergartner reads the picture, not the label (#35). The tick is the kit's
+                "done" (the decorate tray, the island's name). */}
+            <IconButton
+              label="ui.btn.done"
+              icon={<icons.CheckIcon tone="navy" />}
+              tone="wood"
+              onPress={() => void goHome()}
+            />
           </div>
           <div
             className="flex min-w-0 flex-1 items-center justify-center gap-1"

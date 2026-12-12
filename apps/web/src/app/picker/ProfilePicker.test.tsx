@@ -172,7 +172,7 @@ describe('<ProfilePicker>', () => {
 
     // Home ends the session (child-exit) and returns to the picker.
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Go home' }));
+      fireEvent.click(screen.getByRole('button', { name: 'All done' }));
     });
     await screen.findByRole('button', { name: 'Mia' });
     expect(router.state.location.pathname).toBe('/');
