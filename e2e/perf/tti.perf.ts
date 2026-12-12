@@ -50,7 +50,8 @@ const CHILDREN: { label: string; child: LocalChild }[] = [
 const TARGETS = {
   picker: '[data-testid="tap-to-start"]',
   island: '[data-testid="requests"] [data-request]',
-  widget: '.ni-widget',
+  // The widget itself, loaded: WidgetHost draws .ni-widget around a loading mark first.
+  widget: '.ni-widget:not(:has(.ni-widget__loading))',
 } as const;
 type Target = keyof typeof TARGETS;
 
