@@ -15,6 +15,8 @@ export const OUT = fileURLToPath(new URL('./out/', import.meta.url));
 export interface Note {
   t: number;
   what: string;
+  /** The wall clock (epoch ms) when it was noted: lines a note up with the run's video. */
+  wall?: number;
   data?: unknown;
 }
 
@@ -107,7 +109,7 @@ export class Recorder {
   }
 
   async note(what: string, data?: unknown): Promise<void> {
-    this.file.notes.push({ t: await this.now(), what, data });
+    this.file.notes.push({ t: await this.now(), what, data, wall: Date.now() });
   }
 
   /** Takes what the probe gathered so far (keeps the page's arrays short). */

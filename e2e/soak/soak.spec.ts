@@ -257,6 +257,8 @@ for (const grade of GRADES) {
         await rec.note('routed', { wanted: w.id, playedIn: log.workshop });
         expect(log.end, log.stuck ?? '').toBe('summary');
         expect(await settleHome(page)).not.toBeNull();
+        // Back on the island: a film of the request (#34) runs from request-start to here.
+        await rec.note('home-again');
         await page.waitForTimeout(1500);
         // The island's exit: the session ends (`child-exit`) and the picker shows.
         await page.getByTestId('child-home').getByRole('button', { name: 'Go home' }).click();
