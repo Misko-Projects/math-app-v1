@@ -38,7 +38,6 @@ Wait until the terminal shows `Local:   http://localhost:5173/`, then open that 
 
 The first `pnpm dev` also prints a few messages that look like problems but are expected:
 
-- Vite's note about `configLoader: 'native'`;
 - wrangler asking whether to apply a migration, and answering yes by itself;
 - `Scheduled Workers are not automatically triggered during local development`;
 - `Network: use --host to expose` (that is what `pnpm dev:lan` is for).

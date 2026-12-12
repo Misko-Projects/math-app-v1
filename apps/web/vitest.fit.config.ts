@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
 import { defineProject } from 'vitest/config';
-import { contentAssets } from './content-assets';
+import { contentAssets } from './content-assets.ts';
 
 // The pier fit check (#12): every template in the Practice Pier's workshop area, in Chromium, at
 // the two supported landscape viewports. Part of `pnpm test`; it needs `pnpm content:build`

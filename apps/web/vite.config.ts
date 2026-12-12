@@ -4,8 +4,8 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { contentAssets } from './content-assets';
-import { thirdPartyLicenses } from './third-party-licenses';
+import { contentAssets } from './content-assets.ts';
+import { thirdPartyLicenses } from './third-party-licenses.ts';
 
 // Palette (05 §11); mirrors the design tokens in packages/ui/src/tokens/theme.css.
 const THEME_COLOR = '#3f5e8a';
