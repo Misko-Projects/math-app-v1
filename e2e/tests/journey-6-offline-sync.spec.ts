@@ -47,7 +47,7 @@ async function storehouse(page: Page): Promise<Record<string, Pile>> {
         li.getAttribute('data-material') ?? '',
         {
           count: Number(li.getAttribute('data-count')),
-          badges: [...li.querySelectorAll('[data-badge]')].map(
+          badges: Array.from(li.querySelectorAll('[data-badge]')).map(
             (b) => b.getAttribute('data-badge') ?? '',
           ),
         },

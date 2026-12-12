@@ -158,7 +158,7 @@ test('golden journey 4: a returning child completes requests in three themed wor
         .locator('li')
         .evaluateAll((lis) =>
           lis.map((li) =>
-            [...li.querySelectorAll('[data-picture], [data-place]')]
+            Array.from(li.querySelectorAll('[data-picture], [data-place]'))
               .map((e) => e.getAttribute('data-picture') ?? `place:${e.getAttribute('data-place')}`)
               .join('+'),
           ),
