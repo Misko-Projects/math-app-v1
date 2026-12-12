@@ -1,7 +1,60 @@
 # Privacy
 
-This file grows as Number Island's features land. Each section states only what the code does
-today. The full data inventory, retention and deletion notes (08 §7–§8) are still to come.
+This page describes what the Number Island software stores and sends, as the code does it today
+(spec 08 §7–§8, 07). It describes the software; it is not legal advice, and it does not say that
+running the game meets any law.
+
+**If you host this for children outside your own family, you become an operator under COPPA and
+similar laws.** Each copy is run by the family that installs it; nobody else receives its data.
+
+## What is stored
+
+On the family's computer (the server's database, `apps/api/.wrangler/state/v3/d1/`; tables in
+`apps/api/src/db/schema.ts`):
+
+- **The family:** its name, and the parent passphrase and PIN as salted PBKDF2 hashes, never as
+  typed.
+- **Each child:** first name or nickname, birth year, grade, the character's look (ids from the
+  character creator's lists) and the guide chosen. No email, photo, voice or location.
+- **Play:** every answer and game event the devices send, with the device and the time.
+- **Settings:** the family's and each child's settings.
+- **Devices:** each paired device's name, when it was added and last seen, and a hash of its
+  token. Pairing codes are kept as hashes for 10 minutes.
+- **Parent sessions:** a hash of each session, until it expires (12 hours after login).
+- **Rate limits:** counts of recent tries, keyed by a hash of the address or device, never the
+  address itself.
+- **AI usage and cache:** see [AI services](#ai-services-server) below.
+
+On each device, in its browser storage for the game's address (`apps/web/src/data/`):
+
+- a copy of the family's play, settings and children, kept in step with the server;
+- a picture password, if a parent set one, as a salted hash (a convenience lock, not a security
+  boundary);
+- the AI log and saved AI summaries described below, never synced;
+- recent errors, for the diagnostics page in the parent area, never sent anywhere.
+
+The game loads no third-party scripts, fonts, analytics or crash reporters. Fonts, sounds and
+narration ship with the game ([`../LICENSES-ASSETS.md`](../LICENSES-ASSETS.md)).
+
+## How long it is kept
+
+- Play, settings and profiles: until they are deleted (below).
+- Parent sessions: 12 hours; the in-app parent gate: 10 minutes idle. Pairing codes: 10 minutes.
+- Cached AI replies on the server: 30 days. A reply older than that is never used again. It is
+  deleted when a newer reply of the same kind is saved, and by the server's daily run, which
+  runs on a deployment's schedule but not under `pnpm dev` (`apps/api/src/ai/feedback/cache.ts`).
+- The AI log on a device: 90 days.
+
+## Deleting data
+
+- **One device's copy:** clear the browser's site data for the game's address on that device.
+  The family's data stays on the computer, and the device can join again with a code.
+- **A device's access:** in the parent area, **Family and this device**, **Remove** it.
+- **One child:** the server can delete a child and every event of theirs, and tells every device
+  to do the same at its next sync (`DELETE /api/children/:id`, parent only). The parent area has
+  no button for it yet.
+- **Everything:** stop the game and run `pnpm db:reset`, which deletes the computer's database,
+  then clear the site data on each device. Backup files you saved are separate: delete them too.
 
 ## AI services (server)
 
@@ -39,10 +92,15 @@ consent (`POST /api/ai/consent`); a paired device alone cannot.
   or device id with it. It keeps monthly usage totals (calls, tokens, estimated cost) per family
   and day for the spending cap (`AI_MONTHLY_BUDGET_USD`, 10 US dollars a month by default).
 - **At the provider:** requests to OpenAI ask it not to store the response (`store: false`).
-  OpenAI says API data is not used for training unless you opt in, and abuse monitoring logs are
-  kept for up to 30 days. Anthropic says API data is not used for training and is deleted within
-  30 days. A photo for a look (below) goes to Anthropic only, never to OpenAI, under the same
-  statement.
+  OpenAI says data sent to its API is not used to train its models unless you opt in, and its
+  abuse monitoring logs, which may hold prompts and responses, are kept for up to 30 days, or
+  longer when the law requires it or to protect its services or others from harm
+  ([OpenAI, "Data controls in the OpenAI platform"](https://developers.openai.com/api/docs/guides/your-data),
+  read 2026-12-12). Anthropic says it does not, by default, use API inputs and outputs for
+  training, and deletes them within 30 days, except when it must keep them longer to enforce its
+  usage policy or by law ([Anthropic Privacy Center](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data),
+  read 2026-12-12). A photo for a look (below) goes to Anthropic only, never to OpenAI, under the
+  same statement. Families must use billed API keys.
 
 **Feedback hints on the tablet** (07 §2, §7). The hint code loads only while the family's switch
 is on. A parent turns the hints on in Settings or in the setup wizard; both post the parent's

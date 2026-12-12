@@ -1,0 +1,168 @@
+# Running Number Island at home
+
+This page is for a parent who wants the game running at home for everyday play, after trying the
+[quick start in the README](../README.md#quick-start). Every command runs in a terminal, in the
+`math-app-v1` folder you cloned.
+
+## A computer that stays on
+
+The family's island lives on one computer: a desktop, a laptop that stays plugged in, or a small
+home server. Tablets play from it over the home network, so it must be on and running the game
+while the children play. It needs Node 24, pnpm 10 and git, as in the quick start.
+
+Each device keeps its own copy of the family's play and sends it to the computer when it can reach
+it (every minute while open, and after each request in the game).
+
+## Two ways to run it
+
+| Command | Who can play | What it is |
+|---|---|---|
+| `pnpm dev:lan` | this computer and tablets on the home network, at `http://<computer-address>:5173` | the development server, open to the home network |
+| `pnpm dev:https` | the same, at `https://<computer-address>:5173` | the same, with a certificate made on this computer |
+| `pnpm preview:full` | this computer only, at `http://localhost:8787` | the built game, as it would be deployed |
+
+`<computer-address>` is the computer's address on the home network; its network settings show it.
+
+**For tablets, use `pnpm dev:lan`.** It is the only way a tablet can reach the game today.
+`pnpm preview:full` builds the game first and then serves it on this computer only: a tablet cannot
+open it.
+
+What this means on a tablet:
+
+- The tablet plays while the computer is running the game. If the computer is off, the game does
+  not open on the tablet.
+- Nothing is kept on the tablet for offline play, and there is no app install. A browser keeps a
+  game for offline play only when it comes from the same device or over HTTPS with a certificate
+  the tablet trusts. `pnpm dev:lan` is plain HTTP, and the certificate of `pnpm dev:https` is one
+  the tablet does not trust.
+- You can still add the page to the home screen from the browser's menu, as a shortcut. It opens
+  the same page and still needs the computer.
+- With `pnpm dev:https`, the tablet's browser warns that the connection is not private the first
+  time. That is the certificate made on this computer; continue only on your own network.
+
+On the computer itself, `pnpm preview:full` keeps the game for offline play in that browser after
+the first visit.
+
+Stop any of them with `Ctrl+C`. Only one can run at a time, because they share the ports 5173 and
+8787 and the same database.
+
+## Tablets joining the family
+
+1. Start the game with `pnpm dev:lan` on the computer.
+2. On the tablet, open `http://<computer-address>:5173` and choose **Join with a code**.
+3. On a device that is already set up (the computer's browser, for example), open the parent area:
+   press and hold the grown-ups' lock for 2 seconds, then type the parent PIN. Go to
+   **Family and this device** and tap **Pair a new device**. It shows a 6-digit code that works
+   for 10 minutes, once.
+4. Type the code and a name for the tablet, then **Join**.
+
+The children arrive on the tablet with its first sync. If the parent area there says
+"No children on this island yet", tap **Sync now**. The same page lists the family's devices and
+can remove one.
+
+On an Amazon Kids profile that limits websites, the game's address must be on the profile's list
+of allowed sites. Nobody has checked this on a real Kids profile yet: it is on the owner checklist
+in [`PLAYTEST.md`](PLAYTEST.md).
+
+## Where the data is
+
+| What | Where |
+|---|---|
+| The family, devices, every child's play, settings, AI usage | on the computer, in `apps/api/.wrangler/state/v3/d1/` (one database for `pnpm dev`, `pnpm dev:lan`, `pnpm dev:https` and `pnpm preview:full`) |
+| Each device's own copy | in that device's browser storage for the game's address |
+| API keys | `~/.config/math-app-v1/secrets.env`, copied to `apps/api/.dev.vars` by `pnpm secrets:link` |
+
+`apps/api/.wrangler/` and `apps/api/.dev.vars` are ignored by git: git commands that update the
+code leave them alone. Two commands delete the database on purpose: `pnpm db:reset`, and
+`git clean -fdx` (which deletes every file git ignores). Do not run them on your family's copy.
+
+## Backups
+
+There are two kinds, and both are worth having.
+
+**A backup file from the parent area.** Open the parent area, go to **Family and this device** and
+choose **Save a backup file**. It saves one JSON file with the family's children, settings and
+every answer they have given, as this device holds them. Keep it somewhere private: it holds the
+children's names.
+
+**A copy of the computer's database.** Stop the game first (`Ctrl+C`), then:
+
+```sh
+mkdir -p ../island-backups
+cp -R apps/api/.wrangler/state/v3/d1 "../island-backups/d1-$(date +%Y-%m-%d)"
+```
+
+This copies the whole database folder next to the `math-app-v1` folder, under the date.
+
+## Restoring
+
+**From a backup file.** In the parent area, **Family and this device**, choose
+**Restore from a backup file**. A restore adds what is missing: nothing on the device is deleted,
+and for each child's settings and the family's the newer copy is kept. It cannot be undone. Other
+devices get the restored play at their next sync. On a computer set up afresh, finish the setup
+wizard first, then restore: the file's children and play join the new family.
+
+**From a copy of the database.** Stop the game, then replace the folder with the copy (use the date
+of the copy you want):
+
+```sh
+rm -rf apps/api/.wrangler/state/v3/d1
+cp -R ../island-backups/d1-2026-12-01 apps/api/.wrangler/state/v3/d1
+```
+
+Start the game again. Devices that played after that copy was made still hold their newer play and
+send it at their next sync.
+
+## Updating to a newer version
+
+Stop the game, make a copy of the database (above), then:
+
+```sh
+git pull
+pnpm i
+pnpm dev:lan
+```
+
+`pnpm dev`, `pnpm dev:lan`, `pnpm dev:https` and `pnpm preview:full` apply any new database
+changes by themselves before they start, and keep the family's data.
+
+## When a tablet shows an older version
+
+Over `pnpm dev:lan` the tablet loads the game from the computer each time, so reloading the page
+shows the new version. If it does not, close the game's tab and open the address again.
+
+On the computer with `pnpm preview:full`, the browser keeps the game. A new version waits until
+every window of the game is closed, and starts the next time it is opened: the children never see
+an update in the middle of play.
+
+A device whose game is older than the computer's keeps working and syncing. If a backup file comes
+from a newer version, the restore says so: update the game on that device first.
+
+## The secrets file
+
+The keys live in one file outside the repository: `~/.config/math-app-v1/secrets.env`. Make it
+readable only by you:
+
+```sh
+mkdir -p ~/.config/math-app-v1
+touch ~/.config/math-app-v1/secrets.env
+chmod 600 ~/.config/math-app-v1/secrets.env
+```
+
+Then add the keys you have, one per line, in a text editor:
+
+```sh
+OPENAI_API_KEY=...
+ANTHROPIC_API_KEY=...
+```
+
+Run `pnpm secrets:link`, then restart the game. It copies only those two keys to
+`apps/api/.dev.vars` and prints their names, never their values. To use a file somewhere else,
+set `MATH_APP_SECRETS` to its path when you run it. To stop using a key, delete its line and run
+`pnpm secrets:link` again; with no keys left it removes `apps/api/.dev.vars`. If you delete the
+whole secrets file instead, also delete `apps/api/.dev.vars`, because `pnpm secrets:link` leaves it
+in place when it finds no file.
+
+Use API keys from a billed account. The game spends at most 10 US dollars a month on AI by default
+(`AI_MONTHLY_BUDGET_USD` in `apps/api/wrangler.jsonc`). What each feature sends is in
+[`PRIVACY.md`](PRIVACY.md).
