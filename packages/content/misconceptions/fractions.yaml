@@ -323,3 +323,82 @@ misconceptions:
       - params: { kind: benchmark, bench: half, symbols: true, shape: bar, num: 3, den: 8 }
         response: { kind: choice, id: right }
         match: false
+
+  # K02 (#17) slice 7c: tenths and hundredths (DEC.01–DEC.03, dec.place). Each feedback line is
+  # linked only where it is true: the comparison rules read compare and "type the greater" items,
+  # the place rules read typed decimals (never the grid count or the line, typed in hundredths).
+  - id: MC.decimal-longer-is-larger
+    name: Thinks the decimal with more digits is larger (0.25 > 0.5)
+    detect: { kind: answer, rule: decimalLongerIsLarger }
+    appliesTo: { generators: [dec.place] }
+    skills: [DEC.03]
+    remediation: [DEC.02]
+    feedback: fb.mc.decimal-longer-is-larger
+    priority: 50
+    parentTip: >-
+      Use coins: five tenths of a dollar is fifty cents, and twenty-five hundredths is twenty-five
+      cents. More digits does not mean more money.
+    examples:
+      - params: { hundredths: 50, other: 25, pair: longer-smaller, swap: false, mode: compare }
+        response: { kind: choice, id: "<" }
+        match: true
+      - params: { hundredths: 50, other: 25, pair: longer-smaller, swap: false, mode: compare }
+        response: { kind: choice, id: ">" }
+        match: false
+
+  - id: MC.decimal-zero-on-end
+    name: Thinks a zero on the end changes a decimal (0.50 > 0.5)
+    detect: { kind: answer, rule: decimalZeroOnEnd }
+    appliesTo: { generators: [dec.place] }
+    skills: [DEC.03]
+    remediation: [DEC.02]
+    feedback: fb.mc.decimal-zero-on-end
+    priority: 50
+    parentTip: >-
+      Five dimes and fifty pennies are the same money. Writing 0.5 as 0.50 is the same as saying
+      five tenths as fifty hundredths.
+    examples:
+      - params: { hundredths: 50, other: 50, pair: equal, swap: false, mode: compare }
+        response: { kind: choice, id: "<" }
+        match: true
+      - params: { hundredths: 50, other: 50, pair: equal, swap: false, mode: compare }
+        response: { kind: choice, id: "=" }
+        match: false
+
+  - id: MC.decimal-place-shift
+    name: Writes a decimal one place off (0.3 as 3 or 0.03, 0.05 as 0.5, 0.47 as 4.7)
+    detect: { kind: answer, rule: decimalPlaceShift }
+    appliesTo: { generators: [dec.place] }
+    skills: [DEC.01, DEC.02]
+    remediation: [DEC.01]
+    feedback: fb.mc.decimal-place-shift
+    priority: 40
+    parentTip: >-
+      Say the number as a fraction: "three tenths". Tenths take the first place after the dot and
+      hundredths the second, so three tenths is 0.3 and five hundredths is 0.05.
+    examples:
+      - params: { hundredths: 30, places: 1, mode: read }
+        response: { kind: number, value: 3 }
+        match: true
+      - params: { hundredths: 30, places: 1, mode: read }
+        response: { kind: number, value: 0.4 }
+        match: false
+
+  - id: MC.decimal-fraction-parts
+    name: Writes a fraction as its two numbers with a dot between (3/10 as 3.10)
+    detect: { kind: answer, rule: decimalFractionParts }
+    appliesTo: { generators: [dec.place] }
+    skills: [DEC.01, DEC.02]
+    remediation: [DEC.01]
+    feedback: fb.mc.decimal-fraction-parts
+    priority: 40
+    parentTip: >-
+      Ask what the bottom number of the fraction says: the whole is cut into tenths. Then the top
+      number says how many tenths, and that is the digit after the dot.
+    examples:
+      - params: { hundredths: 30, places: 1, mode: write }
+        response: { kind: number, value: 3.1 }
+        match: true
+      - params: { hundredths: 30, places: 1, mode: write }
+        response: { kind: number, value: 0.3 }
+        match: false

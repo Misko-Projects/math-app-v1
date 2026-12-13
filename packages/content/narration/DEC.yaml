@@ -1,0 +1,45 @@
+# K02 slice 7c (#17): tenths and hundredths (DEC.01–DEC.03). A decimal is shown as written (0.3,
+# 0.47) and spoken as the fraction it is ("three tenths", "forty-seven hundredths"; 03 §8.3),
+# never "zero point three".
+sk.DEC.01.intro:
+  text: "Cut one whole into ten equal parts: each part is one tenth. We write tenths after a dot."
+  level: "3"
+sk.DEC.02.intro:
+  text: "Cut each tenth into ten again: a whole is a hundred hundredths. Hundredths take two places after the dot."
+  level: "3"
+sk.DEC.03.intro:
+  text: "To compare decimals, write both in hundredths. The one with more hundredths is greater."
+  level: "3"
+tp.DEC.01.t1.prompt:
+  text: "Make {v|dec:1} with the pieces. The big square is one whole."
+  level: "3"
+tp.DEC.01.t2.prompt:
+  text: "The line goes from 0 to 1. What number is at the flag? Type it as a decimal."
+  level: "3"
+tp.DEC.01.t3.prompt:
+  text: "The bar is one whole. How much of it is shaded? Type it as a decimal."
+  level: "3"
+tp.DEC.01.t4.prompt:
+  text: "Write the fraction as a decimal."
+  level: "3"
+tp.DEC.02.t1.prompt:
+  text: "Make {v|dec:2} with the pieces. The big square is one whole."
+  level: "3"
+tp.DEC.02.t2.prompt:
+  text: "The big square is one whole. One small square is one hundredth. How many hundredths are shaded?"
+  level: "3"
+tp.DEC.02.t3.prompt:
+  text: "Write the fraction as a decimal."
+  level: "3"
+tp.DEC.02.t4.prompt:
+  text: "Write {t} tenths and {o} hundredths as a decimal."
+  level: "3"
+tp.DEC.03.t2.prompt:
+  text: "Compare the two numbers. Pick the sign that makes it true."
+  level: "3"
+tp.DEC.03.t1.prompt:
+  text: "The line goes from one tenth to the next. What number is at the flag? Type it as a decimal."
+  level: "3"
+tp.DEC.03.t3.prompt:
+  text: "Which is greater, {a|dec:1} or {b|dec:2}? Type the greater number."
+  level: "3"

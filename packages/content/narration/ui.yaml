@@ -3380,3 +3380,11 @@ ui.gift.caption:
 ui.milestone.caption:
   text: "Treasure chest"
   level: K
+# K02 slice 7c (#17): a decimal said as the fraction it is (03 §8.3), on a compare side or a
+# hundredths line: "five tenths", "forty-five hundredths", never "zero point".
+ui.widget.dec.1:
+  text: "{v|dec:1}"
+  level: "3"
+ui.widget.dec.2:
+  text: "{v|dec:2}"
+  level: "3"
