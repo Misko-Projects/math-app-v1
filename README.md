@@ -19,8 +19,8 @@ What v1 does not include:
 
 - a hosted service or an app store listing: you run it yourself;
 - offline play on a tablet over your home network (see [Play on a tablet](#play-on-a-tablet-at-home));
-- grades 4 and up;
-- a tested cloud deployment ([`docs/DEPLOY.md`](docs/DEPLOY.md) is a prepared recipe that nobody has run yet).
+- grades 4 and up (a small set of grade-4 stretch skills exists; the grade-4 curriculum is not covered);
+- a cloud deployment run for you ([`docs/DEPLOY.md`](docs/DEPLOY.md) is a recipe for putting the game on Cloudflare yourself, and the game has been deployed with it).
 
 ## Quick start
 
@@ -89,7 +89,7 @@ The family's data lives on the computer, in `apps/api/.wrangler/state/v3/d1/`, a
 - [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md): running it at home for real use, backups, updates
 - [`docs/PLAYTEST.md`](docs/PLAYTEST.md): a three-day playtest for each child, and the checks only a parent can do
 - [`docs/PRIVACY.md`](docs/PRIVACY.md): what is stored, what the AI features send, and how to delete it
-- [`docs/DEPLOY.md`](docs/DEPLOY.md): a prepared, untested recipe for Cloudflare
+- [`docs/DEPLOY.md`](docs/DEPLOY.md): the recipe for Cloudflare that the game has been deployed with
 - [`LICENSES-ASSETS.md`](LICENSES-ASSETS.md): fonts, sounds, art and libraries, with their licences
 - [`AGENTS.md`](AGENTS.md): commands and rules for contributors; [`docs/spec/`](docs/spec/README.md) is the full specification
 
