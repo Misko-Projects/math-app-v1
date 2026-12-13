@@ -6270,3 +6270,131 @@ describe.each(K_FIT_VIEWPORTS)('the number bonds of #36 fit the pier at %s', (vi
     expect(failing).toEqual([]);
   });
 });
+
+// K02 slice 7b (#17): the evidence screens at 960 × 600: the thinnest to-scale part, the four-part
+// schematic, a hint picture with one product written, the thermometer read with the Minus key, which
+// is colder, a hop across zero, the tightest to-scale split, and a wrong answer with its line. Each
+// fits, and its smallest text is measured. `VITE_FIT_SHOTS=s7b` saves the screens.
+describe('stretch rows (#17 slice 7b): the evidence screens fit, no text under 14 px', () => {
+  /** The smallest rendered text on screen: HTML by font size, SVG text by its drawn size. */
+  const smallestText = (scope = 'body') => {
+    let min = Number.POSITIVE_INFINITY;
+    let what = '';
+    for (const el of document.querySelectorAll<Element>(`${scope} *`)) {
+      const own = [...el.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent ?? '')
+        .join('')
+        .trim();
+      if (!own) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+      // SVG text: its drawn box (about one em tall), whatever the viewBox scale. HTML: its font
+      // size times any scale a picture applies (drawn height over layout height).
+      const layout = el instanceof HTMLElement ? el.offsetHeight : 0;
+      const px =
+        el instanceof SVGGraphicsElement
+          ? r.height
+          : Number.parseFloat(cs.fontSize) * (layout > 0 ? r.height / layout : 1);
+      if (px < min) {
+        min = px;
+        what = own.slice(0, 24);
+      }
+    }
+    return { px: Math.round(min * 10) / 10, what };
+  };
+
+  async function screen(id: string, name: string, minPx = 14) {
+    expect(await measure(id), `${id} ${name}`).toEqual([]);
+    for (let i = 0; i < 6; i += 1) await frame();
+    // The whole screen, then the picture and the widget alone (the new labels and numerals).
+    for (const scope of ['body', '.ni-widget', '[data-testid="pier-hint-picture"]']) {
+      const s = smallestText(scope);
+      console.info(`s7b ${id} ${name} [${scope}]: smallest text ${s.px} px ("${s.what}")`);
+      expect(s.px, `${id} ${name}: "${s.what}"`).toBeGreaterThanOrEqual(minPx);
+    }
+    if (SHOTS.includes('s7b')) await page.screenshot({ path: `__fit__/${id}-${name}-960x600.png` });
+  }
+
+  const tpl = (id: string) => content.store.graph.templates[id] as ItemTemplate;
+
+  async function withPicture(id: string, item: GeneratedItem, name: string) {
+    const picture = item.hints.find((h) => h.overlay && h.overlay.kind !== 'none')?.overlay;
+    if (!picture) throw new Error(`${id}: no hint picture`);
+    show(item, ageModeOf(tpl(id)), { picture });
+    let card: HTMLElement | null = null;
+    for (let i = 0; i < SETTLE_LIMIT_FRAMES && !card?.querySelector('.ni-stimulus'); i += 1) {
+      await frame();
+      card = document.querySelector<HTMLElement>('[data-testid="pier-hint-picture"]');
+    }
+    expect(card ? cardMisfits(card) : ['no card'], `${id} ${name}`).toEqual([]);
+    await screen(id, name);
+  }
+
+  it('MUL.19.t1: 9 × 48, the ones part at a sixth of the whole, labelled', async () => {
+    await page.viewport(960, 600);
+    const id = 'MUL.19.t1';
+    show(engine.generateItemFromParams(tpl(id), { a: 48, b: 9 }), ageModeOf(tpl(id)));
+    await screen(id, 'thinnest-part');
+  });
+
+  it('MUL.20.t1: 9 × 9,999, four parts not to scale', async () => {
+    await page.viewport(960, 600);
+    const id = 'MUL.20.t1';
+    show(engine.generateItemFromParams(tpl(id), { a: 9999, b: 9 }), ageModeOf(tpl(id)));
+    await screen(id, 'schematic');
+  });
+
+  it('MUL.20.t2: the hint picture writes one other product in its part', async () => {
+    await page.viewport(960, 600);
+    const id = 'MUL.20.t2';
+    const item = engine.generateItemFromParams(tpl(id), { a: 2316, b: 4, blank: 1 });
+    await withPicture(id, item, 'hint-written');
+  });
+
+  it('CMP.14.t2: the thermometer read, −14 typed with the Minus key', async () => {
+    await page.viewport(960, 600);
+    const id = 'CMP.14.t2';
+    show(engine.generateItemFromParams(tpl(id), { target: -14 }), ageModeOf(tpl(id)));
+    await page.getByRole('button', { name: 'Minus' }).click();
+    await userEvent.keyboard('14');
+    await screen(id, 'minus-typed');
+  });
+
+  it('CMP.14.t3: which is colder, −7 or −4', async () => {
+    await page.viewport(960, 600);
+    const id = 'CMP.14.t3';
+    show(engine.generateItemFromParams(tpl(id), { target: -7, warmer: 3 }), ageModeOf(tpl(id)));
+    await screen(id, 'colder');
+  });
+
+  it('CMP.14.t4: one more than −1, the hop across zero', async () => {
+    await page.viewport(960, 600);
+    const id = 'CMP.14.t4';
+    show(engine.generateItemFromParams(tpl(id), { start: -1 }), ageModeOf(tpl(id)));
+    expect(await measure(id)).toEqual([]);
+    const hop = document.querySelector<HTMLButtonElement>('.ni-nlj__jump');
+    if (!hop) throw new Error('no hop button');
+    await userEvent.click(hop);
+    await screen(id, 'hop-zero');
+  });
+
+  it('MUL.19.t1: 2 × 12, the tightest to-scale split (the ones part a sixth)', async () => {
+    await page.viewport(960, 600);
+    const id = 'MUL.19.t1';
+    show(engine.generateItemFromParams(tpl(id), { a: 12, b: 2 }), ageModeOf(tpl(id)));
+    await screen(id, 'tightest');
+  });
+
+  it('CMP.14.t2: −14 read as 14, with the negative-mirror line', async () => {
+    await page.viewport(960, 600);
+    const id = 'CMP.14.t2';
+    const item = engine.generateItemFromParams(tpl(id), { target: -14 });
+    show(item, ageModeOf(tpl(id)));
+    await userEvent.keyboard('14');
+    show(item, ageModeOf(tpl(id)), { line: { say: 'fb.mc.negative-mirror' } }, undefined, true);
+    await screen(id, 'wrong-mirror');
+  });
+});
