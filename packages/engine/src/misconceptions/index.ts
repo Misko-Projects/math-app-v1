@@ -66,6 +66,7 @@ import { keywordMoreMeansAdd } from './rules/keywordMoreMeansAdd';
 import { letterPosition } from './rules/letterPosition';
 import { linePlotPositionAsCount, linePlotWrongStack } from './rules/linePlot';
 import { minuteHandAsMinutes } from './rules/minuteHandNumber';
+import { onePartMultiplied, zeroPlaceSkipped } from './rules/multidigit';
 import {
   addInsteadOfMultiply,
   doubleOnce,
@@ -74,6 +75,7 @@ import {
   tensDropped,
   timesZeroKeeps,
 } from './rules/multiplication';
+import { negativeMirror, negativeOrder, zeroSkipped } from './rules/negatives';
 import { offByOneCounting } from './rules/offByOneCounting';
 import { patternRestart } from './rules/patternRestart';
 import { perceptualSize } from './rules/perceptualSize';
@@ -189,6 +191,13 @@ const RULES: Record<string, MisconceptionRule> = {
   doubleOnce: doubleOnce,
   tensDropped: tensDropped,
   partialProductDropped: partialProductDropped,
+  // K02 (#17) slice 7b: many digits times one digit
+  onePartMultiplied: onePartMultiplied,
+  zeroPlaceSkipped: zeroPlaceSkipped,
+  // K02 (#17) slice 7b: numbers below zero
+  negativeMirror: negativeMirror,
+  negativeOrder: negativeOrder,
+  zeroSkipped: zeroSkipped,
   // K02 (#17) slice 3c: division facts and missing factors
   multiplyInsteadOfDivide: multiplyInsteadOfDivide,
   toldNumberBack: toldNumberBack,

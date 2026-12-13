@@ -9,6 +9,9 @@
 // 100 (CNT.17, 199 → 200), and a number pad with the `groups` representation (CNT.11) shows the
 // sequence as plates of `step` objects counted from the first plate (start = step, hide last, 2–6
 // plates): "how many in all?" asks the last term.
+// #17 slice 7b (CMP.14): `cross: zero` is one hop of 1 on a −10 … 10 line (number-line-jump `next`,
+// the landing typed with the sign key) where a number below zero is in play: a term is below 0,
+// or the hop lands on 0 ("one less than 1").
 // Formats: numeral-pick, number-pad, hundred-chart, order, number-line-jump.
 
 import type {
@@ -69,6 +72,10 @@ export function chartFor(lo: number, hi: number): { first: number; rows: number 
 /** The `groups` picture (CNT.11): at most this many plates, each of at most this many objects. */
 export const MAX_PLATES = 6;
 export const MAX_PER_PLATE = 5;
+
+/** The jump line of a `cross: zero` item (CMP.14): −10 … 10. */
+export const ZERO_LINE_MIN = -10;
+export const ZERO_LINE_MAX = 10;
 
 const crosses = (lo: number, hi: number, unit: number): boolean =>
   Math.floor(lo / unit) !== Math.floor(hi / unit);
@@ -156,9 +163,9 @@ export const countSequence: GeneratorDef = {
     },
     cross: {
       type: 'string',
-      values: ['any', 'decade', 'century'],
+      values: ['any', 'decade', 'century', 'zero'],
       default: { kind: 'const', value: 'any' },
-      doc: 'decade (century): the terms from start to last must cross a multiple of 10 (100); redrawn otherwise',
+      doc: 'decade (century): the terms from start to last must cross a multiple of 10 (100); redrawn otherwise. zero (CMP.14): one hop of 1 on a −10 … 10 jump line with a term below 0 or landing on 0',
     },
     tens: {
       type: 'int',
@@ -197,6 +204,18 @@ export const countSequence: GeneratorDef = {
   accepts(p, t) {
     const start = asNum(p.start);
     const last = asNum(p.last);
+    if (p.cross === 'zero') {
+      const lo = Math.min(start, last);
+      return (
+        t.format === 'number-line-jump' &&
+        asNum(p.length, 1) === 1 &&
+        asNum(p.step, 1) === 1 &&
+        asNum(p.tens) === 0 &&
+        lo >= ZERO_LINE_MIN + 1 &&
+        Math.max(start, last) <= ZERO_LINE_MAX - 1 &&
+        (lo < 0 || last === 0)
+      );
+    }
     if (start < 0 || last < 0 || asNum(p.step, 1) <= 0) return false;
     // Tens then ones (CNT.20): a number pad, counting by ones after the tens.
     const tens = asNum(p.tens);
@@ -232,9 +251,10 @@ export const countSequence: GeneratorDef = {
     const next = terms[1] as number;
     const lo = Math.min(start, last);
     const hi = Math.max(start, last);
-    if (lo < 0) throw new RangeError('count.sequence: the sequence goes below 0');
+    const belowZero = params.cross === 'zero';
+    if (lo < 0 && !belowZero) throw new RangeError('count.sequence: the sequence goes below 0');
     const math = {
-      digits: Math.max(0, digitCount(hi) - 1),
+      digits: Math.max(0, digitCount(Math.max(-lo, hi)) - 1),
       'step.notOne': step !== 1 || tens === length ? 1 : 0,
       mixedSteps: tens > 0 && tens < length ? 1 : 0,
       backward: dir < 0 ? 1 : 0,
@@ -379,8 +399,8 @@ export const countSequence: GeneratorDef = {
           math,
           widget: {
             format: 'number-line-jump',
-            min: Math.max(0, lo - 2 * step),
-            max: hi + 3 * step,
+            min: belowZero ? ZERO_LINE_MIN : Math.max(0, lo - 2 * step),
+            max: belowZero ? ZERO_LINE_MAX : hi + 3 * step,
             ticksEvery: step,
             labelsEvery: step,
             start,
