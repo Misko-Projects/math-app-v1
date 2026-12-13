@@ -199,7 +199,7 @@ misconceptions:
         match: false
 
   - id: MC.negative-order
-    name: Takes the number below zero with more digits as warmer (−7 warmer than −2)
+    name: Picks the warmer of two numbers below zero as the colder one (−2 for −7)
     detect: { kind: answer, rule: negativeOrder }
     appliesTo: { generators: [numberline.place] }
     skills: [CMP.14]

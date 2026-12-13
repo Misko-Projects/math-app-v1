@@ -176,6 +176,12 @@ describe('slice 7b templates hold their bounds', () => {
           expect(w.min).toBeLessThan(0);
           expect(w.target, `${t.id} ${seed}`).toBeLessThan(0);
           expect(w.target).toBeGreaterThanOrEqual(w.min);
+          // A read target is never a labelled tick: the "?" would sit beside its printed answer
+          // (review #224: −10 on the thermometer).
+          if (w.mode === 'read') {
+            const labels = Number(item.params.labelsEvery);
+            expect((w.target - w.min) % labels, `${t.id} ${seed} ${w.target}`).not.toBe(0);
+          }
           const warmer = num(item, 'warmer');
           // Both temperatures below zero: never −2 against 2 (review #224).
           if (warmer > 0) expect(w.target + warmer, `${t.id} ${seed}`).toBeLessThan(0);

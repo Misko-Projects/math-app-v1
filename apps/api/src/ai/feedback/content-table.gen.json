@@ -1,5 +1,5 @@
 {
-  "contentVersion": "3a5bd0efeb8f9153",
+  "contentVersion": "743c1f978299ff92",
   "skills": {
     "ADD.01": "Join: add-to and put-together within 10 with objects",
     "ADD.02": "Fluency: add and subtract within 5",
@@ -319,7 +319,7 @@
     "MC.minute-hand-number": "Reads the long hand's number as the minutes (2:20 as 2:04)",
     "MC.multiply-instead-of-divide": "Multiplies the two numbers it sees where the sentence or story divides or a factor is missing",
     "MC.negative-mirror": "Takes a number below zero as the number as far above zero (−4 placed at 4)",
-    "MC.negative-order": "Takes the number below zero with more digits as warmer (−7 warmer than −2)",
+    "MC.negative-order": "Picks the warmer of two numbers below zero as the colder one (−2 for −7)",
     "MC.neighbour-fact": "Gives the answer of the next fact up or down (24 ÷ 4 → 5 or 7)",
     "MC.off-by-one-counting": "Skips an object or counts one twice",
     "MC.one-part-multiplied": "Multiplies only one place and carries the other places across unchanged",
@@ -1179,6 +1179,7 @@
     "perimeter",
     "pic",
     "pick",
+    "picks",
     "picture",
     "pictures",
     "pie",

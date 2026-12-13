@@ -873,6 +873,8 @@ templates:
       labelsEvery: 10
       mode: read
       vertical: true
+    # Never on the one labelled tick in range: the "?" would sit beside a printed −10.
+    constraints: ["target != -10"]
     difficulty: { base: -1.3 }
     narration:
       prompt: tp.CMP.14.t2.prompt

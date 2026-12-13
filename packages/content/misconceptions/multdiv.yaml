@@ -120,14 +120,19 @@ misconceptions:
       - params: { a: 4, b: 30, steps: true }
         response: { kind: numbers, values: [12, 34] }
         match: false
-      # Slice 7b: 3 × 36 taken digit by digit (3 × 3 + 3 × 6 = 27), the tens left as ones.
+      # Slice 7b: 3 × 36 by steps, the tens partial typed as 9 (3 × 3), its zero dropped.
+      - generator: mul.multidigit
+        params: { a: 36, b: 3, method: area, steps: true, blank: 0 }
+        response: { kind: numbers, values: [9, 18, 108] }
+        match: true
+      - generator: mul.multidigit
+        params: { a: 36, b: 3, method: area, steps: true, blank: 0 }
+        response: { kind: numbers, values: [90, 18, 108] }
+        match: false
+      # Not on a whole product: "put the zero back on" would turn 27 into 270 (review #224).
       - generator: mul.multidigit
         params: { a: 36, b: 3, method: area, steps: false, blank: 0 }
         response: { kind: number, value: 27 }
-        match: true
-      - generator: mul.multidigit
-        params: { a: 36, b: 3, method: area, steps: false, blank: 0 }
-        response: { kind: number, value: 100 }
         match: false
       # Not read past two parts: 4 × 2,316 digit by digit is 48, but the line names only tens.
       - generator: mul.multidigit

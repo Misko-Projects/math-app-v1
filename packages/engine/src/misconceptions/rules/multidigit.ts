@@ -2,8 +2,9 @@
 // names the wrong numbers it reads for every asked value: the product (number-pad), the partial
 // products and the total (`steps`), or one partial product (expanded-form fill). A wrong number
 // equal to the right one is dropped, so an item that cannot tell is not matched.
-// - MC.tens-dropped (with tensDropped): a part of tens multiplied without its zero:
-//   4 × 30 as 12, so 4 × 37 → 12 + 28 = 40; a partial 4 × 30 → 12.
+// - MC.tens-dropped (with tensDropped): a typed tens partial without its zero: 4 × 30 → 12
+//   (MUL.19 steps). Not on a whole product: its line says "Put the zero back on", which on 27
+//   for 3 × 36 would read as 270 (review #224).
 // - MC.partial-product-dropped (with partialProductDropped): one partial left out of the total.
 //   These two reuse the MUL.11 and MUL.07 lines ("Those are tens…", "Add the other part too"),
 //   which fit a two-part a (MUL.19) only, so they match no item whose a has three or more parts.
@@ -88,7 +89,7 @@ function multiRule(id: string, slips: Slips): MisconceptionRule {
 export const multiTensDropped = multiRule(
   'tensDropped',
   twoParts((m, x) => {
-    if (x === m.v) return [m.parts.reduce((s, p) => s + digitOf(p) * m.b, 0)];
+    if (x === m.v) return [];
     const i = m.partials.indexOf(x);
     return i >= 0 && (m.parts[i] as number) >= 10 ? [digitOf(m.parts[i] as number) * m.b] : [];
   }),

@@ -217,10 +217,11 @@ describe('slice 7b multiplication misconception rules', () => {
     );
   const num = (value: number) => ({ kind: 'number' as const, value });
 
-  it('tens-dropped: 4 × 37 → 40, a steps partial 4 × 30 → 12; never past two parts', () => {
+  it('tens-dropped: a steps partial 4 × 30 → 12; never a whole product; never past two parts', () => {
+    // "Put the zero back on" does not fit a whole product: 40 for 4 × 37 (review #224).
     const i = item(pad(), { a: 37, b: 4 });
-    expect(tensDropped.match(i, num(40))).toBe(true);
-    expect(tensDropped.match(i, num(148))).toBe(false);
+    expect(tensDropped.match(i, num(40))).toBe(false);
+    expect(tensDropped.applies?.(i)).toBe(false);
     const s = item(pad(), { a: 37, b: 4, steps: true });
     expect(tensDropped.match(s, { kind: 'numbers', values: [12, 28, 148] })).toBe(true);
     const f = item(tpl('expanded-form', 'pictorial', 'expanded'), {
