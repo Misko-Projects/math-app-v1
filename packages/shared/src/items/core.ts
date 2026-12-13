@@ -650,6 +650,15 @@ export function gridPartRect(
   return w * h === new Set(cells).size && w * h === cells.length ? { col, row, w, h } : null;
 }
 
+/** The places a `place-parts` picture can name, largest first. */
+export const PLACE_PART_PLACES = ['hundreds', 'tens', 'ones'] as const;
+export type PlacePartPlace = (typeof PLACE_PART_PLACES)[number];
+/** One part of a `place-parts` picture: how many of one place ("13" ones). */
+export interface PlacePart {
+  place: PlacePartPlace;
+  count: number;
+}
+
 /** Static pictures used by many formats (03 §5.1). */
 export type StimulusSpec =
   | { kind: 'none' }
@@ -698,6 +707,16 @@ export type StimulusSpec =
       letter?: string;
     }
   | { kind: 'number-bond'; whole: number | '?'; parts: (number | '?')[] }
+  | {
+      /**
+       * A number given as its places (Refs #36): each part a large numeral beside one of the kit's
+       * pieces for its place (flat, rod, cube), largest place first, in the order the prompt says
+       * them ("3 tens and 13 ones"). One piece per part, never the quantity: the base-ten picture
+       * stays the level-3 hint. In text mode each part also shows its words ("13 ones").
+       */
+      kind: 'place-parts';
+      parts: PlacePart[];
+    }
   | {
       /**
        * A rectangle drawn to its sides' proportions (MUL.23, #17 slice 6f): w across, h down, each
@@ -833,6 +852,13 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     letter: z.string().length(1).optional(),
   }),
   z.object({ kind: z.literal('number-bond'), whole: numOrQ, parts: z.array(numOrQ) }),
+  z.object({
+    kind: z.literal('place-parts'),
+    parts: z
+      .array(z.object({ place: z.enum(PLACE_PART_PLACES), count: count.max(99) }))
+      .min(1)
+      .max(PLACE_PART_PLACES.length),
+  }),
   z
     .object({
       kind: z.literal('pv-chart'),

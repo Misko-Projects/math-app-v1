@@ -594,6 +594,144 @@ word.thirds:
 word.unequal-parts:
   text: "parts that are not the same size"
 
+# place-value parts (Refs #36): a count and its place said as one clip, number first, so
+# "3 tens and 13 ones" is a few clips that join where a person pauses ({tensPart|word}). The
+# warm style of the lines they sit in, not the brisk clip style. Every count pv.number and
+# pv.regroup can name: hundreds 0-9, tens 0-10, ones 0-19 (pv/parts.ts PART_COUNT_MAX).
+word.hundreds-0:
+  text: "0 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-1:
+  text: "1 hundred"
+  style: warm
+  level: "2"
+word.hundreds-2:
+  text: "2 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-3:
+  text: "3 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-4:
+  text: "4 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-5:
+  text: "5 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-6:
+  text: "6 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-7:
+  text: "7 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-8:
+  text: "8 hundreds"
+  style: warm
+  level: "2"
+word.hundreds-9:
+  text: "9 hundreds"
+  style: warm
+  level: "2"
+word.tens-0:
+  text: "0 tens"
+  style: warm
+word.tens-1:
+  text: "1 ten"
+  style: warm
+word.tens-2:
+  text: "2 tens"
+  style: warm
+word.tens-3:
+  text: "3 tens"
+  style: warm
+word.tens-4:
+  text: "4 tens"
+  style: warm
+word.tens-5:
+  text: "5 tens"
+  style: warm
+word.tens-6:
+  text: "6 tens"
+  style: warm
+word.tens-7:
+  text: "7 tens"
+  style: warm
+word.tens-8:
+  text: "8 tens"
+  style: warm
+word.tens-9:
+  text: "9 tens"
+  style: warm
+word.tens-10:
+  text: "10 tens"
+  style: warm
+word.ones-0:
+  text: "0 ones"
+  style: warm
+word.ones-1:
+  text: "1 one"
+  style: warm
+word.ones-2:
+  text: "2 ones"
+  style: warm
+word.ones-3:
+  text: "3 ones"
+  style: warm
+word.ones-4:
+  text: "4 ones"
+  style: warm
+word.ones-5:
+  text: "5 ones"
+  style: warm
+word.ones-6:
+  text: "6 ones"
+  style: warm
+word.ones-7:
+  text: "7 ones"
+  style: warm
+word.ones-8:
+  text: "8 ones"
+  style: warm
+word.ones-9:
+  text: "9 ones"
+  style: warm
+word.ones-10:
+  text: "10 ones"
+  style: warm
+word.ones-11:
+  text: "11 ones"
+  style: warm
+word.ones-12:
+  text: "12 ones"
+  style: warm
+word.ones-13:
+  text: "13 ones"
+  style: warm
+word.ones-14:
+  text: "14 ones"
+  style: warm
+word.ones-15:
+  text: "15 ones"
+  style: warm
+word.ones-16:
+  text: "16 ones"
+  style: warm
+word.ones-17:
+  text: "17 ones"
+  style: warm
+word.ones-18:
+  text: "18 ones"
+  style: warm
+word.ones-19:
+  text: "19 ones"
+  style: warm
+
 # ---------- shape: every ShapeKind (one, many) ----------
 shape.circle.one:
   text: "circle"
