@@ -155,3 +155,27 @@ describe('the grade-4 codes of #17 are each addressed by an authored skill', () 
     }
   });
 });
+
+describe('the bar named part by part is the decimal bar alone', () => {
+  it('no template before slice 7c draws a bar in ten parts, on seeds 1–9 or in a hint', () => {
+    const tenParts = (s: unknown): boolean => {
+      const f = s as { kind?: string; shape?: string; parts?: number } | null | undefined;
+      return f?.kind === 'fraction' && f.shape === 'bar' && f.parts === 10;
+    };
+    const found: string[] = [];
+    for (const t of compileFixture().templates.filter((x) => !SLICE_7C.test(x.id))) {
+      for (let seed = 1; seed <= 9; seed += 1) {
+        let item: GeneratedItem;
+        try {
+          item = generateItem(t, seed);
+        } catch {
+          continue;
+        }
+        const w = item.widget as { stimulus?: unknown };
+        if (tenParts(w.stimulus) || item.hints.some((h) => tenParts(h.overlay)))
+          found.push(`${t.id} seed ${seed}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+});

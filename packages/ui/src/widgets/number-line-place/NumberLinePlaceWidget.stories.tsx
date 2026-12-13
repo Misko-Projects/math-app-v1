@@ -636,6 +636,12 @@ export const ReadHundredths: Story = {
     const root = await findWidget(canvasElement, ROOT);
     for (const label of ['0.4', '0.45', '0.5'])
       await expect(within(root).getByText(label)).toBeInTheDocument();
+    // A screen reader hears the ends, the steps and where the flag is, never 0.47 (review R1).
+    const name =
+      root.querySelector('[aria-label^="Number line from"]')?.getAttribute('aria-label') ?? '';
+    await expect(name).toBe(
+      'Number line from 0.4 to 0.5 in 10 small steps. The flag is 7 small steps from the start.',
+    );
     await hundredthsDemo.play({ op: 'show-tick', args: { at: 45 } });
     await expect(audio.say).toHaveBeenLastCalledWith('ui.widget.dec.2', { v: 45 });
     await hundredthsDemo.play({ op: 'show-tick', args: { at: 40 } });

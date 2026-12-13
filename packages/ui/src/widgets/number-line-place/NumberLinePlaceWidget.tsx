@@ -1097,6 +1097,21 @@ export function NumberLinePlaceWidget({
         ? [{ at: c.target, label: fmt(c.target), arrow: true }]
         : [];
 
+  /**
+   * The line's accessible name. Reading hundredths (DEC.03.t1, #17 slice 7c), it gives the ends as
+   * drawn, the steps and how many steps the flag is from the start: what a sighted child counts,
+   * never the number asked. Every other line keeps its plain name.
+   */
+  const lineName =
+    mode === 'read' && c.valueScale === 100 && c.ticksEvery
+      ? t('ui.nlp.dec-line', {
+          lo: fmt(c.min),
+          hi: fmt(c.max),
+          n: Math.round((c.max - c.min) / c.ticksEvery),
+          k: Math.round((c.target - c.min) / c.ticksEvery),
+        })
+      : t('ui.nlp.line');
+
   const line = vertical ? (
     <VerticalLine c={c} geo={geo} fmt={fmt} labels={verticalLabels(c, geo)}>
       {extras()}
@@ -1111,7 +1126,7 @@ export function NumberLinePlaceWidget({
       width={geo.width}
       headroom={headroom}
       format={fmt}
-      label={t('ui.nlp.line')}
+      label={lineName}
     >
       {() => extras()}
     </NumberLineView>

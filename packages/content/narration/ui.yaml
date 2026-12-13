@@ -2233,6 +2233,20 @@ ui.widget.at.row.full:
 ui.widget.at.row.part:
   text: "Row {i}, one by one"
   level: "2"
+# The bar in tenths (DEC.01.t3) and the hundredths line (DEC.03.t1), for a screen reader: what a
+# sighted child counts, part by part or step by step, never the number asked.
+ui.widget.frac.tenths-bar:
+  text: "A bar in ten equal parts, one by one"
+  level: "2"
+ui.widget.frac.part.shaded:
+  text: "Shaded"
+  level: "2"
+ui.widget.frac.part.empty:
+  text: "Not shaded"
+  level: "2"
+ui.nlp.dec-line:
+  text: "Number line from {lo} to {hi} in {n} small steps. The flag is {k} small steps from the start."
+  level: "3"
 ui.widget.at.count.tile:
   text: "1 tile"
   level: "2"

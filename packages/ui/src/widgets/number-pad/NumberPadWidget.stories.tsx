@@ -825,6 +825,35 @@ export const TwoStripsLandscapeMin: Story = {
   },
 };
 
+/** DEC.01.t3 (#17 slice 7c): a bar in tenths, the decimal typed. */
+const tenthsBar = (shaded: number): ConfigFor<'number-pad'> => ({
+  format: 'number-pad',
+  stimulus: { kind: 'fraction', shape: 'bar', parts: 10, shaded, equalParts: true },
+  expression: { tokens: [{ t: 'blank', id: 'x' }] },
+  blanks: [{ id: 'x', maxDigits: 3, allowDecimal: true }],
+  unit: null,
+});
+
+/**
+ * A screen reader hears the bar part by part ("Shaded" or "Not shaded" for each of the ten), so
+ * three and seven tenths differ, and no count is said (review R1). ".7" typed submits 0.7.
+ */
+export const TenthsBarNamed: Story = {
+  args: { config: tenthsBar(7), tier: 'pictorial' },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const name =
+      root.querySelector('[aria-label^="A bar in ten equal parts"]')?.getAttribute('aria-label') ??
+      '';
+    const parts = name.split('. ').slice(1);
+    await expect(parts).toEqual([...Array(7).fill('Shaded'), ...Array(3).fill('Not shaded')]);
+    await expect(name).not.toMatch(/\d/);
+    for (const k of ['.', '7']) await userEvent.click(key(root, k));
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 0.7 });
+  },
+};
+
 /** FRA.05.t4: a missing bottom number, 2/3 = 4/[ ], no picture. */
 export const FractionBottomBox: Story = {
   args: {
