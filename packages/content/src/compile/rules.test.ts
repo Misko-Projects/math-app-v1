@@ -180,6 +180,9 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'DAT.08',
       'DAT.09',
       'DAT.10',
+      'DEC.01',
+      'DEC.02',
+      'DEC.03',
       'FRA.01',
       'FRA.02',
       'FRA.03',
@@ -362,6 +365,10 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.count-all-instead',
       'MC.count-start-number',
       'MC.decade-transition',
+      'MC.decimal-fraction-parts',
+      'MC.decimal-longer-is-larger',
+      'MC.decimal-place-shift',
+      'MC.decimal-zero-on-end',
       'MC.digit-order-reversed',
       'MC.dollar-as-one',
       'MC.double-once',
@@ -530,6 +537,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
         'alg.balance',
         // K02 (#17) slice 7b: many digits times one digit
         'mul.multidigit',
+        // K02 (#17) slice 7c: tenths and hundredths
+        'dec.place',
       ]),
     );
     expect(new Set(c?.templates.map((t) => t.format))).toEqual(
@@ -2107,10 +2116,13 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // added PV.20-PV.23 and MDA.23 with 18 templates, MC.carry-twice, MC.column-sum-concat and
       // MC.round-in-chain. Many digits times one digit and numbers below zero (#17 slice 7b) added
       // MUL.19, MUL.20 and CMP.14 with 13 templates, MC.one-part-multiplied,
-      // MC.zero-place-skipped, MC.negative-mirror, MC.negative-order and MC.zero-skipped.
-      skills: 257,
-      templates: 928,
-      misconceptions: 103,
+      // MC.zero-place-skipped, MC.negative-mirror, MC.negative-order and MC.zero-skipped. Tenths
+      // and hundredths (#17 slice 7c) added DEC.01-DEC.03 with 11 templates,
+      // MC.decimal-longer-is-larger, MC.decimal-zero-on-end, MC.decimal-place-shift and
+      // MC.decimal-fraction-parts.
+      skills: 260,
+      templates: 939,
+      misconceptions: 107,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([
