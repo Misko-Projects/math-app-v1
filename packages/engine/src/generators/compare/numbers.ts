@@ -268,6 +268,7 @@ export const compareNumbers: GeneratorDef = {
     'fb.order.retry-desc',
     'gen.compare.numbers.count',
     'gen.compare.numbers.tens',
+    'gen.compare.numbers.places',
     'gen.compare.numbers.ones',
     'gen.compare.numbers.greater',
     'gen.compare.numbers.less',
@@ -378,10 +379,16 @@ export const compareNumbers: GeneratorDef = {
             allowMatchLines: false,
           },
           answer: { kind: 'choice', id },
-          overlay: linePicture(rangeLine(min, max, 'every'), [
-            { at: a, label: true },
-            { at: b, label: true },
-          ]),
+          // Big numbers (groupThousands): two near numbers on a line to 999,999 sit on one tick,
+          // so the item has no line overlay.
+          ...(t.groupThousands === true
+            ? {}
+            : {
+                overlay: linePicture(rangeLine(min, max, 'every'), [
+                  { at: a, label: true },
+                  { at: b, label: true },
+                ]),
+              }),
         };
         break;
       }
@@ -517,7 +524,10 @@ export const compareNumbers: GeneratorDef = {
     const id = out.answer.kind === 'choice' ? out.answer.id : '';
     switch (w.format) {
       case 'compare': {
-        const open = say(firstLook([a, b]), {});
+        const open = say(
+          w.groupThousands === true ? 'gen.compare.numbers.places' : firstLook([a, b]),
+          {},
+        );
         const big = Math.max(a, b);
         const small = Math.min(a, b);
         if (w.ask === 'symbol') {

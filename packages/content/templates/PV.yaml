@@ -1082,3 +1082,202 @@ templates:
     constraints: ["result <= 999"]
     difficulty: { base: -1.1 }
     narration: { prompt: tp.PV.19.t3.prompt, hints: [h.est.round-first, h.est.then-add-take] }
+
+  # ---------- PV.23 four-digit numbers (stretch, #17 slice 7a) ----------
+  # Every grade 4 stretch template draws its numerals with thousands commas (groupThousands).
+  # As built: no base-ten mat. At 960 × 600 four disk columns and their trade gutters leave the
+  # disks under their 26 px floor; the four-digit build waits for a wider mat (follow-up).
+  - id: PV.23.t1
+    skillId: PV.23
+    format: expanded-form
+    tier: pictorial
+    representation: expanded
+    generator: pv.number
+    groupThousands: true
+    params:
+      n: { int: [1000, 9999] }
+      zeros: { choice: [any, internal], weights: [1, 1] }
+      mode: expanded
+    difficulty: { base: -2.1 }
+    narration: { prompt: tp.PV.23.t1.prompt, hints: [h.pv.thousands-first, h.pv.zero-holds] }
+
+  - id: PV.23.t2
+    skillId: PV.23
+    format: number-pad
+    tier: pictorial
+    representation: pv-chart
+    generator: pv.number
+    groupThousands: true
+    params:
+      n: { int: [1000, 9999] }
+      zeros: { choice: [any, internal], weights: [1, 1] }
+      mode: read
+    difficulty: { base: -3.0 }
+    narration: { prompt: tp.PV.23.t2.prompt, hints: [h.pv.chart-column, h.pv.zero-holds] }
+
+  - id: PV.23.t3
+    skillId: PV.23
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: pv.number
+    groupThousands: true
+    params:
+      n: { int: [1000, 9999] }
+      mode: digit-value
+      place: { choice: [3, 2, 1] }
+    difficulty: { base: -2.1 }
+    narration:
+      { prompt: tp.PV.23.t3.prompt, hints: [h.pv.digit-place-big, h.pv.digit-counts-place] }
+
+  # ---------- PV.20 place value to 1,000,000 (stretch, #17 slice 7a) ----------
+  - id: PV.20.t1
+    skillId: PV.20
+    format: number-pad
+    tier: pictorial
+    representation: pv-chart
+    generator: pv.number
+    groupThousands: true
+    params:
+      n: { int: [10000, 999999] }
+      zeros: { choice: [any, internal], weights: [1, 1] }
+      mode: read
+    difficulty: { base: -4.6 }
+    narration: { prompt: tp.PV.20.t1.prompt, hints: [h.pv.chart-column, h.pv.zero-holds] }
+
+  - id: PV.20.t2
+    skillId: PV.20
+    format: expanded-form
+    tier: pictorial
+    representation: expanded
+    generator: pv.number
+    groupThousands: true
+    params:
+      n: { int: [10000, 999999] }
+      zeros: { choice: [any, internal], weights: [1, 1] }
+      mode: expanded
+      place: { choice: [-1, 3, 4] }
+    difficulty: { base: -3.1 }
+    narration: { prompt: tp.PV.20.t2.prompt, hints: [h.pv.each-term-place, h.pv.zero-holds] }
+
+  # Hear the number name ("four hundred twenty thousand three hundred six"), type the numeral.
+  - id: PV.20.t3
+    skillId: PV.20
+    format: expanded-form
+    tier: abstract
+    representation: words
+    generator: pv.number
+    groupThousands: true
+    params:
+      n: { int: [10000, 999999] }
+      zeros: { choice: [internal, any], weights: [2, 1] }
+      mode: words
+    difficulty: { base: -3.5 }
+    narration: { prompt: tp.PV.20.t3.prompt, hints: [h.pv.listen-thousand, h.pv.zero-holds] }
+
+  - id: PV.20.t4
+    skillId: PV.20
+    format: numeral-pick
+    tier: abstract
+    representation: symbols
+    generator: pv.number
+    groupThousands: true
+    params:
+      n: { int: [10000, 999999] }
+      mode: digit-value
+      place: { choice: [3, 4, 5] }
+    difficulty: { base: -2.7 }
+    narration:
+      { prompt: tp.PV.20.t4.prompt, hints: [h.pv.digit-place-big, h.pv.digit-counts-place] }
+
+  # ---------- PV.21 ten times the place to the right (stretch, #17 slice 7a) ----------
+  # A hundred traded for ten tens on the mat: ten of a place make one of the next.
+  - id: PV.21.t1
+    skillId: PV.21
+    format: base-ten-trade
+    tier: pictorial
+    representation: base-ten
+    generator: pv.regroup
+    groupThousands: true
+    params: { n: { int: [100, 199] }, from: canonical, to: tens, places: 3 }
+    difficulty: { base: -1.1 }
+    narration: { prompt: tp.PV.21.t1.prompt, hints: [h.pv.split-flat, h.pv.ten-make-next] }
+
+  - id: PV.21.t2
+    skillId: PV.21
+    format: number-pad
+    tier: pictorial
+    representation: pv-chart
+    generator: pv.number
+    groupThousands: true
+    params: { n: { int: [100, 99999] }, mode: ten-times, tenAsk: product }
+    difficulty: { base: -3.5 }
+    narration: { prompt: tp.PV.21.t2.prompt, hints: [h.pv.ten-times-left, h.pv.ten-make-next] }
+
+  - id: PV.21.t3
+    skillId: PV.21
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: pv.number
+    groupThousands: true
+    params: { n: { int: [100, 99999] }, mode: ten-times, tenAsk: { choice: [product, factor] } }
+    difficulty: { base: -3.6 }
+    narration: { prompt: tp.PV.21.t3.prompt, hints: [h.pv.ten-times-left, h.pv.ten-times-right] }
+
+  # ---------- PV.22 compare and round big numbers (stretch, #17 slice 7a) ----------
+  - id: PV.22.t1
+    skillId: PV.22
+    format: number-pad
+    tier: pictorial
+    representation: pv-chart
+    generator: pv.round
+    groupThousands: true
+    params: { n: { int: [10000, 949999] }, place: { choice: [1000, 10000, 100000] } }
+    difficulty: { base: -2.4 }
+    narration: { prompt: tp.PV.22.t1.prompt, hints: [h.round.digit-right, h.round.one-digit] }
+
+  - id: PV.22.t2
+    skillId: PV.22
+    format: number-line-place
+    tier: pictorial
+    representation: number-line
+    generator: pv.round
+    groupThousands: true
+    params: { n: { int: [10000, 949999] }, place: { choice: [1000, 10000, 100000] } }
+    difficulty: { base: -2.1 }
+    narration: { prompt: tp.PV.22.t2.prompt, hints: [h.round.which-big, h.round.digit-right] }
+
+  # near: the same length, the first difference below the leading digit; trap: one digit shorter
+  # with a greater leading digit (MC.compare-first-digit).
+  - id: PV.22.t3
+    skillId: PV.22
+    format: compare
+    tier: abstract
+    representation: symbols
+    generator: compare.numbers
+    groupThousands: true
+    params:
+      a: { int: [100000, 899999] }
+      b: { int: [10000, 999999] }
+      extra: 0
+      min: 10000
+      max: 999999
+      ask: symbol
+      pair: { choice: [near, trap], weights: [2, 1] }
+    difficulty: { base: -2.9 }
+    narration:
+      { prompt: tp.PV.22.t3.prompt, hints: [h.compare.count-digits, h.compare.first-different] }
+    distractors:
+      - { rule: MC.compare-first-digit }
+
+  - id: PV.22.t4
+    skillId: PV.22
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: pv.round
+    groupThousands: true
+    params: { n: { int: [10000, 949999] }, place: { choice: [1000, 10000, 100000] } }
+    difficulty: { base: -2.4 }
+    narration: { prompt: tp.PV.22.t4.prompt, hints: [h.round.which-big, h.round.one-digit] }

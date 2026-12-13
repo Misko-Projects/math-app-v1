@@ -484,6 +484,8 @@ export const mdaAddSub: GeneratorDef = {
     'gen.mda.addsub.jumped',
     'gen.mda.addsub.columns-add',
     'gen.mda.addsub.columns-take',
+    'gen.mda.addsub.columns-add-big',
+    'gen.mda.addsub.columns-take-big',
     'gen.mda.addsub.sum-hundreds',
     'gen.mda.addsub.check-add',
   ],
@@ -649,7 +651,17 @@ export const mdaAddSub: GeneratorDef = {
             unit: null,
           },
           answer: { kind: 'number', value: change ? b : result },
-          overlay: basePicture(a),
+          // Big numbers (groupThousands): the hint lines the numbers up on the place-value chart
+          // instead of drawing thousand cubes.
+          overlay:
+            t.groupThousands === true && !change
+              ? {
+                  kind: 'pv-chart',
+                  places: digitCount(Math.max(a, b, result)),
+                  rows: [a, b],
+                  op: plus ? '+' : '-',
+                }
+              : basePicture(a),
         };
         break;
       }
@@ -844,12 +856,14 @@ export const mdaAddSub: GeneratorDef = {
     const final = (action: LessonStep['action']) => say('gen.mda.addsub.is', { v: answer }, action);
     const bt = Math.floor(b / 10) % 10;
     const bo = b % 10;
+    // Big numbers (the item groups thousands): the columns line names no last place.
+    const columns = () =>
+      w.groupThousands === true
+        ? say(plus ? 'gen.mda.addsub.columns-add-big' : 'gen.mda.addsub.columns-take-big', {})
+        : say(plus ? 'gen.mda.addsub.columns-add' : 'gen.mda.addsub.columns-take', {});
     switch (w.format) {
       case 'numeral-pick':
-        return [
-          say(plus ? 'gen.mda.addsub.columns-add' : 'gen.mda.addsub.columns-take', {}),
-          final({ op: 'tap', args: { id: numberOptionId(answer) } }),
-        ];
+        return [columns(), final({ op: 'tap', args: { id: numberOptionId(answer) } })];
       case 'number-pad': {
         const strategy = asStr(p.strategy, 'none') as Strategy;
         const split = strategy === 'next-ten' && !change ? nextTenSplit(a, b, plus) : null;
@@ -884,7 +898,7 @@ export const mdaAddSub: GeneratorDef = {
           : strategy === 'count-up'
             ? say('gen.mda.addsub.count-up', { a, b })
             : a >= 100
-              ? say(plus ? 'gen.mda.addsub.columns-add' : 'gen.mda.addsub.columns-take', {})
+              ? columns()
               : say(
                   plus ? 'gen.mda.addsub.tens-then-ones' : 'gen.mda.addsub.take-tens-then-ones',
                   {},

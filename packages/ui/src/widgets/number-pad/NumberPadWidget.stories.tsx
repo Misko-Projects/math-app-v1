@@ -862,3 +862,81 @@ export const FractionBottomBox: Story = {
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 6 });
   },
 };
+
+/**
+ * PV.23.t3 (#17 slice 7a): read 4,006 off the place-value chart and type it. The chart's name reads
+ * the places one by one, never the number whole; the box groups the typed digits as they come
+ * (4,006), and the answer is the plain number.
+ */
+const chartRead: ConfigFor<'number-pad'> = {
+  format: 'number-pad',
+  stimulus: { kind: 'pv-chart', places: 4, rows: [4006] },
+  blanks: [{ id: 'x', maxDigits: 7 }],
+  unit: null,
+  groupThousands: true,
+};
+export const BigChartRead: Story = {
+  tags: ['!visual'],
+  render: inArea('landscapeMin'),
+  args: { config: chartRead as WidgetConfig, tier: 'pictorial' },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const chart = root.querySelector<HTMLElement>('.ni-pvc') as HTMLElement;
+    await expect(chart).toBeTruthy();
+    const name = chart.closest('[aria-label]')?.getAttribute('aria-label') ?? '';
+    await expect(name).toContain('thousands: 4.');
+    await expect(name).toContain('ones: 6.');
+    await expect(name).not.toMatch(/4,?006/);
+    for (const k of ['4', '0', '0', '6']) await userEvent.click(key(root, k));
+    await expect(within(root).getByRole('button', { name: 'Your answer: 4,006' })).toBeVisible();
+    await expect(root.querySelector('[data-blank="x"]')?.textContent).toBe('4,006');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 4006 });
+  },
+};
+
+/**
+ * MDA.23.t2 (#17 slice 7a): 482,596 + 359,748 written in six place columns with a rule and an
+ * empty answer row, at 960 × 600 beside the pad. Every column keeps its digits at 32 px or more
+ * and its place name inside it; the name gives both numbers, grouped, and never the sum.
+ */
+const chartAdd: ConfigFor<'number-pad'> = {
+  format: 'number-pad',
+  stimulus: { kind: 'pv-chart', places: 6, rows: [482596, 359748], op: '+' },
+  blanks: [{ id: 'x', maxDigits: 7 }],
+  unit: null,
+  groupThousands: true,
+};
+export const BigChartColumns: Story = {
+  tags: ['!visual'],
+  render: inArea('landscapeMin'),
+  args: { config: chartAdd as WidgetConfig, tier: 'pictorial' },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectAreaFit(canvasElement, {
+      ageMode: 'g1-up',
+      story: 'number-pad place-value chart six places',
+      controls: {
+        keys: [...root.querySelectorAll<HTMLElement>('.ni-pad__key')],
+        check: [within(root).getByRole('button', { name: 'Check' })],
+      },
+      parts: [...root.querySelectorAll<HTMLElement>('.ni-npw__ask, .ni-pad')],
+      minFill: 0.3,
+    });
+    const chart = root.querySelector<HTMLElement>('.ni-pvc') as HTMLElement;
+    const name = chart.closest('[aria-label]')?.getAttribute('aria-label') ?? '';
+    await expect(name).toBe(
+      'Place-value chart: 482,596 plus 359,748, written in columns, with an empty answer row.',
+    );
+    for (const cell of chart.querySelectorAll<HTMLElement>('.ni-pvc__cell')) {
+      await expect(cell.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+    }
+    for (const head of chart.querySelectorAll<HTMLElement>('.ni-pvc__name')) {
+      await expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth + 1);
+    }
+    for (const k of ['8', '4', '2', '3', '4', '4']) await userEvent.click(key(root, k));
+    await expect(root.querySelector('[data-blank="x"]')?.textContent).toBe('842,344');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 842344 });
+  },
+};

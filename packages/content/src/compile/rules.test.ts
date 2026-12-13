@@ -229,6 +229,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MDA.20',
       'MDA.21',
       'MDA.22',
+      'MDA.23',
       'MDA.24',
       'MDA.25',
       'MEA.01',
@@ -311,6 +312,10 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'PV.17',
       'PV.18',
       'PV.19',
+      'PV.20',
+      'PV.21',
+      'PV.22',
+      'PV.23',
       'PV.24',
       'SUB.01',
       'SUB.02',
@@ -340,9 +345,11 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.borrow-across-zero',
       'MC.borrow-no-decrement',
       'MC.cage-repeat-digit',
+      'MC.carry-twice',
       'MC.change-is-price',
       'MC.coin-value-by-size',
       'MC.coins-as-ones',
+      'MC.column-sum-concat',
       'MC.compare-first-digit',
       'MC.count-all-instead',
       'MC.count-start-number',
@@ -404,6 +411,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.riddle-counted-things',
       'MC.riddle-loose-forgotten',
       'MC.round-down-always',
+      'MC.round-in-chain',
       'MC.round-wrong-place',
       'MC.ruler-count-ticks',
       'MC.ruler-read-end',
@@ -764,7 +772,7 @@ describe('V03: sequential ids', () => {
     expectFinding(
       variant((f) => editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = []))),
       'V03',
-      /missing MDA.23/,
+      /missing MUL.19/,
     );
     expectFinding(
       variant((f) =>
@@ -776,13 +784,13 @@ describe('V03: sequential ids', () => {
   });
   it('accepts a retired gap', () => {
     const diags = variant((f) => {
-      // MDA.23 moves from planned to retired; the other planned gaps stay planned.
+      // MUL.19 moves from planned to retired; the other planned gaps stay planned.
       editYaml(
         f,
         'graph.yaml',
-        (doc) => (doc.plannedIds = (doc.plannedIds as string[]).filter((id) => id !== 'MDA.23')),
+        (doc) => (doc.plannedIds = (doc.plannedIds as string[]).filter((id) => id !== 'MUL.19')),
       );
-      f['retired.yaml'] = 'skills: [MDA.23]\n';
+      f['retired.yaml'] = 'skills: [MUL.19]\n';
     });
     expect(diags.filter((d) => d.check === 'V03')).toEqual([]);
   });
@@ -1856,12 +1864,12 @@ describe('V21: test-out choice rule and gateway item count', () => {
 });
 
 describe('V02/V03: excused ids must be canonical', () => {
-  it('does not let MDA.023 excuse the missing MDA.23', () => {
+  it('does not let MUL.019 excuse the missing MUL.19', () => {
     const diags = variant((f) =>
-      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['MDA.023'])),
+      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['MUL.019'])),
     );
-    expectFinding(diags, 'V02', /'MDA.023' is not a canonical SkillId or TemplateId/);
-    expectFinding(diags, 'V03', /missing MDA.23/);
+    expectFinding(diags, 'V02', /'MUL.019' is not a canonical SkillId or TemplateId/);
+    expectFinding(diags, 'V03', /missing MUL.19/);
   });
   it('rejects excused template ids that could never be authored', () => {
     expectFinding(
@@ -2087,10 +2095,12 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // MC.groups-added and MC.letter-position. The grade 3 puzzles (K02 slice 6g) added 2 skills,
       // 5 templates, MC.turned-garden and MC.regroup-forgotten. The balance riddles (K02 slice 6h)
       // added 1 skill, 2 templates and 3 riddle misconceptions; #28 the rounding placements
-      // PV.08.t5, PV.18.t5 and CMP.12.t6.
-      skills: 249,
-      templates: 897,
-      misconceptions: 95,
+      // PV.08.t5, PV.18.t5 and CMP.12.t6. The grade 4 stretch rows for big numbers (#17 slice 7a)
+      // added PV.20-PV.23 and MDA.23 with 18 templates, MC.carry-twice, MC.column-sum-concat and
+      // MC.round-in-chain.
+      skills: 254,
+      templates: 915,
+      misconceptions: 98,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([

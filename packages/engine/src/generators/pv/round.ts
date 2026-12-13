@@ -87,6 +87,9 @@ export const pvRound: GeneratorDef = {
     if (!PLACES.has(place) || !Number.isInteger(n)) return false;
     if (p.allowHalfway === false && n === mid) return false;
     if (result > ROUND_RESULT_MAX) return false;
+    // A big-number item rounds at a place n has (45,000 to the nearest hundred thousand is 0, and
+    // its chart would have no column to mark).
+    if (t.groupThousands === true && n < place) return false;
     // The placement snaps to ticks a tenth of the place apart and accepts half a tick: n within
     // that of the answer (301 → 300) would land on it, so placing n itself would score.
     if (t.format === 'number-line-place' && Math.abs(n - result) <= place / 20) return false;

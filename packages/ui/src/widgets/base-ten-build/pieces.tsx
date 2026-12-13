@@ -9,8 +9,8 @@ import type { CSSProperties, ReactNode } from 'react';
 export function PieceArt({ kind, u, disk }: { kind: PieceKind; u?: number; disk?: boolean }) {
   const style =
     u === undefined ? undefined : ({ '--u': `${u}px`, '--d': `${u * 3}px` } as CSSProperties);
-  if (disk) {
-    // The disk's value (1,000, 100, 10, 1) is drawn by the stylesheet, as the pieces' grids are: a
+  if (disk && kind !== 'thousands') {
+    // The disk's value (100, 10, 1) is drawn by the stylesheet, as the pieces' grids are: a
     // picture inside a control, not text that its accessible name would have to repeat.
     return (
       <span

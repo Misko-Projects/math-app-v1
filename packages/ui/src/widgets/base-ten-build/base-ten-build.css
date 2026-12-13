@@ -780,16 +780,6 @@
 .ni-btb__art--disk[data-kind="hundreds"]::after {
   content: "100";
 }
-/* A thousands disk (#17 slice 7a): "1,000" with its comma, as every numeral on a four-digit item. */
-.ni-btb__art--disk[data-kind="thousands"]::after {
-  content: "1,000";
-}
-.ni-btb__art--disk[data-kind="thousands"] {
-  border-color: var(--color-leaf-deep);
-  background-color: var(--color-leaf-light);
-  font-size: calc(var(--u) * 0.3);
-  letter-spacing: -0.04em;
-}
 .ni-btb__art--disk[data-kind="tens"] {
   border-color: var(--color-sunshine-deep);
   background-color: var(--color-sunshine-light);

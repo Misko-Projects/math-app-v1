@@ -213,6 +213,12 @@ const SLICE_6F = ['MDA.20', 'ALG.08', 'MUL.23'] as const;
 const SLICE_6G = ['PUZ.08', 'PUZ.10'] as const;
 /** Slice 6h (#17): balance riddles with two kinds of things, the last grade 3 row. */
 const SLICE_6H = ['PUZ.05'] as const;
+/**
+ * Slice 7a (#17): the grade 4 stretch rows on big numbers, offered by prerequisites alone. Before
+ * and after on the readiness run: the hidden learners are redrawn when the graph grows, so the
+ * grade 3 counts are not a like-for-like comparison (follow-up: hold them fixed and measure).
+ */
+const SLICE_7A = ['PV.23', 'PV.20', 'PV.21', 'PV.22', 'MDA.23'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -769,6 +775,7 @@ describe('session simulation (04 §8)', () => {
       slice('slice 6f', SLICE_6F);
       slice('slice 6g', SLICE_6G);
       slice('slice 6h', SLICE_6H);
+      slice('slice 7a stretch', SLICE_7A);
     },
     SIM_TIMEOUT,
   );

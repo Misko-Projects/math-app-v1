@@ -90,10 +90,13 @@ describe('the fuse and the trade', () => {
         const more = [Number(p.c ?? 0), Number(p.d ?? 0)].slice(0, Number(p.addends ?? 2) - 2);
         const want = columns(Number(p.a), Number(p.b), op, more);
         // Read from the widget: every add/subtract widget shows its operands (or, for a missing
-        // number, the two known numbers that fix it), so the steps are exactly the item's own.
+        // number, the two known numbers that fix it; MDA.23 writes them in place-value columns),
+        // so the steps are exactly the item's own.
         const shown = steps.map((s) => s.place).sort();
         const readable =
-          item.widget.format !== 'number-pad' || item.widget.expression !== undefined;
+          item.widget.format !== 'number-pad' ||
+          item.widget.expression !== undefined ||
+          item.widget.stimulus.kind === 'pv-chart';
         expect(readable, `${t.id}: its widget shows the order`).toBe(true);
         expect(shown, `${t.id} ${p.a}${op}${p.b} (${p.unknown})`).toEqual(want);
         for (const s of steps) {

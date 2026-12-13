@@ -110,7 +110,7 @@ misconceptions:
     name: Leaves out the zero that holds a place (305 written as 35)
     detect: { kind: answer, rule: zeroPlaceholder }
     appliesTo: { generators: [pv.number, mda.addsub] }
-    skills: [PV.05, PV.14, PV.15, MDA.18]
+    skills: [PV.05, PV.14, PV.15, MDA.18, PV.20, PV.23]
     remediation: [PV.14]
     feedback: fb.mc.zero-placeholder
     priority: 50
@@ -139,7 +139,7 @@ misconceptions:
     appliesTo: { generators: [compare.numbers] }
     # PV.02 (03 §7.2) compares two-digit numbers only, so no item of it can show the slip: it
     # joins when a template of it mixes digit counts.
-    skills: [PV.06, PV.17]
+    skills: [PV.06, PV.17, PV.22]
     remediation: [PV.15, PV.06]
     feedback: fb.mc.compare-first-digit
     # Above MC.symbol-reversed: 89 > 102 is both, and the digit count is the cause.
@@ -172,7 +172,7 @@ misconceptions:
     name: Always rounds down (47 to 40)
     detect: { kind: answer, rule: roundDownAlways }
     appliesTo: { generators: [pv.round, pv.estimate] }
-    skills: [PV.08, PV.18, PV.19]
+    skills: [PV.08, PV.18, PV.19, PV.22]
     remediation: [CMP.12]
     feedback: fb.mc.round-down-always
     priority: 50
@@ -224,4 +224,29 @@ misconceptions:
       # 302 rounded to the ten is 300, the answer: nothing to tell apart.
       - params: { n: 302, place: 100 }
         response: { kind: number, value: 400 }
+        match: false
+
+  # #17 slice 7a: rounding a big number one place at a time (PV.22).
+  - id: MC.round-in-chain
+    name: Rounds place by place up to the asked place (44,460 to the nearest ten thousand as 50,000)
+    detect: { kind: answer, rule: roundInChain }
+    appliesTo: { generators: [pv.round] }
+    skills: [PV.22]
+    remediation: [PV.18]
+    feedback: fb.mc.round-in-chain
+    priority: 50
+    parentTip: >-
+      Cover every digit to the right of the next one with a finger. Only that one digit says up or
+      down: 44,460 has a 4 in the thousands, so it rounds down to 40,000.
+    examples:
+      # 44,460 → 44,500 → 45,000 → 50,000; the answer is 40,000.
+      - params: { n: 44460, place: 10000 }
+        response: { kind: number, value: 50000 }
+        match: true
+      - params: { n: 44460, place: 10000 }
+        response: { kind: number, value: 40000 }
+        match: false
+      # 45,460 rounds up either way: no slip to see.
+      - params: { n: 45460, place: 10000 }
+        response: { kind: number, value: 50000 }
         match: false

@@ -621,6 +621,8 @@ const STIMULI: StimulusSpec[] = [
   },
   { kind: 'rekenrek', rows: [10, 3] },
   { kind: 'base-ten', thousands: 1, hundreds: 2, tens: 0, ones: 5, wholeIs: 'unit' },
+  { kind: 'pv-chart', places: 6, rows: [482596, 359748], op: '+' },
+  { kind: 'pv-chart', places: 4, rows: [4006], mark: 3 },
   {
     kind: 'number-line',
     min: 0,

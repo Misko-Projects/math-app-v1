@@ -6,8 +6,8 @@
 // - roundWrongPlace: r is n rounded to the next smaller place, and that is not the answer (347 to
 //   the nearest hundred → 350). Rounding to a ten has no smaller place to slip to.
 // - roundInChain (#17 slice 7a): r is n rounded place by place from the ones up to the asked place,
-//   each step rounding the last result (45,460 to the nearest ten thousand: 45,460 → 45,500 →
-//   46,000 → 50,000), when that is not the answer.
+//   each step rounding the last result (44,460 to the nearest ten thousand: 44,460 → 44,500 →
+//   45,000 → 50,000, not 40,000), when that is not the answer.
 
 import type { GeneratedItem, ResponseValue } from '@number-island/shared';
 import { estimateParts, roundedDownEstimate } from '../../generators/pv/estimate';

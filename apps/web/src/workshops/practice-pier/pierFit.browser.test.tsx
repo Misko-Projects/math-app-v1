@@ -706,6 +706,28 @@ function legibilityMisses(
   return [...worst.values()];
 }
 
+/**
+ * The numerals of four or more digits drawn without a thousands comma, on a screen whose item
+ * groups thousands (#17 slice 7a): every text the stage draws and every accessible name or value
+ * it gives. With the setting on, one screen has one style: 4,006, never 4006.
+ */
+function ungroupedNumerals(stage: HTMLElement): string[] {
+  const out: string[] = [];
+  const bare = /(?<![\d,.])\d{4,}(?![\d,])/;
+  const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.textContent ?? '';
+    if (bare.test(text)) out.push(`text "${text.trim()}"`);
+  }
+  for (const el of stage.querySelectorAll<HTMLElement>('[aria-label], [aria-valuetext], [title]')) {
+    for (const attr of ['aria-label', 'aria-valuetext', 'title']) {
+      const v = el.getAttribute(attr);
+      if (v && bare.test(v)) out.push(`${attr} "${v}"`);
+    }
+  }
+  return out;
+}
+
 const legibilityException = (templateId: string, bar: LegibilityBar, viewport: FitViewport) =>
   LEGIBILITY_EXCEPTIONS.find(
     (e) => e.template === templateId && e.bar === bar && e.at === viewport,
@@ -725,9 +747,15 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     // The legibility bars on the same screens (LEGIBILITY_BARS; the list only shrinks).
     const underBars: string[] = [];
     const holdsAgain: string[] = [];
+    // Thousands commas on every numeral of a screen that groups them (#17 slice 7a).
+    const ungrouped: string[] = [];
     const checkBars = (templateId: string, seed: number, item: GeneratedItem) => {
       const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
       if (!stage) return;
+      if (item.widget.groupThousands === true) {
+        for (const u of ungroupedNumerals(stage))
+          ungrouped.push(`${templateId} seed ${seed}: ${u}`);
+      }
       const misses = legibilityMisses(stage, item);
       const worse = piecesBelowBest(stage, item);
       if (worse) underBars.push(`${templateId} seed ${seed}: ${worse}`);
@@ -815,6 +843,10 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     );
     expect(failing, 'templates that do not fit the workshop area').toEqual([]);
     expect(fitsAgain, 'allowlisted templates that fit: remove them from the list').toEqual([]);
+    expect(
+      [...new Set(ungrouped)],
+      'numerals of four or more digits without a comma on a screen that groups thousands',
+    ).toEqual([]);
     expect(
       [...new Set(underBars)],
       'screens under the legibility bars (LEGIBILITY_BARS, LEGIBILITY_EXCEPTIONS)',

@@ -6,7 +6,7 @@
 //                             reduced
 //   MC.borrow-across-zero     403 − 127 → 376: borrowing from a zero turns it into 9, and the column
 //                             past the zero is not reduced (K02 slice 2b)
-//   MC.carry-twice            4,825 + 3,597 → 8,532: each carried one is added twice (#17 slice 7a)
+//   MC.carry-twice            4,825 + 3,597 → 9,532: each carried one is added twice (#17 slice 7a)
 //   MC.column-sum-concat      47 + 38 → 715: each column's whole sum is written down, no carry
 //                             (#17 slice 7a)
 // Each applies only with a carry (addition) or a borrow (subtraction), where the buggy answer

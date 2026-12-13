@@ -317,3 +317,41 @@ tp.PV.19.t2.prompt:
   text: "Round each number to the nearest hundred. About how much is it?"
 tp.PV.19.t3.prompt:
   text: "Round each number to the nearest {place}. About how much is it?"
+
+# #17 slice 7a: grade 4 stretch rows, big numbers (PV.20-PV.23).
+sk.PV.23.intro:
+  text: "Four places now: thousands, hundreds, tens and ones."
+sk.PV.20.intro:
+  text: "Big numbers have more places. Read them one place at a time."
+sk.PV.21.intro:
+  text: "Ten of one place make one of the next place to the left."
+sk.PV.22.intro:
+  text: "Compare and round big numbers, place by place."
+tp.PV.23.t1.prompt:
+  text: "Put the parts together. What number is it?"
+tp.PV.23.t2.prompt:
+  text: "What number does the chart show? Type it in."
+tp.PV.23.t3.prompt:
+  text: "Look at {n}. What is the {d} worth?"
+tp.PV.20.t1.prompt:
+  text: "Read the chart one column at a time. What number is it?"
+tp.PV.20.t2.prompt:
+  text: "Fill in the missing number."
+tp.PV.20.t3.prompt:
+  text: "Listen to the number. Then type it in."
+tp.PV.20.t4.prompt:
+  text: "Look at {n}. What is the {d} worth? Tap it."
+tp.PV.21.t1.prompt:
+  text: "One hundred is ten tens. Split the hundred to show {n} a new way."
+tp.PV.21.t2.prompt:
+  text: "What is ten times the number on the chart?"
+tp.PV.21.t3.prompt:
+  text: "What number goes in the box?"
+tp.PV.22.t1.prompt:
+  text: "Round {n} to the nearest {place}. The chart marks that place."
+tp.PV.22.t2.prompt:
+  text: "Round {n} to the nearest {place}. Put it on the line."
+tp.PV.22.t3.prompt:
+  text: "Tap what goes in the box."
+tp.PV.22.t4.prompt:
+  text: "Round {n} to the nearest {place}."

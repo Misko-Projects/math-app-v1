@@ -33,8 +33,8 @@
 //                chart shows the given number, so every digit is seen to move one place
 //
 // #17 slice 7a also draws n to 999,999 on symbols, words and the pv-chart picture (PV.20, PV.23),
-// limits a build's pieces by `digitSumMax` (a short build: 4,006 is ten disks), and sizes a
-// grouping template's answer box for seven digits whatever the answer (the box never hints).
+// and sizes a grouping template's answer box for seven digits whatever the answer (the box never
+// hints).
 //
 // `wholeIs: flat` (decimals) reads every count in hundredths (flat 100, rod 10, unit 1); it is
 // drawn only as base-ten pieces. Feature values depend on the params (and the template's format)
@@ -460,11 +460,6 @@ export const pvNumber: GeneratorDef = {
       default: { kind: 'const', value: 'product' },
       doc: 'ten-times: product (10 × n = ?) or factor (? × 10 = 10n)',
     },
-    digitSumMax: {
-      type: 'int',
-      default: { kind: 'const', value: 0 },
-      doc: '0: off; otherwise the digits of n add up to at most this (a short build)',
-    },
     digitMax: {
       type: 'int',
       default: { kind: 'const', value: 9 },
@@ -514,6 +509,7 @@ export const pvNumber: GeneratorDef = {
     'gen.pv.number.back-tens',
     'gen.pv.number.ten-first',
     'gen.pv.number.look',
+    'gen.pv.number.columns',
     'gen.pv.number.join',
     'gen.pv.number.listen',
     'gen.pv.number.is',
@@ -569,8 +565,11 @@ export const pvNumber: GeneratorDef = {
     if (!Number.isInteger(n) || n < 1) return false;
     if (digits > 0 && nd !== digits) return false;
     if (!zerosMatch(n, asStr(p.zeros, 'any'))) return false;
-    const sumMax = asNum(p.digitSumMax, 0);
-    if (sumMax > 0 && digitsOf(n).reduce((a, x) => a + x, 0) > sumMax) return false;
+    // "The 4 in 424,306" would name two digits: a grouping template asks only a digit seen once.
+    if (mode === 'digit-value' && t.groupThousands && place >= 0) {
+      const asked = digitsOf(n)[place];
+      if (digitsOf(n).filter((x) => x === asked).length > 1) return false;
+    }
     if (mode === 'ten-times') {
       if (t.format !== 'number-pad') return false;
       // 10 × n stays within the six-column chart (999,999).
@@ -650,12 +649,20 @@ export const pvNumber: GeneratorDef = {
       d,
     });
     const picture = pictureOf(repOf(t), n, counts, wholeIs);
+    // A big-number item (groupThousands) shows a number from 1,000 on the place-value chart,
+    // never as thousand cubes, and adds no chart to an item that already shows one.
+    const bigOverlay = (): StimulusSpec | undefined =>
+      picture?.kind === 'pv-chart'
+        ? undefined
+        : { kind: 'pv-chart', places: digitsOf(n).length, rows: [n] };
     const overlay: StimulusSpec | undefined =
       n <= 20
         ? tenFrameOverlay(n)
-        : n <= 9999
-          ? pictureOf('base-ten', n, digitsOf(n), wholeIs)
-          : undefined;
+        : t.groupThousands === true && n >= 1000
+          ? bigOverlay()
+          : n <= 9999
+            ? pictureOf('base-ten', n, digitsOf(n), wholeIs)
+            : undefined;
     const unsupported = (): never => {
       throw new RangeError(`pv.number: ${t.format} has no ${mode} mode`);
     };
@@ -1193,7 +1200,9 @@ export const pvNumber: GeneratorDef = {
             ? say(`gen.pv.number.place-${PLACES[place] ?? 'ones'}`, {})
             : mode === 'expanded'
               ? say('gen.pv.number.join', {}, { op: 'highlight', args: { token: 'x' } })
-              : say('gen.pv.number.look', {}, { op: 'show-stimulus' }),
+              : out.widget.groupThousands === true
+                ? say('gen.pv.number.columns', {}, { op: 'show-stimulus' })
+                : say('gen.pv.number.look', {}, { op: 'show-stimulus' }),
           final({ op: 'type', args: { blank: 'x', value: answer } }),
         ];
       case 'dot-flash':

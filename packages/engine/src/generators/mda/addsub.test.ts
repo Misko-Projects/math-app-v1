@@ -277,6 +277,25 @@ const CASES: Case[] = [
     answer: { kind: 'number', value: 46 },
     widget: { moves: ['up', 'up', 'up', 'up'] },
   },
+  // #17 slice 7a (MDA.23): big numbers, grouped with thousands commas.
+  {
+    name: 'number-pad 9,732 − 9,480 written in place-value columns',
+    t: { ...tpl('number-pad', 'pictorial', 'pv-chart'), groupThousands: true },
+    params: { a: 9732, b: 9480, op: '-', strategy: 'algorithm' },
+    answer: { kind: 'number', value: 252 },
+    widget: {
+      stimulus: { kind: 'pv-chart', places: 4, rows: [9732, 9480], op: '-' },
+      blanks: [{ id: 'x', maxDigits: 7 }],
+      groupThousands: true,
+    },
+  },
+  {
+    name: 'numeral-pick 2,467 + 1,385: the sum and three column slips on it',
+    t: { ...tpl('numeral-pick', 'abstract', 'symbols'), groupThousands: true },
+    params: { a: 2467, b: 1385, op: '+', strategy: 'algorithm' },
+    answer: { kind: 'choice', id: 'opt-3852' },
+    widget: { layout: 'grid', groupThousands: true },
+  },
 ];
 
 const nearMisses = (

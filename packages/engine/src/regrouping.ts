@@ -223,6 +223,12 @@ export function regroupingOf(widget: WidgetConfig): RegroupStep[] {
     case 'number-pad': {
       if (widget.expression) return ofExpression(widget.expression.tokens);
       const s = widget.stimulus;
+      // The two numbers written in place-value columns (#17 slice 7a, MDA.23): the factory shows
+      // the fuses and trades of the ones and the tens, as for any sum.
+      if (s.kind === 'pv-chart' && s.op && s.rows.length === 2) {
+        const [a, b] = s.rows as [number, number];
+        return s.op === '+' ? fusesOf([a, b]) : tradesOf(a, b);
+      }
       // A non-canonical picture of base-ten pieces named as one number (1 hundred and 10 tens).
       if (s.kind === 'base-ten') {
         const canonical = htoValue(s);
