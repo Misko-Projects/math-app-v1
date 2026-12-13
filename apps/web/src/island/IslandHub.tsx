@@ -236,27 +236,9 @@ function FlagIcon({ size = 48 }: { size?: number }) {
  * stone side by side (88 px each in K, 72 px with captions from G1) and the request cards (seven
  * 22 px pictures 12 px apart in a bubble); it
  * widens a little on a larger screen. A request's pictures are counted ("how many"): at least
- * 22 px; the friend who asks is drawn a little smaller on the smallest screen.
+ * 22 px; the friend who asks is drawn a little smaller on the smallest screen. `--home-column`,
+ * and the screen's lines (#36), are set in styles.css (`.ni-home`).
  */
-const HOME_SIZES = { '--home-column': 'clamp(296px, 26vw, 352px)' } as CSSProperties;
-/**
- * The screen's lines (#36). The column stands `--home-right` from the right edge: the suggested
- * card's star reaches 14 px past its bubble, and it keeps the left side's margin.
- * The bottom row's centre line: the corner's buttons, "more" at the column's foot and the parent
- * gate stand centred on one line, a band as tall as a round button above the captions' room (the
- * jar and the pair, taller, reach past it by a few px). `--foot-line` is its height above the
- * screen's bottom edge.
- */
-const FOOT = (captions: boolean) =>
-  ({
-    ...HOME_SIZES,
-    '--home-right': 'calc(max(1rem, env(safe-area-inset-right)) + 14px)',
-    '--foot-band': 'var(--target-icon)',
-    // A caption starts 12 px under its band (`.ni-btn-row`) and is one line of `.ni-caption`.
-    '--foot-caption': captions ? 'calc(12px + 1.0625rem * 1.15)' : '0px',
-    '--foot-line':
-      'calc(max(1rem, env(safe-area-inset-bottom)) + var(--foot-caption) + var(--foot-band) / 2)',
-  }) as CSSProperties;
 
 /** The narrowest view of the map, in scene units: the sandbar fills the screen on day one. */
 const MIN_VIEW_W = 800;
@@ -319,6 +301,7 @@ export function IslandHub({
   );
   const sceneBox = useRef<HTMLDivElement>(null);
   const home = useRef<HTMLDivElement>(null);
+  const corner = useRef<HTMLDivElement>(null);
 
   // The island waits for a request that is still being written (the child just left it).
   const idle = hub.picked === null;
@@ -684,10 +667,22 @@ export function IslandHub({
   const treats =
     !!island &&
     (island.giftsPending.length > 0 || Object.keys(island.milestones).length > 0 || treatCard);
+  // How crowded the corner's row is (#36): 0 everything at full size, 1 the family's pictures
+  // drawn smaller, 2 the family on its own line above the row. Measured for each screen width
+  // and family, starting again from 0.
+  const [crowd, setCrowd] = useState({ key: '', level: 0 });
   const layout = useIslandRoom(
     home,
-    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}:${treats}`,
+    `${line}:${aside}:${build.next?.n ?? 0}:${made.length}:${earned.length}:${island?.name ?? ''}:${treats}:${crowd.level}`,
   );
+  const crowdKey = `${layout?.size.w}:${members.length}:${textLabels}:${island?.name ?? ''}`;
+  if (crowd.key !== crowdKey) setCrowd({ key: crowdKey, level: 0 });
+  useLayoutEffect(() => {
+    const row = corner.current;
+    if (row && crowd.key === crowdKey && crowd.level < 2 && row.scrollWidth > row.clientWidth + 1)
+      setCrowd({ key: crowdKey, level: crowd.level + 1 });
+  });
+  const familyLine = crowd.level === 2;
   const crop = useMemo(() => {
     const land = landBox(gameData.island, rings);
     // Before the screen is laid out (and in jsdom): the land, centred.
@@ -886,8 +881,8 @@ export function IslandHub({
   return (
     <div
       ref={home}
-      className="relative h-dvh min-h-[600px] w-full overflow-hidden"
-      style={FOOT(textLabels)}
+      className="ni-home relative h-dvh min-h-[600px] w-full overflow-hidden"
+      data-labels={String(textLabels)}
       data-testid="child-home"
       // Which request is a strand's mini-placement, and which assumed skills the plan verifies
       // (04 §5): read by tests, never shown.
@@ -1030,13 +1025,10 @@ export function IslandHub({
             this island; what the last request brought to the Storehouse stands above it. */}
         <div
           // One band on the foot line (#36): every button centred in it, the captions under it.
-          className="ni-btn-row absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex items-start gap-3 data-[labels=true]:[&>:first-child]:mr-3"
-          style={{
-            right: 'calc(var(--home-column) + var(--home-right) + 12px)',
-            bottom: 'calc(var(--foot-line) - var(--foot-band) / 2)',
-            height: 'var(--foot-band)',
-            '--row-band': 'var(--foot-band)',
-          } as CSSProperties}
+          ref={corner}
+          // Nothing in it shrinks: a row too wide shows as overflow, and the family is drawn
+          // smaller, then on its own line (`crowd`).
+          className="ni-btn-row ni-home-corner absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex items-start gap-3 *:shrink-0 data-[labels=true]:[&>:first-child]:mr-3"
           data-room="bottom"
           data-labels={String(textLabels)}
           data-testid="home-corner"
@@ -1123,18 +1115,32 @@ export function IslandHub({
                 data={{ 'data-testid': 'name-open' }}
               />
             </span>
-          ) : (
+          ) : familyLine ? null : (
             <span className="ni-row-slot">
-              <FamilyAvatars members={members} playing={child.id} />
+              <FamilyAvatars members={members} playing={child.id} compact={crowd.level > 0} />
             </span>
           )}
+          {/* A family too wide for the row even drawn smaller: its own line above the row's start,
+              its pictures on one centre line, clear of the column (#36). */}
+          {familyLine ? (
+            <span
+              className="ni-row-slot pointer-events-none absolute bottom-full left-0 mb-3"
+              style={{ '--row-band': '56px' } as CSSProperties}
+              data-room="bottom"
+              data-testid="family-line"
+            >
+              <FamilyAvatars members={members} playing={child.id} compact />
+            </span>
+          ) : null}
           {/* Out of the row, above its start: however many things it shows, the row never wraps.
               It is a room of its own, so the land is drawn above it and it covers nothing. While
               the requests step aside or a moment's card shows it is hidden, its room kept (the
               map does not move). */}
           {made.length + earned.length > 0 ? (
             <div
-              className="absolute bottom-full left-0 mb-3 flex w-max max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
+              className="absolute bottom-full left-0 flex w-max max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
+              // Above the family's own line when it has one.
+              style={{ marginBottom: familyLine ? 12 + 56 + 12 : 12 }}
               role="img"
               aria-label={text('ui.island.made')}
               aria-hidden={aside || moments.current !== null || undefined}
@@ -1165,7 +1171,7 @@ export function IslandHub({
             stone; then the friends asking (or, while the requests step aside, decorate mode's
             tray or the button that ends placing a building); the parent gate is in its corner. */}
         <div
-          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[var(--home-right)] bottom-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none z-20 flex flex-col gap-3 [&_button]:pointer-events-auto"
+          className="ni-home-column absolute top-[max(1rem,env(safe-area-inset-top))] right-[var(--home-right)] bottom-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none z-20 flex flex-col gap-3 [&_button]:pointer-events-auto"
           style={{ width: 'var(--home-column)' }}
           data-room="right"
           data-testid="home-column"
@@ -1294,8 +1300,7 @@ export function IslandHub({
           over the column's controls and takes no press, so they stay whole targets under it. */}
       <footer
         // Centred on the foot line, with the corner's buttons and "more" (#36); 64 px in every mode.
-        className="absolute right-[max(1rem,env(safe-area-inset-right))] z-30"
-        style={{ bottom: 'calc(var(--foot-line) - 32px)' }}
+        className="ni-home-gate absolute right-[max(1rem,env(safe-area-inset-right))] z-30"
         data-testid="home-gate"
       >
         <HoldToOpen

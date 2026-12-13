@@ -193,3 +193,52 @@
 .ni-helper .ni-bubble__text {
   text-wrap: wrap;
 }
+
+/*
+ * The island home's lines (#36). The column stands `--home-right` from the right edge: the
+ * suggested card's star reaches 14 px past its bubble, and it keeps the left side's margin.
+ * The bottom row's centre line `--foot-line` (its height above the bottom edge): the corner's
+ * buttons, "more" at the column's foot and the parent gate stand centred on it, in a band as tall
+ * as a round button (the jar and the pair, taller, reach a few px past it) above the captions'
+ * room (from grade 1: a caption 12 px under the band, one line of `.ni-caption`).
+ */
+.ni-home {
+  --home-column: clamp(296px, 26vw, 352px);
+  --home-right: calc(max(1rem, env(safe-area-inset-right)) + 14px);
+  --foot-band: var(--target-icon);
+  --foot-caption: 0px;
+  --foot-line: calc(
+    max(1rem, env(safe-area-inset-bottom)) +
+    var(--foot-caption) +
+    var(--foot-band) /
+    2
+  );
+  /* "more" and the gate's line. */
+  --side-line: var(--foot-line);
+}
+.ni-home[data-labels="true"] {
+  --foot-caption: calc(12px + 1.0625rem * 1.15);
+}
+.ni-home-corner {
+  right: calc(var(--home-column) + var(--home-right) + 12px);
+  bottom: calc(var(--foot-line) - var(--foot-band) / 2);
+  height: var(--foot-band);
+  --row-band: var(--foot-band);
+}
+.ni-home-gate {
+  bottom: calc(var(--side-line) - 32px);
+}
+/*
+ * The one allowance (owner's decision, #36): on a short screen in text mode the column keeps two
+ * request cards, so "more" (76 px from grade 1) stands on the bottom margin as before and the gate
+ * is centred beside it, on a line of their own. `hubFit.browser.test.tsx` asserts where it applies.
+ */
+@media (max-height: 700px) {
+  .ni-home[data-labels="true"] {
+    --side-line: calc(max(1rem, env(safe-area-inset-bottom)) + 38px);
+  }
+  .ni-home[data-labels="true"] .ni-home-column {
+    --foot-caption: 0px;
+    --foot-band: 76px;
+  }
+}

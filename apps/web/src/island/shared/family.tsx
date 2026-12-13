@@ -284,17 +284,23 @@ export function BuildingBadges({
 /**
  * The children of the island, side by side (05 §3 "each child's avatar appears"): the one who is
  * playing has the sun's ring. They stand in the screen's corner, clear of the requests, which
- * lie over the map. Pictures, not targets.
+ * lie over the map. Pictures, not targets: `compact` draws them at 48 px, 6 px apart, for a corner
+ * short of room (#36).
  */
 export function FamilyAvatars({
   members,
   playing,
+  compact = false,
 }: {
   members: readonly FamilyMember[];
   playing: ChildId;
+  compact?: boolean;
 }) {
   return (
-    <ul className="pointer-events-none flex items-end gap-3" data-testid="island-family">
+    <ul
+      className={`pointer-events-none flex items-center ${compact ? 'gap-1.5' : 'gap-3'}`}
+      data-testid="island-family"
+    >
       {members.map((m) => (
         <li
           key={m.profile.id}
@@ -306,7 +312,7 @@ export function FamilyAvatars({
           data-island-avatar={m.profile.id}
           data-playing={sameId(m.profile.id, playing) ? 'true' : undefined}
         >
-          <ChildBadge member={m} size={AVATAR} />
+          <ChildBadge member={m} size={compact ? 48 : AVATAR} />
         </li>
       ))}
     </ul>

@@ -166,10 +166,12 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
     // Every stone on the first ring's land: the next one lies beyond it.
     const land = new Set((island.rings[0]?.plots ?? []).map((p) => `${p[0]},${p[1]}`));
     const beyond = island.road.find((s) => !land.has(`${s.plot[0]},${s.plot[1]}`));
-    if (beyond) await services.store.append('road.extended', { to: beyond.n - 1 }, { childId: me.id });
+    if (beyond)
+      await services.store.append('road.extended', { to: beyond.n - 1 }, { childId: me.id });
   }
   const name = island.names?.[0]?.name;
-  if (scene.named && name) await services.store.append('island.named', { name }, { childId: me.id });
+  if (scene.named && name)
+    await services.store.append('island.named', { name }, { childId: me.id });
   const started = await services.session.start(me.id);
   if (!started.ok) throw new Error(`session: ${started.reason}`);
   const router = createMemoryRouter(
@@ -197,7 +199,16 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
   await frames(8);
 }
 
-type Box = { l: number; t: number; r: number; b: number; cx: number; cy: number; w: number; h: number };
+type Box = {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+};
 const asBox = (x: { left: number; top: number; width: number; height: number }): Box => ({
   l: x.left,
   t: x.top,
@@ -225,8 +236,7 @@ function layoutBox(el: HTMLElement): Box {
 }
 const all = (sel: string, within: ParentNode = document) =>
   Array.from(within.querySelectorAll<HTMLElement>(sel));
-const one = (sel: string, within: ParentNode = document) =>
-  within.querySelector<HTMLElement>(sel);
+const one = (sel: string, within: ParentNode = document) => within.querySelector<HTMLElement>(sel);
 const caption = (button: Element) =>
   rect(button.closest('.ni-iconbtn-wrap')?.querySelector('.ni-caption'));
 const label = (el: Element) =>
@@ -270,19 +280,20 @@ function rows() {
     ...all('[data-testid="home-corner"] .ni-iconbtn'),
     one('[data-testid="weekly-jar"]'),
     one('[data-testid="island-change-look"]'),
-    ...all('[data-island-avatar]'),
+    ...all('[data-island-avatar]').filter((a) => !a.closest('[data-testid="family-line"]')),
+  ].filter((b): b is HTMLElement => b !== null && rect(b) !== null);
+  const side = [
     one('[data-testid="requests-more"] button'),
     one('[data-testid="home-gate"] button'),
   ].filter((b): b is HTMLElement => b !== null && rect(b) !== null);
-  return { top, cards, bottom };
+  return { top, cards, bottom, side };
 }
 
 function spread(what: string, values: { name: string; v: number }[], out: string[]) {
   if (values.length < 2) return;
   const lo = Math.min(...values.map((x) => x.v));
   const hi = Math.max(...values.map((x) => x.v));
-  if (hi - lo > SLACK)
-    out.push(`${what}: ${values.map((x) => `${x.name} ${px(x.v)}`).join(', ')}`);
+  if (hi - lo > SLACK) out.push(`${what}: ${values.map((x) => `${x.name} ${px(x.v)}`).join(', ')}`);
 }
 
 function problems(what: string, kindergarten: boolean): string[] {
@@ -291,14 +302,22 @@ function problems(what: string, kindergarten: boolean): string[] {
   const H = innerHeight;
   const inset = insets();
   const margin = { left: Math.max(16, inset.left), right: Math.max(16, inset.right) };
-  const { top, cards, bottom } = rows();
+  const { top, cards, bottom, side } = rows();
   const say = (s: string) => out.push(`${what}: ${s}`);
 
   // The top bar.
   if (top.length < 4) say(`the top bar has ${top.length} buttons`);
   const topBoxes = top.map((b) => ({ name: label(b), box: rect(b) as Box, b }));
-  spread(`${what}: top bar centres`, topBoxes.map((x) => ({ name: x.name, v: x.box.cy })), out);
-  spread(`${what}: top bar diameters`, topBoxes.map((x) => ({ name: x.name, v: x.box.w })), out);
+  spread(
+    `${what}: top bar centres`,
+    topBoxes.map((x) => ({ name: x.name, v: x.box.cy })),
+    out,
+  );
+  spread(
+    `${what}: top bar diameters`,
+    topBoxes.map((x) => ({ name: x.name, v: x.box.w })),
+    out,
+  );
   if (!kindergarten)
     spread(
       `${what}: top bar captions start`,
@@ -323,11 +342,31 @@ function problems(what: string, kindergarten: boolean): string[] {
 
   // The request cards.
   if (cards.length === 0) say('no request card');
-  const edges = cards.map((c, i) => ({ i, li: layoutBox(c.li), bubble: c.bubble && layoutBox(c.bubble) }));
-  spread(`${what}: card left edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.li.l })), out);
-  spread(`${what}: card right edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.li.r })), out);
-  spread(`${what}: bubble left edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.bubble?.l ?? 0 })), out);
-  spread(`${what}: bubble right edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.bubble?.r ?? 0 })), out);
+  const edges = cards.map((c, i) => ({
+    i,
+    li: layoutBox(c.li),
+    bubble: c.bubble && layoutBox(c.bubble),
+  }));
+  spread(
+    `${what}: card left edges`,
+    edges.map((e) => ({ name: `card ${e.i}`, v: e.li.l })),
+    out,
+  );
+  spread(
+    `${what}: card right edges`,
+    edges.map((e) => ({ name: `card ${e.i}`, v: e.li.r })),
+    out,
+  );
+  spread(
+    `${what}: bubble left edges`,
+    edges.map((e) => ({ name: `card ${e.i}`, v: e.bubble?.l ?? 0 })),
+    out,
+  );
+  spread(
+    `${what}: bubble right edges`,
+    edges.map((e) => ({ name: `card ${e.i}`, v: e.bubble?.r ?? 0 })),
+    out,
+  );
   const parts = cards.map((c, i) => ({
     i,
     friend: rect(c.friend),
@@ -340,13 +379,20 @@ function problems(what: string, kindergarten: boolean): string[] {
       { name: 'place', box: p.disc },
       { name: 'speaker', box: p.speaker },
     ].filter((x): x is { name: string; box: Box } => x.box !== null);
-    spread(`${what}: card ${p.i} row centres`, row.map((x) => ({ name: x.name, v: x.box.cy })), out);
+    spread(
+      `${what}: card ${p.i} row centres`,
+      row.map((x) => ({ name: x.name, v: x.box.cy })),
+      out,
+    );
     if (p.friend && p.disc && p.speaker) {
       const mid = (p.friend.r + p.speaker.l) / 2;
       if (Math.abs(p.disc.cx - mid) > SLACK)
-        say(`card ${p.i}: the place is ${px(p.disc.cx - mid)} px off centre between its neighbours`);
+        say(
+          `card ${p.i}: the place is ${px(p.disc.cx - mid)} px off centre between its neighbours`,
+        );
     }
-    if (p.speaker && p.speaker.w < TARGET_MIN - 0.5) say(`card ${p.i}: speaker ${px(p.speaker.w)} px`);
+    if (p.speaker && p.speaker.w < TARGET_MIN - 0.5)
+      say(`card ${p.i}: speaker ${px(p.speaker.w)} px`);
   }
   for (const part of ['friend', 'disc', 'speaker'] as const)
     spread(
@@ -355,18 +401,58 @@ function problems(what: string, kindergarten: boolean): string[] {
       out,
     );
 
-  // The bottom bar.
-  if (bottom.length < 5) say(`the bottom bar has ${bottom.length} buttons`);
+  // The bottom bar. The one allowance (owner's decision, #36): at 960 × 600 in text mode "more"
+  // and the gate share a lower line of their own, so the column keeps two request cards.
+  const column = one('[data-testid="home-column"]');
+  const allowance =
+    column !== null && getComputedStyle(column).getPropertyValue('--foot-band').trim() === '76px';
+  if (allowance !== (!kindergarten && H < 700))
+    say(`the foot allowance is ${allowance ? 'on' : 'off'} at ${W}x${H}`);
+  if (bottom.length < 4) say(`the bottom bar has ${bottom.length} buttons`);
+  const line = (list: HTMLElement[]) =>
+    list.map((b) => ({ name: label(b), v: (rect(b) as Box).cy }));
+  if (allowance) {
+    spread(`${what}: bottom bar centres`, line(bottom), out);
+    spread(`${what}: "more" and the gate`, line(side), out);
+  } else spread(`${what}: bottom bar centres`, line([...bottom, ...side]), out);
+  // The corner holds its row: nothing in it reaches past its box (under the column).
+  const cornerBox = rect(one('[data-testid="home-corner"]'));
+  for (const b of bottom)
+    if (cornerBox && (rect(b) as Box).r > cornerBox.r + SLACK)
+      say(`${label(b)} slides out of the corner`);
+  // The family drawn smaller, or on its own line, only where three children do not fit.
+  const family = all('[data-island-avatar]');
+  const compact = family.some((a) => (rect(a) as Box).w < 60);
+  if (compact && (family.length < 3 || W > 1024)) say(`the family is drawn small at ${W}x${H}`);
+  const familyLine = one('[data-testid="family-line"]');
+  if (familyLine) {
+    if (W > 1000 || family.length < 3) say(`the family has its own line at ${W}x${H}`);
+    spread(`${what}: the family's line`, line(all('[data-island-avatar]', familyLine)), out);
+    const f = rect(familyLine) as Box;
+    const shoreBottom = rect(one('[data-shore-clear]'))?.b ?? 0;
+    const sideTop = Math.min(
+      ...side.map((b) => (rect(b) as Box).t),
+      ...cards.map((c) => rect(c.li)?.t ?? H),
+    );
+    const columnLeft = rect(one('[data-testid="home-column"]'))?.l ?? W;
+    if (f.t < shoreBottom + 16) say("the family's line reaches the cloud bank");
+    if (f.r > columnLeft - 12 + SLACK && f.b > sideTop)
+      say(`the family's line runs under the column`);
+    if (cornerBox && f.b > cornerBox.t - 8) say("the family's line touches the bar");
+  }
+  const sameKind = bottom.filter((b) => b.matches('.ni-iconbtn'));
   spread(
-    `${what}: bottom bar centres`,
-    bottom.map((b) => ({ name: label(b), v: (rect(b) as Box).cy })),
+    `${what}: bottom round buttons`,
+    sameKind.map((b) => ({ name: label(b), v: (rect(b) as Box).w })),
     out,
   );
-  const sameKind = bottom.filter((b) => b.matches('.ni-iconbtn'));
-  spread(`${what}: bottom round buttons`, sameKind.map((b) => ({ name: label(b), v: (rect(b) as Box).w })), out);
   if (!kindergarten) {
     const caps = bottom.map((b) => ({ name: label(b), c: caption(b) })).filter((x) => x.c);
-    spread(`${what}: bottom captions start`, caps.map((x) => ({ name: x.name, v: x.c?.t ?? 0 })), out);
+    spread(
+      `${what}: bottom captions start`,
+      caps.map((x) => ({ name: x.name, v: x.c?.t ?? 0 })),
+      out,
+    );
     for (const x of caps)
       if ((x.c?.b ?? 0) > H - Math.max(16, inset.bottom) + SLACK)
         say(`${x.name}'s caption is ${px(H - (x.c?.b ?? 0))} px from the bottom edge`);
@@ -380,8 +466,8 @@ function problems(what: string, kindergarten: boolean): string[] {
     ),
   );
   if (left < margin.left - SLACK) say(`the left side is ${px(left)} px from the edge`);
-  const column = rect(one('[data-testid="home-column"]'));
-  let right = column?.r ?? 0;
+  const columnBox = rect(one('[data-testid="home-column"]'));
+  let right = columnBox?.r ?? 0;
   for (const c of cards) {
     if (!c.bubble || !c.li) continue;
     const b = layoutBox(c.bubble);
@@ -392,7 +478,9 @@ function problems(what: string, kindergarten: boolean): string[] {
     if (star) right = Math.max(right, star.r + pulse * b.w * 0.5);
   }
   if (W - right < left - SLACK)
-    say(`the column reaches ${px(W - right)} px from the right edge (the left side keeps ${px(left)})`);
+    say(
+      `the column reaches ${px(W - right)} px from the right edge (the left side keeps ${px(left)})`,
+    );
 
   // The whole screen: on it, and still.
   for (const b of all('[data-testid="child-home"] button')) {
@@ -423,7 +511,7 @@ function pulseGrowth(bubble: HTMLElement): number {
 async function shoot(name: string) {
   if (!SHOTS) return;
   await page.screenshot({ path: `../../../../node_modules/.hubfit/${name}.png` });
-  const { top, cards, bottom } = rows();
+  const { top, cards, bottom, side } = rows();
   const boxes = {
     top: top.map((b) => ({ name: label(b), box: rect(b), cap: caption(b) })),
     cards: cards.map((c) => ({
@@ -433,7 +521,7 @@ async function shoot(name: string) {
       disc: rect(c.disc),
       speaker: rect(c.speaker),
     })),
-    bottom: bottom.map((b) => ({ name: label(b), box: rect(b), cap: caption(b) })),
+    bottom: [...bottom, ...side].map((b) => ({ name: label(b), box: rect(b), cap: caption(b) })),
   };
   await commands.writeFile(`../../node_modules/.hubfit/${name}.json`, JSON.stringify(boxes));
 }
@@ -448,7 +536,9 @@ describe('the island home lines up at', () => {
           const what = `${w}x${h} ${mode}, ${scene.name}`;
           await show(grade, scene);
           failing.push(...problems(what, grade === 'K'));
-          await shoot(`${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}`);
+          await shoot(
+            `${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}`,
+          );
           // The others, a press on "more" away.
           const more = one('[data-testid="requests-more"] button');
           if (more) {
@@ -464,7 +554,10 @@ describe('the island home lines up at', () => {
 
   it("1180x820 as a home-screen web app: the status bar's and the home indicator's insets", async () => {
     await page.viewport(1180, 820);
-    const session = cdp();
+    // Chromium's DevTools session: the typings expose only events, the provider forwards `send`.
+    const session = cdp() as unknown as {
+      send(method: string, params: Record<string, unknown>): Promise<unknown>;
+    };
     await session.send('Emulation.setSafeAreaInsetsOverride', {
       insets: { top: 24, bottom: 20, left: 0, right: 0 },
     });

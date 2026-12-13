@@ -283,19 +283,11 @@ button.ni-bubble:active::after {
   /* The ledge's 6 px and the wrap's 6 px: the caption as far below the button as anywhere. */
   row-gap: 12px;
 }
-.ni-btn-row .ni-iconbtn-wrap > .ni-caption {
-  align-self: start;
-}
 /* Something in such a row that is not a captioned button: centred in the band. */
 .ni-row-slot {
   display: flex;
   align-items: center;
   height: var(--row-band, var(--target-icon));
-}
-/* In a band the ledge's room below a button would lift its centre: the band keeps the room. */
-.ni-btn-row .ni-iconbtn-wrap > .ni-btn,
-.ni-row-slot > .ni-btn {
-  margin-bottom: 0;
 }
 
 .ni-iconbtn {
@@ -1642,4 +1634,91 @@ button.ni-number {
       0 0 0 6px rgb(226 166 42 / 0.9),
       0 0 30px 11px rgb(226 166 42 / 0.6);
   }
+}
+
+/*
+ * A request card (RequestColumn, #36): the bubble and the row under it are the card's two rows.
+ * The pick button spans both (a subgrid); the speaker beside it stands in the second, on the
+ * row's band (`--card-band`, a round button's height; a Ten Turtle family's 140 px). The friend,
+ * the place's disc and the speaker are centred in the band, the disc centred between the others.
+ */
+.ni-card {
+  --card-band: var(--target-icon);
+  display: grid;
+  grid-template-rows: auto auto;
+  row-gap: 12px;
+}
+.ni-card[data-beside] {
+  row-gap: 8px;
+}
+.ni-card[data-turtles] {
+  --card-band: max(var(--target-icon), 140px);
+}
+.ni-card__pick {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: 1fr;
+  column-gap: 12px;
+  border-radius: 28px;
+}
+/* Kindergarten's 88 px speaker keeps a column of its own beside the bubble. */
+.ni-card[data-beside] .ni-card__pick {
+  grid-template-columns: 1fr var(--target-icon);
+}
+.ni-card__row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  /* The speaker's room at the row's end. */
+  padding-right: var(--target-icon);
+}
+.ni-card__band {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: var(--card-band);
+}
+.ni-card__place {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+/* The place's caption 4 px under the 56 px disc itself, not under its band. */
+.ni-card__place > .ni-caption {
+  margin-top: calc((56px - var(--card-band)) / 2);
+}
+.ni-card__speaker {
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: end;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  height: var(--card-band);
+}
+/* The column's foot: "more" centred on a screen's foot line when it sets one (the island). */
+.ni-request-foot {
+  padding-bottom: var(--foot-caption, 0px);
+}
+.ni-request-foot > .ni-row-slot {
+  height: var(--foot-band, auto);
+}
+
+/* In a row band (#36) the ledge's room below a button would lift its centre: the band keeps the
+   room. Last in the file: it outranks every .ni-btn rule above. */
+.ni-btn-row .ni-iconbtn-wrap > .ni-btn,
+.ni-row-slot > .ni-btn:not(.ni-iconbtn) {
+  margin-bottom: 0;
+}
+/* The caption starts under the band (`.ni-btn-row` above). */
+.ni-btn-row .ni-iconbtn-wrap > .ni-caption {
+  align-self: start;
 }
