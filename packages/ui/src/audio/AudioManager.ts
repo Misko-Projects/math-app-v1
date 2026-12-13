@@ -6,10 +6,10 @@
 //
 // Narration rules (06 §5): narration never overlaps itself. A new line cancels the current one and
 // anything queued, except feedback: `fb.*` lines and Glim's AI lines (`sayPhrases`, `sayText`) wait
-// for the line in progress to finish. A feedback line that has started is heard to its end: a new
-// line drops what is queued and waits behind it (only `stop()`, `cancelSpeech()` and the context
-// leaving `running` cut it). Music ducks under every spoken line, clips and Web Speech
-// alike. Lines are stitched gaplessly from pre-rendered clips (03 §8.4); when the manifest or any
+// for the line in progress to finish. An answer's keyed feedback line (`fb.*`) that has started is
+// heard to its end: a new line drops what is queued and waits behind it (only `stop()`,
+// `cancelSpeech()` and the context leaving `running` cut it). Music ducks under every spoken line,
+// clips and Web Speech alike. Lines are stitched gaplessly from pre-rendered clips (03 §8.4); when the manifest or any
 // spoken clip is missing, the whole line falls back to on-device Web Speech with a dev warning.
 //
 // Nothing plays before `unlock()` runs inside a user gesture (06 §5: the first tap of the Profile
@@ -114,7 +114,10 @@ type LineRequest =
 interface Line {
   id: number;
   request: LineRequest;
-  /** A feedback line: it queues, and once playing a new line does not cut it. */
+  /**
+   * An answer's feedback line (a queued key, `fb.*` by default): once playing, a new line does
+   * not cut it. Phrase and text lines (the AI helper, recaps) queue but may still be cut.
+   */
   fb: boolean;
   phase: 'waiting' | 'preparing' | 'playing' | 'done';
   resolve: () => void;
@@ -160,6 +163,8 @@ export class WebAudioManager implements AudioManager {
   #disposed = false;
   /** Context time when a cut-off line's fade-out ends; the next line starts no earlier. */
   #voiceFreeAt = 0;
+  /** Removes the tap-to-resume listeners (`#resumeOnTap`). */
+  #untap: (() => void) | null = null;
   #music: MusicPlayer | null = null;
   #desiredMusic: MusicId | null = null;
 
@@ -348,6 +353,7 @@ export class WebAudioManager implements AudioManager {
     this.#music?.dispose();
     this.#music = null;
     this.#detach?.();
+    this.#resumeOnTap(false);
     this.#detach = null;
     const ctx = this.#ctx;
     this.#ctx = null;
@@ -377,7 +383,7 @@ export class WebAudioManager implements AudioManager {
     const line: Line = {
       id: this.#nextLineId++,
       request,
-      fb: queued,
+      fb: queued && request.kind === 'key',
       phase: 'waiting',
       resolve,
       promise,
@@ -747,18 +753,25 @@ export class WebAudioManager implements AudioManager {
       // The OS suspended audio (e.g. Android backgrounded the tab): scheduled clips are frozen and
       // would never end, so settle every line now rather than leave callers waiting.
       this.cancelSpeech();
-      // iPad's `interrupted` (a call, Siri) and a suspended tab: the child's next tap anywhere
-      // resumes audio inside that gesture, without a trip back to the Profile Picker.
-      const doc = (globalThis as { document?: Document }).document;
-      if (next === 'locked' && doc) {
-        const tap = () => {
-          for (const t of TAP_EVENTS) doc.removeEventListener(t, tap, true);
-          void this.unlock();
-        };
-        for (const t of TAP_EVENTS) doc.addEventListener(t, tap, true);
-      }
     }
+    this.#resumeOnTap(next === 'locked');
     if (next === 'running') this.#applyMusic();
+  }
+
+  /**
+   * iPad's `interrupted` (a call, Siri) and a suspended tab: every tap anywhere tries to resume
+   * audio inside that gesture, without a trip back to the Profile Picker, until it runs again.
+   */
+  #resumeOnTap(on: boolean): void {
+    this.#untap?.();
+    this.#untap = null;
+    const doc = (globalThis as { document?: Document }).document;
+    if (!on || !doc) return;
+    const tap = () => void this.unlock();
+    for (const t of TAP_EVENTS) doc.addEventListener(t, tap, { capture: true });
+    this.#untap = () => {
+      for (const t of TAP_EVENTS) doc.removeEventListener(t, tap, { capture: true });
+    };
   }
 
   #setState(state: AudioState): void {

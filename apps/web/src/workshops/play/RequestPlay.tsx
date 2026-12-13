@@ -533,6 +533,9 @@ export function RequestPlay({
       // Left any way (Home, the browser's back button): the helper's words stop with the screen.
       helperGen.current += 1;
       audio.cancelHelperLines?.();
+      // A line still waiting (the next item's prompt behind the praise) never starts once the
+      // screen is gone; a feedback line already sounding ends on its own (06 §5).
+      audio.cancelSpeech?.({ keepFeedback: true });
     };
   }, [audio]);
 

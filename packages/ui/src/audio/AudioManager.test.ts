@@ -258,6 +258,53 @@ describe('unlock (06 §5)', () => {
       }
     });
   }
+
+  it('a tap whose resume fails leaves the next tap to try again', async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    vi.stubGlobal('document', doc);
+    try {
+      const { manager, ctx } = await setup();
+      ctx.simulateState('interrupted' as AudioContextState);
+      await flush();
+      // Siri still holds the audio session: the first try fails.
+      const resume = vi.spyOn(ctx, 'resume').mockRejectedValueOnce(new Error('InvalidStateError'));
+      doc.dispatchEvent(new Event('touchend'));
+      await flush();
+      expect(resume).toHaveBeenCalledTimes(1);
+      expect(manager.state).toBe('locked');
+      doc.dispatchEvent(new Event('touchend'));
+      await flush();
+      expect(resume).toHaveBeenCalledTimes(2);
+      expect(manager.state).toBe('running');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('drops the tap listeners when audio comes back by itself, and on dispose', async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const added = vi.spyOn(doc, 'addEventListener');
+    const removed = vi.spyOn(doc, 'removeEventListener');
+    vi.stubGlobal('document', doc);
+    try {
+      const { manager, ctx } = await setup();
+      const taps = (spy: typeof added) =>
+        spy.mock.calls.filter(([t]) => t === 'touchend' || t === 'click').length;
+      ctx.simulateState('interrupted' as AudioContextState);
+      ctx.simulateState('running');
+      expect(taps(added)).toBe(2);
+      expect(taps(removed)).toBe(2);
+      const before = ctx.resumeCalls;
+      doc.dispatchEvent(new Event('click'));
+      await flush();
+      expect(ctx.resumeCalls).toBe(before);
+      ctx.simulateState('interrupted' as AudioContextState);
+      await manager.dispose();
+      expect(taps(removed)).toBe(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('clip stitching', () => {
@@ -571,6 +618,27 @@ describe('cancel and queue semantics (06 §5)', () => {
       manager[cut]();
       await fb;
       expect(clipSources(ctx)[0]?.stoppedAt).toBeCloseTo(0.1 + CANCEL_FADE_SEC, 9);
+    }
+  });
+
+  it('phrase and text lines (a recap, the helper) queue but are still cut by a keyed line', async () => {
+    for (const start of ['phrases', 'text'] as const) {
+      const { manager, ctx, speech } = await setup();
+      let done = false;
+      const line =
+        start === 'phrases'
+          ? manager.sayPhrases([{ id: 'ph.look-at-the-empty-boxes' }])
+          : manager.sayText('Look at the top row.');
+      void line.then(() => {
+        done = true;
+      });
+      await flush();
+      ctx.advance(0.1);
+      void manager.say('p.count.how-many');
+      await flush();
+      expect(done).toBe(true);
+      if (start === 'text') expect(speech.lines[0]?.cancelled).toBe(true);
+      expect(labels(clipSources(ctx)).at(-1)).toBe('p.count.how-many#0');
     }
   });
 

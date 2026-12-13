@@ -547,6 +547,19 @@ describe('RequestPlay: a feedback line that has started is heard to its end (06 
     });
   }
 
+  it("leaving by the browser's Back during the praise: the praise ends, the next prompt never starts", async () => {
+    const { view, count, prompt, praise } = await untilPraise(true);
+    const before = count(prompt);
+    fireEvent.click(view.getByRole('button', { name: /next/i }));
+    await waitFor(() => expect(phaseOf(view.container)).not.toBe('feedback'));
+    await settle();
+    view.unmount();
+    expect(praise?.cancelled).toBe(false);
+    praise?.end();
+    await settle();
+    expect(count(prompt)).toBe(before);
+  });
+
   for (const then of ['break', 'summary'] as const) {
     it(`the ${then === 'break' ? 'break offer' : 'summary line'} waits for the praise to end`, async () => {
       const { view, keys, praise } = await untilPraise(true, then);
