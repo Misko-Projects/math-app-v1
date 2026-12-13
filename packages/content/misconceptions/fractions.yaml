@@ -362,6 +362,9 @@ misconceptions:
         response: { kind: choice, id: "<" }
         match: true
       - params: { hundredths: 50, other: 50, pair: equal, swap: false, mode: compare }
+        response: { kind: choice, id: ">" }
+        match: true
+      - params: { hundredths: 50, other: 50, pair: equal, swap: false, mode: compare }
         response: { kind: choice, id: "=" }
         match: false
 

@@ -3,7 +3,7 @@
 //   taken as the larger (0.25 > 0.5): a `<` or `>` that makes the longer numeral the larger in a
 //   comparison where it is the smaller, or the longer (smaller) number typed as the greater.
 // - MC.decimal-zero-on-end (decimalZeroOnEnd): a zero on the end taken to change the number
-//   (0.50 > 0.5): `<` or `>` for two equal numbers, the longer one taken as the larger.
+//   (0.50 > 0.5): `<` or `>` for two equal numbers (predicted: the longer one taken as the larger).
 // - MC.decimal-place-shift (decimalPlaceShift): a decimal typed one place off: 0.3 typed as 3 or
 //   0.03, 0.05 as 0.5, 0.47 as 4.7 ("four and seven").
 // - MC.decimal-fraction-parts (decimalFractionParts): a fraction written as its two numbers with
@@ -87,9 +87,10 @@ export const decimalZeroOnEnd: MisconceptionRule = {
   kind: 'answer',
   applies: (item) => zeroOnEndPredict(item) !== null,
   predict: zeroOnEndPredict,
+  // Either unequal sign: its line says why the two are the same amount, which is true of both
+  // (#17 slice 7c, orchestrator note 3). The prediction stays the longer taken as the larger.
   match(item, r) {
-    const want = zeroOnEndPredict(item);
-    return want?.kind === 'choice' && r.kind === 'choice' && r.id === want.id;
+    return zeroOnEndPredict(item) !== null && r.kind === 'choice' && (r.id === '<' || r.id === '>');
   },
 };
 

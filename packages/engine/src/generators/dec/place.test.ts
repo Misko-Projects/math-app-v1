@@ -318,7 +318,8 @@ describe('decimal misconceptions', () => {
   it('zero on the end: 0.50 taken as more than 0.5', () => {
     const e = solved(cmp, pair(50, 50, 'equal'));
     expect(decimalZeroOnEnd.match(e, { kind: 'choice', id: '<' })).toBe(true);
-    expect(decimalZeroOnEnd.match(e, { kind: 'choice', id: '>' })).toBe(false);
+    // The other unequal sign gets the same line: it is just as true ("the same amount").
+    expect(decimalZeroOnEnd.match(e, { kind: 'choice', id: '>' })).toBe(true);
     expect(decimalZeroOnEnd.match(e, { kind: 'choice', id: '=' })).toBe(false);
     expect(decimalLongerIsLarger.applies?.(e)).toBe(false);
   });
