@@ -2982,7 +2982,7 @@ h.bond.hundred-parts:
 fb.mc.round-down-always:
   text: "Look at the next place. Five or more goes up."
 fb.mc.round-wrong-place:
-  text: "Round to the place you are asked. Look at the hundreds."
+  text: "Round to the place you are asked. Look at the digit just to its right."
 gen.bond.parts.ones-make-ten:
   text: "Ten ones make one ten."
 gen.bond.parts.hop-to:

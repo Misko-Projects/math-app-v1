@@ -102,6 +102,8 @@ const SEEDS = ((import.meta.env.VITE_FIT_SEEDS as string | undefined) ?? '1')
 const ONLY = (import.meta.env.VITE_FIT_ONLY as string | undefined)?.split(',');
 /** `VITE_FIT_SHOTS=ADD.01.t4,…` saves a screenshot of those templates beside this file. */
 const SHOTS = (import.meta.env.VITE_FIT_SHOTS as string | undefined)?.split(',') ?? [];
+/** #17 slice 7a's big-number rows: up to six digits, grouped (the Brick Factory plays them). */
+const BIG_NUMBER_ROWS = /^(PV\.2[0-3]|MDA\.23)\./;
 /** Rounding: a box may read a fraction of a pixel past its container. */
 const SLACK_PX = 1;
 /** Frames with the same measurements before a layout counts as settled. */
@@ -3331,8 +3333,17 @@ describe.each(FIT_VIEWPORTS)(
         ).toBe(true);
       }
       const failing: string[] = [];
-      for (const template of templates) {
-        const item = engine.generateItem(template, 1);
+      // The big-number rows (#17 slice 7a: up to six digits, grouped) on seeds 1–9, the rest on
+      // seed 1 (#17 slice 7b).
+      const runs = templates.flatMap((template) =>
+        (BIG_NUMBER_ROWS.test(template.id) ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1]).map((seed) => ({
+          template,
+          seed,
+        })),
+      );
+      expect(runs.filter((r) => BIG_NUMBER_ROWS.test(r.template.id)).length).toBeGreaterThan(50);
+      for (const { template, seed } of runs) {
+        const item = engine.generateItem(template, seed);
         const ageMode = ageModeOf(template);
         show(item, ageMode);
         await measure(template.id);
@@ -3355,7 +3366,7 @@ describe.each(FIT_VIEWPORTS)(
           misfit.push(...bandMisfits(width, height));
           if (misfit.length > 0) {
             failing.push(
-              `${template.id} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
+              `${template.id} seed ${seed} (${template.format}, ${template.tier})${state.line ? ' under a line' : ''}: ${misfit.join('; ')} [${describeParts()}]`,
             );
           }
         }
@@ -3364,7 +3375,7 @@ describe.each(FIT_VIEWPORTS)(
         }
       }
       console.info(
-        `Brick Factory fit at ${viewport}: ${templates.length} templates, ${failing.length} do not fit`,
+        `Brick Factory fit at ${viewport}: ${templates.length} templates (${runs.length} draws), ${failing.length} do not fit`,
       );
       expect(failing, 'templates that do not fit the factory screen').toEqual([]);
       // Bricks are counted: each is 22 px or more.
