@@ -117,6 +117,31 @@ describe('answer-leak guard (attempt 1)', () => {
     expect(reasonOf(text('Try zero point four seven.'), line)).toBe('answer_leak');
     expect(reasonOf(text('Try 0.47.'), line)).toBe('answer_leak');
   });
+  it('rejects a spoken decimal before another sentence, and a decimal written from its point (review R3)', () => {
+    expect(leaksAnswer('Try zero point four seven. Four is the tenths digit.', '0.47')).toBe(true);
+    expect(leaksAnswer('Zero point three! Count again.', '0.3')).toBe(true);
+    expect(leaksAnswer('Try .3.', '0.3')).toBe(true);
+    expect(leaksAnswer('Is it .47?', '0.47')).toBe(true);
+    // Punctuation inside a spoken decimal does not hide it.
+    expect(leaksAnswer('It is zero point: four seven.', '0.47')).toBe(true);
+    // A full stop after a word is not a decimal point.
+    expect(leaksAnswer('Look again. 3 is too big.', '0.3')).toBe(false);
+    const line = input({ correctAnswer: '0.47', childResponse: '0.74' });
+    expect(reasonOf(text('Try zero point four seven. Four is the tenths digit.'), line)).toBe(
+      'answer_leak',
+    );
+    const tenths = input({ correctAnswer: '0.3', childResponse: '3' });
+    expect(reasonOf(text('Try .3.'), tenths)).toBe('answer_leak');
+  });
+  it('rejects a decimal said as a half or quarters (DEC.01 0.5, DEC.02 0.25 and 0.75)', () => {
+    expect(leaksAnswer('Try a half.', '0.5')).toBe(true);
+    expect(leaksAnswer('It is one half.', '0.50')).toBe(true);
+    expect(leaksAnswer('A quarter!', '0.25')).toBe(true);
+    expect(leaksAnswer('It is three quarters.', '0.75')).toBe(true);
+    expect(leaksAnswer('Count the shaded parts again.', '0.5')).toBe(false);
+    const half = input({ correctAnswer: '0.5', childResponse: '0.2' });
+    expect(reasonOf(text('Try a half.'), half)).toBe('answer_leak');
+  });
   it('rejects fractions, o’clock times and money said in words', () => {
     expect(leaksAnswer('It is one half.', '1/2')).toBe(true);
     // Spoken forms of shipped answers (FRA.03 halves, TIM.02 half hours, quarter hours).

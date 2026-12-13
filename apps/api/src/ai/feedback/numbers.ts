@@ -146,12 +146,21 @@ function spokenDecimals(list: string[]): number[] {
     while (end < list.length && isNumberWord(list[end] as string)) end += 1;
     const after = list.slice(i + 1, end);
     if (after.length === 0) return;
-    const digits = after.every((w) => digitWord(w))
-      ? after.map((w) => UNITS[w]).join('')
-      : String(numberWordValues(after)[0] ?? '');
-    if (digits === '') return;
-    const value = Number(`${whole}.${digits}`);
-    if (Number.isFinite(value)) out.push(value);
+    // Digits said one by one: every leading run is a reading too ("point four seven four" also
+    // says 0.47), erring towards rejecting.
+    const candidates = after.every((w) => digitWord(w))
+      ? after.map((_, k) =>
+          after
+            .slice(0, k + 1)
+            .map((w) => UNITS[w])
+            .join(''),
+        )
+      : [String(numberWordValues(after)[0] ?? '')];
+    for (const digits of candidates) {
+      if (digits === '') continue;
+      const value = Number(`${whole}.${digits}`);
+      if (Number.isFinite(value)) out.push(value);
+    }
   });
   return out;
 }
@@ -159,7 +168,8 @@ function spokenDecimals(list: string[]): number[] {
 /** Every number in `text`, from digits (1,000 and 2.5 included) and from number words. */
 export function numbersInText(text: string): number[] {
   const out: number[] = [];
-  for (const match of text.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
+  // A decimal may start at its point (".3" is 0.3); a "." after a word or a space is not a number.
+  for (const match of text.matchAll(/(?<![\d.])\.\d+|\d[\d,]*(?:\.\d+)?/g)) {
     const raw = match[0].replace(/,(?=\d{3}(?:\D|$))/g, '').replace(/,+$/, '');
     const parts = raw.split(',');
     for (const part of parts) {
@@ -168,7 +178,12 @@ export function numbersInText(text: string): number[] {
     }
   }
   const list = words(text);
+  // Spoken decimals over the whole text ("zero point: four seven" too), and again sentence by
+  // sentence ("point four seven. Four is…" is 0.47). More readings only err towards rejecting.
   out.push(...numberWordValues(list), ...spokenDecimals(list));
+  for (const sentence of text.split(/[.!?;:]+(?=\s|$)/)) {
+    out.push(...spokenDecimals(words(sentence)));
+  }
   return out;
 }
 
@@ -220,6 +235,10 @@ export function answerNumberSets(answer: string): number[][] {
     if (hundredths > 0) sets.push([hundredths, 100]);
     if (h === 0 && t > 0) sets.push([t, 10]);
     if (h > 0 && t > 0) sets.push([t, 10, h, 100]);
+    // And as a common fraction: "a half" is 0.5, "a quarter" 0.25, "three quarters" 0.75.
+    if (hundredths === 50) sets.push([2]);
+    if (hundredths === 25) sets.push([4]);
+    if (hundredths === 75) sets.push([3, 4]);
   }
   return sets;
 }
