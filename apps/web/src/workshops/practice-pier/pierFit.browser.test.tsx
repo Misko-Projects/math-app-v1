@@ -6677,7 +6677,9 @@ describe('PV.22.t2 seed 102: the rounding line ends at 1,000,000', () => {
     ] as const) {
       show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
       expect(await measure(id)).toEqual([]);
-      (nlp()?.querySelector('.ni-nlp__marker') as HTMLElement).focus();
+      const marker = nlp()?.querySelector<HTMLElement>('.ni-nlp__marker');
+      if (!marker) throw new Error('no flag');
+      marker.focus();
       await userEvent.keyboard('{Enter}');
       await userEvent.keyboard(keys);
       await userEvent.keyboard('{Enter}');
