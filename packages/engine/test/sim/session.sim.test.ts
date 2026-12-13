@@ -224,6 +224,10 @@ const SLICE_7A = ['PV.23', 'PV.20', 'PV.21', 'PV.22', 'MDA.23'] as const;
 const SLICE_7B = ['MUL.19', 'MUL.20', 'CMP.14'] as const;
 /** The slice 7b rows a grade 3 learner reaches within the readiness run (MUL.20 is behind MUL.19). */
 const SLICE_7B_REACHED = ['MUL.19', 'CMP.14'] as const;
+/** Slice 7c (#17): the decimal stretch rows. DEC.01 needs FRA.10 and PV.05; DEC.02, DEC.03 follow. */
+const SLICE_7C = ['DEC.01', 'DEC.02', 'DEC.03'] as const;
+/** The slice 7c rows a grade 3 learner reaches within the readiness run (DEC.02, DEC.03 behind). */
+const SLICE_7C_REACHED = ['DEC.01'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -605,7 +609,7 @@ function stretchShare(r: Pick<ProfileReport, 'runs'>): string {
     (a, x) => a + Object.values(x.sim.state.skills).reduce((b, k) => b + (k?.n ?? 0), 0),
     0,
   );
-  return `stretch rows (slice 7b), attempts and children meeting them: ${SLICE_7B.map((s) => {
+  return `stretch rows (slices 7b, 7c), attempts and children meeting them: ${[...SLICE_7B, ...SLICE_7C].map((s) => {
     const mine = r.runs.reduce((a, x) => a + n(x, s), 0);
     const met = r.runs.filter((x) => n(x, s) > 0).length;
     return `${s} ${mine} of ${all} (${pct(all > 0 ? mine / all : 0)}), ${met} of ${r.runs.length} children`;
@@ -799,6 +803,9 @@ describe('session simulation (04 §8)', () => {
       // MUL.20 sits behind MUL.19, itself a grade 4 stretch row: a grade 3 learner meets it only
       // after practising MUL.19, past this run. Reported in the share line, not asserted.
       slice('slice 7b stretch', SLICE_7B_REACHED);
+      // DEC.02 and DEC.03 sit behind DEC.01, itself a grade 4 stretch row: reported in the share
+      // line, not asserted.
+      slice('slice 7c stretch', SLICE_7C_REACHED);
       console.log(`session sim G3 readiness: ${stretchShare(r)}`);
     },
     SIM_TIMEOUT,
