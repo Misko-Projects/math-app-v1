@@ -624,6 +624,14 @@ const STIMULI: StimulusSpec[] = [
   { kind: 'pv-chart', places: 6, rows: [482596, 359748], op: '+' },
   { kind: 'pv-chart', places: 4, rows: [4006], mark: 3 },
   {
+    kind: 'place-parts',
+    parts: [
+      { place: 'hundreds', count: 3 },
+      { place: 'tens', count: 0 },
+      { place: 'ones', count: 5 },
+    ],
+  },
+  {
     kind: 'number-line',
     min: 0,
     max: 20,

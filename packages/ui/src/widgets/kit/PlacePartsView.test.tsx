@@ -30,11 +30,11 @@ const threePlaces: PlacePart[] = [
 
 const render = (parts: PlacePart[], textLabels: boolean) =>
   renderToStaticMarkup(
-    createElement(
-      UiProvider,
-      { textLabels, narrationText: (k: string) => WORDS[k] },
-      createElement(PlacePartsView, { parts }),
-    ),
+    createElement(UiProvider, {
+      textLabels,
+      narrationText: (k: string) => WORDS[k],
+      children: createElement(PlacePartsView, { parts }),
+    }),
   );
 
 describe('PlacePartsView', () => {

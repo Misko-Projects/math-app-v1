@@ -18,18 +18,21 @@ export function describePlaceParts(t: Text, parts: readonly PlacePart[]): string
   return words.length === 0 ? last : `${words.join(', ')} ${t('ui.widget.and')} ${last}`;
 }
 
-/** One piece's size in px: the kit's base-ten unit edge for this picture. */
-const UNIT = 12;
+/**
+ * Each piece in px, drawn to fit beside a 72 px numeral, not to scale (as the mat's place icons):
+ * to scale, a unit cube beside "15" read as a full stop. The flat keeps its 10 × 10 grid and the
+ * rod its ten units; the base-ten picture to scale is the level-3 hint.
+ */
 const PIECE = {
-  hundreds: { w: UNIT * 10, h: UNIT * 10, cls: 'ni-baseten__block ni-baseten__block--flat' },
-  tens: { w: UNIT, h: UNIT * 10, cls: 'ni-baseten__block ni-baseten__block--rod' },
-  ones: { w: UNIT, h: UNIT, cls: 'ni-baseten__unit' },
+  hundreds: { w: 100, h: 100, cols: 10, rows: 10, cls: 'ni-baseten__block--flat' },
+  tens: { w: 20, h: 100, cols: 1, rows: 10, cls: 'ni-baseten__block--rod' },
+  ones: { w: 30, h: 30, cols: 1, rows: 1, cls: '' },
 } as const;
 
 /**
  * A number given as its places (`place-parts`, Refs #36): per part a large numeral beside one of
- * `BaseTenView`'s felt pieces (flat, rod or unit cube), drawn to the same scale, so "13 [cube]"
- * reads as thirteen ones. One piece per part, never the quantity. Text mode adds the part's words
+ * `BaseTenView`'s felt pieces (flat, rod or unit cube), so "13 [cube]" reads as thirteen ones.
+ * One piece per part, never the quantity. Text mode adds the part's words
  * under it; kindergarten mode shows only numerals and pieces (nothing depends on reading).
  */
 export function PlacePartsView({ parts, label }: { parts: readonly PlacePart[]; label?: string }) {
@@ -45,15 +48,20 @@ export function PlacePartsView({ parts, label }: { parts: readonly PlacePart[]; 
             <span className="ni-place-parts__row">
               <span className="ni-place-parts__numeral">{p.count}</span>
               <span
-                className={`ni-place-parts__piece ${piece.cls}`}
+                className={
+                  p.place === 'ones'
+                    ? 'ni-place-parts__piece ni-baseten__unit'
+                    : `ni-place-parts__piece ni-baseten__block ${piece.cls}`
+                }
                 style={
                   p.place === 'ones'
                     ? { width: piece.w, height: piece.h }
                     : {
                         width: piece.w,
                         height: piece.h,
-                        // BaseTenView's unit lines: two layers every unit, then the felt grain.
-                        backgroundSize: `${UNIT}px ${UNIT}px, ${UNIT}px ${UNIT}px, var(--felt-grain-size)`,
+                        // BaseTenView's unit lines: a layer across and a layer down, one line per
+                        // unit, then the felt grain.
+                        backgroundSize: `${piece.w / piece.cols}px ${piece.h / piece.rows}px, ${piece.w / piece.cols}px ${piece.h / piece.rows}px, var(--felt-grain-size)`,
                       }
                 }
               />
