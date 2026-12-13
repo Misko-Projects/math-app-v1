@@ -6275,37 +6275,37 @@ describe.each(K_FIT_VIEWPORTS)('the number bonds of #36 fit the pier at %s', (vi
 // schematic, a hint picture with one product written, the thermometer read with the Minus key, which
 // is colder, a hop across zero, the tightest to-scale split, and a wrong answer with its line. Each
 // fits, and its smallest text is measured. `VITE_FIT_SHOTS=s7b` saves the screens.
-describe('stretch rows (#17 slice 7b): the evidence screens fit, no text under 14 px', () => {
-  /** The smallest rendered text on screen: HTML by font size, SVG text by its drawn size. */
-  const smallestText = (scope = 'body') => {
-    let min = Number.POSITIVE_INFINITY;
-    let what = '';
-    for (const el of document.querySelectorAll<Element>(`${scope} *`)) {
-      const own = [...el.childNodes]
-        .filter((n) => n.nodeType === Node.TEXT_NODE)
-        .map((n) => n.textContent ?? '')
-        .join('')
-        .trim();
-      if (!own) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      const cs = getComputedStyle(el);
-      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
-      // SVG text: its drawn box (about one em tall), whatever the viewBox scale. HTML: its font
-      // size times any scale a picture applies (drawn height over layout height).
-      const layout = el instanceof HTMLElement ? el.offsetHeight : 0;
-      const px =
-        el instanceof SVGGraphicsElement
-          ? r.height
-          : Number.parseFloat(cs.fontSize) * (layout > 0 ? r.height / layout : 1);
-      if (px < min) {
-        min = px;
-        what = own.slice(0, 24);
-      }
+/** The smallest rendered text on screen: HTML by font size, SVG text by its drawn size. */
+const smallestText = (scope = 'body') => {
+  let min = Number.POSITIVE_INFINITY;
+  let what = '';
+  for (const el of document.querySelectorAll<Element>(`${scope} *`)) {
+    const own = [...el.childNodes]
+      .filter((n) => n.nodeType === Node.TEXT_NODE)
+      .map((n) => n.textContent ?? '')
+      .join('')
+      .trim();
+    if (!own) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+    // SVG text: its drawn box (about one em tall), whatever the viewBox scale. HTML: its font
+    // size times any scale a picture applies (drawn height over layout height).
+    const layout = el instanceof HTMLElement ? el.offsetHeight : 0;
+    const px =
+      el instanceof SVGGraphicsElement
+        ? r.height
+        : Number.parseFloat(cs.fontSize) * (layout > 0 ? r.height / layout : 1);
+    if (px < min) {
+      min = px;
+      what = own.slice(0, 24);
     }
-    return { px: Math.round(min * 10) / 10, what };
-  };
+  }
+  return { px: Math.round(min * 10) / 10, what };
+};
 
+describe('stretch rows (#17 slice 7b): the evidence screens fit, no text under 14 px', () => {
   async function screen(id: string, name: string, minPx = 14) {
     expect(await measure(id), `${id} ${name}`).toEqual([]);
     for (let i = 0; i < 6; i += 1) await frame();
@@ -6420,5 +6420,128 @@ describe('stretch rows (#17 slice 7b): the evidence screens fit, no text under 1
     await userEvent.keyboard('14');
     show(item, ageModeOf(tpl(id)), { line: { say: 'fb.mc.negative-mirror' } }, undefined, true);
     await screen(id, 'wrong-mirror');
+  });
+});
+
+/**
+ * The decimal rows (#17 slice 7c) on their evidence screens at both sizes: each fits the pier and
+ * draws no text under 14 px. `VITE_FIT_SHOTS=s7c` saves each screen in `VITE_FIT_SHOT_DIR`.
+ */
+describe.each(FIT_VIEWPORTS)('decimal rows (#17 slice 7c) at %s: evidence screens', (viewport) => {
+  const [width, height] = viewport.split('x').map(Number) as [number, number];
+  const tpl = (id: string) => content.store.graph.templates[id] as ItemTemplate;
+  const stage = () => document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+  const nums = () =>
+    [...(stage()?.querySelectorAll('.ni-expr__num') ?? [])].map((n) => n.textContent ?? '');
+  const dir = (import.meta.env.VITE_FIT_SHOT_DIR as string | undefined) ?? '__fit__';
+
+  async function screen(id: string, name: string) {
+    expect(await measure(id), `${id} ${name}`).toEqual([]);
+    for (let i = 0; i < 6; i += 1) await frame();
+    for (const scope of ['body', '.ni-widget']) {
+      const s = smallestText(scope);
+      console.info(
+        `s7c ${viewport} ${id} ${name} [${scope}]: smallest text ${s.px} px ("${s.what}")`,
+      );
+      expect(s.px, `${id} ${name}: "${s.what}"`).toBeGreaterThanOrEqual(14);
+    }
+    if (SHOTS.includes('s7c'))
+      await page.screenshot({ path: `${dir}/${id}-${name}-${viewport}.png` });
+  }
+
+  function play(id: string, params: Record<string, number | string | boolean>) {
+    const item = engine.generateItemFromParams(tpl(id), params);
+    show(item, ageModeOf(tpl(id)));
+    return item;
+  }
+
+  it('DEC.01.t2: the tenths line read, "0." in the box after one tap of Dot', async () => {
+    await page.viewport(width, height);
+    play('DEC.01.t2', { hundredths: 30 });
+    expect(await measure('DEC.01.t2')).toEqual([]);
+    await page.getByRole('button', { name: 'Dot' }).click();
+    expect(page.getByRole('button', { name: 'Your answer 0.' }).query()).not.toBeNull();
+    await screen('DEC.01.t2', 'dot-typed');
+  });
+
+  for (const h of [47, 5]) {
+    it(`DEC.02.t2: the hundredths grid at ${h}`, async () => {
+      await page.viewport(width, height);
+      play('DEC.02.t2', { hundredths: h });
+      await screen('DEC.02.t2', `grid-${h}`);
+      expect(stage()?.querySelectorAll('[data-cell]').length).toBe(h);
+    });
+  }
+
+  /** Lays `n` pieces of `kind` from the tray onto the mat by tapping, as a child does. */
+  async function lay(kind: 'tens' | 'ones', n: number) {
+    for (let i = 0; i < n; i += 1) {
+      const p = stage()?.querySelector<HTMLElement>(`[data-place-item="tray-${kind}"]`);
+      const b = stage()?.querySelector<HTMLElement>('.ni-btb__board');
+      if (!p || !b) throw new Error(`no ${kind} pile or board`);
+      await userEvent.click(p, { timeout: 2000 });
+      await userEvent.click(b, { timeout: 2000 });
+    }
+  }
+  const heads = () =>
+    [...(stage()?.querySelectorAll('.ni-btb__head') ?? [])].map((h) => h.textContent?.trim());
+
+  it('DEC.01.t1: the flat is one whole beside the tenths; 3 rods laid', async () => {
+    await page.viewport(width, height);
+    play('DEC.01.t1', { hundredths: 30 });
+    expect(await measure('DEC.01.t1')).toEqual([]);
+    expect(heads()).toEqual(['Ones', 'Tenths']);
+    await lay('tens', 3);
+    await screen('DEC.01.t1', 'mat-flat-whole');
+  });
+
+  it('DEC.02.t1: rods and cubes only; 4 tenths and 7 hundredths laid', async () => {
+    await page.viewport(width, height);
+    play('DEC.02.t1', { hundredths: 47 });
+    expect(await measure('DEC.02.t1')).toEqual([]);
+    expect(heads()).toEqual(['Tenths', 'Hundredths']);
+    await lay('tens', 4);
+    await lay('ones', 7);
+    await screen('DEC.02.t1', 'mat-built');
+  });
+
+  it('DEC.03.t2: compare 0.5 ? 0.25', async () => {
+    await page.viewport(width, height);
+    play('DEC.03.t2', { hundredths: 50, other: 25, pair: 'longer-smaller', swap: false });
+    await screen('DEC.03.t2', 'compare-tenth-hundredths');
+    expect(nums().sort()).toEqual(['0.25', '0.5']);
+  });
+
+  it('DEC.03.t2: compare 0.5 ? 0.50, the "=" key at least 64 px', async () => {
+    await page.viewport(width, height);
+    play('DEC.03.t2', { hundredths: 50, other: 50, pair: 'equal', swap: false });
+    await screen('DEC.03.t2', 'compare-equal');
+    expect(nums()).toEqual(['0.5', '0.50']);
+    const eq = page.getByRole('button', { name: 'Equal to' }).element().getBoundingClientRect();
+    expect(Math.min(eq.width, eq.height)).toBeGreaterThanOrEqual(64);
+  });
+
+  it('DEC.03.t1: the hundredths line read', async () => {
+    await page.viewport(width, height);
+    play('DEC.03.t1', { hundredths: 47 });
+    await screen('DEC.03.t1', 'line-hundredths');
+  });
+
+  it('DEC.03.t2: 0.2 ? 0.19 answered as if the longer were larger, with its line', async () => {
+    await page.viewport(width, height);
+    const id = 'DEC.03.t2';
+    const item = play(id, { hundredths: 20, other: 19, pair: 'longer-smaller', swap: false });
+    expect(await measure(id)).toEqual([]);
+    // The sign that makes 0.19 the greater: wrong, the longer-is-larger mistake.
+    const longerLeft = nums()[0] === '0.19';
+    await page.getByRole('button', { name: longerLeft ? 'Greater than' : 'Less than' }).click();
+    show(
+      item,
+      ageModeOf(tpl(id)),
+      { line: { say: 'fb.mc.decimal-longer-is-larger' } },
+      undefined,
+      true,
+    );
+    await screen(id, 'wrong-longer');
   });
 });
