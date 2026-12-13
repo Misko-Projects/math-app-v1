@@ -171,6 +171,30 @@ describe('mul.multidigit', () => {
     expect(built).toBeGreaterThan(1000);
   });
 
+  it('expanded-form fill on two digits: a hint picture only within TO_SCALE (review #224)', () => {
+    const t = tpl('expanded-form', 'pictorial', 'expanded');
+    let drawn = 0;
+    for (const a of multiples(11, 99)) {
+      for (const blank of [0, 1]) {
+        const p: ParamValues = { a, b: 9, method: 'partial', steps: false, blank };
+        if (!mulMultidigit.accepts?.(p, t)) continue;
+        const item = solved(t, p);
+        const overlay = item.hints.find((h) => h.overlay)?.overlay;
+        if (toScale(a)) {
+          drawn += 1;
+          expect(overlay?.kind, `${a}`).toBe('area-model');
+          if (overlay?.kind === 'area-model') expect(overlay.split?.scale).toBe('true');
+        } else {
+          // 91 × 9: the ones part would be under 11 px wide.
+          expect(overlay, `${a}`).toBeUndefined();
+        }
+      }
+    }
+    expect(drawn).toBeGreaterThan(0);
+    const thin = solved(t, { a: 91, b: 9, method: 'partial', steps: false, blank: 0 });
+    expect(thin.hints.some((h) => h.overlay)).toBe(false);
+  });
+
   it('refuses a single place, a multiple of ten under 100, and a three-part steps sentence', () => {
     const pad = tpl('number-pad', 'abstract', 'symbols');
     expect(mulMultidigit.accepts?.({ a: 30, b: 4, method: 'area' }, pad)).toBe(false);
@@ -191,7 +215,7 @@ describe('slice 7b multiplication misconception rules', () => {
     );
   const num = (value: number) => ({ kind: 'number' as const, value });
 
-  it('tens-dropped: 4 × 37 → 40, a steps partial 4 × 30 → 12, a fill partial 4 × 300 → 12', () => {
+  it('tens-dropped: 4 × 37 → 40, a steps partial 4 × 30 → 12; never past two parts', () => {
     const i = item(pad(), { a: 37, b: 4 });
     expect(tensDropped.match(i, num(40))).toBe(true);
     expect(tensDropped.match(i, num(148))).toBe(false);
@@ -203,13 +227,20 @@ describe('slice 7b multiplication misconception rules', () => {
       method: 'partial',
       blank: 1,
     });
-    expect(tensDropped.match(f, num(12))).toBe(true);
+    // The line names tens: a four-part a is not read (review #224).
+    expect(tensDropped.match(f, num(12))).toBe(false);
+    expect(tensDropped.applies?.(f)).toBe(false);
+    expect(tensDropped.match(item(pad(), { a: 2316, b: 4 }), num(48))).toBe(false);
   });
 
-  it('partial-product-dropped: one partial left out of the total', () => {
-    const i = item(pad(), { a: 2316, b: 4 });
-    expect(partialProductDropped.match(i, num(9264 - 1200))).toBe(true);
-    expect(partialProductDropped.match(i, num(9264))).toBe(false);
+  it('partial-product-dropped: one partial left out of a two-part total; never past two parts', () => {
+    const i = item(pad(), { a: 37, b: 4 });
+    expect(partialProductDropped.match(i, num(120))).toBe(true);
+    expect(partialProductDropped.match(i, num(148))).toBe(false);
+    // "Add the other part too" fits two parts only (review #224).
+    const big = item(pad(), { a: 2316, b: 4 });
+    expect(partialProductDropped.match(big, num(9264 - 1200))).toBe(false);
+    expect(partialProductDropped.applies?.(big)).toBe(false);
   });
 
   it('one-part-multiplied: 4 × 37 → 127 or 58', () => {
@@ -217,6 +248,14 @@ describe('slice 7b multiplication misconception rules', () => {
     expect(onePartMultiplied.match(i, num(127))).toBe(true);
     expect(onePartMultiplied.match(i, num(58))).toBe(true);
     expect(onePartMultiplied.predict?.(i)).not.toBeNull();
+  });
+
+  it('one-part-multiplied on four parts: only one part multiplied, the rest copied', () => {
+    const i = item(pad(), { a: 2316, b: 4 });
+    // 8,000 + 316; 2,000 + 1,200 + 16; 2,300 + 40 + 6; 2,310 + 24.
+    for (const r of [8316, 3216, 2346, 2334]) expect(onePartMultiplied.match(i, num(r))).toBe(true);
+    // The old inverted reading (9,264 − 1,200 + 300) is not this slip.
+    expect(onePartMultiplied.match(i, num(8364))).toBe(false);
   });
 
   it('zero-place-skipped: 4 × 2,036 → 944; not on a number without a zero inside', () => {

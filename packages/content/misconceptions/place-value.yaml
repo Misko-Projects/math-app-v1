@@ -208,8 +208,7 @@ misconceptions:
     name: Rounds to the wrong place (347 to the nearest hundred as 350)
     detect: { kind: answer, rule: roundWrongPlace }
     appliesTo: { generators: [pv.round] }
-    # PV.22 since #17 slice 7b: the feedback line names no place.
-    skills: [PV.18, PV.22]
+    skills: [PV.18]
     remediation: [PV.08, PV.18]
     feedback: fb.mc.round-wrong-place
     priority: 50
@@ -226,10 +225,6 @@ misconceptions:
       - params: { n: 302, place: 100 }
         response: { kind: number, value: 400 }
         match: false
-      # PV.22: 46,380 to the nearest ten thousand (50,000) rounded to the thousand instead.
-      - params: { n: 46380, place: 10000 }
-        response: { kind: number, value: 46000 }
-        match: true
 
   # #17 slice 7a: rounding a big number one place at a time (PV.22).
   - id: MC.round-in-chain

@@ -106,7 +106,8 @@ misconceptions:
     name: Drops the zero when multiplying by a multiple of ten
     detect: { kind: answer, rule: tensDropped }
     appliesTo: { generators: [mul.tens, mul.multidigit] }
-    skills: [MUL.11, MUL.19, MUL.20]
+    # MUL.19 only (#17 slice 7b): the line names tens, so a has two parts.
+    skills: [MUL.11, MUL.19]
     remediation: [PV.10, MUL.11]
     feedback: fb.mc.tens-dropped
     priority: 50
@@ -128,12 +129,18 @@ misconceptions:
         params: { a: 36, b: 3, method: area, steps: false, blank: 0 }
         response: { kind: number, value: 100 }
         match: false
+      # Not read past two parts: 4 × 2,316 digit by digit is 48, but the line names only tens.
+      - generator: mul.multidigit
+        params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 48 }
+        match: false
 
   - id: MC.partial-product-dropped
     name: Gives one part of a broken-apart fact as the total
     detect: { kind: answer, rule: partialProductDropped }
     appliesTo: { generators: [mul.facts, mul.multidigit] }
-    skills: [MUL.07, MUL.19, MUL.20]
+    # MUL.19 only (#17 slice 7b): "the other part" fits two parts.
+    skills: [MUL.07, MUL.19]
     remediation: [MUL.07]
     feedback: fb.mc.partial-product-dropped
     priority: 50
@@ -154,6 +161,11 @@ misconceptions:
       - generator: mul.multidigit
         params: { a: 37, b: 4, method: area, steps: false, blank: 0 }
         response: { kind: number, value: 147 }
+        match: false
+      # Not read past two parts: 4 × 2,316 without its 1,200.
+      - generator: mul.multidigit
+        params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 8064 }
         match: false
 
   # K02 (#17) slice 3c: division facts and missing factors (mul.facts op ÷, unknown factor or
@@ -239,6 +251,13 @@ misconceptions:
         match: true
       - params: { a: 37, b: 4, method: area, steps: false, blank: 0 }
         response: { kind: number, value: 148 }
+        match: false
+      # 4 × 2,316 with only the thousands multiplied: 8,000 + 316 (not 9,264 − 1,200 + 300).
+      - params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 8316 }
+        match: true
+      - params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 8364 }
         match: false
 
   - id: MC.zero-place-skipped

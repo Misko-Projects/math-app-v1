@@ -98,6 +98,14 @@ describe('slice 7b templates hold their bounds', () => {
     expect(ids.filter((id) => id.startsWith('CMP.14.')).length).toBe(5);
   });
 
+  it('the negative-mirror line holds for every case it is matched on (review #224)', () => {
+    // Matched on a flag at 4 for −4, on a thermometer read, and on a hop from −3 to −2 for one
+    // less: the child's number can sit on either side of zero, so the line names no side.
+    const line = compileFixture().narration['fb.mc.negative-mirror']?.text ?? '';
+    expect(line).not.toMatch(/above|left|right|\bup\b|\bdown\b/i);
+    expect(line).toMatch(/below zero/i);
+  });
+
   it('the authored hint lines hold no digit', () => {
     for (const t of slice()) {
       for (const h of t.narration.hints) expect(render(h), `${t.id} ${h}`).not.toMatch(/\d/);
@@ -169,7 +177,8 @@ describe('slice 7b templates hold their bounds', () => {
           expect(w.target, `${t.id} ${seed}`).toBeLessThan(0);
           expect(w.target).toBeGreaterThanOrEqual(w.min);
           const warmer = num(item, 'warmer');
-          if (warmer > 0) expect(w.target + warmer).toBeLessThanOrEqual(w.max);
+          // Both temperatures below zero: never −2 against 2 (review #224).
+          if (warmer > 0) expect(w.target + warmer, `${t.id} ${seed}`).toBeLessThan(0);
         } else if (w.format === 'number-line-jump') {
           expect(w.min).toBe(-10);
           expect(w.max).toBe(10);

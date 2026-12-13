@@ -2982,7 +2982,7 @@ h.bond.hundred-parts:
 fb.mc.round-down-always:
   text: "Look at the next place. Five or more goes up."
 fb.mc.round-wrong-place:
-  text: "Round to the place you are asked. Look at the digit just to its right."
+  text: "Round to the place you are asked. Look at the hundreds."
 gen.bond.parts.ones-make-ten:
   text: "Ten ones make one ten."
 gen.bond.parts.hop-to:
@@ -4419,7 +4419,7 @@ gen.numberline.place.colder:
   text: "{n} is lower on the thermometer than {m}, so {n} is colder."
   level: "3"
 fb.mc.negative-mirror:
-  text: "That is above zero. This number is below zero, on the other side."
+  text: "Below zero, the numbers run the other way. Start at zero and count again."
   level: "3"
 fb.mc.negative-order:
   text: "Look again. The colder one is lower on the thermometer."

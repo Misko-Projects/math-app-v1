@@ -893,6 +893,8 @@ templates:
       labelsEvery: 5
       mode: place
       vertical: true
+    # Both temperatures below zero: never −2 against 2.
+    constraints: ["target + warmer < 0"]
     difficulty: { base: -1.0 }
     narration:
       prompt: tp.CMP.14.t3.prompt

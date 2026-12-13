@@ -188,7 +188,7 @@ export const mulMultidigit: GeneratorDef = {
           unusualOrder: false,
         },
         answer: { kind: 'number', value: partials[k] as number },
-        overlay: splitPicture(a, b, [k === 0 ? 1 : 0]),
+        ...(pictureOk ? { overlay: splitPicture(a, b, [k === 0 ? 1 : 0]) } : {}),
       });
     }
     const steps = params.steps === true;
