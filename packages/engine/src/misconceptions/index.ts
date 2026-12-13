@@ -19,6 +19,12 @@ import { compareFirstDigit } from './rules/compareFirstDigit';
 import { countAllInstead } from './rules/countAllInstead';
 import { countStartNumber } from './rules/countStartNumber';
 import { decadeTransition } from './rules/decadeTransition';
+import {
+  decimalFractionParts,
+  decimalLongerIsLarger,
+  decimalPlaceShift,
+  decimalZeroOnEnd,
+} from './rules/decimals';
 import { multiplyInsteadOfDivide, neighbourFact, toldNumberBack } from './rules/division';
 import { dollarAsOne } from './rules/dollarAsOne';
 import { changeIsPrice, elapsedHundred } from './rules/elapsedChange';
@@ -198,6 +204,11 @@ const RULES: Record<string, MisconceptionRule> = {
   negativeMirror: negativeMirror,
   negativeOrder: negativeOrder,
   zeroSkipped: zeroSkipped,
+  // K02 (#17) slice 7c: tenths and hundredths
+  decimalLongerIsLarger: decimalLongerIsLarger,
+  decimalZeroOnEnd: decimalZeroOnEnd,
+  decimalPlaceShift: decimalPlaceShift,
+  decimalFractionParts: decimalFractionParts,
   // K02 (#17) slice 3c: division facts and missing factors
   multiplyInsteadOfDivide: multiplyInsteadOfDivide,
   toldNumberBack: toldNumberBack,

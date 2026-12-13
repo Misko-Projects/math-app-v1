@@ -405,6 +405,24 @@ export function lineNear(region: Region, p: { x: number; y: number }, cell: numb
 }
 
 /** How many squares each row of the region has (top to bottom). */
+/**
+ * The decimal grid's rows in words with no count in them, since the count is the answer (DEC.02,
+ * #17 slice 7c). A full row is "Row 2 is full". A part row is "Row 5, one by one" followed by one
+ * "Square" for each shaded square, so a screen-reader user counts them as a sighted child does.
+ * Empty rows say nothing.
+ */
+export function decimalRowWords(
+  region: Region,
+  square: string,
+  row: (key: 'ui.widget.at.row.full' | 'ui.widget.at.row.part', i: number) => string,
+): string[] {
+  return rowCounts(region).flatMap((n, r) => {
+    if (n === 0) return [];
+    if (n === region.w) return [row('ui.widget.at.row.full', r + 1)];
+    return [row('ui.widget.at.row.part', r + 1), ...Array.from({ length: n }, () => square)];
+  });
+}
+
 export function rowCounts(region: Region): number[] {
   const out: number[] = [];
   for (let r = 0; r < region.h; r += 1) {

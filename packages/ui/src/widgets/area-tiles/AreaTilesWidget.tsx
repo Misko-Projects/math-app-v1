@@ -39,6 +39,7 @@ import {
   boxGridSegments,
   cellsBetween,
   type Dir,
+  decimalRowWords,
   firstLine,
   innerGridSegments,
   inRegion,
@@ -559,7 +560,9 @@ export function AreaTilesWidget({
   const regionLabel = [
     t(working && step === 'build' ? `ui.widget.at.board.${mode}` : 'ui.widget.picture'),
     ...(config.decimalGrid ? [t('ui.widget.at.whole')] : []),
-    ...rowCounts(region).map((n, i) => t('ui.widget.at.count.row', { i: i + 1, n })),
+    ...(config.decimalGrid
+      ? decimalRowWords(region, t('ui.widget.at.square'), (key, i) => t(key, { i }))
+      : rowCounts(region).map((n, i) => t('ui.widget.at.count.row', { i: i + 1, n }))),
     // No total of the tiles laid: once the region is covered it is the area the child types
     // (PR #155 review). The rows and each tile's place are what a sighted child counts.
     ...(lining
@@ -632,7 +635,13 @@ export function AreaTilesWidget({
       marks.push(
         <rect
           key={`${r}-${c}`}
-          className={on ? 'ni-atw__tile' : 'ni-atw__cell'}
+          className={
+            on
+              ? 'ni-atw__tile'
+              : config.decimalGrid
+                ? 'ni-atw__cell ni-atw__cell--hundredth'
+                : 'ni-atw__cell'
+          }
           data-cell={`${r}-${c}`}
           x={c * u}
           y={r * u}
@@ -680,7 +689,13 @@ export function AreaTilesWidget({
             <rect className="ni-atw__whole" x={0} y={0} width={W} height={H} />
           ) : null}
           {marks}
-          {lines(grid, 'ni-atw__gridline', 'g')}
+          {lines(
+            grid,
+            config.decimalGrid
+              ? 'ni-atw__gridline ni-atw__gridline--hundredth'
+              : 'ni-atw__gridline',
+            'g',
+          )}
           {config.decimalGrid ? (
             <rect className="ni-atw__wholeline" x={0} y={0} width={W} height={H} />
           ) : (

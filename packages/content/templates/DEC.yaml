@@ -1,0 +1,156 @@
+# DEC templates (03 §4.3) on dec.place (03 §5.6; #17 slice 7c). Values are in hundredths, every
+# one under one whole, and are read as the fractions they are ("three tenths"). A decimal is typed
+# with the pad's Dot key: tapping it on an empty box shows "0.", so the leading zero is drawn, not
+# typed; the check compares numbers, so 0.30 is right for 0.3. Ordered concrete → pictorial →
+# abstract within each skill.
+strand: DEC
+templates:
+  # ---------- DEC.01 tenths ----------
+  - id: DEC.01.t1
+    skillId: DEC.01
+    format: base-ten-build
+    tier: concrete
+    representation: base-ten
+    generator: dec.place
+    params: { hundredths: { int: [10, 90], step: 10 }, places: 1, mode: build }
+    difficulty: { base: -0.8 }
+    narration:
+      prompt: tp.DEC.01.t1.prompt
+      hints: [h.dec.whole, h.dec.rod, h.dec.count-rods]
+
+  - id: DEC.01.t2
+    skillId: DEC.01
+    format: fraction-line
+    tier: pictorial
+    representation: fraction-line
+    generator: dec.place
+    params: { hundredths: { int: [10, 90], step: 10 }, places: 1, mode: read }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.DEC.01.t2.prompt
+      hints: [h.dec.line-tenths, h.dec.count-to-flag, h.dec.write-tenths]
+
+  - id: DEC.01.t3
+    skillId: DEC.01
+    format: number-pad
+    tier: pictorial
+    representation: fraction-strip
+    generator: dec.place
+    params: { hundredths: { int: [10, 90], step: 10 }, places: 1, mode: shaded }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.DEC.01.t3.prompt
+      hints: [h.dec.bar-tenths, h.dec.count-shaded, h.dec.write-tenths]
+
+  - id: DEC.01.t4
+    skillId: DEC.01
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: dec.place
+    params: { hundredths: { int: [10, 90], step: 10 }, places: 1, mode: write }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.DEC.01.t4.prompt
+      hints: [h.dec.bottom-ten, h.dec.top-tenths, h.dec.write-tenths]
+
+  # ---------- DEC.02 hundredths and tenths together ----------
+  - id: DEC.02.t1
+    skillId: DEC.02
+    format: base-ten-build
+    tier: concrete
+    representation: base-ten
+    generator: dec.place
+    params: { hundredths: { int: [1, 99] }, places: 2, mode: build }
+    difficulty: { base: -0.8 }
+    narration:
+      prompt: tp.DEC.02.t1.prompt
+      hints: [h.dec.rod-cube, h.dec.ten-cubes, h.dec.rods-then-cubes]
+
+  # The grid is shown and the count typed: at 960 × 600 its squares are 31 px, under the 64 px
+  # target, so the child does not shade them. 30 (whole rows) and 5 (no full row) are drawn too.
+  - id: DEC.02.t2
+    skillId: DEC.02
+    format: area-tiles
+    tier: pictorial
+    representation: area-grid
+    generator: dec.place
+    params: { hundredths: { int: [1, 99] }, mode: read }
+    difficulty: { base: -2.6 }
+    narration:
+      prompt: tp.DEC.02.t2.prompt
+      hints: [h.dec.grid-whole, h.dec.grid-rows, h.dec.grid-count]
+
+  - id: DEC.02.t3
+    skillId: DEC.02
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: dec.place
+    params: { hundredths: { int: [1, 99] }, places: 2, mode: write }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.DEC.02.t3.prompt
+      hints: [h.dec.bottom-hundred, h.dec.two-places, h.dec.write-hundredths]
+
+  - id: DEC.02.t4
+    skillId: DEC.02
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: dec.place
+    params: { hundredths: { int: [11, 99] }, places: 2, mode: parts }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.DEC.02.t4.prompt
+      hints: [h.dec.two-places, h.dec.tenths-first, h.dec.write-hundredths]
+
+  # ---------- DEC.03 compare to hundredths ----------
+  # t2's two numbers come from five pair classes (dec.place): the longer numeral is the smaller in
+  # 7 of 19 draws and the larger in 7 (4 with the same tenths digit, 3 with a larger one), two
+  # hundredths numbers in 2, and the equal pair (0.5 and 0.50) in 3, about 1 in 6. The area grid
+  # of this row is carried by DEC.02 (03 As built): two 10 × 10 grids give 12 px squares in the
+  # compare sides at 960 × 600.
+  - id: DEC.03.t1
+    skillId: DEC.03
+    format: number-line-place
+    tier: pictorial
+    representation: number-line
+    generator: dec.place
+    params: { hundredths: { int: [1, 99] }, places: 2, mode: read }
+    difficulty: { base: -1.6 }
+    narration:
+      prompt: tp.DEC.03.t1.prompt
+      hints: [h.dec.line-hundredths, h.dec.count-from-start, h.dec.write-hundredths]
+
+  - id: DEC.03.t2
+    skillId: DEC.03
+    format: compare
+    tier: abstract
+    representation: symbols
+    generator: dec.place
+    params:
+      mode: compare
+      pair:
+        choice: [longer-smaller, longer-larger, longer-up, same-length, equal]
+        weights: [7, 4, 3, 2, 3]
+      swap: { bool: 0.5 }
+    difficulty: { base: -1.9 }
+    narration:
+      prompt: tp.DEC.03.t2.prompt
+      hints: [h.dec.same-unit, h.dec.more-hundredths, h.dec.pick-sign]
+
+  # "Which is greater, 0.5 or 0.25?": the tenth is named first, and it is the greater in 7 of 14.
+  - id: DEC.03.t3
+    skillId: DEC.03
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: dec.place
+    params:
+      mode: greater
+      pair: { choice: [longer-smaller, longer-larger, longer-up], weights: [7, 4, 3] }
+    difficulty: { base: -0.3 }
+    narration:
+      prompt: tp.DEC.03.t3.prompt
+      hints: [h.dec.same-unit-ab, h.dec.more-hundredths, h.dec.type-greater]

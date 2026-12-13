@@ -1,0 +1,31 @@
+# DEC: Decimals, catalog rows from 03 §3.12 (#17 slice 7c). Grade 4 stretch rows only: tenths,
+# hundredths and comparing to hundredths, every value under one whole, read as the fractions they
+# are ("three tenths", 03 §8.3). Offered by their prerequisites alone, like every row.
+strand: DEC
+skills:
+  - id: DEC.01
+    name: Tenths (3/10 = 0.3) (stretch)
+    kind: concept
+    grade: 4
+    standards: { ccss: [4.NF.C.6] }
+    prerequisites: [FRA.10, PV.05]
+    gateway: false
+    representations: [base-ten, fraction-strip, fraction-line, symbols]
+
+  - id: DEC.02
+    name: Hundredths and tenths together (0.47 = 47/100) (stretch)
+    kind: concept
+    grade: 4
+    standards: { ccss: [4.NF.C.5, 4.NF.C.6] }
+    prerequisites: [DEC.01]
+    gateway: false
+    representations: [base-ten, area-grid, symbols]
+
+  - id: DEC.03
+    name: Compare decimals to hundredths (stretch)
+    kind: concept
+    grade: 4
+    standards: { ccss: [4.NF.C.7] }
+    prerequisites: [DEC.02]
+    gateway: false
+    representations: [number-line, symbols]

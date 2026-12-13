@@ -47,7 +47,7 @@ Parent-area UI uses normal-density, accessible web UI (still touch-friendly, ≥
 - Every drag interaction has a **tap-to-select → tap-to-place** alternative. Snap to targets within 48 px. A mis-drop returns the item gently with no sound penalty.
 - No multi-finger gestures are required. Rotation (shapes) uses a rotate button.
 - No hover-only affordances. No long-press requirements for children, except the parent gate.
-- Number pad: 3 × 4 large keys, a backspace, and a big "check" button. Show the entered number large. Keyboard digits work on desktop.
+- Number pad: 3 × 4 large keys, a backspace, and a big "check" button. Show the entered number large. Keyboard digits work on desktop. Where a point key is shown, it sits right after 0 on every pad (`… 9 0 . ⌫`, as on a calculator), so a child finds it in the same place on each decimal screen.
 - Debounce double-taps on "check" (≥ 400 ms). Never auto-submit on partial input, except formats whose widget state is the answer (e.g. clock hands) once the child taps "check".
 
 ## 5. Audio-first rules

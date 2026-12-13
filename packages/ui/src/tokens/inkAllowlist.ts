@@ -136,6 +136,14 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
       'shape sides, corners, marks, outlines and cut / gap lines (geometry read by the child)',
   },
   {
+    file: 'packages/ui/src/widgets/area-tiles/area-tiles.css',
+    where: '.ni-atw__gridline--hundredth',
+    category: 'maths',
+    hits: 1,
+    reason:
+      'the lines between hundredths the child counts: wood deepened with ink to keep 3:1 on the shaded squares',
+  },
+  {
     file: 'packages/ui/src/widgets/area-tiles/icons.tsx',
     where: 'FillRowIcon',
     category: 'maths',

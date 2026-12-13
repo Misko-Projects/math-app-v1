@@ -30,6 +30,38 @@ export async function findWidget(
   return canvasElement.querySelector(selector) as HTMLElement;
 }
 
+/**
+ * Every pad with a point key has the same keys in the same order, the point after 0 ("… 9 0 . ⌫",
+ * as on a calculator): drawn on the same row as 0, to its right, and before backspace. The
+ * fraction-line entry and `NumberPadKeys` (number-pad, number-line-place) are separate components,
+ * so this is what keeps them from drifting apart (#17 slice 7c).
+ */
+export async function expectPointAfterZero(root: HTMLElement) {
+  const keys = [
+    ...root.querySelectorAll<HTMLElement>('.ni-pad [data-key], .ni-fentry__pad [data-key]'),
+  ];
+  await expect(keys.map((k) => k.dataset.key)).toEqual([
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+    '0',
+    '.',
+    'back',
+  ]);
+  const box = (k: string) =>
+    (keys.find((el) => el.dataset.key === k) as HTMLElement).getBoundingClientRect();
+  const [zero, point, back] = [box('0'), box('.'), box('back')];
+  await expect(Math.abs(point.top - zero.top)).toBeLessThan(2);
+  await expect(point.left).toBeGreaterThanOrEqual(zero.right);
+  await expect(back.left).toBeGreaterThanOrEqual(point.right);
+}
+
 /** The interaction trace a story's `onInteract` spy received, in order. */
 export function traceOf(onInteract: unknown): InteractionEvent[] {
   return (onInteract as ReturnType<typeof fn>).mock.calls.map(([e]) => e as InteractionEvent);

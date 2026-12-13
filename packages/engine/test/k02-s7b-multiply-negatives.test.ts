@@ -19,6 +19,8 @@ import { askedNumbers } from '../src/misconceptions/rules/asked';
 import { compileFixture } from './fixture';
 
 const SLICE_7B = /^(MUL\.(19|20)|CMP\.14)\./;
+/** Slice 7c's templates (DEC) came later: not part of this fingerprint. */
+const LATER = /^DEC\.\d+\./;
 
 /** Recorded on main 249edd62 with this same function (915 templates). */
 const FINGERPRINT_ON_MAIN = 'dd0e9f74498ed05619b29c41899b843cf5d82bcb7924943be1ca64be787c7d41';
@@ -40,7 +42,7 @@ function asOnMain(item: GeneratedItem, t: ItemTemplate): GeneratedItem {
 describe('templates written before slice 7b are unchanged', () => {
   it('every one draws the same items and solutions on seeds 1–9 as on main', () => {
     const shipped = compileFixture()
-      .templates.filter((t) => !SLICE_7B.test(t.id))
+      .templates.filter((t) => !SLICE_7B.test(t.id) && !LATER.test(t.id))
       .sort((a, b) => a.id.localeCompare(b.id));
     expect(shipped.length).toBe(915);
     const hash = createHash('sha256');

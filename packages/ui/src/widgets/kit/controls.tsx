@@ -314,7 +314,7 @@ const ROWS: (PadKey | null)[][] = [
   ['1', '2', '3'],
   ['4', '5', '6'],
   ['7', '8', '9'],
-  ['.', '0', 'back'],
+  ['0', '.', 'back'],
 ];
 
 function BackspaceIcon() {
@@ -453,7 +453,9 @@ export function NumberPadKeys({
 
 /** Applies a pad key to a typed string, keeping at most `maxDigits` digits and one decimal point. */
 export function applyPadKey(text: string, key: PadKey, maxDigits: number): string {
-  if (key === 'back') return text.slice(0, -1);
+  // "0." is what one tap of the point draws in an empty box, so Backspace takes back both
+  // characters and the box is empty again (#17 slice 7c), not a lone "0" the child never typed.
+  if (key === 'back') return text === '0.' ? '' : text.slice(0, -1);
   if (key === '.') return text.includes('.') ? text : `${text === '' ? '0' : text}.`;
   const digits = text.replace('.', '').length;
   if (digits >= maxDigits) return text;
@@ -462,7 +464,10 @@ export function applyPadKey(text: string, key: PadKey, maxDigits: number): strin
   return text + key;
 }
 
-/** The number a typed string stands for, or null while it is empty or ends in a bare point. */
+/**
+ * The number a typed string stands for, or null while it is empty or a bare point. "0.", "0.0" and
+ * "0" all stand for 0: they are sent and marked like any other wrong answer (#17 slice 7c).
+ */
 export function padValue(text: string): number | null {
   if (text === '' || text === '.') return null;
   const v = Number(text);

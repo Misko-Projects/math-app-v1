@@ -4448,3 +4448,146 @@ fb.mc.negative-order:
 fb.mc.zero-skipped:
   text: "Remember zero. It is a step on the line too."
   level: "3"
+# K02 slice 7c (#17): tenths and hundredths (dec.place). No hint holds the number asked; the
+# comparison hints write both numbers in hundredths before comparing (DEC.03 has no grid).
+h.dec.whole:
+  text: "The big square is one whole. Ten rods make it."
+  level: "3"
+h.dec.rod:
+  text: "One rod is one tenth of the whole."
+  level: "3"
+h.dec.count-rods:
+  text: "Put in one rod for each tenth."
+  level: "3"
+h.dec.rod-cube:
+  text: "A rod is one tenth. A small cube is one hundredth."
+  level: "3"
+h.dec.ten-cubes:
+  text: "Ten small cubes make one rod."
+  level: "3"
+h.dec.rods-then-cubes:
+  text: "Put in rods for the tenths, then small cubes for the hundredths."
+  level: "3"
+h.dec.line-tenths:
+  text: "From 0 to 1 the line has ten equal steps. Each step is one tenth."
+  level: "3"
+h.dec.count-to-flag:
+  text: "Count the steps from 0 to the flag."
+  level: "3"
+h.dec.write-tenths:
+  text: "Tap the dot, then type how many tenths."
+  level: "3"
+h.dec.bar-tenths:
+  text: "The bar is cut into ten equal parts. Each part is one tenth."
+  level: "3"
+h.dec.count-shaded:
+  text: "Count the shaded parts."
+  level: "3"
+h.dec.bottom-ten:
+  text: "The bottom number says the whole is cut into tenths."
+  level: "3"
+h.dec.top-tenths:
+  text: "The top number says how many tenths there are."
+  level: "3"
+h.dec.bottom-hundred:
+  text: "The bottom number says the whole is cut into hundredths."
+  level: "3"
+h.dec.two-places:
+  text: "Hundredths fill two places after the dot."
+  level: "3"
+h.dec.tenths-first:
+  text: "Tenths go in the first place after the dot, hundredths in the second."
+  level: "3"
+h.dec.write-hundredths:
+  text: "Tap the dot, then type the tenths digit and the hundredths digit."
+  level: "3"
+h.dec.grid-whole:
+  text: "The big square is one whole, cut into a hundred small squares."
+  level: "3"
+h.dec.grid-rows:
+  text: "Each full row is ten hundredths. Count the full rows by tens."
+  level: "3"
+h.dec.grid-count:
+  text: "Then count the shaded squares that are left, and add them on."
+  level: "3"
+h.dec.line-hundredths:
+  text: "The line goes from one tenth to the next in ten small steps. Each step is one hundredth."
+  level: "3"
+h.dec.count-from-start:
+  text: "Count the small steps from the start of the line to the flag."
+  level: "3"
+h.dec.same-unit:
+  text: "Write both numbers in hundredths: {xh} hundredths and {yh} hundredths."
+  level: "3"
+h.dec.same-unit-ab:
+  text: "Write both numbers in hundredths: {a} hundredths and {b} hundredths."
+  level: "3"
+h.dec.more-hundredths:
+  text: "The number with more hundredths is greater. The same number of hundredths is equal."
+  level: "3"
+h.dec.pick-sign:
+  text: "The open side of the sign faces the greater number."
+  level: "3"
+h.dec.type-greater:
+  text: "Type the number with more hundredths."
+  level: "3"
+gen.dec.place.count-line:
+  text: "Count the tenths from 0 to the flag."
+  level: "3"
+gen.dec.place.count-grid:
+  text: "Count the full rows by tens, then the squares left over."
+  level: "3"
+gen.dec.place.count-hundredths:
+  text: "Count the hundredths from the start of the line to the flag."
+  level: "3"
+gen.dec.place.is1:
+  text: "That is {v|dec:1}."
+  level: "3"
+gen.dec.place.is2:
+  text: "That is {v|dec:2}."
+  level: "3"
+gen.dec.place.is-count:
+  text: "That is {n} hundredths."
+  level: "3"
+gen.dec.place.build1:
+  text: "The big square is one whole. A rod is one tenth of it."
+  level: "3"
+gen.dec.place.build2:
+  text: "A rod is one tenth, and a small cube is one hundredth."
+  level: "3"
+gen.dec.place.rods:
+  text: "Put in a rod for each tenth: {t}."
+  level: "3"
+gen.dec.place.cubes:
+  text: "Put in a small cube for each hundredth: {o}."
+  level: "3"
+gen.dec.place.write1:
+  text: "Tenths go in the first place after the dot."
+  level: "3"
+gen.dec.place.write2:
+  text: "Hundredths fill the two places after the dot."
+  level: "3"
+gen.dec.place.parts:
+  text: "Tenths go first after the dot, then hundredths."
+  level: "3"
+gen.dec.place.same-unit:
+  text: "In hundredths, that is {xh} hundredths and {yh} hundredths."
+  level: "3"
+gen.dec.place.greater:
+  text: "{big} hundredths is more than {small} hundredths."
+  level: "3"
+gen.dec.place.equal:
+  text: "{xh} hundredths and {xh} hundredths are the same amount."
+  level: "3"
+fb.mc.decimal-longer-is-larger:
+  text: "More digits does not mean more. Write both in hundredths, then compare."
+  level: "3"
+fb.mc.decimal-zero-on-end:
+  text: "A zero at the end changes nothing. Each tenth is ten hundredths, so they are the same amount."
+  level: "3"
+fb.mc.decimal-place-shift:
+  text: "Look at the places after the dot. Tenths go first, hundredths second."
+  level: "3"
+fb.mc.decimal-fraction-parts:
+  text: "A decimal is not the two numbers of the fraction. After the dot, write how many tenths or hundredths."
+  level: "3"

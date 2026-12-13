@@ -15,6 +15,7 @@ import { countSet } from './count/set';
 import { dataChart } from './data/chart';
 import { dataLineplot } from './data/lineplot';
 import { dataSort } from './data/sort';
+import { decPlace } from './dec/place';
 import { divShare } from './div/share';
 import { equalityEq } from './equality/eq';
 import { estimateQuantity } from './estimate/quantity';
@@ -113,6 +114,7 @@ const GENERATORS: GeneratorDef[] = [
   mulFacts,
   mulGroups,
   mulMultidigit, // K02 (#17) slice 7b: many digits times one digit (MUL.19, MUL.20)
+  decPlace, // K02 (#17) slice 7c: tenths and hundredths (DEC.01–DEC.03)
   mulTens,
   parityEvenOdd,
   geoPartition,
