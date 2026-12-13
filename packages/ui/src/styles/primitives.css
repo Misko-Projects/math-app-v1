@@ -269,6 +269,35 @@ button.ni-bubble:active::after {
   gap: 6px;
 }
 
+/*
+ * A row of buttons on one centre line (#36): each button stands centred in a band as tall as the
+ * row's tallest button (`--row-band`), and every caption starts under the band. A button's centre
+ * then depends neither on its neighbours' sizes nor on how many lines its caption takes.
+ */
+.ni-btn-row .ni-iconbtn-wrap {
+  display: grid;
+  /* The caption's row exists only when there is a caption (no gap under a bare button). */
+  grid-template-rows: var(--row-band, var(--target-icon));
+  align-items: center;
+  justify-items: center;
+  /* The ledge's 6 px and the wrap's 6 px: the caption as far below the button as anywhere. */
+  row-gap: 12px;
+}
+.ni-btn-row .ni-iconbtn-wrap > .ni-caption {
+  align-self: start;
+}
+/* Something in such a row that is not a captioned button: centred in the band. */
+.ni-row-slot {
+  display: flex;
+  align-items: center;
+  height: var(--row-band, var(--target-icon));
+}
+/* In a band the ledge's room below a button would lift its centre: the band keeps the room. */
+.ni-btn-row .ni-iconbtn-wrap > .ni-btn,
+.ni-row-slot > .ni-btn {
+  margin-bottom: 0;
+}
+
 .ni-iconbtn {
   width: var(--target-icon);
   height: var(--target-icon);
@@ -1592,8 +1621,25 @@ button.ni-number {
 .ni-bubble--card .ni-bubble__tail path {
   vector-effect: non-scaling-stroke;
 }
-/* The suggested card's bubble pulses from its bottom edge, so it never reaches down toward the
-   speaker under it (the speaker keeps 12 px). */
-.ni-bubble.ni-bubble--card {
-  transform-origin: 50% 100%;
+/* The suggested card's bubble pulses its glow, not its size (#36): the card keeps the edges it
+   shares with the others, and the row under it keeps its line. Off with reduced motion, as the
+   pulse is (the shorthand's `none` leaves a 0 s animation). */
+.ni-bubble.ni-bubble--card[data-recommended="true"] {
+  animation: var(--animate-pulse-soft);
+  animation-name: ni-glow-soft;
+}
+@keyframes ni-glow-soft {
+  0%,
+  100% {
+    box-shadow:
+      var(--shadow-ledge),
+      0 0 0 6px rgb(226 166 42 / 0.75),
+      0 0 28px 6px rgb(226 166 42 / 0.45);
+  }
+  50% {
+    box-shadow:
+      var(--shadow-ledge),
+      0 0 0 6px rgb(226 166 42 / 0.9),
+      0 0 30px 11px rgb(226 166 42 / 0.6);
+  }
 }

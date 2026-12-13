@@ -247,12 +247,19 @@ export function RequestColumn({
       </ul>
       {/* The foot: the button that shows the others, clear of the parent gate in the corner. Its
           room is kept while every card shows (the button is then unseen and inert). */}
+      {/* On a screen that sets a foot line (the island's `--foot-band` over `--foot-caption`), the
+          button stands centred on it, level with the gate and the corner's buttons (#36). */}
       <div
         className="flex shrink-0 items-end"
-        style={{ minHeight: GATE, paddingRight: GATE + GAP }}
+        style={{
+          minHeight: GATE,
+          paddingRight: GATE + GAP,
+          paddingBottom: 'var(--foot-caption, 0px)',
+        }}
       >
         <span
-          className={waiting > 0 ? 'flex' : 'invisible flex'}
+          className={waiting > 0 ? 'ni-row-slot' : 'ni-row-slot invisible'}
+          style={{ height: 'var(--foot-band, auto)' }}
           data-testid={waiting > 0 ? 'requests-more' : undefined}
           data-waiting={waiting}
           aria-hidden={waiting > 0 ? undefined : true}
@@ -441,86 +448,84 @@ function RequestCard({
         <PlaceTagArt art={request.place.art} stage={request.place.stage} size={PLACE_ART} />
       </span>
     ) : null;
-  const place =
-    disc && textLabels && request.place?.name ? (
-      <span className="flex shrink-0 flex-col items-center gap-1">
+  // The row under the bubble is one band as tall as its tallest part (#36): the friend, the
+  // place's disc and the speaker each stand centred in it, so their centres share one line; the
+  // place's caption starts under the band and never moves the disc, however many lines it takes.
+  const band = family === null ? 'var(--target-icon)' : `max(var(--target-icon), ${FAMILY}px)`;
+  const place = disc ? (
+    <span className="flex shrink-0 flex-col items-center gap-1">
+      <span className="flex items-center" style={{ height: band }}>
         {disc}
-        <span className="ni-caption" aria-hidden="true" data-place-caption="">
+      </span>
+      {textLabels && request.place?.name ? (
+        <span
+          className="ni-caption"
+          aria-hidden="true"
+          data-place-caption=""
+          // 4 px under the disc itself, not under its band.
+          style={{ marginTop: `calc((${PLACE_TAG}px - ${band}) / 2)` }}
+        >
           {/* A space first (not drawn: a line's leading space collapses) keeps its words apart
               from the family's number in the card's visible text, which its name must contain. */}
           {` ${say(request.place.name)}`}
         </span>
-      </span>
-    ) : (
-      disc
-    );
-  // With a place, the friend's row may wrap: the place sits beside the friend when there is room,
-  // else it starts a line under it (a Ten Turtle family and its number take the row), and from
-  // grade 1 the speaker's place keeps the card's corner on that line (#34). The friend and its
-  // number stay together. A card without a place is drawn exactly as before.
-  const row = place ? 'flex flex-wrap items-end gap-2' : 'flex items-end gap-2';
-  const friendGroup = place ? (
-    <span className="flex shrink-0 items-end gap-2">{friend}</span>
-  ) : (
-    friend
-  );
-  // The speaker's place: the speaker stands in it (the card's corner), so it never lies over the
-  // bubble or the friend, and stays 12 px under the bubble.
-  const speakerPlace = (
-    <span
-      aria-hidden="true"
-      className="ml-auto shrink-0"
-      data-speaker-place=""
-      style={{ width: 'var(--target-icon)', height: 'var(--target-icon)', alignSelf: 'flex-end' }}
-    />
-  );
+      ) : null}
+    </span>
+  ) : null;
+  // The friend at the start, the speaker's place at the end (the row keeps the speaker's room at
+  // its end), and the place centred between them: the three stand at the same x on every card.
+  // A Ten Turtle family and its number may take the band alone, the place then starting a line
+  // under it (#34). The friend and its number stay together.
   return (
     <li
-      className="pointer-events-auto relative shrink-0"
+      className="pointer-events-auto relative grid shrink-0"
+      style={{ gridTemplateRows: 'auto auto', rowGap: beside ? 8 : GAP }}
       data-ghost={ghost ? request.id : undefined}
     >
       <button
         type="button"
-        className={`flex w-full cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-          beside ? '' : 'flex-col'
-        }`}
-        style={{ gap: GAP, borderRadius: 28 }}
+        className="grid w-full cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        // The bubble and the row are the card's two rows: the speaker beside the button stands in
+        // the second (a subgrid), on the row's band. Kindergarten's 88 px speaker keeps a column
+        // of its own beside the bubble; from grade 1 the bubble spans the card.
+        style={{
+          gridRow: '1 / span 2',
+          gridColumn: 1,
+          gridTemplateRows: 'subgrid',
+          gridTemplateColumns: beside ? '1fr var(--target-icon)' : '1fr',
+          columnGap: GAP,
+          borderRadius: 28,
+        }}
         aria-label={ghost ? undefined : request.label}
         data-request={ghost ? undefined : request.id}
         data-recommended={recommended && !ghost ? 'true' : undefined}
         data-family={ghost ? undefined : (family ?? undefined)}
         onClick={onPick}
       >
-        {beside ? (
-          // Kindergarten's 88 px speaker stands beside the bubble and the friend.
-          <>
-            <span className="flex min-w-0 flex-1 flex-col gap-2">
-              {bubble}
-              <span className={row}>
-                {friendGroup}
-                {place}
-              </span>
-            </span>
-            {speakerPlace}
-          </>
-        ) : (
-          // From grade 1 the bubble spans the card (seven pictures in a row), the friend and the
-          // speaker under it.
-          <>
-            {bubble}
-            <span className={row}>
-              {friendGroup}
-              {place}
-              {speakerPlace}
-            </span>
-          </>
-        )}
+        {bubble}
+        <span
+          className="flex flex-wrap items-start justify-between gap-2"
+          style={{ gridColumn: '1 / -1', paddingRight: 'var(--target-icon)' }}
+          data-card-row=""
+        >
+          <span className="flex shrink-0 items-center gap-2" style={{ height: band }}>
+            {friend}
+          </span>
+          {place}
+          <span aria-hidden="true" data-speaker-place="" />
+        </span>
       </button>
-      {/* Inline: the app's stylesheet is built from its own sources, not this package's. The
-          speaker's box is as tall as its place (its wrap keeps room under it for a caption). */}
+      {/* Inline: the app's stylesheet is built from its own sources, not this package's. */}
       <span
-        className="absolute flex"
-        style={{ right: 0, bottom: 0, height: 'var(--target-icon)', alignItems: 'flex-start' }}
+        className="ni-btn-row flex"
+        style={{
+          gridRow: 2,
+          gridColumn: 1,
+          justifySelf: 'end',
+          alignSelf: 'start',
+          height: band,
+          alignItems: 'center',
+        }}
       >
         <ReplayButton caption={false} onPress={() => onHear?.()} />
       </span>

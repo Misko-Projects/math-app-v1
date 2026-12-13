@@ -1,0 +1,487 @@
+// The island home's rows line up (Refs #36), in Chromium at the five landscape tablet sizes and in
+// both age modes. The real app is booted in the browser (its own IndexedDB, no network, no
+// audio), a family is seeded through the data store, and the home is rendered as the play route
+// renders it. For every row of buttons:
+// - the top bar (All done, the guide's replay, the Storehouse, Build, the next road stone): one
+//   centre line, one diameter, the captions starting at one height, equal gaps in the column's
+//   group, and the stone's chip centred on its button;
+// - the row under each request bubble (the friend, the place's disc, the speaker): one centre
+//   line, the disc centred between its neighbours, the same x on every card; the cards share
+//   their left and right edges;
+// - the bottom bar (Decorate, the Book, the shell jar, the pair, the family, "more", the gate):
+//   one centre line, the captions starting at one height and keeping the margin to the edge;
+// - the margins: the column keeps at least the left side's distance from the right edge (the
+//   suggested card's ring and star included), nothing leaves the screen and nothing scrolls.
+// Families of one and three children, the island named or not, the next stone offered or not,
+// "more" paged; and once at 1180 × 820 with a home-screen web app's safe-area insets.
+//
+// Allowances: 1 px for centre lines, edges and gaps. Runs with the other fit checks (`web-fit`).
+
+import type { ChildProfile } from '@number-island/shared';
+import { createAudioManager } from '@number-island/ui';
+import { createRoot, type Root } from 'react-dom/client';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cdp, commands, page } from 'vitest/browser';
+import { AppProviders } from '@/app/AppServices';
+import { type AppServices, bootApp } from '@/app/boot/boot';
+import '@fontsource/andika/latin-400.css';
+import '@fontsource/andika/latin-700.css';
+import '@fontsource/baloo-2/latin-700.css';
+import '@fontsource/baloo-2/latin-800.css';
+import '@/styles.css';
+import { ChildHomePage } from './ChildHomePage';
+import { PlayLayout } from './PlayLayout';
+
+const VIEWPORTS = [
+  [960, 600],
+  [1024, 768],
+  [1133, 744],
+  [1180, 820],
+  [1366, 1024],
+] as const;
+const MODES = [
+  ['K', 'kindergarten'],
+  ['2', 'text'],
+] as const;
+/** CSS px allowed between two centres, edges or gaps. */
+const SLACK = 1;
+/** The kit's smallest touch target (06 §4), in px. */
+const TARGET_MIN = 64;
+/** The suggested card's gold ring, outside its bubble (primitives.css), in px. */
+const RING = 6;
+/** Evidence only: `VITE_HUBFIT_SHOTS=1` saves each screen and its measures under node_modules. */
+const SHOTS = import.meta.env.VITE_HUBFIT_SHOTS === '1';
+
+interface Scene {
+  name: string;
+  family: 1 | 3;
+  named: boolean;
+  /** The road laid to the end of the open land: no next stone is offered. */
+  roadDone: boolean;
+}
+const SCENES: Scene[] = [
+  { name: 'three children, next stone', family: 3, named: true, roadDone: false },
+  { name: 'one child, road done', family: 1, named: true, roadDone: true },
+  { name: 'unnamed island', family: 3, named: false, roadDone: false },
+];
+
+const KID = (n: number) => `019c0000-0000-7000-8000-0000000fa0${n}0`;
+const NAMES = ['Robin', 'Sasha', 'Tomi'];
+
+function profile(id: string, familyId: string, grade: ChildProfile['grade'], i: number) {
+  return {
+    id,
+    familyId,
+    name: NAMES[i] as string,
+    birthYear: 2019,
+    grade,
+    advanced: false,
+    avatar: {
+      skinTone: ['s03', 's06', 's08'][i] as string,
+      faceShape: 'round',
+      hairStyle: 'short',
+      hairColor: ['brown', 'black', 'blonde'][i] as string,
+      eyeShape: 'round',
+      eyeColor: 'brown',
+      eyebrows: 'soft',
+      glasses: null,
+      freckles: false,
+      beautyMark: false,
+      top: 'tee',
+      topColor: 'blue',
+      bottom: 'shorts',
+      bottomColor: 'green',
+      shoes: 'sneakers',
+      shoesColor: 'red',
+      hat: null,
+      accessory: null,
+      buddy: 'nib',
+    },
+    picturePasswordHash: null,
+    guide: 'shelly',
+    avatarMade: true,
+    skipPlacement: true,
+    createdAt: 1 + i,
+    updatedAt: 1 + i,
+  } as ChildProfile;
+}
+
+let root: Root | null = null;
+let app: AppServices | null = null;
+let host: HTMLElement;
+
+beforeAll(async () => {
+  document.documentElement.style.height = '100%';
+  document.body.style.height = '100%';
+  document.body.style.margin = '0';
+  host = document.createElement('div');
+  host.style.height = '100%';
+  document.body.append(host);
+  await document.fonts.ready;
+});
+afterAll(() => {
+  root?.unmount();
+  app?.dispose();
+});
+
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+const frames = async (n = 4) => {
+  for (let i = 0; i < n; i += 1) await frame();
+};
+async function until(test: () => boolean, what: string, ms = 20_000) {
+  const end = performance.now() + ms;
+  while (!test()) {
+    if (performance.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+async function show(grade: ChildProfile['grade'], scene: Scene) {
+  root?.unmount();
+  root = null;
+  app?.dispose();
+  await new Promise<void>((resolve) => {
+    const del = indexedDB.deleteDatabase('number-island');
+    del.onsuccess = del.onerror = del.onblocked = () => resolve();
+  });
+  const services = await bootApp({
+    createAudio: (content) => createAudioManager({ narration: content.narration, manifest: null }),
+    sync: { online: () => false, setTimer: () => 0, clearTimer: () => {} },
+  });
+  app = services;
+  const { familyId } = await services.store.device();
+  const kids = Array.from({ length: scene.family }, (_, i) =>
+    profile(KID(i + 1), familyId, i === 0 ? grade : i === 1 ? 'K' : '2', i),
+  );
+  await services.store.putProfiles(kids);
+  const me = kids[0] as ChildProfile;
+  const { island } = services.content.store.gameData;
+  await services.store.append(
+    'material.produced',
+    { sessionId: 'seed', requestId: 'seed', workshopId: 'practice-pier', materials: { stone: 30 } },
+    { childId: me.id },
+  );
+  if (scene.roadDone) {
+    // Every stone on the first ring's land: the next one lies beyond it.
+    const land = new Set((island.rings[0]?.plots ?? []).map((p) => `${p[0]},${p[1]}`));
+    const beyond = island.road.find((s) => !land.has(`${s.plot[0]},${s.plot[1]}`));
+    if (beyond) await services.store.append('road.extended', { to: beyond.n - 1 }, { childId: me.id });
+  }
+  const name = island.names?.[0]?.name;
+  if (scene.named && name) await services.store.append('island.named', { name }, { childId: me.id });
+  const started = await services.session.start(me.id);
+  if (!started.ok) throw new Error(`session: ${started.reason}`);
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <p>picker</p> },
+      {
+        path: '/play/:childId',
+        Component: PlayLayout,
+        children: [{ index: true, Component: ChildHomePage }],
+      },
+    ],
+    { initialEntries: [`/play/${me.id}`] },
+  );
+  root = createRoot(host);
+  root.render(
+    <AppProviders services={services}>
+      <RouterProvider router={router} />
+    </AppProviders>,
+  );
+  await until(() => document.querySelector('[data-testid="requests"] > li') !== null, 'requests');
+  await until(
+    () => (document.querySelector('[data-testid="road-next"]') !== null) !== scene.roadDone,
+    'the road button',
+  );
+  await frames(8);
+}
+
+type Box = { l: number; t: number; r: number; b: number; cx: number; cy: number; w: number; h: number };
+const asBox = (x: { left: number; top: number; width: number; height: number }): Box => ({
+  l: x.left,
+  t: x.top,
+  r: x.left + x.width,
+  b: x.top + x.height,
+  cx: x.left + x.width / 2,
+  cy: x.top + x.height / 2,
+  w: x.width,
+  h: x.height,
+});
+const rect = (el: Element | null | undefined): Box | null => {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width === 0 && r.height === 0 ? null : asBox(r);
+};
+/** The layout box, without the suggested card's pulse (a transform that comes and goes). */
+function layoutBox(el: HTMLElement): Box {
+  let left = 0;
+  let top = 0;
+  for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) {
+    left += n.offsetLeft;
+    top += n.offsetTop;
+  }
+  return asBox({ left, top, width: el.offsetWidth, height: el.offsetHeight });
+}
+const all = (sel: string, within: ParentNode = document) =>
+  Array.from(within.querySelectorAll<HTMLElement>(sel));
+const one = (sel: string, within: ParentNode = document) =>
+  within.querySelector<HTMLElement>(sel);
+const caption = (button: Element) =>
+  rect(button.closest('.ni-iconbtn-wrap')?.querySelector('.ni-caption'));
+const label = (el: Element) =>
+  el.getAttribute('data-testid') ?? el.getAttribute('aria-label')?.slice(0, 24) ?? el.tagName;
+const px = (n: number) => n.toFixed(1);
+
+/** The page's safe-area insets as the app reads them (`env()`), in px. */
+function insets() {
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.append(probe);
+  const s = getComputedStyle(probe);
+  const out = {
+    top: Number.parseFloat(s.paddingTop),
+    right: Number.parseFloat(s.paddingRight),
+    bottom: Number.parseFloat(s.paddingBottom),
+    left: Number.parseFloat(s.paddingLeft),
+  };
+  probe.remove();
+  return out;
+}
+
+/** The buttons of each row, as the child sees them. */
+function rows() {
+  const top = [
+    one('[data-room="top"] .ni-iconbtn'),
+    one('[data-testid="island-line"] .ni-iconbtn'),
+    ...all('[data-testid="home-column"] [data-shore-clear] .ni-iconbtn'),
+  ].filter((b): b is HTMLElement => b !== null);
+  const cards = all('[data-testid="requests"] > li').map((li) => ({
+    li,
+    bubble: one('.ni-bubble', li),
+    // The friend's drawing (a Ten Turtle family's number beside it is not the friend).
+    friend: one('[data-card-row] > span:first-child > *', li),
+    disc: one('.ni-place-tag', li),
+    speaker: one(':scope > span .ni-iconbtn', li),
+    star: one('.ni-bubble__badge', li),
+  }));
+  const bottom = [
+    ...all('[data-testid="home-corner"] .ni-iconbtn'),
+    one('[data-testid="weekly-jar"]'),
+    one('[data-testid="island-change-look"]'),
+    ...all('[data-island-avatar]'),
+    one('[data-testid="requests-more"] button'),
+    one('[data-testid="home-gate"] button'),
+  ].filter((b): b is HTMLElement => b !== null && rect(b) !== null);
+  return { top, cards, bottom };
+}
+
+function spread(what: string, values: { name: string; v: number }[], out: string[]) {
+  if (values.length < 2) return;
+  const lo = Math.min(...values.map((x) => x.v));
+  const hi = Math.max(...values.map((x) => x.v));
+  if (hi - lo > SLACK)
+    out.push(`${what}: ${values.map((x) => `${x.name} ${px(x.v)}`).join(', ')}`);
+}
+
+function problems(what: string, kindergarten: boolean): string[] {
+  const out: string[] = [];
+  const W = innerWidth;
+  const H = innerHeight;
+  const inset = insets();
+  const margin = { left: Math.max(16, inset.left), right: Math.max(16, inset.right) };
+  const { top, cards, bottom } = rows();
+  const say = (s: string) => out.push(`${what}: ${s}`);
+
+  // The top bar.
+  if (top.length < 4) say(`the top bar has ${top.length} buttons`);
+  const topBoxes = top.map((b) => ({ name: label(b), box: rect(b) as Box, b }));
+  spread(`${what}: top bar centres`, topBoxes.map((x) => ({ name: x.name, v: x.box.cy })), out);
+  spread(`${what}: top bar diameters`, topBoxes.map((x) => ({ name: x.name, v: x.box.w })), out);
+  if (!kindergarten)
+    spread(
+      `${what}: top bar captions start`,
+      top.map((b) => ({ name: label(b), v: caption(b)?.t ?? Number.NaN })),
+      out,
+    );
+  const group = topBoxes.filter((x) => x.b.closest('[data-shore-clear]'));
+  const gaps = group.slice(1).map((x, i) => ({
+    name: `${group[i]?.name}→${x.name}`,
+    v: x.box.l - (group[i]?.box.r ?? 0),
+  }));
+  spread(`${what}: gaps in the column's group`, gaps, out);
+  const shore = rect(one('[data-shore-clear]'));
+  for (const x of group) {
+    const c = caption(x.b);
+    if (c && shore && c.b > shore.b + SLACK) say(`${x.name}'s caption reaches below its row`);
+  }
+  const chip = rect(one('[data-testid="road-next"] [data-stone-chip]'));
+  const road = rect(one('[data-testid="road-next"]'));
+  if (chip && road && (Math.abs(chip.cx - road.cx) > SLACK || Math.abs(chip.cy - road.cy) > SLACK))
+    say(`the stone's chip is ${px(chip.cx - road.cx)}, ${px(chip.cy - road.cy)} off its button`);
+
+  // The request cards.
+  if (cards.length === 0) say('no request card');
+  const edges = cards.map((c, i) => ({ i, li: layoutBox(c.li), bubble: c.bubble && layoutBox(c.bubble) }));
+  spread(`${what}: card left edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.li.l })), out);
+  spread(`${what}: card right edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.li.r })), out);
+  spread(`${what}: bubble left edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.bubble?.l ?? 0 })), out);
+  spread(`${what}: bubble right edges`, edges.map((e) => ({ name: `card ${e.i}`, v: e.bubble?.r ?? 0 })), out);
+  const parts = cards.map((c, i) => ({
+    i,
+    friend: rect(c.friend),
+    disc: rect(c.disc),
+    speaker: rect(c.speaker),
+  }));
+  for (const p of parts) {
+    const row = [
+      { name: 'friend', box: p.friend },
+      { name: 'place', box: p.disc },
+      { name: 'speaker', box: p.speaker },
+    ].filter((x): x is { name: string; box: Box } => x.box !== null);
+    spread(`${what}: card ${p.i} row centres`, row.map((x) => ({ name: x.name, v: x.box.cy })), out);
+    if (p.friend && p.disc && p.speaker) {
+      const mid = (p.friend.r + p.speaker.l) / 2;
+      if (Math.abs(p.disc.cx - mid) > SLACK)
+        say(`card ${p.i}: the place is ${px(p.disc.cx - mid)} px off centre between its neighbours`);
+    }
+    if (p.speaker && p.speaker.w < TARGET_MIN - 0.5) say(`card ${p.i}: speaker ${px(p.speaker.w)} px`);
+  }
+  for (const part of ['friend', 'disc', 'speaker'] as const)
+    spread(
+      `${what}: ${part} x across cards`,
+      parts.filter((p) => p[part]).map((p) => ({ name: `card ${p.i}`, v: p[part]?.cx ?? 0 })),
+      out,
+    );
+
+  // The bottom bar.
+  if (bottom.length < 5) say(`the bottom bar has ${bottom.length} buttons`);
+  spread(
+    `${what}: bottom bar centres`,
+    bottom.map((b) => ({ name: label(b), v: (rect(b) as Box).cy })),
+    out,
+  );
+  const sameKind = bottom.filter((b) => b.matches('.ni-iconbtn'));
+  spread(`${what}: bottom round buttons`, sameKind.map((b) => ({ name: label(b), v: (rect(b) as Box).w })), out);
+  if (!kindergarten) {
+    const caps = bottom.map((b) => ({ name: label(b), c: caption(b) })).filter((x) => x.c);
+    spread(`${what}: bottom captions start`, caps.map((x) => ({ name: x.name, v: x.c?.t ?? 0 })), out);
+    for (const x of caps)
+      if ((x.c?.b ?? 0) > H - Math.max(16, inset.bottom) + SLACK)
+        say(`${x.name}'s caption is ${px(H - (x.c?.b ?? 0))} px from the bottom edge`);
+  }
+
+  // The margins: the column (the suggested card's ring and star and its pulse at its largest
+  // included) keeps the left side's distance from the right edge.
+  const left = Math.min(
+    ...[one('[data-room="top"] .ni-iconbtn'), one('[data-testid="home-corner"]')].map(
+      (el) => rect(el)?.l ?? W,
+    ),
+  );
+  if (left < margin.left - SLACK) say(`the left side is ${px(left)} px from the edge`);
+  const column = rect(one('[data-testid="home-column"]'));
+  let right = column?.r ?? 0;
+  for (const c of cards) {
+    if (!c.bubble || !c.li) continue;
+    const b = layoutBox(c.bubble);
+    const pulse = c.bubble.dataset.recommended === 'true' ? pulseGrowth(c.bubble) : 0;
+    const ring = c.bubble.dataset.recommended === 'true' ? RING : 0;
+    right = Math.max(right, b.r + pulse * b.w * 0.5 + ring);
+    const star = c.star ? layoutBox(c.star) : null;
+    if (star) right = Math.max(right, star.r + pulse * b.w * 0.5);
+  }
+  if (W - right < left - SLACK)
+    say(`the column reaches ${px(W - right)} px from the right edge (the left side keeps ${px(left)})`);
+
+  // The whole screen: on it, and still.
+  for (const b of all('[data-testid="child-home"] button')) {
+    const r = rect(b);
+    if (!r || b.closest('[inert], [aria-hidden="true"]')) continue;
+    if (r.l < -0.5 || r.t < -0.5 || r.r > W + 0.5 || r.b > H + 0.5) say(`${label(b)} off screen`);
+  }
+  const doc = document.scrollingElement as HTMLElement;
+  if (doc.scrollHeight > H + 1 || doc.scrollWidth > W + 1) say('the page scrolls');
+  return out;
+}
+
+/** How much the suggested bubble's pulse widens it at its largest (0.05 for scale(1.05)). */
+function pulseGrowth(bubble: HTMLElement): number {
+  const anim = bubble.getAnimations().find((a) => a instanceof CSSAnimation) as
+    | CSSAnimation
+    | undefined;
+  if (!anim) return 0;
+  const frames = (anim.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
+  let most = 1;
+  for (const f of frames) {
+    const m = /scale\(([\d.]+)/.exec(String(f.transform ?? ''));
+    if (m) most = Math.max(most, Number(m[1]));
+  }
+  return most - 1;
+}
+
+async function shoot(name: string) {
+  if (!SHOTS) return;
+  await page.screenshot({ path: `../../../../node_modules/.hubfit/${name}.png` });
+  const { top, cards, bottom } = rows();
+  const boxes = {
+    top: top.map((b) => ({ name: label(b), box: rect(b), cap: caption(b) })),
+    cards: cards.map((c) => ({
+      li: layoutBox(c.li),
+      bubble: c.bubble && layoutBox(c.bubble),
+      friend: rect(c.friend),
+      disc: rect(c.disc),
+      speaker: rect(c.speaker),
+    })),
+    bottom: bottom.map((b) => ({ name: label(b), box: rect(b), cap: caption(b) })),
+  };
+  await commands.writeFile(`../../node_modules/.hubfit/${name}.json`, JSON.stringify(boxes));
+}
+
+describe('the island home lines up at', () => {
+  for (const [w, h] of VIEWPORTS)
+    it(`${w}x${h}: every row on one centre line, both modes`, async () => {
+      await page.viewport(w, h);
+      const failing: string[] = [];
+      for (const [grade, mode] of MODES)
+        for (const scene of SCENES) {
+          const what = `${w}x${h} ${mode}, ${scene.name}`;
+          await show(grade, scene);
+          failing.push(...problems(what, grade === 'K'));
+          await shoot(`${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}`);
+          // The others, a press on "more" away.
+          const more = one('[data-testid="requests-more"] button');
+          if (more) {
+            more.click();
+            await frames(6);
+            failing.push(...problems(`${what}, after "more"`, grade === 'K'));
+          }
+        }
+      root?.unmount();
+      root = null;
+      expect(failing).toEqual([]);
+    });
+
+  it("1180x820 as a home-screen web app: the status bar's and the home indicator's insets", async () => {
+    await page.viewport(1180, 820);
+    const session = cdp();
+    await session.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { top: 24, bottom: 20, left: 0, right: 0 },
+    });
+    const failing: string[] = [];
+    try {
+      const applied = insets();
+      expect(applied.top).toBe(24);
+      for (const [grade, mode] of MODES) {
+        await show(grade, SCENES[0] as Scene);
+        failing.push(...problems(`1180x820 safe area ${mode}`, grade === 'K'));
+        await shoot(`1180-${mode}-safe`);
+      }
+    } finally {
+      await session.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+      root?.unmount();
+      root = null;
+    }
+    expect(failing).toEqual([]);
+  });
+});

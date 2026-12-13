@@ -239,6 +239,24 @@ function FlagIcon({ size = 48 }: { size?: number }) {
  * 22 px; the friend who asks is drawn a little smaller on the smallest screen.
  */
 const HOME_SIZES = { '--home-column': 'clamp(296px, 26vw, 352px)' } as CSSProperties;
+/**
+ * The screen's lines (#36). The column stands `--home-right` from the right edge: the suggested
+ * card's star reaches 14 px past its bubble, and it keeps the left side's margin.
+ * The bottom row's centre line: the corner's buttons, "more" at the column's foot and the parent
+ * gate stand centred on one line, a band as tall as a round button above the captions' room (the
+ * jar and the pair, taller, reach past it by a few px). `--foot-line` is its height above the
+ * screen's bottom edge.
+ */
+const FOOT = (captions: boolean) =>
+  ({
+    ...HOME_SIZES,
+    '--home-right': 'calc(max(1rem, env(safe-area-inset-right)) + 14px)',
+    '--foot-band': 'var(--target-icon)',
+    // A caption starts 12 px under its band (`.ni-btn-row`) and is one line of `.ni-caption`.
+    '--foot-caption': captions ? 'calc(12px + 1.0625rem * 1.15)' : '0px',
+    '--foot-line':
+      'calc(max(1rem, env(safe-area-inset-bottom)) + var(--foot-caption) + var(--foot-band) / 2)',
+  }) as CSSProperties;
 
 /** The narrowest view of the map, in scene units: the sandbar fills the screen on day one. */
 const MIN_VIEW_W = 800;
@@ -869,7 +887,7 @@ export function IslandHub({
     <div
       ref={home}
       className="relative h-dvh min-h-[600px] w-full overflow-hidden"
-      style={HOME_SIZES}
+      style={FOOT(textLabels)}
       data-testid="child-home"
       // Which request is a strand's mini-placement, and which assumed skills the plan verifies
       // (04 §5): read by tests, never shown.
@@ -880,7 +898,7 @@ export function IslandHub({
         {/* The top row: All done (back to "Who is playing?") and the guide's line with its speaker,
             in the room left of the column. */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(max(1rem,env(safe-area-inset-right))+var(--home-column)+12px)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
+          className="pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(var(--home-right)+var(--home-column)+12px)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
           data-room="top"
         >
           <div className="flex shrink-0 items-center gap-4">
@@ -911,8 +929,9 @@ export function IslandHub({
               <Guide guide={child.guide} mood="talk" height={96} bob />
             </button>
             <SpeechBubble say={line} tail="left" showText />
-            {/* A long line wraps in its bubble; the speaker keeps its size beside it. */}
-            <span className="flex shrink-0">
+            {/* A long line wraps in its bubble; the speaker keeps its size beside it, at the top
+                like All done and the column's buttons: their centres share one line (#36). */}
+            <span className="flex shrink-0 self-start">
               <ReplayButton onPress={() => say(line)} />
             </span>
           </div>
@@ -1010,10 +1029,14 @@ export function IslandHub({
             with their buddy, then the island's sign while it has no name or else the children of
             this island; what the last request brought to the Storehouse stands above it. */}
         <div
-          className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-10 flex flex-wrap items-end gap-3 data-[labels=true]:[&>:first-child]:mr-3"
+          // One band on the foot line (#36): every button centred in it, the captions under it.
+          className="ni-btn-row absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex items-start gap-3 data-[labels=true]:[&>:first-child]:mr-3"
           style={{
-            right: 'calc(var(--home-column) + max(1rem, env(safe-area-inset-right)) + 12px)',
-          }}
+            right: 'calc(var(--home-column) + var(--home-right) + 12px)',
+            bottom: 'calc(var(--foot-line) - var(--foot-band) / 2)',
+            height: 'var(--foot-band)',
+            '--row-band': 'var(--foot-band)',
+          } as CSSProperties}
           data-room="bottom"
           data-labels={String(textLabels)}
           data-testid="home-corner"
@@ -1101,7 +1124,9 @@ export function IslandHub({
               />
             </span>
           ) : (
-            <FamilyAvatars members={members} playing={child.id} />
+            <span className="ni-row-slot">
+              <FamilyAvatars members={members} playing={child.id} />
+            </span>
           )}
           {/* Out of the row, above its start: however many things it shows, the row never wraps.
               It is a room of its own, so the land is drawn above it and it covers nothing. While
@@ -1140,13 +1165,15 @@ export function IslandHub({
             stone; then the friends asking (or, while the requests step aside, decorate mode's
             tray or the button that ends placing a building); the parent gate is in its corner. */}
         <div
-          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none z-20 flex flex-col gap-3 [&_button]:pointer-events-auto"
+          className="absolute top-[max(1rem,env(safe-area-inset-top))] right-[var(--home-right)] bottom-[max(1rem,env(safe-area-inset-bottom))] pointer-events-none z-20 flex flex-col gap-3 [&_button]:pointer-events-auto"
           style={{ width: 'var(--home-column)' }}
           data-room="right"
           data-testid="home-column"
         >
           <div
-            className="flex shrink-0 items-start justify-between gap-2"
+            // Equal slots, each button centred in its own (#36): the gaps between the buttons stay
+            // equal whatever their captions, and a caption that wraps moves no button.
+            className="ni-btn-row grid shrink-0 auto-cols-fr grid-flow-col items-start justify-items-center"
             // As tall as a two-line caption ("Lay the next stone") whether or not one shows, so
             // the shore under it is in the same place on every island. Inset from the right so
             // the last caption's words keep 12 px from the star that stands above the first
@@ -1181,8 +1208,11 @@ export function IslandHub({
                 // The stone's numeral is drawn on the button: its name says it too (WCAG 2.5.3).
                 nameSuffix={String(build.next.n)}
                 icon={
-                  // Wider than the button's icon box, and centred on it.
-                  <span className="flex" style={{ flex: 'none', margin: -10 }}>
+                  // Wider than the button's icon box, and centred on it (the chip is 68 px).
+                  <span
+                    className="flex"
+                    style={{ flex: 'none', margin: 'calc((var(--icon-size) - 68px) / 2)' }}
+                  >
                     <StoneChip n={build.next.n} />
                   </span>
                 }
@@ -1263,7 +1293,9 @@ export function IslandHub({
       {/* Over the column (which lets presses through to the gate): a short press's hint is read
           over the column's controls and takes no press, so they stay whole targets under it. */}
       <footer
-        className="absolute right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-30"
+        // Centred on the foot line, with the corner's buttons and "more" (#36); 64 px in every mode.
+        className="absolute right-[max(1rem,env(safe-area-inset-right))] z-30"
+        style={{ bottom: 'calc(var(--foot-line) - 32px)' }}
         data-testid="home-gate"
       >
         <HoldToOpen
