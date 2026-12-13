@@ -558,6 +558,17 @@ export const DecimalGridRows: Story = {
     await expect(name).toContain('One whole');
     await expect(name).toContain('Row 3 is full');
     await expect(name.match(/\d+/g)?.map(Number)).toEqual([1, 2, 3]);
+    // The shaded part stands out from the whole (evidence check: sand on paper was about 1.1:1).
+    const lum = (el: Element | null) => {
+      const [r, g, b] = (getComputedStyle(el as Element).fill.match(/\d+/g) ?? []).map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      }) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const cell = lum(root.querySelector('[data-cell]'));
+    const whole = lum(root.querySelector('.ni-atw__whole'));
+    await expect((whole + 0.05) / (cell + 0.05)).toBeGreaterThanOrEqual(1.6);
   },
 };
 

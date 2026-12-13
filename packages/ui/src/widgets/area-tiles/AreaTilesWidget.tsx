@@ -635,7 +635,13 @@ export function AreaTilesWidget({
       marks.push(
         <rect
           key={`${r}-${c}`}
-          className={on ? 'ni-atw__tile' : 'ni-atw__cell'}
+          className={
+            on
+              ? 'ni-atw__tile'
+              : config.decimalGrid
+                ? 'ni-atw__cell ni-atw__cell--hundredth'
+                : 'ni-atw__cell'
+          }
           data-cell={`${r}-${c}`}
           x={c * u}
           y={r * u}
