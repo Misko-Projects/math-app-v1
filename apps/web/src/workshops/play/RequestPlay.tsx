@@ -940,10 +940,10 @@ export function RequestPlay({
         if (phaseNow.current !== 'answer' && phaseNow.current !== 'turn') return;
         lockCheck(null);
         // A reader's first input stops the story being told (06 §5), before the widget's own
-        // read-aloud of the same tap can start.
+        // read-aloud of the same tap can start. A feedback line that is sounding plays on.
         if (telling.current) {
           telling.current = false;
-          audio.cancelSpeech?.();
+          audio.cancelSpeech?.({ keepFeedback: true });
         }
       }}
       onInteract={(e) => {

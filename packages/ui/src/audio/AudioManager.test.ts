@@ -477,7 +477,93 @@ describe('cancel and queue semantics (06 §5)', () => {
     expect(clipSources(ctx)[0]?.stoppedAt).not.toBeNull();
   });
 
-  it('a new prompt also drops queued feedback', async () => {
+  it('a prompt said while a feedback line plays waits for its end instead of cutting it', async () => {
+    const { manager, ctx, events } = await setup();
+    const fb = manager.say('fb.correct.1');
+    await flush();
+    const [praise] = clipSources(ctx);
+    ctx.advance(0.1);
+    const prompt = manager.say('p.count.how-many');
+    await flush();
+    expect(praise?.stoppedAt).toBeNull();
+    expect(labels(clipSources(ctx))).toEqual(['fb.correct.1#0']);
+    const praiseEnd = praise?.naturalEnd() ?? Number.NaN;
+    ctx.advance(5);
+    await fb;
+    await flush();
+    const [, next] = clipSources(ctx);
+    expect(labels(clipSources(ctx))).toEqual(['fb.correct.1#0', 'p.count.how-many#0']);
+    expect(next?.startedAt ?? 0).toBeGreaterThanOrEqual(praiseEnd);
+    expect(praise?.stoppedAt).toBeNull();
+    expect(events.find((e) => e.type === 'line-end' && e.lineId === 1)).toEqual({
+      type: 'line-end',
+      lineId: 1,
+      reason: 'done',
+    });
+    ctx.advance(5);
+    await prompt;
+  });
+
+  it('of several lines waiting behind a playing feedback line, only the newest speaks', async () => {
+    const { manager, ctx } = await setup();
+    void manager.say('fb.correct.1');
+    await flush();
+    ctx.advance(0.1);
+    let staleDone = false;
+    void manager.say('game.guide.welcome').then(() => {
+      staleDone = true;
+    });
+    void manager.say('p.count.how-many');
+    await flush();
+    expect(staleDone).toBe(true); // dropped without ever sounding
+    ctx.advance(5);
+    await flush();
+    ctx.advance(5);
+    await flush();
+    expect(labels(clipSources(ctx))).toEqual(['fb.correct.1#0', 'p.count.how-many#0']);
+  });
+
+  it('a feedback line spoken by Web Speech is not cut by a prompt either', async () => {
+    const { manager, speech } = await setup({ manifest: null });
+    void manager.say('fb.correct.1');
+    await flush();
+    void manager.say('p.count.how-many');
+    await flush();
+    expect(speech.lines).toHaveLength(1);
+    expect(speech.lines[0]?.cancelled).toBe(false);
+    expect(speech.cancels).toBe(0);
+    speech.lines[0]?.finish();
+    await flush();
+    expect(speech.lines.map((l) => l.text)).toEqual([speech.lines[0]?.text, 'How many fish?']);
+  });
+
+  it('stop() and cancelSpeech() still cut a playing feedback line at once', async () => {
+    for (const cut of ['stop', 'cancelSpeech'] as const) {
+      const { manager, ctx } = await setup();
+      const fb = manager.say('fb.retry');
+      await flush();
+      ctx.advance(0.1);
+      manager[cut]();
+      await fb;
+      expect(clipSources(ctx)[0]?.stoppedAt).toBeCloseTo(0.1 + CANCEL_FADE_SEC, 9);
+    }
+  });
+
+  it('cancelSpeech({ keepFeedback }) drops waiting lines but lets a playing feedback line finish', async () => {
+    const { manager, ctx } = await setup();
+    void manager.say('fb.retry');
+    await flush();
+    const waiting = manager.say('p.count.how-many');
+    await flush();
+    manager.cancelSpeech({ keepFeedback: true });
+    await waiting;
+    ctx.advance(5);
+    await flush();
+    expect(labels(clipSources(ctx))).toEqual(['fb.retry#0']);
+    expect(clipSources(ctx)[0]?.stoppedAt).toBeNull();
+  });
+
+  it('a new prompt still drops feedback that has not started (waiting behind a prompt)', async () => {
     const { manager, ctx } = await setup();
     void manager.say('p.count.how-many');
     const fb = manager.say('fb.correct.1');

@@ -6,7 +6,9 @@
 //
 // Narration rules (06 §5): narration never overlaps itself. A new line cancels the current one and
 // anything queued, except feedback: `fb.*` lines and Glim's AI lines (`sayPhrases`, `sayText`) wait
-// for the line in progress to finish. Music ducks under every spoken line, clips and Web Speech
+// for the line in progress to finish. A feedback line that has started is heard to its end: a new
+// line drops what is queued and waits behind it (only `stop()`, `cancelSpeech()` and the context
+// leaving `running` cut it). Music ducks under every spoken line, clips and Web Speech
 // alike. Lines are stitched gaplessly from pre-rendered clips (03 §8.4); when the manifest or any
 // spoken clip is missing, the whole line falls back to on-device Web Speech with a dev warning.
 //
@@ -110,6 +112,8 @@ type LineRequest =
 interface Line {
   id: number;
   request: LineRequest;
+  /** A feedback line: it queues, and once playing a new line does not cut it. */
+  fb: boolean;
   phase: 'waiting' | 'preparing' | 'playing' | 'done';
   resolve: () => void;
   promise: Promise<void>;
@@ -244,12 +248,17 @@ export class WebAudioManager implements AudioManager {
     );
   }
 
-  /** Cuts off the line in progress and drops queued lines, leaving music and SFX alone. */
-  cancelSpeech(): void {
+  /**
+   * Cuts off the line in progress and drops queued lines, leaving music and SFX alone. With
+   * `keepFeedback`, a feedback line that has started plays on to its end (06 §5).
+   */
+  cancelSpeech(opts?: { keepFeedback?: boolean }): void {
     const queued = this.#queue;
     this.#queue = [];
     for (const line of queued) this.#finish(line, 'cancelled');
-    if (this.#current) this.#finish(this.#current, 'cancelled');
+    const current = this.#current;
+    if (opts?.keepFeedback && current?.fb && current.phase === 'playing') return;
+    if (current) this.#finish(current, 'cancelled');
     this.#speech.cancel();
   }
 
@@ -366,12 +375,14 @@ export class WebAudioManager implements AudioManager {
     const line: Line = {
       id: this.#nextLineId++,
       request,
+      fb: queued,
       phase: 'waiting',
       resolve,
       promise,
       stopPlayback: null,
     };
-    if (!queued) this.cancelSpeech();
+    // A feedback line that is sounding plays on; this line then waits behind it.
+    if (!queued) this.cancelSpeech({ keepFeedback: true });
     // A line-end listener may have disposed the manager during that cancellation.
     if (this.#disposed) {
       resolve();
