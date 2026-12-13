@@ -24,6 +24,9 @@ import { STIMULUS_KINDS } from './stimulusKinds';
 import './kit.css';
 import { useNumeral } from '../numerals';
 
+/** For a picture drawn outside WidgetHost (a hint card): the item's thousands commas (02 K21). */
+export { GroupThousandsContext } from '../numerals';
+
 /** Between the two strips of a two-strip picture (FRA.05): close, so their cuts read as one column. */
 const TWO_STRIPS_GAP = 10;
 

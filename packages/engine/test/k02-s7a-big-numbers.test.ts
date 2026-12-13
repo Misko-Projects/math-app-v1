@@ -13,7 +13,7 @@ import type { GeneratedItem, ItemTemplate } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { pvRound } from '../src/generators/pv/round';
 import { roundTo } from '../src/generators/pv/round-model';
-import { generateItem } from '../src/items/generate';
+import { generateItem, generateItemFromParams, rebuildItem } from '../src/items/generate';
 import { itemSolution } from '../src/items/solution';
 import { compileFixture } from './fixture';
 
@@ -250,6 +250,51 @@ describe('MDA.23', () => {
         expect(s.places).toBe(String(Math.max(a, b, result)).length);
         expect(s.places).toBeLessThanOrEqual(6);
       }
+    }
+  });
+});
+
+// Review round 1 of #223.
+describe('a hint picture never shows the answer itself', () => {
+  it('no chart of the answer when it is n, heard (PV.20.t3) or put together from every part (PV.23.t1)', () => {
+    for (const id of ['PV.20.t3', 'PV.23.t1']) {
+      for (const item of draws(byId(id), 30)) {
+        const answer = item.answer.kind === 'number' ? item.answer.value : null;
+        for (const h of item.hints) {
+          const o = h.overlay;
+          if (o?.kind === 'pv-chart')
+            expect(o.rows, `${id} seed ${item.seed}`).not.toContain(answer);
+        }
+      }
+    }
+  });
+  it('a digit-value item still gets its chart: the digit in its column, not its value', () => {
+    const item = generateItem(byId('PV.23.t3'), 1);
+    expect(item.hints.some((h) => h.overlay?.kind === 'pv-chart')).toBe(true);
+  });
+});
+
+describe('rebuilding a recorded attempt', () => {
+  it('keeps a fixed b when a near pair is rebuilt from its params', () => {
+    const t = byId('PV.22.t3');
+    for (let seed = 1; seed <= 9; seed++) {
+      const item = generateItemFromParams(t, { a: 482596, b: 482196, pair: 'near' }, { seed });
+      expect(item.params.a).toBe(482596);
+      expect(item.params.b).toBe(482196);
+    }
+  });
+  it('an attempt stored before tenAsk and pair existed rebuilds to the same item', () => {
+    const old = compileFixture().templates.filter(
+      (t) =>
+        !SLICE_7A.test(t.id) && (t.generator === 'pv.number' || t.generator === 'compare.numbers'),
+    );
+    expect(old.length).toBeGreaterThan(20);
+    for (const t of old) {
+      const item = generateItem(t, 3);
+      const legacy = { ...item.params };
+      delete legacy.tenAsk;
+      delete legacy.pair;
+      expect(rebuildItem(t, 3, legacy), t.id).toEqual(item);
     }
   });
 });

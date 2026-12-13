@@ -182,7 +182,9 @@ function firstLook(values: number[]): string {
 export const PAIRS = ['any', 'near', 'trap'] as const;
 
 /** b drawn from a by `pair` (see the header); unchanged for `any` or when a cannot take it. */
-export function pairUp(p: ParamValues, rng: Rng): ParamValues {
+export function pairUp(p: ParamValues, rng: Rng, bFixed = false): ParamValues {
+  // A b the caller fixed (a rebuilt example: generateItemFromParams makes every param a const) stays.
+  if (bFixed) return p;
   const pair = asStr(p.pair, 'any');
   const a = asNum(p.a);
   const ds = String(a).split('').map(Number);
@@ -286,14 +288,16 @@ export const compareNumbers: GeneratorDef = {
     'gen.compare.numbers.after',
     'gen.compare.numbers.drop',
   ],
-  sample: (spec, rng) => withExtras(pairUp(sampleAll(spec, rng), rng), rng),
+  sample: (spec, rng) =>
+    withExtras(pairUp(sampleAll(spec, rng), rng, spec.b?.kind === 'const'), rng),
   // Large ranges (two- and three-digit numbers) rarely draw close pairs at random, so the hard end
   // of a template is hard to reach. The steered half of the candidates (03 §5.4) moves b into a's
   // ten, or next to a, whenever b's domain allows; targeting then picks the closest candidate.
   sampleToward(spec, rng) {
     const p = sampleAll(spec, rng);
     // A drawn pair is already as close as the template asks.
-    if (asStr(p.pair, 'any') !== 'any') return withExtras(pairUp(p, rng), rng);
+    if (asStr(p.pair, 'any') !== 'any')
+      return withExtras(pairUp(p, rng, spec.b?.kind === 'const'), rng);
     const a = asNum(p.a);
     const bSpec = spec.b;
     if (bSpec && bSpec.kind !== 'const') {

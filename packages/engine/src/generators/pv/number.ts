@@ -650,9 +650,12 @@ export const pvNumber: GeneratorDef = {
     });
     const picture = pictureOf(repOf(t), n, counts, wholeIs);
     // A big-number item (groupThousands) shows a number from 1,000 on the place-value chart,
-    // never as thousand cubes, and adds no chart to an item that already shows one.
+    // never as thousand cubes, and adds no chart to an item that already shows one. Nor to an
+    // item whose answer is n itself, heard (words) or put together from all its parts (expanded
+    // with no blank term): there the chart's digits would be the answer, not a help towards it.
+    const answerIsN = mode === 'words' || (mode === 'expanded' && place < 0);
     const bigOverlay = (): StimulusSpec | undefined =>
-      picture?.kind === 'pv-chart'
+      picture?.kind === 'pv-chart' || answerIsN
         ? undefined
         : { kind: 'pv-chart', places: digitsOf(n).length, rows: [n] };
     const overlay: StimulusSpec | undefined =

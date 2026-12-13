@@ -3,7 +3,7 @@
 // never a whole numeral the child is asked for.
 
 import { describe, expect, it } from 'vitest';
-import { formatNumeral, groupDigitText } from '../numerals';
+import { formatNumeral, groupDigitText, numberPhrases, numeralValue } from '../numerals';
 import {
   describePvChart,
   digitAt,
@@ -101,5 +101,22 @@ describe('grouped numerals', () => {
     expect(groupDigitText('400', true)).toBe('400');
     expect(groupDigitText('4006', false)).toBe('4006');
     expect(groupDigitText('', true)).toBe('');
+  });
+});
+
+describe('numeral labels and their speech', () => {
+  it('reads plain and grouped numerals, and nothing else', () => {
+    expect(numeralValue('3852')).toBe(3852);
+    expect(numeralValue('3,852')).toBe(3852);
+    expect(numeralValue('218,181,818')).toBe(218181818);
+    expect(numeralValue('-12')).toBe(-12);
+    for (const s of ['38,52', '3,8520', ',852', '$1.25', 'seven', '1/2', '', undefined]) {
+      expect(numeralValue(s), String(s)).toBeNull();
+    }
+  });
+  it('speaks a whole number to a million, and the digits past it', () => {
+    expect(numberPhrases(999999)).toEqual([{ number: 999999 }]);
+    expect(numberPhrases(1000000)).toEqual([{ number: 1000000 }]);
+    expect(numberPhrases(4117515)).toEqual([4, 1, 1, 7, 5, 1, 5].map((number) => ({ number })));
   });
 });

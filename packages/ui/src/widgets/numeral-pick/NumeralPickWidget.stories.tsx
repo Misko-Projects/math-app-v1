@@ -623,3 +623,51 @@ export const TabletLineCards: Story = {
     });
   },
 };
+
+/**
+ * A big-number sum (#17 slice 7a, MDA.23.t4): grouped labels are numeral cards, and a tap speaks
+ * the number; a wrong sum past a million (the column sums written side by side) is read digit by
+ * digit, since whole numbers are spoken to a million.
+ */
+const bigSum: ConfigFor<'numeral-pick'> = {
+  format: 'numeral-pick',
+  layout: 'grid',
+  groupThousands: true,
+  stimulus: {
+    kind: 'expression',
+    expr: {
+      tokens: [
+        { t: 'num', v: 2467 },
+        { t: 'op', v: '+' },
+        { t: 'num', v: 1385 },
+      ],
+    },
+  },
+  options: [
+    { id: 'opt-3852', label: '3,852' },
+    { id: 'opt-3742', label: '3,742' },
+    { id: 'opt-3962', label: '3,962' },
+    { id: 'opt-3141512', label: '3,141,512' },
+  ],
+};
+
+export const BigSumGrouped: Story = {
+  args: { config: bigSum as WidgetConfig, tier: 'abstract' },
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  tags: ['!visual'],
+  play: async ({ canvasElement, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    for (const card of root.querySelectorAll('.ni-pick')) {
+      await expect(card).toHaveAttribute('data-variant', 'numeral');
+    }
+    await userEvent.click(canvas.getByRole('button', { name: '3,852' }));
+    await expect(audio.sayPhrases).toHaveBeenLastCalledWith([{ number: 3852 }]);
+    await userEvent.click(canvas.getByRole('button', { name: '3,141,512' }));
+    await expect(audio.sayPhrases).toHaveBeenLastCalledWith(
+      [3, 1, 4, 1, 5, 1, 2].map((number) => ({ number })),
+    );
+  },
+};
