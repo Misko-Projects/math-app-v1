@@ -13,8 +13,9 @@
 //         (DEC.03).
 // - build base-ten-build, the flat as one whole (wholeIs flat): make the number with flats, rods
 //         (tenths) and, for hundredths, units (DEC.01, DEC.02).
-// - write number-pad: a/10 or a/100 = ?, typed as a decimal; with the fraction-strip
-//         representation a bar in tenths with some shaded, typed as a decimal (DEC.01).
+// - shaded number-pad, fraction-strip: a bar in tenths with some shaded, typed as a decimal
+//         (DEC.01).
+// - write number-pad: a/10 or a/100 = ?, typed as a decimal (DEC.01, DEC.02).
 // - parts number-pad: "4 tenths and 7 hundredths" said, the decimal typed (DEC.02).
 // - compare  compare `symbol`: two decimals, < > or = (DEC.03).
 // - greater  number-pad: type the greater of two decimals (DEC.03).
@@ -39,7 +40,15 @@ import { asNum, asStr, correctFromAnswer, finish, pickVars, sampleAll } from '..
 import { relation } from '../compare/shared';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 
-export const DEC_MODES = ['read', 'build', 'write', 'parts', 'compare', 'greater'] as const;
+export const DEC_MODES = [
+  'read',
+  'build',
+  'shaded',
+  'write',
+  'parts',
+  'compare',
+  'greater',
+] as const;
 export type DecMode = (typeof DEC_MODES)[number];
 export const DEC_PAIRS = [
   'longer-smaller',
@@ -166,7 +175,7 @@ export const decPlace: GeneratorDef = {
       type: 'string',
       values: ['auto', ...DEC_MODES],
       default: { kind: 'const', value: 'auto' },
-      doc: "auto (the format's own: read, build, write or compare), read, build, write (fraction to decimal), parts (tenths and hundredths said), compare (symbol), greater (type the greater)",
+      doc: "auto (the format's own: read, build, write or compare), read, build, shaded (a bar in tenths), write (fraction to decimal), parts (tenths and hundredths said), compare (symbol), greater (type the greater)",
     },
     other: {
       type: 'int',
@@ -192,11 +201,18 @@ export const decPlace: GeneratorDef = {
     longerSmaller: { weight: 0.7, doc: 'a comparison where the longer numeral is the smaller' },
   },
   narration: [
-    'gen.dec.place.count',
-    'gen.dec.place.tenths',
-    'gen.dec.place.hundredths',
-    'gen.dec.place.is',
+    'gen.dec.place.count-line',
+    'gen.dec.place.count-grid',
+    'gen.dec.place.count-hundredths',
+    'gen.dec.place.is1',
+    'gen.dec.place.is2',
+    'gen.dec.place.is-count',
     'gen.dec.place.build',
+    'gen.dec.place.rods',
+    'gen.dec.place.cubes',
+    'gen.dec.place.write1',
+    'gen.dec.place.write2',
+    'gen.dec.place.parts',
     'gen.dec.place.same-unit',
     'gen.dec.place.greater',
     'gen.dec.place.equal',
@@ -232,7 +248,8 @@ export const decPlace: GeneratorDef = {
       if (!Number.isInteger(o) || o < 1 || o > 99) return false;
       const equal = asStr(p.pair) === 'equal';
       if (equal !== (o === h)) return false;
-      if (mode === 'greater' && equal) return false;
+      // "Which is greater, 0.5 or 0.25?" names the tenth first and the hundredths number second.
+      if (mode === 'greater' && (equal || h % 10 !== 0 || o % 10 === 0)) return false;
       return mode === 'compare' ? t.format === 'compare' : t.format === 'number-pad';
     }
     if (places === 1 && h % 10 !== 0) return false;
@@ -246,9 +263,10 @@ export const decPlace: GeneratorDef = {
         return false;
       case 'build':
         return t.format === 'base-ten-build';
+      case 'shaded':
+        return t.format === 'number-pad' && t.representation === 'fraction-strip' && places === 1;
       case 'write':
-        if (t.format !== 'number-pad') return false;
-        return t.representation === 'fraction-strip' ? places === 1 : true;
+        return t.format === 'number-pad' && t.representation !== 'fraction-strip';
       case 'parts':
         // Both parts said: a tenths digit and a hundredths digit, neither zero.
         return t.format === 'number-pad' && places === 2 && h >= 10;
@@ -264,7 +282,14 @@ export const decPlace: GeneratorDef = {
     if (mode === 'compare' || mode === 'greater') {
       const { left, right, leftPlaces, rightPlaces } = pairOf(params);
       const pair = asStr(params.pair) as DecPair;
-      const vars = pickVars(t, { x: left, y: right, xh: left, yh: right });
+      const vars = pickVars(t, {
+        x: left,
+        y: right,
+        xh: left,
+        yh: right,
+        a: h,
+        b: asNum(params.other),
+      });
       const math = {
         hundredths: 1,
         zeroTenths: Math.min(left, right) < 10 ? 1 : 0,
@@ -399,7 +424,7 @@ export const decPlace: GeneratorDef = {
         // number-pad: write (a fraction, or a bar in tenths) or parts (said).
         const den = places === 1 ? 10 : 100;
         const top = places === 1 ? tenths : h;
-        const strip = mode === 'write' && t.representation === 'fraction-strip';
+        const strip = mode === 'shaded';
         const tokens: ExpressionToken[] =
           mode === 'write' && !strip
             ? [
@@ -462,48 +487,55 @@ export const decPlace: GeneratorDef = {
     const places = placesParam(p, h);
     const tenths = Math.floor(h / 10);
     const ones = h % 10;
-    const count =
-      places === 1
-        ? say('gen.dec.place.tenths', { t: tenths, v: h })
-        : say('gen.dec.place.hundredths', { v: h, t: tenths, o: ones });
+    // The first line is the method (the worked-step hint speaks it), never the number asked; the
+    // last line says the number and gives it.
+    const is = (action: LessonStep['action']) => say(`gen.dec.place.is${places}`, { v: h }, action);
     switch (w.format) {
       case 'fraction-line':
         return [
-          say('gen.dec.place.count', { t: tenths }),
-          say('gen.dec.place.is', { v: h }, { op: 'answer', args: { value: decValue(h) } }),
+          say('gen.dec.place.count-line', {}),
+          is({ op: 'answer', args: { value: decValue(h) } }),
         ];
       case 'area-tiles':
         return [
-          count,
-          { ...say('gen.dec.place.is', { v: h }), action: { op: 'answer', args: { value: h } } },
+          say('gen.dec.place.count-grid', {}),
+          say('gen.dec.place.is-count', { n: h }, { op: 'answer', args: { value: h } }),
         ];
       case 'number-line-place':
         return [
-          count,
-          { ...say('gen.dec.place.is', { v: h }), action: { op: 'answer', args: { value: h } } },
+          say('gen.dec.place.count-hundredths', {}),
+          is({ op: 'answer', args: { value: h } }),
         ];
       case 'base-ten-build': {
         const steps: LessonStep[] = [say('gen.dec.place.build', {})];
         if (tenths > 0)
-          steps.push({
-            ...say('gen.dec.place.tenths', { t: tenths, v: tenths * 10 }),
-            action: { op: 'add-piece', args: { kind: 'tens', count: tenths } },
-          });
+          steps.push(
+            say(
+              'gen.dec.place.rods',
+              { t: tenths },
+              {
+                op: 'add-piece',
+                args: { kind: 'tens', count: tenths },
+              },
+            ),
+          );
         if (ones > 0)
-          steps.push({
-            ...say('gen.dec.place.hundredths', { v: h, t: tenths, o: ones }),
-            action: { op: 'add-piece', args: { kind: 'ones', count: ones } },
-          });
+          steps.push(
+            say(
+              'gen.dec.place.cubes',
+              { o: ones },
+              {
+                op: 'add-piece',
+                args: { kind: 'ones', count: ones },
+              },
+            ),
+          );
         return steps;
       }
       default:
         return [
-          count,
-          say(
-            'gen.dec.place.is',
-            { v: h },
-            { op: 'type', args: { blank: 'x', value: decValue(h) } },
-          ),
+          say(mode === 'parts' ? 'gen.dec.place.parts' : `gen.dec.place.write${places}`, {}),
+          is({ op: 'type', args: { blank: 'x', value: decValue(h) } }),
         ];
     }
   },

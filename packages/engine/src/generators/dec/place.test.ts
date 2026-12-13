@@ -99,7 +99,7 @@ describe('DEC.01: tenths', () => {
       if (a.widget.format !== 'number-pad') throw new Error('format');
       expect(a.widget.expression?.tokens[0]).toEqual({ t: 'frac', a: h / 10, b: 10 });
       expect(a.widget.blanks).toEqual([{ id: 'x', maxDigits: 3, allowDecimal: true }]);
-      const b = solved(strip, { hundredths: h, places: 1, mode: 'write' });
+      const b = solved(strip, { hundredths: h, places: 1, mode: 'shaded' });
       if (b.widget.format !== 'number-pad') throw new Error('format');
       expect(b.widget.stimulus).toMatchObject({ kind: 'fraction', parts: 10, shaded: h / 10 });
       // The strip item's own picture is the bar: its hint draws no second bar.
@@ -218,7 +218,7 @@ describe('DEC.03: compare to hundredths', () => {
             break;
         }
         solved(cmp, p);
-        if (pair !== 'equal') solved(pad, { ...p, mode: 'greater' });
+        if (pair !== 'equal' && pair !== 'same-length') solved(pad, { ...p, mode: 'greater' });
       }
     }
   });

@@ -378,25 +378,31 @@ export function runEngineChecks(input: CompiledInput, opts: EngineCheckOptions):
       const candidates = input.templates.filter((t) => t.generator === generator);
       const ofSkill = candidates.filter((t) => m.skills.includes(t.skillId));
       const pool = ofSkill.length > 0 ? ofSkill : candidates;
-      const t =
-        pool.find((x) => FORMAT_SUPPORT[x.format].answers.includes(ex.response.kind as never)) ??
-        pool[0];
-      if (!t) {
+      // The first template whose format answers the response's kind and that builds the example's
+      // params (#17 slice 7c: a skill's concrete mat comes before the pad that takes a decimal).
+      const fits = pool.filter((x) =>
+        FORMAT_SUPPORT[x.format].answers.includes(ex.response.kind as never),
+      );
+      const tries = fits.length > 0 ? fits : pool.slice(0, 1);
+      if (tries.length === 0) {
         err('V18', file, `${m.id}.examples[${i}]`, `no template uses generator ${generator}`);
         continue;
       }
-      let item: GeneratedItem;
-      try {
-        item = generateItemFromParams(t, ex.params);
-      } catch (e) {
-        err(
-          'V18',
-          file,
-          `${m.id}.examples[${i}]`,
-          `cannot build an item from the example params on ${t.id}: ${(e as Error).message}`,
-        );
+      let built: { t: ItemTemplate; item: GeneratedItem } | null = null;
+      let failure = '';
+      for (const x of tries) {
+        try {
+          built = { t: x, item: generateItemFromParams(x, ex.params) };
+          break;
+        } catch (e) {
+          failure ||= `cannot build an item from the example params on ${x.id}: ${(e as Error).message}`;
+        }
+      }
+      if (!built) {
+        err('V18', file, `${m.id}.examples[${i}]`, failure);
         continue;
       }
+      const { t, item } = built;
       const got = rule.match(item, ex.response, ex.meta);
       if (got !== ex.match) {
         err(
