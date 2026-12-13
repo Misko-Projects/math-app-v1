@@ -64,6 +64,9 @@ export default defineConfig(({ mode }) => {
       registerType: 'prompt',
       injectRegister: false,
       includeManifestIcons: false,
+      // The manifest loads with the visitor's sign-in (`crossorigin="use-credentials"`), so a
+      // sign-in wall in front of the app does not answer it with a redirect (docs/DEPLOY.md).
+      useCredentials: true,
       injectManifest: {
         // Classic script: the app registers /sw.js without `type: 'module'`.
         rollupFormat: 'iife',
