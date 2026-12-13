@@ -42,6 +42,17 @@ describe('planClips', () => {
     expect(jobs[0]?.file).not.toBe(original.jobs[0]?.file);
   });
 
+  it('keeps pronunciation hints specific to clip words', () => {
+    const { jobs } = plan({
+      'word.dime': { text: 'dime', clips: ['word.dime#0'] },
+      line: { text: 'dime', clips: ['line#0'] },
+    });
+    expect(jobs.find((j) => j.id === 'word.dime#0')?.styleText).toBe(
+      config.gemini.pronunciations?.dime,
+    );
+    expect(jobs.find((j) => j.id === 'line#0')?.styleText).toBe(config.styles.warm);
+  });
+
   it('speaks math symbols when a line has no `say` (03 §8.4)', () => {
     const byId = new Map(plan().jobs.map((j) => [j.id, j]));
     expect(byId.get('tp.ADD.08.t4.prompt#0')?.text).toBe('plus');

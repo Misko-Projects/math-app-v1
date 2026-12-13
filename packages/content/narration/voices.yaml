@@ -11,6 +11,9 @@ provider: gemini
 
 gemini:
   model: gemini-3.8-flash-tts
+  # Without a language cue, the isolated coin name can sound like the Spanish verb.
+  pronunciations:
+    dime: American English, one syllable, rhymes with lime. Say just the word.
   # Read these segments exactly. Earlier takes completed the sentence or changed words.
   verbatim:
     style: Read the exact fragment only, with clear, warm, natural connected speech. Stop immediately after the last written word. Do not complete the sentence or add any words.
@@ -231,7 +234,6 @@ gemini:
       - "below. How many beads?"
       - "buys a kite for"
       - "degrees or"
-      - "dime"
       - "do the apple and the kite cost in all?"
       - "does"
       - "feet by"

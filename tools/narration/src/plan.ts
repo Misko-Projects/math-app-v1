@@ -152,6 +152,14 @@ export function planClips({ narration, styles, config, provider, encoding }: Pla
       styleText =
         'Say only the American English name of the letter, clearly, as in the alphabet. Do not sound it out.';
     }
+    if (
+      provider === 'gemini' &&
+      style === 'clip' &&
+      config.gemini.pronunciations &&
+      Object.hasOwn(config.gemini.pronunciations, text)
+    ) {
+      styleText = config.gemini.pronunciations[text] ?? styleText;
+    }
     const hash = clipHash({
       provider,
       model,

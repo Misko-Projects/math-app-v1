@@ -1,5 +1,5 @@
 {
-  "version": "7890e3755c3abd70",
+  "version": "917db1236847f642",
   "clips": {
     "den.1.many#0": { "file": "b77b3b0c73a5521b.ogg", "durationMs": 724 },
     "den.1.one#0": { "file": "bb897f1a3ae57fa8.ogg", "durationMs": 599 },
@@ -6427,7 +6427,7 @@
     "word.corners#0": { "file": "b1cdb808cac5a022.ogg", "durationMs": 693 },
     "word.count-each-kind#0": { "file": "ce2cbfa1b114e314.ogg", "durationMs": 1805 },
     "word.count-pebblings#0": { "file": "f7b67b2f816af29b.ogg", "durationMs": 2082 },
-    "word.dime#0": { "file": "af9f28a7ecada2c5.ogg", "durationMs": 601 },
+    "word.dime#0": { "file": "6368fdbcc96d73ff.ogg", "durationMs": 637 },
     "word.equal-sides#0": { "file": "00bca264bbc810a0.ogg", "durationMs": 2057 },
     "word.even#0": { "file": "9cd7db33dfc51f67.ogg", "durationMs": 586 },
     "word.false#0": { "file": "8ff87843f9995d9a.ogg", "durationMs": 577 },

@@ -40,6 +40,7 @@ export const voicesConfigSchema = z
   .object({
     provider: providerSchema,
     gemini: providerConfig.extend({
+      pronunciations: z.record(z.string(), z.string().min(1)).optional(),
       verbatim: z
         .object({
           style: z.string().min(1),
