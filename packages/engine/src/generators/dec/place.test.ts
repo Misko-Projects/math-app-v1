@@ -146,8 +146,16 @@ describe('DEC.02: hundredths and tenths together', () => {
     const t = tpl('base-ten-build', 'concrete', 'base-ten');
     for (const h of hundredths) {
       const item = solved(t, { hundredths: h, places: 2, mode: 'build' });
-      expect(item.widget).toMatchObject({ wholeIs: 'flat', pieces: { ones: true } });
+      // No flat in the tray: no value reaches a whole, and three proportional columns would draw
+      // the pieces under their floor at 960 × 600. The first line names only what is on the mat.
+      expect(item.widget).toMatchObject({
+        wholeIs: 'flat',
+        pieces: { hundreds: false, tens: true, ones: true },
+      });
+      expect(itemSolution(item, t)[0]?.say).toBe('gen.dec.place.build2');
     }
+    const tenth = solved(t, { hundredths: 30, places: 1, mode: 'build' });
+    expect(itemSolution(tenth, t)[0]?.say).toBe('gen.dec.place.build1');
   });
 
   it('writes a/100 and "t tenths and o hundredths" as a decimal', () => {

@@ -1,5 +1,5 @@
 {
-  "contentVersion": "f588ddd4f41e4f08",
+  "contentVersion": "8e973441bc6f08ed",
   "skills": {
     "ADD.01": "Join: add-to and put-together within 10 with objects",
     "ADD.02": "Fluency: add and subtract within 5",
@@ -1280,6 +1280,7 @@
     "ring",
     "rock",
     "rod",
+    "rods",
     "roll",
     "rope",
     "ropes",

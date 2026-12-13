@@ -4441,6 +4441,9 @@ h.dec.count-rods:
 h.dec.rod-cube:
   text: "A rod is one tenth. A small cube is one hundredth."
   level: "3"
+h.dec.ten-cubes:
+  text: "Ten small cubes make one rod."
+  level: "3"
 h.dec.rods-then-cubes:
   text: "Put in rods for the tenths, then small cubes for the hundredths."
   level: "3"
@@ -4525,8 +4528,11 @@ gen.dec.place.is2:
 gen.dec.place.is-count:
   text: "That is {n} hundredths."
   level: "3"
-gen.dec.place.build:
-  text: "The big square is one whole. A rod is one tenth, and a small cube is one hundredth."
+gen.dec.place.build1:
+  text: "The big square is one whole. A rod is one tenth of it."
+  level: "3"
+gen.dec.place.build2:
+  text: "A rod is one tenth, and a small cube is one hundredth."
   level: "3"
 gen.dec.place.rods:
   text: "Put in a rod for each tenth: {t}."

@@ -23,7 +23,7 @@ tp.DEC.01.t4.prompt:
   text: "Write the fraction as a decimal."
   level: "3"
 tp.DEC.02.t1.prompt:
-  text: "Make {v|dec:2} with the pieces. The big square is one whole."
+  text: "Make {v|dec:2} with rods and small cubes."
   level: "3"
 tp.DEC.02.t2.prompt:
   text: "The big square is one whole. One small square is one hundredth. How many hundredths are shaded?"

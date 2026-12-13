@@ -65,7 +65,7 @@ templates:
     difficulty: { base: -0.8 }
     narration:
       prompt: tp.DEC.02.t1.prompt
-      hints: [h.dec.whole, h.dec.rod-cube, h.dec.rods-then-cubes]
+      hints: [h.dec.rod-cube, h.dec.ten-cubes, h.dec.rods-then-cubes]
 
   # The grid is shown and the count typed: at 960 × 600 its squares are 31 px, under the 64 px
   # target, so the child does not shade them. 30 (whole rows) and 5 (no full row) are drawn too.

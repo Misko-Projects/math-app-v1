@@ -207,7 +207,8 @@ export const decPlace: GeneratorDef = {
     'gen.dec.place.is1',
     'gen.dec.place.is2',
     'gen.dec.place.is-count',
-    'gen.dec.place.build',
+    'gen.dec.place.build1',
+    'gen.dec.place.build2',
     'gen.dec.place.rods',
     'gen.dec.place.cubes',
     'gen.dec.place.write1',
@@ -414,7 +415,9 @@ export const decPlace: GeneratorDef = {
             format: 'base-ten-build',
             target: h,
             mode: 'build',
-            pieces: { thousands: false, hundreds: true, tens: true, ones: places === 2 },
+            // Tenths: the flat stands by as the one whole the rods make. Hundredths: rods and
+            // cubes only (no value reaches a whole), so the mat keeps its 18 px pieces at 960 × 600.
+            pieces: { thousands: false, hundreds: places === 1, tens: true, ones: places === 2 },
             wholeIs: 'flat',
           },
           answer: { kind: 'state', checker: 'baseten.value', target: { value: h } },
@@ -507,7 +510,7 @@ export const decPlace: GeneratorDef = {
           is({ op: 'answer', args: { value: h } }),
         ];
       case 'base-ten-build': {
-        const steps: LessonStep[] = [say('gen.dec.place.build', {})];
+        const steps: LessonStep[] = [say(`gen.dec.place.build${places}`, {})];
         if (tenths > 0)
           steps.push(
             say(
