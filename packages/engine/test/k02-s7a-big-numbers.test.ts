@@ -297,4 +297,11 @@ describe('rebuilding a recorded attempt', () => {
       expect(rebuildItem(t, 3, legacy), t.id).toEqual(item);
     }
   });
+  it('a record missing a longstanding param (n) does not match', () => {
+    const t = byId('PV.13.t4');
+    const item = generateItem(t, 3);
+    const broken = { ...item.params };
+    delete broken.n;
+    expect(rebuildItem(t, 3, broken)).toBeNull();
+  });
 });

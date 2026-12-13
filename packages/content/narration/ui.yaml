@@ -395,6 +395,12 @@ ui.widget.pvc.place.hundred-thousands:
 ui.widget.pvc.name:
   text: "Place-value chart."
   level: "3"
+ui.widget.pvc.period.thousands:
+  text: "Thousands"
+  level: "3"
+ui.widget.pvc.period.ones:
+  text: "Ones"
+  level: "3"
 ui.widget.pvc.cell:
   text: "{place}: {d}."
   level: "3"

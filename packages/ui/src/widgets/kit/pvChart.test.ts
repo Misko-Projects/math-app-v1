@@ -5,12 +5,17 @@
 import { describe, expect, it } from 'vitest';
 import { formatNumeral, groupDigitText, numberPhrases, numeralValue } from '../numerals';
 import {
+  answerDigitAt,
   describePvChart,
   digitAt,
   layoutPvChart,
   PV_CHART_COL_MIN,
+  PV_CHART_DIGIT_MAX,
   PV_CHART_DIGIT_MIN,
+  PV_CHART_HEAD_PX,
+  PV_CHART_HEAD_PX_MAX,
   type PvChartSpec,
+  pvChartHeadPx,
 } from './pvChart';
 
 /** The narration lines the name uses (ui.yaml), with their slots filled. */
@@ -46,10 +51,40 @@ describe('layoutPvChart', () => {
 
   it('one row of four places: the widest columns and the largest digits', () => {
     const l = layoutPvChart({ places: 4, rows: [4006] }, 520, 300);
-    expect(l.col).toBe(92);
-    expect(l.digit).toBe(44);
+    expect(l.col).toBe(104);
+    expect(l.digit).toBe(PV_CHART_DIGIT_MAX);
     expect(l.opW).toBe(0);
+    expect(l.periods).toBe(false);
     expect(l.w).toBeLessThanOrEqual(520);
+  });
+
+  it('five and six places head their columns by period; four places by place name', () => {
+    expect(layoutPvChart({ places: 5, rows: [55423] }, 520, 300).periods).toBe(true);
+    expect(layoutPvChart({ places: 6, rows: [920758] }, 520, 300).periods).toBe(true);
+    expect(layoutPvChart({ places: 4, rows: [2635] }, 520, 300).periods).toBe(false);
+  });
+});
+
+describe('pvChartHeadPx', () => {
+  it('never under 14 px; larger names only where the column clears them', () => {
+    expect(pvChartHeadPx(PV_CHART_COL_MIN, true)).toBe(PV_CHART_HEAD_PX);
+    expect(pvChartHeadPx(PV_CHART_COL_MIN, false)).toBe(PV_CHART_HEAD_PX);
+    expect(pvChartHeadPx(93, true)).toBe(PV_CHART_HEAD_PX_MAX);
+    expect(pvChartHeadPx(200, false)).toBe(PV_CHART_HEAD_PX_MAX);
+  });
+});
+
+describe('answerDigitAt', () => {
+  it('right-aligns the typed digits by place', () => {
+    expect([5, 4, 3, 2, 1, 0].map((p) => answerDigitAt('8423', p))).toEqual([
+      '',
+      '',
+      '8',
+      '4',
+      '2',
+      '3',
+    ]);
+    expect(answerDigitAt('', 0)).toBe('');
   });
 });
 
@@ -118,5 +153,6 @@ describe('numeral labels and their speech', () => {
     expect(numberPhrases(999999)).toEqual([{ number: 999999 }]);
     expect(numberPhrases(1000000)).toEqual([{ number: 1000000 }]);
     expect(numberPhrases(4117515)).toEqual([4, 1, 1, 7, 5, 1, 5].map((number) => ({ number })));
+    expect(numberPhrases(-1234567)).toEqual([-1, 2, 3, 4, 5, 6, 7].map((number) => ({ number })));
   });
 });

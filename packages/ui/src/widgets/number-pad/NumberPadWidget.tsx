@@ -694,12 +694,15 @@ export function NumberPadWidget({
     : beside
       ? { w: askBox.w - (hasText ? textSize.w + ASK_GAP : 0), h: askBox.h }
       : { w: askBox.w, h: askBox.h - (hasText ? textH + ASK_PART_GAP : 0) };
+  // The column algorithm's answer row shows the digits as they are typed (#17 slice 7a).
+  const pvAnswer = stimulus.kind === 'pv-chart' && stimulus.op ? (texts[0] ?? '') : undefined;
   const picture =
     stimulus.kind === 'none' ? null : !legible ? (
       <StimulusView
         spec={stimulus}
         maxWidth={Math.min(640, plan.ask.w)}
         maxHeight={pictureH}
+        pvAnswer={pvAnswer}
         renderBlank={expressionInStimulus ? renderBlank : undefined}
       />
     ) : expressionInStimulus ? (
@@ -718,6 +721,7 @@ export function NumberPadWidget({
           maxHeight={Math.max(MIN_PICTURE_H, pictureBox.h)}
           // Counted pieces beside the answer: flats in rows of four, the rods under them.
           baseTenRows={pieces && beside}
+          pvAnswer={pvAnswer}
         />
       </Scaled>
     );

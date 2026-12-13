@@ -36,7 +36,11 @@ export const SPOKEN_WHOLE_MAX = 1_000_000;
 /** The phrase parts that speak n: the whole number, or its digits past SPOKEN_WHOLE_MAX. */
 export function numberPhrases(n: number): { number: number }[] {
   if (Math.abs(n) <= SPOKEN_WHOLE_MAX) return [{ number: n }];
-  return [...String(Math.abs(n))].map((d) => ({ number: Number(d) }));
+  // A negative number's first digit carries the sign ("negative 1, 2, 3, …").
+  const sign = n < 0 ? -1 : 1;
+  return [...String(Math.abs(n))].map((d, i) => ({
+    number: i === 0 ? sign * Number(d) : Number(d),
+  }));
 }
 
 /** Typed digits as drawn: commas between groups of three when grouping is on ("4006" → "4,006"). */

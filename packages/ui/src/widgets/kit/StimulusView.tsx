@@ -17,7 +17,7 @@ import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
 import { NumberLineView } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { PvChartView } from './PvChartView';
-import { describePvChart } from './pvChart';
+import { describePvChart, PV_CHART_FRAME } from './pvChart';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
 import { ObjectSprite } from './sprites';
 import { STIMULUS_KINDS } from './stimulusKinds';
@@ -83,6 +83,8 @@ export interface StimulusViewProps {
   className?: string;
   /** Base-ten blocks in rows (`BaseTenView` `rows`): flats in rows of four, the rods under them. */
   baseTenRows?: boolean;
+  /** A `pv-chart` with `op`: the digits typed so far, drawn in its answer row (number-pad). */
+  pvAnswer?: string;
 }
 
 export function StimulusView({
@@ -96,6 +98,7 @@ export function StimulusView({
   label,
   className,
   baseTenRows = false,
+  pvAnswer,
 }: StimulusViewProps) {
   const t = useNarrationText();
   const num = useNumeral();
@@ -393,8 +396,10 @@ export function StimulusView({
         <div className={cls} data-kind="pv-chart">
           <PvChartView
             spec={spec}
-            maxWidth={maxWidth}
-            maxHeight={maxHeight}
+            // Laid out inside its frame, so the frame never makes it scale down.
+            maxWidth={maxWidth - PV_CHART_FRAME.w}
+            maxHeight={maxHeight - PV_CHART_FRAME.h}
+            answer={pvAnswer}
             label={
               label ? `${label}: ${describePvChart(spec, t, num)}` : describePvChart(spec, t, num)
             }

@@ -934,7 +934,16 @@ export const BigChartColumns: Story = {
     for (const head of chart.querySelectorAll<HTMLElement>('.ni-pvc__name')) {
       await expect(head.scrollWidth).toBeLessThanOrEqual(head.clientWidth + 1);
     }
-    for (const k of ['8', '4', '2', '3', '4', '4']) await userEvent.click(key(root, k));
+    const answerRow = () =>
+      [...chart.querySelectorAll<HTMLElement>('[data-row="answer"] .ni-pvc__cell')].map(
+        (c) => c.textContent,
+      );
+    await expect(answerRow()).toEqual(['', '', '', '', '', '']);
+    // The typed digits fill the chart's answer row right-aligned by place, as they are typed.
+    for (const k of ['8', '4', '2']) await userEvent.click(key(root, k));
+    await expect(answerRow()).toEqual(['', '', '', '8', '4', '2']);
+    for (const k of ['3', '4', '4']) await userEvent.click(key(root, k));
+    await expect(answerRow()).toEqual(['8', '4', '2', '3', '4', '4']);
     await expect(root.querySelector('[data-blank="x"]')?.textContent).toBe('842,344');
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 842344 });

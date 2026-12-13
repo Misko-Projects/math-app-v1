@@ -134,10 +134,13 @@ export function rebuildItem(
     const drawn = drawCandidate(t, g, spec, weights, root, i, { difficulty: 0 });
     if (!drawn) continue;
     const out = g.build({ params: drawn.params, template: t, rng: drawn.rng.fork('build') });
-    // A param the recorded params lack was added to the generator after the attempt was stored
-    // (its default keeps the old item, pinned by the content fingerprints): it is not compared.
+    // A param the recorded params lack, at its constant default, was added to the generator after
+    // the attempt was stored (the default keeps the old item, pinned by the content fingerprints):
+    // it is not compared. Any other missing param still fails the match.
     const recorded = Object.fromEntries(
-      Object.entries(out.params).filter(([k]) => Object.hasOwn(params, k)),
+      Object.entries(out.params).filter(
+        ([k, v]) => Object.hasOwn(params, k) || !(spec[k]?.kind === 'const' && spec[k].value === v),
+      ),
     );
     if (canonicalJson(recorded) === wanted) {
       return itemOf(t, seed, out, difficulty(t, g, out.features));

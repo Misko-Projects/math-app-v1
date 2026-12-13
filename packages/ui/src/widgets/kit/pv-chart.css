@@ -20,18 +20,27 @@
   color: var(--color-ink);
   font-family: var(--font-display);
 }
-.ni-pvc__head,
-.ni-pvc__row {
-  display: flex;
-  flex: none;
+/* The chart's own frame: slimmer than a picture's, so its columns get the room (as `chart`). */
+.ni-stimulus[data-kind="pv-chart"] {
+  padding: 8px 6px;
 }
 .ni-pvc__head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
     var(--color-sky-light);
   background-blend-mode: soft-light;
 }
+.ni-pvc__bands,
+.ni-pvc__names,
+.ni-pvc__row {
+  display: flex;
+  flex: none;
+}
 .ni-pvc__name,
+.ni-pvc__band,
 .ni-pvc__cell,
 .ni-pvc__op {
   box-sizing: border-box;
@@ -40,11 +49,18 @@
   justify-content: center;
   flex: none;
 }
-.ni-pvc__name {
-  padding: 0 4px;
+/* One line, never broken inside a word; the column is sized so it clears both dividers. */
+.ni-pvc__name,
+.ni-pvc__band {
   font-weight: 700;
-  line-height: 16px;
-  text-align: center;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* The period band ("Thousands", "Ones") over its columns, parted from them by a stitch. */
+.ni-pvc__band {
+  font-weight: 800;
+  border-bottom: var(--stitch-width) dashed var(--color-sand-deep);
 }
 .ni-pvc__cell {
   font-weight: 800;
@@ -54,6 +70,12 @@
 .ni-pvc__name + .ni-pvc__name,
 .ni-pvc__cell + .ni-pvc__cell {
   border-left: var(--stitch-width) dashed var(--color-sand-deep);
+}
+/* Where the comma goes (thousands | hundreds): a heavier stitch, through the band too. */
+.ni-pvc__name[data-period="start"],
+.ni-pvc__band[data-period="start"],
+.ni-pvc__cell[data-period="start"] {
+  border-left: calc(2 * var(--stitch-width)) dashed var(--felt-edge);
 }
 .ni-pvc__name[data-mark="true"],
 .ni-pvc__cell[data-mark="true"] {

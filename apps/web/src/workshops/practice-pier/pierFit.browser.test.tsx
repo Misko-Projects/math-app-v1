@@ -706,6 +706,40 @@ function legibilityMisses(
   return [...worst.values()];
 }
 
+/** A place-value chart's header text, as drawn: at least this size, this far from each divider. */
+const PV_HEAD_MIN_PX = 14;
+const PV_HEAD_CLEAR_PX = 6;
+
+/**
+ * Every place-value chart header text on the stage (column names and period bands, #17 slice 7a)
+ * drawn smaller than PV_HEAD_MIN_PX, or closer than PV_HEAD_CLEAR_PX to its column's dividers,
+ * measured as rendered (after any scaling of the picture).
+ */
+function pvChartHeaderMisses(stage: HTMLElement): string[] {
+  const out: string[] = [];
+  for (const box of stage.querySelectorAll<HTMLElement>('.ni-pvc__name, .ni-pvc__band')) {
+    const text = [...box.childNodes]
+      .flatMap((n) => (n.nodeType === Node.TEXT_NODE ? [n] : [...n.childNodes]))
+      .find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
+    if (!text) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const t = range.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const scale = box.offsetWidth > 0 ? b.width / box.offsetWidth : 1;
+    const style = getComputedStyle(box);
+    const px = Number.parseFloat(style.fontSize) * scale;
+    // From the inside of the divider (a column's left border), not from its outer edge.
+    const left = b.left + Number.parseFloat(style.borderLeftWidth) * scale;
+    const right = b.right - Number.parseFloat(style.borderRightWidth) * scale;
+    const clear = Math.min(t.left - left, right - t.right);
+    const what = `"${text.textContent}"`;
+    if (px < PV_HEAD_MIN_PX - 0.05) out.push(`${what} ${px.toFixed(1)} px`);
+    if (clear < PV_HEAD_CLEAR_PX - 0.5) out.push(`${what} ${clear.toFixed(1)} px from a divider`);
+  }
+  return out;
+}
+
 /**
  * The numerals of four or more digits drawn without a thousands comma, on a screen whose item
  * groups thousands (#17 slice 7a): every text the stage draws and every accessible name or value
@@ -749,12 +783,16 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     const holdsAgain: string[] = [];
     // Thousands commas on every numeral of a screen that groups them (#17 slice 7a).
     const ungrouped: string[] = [];
+    // Place-value chart headers at their size and clearance (#17 slice 7a).
+    const smallHeads: string[] = [];
     const checkBars = (templateId: string, seed: number, item: GeneratedItem) => {
       const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
       if (!stage) return;
       if (item.widget.groupThousands === true) {
         for (const u of ungroupedNumerals(stage))
           ungrouped.push(`${templateId} seed ${seed}: ${u}`);
+        for (const m of pvChartHeaderMisses(stage))
+          smallHeads.push(`${templateId} seed ${seed}: ${m}`);
       }
       const misses = legibilityMisses(stage, item);
       const worse = piecesBelowBest(stage, item);
@@ -846,6 +884,10 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     expect(
       [...new Set(ungrouped)],
       'numerals of four or more digits without a comma on a screen that groups thousands',
+    ).toEqual([]);
+    expect(
+      [...new Set(smallHeads)],
+      `place-value chart headers under ${PV_HEAD_MIN_PX} px or within ${PV_HEAD_CLEAR_PX} px of a divider`,
     ).toEqual([]);
     expect(
       [...new Set(underBars)],

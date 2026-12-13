@@ -1,13 +1,16 @@
 import { useNarrationText } from '../../preferences/UiProvider';
 import { pictureProps } from './a11y';
 import {
+  answerDigitAt,
   digitAt,
   layoutPvChart,
-  PV_CHART_HEAD_H,
-  PV_CHART_HEAD_PX,
+  PV_CHART_BAND_H,
+  PV_CHART_BAND_STEP,
+  PV_CHART_NAME_H,
   PV_CHART_RULE_H,
   type PvChartSpec,
   placeKey,
+  startsOnesPeriod,
 } from './pvChart';
 import './pv-chart.css';
 
@@ -15,70 +18,104 @@ const OP_GLYPH = { '+': '+', '-': '−' } as const;
 
 /**
  * A `pv-chart` stimulus (#17 slice 7a), laid out by `layoutPvChart`: felt columns from the ones up,
- * each headed by its place name, the digits of each row in their places; with `op` the column
- * algorithm (+ or − beside the second number, a rule, an empty answer row). Static: one picture
- * named by `label` (`describePvChart`).
+ * the digits of each row in their places; with `op` the column algorithm (+ or − beside the second
+ * number, a rule, the answer row). Up to four places each column is headed by its place name; from
+ * five, by period, as in a textbook: a "Thousands" band and a "Ones" band, each over its hundreds,
+ * tens and ones. A heavier stitch parts the thousands from the hundreds (where the comma goes).
+ * `answer` is what the child has typed so far: its digits fill the answer row by place. One
+ * picture named by `label` (`describePvChart`, which keeps the full place names).
  */
 export function PvChartView({
   spec,
   label,
   maxWidth = 520,
   maxHeight = 300,
+  answer = '',
 }: {
   spec: PvChartSpec;
   label?: string;
   maxWidth?: number;
   maxHeight?: number;
+  answer?: string;
 }) {
   const t = useNarrationText();
   const l = layoutPvChart(spec, maxWidth, maxHeight);
   const places = Array.from({ length: spec.places }, (_, k) => spec.places - 1 - k);
-  const row = (n: number | null, key: string, op?: '+' | '-') => (
+  const opCell = (content: string, fontSize?: number) =>
+    l.opW > 0 ? (
+      <span className="ni-pvc__op" style={{ width: l.opW, fontSize }}>
+        {content}
+      </span>
+    ) : null;
+  const cellProps = (p: number) => ({
+    'data-place': p,
+    'data-mark': spec.mark === p ? 'true' : undefined,
+    'data-period': startsOnesPeriod(p, spec.places) ? 'start' : undefined,
+  });
+  const row = (cell: (p: number) => string, key: string, op?: '+' | '-') => (
     <div className="ni-pvc__row" key={key} style={{ height: l.row }} data-row={key}>
-      {l.opW > 0 ? (
-        <span className="ni-pvc__op" style={{ width: l.opW, fontSize: l.digit }}>
-          {op ? OP_GLYPH[op] : ''}
+      {opCell(op ? OP_GLYPH[op] : '', l.digit)}
+      {places.map((p) => (
+        <span
+          key={p}
+          className="ni-pvc__cell"
+          {...cellProps(p)}
+          style={{ width: l.col, fontSize: l.digit }}
+        >
+          {cell(p)}
         </span>
-      ) : null}
-      {places.map((p) => {
-        const d = n === null ? null : digitAt(n, p);
-        return (
-          <span
-            key={p}
-            className="ni-pvc__cell"
-            data-place={p}
-            data-mark={spec.mark === p ? 'true' : undefined}
-            style={{ width: l.col, fontSize: l.digit }}
-          >
-            {d === null ? '' : d}
-          </span>
-        );
-      })}
+      ))}
     </div>
   );
+  const numberRow = (n: number) => (p: number) => {
+    const d = digitAt(n, p);
+    return d === null ? '' : String(d);
+  };
+  // Under a period band a column is named for its place in the period: hundreds, tens or ones.
+  const nameOf = (p: number) => t(placeKey(l.periods ? p % 3 : p));
+  const thousandsCols = places.filter((p) => p >= 3).length;
   return (
     <div className="ni-pvc" {...pictureProps(label)} style={{ width: l.w, height: l.h }}>
-      <div className="ni-pvc__head" style={{ height: PV_CHART_HEAD_H }}>
-        {l.opW > 0 ? <span className="ni-pvc__op" style={{ width: l.opW }} /> : null}
-        {places.map((p) => (
-          <span
-            key={p}
-            className="ni-pvc__name"
-            data-place={p}
-            data-mark={spec.mark === p ? 'true' : undefined}
-            style={{ width: l.col, fontSize: PV_CHART_HEAD_PX }}
-          >
-            {t(placeKey(p))}
-          </span>
-        ))}
+      <div className="ni-pvc__head" style={{ height: l.head }}>
+        {l.periods ? (
+          <div className="ni-pvc__bands" style={{ height: PV_CHART_BAND_H }}>
+            {opCell('')}
+            <span
+              className="ni-pvc__band"
+              style={{ width: thousandsCols * l.col, fontSize: l.headPx + PV_CHART_BAND_STEP }}
+            >
+              {t('ui.widget.pvc.period.thousands')}
+            </span>
+            <span
+              className="ni-pvc__band"
+              data-period="start"
+              style={{ width: 3 * l.col, fontSize: l.headPx + PV_CHART_BAND_STEP }}
+            >
+              {t('ui.widget.pvc.period.ones')}
+            </span>
+          </div>
+        ) : null}
+        <div className="ni-pvc__names" style={{ height: PV_CHART_NAME_H }}>
+          {opCell('')}
+          {places.map((p) => (
+            <span
+              key={p}
+              className="ni-pvc__name"
+              {...cellProps(p)}
+              style={{ width: l.col, fontSize: l.headPx }}
+            >
+              <span className="ni-pvc__name-text">{nameOf(p)}</span>
+            </span>
+          ))}
+        </div>
       </div>
       {spec.rows.map((n, i) =>
-        row(n, `n${i}`, spec.op && i === spec.rows.length - 1 ? spec.op : undefined),
+        row(numberRow(n), `n${i}`, spec.op && i === spec.rows.length - 1 ? spec.op : undefined),
       )}
       {spec.op ? (
         <>
           <div className="ni-pvc__rule" style={{ height: PV_CHART_RULE_H, marginLeft: l.opW }} />
-          {row(null, 'answer')}
+          {row((p) => answerDigitAt(answer, p), 'answer')}
         </>
       ) : null}
     </div>
