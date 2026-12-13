@@ -115,3 +115,43 @@ describe('slice 7c templates hold their bounds', () => {
     }
   });
 });
+
+/**
+ * The grade-4 codes #17 names. V20 checks only the grade-4 codes a skill already names, so it
+ * cannot see one that no skill names any more: this list holds each to an authored skill's `ccss`
+ * (`supports` never counts, 03 §2.4). The compiler has no place for an explicit list of codes.
+ */
+const ISSUE_17_GRADE_4 = [
+  '4.NBT.A.1',
+  '4.NBT.A.2',
+  '4.NBT.A.3',
+  '4.NBT.B.4',
+  '4.NBT.B.5',
+  '4.NF.C.5',
+  '4.NF.C.6',
+  '4.NF.C.7',
+] as const;
+
+type Standards = { id: string; standards: { ccss: string[]; supports?: string[] } };
+const unaddressed = (skills: readonly Standards[]) =>
+  ISSUE_17_GRADE_4.filter((code) => !skills.some((s) => s.standards.ccss.includes(code)));
+
+describe('the grade-4 codes of #17 are each addressed by an authored skill', () => {
+  it('each of the eight is in the ccss of at least one skill', () => {
+    expect(unaddressed(compileFixture().skills)).toEqual([]);
+  });
+
+  it('taking one out of every ccss (or moving it to supports) is caught', () => {
+    const skills = compileFixture().skills;
+    for (const code of ISSUE_17_GRADE_4) {
+      const without = skills.map((s) => ({
+        id: s.id,
+        standards: {
+          ccss: s.standards.ccss.filter((c) => c !== code),
+          supports: [...(s.standards.supports ?? []), code],
+        },
+      }));
+      expect(unaddressed(without)).toEqual([code]);
+    }
+  });
+});
