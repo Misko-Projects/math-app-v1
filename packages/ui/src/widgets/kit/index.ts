@@ -227,12 +227,19 @@ export {
   TRAY_MAX,
 } from './NumberEntry';
 export {
+  END_NUMERAL_AIR,
+  END_NUMERAL_OVERHANG_LIMIT,
+  LINE_END_INSET,
+  lineEndReach,
+  lineEndReachForWidth,
+  lineLabelValues,
   type NumberLineMark,
   type NumberLineScale,
   NumberLineView,
   type NumberLineViewProps,
   numberLineScale,
   numberLineViewScale,
+  numeralDrawnWidth,
   numeralText,
   stepsBetween,
 } from './NumberLineView';

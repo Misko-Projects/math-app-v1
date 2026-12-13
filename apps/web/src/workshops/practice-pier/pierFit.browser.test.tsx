@@ -6588,4 +6588,63 @@ describe('PV.22.t2 seed 102: the rounding line ends at 1,000,000', () => {
     show(item, ageModeOf(tpl()), { line: { say: last.say, vars: last.vars } }, undefined, true);
     await screen('seed102-placed');
   });
+
+  // The end numeral "1,000,000" is wider than the frame's 24 px reach past the last tick: the frame
+  // and the axis make room for it (lineEndReach), so the numeral and the end cap's tip sit inside
+  // the frame with air, and the first end keeps 24 px.
+  for (const [w, h] of [
+    [960, 600],
+    [1280, 800],
+  ] as const) {
+    it(`at ${w}×${h}, "1,000,000" and the arrow tip sit inside the frame`, async () => {
+      await page.viewport(w, h);
+      show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+      expect(await measure(id)).toEqual([]);
+      const root = nlp();
+      const strip = root?.querySelector('.ni-nlp__strip')?.getBoundingClientRect();
+      const numerals = [...(root?.querySelectorAll('svg.ni-numberline text') ?? [])];
+      const million = numerals.find((t) => t.textContent === '1,000,000')?.getBoundingClientRect();
+      const cap = root?.querySelector('.ni-numberline__cap')?.getBoundingClientRect();
+      const first = root?.querySelector('.ni-numberline__tick')?.getBoundingClientRect();
+      if (!strip || !million || !cap || !first) throw new Error('no line parts');
+      expect(strip.right - million.right).toBeGreaterThanOrEqual(8);
+      expect(strip.right - cap.right).toBeGreaterThanOrEqual(8);
+      // The first end has no numeral (880,000 is not labelled): today's 24 px.
+      expect(first.left + first.width / 2 - strip.left).toBeCloseTo(24, 0);
+      // The frame stays inside the stage: the box does not grow.
+      const stage = root?.querySelector('.ni-nlp__stage')?.getBoundingClientRect();
+      expect(strip.right).toBeLessThanOrEqual((stage?.right ?? 0) + 0.5);
+    });
+  }
+
+  it('a tap on the last tick and the End key both read 1,000,000', async () => {
+    await page.viewport(960, 600);
+    show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+    expect(await measure(id)).toEqual([]);
+    const root = nlp();
+    const strip = root?.querySelector<HTMLElement>('.ni-nlp__strip');
+    const ticks = [...(root?.querySelectorAll('.ni-numberline__tick') ?? [])];
+    const lastTick = ticks.at(-1)?.getBoundingClientRect();
+    if (!root || !strip || !lastTick) throw new Error('no line');
+    const box = strip.getBoundingClientRect();
+    await userEvent.click(strip, {
+      position: { x: lastTick.left + lastTick.width / 2 - box.left, y: box.height - 20 },
+    });
+    const placedValue = () =>
+      Number(root.querySelector('.ni-nlp__anchor[data-placed="true"]')?.getAttribute('data-value'));
+    expect(placedValue()).toBe(1_000_000);
+    show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+    expect(await measure(id)).toEqual([]);
+    const again = nlp();
+    if (!again) throw new Error('no line');
+    (again.querySelector('.ni-nlp__marker') as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{End}');
+    await userEvent.keyboard('{Enter}');
+    expect(
+      Number(
+        again.querySelector('.ni-nlp__anchor[data-placed="true"]')?.getAttribute('data-value'),
+      ),
+    ).toBe(1_000_000);
+  });
 });
