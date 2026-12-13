@@ -858,7 +858,8 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
             c.unknown === 'area' &&
             c.split.parts.reduce((s, p) => s + p, 0) === c.w &&
             (c.split.written ?? []).every((i) => i < (c.split?.parts.length ?? 0)),
-      'a split area model has no unit, asks the area, and its parts sum to w; a plain one is ≤ 10 a side',
+      // A split one: no unit, the area asked, parts summing to w. A plain one: ≤ 10 a side.
+      'area-model split',
     ),
   z
     .object({
