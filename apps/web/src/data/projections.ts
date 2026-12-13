@@ -43,7 +43,8 @@ import { countedFamilyEvents, countedLearnerEvents, earlierEpochs } from './plac
  * Bump when any fold the cache stores changes behaviour (engine folds, the inputs passed to them,
  * or the row layout). Every cached row whose version differs is rebuilt from the full log on open.
  */
-export const PROJECTION_VERSION = 10;
+// 11 (#17): PV.22.t2's line that would pass 1,000,000 is shorter, so a rebuilt d_item changes.
+export const PROJECTION_VERSION = 11;
 
 export interface StoreContent {
   /** packages/content build hash; stamped on appended events and part of every row version. */

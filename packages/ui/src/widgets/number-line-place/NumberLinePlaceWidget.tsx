@@ -26,6 +26,8 @@ import {
   applyPadKey,
   CheckButton,
   flyFrom,
+  lineEndReach,
+  lineLabelValues,
   type NumberLineMark,
   NumberLineView,
   NumberPadKeys,
@@ -1097,6 +1099,23 @@ export function NumberLinePlaceWidget({
         ? [{ at: c.target, label: fmt(c.target), arrow: true }]
         : [];
 
+  // How far the axis and the drop strip's frame reach past the end ticks: today's 24 px, unless an
+  // end tick's numeral is so wide that it would pass the frame by more than
+  // END_NUMERAL_OVERHANG_LIMIT (PV.22.t2's "1,000,000"); then both make room for it (lineEndReach).
+  const endLabels = vertical
+    ? []
+    : lineLabelValues({
+        min: c.min,
+        max: c.max,
+        labelsEvery: c.labelsEvery,
+        marks,
+        format: fmt,
+        scale: numberLineViewScale({ min: c.min, max: c.max, width: lineW, format: fmt, headroom }),
+      });
+  const endNumeral = (v: number) => (endLabels.some((l) => Math.abs(l - v) < 1e-9) ? fmt(v) : null);
+  const reachLo = lineEndReach(endNumeral(c.min));
+  const reachHi = lineEndReach(endNumeral(c.max));
+
   /**
    * The line's accessible name. Reading hundredths (DEC.03.t1, #17 slice 7c), it gives the ends as
    * drawn, the steps and how many steps the flag is from the start: what a sighted child counts,
@@ -1123,6 +1142,7 @@ export function NumberLinePlaceWidget({
       ticksEvery={c.ticksEvery}
       labelsEvery={c.labelsEvery}
       marks={marks}
+      endReach={[reachLo.arrow, reachHi.arrow]}
       width={geo.width}
       headroom={headroom}
       format={fmt}
@@ -1141,9 +1161,9 @@ export function NumberLinePlaceWidget({
         height: lineLo.y - lineHi.y + 60,
       }
     : {
-        left: lineLo.x - 24,
+        left: lineLo.x - reachLo.frame,
         top: lineLo.y - headroom + 10,
-        width: lineHi.x - lineLo.x + 48,
+        width: lineHi.x - lineLo.x + reachLo.frame + reachHi.frame,
         height: headroom + 50,
       };
 

@@ -158,6 +158,44 @@ describe('PV.22: rounding never reaches 1,000,000', () => {
     }
   });
 
+  // CONTENT_PROPERTY_N=500 found these: n of 900,001–949,999 to the nearest 100,000 drew a line
+  // from 850,000 to 1,050,000, past the end of a number line. The line is 880,000 … 1,000,000, with
+  // numerals at the two benchmarks (the widget would otherwise thin them to 1,000,000 alone).
+  it('t2 draws its line inside 1,000,000, both benchmarks labelled, on the seeds the 500-seed check found', () => {
+    const t = byId('PV.22.t2');
+    for (const seed of [102, 121, 135, 170, 262]) {
+      const item = generateItem(t, seed);
+      if (item.widget.format !== 'number-line-place') throw new Error('PV.22.t2');
+      const w = item.widget;
+      const place = num(item, 'place');
+      const b0 = Math.floor(num(item, 'n') / place) * place;
+      expect(place, `seed ${seed}`).toBe(100_000);
+      expect(b0, `seed ${seed}`).toBe(900_000);
+      expect(w.min).toBe(880_000);
+      expect(w.max).toBe(1_000_000);
+      expect(w.target).toBe(900_000);
+      expect(w.labelsEvery).toBe(100_000);
+      expect(w.ticksEvery).toBe(10_000);
+    }
+  });
+
+  it('t2 keeps both benchmarks, labelled, and a round end on every draw', () => {
+    for (const item of draws(byId('PV.22.t2'), 500)) {
+      if (item.widget.format !== 'number-line-place') throw new Error('PV.22.t2');
+      const w = item.widget;
+      const place = num(item, 'place');
+      const b0 = Math.floor(num(item, 'n') / place) * place;
+      expect(w.max).toBeLessThanOrEqual(1_000_000);
+      expect(w.min).toBeLessThan(b0);
+      expect(w.max).toBeGreaterThanOrEqual(b0 + place);
+      expect(w.max % (place / 2)).toBe(0);
+      // Both benchmarks fall on a numeral.
+      for (const b of [b0, b0 + place]) expect(b % (w.labelsEvery ?? 1)).toBe(0);
+      // Only a line that would pass 1,000,000 changes its numerals.
+      expect(w.labelsEvery).toBe(w.max === b0 + place ? place : place / 2);
+    }
+  });
+
   it('t3 compares a near pair or a digit-count trap', () => {
     const kinds = new Set<string>();
     for (const item of draws(byId('PV.22.t3'), 300)) {

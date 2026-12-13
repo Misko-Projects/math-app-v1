@@ -6545,3 +6545,177 @@ describe.each(FIT_VIEWPORTS)('decimal rows (#17 slice 7c) at %s: evidence screen
     await screen(id, 'wrong-longer');
   });
 });
+
+// PV.22.t2 seed 102 (#17): 900,001–949,999 to the nearest 100,000 drew a line past 1,000,000 (the
+// 500-seed property check). The line now ends at 1,000,000. Its question, then the answer placed
+// with the worked solution's last line, fit at 960 × 600. `VITE_FIT_SHOTS=pv22` saves them.
+describe('PV.22.t2 seed 102: the rounding line ends at 1,000,000', () => {
+  const id = 'PV.22.t2';
+  const tpl = () => content.store.graph.templates[id] as ItemTemplate;
+  const nlp = () => document.querySelector<HTMLElement>('.ni-nlp');
+  async function screen(name: string) {
+    expect(await measure(id), name).toEqual([]);
+    for (let i = 0; i < 6; i += 1) await frame();
+    for (const scope of ['body', '.ni-widget']) {
+      const s = smallestText(scope);
+      console.info(`pv22 ${name} [${scope}]: smallest text ${s.px} px ("${s.what}")`);
+      expect(s.px, `${name}: "${s.what}"`).toBeGreaterThanOrEqual(14);
+    }
+    if (SHOTS.includes('pv22'))
+      await page.screenshot({ path: `__fit__/${id}-${name}-960x600.png` });
+  }
+
+  it('the question, then 900,000 placed with the solution line', async () => {
+    await page.viewport(960, 600);
+    const item = engine.generateItem(tpl(), 102);
+    if (item.widget.format !== 'number-line-place') throw new Error(id);
+    expect([item.widget.min, item.widget.max]).toEqual([880_000, 1_000_000]);
+    show(item, ageModeOf(tpl()));
+    await screen('seed102-question');
+    const root = nlp();
+    if (!root) throw new Error('no line');
+    // The numerals: both benchmarks, as on every other PV.22.t2 line, the last at its end.
+    const labels = [...root.querySelectorAll('text')].map((t) => t.textContent ?? '');
+    expect(labels).toEqual(['900,000', '1,000,000']);
+    (root.querySelector('.ni-nlp__marker') as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    for (let i = 0; i < 2; i += 1) await userEvent.keyboard('{ArrowRight}');
+    await userEvent.keyboard('{Enter}');
+    const placed = root.querySelector('.ni-nlp__anchor[data-placed="true"]');
+    expect(Number(placed?.getAttribute('data-value'))).toBe(900_000);
+    const last = engine.itemSolution(item).at(-1);
+    if (!last) throw new Error('no solution');
+    show(item, ageModeOf(tpl()), { line: { say: last.say, vars: last.vars } }, undefined, true);
+    await screen('seed102-placed');
+  });
+
+  // The end numeral "1,000,000" is wider than the frame's 24 px reach past the last tick: the frame
+  // and the axis make room for it (lineEndReach), so the numeral and the end cap's tip sit inside
+  // the frame with air, and the first end keeps 24 px.
+  for (const [w, h] of [
+    [960, 600],
+    [1280, 800],
+  ] as const) {
+    it(`at ${w}×${h}, "1,000,000" and the arrow tip sit inside the frame`, async () => {
+      await page.viewport(w, h);
+      show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+      expect(await measure(id)).toEqual([]);
+      const root = nlp();
+      const strip = root?.querySelector('.ni-nlp__strip')?.getBoundingClientRect();
+      const numerals = [...(root?.querySelectorAll('svg.ni-numberline text') ?? [])];
+      const million = numerals.find((t) => t.textContent === '1,000,000')?.getBoundingClientRect();
+      const cap = root?.querySelector('.ni-numberline__cap')?.getBoundingClientRect();
+      const first = root?.querySelector('.ni-numberline__tick')?.getBoundingClientRect();
+      if (!strip || !million || !cap || !first) throw new Error('no line parts');
+      expect(strip.right - million.right).toBeGreaterThanOrEqual(8);
+      expect(strip.right - cap.right).toBeGreaterThanOrEqual(8);
+      // The first end has no numeral (880,000 is not labelled): today's 24 px.
+      expect(first.left + first.width / 2 - strip.left).toBeCloseTo(24, 0);
+      // The frame stays inside the stage: the box does not grow.
+      const stage = root?.querySelector('.ni-nlp__stage')?.getBoundingClientRect();
+      expect(strip.right).toBeLessThanOrEqual((stage?.right ?? 0) + 0.5);
+    });
+  }
+
+  it('a tap on the last tick and the End key both read 1,000,000', async () => {
+    await page.viewport(960, 600);
+    show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+    expect(await measure(id)).toEqual([]);
+    const root = nlp();
+    const strip = root?.querySelector<HTMLElement>('.ni-nlp__strip');
+    const ticks = [...(root?.querySelectorAll('.ni-numberline__tick') ?? [])];
+    const lastTick = ticks.at(-1)?.getBoundingClientRect();
+    if (!root || !strip || !lastTick) throw new Error('no line');
+    const box = strip.getBoundingClientRect();
+    await userEvent.click(strip, {
+      position: { x: lastTick.left + lastTick.width / 2 - box.left, y: box.height - 20 },
+    });
+    const placedValue = () =>
+      Number(root.querySelector('.ni-nlp__anchor[data-placed="true"]')?.getAttribute('data-value'));
+    expect(placedValue()).toBe(1_000_000);
+    show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+    expect(await measure(id)).toEqual([]);
+    const again = nlp();
+    if (!again) throw new Error('no line');
+    (again.querySelector('.ni-nlp__marker') as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{End}');
+    await userEvent.keyboard('{Enter}');
+    expect(
+      Number(
+        again.querySelector('.ni-nlp__anchor[data-placed="true"]')?.getAttribute('data-value'),
+      ),
+    ).toBe(1_000_000);
+  });
+
+  // The frame and the axis reach further right than the last tick (lineEndReach): the tail never
+  // gives a value past the line's end, as the tail left of the first tick never goes below it.
+  // A tap, a drag and a keyboard step all go through the same landing (snapPlacement clamps).
+  it('a tap on either tail, or arrows past either end, land on the end tick', async () => {
+    await page.viewport(960, 600);
+    const placed = () =>
+      Number(
+        nlp()?.querySelector('.ni-nlp__anchor[data-placed="true"]')?.getAttribute('data-value'),
+      );
+    for (const [side, want] of [
+      ['right', 1_000_000],
+      ['left', 880_000],
+    ] as const) {
+      show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+      expect(await measure(id)).toEqual([]);
+      const strip = nlp()?.querySelector<HTMLElement>('.ni-nlp__strip');
+      if (!strip) throw new Error('no strip');
+      const box = strip.getBoundingClientRect();
+      await userEvent.click(strip, {
+        position: { x: side === 'right' ? box.width - 3 : 3, y: box.height - 20 },
+      });
+      expect(placed(), `tap on the ${side} tail`).toBe(want);
+    }
+    for (const [keys, want] of [
+      ['{End}{ArrowRight}{ArrowRight}{ArrowRight}', 1_000_000],
+      ['{Home}{ArrowLeft}{ArrowLeft}', 880_000],
+    ] as const) {
+      show(engine.generateItem(tpl(), 102), ageModeOf(tpl()));
+      expect(await measure(id)).toEqual([]);
+      const marker = nlp()?.querySelector<HTMLElement>('.ni-nlp__marker');
+      if (!marker) throw new Error('no flag');
+      marker.focus();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard(keys);
+      await userEvent.keyboard('{Enter}');
+      expect(placed(), keys).toBe(want);
+    }
+  });
+
+  // Every PV.22.t2 draw of the 500 that takes the rule (a line ending at 1,000,000): the wider
+  // frame stays inside the pier's card and clear of Check, at both sizes.
+  for (const [w, h] of [
+    [960, 600],
+    [1280, 800],
+  ] as const) {
+    it(`at ${w}×${h}, the wider frame fits its card and clears Check on every such draw`, async () => {
+      await page.viewport(w, h);
+      let seen = 0;
+      for (let seed = 1; seed <= 500; seed += 1) {
+        const item = engine.generateItem(tpl(), seed);
+        if (item.widget.format !== 'number-line-place' || item.widget.max !== 1_000_000) continue;
+        seen += 1;
+        show(item, ageModeOf(tpl()));
+        expect(await measure(id), `seed ${seed}`).toEqual([]);
+        const strip = nlp()?.querySelector('.ni-nlp__strip')?.getBoundingClientRect();
+        const card = document.querySelector('[data-testid="pier-stage"]')?.getBoundingClientRect();
+        const check = page.getByRole('button', { name: 'Check' }).element().getBoundingClientRect();
+        if (!strip || !card) throw new Error(`seed ${seed}: no strip or card`);
+        expect(strip.left, `seed ${seed}`).toBeGreaterThanOrEqual(card.left);
+        expect(strip.right, `seed ${seed}`).toBeLessThanOrEqual(card.right);
+        const apart =
+          strip.right <= check.left ||
+          check.right <= strip.left ||
+          strip.bottom <= check.top ||
+          check.bottom <= strip.top;
+        expect(apart, `seed ${seed}: the frame overlaps Check`).toBe(true);
+      }
+      expect(seen).toBeGreaterThanOrEqual(5);
+    });
+  }
+});

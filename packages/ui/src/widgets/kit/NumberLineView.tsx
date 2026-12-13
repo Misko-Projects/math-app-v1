@@ -82,6 +82,11 @@ export interface NumberLineViewProps {
    */
   pad?: number;
   /**
+   * How far the axis runs past its first and last tick, to the arrow tips (default
+   * `LINE_END_INSET` each). A widget that frames the line passes `lineEndReach(…).arrow` here.
+   */
+  endReach?: readonly [number, number];
+  /**
    * Every tick stays, but every 5th is longer and every 10th longest (by value: 5, 10, 15, 20…),
    * so a small line keeps one tick per step and still reads at a glance. Default: all alike.
    */
@@ -122,6 +127,80 @@ export const POINTER_HEADROOM = POINTER_TIP_Y + 22 + 3;
 /** Rough width of a numeral string at 32 px Baloo 2 (for thinning crowded labels). */
 const numeralWidth = (s: string) => s.length * 24 + 8;
 
+/** From an end tick to the arrow tip, and to the edge of a widget's frame around the line. */
+export const LINE_END_INSET = 24;
+/**
+ * An end numeral, centred on its tick, may pass the frame by this much before the line makes room
+ * for it. 24, not 0: the worst overhang on a shipped line is 20 px ("1000" on 0 … 1000), and
+ * shipped screens must not move in #17's last pull request; only a wider numeral (PV.22.t2's
+ * "1,000,000", about 66 px over) takes the rule. The smaller overhangs are a follow-up.
+ */
+export const END_NUMERAL_OVERHANG_LIMIT = 24;
+/** Air between such a numeral and the frame edge, and between the arrow tip and the frame. */
+export const END_NUMERAL_AIR = 12;
+/** The end cap's tip stands this far past the axis end. */
+const CAP_TIP = 6;
+
+/** Drawn width of a numeral at `NUMERAL_PX` (Baloo 2 800): a digit or sign about 22 px, a comma 13. */
+export function numeralDrawnWidth(text: string): number {
+  let w = 0;
+  for (const ch of text) w += ch === ',' ? 13 : 22;
+  return w;
+}
+
+/**
+ * How far the axis (`arrow`, the end cap's tip `CAP_TIP` beyond) and a frame around the line
+ * (`frame`) reach past an end tick whose numeral is `numeral` (null: no numeral there). A numeral
+ * passing the frame by up to `END_NUMERAL_OVERHANG_LIMIT` keeps today's `LINE_END_INSET` for both.
+ * A wider one gets the cap's tip level with the numeral's edge and the frame `END_NUMERAL_AIR`
+ * beyond both, inside the line's end room (`pad`, which already holds half the widest end
+ * numeral): the box does not grow and the ticks do not move.
+ */
+export function lineEndReach(numeral: string | null): { arrow: number; frame: number } {
+  return lineEndReachForWidth(numeral === null ? 0 : numeralDrawnWidth(numeral));
+}
+
+/** `lineEndReach` for an end numeral `width` px wide (0: none). */
+export function lineEndReachForWidth(width: number): { arrow: number; frame: number } {
+  const half = width / 2;
+  if (half - LINE_END_INSET <= END_NUMERAL_OVERHANG_LIMIT) {
+    return { arrow: LINE_END_INSET, frame: LINE_END_INSET };
+  }
+  return { arrow: half - CAP_TIP, frame: half + END_NUMERAL_AIR };
+}
+
+/**
+ * The values a line prints numerals at: every `labelsEvery`, thinned to an even stride (every
+ * 2nd, 5th, 10th…) when they would touch, minus a mark's position that carries its own label.
+ */
+export function lineLabelValues({
+  min,
+  max,
+  labelsEvery,
+  marks,
+  format,
+  scale,
+}: {
+  min: number;
+  max: number;
+  labelsEvery: number | null;
+  marks: readonly NumberLineMark[];
+  format: (value: number) => string;
+  scale: Pick<NumberLineScale, 'x'>;
+}): number[] {
+  const candidates = stepsBetween(min, max, labelsEvery);
+  const widest = Math.max(0, ...candidates.map((v) => numeralWidth(format(v))));
+  const spacing = labelsEvery ? Math.abs(scale.x(min + labelsEvery) - scale.x(min)) : 0;
+  const stride = [1, 2, 5, 10, 20, 50, 100].find((k) => spacing * k >= widest + 10) ?? 100;
+  const unit = (labelsEvery ?? 1) * stride;
+  // Positions compare at the label steps' 6-decimal precision, so a computed 0.1 + 0.2 still matches 0.3.
+  const at6 = (v: number) => Number(v.toFixed(6));
+  const relabelled = new Set(marks.filter((m) => m.label !== undefined).map((m) => at6(m.at)));
+  return candidates.filter(
+    (v) => Math.abs(v / unit - Math.round(v / unit)) < 1e-6 && !relabelled.has(at6(v)),
+  );
+}
+
 /**
  * The exact scale a `NumberLineView` with these props draws with (same end padding), with
  * `lineY` = `headroom`. Widgets that lay HTML controls over the line (a draggable marker, a
@@ -159,6 +238,7 @@ export function NumberLineView({
   label,
   headroom,
   pad: padProp,
+  endReach = [LINE_END_INSET, LINE_END_INSET],
   tickRhythm = false,
   rhythmUnit,
   majorEvery,
@@ -177,23 +257,14 @@ export function NumberLineView({
   const pad = s.pad;
   const ticks = stepsBetween(min, max, ticksEvery);
   // Numerals: every labelsEvery. When they would touch, keep an even stride (every 2nd, 5th, 10th…
-  // label) so the pattern stays regular, never a greedy gap here and there.
-  const candidates = stepsBetween(min, max, labelsEvery);
-  const widest = Math.max(0, ...candidates.map((v) => numeralWidth(format(v))));
-  const spacing = labelsEvery ? Math.abs(s.x(min + labelsEvery) - s.x(min)) : 0;
-  const stride = [1, 2, 5, 10, 20, 50, 100].find((k) => spacing * k >= widest + 10) ?? 100;
-  const unit = (labelsEvery ?? 1) * stride;
+  // label) so the pattern stays regular, never a greedy gap here and there. Numerals follow
+  // labelsEvery (which numbers a question hides is the generator's choice, 03 §5.1), with one
+  // rule: a mark that carries its own label ("?", or a given number) replaces the tick's numeral,
+  // so a hidden term is never printed under its "?". A bare arrow mark keeps its numeral.
+  const labels = lineLabelValues({ min, max, labelsEvery, marks, format, scale: s });
   // Where a jump lands, its own arrowhead points at the mark; no second pointer on top of it.
   const jumpEnds = new Set(jumps.map((j) => j.to));
-  // Numerals follow labelsEvery (which numbers a question hides is the generator's choice, 03 §5.1),
-  // with one rule: a mark that carries its own label ("?", or a given number) replaces the tick's
-  // numeral, so a hidden term is never printed under its "?". A bare arrow mark keeps its numeral.
-  // Positions compare at the label steps' 6-decimal precision, so a computed 0.1 + 0.2 still matches 0.3.
-  const at6 = (v: number) => Number(v.toFixed(6));
-  const relabelled = new Set(marks.filter((m) => m.label !== undefined).map((m) => at6(m.at)));
-  const labels = candidates.filter(
-    (v) => Math.abs(v / unit - Math.round(v / unit)) < 1e-6 && !relabelled.has(at6(v)),
-  );
+  const [reachLo, reachHi] = endReach;
   // Jump arcs and arrow pointers need room above the line; a bare line doesn't.
   const lineY =
     headroom ??
@@ -240,21 +311,21 @@ export function NumberLineView({
       </defs>
       <line
         className="ni-numberline__axis"
-        x1={pad - 24}
-        x2={width - pad + 24}
+        x1={pad - reachLo}
+        x2={width - pad + reachHi}
         y1={lineY}
         y2={lineY}
       />
       <line
         className="ni-numberline__stitch"
-        x1={pad - 16}
-        x2={width - pad + 16}
+        x1={pad - reachLo + 8}
+        x2={width - pad + reachHi - 8}
         y1={lineY}
         y2={lineY}
       />
       <path
         className="ni-numberline__cap"
-        d={`M${pad - 30} ${lineY}l12 -9v18z M${width - pad + 30} ${lineY}l-12 -9v18z`}
+        d={`M${pad - reachLo - CAP_TIP} ${lineY}l12 -9v18z M${width - pad + reachHi + CAP_TIP} ${lineY}l-12 -9v18z`}
       />
       {ticks.map((v) => {
         const step = Math.round(v / (rhythmUnit ?? ticksEvery ?? 1));
