@@ -405,10 +405,10 @@ ui.widget.pvc.cell:
   text: "{place}: {d}."
   level: "3"
 ui.widget.pvc.add:
-  text: "Place-value chart: {a} plus {b}, written in columns, with an empty answer row."
+  text: "Place-value chart: {a} plus {b}, written in columns, with an answer row under them."
   level: "3"
 ui.widget.pvc.take:
-  text: "Place-value chart: {a} minus {b}, written in columns, with an empty answer row."
+  text: "Place-value chart: {a} minus {b}, written in columns, with an answer row under them."
   level: "3"
 ui.widget.pvc.marked:
   text: "The {place} column is marked."

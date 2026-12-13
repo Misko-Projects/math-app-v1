@@ -897,7 +897,7 @@ export const BigChartRead: Story = {
 
 /**
  * MDA.23.t2 (#17 slice 7a): 482,596 + 359,748 written in six place columns with a rule and an
- * empty answer row, at 960 × 600 beside the pad. Every column keeps its digits at 32 px or more
+ * answer row, at 960 × 600 beside the pad. Every column keeps its digits at 32 px or more
  * and its place name inside it; the name gives both numbers, grouped, and never the sum.
  */
 const chartAdd: ConfigFor<'number-pad'> = {
@@ -926,7 +926,7 @@ export const BigChartColumns: Story = {
     const chart = root.querySelector<HTMLElement>('.ni-pvc') as HTMLElement;
     const name = chart.closest('[aria-label]')?.getAttribute('aria-label') ?? '';
     await expect(name).toBe(
-      'Place-value chart: 482,596 plus 359,748, written in columns, with an empty answer row.',
+      'Place-value chart: 482,596 plus 359,748, written in columns, with an answer row under them.',
     );
     for (const cell of chart.querySelectorAll<HTMLElement>('.ni-pvc__cell')) {
       await expect(cell.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
@@ -943,6 +943,15 @@ export const BigChartColumns: Story = {
     for (const k of ['8', '4', '2']) await userEvent.click(key(root, k));
     await expect(answerRow()).toEqual(['', '', '', '8', '4', '2']);
     for (const k of ['3', '4', '4']) await userEvent.click(key(root, k));
+    await expect(answerRow()).toEqual(['8', '4', '2', '3', '4', '4']);
+    // A seventh digit (the box takes seven): the highest column holds the digits past the
+    // columns, so the row still shows the whole entry, and it fits its column.
+    await userEvent.click(key(root, '1'));
+    await expect(answerRow()).toEqual(['84', '2', '3', '4', '4', '1']);
+    await expect(root.querySelector('[data-blank="x"]')?.textContent).toBe('8,423,441');
+    const over = chart.querySelector<HTMLElement>('[data-row="answer"] [data-overflow="true"]');
+    await expect(over?.scrollWidth).toBeLessThanOrEqual((over?.clientWidth ?? 0) + 1);
+    await userEvent.keyboard('{Backspace}');
     await expect(answerRow()).toEqual(['8', '4', '2', '3', '4', '4']);
     await expect(root.querySelector('[data-blank="x"]')?.textContent).toBe('842,344');
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));

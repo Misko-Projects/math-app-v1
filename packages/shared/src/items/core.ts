@@ -707,7 +707,7 @@ export type StimulusSpec =
        * A place-value chart (#17 slice 7a: PV.20–PV.23, MDA.23): `places` columns from the ones
        * up (1–6, to the hundred thousands), each headed by its place name; each row's digits sit
        * in their places, right-aligned. With `op` the last number row is written with + or −, a
-       * rule under it and an empty answer row (the column algorithm, the answer never drawn).
+       * rule under it and an answer row (the column algorithm, the answer never drawn).
        * `mark` is a place drawn highlighted (the place a number is rounded to).
        */
       kind: 'pv-chart';

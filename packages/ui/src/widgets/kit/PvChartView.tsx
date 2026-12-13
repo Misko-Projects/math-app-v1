@@ -52,19 +52,30 @@ export function PvChartView({
     'data-mark': spec.mark === p ? 'true' : undefined,
     'data-period': startsOnesPeriod(p, spec.places) ? 'start' : undefined,
   });
+  /** A digit's width per px of font (the display face's numerals, with a little to spare). */
+  const DIGIT_EM = 0.64;
   const row = (cell: (p: number) => string, key: string, op?: '+' | '-') => (
     <div className="ni-pvc__row" key={key} style={{ height: l.row }} data-row={key}>
       {opCell(op ? OP_GLYPH[op] : '', l.digit)}
-      {places.map((p) => (
-        <span
-          key={p}
-          className="ni-pvc__cell"
-          {...cellProps(p)}
-          style={{ width: l.col, fontSize: l.digit }}
-        >
-          {cell(p)}
-        </span>
-      ))}
+      {places.map((p) => {
+        const text = cell(p);
+        // Digits typed past the columns share the highest one, drawn smaller to fit it.
+        const over = text.length > 1;
+        const fontSize = over
+          ? Math.min(l.digit, Math.floor((l.col - 8) / (DIGIT_EM * text.length)))
+          : l.digit;
+        return (
+          <span
+            key={p}
+            className="ni-pvc__cell"
+            {...cellProps(p)}
+            data-overflow={over ? 'true' : undefined}
+            style={{ width: l.col, fontSize }}
+          >
+            {text}
+          </span>
+        );
+      })}
     </div>
   );
   const numberRow = (n: number) => (p: number) => {
@@ -115,7 +126,7 @@ export function PvChartView({
       {spec.op ? (
         <>
           <div className="ni-pvc__rule" style={{ height: PV_CHART_RULE_H, marginLeft: l.opW }} />
-          {row((p) => answerDigitAt(answer, p), 'answer')}
+          {row((p) => answerDigitAt(answer, p, spec.places), 'answer')}
         </>
       ) : null}
     </div>

@@ -29,9 +29,9 @@ const LINES: Record<string, string> = {
   'ui.widget.pvc.name': 'Place-value chart.',
   'ui.widget.pvc.cell': '{place}: {d}.',
   'ui.widget.pvc.add':
-    'Place-value chart: {a} plus {b}, written in columns, with an empty answer row.',
+    'Place-value chart: {a} plus {b}, written in columns, with an answer row under them.',
   'ui.widget.pvc.take':
-    'Place-value chart: {a} minus {b}, written in columns, with an empty answer row.',
+    'Place-value chart: {a} minus {b}, written in columns, with an answer row under them.',
   'ui.widget.pvc.marked': 'The {place} column is marked.',
 };
 const t = (key: string, vars: Record<string, string | number> = {}) =>
@@ -86,6 +86,15 @@ describe('answerDigitAt', () => {
     ]);
     expect(answerDigitAt('', 0)).toBe('');
   });
+
+  it('digits past the columns share the highest column, so the whole entry shows', () => {
+    const row = (typed: string, places: number) =>
+      Array.from({ length: places }, (_, k) => answerDigitAt(typed, places - 1 - k, places));
+    expect(row('1000000', 6)).toEqual(['10', '0', '0', '0', '0', '0']);
+    expect(row('1234567', 4)).toEqual(['1234', '5', '6', '7']);
+    expect(row('842344', 6)).toEqual(['8', '4', '2', '3', '4', '4']);
+    expect(row('42', 6)).toEqual(['', '', '', '', '4', '2']);
+  });
 });
 
 describe('digitAt', () => {
@@ -112,12 +121,12 @@ describe('describePvChart', () => {
   it('the column algorithm names both numbers, grouped, and never the answer', () => {
     const add = name({ kind: 'pv-chart', places: 6, rows: [482596, 359748], op: '+' });
     expect(add).toBe(
-      'Place-value chart: 482,596 plus 359,748, written in columns, with an empty answer row.',
+      'Place-value chart: 482,596 plus 359,748, written in columns, with an answer row under them.',
     );
     expect(add).not.toContain('842,344');
     const take = name({ kind: 'pv-chart', places: 4, rows: [9732, 9480], op: '-' });
     expect(take).toBe(
-      'Place-value chart: 9,732 minus 9,480, written in columns, with an empty answer row.',
+      'Place-value chart: 9,732 minus 9,480, written in columns, with an answer row under them.',
     );
   });
 });

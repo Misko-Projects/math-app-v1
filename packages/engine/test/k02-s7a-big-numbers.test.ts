@@ -304,4 +304,12 @@ describe('rebuilding a recorded attempt', () => {
     delete broken.n;
     expect(rebuildItem(t, 3, broken)).toBeNull();
   });
+  it('a record missing a longstanding constant param the template pins (mode) does not match', () => {
+    const t = byId('PV.13.t4');
+    const item = generateItem(t, 3);
+    expect(item.params.mode).toBeDefined();
+    const broken = { ...item.params };
+    delete broken.mode;
+    expect(rebuildItem(t, 3, broken)).toBeNull();
+  });
 });

@@ -3,7 +3,7 @@ import type { StimulusSpec } from '@number-island/shared';
 /**
  * The place-value chart (03 §5.1 `pv-chart`, #17 slice 7a): a column for each place from the ones
  * up, headed by its place name, each row's digits in their places. With `op` it is the column
- * algorithm as written on paper: the second number with + or −, a rule, and an empty answer row
+ * algorithm as written on paper: the second number with + or −, a rule, and an answer row
  * (the answer is never drawn). The picture holds no more than 6 places: a million is shown as a
  * numeral, never as a seventh column.
  */
@@ -118,10 +118,15 @@ export function layoutPvChart(
 /** Whether the column of place `p` starts a period after thousands (the comma's place). */
 export const startsOnesPeriod = (p: number, places: number) => p === 2 && places >= 4;
 
-/** Digits typed into the answer row, by place: the last `places` of them, right-aligned. */
-export function answerDigitAt(typed: string, p: number): string {
+/**
+ * Digits typed into the answer row, by place, right-aligned. The highest column (`places - 1`)
+ * also holds every digit typed beyond the chart's columns, so the row always shows the whole
+ * entry (the pad takes seven digits; a chart has at most six columns).
+ */
+export function answerDigitAt(typed: string, p: number, places = Number.POSITIVE_INFINITY): string {
   const i = typed.length - 1 - p;
-  return i < 0 ? '' : (typed[i] ?? '');
+  if (i < 0) return '';
+  return p === places - 1 ? typed.slice(0, i + 1) : (typed[i] ?? '');
 }
 
 /** A row's digit in place `p` (0 = ones), or null left of its leading digit. */
@@ -137,7 +142,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
  * The picture's accessible name. One number: each place with its digit, highest first
  * ("Place-value chart. Thousands: 4. Hundreds: 0. Tens: 0. Ones: 6."), the same digits a sighted
  * child reads in the columns, so the child still writes the number in standard form. The column
- * algorithm: the two numbers, the sign and the empty answer row. A marked place is named last.
+ * algorithm: the two numbers, the sign and the answer row. A marked place is named last.
  */
 export function describePvChart(spec: PvChartSpec, t: T, num: (n: number) => string): string {
   const parts: string[] = [];
