@@ -79,9 +79,11 @@ const READY_CHILDREN = 12;
  * Sessions of the grade 3 readiness run (#17 slice 6f). Grade 3 has more skills than 60 sessions
  * reach: on main before slice 6f, MEA.14 was first met at session 152 by any of the 12 children,
  * and every grade 3 skill by some child within 200. The 04 §8 thresholds (accuracy band, placement,
- * review) stay on the 60-session K and G2 runs; this run checks reach and mastery only.
+ * review) stay on the 60-session K and G2 runs; this run checks reach and mastery only. Slice 7b
+ * (#17): with eight stretch rows the new-skill pool ranks the busy strands' last rows low, so
+ * PV.22 (0 of 12 at 200) and MUL.19 need more sessions: at 300, 10 and 4 children meet them.
  */
-const G3_READY_SESSIONS = 200;
+const G3_READY_SESSIONS = 300;
 
 function childContext(profile: LearnerProfile, seed: number): ChildContext {
   const hex = (0xc0_0000_0000 + (profile.grade === 'K' ? 0 : 0x1_0000_0000) + seed)
@@ -220,6 +222,8 @@ const SLICE_6H = ['PUZ.05'] as const;
  */
 const SLICE_7A = ['PV.23', 'PV.20', 'PV.21', 'PV.22', 'MDA.23'] as const;
 const SLICE_7B = ['MUL.19', 'MUL.20', 'CMP.14'] as const;
+/** The slice 7b rows a grade 3 learner reaches within the readiness run (MUL.20 is behind MUL.19). */
+const SLICE_7B_REACHED = ['MUL.19', 'CMP.14'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -792,7 +796,9 @@ describe('session simulation (04 §8)', () => {
       slice('slice 6g', SLICE_6G);
       slice('slice 6h', SLICE_6H);
       slice('slice 7a stretch', SLICE_7A);
-      slice('slice 7b stretch', SLICE_7B);
+      // MUL.20 sits behind MUL.19, itself a grade 4 stretch row: a grade 3 learner meets it only
+      // after practising MUL.19, past this run. Reported in the share line, not asserted.
+      slice('slice 7b stretch', SLICE_7B_REACHED);
       console.log(`session sim G3 readiness: ${stretchShare(r)}`);
     },
     SIM_TIMEOUT,
