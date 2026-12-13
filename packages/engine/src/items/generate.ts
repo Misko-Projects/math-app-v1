@@ -121,11 +121,12 @@ function drawCandidate(
  * that changed since): the caller falls back to `generateItemFromParams`.
  */
 /**
- * Params a generator gained after attempts were stored (#17 slice 7a), by generator id. An older
- * record lacks them; at their constant default they draw the item it was shown.
+ * Params a generator gained after attempts were stored (#17 slices 7a and 7b), by generator id. An
+ * older record lacks them; at their constant default they draw the item it was shown.
  */
 const PARAMS_ADDED_LATER: Readonly<Record<string, readonly string[]>> = {
   'compare.numbers': ['pair'],
+  'numberline.place': ['warmer'],
   'pv.number': ['tenAsk'],
 };
 

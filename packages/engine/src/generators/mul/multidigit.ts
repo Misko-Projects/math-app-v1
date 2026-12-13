@@ -84,13 +84,9 @@ const say = (
 ): LessonStep =>
   action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };
 
-/** "30 and 7", "2,000, 30 and 6": the parts as one narration value. */
-const partsText = (parts: number[]): string => {
-  const names = parts.map((p) => p.toLocaleString('en-US'));
-  return names.length === 1
-    ? (names[0] as string)
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-};
+/** "30 + 7", "2,000 + 30 + 6": the parts as one narration value (spoken like a sum). */
+const partsText = (parts: number[]): string =>
+  parts.map((p) => p.toLocaleString('en-US')).join(' + ');
 
 export const mulMultidigit: GeneratorDef = {
   id: 'mul.multidigit',

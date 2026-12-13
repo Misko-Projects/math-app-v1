@@ -258,8 +258,9 @@ export const countSequence: GeneratorDef = {
       'step.notOne': step !== 1 || tens === length ? 1 : 0,
       mixedSteps: tens > 0 && tens < length ? 1 : 0,
       backward: dir < 0 ? 1 : 0,
-      crossDecade: crosses(lo, hi, 10) ? 1 : 0,
-      crossCentury: crosses(lo, hi, 100) ? 1 : 0,
+      // A hop across zero (CMP.14) crosses no decade or century: its own feature is `zero`.
+      crossDecade: !belowZero && crosses(lo, hi, 10) ? 1 : 0,
+      crossCentury: !belowZero && crosses(lo, hi, 100) ? 1 : 0,
       zero: terms.slice(1).includes(0) ? 1 : 0,
     };
     // `tens` lets a mixed count's prompt say how many tens steps come first (CNT.20.t3: from 34,
