@@ -145,15 +145,16 @@ function answeredText(
   item: GeneratedItem | null,
   params: ParamValues,
 ): string {
+  const scale = shownScale(item);
   switch (response.kind) {
     case 'number':
-      return `Answered ${formatNumber(response.value)}`;
+      return `Answered ${formatNumber(response.value / scale)}`;
     case 'numbers':
       return response.values.length > 0
         ? `Answered ${listNumbers(response.values)}`
         : 'Gave a different answer';
     case 'placement':
-      return `Put the dot at ${formatNumber(response.value)}`;
+      return `Put the dot at ${formatNumber(response.value / scale)}`;
     case 'choice': {
       const label = choiceLabel(item, params, response.id);
       return label ? `Chose ${label}` : 'Chose a different answer';
@@ -167,6 +168,18 @@ function answeredText(
     default:
       return 'Gave a different answer';
   }
+}
+
+/**
+ * What a stored number is divided by to read as the child saw it. A hundredths line
+ * (`valueScale: 100`, DEC.03.t1) and the decimal mat (`wholeIs: 'flat'`, DEC.01.t1 and DEC.02.t1)
+ * store hundredths: 47 is 0.47. Everything else is 1, including the grid count (DEC.02.t2).
+ */
+function shownScale(item: GeneratedItem | null): number {
+  const w = item?.widget;
+  if (w?.format === 'number-line-place') return w.valueScale;
+  if (w?.format === 'base-ten-build' && w.wholeIs === 'flat') return 100;
+  return 1;
 }
 
 function rightAnswer(item: GeneratedItem | null): number | null {
@@ -230,5 +243,5 @@ export function exampleText(
   const r = rightAnswer(item);
   return r === null
     ? `${question} ${answered}.`
-    : `${question} ${answered}; the answer is ${formatNumber(r)}.`;
+    : `${question} ${answered}; the answer is ${formatNumber(r / shownScale(item))}.`;
 }

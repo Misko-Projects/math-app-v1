@@ -4,7 +4,7 @@
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
 import * as engine from '@number-island/engine';
-import type { ItemTemplate } from '@number-island/shared';
+import type { ItemTemplate, ResponseValue } from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
 import { exampleText, type Rebuild } from './examples';
@@ -59,6 +59,34 @@ describe('every shipped misconception example', () => {
     // A true minus sign and thousands commas, as the stretch rows draw them (#17 slices 7a, 7b).
     expect(text).not.toMatch(/-\d/);
     expect(text).not.toMatch(/\d{4}/);
+  });
+});
+
+describe('decimal answers read as the child entered them (#17 slice 7c)', () => {
+  const said = (templateId: string, params: Record<string, number>, response: ResponseValue) =>
+    exampleText(
+      { templateId: templateId as ItemTemplate['id'], seed: 1, params, response },
+      templates,
+      rebuild,
+    );
+
+  it('a hundredths line stores hundredths, and reads them as decimals', () => {
+    const text = said('DEC.03.t1', { hundredths: 47 }, { kind: 'number', value: 46 });
+    expect(text).toMatch(/Answered 0\.46; the answer is 0\.47\.$/);
+  });
+
+  it('the decimal mat reads its target as a decimal', () => {
+    const text = said(
+      'DEC.02.t1',
+      { hundredths: 47 },
+      { kind: 'state', value: { thousands: 0, hundreds: 0, tens: 4, ones: 6 } },
+    );
+    expect(text).toMatch(/the answer is 0\.47\.$/);
+  });
+
+  it('a grid count stays a count', () => {
+    const text = said('DEC.02.t2', { hundredths: 47 }, { kind: 'number', value: 46 });
+    expect(text).toMatch(/Answered 46; the answer is 47\.$/);
   });
 });
 
