@@ -200,6 +200,15 @@ describe('number pad entry', () => {
     expect(padValue('0.')).toBe(0);
     expect(padValue('2.5')).toBe(2.5);
   });
+
+  it('takes back the drawn zero with the point; "0.", "0.0" and "0" are a plain 0 (#17 7c)', () => {
+    expect(applyPadKey('0.', 'back', 3)).toBe('');
+    expect(applyPadKey('0.4', 'back', 3)).toBe('0.');
+    expect(applyPadKey('2.', 'back', 3)).toBe('2');
+    expect(applyPadKey('0.0', 'back', 3)).toBe('0.');
+    expect(applyPadKey('0', 'back', 3)).toBe('');
+    for (const t of ['0.', '0.0', '0']) expect(padValue(t)).toBe(0);
+  });
 });
 
 describe('review regressions (PR #63 round 1)', () => {

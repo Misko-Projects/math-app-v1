@@ -387,6 +387,28 @@ export const DecimalRead: Story = {
   },
 };
 
+/**
+ * DEC.01.t2 edges (#17 slice 7c): one tap of Dot draws "0."; Go back one takes the drawn zero too;
+ * a comma typed on a keyboard shows a point; "0." alone is sent as 0 (a plain wrong answer).
+ */
+export const DecimalEntryEdges: Story = {
+  args: { config: decimalTenths },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    const dot = canvas.getByRole('button', { name: 'Dot' });
+    await userEvent.click(dot);
+    await expect(canvas.getByRole('button', { name: 'Your answer 0.' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go back one' }));
+    await expect(canvas.queryByRole('button', { name: /^Your answer 0/ })).toBeNull();
+    (document.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard(',');
+    await expect(canvas.getByRole('button', { name: 'Your answer 0.' })).toBeVisible();
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'number', value: 0 });
+  },
+};
+
 /** `disabled`: no marks, no input. */
 export const Disabled: Story = {
   args: { disabled: true },

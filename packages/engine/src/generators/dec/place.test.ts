@@ -76,6 +76,20 @@ describe('DEC.01: tenths', () => {
       );
       expect(checkResponse(item, { kind: 'number', value: h / 10 }).correct).toBe(false);
       expect(checkResponse(item, { kind: 'number', value: h / 1000 }).correct).toBe(false);
+      // "0.", "0.0" and "0" are sent as 0: wrong, and no misconception line claims them.
+      expect(checkResponse(item, { kind: 'number', value: 0 }).correct).toBe(false);
+    }
+  });
+
+  it('a typed 0 ("0.", "0.0", "0") matches no decimal rule', () => {
+    for (const [fmt, tier, rep, params] of [
+      ['fraction-line', 'pictorial', 'fraction-line', { hundredths: 30, places: 1, mode: 'read' }],
+      ['number-pad', 'abstract', 'symbols', { hundredths: 47, places: 2, mode: 'write' }],
+      ['number-pad', 'abstract', 'symbols', { hundredths: 47, places: 2, mode: 'parts' }],
+    ] as const) {
+      const t = solved(tpl(fmt, tier, rep), params);
+      for (const rule of [decimalPlaceShift, decimalFractionParts, decimalLongerIsLarger])
+        expect(rule.match(t, { kind: 'number', value: 0 })).toBe(false);
     }
   });
 
