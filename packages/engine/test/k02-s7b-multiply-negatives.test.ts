@@ -11,7 +11,9 @@
 import { createHash } from 'node:crypto';
 import type { GeneratedItem, ItemTemplate } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
-import { generateItem } from '../src/items/generate';
+import { render } from '../src/content/render';
+import { placeParts } from '../src/generators/mul/multidigit';
+import { generateItem, rebuildItem } from '../src/items/generate';
 import { itemSolution } from '../src/items/solution';
 import { askedNumbers } from '../src/misconceptions/rules/asked';
 import { compileFixture } from './fixture';
@@ -57,5 +59,127 @@ describe('templates written before slice 7b are unchanged', () => {
     const digest = hash.digest('hex');
     if (process.env.PRINT_FINGERPRINT) console.info(`fingerprint ${digest}`);
     expect(digest).toBe(FINGERPRINT_ON_MAIN);
+  });
+});
+
+const slice = () => compileFixture().templates.filter((t) => SLICE_7B.test(t.id));
+const SEEDS = 300;
+const num = (item: GeneratedItem, k: string) => Number(item.params[k]);
+
+describe('attempts stored before slice 7b replay', () => {
+  it('a number-line record without warmer rebuilds to the same item', () => {
+    const old = compileFixture().templates.filter(
+      (t) => !SLICE_7B.test(t.id) && t.generator === 'numberline.place',
+    );
+    expect(old.length).toBeGreaterThan(10);
+    for (const t of old) {
+      for (const seed of [1, 3, 7]) {
+        const item = generateItem(t, seed);
+        const legacy = { ...item.params };
+        delete legacy.warmer;
+        expect(rebuildItem(t, seed, legacy), `${t.id} ${seed}`).toEqual(item);
+      }
+    }
+  });
+  it('a which-is-colder record without warmer does not match', () => {
+    const t = slice().find((x) => x.id === 'CMP.14.t3');
+    if (!t) throw new Error('no CMP.14.t3');
+    const broken = { ...generateItem(t, 3).params };
+    delete broken.warmer;
+    expect(rebuildItem(t, 3, broken)).toBeNull();
+  });
+});
+
+describe('slice 7b templates hold their bounds', () => {
+  it('authors MUL.19 (5), MUL.20 (3) and CMP.14 (5)', () => {
+    const ids = slice().map((t) => t.id);
+    expect(ids.filter((id) => id.startsWith('MUL.19.')).length).toBe(5);
+    expect(ids.filter((id) => id.startsWith('MUL.20.')).length).toBe(3);
+    expect(ids.filter((id) => id.startsWith('CMP.14.')).length).toBe(5);
+  });
+
+  it('the authored hint lines hold no digit', () => {
+    for (const t of slice()) {
+      for (const h of t.narration.hints) expect(render(h), `${t.id} ${h}`).not.toMatch(/\d/);
+    }
+  });
+
+  it('hints before show-me never carry an asked value, and a hint picture writes one other part', () => {
+    for (const t of slice()) {
+      for (let seed = 1; seed <= SEEDS; seed += 1) {
+        const item = generateItem(t, seed);
+        // A placement asks for the target's place on the line.
+        const w = item.widget;
+        const asked =
+          item.answer.kind === 'placement' && w.format === 'number-line-place'
+            ? [w.target]
+            : (askedNumbers(item) ?? []);
+        expect(asked.length, `${t.id} ${seed}`).toBeGreaterThan(0);
+        // The replay repeats the prompt, which names what a placement is given.
+        for (const h of item.hints.filter((x) => x.level <= 3 && x.kind !== 'replay')) {
+          // What the hint says (the line with its vars): no number in it is an asked value.
+          const said = (render(h.say, h.vars ?? {}).match(/[−-]?\d[\d,]*/g) ?? []).map((x) =>
+            Number(x.replace('−', '-').replaceAll(',', '')),
+          );
+          for (const v of said) expect(asked, `${t.id} ${seed} ${h.say}`).not.toContain(v);
+          const o = h.overlay;
+          if (o?.kind !== 'area-model' || !o.split) continue;
+          const written = o.split.written ?? [];
+          expect(written.length, `${t.id} ${seed}`).toBeLessThanOrEqual(1);
+          for (const i of written) {
+            expect(asked, `${t.id} ${seed}`).not.toContain(o.h * (o.split.parts[i] ?? 0));
+          }
+        }
+      }
+    }
+  });
+
+  it('MUL.19 and MUL.20 ask b × a in their ranges, the split parts summing to a', () => {
+    for (const t of slice().filter((x) => x.id.startsWith('MUL.'))) {
+      const big = t.id.startsWith('MUL.20.');
+      for (let seed = 1; seed <= SEEDS; seed += 1) {
+        const item = generateItem(t, seed);
+        const a = num(item, 'a');
+        const b = num(item, 'b');
+        expect(a, `${t.id} ${seed}`).toBeGreaterThanOrEqual(big ? 100 : 11);
+        expect(a, `${t.id} ${seed}`).toBeLessThanOrEqual(big ? 9999 : 99);
+        expect(b).toBeGreaterThanOrEqual(2);
+        expect(b).toBeLessThanOrEqual(9);
+        // The pad asks the product (the steps pad types the parts first); expanded-form, one part.
+        const asked = askedNumbers(item) ?? [];
+        if (item.widget.format === 'number-pad') expect(asked.at(-1)).toBe(a * b);
+        else expect(placeParts(a).map((p) => p * b)).toContain(asked[0]);
+        const s = item.widget.format === 'number-pad' ? item.widget.stimulus : undefined;
+        if (s?.kind === 'area-model' && s.split) {
+          expect(s.split.parts.reduce((x, y) => x + y, 0)).toBe(a);
+          expect(s.split.scale).toBe(big ? 'schematic' : 'true');
+          expect(s.split.written ?? []).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('CMP.14 stays on its line below zero', () => {
+    for (const t of slice().filter((x) => x.id.startsWith('CMP.14.'))) {
+      for (let seed = 1; seed <= SEEDS; seed += 1) {
+        const item = generateItem(t, seed);
+        const w = item.widget;
+        if (w.format === 'number-line-place') {
+          expect(w.min).toBeLessThan(0);
+          expect(w.target, `${t.id} ${seed}`).toBeLessThan(0);
+          expect(w.target).toBeGreaterThanOrEqual(w.min);
+          const warmer = num(item, 'warmer');
+          if (warmer > 0) expect(w.target + warmer).toBeLessThanOrEqual(w.max);
+        } else if (w.format === 'number-line-jump') {
+          expect(w.min).toBe(-10);
+          expect(w.max).toBe(10);
+          const land = askedNumbers(item)?.[0] ?? Number.NaN;
+          expect(Math.min(w.start, land), `${t.id} ${seed}`).toBeLessThanOrEqual(0);
+          expect(Math.abs(land - w.start)).toBe(1);
+        } else {
+          throw new Error(`${t.id} draws ${w.format}`);
+        }
+      }
+    }
   });
 });

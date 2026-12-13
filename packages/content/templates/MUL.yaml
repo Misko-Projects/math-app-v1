@@ -1046,3 +1046,107 @@ templates:
       b: { int: [2, 10] }
     difficulty: { base: -1.56 }
     narration: { prompt: p.story.listen, hints: [h.story.which-op, h.story.check] }
+
+  # K02 (#17) slice 7b: many digits times one digit (mul.multidigit), worked by place. MUL.19 has no
+  # area-tiles or array-build template (03 As built): a worked area-tiles region is at most 10
+  # squares across at 960 × 600 and an array board 10 × 10, so a two-digit factor fits neither.
+  - id: MUL.19.t1
+    skillId: MUL.19
+    format: number-pad
+    tier: pictorial
+    representation: area-model
+    generator: mul.multidigit
+    # To scale: only a whose ones are at least a sixth of it (12–19, 24–29, 36–39, 48, 49).
+    params: { a: { int: [12, 49] }, b: { int: [2, 9] }, method: area }
+    difficulty: { base: -1.0 }
+    narration:
+      prompt: tp.MUL.19.t1.prompt
+      hints: [h.mul.multidigit.split, h.mul.multidigit.each, h.mul.multidigit.add]
+
+  - id: MUL.19.t2
+    skillId: MUL.19
+    format: number-pad
+    tier: pictorial
+    representation: base-ten
+    generator: mul.multidigit
+    params: { a: { int: [11, 99] }, b: { int: [2, 9] }, method: area }
+    difficulty: { base: -1.0 }
+    narration:
+      prompt: tp.MUL.19.t2.prompt
+      hints: [h.mul.multidigit.split, h.mul.multidigit.each, h.mul.multidigit.add]
+
+  - id: MUL.19.t3
+    skillId: MUL.19
+    format: expanded-form
+    tier: pictorial
+    representation: expanded
+    generator: mul.multidigit
+    params: { a: { int: [11, 99] }, b: { int: [2, 9] }, method: partial, blank: { int: [0, 1] } }
+    difficulty: { base: -1.1 }
+    narration:
+      prompt: tp.MUL.19.t3.prompt
+      hints: [h.mul.multidigit.missing, h.mul.multidigit.tens]
+
+  - id: MUL.19.t4
+    skillId: MUL.19
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mul.multidigit
+    params: { a: { int: [11, 99] }, b: { int: [2, 9] }, method: area, steps: true }
+    difficulty: { base: -1.6 }
+    narration:
+      prompt: tp.MUL.19.t4.prompt
+      hints: [h.mul.multidigit.each, h.mul.multidigit.tens, h.mul.multidigit.add]
+
+  - id: MUL.19.t5
+    skillId: MUL.19
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mul.multidigit
+    params: { a: { int: [11, 99] }, b: { int: [2, 9] }, method: area }
+    difficulty: { base: -1.0 }
+    narration:
+      prompt: tp.MUL.19.t5.prompt
+      hints: [h.mul.multidigit.split, h.mul.multidigit.each, h.mul.multidigit.add]
+
+  - id: MUL.20.t1
+    skillId: MUL.20
+    format: number-pad
+    tier: pictorial
+    representation: area-model
+    generator: mul.multidigit
+    groupThousands: true
+    params: { a: { int: [100, 9999] }, b: { int: [2, 9] }, method: area }
+    difficulty: { base: -3.0 }
+    narration:
+      prompt: tp.MUL.20.t1.prompt
+      hints: [h.mul.multidigit.places, h.mul.multidigit.each, h.mul.multidigit.add]
+
+  - id: MUL.20.t2
+    skillId: MUL.20
+    format: expanded-form
+    tier: pictorial
+    representation: expanded
+    generator: mul.multidigit
+    groupThousands: true
+    params: { a: { int: [100, 9999] }, b: { int: [2, 9] }, method: partial, blank: { int: [0, 3] } }
+    difficulty: { base: -2.5 }
+    narration:
+      prompt: tp.MUL.20.t2.prompt
+      hints: [h.mul.multidigit.missing, h.mul.multidigit.tens]
+
+  - id: MUL.20.t3
+    skillId: MUL.20
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mul.multidigit
+    groupThousands: true
+    params: { a: { int: [100, 9999] }, b: { int: [2, 9] }, method: area }
+    difficulty: { base: -3.0 }
+    narration:
+      prompt: tp.MUL.20.t3.prompt
+      hints: [h.mul.multidigit.places, h.mul.multidigit.each, h.mul.multidigit.add]
+

@@ -4351,3 +4351,79 @@ fb.mc.column-sum-concat:
   text: "A place holds one digit. Ten or more? Carry one to the next place."
 fb.mc.round-in-chain:
   text: "Round in one step. Look only at the digit just to the right of the place."
+# K02 slice 7b (#17): many digits times one digit, and numbers below zero.
+h.mul.multidigit.split:
+  text: "Break the big number into tens and ones."
+  level: "3"
+h.mul.multidigit.places:
+  text: "Break the big number into its places: thousands, hundreds, tens and ones."
+  level: "3"
+h.mul.multidigit.each:
+  text: "Times each part by the small number."
+  level: "3"
+h.mul.multidigit.tens:
+  text: "Times the digit, then keep its zeros. Tens stay tens."
+  level: "3"
+h.mul.multidigit.add:
+  text: "Now add all the parts together."
+  level: "3"
+h.mul.multidigit.missing:
+  text: "Which place is missing? Times it by the small number."
+  level: "3"
+gen.mul.multidigit.split:
+  text: "Break {a} into its places: {parts}."
+  level: "3"
+gen.mul.multidigit.part:
+  text: "{b} times {part} is {product}."
+  level: "3"
+gen.mul.multidigit.missing:
+  text: "The missing part is {b} times {part}."
+  level: "3"
+gen.mul.multidigit.add:
+  text: "Add the parts: {sum} = {result}."
+  level: "3"
+fb.mc.one-part-multiplied:
+  text: "Times every part, not just one."
+  level: "3"
+fb.mc.zero-place-skipped:
+  text: "Keep the zero in its place. It holds the place."
+  level: "3"
+h.below-zero.left:
+  text: "Numbers below zero are on the other side of zero, to the left."
+  level: "3"
+h.below-zero.count:
+  text: "Start at zero. Count the ticks to the left."
+  level: "3"
+h.below-zero.down:
+  text: "Below zero, the numbers get smaller as you go down."
+  level: "3"
+h.below-zero.tick:
+  text: "Each tick is two degrees."
+  level: "3"
+h.below-zero.sign:
+  text: "Below zero, tap the minus sign first."
+  level: "3"
+h.below-zero.colder:
+  text: "Colder is lower on the thermometer."
+  level: "3"
+h.below-zero.up:
+  text: "One more is one step to the right, even below zero."
+  level: "3"
+h.below-zero.less:
+  text: "One less is one step to the left, even below zero."
+  level: "3"
+h.below-zero.zero:
+  text: "Do not skip zero. Zero is a step on the line too."
+  level: "3"
+gen.numberline.place.colder:
+  text: "{n} is lower on the thermometer than {m}, so {n} is colder."
+  level: "3"
+fb.mc.negative-mirror:
+  text: "That is above zero. This number is below zero, on the other side."
+  level: "3"
+fb.mc.negative-order:
+  text: "Look again. The colder one is lower on the thermometer."
+  level: "3"
+fb.mc.zero-skipped:
+  text: "Remember zero. It is a step on the line too."
+  level: "3"

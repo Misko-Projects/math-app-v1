@@ -62,6 +62,11 @@ function editYaml(files: Files, file: string, fn: (doc: Yaml) => void): void {
 const skill = (doc: Yaml, id: string) => (doc.skills as Yaml[]).find((s) => s.id === id) as Yaml;
 const template = (doc: Yaml, id: string) =>
   (doc.templates as Yaml[]).find((t) => t.id === id) as Yaml;
+/** A gap in the skill ids: MUL.19 taken out between MUL.18 and MUL.20 (no gap is planned now). */
+const dropMul19 = (f: Files) =>
+  editYaml(f, 'skills/MUL.yaml', (doc) => {
+    doc.skills = (doc.skills as Yaml[]).filter((s) => s.id !== 'MUL.19');
+  });
 
 function expectFinding(
   diags: Diagnostic[],
@@ -133,6 +138,7 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'CMP.11',
       'CMP.12',
       'CMP.13',
+      'CMP.14',
       'CNT.01',
       'CNT.02',
       'CNT.03',
@@ -280,6 +286,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MUL.16',
       'MUL.17',
       'MUL.18',
+      'MUL.19',
+      'MUL.20',
       'MUL.21',
       'MUL.22',
       'MUL.23',
@@ -397,8 +405,11 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.lineplot-wrong-stack',
       'MC.minute-hand-number',
       'MC.multiply-instead-of-divide',
+      'MC.negative-mirror',
+      'MC.negative-order',
       'MC.neighbour-fact',
       'MC.off-by-one-counting',
+      'MC.one-part-multiplied',
       'MC.partial-product-dropped',
       'MC.pattern-restart',
       'MC.perceptual-size',
@@ -436,7 +447,9 @@ describe('the C01 fixture set (03 §9.5)', () => {
       'MC.way-counted-twice',
       'MC.write-as-spoken',
       'MC.wrong-operation',
+      'MC.zero-place-skipped',
       'MC.zero-placeholder',
+      'MC.zero-skipped',
     ]);
   });
 
@@ -515,6 +528,8 @@ describe('the C01 fixture set (03 §9.5)', () => {
         'story.twostep',
         'addsub.three',
         'alg.balance',
+        // K02 (#17) slice 7b: many digits times one digit
+        'mul.multidigit',
       ]),
     );
     expect(new Set(c?.templates.map((t) => t.format))).toEqual(
@@ -769,11 +784,7 @@ describe('V02: ids', () => {
 
 describe('V03: sequential ids', () => {
   it('rejects a gap that is neither retired nor planned', () => {
-    expectFinding(
-      variant((f) => editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = []))),
-      'V03',
-      /missing MUL.19/,
-    );
+    expectFinding(variant(dropMul19), 'V03', /missing MUL.19/);
     expectFinding(
       variant((f) =>
         editYaml(f, 'templates/CNT.yaml', (doc) => (template(doc, 'CNT.07.t3').id = 'CNT.07.t5')),
@@ -784,12 +795,8 @@ describe('V03: sequential ids', () => {
   });
   it('accepts a retired gap', () => {
     const diags = variant((f) => {
-      // MUL.19 moves from planned to retired; the other planned gaps stay planned.
-      editYaml(
-        f,
-        'graph.yaml',
-        (doc) => (doc.plannedIds = (doc.plannedIds as string[]).filter((id) => id !== 'MUL.19')),
-      );
+      // MUL.19 taken out and retired.
+      dropMul19(f);
       f['retired.yaml'] = 'skills: [MUL.19]\n';
     });
     expect(diags.filter((d) => d.check === 'V03')).toEqual([]);
@@ -1865,9 +1872,10 @@ describe('V21: test-out choice rule and gateway item count', () => {
 
 describe('V02/V03: excused ids must be canonical', () => {
   it('does not let MUL.019 excuse the missing MUL.19', () => {
-    const diags = variant((f) =>
-      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['MUL.019'])),
-    );
+    const diags = variant((f) => {
+      dropMul19(f);
+      editYaml(f, 'graph.yaml', (doc) => (doc.plannedIds = ['MUL.019']));
+    });
     expectFinding(diags, 'V02', /'MUL.019' is not a canonical SkillId or TemplateId/);
     expectFinding(diags, 'V03', /missing MUL.19/);
   });
@@ -2097,10 +2105,12 @@ describe('V24 and contentVersion (03 §9.1)', () => {
       // added 1 skill, 2 templates and 3 riddle misconceptions; #28 the rounding placements
       // PV.08.t5, PV.18.t5 and CMP.12.t6. The grade 4 stretch rows for big numbers (#17 slice 7a)
       // added PV.20-PV.23 and MDA.23 with 18 templates, MC.carry-twice, MC.column-sum-concat and
-      // MC.round-in-chain.
-      skills: 254,
-      templates: 915,
-      misconceptions: 98,
+      // MC.round-in-chain. Many digits times one digit and numbers below zero (#17 slice 7b) added
+      // MUL.19, MUL.20 and CMP.14 with 13 templates, MC.one-part-multiplied,
+      // MC.zero-place-skipped, MC.negative-mirror, MC.negative-order and MC.zero-skipped.
+      skills: 257,
+      templates: 928,
+      misconceptions: 103,
       narrationKeys: Object.keys(r.content?.narration ?? {}).length,
     });
     expect(Object.keys(manifest.files).sort()).toEqual([

@@ -219,6 +219,7 @@ const SLICE_6H = ['PUZ.05'] as const;
  * grade 3 counts are not a like-for-like comparison (follow-up: hold them fixed and measure).
  */
 const SLICE_7A = ['PV.23', 'PV.20', 'PV.21', 'PV.22', 'MDA.23'] as const;
+const SLICE_7B = ['MUL.19', 'MUL.20', 'CMP.14'] as const;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -588,8 +589,23 @@ function printReport(graph: SkillGraph, r: ProfileReport) {
       `     practiced track: ${mem(r.onTrack)}`,
       `  per child: hidden known skills ${fix(r.knownStart, 1)} → ${fix(r.knownEnd, 1)}; model at the end: practiced track ${fix(r.practicedEnd, 1)}, mastered ${fix(r.masteredEnd, 1)}, stalled in learning (≥ ${STALL_ATTEMPTS} attempts) ${fix(r.stalled, 1)} (${r.stalledSkills || 'none'})`,
       `  request ends: ${tally(r.ends)}; adaptNext decisions: ${r.decisions}`,
+      `  ${stretchShare(r)}`,
     ].join('\n'),
   );
+}
+
+/** Slice 7b: the share of all attempts the stretch rows take, and how many children meet each. */
+function stretchShare(r: Pick<ProfileReport, 'runs'>): string {
+  const n = (x: ProfileReport['runs'][number], s: string) => x.sim.state.skills[s]?.n ?? 0;
+  const all = r.runs.reduce(
+    (a, x) => a + Object.values(x.sim.state.skills).reduce((b, k) => b + (k?.n ?? 0), 0),
+    0,
+  );
+  return `stretch rows (slice 7b), attempts and children meeting them: ${SLICE_7B.map((s) => {
+    const mine = r.runs.reduce((a, x) => a + n(x, s), 0);
+    const met = r.runs.filter((x) => n(x, s) > 0).length;
+    return `${s} ${mine} of ${all} (${pct(all > 0 ? mine / all : 0)}), ${met} of ${r.runs.length} children`;
+  }).join('; ')}`;
 }
 
 /**
@@ -727,7 +743,7 @@ describe('session simulation (04 §8)', () => {
         `${name}: share of met skills ${mastery ? 'mastered' : 'practiced'}`,
       ).toBeGreaterThanOrEqual(1 / 3);
     };
-    return { slice, count };
+    return { slice, count, r };
   };
 
   it(
@@ -757,7 +773,7 @@ describe('session simulation (04 §8)', () => {
   it(
     'grade-3 learners reach each grade-3 skill of the K02 slices, and a third of them end mastered',
     () => {
-      const { slice } = readiness('3');
+      const { slice, r } = readiness('3');
       slice('slice 1b rounding', SLICE_1B_ROUNDING);
       slice('slice 2b', SLICE_2B_G3);
       slice('slice 3a', SLICE_3A_G3);
@@ -776,6 +792,8 @@ describe('session simulation (04 §8)', () => {
       slice('slice 6g', SLICE_6G);
       slice('slice 6h', SLICE_6H);
       slice('slice 7a stretch', SLICE_7A);
+      slice('slice 7b stretch', SLICE_7B);
+      console.log(`session sim G3 readiness: ${stretchShare(r)}`);
     },
     SIM_TIMEOUT,
   );

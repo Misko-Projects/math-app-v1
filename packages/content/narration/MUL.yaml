@@ -217,3 +217,34 @@ tp.MUL.23.t1.prompt:
 tp.MUL.23.t2.prompt:
   text: "A ribbon is {r} centimeters long. {who|name} cuts it into {a} pieces of the same length. How many centimeters long is each piece?"
   level: "3"
+# K02 slice 7b (#17): many digits times one digit (MUL.19, MUL.20).
+sk.MUL.19.intro:
+  text: "Big times! Break the number into tens and ones, times each part, then add."
+  level: "3"
+sk.MUL.20.intro:
+  text: "Break a big number into its places. Times each place, then add them all."
+  level: "3"
+tp.MUL.19.t1.prompt:
+  text: "The rectangle is {b} by {a}, split into tens and ones. What is {b} times {a}?"
+  level: "3"
+tp.MUL.19.t2.prompt:
+  text: "Here is one group of {a}. How many are in {b} groups like this?"
+  level: "3"
+tp.MUL.19.t3.prompt:
+  text: "{b} times {a} is split into tens and ones. Find the missing part."
+  level: "3"
+tp.MUL.19.t4.prompt:
+  text: "Times the tens, then the ones. Then add the parts."
+  level: "3"
+tp.MUL.19.t5.prompt:
+  text: "What is {b} times {a}?"
+  level: "3"
+tp.MUL.20.t1.prompt:
+  text: "The rectangle is split into the places of {a}. What is {b} times {a}?"
+  level: "3"
+tp.MUL.20.t2.prompt:
+  text: "Each part is {b} times one place of {a}. Find the missing part."
+  level: "3"
+tp.MUL.20.t3.prompt:
+  text: "What is {b} times {a}? Work it out place by place."
+  level: "3"

@@ -169,3 +169,72 @@ misconceptions:
       - params: { a: 3, b: 6, ask: more, conflict: false }
         response: { kind: choice, id: left }
         match: false
+
+  # K02 (#17) slice 7b: numbers below zero (CMP.14), on the number line and the thermometer.
+  - id: MC.negative-mirror
+    name: Takes a number below zero as the number as far above zero (−4 placed at 4)
+    detect: { kind: answer, rule: negativeMirror }
+    appliesTo: { generators: [numberline.place, count.sequence] }
+    skills: [CMP.14]
+    remediation: [CMP.14]
+    feedback: fb.mc.negative-mirror
+    priority: 50
+    parentTip: >-
+      Stand at zero on a drawn line. Numbers above zero go one way and numbers below zero go the
+      other way: negative four is four steps from zero on the cold side.
+    examples:
+      - params: { min: -10, max: 10, target: -4, ticksEvery: 1, labelsEvery: 5, mode: place }
+        response: { kind: placement, value: 4 }
+        match: true
+      - params: { min: -10, max: 10, target: -4, ticksEvery: 1, labelsEvery: 5, mode: place }
+        response: { kind: placement, value: -5 }
+        match: false
+      - generator: count.sequence
+        params: { start: -3, step: 1, dir: -1, length: 1, hide: all-after, cross: zero }
+        response: { kind: number, value: -2 }
+        match: true
+      - generator: count.sequence
+        params: { start: -3, step: 1, dir: -1, length: 1, hide: all-after, cross: zero }
+        response: { kind: number, value: -4 }
+        match: false
+
+  - id: MC.negative-order
+    name: Takes the number below zero with more digits as warmer (−7 warmer than −2)
+    detect: { kind: answer, rule: negativeOrder }
+    appliesTo: { generators: [numberline.place] }
+    skills: [CMP.14]
+    remediation: [CMP.14]
+    feedback: fb.mc.negative-order
+    priority: 50
+    parentTip: >-
+      Use a thermometer: lower is colder. Negative seven is lower than negative two, so it is
+      colder, even though seven is more than two.
+    examples:
+      - params:
+          { min: -10, max: 10, target: -7, warmer: 5, ticksEvery: 1, labelsEvery: 5, mode: place, vertical: true }
+        response: { kind: placement, value: -2 }
+        match: true
+      - params:
+          { min: -10, max: 10, target: -7, warmer: 5, ticksEvery: 1, labelsEvery: 5, mode: place, vertical: true }
+        response: { kind: placement, value: -7 }
+        match: false
+
+  - id: MC.zero-skipped
+    name: Skips zero when counting across it (one less than 1 taken as −1)
+    detect: { kind: answer, rule: zeroSkipped }
+    appliesTo: { generators: [count.sequence] }
+    skills: [CMP.14]
+    remediation: [CMP.14]
+    feedback: fb.mc.zero-skipped
+    priority: 50
+    parentTip: >-
+      Count down out loud past zero together: three, two, one, zero, negative one. Zero is a step
+      like any other.
+    examples:
+      - params: { start: 1, step: 1, dir: -1, length: 1, hide: all-after, cross: zero }
+        response: { kind: number, value: -1 }
+        match: true
+      - params: { start: 1, step: 1, dir: -1, length: 1, hide: all-after, cross: zero }
+        response: { kind: number, value: 0 }
+        match: false
+
