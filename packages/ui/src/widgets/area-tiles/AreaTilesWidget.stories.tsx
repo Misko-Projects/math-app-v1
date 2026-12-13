@@ -540,6 +540,40 @@ export const DecimalGrid: Story = {
   },
 };
 
+const decimalOf = (h: number): Config => ({
+  ...decimal,
+  region: { w: 10, h: 10, mask: '1'.repeat(h) + '0'.repeat(100 - h) },
+});
+/** The grid's name: no count of a row or of the whole, only row indexes (#17 slice 7c). */
+const gridName = (root: HTMLElement) =>
+  root.querySelector('.ni-atw__board[role="img"]')?.getAttribute('aria-label') ?? '';
+
+/** DEC.02.t2 at 30 hundredths: three whole rows, named "is full", never "has 10" or 30. */
+export const DecimalGridRows: Story = {
+  args: { config: decimalOf(30), tier: 'pictorial' },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(all(root, '[data-cell]')).toHaveLength(30);
+    const name = gridName(root);
+    await expect(name).toContain('One whole');
+    await expect(name).toContain('Row 3 is full');
+    await expect(name.match(/\d+/g)?.map(Number)).toEqual([1, 2, 3]);
+  },
+};
+
+/** DEC.02.t2 at 5 hundredths: no full row; the squares are named one by one, never "5". */
+export const DecimalGridPart: Story = {
+  args: { config: decimalOf(5), tier: 'pictorial' },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(all(root, '[data-cell]')).toHaveLength(5);
+    const name = gridName(root);
+    await expect(name).toContain('Row 1, one by one');
+    await expect(name.match(/\d+/g)?.map(Number)).toEqual([1]);
+    await expect(name.split('. ').filter((w) => w === 'Square')).toHaveLength(5);
+  },
+};
+
 /** `multiply` on the tablet. */
 export const TabletMultiply: Story = {
   render: inArea('tablet'),

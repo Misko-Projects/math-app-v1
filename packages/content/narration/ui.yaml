@@ -2226,6 +2226,13 @@ ui.widget.at.square:
 ui.widget.at.count.row:
   text: "Row {i} has {n}"
   level: "2"
+# The decimal grid (DEC.02, #17 slice 7c) names rows without a count: the count is the answer.
+ui.widget.at.row.full:
+  text: "Row {i} is full"
+  level: "2"
+ui.widget.at.row.part:
+  text: "Row {i}, one by one"
+  level: "2"
 ui.widget.at.count.tile:
   text: "1 tile"
   level: "2"

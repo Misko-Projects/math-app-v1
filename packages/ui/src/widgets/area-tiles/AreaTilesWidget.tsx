@@ -39,6 +39,7 @@ import {
   boxGridSegments,
   cellsBetween,
   type Dir,
+  decimalRowWords,
   firstLine,
   innerGridSegments,
   inRegion,
@@ -559,7 +560,9 @@ export function AreaTilesWidget({
   const regionLabel = [
     t(working && step === 'build' ? `ui.widget.at.board.${mode}` : 'ui.widget.picture'),
     ...(config.decimalGrid ? [t('ui.widget.at.whole')] : []),
-    ...rowCounts(region).map((n, i) => t('ui.widget.at.count.row', { i: i + 1, n })),
+    ...(config.decimalGrid
+      ? decimalRowWords(region, t('ui.widget.at.square'), (key, i) => t(key, { i }))
+      : rowCounts(region).map((n, i) => t('ui.widget.at.count.row', { i: i + 1, n }))),
     // No total of the tiles laid: once the region is covered it is the area the child types
     // (PR #155 review). The rows and each tile's place are what a sighted child counts.
     ...(lining
