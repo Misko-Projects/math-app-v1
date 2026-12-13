@@ -190,3 +190,38 @@ describe('the AI feedback request', () => {
     ).toBe('$1.05');
   });
 });
+
+describe('decimal answers are sent as the child typed them (#17 slice 7c, review R2)', () => {
+  const fromParams = (templateId: string, hundredths: number) => {
+    const t = fixtureContent().graph.templates[templateId];
+    if (!t) throw new Error(`no template ${templateId}`);
+    return engine.generateItemFromParams(t, { hundredths }, { seed: 1 });
+  };
+
+  it('the hundredths line sends 0.47 for its stored 47, and the answer the child typed', () => {
+    const line = fromParams('DEC.03.t1', 47);
+    expect(line.answer).toMatchObject({ value: 47 });
+    const body = buildAiRequest(
+      child,
+      {
+        item: line,
+        response: { kind: 'number', value: 46 },
+        attemptNo: 1,
+        misconceptionIds: [],
+        sameSkillWrongInRow: 1,
+      },
+      content,
+    );
+    expect(body?.correctAnswer).toBe('0.47');
+    expect(body?.childResponse).toBe('0.46');
+    expect(answerText({ kind: 'number', value: 7 }, line.widget)).toBe('0.07');
+    expect(answerText({ kind: 'number', value: 40 }, line.widget)).toBe('0.4');
+  });
+
+  it('the grid count and a whole-number item are sent unchanged', () => {
+    expect(answerText({ kind: 'number', value: 47 }, fromParams('DEC.02.t2', 47).widget)).toBe(
+      '47',
+    );
+    expect(answerText({ kind: 'number', value: 47 }, item('CNT.02.t1').widget)).toBe('47');
+  });
+});

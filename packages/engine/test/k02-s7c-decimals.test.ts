@@ -14,7 +14,7 @@ import type { GeneratedItem } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { render } from '../src/content/render';
 import { lineLabels } from '../src/formats/number-line-place';
-import { generateItem } from '../src/items/generate';
+import { generateItem, itemKey } from '../src/items/generate';
 import { itemSolution } from '../src/items/solution';
 import { askedNumbers } from '../src/misconceptions/rules/asked';
 import { compileFixture } from './fixture';
@@ -152,6 +152,23 @@ describe('the grade-4 codes of #17 are each addressed by an authored skill', () 
         },
       }));
       expect(unaddressed(without)).toEqual([code]);
+    }
+  });
+});
+
+describe('an item that shows one number is known by that number (review R2)', () => {
+  it('two single-value items that look the same share their itemKey', () => {
+    for (const t of slice().filter((x) => x.id !== 'DEC.03.t2' && x.id !== 'DEC.03.t3')) {
+      const keys = new Map<number, Set<string>>();
+      for (let seed = 1; seed <= 120; seed += 1) {
+        const item = generateItem(t, seed);
+        const h = item.params.hundredths as number;
+        expect(item.params.other, `${t.id} seed ${seed}`).toBe(h);
+        const set = keys.get(h) ?? new Set<string>();
+        set.add(itemKey(item));
+        keys.set(h, set);
+      }
+      for (const [h, set] of keys) expect(set.size, `${t.id} at ${h}`).toBe(1);
     }
   });
 });

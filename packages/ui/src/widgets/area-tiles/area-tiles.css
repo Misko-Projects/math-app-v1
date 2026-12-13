@@ -79,10 +79,14 @@
   stroke-linecap: round;
 }
 /* A shaded hundredth of the decimal grid (#17 slice 7c): light denim on the paper whole, so the
-   shaded part reads at a glance (sand on paper was about 1.1:1); the wood grid lines stay about
-   3:1 on it, so each square can still be counted. */
+   shaded part reads at a glance (sand on paper was about 1.1:1). Its grid lines are a deeper wood
+   (wood-deep with 30% ink), so each shaded square can still be counted: 3.46:1 on the denim (3.73:1
+   at sunset) and 5.77:1 on the paper, where plain wood-deep was 2.62:1 on the denim (review R2). */
 .ni-atw__cell--hundredth {
   fill: var(--color-shallows);
+}
+.ni-atw__gridline--hundredth {
+  stroke: color-mix(in srgb, var(--color-wood-deep) 70%, var(--color-ink));
 }
 /* The decimal grid's one whole: every hundredth is drawn, the region's are filled. */
 .ni-atw__whole {

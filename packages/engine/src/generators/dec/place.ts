@@ -221,7 +221,14 @@ export const decPlace: GeneratorDef = {
   sample(spec, rng) {
     const p = sampleAll(spec, rng);
     const mode = modeOf(p);
-    if (mode !== 'compare' && mode !== 'greater') return p;
+    // A template that names a one-number mode does not show `other`, so it mirrors `hundredths`
+    // and two items that look the same share their identity (`itemKey`). The draw itself is kept,
+    // so the rng stream and every other param are as before (review R2). `auto` is left as drawn:
+    // without the format, sample cannot tell whether it compares.
+    if (mode !== 'compare' && mode !== 'greater') {
+      const named = (DEC_MODES as readonly string[]).includes(asStr(p.mode as never));
+      return named ? { ...p, other: p.hundredths as number } : p;
+    }
     // A stored attempt replays from its params: fixed numbers are kept as they were drawn.
     if (spec.hundredths?.kind === 'const' && spec.other?.kind === 'const') return p;
     const pair = asStr(p.pair) as DecPair;

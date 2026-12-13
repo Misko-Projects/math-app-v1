@@ -559,16 +559,26 @@ export const DecimalGridRows: Story = {
     await expect(name).toContain('Row 3 is full');
     await expect(name.match(/\d+/g)?.map(Number)).toEqual([1, 2, 3]);
     // The shaded part stands out from the whole (evidence check: sand on paper was about 1.1:1).
-    const lum = (el: Element | null) => {
-      const [r, g, b] = (getComputedStyle(el as Element).fill.match(/\d+/g) ?? []).map((v) => {
-        const c = Number(v) / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      }) as [number, number, number];
+    const lum = (el: Element | null, prop: 'fill' | 'stroke' = 'fill') => {
+      // "rgb(164, 190, 213)", or "color(srgb 0.46 0.34 0.23)" for a color-mix().
+      const css = getComputedStyle(el as Element)[prop];
+      const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(css);
+      const unit = srgb
+        ? srgb.slice(1, 4).map(Number)
+        : (css.match(/\d+/g) ?? []).slice(0, 3).map((v) => Number(v) / 255);
+      const [r, g, b] = unit.map((c) =>
+        c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+      ) as [number, number, number];
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
+    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const cell = lum(root.querySelector('[data-cell]'));
     const whole = lum(root.querySelector('.ni-atw__whole'));
-    await expect((whole + 0.05) / (cell + 0.05)).toBeGreaterThanOrEqual(1.6);
+    await expect(ratio(whole, cell)).toBeGreaterThanOrEqual(1.6);
+    // Its grid lines can still be counted on the shaded part and on the paper (review R2).
+    const line = lum(root.querySelector('.ni-atw__gridline'), 'stroke');
+    await expect(ratio(line, cell)).toBeGreaterThanOrEqual(3);
+    await expect(ratio(line, whole)).toBeGreaterThanOrEqual(3);
   },
 };
 

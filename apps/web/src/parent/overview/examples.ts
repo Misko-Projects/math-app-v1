@@ -18,6 +18,7 @@ import type {
   ResponseValue,
   TemplateId,
 } from '@number-island/shared';
+import { shownScale } from '@/ai/scale';
 
 export interface ExampleInput {
   templateId: TemplateId;
@@ -145,7 +146,7 @@ function answeredText(
   item: GeneratedItem | null,
   params: ParamValues,
 ): string {
-  const scale = shownScale(item);
+  const scale = shownScale(item?.widget);
   switch (response.kind) {
     case 'number':
       return `Answered ${formatNumber(response.value / scale)}`;
@@ -168,18 +169,6 @@ function answeredText(
     default:
       return 'Gave a different answer';
   }
-}
-
-/**
- * What a stored number is divided by to read as the child saw it. A hundredths line
- * (`valueScale: 100`, DEC.03.t1) and the decimal mat (`wholeIs: 'flat'`, DEC.01.t1 and DEC.02.t1)
- * store hundredths: 47 is 0.47. Everything else is 1, including the grid count (DEC.02.t2).
- */
-function shownScale(item: GeneratedItem | null): number {
-  const w = item?.widget;
-  if (w?.format === 'number-line-place') return w.valueScale;
-  if (w?.format === 'base-ten-build' && w.wholeIs === 'flat') return 100;
-  return 1;
 }
 
 function rightAnswer(item: GeneratedItem | null): number | null {
@@ -243,5 +232,5 @@ export function exampleText(
   const r = rightAnswer(item);
   return r === null
     ? `${question} ${answered}.`
-    : `${question} ${answered}; the answer is ${formatNumber(r / shownScale(item))}.`;
+    : `${question} ${answered}; the answer is ${formatNumber(r / shownScale(item?.widget))}.`;
 }

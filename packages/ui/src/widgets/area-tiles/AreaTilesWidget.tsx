@@ -689,7 +689,13 @@ export function AreaTilesWidget({
             <rect className="ni-atw__whole" x={0} y={0} width={W} height={H} />
           ) : null}
           {marks}
-          {lines(grid, 'ni-atw__gridline', 'g')}
+          {lines(
+            grid,
+            config.decimalGrid
+              ? 'ni-atw__gridline ni-atw__gridline--hundredth'
+              : 'ni-atw__gridline',
+            'g',
+          )}
           {config.decimalGrid ? (
             <rect className="ni-atw__wholeline" x={0} y={0} width={W} height={H} />
           ) : (

@@ -127,6 +127,35 @@ function words(text: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Decimals said aloud: "zero point three" → 0.3, "point four seven" → 0.47, "zero point
+ * forty-seven" → 0.47, "two point five" → 2.5 (#17 slice 7c). The whole part is the number run
+ * just before "point" (none: 0); the decimal part is either single digits said one by one or one
+ * number run read as its digits.
+ */
+function spokenDecimals(list: string[]): number[] {
+  const out: number[] = [];
+  const digitWord = (w: string | undefined) =>
+    w !== undefined && w in UNITS && (UNITS[w] as number) < 10;
+  list.forEach((word, i) => {
+    if (word !== 'point') return;
+    let start = i;
+    while (start > 0 && isNumberWord(list[start - 1] as string)) start -= 1;
+    const whole = start < i ? (numberWordValues(list.slice(start, i)).at(-1) ?? 0) : 0;
+    let end = i + 1;
+    while (end < list.length && isNumberWord(list[end] as string)) end += 1;
+    const after = list.slice(i + 1, end);
+    if (after.length === 0) return;
+    const digits = after.every((w) => digitWord(w))
+      ? after.map((w) => UNITS[w]).join('')
+      : String(numberWordValues(after)[0] ?? '');
+    if (digits === '') return;
+    const value = Number(`${whole}.${digits}`);
+    if (Number.isFinite(value)) out.push(value);
+  });
+  return out;
+}
+
 /** Every number in `text`, from digits (1,000 and 2.5 included) and from number words. */
 export function numbersInText(text: string): number[] {
   const out: number[] = [];
@@ -138,7 +167,8 @@ export function numbersInText(text: string): number[] {
       if (part !== '' && Number.isFinite(value)) out.push(value);
     }
   }
-  out.push(...numberWordValues(words(text)));
+  const list = words(text);
+  out.push(...numberWordValues(list), ...spokenDecimals(list));
   return out;
 }
 
