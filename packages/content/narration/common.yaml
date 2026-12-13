@@ -180,10 +180,12 @@ p.story.beach-shells.add:
   text: "{who|name} finds {b} more {item|noun:b}."
 p.story.beach-shells.add-some:
   text: "{who|name} finds some more."
+  say: "{who|name} found some more."
 p.story.beach-shells.take:
   text: "{who|name} gives away {b} {item|noun:b}."
 p.story.beach-shells.take-some:
   text: "{who|name} gives some away."
+  say: "{who|name} gave some away."
 p.story.beach-shells.q-add:
   text: "How many {item|noun:many} did {who|name} find?"
 p.story.beach-shells.q-take:
@@ -196,6 +198,7 @@ p.story.lighthouse-lanterns.take:
   text: "{who|name} lets {b} {item|noun:b} go."
 p.story.lighthouse-lanterns.take-some:
   text: "{who|name} lets some go."
+  say: "{who|name} let some go."
 p.story.lighthouse-lanterns.q-add:
   text: "How many {item|noun:many} did {who|name} light?"
 p.story.lighthouse-lanterns.q-take:
@@ -249,39 +252,48 @@ p.story.len.small-fewer:
   level: "2"
 p.story.len.q.now:
   text: "How many {unit|unit:many} long is the plank now?"
+  say: "Use {unit|unit:many}. How long is the plank now?"
   level: "2"
 p.story.len.q.add:
   text: "How many {unit|unit:many} long was the new piece?"
+  say: "Use {unit|unit:many}. How long was the new piece?"
   level: "2"
 p.story.len.q.start:
   text: "How many {unit|unit:many} long was the plank at the start?"
+  say: "Use {unit|unit:many}. How long was the plank at the start?"
   level: "2"
 p.story.len.q.left:
   text: "How many {unit|unit:many} long is the plank now?"
+  say: "Use {unit|unit:many}. How long is the plank now?"
   level: "2"
 p.story.len.q.take:
   text: "How many {unit|unit:many} did {who|name} cut off?"
   level: "2"
 p.story.len.q.all:
   text: "How many {unit|unit:many} long are the two planks together?"
+  say: "Use {unit|unit:many}. How long are the two planks together?"
   level: "2"
 p.story.len.q.second:
   text: "How many {unit|unit:many} long is the other plank?"
+  say: "Use {unit|unit:many}. How long is the other plank?"
   level: "2"
 p.story.len.q.each:
   text: "How long could each plank be?"
   level: "2"
 p.story.len.q.more:
   text: "How many {unit|unit:many} longer is the long plank?"
+  say: "Use {unit|unit:many}. How much longer is the long plank?"
   level: "2"
 p.story.len.q.fewer:
   text: "How many {unit|unit:many} shorter is the short plank?"
   level: "2"
 p.story.len.q.big:
   text: "How many {unit|unit:many} long is the long plank?"
+  say: "Use {unit|unit:many}. How long is the long plank?"
   level: "2"
 p.story.len.q.small:
   text: "How many {unit|unit:many} long is the short plank?"
+  say: "Use {unit|unit:many}. How long is the short plank?"
   level: "2"
 p.story.money.has:
   text: "{who|name} has {n} {unit|unit:n}."
@@ -297,6 +309,7 @@ p.story.money.add:
   level: "2"
 p.story.money.add-some:
   text: "{who|name} gets some more for a job."
+  say: "{who|name} got some more for a job."
   level: "2"
 p.story.money.now:
   text: "Now {who|name} has {n} {unit|unit:n}."
@@ -536,6 +549,7 @@ h.subitize.full-hand-first:
   text: "Put up one full hand first."
 h.subitize.think-hand:
   text: "Think of one full hand. Then add the more."
+  say: "Think of one full hand. Then add the rest."
 h.subitize.each-part:
   text: "How many in each part? See them without counting."
 h.subitize.parts-together:
@@ -569,8 +583,10 @@ h.pv.full-frame:
   text: "Fill one whole frame first. That is ten."
 h.pv.ten-and-more:
   text: "Start at ten. Then count on the more."
+  say: "Start at ten. Count the rest from there."
 h.pv.ten-on-top:
   text: "Ten beads fill the top row. The more go below."
+  say: "Ten beads fill the top row. The rest go below."
 h.pv.bundle-first:
   text: "Take one bundle of ten first."
 h.pv.count-ones:
@@ -753,6 +769,7 @@ h.subitize.ten-and:
   text: "One full row is ten. How many more?"
 h.subitize.full-ten:
   text: "A full frame is ten. Then look for the more."
+  say: "A full frame is ten. Now count the rest."
 h.subitize.fives:
   text: "Each row has five red beads and five white beads."
 h.subitize.rows-together:
@@ -2317,6 +2334,7 @@ h.mul.touch-groups:
   text: "Touch each group as you count."
 h.mul.count-by-f:
   text: "Count by {f}s, one number for each jump."
+  say: "Jump by {f}. Say one number for each jump."
 h.mul.skip-known:
   text: "Find the two, five or ten in the fact. Count by it."
 h.mul.one-per-group:
@@ -2398,6 +2416,7 @@ h.partition.picture:
   text: "Picture the rows. Each row has the same number of squares."
 gen.mul.groups.count-by:
   text: "Count by {perGroup}s."
+  say: "Count by {perGroup}."
   level: "2"
 gen.mul.groups.total:
   text: "{counts}. That makes {total} in all."
@@ -2443,6 +2462,7 @@ gen.mul.facts.turn:
   level: "2"
 gen.mul.facts.count-by:
   text: "Count by {by}s: {counts}."
+  say: "Count by {by}. {counts}."
   level: "2"
 gen.mul.facts.is:
   text: "{a} times {b} is {result}."
@@ -2569,6 +2589,7 @@ fb.correct.6:
 # Strategy praise (03 §5.7): fb.praise.<name> for each strategy.<name> detectStrategies reports.
 fb.praise.counted-on:
   text: "You counted on! That is a great way to add."
+  say: "Counting on is a great way to add!"
   style: excited
 fb.praise.made-ten:
   text: "You got to ten first! That helped you add."

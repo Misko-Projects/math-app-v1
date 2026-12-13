@@ -92,6 +92,7 @@ tp.FRA.06.t1.prompt:
   level: "3"
 tp.FRA.06.t3.prompt:
   text: "Which sign goes between them: <, > or =?"
+  say: "Which sign goes between them? Less than, greater than, or equal to?"
   level: "3"
 tp.FRA.06.t2.prompt:
   text: "Put them in order. Start with the biggest."
@@ -199,9 +200,11 @@ tp.FRA.15.t2.prompt:
   level: "3"
 tp.FRA.15.t3.prompt:
   text: "Compare with one half. Which sign goes between them: <, > or =?"
+  say: "Compare with one half. Which sign goes between them? Less than, greater than, or equal to?"
   level: "3"
 tp.FRA.15.t4.prompt:
   text: "Compare with 1. Which sign goes between them: <, > or =?"
+  say: "Compare with 1. Which sign goes between them? Less than, greater than, or equal to?"
   level: "3"
 tp.FRA.15.t5.prompt:
   text: "Put them in order. Start with the biggest."

@@ -26,6 +26,7 @@ tp.MEA.02.t1.prompt:
   text: "Lay {unit|unit:many} end to end along it. How many fit?"
 tp.MEA.02.t2.prompt:
   text: "How many {unit|unit:many} long is it?"
+  say: "Use {unit|unit:many}. How long is it?"
 tp.MEA.07.t1.prompt:
   text: "Put them in order. Start with the shortest."
 tp.MEA.07.t2.prompt:
@@ -61,10 +62,13 @@ tp.MEA.03.t1.prompt:
   text: "Lay one-{unit|unit:one} tiles end to end along it. How many fit?"
 tp.MEA.03.t2.prompt:
   text: "Use the ruler. How many {unit|unit:many} long is it?"
+  say: "Use the ruler to measure in {unit|unit:many}. How long is it?"
 tp.MEA.03.t3.prompt:
   text: "Use the ruler. How many {unit|unit:many} long is it?"
+  say: "Use the ruler to measure in {unit|unit:many}. How long is it?"
 tp.MEA.03.t4.prompt:
   text: "Look at the ruler. How many {unit|unit:many} long is it?"
+  say: "Look at the ruler. Measure in {unit|unit:many}. How long is it?"
 tp.MEA.10.t1.prompt:
   text: "One rope is {long} {unit|unit:many} long. The other is {short} {unit|unit:many} long. How much longer is the long rope?"
 tp.MEA.10.t2.prompt:
@@ -76,6 +80,7 @@ sk.MEA.04.intro:
   level: "2"
 tp.MEA.04.t2.prompt:
   text: "A plank is {a} {unit|unit:a} long. {who|name} cuts off {b} {unit|unit:b}. How many {unit|unit:many} long is it now?"
+  say: "A plank is {a} {unit|unit:a} long. {who|name} cuts off {b} {unit|unit:b}. Use {unit|unit:many}. How long is it now?"
   level: "2"
 # K02 slice 4c-1 (#17): MEA.09.
 sk.MEA.09.intro:
@@ -84,6 +89,7 @@ tp.MEA.09.t1.prompt:
   text: "Read both rulers. How many centimeters long is it? About how many inches?"
 tp.MEA.09.t2.prompt:
   text: "It is about {inches} {altUnit|unit:inches} long. How many centimeters long is it? Use the ruler."
+  say: "It is about {inches} {altUnit|unit:inches}. How many centimeters long is it? Use the ruler."
 # K02 slice 4c-1 (#17): MEA.08.
 sk.MEA.08.intro:
   text: "Is it some inches long, or some feet? Let's guess well before we measure!"
@@ -93,8 +99,10 @@ tp.MEA.08.t2.prompt:
   text: "Would you measure it in inches or in feet? Sort them."
 tp.MEA.08.t3.prompt:
   text: "Look at the 1 {unit|unit:one} piece. About how many {unit|unit:many} long is it?"
+  say: "Look at the 1 {unit|unit:one} piece. Use {unit|unit:many}. About how long is it?"
 tp.MEA.08.t4.prompt:
   text: "Look at the 1 {unit|unit:one} piece. About how many {unit|unit:many} long is it?"
+  say: "Look at the 1 {unit|unit:one} piece. Use {unit|unit:many}. About how long is it?"
 # K02 slice 6a (#17): area and perimeter (MEA.05, MEA.12, MEA.13, MEA.20, MEA.06, MEA.11, MEA.14).
 sk.MEA.05.intro:
   text: "Area is how many squares cover a shape. Let's count them!"
@@ -179,6 +187,7 @@ tp.MEA.14.t3.prompt:
   level: "3"
 tp.MEA.14.t4.prompt:
   text: "A {w} by {h} and a {w2} by {h2} rectangle are both {perimeter} units around. How many squares are inside the {w2} by {h2}?"
+  say: "A {w} by {h} and a {w2} by {h2} rectangle are both {perimeter} units around. How many squares are in the second rectangle? Its sides measure {w2} by {h2}."
   level: "3"
 ls.MEA.05.outro:
   text: "Area is the number of squares that cover a shape, with no gaps and no overlaps!"

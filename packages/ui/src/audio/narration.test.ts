@@ -181,6 +181,11 @@ describe('text helpers', () => {
     ]);
   });
 
+  it('keeps punctuation after slots but still reads a separate blank', () => {
+    const q = { text: 'Is it {a}? Try ? next.', clips: ['q#0', '$a', 'q#1'] };
+    expect(planLine({ ...N, q }, 'q', { a: 3 })?.spoken).toBe('Is it three? Try what number next.');
+  });
+
   it('speakSymbols reads 03 §8.4 symbols and blanks', () => {
     expect(speakSymbols('8 − 3 = __')).toBe('8 minus 3 equals what number');
     expect(speakSymbols('6 × 7 ÷ 2')).toBe('6 times 7 divided by 2');

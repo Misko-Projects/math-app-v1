@@ -5,8 +5,10 @@ sk.SUB.02.intro:
   text: "Dice dots and fingers make shapes you can see at once."
 sk.SUB.03.intro:
   text: "A full row is five. Then look for the more!"
+  say: "A full row is five. Now count the rest!"
 sk.SUB.04.intro:
   text: "Two frames hold twenty. See the full ten, then the more."
+  say: "Two frames hold twenty. Find the full ten, then count the rest."
 sk.SUB.05.intro:
   text: "Fingers make shapes too. One full hand is five!"
 sk.SUB.06.intro:
