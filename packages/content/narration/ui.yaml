@@ -373,6 +373,46 @@ ui.widget.am.label.ft:
 ui.widget.am.label.m:
   text: "A rectangle {w} meters across and {h} meters down, with an area of {area} square meters."
   level: "3"
+# The place-value chart (PvChartView, #17 slice 7a): its column names and its spoken name.
+ui.widget.pvc.place.ones:
+  text: "ones"
+  level: "3"
+ui.widget.pvc.place.tens:
+  text: "tens"
+  level: "3"
+ui.widget.pvc.place.hundreds:
+  text: "hundreds"
+  level: "3"
+ui.widget.pvc.place.thousands:
+  text: "thousands"
+  level: "3"
+ui.widget.pvc.place.ten-thousands:
+  text: "ten thousands"
+  level: "3"
+ui.widget.pvc.place.hundred-thousands:
+  text: "hundred thousands"
+  level: "3"
+ui.widget.pvc.name:
+  text: "Place-value chart."
+  level: "3"
+ui.widget.pvc.period.thousands:
+  text: "Thousands"
+  level: "3"
+ui.widget.pvc.period.ones:
+  text: "Ones"
+  level: "3"
+ui.widget.pvc.cell:
+  text: "{place}: {d}."
+  level: "3"
+ui.widget.pvc.add:
+  text: "Place-value chart: {a} plus {b}, written in columns, with an answer row under them."
+  level: "3"
+ui.widget.pvc.take:
+  text: "Place-value chart: {a} minus {b}, written in columns, with an answer row under them."
+  level: "3"
+ui.widget.pvc.marked:
+  text: "The {place} column is marked."
+  level: "3"
 # A picture graph's key (ChartView), when one picture stands for more than one.
 ui.widget.chart.key:
   text: "Each picture is {n}"

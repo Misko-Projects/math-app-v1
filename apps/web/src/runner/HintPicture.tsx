@@ -5,15 +5,18 @@
 import type { StimulusSpec } from '@number-island/shared';
 import { BigButton, icons, useNarrationText } from '@number-island/ui';
 // Its own entry: the drawing code needs the engine's item core, which the shell must not load (02 §6a).
-import { StimulusView } from '@number-island/ui/stimulus';
+import { GroupThousandsContext, StimulusView } from '@number-island/ui/stimulus';
 import { type CSSProperties, useLayoutEffect, useState } from 'react';
 
 export default function HintPicture({
   spec,
   onClose,
+  groupThousands = false,
 }: {
   spec: StimulusSpec;
   onClose: () => void;
+  /** The item's `groupThousands`: the picture's numerals and name keep their commas (02 K21). */
+  groupThousands?: boolean;
 }) {
   const label = useNarrationText()('ui.pier.picture');
   const [room, setRoom] = useState<HTMLDivElement | null>(null);
@@ -57,7 +60,9 @@ export default function HintPicture({
       >
         {box && box.width > 0 && box.height > 0 && (
           <div ref={setDrawn} className="shrink-0" style={{ transform: `scale(${scale})` }}>
-            <StimulusView spec={spec} maxWidth={box.width} maxHeight={box.height} label={label} />
+            <GroupThousandsContext.Provider value={groupThousands}>
+              <StimulusView spec={spec} maxWidth={box.width} maxHeight={box.height} label={label} />
+            </GroupThousandsContext.Provider>
           </div>
         )}
       </div>

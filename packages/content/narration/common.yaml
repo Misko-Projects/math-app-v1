@@ -4295,3 +4295,59 @@ fb.mc.riddle-clue-number:
 fb.mc.riddle-loose-forgotten:
   text: "You traded the crabs. Now add the shells that were already on that side."
   level: "3"
+
+# #17 slice 7a: big numbers (PV.20-PV.23, MDA.23). Hints hold no numerals.
+h.pv.thousands-first:
+  text: "Start with the thousands. Then the hundreds, the tens and the ones."
+h.pv.chart-column:
+  text: "Each column is one place. Read the digit in each column."
+h.pv.digit-place-big:
+  text: "Find the place of the digit. Then say what that place is worth."
+h.pv.each-term-place:
+  text: "Each part is one place. Which place is missing?"
+h.pv.listen-thousand:
+  text: "The words before thousand tell how many thousands. Write those first."
+h.pv.ten-times-left:
+  text: "Ten times as much: each digit moves one place to the left."
+h.pv.ten-times-right:
+  text: "Going back from ten times: each digit moves one place to the right."
+h.compare.count-digits:
+  text: "Count the places first. A number with more places is greater."
+h.compare.first-different:
+  text: "Same number of places? Start at the left and find the first digit that is different."
+h.round.which-big:
+  text: "Find the place you round to. Which two numbers is it between?"
+h.round.digit-right:
+  text: "Look at the digit just to the right of that place. Five or more goes up."
+h.round.one-digit:
+  text: "Every place to the right of the place you round to becomes zero."
+h.mda.ones-first-each:
+  text: "Start with the ones. Then go place by place to the left."
+h.mda.carry-or-split:
+  text: "When adding makes ten or more in a place, carry one. When taking away needs more, split one."
+h.mda.carry-once:
+  text: "When a place makes ten or more, carry just one to the next place."
+gen.compare.numbers.places:
+  text: "Count the places. Then find the first digit from the left that is different."
+  level: "3"
+gen.pv.number.columns:
+  text: "Read the digit in each column, from the left."
+  level: "3"
+gen.pv.number.ten-left:
+  text: "Ten times as much: each digit moves one place to the left."
+  level: "3"
+gen.pv.number.ten-right:
+  text: "Times ten makes it, so each digit moves one place to the right."
+  level: "3"
+gen.mda.addsub.columns-add-big:
+  text: "Add place by place, starting with the ones."
+  level: "3"
+gen.mda.addsub.columns-take-big:
+  text: "Take away place by place, starting with the ones."
+  level: "3"
+fb.mc.carry-twice:
+  text: "Carry just one to the next place, not two."
+fb.mc.column-sum-concat:
+  text: "A place holds one digit. Ten or more? Carry one to the next place."
+fb.mc.round-in-chain:
+  text: "Round in one step. Look only at the digit just to the right of the place."

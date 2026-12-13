@@ -1023,3 +1023,7 @@ already
 snails
 seals
 puffins
+# #17 slice 7a: big numbers (the chart read-out, the number heard)
+words
+written
+marked

@@ -11,6 +11,7 @@ import { ObjectSetView } from './ObjectSetView';
 import { shapeBox, shapeSetUnit } from './ShapeView';
 import { baseTenOnesWidth, StimulusView } from './StimulusView';
 import './kit.css';
+import { layoutPvChart } from './pvChart';
 
 /**
  * A `StimulusSpec` drawn to fit a box the widget measured (06 §1: container-relative layout), for
@@ -227,6 +228,10 @@ export function naturalPictureSize(
     }
     case 'area-model': {
       const l = layoutAreaModel(spec, 520, 300);
+      return { w: l.w, h: l.h };
+    }
+    case 'pv-chart': {
+      const l = layoutPvChart(spec, 520, 300);
       return { w: l.w, h: l.h };
     }
     case 'none':

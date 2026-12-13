@@ -91,6 +91,7 @@ export const templateSourceSchema = z.strictObject({
   generator: generatorIdSchema,
   params: z.record(z.string(), paramShorthandSchema).optional(),
   constraints: z.array(z.string().min(1)).optional(),
+  groupThousands: z.literal(true).optional(),
   difficulty: z.strictObject({
     base: z.number(),
     features: z.record(z.string(), z.number()).optional(),

@@ -142,6 +142,16 @@ export function diagnosticNumbers(t: ItemTemplate, params: ParamValues, value: n
   return out;
 }
 
+/**
+ * A numeral as a label on the item's screen: with the template's `groupThousands` (#17 slice 7a)
+ * a thousands comma from 1,000 ("4,006"), as the widgets draw every other numeral there.
+ */
+export function numeralLabel(t: Pick<ItemTemplate, 'groupThousands'>, n: number): string {
+  return t.groupThousands && Number.isSafeInteger(n) && Math.abs(n) >= 1000
+    ? n.toLocaleString('en-US')
+    : String(n);
+}
+
 const reverseDigits = (n: number): number => Number(String(n).split('').reverse().join(''));
 
 export interface NumberOptions {
@@ -178,7 +188,7 @@ export function numberOptions(
   }
   const shuffled = rng.fork('layout').shuffle(picked);
   return {
-    options: shuffled.map((n) => ({ id: numberOptionId(n), label: String(n) })),
+    options: shuffled.map((n) => ({ id: numberOptionId(n), label: numeralLabel(t, n) })),
     diagnostic,
   };
 }
@@ -224,7 +234,8 @@ export function finish(g: GeneratorDef, ctx: BuildContext, p: PartialOutput): Ge
   const out: GeneratorOutput = {
     params: p.params,
     vars: p.vars,
-    widget: p.widget,
+    // The template's thousands commas (#17 slice 7a) reach every numeral the widget draws.
+    widget: ctx.template.groupThousands ? { ...p.widget, groupThousands: true } : p.widget,
     answer: p.answer,
     hints: [],
     features,

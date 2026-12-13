@@ -70,6 +70,11 @@ function cardsLeft(c: Config, placed: readonly number[], v: number): number {
  */
 export const EF_TARGET_MAX = 9999;
 /**
+ * With thousands commas (`groupThousands`, #17 slice 7a: PV.20) a target and its terms reach the
+ * hundred thousands; the cards keep their bound (no build item is that big).
+ */
+export const EF_TARGET_MAX_GROUPED = 999_999;
+/**
  * pv.number deals a target's four terms and three near misses. Seven cards fit the tray even when
  * each carries the biggest picture of its place (the widget's StressSevenWideCards story).
  */
@@ -88,11 +93,12 @@ const EF_TOKEN_KINDS: readonly string[] = ['num', 'op', 'rel', 'blank', 'paren']
 /** Where a config leaves the supported domain: every number and every list has a bound. */
 export function domainIssues(c: Config): { path: (string | number)[]; message: string }[] {
   const out: { path: (string | number)[]; message: string }[] = [];
-  const whole = (v: number, lo: number) => Number.isInteger(v) && v >= lo && v <= EF_TARGET_MAX;
+  const max = c.groupThousands ? EF_TARGET_MAX_GROUPED : EF_TARGET_MAX;
+  const whole = (v: number, lo: number) => Number.isInteger(v) && v >= lo && v <= max;
   if (!whole(c.target, 1)) {
     out.push({
       path: ['target'],
-      message: `target is a whole number from 1 to ${EF_TARGET_MAX}; got ${c.target}`,
+      message: `target is a whole number from 1 to ${max}; got ${c.target}`,
     });
   }
   const cards = c.cards ?? [];
@@ -126,7 +132,7 @@ export function domainIssues(c: Config): { path: (string | number)[]; message: s
     } else if (t.t === 'num' && !whole(t.v, 0)) {
       out.push({
         path: ['expression', 'tokens', i, 'v'],
-        message: `a term is a whole number from 0 to ${EF_TARGET_MAX}; got ${t.v}`,
+        message: `a term is a whole number from 0 to ${max}; got ${t.v}`,
       });
     }
   });

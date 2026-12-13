@@ -1,7 +1,7 @@
 # MDA: Multi-digit addition and subtraction, catalog rows from 03 §3.9 (K01: the grade-1 rows).
 # K02 slice 2a (#17) adds the grade-2 rows within 100: MDA.03, MDA.04, MDA.10–MDA.16 and MDA.22.
 # Slice 2b adds the rows within 1000: MDA.05, MDA.07, MDA.17, MDA.18, MDA.21, MDA.24 and MDA.25.
-# The rows left (MDA.06, MDA.19, MDA.20, MDA.23) are planned (graph.yaml plannedIds).
+# Later slices authored MDA.06, MDA.19 and MDA.20, and slice 7a the stretch row MDA.23.
 strand: MDA
 skills:
   - id: MDA.01
@@ -236,3 +236,13 @@ skills:
     prerequisites: [MDA.11, PV.15]
     gateway: false
     representations: [base-ten, symbols]
+
+  # #17 slice 7a: the grade 4 stretch row, the column algorithm with numbers to 999,999.
+  - id: MDA.23
+    name: Add and subtract multi-digit numbers with the standard algorithm (stretch)
+    kind: procedure
+    grade: 4
+    standards: { ccss: [4.NBT.B.4] }
+    prerequisites: [MDA.07, MDA.21, PV.20]
+    gateway: false
+    representations: [pv-chart, symbols]

@@ -14,6 +14,10 @@
 // - numeral-pick: the greatest (`ask: more`) or the least (`ask: fewer`) of a, b and the extras.
 // - balance: a and b on the two pans, tilt hidden: which side goes down? (`ask: more`)
 // - number-line-place: put `a` on the min–max line; b and x1 are marked as labelled benchmarks.
+// `pair` (#17 slice 7a, PV.22) draws b from a instead of on its own: `near` keeps a's length and its
+// leading digit, the first difference at a lower place (482,596 against 482,196); `trap` gives b one
+// digit fewer and a greater leading digit (98,765 against 102,345), so comparing by the first digit
+// alone gets it wrong (MC.compare-first-digit). `any` (the default) leaves b as drawn.
 
 import type { LessonStep, ParamValues, ResponseValue, StimulusSpec } from '@number-island/shared';
 import { numberOptionId } from '../../formats/numeral-pick';
@@ -175,6 +179,44 @@ function firstLook(values: number[]): string {
   return 'gen.compare.numbers.count';
 }
 
+export const PAIRS = ['any', 'near', 'trap'] as const;
+
+/** b drawn from a by `pair` (see the header); unchanged for `any` or when a cannot take it. */
+export function pairUp(p: ParamValues, rng: Rng, bFixed = false): ParamValues {
+  // A b the caller fixed (a rebuilt example: generateItemFromParams makes every param a const) stays.
+  if (bFixed) return p;
+  const pair = asStr(p.pair, 'any');
+  const a = asNum(p.a);
+  const ds = String(a).split('').map(Number);
+  const r = rng.fork('pair');
+  if (pair === 'near' && ds.length >= 2) {
+    // The first difference at index i (1 … length − 1 from the left), the digits after it new.
+    const i = r.int(1, ds.length - 1);
+    const old = ds[i] as number;
+    const others = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => d !== old);
+    const out = [...ds.slice(0, i), r.pick(others)];
+    while (out.length < ds.length) out.push(r.int(0, 9));
+    return { ...p, b: Number(out.join('')) };
+  }
+  if (pair === 'trap' && ds.length >= 2 && (ds[0] as number) < 9) {
+    const lead = r.int((ds[0] as number) + 1, 9);
+    const out = [lead];
+    while (out.length < ds.length - 1) out.push(r.int(0, 9));
+    return { ...p, b: Number(out.join('')) };
+  }
+  return p;
+}
+
+/** Whether a and b are the pair `pair` asks for. */
+function isPair(p: ParamValues): boolean {
+  const pair = asStr(p.pair, 'any');
+  if (pair === 'any') return true;
+  const a = String(asNum(p.a));
+  const b = String(asNum(p.b));
+  if (pair === 'near') return a.length === b.length && a !== b && a[0] === b[0];
+  return pair === 'trap' && b.length === a.length - 1 && b > a;
+}
+
 export const compareNumbers: GeneratorDef = {
   id: 'compare.numbers',
   formats: ['compare', 'order', 'numeral-pick', 'balance', 'number-line-place'],
@@ -206,6 +248,12 @@ export const compareNumbers: GeneratorDef = {
       default: { kind: 'const', value: 'more' },
       doc: 'more (greater; order greatest first), fewer (less; order smallest first) or symbol (compare: <, >, =)',
     },
+    pair: {
+      type: 'string',
+      values: [...PAIRS],
+      default: { kind: 'const', value: 'any' },
+      doc: "any (b drawn on its own), near (b keeps a's length and leading digit) or trap (b one digit shorter with a greater leading digit)",
+    },
   },
   features: {
     sameTens: {
@@ -222,6 +270,7 @@ export const compareNumbers: GeneratorDef = {
     'fb.order.retry-desc',
     'gen.compare.numbers.count',
     'gen.compare.numbers.tens',
+    'gen.compare.numbers.places',
     'gen.compare.numbers.ones',
     'gen.compare.numbers.greater',
     'gen.compare.numbers.less',
@@ -239,12 +288,16 @@ export const compareNumbers: GeneratorDef = {
     'gen.compare.numbers.after',
     'gen.compare.numbers.drop',
   ],
-  sample: (spec, rng) => withExtras(sampleAll(spec, rng), rng),
+  sample: (spec, rng) =>
+    withExtras(pairUp(sampleAll(spec, rng), rng, spec.b?.kind === 'const'), rng),
   // Large ranges (two- and three-digit numbers) rarely draw close pairs at random, so the hard end
   // of a template is hard to reach. The steered half of the candidates (03 §5.4) moves b into a's
   // ten, or next to a, whenever b's domain allows; targeting then picks the closest candidate.
   sampleToward(spec, rng) {
     const p = sampleAll(spec, rng);
+    // A drawn pair is already as close as the template asks.
+    if (asStr(p.pair, 'any') !== 'any')
+      return withExtras(pairUp(p, rng, spec.b?.kind === 'const'), rng);
     const a = asNum(p.a);
     const bSpec = spec.b;
     if (bSpec && bSpec.kind !== 'const') {
@@ -266,6 +319,7 @@ export const compareNumbers: GeneratorDef = {
     const ask = asStr(p.ask, 'more');
     if (min >= max || a < min || a > max || b < min || b > max) return false;
     if (extra < 0 || extra > MAX_EXTRA) return false;
+    if (!isPair(p)) return false;
     const values = comparedValues(p);
     if (values.length !== 2 + extra) return false;
     const distinct = new Set(values).size === values.length;
@@ -329,10 +383,16 @@ export const compareNumbers: GeneratorDef = {
             allowMatchLines: false,
           },
           answer: { kind: 'choice', id },
-          overlay: linePicture(rangeLine(min, max, 'every'), [
-            { at: a, label: true },
-            { at: b, label: true },
-          ]),
+          // Big numbers (groupThousands): two near numbers on a line to 999,999 sit on one tick,
+          // so the item has no line overlay.
+          ...(t.groupThousands === true
+            ? {}
+            : {
+                overlay: linePicture(rangeLine(min, max, 'every'), [
+                  { at: a, label: true },
+                  { at: b, label: true },
+                ]),
+              }),
         };
         break;
       }
@@ -468,7 +528,10 @@ export const compareNumbers: GeneratorDef = {
     const id = out.answer.kind === 'choice' ? out.answer.id : '';
     switch (w.format) {
       case 'compare': {
-        const open = say(firstLook([a, b]), {});
+        const open = say(
+          w.groupThousands === true ? 'gen.compare.numbers.places' : firstLook([a, b]),
+          {},
+        );
         const big = Math.max(a, b);
         const small = Math.min(a, b);
         if (w.ask === 'symbol') {

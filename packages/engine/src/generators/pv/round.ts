@@ -11,7 +11,10 @@
 //                 rounded to the ten instead when that is another number (347: 300, 400, 350;
 //                 MC.round-wrong-place)
 //   number-pad    `n` as a numeral, or (number-line representation) marked on the stretch of line
-//                 from b0 to b1 with ticks a tenth of `place` apart; the rounded number is typed
+//                 from b0 to b1 with ticks a tenth of `place` apart, or (pv-chart, PV.22) in a
+//                 place-value chart with the rounding place marked; the rounded number is typed
+// #17 slice 7a (PV.22): places 10,000 and 100,000 too; a number that rounds to 1,000,000 or more
+// is never drawn (a six-column chart cannot hold it, and no picture of this generator needs it).
 //   number-line-place  `place` mode: the child puts the rounded number on a line from b0 − place/2
 //                 to b1 + place/2 (ticks a tenth of `place`, labels every half place), snapping to
 //                 ticks: a placement within half a tick of `result` (#28: Treasure Beach's dig).
@@ -27,7 +30,9 @@ import { linePicture, numberLineAnswer } from '../numberline/line';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 import { roundParts, roundTo } from './round-model';
 
-const PLACES = new Set([10, 100, 1000]);
+const PLACES = new Set([10, 100, 1000, 10_000, 100_000]);
+/** No rounded result reaches a million (#17 slice 7a, PV.22). */
+export const ROUND_RESULT_MAX = 999_999;
 
 const say = (
   key: string,
@@ -54,7 +59,7 @@ export const pvRound: GeneratorDef = {
     place: {
       type: 'int',
       default: { kind: 'const', value: 10 },
-      doc: 'round to the nearest 10, 100 or 1000',
+      doc: 'round to the nearest 10, 100, 1000, 10,000 or 100,000',
     },
     allowHalfway: {
       type: 'bool',
@@ -81,6 +86,10 @@ export const pvRound: GeneratorDef = {
     const { n, place, mid, result } = roundParts(p);
     if (!PLACES.has(place) || !Number.isInteger(n)) return false;
     if (p.allowHalfway === false && n === mid) return false;
+    if (result > ROUND_RESULT_MAX) return false;
+    // A big-number item rounds at a place n has (45,000 to the nearest hundred thousand is 0, and
+    // its chart would have no column to mark).
+    if (t.groupThousands === true && n < place) return false;
     // The placement snaps to ticks a tenth of the place apart and accepts half a tick: n within
     // that of the answer (301 → 300) would land on it, so placing n itself would score.
     if (t.format === 'number-line-place' && Math.abs(n - result) <= place / 20) return false;
@@ -134,7 +143,14 @@ export const pvRound: GeneratorDef = {
                 ? linePicture({ min: b0, max: b1, ticksEvery: place / 10, labelsEvery: place }, [
                     { at: n, label: true },
                   ])
-                : numeral,
+                : t.representation === 'pv-chart'
+                  ? {
+                      kind: 'pv-chart',
+                      places: digitCount(n),
+                      rows: [n],
+                      mark: Math.round(Math.log10(place)),
+                    }
+                  : numeral,
             // One digit to spare, so the box size never hints the answer.
             blanks: [{ id: 'r', maxDigits: digitCount(b1) + 1 }],
             unit: null,

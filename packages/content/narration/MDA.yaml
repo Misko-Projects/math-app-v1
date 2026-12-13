@@ -232,3 +232,13 @@ tp.MDA.20.t2.prompt:
 tp.MDA.20.t4.prompt:
   text: "{who|name} has {a} baskets with {b} shells in each basket, then gives away {c} shells. How many shells are left?"
   level: "3"
+
+# #17 slice 7a: grade 4 stretch row MDA.23, big numbers in columns.
+sk.MDA.23.intro:
+  text: "Add and take away big numbers in columns, starting with the ones."
+tp.MDA.23.t1.prompt:
+  text: "The chart has the numbers in columns. Work place by place, then type the answer."
+tp.MDA.23.t3.prompt:
+  text: "Work it out in columns. Type the answer."
+tp.MDA.23.t4.prompt:
+  text: "Add in columns. Which answer is right?"

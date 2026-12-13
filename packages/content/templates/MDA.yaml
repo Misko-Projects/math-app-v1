@@ -989,3 +989,72 @@ templates:
       maxN: 99
     difficulty: { base: -1.65 }
     narration: { prompt: tp.MDA.20.t4.prompt, hints: [h.story.two-steps, h.story.groups-total] }
+
+  # ---------- MDA.23 the standard algorithm with big numbers (stretch, #17 slice 7a) ----------
+  # The two numbers written in place columns (the pv-chart picture), + or −, a rule and an empty
+  # answer row; the whole answer is typed (no carry marks on the question). Four digits first
+  # (t1); t3 and t4 stay below 100,000; six-digit numbers only on t2, the top of the range. As
+  # built: a numeral-pick stands in for the catalog's base-ten-trade (the mat has no thousands
+  # column); its three wrong sums are each one column bug on that sum and keep its ones digit.
+  - id: MDA.23.t1
+    skillId: MDA.23
+    format: number-pad
+    tier: pictorial
+    representation: pv-chart
+    generator: mda.addsub
+    groupThousands: true
+    params:
+      a: { int: [1000, 9999] }
+      b: { int: [100, 9999] }
+      op: { choice: ["+", "-"] }
+      strategy: algorithm
+    difficulty: { base: -5.0 }
+    narration: { prompt: tp.MDA.23.t1.prompt, hints: [h.mda.ones-first-each, h.mda.carry-or-split] }
+
+  - id: MDA.23.t2
+    skillId: MDA.23
+    format: number-pad
+    tier: pictorial
+    representation: pv-chart
+    generator: mda.addsub
+    groupThousands: true
+    params:
+      a: { int: [10000, 999999] }
+      b: { int: [1000, 999999] }
+      op: { choice: ["+", "-"] }
+      strategy: algorithm
+    difficulty: { base: -5.3 }
+    narration: { prompt: tp.MDA.23.t1.prompt, hints: [h.mda.ones-first-each, h.mda.carry-or-split] }
+
+  - id: MDA.23.t3
+    skillId: MDA.23
+    format: number-pad
+    tier: abstract
+    representation: symbols
+    generator: mda.addsub
+    groupThousands: true
+    params:
+      a: { int: [1000, 49999] }
+      b: { int: [1000, 49999] }
+      op: { choice: ["+", "-"] }
+    difficulty: { base: -4.95 }
+    narration: { prompt: tp.MDA.23.t3.prompt, hints: [h.mda.line-up-places, h.mda.ones-first-each] }
+
+  - id: MDA.23.t4
+    skillId: MDA.23
+    format: numeral-pick
+    tier: abstract
+    representation: symbols
+    generator: mda.addsub
+    groupThousands: true
+    params:
+      a: { int: [1000, 49999] }
+      b: { int: [1000, 49999] }
+      op: "+"
+      strategy: algorithm
+    difficulty: { base: -4.55 }
+    narration: { prompt: tp.MDA.23.t4.prompt, hints: [h.mda.ones-first-each, h.mda.carry-once] }
+    distractors:
+      - { rule: MC.forgot-to-regroup-add }
+      - { rule: MC.carry-twice }
+      - { rule: MC.column-sum-concat }

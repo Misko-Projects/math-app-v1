@@ -1,6 +1,6 @@
 # PV: Place value, catalog rows from 03 §3.8. K01 authored the grade-1 rows; K02 slice 1a the ten
-# grade-2 rows to 1000 (PV.04–PV.07, PV.12, PV.14–PV.17, PV.24). PV.08 and PV.18–PV.23 (rounding,
-# grade 3, and the stretch rows) are still graph.yaml plannedIds.
+# grade-2 rows to 1000 (PV.04–PV.07, PV.12, PV.14–PV.17, PV.24); later slices the grade 3 rows, and
+# slice 7a the grade 4 stretch rows PV.20–PV.23.
 strand: PV
 skills:
   - id: PV.01
@@ -176,6 +176,44 @@ skills:
     prerequisites: [PV.18, MDA.05]
     gateway: false
     representations: [number-line, symbols]
+
+  # #17 slice 7a: the grade 4 stretch rows for big numbers, offered once their prerequisites are
+  # on track (no grade gate). Their templates draw numerals with thousands commas.
+  - id: PV.20
+    name: Place value to 1,000,000 (stretch)
+    kind: concept
+    grade: 4
+    standards: { ccss: [4.NBT.A.2] }
+    prerequisites: [PV.23]
+    gateway: false
+    representations: [pv-chart, expanded, words, symbols]
+
+  - id: PV.21
+    name: Each place is worth ten times the place to its right (stretch)
+    kind: concept
+    grade: 4
+    standards: { ccss: [4.NBT.A.1] }
+    prerequisites: [PV.20]
+    gateway: false
+    representations: [base-ten, pv-chart, symbols]
+
+  - id: PV.22
+    name: Compare and round big numbers (stretch)
+    kind: procedure
+    grade: 4
+    standards: { ccss: [4.NBT.A.2, 4.NBT.A.3] }
+    prerequisites: [PV.21, PV.18]
+    gateway: false
+    representations: [number-line, pv-chart, symbols]
+
+  - id: PV.23
+    name: Four-digit numbers in thousands, hundreds, tens and ones (stretch)
+    kind: concept
+    grade: 4
+    standards: { ccss: [4.NBT.A.2] }
+    prerequisites: [PV.16, PV.05]
+    gateway: false
+    representations: [pv-chart, expanded, symbols]
 
   - id: PV.24
     name: What a digit is worth (the 4 in 345 means 40)

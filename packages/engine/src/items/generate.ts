@@ -120,6 +120,15 @@ function drawCandidate(
  * Null when no candidate has these params (an authored example, a lesson's fixed params, content
  * that changed since): the caller falls back to `generateItemFromParams`.
  */
+/**
+ * Params a generator gained after attempts were stored (#17 slice 7a), by generator id. An older
+ * record lacks them; at their constant default they draw the item it was shown.
+ */
+const PARAMS_ADDED_LATER: Readonly<Record<string, readonly string[]>> = {
+  'compare.numbers': ['pair'],
+  'pv.number': ['tenAsk'],
+};
+
 export function rebuildItem(
   t: ItemTemplate,
   seed: number,
@@ -134,7 +143,19 @@ export function rebuildItem(
     const drawn = drawCandidate(t, g, spec, weights, root, i, { difficulty: 0 });
     if (!drawn) continue;
     const out = g.build({ params: drawn.params, template: t, rng: drawn.rng.fork('build') });
-    if (canonicalJson(out.params) === wanted) {
+    // A param added to the generator after attempts were stored (PARAMS_ADDED_LATER), missing from
+    // the record and at the generator's constant default that the template does not override, is
+    // not compared: the default keeps the old item, pinned by the content fingerprints. Any other
+    // missing param still fails the match.
+    const later = PARAMS_ADDED_LATER[t.generator] ?? [];
+    const recorded = Object.fromEntries(
+      Object.entries(out.params).filter(([k, v]) => {
+        if (Object.hasOwn(params, k) || !later.includes(k)) return true;
+        const d = g.params[k]?.default;
+        return Object.hasOwn(t.params ?? {}, k) || !(d?.kind === 'const' && d.value === v);
+      }),
+    );
+    if (canonicalJson(recorded) === wanted) {
       return itemOf(t, seed, out, difficulty(t, g, out.features));
     }
   }

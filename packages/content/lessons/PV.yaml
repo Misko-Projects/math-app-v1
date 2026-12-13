@@ -226,3 +226,16 @@ lessons:
       - { seed: 2764133096, target: typical, childSteps: 2 }
     scaffolded: { count: 2, hintStart: 2 }
     testOut: { items: 3, minCorrect: 3 }
+
+  # PV.20 (#17 slice 7a): the auto lesson on the chart (seeds fnv1a32 of the skill id). The
+  # test-out types the number: the expanded form and the number heard, never the pick.
+  - skillId: PV.20
+    mode: authored
+    templateId: PV.20.t1
+    worked:
+      - { seed: 2797541237, target: easy }
+    faded:
+      - { seed: 2797541238, target: typical, childSteps: 1 }
+      - { seed: 2797541239, target: typical, childSteps: 2 }
+    scaffolded: { count: 2, hintStart: 2 }
+    testOut: { items: 3, minCorrect: 3, templateIds: [PV.20.t2, PV.20.t3] }

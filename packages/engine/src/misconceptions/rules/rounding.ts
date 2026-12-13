@@ -5,6 +5,9 @@
 //   to the place, then added or taken away, when that is not the estimate.
 // - roundWrongPlace: r is n rounded to the next smaller place, and that is not the answer (347 to
 //   the nearest hundred → 350). Rounding to a ten has no smaller place to slip to.
+// - roundInChain (#17 slice 7a): r is n rounded place by place from the ones up to the asked place,
+//   each step rounding the last result (44,460 to the nearest ten thousand: 44,460 → 44,500 →
+//   45,000 → 50,000, not 40,000), when that is not the answer.
 
 import type { GeneratedItem, ResponseValue } from '@number-island/shared';
 import { estimateParts, roundedDownEstimate } from '../../generators/pv/estimate';
@@ -41,6 +44,15 @@ export function roundedWrongPlace(item: GeneratedItem): number | null {
   return r !== p.result ? r : null;
 }
 
+/** n rounded one place at a time up to the asked place, or null when that is the answer. */
+export function roundedInChain(item: GeneratedItem): number | null {
+  const p = parts(item);
+  if (!p || p.place < 100) return null;
+  let r = p.n;
+  for (let k = 10; k <= p.place; k *= 10) r = roundTo(r, k);
+  return r !== p.result ? r : null;
+}
+
 function ruleOf(id: string, slip: (item: GeneratedItem) => number | null): MisconceptionRule {
   return {
     id,
@@ -58,3 +70,4 @@ function ruleOf(id: string, slip: (item: GeneratedItem) => number | null): Misco
 
 export const roundDownAlways = ruleOf('roundDownAlways', roundedDown);
 export const roundWrongPlace = ruleOf('roundWrongPlace', roundedWrongPlace);
+export const roundInChain = ruleOf('roundInChain', roundedInChain);

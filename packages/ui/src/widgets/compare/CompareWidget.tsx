@@ -48,6 +48,7 @@ import {
 } from '../kit';
 import type { ConfigFor, WidgetProps } from '../types';
 import './compare.css';
+import { formatNumeral } from '../numerals';
 
 /**
  * `compare` (03 §5.5): two sides, each any `StimulusSpec` (objects, dots, ten-frames, numerals,
@@ -1112,7 +1113,8 @@ export function CompareWidget({
    */
   const sideSpeech = (spec: StimulusSpec): { name: string; speak: () => void } | null => {
     const n = sideNumeral(spec);
-    if (n !== null) return { name: String(n), speak: () => sayNumber(n) };
+    if (n !== null)
+      return { name: formatNumeral(n, config.groupThousands === true), speak: () => sayNumber(n) };
     if (spec.kind === 'objects') {
       const key = spriteNameKey(spec.set.sprite);
       return { name: t(key), speak: () => say(key) };

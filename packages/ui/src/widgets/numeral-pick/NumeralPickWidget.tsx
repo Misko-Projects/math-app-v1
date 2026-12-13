@@ -25,6 +25,7 @@ import {
 } from '../kit';
 import type { ConfigFor, WidgetProps } from '../types';
 import './numeral-pick.css';
+import { numberPhrases, numeralValue } from '../numerals';
 import { CARD_LEDGE, planPick } from './layout';
 
 /**
@@ -54,7 +55,11 @@ const CHOICE_WIDTHS = [CHOICE_BOX.width, 215] as const;
 type Config = ConfigFor<'numeral-pick'>;
 type Option = Config['options'][number];
 
-const isNumeral = (label: string | undefined) => label !== undefined && /^-?\d+$/.test(label);
+/** A numeral card: digits, or digits with thousands commas on a grouping item ("3,852"). */
+const isNumeral = (label: string | undefined) => numeralValue(label) !== null;
+/** A numeral card's drawn width in digit widths: a thousands comma is about two fifths of a digit. */
+const numeralEms = (label: string) =>
+  label.replace(/,/g, '').length + 0.4 * (label.split(',').length - 1);
 
 export function NumeralPickWidget({
   config,
@@ -65,7 +70,7 @@ export function NumeralPickWidget({
   demo,
 }: WidgetProps<Config>) {
   const t = useNarrationText();
-  const { say, sayNumber } = useSpeech();
+  const { say, audio } = useSpeech();
   const { speakOnTap } = useUiPreferences();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -125,7 +130,11 @@ export function NumeralPickWidget({
 
   const speakOption = (o: Option) => {
     if (o.speak) say(o.speak, o.vars);
-    else if (isNumeral(o.label)) sayNumber(Number(o.label));
+    else {
+      // A grouped label ("3,852") is the same number; past a million it is read digit by digit.
+      const n = numeralValue(o.label);
+      if (n !== null) void audio?.sayPhrases(numberPhrases(n)).catch(() => {});
+    }
   };
 
   const pick = (o: Option) => {
@@ -270,7 +279,7 @@ export function NumeralPickWidget({
   // a digit at 48 px; Andika words ≈ 18 px a letter at 32 px). Picture cards keep their own size.
   const longestNumeral = Math.max(
     1,
-    ...config.options.map((o) => (isNumeral(o.label) ? (o.label ?? '').length : 0)),
+    ...config.options.map((o) => (isNumeral(o.label) ? numeralEms(o.label ?? '') : 0)),
   );
   const longestWord = Math.max(
     0,

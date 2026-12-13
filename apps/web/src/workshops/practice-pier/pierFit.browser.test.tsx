@@ -706,6 +706,100 @@ function legibilityMisses(
   return [...worst.values()];
 }
 
+/** A place-value chart's header text, as drawn: at least this size, this far from each divider. */
+const PV_HEAD_MIN_PX = 14;
+const PV_HEAD_CLEAR_PX = 6;
+
+/**
+ * Every place-value chart header text on the stage (column names and period bands, #17 slice 7a)
+ * drawn smaller than PV_HEAD_MIN_PX, or closer than PV_HEAD_CLEAR_PX to its column's dividers,
+ * measured as rendered (after any scaling of the picture).
+ */
+function pvChartHeaderMisses(stage: HTMLElement): string[] {
+  const out: string[] = [];
+  for (const box of stage.querySelectorAll<HTMLElement>('.ni-pvc__name, .ni-pvc__band')) {
+    const text = [...box.childNodes]
+      .flatMap((n) => (n.nodeType === Node.TEXT_NODE ? [n] : [...n.childNodes]))
+      .find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
+    if (!text) continue;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const t = range.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    const scale = box.offsetWidth > 0 ? b.width / box.offsetWidth : 1;
+    const style = getComputedStyle(box);
+    const px = Number.parseFloat(style.fontSize) * scale;
+    // From the inside of the divider (a column's left border), not from its outer edge.
+    const left = b.left + Number.parseFloat(style.borderLeftWidth) * scale;
+    const right = b.right - Number.parseFloat(style.borderRightWidth) * scale;
+    const clear = Math.min(t.left - left, right - t.right);
+    const what = `"${text.textContent}"`;
+    if (px < PV_HEAD_MIN_PX - 0.05) out.push(`${what} ${px.toFixed(1)} px`);
+    if (clear < PV_HEAD_CLEAR_PX - 0.5) out.push(`${what} ${clear.toFixed(1)} px from a divider`);
+  }
+  return out;
+}
+
+/**
+ * An expanded-form sum on a screen that groups thousands (#17 slice 7a) that breaks unevenly:
+ * every line but the last must end on a sign ("+" or "="), and no line may start with one.
+ * Lines are the tokens' rows as drawn. Returns how many lines the checked sums drew, too.
+ */
+function exprBreakMisses(stage: HTMLElement): { misses: string[]; lines: number } {
+  const misses: string[] = [];
+  let lines = 0;
+  for (const expr of stage.querySelectorAll<HTMLElement>('.ni-efw .ni-expr')) {
+    if (expr.dataset.break !== 'after-op') {
+      misses.push('an expanded-form sum without data-break="after-op"');
+      continue;
+    }
+    const rows: HTMLElement[][] = [];
+    let top = Number.NaN;
+    for (const tok of expr.querySelectorAll<HTMLElement>(
+      ':scope > .ni-expr__chunk > .ni-expr__token',
+    )) {
+      const r = tok.getBoundingClientRect();
+      const mid = r.top + r.height / 2;
+      if (!(Math.abs(mid - top) < r.height / 2)) {
+        rows.push([]);
+        top = mid;
+      }
+      rows[rows.length - 1]?.push(tok);
+    }
+    lines += rows.length;
+    const sign = (el: HTMLElement | undefined) => el?.dataset.t === 'op' || el?.dataset.t === 'rel';
+    rows.forEach((row, i) => {
+      const text = row.map((el) => el.textContent?.trim() || '□').join(' ');
+      if (sign(row[0])) misses.push(`line ${i + 1} "${text}" starts with a sign`);
+      if (i < rows.length - 1 && !sign(row[row.length - 1]))
+        misses.push(`line ${i + 1} "${text}" does not end on a sign`);
+    });
+  }
+  return { misses, lines };
+}
+
+/**
+ * The numerals of four or more digits drawn without a thousands comma, on a screen whose item
+ * groups thousands (#17 slice 7a): every text the stage draws and every accessible name or value
+ * it gives. With the setting on, one screen has one style: 4,006, never 4006.
+ */
+function ungroupedNumerals(stage: HTMLElement): string[] {
+  const out: string[] = [];
+  const bare = /(?<![\d,.])\d{4,}(?![\d,])/;
+  const walker = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.textContent ?? '';
+    if (bare.test(text)) out.push(`text "${text.trim()}"`);
+  }
+  for (const el of stage.querySelectorAll<HTMLElement>('[aria-label], [aria-valuetext], [title]')) {
+    for (const attr of ['aria-label', 'aria-valuetext', 'title']) {
+      const v = el.getAttribute(attr);
+      if (v && bare.test(v)) out.push(`${attr} "${v}"`);
+    }
+  }
+  return out;
+}
+
 const legibilityException = (templateId: string, bar: LegibilityBar, viewport: FitViewport) =>
   LEGIBILITY_EXCEPTIONS.find(
     (e) => e.template === templateId && e.bar === bar && e.at === viewport,
@@ -725,9 +819,25 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     // The legibility bars on the same screens (LEGIBILITY_BARS; the list only shrinks).
     const underBars: string[] = [];
     const holdsAgain: string[] = [];
+    // Thousands commas on every numeral of a screen that groups them (#17 slice 7a).
+    const ungrouped: string[] = [];
+    // Place-value chart headers at their size and clearance (#17 slice 7a).
+    const smallHeads: string[] = [];
+    // Expanded-form sums that wrap break only after a sign (#17 slice 7a).
+    const unevenSums: string[] = [];
+    let wrappedSums = 0;
     const checkBars = (templateId: string, seed: number, item: GeneratedItem) => {
       const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
       if (!stage) return;
+      if (item.widget.groupThousands === true) {
+        for (const u of ungroupedNumerals(stage))
+          ungrouped.push(`${templateId} seed ${seed}: ${u}`);
+        for (const m of pvChartHeaderMisses(stage))
+          smallHeads.push(`${templateId} seed ${seed}: ${m}`);
+        const breaks = exprBreakMisses(stage);
+        for (const m of breaks.misses) unevenSums.push(`${templateId} seed ${seed}: ${m}`);
+        wrappedSums += breaks.lines > 1 ? 1 : 0;
+      }
       const misses = legibilityMisses(stage, item);
       const worse = piecesBelowBest(stage, item);
       if (worse) underBars.push(`${templateId} seed ${seed}: ${worse}`);
@@ -815,6 +925,19 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     );
     expect(failing, 'templates that do not fit the workshop area').toEqual([]);
     expect(fitsAgain, 'allowlisted templates that fit: remove them from the list').toEqual([]);
+    expect(
+      [...new Set(ungrouped)],
+      'numerals of four or more digits without a comma on a screen that groups thousands',
+    ).toEqual([]);
+    expect(
+      [...new Set(smallHeads)],
+      `place-value chart headers under ${PV_HEAD_MIN_PX} px or within ${PV_HEAD_CLEAR_PX} px of a divider`,
+    ).toEqual([]);
+    console.info(`expanded-form sums with thousands that wrap at ${viewport}: ${wrappedSums}`);
+    expect(
+      [...new Set(unevenSums)],
+      'expanded-form sums that break other than after a sign',
+    ).toEqual([]);
     expect(
       [...new Set(underBars)],
       'screens under the legibility bars (LEGIBILITY_BARS, LEGIBILITY_EXCEPTIONS)',

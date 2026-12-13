@@ -16,10 +16,16 @@ import { describeGridParts, GridPartsView } from './GridPartsView';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
 import { NumberLineView } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
+import { PvChartView } from './PvChartView';
+import { describePvChart, PV_CHART_FRAME } from './pvChart';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
 import { ObjectSprite } from './sprites';
 import { STIMULUS_KINDS } from './stimulusKinds';
 import './kit.css';
+import { useNumeral } from '../numerals';
+
+/** For a picture drawn outside WidgetHost (a hint card): the item's thousands commas (02 K21). */
+export { GroupThousandsContext } from '../numerals';
 
 /** Between the two strips of a two-strip picture (FRA.05): close, so their cuts read as one column. */
 const TWO_STRIPS_GAP = 10;
@@ -77,6 +83,8 @@ export interface StimulusViewProps {
   className?: string;
   /** Base-ten blocks in rows (`BaseTenView` `rows`): flats in rows of four, the rods under them. */
   baseTenRows?: boolean;
+  /** A `pv-chart` with `op`: the digits typed so far, drawn in its answer row (number-pad). */
+  pvAnswer?: string;
 }
 
 export function StimulusView({
@@ -90,8 +98,10 @@ export function StimulusView({
   label,
   className,
   baseTenRows = false,
+  pvAnswer,
 }: StimulusViewProps) {
   const t = useNarrationText();
+  const num = useNumeral();
   const name = label ?? t('ui.widget.picture');
   const cls = ['ni-stimulus', className].filter(Boolean).join(' ');
   switch (spec.kind) {
@@ -378,6 +388,21 @@ export function StimulusView({
             maxWidth={maxWidth}
             maxHeight={maxHeight}
             label={label ? `${label}: ${describeAreaModel(spec, t)}` : describeAreaModel(spec, t)}
+          />
+        </div>
+      );
+    case 'pv-chart':
+      return (
+        <div className={cls} data-kind="pv-chart">
+          <PvChartView
+            spec={spec}
+            // Laid out inside its frame, so the frame never makes it scale down.
+            maxWidth={maxWidth - PV_CHART_FRAME.w}
+            maxHeight={maxHeight - PV_CHART_FRAME.h}
+            answer={pvAnswer}
+            label={
+              label ? `${label}: ${describePvChart(spec, t, num)}` : describePvChart(spec, t, num)
+            }
           />
         </div>
       );
@@ -771,17 +796,21 @@ export function ExpressionView({
   expr,
   renderBlank,
   breakAt,
+  breakAfterOps,
 }: {
   expr: ExpressionSpec;
   renderBlank?: (id: string) => ReactNode;
   /** Two rows, the second starting at this token and indented (number-pad `planBreak`). */
   breakAt?: { at: number; indent: number };
+  /** Wrap only after a sign: each term keeps the "+" or "=" that follows it on its line. */
+  breakAfterOps?: boolean;
 }) {
   const t = useNarrationText();
+  const num = useNumeral();
   const token = (tok: ExpressionToken, i: number): ReactNode => {
     switch (tok.t) {
       case 'num':
-        return <span className="ni-expr__num">{tok.v}</span>;
+        return <span className="ni-expr__num">{num(tok.v)}</span>;
       case 'op':
         return <span className="ni-expr__op">{OP_GLYPH[tok.v] ?? tok.v}</span>;
       case 'rel':
@@ -870,6 +899,26 @@ export function ExpressionView({
         <div className="ni-expr__row" style={{ paddingLeft: breakAt.indent }}>
           {expr.tokens.slice(breakAt.at).map((tok, i) => tokenEl(tok, i + breakAt.at))}
         </div>
+      </div>
+    );
+  }
+  if (breakAfterOps) {
+    // Each term travels with the sign after it, so every wrapped line ends on "+" (or "=") and
+    // the next starts on a number: 200,000 + 90,000 + / 6,000 + 100 + / 20 + 3 = (#17 slice 7a).
+    const chunks: number[][] = [];
+    expr.tokens.forEach((tok, i) => {
+      const last = chunks[chunks.length - 1];
+      const sign = tok.t === 'op' || tok.t === 'rel';
+      if (last && sign) last.push(i);
+      else chunks.push([i]);
+    });
+    return (
+      <div className="ni-expr" data-tokens={expr.tokens.length} data-break="after-op">
+        {chunks.map((c) => (
+          <span key={c[0]} className="ni-expr__chunk">
+            {c.map((i) => tokenEl(expr.tokens[i] as ExpressionToken, i))}
+          </span>
+        ))}
       </div>
     );
   }

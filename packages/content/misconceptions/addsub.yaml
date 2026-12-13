@@ -286,7 +286,7 @@ misconceptions:
     name: Adds each column but leaves out the new ten the ones make
     detect: { kind: answer, rule: forgotToRegroupAdd }
     appliesTo: { generators: [mda.addsub] }
-    skills: [MDA.03, MDA.04, MDA.05, MDA.07]
+    skills: [MDA.03, MDA.04, MDA.05, MDA.07, MDA.23]
     remediation: [PV.12, MDA.03]
     feedback: fb.mc.forgot-to-regroup-add
     priority: 60
@@ -321,7 +321,7 @@ misconceptions:
     name: Takes the smaller digit from the larger in each column instead of splitting a ten
     detect: { kind: answer, rule: smallerFromLarger }
     appliesTo: { generators: [mda.addsub] }
-    skills: [MDA.10, MDA.12, MDA.17, MDA.18, MDA.21]
+    skills: [MDA.10, MDA.12, MDA.17, MDA.18, MDA.21, MDA.23]
     remediation: [PV.12, MDA.12]
     feedback: fb.mc.smaller-from-larger
     priority: 60
@@ -351,7 +351,7 @@ misconceptions:
     name: Splits a ten for the ones but does not take it from the tens
     detect: { kind: answer, rule: borrowNoDecrement }
     appliesTo: { generators: [mda.addsub] }
-    skills: [MDA.12, MDA.17, MDA.18, MDA.21]
+    skills: [MDA.12, MDA.17, MDA.18, MDA.21, MDA.23]
     remediation: [PV.12, MDA.12]
     feedback: fb.mc.borrow-no-decrement
     priority: 55
@@ -377,7 +377,7 @@ misconceptions:
     name: Turns the zero into 9 but does not take one from the place before it
     detect: { kind: answer, rule: borrowAcrossZero }
     appliesTo: { generators: [mda.addsub] }
-    skills: [MDA.18, MDA.17, MDA.21]
+    skills: [MDA.18, MDA.17, MDA.21, MDA.23]
     remediation: [PV.16, MDA.18]
     feedback: fb.mc.borrow-across-zero
     priority: 58
@@ -403,4 +403,59 @@ misconceptions:
       - generator: mda.addsub
         params: { a: 453, b: 127, op: "-" }
         response: { kind: number, value: 326 }
+        match: false
+
+  # #17 slice 7a: column slips with big numbers (MDA.23). They show on the MDA.23 pick, whose
+  # wrong answers are these slips on that very sum.
+  - id: MC.carry-twice
+    name: Carries two instead of one (2,467 + 1,385 as 3,962)
+    detect: { kind: answer, rule: carryTwice }
+    appliesTo: { generators: [mda.addsub] }
+    skills: [MDA.23]
+    remediation: [MDA.24, PV.12]
+    feedback: fb.mc.carry-twice
+    priority: 55
+    parentTip: >-
+      Add one column at a time on paper. When a column makes ten or more, write the small 1 above
+      the next column: two numbers never carry more than one.
+    examples:
+      # 7 + 5 = 12 carries 2, 6 + 8 + 2 = 16 carries 2, 4 + 3 + 2 = 9, then 3: 3,962.
+      - generator: mda.addsub
+        params: { a: 2467, b: 1385, op: "+" }
+        response: { kind: number, value: 3962 }
+        match: true
+      - generator: mda.addsub
+        params: { a: 2467, b: 1385, op: "+" }
+        response: { kind: number, value: 3852 }
+        match: false
+      # No carry: nothing to carry twice.
+      - generator: mda.addsub
+        params: { a: 2413, b: 1352, op: "+" }
+        response: { kind: number, value: 3765 }
+        match: false
+
+  - id: MC.column-sum-concat
+    name: Writes each column's whole sum (47 + 38 as 715)
+    detect: { kind: answer, rule: columnSumConcat }
+    appliesTo: { generators: [mda.addsub] }
+    skills: [MDA.23]
+    remediation: [MDA.24, PV.12]
+    feedback: fb.mc.column-sum-concat
+    priority: 50
+    parentTip: >-
+      Use squared paper with one digit to a square. A column that makes ten or more keeps its ones
+      digit and sends the ten to the next column.
+    examples:
+      # 3 | 7 | 14 | 12 written side by side: 371,412.
+      - generator: mda.addsub
+        params: { a: 2467, b: 1385, op: "+" }
+        response: { kind: number, value: 371412 }
+        match: true
+      - generator: mda.addsub
+        params: { a: 2467, b: 1385, op: "+" }
+        response: { kind: number, value: 3852 }
+        match: false
+      - generator: mda.addsub
+        params: { a: 2413, b: 1352, op: "+" }
+        response: { kind: number, value: 3765 }
         match: false

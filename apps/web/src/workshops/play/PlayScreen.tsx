@@ -201,6 +201,7 @@ export function PlayItemScreen({
               <HintPicture
                 spec={item ? dress(item.templateId, picture, dressing) : picture}
                 onClose={onClosePicture ?? (() => {})}
+                groupThousands={item?.widget.groupThousands === true}
               />
             </Suspense>
           )}

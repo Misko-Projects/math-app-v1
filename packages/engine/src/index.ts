@@ -208,6 +208,7 @@ export {
   EF_CARD_MAX,
   EF_CARDS_MAX,
   EF_TARGET_MAX,
+  EF_TARGET_MAX_GROUPED,
   EF_TOKENS_MAX,
   EF_WORD_OPTIONS_MAX,
   type ExpandedFormState,
