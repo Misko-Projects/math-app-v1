@@ -1206,6 +1206,7 @@ describe('registry', () => {
       'money.coins',
       'mul.facts',
       'mul.groups',
+      'mul.multidigit',
       'mul.tens',
       'numberline.place',
       'parity.evenodd',

@@ -15,6 +15,9 @@
 // - number-line-jump: hop from `min` to `target` by ticks and, when labels are sparser, by labels.
 // - order: put `target` and the two numbers around it in order (`benchmarks` apart, or the two ends
 //   when `benchmarks` is 0).
+// #17 slice 7b (CMP.14): lines below zero (min < 0), and `warmer` > 0 apart asks "which is colder?":
+// two temperatures told in the prompt (the target and target + warmer, in either order), an upright
+// line, the flag blank (`hideTarget`); the child plants it on the colder one, the target.
 // The picture formats (numeral-pick, number-pad, order) draw a number-line stimulus whose two ends
 // are always labelled (linePicture: labelsEvery max − min on a line with no labels between).
 
@@ -122,6 +125,18 @@ function orderValues(p: Record<string, unknown>): number[] {
   return k > 0 ? [...benchmarkPair(line.min, target, k), target] : [line.min, line.max, target];
 }
 
+/** The two temperatures of a "which is colder" item, in a drawn order (x first); none otherwise. */
+function colderPair(
+  p: Record<string, unknown>,
+  rng: BuildContext['rng'],
+): { x: number; y: number } | Record<string, never> {
+  const warmer = asNum(p.warmer as number);
+  if (warmer <= 0) return {};
+  const target = asNum(p.target as number);
+  const [x, y] = rng.fork('colder').shuffle([target, target + warmer]) as [number, number];
+  return { x, y };
+}
+
 export const numberlinePlace: GeneratorDef = {
   id: 'numberline.place',
   formats: ['number-line-place', 'numeral-pick', 'number-pad', 'number-line-jump', 'order'],
@@ -163,6 +178,11 @@ export const numberlinePlace: GeneratorDef = {
       default: { kind: 'const', value: false },
       doc: 'number-line-place: an upright line (thermometer)',
     },
+    warmer: {
+      type: 'int',
+      default: { kind: 'const', value: 0 },
+      doc: 'number-line-place place, upright: > 0 asks which of the target and target + warmer is colder (CMP.14); 0 = no comparison',
+    },
   },
   features: { ...NUMBER_LINE_PLACE_FEATURES },
   narration: [
@@ -180,6 +200,7 @@ export const numberlinePlace: GeneratorDef = {
     'gen.numberline.place.hop',
     'gen.numberline.place.order-first',
     'gen.numberline.place.order-next',
+    'gen.numberline.place.colder',
   ],
   sample: (spec, rng) => sampleAll(spec, rng),
   derive: () => ({}),
@@ -211,6 +232,18 @@ export const numberlinePlace: GeneratorDef = {
     switch (t.format) {
       case 'number-line-place': {
         const mode = asStr(p.mode, 'place');
+        const warmer = asNum(p.warmer);
+        if (warmer !== 0) {
+          // Both told numbers on ticks of an upright line, the warmer one below its top end.
+          return (
+            warmer > 0 &&
+            mode === 'place' &&
+            p.vertical === true &&
+            onTick(line, target) &&
+            onTick(line, target + warmer) &&
+            target + warmer < line.max
+          );
+        }
         if (mode === 'read') return onTick(line, target);
         if (mode === 'closer') return pairOk(false);
         return true;
@@ -247,6 +280,8 @@ export const numberlinePlace: GeneratorDef = {
       ...(pair ? { b0: pair[0], b1: pair[1] } : {}),
       // What one tick is worth (CMP.11 hints: "each tick is 5 more").
       ...(line.ticksEvery !== null ? { step: line.ticksEvery } : {}),
+      // Which is colder (CMP.14): the two temperatures in the order the prompt tells them.
+      ...colderPair(params, rng),
     });
     const lf = lineFeatures(line, target);
     const readingMath = Object.fromEntries(LINE_READING_FEATURES.map((f) => [f, lf[f] ?? 0]));
@@ -267,6 +302,8 @@ export const numberlinePlace: GeneratorDef = {
           ...(mode === 'closer' && pair ? { benchmarks: pair } : {}),
           vertical: params.vertical === true,
           valueScale: 1 as const,
+          // Which is colder: the flag shows no number (it is the answer).
+          ...(asNum(params.warmer) > 0 ? { hideTarget: true as const } : {}),
         };
         p = {
           params,
@@ -422,6 +459,16 @@ export const numberlinePlace: GeneratorDef = {
               'gen.numberline.place.reads',
               { n: target },
               { op: 'answer', args: { value: target } },
+            ),
+          ];
+        }
+        if (asNum(out.params.warmer) > 0) {
+          return [
+            opening,
+            say(
+              'gen.numberline.place.colder',
+              { n: target, m: target + asNum(out.params.warmer) },
+              { op: 'drop', args: { at: target } },
             ),
           ];
         }

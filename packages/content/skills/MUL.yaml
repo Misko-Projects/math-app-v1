@@ -202,3 +202,23 @@ skills:
     prerequisites: [MUL.10, MEA.12]
     gateway: false
     representations: [area-model, story, bar-model]
+
+  # K02 slice 7b (#17): the grade 4 stretch rows for multiplying many digits by one digit
+  # (mul.multidigit). Offered by their prerequisites alone, like every row.
+  - id: MUL.19
+    name: Multiply a two-digit number by a one-digit number with an area model (stretch)
+    kind: strategy
+    grade: 4
+    standards: { ccss: [4.NBT.B.5] }
+    prerequisites: [MUL.11, MUL.07, MEA.12]
+    gateway: false
+    representations: [base-ten, area-model, expanded, symbols]
+
+  - id: MUL.20
+    name: Multiply up to four digits by one digit with partial products (stretch)
+    kind: procedure
+    grade: 4
+    standards: { ccss: [4.NBT.B.5] }
+    prerequisites: [MUL.19, PV.23]
+    gateway: false
+    representations: [area-model, expanded, symbols]

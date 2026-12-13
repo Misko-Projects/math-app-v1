@@ -105,8 +105,9 @@ misconceptions:
   - id: MC.tens-dropped
     name: Drops the zero when multiplying by a multiple of ten
     detect: { kind: answer, rule: tensDropped }
-    appliesTo: { generators: [mul.tens] }
-    skills: [MUL.11]
+    appliesTo: { generators: [mul.tens, mul.multidigit] }
+    # MUL.19 only (#17 slice 7b): the line names tens, so a has two parts.
+    skills: [MUL.11, MUL.19]
     remediation: [PV.10, MUL.11]
     feedback: fb.mc.tens-dropped
     priority: 50
@@ -119,12 +120,32 @@ misconceptions:
       - params: { a: 4, b: 30, steps: true }
         response: { kind: numbers, values: [12, 34] }
         match: false
+      # Slice 7b: 3 × 36 by steps, the tens partial typed as 9 (3 × 3), its zero dropped.
+      - generator: mul.multidigit
+        params: { a: 36, b: 3, method: area, steps: true, blank: 0 }
+        response: { kind: numbers, values: [9, 18, 108] }
+        match: true
+      - generator: mul.multidigit
+        params: { a: 36, b: 3, method: area, steps: true, blank: 0 }
+        response: { kind: numbers, values: [90, 18, 108] }
+        match: false
+      # Not on a whole product: "put the zero back on" would turn 27 into 270 (review #224).
+      - generator: mul.multidigit
+        params: { a: 36, b: 3, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 27 }
+        match: false
+      # Not read past two parts: 4 × 2,316 digit by digit is 48, but the line names only tens.
+      - generator: mul.multidigit
+        params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 48 }
+        match: false
 
   - id: MC.partial-product-dropped
     name: Gives one part of a broken-apart fact as the total
     detect: { kind: answer, rule: partialProductDropped }
-    appliesTo: { generators: [mul.facts] }
-    skills: [MUL.07]
+    appliesTo: { generators: [mul.facts, mul.multidigit] }
+    # MUL.19 only (#17 slice 7b): "the other part" fits two parts.
+    skills: [MUL.07, MUL.19]
     remediation: [MUL.07]
     feedback: fb.mc.partial-product-dropped
     priority: 50
@@ -136,6 +157,20 @@ misconceptions:
         match: true
       - params: { a: 7, b: 6, strategy: break-apart }
         response: { kind: numbers, values: [30, 12, 41] }
+        match: false
+      # Slice 7b: 4 × 37 = 120 + 28, the total given as 120.
+      - generator: mul.multidigit
+        params: { a: 37, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 120 }
+        match: true
+      - generator: mul.multidigit
+        params: { a: 37, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 147 }
+        match: false
+      # Not read past two parts: 4 × 2,316 without its 1,200.
+      - generator: mul.multidigit
+        params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 8064 }
         match: false
 
   # K02 (#17) slice 3c: division facts and missing factors (mul.facts op ÷, unknown factor or
@@ -201,4 +236,50 @@ misconceptions:
         match: true
       - params: { a: 4, b: 6, op: "÷", unknown: result }
         response: { kind: number, value: 9 }
+        match: false
+
+  # K02 (#17) slice 7b: many digits times one digit (mul.multidigit, MUL.19 and MUL.20).
+  - id: MC.one-part-multiplied
+    name: Multiplies only one place and carries the other places across unchanged
+    detect: { kind: answer, rule: onePartMultiplied }
+    appliesTo: { generators: [mul.multidigit] }
+    skills: [MUL.19, MUL.20]
+    remediation: [MUL.19]
+    feedback: fb.mc.one-part-multiplied
+    priority: 50
+    parentTip: >-
+      Draw the number split into its places: 4 × 37 is 4 × 30 and 4 × 7. Every part is multiplied,
+      then the parts are added: 120 + 28 = 148, not 30 + 28.
+    examples:
+      - params: { a: 37, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 58 }
+        match: true
+      - params: { a: 37, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 148 }
+        match: false
+      # 4 × 2,316 with only the thousands multiplied: 8,000 + 316 (not 9,264 − 1,200 + 300).
+      - params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 8316 }
+        match: true
+      - params: { a: 2316, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 8364 }
+        match: false
+
+  - id: MC.zero-place-skipped
+    name: Drops a zero inside the number before multiplying (4 × 305 as 4 × 35)
+    detect: { kind: answer, rule: zeroPlaceSkipped }
+    appliesTo: { generators: [mul.multidigit] }
+    skills: [MUL.20]
+    remediation: [PV.23, MUL.20]
+    feedback: fb.mc.zero-place-skipped
+    priority: 50
+    parentTip: >-
+      Read the number by its places: 305 is 3 hundreds, 0 tens and 5 ones. The zero keeps the 3 in
+      the hundreds, so 4 × 305 is 1,200 + 20, not 4 × 35.
+    examples:
+      - params: { a: 305, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 140 }
+        match: true
+      - params: { a: 305, b: 4, method: area, steps: false, blank: 0 }
+        response: { kind: number, value: 1220 }
         match: false

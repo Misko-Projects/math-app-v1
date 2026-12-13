@@ -119,3 +119,14 @@ skills:
     prerequisites: [CMP.01, CNT.09, SUB.06]
     gateway: false
     representations: [objects, dots, number-line]
+
+  # K02 slice 7b (#17): numbers below zero, grade 6 enrichment (03 §3.5 note): offered only to a
+  # child who has reached CMP.09 and CNT.16. No operations on negatives.
+  - id: CMP.14
+    name: Numbers below zero on a number line (stretch, enrichment)
+    kind: concept
+    grade: 6
+    standards: { ccss: [6.NS.C.5] }
+    prerequisites: [CMP.09, CNT.16]
+    gateway: false
+    representations: [thermometer, number-line]

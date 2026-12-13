@@ -241,8 +241,11 @@ describe('registry', () => {
       'linePlotWrongStack',
       'minuteHandNumber',
       'multiplyInsteadOfDivide',
+      'negativeMirror',
+      'negativeOrder',
       'neighbourFact',
       'offByOneCounting',
+      'onePartMultiplied',
       'partialProductDropped',
       'patternRestart',
       'perceptualSize',
@@ -280,7 +283,9 @@ describe('registry', () => {
       'wayCountedTwice',
       'writeAsSpoken',
       'wrongOperation',
+      'zeroPlaceSkipped',
       'zeroPlaceholder',
+      'zeroSkipped',
     ]);
     expect(misconceptionRule('countStartNumber')).toBe(countStartNumber);
     expect(misconceptionRule('nope')).toBeUndefined();

@@ -838,3 +838,90 @@ templates:
     params: { n: { int: [20, 100] }, benchmarks: 10 }
     difficulty: { base: -0.55 }
     narration: { prompt: tp.CMP.13.t5.prompt, hints: [h.estimate.no-count, h.estimate.ten] }
+
+  # K02 (#17) slice 7b: numbers below zero (CMP.14, enrichment). Lines and a thermometer only; no
+  # operations on negatives. A typed number below zero uses the line widgets' sign key.
+  - id: CMP.14.t1
+    skillId: CMP.14
+    format: number-line-place
+    tier: pictorial
+    representation: number-line
+    generator: numberline.place
+    params:
+      min: -10
+      max: 10
+      target: { int: [-9, -1] }
+      ticksEvery: 1
+      labelsEvery: 5
+      mode: place
+    difficulty: { base: -1.0 }
+    narration:
+      prompt: tp.CMP.14.t1.prompt
+      hints: [h.below-zero.left, h.below-zero.count]
+
+  - id: CMP.14.t2
+    skillId: CMP.14
+    format: number-line-place
+    tier: pictorial
+    representation: thermometer
+    generator: numberline.place
+    params:
+      min: -20
+      max: 20
+      target: { int: [-18, -2], step: 2 }
+      ticksEvery: 2
+      labelsEvery: 10
+      mode: read
+      vertical: true
+    # Never on the one labelled tick in range: the "?" would sit beside a printed −10.
+    constraints: ["target != -10"]
+    difficulty: { base: -1.3 }
+    narration:
+      prompt: tp.CMP.14.t2.prompt
+      hints: [h.below-zero.down, h.below-zero.tick, h.below-zero.sign]
+
+  - id: CMP.14.t3
+    skillId: CMP.14
+    format: number-line-place
+    tier: pictorial
+    representation: thermometer
+    generator: numberline.place
+    params:
+      min: -10
+      max: 10
+      target: { int: [-9, -2] }
+      warmer: { int: [1, 4] }
+      ticksEvery: 1
+      labelsEvery: 5
+      mode: place
+      vertical: true
+    # Both temperatures below zero: never −2 against 2.
+    constraints: ["target + warmer < 0"]
+    difficulty: { base: -1.0 }
+    narration:
+      prompt: tp.CMP.14.t3.prompt
+      hints: [h.below-zero.colder, h.below-zero.down]
+
+  - id: CMP.14.t4
+    skillId: CMP.14
+    format: number-line-jump
+    tier: pictorial
+    representation: number-line
+    generator: count.sequence
+    params: { start: { int: [-6, 3] }, dir: 1, step: 1, length: 1, cross: zero }
+    difficulty: { base: 0.0 }
+    narration:
+      prompt: tp.CMP.14.t4.prompt
+      hints: [h.below-zero.up, h.below-zero.zero]
+
+  - id: CMP.14.t5
+    skillId: CMP.14
+    format: number-line-jump
+    tier: pictorial
+    representation: number-line
+    generator: count.sequence
+    params: { start: { int: [-6, 3] }, dir: -1, step: 1, length: 1, cross: zero }
+    difficulty: { base: -0.6 }
+    narration:
+      prompt: tp.CMP.14.t5.prompt
+      hints: [h.below-zero.less, h.below-zero.zero]

@@ -1027,3 +1027,7 @@ puffins
 words
 written
 marked
+# #17 slice 7b: numbers below zero (which is colder, counting across zero)
+colder
+lower
+remember

@@ -18,6 +18,8 @@ import { itemSolution } from '../src/items/solution';
 import { compileFixture } from './fixture';
 
 const SLICE_7A = /^(PV\.2[0-3]|MDA\.23)\./;
+/** Slice 7b's templates (MUL.19, MUL.20, CMP.14) came later: not part of this fingerprint. */
+const LATER = /^(MUL\.(19|20)|CMP\.14)\./;
 
 /** Recorded on main 43e2cbc7 with this same function (897 templates). */
 const FINGERPRINT_ON_MAIN = 'bff5db3a0fcbbe60fbea3977588c81ffac4981c7849c19995514821df5258ee6';
@@ -40,6 +42,8 @@ const digitsOf = (n: number) => String(n).split('').map(Number);
 const NEW_DEFAULTS: Readonly<Record<string, Record<string, string | number>>> = {
   'compare.numbers': { pair: 'any' },
   'pv.number': { tenAsk: 'product' },
+  // Slice 7b (CMP.14): which is colder.
+  'numberline.place': { warmer: 0 },
 };
 function asOnMain(item: GeneratedItem, t: ItemTemplate): GeneratedItem {
   const params = { ...item.params };
@@ -54,7 +58,7 @@ function asOnMain(item: GeneratedItem, t: ItemTemplate): GeneratedItem {
 describe('templates written before slice 7a are unchanged', () => {
   it('every one draws the same items and solutions on seeds 1–9 as on main', () => {
     const shipped = compileFixture()
-      .templates.filter((t) => !SLICE_7A.test(t.id))
+      .templates.filter((t) => !SLICE_7A.test(t.id) && !LATER.test(t.id))
       .sort((a, b) => a.id.localeCompare(b.id));
     expect(shipped.length).toBe(897);
     const hash = createHash('sha256');

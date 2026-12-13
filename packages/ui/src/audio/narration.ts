@@ -295,7 +295,8 @@ function displayValue(raw: string, narration: NarrationJson, vars: Vars | undefi
     case undefined:
     case '':
     case 'num':
-      return Number.isSafeInteger(n) ? n.toLocaleString('en-US') : String(value);
+      // A number below zero (CMP.14, #17 slice 7b) with the true minus sign, never a hyphen.
+      return Number.isSafeInteger(n) ? n.toLocaleString('en-US').replace('-', '−') : String(value);
     case 'cents':
       return `${value}¢`;
     case 'dollars':

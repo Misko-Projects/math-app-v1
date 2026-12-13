@@ -136,3 +136,23 @@ tp.CMP.12.t6.prompt:
   text: "Which ten is closest to {n}? Where is that ten on the line?"
 tp.CMP.10.t5.prompt:
   text: "What number is the arrow at? Make a good guess."
+# K02 slice 7b (#17): numbers below zero (CMP.14). A number below zero is shown with the true
+# minus sign and spoken "negative"; the unit is degrees, never named Fahrenheit or Celsius.
+sk.CMP.14.intro:
+  text: "Some numbers are below zero! They are on the other side of zero."
+  level: "3"
+tp.CMP.14.t1.prompt:
+  text: "Put the flag at {target}."
+  level: "3"
+tp.CMP.14.t2.prompt:
+  text: "How cold is it? What number does the thermometer show?"
+  level: "3"
+tp.CMP.14.t3.prompt:
+  text: "Which is colder: {x}\u00a0degrees or {y}\u00a0degrees? Put the flag on the colder one."
+  level: "3"
+tp.CMP.14.t4.prompt:
+  text: "What is one more than {start}? Hop, then type where you land."
+  level: "3"
+tp.CMP.14.t5.prompt:
+  text: "What is one less than {start}? Hop, then type where you land."
+  level: "3"

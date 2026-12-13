@@ -1,7 +1,7 @@
 import type { StimulusSpec } from '@number-island/shared';
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
-import { layoutAreaModel } from './areaModel';
+import { layoutAreaModel, layoutSplitAreaModel } from './areaModel';
 import { ChartView, chartBox } from './ChartView';
 import { chartGeometry } from './chartLayout';
 import { shapeFrame } from './fractionShapes';
@@ -227,7 +227,7 @@ export function naturalPictureSize(
       };
     }
     case 'area-model': {
-      const l = layoutAreaModel(spec, 520, 300);
+      const l = spec.split ? layoutSplitAreaModel(spec, 520, 300) : layoutAreaModel(spec, 520, 300);
       return { w: l.w, h: l.h };
     }
     case 'pv-chart': {

@@ -459,16 +459,23 @@ function stateMutation(original: StateValue): fc.Arbitrary<StateValue> {
       }),
     );
   }
-  // A widget can never produce a negative count, so such mutations are not near misses.
-  return options.length > 0 ? fc.oneof(...options).filter(noNegatives) : fc.constant(original);
+  // A widget can never produce a negative count, so such mutations are not near misses. A typed
+  // value that is itself below zero (a landing on a line below zero, CMP.14) is signed: without
+  // this, every mutation of it is filtered out and the sample never ends.
+  const signed = typeof original.value === 'number' && original.value < 0 ? ['value'] : [];
+  return options.length > 0
+    ? fc.oneof(...options).filter((v) => noNegatives(v, signed))
+    : fc.constant(original);
 }
 
-function noNegatives(v: unknown): boolean {
+function noNegatives(v: unknown, signed: readonly string[] = []): boolean {
   if (typeof v === 'number') return v >= 0;
-  if (Array.isArray(v)) return v.every(noNegatives);
+  if (Array.isArray(v)) return v.every((x) => noNegatives(x));
   if (v !== null && typeof v === 'object') {
     // Jumps are signed (counting back); every other quantity is a count.
-    return Object.entries(v).every(([k, x]) => k === 'jumps' || noNegatives(x));
+    return Object.entries(v).every(
+      ([k, x]) => k === 'jumps' || signed.includes(k) || noNegatives(x),
+    );
   }
   return true;
 }
