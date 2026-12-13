@@ -609,11 +609,16 @@ function stretchShare(r: Pick<ProfileReport, 'runs'>): string {
     (a, x) => a + Object.values(x.sim.state.skills).reduce((b, k) => b + (k?.n ?? 0), 0),
     0,
   );
-  return `stretch rows (slices 7b, 7c), attempts and children meeting them: ${[...SLICE_7B, ...SLICE_7C].map((s) => {
-    const mine = r.runs.reduce((a, x) => a + n(x, s), 0);
-    const met = r.runs.filter((x) => n(x, s) > 0).length;
-    return `${s} ${mine} of ${all} (${pct(all > 0 ? mine / all : 0)}), ${met} of ${r.runs.length} children`;
-  }).join('; ')}`;
+  return `stretch rows (slices 7b, 7c), attempts and children meeting them: ${[
+    ...SLICE_7B,
+    ...SLICE_7C,
+  ]
+    .map((s) => {
+      const mine = r.runs.reduce((a, x) => a + n(x, s), 0);
+      const met = r.runs.filter((x) => n(x, s) > 0).length;
+      return `${s} ${mine} of ${all} (${pct(all > 0 ? mine / all : 0)}), ${met} of ${r.runs.length} children`;
+    })
+    .join('; ')}`;
 }
 
 /**
