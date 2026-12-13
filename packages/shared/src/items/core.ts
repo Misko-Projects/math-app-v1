@@ -304,7 +304,11 @@ export const objectSetSchema = z.object({
 assertType<Equals<z.infer<typeof objectSetSchema>, ObjectSet>>(true);
 
 export type ExpressionToken =
-  | { t: 'num'; v: number } // integer or decimal
+  /**
+   * An integer or a decimal. `places` writes a decimal to that many places, keeping a trailing
+   * zero (0.50 against 0.5, DEC.03; #17 slice 7c); without it the number is written as it is.
+   */
+  | { t: 'num'; v: number; places?: 1 | 2 }
   | { t: 'op'; v: '+' | '-' | '×' | '÷' }
   | { t: 'rel'; v: '=' | '<' | '>' | '?' } // '?' = the child chooses the relation
   | { t: 'blank'; id: string } // filled by the child, in reading order
@@ -321,7 +325,11 @@ export type ExpressionToken =
   | { t: 'digits'; d: (number | 'blank')[]; id: string };
 const numOrBlank = z.union([z.number(), z.literal('blank')]);
 export const expressionTokenSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('num'), v: z.number() }),
+  z.object({
+    t: z.literal('num'),
+    v: z.number(),
+    places: z.union([z.literal(1), z.literal(2)]).optional(),
+  }),
   z.object({ t: z.literal('op'), v: z.enum(['+', '-', '×', '÷']) }),
   z.object({ t: z.literal('rel'), v: z.enum(['=', '<', '>', '?']) }),
   z.object({ t: z.literal('blank'), id: z.string() }),
