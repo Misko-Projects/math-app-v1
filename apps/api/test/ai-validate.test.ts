@@ -88,6 +88,19 @@ describe('answer-leak guard (attempt 1)', () => {
     expect(leaksAnswer('It shows seven thirty.', '7:30')).toBe(true);
     expect(leaksAnswer('Which hand is on 7?', '7:30')).toBe(false);
   });
+  it('rejects a decimal said as tenths or hundredths (#17 slice 7c)', () => {
+    expect(leaksAnswer('Try three tenths.', '0.3')).toBe(true);
+    expect(leaksAnswer('Try thirty hundredths.', '0.3')).toBe(true);
+    expect(leaksAnswer('It is forty-seven hundredths.', '0.47')).toBe(true);
+    expect(leaksAnswer('Four tenths and seven hundredths.', '0.47')).toBe(true);
+    expect(leaksAnswer('Five tenths.', '0.5')).toBe(true);
+    expect(leaksAnswer('Fifty hundredths.', '0.5')).toBe(true);
+    expect(leaksAnswer('Five hundredths.', '0.05')).toBe(true);
+    // A hint that names the unit without the answer stays.
+    expect(leaksAnswer('Count the tenths from 0 to the flag.', '0.3')).toBe(false);
+    expect(leaksAnswer('Write both numbers in hundredths first.', '0.47')).toBe(false);
+    expect(leaksAnswer('Count four tenths, then the hundredths.', '0.47')).toBe(false);
+  });
   it('rejects fractions, o’clock times and money said in words', () => {
     expect(leaksAnswer('It is one half.', '1/2')).toBe(true);
     // Spoken forms of shipped answers (FRA.03 halves, TIM.02 half hours, quarter hours).

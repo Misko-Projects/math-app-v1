@@ -57,6 +57,8 @@ const STANDALONE: Record<string, number> = {
   eighths: 8,
   tenth: 10,
   tenths: 10,
+  hundredth: 100,
+  hundredths: 100,
   dozen: 12,
 };
 
@@ -176,6 +178,18 @@ export function answerNumberSets(answer: string): number[][] {
     const dollars = Number(money[1]);
     const cents = Number(money[2]);
     sets.push(dollars > 0 ? [dollars, cents] : [cents], [dollars * 100 + cents]);
+  }
+  // A decimal under one is said as a fraction (DEC.01–DEC.03, #17 slice 7c): "0.3" as "three
+  // tenths" or "thirty hundredths"; "0.47" as "forty-seven hundredths" or "four tenths and seven
+  // hundredths"; "0.5" and "0.50" as either.
+  const decimal = /^\s*0?\.(\d)(\d)?\s*$/.exec(answer);
+  if (decimal) {
+    const t = Number(decimal[1]);
+    const h = Number(decimal[2] ?? 0);
+    const hundredths = t * 10 + h;
+    if (hundredths > 0) sets.push([hundredths, 100]);
+    if (h === 0 && t > 0) sets.push([t, 10]);
+    if (h > 0 && t > 0) sets.push([t, 10, h, 100]);
   }
   return sets;
 }
