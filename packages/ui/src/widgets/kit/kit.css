@@ -392,6 +392,13 @@
   align-items: center;
   column-gap: inherit;
 }
+/* A term and the sign after it, never parted by a line break (`breakAfterOps`). */
+.ni-expr__chunk {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  column-gap: inherit;
+}
 .ni-expr__num,
 .ni-expr__var {
   padding-top: 0.12em;

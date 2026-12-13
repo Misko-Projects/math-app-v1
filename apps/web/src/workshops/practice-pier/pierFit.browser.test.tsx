@@ -741,6 +741,44 @@ function pvChartHeaderMisses(stage: HTMLElement): string[] {
 }
 
 /**
+ * An expanded-form sum on a screen that groups thousands (#17 slice 7a) that breaks unevenly:
+ * every line but the last must end on a sign ("+" or "="), and no line may start with one.
+ * Lines are the tokens' rows as drawn. Returns how many lines the checked sums drew, too.
+ */
+function exprBreakMisses(stage: HTMLElement): { misses: string[]; lines: number } {
+  const misses: string[] = [];
+  let lines = 0;
+  for (const expr of stage.querySelectorAll<HTMLElement>('.ni-efw .ni-expr')) {
+    if (expr.dataset.break !== 'after-op') {
+      misses.push('an expanded-form sum without data-break="after-op"');
+      continue;
+    }
+    const rows: HTMLElement[][] = [];
+    let top = Number.NaN;
+    for (const tok of expr.querySelectorAll<HTMLElement>(
+      ':scope > .ni-expr__chunk > .ni-expr__token',
+    )) {
+      const r = tok.getBoundingClientRect();
+      const mid = r.top + r.height / 2;
+      if (!(Math.abs(mid - top) < r.height / 2)) {
+        rows.push([]);
+        top = mid;
+      }
+      rows[rows.length - 1]?.push(tok);
+    }
+    lines += rows.length;
+    const sign = (el: HTMLElement | undefined) => el?.dataset.t === 'op' || el?.dataset.t === 'rel';
+    rows.forEach((row, i) => {
+      const text = row.map((el) => el.textContent?.trim() || '□').join(' ');
+      if (sign(row[0])) misses.push(`line ${i + 1} "${text}" starts with a sign`);
+      if (i < rows.length - 1 && !sign(row[row.length - 1]))
+        misses.push(`line ${i + 1} "${text}" does not end on a sign`);
+    });
+  }
+  return { misses, lines };
+}
+
+/**
  * The numerals of four or more digits drawn without a thousands comma, on a screen whose item
  * groups thousands (#17 slice 7a): every text the stage draws and every accessible name or value
  * it gives. With the setting on, one screen has one style: 4,006, never 4006.
@@ -785,6 +823,9 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     const ungrouped: string[] = [];
     // Place-value chart headers at their size and clearance (#17 slice 7a).
     const smallHeads: string[] = [];
+    // Expanded-form sums that wrap break only after a sign (#17 slice 7a).
+    const unevenSums: string[] = [];
+    let wrappedSums = 0;
     const checkBars = (templateId: string, seed: number, item: GeneratedItem) => {
       const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
       if (!stage) return;
@@ -793,6 +834,9 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
           ungrouped.push(`${templateId} seed ${seed}: ${u}`);
         for (const m of pvChartHeaderMisses(stage))
           smallHeads.push(`${templateId} seed ${seed}: ${m}`);
+        const breaks = exprBreakMisses(stage);
+        for (const m of breaks.misses) unevenSums.push(`${templateId} seed ${seed}: ${m}`);
+        wrappedSums += breaks.lines > 1 ? 1 : 0;
       }
       const misses = legibilityMisses(stage, item);
       const worse = piecesBelowBest(stage, item);
@@ -888,6 +932,11 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     expect(
       [...new Set(smallHeads)],
       `place-value chart headers under ${PV_HEAD_MIN_PX} px or within ${PV_HEAD_CLEAR_PX} px of a divider`,
+    ).toEqual([]);
+    console.info(`expanded-form sums with thousands that wrap at ${viewport}: ${wrappedSums}`);
+    expect(
+      [...new Set(unevenSums)],
+      'expanded-form sums that break other than after a sign',
     ).toEqual([]);
     expect(
       [...new Set(underBars)],

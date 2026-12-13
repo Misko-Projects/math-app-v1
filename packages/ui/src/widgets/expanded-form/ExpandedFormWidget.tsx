@@ -1035,6 +1035,7 @@ export function ExpandedFormWidget({
           <ExpressionView
             expr={config.expression}
             renderBlank={(id) => cardBlank(ids.indexOf(id), size)}
+            breakAfterOps={group}
           />
         </div>
         <div className="ni-efw__bottom">
@@ -1121,6 +1122,7 @@ export function ExpandedFormWidget({
           <div className="ni-efw__expr" data-size={size}>
             <ExpressionView
               expr={expr}
+              breakAfterOps={group}
               renderBlank={(id) => {
                 const i = padSlots.indexOf(id);
                 return i >= 0 ? padBlank(i, size) : <span className="ni-expr__blank" />;

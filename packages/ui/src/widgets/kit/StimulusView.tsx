@@ -796,11 +796,14 @@ export function ExpressionView({
   expr,
   renderBlank,
   breakAt,
+  breakAfterOps,
 }: {
   expr: ExpressionSpec;
   renderBlank?: (id: string) => ReactNode;
   /** Two rows, the second starting at this token and indented (number-pad `planBreak`). */
   breakAt?: { at: number; indent: number };
+  /** Wrap only after a sign: each term keeps the "+" or "=" that follows it on its line. */
+  breakAfterOps?: boolean;
 }) {
   const t = useNarrationText();
   const num = useNumeral();
@@ -896,6 +899,26 @@ export function ExpressionView({
         <div className="ni-expr__row" style={{ paddingLeft: breakAt.indent }}>
           {expr.tokens.slice(breakAt.at).map((tok, i) => tokenEl(tok, i + breakAt.at))}
         </div>
+      </div>
+    );
+  }
+  if (breakAfterOps) {
+    // Each term travels with the sign after it, so every wrapped line ends on "+" (or "=") and
+    // the next starts on a number: 200,000 + 90,000 + / 6,000 + 100 + / 20 + 3 = (#17 slice 7a).
+    const chunks: number[][] = [];
+    expr.tokens.forEach((tok, i) => {
+      const last = chunks[chunks.length - 1];
+      const sign = tok.t === 'op' || tok.t === 'rel';
+      if (last && sign) last.push(i);
+      else chunks.push([i]);
+    });
+    return (
+      <div className="ni-expr" data-tokens={expr.tokens.length} data-break="after-op">
+        {chunks.map((c) => (
+          <span key={c[0]} className="ni-expr__chunk">
+            {c.map((i) => tokenEl(expr.tokens[i] as ExpressionToken, i))}
+          </span>
+        ))}
       </div>
     );
   }
