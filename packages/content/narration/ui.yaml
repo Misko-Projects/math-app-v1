@@ -2226,6 +2226,27 @@ ui.widget.at.square:
 ui.widget.at.count.row:
   text: "Row {i} has {n}"
   level: "2"
+# The decimal grid (DEC.02, #17 slice 7c) names rows without a count: the count is the answer.
+ui.widget.at.row.full:
+  text: "Row {i} is full"
+  level: "2"
+ui.widget.at.row.part:
+  text: "Row {i}, one by one"
+  level: "2"
+# The bar in tenths (DEC.01.t3) and the hundredths line (DEC.03.t1), for a screen reader: what a
+# sighted child counts, part by part or step by step, never the number asked.
+ui.widget.frac.tenths-bar:
+  text: "A bar in ten equal parts, one by one"
+  level: "2"
+ui.widget.frac.part.shaded:
+  text: "Shaded"
+  level: "2"
+ui.widget.frac.part.empty:
+  text: "Not shaded"
+  level: "2"
+ui.nlp.dec-line:
+  text: "Number line from {lo} to {hi} in {n} small steps. The flag is {k} small steps from the start."
+  level: "3"
 ui.widget.at.count.tile:
   text: "1 tile"
   level: "2"
@@ -3380,3 +3401,11 @@ ui.gift.caption:
 ui.milestone.caption:
   text: "Treasure chest"
   level: K
+# K02 slice 7c (#17): a decimal said as the fraction it is (03 §8.3), on a compare side or a
+# hundredths line: "five tenths", "forty-five hundredths", never "zero point".
+ui.widget.dec.1:
+  text: "{v|dec:1}"
+  level: "3"
+ui.widget.dec.2:
+  text: "{v|dec:2}"
+  level: "3"

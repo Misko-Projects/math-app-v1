@@ -18,6 +18,7 @@ import type {
   ResponseValue,
   TemplateId,
 } from '@number-island/shared';
+import { shownScale } from '@/ai/scale';
 
 export interface ExampleInput {
   templateId: TemplateId;
@@ -39,6 +40,8 @@ export type Rebuild = (
 type Sentence = (p: ParamValues, format: string) => string | null;
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** A sentence's param written as formatNumber writes it (its sentence checks it is a number). */
+const fmt = (v: unknown): string => formatNumber(v as number);
 
 /**
  * Sentences for the generators whose prompts need their picture (the shipped rules' formats).
@@ -46,30 +49,36 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
  * fewer or same); ordering, balance and the others use the rebuilt item's prompt.
  */
 const PARAM_SENTENCES: Readonly<Record<string, Sentence>> = {
-  'count.set': (p) => (num(p.n) === null ? null : `Counting ${p.n} things.`),
+  'count.set': (p) => (num(p.n) === null ? null : `Counting ${fmt(p.n)} things.`),
   'compare.sets': (p, format) => {
     if (format !== 'compare' || num(p.a) === null || num(p.b) === null) return null;
-    if (p.ask === 'same') return `Do the groups of ${p.a} and ${p.b} have the same?`;
-    if (p.ask === 'fewer') return `Which group has fewer, ${p.a} or ${p.b}?`;
+    if (p.ask === 'same') return `Do the groups of ${fmt(p.a)} and ${fmt(p.b)} have the same?`;
+    if (p.ask === 'fewer') return `Which group has fewer, ${fmt(p.a)} or ${fmt(p.b)}?`;
     return p.ask === undefined || p.ask === 'more'
-      ? `Which group has more, ${p.a} or ${p.b}?`
+      ? `Which group has more, ${fmt(p.a)} or ${fmt(p.b)}?`
       : null;
   },
   'compare.numbers': (p, format) => {
     if (format !== 'compare' || num(p.a) === null || num(p.b) === null) return null;
-    if (p.ask === 'symbol') return `Which sign goes between ${p.a} and ${p.b}?`;
-    if (p.ask === 'fewer') return `Which is less, ${p.a} or ${p.b}?`;
-    return p.ask === undefined || p.ask === 'more' ? `Which is greater, ${p.a} or ${p.b}?` : null;
+    if (p.ask === 'symbol') return `Which sign goes between ${fmt(p.a)} and ${fmt(p.b)}?`;
+    if (p.ask === 'fewer') return `Which is less, ${fmt(p.a)} or ${fmt(p.b)}?`;
+    return p.ask === undefined || p.ask === 'more'
+      ? `Which is greater, ${fmt(p.a)} or ${fmt(p.b)}?`
+      : null;
   },
-  'pv.number': (p) => (num(p.n) === null ? null : `Showing the number ${p.n}.`),
+  'pv.number': (p) => (num(p.n) === null ? null : `Showing the number ${fmt(p.n)}.`),
   'story.addsub': (p) =>
-    num(p.a) === null || num(p.b) === null ? null : `A story problem with ${p.a} and ${p.b}.`,
+    num(p.a) === null || num(p.b) === null
+      ? null
+      : `A story problem with ${fmt(p.a)} and ${fmt(p.b)}.`,
   'story.twostep': (p) =>
     num(p.a) === null || num(p.b) === null || num(p.c) === null
       ? null
-      : `A two-step story problem with ${p.a}, ${p.b} and ${p.c}.`,
+      : `A two-step story problem with ${fmt(p.a)}, ${fmt(p.b)} and ${fmt(p.c)}.`,
   'story.muldiv': (p) =>
-    num(p.a) === null || num(p.b) === null ? null : `A story problem with ${p.a} and ${p.b}.`,
+    num(p.a) === null || num(p.b) === null
+      ? null
+      : `A story problem with ${fmt(p.a)} and ${fmt(p.b)}.`,
 };
 
 const FALLBACK_QUESTION = 'A question on this skill.';
@@ -85,8 +94,16 @@ function sameParams(recorded: ParamValues, rebuilt: ParamValues): boolean {
   return Object.entries(recorded).every(([k, v]) => rebuilt[k] === v);
 }
 
+/**
+ * A number as a parent reads it: a true minus sign (U+2212) and thousands commas from 1,000, as
+ * the stretch rows draw them (#17 slices 7a, 7b): "−14", "9,999", "0.47".
+ */
 function formatNumber(n: number): string {
-  return Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000);
+  const v = Number.isInteger(n) ? n : Math.round(n * 1000) / 1000;
+  const abs = Math.abs(v);
+  const digits =
+    Number.isSafeInteger(abs) && abs >= 1000 ? abs.toLocaleString('en-US') : String(abs);
+  return v < 0 ? `−${digits}` : digits;
 }
 
 function listNumbers(values: readonly number[]): string {
@@ -129,15 +146,16 @@ function answeredText(
   item: GeneratedItem | null,
   params: ParamValues,
 ): string {
+  const scale = shownScale(item?.widget);
   switch (response.kind) {
     case 'number':
-      return `Answered ${formatNumber(response.value)}`;
+      return `Answered ${formatNumber(response.value / scale)}`;
     case 'numbers':
       return response.values.length > 0
         ? `Answered ${listNumbers(response.values)}`
         : 'Gave a different answer';
     case 'placement':
-      return `Put the dot at ${formatNumber(response.value)}`;
+      return `Put the dot at ${formatNumber(response.value / scale)}`;
     case 'choice': {
       const label = choiceLabel(item, params, response.id);
       return label ? `Chose ${label}` : 'Chose a different answer';
@@ -197,7 +215,9 @@ export function exampleText(
       question = null;
     }
   }
-  if (!readable(question) && item && readable(item.prompt.text)) question = item.prompt.text;
+  // The prompt's negatives get the true minus sign too ("Put −4 on the path", CMP.14).
+  if (!readable(question) && item && readable(item.prompt.text))
+    question = item.prompt.text.replace(/(^|[^\w])-(?=\d)/g, '$1−');
   if (!readable(question)) question = FALLBACK_QUESTION;
   question = question.trim();
   if (!/[.?!]$/.test(question)) question = `${question}.`;
@@ -212,5 +232,5 @@ export function exampleText(
   const r = rightAnswer(item);
   return r === null
     ? `${question} ${answered}.`
-    : `${question} ${answered}; the answer is ${formatNumber(r)}.`;
+    : `${question} ${answered}; the answer is ${formatNumber(r / shownScale(item?.widget))}.`;
 }

@@ -88,6 +88,35 @@ describe('answer-leak guard (attempt 1)', () => {
     expect(leaksAnswer('It shows seven thirty.', '7:30')).toBe(true);
     expect(leaksAnswer('Which hand is on 7?', '7:30')).toBe(false);
   });
+  it('rejects a decimal said as tenths or hundredths (#17 slice 7c)', () => {
+    expect(leaksAnswer('Try three tenths.', '0.3')).toBe(true);
+    expect(leaksAnswer('Try thirty hundredths.', '0.3')).toBe(true);
+    expect(leaksAnswer('It is forty-seven hundredths.', '0.47')).toBe(true);
+    expect(leaksAnswer('Four tenths and seven hundredths.', '0.47')).toBe(true);
+    expect(leaksAnswer('Five tenths.', '0.5')).toBe(true);
+    expect(leaksAnswer('Fifty hundredths.', '0.5')).toBe(true);
+    expect(leaksAnswer('Five hundredths.', '0.05')).toBe(true);
+    // A hint that names the unit without the answer stays.
+    expect(leaksAnswer('Count the tenths from 0 to the flag.', '0.3')).toBe(false);
+    expect(leaksAnswer('Write both numbers in hundredths first.', '0.47')).toBe(false);
+    expect(leaksAnswer('Count four tenths, then the hundredths.', '0.47')).toBe(false);
+  });
+  it('rejects a decimal said with "point" (review R2)', () => {
+    expect(leaksAnswer('Try zero point three.', '0.3')).toBe(true);
+    expect(leaksAnswer('It is point three.', '0.3')).toBe(true);
+    expect(leaksAnswer('It is zero point four seven.', '0.47')).toBe(true);
+    expect(leaksAnswer('It is zero point forty-seven.', '0.47')).toBe(true);
+    expect(leaksAnswer('Zero point zero five.', '0.05')).toBe(true);
+    expect(leaksAnswer('Two point five.', '2.5')).toBe(true);
+    // Another decimal, or "point" as an ordinary word, stays.
+    expect(leaksAnswer('Is it more than zero point four?', '0.47')).toBe(false);
+    expect(leaksAnswer('Point to the flag, then count.', '0.3')).toBe(false);
+    expect(leaksAnswer('At this point, count the tenths.', '0.3')).toBe(false);
+    // The validator rejects them on the first attempt, with the answer the child typed.
+    const line = input({ correctAnswer: '0.47', childResponse: '0.74' });
+    expect(reasonOf(text('Try zero point four seven.'), line)).toBe('answer_leak');
+    expect(reasonOf(text('Try 0.47.'), line)).toBe('answer_leak');
+  });
   it('rejects fractions, o’clock times and money said in words', () => {
     expect(leaksAnswer('It is one half.', '1/2')).toBe(true);
     // Spoken forms of shipped answers (FRA.03 halves, TIM.02 half hours, quarter hours).

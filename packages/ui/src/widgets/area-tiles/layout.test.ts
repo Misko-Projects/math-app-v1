@@ -13,6 +13,7 @@ import {
   askPlanFor,
   cellsBetween,
   cutLines,
+  decimalRowWords,
   firstLine,
   innerGridSegments,
   lineFromStroke,
@@ -102,6 +103,30 @@ describe('area-tiles geometry', () => {
   it('lists the cells and the squares in each row', () => {
     expect(regionCells(L)).toHaveLength(10);
     expect(rowCounts(L)).toEqual([2, 4, 4]);
+  });
+
+  it('names decimal grid rows with no count: no number but the row index (#17 7c)', () => {
+    const grid = (h: number) => ({ w: 10, h: 10, mask: '1'.repeat(h) + '0'.repeat(100 - h) });
+    const words = (h: number) =>
+      decimalRowWords(grid(h), 'Square', (key, i) =>
+        key === 'ui.widget.at.row.full' ? `Row ${i} is full` : `Row ${i}, one by one`,
+      );
+    expect(words(30)).toEqual(['Row 1 is full', 'Row 2 is full', 'Row 3 is full']);
+    expect(words(5)).toEqual(['Row 1, one by one', ...Array(5).fill('Square')]);
+    expect(words(47).slice(0, 5)).toEqual([
+      'Row 1 is full',
+      'Row 2 is full',
+      'Row 3 is full',
+      'Row 4 is full',
+      'Row 5, one by one',
+    ]);
+    expect(words(47).filter((w) => w === 'Square')).toHaveLength(7);
+    // The only numbers named are row indexes 1–10, never the count of a row or of the grid.
+    for (let h = 1; h <= 99; h += 1) {
+      const nums = words(h).join(' ').match(/\d+/g) ?? [];
+      const rows = Math.ceil(h / 10);
+      expect(nums.map(Number)).toEqual(Array.from({ length: rows }, (_, i) => i + 1));
+    }
   });
 
   it('outlines an L with six sides, and grids only its inside', () => {

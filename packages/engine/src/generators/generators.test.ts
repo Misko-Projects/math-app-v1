@@ -1185,6 +1185,7 @@ describe('registry', () => {
       'data.chart',
       'data.lineplot',
       'data.sort',
+      'dec.place',
       'div.share',
       'equality.eq',
       'estimate.quantity',

@@ -298,6 +298,17 @@ export function StimulusView({
           </div>
         );
       }
+      // A bar in tenths (DEC.01.t3, #17 slice 7c; no fraction row cuts in tenths) is named part by
+      // part, so a screen-reader user counts the shaded parts as a sighted child does.
+      const tenthsBar =
+        label === undefined && spec.shape === 'bar' && spec.parts === 10
+          ? [
+              t('ui.widget.frac.tenths-bar'),
+              ...Array.from({ length: 10 }, (_, i) =>
+                t(i < spec.shaded ? 'ui.widget.frac.part.shaded' : 'ui.widget.frac.part.empty'),
+              ),
+            ].join('. ')
+          : null;
       return (
         <div className={cls} data-kind="fraction">
           <FractionView
@@ -307,7 +318,7 @@ export function StimulusView({
             equalParts={spec.equalParts}
             maxWidth={Math.min(maxWidth, frame.width)}
             maxHeight={Math.min(maxHeight, frame.height)}
-            label={name}
+            label={tenthsBar ?? name}
           />
         </div>
       );
@@ -810,7 +821,11 @@ export function ExpressionView({
   const token = (tok: ExpressionToken, i: number): ReactNode => {
     switch (tok.t) {
       case 'num':
-        return <span className="ni-expr__num">{num(tok.v)}</span>;
+        return (
+          <span className="ni-expr__num">
+            {tok.places ? tok.v.toFixed(tok.places) : num(tok.v)}
+          </span>
+        );
       case 'op':
         return <span className="ni-expr__op">{OP_GLYPH[tok.v] ?? tok.v}</span>;
       case 'rel':

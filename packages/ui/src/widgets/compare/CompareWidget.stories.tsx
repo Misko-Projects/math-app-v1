@@ -728,6 +728,74 @@ export const NumeralSidesK: Story = {
   },
 };
 
+/** A decimal side as the DEC.03.t2 item writes it (`places` keeps a trailing zero: 0.50). */
+const decimal = (v: number, places: 1 | 2): StimulusSpec => ({
+  kind: 'expression',
+  expr: { tokens: [{ t: 'num', v, places }] },
+});
+const decimalPair: Config = { ...symbol, left: decimal(0.5, 1), right: decimal(0.25, 2) };
+const decimalEqual: Config = { ...symbol, left: decimal(0.5, 1), right: decimal(0.5, 2) };
+
+/**
+ * DEC.03.t2 (#17 slice 7c): 0.5 ? 0.25. Each side is named as written and read as a fraction
+ * ("five tenths", "twenty-five hundredths"), never "zero point five"; the symbol keys keep their size.
+ */
+export const DecimalSides: Story = {
+  render: inArea('tablet'),
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  args: { config: decimalPair, tier: 'abstract' },
+  play: async ({ canvasElement, args, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    const nums = [...root.querySelectorAll('.ni-expr__num')].map((n) => n.textContent);
+    await expect(nums).toEqual(['0.5', '0.25']);
+    await userEvent.click(canvas.getByRole('button', { name: 'Left side: 0.5' }));
+    await expect(audio.say).toHaveBeenCalledWith('ui.widget.dec.1', { v: 50 });
+    await userEvent.click(canvas.getByRole('button', { name: 'Right side: 0.25' }));
+    await expect(audio.say).toHaveBeenCalledWith('ui.widget.dec.2', { v: 25 });
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    const tiles = ['Less than', 'Equal to', 'Greater than'].map((n) =>
+      canvas.getByRole('button', { name: n }),
+    );
+    for (const tile of tiles) await expectTargetSize(tile, 'g1-up');
+    await userEvent.click(tiles[2] as HTMLElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'choice', id: '>' });
+  },
+};
+
+/**
+ * DEC.03.t2, the equal pair: 0.5 ? 0.50. The trailing zero is drawn; the two sides are named and
+ * spoken differently ("five tenths", "fifty hundredths"), so the speech never gives "=" away; the
+ * "=" key is at least 64 px each way.
+ */
+export const DecimalEqual: Story = {
+  render: inArea('tablet'),
+  parameters: { ui: { speakOnTap: true, audio: spyAudio() } },
+  args: { config: decimalEqual, tier: 'abstract' },
+  play: async ({ canvasElement, args, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    const nums = [...root.querySelectorAll('.ni-expr__num')].map((n) => n.textContent);
+    await expect(nums).toEqual(['0.5', '0.50']);
+    await userEvent.click(canvas.getByRole('button', { name: 'Left side: 0.5' }));
+    await expect(audio.say).toHaveBeenLastCalledWith('ui.widget.dec.1', { v: 50 });
+    await userEvent.click(canvas.getByRole('button', { name: 'Right side: 0.50' }));
+    await expect(audio.say).toHaveBeenLastCalledWith('ui.widget.dec.2', { v: 50 });
+    const eq = canvas.getByRole('button', { name: 'Equal to' });
+    const r = eq.getBoundingClientRect();
+    await expect(r.width).toBeGreaterThanOrEqual(64);
+    await expect(r.height).toBeGreaterThanOrEqual(64);
+    await userEvent.click(eq);
+    await userEvent.click(canvas.getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'choice', id: '=' });
+  },
+};
+
 /**
  * True or not? 3 + 4 = 7: yes (thumb up) or no (thumb down), with text labels from G1. The
  * thumbs never repeat the Check button's tick.

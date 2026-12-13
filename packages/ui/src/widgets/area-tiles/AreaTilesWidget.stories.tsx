@@ -540,6 +540,61 @@ export const DecimalGrid: Story = {
   },
 };
 
+const decimalOf = (h: number): Config => ({
+  ...decimal,
+  region: { w: 10, h: 10, mask: '1'.repeat(h) + '0'.repeat(100 - h) },
+});
+/** The grid's name: no count of a row or of the whole, only row indexes (#17 slice 7c). */
+const gridName = (root: HTMLElement) =>
+  root.querySelector('.ni-atw__board[role="img"]')?.getAttribute('aria-label') ?? '';
+
+/** DEC.02.t2 at 30 hundredths: three whole rows, named "is full", never "has 10" or 30. */
+export const DecimalGridRows: Story = {
+  args: { config: decimalOf(30), tier: 'pictorial' },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(all(root, '[data-cell]')).toHaveLength(30);
+    const name = gridName(root);
+    await expect(name).toContain('One whole');
+    await expect(name).toContain('Row 3 is full');
+    await expect(name.match(/\d+/g)?.map(Number)).toEqual([1, 2, 3]);
+    // The shaded part stands out from the whole (evidence check: sand on paper was about 1.1:1).
+    const lum = (el: Element | null, prop: 'fill' | 'stroke' = 'fill') => {
+      // "rgb(164, 190, 213)", or "color(srgb 0.46 0.34 0.23)" for a color-mix().
+      const css = getComputedStyle(el as Element)[prop];
+      const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(css);
+      const unit = srgb
+        ? srgb.slice(1, 4).map(Number)
+        : (css.match(/\d+/g) ?? []).slice(0, 3).map((v) => Number(v) / 255);
+      const [r, g, b] = unit.map((c) =>
+        c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+      ) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const cell = lum(root.querySelector('[data-cell]'));
+    const whole = lum(root.querySelector('.ni-atw__whole'));
+    await expect(ratio(whole, cell)).toBeGreaterThanOrEqual(1.6);
+    // Its grid lines can still be counted on the shaded part and on the paper (review R2).
+    const line = lum(root.querySelector('.ni-atw__gridline'), 'stroke');
+    await expect(ratio(line, cell)).toBeGreaterThanOrEqual(3);
+    await expect(ratio(line, whole)).toBeGreaterThanOrEqual(3);
+  },
+};
+
+/** DEC.02.t2 at 5 hundredths: no full row; the squares are named one by one, never "5". */
+export const DecimalGridPart: Story = {
+  args: { config: decimalOf(5), tier: 'pictorial' },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(all(root, '[data-cell]')).toHaveLength(5);
+    const name = gridName(root);
+    await expect(name).toContain('Row 1, one by one');
+    await expect(name.match(/\d+/g)?.map(Number)).toEqual([1]);
+    await expect(name.split('. ').filter((w) => w === 'Square')).toHaveLength(5);
+  },
+};
+
 /** `multiply` on the tablet. */
 export const TabletMultiply: Story = {
   render: inArea('tablet'),

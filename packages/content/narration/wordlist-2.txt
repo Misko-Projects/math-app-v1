@@ -1031,3 +1031,6 @@ marked
 colder
 lower
 remember
+# #17 slice 7c: tenths and hundredths
+decimal
+decimals

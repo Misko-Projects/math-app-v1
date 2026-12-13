@@ -16,6 +16,7 @@ import type {
 } from '@number-island/shared';
 import type { AiAsk } from '@/runner/TaskRunner';
 import { phraseIdsFor } from './phraseBank';
+import { shownScale } from './scale';
 
 export interface AiRequestContent {
   graph: Pick<SkillGraph, 'skills'>;
@@ -47,13 +48,18 @@ function writePair(form: NonNullable<ReturnType<typeof pairForm>>, a: number, b:
 
 /**
  * An answer or a response as the server reads it: a number, numbers, a choice id; else null. A
- * pair of numbers on a clock, fraction or money item is written as such (`pairForm`).
+ * pair of numbers on a clock, fraction or money item is written as such (`pairForm`). A number is
+ * written as the child saw and typed it (`shownScale`): the hundredths line sends "0.47", never
+ * its stored 47, so the answer-leak guard looks for the decimal a helper line could give away.
  */
 export function answerText(v: AnswerSpec | ResponseValue, widget?: WidgetConfig): string | null {
   switch (v.kind) {
     case 'number':
-    case 'placement':
-      return Number.isFinite(v.value) ? String(v.value) : null;
+    case 'placement': {
+      if (!Number.isFinite(v.value)) return null;
+      const scale = shownScale(widget);
+      return String(scale === 1 ? v.value : Number((v.value / scale).toFixed(2)));
+    }
     case 'numbers': {
       if (v.values.length === 0 || !v.values.every(Number.isFinite)) return null;
       const form = pairForm(widget);

@@ -18,8 +18,8 @@ import { itemSolution } from '../src/items/solution';
 import { compileFixture } from './fixture';
 
 const SLICE_7A = /^(PV\.2[0-3]|MDA\.23)\./;
-/** Slice 7b's templates (MUL.19, MUL.20, CMP.14) came later: not part of this fingerprint. */
-const LATER = /^(MUL\.(19|20)|CMP\.14)\./;
+/** Slices 7b (MUL.19, MUL.20, CMP.14) and 7c (DEC) came later: not part of this fingerprint. */
+const LATER = /^(MUL\.(19|20)|CMP\.14|DEC\.\d+)\./;
 
 /** Recorded on main 43e2cbc7 with this same function (897 templates). */
 const FINGERPRINT_ON_MAIN = 'bff5db3a0fcbbe60fbea3977588c81ffac4981c7849c19995514821df5258ee6';
