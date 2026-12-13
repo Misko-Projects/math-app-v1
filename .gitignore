@@ -9,6 +9,8 @@ coverage/
 .dev.vars
 .dev.vars.*
 .wrangler/
+# A second deployment's config holds its own database id (docs/DEPLOY.md).
+apps/api/wrangler.*.jsonc
 .DS_Store
 tmp/
 .narration-render.lock
