@@ -226,8 +226,8 @@ const SLICE_7B = ['MUL.19', 'MUL.20', 'CMP.14'] as const;
 const SLICE_7B_REACHED = ['MUL.19', 'CMP.14'] as const;
 /** Slice 7c (#17): the decimal stretch rows. DEC.01 needs FRA.10 and PV.05; DEC.02, DEC.03 follow. */
 const SLICE_7C = ['DEC.01', 'DEC.02', 'DEC.03'] as const;
-/** The slice 7c rows a grade 3 learner reaches within the readiness run (DEC.02, DEC.03 behind). */
-const SLICE_7C_REACHED = ['DEC.01'] as const;
+/** The slice 7c rows a grade 3 learner reaches within the readiness run: all three (11 of 12). */
+const SLICE_7C_REACHED = SLICE_7C;
 
 /** The model's view at a session start. */
 interface Flags {
@@ -803,8 +803,8 @@ describe('session simulation (04 §8)', () => {
       // MUL.20 sits behind MUL.19, itself a grade 4 stretch row: a grade 3 learner meets it only
       // after practising MUL.19, past this run. Reported in the share line, not asserted.
       slice('slice 7b stretch', SLICE_7B_REACHED);
-      // DEC.02 and DEC.03 sit behind DEC.01, itself a grade 4 stretch row: reported in the share
-      // line, not asserted.
+      // The decimal rows hang off FRA.10 and PV.05 (grade 3 and 2): 11 of 12 children meet all
+      // three within the run.
       slice('slice 7c stretch', SLICE_7C_REACHED);
       console.log(`session sim G3 readiness: ${stretchShare(r)}`);
     },
