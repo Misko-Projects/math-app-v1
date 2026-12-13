@@ -211,11 +211,29 @@ misconceptions:
       colder, even though seven is more than two.
     examples:
       - params:
-          { min: -10, max: 10, target: -7, warmer: 5, ticksEvery: 1, labelsEvery: 5, mode: place, vertical: true }
+          {
+            min: -10,
+            max: 10,
+            target: -7,
+            warmer: 5,
+            ticksEvery: 1,
+            labelsEvery: 5,
+            mode: place,
+            vertical: true,
+          }
         response: { kind: placement, value: -2 }
         match: true
       - params:
-          { min: -10, max: 10, target: -7, warmer: 5, ticksEvery: 1, labelsEvery: 5, mode: place, vertical: true }
+          {
+            min: -10,
+            max: 10,
+            target: -7,
+            warmer: 5,
+            ticksEvery: 1,
+            labelsEvery: 5,
+            mode: place,
+            vertical: true,
+          }
         response: { kind: placement, value: -7 }
         match: false
 
@@ -237,4 +255,3 @@ misconceptions:
       - params: { start: 1, step: 1, dir: -1, length: 1, hide: all-after, cross: zero }
         response: { kind: number, value: 0 }
         match: false
-

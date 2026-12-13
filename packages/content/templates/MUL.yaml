@@ -1149,4 +1149,3 @@ templates:
     narration:
       prompt: tp.MUL.20.t3.prompt
       hints: [h.mul.multidigit.places, h.mul.multidigit.each, h.mul.multidigit.add]
-

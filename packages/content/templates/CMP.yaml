@@ -921,4 +921,3 @@ templates:
     narration:
       prompt: tp.CMP.14.t5.prompt
       hints: [h.below-zero.less, h.below-zero.zero]
-
