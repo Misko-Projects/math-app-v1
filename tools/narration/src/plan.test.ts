@@ -42,6 +42,24 @@ describe('planClips', () => {
     expect(jobs[0]?.file).not.toBe(original.jobs[0]?.file);
   });
 
+  it('preserves stitched and sentence-final delivery when a fragment matches a number', () => {
+    const { jobs } = planClips({
+      narration: fixtureNarration(),
+      styles: new Map(),
+      provider: 'gemini',
+      encoding: encodingOf('opus'),
+      config: {
+        ...config,
+        gemini: {
+          ...config.gemini,
+          verbatim: { style: 'Read exactly', segments: ['three', 'three.'] },
+        },
+      },
+    });
+    expect(jobs.find((j) => j.id === 'num.3#0')?.styleText).toBe(config.styles.clip);
+    expect(jobs.find((j) => j.id === 'num.3.end#0')?.styleText).toBe(config.styles.end);
+  });
+
   it('keeps pronunciation hints specific to clip words', () => {
     const { jobs } = plan({
       'word.dime': { text: 'dime', clips: ['word.dime#0'] },

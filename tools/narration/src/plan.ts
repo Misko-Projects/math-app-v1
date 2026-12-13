@@ -146,7 +146,9 @@ export function planClips({ narration, styles, config, provider, encoding }: Pla
   const job = (id: string, text: string, voice: NarrationVoice, style: StyleKey): ClipJob => {
     const name = voiceName(config, provider, voice);
     let styleText =
-      verbatim && segmentsToReadExactly.has(text) ? verbatim.style : config.styles[style];
+      style !== 'clip' && style !== 'end' && verbatim && segmentsToReadExactly.has(text)
+        ? verbatim.style
+        : config.styles[style];
     // An isolated lowercase variable otherwise comes back as a consonant sound or a hum.
     if (provider === 'gemini' && /^word\.[a-z]#0$/.test(id) && /^[a-z]$/.test(text)) {
       styleText =

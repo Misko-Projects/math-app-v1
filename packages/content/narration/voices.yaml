@@ -14,6 +14,9 @@ gemini:
   # Without a language cue, the isolated coin name can sound like the Spanish verb.
   pronunciations:
     dime: American English, one syllable, rhymes with lime. Say just the word.
+    kilogram: Say only the English unit of mass, smoothly at an even pace with no pause inside the word.
+    small: Say only this one English word smoothly at an even pace. It rhymes with ball.
+    square centimeters: Say only this English unit of area as one smooth phrase at an even pace.
   # Read these segments exactly. Earlier takes completed the sentence or changed words.
   verbatim:
     style: Read the exact fragment only, with clear, warm, natural connected speech. Stop immediately after the last written word. Do not complete the sentence or add any words.
@@ -259,7 +262,6 @@ gemini:
       - "is right in the middle, so it goes up to"
       - "is the missing one."
       - "is the same as"
-      - "kilogram"
       - "little marks past the"
       - "long. The other is"
       - "make"
@@ -292,9 +294,7 @@ gemini:
       - "rows. Put the same number in each row until there are"
       - "shares them equally into"
       - "shells, finds"
-      - "small"
       - "small steps. The flag is"
-      - "square centimeters"
       - "square feet. One side is"
       - "squares wide and"
       - "squares, step 2 has"
