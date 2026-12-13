@@ -17,6 +17,7 @@ import {
   expectFitsArea,
   expectHandOffGlyphsOf,
   expectInside,
+  expectPointAfterZero,
   expectPointerOn,
   expectRingClear,
   expectTraceOrdered,
@@ -634,6 +635,7 @@ export const ReadHundredths: Story = {
     const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
     clearSpies(audio);
     const root = await findWidget(canvasElement, ROOT);
+    await expectPointAfterZero(root);
     for (const label of ['0.4', '0.45', '0.5'])
       await expect(within(root).getByText(label)).toBeInTheDocument();
     // A screen reader hears the ends, the steps and where the flag is, never 0.47 (review R1).

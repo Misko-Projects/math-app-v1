@@ -9,6 +9,7 @@ import {
 } from '../../test-support/storyHelpers';
 import { expectAreaFit, inArea } from '../../test-support/twoStepStory';
 import {
+  expectPointAfterZero,
   expectPointerOn,
   expectTraceOrdered,
   findWidget,
@@ -842,6 +843,7 @@ export const TenthsBarNamed: Story = {
   args: { config: tenthsBar(7), tier: 'pictorial' },
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
+    await expectPointAfterZero(root);
     const name =
       root.querySelector('[aria-label^="A bar in ten equal parts"]')?.getAttribute('aria-label') ??
       '';

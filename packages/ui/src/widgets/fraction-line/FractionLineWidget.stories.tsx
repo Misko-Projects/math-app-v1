@@ -16,6 +16,7 @@ import {
   spyAudio,
 } from '../../test-support/storyHelpers';
 import {
+  expectPointAfterZero,
   expectPointerOn,
   expectTraceOrdered,
   findWidget,
@@ -396,6 +397,7 @@ export const DecimalEntryEdges: Story = {
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
     const canvas = within(root);
+    await expectPointAfterZero(root);
     const dot = canvas.getByRole('button', { name: 'Dot' });
     await userEvent.click(dot);
     await expect(canvas.getByRole('button', { name: 'Your answer 0.' })).toBeVisible();

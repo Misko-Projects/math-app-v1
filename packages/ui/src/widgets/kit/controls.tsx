@@ -314,7 +314,7 @@ const ROWS: (PadKey | null)[][] = [
   ['1', '2', '3'],
   ['4', '5', '6'],
   ['7', '8', '9'],
-  ['.', '0', 'back'],
+  ['0', '.', 'back'],
 ];
 
 function BackspaceIcon() {

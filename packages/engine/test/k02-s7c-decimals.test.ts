@@ -156,6 +156,51 @@ describe('the grade-4 codes of #17 are each addressed by an authored skill', () 
   });
 });
 
+describe('the point key is a slice 7c key alone', () => {
+  // The pads put the point after 0 ("0 . ⌫"): no screen before slice 7c changes, because no
+  // template before it shows a point key (mirrors when each widget draws one).
+  it('no template before slice 7c shows a point key on seeds 1–9', () => {
+    const places = (v: number) => (Number.isInteger(v) ? 0 : 1);
+    const hasPoint = (w: Record<string, unknown>): boolean => {
+      if (w.format === 'number-pad')
+        return (w.blanks as { allowDecimal?: boolean }[]).some((b) => b.allowDecimal);
+      if (w.format === 'fraction-line') return Boolean(w.decimalLabels) && w.mode === 'read';
+      if (w.format === 'number-line-place' && w.mode !== 'place') {
+        const scale = w.valueScale as number;
+        const vals = [w.ticksEvery, w.labelsEvery, w.min, w.max, w.target].filter(
+          (x): x is number => typeof x === 'number',
+        );
+        return scale !== 1 || vals.some((x) => places(x / scale) > 0);
+      }
+      return false;
+    };
+    const found: string[] = [];
+    let drawn = 0;
+    for (const t of compileFixture().templates.filter((x) => !SLICE_7C.test(x.id))) {
+      for (let seed = 1; seed <= 9; seed += 1) {
+        let item: GeneratedItem;
+        try {
+          item = generateItem(t, seed);
+        } catch {
+          continue;
+        }
+        drawn += 1;
+        if (hasPoint(item.widget as unknown as Record<string, unknown>))
+          found.push(`${t.id} seed ${seed}`);
+      }
+    }
+    expect(drawn).toBeGreaterThan(8000);
+    expect(found).toEqual([]);
+    // The check sees the point key where slice 7c shows one.
+    const dec = slice().filter((t) =>
+      [1, 2, 3].some((s) =>
+        hasPoint(generateItem(t, s).widget as unknown as Record<string, unknown>),
+      ),
+    );
+    expect(dec.map((t) => t.id)).toEqual(expect.arrayContaining(['DEC.01.t2', 'DEC.03.t1']));
+  });
+});
+
 describe('the bar named part by part is the decimal bar alone', () => {
   it('no template before slice 7c draws a bar in ten parts, on seeds 1–9 or in a hint', () => {
     const tenParts = (s: unknown): boolean => {
