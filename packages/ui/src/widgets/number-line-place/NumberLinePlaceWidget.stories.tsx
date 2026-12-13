@@ -610,6 +610,45 @@ export const Hundredths: Story = {
   },
 };
 
+/** DEC.03.t1 (#17 slice 7c): one tenth to the next in hundredths, the flag at 0.47. */
+const readHundredths: Config = {
+  ...read,
+  min: 40,
+  max: 50,
+  ticksEvery: 1,
+  labelsEvery: 5,
+  target: 47,
+  snap: 'tick',
+  valueScale: 100,
+};
+const hundredthsDemo: WidgetDemo = createDemoController({ strict: true });
+
+/**
+ * DEC.03.t1: a shown tick is read as a fraction with the places the line is written in ("forty-five
+ * hundredths", "four tenths"), never "zero point four five"; ".47" typed submits 47 hundredths.
+ */
+export const ReadHundredths: Story = {
+  parameters: { ui: { audio: spyAudio() } },
+  args: { config: readHundredths, demo: hundredthsDemo },
+  play: async ({ canvasElement, args, parameters }) => {
+    const audio = parameters.ui.audio as ReturnType<typeof spyAudio>;
+    clearSpies(audio);
+    const root = await findWidget(canvasElement, ROOT);
+    for (const label of ['0.4', '0.45', '0.5'])
+      await expect(within(root).getByText(label)).toBeInTheDocument();
+    await hundredthsDemo.play({ op: 'show-tick', args: { at: 45 } });
+    await expect(audio.say).toHaveBeenLastCalledWith('ui.widget.dec.2', { v: 45 });
+    await hundredthsDemo.play({ op: 'show-tick', args: { at: 40 } });
+    await expect(audio.say).toHaveBeenLastCalledWith('ui.widget.dec.1', { v: 40 });
+    await expect(audio.sayPhrases).not.toHaveBeenCalled();
+    for (const k of ['.', '4', '7'])
+      await userEvent.click(root.querySelector(`.ni-pad__key[data-key="${k}"]`) as HTMLElement);
+    await expect(root.querySelector('.ni-nlp__readout')).toHaveTextContent('0.47');
+    await userEvent.click(checkBtn(root));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 47 });
+  },
+};
+
 /** Read: an arrow points at 13; type it. A double Enter and Check inside 400 ms submit once. */
 export const Read: Story = {
   args: { config: read },

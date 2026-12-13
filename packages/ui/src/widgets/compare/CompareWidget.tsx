@@ -215,9 +215,28 @@ function RowPointer() {
 
 /** The single number a side shows as a numeral (spoken on tap), or null. */
 function sideNumeral(s: StimulusSpec): number | null {
+  return sideNum(s)?.v ?? null;
+}
+
+function sideNum(s: StimulusSpec): { v: number; places?: 1 | 2 } | null {
   if (s.kind !== 'expression') return null;
   const [tok, ...rest] = s.expr.tokens;
-  return tok?.t === 'num' && rest.length === 0 ? tok.v : null;
+  return tok?.t === 'num' && rest.length === 0 ? tok : null;
+}
+
+/**
+ * A decimal side under 10 (DEC.03, #17 slice 7c) as written ("0.5", "0.50") and in hundredths with
+ * its places, so it is read as a fraction ("five tenths", "fifty hundredths"; 03 §8.3), never as
+ * "zero point five". Null for a whole number.
+ */
+export function sideDecimal(
+  s: StimulusSpec,
+): { text: string; hundredths: number; places: 1 | 2 } | null {
+  const tok = sideNum(s);
+  if (!tok || (Number.isInteger(tok.v) && !tok.places) || tok.v < 0 || tok.v >= 10) return null;
+  const hundredths = Math.round(tok.v * 100);
+  const places = tok.places ?? (hundredths % 10 === 0 ? 1 : 2);
+  return { text: (hundredths / 100).toFixed(places), hundredths, places };
 }
 
 /** The fraction a side shows as one stacked fraction (a single `frac` token), or null. */
@@ -1112,6 +1131,11 @@ export function CompareWidget({
    * read off the line, so speaking it would give the answer away (the side still picks).
    */
   const sideSpeech = (spec: StimulusSpec): { name: string; speak: () => void } | null => {
+    const dec = sideDecimal(spec);
+    if (dec) {
+      const key = `ui.widget.dec.${dec.places}`;
+      return { name: dec.text, speak: () => say(key, { v: dec.hundredths }) };
+    }
     const n = sideNumeral(spec);
     if (n !== null)
       return { name: formatNumeral(n, config.groupThousands === true), speak: () => sayNumber(n) };

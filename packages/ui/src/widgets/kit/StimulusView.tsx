@@ -810,7 +810,11 @@ export function ExpressionView({
   const token = (tok: ExpressionToken, i: number): ReactNode => {
     switch (tok.t) {
       case 'num':
-        return <span className="ni-expr__num">{num(tok.v)}</span>;
+        return (
+          <span className="ni-expr__num">
+            {tok.places ? tok.v.toFixed(tok.places) : num(tok.v)}
+          </span>
+        );
       case 'op':
         return <span className="ni-expr__op">{OP_GLYPH[tok.v] ?? tok.v}</span>;
       case 'rel':

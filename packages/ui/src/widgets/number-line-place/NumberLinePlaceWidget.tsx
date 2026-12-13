@@ -480,7 +480,7 @@ export function NumberLinePlaceWidget({
   demo,
 }: WidgetProps<Config>) {
   const t = useNarrationText();
-  const { sayNumber } = useSpeech();
+  const { say, sayNumber } = useSpeech();
   const { speakOnTap, ageMode } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
@@ -492,6 +492,16 @@ export function NumberLinePlaceWidget({
   const mode = c.mode;
   const vertical = c.vertical;
   const showValue = (v: number) => v / c.valueScale;
+  /**
+   * Says a value on the line. Hundredths (`valueScale: 100`, DEC.03) are read as fractions with
+   * the places the line is written in ("forty-five hundredths", "four tenths"; 03 §8.3, #17
+   * slice 7c), never "zero point four five"; whole numbers as numbers.
+   */
+  const sayValue = (v: number) => {
+    if (c.valueScale !== 100) return sayNumber(v);
+    const h = Math.abs(Math.round(v));
+    say(`ui.widget.dec.${h % 10 === 0 ? 1 : 2}`, { v: h });
+  };
 
   // Child state (the model builds the response from it at "check").
   const [placed, setPlaced] = useState<number | null>(null);
@@ -556,7 +566,7 @@ export function NumberLinePlaceWidget({
     disabled: !interactive || mode !== 'place',
     trace,
     onSelect: (item) => {
-      if (item && speakOnTap && !c.hideTarget) sayNumber(showValue(c.target));
+      if (item && speakOnTap && !c.hideTarget) sayValue(c.target);
     },
     onPlace: ({ via }) => {
       const raw =
@@ -670,7 +680,7 @@ export function NumberLinePlaceWidget({
     if (!interactive) return;
     trace('tap', id);
     const b = c.benchmarks?.[id === 'b0' ? 0 : 1];
-    if (speakOnTap && b !== undefined) sayNumber(showValue(b));
+    if (speakOnTap && b !== undefined) sayValue(b);
     setChoice(id);
   };
 
@@ -759,7 +769,7 @@ export function NumberLinePlaceWidget({
           if (at === null || at < c.min || at > c.max) return;
           setShownTicks((prev) => (prev.includes(at) ? prev : [...prev, at]));
           setPulse(at);
-          sayNumber(showValue(at));
+          sayValue(at);
           await pause(reduced ? 0 : 900);
           if (alive.current) setPulse(null);
         } else if (action.op === 'count-ticks') {
