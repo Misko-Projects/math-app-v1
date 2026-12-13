@@ -56,6 +56,31 @@ describe('every shipped misconception example', () => {
     );
     expect(text).toMatch(/^[A-Z0-9].*[.]$/);
     expect(text).not.toMatch(UNREADABLE);
+    // A true minus sign and thousands commas, as the stretch rows draw them (#17 slices 7a, 7b).
+    expect(text).not.toMatch(/-\d/);
+    expect(text).not.toMatch(/\d{4}/);
+  });
+});
+
+describe('numbers as the stretch rows write them (#17)', () => {
+  const gone = (value: number) =>
+    exampleText(
+      {
+        templateId: 'GONE.01.t9' as ItemTemplate['id'],
+        seed: 1,
+        params: {},
+        response: { kind: 'number', value },
+      },
+      templates,
+      rebuild,
+    );
+
+  it('a negative with U+2212, thousands with commas, decimals as they are', () => {
+    expect(gone(-14)).toBe('A question on this skill. Answered −14.');
+    expect(gone(9999)).toBe('A question on this skill. Answered 9,999.');
+    expect(gone(-1200)).toBe('A question on this skill. Answered −1,200.');
+    expect(gone(0.47)).toBe('A question on this skill. Answered 0.47.');
+    expect(gone(999)).toBe('A question on this skill. Answered 999.');
   });
 });
 

@@ -85,7 +85,10 @@ function multiRule(id: string, slips: Slips): MisconceptionRule {
   };
 }
 
-/** The product with every part of ten or more multiplied without its zeros. */
+/**
+ * A typed tens partial without its zero (4 × 30 typed as 12): only a partial product the item
+ * asks for on its own, of a part of ten or more, in a two-part split. Never the product or total.
+ */
 export const multiTensDropped = multiRule(
   'tensDropped',
   twoParts((m, x) => {
