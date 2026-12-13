@@ -138,11 +138,20 @@ export interface Plan {
 /** Plans every clip of the content build, sorted by clip id. Throws if ids drift from the compiler. */
 export function planClips({ narration, styles, config, provider, encoding }: PlanInput): Plan {
   const model = modelFor(config, provider);
+  // Match the spoken segment so every alias gets the same corrected take and cache URL.
+  const verbatim = provider === 'gemini' ? config.gemini.verbatim : undefined;
+  const segmentsToReadExactly = new Set(verbatim?.segments);
   const jobs: ClipJob[] = [];
   const silent: ClipId[] = [];
   const job = (id: string, text: string, voice: NarrationVoice, style: StyleKey): ClipJob => {
     const name = voiceName(config, provider, voice);
-    const styleText = config.styles[style];
+    let styleText =
+      verbatim && segmentsToReadExactly.has(text) ? verbatim.style : config.styles[style];
+    // An isolated lowercase variable otherwise comes back as a consonant sound or a hum.
+    if (provider === 'gemini' && /^word\.[a-z]#0$/.test(id) && /^[a-z]$/.test(text)) {
+      styleText =
+        'Say only the American English name of the letter, clearly, as in the alphabet. Do not sound it out.';
+    }
     const hash = clipHash({
       provider,
       model,
@@ -182,7 +191,7 @@ export function planClips({ narration, styles, config, provider, encoding }: Pla
         silent.push(id);
         continue;
       }
-      const words = tidy(authoredSay ? segment.text : speakSymbols(segment.text));
+      const words = tidy(authoredSay ? segment.text : speakSymbols(segment.text, follows));
       jobs.push(job(id, words, voice, style));
     }
     if (ids.join('\n') !== expected.join('\n')) {

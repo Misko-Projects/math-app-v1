@@ -39,7 +39,15 @@ const clipSetList = z.array(z.enum(CLIP_SET_NAMESPACES));
 export const voicesConfigSchema = z
   .object({
     provider: providerSchema,
-    gemini: providerConfig,
+    gemini: providerConfig.extend({
+      verbatim: z
+        .object({
+          style: z.string().min(1),
+          segments: z.array(z.string().min(1)),
+        })
+        .strict()
+        .optional(),
+    }),
     kokoro: providerConfig,
     /**
      * Clip sets rendered again in the guide's and Glim's own voices, as `guide:<clip id>` (02 §5.5,

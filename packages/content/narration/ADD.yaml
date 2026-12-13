@@ -24,6 +24,7 @@ sk.ADD.17.intro:
   text: "Adding nine? Add ten, then take one away!"
 sk.ADD.18.intro:
   text: "Take away to get back to ten first. Then take away more."
+  say: "First, subtract enough to get to ten. Then take away the rest."
 sk.ADD.19.intro:
   text: "Count up from the small number to the big one. Stop at ten on the way!"
 sk.ADD.24.intro:

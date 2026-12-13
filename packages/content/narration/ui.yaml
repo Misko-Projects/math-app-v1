@@ -357,9 +357,11 @@ ui.widget.bar.from-first:
 # K02 slice 6f (#17): the area model (MUL.23), a rectangle with its sides and area.
 ui.widget.am.unit.ft:
   text: "ft"
+  say: "feet"
   level: "3"
 ui.widget.am.unit.m:
   text: "m"
+  say: "meters"
   level: "3"
 ui.widget.am.sq.ft:
   text: "square feet"
@@ -1035,6 +1037,7 @@ ui.widget.btb.exact.ones:
   level: K
 ui.widget.btb.exact.ones-one:
   text: "Take 1 one"
+  say: "Take a single one."
   level: K
 # Decimals (wholeIs: flat): the flat is one whole, the rod a tenth, the unit a hundredth.
 # A decimal value read aloud (the goal, a count-by step): 1.25 is "1 and 25 hundredths". The
@@ -1199,6 +1202,7 @@ ui.widget.btt.back.tens:
   level: K
 ui.widget.btt.back.ones:
   text: "Put a one back"
+  say: "Put one block back."
   level: K
 ui.widget.btt.work:
   text: "Your work"
@@ -1799,6 +1803,7 @@ ui.widget.eg.note.empty:
   level: K
 ui.widget.eg.note.most:
   text: "You can not add more"
+  say: "No more will fit."
   level: K
 ui.widget.eg.task.total:
   text: "{n} in all"
@@ -2240,15 +2245,19 @@ ui.widget.at.count.lines:
   level: "2"
 ui.widget.at.len.sq-cm:
   text: "cm"
+  say: "centimeters"
   level: "2"
 ui.widget.at.len.sq-m:
   text: "m"
+  say: "meters"
   level: "2"
 ui.widget.at.len.sq-in:
   text: "in"
+  say: "inches"
   level: "2"
 ui.widget.at.len.sq-ft:
   text: "ft"
+  say: "feet"
   level: "2"
 ui.widget.at.where.square:
   text: "row {r}, square {c}"
@@ -2892,6 +2901,7 @@ ui.avatar.skinTone.s11:
   level: K
 ui.avatar.skinTone.s12:
   text: "Skin 12"
+  say: "Skin twelve"
   level: K
 ui.avatar.faceShape.round:
   text: "Round face"

@@ -96,8 +96,10 @@ tp.MUL.06.t4.prompt:
   text: "Turn it around. What number makes it true?"
 tp.MUL.13.t1.prompt:
   text: "Count by {b}s. How many in all?"
+  say: "Count by {b}. How many in all?"
 tp.MUL.13.t2.prompt:
   text: "Count the jumps by {f}s. How much is {a} times {b}?"
+  say: "Jump by {f}. How much is {a} times {b}?"
 tp.MUL.13.t3.prompt:
   text: "Skip-count to find the answer."
 tp.MUL.14.t1.prompt:

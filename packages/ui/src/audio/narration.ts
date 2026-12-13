@@ -268,12 +268,12 @@ export function spokenText(
   vars: Vars | undefined,
 ): string {
   const authoredSay = entry.say !== undefined;
-  const parts = splitLine(entry.say ?? entry.text).map((s) =>
+  const parts = splitLine(entry.say ?? entry.text).map((s, i) =>
     s.kind === 'slot'
       ? ` ${slotWords(narration, s.raw, vars)} `
       : authoredSay
         ? s.text
-        : speakSymbols(s.text),
+        : speakSymbols(s.text, i > 0),
   );
   return tidy(parts.join(''));
 }
@@ -337,7 +337,9 @@ const SYMBOLS: [RegExp, string][] = [
 ];
 
 /** 03 §8.4 spoken symbols, for lines without an authored `say`. */
-export function speakSymbols(text: string): string {
+export function speakSymbols(text: string, followsSlot = false): string {
+  // In "{n}? Try again." the leading question mark closes the preceding slot.
+  if (followsSlot && text.startsWith('?')) return `?${speakSymbols(text.slice(1))}`;
   return SYMBOLS.reduce((t, [re, word]) => t.replace(re, word), text);
 }
 

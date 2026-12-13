@@ -21,6 +21,27 @@ describe('planClips', () => {
     expect(byId.has('tp.ADD.08.t1.prompt#2')).toBe(false);
   });
 
+  it('does not insert "what number" at the end of a slot question', () => {
+    const q = { text: 'Is it {a}? Try ? next.', clips: ['q#0', '$a', 'q#1'] };
+    expect(plan({ q }).jobs.map((j) => j.text)).toEqual(['Is it', '? Try what number next.']);
+  });
+
+  it('shares corrected takes across aliases and invalidates cached recordings', () => {
+    const text = 'more than the';
+    const narration = { a: { text, clips: ['a#0'] }, b: { text, clips: ['b#0'] } };
+    const { jobs } = plan(narration);
+    expect(jobs[0]?.styleText).toBe(config.gemini.verbatim?.style);
+    expect(jobs[1]?.file).toBe(jobs[0]?.file);
+    const original = planClips({
+      narration,
+      styles: new Map(),
+      provider: 'gemini',
+      encoding: encodingOf('opus'),
+      config: { ...config, gemini: { model: config.gemini.model, voices: config.gemini.voices } },
+    });
+    expect(jobs[0]?.file).not.toBe(original.jobs[0]?.file);
+  });
+
   it('speaks math symbols when a line has no `say` (03 §8.4)', () => {
     const byId = new Map(plan().jobs.map((j) => [j.id, j]));
     expect(byId.get('tp.ADD.08.t4.prompt#0')?.text).toBe('plus');
