@@ -373,6 +373,19 @@ ui.widget.am.label.ft:
 ui.widget.am.label.m:
   text: "A rectangle {w} meters across and {h} meters down, with an area of {area} square meters."
   level: "3"
+# K02 slice 7b (#17): the split area model (MUL.19, MUL.20): its parts, never the whole product.
+ui.widget.am.and:
+  text: "and"
+  level: "3"
+ui.widget.am.split.true:
+  text: "A rectangle {h} down, split across into parts of {parts}. The parts are drawn to scale."
+  level: "3"
+ui.widget.am.split.schematic:
+  text: "A rectangle {h} down, split across into parts of {parts}. The parts are not drawn to scale."
+  level: "3"
+ui.widget.am.split.written:
+  text: "The part for {part} shows {product}."
+  level: "3"
 # The place-value chart (PvChartView, #17 slice 7a): its column names and its spoken name.
 ui.widget.pvc.place.ones:
   text: "ones"

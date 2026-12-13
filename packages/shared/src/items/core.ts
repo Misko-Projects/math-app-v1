@@ -700,7 +700,16 @@ export type StimulusSpec =
       w: number;
       h: number;
       unknown: 'w' | 'h' | 'area';
-      unit: 'ft' | 'm';
+      unit: 'ft' | 'm' | 'none';
+      /**
+       * #17 slice 7b (MUL.19, MUL.20): the side across split into `parts` (place values summing
+       * to w, largest first), each a felt part with its value over it and h beside the rectangle;
+       * no unit and no area drawn (`unit: 'none'`, `unknown: 'area'`). `scale: 'true'` draws the
+       * widths to scale with a tick every unit along the top; `schematic` steps the widths down by
+       * place and is plain (not to scale). `written`: the parts whose product h × part is written
+       * inside (hint pictures only).
+       */
+      split?: { parts: number[]; scale: 'true' | 'schematic'; written?: number[] };
     }
   | {
       /**
@@ -749,6 +758,9 @@ export type StimulusSpec =
 
 /** An area-model rectangle's side is at most this long (MUL.23: factors to 10). */
 export const AREA_MODEL_SIDE_MAX = 10;
+/** A split area model's side across (#17 slice 7b, MUL.20: to 9,999) and its most parts. */
+export const AREA_MODEL_SPLIT_W_MAX = 9999;
+export const AREA_MODEL_PARTS_MAX = 4;
 /** The most columns a `pv-chart` draws: ones to hundred thousands (#17 slice 7a). */
 export const PV_CHART_PLACES_MAX = 6;
 const numOrQ = z.union([z.number(), z.literal('?')]);
@@ -823,13 +835,31 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     .refine((c) => c.rows.every((n) => String(n).length <= c.places), 'a row wider than the chart')
     .refine((c) => (c.op === undefined) === (c.rows.length === 1), 'op needs exactly two rows')
     .refine((c) => c.mark === undefined || c.mark < c.places, 'mark outside the chart'),
-  z.object({
-    kind: z.literal('area-model'),
-    w: z.number().int().min(1).max(AREA_MODEL_SIDE_MAX),
-    h: z.number().int().min(1).max(AREA_MODEL_SIDE_MAX),
-    unknown: z.enum(['w', 'h', 'area']),
-    unit: z.enum(['ft', 'm']),
-  }),
+  z
+    .object({
+      kind: z.literal('area-model'),
+      w: z.number().int().min(1).max(AREA_MODEL_SPLIT_W_MAX),
+      h: z.number().int().min(1).max(AREA_MODEL_SIDE_MAX),
+      unknown: z.enum(['w', 'h', 'area']),
+      unit: z.enum(['ft', 'm', 'none']),
+      split: z
+        .object({
+          parts: z.array(z.number().int().min(1)).min(1).max(AREA_MODEL_PARTS_MAX),
+          scale: z.enum(['true', 'schematic']),
+          written: z.array(z.number().int().min(0)).optional(),
+        })
+        .optional(),
+    })
+    .refine(
+      (c) =>
+        c.split === undefined
+          ? c.w <= AREA_MODEL_SIDE_MAX && c.unit !== 'none'
+          : c.unit === 'none' &&
+            c.unknown === 'area' &&
+            c.split.parts.reduce((s, p) => s + p, 0) === c.w &&
+            (c.split.written ?? []).every((i) => i < (c.split?.parts.length ?? 0)),
+      'a split area model has no unit, asks the area, and its parts sum to w; a plain one is ≤ 10 a side',
+    ),
   z
     .object({
       kind: z.literal('grid-parts'),

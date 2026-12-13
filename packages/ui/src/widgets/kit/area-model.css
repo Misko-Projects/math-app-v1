@@ -54,3 +54,42 @@
   font-weight: 700;
   line-height: 1;
 }
+
+/*
+ * The split area model (#17 slice 7b: MUL.19, MUL.20): parts side by side in one felt rectangle,
+ * parted by a running stitch in sand thread. To scale, the top edge carries a short stitched tick
+ * every unit (`--am-unit` px apart), so it reads as measured; the schematic one stays plain.
+ */
+.ni-am__rect--split {
+  display: block;
+}
+.ni-am__part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ni-am__part:not([data-first]) {
+  border-left: var(--stitch-width) dashed var(--color-sand-deep);
+}
+.ni-am__rect--split[data-ticks="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 10px;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--am-unit) - var(--stitch-width)),
+    var(--felt-edge) calc(var(--am-unit) - var(--stitch-width)) var(--am-unit)
+  );
+  pointer-events: none;
+}

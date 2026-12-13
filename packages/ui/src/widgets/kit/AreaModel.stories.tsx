@@ -93,3 +93,99 @@ export const SmallestSideUnknown: Story = {
   render: () => <StimulusView spec={smallest} maxWidth={520} maxHeight={300} />,
   play: async ({ canvasElement }) => check(canvasElement, smallest),
 };
+
+// ---------- the split area model (#17 slice 7b: MUL.19, MUL.20) ----------
+
+type AreaSpec = Extract<StimulusSpec, { kind: 'area-model' }>;
+
+/** The drawn box of an element's own text (a label spans its whole part). */
+function textBox(el: Element): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return range.getBoundingClientRect();
+}
+
+/**
+ * Every numeral is 32 px and sits whole over or inside its own part with 12 px clear of the
+ * part's edges; to scale, each part's width is its share of the side within 2%; the name lists
+ * the parts, says whether they are to scale, and never states the whole product.
+ */
+async function checkSplit(root: HTMLElement, spec: AreaSpec) {
+  const split = spec.split as NonNullable<AreaSpec['split']>;
+  const pic = root.querySelector('.ni-am') as HTMLElement;
+  const rect = box(root.querySelector('.ni-am__rect'));
+  const parts = [...root.querySelectorAll<HTMLElement>('.ni-am__part')];
+  await expect(parts).toHaveLength(split.parts.length);
+  for (const [i, part] of parts.entries()) {
+    const p = part.getBoundingClientRect();
+    if (split.scale === 'true') {
+      const want = (split.parts[i] as number) / spec.w;
+      await expect(Math.abs(p.width / rect.width - want)).toBeLessThanOrEqual(0.02 * want + 0.005);
+    }
+    const label = root.querySelector(`.ni-am__side[data-part="${i}"]`) as HTMLElement;
+    for (const el of [label, part]) {
+      if (!el.textContent) continue;
+      await expect(Number.parseFloat(getComputedStyle(el).fontSize)).toBeGreaterThanOrEqual(32);
+      const tb = textBox(el);
+      await expect(tb.left - p.left).toBeGreaterThanOrEqual(12);
+      await expect(p.right - tb.right).toBeGreaterThanOrEqual(12);
+    }
+    // A product only where `written` says.
+    await expect(Boolean(part.textContent)).toBe((split.written ?? []).includes(i));
+  }
+  const name = pic.getAttribute('aria-label') ?? '';
+  await expect(name).toContain(split.scale === 'true' ? 'drawn to scale' : 'not drawn to scale');
+  await expect(name).not.toContain((spec.w * spec.h).toLocaleString('en-US'));
+  await expect(name).not.toContain(String(spec.w * spec.h));
+  await expect(getComputedStyle(root.querySelector('.ni-am__rect') as Element).boxShadow).toBe(
+    'none',
+  );
+  // Ticks only on the picture drawn to scale.
+  const ticks = getComputedStyle(root.querySelector('.ni-am__rect') as Element, '::before');
+  await expect(ticks.content !== 'none' && ticks.content !== '').toBe(split.scale === 'true');
+}
+
+const mul19: AreaSpec = {
+  kind: 'area-model',
+  w: 37,
+  h: 4,
+  unknown: 'area',
+  unit: 'none',
+  split: { parts: [30, 7], scale: 'true' },
+};
+/** MUL.19 in the number pad's picture box at 960 × 600 (440 × 230): 4 × 37 as 30 + 7, to scale. */
+export const SplitToScale: Story = {
+  render: () => <StimulusView spec={mul19} maxWidth={440} maxHeight={230} />,
+  play: async ({ canvasElement }) => checkSplit(canvasElement, mul19),
+};
+
+const mul19Hint: AreaSpec = { ...mul19, split: { parts: [30, 7], scale: 'true', written: [1] } };
+/** Its hint picture: the thinner part's product written in (28), the other part blank. */
+export const SplitToScaleHint: Story = {
+  render: () => <StimulusView spec={mul19Hint} maxWidth={440} maxHeight={230} />,
+  play: async ({ canvasElement }) => checkSplit(canvasElement, mul19Hint),
+};
+
+const mul20: AreaSpec = {
+  kind: 'area-model',
+  w: 9999,
+  h: 9,
+  unknown: 'area',
+  unit: 'none',
+  split: { parts: [9000, 900, 90, 9], scale: 'schematic' },
+};
+/** MUL.20's widest: 9 × 9,999 in four parts stepping down by place, not to scale. */
+export const SplitSchematic: Story = {
+  render: () => <StimulusView spec={mul20} maxWidth={440} maxHeight={230} />,
+  play: async ({ canvasElement }) => checkSplit(canvasElement, mul20),
+};
+
+const mul20Hint: AreaSpec = {
+  ...mul20,
+  split: { parts: [9000, 900, 90, 9], scale: 'schematic', written: [0] },
+};
+/** Its hint picture with the widest product written in (81,000). */
+export const SplitSchematicHint: Story = {
+  render: () => <StimulusView spec={mul20Hint} maxWidth={440} maxHeight={230} />,
+  play: async ({ canvasElement }) => checkSplit(canvasElement, mul20Hint),
+};
