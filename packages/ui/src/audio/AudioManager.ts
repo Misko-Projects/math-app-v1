@@ -101,6 +101,8 @@ export const LINE_START_DELAY_SEC = 0.02;
 const MAX_SFX_VOICES = 8;
 const SFX_RETRIGGER_SEC = 0.04;
 const RESUME_TIMEOUT_MS = 1500;
+/** Gestures that may resume audio in WebKit (a `touchend` anywhere; `click` for mouse). */
+const TAP_EVENTS = ['touchend', 'click'] as const;
 /** Longest wait for narration.json, the manifest or a line's clips before falling back. */
 export const LOAD_TIMEOUT_MS = 5000;
 
@@ -745,6 +747,16 @@ export class WebAudioManager implements AudioManager {
       // The OS suspended audio (e.g. Android backgrounded the tab): scheduled clips are frozen and
       // would never end, so settle every line now rather than leave callers waiting.
       this.cancelSpeech();
+      // iPad's `interrupted` (a call, Siri) and a suspended tab: the child's next tap anywhere
+      // resumes audio inside that gesture, without a trip back to the Profile Picker.
+      const doc = (globalThis as { document?: Document }).document;
+      if (next === 'locked' && doc) {
+        const tap = () => {
+          for (const t of TAP_EVENTS) doc.removeEventListener(t, tap, true);
+          void this.unlock();
+        };
+        for (const t of TAP_EVENTS) doc.addEventListener(t, tap, true);
+      }
     }
     if (next === 'running') this.#applyMusic();
   }

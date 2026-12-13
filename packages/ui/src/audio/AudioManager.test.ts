@@ -233,6 +233,31 @@ describe('unlock (06 §5)', () => {
     expect(events).toContainEqual({ type: 'state', state: 'locked' });
     expect(events).toContainEqual({ type: 'line-end', lineId: 1, reason: 'cancelled' });
   });
+
+  for (const tap of ['touchend', 'click'] as const) {
+    it(`after an iPad interruption, the next tap anywhere (${tap}) resumes audio`, async () => {
+      const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+      vi.stubGlobal('document', doc);
+      try {
+        const { manager, ctx } = await setup();
+        // WebKit's `interrupted` (a call, Siri) is not in the DOM typings.
+        ctx.simulateState('interrupted' as AudioContextState);
+        await flush();
+        expect(manager.state).toBe('locked');
+        const before = ctx.resumeCalls;
+        doc.dispatchEvent(new Event(tap));
+        await flush();
+        expect(ctx.resumeCalls).toBe(before + 1);
+        expect(manager.state).toBe('running');
+        // One tap is enough: the listener is gone afterwards.
+        doc.dispatchEvent(new Event(tap));
+        await flush();
+        expect(ctx.resumeCalls).toBe(before + 1);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  }
 });
 
 describe('clip stitching', () => {
