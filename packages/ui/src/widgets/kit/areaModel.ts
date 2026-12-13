@@ -147,7 +147,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /**
  * A split model's accessible name: the side down, the parts across and whether they are drawn to
- * scale, and any product written in a part. Never the whole product.
+ * scale, any product written in a part, and the part asked. Never the whole product.
  */
 export function describeSplitAreaModel(spec: AreaModelSpec, t: T, fmt: Fmt = groupAll): string {
   const split = spec.split;
@@ -164,7 +164,11 @@ export function describeSplitAreaModel(spec: AreaModelSpec, t: T, fmt: Fmt = gro
       product: fmt((split.parts[i] as number) * spec.h),
     }),
   );
-  return [head, ...written].join(' ');
+  const asked =
+    split.asked === undefined
+      ? []
+      : [t('ui.widget.am.split.asked', { part: fmt(split.parts[split.asked] as number) })];
+  return [head, ...written, ...asked].join(' ');
 }
 
 /** The picture's accessible name: both sides and the area with their units, "?" for the unknown. */

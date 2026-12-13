@@ -386,6 +386,9 @@ ui.widget.am.split.schematic:
 ui.widget.am.split.written:
   text: "The part for {part} shows {product}."
   level: "3"
+ui.widget.am.split.asked:
+  text: "The part for {part} is the missing one."
+  level: "3"
 # The place-value chart (PvChartView, #17 slice 7a): its column names and its spoken name.
 ui.widget.pvc.place.ones:
   text: "ones"

@@ -6352,6 +6352,30 @@ describe('stretch rows (#17 slice 7b): the evidence screens fit, no text under 1
     const id = 'MUL.20.t2';
     const item = engine.generateItemFromParams(tpl(id), { a: 2316, b: 4, blank: 1 });
     await withPicture(id, item, 'hint-written');
+    // The asked part (300) carries the "?", clear of its stitches (evidence R1).
+    const asked = document.querySelector<HTMLElement>(
+      '[data-testid="pier-hint-picture"] .ni-am__part[data-asked="true"]',
+    );
+    expect(asked?.dataset.part).toBe('1');
+    expect(asked?.textContent).toBe('?');
+  });
+
+  it('MUL.20.t2: the "?" fits the narrowest part, the ones (6 of 2,316 asked)', async () => {
+    await page.viewport(960, 600);
+    const id = 'MUL.20.t2';
+    const item = engine.generateItemFromParams(tpl(id), { a: 2316, b: 4, blank: 3 });
+    await withPicture(id, item, 'hint-asked-ones');
+    const part = document.querySelector<HTMLElement>(
+      '[data-testid="pier-hint-picture"] .ni-am__part[data-asked="true"]',
+    );
+    if (!part) throw new Error('no asked part');
+    const range = document.createRange();
+    range.selectNodeContents(part);
+    const glyph = range.getBoundingClientRect();
+    const box = part.getBoundingClientRect();
+    console.info(`s7b ones part ${box.width.toFixed(1)} px, "?" ${glyph.width.toFixed(1)} px`);
+    expect(glyph.left - box.left).toBeGreaterThanOrEqual(6);
+    expect(box.right - glyph.right).toBeGreaterThanOrEqual(6);
   });
 
   it('CMP.14.t2: the thermometer read, −14 typed with the Minus key', async () => {

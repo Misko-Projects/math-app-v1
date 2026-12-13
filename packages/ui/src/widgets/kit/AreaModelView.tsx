@@ -69,7 +69,7 @@ export function AreaModelView({
  * side down labelled once on the left, each part's value over it, a stitched seam between parts.
  * To scale (`scale: 'true'`) the top edge carries a stitched tick every unit, so it reads as a
  * measured picture; the schematic one stays plain felt. A product is written inside a part only
- * when `written` names it (hint pictures).
+ * when `written` names it (hint pictures); the part a hint is about (`asked`) shows "?".
  */
 function SplitAreaModel({
   spec,
@@ -130,9 +130,14 @@ function SplitAreaModel({
             className="ni-am__part"
             data-part={i}
             data-first={i === 0 ? 'true' : undefined}
+            data-asked={split.asked === i ? 'true' : undefined}
             style={{ left: p.x, width: p.w }}
           >
-            {written.has(i) ? groupAll((split.parts[i] as number) * spec.h) : null}
+            {written.has(i)
+              ? groupAll((split.parts[i] as number) * spec.h)
+              : split.asked === i
+                ? '?'
+                : null}
           </span>
         ))}
       </div>

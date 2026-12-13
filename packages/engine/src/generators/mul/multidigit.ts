@@ -55,8 +55,16 @@ export function toScale(a: number): boolean {
   return a >= 11 && a <= 99 && placeParts(a).every((p) => p * 6 >= a);
 }
 
-/** The split rectangle of b × a, with the parts at `written` showing their products. */
-export function splitPicture(a: number, b: number, written: number[] = []): StimulusSpec {
+/**
+ * The split rectangle of b × a, with the parts at `written` showing their products and the part
+ * at `asked` (the one a hint is about) marked "?".
+ */
+export function splitPicture(
+  a: number,
+  b: number,
+  written: number[] = [],
+  asked?: number,
+): StimulusSpec {
   return {
     kind: 'area-model',
     w: a,
@@ -67,6 +75,7 @@ export function splitPicture(a: number, b: number, written: number[] = []): Stim
       parts: placeParts(a),
       scale: a < 100 ? 'true' : 'schematic',
       ...(written.length > 0 ? { written } : {}),
+      ...(asked !== undefined ? { asked } : {}),
     },
   };
 }
@@ -188,7 +197,8 @@ export const mulMultidigit: GeneratorDef = {
           unusualOrder: false,
         },
         answer: { kind: 'number', value: partials[k] as number },
-        ...(pictureOk ? { overlay: splitPicture(a, b, [k === 0 ? 1 : 0]) } : {}),
+        // The asked part is marked "?": the card says "find the missing part" (evidence R1).
+        ...(pictureOk ? { overlay: splitPicture(a, b, [k === 0 ? 1 : 0], k) } : {}),
       });
     }
     const steps = params.steps === true;

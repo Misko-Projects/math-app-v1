@@ -162,6 +162,8 @@ describe('mul.multidigit', () => {
           if (overlay?.kind !== 'area-model') throw new Error('overlay');
           expect(overlay.split?.written).toHaveLength(1);
           expect(overlay.split?.written).not.toContain(blank);
+          // The part the card asks for is marked "?" (evidence R1).
+          expect(overlay.split?.asked).toBe(blank);
           // The worked-step hint never types the blank.
           const worked = item.hints.find((h) => h.level === 4);
           expect(JSON.stringify(worked?.actions ?? [])).not.toContain(String(asked[0]));

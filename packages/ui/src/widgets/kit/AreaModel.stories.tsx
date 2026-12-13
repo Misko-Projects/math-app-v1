@@ -130,10 +130,17 @@ async function checkSplit(root: HTMLElement, spec: AreaSpec) {
       await expect(tb.left - p.left).toBeGreaterThanOrEqual(12);
       await expect(p.right - tb.right).toBeGreaterThanOrEqual(12);
     }
-    // A product only where `written` says.
-    await expect(Boolean(part.textContent)).toBe((split.written ?? []).includes(i));
+    // A product only where `written` says; "?" only in the part asked, at the product's size.
+    const text = part.textContent ?? '';
+    await expect(Boolean(text)).toBe((split.written ?? []).includes(i) || split.asked === i);
+    await expect(text === '?').toBe(split.asked === i);
   }
   const name = pic.getAttribute('aria-label') ?? '';
+  if (split.asked !== undefined) {
+    await expect(name).toContain(
+      `The part for ${(split.parts[split.asked] as number).toLocaleString('en-US')} is the missing one.`,
+    );
+  }
   await expect(name).toContain(split.scale === 'true' ? 'drawn to scale' : 'not drawn to scale');
   await expect(name).not.toContain((spec.w * spec.h).toLocaleString('en-US'));
   await expect(name).not.toContain(String(spec.w * spec.h));
@@ -188,4 +195,28 @@ const mul20Hint: AreaSpec = {
 export const SplitSchematicHint: Story = {
   render: () => <StimulusView spec={mul20Hint} maxWidth={440} maxHeight={230} />,
   play: async ({ canvasElement }) => checkSplit(canvasElement, mul20Hint),
+};
+
+const mul20Asked: AreaSpec = {
+  ...mul20,
+  split: { parts: [9000, 900, 90, 9], scale: 'schematic', written: [0], asked: 3 },
+};
+/** A missing-part hint (evidence R1): the narrowest part, the ones, marked "?" (fits 12 px clear). */
+export const SplitSchematicAsked: Story = {
+  render: () => <StimulusView spec={mul20Asked} maxWidth={440} maxHeight={230} />,
+  play: async ({ canvasElement }) => checkSplit(canvasElement, mul20Asked),
+};
+
+const mul19Asked: AreaSpec = {
+  kind: 'area-model',
+  w: 48,
+  h: 9,
+  unknown: 'area',
+  unit: 'none',
+  split: { parts: [40, 8], scale: 'true', written: [0], asked: 1 },
+};
+/** MUL.19.t3's hint at the thinnest to-scale part (8 of 48): the "?" in the ones part. */
+export const SplitToScaleAsked: Story = {
+  render: () => <StimulusView spec={mul19Asked} maxWidth={440} maxHeight={230} />,
+  play: async ({ canvasElement }) => checkSplit(canvasElement, mul19Asked),
 };

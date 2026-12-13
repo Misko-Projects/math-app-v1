@@ -707,9 +707,10 @@ export type StimulusSpec =
        * no unit and no area drawn (`unit: 'none'`, `unknown: 'area'`). `scale: 'true'` draws the
        * widths to scale with a tick every unit along the top; `schematic` steps the widths down by
        * place and is plain (not to scale). `written`: the parts whose product h × part is written
-       * inside (hint pictures only).
+       * inside (hint pictures only). `asked`: the one part a hint is about, marked "?" (never
+       * written).
        */
-      split?: { parts: number[]; scale: 'true' | 'schematic'; written?: number[] };
+      split?: { parts: number[]; scale: 'true' | 'schematic'; written?: number[]; asked?: number };
     }
   | {
       /**
@@ -847,6 +848,7 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
           parts: z.array(z.number().int().min(1)).min(1).max(AREA_MODEL_PARTS_MAX),
           scale: z.enum(['true', 'schematic']),
           written: z.array(z.number().int().min(0)).optional(),
+          asked: z.number().int().min(0).optional(),
         })
         .optional(),
     })
@@ -857,7 +859,10 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
           : c.unit === 'none' &&
             c.unknown === 'area' &&
             c.split.parts.reduce((s, p) => s + p, 0) === c.w &&
-            (c.split.written ?? []).every((i) => i < (c.split?.parts.length ?? 0)),
+            (c.split.written ?? []).every((i) => i < (c.split?.parts.length ?? 0)) &&
+            (c.split.asked === undefined ||
+              (c.split.asked < c.split.parts.length &&
+                !(c.split.written ?? []).includes(c.split.asked))),
       // A split one: no unit, the area asked, parts summing to w. A plain one: ≤ 10 a side.
       'area-model split',
     ),
