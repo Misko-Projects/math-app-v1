@@ -6545,3 +6545,47 @@ describe.each(FIT_VIEWPORTS)('decimal rows (#17 slice 7c) at %s: evidence screen
     await screen(id, 'wrong-longer');
   });
 });
+
+// PV.22.t2 seed 102 (#17): 900,001–949,999 to the nearest 100,000 drew a line past 1,000,000 (the
+// 500-seed property check). The line now ends at 1,000,000. Its question, then the answer placed
+// with the worked solution's last line, fit at 960 × 600. `VITE_FIT_SHOTS=pv22` saves them.
+describe('PV.22.t2 seed 102: the rounding line ends at 1,000,000', () => {
+  const id = 'PV.22.t2';
+  const tpl = () => content.store.graph.templates[id] as ItemTemplate;
+  const nlp = () => document.querySelector<HTMLElement>('.ni-nlp');
+  async function screen(name: string) {
+    expect(await measure(id), name).toEqual([]);
+    for (let i = 0; i < 6; i += 1) await frame();
+    for (const scope of ['body', '.ni-widget']) {
+      const s = smallestText(scope);
+      console.info(`pv22 ${name} [${scope}]: smallest text ${s.px} px ("${s.what}")`);
+      expect(s.px, `${name}: "${s.what}"`).toBeGreaterThanOrEqual(14);
+    }
+    if (SHOTS.includes('pv22'))
+      await page.screenshot({ path: `__fit__/${id}-${name}-960x600.png` });
+  }
+
+  it('the question, then 900,000 placed with the solution line', async () => {
+    await page.viewport(960, 600);
+    const item = engine.generateItem(tpl(), 102);
+    if (item.widget.format !== 'number-line-place') throw new Error(id);
+    expect([item.widget.min, item.widget.max]).toEqual([880_000, 1_000_000]);
+    show(item, ageModeOf(tpl()));
+    await screen('seed102-question');
+    const root = nlp();
+    if (!root) throw new Error('no line');
+    // The numerals: both benchmarks, as on every other PV.22.t2 line, the last at its end.
+    const labels = [...root.querySelectorAll('text')].map((t) => t.textContent ?? '');
+    expect(labels).toEqual(['900,000', '1,000,000']);
+    (root.querySelector('.ni-nlp__marker') as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    for (let i = 0; i < 2; i += 1) await userEvent.keyboard('{ArrowRight}');
+    await userEvent.keyboard('{Enter}');
+    const placed = root.querySelector('.ni-nlp__anchor[data-placed="true"]');
+    expect(Number(placed?.getAttribute('data-value'))).toBe(900_000);
+    const last = engine.itemSolution(item).at(-1);
+    if (!last) throw new Error('no solution');
+    show(item, ageModeOf(tpl()), { line: { say: last.say, vars: last.vars } }, undefined, true);
+    await screen('seed102-placed');
+  });
+});

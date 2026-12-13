@@ -16,13 +16,14 @@
 // #17 slice 7a (PV.22): places 10,000 and 100,000 too; a number that rounds to 1,000,000 or more
 // is never drawn (a six-column chart cannot hold it, and no picture of this generator needs it).
 //   number-line-place  `place` mode: the child puts the rounded number on a line from b0 − place/2
-//                 to b1 + place/2 (ticks a tenth of `place`, labels every half place), snapping to
-//                 ticks: a placement within half a tick of `result` (#28: Treasure Beach's dig).
+//                 to b1 + place/2, never past 1,000,000 (ticks a tenth of `place`, labels every half
+//                 place), snapping to ticks: a placement within half a tick of `result` (#28: Treasure Beach's dig).
 //                 n is named in the prompt, not drawn (the widget has one target).
 // The number line with n between the two benchmarks is numberline.place `closer` (03 §5.5).
 // Feature values depend on the params only (the learner rebuilds them from params and seed).
 
 import type { LessonStep, ResponseValue } from '@number-island/shared';
+import { LINE_MAX_MAGNITUDE } from '../../formats/number-line-place';
 import { numberOptionId, optionNumber } from '../../formats/numeral-pick';
 import { digitCount } from '../../formats/types';
 import { correctFromAnswer, finish, type PartialOutput, pickVars, sampleAll } from '../common';
@@ -161,12 +162,19 @@ export const pvRound: GeneratorDef = {
       case 'number-line-place': {
         // Both benchmarks with half a place beyond them: 20 ticks (47: 35 … 55, labels 35, 40, 45,
         // 50, 55). Snapping to ticks, the tolerance is half a tick, so n itself is never accepted.
+        // A line never runs past LINE_MAX_MAGNITUDE: when b1 is 1,000,000 (PV.22, 900,001–949,999
+        // to the nearest 100,000) it ends there, at the benchmark, and starts a fifth of a place
+        // below b0 (880,000 … 1,000,000, 12 ticks), with numerals at the two benchmarks only. The
+        // wide "1,000,000" at the end narrows the line: numerals every half place, or a longer
+        // stretch below b0, would be thinned to 1,000,000 alone, leaving 900,000 unlabelled.
+        const end = b1 + place / 2;
+        const clipped = end > LINE_MAX_MAGNITUDE;
         const widget = {
           format: 'number-line-place' as const,
-          min: b0 - place / 2,
-          max: b1 + place / 2,
+          min: b0 - (clipped ? place / 5 : place / 2),
+          max: clipped ? b1 : end,
           ticksEvery: place / 10,
-          labelsEvery: place / 2,
+          labelsEvery: clipped ? place : place / 2,
           target: result,
           mode: 'place' as const,
           snap: 'tick' as const,
