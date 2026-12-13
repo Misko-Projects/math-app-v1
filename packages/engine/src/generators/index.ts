@@ -36,6 +36,7 @@ import { meaPerimeter } from './mea/perimeter';
 import { moneyCoins } from './money/coins';
 import { mulFacts } from './mul/facts';
 import { mulGroups } from './mul/groups';
+import { mulMultidigit } from './mul/multidigit';
 import { mulTens } from './mul/tens';
 import { numberlinePlace } from './numberline/place';
 import { parityEvenOdd } from './parity/evenodd';
@@ -111,6 +112,7 @@ const GENERATORS: GeneratorDef[] = [
   // K02 (#17) slice 3a: equal groups, arrays, even and odd, rectangles in rows and columns
   mulFacts,
   mulGroups,
+  mulMultidigit, // K02 (#17) slice 7b: many digits times one digit (MUL.19, MUL.20)
   mulTens,
   parityEvenOdd,
   geoPartition,

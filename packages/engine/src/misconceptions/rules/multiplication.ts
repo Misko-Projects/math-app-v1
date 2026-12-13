@@ -16,10 +16,12 @@
 //   partial product on a number-pad break-apart item; on a split array, one of the two parts the
 //   child's own line makes (rows × split, rows × (cols − split)).
 // Split arrays (array-build `split`) are read through their typed total (target.value).
+// Slice 7b: both rules also read mul.multidigit items (rules/multidigit.ts).
 
 import type { GeneratedItem, ResponseValue } from '@number-island/shared';
 import type { MisconceptionRule } from '../rules';
 import { askedNumbers, responseWith, rewritesAsked } from './asked';
+import { multiItem, multiPartialDropped, multiTensDropped } from './multidigit';
 
 interface Product {
   g: number;
@@ -169,12 +171,14 @@ function tens(item: GeneratedItem): { t: Product; dropped: number } | null {
 export const tensDropped: MisconceptionRule = {
   id: 'tensDropped',
   kind: 'answer',
-  applies: (item) => tens(item) !== null,
+  applies: (item) => tens(item) !== null || (multiTensDropped.applies?.(item) ?? false),
   predict(item) {
+    if (multiItem(item)) return multiTensDropped.predict?.(item) ?? null;
     const d = tens(item);
     return d ? withTotal(item, d.t, d.dropped) : null;
   },
   match(item, r) {
+    if (multiItem(item)) return multiTensDropped.match(item, r);
     const d = tens(item);
     return d !== null && totalIs(item, d.t, r, [d.dropped]);
   },
@@ -205,12 +209,14 @@ function partials(item: GeneratedItem, r?: ResponseValue): { t: Product; parts: 
 export const partialProductDropped: MisconceptionRule = {
   id: 'partialProductDropped',
   kind: 'answer',
-  applies: (item) => partials(item) !== null,
+  applies: (item) => partials(item) !== null || (multiPartialDropped.applies?.(item) ?? false),
   predict(item) {
+    if (multiItem(item)) return multiPartialDropped.predict?.(item) ?? null;
     const p = partials(item);
     return p ? withTotal(item, p.t, p.parts[0] as number) : null;
   },
   match(item, r) {
+    if (multiItem(item)) return multiPartialDropped.match(item, r);
     const p = partials(item, r);
     return p !== null && totalIs(item, p.t, r, p.parts);
   },
