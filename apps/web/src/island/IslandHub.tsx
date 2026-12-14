@@ -900,7 +900,7 @@ export function IslandHub({
         {/* The top row: All done (back to "Who is playing?") and the guide's line with its speaker,
             in the room left of the column. */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(var(--home-right)+var(--home-column)+12px)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
+          className="ni-home-top pointer-events-none absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-start gap-4 pr-[calc(var(--home-right)+var(--home-column)+12px)] pl-[max(1rem,env(safe-area-inset-left))] *:pointer-events-auto"
           data-room="top"
         >
           <div className="flex shrink-0 items-center gap-4">

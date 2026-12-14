@@ -297,7 +297,7 @@ function Picture({ art, size }: { art: string; size: number }) {
 /**
  * How far inside its cell a lone piece's drawing stays, in px. The card's bubble pads 8 px; its
  * stitch lies 5 + 2 px in from the outline, so 3 px in the cell keeps the drawing 4 px clear of
- * the stitch on every side.
+ * the stitch on every side. The story `LonePieceClearsTheStitch` asserts it against the CSS.
  */
 export const LONE_PIECE_CLEAR = 3;
 

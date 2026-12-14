@@ -180,6 +180,28 @@ export default function HomeTreats({
           ...(l.building ? { building: text(`game.building.${l.building}` as NarrationKey) } : {}),
         });
   const [chestWords, setChestWords] = useState<string | null>(null);
+  // The words' widest, in px: 20rem, or less where the column stands beside them (portrait, #236),
+  // so they wrap 12 px clear of the Storehouse instead of running under it. Measured when they show
+  // and again whenever the screen changes size while they do (a tablet turned to portrait).
+  const words = useRef<HTMLSpanElement>(null);
+  const [wordsRoom, setWordsRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!chestWords) return;
+    const measure = () => {
+      const el = words.current;
+      const column = el
+        ?.closest('[data-testid="child-home"]')
+        ?.querySelector('[data-testid="home-column"]');
+      const at = column?.getBoundingClientRect();
+      // Not laid out (jsdom): the class's 20rem.
+      if (!el || !at || at.width === 0) return;
+      const room = at.left - 12 - el.getBoundingClientRect().left;
+      setWordsRoom(room < 320 ? room : null);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [chestWords]);
   // Which tap's words are showing: a later tap, or a tap anywhere, ends the earlier lines.
   const chestTap = useRef(0);
   const chestTimer = useRef(0);
@@ -301,8 +323,14 @@ export default function HomeTreats({
           {chestWords ? (
             // Beside the chest, over the map: it takes no room of its own (the land does not move).
             <span
+              ref={words}
               className="ni-chest-words absolute top-0 left-full z-10 ml-3 w-max max-w-[20rem]"
-              style={{ '--chest-mid': textLabels ? '32px' : '46px' } as CSSProperties}
+              style={
+                {
+                  '--chest-mid': textLabels ? '32px' : '46px',
+                  ...(wordsRoom === null ? {} : { maxWidth: wordsRoom }),
+                } as CSSProperties
+              }
               data-testid="milestone-words"
               aria-live="polite"
             >
@@ -545,9 +573,12 @@ function GiftCard({
         throw e;
       },
     );
-    const unwrap = new Promise<void>((resolve) =>
-      window.setTimeout(resolve, reduced ? 0 : UNWRAP_MS),
-    );
+    // The unwrapping ends with the card: a card already gone (or a test's screen torn down) never
+    // opens later (#236).
+    let unwrapping = 0;
+    const unwrap = new Promise<void>((resolve) => {
+      unwrapping = window.setTimeout(resolve, reduced ? 0 : UNWRAP_MS);
+    });
     void unwrap.then(() => setOpen(true));
     void Promise.all([write, unwrap])
       .then(async () => {
@@ -560,6 +591,7 @@ function GiftCard({
           await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
       })
       .catch(() => {});
+    return () => window.clearTimeout(unwrapping);
   }, []);
 
   const replay = () => {
