@@ -1302,6 +1302,78 @@ describe('review round 3 hardening', () => {
   });
 });
 
+describe('issue #235 edge cases', () => {
+  it('a custom isQueuedKey only queues: keepFeedback still cuts a line that is not feedback', async () => {
+    const { manager, ctx } = await setup({
+      isQueuedKey: (key) => key === 'game.guide.welcome' || key.startsWith('fb.'),
+    });
+    void manager.say('p.count.how-many');
+    await flush();
+    let settled = false;
+    void manager.say('game.guide.welcome').then(() => {
+      settled = true;
+    });
+    await flush();
+    // The custom predicate still queues: the welcome waits for the prompt instead of cutting it.
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0']);
+    expect(clipSources(ctx)[0]?.stoppedAt).toBeNull();
+    for (let i = 0; i < 200 && clipSources(ctx).length < 2; i++) {
+      ctx.advance(0.1);
+      await flush();
+    }
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0', 'game.guide.welcome#0']);
+    // ...but queueing it does not protect it.
+    manager.cancelSpeech({ keepFeedback: true });
+    await flush();
+    expect(settled).toBe(true);
+    expect(clipSources(ctx)[1]?.stoppedAt).not.toBeNull();
+  });
+
+  it('a feedback line the custom isQueuedKey does not queue is still kept by keepFeedback', async () => {
+    const { manager, ctx } = await setup({ isQueuedKey: () => false });
+    void manager.say('p.count.how-many');
+    await flush();
+    void manager.say('fb.retry');
+    await flush();
+    // Not queued: the feedback line cuts the prompt in progress.
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0', 'fb.retry#0']);
+    expect(clipSources(ctx)[0]?.stoppedAt).not.toBeNull();
+    manager.cancelSpeech({ keepFeedback: true });
+    ctx.advance(5);
+    await flush();
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0', 'fb.retry#0']);
+    expect(clipSources(ctx)[1]?.stoppedAt).toBeNull();
+  });
+
+  it('a state listener that disposes on an interruption leaves no tap listener armed', async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const added = vi.spyOn(doc, 'addEventListener');
+    const removed = vi.spyOn(doc, 'removeEventListener');
+    vi.stubGlobal('document', doc);
+    try {
+      const { manager, ctx } = await setup();
+      const taps = (spy: typeof added) =>
+        spy.mock.calls.filter(([t]) => t === 'touchend' || t === 'click').length;
+      let disposing: Promise<void> | null = null;
+      manager.subscribe((e) => {
+        if (e.type === 'state' && e.state === 'locked') disposing = manager.dispose();
+      });
+      ctx.simulateState('interrupted' as AudioContextState);
+      await disposing;
+      expect(manager.state).toBe('unavailable');
+      expect(taps(added)).toBe(taps(removed));
+      const before = ctx.resumeCalls;
+      expect(() => doc.dispatchEvent(new Event('touchend'))).not.toThrow();
+      expect(() => doc.dispatchEvent(new Event('click'))).not.toThrow();
+      await flush();
+      expect(ctx.resumeCalls).toBe(before);
+      expect(manager.state).toBe('unavailable');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('spoken math symbols need their clips (03 §8.4)', () => {
   it.each([['p.add.what-is#0'], ['p.add.what-is#1']])(
     'falls back to Web Speech when %s ("plus" / "equals what number") is missing',
