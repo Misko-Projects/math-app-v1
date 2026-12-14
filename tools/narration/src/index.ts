@@ -9,3 +9,4 @@ export { audioFromResponse, geminiRenderer, ttsRequestBody } from './providers/g
 export { kokoroRenderer } from './providers/kokoro';
 export { stubRenderer } from './providers/stub';
 export type { RenderContext, Renderer, TtsOutcome, TtsRequest } from './providers/types';
+export * from './slow';

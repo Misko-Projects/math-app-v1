@@ -193,7 +193,7 @@ test('a child plays a Treasure Beach request with wrong and right answers: the d
     const made = Number(await tray.getAttribute('data-made'));
     expect(made === gems + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(true);
     gems = made;
-    await expect(tray).toHaveAccessibleName(`Your gems: ${gems}`);
+    await expect(tray).toHaveAccessibleName(gems === 1 ? '1 gem' : `${gems} gems`);
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(digs, 'a wrong number on the line showed its dig').toBeGreaterThan(0);

@@ -173,7 +173,7 @@ export const MissingSideL: Story = {
     await expectToScale(root, [6, 2, 4, 3, 2, 5]);
     await expectSideLabels(root);
     await expect(
-      within(root).getByRole('img', { name: 'All the way around: 22' }),
+      within(root).getByRole('img', { name: '22 all the way around' }),
     ).toBeInTheDocument();
     await userEvent.click(key(root, '2'));
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
@@ -254,7 +254,9 @@ async function expectReferenceLabelled(root: HTMLElement) {
   const refEl = root.querySelector('.ni-pwalk__ref') as HTMLElement;
   await expect(refEl).toHaveTextContent('Not this one');
   // A screen reader hears which rectangle not to make: its size (PR #155 review).
-  await expect(refEl.getAttribute('aria-label') ?? '').toMatch(/Not this one: \d+ by \d+/);
+  await expect(refEl.getAttribute('aria-label') ?? '').toMatch(
+    /^Make one that is not this one\. \d+ by \d+ is this one$/,
+  );
   await expect(refEl.querySelector('.ni-pwalk__ref-caption svg')).not.toBeNull();
   await expectApart(root.querySelector('.ni-pwalk__target') as Element, refEl, 12, 'target to ref');
   await expectApart(
@@ -740,7 +742,7 @@ export const DesignSameArea: Story = {
     // The child's own rectangle, apart from the target: 12 squares, 14 all the way around.
     await expect(
       within(root).getByRole('img', {
-        name: 'Your rectangle: 12 squares inside, 14 all the way around',
+        name: '12 squares inside your rectangle, 14 all the way around',
       }),
     ).toBeInTheDocument();
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));

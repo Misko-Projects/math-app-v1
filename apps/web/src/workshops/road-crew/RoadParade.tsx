@@ -9,6 +9,7 @@
 // place is an empty dashed stone; a request that made no stone shows the road and the Storehouse.
 
 import { BuildingArtView, RoadStone, useNarrationText, useReducedMotion } from '@number-island/ui';
+import { trayLabelKey } from '../play/tray';
 import { FeltStone } from './RoadCrewScene';
 
 /** How many of the road's earlier stones the picture shows before the new one (one when many stones go to the Storehouse). */
@@ -74,7 +75,7 @@ export function RoadParade({
           role="img"
           aria-label={
             pending
-              ? narrationText('ui.roadcrew.tray', { n: made })
+              ? narrationText(trayLabelKey('ui.roadcrew.tray', made), { n: made })
               : narrationText('ui.roadcrew.stored', { n: stored })
           }
           className={`flex flex-none items-center gap-1 ${reduced || pending ? '' : 'ni-road-store'}`}

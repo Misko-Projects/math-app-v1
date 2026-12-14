@@ -29,7 +29,7 @@ import {
 } from 'react';
 import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import { amountText, type CountStep, type MarketView, marketView, type Piece } from './heldCount';
 import './market.css';
 
@@ -525,7 +525,7 @@ export function CoinTray({
   hop?: boolean;
   Coin?: ComponentType<ArtProps>;
 }) {
-  const label = useNarrationText()('ui.market.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.market.tray', made), { n: made });
   const count = Math.max(total, made);
   const groups = Array.from({ length: Math.ceil(count / 5) }, (_, g) =>
     Array.from({ length: Math.min(5, count - g * 5) }, (_, k) => g * 5 + k),

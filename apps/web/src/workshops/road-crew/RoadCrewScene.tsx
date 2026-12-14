@@ -15,7 +15,7 @@
 import { useNarrationText } from '@number-island/ui';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import './road.css';
 
 // ---------------------------------------------------------------- a stone
@@ -144,7 +144,7 @@ export function StoneTray({
   wobbleKey?: string | number;
   hop?: boolean;
 }) {
-  const label = useNarrationText()('ui.roadcrew.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.roadcrew.tray', made), { n: made });
   const count = Math.max(total, made);
   return (
     <div

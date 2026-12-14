@@ -12,7 +12,8 @@ import { createGroveTally, GroveBottom, type GroveTally, LightFlight } from './G
 
 const TEXT: Record<string, string> = {
   'ui.pier.progress': 'How many are done',
-  'ui.grove.tray': 'Your lanterns: {n}',
+  'ui.grove.tray': '{n} lanterns',
+  'ui.grove.tray-one': '1 lantern',
 };
 
 let host: HTMLDivElement;
@@ -83,7 +84,7 @@ it('lights the next lantern the moment a light is made, before its flight lands'
   // Next at once: the flight stops, the lantern stays lit.
   screen(tally, 1, 2);
   expect(states()).toEqual(['lit', 'dark', 'dark']);
-  expect(tray().getAttribute('aria-label')).toBe('Your lanterns: 1');
+  expect(tray().getAttribute('aria-label')).toBe('1 lantern');
 });
 
 it('a wrong first try makes the next dark lantern flicker, and lights nothing', () => {

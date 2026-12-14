@@ -311,6 +311,16 @@ gemini:
       - "units all the way around. One side is"
       - "units around. How many squares are in the second rectangle? Its sides measure"
       - "units by"
+  # Re-rendered on purpose (Refs #237: these count words came out much slower than their
+  # neighbours). The take number joins the clip hash, so the new take has a new file name and an
+  # installed app fetches it instead of playing its cached copy. Every other clip keeps its hash.
+  takes:
+    "12 tens": 2
+    "7 small cubes": 2
+    "1 one": 2
+    "1 ten": 2
+    "9 ones": 2
+    "10 tens": 2
   voices:
     narrator: Sulafat
     guide: Puck

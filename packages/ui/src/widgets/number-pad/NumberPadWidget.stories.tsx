@@ -957,7 +957,7 @@ export const BigChartColumns: Story = {
     const chart = root.querySelector<HTMLElement>('.ni-pvc') as HTMLElement;
     const name = chart.closest('[aria-label]')?.getAttribute('aria-label') ?? '';
     await expect(name).toBe(
-      'Place-value chart: 482,596 plus 359,748, written in columns, with an answer row under them.',
+      '482,596 plus 359,748, written in columns on a place-value chart, with an answer row under them.',
     );
     for (const cell of chart.querySelectorAll<HTMLElement>('.ni-pvc__cell')) {
       await expect(cell.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);

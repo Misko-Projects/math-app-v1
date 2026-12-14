@@ -84,7 +84,7 @@ test('a child plays a Lantern Grove request with right and wrong answers: lanter
     }
     lit = made;
     await expect(tray.locator('[data-lantern="lit"]')).toHaveCount(lit);
-    await expect(tray).toHaveAccessibleName(`Your lanterns: ${lit}`);
+    await expect(tray).toHaveAccessibleName(lit === 1 ? '1 lantern' : `${lit} lanterns`);
   };
 
   for (;;) {
