@@ -11,9 +11,14 @@
 // - the bottom bar (Decorate, the Book, the shell jar, the pair, the family, "more", the gate):
 //   one centre line, the captions starting at one height and keeping the margin to the edge;
 // - the margins: the column keeps at least the left side's distance from the right edge (the
-//   suggested card's ring and star included), nothing leaves the screen and nothing scrolls.
+//   suggested card's ring and star included), nothing leaves the screen and nothing scrolls;
+// - the corner never wraps, and every child's button is a whole target (80 px K, 64 px from G1).
+// In portrait (800 × 1280, #236) the top bar is All done and the guide's replay across the
+// screen, the column's row stands under it on a line of its own, and "more" stands at the
+// column's foot above the corner, whose row runs to the gate.
 // Families of one and three children, the island named or not, the next stone offered or not,
-// "more" paged; and once at 1180 × 820 with a home-screen web app's safe-area insets.
+// "more" paged; the week's jar left out (#236); and at 1180 × 820 with a home-screen web app's
+// safe-area insets, one side's alone included.
 //
 // Allowances: 1 px for centre lines, edges and gaps. Runs with the other fit checks (`web-fit`).
 
@@ -58,6 +63,17 @@ vi.mock('./planRequests', async (original) => {
   };
 });
 
+/** The week's jar left out of the corner: the row must close up where it stood (#236). */
+const JAR = vi.hoisted(() => ({ absent: false }));
+vi.mock('./WeeklyJar', async (original) => {
+  const real = await original<typeof import('./WeeklyJar')>();
+  return {
+    ...real,
+    WeeklyJar: (props: Parameters<typeof real.WeeklyJar>[0]) =>
+      JAR.absent ? null : <real.WeeklyJar {...props} />,
+  };
+});
+
 const VIEWPORTS = [
   [960, 600],
   [1024, 768],
@@ -68,7 +84,8 @@ const VIEWPORTS = [
   [1280, 650],
   // The allowance's edge: 700 px tall is a large screen (as `requestSizes` has it), one line.
   [1000, 700],
-  // The portrait design viewport (06 §1): the corner's row may wrap upward there.
+  // The portrait design viewport (06 §1): the top row spans the screen, the column stands under
+  // it, and the corner's one row runs to the gate under the column (#236).
   [800, 1280],
   // The landscape design viewport (06 §1).
   [1280, 800],
@@ -96,12 +113,15 @@ interface Scene {
   roadDone: boolean;
   /** The first material requests' picture counts (the plan's own when absent). */
   counts?: readonly number[];
+  /** The week's jar left out of the corner (#236). */
+  noJar?: boolean;
 }
 const SCENES: Scene[] = [
   { name: 'three children, next stone', family: 3, named: true, roadDone: false },
   { name: 'one child, road done', family: 1, named: true, roadDone: true },
   { name: 'unnamed island', family: 3, named: false, roadDone: false },
   { name: 'cards of 3 and 7', family: 3, named: true, roadDone: false, counts: [3, 7] },
+  { name: 'no jar', family: 3, named: true, roadDone: false, noJar: true },
 ];
 
 const KID = (n: number) => `019c0000-0000-7000-8000-0000000fa0${n}0`;
@@ -177,6 +197,7 @@ async function until(test: () => boolean, what: string, ms = 20_000) {
 
 async function show(grade: ChildProfile['grade'], scene: Scene) {
   COUNTS.now = scene.counts ?? null;
+  JAR.absent = scene.noJar === true;
   root?.unmount();
   root = null;
   app?.dispose();
@@ -236,6 +257,38 @@ async function show(grade: ChildProfile['grade'], scene: Scene) {
     'the road button',
   );
   await frames(8);
+  if ((document.querySelector('[data-testid="weekly-jar"]') === null) !== JAR.absent)
+    throw new Error(`the jar is ${JAR.absent ? 'shown' : 'missing'}`);
+}
+
+/**
+ * A wrapped row's flex lines, lowest first. An item's line is where the flex layout put it: its
+ * box as laid out, a relative offset taken back (`offsetTop` moves with it), and the items whose
+ * boxes share their height on the screen share a line (a line's items can differ in height).
+ */
+function flexLines(row: HTMLElement, list: HTMLElement[]): HTMLElement[][] {
+  const item = (el: HTMLElement) => {
+    let n = el;
+    while (n.parentElement && n.parentElement !== row) n = n.parentElement;
+    return n;
+  };
+  const span = (el: HTMLElement) => {
+    const s = getComputedStyle(el);
+    const t = el.offsetTop - (s.position === 'relative' ? Number.parseFloat(s.top) || 0 : 0);
+    return { t, b: t + el.offsetHeight };
+  };
+  const out: { t: number; b: number; items: HTMLElement[] }[] = [];
+  for (const x of list) {
+    const s = span(item(x));
+    const line = out.find((l) => s.t < l.b && l.t < s.b);
+    if (!line) out.push({ ...s, items: [x] });
+    else {
+      line.items.push(x);
+      line.t = Math.min(line.t, s.t);
+      line.b = Math.max(line.b, s.b);
+    }
+  }
+  return out.sort((x, y) => y.t - x.t).map((l) => l.items);
 }
 
 type Box = {
@@ -344,25 +397,46 @@ function problems(what: string, kindergarten: boolean): string[] {
   const { top, cards, bottom, side } = rows();
   const say = (s: string) => out.push(`${what}: ${s}`);
 
+  // Portrait (#236): the column stands under the top bar, its row on a line of its own.
+  const portrait = W < H;
   // The top bar.
   if (top.length < 4) say(`the top bar has ${top.length} buttons`);
   const topBoxes = top.map((b) => ({ name: label(b), box: rect(b) as Box, b }));
-  spread(
-    `${what}: top bar centres`,
-    topBoxes.map((x) => ({ name: x.name, v: x.box.cy })),
-    out,
-  );
+  const inColumn = (b: HTMLElement) => b.closest('[data-shore-clear]') !== null;
+  const topLines: [string, typeof topBoxes][] = portrait
+    ? [
+        ['top bar', topBoxes.filter((x) => !inColumn(x.b))],
+        ["column's row", topBoxes.filter((x) => inColumn(x.b))],
+      ]
+    : [['top bar', topBoxes]];
+  for (const [part, list] of topLines) {
+    spread(
+      `${what}: ${part} centres`,
+      list.map((x) => ({ name: x.name, v: x.box.cy })),
+      out,
+    );
+    if (!kindergarten)
+      spread(
+        `${what}: ${part} captions start`,
+        list.map((x) => ({ name: x.name, v: caption(x.b)?.t ?? Number.NaN })),
+        out,
+      );
+  }
+  if (portrait) {
+    // Under everything the top bar draws (the guide, its bubble, All done's caption), 12 px clear.
+    const bar = one('[data-room="top"]');
+    const under = bar
+      ? Math.max(rect(bar)?.b ?? 0, ...all('*', bar).map((el) => rect(el)?.b ?? 0))
+      : H;
+    const columnTop = Math.min(...topBoxes.filter((x) => inColumn(x.b)).map((x) => x.box.t));
+    if (columnTop < under + TARGET_GAP - SLACK)
+      say(`the column's row starts ${px(columnTop - under)} px under the top bar`);
+  }
   spread(
     `${what}: top bar diameters`,
     topBoxes.map((x) => ({ name: x.name, v: x.box.w })),
     out,
   );
-  if (!kindergarten)
-    spread(
-      `${what}: top bar captions start`,
-      top.map((b) => ({ name: label(b), v: caption(b)?.t ?? Number.NaN })),
-      out,
-    );
   const group = topBoxes.filter((x) => x.b.closest('[data-shore-clear]'));
   const gaps = group.slice(1).map((x, i) => ({
     name: `${group[i]?.name}→${x.name}`,
@@ -478,9 +552,6 @@ function problems(what: string, kindergarten: boolean): string[] {
   if (bottom.length < 4) say(`the bottom bar has ${bottom.length} buttons`);
   const line = (list: HTMLElement[]) =>
     list.map((b) => ({ name: label(b), v: (rect(b) as Box).cy }));
-  // Portrait only: a row still too wide with the family on its own line wraps upward, each line
-  // on a centre line of its own and the first (lowest) on the foot line.
-  const portrait = W < 900;
   // Kindergarten's card speaker (#36): 12 px under its bubble; 88 px like every kindergarten
   // button, 84 px (over the 80 px minimum) only under 700 px tall, so two cards fit at 960 × 600.
   if (kindergarten)
@@ -507,25 +578,64 @@ function problems(what: string, kindergarten: boolean): string[] {
     if (tools.length === 0 || Math.abs(columnRight - end - inset) > 1)
       say(`the top row ends ${px(columnRight - end)} px inside the column's right edge`);
   }
-  const wrapped = one('[data-testid="home-corner"]')?.dataset.crowd === '3';
-  if (wrapped && !portrait) say(`the corner's row wraps at ${W}x${H}`);
-  // The lines of the corner, lowest first: one line unless it wraps. A target's line is where the
-  // row's flex layout put its item (`offsetTop`), not the centre being checked, so a button pushed
-  // off its line still counts in it and fails the line's centre check.
-  const lines = (list: HTMLElement[]) => {
-    if (!wrapped) return [list];
-    const at = (b: HTMLElement) =>
-      Math.round((b.closest<HTMLElement>('[data-testid="home-corner"] > *') ?? b).offsetTop);
-    const byTop = new Map<number, HTMLElement[]>();
-    for (const b of list) byTop.set(at(b), [...(byTop.get(at(b)) ?? []), b]);
-    return [...byTop.entries()].sort(([x], [y]) => y - x).map(([, l]) => l);
-  };
+  // The corner's row never wraps (#236: portrait has a layout of its own). Were it to, each line
+  // is still checked: a target's line is where the row's flex layout put its item (`flexLines`),
+  // not the centre being checked, so a button pushed off its line still counts in it.
+  const cornerEl = one('[data-testid="home-corner"]');
+  const wrapped = cornerEl?.dataset.crowd === '3';
+  if (wrapped) say(`the corner's row wraps at ${W}x${H}`);
+  const lines = (list: HTMLElement[]) =>
+    wrapped && cornerEl ? flexLines(cornerEl, list) : [list];
   const [foot = [], ...upper] = lines(bottom);
   for (const l of upper) spread(`${what}: a wrapped line of the corner`, line(l), out);
+  // Portrait: "more" stands at the column's foot, 12 px over the corner's row; the gate keeps the
+  // foot line.
+  const more = one('[data-testid="requests-more"] button');
+  const onFoot = portrait ? side.filter((b) => b !== more) : side;
+  if (portrait && more) {
+    const m = rect(more) as Box;
+    const rowTop = Math.min(...foot.map((b) => (rect(b) as Box).t));
+    if (m.b > rowTop - TARGET_GAP + SLACK)
+      say(`"more" ends ${px(rowTop - m.b)} px over the corner's row`);
+  }
   if (allowance) {
     spread(`${what}: bottom bar centres`, line(foot), out);
     spread(`${what}: "more" and the gate`, line(side), out);
-  } else spread(`${what}: bottom bar centres`, line([...foot, ...side]), out);
+  } else spread(`${what}: bottom bar centres`, line([...foot, ...onFoot]), out);
+  // The corner's items one gap apart (12 px; 24 after Decorate from grade 1): an item left out (the
+  // jar) leaves no hole.
+  if (cornerEl && !wrapped) {
+    const items = Array.from(cornerEl.children)
+      .filter((el) => getComputedStyle(el).position !== 'absolute')
+      .map((el) => el.getBoundingClientRect());
+    for (let i = 1; i < items.length; i += 1) {
+      const gap = (items[i] as DOMRect).left - (items[i - 1] as DOMRect).right;
+      const want = i === 1 && !kindergarten ? 24 : 12;
+      if (Math.abs(gap - want) > SLACK) say(`the corner's item ${i} is ${px(gap)} px from the last`);
+    }
+  }
+  // Targets side by side keep 12 px between them (06 §4): "more" and the gate, the corner's last
+  // button and the gate.
+  const near = [...bottom, ...side].filter((b) => !b.matches('[data-island-avatar]'));
+  for (let i = 0; i < near.length; i += 1)
+    for (let j = i + 1; j < near.length; j += 1) {
+      const a = rect(near[i] as HTMLElement) as Box;
+      const b = rect(near[j] as HTMLElement) as Box;
+      const apart = Math.max(b.l - a.r, a.l - b.r);
+      if (a.t < b.b && b.t < a.b && apart >= 0 && apart < TARGET_GAP - SLACK)
+        say(
+          `${label(near[i] as HTMLElement)} and ${label(near[j] as HTMLElement)} are ${px(apart)} px apart`,
+        );
+    }
+  // Every child's button is a whole target (06 §4): 80 px in kindergarten, 64 px from grade 1. The
+  // parent gate is a grown-up's (64 px in every mode); a request card is larger than any target.
+  const least = kindergarten ? 80 : TARGET_MIN;
+  for (const b of all('[data-testid="child-home"] button')) {
+    const r = rect(b);
+    if (!r || b.closest('[inert], [aria-hidden="true"], [data-testid="home-gate"]')) continue;
+    if (b.matches('[data-request]')) continue;
+    if (Math.min(r.w, r.h) < least - 0.5) say(`${label(b)} is ${px(r.w)} × ${px(r.h)} px`);
+  }
   // No target of the bottom bar lies on another (the gate over the corner's last button).
   const targets = [...bottom, ...side].filter((b) => !b.matches('[data-island-avatar]'));
   for (let i = 0; i < targets.length; i += 1)
@@ -650,6 +760,31 @@ async function shoot(name: string) {
   await commands.writeFile(`../../node_modules/.hubfit/${name}.json`, JSON.stringify(boxes));
 }
 
+describe('the fit check itself', () => {
+  it('groups a wrapped row by flex line: an item moved by a relative offset keeps its line', () => {
+    const row = document.createElement('div');
+    row.style.cssText =
+      'position:absolute;left:0;top:0;display:flex;flex-wrap:wrap-reverse;align-items:flex-end;gap:12px;width:200px';
+    const items = [40, 60, 40, 40].map((h, i) => {
+      const el = document.createElement('span');
+      el.style.cssText = `flex:none;width:80px;height:${h}px`;
+      // The second item drawn 30 px higher: by `offsetTop` alone it would be a line of its own.
+      if (i === 1) el.style.cssText += ';position:relative;top:-30px';
+      row.append(el);
+      return el;
+    });
+    document.body.append(row);
+    try {
+      const byTop = new Set(items.map((el) => el.offsetTop));
+      expect(byTop.size).toBeGreaterThan(2);
+      // wrap-reverse: the first line is the lowest.
+      expect(flexLines(row, items)).toEqual([items.slice(0, 2), items.slice(2)]);
+    } finally {
+      row.remove();
+    }
+  });
+});
+
 describe('the island home lines up at', () => {
   for (const [w, h] of VIEWPORTS)
     it(`${w}x${h}: every row on one centre line, both modes`, async () => {
@@ -668,7 +803,7 @@ describe('the island home lines up at', () => {
           }
           failing.push(...problems(what, grade === 'K'));
           await shoot(
-            `${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}${scene.counts ? `-counts-${scene.counts.join('-')}` : ''}`,
+            `${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}${scene.counts ? `-counts-${scene.counts.join('-')}` : ''}${scene.noJar ? '-nojar' : ''}`,
           );
           // The others, a press on "more" away.
           const more = one('[data-testid="requests-more"] button');
@@ -691,7 +826,8 @@ describe('the island home lines up at', () => {
     };
     const failing: string[] = [];
     try {
-      // Even, then one side's inset alone (each way): the column keeps the wider margin.
+      // Even, then one side's inset alone (each way): the column keeps the wider margin, and
+      // "more" its 12 px from the gate (#236: a notched tablet in landscape has the left alone).
       for (const [left, right] of [
         [0, 0],
         [44, 0],
@@ -705,7 +841,7 @@ describe('the island home lines up at', () => {
         for (const [grade, mode] of MODES) {
           await show(grade, SCENES[0] as Scene);
           failing.push(...problems(`1180x820 safe area ${left}/${right} ${mode}`, grade === 'K'));
-          if (left === right) await shoot(`1180-${mode}-safe`);
+          await shoot(`1180-${mode}-safe-${left}-${right}`);
         }
       }
     } finally {

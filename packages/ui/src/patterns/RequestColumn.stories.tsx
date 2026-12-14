@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { PebblingSpec } from '../art/characters/pebbling';
+import { inkBox } from '../art/core/inkBox';
 import { expectTargetSize } from '../test-support/storyHelpers';
 import type { AgeMode } from '../tokens/tokens';
-import { type RequestCardInfo, RequestColumn } from './RequestColumn';
+import { LONE_PIECE_CLEAR, type RequestCardInfo, RequestColumn } from './RequestColumn';
 
 /**
  * The island's request column (05 §2, 06 §4) in the room it has beside the map: at 960 × 600 the
@@ -437,5 +438,49 @@ export const MoreSaysFromClips: Story = {
     sayMore.mockClear();
     await userEvent.click(within(canvasElement).getByRole('button', { name: '1 more' }));
     await expect(sayMore).toHaveBeenCalledWith(1);
+  },
+};
+
+/**
+ * A Puzzle Tower request's lone piece (#236). `LONE_PIECE_CLEAR` is what the card bubble's CSS
+ * leaves: the stitch's inset and width, plus 4 px clear, less the bubble's padding. A change of
+ * that padding fails here by name. The piece's drawing stays 4 px inside the stitch.
+ */
+export const LonePieceClearsTheStitch: Story = {
+  render: () => (
+    <InColumn
+      requests={[request('Tower', starfish, ['decor/sandcastle']), MOST[0] as RequestCardInfo]}
+      at="1280"
+      mode="g"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const card = canvasElement.querySelector('[data-request="Tower"]') as HTMLElement;
+    const bubble = card.querySelector('.ni-bubble') as HTMLElement;
+    const css = getComputedStyle(bubble);
+    const stitch =
+      Number.parseFloat(css.getPropertyValue('--stitch-inset')) +
+      Number.parseFloat(css.getPropertyValue('--stitch-width'));
+    const pad = Math.min(Number.parseFloat(css.paddingTop), Number.parseFloat(css.paddingBottom));
+    await expect(LONE_PIECE_CLEAR, `LONE_PIECE_CLEAR for a ${pad} px bubble pad`).toBe(
+      stitch + 4 - pad,
+    );
+    // The piece shows once it is fitted to its cell.
+    const svg = card.querySelector('[data-picture="decor/sandcastle"] svg') as SVGSVGElement;
+    const holder = svg.parentElement as HTMLElement;
+    for (let i = 0; i < 30 && holder.style.visibility === 'hidden'; i += 1)
+      await new Promise((r) => requestAnimationFrame(r));
+    await expect(holder.style.visibility, 'the piece is fitted').not.toBe('hidden');
+    const ink = inkBox(svg);
+    if (!ink) throw new Error('the piece draws nothing');
+    const b = bubble.getBoundingClientRect();
+    const edge = Number.parseFloat(css.borderTopWidth) + stitch;
+    const clear = Math.min(
+      ink.left - (b.left + edge),
+      b.right - edge - ink.right,
+      ink.top - (b.top + edge),
+      b.bottom - edge - ink.bottom,
+    );
+    await expect(clear, 'the piece clear of the stitch').toBeGreaterThanOrEqual(4 - 0.5);
   },
 };

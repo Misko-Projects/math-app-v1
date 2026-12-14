@@ -545,9 +545,12 @@ function GiftCard({
         throw e;
       },
     );
-    const unwrap = new Promise<void>((resolve) =>
-      window.setTimeout(resolve, reduced ? 0 : UNWRAP_MS),
-    );
+    // The unwrapping ends with the card: a card already gone (or a test's screen torn down) never
+    // opens later (#236).
+    let unwrapping = 0;
+    const unwrap = new Promise<void>((resolve) => {
+      unwrapping = window.setTimeout(resolve, reduced ? 0 : UNWRAP_MS);
+    });
     void unwrap.then(() => setOpen(true));
     void Promise.all([write, unwrap])
       .then(async () => {
@@ -560,6 +563,7 @@ function GiftCard({
           await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
       })
       .catch(() => {});
+    return () => window.clearTimeout(unwrapping);
   }, []);
 
   const replay = () => {

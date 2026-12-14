@@ -116,6 +116,32 @@ describe('<HomeTreats> the parcel', () => {
     );
   });
 
+  it('a card gone while it unwraps leaves no timer behind (#236)', async () => {
+    const app = await renderHome((a) =>
+      a.store.append(
+        'gift.left',
+        { giftId: 'g9', toChildId: CHILD_K, decorId: null, message: null },
+        { childId: null },
+      ),
+    );
+    vi.spyOn(app.audio, 'say').mockResolvedValue(undefined as never);
+    const set = vi.spyOn(window, 'setTimeout');
+    const clear = vi.spyOn(window, 'clearTimeout');
+    try {
+      fireEvent.click(await screen.findByTestId('gift-parcel'));
+      await screen.findByTestId('gift-card');
+      // The unwrapping's timer (700 ms, motion not reduced here).
+      const at = set.mock.calls.findIndex(([, ms]) => ms === 700);
+      expect(at).toBeGreaterThanOrEqual(0);
+      const unwrap = set.mock.results[at]?.value;
+      cleanup();
+      expect(clear).toHaveBeenCalledWith(unwrap);
+    } finally {
+      set.mockRestore();
+      clear.mockRestore();
+    }
+  });
+
   it('the X and a tap outside close it only once it is saved', async () => {
     const app = await renderHome((a) =>
       a.store.append(
