@@ -66,6 +66,10 @@ const VIEWPORTS = [
   [1366, 1024],
   // Not a tablet: a short, wide window, where the 960 × 600 allowance must not apply.
   [1280, 650],
+  // The allowance's edge: 700 px tall is a large screen (as `requestSizes` has it), one line.
+  [1000, 700],
+  // The portrait design viewport (06 §1): the corner's row may wrap upward there.
+  [800, 1280],
 ] as const;
 const MODES = [
   ['K', 'kindergarten'],
@@ -472,10 +476,36 @@ function problems(what: string, kindergarten: boolean): string[] {
   if (bottom.length < 4) say(`the bottom bar has ${bottom.length} buttons`);
   const line = (list: HTMLElement[]) =>
     list.map((b) => ({ name: label(b), v: (rect(b) as Box).cy }));
+  // Portrait only: a row still too wide with the family on its own line wraps upward, each line
+  // on a centre line of its own and the first (lowest) on the foot line.
+  const wrapped = one('[data-testid="home-corner"]')?.dataset.crowd === '3';
+  if (wrapped && W >= 900) say(`the corner's row wraps at ${W}x${H}`);
+  const lowest = Math.max(...bottom.map((b) => (rect(b) as Box).cy));
+  const foot = wrapped
+    ? bottom.filter((b) => Math.abs((rect(b) as Box).cy - lowest) <= 20)
+    : bottom;
+  if (wrapped) {
+    const upper = bottom.filter((b) => !foot.includes(b));
+    for (const cy of new Set(upper.map((b) => Math.round((rect(b) as Box).cy / 20))))
+      spread(
+        `${what}: a wrapped line of the corner`,
+        line(upper.filter((b) => Math.round((rect(b) as Box).cy / 20) === cy)),
+        out,
+      );
+  }
   if (allowance) {
-    spread(`${what}: bottom bar centres`, line(bottom), out);
+    spread(`${what}: bottom bar centres`, line(foot), out);
     spread(`${what}: "more" and the gate`, line(side), out);
-  } else spread(`${what}: bottom bar centres`, line([...bottom, ...side]), out);
+  } else spread(`${what}: bottom bar centres`, line([...foot, ...side]), out);
+  // No target of the bottom bar lies on another (the gate over the corner's last button).
+  const targets = [...bottom, ...side].filter((b) => !b.matches('[data-island-avatar]'));
+  for (let i = 0; i < targets.length; i += 1)
+    for (let j = i + 1; j < targets.length; j += 1) {
+      const a = rect(targets[i] as HTMLElement) as Box;
+      const b = rect(targets[j] as HTMLElement) as Box;
+      if (a.l < b.r - SLACK && b.l < a.r - SLACK && a.t < b.b - SLACK && b.t < a.b - SLACK)
+        say(`${label(targets[i] as HTMLElement)} and ${label(targets[j] as HTMLElement)} overlap`);
+    }
   // The corner holds its row: nothing in it reaches past its box (under the column).
   const cornerBox = rect(one('[data-testid="home-corner"]'));
   for (const b of bottom)

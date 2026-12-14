@@ -238,6 +238,17 @@
 .ni-home-corner[data-labels="true"] > :first-child {
   margin-right: 12px;
 }
+/* Still too wide with the family on its own line (portrait, an unnamed island's flag): the row
+   wraps upward, its first line staying on the foot line and each line on a centre line of its
+   own, never under the column. */
+.ni-home-corner[data-crowd="3"] {
+  flex-wrap: wrap-reverse;
+  /* Each line's bands at its top (wrap-reverse: the end), the captions' room under them. */
+  align-items: flex-end;
+  height: auto;
+  row-gap: 12px;
+  bottom: calc(var(--foot-line) - var(--foot-band) / 2 - var(--foot-caption));
+}
 /* The family on its own line above the corner (three children on a narrow screen, #36). */
 .ni-home-family {
   position: absolute;
@@ -281,7 +292,7 @@
  * short, wide window) in text mode the column keeps two request cards, so "more" (76 px from grade 1) stands on the bottom margin as before and the gate
  * is centred beside it, on a line of their own. `hubFit.browser.test.tsx` asserts where it applies.
  */
-@media (max-height: 700px) and (max-width: 1000px) {
+@media (max-height: 699.98px) and (max-width: 1000px) {
   .ni-home[data-labels="true"] {
     --side-line: calc(max(1rem, env(safe-area-inset-bottom)) + 38px);
   }

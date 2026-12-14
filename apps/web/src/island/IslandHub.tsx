@@ -667,8 +667,9 @@ export function IslandHub({
     !!island &&
     (island.giftsPending.length > 0 || Object.keys(island.milestones).length > 0 || treatCard);
   // How crowded the corner's row is (#36): 0 everything at full size, 1 the family's pictures
-  // drawn smaller, 2 the family on its own line above the row. Measured for each screen width
-  // and family, starting again from 0.
+  // drawn smaller, 2 the family on its own line above the row, 3 (still too wide: portrait, an
+  // unnamed island's flag) the row wraps upward, its first line on the foot line. Measured for
+  // each screen width and family, starting again from 0.
   const [crowd, setCrowd] = useState({ key: '', level: 0 });
   const layout = useIslandRoom(
     home,
@@ -678,10 +679,10 @@ export function IslandHub({
   if (crowd.key !== crowdKey) setCrowd({ key: crowdKey, level: 0 });
   useLayoutEffect(() => {
     const row = corner.current;
-    if (row && crowd.key === crowdKey && crowd.level < 2 && row.scrollWidth > row.clientWidth + 1)
+    if (row && crowd.key === crowdKey && crowd.level < 3 && row.scrollWidth > row.clientWidth + 1)
       setCrowd({ key: crowdKey, level: crowd.level + 1 });
   });
-  const familyLine = crowd.level === 2;
+  const familyLine = crowd.level > 1;
   const crop = useMemo(() => {
     const land = landBox(gameData.island, rings);
     // Before the screen is laid out (and in jsdom): the land, centred.
@@ -1026,10 +1027,11 @@ export function IslandHub({
           // One band on the foot line (#36): every button centred in it, the captions under it.
           ref={corner}
           // Nothing in it shrinks: a row too wide shows as overflow, and the family is drawn
-          // smaller, then on its own line (`crowd`).
+          // smaller, then on its own line, then the row wraps (`crowd`).
           className="ni-btn-row ni-home-corner"
           data-room="bottom"
           data-labels={String(textLabels)}
+          data-crowd={crowd.level}
           data-testid="home-corner"
         >
           <IconButton
