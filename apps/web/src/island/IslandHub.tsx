@@ -881,6 +881,7 @@ export function IslandHub({
     <div
       ref={home}
       className="ni-home relative h-dvh min-h-[600px] w-full overflow-hidden"
+      data-labels={String(textLabels)}
       data-testid="child-home"
       // Which request is a strand's mini-placement, and which assumed skills the plan verifies
       // (04 §5): read by tests, never shown.
