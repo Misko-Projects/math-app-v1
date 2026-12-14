@@ -17,6 +17,7 @@ import {
   PICTURE_NUMERAL_PX,
   POINTER_HEADROOM,
   pictureLineNumeralPx,
+  pictureLineWidth,
 } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { placePartsSize } from './PlacePartsView';
@@ -504,6 +505,13 @@ export function FitPicture({
     const s = Math.min(1, h / numberLineHeight(spec, pointerMarks));
     // Named by its numbers, a "?" as missing (#238); a caller's label comes first.
     const said = describeNumberLine(spec, t);
+    // Labelled marks too close for their labels: the line is drawn wider and scaled (#238).
+    const lineW = pictureLineWidth(
+      spec.min,
+      spec.max,
+      spec.marks ?? [],
+      Math.min(LINE_MAX_W, Math.floor(w / s)),
+    );
     return (
       <div className="ni-fitpic" data-kind={spec.kind}>
         <Scaled maxWidth={w} maxHeight={h} scale={scale} onFit={onFit}>
@@ -514,18 +522,13 @@ export function FitPicture({
             labelsEvery={spec.labelsEvery}
             marks={spec.marks}
             jumps={spec.jumps}
-            width={Math.min(LINE_MAX_W, Math.floor(w / s))}
+            width={lineW}
             headroom={lineHeadroom(spec, pointerMarks)}
             pad={numerals(spec) ? undefined : LINE_BARE_PAD}
             tickRhythm={tickRhythm}
             rhythmUnit={rhythmUnit}
             pointerMarks={pointerMarks}
-            numeralPx={pictureLineNumeralPx(
-              spec.min,
-              spec.max,
-              spec.marks ?? [],
-              Math.min(LINE_MAX_W, Math.floor(w / s)),
-            )}
+            numeralPx={pictureLineNumeralPx(spec.min, spec.max, spec.marks ?? [], lineW)}
             label={label ? `${label}: ${said}` : said}
           />
         </Scaled>

@@ -34,15 +34,18 @@ export const BRACE_LABEL_H = 52;
 /** Between the two bars of a comparison. */
 export const ROW_GAP = 12;
 /** Between the two bars of a two-step model: the strip that joins the shared piece. */
-export const LINK_GAP = 28;
+export const LINK_GAP = 20;
 /** The narrowest piece ("?" or a one-digit number at 48 px, inside its border). */
-export const MIN_PIECE = 60;
+export const MIN_PIECE = 52;
 /** A blank piece (a two-step model's first result) needs no room for a label. */
 const BLANK_PIECE = 36;
 
-/** The least width of a piece with this label: about 28 px a digit at 48 px, and its border. */
+/**
+ * The least width of a piece with this label: about 27 px a digit at 48 px (Baloo 2 800 draws
+ * 26.4), its 3 px border and 5 px of air each side.
+ */
 export const pieceNeed = (label: string): number =>
-  label === '' ? BLANK_PIECE : Math.max(MIN_PIECE, 28 * label.length + 20);
+  label === '' ? BLANK_PIECE : Math.max(MIN_PIECE, 27 * label.length + 16);
 /** The step number left of each bar of a two-step model. */
 export const BADGE_W = 44;
 /** A piece's weight by its ratio to the biggest amount of the model. */
