@@ -481,6 +481,17 @@ function problems(what: string, kindergarten: boolean): string[] {
   // Portrait only: a row still too wide with the family on its own line wraps upward, each line
   // on a centre line of its own and the first (lowest) on the foot line.
   const portrait = W < 900;
+  // Kindergarten's card speaker (#36): 12 px under its bubble; 88 px like every kindergarten
+  // button, 84 px (over the 80 px minimum) only under 700 px tall, so two cards fit at 960 × 600.
+  if (kindergarten)
+    for (const li of all('[data-testid="requests"] > li')) {
+      const speaker = rect(one('.ni-replay', li)) as Box;
+      const bubble = rect(one('.ni-bubble', li)) as Box;
+      const size = H < 700 ? 84 : 88;
+      if (Math.abs(speaker.w - size) > 0.5) say(`a card's speaker is ${px(speaker.w)} px wide`);
+      if (speaker.t - bubble.b < 12 - SLACK)
+        say(`a card's speaker is ${px(speaker.t - bubble.b)} px under its bubble`);
+    }
   // From 1024 wide the column's top row keeps the cards' right edge (#36): in kindergarten its last
   // button ends on it; from grade 1 the row of equal slots spans the column and ends 12 px inside it
   // (its last caption's words clear of the first card's star). Only the narrowest column (960,
@@ -498,16 +509,16 @@ function problems(what: string, kindergarten: boolean): string[] {
   }
   const wrapped = one('[data-testid="home-corner"]')?.dataset.crowd === '3';
   if (wrapped && !portrait) say(`the corner's row wraps at ${W}x${H}`);
-  // The lines of the corner, lowest first: one line unless it wraps.
+  // The lines of the corner, lowest first: one line unless it wraps. A target's line is where the
+  // row's flex layout put its item (`offsetTop`), not the centre being checked, so a button pushed
+  // off its line still counts in it and fails the line's centre check.
   const lines = (list: HTMLElement[]) => {
-    const out: HTMLElement[][] = [];
-    const cy = (b: HTMLElement) => (rect(b) as Box).cy;
-    for (const b of [...list].sort((x, y) => cy(y) - cy(x))) {
-      const last = out.at(-1);
-      if (last && cy(last[0] as HTMLElement) - cy(b) <= 20) last.push(b);
-      else out.push([b]);
-    }
-    return wrapped ? out : [list];
+    if (!wrapped) return [list];
+    const at = (b: HTMLElement) =>
+      Math.round((b.closest<HTMLElement>('[data-testid="home-corner"] > *') ?? b).offsetTop);
+    const byTop = new Map<number, HTMLElement[]>();
+    for (const b of list) byTop.set(at(b), [...(byTop.get(at(b)) ?? []), b]);
+    return [...byTop.entries()].sort(([x], [y]) => y - x).map(([, l]) => l);
   };
   const [foot = [], ...upper] = lines(bottom);
   for (const l of upper) spread(`${what}: a wrapped line of the corner`, line(l), out);

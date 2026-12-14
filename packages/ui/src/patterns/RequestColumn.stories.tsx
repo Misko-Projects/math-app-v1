@@ -157,11 +157,20 @@ export const MostAt960K: Story = {
   // As the app has it: kindergarten draws no captions (UiProvider's default; the app sets none),
   // so "more" takes no caption's room under it.
   parameters: { ui: { textLabels: false } },
-  render: () => <InColumn requests={MOST_K} at="960" mode="k" />,
+  // The story's frame is taller than 600 px, so primitives.css's short-screen rule (under 700 px
+  // tall the card's speaker and band are 84 px) is set here as the 960 × 600 tablet gets it.
+  render: () => (
+    <div data-short-screen>
+      <style>{'[data-short-screen] .ni-card[data-beside] { --target-icon: 84px; }'}</style>
+      <InColumn requests={MOST_K} at="960" mode="k" />
+    </div>
+  ),
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
     await expect(c.getAllByRole('listitem')).toHaveLength(2);
     await expect(c.getByRole('button', { name: '1 more' })).toBeVisible();
+    const speaker = canvasElement.querySelector('[data-testid="requests"] .ni-replay');
+    await expect(speaker?.getBoundingClientRect().width).toBe(84);
     await expectColumnFits(canvasElement, 'k');
   },
 };

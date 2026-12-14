@@ -1608,13 +1608,14 @@ button.ni-number {
   /* The pictures centred in the bubble, however few (#36): each row of them on its centre. */
   justify-content: center;
 }
-/* Kindergarten's speaker stands 12 px under the bubble (its band 88 px): a bubble 4 px shorter (6 px
-   above and below the pictures, and 76 px at the least: it is no target of its own, the whole card
-   is) gives back 4 of the 8 px that adds, so two cards still fit at 960 × 600 (2 × 176 + 12 in
-   368). Its pictures keep their size. */
-.ni-card[data-beside] .ni-bubble.ni-bubble--card {
-  padding-block: 6px;
-  min-height: calc(var(--target-min) - 4px);
+/* Kindergarten's speaker stands 12 px under the bubble. On a short screen (under 700 px tall, the
+   960 × 600 tablet) the card's speaker and its band are 84 px, still over the 80 px kindergarten
+   minimum, so two cards fit even with a two-row bubble (2 × 176 + 12 in 368 px). From 700 px tall
+   the speaker is 88 px like every kindergarten button. */
+@media (max-height: 699.98px) {
+  .ni-card[data-beside] {
+    --target-icon: 84px;
+  }
 }
 .ni-bubble--card .ni-bubble__tail {
   width: 28px;

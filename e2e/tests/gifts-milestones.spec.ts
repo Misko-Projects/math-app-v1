@@ -213,6 +213,12 @@ async function landWidth(page: Page): Promise<number> {
   return Math.round(box?.width ?? 0);
 }
 
+/** The land's top on screen, in CSS px. */
+async function landTop(page: Page): Promise<number> {
+  const box = await page.locator('[data-layer="island"]').first().boundingBox();
+  return Math.round(box?.y ?? 0);
+}
+
 /** How far the land's top is below the gift row's bottom (negative: the row lies on the land). */
 async function landBelowRow(page: Page): Promise<number> {
   const land = await page.locator('[data-layer="island"]').first().boundingBox();
@@ -242,6 +248,7 @@ for (const child of [ADA, BEN]) {
       await expect(page.getByTestId('home-treats')).toHaveCount(0);
       await expect.poll(() => landWidth(page)).toBeGreaterThan(0);
       const bare = await landWidth(page);
+      const bareTop = await landTop(page);
       await seedLocalEvents(page, [...sharedIslandEvents, ...TREATS]);
       await page.goto('/');
       await page.getByTestId('tap-to-start').click();
@@ -256,11 +263,17 @@ for (const child of [ADA, BEN]) {
         .toContain('ms-reached');
       await closeArrivalCards(page);
       await expect(page.getByTestId('gift-parcel')).toBeVisible();
-      // The land settles once the row is measured: it is drawn below the row, which takes its
-      // room from the land's (it narrows only where the land was as tall as its room allowed;
-      // bound by its width, the land keeps it and moves down). Then its width is read.
-      await expect.poll(() => landBelowRow(page)).toBeGreaterThanOrEqual(0);
+      // The land settles once the row is measured: the row takes its room from the land's, so the
+      // land narrows (where it was as tall as its room allowed) or, bound by its width, keeps it
+      // and moves down; either way it is drawn below the row. Then its width is read.
+      await expect
+        .poll(async () => (await landWidth(page)) < bare || (await landTop(page)) > bareTop)
+        .toBe(true);
       await page.waitForTimeout(300);
+      expect(
+        await landBelowRow(page),
+        'px between the gift row and the land',
+      ).toBeGreaterThanOrEqual(0);
       const withRow = await landWidth(page);
       expect(withRow).toBeLessThanOrEqual(bare);
       const widths = `island ${bare} px with no row, ${withRow} px with the row (${Math.round((withRow / bare) * 100)}%)`;
