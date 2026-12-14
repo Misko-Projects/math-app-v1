@@ -2,7 +2,13 @@ import { render } from '@number-island/engine';
 import type { GeneratedItem, StimulusSpec } from '@number-island/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { shippedItems } from '../shippedItems';
-import { numeralText, stepsBetween } from './NumberLineView';
+import {
+  lineLabelValues,
+  numberLineViewScale,
+  numeralText,
+  PICTURE_NUMERAL_PX,
+  stepsBetween,
+} from './NumberLineView';
 import { describeNumberBond, describeNumberLine } from './pictureNames';
 
 // #238: number-bond and number-line pictures are named by every number they write, with a "?"
@@ -101,6 +107,27 @@ describe('describeNumberLine', () => {
     ).toBe(
       'ui.widget.line.intro ui.widget.line.marks{"list":"2"} ui.widget.line.missing.many{"count":2}',
     );
+  });
+
+  it('MEA.10.t2 ruler 0–16 at 880 px (review R1): the 48 px labels thin out, and 11 is never said', () => {
+    const spec = line({ min: 0, max: 16, labelsEvery: 1 });
+    const numeralPx = PICTURE_NUMERAL_PX;
+    const scale = numberLineViewScale({ min: 0, max: 16, width: 880, headroom: 0, numeralPx });
+    const drawn = lineLabelValues({
+      min: 0,
+      max: 16,
+      labelsEvery: 1,
+      marks: [],
+      format: numeralText,
+      scale,
+      numeralPx,
+    });
+    expect(drawn.length).toBeLessThan(17);
+    expect(drawn).not.toContain(11);
+    const said = describeNumberLine(spec, keys, drawn);
+    expect(said).not.toContain('"11');
+    expect(said).not.toContain('line.span');
+    expect(said).toContain(`ui.widget.line.numbers{"list":"${drawn.slice(0, -1).join(', ')}`);
   });
 
   it('a narrow line that prints every 2nd numeral says only those; an arrow on a left-out one is missing', () => {
