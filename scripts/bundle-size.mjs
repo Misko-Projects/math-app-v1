@@ -89,6 +89,8 @@ export function measure({ manifest, budgets, gzipSizeOf, textOf }) {
     kbGzip: initialBytes / KB,
     budgetKbGzip: budgets.initialJsKbGzip,
     ok: initialBytes / KB <= budgets.initialJsKbGzip,
+    // Gzip bytes left under the budget (negative when over), so a change can see how close it is.
+    headroomBytes: budgets.initialJsKbGzip * KB - initialBytes,
     files: initialFiles,
   };
   const itemCore = textOf
@@ -129,8 +131,10 @@ function locateItemCore({ files, initialFiles, textOf, bytes }) {
   };
 }
 
-function format(report) {
+/** The report as a Markdown table, then the initial JS headroom in bytes. */
+export function format(report) {
   const kb = (n) => `${n.toFixed(1)} KB`;
+  const { headroomBytes } = report.initial;
   const lines = [
     '| Bundle | gzip | budget | status |',
     '|---|---|---|---|',
@@ -149,6 +153,10 @@ function format(report) {
     );
   }
   lines.push(
+    '',
+    headroomBytes >= 0
+      ? `Initial JS headroom: ${headroomBytes.toLocaleString('en-US')} B gzip under the ${report.initial.budgetKbGzip} KB budget.`
+      : `Initial JS headroom: none, ${(-headroomBytes).toLocaleString('en-US')} B gzip over the ${report.initial.budgetKbGzip} KB budget.`,
     '',
     'Time to interactive: reported, not enforced (02 §6); not measured by this job yet (Q01 verifies it).',
   );
