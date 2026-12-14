@@ -341,6 +341,14 @@
   .ni-home-column :has(> [data-testid="moved-in-card"]) {
     padding-bottom: 0;
   }
+  /* "More" ends on the column's foot, 12 px over the corner (kindergarten's is 96 px, taller than
+     the foot band it keeps in landscape). */
+  .ni-home .ni-request-foot {
+    padding-bottom: 0;
+  }
+  .ni-home .ni-request-foot > .ni-row-slot {
+    height: auto;
+  }
 }
 @media (max-width: 1000px) {
   .ni-home[data-labels="true"] .ni-home-tools {
