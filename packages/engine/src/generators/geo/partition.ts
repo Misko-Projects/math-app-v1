@@ -22,6 +22,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -143,7 +144,10 @@ export const geoPartition: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'area-model', w: cols, h: rows, unknown: 'area', unit: 'none' },
+          // Drawn only when the bound prompt says the sides (#234).
+          stimulus: promptSays(t, 'rows')
+            ? { kind: 'area-model', w: cols, h: rows, unknown: 'area', unit: 'none' }
+            : { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 2 }],
           unit: null,
         },

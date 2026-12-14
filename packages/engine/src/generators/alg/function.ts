@@ -24,6 +24,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -215,11 +216,14 @@ export const algFunction: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          // The pairs the prompt says, as an in/out table (#234): never the rule it asks.
-          stimulus: {
-            kind: 'in-out',
-            rows: inputs.map((x, i) => ({ in: x, out: outputs[i] as number })),
-          },
+          // The pairs the bound prompt says, as an in/out table (#234): never the rule it asks.
+          // Unbound, or a prompt without them, the item stays what it was.
+          stimulus: !promptSays(t, 'i1')
+            ? { kind: 'none' }
+            : {
+                kind: 'in-out',
+                rows: inputs.map((x, i) => ({ in: x, out: outputs[i] as number })),
+              },
           blanks: [{ id: 'x', maxDigits: 1 }],
         },
         answer: { kind: 'number', value: n },

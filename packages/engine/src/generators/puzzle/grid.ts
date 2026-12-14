@@ -450,7 +450,11 @@ export const puzzleGrid: GeneratorDef = {
     const variant = asStr(params.variant);
     let p: PartialOutput;
     if (isK02Variant(variant)) {
-      const b = k02Build(params, t.format, rng, promptSays(t, 'lo') && promptSays(t, 'hi'));
+      // Whether the bound prompt says what the variant would draw: digit cards their cards (#234),
+      // a near clue both ends (Refs #36). Unbound, or not said, the item stays what it was.
+      const said =
+        variant === 'digit-cards' ? promptSays(t, 'x') : promptSays(t, 'lo') && promptSays(t, 'hi');
+      const b = k02Build(params, t.format, rng, said);
       p = { params, vars: pickVars(t, b.vars), math: b.math, widget: b.widget, answer: b.answer };
       return finish(puzzleGrid, ctx, p);
     }

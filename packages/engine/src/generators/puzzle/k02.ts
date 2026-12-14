@@ -189,8 +189,11 @@ export interface K02Build {
 
 const grid3 = (sq: readonly (readonly number[])[]) => sq.map((row) => [...row]);
 
-/** `saysEnds`: the bound prompt says both `{lo}` and `{hi}` (a `near` clue's line marks them). */
-export function k02Build(p: ParamValues, format: string, rng: Rng, saysEnds = false): K02Build {
+/**
+ * `said`: the bound prompt says what the variant draws: a `near` clue's `{lo}` and `{hi}` (its line
+ * marks them), or digit cards' `{x}` (the cards are drawn, #234).
+ */
+export function k02Build(p: ParamValues, format: string, rng: Rng, said = false): K02Build {
   const variant = asStr(p.variant);
   if (variant === 'cage-sum') {
     const sq = SQUARES3[asNum(p.square)] as readonly (readonly number[])[];
@@ -239,10 +242,11 @@ export function k02Build(p: ParamValues, format: string, rng: Rng, saysEnds = fa
     const ds = digitsOf(p);
     const order = digitOrder(p);
     const want = asStr(p.want, 'biggest');
-    // number-pad says the cards and draws them in that order (#234): never already in the
-    // answer's order ("8, 3 and 2" would show 832), so those are said turned round once (3, 2, 8).
-    const said = numberOf(ds) === numberOf(order) ? [...ds.slice(1), ds[0] as number] : ds;
-    const named = { x: said[0] as number, y: said[1] as number, z: (said[2] ?? 0) as number };
+    // number-pad says the cards and, when the bound prompt says them, draws them in that order
+    // (#234): never already in the answer's order ("8, 3 and 2" would show 832), so those are said
+    // turned round once (3, 2, 8). Unbound, the item stays what it was.
+    const shown = said && numberOf(ds) === numberOf(order) ? [...ds.slice(1), ds[0] as number] : ds;
+    const named = { x: shown[0] as number, y: shown[1] as number, z: (shown[2] ?? 0) as number };
     if (format === 'order') {
       const cards = rng.fork('layout').shuffle(ds.map((d, i) => ({ id: `card-${i}`, value: d })));
       return {
@@ -263,7 +267,9 @@ export function k02Build(p: ParamValues, format: string, rng: Rng, saysEnds = fa
       math: { three: ds.length === 3 ? 1 : 0 },
       widget: {
         format: 'number-pad',
-        stimulus: { kind: 'digit-cards', digits: said } as StimulusSpec,
+        stimulus: (said
+          ? { kind: 'digit-cards', digits: shown }
+          : { kind: 'none' }) as StimulusSpec,
         blanks: [{ id: 'x', maxDigits: ds.length }],
       },
       answer: { kind: 'number', value: numberOf(order) },
@@ -290,7 +296,7 @@ export function k02Build(p: ParamValues, format: string, rng: Rng, saysEnds = fa
   // a tick for each number between and no label on them, so the child still finds the odd or
   // even one. Only when the bound prompt says both ends: unbound, or a prompt without them, the
   // item stays what it was.
-  const near = asStr(p.clues) === 'near' && saysEnds;
+  const near = asStr(p.clues) === 'near' && said;
   const stimulus: StimulusSpec = near
     ? {
         kind: 'number-line',

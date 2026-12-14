@@ -24,8 +24,8 @@ function list(t: Text, items: readonly (string | number)[]): string {
 
 /** "A machine table: 34 gives 39 and 23 gives 28." ('?' for an asked cell). Never the rule. */
 export function describeInOut(t: Text, rows: InOutSpec['rows']): string {
-  const pairs = rows.map((r) => t('ui.widget.io.pair', { a: r.in, b: r.out }));
-  return t('ui.widget.io.label', { pairs: list(t, pairs) });
+  const pairs = rows.map((r) => t('ui.widget.inout.pair', { a: r.in, b: r.out }));
+  return t('ui.widget.inout.label', { pairs: list(t, pairs) });
 }
 
 /** "Cards 2, 3 and 8." in the order said. */
@@ -68,11 +68,11 @@ export function InOutView({ rows, label }: { rows: InOutSpec['rows']; label?: st
       {textLabels ? (
         <>
           <span className="ni-io__head-word" data-side="in">
-            {t('ui.widget.io.in')}
+            {t('ui.widget.inout.in')}
           </span>
           <span />
           <span className="ni-io__head-word" data-side="out">
-            {t('ui.widget.io.out')}
+            {t('ui.widget.inout.out')}
           </span>
         </>
       ) : null}

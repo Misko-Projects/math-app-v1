@@ -1,7 +1,10 @@
 import type { StimulusSpec } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  BARE_LONG_MAX,
+  BARE_SHORT_MIN,
   groupAll,
+  layoutAreaModel,
   layoutSplitAreaModel,
   numeralWidth32,
   SPLIT_PAD,
@@ -75,6 +78,21 @@ describe('split area model layout (#17 slice 7b)', () => {
         for (let i = 1; i < l.parts.length; i++) {
           expect((l.parts[i - 1]?.w ?? 0) > (l.parts[i]?.w ?? 0), `${b} × ${a} steps`).toBe(true);
         }
+      }
+    }
+  });
+});
+
+describe('the plain area model with no unit (#234, GEO.04.t4)', () => {
+  it('reads as a picture: to scale, short side at least 96 px, long side at most 300 px', () => {
+    for (let rows = 2; rows <= 5; rows++) {
+      for (let cols = 2; cols <= 5; cols++) {
+        // FitPicture's natural box: the room the question is laid out in before any scaling.
+        const l = layoutAreaModel({ w: cols, h: rows, unit: 'none' }, 520, 300);
+        const what = `${rows} rows of ${cols}`;
+        expect(l.rect.w / cols, `${what} to scale`).toBeCloseTo(l.rect.h / rows, 6);
+        expect(Math.min(l.rect.w, l.rect.h), what).toBeGreaterThanOrEqual(BARE_SHORT_MIN);
+        expect(Math.max(l.rect.w, l.rect.h), what).toBeLessThanOrEqual(BARE_LONG_MAX);
       }
     }
   });

@@ -6798,6 +6798,7 @@ const SAID_CASES: { id: string; params: Record<string, string | number>; pic: st
   { id: 'GEO.04.t4', params: { rows: 2, cols: 5 }, pic: '.ni-am' },
   { id: 'GEO.04.t4', params: { rows: 5, cols: 2 }, pic: '.ni-am' },
   { id: 'GEO.04.t4', params: { rows: 5, cols: 5 }, pic: '.ni-am' },
+  { id: 'GEO.04.t4', params: { rows: 4, cols: 5 }, pic: '.ni-am' },
   { id: 'GEO.04.t4', params: { rows: 2, cols: 2 }, pic: '.ni-am' },
   { id: 'CNT.12.t3', params: { start: 345, step: 10, length: 2 }, pic: '.ni-skip' },
   { id: 'CNT.12.t3', params: { start: 800, step: 100, length: 2 }, pic: '.ni-skip' },
@@ -6858,6 +6859,21 @@ describe.each(SAID_VIEWPORTS)(
                 `${at}: "${el.textContent}" vs the pad ${padPx}; ${describeParts()}`,
               )
               .toBeGreaterThanOrEqual(padPx - 0.5);
+          }
+          // The unitless rectangle reads as a picture: on the larger tablets its short side is at
+          // least 96 px as drawn and its long side at most about 300 (at 960 × 600 it takes the room).
+          // 5 rows of 2 is the one exception: the number pad draws a picture at most 300 px tall
+          // (its card and the row of "2" included), so its 5 rows take 198 px and its 2 columns 79.
+          const rect = pic.querySelector<HTMLElement>('.ni-am__rect')?.getBoundingClientRect();
+          if (rect && viewport !== '960x600') {
+            const sides = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+            const tallest = c.params.rows === 5 && c.params.cols === 2;
+            expect
+              .soft(Math.min(rect.width, rect.height), `${at}: rectangle ${sides}`)
+              .toBeGreaterThanOrEqual(tallest ? 78 : 95);
+            expect
+              .soft(Math.max(rect.width, rect.height), `${at}: rectangle ${sides}`)
+              .toBeLessThanOrEqual(301);
           }
           // Never the answer.
           const shown = (pic.textContent ?? '').match(/\d+/g)?.map(Number) ?? [];

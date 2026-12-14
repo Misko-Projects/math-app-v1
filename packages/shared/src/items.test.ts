@@ -687,6 +687,16 @@ const STIMULI: StimulusSpec[] = [
       [8, 9, 10, 11],
     ],
   },
+  { kind: 'area-model', w: 4, h: 3, unknown: 'area', unit: 'none' },
+  {
+    kind: 'in-out',
+    rows: [
+      { in: 3, out: 6 },
+      { in: 5, out: '?' },
+    ],
+  },
+  { kind: 'digit-cards', digits: [3, 2, 8] },
+  { kind: 'skip-rule', by: -100 },
 ];
 const PARAM_SPECS: ParamSpec[] = [
   { kind: 'int', min: 2, max: 9 },
@@ -714,6 +724,22 @@ describe('item contract schemas round-trip', () => {
   it('StimulusSpec (every kind)', () => {
     expect(new Set(STIMULI.map((s) => s.kind)).size).toBe(stimulusSpecSchema.options.length);
     roundTrips(stimulusSpecSchema, STIMULI);
+  });
+  it('the #234 pictures keep to their bounds', () => {
+    const bad: unknown[] = [
+      { kind: 'in-out', rows: [] },
+      { kind: 'in-out', rows: Array.from({ length: 5 }, (_, i) => ({ in: i, out: i + 1 })) },
+      { kind: 'in-out', rows: [{ in: '?', out: '?' }] },
+      { kind: 'in-out', rows: [{ in: 1000, out: 2 }] },
+      { kind: 'digit-cards', digits: [7] },
+      { kind: 'digit-cards', digits: [1, 2, 3, 4, 5] },
+      { kind: 'digit-cards', digits: [10, 2] },
+      { kind: 'skip-rule', by: 0 },
+      { kind: 'skip-rule', by: 1001 },
+      { kind: 'area-model', w: 11, h: 3, unknown: 'area', unit: 'none' },
+    ];
+    for (const s of bad)
+      expect(stimulusSpecSchema.safeParse(s).success, JSON.stringify(s)).toBe(false);
   });
   it('ParamSpec (every kind)', () => roundTrips(paramSpecSchema, PARAM_SPECS));
   it('HintStep', () => roundTrips(hintStepSchema, HINTS));

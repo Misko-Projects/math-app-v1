@@ -2,6 +2,8 @@ import { useNarrationText } from '../../preferences/UiProvider';
 import { pictureProps } from './a11y';
 import {
   type AreaModelSpec,
+  BARE_CARD_X,
+  BARE_CARD_Y,
   groupAll,
   layoutAreaModel,
   layoutSplitAreaModel,
@@ -31,8 +33,11 @@ export function AreaModelView({
   if (spec.split) {
     return <SplitAreaModel spec={spec} label={label} maxWidth={maxWidth} maxHeight={maxHeight} />;
   }
-  const l = layoutAreaModel(spec, maxWidth, maxHeight);
   const bare = spec.unit === 'none';
+  // A bare model grows into its box (#234), so it leaves room for the stimulus card around it.
+  const l = bare
+    ? layoutAreaModel(spec, maxWidth - BARE_CARD_X, maxHeight - BARE_CARD_Y)
+    : layoutAreaModel(spec, maxWidth, maxHeight);
   const side = (s: 'w' | 'h') =>
     spec.unknown === s
       ? '?'

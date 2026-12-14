@@ -189,13 +189,14 @@
 .ni-skip__arc,
 .ni-skip__tip {
   fill: none;
-  stroke: var(--color-wood-deep);
-  stroke-width: 4;
+  /* The darkest felt edge (not ink): the hop reads clearly on sunshine felt. */
+  stroke: var(--color-sea-dark);
+  stroke-width: 5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .ni-skip__arc {
-  stroke-dasharray: 8 6;
+  stroke-dasharray: 10 5;
 }
 .ni-skip__rule {
   color: var(--color-ink);

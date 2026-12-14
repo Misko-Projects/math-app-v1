@@ -381,16 +381,16 @@ ui.widget.am.label.none:
   level: "2"
 # #234: pictures of numbers a prompt says (kit SaidPictures.tsx), named by those numbers and never
 # the answer. The in/out table's column words show in text mode only.
-ui.widget.io.in:
+ui.widget.inout.in:
   text: "In"
   level: "2"
-ui.widget.io.out:
+ui.widget.inout.out:
   text: "Out"
   level: "2"
-ui.widget.io.pair:
+ui.widget.inout.pair:
   text: "{a} gives {b}"
   level: "2"
-ui.widget.io.label:
+ui.widget.inout.label:
   text: "A machine table: {pairs}."
   level: "2"
 ui.widget.cards.label:

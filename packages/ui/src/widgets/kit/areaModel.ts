@@ -35,10 +35,19 @@ export const BARE_LEFT = 72;
 /** The "?" inside at 48 px, inside the 3 px felt edge. */
 export const BARE_INSIDE = 56;
 /**
- * The most px a unit is drawn with no unit: the rectangle is a structure, not a size, so it stays
- * small enough (5 rows: 140 px) that the question is never scaled and its numerals stay 48 px.
+ * With no unit the rectangle is a structure, not a size, drawn large enough to read as a picture:
+ * its short side at least BARE_SHORT_MIN where the box allows, its long side at most BARE_LONG_MAX,
+ * and a unit of BARE_UNIT between (2 rows of 5: 240 × 96; 4 rows of 5: 200 × 160; 5 × 5: 200).
  */
-export const BARE_UNIT_MAX = 28;
+export const BARE_SHORT_MIN = 96;
+export const BARE_LONG_MAX = 300;
+export const BARE_UNIT = 40;
+/**
+ * The stimulus card's padding and edge around the picture (kit.css `.ni-stimulus`: 20 × 28 + 3):
+ * a bare model grows into its box, so it leaves this room or the question would be scaled.
+ */
+export const BARE_CARD_X = 62;
+export const BARE_CARD_Y = 46;
 
 export interface AreaModelLayout {
   /** px per unit of length, the same across and down. */
@@ -62,13 +71,17 @@ export function layoutAreaModel(
   const bare = spec.unit === 'none';
   const left = bare ? BARE_LEFT : AREA_MODEL_LEFT;
   const top = bare ? BARE_TOP : AREA_MODEL_TOP;
+  const short = Math.min(spec.w, spec.h);
+  const long = Math.max(spec.w, spec.h);
   const fit = Math.min(
     (maxWidth - left) / spec.w,
     (maxHeight - top) / spec.h,
-    bare ? BARE_UNIT_MAX : AREA_MODEL_UNIT_MAX,
+    bare
+      ? Math.min(BARE_LONG_MAX / long, Math.max(BARE_SHORT_MIN / short, BARE_UNIT))
+      : AREA_MODEL_UNIT_MAX,
   );
   const need = bare
-    ? BARE_INSIDE / Math.min(spec.w, spec.h)
+    ? BARE_INSIDE / short
     : Math.max(AREA_MODEL_INSIDE_W / spec.w, AREA_MODEL_INSIDE_H / spec.h);
   const k = Math.max(fit, need);
   const rect = { x: left, y: top, w: spec.w * k, h: spec.h * k };
