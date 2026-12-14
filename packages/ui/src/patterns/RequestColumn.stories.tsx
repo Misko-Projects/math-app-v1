@@ -30,8 +30,11 @@ const MOST = [
   request('Bo', starfish, seven('produce')),
 ];
 
+// The column's room under its top row. Kindergarten at 960 gives the cards what the island home
+// gives them at 960 × 600 (368 px, `hubFit.browser.test.tsx`): the island stands "more" in one
+// 88 px band (#36), and this bare column keeps 8 px more under it, so 468 + 8.
 const AREA = {
-  '960': { g: { w: 296, h: 452 }, k: { w: 296, h: 468 } },
+  '960': { g: { w: 296, h: 452 }, k: { w: 296, h: 476 } },
   '1280': { g: { w: 333, h: 652 }, k: { w: 333, h: 652 } },
 } as const;
 
@@ -151,6 +154,9 @@ const MOST_K = [
 ];
 export const MostAt960K: Story = {
   globals: { ageMode: 'k' },
+  // As the app has it: kindergarten draws no captions (UiProvider's default; the app sets none),
+  // so "more" takes no caption's room under it.
+  parameters: { ui: { textLabels: false } },
   render: () => <InColumn requests={MOST_K} at="960" mode="k" />,
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);

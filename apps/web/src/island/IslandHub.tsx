@@ -1181,14 +1181,10 @@ export function IslandHub({
             // equal whatever their captions, and a caption that wraps moves no button.
             className="ni-btn-row ni-home-tools"
             // As tall as a two-line caption ("Lay the next stone") whether or not one shows, so
-            // the shore under it is in the same place on every island. Inset from the right so
-            // the last caption's words keep 12 px from the star that stands above the first
-            // request card's corner (the room under the row is the cards', #35).
-            style={
-              textLabels
-                ? { minHeight: 'calc(var(--target-icon) + 51px)', paddingRight: 12 }
-                : undefined
-            }
+            // the shore under it is in the same place on every island. Its right inset (styles.css,
+            // `.ni-home-tools`) keeps the last caption's words 12 px from the star that stands
+            // above the first request card's corner (the room under the row is the cards', #35).
+            style={textLabels ? { minHeight: 'calc(var(--target-icon) + 51px)' } : undefined}
             data-shore-clear=""
           >
             <IconButton

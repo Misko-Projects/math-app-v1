@@ -271,6 +271,11 @@
   align-items: start;
   justify-items: center;
 }
+/* From grade 1, inset 12 px from the column's right edge: the last caption's words keep 12 px from
+   the star that stands above the first request card's corner. */
+.ni-home[data-labels="true"] .ni-home-tools {
+  padding-right: 12px;
+}
 /* Kindergarten's 88 px buttons, captionless and all one width, are spread to the slot's ends: their
    centres stay evenly spaced and 16 px stays between them (equal slots would leave 10.67, under
    the 12 px between targets of 06 §4). */
@@ -287,6 +292,11 @@
 .ni-home-gate {
   bottom: calc(var(--side-line) - 32px);
 }
+/* A moment's card at the column's foot (`firstRunMoments.tsx`) ends 12 px above the gate, whose
+   64 px key is centred on `--side-line` (the column ends at the bottom margin). */
+.ni-home-column :has(> [data-testid="moved-in-card"]) {
+  padding-bottom: calc(var(--side-line) + 44px - max(1rem, env(safe-area-inset-bottom)));
+}
 /*
  * The one allowance (owner's decision, #36): on the 960 × 600 tablet (short and narrow; not on a
  * short, wide window) in text mode the column keeps two request cards, so "more" (76 px from grade 1) stands on the bottom margin as before and the gate
@@ -299,5 +309,22 @@
   .ni-home[data-labels="true"] .ni-home-column {
     --foot-caption: 0px;
     --foot-band: 76px;
+  }
+}
+/*
+ * The narrowest column (960 wide, text mode): "Lay the next stone" wraps to two lines whose second
+ * would reach the first card's star, and the cards cannot start lower (two must fit), nor can the
+ * caption narrow enough. Here only, the row ends 42 px from the column's edge: the star starts 27
+ * px inside it, and a caption of at most 88 px (wrapping there even where its slot is narrower,
+ * so the row stays two lines tall) centred on the last of three equal slots of a 296 px column
+ * then ends 12 px before the star. From 1024 the row ends on the column's edge.
+ */
+@media (max-width: 1000px) {
+  .ni-home[data-labels="true"] .ni-home-tools {
+    padding-right: 42px;
+  }
+  .ni-home[data-labels="true"] .ni-home-tools .ni-caption {
+    width: max-content;
+    max-width: 88px;
   }
 }

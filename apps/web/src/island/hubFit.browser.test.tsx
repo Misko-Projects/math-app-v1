@@ -70,6 +70,8 @@ const VIEWPORTS = [
   [1000, 700],
   // The portrait design viewport (06 §1): the corner's row may wrap upward there.
   [800, 1280],
+  // The landscape design viewport (06 §1).
+  [1280, 800],
 ] as const;
 const MODES = [
   ['K', 'kindergarten'],
@@ -479,6 +481,21 @@ function problems(what: string, kindergarten: boolean): string[] {
   // Portrait only: a row still too wide with the family on its own line wraps upward, each line
   // on a centre line of its own and the first (lowest) on the foot line.
   const portrait = W < 900;
+  // From 1024 wide the column's top row keeps the cards' right edge (#36): in kindergarten its last
+  // button ends on it; from grade 1 the row of equal slots spans the column and ends 12 px inside it
+  // (its last caption's words clear of the first card's star). Only the narrowest column (960,
+  // text mode) insets the row further (styles.css).
+  if (W >= 1024) {
+    const row = one('.ni-home-tools');
+    const tools = all('.ni-home-tools .ni-iconbtn');
+    const columnRight = rect(one('[data-testid="home-column"]'))?.r ?? 0;
+    const end = kindergarten
+      ? Math.max(...tools.map((b) => (rect(b) as Box).r))
+      : (rect(row)?.r ?? 0) - Number.parseFloat(row ? getComputedStyle(row).paddingRight : '0');
+    const inset = kindergarten ? 0 : 12;
+    if (tools.length === 0 || Math.abs(columnRight - end - inset) > 1)
+      say(`the top row ends ${px(columnRight - end)} px inside the column's right edge`);
+  }
   const wrapped = one('[data-testid="home-corner"]')?.dataset.crowd === '3';
   if (wrapped && !portrait) say(`the corner's row wraps at ${W}x${H}`);
   // The lines of the corner, lowest first: one line unless it wraps.
