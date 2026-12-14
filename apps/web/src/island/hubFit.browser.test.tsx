@@ -413,6 +413,7 @@ function problems(what: string, kindergarten: boolean): string[] {
     const cells = Array.from(
       c.bubble.querySelector('.ni-bubble__pictures > .flex-wrap')?.children ?? [],
     ).map((el) => el.getBoundingClientRect());
+    if (cells.length === 0) say(`card ${i}: no pictures found in its bubble`);
     const lines = new Map<number, DOMRect[]>();
     for (const cell of cells) {
       const key = Math.round(cell.top);
