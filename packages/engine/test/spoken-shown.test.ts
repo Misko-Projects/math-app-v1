@@ -6,7 +6,7 @@
 
 import type { GeneratedItem, ItemTemplate, StimulusSpec } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
-import { generateItemFromParams } from '../src/items/generate';
+import { generateItem, generateItemFromParams } from '../src/items/generate';
 import { loadFixture } from './fixture';
 
 const fixture = loadFixture();
@@ -105,4 +105,126 @@ describe('PV.12 says "1 ten", never "1 tens" (Refs #36)', () => {
       }
     }
   });
+});
+
+type Vars = Record<string, string | number>;
+const num = (vars: Vars, k: string): number => Number(vars[k]);
+const bond = (...parts: number[]): StimulusSpec => ({ kind: 'number-bond', whole: '?', parts });
+
+/**
+ * The sweep's templates (Refs #36): each says numbers and drew nothing. The picture each now draws,
+ * built from the item's own prompt vars, so the picture and the words always agree.
+ */
+const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
+  'SUB.03.t4': (v) => bond(5, num(v, 'more')),
+  'ADD.20.t4': (v) => bond(num(v, 'a'), num(v, 'b')),
+  'ADD.23.t4': (v) => bond(num(v, 'a'), num(v, 'b')),
+  'ADD.25.t3': (v) => bond(num(v, 'a'), num(v, 'b'), num(v, 'c')),
+  'PV.24.t5': (v) => ({ kind: 'expression', expr: { tokens: [{ t: 'num', v: num(v, 'n') }] } }),
+  'GEO.04.t4': (v) => ({
+    kind: 'area-model',
+    w: num(v, 'cols'),
+    h: num(v, 'rows'),
+    unknown: 'area',
+    unit: 'none',
+    split: { parts: [num(v, 'cols')], scale: 'schematic', asked: 0 },
+  }),
+  'MEA.10.t3': (v) => ({
+    kind: 'bar-model',
+    parts: [num(v, 'short'), '?'],
+    whole: num(v, 'long'),
+    compare: { bigger: num(v, 'long'), smaller: num(v, 'short') },
+  }),
+  'ALG.10.t3': (v) => ({
+    kind: 'expression',
+    expr: {
+      tokens: [
+        { t: 'num', v: num(v, 'a') },
+        { t: 'num', v: num(v, 'b') },
+        { t: 'num', v: num(v, 'c') },
+      ],
+    },
+  }),
+  'PUZ.07.t3': (v) => ({
+    kind: 'number-line',
+    min: num(v, 'lo'),
+    max: num(v, 'hi'),
+    ticksEvery: 1,
+    labelsEvery: null,
+    marks: [
+      { at: num(v, 'lo'), label: String(v.lo) },
+      { at: num(v, 'hi'), label: String(v.hi) },
+    ],
+  }),
+  'PUZ.09.t2': (v) => ({
+    kind: 'expression',
+    expr: { tokens: [{ t: 'money', cents: num(v, 'cents'), style: 'cents' }] },
+  }),
+  'PUZ.09.t3': (v) => ({
+    kind: 'expression',
+    expr: { tokens: [{ t: 'money', cents: num(v, 'cents'), style: 'cents' }] },
+  }),
+};
+
+/**
+ * The answer a picture must never show: the number a child types or picks (ADD.23.t4's two boxes,
+ * "5 + _ = _": the total, the last box; the first is the number the prompt says).
+ */
+const answerOf = (item: GeneratedItem): number => {
+  const a = item.answer;
+  if (a.kind === 'number') return a.value;
+  if (a.kind === 'numbers') return a.values[a.values.length - 1] as number;
+  if (a.kind === 'choice') return Number(a.id.replace(/^opt-/, ''));
+  throw new Error(`${item.templateId}: unexpected answer ${a.kind}`);
+};
+
+/** The prompt with its number words as numerals ("Five and 2 more" says 5) and no 1,000 commas. */
+const saidNumbers = (text: string): string =>
+  text
+    .replace(/,(?=\d{3})/g, '')
+    .replace(/\bFive\b/g, '5')
+    .replace(/\bTen\b/g, '10');
+
+/** Every number a picture writes, '?' and the unknowns left out. */
+function written(s: StimulusSpec): number[] {
+  switch (s.kind) {
+    case 'number-bond':
+      return [s.whole, ...s.parts].filter((x): x is number => typeof x === 'number');
+    case 'bar-model':
+      return [s.whole, ...s.parts].filter((x): x is number => typeof x === 'number');
+    case 'expression':
+      return s.expr.tokens.flatMap((k) =>
+        k.t === 'num' ? [k.v] : k.t === 'money' ? [k.cents] : [],
+      );
+    case 'area-model':
+      return [s.w, s.h];
+    case 'number-line':
+      return (s.marks ?? []).map((m) => m.at);
+    default:
+      return [];
+  }
+}
+
+describe('the sweep: a prompt that says numbers draws them, never the answer (Refs #36)', () => {
+  for (const [id, picture] of Object.entries(PICTURES)) {
+    it(`${id}: the picture shows what is said, in both modes, and never the answer`, () => {
+      const t = byId(id);
+      for (let seed = 1; seed <= 300; seed += 1) {
+        const item = generateItem(t, seed);
+        const s = stimulusOf(item);
+        expect(s, `${id} seed ${seed}: ${item.prompt.text}`).toEqual(picture(item.prompt.vars));
+        // Every number the picture writes is one the prompt says.
+        const said = saidNumbers(item.prompt.text);
+        for (const x of written(s as StimulusSpec)) {
+          expect(said, `${id}: ${x} drawn, not said`).toMatch(new RegExp(`(?<!\\d)${x}(?!\\d)`));
+        }
+        // The answer is never drawn, except where the prompt says it too (MEA.10: a rope 37
+        // long, 37 longer than the other, drawn as the short bar and still asked as "?").
+        const answer = answerOf(item);
+        if (!new RegExp(`(?<!\\d)${answer}(?!\\d)`).test(item.prompt.text)) {
+          expect(written(s as StimulusSpec), `${id} seed ${seed}`).not.toContain(answer);
+        }
+      }
+    });
+  }
 });

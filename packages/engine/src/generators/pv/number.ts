@@ -64,6 +64,7 @@ import {
   numeralLabel,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
   sampleSpec,
   tenFrameOverlay,
@@ -863,7 +864,12 @@ export const pvNumber: GeneratorDef = {
             diagnostic: 0,
             options: values.map((v) => ({ id: numberOptionId(v), label: numeralLabel(t, v) })),
           };
-          stimulus = { kind: 'none' };
+          // "Look at 176. What is the 1 worth?" shows 176 (Refs #36): the number the child is
+          // told to look at, not what the digit is worth. A grouped big number keeps none.
+          stimulus =
+            n < 1000 && promptSays(t, 'n')
+              ? { kind: 'expression', expr: { tokens: [{ t: 'num', v: n }] } }
+              : { kind: 'none' };
         } else return unsupported();
         p = withOverlay({
           params,

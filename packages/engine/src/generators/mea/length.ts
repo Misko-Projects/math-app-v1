@@ -66,6 +66,7 @@ import {
   numberOptions,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
   sampleSpec,
 } from '../common';
@@ -535,7 +536,8 @@ export const meaLength: GeneratorDef = {
       if (t.format === 'number-pad' || t.format === 'numeral-pick') {
         // How much longer (difference only): with the `ruler` representation, both lengths on a
         // ruler from 0 (a dot where the short one ends, an arrow where the long one ends);
-        // otherwise no picture. The prompt names both lengths either way.
+        // otherwise the two lengths as a compare bar model, the difference "?" (Refs #36), so a
+        // kindergarten-mode child sees the numbers said. The prompt names both lengths either way.
         const long = Math.max(...lengths);
         const short = Math.min(...lengths);
         const value = long - short;
@@ -550,7 +552,14 @@ export const meaLength: GeneratorDef = {
                 labelsEvery: 1,
                 marks: [{ at: short }, { at: long, arrow: true }],
               }
-            : { kind: 'none' };
+            : promptSays(t, 'long')
+              ? {
+                  kind: 'bar-model',
+                  parts: [short, '?'],
+                  whole: long,
+                  compare: { bigger: long, smaller: short },
+                }
+              : { kind: 'none' };
         if (t.format === 'numeral-pick') {
           const opts = numberOptions(t, params, value, rng, 1);
           math['distractors.diagnostic'] = opts.diagnostic;

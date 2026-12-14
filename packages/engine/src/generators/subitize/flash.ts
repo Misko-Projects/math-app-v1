@@ -22,6 +22,7 @@ import {
   numberOptions,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
   tenFrameOverlay,
 } from '../common';
@@ -282,7 +283,11 @@ export const subitizeFlash: GeneratorDef = {
       t.representation === 'objects'
         ? { kind: 'objects', set: objectSet(n, arrangement, groups, layoutSeed(rng)) }
         : t.representation === 'symbols'
-          ? { kind: 'none' } // abstract tier: the numbers are in the prompt only
+          ? promptSays(t, 'more')
+            ? // "Five and 2 more" (Refs #36): the two numbers said, as a number bond with an
+              // empty whole, so a kindergarten-mode child sees them; never the answer.
+              { kind: 'number-bond', whole: '?', parts: [5, Math.max(0, n - 5)] }
+            : { kind: 'none' } // abstract tier: the numbers are in the prompt only
           : t.representation === 'rekenrek'
             ? { kind: 'rekenrek', rows }
             : arrangement === 'double-ten-frame'

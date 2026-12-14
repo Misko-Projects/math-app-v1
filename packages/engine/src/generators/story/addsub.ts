@@ -52,6 +52,7 @@ import {
   layoutSeed,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput, ParamDecl } from '../types';
@@ -572,6 +573,18 @@ export function regroups(s: Story, maxN: number): number {
   return big % 10 < small % 10 ? 1 : 0;
 }
 
+/**
+ * The picture of an abstract-tier number-pad story whose prompt says the parts and asks the total
+ * ("@resident has 5 red and 2 white shells. How many in all?", Refs #36): a number bond of the
+ * parts said, the whole empty, so a kindergarten-mode child sees the numbers. Numerals, never
+ * counters to count, and never the answer. Any other story keeps no picture.
+ */
+function abstractPicture(t: ItemTemplate, s: Story): StimulusSpec {
+  const total = s.situation === 'put-together/total' || s.situation === 'add-to/result';
+  if (!total || !promptSays(t, 'a') || !promptSays(t, 'b')) return { kind: 'none' };
+  return { kind: 'number-bond', whole: '?', parts: s.c > 0 ? [s.a, s.b, s.c] : [s.a, s.b] };
+}
+
 /** The bar model of a story, with '?' for the asked number. */
 function barModel(s: Story): StimulusSpec {
   const { a, b } = s;
@@ -817,7 +830,7 @@ export const storyAddsub: GeneratorDef = {
       case 'number-pad': {
         const equation = asStr(params.ask, 'answer') === 'equation';
         const stimulus =
-          t.tier === 'abstract' ? { kind: 'none' as const } : padPicture(t, s, context, rng);
+          t.tier === 'abstract' ? abstractPicture(t, s) : padPicture(t, s, context, rng);
         const tokens: ExpressionToken[] = [
           { t: 'num', v: s.a },
           { t: 'op', v: s.op },

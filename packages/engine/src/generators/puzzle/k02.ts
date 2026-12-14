@@ -14,6 +14,7 @@
 //   (10t + 5). `near`: it is more than n − 2, less than n + 2, and odd or even (n).
 
 import type { LessonStep, ParamValues, ResponseValue, StimulusSpec } from '@number-island/shared';
+import { hasBoundNarration } from '../../content/binding';
 import type { Rng } from '../../rng';
 import { asNum, asStr } from '../common';
 
@@ -281,12 +282,29 @@ export function k02Build(p: ParamValues, format: string, rng: Rng): K02Build {
       answer: { kind: 'number', value: n },
     };
   }
+  // "More than 40 and less than 44" (Refs #36): the two ends said, marked on a number line with
+  // a tick for each number between and no label on them, so the child still finds the odd or
+  // even one. With no narration bound nothing is said, and the item stays what it was.
+  const near = asStr(p.clues) === 'near' && hasBoundNarration();
+  const stimulus: StimulusSpec = near
+    ? {
+        kind: 'number-line',
+        min: vars.lo,
+        max: vars.hi,
+        ticksEvery: 1,
+        labelsEvery: null,
+        marks: [
+          { at: vars.lo, label: String(vars.lo) },
+          { at: vars.hi, label: String(vars.hi) },
+        ],
+      }
+    : { kind: 'none' };
   return {
     vars,
     math,
     widget: {
       format: 'number-pad',
-      stimulus: { kind: 'none' } as StimulusSpec,
+      stimulus,
       blanks: [{ id: 'x', maxDigits: 2 }],
     },
     answer: { kind: 'number', value: n },
