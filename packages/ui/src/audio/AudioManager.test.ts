@@ -9,6 +9,7 @@ import {
   LINE_START_DELAY_SEC,
   LOAD_TIMEOUT_MS,
   loadAudioManifest,
+  loadMusic,
   type WebAudioManagerOptions,
 } from './AudioManager';
 import { MusicPlayer } from './music/player';
@@ -112,6 +113,10 @@ async function setup(
   const fetched: string[] = [];
   const timers = inertTimers();
   let created = 0;
+  // The music engine loads on demand (02 §6); the app warms it while idle. Here it is loaded first,
+  // so a requested track starts at once as in the app. The test 'starts a track that was asked
+  // for before the music engine arrived' covers the wait.
+  await loadMusic();
   const manager = createAudioManager({
     narration: narrationFixture,
     manifest: fixtureManifest([], ['num.23.end#0']),
@@ -872,6 +877,84 @@ describe('volumes, music switch and SFX', () => {
     expect(reachesMusic()).toBe(true);
     manager.music('no-such-track');
     expect(manager.musicTrack).toBe('island');
+  });
+
+  it('starts a track that was asked for before the music engine arrived', async () => {
+    vi.resetModules();
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    vi.doMock('./music/player', async (importOriginal) => {
+      await arrived;
+      return importOriginal();
+    });
+    try {
+      // A fresh copy of the manager's module, whose music engine has not loaded yet.
+      const fresh = await import('./AudioManager');
+      const ctx = new FakeAudioContext();
+      const warnings: string[] = [];
+      const manager = fresh.createAudioManager({
+        narration: narrationFixture,
+        createContext: () => asAudioContext(ctx),
+        speech: new FakeSpeech(),
+        timers: inertTimers(),
+        warn: (m) => warnings.push(m),
+      });
+      await manager.unlock();
+      manager.music('island');
+      const { music } = buses(ctx);
+      const reachesMusic = () =>
+        ctx.nodes.some((n) => n !== music && n.kind !== 'destination' && n.reaches(music));
+      expect(reachesMusic()).toBe(false);
+      arrive();
+      await fresh.loadMusic();
+      await flush();
+      expect(reachesMusic()).toBe(true);
+      expect(manager.musicTrack).toBe('island');
+      expect(warnings).toEqual([]);
+    } finally {
+      vi.doUnmock('./music/player');
+      vi.resetModules();
+    }
+  });
+
+  it('retries a music engine that failed to load on the next tap, and starts the track', async () => {
+    vi.resetModules();
+    let fail = true;
+    vi.doMock('./music/player', async (importOriginal) => {
+      if (fail) throw new Error('offline');
+      return importOriginal();
+    });
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    vi.stubGlobal('document', doc);
+    try {
+      const fresh = await import('./AudioManager');
+      const ctx = new FakeAudioContext();
+      const warnings: string[] = [];
+      const manager = fresh.createAudioManager({
+        narration: narrationFixture,
+        createContext: () => asAudioContext(ctx),
+        speech: new FakeSpeech(),
+        timers: inertTimers(),
+        warn: (m) => warnings.push(m),
+      });
+      await manager.unlock();
+      manager.music('festival');
+      await vi.waitFor(() => expect(warnings.some((w) => w.includes('could not load'))).toBe(true));
+      const { music } = buses(ctx);
+      const reachesMusic = () =>
+        ctx.nodes.some((n) => n !== music && n.kind !== 'destination' && n.reaches(music));
+      expect(reachesMusic()).toBe(false);
+      fail = false;
+      doc.dispatchEvent(new Event('click'));
+      await vi.waitFor(() => expect(reachesMusic()).toBe(true));
+      expect(manager.musicTrack).toBe('festival');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.doUnmock('./music/player');
+      vi.resetModules();
+    }
   });
 
   it('silences the track while music is switched off and resumes it after', async () => {

@@ -927,7 +927,14 @@ The engine has two entries, so the initial JS budget does not grow with the curr
   - `packages/engine/test/shell-boundary.test.ts` checks that the shell entry reaches no item-core module through static imports.
   - `pnpm lint` (`scripts/check-boundaries.mjs`) refuses a relative import into another workspace package, so no module can pull a single generator or checker into its own chunk past the markers.
   - The item core has no budget of its own; the 350 KB and 120 KB budgets above are unchanged. As shipped in v1 the initial JS sits just under its 350 KB budget with the item core outside it, in its own chunk that boot loads through a dynamic import; the current figures are in the final QA report ([`docs/build/v1-qa.md`](../build/v1-qa.md)).
-- **Open for the first workshop (W01).** `pnpm bundle-size` charges a workshop chunk for every static import beyond the initial JS. A workshop that imports the full entry statically would be charged the whole item core, although boot has already loaded it. How the item core counts against the workshop budget is decided with the first workshop chunk.
+- **Open for the first workshop (W01).** `pnpm bundle-size` charges a workshop chunk for every static import beyond the initial JS.
+
+### 6b. What loads first (Refs #36, 2026-12-14)
+
+- **One initial file.** The initial JS is the entry chunk alone: `apps/web/vite.config.ts` puts every module the entry imports statically (Rolldown's `$initial` tag) into it, instead of about 20 shared chunks that launch fetched anyway. One file compresses about 7 KB better. Everything else stays on demand and imports from it: the routes and the parent area (`lazyRoutes.ts`), the workshops, the item core (§6a), the music engine, the decor layer and tray, the Collection Book and the moment cards.
+- **The music engine is on demand.** The player, sequencer, instruments and track recipes (`packages/ui/src/audio/music/`) are their own chunk; only the track ids and labels (`music/catalog.ts`) are in the initial JS. `loadMusic()` fetches the chunk: the AudioManager starts it when it creates its AudioContext inside the first tap (the unlock itself never waits for it), and `warmLazyRoutes` starts it while idle. A track asked for before the chunk is in starts when it arrives; after a failed fetch the wanted track is tried again on the next tap or when the browser is back online.
+- **Offline.** Every on-demand chunk is an ordinary `dist/assets/*.js` file, precached by the same glob as the shell (§6a).
+- **Headroom.** `pnpm bundle-size` prints the bytes left under the 350 KB budget. On 2026-12-14 the initial JS was 347,423 B gzip, 10,977 B under it (from 358,374 B, 26 B under). A workshop that imports the full entry statically would be charged the whole item core, although boot has already loaded it. How the item core counts against the workshop budget is decided with the first workshop chunk.
 
 ## 7. Conventions
 

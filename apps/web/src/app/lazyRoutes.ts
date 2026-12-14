@@ -4,8 +4,10 @@
 //
 // The parent pages are one file (`@/parent/area`): whatever opened the parent area also brought
 // Diagnostics, so it opens after the connection drops. Once the app is up, `warmLazyRoutes` also
-// fetches every on-demand file while the browser is idle, ahead of the first visit.
+// fetches every on-demand file while the browser is idle, ahead of the first visit, and the music
+// engine (`loadMusic`), which the AudioManager also starts on the first tap.
 
+import { loadMusic } from '@number-island/ui';
 import type { ComponentType } from 'react';
 import { WORKSHOPS } from '@/workshops/registry';
 import type { ParentSection } from './parentSections';
@@ -65,7 +67,7 @@ export function warmLazyRoutes(idle: Idle = whenIdle): void {
   if (warmed) return;
   warmed = true;
   idle(() => {
-    for (const load of [...Object.values(lazyRoute), ...workshopChunks]) {
+    for (const load of [...Object.values(lazyRoute), ...workshopChunks, loadMusic]) {
       void load().catch(() => {});
     }
   });

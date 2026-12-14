@@ -10,10 +10,11 @@ export {
   DUCK_LEVEL,
   isFeedbackKey,
   loadAudioManifest,
+  loadMusic,
   WebAudioManager,
   type WebAudioManagerOptions,
 } from './AudioManager';
-export { isKnownMusic, type KnownMusicId, MUSIC_CATALOG, MUSIC_IDS } from './music/tracks';
+export { isKnownMusic, type KnownMusicId, MUSIC_CATALOG, MUSIC_IDS } from './music/catalog';
 export { type LinePlan, type PlannedClip, planLine, planPhrases } from './narration';
 export {
   type SaidHow,

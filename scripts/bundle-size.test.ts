@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ITEM_CORE_MARKS, measure } from './bundle-size.mjs';
+import { format, ITEM_CORE_MARKS, measure } from './bundle-size.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const budgets = JSON.parse(readFileSync(join(root, 'bundle-budgets.json'), 'utf8'));
@@ -61,6 +61,25 @@ describe('bundle-size', () => {
     expect(report.initial.ok).toBe(false);
     expect(report.workshops.find((w: { id: string }) => w.id === 'bakery')?.ok).toBe(false);
     expect(report.ok).toBe(false);
+  });
+
+  it('prints the initial JS headroom in bytes, and how far over it is', () => {
+    const under = measure({
+      manifest,
+      budgets,
+      gzipSizeOf: (f: string) => (f === 'assets/index.js' ? 50 * 1024 - 26 : (sizes[f] ?? 0)),
+    });
+    expect(under.initial.headroomBytes).toBe(200 * 1024 + 26);
+    expect(format(under)).toContain('Initial JS headroom: 204,826 B gzip under the 350 KB budget.');
+
+    const over = measure({
+      manifest,
+      budgets,
+      gzipSizeOf: (f: string) => (f === 'assets/index.js' ? 250 * 1024 + 13 : (sizes[f] ?? 0)),
+    });
+    expect(over.initial.headroomBytes).toBe(-13);
+    expect(over.initial.ok).toBe(false);
+    expect(format(over)).toContain('Initial JS headroom: none, 13 B gzip over the 350 KB budget.');
   });
 });
 
