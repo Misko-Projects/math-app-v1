@@ -216,7 +216,8 @@
   /* "more" and the gate's line. */
   --side-line: var(--foot-line);
 }
-.ni-home[data-labels="true"] {
+/* Text mode: in the app the captions show exactly when the age mode is not kindergarten. */
+.ni-root:not([data-age-mode="k"]) .ni-home {
   --foot-caption: calc(12px + 1.0625rem * 1.15);
 }
 /* The bottom-left corner's row (here, not in classes: the initial JS is at its budget). */
@@ -247,6 +248,10 @@
   pointer-events: none;
   --row-band: 56px;
 }
+/* What was made today stands above the family's line when it has one (12 + 56 + 12 px). */
+.ni-home-corner:has(> .ni-home-family) > [data-testid="arrived"] {
+  margin-bottom: 80px;
+}
 /* The column's buttons in equal slots, each centred in its own. */
 .ni-home-tools {
   display: grid;
@@ -259,7 +264,7 @@
 /* Kindergarten's 88 px buttons, captionless and all one width, are spread to the slot's ends: their
    centres stay evenly spaced and 16 px stays between them (equal slots would leave 10.67, under
    the 12 px between targets of 06 §4). */
-.ni-home[data-labels="false"] .ni-home-tools {
+.ni-root[data-age-mode="k"] .ni-home-tools {
   display: flex;
   justify-content: space-between;
 }
@@ -278,10 +283,10 @@
  * is centred beside it, on a line of their own. `hubFit.browser.test.tsx` asserts where it applies.
  */
 @media (max-height: 700px) and (max-width: 1000px) {
-  .ni-home[data-labels="true"] {
+  .ni-root:not([data-age-mode="k"]) .ni-home {
     --side-line: calc(max(1rem, env(safe-area-inset-bottom)) + 38px);
   }
-  .ni-home[data-labels="true"] .ni-home-column {
+  .ni-root:not([data-age-mode="k"]) .ni-home-column {
     --foot-caption: 0px;
     --foot-band: 76px;
   }

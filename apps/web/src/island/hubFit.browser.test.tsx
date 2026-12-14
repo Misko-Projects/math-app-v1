@@ -313,7 +313,7 @@ function rows() {
     ...all('[data-testid="home-corner"] .ni-iconbtn'),
     one('[data-testid="weekly-jar"]'),
     one('[data-testid="island-change-look"]'),
-    ...all('[data-island-avatar]').filter((a) => !a.closest('[data-testid="family-line"]')),
+    ...all('[data-island-avatar]').filter((a) => !a.closest('.ni-home-family')),
   ].filter((b): b is HTMLElement => b !== null && rect(b) !== null);
   const side = [
     one('[data-testid="requests-more"] button'),
@@ -485,7 +485,7 @@ function problems(what: string, kindergarten: boolean): string[] {
   const family = all('[data-island-avatar]');
   const compact = family.some((a) => (rect(a) as Box).w < 60);
   if (compact && (family.length < 3 || W > 1024)) say(`the family is drawn small at ${W}x${H}`);
-  const familyLine = one('[data-testid="family-line"]');
+  const familyLine = one('.ni-home-family');
   if (familyLine) {
     if (W > 1000 || family.length < 3) say(`the family has its own line at ${W}x${H}`);
     spread(`${what}: the family's line`, line(all('[data-island-avatar]', familyLine)), out);

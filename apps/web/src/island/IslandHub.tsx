@@ -881,7 +881,6 @@ export function IslandHub({
     <div
       ref={home}
       className="ni-home relative h-dvh min-h-[600px] w-full overflow-hidden"
-      data-labels={String(textLabels)}
       data-testid="child-home"
       // Which request is a strand's mini-placement, and which assumed skills the plan verifies
       // (04 §5): read by tests, never shown.
@@ -1114,31 +1113,24 @@ export function IslandHub({
                 data={{ 'data-testid': 'name-open' }}
               />
             </span>
-          ) : familyLine ? null : (
-            <span className="ni-row-slot">
+          ) : (
+            // A family too wide for the row even drawn smaller has its own line above the row's
+            // start (`.ni-home-family`), its pictures on one centre line, clear of the column (#36).
+            <span
+              className={familyLine ? 'ni-row-slot ni-home-family' : 'ni-row-slot'}
+              data-room="bottom"
+            >
               <FamilyAvatars members={members} playing={child.id} compact={crowd.level > 0} />
             </span>
           )}
-          {/* A family too wide for the row even drawn smaller: its own line above the row's start,
-              its pictures on one centre line, clear of the column (#36). */}
-          {familyLine ? (
-            <span
-              className="ni-row-slot ni-home-family"
-              data-room="bottom"
-              data-testid="family-line"
-            >
-              <FamilyAvatars members={members} playing={child.id} compact />
-            </span>
-          ) : null}
           {/* Out of the row, above its start: however many things it shows, the row never wraps.
               It is a room of its own, so the land is drawn above it and it covers nothing. While
               the requests step aside or a moment's card shows it is hidden, its room kept (the
               map does not move). */}
           {made.length + earned.length > 0 ? (
             <div
-              className="absolute bottom-full left-0 flex w-max max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
-              // Above the family's own line when it has one.
-              style={{ marginBottom: familyLine ? 12 + 56 + 12 : 12 }}
+              // Above the family's own line when it has one (styles.css, `.ni-home-family`).
+              className="absolute bottom-full left-0 mb-3 flex w-max max-w-[15rem] flex-wrap items-center gap-1 rounded-[20px] bg-paper/95 px-3 py-2 shadow-soft ring-4 ring-sunshine data-[hidden=true]:invisible"
               role="img"
               aria-label={text('ui.island.made')}
               aria-hidden={aside || moments.current !== null || undefined}
