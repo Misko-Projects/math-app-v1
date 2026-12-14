@@ -109,7 +109,10 @@ export interface WebAudioManagerOptions {
   timers?: AudioTimers;
   /** Dev warnings (missing clips, unknown keys). Default: console.warn in dev builds only. */
   warn?: (message: string) => void;
-  /** Which narration keys queue behind the current line instead of cancelling it (06 §5). */
+  /**
+   * Which narration keys queue behind the current line instead of cancelling it (06 §5). It decides
+   * queueing only: `cancelSpeech({ keepFeedback })` keeps a playing `fb.*` line whatever it says.
+   */
   isQueuedKey?: (key: NarrationKey) => boolean;
   settings?: AudioSettings;
   /** Decoded clips kept in memory. Default 160. */
@@ -139,7 +142,7 @@ interface Line {
   id: number;
   request: LineRequest;
   /**
-   * An answer's feedback line (a queued key, `fb.*` by default): once playing, a new line does
+   * An answer's feedback line (an `fb.*` key, whatever `isQueuedKey` says): once playing, a new line does
    * not cut it. Phrase and text lines (the AI helper, recaps) queue but may still be cut.
    */
   fb: boolean;
@@ -412,7 +415,8 @@ export class WebAudioManager implements AudioManager {
     const line: Line = {
       id: this.#nextLineId++,
       request,
-      fb: queued && request.kind === 'key',
+      // Protection follows the key, not `isQueuedKey`, which only decides queueing.
+      fb: request.kind === 'key' && isFeedbackKey(request.key),
       phase: 'waiting',
       resolve,
       promise,
@@ -798,7 +802,8 @@ export class WebAudioManager implements AudioManager {
     this.#untap?.();
     this.#untap = null;
     const doc = (globalThis as { document?: Document }).document;
-    if (!on || !doc) return;
+    // A state listener may have disposed the manager while it handled this very change.
+    if (!on || !doc || this.#disposed) return;
     const tap = () => void this.unlock();
     for (const t of TAP_EVENTS) doc.addEventListener(t, tap, { capture: true });
     this.#untap = () => {
