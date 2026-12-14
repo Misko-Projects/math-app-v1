@@ -142,6 +142,15 @@ export default defineConfig(({ mode }) => {
       // scripts/bundle-size.mjs reads dist/.vite/manifest.json.
       manifest: true,
       target: 'es2023',
+      rolldownOptions: {
+        output: {
+          // 02 §6: the initial JS is one file. Every module the entry imports statically (Rolldown's
+          // `$initial` tag) goes into the entry chunk instead of ~20 shared chunks, which the
+          // browser fetched at launch anyway; one file gzips ~7 KB smaller. On-demand chunks
+          // (routes, workshops, the item core, music) stay separate and import from it.
+          codeSplitting: { groups: [{ name: 'index', tags: ['$initial'] }] },
+        },
+      },
     },
   };
 });
