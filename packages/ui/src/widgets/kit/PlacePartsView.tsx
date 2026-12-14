@@ -29,6 +29,26 @@ const PIECE = {
   ones: { w: 30, h: 30, cols: 1, rows: 1, cls: '' },
 } as const;
 
+/** kit.css: the 72 px numeral (line height 0.8), a digit about 0.56 em of Baloo 2 800. */
+const NUMERAL = { h: 72 * 0.8, digit: 72 * 0.56 };
+/** kit.css gaps: between parts, numeral to piece, row to words; the words' 24 px line (1.2). */
+const GAP = { part: 40, piece: 12, words: 6, wordsH: 24 * 1.2 };
+
+/**
+ * The picture's natural size in px, from its parts (#238): each part a numeral beside its piece,
+ * the parts in one row; the words row under them counted, so text mode fits too.
+ */
+export function placePartsSize(parts: readonly PlacePart[]): { w: number; h: number } {
+  const widths = parts.map(
+    (p) => String(p.count).length * NUMERAL.digit + GAP.piece + PIECE[p.place].w,
+  );
+  const tallest = Math.max(NUMERAL.h, ...parts.map((p) => PIECE[p.place].h));
+  return {
+    w: Math.ceil(widths.reduce((a, b) => a + b, 0) + GAP.part * Math.max(0, parts.length - 1)),
+    h: Math.ceil(tallest + GAP.words + GAP.wordsH),
+  };
+}
+
 /**
  * A number given as its places (`place-parts`, Refs #36): per part a large numeral beside one of
  * `BaseTenView`'s felt pieces (flat, rod or unit cube), so "13 [cube]" reads as thirteen ones.

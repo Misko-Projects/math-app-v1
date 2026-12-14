@@ -17,6 +17,7 @@ import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
 import { NumberLineView } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { PlacePartsView } from './PlacePartsView';
+import { describeNumberBond, describeNumberLine } from './pictureNames';
 import { PvChartView } from './PvChartView';
 import { describePvChart, PV_CHART_FRAME } from './pvChart';
 import { DigitCardsView, InOutView, SkipRuleView } from './SaidPictures';
@@ -43,29 +44,6 @@ const TWO_STRIPS_GAP = 10;
  * A stimulus is a picture, not an answer: its accessible name says what it is ("Look at the
  * picture"), never the quantity the child is asked for.
  */
-
-type NumberLineSpec = Extract<StimulusSpec, { kind: 'number-line' }>;
-
-/**
- * The words for a number line's jumps (Refs #35): where they start, how big they are and how
- * many, never where they land (the landing is what such a picture usually asks). Null when the
- * line has no jumps.
- */
-export function jumpsDescription(
-  spec: NumberLineSpec,
-): { key: string; vars: Record<string, string | number> } | null {
-  const jumps = spec.jumps ?? [];
-  const first = jumps[0];
-  if (!first) return null;
-  const sizes = jumps.map((j) => j.to - j.from);
-  const start = first.from;
-  if (sizes.every((d) => d === sizes[0]))
-    return {
-      key: 'ui.widget.jumps',
-      vars: { start, count: sizes.length, size: sizes[0] as number },
-    };
-  return { key: 'ui.widget.jumps-mixed', vars: { start, sizes: sizes.join(', ') } };
-}
 
 export interface StimulusViewProps {
   spec: StimulusSpec;
@@ -157,15 +135,11 @@ export function StimulusView({
         </div>
       );
     case 'number-line': {
-      // A line with jumps says where they start, their size and how many (the drawing is
-      // hidden from assistive technology; a sighted child reads the same from the arcs).
-      const jumps = jumpsDescription(spec);
+      // Named by the numbers it writes and its jumps, a "?" as missing (#238); a caller's label
+      // (a hint card's title) comes first.
+      const said = describeNumberLine(spec, t);
       return (
-        <div
-          className={cls}
-          data-kind="number-line"
-          {...(jumps ? pictureProps(t(jumps.key, jumps.vars)) : {})}
-        >
+        <div className={cls} data-kind="number-line">
           <NumberLineView
             min={spec.min}
             max={spec.max}
@@ -174,17 +148,23 @@ export function StimulusView({
             marks={spec.marks}
             jumps={spec.jumps}
             width={Math.min(maxWidth, 880)}
-            label={name}
+            label={label ? `${label}: ${said}` : said}
           />
         </div>
       );
     }
-    case 'number-bond':
+    case 'number-bond': {
+      const said = describeNumberBond(spec, t);
       return (
         <div className={cls} data-kind="number-bond">
-          <NumberBondView whole={spec.whole} parts={spec.parts} label={name} />
+          <NumberBondView
+            whole={spec.whole}
+            parts={spec.parts}
+            label={label ? `${label}: ${said}` : said}
+          />
         </div>
       );
+    }
     case 'place-parts':
       return (
         <div className={cls} data-kind="place-parts">

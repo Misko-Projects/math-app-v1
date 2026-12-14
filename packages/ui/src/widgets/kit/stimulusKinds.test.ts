@@ -12,7 +12,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { chartGeometry, NUMERAL_PX } from './chartLayout';
-import { naturalPictureSize } from './FitPicture';
+import { shippedItems } from '../shippedItems';
+import { NATURAL_FALLBACK, naturalPictureSize } from './FitPicture';
 import { shapeFrame } from './fractionShapes';
 import { StimulusView } from './StimulusView';
 import { STIMULUS_KINDS, type StimulusKind, stimulusDrawn } from './stimulusKinds';
@@ -193,4 +194,62 @@ describe('fitted picture sizes', () => {
       expect(g.numeral).toBeGreaterThanOrEqual(NUMERAL_PX);
     }
   });
+
+  it('place-parts plans with its parts: a numeral beside its piece each, 40 px apart (#238)', () => {
+    // "3 tens and 13 ones": 1 digit (40.32) + 12 + the 20 px rod, then 2 digits + 12 + the
+    // 30 px cube, 40 between; the 100 px rod's height, 6 px and the 28.8 px words row under it.
+    expect(naturalPictureSize(SAMPLES['place-parts'])).toEqual({ w: 235, h: 135 });
+    const hundreds = naturalPictureSize({
+      kind: 'place-parts',
+      parts: [
+        { place: 'hundreds', count: 3 },
+        { place: 'tens', count: 0 },
+        { place: 'ones', count: 5 },
+      ],
+    });
+    expect(hundreds).toEqual({ w: Math.ceil(3 * 40.32 + 3 * 12 + 100 + 20 + 30 + 2 * 40), h: 135 });
+    // Ones alone: the cube is shorter than the numeral.
+    expect(
+      naturalPictureSize({ kind: 'place-parts', parts: [{ place: 'ones', count: 15 }] }),
+    ).toEqual({ w: Math.ceil(2 * 40.32 + 12 + 30), h: Math.ceil(57.6 + 6 + 28.8) });
+  });
+
+  it('only the kinds listed here plan with the 160 × 160 fallback (#238)', () => {
+    // A new kind without a size of its own fails here until it gets one (or is listed, when no
+    // shipped template draws it: the test below holds the shipped ones).
+    const fallback = KINDS.filter((k) => naturalPictureSize(SAMPLES[k]) === NATURAL_FALLBACK);
+    expect(fallback).toEqual(['clock']);
+    for (const k of KINDS) {
+      const size = naturalPictureSize(SAMPLES[k]);
+      expect(size.w, k).toBeGreaterThan(0);
+      expect(size.h, k).toBeGreaterThan(0);
+    }
+    // Fingers are dots with no cell layout: they have their own size too.
+    const fingers = naturalPictureSize({ kind: 'dots', arrangement: 'fingers', groups: [5, 3] });
+    expect(fingers).not.toBe(NATURAL_FALLBACK);
+    expect(fingers.w).toBeGreaterThan(fingers.h);
+  });
+
+  it('every picture kind a shipped template draws has a natural size (#238)', () => {
+    const kinds = new Set<string>();
+    const walk = (x: unknown): void => {
+      if (Array.isArray(x)) for (const v of x) walk(v);
+      else if (x && typeof x === 'object') {
+        const o = x as { kind?: unknown };
+        if (typeof o.kind === 'string' && o.kind in STIMULUS_KINDS) {
+          const spec = x as StimulusSpec;
+          const key = spec.kind === 'dots' ? `dots:${spec.arrangement}` : spec.kind;
+          if (!kinds.has(key)) {
+            kinds.add(key);
+            expect(naturalPictureSize(spec), key).not.toBe(NATURAL_FALLBACK);
+          }
+        }
+        for (const v of Object.values(x)) walk(v);
+      }
+    };
+    for (const item of shippedItems(null, 4)) walk(item.widget);
+    // The #234 kinds and the ones this test was written for are among them.
+    for (const k of ['in-out', 'digit-cards', 'skip-rule', 'place-parts', 'number-bond'])
+      expect([...kinds], k).toContain(k);
+  }, 60_000);
 });

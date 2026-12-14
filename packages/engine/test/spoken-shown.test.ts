@@ -4,8 +4,14 @@
 // is checked over every value it can produce: the picture shows what is said, and never the
 // answer.
 
-import type { GeneratedItem, ItemTemplate, StimulusSpec } from '@number-island/shared';
+import {
+  type GeneratedItem,
+  generatedItemSchema,
+  type ItemTemplate,
+  type StimulusSpec,
+} from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
+import { initContent } from '../src/content/binding';
 import { k02Build } from '../src/generators/puzzle/k02';
 import { generateItem, generateItemFromParams } from '../src/items/generate';
 import { createRng } from '../src/rng';
@@ -263,6 +269,44 @@ describe('PUZ.07.t3 draws its number line only when the prompt says both ends (r
       expect(unsaid.widget.stimulus, `seed ${seed}`).toEqual({ kind: 'none' });
       expect(unsaid.answer).toEqual(item.answer);
     }
+  });
+
+  // #238: the guard through item generation. A prompt that does not say both ends draws no line
+  // (an end the child was not told would be a number from nowhere); the item stays valid, and its
+  // answer is still the mystery number between the two ends.
+  it('generated with a prompt that lacks {lo}, {hi} or both: valid, and no end drawn', () => {
+    const t = byId('PUZ.07.t3');
+    const key = t.narration.prompt;
+    const prompts = {
+      'no {lo}': 'Mystery number: it is less than {hi}, and it is {par|word}. What is it?',
+      'no {hi}': 'Mystery number: it is more than {lo}, and it is {par|word}. What is it?',
+      'neither end': 'Mystery number: it is {par|word}. What is it?',
+    };
+    try {
+      for (const [name, text] of Object.entries(prompts)) {
+        const entry = { ...fixture.narration[key], text } as (typeof fixture.narration)[string];
+        initContent({ ...fixture, narration: { ...fixture.narration, [key]: entry } });
+        for (let seed = 1; seed <= 100; seed += 1) {
+          const item = generateItem(t, seed);
+          const at = `${name} seed ${seed}: ${item.prompt.text}`;
+          expect(() => generatedItemSchema.parse(item), at).not.toThrow();
+          expect(item.prompt.text, at).not.toMatch(/\{|\}/);
+          expect(stimulusOf(item), at).toEqual({ kind: 'none' });
+          // The ends the full prompt would say: the answer is still strictly between them, of
+          // the parity said.
+          const ends = k02Build(item.params, t.format, createRng(seed), true).vars;
+          const n = answerOf(item);
+          expect(item.answer, at).toEqual({ kind: 'number', value: n });
+          expect(n, at).toBeGreaterThan(Number(ends.lo));
+          expect(n, at).toBeLessThan(Number(ends.hi));
+          expect(n % 2 === 1 ? 'odd' : 'even', at).toBe(ends.par);
+        }
+      }
+    } finally {
+      loadFixture();
+    }
+    // The real prompt says both ends again, and draws them.
+    expect(stimulusOf(generateItem(t, 1))?.kind).toBe('number-line');
   });
 });
 
