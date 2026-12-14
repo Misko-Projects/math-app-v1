@@ -14,11 +14,11 @@ import { shapeFrame } from './fractionShapes';
 import { describeGauge, GaugeView } from './GaugeView';
 import { describeGridParts, GridPartsView } from './GridPartsView';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
-import { NumberLineView } from './NumberLineView';
+import { NumberLineView, PICTURE_NUMERAL_PX } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { PlacePartsView } from './PlacePartsView';
-import { describeNumberBond, describeNumberLine } from './pictureNames';
 import { PvChartView } from './PvChartView';
+import { describeNumberBond, describeNumberLine } from './pictureNames';
 import { describePvChart, PV_CHART_FRAME } from './pvChart';
 import { DigitCardsView, InOutView, SkipRuleView } from './SaidPictures';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
@@ -148,6 +148,7 @@ export function StimulusView({
             marks={spec.marks}
             jumps={spec.jumps}
             width={Math.min(maxWidth, 880)}
+            numeralPx={PICTURE_NUMERAL_PX}
             label={label ? `${label}: ${said}` : said}
           />
         </div>

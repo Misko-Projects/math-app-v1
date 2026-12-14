@@ -6,7 +6,7 @@ import {
   groupAll,
   layoutAreaModel,
   layoutSplitAreaModel,
-  numeralWidth32,
+  numeralWidthPx,
   SPLIT_PAD,
   SPLIT_PART_MIN,
 } from './areaModel';
@@ -41,11 +41,11 @@ function expectRoomy(s: AreaSpec, what: string) {
     const part = parts[i] as number;
     expect(p.w, `${what} part ${i}`).toBeGreaterThanOrEqual(SPLIT_PART_MIN);
     expect(
-      numeralWidth32(groupAll(part)) + 2 * SPLIT_PAD,
+      numeralWidthPx(groupAll(part)) + 2 * SPLIT_PAD,
       `${what} label ${i}`,
     ).toBeLessThanOrEqual(p.w);
     expect(
-      numeralWidth32(groupAll(part * s.h)) + 2 * SPLIT_PAD,
+      numeralWidthPx(groupAll(part * s.h)) + 2 * SPLIT_PAD,
       `${what} product ${i}`,
     ).toBeLessThanOrEqual(p.w);
   }

@@ -106,6 +106,11 @@ export interface NumberLineViewProps {
    * line's mark never sits on a tick or touches the end arrow (picture cards).
    */
   pointerMarks?: boolean;
+  /**
+   * Numeral size of its tick and mark numerals (default `NUMERAL_PX`, a widget's line; a picture
+   * passes `PICTURE_NUMERAL_PX`). The room below the line and above labelled marks grows with it.
+   */
+  numeralPx?: number;
   /** Space above the line, in px (default: room for whatever marks and jumps it shows). */
   headroom?: number;
   /** Overlay drawn in the line's SVG coordinate space. */
@@ -117,6 +122,11 @@ const LINE_Y = 104;
 /** Numeral size on the line: well above the 32 px floor (05 §11), so it reads as big as the cards. */
 export const NUMERAL_PX = 40;
 /**
+ * A number-line picture's numerals (a stimulus, not a widget's line): the answer pad's digit size,
+ * so the numbers a child reads are as big as the ones they type (#238).
+ */
+export const PICTURE_NUMERAL_PX = 48;
+/**
  * `pointerMarks`: the pointer's tip stands this far above the line, clear of the tallest tick (a
  * tenth tick reaches 18 px up, its round cap 2 more) by ≈ 5 px with both outlines. The pointer is
  * 22 px tall, so the line needs `POINTER_HEADROOM` above it.
@@ -124,8 +134,13 @@ export const NUMERAL_PX = 40;
 const POINTER_TIP_Y = 27;
 export const POINTER_HEADROOM = POINTER_TIP_Y + 22 + 3;
 
-/** Rough width of a numeral string at 32 px Baloo 2 (for thinning crowded labels). */
-const numeralWidth = (s: string) => s.length * 24 + 8;
+/** Room above a line whose marks carry labels, for numerals of `px` (88 at 40 px). */
+export const marksHeadroom = (px: number = NUMERAL_PX): number => 88 + (px - NUMERAL_PX);
+/** Room below a line that prints numerals, for numerals of `px` (64 at 40 px). */
+export const numeralsBelow = (px: number = NUMERAL_PX): number => 64 + (px - NUMERAL_PX);
+
+/** Rough width of a numeral string (for thinning crowded labels): 24 px a digit at 40 px, + 8. */
+const numeralWidth = (s: string, px: number = NUMERAL_PX) => (s.length * 24 * px) / NUMERAL_PX + 8;
 
 /** From an end tick to the arrow tip, and to the edge of a widget's frame around the line. */
 export const LINE_END_INSET = 24;
@@ -180,6 +195,7 @@ export function lineLabelValues({
   marks,
   format,
   scale,
+  numeralPx = NUMERAL_PX,
 }: {
   min: number;
   max: number;
@@ -187,9 +203,11 @@ export function lineLabelValues({
   marks: readonly NumberLineMark[];
   format: (value: number) => string;
   scale: Pick<NumberLineScale, 'x'>;
+  /** The view's `numeralPx`. */
+  numeralPx?: number;
 }): number[] {
   const candidates = stepsBetween(min, max, labelsEvery);
-  const widest = Math.max(0, ...candidates.map((v) => numeralWidth(format(v))));
+  const widest = Math.max(0, ...candidates.map((v) => numeralWidth(format(v), numeralPx)));
   const spacing = labelsEvery ? Math.abs(scale.x(min + labelsEvery) - scale.x(min)) : 0;
   const stride = [1, 2, 5, 10, 20, 50, 100].find((k) => spacing * k >= widest + 10) ?? 100;
   const unit = (labelsEvery ?? 1) * stride;
@@ -213,6 +231,7 @@ export function numberLineViewScale({
   format = numeralText,
   headroom,
   pad: padProp,
+  numeralPx = NUMERAL_PX,
 }: {
   min: number;
   max: number;
@@ -221,8 +240,10 @@ export function numberLineViewScale({
   headroom: number;
   /** The view's `pad` prop, when it is given one. */
   pad?: number;
+  /** The view's `numeralPx`. */
+  numeralPx?: number;
 }): NumberLineScale {
-  const pad = Math.max(30, padProp ?? Math.max(40, numeralWidth(format(max)) / 2 + 8));
+  const pad = Math.max(30, padProp ?? Math.max(40, numeralWidth(format(max), numeralPx) / 2 + 8));
   return { ...numberLineScale(min, max, width, pad), lineY: headroom };
 }
 
@@ -243,6 +264,7 @@ export function NumberLineView({
   rhythmUnit,
   majorEvery,
   pointerMarks = false,
+  numeralPx = NUMERAL_PX,
   children,
   className,
 }: NumberLineViewProps) {
@@ -253,7 +275,15 @@ export function NumberLineView({
       ? (v: number) => (v < 0 ? `−${formatNumeral(-v, true)}` : formatNumeral(v, true))
       : numeralText);
   const arrowId = `ni-arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const s = numberLineViewScale({ min, max, width, format, headroom: LINE_Y, pad: padProp });
+  const s = numberLineViewScale({
+    min,
+    max,
+    width,
+    format,
+    headroom: LINE_Y,
+    pad: padProp,
+    numeralPx,
+  });
   const pad = s.pad;
   const ticks = stepsBetween(min, max, ticksEvery);
   // Numerals: every labelsEvery. When they would touch, keep an even stride (every 2nd, 5th, 10th…
@@ -261,16 +291,20 @@ export function NumberLineView({
   // labelsEvery (which numbers a question hides is the generator's choice, 03 §5.1), with one
   // rule: a mark that carries its own label ("?", or a given number) replaces the tick's numeral,
   // so a hidden term is never printed under its "?". A bare arrow mark keeps its numeral.
-  const labels = lineLabelValues({ min, max, labelsEvery, marks, format, scale: s });
+  const labels = lineLabelValues({ min, max, labelsEvery, marks, format, scale: s, numeralPx });
   // Where a jump lands, its own arrowhead points at the mark; no second pointer on top of it.
   const jumpEnds = new Set(jumps.map((j) => j.to));
   const [reachLo, reachHi] = endReach;
   // Jump arcs and arrow pointers need room above the line; a bare line doesn't.
   const lineY =
     headroom ??
-    (jumps.length > 0 ? LINE_Y : marks.some((m) => m.arrow || m.label !== undefined) ? 88 : 30);
+    (jumps.length > 0
+      ? LINE_Y
+      : marks.some((m) => m.arrow || m.label !== undefined)
+        ? marksHeadroom(numeralPx)
+        : 30);
   // Room below the line only when numerals are drawn there.
-  const height = lineY + (labels.length > 0 ? 64 : pointerMarks ? 22 : 30);
+  const height = lineY + (labels.length > 0 ? numeralsBelow(numeralPx) : pointerMarks ? 22 : 30);
   const svg = (
     // biome-ignore lint/a11y/noSvgWithoutTitle: decorative (aria-hidden) when static; a named group when a widget draws controls in it
     <svg
@@ -362,8 +396,8 @@ export function NumberLineView({
           key={`l${v}`}
           className="ni-numberline__numeral"
           x={s.x(v)}
-          y={lineY + 18 + NUMERAL_PX * 0.9}
-          fontSize={NUMERAL_PX}
+          y={lineY + 18 + numeralPx * 0.9}
+          fontSize={numeralPx}
           textAnchor="middle"
         >
           {format(v)}
@@ -390,7 +424,7 @@ export function NumberLineView({
                 lineY -
                 (pointerMarks ? POINTER_TIP_Y + 28 : m.arrow && !jumpEnds.has(m.at) ? 44 : 20)
               }
-              fontSize={NUMERAL_PX}
+              fontSize={numeralPx}
               textAnchor="middle"
             >
               {m.label}

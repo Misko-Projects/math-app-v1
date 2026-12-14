@@ -18,14 +18,11 @@ export function listWords(words: readonly string[], t: T): string {
   return `${words.slice(0, -1).join(', ')} ${t('ui.widget.and')} ${words[words.length - 1]}`;
 }
 
-const missing = (v: unknown) => v === '?' || v === null || v === undefined;
+const missing = (v: number | '?') => v === '?';
 
 /** "A number bond. The parts are 10 and 7. The whole is missing." */
-export function describeNumberBond(
-  spec: Pick<BondSpec, 'whole' | 'parts'> & { whole: BondSpec['whole'] | null },
-  t: T,
-): string {
-  const word = (v: number | '?' | null) =>
+export function describeNumberBond(spec: BondSpec, t: T): string {
+  const word = (v: number | '?') =>
     missing(v) ? t('ui.widget.missing') : numeralText(v as number);
   return [
     t('ui.widget.bondpic.intro'),

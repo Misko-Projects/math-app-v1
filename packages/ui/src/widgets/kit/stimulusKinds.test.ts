@@ -11,8 +11,8 @@ import {
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { chartGeometry, NUMERAL_PX } from './chartLayout';
 import { shippedItems } from '../shippedItems';
+import { chartGeometry, NUMERAL_PX } from './chartLayout';
 import { NATURAL_FALLBACK, naturalPictureSize } from './FitPicture';
 import { shapeFrame } from './fractionShapes';
 import { StimulusView } from './StimulusView';

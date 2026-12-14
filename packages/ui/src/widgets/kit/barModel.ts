@@ -18,23 +18,28 @@ import type { StimulusSpec } from '@number-island/shared';
 export type BarSpec = Extract<StimulusSpec, { kind: 'bar-model' }>;
 type BarValue = BarSpec['parts'][number];
 
-/** A bar's height; its numerals are 32 px (06 §2). */
-export const BAR_H = 56;
-/** A brace: its bracket and its label. */
+/**
+ * A bar's numerals: the answer pad's digit size (48 px, #238), so the numbers a child reads are as
+ * big as the ones they type (bar-model.css).
+ */
+export const BAR_NUMERAL_PX = 48;
+/** A bar's height: its 48 px numerals, 12 px clear inside the border each way. */
+export const BAR_H = 72;
+/** A brace: its bracket and its label (a 48 px numeral on a 56 px line). */
 export const BRACE_H = 14;
-export const BRACE_LABEL_H = 40;
+export const BRACE_LABEL_H = 56;
 /** Between the two bars of a comparison. */
 export const ROW_GAP = 12;
 /** Between the two bars of a two-step model: the strip that joins the shared piece. */
 export const LINK_GAP = 28;
-/** The narrowest piece ("?" or a one-digit number at 32 px, inside its border). */
-export const MIN_PIECE = 44;
+/** The narrowest piece ("?" or a one-digit number at 48 px, inside its border). */
+export const MIN_PIECE = 60;
 /** A blank piece (a two-step model's first result) needs no room for a label. */
 const BLANK_PIECE = 36;
 
-/** The least width of a piece with this label: about 19 px a digit at 32 px, and its border. */
+/** The least width of a piece with this label: about 28 px a digit at 48 px, and its border. */
 export const pieceNeed = (label: string): number =>
-  label === '' ? BLANK_PIECE : Math.max(MIN_PIECE, 19 * label.length + 20);
+  label === '' ? BLANK_PIECE : Math.max(MIN_PIECE, 28 * label.length + 20);
 /** The step number left of each bar of a two-step model. */
 export const BADGE_W = 44;
 /** A piece's weight by its ratio to the biggest amount of the model. */

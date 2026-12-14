@@ -38,12 +38,18 @@ export function AreaModelView({
   const l = bare
     ? layoutAreaModel(spec, maxWidth - BARE_CARD_X, maxHeight - BARE_CARD_Y)
     : layoutAreaModel(spec, maxWidth, maxHeight);
+  // The numeral at 48 px, its unit word beside it at 32 (#238).
   const side = (s: 'w' | 'h') =>
-    spec.unknown === s
-      ? '?'
-      : bare
-        ? String(spec[s])
-        : `${spec[s]} ${t(`ui.widget.am.unit.${spec.unit}`)}`;
+    spec.unknown === s ? (
+      '?'
+    ) : bare ? (
+      String(spec[s])
+    ) : (
+      <span>
+        {spec[s]}
+        <span className="ni-am__unit"> {t(`ui.widget.am.unit.${spec.unit}`)}</span>
+      </span>
+    );
   const area = spec.unknown === 'area' ? '?' : String(spec.w * spec.h);
   return (
     <div

@@ -10,16 +10,20 @@ import { formatNumeral } from '../numerals';
  */
 export type AreaModelSpec = Extract<StimulusSpec, { kind: 'area-model' }>;
 
-/** The side labels' and area numerals' size (06 §2: numerals at least 32 px). */
-export const AREA_MODEL_NUMERAL_PX = 32;
-/** The row above the rectangle for the top side's label. */
-export const AREA_MODEL_TOP = 48;
-/** The column left of the rectangle for the left side's label ("10 ft" at 32 px). */
-export const AREA_MODEL_LEFT = 112;
+/**
+ * The side labels' and area numerals' size: the answer pad's digit size (48 px, #238), so the
+ * numbers a child reads are as big as the ones they type. A unit word beside a side's numeral
+ * ("ft") stays 32 px: it is a word, not a number to read.
+ */
+export const AREA_MODEL_NUMERAL_PX = 48;
+/** The row above the rectangle for the top side's label (a 48 px numeral, 16 px clear). */
+export const AREA_MODEL_TOP = 64;
+/** The column left of the rectangle for the left side's label ("10 m": 54 + 8 + 36 px, clear). */
+export const AREA_MODEL_LEFT = 120;
 /** The most px a unit of length is drawn (small rectangles do not grow past it). */
 export const AREA_MODEL_UNIT_MAX = 56;
-/** The area label inside: a numeral line and a unit line. */
-export const AREA_MODEL_INSIDE_H = 76;
+/** The area label inside: a 48 px numeral line, 4 px, a 24 px unit line, 16 px clear. */
+export const AREA_MODEL_INSIDE_H = 92;
 /** "square meters" across at 24 px, with room inside the felt edge. */
 export const AREA_MODEL_INSIDE_W = 184;
 
@@ -90,14 +94,14 @@ export function layoutAreaModel(
 
 // ---------- the split area model (#17 slice 7b: MUL.19, MUL.20) ----------
 
-/** The column left of a split rectangle for its down side ("9" at 32 px, 12 px clear). */
+/** The column left of a split rectangle for its down side ("9" at 48 px, 12 px clear). */
 export const SPLIT_LEFT = 48;
 /** The tallest a split rectangle is drawn: its down side is never to scale (37 by 4 would be a strip). */
 export const SPLIT_H_MAX = 140;
-/** …and the least: a written product (32 px) with room above and below. */
-export const SPLIT_H_MIN = 88;
+/** …and the least: a written product (48 px) with room above and below. */
+export const SPLIT_H_MIN = 104;
 /** A part is never narrower than this: its value over it and its product inside, 12 px clear. */
-export const SPLIT_PART_MIN = 64;
+export const SPLIT_PART_MIN = 80;
 /** Room each side of a label or product inside its part. */
 export const SPLIT_PAD = 12;
 /** The step between schematic parts: each is clearly narrower than the place before it. */
@@ -106,12 +110,13 @@ export const SPLIT_STEP = 14;
 export const SPLIT_GROW_MAX = 1.5;
 
 /**
- * The width a numeral takes at 32 px in the display font, a little generous (measured: "81,000"
- * 96 px, "8,100" 76 px, "9,999" 78 px, "810" 50 px): 18 px a digit, 8 px a comma.
+ * The width a numeral takes at `AREA_MODEL_NUMERAL_PX` (48 px) in the display font, a little
+ * generous: 1.5 × what was measured at 32 px ("81,000" 96 px, "8,100" 76 px, "9,999" 78 px,
+ * "810" 50 px), 27 px a digit, 12 px a comma.
  */
-export function numeralWidth32(text: string): number {
+export function numeralWidthPx(text: string): number {
   let w = 0;
-  for (const ch of text) w += ch === ',' ? 8 : 18;
+  for (const ch of text) w += ch === ',' ? 12 : 27;
   return w;
 }
 
@@ -154,10 +159,10 @@ export function layoutSplitAreaModel(
     const need = split.parts.map((p) =>
       Math.max(
         SPLIT_PART_MIN,
-        numeralWidth32(fmt(p)) + 2 * SPLIT_PAD,
+        numeralWidthPx(fmt(p)) + 2 * SPLIT_PAD,
         // Room for the product even where none is written, so the hint picture (one product
         // written in) has the same parts as the question's.
-        numeralWidth32(fmt(p * spec.h)) + 2 * SPLIT_PAD,
+        numeralWidthPx(fmt(p * spec.h)) + 2 * SPLIT_PAD,
       ),
     );
     widths = [...need];

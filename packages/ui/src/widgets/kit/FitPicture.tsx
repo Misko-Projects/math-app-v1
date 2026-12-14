@@ -10,7 +10,13 @@ import { shapeFrame } from './fractionShapes';
 import { GAUGE_SIZE } from './GaugeView';
 import { gridSquarePx } from './GridPartsView';
 import { dotsLayout, type ObjectLayout, objectSetLayout, type PlacedObject } from './layout';
-import { NUMERAL_PX, NumberLineView, POINTER_HEADROOM } from './NumberLineView';
+import {
+  marksHeadroom,
+  NumberLineView,
+  numeralsBelow,
+  PICTURE_NUMERAL_PX,
+  POINTER_HEADROOM,
+} from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { placePartsSize } from './PlacePartsView';
 import { describeNumberLine } from './pictureNames';
@@ -39,12 +45,15 @@ const CHART_NATURAL = { w: 720, h: 300 };
 const NATURAL_CELL = 56;
 /** Largest cell a picture grows to (the ObjectSetView clamp). */
 const MAX_CELL = 112;
-/** NumberLineView's own geometry: the line's y and the band below it (numerals or none). */
-const LINE_Y_MARKS = 88;
+/**
+ * NumberLineView's own geometry for a picture's line (its numerals `PICTURE_NUMERAL_PX`, #238):
+ * the line's y and the band below it (numerals or none).
+ */
+const LINE_Y_MARKS = marksHeadroom(PICTURE_NUMERAL_PX);
 const LINE_Y_JUMPS = 104;
 const LINE_Y_BARE = 30;
 const LINE_Y_POINTER = 46;
-const LINE_BELOW_NUMERALS = 64;
+const LINE_BELOW_NUMERALS = numeralsBelow(PICTURE_NUMERAL_PX);
 const LINE_BELOW_BARE = 30;
 /** Widest a number line is drawn (NumberLineView default). */
 const LINE_MAX_W = 880;
@@ -171,7 +180,7 @@ export function fittedLineNumeralPx(
   pointerMarks = false,
 ): number | null {
   if (!numerals(spec)) return null;
-  return NUMERAL_PX * Math.min(1, Math.max(1, h) / numberLineHeight(spec, pointerMarks));
+  return PICTURE_NUMERAL_PX * Math.min(1, Math.max(1, h) / numberLineHeight(spec, pointerMarks));
 }
 
 /**
@@ -282,7 +291,11 @@ export function naturalPictureSize(
       );
       return {
         w: Math.max(1, ...rows.map((l) => l.width)) * NATURAL_CELL,
-        h: Math.max(1, rows.reduce((sum, l) => sum + l.height, 0)) * NATURAL_CELL,
+        h:
+          Math.max(
+            1,
+            rows.reduce((sum, l) => sum + l.height, 0),
+          ) * NATURAL_CELL,
       };
     }
     case 'grid-parts': {
@@ -506,6 +519,7 @@ export function FitPicture({
             tickRhythm={tickRhythm}
             rhythmUnit={rhythmUnit}
             pointerMarks={pointerMarks}
+            numeralPx={PICTURE_NUMERAL_PX}
             label={label ? `${label}: ${said}` : said}
           />
         </Scaled>

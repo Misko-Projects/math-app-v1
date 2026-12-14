@@ -29,9 +29,7 @@ describe('describeNumberBond', () => {
     expect(describeNumberBond(bond, keys)).toBe(
       'ui.widget.bondpic.intro ui.widget.bondpic.parts{"parts":"10 ui.widget.and 7"} ui.widget.bondpic.whole-missing',
     );
-    expect(
-      describeNumberBond({ kind: 'number-bond', whole: 17, parts: [10, '?'] }, keys),
-    ).toBe(
+    expect(describeNumberBond({ kind: 'number-bond', whole: 17, parts: [10, '?'] }, keys)).toBe(
       'ui.widget.bondpic.intro ui.widget.bondpic.parts{"parts":"10 ui.widget.and ui.widget.missing"} ui.widget.bondpic.whole{"whole":"17"}',
     );
     expect(
@@ -72,7 +70,10 @@ describe('describeNumberLine', () => {
       'ui.widget.line.intro ui.widget.line.span{"first":"0","last":"100","step":"10"}',
     );
     // A "?" over 7 hides the 7: the numerals are listed without it, and the mark is missing.
-    const hidden = describeNumberLine(line({ labelsEvery: 1, marks: [{ at: 7, label: '?' }] }), keys);
+    const hidden = describeNumberLine(
+      line({ labelsEvery: 1, marks: [{ at: 7, label: '?' }] }),
+      keys,
+    );
     expect(hidden).toBe(
       'ui.widget.line.intro ui.widget.line.numbers{"list":"0, 1, 2, 3, 4, 5, 6, 8, 9 ui.widget.and 10"} ui.widget.line.missing.one',
     );
@@ -160,7 +161,8 @@ describe('every shipped number-line and number-bond picture, with the real narra
     for (const item of items) {
       for (const pic of pictures(item.widget)) {
         seen.add(`${pic.kind} ${item.templateId}`);
-        const name = pic.kind === 'number-bond' ? describeNumberBond(pic, t) : describeNumberLine(pic, t);
+        const name =
+          pic.kind === 'number-bond' ? describeNumberBond(pic, t) : describeNumberLine(pic, t);
         const at = `${item.templateId}: ${name}`;
         expect(name, at).not.toMatch(/ui\.widget|\{|\}/);
         const nums = written(pic);
