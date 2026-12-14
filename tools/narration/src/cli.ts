@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { narrationJsonSchema } from '@number-island/shared';
+import { audioManifestSchema, narrationJsonSchema } from '@number-island/shared';
 import {
   loadVoicesConfig,
   modelFor,
@@ -36,6 +36,7 @@ import { geminiRenderer } from './providers/gemini';
 import { kokoroRenderer } from './providers/kokoro';
 import { stubRenderer } from './providers/stub';
 import type { Renderer, TtsRequest } from './providers/types';
+import { formatSlowClips, slowCountClips } from './slow';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const NARRATION_DIR = join(ROOT, 'packages/content/narration');
@@ -217,6 +218,15 @@ async function render(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
     log: (m) => console.log(m),
   });
   console.log(formatReport(report, dryRun || !renderer));
+  // A count-word clip much slower than its family (Refs #237), in the manifest just written or,
+  // on a dry run, the one already there.
+  const manifestFile = join(outDir, 'manifest.json');
+  const clips =
+    report.manifest?.clips ??
+    (existsSync(manifestFile)
+      ? audioManifestSchema.parse(JSON.parse(readFileSync(manifestFile, 'utf8'))).clips
+      : {});
+  for (const line of formatSlowClips(slowCountClips(clips))) console.log(line);
   if (!renderer && c.provider === 'gemini' && !geminiKey(env)) {
     console.log(NO_KEY_HELP);
     return 0;

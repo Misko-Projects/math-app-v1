@@ -5,6 +5,7 @@ export * from './cost';
 export * from './encode';
 export * from './pipeline';
 export * from './plan';
+export * from './slow';
 export { audioFromResponse, geminiRenderer, ttsRequestBody } from './providers/gemini';
 export { kokoroRenderer } from './providers/kokoro';
 export { stubRenderer } from './providers/stub';
