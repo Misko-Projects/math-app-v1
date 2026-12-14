@@ -78,7 +78,12 @@ export function requestReturned(
   };
 }
 
+/** The same moment (kind and what it shows). */
+const same = (a: HomeMoment, b: HomeMoment) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A moment joins the queue, unless the same one already shows or waits (never shown twice). */
 export function added(s: MomentQueueState, m: HomeMoment): MomentQueueState {
+  if ((s.current && same(s.current, m)) || s.queue.some((q) => same(q, m))) return s;
   return { ...s, queue: enqueue(s.queue, m) };
 }
 

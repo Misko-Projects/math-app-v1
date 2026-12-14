@@ -16,6 +16,7 @@ import { useAppServices } from '@/app/AppServices';
 import { useInventory, useIsland } from '@/data/hooks';
 import { useRaise } from '@/runner/useRequestRunner';
 import { layNextStone, placeBuilding, settleResidents, upgradeBuilding } from './actions';
+import { inTurn } from '../inTurn';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS } from './clock';
 import {
   type BuildCard,
@@ -129,8 +130,9 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
     cancelConstruction.current?.();
     cancelConstruction.current = null;
     setConstruction(null);
-    say('ui.build.done');
-  }, [say]);
+    // The step ended by itself (or by Skip): "We did it!" in its turn, never cut by the newcomer.
+    inTurn(audio, () => audio.say('ui.build.done'));
+  }, [audio]);
 
   const startConstruction = useCallback(
     (c: Construction) => {

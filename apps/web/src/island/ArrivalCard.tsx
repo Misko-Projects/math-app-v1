@@ -11,6 +11,7 @@
 import type { GameData, IslandState, ResidentId } from '@number-island/shared';
 import { Pebbling, pebblingFromResident, useReducedMotion, useSpeech } from '@number-island/ui';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { afterRead, inTurn } from './inTurn';
 
 export const ARRIVAL_MS = 4000;
 const TUCK_MS = 450;
@@ -137,24 +138,22 @@ export function ArrivalCard({
     };
   }, []);
 
-  // Its hello, once (the first newcomer's when two came together), then it goes by itself. A
-  // hello still on its way when the card goes is stopped: the home (or the book) stays quiet.
+  // Its hello, once (the first newcomer's when two came together), in its turn (inTurn.ts); it
+  // goes by itself after ARRIVAL_MS once the hello is said (at most CARD_MAX_MS). Gone before its
+  // turn came, it says nothing; gone at that cap, a hello that has begun is said to its end;
+  // closed by the child or with the home, it stops.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
-    let speaking = false;
-    if (first && audio) {
-      speaking = true;
-      void audio
-        .say(`res.${first.id}.hello`)
-        .catch(() => {})
-        .finally(() => {
-          speaking = false;
-        });
-    }
-    const t = window.setTimeout(leave, ARRIVAL_MS);
+    const turn = first && audio ? inTurn(audio, () => audio.say(`res.${first.id}.hello`)) : null;
+    let timedOut = false;
+    const cancel = afterRead(turn, ARRIVAL_MS, () => {
+      timedOut = true;
+      leave();
+    });
     return () => {
-      window.clearTimeout(t);
-      if (speaking) audio?.stop();
+      cancel();
+      turn?.drop();
+      if (!timedOut && turn?.speaking()) audio?.stop();
     };
   }, []);
 

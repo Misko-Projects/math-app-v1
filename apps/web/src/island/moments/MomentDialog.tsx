@@ -7,6 +7,7 @@ import type { AudioManager } from '@number-island/shared';
 import { useReducedMotion, useSpeech } from '@number-island/ui';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { afterRead, inTurn } from '../inTurn';
 
 export const MOMENT_MS = 4000;
 const TUCK_MS = 450;
@@ -64,22 +65,22 @@ export function MomentDialog({
     return () => d?.close?.();
   }, []);
 
-  // Its line, once; a line still on its way when the card goes is stopped.
+  // Its lines, once, in their turn (inTurn.ts). It goes by itself after MOMENT_MS once its lines
+  // are said (at most CARD_MAX_MS); gone before its turn came, it says nothing; gone at that cap,
+  // the lines it has begun are said to their end; closed by the child (a tap, Escape) or with the
+  // home, they stop.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
-    let speaking = false;
-    if (audio) {
-      speaking = true;
-      void speak(audio)
-        .catch(() => {})
-        .finally(() => {
-          speaking = false;
-        });
-    }
-    const t = window.setTimeout(leave, MOMENT_MS);
+    const turn = audio ? inTurn(audio, () => speak(audio)) : null;
+    let timedOut = false;
+    const cancel = afterRead(turn, MOMENT_MS, () => {
+      timedOut = true;
+      leave();
+    });
     return () => {
-      window.clearTimeout(t);
-      if (speaking) audio?.stop();
+      cancel();
+      turn?.drop();
+      if (!timedOut && turn?.speaking()) audio?.stop();
     };
   }, []);
 

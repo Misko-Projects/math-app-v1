@@ -38,6 +38,7 @@ import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { useSyncState } from '@/app/hooks';
 import type { HomeMoment } from '../homeMoments';
+import { inTurn, type Turn } from '../inTurn';
 import {
   type ChestLine,
   chestLines,
@@ -155,7 +156,10 @@ export default function HomeTreats({
   const chestKey = waiting.map((m) => m.id).join(',');
 
   // The guide says a waiting gift's line, and the chest's first line, once per visit when the home
-  // is free and nothing else is being said; a busy voice is tried again a moment later.
+  // is free and nothing else is being said; a busy voice is tried again a moment later. The home
+  // left before its turn came, it is not said over the next screen.
+  const treatLine = useRef<Turn | null>(null);
+  useEffect(() => () => treatLine.current?.drop(), []);
   const [tick, setTick] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick retries a busy voice
   useEffect(() => {
@@ -166,9 +170,14 @@ export default function HomeTreats({
       const t = window.setTimeout(() => setTick((n) => n + 1), 1500);
       return () => window.clearTimeout(t);
     }
-    if (gift && sayOncePerVisit(sessionId, 'gift')) void audio.say('ui.gift.here').catch(() => {});
-    else if (chestKey !== '' && sayOncePerVisit(sessionId, `chest:${chestKey}`))
-      void audio.say('ui.milestone.closed').catch(() => {});
+    // In its turn (inTurn.ts): a card's line that came meanwhile waits for it, and it for that.
+    const key =
+      gift && sayOncePerVisit(sessionId, 'gift')
+        ? 'ui.gift.here'
+        : chestKey !== '' && sayOncePerVisit(sessionId, `chest:${chestKey}`)
+          ? 'ui.milestone.closed'
+          : null;
+    if (key) treatLine.current = inTurn(audio, () => audio.say(key));
   }, [free, current, audio, gift?.giftId, chestKey, sessionId, tick]);
 
   // A line's words: a key with its building named, or the grown-up's own words.
@@ -672,20 +681,21 @@ function ChestCard({
     // It closes itself 4 s after the voice ends, but never before its words have had their reading
     // time (a muted tablet's lines end at once).
     const readUntil = Date.now() + readingMs(label);
-    void (async () => {
-      if (audio) {
-        await audio.say('ui.milestone.open');
-        if (on()) await audio.sayText(label);
-        if (on()) await audio.say('ui.milestone.ask');
-      }
-    })()
-      .catch(() => {})
-      .finally(() => {
-        if (on())
-          timer.current = window.setTimeout(close, Math.max(0, readUntil - Date.now()) + 4000);
-      });
+    // It opened by itself: its lines take their turn (inTurn.ts), after whatever is being said.
+    const turn = audio
+      ? inTurn(audio, async () => {
+          if (on()) await audio.say('ui.milestone.open');
+          if (on()) await audio.sayText(label);
+          if (on()) await audio.say('ui.milestone.ask');
+        })
+      : null;
+    void (turn?.done ?? Promise.resolve()).finally(() => {
+      if (on())
+        timer.current = window.setTimeout(close, Math.max(0, readUntil - Date.now()) + 4000);
+    });
     return () => {
       alive = false;
+      turn?.drop();
       window.clearTimeout(timer.current);
       if (!closed.current) audio?.stop();
     };
