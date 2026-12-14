@@ -29,6 +29,13 @@ const SAMPLES: { [K in StimulusKind]: Extract<StimulusSpec, { kind: K }> } = {
   'bar-model': { kind: 'bar-model', parts: [5, '?'], whole: 12 },
   'area-model': { kind: 'area-model', w: 6, h: 4, unknown: 'h', unit: 'ft' },
   'pv-chart': { kind: 'pv-chart', places: 4, rows: [4006] },
+  'place-parts': {
+    kind: 'place-parts',
+    parts: [
+      { place: 'tens', count: 3 },
+      { place: 'ones', count: 13 },
+    ],
+  },
   'grid-parts': {
     kind: 'grid-parts',
     cols: 4,

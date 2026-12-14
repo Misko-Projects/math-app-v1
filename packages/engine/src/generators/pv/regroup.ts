@@ -36,6 +36,7 @@ import {
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 import { placeCounts } from './number';
+import { partVars, placePartsStimulus } from './parts';
 
 export const DECOMPOSITIONS = ['canonical', 'regrouped', 'ones', 'tens'] as const;
 export type Decomposition = (typeof DECOMPOSITIONS)[number];
@@ -207,6 +208,7 @@ export const pvRegroup: GeneratorDef = {
     'gen.pv.regroup.make-hundred',
     'gen.pv.regroup.count-ones',
     'gen.pv.regroup.tens-first',
+    'gen.pv.regroup.hundreds-first',
     'gen.pv.regroup.now',
     'gen.pv.regroup.now-hundreds',
     'gen.pv.regroup.is',
@@ -251,6 +253,7 @@ export const pvRegroup: GeneratorDef = {
       toHundreds: to.hundreds,
       toTens: to.tens,
       toOnes: to.ones,
+      ...partVars(from, 'from'),
     });
     let p: PartialOutput;
     switch (t.format) {
@@ -312,7 +315,10 @@ export const pvRegroup: GeneratorDef = {
           ? picture(from)
           : t.representation === 'ten-frame'
             ? { kind: 'ten-frame', frames: 2, filled: [10, n - 10] }
-            : { kind: 'none' };
+            : // Symbols: the places the prompt names, a numeral beside one piece each (Refs #36).
+              (placePartsStimulus(t, from, 'from') ?? { kind: 'none' });
+        // A symbols item's base-ten picture is its level-3 hint, never the question.
+        const symbolsOnly = stimulus.kind === 'none' || stimulus.kind === 'place-parts';
         p = {
           params,
           vars,
@@ -324,7 +330,7 @@ export const pvRegroup: GeneratorDef = {
             unit: null,
           },
           answer: { kind: 'number', value: n },
-          ...(stimulus.kind === 'none' ? { overlay: picture(from) } : {}),
+          ...(symbolsOnly ? { overlay: picture(from) } : {}),
         };
         break;
       }
@@ -422,7 +428,11 @@ export const pvRegroup: GeneratorDef = {
       case 'number-pad':
         return [
           say(
-            'gen.pv.regroup.tens-first',
+            // The place-parts picture of a hundreds-and-tens prompt has no ones part (Refs #36).
+            w.stimulus.kind === 'place-parts' &&
+              w.stimulus.parts.some((x) => x.place === 'hundreds')
+              ? 'gen.pv.regroup.hundreds-first'
+              : 'gen.pv.regroup.tens-first',
             {},
             w.stimulus.kind === 'none'
               ? { op: 'highlight', args: { token: 'x' } }

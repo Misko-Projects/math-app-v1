@@ -26,7 +26,7 @@ tp.PV.01.t4.prompt:
 tp.PV.01.t5.prompt:
   text: "Make {n} with the cards: the tens and the ones."
 tp.PV.01.t6.prompt:
-  text: "Tens: {t}, ones: {o}. What number is that?"
+  text: "{tensPart|word} and {onesPart|word}. What number is that?"
 
 tp.PV.02.t1.prompt:
   text: "Which number is {ask|word}? They may be the same."
@@ -55,14 +55,14 @@ tp.PV.09.t3.prompt:
 tp.PV.09.t4.prompt:
   text: "A full frame is ten ones. How many in all?"
 tp.PV.09.t5.prompt:
-  text: "Tens: {fromTens}, ones: {fromOnes}. How many is that?"
+  text: "{fromTensPart|word} and {fromOnesPart|word}. How many is that?"
 
 tp.PV.10.t1.prompt:
   text: "Build {n} with bundles of ten."
 tp.PV.10.t2.prompt:
   text: "How many? Count by tens."
 tp.PV.10.t3.prompt:
-  text: "Tens: {t} and no ones. What number is that?"
+  text: "{tensPart|word} and {onesPart|word}. What number is that?"
 
 tp.PV.11.t1.prompt:
   text: "Show {n} with one bundle of ten and some ones."
@@ -144,7 +144,7 @@ tp.PV.04.t4.prompt:
 tp.PV.04.t5.prompt:
   text: "How many? Ten tens are as big as one hundred."
 tp.PV.04.t6.prompt:
-  text: "Hundreds: {fromHundreds}, tens: {fromTens}. How many is that?"
+  text: "{fromHundredsPart|word} and {fromTensPart|word}. How many is that?"
 
 tp.PV.05.t1.prompt:
   text: "Write the number. Count the hundreds, then the tens, then the ones."
@@ -186,7 +186,7 @@ tp.PV.12.t3.prompt:
 tp.PV.12.t4.prompt:
   text: "Put the parts together. What number is it?"
 tp.PV.12.t5.prompt:
-  text: "Tens: {fromTens}, ones: {fromOnes}. How many is that?"
+  text: "{fromTensPart|word} and {fromOnesPart|word}. How many is that?"
 
 tp.PV.14.t1.prompt:
   text: "Build {n}. Look for the place with zero."
@@ -195,7 +195,7 @@ tp.PV.14.t2.prompt:
 tp.PV.14.t3.prompt:
   text: "Write the number. An empty place gets a zero."
 tp.PV.14.t4.prompt:
-  text: "Hundreds: {h}, tens: {t}, ones: {o}. Which number is that?"
+  text: "{hundredsPart|word}, {tensPart|word} and {onesPart|word}. Which number is that?"
 tp.PV.14.t5.prompt:
   text: "Put the parts together. What number is it?"
 
@@ -208,7 +208,7 @@ tp.PV.15.t3.prompt:
 tp.PV.15.t4.prompt:
   text: "Make {n} with the cards: hundreds, tens and ones."
 tp.PV.15.t5.prompt:
-  text: "Hundreds: {h}, tens: {t}, ones: {o}. What number is that?"
+  text: "{hundredsPart|word}, {tensPart|word} and {onesPart|word}. What number is that?"
 
 tp.PV.16.t1.prompt:
   text: "Here is {n}. Put ten tens together to make one hundred."
