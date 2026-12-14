@@ -23,7 +23,7 @@ import { useNarrationText } from '@number-island/ui';
 import type { CSSProperties } from 'react';
 import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import { type FactoryView, factoryView } from './fuse';
 import './factory.css';
 
@@ -553,7 +553,7 @@ export function BrickTray({
   wobbleKey?: string | number;
   hop?: boolean;
 }) {
-  const label = useNarrationText()('ui.factory.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.factory.tray', made), { n: made });
   const count = Math.max(total, made);
   const groups = Array.from({ length: Math.ceil(count / 5) }, (_, g) =>
     Array.from({ length: Math.min(5, count - g * 5) }, (_, k) => g * 5 + k),

@@ -18,6 +18,7 @@ import {
   TrayFlight,
   type TrayTally,
   trayCheers,
+  trayLabelKey,
   useTrayTally,
 } from '../play/tray';
 import './grove.css';
@@ -177,7 +178,7 @@ export function LanternString({
   flickerKey?: string | number;
   glowing?: boolean;
 }) {
-  const label = useNarrationText()('ui.grove.tray', { n: lit });
+  const label = useNarrationText()(trayLabelKey('ui.grove.tray', lit), { n: lit });
   const count = Math.max(total, lit);
   return (
     <div

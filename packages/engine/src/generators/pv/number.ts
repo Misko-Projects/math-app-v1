@@ -214,10 +214,13 @@ type PieceKind = 'thousands' | 'hundreds' | 'tens' | 'ones';
 
 /**
  * One place's pieces said number first, the count and its unit one clip: "3 tens." plays
- * `word.tens-3` (Refs #36). The thousands line keeps its number slot: no shipped template says it.
+ * `word.tens-3` (Refs #36), "1 thousand." plays `word.thousands-1` (Refs #237).
  */
-const placeLine = (k: PieceKind, count: number, action?: LessonStep['action']): LessonStep => {
-  if (k === 'thousands') return say('gen.pv.number.thousands', { count }, action);
+export const placeLine = (
+  k: PieceKind,
+  count: number,
+  action?: LessonStep['action'],
+): LessonStep => {
   const vars = { count: partWord(k, count) };
   const key = `gen.pv.number.${k}`;
   return action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };

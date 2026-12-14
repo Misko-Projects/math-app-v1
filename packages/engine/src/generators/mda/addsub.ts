@@ -60,6 +60,7 @@ import {
   sampleAll,
 } from '../common';
 import { chartFor } from '../count/sequence';
+import { partWord } from '../pv/parts';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 
 export const MDA_STRATEGIES = ['none', 'tens-ones', 'next-ten', 'count-up', 'algorithm'] as const;
@@ -238,7 +239,7 @@ export function mdaFeatures(p: ParamValues): Record<string, number> {
 
 const say = (
   key: string,
-  vars: Record<string, number>,
+  vars: Record<string, number | string>,
   action?: LessonStep['action'],
 ): LessonStep =>
   action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };
@@ -921,7 +922,8 @@ export const mdaAddSub: GeneratorDef = {
           steps.push(
             say(
               plus ? 'gen.mda.addsub.add-hundreds' : 'gen.mda.addsub.take-hundreds',
-              { count: bh },
+              // Number first, one clip: "Put in 1 hundred." (Refs #237).
+              { count: partWord('hundreds', bh) },
               {
                 op: 'add-piece',
                 args: { kind: 'hundreds', count: plus ? bh : -bh },
@@ -933,7 +935,7 @@ export const mdaAddSub: GeneratorDef = {
           steps.push(
             say(
               plus ? 'gen.mda.addsub.add-tens' : 'gen.mda.addsub.take-tens',
-              { count: bt },
+              { count: partWord('tens', bt) },
               {
                 op: 'add-piece',
                 args: { kind: 'tens', count: plus ? bt : -bt },
@@ -945,7 +947,7 @@ export const mdaAddSub: GeneratorDef = {
           steps.push(
             say(
               plus ? 'gen.mda.addsub.add-ones' : 'gen.mda.addsub.take-ones',
-              { count: bo },
+              { count: partWord('ones', bo) },
               {
                 op: 'add-piece',
                 args: { kind: 'ones', count: plus ? bo : -bo },
@@ -1108,7 +1110,7 @@ function tradeSteps(a: number, b: number, plus: boolean): LessonStep[] {
     steps.push(
       say(
         'gen.mda.addsub.take-ones',
-        { count: o.ones },
+        { count: partWord('ones', o.ones) },
         {
           op: 'take',
           args: { column: 'ones', count: o.ones },
@@ -1122,7 +1124,7 @@ function tradeSteps(a: number, b: number, plus: boolean): LessonStep[] {
     steps.push(
       say(
         'gen.mda.addsub.take-tens',
-        { count: o.tens },
+        { count: partWord('tens', o.tens) },
         {
           op: 'take',
           args: { column: 'tens', count: o.tens },
@@ -1134,7 +1136,7 @@ function tradeSteps(a: number, b: number, plus: boolean): LessonStep[] {
     steps.push(
       say(
         'gen.mda.addsub.take-hundreds',
-        { count: o.hundreds },
+        { count: partWord('hundreds', o.hundreds) },
         {
           op: 'take',
           args: { column: 'hundreds', count: o.hundreds },

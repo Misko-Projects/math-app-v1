@@ -221,7 +221,7 @@ function roomMisfits(stage: HTMLElement): string[] {
 function truthMisfits(): string[] {
   const out: string[] = [];
   const band = document.querySelector('[data-testid="tower-building"]')?.parentElement;
-  // What is drawn or said there (the tray's own label, "Your tickets: n", counts the product).
+  // What is drawn or said there (the tray's own label, "3 tickets", counts the product).
   const said = [
     band?.textContent ?? '',
     ...[...(band?.querySelectorAll('[aria-label]') ?? [])]

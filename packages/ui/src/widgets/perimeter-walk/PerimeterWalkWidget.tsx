@@ -530,7 +530,10 @@ export function PerimeterWalkWidget({
       aria-label={
         builtArea === null
           ? t('ui.pwalk.build')
-          : t('ui.pwalk.yours', { area: builtArea, around: builtAround ?? 0 })
+          : t(builtArea === 1 ? 'ui.pwalk.yours-one' : 'ui.pwalk.yours', {
+              area: builtArea,
+              around: builtAround ?? 0,
+            })
       }
     >
       <SquaresIcon />
@@ -668,7 +671,11 @@ export function PerimeterWalkWidget({
                     .filter(Boolean)
                     .join(' ')}
                   data-label-side={i}
-                  aria-label={t('ui.pwalk.side', { n: i + 1, len: label })}
+                  aria-label={
+                    label === '?'
+                      ? t('ui.pwalk.side-missing', { n: i + 1 })
+                      : t('ui.pwalk.side', { n: i + 1, len: label })
+                  }
                   aria-pressed={state.walked.includes(i)}
                   disabled={!interactive}
                   onClick={() => tapSide(i)}
@@ -828,7 +835,9 @@ export function PerimeterWalkWidget({
       <span
         className="ni-pwalk__sign"
         role="img"
-        aria-label={t('ui.pwalk.inside', { n: config.area })}
+        aria-label={t(config.area === 1 ? 'ui.pwalk.inside-one' : 'ui.pwalk.inside', {
+          n: config.area,
+        })}
       >
         <SquaresIcon />
         <span aria-hidden="true">{config.area}</span>

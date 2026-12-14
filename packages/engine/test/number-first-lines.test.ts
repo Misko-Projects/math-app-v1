@@ -2,11 +2,14 @@
 // Refs #36: worked-solution lines say a count number first, the count and its unit one clip
 // ("3 tens.", word.tens-3), never label first ("The tens: 3."). Every template whose generator
 // speaks one of these lines is generated over many seeds, and each line it says is checked: the
-// words, the singular, and the clip behind each count.
+// words, the singular, and the clip behind each count. Refs #237: the thousands line, and
+// mda.addsub's "Put in 3 tens." lines, which never say "1 tens".
 
 import type { ItemTemplate, LessonStep } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { render } from '../src/content/render';
+import { placeLine } from '../src/generators/pv/number';
+import { PART_COUNT_MAX, PART_COUNT_MIN } from '../src/generators/pv/parts';
 import { generateItem } from '../src/items/generate';
 import { itemSolution } from '../src/items/solution';
 import { loadFixture } from './fixture';
@@ -18,6 +21,7 @@ const LINES: Record<string, RegExp> = {
   'gen.pv.number.ones': /^\d+ ones?\.$/,
   'gen.pv.number.tens': /^\d+ tens?\.$/,
   'gen.pv.number.hundreds': /^\d+ hundreds?\.$/,
+  'gen.pv.number.thousands': /^\d+ thousands?\.$/,
   'gen.pv.tenmore.add-tens': /^Put in \d+ tens? more\.$/,
   'gen.pv.tenmore.take-tens': /^Take away \d+ tens?\.$/,
   'gen.pv.tenmore.add-hundreds': /^Put in \d+ hundreds? more\.$/,
@@ -29,11 +33,31 @@ const LINES: Record<string, RegExp> = {
   'gen.frac.shares.count-part': /^Count the squares in one part\. There are \d+\.$/,
   'gen.dec.place.rods': /^Put in \d+ rods?, one for each tenth\.$/,
   'gen.dec.place.cubes': /^Put in \d+ small cubes?, one for each hundredth\.$/,
+  'gen.mda.addsub.add-ones': /^Put in \d+ ones?\.$/,
+  'gen.mda.addsub.add-tens': /^Put in \d+ tens?\.$/,
+  'gen.mda.addsub.add-hundreds': /^Put in \d+ hundreds?\.$/,
+  'gen.mda.addsub.take-ones': /^Take away \d+ ones?\.$/,
+  'gen.mda.addsub.take-tens': /^Take away \d+ tens?\.$/,
+  'gen.mda.addsub.take-hundreds': /^Take away \d+ hundreds?\.$/,
 };
-/** add-ones and take-ones are re-worded too, but no shipped template says them. */
-const UNSPOKEN = new Set(['gen.pv.tenmore.add-ones', 'gen.pv.tenmore.take-ones']);
+/**
+ * Re-worded too, but no shipped template says them: tenmore's add-ones and take-ones, and the
+ * thousands line (checked below for every count it can say).
+ */
+const UNSPOKEN = new Set([
+  'gen.pv.tenmore.add-ones',
+  'gen.pv.tenmore.take-ones',
+  'gen.pv.number.thousands',
+]);
 
-const GENERATORS = new Set(['pv.number', 'pv.tenmore', 'pv.regroup', 'frac.shares', 'dec.place']);
+const GENERATORS = new Set([
+  'pv.number',
+  'pv.tenmore',
+  'pv.regroup',
+  'frac.shares',
+  'dec.place',
+  'mda.addsub',
+]);
 const SEEDS = 150;
 
 /** Every solution step the templates of these generators say, with the template that said it. */
@@ -50,8 +74,8 @@ function spoken(): { t: ItemTemplate; step: LessonStep }[] {
 }
 
 const singularRight = (text: string): boolean =>
-  !/\b1 (ones|tens|hundreds|rods|small cubes)\b/.test(text) &&
-  !/\b(?:0|[2-9]|\d\d+) (one|ten|hundred|rod|small cube)\b/.test(text);
+  !/\b1 (ones|tens|hundreds|thousands|rods|small cubes)\b/.test(text) &&
+  !/\b(?:0|[2-9]|\d\d+) (one|ten|hundred|thousand|rod|small cube)\b/.test(text);
 
 describe('solution lines say counts number first (Refs #36)', () => {
   const steps = spoken();
@@ -82,5 +106,37 @@ describe('solution lines say counts number first (Refs #36)', () => {
     for (const key of Object.keys(LINES)) {
       if (!UNSPOKEN.has(key)) expect(seen.has(key), key).toBe(true);
     }
+  });
+  it('the thousands line says every count it can, number first, one clip each (Refs #237)', () => {
+    for (let n = PART_COUNT_MIN.thousands; n <= PART_COUNT_MAX.thousands; n += 1) {
+      const step = placeLine('thousands', n);
+      expect(step.say).toBe('gen.pv.number.thousands');
+      const text = render(step.say, step.vars ?? {});
+      expect(text).toBe(n === 1 ? '1 thousand.' : `${n} thousands.`);
+      expect(fixture.narration[`word.${step.vars?.count}`]?.text).toBe(text.slice(0, -1));
+    }
+  });
+
+  it('mda.addsub says each count of a place number first, never "1 tens" (Refs #237)', () => {
+    // Every count the build and trade lines say: a digit of b (1-9; a place with none is not said).
+    const PLACES = ['ones', 'tens', 'hundreds'] as const;
+    for (const place of PLACES) {
+      for (const verb of ['add', 'take'] as const) {
+        const key = `gen.mda.addsub.${verb}-${place}`;
+        const shape = LINES[key] as RegExp;
+        for (let n = 1; n <= 9; n += 1) {
+          const text = render(key, { count: `${place}-${n}` });
+          expect(text, key).toMatch(shape);
+          expect(singularRight(text), text).toBe(true);
+        }
+      }
+    }
+    // And the templates' own items say counts of 1, so the singular is not hypothetical.
+    const ones = steps.filter(
+      ({ step }) =>
+        step.say.startsWith('gen.mda.addsub.') &&
+        /^(ones|tens|hundreds)-1$/.test(String(step.vars?.count)),
+    );
+    expect(ones.length).toBeGreaterThan(0);
   });
 });

@@ -207,7 +207,7 @@ test('a child plays a Brick Factory request with wrong and right answers: the lu
       true,
     );
     bricks = made;
-    await expect(tray).toHaveAccessibleName(`Your bricks: ${bricks}`);
+    await expect(tray).toHaveAccessibleName(bricks === 1 ? '1 brick' : `${bricks} bricks`);
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(fused, 'a right order that carries showed its fuse').toBeGreaterThan(0);

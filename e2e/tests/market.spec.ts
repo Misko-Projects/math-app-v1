@@ -239,7 +239,7 @@ test('a child plays a Market request with wrong and right answers: the paper bag
     const made = Number(await tray.getAttribute('data-made'));
     expect(made === coins + 1 || made === Number(await tray.getAttribute('data-total'))).toBe(true);
     coins = made;
-    await expect(tray).toHaveAccessibleName(`Your coins: ${coins}`);
+    await expect(tray).toHaveAccessibleName(coins === 1 ? '1 coin' : `${coins} coins`);
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(counts, 'a right answer showed the held count').toBeGreaterThan(0);

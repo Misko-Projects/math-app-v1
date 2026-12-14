@@ -27,7 +27,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import { type PaidLedger, type PaidView, viewFor } from '../play/payOrder';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import './station.css';
 
 // ---------------------------------------------------------------- products
@@ -436,9 +436,10 @@ export function StationTray({
 }) {
   const shown = Math.min(made, order.length);
   const set = order.slice(0, shown);
-  const label = useNarrationText()('ui.station.tray', {
+  const flags = set.filter((p) => p === 'flag').length;
+  const label = useNarrationText()(trayLabelKey('ui.station.tray', flags), {
     rope: set.filter((p) => p === 'rope').length,
-    flags: set.filter((p) => p === 'flag').length,
+    flags,
   });
   const count = order.length;
   const groups = Array.from({ length: Math.ceil(count / 5) }, (_, g) =>

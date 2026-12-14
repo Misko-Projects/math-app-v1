@@ -423,10 +423,10 @@ ui.widget.pvc.cell:
   text: "{place}: {d}."
   level: "3"
 ui.widget.pvc.add:
-  text: "Place-value chart: {a} plus {b}, written in columns, with an answer row under them."
+  text: "{a} plus {b}, written in columns on a place-value chart, with an answer row under them."
   level: "3"
 ui.widget.pvc.take:
-  text: "Place-value chart: {a} minus {b}, written in columns, with an answer row under them."
+  text: "{a} minus {b}, written in columns on a place-value chart, with an answer row under them."
   level: "3"
 ui.widget.pvc.marked:
   text: "The {place} column is marked."
@@ -836,7 +836,7 @@ ui.mlen.end-at:
   text: "at {n}"
   level: "3"
 ui.mlen.reading:
-  text: "Your answer: {len} {unit}"
+  text: "{len} {unit}"
   level: "3"
 ui.length.mixed:
   text: "{w} and {part}"
@@ -872,13 +872,19 @@ ui.scomp.dot:
   text: "Dot {n}"
   level: K
 ui.pwalk.side:
-  text: "Side {n}: {len}"
+  text: "{len} long, side {n}"
+  level: "2"
+ui.pwalk.side-missing:
+  text: "Missing number, side {n}"
   level: "2"
 ui.pwalk.around:
-  text: "All the way around: {n}"
+  text: "{n} all the way around"
   level: "2"
 ui.pwalk.inside:
-  text: "Squares inside: {n}"
+  text: "{n} squares inside"
+  level: "2"
+ui.pwalk.inside-one:
+  text: "1 square inside"
   level: "2"
 ui.pwalk.compare:
   text: "Make one that is not this one"
@@ -890,7 +896,7 @@ ui.pwalk.not-this:
   text: "Not this one"
   level: "2"
 ui.pwalk.not-this-size:
-  text: "Not this one: {w} by {h}"
+  text: "{w} by {h} is this one"
   level: "2"
 ui.pwalk.make:
   text: "Make"
@@ -908,7 +914,10 @@ ui.pwalk.target-around:
   text: "Make it {n} all the way around"
   level: "2"
 ui.pwalk.yours:
-  text: "Your rectangle: {area} squares inside, {around} all the way around"
+  text: "{area} squares inside your rectangle, {around} all the way around"
+  level: "2"
+ui.pwalk.yours-one:
+  text: "1 square inside your rectangle, {around} all the way around"
   level: "2"
 ui.pwalk.col-more:
   text: "Add a column"
@@ -1342,7 +1351,7 @@ ui.hc.mark:
   text: "Mark it"
   level: K
 ui.hc.given:
-  text: "In the pattern: {n}"
+  text: "{n} is in the pattern"
   level: K
 ui.nlp.minus:
   text: "Minus"
@@ -2317,7 +2326,10 @@ ui.roadcrew.done:
   text: "All done! Look at your stones!"
   level: K
 ui.roadcrew.tray:
-  text: "Your stones: {n}"
+  text: "{n} stones"
+  level: K
+ui.roadcrew.tray-one:
+  text: "1 stone"
   level: K
 ui.roadcrew.laid:
   text: "Stone {n} is on the road"
@@ -2331,7 +2343,10 @@ ui.grove.done:
   text: "All done! Look at your lanterns!"
   level: K
 ui.grove.tray:
-  text: "Your lanterns: {n}"
+  text: "{n} lanterns"
+  level: K
+ui.grove.tray-one:
+  text: "1 lantern"
   level: K
 ui.grove.parade:
   text: "{n} lanterns go to the storehouse"
@@ -2342,7 +2357,10 @@ ui.dock.done:
   text: "All done! Look at your planks!"
   level: K
 ui.dock.tray:
-  text: "Your planks: {n}"
+  text: "{n} planks"
+  level: K
+ui.dock.tray-one:
+  text: "1 plank"
   level: K
 ui.dock.parade:
   text: "{n} planks go to the storehouse"
@@ -2365,7 +2383,10 @@ ui.beach.done:
   text: "All done! Look at your gems!"
   level: K
 ui.beach.tray:
-  text: "Your gems: {n}"
+  text: "{n} gems"
+  level: K
+ui.beach.tray-one:
+  text: "1 gem"
   level: K
 ui.beach.parade:
   text: "{n} gems go to the storehouse"
@@ -2398,7 +2419,10 @@ ui.factory.done:
   text: "All done! Look at your bricks!"
   level: K
 ui.factory.tray:
-  text: "Your bricks: {n}"
+  text: "{n} bricks"
+  level: K
+ui.factory.tray-one:
+  text: "1 brick"
   level: K
 ui.factory.parade:
   text: "{n} bricks go to the storehouse"
@@ -2433,7 +2457,10 @@ ui.garden.done:
   text: "All done! Look at your veggies!"
   level: "2"
 ui.garden.tray:
-  text: "Your veggies: {n}"
+  text: "{n} veggies"
+  level: "2"
+ui.garden.tray-one:
+  text: "1 veggie"
   level: "2"
 ui.garden.parade:
   text: "{n} veggies go to the storehouse"
@@ -2465,7 +2492,10 @@ ui.bakery.done:
   text: "All done! Look at your bread!"
   level: "1"
 ui.bakery.tray:
-  text: "Your bread: {n}"
+  text: "{n} loaves of bread"
+  level: "1"
+ui.bakery.tray-one:
+  text: "1 loaf of bread"
   level: "1"
 ui.bakery.parade:
   text: "{n} loaves of bread go to the storehouse"
@@ -2500,7 +2530,10 @@ ui.market.done:
   text: "All done! Look at your coins!"
   level: "1"
 ui.market.tray:
-  text: "Your coins: {n}"
+  text: "{n} coins"
+  level: "1"
+ui.market.tray-one:
+  text: "1 coin"
   level: "1"
 ui.market.parade:
   text: "{n} coins go to the storehouse"
@@ -2529,7 +2562,10 @@ ui.tower.done:
   text: "All done! Look at your tickets!"
   level: "1"
 ui.tower.tray:
-  text: "Your tickets: {n}"
+  text: "{n} tickets"
+  level: "1"
+ui.tower.tray-one:
+  text: "1 ticket"
   level: "1"
 ui.tower.parade:
   text: "{n} tickets go to the storehouse"
@@ -2558,7 +2594,7 @@ ui.yard.done:
   text: "All done! Look at your glass and wood!"
   level: K
 ui.yard.tray:
-  text: "Your glass: {glass}. Your wood: {beams}."
+  text: "{glass} glass and {beams} wood"
   level: K
 ui.yard.parade:
   text: "{glass} glass and {beams} wood go to the storehouse"
@@ -2583,7 +2619,10 @@ ui.station.done:
   text: "All done! Look at your rope and flags!"
   level: K
 ui.station.tray:
-  text: "Your rope: {rope}. Your flags: {flags}."
+  text: "{rope} rope and {flags} flags"
+  level: K
+ui.station.tray-one:
+  text: "{rope} rope and 1 flag"
   level: K
 ui.station.parade:
   text: "{rope} rope and {flags} flags go to the storehouse"
@@ -2608,7 +2647,7 @@ ui.orchard.done:
   text: "All done! Look at your fruit!"
   level: K
 ui.orchard.tray:
-  text: "Your fruit: {n}"
+  text: "{n} fruit"
   level: K
 ui.orchard.parade:
   text: "{n} fruit go to the storehouse"

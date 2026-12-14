@@ -91,7 +91,8 @@ jobs:
   stories:
     name: stories (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 20, not 15: `stories (fit A)` measured 12 to 13.5 of its 15 minutes on main (2026-12-14).
+    timeout-minutes: 20
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
     strategy:

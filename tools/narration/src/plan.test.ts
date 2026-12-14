@@ -166,6 +166,47 @@ describe('planClips', () => {
     expect(ids.filter((id) => id.includes(':'))).toEqual([]);
   });
 
+  it('gives a later take of a segment a new file name, and leaves every other clip alone (Refs #237)', () => {
+    const base = {
+      provider: 'gemini' as const,
+      model: config.gemini.model,
+      voiceName: 'Sulafat',
+      styleText: config.styles.clip,
+      text: 'three',
+      encoding: OPUS_TAG,
+    };
+    expect(clipHash({ ...base, take: 1 })).toBe(clipHash(base));
+    expect(clipHash({ ...base, take: 2 })).not.toBe(clipHash(base));
+    const takes = { three: 2 };
+    const retaken = planClips({
+      narration: fixtureNarration(),
+      styles: new Map(),
+      config: { ...config, gemini: { ...config.gemini, takes } },
+      provider: 'gemini',
+      encoding: encodingOf('opus'),
+    }).jobs;
+    const before = new Map(plan().jobs.map((j) => [j.id, j.hash]));
+    const changed = retaken.filter((j) => before.get(j.id) !== j.hash).map((j) => j.text);
+    expect(changed.length).toBeGreaterThan(0);
+    expect(new Set(changed)).toEqual(new Set(['three']));
+  });
+
+  it('every take in voices.yaml names a segment the content still says', () => {
+    const narration = narrationJsonSchema.parse(
+      JSON.parse(readFileSync(join(REPO_ROOT, 'packages/content/dist/narration.json'), 'utf8')),
+    );
+    const said = new Set(
+      planClips({
+        narration,
+        styles: loadStyles(join(REPO_ROOT, 'packages/content/narration')),
+        config,
+        provider: 'gemini',
+        encoding: encodingOf('opus'),
+      }).jobs.map((j) => j.text),
+    );
+    for (const text of Object.keys(config.gemini.takes ?? {})) expect(said, text).toContain(text);
+  });
+
   it('names files by a hash of provider, model, voice, style, text and encoding', () => {
     const job = plan().jobs.find((j) => j.id === 'num.3#0');
     const hash = clipHash({

@@ -48,6 +48,13 @@ export const voicesConfigSchema = z
         })
         .strict()
         .optional(),
+      /**
+       * Segments re-rendered on purpose, by spoken text, with the number of the take kept (2 or
+       * more). The take joins the clip's hash, so a new take gets a new file name and an installed
+       * app fetches it instead of playing its cached copy (Refs #237). Unlisted clips keep their
+       * hashes.
+       */
+      takes: z.record(z.string().min(1), z.number().int().min(2)).optional(),
     }),
     kokoro: providerConfig,
     /**

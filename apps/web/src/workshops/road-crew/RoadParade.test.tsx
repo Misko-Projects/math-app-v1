@@ -9,7 +9,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { RoadParade } from './RoadParade';
 
 const TEXT: Record<string, string> = {
-  'ui.roadcrew.tray': 'Your stones: {n}',
+  'ui.roadcrew.tray': '{n} stones',
+  'ui.roadcrew.tray-one': '1 stone',
   'ui.roadcrew.stored': '{n} stones go to the storehouse',
   'ui.roadcrew.laid': 'Stone {n} is on the road',
 };
@@ -50,7 +51,7 @@ it('no stone sets off for the Storehouse while the road stone is being written',
   parade(3, undefined);
   const waiting = stored();
   expect(waiting.className).not.toContain('ni-road-store');
-  expect(waiting.getAttribute('aria-label')).toBe('Your stones: 3');
+  expect(waiting.getAttribute('aria-label')).toBe('3 stones');
   expect(host.querySelector('[data-testid="road-crew-laid"]')).toBeNull();
 
   parade(3, 1);
@@ -65,7 +66,7 @@ it('no stone sets off for the Storehouse while the road stone is being written',
 
 it('in reduced motion the pending picture does not say every stone goes to the Storehouse', () => {
   parade(3, undefined, true);
-  expect(stored().getAttribute('aria-label')).toBe('Your stones: 3');
+  expect(stored().getAttribute('aria-label')).toBe('3 stones');
   parade(3, 1, true);
   expect(stored().className).not.toContain('ni-road-store');
   expect(stored().getAttribute('aria-label')).toBe('2 stones go to the storehouse');

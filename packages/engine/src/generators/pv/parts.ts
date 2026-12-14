@@ -9,16 +9,33 @@ import type { ItemTemplate, PlacePart, PlacePartPlace, StimulusSpec } from '@num
 import { boundNarration, hasBoundNarration } from '../../content/binding';
 import { lineSlots } from '../../content/render';
 
-/** The largest count each place's clips cover (word.hundreds-9, word.tens-19, word.ones-19). */
-export const PART_COUNT_MAX: Readonly<Record<PlacePartPlace, number>> = {
+/**
+ * A place a count clip can say: the place-parts places, and the thousands of pv.number's
+ * "3 thousands." line (Refs #237), which no place-parts picture shows.
+ */
+export type SaidPlace = PlacePartPlace | 'thousands';
+
+/**
+ * The counts each place's clips cover: word.thousands-1 … 9 (a build or card shows at most 9
+ * thousands, and a place with none is not said), word.hundreds-0 … 9, word.tens-0 … 19,
+ * word.ones-0 … 19.
+ */
+export const PART_COUNT_MIN: Readonly<Record<SaidPlace, number>> = {
+  thousands: 1,
+  hundreds: 0,
+  tens: 0,
+  ones: 0,
+};
+export const PART_COUNT_MAX: Readonly<Record<SaidPlace, number>> = {
+  thousands: 9,
   hundreds: 9,
   tens: 19,
   ones: 19,
 };
 
 /** The `word` clip id that says `count` of `place` ("tens-3": "3 tens"; "ones-1": "1 one"). */
-export function partWordId(place: PlacePartPlace, count: number): string {
-  if (!Number.isInteger(count) || count < 0 || count > PART_COUNT_MAX[place]) {
+export function partWordId(place: SaidPlace, count: number): string {
+  if (!Number.isInteger(count) || count < PART_COUNT_MIN[place] || count > PART_COUNT_MAX[place]) {
     throw new RangeError(`no clip says ${count} ${place}`);
   }
   return `${place}-${count}`;
@@ -29,7 +46,7 @@ export function partWordId(place: PlacePartPlace, count: number): string {
  * narration bound (a bare generator test) no line is said, so the count stays the number it was:
  * such an item and its solution are exactly what they were, as with `partVars`.
  */
-export function partWord(place: PlacePartPlace, count: number): string | number {
+export function partWord(place: SaidPlace, count: number): string | number {
   return hasBoundNarration() ? partWordId(place, count) : count;
 }
 

@@ -164,7 +164,7 @@ test('a child plays a Ten-Boat Dock request with wrong and right answers: the bo
       true,
     );
     planks = made;
-    await expect(tray).toHaveAccessibleName(`Your planks: ${planks}`);
+    await expect(tray).toHaveAccessibleName(planks === 1 ? '1 plank' : `${planks} planks`);
   }
   expect(lessonInWorld, "CPS.03's lesson played in the dock").toBe(true);
   expect(wrongs).toBeGreaterThan(0);
