@@ -798,11 +798,11 @@ export const ReadQuarterParts: Story = {
     );
     await expect(within(root).getByRole('status')).toHaveTextContent('');
     await userEvent.click(within(wholes).getByRole('button', { name: '2' }));
-    await expect(within(root).getByRole('status')).toHaveTextContent('Your answer: 2 inches');
+    await expect(within(root).getByRole('status')).toHaveTextContent('2 inches');
     await userEvent.click(within(parts).getByRole('button', { name: 'three fourths' }));
     // The reading as built, in words, read out when it changes.
     await expect(within(root).getByRole('status')).toHaveTextContent(
-      'Your answer: 2 and three fourths inches',
+      '2 and three fourths inches',
     );
     await expect(root.querySelector('.ni-mlen__reading')).toHaveAttribute('data-reading', '2.75');
     await expect(root.querySelector('.ni-mlen__reading .ni-len-num__whole')).toHaveTextContent('2');
@@ -847,10 +847,10 @@ export const ReadHalfWhole: Story = {
     ).toHaveLength(8);
     await userEvent.click(within(root).getByRole('button', { name: '1' }));
     // One inch is singular (PR #160 review R2).
-    await expect(within(root).getByRole('status')).toHaveTextContent(/^Your answer: 1 inch$/);
+    await expect(within(root).getByRole('status')).toHaveTextContent(/^1 inch$/);
     await userEvent.click(within(root).getByRole('button', { name: 'one half' }));
     await expect(within(root).getByRole('status')).toHaveTextContent(
-      'Your answer: 1 and one half inches',
+      '1 and one half inches',
     );
     await userEvent.click(within(root).getByRole('button', { name: /No part/ }));
     await userEvent.click(within(root).getByRole('button', { name: '3' }));
