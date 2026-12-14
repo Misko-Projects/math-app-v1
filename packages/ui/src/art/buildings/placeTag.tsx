@@ -82,11 +82,11 @@ export const PLACE_INK: Readonly<Partial<Record<BuildingArtId, readonly [Ink, In
 };
 
 /**
- * How much of the tag's width the drawing's shorter side fills. A workshop is mostly wide and low
- * (the Road Crew's stage 1 is 198 × 75): drawn whole in a 50 px disc it is a 14 px strip, so the
- * tag shows it as through a porthole, its middle large and its ends under the disc's rim.
+ * How much of the tag's round window the drawing's diagonal spans: the whole building, every corner
+ * of what it draws inside the circle with a little air (3 px in a 50 px window), centred. Never a
+ * crop of its middle: a cut building reads as a larger picture than its disc (#36).
  */
-export const PLACE_FILL = 0.67;
+export const PLACE_FIT = 0.88;
 
 /** The building a place art id draws (`building/<id>`), if the kit has it. */
 export function placeArtId(art: string): BuildingArtId | undefined {
@@ -100,13 +100,14 @@ export function placeCrop(art: string, stage: 1 | 2 | 3) {
   const ink = id ? PLACE_INK[id]?.[stage - 1] : undefined;
   if (!ink) return null;
   const [l, t, r, b] = ink;
-  const side = Math.min(r - l, b - t) / PLACE_FILL;
+  const side = Math.hypot(r - l, b - t) / PLACE_FIT;
   return { x: (l + r) / 2 - side / 2, y: (t + b) / 2 - side / 2, w: side, h: side };
 }
 
 /**
- * A place's building for a request card's tag (#34): the middle of the drawing, `size` px square,
- * centred on what is drawn. A building without an ink box is drawn whole.
+ * A place's building for a request card's tag (#34): the whole drawing, `size` px square, centred
+ * on what is drawn and inside the round window (`PLACE_FIT`). A building without an ink box is
+ * drawn whole.
  */
 export function PlaceTagArt({ art, stage, size }: { art: string; stage: 1 | 2 | 3; size: number }) {
   const id = placeArtId(art);

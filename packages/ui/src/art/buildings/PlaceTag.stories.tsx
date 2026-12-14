@@ -7,7 +7,7 @@ import { PLACE_INK, PlaceTagArt } from './placeTag';
 
 /**
  * Art Gallery: a request card's place tag (#34), every workshop and the Practice Pier at levels
- * 1–3: the middle of the building through a felt disc, as large as reads at 56 px.
+ * 1–3: the whole building on a felt disc, centred, inside its round window (#36).
  */
 const meta = {
   title: 'Art Gallery/Place tags',
@@ -38,10 +38,34 @@ export const Tags: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    // Every tag draws its building, cut to the disc.
-    for (const tag of canvasElement.querySelectorAll('[data-tag]')) {
-      await expect(tag.querySelector('svg [data-part="art"]')).not.toBeNull();
+    // Every tag draws its whole building: what it draws lies inside the disc's round window (inside
+    // the 3 px rim), every corner of it, and is centred on the disc within 1 px (#36).
+    const off: string[] = [];
+    for (const tag of canvasElement.querySelectorAll<HTMLElement>('[data-tag]')) {
+      const art = tag.querySelector('svg [data-part="art"]');
+      await expect(art).not.toBeNull();
+      const ink = inkBox(art as Element);
+      if (!ink) {
+        off.push(`${tag.dataset.tag}: nothing drawn`);
+        continue;
+      }
+      const t = tag.getBoundingClientRect();
+      const cx = t.left + t.width / 2;
+      const cy = t.top + t.height / 2;
+      const radius = t.width / 2 - 3;
+      const corner = Math.max(
+        ...[ink.left, ink.right].flatMap((x) =>
+          [ink.top, ink.bottom].map((y) => Math.hypot(x - cx, y - cy)),
+        ),
+      );
+      const dx = (ink.left + ink.right) / 2 - cx;
+      const dy = (ink.top + ink.bottom) / 2 - cy;
+      if (corner > radius || Math.abs(dx) > 1 || Math.abs(dy) > 1)
+        off.push(
+          `${tag.dataset.tag}: corner ${corner.toFixed(1)} of ${radius}, centre ${dx.toFixed(1)},${dy.toFixed(1)}`,
+        );
     }
+    await expect(off).toEqual([]);
   },
 };
 

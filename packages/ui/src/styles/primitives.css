@@ -214,11 +214,21 @@ button.ni-bubble:active::after {
   opacity: 0.7;
 }
 
+/*
+ * The icon's box, centred in the button. What it holds stands centred on it at its own size, also
+ * when that is larger than the box: a picture with a width and height of its own is never squeezed
+ * on one axis (a flex item shrinks only in width) nor hung from the box's top-left corner (#36).
+ */
 .ni-btn__icon {
   display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: var(--icon-size);
   height: var(--icon-size);
+}
+.ni-btn__icon > svg {
+  flex: none;
 }
 
 .ni-btn__label {
