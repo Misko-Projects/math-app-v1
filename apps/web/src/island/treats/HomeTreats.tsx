@@ -184,6 +184,7 @@ export default function HomeTreats({
   // so they wrap 12 px clear of the Storehouse instead of running under it.
   const words = useRef<HTMLSpanElement>(null);
   const [wordsRoom, setWordsRoom] = useState<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured each time the words show
   useLayoutEffect(() => {
     const el = words.current;
     const column = el
