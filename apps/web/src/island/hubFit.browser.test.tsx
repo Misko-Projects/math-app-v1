@@ -27,7 +27,7 @@ import { createAudioManager } from '@number-island/ui';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cdp, commands, page } from 'vitest/browser';
+import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { AppProviders } from '@/app/AppServices';
 import { type AppServices, bootApp } from '@/app/boot/boot';
 import '@fontsource/andika/latin-400.css';
@@ -832,7 +832,8 @@ describe('the island home lines up at', () => {
             failing.push(`${what}: more requests than fit and no "more" in view`);
           if (more) {
             const before = shownIds();
-            more.click();
+            // A press as a finger makes it: the button must be the one hit at its place.
+            await userEvent.click(more);
             await frames(6);
             if (shownIds() === before) failing.push(`${what}: "more" shows the same cards`);
             failing.push(...problems(`${what}, after "more"`, grade === 'K'));

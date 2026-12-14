@@ -181,20 +181,26 @@ export default function HomeTreats({
         });
   const [chestWords, setChestWords] = useState<string | null>(null);
   // The words' widest, in px: 20rem, or less where the column stands beside them (portrait, #236),
-  // so they wrap 12 px clear of the Storehouse instead of running under it.
+  // so they wrap 12 px clear of the Storehouse instead of running under it. Measured when they show
+  // and again whenever the screen changes size while they do (a tablet turned to portrait).
   const words = useRef<HTMLSpanElement>(null);
   const [wordsRoom, setWordsRoom] = useState<number | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: measured each time the words show
   useLayoutEffect(() => {
-    const el = words.current;
-    const column = el
-      ?.closest('[data-testid="child-home"]')
-      ?.querySelector('[data-testid="home-column"]');
-    const at = column?.getBoundingClientRect();
-    // Not laid out (jsdom): the class's 20rem.
-    if (!el || !at || at.width === 0) return;
-    const room = at.left - 12 - el.getBoundingClientRect().left;
-    setWordsRoom(room < 320 ? room : null);
+    if (!chestWords) return;
+    const measure = () => {
+      const el = words.current;
+      const column = el
+        ?.closest('[data-testid="child-home"]')
+        ?.querySelector('[data-testid="home-column"]');
+      const at = column?.getBoundingClientRect();
+      // Not laid out (jsdom): the class's 20rem.
+      if (!el || !at || at.width === 0) return;
+      const room = at.left - 12 - el.getBoundingClientRect().left;
+      setWordsRoom(room < 320 ? room : null);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, [chestWords]);
   // Which tap's words are showing: a later tap, or a tap anywhere, ends the earlier lines.
   const chestTap = useRef(0);
