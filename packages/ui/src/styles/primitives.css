@@ -1639,7 +1639,7 @@ button.ni-number {
 /*
  * A request card (RequestColumn, #36): the bubble and the row under it are the card's two rows.
  * The pick button spans both (a subgrid); the speaker beside it stands in the second, on the
- * row's band (`--card-band`, a round button's height; a Ten Turtle family's 140 px). The friend,
+ * row's band (`--card-band`, a round button's height). The friend,
  * the place's disc and the speaker are centred in the band, the disc centred between the others.
  */
 .ni-card {
@@ -1648,11 +1648,10 @@ button.ni-number {
   grid-template-rows: auto auto;
   row-gap: 12px;
 }
+/* Kindergarten's band is the 88 px speaker's: the 80 px friend centred in it stands 8 px under the
+   bubble, as it did before #36, and the card is no taller. */
 .ni-card[data-beside] {
-  row-gap: 8px;
-}
-.ni-card[data-turtles] {
-  --card-band: max(var(--target-icon), 140px);
+  row-gap: 4px;
 }
 .ni-card__pick {
   grid-row: 1 / span 2;
@@ -1683,6 +1682,12 @@ button.ni-number {
   align-items: center;
   gap: 8px;
   height: var(--card-band);
+}
+/* A Ten Turtle family taller than the band (Ten, in kindergarten) makes its own band taller; the
+   place then starts a line under it, on a band of its own (#34). */
+.ni-card[data-turtles] .ni-card__row > .ni-card__band {
+  height: auto;
+  min-height: var(--card-band);
 }
 .ni-card__place {
   display: flex;
