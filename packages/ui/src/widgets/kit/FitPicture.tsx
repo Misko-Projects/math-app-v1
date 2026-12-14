@@ -503,7 +503,8 @@ export function FitPicture({
     // more than it must be and its numerals stay as big as the box lets them.
     const s = Math.min(1, h / numberLineHeight(spec, pointerMarks));
     // Named by its numbers, a "?" as missing (#238); a caller's label comes first.
-    const said = describeNumberLine(spec, t);
+    // Only the numerals the line prints at this width are said.
+    const said = (drawn: readonly number[]) => describeNumberLine(spec, t, drawn);
     return (
       <div className="ni-fitpic" data-kind={spec.kind}>
         <Scaled maxWidth={w} maxHeight={h} scale={scale} onFit={onFit}>
@@ -526,7 +527,7 @@ export function FitPicture({
               spec.marks ?? [],
               Math.min(LINE_MAX_W, Math.floor(w / s)),
             )}
-            label={label ? `${label}: ${said}` : said}
+            describe={(drawn) => (label ? `${label}: ${said(drawn)}` : said(drawn))}
           />
         </Scaled>
       </div>

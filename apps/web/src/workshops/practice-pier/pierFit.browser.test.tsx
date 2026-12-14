@@ -7023,6 +7023,23 @@ describe.each(NUMERAL_VIEWPORTS)('picture numerals at %s (#238)', (viewport) => 
               problems.push(`${template.id}: "${a.text}" overlaps "${b.text}"`);
           }
         }
+        // A line's name says only the tick numerals it prints at this size: a narrow line prints
+        // every 2nd, 5th… one, and a left-out number may be the answer.
+        for (const pic of stage.querySelectorAll('[data-kind="number-line"]')) {
+          const name = pic.querySelector('[aria-label]')?.getAttribute('aria-label') ?? '';
+          const shows = /It shows ([^.]*)\./.exec(name)?.[1];
+          if (!shows || / to /.test(shows)) continue;
+          const norm = (s: string) => s.replace(/[\s,  ]/g, '');
+          const drawn = new Set(
+            [...pic.querySelectorAll('.ni-numberline__numeral')].map((n) =>
+              norm(n.textContent ?? ''),
+            ),
+          );
+          for (const said of shows.match(/[−-]?\d[\d,]*(?:\.\d+)?/g) ?? []) {
+            if (!drawn.has(norm(said)))
+              problems.push(`${template.id}: its name says ${said}, which it does not print`);
+          }
+        }
       }
       expect(checked).toBeGreaterThan(30);
       expect(problems).toEqual([]);

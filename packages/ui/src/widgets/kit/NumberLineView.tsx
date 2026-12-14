@@ -77,6 +77,12 @@ export interface NumberLineViewProps {
   /** Accessible name. Defaults to none (decorative inside a labelled widget). */
   label?: string;
   /**
+   * Accessible name from the numerals the line actually prints (#238): a narrow line prints every
+   * 2nd, 5th… label, and its name must not say the ones it leaves out. Takes precedence over
+   * `label`.
+   */
+  describe?: (printed: readonly number[]) => string;
+  /**
    * Room at each end in px (default: half the widest end numeral, at least 40). A line with no
    * numerals may go down to 30, the end caps' reach.
    */
@@ -287,7 +293,8 @@ export function NumberLineView({
   jumps = [],
   width = 880,
   format: formatProp,
-  label,
+  label: labelProp,
+  describe,
   headroom,
   pad: padProp,
   endReach = [LINE_END_INSET, LINE_END_INSET],
@@ -323,6 +330,7 @@ export function NumberLineView({
   // rule: a mark that carries its own label ("?", or a given number) replaces the tick's numeral,
   // so a hidden term is never printed under its "?". A bare arrow mark keeps its numeral.
   const labels = lineLabelValues({ min, max, labelsEvery, marks, format, scale: s, numeralPx });
+  const label = describe ? describe(labels) : labelProp;
   // Where a jump lands, its own arrowhead points at the mark; no second pointer on top of it.
   const jumpEnds = new Set(jumps.map((j) => j.to));
   const [reachLo, reachHi] = endReach;

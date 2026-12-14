@@ -42,11 +42,13 @@ const LIST_MAX = 6;
  * labels itself) and the marks' own labels; a mark with "?", or with no label where no numeral is
  * printed, is a missing number. A line with jumps starts with its jumps line.
  */
-export function describeNumberLine(spec: LineSpec, t: T): string {
+export function describeNumberLine(spec: LineSpec, t: T, drawn?: readonly number[]): string {
   const at6 = (v: number) => Number(v.toFixed(6));
   const marks = spec.marks ?? [];
   const relabelled = new Set(marks.filter((m) => m.label !== undefined).map((m) => at6(m.at)));
-  const printed = stepsBetween(spec.min, spec.max, spec.labelsEvery).filter(
+  // `drawn`: the numerals the view prints (NumberLineView's `describe`); a narrow line leaves some
+  // out, and a number it does not print is not said either (it may be the answer).
+  const printed = (drawn ?? stepsBetween(spec.min, spec.max, spec.labelsEvery)).filter(
     (v) => !relabelled.has(at6(v)),
   );
   const printedAt = new Set(printed.map(at6));

@@ -103,6 +103,21 @@ describe('describeNumberLine', () => {
     );
   });
 
+  it('a narrow line that prints every 2nd numeral says only those; an arrow on a left-out one is missing', () => {
+    const spec = line({
+      min: 100,
+      max: 500,
+      ticksEvery: 100,
+      labelsEvery: 100,
+      marks: [{ at: 300, arrow: true }],
+    });
+    const said = describeNumberLine(spec, keys, [200, 400]);
+    expect(said).toBe(
+      'ui.widget.line.intro ui.widget.line.numbers{"list":"200 ui.widget.and 400"} ui.widget.line.missing.one',
+    );
+    expect(said).not.toContain('300');
+  });
+
   it('jumps: the jumps line comes first, never where they land', () => {
     const hops = line({
       max: 12,

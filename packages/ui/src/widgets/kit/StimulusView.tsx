@@ -137,7 +137,8 @@ export function StimulusView({
     case 'number-line': {
       // Named by the numbers it writes and its jumps, a "?" as missing (#238); a caller's label
       // (a hint card's title) comes first.
-      const said = describeNumberLine(spec, t);
+      // Only the numerals the line prints at this width are said.
+      const said = (drawn: readonly number[]) => describeNumberLine(spec, t, drawn);
       return (
         <div className={cls} data-kind="number-line">
           <NumberLineView
@@ -154,7 +155,7 @@ export function StimulusView({
               spec.marks ?? [],
               Math.min(maxWidth, 880),
             )}
-            label={label ? `${label}: ${said}` : said}
+            describe={(drawn) => (label ? `${label}: ${said(drawn)}` : said(drawn))}
           />
         </div>
       );
