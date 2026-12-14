@@ -195,33 +195,6 @@ export function pictureLineNumeralPx(
 }
 
 /**
- * The width a picture's line is drawn at in a box `width` wide (#238): the box's, or wider where
- * two labelled marks would stand too close for their labels at `NUMERAL_PX` (the picture is then
- * scaled down as a whole, never drawn with labels on top of each other).
- */
-export function pictureLineWidth(
-  min: number,
-  max: number,
-  marks: readonly NumberLineMark[],
-  width: number,
-): number {
-  const labelled = marks
-    .filter((m): m is NumberLineMark & { label: string } => m.label !== undefined)
-    .sort((a, b) => a.at - b.at);
-  const span = max - min || 1;
-  const pad = numberLineViewScale({ min, max, width, headroom: 0 }).pad;
-  let need = width;
-  for (let i = 1; i < labelled.length; i += 1) {
-    const a = labelled[i - 1] as (typeof labelled)[number];
-    const b = labelled[i] as (typeof labelled)[number];
-    const gap = (numeralDrawnWidth(a.label) + numeralDrawnWidth(b.label)) / 2 + MARK_LABEL_AIR;
-    const apart = Math.abs(b.at - a.at);
-    if (apart > 0) need = Math.max(need, 2 * pad + (gap * span) / apart);
-  }
-  return Math.ceil(need);
-}
-
-/**
  * How far the axis (`arrow`, the end cap's tip `CAP_TIP` beyond) and a frame around the line
  * (`frame`) reach past an end tick whose numeral is `numeral` (null: no numeral there). A numeral
  * passing the frame by up to `END_NUMERAL_OVERHANG_LIMIT` keeps today's `LINE_END_INSET` for both.

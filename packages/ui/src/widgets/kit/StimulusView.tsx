@@ -14,7 +14,7 @@ import { shapeFrame } from './fractionShapes';
 import { describeGauge, GaugeView } from './GaugeView';
 import { describeGridParts, GridPartsView } from './GridPartsView';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
-import { NumberLineView, pictureLineNumeralPx, pictureLineWidth } from './NumberLineView';
+import { NumberLineView, pictureLineNumeralPx } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { PlacePartsView } from './PlacePartsView';
 import { PvChartView } from './PvChartView';
@@ -138,9 +138,6 @@ export function StimulusView({
       // Named by the numbers it writes and its jumps, a "?" as missing (#238); a caller's label
       // (a hint card's title) comes first.
       const said = describeNumberLine(spec, t);
-      // 48 px numerals where the marks leave room, and never labels on top of each other: a line
-      // too short for them is drawn wider and scaled down by its caller (#238).
-      const lineW = pictureLineWidth(spec.min, spec.max, spec.marks ?? [], Math.min(maxWidth, 880));
       return (
         <div className={cls} data-kind="number-line">
           <NumberLineView
@@ -150,8 +147,13 @@ export function StimulusView({
             labelsEvery={spec.labelsEvery}
             marks={spec.marks}
             jumps={spec.jumps}
-            width={lineW}
-            numeralPx={pictureLineNumeralPx(spec.min, spec.max, spec.marks ?? [], lineW)}
+            width={Math.min(maxWidth, 880)}
+            numeralPx={pictureLineNumeralPx(
+              spec.min,
+              spec.max,
+              spec.marks ?? [],
+              Math.min(maxWidth, 880),
+            )}
             label={label ? `${label}: ${said}` : said}
           />
         </div>
