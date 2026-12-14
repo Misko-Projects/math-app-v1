@@ -833,7 +833,9 @@ describe('the island home lines up at', () => {
           if (more) {
             const before = shownIds();
             // A press as a finger makes it: the button must be the one hit at its place.
-            await userEvent.click(more);
+            await userEvent
+              .click(more, { timeout: 5_000 })
+              .catch(() => failing.push(`${what}: "more" cannot be pressed`));
             await frames(6);
             if (shownIds() === before) failing.push(`${what}: "more" shows the same cards`);
             failing.push(...problems(`${what}, after "more"`, grade === 'K'));
