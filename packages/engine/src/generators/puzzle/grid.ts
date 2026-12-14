@@ -28,6 +28,7 @@ import {
   layoutSeed,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -449,7 +450,7 @@ export const puzzleGrid: GeneratorDef = {
     const variant = asStr(params.variant);
     let p: PartialOutput;
     if (isK02Variant(variant)) {
-      const b = k02Build(params, t.format, rng);
+      const b = k02Build(params, t.format, rng, promptSays(t, 'lo') && promptSays(t, 'hi'));
       p = { params, vars: pickVars(t, b.vars), math: b.math, widget: b.widget, answer: b.answer };
       return finish(puzzleGrid, ctx, p);
     }

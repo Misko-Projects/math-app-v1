@@ -6,7 +6,9 @@
 
 import type { GeneratedItem, ItemTemplate, StimulusSpec } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
+import { k02Build } from '../src/generators/puzzle/k02';
 import { generateItem, generateItemFromParams } from '../src/items/generate';
+import { createRng } from '../src/rng';
 import { loadFixture } from './fixture';
 
 const fixture = loadFixture();
@@ -227,4 +229,19 @@ describe('the sweep: a prompt that says numbers draws them, never the answer (Re
       }
     });
   }
+});
+
+describe('PUZ.07.t3 draws its number line only when the prompt says both ends (review round 1)', () => {
+  it('the same near clue without the ends said draws nothing', () => {
+    const t = byId('PUZ.07.t3');
+    for (let seed = 1; seed <= 50; seed += 1) {
+      const item = generateItem(t, seed);
+      expect(stimulusOf(item)?.kind, `seed ${seed}`).toBe('number-line');
+      const said = k02Build(item.params, t.format, createRng(seed), true);
+      expect(said.widget.stimulus).toEqual(stimulusOf(item));
+      const unsaid = k02Build(item.params, t.format, createRng(seed), false);
+      expect(unsaid.widget.stimulus, `seed ${seed}`).toEqual({ kind: 'none' });
+      expect(unsaid.answer).toEqual(item.answer);
+    }
+  });
 });
