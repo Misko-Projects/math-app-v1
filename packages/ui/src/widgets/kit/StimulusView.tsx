@@ -14,7 +14,7 @@ import { shapeFrame } from './fractionShapes';
 import { describeGauge, GaugeView } from './GaugeView';
 import { describeGridParts, GridPartsView } from './GridPartsView';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
-import { NumberLineView, PICTURE_NUMERAL_PX } from './NumberLineView';
+import { NumberLineView, pictureLineNumeralPx } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { PlacePartsView } from './PlacePartsView';
 import { PvChartView } from './PvChartView';
@@ -148,7 +148,12 @@ export function StimulusView({
             marks={spec.marks}
             jumps={spec.jumps}
             width={Math.min(maxWidth, 880)}
-            numeralPx={PICTURE_NUMERAL_PX}
+            numeralPx={pictureLineNumeralPx(
+              spec.min,
+              spec.max,
+              spec.marks ?? [],
+              Math.min(maxWidth, 880),
+            )}
             label={label ? `${label}: ${said}` : said}
           />
         </div>

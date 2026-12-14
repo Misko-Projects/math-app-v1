@@ -23,11 +23,14 @@ type BarValue = BarSpec['parts'][number];
  * big as the ones they type (bar-model.css).
  */
 export const BAR_NUMERAL_PX = 48;
-/** A bar's height: its 48 px numerals, 12 px clear inside the border each way. */
-export const BAR_H = 72;
-/** A brace: its bracket and its label (a 48 px numeral on a 56 px line). */
+/**
+ * A bar's height: its 48 px numerals, 5 px clear inside the 3 px border each way (kept low so a
+ * two-step model still fits a story at 960 × 600).
+ */
+export const BAR_H = 64;
+/** A brace: its bracket and its label (a 48 px numeral on a 52 px line). */
 export const BRACE_H = 14;
-export const BRACE_LABEL_H = 56;
+export const BRACE_LABEL_H = 52;
 /** Between the two bars of a comparison. */
 export const ROW_GAP = 12;
 /** Between the two bars of a two-step model: the strip that joins the shared piece. */

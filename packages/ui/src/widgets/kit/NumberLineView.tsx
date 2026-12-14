@@ -163,6 +163,37 @@ export function numeralDrawnWidth(text: string): number {
   return w;
 }
 
+/** Air between two mark labels side by side. */
+const MARK_LABEL_AIR = 10;
+
+/**
+ * The numeral size a picture's line draws with at `width` (#238): `PICTURE_NUMERAL_PX`, or less
+ * (never below `NUMERAL_PX`) where two labelled marks stand too close for their labels at that
+ * size, so labels never touch (CNT.18.t2's 110 ? ? ? 114 on a short line).
+ */
+export function pictureLineNumeralPx(
+  min: number,
+  max: number,
+  marks: readonly NumberLineMark[],
+  width: number,
+): number {
+  const labelled = marks
+    .filter((m): m is NumberLineMark & { label: string } => m.label !== undefined)
+    .sort((a, b) => a.at - b.at);
+  if (labelled.length < 2) return PICTURE_NUMERAL_PX;
+  const s = numberLineViewScale({ min, max, width, headroom: 0, numeralPx: PICTURE_NUMERAL_PX });
+  let px = PICTURE_NUMERAL_PX;
+  for (let i = 1; i < labelled.length; i += 1) {
+    const a = labelled[i - 1] as (typeof labelled)[number];
+    const b = labelled[i] as (typeof labelled)[number];
+    const dx = Math.abs(s.x(b.at) - s.x(a.at));
+    // Half of each label at NUMERAL_PX, scaled to the size that fits with air between.
+    const half = (numeralDrawnWidth(a.label) + numeralDrawnWidth(b.label)) / 2;
+    px = Math.min(px, (NUMERAL_PX * (dx - MARK_LABEL_AIR)) / half);
+  }
+  return Math.max(NUMERAL_PX, Math.floor(px));
+}
+
 /**
  * How far the axis (`arrow`, the end cap's tip `CAP_TIP` beyond) and a frame around the line
  * (`frame`) reach past an end tick whose numeral is `numeral` (null: no numeral there). A numeral

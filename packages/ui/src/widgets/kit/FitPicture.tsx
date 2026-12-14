@@ -16,6 +16,7 @@ import {
   numeralsBelow,
   PICTURE_NUMERAL_PX,
   POINTER_HEADROOM,
+  pictureLineNumeralPx,
 } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
 import { placePartsSize } from './PlacePartsView';
@@ -519,7 +520,12 @@ export function FitPicture({
             tickRhythm={tickRhythm}
             rhythmUnit={rhythmUnit}
             pointerMarks={pointerMarks}
-            numeralPx={PICTURE_NUMERAL_PX}
+            numeralPx={pictureLineNumeralPx(
+              spec.min,
+              spec.max,
+              spec.marks ?? [],
+              Math.min(LINE_MAX_W, Math.floor(w / s)),
+            )}
             label={label ? `${label}: ${said}` : said}
           />
         </Scaled>
