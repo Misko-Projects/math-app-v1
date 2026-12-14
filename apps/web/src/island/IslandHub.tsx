@@ -91,8 +91,8 @@ import { firstProblem } from './firstProblem';
 import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { type HomeMoment, useHomeMoments } from './homeMoments';
-import { inTurn, type Turn } from './inTurn';
 import { type PickedPlacement, useHub } from './hub';
+import { inTurn, type Turn } from './inTurn';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
   type IslandNameChoice,

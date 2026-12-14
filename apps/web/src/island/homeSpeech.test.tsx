@@ -5,6 +5,8 @@
 // voice a fake whose lines last as long as their clips do; the test owns the clock.
 
 import './island.test-support';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { FESTIVAL_ITEMS } from '@number-island/engine/shell';
 import { createAudioManager } from '@number-island/ui';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -19,12 +21,15 @@ import { buildClock, CONSTRUCTION_MS, manualClock } from './building/clock';
 import { ChildHomePage } from './ChildHomePage';
 import { type Hub, useHub } from './hub';
 import { PlayLayout } from './PlayLayout';
-import manifest from '../../public/audio/manifest.json';
 
 vi.setConfig({ testTimeout: 60_000 });
 
 /** How long each line lasts: its recorded clip's length, or 1.5 s for a line with none. */
-const clips = (manifest as { clips: Record<string, { durationMs: number }> }).clips;
+const clips = (
+  JSON.parse(readFileSync(resolve(__dirname, '../../public/audio/manifest.json'), 'utf8')) as {
+    clips: Record<string, { durationMs: number }>;
+  }
+).clips;
 const lengthOf = (key: string | undefined) => clips[`${key}#0`]?.durationMs ?? 1500;
 
 // The home's lazy chunks load on real time, which the tests' clock does not wait for.
@@ -244,19 +249,22 @@ describe('the island home says what it starts by itself to its end, one line aft
   it.each([
     ['the full jar', { jarFilled: { places: 5, shells: 5 } }, ['ui.jar.full']],
     ['a mastery badge', { mastered: ['CNT.04'] }, ['ui.mastery.got', 'ui.mastery.badge']],
-  ])('back from a request with %s: the card’s lines to their end, then the guide’s greeting', async (_, moments, card) => {
-    const { router, said, log } = await arrive();
-    await until(planned);
-    await run(4000);
-    const before = log.length;
-    await backFromRequest(router, moments);
-    await until(() => log.slice(before).length >= 1 + card.length && log.every((s) => s.end));
-    await run(1000);
-    expect(said().slice(before)).toEqual([
-      ...card.map((k) => `${k}:done`),
-      'ui.island.hello:done',
-    ]);
-  });
+  ])(
+    'back from a request with %s: the card’s lines to their end, then the guide’s greeting',
+    async (_, moments, card) => {
+      const { router, said, log } = await arrive();
+      await until(planned);
+      await run(4000);
+      const before = log.length;
+      await backFromRequest(router, moments);
+      await until(() => log.slice(before).length >= 1 + card.length && log.every((s) => s.end));
+      await run(1000);
+      expect(said().slice(before)).toEqual([
+        ...card.map((k) => `${k}:done`),
+        'ui.island.hello:done',
+      ]);
+    },
+  );
 
   it('two cards after one request: each card’s lines to their end, one card after the other', async () => {
     const { router, said, log } = await arrive();
@@ -396,7 +404,9 @@ describe('the child’s own tap still cuts; a line whose reason has gone is neve
     const { said, log } = await arrive();
     await until(() => log.length > 0);
     fireEvent.click(
-      within(screen.getByTestId('child-home')).getAllByRole('button', { name: /again/i })[0] as HTMLElement,
+      within(screen.getByTestId('child-home')).getAllByRole('button', {
+        name: /again/i,
+      })[0] as HTMLElement,
     );
     await run(4000);
     expect(said().slice(0, 2)).toEqual(['ui.island.hello:cancelled', 'ui.island.hello:done']);

@@ -46,10 +46,10 @@ export function inTurn(audio: AudioManager, read: () => Promise<unknown>): Turn 
   let state: 'waiting' | 'speaking' | 'over' = 'waiting';
   const done = (last.get(audio) ?? Promise.resolve())
     .then(() => (state === 'waiting' ? whenQuiet(audio) : undefined))
-    .then(() => {
+    .then(async () => {
       if (state !== 'waiting') return;
       state = 'speaking';
-      return read();
+      await read();
     })
     .catch(() => {})
     .finally(() => {

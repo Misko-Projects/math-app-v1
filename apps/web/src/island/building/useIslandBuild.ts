@@ -15,8 +15,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { useInventory, useIsland } from '@/data/hooks';
 import { useRaise } from '@/runner/useRequestRunner';
-import { layNextStone, placeBuilding, settleResidents, upgradeBuilding } from './actions';
 import { inTurn } from '../inTurn';
+import { layNextStone, placeBuilding, settleResidents, upgradeBuilding } from './actions';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS } from './clock';
 import {
   type BuildCard,
