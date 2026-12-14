@@ -193,3 +193,138 @@
 .ni-helper .ni-bubble__text {
   text-wrap: wrap;
 }
+
+/*
+ * The island home's lines (#36). The column stands `--home-right` from the right edge: the
+ * suggested card's star reaches 14 px past its bubble, and it keeps the left side's margin.
+ * The bottom row's centre line `--foot-line` (its height above the bottom edge): the corner's
+ * buttons, "more" at the column's foot and the parent gate stand centred on it, in a band as tall
+ * as a round button (the jar and the pair, taller, reach a few px past it) above the captions'
+ * room (from grade 1: a caption 12 px under the band, one line of `.ni-caption`).
+ */
+.ni-home {
+  --home-column: clamp(296px, 26vw, 352px);
+  --home-right: calc(max(1rem, env(safe-area-inset-right), env(safe-area-inset-left)) + 14px);
+  --foot-band: var(--target-icon);
+  --foot-caption: 0px;
+  --foot-line: calc(
+    max(1rem, env(safe-area-inset-bottom)) +
+    var(--foot-caption) +
+    var(--foot-band) /
+    2
+  );
+  /* "more" and the gate's line. */
+  --side-line: var(--foot-line);
+}
+.ni-home[data-labels="true"] {
+  --foot-caption: calc(12px + 1.0625rem * 1.15);
+}
+/* The bottom-left corner's row (here, not in classes: the initial JS is at its budget). */
+.ni-home-corner {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  left: max(1rem, env(safe-area-inset-left));
+  right: calc(var(--home-column) + var(--home-right) + 12px);
+  bottom: calc(var(--foot-line) - var(--foot-band) / 2);
+  height: var(--foot-band);
+  --row-band: var(--foot-band);
+}
+.ni-home-corner > * {
+  flex-shrink: 0;
+}
+.ni-home-corner[data-labels="true"] > :first-child {
+  margin-right: 12px;
+}
+/* Still too wide with the family on its own line (portrait, an unnamed island's flag): the row
+   wraps upward, its first line staying on the foot line and each line on a centre line of its
+   own, never under the column. */
+.ni-home-corner[data-crowd="3"] {
+  flex-wrap: wrap-reverse;
+  /* Each line's bands at its top (wrap-reverse: the end), the captions' room under them. */
+  align-items: flex-end;
+  height: auto;
+  row-gap: 12px;
+  bottom: calc(var(--foot-line) - var(--foot-band) / 2 - var(--foot-caption));
+}
+/* The family on its own line above the corner (three children on a narrow screen, #36). */
+.ni-home-family {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 12px;
+  pointer-events: none;
+  --row-band: 56px;
+}
+/* What was made today stands above the family's line when it has one (12 + 56 + 12 px). */
+.ni-home-corner:has(> .ni-home-family) > [data-testid="arrived"] {
+  margin-bottom: 80px;
+}
+/* The column's buttons in equal slots, each centred in its own. */
+.ni-home-tools {
+  display: grid;
+  flex-shrink: 0;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: center;
+}
+/* From grade 1, inset 12 px from the column's right edge: the last caption's words keep 12 px from
+   the star that stands above the first request card's corner. */
+.ni-home[data-labels="true"] .ni-home-tools {
+  padding-right: 12px;
+}
+/* Kindergarten's 88 px buttons, captionless and all one width, are spread to the slot's ends: their
+   centres stay evenly spaced and 16 px stays between them (equal slots would leave 10.67, under
+   the 12 px between targets of 06 §4). */
+.ni-home[data-labels="false"] .ni-home-tools {
+  display: flex;
+  justify-content: space-between;
+}
+/* The next stone's chip, wider than its button's icon box, centred on it. */
+.ni-home-chip {
+  display: flex;
+  flex: none;
+  margin: calc((var(--icon-size) - 68px) / 2);
+}
+.ni-home-gate {
+  bottom: calc(var(--side-line) - 32px);
+}
+/* A moment's card at the column's foot (`firstRunMoments.tsx`) ends 12 px above the gate, whose
+   64 px key is centred on `--side-line` (the column ends at the bottom margin). */
+.ni-home-column :has(> [data-testid="moved-in-card"]) {
+  padding-bottom: calc(var(--side-line) + 44px - max(1rem, env(safe-area-inset-bottom)));
+}
+/*
+ * The one allowance (owner's decision, #36): on the 960 × 600 tablet (short and narrow; not on a
+ * short, wide window) in text mode the column keeps two request cards, so "more" (76 px from grade 1) stands on the bottom margin as before and the gate
+ * is centred beside it, on a line of their own. `hubFit.browser.test.tsx` asserts where it applies.
+ */
+@media (max-height: 699.98px) and (max-width: 1000px) {
+  .ni-home[data-labels="true"] {
+    --side-line: calc(max(1rem, env(safe-area-inset-bottom)) + 38px);
+  }
+  .ni-home[data-labels="true"] .ni-home-column {
+    --foot-caption: 0px;
+    --foot-band: 76px;
+  }
+}
+/*
+ * The narrowest column (960 wide, text mode): "Lay the next stone" wraps to two lines whose second
+ * would reach the first card's star, and the cards cannot start lower (two must fit), nor can the
+ * caption narrow enough. Here only, the row ends 42 px from the column's edge: the star starts 27
+ * px inside it, and a caption of at most 88 px (wrapping there even where its slot is narrower,
+ * so the row stays two lines tall) centred on the last of three equal slots of a 296 px column
+ * then ends 12 px before the star. From 1024 the row ends on the column's edge.
+ */
+@media (max-width: 1000px) {
+  .ni-home[data-labels="true"] .ni-home-tools {
+    padding-right: 42px;
+  }
+  .ni-home[data-labels="true"] .ni-home-tools .ni-caption {
+    width: max-content;
+    max-width: 88px;
+  }
+}

@@ -238,6 +238,11 @@ for (const viewport of VIEWPORTS)
           const items = Array.from(c.children)
             .map(box)
             .filter((r) => r.width > 0);
+          // Each item's target (the button, or the family's pictures), not its caption (#36).
+          const centres = Array.from(c.children)
+            .filter((el) => box(el).width > 0 && !el.matches('.ni-home-family'))
+            .map((el) => box(el.querySelector('[data-testid="island-family"], button') ?? el))
+            .map((r) => r.top + r.height / 2);
           const jar = document.querySelector('[data-testid="weekly-jar"]') as HTMLElement;
           const j = box(jar);
           // The jar takes a tap anywhere on it, top to bottom.
@@ -259,9 +264,8 @@ for (const viewport of VIEWPORTS)
           });
           const column = box(document.querySelector('[data-testid="home-column"]') as Element);
           return {
-            spread:
-              Math.max(...items.map((r) => r.bottom)) - Math.min(...items.map((r) => r.bottom)),
-            bottoms: items.map((r) => Math.round(r.bottom)),
+            spread: Math.max(...centres) - Math.min(...centres),
+            centres: centres.map((y) => Math.round(y)),
             right: Math.max(...items.map((r) => r.right)),
             columnLeft: column.left,
             bottom: Math.max(...items.map((r) => r.bottom)),
@@ -270,8 +274,10 @@ for (const viewport of VIEWPORTS)
             face,
           };
         });
-        // One row, bottom-aligned (a wrapped item would sit a whole row higher).
-        expect(corner.spread, `bottoms ${corner.bottoms.join(', ')}`).toBeLessThanOrEqual(8);
+        // One row on one centre line (#36: the row is centred, not bottom-aligned, so captions
+        // and items of different heights no longer move it); a wrapped item would sit a whole
+        // row higher.
+        expect(corner.spread, `centres ${corner.centres.join(', ')}`).toBeLessThanOrEqual(8);
         expect(corner.right).toBeLessThanOrEqual(corner.columnLeft);
         expect(corner.bottom).toBeLessThanOrEqual(viewport.height);
         expect(corner.jar).toEqual([128, 88]);
@@ -375,14 +381,20 @@ for (const child of [ADA, BEN])
             const r = (el: Element) => el.getBoundingClientRect();
             const corner = document.querySelector('[data-testid="home-corner"]') as Element;
             const chip = document.querySelector('[data-testid="arrived"]') as Element;
-            const items = Array.from(corner.children)
-              .filter((el) => el !== chip)
-              .map(r)
-              .filter((b) => b.width > 0);
+            const inRow = Array.from(corner.children).filter(
+              (el) => el !== chip && el.getBoundingClientRect().width > 0,
+            );
+            const items = inRow.map(r);
+            // Each item's target (the button, or the family's pictures), not its caption (#36).
+            const centres = inRow
+              .filter((el) => !el.matches('.ni-home-family'))
+              .map((el) => r(el.querySelector('[data-testid="island-family"], button') ?? el))
+              .map((b) => b.top + b.height / 2);
             const c = r(chip);
             return {
-              rowSpread:
-                Math.max(...items.map((b) => b.bottom)) - Math.min(...items.map((b) => b.bottom)),
+              // One centre line (#36: centred, not bottom-aligned); a wrapped item would sit a
+              // whole row higher. The family's own line (960 and under) stands above the row.
+              rowSpread: Math.max(...centres) - Math.min(...centres),
               above: c.bottom <= Math.min(...items.map((b) => b.top)),
               onScreen: c.left >= 0 && c.top >= 0 && c.right <= innerWidth,
             };

@@ -269,6 +269,27 @@ button.ni-bubble:active::after {
   gap: 6px;
 }
 
+/*
+ * A row of buttons on one centre line (#36): each button stands centred in a band as tall as the
+ * row's tallest button (`--row-band`), and every caption starts under the band. A button's centre
+ * then depends neither on its neighbours' sizes nor on how many lines its caption takes.
+ */
+.ni-btn-row .ni-iconbtn-wrap {
+  display: grid;
+  /* The caption's row exists only when there is a caption (no gap under a bare button). */
+  grid-template-rows: var(--row-band, var(--target-icon));
+  align-items: center;
+  justify-items: center;
+  /* The ledge's 6 px and the wrap's 6 px: the caption as far below the button as anywhere. */
+  row-gap: 12px;
+}
+/* Something in such a row that is not a captioned button: centred in the band. */
+.ni-row-slot {
+  display: flex;
+  align-items: center;
+  height: var(--row-band, var(--target-icon));
+}
+
 .ni-iconbtn {
   width: var(--target-icon);
   height: var(--target-icon);
@@ -1584,6 +1605,17 @@ button.ni-number {
    3 px on every side, the tail's included. */
 .ni-bubble.ni-bubble--card {
   padding: 8px 12px;
+  /* The pictures centred in the bubble, however few (#36): each row of them on its centre. */
+  justify-content: center;
+}
+/* Kindergarten's speaker stands 12 px under the bubble. On a short screen (under 700 px tall, the
+   960 × 600 tablet) the card's speaker and its band are 84 px, still over the 80 px kindergarten
+   minimum, so two cards fit even with a two-row bubble (2 × 176 + 12 in 368 px). From 700 px tall
+   the speaker is 88 px like every kindergarten button. */
+@media (max-height: 699.98px) {
+  .ni-card[data-beside] {
+    --target-icon: 84px;
+  }
 }
 .ni-bubble--card .ni-bubble__tail {
   width: 28px;
@@ -1592,8 +1624,141 @@ button.ni-number {
 .ni-bubble--card .ni-bubble__tail path {
   vector-effect: non-scaling-stroke;
 }
-/* The suggested card's bubble pulses from its bottom edge, so it never reaches down toward the
-   speaker under it (the speaker keeps 12 px). */
-.ni-bubble.ni-bubble--card {
-  transform-origin: 50% 100%;
+/* The suggested card's bubble pulses its glow, not its size (#36): the card keeps the edges it
+   shares with the others, and the row under it keeps its line. Off with reduced motion, as the
+   pulse is (the shorthand's `none` leaves a 0 s animation). */
+.ni-bubble.ni-bubble--card[data-recommended="true"] {
+  animation: var(--animate-pulse-soft);
+  animation-name: ni-glow-soft;
+}
+@keyframes ni-glow-soft {
+  0%,
+  100% {
+    box-shadow:
+      var(--shadow-ledge),
+      0 0 0 6px rgb(226 166 42 / 0.75),
+      0 0 28px 6px rgb(226 166 42 / 0.45);
+  }
+  50% {
+    box-shadow:
+      var(--shadow-ledge),
+      0 0 0 6px rgb(226 166 42 / 0.9),
+      0 0 30px 11px rgb(226 166 42 / 0.6);
+  }
+}
+
+/*
+ * A request card (RequestColumn, #36): the bubble and the row under it are the card's two rows.
+ * The pick button spans both (a subgrid); the speaker beside it stands in the second, on the
+ * row's band (`--card-band`, a round button's height). The friend, the place's disc and the
+ * speaker are centred in the band, the disc centred between the others. In every mode the bubble
+ * spans the card, so every card's bubble shares the column's edges.
+ */
+.ni-card {
+  --card-band: var(--target-icon);
+  display: grid;
+  grid-template-rows: auto auto;
+  row-gap: 12px;
+}
+.ni-card__pick {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: 1fr;
+  column-gap: 12px;
+  border-radius: 28px;
+}
+.ni-card__row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  /* The speaker's room at the row's end. */
+  padding-right: var(--target-icon);
+}
+.ni-card__band {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: var(--card-band);
+}
+/* A Ten Turtle family taller than the band (Ten, in kindergarten) makes its own band taller, and
+   the speaker stands centred on it. */
+.ni-card[data-turtles] .ni-card__row > .ni-card__band {
+  height: auto;
+  min-height: var(--card-band);
+}
+.ni-card__place {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+/* The place's caption 4 px under the 56 px disc itself, not under its band. */
+.ni-card__place > .ni-caption {
+  margin-top: calc((56px - var(--card-band)) / 2);
+}
+.ni-card__speaker {
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: end;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  height: var(--card-band);
+}
+.ni-card[data-turtles] .ni-card__speaker {
+  align-self: center;
+}
+/* With a place, the family and its number take the line alone and the place has a line of its own
+   under it (#34): the row's parts join the card's grid, so the family and the speaker share one
+   row (centred together), and the disc stands where it does on every other card, centred between
+   a friend's width (`--friend`) and the speaker's room. */
+.ni-card[data-turtles]:has(.ni-card__place) {
+  grid-template-rows: auto auto auto;
+}
+.ni-card[data-turtles]:has(.ni-card__place) .ni-card__pick {
+  grid-row: 1 / span 3;
+}
+.ni-card[data-turtles]:has(.ni-card__place) .ni-card__row {
+  display: contents;
+}
+.ni-card[data-turtles]:has(.ni-card__place) .ni-card__row > .ni-card__band {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: start;
+  align-self: center;
+}
+.ni-card[data-turtles] .ni-card__place {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin-left: var(--friend);
+  margin-right: var(--target-icon);
+}
+.ni-card[data-turtles] [data-speaker-place] {
+  display: none;
+}
+/* The column's foot: "more" centred on a screen's foot line when it sets one (the island). */
+.ni-request-foot {
+  padding-bottom: var(--foot-caption, 0px);
+}
+.ni-request-foot > .ni-row-slot {
+  height: var(--foot-band, auto);
+}
+
+/* In a row band (#36) the ledge's room below a button would lift its centre: the band keeps the
+   room. Last in the file: it outranks every .ni-btn rule above. */
+.ni-btn-row .ni-iconbtn-wrap > .ni-btn,
+.ni-row-slot > .ni-btn:not(.ni-iconbtn) {
+  margin-bottom: 0;
+}
+/* The caption starts under the band (`.ni-btn-row` above). */
+.ni-btn-row .ni-iconbtn-wrap > .ni-caption {
+  align-self: start;
 }
