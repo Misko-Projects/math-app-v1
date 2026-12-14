@@ -304,3 +304,40 @@ for (const child of [ADA, BEN]) {
     });
   }
 }
+
+// Portrait (#236): the column stands beside the parcel and the chest, so the chest's words wrap
+// 12 px clear of it instead of running under the Storehouse.
+for (const child of [ADA, BEN]) {
+  test(`portrait 800 × 1280: the chest's words for ${child.name} stay clear of the column`, async ({
+    page,
+  }) => {
+    await quietNarration(page);
+    await page.setViewportSize({ width: 800, height: 1280 });
+    await seedLocalChild(page, ADA, BEN);
+    await seedLocalEvents(page, [...sharedIslandEvents, ...TREATS]);
+    await page.getByTestId('tap-to-start').click();
+    await page.getByRole('button', { name: child.name, exact: true }).click();
+    await expect(page.getByTestId('child-home')).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate((id) => localStorage.getItem(`ni.milestoneSeen.${id}`) ?? '', child.id),
+      )
+      .toContain('ms-reached');
+    await closeArrivalCards(page);
+    await page.getByTestId('milestone-chest').click();
+    const words = page.getByTestId('milestone-words');
+    await expect(words).toBeVisible();
+    const column = await page.getByTestId('home-column').boundingBox();
+    const store = await page.getByTestId('storehouse-open').boundingBox();
+    await expect
+      .poll(async () => {
+        const w = await words.boundingBox();
+        return w && column ? Math.round(column.x - (w.x + w.width)) : -1;
+      }, "px between the chest's words and the column")
+      .toBeGreaterThanOrEqual(12);
+    const w = await words.boundingBox();
+    expect(w && store && w.x + w.width <= store.x, 'the words end before the Storehouse').toBe(
+      true,
+    );
+  });
+}

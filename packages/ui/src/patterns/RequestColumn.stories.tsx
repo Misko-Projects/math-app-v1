@@ -443,7 +443,7 @@ export const MoreSaysFromClips: Story = {
 
 /**
  * A Puzzle Tower request's lone piece (#236). `LONE_PIECE_CLEAR` is what the card bubble's CSS
- * leaves: the stitch's inset and width, plus 4 px clear, less the bubble's padding. A change of
+ * leaves: the drawn stitch's inset and width, plus 4 px clear, less the bubble's padding. A change of
  * that padding fails here by name. The piece's drawing stays 4 px inside the stitch.
  */
 export const LonePieceClearsTheStitch: Story = {
@@ -458,9 +458,9 @@ export const LonePieceClearsTheStitch: Story = {
     const card = canvasElement.querySelector('[data-request="Tower"]') as HTMLElement;
     const bubble = card.querySelector('.ni-bubble') as HTMLElement;
     const css = getComputedStyle(bubble);
-    const stitch =
-      Number.parseFloat(css.getPropertyValue('--stitch-inset')) +
-      Number.parseFloat(css.getPropertyValue('--stitch-width'));
+    // The stitch as drawn (`::before`): its inset from the padding box and its width.
+    const drawn = getComputedStyle(bubble, '::before');
+    const stitch = Number.parseFloat(drawn.top) + Number.parseFloat(drawn.borderTopWidth);
     const pad = Math.min(Number.parseFloat(css.paddingTop), Number.parseFloat(css.paddingBottom));
     await expect(LONE_PIECE_CLEAR, `LONE_PIECE_CLEAR for a ${pad} px bubble pad`).toBe(
       stitch + 4 - pad,
