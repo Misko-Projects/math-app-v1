@@ -137,8 +137,14 @@ export const Pictures: Story = {
   play: async ({ canvasElement }) => {
     // Pictures never announce the quantity (that is the question), only "Look at the picture".
     const named = within(canvasElement).getAllByRole('img', { name: 'Look at the picture' });
-    // The expression is text a screen reader reads as is.
-    await expect(named.length).toBe(PICTURES.length - 1);
+    // The expression is text a screen reader reads as is. The number line and the number bond say
+    // the numbers they print and that one is missing, never the missing one (#238).
+    await expect(named.length).toBe(PICTURES.length - 3);
+    const bond = within(canvasElement).getByRole('img', { name: /^A number bond\./ });
+    await expect(bond.getAttribute('aria-label')).toMatch(/\b5\b/);
+    await expect(bond.getAttribute('aria-label')).toMatch(/\b8\b/);
+    await expect(bond.getAttribute('aria-label')).not.toMatch(/\b3\b/);
+    within(canvasElement).getByRole('img', { name: /^A number line\b/ });
     // A thousands cube must not look like a hundreds flat: it has bordered depth faces (borders,
     // unlike shadows, survive forced-colors mode).
     const cube = canvasElement.querySelector('.ni-baseten__block--cube') as HTMLElement;
