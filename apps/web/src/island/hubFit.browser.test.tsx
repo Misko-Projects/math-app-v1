@@ -39,6 +39,8 @@ const VIEWPORTS = [
   [1133, 744],
   [1180, 820],
   [1366, 1024],
+  // Not a tablet: a short, wide window, where the 960 × 600 allowance must not apply.
+  [1280, 650],
 ] as const;
 const MODES = [
   ['K', 'kindergarten'],
@@ -48,6 +50,8 @@ const MODES = [
 const SLACK = 1;
 /** The kit's smallest touch target (06 §4), in px. */
 const TARGET_MIN = 64;
+/** The least room between two targets (06 §4), in px. */
+const TARGET_GAP = 12;
 /** The suggested card's gold ring, outside its bubble (primitives.css), in px. */
 const RING = 6;
 /** Evidence only: `VITE_HUBFIT_SHOTS=1` saves each screen and its measures under node_modules. */
@@ -330,6 +334,7 @@ function problems(what: string, kindergarten: boolean): string[] {
     v: x.box.l - (group[i]?.box.r ?? 0),
   }));
   spread(`${what}: gaps in the column's group`, gaps, out);
+  for (const g of gaps) if (g.v < TARGET_GAP - SLACK) say(`${g.name}: only ${px(g.v)} px apart`);
   const shore = rect(one('[data-shore-clear]'));
   for (const x of group) {
     const c = caption(x.b);
@@ -406,7 +411,7 @@ function problems(what: string, kindergarten: boolean): string[] {
   const column = one('[data-testid="home-column"]');
   const allowance =
     column !== null && getComputedStyle(column).getPropertyValue('--foot-band').trim() === '76px';
-  if (allowance !== (!kindergarten && H < 700))
+  if (allowance !== (!kindergarten && H < 700 && W <= 1000))
     say(`the foot allowance is ${allowance ? 'on' : 'off'} at ${W}x${H}`);
   if (bottom.length < 4) say(`the bottom bar has ${bottom.length} buttons`);
   const line = (list: HTMLElement[]) =>
@@ -558,17 +563,24 @@ describe('the island home lines up at', () => {
     const session = cdp() as unknown as {
       send(method: string, params: Record<string, unknown>): Promise<unknown>;
     };
-    await session.send('Emulation.setSafeAreaInsetsOverride', {
-      insets: { top: 24, bottom: 20, left: 0, right: 0 },
-    });
     const failing: string[] = [];
     try {
-      const applied = insets();
-      expect(applied.top).toBe(24);
-      for (const [grade, mode] of MODES) {
-        await show(grade, SCENES[0] as Scene);
-        failing.push(...problems(`1180x820 safe area ${mode}`, grade === 'K'));
-        await shoot(`1180-${mode}-safe`);
+      // Even, then one side's inset alone (each way): the column keeps the wider margin.
+      for (const [left, right] of [
+        [0, 0],
+        [44, 0],
+        [0, 44],
+      ] as const) {
+        await session.send('Emulation.setSafeAreaInsetsOverride', {
+          insets: { top: 24, bottom: 20, left, right },
+        });
+        const applied = insets();
+        expect([applied.top, applied.left, applied.right]).toEqual([24, left, right]);
+        for (const [grade, mode] of MODES) {
+          await show(grade, SCENES[0] as Scene);
+          failing.push(...problems(`1180x820 safe area ${left}/${right} ${mode}`, grade === 'K'));
+          if (left === right) await shoot(`1180-${mode}-safe`);
+        }
       }
     } finally {
       await session.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });

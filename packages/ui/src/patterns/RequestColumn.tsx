@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { PlaceTagArt, placeArtId } from '../art/buildings/placeTag';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
@@ -468,6 +468,7 @@ function RequestCard({
       className="ni-card pointer-events-auto relative shrink-0"
       data-beside={beside || undefined}
       data-turtles={family ?? undefined}
+      style={{ '--friend': `${sizes.resident}px` } as CSSProperties}
       data-ghost={ghost ? request.id : undefined}
     >
       <button

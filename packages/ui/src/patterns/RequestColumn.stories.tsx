@@ -261,6 +261,38 @@ async function expectPartsApart(canvasElement: HTMLElement) {
     const caption = li.querySelector('[data-place-caption]') as HTMLElement | null;
     if (caption) await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth + 1);
   }
+  await expectCentred(cards);
+}
+
+/**
+ * The row under each bubble on one centre line (#36): the speaker is centred on the friend's band
+ * (a Ten Turtle family's too), the disc on it when they share a line; and every card's disc
+ * stands at the same x, whether it shares the friend's line or has one of its own.
+ */
+async function expectCentred(cards: NodeListOf<Element>) {
+  const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const discs: number[] = [];
+  for (const li of cards) {
+    const band = (
+      li.querySelector('[data-card-row] > .ni-card__band') as Element
+    ).getBoundingClientRect();
+    const speaker = mid((li.querySelector('.ni-replay') as Element).getBoundingClientRect());
+    await expect(
+      Math.abs(speaker.y - mid(band).y),
+      'speaker on the friend’s line',
+    ).toBeLessThanOrEqual(1);
+    const tag = li.querySelector('.ni-place-tag');
+    if (!tag) continue;
+    const disc = tag.getBoundingClientRect();
+    if (disc.top < band.bottom)
+      await expect(
+        Math.abs(mid(disc).y - mid(band).y),
+        'disc on the friend’s line',
+      ).toBeLessThanOrEqual(1);
+    discs.push(mid(disc).x);
+  }
+  if (discs.length > 1)
+    await expect(Math.max(...discs) - Math.min(...discs), 'discs at one x').toBeLessThanOrEqual(1);
 }
 
 /** The places' names, as game.yaml has them (the caption shows the same words). */

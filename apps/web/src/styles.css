@@ -204,7 +204,7 @@
  */
 .ni-home {
   --home-column: clamp(296px, 26vw, 352px);
-  --home-right: calc(max(1rem, env(safe-area-inset-right)) + 14px);
+  --home-right: calc(max(1rem, env(safe-area-inset-right), env(safe-area-inset-left)) + 14px);
   --foot-band: var(--target-icon);
   --foot-caption: 0px;
   --foot-line: calc(
@@ -256,6 +256,13 @@
   align-items: start;
   justify-items: center;
 }
+/* Kindergarten's 88 px buttons, captionless and all one width, are spread to the slot's ends: their
+   centres stay evenly spaced and 16 px stays between them (equal slots would leave 10.67, under
+   the 12 px between targets of 06 §4). */
+.ni-home[data-labels="false"] .ni-home-tools {
+  display: flex;
+  justify-content: space-between;
+}
 /* The next stone's chip, wider than its button's icon box, centred on it. */
 .ni-home-chip {
   display: flex;
@@ -266,11 +273,11 @@
   bottom: calc(var(--side-line) - 32px);
 }
 /*
- * The one allowance (owner's decision, #36): on a short screen in text mode the column keeps two
- * request cards, so "more" (76 px from grade 1) stands on the bottom margin as before and the gate
+ * The one allowance (owner's decision, #36): on the 960 × 600 tablet (short and narrow; not on a
+ * short, wide window) in text mode the column keeps two request cards, so "more" (76 px from grade 1) stands on the bottom margin as before and the gate
  * is centred beside it, on a line of their own. `hubFit.browser.test.tsx` asserts where it applies.
  */
-@media (max-height: 700px) {
+@media (max-height: 700px) and (max-width: 1000px) {
   .ni-home[data-labels="true"] {
     --side-line: calc(max(1rem, env(safe-area-inset-bottom)) + 38px);
   }
