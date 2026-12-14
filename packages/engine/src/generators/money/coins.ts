@@ -67,6 +67,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -529,7 +530,11 @@ export const moneyCoins: GeneratorDef = {
           math: { ...math, kinds: kinds.length - 2, waysOver3: Math.max(0, value - 3) },
           widget: {
             format: 'number-pad',
-            stimulus: { kind: 'none' },
+            // "How many ways make 25¢?" (Refs #36): the amount said, written as it is shown on
+            // the coins ("25¢"), so a kindergarten-mode child sees it; not a way to make it.
+            stimulus: promptSays(t, 'cents')
+              ? { kind: 'expression', expr: { tokens: [{ t: 'money', cents, style: 'cents' }] } }
+              : { kind: 'none' },
             blanks: [{ id: 'x', maxDigits: 1 }],
           },
           answer: { kind: 'number', value },

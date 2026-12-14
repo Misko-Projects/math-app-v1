@@ -36,6 +36,7 @@ import type {
   ResponseValue,
   StimulusSpec,
 } from '@number-island/shared';
+import { hasBoundNarration } from '../../content/binding';
 import { asNum, asStr, correctFromAnswer, finish, pickVars, sampleAll } from '../common';
 import { relation } from '../compare/shared';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -142,6 +143,13 @@ const numeral = (h: number, places: 1 | 2): StimulusSpec => ({
   kind: 'expression',
   expr: { tokens: [num(h, places)] },
 });
+/**
+ * "Put in 3 rods, one for each tenth.": the count and its piece one clip, number first
+ * (`word.rods-3`, Refs #36). With no narration bound (a bare generator test) the count stays a
+ * number, so the item and its solution are exactly what they were.
+ */
+const piecesWord = (piece: 'rods' | 'small-cubes', count: number): string | number =>
+  hasBoundNarration() ? `${piece}-${count}` : count;
 const say = (key: string, vars: Record<string, string | number>, action?: LessonStep['action']) =>
   action
     ? { actor: 'demo' as const, say: key, vars, action }
@@ -522,7 +530,7 @@ export const decPlace: GeneratorDef = {
           steps.push(
             say(
               'gen.dec.place.rods',
-              { t: tenths },
+              { t: piecesWord('rods', tenths) },
               {
                 op: 'add-piece',
                 args: { kind: 'tens', count: tenths },
@@ -533,7 +541,7 @@ export const decPlace: GeneratorDef = {
           steps.push(
             say(
               'gen.dec.place.cubes',
-              { o: ones },
+              { o: piecesWord('small-cubes', ones) },
               {
                 op: 'add-piece',
                 args: { kind: 'ones', count: ones },

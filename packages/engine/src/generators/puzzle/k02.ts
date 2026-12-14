@@ -188,7 +188,8 @@ export interface K02Build {
 
 const grid3 = (sq: readonly (readonly number[])[]) => sq.map((row) => [...row]);
 
-export function k02Build(p: ParamValues, format: string, rng: Rng): K02Build {
+/** `saysEnds`: the bound prompt says both `{lo}` and `{hi}` (a `near` clue's line marks them). */
+export function k02Build(p: ParamValues, format: string, rng: Rng, saysEnds = false): K02Build {
   const variant = asStr(p.variant);
   if (variant === 'cage-sum') {
     const sq = SQUARES3[asNum(p.square)] as readonly (readonly number[])[];
@@ -281,12 +282,30 @@ export function k02Build(p: ParamValues, format: string, rng: Rng): K02Build {
       answer: { kind: 'number', value: n },
     };
   }
+  // "More than 40 and less than 44" (Refs #36): the two ends said, marked on a number line with
+  // a tick for each number between and no label on them, so the child still finds the odd or
+  // even one. Only when the bound prompt says both ends: unbound, or a prompt without them, the
+  // item stays what it was.
+  const near = asStr(p.clues) === 'near' && saysEnds;
+  const stimulus: StimulusSpec = near
+    ? {
+        kind: 'number-line',
+        min: vars.lo,
+        max: vars.hi,
+        ticksEvery: 1,
+        labelsEvery: null,
+        marks: [
+          { at: vars.lo, label: String(vars.lo) },
+          { at: vars.hi, label: String(vars.hi) },
+        ],
+      }
+    : { kind: 'none' };
   return {
     vars,
     math,
     widget: {
       format: 'number-pad',
-      stimulus: { kind: 'none' } as StimulusSpec,
+      stimulus,
       blanks: [{ id: 'x', maxDigits: 2 }],
     },
     answer: { kind: 'number', value: n },

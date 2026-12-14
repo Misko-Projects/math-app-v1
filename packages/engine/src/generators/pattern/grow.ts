@@ -24,6 +24,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -211,7 +212,20 @@ export const patternGrow: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'none' },
+          // "Step 1 has 4 squares, step 2 has 7, step 3 has 10" (Refs #36): the three counts
+          // said, marked in order on a line that ends at step 3, so a kindergarten-mode child sees
+          // them as three numbers (not "4 7 10" read as one). No ticks: the step is only what the
+          // three numbers say, and nothing past step 3 is drawn.
+          stimulus: promptSays(t, 'a')
+            ? {
+                kind: 'number-line',
+                min: a,
+                max: c,
+                ticksEvery: null,
+                labelsEvery: null,
+                marks: [a, b, c].map((v) => ({ at: v, label: String(v) })),
+              }
+            : { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 2 }],
         },
         answer: { kind: 'number', value: asked[ask - 1] as number },
