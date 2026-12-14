@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { pictureProps } from './a11y';
 import { type BarSpec, layoutBarModel } from './barModel';
 import './bar-model.css';
@@ -19,7 +20,18 @@ export function BarModelView({
 }) {
   const l = layoutBarModel(spec, maxWidth);
   return (
-    <div className="ni-bar" {...pictureProps(label)} style={{ width: l.w, height: l.h }}>
+    <div
+      className="ni-bar"
+      {...pictureProps(label)}
+      style={
+        {
+          width: l.w,
+          height: l.h,
+          '--bar-numeral': `${l.numeralPx}px`,
+          '--bar-h': `${l.barH}px`,
+        } as CSSProperties
+      }
+    >
       {l.link ? (
         <span
           className="ni-bar__link"
