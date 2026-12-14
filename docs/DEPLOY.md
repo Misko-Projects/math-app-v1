@@ -51,6 +51,14 @@ the game between the first deploy and the end of setup. This recipe does that in
    `https://island.example.com` must get the Access sign-in page, not the game. Keep Access in
    place at least until the setup wizard has finished.
 
+**The home-screen icon.** While Access stands in front of the game, a tablet asks for the icon
+and the app manifest without the sign-in and gets a redirect, so the home screen shows a letter
+instead of the island. These exact files must be reachable without sign-in: `/apple-touch-icon.png`,
+`/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, `/icon-maskable.svg`, `/icon.svg` and
+`/manifest.webmanifest`. They hold nothing private. Leave them out of Access with a bypass for
+those [application paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/).
+An icon already saved to a home screen keeps its letter: remove it and add it again.
+
 ## 1. Sign in and create the database
 
 ```sh

@@ -45,7 +45,7 @@ export interface AudioManager {
   sfx(id: SfxId): void;
   music(track: MusicId | null): void;
   cancelHelperLines?(): void; // stops only the AI helper's lines (sayPhrases, sayText with helper: true)
-  cancelSpeech?(): void; // cuts the line in progress and drops queued lines; music and SFX play on (#34: a reader's submit stops the prompt)
+  cancelSpeech?(opts?: { keepFeedback?: boolean }): void; // cuts the line in progress and drops queued lines; music and SFX play on (#34: a reader's submit stops the prompt); keepFeedback: a feedback line that has started plays to its end
   stop(): void;
   setVolumes(v: { voice: number; sfx: number; music: number }): void;
 }

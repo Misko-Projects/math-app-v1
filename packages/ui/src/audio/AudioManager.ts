@@ -6,8 +6,10 @@
 //
 // Narration rules (06 §5): narration never overlaps itself. A new line cancels the current one and
 // anything queued, except feedback: `fb.*` lines and Glim's AI lines (`sayPhrases`, `sayText`) wait
-// for the line in progress to finish. Music ducks under every spoken line, clips and Web Speech
-// alike. Lines are stitched gaplessly from pre-rendered clips (03 §8.4); when the manifest or any
+// for the line in progress to finish. An answer's keyed feedback line (`fb.*`) that has started is
+// heard to its end: a new line drops what is queued and waits behind it (only `stop()`,
+// `cancelSpeech()` and the context leaving `running` cut it). Music ducks under every spoken line,
+// clips and Web Speech alike. Lines are stitched gaplessly from pre-rendered clips (03 §8.4); when the manifest or any
 // spoken clip is missing, the whole line falls back to on-device Web Speech with a dev warning.
 //
 // Nothing plays before `unlock()` runs inside a user gesture (06 §5: the first tap of the Profile
@@ -99,6 +101,8 @@ export const LINE_START_DELAY_SEC = 0.02;
 const MAX_SFX_VOICES = 8;
 const SFX_RETRIGGER_SEC = 0.04;
 const RESUME_TIMEOUT_MS = 1500;
+/** Gestures that may resume audio in WebKit (a `touchend` anywhere; `click` for mouse). */
+const TAP_EVENTS = ['touchend', 'click'] as const;
 /** Longest wait for narration.json, the manifest or a line's clips before falling back. */
 export const LOAD_TIMEOUT_MS = 5000;
 
@@ -110,6 +114,11 @@ type LineRequest =
 interface Line {
   id: number;
   request: LineRequest;
+  /**
+   * An answer's feedback line (a queued key, `fb.*` by default): once playing, a new line does
+   * not cut it. Phrase and text lines (the AI helper, recaps) queue but may still be cut.
+   */
+  fb: boolean;
   phase: 'waiting' | 'preparing' | 'playing' | 'done';
   resolve: () => void;
   promise: Promise<void>;
@@ -154,6 +163,8 @@ export class WebAudioManager implements AudioManager {
   #disposed = false;
   /** Context time when a cut-off line's fade-out ends; the next line starts no earlier. */
   #voiceFreeAt = 0;
+  /** Removes the tap-to-resume listeners (`#resumeOnTap`). */
+  #untap: (() => void) | null = null;
   #music: MusicPlayer | null = null;
   #desiredMusic: MusicId | null = null;
 
@@ -244,12 +255,17 @@ export class WebAudioManager implements AudioManager {
     );
   }
 
-  /** Cuts off the line in progress and drops queued lines, leaving music and SFX alone. */
-  cancelSpeech(): void {
+  /**
+   * Cuts off the line in progress and drops queued lines, leaving music and SFX alone. With
+   * `keepFeedback`, a feedback line that has started plays on to its end (06 §5).
+   */
+  cancelSpeech(opts?: { keepFeedback?: boolean }): void {
     const queued = this.#queue;
     this.#queue = [];
     for (const line of queued) this.#finish(line, 'cancelled');
-    if (this.#current) this.#finish(this.#current, 'cancelled');
+    const current = this.#current;
+    if (opts?.keepFeedback && current?.fb && current.phase === 'playing') return;
+    if (current) this.#finish(current, 'cancelled');
     this.#speech.cancel();
   }
 
@@ -337,6 +353,7 @@ export class WebAudioManager implements AudioManager {
     this.#music?.dispose();
     this.#music = null;
     this.#detach?.();
+    this.#resumeOnTap(false);
     this.#detach = null;
     const ctx = this.#ctx;
     this.#ctx = null;
@@ -366,12 +383,14 @@ export class WebAudioManager implements AudioManager {
     const line: Line = {
       id: this.#nextLineId++,
       request,
+      fb: queued && request.kind === 'key',
       phase: 'waiting',
       resolve,
       promise,
       stopPlayback: null,
     };
-    if (!queued) this.cancelSpeech();
+    // A feedback line that is sounding plays on; this line then waits behind it.
+    if (!queued) this.cancelSpeech({ keepFeedback: true });
     // A line-end listener may have disposed the manager during that cancellation.
     if (this.#disposed) {
       resolve();
@@ -735,7 +754,24 @@ export class WebAudioManager implements AudioManager {
       // would never end, so settle every line now rather than leave callers waiting.
       this.cancelSpeech();
     }
+    this.#resumeOnTap(next === 'locked');
     if (next === 'running') this.#applyMusic();
+  }
+
+  /**
+   * iPad's `interrupted` (a call, Siri) and a suspended tab: every tap anywhere tries to resume
+   * audio inside that gesture, without a trip back to the Profile Picker, until it runs again.
+   */
+  #resumeOnTap(on: boolean): void {
+    this.#untap?.();
+    this.#untap = null;
+    const doc = (globalThis as { document?: Document }).document;
+    if (!on || !doc) return;
+    const tap = () => void this.unlock();
+    for (const t of TAP_EVENTS) doc.addEventListener(t, tap, { capture: true });
+    this.#untap = () => {
+      for (const t of TAP_EVENTS) doc.removeEventListener(t, tap, { capture: true });
+    };
   }
 
   #setState(state: AudioState): void {

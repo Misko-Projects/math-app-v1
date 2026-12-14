@@ -4,8 +4,13 @@
 import { compileContent } from '@number-island/content';
 import { readContentFiles } from '@number-island/content/node';
 import * as engine from '@number-island/engine';
-import type { AudioManager, NarrationKey, PresentedItem } from '@number-island/shared';
-import { UiProvider } from '@number-island/ui';
+import type {
+  AudioManager,
+  NarrationJson,
+  NarrationKey,
+  PresentedItem,
+} from '@number-island/shared';
+import { createAudioManager, UiProvider } from '@number-island/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureContent } from '@/data/store.test-support';
@@ -26,16 +31,22 @@ const audio = {
   cancelHelperLines: vi.fn(),
 } as unknown as AudioManager;
 
+/** The screen's audio: the fake above, or a test's real manager. */
+const services: { audio: AudioManager } = { audio };
+
 vi.mock('@/app/AppServices', async (orig) => ({
   ...(await orig<typeof import('@/app/AppServices')>()),
-  useAppServices: () => ({ audio }),
+  useAppServices: () => services,
 }));
 
 const { RequestPlay } = await import('./RequestPlay');
 
+let narration: NarrationJson = {};
+
 beforeAll(() => {
   const compiled = compileContent(readContentFiles()).content;
   if (!compiled) throw new Error('the content does not compile');
+  narration = compiled.narration;
   engine.initContent({
     templates: compiled.templates,
     narration: compiled.narration,
@@ -45,6 +56,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  services.audio = audio;
   said.length = 0;
   vi.clearAllMocks();
 });
@@ -408,5 +420,218 @@ describe('RequestPlay: Check stays off until the answer changes (#34)', () => {
     await new Promise((r) => setTimeout(r, 450));
     fireEvent.keyDown(document.body, { key: 'Enter' });
     await waitFor(() => expect(runner.submit).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('RequestPlay: a feedback line that has started is heard to its end (06 §5)', () => {
+  interface Spoken {
+    key: NarrationKey | undefined;
+    end: () => void;
+    cancelled: boolean;
+  }
+
+  /** The real audio manager, speaking through a Web Speech whose lines end when the test says. */
+  async function realAudio() {
+    const spoken: Spoken[] = [];
+    let starting: NarrationKey | undefined;
+    const manager = createAudioManager({
+      narration,
+      manifest: null,
+      createContext: () => null,
+      warn: () => {},
+      speech: {
+        available: true,
+        speak: () => {
+          let end: () => void = () => {};
+          const done = new Promise<void>((r) => {
+            end = r;
+          });
+          const line: Spoken = { key: starting, end, cancelled: false };
+          spoken.push(line);
+          return {
+            done,
+            cancel: () => {
+              line.cancelled = true;
+              end();
+            },
+          };
+        },
+        cancel: () => {},
+        prime: () => {},
+      },
+    });
+    manager.subscribe((e) => {
+      if (e.type === 'line-start') starting = e.key;
+    });
+    await manager.unlock();
+    services.audio = manager;
+    const keys = () => spoken.map((s) => s.key);
+    const last = (key: NarrationKey) => spoken.filter((s) => s.key === key).at(-1);
+    const count = (key: NarrationKey) => spoken.filter((s) => s.key === key).length;
+    return { manager, spoken, keys, last, count };
+  }
+
+  const taskOf = (item: PresentedItem) => ({
+    kind: 'item' as const,
+    task: { mode: 'item' },
+    item,
+    attemptNo: 1,
+    hintLevel: 0,
+    tier: 'concrete' as const,
+  });
+
+  /** A runner whose first answer is right (praise `fb.correct.1`); `then` is what Next brings. */
+  function praisingRunner(then: 'item' | 'break' | 'summary') {
+    const first = anItem();
+    const second = { ...anItem(), itemId: 'second' } as PresentedItem;
+    const runner = runnerFor(first);
+    runner.next = (() => (then === 'summary' ? null : taskOf(second))) as never;
+    runner.breakOffered = () => then === 'break';
+    vi.mocked(runner.submit).mockResolvedValue({
+      correct: true,
+      retry: false,
+      say: { key: 'fb.correct.1' },
+      shown: () => {},
+      onAiFeedback: () => {},
+    } as unknown as Awaited<ReturnType<PierTaskRunner['submit']>>);
+    vi.mocked(runner.finish).mockResolvedValue({
+      items: 1,
+      firstTryCorrect: 1,
+      reason: 'done',
+      materials: {},
+    } as unknown as Awaited<ReturnType<PierTaskRunner['finish']>>);
+    return { runner, first };
+  }
+
+  /** Plays the first item to its praise; the praise is sounding and has not ended. */
+  async function untilPraise(reader: boolean, then: 'item' | 'break' | 'summary' = 'item') {
+    const a = await realAudio();
+    const { runner, first } = praisingRunner(then);
+    const view = render(
+      <UiProvider ageMode={reader ? 'g1-up' : 'k'} textLabels={reader} audio={a.manager}>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    await waitFor(() => expect(a.keys()).toContain(first.prompt.narration));
+    if (!reader) a.last(first.prompt.narration)?.end();
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    fireEvent.click(await view.findByRole('button', { name: '0' }));
+    fireEvent.click(view.getByRole('button', { name: /check/i }));
+    await waitFor(() => expect(a.keys()).toContain('fb.correct.1'));
+    await waitFor(() => expect(phaseOf(view.container)).toBe('feedback'));
+    return { ...a, view, prompt: first.prompt.narration, praise: a.last('fb.correct.1') };
+  }
+
+  const settle = () => new Promise((r) => setTimeout(r, 50));
+
+  for (const reader of [true, false]) {
+    it(`${reader ? 'a reader' : 'a kindergartner'}: Next moves on at once; the new prompt follows the praise`, async () => {
+      const { view, count, last, prompt, praise } = await untilPraise(reader);
+      const before = count(prompt);
+      fireEvent.click(view.getByRole('button', { name: /next/i }));
+      // The new item is on screen at once.
+      await waitFor(() => expect(phaseOf(view.container)).not.toBe('feedback'));
+      await settle();
+      expect(praise?.cancelled).toBe(false);
+      expect(count(prompt)).toBe(before);
+      // A kindergartner's widget waits for the prompt, which waits for the praise.
+      if (!reader) expect(phaseOf(view.container)).toBe('prompt');
+      praise?.end();
+      await waitFor(() => expect(count(prompt)).toBe(before + 1));
+      if (!reader) {
+        await settle();
+        expect(phaseOf(view.container)).toBe('prompt');
+        last(prompt)?.end();
+        await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+      }
+    });
+  }
+
+  it("leaving by the browser's Back during the praise: the praise ends, the next prompt never starts", async () => {
+    const { view, count, prompt, praise } = await untilPraise(true);
+    const before = count(prompt);
+    fireEvent.click(view.getByRole('button', { name: /next/i }));
+    await waitFor(() => expect(phaseOf(view.container)).not.toBe('feedback'));
+    await settle();
+    view.unmount();
+    expect(praise?.cancelled).toBe(false);
+    praise?.end();
+    await settle();
+    expect(count(prompt)).toBe(before);
+  });
+
+  for (const then of ['break', 'summary'] as const) {
+    it(`the ${then === 'break' ? 'break offer' : 'summary line'} waits for the praise to end`, async () => {
+      const { view, keys, praise } = await untilPraise(true, then);
+      fireEvent.click(view.getByRole('button', { name: /next/i }));
+      const line = then === 'break' ? 'ui.pier.break' : 'ui.pier.done';
+      if (then === 'summary') await view.findByTestId('pier-summary');
+      else await waitFor(() => expect(view.queryByTestId('pier')).toBeNull());
+      await settle();
+      expect(praise?.cancelled).toBe(false);
+      expect(keys()).not.toContain(line);
+      praise?.end();
+      await waitFor(() => expect(keys()).toContain(line));
+    });
+  }
+
+  it('a bubble tap during the praise says the prompt after it', async () => {
+    const { view, spoken, count, prompt, praise } = await untilPraise(false);
+    const before = count(prompt);
+    const bubble = view.container.querySelector('button.ni-bubble');
+    if (!bubble) throw new Error('no bubble');
+    fireEvent.click(bubble);
+    await settle();
+    expect(praise?.cancelled).toBe(false);
+    expect(count(prompt)).toBe(before);
+    praise?.end();
+    await waitFor(() => expect(spoken.at(-1)?.key).toBe(prompt));
+  });
+
+  /** A reader's wrong try with no rung: "look again" is said while the item is theirs again. */
+  async function lookingAgain() {
+    const a = await realAudio();
+    const runner = runnerFor(anItem());
+    runner.hint = vi.fn(() => ({ level: 2, say: 'h.add.join', actions: [] })) as never;
+    vi.mocked(runner.submit).mockResolvedValue({
+      correct: false,
+      retry: true,
+      say: { key: 'fb.tap-count.retry' },
+      shown: () => {},
+      onAiFeedback: () => {},
+    } as unknown as Awaited<ReturnType<PierTaskRunner['submit']>>);
+    const view = render(
+      <UiProvider ageMode="g1-up" textLabels audio={a.manager}>
+        <RequestPlay runner={runner} onLeave={() => {}} />
+      </UiProvider>,
+    );
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    fireEvent.click(await view.findByRole('button', { name: '0' }));
+    fireEvent.click(view.getByRole('button', { name: /check/i }));
+    await waitFor(() => expect(a.keys()).toContain('fb.tap-count.retry'));
+    await waitFor(() => expect(phaseOf(view.container)).toBe('answer'));
+    return { ...a, view, runner, again: a.last('fb.tap-count.retry') };
+  }
+
+  it('a lightbulb tap during "look again" says the hint after it', async () => {
+    const { view, keys, again } = await lookingAgain();
+    const bulb = view.container.querySelector('.ni-hint');
+    if (!bulb) throw new Error('no lightbulb');
+    fireEvent.click(bulb.closest('button') ?? bulb);
+    await settle();
+    expect(again?.cancelled).toBe(false);
+    expect(keys()).not.toContain('h.add.join');
+    again?.end();
+    await waitFor(() => expect(keys()).toContain('h.add.join'));
+  });
+
+  it('a reader\'s new answer during "look again" still cuts it: the new feedback does not wait', async () => {
+    const { view, runner, count, again } = await lookingAgain();
+    fireEvent.click(view.getByRole('button', { name: '1' }));
+    await new Promise((r) => setTimeout(r, 450)); // Check's own 400 ms debounce
+    fireEvent.click(view.getByRole('button', { name: /check/i }));
+    await waitFor(() => expect(runner.submit).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(again?.cancelled).toBe(true));
+    await waitFor(() => expect(count('fb.tap-count.retry')).toBe(2));
   });
 });

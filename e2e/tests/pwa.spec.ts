@@ -46,6 +46,10 @@ test.describe('PWA', () => {
     await page.goto('/');
     const href = await page.locator('link[rel="manifest"]').getAttribute('href');
     expect(href).toBeTruthy();
+    // Fetched with the visitor's sign-in, so a sign-in wall in front of the app lets it through.
+    expect(await page.locator('link[rel="manifest"]').getAttribute('crossorigin')).toBe(
+      'use-credentials',
+    );
 
     const res = await page.request.get(href as string);
     expect(res.status()).toBe(200);
