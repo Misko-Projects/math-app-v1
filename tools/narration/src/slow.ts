@@ -60,6 +60,6 @@ export function slowCountClips(
 export function formatSlowClips(slow: readonly SlowClip[]): string[] {
   return slow.map(
     (s) =>
-      `  slow clip ${s.id}: ${s.durationMs} ms, over ${SLOW_FACTOR}× the ${s.family} median of ${s.medianMs} ms; delete its file and re-render it with --only`,
+      `  slow clip ${s.id}: ${s.durationMs} ms, over ${SLOW_FACTOR}× the ${s.family} median of ${s.medianMs} ms; raise its line's take under gemini.takes in voices.yaml and render again (a new take is a new file name, so installed apps fetch it; overwriting the old file would not reach them)`,
   );
 }

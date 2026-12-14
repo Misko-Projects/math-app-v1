@@ -45,6 +45,9 @@ describe('slow count-word clips (Refs #237)', () => {
       { id: 'word.ones-5#0', family: 'ones', durationMs: 2700, medianMs: 1700, limitMs: 2550 },
     ]);
     expect(formatSlowClips(slow)[0]).toContain('word.ones-5#0: 2700 ms');
+    // A re-render must get a new URL (a new take), or installed apps keep the cached clip.
+    expect(formatSlowClips(slow)[0]).toContain('gemini.takes');
+    expect(formatSlowClips(slow)[0]).not.toContain('--only');
   });
 
   it('the committed manifest has no slow count-word clip', () => {
