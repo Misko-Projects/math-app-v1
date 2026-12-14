@@ -96,4 +96,12 @@ describe('the plain area model with no unit (#234, GEO.04.t4)', () => {
       }
     }
   });
+  it('every shape the contract accepts (2–10 a side) keeps its long side at most 300 px', () => {
+    for (let h = 2; h <= 10; h++) {
+      for (let w = 2; w <= 10; w++) {
+        const l = layoutAreaModel({ w, h, unit: 'none' }, 520, 300);
+        expect(Math.max(l.rect.w, l.rect.h), `${h} × ${w}`).toBeLessThanOrEqual(BARE_LONG_MAX);
+      }
+    }
+  });
 });

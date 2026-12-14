@@ -909,7 +909,8 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     .refine(
       (c) =>
         c.split === undefined
-          ? c.w <= AREA_MODEL_SIDE_MAX && (c.unit !== 'none' || c.unknown === 'area')
+          ? c.w <= AREA_MODEL_SIDE_MAX &&
+            (c.unit !== 'none' || (c.unknown === 'area' && c.w >= 2 && c.h >= 2))
           : c.unit === 'none' &&
             c.unknown === 'area' &&
             c.split.parts.reduce((s, p) => s + p, 0) === c.w &&
@@ -918,7 +919,8 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
               (c.split.asked < c.split.parts.length &&
                 !(c.split.written ?? []).includes(c.split.asked))),
       // A split one: no unit, the area asked, parts summing to w. A plain one: ≤ 10 a side, and
-      // with no unit (#234) the area asked.
+      // with no unit (#234) the area asked and both sides at least 2 (so the "?" fits a short side
+      // its long side's 300 px cap allows).
       'area-model split',
     ),
   z

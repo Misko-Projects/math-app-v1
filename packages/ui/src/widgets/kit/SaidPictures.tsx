@@ -131,9 +131,19 @@ export function SkipRuleView({
       data-stacked={stacked ? 'true' : undefined}
       {...pictureProps(label ? `${label}: ${described}` : described)}
     >
-      <svg className="ni-skip__hop" viewBox="0 0 96 32" width={66} height={22} aria-hidden="true">
-        <path d="M8 28 Q48 -6 84 24" className="ni-skip__arc" />
-        <path d="M74 20 L86 27 L88 13" className="ni-skip__tip" />
+      <svg
+        className="ni-skip__hop"
+        viewBox="0 0 96 32"
+        width={66}
+        height={22}
+        aria-hidden="true"
+        // Counting back hops the other way (left).
+        data-dir={by < 0 ? 'back' : 'on'}
+      >
+        <g transform={by < 0 ? 'translate(96 0) scale(-1 1)' : undefined}>
+          <path d="M8 28 Q48 -6 84 24" className="ni-skip__arc" />
+          <path d="M74 20 L86 27 L88 13" className="ni-skip__tip" />
+        </g>
       </svg>
       <span className="ni-skip__rule">{skipRuleText(by)}</span>
     </div>

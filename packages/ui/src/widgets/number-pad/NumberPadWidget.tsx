@@ -50,6 +50,13 @@ const ASK_PART_GAP = 16;
 const TEXT_STEPS = 3;
 /** The least a picture is given before the whole question is scaled instead. */
 const MIN_PICTURE_H = 96;
+/** The most a picture is given: 220 px over a sentence, else 300 px. */
+const PICTURE_H_MAX = 300;
+/**
+ * …except a unitless area model (#234, GEO.04.t4), which is a picture only when it is large: 5 rows
+ * of 2 needs 342 px (a 96 × 240 px rectangle, its row of numerals and its card) where the room has it.
+ */
+const BARE_AREA_H_MAX = 360;
 /** The least a picture under the sentence is drawn in the two-row pad layout (a target's height). */
 const MIN_SQUEEZED_PICTURE_H = 64;
 
@@ -673,7 +680,14 @@ export function NumberPadWidget({
   // The picture takes the question's height less the text under it; the text keeps its size.
   const pictureH = Math.max(
     MIN_PICTURE_H,
-    Math.min(expression ? 220 : 300, plan.ask.h - (hasText ? textH + ASK_PART_GAP : 0)),
+    Math.min(
+      expression
+        ? 220
+        : stimulus.kind === 'area-model' && stimulus.unit === 'none' && !stimulus.split
+          ? BARE_AREA_H_MAX
+          : PICTURE_H_MAX,
+      plan.ask.h - (hasText ? textH + ASK_PART_GAP : 0),
+    ),
   );
   // A legible layout: the picture alone is scaled, into what the sentence leaves of the box.
   // Kindergarten's two-row pad: the picture stands at the left of the keys, in the room they leave

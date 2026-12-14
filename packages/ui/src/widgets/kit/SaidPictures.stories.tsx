@@ -181,6 +181,14 @@ async function checkRule(root: HTMLElement, by: number, text: string) {
   await numeralsLegible(pic, '.ni-skip__rule');
   await expect(pic.querySelector('.ni-skip__rule')).toHaveTextContent(text);
   await expect(mentions(nameOf(pic), Math.abs(by))).toBe(true);
+  // The hop lands the way the count goes: right counting on, left counting back.
+  const hop = pic.querySelector('.ni-skip__hop')?.getBoundingClientRect();
+  const tip = pic.querySelector('.ni-skip__tip')?.getBoundingClientRect();
+  await expect(hop && tip).toBeTruthy();
+  if (!hop || !tip) return;
+  const tipX = tip.left + tip.width / 2;
+  const mid = hop.left + hop.width / 2;
+  await expect(by > 0 ? tipX > mid : tipX < mid).toBe(true);
 }
 
 /** CNT.12.t3 "Count on by 10", in kindergarten mode: the numeral is the rule. */

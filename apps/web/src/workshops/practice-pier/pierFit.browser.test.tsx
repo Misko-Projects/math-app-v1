@@ -6862,15 +6862,12 @@ describe.each(SAID_VIEWPORTS)(
           }
           // The unitless rectangle reads as a picture: on the larger tablets its short side is at
           // least 96 px as drawn and its long side at most about 300 (at 960 × 600 it takes the room).
-          // 5 rows of 2 is the one exception: the number pad draws a picture at most 300 px tall
-          // (its card and the row of "2" included), so its 5 rows take 198 px and its 2 columns 79.
           const rect = pic.querySelector<HTMLElement>('.ni-am__rect')?.getBoundingClientRect();
           if (rect && viewport !== '960x600') {
-            const sides = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
-            const tallest = c.params.rows === 5 && c.params.cols === 2;
+            const sides = `${Math.round(rect.width)}x${Math.round(rect.height)}; ${describeParts()}`;
             expect
               .soft(Math.min(rect.width, rect.height), `${at}: rectangle ${sides}`)
-              .toBeGreaterThanOrEqual(tallest ? 78 : 95);
+              .toBeGreaterThanOrEqual(95);
             expect
               .soft(Math.max(rect.width, rect.height), `${at}: rectangle ${sides}`)
               .toBeLessThanOrEqual(301);

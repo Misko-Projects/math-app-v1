@@ -737,6 +737,7 @@ describe('item contract schemas round-trip', () => {
       { kind: 'skip-rule', by: 0 },
       { kind: 'skip-rule', by: 1001 },
       { kind: 'area-model', w: 11, h: 3, unknown: 'area', unit: 'none' },
+      { kind: 'area-model', w: 10, h: 1, unknown: 'area', unit: 'none' },
     ];
     for (const s of bad)
       expect(stimulusSpecSchema.safeParse(s).success, JSON.stringify(s)).toBe(false);
