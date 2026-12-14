@@ -123,29 +123,20 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
   'ADD.23.t4': (v) => bond(num(v, 'a'), num(v, 'b')),
   'ADD.25.t3': (v) => bond(num(v, 'a'), num(v, 'b'), num(v, 'c')),
   'PV.24.t5': (v) => ({ kind: 'expression', expr: { tokens: [{ t: 'num', v: num(v, 'n') }] } }),
-  'GEO.04.t4': (v) => ({
-    kind: 'area-model',
-    w: num(v, 'cols'),
-    h: num(v, 'rows'),
-    unknown: 'area',
-    unit: 'none',
-    split: { parts: [num(v, 'cols')], scale: 'schematic', asked: 0 },
-  }),
   'MEA.10.t3': (v) => ({
     kind: 'bar-model',
     parts: [num(v, 'short'), '?'],
     whole: num(v, 'long'),
     compare: { bigger: num(v, 'long'), smaller: num(v, 'short') },
   }),
+  // Three marks on a line that ends at step 3, no ticks: the step is only what the words say.
   'ALG.10.t3': (v) => ({
-    kind: 'expression',
-    expr: {
-      tokens: [
-        { t: 'num', v: num(v, 'a') },
-        { t: 'num', v: num(v, 'b') },
-        { t: 'num', v: num(v, 'c') },
-      ],
-    },
+    kind: 'number-line',
+    min: num(v, 'a'),
+    max: num(v, 'c'),
+    ticksEvery: null,
+    labelsEvery: null,
+    marks: ['a', 'b', 'c'].map((k) => ({ at: num(v, k), label: String(v[k]) })),
   }),
   'PUZ.07.t3': (v) => ({
     kind: 'number-line',
@@ -198,8 +189,6 @@ function written(s: StimulusSpec): number[] {
       return s.expr.tokens.flatMap((k) =>
         k.t === 'num' ? [k.v] : k.t === 'money' ? [k.cents] : [],
       );
-    case 'area-model':
-      return [s.w, s.h];
     case 'number-line':
       return (s.marks ?? []).map((m) => m.at);
     default:
@@ -242,6 +231,28 @@ describe('PUZ.07.t3 draws its number line only when the prompt says both ends (r
       const unsaid = k02Build(item.params, t.format, createRng(seed), false);
       expect(unsaid.widget.stimulus, `seed ${seed}`).toEqual({ kind: 'none' });
       expect(unsaid.answer).toEqual(item.answer);
+    }
+  });
+});
+
+describe('left as they were (Refs #36 follow-ups)', () => {
+  // GEO.04.t4 "{rows} rows of {cols} squares" needs a unitless plain area model, which no kit
+  // picture is (the one-part split model draws its height as a fixed band, so "2 rows of 3" came
+  // out tall and narrow), and a grid of the squares lets the child count the answer.
+  it('GEO.04.t4 draws nothing', () => {
+    const t = byId('GEO.04.t4');
+    for (let seed = 1; seed <= 100; seed += 1) {
+      expect(stimulusOf(generateItem(t, seed))?.kind, `seed ${seed}`).toBe('none');
+    }
+  });
+
+  it('ALG.10.t3: the line ends at step 3, before the asked step', () => {
+    const t = byId('ALG.10.t3');
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const item = generateItem(t, seed);
+      const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'number-line' }>;
+      expect(s.ticksEvery).toBeNull();
+      expect(s.max).toBeLessThan(answerOf(item));
     }
   });
 });

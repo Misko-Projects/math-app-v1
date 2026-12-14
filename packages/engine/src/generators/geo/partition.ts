@@ -5,7 +5,7 @@
 //   `array.dims`). `tile`: the child covers the rectangle with unit squares and types how many
 //   (`tiles.cover`).
 // - array-build `read`: rows of cubes on a grid (the kit draws no square sprite); type how many.
-// - number-pad: "rows of" in words, drawn as a one-part area model (sides, "?"); type how many.
+// - number-pad: "rows of" in words, no picture; type how many squares.
 // Bounds: a worked rectangle (partition, tile) is at most AREA_WORK_H_MAX rows and AREA_WORK_W_MAX
 // columns; a read array at most ARRAY_SIDE_MAX each way.
 // Not built yet: MEA.05's uses (area in square units, non-rectangular regions).
@@ -20,7 +20,6 @@ import {
   finish,
   type PartialOutput,
   pickVars,
-  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -142,19 +141,7 @@ export const geoPartition: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          // "4 rows of 5 squares" (Refs #36): the rectangle with its two numbers on its sides and
-          // "?" inside, drawn as the kit's one-part area model (no unit, no grid): nothing to
-          // count, so the picture shows what is said and never the answer.
-          stimulus: promptSays(t, 'rows')
-            ? {
-                kind: 'area-model',
-                w: cols,
-                h: rows,
-                unknown: 'area',
-                unit: 'none',
-                split: { parts: [cols], scale: 'schematic', asked: 0 },
-              }
-            : { kind: 'none' },
+          stimulus: { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 2 }],
           unit: null,
         },

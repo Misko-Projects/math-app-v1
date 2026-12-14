@@ -213,17 +213,17 @@ export const patternGrow: GeneratorDef = {
         widget: {
           format: 'number-pad',
           // "Step 1 has 4 squares, step 2 has 7, step 3 has 10" (Refs #36): the three counts
-          // said, written in order, so a kindergarten-mode child sees them; not the asked step.
+          // said, marked in order on a line that ends at step 3, so a kindergarten-mode child sees
+          // them as three numbers (not "4 7 10" read as one). No ticks: the step is only what the
+          // three numbers say, and nothing past step 3 is drawn.
           stimulus: promptSays(t, 'a')
             ? {
-                kind: 'expression',
-                expr: {
-                  tokens: [
-                    { t: 'num', v: a },
-                    { t: 'num', v: b },
-                    { t: 'num', v: c },
-                  ],
-                },
+                kind: 'number-line',
+                min: a,
+                max: c,
+                ticksEvery: null,
+                labelsEvery: null,
+                marks: [a, b, c].map((v) => ({ at: v, label: String(v) })),
               }
             : { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 2 }],
