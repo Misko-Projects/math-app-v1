@@ -1605,6 +1605,8 @@ button.ni-number {
    3 px on every side, the tail's included. */
 .ni-bubble.ni-bubble--card {
   padding: 8px 12px;
+  /* The pictures centred in the bubble, however few (#36): each row of them on its centre. */
+  justify-content: center;
 }
 .ni-bubble--card .ni-bubble__tail {
   width: 28px;
@@ -1639,8 +1641,9 @@ button.ni-number {
 /*
  * A request card (RequestColumn, #36): the bubble and the row under it are the card's two rows.
  * The pick button spans both (a subgrid); the speaker beside it stands in the second, on the
- * row's band (`--card-band`, a round button's height). The friend,
- * the place's disc and the speaker are centred in the band, the disc centred between the others.
+ * row's band (`--card-band`, a round button's height). The friend, the place's disc and the
+ * speaker are centred in the band, the disc centred between the others. In every mode the bubble
+ * spans the card, so every card's bubble shares the column's edges.
  */
 .ni-card {
   --card-band: var(--target-icon);
@@ -1661,10 +1664,6 @@ button.ni-number {
   grid-template-columns: 1fr;
   column-gap: 12px;
   border-radius: 28px;
-}
-/* Kindergarten's 88 px speaker keeps a column of its own beside the bubble. */
-.ni-card[data-beside] .ni-card__pick {
-  grid-template-columns: 1fr var(--target-icon);
 }
 .ni-card__row {
   grid-column: 1 / -1;

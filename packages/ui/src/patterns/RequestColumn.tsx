@@ -461,8 +461,8 @@ function RequestCard({
   // The friend at the start, the speaker's place at the end (the row keeps the speaker's room at
   // its end), and the place centred between them: the three stand at the same x on every card.
   // A Ten Turtle family and its number may take the band alone, the place then starting a line
-  // under it (#34). The friend and its number stay together. Kindergarten's 88 px speaker keeps a
-  // column of its own beside the bubble; from grade 1 the bubble spans the card.
+  // under it (#34). The friend and its number stay together. In every mode the bubble spans the
+  // card (#36); kindergarten's 88 px speaker stands at the row's end, as from grade 1.
   return (
     <li
       className="ni-card pointer-events-auto relative shrink-0"

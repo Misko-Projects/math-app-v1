@@ -21,7 +21,7 @@ import type { ChildProfile } from '@number-island/shared';
 import { createAudioManager } from '@number-island/ui';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cdp, commands, page } from 'vitest/browser';
 import { AppProviders } from '@/app/AppServices';
 import { type AppServices, bootApp } from '@/app/boot/boot';
@@ -32,6 +32,31 @@ import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
 import { ChildHomePage } from './ChildHomePage';
 import { PlayLayout } from './PlayLayout';
+
+/** A scene's picture counts for its first material requests (`Scene.counts`), else the plan's. */
+const COUNTS = vi.hoisted(() => ({ now: null as readonly number[] | null }));
+// The plan as the island makes it, with the first material requests' counts set by the scene: two
+// cards of different counts show that every bubble keeps the column's edges and centres its row.
+vi.mock('./planRequests', async (original) => {
+  const real = await original<typeof import('./planRequests')>();
+  return {
+    ...real,
+    planIslandRequests: (...args: Parameters<typeof real.planIslandRequests>) => {
+      const plan = real.planIslandRequests(...args);
+      const counts = COUNTS.now;
+      if (!counts) return plan;
+      let next = 0;
+      const requests = plan.requests.map((r) => {
+        const [id] = Object.keys(r.reward.materials ?? {});
+        const n = counts[next];
+        if (id === undefined || n === undefined) return r;
+        next += 1;
+        return { ...r, reward: { ...r.reward, materials: { [id]: n } } };
+      });
+      return { ...plan, requests };
+    },
+  };
+});
 
 const VIEWPORTS = [
   [960, 600],
@@ -63,11 +88,14 @@ interface Scene {
   named: boolean;
   /** The road laid to the end of the open land: no next stone is offered. */
   roadDone: boolean;
+  /** The first material requests' picture counts (the plan's own when absent). */
+  counts?: readonly number[];
 }
 const SCENES: Scene[] = [
   { name: 'three children, next stone', family: 3, named: true, roadDone: false },
   { name: 'one child, road done', family: 1, named: true, roadDone: true },
   { name: 'unnamed island', family: 3, named: false, roadDone: false },
+  { name: 'cards of 3 and 7', family: 3, named: true, roadDone: false, counts: [3, 7] },
 ];
 
 const KID = (n: number) => `019c0000-0000-7000-8000-0000000fa0${n}0`;
@@ -142,6 +170,7 @@ async function until(test: () => boolean, what: string, ms = 20_000) {
 }
 
 async function show(grade: ChildProfile['grade'], scene: Scene) {
+  COUNTS.now = scene.counts ?? null;
   root?.unmount();
   root = null;
   app?.dispose();
@@ -372,6 +401,32 @@ function problems(what: string, kindergarten: boolean): string[] {
     edges.map((e) => ({ name: `card ${e.i}`, v: e.bubble?.r ?? 0 })),
     out,
   );
+  // Every bubble spans its card, in both modes: its edges are the row's under it. Each row of its
+  // pictures is centred in it, however few there are.
+  for (const [i, c] of cards.entries()) {
+    const row = one('[data-card-row]', c.li);
+    if (!c.bubble || !row) continue;
+    const b = layoutBox(c.bubble);
+    const r = layoutBox(row);
+    if (Math.abs(b.l - r.l) > SLACK || Math.abs(b.r - r.r) > SLACK)
+      say(`card ${i}: the bubble spans ${px(b.l)}–${px(b.r)}, its row ${px(r.l)}–${px(r.r)}`);
+    const cells = Array.from(c.bubble.querySelector(':scope > .flex-wrap')?.children ?? []).map(
+      (el) => el.getBoundingClientRect(),
+    );
+    const lines = new Map<number, DOMRect[]>();
+    for (const cell of cells) {
+      const key = Math.round(cell.top);
+      lines.set(key, [...(lines.get(key) ?? []), cell]);
+    }
+    for (const line of lines.values()) {
+      const mid =
+        (Math.min(...line.map((x) => x.left)) + Math.max(...line.map((x) => x.right))) / 2;
+      if (Math.abs(mid - b.cx) > SLACK)
+        say(
+          `card ${i}: a row of ${line.length} pictures is ${px(mid - b.cx)} px off the bubble's centre`,
+        );
+    }
+  }
   const parts = cards.map((c, i) => ({
     i,
     friend: rect(c.friend),
@@ -540,9 +595,16 @@ describe('the island home lines up at', () => {
         for (const scene of SCENES) {
           const what = `${w}x${h} ${mode}, ${scene.name}`;
           await show(grade, scene);
+          if (scene.counts) {
+            const shown = all('[data-testid="requests"] > li .ni-bubble').map(
+              (b) => b.querySelectorAll('[data-picture]').length,
+            );
+            if (!scene.counts.every((n) => shown.includes(n)))
+              failing.push(`${what}: the cards show ${shown.join(', ')} pictures`);
+          }
           failing.push(...problems(what, grade === 'K'));
           await shoot(
-            `${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}`,
+            `${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}${scene.counts ? `-counts-${scene.counts.join('-')}` : ''}`,
           );
           // The others, a press on "more" away.
           const more = one('[data-testid="requests-more"] button');
