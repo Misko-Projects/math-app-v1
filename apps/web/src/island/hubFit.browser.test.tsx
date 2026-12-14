@@ -49,14 +49,14 @@ vi.mock('./planRequests', async (original) => {
     planIslandRequests: (...args: Parameters<typeof real.planIslandRequests>) => {
       const base = real.planIslandRequests(...args);
       // More asking than any column holds (#236: in portrait three cards fit, so "more" shows
-      // only with more requests than a plan makes): the plan's requests twice over.
+      // only with more requests than a plan makes): the plan's requests three times over (a
+      // kindergarten plan makes two).
       const plan = COUNTS.copies
         ? {
             ...base,
-            requests: [
-              ...base.requests,
-              ...base.requests.map((r) => ({ ...r, id: `${r.id}-again` })),
-            ],
+            requests: [0, 1, 2].flatMap((k) =>
+              base.requests.map((r) => (k === 0 ? r : { ...r, id: `${r.id}-${k}` })),
+            ),
           }
         : base;
       const counts = COUNTS.now;
@@ -126,8 +126,8 @@ interface Scene {
   counts?: readonly number[];
   /** The week's jar left out of the corner (#236). */
   noJar?: boolean;
-  /** Six requests, more than any column holds: "more" shows at every size (#236). */
-  six?: boolean;
+  /** Three times the plan's requests, more than any column holds: "more" shows at every size. */
+  many?: boolean;
 }
 const SCENES: Scene[] = [
   { name: 'three children, next stone', family: 3, named: true, roadDone: false },
@@ -135,7 +135,7 @@ const SCENES: Scene[] = [
   { name: 'unnamed island', family: 3, named: false, roadDone: false },
   { name: 'cards of 3 and 7', family: 3, named: true, roadDone: false, counts: [3, 7] },
   { name: 'no jar', family: 3, named: true, roadDone: false, noJar: true },
-  { name: 'six requests', family: 3, named: true, roadDone: false, six: true },
+  { name: 'many requests', family: 3, named: true, roadDone: false, many: true },
 ];
 
 const KID = (n: number) => `019c0000-0000-7000-8000-0000000fa0${n}0`;
@@ -212,7 +212,7 @@ async function until(test: () => boolean, what: string, ms = 20_000) {
 async function show(grade: ChildProfile['grade'], scene: Scene) {
   COUNTS.now = scene.counts ?? null;
   JAR.absent = scene.noJar === true;
-  COUNTS.copies = scene.six === true;
+  COUNTS.copies = scene.many === true;
   root?.unmount();
   root = null;
   app?.dispose();
@@ -820,7 +820,7 @@ describe('the island home lines up at', () => {
           }
           failing.push(...problems(what, grade === 'K'));
           await shoot(
-            `${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}${scene.counts ? `-counts-${scene.counts.join('-')}` : ''}${scene.noJar ? '-nojar' : ''}${scene.six ? '-six' : ''}`,
+            `${w}-${mode}-${scene.family}${scene.roadDone ? '-done' : ''}${scene.named ? '' : '-unnamed'}${scene.counts ? `-counts-${scene.counts.join('-')}` : ''}${scene.noJar ? '-nojar' : ''}${scene.many ? '-many' : ''}`,
           );
           // The others, a press on "more" away.
           const more = one('[data-testid="requests-more"] button');
@@ -828,8 +828,8 @@ describe('the island home lines up at', () => {
             all('[data-testid="requests"] button[data-request]')
               .map((b) => b.dataset.request)
               .join(' ');
-          if (scene.six && !(more && rect(more)))
-            failing.push(`${what}: six requests and no "more" in view`);
+          if (scene.many && !(more && rect(more)))
+            failing.push(`${what}: more requests than fit and no "more" in view`);
           if (more) {
             const before = shownIds();
             more.click();
