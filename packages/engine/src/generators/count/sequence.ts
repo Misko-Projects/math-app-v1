@@ -31,6 +31,7 @@ import {
   numberOptions,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -332,7 +333,11 @@ export const countSequence: GeneratorDef = {
                 ? pieces
                 : t.representation === 'groups'
                   ? plates
-                  : { kind: 'none' },
+                  : // The rule the prompt says ("count on by 10", #234) beside the boxes, as
+                    // "+10": the start is in the sentence already.
+                    promptSays(t, 'step')
+                    ? { kind: 'skip-rule', by: dir * step }
+                    : { kind: 'none' },
             expression: { tokens },
             blanks,
             unit: null,

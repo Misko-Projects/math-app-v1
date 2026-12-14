@@ -722,6 +722,8 @@ export type StimulusSpec =
        * A rectangle drawn to its sides' proportions (MUL.23, #17 slice 6f): w across, h down, each
        * side labelled with its length and unit, the area inside in square units; `unknown` is
        * the one drawn as "?". No grid: the picture is for structure, never for counting.
+       * `unit: 'none'` without `split` (#234, GEO.04.t4 "4 rows of 5 squares"): the sides are
+       * bare numerals (columns across, rows down) and the area "?", so `unknown` is 'area'.
        */
       kind: 'area-model';
       w: number;
@@ -782,8 +784,24 @@ export type StimulusSpec =
   | { kind: 'shape'; shapes: ShapeCard[] }
   | { kind: 'chart'; chart: ChartSpec }
   | { kind: 'expression'; expr: ExpressionSpec }
-  | { kind: 'scene'; context: ContextId; sprites: { sprite: SpriteId; count: number }[] };
+  | { kind: 'scene'; context: ContextId; sprites: { sprite: SpriteId; count: number }[] }
+  /**
+   * A machine's pairs said in the prompt (#234, ALG.09.t3/t4): one row per pair, what goes in
+   * and what comes out, '?' for an asked cell (drawn empty). Never the rule. 1–4 rows of 0–999,
+   * at most one '?' a row.
+   */
+  | { kind: 'in-out'; rows: { in: number | '?'; out: number | '?' }[] }
+  /** Digit cards said in the prompt (#234, PUZ.06.t3), in the order said: 2–4 cards of 0–9. */
+  | { kind: 'digit-cards'; digits: number[] }
+  /**
+   * The rule of a count said in the prompt (#234, CNT.12.t3 "count on by 10"), drawn beside the
+   * boxes as its signed numeral ("+10"), never a sentence: `by` a whole number, 1–1,000 either way.
+   */
+  | { kind: 'skip-rule'; by: number };
 
+/** The most rows an `in-out` table, and the most cards `digit-cards`, draw (#234). */
+export const IN_OUT_ROWS_MAX = 4;
+export const DIGIT_CARDS_MAX = 4;
 /** An area-model rectangle's side is at most this long (MUL.23: factors to 10). */
 export const AREA_MODEL_SIDE_MAX = 10;
 /** A split area model's side across (#17 slice 7b, MUL.20: to 9,999) and its most parts. */
@@ -795,6 +813,8 @@ const numOrQ = z.union([z.number(), z.literal('?')]);
 /** A bar-model amount; null is the first step's result of a two-step model. */
 const barAmount = z.union([z.number(), z.literal('?'), z.null()]);
 const count = z.number().int().min(0);
+/** An `in-out` cell: 0–999 or '?' (#234). */
+const ioCell = z.union([count.max(999), z.literal('?')]);
 export const stimulusSpecSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('none') }),
   z.object({ kind: z.literal('objects'), set: objectSetSchema }),
@@ -889,7 +909,8 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     .refine(
       (c) =>
         c.split === undefined
-          ? c.w <= AREA_MODEL_SIDE_MAX && c.unit !== 'none'
+          ? c.w <= AREA_MODEL_SIDE_MAX &&
+            (c.unit !== 'none' || (c.unknown === 'area' && c.w >= 2 && c.h >= 2))
           : c.unit === 'none' &&
             c.unknown === 'area' &&
             c.split.parts.reduce((s, p) => s + p, 0) === c.w &&
@@ -897,7 +918,9 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
             (c.split.asked === undefined ||
               (c.split.asked < c.split.parts.length &&
                 !(c.split.written ?? []).includes(c.split.asked))),
-      // A split one: no unit, the area asked, parts summing to w. A plain one: ≤ 10 a side.
+      // A split one: no unit, the area asked, parts summing to w. A plain one: ≤ 10 a side, and
+      // with no unit (#234) the area asked and both sides at least 2 (so the "?" fits a short side
+      // its long side's 300 px cap allows).
       'area-model split',
     ),
   z
@@ -1014,6 +1037,30 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     kind: z.literal('scene'),
     context: contextIdSchema,
     sprites: z.array(z.object({ sprite: spriteIdSchema, count })),
+  }),
+  z.object({
+    kind: z.literal('in-out'),
+    rows: z
+      .array(
+        z
+          .object({ in: ioCell, out: ioCell })
+          .refine((r) => r.in !== '?' || r.out !== '?', 'one cell asked a row'),
+      )
+      .min(1)
+      .max(IN_OUT_ROWS_MAX),
+  }),
+  z.object({
+    kind: z.literal('digit-cards'),
+    digits: z.array(count.max(9)).min(2).max(DIGIT_CARDS_MAX),
+  }),
+  z.object({
+    kind: z.literal('skip-rule'),
+    by: z
+      .number()
+      .int()
+      .min(-1000)
+      .max(1000)
+      .refine((b) => b !== 0),
   }),
 ]);
 assertType<Equals<z.infer<typeof stimulusSpecSchema>, StimulusSpec>>(true);

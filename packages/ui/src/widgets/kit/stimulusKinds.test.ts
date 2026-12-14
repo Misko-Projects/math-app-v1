@@ -97,6 +97,15 @@ const SAMPLES: { [K in StimulusKind]: Extract<StimulusSpec, { kind: K }> } = {
   },
   expression: { kind: 'expression', expr: { tokens: [{ t: 'num', v: 4 }] } },
   scene: { kind: 'scene', context: 'dock', sprites: [{ sprite: 'fish', count: 2 }] },
+  'in-out': {
+    kind: 'in-out',
+    rows: [
+      { in: 34, out: 39 },
+      { in: 23, out: '?' },
+    ],
+  },
+  'digit-cards': { kind: 'digit-cards', digits: [2, 3, 8] },
+  'skip-rule': { kind: 'skip-rule', by: 10 },
 };
 
 const html = (spec: StimulusSpec) => renderToStaticMarkup(createElement(StimulusView, { spec }));

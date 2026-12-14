@@ -1139,7 +1139,8 @@ export type StimulusSpec =                          // static pictures used by m
       marks?: { at: number; label?: string; arrow?: boolean }[]; jumps?: { from: number; to: number }[] }
   | { kind: 'bar-model'; parts: (number | '?' | null)[]; whole: number | '?' | null; compare?: { bigger: number | '?'; smaller: number | '?' };
       lower?: { parts: (number | '?' | null)[]; whole: number | '?' | null }; letter?: string }   // lower: a two-step model's second bar; null: the first step's result (02 K3); letter: the unknown's name (ALG.08, 02 K18)
-  | { kind: 'area-model'; w: number; h: number; unknown: 'w' | 'h' | 'area'; unit: 'ft' | 'm' }   // K02 slice 6f (MUL.23, 02 K18)
+  | { kind: 'area-model'; w: number; h: number; unknown: 'w' | 'h' | 'area'; unit: 'ft' | 'm' | 'none';
+      split?: { parts: number[]; scale: 'true' | 'schematic'; written?: number[]; asked?: number } }   // K02 slice 6f (MUL.23, 02 K18); split (no unit): 02 K22; plain with unit 'none', the area asked (GEO.04.t4): 02 K25
   | { kind: 'number-bond'; whole: number | '?'; parts: (number | '?')[] }
   | { kind: 'place-parts'; parts: { place: 'hundreds' | 'tens' | 'ones'; count: number }[] }   // a number as its places, a numeral beside one piece each (02 K24)
   | { kind: 'groups'; groups: number; perGroup: number; sprite: SpriteId }
@@ -1154,7 +1155,10 @@ export type StimulusSpec =                          // static pictures used by m
   | { kind: 'shape'; shapes: ShapeCard[] }
   | { kind: 'chart'; chart: ChartSpec }
   | { kind: 'expression'; expr: ExpressionSpec }
-  | { kind: 'scene'; context: ContextId; sprites: { sprite: SpriteId; count: number }[] };
+  | { kind: 'scene'; context: ContextId; sprites: { sprite: SpriteId; count: number }[] }
+  | { kind: 'in-out'; rows: { in: number | '?'; out: number | '?' }[] }   // a machine's pairs said (ALG.09.t3/t4): 1–4 rows of 0–999, never the rule (02 K25)
+  | { kind: 'digit-cards'; digits: number[] }   // the digit cards said (PUZ.06.t3): 2–4 cards of 0–9, in the order said (02 K25)
+  | { kind: 'skip-rule'; by: number };   // a count's rule said ("count on by 10" drawn "+10"; CNT.12.t3): 1–1,000 either way (02 K25)
 
 export type CoinKind = 'penny' | 'nickel' | 'dime' | 'quarter';
 export interface ShapeCard { id: string; shape: ShapeKind; props: ShapeProps; rotationDeg: number; scale: number; color: string }
@@ -1169,6 +1173,8 @@ export type ContextId = string;          // contexts.yaml id
 ```
 
 `grid-parts` (K02 slice 4c-2) is one whole: a grid of `cols` × `rows` squares (at most 8 × 4) cut along its lines into 2–6 `parts`. Each part lists the cell indices it covers, in reading order. The parts cover every square exactly once, and each is a rectangle of at least 2 squares. Each part is drawn with its own fill and a thick ink edge, and thin lines mark its squares (22–56 px). No size is ever written on a part. The accessible name gives the grid and each part's shape with the squares along its sides: "A grid of 4 rows of 4 squares, cut into 4 parts: a square 2 squares wide and 2 tall, …, a bar 4 squares long." This is how a screen-reader child gets what a sighted child counts. number-pad draws it, and so does fraction-pick `fair-or-not`.
+
+A prompt that says the numbers a child needs also draws them (Refs #36, #234), so a kindergarten-mode child, whose prompt is only a speaker icon, never holds them in memory; the picture never draws the answer. Four grade 2 pictures exist for that alone (02 K25). `in-out` (ALG.09.t3/t4 "34 gives 39, and 23 gives 28"): a row a pair, in, arrow, out, the machine's rule never drawn. `digit-cards` (PUZ.06.t3 "the cards are 2, 3 and 8"): loose cards in the order said, never said in the answer's order. The plain `area-model` with `unit: 'none'` (GEO.04.t4 "4 rows of 5 squares"): a rectangle to scale with "5" over it and "4" beside it, the area "?", and no grid a child could count. `skip-rule` (CNT.12.t3 "count on by 10"): "+10" on a felt tag right by the start and its boxes; the start is already in the sentence. Each picture's numerals are at least the answer pad's digits, and its accessible name says its numbers ("A machine table: 34 gives 39 and 23 gives 28.").
 
 ```ts
 

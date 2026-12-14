@@ -1,0 +1,210 @@
+/*
+ * Pictures of numbers a prompt says (#234, SaidPictures.tsx). Felt & Stitch: felt with the grain,
+ * each piece edged in a darker shade of its own felt (no ink outlines), a running stitch inside,
+ * numerals in the display face at the answer pad's digit size (48 px) or larger.
+ */
+
+/* ---------- in/out table ---------- */
+
+/* A sand felt board, its edge stitched, holding the rows: in · arrow · out. */
+.ni-io {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-items: center;
+  column-gap: 10px;
+  row-gap: 10px;
+  padding: 14px 18px;
+  border: 3px solid var(--color-sand-deep);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sand);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-soft);
+}
+.ni-io::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed color-mix(in srgb, var(--color-wood-deep) 55%, transparent);
+  border-radius: calc(var(--radius-pebble) - 4px);
+  pointer-events: none;
+}
+.ni-io__row {
+  display: contents;
+}
+.ni-io__cell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 92px;
+  height: 68px;
+  padding: 0.1em 12px 0;
+  border: 4px solid var(--color-sea);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-numeral);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+}
+/* What comes out: sunshine felt in its own deeper edge, so the columns read apart without words. */
+.ni-io__cell[data-side="out"] {
+  border-color: var(--color-sunshine-deep);
+  background-color: var(--color-sunshine-light);
+}
+/* An asked cell: empty, a dashed edge on pale sky, as the number bond's empty circle. */
+.ni-io__cell[data-empty="true"] {
+  border-style: dashed;
+  border-color: var(--color-sea-deep);
+  background-color: var(--color-sky-light);
+}
+.ni-io__arrow {
+  flex: none;
+  overflow: visible;
+}
+.ni-io__shaft,
+.ni-io__head {
+  fill: none;
+  stroke: var(--color-wood-deep);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ni-io__shaft {
+  stroke-dasharray: 7 6;
+}
+.ni-io__head-word {
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---------- digit cards ---------- */
+
+.ni-dcards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 10px 8px;
+}
+/* A cream felt card with a denim edge and a stitch inside, each tipped a little its own way. */
+.ni-dcard {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100px;
+  height: 132px;
+  padding-top: 0.08em;
+  border: 3px solid var(--color-sea);
+  border-radius: 14px;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-cloud);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-soft);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-numeral-lg);
+  font-weight: 800;
+  line-height: 1;
+}
+.ni-dcard::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed color-mix(in srgb, var(--color-sea-deep) 50%, transparent);
+  border-radius: 9px;
+  pointer-events: none;
+}
+.ni-dcard[data-tilt="0"] {
+  transform: rotate(-4deg);
+}
+.ni-dcard[data-tilt="1"] {
+  transform: rotate(3deg) translateY(4px);
+}
+.ni-dcard[data-tilt="2"] {
+  transform: rotate(-2deg) translateY(-3px);
+}
+
+/* ---------- skip rule ---------- */
+
+/*
+ * The rule is a felt tag of its own: its paper card hugs it, so beside the kindergarten keys
+ * (the two-row pad leaves about 176 px) "+100" still stands at 48 px, unscaled.
+ */
+.ni-stimulus[data-kind="skip-rule"] {
+  padding: 8px 10px;
+}
+/*
+ * A sunshine felt tag (as the price tag): a stitched hop leading into the signed numeral on one
+ * low row, or (`data-stacked`, a narrow box) the hop over the numeral.
+ */
+.ni-skip {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px 6px 12px;
+  border: 3px solid var(--color-sunshine-deep);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
+  background-blend-mode: soft-light;
+  box-shadow: var(--shadow-soft);
+}
+.ni-skip[data-stacked] {
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 12px 8px;
+}
+.ni-skip::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed color-mix(in srgb, var(--color-sunshine-deep) 70%, transparent);
+  border-radius: calc(var(--radius-pebble) - 4px);
+  pointer-events: none;
+}
+.ni-skip__hop {
+  overflow: visible;
+}
+.ni-skip__arc,
+.ni-skip__tip {
+  fill: none;
+  /* The darkest felt edge (not ink): the hop reads clearly on sunshine felt. */
+  stroke: var(--color-sea-dark);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ni-skip__arc {
+  stroke-dasharray: 10 5;
+}
+.ni-skip__rule {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  /* As large as the sentence's own numerals (72 px), so it stays at least 48 px where the sentence is scaled. */
+  font-size: var(--text-numeral-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}

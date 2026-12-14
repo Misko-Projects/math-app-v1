@@ -2,6 +2,8 @@ import { useNarrationText } from '../../preferences/UiProvider';
 import { pictureProps } from './a11y';
 import {
   type AreaModelSpec,
+  BARE_CARD_X,
+  BARE_CARD_Y,
   groupAll,
   layoutAreaModel,
   layoutSplitAreaModel,
@@ -13,6 +15,8 @@ import './area-model.css';
  * An `area-model` stimulus (MUL.23, #17 slice 6f), laid out by `layoutAreaModel`: a felt
  * rectangle to scale, its top and left sides labelled with length and unit, the area inside in
  * square units, the unknown a "?". Static: one picture named by `label` (`describeAreaModel`).
+ * With no unit (#234, GEO.04.t4) the sides are bare 48 px numerals (columns over, rows beside)
+ * and the area a "?" alone: still no grid, so there is nothing to count.
  */
 export function AreaModelView({
   spec,
@@ -29,12 +33,25 @@ export function AreaModelView({
   if (spec.split) {
     return <SplitAreaModel spec={spec} label={label} maxWidth={maxWidth} maxHeight={maxHeight} />;
   }
-  const l = layoutAreaModel(spec, maxWidth, maxHeight);
-  const unit = t(`ui.widget.am.unit.${spec.unit}`);
-  const side = (s: 'w' | 'h') => (spec.unknown === s ? '?' : `${spec[s]} ${unit}`);
+  const bare = spec.unit === 'none';
+  // A bare model grows into its box (#234), so it leaves room for the stimulus card around it.
+  const l = bare
+    ? layoutAreaModel(spec, maxWidth - BARE_CARD_X, maxHeight - BARE_CARD_Y)
+    : layoutAreaModel(spec, maxWidth, maxHeight);
+  const side = (s: 'w' | 'h') =>
+    spec.unknown === s
+      ? '?'
+      : bare
+        ? String(spec[s])
+        : `${spec[s]} ${t(`ui.widget.am.unit.${spec.unit}`)}`;
   const area = spec.unknown === 'area' ? '?' : String(spec.w * spec.h);
   return (
-    <div className="ni-am" {...pictureProps(label)} style={{ width: l.w, height: l.h }}>
+    <div
+      className="ni-am"
+      data-bare={bare ? 'true' : undefined}
+      {...pictureProps(label)}
+      style={{ width: l.w, height: l.h }}
+    >
       <span
         className="ni-am__side"
         data-side="w"
@@ -47,7 +64,7 @@ export function AreaModelView({
         className="ni-am__side"
         data-side="h"
         data-unknown={spec.unknown === 'h' ? 'true' : undefined}
-        style={{ left: 0, top: l.rect.y, width: l.rect.x - 8, height: l.rect.h }}
+        style={{ left: 0, top: l.rect.y, width: l.rect.x - (bare ? 16 : 8), height: l.rect.h }}
       >
         {side('h')}
       </span>
@@ -58,7 +75,7 @@ export function AreaModelView({
         <span className="ni-am__area" data-unknown={spec.unknown === 'area' ? 'true' : undefined}>
           {area}
         </span>
-        <span className="ni-am__sq">{t(`ui.widget.am.sq.${spec.unit}`)}</span>
+        {bare ? null : <span className="ni-am__sq">{t(`ui.widget.am.sq.${spec.unit}`)}</span>}
       </div>
     </div>
   );
