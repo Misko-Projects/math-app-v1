@@ -69,6 +69,7 @@ import {
   tenFrameOverlay,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
+import { partVars, placePartsStimulus } from './parts';
 
 export const PV_MODES = [
   'auto',
@@ -637,18 +638,24 @@ export const pvNumber: GeneratorDef = {
     const d = place >= 0 ? (digits[place] ?? 0) : 0;
     const placeValue = place >= 0 ? (counts[place] ?? 0) * 10 ** place : 0;
     const math = pvFeatures(params, t.format);
+    const hto = { hundreds: digits[2] ?? 0, tens: digits[1] ?? 0, ones: digits[0] ?? 0 };
     const vars = pickVars(t, {
       n,
-      h: digits[2] ?? 0,
-      t: digits[1] ?? 0,
-      o: digits[0] ?? 0,
+      h: hto.hundreds,
+      t: hto.tens,
+      o: hto.ones,
       thousands: pieces.thousands,
       hundreds: pieces.hundreds,
       tens: pieces.tens,
       ones: pieces.ones,
       d,
+      ...partVars(hto),
     });
-    const picture = pictureOf(repOf(t), n, counts, wholeIs);
+    const drawn = pictureOf(repOf(t), n, counts, wholeIs);
+    // Symbols: the places the prompt names ("3 tens and 4 ones"), a numeral beside one piece each
+    // (Refs #36); a prompt that names none keeps its picture (none).
+    const picture =
+      drawn.kind === 'none' && n < 1000 ? (placePartsStimulus(t, hto) ?? drawn) : drawn;
     // A big-number item (groupThousands) shows a number from 1,000 on the place-value chart,
     // never as thousand cubes, and adds no chart to an item that already shows one. Nor to an
     // item whose answer is n itself, heard (words) or put together from all its parts (expanded

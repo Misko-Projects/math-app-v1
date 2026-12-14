@@ -16,6 +16,7 @@ import { describeGridParts, GridPartsView } from './GridPartsView';
 import { dotsLayout, groupIndexes, objectSetLayout } from './layout';
 import { NumberLineView } from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
+import { PlacePartsView } from './PlacePartsView';
 import { PvChartView } from './PvChartView';
 import { describePvChart, PV_CHART_FRAME } from './pvChart';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
@@ -181,6 +182,13 @@ export function StimulusView({
       return (
         <div className={cls} data-kind="number-bond">
           <NumberBondView whole={spec.whole} parts={spec.parts} label={name} />
+        </div>
+      );
+    case 'place-parts':
+      return (
+        <div className={cls} data-kind="place-parts">
+          {/* The parts are the picture: a caller's label (a hint card's title) comes first. */}
+          <PlacePartsView parts={spec.parts} label={label} />
         </div>
       );
     case 'expression':

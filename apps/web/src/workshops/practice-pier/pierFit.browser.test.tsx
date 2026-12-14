@@ -6719,3 +6719,65 @@ describe('PV.22.t2 seed 102: the rounding line ends at 1,000,000', () => {
     });
   }
 });
+
+// Refs #36: the place-parts card ("3 tens and 13 ones" drawn as a numeral beside one piece per
+// place) at the family's tablet sizes, which sit between and beside the two supported viewports:
+// with the number pad and with numeral-pick, in kindergarten mode (no words) and text mode (words
+// under the pieces), at each template's widest and narrowest values.
+const PLACE_PARTS_VIEWPORTS = ['1180x820', '1024x768'] as const;
+const PLACE_PARTS_CASES: { id: string; params: Record<string, string | number> }[] = [
+  { id: 'PV.01.t6', params: { n: 99 } },
+  { id: 'PV.01.t6', params: { n: 90 } },
+  { id: 'PV.09.t5', params: { n: 59 } },
+  { id: 'PV.09.t5', params: { n: 21 } },
+  { id: 'PV.12.t5', params: { n: 99 } },
+  { id: 'PV.12.t5', params: { n: 21 } },
+  { id: 'PV.04.t6', params: { n: 900 } },
+  { id: 'PV.04.t6', params: { n: 100 } },
+  { id: 'PV.10.t3', params: { n: 90 } },
+  { id: 'PV.14.t4', params: { n: 909, zeros: 'any' } },
+  { id: 'PV.14.t4', params: { n: 101, zeros: 'any' } },
+  { id: 'PV.15.t5', params: { n: 999, zeros: 'any' } },
+  { id: 'PV.15.t5', params: { n: 101, zeros: 'any' } },
+];
+
+describe.each(PLACE_PARTS_VIEWPORTS)(
+  'the place-parts card fits the pier at %s, in both modes (Refs #36)',
+  (viewport) => {
+    it('with the number pad and with numeral-pick, at the widest and narrowest values', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const formats = new Set<string>();
+      for (const c of PLACE_PARTS_CASES) {
+        const template = content.store.graph.templates[c.id] as ItemTemplate;
+        const item = engine.generateItemFromParams(template, c.params);
+        for (const ageMode of ['k', 'g1-up'] as const) {
+          const at = `${c.id} ${JSON.stringify(c.params)} ${ageMode} at ${viewport}`;
+          show(item, ageMode);
+          expect(await measure(c.id), `${at}: ${describeParts()}`).toEqual([]);
+          const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+          const card = stage?.querySelector<HTMLElement>('.ni-place-parts');
+          expect(card, at).toBeTruthy();
+          if (!stage || !card) continue;
+          // The whole card, every numeral and piece, inside the stage.
+          const s = stage.getBoundingClientRect();
+          const r = card.getBoundingClientRect();
+          expect(
+            r.left >= s.left - 1 &&
+              r.right <= s.right + 1 &&
+              r.top >= s.top - 1 &&
+              r.bottom <= s.bottom + 1,
+            `${at}: card ${Math.round(r.width)}x${Math.round(r.height)} outside the stage`,
+          ).toBe(true);
+          // Words under the pieces in text mode only.
+          const words = card.querySelectorAll('.ni-place-parts__words').length;
+          expect(words, at).toBe(
+            ageMode === 'k' ? 0 : card.querySelectorAll('.ni-place-parts__part').length,
+          );
+          formats.add(item.format);
+        }
+      }
+      expect([...formats].sort()).toEqual(['number-pad', 'numeral-pick']);
+    });
+  },
+);

@@ -1,0 +1,81 @@
+// A number said and shown as its places, number first: "3 tens and 13 ones" (Refs #36).
+//
+// Each place is one `word` slot ({tensPart|word}) whose clip says the count and its unit together
+// ("thirteen ones", `word.ones-13`), so a prompt is a few clips that join where a person would
+// pause, and its display text is the clip's own words ("13 ones", "1 ten"). A symbols item whose
+// prompt names its places this way also draws them: the `place-parts` picture, one numeral beside
+// one of the kit's pieces per place, in the order the prompt says them.
+import type { ItemTemplate, PlacePart, PlacePartPlace, StimulusSpec } from '@number-island/shared';
+import { boundNarration, hasBoundNarration } from '../../content/binding';
+import { lineSlots } from '../../content/render';
+
+/** The largest count each place's clips cover (`word.hundreds-0` … `word.ones-19`). */
+export const PART_COUNT_MAX: Readonly<Record<PlacePartPlace, number>> = {
+  hundreds: 9,
+  tens: 10,
+  ones: 19,
+};
+
+/** The `word` clip id that says `count` of `place` ("tens-3": "3 tens"; "ones-1": "1 one"). */
+export function partWordId(place: PlacePartPlace, count: number): string {
+  if (!Number.isInteger(count) || count < 0 || count > PART_COUNT_MAX[place]) {
+    throw new RangeError(`no clip says ${count} ${place}`);
+  }
+  return `${place}-${count}`;
+}
+
+/**
+ * The slot names a generator fills with part clip ids, by place: `tensPart`, or `fromTensPart`
+ * for pv.regroup's `from` decomposition.
+ */
+const PART_VAR: Readonly<Record<PlacePartPlace, string>> = {
+  hundreds: 'HundredsPart',
+  tens: 'TensPart',
+  ones: 'OnesPart',
+};
+
+export const partVar = (place: PlacePartPlace, prefix: '' | 'from' = ''): string =>
+  prefix === 'from' ? `from${PART_VAR[place]}` : `${place}Part`;
+
+/**
+ * The part vars for a number's places (pickVars keeps only those its lines use). A count above
+ * what the clips cover is left out: no shipped line can name it, and V16 would refuse one that did.
+ * With no narration bound (a bare generator test) there is no line to say them and pickVars keeps
+ * every var, so none are added: such an item stays exactly what it was.
+ */
+export function partVars(
+  counts: Readonly<Record<PlacePartPlace, number>>,
+  prefix: '' | 'from' = '',
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!hasBoundNarration()) return out;
+  for (const place of Object.keys(PART_VAR) as PlacePartPlace[]) {
+    const c = counts[place];
+    if (Number.isInteger(c) && c >= 0 && c <= PART_COUNT_MAX[place]) {
+      out[partVar(place, prefix)] = partWordId(place, c);
+    }
+  }
+  return out;
+}
+
+/**
+ * The `place-parts` picture of a symbols item whose prompt names its places with part slots, in
+ * the order the prompt says them; null when the prompt names none (or no narration is bound, as
+ * in a bare generator test).
+ */
+export function placePartsStimulus(
+  t: ItemTemplate,
+  counts: Readonly<Record<PlacePartPlace, number>>,
+  prefix: '' | 'from' = '',
+): StimulusSpec | null {
+  if (!hasBoundNarration()) return null;
+  const byVar = new Map(
+    (Object.keys(PART_VAR) as PlacePartPlace[]).map((place) => [partVar(place, prefix), place]),
+  );
+  const parts: PlacePart[] = [];
+  for (const slot of lineSlots(t.narration.prompt, boundNarration())) {
+    const place = byVar.get(slot);
+    if (place) parts.push({ place, count: counts[place] });
+  }
+  return parts.length > 0 ? { kind: 'place-parts', parts } : null;
+}

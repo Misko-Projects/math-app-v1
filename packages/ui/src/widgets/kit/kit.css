@@ -529,6 +529,47 @@
   box-shadow: var(--shadow-piece);
 }
 
+/*
+ * Place parts (Refs #36): "3 [rod]  13 [cube]", each numeral as large as the answer pad's digits
+ * or larger, its piece standing on the numeral's baseline; text mode adds the words under it.
+ */
+.ni-place-parts {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 40px;
+}
+.ni-place-parts__part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.ni-place-parts__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ni-place-parts__numeral {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-numeral-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 0.8;
+}
+.ni-place-parts__piece {
+  flex: none;
+}
+.ni-place-parts__words {
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 /* ---------- pick cards and numeral tray ---------- */
 
 .ni-tray-numerals {
