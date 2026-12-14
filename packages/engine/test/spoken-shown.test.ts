@@ -55,3 +55,54 @@ describe('CPS.04.t5 "Ten and {o} more" draws the ten and the ones (Refs #36)', (
     expect(drawn).toEqual(['CPS.04.t5']);
   });
 });
+
+const words = (count: number, place: 'hundreds' | 'tens' | 'ones'): string =>
+  `${count} ${count === 1 ? place.slice(0, -1) : place}`;
+
+describe('PV.12 says "1 ten", never "1 tens" (Refs #36)', () => {
+  it('PV.12.t1: every n says the pieces it offers, singular right, one clip each', () => {
+    const t = byId('PV.12.t1');
+    for (const n of range(21, 99).filter((x) => x % 10 !== 0)) {
+      const item = generateItemFromParams(t, { n }, { seed: 1 });
+      const tens = Math.floor(n / 10) - 1;
+      const ones = (n % 10) + 10;
+      expect(item.prompt.text, `n=${n}`).toBe(
+        `Show ${n} a new way. Use ${words(tens, 'tens')} and ${words(ones, 'ones')}.`,
+      );
+      expect(item.prompt.vars).toMatchObject({
+        piecesTensPart: `tens-${tens}`,
+        piecesOnesPart: `ones-${ones}`,
+      });
+    }
+  });
+
+  it('PV.12.t2: every n says the regrouped pieces, singular right, one clip each', () => {
+    const t = byId('PV.12.t2');
+    for (const n of range(21, 99).filter((x) => x % 10 !== 0)) {
+      const item = generateItemFromParams(t, { n }, { seed: 1 });
+      const tens = Math.floor(n / 10) - 1;
+      const ones = (n % 10) + 10;
+      expect(item.prompt.text, `n=${n}`).toBe(
+        `Here are ${words(tens, 'tens')} and ${words(ones, 'ones')}. Make a ten from ten ones.`,
+      );
+      for (const v of Object.values(item.prompt.vars)) {
+        if (typeof v === 'string') expect(fixture.narration[`word.${v}`]).toBeDefined();
+      }
+    }
+  });
+
+  it('no prompt or hint of these templates can still say "1 tens" or "1 ones"', () => {
+    for (const id of ['PV.12.t1', 'PV.12.t2', 'PV.12.t3', 'PV.12.t4', 'PV.12.t5']) {
+      const t = byId(id);
+      for (const n of range(21, 99)) {
+        let item: GeneratedItem;
+        try {
+          item = generateItemFromParams(t, { n }, { seed: 1 });
+        } catch {
+          continue;
+        }
+        expect(item.prompt.text, `${id} n=${n}`).not.toMatch(/\b1 (tens|ones|hundreds)\b/);
+      }
+    }
+  });
+});

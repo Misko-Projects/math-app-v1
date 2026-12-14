@@ -25,8 +25,9 @@ export function partWordId(place: PlacePartPlace, count: number): string {
 }
 
 /**
- * The slot names a generator fills with part clip ids, by place: `tensPart`, or `fromTensPart`
- * for pv.regroup's `from` decomposition.
+ * The slot names a generator fills with part clip ids, by place: `tensPart`, `fromTensPart` for
+ * pv.regroup's `from` decomposition, or `piecesTensPart` for the pieces a pv.number build offers
+ * (PV.12.t1: "Use 1 ten and 14 ones").
  */
 const PART_VAR: Readonly<Record<PlacePartPlace, string>> = {
   hundreds: 'HundredsPart',
@@ -34,8 +35,10 @@ const PART_VAR: Readonly<Record<PlacePartPlace, string>> = {
   ones: 'OnesPart',
 };
 
-export const partVar = (place: PlacePartPlace, prefix: '' | 'from' = ''): string =>
-  prefix === 'from' ? `from${PART_VAR[place]}` : `${place}Part`;
+export type PartPrefix = '' | 'from' | 'pieces';
+
+export const partVar = (place: PlacePartPlace, prefix: PartPrefix = ''): string =>
+  prefix === '' ? `${place}Part` : `${prefix}${PART_VAR[place]}`;
 
 /**
  * The part vars for a number's places (pickVars keeps only those its lines use). A count above
@@ -45,7 +48,7 @@ export const partVar = (place: PlacePartPlace, prefix: '' | 'from' = ''): string
  */
 export function partVars(
   counts: Readonly<Record<PlacePartPlace, number>>,
-  prefix: '' | 'from' = '',
+  prefix: PartPrefix = '',
 ): Record<string, string> {
   const out: Record<string, string> = {};
   if (!hasBoundNarration()) return out;
@@ -66,7 +69,7 @@ export function partVars(
 export function placePartsStimulus(
   t: ItemTemplate,
   counts: Readonly<Record<PlacePartPlace, number>>,
-  prefix: '' | 'from' = '',
+  prefix: PartPrefix = '',
 ): StimulusSpec | null {
   if (!hasBoundNarration()) return null;
   const byVar = new Map(

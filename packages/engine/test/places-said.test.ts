@@ -177,6 +177,8 @@ describe('the seven place-value prompts say and draw their places (Refs #36)', (
       .filter((t) => /Part\|word\}/.test(fixture.narration[t.narration.prompt]?.text ?? ''))
       .map((t) => t.id)
       .sort();
-    expect(named).toEqual(CASES.map((c) => c.id).sort());
+    // PV.12.t1 and PV.12.t2 say their pieces with the same clips (spoken-shown.test.ts); their
+    // base-ten mat shows the pieces, so they draw no place-parts picture.
+    expect(named).toEqual([...CASES.map((c) => c.id), 'PV.12.t1', 'PV.12.t2'].sort());
   });
 });

@@ -650,6 +650,8 @@ export const pvNumber: GeneratorDef = {
       ones: pieces.ones,
       d,
       ...partVars(hto),
+      // The pieces a build offers, said as one clip each ("1 ten", "14 ones").
+      ...partVars(pieces, 'pieces'),
     });
     const drawn = pictureOf(repOf(t), n, counts, wholeIs);
     // Symbols: the places the prompt names ("3 tens and 4 ones"), a numeral beside one piece each
