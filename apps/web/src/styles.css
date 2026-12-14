@@ -219,11 +219,48 @@
 .ni-home[data-labels="true"] {
   --foot-caption: calc(12px + 1.0625rem * 1.15);
 }
+/* The bottom-left corner's row (here, not in classes: the initial JS is at its budget). */
 .ni-home-corner {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  left: max(1rem, env(safe-area-inset-left));
   right: calc(var(--home-column) + var(--home-right) + 12px);
   bottom: calc(var(--foot-line) - var(--foot-band) / 2);
   height: var(--foot-band);
   --row-band: var(--foot-band);
+}
+.ni-home-corner > * {
+  flex-shrink: 0;
+}
+.ni-home-corner[data-labels="true"] > :first-child {
+  margin-right: 12px;
+}
+/* The family on its own line above the corner (three children on a narrow screen, #36). */
+.ni-home-family {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 12px;
+  pointer-events: none;
+  --row-band: 56px;
+}
+/* The column's buttons in equal slots, each centred in its own. */
+.ni-home-tools {
+  display: grid;
+  flex-shrink: 0;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: center;
+}
+/* The next stone's chip, wider than its button's icon box, centred on it. */
+.ni-home-chip {
+  display: flex;
+  flex: none;
+  margin: calc((var(--icon-size) - 68px) / 2);
 }
 .ni-home-gate {
   bottom: calc(var(--side-line) - 32px);

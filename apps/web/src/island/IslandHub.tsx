@@ -56,7 +56,6 @@ import {
   useUiPreferences,
 } from '@number-island/ui';
 import {
-  type CSSProperties,
   lazy,
   Suspense,
   useCallback,
@@ -1028,7 +1027,7 @@ export function IslandHub({
           ref={corner}
           // Nothing in it shrinks: a row too wide shows as overflow, and the family is drawn
           // smaller, then on its own line (`crowd`).
-          className="ni-btn-row ni-home-corner absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex items-start gap-3 *:shrink-0 data-[labels=true]:[&>:first-child]:mr-3"
+          className="ni-btn-row ni-home-corner"
           data-room="bottom"
           data-labels={String(textLabels)}
           data-testid="home-corner"
@@ -1124,8 +1123,7 @@ export function IslandHub({
               its pictures on one centre line, clear of the column (#36). */}
           {familyLine ? (
             <span
-              className="ni-row-slot pointer-events-none absolute bottom-full left-0 mb-3"
-              style={{ '--row-band': '56px' } as CSSProperties}
+              className="ni-row-slot ni-home-family"
               data-room="bottom"
               data-testid="family-line"
             >
@@ -1179,7 +1177,7 @@ export function IslandHub({
           <div
             // Equal slots, each button centred in its own (#36): the gaps between the buttons stay
             // equal whatever their captions, and a caption that wraps moves no button.
-            className="ni-btn-row grid shrink-0 auto-cols-fr grid-flow-col items-start justify-items-center"
+            className="ni-btn-row ni-home-tools"
             // As tall as a two-line caption ("Lay the next stone") whether or not one shows, so
             // the shore under it is in the same place on every island. Inset from the right so
             // the last caption's words keep 12 px from the star that stands above the first
@@ -1215,10 +1213,7 @@ export function IslandHub({
                 nameSuffix={String(build.next.n)}
                 icon={
                   // Wider than the button's icon box, and centred on it (the chip is 68 px).
-                  <span
-                    className="flex"
-                    style={{ flex: 'none', margin: 'calc((var(--icon-size) - 68px) / 2)' }}
-                  >
+                  <span className="ni-home-chip">
                     <StoneChip n={build.next.n} />
                   </span>
                 }
