@@ -49,6 +49,11 @@
   font-weight: 800;
   line-height: 1;
 }
+/* No unit (#234): bare numerals at the answer pad's digit size, on the wider top row. */
+.ni-am[data-bare="true"] .ni-am__side,
+.ni-am[data-bare="true"] .ni-am__area {
+  font-size: var(--text-numeral);
+}
 .ni-am__sq {
   font-size: 24px;
   font-weight: 700;

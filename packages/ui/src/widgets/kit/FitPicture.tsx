@@ -234,6 +234,14 @@ export function naturalPictureSize(
       const l = layoutPvChart(spec, 520, 300);
       return { w: l.w, h: l.h };
     }
+    // #234 (said-pictures.css): two 112 px cells and the 56 px arrow on a padded board, 80 px
+    // rows; 100 × 132 px cards 32 px apart; the rule's tag.
+    case 'in-out':
+      return { w: 400, h: spec.rows.length * 94 + 30 };
+    case 'digit-cards':
+      return { w: spec.digits.length * 132 - 16, h: 156 };
+    case 'skip-rule':
+      return { w: 150, h: 104 };
     case 'none':
       return { w: 1, h: 1 };
     default:

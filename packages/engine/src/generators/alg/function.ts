@@ -5,7 +5,8 @@
 //   last-but-one and last columns missing (1: the last; 2: the second and the last). The child
 //   types the missing outputs.
 // - number-pad: the prompt tells `rows` pairs (In 3, out 6. …) and the child types `n` (the
-//   template's prompt says "adds" or "takes away"; one template a direction).
+//   template's prompt says "adds" or "takes away"; one template a direction). The pairs are drawn
+//   as an `in-out` table (#234), so a child who listens does not hold them in memory.
 // The inputs come from `arrange` (a seed, so a lesson or a misconception example can name an
 // item): distinct, never in order up or down, each output 0 to `max`.
 // - The column trap: an output is never the last output plus the last output step (continuing
@@ -214,7 +215,11 @@ export const algFunction: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'none' },
+          // The pairs the prompt says, as an in/out table (#234): never the rule it asks.
+          stimulus: {
+            kind: 'in-out',
+            rows: inputs.map((x, i) => ({ in: x, out: outputs[i] as number })),
+          },
           blanks: [{ id: 'x', maxDigits: 1 }],
         },
         answer: { kind: 'number', value: n },

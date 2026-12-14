@@ -375,6 +375,33 @@ ui.widget.am.label.ft:
 ui.widget.am.label.m:
   text: "A rectangle {w} meters across and {h} meters down, with an area of {area} square meters."
   level: "3"
+# #234 (GEO.04.t4): the plain area model with no unit, named by the prompt's own numbers.
+ui.widget.am.label.none:
+  text: "A rectangle of {h} rows of {w} squares."
+  level: "2"
+# #234: pictures of numbers a prompt says (kit SaidPictures.tsx), named by those numbers and never
+# the answer. The in/out table's column words show in text mode only.
+ui.widget.io.in:
+  text: "In"
+  level: "2"
+ui.widget.io.out:
+  text: "Out"
+  level: "2"
+ui.widget.io.pair:
+  text: "{a} gives {b}"
+  level: "2"
+ui.widget.io.label:
+  text: "A machine table: {pairs}."
+  level: "2"
+ui.widget.cards.label:
+  text: "Cards {cards}."
+  level: "2"
+ui.widget.skip.on:
+  text: "Count on by {by} each time."
+  level: "2"
+ui.widget.skip.back:
+  text: "Count back by {by} each time."
+  level: "2"
 # K02 slice 7b (#17): the split area model (MUL.19, MUL.20): its parts, never the whole product.
 ui.widget.am.and:
   text: "and"

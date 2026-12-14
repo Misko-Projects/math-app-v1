@@ -23,6 +23,18 @@ export const AREA_MODEL_INSIDE_H = 76;
 /** "square meters" across at 24 px, with room inside the felt edge. */
 export const AREA_MODEL_INSIDE_W = 184;
 
+/**
+ * A plain model with no unit (#234, GEO.04.t4 "4 rows of 5 squares"): bare numerals at the answer
+ * pad's digit size (48 px), so its rows above and column beside are sized for them, and the area
+ * inside is only "?".
+ */
+export const BARE_NUMERAL_PX = 48;
+/** The row above for "5" at 48 px; the column beside for "10" at 48 px, 16 px clear. */
+export const BARE_TOP = 64;
+export const BARE_LEFT = 80;
+/** The "?" inside at 48 px, with room inside the felt edge. */
+export const BARE_INSIDE = 72;
+
 export interface AreaModelLayout {
   /** px per unit of length, the same across and down. */
   k: number;
@@ -38,19 +50,20 @@ export interface AreaModelLayout {
  * at 960 × 600).
  */
 export function layoutAreaModel(
-  spec: Pick<AreaModelSpec, 'w' | 'h'>,
+  spec: Pick<AreaModelSpec, 'w' | 'h'> & { unit?: AreaModelSpec['unit'] },
   maxWidth: number,
   maxHeight: number,
 ): AreaModelLayout {
-  const fit = Math.min(
-    (maxWidth - AREA_MODEL_LEFT) / spec.w,
-    (maxHeight - AREA_MODEL_TOP) / spec.h,
-    AREA_MODEL_UNIT_MAX,
-  );
-  const need = Math.max(AREA_MODEL_INSIDE_W / spec.w, AREA_MODEL_INSIDE_H / spec.h);
+  const bare = spec.unit === 'none';
+  const left = bare ? BARE_LEFT : AREA_MODEL_LEFT;
+  const top = bare ? BARE_TOP : AREA_MODEL_TOP;
+  const fit = Math.min((maxWidth - left) / spec.w, (maxHeight - top) / spec.h, AREA_MODEL_UNIT_MAX);
+  const need = bare
+    ? BARE_INSIDE / Math.min(spec.w, spec.h)
+    : Math.max(AREA_MODEL_INSIDE_W / spec.w, AREA_MODEL_INSIDE_H / spec.h);
   const k = Math.max(fit, need);
-  const rect = { x: AREA_MODEL_LEFT, y: AREA_MODEL_TOP, w: spec.w * k, h: spec.h * k };
-  return { k, rect, w: AREA_MODEL_LEFT + rect.w, h: AREA_MODEL_TOP + rect.h };
+  const rect = { x: left, y: top, w: spec.w * k, h: spec.h * k };
+  return { k, rect, w: left + rect.w, h: top + rect.h };
 }
 
 // ---------- the split area model (#17 slice 7b: MUL.19, MUL.20) ----------
@@ -171,7 +184,10 @@ export function describeSplitAreaModel(spec: AreaModelSpec, t: T, fmt: Fmt = gro
   return [head, ...written, ...asked].join(' ');
 }
 
-/** The picture's accessible name: both sides and the area with their units, "?" for the unknown. */
+/**
+ * The picture's accessible name: both sides and the area with their units, "?" for the unknown.
+ * With no unit (#234) the prompt's own numbers: "A rectangle of 4 rows of 5 squares".
+ */
 export function describeAreaModel(spec: AreaModelSpec, t: T): string {
   if (spec.split) return describeSplitAreaModel(spec, t);
   const v = (side: 'w' | 'h' | 'area', n: number) => (spec.unknown === side ? '?' : String(n));

@@ -8,7 +8,8 @@
 //   (PUZ.04's balance step is equality.eq: a cage of two boxes, one known, a + _ = sum.)
 // - digit-cards (PUZ.06, order): `count` (2 or 3) different digit cards 1–9 (`d1`, `d2`, `d3`);
 //   the child lines them up to make the biggest (`want: biggest`, the biggest digit first) or the
-//   smallest number. number-pad: the cards are named in the prompt and the child types the number.
+//   smallest number. number-pad: the cards are named in the prompt and drawn (`digit-cards`,
+//   #234), never in the answer's order, and the child types the number.
 // - clues (PUZ.07, hundred-chart find or number-pad): a mystery number from two or three clues,
 //   each needed (CLUE_SETS). `fives`: it has `t` tens, it is odd, you say it counting by fives
 //   (10t + 5). `near`: it is more than n − 2, less than n + 2, and odd or even (n).
@@ -238,7 +239,10 @@ export function k02Build(p: ParamValues, format: string, rng: Rng, saysEnds = fa
     const ds = digitsOf(p);
     const order = digitOrder(p);
     const want = asStr(p.want, 'biggest');
-    const named = { x: ds[0] as number, y: ds[1] as number, z: (ds[2] ?? 0) as number };
+    // number-pad says the cards and draws them in that order (#234): never already in the
+    // answer's order ("8, 3 and 2" would show 832), so those are said turned round once (3, 2, 8).
+    const said = numberOf(ds) === numberOf(order) ? [...ds.slice(1), ds[0] as number] : ds;
+    const named = { x: said[0] as number, y: said[1] as number, z: (said[2] ?? 0) as number };
     if (format === 'order') {
       const cards = rng.fork('layout').shuffle(ds.map((d, i) => ({ id: `card-${i}`, value: d })));
       return {
@@ -259,7 +263,7 @@ export function k02Build(p: ParamValues, format: string, rng: Rng, saysEnds = fa
       math: { three: ds.length === 3 ? 1 : 0 },
       widget: {
         format: 'number-pad',
-        stimulus: { kind: 'none' } as StimulusSpec,
+        stimulus: { kind: 'digit-cards', digits: said } as StimulusSpec,
         blanks: [{ id: 'x', maxDigits: ds.length }],
       },
       answer: { kind: 'number', value: numberOf(order) },

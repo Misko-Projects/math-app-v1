@@ -112,6 +112,13 @@ describe('PV.12 says "1 ten", never "1 tens" (Refs #36)', () => {
 type Vars = Record<string, string | number>;
 const num = (vars: Vars, k: string): number => Number(vars[k]);
 const bond = (...parts: number[]): StimulusSpec => ({ kind: 'number-bond', whole: '?', parts });
+const inOut = (v: Vars): StimulusSpec => ({
+  kind: 'in-out',
+  rows: [
+    { in: num(v, 'i1'), out: num(v, 'o1') },
+    { in: num(v, 'i2'), out: num(v, 'o2') },
+  ],
+});
 
 /**
  * The sweep's templates (Refs #36): each says numbers and drew nothing. The picture each now draws,
@@ -157,6 +164,20 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
     kind: 'expression',
     expr: { tokens: [{ t: 'money', cents: num(v, 'cents'), style: 'cents' }] },
   }),
+  // #234: the kinds no picture could draw before. The machine's two pairs as an in/out table
+  // (never its rule); the digit cards; the rectangle with its rows and columns, no unit and no
+  // grid; the count's rule beside its boxes.
+  'ALG.09.t3': (v) => inOut(v),
+  'ALG.09.t4': (v) => inOut(v),
+  'PUZ.06.t3': (v) => ({ kind: 'digit-cards', digits: [num(v, 'x'), num(v, 'y'), num(v, 'z')] }),
+  'GEO.04.t4': (v) => ({
+    kind: 'area-model',
+    w: num(v, 'cols'),
+    h: num(v, 'rows'),
+    unknown: 'area',
+    unit: 'none',
+  }),
+  'CNT.12.t3': (v) => ({ kind: 'skip-rule', by: num(v, 'step') }),
 };
 
 /**
@@ -191,6 +212,16 @@ function written(s: StimulusSpec): number[] {
       );
     case 'number-line':
       return (s.marks ?? []).map((m) => m.at);
+    case 'in-out':
+      return s.rows.flatMap((r) => [r.in, r.out]).filter((x): x is number => x !== '?');
+    case 'digit-cards':
+      return s.digits;
+    case 'area-model':
+      return [s.unknown === 'w' ? null : s.w, s.unknown === 'h' ? null : s.h].filter(
+        (x): x is number => x !== null,
+      );
+    case 'skip-rule':
+      return [Math.abs(s.by)];
     default:
       return [];
   }
@@ -235,17 +266,132 @@ describe('PUZ.07.t3 draws its number line only when the prompt says both ends (r
   });
 });
 
-describe('left as they were (Refs #36 follow-ups)', () => {
-  // GEO.04.t4 "{rows} rows of {cols} squares" needs a unitless plain area model, which no kit
-  // picture is (the one-part split model draws its height as a fixed band, so "2 rows of 3" came
-  // out tall and narrow), and a grid of the squares lets the child count the answer.
-  it('GEO.04.t4 draws nothing', () => {
-    const t = byId('GEO.04.t4');
-    for (let seed = 1; seed <= 100; seed += 1) {
-      expect(stimulusOf(generateItem(t, seed))?.kind, `seed ${seed}`).toBe('none');
+describe('the five pictures #234 added, over every value, never give the answer away', () => {
+  it('ALG.09.t3/t4: every n and many arrangements, two pairs, the rule nowhere in the table', () => {
+    for (const id of ['ALG.09.t3', 'ALG.09.t4']) {
+      const t = byId(id);
+      let seen = 0;
+      for (const n of range(2, 9)) {
+        for (let arrange = 0; arrange < 2000; arrange += 13) {
+          const item = generateItemFromParams(t, { n, arrange }, { seed: 1 });
+          seen += 1;
+          const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'in-out' }>;
+          expect(s).toEqual(inOut(item.prompt.vars));
+          // Only the pairs: no rule, no "+n" cell, nothing asked in the table.
+          expect(Object.keys(s).sort()).toEqual(['kind', 'rows']);
+          for (const r of s.rows) {
+            expect(Math.abs((r.out as number) - (r.in as number)), `${id} n=${n}`).toBe(n);
+          }
+          expect(item.answer).toEqual({ kind: 'number', value: n });
+        }
+      }
+      expect(seen).toBeGreaterThan(1000);
     }
   });
 
+  it('PUZ.06.t3: every three cards, drawn in the order said, never already the biggest', () => {
+    const t = byId('PUZ.06.t3');
+    let seen = 0;
+    for (const d1 of range(1, 9)) {
+      for (const d2 of range(1, 9)) {
+        for (const d3 of range(1, 9)) {
+          if (new Set([d1, d2, d3]).size < 3) continue;
+          const item = generateItemFromParams(t, { d1, d2, d3 }, { seed: 1 });
+          seen += 1;
+          const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'digit-cards' }>;
+          expect(s.kind).toBe('digit-cards');
+          expect([...s.digits].sort()).toEqual([d1, d2, d3].sort());
+          const [x, y, z] = s.digits;
+          expect(item.prompt.text).toContain(`The cards are ${x}, ${y} and ${z}.`);
+          // Side by side, the cards never spell the answer.
+          expect(Number(s.digits.join('')), `${d1}${d2}${d3}`).not.toBe(answerOf(item));
+        }
+      }
+    }
+    expect(seen).toBe(504);
+  });
+
+  it('GEO.04.t4: every rows × cols, a plain rectangle, no unit, no grid, the area "?"', () => {
+    const t = byId('GEO.04.t4');
+    for (const rows of range(2, 5)) {
+      for (const cols of range(2, 5)) {
+        const item = generateItemFromParams(t, { rows, cols }, { seed: 1 });
+        expect(item.prompt.text).toBe(
+          `A rectangle has ${rows} rows of ${cols} squares. How many squares in all?`,
+        );
+        // No `split`: the plain model draws no part, tick or grid to count.
+        expect(stimulusOf(item)).toEqual({
+          kind: 'area-model',
+          w: cols,
+          h: rows,
+          unknown: 'area',
+          unit: 'none',
+        });
+        expect(item.answer).toEqual({ kind: 'number', value: rows * cols });
+      }
+    }
+  });
+
+  it('CNT.12.t3: every start, step and length, the rule shown and the start still written', () => {
+    const t = byId('CNT.12.t3');
+    let seen = 0;
+    for (const step of [10, 100]) {
+      for (let start = 1; start <= 980; start += 1) {
+        for (const length of [1, 2]) {
+          let item: GeneratedItem;
+          try {
+            item = generateItemFromParams(t, { start, step, length }, { seed: 1 });
+          } catch {
+            continue; // past 1,000: the template never draws it
+          }
+          seen += 1;
+          expect(item.prompt.text).toBe(
+            `Count on by ${step} each time. What number goes in each box?`,
+          );
+          expect(stimulusOf(item)).toEqual({ kind: 'skip-rule', by: step });
+          const tokens = (item.widget as { expression?: { tokens: unknown[] } }).expression?.tokens;
+          expect(tokens?.[0]).toEqual({ t: 'num', v: start });
+          const asked =
+            item.answer.kind === 'numbers'
+              ? item.answer.values
+              : item.answer.kind === 'number'
+                ? [item.answer.value]
+                : [];
+          expect(asked.length).toBe(length);
+          expect(asked).not.toContain(step);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(2500);
+  });
+
+  it('no other template draws an in/out table, digit cards, a skip rule or a unitless rectangle', () => {
+    const drawn = new Set<string>();
+    for (const t of fixture.templates) {
+      for (const seed of range(1, 12)) {
+        let s: StimulusSpec | undefined;
+        try {
+          s = stimulusOf(generateItem(t, seed));
+        } catch {
+          continue;
+        }
+        const plainNoUnit = s?.kind === 'area-model' && s.unit === 'none' && !s.split;
+        if (s && (['in-out', 'digit-cards', 'skip-rule'].includes(s.kind) || plainNoUnit)) {
+          drawn.add(t.id);
+        }
+      }
+    }
+    expect([...drawn].sort()).toEqual([
+      'ALG.09.t3',
+      'ALG.09.t4',
+      'CNT.12.t3',
+      'GEO.04.t4',
+      'PUZ.06.t3',
+    ]);
+  });
+});
+
+describe('left as they were (Refs #36 follow-ups)', () => {
   it('ALG.10.t3: the line ends at step 3, before the asked step', () => {
     const t = byId('ALG.10.t3');
     for (let seed = 1; seed <= 300; seed += 1) {

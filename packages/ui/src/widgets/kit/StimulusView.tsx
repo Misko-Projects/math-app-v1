@@ -19,6 +19,7 @@ import { ObjectSetView } from './ObjectSetView';
 import { PlacePartsView } from './PlacePartsView';
 import { PvChartView } from './PvChartView';
 import { describePvChart, PV_CHART_FRAME } from './pvChart';
+import { DigitCardsView, InOutView, SkipRuleView } from './SaidPictures';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
 import { ObjectSprite } from './sprites';
 import { STIMULUS_KINDS } from './stimulusKinds';
@@ -434,6 +435,25 @@ export function StimulusView({
             // The structure is the picture: a caller's label (a hint card's title) comes first, never instead.
             label={label ? `${label}: ${describeBarModel(spec, t)}` : describeBarModel(spec, t)}
           />
+        </div>
+      );
+    // #234: numbers a prompt says, each named by its own numbers (a caller's label first).
+    case 'in-out':
+      return (
+        <div className={cls} data-kind="in-out">
+          <InOutView rows={spec.rows} label={label} />
+        </div>
+      );
+    case 'digit-cards':
+      return (
+        <div className={cls} data-kind="digit-cards">
+          <DigitCardsView digits={spec.digits} label={label} />
+        </div>
+      );
+    case 'skip-rule':
+      return (
+        <div className={cls} data-kind="skip-rule">
+          <SkipRuleView by={spec.by} label={label} />
         </div>
       );
     default: {
