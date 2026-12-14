@@ -8,9 +8,15 @@
 // One place has no way back: the welcome screen. Home sends a device with no family straight to
 // it, so when its own file is what failed, Back to the island would only lead here again. There
 // the screen offers Try again alone.
+//
+// A part that failed to import because a deploy replaced the files reloads the page once by itself
+// (`moduleReload.ts`); a second failure in the tab, or offline with nothing to serve the page,
+// shows this screen as before.
 
 import { Panel } from '@number-island/ui';
+import { useEffect, useState } from 'react';
 import { useMatches, useNavigate, useRouteError } from 'react-router';
+import { reloadOnce, reloadsFor } from './moduleReload';
 
 /**
  * The `handle` of the route home sends a first-run device to (the welcome screen). The error
@@ -23,7 +29,13 @@ export function RouteError() {
   const error = useRouteError();
   const navigate = useNavigate();
   const canGoHome = !useMatches().some((match) => match.handle === FIRST_RUN_HOME);
+  // A part that could not be imported (a deploy since the page opened): reload once, quietly.
+  const [reloading, setReloading] = useState(() => reloadsFor(error));
+  useEffect(() => {
+    if (reloading && !reloadOnce()) setReloading(false);
+  }, [reloading]);
   const detail = error instanceof Error ? error.message : String(error ?? '');
+  if (reloading) return <main className="min-h-dvh w-full bg-sand" data-testid="route-reloading" />;
   return (
     <main
       className="flex min-h-dvh w-full items-center justify-center bg-sand p-6 font-body text-ink"

@@ -1,12 +1,36 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, Navigate, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLazyRouteWarmingForTests, warmLazyRoutes } from './lazyRoutes';
+import { RELOAD_MARK } from './moduleReload';
 import { FIRST_RUN_HOME, RouteError } from './RouteError';
 import { routes } from './router';
 
 describe('<RouteError>', () => {
-  afterEach(() => cleanup());
+  // The tab already reloaded once for a failed import (moduleReload.ts): the screen shows.
+  beforeEach(() => sessionStorage.setItem(RELOAD_MARK, '1'));
+  afterEach(() => {
+    cleanup();
+    sessionStorage.removeItem(RELOAD_MARK);
+  });
+
+  it('shows the screen at once for any other error, without reloading', async () => {
+    sessionStorage.removeItem(RELOAD_MARK);
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          errorElement: <RouteError />,
+          children: [{ path: 'parent', lazy: () => Promise.reject(new Error('The page broke')) }],
+        },
+      ],
+      { initialEntries: ['/parent'] },
+    );
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByTestId('route-error')).toBeTruthy();
+    expect(screen.getByText('The page broke')).toBeTruthy();
+    expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+  });
 
   it('shows a calm screen with Try again and Back to the island when a page’s file fails', async () => {
     const router = createMemoryRouter(
