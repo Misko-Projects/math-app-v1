@@ -319,6 +319,29 @@
  * so the row stays two lines tall) centred on the last of three equal slots of a 296 px column
  * then ends 12 px before the star. From 1024 the row ends on the column's edge.
  */
+/*
+ * Portrait (06 §1: 800 × 1280; #236). The same controls, re-arranged for a tall screen: All done,
+ * the guide's line and its speaker run across the top, so a line reads in two or three lines,
+ * not a word a line; the column (the Storehouse, Build, the next stone and the cards) stands under
+ * them, its row on a line of its own, and ends 12 px over the corner's tallest item (the jar, 88
+ * px); the corner's one row runs under it to 12 px from the gate, which keeps the foot line. The
+ * guide's line and the column's top are those of `home-treats` (IslandHub.tsx), under the guide.
+ */
+@media (orientation: portrait) {
+  .ni-home .ni-home-top {
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+  .ni-home .ni-home-column {
+    top: calc(max(1rem, env(safe-area-inset-top)) + clamp(96px, 16vh, 128px) + 16px);
+    bottom: calc(var(--foot-line) + 56px);
+  }
+  .ni-home .ni-home-corner {
+    right: calc(max(1rem, env(safe-area-inset-right)) + 76px);
+  }
+  .ni-home-column :has(> [data-testid="moved-in-card"]) {
+    padding-bottom: 0;
+  }
+}
 @media (max-width: 1000px) {
   .ni-home[data-labels="true"] .ni-home-tools {
     padding-right: 42px;

@@ -549,7 +549,9 @@ function problems(what: string, kindergarten: boolean): string[] {
     column !== null && getComputedStyle(column).getPropertyValue('--foot-band').trim() === '76px';
   if (allowance !== (!kindergarten && H < 700 && W <= 1000))
     say(`the foot allowance is ${allowance ? 'on' : 'off'} at ${W}x${H}`);
-  if (bottom.length < 4) say(`the bottom bar has ${bottom.length} buttons`);
+  // Decorate, the Book, the jar (unless left out), the pair and the family or the island's sign.
+  const fewest = one('[data-testid="weekly-jar"]') ? 4 : 3;
+  if (bottom.length < fewest) say(`the bottom bar has ${bottom.length} buttons`);
   const line = (list: HTMLElement[]) =>
     list.map((b) => ({ name: label(b), v: (rect(b) as Box).cy }));
   // Kindergarten's card speaker (#36): 12 px under its bubble; 88 px like every kindergarten
