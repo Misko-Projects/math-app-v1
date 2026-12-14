@@ -478,21 +478,22 @@ function problems(what: string, kindergarten: boolean): string[] {
     list.map((b) => ({ name: label(b), v: (rect(b) as Box).cy }));
   // Portrait only: a row still too wide with the family on its own line wraps upward, each line
   // on a centre line of its own and the first (lowest) on the foot line.
+  const portrait = W < 900;
   const wrapped = one('[data-testid="home-corner"]')?.dataset.crowd === '3';
-  if (wrapped && W >= 900) say(`the corner's row wraps at ${W}x${H}`);
-  const lowest = Math.max(...bottom.map((b) => (rect(b) as Box).cy));
-  const foot = wrapped
-    ? bottom.filter((b) => Math.abs((rect(b) as Box).cy - lowest) <= 20)
-    : bottom;
-  if (wrapped) {
-    const upper = bottom.filter((b) => !foot.includes(b));
-    for (const cy of new Set(upper.map((b) => Math.round((rect(b) as Box).cy / 20))))
-      spread(
-        `${what}: a wrapped line of the corner`,
-        line(upper.filter((b) => Math.round((rect(b) as Box).cy / 20) === cy)),
-        out,
-      );
-  }
+  if (wrapped && !portrait) say(`the corner's row wraps at ${W}x${H}`);
+  // The lines of the corner, lowest first: one line unless it wraps.
+  const lines = (list: HTMLElement[]) => {
+    const out: HTMLElement[][] = [];
+    const cy = (b: HTMLElement) => (rect(b) as Box).cy;
+    for (const b of [...list].sort((x, y) => cy(y) - cy(x))) {
+      const last = out.at(-1);
+      if (last && cy(last[0] as HTMLElement) - cy(b) <= 20) last.push(b);
+      else out.push([b]);
+    }
+    return wrapped ? out : [list];
+  };
+  const [foot = [], ...upper] = lines(bottom);
+  for (const l of upper) spread(`${what}: a wrapped line of the corner`, line(l), out);
   if (allowance) {
     spread(`${what}: bottom bar centres`, line(foot), out);
     spread(`${what}: "more" and the gate`, line(side), out);
@@ -514,10 +515,12 @@ function problems(what: string, kindergarten: boolean): string[] {
   // The family drawn smaller, or on its own line, only where three children do not fit.
   const family = all('[data-island-avatar]');
   const compact = family.some((a) => (rect(a) as Box).w < 60);
-  if (compact && (family.length < 3 || W > 1024)) say(`the family is drawn small at ${W}x${H}`);
+  if (compact && !portrait && (family.length < 3 || W > 1024))
+    say(`the family is drawn small at ${W}x${H}`);
   const familyLine = one('.ni-home-family');
   if (familyLine) {
-    if (W > 1000 || family.length < 3) say(`the family has its own line at ${W}x${H}`);
+    if (!portrait && (W > 1000 || family.length < 3))
+      say(`the family has its own line at ${W}x${H}`);
     spread(`${what}: the family's line`, line(all('[data-island-avatar]', familyLine)), out);
     const f = rect(familyLine) as Box;
     const shoreBottom = rect(one('[data-shore-clear]'))?.b ?? 0;
@@ -538,12 +541,14 @@ function problems(what: string, kindergarten: boolean): string[] {
     out,
   );
   if (!kindergarten) {
-    const caps = bottom.map((b) => ({ name: label(b), c: caption(b) })).filter((x) => x.c);
-    spread(
-      `${what}: bottom captions start`,
-      caps.map((x) => ({ name: x.name, v: x.c?.t ?? 0 })),
-      out,
-    );
+    const caps = bottom.map((b) => ({ b, name: label(b), c: caption(b) })).filter((x) => x.c);
+    // Per line of the corner: one line unless it wraps (portrait).
+    for (const l of lines(bottom))
+      spread(
+        `${what}: bottom captions start`,
+        caps.filter((x) => l.includes(x.b)).map((x) => ({ name: x.name, v: x.c?.t ?? 0 })),
+        out,
+      );
     for (const x of caps)
       if ((x.c?.b ?? 0) > H - Math.max(16, inset.bottom) + SLACK)
         say(`${x.name}'s caption is ${px(H - (x.c?.b ?? 0))} px from the bottom edge`);

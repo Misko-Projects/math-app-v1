@@ -234,7 +234,7 @@ export const FamilyAsking: Story = {
 };
 
 /** A card's parts that must each have their own room (#34): none may lie on another. */
-async function expectPartsApart(canvasElement: HTMLElement) {
+async function expectPartsApart(canvasElement: HTMLElement, discs = 0) {
   const cards = canvasElement.querySelectorAll('[data-testid="requests"] > li');
   await expect(cards.length).toBeGreaterThan(0);
   for (const li of cards) {
@@ -261,7 +261,7 @@ async function expectPartsApart(canvasElement: HTMLElement) {
     const caption = li.querySelector('[data-place-caption]') as HTMLElement | null;
     if (caption) await expect(caption.scrollWidth).toBeLessThanOrEqual(caption.clientWidth + 1);
   }
-  await expectCentred(cards);
+  await expectCentred(cards, discs);
 }
 
 /**
@@ -269,9 +269,10 @@ async function expectPartsApart(canvasElement: HTMLElement) {
  * (a Ten Turtle family's too), the disc on it when they share a line; and every card's disc
  * stands at the same x, whether it shares the friend's line or has one of its own.
  */
-async function expectCentred(cards: NodeListOf<Element>) {
+async function expectCentred(cards: NodeListOf<Element>, least: number) {
   const mid = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   const discs: number[] = [];
+  const lines = { own: 0 };
   for (const li of cards) {
     const band = (
       li.querySelector('[data-card-row] > .ni-card__band') as Element
@@ -289,7 +290,15 @@ async function expectCentred(cards: NodeListOf<Element>) {
         Math.abs(mid(disc).y - mid(band).y),
         'disc on the friend’s line',
       ).toBeLessThanOrEqual(1);
+    else lines.own += 1;
     discs.push(mid(disc).x);
+  }
+  // Where asked, the comparison really spans cards: a disc with a line of its own (a Ten Turtle
+  // family's card) and one sharing the friend's line.
+  if (least > 0) {
+    await expect(discs.length, 'discs compared').toBeGreaterThanOrEqual(least);
+    await expect(lines.own, 'a disc on a line of its own').toBeGreaterThan(0);
+    await expect(lines.own, 'a disc on the friend’s line').toBeLessThan(discs.length);
   }
   if (discs.length > 1)
     await expect(Math.max(...discs) - Math.min(...discs), 'discs at one x').toBeLessThanOrEqual(1);
@@ -362,6 +371,32 @@ export const PlacesNeverOverlapK: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-place-caption]')).toBeNull();
     await expectPartsApart(canvasElement);
+    await expectColumnFits(canvasElement, 'k');
+  },
+};
+
+/**
+ * With room for two cards (1280): a Ten Turtle family's disc on a line of its own and an ordinary
+ * card's disc on the friend's line stand at the same x (#36), in both modes.
+ */
+const TURTLE_AND_ORDINARY = [
+  placed({ ...request('Sixty', turtles, seven('plank')), label: 'Sixty 60' }, 'weigh-station'),
+  placed(MOST[1] as RequestCardInfo, 'garden-terraces'),
+];
+export const DiscsLineUpAcrossCards: Story = {
+  render: () => <InColumn requests={TURTLE_AND_ORDINARY} at="1280" mode="g" />,
+  play: async ({ canvasElement }) => {
+    await expectPartsApart(canvasElement, 2);
+    await expectColumnFits(canvasElement, 'g1-up');
+  },
+};
+
+export const DiscsLineUpAcrossCardsK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { textLabels: false } },
+  render: () => <InColumn requests={TURTLE_AND_ORDINARY} at="1280" mode="k" />,
+  play: async ({ canvasElement }) => {
+    await expectPartsApart(canvasElement, 2);
     await expectColumnFits(canvasElement, 'k');
   },
 };

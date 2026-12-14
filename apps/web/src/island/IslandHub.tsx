@@ -669,7 +669,8 @@ export function IslandHub({
   // How crowded the corner's row is (#36): 0 everything at full size, 1 the family's pictures
   // drawn smaller, 2 the family on its own line above the row, 3 (still too wide: portrait, an
   // unnamed island's flag) the row wraps upward, its first line on the foot line. Measured for
-  // each screen width and family, starting again from 0.
+  // each screen width and family, starting again from 0, by the boxes of the row's own children
+  // (its scrollWidth counts a few pixels the buttons do not take).
   const [crowd, setCrowd] = useState({ key: '', level: 0 });
   const layout = useIslandRoom(
     home,
@@ -679,7 +680,13 @@ export function IslandHub({
   if (crowd.key !== crowdKey) setCrowd({ key: crowdKey, level: 0 });
   useLayoutEffect(() => {
     const row = corner.current;
-    if (row && crowd.key === crowdKey && crowd.level < 3 && row.scrollWidth > row.clientWidth + 1)
+    const edge = (row?.getBoundingClientRect().right ?? 0) + 1;
+    if (
+      row &&
+      crowd.key === crowdKey &&
+      crowd.level < 3 &&
+      [...row.children].some((c) => c.getBoundingClientRect().right > edge)
+    )
       setCrowd({ key: crowdKey, level: crowd.level + 1 });
   });
   const familyLine = crowd.level > 1;
