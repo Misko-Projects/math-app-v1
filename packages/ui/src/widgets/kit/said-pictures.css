@@ -13,9 +13,9 @@
   grid-template-columns: auto auto auto;
   align-items: center;
   justify-items: center;
-  column-gap: 16px;
-  row-gap: 14px;
-  padding: 18px 24px;
+  column-gap: 10px;
+  row-gap: 10px;
+  padding: 14px 18px;
   border: 3px solid var(--color-sand-deep);
   border-radius: var(--radius-pebble);
   background:
@@ -41,9 +41,9 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-width: 112px;
-  height: 80px;
-  padding: 0.1em 14px 0;
+  min-width: 92px;
+  height: 68px;
+  padding: 0.1em 12px 0;
   border: 4px solid var(--color-sea);
   border-radius: var(--radius-pebble);
   background:
@@ -144,14 +144,24 @@
 
 /* ---------- skip rule ---------- */
 
-/* A sunshine felt tag (as the price tag), a stitched hop over the signed numeral. */
+/*
+ * The rule is a felt tag of its own: its paper card hugs it, so beside the kindergarten keys
+ * (the two-row pad leaves about 176 px) "+100" still stands at 48 px, unscaled.
+ */
+.ni-stimulus[data-kind="skip-rule"] {
+  padding: 8px 10px;
+}
+/*
+ * A sunshine felt tag (as the price tag): a stitched hop leading into the signed numeral on one
+ * low row, or (`data-stacked`, a narrow box) the hop over the numeral.
+ */
 .ni-skip {
   position: relative;
   display: inline-flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 2px;
-  padding: 8px 22px 12px;
+  gap: 6px;
+  padding: 6px 14px 6px 12px;
   border: 3px solid var(--color-sunshine-deep);
   border-radius: var(--radius-pebble);
   background:
@@ -159,6 +169,11 @@
     var(--color-sunshine-light);
   background-blend-mode: soft-light;
   box-shadow: var(--shadow-soft);
+}
+.ni-skip[data-stacked] {
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 12px 8px;
 }
 .ni-skip::before {
   content: "";
@@ -185,7 +200,8 @@
 .ni-skip__rule {
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: var(--text-numeral);
+  /* As large as the sentence's own numerals (72 px), so it stays at least 48 px where the sentence is scaled. */
+  font-size: var(--text-numeral-lg);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   line-height: 1;

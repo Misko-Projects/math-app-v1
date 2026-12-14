@@ -6781,3 +6781,93 @@ describe.each(PLACE_PARTS_VIEWPORTS)(
     });
   },
 );
+
+// #234: the pictures of numbers five grade 2 prompts say (the in/out table, digit cards, the
+// unitless rectangle, the count's rule) on the pier at the smallest supported screen, the family's
+// iPad and the tablet viewport, in kindergarten mode and text mode, at each template's widest and
+// narrowest values: the item fits, the picture is whole inside the stage, its numerals are at
+// least as large as the answer pad's digits as drawn, and it never shows the answer.
+const SAID_VIEWPORTS = ['960x600', '1180x820', '1280x800'] as const;
+const SAID_CASES: { id: string; params: Record<string, string | number>; pic: string }[] = [
+  { id: 'ALG.09.t3', params: { n: 9, arrange: 4 }, pic: '.ni-io' },
+  { id: 'ALG.09.t3', params: { n: 2, arrange: 7 }, pic: '.ni-io' },
+  { id: 'ALG.09.t4', params: { n: 9, arrange: 4 }, pic: '.ni-io' },
+  { id: 'ALG.09.t4', params: { n: 2, arrange: 7 }, pic: '.ni-io' },
+  { id: 'PUZ.06.t3', params: { d1: 2, d2: 3, d3: 8 }, pic: '.ni-dcards' },
+  { id: 'PUZ.06.t3', params: { d1: 9, d2: 8, d3: 7 }, pic: '.ni-dcards' },
+  { id: 'GEO.04.t4', params: { rows: 2, cols: 5 }, pic: '.ni-am' },
+  { id: 'GEO.04.t4', params: { rows: 5, cols: 2 }, pic: '.ni-am' },
+  { id: 'GEO.04.t4', params: { rows: 5, cols: 5 }, pic: '.ni-am' },
+  { id: 'GEO.04.t4', params: { rows: 2, cols: 2 }, pic: '.ni-am' },
+  { id: 'CNT.12.t3', params: { start: 345, step: 10, length: 2 }, pic: '.ni-skip' },
+  { id: 'CNT.12.t3', params: { start: 800, step: 100, length: 2 }, pic: '.ni-skip' },
+  { id: 'CNT.12.t3', params: { start: 1, step: 10, length: 1 }, pic: '.ni-skip' },
+];
+/** The numerals each picture draws (as the child sees them, after any scaling). */
+const SAID_NUMERALS = '.ni-io__cell, .ni-dcard, .ni-am__side, .ni-am__area, .ni-skip__rule';
+
+/** A glyph's drawn size: its font size times the scale it is drawn at. */
+const drawnFontPx = (el: HTMLElement): number =>
+  Number.parseFloat(getComputedStyle(el).fontSize) *
+  (el.offsetHeight > 0 ? el.getBoundingClientRect().height / el.offsetHeight : 1);
+
+describe.each(SAID_VIEWPORTS)(
+  'the #234 pictures fit the pier at %s, in both modes, numerals as large as the pad',
+  (viewport) => {
+    it('in/out table, digit cards, unitless rectangle and skip rule', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      for (const c of SAID_CASES) {
+        const template = content.store.graph.templates[c.id] as ItemTemplate;
+        const item = engine.generateItemFromParams(template, c.params);
+        const answers =
+          item.answer.kind === 'number'
+            ? [item.answer.value]
+            : item.answer.kind === 'numbers'
+              ? item.answer.values
+              : [];
+        for (const ageMode of ['k', 'g1-up'] as const) {
+          const at = `${c.id} ${JSON.stringify(c.params)} ${ageMode} at ${viewport}`;
+          show(item, ageMode);
+          expect(await measure(c.id), `${at}: ${describeParts()}`).toEqual([]);
+          const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+          const pic = stage?.querySelector<HTMLElement>(c.pic);
+          expect(pic, at).toBeTruthy();
+          if (!stage || !pic) continue;
+          const s = stage.getBoundingClientRect();
+          const r = pic.getBoundingClientRect();
+          expect(
+            r.left >= s.left - 1 &&
+              r.right <= s.right + 1 &&
+              r.top >= s.top - 1 &&
+              r.bottom <= s.bottom + 1,
+            `${at}: picture ${Math.round(r.width)}x${Math.round(r.height)} outside the stage`,
+          ).toBe(true);
+          // Numerals at least the answer pad's digits, as both are drawn.
+          const key = stage.querySelector<HTMLElement>('.ni-pad__key[data-key="5"], .ni-pad__key');
+          expect(key, at).toBeTruthy();
+          const padPx = key ? drawnFontPx(key) : 0;
+          const numerals = [...pic.querySelectorAll<HTMLElement>(SAID_NUMERALS)].filter(
+            (el) => (el.textContent ?? '').trim() !== '',
+          );
+          expect(numerals.length, at).toBeGreaterThan(0);
+          for (const el of numerals) {
+            expect
+              .soft(
+                drawnFontPx(el),
+                `${at}: "${el.textContent}" vs the pad ${padPx}; ${describeParts()}`,
+              )
+              .toBeGreaterThanOrEqual(padPx - 0.5);
+          }
+          // Never the answer.
+          const shown = (pic.textContent ?? '').match(/\d+/g)?.map(Number) ?? [];
+          for (const a of answers) expect(shown, `${at}: shows the answer ${a}`).not.toContain(a);
+          if (SHOTS.includes('said')) {
+            const name = `said-${c.id}-${Object.values(c.params).join('_')}-${ageMode}-${viewport}`;
+            await page.screenshot({ path: `__fit__/${name}.png` });
+          }
+        }
+      }
+    });
+  },
+);

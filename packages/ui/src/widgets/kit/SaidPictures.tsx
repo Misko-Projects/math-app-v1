@@ -42,7 +42,7 @@ export const skipRuleText = (by: number): string => `${by < 0 ? '−' : '+'}${Ma
 /** A stitched arrow from what goes in to what comes out (the "gives" of the prompt). */
 function GivesArrow() {
   return (
-    <svg className="ni-io__arrow" viewBox="0 0 56 24" width={56} height={24} aria-hidden="true">
+    <svg className="ni-io__arrow" viewBox="0 0 56 24" width={44} height={19} aria-hidden="true">
       <path d="M4 12 H46" className="ni-io__shaft" />
       <path d="M38 4 L50 12 L38 20" className="ni-io__head" />
     </svg>
@@ -110,14 +110,28 @@ export function DigitCardsView({ digits, label }: { digits: readonly number[]; l
 /**
  * A count's rule (CNT.12.t3 "count on by 10"): a sunshine felt tag with a stitched hop over its
  * signed numeral, "+10", drawn beside the boxes. The numeral is the rule a non-reader uses; the
- * sentence is only its accessible name.
+ * sentence is only its accessible name. `stacked`: the hop over the numeral, for a narrow box (the
+ * kindergarten keys leave about 176 px beside them); otherwise the hop leads into the numeral on
+ * one low row, so a short box above the sentence keeps the numeral at 48 px.
  */
-export function SkipRuleView({ by, label }: { by: number; label?: string }) {
+export function SkipRuleView({
+  by,
+  label,
+  stacked = false,
+}: {
+  by: number;
+  label?: string;
+  stacked?: boolean;
+}) {
   const t = useNarrationText();
   const described = describeSkipRule(t, by);
   return (
-    <div className="ni-skip" {...pictureProps(label ? `${label}: ${described}` : described)}>
-      <svg className="ni-skip__hop" viewBox="0 0 96 32" width={96} height={32} aria-hidden="true">
+    <div
+      className="ni-skip"
+      data-stacked={stacked ? 'true' : undefined}
+      {...pictureProps(label ? `${label}: ${described}` : described)}
+    >
+      <svg className="ni-skip__hop" viewBox="0 0 96 32" width={66} height={22} aria-hidden="true">
         <path d="M8 28 Q48 -6 84 24" className="ni-skip__arc" />
         <path d="M74 20 L86 27 L88 13" className="ni-skip__tip" />
       </svg>

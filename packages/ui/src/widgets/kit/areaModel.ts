@@ -29,11 +29,16 @@ export const AREA_MODEL_INSIDE_W = 184;
  * inside is only "?".
  */
 export const BARE_NUMERAL_PX = 48;
-/** The row above for "5" at 48 px; the column beside for "10" at 48 px, 16 px clear. */
-export const BARE_TOP = 64;
-export const BARE_LEFT = 80;
-/** The "?" inside at 48 px, with room inside the felt edge. */
-export const BARE_INSIDE = 72;
+/** The row above for "5" at 48 px, 8 px clear; the column beside for "10" (about 54 px), 16 px clear. */
+export const BARE_TOP = 56;
+export const BARE_LEFT = 72;
+/** The "?" inside at 48 px, inside the 3 px felt edge. */
+export const BARE_INSIDE = 56;
+/**
+ * The most px a unit is drawn with no unit: the rectangle is a structure, not a size, so it stays
+ * small enough (5 rows: 140 px) that the question is never scaled and its numerals stay 48 px.
+ */
+export const BARE_UNIT_MAX = 28;
 
 export interface AreaModelLayout {
   /** px per unit of length, the same across and down. */
@@ -57,7 +62,11 @@ export function layoutAreaModel(
   const bare = spec.unit === 'none';
   const left = bare ? BARE_LEFT : AREA_MODEL_LEFT;
   const top = bare ? BARE_TOP : AREA_MODEL_TOP;
-  const fit = Math.min((maxWidth - left) / spec.w, (maxHeight - top) / spec.h, AREA_MODEL_UNIT_MAX);
+  const fit = Math.min(
+    (maxWidth - left) / spec.w,
+    (maxHeight - top) / spec.h,
+    bare ? BARE_UNIT_MAX : AREA_MODEL_UNIT_MAX,
+  );
   const need = bare
     ? BARE_INSIDE / Math.min(spec.w, spec.h)
     : Math.max(AREA_MODEL_INSIDE_W / spec.w, AREA_MODEL_INSIDE_H / spec.h);

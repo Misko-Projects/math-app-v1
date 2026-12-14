@@ -453,7 +453,8 @@ export function StimulusView({
     case 'skip-rule':
       return (
         <div className={cls} data-kind="skip-rule">
-          <SkipRuleView by={spec.by} label={label} />
+          {/* A box narrower than about its height (beside the kindergarten keys): the hop on top. */}
+          <SkipRuleView by={spec.by} label={label} stacked={maxWidth < 1.4 * maxHeight} />
         </div>
       );
     default: {
