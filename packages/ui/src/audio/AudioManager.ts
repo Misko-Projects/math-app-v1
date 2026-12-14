@@ -193,6 +193,8 @@ export class WebAudioManager implements AudioManager {
   #desiredMusic: MusicId | null = null;
   /** True while `#applyMusic` waits for the music engine to load. */
   #musicLoading = false;
+  /** Removes the listeners that retry a failed music load (`#retryMusicLater`). */
+  #unretryMusic: (() => void) | null = null;
 
   constructor(opts: WebAudioManagerOptions) {
     this.#opts = opts;
@@ -380,6 +382,7 @@ export class WebAudioManager implements AudioManager {
     this.#music = null;
     this.#detach?.();
     this.#resumeOnTap(false);
+    this.#unretryMusic?.();
     this.#detach = null;
     const ctx = this.#ctx;
     this.#ctx = null;
@@ -871,8 +874,32 @@ export class WebAudioManager implements AudioManager {
       (e: unknown) => {
         this.#musicLoading = false;
         this.#warnOnce(`audio: the music could not load (${String(e)})`);
+        if (!this.#disposed) this.#retryMusicLater();
       },
     );
+  }
+
+  /**
+   * After a failed load, the wanted track (whatever it is by then) is tried again on the next tap
+   * or when the browser is back online, so a screen that stays open does not stay silent.
+   */
+  #retryMusicLater(): void {
+    this.#unretryMusic?.();
+    const doc = (globalThis as { document?: Document }).document;
+    const win = globalThis as { addEventListener?: Window['addEventListener'] } & {
+      removeEventListener?: Window['removeEventListener'];
+    };
+    const retry = () => {
+      this.#unretryMusic?.();
+      if (!this.#disposed) this.#applyMusic();
+    };
+    for (const t of TAP_EVENTS) doc?.addEventListener(t, retry, { capture: true });
+    win.addEventListener?.('online', retry);
+    this.#unretryMusic = () => {
+      this.#unretryMusic = null;
+      for (const t of TAP_EVENTS) doc?.removeEventListener(t, retry, { capture: true });
+      win.removeEventListener?.('online', retry);
+    };
   }
 
   #loadNarration(): Promise<NarrationJson> {

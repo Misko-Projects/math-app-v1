@@ -919,6 +919,44 @@ describe('volumes, music switch and SFX', () => {
     }
   });
 
+  it('retries a music engine that failed to load on the next tap, and starts the track', async () => {
+    vi.resetModules();
+    let fail = true;
+    vi.doMock('./music/player', async (importOriginal) => {
+      if (fail) throw new Error('offline');
+      return importOriginal();
+    });
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    vi.stubGlobal('document', doc);
+    try {
+      const fresh = await import('./AudioManager');
+      const ctx = new FakeAudioContext();
+      const warnings: string[] = [];
+      const manager = fresh.createAudioManager({
+        narration: narrationFixture,
+        createContext: () => asAudioContext(ctx),
+        speech: new FakeSpeech(),
+        timers: inertTimers(),
+        warn: (m) => warnings.push(m),
+      });
+      await manager.unlock();
+      manager.music('festival');
+      await vi.waitFor(() => expect(warnings.some((w) => w.includes('could not load'))).toBe(true));
+      const { music } = buses(ctx);
+      const reachesMusic = () =>
+        ctx.nodes.some((n) => n !== music && n.kind !== 'destination' && n.reaches(music));
+      expect(reachesMusic()).toBe(false);
+      fail = false;
+      doc.dispatchEvent(new Event('click'));
+      await vi.waitFor(() => expect(reachesMusic()).toBe(true));
+      expect(manager.musicTrack).toBe('festival');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.doUnmock('./music/player');
+      vi.resetModules();
+    }
+  });
+
   it('silences the track while music is switched off and resumes it after', async () => {
     const play = vi.spyOn(MusicPlayer.prototype, 'play');
     const { manager } = await setup();
