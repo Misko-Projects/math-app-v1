@@ -1307,27 +1307,42 @@ describe('issue #235 edge cases', () => {
     const { manager, ctx } = await setup({
       isQueuedKey: (key) => key === 'game.guide.welcome' || key.startsWith('fb.'),
     });
+    void manager.say('p.count.how-many');
+    await flush();
     let settled = false;
     void manager.say('game.guide.welcome').then(() => {
       settled = true;
     });
     await flush();
-    expect(labels(clipSources(ctx))).toEqual(['game.guide.welcome#0']);
+    // The custom predicate still queues: the welcome waits for the prompt instead of cutting it.
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0']);
+    expect(clipSources(ctx)[0]?.stoppedAt).toBeNull();
+    for (let i = 0; i < 200 && clipSources(ctx).length < 2; i++) {
+      ctx.advance(0.1);
+      await flush();
+    }
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0', 'game.guide.welcome#0']);
+    // ...but queueing it does not protect it.
     manager.cancelSpeech({ keepFeedback: true });
     await flush();
     expect(settled).toBe(true);
-    expect(clipSources(ctx)[0]?.stoppedAt).not.toBeNull();
+    expect(clipSources(ctx)[1]?.stoppedAt).not.toBeNull();
   });
 
   it('a feedback line the custom isQueuedKey does not queue is still kept by keepFeedback', async () => {
     const { manager, ctx } = await setup({ isQueuedKey: () => false });
+    void manager.say('p.count.how-many');
+    await flush();
     void manager.say('fb.retry');
     await flush();
+    // Not queued: the feedback line cuts the prompt in progress.
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0', 'fb.retry#0']);
+    expect(clipSources(ctx)[0]?.stoppedAt).not.toBeNull();
     manager.cancelSpeech({ keepFeedback: true });
     ctx.advance(5);
     await flush();
-    expect(labels(clipSources(ctx))).toEqual(['fb.retry#0']);
-    expect(clipSources(ctx)[0]?.stoppedAt).toBeNull();
+    expect(labels(clipSources(ctx))).toEqual(['p.count.how-many#0', 'fb.retry#0']);
+    expect(clipSources(ctx)[1]?.stoppedAt).toBeNull();
   });
 
   it('a state listener that disposes on an interruption leaves no tap listener armed', async () => {
