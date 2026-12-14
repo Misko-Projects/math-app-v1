@@ -410,9 +410,9 @@ function problems(what: string, kindergarten: boolean): string[] {
     const r = layoutBox(row);
     if (Math.abs(b.l - r.l) > SLACK || Math.abs(b.r - r.r) > SLACK)
       say(`card ${i}: the bubble spans ${px(b.l)}–${px(b.r)}, its row ${px(r.l)}–${px(r.r)}`);
-    const cells = Array.from(c.bubble.querySelector(':scope > .flex-wrap')?.children ?? []).map(
-      (el) => el.getBoundingClientRect(),
-    );
+    const cells = Array.from(
+      c.bubble.querySelector('.ni-bubble__pictures > .flex-wrap')?.children ?? [],
+    ).map((el) => el.getBoundingClientRect());
     const lines = new Map<number, DOMRect[]>();
     for (const cell of cells) {
       const key = Math.round(cell.top);
