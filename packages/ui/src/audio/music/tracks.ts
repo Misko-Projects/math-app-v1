@@ -45,45 +45,9 @@
  * - everywhere: `-` holds the previous note, `.` is a rest.
  */
 
-export const MUSIC_IDS = [
-  'island',
-  'festival',
-  'sunset',
-  'workshop.shore',
-  'workshop.harbor',
-  'workshop.garden',
-  'workshop.town',
-] as const;
+import type { KnownMusicId } from './catalog';
 
-export type KnownMusicId = (typeof MUSIC_IDS)[number];
-
-const known: ReadonlySet<string> = new Set(MUSIC_IDS);
-
-export function isKnownMusic(id: string): id is KnownMusicId {
-  return known.has(id);
-}
-
-export const MUSIC_CATALOG: Record<KnownMusicId, { label: string; use: string }> = {
-  island: { label: 'Island loop', use: 'The island hub' },
-  festival: { label: 'Festival theme', use: 'Festivals and celebrations' },
-  sunset: { label: 'Sunset theme', use: 'Winding down at the end of a session' },
-  'workshop.shore': {
-    label: 'Shore workshops',
-    use: 'Road Crew, Lantern Grove, Treasure Beach, Practice Pier',
-  },
-  'workshop.harbor': {
-    label: 'Harbor workshops',
-    use: "Ten-Boat Dock, Brick Factory, Builder's Yard",
-  },
-  'workshop.garden': {
-    label: 'Garden workshops',
-    use: 'Garden Terraces, Bakery, Rhythm Orchard',
-  },
-  'workshop.town': {
-    label: 'Town workshops',
-    use: 'Market, Clock Tower & Ferry, Weigh Station, Puzzle Tower',
-  },
-};
+export { isKnownMusic, type KnownMusicId, MUSIC_CATALOG, MUSIC_IDS } from './catalog';
 
 export type InstrumentId =
   | 'marimba'

@@ -28,8 +28,8 @@ import {
   type PhrasePart,
   type SfxId,
 } from '@number-island/shared';
-import { MusicPlayer } from './music/player';
-import { isKnownMusic } from './music/tracks';
+import { isKnownMusic } from './music/catalog';
+import type { MusicPlayer } from './music/player';
 import { type LinePlan, planLine, planPhrases } from './narration';
 import {
   type AudioSettings,
@@ -43,6 +43,30 @@ import { playSfx, type SfxVoice } from './sfx/synth';
 import { createWebSpeech, type SpeechBackend } from './speech';
 
 export type AudioState = 'locked' | 'running' | 'unavailable';
+
+type MusicEngine = typeof import('./music/player');
+let musicEngine: MusicEngine | null = null;
+let musicLoad: Promise<MusicEngine> | null = null;
+
+/**
+ * Loads the music engine (the player, sequencer, instruments and track recipes), which is not in
+ * the initial JS (02 §6). The manager starts it when it creates its AudioContext, inside the first
+ * tap, and the app also warms it while idle, so it is normally there before the first track. A
+ * failed load is retried by the next call.
+ */
+export function loadMusic(): Promise<void> {
+  musicLoad ??= import('./music/player').then(
+    (engine) => {
+      musicEngine = engine;
+      return engine;
+    },
+    (e: unknown) => {
+      musicLoad = null;
+      throw e;
+    },
+  );
+  return musicLoad.then(() => undefined);
+}
 
 export type AudioEvent =
   | { type: 'state'; state: AudioState }
@@ -167,6 +191,8 @@ export class WebAudioManager implements AudioManager {
   #untap: (() => void) | null = null;
   #music: MusicPlayer | null = null;
   #desiredMusic: MusicId | null = null;
+  /** True while `#applyMusic` waits for the music engine to load. */
+  #musicLoading = false;
 
   constructor(opts: WebAudioManagerOptions) {
     this.#opts = opts;
@@ -705,6 +731,9 @@ export class WebAudioManager implements AudioManager {
     }
     if (!ctx) return null;
     this.#ctx = ctx;
+    // Music can play from now on: fetch its engine unless the app's idle warm-up already has. A
+    // failure is reported when a track is wanted (`#awaitMusicEngine`).
+    loadMusic().catch(() => {});
     const compressor = ctx.createDynamicsCompressor();
     // A soft safety limiter: transparent at normal levels, rounds off any stacked peaks.
     compressor.threshold.value = -10;
@@ -821,9 +850,29 @@ export class WebAudioManager implements AudioManager {
     const want = this.#settings.musicEnabled && !this.#hidden ? this.#desiredMusic : null;
     if (!this.#music) {
       if (want === null) return;
-      this.#music = new MusicPlayer(ctx, buses.music, { timers: this.#timers });
+      if (!musicEngine) {
+        this.#awaitMusicEngine();
+        return;
+      }
+      this.#music = new musicEngine.MusicPlayer(ctx, buses.music, { timers: this.#timers });
     }
     this.#music.play(want);
+  }
+
+  /** Applies the music again once the engine has loaded (whatever is wanted by then). */
+  #awaitMusicEngine(): void {
+    if (this.#musicLoading) return;
+    this.#musicLoading = true;
+    loadMusic().then(
+      () => {
+        this.#musicLoading = false;
+        if (!this.#disposed) this.#applyMusic();
+      },
+      (e: unknown) => {
+        this.#musicLoading = false;
+        this.#warnOnce(`audio: the music could not load (${String(e)})`);
+      },
+    );
   }
 
   #loadNarration(): Promise<NarrationJson> {
