@@ -1,7 +1,7 @@
 import type { StimulusSpec } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { BAR_H, pieceNeed, ROW_GAP } from './barModel';
+import { barHeight, pieceNeed, ROW_GAP } from './barModel';
 import { StimulusView } from './StimulusView';
 
 /**
@@ -29,15 +29,17 @@ async function check(root: HTMLElement, unknown: number, pieces: number) {
   for (const p of ps) {
     // Review #134: each piece is drawn at exactly its layout size (no shared numeral style grows it).
     const r = p.getBoundingClientRect();
-    await expect(Math.abs(r.height - BAR_H)).toBeLessThanOrEqual(1);
+    // #238: 48 px numerals (a two-step model 40), the bar as tall as they need.
+    const px = Number.parseFloat(getComputedStyle(p).fontSize);
+    await expect(Math.abs(r.height - barHeight(px))).toBeLessThanOrEqual(1);
     await expect(Math.abs(r.width - Number.parseFloat(p.style.width))).toBeLessThanOrEqual(1);
     await expect(p.getBoundingClientRect().width).toBeGreaterThanOrEqual(
-      pieceNeed(p.textContent ?? '') - 1,
+      pieceNeed(p.textContent ?? '', px) - 1,
     );
-    await expect(Number.parseFloat(getComputedStyle(p).fontSize)).toBeGreaterThanOrEqual(32);
+    await expect(px).toBeGreaterThanOrEqual(40);
   }
   for (const w of root.querySelectorAll<HTMLElement>('.ni-bar__whole'))
-    await expect(Number.parseFloat(getComputedStyle(w).fontSize)).toBeGreaterThanOrEqual(32);
+    await expect(Number.parseFloat(getComputedStyle(w).fontSize)).toBeGreaterThanOrEqual(40);
   await expect(root.textContent ?? '').not.toMatch(new RegExp(`\\b${unknown}\\b`));
   await expect(within(root).getAllByText('?').length).toBeGreaterThanOrEqual(1);
 }

@@ -58,7 +58,8 @@ describe('bar model layout (#17 slice 4d)', () => {
     (_, spec) => {
       for (const maxWidth of [300, 720]) {
         const l = layoutBarModel(spec, maxWidth);
-        for (const p of l.pieces) expect(p.w).toBeGreaterThanOrEqual(pieceNeed(p.label) - 0.5);
+        for (const p of l.pieces)
+          expect(p.w).toBeGreaterThanOrEqual(pieceNeed(p.label, l.numeralPx) - 0.5);
         expect(l.w).toBe(Math.max(l.minWidth, maxWidth));
       }
     },

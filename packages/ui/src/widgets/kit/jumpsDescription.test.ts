@@ -2,7 +2,7 @@ import { resetContent } from '@number-island/engine';
 import type { GeneratedItem, StimulusSpec } from '@number-island/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { shippedItems } from '../shippedItems';
-import { jumpsDescription } from './StimulusView';
+import { jumpsDescription } from './pictureNames';
 
 // Content walk (Refs #35): every shipped picture of jumps on a number line has words for a
 // screen reader (start, jump size and count), and never the landing.
