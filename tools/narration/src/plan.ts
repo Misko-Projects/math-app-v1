@@ -108,6 +108,8 @@ export function clipHash(parts: {
   styleText: string;
   text: string;
   encoding: string;
+  /** A deliberate re-render (voices.yaml `gemini.takes`); absent for the first take. */
+  take?: number;
 }): string {
   const payload = JSON.stringify([
     parts.provider,
@@ -116,6 +118,8 @@ export function clipHash(parts: {
     parts.styleText,
     parts.text,
     parts.encoding,
+    // Only a later take changes the payload, so every first take keeps its hash.
+    ...(parts.take !== undefined && parts.take > 1 ? [parts.take] : []),
   ]);
   return createHash('sha256').update(payload).digest('hex').slice(0, 16);
 }
@@ -169,6 +173,7 @@ export function planClips({ narration, styles, config, provider, encoding }: Pla
       styleText,
       text,
       encoding: encoding.tag,
+      take: provider === 'gemini' ? config.gemini.takes?.[text] : undefined,
     });
     return { id, text, voice, style, voiceName: name, styleText, hash, file: hash + encoding.ext };
   };
