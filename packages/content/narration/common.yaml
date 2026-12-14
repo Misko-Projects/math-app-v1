@@ -1190,7 +1190,7 @@ gen.pv.number.tens:
 gen.pv.number.hundreds:
   text: "{count|word}."
 gen.pv.number.thousands:
-  text: "The thousands: {count}."
+  text: "{count|word}."
   level: "2"
 gen.pv.number.split-tens:
   text: "Split one ten into ten ones."
@@ -1299,18 +1299,18 @@ gen.pv.regroup.is:
 gen.mda.addsub.start:
   text: "Start at {a}."
 gen.mda.addsub.add-tens:
-  text: "Put in {count} tens."
+  text: "Put in {count|word}."
 gen.mda.addsub.add-ones:
-  text: "Put in {count} ones."
+  text: "Put in {count|word}."
 gen.mda.addsub.take-tens:
-  text: "Take away {count} tens."
+  text: "Take away {count|word}."
 gen.mda.addsub.take-ones:
-  text: "Take away {count} ones."
+  text: "Take away {count|word}."
 gen.mda.addsub.add-hundreds:
-  text: "Put in {count} hundreds."
+  text: "Put in {count|word}."
   level: "2"
 gen.mda.addsub.take-hundreds:
-  text: "Take away {count} hundreds."
+  text: "Take away {count|word}."
   level: "2"
 gen.mda.addsub.join-ones:
   text: "Put the ones together."

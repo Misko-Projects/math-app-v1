@@ -597,8 +597,45 @@ word.unequal-parts:
 # place-value parts (Refs #36): a count and its place said as one clip, number first, so
 # "3 tens and 13 ones" is a few clips that join where a person pauses ({tensPart|word}). The
 # warm style of the lines they sit in, not the brisk clip style. Every count pv.number and
-# pv.regroup can name: hundreds 0-9, tens 0-19 (a split hundred leaves up to 19 tens), ones 0-19
-# (pv/parts.ts PART_COUNT_MAX). Then the rods and small cubes dec.place puts in, 1-9 each.
+# pv.regroup can name: thousands 1-9 (Refs #237), hundreds 0-9, tens 0-19 (a split hundred leaves
+# up to 19 tens), ones 0-19 (pv/parts.ts PART_COUNT_MAX). Then the rods and small cubes dec.place
+# puts in, 1-9 each.
+word.thousands-1:
+  text: "1 thousand"
+  style: warm
+  level: "2"
+word.thousands-2:
+  text: "2 thousands"
+  style: warm
+  level: "2"
+word.thousands-3:
+  text: "3 thousands"
+  style: warm
+  level: "2"
+word.thousands-4:
+  text: "4 thousands"
+  style: warm
+  level: "2"
+word.thousands-5:
+  text: "5 thousands"
+  style: warm
+  level: "2"
+word.thousands-6:
+  text: "6 thousands"
+  style: warm
+  level: "2"
+word.thousands-7:
+  text: "7 thousands"
+  style: warm
+  level: "2"
+word.thousands-8:
+  text: "8 thousands"
+  style: warm
+  level: "2"
+word.thousands-9:
+  text: "9 thousands"
+  style: warm
+  level: "2"
 word.hundreds-0:
   text: "0 hundreds"
   style: warm
