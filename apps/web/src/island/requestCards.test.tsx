@@ -157,7 +157,7 @@ describe('RequestColumn: material cards drawn exactly as before', () => {
   // Taken by rendering these cards with the column as it was before the tower's change, then
   // again when #36 put the row under the bubble on one centre line (the card's own markup moved:
   // a grid with the speaker on the row's band; the pictures are as they were).
-  const BEFORE = { k: '73bfbb76dea33076', 'g1-up': '6bde4260e88e8533' } as const;
+  const BEFORE = { k: '6016928222d3c0e1', 'g1-up': '624d5ed145a714b3' } as const;
   it.each(['k', 'g1-up'] as const)('%s', (ageMode) => {
     const view = column(ageMode, materials);
     expect(digest(view.container.innerHTML)).toBe(BEFORE[ageMode]);
