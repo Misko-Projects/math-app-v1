@@ -586,8 +586,7 @@ function problems(what: string, kindergarten: boolean): string[] {
   const cornerEl = one('[data-testid="home-corner"]');
   const wrapped = cornerEl?.dataset.crowd === '3';
   if (wrapped) say(`the corner's row wraps at ${W}x${H}`);
-  const lines = (list: HTMLElement[]) =>
-    wrapped && cornerEl ? flexLines(cornerEl, list) : [list];
+  const lines = (list: HTMLElement[]) => (wrapped && cornerEl ? flexLines(cornerEl, list) : [list]);
   const [foot = [], ...upper] = lines(bottom);
   for (const l of upper) spread(`${what}: a wrapped line of the corner`, line(l), out);
   // Portrait: "more" stands at the column's foot, 12 px over the corner's row; the gate keeps the
@@ -613,7 +612,8 @@ function problems(what: string, kindergarten: boolean): string[] {
     for (let i = 1; i < items.length; i += 1) {
       const gap = (items[i] as DOMRect).left - (items[i - 1] as DOMRect).right;
       const want = i === 1 && !kindergarten ? 24 : 12;
-      if (Math.abs(gap - want) > SLACK) say(`the corner's item ${i} is ${px(gap)} px from the last`);
+      if (Math.abs(gap - want) > SLACK)
+        say(`the corner's item ${i} is ${px(gap)} px from the last`);
     }
   }
   // Targets side by side keep 12 px between them (06 §4): "more" and the gate, the corner's last
