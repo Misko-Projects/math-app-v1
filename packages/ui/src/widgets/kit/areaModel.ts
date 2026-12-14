@@ -152,19 +152,21 @@ export function layoutSplitAreaModel(
   const h = Math.max(SPLIT_H_MIN, Math.min(SPLIT_H_MAX, maxHeight - AREA_MODEL_TOP));
   let widths: number[];
   let k = 0;
+  const need = split.parts.map((p) =>
+    Math.max(
+      SPLIT_PART_MIN,
+      numeralWidthPx(fmt(p)) + 2 * SPLIT_PAD,
+      // Room for the product even where none is written, so the hint picture (one product
+      // written in) has the same parts as the question's.
+      numeralWidthPx(fmt(p * spec.h)) + 2 * SPLIT_PAD,
+    ),
+  );
   if (split.scale === 'true') {
-    k = room / spec.w;
+    // The box's scale, but never a part narrower than its labels need (#238: 48 px numerals): a
+    // picture wider than its box is scaled down whole by its caller, its labels never collide.
+    k = Math.max(room / spec.w, ...split.parts.map((p, i) => (need[i] as number) / p));
     widths = split.parts.map((p) => p * k);
   } else {
-    const need = split.parts.map((p) =>
-      Math.max(
-        SPLIT_PART_MIN,
-        numeralWidthPx(fmt(p)) + 2 * SPLIT_PAD,
-        // Room for the product even where none is written, so the hint picture (one product
-        // written in) has the same parts as the question's.
-        numeralWidthPx(fmt(p * spec.h)) + 2 * SPLIT_PAD,
-      ),
-    );
     widths = [...need];
     for (let i = widths.length - 2; i >= 0; i--) {
       widths[i] = Math.max(widths[i] as number, (widths[i + 1] as number) + SPLIT_STEP);
