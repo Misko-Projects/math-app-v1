@@ -255,7 +255,7 @@ test('a child plays a Garden Terraces request with wrong and right answers: the 
       true,
     );
     carrots = made;
-    await expect(tray).toHaveAccessibleName(`Your veggies: ${carrots}`);
+    await expect(tray).toHaveAccessibleName(carrots === 1 ? '1 veggie' : `${carrots} veggies`);
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(splits.length, 'a right answer showed the fence split').toBeGreaterThan(0);

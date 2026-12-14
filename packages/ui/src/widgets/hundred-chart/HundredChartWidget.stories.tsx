@@ -917,7 +917,7 @@ export const PatternGivenG1Tablet: Story = {
     await expectHcFits(canvasElement, root, 'g1-up');
     await expect(givenCells(root)).toEqual([2, 4, 6]);
     for (const n of [2, 4, 6]) await expectGivenLook(root, n);
-    await expect(within(root).getByRole('button', { name: 'In the pattern: 4' })).toBe(
+    await expect(within(root).getByRole('button', { name: '4 is in the pattern' })).toBe(
       cell(root, 4),
     );
     await expect(cell(root, 4)).not.toHaveAttribute('aria-pressed');
@@ -1046,7 +1046,7 @@ export const PatternGivenKPortrait: Story = {
     await expectHcFits(canvasElement, root, 'k');
     await expect(givenCells(root)).toEqual([2, 4, 6]);
     for (const n of [2, 4, 6]) await expectGivenLook(root, n);
-    await expect(cell(root, 4)).toHaveTextContent('In the pattern: 4');
+    await expect(cell(root, 4)).toHaveTextContent('4 is in the pattern');
     const markBtn = within(root).getByRole('button', { name: 'Mark it' });
     await typeKeys(root, '4');
     clearSpies(audio);

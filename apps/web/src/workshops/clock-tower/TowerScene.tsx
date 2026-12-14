@@ -20,7 +20,7 @@ import { type ArtProps, materialArt, useNarrationText } from '@number-island/ui'
 import type { ComponentType, CSSProperties } from 'react';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import './tower.css';
 
 // ---------------------------------------------------------------- colours and sizes
@@ -386,7 +386,7 @@ export function TicketTray({
   hop?: boolean;
   Ticket?: ComponentType<ArtProps>;
 }) {
-  const label = useNarrationText()('ui.tower.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.tower.tray', made), { n: made });
   const count = Math.max(total, made);
   const groups = Array.from({ length: Math.ceil(count / 5) }, (_, g) =>
     Array.from({ length: Math.min(5, count - g * 5) }, (_, k) => g * 5 + k),

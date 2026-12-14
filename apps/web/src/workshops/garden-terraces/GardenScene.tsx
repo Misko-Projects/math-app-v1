@@ -23,7 +23,7 @@ import { materialArtFor, useNarrationText } from '@number-island/ui';
 import type { CSSProperties, ReactNode } from 'react';
 import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import { type BedSplit, type GardenView, gardenView } from './bed';
 import './garden.css';
 
@@ -538,7 +538,7 @@ export function CarrotTray({
   wobbleKey?: string | number;
   hop?: boolean;
 }) {
-  const label = useNarrationText()('ui.garden.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.garden.tray', made), { n: made });
   const count = Math.max(total, made);
   const groups = Array.from({ length: Math.ceil(count / 5) }, (_, g) =>
     Array.from({ length: Math.min(5, count - g * 5) }, (_, k) => g * 5 + k),

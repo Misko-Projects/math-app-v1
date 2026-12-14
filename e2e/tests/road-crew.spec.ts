@@ -82,7 +82,7 @@ test('a child plays a Road Crew request with a wrong answer: stones, the parade,
       dealt = true;
       expect(now).toBe(stones);
     }
-    await expect(tray).toHaveAccessibleName(`Your stones: ${stones}`);
+    await expect(tray).toHaveAccessibleName(stones === 1 ? '1 stone' : `${stones} stones`);
   };
 
   await test.step('the request, task by task: the lesson in-world, a wrong answer, stones for right ones', async () => {

@@ -23,7 +23,7 @@ import {
 import type { CSSProperties } from 'react';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import { type BoatView, boatView, crossing, SEATS } from './boat';
 import './dock.css';
 
@@ -389,7 +389,7 @@ export function PlankTray({
   wobbleKey?: string | number;
   hop?: boolean;
 }) {
-  const label = useNarrationText()('ui.dock.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.dock.tray', made), { n: made });
   const count = Math.max(total, made);
   return (
     <div

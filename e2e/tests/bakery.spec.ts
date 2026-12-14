@@ -310,7 +310,9 @@ test('a child plays a Bakery request with wrong and right answers: flat bread, t
       true,
     );
     loaves = made;
-    await expect(tray).toHaveAccessibleName(`Your bread: ${loaves}`);
+    await expect(tray).toHaveAccessibleName(
+      loaves === 1 ? '1 loaf of bread' : `${loaves} loaves of bread`,
+    );
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(leftovers.length, 'a right share showed the seagull').toBeGreaterThan(0);

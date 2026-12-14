@@ -29,9 +29,9 @@ const LINES: Record<string, string> = {
   'ui.widget.pvc.name': 'Place-value chart.',
   'ui.widget.pvc.cell': '{place}: {d}.',
   'ui.widget.pvc.add':
-    'Place-value chart: {a} plus {b}, written in columns, with an answer row under them.',
+    '{a} plus {b}, written in columns on a place-value chart, with an answer row under them.',
   'ui.widget.pvc.take':
-    'Place-value chart: {a} minus {b}, written in columns, with an answer row under them.',
+    '{a} minus {b}, written in columns on a place-value chart, with an answer row under them.',
   'ui.widget.pvc.marked': 'The {place} column is marked.',
 };
 const t = (key: string, vars: Record<string, string | number> = {}) =>
@@ -121,12 +121,12 @@ describe('describePvChart', () => {
   it('the column algorithm names both numbers, grouped, and never the answer', () => {
     const add = name({ kind: 'pv-chart', places: 6, rows: [482596, 359748], op: '+' });
     expect(add).toBe(
-      'Place-value chart: 482,596 plus 359,748, written in columns, with an answer row under them.',
+      '482,596 plus 359,748, written in columns on a place-value chart, with an answer row under them.',
     );
     expect(add).not.toContain('842,344');
     const take = name({ kind: 'pv-chart', places: 4, rows: [9732, 9480], op: '-' });
     expect(take).toBe(
-      'Place-value chart: 9,732 minus 9,480, written in columns, with an answer row under them.',
+      '9,732 minus 9,480, written in columns on a place-value chart, with an answer row under them.',
     );
   });
 });

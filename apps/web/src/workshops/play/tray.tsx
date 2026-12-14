@@ -15,6 +15,14 @@ export function rewardUnits(materials: Readonly<Record<string, number | undefine
   return Object.values(materials).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 }
 
+/**
+ * The narration key of a tray's label for a count, number first (Refs #237): `<key>` says
+ * "3 stones", and its `<key>-one` line says "1 stone".
+ */
+export function trayLabelKey(key: string, n: number): string {
+  return n === 1 ? `${key}-one` : key;
+}
+
 // ---------------------------------------------------------------- the pieces shown
 
 /**

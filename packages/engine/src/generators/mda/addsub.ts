@@ -239,7 +239,7 @@ export function mdaFeatures(p: ParamValues): Record<string, number> {
 
 const say = (
   key: string,
-  vars: Record<string, number>,
+  vars: Record<string, number | string>,
   action?: LessonStep['action'],
 ): LessonStep =>
   action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };

@@ -20,7 +20,7 @@ import { Pebbling, useNarrationText } from '@number-island/ui';
 import type { CSSProperties } from 'react';
 import { Beads, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import { type BeachView, beachView, rays } from './closeness';
 import './beach.css';
 
@@ -400,7 +400,7 @@ export function GemTray({
   wobbleKey?: string | number;
   hop?: boolean;
 }) {
-  const label = useNarrationText()('ui.beach.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.beach.tray', made), { n: made });
   const count = Math.max(total, made);
   return (
     <div

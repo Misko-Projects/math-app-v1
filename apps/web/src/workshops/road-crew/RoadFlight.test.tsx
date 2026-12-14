@@ -14,8 +14,10 @@ import { RoadCrewBottom, StoneFlight } from './RoadCrewScene';
 
 const TEXT: Record<string, string> = {
   'ui.pier.progress': 'How many are done',
-  'ui.roadcrew.tray': 'Your stones: {n}',
-  'ui.grove.tray': 'Your lanterns: {n}',
+  'ui.roadcrew.tray': '{n} stones',
+  'ui.roadcrew.tray-one': '1 stone',
+  'ui.grove.tray': '{n} lanterns',
+  'ui.grove.tray-one': '1 lantern',
 };
 
 let host: HTMLDivElement;

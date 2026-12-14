@@ -21,7 +21,7 @@ import { FracNumeral, ObjectSprite, SeagullArt } from '@number-island/ui/scene-a
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Beads, mayRetry, type PlayGround } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
-import { TrayFlight, type TrayTally, trayCheers, useTrayTally } from '../play/tray';
+import { TrayFlight, type TrayTally, trayCheers, trayLabelKey, useTrayTally } from '../play/tray';
 import { type BakeryView, bakeryView } from './counter';
 import './bakery.css';
 
@@ -453,7 +453,7 @@ export function BreadTray({
   wobbleKey?: string | number;
   hop?: boolean;
 }) {
-  const label = useNarrationText()('ui.bakery.tray', { n: made });
+  const label = useNarrationText()(trayLabelKey('ui.bakery.tray', made), { n: made });
   const count = Math.max(total, made);
   const groups = Array.from({ length: Math.ceil(count / 5) }, (_, g) =>
     Array.from({ length: Math.min(5, count - g * 5) }, (_, k) => g * 5 + k),

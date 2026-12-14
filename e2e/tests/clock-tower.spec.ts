@@ -240,7 +240,7 @@ test('a child plays a Clock Tower request with wrong and right answers, the ferr
       true,
     );
     tickets = made;
-    await expect(tray).toHaveAccessibleName(`Your tickets: ${tickets}`);
+    await expect(tray).toHaveAccessibleName(tickets === 1 ? '1 ticket' : `${tickets} tickets`);
   }
   expect(wrongs).toBeGreaterThan(0);
   expect(stamped, 'a right answer stamped a ticket').toBeGreaterThan(0);
