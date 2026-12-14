@@ -8,6 +8,7 @@ import type { GeneratedItem, ItemTemplate, PlacePart } from '@number-island/shar
 import { describe, expect, it } from 'vitest';
 import { zerosMatch } from '../src/generators/pv/number';
 import { generateItemFromParams } from '../src/items/generate';
+import { itemSolution } from '../src/items/solution';
 import { loadFixture } from './fixture';
 
 const fixture = loadFixture();
@@ -31,8 +32,8 @@ interface Case {
   /** The places the prompt says and draws, and the question after them. */
   parts: (n: number) => PlacePart[];
   question: string;
-  /** Words between the parts' words and the question ("and no ones"). */
-  tail?: string;
+  /** pv.regroup only: the worked solution's first line, said over the highlighted picture. */
+  firstStep?: string;
 }
 
 const hto = (n: number) => ({
@@ -67,6 +68,7 @@ const CASES: Case[] = [
     params: (n) => ({ n }),
     parts: regrouped2,
     question: 'How many is that?',
+    firstStep: 'gen.pv.regroup.tens-first',
   },
   {
     id: 'PV.12.t5',
@@ -74,6 +76,7 @@ const CASES: Case[] = [
     params: (n) => ({ n }),
     parts: regrouped2,
     question: 'How many is that?',
+    firstStep: 'gen.pv.regroup.tens-first',
   },
   {
     id: 'PV.04.t6',
@@ -84,13 +87,18 @@ const CASES: Case[] = [
       { place: 'tens', count: 10 },
     ],
     question: 'How many is that?',
+    // The picture has hundreds and tens and no ones, so the callout names those.
+    firstStep: 'gen.pv.regroup.hundreds-first',
   },
   {
     id: 'PV.10.t3',
     ns: range(20, 90, 10),
     params: (n) => ({ n }),
-    parts: (n) => [{ place: 'tens', count: hto(n).t }],
-    tail: ' and no ones',
+    // "4 tens and 0 ones": the zero ones are said and drawn, as on PV.01.t6.
+    parts: (n) => [
+      { place: 'tens', count: hto(n).t },
+      { place: 'ones', count: 0 },
+    ],
     question: 'What number is that?',
   },
   {
@@ -123,9 +131,7 @@ describe('the seven place-value prompts say and draw their places (Refs #36)', (
       for (const n of c.ns) {
         const item: GeneratedItem = generateItemFromParams(t, c.params(n), { seed: 1 });
         const parts = c.parts(n);
-        expect(item.prompt.text, `${c.id} n=${n}`).toBe(
-          `${sentence(parts)}${c.tail ?? ''}. ${c.question}`,
-        );
+        expect(item.prompt.text, `${c.id} n=${n}`).toBe(`${sentence(parts)}. ${c.question}`);
         // The picture names the same places, in the same order.
         const stimulus = (item.widget as { stimulus?: unknown }).stimulus;
         expect(stimulus, `${c.id} n=${n}`).toEqual({ kind: 'place-parts', parts });
@@ -143,6 +149,10 @@ describe('the seven place-value prompts say and draw their places (Refs #36)', (
         const level3 = item.hints.find((h) => h.level === 3);
         // (pv.number draws 20 and under as ten-frames, as before.)
         expect(level3?.overlay?.kind, `${c.id} n=${n}`).toBe(n <= 20 ? 'ten-frame' : 'base-ten');
+        // The worked solution's first line matches the places the picture shows.
+        if (c.firstStep) {
+          expect(itemSolution(item, t)[0]?.say, `${c.id} n=${n}`).toBe(c.firstStep);
+        }
         // The answer is n.
         expect(item.answer).toEqual(
           item.format === 'numeral-pick'

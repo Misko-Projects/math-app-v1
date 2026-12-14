@@ -4,7 +4,7 @@ import type { PlacePart } from '@number-island/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { UiProvider } from '../../preferences/UiProvider';
+import { UiProvider, type UiProviderProps } from '../../preferences/UiProvider';
 import { describePlaceParts, PlacePartsView } from './PlacePartsView';
 
 const WORDS: Record<string, string> = {
@@ -30,11 +30,12 @@ const threePlaces: PlacePart[] = [
 
 const render = (parts: PlacePart[], textLabels: boolean) =>
   renderToStaticMarkup(
-    createElement(UiProvider, {
-      textLabels,
-      narrationText: (k: string) => WORDS[k],
-      children: createElement(PlacePartsView, { parts }),
-    }),
+    createElement(
+      UiProvider,
+      // `children` is required by the props type; it is passed as the third argument instead.
+      { textLabels, narrationText: (k: string) => WORDS[k] } as UiProviderProps,
+      createElement(PlacePartsView, { parts }),
+    ),
   );
 
 describe('PlacePartsView', () => {

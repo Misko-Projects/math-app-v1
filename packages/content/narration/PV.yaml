@@ -62,7 +62,7 @@ tp.PV.10.t1.prompt:
 tp.PV.10.t2.prompt:
   text: "How many? Count by tens."
 tp.PV.10.t3.prompt:
-  text: "{tensPart|word} and no ones. What number is that?"
+  text: "{tensPart|word} and {onesPart|word}. What number is that?"
 
 tp.PV.11.t1.prompt:
   text: "Show {n} with one bundle of ten and some ones."

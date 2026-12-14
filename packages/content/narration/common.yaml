@@ -1288,6 +1288,8 @@ gen.pv.regroup.count-ones:
   text: "Count out ten ones."
 gen.pv.regroup.tens-first:
   text: "Count the tens first. Then count on the ones."
+gen.pv.regroup.hundreds-first:
+  text: "Count the hundreds first. Then count on the tens."
 gen.pv.regroup.now:
   text: "Now the tens: {tens}. The ones: {ones}."
 gen.pv.regroup.now-hundreds:

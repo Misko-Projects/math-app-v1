@@ -1,5 +1,5 @@
 {
-  "version": "489bf9f4e54477bd",
+  "version": "1c67d8e07a4a015d",
   "clips": {
     "den.1.many#0": { "file": "b77b3b0c73a5521b.ogg", "durationMs": 724 },
     "den.1.one#0": { "file": "bb897f1a3ae57fa8.ogg", "durationMs": 599 },
@@ -1123,6 +1123,7 @@
     "gen.pv.number.worth#0": { "file": "ac3e4cc03aa6cb6a.ogg", "durationMs": 537 },
     "gen.pv.number.worth#1": { "file": "7c3e1b66bde8f5ba.ogg", "durationMs": 2416 },
     "gen.pv.regroup.count-ones#0": { "file": "e31b739b332d1b70.ogg", "durationMs": 2699 },
+    "gen.pv.regroup.hundreds-first#0": { "file": "249bcde2eecb8908.ogg", "durationMs": 4700 },
     "gen.pv.regroup.is#0": { "file": "ea1de4a077cfef0a.ogg", "durationMs": 1368 },
     "gen.pv.regroup.look#0": { "file": "508f1ecb5304e3ee.ogg", "durationMs": 3377 },
     "gen.pv.regroup.make-hundred#0": { "file": "3000e1b7ae233535.ogg", "durationMs": 4329 },
@@ -5094,7 +5095,8 @@
     "tp.PV.10.t1.prompt#0": { "file": "deac6e947dfaa511.ogg", "durationMs": 731 },
     "tp.PV.10.t1.prompt#1": { "file": "3695820a9425faef.ogg", "durationMs": 2291 },
     "tp.PV.10.t2.prompt#0": { "file": "3fb77e53676174a9.ogg", "durationMs": 2887 },
-    "tp.PV.10.t3.prompt#0": { "file": "2389a0c89a9de003.ogg", "durationMs": 3960 },
+    "tp.PV.10.t3.prompt#0": { "file": "b54d37b514fe415c.ogg", "durationMs": 722 },
+    "tp.PV.10.t3.prompt#1": { "file": "867832dcbfe17240.ogg", "durationMs": 1255 },
     "tp.PV.11.t1.prompt#0": { "file": "56577207806b52fe.ogg", "durationMs": 740 },
     "tp.PV.11.t1.prompt#1": { "file": "853d98e072241240.ogg", "durationMs": 4317 },
     "tp.PV.11.t2.prompt#0": { "file": "da12b6704125ad2e.ogg", "durationMs": 3691 },
