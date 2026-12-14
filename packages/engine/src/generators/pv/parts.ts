@@ -9,10 +9,10 @@ import type { ItemTemplate, PlacePart, PlacePartPlace, StimulusSpec } from '@num
 import { boundNarration, hasBoundNarration } from '../../content/binding';
 import { lineSlots } from '../../content/render';
 
-/** The largest count each place's clips cover (`word.hundreds-0` … `word.ones-19`). */
+/** The largest count each place's clips cover (word.hundreds-9, word.tens-19, word.ones-19). */
 export const PART_COUNT_MAX: Readonly<Record<PlacePartPlace, number>> = {
   hundreds: 9,
-  tens: 10,
+  tens: 19,
   ones: 19,
 };
 
@@ -25,8 +25,18 @@ export function partWordId(place: PlacePartPlace, count: number): string {
 }
 
 /**
- * The slot names a generator fills with part clip ids, by place: `tensPart`, or `fromTensPart`
- * for pv.regroup's `from` decomposition.
+ * The value of a `{count|word}` slot that says `count` of `place` in one clip (Refs #36). With no
+ * narration bound (a bare generator test) no line is said, so the count stays the number it was:
+ * such an item and its solution are exactly what they were, as with `partVars`.
+ */
+export function partWord(place: PlacePartPlace, count: number): string | number {
+  return hasBoundNarration() ? partWordId(place, count) : count;
+}
+
+/**
+ * The slot names a generator fills with part clip ids, by place: `tensPart`, `fromTensPart` for
+ * pv.regroup's `from` decomposition, or `piecesTensPart` for the pieces a pv.number build offers
+ * (PV.12.t1: "Use 1 ten and 14 ones").
  */
 const PART_VAR: Readonly<Record<PlacePartPlace, string>> = {
   hundreds: 'HundredsPart',
@@ -34,8 +44,10 @@ const PART_VAR: Readonly<Record<PlacePartPlace, string>> = {
   ones: 'OnesPart',
 };
 
-export const partVar = (place: PlacePartPlace, prefix: '' | 'from' = ''): string =>
-  prefix === 'from' ? `from${PART_VAR[place]}` : `${place}Part`;
+export type PartPrefix = '' | 'from' | 'pieces';
+
+export const partVar = (place: PlacePartPlace, prefix: PartPrefix = ''): string =>
+  prefix === '' ? `${place}Part` : `${prefix}${PART_VAR[place]}`;
 
 /**
  * The part vars for a number's places (pickVars keeps only those its lines use). A count above
@@ -45,7 +57,7 @@ export const partVar = (place: PlacePartPlace, prefix: '' | 'from' = ''): string
  */
 export function partVars(
   counts: Readonly<Record<PlacePartPlace, number>>,
-  prefix: '' | 'from' = '',
+  prefix: PartPrefix = '',
 ): Record<string, string> {
   const out: Record<string, string> = {};
   if (!hasBoundNarration()) return out;
@@ -66,7 +78,7 @@ export function partVars(
 export function placePartsStimulus(
   t: ItemTemplate,
   counts: Readonly<Record<PlacePartPlace, number>>,
-  prefix: '' | 'from' = '',
+  prefix: PartPrefix = '',
 ): StimulusSpec | null {
   if (!hasBoundNarration()) return null;
   const byVar = new Map(
@@ -78,4 +90,18 @@ export function placePartsStimulus(
     if (place) parts.push({ place, count: counts[place] });
   }
   return parts.length > 0 ? { kind: 'place-parts', parts } : null;
+}
+
+/**
+ * The picture of a teen said as "Ten and {o} more" (CPS.04.t5, Refs #36): a number bond whose
+ * parts are 10 and the ones, the whole left empty. Numerals for the two numbers the child hears,
+ * never the answer: a ten-frame would let the child count it out (that is CPS.04.t4), and
+ * place-parts would write "1" beside "4", which reads as 14. Null for any other prompt.
+ */
+export function tenAndMoreStimulus(t: ItemTemplate, n: number): StimulusSpec | null {
+  if (!hasBoundNarration() || n <= 10 || n >= 20) return null;
+  const slots = lineSlots(t.narration.prompt, boundNarration());
+  return slots.length === 1 && slots[0] === 'o'
+    ? { kind: 'number-bond', whole: '?', parts: [10, n - 10] }
+    : null;
 }

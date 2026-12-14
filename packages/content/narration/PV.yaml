@@ -178,9 +178,9 @@ tp.PV.07.t3.prompt:
   text: "What is {by} {dir|word} than {n}?"
 
 tp.PV.12.t1.prompt:
-  text: "Show {n} a new way. Use {tens} tens and {ones} ones."
+  text: "Show {n} a new way. Use {piecesTensPart|word} and {piecesOnesPart|word}."
 tp.PV.12.t2.prompt:
-  text: "Here are {fromTens} tens and {fromOnes} ones. Make a ten from ten ones."
+  text: "Here are {fromTensPart|word} and {fromOnesPart|word}. Make a ten from ten ones."
 tp.PV.12.t3.prompt:
   text: "Show {n} a new way. Split one ten into ten ones."
 tp.PV.12.t4.prompt:

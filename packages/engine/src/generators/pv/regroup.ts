@@ -36,7 +36,7 @@ import {
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 import { placeCounts } from './number';
-import { partVars, placePartsStimulus } from './parts';
+import { partVars, partWord, placePartsStimulus } from './parts';
 
 export const DECOMPOSITIONS = ['canonical', 'regrouped', 'ones', 'tens'] as const;
 export type Decomposition = (typeof DECOMPOSITIONS)[number];
@@ -45,7 +45,7 @@ const BASE_TEN_REPS = new Set(['base-ten', 'bundles']);
 
 const say = (
   key: string,
-  vars: Record<string, number>,
+  vars: Record<string, number | string>,
   action?: LessonStep['action'],
 ): LessonStep =>
   action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };
@@ -380,14 +380,17 @@ export const pvRegroup: GeneratorDef = {
     const n = asNum(out.params.n);
     const { from, to } = endsOf(out.params, w.format);
     if (!from || !to) return [];
+    // "Now there are 2 tens and 14 ones.": number first, each count and its unit one clip (#36).
+    const tens = partWord('tens', to.tens);
+    const ones = partWord('ones', to.ones);
     const now = (action: LessonStep['action']): LessonStep =>
       to.hundreds > 0
         ? say(
             'gen.pv.regroup.now-hundreds',
-            { hundreds: to.hundreds, tens: to.tens, ones: to.ones },
+            { hundreds: partWord('hundreds', to.hundreds), tens, ones },
             action,
           )
-        : say('gen.pv.regroup.now', { tens: to.tens, ones: to.ones }, action);
+        : say('gen.pv.regroup.now', { tens, ones }, action);
     const trades = tradesBetween(from, to);
     const lineOf = (x: (typeof trades)[number]): string =>
       x.dir === 'down'

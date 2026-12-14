@@ -597,7 +597,8 @@ word.unequal-parts:
 # place-value parts (Refs #36): a count and its place said as one clip, number first, so
 # "3 tens and 13 ones" is a few clips that join where a person pauses ({tensPart|word}). The
 # warm style of the lines they sit in, not the brisk clip style. Every count pv.number and
-# pv.regroup can name: hundreds 0-9, tens 0-10, ones 0-19 (pv/parts.ts PART_COUNT_MAX).
+# pv.regroup can name: hundreds 0-9, tens 0-19 (a split hundred leaves up to 19 tens), ones 0-19
+# (pv/parts.ts PART_COUNT_MAX). Then the rods and small cubes dec.place puts in, 1-9 each.
 word.hundreds-0:
   text: "0 hundreds"
   style: warm
@@ -671,6 +672,42 @@ word.tens-9:
 word.tens-10:
   text: "10 tens"
   style: warm
+word.tens-11:
+  text: "11 tens"
+  style: warm
+  level: "2"
+word.tens-12:
+  text: "12 tens"
+  style: warm
+  level: "2"
+word.tens-13:
+  text: "13 tens"
+  style: warm
+  level: "2"
+word.tens-14:
+  text: "14 tens"
+  style: warm
+  level: "2"
+word.tens-15:
+  text: "15 tens"
+  style: warm
+  level: "2"
+word.tens-16:
+  text: "16 tens"
+  style: warm
+  level: "2"
+word.tens-17:
+  text: "17 tens"
+  style: warm
+  level: "2"
+word.tens-18:
+  text: "18 tens"
+  style: warm
+  level: "2"
+word.tens-19:
+  text: "19 tens"
+  style: warm
+  level: "2"
 word.ones-0:
   text: "0 ones"
   style: warm
@@ -731,6 +768,78 @@ word.ones-18:
 word.ones-19:
   text: "19 ones"
   style: warm
+word.rods-1:
+  text: "1 rod"
+  style: warm
+  level: "3"
+word.rods-2:
+  text: "2 rods"
+  style: warm
+  level: "3"
+word.rods-3:
+  text: "3 rods"
+  style: warm
+  level: "3"
+word.rods-4:
+  text: "4 rods"
+  style: warm
+  level: "3"
+word.rods-5:
+  text: "5 rods"
+  style: warm
+  level: "3"
+word.rods-6:
+  text: "6 rods"
+  style: warm
+  level: "3"
+word.rods-7:
+  text: "7 rods"
+  style: warm
+  level: "3"
+word.rods-8:
+  text: "8 rods"
+  style: warm
+  level: "3"
+word.rods-9:
+  text: "9 rods"
+  style: warm
+  level: "3"
+word.small-cubes-1:
+  text: "1 small cube"
+  style: warm
+  level: "3"
+word.small-cubes-2:
+  text: "2 small cubes"
+  style: warm
+  level: "3"
+word.small-cubes-3:
+  text: "3 small cubes"
+  style: warm
+  level: "3"
+word.small-cubes-4:
+  text: "4 small cubes"
+  style: warm
+  level: "3"
+word.small-cubes-5:
+  text: "5 small cubes"
+  style: warm
+  level: "3"
+word.small-cubes-6:
+  text: "6 small cubes"
+  style: warm
+  level: "3"
+word.small-cubes-7:
+  text: "7 small cubes"
+  style: warm
+  level: "3"
+word.small-cubes-8:
+  text: "8 small cubes"
+  style: warm
+  level: "3"
+word.small-cubes-9:
+  text: "9 small cubes"
+  style: warm
+  level: "3"
 
 # ---------- shape: every ShapeKind (one, many) ----------
 shape.circle.one:

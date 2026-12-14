@@ -214,6 +214,15 @@ export function pickVars(
   return out;
 }
 
+/**
+ * Whether the template's prompt says the slot `slot` (Refs #36: a prompt that says a number the
+ * child needs also draws it). False with no narration bound (a bare generator test): no line is
+ * said, so such an item stays exactly what it was.
+ */
+export function promptSays(t: ItemTemplate, slot: string): boolean {
+  return hasBoundNarration() && lineSlots(t.narration.prompt, boundNarration()).includes(slot);
+}
+
 // ---------- output assembly ----------
 
 export interface PartialOutput {
