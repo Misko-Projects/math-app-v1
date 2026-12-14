@@ -1184,11 +1184,11 @@ gen.bond.parts.ten-and:
 gen.bond.parts.put-in:
   text: "Put in {n} more."
 gen.pv.number.ones:
-  text: "The ones: {count}."
+  text: "{count|word}."
 gen.pv.number.tens:
-  text: "The tens: {count}."
+  text: "{count|word}."
 gen.pv.number.hundreds:
-  text: "The hundreds: {count}."
+  text: "{count|word}."
 gen.pv.number.thousands:
   text: "The thousands: {count}."
   level: "2"
@@ -1239,17 +1239,17 @@ gen.pv.tenmore.box-right:
 gen.pv.tenmore.box-left:
   text: "One less is one box to the left."
 gen.pv.tenmore.add-tens:
-  text: "Put in more tens: {count}."
+  text: "Put in {count|word} more."
 gen.pv.tenmore.take-tens:
-  text: "Take away tens: {count}."
+  text: "Take away {count|word}."
 gen.pv.tenmore.add-hundreds:
-  text: "Put in more hundreds: {count}."
+  text: "Put in {count|word} more."
 gen.pv.tenmore.take-hundreds:
-  text: "Take away hundreds: {count}."
+  text: "Take away {count|word}."
 gen.pv.tenmore.add-ones:
-  text: "Put in more ones: {count}."
+  text: "Put in {count|word} more."
 gen.pv.tenmore.take-ones:
-  text: "Take away ones: {count}."
+  text: "Take away {count|word}."
 gen.pv.tenmore.jump-ten:
   text: "Jump ten."
 gen.pv.tenmore.jump-back-ten:

@@ -69,7 +69,7 @@ import {
   tenFrameOverlay,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
-import { partVars, placePartsStimulus, tenAndMoreStimulus } from './parts';
+import { partVars, partWord, placePartsStimulus, tenAndMoreStimulus } from './parts';
 
 export const PV_MODES = [
   'auto',
@@ -208,6 +208,19 @@ const say = (
   action?: LessonStep['action'],
 ): LessonStep =>
   action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };
+
+type PieceKind = 'thousands' | 'hundreds' | 'tens' | 'ones';
+
+/**
+ * One place's pieces said number first, the count and its unit one clip: "3 tens." plays
+ * `word.tens-3` (Refs #36). The thousands line keeps its number slot: no shipped template says it.
+ */
+const placeLine = (k: PieceKind, count: number, action?: LessonStep['action']): LessonStep => {
+  if (k === 'thousands') return say('gen.pv.number.thousands', { count }, action);
+  const vars = { count: partWord(k, count) };
+  const key = `gen.pv.number.${k}`;
+  return action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };
+};
 
 /**
  * The trade a `nonCanonical` base-ten-build `build` forces (03 §5.6). The tray holds one piece too
@@ -1090,9 +1103,9 @@ export const pvNumber: GeneratorDef = {
       return (['thousands', 'hundreds', 'tens', 'ones'] as const)
         .filter((k) => pc[k] > 0)
         .map((k) =>
-          say(
-            `gen.pv.number.${k}`,
-            { count: pc[k] },
+          placeLine(
+            k,
+            pc[k],
             op === 'add-piece'
               ? { op, args: { kind: k, count: pc[k] } }
               : { op, args: { kind: k } },
@@ -1114,11 +1127,7 @@ export const pvNumber: GeneratorDef = {
       return [
         ...above.map((k) => {
           const count = pc[k] + (k === trade.up ? 1 : 0);
-          return say(
-            `gen.pv.number.${k}`,
-            { count },
-            { op: 'add-piece', args: { kind: k, count } },
-          );
+          return placeLine(k, count, { op: 'add-piece', args: { kind: k, count } });
         }),
         say(`gen.pv.number.split-${trade.up}`, {}, { op: 'split', args: { kind: trade.up } }),
         say(
@@ -1134,9 +1143,9 @@ export const pvNumber: GeneratorDef = {
       n > 10
         ? [
             say('gen.pv.number.ten-first', {}, placeOp(0, 10)),
-            say('gen.pv.number.ones', { count: n - 10 }, placeOp(1, n - 10)),
+            placeLine('ones', n - 10, placeOp(1, n - 10)),
           ]
-        : [say('gen.pv.number.ones', { count: n }, placeOp(0, n))];
+        : [placeLine('ones', n, placeOp(0, n))];
     switch (w.format) {
       case 'base-ten-build':
         if (w.mode === 'read') {
@@ -1165,9 +1174,9 @@ export const pvNumber: GeneratorDef = {
           case 'build':
             return [
               ...expandedTerms(counts).map((x) =>
-                say(
-                  `gen.pv.number.${PLACES[x.place] ?? 'ones'}`,
-                  { count: counts[x.place] ?? 0 },
+                placeLine(
+                  (PLACES[x.place] ?? 'ones') as PieceKind,
+                  counts[x.place] ?? 0,
                   { op: 'place-card', args: { value: x.value } },
                 ),
               ),

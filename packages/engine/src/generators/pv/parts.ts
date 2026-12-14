@@ -25,6 +25,15 @@ export function partWordId(place: PlacePartPlace, count: number): string {
 }
 
 /**
+ * The value of a `{count|word}` slot that says `count` of `place` in one clip (Refs #36). With no
+ * narration bound (a bare generator test) no line is said, so the count stays the number it was:
+ * such an item and its solution are exactly what they were, as with `partVars`.
+ */
+export function partWord(place: PlacePartPlace, count: number): string | number {
+  return hasBoundNarration() ? partWordId(place, count) : count;
+}
+
+/**
  * The slot names a generator fills with part clip ids, by place: `tensPart`, `fromTensPart` for
  * pv.regroup's `from` decomposition, or `piecesTensPart` for the pieces a pv.number build offers
  * (PV.12.t1: "Use 1 ten and 14 ones").

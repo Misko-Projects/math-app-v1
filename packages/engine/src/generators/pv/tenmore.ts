@@ -33,13 +33,14 @@ import {
 } from '../common';
 import { chartFor } from '../count/sequence';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
+import { partWord } from './parts';
 
 const DELTAS = new Set([10, -10, 100, -100]);
 const BASE_TEN_REPS = new Set(['base-ten', 'bundles']);
 
 const say = (
   key: string,
-  vars: Record<string, number>,
+  vars: Record<string, number | string>,
   action?: LessonStep['action'],
 ): LessonStep =>
   action ? { actor: 'demo', say: key, vars, action } : { actor: 'demo', say: key, vars };
@@ -346,9 +347,10 @@ export const pvTenMore: GeneratorDef = {
       case 'base-ten-build': {
         const kind = hundred ? 'hundreds' : 'tens';
         const steps: LessonStep[] = [
+          // Number first, the count and its unit one clip: "Put in 1 ten more." (Refs #36).
           say(
             `gen.pv.tenmore.${up ? 'add' : 'take'}-${kind}`,
-            { count: moves },
+            { count: partWord(kind, moves) },
             { op: 'add-piece', args: { kind, count: up ? moves : -moves } },
           ),
         ];
@@ -356,7 +358,7 @@ export const pvTenMore: GeneratorDef = {
           steps.push(
             say(
               `gen.pv.tenmore.${ones > 0 ? 'add' : 'take'}-ones`,
-              { count: Math.abs(ones) },
+              { count: partWord('ones', Math.abs(ones)) },
               { op: 'add-piece', args: { kind: 'ones', count: ones } },
             ),
           );
