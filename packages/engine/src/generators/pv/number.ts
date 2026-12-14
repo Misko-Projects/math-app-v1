@@ -69,7 +69,7 @@ import {
   tenFrameOverlay,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
-import { partVars, placePartsStimulus } from './parts';
+import { partVars, placePartsStimulus, tenAndMoreStimulus } from './parts';
 
 export const PV_MODES = [
   'auto',
@@ -654,8 +654,13 @@ export const pvNumber: GeneratorDef = {
     const drawn = pictureOf(repOf(t), n, counts, wholeIs);
     // Symbols: the places the prompt names ("3 tens and 4 ones"), a numeral beside one piece each
     // (Refs #36); a prompt that names none keeps its picture (none).
+    // "Ten and 4 more" draws the ten and the ones as a number bond, the whole empty.
     const picture =
-      drawn.kind === 'none' && n < 1000 ? (placePartsStimulus(t, hto) ?? drawn) : drawn;
+      drawn.kind === 'none' && n < 1000
+        ? (placePartsStimulus(t, hto) ??
+          (mode === 'write' ? tenAndMoreStimulus(t, n) : null) ??
+          drawn)
+        : drawn;
     // A big-number item (groupThousands) shows a number from 1,000 on the place-value chart,
     // never as thousand cubes, and adds no chart to an item that already shows one. Nor to an
     // item whose answer is n itself, heard (words) or put together from all its parts (expanded

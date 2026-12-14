@@ -79,3 +79,17 @@ export function placePartsStimulus(
   }
   return parts.length > 0 ? { kind: 'place-parts', parts } : null;
 }
+
+/**
+ * The picture of a teen said as "Ten and {o} more" (CPS.04.t5, Refs #36): a number bond whose
+ * parts are 10 and the ones, the whole left empty. Numerals for the two numbers the child hears,
+ * never the answer: a ten-frame would let the child count it out (that is CPS.04.t4), and
+ * place-parts would write "1" beside "4", which reads as 14. Null for any other prompt.
+ */
+export function tenAndMoreStimulus(t: ItemTemplate, n: number): StimulusSpec | null {
+  if (!hasBoundNarration() || n <= 10 || n >= 20) return null;
+  const slots = lineSlots(t.narration.prompt, boundNarration());
+  return slots.length === 1 && slots[0] === 'o'
+    ? { kind: 'number-bond', whole: '?', parts: [10, n - 10] }
+    : null;
+}
