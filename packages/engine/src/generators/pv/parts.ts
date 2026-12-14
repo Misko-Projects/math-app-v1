@@ -9,10 +9,10 @@ import type { ItemTemplate, PlacePart, PlacePartPlace, StimulusSpec } from '@num
 import { boundNarration, hasBoundNarration } from '../../content/binding';
 import { lineSlots } from '../../content/render';
 
-/** The largest count each place's clips cover (`word.hundreds-0` … `word.ones-19`). */
+/** The largest count each place's clips cover (word.hundreds-9, word.tens-19, word.ones-19). */
 export const PART_COUNT_MAX: Readonly<Record<PlacePartPlace, number>> = {
   hundreds: 9,
-  tens: 10,
+  tens: 19,
   ones: 19,
 };
 

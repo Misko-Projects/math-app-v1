@@ -165,11 +165,12 @@ describe('the seven place-value prompts say and draw their places (Refs #36)', (
 
   it('the part clips are said in the warm voice of the lines they sit in', () => {
     // The style is read from the YAML (narration.json does not carry it), so check the entries
-    // exist for exactly the counts the generators can name: hundreds 0–9, tens 0–10, ones 0–19.
+    // exist for exactly the counts the generators can name: hundreds 0–9, tens 0–19 (a split
+    // hundred leaves up to 19 tens, said in pv.regroup's worked solution), ones 0–19.
     const keys = Object.keys(fixture.narration).filter((k) =>
       /^word\.(hundreds|tens|ones)-\d+$/.test(k),
     );
-    expect(keys.length).toBe(10 + 11 + 20);
+    expect(keys.length).toBe(10 + 20 + 20);
   });
 
   it('no other template names its places with part slots', () => {

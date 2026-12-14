@@ -24,7 +24,14 @@ const LINES: Record<string, RegExp> = {
   'gen.pv.tenmore.take-hundreds': /^Take away \d+ hundreds?\.$/,
   'gen.pv.tenmore.add-ones': /^Put in \d+ ones? more\.$/,
   'gen.pv.tenmore.take-ones': /^Take away \d+ ones?\.$/,
+  'gen.pv.regroup.now': /^Now there are \d+ tens? and \d+ ones?\.$/,
+  'gen.pv.regroup.now-hundreds': /^Now there are \d+ hundreds?, \d+ tens? and \d+ ones?\.$/,
+  'gen.frac.shares.count-part': /^Count the squares in one part\. There are \d+\.$/,
+  'gen.dec.place.rods': /^Put in \d+ rods?, one for each tenth\.$/,
+  'gen.dec.place.cubes': /^Put in \d+ small cubes?, one for each hundredth\.$/,
 };
+/** add-ones and take-ones are re-worded too, but no shipped template says them. */
+const UNSPOKEN = new Set(['gen.pv.tenmore.add-ones', 'gen.pv.tenmore.take-ones']);
 
 const GENERATORS = new Set(['pv.number', 'pv.tenmore', 'pv.regroup', 'frac.shares', 'dec.place']);
 const SEEDS = 150;
@@ -44,20 +51,18 @@ function spoken(): { t: ItemTemplate; step: LessonStep }[] {
 
 const singularRight = (text: string): boolean =>
   !/\b1 (ones|tens|hundreds|rods|small cubes)\b/.test(text) &&
-  !/\b(?:[02-9]|\d\d+) (one|ten|hundred|rod|small cube)\b(?! (?:more|for))/.test(text);
+  !/\b(?:0|[2-9]|\d\d+) (one|ten|hundred|rod|small cube)\b/.test(text);
 
 describe('solution lines say counts number first (Refs #36)', () => {
   const steps = spoken();
 
   it('no re-worded line is label first', () => {
     for (const key of Object.keys(LINES)) {
-      const text = fixture.narration[key]?.text ?? '';
-      expect(text, key).not.toMatch(/^[A-Z][^{]*: \{/);
-      expect(text, key).toMatch(/\{count\|word\}/);
+      expect(fixture.narration[key]?.text ?? '', key).not.toMatch(/^[A-Z][^{]*: \{/);
     }
   });
 
-  it('every rendering reads number first, singular right, each count one clip', () => {
+  it('every rendering reads number first, singular right, each count and unit one clip', () => {
     const seen = new Set<string>();
     for (const { t, step } of steps) {
       const shape = LINES[step.say];
@@ -66,22 +71,16 @@ describe('solution lines say counts number first (Refs #36)', () => {
       const text = render(step.say, step.vars ?? {});
       expect(text, `${t.id} ${step.say}`).toMatch(shape);
       expect(singularRight(text), `${t.id}: ${text}`).toBe(true);
-      const id = String(step.vars?.count);
-      expect(fixture.narration[`word.${id}`]?.text, `${t.id} word.${id}`).toBe(
-        text.replace(/^(Put in|Take away) /, '').replace(/( more)?\.$/, ''),
-      );
+      // Every count said with its unit is a word clip whose words are the ones shown.
+      for (const v of Object.values(step.vars ?? {})) {
+        if (typeof v !== 'string') continue;
+        const words = fixture.narration[`word.${v}`]?.text;
+        expect(words, `${t.id} word.${v}`).toBeDefined();
+        expect(text, `${t.id} word.${v}`).toContain(words as string);
+      }
     }
-    // The lines shipped content speaks (add-ones and take-ones are not spoken by any template).
-    for (const key of [
-      'gen.pv.number.ones',
-      'gen.pv.number.tens',
-      'gen.pv.number.hundreds',
-      'gen.pv.tenmore.add-tens',
-      'gen.pv.tenmore.take-tens',
-      'gen.pv.tenmore.add-hundreds',
-      'gen.pv.tenmore.take-hundreds',
-    ]) {
-      expect(seen.has(key), key).toBe(true);
+    for (const key of Object.keys(LINES)) {
+      if (!UNSPOKEN.has(key)) expect(seen.has(key), key).toBe(true);
     }
   });
 });

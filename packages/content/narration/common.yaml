@@ -1291,9 +1291,9 @@ gen.pv.regroup.tens-first:
 gen.pv.regroup.hundreds-first:
   text: "Count the hundreds first. Then count on the tens."
 gen.pv.regroup.now:
-  text: "Now the tens: {tens}. The ones: {ones}."
+  text: "Now there are {tens|word} and {ones|word}."
 gen.pv.regroup.now-hundreds:
-  text: "Now the hundreds: {hundreds}, the tens: {tens}, the ones: {ones}."
+  text: "Now there are {hundreds|word}, {tens|word} and {ones|word}."
 gen.pv.regroup.is:
   text: "That is {v}."
 gen.mda.addsub.start:
@@ -3687,7 +3687,7 @@ gen.alg.function.name-sub:
   text: "The machine takes away {n}."
   level: "2"
 gen.frac.shares.count-part:
-  text: "Count the squares in one part: {n}."
+  text: "Count the squares in one part. There are {n}."
   level: "2"
 gen.frac.shares.each-same:
   text: "Every part has {n} squares."
@@ -4558,10 +4558,10 @@ gen.dec.place.build2:
   text: "A rod is one tenth, and a small cube is one hundredth."
   level: "3"
 gen.dec.place.rods:
-  text: "Put in a rod for each tenth: {t}."
+  text: "Put in {t|word}, one for each tenth."
   level: "3"
 gen.dec.place.cubes:
-  text: "Put in a small cube for each hundredth: {o}."
+  text: "Put in {o|word}, one for each hundredth."
   level: "3"
 gen.dec.place.write1:
   text: "Tenths go in the first place after the dot."

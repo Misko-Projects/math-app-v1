@@ -1174,11 +1174,10 @@ export const pvNumber: GeneratorDef = {
           case 'build':
             return [
               ...expandedTerms(counts).map((x) =>
-                placeLine(
-                  (PLACES[x.place] ?? 'ones') as PieceKind,
-                  counts[x.place] ?? 0,
-                  { op: 'place-card', args: { value: x.value } },
-                ),
+                placeLine((PLACES[x.place] ?? 'ones') as PieceKind, counts[x.place] ?? 0, {
+                  op: 'place-card',
+                  args: { value: x.value },
+                }),
               ),
               final({ op: 'stack-cards' }),
             ];
