@@ -25,6 +25,7 @@
 
 import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
 import {
+  BAND_CREST,
   BigButton,
   BuildingArtView,
   buildingArtFor,
@@ -46,6 +47,7 @@ import {
   type RequestCardInfo,
   RequestColumn,
   roadMarkBoxes,
+  SCENE_H,
   SpeechBubble,
   sayLines,
   sayThrough,
@@ -735,6 +737,11 @@ export function IslandHub({
   const horizon = layout
     ? crop.y + (layout.shore * crop.w) / layout.size.w + CLOUD_BANK_RISE
     : undefined;
+  // The sea's wave bands at its foot start under the bottom row and the column's foot, never
+  // higher than the scene puts them: no band runs through a button or a caption.
+  const seaFoot = layout
+    ? Math.max(SCENE_H, crop.y + (layout.foot * crop.w) / layout.size.w - BAND_CREST)
+    : undefined;
   // The road's numerals as the scene draws them: the built-by tags keep clear of them.
   const roadMarks = useMemo(
     () =>
@@ -858,6 +865,7 @@ export function IslandHub({
         // The top row lies over the sky: no sun or cloud shows behind a control.
         bareSky
         horizon={horizon}
+        seaFoot={seaFoot}
         island={sceneIsland}
         ringsUnlocked={rings}
         roadLength={island?.roadLength ?? 0}
@@ -886,6 +894,7 @@ export function IslandHub({
     ),
     [
       horizon,
+      seaFoot,
       sceneIsland,
       rings,
       island?.roadLength,
@@ -962,9 +971,10 @@ export function IslandHub({
         {island && treats ? (
           <div
             className="pointer-events-none absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex min-h-[64px] items-start gap-3 *:pointer-events-auto"
-            // Below Home and its caption (text mode), whatever the screen's height.
+            // Below Home and its caption (text mode), whatever the screen's height: on the
+            // shortest screen still 6 px under the caption's line of text, the tiles' rings included.
             style={{
-              top: 'calc(max(1rem, env(safe-area-inset-top)) + clamp(96px, 16vh, 128px) + 16px)',
+              top: 'calc(max(1rem, env(safe-area-inset-top)) + clamp(102px, 16vh, 128px) + 16px)',
             }}
             data-room="top"
             data-testid="home-treats"
@@ -1116,7 +1126,9 @@ export function IslandHub({
               </span>
             </button>
             {textLabels ? (
-              <span className="ni-caption max-w-[7.5rem] truncate" aria-hidden>
+              // Its box holds the whole line of text (Andika's glyphs reach up to 6 px past the 1.15
+              // line), in the same place: `truncate` only ever cuts a name too long for the row.
+              <span className="ni-caption -my-[6px] max-w-[7.5rem] truncate py-[6px]" aria-hidden>
                 {child.name}
               </span>
             ) : null}

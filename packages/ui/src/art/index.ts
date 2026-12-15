@@ -91,7 +91,7 @@ export {
   SIGN_NUMERAL,
   STONE_CLEARANCE,
 } from './island/roadPlan';
-export { Sea, type SeaProps } from './island/Sea';
+export { BAND_CREST, Sea, type SeaProps } from './island/Sea';
 export { CLOUD_BANK_RISE, Cloud, Sky, type SkyProps } from './island/Sky';
 export { SunsetShore } from './island/SunsetShore';
 export {

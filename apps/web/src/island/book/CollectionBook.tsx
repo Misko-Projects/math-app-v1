@@ -550,6 +550,7 @@ export default function CollectionBook({ gameData, island, onClose }: Collection
   const text = useNarrationText();
   const { w, h } = useWindowSize();
   const portrait = h > w;
+  const { textLabels } = useUiPreferences();
   const [chapter, setChapter] = useState<ChapterId>('small');
   const [page, setPage] = useState<string | null>(null);
   const order = useMemo(() => bookOrder(gameData.residents), [gameData.residents]);
@@ -642,7 +643,10 @@ export default function CollectionBook({ gameData, island, onClose }: Collection
             </div>
           </div>
           <div
-            className="grid min-h-0 flex-1 gap-3"
+            // 12 px clear of the tabs' rings and of "Go back"'s line (4 px more than the book's
+            // gap). Not on a short screen with captions: there the Ten Turtle families' tiles
+            // have no 4 px to give (bookFit's 85 % fill), and "Go back" keeps 8 px.
+            className={`${textLabels && h < 700 ? '' : 'mt-1 '}grid min-h-0 flex-1 gap-3`}
             role="tabpanel"
             aria-label={text(CHAPTER_LABEL[chapter])}
             data-testid="book-chapter"

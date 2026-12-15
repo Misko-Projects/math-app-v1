@@ -432,8 +432,8 @@ function TreatButton({
   }, [nudge]);
   return (
     // Grade 2: the caption on one line beside its tile, so the row is only a tile tall (the map
-    // gives up no more than 15% of its width to it at 960 × 600).
-    <span className={compact ? 'flex items-center gap-2' : 'ni-iconbtn-wrap'}>
+    // gives up no more than 15% of its width to it at 960 × 600), 8 px clear of the tile's ring.
+    <span className={compact ? 'flex items-center gap-3' : 'ni-iconbtn-wrap'}>
       <button
         ref={ref}
         type="button"

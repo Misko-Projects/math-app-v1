@@ -29,6 +29,11 @@ export interface SeaProps {
   maskCalm?: boolean;
   /** A still sea: the thread waves do not drift and no glints twinkle (the Welcome island). */
   still?: boolean;
+  /**
+   * The wave bands' foot line, in scene units (default the sea's foot). The home sets it lower,
+   * so their scallops (`BAND_CREST` above it) start under its bottom row.
+   */
+  foot?: number;
 }
 
 export interface SeaCalm {
@@ -111,6 +116,8 @@ const BANDS = [
   { rise: -10, r: 46, color: 'sea-band' },
   { rise: -80, r: 40, color: 'sea-band-deep' },
 ] as const;
+/** The bands' highest scallop top, in scene units from their foot line (negative: above it). */
+export const BAND_CREST = Math.min(...BANDS.map((b) => -b.rise - b.r * 0.5));
 
 /** A felt wave band: scallops bulging up along y, filled down past the foot (scene units). */
 function bandPath(y: number, r: number, from: number, to: number, bottom: number, inset = 0) {
@@ -145,6 +152,7 @@ export function Sea({
   grain,
   maskCalm = true,
   still = false,
+  foot = top + height,
 }: SeaProps) {
   const id = useId();
   const calmMask = `sea-calm-${id}`;
@@ -191,10 +199,10 @@ export function Sea({
       {BANDS.map((b) => (
         <g key={b.color} data-part="wave-band">
           <path
-            d={bandPath(top + height - b.rise, b.r, from, to, top + height + SCENE_BLEED)}
+            d={bandPath(foot - b.rise, b.r, from, to, foot + SCENE_BLEED)}
             fill={feltPaint(b.color)}
           />
-          <Stitch d={bandStitch(top + height - b.rise, b.r, from, to)} />
+          <Stitch d={bandStitch(foot - b.rise, b.r, from, to)} />
         </g>
       ))}
       <g data-part="waves" mask={calm && maskCalm ? `url(#${calmMask})` : undefined}>
