@@ -4253,7 +4253,7 @@ describe('bar-graph-build captions clear their board by 8 px (#36)', () => {
       for (const mode of ['k', 'g1-up'] as const) {
         for (const id of templates) {
           const template = content.store.graph.templates[id] as ItemTemplate;
-          for (const seed of [1, 2, 3]) {
+          for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
             const item = engine.generateItem(template, seed);
             show(item, mode);
             const where = `${id} seed ${seed} ${mode} ${viewport}`;
@@ -4262,7 +4262,7 @@ describe('bar-graph-build captions clear their board by 8 px (#36)', () => {
             check(where);
             // TEMPSIG
             console.info(
-              'SIG',
+              `SIG L${Math.round(document.querySelector(".ni-bgb__layout")?.getBoundingClientRect().height ?? 0)}`,
               where,
               JSON.stringify(
                 [
