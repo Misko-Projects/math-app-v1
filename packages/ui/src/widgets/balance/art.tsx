@@ -56,9 +56,10 @@ export type ChoiceGlyph = 'eq' | 'ne' | 'left' | 'right' | 'same';
  */
 export function ChoiceArt({ glyph }: { glyph: ChoiceGlyph }) {
   if (glyph === 'eq' || glyph === 'ne') {
+    // Drawn for the card's wide picture box (72 × 56), so the sign fills it (#36).
     return (
       <svg
-        viewBox="0 0 48 48"
+        viewBox="0 0 64 48"
         width="100%"
         height="100%"
         fill="none"
@@ -67,8 +68,8 @@ export function ChoiceArt({ glyph }: { glyph: ChoiceGlyph }) {
         focusable="false"
         data-glyph={glyph}
       >
-        <path d="M10 18h28M10 30h28" stroke={INK} strokeWidth="6" />
-        {glyph === 'ne' ? <path d="M31 8 17 40" stroke={INK} strokeWidth="5" /> : null}
+        <path d="M8 16.5h48M8 31.5h48" stroke={INK} strokeWidth="8.5" />
+        {glyph === 'ne' ? <path d="M41 4 23 44" stroke={INK} strokeWidth="7" /> : null}
       </svg>
     );
   }

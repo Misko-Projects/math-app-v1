@@ -58,25 +58,6 @@ export function TilesIcon() {
   );
 }
 
-/** A picture caption (count, multiply): a gridded plot. */
-export function PlotIcon() {
-  return (
-    <Svg>
-      <rect
-        x="4"
-        y="6"
-        width="40"
-        height="36"
-        rx="5"
-        fill="var(--color-sand)"
-        stroke="var(--color-wood-deep)"
-        strokeWidth="3"
-      />
-      <path d="M17 6v36M31 6v36M4 18h40M4 30h40" stroke="var(--color-wood-deep)" strokeWidth="2" />
-    </Svg>
-  );
-}
-
 /** Split captions (decompose, partition): a plot cut in two by a bold line. */
 export function SplitIcon() {
   return (
@@ -97,15 +78,26 @@ export function SplitIcon() {
   );
 }
 
-/** "Fill this row": three tiles in a row and an arrow along them. */
+/**
+ * "Fill this row" (#36): one felt strip of three tiles (its edge under its fill) with a bold arrow
+ * running along it, centred in its box.
+ */
 export function FillRowIcon() {
   return (
     <Svg>
-      {tile(3, 22, 12)}
-      {tile(18, 22, 12)}
-      {tile(33, 22, 12)}
-      <path d="M6 12h33" stroke={INK} strokeWidth="4" />
-      <path d="M33 6l7 6-7 6" stroke={INK} strokeWidth="4" />
+      <rect
+        x="4"
+        y="12.5"
+        width="40"
+        height="23"
+        rx="5"
+        fill="var(--color-sun)"
+        stroke="var(--color-sun-deep)"
+        strokeWidth="6"
+        paintOrder="stroke"
+      />
+      <path d="M17 12v24M31 12v24" stroke="var(--color-sun-deep)" strokeWidth="3" />
+      <path d="M9 24h27M30 18l7 6-7 6" stroke={INK} strokeWidth="4.5" />
     </Svg>
   );
 }
@@ -126,30 +118,6 @@ export function LineAcrossIcon() {
     <Svg>
       <path d="M9 24h30" stroke={INK} strokeWidth="5" strokeDasharray="7 5" />
       <path d="M8 17l-5 7 5 7M40 17l5 7-5 7" stroke={INK} strokeWidth="3.5" />
-    </Svg>
-  );
-}
-
-/** The decimal grid's caption: one whole square. */
-export function WholeIcon() {
-  return (
-    <Svg>
-      <rect
-        x="6"
-        y="6"
-        width="36"
-        height="36"
-        rx="4"
-        fill="var(--color-cloud)"
-        stroke="var(--color-wood-deep)"
-        strokeWidth="3"
-      />
-      <path
-        d="M15 6v36M24 6v36M33 6v36M6 15h36M6 24h36M6 33h36"
-        stroke="var(--color-pebble-deep)"
-        strokeWidth="1.5"
-      />
-      <path d="M6 24h18v18H10a4 4 0 0 1-4-4z" fill="var(--color-sun)" opacity="0.85" />
     </Svg>
   );
 }

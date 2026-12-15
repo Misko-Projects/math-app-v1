@@ -6,6 +6,15 @@ import { Cloud, decorArtFor } from '@number-island/ui';
 
 const RAIN = '#7fa9c9';
 
+/**
+ * How far down a festival's piece is moved so what it draws is centred in the sign's box, as a
+ * share of the box (#36, measured in eventPicture.browser.test.tsx); the drawing is unchanged.
+ */
+const DROP: Readonly<Record<string, number>> = {
+  'decor/shell-chime': 0.035,
+  'decor/festival-drum': 0.035,
+};
+
 export function EventPicture({
   festival,
   art,
@@ -17,8 +26,15 @@ export function EventPicture({
   size: number;
 }) {
   if (festival.kind === 'storm-watch') {
+    // The viewBox is centred on the cloud and its drops (#36).
     return (
-      <svg width={size} height={size} viewBox="-70 -50 140 140" aria-hidden data-picture="storm">
+      <svg
+        width={size}
+        height={size}
+        viewBox="-67.6 -52.6 140 140"
+        aria-hidden
+        data-picture="storm"
+      >
         <g style={{ filter: 'saturate(0.35) brightness(0.86)' }}>
           <Cloud x={0} y={8} s={1} />
         </g>
@@ -35,6 +51,7 @@ export function EventPicture({
     );
   }
   const Icon = art ? decorArtFor(art) : undefined;
+  const drop = art ? (DROP[art] ?? 0) * size : 0;
   return (
     <span
       className="flex items-center justify-center"
@@ -42,7 +59,11 @@ export function EventPicture({
       aria-hidden
       data-picture="festival"
     >
-      {Icon ? <Icon size={size} /> : null}
+      {Icon ? (
+        <span style={{ display: 'block', transform: drop ? `translateY(${drop}px)` : undefined }}>
+          <Icon size={size} />
+        </span>
+      ) : null}
     </span>
   );
 }

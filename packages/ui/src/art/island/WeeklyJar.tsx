@@ -70,6 +70,8 @@ export function WeeklyJarArt({ places: rawPlaces, shells, ...art }: WeeklyJarArt
     <ArtSvg
       width={JAR_DESIGN.width}
       height={JAR_DESIGN.height}
+      // Its lid starts 8 units down: the viewBox is lowered so the jar is centred in its box (#36).
+      originY={3.5}
       {...art}
       className={art.className ? `ni-felt-art ${art.className}` : 'ni-felt-art'}
       rootProps={{

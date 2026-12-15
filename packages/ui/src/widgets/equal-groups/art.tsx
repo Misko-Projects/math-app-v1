@@ -384,30 +384,90 @@ export function ContainerArt({
   );
 }
 
-/** A small container picture for the add button's icon. */
-export function AddIcon({ kind }: { kind: ContainerKind }) {
-  const Draw = CONTAINERS[kind];
-  return (
-    <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true" focusable="false">
-      <g transform="translate(6 40) scale(0.9)">
-        <svg width="120" height="80" viewBox="0 0 160 106" aria-hidden="true" focusable="false">
-          <Draw w={160} h={106} />
-        </svg>
-      </g>
-      <circle
-        cx="86"
-        cy="32"
-        r="24"
-        fill="var(--color-leaf)"
-        stroke="var(--color-leaf-dark)"
-        strokeWidth="4"
-      />
+/** A felt piece for the add icon: its fill over its own deeper edge (3 units show, 2.75 px at 44). */
+const iconFelt = (fill: string, edge: string) =>
+  ({
+    fill: `var(--color-${fill})`,
+    stroke: `var(--color-${edge})`,
+    strokeWidth: 6,
+    paintOrder: 'stroke',
+  }) as const;
+
+/** Each container drawn for a 44 px icon (not the group's art shrunk): thick felt edges only. */
+const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
+  raft: (
+    <>
+      {[22, 30, 38].map((y) => (
+        <rect
+          key={y}
+          x="3"
+          y={y - 3.5}
+          width="38"
+          height="7"
+          rx="3.5"
+          {...iconFelt('wood', 'wood-deep')}
+        />
+      ))}
+      <path d="M11 18v24M33 18v24" stroke="var(--color-sand-deep)" strokeWidth="3" />
+    </>
+  ),
+  basket: (
+    <>
+      <path d="M11 24c0-10 6-15 11-15s11 5 11 15" stroke="var(--color-wood-deep)" strokeWidth="4" />
       <path
-        d="M86 20v24M74 32h24"
-        stroke="var(--color-cloud)"
-        strokeWidth="7"
-        strokeLinecap="round"
+        d="M3 23h38l-4 17c-.6 2.6-2.4 4-5 4H12c-2.6 0-4.4-1.4-5-4Z"
+        {...iconFelt('wood', 'wood-deep')}
       />
+      <path d="M6 32h32" stroke="var(--color-wood-deep)" strokeWidth="3" />
+    </>
+  ),
+  plate: (
+    <>
+      <ellipse cx="22" cy="32" rx="19" ry="11" {...iconFelt('paper', 'sun-deep')} />
+      <ellipse cx="22" cy="31" rx="11" ry="5.5" stroke="var(--color-sun)" strokeWidth="3" />
+    </>
+  ),
+  nest: (
+    <>
+      <path d="M3 27c0 9.5 8.5 16 19 16s19-6.5 19-16Z" {...iconFelt('wood', 'wood-deep')} />
+      <path
+        d="M7 33c5 2.5 25 2.5 30 0M11 39.5c4 1.5 18 1.5 22 0"
+        stroke="var(--color-sand-deep)"
+        strokeWidth="3"
+      />
+      <path d="M3 27h38" stroke="var(--color-wood-deep)" strokeWidth="4" />
+    </>
+  ),
+};
+
+/** Where each container's drawing sits, so its ink (badge included) is centred in the icon. */
+const ADD_ORIGIN_Y: Record<ContainerKind, number> = {
+  raft: -1.96,
+  basket: -0.76,
+  plate: -1.21,
+  nest: -1.21,
+};
+
+/**
+ * The add button's icon (#36): the container, drawn for the icon's size, and the "add" sign children
+ * know, a leaf-green felt badge with a cream plus, the same size and in the same top-right corner
+ * on all four, wholly inside the picture box.
+ */
+export function AddIcon({ kind }: { kind: ContainerKind }) {
+  return (
+    <svg
+      viewBox={`-0.35 ${ADD_ORIGIN_Y[kind]} 50 50`}
+      width="100%"
+      height="100%"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <g transform="translate(1 2)">{ADD_CONTAINER[kind]}</g>
+      <circle cx="37" cy="12.5" r="8.5" {...iconFelt('leaf', 'leaf-dark')} />
+      <path d="M37 8v9M32.5 12.5h9" stroke="var(--color-cloud)" strokeWidth="3.5" />
     </svg>
   );
 }

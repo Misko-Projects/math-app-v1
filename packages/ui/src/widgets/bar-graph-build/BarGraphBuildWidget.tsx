@@ -16,6 +16,7 @@ import {
   useSpeech,
   useUiPreferences,
 } from '../../preferences/UiProvider';
+import { UndoArrowIcon } from '../../primitives/icons';
 import { useWidgetDemo } from '../demo';
 import {
   ChartView,
@@ -172,19 +173,9 @@ function DataObjects({
   );
 }
 
+/** Take one back: the kit's one take-back arrow (#36). */
 export function TakeBackIcon() {
-  return (
-    <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true" focusable="false">
-      <path
-        d="M14 18h16a9 9 0 0 1 0 18H18M20 10l-8 8 8 8"
-        fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <UndoArrowIcon />;
 }
 
 /** The supply chip's picture: what one mark looks like in this mode. */

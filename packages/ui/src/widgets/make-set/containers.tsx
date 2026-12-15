@@ -580,7 +580,7 @@ function BundleTie() {
   );
 }
 
-/** Icon for the "make a ten" button: ten sticks tied with a band. */
+/** Icon for the "make a ten" button: a bundle of sticks tied with a band. */
 export function BundleIcon() {
   return (
     <svg
@@ -591,25 +591,27 @@ export function BundleIcon() {
       focusable="false"
       fill="none"
     >
-      {[10, 15, 20, 25, 30, 35].map((x) => (
+      {/* Five sticks, each felt over its own edge (3 units show: 2.75 px at 44 px, #36). */}
+      {[9, 16.5, 24, 31.5, 39].map((x) => (
         <rect
           key={x}
-          x={x}
-          y="6"
-          width="5"
-          height="36"
-          rx="2.5"
+          x={x - 3.5}
+          y="5"
+          width="7"
+          height="38"
+          rx="3.5"
           fill="var(--color-wood)"
           stroke="var(--color-wood-deep)"
-          strokeWidth="2"
+          strokeWidth="6"
+          paintOrder="stroke"
         />
       ))}
       <rect
-        x="6"
-        y="20"
-        width="36"
-        height="9"
-        rx="4.5"
+        x="4"
+        y="19.5"
+        width="40"
+        height="10"
+        rx="5"
         fill="var(--color-sunshine)"
         stroke={ROPE_EDGE}
         strokeWidth="3"

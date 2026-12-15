@@ -26,13 +26,14 @@ export interface StepperProps {
   className?: string;
 }
 
+/** One less (a minus) and one more (a plus): bold ink signs filling the key (#36). */
 export function PlusMinus({ plus }: { plus: boolean }) {
   return (
     <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true" focusable="false">
       <path
-        d={plus ? 'M12 24h24M24 12v24' : 'M12 24h24'}
+        d={plus ? 'M7 24h34M24 7v34' : 'M7 24h34'}
         stroke="var(--color-ink)"
-        strokeWidth="6"
+        strokeWidth="8.5"
         strokeLinecap="round"
         fill="none"
       />

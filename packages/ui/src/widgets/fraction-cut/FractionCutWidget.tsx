@@ -150,24 +150,32 @@ function KnifeIcon({ angle }: { angle: number }) {
   );
 }
 
-/** The fill drop: a sea-deep drop with a solid outline (what a filled part looks like). */
+/**
+ * Fill (#36): a paintbrush, its tip the sea colour a filled part turns (kit fraction.css), on a
+ * wooden handle with a pebble ferrule; each felt piece over its own deeper edge. Its viewBox is
+ * centred on what it draws.
+ */
 export function FillIcon() {
+  const felt = (fill: string, edge: string) =>
+    ({
+      fill: `var(--color-${fill})`,
+      stroke: `var(--color-${edge})`,
+      strokeWidth: 6,
+      strokeLinejoin: 'round',
+      paintOrder: 'stroke',
+    }) as const;
   return (
-    <svg viewBox="0 0 48 48" className="ni-fcut__fill-icon" aria-hidden="true" focusable="false">
-      <path
-        d="M24 4C18 14 11 21 11 29a13 13 0 0 0 26 0c0-8-7-15-13-25Z"
-        fill="var(--color-sea-deep)"
-        stroke="var(--color-sea-dark)"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M18 30a6 6 0 0 0 5 6"
-        fill="none"
-        stroke="var(--color-cloud)"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
+    <svg
+      viewBox="1.07 -1.01 48 48"
+      className="ni-fcut__fill-icon"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <g transform="rotate(40 24 24)">
+        <rect x="20" y="22" width="8" height="24" rx="4" {...felt('wood', 'wood-deep')} />
+        <rect x="18" y="17" width="12" height="7" rx="2" {...felt('pebble', 'pebble-deep')} />
+        <path d="M18 17C18 9 21 4 24 1c3 3 6 8 6 16Z" {...felt('sea', 'sea-dark')} />
+      </g>
     </svg>
   );
 }

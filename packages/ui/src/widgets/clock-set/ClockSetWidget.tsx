@@ -70,20 +70,30 @@ type Config = ConfigFor<'clock-set'>;
 type Hand = 'hour' | 'minute';
 type Item = 'hand-minute' | 'hand-hour';
 
-/** The picture on a hand's button: the long (minute) or the short (hour) hand. */
+/**
+ * The picture on a hand's button (#36): the hand alone, upright and centred, as the face draws it
+ * (ClockView): the long hand a slim sea-blue needle, the short hand a broad ink arrow, each on the
+ * coral pin. They differ in length and in width, not only in colour.
+ */
 export function HandIcon({ hand }: { hand: Hand }) {
+  const long = hand === 'minute';
+  const color = long ? 'var(--color-sea-deep)' : 'var(--color-ink)';
   return (
     <svg className="ni-cset__handicon" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-      {hand === 'minute' ? (
-        <path d="M6 34L31 9" className="ni-cset__icon-minute" />
-      ) : (
-        <path d="M10 30L23 17" className="ni-cset__icon-hour" />
-      )}
+      <path
+        d={long ? 'M18 33V9.5L20 3l2 6.5V33Z' : 'M12 29V16L20 6l8 10v13Z'}
+        fill={color}
+        stroke={color}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
       <circle
-        cx={hand === 'minute' ? 6 : 10}
-        cy={hand === 'minute' ? 34 : 30}
-        r="4"
-        className="ni-cset__icon-pin"
+        cx="20"
+        cy={long ? 33 : 29}
+        r="5"
+        fill="var(--color-coral)"
+        stroke="var(--color-ink)"
+        strokeWidth="2.5"
       />
     </svg>
   );

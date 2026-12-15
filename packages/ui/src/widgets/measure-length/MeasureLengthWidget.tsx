@@ -26,6 +26,7 @@ import {
 import { useInteractionTrace } from '../../interaction/trace';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
+import { UndoArrowIcon } from '../../primitives/icons';
 import { MIN_TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
 import {
@@ -1153,19 +1154,9 @@ function InchPartsEntry({
   );
 }
 
+/** Take back the last unit: the kit's take-back arrow (#36), at the ruler button's 36 px. */
 export function UndoIcon() {
-  return (
-    <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true" focusable="false">
-      <path
-        d="M14 18h16a10 10 0 0 1 0 20H18"
-        fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
-      <path d="M20 8 8 18l12 10z" fill="var(--color-ink)" />
-    </svg>
-  );
+  return <UndoArrowIcon width="36" height="36" />;
 }
 
 export default MeasureLengthWidget;

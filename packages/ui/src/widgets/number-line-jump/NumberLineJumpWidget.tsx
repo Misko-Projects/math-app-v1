@@ -16,6 +16,7 @@ import {
   useSpeech,
   useUiPreferences,
 } from '../../preferences/UiProvider';
+import { UndoArrowIcon } from '../../primitives/icons';
 import { NumberDisplay } from '../../primitives/NumberDisplay';
 import { type AgeMode, MIN_TARGET_PX, TARGET_GAP_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
@@ -342,33 +343,9 @@ function HopArrow({ back }: { back: boolean }) {
   );
 }
 
-/** Take back the last hop: a curling-back arrow (not a left arrow, which means a backward hop). */
+/** Take back the last hop: the kit's take-back arrow (not a left arrow, which means a backward hop). */
 export function UndoIcon() {
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      width="100%"
-      height="100%"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-    >
-      <path
-        d="M14 20h17a9 9 0 0 1 0 18H22"
-        stroke="var(--color-ink)"
-        strokeWidth="5.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M20 11 10 20l10 9"
-        stroke="var(--color-ink)"
-        strokeWidth="5.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <UndoArrowIcon />;
 }
 
 // ---------- layout ----------

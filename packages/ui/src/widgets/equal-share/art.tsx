@@ -103,34 +103,35 @@ const GULL = {
   foot: '#b8743a',
 } as const;
 
-/** A friendly felt seagull sitting on a wooden post. */
+/**
+ * A friendly felt seagull sitting on a wooden post (the "give the seagull what is left" button,
+ * #36): every felt edge and thread at least 2.5 px at the button's 80 px, the viewBox centred on
+ * what it draws.
+ */
 export function SeagullArt() {
   const g = GULL;
   return (
-    <Svg viewBox="0 0 100 116">
+    <Svg viewBox="4.5 2.3 92 116">
       {/* The post, its flat felt cap and a rope round it. */}
-      <path d="M36 66h28v42c0 2-2 4-4 4H40c-2 0-4-2-4-4V66Z" {...piece(g.post, g.postEdge, 3)} />
-      <path d="M43 76v28M57 76v28" stroke={g.postEdge} strokeWidth="2" opacity="0.5" />
-      <path d="M36 86c9 4 19 4 28 0" stroke={g.rope} strokeWidth="4" />
-      <path d="M36 86c9 4 19 4 28 0" {...stitch(g.postEdge, 1.1)} />
-      <rect x="35" y="62" width="30" height="7" rx="3.5" {...piece(g.cap, g.postEdge, 3)} />
+      <path d="M36 66h28v42c0 2-2 4-4 4H40c-2 0-4-2-4-4V66Z" {...piece(g.post, g.postEdge, 6.5)} />
+      <path d="M50 76v28" stroke={g.postEdge} strokeWidth="3.6" opacity="0.5" />
+      <path d="M36 87c9 4 19 4 28 0" stroke={g.rope} strokeWidth="5" />
+      <rect x="35" y="62" width="30" height="7" rx="3.5" {...piece(g.cap, g.postEdge, 6.5)} />
       {/* Feet on the post. */}
-      <path d="M44 62v-4M56 62v-4" stroke={g.foot} strokeWidth="3.5" />
-      <path d="M40 62h8M52 62h8" stroke={g.foot} strokeWidth="3.5" />
+      <path d="M44 62v-4M56 62v-4M40 62h8M52 62h8" stroke={g.foot} strokeWidth="4" />
       {/* Tail and body. */}
-      <path d="M22 44l-12 6 14 2Z" {...piece(g.wing, g.edge, 3)} />
+      <path d="M22 44l-12 6 14 2Z" {...piece(g.wing, g.edge, 6.5)} />
       <path
         d="M20 44c0-12 12-20 28-20 14 0 24 8 24 20 0 10-10 16-26 16-16 0-26-6-26-16Z"
-        {...piece(g.body, g.edge, 3.5)}
+        {...piece(g.body, g.edge, 6.5)}
       />
       {/* Wing, with a running stitch. */}
-      <path d="M24 42c6-6 18-8 28-4-4 9-16 13-28 4Z" {...piece(g.wing, g.edge, 3)} />
-      <path d="M29 42c5-3.5 12-4.5 18-3" {...stitch(g.edge, 1.4)} />
+      <path d="M24 42c6-6 18-8 28-4-4 9-16 13-28 4Z" {...piece(g.wing, g.edge, 6.5)} />
+      <path d="M30 42.5c5-3 11-4 16-3" {...stitch(g.edge, 3.2)} strokeDasharray="4.5 4" />
       {/* Head, eye and beak. */}
-      <path d="M53 22a13 13 0 1 0 26 0a13 13 0 1 0-26 0Z" {...piece(g.body, g.edge, 3.5)} />
-      <path d="M77 22l14 3-14 5c-2-2-2-6 0-8Z" {...piece(g.beak, g.beakEdge, 3)} />
-      <circle cx="69" cy="19" r="3" fill={BEAD} />
-      <circle cx="70" cy="18" r="1" fill={THREAD} />
+      <path d="M53 22a13 13 0 1 0 26 0a13 13 0 1 0-26 0Z" {...piece(g.body, g.edge, 6.5)} />
+      <path d="M77 22l14 3-14 5c-2-2-2-6 0-8Z" {...piece(g.beak, g.beakEdge, 6.5)} />
+      <circle cx="69" cy="19" r="3.5" fill={BEAD} />
     </Svg>
   );
 }
@@ -142,10 +143,10 @@ const dot = (cx: number, cy: number, fill = 'var(--color-coral)', key?: string) 
     key={key ?? `${cx}-${cy}`}
     cx={cx}
     cy={cy}
-    r="4.5"
+    r="5"
     fill={fill}
     stroke="var(--color-coral-deep)"
-    strokeWidth="2"
+    strokeWidth="3"
   />
 );
 
@@ -179,107 +180,6 @@ export function DealRoundIcon() {
   );
 }
 
-/** A small seagull head. */
-function GullHead({ x = 0, y = 0, scale = 1 }: { x?: number; y?: number; scale?: number }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <circle
-        cx="16"
-        cy="16"
-        r="12"
-        fill="var(--color-cloud)"
-        stroke="var(--color-wood-deep)"
-        strokeWidth="3"
-      />
-      <path
-        d="M26 15l12 3-12 4c-1-2-1-5 0-7Z"
-        fill="var(--color-sunshine)"
-        stroke="var(--color-sun-deep)"
-        strokeWidth="2.5"
-      />
-      <circle cx="19" cy="13" r="2.6" fill={INK} />
-    </g>
-  );
-}
-
-/** "Give the seagull what is left": a counter hops to the seagull. */
-export function GiveSeagullIcon() {
-  return (
-    <Svg>
-      <GullHead x={14} y={6} scale={0.95} />
-      <path d="M6 40c2-10 6-14 12-14" stroke="var(--color-cloud)" strokeWidth="3.5" />
-      <path d="M13 23l5 3-4 4" stroke="var(--color-cloud)" strokeWidth="3" />
-      <circle
-        cx="7"
-        cy="41"
-        r="5"
-        fill="var(--color-sunshine)"
-        stroke="var(--color-sunshine-deep)"
-        strokeWidth="2.5"
-      />
-    </Svg>
-  );
-}
-
-/** The seagull region and the leftover ask. */
-export function SeagullIcon() {
-  return (
-    <Svg>
-      <GullHead x={2} y={6} scale={1.15} />
-    </Svg>
-  );
-}
-
-/** Reason: the shares are not the same (a tall stack beside a short one, with ≠). */
-export function UnequalIcon() {
-  return (
-    <Svg>
-      <rect x="3" y="40" width="16" height="4" rx="2" fill={INK} />
-      <rect x="29" y="40" width="16" height="4" rx="2" fill={INK} />
-      {dot(11, 34)}
-      {dot(11, 24)}
-      {dot(11, 14)}
-      {dot(37, 34)}
-      <path d="M20 22h8M20 28h8M27 18l-6 14" stroke={INK} strokeWidth="2.8" />
-    </Svg>
-  );
-}
-
-/** Reason: there are enough to go round again (a round arrow). */
-export function GoRoundIcon() {
-  return (
-    <Svg>
-      <path d="M38 22a14 14 0 1 1-6-11" stroke={INK} strokeWidth="4" />
-      <path d="M26 6l7 5-5 7" stroke={INK} strokeWidth="4" />
-      {dot(24, 24, 'var(--color-sunshine)')}
-    </Svg>
-  );
-}
-
-/** A woven basket (region icon; empty: the reason the seagull has nothing to take). */
-export function BasketIcon({ empty = false }: { empty?: boolean }) {
-  return (
-    <Svg>
-      {empty ? null : (
-        <>
-          {dot(17, 17, 'var(--color-sunshine)')}
-          {dot(27, 15, 'var(--color-sunshine)')}
-          {dot(33, 20, 'var(--color-sunshine)')}
-        </>
-      )}
-      <path
-        d="M6 22h36l-4 18c-1 3-3 4-6 4H16c-3 0-5-1-6-4L6 22Z"
-        fill="var(--color-wood)"
-        stroke="var(--color-wood-deep)"
-        strokeWidth="3"
-      />
-      <path d="M9 30h30M11 37h26" stroke="var(--color-wood-deep)" strokeWidth="2.5" />
-      <path d="M18 22v21M30 22v21" stroke="var(--color-wood-deep)" strokeWidth="2" opacity="0.6" />
-      {empty ? <path d="M15 12h18" stroke={INK} strokeWidth="3" strokeDasharray="3 5" /> : null}
-    </Svg>
-  );
-}
-
 /** A pebbling's face (region icon). */
 export function PebblingIcon() {
   return (
@@ -296,56 +196,21 @@ export function PebblingIcon() {
   );
 }
 
-/** A plate (region icon). */
-export function PlateIcon() {
-  return (
-    <Svg>
-      <ellipse
-        cx="24"
-        cy="27"
-        rx="20"
-        ry="13"
-        fill="var(--color-paper)"
-        stroke="var(--color-sun-deep)"
-        strokeWidth="3"
-      />
-      <ellipse cx="24" cy="26" rx="12" ry="7" stroke="var(--color-sun)" strokeWidth="2.5" />
-    </Svg>
-  );
-}
-
-/** "How many for each?": one counter landing on one plate. */
-export function AskEachIcon() {
-  return (
-    <Svg>
-      <ellipse
-        cx="24"
-        cy="36"
-        rx="18"
-        ry="7"
-        fill="var(--color-paper)"
-        stroke="var(--color-wood-deep)"
-        strokeWidth="3"
-      />
-      <path d="M24 6v14" stroke={INK} strokeWidth="3" />
-      <path d="M19 15l5 6 5-6" stroke={INK} strokeWidth="3" />
-      {dot(24, 33, 'var(--color-sunshine)')}
-    </Svg>
-  );
-}
-
-/** Two shares side by side: equal (fair, with =) or not (not fair, with ≠). */
+/**
+ * Two shares side by side: equal (fair, with =) or not (not fair, with ≠). Its viewBox is centred
+ * on the taller share (#36), every line at least 2.5 px at 44 px.
+ */
 function Shares({ left, right, equal }: { left: number; right: number; equal: boolean }) {
   const stack = (x: number, n: number) =>
-    Array.from({ length: n }, (_, i) => dot(x, 36 - i * 9, 'var(--color-coral)', `${x}-${i}`));
+    Array.from({ length: n }, (_, i) => dot(x, 34 - i * 10.5, 'var(--color-coral)', `${x}-${i}`));
   return (
-    <Svg>
-      <rect x="2" y="42" width="17" height="4" rx="2" fill={INK} />
-      <rect x="29" y="42" width="17" height="4" rx="2" fill={INK} />
+    <Svg viewBox="0 1.5 48 48">
+      <rect x="2" y="40" width="17" height="4.5" rx="2.25" fill={INK} />
+      <rect x="29" y="40" width="17" height="4.5" rx="2.25" fill={INK} />
       {stack(10.5, left)}
       {stack(37.5, right)}
-      <path d="M20 22h8M20 29h8" stroke={INK} strokeWidth="3" />
-      {equal ? null : <path d="M27 17l-6 16" stroke={INK} strokeWidth="3" />}
+      <path d="M19.5 20h9M19.5 28h9" stroke={INK} strokeWidth="3.5" />
+      {equal ? null : <path d="M27.5 15l-7 18" stroke={INK} strokeWidth="3.5" />}
     </Svg>
   );
 }
@@ -374,7 +239,7 @@ export function EvenIcon() {
     <Svg>
       {[10, 24, 38].map((y) => (
         <g key={y}>
-          <rect x="7" y={y - 6} width="34" height="12" rx="6" stroke={INK} strokeWidth="2.5" />
+          <rect x="6" y={y - 6.5} width="36" height="13" rx="6.5" stroke={INK} strokeWidth="3" />
           {dot(15, y)}
           {dot(33, y)}
         </g>
@@ -386,29 +251,16 @@ export function EvenIcon() {
 /** Odd: pairs, plus one left over without a partner. */
 export function OddIcon() {
   return (
-    <Svg>
+    <Svg viewBox="0 -0.9 48 48">
       {[10, 24].map((y) => (
         <g key={y}>
-          <rect x="7" y={y - 6} width="34" height="12" rx="6" stroke={INK} strokeWidth="2.5" />
+          <rect x="6" y={y - 6.5} width="36" height="13" rx="6.5" stroke={INK} strokeWidth="3" />
           {dot(15, y)}
           {dot(33, y)}
         </g>
       ))}
       {dot(15, 38, 'var(--color-sunshine)')}
-      <path d="M27 38h12" stroke={INK} strokeWidth="2.5" strokeDasharray="2 4" />
-    </Svg>
-  );
-}
-
-/** "Even or odd?": a pair and a single. */
-export function AskEvenOddIcon() {
-  return (
-    <Svg>
-      <rect x="4" y="12" width="24" height="12" rx="6" stroke={INK} strokeWidth="2.5" />
-      {dot(10, 18)}
-      {dot(22, 18)}
-      {dot(36, 18, 'var(--color-sunshine)')}
-      <path d="M20 32c0-3 2-5 4-5s4 1.5 4 4c0 3-4 3-4 6M24 42v.5" stroke={INK} strokeWidth="3" />
+      <path d="M27 38h12" stroke={INK} strokeWidth="3" strokeDasharray="3 4.5" />
     </Svg>
   );
 }
