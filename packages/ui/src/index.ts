@@ -67,7 +67,7 @@ export {
   ReplayButton,
   type ReplayButtonProps,
 } from './primitives/presets';
-export { Sheet, type SheetProps } from './primitives/Sheet';
+export { Sheet, SheetPager, SheetPages, type SheetProps } from './primitives/Sheet';
 export { type BubbleTail, SpeechBubble, type SpeechBubbleProps } from './primitives/SpeechBubble';
 export type { SpeakLabel } from './primitives/usePress';
 export { VisuallyHidden } from './primitives/VisuallyHidden';

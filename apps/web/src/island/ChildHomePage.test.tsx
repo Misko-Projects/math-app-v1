@@ -720,13 +720,15 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     await waitFor(() => expect(sheet.closest('dialog')?.open).toBe(true));
     return sheet;
   };
-  /** The card of a building, paging forward through the sheet until it shows. */
+  /** The card of a building, paging forward through the sheet until it shows. Every page is
+   *  drawn (one sheet size, #36): `build-sheet` is the page in view. */
   const cardOf = (sheet: HTMLElement, id: string) => {
     const seen: string[] = [];
     for (let p = Number(sheet.getAttribute('data-pages')); p > 0; p -= 1) {
-      const card = sheet.querySelector<HTMLElement>(`[data-card="${id}"]`);
+      const shown = screen.getByTestId('build-sheet');
+      const card = shown.querySelector<HTMLElement>(`[data-card="${id}"]`);
       if (card) return card;
-      for (const c of sheet.querySelectorAll('[data-card]'))
+      for (const c of shown.querySelectorAll('[data-card]'))
         seen.push(`${c.getAttribute('data-card')}:${c.getAttribute('data-state')}`);
       if (p > 1) fireEvent.click(screen.getByTestId('build-next'));
     }

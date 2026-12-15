@@ -142,6 +142,10 @@ for (const viewport of VIEWPORTS) {
     await page.getByRole('button', { name: 'Storehouse', exact: true }).click();
     const piles = page.getByTestId('storehouse-piles');
     await expect(piles.locator('li[data-material="stone"] [data-badge]')).toHaveCount(2);
+    await expectWhole(page, '[data-testid="storehouse-piles"] li');
+    // The Storehouse pages instead of scrolling (#36): at 960 × 600 the planks are a page on.
+    if ((await piles.locator('li[data-material="plank"]').count()) === 0)
+      await page.getByTestId('storehouse-next').click();
     await expect(piles.locator('li[data-material="plank"] [data-badge]')).toHaveCount(1);
     await expect(piles.locator(`li[data-material="plank"] [data-badge="${BEN.id}"]`)).toBeVisible();
     await expectWhole(page, '[data-testid="storehouse-piles"] li');

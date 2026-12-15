@@ -13,12 +13,13 @@ import {
   BigButton,
   BuildingArtView,
   buildingArtFor,
-  IconButton,
   type ItemArt,
   icons,
   materialArtFor,
   ReplayButton,
   Sheet,
+  SheetPager,
+  SheetPages,
   useNarrationText,
   useSpeech,
   useUiPreferences,
@@ -32,14 +33,13 @@ export const CARDS_PER_PAGE = 2;
 
 /**
  * The sheet's pages, in card order: two cards a page, except that with names shown (grade 1 up) a
- * card with a wide action (Build, Make it bigger, a lock with what unlocks it) and three or more
- * recipe lines has a page to itself. Beside a half-width card's name its action would leave the
- * name a few pixels; under the name it would make the tallest pages scroll at 960 × 600. Alone,
- * the card has the sheet's width, so its action sits beside the recipe and nothing grows.
+ * card with three or more recipe lines has a page to itself. A half-width card's action (Build,
+ * Make it bigger, a lock, the speaker) sits under its recipe, at the same place in every card
+ * (#36); under three lines it would make the tallest page, and so the sheet, scroll at 960 × 600.
+ * Alone, the card has the sheet's width, so its action sits beside the recipe and nothing grows.
  */
 export function pagesOf(cards: readonly BuildCard[], textLabels: boolean): BuildCard[][] {
-  const alone = (c: BuildCard) =>
-    textLabels && (c.state === 'ready' || c.state === 'locked') && c.needs.length >= 3;
+  const alone = (c: BuildCard) => textLabels && c.needs.length >= 3;
   const pages: BuildCard[][] = [];
   let open: BuildCard[] = [];
   for (const card of cards) {
@@ -127,8 +127,11 @@ function Unit({ Icon, have, size }: { Icon: ItemArt; have: boolean; size: number
 
 function TenFrames({ need, Icon, cell }: { need: RecipeNeed; Icon: ItemArt; cell: number }) {
   const frames = Math.ceil(need.need / 10);
+  // Wrapped rows of one line's frames stand 4 px apart, closer than two lines (8 px): they read as
+  // one amount, and the Festival Stage's last level (three lines of five frames, two rows each on a
+  // kindergarten card) still fits 960 × 600 (#36).
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {Array.from({ length: frames }, (_, f) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: frames in order
@@ -159,7 +162,7 @@ function BaseTen({ need, Icon }: { need: RecipeNeed; Icon: ItemArt }) {
   const tens = Math.floor(need.need / 10);
   const ones = need.need % 10;
   return (
-    <span className="flex items-end gap-2">
+    <span className="flex items-center gap-2">
       {Array.from({ length: tens }, (_, t) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: bundles in order
@@ -176,14 +179,14 @@ function BaseTen({ need, Icon }: { need: RecipeNeed; Icon: ItemArt }) {
         </span>
       ))}
       {ones > 0 ? (
-        <span className="grid grid-cols-5 gap-[2px]" data-pile="ones">
+        // One row while the line has room; wrapped only where it has not.
+        <span className="flex flex-wrap gap-[2px]" data-pile="ones">
           {Array.from({ length: ones }, (_, u) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: loose units in order
             <Unit key={u} Icon={Icon} have={tens * 10 + u < need.have} size={26} />
           ))}
         </span>
       ) : null}
-      <span className="font-display text-[2rem] font-bold leading-none text-ink">{need.need}</span>
     </span>
   );
 }
@@ -203,9 +206,11 @@ function RecipeLine({
   const material = gameData.materials.find((m) => m.id === need.materialId);
   const Icon = material ? materialArtFor(material.art) : undefined;
   if (!material || !Icon) throw new Error(`BuildSheet: no art for material ${need.materialId}`);
+  // A line of the card's grid (`RECIPE_GRID`): picture, drawing, numeral, tick, each in its own
+  // column and on the line's centre line.
   return (
     <li
-      className="flex items-center gap-2"
+      className="col-span-full grid grid-cols-subgrid items-center"
       role="img"
       aria-label={`${text(material.name)}: ${need.have} / ${need.need}`}
       data-material={need.materialId}
@@ -218,10 +223,22 @@ function RecipeLine({
       ) : (
         <BaseTen need={need} Icon={Icon} />
       )}
-      {need.missing === 0 ? <icons.CheckIcon width={28} height={28} /> : null}
+      {mode === 'base-ten' ? (
+        <span className="justify-self-end font-display text-[2rem] font-bold leading-none text-ink">
+          {need.need}
+        </span>
+      ) : (
+        <span />
+      )}
+      {need.missing === 0 ? <icons.CheckIcon width={28} height={28} /> : <span />}
     </li>
   );
 }
+
+/** Every recipe line of a card on one grid: picture | drawing | numeral | tick (#36). A line is
+ * at least 44 px tall, so the numerals of two short lines never touch. */
+const RECIPE_GRID =
+  'grid grid-cols-[40px_minmax(0,1fr)_auto_28px] auto-rows-[minmax(44px,auto)] items-center gap-x-2 gap-y-2';
 
 const HINT_LINE: Record<RuleHint['kind'], NarrationKey> = {
   building: 'ui.build.locked.building',
@@ -248,11 +265,14 @@ function Card({
   mode,
   onBuy,
   highlighted = false,
+  alone,
 }: {
   card: BuildCard;
   gameData: Pick<GameData, 'materials' | 'buildings'>;
   mode: PileMode;
   onBuy: (card: BuildCard) => void;
+  /** The card has its page to itself (the sheet's width): its action stands beside the recipe. */
+  alone: boolean;
   /** The first run points here: a sunshine ring around the card's build key (still under reduced motion). */
   highlighted?: boolean;
 }) {
@@ -310,50 +330,56 @@ function Card({
       {parts}
     </span>
   );
-  // Without names (kindergarten) the whole action stays beside the picture. With names (grade 1
-  // up) only the speaker does: Build / Make it bigger and what unlocks a card are wide, so they
-  // leave the name's row and share the recipe's last line (the name keeps the card's width).
-  const inNameRow = textLabels
-    ? speaker
-    : (buy ??
-      whyNot(
-        <>
-          {unlocks}
-          {speaker}
-        </>,
-      ));
-  const besideRecipe = textLabels ? (buy ?? (unlocks ? whyNot(unlocks) : null)) : null;
+  // The card's action as one group: Build / Make it bigger, or what unlocks it and the speaker
+  // that says why. Without names (kindergarten) it stands beside the picture. With names (grade 1
+  // up) it is wide, so it stands at the card's bottom right (beside the recipe on a card alone),
+  // and the name keeps the row: in both cards of a page at the same place (#36).
+  const action =
+    buy ??
+    (unlocks || speaker
+      ? whyNot(
+          <>
+            {unlocks}
+            {speaker}
+          </>,
+        )
+      : null);
   const recipe = (
-    <ul className="flex flex-col gap-2">
+    <ul className={RECIPE_GRID}>
       {card.needs.map((need) => (
         <RecipeLine key={need.materialId} need={need} gameData={gameData} mode={mode} cell={cell} />
       ))}
     </ul>
   );
-  return (
-    <li
-      className="flex min-w-0 flex-1 flex-col gap-3 rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep"
-      data-card={building.id}
-      data-state={card.state}
-      data-level={card.level}
-    >
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          style={{ width: ART_BOX, height: ART_BOX }}
-          aria-label={text(name)}
-          onClick={() => say(name)}
-        >
-          {/* Every building in the same box, whatever its shape: the drawing scales to fit. */}
-          {id ? (
-            <BuildingArtView
-              id={id}
-              stage={card.level}
-              style={{ width: ART_BOX - 8, height: ART_BOX - 8 }}
-            />
-          ) : null}
-        </button>
+  // A card alone on its page (names shown, three or more lines) has the sheet's width: its
+  // picture, name and action stand in a column beside the recipe, so four recipe lines still fit
+  // 960 × 600 (#36).
+  const side = textLabels && alone;
+  // Without names, a card alone keeps the left card's width on a page of two (half the row, less
+  // half its 16 px gap), so each tick stays as near its frames as on every other page.
+  const half = !textLabels && alone ? 'max-w-[calc(50%-8px)]' : '';
+  // On a narrow card (kindergarten in portrait) the action goes under the picture, at the right,
+  // rather than past the card's edge. Kindergarten's lock stands 8 px from the picture (neither
+  // is beside another target there), so its group fits beside it.
+  const nameRow = (
+    <div className={`flex flex-wrap items-center ${textLabels ? 'gap-3' : 'gap-x-2 gap-y-3'}`}>
+      <button
+        type="button"
+        className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        style={{ width: ART_BOX, height: ART_BOX }}
+        aria-label={text(name)}
+        onClick={() => say(name)}
+      >
+        {/* Every building in the same box, whatever its shape: the drawing scales to fit. */}
+        {id ? (
+          <BuildingArtView
+            id={id}
+            stage={card.level}
+            style={{ width: ART_BOX - 8, height: ART_BOX - 8 }}
+          />
+        ) : null}
+      </button>
+      {textLabels || card.state !== 'locked' ? (
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
           {textLabels ? (
             // The whole name, wrapped to a second line when it is long: never cut short.
@@ -379,17 +405,40 @@ function Card({
             </span>
           )}
         </div>
-        {inNameRow}
-      </div>
-      {besideRecipe ? (
-        // At the right of the recipe's last line, or under it when both do not fit (the other
-        // lines each keep a row of their own: the list's items flow in this row, `contents`).
-        <div className="flex flex-wrap items-end gap-x-3 gap-y-2 [&>ul]:contents [&>ul>li:not(:last-child)]:basis-full">
-          {recipe}
-          <span className="ml-auto">{besideRecipe}</span>
-        </div>
+      ) : null}
+      {textLabels || !action ? null : <span className="ml-auto">{action}</span>}
+    </div>
+  );
+  return (
+    <li
+      className={`flex min-w-0 flex-1 ${half} ${side ? 'flex-row gap-4' : 'flex-col gap-3'} rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep`}
+      data-card={building.id}
+      data-state={card.state}
+      data-level={card.level}
+    >
+      {side ? (
+        <>
+          <div
+            className="flex w-[18rem] shrink-0 flex-col justify-between gap-3"
+            data-testid="card-body"
+          >
+            {nameRow}
+            <span className="self-start">{action}</span>
+          </div>
+          <div className="min-w-0 flex-1 self-center">{recipe}</div>
+        </>
       ) : (
-        recipe
+        <>
+          {nameRow}
+          {textLabels && action ? (
+            <div className="flex flex-1 flex-col justify-between gap-3" data-testid="card-body">
+              {recipe}
+              <span className="self-end">{action}</span>
+            </div>
+          ) : (
+            recipe
+          )}
+        </>
       )}
     </li>
   );
@@ -429,58 +478,48 @@ export default function BuildSheet({
   }
   const pages = Math.max(1, plan.length);
   const at = Math.min(page, pages - 1);
-  const shown = plan[at] ?? [];
-  // The pager sits in the sheet's header row, beside its close button, so the cards keep the
-  // sheet's whole height.
-  const pager =
-    pages > 1 ? (
-      <div className="flex items-center gap-4">
-        <IconButton
-          label="ui.build.prev"
-          icon={<icons.BackIcon />}
-          disabled={at === 0}
-          onPress={() => setPage(at - 1)}
-          data={{ 'data-testid': 'build-prev' }}
-        />
-        <span className="flex gap-[6px]" role="img" aria-label={`${at + 1} / ${pages}`}>
-          {Array.from({ length: pages }, (_, p) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: pages in order
-              key={p}
-              className="rounded-full bg-sea-dark"
-              style={{ width: 12, height: 12, opacity: p === at ? 1 : 0.25 }}
-            />
-          ))}
-        </span>
-        <IconButton
-          label="ui.btn.next"
-          icon={<icons.ArrowIcon />}
-          disabled={at === pages - 1}
-          onPress={() => setPage(at + 1)}
-          data={{ 'data-testid': 'build-next' }}
-        />
-      </div>
-    ) : undefined;
+  // The pager sits in the header row, over the cards, so the cards keep the sheet's whole height.
+  // Every page is laid out at once in one cell (`SheetPages`): the sheet keeps the tallest page's
+  // size on every page, and the cards of a page share its height.
   return (
-    <Sheet open={open} onClose={onClose} label="ui.build.open" placement="center" header={pager}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      label="ui.build.open"
+      placement="center"
+      header={<SheetPager at={at} pages={pages} onPage={setPage} testId="build" />}
+    >
       {open ? (
-        <ul
-          className="flex items-start gap-4"
-          data-testid="build-sheet"
-          data-page={at}
-          data-pages={pages}
-        >
-          {shown.map((card) => (
-            <Card
-              key={card.building.id}
-              card={card}
-              gameData={gameData}
-              mode={mode}
-              onBuy={onBuy}
-              highlighted={card.building.id === highlight}
-            />
+        <SheetPages
+          at={at}
+          measureKey={`${mode} ${textLabels} ${cards
+            .map(
+              (c) =>
+                `${c.building.id}:${c.state}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
+            )
+            .join(' ')}`}
+          pages={plan.map((shown, p) => (
+            <ul
+              key={shown[0]?.building.id ?? p}
+              className="flex gap-4"
+              {...(p === at
+                ? { 'data-testid': 'build-sheet', 'data-page': at, 'data-pages': pages }
+                : {})}
+            >
+              {shown.map((card) => (
+                <Card
+                  key={card.building.id}
+                  card={card}
+                  gameData={gameData}
+                  mode={mode}
+                  onBuy={onBuy}
+                  highlighted={card.building.id === highlight}
+                  alone={shown.length === 1}
+                />
+              ))}
+            </ul>
           ))}
-        </ul>
+        />
       ) : null}
     </Sheet>
   );
