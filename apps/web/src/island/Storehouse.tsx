@@ -258,7 +258,7 @@ export function Storehouse({ gameData, inventory, mode, makers = {}, empty }: St
  * The Storehouse in its sheet (#36): paged like the Build sheet, with the same pager and one
  * size for every page, so it never overflows or scrolls.
  */
-export function StorehouseSheet({
+export default function StorehouseSheet({
   open,
   onClose,
   ...props

@@ -115,7 +115,6 @@ import {
   requestPlace,
   rewardWords,
 } from './requestCards';
-import { StorehouseSheet } from './Storehouse';
 import {
   BuildingBadges,
   displacedFor,
@@ -139,6 +138,8 @@ export type IslandFirstRun =
   | { kind: 'build'; target: FirstBuildTarget };
 
 const BuildSheet = lazy(() => import('./building/BuildSheet'));
+// Paged piles (#36), loaded after the home rather than with it: the boot's JS stays in budget.
+const StorehouseSheet = lazy(() => import('./Storehouse'));
 // Decorate mode, the decor on the map and the naming step load when they are first needed.
 const DecorTray = lazy(() => import('./decorate/DecorTray'));
 const DecorDrag = lazy(() =>
@@ -1413,21 +1414,23 @@ export function IslandHub({
           />
         </Suspense>
       ) : null}
-      <StorehouseSheet
-        open={storehouseOpen}
-        onClose={() => setStorehouseOpen(false)}
-        gameData={gameData}
-        inventory={inventory ?? { materials: {} }}
-        mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
-        makers={inventory ? makersOf(members, inventory) : {}}
-        empty={
-          inventory ? (
-            <div className="flex items-center gap-5">
-              <SpeechBubble say="ui.island.empty" tail="none" showText />
-            </div>
-          ) : null
-        }
-      />
+      <Suspense fallback={null}>
+        <StorehouseSheet
+          open={storehouseOpen}
+          onClose={() => setStorehouseOpen(false)}
+          gameData={gameData}
+          inventory={inventory ?? { materials: {} }}
+          mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
+          makers={inventory ? makersOf(members, inventory) : {}}
+          empty={
+            inventory ? (
+              <div className="flex items-center gap-5">
+                <SpeechBubble say="ui.island.empty" tail="none" showText />
+              </div>
+            ) : null
+          }
+        />
+      </Suspense>
     </div>
   );
 }
