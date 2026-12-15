@@ -277,7 +277,11 @@
   --piece-square: var(--color-shallows);
   --piece-square-edge: var(--color-sea);
   --piece-rectangle: var(--color-sunshine);
-  --piece-rectangle-edge: color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep));
+  --piece-rectangle-edge: color-mix(
+    in srgb,
+    var(--color-sunshine-deep) 60%,
+    var(--color-wood-deep)
+  );
 }
 
 [data-age-mode="k"] {
