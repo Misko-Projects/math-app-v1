@@ -7076,8 +7076,8 @@ const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic:
   { id: 'MEA.14.t4', params: { w: 6, h: 6, w2: 1 }, pic: '.ni-rects' },
   { id: 'MEA.19.t3', params: { a: 99, b: 69 }, pic: '.ni-bar' },
   { id: 'MEA.19.t3', params: { a: 31, b: 11 }, pic: '.ni-bar' },
-  { id: 'MEA.20.t2', params: { w: 10, h: 10 }, pic: '.ni-am' },
-  { id: 'MEA.20.t2', params: { w: 3, h: 10 }, pic: '.ni-am' },
+  { id: 'MEA.20.t2', params: { w: 10, h: 10 }, pic: '.ni-rects' },
+  { id: 'MEA.20.t2', params: { w: 3, h: 10 }, pic: '.ni-rects' },
   { id: 'MUL.10.t4', params: { a: 10, b: 10 }, pic: '.ni-bar' },
   { id: 'MUL.10.t4', params: { a: 2, b: 2 }, pic: '.ni-bar' },
   // Ten "?" parts: the most a quotient draws.

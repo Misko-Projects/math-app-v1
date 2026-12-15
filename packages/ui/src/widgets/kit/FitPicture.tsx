@@ -214,9 +214,9 @@ export function naturalPictureSize(
       const h =
         Math.max(blocks > 0 ? 140 : 0, onesRows * 18, 14) + ((spec.thousands ?? 0) ? 18 : 0);
       // Decimals (#239): the whole's key above the pieces, 12 px apart: a 140 px flat and "= 1"
-      // (about 80 px) on a card of 14 px padding and a 3 px edge (kit.css .ni-baseten__whole).
+      // (56 px, about 96 wide) on a card of 14 px padding and a 3 px edge (kit.css).
       if (spec.wholeIs === 'flat') {
-        return { w: Math.max(w, 140 + 12 + 80 + 34), h: 140 + 26 + 12 + h };
+        return { w: Math.max(w, 140 + 12 + 96 + 34), h: 140 + 26 + 12 + h };
       }
       return { w, h };
     }

@@ -473,7 +473,9 @@
 .ni-baseten__wholetext {
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 48px;
+  /* 56 px: the flat stays at the rods' scale, so beside a sentence at 960 × 600 the picture is
+     drawn at about 0.6 and "= 1" still reads at the 32 px floor. */
+  font-size: 56px;
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
