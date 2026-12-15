@@ -127,8 +127,11 @@ function Unit({ Icon, have, size }: { Icon: ItemArt; have: boolean; size: number
 
 function TenFrames({ need, Icon, cell }: { need: RecipeNeed; Icon: ItemArt; cell: number }) {
   const frames = Math.ceil(need.need / 10);
+  // Wrapped rows of one line's frames stand 4 px apart, closer than two lines (8 px): they read as
+  // one amount, and the Festival Stage's last level (three lines of five frames, two rows each on a
+  // kindergarten card) still fits 960 × 600 (#36).
   return (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {Array.from({ length: frames }, (_, f) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: frames in order

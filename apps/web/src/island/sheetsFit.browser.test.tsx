@@ -15,7 +15,7 @@
 //
 // Allowances: 1 px for centres, edges and sizes. Runs with the other fit checks (`web-fit`).
 
-import type { ChildProfile } from '@number-island/shared';
+import type { BuildingId, ChildProfile, Plot } from '@number-island/shared';
 import { createAudioManager } from '@number-island/ui';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -28,6 +28,7 @@ import '@fontsource/andika/latin-700.css';
 import '@fontsource/baloo-2/latin-700.css';
 import '@fontsource/baloo-2/latin-800.css';
 import '@/styles.css';
+import { freeAnchors } from './building/rules';
 import { ChildHomePage } from './ChildHomePage';
 import { PlayLayout } from './PlayLayout';
 
@@ -100,10 +101,17 @@ const near = (a: number, b: number) => Math.abs(a - b) <= SLACK;
 const NINE = ['stone', 'light', 'plank', 'gem', 'brick', 'produce', 'bread', 'coin', 'ticket'];
 
 /**
- * The family: big piles, or (`small`) one unit of each of nine materials and the Bridge to East
- * Beach at level 2, whose next level asks four lines of ten.
+ * The family: big piles; or (`small`) one unit of each of nine materials and the Bridge to East
+ * Beach at level 2, whose next level asks four lines of ten; or (`late`) every building at its
+ * last level but the Festival Stage at level 2, with its last level's 50 planks, light and coins:
+ * the Build sheet's only card, whose lines are five ten-frames each.
  */
-async function show(grade: ChildProfile['grade'], named: boolean, small = false) {
+async function show(
+  grade: ChildProfile['grade'],
+  named: boolean,
+  scene: 'big' | 'small' | 'late' = 'big',
+) {
+  const small = scene === 'small';
   root?.unmount();
   root = null;
   app?.dispose();
@@ -157,11 +165,39 @@ async function show(grade: ChildProfile['grade'], named: boolean, small = false)
   await services.store.putProfiles([me]);
   const by = { childId: me.id };
   // Piles too big for one page in kindergarten's ten-frames (36 frames of stone).
-  const materials = small
-    ? Object.fromEntries(NINE.map((m) => [m, 1]))
-    : { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
+  const materials =
+    scene === 'small'
+      ? Object.fromEntries(NINE.map((m) => [m, 1]))
+      : scene === 'late'
+        ? { plank: 50, light: 50, coin: 50 }
+        : { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
   const made = { sessionId: 'seed', requestId: 'seed', workshopId: 'practice-pier' as const };
   await services.store.append('material.produced', { ...made, materials }, by);
+  if (scene === 'late') {
+    // Each building on the first free plots for its footprint, as the Build sheet offers them.
+    const { gameData } = services.content.store;
+    const island = {
+      ringsUnlocked: gameData.island.rings.length,
+      buildings: {} as Record<string, { buildingId: BuildingId; plot: Plot }>,
+    };
+    for (const def of gameData.buildings) {
+      const plot = freeAnchors(gameData, island as never, def.footprint)[0];
+      if (!plot) throw new Error(`late scene: no room for ${def.id}`);
+      island.buildings[def.id] = { buildingId: def.id, plot };
+      await services.store.append(
+        'building.placed',
+        { instanceId: def.id, buildingId: def.id, plot: [plot[0], plot[1]] },
+        by,
+      );
+      const top = def.id === 'festival-stage' ? 2 : 3;
+      for (let level = 2; level <= top; level += 1)
+        await services.store.append(
+          'building.upgraded',
+          { instanceId: def.id, level: level as 2 | 3 },
+          by,
+        );
+    }
+  }
   if (small) {
     const bridge = {
       instanceId: 'bridge',
@@ -409,7 +445,7 @@ describe('the home sheets and moment cards fit at', () => {
         failing.push(...sheetProblems(`${what} Name the island`));
         // Small piles, and a card of four lines of ten (the bridge's last level): still no scroll,
         // and every pile a page away at most.
-        await show(grade, true, true);
+        await show(grade, true, 'small');
         for (let i = 0; i < 4 && one('dialog[open]'); i += 1) {
           await userEvent.keyboard('{Escape}');
           await frames(6);
@@ -445,6 +481,22 @@ describe('the home sheets and moment cards fit at', () => {
         );
         if (piles.size !== NINE.length)
           failing.push(`${what}: ${piles.size} of the 9 piles reached`);
+        await closeSheet();
+        // Late: the Festival Stage's last level (three lines of five ten-frames) is the only card;
+        // alone on its page it still fits without a scroll.
+        await show(grade, true, 'late');
+        for (let i = 0; i < 12 && one('dialog[open]'); i += 1) {
+          await userEvent.keyboard('{Escape}');
+          await frames(6);
+        }
+        await until(() => one('dialog[open]') === null, 'the late cards to close');
+        await open('build-open');
+        const only = all('[data-testid="build-sheet"] > li[data-card]').map(
+          (c) => `${c.dataset.card}@${c.dataset.level}`,
+        );
+        if (only.join() !== 'festival-stage@3')
+          failing.push(`${what}: the late scene's cards are ${only.join()}`);
+        failing.push(...sheetProblems(`${what} late Build`), ...cardProblems(`${what} late Build`));
         await closeSheet();
       }
       root?.unmount();
