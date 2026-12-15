@@ -355,7 +355,9 @@ function Card({
       data-state={card.state}
       data-level={card.level}
     >
-      <div className="flex items-center gap-3">
+      {/* On a narrow card (kindergarten in portrait) the action goes under the picture, at the
+          right, rather than past the card's edge. */}
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -397,7 +399,7 @@ function Card({
             </span>
           )}
         </div>
-        {textLabels ? null : action}
+        {textLabels || !action ? null : <span className="ml-auto">{action}</span>}
       </div>
       {textLabels && action ? (
         <div

@@ -198,8 +198,18 @@ function sheetProblems(what: string): string[] {
   const card = one('dialog[open] .ni-sheet__card');
   if (!card) return [`${what}: no sheet open`];
   const out: string[] = [];
-  if (card.scrollHeight > card.clientHeight + SLACK || card.scrollWidth > card.clientWidth + SLACK)
-    out.push(`${what}: the sheet scrolls (${card.scrollHeight} > ${card.clientHeight})`);
+  if (card.scrollHeight > card.clientHeight + SLACK || card.scrollWidth > card.clientWidth + SLACK) {
+    const right = box(card).left + card.clientWidth;
+    const wide = Array.from(card.querySelectorAll<HTMLElement>('*'))
+      .filter((el) => box(el).right > right + SLACK)
+      .map(
+        (el) =>
+          `${el.closest<HTMLElement>('li[data-card]')?.dataset.card} ${el.tagName} ${Math.round(box(el).width)}`,
+      );
+    out.push(
+      `${what}: the sheet scrolls (${card.scrollWidth} × ${card.scrollHeight} in ${card.clientWidth} × ${card.clientHeight}: ${wide.slice(-3).join(' / ')})`,
+    );
+  }
   const edge = box(card);
   const content = all('li[data-card], li[data-material], [data-testid="name-sheet"] > *', card);
   for (const c of all('.ni-sheet__header .ni-caption', card))
