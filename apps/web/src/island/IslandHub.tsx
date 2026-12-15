@@ -25,6 +25,7 @@
 
 import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-island/shared';
 import {
+  BAND_CREST,
   BigButton,
   BuildingArtView,
   buildingArtFor,
@@ -46,6 +47,7 @@ import {
   type RequestCardInfo,
   RequestColumn,
   roadMarkBoxes,
+  SCENE_H,
   SpeechBubble,
   sayLines,
   sayThrough,
@@ -735,6 +737,11 @@ export function IslandHub({
   const horizon = layout
     ? crop.y + (layout.shore * crop.w) / layout.size.w + CLOUD_BANK_RISE
     : undefined;
+  // The sea's wave bands at its foot start under the bottom row and the column's foot, never
+  // higher than the scene puts them: no band runs through a button or a caption.
+  const seaFoot = layout
+    ? Math.max(SCENE_H, crop.y + (layout.foot * crop.w) / layout.size.w - BAND_CREST)
+    : undefined;
   // The road's numerals as the scene draws them: the built-by tags keep clear of them.
   const roadMarks = useMemo(
     () =>
@@ -858,6 +865,7 @@ export function IslandHub({
         // The top row lies over the sky: no sun or cloud shows behind a control.
         bareSky
         horizon={horizon}
+        seaFoot={seaFoot}
         island={sceneIsland}
         ringsUnlocked={rings}
         roadLength={island?.roadLength ?? 0}
@@ -886,6 +894,7 @@ export function IslandHub({
     ),
     [
       horizon,
+      seaFoot,
       sceneIsland,
       rings,
       island?.roadLength,
@@ -1116,7 +1125,9 @@ export function IslandHub({
               </span>
             </button>
             {textLabels ? (
-              <span className="ni-caption max-w-[7.5rem] truncate" aria-hidden>
+              // Its box holds the whole line of text (the glyphs reach past the 1.15 line), in the
+              // same place: what `truncate` cuts is only ever a name too long for the row.
+              <span className="ni-caption -my-[3px] max-w-[7.5rem] truncate py-[3px]" aria-hidden>
                 {child.name}
               </span>
             ) : null}
