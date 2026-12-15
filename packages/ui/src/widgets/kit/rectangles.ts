@@ -129,7 +129,7 @@ const fitsInside = (s: { w: number; h: number }, label: string): boolean =>
 /**
  * Lays the picture out at its own size (the fitting box scales it as a whole), at the longest base
  * that keeps it within `RECT_FIT_W` × `RECT_FIT_H`: the left side's numeral, the rectangle(s) with
- * their tops level, apart, and the top numerals over them, then the right rectangle's side numeral
+ * their bottoms level on one ground line, apart, and each top numeral over its own rectangle, then the right rectangle's side numeral
  * (two) or the tags (one, at its right). Two rectangles' tags stand in a row under each one, the
  * told measure first; a column as wide as its tags keeps the next rectangle clear of them.
  */
@@ -207,17 +207,19 @@ function layoutAt(spec: RectanglesSpec, base: number, grow: number): RectanglesL
     const s = sizes[i] as { w: number; h: number };
     const ms = measures[i] ?? [];
     const asked = r.w === '?' ? 'w' : r.h === '?' ? 'h' : undefined;
-    rects.push({ x, y: y0, w: s.w, h: s.h, ...(asked ? { asked } : {}) });
+    // Bottoms level: a shorter rectangle stands on the same ground line as the tallest, by its tag.
+    const top = y0 + (tallest - s.h);
+    rects.push({ x, y: top, w: s.w, h: s.h, ...(asked ? { asked } : {}) });
     labels.push({
       x,
-      y: 0,
+      y: top - RECT_LABEL_H,
       w: s.w,
       h: RECT_LABEL_H - 8,
       text: text(r.w),
       asked: r.w === '?',
       edge: 'w',
     });
-    for (const m of ms) if (!m.tag) areas.push({ x, y: y0, w: s.w, h: s.h, ...m });
+    for (const m of ms) if (!m.tag) areas.push({ x, y: top, w: s.w, h: s.h, ...m });
     if (under) placeTags(ms, x, y0 + tallest + RECT_LABEL_GAP);
     const col = under ? Math.max(s.w, tagRowW(ms)) : s.w;
     right = Math.max(right, x + col);
@@ -226,7 +228,7 @@ function layoutAt(spec: RectanglesSpec, base: number, grow: number): RectanglesL
   const firstSize = sizes[0] as { w: number; h: number };
   labels.push({
     x: 0,
-    y: y0,
+    y: y0 + (tallest - firstSize.h),
     w: leftW,
     h: firstSize.h,
     text: text(first.h),
@@ -239,7 +241,7 @@ function layoutAt(spec: RectanglesSpec, base: number, grow: number): RectanglesL
     const rw = numeralW(text(second.h));
     labels.push({
       x: x + RECT_LABEL_GAP,
-      y: y0,
+      y: y0 + (tallest - secondSize.h),
       w: rw,
       h: secondSize.h,
       text: text(second.h),
