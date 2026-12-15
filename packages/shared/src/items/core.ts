@@ -705,6 +705,12 @@ export type StimulusSpec =
       lower?: { parts: (number | '?' | null)[]; whole: number | '?' | null };
       /** ALG.08 (#17 slice 6f): the unknown is drawn and named as this letter instead of "?". */
       letter?: string;
+      /**
+       * #239 (MUL.10.t4 "40 crabs, 10 in each"): a quotition tape. `parts` is the one size of each
+       * part and `whole` the told whole: the first part is drawn labelled, then a dashed open end,
+       * both at fixed widths, so neither the picture nor its name gives the number of parts.
+       */
+      open?: true;
     }
   | { kind: 'number-bond'; whole: number | '?'; parts: (number | '?')[] }
   | {
@@ -797,7 +803,47 @@ export type StimulusSpec =
    * The rule of a count said in the prompt (#234, CNT.12.t3 "count on by 10"), drawn beside the
    * boxes as its signed numeral ("+10"), never a sentence: `by` a whole number, 1–1,000 either way.
    */
-  | { kind: 'skip-rule'; by: number };
+  | { kind: 'skip-rule'; by: number }
+  /**
+   * Rectangles said by their sides (#239, MEA.06/11/13/14 on the number pad): 1 or 2 felt
+   * rectangles, not to scale (a longer side is drawn longer), each side labelled with its length,
+   * no grid and no unit. One rectangle may carry an `around` tag (the distance around, told or
+   * '?') or an `area` '?' inside; with a told `around`, one side may be '?'. Two rectangles stand
+   * side by side, tops level (an L's two parts), with nothing asked on them.
+   */
+  | RectanglesSpec
+  /**
+   * A balance riddle said in the prompt (#239, PUZ.05.t2): the clue balance, level, with 1
+   * `heavy` on one pan and `per` `light` on the other, over the question balance with `pan`
+   * (heavies and lights) on one pan and "?" on the other, drawn level and never the answer.
+   */
+  | BalanceSpec;
+
+/** A `rectangles` picture's side: 1–20 units or '?'. */
+export type RectSide = number | '?';
+export interface RectanglesSpec {
+  kind: 'rectangles';
+  rects: { w: RectSide; h: RectSide }[];
+  around?: number | '?';
+  area?: '?';
+}
+export interface BalanceSpec {
+  kind: 'balance';
+  heavy: SpriteId;
+  light: SpriteId;
+  per: number;
+  pan: { heavy: number; light: number };
+}
+/** A `rectangles` side is at most 20 units, and the distance around at most 80 (#239). */
+export const RECT_SIDE_MAX = 20;
+export const RECT_AROUND_MAX = 4 * RECT_SIDE_MAX;
+/** A balance picture's clue pan holds 2–4 lights; the question pan 1–3 things (02 K20). */
+export const BALANCE_PER_MAX = 4;
+export const BALANCE_PAN_MAX = 3;
+/** A picture graph stimulus (#239) draws at most 10 symbols a row. */
+export const CHART_STIMULUS_SYMBOLS_MAX = 10;
+/** A quotition tape's whole is at most 100 (#239, MUL.10.t4: to 10 × 10). */
+export const BAR_OPEN_WHOLE_MAX = 100;
 
 /** The most rows an `in-out` table, and the most cards `digit-cards`, draw (#234). */
 export const IN_OUT_ROWS_MAX = 4;
@@ -863,14 +909,38 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
       .optional(),
     jumps: z.array(z.object({ from: z.number(), to: z.number() })).optional(),
   }),
-  z.object({
-    kind: z.literal('bar-model'),
-    parts: z.array(barAmount),
-    whole: barAmount,
-    compare: z.object({ bigger: numOrQ, smaller: numOrQ }).optional(),
-    lower: z.object({ parts: z.array(barAmount), whole: barAmount }).optional(),
-    letter: z.string().length(1).optional(),
-  }),
+  z
+    .object({
+      kind: z.literal('bar-model'),
+      parts: z.array(barAmount),
+      whole: barAmount,
+      compare: z.object({ bigger: numOrQ, smaller: numOrQ }).optional(),
+      lower: z.object({ parts: z.array(barAmount), whole: barAmount }).optional(),
+      letter: z.string().length(1).optional(),
+      open: z.literal(true).optional(),
+    })
+    .refine(
+      (b) => {
+        if (!b.open) return true;
+        const [each] = b.parts;
+        // A quotition tape (#239): one told part size, a told whole it divides, nothing else.
+        return (
+          b.parts.length === 1 &&
+          typeof each === 'number' &&
+          Number.isInteger(each) &&
+          each >= 1 &&
+          typeof b.whole === 'number' &&
+          Number.isInteger(b.whole) &&
+          b.whole > each &&
+          b.whole <= BAR_OPEN_WHOLE_MAX &&
+          b.whole % each === 0 &&
+          !b.compare &&
+          !b.lower &&
+          !b.letter
+        );
+      },
+      { message: 'an open tape is one told part of a told whole it divides', path: ['open'] },
+    ),
   z.object({ kind: z.literal('number-bond'), whole: numOrQ, parts: z.array(numOrQ) }),
   z.object({
     kind: z.literal('place-parts'),
@@ -1021,9 +1091,28 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('chart'), chart: chartSpecSchema }).superRefine((s, ctx) => {
     const add = (path: string[], message: string) =>
       ctx.addIssue({ code: 'custom', path: ['chart', ...path], message });
-    if (s.chart.kind !== 'bar') add(['kind'], 'a chart stimulus is a bar graph');
-    if (s.chart.orientation !== 'vertical') {
-      add(['orientation'], 'a chart stimulus is a vertical bar graph');
+    if (s.chart.kind === 'picture') {
+      // #239 (DAT.07.t4): a picture graph of whole symbols in rows, with its key at 2 or 5.
+      if (s.chart.orientation !== 'horizontal') {
+        add(['orientation'], 'a picture-graph stimulus has rows');
+      }
+      if (s.chart.scale !== 2 && s.chart.scale !== 5) {
+        add(['scale'], 'a picture-graph stimulus has a key of 2 or 5');
+      }
+      s.chart.categories.forEach((c, i) => {
+        const symbols = c.value / s.chart.scale;
+        if (!Number.isInteger(symbols) || symbols < 1 || symbols > CHART_STIMULUS_SYMBOLS_MAX) {
+          add(
+            ['categories', String(i), 'value'],
+            `a picture-graph stimulus row is 1 to ${CHART_STIMULUS_SYMBOLS_MAX} whole pictures`,
+          );
+        }
+      });
+    } else {
+      if (s.chart.kind !== 'bar') add(['kind'], 'a chart stimulus is a bar or picture graph');
+      if (s.chart.orientation !== 'vertical') {
+        add(['orientation'], 'a chart stimulus bar graph is vertical');
+      }
     }
     if (s.chart.categories.length > CHART_STIMULUS_CATEGORIES_MAX) {
       add(
@@ -1062,6 +1151,60 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
       .max(1000)
       .refine((b) => b !== 0),
   }),
+  z
+    .object({
+      kind: z.literal('rectangles'),
+      rects: z
+        .array(
+          z.object({
+            w: z.union([z.number().int().min(1).max(RECT_SIDE_MAX), z.literal('?')]),
+            h: z.union([z.number().int().min(1).max(RECT_SIDE_MAX), z.literal('?')]),
+          }),
+        )
+        .min(1)
+        .max(2),
+      around: z.union([z.number().int().min(4).max(RECT_AROUND_MAX), z.literal('?')]).optional(),
+      area: z.literal('?').optional(),
+    })
+    .superRefine((r, ctx) => {
+      const issue = (message: string) => ctx.addIssue({ code: 'custom', path: ['rects'], message });
+      const asked = r.rects.flatMap((x) => [x.w, x.h]).filter((s) => s === '?').length;
+      const one = r.rects.length === 1;
+      if (!one && (r.around !== undefined || r.area !== undefined || asked > 0)) {
+        issue('two rectangles are drawn with every side told and nothing asked');
+      }
+      if (r.around !== undefined && r.area !== undefined) issue('around or area, not both');
+      if (asked > 1) issue('at most one side is asked');
+      // A side is asked only from a told distance around, which it must fit: 2 (w + h).
+      if (asked === 1) {
+        const rect = r.rects[0] as { w: RectSide; h: RectSide };
+        const known = (rect.w === '?' ? rect.h : rect.w) as number;
+        const other = typeof r.around === 'number' ? r.around / 2 - known : 0;
+        if (typeof r.around !== 'number' || !Number.isInteger(other) || other < 1) {
+          issue('an asked side comes from a told distance around that it fits');
+        } else if (other > RECT_SIDE_MAX) issue('the asked side is longer than the picture draws');
+      } else if (typeof r.around === 'number') {
+        issue('a told distance around goes with one asked side');
+      }
+    }),
+  z
+    .object({
+      kind: z.literal('balance'),
+      heavy: spriteIdSchema,
+      light: spriteIdSchema,
+      per: z.number().int().min(2).max(BALANCE_PER_MAX),
+      pan: z.object({
+        heavy: z.number().int().min(0).max(BALANCE_PAN_MAX),
+        light: z.number().int().min(0).max(BALANCE_PAN_MAX),
+      }),
+    })
+    .refine(
+      (b) =>
+        b.heavy !== b.light &&
+        b.pan.heavy >= 1 &&
+        b.pan.heavy + b.pan.light <= BALANCE_PAN_MAX,
+      'a question pan holds 1–3 things, at least one heavy',
+    ),
 ]);
 assertType<Equals<z.infer<typeof stimulusSpecSchema>, StimulusSpec>>(true);
 

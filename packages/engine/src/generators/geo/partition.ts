@@ -144,8 +144,10 @@ export const geoPartition: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          // Drawn only when the bound prompt says the sides (#234).
-          stimulus: promptSays(t, 'rows')
+          // Drawn only when the bound prompt says the sides (#234), and only a rectangle the
+          // unitless model draws: both sides at least 2 (#239; a side of 1 keeps no picture).
+          stimulus:
+            promptSays(t, 'rows') && rows >= 2 && cols >= 2
             ? { kind: 'area-model', w: cols, h: rows, unknown: 'area', unit: 'none' }
             : { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 2 }],

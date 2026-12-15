@@ -11,7 +11,8 @@
 // scale 2 or 5 (a half picture only at 2), bar graphs 2 or 5 too; at most `SCALED_UNITS_MAX`
 // pictures or steps a category, so a value the scale does not divide is never drawn. `combined`
 // asks (a + b) − c (the format's `difference` with three listed categories), every value distinct.
-// number-pad at a scale draws no picture: the prompt tells the key and each row's pictures.
+// number-pad at a scale: the prompt tells the key and each row's pictures, and the picture graph
+// is drawn as a `chart` stimulus when the bound prompt says them (#239; rows in the order said).
 // - bar-graph-read: `question` how-many (category a), total (every category), difference (a − b,
 //   a > b), most or least (a category id; never a tie). `kind` picture, bar, tally or table.
 // - number-pad (`kind: picture` only): the picture graph as a `scene` stimulus, one group of
@@ -34,6 +35,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -374,7 +376,9 @@ export const dataChart: GeneratorDef = {
           math,
           widget: {
             format: 'number-pad',
-            // a scaled graph is told in the prompt (the key and each row's pictures), not drawn
+            // A scaled graph is told in the prompt (the key and each row's pictures); when the
+            // bound prompt says them it is drawn too (#239): the picture graph, rows in the order
+            // said, with its key and no totals.
             stimulus:
               scale === 1
                 ? {
@@ -382,7 +386,9 @@ export const dataChart: GeneratorDef = {
                     context: CHART_SCENE,
                     sprites: shown.map((c) => ({ sprite: c.id, count: c.value })),
                   }
-                : { kind: 'none' },
+                : promptSays(t, 'scale') && promptSays(t, 'unitsA')
+                  ? { kind: 'chart', chart: chart(cats) }
+                  : { kind: 'none' },
             blanks: [{ id: 'n', maxDigits: scale === 1 ? 2 : 3 }],
             unit: null,
           },

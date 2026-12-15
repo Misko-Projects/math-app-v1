@@ -47,6 +47,7 @@ import {
   type ExpressionToken,
   FORMAT_DEFAULT_REPRESENTATION,
   type ItemFormat,
+  type ItemTemplate,
   type LessonStep,
   type ParamValues,
   type Representation,
@@ -410,6 +411,16 @@ const chartFor = (n: number): { first: number; rows: number } =>
     : n <= 120
       ? { first: 1, rows: 12 }
       : { first: Math.floor((n - 1) / 100) * 100 + 1, rows: 10 };
+
+/**
+ * "Look at {n}. What is the {d} worth?" (Refs #36, #239): the number looked at, written, when the
+ * bound prompt says it. Never what the digit is worth.
+ */
+function digitValuePicture(t: ItemTemplate, n: number): StimulusSpec {
+  return promptSays(t, 'n')
+    ? { kind: 'expression', expr: { tokens: [{ t: 'num', v: n }] } }
+    : { kind: 'none' };
+}
 
 export const pvNumber: GeneratorDef = {
   id: 'pv.number',
@@ -868,11 +879,9 @@ export const pvNumber: GeneratorDef = {
             options: values.map((v) => ({ id: numberOptionId(v), label: numeralLabel(t, v) })),
           };
           // "Look at 176. What is the 1 worth?" shows 176 (Refs #36): the number the child is
-          // told to look at, not what the digit is worth. A grouped big number keeps none.
-          stimulus =
-            n < 1000 && promptSays(t, 'n')
-              ? { kind: 'expression', expr: { tokens: [{ t: 'num', v: n }] } }
-              : { kind: 'none' };
+          // told to look at, not what the digit is worth; a big one with its thousands comma
+          // (#239, "914,086").
+          stimulus = digitValuePicture(t, n);
         } else return unsupported();
         p = withOverlay({
           params,
@@ -930,7 +939,7 @@ export const pvNumber: GeneratorDef = {
           math,
           widget: {
             format: 'number-pad',
-            stimulus: mode === 'digit-value' ? { kind: 'none' } : picture,
+            stimulus: mode === 'digit-value' ? digitValuePicture(t, n) : picture,
             ...(mode === 'expanded' ? { expression: { tokens: expression } } : {}),
             blanks: [{ id: 'x', maxDigits: boxDigits }],
             unit: null,

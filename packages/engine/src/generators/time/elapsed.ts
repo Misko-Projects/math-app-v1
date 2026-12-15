@@ -11,7 +11,8 @@
 // - clock-set (`unknown: end` or `start`): the hands start at the time told and the child turns
 //   them on (`elapsed`) or back (`elapsed.before`) by the minutes told; no digital readout.
 // - number-pad (`unknown: duration`): the prompt tells the two times; minutes are typed, the pad
-//   prints the unit.
+//   prints the unit. The two times are written as an expression (#239) when the bound prompt
+//   says them, never the minutes between.
 //
 // Times are face times, h 1–12: 12:50 and 25 minutes is 1:15 (noon and midnight are never named).
 
@@ -23,6 +24,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -256,7 +258,19 @@ export const timeElapsed: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'none' },
+          // The two times the bound prompt says, as written (#239): never the minutes between.
+          stimulus:
+            promptSays(t, 'start') && promptSays(t, 'end')
+              ? {
+                  kind: 'expression',
+                  expr: {
+                    tokens: [
+                      { t: 'time', h, m },
+                      { t: 'time', h: end.h, m: end.m },
+                    ],
+                  },
+                }
+              : { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 3 }],
           unit: 'min',
         },

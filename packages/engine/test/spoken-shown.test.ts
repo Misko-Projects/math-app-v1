@@ -5,6 +5,7 @@
 // answer.
 
 import {
+  type ExpressionSpec,
   type GeneratedItem,
   generatedItemSchema,
   type ItemTemplate,
@@ -118,6 +119,14 @@ describe('PV.12 says "1 ten", never "1 tens" (Refs #36)', () => {
 type Vars = Record<string, string | number>;
 const num = (vars: Vars, k: string): number => Number(vars[k]);
 const bond = (...parts: number[]): StimulusSpec => ({ kind: 'number-bond', whole: '?', parts });
+/** "8:40" and "9:00" (a time the prompt says) as the expression's two time tokens. */
+const times = (v: Vars): StimulusSpec => {
+  const tok = (x: string | number | undefined) => {
+    const [h, m] = String(x).split(':').map(Number);
+    return { t: 'time' as const, h: h as number, m: m as number };
+  };
+  return { kind: 'expression', expr: { tokens: [tok(v.start), tok(v.end)] } };
+};
 const inOut = (v: Vars): StimulusSpec => ({
   kind: 'in-out',
   rows: [
@@ -184,6 +193,118 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
     unit: 'none',
   }),
   'CNT.12.t3': (v) => ({ kind: 'skip-rule', by: num(v, 'step') }),
+  // #239: the 21 grade 3–4 templates (a17–a37), each with the picture of what its prompt says.
+  // a17: the picture graph, rows in the order said, its key and no totals.
+  'DAT.07.t4': (v) => {
+    const scale = num(v, 'scale') as 2 | 5;
+    const row = (cat: string, units: number) => ({
+      id: cat,
+      label: `noun.${cat}.many`,
+      value: units * scale,
+    });
+    return {
+      kind: 'chart',
+      chart: {
+        kind: 'picture',
+        orientation: 'horizontal',
+        categories: [row(String(v.catA), num(v, 'unitsA')), row(String(v.catB), num(v, 'unitsB'))],
+        scale,
+        axisMax: scale * Math.max(5, num(v, 'unitsA'), num(v, 'unitsB')),
+      },
+    };
+  },
+  // a18: the two-step bar, a parts of b, then c given away and "?".
+  'MDA.20.t4': (v) => ({
+    kind: 'bar-model',
+    parts: Array.from({ length: num(v, 'a') }, () => num(v, 'b')),
+    whole: null,
+    lower: { parts: [num(v, 'c'), '?'], whole: null },
+  }),
+  // a19, a22, a27: the plain area model, no grid, the area "?".
+  'MEA.05.t4': (v) => ({
+    kind: 'area-model',
+    w: num(v, 'w'),
+    h: num(v, 'h'),
+    unknown: 'area',
+    unit: 'none',
+  }),
+  'MEA.12.t3': (v) => ({
+    kind: 'area-model',
+    w: num(v, 'w'),
+    h: num(v, 'h'),
+    unknown: 'area',
+    unit: 'none',
+  }),
+  'MEA.20.t2': (v) => ({ kind: 'area-model', w: num(v, 'w'), h: num(v, 'h'), unknown: 'area', unit: 'm' }),
+  // a20, a21, a23, a24, a25: rectangles, not to scale, sides labelled.
+  'MEA.06.t3': (v) => ({
+    kind: 'rectangles',
+    rects: [{ w: num(v, 'w'), h: num(v, 'h') }],
+    around: '?',
+  }),
+  'MEA.11.t2': (v) => ({
+    kind: 'rectangles',
+    rects: [{ w: num(v, 'w'), h: '?' }],
+    around: num(v, 'perimeter'),
+  }),
+  'MEA.13.t3': (v) => ({
+    kind: 'rectangles',
+    rects: [
+      { w: num(v, 'lw'), h: num(v, 'lh') },
+      { w: num(v, 'rw'), h: num(v, 'rh') },
+    ],
+  }),
+  'MEA.14.t3': (v) => ({
+    kind: 'rectangles',
+    rects: [{ w: num(v, 'w2'), h: num(v, 'h2') }],
+    around: '?',
+  }),
+  'MEA.14.t4': (v) => ({
+    kind: 'rectangles',
+    rects: [{ w: num(v, 'w2'), h: num(v, 'h2') }],
+    area: '?',
+  }),
+  // a26: the sack's bar, the part taken out, the rest "?".
+  'MEA.19.t3': (v) => ({ kind: 'bar-model', parts: [num(v, 'b'), '?'], whole: num(v, 'a') }),
+  // a28: the quotition tape (no part count); a29: d parts, each "?".
+  'MUL.10.t4': (v) => ({ kind: 'bar-model', parts: [num(v, 'q')], whole: num(v, 'r'), open: true }),
+  'MUL.10.t5': (v) => ({
+    kind: 'bar-model',
+    parts: Array.from({ length: num(v, 'd') }, () => '?' as const),
+    whole: num(v, 'r'),
+  }),
+  // a30: the clue balance and the question pan.
+  'PUZ.05.t2': (v) => ({
+    kind: 'balance',
+    heavy: String(v.heavy),
+    light: String(v.unit),
+    per: num(v, 'k'),
+    pan: { heavy: num(v, 'm'), light: num(v, 'n') },
+  }),
+  // a31, a32: the two times.
+  'TIM.06.t3': (v) => times(v),
+  'TIM.07.t4': (v) => times(v),
+  // a33: the rods and small cubes said, the flat as the whole; no digits.
+  'DEC.02.t4': (v) => ({
+    kind: 'base-ten',
+    hundreds: 0,
+    tens: num(v, 't'),
+    ones: num(v, 'o'),
+    wholeIs: 'flat',
+  }),
+  // a34: both decimals as the prompt writes them.
+  'DEC.03.t3': (v) => ({
+    kind: 'expression',
+    expr: {
+      tokens: [
+        { t: 'num', v: num(v, 'a') / 100, places: 1 },
+        { t: 'num', v: num(v, 'b') / 100, places: 2 },
+      ],
+    },
+  }),
+  // a36, a37: the number looked at.
+  'PV.20.t4': (v) => ({ kind: 'expression', expr: { tokens: [{ t: 'num', v: num(v, 'n') }] } }),
+  'PV.23.t3': (v) => ({ kind: 'expression', expr: { tokens: [{ t: 'num', v: num(v, 'n') }] } }),
 };
 
 /**
@@ -211,7 +332,9 @@ function written(s: StimulusSpec): number[] {
     case 'number-bond':
       return [s.whole, ...s.parts].filter((x): x is number => typeof x === 'number');
     case 'bar-model':
-      return [s.whole, ...s.parts].filter((x): x is number => typeof x === 'number');
+      return [s.whole, ...s.parts, ...(s.lower ? [s.lower.whole, ...s.lower.parts] : [])].filter(
+        (x): x is number => typeof x === 'number',
+      );
     case 'expression':
       return s.expr.tokens.flatMap((k) =>
         k.t === 'num' ? [k.v] : k.t === 'money' ? [k.cents] : [],
@@ -228,6 +351,13 @@ function written(s: StimulusSpec): number[] {
       );
     case 'skip-rule':
       return [Math.abs(s.by)];
+    case 'rectangles':
+      return [...s.rects.flatMap((r) => [r.w, r.h]), s.around].filter(
+        (x): x is number => typeof x === 'number',
+      );
+    // A picture graph writes its key's number, never a row's total.
+    case 'chart':
+      return s.chart.kind === 'picture' ? [s.chart.scale] : [];
     default:
       return [];
   }
@@ -425,11 +555,14 @@ describe('the five pictures #234 added, over every value, never give the answer 
         }
       }
     }
+    // #239: MEA.05.t4 and MEA.12.t3 draw the unitless rectangle too.
     expect([...drawn].sort()).toEqual([
       'ALG.09.t3',
       'ALG.09.t4',
       'CNT.12.t3',
       'GEO.04.t4',
+      'MEA.05.t4',
+      'MEA.12.t3',
       'PUZ.06.t3',
     ]);
   });
@@ -444,5 +577,194 @@ describe('left as they were (Refs #36 follow-ups)', () => {
       expect(s.ticksEvery).toBeNull();
       expect(s.max).toBeLessThan(answerOf(item));
     }
+  });
+});
+
+/** Every item a template makes from each param set (those its generator rejects are skipped). */
+function sweep(id: string, sets: Record<string, number>[]): GeneratedItem[] {
+  const t = byId(id);
+  const out: GeneratedItem[] = [];
+  for (const params of sets) {
+    let item: GeneratedItem;
+    try {
+      item = generateItemFromParams(t, params, { seed: 1 });
+    } catch {
+      continue;
+    }
+    expect(() => generatedItemSchema.parse(item), `${id} ${JSON.stringify(params)}`).not.toThrow();
+    out.push(item);
+  }
+  return out;
+}
+const grid = (axes: Record<string, number[]>): Record<string, number>[] =>
+  Object.entries(axes).reduce<Record<string, number>[]>(
+    (sets, [k, vs]) => sets.flatMap((s) => vs.map((v) => ({ ...s, [k]: v }))),
+    [{}],
+  );
+
+describe('#239: the grade 3–4 pictures over every value they can take', () => {
+  it('MEA.06/11/14 rectangles: every side, valid, labelled as said, never the answer', () => {
+    const cases: [string, Record<string, number[]>][] = [
+      ['MEA.06.t3', { w: range(2, 12), h: range(2, 12) }],
+      ['MEA.11.t2', { w: range(2, 10), h: range(2, 10) }],
+      ['MEA.14.t3', { w: range(2, 6), h: range(2, 6), w2: range(1, 12) }],
+      ['MEA.14.t4', { w: range(2, 6), h: range(2, 6), w2: range(1, 10) }],
+    ];
+    for (const [id, axes] of cases) {
+      const items = sweep(id, grid(axes));
+      expect(items.length, id).toBeGreaterThan(20);
+      for (const item of items) {
+        const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'rectangles' }>;
+        expect(s, `${id} ${item.prompt.text}`).toEqual(PICTURES[id]?.(item.prompt.vars));
+        const answer = answerOf(item);
+        // Never the sum around, the area or the asked side, unless the prompt says it too (a
+        // 1 by 7 has 7 squares inside).
+        if (!new RegExp(`(?<!\\d)${answer}(?!\\d)`).test(item.prompt.text)) {
+          expect(written(s), `${id} ${item.prompt.text}`).not.toContain(answer);
+        }
+      }
+    }
+  });
+
+  it('MEA.13.t3: every L, its two rectangles side by side, every side said, nothing asked', () => {
+    const items = sweep(
+      'MEA.13.t3',
+      grid({ w: range(3, 10), h: range(3, 10), nw: range(1, 6), nh: range(1, 6) }),
+    );
+    expect(items.length).toBeGreaterThan(500);
+    for (const item of items) {
+      const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'rectangles' }>;
+      expect(s).toEqual(PICTURES['MEA.13.t3']?.(item.prompt.vars));
+      expect(s.around).toBeUndefined();
+      expect(s.area).toBeUndefined();
+      expect(written(s)).not.toContain(answerOf(item));
+    }
+  });
+
+  it('MEA.05.t4, MEA.12.t3, MEA.20.t2: every rectangle, no grid, the area "?"', () => {
+    for (const [id, ws, hs] of [
+      ['MEA.05.t4', range(2, 6), range(2, 4)],
+      ['MEA.12.t3', range(2, 10), range(2, 10)],
+      ['MEA.20.t2', range(3, 10), range(2, 10)],
+    ] as const) {
+      const items = sweep(id, grid({ w: [...ws], h: [...hs] }));
+      expect(items.length, id).toBe(ws.length * hs.length);
+      for (const item of items) {
+        const s = stimulusOf(item);
+        expect(s).toEqual(PICTURES[id]?.(item.prompt.vars));
+        expect(s).not.toHaveProperty('split');
+      }
+    }
+  });
+
+  it('PUZ.05.t2: every riddle, the clue and the question pan, never the answer', () => {
+    const items = sweep('PUZ.05.t2', grid({ k: range(2, 4), m: range(1, 2), n: range(1, 2) }));
+    expect(items.length).toBe(9); // m + n ≤ 3
+    for (const item of items) {
+      const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'balance' }>;
+      expect(s).toEqual(PICTURES['PUZ.05.t2']?.(item.prompt.vars));
+      // The things on the question pan are never the answer, nor is the clue's number.
+      expect(s.pan.heavy + s.pan.light).not.toBe(answerOf(item));
+      expect(s.per).not.toBe(answerOf(item));
+    }
+  });
+
+  it('MUL.10.t4/t5: every fact, the tape never draws the number of parts asked', () => {
+    for (const id of ['MUL.10.t4', 'MUL.10.t5']) {
+      const items = sweep(id, grid({ a: range(2, 10), b: range(2, 10) }));
+      expect(items.length, id).toBe(81);
+      for (const item of items) {
+        const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'bar-model' }>;
+        expect(s).toEqual(PICTURES[id]?.(item.prompt.vars));
+        // No sentence, so no sign: choosing × or ÷ stays the child's.
+        expect((item.widget as { expression?: unknown }).expression).toBeUndefined();
+        if (id === 'MUL.10.t4') {
+          // One part, however many the answer is: the count is nowhere in the spec.
+          expect(s.parts).toHaveLength(1);
+        } else {
+          expect(s.parts.every((x) => x === '?')).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('DEC.02.t4: every tenths and hundredths, as pieces, never the decimal written', () => {
+    const items = sweep('DEC.02.t4', grid({ hundredths: range(11, 99) }));
+    // 11 to 99 with some hundredths: a whole tenth (20) is not a 'parts' item.
+    expect(items.length).toBe(81);
+    for (const item of items) {
+      const s = stimulusOf(item);
+      expect(s).toEqual(PICTURES['DEC.02.t4']?.(item.prompt.vars));
+      expect(written(s as StimulusSpec)).toEqual([]);
+    }
+  });
+
+  it('TIM.06.t3, TIM.07.t4: every start and length, the two times, never the minutes', () => {
+    for (const [id, ms, mins] of [
+      ['TIM.06.t3', range(0, 10).map((x) => x * 5), range(1, 11).map((x) => x * 5)],
+      ['TIM.07.t4', range(1, 11).map((x) => x * 5), range(2, 18).map((x) => x * 5)],
+    ] as const) {
+      const items = sweep(id, grid({ h: range(1, 12), m: [...ms], minutes: [...mins] }));
+      expect(items.length, id).toBeGreaterThan(200);
+      for (const item of items) {
+        const s = stimulusOf(item) as Extract<StimulusSpec, { kind: 'expression' }>;
+        expect(s).toEqual(PICTURES[id]?.(item.prompt.vars));
+        expect(s.expr.tokens.every((tk) => tk.t === 'time')).toBe(true);
+      }
+    }
+  });
+
+  it('MUL.20.t3 (a35): the widest product is already written in the sentence', () => {
+    const t = byId('MUL.20.t3');
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const item = generateItem(t, seed);
+      const tokens = (item.widget as { expression?: ExpressionSpec }).expression?.tokens;
+      expect(tokens?.slice(0, 3)).toEqual([
+        { t: 'num', v: num(item.prompt.vars, 'b') },
+        { t: 'op', v: '×' },
+        { t: 'num', v: num(item.prompt.vars, 'a') },
+      ]);
+      expect(tokens?.some((tk) => tk.t === 'num' && tk.v === answerOf(item))).toBe(false);
+    }
+  });
+
+  it('GEO.04.t4 with a side of 1 draws no unitless rectangle (the contract takes 2 to 10)', () => {
+    const item = generateItemFromParams(byId('GEO.04.t4'), { rows: 1, cols: 5 }, { seed: 1 });
+    expect(() => generatedItemSchema.parse(item)).not.toThrow();
+    expect(stimulusOf(item)).toEqual({ kind: 'none' });
+    expect(item.answer).toEqual({ kind: 'number', value: 5 });
+  });
+
+  it('no other template draws rectangles, a balance, an open tape or a picture-graph chart', () => {
+    const drawn = new Set<string>();
+    for (const t of fixture.templates) {
+      for (const seed of range(1, 12)) {
+        let s: StimulusSpec | undefined;
+        try {
+          s = stimulusOf(generateItem(t, seed));
+        } catch {
+          continue;
+        }
+        if (
+          s &&
+          (s.kind === 'rectangles' ||
+            s.kind === 'balance' ||
+            (s.kind === 'bar-model' && s.open) ||
+            (s.kind === 'chart' && s.chart.kind === 'picture'))
+        ) {
+          drawn.add(t.id);
+        }
+      }
+    }
+    expect([...drawn].sort()).toEqual([
+      'DAT.07.t4',
+      'MEA.06.t3',
+      'MEA.11.t2',
+      'MEA.13.t3',
+      'MEA.14.t3',
+      'MEA.14.t4',
+      'MUL.10.t4',
+      'PUZ.05.t2',
+    ]);
   });
 });

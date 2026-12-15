@@ -17,9 +17,11 @@
 // Every number is 2 or more, no step goes below 1, every share is whole, and exactly one pair of
 // operations on the told numbers gives the answer (`keyRoutes`), so the wrong operation never
 // gives the right answer. The answer is never a part count or a part size the bar shows.
+// An abstract number pad draws no picture unless its bound prompt says a, b and c (#239): then
+// it draws the same two-step bar, so a child who listens does not hold three numbers.
 
 import type { LessonStep, ParamValues, StimulusSpec } from '@number-island/shared';
-import { asNum, asStr, correctFromAnswer, finish, sampleAll } from '../common';
+import { asNum, asStr, correctFromAnswer, finish, promptSays, sampleAll } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput, ParamDecl } from '../types';
 import { MEASURE_UNITS, STORY_CONTEXTS } from './contexts';
 
@@ -305,7 +307,15 @@ export const storyTwostep: GeneratorDef = {
         t.format === 'number-pad'
           ? {
               format: 'number-pad',
-              stimulus: picture,
+              // An abstract story pad that says its three numbers draws them (#239, MDA.20.t4):
+              // the two-step bar, its two "?" never filled.
+              stimulus:
+                t.tier === 'abstract' &&
+                promptSays(t, 'a') &&
+                promptSays(t, 'b') &&
+                promptSays(t, 'c')
+                  ? bar
+                  : picture,
               blanks: [{ id: 'x', maxDigits: digits }],
               unit: null,
             }

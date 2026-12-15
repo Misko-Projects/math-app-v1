@@ -16,9 +16,12 @@
 // - shaded number-pad, fraction-strip: a bar in tenths with some shaded, typed as a decimal
 //         (DEC.01).
 // - write number-pad: a/10 or a/100 = ?, typed as a decimal (DEC.01, DEC.02).
-// - parts number-pad: "4 tenths and 7 hundredths" said, the decimal typed (DEC.02).
+// - parts number-pad: "4 tenths and 7 hundredths" said, the decimal typed (DEC.02). The picture
+//   (#239): the rods and small cubes said, beside the flat that is one whole (`base-ten` with
+//   `wholeIs: 'flat'`), never their digits.
 // - compare  compare `symbol`: two decimals, < > or = (DEC.03).
-// - greater  number-pad: type the greater of two decimals (DEC.03).
+// - greater  number-pad: type the greater of two decimals (DEC.03); the two are written side by
+//   side as the prompt says them (#239).
 // The two numbers of a comparison come from a pair class (`pair`), so neither the length of a
 // numeral nor its digits read as a whole number decide it every time:
 //   longer-smaller    a tenth against a longer number with a smaller tenths digit (0.5 / 0.25,
@@ -37,7 +40,15 @@ import type {
   StimulusSpec,
 } from '@number-island/shared';
 import { hasBoundNarration } from '../../content/binding';
-import { asNum, asStr, correctFromAnswer, finish, pickVars, sampleAll } from '../common';
+import {
+  asNum,
+  asStr,
+  correctFromAnswer,
+  finish,
+  pickVars,
+  promptSays,
+  sampleAll,
+} from '../common';
 import { relation } from '../compare/shared';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
 
@@ -332,7 +343,20 @@ export const decPlace: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'none' },
+          // The two numbers as the bound prompt writes them (#239, "{a|dec:1} or {b|dec:2}"),
+          // side by side: which is greater is the child's.
+          stimulus:
+            promptSays(t, 'a') && promptSays(t, 'b')
+              ? {
+                  kind: 'expression',
+                  expr: {
+                    tokens: [
+                      { t: 'num', v: decValue(h), places: 1 },
+                      { t: 'num', v: decValue(asNum(params.other)), places: 2 },
+                    ],
+                  },
+                }
+              : { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 3, allowDecimal: true }],
           unit: null,
         },
@@ -457,7 +481,13 @@ export const decPlace: GeneratorDef = {
           math,
           widget: {
             format: 'number-pad',
-            stimulus: strip ? bar : { kind: 'none' },
+            stimulus: strip
+              ? bar
+              : mode === 'parts' && promptSays(t, 't') && promptSays(t, 'o')
+                ? // The tenths and hundredths said, as rods and small cubes beside the flat
+                  // that is one whole (#239), never their digits side by side.
+                  { kind: 'base-ten', hundreds: 0, tens: tenths, ones, wholeIs: 'flat' }
+                : { kind: 'none' },
             expression: { tokens },
             blanks: [{ id: 'x', maxDigits: 3, allowDecimal: true }],
             unit: null,
