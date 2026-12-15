@@ -113,6 +113,100 @@ function measure(page: Page): Promise<{ buttons: Measured[]; discs: Measured[] }
 /** The island home's pictures (`.ni-btn__picture`: 11/18 of their button). */
 const HOME_PICTURES = ['decor-open', 'book-open', 'name-open', 'storehouse-open', 'build-open'];
 
+/**
+ * A control's picture against the rule for pictures a five-year-old reads without a caption (#36):
+ * what it draws fills at least 70 % of its box on its longer side, centred in the box within 1 px,
+ * and its thinnest line is at least 2.5 px wide where it is drawn.
+ */
+interface Inked {
+  name: string;
+  /** The ink's longer side over the box's matching side. */
+  fill: number;
+  /** The ink's centre from the box's centre, the larger of x and y (px). */
+  offset: number;
+  /** The thinnest stroke drawn, in px (Infinity: none). */
+  thinnest: number;
+}
+
+/** Every laid-out element matching `sel`: its svg's ink against `boxSel`'s box (default the svg). */
+function inked(page: Page, sel: string, boxSel?: string): Promise<Inked[]> {
+  return page.evaluate(
+    ([sel, boxSel]) => {
+      const out: Inked[] = [];
+      for (const el of Array.from(document.querySelectorAll(sel))) {
+        if (el.closest('[data-ghost]')) continue;
+        const svg = el.querySelector('svg');
+        const boxEl = boxSel ? el.querySelector(boxSel) : svg;
+        if (!svg || !boxEl) continue;
+        const b = boxEl.getBoundingClientRect();
+        if (b.width === 0 || b.height === 0) continue;
+        let left = Number.POSITIVE_INFINITY;
+        let top = Number.POSITIVE_INFINITY;
+        let right = Number.NEGATIVE_INFINITY;
+        let bottom = Number.NEGATIVE_INFINITY;
+        let thinnest = Number.POSITIVE_INFINITY;
+        // Each shape's box, grown by half its stroke (as `ink` in `measure` above).
+        for (const n of Array.from(
+          svg.querySelectorAll<SVGGraphicsElement>(
+            'path, ellipse, circle, rect, polygon, polyline, line',
+          ),
+        )) {
+          if (n.closest('defs, clipPath, mask, pattern')) continue;
+          const r = n.getBoundingClientRect();
+          if (r.width <= 0 && r.height <= 0) continue;
+          const style = getComputedStyle(n);
+          if (style.visibility === 'hidden' || style.display === 'none') continue;
+          const filled = style.fill !== 'none' && style.fill !== '';
+          const stroked = style.stroke !== 'none' && style.stroke !== '';
+          if (!filled && !stroked) continue;
+          const m = n.getScreenCTM();
+          const width = stroked
+            ? (Number.parseFloat(style.strokeWidth) || 0) * (m ? Math.hypot(m.a, m.b) : 1)
+            : 0;
+          if (stroked && width > 0) thinnest = Math.min(thinnest, width);
+          left = Math.min(left, r.left - width / 2);
+          top = Math.min(top, r.top - width / 2);
+          right = Math.max(right, r.right + width / 2);
+          bottom = Math.max(bottom, r.bottom + width / 2);
+        }
+        if (!Number.isFinite(left)) continue;
+        out.push({
+          name:
+            el.getAttribute('data-testid') === 'book-tab'
+              ? `tab ${el.getAttribute('data-chapter')}`
+              : (el.getAttribute('data-testid') ??
+                el.getAttribute('aria-label') ??
+                el.textContent?.trim() ??
+                ''),
+          fill: Math.max((right - left) / b.width, (bottom - top) / b.height),
+          offset: Math.max(
+            Math.abs((left + right) / 2 - (b.left + b.right) / 2),
+            Math.abs((top + bottom) / 2 - (b.top + b.bottom) / 2),
+          ),
+          thinnest,
+        });
+      }
+      return out;
+    },
+    [sel, boxSel] as const,
+  );
+}
+
+/** What breaks the rule, one line a picture (`strokes`: also hold its thinnest line to 2.5 px). */
+function offRule(pictures: readonly Inked[], strokes: boolean): string[] {
+  const wrong: string[] = [];
+  for (const p of pictures) {
+    if (p.fill < 0.7) wrong.push(`${p.name}: fills ${(p.fill * 100).toFixed(0)} % of its box`);
+    if (p.offset > 1) wrong.push(`${p.name}: drawn ${p.offset.toFixed(1)} px off centre`);
+    if (strokes && p.thinnest < 2.5)
+      wrong.push(`${p.name}: a line ${p.thinnest.toFixed(1)} px wide`);
+  }
+  return wrong;
+}
+
+/** The home's pictures redrawn for #36 (the island's sign keeps its flag). */
+const REDRAWN = ['decor-open', 'book-open', 'storehouse-open', 'build-open'];
+
 const centre = (b: Box) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2] as const;
 const off = (a: Box, b: Box) => {
   const [ax, ay] = centre(a);
@@ -222,4 +316,41 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
           wrong.push(`the pier is drawn ${pier.toFixed(1)} px wide (or not shown)`);
         expect(wrong).toEqual([]);
       });
+});
+
+test.describe('pictures a child reads without a caption', { tag: '@smoke' }, () => {
+  for (const [mode, child] of [
+    ['K mode', ADA],
+    ['captions (grade 2)', BEN],
+  ] as const)
+    test(`${mode} at 1180x820: the home's, the Build sheet's and the Book's tabs fill their boxes, centred`, async ({
+      page,
+    }) => {
+      await openHome(page, child, [1180, 820]);
+      const wrong: string[] = [];
+      // The home's Build, Storehouse, Decorate and Book, in their 11/18 picture box.
+      const home = (await inked(page, '.ni-iconbtn')).filter((p) => REDRAWN.includes(p.name));
+      expect(home.map((p) => p.name).sort()).toEqual([...REDRAWN].sort());
+      wrong.push(...offRule(home, true));
+
+      // The Build sheet: its close cross and the pager's arrows; each building's picture.
+      await page.getByTestId('build-open').click();
+      await expect(page.getByTestId('build-sheet')).toBeVisible();
+      const controls = await inked(page, 'dialog[open] .ni-sheet__header .ni-iconbtn');
+      expect(controls.length).toBe(3);
+      wrong.push(...offRule(controls, true));
+      const thumbs = await inked(page, '[data-testid="build-sheet"] button:has([data-building])');
+      expect(thumbs.length).toBeGreaterThan(0);
+      wrong.push(...offRule(thumbs, false));
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('build-sheet')).toHaveCount(0);
+
+      // The Book's four chapter tabs, in the tab's picture box.
+      await page.getByTestId('book-open').click();
+      await expect(page.getByTestId('collection-book')).toBeVisible();
+      const tabs = await inked(page, '[data-testid="book-tab"]', ':scope > span');
+      expect(tabs.length).toBe(4);
+      wrong.push(...offRule(tabs, true));
+      expect(wrong).toEqual([]);
+    });
 });

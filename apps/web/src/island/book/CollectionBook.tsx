@@ -39,6 +39,7 @@ import {
   cueKey,
   homeOf,
 } from './bookLayout';
+import { ChapterIcon } from './ChapterIcon';
 import { InkFit } from './InkFit';
 import './book.css';
 
@@ -66,14 +67,6 @@ const CHAPTER_LABEL: Record<ChapterId, NarrationKey> = {
   teens: 'ui.book.chapter.teens',
   tens: 'ui.book.chapter.tens',
   special: 'ui.book.chapter.special',
-};
-
-/** Each tab's picture: a Pebbling of that chapter's kind (art only, nobody named). */
-const CHAPTER_ART: Record<ChapterId, Parameters<typeof Pebbling>[0]> = {
-  small: { species: 'crab', palette: 'coral', number: 3 },
-  teens: { species: 'puffin', palette: 'sun', number: 13, family: 'tens' },
-  tens: { species: 'turtle', palette: 'leaf', number: 30, family: 'tens' },
-  special: { species: 'clockfish', palette: 'sea', number: 3, family: 'clock' },
 };
 
 function useWindowSize() {
@@ -633,9 +626,7 @@ export default function CollectionBook({ gameData, island, onClose }: Collection
                   className="ni-book-tab flex min-h-[var(--target-icon)] min-w-[calc(var(--target-icon)*1.3)] flex-col items-center justify-center rounded-[20px] bg-paper px-2 py-1 shadow-soft ring-4 ring-sand-deep aria-selected:bg-cloud aria-selected:ring-leaf-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   <span className="pointer-events-none flex h-[calc(var(--target-icon)-16px)] w-[calc(var(--target-icon)*1.1)] items-center justify-center">
-                    <InkFit className="h-full w-full" fitKey={c}>
-                      <Pebbling {...CHAPTER_ART[c]} />
-                    </InkFit>
+                    <ChapterIcon chapter={c} className="h-full w-full" />
                   </span>
                 </button>
               ))}

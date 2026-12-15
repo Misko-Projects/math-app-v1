@@ -22,24 +22,36 @@ export function InkFit({
   const box = useRef<HTMLSpanElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: fitKey names the drawing to crop
   useLayoutEffect(() => {
-    const svg = box.current?.querySelector('svg');
-    if (!svg || typeof svg.getBBox !== 'function') return;
-    let b: DOMRect;
-    try {
-      b = svg.getBBox();
-    } catch {
-      return;
-    }
-    if (b.width <= 0 || b.height <= 0) return;
-    const m = MARGIN * Math.max(b.width, b.height);
-    svg.setAttribute('viewBox', `${b.x - m} ${b.y - m} ${b.width + 2 * m} ${b.height + 2 * m}`);
-    svg.setAttribute('width', '100%');
-    svg.setAttribute('height', '100%');
-    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    svg.style.height = '100%';
-    svg.style.width = '100%';
-    svg.style.overflow = 'hidden';
-    svg.dataset.inkFit = '';
+    const span = box.current;
+    const svg = span?.querySelector('svg');
+    if (!span || !svg || typeof svg.getBBox !== 'function') return;
+    /** Crops the viewBox to the drawing; false while it is not laid out (no geometry yet). */
+    const fit = () => {
+      let b: DOMRect;
+      try {
+        b = svg.getBBox();
+      } catch {
+        return false;
+      }
+      if (b.width <= 0 || b.height <= 0) return false;
+      const m = MARGIN * Math.max(b.width, b.height);
+      svg.setAttribute('viewBox', `${b.x - m} ${b.y - m} ${b.width + 2 * m} ${b.height + 2 * m}`);
+      svg.setAttribute('width', '100%');
+      svg.setAttribute('height', '100%');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svg.style.height = '100%';
+      svg.style.width = '100%';
+      svg.style.overflow = 'hidden';
+      svg.dataset.inkFit = '';
+      return true;
+    };
+    if (fit() || typeof ResizeObserver === 'undefined') return;
+    // Drawn before its sheet is shown (a Build sheet's first page, #36): fitted once laid out.
+    const ro = new ResizeObserver(() => {
+      if (fit()) ro.disconnect();
+    });
+    ro.observe(span);
+    return () => ro.disconnect();
   }, [fitKey]);
   return (
     <span

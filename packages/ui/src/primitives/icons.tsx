@@ -127,11 +127,15 @@ export function CheckIcon({ tone = 'color', ...props }: IconProps) {
   );
 }
 
+/**
+ * A cross: "go back" on a sheet and a moment card (#36), near the size of the arrows beside it
+ * (72 % of its box), centred.
+ */
 export function CloseIcon({ tone = 'color', ...props }: IconProps) {
   return (
     <Svg {...props}>
       <path
-        d="m14 14 20 20M34 14 14 34"
+        d="m9.5 9.5 29 29m0-29-29 29"
         stroke={tone === 'light' ? '#fff' : INK}
         strokeWidth="5.5"
       />
@@ -139,9 +143,10 @@ export function CloseIcon({ tone = 'color', ...props }: IconProps) {
   );
 }
 
+/** A right arrow: "next". Its viewBox is centred on what it draws, 80 % of its box (#36). */
 export function ArrowIcon({ tone = 'color', ...props }: IconProps) {
   return (
-    <Svg {...props}>
+    <Svg viewBox="3.19 3.69 40.62 40.62" {...props}>
       <path
         d="M10 24h26M26 13l11 11-11 11"
         stroke={tone === 'light' ? '#fff' : INK}
@@ -151,10 +156,10 @@ export function ArrowIcon({ tone = 'color', ...props }: IconProps) {
   );
 }
 
-/** A left arrow: "go back" (closing a sheet returns to the scene). */
+/** A left arrow: "back" (the pager's previous page). Centred as the right arrow (#36). */
 export function BackIcon({ tone = 'color', ...props }: IconProps) {
   return (
-    <Svg {...props}>
+    <Svg viewBox="4.19 3.69 40.62 40.62" {...props}>
       <path
         d="M38 24H12M22 13 11 24l11 11"
         stroke={tone === 'light' ? '#fff' : INK}
