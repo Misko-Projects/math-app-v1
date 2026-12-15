@@ -40,7 +40,10 @@ describe('templates written before slice 7c are unchanged', () => {
           hash.update(`${t.id} ${seed} throws ${(e as Error).message}`);
           continue;
         }
-        hash.update(JSON.stringify([t.id, seed, item, itemSolution(item, t)]));
+        // K27 (#240) adds the spoken-number card (`widget.said`): the item without it is the item on main.
+        const { said: _said, ...widget } = item.widget;
+        const onMain = { ...item, widget: widget as GeneratedItem['widget'] };
+        hash.update(JSON.stringify([t.id, seed, onMain, itemSolution(item, t)]));
       }
     }
     const digest = hash.digest('hex');

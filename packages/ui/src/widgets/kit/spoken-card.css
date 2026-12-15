@@ -98,7 +98,7 @@
 }
 .ni-spoken__hands {
   fill: none;
-  stroke: var(--color-ink);
+  stroke: var(--color-sea-dark);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -121,6 +121,6 @@
 }
 .ni-spoken__cell {
   fill: var(--color-paper);
-  stroke: var(--color-ink-soft);
+  stroke: var(--color-sea-dark);
   stroke-width: 2.5;
 }
