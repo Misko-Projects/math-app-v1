@@ -1763,9 +1763,9 @@ button.ni-number {
   grid-template-rows: auto auto;
   row-gap: 12px;
 }
-/* The recommended card under another: the caption above keeps 6 px clear of its glow's ring
+/* The recommended card under one with a place's caption: it keeps 6 px clear of the glow's ring
    (`GLOW_ROOM` in RequestColumn.tsx, which counts it when it fits the cards). */
-.ni-card + .ni-card:has(> [data-recommended="true"]) {
+.ni-card:has([data-place-caption]) + .ni-card:has(> [data-recommended="true"]) {
   margin-top: 5px;
 }
 .ni-card__pick {

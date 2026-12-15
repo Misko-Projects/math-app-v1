@@ -90,6 +90,8 @@ export interface IslandRoom {
 
 /** Px kept between the land's box and the controls around it. */
 const MARGIN = 8;
+/** How far a button's ring and ledge reach past its box (the "more" button's, the widest). */
+const RING = 6;
 
 const sameRoom = (a: IslandRoom | null, b: IslandRoom) =>
   a !== null &&
@@ -150,7 +152,9 @@ export function useIslandRoom(
           )
             .filter((n) => getComputedStyle(n).visibility !== 'hidden')
             .map((n) => n.getBoundingClientRect().bottom - box.top),
-        ) + MARGIN,
+        ) +
+        RING +
+        MARGIN,
     };
     setMeasured((prev) => (sameRoom(prev, next) ? prev : next));
   }, [home]);

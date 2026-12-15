@@ -52,6 +52,8 @@ const MODES = [
   ['2', 'text'],
 ] as const;
 const SLACK = 1;
+/** The least air between the bottom row (or the column's foot) and the scallops' tops. */
+const BAND_AIR = 6;
 /** A caption beside a button, and above or below one. */
 const BESIDE = 8;
 const STACKED = 6;
@@ -287,23 +289,29 @@ async function showHome(grade: ChildProfile['grade'], scene: 'young' | 'filled')
   await frames(8);
 }
 
-/** S1: what of the home the sea's wave bands cross. Also returns the least air above a band. */
+/**
+ * S1: what of the home the sea's wave bands cross, and the least air between a control or caption
+ * and the scallops' tops under it (also when the crop puts the bands below the screen): both bands
+ * are drawn, and that air is at least `BAND_AIR`.
+ */
 function bandProblems(what: string): { out: string[]; air: number } {
   const out: string[] = [];
   const home = one('[data-testid="child-home"]') as HTMLElement;
-  const H = window.innerHeight;
   const spans: Box[] = [];
-  for (const band of home.querySelectorAll('[data-part="wave-band"]')) {
+  const bands = home.querySelectorAll('[data-part="wave-band"]');
+  if (bands.length < 2) out.push(`${what}: ${bands.length} of the sea's two wave bands drawn`);
+  for (const band of bands) {
     const [fill, stitch] = Array.from(band.children);
     if (!fill || !stitch) continue;
     // Its scallops' tops to its stitched line's bottom (a DOMRect's fields do not spread).
     const f = box(fill);
     const span = { ...grow(f, 0), bottom: Math.max(box(stitch).bottom, f.top) };
-    if (span.top < H) spans.push(span);
+    spans.push(span);
   }
   let air = Number.POSITIVE_INFINITY;
+  let nearest = '';
   const things = all('button, .ni-caption, [data-testid="home-corner"] > *', home).filter(
-    (el) => !el.closest('dialog') && !el.closest('[data-testid="requests"]'),
+    (el) => !el.closest('dialog') && getComputedStyle(el).visibility !== 'hidden',
   );
   for (const el of things) {
     const b = el.matches('button') ? painted(el) : textBox(el);
@@ -312,9 +320,14 @@ function bandProblems(what: string): { out: string[]; air: number } {
         out.push(
           `${what}: "${label(el).slice(0, 24)}" crossed by the sea's wave band (${b.top.toFixed(1)}–${b.bottom.toFixed(1)} over ${s.top.toFixed(1)}–${s.bottom.toFixed(1)})`,
         );
-      else if (b.bottom <= s.top + SLACK) air = Math.min(air, s.top - b.bottom);
+      else if (b.bottom <= s.top + SLACK && s.top - b.bottom < air) {
+        air = s.top - b.bottom;
+        nearest = label(el).slice(0, 24);
+      }
     }
   }
+  if (air < BAND_AIR)
+    out.push(`${what}: only ${air.toFixed(1)} px between "${nearest}" and the sea's wave band`);
   return { out, air };
 }
 
@@ -540,6 +553,12 @@ describe("a place's caption keeps clear of the recommended card's glow at", () =
         if (ageMode === 'g1-up' && !caption.includes('Road Crew'))
           failing.push(`${what}: no "Road Crew" caption (${caption.join(', ')})`);
         failing.push(...glowProblems(what));
+        // With no place caption above it (kindergarten) the glow takes no more room: the cards
+        // stand 12 px apart, so as many fit as before.
+        const [upper, lower] = all('[data-testid="requests"] > li').map(box);
+        const gap = (lower?.top ?? 0) - (upper?.bottom ?? 0);
+        if (ageMode === 'k' && Math.abs(gap - 12) > 0.5)
+          failing.push(`${what}: ${gap.toFixed(1)} px between the cards with no caption above`);
       }
       root?.unmount();
       root = null;

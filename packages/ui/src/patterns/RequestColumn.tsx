@@ -60,8 +60,9 @@ export interface RequestColumnProps {
 /** Px between cards, and between the cards and the button that shows the others (06 §4). */
 const GAP = 12;
 /**
- * More room over the recommended card when another stands above it: the place's caption under
- * that one stays 6 px clear of the glow's ring (`.ni-card + .ni-card` in primitives.css).
+ * More room over the recommended card when a card with a place's caption stands above it: the
+ * caption stays 6 px clear of the glow's ring (`.ni-card + .ni-card` in primitives.css). Without a
+ * caption (kindergarten, or no place) the 12 px gap is room enough.
  */
 const GLOW_ROOM = 5;
 /** The parent gate's corner button beside the column's foot, in px (it is 64 in every mode). */
@@ -170,16 +171,24 @@ export function RequestColumn({
           (c as HTMLElement).offsetHeight,
         ]),
       );
+      const captioned = new Set(
+        Array.from(copies.children)
+          .filter((c) => c.querySelector('[data-place-caption]'))
+          .map((c) => c.getAttribute('data-ghost')),
+      );
       let used = 0;
       let n = 0;
+      let above: string | null = null;
       for (let i = 0; i < all.length; i += 1) {
         const at = (first + i) % all.length;
         const id = (all[at] as RequestCardInfo).id;
-        const gap = n > 0 ? GAP + (at === pulse ? GLOW_ROOM : 0) : 0;
+        const glow = at === pulse && above !== null && captioned.has(above);
+        const gap = n > 0 ? GAP + (glow ? GLOW_ROOM : 0) : 0;
         const next = used + gap + (height.get(id) ?? 0);
         if (n > 0 && next > room + 0.5) break;
         used = next;
         n += 1;
+        above = id;
       }
       setFits(n);
     };
