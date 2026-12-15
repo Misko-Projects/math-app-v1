@@ -1,5 +1,5 @@
 import { type SpokenCard, type SpokenToken, spokenTokenText } from '@number-island/shared';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
 import { pictureProps } from './a11y';
 import { markDigit } from './markDigit';
@@ -35,12 +35,19 @@ export function SpokenCardView({ card }: { card: SpokenCard }) {
     <div className="ni-spoken" data-spoken-card="" {...pictureProps(label)}>
       {lines.map((line, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a card's lines never reorder
-        <div key={i} className="ni-spoken__line" aria-hidden="true">
-          {line.map((k, j) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens never reorder
-            <SpokenTokenView key={j} token={k} marked={marked} />
-          ))}
-        </div>
+        <Fragment key={i}>
+          {/* Two numbers with no sign between them ("587,236" and "100,000") are kept apart by
+              a stitch, so they never read as one number. */}
+          {i > 0 && line[0]?.t !== 'sign' ? (
+            <span className="ni-spoken__sep" aria-hidden="true" />
+          ) : null}
+          <div className="ni-spoken__line" aria-hidden="true">
+            {line.map((k, j) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a line's tokens never reorder
+              <SpokenTokenView key={j} token={k} marked={marked} />
+            ))}
+          </div>
+        </Fragment>
       ))}
     </div>
   );

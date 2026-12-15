@@ -35,6 +35,14 @@
   border-radius: calc(var(--radius-pebble) - 4px);
   pointer-events: none;
 }
+.ni-spoken__sep {
+  flex: none;
+  align-self: center;
+  width: 0;
+  height: calc(var(--spoken-num) * 0.9);
+  margin-inline: 4px;
+  border-left: var(--stitch-width) dashed var(--color-sunshine-deep);
+}
 .ni-spoken__line {
   display: flex;
   align-items: flex-end;
