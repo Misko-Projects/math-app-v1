@@ -497,7 +497,8 @@ describe("a place's caption keeps clear of the recommended card's glow at", () =
         root?.unmount();
         root = createRoot(host);
         // The column as wide as the home's (`--home-column`), "Road Crew" over the recommended,
-        // tall enough for both cards.
+        // tall enough for both cards (at 960 × 600 the home shows them after "more"; the page
+        // may scroll here, which moves nothing measured).
         const width = Math.min(352, Math.max(296, 0.26 * w));
         root.render(
           <UiProvider
@@ -505,7 +506,7 @@ describe("a place's caption keeps clear of the recommended card's glow at", () =
             reducedMotion
             narrationText={(k, v) => planLine(content.narration, k, v)?.text}
           >
-            <div className="flex flex-col p-4" style={{ width, height: h }}>
+            <div className="flex flex-col p-4" style={{ width, height: Math.max(h, 800) }}>
               <RequestColumn
                 requests={[
                   card('stones', 'seahorse', 'stone', 'road-crew'),
