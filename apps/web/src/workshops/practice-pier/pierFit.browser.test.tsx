@@ -7199,3 +7199,104 @@ describe.each(GRADE34_VIEWPORTS)(
     });
   },
 );
+
+// K27 (#240): the spoken-number card in the play screen's top bar. The widest cards the content
+// makes (hardest target, real seeds), in kindergarten mode: the card is on one line 12 px right of
+// the speaker bubble, 8 px clear of the bar's edges and of every other control, numerals at K26's
+// floors, the bar 96 px tall and the item still fits; in text mode there is no card.
+const SPOKEN_CARD_CASES = [
+  { id: 'PV.22.t2', seed: 1, name: '587,236 100,000' },
+  { id: 'TIM.06.t2', seed: 11, name: '10:10 10:55' },
+  { id: 'CPS.09.t2', seed: 1, name: '10 + ? = 100' },
+  { id: 'CPS.08.t1', seed: 1, name: '18 = 10 + 8' },
+  { id: 'MDA.05.t3', seed: 1, name: '218 + 183' },
+  { id: 'MDA.02.t3', seed: 1, name: '−60' },
+  { id: 'TIM.07.t2', seed: 1, name: '−75' },
+  { id: 'MON.06.t1', seed: 1, name: '$1.95' },
+  { id: 'ALG.02.t1', seed: 1, name: '3' },
+] as const;
+
+describe.each(['960x600', '1180x820', '1280x800', '800x1280'] as const)(
+  'the spoken-number card in the top bar at %s (K27, #240)',
+  (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    const floor = width === 960 ? 34 : 40;
+    const caseItem = (c: (typeof SPOKEN_CARD_CASES)[number]) =>
+      engine.generateItem(content.store.graph.templates[c.id] as ItemTemplate, c.seed, {
+        difficulty: 2,
+      });
+
+    it('kindergarten mode: one line beside the speaker, clear of everything, the item still fits', async () => {
+      await page.viewport(width, height);
+      for (const c of SPOKEN_CARD_CASES) {
+        // The same item without its card first: the card must not change the widget's room, its
+        // box or what the fit check finds (some of these grade 3 items have their own K-mode
+        // misfits on main, listed in the K allowlist; the card adds none).
+        const item = caseItem(c);
+        const room = () => {
+          const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+          const root = stage?.querySelector<HTMLElement>('.ni-widget')?.firstElementChild;
+          const r = root?.getBoundingClientRect();
+          return [stage?.clientWidth, stage?.clientHeight, r?.width, r?.height, r?.top].join();
+        };
+        const { said: _said, ...plain } = item.widget;
+        show({ ...item, widget: plain as typeof item.widget }, 'k');
+        const without = await measure(c.id);
+        const roomWithout = room();
+        show(item, 'k');
+        expect(await measure(c.id), `${c.id} at ${viewport}`).toEqual(without);
+        expect(room(), `${c.id} at ${viewport}: the widget's room`).toBe(roomWithout);
+        let card: HTMLElement | null = null;
+        for (let i = 0; i < 120 && !card; i += 1) {
+          await frame();
+          card = document.querySelector<HTMLElement>(
+            '[data-testid="pier"] header [data-spoken-card]',
+          );
+        }
+        if (!card) throw new Error(`${c.id}: no card at ${viewport}`);
+        const at = `${c.id} at ${viewport}`;
+        expect(card.getAttribute('aria-label'), at).toBe(c.name);
+        const header = card.closest('header') as HTMLElement;
+        const bar = header.getBoundingClientRect();
+        const box = card.getBoundingClientRect();
+        expect(Math.round(bar.height), at).toBe(96);
+        expect(box.top - bar.top, at).toBeGreaterThanOrEqual(8);
+        expect(bar.bottom - box.bottom, at).toBeGreaterThanOrEqual(8);
+        const bubble = header.querySelector('.ni-bubble')?.getBoundingClientRect();
+        expect(bubble && Math.round(box.left - bubble.right), at).toBe(12);
+        for (const el of header.querySelectorAll<HTMLElement>('button, a, input')) {
+          if (el.classList.contains('ni-bubble') || card.contains(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0) continue;
+          const dx = Math.max(0, r.left - box.right, box.left - r.right);
+          const dy = Math.max(0, r.top - box.bottom, box.top - r.bottom);
+          expect(
+            Math.hypot(dx, dy),
+            `${at}: the card beside ${el.getAttribute('aria-label')}`,
+          ).toBeGreaterThanOrEqual(8);
+        }
+        const lines = [...card.querySelectorAll<HTMLElement>('.ni-spoken__line')];
+        expect(
+          new Set(lines.map((l) => Math.round(l.getBoundingClientRect().bottom))).size,
+          at,
+        ).toBe(1);
+        for (const n of card.querySelectorAll<HTMLElement>('.ni-spoken__num')) {
+          expect(Number.parseFloat(getComputedStyle(n).fontSize), at).toBeGreaterThanOrEqual(floor);
+        }
+        expect(box.right, at).toBeLessThanOrEqual(bar.right);
+      }
+    });
+
+    it('text mode: the prompt shows its words, no card, the bar as before', async () => {
+      await page.viewport(width, height);
+      for (const c of SPOKEN_CARD_CASES) {
+        show(caseItem(c), 'g1-up');
+        expect(await measure(c.id), `${c.id} at ${viewport}`).toEqual([]);
+        expect(
+          document.querySelector('[data-testid="pier"] header .ni-bubble__text'),
+        ).not.toBeNull();
+        expect(document.querySelector('[data-spoken-card]'), c.id).toBeNull();
+      }
+    });
+  },
+);
