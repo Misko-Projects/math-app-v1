@@ -2,12 +2,25 @@ import type { StimulusSpec } from '@number-island/shared';
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
 import { layoutAreaModel, layoutSplitAreaModel } from './areaModel';
+import { layoutBarModel } from './barModel';
 import { ChartView, chartBox } from './ChartView';
+import { pictureQuarterPx } from './CoinsView';
 import { chartGeometry } from './chartLayout';
 import { shapeFrame } from './fractionShapes';
+import { GAUGE_SIZE } from './GaugeView';
+import { gridSquarePx } from './GridPartsView';
 import { dotsLayout, type ObjectLayout, objectSetLayout, type PlacedObject } from './layout';
-import { NUMERAL_PX, NumberLineView, POINTER_HEADROOM } from './NumberLineView';
+import {
+  marksHeadroom,
+  NumberLineView,
+  numeralsBelow,
+  PICTURE_NUMERAL_PX,
+  POINTER_HEADROOM,
+  pictureLineNumeralPx,
+} from './NumberLineView';
 import { ObjectSetView } from './ObjectSetView';
+import { placePartsSize } from './PlacePartsView';
+import { describeNumberLine } from './pictureNames';
 import { shapeBox, shapeSetUnit } from './ShapeView';
 import { baseTenOnesWidth, StimulusView } from './StimulusView';
 import './kit.css';
@@ -33,12 +46,15 @@ const CHART_NATURAL = { w: 720, h: 300 };
 const NATURAL_CELL = 56;
 /** Largest cell a picture grows to (the ObjectSetView clamp). */
 const MAX_CELL = 112;
-/** NumberLineView's own geometry: the line's y and the band below it (numerals or none). */
-const LINE_Y_MARKS = 88;
+/**
+ * NumberLineView's own geometry for a picture's line (its numerals `PICTURE_NUMERAL_PX`, #238):
+ * the line's y and the band below it (numerals or none).
+ */
+const LINE_Y_MARKS = marksHeadroom(PICTURE_NUMERAL_PX);
 const LINE_Y_JUMPS = 104;
 const LINE_Y_BARE = 30;
 const LINE_Y_POINTER = 46;
-const LINE_BELOW_NUMERALS = 64;
+const LINE_BELOW_NUMERALS = numeralsBelow(PICTURE_NUMERAL_PX);
 const LINE_BELOW_BARE = 30;
 /** Widest a number line is drawn (NumberLineView default). */
 const LINE_MAX_W = 880;
@@ -165,7 +181,7 @@ export function fittedLineNumeralPx(
   pointerMarks = false,
 ): number | null {
   if (!numerals(spec)) return null;
-  return NUMERAL_PX * Math.min(1, Math.max(1, h) / numberLineHeight(spec, pointerMarks));
+  return PICTURE_NUMERAL_PX * Math.min(1, Math.max(1, h) / numberLineHeight(spec, pointerMarks));
 }
 
 /**
@@ -242,12 +258,78 @@ export function naturalPictureSize(
       return { w: spec.digits.length * 132 - 16, h: 156 };
     case 'skip-rule':
       return { w: 240, h: 92 };
+    // #238: the kinds that planned with the fallback, each from its own view's geometry.
+    case 'place-parts':
+      return placePartsSize(spec.parts);
+    case 'number-bond': {
+      // kit.css .ni-bond: 1.35 × the 64 px target a circle, 96 px between parts, 56 px between
+      // the rows, 8 × 12 px padding, at least 320 px wide.
+      const circle = 64 * 1.35;
+      const n = Math.max(1, spec.parts.length);
+      return {
+        w: Math.max(320, n * circle + (n - 1) * 96 + 24),
+        h: 2 * circle + 56 + 16,
+      };
+    }
+    case 'bar-model': {
+      const l = layoutBarModel(spec, 520);
+      return { w: l.w, h: l.h };
+    }
+    case 'rekenrek':
+      // RekenrekView: ten 44 px beads 4 px apart and 220 px of wire, 70 px a row.
+      return { w: 10 * 48 + 220, h: spec.rows.length * 70 + 30 };
+    case 'dots': {
+      // Fingers (the other arrangements are countable): hands of five, 220 px tall in a 100 × 120
+      // box, 28 px apart.
+      const hands = spec.groups.reduce((n, g) => n + Math.max(1, Math.ceil(g / 5)), 0);
+      const handW = (220 * 100) / 120;
+      return { w: hands * handW + (hands - 1) * 28, h: 220 };
+    }
+    case 'scene': {
+      // One line of each sprite, one under the other (StimulusView's scene).
+      const rows = spec.sprites.map((s) =>
+        objectSetLayout({ count: s.count, sprite: s.sprite, layout: 'line', layoutSeed: 1 }),
+      );
+      return {
+        w: Math.max(1, ...rows.map((l) => l.width)) * NATURAL_CELL,
+        h:
+          Math.max(
+            1,
+            rows.reduce((sum, l) => sum + l.height, 0),
+          ) * NATURAL_CELL,
+      };
+    }
+    case 'grid-parts': {
+      // GridPartsView in StimulusView's default box: its square (22–56 px) and 5 px edge.
+      const sq = gridSquarePx(spec, CHART_NATURAL.w, CHART_NATURAL.h);
+      return { w: spec.cols * sq + 5, h: spec.rows * sq + 5 };
+    }
+    case 'gauge':
+      return { ...GAUGE_SIZE[spec.instrument] };
+    case 'coins': {
+      // CoinsView in its default box: rows of quarter-sized pieces (a bill counts two), 12 px apart.
+      const n = spec.coins.length + (spec.bills?.length ?? 0) * 2;
+      const q = pictureQuarterPx(n, CHART_NATURAL.w, CHART_NATURAL.h);
+      const perRow = Math.max(1, Math.floor((CHART_NATURAL.w - 56 + 12) / (q + 8 + 12)));
+      const cols = Math.min(Math.max(1, n), perRow);
+      const rows = Math.max(1, Math.ceil(n / perRow));
+      return { w: cols * (q + 8) + (cols - 1) * 12, h: rows * (q + 12) + (rows - 1) * 12 };
+    }
     case 'none':
       return { w: 1, h: 1 };
     default:
-      return { w: 160, h: 160 };
+      return NATURAL_FALLBACK;
   }
 }
+
+/**
+ * The size a picture plans with when its kind has no natural size of its own (a test holds every
+ * kind a shipped template draws to a real one, #238).
+ */
+export const NATURAL_FALLBACK: Readonly<{ w: number; h: number }> = Object.freeze({
+  w: 160,
+  h: 160,
+});
 
 /**
  * A one-row line layout wrapped into rows of `perRow` in reading order (each row filled before
@@ -420,6 +502,9 @@ export function FitPicture({
     // The line takes the box's width at the scale its fixed height allows, so it is scaled no
     // more than it must be and its numerals stay as big as the box lets them.
     const s = Math.min(1, h / numberLineHeight(spec, pointerMarks));
+    // Named by its numbers, a "?" as missing (#238); a caller's label comes first.
+    // Only the numerals the line prints at this width are said.
+    const said = (drawn: readonly number[]) => describeNumberLine(spec, t, drawn);
     return (
       <div className="ni-fitpic" data-kind={spec.kind}>
         <Scaled maxWidth={w} maxHeight={h} scale={scale} onFit={onFit}>
@@ -436,7 +521,13 @@ export function FitPicture({
             tickRhythm={tickRhythm}
             rhythmUnit={rhythmUnit}
             pointerMarks={pointerMarks}
-            label={label ?? pictureName}
+            numeralPx={pictureLineNumeralPx(
+              spec.min,
+              spec.max,
+              spec.marks ?? [],
+              Math.min(LINE_MAX_W, Math.floor(w / s)),
+            )}
+            describe={(drawn) => (label ? `${label}: ${said(drawn)}` : said(drawn))}
           />
         </Scaled>
       </div>

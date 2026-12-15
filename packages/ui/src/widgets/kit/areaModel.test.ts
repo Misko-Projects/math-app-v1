@@ -1,12 +1,13 @@
 import type { StimulusSpec } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  AREA_MODEL_NUMERAL_PX,
   BARE_LONG_MAX,
   BARE_SHORT_MIN,
   groupAll,
   layoutAreaModel,
   layoutSplitAreaModel,
-  numeralWidth32,
+  numeralWidthPx,
   SPLIT_PAD,
   SPLIT_PART_MIN,
 } from './areaModel';
@@ -31,28 +32,34 @@ const spec = (a: number, b: number, scale: 'true' | 'schematic', written?: numbe
   split: { parts: placeParts(a), scale, ...(written ? { written } : {}) },
 });
 
+/**
+ * A split model wider than its box is scaled down whole (#238: its numerals are 48 px), never by
+ * more than leaves them the 32 px floor (05 §11) at 960 × 600.
+ */
+const MIN_SCALE = 32 / AREA_MODEL_NUMERAL_PX;
+
 /** Every part holds its value and any written product with SPLIT_PAD clear each side. */
 function expectRoomy(s: AreaSpec, what: string) {
   const l = layoutSplitAreaModel(s, BOX.w, BOX.h);
-  expect(l.w, `${what} width`).toBeLessThanOrEqual(BOX.w + 0.5);
+  expect(l.w, `${what} width`).toBeLessThanOrEqual(BOX.w / MIN_SCALE + 0.5);
   expect(l.h, `${what} height`).toBeLessThanOrEqual(BOX.h);
   const parts = s.split?.parts ?? [];
   for (const [i, p] of l.parts.entries()) {
     const part = parts[i] as number;
     expect(p.w, `${what} part ${i}`).toBeGreaterThanOrEqual(SPLIT_PART_MIN);
     expect(
-      numeralWidth32(groupAll(part)) + 2 * SPLIT_PAD,
+      numeralWidthPx(groupAll(part)) + 2 * SPLIT_PAD,
       `${what} label ${i}`,
     ).toBeLessThanOrEqual(p.w);
     expect(
-      numeralWidth32(groupAll(part * s.h)) + 2 * SPLIT_PAD,
+      numeralWidthPx(groupAll(part * s.h)) + 2 * SPLIT_PAD,
       `${what} product ${i}`,
     ).toBeLessThanOrEqual(p.w);
   }
 }
 
 describe('split area model layout (#17 slice 7b)', () => {
-  it('MUL.19 to scale: every drawn a (ones at least a sixth of a) and b 2–9 fits at 960 × 600', () => {
+  it('MUL.19 to scale: every drawn a (ones at least a sixth of a) and b 2–9 fits at 960 × 600, scaled at most to 32 px', () => {
     let n = 0;
     for (let a = 11; a <= 99; a++) {
       if (a % 10 === 0 || (a % 10) * 6 < a) continue;
@@ -69,7 +76,10 @@ describe('split area model layout (#17 slice 7b)', () => {
     expect((l.parts[1]?.w ?? 0) / l.rect.w).toBeCloseTo(7 / 37, 5);
   });
 
-  it('MUL.20 schematic: every a 100–9,999 and b 2–9 fits, widths step down by place', () => {
+  // About 18,000 layouts: a loaded CI runner took more than the default 5 s once (#238).
+  it('MUL.20 schematic: every a 100–9,999 and b 2–9 fits, scaled at most to 32 px, widths step down by place', {
+    timeout: 30_000,
+  }, () => {
     for (let a = 100; a <= 9999; a++) {
       for (const b of [2, 9]) {
         const s = spec(a, b, 'schematic');

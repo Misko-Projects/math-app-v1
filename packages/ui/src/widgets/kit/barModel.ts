@@ -18,23 +18,42 @@ import type { StimulusSpec } from '@number-island/shared';
 export type BarSpec = Extract<StimulusSpec, { kind: 'bar-model' }>;
 type BarValue = BarSpec['parts'][number];
 
-/** A bar's height; its numerals are 32 px (06 §2). */
-export const BAR_H = 56;
-/** A brace: its bracket and its label. */
+/**
+ * A bar's numerals: the answer pad's digit size (48 px, #238), so the numbers a child reads are as
+ * big as the ones they type (bar-model.css).
+ */
+export const BAR_NUMERAL_PX = 48;
+/**
+ * A two-step model's numerals (MDA.19, MDA.20): 40 px, the least #238 allows. Its two bars, two
+ * braces and step badges beside a story do not fit at 960 × 600 with 48 px pieces (the story card
+ * is pushed under its least width), so it keeps the sizes it had with 32 px numerals.
+ */
+export const TWO_STEP_NUMERAL_PX = 40;
+/** The numeral size of a model: 48 px, a two-step one 40. */
+export const barNumeralPx = (spec: Pick<BarSpec, 'lower'>): number =>
+  spec.lower ? TWO_STEP_NUMERAL_PX : BAR_NUMERAL_PX;
+/** A bar's height for its numerals: at least 56, and 6 px clear inside the 3 px border. */
+export const barHeight = (px: number): number => Math.max(56, px + 12);
+/** A bar's height at 48 px numerals. */
+export const BAR_H = barHeight(BAR_NUMERAL_PX);
+/** A brace: its bracket and its label (a numeral on a line of its own size). */
 export const BRACE_H = 14;
-export const BRACE_LABEL_H = 40;
+export const BRACE_LABEL_H = BAR_NUMERAL_PX;
 /** Between the two bars of a comparison. */
 export const ROW_GAP = 12;
 /** Between the two bars of a two-step model: the strip that joins the shared piece. */
 export const LINK_GAP = 28;
-/** The narrowest piece ("?" or a one-digit number at 32 px, inside its border). */
-export const MIN_PIECE = 44;
+/** The narrowest piece ("?" or a one-digit number at 48 px, inside its border). */
+export const MIN_PIECE = BAR_NUMERAL_PX + 4;
 /** A blank piece (a two-step model's first result) needs no room for a label. */
 const BLANK_PIECE = 36;
 
-/** The least width of a piece with this label: about 19 px a digit at 32 px, and its border. */
-export const pieceNeed = (label: string): number =>
-  label === '' ? BLANK_PIECE : Math.max(MIN_PIECE, 19 * label.length + 20);
+/**
+ * The least width of a piece with this label at `px` numerals: a digit 0.55 em (Baloo 2 800:
+ * 26.4 px at 48), its 3 px border and 4 px of air each side; never under `px` + 4.
+ */
+export const pieceNeed = (label: string, px: number = BAR_NUMERAL_PX): number =>
+  label === '' ? BLANK_PIECE : Math.ceil(Math.max(px + 4, 0.55 * px * label.length + 14));
 /** The step number left of each bar of a two-step model. */
 export const BADGE_W = 44;
 /** A piece's weight by its ratio to the biggest amount of the model. */
@@ -82,6 +101,9 @@ export interface BarLayout {
   badges: { y: number; label: string }[];
   /** The least width the model is drawn at (its narrowest piece MIN_PIECE). */
   minWidth: number;
+  /** Its numerals' size (`barNumeralPx`) and its bars' height (`barHeight`), for the view. */
+  numeralPx: number;
+  barH: number;
 }
 
 const labelOf = (v: BarValue): string => (v === null ? '' : v === '?' ? '?' : String(v));
@@ -165,8 +187,9 @@ function fitScale(
   units: number,
   pieces: readonly { w: number; label: string }[],
   maxWidth: number,
+  px: number = BAR_NUMERAL_PX,
 ) {
-  const k0 = Math.max(...pieces.map((p) => pieceNeed(p.label) / p.w));
+  const k0 = Math.max(...pieces.map((p) => pieceNeed(p.label, px) / p.w));
   const minWidth = Math.ceil(k0 * units);
   const w = Math.max(minWidth, Math.floor(maxWidth));
   return { k: w / units, w, minWidth };
@@ -198,6 +221,8 @@ function layoutWhole(spec: BarSpec, maxWidth: number): BarLayout {
     link: null,
     badges: [],
     minWidth,
+    numeralPx: BAR_NUMERAL_PX,
+    barH: BAR_H,
   };
 }
 
@@ -251,6 +276,8 @@ function layoutCompare(spec: BarSpec, maxWidth: number): BarLayout {
     link: null,
     badges: [],
     minWidth,
+    numeralPx: BAR_NUMERAL_PX,
+    barH: BAR_H,
   };
 }
 
@@ -285,6 +312,10 @@ function layoutTwoStep(
   const left = Math.min(0, ...xs2);
   const right = Math.max(rowEnd(r1), ...xs2.map((x, i) => x + (ws2[i] as number)));
   const units = right - left;
+  // 40 px numerals, so the model fits beside a story at 960 × 600 (TWO_STEP_NUMERAL_PX).
+  const px = TWO_STEP_NUMERAL_PX;
+  const barH = barHeight(px);
+  const braceLabelH = px;
   const fit = fitScale(
     units,
     [
@@ -292,13 +323,14 @@ function layoutTwoStep(
       ...r2.values.map((v, i) => ({ w: ws2[i] as number, label: labelOf(v) })),
     ],
     maxWidth - BADGE_W,
+    px,
   );
   const k = fit.k;
   const toPx = (u: number) => BADGE_W + (u - left) * k;
   const topBrace = spec.whole !== null;
   const bottomBrace = lower.whole !== null;
-  const y1 = topBrace ? BRACE_LABEL_H + BRACE_H : 0;
-  const y2 = y1 + BAR_H + LINK_GAP;
+  const y1 = topBrace ? braceLabelH + BRACE_H : 0;
+  const y2 = y1 + barH + LINK_GAP;
   const pieces: BarPiece[] = [
     ...r1.values.map((v, i) => ({
       x: toPx(r1.xs[i] as number),
@@ -321,7 +353,7 @@ function layoutTwoStep(
   if (topBrace)
     braces.push({
       x: toPx(0),
-      y: BRACE_LABEL_H,
+      y: braceLabelH,
       w: rowEnd(r1) * k,
       label: labelOf(spec.whole),
       side: 'above',
@@ -330,7 +362,7 @@ function layoutTwoStep(
     const x0 = Math.min(...xs2);
     braces.push({
       x: toPx(x0),
-      y: y2 + BAR_H + 4,
+      y: y2 + barH + 4,
       w: (Math.max(...xs2.map((x, i) => x + (ws2[i] as number))) - x0) * k,
       label: labelOf(lower.whole),
       side: 'below',
@@ -338,15 +370,17 @@ function layoutTwoStep(
   }
   return {
     w: fit.w + BADGE_W,
-    h: y2 + BAR_H + (bottomBrace ? BRACE_H + BRACE_LABEL_H : 0),
+    h: y2 + barH + (bottomBrace ? BRACE_H + braceLabelH : 0),
     pieces,
     braces,
-    link: { x: toPx(s1[0]), y: y1 + BAR_H, w: (s1[1] - s1[0]) * k, h: LINK_GAP },
+    link: { x: toPx(s1[0]), y: y1 + barH, w: (s1[1] - s1[0]) * k, h: LINK_GAP },
     badges: [
       { y: y1, label: '1' },
       { y: y2, label: '2' },
     ],
     minWidth: fit.minWidth + BADGE_W,
+    numeralPx: px,
+    barH,
   };
 }
 
