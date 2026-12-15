@@ -321,11 +321,6 @@ async function building() {
   const clock = manualClock();
   const real = buildClock.current;
   buildClock.current = clock;
-  const prev = restore;
-  restore = () => {
-    buildClock.current = real;
-    prev();
-  };
   const home = await arrive(async (app) => {
     await app.store.append(
       'material.produced',
@@ -338,6 +333,12 @@ async function building() {
       { childId: CHILD_K },
     );
   });
+  // After `arrive`, which sets its own restore: the real clock comes back after the test.
+  const prev = restore;
+  restore = () => {
+    buildClock.current = real;
+    prev();
+  };
   await until(planned);
   await run(4000);
   const open = screen.getByRole('button', { name: 'Build' }) as HTMLButtonElement;
@@ -384,6 +385,48 @@ describe('the child’s own tap still cuts; a line whose reason has gone is neve
     fireEvent.click(screen.getByTestId('arrival'));
     await run(8000);
     expect(said().slice(before)).toEqual(['ui.build.done:done']);
+  });
+
+  it('closed by a tap during its tuck, as “We did it!” ends: the hello never starts', async () => {
+    // With motion the card tucks away for 450 ms before it goes (jsdom has no animate).
+    const proto = HTMLElement.prototype as { animate?: unknown };
+    proto.animate = () => ({});
+    const prev = restore;
+    restore = () => {
+      delete proto.animate;
+      prev();
+    };
+    const { log, said, finishBuild } = await building();
+    const before = log.length;
+    finishBuild();
+    await until(() => said().includes('ui.build.done:saying'));
+    // "We did it!" (0.9 s) ends while the card is still tucking away.
+    await run(700);
+    fireEvent.click(screen.getByTestId('arrival'));
+    await run(8000);
+    expect(said().slice(before)).toEqual(['ui.build.done:done']);
+  });
+
+  it('“We did it!” waiting for its turn is not said once the child has left the island', async () => {
+    const { router, log, said, finishBuild } = await building();
+    // The child hears the guide again (a tap): the build's line will wait for it.
+    fireEvent.click(
+      within(screen.getByTestId('child-home')).getAllByRole('button', {
+        name: /again/i,
+      })[0] as HTMLElement,
+    );
+    await until(() => said().at(-1)?.endsWith(':saying') === true);
+    const before = log.length;
+    finishBuild();
+    await act(async () => {
+      await router.navigate(`/play/${CHILD_K}/probe`);
+    });
+    await run(8000);
+    expect(
+      said()
+        .slice(before)
+        .filter((l) => l.startsWith('ui.build.done')),
+    ).toEqual([]);
   });
 
   it('leaving the island while a card speaks: its line stops, and nothing waiting follows', async () => {

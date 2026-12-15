@@ -458,8 +458,9 @@ export function IslandHub({
   useEffect(() => () => greeting.current?.drop(), []);
   const laid = hub.result?.road;
   const { countOn } = build;
-  // A card showing or next in the queue (between two cards none shows for a moment).
-  const cardShows = moments.pending;
+  // A card showing, or next in the queue and free to show (between two cards none shows for a
+  // moment); a card that cannot show now (the first run's build) does not hold the guide back.
+  const cardShows = moments.current !== null || (moments.pending && cardFree);
   useEffect(() => {
     if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
     if (greeted.current) return;
@@ -471,10 +472,12 @@ export function IslandHub({
     }
     // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
     const lines = target && welcome ? [{ key: welcome.welcome }, { key: line }] : [{ key: line }];
-    greeting.current = inTurn(audio, () => sayLines(audio, lines));
-    if (target && welcome) markWelcomed(child.id, welcome);
-    if (displaced.length > 0) markDisplacedTold(displaced);
-    if (welcome && line === welcome.welcome) markWelcomed(child.id, welcome);
+    greeting.current = inTurn(audio, () => {
+      // Told once its turn comes: dropped before (the home left), it is still owed.
+      if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
+      if (displaced.length > 0) markDisplacedTold(displaced);
+      return sayLines(audio, lines);
+    });
   }, [idle, bookOpen, cardShows, displaced, welcome, line, child.id, laid, countOn, audio, target]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name

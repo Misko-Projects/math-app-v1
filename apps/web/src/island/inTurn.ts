@@ -44,9 +44,11 @@ export function afterRead(turn: Turn | null, ms: number, go: () => void): () => 
 /** Runs `read` (the lines it says) in its turn on `audio`. */
 export function inTurn(audio: AudioManager, read: () => Promise<unknown>): Turn {
   let state: 'waiting' | 'speaking' | 'over' = 'waiting';
+  const busy = () => (audio as { speaking?: boolean }).speaking === true;
   const done = (last.get(audio) ?? Promise.resolve())
-    .then(() => (state === 'waiting' ? whenQuiet(audio) : undefined))
     .then(async () => {
+      // Quiet, and still quiet in the very tick it starts (a tap may have spoken meanwhile).
+      while (state === 'waiting' && busy()) await whenQuiet(audio);
       if (state !== 'waiting') return;
       state = 'speaking';
       await read();

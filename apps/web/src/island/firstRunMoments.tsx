@@ -1,7 +1,7 @@
 // The island's part of a child's first run (05 §10 steps 3, 5, 6; Refs #26 slice 26b): waiting for
 // quiet before an automatic move, and the first resident at the door of the home just built.
 
-import type { AudioManager, GameData, ResidentId } from '@number-island/shared';
+import type { AudioManager, GameData, NarrationKey, ResidentId } from '@number-island/shared';
 import {
   type AudioEvent,
   Pebbling,
@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { buildClock } from './building/clock';
 import type { FirstBuildTarget } from './firstRun';
+import { inTurn } from './inTurn';
 
 interface Reporting {
   subscribe(listener: (event: AudioEvent) => void): () => void;
@@ -92,21 +93,24 @@ export function useMovedIn({
     if (!started) return;
     let alive = true;
     let cancel = () => {};
+    // Each line in its turn on the home (inTurn.ts): after "We did it!", never over it.
+    const say = (key: NarrationKey) =>
+      inTurn(audio, async () => {
+        if (alive) await sayThrough(audio, { key });
+      }).done;
     (async () => {
-      await whenQuiet(audio);
-      if (!alive) return;
-      await sayThrough(audio, { key: 'ui.firstrun.moved-in' });
+      await say('ui.firstrun.moved-in');
       await whenQuiet(audio);
       if (!alive) return;
       const stood = new Promise<void>((resolve) => {
         cancel = buildClock.current.after(AT_DOOR_MS, resolve);
       });
-      if (residentId) await sayThrough(audio, { key: `res.${residentId}.hello` });
+      if (residentId) await say(`res.${residentId}.hello`);
       await stood;
       await whenQuiet(audio);
       if (!alive) return;
       setMoment('done');
-      await sayThrough(audio, { key: 'ui.firstrun.day-done' });
+      await say('ui.firstrun.day-done');
       await whenQuiet(audio);
       if (!alive) return;
       latest.current.onDone();

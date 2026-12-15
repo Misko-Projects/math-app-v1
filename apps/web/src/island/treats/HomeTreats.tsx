@@ -697,7 +697,8 @@ function ChestCard({
       alive = false;
       turn?.drop();
       window.clearTimeout(timer.current);
-      if (!closed.current) audio?.stop();
+      // Only its own lines (or the replay): a line ahead of its turn plays on.
+      if (!closed.current && (turn?.speaking() || replayed.current)) audio?.stop();
     };
   }, []);
   // The treat again. A child who asked to hear it is listening: the card's own lines and its

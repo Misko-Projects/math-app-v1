@@ -11,7 +11,7 @@
 import type { GameData, IslandState, ResidentId } from '@number-island/shared';
 import { Pebbling, pebblingFromResident, useReducedMotion, useSpeech } from '@number-island/ui';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { afterRead, inTurn } from './inTurn';
+import { afterRead, inTurn, type Turn } from './inTurn';
 
 export const ARRIVAL_MS = 4000;
 const TUCK_MS = 450;
@@ -141,19 +141,22 @@ export function ArrivalCard({
   // Its hello, once (the first newcomer's when two came together), in its turn (inTurn.ts); it
   // goes by itself after ARRIVAL_MS once the hello is said (at most CARD_MAX_MS). Gone before its
   // turn came, it says nothing; gone at that cap, a hello that has begun is said to its end;
-  // closed by the child or with the home, it stops.
+  // closed by the child (`hush`: now, not after the tuck) or with the home, it stops.
+  const turn = useRef<Turn | null>(null);
+  const hush = () => {
+    if (leaving.current) return;
+    turn.current?.drop();
+    if (turn.current?.speaking()) audio?.stop();
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
-    const turn = first && audio ? inTurn(audio, () => audio.say(`res.${first.id}.hello`)) : null;
-    let timedOut = false;
-    const cancel = afterRead(turn, ARRIVAL_MS, () => {
-      timedOut = true;
-      leave();
-    });
+    const mine = first && audio ? inTurn(audio, () => audio.say(`res.${first.id}.hello`)) : null;
+    turn.current = mine;
+    const cancel = afterRead(mine, ARRIVAL_MS, leave);
     return () => {
       cancel();
-      turn?.drop();
-      if (!timedOut && turn?.speaking()) audio?.stop();
+      mine?.drop();
+      if (!leaving.current && mine?.speaking()) audio?.stop();
     };
   }, []);
 
@@ -166,15 +169,20 @@ export function ArrivalCard({
       ref={dialog}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-ink/15 p-0 backdrop:bg-transparent open:flex"
       aria-label={names}
-      onClick={leave}
+      onClick={() => {
+        hush();
+        leave();
+      }}
       onCancel={(e) => {
         e.preventDefault();
+        hush();
         leave();
       }}
       // The browser may close it without a cancel (Escape with no tap since): it is gone then.
       onClose={() => {
         // A stale close (an effect cleanup that ran before the dialog was opened again) is not one.
         if (leaving.current || dialog.current?.open) return;
+        hush();
         leaving.current = true;
         onClose();
       }}

@@ -7,7 +7,7 @@ import type { AudioManager } from '@number-island/shared';
 import { useReducedMotion, useSpeech } from '@number-island/ui';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { afterRead, inTurn } from '../inTurn';
+import { afterRead, inTurn, type Turn } from '../inTurn';
 
 export const MOMENT_MS = 4000;
 const TUCK_MS = 450;
@@ -67,20 +67,24 @@ export function MomentDialog({
 
   // Its lines, once, in their turn (inTurn.ts). It goes by itself after MOMENT_MS once its lines
   // are said (at most CARD_MAX_MS); gone before its turn came, it says nothing; gone at that cap,
-  // the lines it has begun are said to their end; closed by the child (a tap, Escape) or with the
-  // home, they stop.
+  // the lines it has begun are said to their end; closed by the child (a tap, Escape: `hush`) or
+  // with the home, they stop.
+  const turn = useRef<Turn | null>(null);
+  // The child closes it: its lines end now, not after the tuck (and a waiting one never starts).
+  const hush = () => {
+    if (leaving.current) return;
+    turn.current?.drop();
+    if (turn.current?.speaking()) audio?.stop();
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
-    const turn = audio ? inTurn(audio, () => speak(audio)) : null;
-    let timedOut = false;
-    const cancel = afterRead(turn, MOMENT_MS, () => {
-      timedOut = true;
-      leave();
-    });
+    const mine = audio ? inTurn(audio, () => speak(audio)) : null;
+    turn.current = mine;
+    const cancel = afterRead(mine, MOMENT_MS, leave);
     return () => {
       cancel();
-      turn?.drop();
-      if (!timedOut && turn?.speaking()) audio?.stop();
+      mine?.drop();
+      if (!leaving.current && mine?.speaking()) audio?.stop();
     };
   }, []);
 
@@ -90,13 +94,18 @@ export function MomentDialog({
       ref={dialog}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-ink/15 p-0 backdrop:bg-transparent open:flex"
       aria-label={label}
-      onClick={leave}
+      onClick={() => {
+        hush();
+        leave();
+      }}
       onCancel={(e) => {
         e.preventDefault();
+        hush();
         leave();
       }}
       onClose={() => {
         if (leaving.current || dialog.current?.open) return;
+        hush();
         leaving.current = true;
         onClose();
       }}
