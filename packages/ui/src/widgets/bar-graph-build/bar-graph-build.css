@@ -229,6 +229,11 @@
   }
 }
 
+/* A short room (960 × 600): the ink 6 px clear, 2 px less room than before (the widget's CAPTION),
+   so a column graph keeps its axis labelling. */
+.ni-bgb[data-captions="short"] .ni-bgb__title {
+  margin: -6px 19px 4px;
+}
 [data-age-mode="k"] .ni-bgb__title {
   font-size: 28px;
 }

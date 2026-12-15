@@ -100,6 +100,9 @@ function addOp(config: Config, state: BarGraphBuildState, i: number, count: numb
  * The objects to count in a deterministic shuffled order with a small jitter each (no
  * Math.random: same item, same picture); the board lays them on the grid that fits it best.
  */
+/** Below this layout height (960 × 600's 358 px) the board captions take their short margins. */
+const SHORT_CAPTION_ROOM = 450;
+
 export function objectCells(values: readonly number[], ids: readonly string[]) {
   const all = values.flatMap((n, c) => Array.from({ length: n }, () => ids[c] ?? 'pebble'));
   const rand = seededRandom(hashSeed(...values, all.length));
@@ -470,10 +473,13 @@ export function BarGraphBuildWidget({
   const pad = 6;
   const GAP = 16;
   /**
-   * A board's caption line ("Count them", "Your graph") and the 7 px under it (its CSS margin). In
-   * kindergarten mode the captions are for screen readers only (#36) and take no room.
+   * A board's caption line ("Count them", "Your graph") and the 7 px under it (its CSS margin): its
+   * ink 8 px clear of the board (#36). In a short room (960 × 600) the caption keeps 6 px and
+   * takes 2 px less than before, so a column graph labels its axis as it did before the margins. In kindergarten
+   * mode the captions are for screen readers only and take no room.
    */
-  const CAPTION = textLabels ? 35 : 0;
+  const shortCaptions = textLabels && (layout?.height ?? 1000) < SHORT_CAPTION_ROOM;
+  const CAPTION = !textLabels ? 0 : shortCaptions ? 26 : 35;
   /** A caption's class: drawn with text labels on, read out only in kindergarten mode. */
   const titleClass = textLabels ? 'ni-bgb__title' : 'ni-bgb__title ni-visually-hidden';
   /**
@@ -585,6 +591,7 @@ export function BarGraphBuildWidget({
       className="ni-bgb"
       style={handRootStyle}
       data-tier={tier}
+      data-captions={shortCaptions ? 'short' : undefined}
       data-mode={config.mode}
       data-disabled={disabled ? 'true' : undefined}
     >
