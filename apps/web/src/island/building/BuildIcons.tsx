@@ -1,17 +1,71 @@
-// The hammer of the Build button and of the construction step. In the island's own chunk: the
-// build sheet is loaded when it opens.
+// The hammer of the Build button and of the construction step, and the Storehouse button's barn.
+// In the island's own chunk: the build sheet is loaded when it opens.
 
+const C = (c: string) => `var(--color-${c})`;
+
+/**
+ * One claw hammer at the usual pictogram angle (#36): a wood handle, a navy head with a flat face
+ * and a curved claw, filling its box (86 %) and centred on it.
+ */
 export function HammerIcon({ size = 48, className }: { size?: number; className?: string }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
-      <path d="M21 20 8 40" stroke="#8e6741" strokeWidth={6} strokeLinecap="round" />
+      <g transform="translate(20 28.3) rotate(45) scale(0.82) translate(-25 -26.5)">
+        <rect
+          x={20.5}
+          y={14}
+          width={8}
+          height={34}
+          rx={4}
+          fill={C('wood')}
+          stroke={C('wood-deep')}
+          strokeWidth={3.5}
+          paintOrder="stroke"
+        />
+        <path
+          d="M7 5h9.5v4H28c7.5 0 12.6 3.4 15.5 9.6C38.7 16.4 33.4 15.6 28 16.4H16.5V20H7Z"
+          fill={C('sea-deep')}
+          stroke={C('sea-dark')}
+          strokeWidth={3.5}
+          strokeLinejoin="round"
+          paintOrder="stroke"
+        />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * The Storehouse button's picture (#36): the island's Storehouse as a child knows it, a red barn
+ * under a blue roof with one cream door and its X brace (the building's own colours), drawn
+ * whole at the button's size.
+ */
+export function StorehouseIcon({ size = 48, className }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="-2 -2 52 52" width={size} height={size} className={className} aria-hidden="true">
+      <path d="M9 21v23h30V21L24 9.5Z" fill={C('coral-deep')} />
       <path
-        d="M14 12 30 6l10 14-8 4-4-6-8 4Z"
-        fill="#b7bcc0"
-        stroke="#6f777e"
-        strokeWidth={4}
-        paintOrder="stroke"
+        d="M5 23 24 6.5 43 23"
+        fill="none"
+        stroke={C('sea-dark')}
+        strokeWidth={8}
+        strokeLinecap="round"
         strokeLinejoin="round"
+      />
+      <path
+        d="M5 23 24 6.5 43 23"
+        fill="none"
+        stroke={C('sea-deep')}
+        strokeWidth={3.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x={16} y={27} width={16} height={17} fill={C('paper')} />
+      <path
+        d="M19 30 29 41M29 30 19 41"
+        stroke={C('coral-deep')}
+        strokeWidth={3}
+        strokeLinecap="round"
       />
     </svg>
   );

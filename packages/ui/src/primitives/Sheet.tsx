@@ -2,7 +2,7 @@ import type { NarrationKey } from '@number-island/shared';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNarrationText } from '../preferences/UiProvider';
 import { IconButton } from './IconButton';
-import { ArrowIcon, BackIcon } from './icons';
+import { ArrowIcon, BackIcon, CloseIcon } from './icons';
 
 export interface SheetProps {
   open: boolean;
@@ -89,7 +89,8 @@ export function Sheet({
             <div className="ni-sheet__header">
               <div className="ni-sheet__header-mid">{header}</div>
               {closeButton ? (
-                <IconButton label="ui.btn.close" icon={<BackIcon />} onPress={onClose} />
+                // A cross (#36): unlike the pager's back arrow in the same row.
+                <IconButton label="ui.btn.close" icon={<CloseIcon />} onPress={onClose} />
               ) : null}
             </div>
           ) : null}

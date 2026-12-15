@@ -27,7 +27,6 @@ import type { ChildId, ChildProfile, PlannedRequest, Recipe } from '@number-isla
 import {
   BAND_CREST,
   BigButton,
-  BuildingArtView,
   buildingArtFor,
   CLOUD_BANK_RISE,
   familyNumber,
@@ -83,7 +82,7 @@ import { loadRunner, useRaise } from '@/runner/useRequestRunner';
 import { workshopFor } from '@/workshops/registry';
 import { ArrivalCard, useArrivals } from './ArrivalCard';
 import { BookIcon } from './book/BookIcon';
-import { HammerIcon, StoneChip } from './building/BuildIcons';
+import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
 import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
@@ -166,42 +165,45 @@ const FestivalDoneCard = lazy(() =>
   import('./moments/MomentCards').then((m) => ({ default: m.FestivalDoneCard })),
 );
 
-/** The decorate button's picture: a flower in a pot. */
+/** The five petals of the decorate button's flower, round its centre. */
+const PETALS = [0, 72, 144, 216, 288].map((a) => {
+  const r = ((a - 90) * Math.PI) / 180;
+  return { x: 24 + Math.cos(r) * 10, y: 18 + Math.sin(r) * 10 };
+});
+
+/**
+ * The decorate button's picture (#36): one bold flower, five terracotta petals each over its darker
+ * edge round a mustard centre, a stem and one leaf; its viewBox centred on what it draws.
+ */
 function FlowerIcon({ size = 48, className }: { size?: number; className?: string }) {
   return (
-    // Felt (slice 9): each piece over its own same-hue edge, a running stitch on the pot's rim.
-    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
-      <path d="M24 26v12" stroke="#4a6649" strokeWidth={4} strokeLinecap="round" />
-      <g fill="#c5633d" stroke="#9d4a2b" strokeWidth={3} paintOrder="stroke">
-        <circle cx={24} cy={10} r={6} />
-        <circle cx={15} cy={17} r={6} />
-        <circle cx={33} cy={17} r={6} />
-        <circle cx={19} cy={26} r={6} />
-        <circle cx={29} cy={26} r={6} />
+    <svg
+      viewBox="-2.35 -3.6 52.7 52.7"
+      width={size}
+      height={size}
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M24 26v19" stroke="var(--color-leaf-deep)" strokeWidth={4} strokeLinecap="round" />
+      <path d="M24 40c-2-6-8-8-13-7 1 5 6 8 13 7Z" fill="var(--color-leaf-deep)" />
+      <g
+        fill="var(--color-coral)"
+        stroke="var(--color-coral-deep)"
+        strokeWidth={3.2}
+        paintOrder="stroke"
+      >
+        {PETALS.map((p) => (
+          <circle key={p.x} cx={p.x} cy={p.y} r={8} />
+        ))}
       </g>
       <circle
         cx={24}
-        cy={19}
-        r={5}
-        fill="#e2a62a"
-        stroke="#b9821b"
-        strokeWidth={2.5}
+        cy={18}
+        r={6}
+        fill="var(--color-sunshine)"
+        stroke="var(--color-sunshine-deep)"
+        strokeWidth={3.2}
         paintOrder="stroke"
-      />
-      <path
-        d="M14 36h20l-3 9H17Z"
-        fill="#c89a69"
-        stroke="#8e6741"
-        strokeWidth={3}
-        strokeLinejoin="round"
-        paintOrder="stroke"
-      />
-      <path
-        d="M16.5 39h15"
-        stroke="#fbf6ea"
-        strokeWidth={1.3}
-        strokeDasharray="2.4 2"
-        strokeLinecap="round"
       />
     </svg>
   );
@@ -251,8 +253,6 @@ const MIN_VIEW_W = 800;
  * inside its dashed ring with a little air (#36). 44 px is their size before the style sheet.
  */
 const HOME_PICTURE = { size: 44, className: 'ni-btn__picture' };
-/** The Storehouse's picture: a square of its scene centred on what it draws (the barn and its base). */
-const STOREHOUSE_CROP = { x: -95, y: -150, w: 170, h: 170 };
 
 const units = (recipe: Recipe) =>
   Object.entries(recipe).flatMap(([id, n]) => Array.from({ length: n ?? 0 }, () => id));
@@ -1220,14 +1220,7 @@ export function IslandHub({
           >
             <IconButton
               label="game.building.storehouse"
-              icon={
-                <BuildingArtView
-                  id="storehouse"
-                  stage={1}
-                  {...HOME_PICTURE}
-                  crop={STOREHOUSE_CROP}
-                />
-              }
+              icon={<StorehouseIcon {...HOME_PICTURE} />}
               tone="cloud"
               onPress={() => setStorehouseOpen(true)}
               data={{ 'data-testid': 'storehouse-open' }}
