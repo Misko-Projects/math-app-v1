@@ -50,6 +50,8 @@ const ASK_PART_GAP = 16;
 const TEXT_STEPS = 3;
 /** The least a picture is given before the whole question is scaled instead. */
 const MIN_PICTURE_H = 96;
+/** How far a rectangles picture may grow past its own size to fill its card (#239). */
+const RECT_MAX_SCALE = 1.6;
 /** The most a picture is given: 220 px over a sentence, else 300 px. */
 const PICTURE_H_MAX = 300;
 /**
@@ -711,13 +713,19 @@ export function NumberPadWidget({
   // The column algorithm's answer row shows the digits as they are typed (#17 slice 7a).
   const pvAnswer = stimulus.kind === 'pv-chart' && stimulus.op ? (texts[0] ?? '') : undefined;
   const picture =
-    stimulus.kind === 'none' ? null : !legible ? (
+    stimulus.kind === 'none' ? null : !legible && stimulus.kind === 'rectangles' ? (
+      // Rectangles (#239) are drawn small and not to scale: they grow to fill the picture's card.
+      <Scaled maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} maxScale={RECT_MAX_SCALE}>
+        <StimulusView spec={stimulus} maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} />
+      </Scaled>
+    ) : !legible ? (
       <StimulusView
         spec={stimulus}
         maxWidth={Math.min(640, plan.ask.w)}
         maxHeight={pictureH}
         pvAnswer={pvAnswer}
         renderBlank={expressionInStimulus ? renderBlank : undefined}
+        barSteps={false}
       />
     ) : expressionInStimulus ? (
       // A sentence given as the stimulus is the sentence: never scaled.
@@ -728,7 +736,12 @@ export function NumberPadWidget({
         renderBlank={renderBlank}
       />
     ) : (
-      <Scaled maxWidth={Math.max(1, pictureBox.w)} maxHeight={Math.max(1, pictureBox.h)}>
+      <Scaled
+        maxWidth={Math.max(1, pictureBox.w)}
+        maxHeight={Math.max(1, pictureBox.h)}
+        // Rectangles grow here too, where the room allows.
+        maxScale={stimulus.kind === 'rectangles' ? RECT_MAX_SCALE : 1}
+      >
         <StimulusView
           spec={stimulus}
           maxWidth={Math.max(MIN_PICTURE_H, pictureBox.w)}
@@ -736,6 +749,7 @@ export function NumberPadWidget({
           // Counted pieces beside the answer: flats in rows of four, the rods under them.
           baseTenRows={pieces && beside}
           pvAnswer={pvAnswer}
+          barSteps={false}
         />
       </Scaled>
     );

@@ -134,8 +134,15 @@ export const Gallery: Story = {
     for (const c of CHARTS) {
       const cell = canvasElement.querySelector(`[data-chart="${c.name}"]`) as HTMLElement;
       await expectChartShows(cell, valuesOf(c.chart), c.scale ?? c.chart.scale);
-      // A picture, named as one, never the quantity (03 §5.1 stimulus rule).
-      await expect(within(cell).getByRole('img', { name: 'Look at the picture' })).toBeVisible();
+      // A picture, named as one, never the quantity (03 §5.1 stimulus rule). A picture graph is
+      // named by its key and its rows' picture counts (#239: the prompts that show one say them;
+      // GradeThreePictures.stories checks it never says a row's total).
+      if (c.chart.kind === 'picture') {
+        const name = /^A picture graph\. Each picture is /;
+        await expect(within(cell).getByRole('img', { name })).toBeVisible();
+      } else {
+        await expect(within(cell).getByRole('img', { name: 'Look at the picture' })).toBeVisible();
+      }
       for (const n of cell.querySelectorAll('.ni-chart__numeral, .ni-chart__key')) {
         await expect(Number.parseFloat(getComputedStyle(n).fontSize)).toBeGreaterThanOrEqual(32);
       }

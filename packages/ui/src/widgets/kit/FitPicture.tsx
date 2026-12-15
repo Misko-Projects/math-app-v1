@@ -25,6 +25,8 @@ import { shapeBox, shapeSetUnit } from './ShapeView';
 import { baseTenOnesWidth, StimulusView } from './StimulusView';
 import './kit.css';
 import { layoutPvChart } from './pvChart';
+import { layoutRectangles } from './rectangles';
+import { BALANCE_PICTURE } from './SaidPictures';
 
 /**
  * A `StimulusSpec` drawn to fit a box the widget measured (06 §1: container-relative layout), for
@@ -211,6 +213,11 @@ export function naturalPictureSize(
       const onesRows = Math.ceil(spec.ones / 2);
       const h =
         Math.max(blocks > 0 ? 140 : 0, onesRows * 18, 14) + ((spec.thousands ?? 0) ? 18 : 0);
+      // Decimals (#239): the whole's key above the pieces, 12 px apart: a 140 px flat and "= 1"
+      // (56 px, about 96 wide) on a card of 14 px padding and a 3 px edge (kit.css).
+      if (spec.wholeIs === 'flat') {
+        return { w: Math.max(w, 140 + 12 + 96 + 34), h: 140 + 26 + 12 + h };
+      }
       return { w, h };
     }
     case 'expression': {
@@ -229,7 +236,8 @@ export function naturalPictureSize(
     }
     case 'chart': {
       const box = chartBox(spec.chart, CHART_NATURAL.w, CHART_NATURAL.h);
-      const g = chartGeometry(spec.chart, box);
+      // A keyed picture graph is drawn sized to its rows of five (StimulusView, #239).
+      const g = chartGeometry(spec.chart, { ...box, hug: spec.chart.kind === 'picture' });
       return { w: g.width, h: g.height };
     }
     case 'shape': {
@@ -258,6 +266,13 @@ export function naturalPictureSize(
       return { w: spec.digits.length * 132 - 16, h: 156 };
     case 'skip-rule':
       return { w: 240, h: 92 };
+    // #239: the rectangles' own layout (fixed px, not to scale); the two balances.
+    case 'rectangles': {
+      const l = layoutRectangles(spec);
+      return { w: l.w, h: l.h };
+    }
+    case 'balance':
+      return { ...BALANCE_PICTURE };
     // #238: the kinds that planned with the fallback, each from its own view's geometry.
     case 'place-parts':
       return placePartsSize(spec.parts);

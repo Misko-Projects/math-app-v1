@@ -6,6 +6,7 @@ import {
   CHART_CATEGORIES_MAX,
   CHART_LINE_POSITIONS_MAX,
   CHART_STIMULUS_CATEGORIES_MAX,
+  CHART_STIMULUS_SYMBOLS_MAX,
   type ChartSpec,
   chartAxisTop,
   chartLinePositions,
@@ -222,12 +223,40 @@ describe('chart stimuli: a vertical bar graph of one or two categories', () => {
     expect(stimulusPaths(chart({ categories: [] }))).toEqual(['chart.categories']);
   });
 
-  it('only bar graphs, only vertical (the other kinds belong to the bar-graph formats)', () => {
+  it('vertical bar graphs and horizontal picture graphs (the other kinds belong to the bar-graph formats)', () => {
     expect(stimulusPaths(chart({ orientation: 'horizontal' }))).toEqual(['chart.orientation']);
-    for (const kind of ['picture', 'tally', 'table'] as const) {
+    for (const kind of ['tally', 'table'] as const) {
       expect(stimulusPaths(chart({ kind }))).toEqual(['chart.kind']);
     }
     expect(stimulusPaths(linePlot())).toEqual(['chart.kind', 'chart.orientation']);
+  });
+
+  it('a picture graph (#239): horizontal, a key of 2 or 5, 1 to 10 whole pictures a row', () => {
+    expect(CHART_STIMULUS_SYMBOLS_MAX).toBe(10);
+    const picture = (scale: number, ...values: number[]) =>
+      chart({
+        kind: 'picture',
+        orientation: 'horizontal',
+        scale: scale as 2,
+        axisMax: scale * 12,
+        categories: values.map((value, i) => ({
+          id: `c${i}`,
+          label: 'noun.fish.many',
+          value,
+        })),
+      });
+    for (const scale of [2, 5]) {
+      for (let n = 1; n <= CHART_STIMULUS_SYMBOLS_MAX; n += 1) {
+        expect(stimulusPaths(picture(scale, n * scale, scale))).toEqual([]);
+      }
+      expect(stimulusPaths(picture(scale, 11 * scale))).toEqual(['chart.categories.0.value']);
+      expect(stimulusPaths(picture(scale, 0))).toEqual(['chart.categories.0.value']);
+    }
+    // A half picture is not drawn; neither is a key of 1 or 10.
+    expect(stimulusPaths(picture(2, 3))).toEqual(['chart.categories.0.value']);
+    expect(stimulusPaths(picture(1, 3))).toEqual(['chart.scale']);
+    expect(stimulusPaths(picture(10, 30))).toEqual(['chart.scale']);
+    expect(stimulusPaths(chart({ kind: 'picture', scale: 2 }))).toEqual(['chart.orientation']);
   });
 
   it('every scale and axis length a chart may have', () => {

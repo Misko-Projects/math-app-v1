@@ -48,6 +48,30 @@
   border-style: dashed;
   background: var(--color-leaf-light);
 }
+/* An open tape's end (#239): a dashed cloud piece with no line at its far end, fading out, so
+   the bar plainly goes on and no part line can be counted in it. */
+/* Its top and bottom dashes are one drawn pattern (not a dashed border, whose dashes a browser
+   spaces per edge), so both lines end together at the right. */
+.ni-bar__piece[data-kind="open"] {
+  --open-dash: repeating-linear-gradient(
+    to right,
+    var(--color-ink-soft) 0 12px,
+    transparent 12px 20px
+  );
+  border-width: 0 0 0 3px;
+  border-style: dashed;
+  border-radius: 0;
+  background: linear-gradient(to right, var(--color-cloud) 55%, transparent);
+}
+.ni-bar__piece[data-kind="open"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 8px 0 0;
+  background:
+    var(--open-dash) left top / 100% 3px no-repeat,
+    var(--open-dash) left bottom / 100% 3px no-repeat;
+  pointer-events: none;
+}
 .ni-bar__piece[data-kind="first"] {
   background: repeating-linear-gradient(
     135deg,

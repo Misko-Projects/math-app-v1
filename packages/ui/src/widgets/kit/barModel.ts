@@ -6,6 +6,10 @@ import type { StimulusSpec } from '@number-island/shared';
  * - **Part–part–whole**: one bar of pieces with a brace under it, labelled with the whole.
  * - **Comparison** (`compare`): the bigger amount's bar over the smaller one's, which is closed by
  *   an "extra" piece (the difference, `parts[1]`), so the two bars end together.
+ * - **Open tape** (`open`, #239: MUL.10.t4 "40 crabs, 10 in each"): one labelled part, then a
+ *   dashed open end, the brace under both with the whole. Both pieces have fixed widths
+ *   (OPEN_PART_W, OPEN_END_W) whatever the numbers, so the number of parts can be neither counted
+ *   nor measured off the picture.
  * - **Two steps** (`lower`): the first step's bar over the second's. `null` is the first step's
  *   result: a blank sand piece (or a bar's whole) that both rows share, drawn at the same place and
  *   width in both, with a strip between them, so the child sees the first step feed the second.
@@ -68,7 +72,11 @@ export const pieceWeight = (v: number, max: number): number => {
   return (BUCKETS.find(([at]) => r >= at) as [number, number])[1];
 };
 
-export type PieceKind = 'known' | 'unknown' | 'first' | 'extra';
+export type PieceKind = 'known' | 'unknown' | 'first' | 'extra' | 'open';
+
+/** An open tape's labelled part and its dashed open end: fixed px, never from the numbers. */
+export const OPEN_PART_W = 140;
+export const OPEN_END_W = 260;
 
 export interface BarPiece {
   x: number;
@@ -161,13 +169,19 @@ function rowUnits(
 
 const rowEnd = (r: RowUnits) => (r.xs.at(-1) ?? 0) + (r.ws.at(-1) ?? 0);
 
-/** The model laid out to fit `maxWidth` (never narrower than its `minWidth`). */
-export function layoutBarModel(spec: BarSpec, maxWidth: number): BarLayout {
-  const l = spec.compare
-    ? layoutCompare(spec, maxWidth)
-    : spec.lower
-      ? layoutTwoStep(spec, spec.lower, maxWidth)
-      : layoutWhole(spec, maxWidth);
+/**
+ * The model laid out to fit `maxWidth` (never narrower than its `minWidth`). `steps: false` drops
+ * a two-step model's step numbers and their column: on the number pad (#239, MDA.20.t4) the
+ * prompt never says "1" or "2", so the picture shows no numeral the prompt does not.
+ */
+export function layoutBarModel(spec: BarSpec, maxWidth: number, steps = true): BarLayout {
+  const l = spec.open
+    ? layoutOpen(spec)
+    : spec.compare
+      ? layoutCompare(spec, maxWidth)
+      : spec.lower
+        ? layoutTwoStep(spec, spec.lower, maxWidth, steps ? BADGE_W : 0)
+        : layoutWhole(spec, maxWidth);
   // ALG.08: the unknown is named by its letter (one character, as wide as "?").
   const letter = spec.letter;
   if (!letter) return l;
@@ -195,7 +209,16 @@ function fitScale(
   return { k: w / units, w, minWidth };
 }
 
+/**
+ * More equal unknown parts than this (MUL.10.t5 shares among up to ten) are drawn blank, with one
+ * "?" over the first: ten "?" pieces need 520 px, more than the pad's picture has at 960 × 600.
+ */
+export const BAR_ASKED_PARTS_MAX = 6;
+
 function layoutWhole(spec: BarSpec, maxWidth: number): BarLayout {
+  if (spec.parts.length > BAR_ASKED_PARTS_MAX && spec.parts.every((p) => p === '?')) {
+    return layoutEqualAsked(spec, maxWidth);
+  }
   const solved = solveRow(spec.parts, spec.whole);
   const max = Math.max(...solved.parts);
   const row = rowUnits(spec.parts, solved.parts, max, spec.whole);
@@ -221,6 +244,63 @@ function layoutWhole(spec: BarSpec, maxWidth: number): BarLayout {
     link: null,
     badges: [],
     minWidth,
+    numeralPx: BAR_NUMERAL_PX,
+    barH: BAR_H,
+  };
+}
+
+/**
+ * Many equal unknown parts (#239): the pieces equal and blank, a brace over the first with "?",
+ * the brace with the whole under them all.
+ */
+function layoutEqualAsked(spec: BarSpec, maxWidth: number): BarLayout {
+  const n = spec.parts.length;
+  const { k, w, minWidth } = fitScale(
+    n,
+    spec.parts.map(() => ({ w: 1, label: '' })),
+    maxWidth,
+  );
+  const top = BRACE_LABEL_H + BRACE_H;
+  return {
+    w,
+    h: top + BAR_H + BRACE_H + BRACE_LABEL_H,
+    pieces: spec.parts.map((_, i) => ({
+      x: i * k,
+      y: top,
+      w: k,
+      label: '',
+      kind: 'unknown' as const,
+      tone: 0,
+    })),
+    braces: [
+      { x: 0, y: BRACE_LABEL_H, w: k, label: '?', side: 'above' },
+      { x: 0, y: top + BAR_H + 4, w, label: labelOf(spec.whole), side: 'below' },
+    ],
+    link: null,
+    badges: [],
+    minWidth,
+    numeralPx: BAR_NUMERAL_PX,
+    barH: BAR_H,
+  };
+}
+
+/**
+ * An open tape (#239): the part of `parts[0]` at OPEN_PART_W, then the open end at OPEN_END_W, the
+ * brace with the whole under both. The same size for every number, so it fits by scaling whole.
+ */
+function layoutOpen(spec: BarSpec): BarLayout {
+  const w = OPEN_PART_W + OPEN_END_W;
+  return {
+    w,
+    h: BAR_H + BRACE_H + BRACE_LABEL_H,
+    pieces: [
+      { x: 0, y: 0, w: OPEN_PART_W, label: labelOf(spec.parts[0] ?? '?'), kind: 'known', tone: 0 },
+      { x: OPEN_PART_W, y: 0, w: OPEN_END_W, label: '', kind: 'open', tone: 0 },
+    ],
+    braces: [{ x: 0, y: BAR_H + 4, w, label: labelOf(spec.whole), side: 'below' }],
+    link: null,
+    badges: [],
+    minWidth: w,
     numeralPx: BAR_NUMERAL_PX,
     barH: BAR_H,
   };
@@ -293,6 +373,7 @@ function layoutTwoStep(
   spec: BarSpec,
   lower: NonNullable<BarSpec['lower']>,
   maxWidth: number,
+  badgeW: number,
 ): BarLayout {
   const top = solveRow(spec.parts, spec.whole);
   const firstIdx = spec.parts.indexOf(null);
@@ -322,11 +403,11 @@ function layoutTwoStep(
       ...r1.values.map((v, i) => ({ w: r1.ws[i] as number, label: labelOf(v) })),
       ...r2.values.map((v, i) => ({ w: ws2[i] as number, label: labelOf(v) })),
     ],
-    maxWidth - BADGE_W,
+    maxWidth - badgeW,
     px,
   );
   const k = fit.k;
-  const toPx = (u: number) => BADGE_W + (u - left) * k;
+  const toPx = (u: number) => badgeW + (u - left) * k;
   const topBrace = spec.whole !== null;
   const bottomBrace = lower.whole !== null;
   const y1 = topBrace ? braceLabelH + BRACE_H : 0;
@@ -369,16 +450,18 @@ function layoutTwoStep(
     });
   }
   return {
-    w: fit.w + BADGE_W,
+    w: fit.w + badgeW,
     h: y2 + barH + (bottomBrace ? BRACE_H + braceLabelH : 0),
     pieces,
     braces,
     link: { x: toPx(s1[0]), y: y1 + barH, w: (s1[1] - s1[0]) * k, h: LINK_GAP },
-    badges: [
-      { y: y1, label: '1' },
-      { y: y2, label: '2' },
-    ],
-    minWidth: fit.minWidth + BADGE_W,
+    badges: badgeW
+      ? [
+          { y: y1, label: '1' },
+          { y: y2, label: '2' },
+        ]
+      : [],
+    minWidth: fit.minWidth + badgeW,
     numeralPx: px,
     barH,
   };
@@ -389,9 +472,11 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /**
  * The model's accessible name: its structure and the amounts the story tells, with "?" for the
  * unknown and never an operation word (#17 slice 4d). The first step's result is "the amount from
- * bar 1".
+ * bar 1". `steps: false` (the number pad, #239) names a two-step model's bars "the top bar" and
+ * "the bar under it", as drawn, never by a step number the prompt does not say, and a row of one
+ * told amount repeated says how many ("4 parts of 5", MDA.20.t4's baskets).
  */
-export function describeBarModel(spec: BarSpec, t: T): string {
+export function describeBarModel(spec: BarSpec, t: T, steps = true): string {
   const word = (v: BarValue) =>
     v === null
       ? t('ui.widget.bar.from-first')
@@ -399,21 +484,37 @@ export function describeBarModel(spec: BarSpec, t: T): string {
         ? spec.letter
         : labelOf(v);
   const list = (vs: readonly BarValue[]) => vs.map(word).join(', ');
+  // An open tape names the whole and one part, never how many parts (#239).
+  if (spec.open) {
+    return t('ui.widget.bar.open', { whole: word(spec.whole), each: word(spec.parts[0] ?? '?') });
+  }
   if (spec.compare)
     return t('ui.widget.bar.compare', {
       bigger: word(spec.compare.bigger),
       smaller: word(spec.compare.smaller),
       extra: word(spec.parts[1] ?? '?'),
     });
-  if (spec.lower)
+  if (spec.lower) {
+    const each = (parts: readonly BarValue[]) =>
+      parts.length > 1 && typeof parts[0] === 'number' && parts.every((p) => p === parts[0])
+        ? t('ui.widget.bar.same', { n: parts.length, each: parts[0] })
+        : t('ui.widget.bar.parts', { parts: list(parts) });
+    const row = (n: number, parts: readonly BarValue[], whole: BarValue) =>
+      steps
+        ? t('ui.widget.bar.row', { n, parts: list(parts), whole: word(whole) })
+        : t(n === 1 ? 'ui.widget.bar.top' : 'ui.widget.bar.under', {
+            parts: each(parts),
+            whole: word(whole),
+          });
     return [
       t('ui.widget.bar.two'),
-      t('ui.widget.bar.row', { n: 1, parts: list(spec.parts), whole: word(spec.whole) }),
-      t('ui.widget.bar.row', {
-        n: 2,
-        parts: list(spec.lower.parts),
-        whole: word(spec.lower.whole),
-      }),
+      row(1, spec.parts, spec.whole),
+      row(2, spec.lower.parts, spec.lower.whole),
     ].join(' ');
+  }
+  // Every part "?" (MUL.10.t5's d rows, a free split's two parts): how many, never "equal",
+  // which a free split is not (#239 review).
+  if (spec.parts.length > 1 && spec.parts.every((p) => p === '?') && !spec.letter)
+    return t('ui.widget.bar.unknown-parts', { n: spec.parts.length, whole: word(spec.whole) });
   return t('ui.widget.bar.whole', { parts: list(spec.parts), whole: word(spec.whole) });
 }

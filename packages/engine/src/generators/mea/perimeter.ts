@@ -11,14 +11,23 @@
 //   `design` (MEA.14: build a rectangle on the grid that is not the `w` × `h` one but keeps its
 //   `keep`: 'area' (squares inside) or 'perimeter' (distance around); a turned rectangle is the
 //   same one, rect.perimeterArea).
-// - number-pad (no picture, the rectangle named in the prompt): `total` (w × h: how far around),
+// - number-pad (the rectangle named in the prompt): `total` (w × h: how far around),
 //   `missing-side` (the perimeter and the side `w` told: how long is the side next to it, `h`),
 //   `compare` (MEA.14: the `w` × `h` and the `w2` × `h2` rectangles keep the same area or
-//   perimeter; ask the other measure of the w2 × h2 one).
+//   perimeter; ask the other measure of the w2 × h2 one). The picture (#239), only when the bound
+//   prompt says the sides: the asked rectangle (`rectangles`, not to scale, no grid) with its
+//   sides labelled and "?" where the question is: around it (total, compare by area), inside it
+//   (compare by perimeter), or on the side next to the told one, with the told distance around.
 // Every config is checked against the perimeter-walk model (its domain and the drawn figure's
 // size), so a sampled shape the widget cannot draw is never accepted.
 
-import type { LessonStep, ParamValues, ResponseValue } from '@number-island/shared';
+import type {
+  ItemTemplate,
+  LessonStep,
+  ParamValues,
+  ResponseValue,
+  StimulusSpec,
+} from '@number-island/shared';
 import {
   designRectangles,
   PW_DESIGN_SHORT_SIDE_MAX,
@@ -33,6 +42,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -72,6 +82,34 @@ function secondSide(p: ParamValues): number {
 }
 
 type Derived = { result: number; ask: string; area: number; perimeter: number; h2: number };
+
+/**
+ * The number pad's picture (#239): the rectangle the question is about, as the bound prompt says
+ * it, never the answer. `total`: w × h, "?" around. `missing-side`: w across, "?" down, the told
+ * distance around. `compare`: both rectangles as said, the measure they keep alike on both (the
+ * squares inside or the distance around) and "?" for the other on the w2 × h2 one.
+ */
+function padPicture(t: ItemTemplate, mode: string, p: ParamValues, d: Derived): StimulusSpec {
+  const w = asNum(p.w);
+  const h = asNum(p.h);
+  if (mode === 'total' && promptSays(t, 'w') && promptSays(t, 'h')) {
+    return { kind: 'rectangles', rects: [{ w, h }], around: '?' };
+  }
+  if (mode === 'missing-side' && promptSays(t, 'w') && promptSays(t, 'perimeter')) {
+    return { kind: 'rectangles', rects: [{ w, h: '?' }], around: d.perimeter };
+  }
+  const kept = d.ask === 'area' ? 'perimeter' : 'area';
+  if (mode === 'compare' && ['w', 'h', 'w2', 'h2', kept].every((slot) => promptSays(t, slot))) {
+    const rects = [
+      { w, h },
+      { w: asNum(p.w2), h: d.h2 },
+    ];
+    return d.ask === 'area'
+      ? { kind: 'rectangles', rects, around: d.perimeter, area: '?' }
+      : { kind: 'rectangles', rects, around: '?', area: d.area };
+  }
+  return { kind: 'none' };
+}
 
 function derived(p: ParamValues): Derived {
   const shape = asStr(p.shape, 'rect') as Shape;
@@ -297,7 +335,7 @@ export const meaPerimeter: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'none' },
+          stimulus: padPicture(t, mode, params, d),
           blanks: [{ id: 'x', maxDigits: 3 }],
           unit: d.ask === 'area' ? 'sq-units' : null,
         },

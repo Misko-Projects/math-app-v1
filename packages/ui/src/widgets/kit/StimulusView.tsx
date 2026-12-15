@@ -20,7 +20,13 @@ import { PlacePartsView } from './PlacePartsView';
 import { PvChartView } from './PvChartView';
 import { describeNumberBond, describeNumberLine } from './pictureNames';
 import { describePvChart, PV_CHART_FRAME } from './pvChart';
-import { DigitCardsView, InOutView, SkipRuleView } from './SaidPictures';
+import {
+  BalancePictureView,
+  DigitCardsView,
+  InOutView,
+  RectanglesView,
+  SkipRuleView,
+} from './SaidPictures';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
 import { ObjectSprite } from './sprites';
 import { STIMULUS_KINDS } from './stimulusKinds';
@@ -45,6 +51,30 @@ const TWO_STRIPS_GAP = 10;
  * picture"), never the quantity the child is asked for.
  */
 
+/**
+ * A written number with the digit at `place` (0 the ones, counted from the right past any comma or
+ * point) in a mark: the digit a prompt names ("What is the 5 worth?"). No such place: as written.
+ * A screen reader hears the number, then `said` ("the 9 is marked"), never what the digit is worth.
+ */
+function markDigit(text: string, place: number, said: (d: string) => string): ReactNode {
+  let seen = -1;
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    if (!/\p{Nd}/u.test(text[i] as string)) continue;
+    seen += 1;
+    if (seen === place) {
+      return (
+        <>
+          {text.slice(0, i)}
+          <span className="ni-expr__mark">{text[i]}</span>
+          {text.slice(i + 1)}
+          <span className="ni-visually-hidden"> {said(text[i] as string)}</span>
+        </>
+      );
+    }
+  }
+  return text;
+}
+
 export interface StimulusViewProps {
   spec: StimulusSpec;
   /** Box the picture fits in, in CSS px. */
@@ -65,6 +95,8 @@ export interface StimulusViewProps {
   baseTenRows?: boolean;
   /** A `pv-chart` with `op`: the digits typed so far, drawn in its answer row (number-pad). */
   pvAnswer?: string;
+  /** A two-step bar model's step numbers "1" and "2" (default on; the number pad drops them). */
+  barSteps?: boolean;
 }
 
 export function StimulusView({
@@ -79,6 +111,7 @@ export function StimulusView({
   className,
   baseTenRows = false,
   pvAnswer,
+  barSteps = true,
 }: StimulusViewProps) {
   const t = useNarrationText();
   const num = useNumeral();
@@ -229,8 +262,17 @@ export function StimulusView({
             tens={spec.tens}
             ones={spec.ones}
             thousands={spec.thousands ?? 0}
-            label={name}
+            // Tenths and hundredths (#239, DEC.02.t4): named by their counts, never the decimal.
+            label={
+              spec.wholeIs === 'flat'
+                ? `${label ? `${label}: ` : ''}${t('ui.widget.bt.decimal', {
+                    tenths: spec.tens,
+                    hundredths: spec.ones,
+                  })}`
+                : name
+            }
             rows={baseTenRows}
+            wholeFlat={spec.wholeIs === 'flat'}
           />
         </div>
       );
@@ -322,7 +364,21 @@ export function StimulusView({
     case 'chart':
       return (
         <div className={cls} data-kind="chart">
-          <ChartView chart={spec.chart} maxWidth={maxWidth} maxHeight={maxHeight} label={name} />
+          <ChartView
+            chart={spec.chart}
+            maxWidth={maxWidth}
+            maxHeight={maxHeight}
+            // A picture graph (#239) is named by its key and each row's pictures, never a total.
+            label={
+              spec.chart.kind === 'picture'
+                ? `${label ? `${label}: ` : ''}${describePictureGraph(spec.chart, t)}`
+                : name
+            }
+            // Its rows get the chart's top and bottom padding (4 px, not 12): two lines of five
+            // pictures a row keep the counted bar in the number pad's box at 960 × 600.
+            padY={spec.chart.kind === 'picture' ? 4 : undefined}
+            stimulus
+          />
         </div>
       );
     case 'shape':
@@ -419,8 +475,13 @@ export function StimulusView({
           <BarModelView
             spec={spec}
             maxWidth={maxWidth}
+            steps={barSteps}
             // The structure is the picture: a caller's label (a hint card's title) comes first, never instead.
-            label={label ? `${label}: ${describeBarModel(spec, t)}` : describeBarModel(spec, t)}
+            label={
+              label
+                ? `${label}: ${describeBarModel(spec, t, barSteps)}`
+                : describeBarModel(spec, t, barSteps)
+            }
           />
         </div>
       );
@@ -442,6 +503,19 @@ export function StimulusView({
         <div className={cls} data-kind="skip-rule">
           {/* A box narrower than about its height (beside the kindergarten keys): the hop on top. */}
           <SkipRuleView by={spec.by} label={label} stacked={maxWidth < 1.4 * maxHeight} />
+        </div>
+      );
+    // #239: rectangles said by their sides, and a balance riddle (a caller's label first).
+    case 'rectangles':
+      return (
+        <div className={cls} data-kind="rectangles">
+          <RectanglesView spec={spec} label={label} />
+        </div>
+      );
+    case 'balance':
+      return (
+        <div className={cls} data-kind="balance">
+          <BalancePictureView spec={spec} label={label} />
         </div>
       );
     default: {
@@ -836,12 +910,16 @@ export function ExpressionView({
   const num = useNumeral();
   const token = (tok: ExpressionToken, i: number): ReactNode => {
     switch (tok.t) {
-      case 'num':
+      case 'num': {
+        const text = tok.places ? tok.v.toFixed(tok.places) : num(tok.v);
         return (
           <span className="ni-expr__num">
-            {tok.places ? tok.v.toFixed(tok.places) : num(tok.v)}
+            {tok.mark === undefined
+              ? text
+              : markDigit(text, tok.mark, (d) => t('ui.widget.expr.marked', { d }))}
           </span>
         );
+      }
       case 'op':
         return <span className="ni-expr__op">{OP_GLYPH[tok.v] ?? tok.v}</span>;
       case 'rel':
@@ -1009,6 +1087,7 @@ export function BaseTenView({
   ones,
   label,
   rows = false,
+  wholeFlat = false,
 }: {
   thousands: number;
   hundreds: number;
@@ -1016,6 +1095,11 @@ export function BaseTenView({
   ones: number;
   label?: string;
   rows?: boolean;
+  /**
+   * Decimals (#239, `wholeIs: 'flat'`): a sunshine key first, one flat "= 1", so the rods read as
+   * tenths and the cubes as hundredths, never as tens and ones.
+   */
+  wholeFlat?: boolean;
 }) {
   const unit = 14;
   const items: ReactNode[] = [];
@@ -1072,12 +1156,57 @@ export function BaseTenView({
       </div>
     );
   }
+  const whole = wholeFlat ? (
+    <span className="ni-baseten__whole" aria-hidden="true">
+      <span
+        className="ni-baseten__block ni-baseten__block--flat"
+        style={{
+          width: unit * 10,
+          height: unit * 10,
+          backgroundSize: `${unit}px ${unit}px, ${unit}px ${unit}px, var(--felt-grain-size)`,
+        }}
+      />
+      <span className="ni-baseten__wholetext">= 1</span>
+    </span>
+  ) : null;
+  if (whole) {
+    // The whole's key above the rods and cubes: beside them, nine and nine are too wide for the
+    // pad at 960 × 600.
+    return (
+      <div className="ni-baseten" data-whole="flat" {...pictureProps(label)}>
+        {whole}
+        <span className="ni-baseten__row">
+          {items}
+          {onesColumn}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="ni-baseten" {...pictureProps(label)}>
       {items}
       {onesColumn}
     </div>
   );
+}
+
+/** A picture graph's name (#239): its key, then each row's name and pictures; never a total. */
+export function describePictureGraph(
+  chart: Extract<StimulusSpec, { kind: 'chart' }>['chart'],
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  const rows = chart.categories.map((c) => {
+    const n = c.value / chart.scale;
+    return t('ui.widget.chart.row', {
+      name: t(c.label),
+      pictures: n === 1 ? t('ui.widget.chart.pictures-one') : t('ui.widget.chart.pictures', { n }),
+    });
+  });
+  return [
+    t('ui.widget.chart.picture-graph'),
+    `${t('ui.widget.chart.key', { n: chart.scale })}.`,
+    ...rows,
+  ].join(' ');
 }
 
 /** Flats (and cubes) a row in `BaseTenView`'s rows, and the 10 px between pieces (kit.css). */

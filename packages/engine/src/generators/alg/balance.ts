@@ -5,7 +5,9 @@
 // - balance `fill-blank`: the clue balance stands level over the question; the question's left
 //   pan holds m crabs + n shells, its right pan a box of shells (`of`). Riddle bounds (02 K20):
 //   1 to 4 things on a clue pan, at most 3 on a question pan.
-// - number-pad: the riddle in words (the template's prompt tells k, m and n); one answer box.
+// - number-pad: the riddle in words (the template's prompt tells k, m and n); one answer box. The
+//   picture (#239) is the same two balances as a `balance` stimulus: the clue, and the question
+//   pan beside "?".
 // Bounds: k 2–4, m 1–2, n 1–2, m + n ≤ 3, so the answer is 3–9. Because k ≥ 2 and n ≥ 1, the
 // answer is never the count of things on the pan (m + n), never the clue's number (k) and never
 // the swapped crabs alone (m·k): each of those is a misconception's answer (03 §7.2).
@@ -17,6 +19,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -111,7 +114,18 @@ export const algBalance: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'none' },
+          // The riddle as two balances (#239), drawn when the bound prompt says it: the clue,
+          // level, and the question pan beside "?". Never the answer.
+          stimulus:
+            promptSays(t, 'k') && promptSays(t, 'm') && promptSays(t, 'n')
+              ? {
+                  kind: 'balance',
+                  heavy: RIDDLE_HEAVY,
+                  light: RIDDLE_UNIT,
+                  per: k,
+                  pan: { heavy: m, light: n },
+                }
+              : { kind: 'none' },
           // Two digits always (the answer reaches 10), so a box never gives away its length.
           blanks: [{ id: 'x', maxDigits: 2 }],
         },

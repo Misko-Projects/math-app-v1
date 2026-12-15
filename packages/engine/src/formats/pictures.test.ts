@@ -154,6 +154,15 @@ describe('compare: where a chart may sit (numerals stay 32 px)', () => {
     expect(config(bar('fish', 4), { kind: 'none' }, 'true-false')).toEqual(['ask', 'right']);
   });
 
+  it('a compare side is a bar graph: a picture graph is named by its counts (#239)', () => {
+    const graph = (id: string, value: number): StimulusSpec =>
+      bar(id, value, { kind: 'picture', orientation: 'horizontal', scale: 2 });
+    expect(config(graph('fish', 4), graph('crab', 6), 'more')).toEqual([
+      'left.chart.kind',
+      'right.chart.kind',
+    ]);
+  });
+
   it('sides without charts are unaffected', () => {
     expect(config(numeral, numeral, 'symbol')).toEqual([]);
     expect(config(fraction('bar', 2), fraction('bar', 4), 'more')).toEqual([]);
@@ -193,6 +202,23 @@ describe('misplacedCharts: a chart stimulus sits only on a compare side', () => 
     expect(
       misplacedCharts({ widget: { format: 'compare', left: { nested: chart }, right: chart } }),
     ).toEqual(['widget.left.nested']);
+  });
+
+  it('a number pad may show a picture graph (#239), and only a picture graph, as its stimulus', () => {
+    const graph = {
+      kind: 'chart',
+      chart: { ...(chart.kind === 'chart' ? chart.chart : {}), kind: 'picture' },
+    };
+    expect(misplacedCharts({ widget: { format: 'number-pad', stimulus: graph } })).toEqual([]);
+    expect(misplacedCharts({ widget: { format: 'numeral-pick', stimulus: graph } })).toEqual([
+      'widget.stimulus',
+    ]);
+    expect(
+      misplacedCharts({
+        widget: { format: 'number-pad', stimulus: graph },
+        hints: [{ level: 3, kind: 'representation', say: 'h.x', overlay: graph }],
+      }),
+    ).toEqual(['hints.0.overlay']);
   });
 
   it('the bar-graph formats hold a ChartSpec, not a chart stimulus, and are left alone', () => {

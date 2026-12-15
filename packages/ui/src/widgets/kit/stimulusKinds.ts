@@ -35,6 +35,8 @@ export const STIMULUS_KINDS = {
   'in-out': 'drawn',
   'digit-cards': 'drawn',
   'skip-rule': 'drawn',
+  rectangles: 'drawn',
+  balance: 'drawn',
 } as const satisfies Record<StimulusSpec['kind'], 'drawn' | 'placeholder'>;
 
 export type StimulusKind = StimulusSpec['kind'];

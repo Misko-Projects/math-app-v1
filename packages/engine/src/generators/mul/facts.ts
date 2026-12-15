@@ -28,6 +28,7 @@
 
 import type {
   ExpressionToken,
+  ItemTemplate,
   LessonStep,
   ParamValues,
   ResponseValue,
@@ -43,6 +44,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import { SHARE_SPRITES } from '../div/share';
@@ -720,14 +722,16 @@ export const mulFacts: GeneratorDef = {
           math,
           widget: {
             format: 'number-pad',
-            stimulus: picture(
-              t.representation ?? 'symbols',
-              plan,
-              groups,
-              perGroup,
-              sprite,
-              SKIP_FAMILIES.has(asStr(params.family, 'any')) ? { n: o, by: f } : { n: a, by: b },
-            ),
+            stimulus:
+              (hidden && storyBar(t, vars)) ||
+              picture(
+                t.representation ?? 'symbols',
+                plan,
+                groups,
+                perGroup,
+                sprite,
+                SKIP_FAMILIES.has(asStr(params.family, 'any')) ? { n: o, by: f } : { n: a, by: b },
+              ),
             // A story pad (MUL.10) tells the story in its prompt and writes no sentence: choosing
             // × or ÷ is the child's work.
             ...(hidden
@@ -1018,6 +1022,28 @@ const splitAt = (plan: FactPlan): number => (plan.strategy === 'double' ? plan.f
 
 function blankIndex(tokens: ExpressionToken[], id: string): number {
   return tokens.filter((t) => t.t === 'blank').findIndex((t) => t.t === 'blank' && t.id === id);
+}
+
+/**
+ * A story pad's bar (#239, MUL.10.t4/t5): the numbers the bound prompt says, with no sign, so
+ * choosing × or ÷ stays the child's work. "{r} put into baskets, {q} in each": a quotition tape,
+ * the whole r and one part q, the number of parts never drawn or named. "{r} put in {d} equal
+ * rows": d parts, each "?", the whole r. Null when the prompt says neither.
+ */
+function storyBar(t: ItemTemplate, vars: Record<string, string | number>): StimulusSpec | null {
+  if (!promptSays(t, 'r')) return null;
+  const r = Number(vars.r);
+  if (promptSays(t, 'q')) {
+    return { kind: 'bar-model', parts: [Number(vars.q)], whole: r, open: true };
+  }
+  if (promptSays(t, 'd')) {
+    return {
+      kind: 'bar-model',
+      parts: Array.from({ length: Number(vars.d) }, () => '?' as const),
+      whole: r,
+    };
+  }
+  return null;
 }
 
 /** The picture a number-pad item shows; none for symbols. */

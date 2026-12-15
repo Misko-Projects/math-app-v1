@@ -1,13 +1,18 @@
-import type { StimulusSpec } from '@number-island/shared';
+import type { RectanglesSpec, StimulusSpec } from '@number-island/shared';
+import type { ReactNode } from 'react';
 import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
+import { StandArt } from '../balance/art';
+import '../balance/balance.css';
 import { pictureProps } from './a11y';
+import { describeRectangles, layoutRectangles, RECT_TAG_ICON } from './rectangles';
+import { ObjectSprite } from './sprites';
 import './said-pictures.css';
 
 /**
  * Pictures of numbers a prompt says and no other picture could draw (#234): a machine's pairs
  * (`in-out`), digit cards (`digit-cards`) and a count's rule (`skip-rule`). Each draws exactly the
  * numbers said, at the answer pad's digit size or larger, and never the answer; its accessible
- * name says the same numbers. Nothing in them depends on reading: words (the table's "In" and
+ * name says the same numbers. #239 adds rectangles said by their sides and a balance riddle. Nothing in them depends on reading: words (the table's "In" and
  * "Out") are added in text mode only.
  */
 
@@ -146,6 +151,188 @@ export function SkipRuleView({
         </g>
       </svg>
       <span className="ni-skip__rule">{skipRuleText(by)}</span>
+    </div>
+  );
+}
+
+/**
+ * Rectangles said by their sides (#239, `rectangles`), laid out by `layoutRectangles`: leaf felt
+ * rectangles with the warm felt edge (the area model's felt), each top and outer side labelled at
+ * the answer pad's 48 px, two of them side by side and apart. Not to scale and no grid: nothing
+ * to measure or count. An "around" tag is a sunshine felt tag with a stitched loop round a small
+ * rectangle, then the told number or "?" (two rectangles: under each one that has it); the squares
+ * inside are a number or "?" in the middle of the rectangle.
+ */
+export function RectanglesView({ spec, label }: { spec: RectanglesSpec; label?: string }) {
+  const t = useNarrationText();
+  const l = layoutRectangles(spec);
+  const described = describeRectangles(spec, t);
+  return (
+    <div
+      className="ni-rects"
+      {...pictureProps(label ? `${label}: ${described}` : described)}
+      style={{ width: l.w, height: l.h }}
+    >
+      {l.rects.map((r, i) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: rectangles are positional
+          key={`r${i}`}
+          className="ni-rects__rect"
+          style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
+        />
+      ))}
+      {l.labels.map((s, i) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: labels are positional
+          key={`l${i}`}
+          className="ni-rects__side"
+          data-edge={s.edge}
+          data-asked={s.asked ? 'true' : undefined}
+          style={{ left: s.x, top: s.y, width: s.w, height: s.h }}
+        >
+          {s.text}
+        </span>
+      ))}
+      {l.areas.map((a, i) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: one a rectangle, positional
+          key={`a${i}`}
+          className="ni-rects__area"
+          data-asked={a.asked ? 'true' : undefined}
+          style={{ left: a.x, top: a.y, width: a.w, height: a.h }}
+        >
+          {a.text}
+        </span>
+      ))}
+      {l.tags.map((tag, i) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: one a rectangle, positional
+          key={`t${i}`}
+          className="ni-rects__tag"
+          data-asked={tag.asked ? 'true' : undefined}
+          style={{ left: tag.x, top: tag.y, width: tag.w, height: tag.h }}
+        >
+          <AroundIcon />
+          <span className="ni-rects__tagnum">{tag.text}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** "All the way around": a small felt rectangle with a stitched loop and its arrowhead round it. */
+function AroundIcon() {
+  return (
+    <svg
+      className="ni-rects__loop"
+      viewBox="0 0 44 44"
+      width={RECT_TAG_ICON}
+      height={RECT_TAG_ICON}
+      aria-hidden="true"
+    >
+      <rect x="13" y="15" width="18" height="14" rx="2" className="ni-rects__loop-box" />
+      <path d="M8 22 V10 H36 V34 H14" className="ni-rects__loop-path" />
+      <path d="M19 28 L13 34 L19 40" className="ni-rects__loop-tip" />
+    </svg>
+  );
+}
+
+type BalanceSpec = Extract<StimulusSpec, { kind: 'balance' }>;
+/** A balance picture's things: 40 px sprites, 8 px apart, on 10 px of pan padding a side. */
+const BAL_ITEM = 40;
+const BAL_GAP = 8;
+const BAL_PAD = 10;
+/** The widest pan: four things (the clue's 1 heavy = 4 lights). */
+const BAL_PAN_W = 4 * BAL_ITEM + 3 * BAL_GAP + 2 * BAL_PAD;
+/** Between the pans: the stand's width. */
+const BAL_STAND = 56;
+/** One balance: things, tray, beam and stand. Two, with 16 px between them. */
+const BAL_ONE_H = BAL_ITEM + 8 + 14 + 48;
+export const BALANCE_PICTURE = { w: 2 * BAL_PAN_W + BAL_STAND, h: 2 * BAL_ONE_H + 16 };
+
+/** "1 crab", "2 shells": the noun's own one or many. */
+const things = (t: Text, n: number, sprite: string) =>
+  `${n} ${t(`noun.${sprite}.${n === 1 ? 'one' : 'many'}`)}`;
+
+/**
+ * Its accessible name: the clue as it stands (level), then the question pan and what the other
+ * pan asks, in the riddle's own words; never the number of lights that balances.
+ */
+export function describeBalance(t: Text, spec: BalanceSpec): string {
+  const pan = [
+    things(t, spec.pan.heavy, spec.heavy),
+    ...(spec.pan.light > 0 ? [things(t, spec.pan.light, spec.light)] : []),
+  ];
+  return [
+    t('ui.widget.balpic.clue', {
+      left: things(t, 1, spec.heavy),
+      right: things(t, spec.per, spec.light),
+    }),
+    t('ui.widget.balpic.ask', { pan: list(t, pan), many: t(`noun.${spec.light}.many`) }),
+  ].join(' ');
+}
+
+/**
+ * A balance riddle (#239, `balance`) in the balance widget's own art (its pans, sand trays, wood
+ * beam and stand, balance.css): the clue balance, level, with 1 heavy against `per` lights, over
+ * the question balance with the pan's things against the widget's empty dashed "?" box. Both beams
+ * are drawn level and still: the question's tilt would tell the answer.
+ */
+export function BalancePictureView({ spec, label }: { spec: BalanceSpec; label?: string }) {
+  const t = useNarrationText();
+  const described = describeBalance(t, spec);
+  const sprites = (n: number, sprite: string, key: string) =>
+    Array.from({ length: n }, (_, i) => (
+      <span
+        // biome-ignore lint/suspicious/noArrayIndexKey: things on a pan are positional
+        key={`${key}${i}`}
+        className="ni-balpic__item"
+        data-sprite={sprite}
+        style={{ width: BAL_ITEM, height: BAL_ITEM }}
+      >
+        <ObjectSprite sprite={sprite} />
+      </span>
+    ));
+  const scale = (left: ReactNode, right: ReactNode, which: 'clue' | 'ask') => (
+    <div className="ni-bal__scale ni-balpic__scale" data-beam="level" data-which={which}>
+      <div className="ni-bal__pans" style={{ gap: BAL_STAND }}>
+        {[left, right].map((contents, i) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: two pans, left and right
+            key={i}
+            className="ni-bal__pan"
+            style={{ width: BAL_PAN_W }}
+          >
+            <div className="ni-balpic__contents" style={{ height: BAL_ITEM + 8, gap: BAL_GAP }}>
+              {contents}
+            </div>
+            <div className="ni-bal__tray" />
+          </div>
+        ))}
+      </div>
+      <div className="ni-bal__base" style={{ height: 48 }}>
+        <span
+          className="ni-bal__beam"
+          style={{ width: BAL_PAN_W + BAL_STAND, transform: 'translateX(-50%)' }}
+        />
+        <span className="ni-bal__stand" style={{ width: BAL_STAND }}>
+          <StandArt />
+        </span>
+      </div>
+    </div>
+  );
+  return (
+    <div
+      className="ni-balpic"
+      {...pictureProps(label ? `${label}: ${described}` : described)}
+      style={{ width: BALANCE_PICTURE.w, height: BALANCE_PICTURE.h }}
+    >
+      {scale(sprites(1, spec.heavy, 'c'), sprites(spec.per, spec.light, 'k'), 'clue')}
+      {scale(
+        [...sprites(spec.pan.heavy, spec.heavy, 'm'), ...sprites(spec.pan.light, spec.light, 'n')],
+        <span className="ni-bal__tile ni-bal__tile--box ni-balpic__box" data-empty="true" />,
+        'ask',
+      )}
     </div>
   );
 }

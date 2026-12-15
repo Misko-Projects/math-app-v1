@@ -11,13 +11,22 @@
 //   decompose). The unit is `unit` (sq-units, sq-ft, sq-m), printed beside the answer box and
 //   never typed.
 // - number-pad: a rectangle (or an L, as its two rectangles `lw` × `lh` and `rw` × `rh`) named in
-//   the prompt, no picture; type the area (the pad prints
-//   "square units" for sq-units; for sq-ft and sq-m the prompt names the unit and the pad none).
+//   the prompt; type the area (the pad prints "square units" for sq-units; for sq-ft and sq-m the
+//   prompt names the unit and the pad none). The picture (#239), only when the bound prompt says
+//   the sides: a rectangle is a `rectangles` picture, not to scale (no grid, its sides' numbers,
+//   squares inside "?"; both sides at least 2, else no picture), an L its two rectangles side by
+//   side, every side labelled and nothing to count.
 // Bounds come from the format: a region to work on (tile, decompose) is at most AREA_WORK_W_MAX
 // × AREA_WORK_H_MAX, one to read (count, multiply) at most AREA_SIDE_MAX each way; the pad's
 // rectangle has sides to AREA_SIDE_MAX too.
 
-import type { LessonStep, ParamValues, ResponseValue } from '@number-island/shared';
+import type {
+  ItemTemplate,
+  LessonStep,
+  ParamValues,
+  ResponseValue,
+  StimulusSpec,
+} from '@number-island/shared';
 import {
   AREA_SIDE_MAX,
   AREA_WORK_H_MAX,
@@ -31,6 +40,7 @@ import {
   finish,
   type PartialOutput,
   pickVars,
+  promptSays,
   sampleAll,
 } from '../common';
 import type { BuildContext, GeneratorDef, GeneratorOutput } from '../types';
@@ -87,6 +97,30 @@ export const splitParts = (s: AreaShape): { lw: number; lh: number; rw: number; 
   rw: s.nw,
   rh: s.h - s.nh,
 });
+
+/**
+ * The number pad's picture (#239): what the bound prompt says, never the area. An L is its two
+ * rectangles (`lw` × `lh`, `rw` × `rh`). A rectangle is a `rectangles` picture with "squares
+ * inside: ?", its sides' numbers only (the prompt says the unit), not drawn to scale: the area
+ * model is, and a 2 by 10 or a 3 m by 10 m is a strip too tall for the pad. Only with both sides
+ * at least 2 (the guard the unitless area model has), else no picture.
+ */
+function padPicture(t: ItemTemplate, s: AreaShape): StimulusSpec {
+  if (s.nw > 0) {
+    if (!promptSays(t, 'lw')) return { kind: 'none' };
+    const p = splitParts(s);
+    return {
+      kind: 'rectangles',
+      rects: [
+        { w: p.lw, h: p.lh },
+        { w: p.rw, h: p.rh },
+      ],
+    };
+  }
+  if (!promptSays(t, 'w') || !promptSays(t, 'h')) return { kind: 'none' };
+  if (s.w < 2 || s.h < 2) return { kind: 'none' };
+  return { kind: 'rectangles', rects: [{ w: s.w, h: s.h }], area: '?' };
+}
 
 const say = (
   key: string,
@@ -220,7 +254,7 @@ export const meaArea: GeneratorDef = {
         math,
         widget: {
           format: 'number-pad',
-          stimulus: { kind: 'none' },
+          stimulus: padPicture(t, s),
           blanks: [{ id: 'x', maxDigits: 3 }],
           // The pad prints square units; square feet or meters are named by the prompt.
           unit: unit === 'sq-units' ? 'sq-units' : null,

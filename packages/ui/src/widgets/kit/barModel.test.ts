@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BADGE_W,
   type BarSpec,
   describeBarModel,
   layoutBarModel,
@@ -123,5 +124,39 @@ describe('bar model layout (#17 slice 4d)', () => {
     const two = describeBarModel(MINUS_PLUS, t);
     expect(two).toContain('"parts":"15, ui.widget.bar.from-first"');
     expect(two).not.toMatch(/\b(45|67)\b/);
+  });
+
+  it('on the number pad (#239): no step numbers drawn or named, the bars as drawn', () => {
+    const steps = layoutBarModel(MINUS_PLUS, 720);
+    const bare = layoutBarModel(MINUS_PLUS, 720, false);
+    expect(steps.badges.map((b) => b.label)).toEqual(['1', '2']);
+    expect(bare.badges).toEqual([]);
+    // The step numbers' column is gone: the bars start at the left edge.
+    expect(Math.min(...steps.pieces.map((p) => p.x))).toBe(BADGE_W);
+    expect(Math.min(...bare.pieces.map((p) => p.x))).toBe(0);
+    const name = describeBarModel(MINUS_PLUS, t, false);
+    expect(name).toContain('ui.widget.bar.top');
+    expect(name).toContain('ui.widget.bar.under');
+    expect(name).not.toMatch(/"n":[12]\b/);
+  });
+
+  it('MDA.20.t4 on the pad: "4 parts of 5", the 18, never the answer 2', () => {
+    const spec: BarSpec = {
+      kind: 'bar-model',
+      parts: [5, 5, 5, 5],
+      whole: null,
+      lower: { parts: [18, '?'], whole: null },
+    };
+    const name = describeBarModel(spec, t, false);
+    expect(name).toContain('ui.widget.bar.same{\\"n\\":4,\\"each\\":5}');
+    expect(name).toContain('18, ?');
+    expect(name).not.toMatch(/\b2\b/);
+  });
+
+  it('all "?" parts: how many, never "equal" (MUL.10.t5 rows; an ADD.12.t1 free split)', () => {
+    const rows: BarSpec = { kind: 'bar-model', parts: Array(10).fill('?'), whole: 100 };
+    expect(describeBarModel(rows, t)).toBe('ui.widget.bar.unknown-parts{"n":10,"whole":"100"}');
+    const split: BarSpec = { kind: 'bar-model', parts: ['?', '?'], whole: 7 };
+    expect(describeBarModel(split, t)).toBe('ui.widget.bar.unknown-parts{"n":2,"whole":"7"}');
   });
 });

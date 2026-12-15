@@ -107,6 +107,11 @@ export interface ChartLayoutOptions {
   labelFont?: number;
   /** Width the longest category name needs at `labelFont` (`nameWidth`). */
   nameWidth?: number;
+  /**
+   * A keyed picture graph shown as a stimulus (#239): its lanes end where its rows of five end, so
+   * no lane runs on empty past its pictures; the chart is no wider than that (and its key).
+   */
+  hug?: boolean;
 }
 
 /** Category names: 24 px, 28 px in kindergarten mode (one label style for the graph widgets). */
@@ -156,6 +161,8 @@ export const MARK_MIN_PX = 14;
 /** Rough Baloo 2 numeral advance at NUMERAL_PX (bold): about 0.62 em a digit. */
 const DIGIT_PX = 20;
 const PAD = 12;
+/** A picture graph's key box ("each picture = 2"), at the chart's top right. */
+const KEY_W = 200;
 
 const digits = (n: number) => String(n).replace('.', '').length;
 
@@ -260,7 +267,7 @@ export function tallyLength(count: number, stroke: number): number {
 function lineGeometry(
   chart: ChartSpec,
   values: number[],
-  o: Required<Omit<ChartLayoutOptions, 'values' | 'padY' | 'labelFont' | 'nameWidth'>>,
+  o: Required<Omit<ChartLayoutOptions, 'values' | 'padY' | 'labelFont' | 'nameWidth' | 'hug'>>,
 ): ChartGeometry {
   const slots = chartSlots(chart);
   const left = PAD + 24;
@@ -395,7 +402,7 @@ export function chartGeometry(chart: ChartSpec, opts: ChartLayoutOptions): Chart
     // A picture graph's row holds every symbol at MARK_MIN_PX: a narrower box widens the chart.
     const symRowW = chart.kind === 'picture' ? symCols * MARK_MIN_PX + (symCols - 1) * sgap : 0;
     const plot = { x: plotX, y: y0, w: Math.max(40, symRowW, plotR - plotX), h: rowsH };
-    const width = Math.max(o.width, plot.x + plot.w + (o.width - plotR));
+    let width = Math.max(o.width, plot.x + plot.w + (o.width - plotR));
     // Bars: the axis runs to a labelled tick (the last numeral is centred on the plot's end).
     const axis = labelledAxis(top, scale, plot.w, numW + 10);
     const barTop = chart.kind === 'bar' ? axis.top : top;
@@ -445,6 +452,11 @@ export function chartGeometry(chart: ChartSpec, opts: ChartLayoutOptions): Chart
         sym = fives;
         perLine = 5;
       }
+    }
+    if (opts.hug && keyedRows) {
+      // The lanes hold exactly one line of tiles; the key (200 px) keeps its room.
+      plot.w = perLine * sym + (perLine - 1) * symGap + 8;
+      width = Math.ceil(Math.max(plot.x + plot.w + 8 + PAD, KEY_W + 2 * PAD));
     }
     const lines = Math.ceil(symCols / perLine);
     const linesH = lines * sym + (lines - 1) * symGap;
@@ -500,7 +512,7 @@ export function chartGeometry(chart: ChartSpec, opts: ChartLayoutOptions): Chart
       axisLine: chart.kind === 'bar' ? [plot.x, y0 - 6, plot.x, axisY] : null,
       valueToPos: toPos,
       mark: chart.kind === 'picture' ? sym : stroke,
-      key: keyH ? { x: width - PAD - 200, y: PAD - 4, w: 200, h: keyH - 8 } : null,
+      key: keyH ? { x: width - PAD - KEY_W, y: PAD - 4, w: KEY_W, h: keyH - 8 } : null,
       numeral: NUMERAL_PX,
     };
   }

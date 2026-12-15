@@ -71,6 +71,13 @@ export interface ChartViewProps {
    * them, `graphLabelIssues`); a `chart` stimulus keeps the kit's default label, which wraps.
    */
   widgetLabels?: boolean;
+  /**
+   * A keyed picture graph shown as a question's picture (#239): sized to its rows of five, its key
+   * tile showing the first row's picture (one picture stands for the scale), and in kindergarten
+   * mode no names beside the row pictures (each row's picture names it; the accessible name keeps
+   * the words).
+   */
+  stimulus?: boolean;
   className?: string;
 }
 
@@ -187,12 +194,16 @@ export function ChartView({
   padY,
   names = true,
   widgetLabels = false,
+  stimulus = false,
   className,
 }: ChartViewProps) {
   const t = useNarrationText();
   const { ageMode } = useUiPreferences();
   const labelFont = LABEL_FONT_PX[ageMode === 'k' ? 'k' : 'g1-up'];
-  const longest = names ? Math.max(0, ...chart.categories.map((c) => [...t(c.label)].length)) : 0;
+  const hug = stimulus && chart.kind === 'picture' && chart.orientation === 'horizontal';
+  const bare = hug && ageMode === 'k';
+  const shown = names && !bare;
+  const longest = shown ? Math.max(0, ...chart.categories.map((c) => [...t(c.label)].length)) : 0;
   const size = chartBox(chart, maxWidth, maxHeight, target);
   const g = chartGeometry(chart, {
     ...size,
@@ -200,6 +211,9 @@ export function ChartView({
     values,
     padY,
     ...(widgetLabels ? { labelFont, nameWidth: nameWidth(longest, labelFont) } : {}),
+    // No names: the label cell is the row's picture alone.
+    ...(bare ? { nameWidth: 0 } : {}),
+    ...(hug ? { hug } : {}),
   });
   const interactive = Boolean(renderLabel || renderOverlay);
   const name = label ?? t('ui.widget.picture');
@@ -468,14 +482,21 @@ export function ChartView({
       {g.key ? (
         <span className="ni-chart__key" style={at(g.key)} aria-hidden="true">
           {/* The key is about every picture, whatever its row: an empty picture tile (the frame
-              every picture sits in), never one row's picture. */}
-          <span className="ni-chart__keysprite" data-any="true" />
+              every picture sits in), never one row's picture. A question's picture graph shows
+              its first row's picture in it, so it reads "one picture is 5", not "a blank is 5". */}
+          {hug && chart.categories[0] ? (
+            <span className="ni-chart__keysprite">
+              <ObjectSprite sprite={chart.categories[0].id} />
+            </span>
+          ) : (
+            <span className="ni-chart__keysprite" data-any="true" />
+          )}
           <span className="ni-chart__keytext">= {chart.scale}</span>
         </span>
       ) : null}
       {g.slots.map((s) => {
         if (!s.labelBox) return null;
-        const content = <CategoryLabel slot={s} orientation={g.orientation} names={names} />;
+        const content = <CategoryLabel slot={s} orientation={g.orientation} names={shown} />;
         return (
           <span
             key={`label-${s.id}`}

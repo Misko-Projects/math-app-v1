@@ -6091,10 +6091,13 @@ describe.each(FIT_VIEWPORTS)(
     /** The clue over the question, apart, and nothing in it focusable. */
     const riddleShape = (): string[] => {
       const scales = [...(stage()?.querySelectorAll<HTMLElement>('.ni-bal__scale') ?? [])];
-      if (scales.length === 0) return []; // number-pad: the riddle in words
+      if (scales.length === 0) return []; // number-pad with no bound prompt: the riddle in words
       const [clue, question] = scales as [HTMLElement, HTMLElement];
       const out: string[] = [];
-      if (!clue.classList.contains('ni-bal__scale--clue')) out.push('the clue is not first');
+      // The widget's clue, or the number pad's picture of the riddle said (#239).
+      const isClue =
+        clue.classList.contains('ni-bal__scale--clue') || clue.dataset.which === 'clue';
+      if (!isClue) out.push('the clue is not first');
       const gap = question.getBoundingClientRect().top - clue.getBoundingClientRect().bottom;
       if (gap < 12 - 0.5) out.push(`the balances ${gap.toFixed(1)} px apart`);
       if (clue.querySelector('button, input, [tabindex]')) out.push('the clue has a control');
@@ -7046,3 +7049,151 @@ describe.each(NUMERAL_VIEWPORTS)('picture numerals at %s (#238)', (viewport) => 
     },
   );
 });
+
+// #239: the pictures of the numbers 21 grade 3–4 prompts say, on the pier at the smallest
+// supported screen, the family's iPad and the 1280 × 800 baseline, in kindergarten mode and text
+// mode, at each template's widest and smallest values: the item fits, the picture is whole inside
+// the stage, its numerals are drawn at least 40 px at 1280 × 800 (32 px, the floor, below it),
+// none overlap, and it never shows the answer unless the prompt says that number too.
+const GRADE34_VIEWPORTS = ['960x600', '1180x820', '1280x800'] as const;
+const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic: string }[] = [
+  { id: 'DAT.07.t4', params: { a: 10, b: 9, scale: 5 }, pic: '.ni-chart' },
+  { id: 'DAT.07.t4', params: { a: 3, b: 2, scale: 2 }, pic: '.ni-chart' },
+  { id: 'MDA.20.t4', params: { a: 6, b: 10, c: 40 }, pic: '.ni-bar' },
+  { id: 'MDA.20.t4', params: { a: 2, b: 7, c: 3 }, pic: '.ni-bar' },
+  // The answer 2 is a step number the bar must not draw (#239 review).
+  { id: 'MDA.20.t4', params: { a: 4, b: 5, c: 18 }, pic: '.ni-bar' },
+  { id: 'MEA.05.t4', params: { w: 6, h: 4 }, pic: '.ni-rects' },
+  { id: 'MEA.05.t4', params: { w: 2, h: 4 }, pic: '.ni-rects' },
+  { id: 'MEA.06.t3', params: { w: 12, h: 12 }, pic: '.ni-rects' },
+  { id: 'MEA.06.t3', params: { w: 2, h: 12 }, pic: '.ni-rects' },
+  { id: 'MEA.11.t2', params: { w: 10, h: 10 }, pic: '.ni-rects' },
+  { id: 'MEA.11.t2', params: { w: 2, h: 2 }, pic: '.ni-rects' },
+  { id: 'MEA.12.t3', params: { w: 10, h: 10 }, pic: '.ni-rects' },
+  { id: 'MEA.12.t3', params: { w: 2, h: 10 }, pic: '.ni-rects' },
+  // Two rectangles side by side: the widest and the smallest L.
+  { id: 'MEA.13.t3', params: { w: 10, h: 10, nw: 6, nh: 6 }, pic: '.ni-rects' },
+  { id: 'MEA.13.t3', params: { w: 10, h: 10, nw: 1, nh: 1 }, pic: '.ni-rects' },
+  { id: 'MEA.13.t3', params: { w: 3, h: 3, nw: 1, nh: 1 }, pic: '.ni-rects' },
+  { id: 'MEA.14.t3', params: { w: 6, h: 6, w2: 12 }, pic: '.ni-rects' },
+  { id: 'MEA.14.t3', params: { w: 6, h: 6, w2: 2 }, pic: '.ni-rects' },
+  { id: 'MEA.14.t4', params: { w: 6, h: 6, w2: 10 }, pic: '.ni-rects' },
+  { id: 'MEA.14.t4', params: { w: 6, h: 6, w2: 1 }, pic: '.ni-rects' },
+  { id: 'MEA.19.t3', params: { a: 99, b: 69 }, pic: '.ni-bar' },
+  { id: 'MEA.19.t3', params: { a: 31, b: 11 }, pic: '.ni-bar' },
+  { id: 'MEA.20.t2', params: { w: 10, h: 10 }, pic: '.ni-rects' },
+  { id: 'MEA.20.t2', params: { w: 3, h: 10 }, pic: '.ni-rects' },
+  { id: 'MUL.10.t4', params: { a: 10, b: 10 }, pic: '.ni-bar' },
+  { id: 'MUL.10.t4', params: { a: 2, b: 2 }, pic: '.ni-bar' },
+  // Ten "?" parts: the most a quotient draws.
+  { id: 'MUL.10.t5', params: { a: 10, b: 10 }, pic: '.ni-bar' },
+  { id: 'MUL.10.t5', params: { a: 2, b: 2 }, pic: '.ni-bar' },
+  { id: 'PUZ.05.t2', params: { k: 4, m: 2, n: 1 }, pic: '.ni-balpic' },
+  { id: 'PUZ.05.t2', params: { k: 2, m: 1, n: 1 }, pic: '.ni-balpic' },
+  { id: 'TIM.06.t3', params: { h: 12, m: 50, minutes: 5 }, pic: '.ni-expr' },
+  { id: 'TIM.07.t4', params: { h: 10, m: 50, minutes: 60 }, pic: '.ni-expr' },
+  { id: 'DEC.02.t4', params: { hundredths: 99 }, pic: '.ni-baseten' },
+  { id: 'DEC.02.t4', params: { hundredths: 11 }, pic: '.ni-baseten' },
+  { id: 'DEC.03.t3', params: { pair: 'longer-smaller' }, pic: '.ni-expr' },
+  { id: 'MUL.20.t3', params: { a: 8189, b: 6 }, pic: '.ni-expr' },
+  { id: 'PV.20.t4', params: { n: 914086, place: 5 }, pic: '.ni-expr' },
+  { id: 'PV.23.t3', params: { n: 9876, place: 3 }, pic: '.ni-expr' },
+];
+/** The numerals each picture draws (as the child sees them, after any scaling). */
+const GRADE34_NUMERALS = [
+  '.ni-bar__badge',
+  '.ni-chart__keytext',
+  '.ni-bar__piece',
+  '.ni-bar__whole',
+  '.ni-am__side',
+  '.ni-am__area',
+  '.ni-rects__side',
+  '.ni-rects__tagnum',
+  '.ni-rects__area',
+  '.ni-expr__num',
+  '.ni-baseten__wholetext',
+].join(', ');
+
+describe.each(GRADE34_VIEWPORTS)(
+  'the #239 pictures fit the pier at %s, in both modes, numerals big and apart',
+  (viewport) => {
+    it('picture graph, bars, rectangles, balance, times, numbers and tenths', async () => {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      const floor = viewport === '1280x800' ? 40 : 32;
+      const kinds = new Set<string>();
+      for (const c of GRADE34_CASES) {
+        const template = content.store.graph.templates[c.id] as ItemTemplate;
+        const item = engine.generateItemFromParams(template, c.params);
+        const answers =
+          item.answer.kind === 'number'
+            ? [item.answer.value]
+            : item.answer.kind === 'numbers'
+              ? item.answer.values
+              : [];
+        const said = new Set(
+          Object.values(item.params).filter((v): v is number => typeof v === 'number'),
+        );
+        for (const ageMode of ['k', 'g1-up'] as const) {
+          const at = `${c.id} ${JSON.stringify(c.params)} ${ageMode} at ${viewport}`;
+          show(item, ageMode);
+          expect(await measure(c.id), `${at}: ${describeParts()}`).toEqual([]);
+          const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
+          const pic = stage?.querySelector<HTMLElement>(c.pic);
+          expect(pic, `${at}: no ${c.pic}`).toBeTruthy();
+          if (!stage || !pic) continue;
+          kinds.add(c.pic);
+          const s = stage.getBoundingClientRect();
+          const r = pic.getBoundingClientRect();
+          expect(
+            r.left >= s.left - 1 &&
+              r.right <= s.right + 1 &&
+              r.top >= s.top - 1 &&
+              r.bottom <= s.bottom + 1,
+            `${at}: picture ${Math.round(r.width)}x${Math.round(r.height)} outside the stage`,
+          ).toBe(true);
+          const numerals = [...pic.querySelectorAll<HTMLElement>(GRADE34_NUMERALS)].filter(
+            (el) => (el.textContent ?? '').trim() !== '',
+          );
+          // The balance draws its numbers as things on its pans, no numeral.
+          if (c.pic !== '.ni-balpic') expect(numerals.length, at).toBeGreaterThan(0);
+          const boxes = numerals.map((el) => el.getBoundingClientRect());
+          const sizes = `picture ${pic.offsetWidth}x${pic.offsetHeight} drawn ${Math.round(r.width)}x${Math.round(r.height)}`;
+          // The picture's own scale (offsetHeight rounds a short element's height to whole px).
+          const picScale = pic.offsetWidth > 0 ? r.width / pic.offsetWidth : 1;
+          const drawnPx = (el: HTMLElement) =>
+            Number.parseFloat(getComputedStyle(el).fontSize) * picScale;
+          for (const [i, el] of numerals.entries()) {
+            expect
+              .soft(drawnPx(el), `${at}: "${el.textContent}"; ${sizes}; ${describeParts()}`)
+              .toBeGreaterThanOrEqual(floor - 0.05);
+            const a = boxes[i] as DOMRect;
+            for (const [j, b] of boxes.entries()) {
+              if (j <= i || el.contains(numerals[j] as Node)) continue;
+              if ((numerals[j] as HTMLElement).contains(el)) continue;
+              const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+              const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+              expect
+                .soft(
+                  overlapX > 1 && overlapY > 1,
+                  `${at}: "${el.textContent}" overlaps "${numerals[j]?.textContent}"`,
+                )
+                .toBe(false);
+            }
+          }
+          // Never the answer, unless the prompt says that number too.
+          const shown = (pic.textContent ?? '').replace(/,/g, '').match(/\d+/g)?.map(Number) ?? [];
+          for (const a of answers) {
+            if (said.has(a)) continue;
+            expect(shown, `${at}: shows the answer ${a}`).not.toContain(a);
+          }
+          if (SHOTS.includes('grade34')) {
+            const name = `g34-${c.id}-${Object.values(c.params).join('_')}-${ageMode}-${viewport}`;
+            await page.screenshot({ path: `__fit__/${name}.png` });
+          }
+        }
+      }
+      expect([...kinds].sort()).toEqual([...new Set(GRADE34_CASES.map((c) => c.pic))].sort());
+    });
+  },
+);

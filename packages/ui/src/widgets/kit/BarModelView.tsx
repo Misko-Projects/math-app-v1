@@ -13,12 +13,15 @@ export function BarModelView({
   spec,
   label,
   maxWidth = 720,
+  steps = true,
 }: {
   spec: BarSpec;
   label?: string;
   maxWidth?: number;
+  /** A two-step model's step numbers (`layoutBarModel` `steps`). */
+  steps?: boolean;
 }) {
-  const l = layoutBarModel(spec, maxWidth);
+  const l = layoutBarModel(spec, maxWidth, steps);
   return (
     <div
       className="ni-bar"

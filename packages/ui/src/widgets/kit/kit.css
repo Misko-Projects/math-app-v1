@@ -403,6 +403,12 @@
 .ni-expr__var {
   padding-top: 0.12em;
 }
+/* The digit a prompt names (PV.20.t4, PV.23.t3): coral, a stitched line under it. */
+.ni-expr__mark {
+  color: var(--color-coral-deep);
+  text-decoration: underline dashed var(--color-coral) calc(2 * var(--stitch-width));
+  text-underline-offset: 0.12em;
+}
 /* A number with a boxed digit (PUZ.10): the digits and the box side by side, no gap between. */
 .ni-expr__digits {
   display: inline-flex;
@@ -447,6 +453,39 @@
   display: flex;
   align-items: flex-end;
   gap: 10px;
+}
+/*
+ * Decimals (#239): the whole first, one flat "= 1" on a sunshine felt key (the chart key's felt),
+ * set apart by its own card above the rods and cubes, so they read as tenths and hundredths.
+ */
+.ni-baseten[data-whole="flat"] {
+  flex-direction: column;
+  /* The rods and cubes centred under the whole. */
+  align-items: center;
+  gap: 12px;
+}
+.ni-baseten__whole {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 3px solid var(--felt-edge);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
+  background-blend-mode: soft-light;
+}
+.ni-baseten__wholetext {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  /* 56 px: the flat stays at the rods' scale, so beside a sentence at 960 × 600 the picture is
+     drawn at about 0.6 and "= 1" still reads at the 32 px floor. */
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
 }
 /* In rows (BaseTenView `rows`): flats in rows of four, then the rods and ones, left-aligned. */
 .ni-baseten[data-rows="true"] {
