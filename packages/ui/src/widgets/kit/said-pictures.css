@@ -212,7 +212,8 @@
 /*
  * #239: rectangles said by their sides (RectanglesView, rectangles.ts). The area model's leaf felt
  * and warm felt edge; the numerals ink at the pad's 48 px, an asked one coral (as on the bar and
- * area models). Two rectangles meet at a running stitch in sand thread.
+ * area models). A rectangle is a flat felt shape lying on the card: nearly square corners (6 px), no
+ * shadow and no lift, so it never reads as a key to press.
  */
 .ni-rects {
   position: relative;
@@ -222,12 +223,11 @@
   position: absolute;
   box-sizing: border-box;
   border: 3px solid var(--felt-edge);
-  border-radius: var(--radius-pebble);
+  border-radius: 6px;
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
     var(--color-leaf-light);
   background-blend-mode: soft-light;
-  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
 }
 /* The stitch: a cream thread set in evenly from the felt edge, as every kit piece has. */
 .ni-rects__rect::before {
@@ -235,8 +235,36 @@
   position: absolute;
   inset: var(--stitch-inset);
   border: var(--stitch-width) dashed rgb(246 238 219 / 0.9);
-  border-radius: calc(var(--radius-pebble) - 3px - var(--stitch-inset));
+  border-radius: 2px;
   pointer-events: none;
+}
+/*
+ * An edge of unknown length (a "?" side): a break mark through the rectangle and both those edges,
+ * a gap of card between two zigzags in the felt edge's brown at its weight (a cut in the felt), so
+ * its drawn length says nothing about the answer.
+ */
+.ni-rects__break {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.ni-rects__break-gap {
+  fill: var(--color-paper);
+}
+.ni-rects__break-line {
+  fill: none;
+  stroke: var(--felt-edge);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* The "inside" tag's picture: a small felt rectangle, filled (the squares inside it). */
+.ni-rects__inside-box {
+  fill: var(--color-leaf-light);
+  stroke: var(--felt-edge);
+  stroke-width: 3;
+}
+.ni-rects__inside-fill {
+  fill: var(--color-leaf);
 }
 .ni-rects__side,
 .ni-rects__area,
@@ -270,8 +298,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 0 14px;
+  gap: 6px;
+  padding: 0 8px;
   border: 3px solid var(--felt-edge);
   border-radius: var(--radius-pebble);
   background:

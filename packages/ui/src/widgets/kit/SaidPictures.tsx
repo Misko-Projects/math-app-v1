@@ -156,12 +156,13 @@ export function SkipRuleView({
 }
 
 /**
- * Rectangles said by their sides (#239, `rectangles`), laid out by `layoutRectangles`: leaf felt
- * rectangles with the warm felt edge (the area model's felt), each top and outer side labelled at
- * the answer pad's 48 px, two of them side by side and apart. Not to scale and no grid: nothing
- * to measure or count. An "around" tag is a sunshine felt tag with a stitched loop round a small
- * rectangle, then the told number or "?" (two rectangles: under each one that has it); the squares
- * inside are a number or "?" in the middle of the rectangle.
+ * Rectangles said by their sides (#239, `rectangles`), laid out by `layoutRectangles`: flat leaf
+ * felt rectangles with the warm felt edge, each top and outer side labelled at the answer pad's
+ * 48 px, two of them side by side and apart, shaped like their numbers but not to scale, no grid:
+ * nothing to measure or count. A "?" side is crossed by a break mark. An "around" tag is a sunshine
+ * felt tag with a stitched loop round a small rectangle, then the told number or "?"; the squares
+ * inside are a number or "?" in the middle of the rectangle, or, where it does not fit, on an
+ * "inside" tag (a small filled rectangle). Of two rectangles, each one's tags stand under it.
  */
 export function RectanglesView({ spec, label }: { spec: RectanglesSpec; label?: string }) {
   const t = useNarrationText();
@@ -181,6 +182,12 @@ export function RectanglesView({ spec, label }: { spec: RectanglesSpec; label?: 
           style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
         />
       ))}
+      {l.rects.map((r, i) =>
+        r.asked ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rectangles are positional
+          <BreakMark key={`b${i}`} rect={r} along={r.asked} />
+        ) : null,
+      )}
       {l.labels.map((s, i) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: labels are positional
@@ -209,14 +216,66 @@ export function RectanglesView({ spec, label }: { spec: RectanglesSpec; label?: 
           // biome-ignore lint/suspicious/noArrayIndexKey: one a rectangle, positional
           key={`t${i}`}
           className="ni-rects__tag"
+          data-measure={tag.measure}
           data-asked={tag.asked ? 'true' : undefined}
           style={{ left: tag.x, top: tag.y, width: tag.w, height: tag.h }}
         >
-          <AroundIcon />
+          {tag.measure === 'around' ? <AroundIcon /> : <InsideIcon />}
           <span className="ni-rects__tagnum">{tag.text}</span>
         </span>
       ))}
     </div>
+  );
+}
+
+/** Half the break band's height, and how far it reaches past the rectangle's edges (none). */
+const BREAK_H = 9;
+const BREAK_OVER = 0;
+
+/**
+ * A break mark across a rectangle whose side `along` is asked: a band of card edged by two zigzags
+ * in the felt edge's brown and weight, a cut through the felt across the middle of that side and
+ * through both its edges ("not drawn to size").
+ */
+function BreakMark({
+  rect,
+  along,
+}: {
+  rect: { x: number; y: number; w: number; h: number };
+  along: 'w' | 'h';
+}) {
+  // Drawn for a "?" height (a band across); a "?" width turns it a quarter.
+  const span = (along === 'h' ? rect.w : rect.h) + 2 * BREAK_OVER;
+  const zig = (y: number) => {
+    const pts: string[] = [];
+    for (let x = 0, k = 0; x <= span; x += 8, k += 1) pts.push(`${x} ${y + (k % 2 === 0 ? 0 : 6)}`);
+    return pts;
+  };
+  const top = zig(0);
+  const bottom = zig(2 * BREAK_H - 6);
+  const band = `M${top.join(' L')} L${[...bottom].reverse().join(' L')} Z`;
+  const box =
+    along === 'h'
+      ? {
+          left: rect.x - BREAK_OVER,
+          top: rect.y + rect.h / 2 - BREAK_H,
+          width: span,
+          height: 2 * BREAK_H,
+        }
+      : {
+          left: rect.x + rect.w / 2 - BREAK_H,
+          top: rect.y - BREAK_OVER,
+          width: 2 * BREAK_H,
+          height: span,
+        };
+  return (
+    <svg className="ni-rects__break" style={box} aria-hidden="true">
+      <g transform={along === 'h' ? undefined : `translate(${2 * BREAK_H} 0) rotate(90)`}>
+        <path d={band} className="ni-rects__break-gap" />
+        <path d={`M${top.join(' L')}`} className="ni-rects__break-line" />
+        <path d={`M${bottom.join(' L')}`} className="ni-rects__break-line" />
+      </g>
+    </svg>
   );
 }
 
@@ -233,6 +292,22 @@ function AroundIcon() {
       <rect x="13" y="15" width="18" height="14" rx="2" className="ni-rects__loop-box" />
       <path d="M8 22 V10 H36 V34 H14" className="ni-rects__loop-path" />
       <path d="M19 28 L13 34 L19 40" className="ni-rects__loop-tip" />
+    </svg>
+  );
+}
+
+/** "The squares inside": a small felt rectangle, filled to its edge (no loop round it). */
+function InsideIcon() {
+  return (
+    <svg
+      className="ni-rects__loop"
+      viewBox="0 0 44 44"
+      width={RECT_TAG_ICON}
+      height={RECT_TAG_ICON}
+      aria-hidden="true"
+    >
+      <rect x="6" y="10" width="32" height="24" rx="3" className="ni-rects__inside-box" />
+      <rect x="12" y="16" width="20" height="12" rx="1" className="ni-rects__inside-fill" />
     </svg>
   );
 }

@@ -1,6 +1,8 @@
-// #239: rectangles said by their sides (03 §5.1, 02 K26), laid out not to scale: a longer side is
-// drawn longer, a "?" side has one fixed size, every side the contract accepts (1–20) is drawn,
-// labels never overlap, and two rectangles stand side by side with their tops level.
+// #239: rectangles said by their sides (03 §5.1, 02 K26), shaped like their numbers but not to
+// scale: of any two told sides in a picture the longer is drawn at least 1.2 times as long (1.6
+// times at twice or more), equal sides equal; a "?" side's length never depends on what it hides;
+// a numeral never widens a rectangle; labels and tags never overlap; and every picture keeps its
+// numerals readable on the tablets' smallest picture box.
 import { RECT_SIDE_MAX, type RectanglesSpec, stimulusSpecSchema } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { BAR_ASKED_PARTS_MAX, describeBarModel, layoutBarModel, pieceNeed } from './barModel';
@@ -8,133 +10,207 @@ import {
   describeRectangles,
   layoutRectangles,
   numeralW,
-  RECT_ASKED_PX,
+  RECT_ASKED_RATIO,
+  RECT_NUMERAL_PX,
   RECT_PAIR_GAP,
-  sidePx,
+  type RectanglesLayout,
 } from './rectangles';
 
 const t = (key: string, vars?: Record<string, string | number>) =>
   `${key}${vars ? JSON.stringify(vars) : ''}`;
-const overlap = (
-  a: { x: number; y: number; w: number; h: number },
-  b: { x: number; y: number; w: number; h: number },
-) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const inside = (box: { x: number; y: number; w: number; h: number }, l: { w: number; h: number }) =>
-  box.x >= 0 && box.y >= 0 && box.x + box.w <= l.w && box.y + box.h <= l.h;
+type Box = { x: number; y: number; w: number; h: number };
+const overlap = (a: Box, b: Box) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const inside = (box: Box, l: { w: number; h: number }) =>
+  box.x >= 0 && box.y >= 0 && box.x + box.w <= l.w + 1e-9 && box.y + box.h <= l.h + 1e-9;
+const key = (s: RectanglesSpec) => JSON.stringify(s);
 
-describe('rectangles: not to scale, in order', () => {
-  it('a longer side is drawn longer, every side 1–20, a "?" side 140 px', () => {
-    for (let a = 1; a < RECT_SIDE_MAX; a += 1) expect(sidePx(a + 1)).toBeGreaterThan(sidePx(a));
-    expect(sidePx(1)).toBe(64);
-    expect(sidePx(RECT_SIDE_MAX)).toBe(64 + 9 * 19);
-    expect(sidePx('?')).toBe(RECT_ASKED_PX);
-  });
+/**
+ * The picture boxes the number pad gives a rectangles picture, measured in WebKit (#239 repair):
+ * kindergarten at 960 × 600 366 × 254 px, every mode at 1180 × 820 and 1280 × 800 640 × 300 px;
+ * the stage draws them at 0.861 and a picture grows to at most 1.6 times. A 48 px numeral must stay
+ * 34 px at 960 × 600 and 40 px on the iPad's own 1180 × 820 (and 1280 × 800).
+ */
+const STAGE = 0.861;
+const numeralPx = (l: { w: number; h: number }, box: { w: number; h: number }) =>
+  STAGE * RECT_NUMERAL_PX * Math.min(1.6, box.w / l.w, box.h / l.h);
+const SMALL = { w: 366, h: 254 };
+const IPAD = { w: 640, h: 300 };
 
-  it('every one-rectangle picture the contract accepts: inside its box, labels apart', () => {
-    let checked = 0;
-    for (let w = 1; w <= RECT_SIDE_MAX; w += 1) {
-      for (let h = 1; h <= RECT_SIDE_MAX; h += 1) {
-        const specs: RectanglesSpec[] = [
-          { kind: 'rectangles', rects: [{ w, h }], around: '?' },
-          { kind: 'rectangles', rects: [{ w, h }], area: '?' },
-          { kind: 'rectangles', rects: [{ w, h: '?' }], around: 2 * (w + h) },
-        ];
-        for (const spec of specs) {
-          if (!stimulusSpecSchema.safeParse(spec).success) continue;
-          checked += 1;
-          const l = layoutRectangles(spec);
-          const boxes = [...l.rects, ...l.labels, ...l.tags];
-          for (const b of boxes) expect(inside(b, l), JSON.stringify(spec)).toBe(true);
-          const tags = [...l.labels, ...l.tags];
-          for (const [i, a] of tags.entries()) {
-            for (const b of tags.slice(i + 1))
-              expect(overlap(a, b), JSON.stringify(spec)).toBe(false);
-            for (const r of l.rects) expect(overlap(a, r), JSON.stringify(spec)).toBe(false);
-          }
-          const [r] = l.rects;
-          if (typeof spec.rects[0]?.h === 'number' && w !== h) {
-            expect((r?.w ?? 0) > (r?.h ?? 0), JSON.stringify(spec)).toBe(w > h);
-          }
-        }
-      }
+/** Every one-rectangle picture the contract accepts (sides 1–20). */
+function singles(): RectanglesSpec[] {
+  const out: RectanglesSpec[] = [];
+  for (let w = 1; w <= RECT_SIDE_MAX; w += 1)
+    for (let h = 1; h <= RECT_SIDE_MAX; h += 1) {
+      out.push({ kind: 'rectangles', rects: [{ w, h }], around: '?' });
+      out.push({ kind: 'rectangles', rects: [{ w, h }], area: '?' });
+      out.push({ kind: 'rectangles', rects: [{ w, h: '?' }], around: 2 * (w + h) });
     }
-    expect(checked).toBeGreaterThan(900);
+  return out.filter((s) => stimulusSpecSchema.safeParse(s).success);
+}
+
+/**
+ * Every two-rectangle picture the generators can draw: an L's parts (MEA.13.t3: 3–10, the part
+ * added 1–6) and two compared (MEA.14.t3 keeps the squares inside, w and h 2–6 and w2 1–12;
+ * MEA.14.t4 the distance around, w2 1–10), the second's other side whole and 1–20.
+ */
+function pairs(): RectanglesSpec[] {
+  const out: RectanglesSpec[] = [];
+  for (let w = 3; w <= 10; w += 1)
+    for (let h = 3; h <= 10; h += 1)
+      for (let w2 = 1; w2 <= 6; w2 += 1)
+        for (let h2 = 1; h2 <= 6; h2 += 1)
+          out.push({
+            kind: 'rectangles',
+            rects: [
+              { w, h },
+              { w: w2, h: h2 },
+            ],
+          });
+  for (let w = 2; w <= 6; w += 1)
+    for (let h = 2; h <= 6; h += 1)
+      for (let w2 = 1; w2 <= 12; w2 += 1) {
+        const byArea = (w * h) / w2;
+        if (Number.isInteger(byArea) && byArea <= RECT_SIDE_MAX && w2 !== w)
+          out.push({
+            kind: 'rectangles',
+            rects: [
+              { w, h },
+              { w: w2, h: byArea },
+            ],
+            around: '?',
+            area: w * h,
+          });
+        const byAround = w + h - w2;
+        if (w2 <= 10 && byAround >= 1 && w2 !== w)
+          out.push({
+            kind: 'rectangles',
+            rects: [
+              { w, h },
+              { w: w2, h: byAround },
+            ],
+            around: 2 * (w + h),
+            area: '?',
+          });
+      }
+  return out.filter((s) => stimulusSpecSchema.safeParse(s).success);
+}
+
+/** Every pair of told sides in a picture, with their drawn lengths. */
+function toldSides(spec: RectanglesSpec, l: RectanglesLayout): [number, number][] {
+  return spec.rects.flatMap((r, i) => {
+    const d = l.rects[i] as Box;
+    return [
+      ...(r.w === '?' ? [] : [[r.w, d.w] as [number, number]]),
+      ...(r.h === '?' ? [] : [[r.h, d.h] as [number, number]]),
+    ];
+  });
+}
+
+describe('rectangles: shaped like their numbers, not to scale', () => {
+  it('of any two told sides, the longer is drawn 1.2 times as long, 1.6 at double; equal equal', () => {
+    let checked = 0;
+    for (const spec of [...singles(), ...pairs()]) {
+      const l = layoutRectangles(spec);
+      const sides = toldSides(spec, l);
+      for (const [a, da] of sides)
+        for (const [b, db] of sides) {
+          if (a === b) expect(Math.abs(da - db), key(spec)).toBeLessThan(1e-9);
+          if (a >= b) continue;
+          checked += 1;
+          expect(db / da, key(spec)).toBeGreaterThanOrEqual((b >= 2 * a ? 1.6 : 1.2) - 1e-9);
+        }
+    }
+    expect(checked).toBeGreaterThan(5000);
   });
 
-  it('two rectangles: side by side and apart, tops level, each side said once', () => {
-    const spec: RectanglesSpec = {
+  it('the 3 by 4 and 2 by 6 read as two shapes: taller than wide, the 2 by 6 the thinner', () => {
+    const l = layoutRectangles({
       kind: 'rectangles',
       rects: [
-        { w: 4, h: 10 },
-        { w: 6, h: 9 },
+        { w: 3, h: 4 },
+        { w: 2, h: 6 },
       ],
-    };
-    const l = layoutRectangles(spec);
-    const [a, b] = l.rects as [(typeof l.rects)[0], (typeof l.rects)[0]];
-    expect(a.y).toBe(b.y);
-    expect(b.x - (a.x + a.w)).toBe(RECT_PAIR_GAP);
-    expect(l.labels.map((x) => x.text).sort()).toEqual(['10', '4', '6', '9']);
-    expect(l.tags).toEqual([]);
-    expect(l.areas).toEqual([]);
-    expect(describeRectangles(spec, t)).toContain('ui.widget.rects.two');
+      around: '?',
+      area: 12,
+    });
+    const [a, b] = l.rects as [Box, Box];
+    expect(a.h / a.w).toBeGreaterThanOrEqual(1.2 - 1e-9);
+    expect(b.h / b.w).toBeGreaterThanOrEqual(1.6 - 1e-9);
   });
 
-  it('two compared (MEA.14): the told measure on both, the "?" on the second, all apart', () => {
-    let checked = 0;
+  it('a "?" side is drawn the same whatever it hides, never equal to its told side', () => {
     for (let w = 1; w <= RECT_SIDE_MAX; w += 1) {
-      for (let h = 1; h <= RECT_SIDE_MAX; h += 1) {
-        for (const w2 of [1, 2, 5, 12, RECT_SIDE_MAX]) {
-          // Kept alike: the distance around (h2 = w + h - w2) or the squares inside (w h / w2).
-          const specs: RectanglesSpec[] = [
-            {
-              kind: 'rectangles',
-              rects: [
-                { w, h },
-                { w: w2, h: w + h - w2 },
-              ],
-              around: 2 * (w + h),
-              area: '?',
-            },
-            {
-              kind: 'rectangles',
-              rects: [
-                { w, h },
-                { w: w2, h: (w * h) / w2 },
-              ],
-              around: '?',
-              area: w * h,
-            },
-          ];
-          for (const spec of specs) {
-            const h2 = spec.rects[1]?.h as number;
-            if (!Number.isInteger(h2) || h2 < 1 || h2 > RECT_SIDE_MAX) continue;
-            expect(stimulusSpecSchema.safeParse(spec).success, JSON.stringify(spec)).toBe(true);
-            checked += 1;
-            const l = layoutRectangles(spec);
-            const told = typeof spec.area === 'number' ? l.areas : l.tags;
-            const asked = typeof spec.area === 'number' ? l.tags : l.areas;
-            expect(told.map((m) => m.asked)).toEqual([false, false]);
-            expect(asked.map((m) => m.asked)).toEqual([true]);
-            const [a, b] = l.rects as [(typeof l.rects)[0], (typeof l.rects)[0]];
-            // The "?" is the second rectangle's: under it or inside it.
-            expect((asked[0] as (typeof asked)[0]).x).toBe(b.x);
-            for (const box of [...l.rects, ...l.labels, ...l.tags])
-              expect(inside(box, l), JSON.stringify(spec)).toBe(true);
-            const marks = [...l.labels, ...l.tags];
-            for (const [i, m] of marks.entries()) {
-              for (const n of marks.slice(i + 1))
-                expect(overlap(m, n), JSON.stringify(spec)).toBe(false);
-              for (const rect of l.rects)
-                expect(overlap(m, rect), JSON.stringify(spec)).toBe(false);
-            }
-            // A number inside fits its rectangle; the two stand apart.
-            for (const m of l.areas) expect(m.w).toBeGreaterThanOrEqual(numeralW(m.text) + 16);
-            expect(b.x - (a.x + a.w)).toBeGreaterThanOrEqual(RECT_PAIR_GAP);
-          }
-        }
+      const drawn = new Set<string>();
+      for (let around = 4; around <= 80; around += 2) {
+        const spec: RectanglesSpec = { kind: 'rectangles', rects: [{ w, h: '?' }], around };
+        if (!stimulusSpecSchema.safeParse(spec).success) continue;
+        const [r] = layoutRectangles(spec).rects as [Box & { asked?: string }];
+        expect(r.asked).toBe('h');
+        expect(r.h / r.w).toBeCloseTo(RECT_ASKED_RATIO);
+        drawn.add(`${r.w}x${r.h}`);
+      }
+      expect(drawn.size, `w ${w}`).toBe(1);
+    }
+  });
+
+  it('numerals stay readable on the smallest box (34 px) and on the iPad (40 px)', () => {
+    for (const spec of [...singles(), ...pairs()]) {
+      const l = layoutRectangles(spec);
+      expect(numeralPx(l, SMALL), key(spec)).toBeGreaterThanOrEqual(34);
+      expect(numeralPx(l, IPAD), key(spec)).toBeGreaterThanOrEqual(40);
+    }
+  });
+
+  it('a numeral never widens a rectangle: inside it only where it fits, else on a tag', () => {
+    for (const spec of [...singles(), ...pairs()]) {
+      const l = layoutRectangles(spec);
+      for (const a of l.areas) {
+        expect(a.w, key(spec)).toBeGreaterThanOrEqual(numeralW(a.text) + 8);
+        expect(a.h, key(spec)).toBeGreaterThanOrEqual(RECT_NUMERAL_PX + 8);
+      }
+      // A pair carries its number inside alike: both inside their rectangle, or both on a tag.
+      const onTags = l.tags.filter((m) => m.measure === 'inside').length;
+      expect(l.areas.length === 0 || onTags === 0, key(spec)).toBe(true);
+      // Every measure is drawn once a rectangle that carries it: inside, or on its tag.
+      const told = (v: number | '?' | undefined, two: boolean) =>
+        v === undefined ? 0 : two && v !== '?' ? 2 : 1;
+      const two = spec.rects.length > 1;
+      expect(l.areas.length + l.tags.filter((m) => m.measure === 'inside').length).toBe(
+        told(spec.area, two),
+      );
+      expect(l.tags.filter((m) => m.measure === 'around').length).toBe(told(spec.around, two));
+    }
+  });
+
+  it('every picture: inside its box, labels and tags apart from each other and the rectangles', () => {
+    for (const spec of [...singles(), ...pairs()]) {
+      const l = layoutRectangles(spec);
+      for (const b of [...l.rects, ...l.labels, ...l.tags])
+        expect(inside(b, l), key(spec)).toBe(true);
+      const marks = [...l.labels, ...l.tags];
+      for (const [i, a] of marks.entries()) {
+        for (const b of marks.slice(i + 1)) expect(overlap(a, b), key(spec)).toBe(false);
+        for (const r of l.rects) expect(overlap(a, r), key(spec)).toBe(false);
+      }
+      if (l.rects.length === 2) {
+        const [a, b] = l.rects as [Box, Box];
+        expect(a.y).toBe(b.y);
+        expect(b.x - (a.x + a.w)).toBeGreaterThanOrEqual(RECT_PAIR_GAP - 1e-9);
       }
     }
-    expect(checked).toBeGreaterThan(1000);
+  });
+
+  it('two compared (MEA.14): the told measure on both, the "?" on the second', () => {
+    for (const spec of pairs().filter((s) => s.area !== undefined)) {
+      const l = layoutRectangles(spec);
+      const marks = [...l.areas, ...l.tags];
+      const [, b] = l.rects as [Box, Box];
+      const asked = marks.filter((m) => m.asked);
+      expect(asked, key(spec)).toHaveLength(1);
+      expect((asked[0] as Box).x, key(spec)).toBeGreaterThanOrEqual(b.x);
+      expect(marks.filter((m) => !m.asked)).toHaveLength(2);
+    }
     const name = describeRectangles(
       {
         kind: 'rectangles',
@@ -149,6 +225,21 @@ describe('rectangles: not to scale, in order', () => {
     );
     expect(name).toContain('ui.widget.rects.area-each{"n":"24"}');
     expect(name).toContain('ui.widget.rects.around-second{"n":"ui.widget.missing"}');
+  });
+
+  it('two rectangles: each side said once', () => {
+    const spec: RectanglesSpec = {
+      kind: 'rectangles',
+      rects: [
+        { w: 4, h: 10 },
+        { w: 6, h: 9 },
+      ],
+    };
+    const l = layoutRectangles(spec);
+    expect(l.labels.map((x) => x.text).sort()).toEqual(['10', '4', '6', '9']);
+    expect(l.tags).toEqual([]);
+    expect(l.areas).toEqual([]);
+    expect(describeRectangles(spec, t)).toContain('ui.widget.rects.two');
   });
 
   it('the contract refuses what is not drawn: a side past 20, a "?" with no number around', () => {
