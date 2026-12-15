@@ -266,6 +266,30 @@ export const OpenTapeWidestAndSmallest: Story = {
   },
 };
 
+const tenParts: Bar = {
+  kind: 'bar-model',
+  parts: Array.from({ length: 10 }, () => '?' as const),
+  whole: 100,
+};
+/** MUL.10.t5's most: 100 shared among 10, blank equal parts and one "?" over the first. */
+export const EqualPartsTen: Story = {
+  globals: { ageMode: 'k' },
+  render: () => <StimulusView spec={tenParts} maxWidth={366} maxHeight={218} />,
+  play: async ({ canvasElement }) => {
+    const pic = pictureIn(canvasElement, '.ni-bar');
+    await numeralsLegible(pic, '.ni-bar__whole');
+    const pieces = [...pic.querySelectorAll<HTMLElement>('.ni-bar__piece')];
+    await expect(pieces).toHaveLength(10);
+    for (const p of pieces) await expect(p.textContent).toBe('');
+    const asked = [...pic.querySelectorAll('.ni-bar__whole')].map((w) => w.textContent);
+    await expect(asked.sort()).toEqual(['100', '?']);
+    // The whole and the 10 parts are said by the prompt (and here 10 is the answer too).
+    await says(nameOf(pic), 100);
+    // Laid out in 366 px, not scaled: the whole's numeral stays 48 px.
+    await expect(pic.offsetWidth).toBeLessThanOrEqual(366);
+  },
+};
+
 // ---------- picture graph ----------
 
 type Chart = Extract<StimulusSpec, { kind: 'chart' }>;
