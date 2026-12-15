@@ -337,6 +337,42 @@ ui.widget.jumps:
 ui.widget.jumps-mixed:
   text: "A number line. From {start}, jumps of {sizes}."
   level: K
+# #238: the number line's and number bond's accessible names (kit pictureNames.ts): every number
+# the picture writes, and a "?" said as missing, never the number it hides. Text only (no clip):
+# a screen reader reads them.
+ui.widget.line.intro:
+  text: "A number line."
+  level: K
+ui.widget.line.numbers:
+  text: "It shows {list}."
+  level: K
+ui.widget.line.span:
+  text: "It shows {first} to {last}, every {step}."
+  level: K
+ui.widget.line.marks:
+  text: "The marks show {list}."
+  level: K
+ui.widget.line.missing.one:
+  text: "One mark is a missing number."
+  level: K
+ui.widget.line.missing.many:
+  text: "{count} marks are missing numbers."
+  level: K
+ui.widget.bondpic.intro:
+  text: "A number bond."
+  level: K
+ui.widget.bondpic.parts:
+  text: "The parts are {parts}."
+  level: K
+ui.widget.bondpic.whole:
+  text: "The whole is {whole}."
+  level: K
+ui.widget.bondpic.whole-missing:
+  text: "The whole is missing."
+  level: K
+ui.widget.missing:
+  text: "a missing number"
+  level: K
 # A bar model's accessible name (kit barModel.ts describeBarModel): the told numbers and "?",
 # never the unknown and never an operation word.
 ui.widget.bar.whole:
