@@ -373,7 +373,7 @@ function misfits(stage: HTMLElement): string[] {
 /** The stage's room and the size of each part of the widget's root (in a failure's message). */
 function describeParts(): string {
   const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-  const root = stage?.querySelector<HTMLElement>('.ni-widget')?.firstElementChild;
+  const root = stage?.querySelector<HTMLElement>('.ni-widget > .ni-widget__work, .ni-widget:not([data-spoken])')?.firstElementChild;
   if (!stage || !(root instanceof HTMLElement)) return 'no widget';
   const size = (el: Element) => {
     const r = el.getBoundingClientRect();
@@ -397,7 +397,7 @@ async function measure(templateId: string): Promise<string[]> {
     if (!stage || !widget || widget.querySelector('.ni-widget__loading, [data-judging]')) {
       continue;
     }
-    const r = widget.firstElementChild?.getBoundingClientRect();
+    const r = (widget.querySelector(':scope > .ni-widget__work') ?? widget).firstElementChild?.getBoundingClientRect();
     const now = [stage.scrollHeight, stage.scrollWidth, r?.width, r?.height, r?.top].join();
     same = now === last ? same + 1 : 0;
     last = now;
@@ -3176,7 +3176,7 @@ describe.each(FIT_VIEWPORTS)('every lesson fits the pier at %s', (viewport: FitV
         );
         if (known && misfit.length === 0) fitsAgain.push(known.example);
         const stageEl = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-        const rootEl = stageEl?.querySelector<HTMLElement>('.ni-widget')?.firstElementChild;
+        const rootEl = stageEl?.querySelector<HTMLElement>('.ni-widget > .ni-widget__work, .ni-widget:not([data-spoken])')?.firstElementChild;
         if (misfit.length === 0 && stageEl && rootEl) {
           const pad = 2 * Number.parseFloat(getComputedStyle(stageEl).paddingTop);
           const spare = stageEl.clientHeight - pad - rootEl.getBoundingClientRect().height;

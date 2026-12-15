@@ -177,7 +177,7 @@ async function settle(what: string) {
     const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
     const widget = stage?.querySelector<HTMLElement>('.ni-widget');
     if (!stage || !widget || widget.querySelector('.ni-widget__loading, [data-judging]')) continue;
-    const r = widget.firstElementChild?.getBoundingClientRect();
+    const r = (widget.querySelector(':scope > .ni-widget__work') ?? widget).firstElementChild?.getBoundingClientRect();
     const table = document.querySelector('[data-testid="market-table"]')?.getBoundingClientRect();
     const now = [
       stage.clientWidth,

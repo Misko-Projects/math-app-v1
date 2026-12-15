@@ -126,6 +126,7 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
     it(`${t.id} (${t.format})`, () => {
       const row = NO_SLOT_AUDIT[t.id];
       let saysDigits = false;
+      let unshown = 0;
       for (const item of items(t)) {
         const said = saidNumbers(item.prompt.text);
         if (said.length) saysDigits = true;
@@ -138,7 +139,10 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
         ]);
         const missing = said.filter((s) => !shown.has(s));
         // A (b) row of a format not converted yet is listed "not yet shown" by its id.
-        if (row?.notYet) continue;
+        if (row?.notYet) {
+          if (missing.length) unshown += 1;
+          continue;
+        }
         expect(missing, `${t.id} seed ${item.seed}: "${item.prompt.text}"`).toEqual([]);
         if (!card) continue;
         // The card: a valid card, only on a card format, saying only what the prompt says…
@@ -159,7 +163,12 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
       if (!row) return;
       expect(row.format).toBe(t.format);
       const carded = items(t).filter((i) => i.widget.said).length;
-      if (row.notYet) expect(carded, `${t.id}: not yet shown`).toBe(0);
+      if (row.notYet) {
+        expect(carded, `${t.id}: not yet shown`).toBe(0);
+        // Once its numbers are on screen, it leaves the list: the list only shrinks.
+        expect(unshown, `${t.id}: now shows what it says; take it off the list`).toBeGreaterThan(0);
+        expect(row.proposal, `${t.id}: a proposal for its card`).toBeTruthy();
+      }
       else if (row.group === 'b') expect(carded, `${t.id}: a card on every seed`).toBe(SEEDS);
       else expect(carded, `${t.id}: group ${row.group} has no card`).toBe(0);
       if (row.group === 'c') expect(STAYS_SPOKEN[t.id]).toBeDefined();

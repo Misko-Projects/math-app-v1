@@ -13,6 +13,8 @@ export interface NoSlotRow {
   note: string;
   /** A (b) row whose format does not show the card yet. */
   notYet?: true;
+  /** For a `notYet` row: what its card would need (the follow-up's starting point). */
+  proposal?: string;
 }
 
 export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
@@ -467,78 +469,91 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
     group: 'b',
     note: 'not yet shown: says 8 ("Cut it into 8 equal parts. Then fill one part.")',
     notYet: true,
+    proposal: 'count 8 + a strip-in-equal-parts picture',
   },
   'FRA.03.t2': {
     format: 'fraction-cut',
     group: 'b',
     note: 'not yet shown: says 3 ("Cut the strip into 3 equal parts. Then fill one part.")',
     notYet: true,
+    proposal: 'count 3 + a strip-in-equal-parts picture',
   },
   'FRA.07.t3': {
     format: 'fraction-cut',
     group: 'b',
     note: 'not yet shown: says 4 ("Cut it into 4 parts that are all the same size.")',
     notYet: true,
+    proposal: 'count 4 + a strip-in-equal-parts picture',
   },
   'FRA.09.t1': {
     format: 'fraction-cut',
     group: 'b',
     note: 'not yet shown: says 4, 2 ("Cut it into 4 equal parts. Then fill 2 parts.")',
     notYet: true,
+    proposal: 'count 4 + equal-parts picture, count 2 + filled-part picture',
   },
   'GEO.03.t2': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 6 ("Find every shape with 6 sides.")',
     notYet: true,
+    proposal: 'count 6 + a marked-side picture',
   },
   'GEO.08.t5': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 3 ("Find every shape with 3 sides.")',
     notYet: true,
+    proposal: 'count 3 + a marked-side picture',
   },
   'GEO.09.t3': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 3 ("Find every shape with 3 straight sides.")',
     notYet: true,
+    proposal: 'count 3 + a marked-straight-side picture',
   },
   'GEO.12.t1': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 2 ("Find every solid with 2 flat faces.")',
     notYet: true,
+    proposal: 'count 2 + a flat-face picture',
   },
   'GEO.12.t2': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 6 ("Find every shape with 6 flat faces.")',
     notYet: true,
+    proposal: 'count 6 + a flat-face picture',
   },
   'GEO.13.t1': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 4 ("Tap every shape with 4 square corners.")',
     notYet: true,
+    proposal: 'count 4 + a square-corner picture',
   },
   'GEO.15.t1': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 4 ("Find every shape with 4 square corners.")',
     notYet: true,
+    proposal: 'count 4 + a square-corner picture',
   },
   'GEO.16.t3': {
     format: 'shape-sort',
     group: 'b',
     note: 'not yet shown: says 4 ("Find every shape with 4 sides.")',
     notYet: true,
+    proposal: 'count 4 + a marked-side picture',
   },
   'GEO.04.t1': {
     format: 'area-tiles',
     group: 'b',
     note: 'not yet shown: says 3, 4 ("Split the rectangle into 3 rows and 4 columns of equal squares.")',
     notYet: true,
+    proposal: 'count 3 + rows picture, count 4 + columns picture',
   },
   'MEA.20.t1': { format: 'area-tiles', group: 'a', note: 'the sides are labelled' },
   'MDA.03.t1': {
@@ -616,6 +631,7 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
     group: 'b',
     note: 'not yet shown: says 27 ("It is 27 units all the way around. How long is the side with the quest")',
     notYet: true,
+    proposal: 'number 27 + an all-the-way-around picture',
   },
   'MON.02.t1': { format: 'coin-pay', group: 'b', note: 'card "79¢" (widest "79¢")' },
   'MON.04.t1': { format: 'coin-pay', group: 'b', note: 'card "30¢" (widest "30¢")' },
@@ -637,12 +653,14 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
     group: 'b',
     note: 'not yet shown: says 2 ("Make 4 groups of 2. How many in all?")',
     notYet: true,
+    proposal: 'count 4 + groups picture, count 2 + in-each picture',
   },
   'MUL.04.t1': {
     format: 'equal-groups',
     group: 'b',
     note: 'not yet shown: says 6, 6 ("Make 2 groups of 6. That is 2 times 6. How many in all?")',
     notYet: true,
+    proposal: 'count 2 + groups picture, count 6 + in-each picture',
   },
   'MUL.05.t2': {
     format: 'equal-groups',
@@ -664,30 +682,35 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
     group: 'b',
     note: 'not yet shown: says 2, 18 ("2 groups of 9 make 18. Here is one more group. How many in all?")',
     notYet: true,
+    proposal: 'count 2 + groups picture, count 9 + in-each picture, = 18',
   },
   'MUL.16.t1': {
     format: 'equal-groups',
     group: 'b',
     note: 'not yet shown: says 5, 5 ("5 times 2 times 2. Do 5 times 2 first: that is one group. How many in ")',
     notYet: true,
+    proposal: '5 × 2 × 2 with a group bracket over 5 × 2',
   },
   'MUL.21.t1': {
     format: 'equal-groups',
     group: 'b',
     note: 'not yet shown: says 2 ("Make groups of 2. How many groups can you make?")',
     notYet: true,
+    proposal: 'count 2 + in-each-group picture',
   },
   'MUL.22.t1': {
     format: 'equal-groups',
     group: 'b',
     note: 'not yet shown: says 4 ("Put 16 shells into groups of 4. How many groups can you make?")',
     notYet: true,
+    proposal: '16 + count 4 + in-each-group picture',
   },
   'MUL.03.t1': {
     format: 'array-build',
     group: 'b',
     note: 'not yet shown: says 4, 2 ("Make 4 rows of 2.")',
     notYet: true,
+    proposal: 'count 4 + rows picture, count 2 + in-each-row picture',
   },
   'MUL.04.t2': {
     format: 'array-build',
@@ -699,18 +722,21 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
     group: 'b',
     note: 'not yet shown: says 3, 12 ("Make 3 equal rows with 12 crabs in all.")',
     notYet: true,
+    proposal: 'count 3 + rows picture, 12 + all picture',
   },
   'MUL.18.t1': {
     format: 'array-build',
     group: 'b',
     note: 'not yet shown: says 3, 9 ("Make 3 equal rows with 9 fish in all.")',
     notYet: true,
+    proposal: 'count 3 + rows picture, 9 + all picture',
   },
   'PUZ.08.t1': {
     format: 'array-build',
     group: 'b',
     note: 'not yet shown: says 16 ("Make a garden of 16 squares a new way. A garden turned on its side is ")',
     notYet: true,
+    proposal: 'count 16 + a square picture',
   },
   'TIM.01.t1': { format: 'clock-set', group: 'b', note: 'card "6:00" (widest "10:00")' },
   'TIM.02.t1': { format: 'clock-set', group: 'b', note: 'card "6:55" (widest "11:05")' },
