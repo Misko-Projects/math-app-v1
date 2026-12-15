@@ -323,6 +323,10 @@ function treatProblems(what: string): string[] {
   const out: string[] = [];
   const treats = one('[data-testid="home-treats"]');
   if (!treats) return [`${what}: no treats row`];
+  // The parcel's nudge (a short wobble every few seconds) tilts its box while it runs: measured
+  // at rest, with every finite animation finished first.
+  for (const a of document.getAnimations())
+    if (a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY) a.finish();
   const buttons = [...all('button', treats), ...all('.ni-home-top button')];
   const captions = [...all('.ni-caption', treats), ...all('.ni-home-top .ni-caption')];
   for (const c of captions) {

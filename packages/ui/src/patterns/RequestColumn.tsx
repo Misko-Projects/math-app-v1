@@ -63,7 +63,7 @@ const GAP = 12;
  * More room over the recommended card when another stands above it: the place's caption under
  * that one stays 6 px clear of the glow's ring (`.ni-card + .ni-card` in primitives.css).
  */
-const GLOW_ROOM = 6;
+const GLOW_ROOM = 5;
 /** The parent gate's corner button beside the column's foot, in px (it is 64 in every mode). */
 const GATE = 64;
 /** The least a counted picture is drawn at, in px (06 §4). */
