@@ -642,8 +642,8 @@ export default function CollectionBook({ gameData, island, onClose }: Collection
             </div>
           </div>
           <div
-            // 12 px clear of the tabs' rings and of "Go back" (8 px more than the book's gap).
-            className="mt-2 grid min-h-0 flex-1 gap-3"
+            // 12 px clear of the tabs' rings and of "Go back"'s line (4 px more than the book's gap).
+            className="mt-1 grid min-h-0 flex-1 gap-3"
             role="tabpanel"
             aria-label={text(CHAPTER_LABEL[chapter])}
             data-testid="book-chapter"

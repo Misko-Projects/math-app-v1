@@ -451,7 +451,8 @@ function bookProblems(what: string): string[] {
   const goBack = close?.parentElement?.querySelector('.ni-caption');
   for (const el of [close, goBack]) {
     if (!el) continue;
-    const b = el === close ? painted(el) : textBox(el);
+    // "Go back" by its line box: it has no descender, so its letters end above the line's foot.
+    const b = el === close ? painted(el) : box(el);
     const air = top - b.bottom;
     if (air < BOOK_GAP - SLACK)
       out.push(`${what}: "${label(el)}" ${air.toFixed(1)} px over the first tile`);
