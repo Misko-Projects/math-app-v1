@@ -200,7 +200,7 @@ describe('K27: the card schema rejects what the rail cannot draw', () => {
   it('takes the widest cards the content makes', () => {
     expect(ok(spokenCard('{n} {place}', { n: 587236, place: 100000 }))).toBe(true);
     expect(ok(spokenCard('{a} + {b} + {c}', { a: 40, b: 27, c: 12 }))).toBe(true);
-    expect(ok(spokenCard('${cents}', { cents: 110 }))).toBe(true);
+    expect(ok(spokenCard('$' + '{cents}', { cents: 110 }))).toBe(true);
     expect(ok(spokenCard('-{m}@min', { m: 55 }))).toBe(true);
   });
   it('rejects an empty card, a sign alone, too many tokens, numbers or characters', () => {

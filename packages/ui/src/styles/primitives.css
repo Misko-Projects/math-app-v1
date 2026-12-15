@@ -1233,6 +1233,34 @@ button.ni-number {
   min-height: min(360px, 100%);
 }
 
+/*
+ * K27 (#240): the rail. A widget whose item says numbers it cannot draw gets the spoken-number card
+ * (kit/SpokenCardView) beside its work area, the same place in every format; the widget measures
+ * the room that is left (`.ni-widget__work` is its host).
+ */
+.ni-widget[data-spoken] {
+  gap: 12px;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.ni-widget__rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+.ni-widget__work {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: safe center;
+  justify-content: safe center;
+  min-width: 0;
+  height: 100%;
+}
+
 .ni-widget__loading {
   width: 100%;
   height: 100%;

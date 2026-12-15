@@ -52,9 +52,9 @@ function numberOf(ref: string, vars: Vars, pattern: string): number {
 
 const REF = String.raw`(\{\w+\}|\d+)`;
 const MOVE = new RegExp(String.raw`^([+\-${MINUS}±])${REF}(?::\{(\w+)\})?(@min)?$`);
-const CENTS = new RegExp(String.raw`^${REF}¢$`);
+const CENTS = new RegExp(`^${REF}¢$`);
 const DOLLARS = new RegExp(String.raw`^\$${REF}$`);
-const COUNT = new RegExp(String.raw`^${REF}@(rectangle|square|cell)$`);
+const COUNT = new RegExp(`^${REF}@(rectangle|square|cell)$`);
 const NUM = new RegExp(String.raw`^${REF}(/100)?(\^\{\w+\})?$`);
 
 function token(word: string, vars: Vars, pattern: string): SpokenToken {

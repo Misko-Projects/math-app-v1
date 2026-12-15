@@ -29,7 +29,7 @@ export function cardNumbers(card: SpokenCard | undefined): string[] {
         return [`${k.h}:${String(k.m).padStart(2, '0')}`];
       case 'count':
         return [String(k.v)];
-      case 'sign':
+      default:
         return [];
     }
   });
@@ -139,7 +139,7 @@ export function drawnNumbers(w: WidgetConfig): Set<string> {
       if (w.sideLabels) add(w.region.w, w.region.h);
       break;
     case 'array-build':
-      if (w.mode === 'read') add(w.rows, w.cols, w.rows * w.cols);
+      if (w.mode === 'read') add(w.rows, w.cols, (w.rows ?? 0) * (w.cols ?? 0));
       for (const pair of w.found ?? []) add(...pair);
       break;
     case 'equal-groups':
