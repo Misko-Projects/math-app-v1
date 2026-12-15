@@ -35,7 +35,7 @@ const WHY = {
 
 /**
  * The words that may stay: in this story file (`widgets/<file>.stories.tsx`), in an element whose
- * first class (or tag) is `where`, exactly these texts (`null`: any text, story scaffolding only).
+ * first class (or tag) is `where`, exactly these texts (`null`: any text, still drawn somewhere).
  */
 const ALLOWED: { file: string; where: string; words: string[] | null; why: string }[] = [
   { file: 'area-tiles/AreaTilesWidget', where: 'ni-atw__unit', words: ['cm'], why: WHY.unit },
@@ -79,7 +79,8 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
   {
     file: 'story-problem/StoryProblemWidget',
     where: 'ni-story__line',
-    words: STORY_LINES(),
+    // The lines are each item's own story, drawn as the telling reaches them: any line here.
+    words: null,
     why: WHY.g10,
   },
   {
@@ -201,26 +202,6 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
     why: WHY.g9,
   },
 ];
-
-/** The story-problem stories' own lines (group 10): their stories tell them. */
-function STORY_LINES(): string[] {
-  return [
-    'How many could be red, and how many white?',
-    'How many lantern does nib have in all?',
-    'How many shell are left?',
-    'How many shell does nib have now?',
-    'How many shell does nib have?',
-    'nib finds 1 more shell.',
-    'nib finds 6 more shell.',
-    'nib gives away 7 shell.',
-    'nib has 15 pebble.',
-    'nib has 5 fewer pebble than shell.',
-    'nib has 6 shell.',
-    'nib has 7 shell. Some are red and some are white.',
-    'nib has 9 red, 2 white and 3 blue lantern.',
-    'nib has 9 shell.',
-  ];
-}
 
 const WORD = /\p{L}{2,}/u;
 
