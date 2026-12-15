@@ -151,7 +151,7 @@ function KnifeIcon({ angle }: { angle: number }) {
 }
 
 /** The fill drop: a sea-deep drop with a solid outline (what a filled part looks like). */
-function FillIcon() {
+export function FillIcon() {
   return (
     <svg viewBox="0 0 48 48" className="ni-fcut__fill-icon" aria-hidden="true" focusable="false">
       <path

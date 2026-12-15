@@ -70,6 +70,25 @@ type Config = ConfigFor<'clock-set'>;
 type Hand = 'hour' | 'minute';
 type Item = 'hand-minute' | 'hand-hour';
 
+/** The picture on a hand's button: the long (minute) or the short (hour) hand. */
+export function HandIcon({ hand }: { hand: Hand }) {
+  return (
+    <svg className="ni-cset__handicon" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      {hand === 'minute' ? (
+        <path d="M6 34L31 9" className="ni-cset__icon-minute" />
+      ) : (
+        <path d="M10 30L23 17" className="ni-cset__icon-hour" />
+      )}
+      <circle
+        cx={hand === 'minute' ? 6 : 10}
+        cy={hand === 'minute' ? 34 : 30}
+        r="4"
+        className="ni-cset__icon-pin"
+      />
+    </svg>
+  );
+}
+
 /** Degrees clockwise from 12 of a point relative to the face's centre. */
 const angleOf = (dx: number, dy: number) => ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
 
@@ -422,24 +441,7 @@ export function ClockSetWidget({
             .join(' ')}
           data-hand={hand}
         >
-          <svg
-            className="ni-cset__handicon"
-            viewBox="0 0 40 40"
-            aria-hidden="true"
-            focusable="false"
-          >
-            {hand === 'minute' ? (
-              <path d="M6 34L31 9" className="ni-cset__icon-minute" />
-            ) : (
-              <path d="M10 30L23 17" className="ni-cset__icon-hour" />
-            )}
-            <circle
-              cx={hand === 'minute' ? 6 : 10}
-              cy={hand === 'minute' ? 34 : 30}
-              r="4"
-              className="ni-cset__icon-pin"
-            />
-          </svg>
+          <HandIcon hand={hand} />
           {/* `ni-pick__face`: the kit's invite hand keeps clear of the name (INVITE_GLYPH_SELECTOR). */}
           <span className="ni-pick__face ni-cset__handlabel">{handName(hand)}</span>
         </span>

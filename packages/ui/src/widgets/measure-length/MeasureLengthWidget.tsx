@@ -1153,7 +1153,7 @@ function InchPartsEntry({
   );
 }
 
-function UndoIcon() {
+export function UndoIcon() {
   return (
     <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true" focusable="false">
       <path

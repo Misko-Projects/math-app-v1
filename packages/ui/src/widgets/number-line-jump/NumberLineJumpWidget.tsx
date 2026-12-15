@@ -343,7 +343,7 @@ function HopArrow({ back }: { back: boolean }) {
 }
 
 /** Take back the last hop: a curling-back arrow (not a left arrow, which means a backward hop). */
-function UndoIcon() {
+export function UndoIcon() {
   return (
     <svg
       viewBox="0 0 48 48"
