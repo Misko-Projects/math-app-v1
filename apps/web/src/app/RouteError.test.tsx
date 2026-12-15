@@ -42,11 +42,13 @@ describe('<RouteError>', () => {
   });
 
   it.each([
-    ['has opened', false],
-    ['is still loading', true],
-  ])(
+    ['has opened', 'opened'],
+    ['is still loading', 'loading'],
+    ['is reached but not yet drawn', 'reached'],
+  ] as const)(
     'a route left while the server is asked is never reloaded by a late answer (the island %s)',
-    async (_, slow) => {
+    async (_, when) => {
+      const slow = when === 'loading';
       sessionStorage.removeItem(RELOAD_MARK);
       let answer: (r: Response) => void = () => {};
       const probe = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
@@ -80,14 +82,26 @@ describe('<RouteError>', () => {
         await vi.waitFor(() => expect(probe).toHaveBeenCalled());
         expect(screen.queryByTestId('route-error')).toBeNull();
         // The child goes back to the island; the server answers before or after it opens.
+        // `reached`: the answer comes the moment the router is idle at the island, before the
+        // screen has re-rendered for it.
+        const off = router.subscribe((state) => {
+          if (
+            when === 'reached' &&
+            state.navigation.state === 'idle' &&
+            state.location.pathname === '/'
+          )
+            answer(new Response(null, { status: 200 }));
+        });
         const back = router.navigate(-1);
-        if (slow) {
+        if (when === 'reached') await back;
+        else if (slow) {
           // Answered before the screen re-renders for the navigation: the router's state decides.
           await vi.waitFor(() => expect(router.state.navigation.state).toBe('loading'));
         } else {
           await back;
           expect(await screen.findByText('the island')).toBeTruthy();
         }
+        off();
         answer(new Response(null, { status: 200 }));
         await new Promise((r) => setTimeout(r, 0));
         expect(reload).not.toHaveBeenCalled();

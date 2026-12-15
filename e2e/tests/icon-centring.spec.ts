@@ -50,6 +50,8 @@ function measure(page: Page): Promise<{ buttons: Measured[]; discs: Measured[] }
         const r = n.getBoundingClientRect();
         if (r.width <= 0 && r.height <= 0) continue;
         const style = getComputedStyle(n);
+        // Only what is drawn: a shape hidden by its style is not seen.
+        if (style.visibility === 'hidden' || style.display === 'none') continue;
         const stroked = style.stroke !== 'none' && style.stroke !== '';
         const m = stroked ? n.getScreenCTM() : null;
         const half = stroked

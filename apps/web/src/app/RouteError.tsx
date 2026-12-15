@@ -31,22 +31,21 @@ export function RouteError() {
   const canGoHome = !useMatches().some((match) => match.handle === FIRST_RUN_HOME);
   // A part that could not be imported (a deploy since the page opened): reload once, quietly.
   const [reloading, setReloading] = useState(() => reloadsFor(error));
-  // The router, to ask when the answer comes whether it is on its way to another route (the
-  // browser's Back, whose destination may still be loading while this screen stays up). Its
-  // state is read then, not from the last render, which can lag behind a navigation.
+  // The router, asked when the answer comes, not from the last render (which can lag behind a
+  // navigation): the browser's Back may be loading its destination, or be there already, while
+  // this screen is still up.
   const router = useContext(UNSAFE_DataRouterContext)?.router;
   useEffect(() => {
-    // While the server is asked (4 s at most) the screen is blank. A route left meanwhile, or
-    // being left, is never reloaded by a late answer.
-    let live = reloading;
-    if (live)
+    // While the server is asked (4 s at most) the screen is blank. A late answer reloads only a
+    // router still idle at the location that failed: never a route left, being left, or just
+    // arrived at. (Every route here is under the data router; without one nothing reloads.)
+    const at = router?.state.location.key;
+    if (reloading)
       void canReach().then((ok) => {
-        const idle = !router || router.state.navigation.state === 'idle';
-        if (live && !(ok && idle && reloadOnce())) setReloading(false);
+        const s = router?.state;
+        if (!(ok && s?.navigation.state === 'idle' && s.location.key === at && reloadOnce()))
+          setReloading(false);
       });
-    return () => {
-      live = false;
-    };
   }, [reloading, router]);
   const detail = error instanceof Error ? error.message : String(error ?? '');
   // Blank (the page is sand) until the answer comes.
