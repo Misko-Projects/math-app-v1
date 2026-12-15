@@ -7163,10 +7163,12 @@ describe.each(GRADE34_VIEWPORTS)(
           const picScale = pic.offsetWidth > 0 ? r.width / pic.offsetWidth : 1;
           const drawnPx = (el: HTMLElement) =>
             Number.parseFloat(getComputedStyle(el).fontSize) * picScale;
+          // A rectangle's numerals (#239): 34 px at 960 × 600, 40 px on the larger screens.
+          const least = c.pic === '.ni-rects' ? (viewport === '960x600' ? 34 : 40) : floor;
           for (const [i, el] of numerals.entries()) {
             expect
               .soft(drawnPx(el), `${at}: "${el.textContent}"; ${sizes}; ${describeParts()}`)
-              .toBeGreaterThanOrEqual(floor - 0.05);
+              .toBeGreaterThanOrEqual(least - 0.05);
             const a = boxes[i] as DOMRect;
             for (const [j, b] of boxes.entries()) {
               if (j <= i || el.contains(numerals[j] as Node)) continue;

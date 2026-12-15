@@ -415,6 +415,8 @@ export const EqualPartsTen: Story = {
     await says(nameOf(pic), 100);
     await says(nameOf(pic), 10);
     await expect(nameOf(pic)).not.toMatch(/equal/i);
+    // The parts' amounts are not drawn, and the name says so (#239).
+    await expect(nameOf(pic)).toMatch(/The amount in each part is not drawn\./);
     // Laid out in 366 px, not scaled: the whole's numeral stays 48 px.
     await expect(pic.offsetWidth).toBeLessThanOrEqual(366);
   },

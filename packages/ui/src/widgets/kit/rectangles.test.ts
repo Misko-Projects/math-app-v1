@@ -50,21 +50,23 @@ function singles(): RectanglesSpec[] {
 }
 
 /**
- * Every two-rectangle picture the generators can draw: an L's parts (MEA.13.t3: 3–10, the part
- * added 1–6) and two compared (MEA.14.t3 keeps the squares inside, w and h 2–6 and w2 1–12;
+ * Every two-rectangle picture the generators can draw: an L's parts (MEA.13.t3: the box 3–10 by
+ * 3–10 less a notch 1–6 by 1–6, split as splitParts does) and two compared (MEA.14.t3 keeps the squares inside, w and h 2–6 and w2 1–12;
  * MEA.14.t4 the distance around, w2 1–10), the second's other side whole and 1–20.
  */
 function pairs(): RectanglesSpec[] {
   const out: RectanglesSpec[] = [];
   for (let w = 3; w <= 10; w += 1)
     for (let h = 3; h <= 10; h += 1)
-      for (let w2 = 1; w2 <= 6; w2 += 1)
-        for (let h2 = 1; h2 <= 6; h2 += 1)
+      for (let nw = 1; nw <= Math.min(6, w - 1); nw += 1)
+        for (let nh = 1; nh <= Math.min(6, h - 1); nh += 1)
+          // splitParts (packages/engine/src/generators/mea/area.ts): the box w × h with the
+          // nw × nh notch is (w − nw) × h beside nw × (h − nh).
           out.push({
             kind: 'rectangles',
             rects: [
-              { w, h },
-              { w: w2, h: h2 },
+              { w: w - nw, h },
+              { w: nw, h: h - nh },
             ],
           });
   for (let w = 2; w <= 6; w += 1)
