@@ -1,9 +1,9 @@
 // The hammer of the Build button and of the construction step. In the island's own chunk: the
 // build sheet is loaded when it opens.
 
-export function HammerIcon({ size = 48 }: { size?: number }) {
+export function HammerIcon({ size = 48, className }: { size?: number; className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
       <path d="M21 20 8 40" stroke="#8e6741" strokeWidth={6} strokeLinecap="round" />
       <path
         d="M14 12 30 6l10 14-8 4-4-6-8 4Z"

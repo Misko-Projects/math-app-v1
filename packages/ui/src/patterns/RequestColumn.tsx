@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { PlaceTagArt, placeArtId } from '../art/buildings/placeTag';
+import { PlaceTag, placeCrop } from '../art/buildings/placeTag';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
@@ -95,12 +95,6 @@ export function requestSizes(height: number, kindergarten: boolean) {
  * every one of them can be seen; how many the family is stands on its tag.
  */
 const FAMILY = 140;
-/**
- * The place's felt disc, and the window its building shows through: the disc inside its 3 px rim
- * (the stitch is drawn over the art), in px (#34).
- */
-const PLACE_TAG = 56;
-const PLACE_ART = 50;
 
 /** A Ten Turtle family (Ten Turtles, and a friend for the ones): its number is its name. */
 export function familyNumber(resident: PebblingSpec | null): number | null {
@@ -434,14 +428,12 @@ function RequestCard({
   // so it never lies over a picture); its name under it when captions show (as the buttons'). The
   // caption is not read out: the card's name ends with it.
   const disc =
-    request.place && placeArtId(request.place.art) ? (
-      <span
-        className="ni-place-tag"
+    request.place && placeCrop(request.place.art, request.place.stage) ? (
+      <PlaceTag
+        art={request.place.art}
+        stage={request.place.stage}
         data-place={request.place.art}
-        style={{ width: PLACE_TAG, height: PLACE_TAG }}
-      >
-        <PlaceTagArt art={request.place.art} stage={request.place.stage} size={PLACE_ART} />
-      </span>
+      />
     ) : null;
   // The row under the bubble is one band (#36, `.ni-card` in primitives.css): the friend, the
   // place's disc and the speaker each stand centred in it, so their centres share one line; the

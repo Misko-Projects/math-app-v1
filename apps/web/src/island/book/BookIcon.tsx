@@ -1,9 +1,16 @@
 // The Collection Book's button on the home (#25): a felt book, its cover stitched round, with a
 // little shell of pebbles on it. In the home's own bundle (it is tiny); the book itself is lazy.
 
-export function BookIcon({ size = 56 }: { size?: number }) {
+export function BookIcon({ size = 56, className }: { size?: number; className?: string }) {
   return (
-    <svg viewBox="0 0 56 56" width={size} height={size} aria-hidden="true" data-book-icon="">
+    <svg
+      viewBox="0 0 56 56"
+      width={size}
+      height={size}
+      className={className}
+      aria-hidden="true"
+      data-book-icon=""
+    >
       {/* the pages, cream, peeking out at the fore-edge */}
       <path
         d="M14 9h30a3 3 0 0 1 3 3v33a3 3 0 0 1-3 3H14Z"

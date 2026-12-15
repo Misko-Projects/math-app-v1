@@ -165,10 +165,10 @@ const FestivalDoneCard = lazy(() =>
 );
 
 /** The decorate button's picture: a flower in a pot. */
-function FlowerIcon({ size = 48 }: { size?: number }) {
+function FlowerIcon({ size = 48, className }: { size?: number; className?: string }) {
   return (
     // Felt (slice 9): each piece over its own same-hue edge, a running stitch on the pot's rim.
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+    <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden="true">
       <path d="M24 26v12" stroke="#4a6649" strokeWidth={4} strokeLinecap="round" />
       <g fill="#c5633d" stroke="#9d4a2b" strokeWidth={3} paintOrder="stroke">
         <circle cx={24} cy={10} r={6} />
@@ -205,10 +205,10 @@ function FlowerIcon({ size = 48 }: { size?: number }) {
   );
 }
 
-/** The island sign's picture: a flag on a pole. */
-function FlagIcon({ size = 48 }: { size?: number }) {
+/** The island sign's picture: a flag on a pole (its viewBox centred on what it draws, #36). */
+function FlagIcon({ size = 48, className }: { size?: number; className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
+    <svg viewBox="1.5 1 48 48" width={size} height={size} className={className} aria-hidden="true">
       <path d="M14 6v38" stroke="#8e6741" strokeWidth={5} strokeLinecap="round" />
       <path
         d="M16 8h22l-6 8 6 8H16Z"
@@ -242,6 +242,15 @@ function FlagIcon({ size = 48 }: { size?: number }) {
 
 /** The narrowest view of the map, in scene units: the sandbar fills the screen on day one. */
 const MIN_VIEW_W = 800;
+
+/**
+ * The pictures on the home's round buttons (Decorate, the Book, the sign, the Storehouse, Build):
+ * drawn whole and centred at 11/18 of the button (`.ni-btn__picture`: 44 px in 72, 54 px in 88),
+ * inside its dashed ring with a little air (#36). 44 px is their size before the style sheet.
+ */
+const HOME_PICTURE = { size: 44, className: 'ni-btn__picture' };
+/** The Storehouse's picture: a square of its scene centred on what it draws (the barn and its base). */
+const STOREHOUSE_CROP = { x: -95, y: -150, w: 170, h: 170 };
 
 const units = (recipe: Recipe) =>
   Object.entries(recipe).flatMap(([id, n]) => Array.from({ length: n ?? 0 }, () => id));
@@ -1053,7 +1062,7 @@ export function IslandHub({
         >
           <IconButton
             label="ui.decor.open"
-            icon={<FlowerIcon size={56} />}
+            icon={<FlowerIcon {...HOME_PICTURE} />}
             tone="cloud"
             disabled={busy || build.counting !== null}
             pressed={decorate.open}
@@ -1063,7 +1072,7 @@ export function IslandHub({
           {/* The Collection Book: whom the family has met (05 §5). */}
           <IconButton
             label="ui.book.open"
-            icon={<BookIcon size={60} />}
+            icon={<BookIcon {...HOME_PICTURE} />}
             tone="cloud"
             disabled={!idle || aside || build.writing}
             onPress={() => setBookOpen(true)}
@@ -1126,7 +1135,7 @@ export function IslandHub({
             <span className="flex [&_.ni-caption]:max-w-none [&_.ni-caption]:whitespace-nowrap">
               <IconButton
                 label="ui.island.name.open"
-                icon={<FlagIcon size={56} />}
+                icon={<FlagIcon {...HOME_PICTURE} />}
                 tone="cloud"
                 disabled={aside}
                 onPress={() => setNaming('open')}
@@ -1199,14 +1208,21 @@ export function IslandHub({
           >
             <IconButton
               label="game.building.storehouse"
-              icon={<BuildingArtView id="storehouse" stage={1} size={64} />}
+              icon={
+                <BuildingArtView
+                  id="storehouse"
+                  stage={1}
+                  {...HOME_PICTURE}
+                  crop={STOREHOUSE_CROP}
+                />
+              }
               tone="cloud"
               onPress={() => setStorehouseOpen(true)}
               data={{ 'data-testid': 'storehouse-open' }}
             />
             <IconButton
               label="ui.build.open"
-              icon={<HammerIcon size={56} />}
+              icon={<HammerIcon {...HOME_PICTURE} />}
               tone="cloud"
               // Nothing is bought while a request is still being written: what it made, and the
               // road stone its workshop may be laying, are not all in the Storehouse yet.

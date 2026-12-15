@@ -8,9 +8,15 @@
 // One place has no way back: the welcome screen. Home sends a device with no family straight to
 // it, so when its own file is what failed, Back to the island would only lead here again. There
 // the screen offers Try again alone.
+//
+// A part that failed to import because a deploy replaced the files reloads the page once by itself
+// (`moduleReload.ts`); a second failure within ten minutes, or no way to load the page again,
+// shows this screen as before.
 
 import { Panel } from '@number-island/ui';
-import { useMatches, useNavigate, useRouteError } from 'react-router';
+import { useContext, useEffect, useState } from 'react';
+import { UNSAFE_DataRouterContext, useMatches, useNavigate, useRouteError } from 'react-router';
+import { canReach, reloadOnce, reloadsFor } from './moduleReload';
 
 /**
  * The `handle` of the route home sends a first-run device to (the welcome screen). The error
@@ -23,7 +29,27 @@ export function RouteError() {
   const error = useRouteError();
   const navigate = useNavigate();
   const canGoHome = !useMatches().some((match) => match.handle === FIRST_RUN_HOME);
+  // A part that could not be imported (a deploy since the page opened): reload once, quietly.
+  const [reloading, setReloading] = useState(() => reloadsFor(error));
+  // The router, asked when the answer comes, not from the last render (which can lag behind a
+  // navigation): the browser's Back may be loading its destination, or be there already, while
+  // this screen is still up.
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
+  useEffect(() => {
+    // While the server is asked (4 s at most) the screen is blank. A late answer reloads only a
+    // router still idle at the location that failed: never a route left, being left, or just
+    // arrived at. (Every route here is under the data router; without one nothing reloads.)
+    const at = router?.state.location.key;
+    if (reloading)
+      void canReach().then((ok) => {
+        const s = router?.state;
+        if (!(ok && s?.navigation.state === 'idle' && s.location.key === at && reloadOnce()))
+          setReloading(false);
+      });
+  }, [reloading, router]);
   const detail = error instanceof Error ? error.message : String(error ?? '');
+  // Blank (the page is sand) until the answer comes.
+  if (reloading) return null;
   return (
     <main
       className="flex min-h-dvh w-full items-center justify-center bg-sand p-6 font-body text-ink"

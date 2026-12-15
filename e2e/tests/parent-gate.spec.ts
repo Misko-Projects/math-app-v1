@@ -88,6 +88,27 @@ test.describe('parent gate', () => {
     expect(documents).toEqual([]);
   });
 
+  test('a page whose file fails once (a deploy since the page opened) reloads by itself and opens', async ({
+    page,
+  }) => {
+    // No pairing needed. The first fetch of the parent pages' file fails as a file a new deploy
+    // removed would; the page reloads once by itself (#36) and the second fetch works.
+    const chunk = /\/assets\/area-[^/]*\.js$/;
+    let fails = 1;
+    await page.route(chunk, (route) =>
+      fails-- > 0 ? route.abort('internetdisconnected') : route.fallback(),
+    );
+    const documents: string[] = [];
+    page.on('request', (r) => {
+      if (r.resourceType() === 'document') documents.push(r.url());
+    });
+    await page.goto('/parent/diagnostics');
+    await expect.poll(() => documents.length).toBe(2);
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(page.getByTestId('route-error')).toHaveCount(0);
+    expect(fails).toBeLessThan(0);
+  });
+
   test('on a first-run device whose welcome file cannot load, the error screen offers Try again alone, and it works', async ({
     page,
   }) => {

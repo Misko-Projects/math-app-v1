@@ -214,11 +214,27 @@ button.ni-bubble:active::after {
   opacity: 0.7;
 }
 
+/*
+ * The icon's box, centred in the button. What it holds stands centred on it at its own size, also
+ * when that is larger than the box: a picture with a width and height of its own is never squeezed
+ * on one axis (a flex item shrinks only in width) nor hung from the box's top-left corner (#36).
+ */
 .ni-btn__icon {
   display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: var(--icon-size);
   height: var(--icon-size);
+}
+.ni-btn__icon > svg {
+  flex: none;
+}
+/* A picture that fills its round button as a word-less sign: 11/18 of the button (44 px in 72,
+   54 px in the larger buttons), whole inside the stitched ring (#36). */
+.ni-btn__icon > .ni-btn__picture {
+  width: calc(var(--target-icon) * 11 / 18);
+  height: calc(var(--target-icon) * 11 / 18);
 }
 
 .ni-btn__label {
@@ -406,17 +422,33 @@ button.ni-bubble:active::after {
 }
 
 /*
- * A request card's place (#34): the building where it is played, on a round felt disc in the
- * bubble's own felt, outline and even stitch, so it reads as part of the card.
+ * A request card's place (#34): the building where it is played, on a felt tag in the bubble's own
+ * felt, outline and even stitch, so it reads as part of the card. Its height follows the buttons
+ * (7/9 of them: 56 px beside 72, 68 px beside 88); its width follows the building's shape
+ * (`--place-ratio`, width over height), from square up to 104 px, so a wide building is drawn as
+ * large as a squarish one (#36). The building is drawn whole, as large as fits 3 px inside the
+ * stitch, whose inner edge lies 10 px in from the outside (3 px rim, 5 px inset, 2 px thread):
+ * 13 px each side.
  */
 .ni-place-tag {
+  --place-h: calc(var(--target-icon) * 7 / 9);
+  --place-art: min(
+    (var(--place-h) - 26px) *
+    var(--place-ratio, 1),
+    104px -
+    26px,
+    var(--place-room, 104px) -
+    26px
+  );
+  width: max(var(--place-h), var(--place-art) + 26px);
+  height: var(--place-h);
   position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   border: 3px solid var(--color-sea-deep);
-  border-radius: 9999px;
+  border-radius: 18px;
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
     var(--color-cloud);
@@ -424,12 +456,16 @@ button.ni-bubble:active::after {
   box-shadow: var(--shadow-highlight), var(--shadow-ledge);
   overflow: hidden;
 }
+.ni-place-tag > svg {
+  flex: none;
+  width: var(--place-art);
+}
 .ni-place-tag::before {
   content: "";
   position: absolute;
   inset: var(--stitch-inset);
   border: var(--stitch-width) dashed rgb(63 94 138 / 0.5);
-  border-radius: 9999px;
+  border-radius: calc(18px - 3px - var(--stitch-inset));
   pointer-events: none;
 }
 
@@ -1656,6 +1692,10 @@ button.ni-number {
  */
 .ni-card {
   --card-band: var(--target-icon);
+  /* The place tag's room (#36): the row less the friend, the speaker and the two 8 px gaps, so a
+     wide tag never pushes them (`.ni-place-tag`). */
+  container-type: inline-size;
+  --place-room: calc(100cqi - var(--friend, 0px) - var(--target-icon) - 16px);
   display: grid;
   grid-template-rows: auto auto;
   row-gap: 12px;
