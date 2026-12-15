@@ -1,5 +1,5 @@
 import type { NarrationKey } from '@number-island/shared';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNarrationText } from '../preferences/UiProvider';
 import { IconButton } from './IconButton';
 import { ArrowIcon, BackIcon } from './icons';
@@ -146,26 +146,66 @@ export function SheetPager({
   );
 }
 
+const windowSize = () => (typeof window === 'undefined' ? '' : `${innerWidth}x${innerHeight}`);
+
 /**
- * A sheet's pages, all laid in one cell: the sheet is as large as its largest page on every page,
- * so neither it nor its pager moves while the child pages (#36). Only the current page shows and
- * can be reached; each page fills the cell, so a shorter page leaves room inside its cards.
+ * A sheet's pages at the size of the largest, so neither the sheet nor its pager moves while the
+ * child pages (#36); a shorter page fills the room, which stays inside its cards. The pages are
+ * laid out together in one cell once (hidden but the current one), whenever `measureKey` or the
+ * window's size changes; then only the current page is drawn, at the tallest page's height.
  */
-export function SheetPages({ at, pages }: { at: number; pages: readonly ReactNode[] }) {
+export function SheetPages({
+  at,
+  pages,
+  measureKey,
+}: {
+  at: number;
+  pages: readonly ReactNode[];
+  /** Changes whenever what any page holds does. */
+  measureKey: string;
+}) {
+  const cell = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(windowSize);
+  const key = `${measureKey}|${pages.length}|${size}`;
+  const [tallest, setTallest] = useState<{ key: string; height: number } | null>(null);
+  const height = tallest?.key === key ? tallest.height : null;
+  useEffect(() => {
+    const resize = () => setSize(windowSize());
+    addEventListener('resize', resize);
+    return () => removeEventListener('resize', resize);
+  }, []);
+  // Measured once laid out: a sheet opens on the next frame, so the cell may have no size yet.
+  useLayoutEffect(() => {
+    const el = cell.current;
+    if (height !== null || !el) return;
+    const take = () => {
+      const h = el.getBoundingClientRect().height;
+      if (h > 0) setTallest({ key, height: h });
+    };
+    take();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(take);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [height, key]);
+  const page = (p: number) => (
+    <div
+      key={p}
+      className="ni-sheet__page"
+      data-current={p === at || undefined}
+      inert={p !== at}
+      aria-hidden={p !== at || undefined}
+    >
+      {pages[p]}
+    </div>
+  );
   return (
-    <div className="ni-sheet__pages">
-      {pages.map((content, p) => (
-        <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: pages in order
-          key={p}
-          className="ni-sheet__page"
-          data-current={p === at || undefined}
-          inert={p !== at}
-          aria-hidden={p !== at || undefined}
-        >
-          {content}
-        </div>
-      ))}
+    <div
+      ref={cell}
+      className="ni-sheet__pages"
+      style={height === null ? undefined : { minHeight: height }}
+    >
+      {height === null ? pages.map((_, p) => page(p)) : page(at)}
     </div>
   );
 }

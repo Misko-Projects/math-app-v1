@@ -284,6 +284,13 @@ export default function StorehouseSheet({
       ) : (
         <SheetPages
           at={at}
+          measureKey={`${props.mode} ${plan
+            .map((rows) =>
+              rows.map(
+                ({ m, zoom }) => `${m.id}:${m.count}:${zoom}:${props.makers?.[m.id]?.length}`,
+              ),
+            )
+            .join('/')}`}
           pages={plan.map((rows, p) => (
             <ul
               key={rows[0]?.m.id ?? p}

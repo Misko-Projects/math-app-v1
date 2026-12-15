@@ -467,6 +467,12 @@ export default function BuildSheet({
       {open ? (
         <SheetPages
           at={at}
+          measureKey={`${mode} ${textLabels} ${cards
+            .map(
+              (c) =>
+                `${c.building.id}:${c.state}:${c.level}:${c.needs.map((n) => `${n.need}-${n.missing}`)}`,
+            )
+            .join(' ')}`}
           pages={plan.map((shown, p) => (
             <ul
               key={shown[0]?.building.id ?? p}
