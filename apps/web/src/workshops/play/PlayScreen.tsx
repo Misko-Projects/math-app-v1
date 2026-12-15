@@ -239,8 +239,10 @@ export function PlayItemScreen({
                 )}
               </div>
               {/* K27 (#240): the numbers the prompt says, beside the speaker, while its words are
-                  not on screen; it stays through the feedback lines, the hints and a lesson. */}
-              <SpokenNumberCard card={item.widget.said} />
+                  not on screen; it stays through the feedback lines and the hints. Not during a
+                  lesson's steps: their own lines have the bubble, not the prompt, and the card
+                  would say the example's numbers ahead of the guide or give a child's step away. */}
+              <SpokenNumberCard card={lesson ? undefined : item.widget.said} />
               {helper}
             </div>
           )}

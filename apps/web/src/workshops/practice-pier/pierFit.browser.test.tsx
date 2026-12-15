@@ -7301,3 +7301,29 @@ describe.each(['960x600', '1180x820', '1280x800', '800x1280'] as const)(
     });
   },
 );
+
+// K27 (#240): a lesson's steps show no card in kindergarten mode, worked or faded: the steps' own
+// lines have the bubble, and a card would say the example's total ahead of the guide (SUB.03's
+// "Five and 2 more make 7!") or give the child's step away.
+describe('the spoken-number card during a lesson (K27, #240)', () => {
+  it('no card on any step of a lesson whose practice items carry one', async () => {
+    await page.viewport(960, 600);
+    const { graph } = content.store;
+    let checked = 0;
+    for (const skillId of ['SUB.03', 'ADD.01', 'CPS.08']) {
+      const skill = graph.skills[skillId];
+      const lesson = skill ? buildLesson(engine, graph, skill, pierPlayable) : null;
+      if (!skill || !lesson) continue;
+      for (const example of lesson.examples) {
+        if (!example.item.widget.said) continue;
+        showLesson(example, 'k', { say: lesson.intro }, createDemoController({ strict: true }));
+        for (let i = 0; i < 10; i += 1) await frame();
+        const at = `${skillId} ${example.phase} ${example.example + 1}`;
+        expect(document.querySelector('[data-testid="pier-stage"] .ni-widget'), at).not.toBeNull();
+        expect(document.querySelector('[data-spoken-card]'), at).toBeNull();
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(2);
+  });
+});

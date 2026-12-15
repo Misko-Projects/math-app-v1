@@ -260,6 +260,10 @@ describe('K27: the card schema rejects what the card cannot draw', () => {
   it('rejects numbers that cannot be drawn', () => {
     expect(ok({ tokens: [{ t: 'num', v: 1_000_000 }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'num', v: 0.123, places: 2 }] })).toBe(false);
+    // A decimal must read back as itself at its places (9.999999999 would draw 10.00).
+    expect(ok({ tokens: [{ t: 'num', v: 9.999999999, places: 2 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'num', v: 0.29, places: 2 }] })).toBe(true);
+    expect(ok({ tokens: [{ t: 'num', v: 4.07, places: 2 }] })).toBe(true);
     expect(ok({ tokens: [{ t: 'num', v: 2.5 }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'num', v: Number.NaN }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'num', v: 82, mark: 2 }] })).toBe(false);

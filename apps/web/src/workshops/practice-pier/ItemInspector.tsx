@@ -43,6 +43,8 @@ export function ItemInspector({
   const [seed, setSeed] = useState(initial.seed);
   const [target, setTarget] = useState(initial.target ?? range.median);
   const [verdicts, setVerdicts] = useState<Verdict[]>([]);
+  // The child view's Next: the same item again, its widget new (a fresh key).
+  const [round, setRound] = useState(0);
   const [readout, setReadout] = useState(initial.readout !== false);
   const item = useMemo(
     () => inspectItem(engine, template, seed, target),
@@ -108,13 +110,13 @@ export function ItemInspector({
       <PlayItemScreen
         item={item}
         tier={template.tier}
-        itemKey={itemKey}
+        itemKey={`${itemKey}:${round}`}
         phase={last?.correct ? 'feedback' : 'answer'}
         cue={last ? { kind: last.correct ? 'right' : 'again', say: undefined } : null}
         demo={demo}
         progress={{ done: 0, total: 1 }}
         onLeave={onLeave}
-        onNext={() => reset(() => {})}
+        onNext={() => reset(() => setRound((r) => r + 1))}
         onResponse={respond}
         onInteract={() => {}}
       />

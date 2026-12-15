@@ -267,7 +267,7 @@ templates:
     representation: hundred-chart
     generator: puzzle.grid
     params: { variant: clues, clues: near, n: { int: [12, 98] } }
-    said: "> {lo} < {hi}"
+    said: "{lo} < ? < {hi}"
     difficulty: { base: -0.85 }
     narration: { prompt: tp.PUZ.07.t2.prompt, hints: [h.clues.one-at-a-time, h.clues.between] }
 

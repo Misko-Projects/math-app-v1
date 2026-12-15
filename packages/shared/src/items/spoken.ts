@@ -68,7 +68,7 @@ const numToken = z
     (k) =>
       (k.places === undefined
         ? Number.isInteger(k.v) && Math.abs(k.v) <= 999_999
-        : k.v >= 0 && k.v < 10 && Number.isInteger(Math.round(k.v * 10 ** k.places * 1e6) / 1e6)) &&
+        : k.v >= 0 && k.v < 10 && Number(k.v.toFixed(k.places)) === k.v) &&
       (k.mark === undefined || (k.places === undefined && k.mark < String(Math.abs(k.v)).length)),
   );
 

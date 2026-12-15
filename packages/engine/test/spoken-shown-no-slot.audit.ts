@@ -318,7 +318,7 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
   'PUZ.07.t2': {
     format: 'hundred-chart',
     group: 'b',
-    note: 'card "> 18 < 22" (widest "> 96 < 100")',
+    note: 'card "18 < ? < 22" (widest "96 < ? < 100")',
   },
   'PV.03.t2': {
     format: 'hundred-chart',
