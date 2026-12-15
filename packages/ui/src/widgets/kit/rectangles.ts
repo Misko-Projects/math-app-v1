@@ -22,12 +22,18 @@ export const RECT_PAIR_GAP = 40;
 /** The drawn length of a side of 1 unit, and what each further unit adds. */
 const SIDE_PX_1 = 64;
 const SIDE_PX_STEP = 9;
+/**
+ * Two compared rectangles (MEA.14) add 4 px a unit: their measures (a tag row under them, a
+ * numeral inside) take room, and a 2 by 18 beside a 6 by 6 would otherwise stand too tall for its
+ * numerals to stay 40 px at 1280 × 800. Still in order: a longer side is drawn longer.
+ */
+export const RECT_PAIR_STEP = 4;
 /** An asked side's drawn length: the same for every answer. */
 export const RECT_ASKED_PX = 140;
 
 /** The drawn length of a told side: 64 px at 1, 9 px more a unit (235 px at 20). */
-export const sidePx = (side: RectSide): number =>
-  side === '?' ? RECT_ASKED_PX : SIDE_PX_1 + SIDE_PX_STEP * (side - 1);
+export const sidePx = (side: RectSide, step = SIDE_PX_STEP): number =>
+  side === '?' ? RECT_ASKED_PX : SIDE_PX_1 + step * (side - 1);
 
 /** How wide a numeral of `label` is at 48 px (Baloo 2 800: about 0.56 em a digit). */
 export const numeralW = (label: string): number =>
@@ -87,7 +93,8 @@ export function layoutRectangles(spec: RectanglesSpec): RectanglesLayout {
   const areaText = spec.area === undefined ? '' : text(spec.area);
   const aroundText = spec.around === undefined ? '' : text(spec.around);
   const sizes = spec.rects.map((r, i) => {
-    const s = { w: sidePx(r.w), h: sidePx(r.h) };
+    const step = count > 1 && around.length + inside.length > 0 ? RECT_PAIR_STEP : SIDE_PX_STEP;
+    const s = { w: sidePx(r.w, step), h: sidePx(r.h, step) };
     if (!inside.includes(i)) return s;
     return { w: Math.max(s.w, numeralW(areaText) + 16), h: Math.max(s.h, RECT_NUMERAL_PX + 16) };
   });
