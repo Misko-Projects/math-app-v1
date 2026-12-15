@@ -769,6 +769,14 @@ button.ni-bubble:active {
     var(--shadow-ledge),
     0 24px 50px -20px color-mix(in srgb, var(--felt-shade) 60%, transparent);
 }
+/* Under 700 px tall (the 960 × 600 tablet) a centred sheet's card keeps 20 px above and below, so
+   the Build sheet's tallest page (three recipe lines) fits without scrolling (#36). */
+@media (max-height: 699.98px) {
+  .ni-sheet[data-placement="center"] .ni-sheet__card {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+}
 
 .ni-sheet__grip {
   width: 72px;

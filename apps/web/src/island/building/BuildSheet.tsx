@@ -233,7 +233,7 @@ function RecipeLine({
 }
 
 /** Every recipe line of a card on one grid: picture | drawing | numeral | tick (#36). */
-const RECIPE_GRID = 'grid grid-cols-[40px_minmax(0,1fr)_auto_28px] items-center gap-x-2 gap-y-3';
+const RECIPE_GRID = 'grid grid-cols-[40px_minmax(0,1fr)_auto_28px] items-center gap-x-2 gap-y-2';
 
 const HINT_LINE: Record<RuleHint['kind'], NarrationKey> = {
   building: 'ui.build.locked.building',
@@ -348,7 +348,7 @@ function Card({
   );
   return (
     <li
-      className="flex min-w-0 flex-1 flex-col gap-3 rounded-[24px] bg-paper p-3 pb-4 ring-4 ring-sand-deep"
+      className="flex min-w-0 flex-1 flex-col gap-3 rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep"
       data-card={building.id}
       data-state={card.state}
       data-level={card.level}
