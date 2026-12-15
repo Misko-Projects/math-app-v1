@@ -10,6 +10,7 @@ import {
   generatedItemSchema,
   type ItemTemplate,
   SPOKEN_CARD_FORMATS,
+  spokenCardFits,
   spokenCardSchema,
   type WidgetConfig,
 } from '@number-island/shared';
@@ -217,7 +218,10 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
 });
 
 describe('K27: the card schema rejects what the card cannot draw', () => {
-  const ok = (card: unknown) => spokenCardSchema.safeParse(card).success;
+  const ok = (card: unknown) => {
+    const r = spokenCardSchema.safeParse(card);
+    return r.success && spokenCardFits(r.data);
+  };
   it('takes the widest cards the content makes', () => {
     expect(ok(spokenCard('{n} {place}', { n: 587236, place: 100000 }))).toBe(true);
     expect(ok(spokenCard('{a} + {b} + {c}', { a: 40, b: 27, c: 12 }))).toBe(true);

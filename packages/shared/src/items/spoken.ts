@@ -54,61 +54,29 @@ export interface SpokenCard {
 /** Most tokens, number-bearing tokens and drawn characters (spaces aside) a card may hold. */
 export const SPOKEN_CARD_LIMITS = { tokens: 5, numbers: 3, chars: 14 } as const;
 
-/** "1,000" style grouping, as the prompts write numbers of 1,000 or more. */
-const grouped = (n: number): string => {
-  const s = String(Math.abs(n));
-  const g = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return n < 0 ? `${MINUS}${g}` : g;
-};
-
-/** The text a token draws (the move's unit and the pictures aside). */
-export function spokenTokenText(k: SpokenToken): string {
-  switch (k.t) {
-    case 'num':
-      return k.places ? k.v.toFixed(k.places) : grouped(k.v);
-    case 'move':
-      return `${k.v < 0 ? MINUS : '+'}${grouped(Math.abs(k.v))}`;
-    case 'money':
-      return k.style === 'cents'
-        ? `${k.cents}¢`
-        : `$${Math.floor(k.cents / 100)}.${String(k.cents % 100).padStart(2, '0')}`;
-    case 'time':
-      return `${k.h}:${String(k.m).padStart(2, '0')}`;
-    case 'count':
-      return String(k.v);
-    case 'sign':
-      return k.v;
-  }
-}
-
 const int = (lo: number, hi: number) => z.number().int().min(lo).max(hi);
 const numToken = z
   .object({
     t: z.literal('num'),
-    v: z.number().finite(),
+    v: z.number(),
     places: z.union([z.literal(1), z.literal(2)]).optional(),
     mark: int(0, 5).optional(),
   })
+  // A whole number to 999,999 (a marked place one of its digits), or a decimal below 10 with its
+  // places and no mark. NaN and Infinity fail both.
   .refine(
     (k) =>
-      k.places === undefined
+      (k.places === undefined
         ? Number.isInteger(k.v) && Math.abs(k.v) <= 999_999
-        : k.v >= 0 && k.v < 10 && Number.isInteger(Math.round(k.v * 10 ** k.places * 1e6) / 1e6),
-    { message: 'a whole number up to 999,999, or a decimal below 10 with its places' },
-  )
-  .refine(
-    (k) =>
-      k.mark === undefined || (k.places === undefined && k.mark < String(Math.abs(k.v)).length),
-    {
-      message: 'the marked place must be a digit of the number',
-    },
+        : k.v >= 0 && k.v < 10 && Number.isInteger(Math.round(k.v * 10 ** k.places * 1e6) / 1e6)) &&
+      (k.mark === undefined || (k.places === undefined && k.mark < String(Math.abs(k.v)).length)),
   );
 
 export const spokenTokenSchema = z.union([
   numToken,
   z.object({
     t: z.literal('move'),
-    v: int(-999, 999).refine((v) => v !== 0, { message: 'a move is never 0' }),
+    v: int(-999, 999).refine((v) => v !== 0),
     unit: z.literal('min').optional(),
   }),
   z.object({ t: z.literal('money'), cents: int(1, 10_000), style: z.enum(['cents', 'dollars']) }),
@@ -118,14 +86,14 @@ export const spokenTokenSchema = z.union([
 ]);
 assertType<Equals<z.infer<typeof spokenTokenSchema>, SpokenToken>>(true);
 
-/** Rejects a card the top bar cannot draw: empty, too many tokens or numbers, or too wide. */
+/**
+ * Rejects a card the top bar cannot draw: empty, or too many tokens or numbers. Its width
+ * (`spokenCardFits`, spoken-text.ts) is checked where a card is built, so boot skips the formatter.
+ */
 export const spokenCardSchema = z
   .object({ tokens: z.array(spokenTokenSchema).min(1).max(SPOKEN_CARD_LIMITS.tokens) })
-  .refine((c) => c.tokens.filter((k) => k.t !== 'sign').length <= SPOKEN_CARD_LIMITS.numbers, {
-    message: `at most ${SPOKEN_CARD_LIMITS.numbers} numbers on a card`,
-  })
-  .refine((c) => c.tokens.some((k) => k.t !== 'sign'), { message: 'a card says a number' })
-  .refine((c) => c.tokens.map(spokenTokenText).join('').length <= SPOKEN_CARD_LIMITS.chars, {
-    message: `at most ${SPOKEN_CARD_LIMITS.chars} characters on a card`,
+  .refine((c) => {
+    const values = c.tokens.filter((k) => k.t !== 'sign').length;
+    return values > 0 && values <= SPOKEN_CARD_LIMITS.numbers;
   });
 assertType<Equals<z.infer<typeof spokenCardSchema>, SpokenCard>>(true);

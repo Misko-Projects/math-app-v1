@@ -15,6 +15,7 @@ import {
   MINUS,
   type SpokenCard,
   type SpokenToken,
+  spokenCardFits,
   spokenCardSchema,
   TIMES,
 } from '@number-island/shared';
@@ -116,5 +117,6 @@ export function spokenCard(pattern: string, vars: Vars): SpokenCard {
   if (!ok.success) {
     throw new Error(`said "${pattern}" cannot be drawn: ${ok.error.issues[0]?.message ?? ''}`);
   }
+  if (!spokenCardFits(card)) throw new Error(`said "${pattern}" is too wide for the top bar`);
   return card;
 }

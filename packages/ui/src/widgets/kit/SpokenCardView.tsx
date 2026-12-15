@@ -161,3 +161,6 @@ function ShapePicture({ pic }: { pic: 'rectangle' | 'square' | 'cell' }) {
     </svg>
   );
 }
+
+// The lazy import in SpokenNumberCard takes the default export (fewer bytes at boot).
+export default SpokenCardView;

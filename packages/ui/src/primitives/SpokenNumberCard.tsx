@@ -3,9 +3,7 @@ import { lazy, Suspense } from 'react';
 import { useUiPreferences } from '../preferences/UiProvider';
 
 // The card's code loads with the first item that has one, never at boot.
-const SpokenCardView = lazy(() =>
-  import('../widgets/kit/SpokenCardView').then((m) => ({ default: m.SpokenCardView })),
-);
+const SpokenCardView = lazy(() => import('../widgets/kit/SpokenCardView'));
 
 /**
  * K27 (#240): the numbers an item's prompt says, beside the speaker bubble, whenever the prompt's
