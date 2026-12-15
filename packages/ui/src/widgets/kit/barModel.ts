@@ -6,6 +6,10 @@ import type { StimulusSpec } from '@number-island/shared';
  * - **Part–part–whole**: one bar of pieces with a brace under it, labelled with the whole.
  * - **Comparison** (`compare`): the bigger amount's bar over the smaller one's, which is closed by
  *   an "extra" piece (the difference, `parts[1]`), so the two bars end together.
+ * - **Open tape** (`open`, #239: MUL.10.t4 "40 crabs, 10 in each"): one labelled part, then a
+ *   dashed open end, the brace under both with the whole. Both pieces have fixed widths
+ *   (OPEN_PART_W, OPEN_END_W) whatever the numbers, so the number of parts can be neither counted
+ *   nor measured off the picture.
  * - **Two steps** (`lower`): the first step's bar over the second's. `null` is the first step's
  *   result: a blank sand piece (or a bar's whole) that both rows share, drawn at the same place and
  *   width in both, with a strip between them, so the child sees the first step feed the second.
@@ -68,7 +72,11 @@ export const pieceWeight = (v: number, max: number): number => {
   return (BUCKETS.find(([at]) => r >= at) as [number, number])[1];
 };
 
-export type PieceKind = 'known' | 'unknown' | 'first' | 'extra';
+export type PieceKind = 'known' | 'unknown' | 'first' | 'extra' | 'open';
+
+/** An open tape's labelled part and its dashed open end: fixed px, never from the numbers. */
+export const OPEN_PART_W = 140;
+export const OPEN_END_W = 260;
 
 export interface BarPiece {
   x: number;
@@ -163,11 +171,13 @@ const rowEnd = (r: RowUnits) => (r.xs.at(-1) ?? 0) + (r.ws.at(-1) ?? 0);
 
 /** The model laid out to fit `maxWidth` (never narrower than its `minWidth`). */
 export function layoutBarModel(spec: BarSpec, maxWidth: number): BarLayout {
-  const l = spec.compare
-    ? layoutCompare(spec, maxWidth)
-    : spec.lower
-      ? layoutTwoStep(spec, spec.lower, maxWidth)
-      : layoutWhole(spec, maxWidth);
+  const l = spec.open
+    ? layoutOpen(spec)
+    : spec.compare
+      ? layoutCompare(spec, maxWidth)
+      : spec.lower
+        ? layoutTwoStep(spec, spec.lower, maxWidth)
+        : layoutWhole(spec, maxWidth);
   // ALG.08: the unknown is named by its letter (one character, as wide as "?").
   const letter = spec.letter;
   if (!letter) return l;
@@ -221,6 +231,28 @@ function layoutWhole(spec: BarSpec, maxWidth: number): BarLayout {
     link: null,
     badges: [],
     minWidth,
+    numeralPx: BAR_NUMERAL_PX,
+    barH: BAR_H,
+  };
+}
+
+/**
+ * An open tape (#239): the part of `parts[0]` at OPEN_PART_W, then the open end at OPEN_END_W, the
+ * brace with the whole under both. The same size for every number, so it fits by scaling whole.
+ */
+function layoutOpen(spec: BarSpec): BarLayout {
+  const w = OPEN_PART_W + OPEN_END_W;
+  return {
+    w,
+    h: BAR_H + BRACE_H + BRACE_LABEL_H,
+    pieces: [
+      { x: 0, y: 0, w: OPEN_PART_W, label: labelOf(spec.parts[0] ?? '?'), kind: 'known', tone: 0 },
+      { x: OPEN_PART_W, y: 0, w: OPEN_END_W, label: '', kind: 'open', tone: 0 },
+    ],
+    braces: [{ x: 0, y: BAR_H + 4, w, label: labelOf(spec.whole), side: 'below' }],
+    link: null,
+    badges: [],
+    minWidth: w,
     numeralPx: BAR_NUMERAL_PX,
     barH: BAR_H,
   };
@@ -399,6 +431,10 @@ export function describeBarModel(spec: BarSpec, t: T): string {
         ? spec.letter
         : labelOf(v);
   const list = (vs: readonly BarValue[]) => vs.map(word).join(', ');
+  // An open tape names the whole and one part, never how many parts (#239).
+  if (spec.open) {
+    return t('ui.widget.bar.open', { whole: word(spec.whole), each: word(spec.parts[0] ?? '?') });
+  }
   if (spec.compare)
     return t('ui.widget.bar.compare', {
       bigger: word(spec.compare.bigger),

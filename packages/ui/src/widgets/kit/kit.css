@@ -448,6 +448,32 @@
   align-items: flex-end;
   gap: 10px;
 }
+/*
+ * Decimals (#239): the whole first, one flat "= 1" on a sunshine felt key (the chart key's felt),
+ * set apart by its own card so the rods and cubes after it read as tenths and hundredths.
+ */
+.ni-baseten__whole {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin-right: 20px;
+  padding: 10px 14px;
+  border: 3px solid var(--felt-edge);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
+  background-blend-mode: soft-light;
+}
+.ni-baseten__wholetext {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
 /* In rows (BaseTenView `rows`): flats in rows of four, then the rods and ones, left-aligned. */
 .ni-baseten[data-rows="true"] {
   flex-direction: column;

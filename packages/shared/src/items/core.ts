@@ -1200,9 +1200,7 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     })
     .refine(
       (b) =>
-        b.heavy !== b.light &&
-        b.pan.heavy >= 1 &&
-        b.pan.heavy + b.pan.light <= BALANCE_PAN_MAX,
+        b.heavy !== b.light && b.pan.heavy >= 1 && b.pan.heavy + b.pan.light <= BALANCE_PAN_MAX,
       'a question pan holds 1–3 things, at least one heavy',
     ),
 ]);

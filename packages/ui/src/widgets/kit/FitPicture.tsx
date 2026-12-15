@@ -25,6 +25,8 @@ import { shapeBox, shapeSetUnit } from './ShapeView';
 import { baseTenOnesWidth, StimulusView } from './StimulusView';
 import './kit.css';
 import { layoutPvChart } from './pvChart';
+import { layoutRectangles } from './rectangles';
+import { BALANCE_PICTURE } from './SaidPictures';
 
 /**
  * A `StimulusSpec` drawn to fit a box the widget measured (06 §1: container-relative layout), for
@@ -211,6 +213,9 @@ export function naturalPictureSize(
       const onesRows = Math.ceil(spec.ones / 2);
       const h =
         Math.max(blocks > 0 ? 140 : 0, onesRows * 18, 14) + ((spec.thousands ?? 0) ? 18 : 0);
+      // Decimals (#239): the whole's key first: a 140 px flat and "= 1" on a padded card, 20 px
+      // before the pieces (kit.css .ni-baseten__whole).
+      if (spec.wholeIs === 'flat') return { w: w + 140 + 12 + 70 + 34 + 20 + 10, h: 166 };
       return { w, h };
     }
     case 'expression': {
@@ -258,6 +263,13 @@ export function naturalPictureSize(
       return { w: spec.digits.length * 132 - 16, h: 156 };
     case 'skip-rule':
       return { w: 240, h: 92 };
+    // #239: the rectangles' own layout (fixed px, not to scale); the two balances.
+    case 'rectangles': {
+      const l = layoutRectangles(spec);
+      return { w: l.w, h: l.h };
+    }
+    case 'balance':
+      return { ...BALANCE_PICTURE };
     // #238: the kinds that planned with the fallback, each from its own view's geometry.
     case 'place-parts':
       return placePartsSize(spec.parts);

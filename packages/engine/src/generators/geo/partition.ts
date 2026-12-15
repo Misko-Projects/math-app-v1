@@ -148,8 +148,8 @@ export const geoPartition: GeneratorDef = {
           // unitless model draws: both sides at least 2 (#239; a side of 1 keeps no picture).
           stimulus:
             promptSays(t, 'rows') && rows >= 2 && cols >= 2
-            ? { kind: 'area-model', w: cols, h: rows, unknown: 'area', unit: 'none' }
-            : { kind: 'none' },
+              ? { kind: 'area-model', w: cols, h: rows, unknown: 'area', unit: 'none' }
+              : { kind: 'none' },
           blanks: [{ id: 'x', maxDigits: 2 }],
           unit: null,
         },

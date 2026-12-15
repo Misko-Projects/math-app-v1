@@ -20,7 +20,13 @@ import { PlacePartsView } from './PlacePartsView';
 import { PvChartView } from './PvChartView';
 import { describeNumberBond, describeNumberLine } from './pictureNames';
 import { describePvChart, PV_CHART_FRAME } from './pvChart';
-import { DigitCardsView, InOutView, SkipRuleView } from './SaidPictures';
+import {
+  BalancePictureView,
+  DigitCardsView,
+  InOutView,
+  RectanglesView,
+  SkipRuleView,
+} from './SaidPictures';
 import { type ShapeFelt, ShapeSetView } from './ShapeView';
 import { ObjectSprite } from './sprites';
 import { STIMULUS_KINDS } from './stimulusKinds';
@@ -229,8 +235,17 @@ export function StimulusView({
             tens={spec.tens}
             ones={spec.ones}
             thousands={spec.thousands ?? 0}
-            label={name}
+            // Tenths and hundredths (#239, DEC.02.t4): named by their counts, never the decimal.
+            label={
+              spec.wholeIs === 'flat'
+                ? `${label ? `${label}: ` : ''}${t('ui.widget.bt.decimal', {
+                    tenths: spec.tens,
+                    hundredths: spec.ones,
+                  })}`
+                : name
+            }
             rows={baseTenRows}
+            wholeFlat={spec.wholeIs === 'flat'}
           />
         </div>
       );
@@ -322,7 +337,17 @@ export function StimulusView({
     case 'chart':
       return (
         <div className={cls} data-kind="chart">
-          <ChartView chart={spec.chart} maxWidth={maxWidth} maxHeight={maxHeight} label={name} />
+          <ChartView
+            chart={spec.chart}
+            maxWidth={maxWidth}
+            maxHeight={maxHeight}
+            // A picture graph (#239) is named by its key and each row's pictures, never a total.
+            label={
+              spec.chart.kind === 'picture'
+                ? `${label ? `${label}: ` : ''}${describePictureGraph(spec.chart, t)}`
+                : name
+            }
+          />
         </div>
       );
     case 'shape':
@@ -442,6 +467,19 @@ export function StimulusView({
         <div className={cls} data-kind="skip-rule">
           {/* A box narrower than about its height (beside the kindergarten keys): the hop on top. */}
           <SkipRuleView by={spec.by} label={label} stacked={maxWidth < 1.4 * maxHeight} />
+        </div>
+      );
+    // #239: rectangles said by their sides, and a balance riddle (a caller's label first).
+    case 'rectangles':
+      return (
+        <div className={cls} data-kind="rectangles">
+          <RectanglesView spec={spec} label={label} />
+        </div>
+      );
+    case 'balance':
+      return (
+        <div className={cls} data-kind="balance">
+          <BalancePictureView spec={spec} label={label} />
         </div>
       );
     default: {
@@ -1009,6 +1047,7 @@ export function BaseTenView({
   ones,
   label,
   rows = false,
+  wholeFlat = false,
 }: {
   thousands: number;
   hundreds: number;
@@ -1016,6 +1055,11 @@ export function BaseTenView({
   ones: number;
   label?: string;
   rows?: boolean;
+  /**
+   * Decimals (#239, `wholeIs: 'flat'`): a sunshine key first, one flat "= 1", so the rods read as
+   * tenths and the cubes as hundredths, never as tens and ones.
+   */
+  wholeFlat?: boolean;
 }) {
   const unit = 14;
   const items: ReactNode[] = [];
@@ -1072,12 +1116,49 @@ export function BaseTenView({
       </div>
     );
   }
+  const whole = wholeFlat ? (
+    <span className="ni-baseten__whole" aria-hidden="true">
+      <span
+        className="ni-baseten__block ni-baseten__block--flat"
+        style={{
+          width: unit * 10,
+          height: unit * 10,
+          backgroundSize: `${unit}px ${unit}px, ${unit}px ${unit}px, var(--felt-grain-size)`,
+        }}
+      />
+      <span className="ni-baseten__wholetext">= 1</span>
+    </span>
+  ) : null;
   return (
-    <div className="ni-baseten" {...pictureProps(label)}>
+    <div
+      className="ni-baseten"
+      data-whole={wholeFlat ? 'flat' : undefined}
+      {...pictureProps(label)}
+    >
+      {whole}
       {items}
       {onesColumn}
     </div>
   );
+}
+
+/** A picture graph's name (#239): its key, then each row's name and pictures; never a total. */
+export function describePictureGraph(
+  chart: Extract<StimulusSpec, { kind: 'chart' }>['chart'],
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  const rows = chart.categories.map((c) => {
+    const n = c.value / chart.scale;
+    return t('ui.widget.chart.row', {
+      name: t(c.label),
+      pictures: n === 1 ? t('ui.widget.chart.pictures-one') : t('ui.widget.chart.pictures', { n }),
+    });
+  });
+  return [
+    t('ui.widget.chart.picture-graph'),
+    `${t('ui.widget.chart.key', { n: chart.scale })}.`,
+    ...rows,
+  ].join(' ');
 }
 
 /** Flats (and cubes) a row in `BaseTenView`'s rows, and the 10 px between pieces (kit.css). */

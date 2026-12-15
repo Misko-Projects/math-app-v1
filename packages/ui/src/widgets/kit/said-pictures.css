@@ -208,3 +208,125 @@
   line-height: 1;
   white-space: nowrap;
 }
+
+/*
+ * #239: rectangles said by their sides (RectanglesView, rectangles.ts). The area model's leaf felt
+ * and warm felt edge; the numerals ink at the pad's 48 px, an asked one coral (as on the bar and
+ * area models). Two rectangles meet at a running stitch in sand thread.
+ */
+.ni-rects {
+  position: relative;
+  flex: none;
+}
+.ni-rects__rect {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid var(--felt-edge);
+  border-radius: 6px;
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-leaf-light);
+  background-blend-mode: soft-light;
+}
+.ni-rects__rect[data-seam="true"] {
+  border-left: var(--stitch-width) dashed var(--color-sand-deep);
+  border-radius: 0 6px 6px 0;
+}
+.ni-rects__side,
+.ni-rects__area,
+.ni-rects__tagnum {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ni-rects__side,
+.ni-rects__area {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ni-rects__side[data-edge="w"] {
+  align-items: flex-end;
+}
+.ni-rects__side[data-asked="true"],
+.ni-rects__area,
+.ni-rects__tag[data-asked="true"] .ni-rects__tagnum {
+  color: var(--color-coral-deep);
+}
+.ni-rects__tag {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 3px solid var(--felt-edge);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--color-sunshine-light);
+  background-blend-mode: soft-light;
+}
+.ni-rects__tagnum {
+  padding-top: 0.08em;
+}
+.ni-rects__loop {
+  flex: none;
+}
+.ni-rects__loop-box {
+  fill: var(--color-leaf-light);
+  stroke: var(--felt-edge);
+  stroke-width: 3;
+}
+.ni-rects__loop-path,
+.ni-rects__loop-tip {
+  fill: none;
+  stroke: var(--color-sea-dark);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ni-rects__loop-path {
+  stroke-dasharray: 6 5;
+}
+
+/*
+ * #239: a balance riddle (BalancePictureView) in the balance widget's own pans, trays, beam and
+ * stand (balance.css): the clue over the question, both level; the question's box is the widget's
+ * empty dashed "?" box.
+ */
+.ni-balpic {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.ni-balpic__contents {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-bottom: 8px;
+}
+.ni-balpic__item {
+  display: block;
+  flex: none;
+}
+.ni-balpic__item > .ni-sprite {
+  display: block;
+  pointer-events: none;
+  transform: scale(1.2);
+}
+.ni-balpic__box {
+  width: 64px;
+  height: 64px;
+  margin-bottom: -10px;
+  font-size: 48px;
+}

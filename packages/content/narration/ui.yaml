@@ -438,6 +438,41 @@ ui.widget.skip.on:
 ui.widget.skip.back:
   text: "Count back by {by} each time."
   level: "2"
+# #239: pictures of numbers grade 3–4 prompts say (kit SaidPictures.tsx, barModel.ts,
+# StimulusView), named by those numbers and never the answer. Text only: a screen reader reads them.
+ui.widget.rects.size:
+  text: "{w} by {h}"
+  level: "3"
+ui.widget.rects.one:
+  text: "A rectangle, {size}."
+  level: "3"
+ui.widget.rects.two:
+  text: "Two rectangles side by side, {a} and {b}."
+  level: "3"
+ui.widget.rects.around:
+  text: "All the way around: {n}."
+  level: "3"
+ui.widget.rects.area:
+  text: "Squares inside: {n}."
+  level: "3"
+ui.widget.balpic.clue:
+  text: "The clue balance is level: {left} on one side, {right} on the other."
+  level: "3"
+ui.widget.balpic.ask:
+  text: "On the second balance: {pan}. How many {many} weigh the same?"
+  level: "3"
+ui.widget.bar.open:
+  text: "A bar of {whole}. Its first part is {each}, and the rest of the bar is not cut yet."
+  level: "3"
+ui.widget.chart.picture-graph:
+  text: "A picture graph."
+  level: "3"
+ui.widget.chart.row:
+  text: "{name}: {pictures}."
+  level: "3"
+ui.widget.bt.decimal:
+  text: "One flat is one whole. {tenths} rods, each a tenth, and {hundredths} small cubes, each a hundredth."
+  level: "3"
 # K02 slice 7b (#17): the split area model (MUL.19, MUL.20): its parts, never the whole product.
 ui.widget.am.and:
   text: "and"

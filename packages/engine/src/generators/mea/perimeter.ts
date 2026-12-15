@@ -89,12 +89,7 @@ type Derived = { result: number; ask: string; area: number; perimeter: number; h
  * distance around. `compare`: the w2 × h2 rectangle, "?" around it (same area) or inside it (same
  * perimeter); the other rectangle and the shared measure are what makes it, not what it asks.
  */
-function padPicture(
-  t: ItemTemplate,
-  mode: string,
-  p: ParamValues,
-  d: Derived,
-): StimulusSpec {
+function padPicture(t: ItemTemplate, mode: string, p: ParamValues, d: Derived): StimulusSpec {
   const w = asNum(p.w);
   const h = asNum(p.h);
   if (mode === 'total' && promptSays(t, 'w') && promptSays(t, 'h')) {

@@ -235,7 +235,13 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
     unknown: 'area',
     unit: 'none',
   }),
-  'MEA.20.t2': (v) => ({ kind: 'area-model', w: num(v, 'w'), h: num(v, 'h'), unknown: 'area', unit: 'm' }),
+  'MEA.20.t2': (v) => ({
+    kind: 'area-model',
+    w: num(v, 'w'),
+    h: num(v, 'h'),
+    unknown: 'area',
+    unit: 'm',
+  }),
   // a20, a21, a23, a24, a25: rectangles, not to scale, sides labelled.
   'MEA.06.t3': (v) => ({
     kind: 'rectangles',
