@@ -173,7 +173,7 @@ async function show(grade: ChildProfile['grade'], named: boolean, small = false)
     // A cottage at its last level has no card: 21 cards, so kindergarten's last page has one.
     const cottage = { instanceId: 'cottage', buildingId: 'shell-cottage', plot: [6, 2] };
     await services.store.append('building.placed', cottage as typeof bridge, by);
-    for (const level of [2, 3])
+    for (const level of [2, 3] as const)
       await services.store.append('building.upgraded', { instanceId: 'cottage', level }, by);
   }
   const milestone = { milestoneId: 'm1', label: 'Pancake breakfast', trigger: { building: 'x' } };
