@@ -213,6 +213,9 @@ for (const [width, height, child] of [
   test(`the build sheet fits a ${width} × ${height} screen (${child.name}, grade ${child.grade})`, async ({
     page,
   }) => {
+    // Measures every page of the sheet: 22–30 s on a CI runner (#36: two runs at 36–38 s), so the
+    // default 30 s ran out while the sheet still fitted; 6 s locally.
+    test.slow();
     await page.setViewportSize({ width, height });
     await openIsland(page, { stone: 7, light: 3 }, child);
     expect(await overflow(page)).toEqual({ w: 0, h: 0 });
@@ -232,6 +235,8 @@ for (const [width, height, child] of [
 test('the build sheet fits 960 × 600 with a three-line upgrade ready (Ben, grade 2)', async ({
   page,
 }) => {
+  // Measures every page of the sheet, as the fits above: 22–29 s on a CI runner.
+  test.slow();
   await page.setViewportSize({ width: 960, height: 600 });
   await seedLocalChild(page, READER);
   await seedLocalEvents(page, [
