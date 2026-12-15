@@ -78,7 +78,13 @@ export function requestReturned(
   };
 }
 
+/**
+ * A moment joins the queue, unless the same one (kind and what it shows) already shows or waits:
+ * never shown twice.
+ */
 export function added(s: MomentQueueState, m: HomeMoment): MomentQueueState {
+  const k = JSON.stringify(m);
+  if (JSON.stringify(s.current) === k || s.queue.some((q) => JSON.stringify(q) === k)) return s;
   return { ...s, queue: enqueue(s.queue, m) };
 }
 

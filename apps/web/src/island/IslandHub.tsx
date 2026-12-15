@@ -92,6 +92,7 @@ import type { FirstBuildTarget } from './firstRun';
 import { MovedInCard, ResidentAtDoor, useMovedIn, whenQuiet } from './firstRunMoments';
 import { type HomeMoment, useHomeMoments } from './homeMoments';
 import { type PickedPlacement, useHub } from './hub';
+import { inTurn, type Turn } from './inTurn';
 import { landBox, roomCrop, useIslandRoom } from './layout';
 import {
   type IslandNameChoice,
@@ -449,26 +450,35 @@ export function IslandHub({
   // The guide speaks once per visit: that a building has to be placed again, what the request
   // just made, the island's name, or the greeting. Back from a request that laid a road stone
   // (Road Crew), the island counts on to that stone instead, as it does for its own button. While
-  // the Collection Book is open both wait for it to close (the book is silent), then happen.
+  // the Collection Book is open both wait for it to close (the book is silent), then happen. It
+  // waits for no moment card to show, and then takes its turn (inTurn.ts): it never cuts a line
+  // and no card's line cuts it. Leaving the home before its turn came drops it.
   const greeted = useRef(false);
+  const greeting = useRef<Turn | null>(null);
+  useEffect(() => () => greeting.current?.drop(), []);
   const laid = hub.result?.road;
   const { countOn } = build;
+  // A card showing, or next in the queue and free to show (between two cards none shows for a
+  // moment); a card that cannot show now (the first run's build) does not hold the guide back.
+  const cardShows = moments.current !== null || (moments.pending && cardFree);
   useEffect(() => {
-    if (!idle || bookOpen || displaced === null || welcome === undefined || greeted.current) return;
+    if (!idle || bookOpen || cardShows || displaced === null || welcome === undefined) return;
+    if (greeted.current) return;
     greeted.current = true;
     if (laid !== undefined) {
       // Nothing was said: a placement warning or a welcome is still owed on a later visit.
-      countOn(laid);
+      greeting.current = inTurn(audio, async () => countOn(laid));
       return;
     }
-    if (target && welcome) {
-      // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
-      void sayLines(audio, [{ key: welcome.welcome }, { key: line }]);
-      markWelcomed(child.id, welcome);
-    } else say(line);
-    if (displaced.length > 0) markDisplacedTold(displaced);
-    if (welcome && line === welcome.welcome) markWelcomed(child.id, welcome);
-  }, [idle, bookOpen, displaced, welcome, line, say, child.id, laid, countOn, audio, target]);
+    // A sibling's first build: welcomed to the island by its name first (05 §10 step 3).
+    const lines = target && welcome ? [{ key: welcome.welcome }, { key: line }] : [{ key: line }];
+    greeting.current = inTurn(audio, () => {
+      // Told once its turn comes: dropped before (the home left), it is still owed.
+      if (welcome && (target || line === welcome.welcome)) markWelcomed(child.id, welcome);
+      if (displaced.length > 0) markDisplacedTold(displaced);
+      return sayLines(audio, lines);
+    });
+  }, [idle, bookOpen, cardShows, displaced, welcome, line, child.id, laid, countOn, audio, target]);
 
   // The first run's sheets open by themselves, as the guide says what they are for: the name
   // sheet (the first child), and the build sheet on the first home.
