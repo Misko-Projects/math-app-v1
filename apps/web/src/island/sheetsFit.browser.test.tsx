@@ -345,16 +345,23 @@ describe('the home sheets and moment cards fit at', () => {
         await open('build-open');
         if (ringed()) failing.push(`${what}: a focus ring as Build opened by a tap`);
         // The arrows: named, without a caption; the close button alone, "Go back" with names.
-        const named = (id: string) => one(`[data-testid="${id}"]`)?.getAttribute('aria-label');
-        if (named('build-prev') !== 'Back' || named('build-next') !== 'Next')
-          failing.push(
-            `${what}: the arrows are named ${named('build-prev')}, ${named('build-next')}`,
-          );
+        // By role and exact accessible name, as assistive technology reads them.
+        for (const [id, name] of [
+          ['build-prev', 'Back'],
+          ['build-next', 'Next'],
+        ] as const) {
+          const arrow = page.getByRole('button', { name, exact: true });
+          if (arrow.elements().every((b) => b.getAttribute('data-testid') !== id))
+            failing.push(`${what}: no button named "${name}" is ${id}`);
+        }
         if (all('.ni-sheet__pager .ni-caption').length > 0)
           failing.push(`${what}: an arrow has a caption`);
-        const goBack = all('dialog[open] .ni-sheet__header > .ni-iconbtn-wrap .ni-caption');
-        if ((grade !== 'K') !== (goBack[0]?.textContent === 'Go back'))
-          failing.push(`${what}: the close button's caption is "${goBack[0]?.textContent ?? ''}"`);
+        const captions = all('dialog[open] .ni-sheet__header > .ni-iconbtn-wrap .ni-caption').map(
+          (c) => c.textContent ?? '',
+        );
+        const want = grade === 'K' ? [] : ['Go back'];
+        if (captions.join('|') !== want.join('|'))
+          failing.push(`${what}: the close button's captions are "${captions.join('|')}"`);
         failing.push(
           ...(await pages('build', `${what} Build`, (p) =>
             cardProblems(`${what} Build page ${p + 1}`),
