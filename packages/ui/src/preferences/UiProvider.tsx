@@ -4,10 +4,12 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useSyncExternalStore,
 } from 'react';
 import { type AgeMode, DEFAULT_SNAP_RADIUS_PX } from '../tokens/tokens';
+import { trackInputModality } from './inputModality';
 
 /** Resolves a narration key to its display text (`narration.json` → `text`). */
 export type NarrationTextResolver = (
@@ -118,6 +120,8 @@ export function UiProvider({
   className,
 }: UiProviderProps) {
   const systemReduced = useSystemReducedMotion();
+  // Focus rings follow how the child last used the tablet (a touch hides them; #36).
+  useEffect(() => trackInputModality(), []);
   const effectiveReduced = reducedMotion === true || systemReduced;
   const value = useMemo<UiContextValue>(
     () => ({

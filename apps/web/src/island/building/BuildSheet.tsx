@@ -13,12 +13,13 @@ import {
   BigButton,
   BuildingArtView,
   buildingArtFor,
-  IconButton,
   type ItemArt,
   icons,
   materialArtFor,
   ReplayButton,
   Sheet,
+  SheetPager,
+  SheetPages,
   useNarrationText,
   useSpeech,
   useUiPreferences,
@@ -159,7 +160,7 @@ function BaseTen({ need, Icon }: { need: RecipeNeed; Icon: ItemArt }) {
   const tens = Math.floor(need.need / 10);
   const ones = need.need % 10;
   return (
-    <span className="flex items-end gap-2">
+    <span className="flex items-center gap-2">
       {Array.from({ length: tens }, (_, t) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: bundles in order
@@ -176,14 +177,14 @@ function BaseTen({ need, Icon }: { need: RecipeNeed; Icon: ItemArt }) {
         </span>
       ))}
       {ones > 0 ? (
-        <span className="grid grid-cols-5 gap-[2px]" data-pile="ones">
+        // One row while the line has room; wrapped only where it has not.
+        <span className="flex flex-wrap gap-[2px]" data-pile="ones">
           {Array.from({ length: ones }, (_, u) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: loose units in order
             <Unit key={u} Icon={Icon} have={tens * 10 + u < need.have} size={26} />
           ))}
         </span>
       ) : null}
-      <span className="font-display text-[2rem] font-bold leading-none text-ink">{need.need}</span>
     </span>
   );
 }
@@ -203,9 +204,11 @@ function RecipeLine({
   const material = gameData.materials.find((m) => m.id === need.materialId);
   const Icon = material ? materialArtFor(material.art) : undefined;
   if (!material || !Icon) throw new Error(`BuildSheet: no art for material ${need.materialId}`);
+  // A line of the card's grid (`RECIPE_GRID`): picture, drawing, numeral, tick, each in its own
+  // column and on the line's centre line.
   return (
     <li
-      className="flex items-center gap-2"
+      className="col-span-full grid grid-cols-subgrid items-center"
       role="img"
       aria-label={`${text(material.name)}: ${need.have} / ${need.need}`}
       data-material={need.materialId}
@@ -218,10 +221,20 @@ function RecipeLine({
       ) : (
         <BaseTen need={need} Icon={Icon} />
       )}
-      {need.missing === 0 ? <icons.CheckIcon width={28} height={28} /> : null}
+      {mode === 'base-ten' ? (
+        <span className="justify-self-end font-display text-[2rem] font-bold leading-none text-ink">
+          {need.need}
+        </span>
+      ) : (
+        <span />
+      )}
+      {need.missing === 0 ? <icons.CheckIcon width={28} height={28} /> : <span />}
     </li>
   );
 }
+
+/** Every recipe line of a card on one grid: picture | drawing | numeral | tick (#36). */
+const RECIPE_GRID = 'grid grid-cols-[40px_minmax(0,1fr)_auto_28px] items-center gap-x-2 gap-y-3';
 
 const HINT_LINE: Record<RuleHint['kind'], NarrationKey> = {
   building: 'ui.build.locked.building',
@@ -248,11 +261,14 @@ function Card({
   mode,
   onBuy,
   highlighted = false,
+  alone,
 }: {
   card: BuildCard;
   gameData: Pick<GameData, 'materials' | 'buildings'>;
   mode: PileMode;
   onBuy: (card: BuildCard) => void;
+  /** The card has its page to itself (the sheet's width): its action stands beside the recipe. */
+  alone: boolean;
   /** The first run points here: a sunshine ring around the card's build key (still under reduced motion). */
   highlighted?: boolean;
 }) {
@@ -310,21 +326,22 @@ function Card({
       {parts}
     </span>
   );
-  // Without names (kindergarten) the whole action stays beside the picture. With names (grade 1
-  // up) only the speaker does: Build / Make it bigger and what unlocks a card are wide, so they
-  // leave the name's row and share the recipe's last line (the name keeps the card's width).
-  const inNameRow = textLabels
-    ? speaker
-    : (buy ??
-      whyNot(
-        <>
-          {unlocks}
-          {speaker}
-        </>,
-      ));
-  const besideRecipe = textLabels ? (buy ?? (unlocks ? whyNot(unlocks) : null)) : null;
+  // The card's action as one group: Build / Make it bigger, or what unlocks it and the speaker
+  // that says why. Without names (kindergarten) it stands beside the picture. With names (grade 1
+  // up) it is wide, so it stands at the card's bottom right (beside the recipe on a card alone),
+  // and the name keeps the row: in both cards of a page at the same place (#36).
+  const action =
+    buy ??
+    (unlocks || speaker
+      ? whyNot(
+          <>
+            {unlocks}
+            {speaker}
+          </>,
+        )
+      : null);
   const recipe = (
-    <ul className="flex flex-col gap-2">
+    <ul className={RECIPE_GRID}>
       {card.needs.map((need) => (
         <RecipeLine key={need.materialId} need={need} gameData={gameData} mode={mode} cell={cell} />
       ))}
@@ -332,7 +349,7 @@ function Card({
   );
   return (
     <li
-      className="flex min-w-0 flex-1 flex-col gap-3 rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep"
+      className="flex min-w-0 flex-1 flex-col gap-3 rounded-[24px] bg-paper p-3 pb-4 ring-4 ring-sand-deep"
       data-card={building.id}
       data-state={card.state}
       data-level={card.level}
@@ -379,14 +396,15 @@ function Card({
             </span>
           )}
         </div>
-        {inNameRow}
+        {textLabels ? null : action}
       </div>
-      {besideRecipe ? (
-        // At the right of the recipe's last line, or under it when both do not fit (the other
-        // lines each keep a row of their own: the list's items flow in this row, `contents`).
-        <div className="flex flex-wrap items-end gap-x-3 gap-y-2 [&>ul]:contents [&>ul>li:not(:last-child)]:basis-full">
-          {recipe}
-          <span className="ml-auto">{besideRecipe}</span>
+      {textLabels && action ? (
+        <div
+          className={`flex flex-1 gap-3 ${alone ? 'items-end' : 'flex-col justify-between'}`}
+          data-testid="card-body"
+        >
+          {alone ? <div className="min-w-0 flex-1 self-start">{recipe}</div> : recipe}
+          <span className="self-end">{action}</span>
         </div>
       ) : (
         recipe
@@ -429,58 +447,42 @@ export default function BuildSheet({
   }
   const pages = Math.max(1, plan.length);
   const at = Math.min(page, pages - 1);
-  const shown = plan[at] ?? [];
-  // The pager sits in the sheet's header row, beside its close button, so the cards keep the
-  // sheet's whole height.
-  const pager =
-    pages > 1 ? (
-      <div className="flex items-center gap-4">
-        <IconButton
-          label="ui.build.prev"
-          icon={<icons.BackIcon />}
-          disabled={at === 0}
-          onPress={() => setPage(at - 1)}
-          data={{ 'data-testid': 'build-prev' }}
-        />
-        <span className="flex gap-[6px]" role="img" aria-label={`${at + 1} / ${pages}`}>
-          {Array.from({ length: pages }, (_, p) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: pages in order
-              key={p}
-              className="rounded-full bg-sea-dark"
-              style={{ width: 12, height: 12, opacity: p === at ? 1 : 0.25 }}
-            />
-          ))}
-        </span>
-        <IconButton
-          label="ui.btn.next"
-          icon={<icons.ArrowIcon />}
-          disabled={at === pages - 1}
-          onPress={() => setPage(at + 1)}
-          data={{ 'data-testid': 'build-next' }}
-        />
-      </div>
-    ) : undefined;
+  // The pager sits in the header row, over the cards, so the cards keep the sheet's whole height.
+  // Every page is laid out at once in one cell (`SheetPages`): the sheet keeps the tallest page's
+  // size on every page, and the cards of a page share its height.
   return (
-    <Sheet open={open} onClose={onClose} label="ui.build.open" placement="center" header={pager}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      label="ui.build.open"
+      placement="center"
+      header={<SheetPager at={at} pages={pages} onPage={setPage} testId="build" />}
+    >
       {open ? (
-        <ul
-          className="flex items-start gap-4"
-          data-testid="build-sheet"
-          data-page={at}
-          data-pages={pages}
-        >
-          {shown.map((card) => (
-            <Card
-              key={card.building.id}
-              card={card}
-              gameData={gameData}
-              mode={mode}
-              onBuy={onBuy}
-              highlighted={card.building.id === highlight}
-            />
+        <SheetPages
+          at={at}
+          pages={plan.map((shown, p) => (
+            <ul
+              key={shown[0]?.building.id ?? p}
+              className="flex gap-4"
+              {...(p === at
+                ? { 'data-testid': 'build-sheet', 'data-page': at, 'data-pages': pages }
+                : {})}
+            >
+              {shown.map((card) => (
+                <Card
+                  key={card.building.id}
+                  card={card}
+                  gameData={gameData}
+                  mode={mode}
+                  onBuy={onBuy}
+                  highlighted={card.building.id === highlight}
+                  alone={shown.length === 1}
+                />
+              ))}
+            </ul>
           ))}
-        </ul>
+        />
       ) : null}
     </Sheet>
   );

@@ -46,7 +46,6 @@ import {
   type RequestCardInfo,
   RequestColumn,
   roadMarkBoxes,
-  Sheet,
   SpeechBubble,
   sayLines,
   sayThrough,
@@ -116,7 +115,7 @@ import {
   requestPlace,
   rewardWords,
 } from './requestCards';
-import { Storehouse } from './Storehouse';
+import { StorehouseSheet } from './Storehouse';
 import {
   BuildingBadges,
   displacedFor,
@@ -1414,26 +1413,21 @@ export function IslandHub({
           />
         </Suspense>
       ) : null}
-      <Sheet
+      <StorehouseSheet
         open={storehouseOpen}
         onClose={() => setStorehouseOpen(false)}
-        label="game.building.storehouse"
-        placement="center"
-      >
-        {inventory ? (
-          <Storehouse
-            gameData={gameData}
-            inventory={inventory}
-            mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
-            makers={makersOf(members, inventory)}
-            empty={
-              <div className="flex items-center gap-5">
-                <SpeechBubble say="ui.island.empty" tail="none" showText />
-              </div>
-            }
-          />
-        ) : null}
-      </Sheet>
+        gameData={gameData}
+        inventory={inventory ?? { materials: {} }}
+        mode={child.grade === 'K' ? 'ten-frames' : 'base-ten'}
+        makers={inventory ? makersOf(members, inventory) : {}}
+        empty={
+          inventory ? (
+            <div className="flex items-center gap-5">
+              <SpeechBubble say="ui.island.empty" tail="none" showText />
+            </div>
+          ) : null
+        }
+      />
     </div>
   );
 }

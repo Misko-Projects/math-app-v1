@@ -108,7 +108,7 @@ export function MomentDialog({
         // biome-ignore lint/a11y/noAutofocus: the card is the one thing to do while it shows
         autoFocus
         aria-label={label}
-        className={`flex items-end gap-4 rounded-[28px] bg-paper p-5 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink ${reduced ? '' : 'motion-entrance'}`}
+        className={`flex items-center justify-center gap-4 rounded-[28px] bg-paper p-5 shadow-soft ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink ${reduced ? '' : 'motion-entrance'}`}
         style={{ animation: reduced ? undefined : 'var(--animate-rise)' }}
       >
         {children}

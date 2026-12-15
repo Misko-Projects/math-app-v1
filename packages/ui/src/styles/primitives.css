@@ -12,6 +12,14 @@
   outline: 4px solid var(--color-ink);
   outline-offset: 3px;
 }
+/*
+ * After a touch or a mouse press no focus ring shows, even where a sheet or a card moved the focus
+ * (opening, or giving it back to its opener): the next key brings the rings back (#36,
+ * inputModality.ts).
+ */
+[data-input="pointer"] .ni-root :focus-visible {
+  outline-color: transparent;
+}
 
 .ni-visually-hidden {
   position: absolute;
@@ -770,11 +778,55 @@ button.ni-bubble:active {
   background: var(--color-sand-deep);
 }
 
+/*
+ * The header row: what the sheet puts there (a pager) centred over the content, the close button
+ * alone at the right (#36). The close button's caption hangs under it inside the row, and the
+ * content's cards draw a 4 px ring outside their boxes: the row's margin keeps the caption 12 px
+ * clear of that ring.
+ */
 .ni-sheet__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
   gap: var(--target-gap);
+  margin-bottom: 16px;
+}
+.ni-sheet__header-mid {
+  grid-column: 2;
+}
+.ni-sheet__header > .ni-iconbtn-wrap {
+  grid-column: 3;
+  justify-self: end;
+}
+.ni-sheet__pager {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.ni-sheet__dots {
+  display: flex;
+  gap: 6px;
+}
+.ni-sheet__dots > span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-sea-dark);
+  opacity: 0.25;
+}
+.ni-sheet__dots > span[data-current] {
+  opacity: 1;
+}
+/* Every page in one cell (SheetPages): the cell is as tall as the tallest page. */
+.ni-sheet__pages {
+  display: grid;
+}
+.ni-sheet__page {
+  display: grid;
+  grid-area: 1 / 1;
+}
+.ni-sheet__page:not([data-current]) {
+  visibility: hidden;
 }
 
 /* ---------- number display ---------- */

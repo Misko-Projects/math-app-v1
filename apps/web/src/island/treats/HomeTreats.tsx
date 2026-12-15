@@ -495,7 +495,7 @@ function TreatDialog({
       {...data}
     >
       <div
-        className={`relative flex max-w-[min(56rem,calc(100vw-2rem))] items-end gap-5 rounded-[28px] bg-paper p-6 pr-20 shadow-soft ring-4 ring-sand-deep ${reduced ? '' : 'motion-entrance'}`}
+        className={`relative flex max-w-[min(56rem,calc(100vw-2rem))] items-center justify-center gap-5 rounded-[28px] bg-paper px-[calc(var(--target-min)+24px)] py-6 shadow-soft ring-4 ring-sand-deep ${reduced ? '' : 'motion-entrance'}`}
         style={{ animation: reduced ? undefined : 'var(--animate-rise)' }}
       >
         {children}
@@ -507,7 +507,7 @@ function TreatDialog({
           onClick={() => closable && onClose()}
           aria-disabled={!closable}
           data-testid={`${testId}-close`}
-          className="absolute top-3 right-3 flex size-16 items-center justify-center rounded-full bg-cloud ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
+          className="absolute top-3 right-3 flex size-[var(--target-min)] items-center justify-center rounded-full bg-cloud ring-4 ring-sand-deep focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink active:brightness-95"
         >
           <icons.CloseIcon className="size-9" />
         </button>
@@ -606,7 +606,7 @@ function GiftCard({
       onClose={close}
       data={{ 'data-open': String(open), 'data-saved': String(saved), 'data-gift': gift.giftId }}
     >
-      <span className="flex-none self-end">
+      <span className="flex-none">
         <Guide guide={guide} mood={open ? 'cheer' : 'talk'} height={150} />
       </span>
       <span className="relative flex flex-none flex-col items-center">
@@ -627,7 +627,7 @@ function GiftCard({
         </span>
       </span>
       {open && gift.message ? (
-        <span className="flex max-w-[20rem] flex-col items-start gap-2 self-center">
+        <span className="flex max-w-[20rem] flex-col items-center gap-2">
           <span data-testid="gift-message-text">
             <SpeechBubble words={gift.message} tail="left" onPress={replay} />
           </span>
@@ -705,12 +705,12 @@ function ChestCard({
       closable
       onClose={close}
     >
-      <span className="flex-none self-end">
+      <span className="flex-none">
         <Guide guide={guide} mood="cheer" height={150} />
       </span>
       <TreasureChestArt open size={200} />
       {/* As on the gift card: the words, and under them the button that says them again. */}
-      <span className="flex max-w-[18rem] flex-col items-start gap-2 self-center">
+      <span className="flex max-w-[18rem] flex-col items-center gap-2">
         <span data-testid="milestone-card-words">
           <SpeechBubble words={label} tail="left" onPress={replay} />
         </span>

@@ -55,7 +55,7 @@ export function MasteryCard({
       onClose={onClose}
       tuckTo={tuckTo}
     >
-      <span className="flex-none self-end">
+      <span className="flex-none">
         <Guide guide={guide} mood="cheer" height={150} />
       </span>
       {buddy ? (
@@ -66,7 +66,7 @@ export function MasteryCard({
         <BadgeRosette size={150} />
       )}
       <span
-        className="flex size-[180px] flex-none items-end justify-center self-end [&>svg]:!h-full [&>svg]:!w-full"
+        className="flex size-[180px] flex-none items-end justify-center [&>svg]:!h-full [&>svg]:!w-full"
         data-testid="mastery-building"
       >
         <BuildingArtView id={buildingId as BuildingArtId} stage={stage} size={170} />
@@ -97,7 +97,7 @@ export function JarFullCard({
       onClose={onClose}
       tuckTo={tuckTo}
     >
-      <span className="flex-none self-end">
+      <span className="flex-none">
         <Guide guide={guide} mood="cheer" height={150} />
       </span>
       <span className="flex-none" data-testid="jar-full-art">
@@ -139,7 +139,7 @@ export function FestivalDoneCard({
       }}
       tuckTo={tuckTo}
     >
-      <span className="flex-none self-end">
+      <span className="flex-none">
         <Guide guide={guide} mood="cheer" height={150} />
       </span>
       <span className="flex flex-none items-end gap-4" data-testid="festival-done-art">

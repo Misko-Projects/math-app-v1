@@ -5,8 +5,15 @@
 // tagged with the avatar badges of the children who made some of it (never a count per child).
 
 import type { GameData, InventoryState, MaterialId } from '@number-island/shared';
-import { type ItemArt, materialArtFor, useNarrationText } from '@number-island/ui';
-import type { ReactNode } from 'react';
+import {
+  type ItemArt,
+  materialArtFor,
+  Sheet,
+  SheetPager,
+  SheetPages,
+  useNarrationText,
+} from '@number-island/ui';
+import { type ReactNode, useEffect, useState } from 'react';
 import { type FamilyMember, MakerBadges } from './shared/family';
 
 export type PileMode = 'ten-frames' | 'base-ten';
@@ -69,11 +76,23 @@ function Bundle({ Icon }: { Icon: ItemArt }) {
   );
 }
 
-function Pile({ count, mode, Icon }: { count: number; mode: PileMode; Icon: ItemArt }) {
+function Pile({
+  count,
+  mode,
+  Icon,
+  zoom = 1,
+}: {
+  count: number;
+  mode: PileMode;
+  Icon: ItemArt;
+  zoom?: number;
+}) {
   const { tens, ones } = pileOf(count);
+  // A pile too big for a Storehouse page is drawn smaller, never cut (#36).
+  const style = zoom === 1 ? undefined : { zoom };
   if (mode === 'ten-frames') {
     return (
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-2" style={style}>
         {Array.from({ length: tens }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: identical full frames
           <TenFrame key={i} filled={10} Icon={Icon} />
@@ -83,7 +102,7 @@ function Pile({ count, mode, Icon }: { count: number; mode: PileMode; Icon: Item
     );
   }
   return (
-    <span className="flex flex-wrap items-end gap-2">
+    <span className="flex flex-wrap items-end gap-2" style={style}>
       {Array.from({ length: tens }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: identical bundles
         <Bundle key={i} Icon={Icon} />
@@ -98,13 +117,89 @@ function Pile({ count, mode, Icon }: { count: number; mode: PileMode; Icon: Item
   );
 }
 
-export function Storehouse({
-  gameData,
-  inventory,
-  mode,
-  makers = {},
-  empty,
-}: {
+type Stored = ReturnType<typeof storedMaterials>[number];
+type Box = [width: number, height: number];
+
+/** The height of `boxes` laid in rows `width` wide with `gap` between them, as flex-wrap does. */
+export function wrappedHeight(boxes: readonly Box[], width: number, gap: number): number {
+  let total = 0;
+  let rowW = -gap;
+  let rowH = 0;
+  for (const [w, h] of boxes) {
+    if (rowW > 0 && rowW + gap + w > width) {
+      total += rowH + gap;
+      rowW = -gap;
+      rowH = 0;
+    }
+    rowW += gap + w;
+    rowH = Math.max(rowH, h);
+  }
+  return total + rowH;
+}
+
+// A pile's parts at full size: a ten-frame, a bundle of ten, the loose ones five to a row.
+const FRAME: Box = [5 * CELL + 14, 2 * CELL + 8];
+const BUNDLE: Box = [28, 88];
+function pileBoxes(count: number, mode: PileMode): Box[] {
+  const { tens, ones } = pileOf(count);
+  if (mode === 'ten-frames') return Array.from({ length: tens + (ones > 0 ? 1 : 0) }, () => FRAME);
+  const loose: Box = [Math.min(ones, 5) * (CELL + 2), Math.ceil(ones / 5) * (CELL + 2)];
+  return [...Array.from({ length: tens }, () => BUNDLE), loose];
+}
+/** Beside a pile: the padding, the picture with its badges (86 tall) and the base-ten numeral. */
+const rowSides = (mode: PileMode) => 32 + 56 + 16 + (mode === 'base-ten' ? 16 + 88 : 0);
+const ZOOMS = [1, 0.8, 0.65, 0.5, 0.4, 0.32, 0.25] as const;
+
+/**
+ * The Storehouse's pages for a sheet whose content box is `box` (#36: it never scrolls). Each
+ * pile is drawn at the largest size at which it fits a page; then the piles fill pages in order.
+ */
+export function storehousePages(
+  stored: readonly Stored[],
+  mode: PileMode,
+  [width, height]: Box,
+): { m: Stored; zoom: number }[][] {
+  const pileW = width - rowSides(mode);
+  const rows = stored.map((m) => {
+    const boxes = pileBoxes(m.count, mode);
+    const tall = (z: number) => Math.max(86, wrappedHeight(boxes, pileW / z, 8) * z) + 24;
+    const zoom: number = ZOOMS.find((z) => tall(z) <= height) ?? 0.25;
+    const wide = Math.min(pileW, boxes.reduce((sum, [w]) => sum + w + 8, -8) * zoom);
+    return { m, zoom, box: [rowSides(mode) + wide, tall(zoom)] as Box };
+  });
+  const pages: (typeof rows)[] = [];
+  for (const row of rows) {
+    const page = pages.at(-1);
+    if (
+      page &&
+      wrappedHeight(
+        [...page, row].map((r) => r.box),
+        width,
+        16,
+      ) <= height
+    )
+      page.push(row);
+    else pages.push([row]);
+  }
+  return pages.map((page) => page.map(({ m, zoom }) => ({ m, zoom })));
+}
+
+/** The content box of a centred Sheet in this window: less the card's padding, border, header. */
+function useSheetBox(mode: PileMode): Box {
+  const measure = (): Box => [
+    Math.min(920, window.innerWidth - 32) - 70 - 8,
+    window.innerHeight - 32 - 62 - ((mode === 'ten-frames' ? 88 : 72) + 16) - 12,
+  ];
+  const [box, setBox] = useState(measure);
+  useEffect(() => {
+    const update = () => setBox(measure());
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  });
+  return box;
+}
+
+interface StorehouseProps {
   gameData: Pick<GameData, 'materials'>;
   inventory: Pick<InventoryState, 'materials'>;
   mode: PileMode;
@@ -112,42 +207,102 @@ export function Storehouse({
   makers?: Record<MaterialId, FamilyMember[]>;
   /** Shown when the family has nothing yet. */
   empty: ReactNode;
-}) {
+}
+
+function PileRow(props: { m: Stored; mode: PileMode; madeBy: FamilyMember[]; zoom: number }) {
+  const { m, mode, madeBy, zoom } = props;
   const text = useNarrationText();
+  const Icon = materialArtFor(m.art);
+  if (!Icon) throw new Error(`Storehouse: no art for ${m.art}`);
+  const name = text(m.name);
+  const who = madeBy.map((c) => c.profile.name).join(', ');
+  return (
+    <li
+      className="flex items-center gap-4 rounded-[20px] bg-paper px-4 py-3 ring-4 ring-sand-deep"
+      data-material={m.id}
+      data-count={m.count}
+      // The picture says how many; the name and the count are the words for it.
+      role="img"
+      aria-label={who ? `${name}: ${m.count} (${who})` : `${name}: ${m.count}`}
+    >
+      {/* Under the material's picture, so a pile is no wider for its badges. */}
+      <span className="flex flex-col items-center gap-[2px]">
+        <Icon size={56} />
+        <MakerBadges members={madeBy} />
+      </span>
+      <Pile count={m.count} mode={mode} Icon={Icon} zoom={zoom} />
+      {mode === 'base-ten' ? (
+        <span className="font-display text-[2.25rem] font-bold leading-none text-ink">
+          {m.count}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+const PILES = 'flex flex-wrap content-start gap-4';
+
+export function Storehouse({ gameData, inventory, mode, makers = {}, empty }: StorehouseProps) {
   const stored = storedMaterials(gameData, inventory);
   if (stored.length === 0) return <>{empty}</>;
   return (
-    <ul className="flex flex-wrap content-start gap-4" data-testid="storehouse-piles">
-      {stored.map((m) => {
-        const Icon = materialArtFor(m.art);
-        if (!Icon) throw new Error(`Storehouse: no art for ${m.art}`);
-        const name = text(m.name);
-        const madeBy = makers[m.id] ?? [];
-        const who = madeBy.map((c) => c.profile.name).join(', ');
-        return (
-          <li
-            key={m.id}
-            className="flex items-center gap-4 rounded-[20px] bg-paper px-4 py-3 ring-4 ring-sand-deep"
-            data-material={m.id}
-            data-count={m.count}
-            // The picture says how many; the name and the count are the words for it.
-            role="img"
-            aria-label={who ? `${name}: ${m.count} (${who})` : `${name}: ${m.count}`}
-          >
-            {/* Under the material's picture, so a pile is no wider for its badges. */}
-            <span className="flex flex-col items-center gap-[2px]">
-              <Icon size={56} />
-              <MakerBadges members={madeBy} />
-            </span>
-            <Pile count={m.count} mode={mode} Icon={Icon} />
-            {mode === 'base-ten' ? (
-              <span className="font-display text-[2.25rem] font-bold leading-none text-ink">
-                {m.count}
-              </span>
-            ) : null}
-          </li>
-        );
-      })}
+    <ul className={PILES} data-testid="storehouse-piles">
+      {stored.map((m) => (
+        <PileRow key={m.id} m={m} mode={mode} madeBy={makers[m.id] ?? []} zoom={1} />
+      ))}
     </ul>
+  );
+}
+
+/**
+ * The Storehouse in its sheet (#36): paged like the Build sheet, with the same pager and one
+ * size for every page, so it never overflows or scrolls.
+ */
+export function StorehouseSheet({
+  open,
+  onClose,
+  ...props
+}: StorehouseProps & { open: boolean; onClose: () => void }) {
+  const box = useSheetBox(props.mode);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    if (open) setPage(0);
+  }, [open]);
+  const stored = storedMaterials(props.gameData, props.inventory);
+  const plan = storehousePages(stored, props.mode, box);
+  const at = Math.min(page, Math.max(0, plan.length - 1));
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      label="game.building.storehouse"
+      placement="center"
+      header={<SheetPager at={at} pages={plan.length} onPage={setPage} testId="storehouse" />}
+    >
+      {stored.length === 0 ? (
+        props.empty
+      ) : (
+        <SheetPages
+          at={at}
+          pages={plan.map((rows, p) => (
+            <ul
+              key={rows[0]?.m.id ?? p}
+              className={PILES}
+              {...(p === at ? { 'data-testid': 'storehouse-piles', 'data-page': at } : {})}
+            >
+              {rows.map(({ m, zoom }) => (
+                <PileRow
+                  key={m.id}
+                  m={m}
+                  mode={props.mode}
+                  madeBy={props.makers?.[m.id] ?? []}
+                  zoom={zoom}
+                />
+              ))}
+            </ul>
+          ))}
+        />
+      )}
+    </Sheet>
   );
 }
