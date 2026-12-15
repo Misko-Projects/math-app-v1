@@ -44,6 +44,9 @@ import { BALANCE_PICTURE } from './SaidPictures';
  */
 const CHART_NATURAL = { w: 720, h: 300 };
 
+/** The width a bar model is planned at (its natural size); a narrower box lays it out narrower. */
+const BAR_NATURAL_W = 520;
+
 /** The cell a countable picture is designed around, for its natural (unscaled) size. */
 const NATURAL_CELL = 56;
 /** Largest cell a picture grows to (the ObjectSetView clamp). */
@@ -284,7 +287,7 @@ export function naturalPictureSize(
       };
     }
     case 'bar-model': {
-      const l = layoutBarModel(spec, 520);
+      const l = layoutBarModel(spec, BAR_NATURAL_W);
       return { w: l.w, h: l.h };
     }
     case 'rekenrek':
@@ -540,6 +543,23 @@ export function FitPicture({
               Math.min(LINE_MAX_W, Math.floor(w / s)),
             )}
             describe={(drawn) => (label ? `${label}: ${said(drawn)}` : said(drawn))}
+          />
+        </Scaled>
+      </div>
+    );
+  }
+  if (spec.kind === 'bar-model') {
+    // Laid out at the box's width (never under the bar's own least width, at most its natural
+    // 520), then scaled only if that is still too big: a bar of many equal parts (MUL.10.t5, up
+    // to ten "?") keeps its numerals in a narrow box instead of being scaled down whole (#239).
+    return (
+      <div className="ni-fitpic" data-kind={spec.kind}>
+        <Scaled maxWidth={w} maxHeight={h} maxScale={maxScale} scale={scale} onFit={onFit}>
+          <StimulusView
+            spec={spec}
+            label={label}
+            maxWidth={Math.min(BAR_NATURAL_W, w)}
+            className="ni-fitpic__bare"
           />
         </Scaled>
       </div>

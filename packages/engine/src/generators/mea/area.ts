@@ -100,8 +100,10 @@ export const splitParts = (s: AreaShape): { lw: number; lh: number; rw: number; 
 
 /**
  * The number pad's picture (#239): what the bound prompt says, never the area. An L is its two
- * rectangles (`lw` × `lh`, `rw` × `rh`); a rectangle the plain area model, unitless only with
- * both sides at least 2 (the contract's least), else no picture.
+ * rectangles (`lw` × `lh`, `rw` × `rh`). A rectangle in metres or feet is the area model; a
+ * unitless one is a `rectangles` picture with "squares inside: ?", not drawn to scale (a to-scale
+ * 2 by 10 is a strip too tall for the pad at 960 × 600), and only with both sides at least 2 (the
+ * guard the unitless area model has), else no picture.
  */
 function padPicture(t: ItemTemplate, s: AreaShape, unit: Unit): StimulusSpec {
   if (s.nw > 0) {
@@ -117,8 +119,9 @@ function padPicture(t: ItemTemplate, s: AreaShape, unit: Unit): StimulusSpec {
   }
   if (!promptSays(t, 'w') || !promptSays(t, 'h')) return { kind: 'none' };
   const u = unit === 'sq-m' ? 'm' : unit === 'sq-ft' ? 'ft' : 'none';
-  if (u === 'none' && (s.w < 2 || s.h < 2)) return { kind: 'none' };
-  return { kind: 'area-model', w: s.w, h: s.h, unknown: 'area', unit: u };
+  if (u !== 'none') return { kind: 'area-model', w: s.w, h: s.h, unknown: 'area', unit: u };
+  if (s.w < 2 || s.h < 2) return { kind: 'none' };
+  return { kind: 'rectangles', rects: [{ w: s.w, h: s.h }], area: '?' };
 }
 
 const say = (

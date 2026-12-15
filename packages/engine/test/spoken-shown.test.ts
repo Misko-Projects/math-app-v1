@@ -220,20 +220,17 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
     whole: null,
     lower: { parts: [num(v, 'c'), '?'], whole: null },
   }),
-  // a19, a22, a27: the plain area model, no grid, the area "?".
+  // a19, a22: a rectangle not to scale, no grid, squares inside "?" (a to-scale 2 by 10 is too
+  // tall for the pad at 960 × 600). a27: the area model in metres, the area "?".
   'MEA.05.t4': (v) => ({
-    kind: 'area-model',
-    w: num(v, 'w'),
-    h: num(v, 'h'),
-    unknown: 'area',
-    unit: 'none',
+    kind: 'rectangles',
+    rects: [{ w: num(v, 'w'), h: num(v, 'h') }],
+    area: '?',
   }),
   'MEA.12.t3': (v) => ({
-    kind: 'area-model',
-    w: num(v, 'w'),
-    h: num(v, 'h'),
-    unknown: 'area',
-    unit: 'none',
+    kind: 'rectangles',
+    rects: [{ w: num(v, 'w'), h: num(v, 'h') }],
+    area: '?',
   }),
   'MEA.20.t2': (v) => ({
     kind: 'area-model',
@@ -561,14 +558,11 @@ describe('the five pictures #234 added, over every value, never give the answer 
         }
       }
     }
-    // #239: MEA.05.t4 and MEA.12.t3 draw the unitless rectangle too.
     expect([...drawn].sort()).toEqual([
       'ALG.09.t3',
       'ALG.09.t4',
       'CNT.12.t3',
       'GEO.04.t4',
-      'MEA.05.t4',
-      'MEA.12.t3',
       'PUZ.06.t3',
     ]);
   });
@@ -659,6 +653,7 @@ describe('#239: the grade 3–4 pictures over every value they can take', () => 
         const s = stimulusOf(item);
         expect(s).toEqual(PICTURES[id]?.(item.prompt.vars));
         expect(s).not.toHaveProperty('split');
+        expect(written(s)).not.toContain(answerOf(item));
       }
     }
   });
@@ -764,8 +759,10 @@ describe('#239: the grade 3–4 pictures over every value they can take', () => 
     }
     expect([...drawn].sort()).toEqual([
       'DAT.07.t4',
+      'MEA.05.t4',
       'MEA.06.t3',
       'MEA.11.t2',
+      'MEA.12.t3',
       'MEA.13.t3',
       'MEA.14.t3',
       'MEA.14.t4',

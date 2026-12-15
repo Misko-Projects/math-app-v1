@@ -7057,14 +7057,15 @@ const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic:
   { id: 'DAT.07.t4', params: { a: 10, b: 9, scale: 5 }, pic: '.ni-chart' },
   { id: 'DAT.07.t4', params: { a: 3, b: 2, scale: 2 }, pic: '.ni-chart' },
   { id: 'MDA.20.t4', params: { a: 6, b: 10, c: 40 }, pic: '.ni-bar' },
-  { id: 'MDA.20.t4', params: { a: 2, b: 3, c: 2 }, pic: '.ni-bar' },
-  { id: 'MEA.05.t4', params: { w: 6, h: 4 }, pic: '.ni-am' },
+  { id: 'MDA.20.t4', params: { a: 2, b: 7, c: 3 }, pic: '.ni-bar' },
+  { id: 'MEA.05.t4', params: { w: 6, h: 4 }, pic: '.ni-rects' },
+  { id: 'MEA.05.t4', params: { w: 2, h: 4 }, pic: '.ni-rects' },
   { id: 'MEA.06.t3', params: { w: 12, h: 12 }, pic: '.ni-rects' },
   { id: 'MEA.06.t3', params: { w: 2, h: 12 }, pic: '.ni-rects' },
   { id: 'MEA.11.t2', params: { w: 10, h: 10 }, pic: '.ni-rects' },
   { id: 'MEA.11.t2', params: { w: 2, h: 2 }, pic: '.ni-rects' },
-  { id: 'MEA.12.t3', params: { w: 10, h: 10 }, pic: '.ni-am' },
-  { id: 'MEA.12.t3', params: { w: 2, h: 10 }, pic: '.ni-am' },
+  { id: 'MEA.12.t3', params: { w: 10, h: 10 }, pic: '.ni-rects' },
+  { id: 'MEA.12.t3', params: { w: 2, h: 10 }, pic: '.ni-rects' },
   // Two rectangles side by side: the widest and the smallest L.
   { id: 'MEA.13.t3', params: { w: 10, h: 10, nw: 6, nh: 6 }, pic: '.ni-rects' },
   { id: 'MEA.13.t3', params: { w: 10, h: 10, nw: 1, nh: 1 }, pic: '.ni-rects' },
@@ -7076,6 +7077,7 @@ const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic:
   { id: 'MEA.19.t3', params: { a: 99, b: 69 }, pic: '.ni-bar' },
   { id: 'MEA.19.t3', params: { a: 31, b: 11 }, pic: '.ni-bar' },
   { id: 'MEA.20.t2', params: { w: 10, h: 10 }, pic: '.ni-am' },
+  { id: 'MEA.20.t2', params: { w: 3, h: 10 }, pic: '.ni-am' },
   { id: 'MUL.10.t4', params: { a: 10, b: 10 }, pic: '.ni-bar' },
   { id: 'MUL.10.t4', params: { a: 2, b: 2 }, pic: '.ni-bar' },
   // Ten "?" parts: the most a quotient draws.
@@ -7084,7 +7086,7 @@ const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic:
   { id: 'PUZ.05.t2', params: { k: 4, m: 2, n: 1 }, pic: '.ni-balpic' },
   { id: 'PUZ.05.t2', params: { k: 2, m: 1, n: 1 }, pic: '.ni-balpic' },
   { id: 'TIM.06.t3', params: { h: 12, m: 50, minutes: 5 }, pic: '.ni-expr' },
-  { id: 'TIM.07.t4', params: { h: 12, m: 55, minutes: 90 }, pic: '.ni-expr' },
+  { id: 'TIM.07.t4', params: { h: 10, m: 50, minutes: 60 }, pic: '.ni-expr' },
   { id: 'DEC.02.t4', params: { hundredths: 99 }, pic: '.ni-baseten' },
   { id: 'DEC.02.t4', params: { hundredths: 11 }, pic: '.ni-baseten' },
   { id: 'DEC.03.t3', params: { pair: 'longer-smaller' }, pic: '.ni-expr' },
@@ -7150,9 +7152,14 @@ describe.each(GRADE34_VIEWPORTS)(
           // The balance draws its numbers as things on its pans, no numeral.
           if (c.pic !== '.ni-balpic') expect(numerals.length, at).toBeGreaterThan(0);
           const boxes = numerals.map((el) => el.getBoundingClientRect());
+          const sizes = `picture ${pic.offsetWidth}x${pic.offsetHeight} drawn ${Math.round(r.width)}x${Math.round(r.height)}`;
+          // The picture's own scale (offsetHeight rounds a short element's height to whole px).
+          const picScale = pic.offsetWidth > 0 ? r.width / pic.offsetWidth : 1;
+          const drawnPx = (el: HTMLElement) =>
+            Number.parseFloat(getComputedStyle(el).fontSize) * picScale;
           for (const [i, el] of numerals.entries()) {
             expect
-              .soft(drawnFontPx(el), `${at}: "${el.textContent}"; ${describeParts()}`)
+              .soft(drawnPx(el), `${at}: "${el.textContent}"; ${sizes}; ${describeParts()}`)
               .toBeGreaterThanOrEqual(floor - 0.05);
             const a = boxes[i] as DOMRect;
             for (const [j, b] of boxes.entries()) {
