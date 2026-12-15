@@ -170,6 +170,11 @@ async function show(grade: ChildProfile['grade'], named: boolean, small = false)
     };
     await services.store.append('building.placed', bridge, by);
     await services.store.append('building.upgraded', { instanceId: 'bridge', level: 2 }, by);
+    // A cottage at its last level has no card: 21 cards, so kindergarten's last page has one.
+    const cottage = { instanceId: 'cottage', buildingId: 'shell-cottage', plot: [6, 2] };
+    await services.store.append('building.placed', cottage as typeof bridge, by);
+    for (const level of [2, 3])
+      await services.store.append('building.upgraded', { instanceId: 'cottage', level }, by);
   }
   const milestone = { milestoneId: 'm1', label: 'Pancake breakfast', trigger: { building: 'x' } };
   await services.store.append('milestone.defined', milestone, { childId: null });
@@ -274,9 +279,25 @@ async function pages(id: string, what: string, each: (p: number) => string[]): P
   return out;
 }
 
+/** The farthest tick from its line's drawing (the tick column's left less the drawing's last
+ * frame's right), by how many cards share the page: filled by `cardProblems`. */
+const tickGaps = { alone: 0, pair: 0 };
+function farthestTick(card: HTMLElement): number {
+  let far = 0;
+  for (const line of all(':scope ul > li[data-material]', card)) {
+    const [, drawing, , tick] = Array.from(line.children) as HTMLElement[];
+    if (!drawing || !tick) continue;
+    const ends = Array.from(drawing.children).map((f) => box(f as HTMLElement).right);
+    far = Math.max(far, box(tick).left - Math.max(box(drawing).left, ...ends));
+  }
+  return far;
+}
+
 function cardProblems(what: string): string[] {
   const cards = all('[data-testid="build-sheet"] > li[data-card]');
   const out: string[] = [];
+  const kind = cards.length === 1 ? 'alone' : 'pair';
+  for (const c of cards) tickGaps[kind] = Math.max(tickGaps[kind], farthestTick(c));
   const heights = cards.map((c) => box(c).height);
   if (Math.max(...heights) - Math.min(...heights) > SLACK)
     out.push(`${what}: cards of ${heights.join(' and ')} px`);
@@ -362,6 +383,8 @@ describe('the home sheets and moment cards fit at', () => {
         const want = grade === 'K' ? [] : ['Go back'];
         if (captions.join('|') !== want.join('|'))
           failing.push(`${what}: the close button's captions are "${captions.join('|')}"`);
+        tickGaps.alone = 0;
+        tickGaps.pair = 0;
         failing.push(
           ...(await pages('build', `${what} Build`, (p) =>
             cardProblems(`${what} Build page ${p + 1}`),
@@ -402,6 +425,14 @@ describe('the home sheets and moment cards fit at', () => {
           })),
         );
         if (!bridge) failing.push(`${what}: no page shows the bridge's last level`);
+        // Without names, a card alone on its page keeps a two-card page's card width: no tick
+        // stands farther from its frames than on a page of two (both scenes' Build pages).
+        if (grade === 'K' && tickGaps.alone > tickGaps.pair + SLACK)
+          failing.push(
+            `${what}: a lone card's tick ${tickGaps.alone.toFixed(0)} px from its frames (${tickGaps.pair.toFixed(0)} on a page of two)`,
+          );
+        if (grade === 'K' && tickGaps.alone === 0)
+          failing.push(`${what}: no kindergarten Build page with a card alone`);
         await closeSheet();
         await open('storehouse-open');
         const piles = new Set<string>();

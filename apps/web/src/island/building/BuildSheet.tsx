@@ -352,6 +352,9 @@ function Card({
   // picture, name and action stand in a column beside the recipe, so four recipe lines still fit
   // 960 × 600 (#36).
   const side = textLabels && alone;
+  // Without names, a card alone keeps the left card's width on a page of two (half the row, less
+  // half its 16 px gap), so each tick stays as near its frames as on every other page.
+  const half = !textLabels && alone ? 'max-w-[calc(50%-8px)]' : '';
   // On a narrow card (kindergarten in portrait) the action goes under the picture, at the right,
   // rather than past the card's edge. Kindergarten's lock stands 8 px from the picture (neither
   // is beside another target there), so its group fits beside it.
@@ -405,7 +408,7 @@ function Card({
   );
   return (
     <li
-      className={`flex min-w-0 flex-1 ${side ? 'flex-row gap-4' : 'flex-col gap-3'} rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep`}
+      className={`flex min-w-0 flex-1 ${half} ${side ? 'flex-row gap-4' : 'flex-col gap-3'} rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep`}
       data-card={building.id}
       data-state={card.state}
       data-level={card.level}
