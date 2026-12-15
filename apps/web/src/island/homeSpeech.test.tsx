@@ -433,6 +433,33 @@ describe('the child’s own tap still cuts; a line whose reason has gone is neve
     );
   });
 
+  it('a gift’s message replayed while it waits for its turn is said once, then the decoration line', async () => {
+    const { router, said, log } = await arrive(async (app) => {
+      await app.store.append(
+        'gift.left',
+        { giftId: 'g1', toChildId: CHILD_K, decorId: 'star-balloon', message: 'Proud of you!' },
+        { childId: null },
+      );
+    });
+    await until(planned);
+    await run(6000);
+    const before = log.length;
+    await backFromRequest(router, { mastered: ['CNT.04'] });
+    await until(() => said().includes('ui.island.hello:saying'), 30_000);
+    fireEvent.click(screen.getByTestId('gift-parcel'));
+    // Opened while the guide still speaks: the message waits; the child taps it to hear it now.
+    await until(() => screen.queryByTestId('gift-message-text') !== null, 5000);
+    expect(said().at(-1)).toBe('ui.island.hello:saying');
+    fireEvent.click(within(screen.getByTestId('gift-message-text')).getByRole('button'));
+    await until(() => said().some((l) => /^ui\.gift\.placed/.test(l) && l.endsWith(':done')));
+    const after = said().slice(before);
+    expect(after.filter((l) => l.startsWith('Proud of you!'))).toEqual(['Proud of you!:done']);
+    expect(after.slice(-2)).toEqual([
+      'Proud of you!:done',
+      expect.stringMatching(/^ui\.gift\.placed(-later)?:done$/),
+    ]);
+  });
+
   it('“We did it!” waiting for its turn is not said once the child has left the island', async () => {
     const { router, log, said, finishBuild } = await building();
     // The child hears the guide again (a tap): the build's line will wait for it.

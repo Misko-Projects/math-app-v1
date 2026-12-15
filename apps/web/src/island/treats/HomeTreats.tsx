@@ -560,6 +560,7 @@ function GiftCard({
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const closed = useRef(false);
+  const replayed = useRef(false);
   const close = useCallback(() => {
     if (closed.current) return;
     closed.current = true;
@@ -597,8 +598,10 @@ function GiftCard({
         if (!audio || closed.current) return;
         turn = inTurn(audio, async () => {
           if (closed.current) return;
-          if (gift.message) await audio.sayText(gift.message);
-          else await audio.say('ui.gift.from-home');
+          // Replayed while it waited: the message was just said, only what follows it is left.
+          if (gift.message) {
+            if (!replayed.current) await audio.sayText(gift.message);
+          } else await audio.say('ui.gift.from-home');
           // Where the decoration is, and whether the flower opens now: the Decorate button's own
           // check, read as the line is said (the session's time may have run out meanwhile).
           if (gift.decorId && !closed.current)
@@ -613,6 +616,7 @@ function GiftCard({
   }, []);
 
   const replay = () => {
+    replayed.current = true;
     audio?.stop();
     void audio?.sayText(gift.message ?? '').catch(() => {});
   };
