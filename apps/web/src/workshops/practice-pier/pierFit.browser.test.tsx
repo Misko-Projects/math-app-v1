@@ -6091,10 +6091,13 @@ describe.each(FIT_VIEWPORTS)(
     /** The clue over the question, apart, and nothing in it focusable. */
     const riddleShape = (): string[] => {
       const scales = [...(stage()?.querySelectorAll<HTMLElement>('.ni-bal__scale') ?? [])];
-      if (scales.length === 0) return []; // number-pad: the riddle in words
+      if (scales.length === 0) return []; // number-pad with no bound prompt: the riddle in words
       const [clue, question] = scales as [HTMLElement, HTMLElement];
       const out: string[] = [];
-      if (!clue.classList.contains('ni-bal__scale--clue')) out.push('the clue is not first');
+      // The widget's clue, or the number pad's picture of the riddle said (#239).
+      const isClue =
+        clue.classList.contains('ni-bal__scale--clue') || clue.dataset.which === 'clue';
+      if (!isClue) out.push('the clue is not first');
       const gap = question.getBoundingClientRect().top - clue.getBoundingClientRect().bottom;
       if (gap < 12 - 0.5) out.push(`the balances ${gap.toFixed(1)} px apart`);
       if (clue.querySelector('button, input, [tabindex]')) out.push('the clue has a control');
