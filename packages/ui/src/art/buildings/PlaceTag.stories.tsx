@@ -3,11 +3,14 @@ import { expect } from 'storybook/test';
 import { inkBox } from '../core/inkBox';
 import { BuildingArtView } from './BuildingArt';
 import { BUILDING_DESIGN, type BuildingArtId } from './design';
-import { PLACE_INK, PlaceTagArt } from './placeTag';
+import { PLACE_INK, PlaceTag } from './placeTag';
+
+/** The air between a tag's drawn building and the inner edge of its stitch, in px (`.ni-place-tag`). */
+const PLACE_AIR = 3;
 
 /**
  * Art Gallery: a request card's place tag (#34), every workshop and the Practice Pier at levels
- * 1–3: the middle of the building through a felt disc, as large as reads at 56 px.
+ * 1–3: the whole building on a felt tag whose width follows it, centred, inside its stitch (#36).
  */
 const meta = {
   title: 'Art Gallery/Place tags',
@@ -25,28 +28,53 @@ export const Tags: Story = {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, auto)', gap: 8 }}>
       {IDS.flatMap((id) =>
         STAGES.map((stage) => (
-          <span
+          <PlaceTag
             key={`${id}-${stage}`}
-            className="ni-place-tag"
+            art={`building/${id}`}
+            stage={stage}
             data-tag={`${id}@${stage}`}
-            style={{ width: 56, height: 56 }}
-          >
-            <PlaceTagArt art={`building/${id}`} stage={stage} size={50} />
-          </span>
+          />
         )),
       )}
     </div>
   ),
   play: async ({ canvasElement }) => {
-    // Every tag draws its building, cut to the disc.
-    for (const tag of canvasElement.querySelectorAll('[data-tag]')) {
-      await expect(tag.querySelector('svg [data-part="art"]')).not.toBeNull();
+    // Every tag draws its whole building, centred on the tag within 1 px, its drawn box at least
+    // PLACE_AIR px inside the dashed stitch (whose inner edge is 10 px in from the tag's outside);
+    // the tag is 56 px high and 56 to 104 px wide (#36).
+    const off: string[] = [];
+    for (const tag of canvasElement.querySelectorAll<HTMLElement>('[data-tag]')) {
+      const art = tag.querySelector('svg [data-part="art"]');
+      await expect(art).not.toBeNull();
+      const ink = inkBox(art as Element);
+      if (!ink) {
+        off.push(`${tag.dataset.tag}: nothing drawn`);
+        continue;
+      }
+      const t = tag.getBoundingClientRect();
+      const air =
+        Math.min(ink.left - t.left, t.right - ink.right, ink.top - t.top, t.bottom - ink.bottom) -
+        10;
+      const dx = (ink.left + ink.right) / 2 - (t.left + t.width / 2);
+      const dy = (ink.top + ink.bottom) / 2 - (t.top + t.height / 2);
+      if (
+        air < PLACE_AIR - 0.5 ||
+        Math.abs(dx) > 1 ||
+        Math.abs(dy) > 1 ||
+        t.height !== 56 ||
+        t.width < 56 ||
+        t.width > 104
+      )
+        off.push(
+          `${tag.dataset.tag}: ${t.width}x${t.height}, air ${air.toFixed(1)}, centre ${dx.toFixed(1)},${dy.toFixed(1)}`,
+        );
     }
+    await expect(off).toEqual([]);
   },
 };
 
 /**
- * The tag's crop is worked out from `PLACE_INK`, what each drawing covers. A drawing changed in the
+ * The tag shows `PLACE_INK`, what each drawing covers. A drawing changed in the
  * kit is measured here again: its ink must lie within 2 scene units of its box on every side, or
  * the tag would cut it wrongly (update `PLACE_INK` from this story's numbers).
  */

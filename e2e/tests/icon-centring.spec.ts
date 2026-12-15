@@ -1,0 +1,225 @@
+import { expect, type Page, test } from '@playwright/test';
+import { type LocalChild, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
+import { ADA, BEN, sharedIslandEvents } from '../fixtures/sharedIsland';
+
+// #36, seen on an iPad: the pictures on the island home's round buttons stood low (and the
+// Storehouse to the right) of their buttons' centres, drawn squeezed into the icon's box, and a
+// request card's place disc showed a cut-out of its building larger than the disc. Both engines
+// drew it so. Tagged @smoke so the WebKit project runs it too (`pnpm e2e:smoke:webkit`).
+//
+// For every round icon button on the home, in K mode (88 px) and with captions (72 px): the
+// picture's box is centred on the button within 1 px, what it draws (its ink) within 2 px, and the
+// picture is drawn whole (its box has its viewBox's proportions); the home's pictures are 11/18 of
+// their button. For every place tag (7/9 of the button high, its width following its building): the
+// whole building lies at least 3 px inside the tag's stitch, centred within 2 px, the Practice
+// Pier's at least 70 px wide, and the tag stays 8 px clear of the friend and the speaker.
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+interface Measured {
+  name: string;
+  button: Box;
+  picture: Box;
+  ink: Box;
+  /** The picture's width over its height, and its viewBox's (null: not an svg). */
+  ratio: [number, number] | null;
+  /** A place tag's card neighbours: its friend's picture and its speaker. */
+  beside?: (Box | null)[];
+}
+
+/** Every laid-out round icon button and place disc, with its picture's box and ink. */
+function measure(page: Page): Promise<{ buttons: Measured[]; discs: Measured[] }> {
+  return page.evaluate(() => {
+    const box = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    // What an svg draws: its shapes' boxes, each grown by half its stroke (as `inkBox` in the kit).
+    const ink = (root: Element): Box | null => {
+      let left = Number.POSITIVE_INFINITY;
+      let top = Number.POSITIVE_INFINITY;
+      let right = Number.NEGATIVE_INFINITY;
+      let bottom = Number.NEGATIVE_INFINITY;
+      for (const n of Array.from(
+        root.querySelectorAll<SVGGraphicsElement>(
+          'path, ellipse, circle, rect, polygon, polyline, line',
+        ),
+      )) {
+        if (n.closest('defs, clipPath, mask, pattern')) continue;
+        const r = n.getBoundingClientRect();
+        if (r.width <= 0 && r.height <= 0) continue;
+        const style = getComputedStyle(n);
+        // Only what is drawn: a shape hidden by its style is not seen.
+        if (style.visibility === 'hidden' || style.display === 'none') continue;
+        const stroked = style.stroke !== 'none' && style.stroke !== '';
+        const m = stroked ? n.getScreenCTM() : null;
+        const half = stroked
+          ? ((Number.parseFloat(style.strokeWidth) || 0) / 2) * (m ? Math.hypot(m.a, m.b) : 1)
+          : 0;
+        left = Math.min(left, r.left - half);
+        top = Math.min(top, r.top - half);
+        right = Math.max(right, r.right + half);
+        bottom = Math.max(bottom, r.bottom + half);
+      }
+      return Number.isFinite(left) ? { left, top, right, bottom } : null;
+    };
+    const one = (el: Element): Measured | null => {
+      const button = box(el.getBoundingClientRect());
+      // Not laid out, or a card's hidden measuring copy (`data-ghost`): not what the child sees.
+      if (button.right - button.left === 0 || el.closest('[data-ghost]')) return null;
+      const name =
+        el.getAttribute('data-testid') ??
+        el.getAttribute('aria-label') ??
+        el.getAttribute('data-place') ??
+        el.textContent?.trim() ??
+        '';
+      // The next stone's chip is its picture (not an svg).
+      const chip = el.querySelector('.ni-home-chip');
+      if (chip) {
+        const b = box(chip.getBoundingClientRect());
+        return { name, button, picture: b, ink: b, ratio: null };
+      }
+      const svg = el.querySelector('svg');
+      if (!svg) return null;
+      const drawn = ink(svg);
+      if (!drawn) return null;
+      const s = svg.getBoundingClientRect();
+      const vb = svg.viewBox.baseVal;
+      const li = el.closest('li');
+      const near = (sel: string) => {
+        const n = li?.querySelector(sel);
+        return n ? box(n.getBoundingClientRect()) : null;
+      };
+      return {
+        beside: el.matches('.ni-place-tag')
+          ? [near('[data-card-row] > span:first-child > *'), near(':scope > span .ni-iconbtn')]
+          : undefined,
+        name,
+        button,
+        picture: box(s),
+        ink: drawn,
+        ratio: vb && vb.height > 0 ? [s.width / s.height, vb.width / vb.height] : null,
+      };
+    };
+    const all = (sel: string) =>
+      Array.from(document.querySelectorAll(sel))
+        .map(one)
+        .filter((m): m is Measured => m !== null);
+    return { buttons: all('.ni-iconbtn'), discs: all('.ni-place-tag') };
+  });
+}
+
+/** The island home's pictures (`.ni-btn__picture`: 11/18 of their button). */
+const HOME_PICTURES = ['decor-open', 'book-open', 'name-open', 'storehouse-open', 'build-open'];
+
+const centre = (b: Box) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2] as const;
+const off = (a: Box, b: Box) => {
+  const [ax, ay] = centre(a);
+  const [bx, by] = centre(b);
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+};
+
+async function openHome(page: Page, child: LocalChild, [width, height]: readonly [number, number]) {
+  await page.setViewportSize({ width, height });
+  await seedLocalChild(page, ADA, BEN);
+  await seedLocalEvents(page, sharedIslandEvents);
+  await page.getByTestId('tap-to-start').click();
+  await page.getByRole('button', { name: child.name, exact: true }).click();
+  await expect(page.getByTestId('child-home')).toBeVisible();
+  // The shared island's dock brings a friend when the island opens: its card goes first.
+  const arrival = page.getByTestId('arrival');
+  const arrived = await arrival.waitFor({ timeout: 5000 }).then(
+    () => true,
+    () => false,
+  );
+  if (arrived) {
+    await page.keyboard.press('Escape');
+    await expect(arrival).toHaveCount(0);
+  }
+  await expect(page.getByTestId('storehouse-open')).toBeVisible();
+  await expect(page.locator('.ni-place-tag svg:visible').first()).toBeVisible();
+}
+
+test.describe('island home: pictures centred in their buttons', { tag: '@smoke' }, () => {
+  for (const [mode, child, size] of [
+    ['K mode', ADA, 88],
+    ['captions (grade 2)', BEN, 72],
+  ] as const)
+    for (const viewport of [
+      [1180, 820],
+      [960, 600],
+      [820, 1180],
+    ] as const)
+      test(`${mode} at ${viewport.join('x')}: every round button's picture is whole and centred, every place tag whole`, async ({
+        page,
+      }) => {
+        await openHome(page, child, viewport);
+        const { buttons, discs } = await measure(page);
+        // The pictures this guards are there: the corner's Decorate, Book and the island's sign (this
+        // island has no name yet), the column's three.
+        for (const id of [...HOME_PICTURES, 'road-next'])
+          expect(buttons.map((b) => b.name)).toContain(id);
+        expect(discs.length).toBeGreaterThan(0);
+
+        const wrong: string[] = [];
+        for (const b of buttons) {
+          // (A kindergarten card's speaker is 84 px on a short screen: its tag follows it.)
+          const w = b.button.right - b.button.left;
+          if (HOME_PICTURES.includes(b.name) && Math.abs(w - size) > 0.5)
+            wrong.push(`${b.name}: ${w} px, not ${size}`);
+          // The home's pictures follow their button: 11/18 of it (44 px in 72, 54 px in 88).
+          const pw = b.picture.right - b.picture.left;
+          const ph = b.picture.bottom - b.picture.top;
+          const picture = (size * 11) / 18;
+          if (
+            HOME_PICTURES.includes(b.name) &&
+            (Math.abs(pw - picture) > 0.5 || Math.abs(ph - picture) > 0.5)
+          )
+            wrong.push(`${b.name}: picture ${pw.toFixed(1)} × ${ph.toFixed(1)}, not ${picture}`);
+          if (off(b.picture, b.button) > 1)
+            wrong.push(`${b.name}: picture ${off(b.picture, b.button).toFixed(1)} px off centre`);
+          if (off(b.ink, b.button) > 2)
+            wrong.push(`${b.name}: drawing ${off(b.ink, b.button).toFixed(1)} px off centre`);
+          if (b.ratio && Math.abs(b.ratio[0] / b.ratio[1] - 1) > 0.01)
+            wrong.push(
+              `${b.name}: squeezed (${b.ratio[0].toFixed(2)} vs ${b.ratio[1].toFixed(2)})`,
+            );
+        }
+        let pier = 0;
+        for (const d of discs) {
+          const t = d.button;
+          // 7/9 of its card's speaker high, from square to 104 px wide.
+          const speaker = d.beside?.[1];
+          const band = speaker ? speaker.right - speaker.left : size;
+          const h = t.bottom - t.top;
+          const w = t.right - t.left;
+          if (Math.abs(h - (band * 7) / 9) > 0.5 || w < h - 0.5 || w > 104.5)
+            wrong.push(`${d.name}: tag ${w.toFixed(1)} × ${h.toFixed(1)}`);
+          // The stitch's inner edge is 10 px in (3 px rim, 5 px inset, 2 px thread); 3 px of air.
+          const air =
+            Math.min(
+              d.ink.left - t.left,
+              t.right - d.ink.right,
+              d.ink.top - t.top,
+              t.bottom - d.ink.bottom,
+            ) - 10;
+          if (air < 2.5) wrong.push(`${d.name}: drawn ${air.toFixed(1)} px inside the stitch`);
+          if (off(d.ink, t) > 2)
+            wrong.push(`${d.name}: drawing ${off(d.ink, t).toFixed(1)} px off centre`);
+          if (d.name === 'building/practice-pier') pier = Math.max(pier, d.ink.right - d.ink.left);
+          for (const n of d.beside ?? []) {
+            if (!n) continue;
+            const gap = Math.max(n.left - t.right, t.left - n.right);
+            if (gap < 8) wrong.push(`${d.name}: ${gap.toFixed(1)} px from its neighbour`);
+          }
+        }
+        // A card the child sees is played at the Practice Pier (this seed's first requests are),
+        // drawn at least 70 px wide; in kindergarten mode the row's room (its friend and speaker
+        // larger) can hold the tag to 95.5 px at 820 × 1180, the pier to 69.5.
+        const pierMin = size === 72 ? 70 : 68;
+        if (pier < pierMin)
+          wrong.push(`the pier is drawn ${pier.toFixed(1)} px wide (or not shown)`);
+        expect(wrong).toEqual([]);
+      });
+});

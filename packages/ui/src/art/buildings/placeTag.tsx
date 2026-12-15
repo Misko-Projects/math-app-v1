@@ -1,3 +1,4 @@
+import type { ComponentProps, CSSProperties } from 'react';
 import { BuildingArtView } from './BuildingArt';
 import { BUILDING_IDS, type BuildingArtId } from './design';
 
@@ -81,43 +82,42 @@ export const PLACE_INK: Readonly<Partial<Record<BuildingArtId, readonly [Ink, In
   ],
 };
 
-/**
- * How much of the tag's width the drawing's shorter side fills. A workshop is mostly wide and low
- * (the Road Crew's stage 1 is 198 × 75): drawn whole in a 50 px disc it is a 14 px strip, so the
- * tag shows it as through a porthole, its middle large and its ends under the disc's rim.
- */
-export const PLACE_FILL = 0.67;
-
 /** The building a place art id draws (`building/<id>`), if the kit has it. */
 export function placeArtId(art: string): BuildingArtId | undefined {
   const id = art.startsWith('building/') ? art.slice('building/'.length) : art;
   return (BUILDING_IDS as readonly string[]).includes(id) ? (id as BuildingArtId) : undefined;
 }
 
-/** The square of the scene a place tag shows, in scene units (null: the art has no ink box). */
+/** What a place's tag shows of the scene: its ink box, in scene units (null: none known). */
 export function placeCrop(art: string, stage: 1 | 2 | 3) {
   const id = placeArtId(art);
   const ink = id ? PLACE_INK[id]?.[stage - 1] : undefined;
   if (!ink) return null;
   const [l, t, r, b] = ink;
-  const side = Math.min(r - l, b - t) / PLACE_FILL;
-  return { x: (l + r) / 2 - side / 2, y: (t + b) / 2 - side / 2, w: side, h: side };
+  return { x: l, y: t, w: r - l, h: b - t };
 }
 
 /**
- * A place's building for a request card's tag (#34): the middle of the drawing, `size` px square,
- * centred on what is drawn. A building without an ink box is drawn whole.
+ * A place's tag for a request card (#34): its whole building (the drawing's ink box, never a crop
+ * of its middle), centred, on felt in the bubble's own outline and stitch. The tag's width follows
+ * the building's shape, so a wide one is drawn as large as a squarish one (#36): `.ni-place-tag`
+ * sizes both from the button size and `--place-ratio`. Nothing when the kit has no ink box for it.
  */
-export function PlaceTagArt({ art, stage, size }: { art: string; stage: 1 | 2 | 3; size: number }) {
+export function PlaceTag({
+  art,
+  stage,
+  ...rest
+}: { art: string; stage: 1 | 2 | 3 } & Omit<ComponentProps<'span'>, 'children' | 'style'>) {
   const id = placeArtId(art);
-  if (!id) return null;
+  const crop = placeCrop(art, stage);
+  if (!id || !crop) return null;
   return (
-    <BuildingArtView
-      id={id}
-      stage={stage}
-      size={size}
-      crop={placeCrop(art, stage) ?? undefined}
-      style={{ flex: 'none' }}
-    />
+    <span
+      {...rest}
+      className="ni-place-tag"
+      style={{ '--place-ratio': crop.w / crop.h } as CSSProperties}
+    >
+      <BuildingArtView id={id} stage={stage} crop={crop} />
+    </span>
   );
 }

@@ -166,6 +166,16 @@ pnpm exec wrangler deploy --env=""
 `--env=""` picks the top level of the file, the one meant here. Without it wrangler warns that the
 file defines several environments and none was chosen.
 
+**Keep earlier builds' files in each upload.** Cloudflare serves only the files of the newest
+upload, and answers a file it no longer has with `index.html` (`not_found_handling`). A tablet
+that opened the game before a deploy (a home-screen app often stays open for days) then asks for
+its next part by the old hashed name, and the import fails: Cloudflare calls this
+[version skew](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/).
+So copy the hashed files of the last few weeks' builds (`assets/` and `content/` of
+`apps/web/dist`) into the new `dist` before `wrangler deploy`; their names never collide. The app itself reloads once when a
+part fails to import (`apps/web/src/app/moduleReload.ts`), which gets the new version, but only
+the old files let a page that is already open keep working until then.
+
 **If the schedule fails.** On an account that had never used Workers, the first deploy uploaded
 the Worker and its custom domain, then failed to register the cron trigger with "You need a
 workers.dev subdomain" (API error 10063). The daily AI cache purge would never have run. Open the
