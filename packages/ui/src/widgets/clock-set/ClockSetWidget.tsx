@@ -450,6 +450,7 @@ export function ClockSetWidget({
             .filter(Boolean)
             .join(' ')}
           data-hand={hand}
+          data-picture-only={textLabels ? undefined : 'true'}
         >
           <HandIcon hand={hand} />
           {/* `ni-pick__face`: the kit's invite hand keeps clear of the name (INVITE_GLYPH_SELECTOR).
