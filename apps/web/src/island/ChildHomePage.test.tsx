@@ -829,7 +829,8 @@ describe('building on the island (05 §6, 06 §2 Build; #22 part 2)', () => {
     expect(screen.queryByTestId('construction')).toBeTruthy();
     act(() => clock.advance(1));
     expect(screen.queryByTestId('construction')).toBeNull();
-    expect(say).toHaveBeenCalledWith('ui.build.done', undefined);
+    // "We did it!" in its turn (inTurn.ts): once nothing else is being said.
+    await waitFor(() => expect(say).toHaveBeenCalledWith('ui.build.done'));
     expect((await bubbles()).length).toBeGreaterThan(0);
   });
 

@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { useInventory, useIsland } from '@/data/hooks';
 import { useRaise } from '@/runner/useRequestRunner';
+import { inTurn, type Turn } from '../inTurn';
 import { layNextStone, placeBuilding, settleResidents, upgradeBuilding } from './actions';
 import { buildClock, CONSTRUCTION_MS, COUNT_STEP_MS } from './clock';
 import {
@@ -48,11 +49,14 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
   const writing = useRef(false);
   const cancelConstruction = useRef<(() => void) | null>(null);
   const cancelWalk = useRef<(() => void) | null>(null);
+  /** "We did it!" waiting for its turn: dropped when the island goes. */
+  const done = useRef<Turn | null>(null);
 
   useEffect(
     () => () => {
       cancelConstruction.current?.();
       cancelWalk.current?.();
+      done.current?.drop();
     },
     [],
   );
@@ -129,8 +133,9 @@ export function useIslandBuild(child: ChildProfile, onBuilt: () => void) {
     cancelConstruction.current?.();
     cancelConstruction.current = null;
     setConstruction(null);
-    say('ui.build.done');
-  }, [say]);
+    // The step ended by itself (or by Skip): "We did it!" in its turn, never cut by the newcomer.
+    done.current = inTurn(audio, () => audio.say('ui.build.done'));
+  }, [audio]);
 
   const startConstruction = useCallback(
     (c: Construction) => {

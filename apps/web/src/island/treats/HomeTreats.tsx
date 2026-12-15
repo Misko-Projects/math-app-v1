@@ -38,6 +38,7 @@ import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
 import { useSyncState } from '@/app/hooks';
 import type { HomeMoment } from '../homeMoments';
+import { inTurn, type Turn } from '../inTurn';
 import {
   type ChestLine,
   chestLines,
@@ -155,7 +156,10 @@ export default function HomeTreats({
   const chestKey = waiting.map((m) => m.id).join(',');
 
   // The guide says a waiting gift's line, and the chest's first line, once per visit when the home
-  // is free and nothing else is being said; a busy voice is tried again a moment later.
+  // is free and nothing else is being said; a busy voice is tried again a moment later. The home
+  // left before its turn came, it is not said over the next screen.
+  const treatLine = useRef<Turn | null>(null);
+  useEffect(() => () => treatLine.current?.drop(), []);
   const [tick, setTick] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick retries a busy voice
   useEffect(() => {
@@ -166,9 +170,14 @@ export default function HomeTreats({
       const t = window.setTimeout(() => setTick((n) => n + 1), 1500);
       return () => window.clearTimeout(t);
     }
-    if (gift && sayOncePerVisit(sessionId, 'gift')) void audio.say('ui.gift.here').catch(() => {});
-    else if (chestKey !== '' && sayOncePerVisit(sessionId, `chest:${chestKey}`))
-      void audio.say('ui.milestone.closed').catch(() => {});
+    // In its turn (inTurn.ts): a card's line that came meanwhile waits for it, and it for that.
+    const key =
+      gift && sayOncePerVisit(sessionId, 'gift')
+        ? 'ui.gift.here'
+        : chestKey !== '' && sayOncePerVisit(sessionId, `chest:${chestKey}`)
+          ? 'ui.milestone.closed'
+          : null;
+    if (key) treatLine.current = inTurn(audio, () => audio.say(key));
   }, [free, current, audio, gift?.giftId, chestKey, sessionId, tick]);
 
   // A line's words: a key with its building named, or the grown-up's own words.
@@ -551,6 +560,7 @@ function GiftCard({
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const closed = useRef(false);
+  const replayed = useRef(false);
   const close = useCallback(() => {
     if (closed.current) return;
     closed.current = true;
@@ -580,21 +590,33 @@ function GiftCard({
       unwrapping = window.setTimeout(resolve, reduced ? 0 : UNWRAP_MS);
     });
     void unwrap.then(() => setOpen(true));
+    // Said once it has opened, in its turn (inTurn.ts): a line already being said (the guide's)
+    // ends first instead of being cut by the unwrapping. Gone before its turn, it says nothing.
+    let turn: Turn | null = null;
     void Promise.all([write, unwrap])
-      .then(async () => {
+      .then(() => {
         if (!audio || closed.current) return;
-        if (gift.message) await audio.sayText(gift.message);
-        else await audio.say('ui.gift.from-home');
-        // Where the decoration is, and whether the flower opens now: the Decorate button's own
-        // check, read as the line is said (the session's time may have run out meanwhile).
-        if (gift.decorId && !closed.current)
-          await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
+        turn = inTurn(audio, async () => {
+          if (closed.current) return;
+          // Replayed while it waited: the message was just said, only what follows it is left.
+          if (gift.message) {
+            if (!replayed.current) await audio.sayText(gift.message);
+          } else await audio.say('ui.gift.from-home');
+          // Where the decoration is, and whether the flower opens now: the Decorate button's own
+          // check, read as the line is said (the session's time may have run out meanwhile).
+          if (gift.decorId && !closed.current)
+            await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
+        });
       })
       .catch(() => {});
-    return () => window.clearTimeout(unwrapping);
+    return () => {
+      window.clearTimeout(unwrapping);
+      turn?.drop();
+    };
   }, []);
 
   const replay = () => {
+    replayed.current = true;
     audio?.stop();
     void audio?.sayText(gift.message ?? '').catch(() => {});
   };
@@ -672,22 +694,24 @@ function ChestCard({
     // It closes itself 4 s after the voice ends, but never before its words have had their reading
     // time (a muted tablet's lines end at once).
     const readUntil = Date.now() + readingMs(label);
-    void (async () => {
-      if (audio) {
-        await audio.say('ui.milestone.open');
-        if (on()) await audio.sayText(label);
-        if (on()) await audio.say('ui.milestone.ask');
-      }
-    })()
-      .catch(() => {})
-      .finally(() => {
-        if (on())
-          timer.current = window.setTimeout(close, Math.max(0, readUntil - Date.now()) + 4000);
-      });
+    // It opened by itself: its lines take their turn (inTurn.ts), after whatever is being said.
+    const turn = audio
+      ? inTurn(audio, async () => {
+          if (on()) await audio.say('ui.milestone.open');
+          if (on()) await audio.sayText(label);
+          if (on()) await audio.say('ui.milestone.ask');
+        })
+      : null;
+    void (turn?.done ?? Promise.resolve()).finally(() => {
+      if (on())
+        timer.current = window.setTimeout(close, Math.max(0, readUntil - Date.now()) + 4000);
+    });
     return () => {
       alive = false;
+      turn?.drop();
       window.clearTimeout(timer.current);
-      if (!closed.current) audio?.stop();
+      // Only its own lines (or the replay): a line ahead of its turn plays on.
+      if (!closed.current && (turn?.speaking() || replayed.current)) audio?.stop();
     };
   }, []);
   // The treat again. A child who asked to hear it is listening: the card's own lines and its
