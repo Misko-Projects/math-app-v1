@@ -46,26 +46,21 @@ async function expectSheetFits(page: Page) {
     page.evaluate(() => {
       const dialog = document.querySelector('dialog[open]');
       if (!dialog) return { scrolls: ['no dialog'], outside: [], cut: [] };
-      // The pages out of view are laid out too (one sheet size, #36) but hidden: skipped.
-      const shown = Array.from(dialog.querySelectorAll('*')).filter(
-        (el) => !el.closest('.ni-sheet__page:not([data-current])'),
-      );
-      const scrolls = [dialog, ...shown]
+      const scrolls = [dialog, ...Array.from(dialog.querySelectorAll('*'))]
         .filter(
           (el) =>
             el.scrollHeight > el.clientHeight + 1 &&
             /auto|scroll/.test(getComputedStyle(el).overflowY),
         )
         .map((el) => `${el.tagName} ${el.scrollHeight}/${el.clientHeight}`);
-      const outside = shown
-        .filter((el) => el.matches('[data-card], button'))
+      const outside = Array.from(dialog.querySelectorAll('[data-card], button'))
         .filter((el) => {
           const r = el.getBoundingClientRect();
           return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
         })
         .map((el) => el.getAttribute('data-card') ?? el.getAttribute('aria-label') ?? el.tagName);
       // Every building's name a reader sees is whole, at its size (24 px), inside its card.
-      const cut = (shown.filter((el) => el.matches('[data-card] span.font-body')) as HTMLElement[])
+      const cut = Array.from(dialog.querySelectorAll<HTMLElement>('[data-card] span.font-body'))
         .filter((el) => {
           const card = el.closest('[data-card]')?.getBoundingClientRect();
           const r = el.getBoundingClientRect();
