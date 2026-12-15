@@ -1126,9 +1126,9 @@ export function IslandHub({
               </span>
             </button>
             {textLabels ? (
-              // Its box holds the whole line of text (the glyphs reach past the 1.15 line), in the
-              // same place: what `truncate` cuts is only ever a name too long for the row.
-              <span className="ni-caption -my-[3px] max-w-[7.5rem] truncate py-[3px]" aria-hidden>
+              // Its box holds the whole line of text (Andika's glyphs reach up to 5 px past the 1.15
+              // line), in the same place: `truncate` only ever cuts a name too long for the row.
+              <span className="ni-caption -my-[5px] max-w-[7.5rem] truncate py-[5px]" aria-hidden>
                 {child.name}
               </span>
             ) : null}

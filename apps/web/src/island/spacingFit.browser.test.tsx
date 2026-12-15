@@ -217,6 +217,15 @@ async function showHome(grade: ChildProfile['grade'], scene: 'young' | 'filled')
   );
   const { gameData } = services.content.store;
   if (scene === 'filled') {
+    // Every friend met and a long road: every ring of land opens with the buildings, so the land
+    // is drawn at its smallest and the sea's foot shows highest on the screen.
+    for (const r of gameData.residents.filter((x) => !x.starterBuddy))
+      await services.store.append(
+        'resident.arrived',
+        { residentId: r.id, homeInstanceId: null, via: 'home' },
+        by,
+      );
+    await services.store.append('road.extended', { to: 30 }, by);
     const island = {
       ringsUnlocked: gameData.island.rings.length,
       buildings: {} as Record<string, unknown>,
@@ -285,18 +294,6 @@ function bandProblems(what: string): { out: string[]; air: number } {
   for (const band of home.querySelectorAll('[data-part="wave-band"]')) {
     const [fill, stitch] = Array.from(band.children);
     if (!fill || !stitch) continue;
-    console.log(
-      'DBG',
-      what,
-      H,
-      box(fill).top,
-      box(stitch).bottom,
-      stitch.tagName,
-      Array.from(home.querySelectorAll('[data-testid="home-corner"] .ni-caption')).map(
-        (c) => box(c).bottom,
-      ),
-      one('[data-testid="child-home"] svg')?.getBoundingClientRect().height,
-    );
     const span = { ...box(fill), bottom: Math.max(box(stitch).bottom, box(fill).top) };
     if (span.top < H) spans.push(span);
   }
@@ -333,7 +330,9 @@ function treatProblems(what: string): string[] {
       const { beside, stacked } = apart(t, painted(b));
       // Beside its own button too (grade 2's treats); a caption under its own is the usual 6 px.
       if (beside !== null && beside < BESIDE - SLACK)
-        out.push(`${what}: "${label(c)}" ${beside.toFixed(1)} px beside "${label(b)}"`);
+        out.push(
+          `${what}: "${label(c)}" ${beside.toFixed(1)} px beside "${label(b)}" (${[t.left, t.right, painted(b).left, painted(b).right].map((n) => n.toFixed(1)).join(' ')})`,
+        );
       if (own?.contains(b)) continue;
       if (stacked !== null && stacked < STACKED - SLACK)
         out.push(`${what}: "${label(c)}" ${stacked.toFixed(1)} px above or below "${label(b)}"`);
@@ -359,13 +358,16 @@ function nameProblems(what: string, textMode: boolean): string[] {
     bottom: c.top + Number.parseFloat(s.borderTopWidth) + cap.clientHeight,
   };
   const t = textBox(cap);
-  const over = Math.max(
+  const sides = [
     inner.left - t.left,
     inner.top - t.top,
     t.right - inner.right,
     t.bottom - inner.bottom,
-  );
-  if (over > 0.5) out.push(`${what}: the name's line is ${over.toFixed(1)} px outside its box`);
+  ];
+  if (Math.max(...sides) > 0.5)
+    out.push(
+      `${what}: the name's line is outside its box by ${sides.map((n) => n.toFixed(1)).join('/')} px (left/top/right/bottom)`,
+    );
   if (cap.scrollWidth > cap.clientWidth + 1) out.push(`${what}: the name is cut short`);
   return out;
 }
