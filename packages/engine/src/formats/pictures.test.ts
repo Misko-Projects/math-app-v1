@@ -195,6 +195,23 @@ describe('misplacedCharts: a chart stimulus sits only on a compare side', () => 
     ).toEqual(['widget.left.nested']);
   });
 
+  it('a number pad may show a picture graph (#239), and only a picture graph, as its stimulus', () => {
+    const graph = {
+      kind: 'chart',
+      chart: { ...(chart.kind === 'chart' ? chart.chart : {}), kind: 'picture' },
+    };
+    expect(misplacedCharts({ widget: { format: 'number-pad', stimulus: graph } })).toEqual([]);
+    expect(misplacedCharts({ widget: { format: 'numeral-pick', stimulus: graph } })).toEqual([
+      'widget.stimulus',
+    ]);
+    expect(
+      misplacedCharts({
+        widget: { format: 'number-pad', stimulus: graph },
+        hints: [{ level: 3, kind: 'representation', say: 'h.x', overlay: graph }],
+      }),
+    ).toEqual(['hints.0.overlay']);
+  });
+
   it('the bar-graph formats hold a ChartSpec, not a chart stimulus, and are left alone', () => {
     const spec = chart.kind === 'chart' ? chart.chart : null;
     expect(misplacedCharts({ widget: { format: 'bar-graph-read', chart: spec } })).toEqual([]);

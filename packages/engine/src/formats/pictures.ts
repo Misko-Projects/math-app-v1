@@ -59,10 +59,14 @@ export function compareChartIssues(
  * `compare` widget (whose own schema then bounds it). No other format's layout is proven to keep
  * a chart's numerals at 32 px, so a generated item with a chart elsewhere (another format's
  * stimulus, an order card, a hint overlay) fails content-check. Returns the paths found.
+ *
+ * One more place (#239): a horizontal picture graph (the contract bounds it to 1–10 pictures a
+ * row and a key, no axis numbers) as a `number-pad`'s stimulus, whose layout the pier fit tests
+ * prove at the three tablet sizes.
  */
 export function misplacedCharts(item: { widget: unknown; hints?: unknown }): string[] {
   const found: string[] = [];
-  const walk = (v: unknown, path: string, allowed: boolean) => {
+  const walk = (v: unknown, path: string, allowed: boolean, padPicture = false) => {
     if (Array.isArray(v)) {
       v.forEach((x, i) => {
         walk(x, `${path}.${i}`, false);
@@ -72,7 +76,8 @@ export function misplacedCharts(item: { widget: unknown; hints?: unknown }): str
     if (typeof v !== 'object' || v === null) return;
     const o = v as Record<string, unknown>;
     if (o.kind === 'chart' && typeof o.chart === 'object' && o.chart !== null) {
-      if (!allowed) found.push(path);
+      const picture = (o.chart as Record<string, unknown>).kind === 'picture';
+      if (!allowed && !(padPicture && picture)) found.push(path);
       return;
     }
     for (const [k, x] of Object.entries(o)) walk(x, `${path}.${k}`, false);
@@ -80,8 +85,9 @@ export function misplacedCharts(item: { widget: unknown; hints?: unknown }): str
   const w = item.widget as Record<string, unknown> | null;
   if (typeof w === 'object' && w !== null) {
     const compare = w.format === 'compare';
+    const pad = w.format === 'number-pad';
     for (const [k, x] of Object.entries(w)) {
-      walk(x, `widget.${k}`, compare && (k === 'left' || k === 'right'));
+      walk(x, `widget.${k}`, compare && (k === 'left' || k === 'right'), pad && k === 'stimulus');
     }
   }
   walk(item.hints, 'hints', false);

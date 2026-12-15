@@ -697,6 +697,16 @@ const STIMULI: StimulusSpec[] = [
   },
   { kind: 'digit-cards', digits: [3, 2, 8] },
   { kind: 'skip-rule', by: -100 },
+  {
+    kind: 'rectangles',
+    rects: [
+      { w: 4, h: 9 },
+      { w: 4, h: 5 },
+    ],
+  },
+  { kind: 'rectangles', rects: [{ w: 10, h: '?' }], around: 28 },
+  { kind: 'balance', heavy: 'crab', light: 'shell', per: 2, pan: { heavy: 2, light: 1 } },
+  { kind: 'bar-model', parts: [10], whole: 40, open: true },
 ];
 const PARAM_SPECS: ParamSpec[] = [
   { kind: 'int', min: 2, max: 9 },
