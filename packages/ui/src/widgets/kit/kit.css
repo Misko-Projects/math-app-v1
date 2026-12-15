@@ -403,11 +403,26 @@
 .ni-expr__var {
   padding-top: 0.12em;
 }
-/* The digit a prompt names (PV.20.t4, PV.23.t3): coral, a stitched line under it. */
+/*
+ * The digit a prompt names (PV.20.t4, PV.23.t3, PV.24.t5): coral, one rounded felt bar centred
+ * under the digit, the same width and the same clear gap under every digit (a text underline ran
+ * on under a comma beside it and ended in a cut dash).
+ */
 .ni-expr__mark {
+  position: relative;
+  display: inline-block;
   color: var(--color-coral-deep);
-  text-decoration: underline dashed var(--color-coral) calc(2 * var(--stitch-width));
-  text-underline-offset: 0.12em;
+}
+.ni-expr__mark::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0.36em;
+  transform: translateX(-50%);
+  bottom: -0.03em;
+  height: calc(3 * var(--stitch-width));
+  border-radius: calc(1.5 * var(--stitch-width));
+  background: var(--color-coral);
 }
 /* A number with a boxed digit (PUZ.10): the digits and the box side by side, no gap between. */
 .ni-expr__digits {

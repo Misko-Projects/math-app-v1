@@ -84,12 +84,20 @@ async function checkRects(root: HTMLElement, spec: Rects, answer: number) {
     await saysNot(name, answer);
     await expect(mentions(pic.textContent ?? '', answer)).toBe(false);
   }
-  // Not to scale but in order: a longer told side is drawn longer.
+  // Not to scale but shaped like the numbers: of two told sides, the longer is drawn at least
+  // 1.2 times as long (1.6 times at double or more); a flat felt shape, never a raised key.
   const rects = [...pic.querySelectorAll<HTMLElement>('.ni-rects__rect')];
   for (const [i, r] of spec.rects.entries()) {
-    const box = (rects[i] as HTMLElement).getBoundingClientRect();
+    const el = rects[i] as HTMLElement;
+    const box = el.getBoundingClientRect();
+    await expect(getComputedStyle(el).boxShadow).toBe('none');
+    await expect(Number.parseFloat(getComputedStyle(el).borderTopLeftRadius)).toBeLessThanOrEqual(
+      6,
+    );
     if (typeof r.w === 'number' && typeof r.h === 'number' && r.w !== r.h) {
-      await expect(box.width > box.height).toBe(r.w > r.h);
+      const [a, b] = r.w < r.h ? [box.width, box.height] : [box.height, box.width];
+      const [lo, hi] = r.w < r.h ? [r.w, r.h] : [r.h, r.w];
+      await expect(b / a).toBeGreaterThanOrEqual((hi >= 2 * lo ? 1.6 : 1.2) - 0.01);
     }
   }
 }
@@ -111,11 +119,27 @@ export const RectanglesTallest: Story = {
 };
 
 const missing: Rects = { kind: 'rectangles', rects: [{ w: 10, h: '?' }], around: 28 };
-/** MEA.11.t2: one side 10, the side next to it "?", 28 around (the widest tag). */
+/**
+ * MEA.11.t2: one side 10, the side next to it "?", 28 around (the widest tag). The "?" side is
+ * 1.5 times the told side whatever it hides, crossed by a break mark (a cut in the felt).
+ */
 export const RectanglesMissingSide: Story = {
   globals: { ageMode: 'g1-up' },
   render: () => <StimulusView spec={missing} maxWidth={640} maxHeight={300} />,
-  play: async ({ canvasElement }) => checkRects(canvasElement, missing, 4),
+  play: async ({ canvasElement }) => {
+    await checkRects(canvasElement, missing, 4);
+    const pic = pictureIn(canvasElement, '.ni-rects');
+    const rect = (pic.querySelector('.ni-rects__rect') as HTMLElement).getBoundingClientRect();
+    await expect(rect.height / rect.width).toBeCloseTo(1.5, 1);
+    const cut = pic.querySelector('.ni-rects__break') as SVGElement;
+    await expect(cut).not.toBeNull();
+    // The cut runs across the whole rectangle at its middle, through both "?" edges.
+    const band = cut.getBoundingClientRect();
+    await expect(Math.abs(band.width - rect.width)).toBeLessThan(1);
+    await expect(Math.abs(band.top + band.height / 2 - (rect.top + rect.height / 2))).toBeLessThan(
+      1,
+    );
+  },
 };
 
 const thin: Rects = { kind: 'rectangles', rects: [{ w: 1, h: 8 }], area: '?' };
@@ -188,6 +212,42 @@ export const RectanglesSameAreaWidest: Story = {
     const second = rects[1] as DOMRect;
     await expect(Math.abs(tag.left - second.left)).toBeLessThan(1);
     await expect(tag.top).toBeGreaterThanOrEqual(second.bottom);
+  },
+};
+
+const insideTags: Rects = {
+  kind: 'rectangles',
+  rects: [
+    { w: 5, h: 4 },
+    { w: 1, h: 20 },
+  ],
+  around: '?',
+  area: 20,
+};
+/**
+ * MEA.14.t3's tallest: "a 5 by 4 and a 1 by 20 both have 20 squares inside". The 20 does not fit
+ * the 1 by 20 strip, so both rectangles carry it on an "inside" tag under them (never one inside
+ * and one on a tag), and neither rectangle is widened for it; "?" around the second (42).
+ */
+export const RectanglesInsideTags: Story = {
+  globals: { ageMode: 'k' },
+  render: () => <StimulusView spec={insideTags} maxWidth={640} maxHeight={300} />,
+  play: async ({ canvasElement }) => {
+    await checkRects(canvasElement, insideTags, 42);
+    const pic = pictureIn(canvasElement, '.ni-rects');
+    await expect(pic.querySelectorAll('.ni-rects__area')).toHaveLength(0);
+    const inside = [...pic.querySelectorAll<HTMLElement>('.ni-rects__tag[data-measure="inside"]')];
+    await expect(inside.map((tag) => tag.textContent)).toEqual(['20', '20']);
+    const [first, second] = [...pic.querySelectorAll<HTMLElement>('.ni-rects__rect')].map((r) =>
+      r.getBoundingClientRect(),
+    ) as [DOMRect, DOMRect];
+    for (const [i, rect] of [first, second].entries()) {
+      const tag = (inside[i] as HTMLElement).getBoundingClientRect();
+      await expect(Math.abs(tag.left - rect.left)).toBeLessThan(1);
+      await expect(tag.top).toBeGreaterThanOrEqual(rect.bottom);
+    }
+    // The strip stays a strip: far narrower than the numeral it could not hold.
+    await expect(second.height / second.width).toBeGreaterThanOrEqual(1.6);
   },
 };
 
@@ -355,6 +415,8 @@ export const EqualPartsTen: Story = {
     await says(nameOf(pic), 100);
     await says(nameOf(pic), 10);
     await expect(nameOf(pic)).not.toMatch(/equal/i);
+    // The parts' amounts are not drawn, and the name says so (#239).
+    await expect(nameOf(pic)).toMatch(/The amount in each part is not drawn\./);
     // Laid out in 366 px, not scaled: the whole's numeral stays 48 px.
     await expect(pic.offsetWidth).toBeLessThanOrEqual(366);
   },
@@ -471,6 +533,35 @@ export const DigitMarked: Story = {
     await expect(read).toMatch(/914,?086/);
     await expect(read).toMatch(/\b9\b.*marked/i);
     await expect(read.replace(/,/g, '')).not.toContain('900000');
+    await barUnderDigitOnly(marks[0] as HTMLElement);
+  },
+};
+
+/**
+ * The mark's bar: one rounded bar centred under the marked digit, narrower than it (so never under
+ * a comma or a digit beside it), the same for every digit.
+ */
+async function barUnderDigitOnly(mark: HTMLElement) {
+  const bar = getComputedStyle(mark, '::after');
+  await expect(bar.content).not.toBe('none');
+  await expect(Number.parseFloat(bar.width)).toBeLessThan(mark.getBoundingClientRect().width);
+  await expect(Number.parseFloat(bar.borderTopLeftRadius)).toBeGreaterThan(0);
+  await expect(getComputedStyle(mark).textDecorationLine).toBe('none');
+}
+
+const besideComma: StimulusSpec = {
+  kind: 'expression',
+  expr: { tokens: [{ t: 'num', v: 997141, mark: 3 }] },
+};
+/** PV.20.t4 "Look at 997,141. What is the 7 worth?": the 7 just before the comma, its bar its own. */
+export const DigitMarkedBesideComma: Story = {
+  globals: { ageMode: 'k' },
+  render: () => <StimulusView spec={besideComma} maxWidth={640} maxHeight={300} />,
+  play: async ({ canvasElement }) => {
+    const num = pictureIn(canvasElement, '.ni-expr__num');
+    const marks = [...num.querySelectorAll<HTMLElement>('.ni-expr__mark')];
+    await expect(marks.map((m) => m.textContent)).toEqual(['7']);
+    await barUnderDigitOnly(marks[0] as HTMLElement);
   },
 };
 
