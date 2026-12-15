@@ -7,11 +7,38 @@ import { FIRST_RUN_HOME, RouteError } from './RouteError';
 import { routes } from './router';
 
 describe('<RouteError>', () => {
-  // The tab already reloaded once for a failed import (moduleReload.ts): the screen shows.
-  beforeEach(() => sessionStorage.setItem(RELOAD_MARK, '1'));
+  // The tab reloaded for a failed import a moment ago (moduleReload.ts): the screen shows.
+  beforeEach(() => sessionStorage.setItem(RELOAD_MARK, String(Date.now())));
   afterEach(() => {
     cleanup();
     sessionStorage.removeItem(RELOAD_MARK);
+  });
+
+  it('a failed import with the server out of reach (Wi-Fi without internet) shows the screen, without reloading', async () => {
+    sessionStorage.removeItem(RELOAD_MARK);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Load failed')));
+    try {
+      const router = createMemoryRouter(
+        [
+          {
+            path: '/',
+            errorElement: <RouteError />,
+            children: [
+              {
+                path: 'parent',
+                lazy: () => Promise.reject(new TypeError('Importing a module script failed.')),
+              },
+            ],
+          },
+        ],
+        { initialEntries: ['/parent'] },
+      );
+      render(<RouterProvider router={router} />);
+      expect(await screen.findByTestId('route-error')).toBeTruthy();
+      expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows the screen at once for any other error, without reloading', async () => {

@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { ParentProvider, useParentGate } from '@/parent/ParentContext';
 import { warmLazyRoutes } from './lazyRoutes';
-import { clearReloadMark } from './moduleReload';
 
 /**
  * Routes where an unlocked parent gate may stay unlocked: the parent area itself and the setup
@@ -13,8 +12,6 @@ const PARENT_ROUTES = /^\/(parent|setup)(\/|$)/;
 export function RootLayout() {
   // The app is up: fetch the on-demand routes in the background (see lazyRoutes).
   useEffect(() => warmLazyRoutes(), []);
-  // A route opened: a later failed import may reload the page once again (RouteError).
-  useEffect(() => clearReloadMark(), []);
   return (
     <ParentProvider>
       <ParentGateGuard />

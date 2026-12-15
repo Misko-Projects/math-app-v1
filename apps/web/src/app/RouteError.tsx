@@ -10,13 +10,13 @@
 // the screen offers Try again alone.
 //
 // A part that failed to import because a deploy replaced the files reloads the page once by itself
-// (`moduleReload.ts`); a second failure in the tab, or offline with nothing to serve the page,
+// (`moduleReload.ts`); a second failure within ten minutes, or no way to load the page again,
 // shows this screen as before.
 
 import { Panel } from '@number-island/ui';
 import { useEffect, useState } from 'react';
 import { useMatches, useNavigate, useRouteError } from 'react-router';
-import { reloadOnce, reloadsFor } from './moduleReload';
+import { canReach, reloadOnce, reloadsFor } from './moduleReload';
 
 /**
  * The `handle` of the route home sends a first-run device to (the welcome screen). The error
@@ -32,7 +32,11 @@ export function RouteError() {
   // A part that could not be imported (a deploy since the page opened): reload once, quietly.
   const [reloading, setReloading] = useState(() => reloadsFor(error));
   useEffect(() => {
-    if (reloading && !reloadOnce()) setReloading(false);
+    // The blank screen offers nothing to press: nothing leaves it while the server is asked.
+    if (reloading)
+      void canReach().then((ok) => {
+        if (!(ok && reloadOnce())) setReloading(false);
+      });
   }, [reloading]);
   const detail = error instanceof Error ? error.message : String(error ?? '');
   if (reloading) return <main className="min-h-dvh w-full bg-sand" data-testid="route-reloading" />;

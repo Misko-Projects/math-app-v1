@@ -95,6 +95,10 @@ function measure(page: Page): Promise<{ buttons: Measured[]; discs: Measured[] }
   });
 }
 
+/** The island home's pictures (`HOME_PICTURE` in IslandHub.tsx, px) and their buttons. */
+const HOME_PICTURE = 44;
+const HOME_PICTURES = ['decor-open', 'book-open', 'name-open', 'storehouse-open', 'build-open'];
+
 const centre = (b: Box) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2] as const;
 const off = (a: Box, b: Box) => {
   const [ax, ay] = centre(a);
@@ -133,8 +137,9 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
     }) => {
       await openHome(page, child);
       const { buttons, discs } = await measure(page);
-      // The pictures this guards are there: the corner's Decorate and Book, the column's three.
-      for (const id of ['decor-open', 'book-open', 'storehouse-open', 'build-open', 'road-next'])
+      // The pictures this guards are there: the corner's Decorate, Book and the island's sign (this
+      // island has no name yet), the column's three.
+      for (const id of [...HOME_PICTURES, 'road-next'])
         expect(buttons.map((b) => b.name)).toContain(id);
       expect(discs.length).toBeGreaterThan(0);
 
@@ -142,6 +147,14 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
       for (const b of buttons) {
         const w = b.button.right - b.button.left;
         if (Math.abs(w - size) > 0.5) wrong.push(`${b.name}: ${w} px, not ${size}`);
+        // The home's pictures are drawn at their own size (`HOME_PICTURE`), in both modes.
+        const pw = b.picture.right - b.picture.left;
+        const ph = b.picture.bottom - b.picture.top;
+        if (
+          HOME_PICTURES.includes(b.name) &&
+          (Math.abs(pw - HOME_PICTURE) > 0.5 || Math.abs(ph - HOME_PICTURE) > 0.5)
+        )
+          wrong.push(`${b.name}: picture ${pw.toFixed(1)} × ${ph.toFixed(1)}, not ${HOME_PICTURE}`);
         if (off(b.picture, b.button) > 1)
           wrong.push(`${b.name}: picture ${off(b.picture, b.button).toFixed(1)} px off centre`);
         if (off(b.ink, b.button) > 2)
