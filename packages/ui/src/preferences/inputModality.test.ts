@@ -6,17 +6,33 @@ import { trackInputModality } from './inputModality';
 // round the button `showModal()` or `autoFocus` focused, and round the opener given the focus
 // back); a key shows them again.
 
+/** A document's listeners and its root's attributes, enough for the tracker. */
+function fakeDocument() {
+  const attrs = new Map<string, string>();
+  const listeners = new Map<string, ((e: { key?: string }) => void)[]>();
+  const doc = {
+    documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) },
+    addEventListener: (type: string, fn: (e: { key?: string }) => void) =>
+      listeners.set(type, [...(listeners.get(type) ?? []), fn]),
+  };
+  const fire = (type: string, e: { key?: string } = {}) => {
+    for (const fn of listeners.get(type) ?? []) fn(e);
+  };
+  return { doc: doc as unknown as Document, fire, input: () => attrs.get('data-input') };
+}
+
 describe('trackInputModality', () => {
   it('marks the document by the last kind of input: a press, then a key', () => {
-    trackInputModality(document);
-    const input = () => document.documentElement.getAttribute('data-input');
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const { doc, fire, input } = fakeDocument();
+    trackInputModality(doc);
+    trackInputModality(doc);
+    fire('pointerdown');
     expect(input()).toBe('pointer');
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    fire('keydown', { key: 'Tab' });
     expect(input()).toBe('keyboard');
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    fire('pointerdown');
     // A modifier on its own is not moving through the controls.
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    fire('keydown', { key: 'Shift' });
     expect(input()).toBe('pointer');
   });
 
