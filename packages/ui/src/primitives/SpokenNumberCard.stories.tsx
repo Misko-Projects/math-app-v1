@@ -162,8 +162,8 @@ export const Count: Story = {
     await expect(pics.map((p) => p.dataset.pic)).toEqual(['rectangle', 'square']);
     // The pieces in the puzzle grid's own felt, the same gap from each numeral.
     await expect(pics.map((p) => p.querySelector('rect')?.getAttribute('fill'))).toEqual([
-      'var(--color-sunshine)',
-      'var(--color-shallows)',
+      'var(--piece-rectangle)',
+      'var(--piece-square)',
     ]);
     const gaps = pics.map((p) => {
       const n = p.parentElement?.querySelector('.ni-spoken__num')?.getBoundingClientRect();

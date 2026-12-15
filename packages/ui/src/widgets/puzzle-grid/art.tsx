@@ -7,11 +7,10 @@
 
 const INK = 'var(--color-ink)';
 /** The felt pieces' own edges (puzzle-grid.css .ni-pz__piece--*). */
-const SUN_EDGE = 'color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep))';
-/** Each piece's felt and edge, as the grid and its tray draw it (the spoken-number card too, K27). */
-export const PIECE_PAINT = {
-  rectangle: { fill: 'var(--color-sunshine)', edge: SUN_EDGE },
-  square: { fill: 'var(--color-shallows)', edge: 'var(--color-sea)' },
+/** The felt pieces' own fills and edges (theme.css --piece-*, as puzzle-grid.css draws them). */
+const PIECE_PAINT = {
+  rectangle: { fill: 'var(--piece-rectangle)', edge: 'var(--piece-rectangle-edge)' },
+  square: { fill: 'var(--piece-square)', edge: 'var(--piece-square-edge)' },
 } as const;
 
 /** Take the number out of the box: a box with a cross in it, its left side a point. */

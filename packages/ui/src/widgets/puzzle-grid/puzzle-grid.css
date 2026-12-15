@@ -158,17 +158,17 @@
   stroke-width: 3px;
 }
 .ni-pz__piece--square {
-  fill: var(--color-shallows);
-  stroke: var(--color-sea);
+  fill: var(--piece-square);
+  stroke: var(--piece-square-edge);
 }
 .ni-pz__piece--rectangle {
-  fill: var(--color-sunshine);
-  stroke: color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep));
+  fill: var(--piece-rectangle);
+  stroke: var(--piece-rectangle-edge);
 }
 /* Half a rectangle: it still needs the box beside it. */
 .ni-pz__piece--half {
   fill: var(--color-sunshine-light);
-  stroke: color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep));
+  stroke: var(--piece-rectangle-edge);
   stroke-dasharray: 7 6;
 }
 

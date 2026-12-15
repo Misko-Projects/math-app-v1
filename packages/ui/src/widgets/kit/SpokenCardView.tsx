@@ -1,7 +1,6 @@
 import { type SpokenCard, type SpokenToken, spokenTokenText } from '@number-island/shared';
 import { Fragment, type ReactNode } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
-import { PIECE_PAINT } from '../puzzle-grid/art';
 import { pictureProps } from './a11y';
 import { CoinArt } from './CoinArt';
 import { markDigit } from './markDigit';
@@ -138,9 +137,8 @@ function ClockPicture() {
   );
 }
 
-/** The puzzle piece the number counts, in the grid's own felt and edge (`PIECE_PAINT`). */
+/** The puzzle piece the number counts, in the grid's own felt and edge (theme.css --piece-*). */
 function PiecePicture({ pic }: { pic: 'rectangle' | 'square' }) {
-  const paint = PIECE_PAINT[pic];
   const w = pic === 'rectangle' ? 37 : 23;
   return (
     <svg
@@ -157,8 +155,8 @@ function PiecePicture({ pic }: { pic: 'rectangle' | 'square' }) {
         width={w - 3}
         height="20"
         rx="3"
-        fill={paint.fill}
-        stroke={paint.edge}
+        fill={`var(--piece-${pic})`}
+        stroke={`var(--piece-${pic}-edge)`}
         strokeWidth="3"
       />
     </svg>

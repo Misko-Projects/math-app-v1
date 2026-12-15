@@ -270,6 +270,14 @@
    */
   --felt-shade: rgb(58 34 16);
   --felt-edge: color-mix(in srgb, var(--color-wood-deep) 65%, var(--color-sand-deep));
+  /*
+   * The puzzle grid's two felt pieces (puzzle-grid.css, its tray art) and the spoken-number card's
+   * pictures of them (K27): one paint, a same-hue edge only as dark as 3:1 on paper needs.
+   */
+  --piece-square: var(--color-shallows);
+  --piece-square-edge: var(--color-sea);
+  --piece-rectangle: var(--color-sunshine);
+  --piece-rectangle-edge: color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep));
 }
 
 [data-age-mode="k"] {
