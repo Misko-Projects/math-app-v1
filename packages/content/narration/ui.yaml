@@ -476,14 +476,20 @@ ui.widget.balpic.ask:
 ui.widget.bar.open:
   text: "A bar of {whole}. Its first part is {each}, and the rest of the bar is not cut yet."
   level: "3"
-ui.widget.bar.equal:
-  text: "A bar of {whole} cut into {n} equal parts, each part a question mark."
-  level: "3"
 ui.widget.bar.top:
-  text: "The top bar: parts {parts}, the whole is {whole}."
+  text: "The top bar: {parts}, the whole is {whole}."
   level: "3"
 ui.widget.bar.under:
-  text: "The bar under it: parts {parts}, the whole is {whole}."
+  text: "The bar under it: {parts}, the whole is {whole}."
+  level: "3"
+ui.widget.bar.parts:
+  text: "parts {parts}"
+  level: "3"
+ui.widget.bar.same:
+  text: "{n} parts of {each}"
+  level: "3"
+ui.widget.expr.marked:
+  text: "The {d} is marked."
   level: "3"
 ui.widget.chart.picture-graph:
   text: "A picture graph."

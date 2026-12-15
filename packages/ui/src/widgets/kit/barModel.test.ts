@@ -137,11 +137,24 @@ describe('bar model layout (#17 slice 4d)', () => {
     const name = describeBarModel(MINUS_PLUS, t, false);
     expect(name).toContain('ui.widget.bar.top');
     expect(name).toContain('ui.widget.bar.under');
-    expect(name).not.toContain('"n":');
+    expect(name).not.toMatch(/"n":[12]\b/);
   });
 
-  it('equal "?" parts say how many (#239, MUL.10.t5)', () => {
-    const spec: BarSpec = { kind: 'bar-model', parts: ['?', '?', '?'], whole: 30 };
-    expect(describeBarModel(spec, t)).toBe('ui.widget.bar.equal{"n":3,"whole":"30"}');
+  it('MDA.20.t4 on the pad: "4 parts of 5", the 18, never the answer 2', () => {
+    const spec: BarSpec = {
+      kind: 'bar-model',
+      parts: [5, 5, 5, 5],
+      whole: null,
+      lower: { parts: [18, '?'], whole: null },
+    };
+    const name = describeBarModel(spec, t, false);
+    expect(name).toContain('ui.widget.bar.same{\\"n\\":4,\\"each\\":5}');
+    expect(name).toContain('18, ?');
+    expect(name).not.toMatch(/\b2\b/);
+  });
+
+  it('two "?" parts are a free split, never named as equal (ADD.12.t1 hints)', () => {
+    const spec: BarSpec = { kind: 'bar-model', parts: ['?', '?'], whole: 7 };
+    expect(describeBarModel(spec, t)).toBe('ui.widget.bar.whole{"parts":"?, ?","whole":"7"}');
   });
 });

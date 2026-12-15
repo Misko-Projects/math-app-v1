@@ -943,7 +943,7 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
           !b.letter
         );
       },
-      { message: 'open tape: one part of a whole it divides', path: ['open'] },
+      { message: 'open tape', path: ['open'] },
     ),
   z.object({ kind: z.literal('number-bond'), whole: numOrQ, parts: z.array(numOrQ) }),
   z.object({
@@ -1101,12 +1101,12 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
         add(['orientation'], 'picture graph: rows');
       }
       if (s.chart.scale !== 2 && s.chart.scale !== 5) {
-        add(['scale'], 'picture graph: key 2 or 5');
+        add(['scale'], 'key 2 or 5');
       }
       s.chart.categories.forEach((c, i) => {
         const symbols = c.value / s.chart.scale;
         if (!Number.isInteger(symbols) || symbols < 1 || symbols > CHART_STIMULUS_SYMBOLS_MAX) {
-          add(['categories', String(i), 'value'], 'picture graph: 1-10 pictures a row');
+          add(['categories', String(i), 'value'], 'pictures a row');
         }
       });
     } else {
@@ -1186,6 +1186,12 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
       // One: one measure, its area only '?'. Two: nothing, or one told and one '?', no '?' side.
       if (one ? told + q > 1 || typeof r.area === 'number' : asked > 0 || told !== q)
         issue('around/area');
+      // A told measure is each rectangle's own: w × h inside, 2 (w + h) around.
+      else if (told && !one) {
+        for (const x of r.rects as { w: number; h: number }[]) {
+          if (r.area !== '?' ? x.w * x.h !== r.area : 2 * (x.w + x.h) !== r.around) issue('told');
+        }
+      }
       if (asked > 1) issue('"?" sides');
       // A side is asked only from a told distance around, which it must fit: 2 (w + h).
       if (asked === 1) {
@@ -1213,7 +1219,7 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     .refine(
       (b) =>
         b.heavy !== b.light && b.pan.heavy >= 1 && b.pan.heavy + b.pan.light <= BALANCE_PAN_MAX,
-      'a pan: 1-3 things, one heavy',
+      'pan',
     ),
 ]);
 assertType<Equals<z.infer<typeof stimulusSpecSchema>, StimulusSpec>>(true);

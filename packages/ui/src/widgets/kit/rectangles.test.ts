@@ -84,15 +84,30 @@ describe('rectangles: not to scale, in order', () => {
     for (let w = 1; w <= RECT_SIDE_MAX; w += 1) {
       for (let h = 1; h <= RECT_SIDE_MAX; h += 1) {
         for (const w2 of [1, 2, 5, 12, RECT_SIDE_MAX]) {
-          const rects = [
-            { w, h },
-            { w: w2, h: Math.max(1, Math.min(RECT_SIDE_MAX, w + h - w2)) },
-          ];
+          // Kept alike: the distance around (h2 = w + h - w2) or the squares inside (w h / w2).
           const specs: RectanglesSpec[] = [
-            { kind: 'rectangles', rects, around: 2 * (w + h), area: '?' },
-            { kind: 'rectangles', rects, around: '?', area: w * h },
+            {
+              kind: 'rectangles',
+              rects: [
+                { w, h },
+                { w: w2, h: w + h - w2 },
+              ],
+              around: 2 * (w + h),
+              area: '?',
+            },
+            {
+              kind: 'rectangles',
+              rects: [
+                { w, h },
+                { w: w2, h: (w * h) / w2 },
+              ],
+              around: '?',
+              area: w * h,
+            },
           ];
           for (const spec of specs) {
+            const h2 = spec.rects[1]?.h as number;
+            if (!Number.isInteger(h2) || h2 < 1 || h2 > RECT_SIDE_MAX) continue;
             expect(stimulusSpecSchema.safeParse(spec).success, JSON.stringify(spec)).toBe(true);
             checked += 1;
             const l = layoutRectangles(spec);
@@ -119,7 +134,7 @@ describe('rectangles: not to scale, in order', () => {
         }
       }
     }
-    expect(checked).toBeGreaterThan(3000);
+    expect(checked).toBeGreaterThan(1000);
     const name = describeRectangles(
       {
         kind: 'rectangles',
@@ -154,9 +169,16 @@ describe('rectangles: not to scale, in order', () => {
     expect(ok({ kind: 'rectangles', rects: two, around: '?', area: '?' })).toBe(false);
     expect(ok({ kind: 'rectangles', rects: two, around: 20, area: 24 })).toBe(false);
     expect(ok({ kind: 'rectangles', rects: two, around: '?', area: 24 })).toBe(true);
-    expect(ok({ kind: 'rectangles', rects: two, around: 20, area: '?' })).toBe(true);
+    // A told measure fits both rectangles (a 4 by 6 is 20 around, a 3 by 8 is 22).
+    expect(ok({ kind: 'rectangles', rects: two, around: 20, area: '?' })).toBe(false);
+    expect(ok({ kind: 'rectangles', rects: two, around: '?', area: 25 })).toBe(false);
+    const sameAround = [
+      { w: 4, h: 6 },
+      { w: 3, h: 7 },
+    ];
+    expect(ok({ kind: 'rectangles', rects: sameAround, around: 20, area: '?' })).toBe(true);
     expect(
-      ok({ kind: 'rectangles', rects: [two[0], { w: 3, h: '?' }], around: 20, area: '?' }),
+      ok({ kind: 'rectangles', rects: [sameAround[0], { w: 3, h: '?' }], around: 20, area: '?' }),
     ).toBe(false);
   });
 });

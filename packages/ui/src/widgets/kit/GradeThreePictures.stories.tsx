@@ -461,8 +461,14 @@ export const DigitMarked: Story = {
     const num = pictureIn(canvasElement, '.ni-expr__num');
     const marks = [...num.querySelectorAll('.ni-expr__mark')];
     await expect(marks.map((m) => m.textContent)).toEqual(['9']);
-    await expect(num.textContent?.replace(/\D/g, '')).toBe('914086');
+    const hidden = num.querySelector('.ni-visually-hidden')?.textContent ?? '';
+    await expect((num.textContent ?? '').replace(hidden, '').replace(/\D/g, '')).toBe('914086');
     await expect(fontPx(marks[0] as Element)).toBe(fontPx(num));
+    // A screen reader hears the number and which digit is marked, never 900,000.
+    const read = num.textContent ?? '';
+    await expect(read).toMatch(/914,?086/);
+    await expect(read).toMatch(/\b9\b.*marked/i);
+    await expect(read.replace(/,/g, '')).not.toContain('900000');
   },
 };
 
@@ -491,5 +497,8 @@ export const TwoStepBarNoSteps: Story = {
     const name = nameOf(pic);
     await saysNot(name, 2);
     await says(name, 18);
+    // The four baskets of five: "4 parts of 5".
+    await says(name, 4);
+    await says(name, 5);
   },
 };

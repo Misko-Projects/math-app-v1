@@ -473,8 +473,8 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
  * The model's accessible name: its structure and the amounts the story tells, with "?" for the
  * unknown and never an operation word (#17 slice 4d). The first step's result is "the amount from
  * bar 1". `steps: false` (the number pad, #239) names a two-step model's bars "the top bar" and
- * "the bar under it", as drawn, never by a step number the prompt does not say. Equal "?" parts
- * say how many (#239, MUL.10.t5: the prompt says it).
+ * "the bar under it", as drawn, never by a step number the prompt does not say, and a row of one
+ * told amount repeated says how many ("4 parts of 5", MDA.20.t4's baskets).
  */
 export function describeBarModel(spec: BarSpec, t: T, steps = true): string {
   const word = (v: BarValue) =>
@@ -495,11 +495,15 @@ export function describeBarModel(spec: BarSpec, t: T, steps = true): string {
       extra: word(spec.parts[1] ?? '?'),
     });
   if (spec.lower) {
+    const each = (parts: readonly BarValue[]) =>
+      parts.length > 1 && typeof parts[0] === 'number' && parts.every((p) => p === parts[0])
+        ? t('ui.widget.bar.same', { n: parts.length, each: parts[0] })
+        : t('ui.widget.bar.parts', { parts: list(parts) });
     const row = (n: number, parts: readonly BarValue[], whole: BarValue) =>
       steps
         ? t('ui.widget.bar.row', { n, parts: list(parts), whole: word(whole) })
         : t(n === 1 ? 'ui.widget.bar.top' : 'ui.widget.bar.under', {
-            parts: list(parts),
+            parts: each(parts),
             whole: word(whole),
           });
     return [
@@ -508,7 +512,5 @@ export function describeBarModel(spec: BarSpec, t: T, steps = true): string {
       row(2, spec.lower.parts, spec.lower.whole),
     ].join(' ');
   }
-  if (spec.parts.length > 1 && spec.parts.every((p) => p === '?') && !spec.letter)
-    return t('ui.widget.bar.equal', { n: spec.parts.length, whole: word(spec.whole) });
   return t('ui.widget.bar.whole', { parts: list(spec.parts), whole: word(spec.whole) });
 }
