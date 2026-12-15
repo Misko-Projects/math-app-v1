@@ -158,10 +158,13 @@ export function CategoryLabel({
   slot,
   orientation,
   names = true,
+  centred = false,
 }: {
   slot: SlotGeometry;
   orientation: 'vertical' | 'horizontal';
   names?: boolean;
+  /** The picture centred in its cell (a label button whose name is not drawn). */
+  centred?: boolean;
 }) {
   const t = useNarrationText();
   const box = slot.labelBox ?? { x: 0, y: 0, w: 64, h: 64 };
@@ -172,7 +175,11 @@ export function CategoryLabel({
       : Math.min(box.h * 0.8, box.w * 0.8, 52),
   );
   return (
-    <span className="ni-chart__labelface" data-orientation={orientation}>
+    <span
+      className="ni-chart__labelface"
+      data-orientation={orientation}
+      data-centred={centred ? 'true' : undefined}
+    >
       <span className="ni-chart__labelsprite" style={{ width: sprite, height: sprite }}>
         <ObjectSprite sprite={slot.id} />
       </span>
@@ -203,9 +210,13 @@ export function ChartView({
   const { ageMode, textLabels } = useUiPreferences();
   const labelFont = LABEL_FONT_PX[ageMode === 'k' ? 'k' : 'g1-up'];
   const hug = stimulus && chart.kind === 'picture' && chart.orientation === 'horizontal';
-  const bare = (hug && ageMode === 'k') || !textLabels;
-  const shown = names && !bare;
-  const longest = shown ? Math.max(0, ...chart.categories.map((c) => [...t(c.label)].length)) : 0;
+  // Kindergarten mode (text labels off, #36): no names. A label that is a button keeps its size
+  // (the target), its picture centred; any other label cell is the picture alone.
+  const unnamed = names && !textLabels;
+  const bare = (hug && ageMode === 'k') || (unnamed && !renderLabel);
+  const shown = names && !bare && !unnamed;
+  const longest =
+    names && !bare ? Math.max(0, ...chart.categories.map((c) => [...t(c.label)].length)) : 0;
   const size = chartBox(chart, maxWidth, maxHeight, target);
   const g = chartGeometry(chart, {
     ...size,
@@ -498,7 +509,14 @@ export function ChartView({
       ) : null}
       {g.slots.map((s) => {
         if (!s.labelBox) return null;
-        const content = <CategoryLabel slot={s} orientation={g.orientation} names={shown} />;
+        const content = (
+          <CategoryLabel
+            slot={s}
+            orientation={g.orientation}
+            names={shown}
+            centred={unnamed && !bare}
+          />
+        );
         return (
           <span
             key={`label-${s.id}`}

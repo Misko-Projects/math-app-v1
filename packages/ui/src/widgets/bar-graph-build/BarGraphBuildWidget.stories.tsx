@@ -622,12 +622,9 @@ export const FullRowKLandscapeMin: Story = {
     await expect(caption()).toHaveTextContent('5 is the most here.');
     await expect(caption()).toHaveAttribute('role', 'status');
     await expect(audio.say).toHaveBeenCalledWith('ui.widget.chart.full', { n: '5' });
-    // The note is clear of the row outline under it.
-    const noteText = document.createRange();
-    noteText.selectNodeContents(caption());
-    await expect(noteText.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      lane(root, 'shell').getBoundingClientRect().top,
-    );
+    // Kindergarten mode (#36): the note is read out, not drawn; the ring on "Take one back" and
+    // the spoken line are what the child notices.
+    await expect(caption()).toHaveClass('ni-visually-hidden');
     await expect([...root.querySelectorAll('.ni-invite')]).toEqual([back(root)]);
     await expectFitsArea(
       areaBox(canvasElement),

@@ -212,6 +212,10 @@
 .ni-chart__labelface[data-orientation="horizontal"] {
   justify-content: flex-start;
 }
+/* A label button with its picture alone (kindergarten mode, #36): the picture centred. */
+.ni-chart__labelface[data-centred="true"] {
+  justify-content: center;
+}
 .ni-chart__labelface[data-orientation="vertical"] {
   flex-direction: column;
   gap: 2px;
