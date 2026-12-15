@@ -1,7 +1,9 @@
 import { type SpokenCard, type SpokenToken, spokenTokenText } from '@number-island/shared';
 import { Fragment, type ReactNode } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
+import { PIECE_PAINT } from '../puzzle-grid/art';
 import { pictureProps } from './a11y';
+import { CoinArt } from './CoinArt';
 import { markDigit } from './markDigit';
 import './spoken-card.css';
 
@@ -11,11 +13,13 @@ import './spoken-card.css';
  * The play screen draws it beside the speaker bubble while the prompt's words are not on screen
  * (`SpokenNumberCard`).
  *
- * A flat sunshine felt tag with the kit's stitch (as the rule and "around" tags): no lift, no press
- * state, not focusable, so it reads as a sign and never as a key. One line: each number with the
- * signs before it ("84 − 56 = ?"). Pictures, never words: a move's hop points its way (right for
- * +, left for −); minutes add a small clock, money a coin, a count the shape it counts. Its
- * accessible name is the card as written, once.
+ * A flat sand felt tag with a wood edge and the kit's cream stitch (a felt piece's look, never the
+ * sunshine of Check and the keys): no lift, no press state, not focusable, so it reads as a sign
+ * and never as a key. One line: each number with the signs before it ("84 − 56 = ?"), the digits'
+ * cap height centred in the card. Pictures, never words: a move's hop over its own number points
+ * its way (right for +, left for −); minutes add a small clock, money the tray's silver coin, a
+ * count the puzzle piece it counts, in that piece's felt. Its accessible name is the card as
+ * written, once.
  */
 export function SpokenCardView({ card }: { card: SpokenCard }) {
   const t = useNarrationText();
@@ -85,19 +89,18 @@ function SpokenTokenView({
   );
   switch (k.t) {
     case 'move':
+      // The hop sits over its own number (the clock, for minutes, beside them both).
       return (
         <span className="ni-spoken__move" data-way={k.v < 0 ? 'back' : 'on'}>
+          {k.unit === 'min' ? <ClockPicture /> : null}
           <HopPicture back={k.v < 0} />
-          <span className="ni-spoken__row">
-            {k.unit === 'min' ? <ClockPicture /> : null}
-            {numeral}
-          </span>
+          {numeral}
         </span>
       );
     case 'money':
       return (
         <span className="ni-spoken__row">
-          <CoinPicture />
+          <CoinArt kind="quarter" quarterPx={24} className="ni-spoken__coin" />
           {numeral}
         </span>
       );
@@ -105,7 +108,7 @@ function SpokenTokenView({
       return (
         <span className="ni-spoken__row">
           {numeral}
-          <ShapePicture pic={k.pic} />
+          <PiecePicture pic={k.pic} />
         </span>
       );
     default:
@@ -113,13 +116,13 @@ function SpokenTokenView({
   }
 }
 
-/** A stitched hop arc with its tip on the way it goes (the skip rule's hop, #234). */
+/** A bold hop: a stitched arc 12 px high with a solid head on the way it goes (#234's hop). */
 function HopPicture({ back }: { back: boolean }) {
   return (
-    <svg className="ni-spoken__hop" viewBox="0 0 96 32" aria-hidden="true">
-      <g transform={back ? 'translate(96 0) scale(-1 1)' : undefined}>
-        <path d="M8 28 Q48 -6 84 24" className="ni-spoken__arc" />
-        <path d="M74 20 L86 27 L88 13" className="ni-spoken__tip" />
+    <svg className="ni-spoken__hop" viewBox="0 0 40 16" aria-hidden="true">
+      <g transform={back ? 'translate(40 0) scale(-1 1)' : undefined}>
+        <path d="M4 14.5 Q18 -8 31 11" className="ni-spoken__arc" />
+        <path d="M34 15 L25.5 11.5 L33 6 Z" className="ni-spoken__tip" />
       </g>
     </svg>
   );
@@ -128,35 +131,35 @@ function HopPicture({ back }: { back: boolean }) {
 /** A small clock face: the move is in minutes. */
 function ClockPicture() {
   return (
-    <svg className="ni-spoken__pic" viewBox="0 0 32 32" aria-hidden="true" data-pic="clock">
-      <circle cx="16" cy="16" r="13" className="ni-spoken__face" />
-      <path d="M16 8 V16 L22 19" className="ni-spoken__hands" />
+    <svg className="ni-spoken__clock" viewBox="0 0 22 22" aria-hidden="true" data-pic="clock">
+      <circle cx="11" cy="11" r="9.5" className="ni-spoken__face" />
+      <path d="M11 5.5 V11 L15 13" className="ni-spoken__hands" />
     </svg>
   );
 }
 
-/** A small felt coin: the number is money. */
-function CoinPicture() {
+/** The puzzle piece the number counts, in the grid's own felt and edge (`PIECE_PAINT`). */
+function PiecePicture({ pic }: { pic: 'rectangle' | 'square' }) {
+  const paint = PIECE_PAINT[pic];
+  const w = pic === 'rectangle' ? 37 : 23;
   return (
-    <svg className="ni-spoken__pic" viewBox="0 0 32 32" aria-hidden="true" data-pic="coin">
-      <circle cx="16" cy="16" r="13" className="ni-spoken__coin" />
-      <circle cx="16" cy="16" r="8.5" className="ni-spoken__coin-rim" />
-    </svg>
-  );
-}
-
-/** One of the things the number counts: a rectangle, a square or a chart square. */
-function ShapePicture({ pic }: { pic: 'rectangle' | 'square' | 'cell' }) {
-  const [w, h] = pic === 'rectangle' ? [30, 16] : [20, 20];
-  return (
-    <svg className="ni-spoken__pic" viewBox="0 0 32 32" aria-hidden="true" data-pic={pic}>
+    <svg
+      className="ni-spoken__piece"
+      viewBox={`0 0 ${w} 23`}
+      width={w}
+      height={23}
+      aria-hidden="true"
+      data-pic={pic}
+    >
       <rect
-        x={(32 - w) / 2}
-        y={(32 - h) / 2}
-        width={w}
-        height={h}
-        rx={pic === 'cell' ? 2 : 3}
-        className={pic === 'cell' ? 'ni-spoken__cell' : 'ni-spoken__shape'}
+        x="1.5"
+        y="1.5"
+        width={w - 3}
+        height="20"
+        rx="3"
+        fill={paint.fill}
+        stroke={paint.edge}
+        strokeWidth="3"
       />
     </svg>
   );

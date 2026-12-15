@@ -8,7 +8,7 @@
 //   +{x} -{x}      a move with its hop ("+7", "−20"); a trailing @min is minutes
 //   ±{x}:{dir}     a move whose way is the var {dir}: "more" is +, "less" is −
 //   {x}¢  ${x}     money in cents ("79¢") or dollars ("$1.10"), from cents
-//   {x}@square     a count beside a picture of one (@rectangle, @square, @cell)
+//   {x}@square     a count beside a picture of one (@rectangle or @square)
 //   + - × = ? > <  a sign
 
 import {
@@ -83,7 +83,7 @@ function token(word: string, vars: Vars, pattern: string): SpokenToken {
   if (m) return { t: 'money', cents: numberOf(m[1] as string, vars, pattern), style: 'dollars' };
   m = COUNT.exec(word);
   if (m) {
-    const pic = m[2] as 'rectangle' | 'square' | 'cell';
+    const pic = m[2] as 'rectangle' | 'square';
     return { t: 'count', v: numberOf(m[1] as string, vars, pattern), pic };
   }
   m = NUM.exec(word);

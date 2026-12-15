@@ -235,7 +235,7 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
   'CPS.11.t3': {
     format: 'number-bond',
     group: 'b',
-    note: 'card "8 + 2 = 10" (widest "8 + 2 = 10")',
+    note: 'card "8 + 2 = 10" (widest "8 + 2 = 10"): the first spoken sentence ("8 needs 2 to make ten"); the bond draws the second (8, 2 and a blank)',
   },
   'MDA.16.t1': {
     format: 'number-bond',
@@ -254,8 +254,16 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
     note: 'card "11 = 10 + 1" (widest "11 = 10 + 1")',
   },
   'CPS.11.t2': { format: 'rekenrek', group: 'a', note: 'the beads already slid over' },
-  'ALG.02.t1': { format: 'hundred-chart', group: 'b', note: 'card "3" (widest "3")' },
-  'ALG.03.t1': { format: 'hundred-chart', group: 'b', note: 'card "2" (widest "2")' },
+  'ALG.02.t1': {
+    format: 'hundred-chart',
+    group: 'c',
+    note: 'the said number is how many taps, not a number on the chart; no numeral form avoids being read as the number to tap ("3" beside a square reads as "3 and a blank")',
+  },
+  'ALG.03.t1': {
+    format: 'hundred-chart',
+    group: 'c',
+    note: 'the said number is how many taps, not a number on the chart; no numeral form avoids being read as the number to tap ("3" beside a square reads as "3 and a blank")',
+  },
   'CNT.07.t3': {
     format: 'hundred-chart',
     group: 'a',

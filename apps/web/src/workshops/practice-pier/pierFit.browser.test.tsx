@@ -7213,7 +7213,7 @@ const SPOKEN_CARD_CASES = [
   { id: 'MDA.02.t3', seed: 1, name: '−60' },
   { id: 'TIM.07.t2', seed: 1, name: '−75' },
   { id: 'MON.06.t1', seed: 1, name: '$1.95' },
-  { id: 'ALG.02.t1', seed: 1, name: '3' },
+  { id: 'PUZ.03.t2', seed: 1, name: '4 2' },
 ] as const;
 
 describe.each(['960x600', '1180x820', '1280x800', '800x1280'] as const)(
@@ -7260,6 +7260,7 @@ describe.each(['960x600', '1180x820', '1280x800', '800x1280'] as const)(
         const bar = header.getBoundingClientRect();
         const box = card.getBoundingClientRect();
         expect(Math.round(bar.height), at).toBe(96);
+        expect(box.height, at).toBeLessThanOrEqual(80);
         expect(box.top - bar.top, at).toBeGreaterThanOrEqual(8);
         expect(bar.bottom - box.bottom, at).toBeGreaterThanOrEqual(8);
         const bubble = header.querySelector('.ni-bubble')?.getBoundingClientRect();

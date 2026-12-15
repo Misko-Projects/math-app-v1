@@ -61,6 +61,7 @@ async function expectCard(canvasElement: HTMLElement, name: string) {
     await expect(c.top - b.top).toBeGreaterThanOrEqual(8);
     await expect(b.bottom - c.bottom).toBeGreaterThanOrEqual(8);
     await expect(b.height).toBe(96);
+    await expect(c.height).toBeLessThanOrEqual(80);
     const bubble = bar.querySelector('.ni-bubble')?.getBoundingClientRect();
     if (bubble) await expect(Math.round(c.left - bubble.right)).toBe(12);
   }
@@ -100,6 +101,16 @@ export const Move: Story = {
     );
     await expect(ways).toEqual(['back', 'on']);
     await expect(card.querySelector('[data-pic="clock"]')).not.toBeNull();
+    // Each hop is bold and centred over its own number, the clock beside it.
+    for (const m of card.querySelectorAll<HTMLElement>('.ni-spoken__move')) {
+      const hop = m.querySelector('.ni-spoken__hop')?.getBoundingClientRect();
+      const n = m.querySelector('.ni-spoken__num')?.getBoundingClientRect();
+      if (!hop || !n) throw new Error('a move without its hop or number');
+      await expect(Math.abs(hop.left + hop.width / 2 - (n.left + n.width / 2))).toBeLessThan(1);
+      await expect(hop.bottom).toBeLessThanOrEqual(n.top + 1);
+      const arc = m.querySelector<SVGElement>('.ni-spoken__arc');
+      if (arc) await expect(Number.parseFloat(getComputedStyle(arc).strokeWidth)).toBeGreaterThanOrEqual(2.5);
+    }
   },
 };
 
@@ -114,7 +125,8 @@ export const Money: Story = {
   },
   play: async ({ canvasElement }) => {
     const card = await expectCard(canvasElement, '79¢ $1.95');
-    await expect(card.querySelectorAll('[data-pic="coin"]')).toHaveLength(2);
+    // The tray's silver coin (a quarter), never a copper one.
+    await expect(card.querySelectorAll('[data-coin="quarter"]')).toHaveLength(2);
   },
 };
 
@@ -136,16 +148,25 @@ export const Count: Story = {
   args: {
     card: {
       tokens: [
-        { t: 'count', v: 3, pic: 'cell' },
         { t: 'count', v: 4, pic: 'rectangle' },
         { t: 'count', v: 2, pic: 'square' },
       ],
     },
   },
   play: async ({ canvasElement }) => {
-    const card = await expectCard(canvasElement, '3 4 2');
-    const pics = [...card.querySelectorAll<SVGElement>('[data-pic]')].map((p) => p.dataset.pic);
-    await expect(pics).toEqual(['cell', 'rectangle', 'square']);
+    const card = await expectCard(canvasElement, '4 2');
+    const pics = [...card.querySelectorAll<SVGElement>('[data-pic]')];
+    await expect(pics.map((p) => p.dataset.pic)).toEqual(['rectangle', 'square']);
+    // The pieces in the puzzle grid's own felt, the same gap from each numeral.
+    await expect(pics.map((p) => p.querySelector('rect')?.getAttribute('fill'))).toEqual([
+      'var(--color-sunshine)',
+      'var(--color-shallows)',
+    ]);
+    const gaps = pics.map((p) => {
+      const n = p.parentElement?.querySelector('.ni-spoken__num')?.getBoundingClientRect();
+      return Math.round(p.getBoundingClientRect().left - (n?.right ?? 0));
+    });
+    await expect(gaps[0]).toBe(gaps[1]);
   },
 };
 

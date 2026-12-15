@@ -43,7 +43,7 @@ export type SpokenToken =
   /** A clock time as said ("6:55"). */
   | { t: 'time'; h: number; m: number }
   /** A count of things drawn beside a small picture of one ("3" and a rectangle). */
-  | { t: 'count'; v: number; pic: 'rectangle' | 'square' | 'cell' }
+  | { t: 'count'; v: number; pic: 'rectangle' | 'square' }
   /** A sign between them, as the prompt's words mean it ("more than" is ">"). */
   | { t: 'sign'; v: '+' | '−' | '×' | '=' | '?' | '>' | '<' };
 
@@ -81,7 +81,7 @@ export const spokenTokenSchema = z.union([
   }),
   z.object({ t: z.literal('money'), cents: int(1, 10_000), style: z.enum(['cents', 'dollars']) }),
   z.object({ t: z.literal('time'), h: int(1, 12), m: int(0, 59) }),
-  z.object({ t: z.literal('count'), v: int(1, 20), pic: z.enum(['rectangle', 'square', 'cell']) }),
+  z.object({ t: z.literal('count'), v: int(1, 20), pic: z.enum(['rectangle', 'square']) }),
   z.object({ t: z.literal('sign'), v: z.enum(['+', MINUS, TIMES, '=', '?', '>', '<']) }),
 ]);
 assertType<Equals<z.infer<typeof spokenTokenSchema>, SpokenToken>>(true);

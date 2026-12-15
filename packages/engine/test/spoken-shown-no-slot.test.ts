@@ -103,6 +103,14 @@ const STAYS_SPOKEN: Record<string, { reason: string; said: (item: GeneratedItem)
       String(item.prompt.vars.piecesOnesPart).replace('ones-', ''),
     ],
   },
+  'ALG.02.t1': {
+    reason: 'the said number is how many taps, not a number on the chart; "3" beside a square reads as "3 and a blank"',
+    said: (item) => saidNumbers(item.prompt.text),
+  },
+  'ALG.03.t1': {
+    reason: 'the said number is how many taps, not a number on the chart; "2" beside a square reads as "2 and a blank"',
+    said: (item) => saidNumbers(item.prompt.text),
+  },
   'MUL.11.t1': {
     reason: '"{t} tens" is the card\'s {b} ("2 tens" is 20)',
     said: (item) => [String(item.prompt.vars.t)],
@@ -258,7 +266,7 @@ describe('K27: the card schema rejects what the card cannot draw', () => {
     expect(ok({ tokens: [{ t: 'money', cents: 0, style: 'cents' }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'time', h: 13, m: 0 }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'time', h: 6, m: 60 }] })).toBe(false);
-    expect(ok({ tokens: [{ t: 'count', v: 21, pic: 'cell' }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'count', v: 21, pic: 'square' }] })).toBe(false);
   });
   it('a pattern that names a var the prompt lacks, or a digit not in the number, throws', () => {
     expect(() => spokenCard('+{b}', { a: 1 })).toThrow();

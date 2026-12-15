@@ -1,12 +1,18 @@
 /*
  * K27 (#240): the spoken-number card (SpokenCardView), in the play screen's top bar 12 px right of
- * the speaker bubble, on one line. The skip rule's sunshine felt tag (#234): stitched edge, flat
- * (no shadow, no lift, no press state), so it reads as a sign, not a key. Numerals keep K26's
- * floors: 34 px at 960 × 600, 40 px from 1180 × 820. At most 80 px tall, so it stands 8 px clear
- * inside the 96 px bar (a move's hop over its numeral included) and never makes the bar taller.
+ * the speaker bubble, on one line. A felt piece's look (#239's rectangles): sand felt, a wood edge
+ * (3.2:1 on the sky bar) and the cream stitch, flat (no shadow, no lift, no press state), so it
+ * reads as a sign, never as the sunshine Check button or a key, and never as the white bubble.
+ * Numerals keep K26's floors: 34 px at 960 × 600, 40 px from 1180 × 820. The padding centres the
+ * digits' cap height (Baloo 2 draws it about 0.13 em below the top of a 1-line box and 0.16 em
+ * above its bottom). At most 80 px tall, so it stands 8 px clear inside the 96 px bar (a move's
+ * hop over its numeral included) and never makes the bar taller.
  */
 .ni-spoken {
   --spoken-num: clamp(34px, 5vmin, 40px);
+  --spoken-felt: var(--color-sand);
+  --spoken-edge: var(--color-wood-deep);
+  --spoken-stitch: rgb(246 238 219 / 0.9);
   position: relative;
   display: inline-flex;
   flex: none;
@@ -15,23 +21,28 @@
   gap: 12px;
   box-sizing: border-box;
   margin-inline: 12px 8px;
-  padding: 6px 14px 8px;
-  border: 3px solid var(--color-sunshine-deep);
+  padding: calc(var(--spoken-num) * 0.22) 14px calc(var(--spoken-num) * 0.19);
+  border: 3px solid var(--spoken-edge);
   border-radius: var(--radius-pebble);
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
-    var(--color-sunshine-light);
+    var(--spoken-felt);
   background-blend-mode: soft-light;
   color: var(--color-ink);
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
 }
+/* A move's hop stands 4 px clear of the stitch above it; the card stays within 80 px. */
+.ni-spoken:has(.ni-spoken__move) {
+  padding-top: 10.5px;
+  padding-bottom: calc(var(--spoken-num) * 0.19 - 1px);
+}
 .ni-spoken::before {
   content: "";
   position: absolute;
   inset: var(--stitch-inset);
-  border: var(--stitch-width) dashed color-mix(in srgb, var(--color-sunshine-deep) 70%, transparent);
+  border: var(--stitch-width) dashed var(--spoken-stitch);
   border-radius: calc(var(--radius-pebble) - 4px);
   pointer-events: none;
 }
@@ -41,7 +52,7 @@
   width: 0;
   height: calc(var(--spoken-num) * 0.9);
   margin-inline: 4px;
-  border-left: var(--stitch-width) dashed var(--color-sunshine-deep);
+  border-left: var(--stitch-width) dashed var(--spoken-edge);
 }
 .ni-spoken__line {
   display: flex;
@@ -65,62 +76,60 @@
   align-items: center;
   gap: 6px;
 }
+/* The hop over its own number; a clock (minutes) beside the number, centred on it. */
 .ni-spoken__move {
-  display: inline-flex;
-  flex-direction: column;
+  display: inline-grid;
+  grid-template-areas: ". hop" "clock num";
+  grid-template-columns: auto auto;
+  column-gap: 6px;
   align-items: center;
+  justify-items: center;
+}
+.ni-spoken__move > .ni-spoken__hop {
+  grid-area: hop;
+}
+.ni-spoken__move > .ni-spoken__num {
+  grid-area: num;
+}
+.ni-spoken__move > .ni-spoken__clock {
+  grid-area: clock;
 }
 .ni-spoken__hop {
-  width: calc(var(--spoken-num) * 1.1);
-  height: calc(var(--spoken-num) * 0.36);
+  width: 40px;
+  height: 16px;
   overflow: visible;
 }
-.ni-spoken__arc,
-.ni-spoken__tip {
+.ni-spoken__arc {
   fill: none;
   stroke: var(--color-sea-dark);
-  stroke-width: 5;
+  stroke-width: 3px;
   stroke-linecap: round;
+  stroke-dasharray: 7 4;
+}
+.ni-spoken__tip {
+  fill: var(--color-sea-dark);
+  stroke: var(--color-sea-dark);
+  stroke-width: 1.5px;
   stroke-linejoin: round;
 }
-.ni-spoken__arc {
-  stroke-dasharray: 10 5;
-}
-.ni-spoken__pic {
+.ni-spoken__clock {
   flex: none;
-  width: calc(var(--spoken-num) * 0.7);
-  height: calc(var(--spoken-num) * 0.7);
+  width: 22px;
+  height: 22px;
 }
 .ni-spoken__face {
   fill: var(--color-paper);
   stroke: var(--color-sea-dark);
-  stroke-width: 3;
+  stroke-width: 2.5px;
 }
 .ni-spoken__hands {
   fill: none;
   stroke: var(--color-sea-dark);
-  stroke-width: 3;
+  stroke-width: 2.5px;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.ni-spoken__coin {
-  fill: var(--color-sun);
-  stroke: var(--color-sun-deep);
-  stroke-width: 3;
-}
-.ni-spoken__coin-rim {
-  fill: none;
-  stroke: var(--color-sun-deep);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 2;
-}
-.ni-spoken__shape {
-  fill: var(--color-leaf-light);
-  stroke: var(--felt-edge);
-  stroke-width: 3;
-}
-.ni-spoken__cell {
-  fill: var(--color-paper);
-  stroke: var(--color-sea-dark);
-  stroke-width: 2.5;
+.ni-spoken__coin,
+.ni-spoken__piece {
+  flex: none;
 }
