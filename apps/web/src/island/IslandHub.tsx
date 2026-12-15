@@ -971,9 +971,10 @@ export function IslandHub({
         {island && treats ? (
           <div
             className="pointer-events-none absolute left-[max(1rem,env(safe-area-inset-left))] z-10 flex min-h-[64px] items-start gap-3 *:pointer-events-auto"
-            // Below Home and its caption (text mode), whatever the screen's height.
+            // Below Home and its caption (text mode), whatever the screen's height: on the
+            // shortest screen still 6 px under the caption's line of text, the tiles' rings included.
             style={{
-              top: 'calc(max(1rem, env(safe-area-inset-top)) + clamp(96px, 16vh, 128px) + 16px)',
+              top: 'calc(max(1rem, env(safe-area-inset-top)) + clamp(102px, 16vh, 128px) + 16px)',
             }}
             data-room="top"
             data-testid="home-treats"

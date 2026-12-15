@@ -59,6 +59,11 @@ export interface RequestColumnProps {
 
 /** Px between cards, and between the cards and the button that shows the others (06 §4). */
 const GAP = 12;
+/**
+ * More room over the recommended card when another stands above it: the place's caption under
+ * that one stays 6 px clear of the glow's ring (`.ni-card + .ni-card` in primitives.css).
+ */
+const GLOW_ROOM = 6;
 /** The parent gate's corner button beside the column's foot, in px (it is 64 in every mode). */
 const GATE = 64;
 /** The least a counted picture is drawn at, in px (06 §4). */
@@ -168,8 +173,10 @@ export function RequestColumn({
       let used = 0;
       let n = 0;
       for (let i = 0; i < all.length; i += 1) {
-        const id = (all[(first + i) % all.length] as RequestCardInfo).id;
-        const next = used + (n > 0 ? GAP : 0) + (height.get(id) ?? 0);
+        const at = (first + i) % all.length;
+        const id = (all[at] as RequestCardInfo).id;
+        const gap = n > 0 ? GAP + (at === pulse ? GLOW_ROOM : 0) : 0;
+        const next = used + gap + (height.get(id) ?? 0);
         if (n > 0 && next > room + 0.5) break;
         used = next;
         n += 1;
@@ -182,7 +189,7 @@ export function RequestColumn({
     observer.observe(el);
     for (const c of copies.children) observer.observe(c);
     return () => observer.disconnect();
-  }, [first, ids]);
+  }, [first, ids, pulse]);
 
   if (all.length === 0)
     return (

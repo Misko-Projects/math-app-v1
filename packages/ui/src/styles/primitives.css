@@ -1763,6 +1763,11 @@ button.ni-number {
   grid-template-rows: auto auto;
   row-gap: 12px;
 }
+/* The recommended card under another: the caption above keeps 6 px clear of its glow's ring
+   (`GLOW_ROOM` in RequestColumn.tsx, which counts it when it fits the cards). */
+.ni-card + .ni-card:has(> [data-recommended="true"]) {
+  margin-top: 6px;
+}
 .ni-card__pick {
   grid-row: 1 / span 2;
   grid-column: 1;

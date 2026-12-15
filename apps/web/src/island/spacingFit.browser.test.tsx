@@ -285,6 +285,18 @@ function bandProblems(what: string): { out: string[]; air: number } {
   for (const band of home.querySelectorAll('[data-part="wave-band"]')) {
     const [fill, stitch] = Array.from(band.children);
     if (!fill || !stitch) continue;
+    console.log(
+      'DBG',
+      what,
+      H,
+      box(fill).top,
+      box(stitch).bottom,
+      stitch.tagName,
+      Array.from(home.querySelectorAll('[data-testid="home-corner"] .ni-caption')).map(
+        (c) => box(c).bottom,
+      ),
+      one('[data-testid="child-home"] svg')?.getBoundingClientRect().height,
+    );
     const span = { ...box(fill), bottom: Math.max(box(stitch).bottom, box(fill).top) };
     if (span.top < H) spans.push(span);
   }
@@ -316,12 +328,13 @@ function treatProblems(what: string): string[] {
     const t = textBox(c);
     const own = c.parentElement;
     for (const b of buttons) {
-      if (own?.contains(b)) continue;
       // Only a treat's caption against any button, or the top row's against a treat.
       if (!treats.contains(c) && !treats.contains(b)) continue;
       const { beside, stacked } = apart(t, painted(b));
+      // Beside its own button too (grade 2's treats); a caption under its own is the usual 6 px.
       if (beside !== null && beside < BESIDE - SLACK)
         out.push(`${what}: "${label(c)}" ${beside.toFixed(1)} px beside "${label(b)}"`);
+      if (own?.contains(b)) continue;
       if (stacked !== null && stacked < STACKED - SLACK)
         out.push(`${what}: "${label(c)}" ${stacked.toFixed(1)} px above or below "${label(b)}"`);
     }
@@ -481,7 +494,8 @@ describe("a place's caption keeps clear of the recommended card's glow at", () =
       for (const ageMode of ['k', 'g1-up'] as const) {
         root?.unmount();
         root = createRoot(host);
-        // The column as wide as the home's (`--home-column`), "Road Crew" over the recommended.
+        // The column as wide as the home's (`--home-column`), "Road Crew" over the recommended,
+        // tall enough for both cards.
         const width = Math.min(352, Math.max(296, 0.26 * w));
         root.render(
           <UiProvider
@@ -489,7 +503,7 @@ describe("a place's caption keeps clear of the recommended card's glow at", () =
             reducedMotion
             narrationText={(k, v) => planLine(content.narration, k, v)?.text}
           >
-            <div className="flex flex-col p-4" style={{ width, height: h - 200 }}>
+            <div className="flex flex-col p-4" style={{ width, height: h }}>
               <RequestColumn
                 requests={[
                   card('stones', 'seahorse', 'stone', 'road-crew'),
