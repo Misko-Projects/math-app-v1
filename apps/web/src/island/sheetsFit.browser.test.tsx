@@ -200,6 +200,10 @@ function sheetProblems(what: string): string[] {
   const out: string[] = [];
   if (card.scrollHeight > card.clientHeight + SLACK || card.scrollWidth > card.clientWidth + SLACK) {
     const right = box(card).left + card.clientWidth;
+    const rows = Array.from(card.querySelectorAll<HTMLElement>('li[data-card] > div:first-child'))
+      .filter((r) => box(r).height > 100)
+      .map((r) => `${r.closest<HTMLElement>('li')?.dataset.card}:${Math.round(box(r).height)}:${[...r.children].map((k) => Math.round(box(k).width)).join('+')}`);
+    out.push(`rows ${rows.join(' ')} w ${Math.round(box(card.querySelector('li[data-card]') as Element).width)}`);
     const wide = Array.from(card.querySelectorAll<HTMLElement>('*'))
       .filter((el) => box(el).right > right + SLACK)
       .map(

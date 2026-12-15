@@ -356,8 +356,9 @@ function Card({
       data-level={card.level}
     >
       {/* On a narrow card (kindergarten in portrait) the action goes under the picture, at the
-          right, rather than past the card's edge. */}
-      <div className="flex flex-wrap items-center gap-3">
+          right, rather than past the card's edge. Kindergarten's lock stands 8 px from the
+          picture (neither is beside another target there), so its group fits beside it. */}
+      <div className={`flex flex-wrap items-center ${textLabels ? 'gap-3' : 'gap-x-2 gap-y-3'}`}>
         <button
           type="button"
           className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -374,31 +375,33 @@ function Card({
             />
           ) : null}
         </button>
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-          {textLabels ? (
-            // The whole name, wrapped to a second line when it is long: never cut short.
-            <span
-              className="max-w-full text-balance break-words font-body text-[1.5rem] font-bold leading-tight text-ink"
-              data-name=""
-            >
-              {text(name)}
-            </span>
-          ) : null}
-          {/* The level this card buys: one star per level. A locked card keeps the room for
+        {textLabels || card.state !== 'locked' ? (
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+            {textLabels ? (
+              // The whole name, wrapped to a second line when it is long: never cut short.
+              <span
+                className="max-w-full text-balance break-words font-body text-[1.5rem] font-bold leading-tight text-ink"
+                data-name=""
+              >
+                {text(name)}
+              </span>
+            ) : null}
+            {/* The level this card buys: one star per level. A locked card keeps the room for
               what unlocks it. */}
-          {card.state === 'locked' ? null : (
-            <span className="flex gap-1" role="img" aria-label={`${card.level} / 3`}>
-              {[1, 2, 3].map((l) => (
-                <icons.StarIcon
-                  key={l}
-                  width={24}
-                  height={24}
-                  style={{ opacity: l <= card.level ? 1 : 0.25 }}
-                />
-              ))}
-            </span>
-          )}
-        </div>
+            {card.state === 'locked' ? null : (
+              <span className="flex gap-1" role="img" aria-label={`${card.level} / 3`}>
+                {[1, 2, 3].map((l) => (
+                  <icons.StarIcon
+                    key={l}
+                    width={24}
+                    height={24}
+                    style={{ opacity: l <= card.level ? 1 : 0.25 }}
+                  />
+                ))}
+              </span>
+            )}
+          </div>
+        ) : null}
         {textLabels || !action ? null : <span className="ml-auto">{action}</span>}
       </div>
       {textLabels && action ? (
