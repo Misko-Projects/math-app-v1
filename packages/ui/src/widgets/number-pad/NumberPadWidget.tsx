@@ -715,11 +715,7 @@ export function NumberPadWidget({
   const picture =
     stimulus.kind === 'none' ? null : !legible && stimulus.kind === 'rectangles' ? (
       // Rectangles (#239) are drawn small and not to scale: they grow to fill the picture's card.
-      <Scaled
-        maxWidth={Math.min(640, plan.ask.w)}
-        maxHeight={pictureH}
-        maxScale={RECT_MAX_SCALE}
-      >
+      <Scaled maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} maxScale={RECT_MAX_SCALE}>
         <StimulusView spec={stimulus} maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} />
       </Scaled>
     ) : !legible ? (

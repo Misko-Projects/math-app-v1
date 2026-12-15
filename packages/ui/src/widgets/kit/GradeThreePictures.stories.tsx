@@ -2,6 +2,7 @@ import type { StimulusSpec } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { OPEN_END_W, OPEN_PART_W } from './barModel';
+import { RECT_PAIR_GAP } from './rectangles';
 import { StimulusView } from './StimulusView';
 
 /**
@@ -139,7 +140,10 @@ const two: Rects = {
     { w: 6, h: 9 },
   ],
 };
-/** MEA.13.t3's widest: two rectangles side by side, tops level, 10 and 9 down, in kindergarten mode. */
+/**
+ * MEA.13.t3's widest: two rectangles side by side with a clear gap (never one figure), tops level,
+ * 10 and 9 down, in kindergarten mode.
+ */
 export const RectanglesTwoWidest: Story = {
   globals: { ageMode: 'k' },
   render: () => <StimulusView spec={two} maxWidth={640} maxHeight={300} />,
@@ -150,7 +154,7 @@ export const RectanglesTwoWidest: Story = {
       r.getBoundingClientRect(),
     ) as [DOMRect, DOMRect];
     await expect(Math.abs(a.top - b.top)).toBeLessThan(1);
-    await expect(Math.abs(a.right - b.left)).toBeLessThan(1);
+    await expect(b.left - a.right).toBeGreaterThanOrEqual(RECT_PAIR_GAP - 1);
   },
 };
 
