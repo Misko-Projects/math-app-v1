@@ -61,10 +61,16 @@
   border-width: 0 0 0 3px;
   border-style: dashed;
   border-radius: 0;
+  background: linear-gradient(to right, var(--color-cloud) 55%, transparent);
+}
+.ni-bar__piece[data-kind="open"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 8px 0 0;
   background:
-    var(--open-dash) left top / calc(100% - 8px) 3px no-repeat,
-    var(--open-dash) left bottom / calc(100% - 8px) 3px no-repeat,
-    linear-gradient(to right, var(--color-cloud) 55%, transparent);
+    var(--open-dash) left top / 100% 3px no-repeat,
+    var(--open-dash) left bottom / 100% 3px no-repeat;
+  pointer-events: none;
 }
 .ni-bar__piece[data-kind="first"] {
   background: repeating-linear-gradient(

@@ -713,7 +713,16 @@ export function NumberPadWidget({
   // The column algorithm's answer row shows the digits as they are typed (#17 slice 7a).
   const pvAnswer = stimulus.kind === 'pv-chart' && stimulus.op ? (texts[0] ?? '') : undefined;
   const picture =
-    stimulus.kind === 'none' ? null : !legible ? (
+    stimulus.kind === 'none' ? null : !legible && stimulus.kind === 'rectangles' ? (
+      // Rectangles (#239) are drawn small and not to scale: they grow to fill the picture's card.
+      <Scaled
+        maxWidth={Math.min(640, plan.ask.w)}
+        maxHeight={pictureH}
+        maxScale={RECT_MAX_SCALE}
+      >
+        <StimulusView spec={stimulus} maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} />
+      </Scaled>
+    ) : !legible ? (
       <StimulusView
         spec={stimulus}
         maxWidth={Math.min(640, plan.ask.w)}
@@ -733,8 +742,7 @@ export function NumberPadWidget({
       <Scaled
         maxWidth={Math.max(1, pictureBox.w)}
         maxHeight={Math.max(1, pictureBox.h)}
-        // Rectangles (#239) are drawn small and not to scale: where there is room they grow to
-        // fill the picture's card, numerals and all.
+        // Rectangles grow here too, where the room allows.
         maxScale={stimulus.kind === 'rectangles' ? RECT_MAX_SCALE : 1}
       >
         <StimulusView
