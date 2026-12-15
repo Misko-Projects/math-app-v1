@@ -71,6 +71,7 @@ describe('reloadsFor: a part that failed to import after a deploy (#36)', () => 
 
   it('shows the screen for every other error, and when storage is blocked', () => {
     expect(reloadsFor(new Error('Network request failed'), env())).toBe(false);
+    expect(reloadsFor(new Error('JavaScript failed to initialize'), env())).toBe(false);
     expect(reloadsFor(null, env())).toBe(false);
     const blocked = {
       getItem: () => {

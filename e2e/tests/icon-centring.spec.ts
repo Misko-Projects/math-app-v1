@@ -212,11 +212,12 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
             if (gap < 8) wrong.push(`${d.name}: ${gap.toFixed(1)} px from its neighbour`);
           }
         }
-        // At least 70 px wide; in kindergarten mode the row's room (its friend and speaker larger)
-        // can hold the tag to 95.5 px at 820 × 1180, the pier to 69.5.
+        // A card the child sees is played at the Practice Pier (this seed's first requests are),
+        // drawn at least 70 px wide; in kindergarten mode the row's room (its friend and speaker
+        // larger) can hold the tag to 95.5 px at 820 × 1180, the pier to 69.5.
         const pierMin = size === 72 ? 70 : 68;
-        if (discs.some((d) => d.name === 'building/practice-pier') && pier < pierMin)
-          wrong.push(`the pier is drawn ${pier.toFixed(1)} px wide`);
+        if (pier < pierMin)
+          wrong.push(`the pier is drawn ${pier.toFixed(1)} px wide (or not shown)`);
         expect(wrong).toEqual([]);
       });
 });

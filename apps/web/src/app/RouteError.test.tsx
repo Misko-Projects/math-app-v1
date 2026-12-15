@@ -41,44 +41,65 @@ describe('<RouteError>', () => {
     }
   });
 
-  it('a route left while the server is asked is never reloaded by a late answer', async () => {
-    sessionStorage.removeItem(RELOAD_MARK);
-    let answer: (r: Response) => void = () => {};
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
-    );
-    const reload = vi.fn();
-    vi.stubGlobal('location', { ...window.location, reload });
-    try {
-      const router = createMemoryRouter(
-        [
-          {
-            path: '/',
-            element: <p>the island</p>,
-            errorElement: <RouteError />,
-          },
-          {
-            path: '/parent',
-            errorElement: <RouteError />,
-            lazy: () => Promise.reject(new TypeError('Importing a module script failed.')),
-          },
-        ],
-        { initialEntries: ['/', '/parent'], initialIndex: 1 },
-      );
-      render(<RouterProvider router={router} />);
-      expect(await screen.findByTestId('route-reloading')).toBeTruthy();
-      // The child goes back to the island; then the server answers.
-      await router.navigate(-1);
-      expect(await screen.findByText('the island')).toBeTruthy();
-      answer(new Response(null, { status: 200 }));
-      await new Promise((r) => setTimeout(r, 0));
-      expect(reload).not.toHaveBeenCalled();
-      expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+  it.each([
+    ['has opened', false],
+    ['is still loading', true],
+  ])(
+    'a route left while the server is asked is never reloaded by a late answer (the island %s)',
+    async (_, slow) => {
+      sessionStorage.removeItem(RELOAD_MARK);
+      let answer: (r: Response) => void = () => {};
+      const probe = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+      vi.stubGlobal('fetch', probe);
+      const reload = vi.fn();
+      vi.stubGlobal('location', { ...window.location, reload });
+      // The island's own file, held back until the test lets it arrive when `slow`.
+      let arrive: () => void = () => {};
+      const island = new Promise<void>((resolve) => (arrive = resolve));
+      try {
+        const router = createMemoryRouter(
+          [
+            {
+              path: '/',
+              errorElement: <RouteError />,
+              lazy: async () => {
+                if (slow) await island;
+                return { element: <p>the island</p> };
+              },
+            },
+            {
+              path: '/parent',
+              errorElement: <RouteError />,
+              lazy: () => Promise.reject(new TypeError('Importing a module script failed.')),
+            },
+          ],
+          { initialEntries: ['/', '/parent'], initialIndex: 1 },
+        );
+        render(<RouterProvider router={router} />);
+        // The page is blank while the server is asked.
+        await vi.waitFor(() => expect(probe).toHaveBeenCalled());
+        expect(screen.queryByTestId('route-error')).toBeNull();
+        // The child goes back to the island; the server answers before or after it opens.
+        const back = router.navigate(-1);
+        if (slow) {
+          // Answered before the screen re-renders for the navigation: the router's state decides.
+          await vi.waitFor(() => expect(router.state.navigation.state).toBe('loading'));
+        } else {
+          await back;
+          expect(await screen.findByText('the island')).toBeTruthy();
+        }
+        answer(new Response(null, { status: 200 }));
+        await new Promise((r) => setTimeout(r, 0));
+        expect(reload).not.toHaveBeenCalled();
+        expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+        arrive();
+        await back;
+        expect(await screen.findByText('the island')).toBeTruthy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('shows the screen at once for any other error, without reloading', async () => {
     sessionStorage.removeItem(RELOAD_MARK);

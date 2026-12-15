@@ -14,8 +14,8 @@
 // shows this screen as before.
 
 import { Panel } from '@number-island/ui';
-import { useEffect, useState } from 'react';
-import { useMatches, useNavigate, useRouteError } from 'react-router';
+import { useContext, useEffect, useState } from 'react';
+import { UNSAFE_DataRouterContext, useMatches, useNavigate, useRouteError } from 'react-router';
 import { canReach, reloadOnce, reloadsFor } from './moduleReload';
 
 /**
@@ -31,20 +31,26 @@ export function RouteError() {
   const canGoHome = !useMatches().some((match) => match.handle === FIRST_RUN_HOME);
   // A part that could not be imported (a deploy since the page opened): reload once, quietly.
   const [reloading, setReloading] = useState(() => reloadsFor(error));
+  // The router, to ask when the answer comes whether it is on its way to another route (the
+  // browser's Back, whose destination may still be loading while this screen stays up). Its
+  // state is read then, not from the last render, which can lag behind a navigation.
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
   useEffect(() => {
-    // While the server is asked (4 s at most) the screen is blank. A route left meanwhile (the
-    // browser's Back) is never reloaded by a late answer.
+    // While the server is asked (4 s at most) the screen is blank. A route left meanwhile, or
+    // being left, is never reloaded by a late answer.
     let live = reloading;
     if (live)
       void canReach().then((ok) => {
-        if (live && !(ok && reloadOnce())) setReloading(false);
+        const idle = !router || router.state.navigation.state === 'idle';
+        if (live && !(ok && idle && reloadOnce())) setReloading(false);
       });
     return () => {
       live = false;
     };
-  }, [reloading]);
+  }, [reloading, router]);
   const detail = error instanceof Error ? error.message : String(error ?? '');
-  if (reloading) return <main className="min-h-dvh w-full bg-sand" data-testid="route-reloading" />;
+  // Blank (the page is sand) until the answer comes.
+  if (reloading) return null;
   return (
     <main
       className="flex min-h-dvh w-full items-center justify-center bg-sand p-6 font-body text-ink"

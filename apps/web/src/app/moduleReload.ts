@@ -16,7 +16,7 @@ export const RELOAD_SPACING_MS = 10 * 60_000;
  * ("Failed to fetch dynamically imported module"), Firefox ("error loading dynamically imported
  * module"), and a part's stylesheet that could not be loaded (Vite: "Unable to preload CSS").
  */
-const MODULE_FAILED = /script failed|imported module|preload CSS/i;
+const MODULE_FAILED = /module script failed|imported module|preload CSS/i;
 
 export interface ReloadEnv {
   storage: Pick<Storage, 'getItem' | 'setItem'>;
