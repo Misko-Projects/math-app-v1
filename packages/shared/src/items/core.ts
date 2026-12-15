@@ -939,7 +939,7 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
           !b.letter
         );
       },
-      { message: 'an open tape is one told part of a told whole it divides', path: ['open'] },
+      { message: 'open tape: one part of a whole it divides', path: ['open'] },
     ),
   z.object({ kind: z.literal('number-bond'), whole: numOrQ, parts: z.array(numOrQ) }),
   z.object({
@@ -1094,17 +1094,17 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     if (s.chart.kind === 'picture') {
       // #239 (DAT.07.t4): a picture graph of whole symbols in rows, with its key at 2 or 5.
       if (s.chart.orientation !== 'horizontal') {
-        add(['orientation'], 'a picture-graph stimulus has rows');
+        add(['orientation'], 'picture graph: rows');
       }
       if (s.chart.scale !== 2 && s.chart.scale !== 5) {
-        add(['scale'], 'a picture-graph stimulus has a key of 2 or 5');
+        add(['scale'], 'picture graph: key 2 or 5');
       }
       s.chart.categories.forEach((c, i) => {
         const symbols = c.value / s.chart.scale;
         if (!Number.isInteger(symbols) || symbols < 1 || symbols > CHART_STIMULUS_SYMBOLS_MAX) {
           add(
             ['categories', String(i), 'value'],
-            `a picture-graph stimulus row is 1 to ${CHART_STIMULUS_SYMBOLS_MAX} whole pictures`,
+            'picture graph: 1-10 pictures a row',
           );
         }
       });
@@ -1171,20 +1171,20 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
       const asked = r.rects.flatMap((x) => [x.w, x.h]).filter((s) => s === '?').length;
       const one = r.rects.length === 1;
       if (!one && (r.around !== undefined || r.area !== undefined || asked > 0)) {
-        issue('two rectangles are drawn with every side told and nothing asked');
+        issue('two rectangles ask nothing');
       }
       if (r.around !== undefined && r.area !== undefined) issue('around or area, not both');
-      if (asked > 1) issue('at most one side is asked');
+      if (asked > 1) issue('one "?" side at most');
       // A side is asked only from a told distance around, which it must fit: 2 (w + h).
       if (asked === 1) {
         const rect = r.rects[0] as { w: RectSide; h: RectSide };
         const known = (rect.w === '?' ? rect.h : rect.w) as number;
         const other = typeof r.around === 'number' ? r.around / 2 - known : 0;
         if (typeof r.around !== 'number' || !Number.isInteger(other) || other < 1) {
-          issue('an asked side comes from a told distance around that it fits');
-        } else if (other > RECT_SIDE_MAX) issue('the asked side is longer than the picture draws');
+          issue('a "?" side needs an around it fits');
+        } else if (other > RECT_SIDE_MAX) issue('the "?" side is over 20');
       } else if (typeof r.around === 'number') {
-        issue('a told distance around goes with one asked side');
+        issue('around needs a "?" side');
       }
     }),
   z
@@ -1201,7 +1201,7 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
     .refine(
       (b) =>
         b.heavy !== b.light && b.pan.heavy >= 1 && b.pan.heavy + b.pan.light <= BALANCE_PAN_MAX,
-      'a question pan holds 1–3 things, at least one heavy',
+      'a pan: 1-3 things, one heavy',
     ),
 ]);
 assertType<Equals<z.infer<typeof stimulusSpecSchema>, StimulusSpec>>(true);
