@@ -96,7 +96,14 @@ const all = (sel: string, within: ParentNode = document) =>
 const box = (el: Element) => el.getBoundingClientRect();
 const near = (a: number, b: number) => Math.abs(a - b) <= SLACK;
 
-async function show(grade: ChildProfile['grade'], named: boolean) {
+/** One of each of nine materials: small base-ten piles, each a loose grid five units wide. */
+const NINE = ['stone', 'light', 'plank', 'gem', 'brick', 'produce', 'bread', 'coin', 'ticket'];
+
+/**
+ * The family: big piles, or (`small`) one unit of each of nine materials and the Bridge to East
+ * Beach at level 2, whose next level asks four lines of ten.
+ */
+async function show(grade: ChildProfile['grade'], named: boolean, small = false) {
   root?.unmount();
   root = null;
   app?.dispose();
@@ -150,9 +157,16 @@ async function show(grade: ChildProfile['grade'], named: boolean) {
   await services.store.putProfiles([me]);
   const by = { childId: me.id };
   // Piles too big for one page in kindergarten's ten-frames (36 frames of stone).
-  const materials = { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
+  const materials = small
+    ? Object.fromEntries(NINE.map((m) => [m, 1]))
+    : { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
   const made = { sessionId: 'seed', requestId: 'seed', workshopId: 'practice-pier' as const };
   await services.store.append('material.produced', { ...made, materials }, by);
+  if (small) {
+    const bridge = { instanceId: 'bridge', buildingId: 'east-bridge', plot: [1, 5] } as const;
+    await services.store.append('building.placed', bridge, by);
+    await services.store.append('building.upgraded', { instanceId: 'bridge', level: 2 }, by);
+  }
   const milestone = { milestoneId: 'm1', label: 'Pancake breakfast', trigger: { building: 'x' } };
   await services.store.append('milestone.defined', milestone, { childId: null });
   await services.store.append('milestone.reached', { milestoneId: 'm1' }, by);
@@ -326,6 +340,17 @@ describe('the home sheets and moment cards fit at', () => {
         // Build, opened by a finger: no ring; every page the same size.
         await open('build-open');
         if (ringed()) failing.push(`${what}: a focus ring as Build opened by a tap`);
+        // The arrows: named, without a caption; the close button alone, "Go back" with names.
+        const named = (id: string) => one(`[data-testid="${id}"]`)?.getAttribute('aria-label');
+        if (named('build-prev') !== 'Back' || named('build-next') !== 'Next')
+          failing.push(
+            `${what}: the arrows are named ${named('build-prev')}, ${named('build-next')}`,
+          );
+        if (all('.ni-sheet__pager .ni-caption').length > 0)
+          failing.push(`${what}: an arrow has a caption`);
+        const goBack = all('dialog[open] .ni-sheet__header > .ni-iconbtn-wrap .ni-caption');
+        if ((grade !== 'K') !== (goBack[0]?.textContent === 'Go back'))
+          failing.push(`${what}: the close button's caption is "${goBack[0]?.textContent ?? ''}"`);
         failing.push(
           ...(await pages('build', `${what} Build`, (p) =>
             cardProblems(`${what} Build page ${p + 1}`),
@@ -348,6 +373,37 @@ describe('the home sheets and moment cards fit at', () => {
         }
         await open('name-open');
         failing.push(...sheetProblems(`${what} Name the island`));
+        // Small piles, and a card of four lines of ten (the bridge's last level): still no scroll,
+        // and every pile a page away at most.
+        await show(grade, true, true);
+        for (let i = 0; i < 4 && one('dialog[open]'); i += 1) {
+          await userEvent.keyboard('{Escape}');
+          await frames(6);
+        }
+        await until(() => one('dialog[open]') === null, 'the cards to close');
+        await open('build-open');
+        let bridge = false;
+        failing.push(
+          ...(await pages('build', `${what} small Build`, (p) => {
+            bridge ||=
+              one('[data-testid="build-sheet"] [data-card="east-bridge"][data-level="3"]') !== null;
+            return cardProblems(`${what} small Build page ${p + 1}`);
+          })),
+        );
+        if (!bridge) failing.push(`${what}: no page shows the bridge's last level`);
+        await closeSheet();
+        await open('storehouse-open');
+        const piles = new Set<string>();
+        failing.push(
+          ...(await pages('storehouse', `${what} small Storehouse`, () => {
+            for (const li of all('[data-testid="storehouse-piles"] > li'))
+              piles.add(li.dataset.material ?? '');
+            return [];
+          })),
+        );
+        if (piles.size !== NINE.length)
+          failing.push(`${what}: ${piles.size} of the 9 piles reached`);
+        await closeSheet();
       }
       root?.unmount();
       root = null;

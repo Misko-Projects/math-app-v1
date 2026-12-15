@@ -143,7 +143,8 @@ const BUNDLE: Box = [28, 88];
 function pileBoxes(count: number, mode: PileMode): Box[] {
   const { tens, ones } = pileOf(count);
   if (mode === 'ten-frames') return Array.from({ length: tens + (ones > 0 ? 1 : 0) }, () => FRAME);
-  const loose: Box = [Math.min(ones, 5) * (CELL + 2), Math.ceil(ones / 5) * (CELL + 2)];
+  // The loose ones' grid is five columns wide however few there are.
+  const loose: Box = [ones > 0 ? 5 * CELL + 8 : 0, Math.ceil(ones / 5) * (CELL + 2)];
   return [...Array.from({ length: tens }, () => BUNDLE), loose];
 }
 /** Beside a pile: the padding, the picture with its badges (86 tall) and the base-ten numeral. */

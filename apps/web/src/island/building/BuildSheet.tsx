@@ -348,72 +348,91 @@ function Card({
       ))}
     </ul>
   );
+  // A card alone on its page (names shown, three or more lines) has the sheet's width: its
+  // picture, name and action stand in a column beside the recipe, so four recipe lines still fit
+  // 960 × 600 (#36).
+  const side = textLabels && alone;
+  // On a narrow card (kindergarten in portrait) the action goes under the picture, at the right,
+  // rather than past the card's edge. Kindergarten's lock stands 8 px from the picture (neither
+  // is beside another target there), so its group fits beside it.
+  const nameRow = (
+    <div className={`flex flex-wrap items-center ${textLabels ? 'gap-3' : 'gap-x-2 gap-y-3'}`}>
+      <button
+        type="button"
+        className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        style={{ width: ART_BOX, height: ART_BOX }}
+        aria-label={text(name)}
+        onClick={() => say(name)}
+      >
+        {/* Every building in the same box, whatever its shape: the drawing scales to fit. */}
+        {id ? (
+          <BuildingArtView
+            id={id}
+            stage={card.level}
+            style={{ width: ART_BOX - 8, height: ART_BOX - 8 }}
+          />
+        ) : null}
+      </button>
+      {textLabels || card.state !== 'locked' ? (
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+          {textLabels ? (
+            // The whole name, wrapped to a second line when it is long: never cut short.
+            <span
+              className="max-w-full text-balance break-words font-body text-[1.5rem] font-bold leading-tight text-ink"
+              data-name=""
+            >
+              {text(name)}
+            </span>
+          ) : null}
+          {/* The level this card buys: one star per level. A locked card keeps the room for
+              what unlocks it. */}
+          {card.state === 'locked' ? null : (
+            <span className="flex gap-1" role="img" aria-label={`${card.level} / 3`}>
+              {[1, 2, 3].map((l) => (
+                <icons.StarIcon
+                  key={l}
+                  width={24}
+                  height={24}
+                  style={{ opacity: l <= card.level ? 1 : 0.25 }}
+                />
+              ))}
+            </span>
+          )}
+        </div>
+      ) : null}
+      {textLabels || !action ? null : <span className="ml-auto">{action}</span>}
+    </div>
+  );
   return (
     <li
-      className="flex min-w-0 flex-1 flex-col gap-3 rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep"
+      className={`flex min-w-0 flex-1 ${side ? 'flex-row gap-4' : 'flex-col gap-3'} rounded-[24px] bg-paper p-3 ring-4 ring-sand-deep`}
       data-card={building.id}
       data-state={card.state}
       data-level={card.level}
     >
-      {/* On a narrow card (kindergarten in portrait) the action goes under the picture, at the
-          right, rather than past the card's edge. Kindergarten's lock stands 8 px from the
-          picture (neither is beside another target there), so its group fits beside it. */}
-      <div className={`flex flex-wrap items-center ${textLabels ? 'gap-3' : 'gap-x-2 gap-y-3'}`}>
-        <button
-          type="button"
-          className="flex shrink-0 cursor-pointer items-center justify-center rounded-[16px] bg-sand/60 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          style={{ width: ART_BOX, height: ART_BOX }}
-          aria-label={text(name)}
-          onClick={() => say(name)}
-        >
-          {/* Every building in the same box, whatever its shape: the drawing scales to fit. */}
-          {id ? (
-            <BuildingArtView
-              id={id}
-              stage={card.level}
-              style={{ width: ART_BOX - 8, height: ART_BOX - 8 }}
-            />
-          ) : null}
-        </button>
-        {textLabels || card.state !== 'locked' ? (
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-            {textLabels ? (
-              // The whole name, wrapped to a second line when it is long: never cut short.
-              <span
-                className="max-w-full text-balance break-words font-body text-[1.5rem] font-bold leading-tight text-ink"
-                data-name=""
-              >
-                {text(name)}
-              </span>
-            ) : null}
-            {/* The level this card buys: one star per level. A locked card keeps the room for
-              what unlocks it. */}
-            {card.state === 'locked' ? null : (
-              <span className="flex gap-1" role="img" aria-label={`${card.level} / 3`}>
-                {[1, 2, 3].map((l) => (
-                  <icons.StarIcon
-                    key={l}
-                    width={24}
-                    height={24}
-                    style={{ opacity: l <= card.level ? 1 : 0.25 }}
-                  />
-                ))}
-              </span>
-            )}
+      {side ? (
+        <>
+          <div
+            className="flex w-[18rem] shrink-0 flex-col justify-between gap-3"
+            data-testid="card-body"
+          >
+            {nameRow}
+            <span className="self-start">{action}</span>
           </div>
-        ) : null}
-        {textLabels || !action ? null : <span className="ml-auto">{action}</span>}
-      </div>
-      {textLabels && action ? (
-        <div
-          className={`flex flex-1 gap-3 ${alone ? 'items-end' : 'flex-col justify-between'}`}
-          data-testid="card-body"
-        >
-          {alone ? <div className="min-w-0 flex-1 self-start">{recipe}</div> : recipe}
-          <span className="self-end">{action}</span>
-        </div>
+          <div className="min-w-0 flex-1 self-center">{recipe}</div>
+        </>
       ) : (
-        recipe
+        <>
+          {nameRow}
+          {textLabels && action ? (
+            <div className="flex flex-1 flex-col justify-between gap-3" data-testid="card-body">
+              {recipe}
+              <span className="self-end">{action}</span>
+            </div>
+          ) : (
+            recipe
+          )}
+        </>
       )}
     </li>
   );
