@@ -380,34 +380,56 @@ const picnicBlanket = decor([2, 1], -76, -6, 'festival', () => {
   );
 });
 
+/** A five-point star with its outer points rounded (a quadratic through each tip). */
+function plumpStar(cx: number, cy: number, r: number, ri: number, round: number): string {
+  type P = readonly [number, number];
+  const pts: P[] = Array.from({ length: 10 }, (_, i) => {
+    const a = ((-90 + i * 36) * Math.PI) / 180;
+    const rr = i % 2 === 0 ? r : ri;
+    return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+  });
+  const at = (i: number) => pts[i % 10] as P;
+  const lerp = (p: P, q: P, t: number): P => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  let d = '';
+  for (let i = 0; i < 10; i += 2) {
+    const tip = at(i);
+    const next = at(i + 1);
+    const a = lerp(tip, at(i + 9), round);
+    const b = lerp(tip, next, round);
+    d += `${i === 0 ? 'M' : 'L'}${f(a[0])} ${f(a[1])}Q${f(tip[0])} ${f(tip[1])} ${f(b[0])} ${f(b[1])}L${f(next[0])} ${f(next[1])}`;
+  }
+  return `${d}Z`;
+}
+
+/**
+ * The star balloon (#36): it reads "balloon" at every size it is shown (the weekly card's 300 and
+ * 190 px, the Decorate tray, the map): a plump star with rounded points and one small highlight, a
+ * knot under it, a string with one gentle curve and a little bow as its weight, centred in its box.
+ */
 const starBalloon = decor(
   [1, 1],
   -148,
   -16,
   'festival',
-  () => {
-    const star = (r: number, ri: number) =>
-      `M${Array.from({ length: 10 }, (_, i) => {
-        const a = ((-90 - 8 + i * 36) * Math.PI) / 180;
-        const rr = i % 2 === 0 ? r : ri;
-        return `${f(2 + Math.cos(a) * rr)} ${f(-116 + Math.sin(a) * rr)}`;
-      }).join('L')}Z`;
-    return (
-      <g>
-        <Loop kind="bob">
-          <Line d="M0 -30C-8 -50 10 -72 2 -95" color="wood-deep" />
-          <FeltPiece
-            d={star(26, 13)}
-            fill="sunshine"
-            seam={star(17, 8.5)}
-            thread={seamThread('sunshine')}
-          />
-        </Loop>
-        <path d="M-11 -24c0-8 4-13 11-13s11 5 11 13z" {...filled('pebble-deep')} />
-        <path d="M-5 -37l5 3l5-3l-1 6h-8z" {...filled('coral')} />
-      </g>
-    );
-  },
+  () => (
+    <g transform="translate(0 2.9)">
+      <Loop kind="bob">
+        <Line d="M0 -80C-9 -67 9 -51 0 -38" color="sunshine-deep" width={4.5} />
+        <path d="M0 -90l6 9.5q-6 2.5 -12 0Z" {...filled('sunshine-deep')} />
+        <FeltPiece
+          d={plumpStar(0, -108, 38, 21, 0.3)}
+          fill="sunshine"
+          seam={plumpStar(0, -108, 27, 14.5, 0.3)}
+          thread={seamThread('sunshine')}
+        />
+        <path d="M-15 -112c1-6 5-10 10-11c-1 5-5 9-10 11Z" {...filled('cloud')} />
+      </Loop>
+      {/* The bow is the weight: it stays put while the balloon bobs, so only the top moves (as
+          before the redraw) and the string's end stays behind it. */}
+      <path d="M0 -34l-11 -6v13Z M0 -34l11 -6v13Z" {...filled('coral')} />
+      <circle cx={0} cy={-34} r={4} {...filled('coral')} />
+    </g>
+  ),
   true,
 );
 

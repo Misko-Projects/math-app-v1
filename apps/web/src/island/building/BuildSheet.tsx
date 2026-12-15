@@ -25,6 +25,7 @@ import {
   useUiPreferences,
 } from '@number-island/ui';
 import { type ReactNode, useState } from 'react';
+import { InkFit } from '../book/InkFit';
 import type { PileMode } from '../Storehouse';
 import { HammerIcon, StoneChip } from './BuildIcons';
 import type { BuildCard, RecipeNeed, RuleHint } from './rules';
@@ -370,13 +371,18 @@ function Card({
         aria-label={text(name)}
         onClick={() => say(name)}
       >
-        {/* Every building in the same box, whatever its shape: the drawing scales to fit. */}
+        {/* Every building in the same box, whatever its shape: the drawing is cropped to what it
+            draws and scaled to fill the box, centred (#36). */}
         {id ? (
-          <BuildingArtView
-            id={id}
-            stage={card.level}
-            style={{ width: ART_BOX - 8, height: ART_BOX - 8 }}
-          />
+          <span style={{ width: ART_BOX - 8, height: ART_BOX - 8 }}>
+            <InkFit className="h-full w-full" fitKey={`${id}-${card.level}`}>
+              <BuildingArtView
+                id={id}
+                stage={card.level}
+                style={{ width: ART_BOX - 8, height: ART_BOX - 8 }}
+              />
+            </InkFit>
+          </span>
         ) : null}
       </button>
       {textLabels || card.state !== 'locked' ? (
