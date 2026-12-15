@@ -1102,10 +1102,7 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
       s.chart.categories.forEach((c, i) => {
         const symbols = c.value / s.chart.scale;
         if (!Number.isInteger(symbols) || symbols < 1 || symbols > CHART_STIMULUS_SYMBOLS_MAX) {
-          add(
-            ['categories', String(i), 'value'],
-            'picture graph: 1-10 pictures a row',
-          );
+          add(['categories', String(i), 'value'], 'picture graph: 1-10 pictures a row');
         }
       });
     } else {
