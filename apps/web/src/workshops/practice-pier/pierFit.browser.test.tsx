@@ -4161,6 +4161,133 @@ describe.each(FIT_VIEWPORTS)(
   },
 );
 
+/**
+ * How close a board caption's ink comes to its board (#36, as #249 for the home): each gap in CSS
+ * px from the glyphs actually drawn (a Range for the sides, canvas measureText for the top and
+ * bottom) to the border's inner edge, the inner corner curve, and the nearest drawn shape under it.
+ * Null when the caption draws no words.
+ */
+function captionGaps(title: HTMLElement): Record<string, number> | null {
+  const board = title.closest<HTMLElement>('.ni-bgb__board');
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!board || !ctx) return null;
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  const box = range.getBoundingClientRect();
+  if (box.width < 2 || getComputedStyle(title).visibility === 'hidden') return null;
+  const cs = getComputedStyle(title);
+  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = ctx.measureText(title.textContent ?? '');
+  const baseline = box.top + m.fontBoundingBoxAscent;
+  const ink = {
+    left: box.left,
+    right: box.right,
+    top: baseline - m.actualBoundingBoxAscent,
+    bottom: baseline + m.actualBoundingBoxDescent,
+  };
+  const b = board.getBoundingClientRect();
+  const bs = getComputedStyle(board);
+  const edge = Number.parseFloat(bs.borderTopWidth);
+  const inner = { left: b.left + edge, top: b.top + edge, right: b.right - edge };
+  // The inner edge's corner curve: the border radius less the border, about its own centre.
+  const r = Number.parseFloat(bs.borderTopLeftRadius) - edge;
+  // A top corner of the ink inside a corner's square is measured to the curve; elsewhere the
+  // straight edges' gaps above already hold.
+  const cy = inner.top + r;
+  const curve = (x: number, cx: number) =>
+    ink.top < cy ? r - Math.hypot(x - cx, ink.top - cy) : Number.POSITIVE_INFINITY;
+  const leftCurve = ink.left < inner.left + r ? curve(ink.left, inner.left + r) : Infinity;
+  const rightCurve = ink.right > inner.right - r ? curve(ink.right, inner.right - r) : Infinity;
+  let under = Number.POSITIVE_INFINITY;
+  for (const s of board.querySelectorAll<Element>(
+    'svg rect, svg line, svg path, svg circle, svg ellipse, svg polygon, svg text, svg image, .ni-bgb__length, .ni-bgb__object',
+  )) {
+    if (title.contains(s) || s.closest('defs, clipPath, mask, pattern')) continue;
+    const o = s.getBoundingClientRect();
+    if (o.width <= 0 && o.height <= 0) continue;
+    const st = getComputedStyle(s);
+    if (st.visibility === 'hidden' || st.display === 'none' || st.opacity === '0') continue;
+    if (s instanceof SVGElement && st.fill === 'none' && st.stroke === 'none') continue;
+    if (o.right <= ink.left || o.left >= ink.right || o.bottom <= ink.top) continue;
+    under = Math.min(under, o.top - ink.bottom);
+  }
+  return {
+    top: ink.top - inner.top,
+    left: ink.left - inner.left,
+    right: inner.right - ink.right,
+    corner: Math.min(leftCurve, rightCurve),
+    under,
+  };
+}
+
+// #36: every bar-graph-build caption (the boards' captions and the full-row note) keeps its ink
+// at least 8 CSS px clear of its board's border, corner curve and the cells under it, at the iPad
+// sizes and the smallest, in both modes, at rest and with a full row.
+describe('bar-graph-build captions clear their board by 8 px (#36)', () => {
+  const VIEWPORTS = ['960x600', '1180x820', '1280x800'] as const;
+  const CLEAR_PX = 8;
+  const ids = () =>
+    Object.values(content.store.graph.templates)
+      .filter((t) => engine.generateItem(t, 1).widget.format === 'bar-graph-build')
+      .map((t) => t.id);
+
+  it('at rest and with a full row, seeds 1–3', async () => {
+    const failing: string[] = [];
+    const least: Record<string, number> = {};
+    const check = (where: string) => {
+      for (const title of document.querySelectorAll<HTMLElement>('.ni-bgb__title')) {
+        const gaps = captionGaps(title);
+        if (!gaps) continue;
+        for (const [side, gap] of Object.entries(gaps)) {
+          least[side] = Math.min(least[side] ?? Infinity, gap);
+          if (gap < CLEAR_PX - 0.05)
+            failing.push(`${where} "${title.textContent}": ${side} ${gap.toFixed(1)} px`);
+        }
+      }
+    };
+    const templates = ids();
+    expect(templates.length).toBeGreaterThan(0);
+    for (const viewport of VIEWPORTS) {
+      const [width, height] = viewport.split('x').map(Number) as [number, number];
+      await page.viewport(width, height);
+      for (const mode of ['k', 'g1-up'] as const) {
+        for (const id of templates) {
+          const template = content.store.graph.templates[id] as ItemTemplate;
+          for (const seed of [1, 2, 3]) {
+            const item = engine.generateItem(template, seed);
+            show(item, mode);
+            const where = `${id} seed ${seed} ${mode} ${viewport}`;
+            const misfit = await measure(id);
+            if (misfit.length > 0) failing.push(`${where}: ${misfit.join('; ')}`);
+            check(where);
+            const w = item.widget;
+            if (w.format !== 'bar-graph-build' || w.chart.kind === 'line-plot') continue;
+            // Fill the first row past its top: the full-row note takes the caption's place.
+            const first = w.chart.categories[0];
+            if (!first) continue;
+            await userEvent.click(
+              document.querySelector('.ni-bgb__chip[data-item="mark"]') as Element,
+            );
+            const lane = document.querySelector(
+              `.ni-bgb__lane[data-slot="${first.id}"]`,
+            ) as Element;
+            const taps = Math.ceil(w.chart.axisMax / w.chart.scale) + 1;
+            for (let k = 0; k < taps; k += 1) {
+              if (document.querySelector('.ni-bgb__title[data-full]')) break;
+              await userEvent.click(lane);
+            }
+            await measure(id);
+            if (!document.querySelector('.ni-bgb__title[data-full]')) continue;
+            check(`${where} full`);
+          }
+        }
+      }
+    }
+    console.info(`bar-graph-build caption gaps, least: ${JSON.stringify(least)}`);
+    expect(failing).toEqual([]);
+  });
+});
+
 // K02 slice 6c (#17): MEA.17 and MEA.18 reads, seeds 1–9. The gauge as drawn: numerals at 32 px
 // or more, neighbouring marks at least 22 px apart, the needle or the surface on its mark.
 describe.each(FIT_VIEWPORTS)('MEA.17 and MEA.18 gauges fit at %s (#17 slice 6c)', (viewport) => {
