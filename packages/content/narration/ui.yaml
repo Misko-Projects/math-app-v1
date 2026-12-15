@@ -486,7 +486,7 @@ ui.widget.bar.parts:
   text: "parts {parts}"
   level: "3"
 ui.widget.bar.unknown-parts:
-  text: "A bar of {whole} in {n} parts. The amount in each part is not shown."
+  text: "A bar of {whole} in {n} parts. The amount in each part is not drawn."
   level: "3"
 ui.widget.bar.same:
   text: "{n} parts of {each}"
