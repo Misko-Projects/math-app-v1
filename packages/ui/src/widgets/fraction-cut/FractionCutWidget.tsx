@@ -166,7 +166,7 @@ export function FillIcon() {
     }) as const;
   return (
     <svg
-      viewBox="1.07 -1.01 48 48"
+      viewBox="-0.36 0.08 48 48"
       className="ni-fcut__fill-icon"
       aria-hidden="true"
       focusable="false"

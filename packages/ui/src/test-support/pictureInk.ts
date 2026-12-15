@@ -20,6 +20,38 @@ export interface PictureInk {
   thinnest: number | null;
 }
 
+/**
+ * One shape's outline box on screen. A rotated shape's client rect is the box of its rotated box,
+ * corners it never paints included, so its outline is walked instead and each point mapped to the
+ * screen (#36: the fraction cut's tilted paintbrush).
+ */
+function outlineBox(n: SVGGraphicsElement): {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+} {
+  const r = n.getBoundingClientRect();
+  const m = n.getScreenCTM();
+  if (!m || (Math.abs(m.b) < 1e-9 && Math.abs(m.c) < 1e-9) || !(n instanceof SVGGeometryElement)) {
+    return r;
+  }
+  const length = n.getTotalLength();
+  if (!(length > 0)) return r;
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  const steps = 600;
+  for (let i = 0; i <= steps; i++) {
+    const p = n.getPointAtLength((length * i) / steps);
+    const x = m.a * p.x + m.c * p.y + m.e;
+    const y = m.b * p.x + m.d * p.y + m.f;
+    box.left = Math.min(box.left, x);
+    box.top = Math.min(box.top, y);
+    box.right = Math.max(box.right, x);
+    box.bottom = Math.max(box.bottom, y);
+  }
+  return box;
+}
+
 /** Measures one svg as drawn now. Null when it draws nothing. */
 export function measurePicture(svg: SVGSVGElement): PictureInk | null {
   let left = Number.POSITIVE_INFINITY;
@@ -46,10 +78,11 @@ export function measurePicture(svg: SVGSVGElement): PictureInk | null {
       const under = fill && style.paintOrder.startsWith('stroke');
       thinnest = Math.min(thinnest, under ? width / 2 : width);
     }
-    left = Math.min(left, r.left - width / 2);
-    top = Math.min(top, r.top - width / 2);
-    right = Math.max(right, r.right + width / 2);
-    bottom = Math.max(bottom, r.bottom + width / 2);
+    const o = outlineBox(n);
+    left = Math.min(left, o.left - width / 2);
+    top = Math.min(top, o.top - width / 2);
+    right = Math.max(right, o.right + width / 2);
+    bottom = Math.max(bottom, o.bottom + width / 2);
   }
   if (!Number.isFinite(left)) return null;
   const b = svg.getBoundingClientRect();

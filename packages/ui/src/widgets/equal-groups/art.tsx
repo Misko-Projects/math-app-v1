@@ -384,16 +384,19 @@ export function ContainerArt({
   );
 }
 
-/** A felt piece for the add icon: its fill over its own deeper edge (3 units show, 2.75 px at 44). */
+/**
+ * A felt piece for the add icon: its fill over its own deeper edge (3.5 units show: 2.52 px in the
+ * 36 px text-mode button, 3.08 px at 44).
+ */
 const iconFelt = (fill: string, edge: string) =>
   ({
     fill: `var(--color-${fill})`,
     stroke: `var(--color-${edge})`,
-    strokeWidth: 6,
+    strokeWidth: 7,
     paintOrder: 'stroke',
   }) as const;
 
-/** Each container drawn for a 44 px icon (not the group's art shrunk): thick felt edges only. */
+/** Each container drawn for a 36–44 px icon (not the group's art shrunk): thick felt edges only. */
 const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
   raft: (
     <>
@@ -408,7 +411,7 @@ const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
           {...iconFelt('wood', 'wood-deep')}
         />
       ))}
-      <path d="M11 18v24M33 18v24" stroke="var(--color-sand-deep)" strokeWidth="3" />
+      <path d="M11 18v24M33 18v24" stroke="var(--color-sand-deep)" strokeWidth="3.5" />
     </>
   ),
   basket: (
@@ -418,13 +421,13 @@ const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
         d="M3 23h38l-4 17c-.6 2.6-2.4 4-5 4H12c-2.6 0-4.4-1.4-5-4Z"
         {...iconFelt('wood', 'wood-deep')}
       />
-      <path d="M6 32h32" stroke="var(--color-wood-deep)" strokeWidth="3" />
+      <path d="M6 32h32" stroke="var(--color-wood-deep)" strokeWidth="3.5" />
     </>
   ),
   plate: (
     <>
       <ellipse cx="22" cy="32" rx="19" ry="11" {...iconFelt('paper', 'sun-deep')} />
-      <ellipse cx="22" cy="31" rx="11" ry="5.5" stroke="var(--color-sun)" strokeWidth="3" />
+      <ellipse cx="22" cy="31" rx="11" ry="5.5" stroke="var(--color-sun)" strokeWidth="3.5" />
     </>
   ),
   nest: (
@@ -433,7 +436,7 @@ const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
       <path
         d="M7 33c5 2.5 25 2.5 30 0M11 39.5c4 1.5 18 1.5 22 0"
         stroke="var(--color-sand-deep)"
-        strokeWidth="3"
+        strokeWidth="3.5"
       />
       <path d="M3 27h38" stroke="var(--color-wood-deep)" strokeWidth="4" />
     </>

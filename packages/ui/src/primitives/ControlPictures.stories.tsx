@@ -128,6 +128,10 @@ const SEAGULL_SIZES = [
   [96, 112],
 ] as const;
 
+/** The add-a-group pictures also at their text-mode size: the round button's 36 px icon box. */
+const ADD_KINDS = ['raft', 'basket', 'plate', 'nest'] as const;
+const TEXT_ICON = 36;
+
 function WidgetPictures() {
   const box = (w: number, h: number) =>
     ({ width: w, height: h, display: 'flex', flex: 'none' }) as const;
@@ -159,6 +163,16 @@ function WidgetPictures() {
           <SeagullArt />
         </span>
       ))}
+      {ADD_KINDS.map((kind) => (
+        <span
+          key={kind}
+          data-widget-picture={`add a ${kind} ${TEXT_ICON}`}
+          data-min-stroke={SIGN}
+          style={box(TEXT_ICON, TEXT_ICON)}
+        >
+          <AddIcon kind={kind} />
+        </span>
+      ))}
     </div>
   );
 }
@@ -175,7 +189,9 @@ export const InTheActivities: Story = {
         minStroke: el.dataset.minStroke ? Number(el.dataset.minStroke) : undefined,
       }),
     );
-    await expect(pictures).toHaveLength(WIDGET_PICTURES.length * 2 + SEAGULL_SIZES.length);
+    await expect(pictures).toHaveLength(
+      WIDGET_PICTURES.length * 2 + SEAGULL_SIZES.length + ADD_KINDS.length,
+    );
     await expect(picturesOffRule(pictures)).toEqual([]);
   },
 };
