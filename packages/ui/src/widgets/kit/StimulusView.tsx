@@ -1129,13 +1129,21 @@ export function BaseTenView({
       <span className="ni-baseten__wholetext">= 1</span>
     </span>
   ) : null;
+  if (whole) {
+    // The whole's key above the rods and cubes: beside them, nine and nine are too wide for the
+    // pad at 960 × 600.
+    return (
+      <div className="ni-baseten" data-whole="flat" {...pictureProps(label)}>
+        {whole}
+        <span className="ni-baseten__row">
+          {items}
+          {onesColumn}
+        </span>
+      </div>
+    );
+  }
   return (
-    <div
-      className="ni-baseten"
-      data-whole={wholeFlat ? 'flat' : undefined}
-      {...pictureProps(label)}
-    >
-      {whole}
+    <div className="ni-baseten" {...pictureProps(label)}>
       {items}
       {onesColumn}
     </div>

@@ -7092,7 +7092,7 @@ const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic:
   { id: 'DEC.03.t3', params: { pair: 'longer-smaller' }, pic: '.ni-expr' },
   { id: 'MUL.20.t3', params: { a: 8189, b: 6 }, pic: '.ni-expr' },
   { id: 'PV.20.t4', params: { n: 914086, place: 5 }, pic: '.ni-expr' },
-  { id: 'PV.23.t3', params: { n: 9999, place: 3 }, pic: '.ni-expr' },
+  { id: 'PV.23.t3', params: { n: 9876, place: 3 }, pic: '.ni-expr' },
 ];
 /** The numerals each picture draws (as the child sees them, after any scaling). */
 const GRADE34_NUMERALS = [

@@ -205,7 +205,16 @@ function fitScale(
   return { k: w / units, w, minWidth };
 }
 
+/**
+ * More equal unknown parts than this (MUL.10.t5 shares among up to ten) are drawn blank, with one
+ * "?" over the first: ten "?" pieces need 520 px, more than the pad's picture has at 960 × 600.
+ */
+export const BAR_ASKED_PARTS_MAX = 6;
+
 function layoutWhole(spec: BarSpec, maxWidth: number): BarLayout {
+  if (spec.parts.length > BAR_ASKED_PARTS_MAX && spec.parts.every((p) => p === '?')) {
+    return layoutEqualAsked(spec, maxWidth);
+  }
   const solved = solveRow(spec.parts, spec.whole);
   const max = Math.max(...solved.parts);
   const row = rowUnits(spec.parts, solved.parts, max, spec.whole);
@@ -228,6 +237,41 @@ function layoutWhole(spec: BarSpec, maxWidth: number): BarLayout {
     h: BAR_H + BRACE_H + BRACE_LABEL_H,
     pieces,
     braces: [{ x: 0, y: BAR_H + 4, w, label: labelOf(spec.whole), side: 'below' }],
+    link: null,
+    badges: [],
+    minWidth,
+    numeralPx: BAR_NUMERAL_PX,
+    barH: BAR_H,
+  };
+}
+
+/**
+ * Many equal unknown parts (#239): the pieces equal and blank, a brace over the first with "?",
+ * the brace with the whole under them all.
+ */
+function layoutEqualAsked(spec: BarSpec, maxWidth: number): BarLayout {
+  const n = spec.parts.length;
+  const { k, w, minWidth } = fitScale(
+    n,
+    spec.parts.map(() => ({ w: 1, label: '' })),
+    maxWidth,
+  );
+  const top = BRACE_LABEL_H + BRACE_H;
+  return {
+    w,
+    h: top + BAR_H + BRACE_H + BRACE_LABEL_H,
+    pieces: spec.parts.map((_, i) => ({
+      x: i * k,
+      y: top,
+      w: k,
+      label: '',
+      kind: 'unknown' as const,
+      tone: 0,
+    })),
+    braces: [
+      { x: 0, y: BRACE_LABEL_H, w: k, label: '?', side: 'above' },
+      { x: 0, y: top + BAR_H + 4, w, label: labelOf(spec.whole), side: 'below' },
+    ],
     link: null,
     badges: [],
     minWidth,

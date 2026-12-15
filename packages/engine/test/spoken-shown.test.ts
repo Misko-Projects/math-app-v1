@@ -220,8 +220,8 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
     whole: null,
     lower: { parts: [num(v, 'c'), '?'], whole: null },
   }),
-  // a19, a22: a rectangle not to scale, no grid, squares inside "?" (a to-scale 2 by 10 is too
-  // tall for the pad at 960 × 600). a27: the area model in metres, the area "?".
+  // a19, a22, a27: a rectangle not to scale, no grid, squares inside "?" (a to-scale 2 by 10 or
+  // 3 m by 10 m is too tall for the pad).
   'MEA.05.t4': (v) => ({
     kind: 'rectangles',
     rects: [{ w: num(v, 'w'), h: num(v, 'h') }],
@@ -233,11 +233,9 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
     area: '?',
   }),
   'MEA.20.t2': (v) => ({
-    kind: 'area-model',
-    w: num(v, 'w'),
-    h: num(v, 'h'),
-    unknown: 'area',
-    unit: 'm',
+    kind: 'rectangles',
+    rects: [{ w: num(v, 'w'), h: num(v, 'h') }],
+    area: '?',
   }),
   // a20, a21, a23, a24, a25: rectangles, not to scale, sides labelled.
   'MEA.06.t3': (v) => ({
@@ -653,7 +651,7 @@ describe('#239: the grade 3–4 pictures over every value they can take', () => 
         const s = stimulusOf(item);
         expect(s).toEqual(PICTURES[id]?.(item.prompt.vars));
         expect(s).not.toHaveProperty('split');
-        expect(written(s)).not.toContain(answerOf(item));
+        expect(written(s as StimulusSpec)).not.toContain(answerOf(item));
       }
     }
   });
@@ -766,6 +764,7 @@ describe('#239: the grade 3–4 pictures over every value they can take', () => 
       'MEA.13.t3',
       'MEA.14.t3',
       'MEA.14.t4',
+      'MEA.20.t2',
       'MUL.10.t4',
       'PUZ.05.t2',
     ]);

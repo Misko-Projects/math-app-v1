@@ -450,14 +450,18 @@
 }
 /*
  * Decimals (#239): the whole first, one flat "= 1" on a sunshine felt key (the chart key's felt),
- * set apart by its own card so the rods and cubes after it read as tenths and hundredths.
+ * set apart by its own card above the rods and cubes, so they read as tenths and hundredths.
  */
+.ni-baseten[data-whole="flat"] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
 .ni-baseten__whole {
   display: flex;
   flex: none;
   align-items: center;
   gap: 12px;
-  margin-right: 20px;
   padding: 10px 14px;
   border: 3px solid var(--felt-edge);
   border-radius: var(--radius-pebble);
