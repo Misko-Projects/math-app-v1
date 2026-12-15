@@ -33,14 +33,13 @@ export const CARDS_PER_PAGE = 2;
 
 /**
  * The sheet's pages, in card order: two cards a page, except that with names shown (grade 1 up) a
- * card with a wide action (Build, Make it bigger, a lock with what unlocks it) and three or more
- * recipe lines has a page to itself. Beside a half-width card's name its action would leave the
- * name a few pixels; under the name it would make the tallest pages scroll at 960 × 600. Alone,
- * the card has the sheet's width, so its action sits beside the recipe and nothing grows.
+ * card with three or more recipe lines has a page to itself. A half-width card's action (Build,
+ * Make it bigger, a lock, the speaker) sits under its recipe, at the same place in every card
+ * (#36); under three lines it would make the tallest page, and so the sheet, scroll at 960 × 600.
+ * Alone, the card has the sheet's width, so its action sits beside the recipe and nothing grows.
  */
 export function pagesOf(cards: readonly BuildCard[], textLabels: boolean): BuildCard[][] {
-  const alone = (c: BuildCard) =>
-    textLabels && (c.state === 'ready' || c.state === 'locked') && c.needs.length >= 3;
+  const alone = (c: BuildCard) => textLabels && c.needs.length >= 3;
   const pages: BuildCard[][] = [];
   let open: BuildCard[] = [];
   for (const card of cards) {
