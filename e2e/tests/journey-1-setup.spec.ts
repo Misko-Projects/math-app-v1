@@ -35,6 +35,9 @@ test('golden journey 1: fresh setup, two children, this device paired, a second 
   page,
   browser,
 }) => {
+  // Two devices load the whole app from nothing (the second in a fresh context): on a loaded CI
+  // runner that once took 42 s (9.5 s usually), past the 30 s default. Same steps, same checks.
+  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
 
