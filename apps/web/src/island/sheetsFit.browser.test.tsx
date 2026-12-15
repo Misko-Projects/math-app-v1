@@ -70,6 +70,15 @@ const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 const frames = async (n = 4) => {
   for (let i = 0; i < n; i += 1) await frame();
 };
+/** Frames, then every animation that ends at its end (a sheet rises as it opens). */
+const settled = async () => {
+  await frames(3);
+  const ending = document
+    .getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY);
+  await Promise.all(ending.map((a) => a.finished.catch(() => undefined)));
+  await frames(2);
+};
 async function until(test: () => boolean, what: string, ms = 20_000) {
   const end = performance.now() + ms;
   while (!test()) {
@@ -227,7 +236,7 @@ async function pages(id: string, what: string, each: (p: number) => string[]): P
     const next = one(`[data-testid="${id}-next"]`);
     if (!next || next.matches('[disabled], [aria-disabled="true"]')) break;
     await userEvent.click(next);
-    await frames(3);
+    await settled();
   }
   if (places.size > 1)
     out.push(`${what}: the sheet or its arrows move between pages: ${[...places].join(' | ')}`);
@@ -252,7 +261,7 @@ function cardProblems(what: string): string[] {
 async function open(testId: string) {
   await userEvent.click(one(`[data-testid="${testId}"]`) as HTMLElement);
   await until(() => one('dialog[open] .ni-sheet__card') !== null, `${testId}'s sheet`);
-  await frames(6);
+  await settled();
 }
 async function closeSheet() {
   await userEvent.click(

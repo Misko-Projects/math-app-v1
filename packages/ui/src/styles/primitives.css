@@ -828,9 +828,12 @@ button.ni-bubble:active {
 /* Every page in one cell (SheetPages): the cell is as tall as the tallest page. */
 .ni-sheet__pages {
   display: grid;
+  /* The sheet's width, never a page's widest content: a page lays out as it would alone. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .ni-sheet__page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-area: 1 / 1;
 }
 .ni-sheet__page:not([data-current]) {
