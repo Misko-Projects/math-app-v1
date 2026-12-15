@@ -27,6 +27,7 @@ import {
   spriteIdSchema,
   stimulusSpecSchema,
 } from './core';
+import { type SpokenCard, spokenCardSchema } from './spoken';
 
 // 03 §5.5: one WidgetConfig per format, discriminated by `format`.
 
@@ -52,14 +53,25 @@ export interface WidgetBase {
    * `groupThousands`). Absent: numerals are drawn as they always were.
    */
   groupThousands?: true;
+  /**
+   * K27 (#240): the spoken-number card, the numbers the prompt says, drawn beside the work area of
+   * a format without a picture slot (`SPOKEN_CARD_FORMATS`). Absent: no card (and always absent on
+   * a format with a picture slot, which shows them in its picture, K26).
+   */
+  said?: SpokenCard;
 }
 export const widgetBaseSchema = z.object({
   format: itemFormatSchema,
   theme: z.string().optional(),
   groupThousands: z.literal(true).optional(),
+  said: spokenCardSchema.optional(),
 });
 assertType<Equals<z.infer<typeof widgetBaseSchema>, WidgetBase>>(true);
-const base = { theme: z.string().optional(), groupThousands: z.literal(true).optional() };
+const base = {
+  theme: z.string().optional(),
+  groupThousands: z.literal(true).optional(),
+  said: spokenCardSchema.optional(),
+};
 
 // 03 §5.5 tap-count
 export interface TapCountConfig extends WidgetBase {

@@ -12,6 +12,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [11, 89] }, b: { int: [1, 80] }, op: "+" }
     constraints: ["b % 10 == 0 || b < 10", "carries == 0", "result <= 99"]
+    said: "+{b}"
     difficulty: { base: -0.07 }
     narration: { prompt: tp.MDA.01.t1.prompt, hints: [h.mda.tens-with-tens, h.mda.ones-with-ones] }
 
@@ -33,6 +34,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [11, 89] }, b: { int: [1, 80] }, op: "+", strategy: tens-ones }
     constraints: ["b % 10 == 0 || b < 10", "carries == 0", "result <= 99"]
+    said: "+{b}"
     difficulty: { base: -1.18 }
     narration: { prompt: tp.MDA.01.t3.prompt, hints: [h.mda.jump-tens, h.mda.jump-ones] }
 
@@ -56,6 +58,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [20, 99] }, b: { int: [10, 90], step: 10 }, op: "-" }
     constraints: ["result >= 1"]
+    said: "-{b}"
     difficulty: { base: -0.45 }
     narration: { prompt: tp.MDA.02.t1.prompt, hints: [h.mda.take-tens, h.mda.ones-stay] }
 
@@ -77,6 +80,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [20, 99] }, b: { int: [10, 90], step: 10 }, op: "-", strategy: tens-ones }
     constraints: ["result >= 1"]
+    said: "-{b}"
     difficulty: { base: -2.45 }
     narration: { prompt: tp.MDA.02.t3.prompt, hints: [h.mda.jump-back-tens, h.mda.ones-stay] }
 
@@ -112,6 +116,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [11, 88] }, b: { int: [2, 9] }, op: "+", strategy: next-ten }
     constraints: ["carries == 1", "result <= 99"]
+    said: "+{b}"
     difficulty: { base: -2.44 }
     narration: { prompt: tp.MDA.08.t2.prompt, hints: [h.mda.jump-to-next-ten, h.mda.to-next-ten] }
 
@@ -135,6 +140,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [11, 88] }, b: { int: [11, 88] }, op: "+" }
     constraints: ["carries == 0", "result <= 99"]
+    said: "+{b}"
     difficulty: { base: -0.45 }
     narration: { prompt: tp.MDA.09.t1.prompt, hints: [h.mda.tens-with-tens, h.mda.ones-with-ones] }
 
@@ -146,6 +152,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [11, 88] }, b: { int: [11, 88] }, op: "+" }
     constraints: ["carries == 0", "result <= 99"]
+    said: "{a} + {b}"
     difficulty: { base: -0.45 }
     narration: { prompt: tp.MDA.09.t2.prompt, hints: [h.mda.add-the-tens, h.mda.add-the-ones] }
 
@@ -184,6 +191,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [15, 79] }, b: { int: [12, 79] }, op: "+", digitsB: 2, strategy: tens-ones }
     constraints: ["carries == 1", "result <= 99"]
+    said: "+{b}"
     difficulty: { base: -3.38 }
     narration: { prompt: tp.MDA.03.t2.prompt, hints: [h.mda.jump-tens, h.mda.jump-ones] }
 
@@ -195,6 +203,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [15, 79] }, b: { int: [12, 79] }, op: "+", digitsB: 2 }
     constraints: ["carries == 1", "result <= 99"]
+    said: "{a} + {b}"
     difficulty: { base: -1.72 }
     narration: { prompt: tp.MDA.03.t3.prompt, hints: [h.mda.add-the-tens, h.mda.ones-new-ten] }
 
@@ -220,6 +229,7 @@ templates:
     params:
       { a: { int: [11, 49] }, b: { int: [11, 39] }, c: { int: [11, 39] }, op: "+", addends: 3 }
     constraints: ["result <= 99"]
+    said: "{a} + {b} + {c}"
     difficulty: { base: -1.95 }
     narration: { prompt: tp.MDA.04.t1.prompt, hints: [h.mda.add-all-tens, h.mda.all-ones] }
 
@@ -261,6 +271,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [21, 98] }, b: { int: [2, 9] }, op: "-", strategy: next-ten }
     constraints: ["borrows == 1", "a % 10 > 0"]
+    said: "-{b}"
     difficulty: { base: -3.24 }
     narration:
       { prompt: tp.MDA.10.t2.prompt, hints: [h.mda.jump-back-to-ten, h.mda.back-to-ten-first] }
@@ -287,6 +298,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [22, 99] }, b: { int: [11, 89] }, op: "-" }
     constraints: ["borrows == 0", "b % 10 > 0", "result >= 1"]
+    said: "-{b}"
     difficulty: { base: -0.84 }
     narration: { prompt: tp.MDA.11.t1.prompt, hints: [h.mda.take-tens, h.mda.take-cubes] }
 
@@ -323,6 +335,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [21, 99] }, b: { int: [12, 89] }, op: "-", digitsB: 2, strategy: tens-ones }
     constraints: ["borrows == 1"]
+    said: "-{b}"
     difficulty: { base: -4.29 }
     narration: { prompt: tp.MDA.12.t2.prompt, hints: [h.mda.jump-back-tens, h.mda.jump-back-ones] }
 
@@ -334,6 +347,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [21, 99] }, b: { int: [12, 89] }, op: "-", digitsB: 2 }
     constraints: ["borrows == 1"]
+    said: "{a} - {b}"
     difficulty: { base: -2.72 }
     narration:
       { prompt: tp.MDA.12.t3.prompt, hints: [h.mda.ten-moved-to-ones, h.mda.take-away-tens] }
@@ -359,6 +373,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [11, 79] }, b: { int: [11, 49] }, op: "+", strategy: tens-ones }
     constraints: ["b % 10 > 0", "result <= 99"]
+    said: "+{b}"
     difficulty: { base: -2.7 }
     narration: { prompt: tp.MDA.13.t1.prompt, hints: [h.mda.jump-tens, h.mda.jump-ones] }
 
@@ -370,6 +385,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [22, 99] }, b: { int: [11, 49] }, op: "-", strategy: tens-ones }
     constraints: ["b % 10 > 0", "result >= 1"]
+    said: "-{b}"
     difficulty: { base: -3.5 }
     narration: { prompt: tp.MDA.13.t2.prompt, hints: [h.mda.jump-back-tens, h.mda.jump-back-ones] }
 
@@ -398,6 +414,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [31, 99] }, b: { int: [12, 89] }, op: "-", strategy: count-up }
     constraints: ["borrows == 1", "result <= 30"]
+    said: "{a} - {b} = ?"
     difficulty: { base: -3.43 }
     narration: { prompt: tp.MDA.14.t1.prompt, hints: [h.mda.up-to-next-ten, h.mda.add-the-jumps] }
 
@@ -434,6 +451,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [18, 79] }, b: { int: [12, 69] }, op: "+", strategy: next-ten }
     constraints: ["a % 10 >= 8", "carries == 1", "result <= 99"]
+    said: "+{b}"
     difficulty: { base: -3.25 }
     narration: { prompt: tp.MDA.15.t2.prompt, hints: [h.mda.jump-to-next-ten, h.mda.jump-tens] }
 
@@ -501,6 +519,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [11, 79] }, b: { int: [11, 79] }, op: "+", unknown: change }
     constraints: ["result <= 99"]
+    said: "{a} + ? = {result}"
     difficulty: { base: -3.3 }
     narration: { prompt: tp.MDA.22.t1.prompt, hints: [h.mda.up-to-next-ten, h.mda.add-the-jumps] }
 
@@ -543,6 +562,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [101, 899] }, b: { int: [100, 899] }, op: "+" }
     constraints: ["carries == 0", "result <= 999"]
+    said: "+{b}"
     difficulty: { base: -0.95 }
     narration: { prompt: tp.MDA.24.t1.prompt, hints: [h.mda.put-in-b, h.mda.disk-values] }
 
@@ -554,6 +574,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [101, 899] }, b: { int: [101, 899] }, op: "+" }
     constraints: ["carries == 0", "result <= 999"]
+    said: "{a} + {b}"
     difficulty: { base: -0.95 }
     narration:
       { prompt: tp.MDA.24.t2.prompt, hints: [h.mda.same-places-add, h.mda.each-place-under-ten] }
@@ -579,6 +600,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [201, 999] }, b: { int: [100, 899] }, op: "-" }
     constraints: ["borrows == 0"]
+    said: "-{b}"
     difficulty: { base: -1.25 }
     narration: { prompt: tp.MDA.25.t1.prompt, hints: [h.mda.take-b, h.mda.disk-values] }
 
@@ -616,6 +638,7 @@ templates:
     params:
       { a: { int: [101, 899] }, b: { int: [12, 89] }, op: "+", digitsB: 2, strategy: tens-ones }
     constraints: ["carries >= 1", "result <= 999"]
+    said: "+{b}"
     difficulty: { base: -4.75 }
     narration: { prompt: tp.MDA.05.t2.prompt, hints: [h.mda.jump-tens, h.mda.count-landing] }
 
@@ -627,6 +650,7 @@ templates:
     generator: mda.addsub
     params: { a: { int: [101, 899] }, b: { int: [101, 899] }, op: "+" }
     constraints: ["carries >= 1", "result <= 999"]
+    said: "{a} + {b}"
     difficulty: { base: -2.36 }
     narration:
       { prompt: tp.MDA.05.t3.prompt, hints: [h.mda.same-places-add, h.mda.place-ten-or-more] }
@@ -689,6 +713,7 @@ templates:
     params:
       { a: { int: [101, 999] }, b: { int: [12, 89] }, op: "-", digitsB: 2, strategy: tens-ones }
     constraints: ["borrows >= 1"]
+    said: "-{b}"
     difficulty: { base: -5.67 }
     narration: { prompt: tp.MDA.17.t2.prompt, hints: [h.mda.jump-back-tens, h.mda.count-landing] }
 

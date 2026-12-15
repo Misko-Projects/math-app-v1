@@ -13,6 +13,7 @@ templates:
     representation: base-ten
     generator: dec.place
     params: { hundredths: { int: [10, 90], step: 10 }, places: 1, mode: build }
+    said: "{v}/100"
     difficulty: { base: -0.8 }
     narration:
       prompt: tp.DEC.01.t1.prompt
@@ -62,6 +63,7 @@ templates:
     representation: base-ten
     generator: dec.place
     params: { hundredths: { int: [1, 99] }, places: 2, mode: build }
+    said: "{v}/100"
     difficulty: { base: -0.8 }
     narration:
       prompt: tp.DEC.02.t1.prompt

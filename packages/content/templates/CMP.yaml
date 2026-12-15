@@ -31,6 +31,7 @@ templates:
     representation: ten-frame
     generator: compare.sets
     params: { a: { int: [0, 10] }, b: { int: [1, 10] } }
+    said: "{b}"
     difficulty: { base: -0.85 }
     narration: { prompt: tp.CMP.01.t2.prompt, hints: [h.compare.count-yours, h.compare.make-same] }
 
@@ -239,6 +240,7 @@ templates:
     generator: numberline.place
     params:
       { min: 0, max: 20, target: { int: [1, 19] }, ticksEvery: 1, labelsEvery: 5, mode: place }
+    said: "{target}"
     difficulty: { base: -0.5 }
     narration: { prompt: tp.CMP.04.t1.prompt, hints: [h.numberline.ends, h.numberline.count-ticks] }
 
@@ -250,6 +252,7 @@ templates:
     generator: numberline.place
     params:
       { min: 0, max: 100, target: { int: [1, 99] }, ticksEvery: 10, labelsEvery: 10, mode: place }
+    said: "{target}"
     difficulty: { base: -0.8 }
     narration: { prompt: tp.CMP.04.t2.prompt, hints: [h.numberline.tens, h.numberline.ends] }
 
@@ -298,6 +301,7 @@ templates:
     representation: objects
     generator: compare.sets
     params: { a: { int: [0, 10] }, b: { int: [1, 10] } }
+    said: "{b}"
     difficulty: { base: -0.85 }
     narration: { prompt: tp.CMP.05.t2.prompt, hints: [h.compare.count-yours, h.compare.make-same] }
 
@@ -361,6 +365,7 @@ templates:
     representation: number-path
     generator: compare.numbers
     params: { a: { int: [1, 19] }, b: { int: [0, 20] }, extra: 1, min: 0, max: 20, ask: fewer }
+    said: "{a}"
     difficulty: { base: -0.1 }
     narration:
       { prompt: tp.CMP.06.t2.prompt, hints: [h.numberline.marked, h.numberline.count-ticks] }
@@ -509,6 +514,7 @@ templates:
     generator: numberline.place
     params:
       { min: 0, max: 100, target: { int: [1, 99] }, ticksEvery: 0, labelsEvery: 0, mode: place }
+    said: "{target}"
     difficulty: { base: -1.4 }
     narration: { prompt: tp.CMP.09.t1.prompt, hints: [h.numberline.middle, h.numberline.near-end] }
 
@@ -559,6 +565,7 @@ templates:
       ticksEvery: 100
       labelsEvery: 100
       mode: place
+    said: "{target}"
     difficulty: { base: -1.2 }
     narration:
       { prompt: tp.CMP.10.t1.prompt, hints: [h.numberline.between-marks, h.numberline.ends] }
@@ -571,6 +578,7 @@ templates:
     generator: numberline.place
     params:
       { min: 0, max: 1000, target: { int: [1, 999] }, ticksEvery: 0, labelsEvery: 0, mode: place }
+    said: "{target}"
     difficulty: { base: -1.8 }
     narration: { prompt: tp.CMP.10.t2.prompt, hints: [h.numberline.middle, h.numberline.near-end] }
 
@@ -783,6 +791,7 @@ templates:
     representation: number-line
     generator: pv.round
     params: { n: { int: [11, 99] }, place: 10, allowHalfway: false }
+    said: "{n}"
     difficulty: { base: -0.5 }
     narration: { prompt: tp.CMP.12.t6.prompt, hints: [h.closer.which-tens, h.closer.middle] }
 
@@ -854,6 +863,7 @@ templates:
       ticksEvery: 1
       labelsEvery: 5
       mode: place
+    said: "{target}"
     difficulty: { base: -1.0 }
     narration:
       prompt: tp.CMP.14.t1.prompt
@@ -897,6 +907,7 @@ templates:
       vertical: true
     # Both temperatures below zero: never −2 against 2.
     constraints: ["target + warmer < 0"]
+    said: "{x} {y}"
     difficulty: { base: -1.0 }
     narration:
       prompt: tp.CMP.14.t3.prompt

@@ -1,0 +1,250 @@
+/// <reference types="node" />
+// #240 (K27): a format without a picture slot shows the numbers its prompt says on the spoken-number
+// card. Every template of every such format, over many seeds: each number the prompt says is drawn by
+// the widget (the per-format rule below, read from the config), or is on the card, or the template
+// is on the written list of numbers that stay spoken (group (c) of the audit). The card says only
+// what the prompt says and never the answer.
+
+import {
+  type GeneratedItem,
+  generatedItemSchema,
+  type ItemTemplate,
+  SPOKEN_CARD_FORMATS,
+  spokenCardSchema,
+  type WidgetConfig,
+} from '@number-island/shared';
+import { describe, expect, it } from 'vitest';
+import { generateItem } from '../src/items/generate';
+import { spokenCard } from '../src/items/spoken';
+import { loadFixture } from './fixture';
+import { ISSUE_SKILLS, ISSUE_SKILLS_ELSEWHERE, NO_SLOT_AUDIT } from './spoken-shown-no-slot.audit';
+import { cardNumbers, drawnNumbers, saidNumbers } from './spoken-shown-no-slot.rules';
+
+const fixture = loadFixture();
+
+/** #240's (b) templates whose format does not show the card yet. */
+const NOT_YET_SHOWN = [
+  'FRA.03.t1',
+  'FRA.03.t2',
+  'FRA.07.t3',
+  'FRA.09.t1',
+  'GEO.03.t2',
+  'GEO.08.t5',
+  'GEO.09.t3',
+  'GEO.12.t1',
+  'GEO.12.t2',
+  'GEO.13.t1',
+  'GEO.15.t1',
+  'GEO.16.t3',
+  'GEO.04.t1',
+  'MEA.11.t1',
+  'MUL.02.t2',
+  'MUL.04.t1',
+  'MUL.15.t1',
+  'MUL.16.t1',
+  'MUL.21.t1',
+  'MUL.22.t1',
+  'MUL.03.t1',
+  'MUL.08.t2',
+  'MUL.18.t1',
+  'PUZ.08.t1',
+];
+const SEEDS = 120;
+
+/** The formats with no picture slot that this PR's card does not serve (they draw their numbers). */
+const OTHER_NO_SLOT = [
+  'area-tiles',
+  'array-build',
+  'bar-graph-build',
+  'bar-graph-read',
+  'coin-count',
+  'compare-length',
+  'equal-groups',
+  'equal-share',
+  'fraction-cut',
+  'fraction-line',
+  'make-change',
+  'pattern-extend',
+  'perimeter-walk',
+  'shape-sort',
+  'tap-count',
+] as const;
+const NO_SLOT: readonly string[] = [...SPOKEN_CARD_FORMATS, ...OTHER_NO_SLOT];
+
+/**
+ * The numbers some templates say that neither the widget nor the card draws, with why (written
+ * list; audit group (c), or a part of a (b) prompt that stays spoken).
+ */
+const STAYS_SPOKEN: Record<string, { reason: string; said: (item: GeneratedItem) => string[] }> = {
+  'PUZ.07.t1': {
+    reason: 'a clue about a digit ("its tens digit is 9"): a lone 9 reads as the number to find',
+    said: (item) => saidNumbers(item.prompt.text),
+  },
+  'TIM.10.t1': {
+    reason: 'says the time in words ("quarter past 12"); a digital 12:15 is not what it says',
+    said: (item) => saidNumbers(item.prompt.text),
+  },
+  'TIM.10.t2': {
+    reason: 'says the time in words ("quarter to 3"); a digital 2:45 is not what it says',
+    said: (item) => saidNumbers(item.prompt.text),
+  },
+  'PV.12.t1': {
+    reason: '"4 tens and 15 ones": drawn as pieces it is the finished state; the card shows 55',
+    said: (item) => [
+      String(item.prompt.vars.piecesTensPart).replace('tens-', ''),
+      String(item.prompt.vars.piecesOnesPart).replace('ones-', ''),
+    ],
+  },
+  'MUL.11.t1': {
+    reason: '"{t} tens" is the card\'s {b} ("2 tens" is 20)',
+    said: (item) => [String(item.prompt.vars.t)],
+  },
+};
+
+const FORBIDDEN_TARGET = (w: WidgetConfig): string[] => {
+  const t = (w as { target?: unknown }).target;
+  if (typeof t === 'number') return [String(t)];
+  if (t && typeof t === 'object' && 'h' in t) {
+    const { h, m } = t as { h: number; m: number };
+    return [`${h}:${String(m).padStart(2, '0')}`];
+  }
+  return [];
+};
+const answerNumbers = (item: GeneratedItem): string[] => {
+  const a = item.answer;
+  if (a.kind === 'number' || a.kind === 'placement') return [String(a.value)];
+  if (a.kind === 'numbers') return a.values.map(String);
+  return [];
+};
+
+const templates = fixture.templates.filter((t) => NO_SLOT.includes(t.format));
+const items = (t: ItemTemplate): GeneratedItem[] =>
+  Array.from({ length: SEEDS }, (_, i) => generateItem(t, i + 1));
+
+describe('#240: every number a no-slot prompt says is on screen, on the card, or listed', () => {
+  for (const t of templates) {
+    it(`${t.id} (${t.format})`, () => {
+      const row = NO_SLOT_AUDIT[t.id];
+      let saysDigits = false;
+      for (const item of items(t)) {
+        const said = saidNumbers(item.prompt.text);
+        if (said.length) saysDigits = true;
+        const w = item.widget;
+        const card = w.said;
+        const shown = new Set([
+          ...drawnNumbers(w),
+          ...cardNumbers(card),
+          ...(STAYS_SPOKEN[t.id]?.said(item) ?? []),
+        ]);
+        const missing = said.filter((s) => !shown.has(s));
+        // A (b) row of a format not converted yet is listed "not yet shown" by its id.
+        if (row?.notYet) continue;
+        expect(missing, `${t.id} seed ${item.seed}: "${item.prompt.text}"`).toEqual([]);
+        if (!card) continue;
+        // The card: a valid card, only on a card format, saying only what the prompt says…
+        expect(() => generatedItemSchema.parse(item)).not.toThrow();
+        expect(SPOKEN_CARD_FORMATS as readonly string[]).toContain(t.format);
+        // "ten" said as a word is 10 on the card ("Slide ten on top and 6 below": "10 + 6").
+        const saidOrWord = /\bten\b/i.test(item.prompt.text) ? [...said, '10'] : said;
+        for (const n of cardNumbers(card)) {
+          expect(saidOrWord, `${t.id} seed ${item.seed}: the card's ${n} is not said`).toContain(n);
+        }
+        // …and never the answer or the finished state unless the prompt says that number.
+        for (const n of [...answerNumbers(item), ...FORBIDDEN_TARGET(w)]) {
+          if (!said.includes(n)) expect(cardNumbers(card)).not.toContain(n);
+        }
+      }
+      // The audit agrees: (b) has a card on every seed, (a) and (c) never.
+      if (saysDigits) expect(row, `${t.id} is missing from the audit`).toBeDefined();
+      if (!row) return;
+      expect(row.format).toBe(t.format);
+      const carded = items(t).filter((i) => i.widget.said).length;
+      if (row.notYet) expect(carded, `${t.id}: not yet shown`).toBe(0);
+      else if (row.group === 'b') expect(carded, `${t.id}: a card on every seed`).toBe(SEEDS);
+      else expect(carded, `${t.id}: group ${row.group} has no card`).toBe(0);
+      if (row.group === 'c') expect(STAYS_SPOKEN[t.id]).toBeDefined();
+    });
+  }
+
+  it('the audit lists only real templates, and every skill the issue names', () => {
+    const ids = new Set(fixture.templates.map((t) => t.id));
+    for (const id of Object.keys(NO_SLOT_AUDIT)) expect(ids.has(id), id).toBe(true);
+    for (const [id, row] of Object.entries(ISSUE_SKILLS_ELSEWHERE)) {
+      expect(fixture.templates.find((t) => t.id === id)?.format, id).toBe(row.format);
+    }
+    const rows = [...Object.keys(NO_SLOT_AUDIT), ...Object.keys(ISSUE_SKILLS_ELSEWHERE)];
+    for (const skill of ISSUE_SKILLS) {
+      const own = fixture.templates.filter((t) => t.skillId === skill).map((t) => t.id);
+      expect(own.length, skill).toBeGreaterThan(0);
+      for (const id of own) expect(rows, `${skill}: ${id}`).toContain(id);
+    }
+  });
+
+  it('the templates not yet shown, by id (the next pull request only shortens this list)', () => {
+    const notYet = Object.entries(NO_SLOT_AUDIT)
+      .filter(([, r]) => r.notYet)
+      .map(([id]) => id);
+    expect(notYet).toEqual(NOT_YET_SHOWN);
+  });
+
+  it('a template with a picture slot never carries a card (K26 or K27, never both)', () => {
+    for (const t of fixture.templates) {
+      if ((SPOKEN_CARD_FORMATS as readonly string[]).includes(t.format)) continue;
+      expect(t.said, t.id).toBeUndefined();
+    }
+  });
+});
+
+describe('K27: the card schema rejects what the rail cannot draw', () => {
+  const ok = (card: unknown) => spokenCardSchema.safeParse(card).success;
+  it('takes the widest cards the content makes', () => {
+    expect(ok(spokenCard('{n} {place}', { n: 587236, place: 100000 }))).toBe(true);
+    expect(ok(spokenCard('{a} + {b} + {c}', { a: 40, b: 27, c: 12 }))).toBe(true);
+    expect(ok(spokenCard('${cents}', { cents: 110 }))).toBe(true);
+    expect(ok(spokenCard('-{m}@min', { m: 55 }))).toBe(true);
+  });
+  it('rejects an empty card, a sign alone, too many tokens, numbers or characters', () => {
+    expect(ok({ tokens: [] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'sign', v: '=' }] })).toBe(false);
+    const n = (v: number) => ({ t: 'num', v });
+    expect(ok({ tokens: [n(1), n(2), n(3), n(4)] })).toBe(false);
+    expect(
+      ok({
+        tokens: [
+          n(1),
+          { t: 'sign', v: '+' },
+          n(2),
+          { t: 'sign', v: '+' },
+          n(3),
+          { t: 'sign', v: '=' },
+        ],
+      }),
+    ).toBe(false);
+    expect(ok({ tokens: [n(999999), n(999999), n(1)] })).toBe(false);
+  });
+  it('rejects numbers that cannot be drawn', () => {
+    expect(ok({ tokens: [{ t: 'num', v: 1_000_000 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'num', v: 0.123, places: 2 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'num', v: 2.5 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'num', v: Number.NaN }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'num', v: 82, mark: 2 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'move', v: 0 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'move', v: 1000 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'money', cents: 0, style: 'cents' }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'time', h: 13, m: 0 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'time', h: 6, m: 60 }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'count', v: 21, pic: 'cell' }] })).toBe(false);
+  });
+  it('a pattern that names a var the prompt lacks, or a digit not in the number, throws', () => {
+    expect(() => spokenCard('+{b}', { a: 1 })).toThrow();
+    expect(() => spokenCard('{n}^{d}', { n: 805, d: 2 })).toThrow();
+    expect(() => spokenCard('{n}^{d}', { n: 822, d: 2 })).toThrow();
+    expect(() => spokenCard('±{by}:{dir}', { by: 10, dir: 'up' })).toThrow();
+  });
+  it('an item stored before the card opens without one', () => {
+    const t = fixture.templates.find((x) => x.id === 'ADD.03.t1') as ItemTemplate;
+    const item = generateItem(t, 1);
+    const { said: _said, ...old } = item.widget;
+    expect(() => generatedItemSchema.parse({ ...item, widget: old })).not.toThrow();
+  });
+});

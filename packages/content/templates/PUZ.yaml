@@ -66,6 +66,7 @@ templates:
       b: { int: [1, 5] }
       c: { int: [1, 5] }
       sum: { int: [7, 12] }
+    said: "{a} + {b}"
     difficulty: { base: -1.1 }
     narration:
       prompt: tp.PUZ.02.t2.prompt
@@ -123,6 +124,7 @@ templates:
     params:
       outline: { choice: [grid-block, grid-corner, grid-steps, grid-cross, grid-tower, grid-big] }
       pieces: { int: [3, 9] }
+    said: "{rects}@rectangle {squares}@square"
     difficulty: { base: -0.8 }
     narration:
       prompt: tp.PUZ.03.t2.prompt
@@ -265,6 +267,7 @@ templates:
     representation: hundred-chart
     generator: puzzle.grid
     params: { variant: clues, clues: near, n: { int: [12, 98] } }
+    said: "> {lo} < {hi}"
     difficulty: { base: -0.85 }
     narration: { prompt: tp.PUZ.07.t2.prompt, hints: [h.clues.one-at-a-time, h.clues.between] }
 
@@ -290,6 +293,7 @@ templates:
       cents: { choice: [10, 15, 20, 25] }
       kinds: { choice: [dn, qdn] }
       found: { int: [1, 2] }
+    said: "{cents}¢"
     difficulty: { base: -0.35 }
     narration: { prompt: tp.PUZ.09.t1.prompt, hints: [h.coins.ways-found, h.coins.ways-trade] }
 
@@ -352,6 +356,7 @@ templates:
     params:
       variant: rect-ways
       area: { choice: [6, 8, 10, 12, 16, 18, 20, 24] }
+    said: "{area}"
     difficulty: { base: -1.76 }
     narration:
       prompt: tp.PUZ.08.t2.prompt

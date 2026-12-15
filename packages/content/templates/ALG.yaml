@@ -68,6 +68,7 @@ templates:
       step: { choice: [1, 2, 10] }
       ask: { int: [2, 3] }
     # The chart's own pattern.step weight is for skip counts; +1 is the easy rule here.
+    said: "{ask}@cell"
     difficulty: { base: -0.8, features: { pattern.step: 0 } }
     narration:
       prompt: tp.ALG.02.t1.prompt
@@ -83,6 +84,7 @@ templates:
       start: { int: [1, 40] }
       step: { choice: [1, 2, 10] }
       ask: 1
+    said: "{a} {b} {c}"
     difficulty: { base: -0.9 }
     narration:
       prompt: tp.ALG.02.t2.prompt
@@ -132,6 +134,7 @@ templates:
       step: { choice: [3, 4, 5, 6, 7, 8, 9] }
       ask: { int: [2, 3] }
     constraints: ["start == step"]
+    said: "{ask}@cell"
     difficulty: { base: -1.2 }
     narration:
       prompt: tp.ALG.03.t1.prompt

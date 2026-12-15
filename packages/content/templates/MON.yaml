@@ -58,6 +58,7 @@ templates:
       kinds: { choice: [p, n, d] }
       cents: { int: [5, 50], step: 5 }
       runningTotal: true
+    said: "{cents}¢"
     difficulty: { base: -0.35 }
     narration:
       prompt: tp.MON.04.t3.prompt
@@ -103,6 +104,7 @@ templates:
       kinds: qdnp
       cents: { int: [11, 99] }
       runningTotal: true
+    said: "{cents}¢"
     difficulty: { base: -1.6 }
     narration:
       prompt: tp.MON.04.t3.prompt
@@ -162,6 +164,7 @@ templates:
       kinds: qdnp
       cents: { int: [5, 99] }
       runningTotal: true
+    said: "{cents}¢"
     difficulty: { base: -1.5 }
     narration:
       prompt: tp.MON.04.t3.prompt
@@ -178,6 +181,7 @@ templates:
       kinds: qdnp
       cents: { int: [5, 99] }
       runningTotal: false
+    said: "{cents}¢"
     difficulty: { base: -1.95 }
     narration:
       prompt: tp.MON.04.t3.prompt
@@ -217,6 +221,7 @@ templates:
       kinds: "$qdn"
       cents: { int: [105, 195], step: 5 }
       runningTotal: true
+    said: "${cents}"
     difficulty: { base: -2.8 }
     narration:
       prompt: tp.MON.06.t1.prompt
