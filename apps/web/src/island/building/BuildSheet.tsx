@@ -232,8 +232,9 @@ function RecipeLine({
   );
 }
 
-/** Every recipe line of a card on one grid: picture | drawing | numeral | tick (#36). */
-const RECIPE_GRID = 'grid grid-cols-[40px_minmax(0,1fr)_auto_28px] items-center gap-x-2 gap-y-2';
+/** Every recipe line of a card on one grid: picture | drawing | numeral | tick (#36). A line is
+ * at least 44 px tall, so the numerals of two short lines never touch. */
+const RECIPE_GRID = 'grid grid-cols-[40px_minmax(0,1fr)_auto_28px] auto-rows-[minmax(44px,auto)] items-center gap-x-2 gap-y-2';
 
 const HINT_LINE: Record<RuleHint['kind'], NarrationKey> = {
   building: 'ui.build.locked.building',
