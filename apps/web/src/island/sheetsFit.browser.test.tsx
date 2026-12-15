@@ -163,7 +163,11 @@ async function show(grade: ChildProfile['grade'], named: boolean, small = false)
   const made = { sessionId: 'seed', requestId: 'seed', workshopId: 'practice-pier' as const };
   await services.store.append('material.produced', { ...made, materials }, by);
   if (small) {
-    const bridge = { instanceId: 'bridge', buildingId: 'east-bridge', plot: [1, 5] } as const;
+    const bridge = {
+      instanceId: 'bridge',
+      buildingId: 'east-bridge',
+      plot: [1, 5] as [number, number],
+    };
     await services.store.append('building.placed', bridge, by);
     await services.store.append('building.upgraded', { instanceId: 'bridge', level: 2 }, by);
   }
