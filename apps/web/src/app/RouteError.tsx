@@ -32,11 +32,16 @@ export function RouteError() {
   // A part that could not be imported (a deploy since the page opened): reload once, quietly.
   const [reloading, setReloading] = useState(() => reloadsFor(error));
   useEffect(() => {
-    // The blank screen offers nothing to press: nothing leaves it while the server is asked.
-    if (reloading)
+    // While the server is asked (4 s at most) the screen is blank. A route left meanwhile (the
+    // browser's Back) is never reloaded by a late answer.
+    let live = reloading;
+    if (live)
       void canReach().then((ok) => {
-        if (!(ok && reloadOnce())) setReloading(false);
+        if (live && !(ok && reloadOnce())) setReloading(false);
       });
+    return () => {
+      live = false;
+    };
   }, [reloading]);
   const detail = error instanceof Error ? error.message : String(error ?? '');
   if (reloading) return <main className="min-h-dvh w-full bg-sand" data-testid="route-reloading" />;

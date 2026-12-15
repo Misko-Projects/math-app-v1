@@ -14,9 +14,9 @@ export const RELOAD_SPACING_MS = 10 * 60_000;
 /**
  * A module that could not be imported: WebKit ("Importing a module script failed"), Chromium
  * ("Failed to fetch dynamically imported module"), Firefox ("error loading dynamically imported
- * module").
+ * module"), and a part's stylesheet that could not be loaded (Vite: "Unable to preload CSS").
  */
-const MODULE_FAILED = /Importing a module script failed|dynamically imported module/i;
+const MODULE_FAILED = /script failed|imported module|preload CSS/i;
 
 export interface ReloadEnv {
   storage: Pick<Storage, 'getItem' | 'setItem'>;
@@ -35,13 +35,13 @@ const browserEnv = (): ReloadEnv => ({
 
 /** Whether this route error may reload the page by itself (`canReach` decides the rest). */
 export function reloadsFor(error: unknown, env?: ReloadEnv): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? '');
-  if (!MODULE_FAILED.test(message)) return false;
+  // An error's message, or what was thrown (a string, say).
+  if (!MODULE_FAILED.test(String((error as Error | undefined)?.message ?? error))) return false;
   try {
     const e = env ?? browserEnv();
     if (!e.online && !e.controlled) return false;
-    const last = Number(e.storage.getItem(RELOAD_MARK) ?? Number.NEGATIVE_INFINITY);
-    return !(e.now - last < RELOAD_SPACING_MS);
+    // No mark reads as 0, long ago; a mark that is not a time (NaN) never holds a reload back.
+    return !(e.now - Number(e.storage.getItem(RELOAD_MARK)) < RELOAD_SPACING_MS);
   } catch {
     return false;
   }
@@ -49,21 +49,23 @@ export function reloadsFor(error: unknown, env?: ReloadEnv): boolean {
 
 /**
  * Never reload into nothing: with a service worker the page opens offline; without one the
- * server must answer first (a tablet on Wi-Fi without internet still says it is online).
+ * server must answer first, within `wait` ms (a tablet on Wi-Fi without internet still says it is
+ * online, and a stalled request would keep the error screen's buttons hidden).
  */
-export async function canReach(controlled?: boolean): Promise<boolean> {
-  if (controlled ?? Boolean(navigator.serviceWorker?.controller)) return true;
+export async function canReach(wait = 4000): Promise<boolean> {
+  if (navigator.serviceWorker?.controller) return true;
   try {
-    return (await fetch('/', { method: 'HEAD', cache: 'no-store' })).ok;
+    const signal = AbortSignal.timeout(wait);
+    return (await fetch('/', { method: 'HEAD', cache: 'no-store', signal })).ok;
   } catch {
     return false;
   }
 }
 
 /** Marks the tab and reloads it; false (no reload) when the mark can't be stored. */
-export function reloadOnce(storage?: Pick<Storage, 'setItem'>): boolean {
+export function reloadOnce(): boolean {
   try {
-    (storage ?? sessionStorage).setItem(RELOAD_MARK, String(Date.now()));
+    sessionStorage.setItem(RELOAD_MARK, String(Date.now()));
   } catch {
     return false;
   }

@@ -41,6 +41,45 @@ describe('<RouteError>', () => {
     }
   });
 
+  it('a route left while the server is asked is never reloaded by a late answer', async () => {
+    sessionStorage.removeItem(RELOAD_MARK);
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    try {
+      const router = createMemoryRouter(
+        [
+          {
+            path: '/',
+            element: <p>the island</p>,
+            errorElement: <RouteError />,
+          },
+          {
+            path: '/parent',
+            errorElement: <RouteError />,
+            lazy: () => Promise.reject(new TypeError('Importing a module script failed.')),
+          },
+        ],
+        { initialEntries: ['/', '/parent'], initialIndex: 1 },
+      );
+      render(<RouterProvider router={router} />);
+      expect(await screen.findByTestId('route-reloading')).toBeTruthy();
+      // The child goes back to the island; then the server answers.
+      await router.navigate(-1);
+      expect(await screen.findByText('the island')).toBeTruthy();
+      answer(new Response(null, { status: 200 }));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows the screen at once for any other error, without reloading', async () => {
     sessionStorage.removeItem(RELOAD_MARK);
     const router = createMemoryRouter(

@@ -64,7 +64,8 @@ function measure(page: Page): Promise<{ buttons: Measured[]; discs: Measured[] }
     };
     const one = (el: Element): Measured | null => {
       const button = box(el.getBoundingClientRect());
-      if (button.right - button.left === 0) return null;
+      // Not laid out, or a card's hidden measuring copy (`data-ghost`): not what the child sees.
+      if (button.right - button.left === 0 || el.closest('[data-ghost]')) return null;
       const name =
         el.getAttribute('data-testid') ??
         el.getAttribute('aria-label') ??

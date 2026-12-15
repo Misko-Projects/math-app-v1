@@ -30,6 +30,8 @@ const FAILED = [
   new TypeError('Importing a module script failed.'),
   new TypeError('Failed to fetch dynamically imported module: https://x.test/assets/area-1.js'),
   new TypeError('error loading dynamically imported module: https://x.test/assets/area-1.js'),
+  // A lazy part's stylesheet (the Book's) that the host no longer serves: Vite's preload error.
+  new Error('Unable to preload CSS for /assets/CollectionBook-1.css'),
 ];
 
 /** Makes reading `window.sessionStorage` itself throw, as a browser policy can. */
@@ -78,12 +80,14 @@ describe('reloadsFor: a part that failed to import after a deploy (#36)', () => 
     };
     expect(reloadsFor(FAILED[0], env({ storage: blocked }))).toBe(false);
     // The mark can't be stored (a full storage): no reload, so the screen shows instead.
-    const full = {
-      setItem: () => {
-        throw new Error('QuotaExceededError');
-      },
-    };
-    expect(reloadOnce(full)).toBe(false);
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    });
+    try {
+      expect(reloadOnce()).toBe(false);
+    } finally {
+      full.mockRestore();
+    }
   });
 
   it('never throws when reading sessionStorage itself is denied', () => {
@@ -104,16 +108,30 @@ describe('canReach: the reload must have something to load (#36)', () => {
   it('is true with a service worker, without asking the server', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    expect(await canReach(true)).toBe(true);
+    vi.stubGlobal('navigator', { serviceWorker: { controller: {} } });
+    expect(await canReach()).toBe(true);
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it('asks the server otherwise: Wi-Fi without internet still says it is online', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
-    expect(await canReach(false)).toBe(true);
+    expect(await canReach()).toBe(true);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
-    expect(await canReach(false)).toBe(false);
+    expect(await canReach()).toBe(false);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Load failed')));
-    expect(await canReach(false)).toBe(false);
+    expect(await canReach()).toBe(false);
+  });
+
+  it('gives up on a server that never answers, so the error screen shows', async () => {
+    // A stalled request: it settles only when its signal aborts.
+    const stalled = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+        }),
+    );
+    vi.stubGlobal('fetch', stalled);
+    expect(await canReach(20)).toBe(false);
+    expect(stalled).toHaveBeenCalledTimes(1);
   });
 });
