@@ -109,7 +109,10 @@ export const Move: Story = {
       await expect(Math.abs(hop.left + hop.width / 2 - (n.left + n.width / 2))).toBeLessThan(1);
       await expect(hop.bottom).toBeLessThanOrEqual(n.top + 1);
       const arc = m.querySelector<SVGElement>('.ni-spoken__arc');
-      if (arc) await expect(Number.parseFloat(getComputedStyle(arc).strokeWidth)).toBeGreaterThanOrEqual(2.5);
+      if (arc)
+        await expect(Number.parseFloat(getComputedStyle(arc).strokeWidth)).toBeGreaterThanOrEqual(
+          2.5,
+        );
     }
   },
 };

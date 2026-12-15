@@ -104,11 +104,13 @@ const STAYS_SPOKEN: Record<string, { reason: string; said: (item: GeneratedItem)
     ],
   },
   'ALG.02.t1': {
-    reason: 'the said number is how many taps, not a number on the chart; "3" beside a square reads as "3 and a blank"',
+    reason:
+      'the said number is how many taps, not a number on the chart; "3" beside a square reads as "3 and a blank"',
     said: (item) => saidNumbers(item.prompt.text),
   },
   'ALG.03.t1': {
-    reason: 'the said number is how many taps, not a number on the chart; "2" beside a square reads as "2 and a blank"',
+    reason:
+      'the said number is how many taps, not a number on the chart; "2" beside a square reads as "2 and a blank"',
     said: (item) => saidNumbers(item.prompt.text),
   },
   'MUL.11.t1': {
