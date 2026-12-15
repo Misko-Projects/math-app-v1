@@ -260,7 +260,8 @@ const frames = (n: number) =>
     step(n);
   });
 
-type Composed = ReturnType<typeof composeStories>[string];
+/** A composed story: drawn as a component, with its parameters. */
+type Composed = { parameters?: { ui?: unknown } };
 
 const meta = {
   title: 'Audits/Kindergarten words',
