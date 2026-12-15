@@ -3,7 +3,7 @@
 
 import { createAudioManager } from '@number-island/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inTurn } from './inTurn';
+import { afterRead, CARD_MAX_MS, inTurn } from './inTurn';
 
 afterEach(() => vi.useRealTimers());
 
@@ -69,6 +69,23 @@ describe('inTurn: what the home starts by itself waits its turn and is said to i
     await run(5000);
     expect(log.at(-1)).toBe('ui.b:done');
     expect(log).toContain('ui.tap:done');
+  });
+
+  it('a card gone by its cap before its turn came never says its line, even later', async () => {
+    const { audio, log, say, run } = await voice();
+    // A reading ahead that lasts 12 s (longer than any card stays).
+    inTurn(audio, async () => {
+      await say('ui.a');
+      await new Promise((r) => setTimeout(r, 11_000));
+      await say('ui.a2');
+    });
+    const card = inTurn(audio, () => say('ui.card'));
+    const gone = vi.fn();
+    afterRead(card, 4000, gone);
+    await run(CARD_MAX_MS + 10);
+    expect(gone).toHaveBeenCalledTimes(1);
+    await run(10_000);
+    expect(log).toEqual(['ui.a:done', 'ui.a2:done']);
   });
 
   it('a turn dropped before it began is never said; the next one is', async () => {

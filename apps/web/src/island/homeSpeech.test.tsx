@@ -388,23 +388,49 @@ describe('the child’s own tap still cuts; a line whose reason has gone is neve
   });
 
   it('closed by a tap during its tuck, as “We did it!” ends: the hello never starts', async () => {
-    // With motion the card tucks away for 450 ms before it goes (jsdom has no animate).
+    const { log, said, finishBuild } = await building();
+    // With motion the card tucks away for 450 ms before it goes (jsdom has no animate). Set after
+    // `building()`, whose `arrive()` replaces the restore chain.
     const proto = HTMLElement.prototype as { animate?: unknown };
-    proto.animate = () => ({});
+    const animate = vi.fn(() => ({}));
+    proto.animate = animate;
     const prev = restore;
     restore = () => {
       delete proto.animate;
       prev();
     };
-    const { log, said, finishBuild } = await building();
     const before = log.length;
     finishBuild();
     await until(() => said().includes('ui.build.done:saying'));
     // "We did it!" (0.9 s) ends while the card is still tucking away.
     await run(700);
     fireEvent.click(screen.getByTestId('arrival'));
+    expect(animate).toHaveBeenCalled();
     await run(8000);
     expect(said().slice(before)).toEqual(['ui.build.done:done']);
+  });
+
+  it('a gift opened while the guide speaks: the guide ends, then the gift’s line', async () => {
+    const { router, said, log } = await arrive(async (app) => {
+      await app.store.append(
+        'gift.left',
+        { giftId: 'g1', toChildId: CHILD_K, decorId: null, message: null },
+        { childId: null },
+      );
+    });
+    await until(planned);
+    await run(6000);
+    const before = log.length;
+    await backFromRequest(router, { mastered: ['CNT.04'] });
+    // The mastery card's lines, then the guide's greeting: the child opens the gift at once.
+    await until(() => said().includes('ui.island.hello:saying'), 30_000);
+    fireEvent.click(screen.getByTestId('gift-parcel'));
+    await until(() => said().includes('ui.gift.from-home:done'), 20_000);
+    const after = said().slice(before);
+    expect(after.filter((l) => !l.endsWith(':done'))).toEqual([]);
+    expect(after.indexOf('ui.island.hello:done')).toBeLessThan(
+      after.indexOf('ui.gift.from-home:done'),
+    );
   });
 
   it('“We did it!” waiting for its turn is not said once the child has left the island', async () => {

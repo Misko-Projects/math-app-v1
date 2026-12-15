@@ -589,18 +589,27 @@ function GiftCard({
       unwrapping = window.setTimeout(resolve, reduced ? 0 : UNWRAP_MS);
     });
     void unwrap.then(() => setOpen(true));
+    // Said once it has opened, in its turn (inTurn.ts): a line already being said (the guide's)
+    // ends first instead of being cut by the unwrapping. Gone before its turn, it says nothing.
+    let turn: Turn | null = null;
     void Promise.all([write, unwrap])
-      .then(async () => {
+      .then(() => {
         if (!audio || closed.current) return;
-        if (gift.message) await audio.sayText(gift.message);
-        else await audio.say('ui.gift.from-home');
-        // Where the decoration is, and whether the flower opens now: the Decorate button's own
-        // check, read as the line is said (the session's time may have run out meanwhile).
-        if (gift.decorId && !closed.current)
-          await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
+        turn = inTurn(audio, async () => {
+          if (closed.current) return;
+          if (gift.message) await audio.sayText(gift.message);
+          else await audio.say('ui.gift.from-home');
+          // Where the decoration is, and whether the flower opens now: the Decorate button's own
+          // check, read as the line is said (the session's time may have run out meanwhile).
+          if (gift.decorId && !closed.current)
+            await audio.say(canDecorate() ? 'ui.gift.placed' : 'ui.gift.placed-later');
+        });
       })
       .catch(() => {});
-    return () => window.clearTimeout(unwrapping);
+    return () => {
+      window.clearTimeout(unwrapping);
+      turn?.drop();
+    };
   }, []);
 
   const replay = () => {

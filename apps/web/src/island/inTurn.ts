@@ -24,11 +24,14 @@ export const CARD_MAX_MS = 10_000;
 
 /**
  * A card's own timer: `go` once `ms` have passed and the card's `turn` has ended (picture and
- * words stay together), or at CARD_MAX_MS whatever. Returns the cancel.
+ * words stay together), or at CARD_MAX_MS whatever, its turn dropped if it has not begun. Returns
+ * the cancel.
  */
 export function afterRead(turn: Turn | null, ms: number, go: () => void): () => void {
   let live = true;
+  // Going by itself: a line still waiting never starts (one already speaking ends as it is).
   const once = () => {
+    turn?.drop();
     if (live) go();
     live = false;
   };
