@@ -339,8 +339,17 @@ test.describe('pictures a child reads without a caption', { tag: '@smoke' }, () 
       const controls = await inked(page, 'dialog[open] .ni-sheet__header .ni-iconbtn');
       expect(controls.length).toBe(3);
       wrong.push(...offRule(controls, true));
+      // Three different pictures: the close cross is not the pager's back arrow.
+      const header = await page
+        .locator('dialog[open] .ni-sheet__header .ni-iconbtn svg')
+        .evaluateAll((svgs) => svgs.map((s) => s.innerHTML));
+      expect(new Set(header).size).toBe(3);
+      // Every card on the page shows its building.
       const thumbs = await inked(page, '[data-testid="build-sheet"] button:has([data-building])');
       expect(thumbs.length).toBeGreaterThan(0);
+      expect(thumbs.length).toBe(
+        await page.locator('[data-testid="build-sheet"] [data-card]').count(),
+      );
       wrong.push(...offRule(thumbs, false));
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('build-sheet')).toHaveCount(0);
