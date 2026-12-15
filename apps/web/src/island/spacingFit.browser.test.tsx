@@ -294,7 +294,9 @@ function bandProblems(what: string): { out: string[]; air: number } {
   for (const band of home.querySelectorAll('[data-part="wave-band"]')) {
     const [fill, stitch] = Array.from(band.children);
     if (!fill || !stitch) continue;
-    const span = { ...box(fill), bottom: Math.max(box(stitch).bottom, box(fill).top) };
+    // Its scallops' tops to its stitched line's bottom (a DOMRect's fields do not spread).
+    const f = box(fill);
+    const span = { ...grow(f, 0), bottom: Math.max(box(stitch).bottom, f.top) };
     if (span.top < H) spans.push(span);
   }
   let air = Number.POSITIVE_INFINITY;
