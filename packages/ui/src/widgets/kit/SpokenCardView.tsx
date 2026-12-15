@@ -99,7 +99,7 @@ function SpokenTokenView({
     case 'money':
       return (
         <span className="ni-spoken__row">
-          <CoinArt kind="quarter" quarterPx={24} className="ni-spoken__coin" />
+          <CoinArt kind="quarter" quarterPx={34} className="ni-spoken__coin" />
           {numeral}
         </span>
       );
@@ -115,13 +115,16 @@ function SpokenTokenView({
   }
 }
 
-/** A bold hop: a stitched arc 12 px high with a solid head on the way it goes (#234's hop). */
+/**
+ * The hop: number-line-jump's hop-button glyph (its HopArrow: a solid arc and a solid head, the
+ * same paths), cropped to its ink so it sits low over the number, pointing the way it goes.
+ */
 function HopPicture({ back }: { back: boolean }) {
   return (
-    <svg className="ni-spoken__hop" viewBox="0 0 40 16" aria-hidden="true">
-      <g transform={back ? 'translate(40 0) scale(-1 1)' : undefined}>
-        <path d="M4 14.5 Q18 -8 31 11" className="ni-spoken__arc" />
-        <path d="M34 15 L25.5 11.5 L33 6 Z" className="ni-spoken__tip" />
+    <svg className="ni-spoken__hop" viewBox="3 10 50 25" aria-hidden="true">
+      <g transform={back ? 'translate(56 0) scale(-1 1)' : undefined}>
+        <path d="M6 32C12 12 34 6 46 22" className="ni-spoken__arc" />
+        <path d="M50 12 48 30 33 23Z" className="ni-spoken__tip" />
       </g>
     </svg>
   );
@@ -159,6 +162,7 @@ function PiecePicture({ pic }: { pic: 'rectangle' | 'square' }) {
         stroke={`var(--piece-${pic}-edge)`}
         strokeWidth="3"
       />
+      {pic === 'rectangle' ? <path d={`M${w / 2} 4.5v14`} className="ni-spoken__half" /> : null}
     </svg>
   );
 }

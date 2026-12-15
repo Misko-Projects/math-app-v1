@@ -108,12 +108,22 @@ export const Move: Story = {
       if (!hop || !n) throw new Error('a move without its hop or number');
       await expect(Math.abs(hop.left + hop.width / 2 - (n.left + n.width / 2))).toBeLessThan(1);
       await expect(hop.bottom).toBeLessThanOrEqual(n.top + 1);
-      const arc = m.querySelector<SVGElement>('.ni-spoken__arc');
-      if (arc)
-        await expect(Number.parseFloat(getComputedStyle(arc).strokeWidth)).toBeGreaterThanOrEqual(
-          2.5,
-        );
+      // The hop button's solid arc, drawn at least 3 px wide.
+      const arc = m.querySelector<SVGGraphicsElement>('.ni-spoken__arc');
+      const svg = arc?.ownerSVGElement;
+      if (!arc || !svg) throw new Error('a hop without its arc');
+      await expect(getComputedStyle(arc).strokeDasharray).toBe('none');
+      const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      await expect(
+        Number.parseFloat(getComputedStyle(arc).strokeWidth) * scale,
+      ).toBeGreaterThanOrEqual(3);
     }
+    // The clock face about the numerals' cap height.
+    const fontPx = Number.parseFloat(
+      getComputedStyle(card.querySelector('.ni-spoken__num') as Element).fontSize,
+    );
+    const clock = card.querySelector('[data-pic="clock"]')?.getBoundingClientRect();
+    await expect(clock?.width ?? 0).toBeGreaterThanOrEqual(fontPx * 0.6);
   },
 };
 
@@ -130,6 +140,17 @@ export const Money: Story = {
     const card = await expectCard(canvasElement, '79¢ $1.95');
     // The tray's silver coin (a quarter), never a copper one.
     await expect(card.querySelectorAll('[data-coin="quarter"]')).toHaveLength(2);
+    // A little over the numerals' cap height, with 6 px of felt above and below it.
+    const fontPx = Number.parseFloat(
+      getComputedStyle(card.querySelector('.ni-spoken__num') as Element).fontSize,
+    );
+    const c = card.getBoundingClientRect();
+    for (const coin of card.querySelectorAll('[data-coin="quarter"]')) {
+      const r = coin.getBoundingClientRect();
+      await expect(r.width).toBeGreaterThanOrEqual(fontPx * 0.8);
+      await expect(r.top - c.top).toBeGreaterThanOrEqual(15);
+      await expect(c.bottom - r.bottom).toBeGreaterThanOrEqual(15);
+    }
   },
 };
 
@@ -179,6 +200,21 @@ export const Sign: Story = {
     const card = await expectCard(canvasElement, '10 + ? = 100');
     // An equation stays one piece: no stitch inside it.
     await expect(card.querySelectorAll('.ni-spoken__sep')).toHaveLength(0);
+    // The same gap on each side of the "?".
+    const signs = [...card.querySelectorAll('.ni-spoken__sign')].map((s) =>
+      s.getBoundingClientRect(),
+    );
+    const nums = [...card.querySelectorAll('.ni-spoken__num')].map((n) =>
+      n.getBoundingClientRect(),
+    );
+    const q = signs[1];
+    if (!q) throw new Error('no "?"');
+    await expect(
+      Math.abs(q.left - (signs[0]?.right ?? 0) - ((signs[2]?.left ?? 0) - q.right)),
+    ).toBeLessThan(1);
+    await expect(
+      Math.abs((signs[0]?.left ?? 0) - (nums[0]?.right ?? 0) - (q.left - (signs[0]?.right ?? 0))),
+    ).toBeLessThan(1);
   },
 };
 
