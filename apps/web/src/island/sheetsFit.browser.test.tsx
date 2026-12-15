@@ -23,7 +23,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { AppProviders } from '@/app/AppServices';
 import { type AppServices, bootApp } from '@/app/boot/boot';
-import { CHILD_K, profile } from '@/data/store.test-support';
 import '@fontsource/andika/latin-400.css';
 import '@fontsource/andika/latin-700.css';
 import '@fontsource/baloo-2/latin-700.css';
@@ -102,8 +101,42 @@ async function show(grade: ChildProfile['grade'], named: boolean) {
   });
   app = services;
   const { familyId } = await services.store.device();
-  const me = { ...profile(CHILD_K, grade, 'Robin'), familyId, guide: 'shelly', avatarMade: true };
-  await services.store.putProfiles([me as ChildProfile]);
+  const me: ChildProfile = {
+    id: '019c0000-0000-7000-8000-0000000fb010',
+    familyId,
+    name: 'Robin',
+    birthYear: 2019,
+    grade,
+    advanced: false,
+    avatar: {
+      skinTone: 's03',
+      faceShape: 'round',
+      hairStyle: 'short',
+      hairColor: 'brown',
+      eyeShape: 'round',
+      eyeColor: 'brown',
+      eyebrows: 'soft',
+      glasses: null,
+      freckles: false,
+      beautyMark: false,
+      top: 'tee',
+      topColor: 'blue',
+      bottom: 'shorts',
+      bottomColor: 'green',
+      shoes: 'sneakers',
+      shoesColor: 'red',
+      hat: null,
+      accessory: null,
+      buddy: 'nib',
+    },
+    picturePasswordHash: null,
+    guide: 'shelly',
+    avatarMade: true,
+    skipPlacement: true,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  await services.store.putProfiles([me]);
   const by = { childId: me.id };
   // Piles too big for one page in kindergarten's ten-frames (36 frames of stone).
   const materials = { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
