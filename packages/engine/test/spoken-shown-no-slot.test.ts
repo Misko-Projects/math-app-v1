@@ -51,6 +51,13 @@ const NOT_YET_SHOWN = [
 ];
 const SEEDS = 120;
 
+/**
+ * Text mode shows the prompt's words and no card, so each number on a (b) card must be in those
+ * words as a numeral. These say one as a word ("ten") and show it only on the card in K mode.
+ */
+const TEXT_SAYS_A_WORD = ['CPS.04.t2', 'CPS.11.t3'];
+const textWords = new Set<string>();
+
 /** The formats with no picture slot that this PR's card does not serve (they draw their numbers). */
 const OTHER_NO_SLOT = [
   'area-tiles',
@@ -150,6 +157,8 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
         expect(SPOKEN_CARD_FORMATS as readonly string[]).toContain(t.format);
         // "ten" said as a word is 10 on the card ("Slide ten on top and 6 below": "10 + 6").
         const saidOrWord = /\bten\b/i.test(item.prompt.text) ? [...said, '10'] : said;
+        // Text mode: the words carry the numerals the card would show.
+        if (cardNumbers(card).some((n) => !said.includes(n))) textWords.add(t.id);
         for (const n of cardNumbers(card)) {
           expect(saidOrWord, `${t.id} seed ${item.seed}: the card's ${n} is not said`).toContain(n);
         }
@@ -168,8 +177,7 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
         // Once its numbers are on screen, it leaves the list: the list only shrinks.
         expect(unshown, `${t.id}: now shows what it says; take it off the list`).toBeGreaterThan(0);
         expect(row.proposal, `${t.id}: a proposal for its card`).toBeTruthy();
-      }
-      else if (row.group === 'b') expect(carded, `${t.id}: a card on every seed`).toBe(SEEDS);
+      } else if (row.group === 'b') expect(carded, `${t.id}: a card on every seed`).toBe(SEEDS);
       else expect(carded, `${t.id}: group ${row.group} has no card`).toBe(0);
       if (row.group === 'c') expect(STAYS_SPOKEN[t.id]).toBeDefined();
     });
@@ -189,6 +197,10 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
     }
   });
 
+  it('in text mode the words of the prompt show every number the card would (no number words)', () => {
+    expect([...textWords].sort()).toEqual(TEXT_SAYS_A_WORD);
+  });
+
   it('the templates not yet shown, by id (the next pull request only shortens this list)', () => {
     const notYet = Object.entries(NO_SLOT_AUDIT)
       .filter(([, r]) => r.notYet)
@@ -204,7 +216,7 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
   });
 });
 
-describe('K27: the card schema rejects what the rail cannot draw', () => {
+describe('K27: the card schema rejects what the card cannot draw', () => {
   const ok = (card: unknown) => spokenCardSchema.safeParse(card).success;
   it('takes the widest cards the content makes', () => {
     expect(ok(spokenCard('{n} {place}', { n: 587236, place: 100000 }))).toBe(true);

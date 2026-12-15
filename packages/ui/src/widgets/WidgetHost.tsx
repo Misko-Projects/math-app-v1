@@ -190,34 +190,15 @@ export function WidgetHost({
       data-tier={tier}
       data-registered={loader ? 'true' : 'false'}
       data-check-locked={checkLocked ? 'true' : undefined}
-      data-spoken={config.said ? '' : undefined}
       onPointerDownCapture={(e) => input(e.target)}
       onClickCapture={(e) => input(e.target)}
       onKeyDownCapture={(e) => input(e.target, e.key)}
     >
       <CheckLockContext.Provider value={checkLocked}>
         <GroupThousandsContext.Provider value={config.groupThousands === true}>
-          {config.said ? (
-            // K27 (#240): the numbers the prompt says, on a card in the rail beside the work area
-            // (the same place in every format without a picture slot); the widget gets the rest.
-            <>
-              <div className="ni-widget__rail">
-                <Suspense fallback={null}>
-                  <SpokenCardView card={config.said} />
-                </Suspense>
-              </div>
-              <div className="ni-widget__work">{body}</div>
-            </>
-          ) : (
-            body
-          )}
+          {body}
         </GroupThousandsContext.Provider>
       </CheckLockContext.Provider>
     </div>
   );
 }
-
-/** The card is drawn only by formats without a picture slot: its code loads with the first one. */
-const SpokenCardView = lazy(() =>
-  import('./kit/SpokenCardView').then((m) => ({ default: m.SpokenCardView })),
-);

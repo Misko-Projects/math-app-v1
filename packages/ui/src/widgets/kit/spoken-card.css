@@ -1,19 +1,21 @@
 /*
- * K27 (#240): the spoken-number card (SpokenCardView). The skip rule's sunshine felt tag (#234):
- * stitched edge, flat (no shadow, no lift, no press state), so it reads as a sign, not a key.
- * Numerals keep K26's floors: 34 px at 960 × 600, 40 px from 1180 × 820; kindergarten mode, where
- * the card stands in for the prompt's words, reaches 48 px at 1280 × 800. Text mode keeps the card
- * at the floors, smaller than the prompt it repeats.
+ * K27 (#240): the spoken-number card (SpokenCardView), in the play screen's top bar 12 px right of
+ * the speaker bubble, on one line. The skip rule's sunshine felt tag (#234): stitched edge, flat
+ * (no shadow, no lift, no press state), so it reads as a sign, not a key. Numerals keep K26's
+ * floors: 34 px at 960 × 600, 40 px from 1180 × 820. At most 80 px tall, so it stands 8 px clear
+ * inside the 96 px bar (a move's hop over its numeral included) and never makes the bar taller.
  */
 .ni-spoken {
   --spoken-num: clamp(34px, 5vmin, 40px);
   position: relative;
   display: inline-flex;
-  flex-direction: column;
+  flex: none;
+  flex-direction: row;
   align-items: flex-end;
-  gap: 6px;
+  gap: 12px;
   box-sizing: border-box;
-  padding: 10px 14px 12px;
+  margin-inline: 12px 8px;
+  padding: 6px 14px 8px;
   border: 3px solid var(--color-sunshine-deep);
   border-radius: var(--radius-pebble);
   background:
@@ -24,9 +26,6 @@
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
-}
-[data-age-mode="k"] .ni-spoken {
-  --spoken-num: clamp(34px, 6vmin, 48px);
 }
 .ni-spoken::before {
   content: "";
@@ -64,8 +63,8 @@
   align-items: center;
 }
 .ni-spoken__hop {
-  width: calc(var(--spoken-num) * 1.25);
-  height: calc(var(--spoken-num) * 0.42);
+  width: calc(var(--spoken-num) * 1.1);
+  height: calc(var(--spoken-num) * 0.36);
   overflow: visible;
 }
 .ni-spoken__arc,

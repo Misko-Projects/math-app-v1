@@ -118,7 +118,7 @@ export const spokenTokenSchema = z.union([
 ]);
 assertType<Equals<z.infer<typeof spokenTokenSchema>, SpokenToken>>(true);
 
-/** Rejects a card the rail cannot draw: empty, too many tokens or numbers, or too wide. */
+/** Rejects a card the top bar cannot draw: empty, too many tokens or numbers, or too wide. */
 export const spokenCardSchema = z
   .object({ tokens: z.array(spokenTokenSchema).min(1).max(SPOKEN_CARD_LIMITS.tokens) })
   .refine((c) => c.tokens.filter((k) => k.t !== 'sign').length <= SPOKEN_CARD_LIMITS.numbers, {

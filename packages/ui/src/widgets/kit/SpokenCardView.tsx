@@ -8,13 +8,14 @@ import './spoken-card.css';
 /**
  * K27 (#240): the spoken-number card. A format without a picture slot shows here the numbers its
  * prompt says ("+7", "46", "79¢", "6:55"), in the prompt's own form and never the finished state.
- * WidgetHost draws it in the rail beside the work area, the same place in every format.
+ * The play screen draws it beside the speaker bubble while the prompt's words are not on screen
+ * (`SpokenNumberCard`).
  *
  * A flat sunshine felt tag with the kit's stitch (as the rule and "around" tags): no lift, no press
- * state, not focusable, so it reads as a sign and never as a key. One line per number, a sign on
- * the line of the number after it ("84", "− 56", "= ?"). Pictures, never words: a move's hop points
- * its way (right for +, left for −); minutes add a small clock, money a coin, a count the shape it
- * counts. Its accessible name is the card as written, once.
+ * state, not focusable, so it reads as a sign and never as a key. One line: each number with the
+ * signs before it ("84 − 56 = ?"). Pictures, never words: a move's hop points its way (right for
+ * +, left for −); minutes add a small clock, money a coin, a count the shape it counts. Its
+ * accessible name is the card as written, once.
  */
 export function SpokenCardView({ card }: { card: SpokenCard }) {
   const t = useNarrationText();
@@ -45,7 +46,7 @@ export function SpokenCardView({ card }: { card: SpokenCard }) {
   );
 }
 
-/** The card's lines: each holds one number (or "?") and the signs before it. */
+/** The card's groups, in one line: each holds one number (or "?") and the signs before it. */
 export function spokenLines(tokens: readonly SpokenToken[]): SpokenToken[][] {
   const lines: SpokenToken[][] = [];
   let line: SpokenToken[] = [];

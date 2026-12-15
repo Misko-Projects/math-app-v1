@@ -33,6 +33,7 @@ import {
   ReplayButton,
   ShoreSky,
   SpeechBubble,
+  SpokenNumberCard,
   useGuide,
   useNarrationText,
   VisuallyHidden,
@@ -237,6 +238,9 @@ export function PlayItemScreen({
                   <SpeechBubble say={item.prompt.narration} vars={item.prompt.vars} tail="left" />
                 )}
               </div>
+              {/* K27 (#240): the numbers the prompt says, beside the speaker, while its words are
+                  not on screen; it stays through the feedback lines, the hints and a lesson. */}
+              <SpokenNumberCard card={item.widget.said} />
               {helper}
             </div>
           )}
