@@ -393,12 +393,7 @@ export function chartGeometry(chart: ChartSpec, opts: ChartLayoutOptions): Chart
     const symCols = Math.round(top / scale);
     const sgap = 6;
     // A picture graph's row holds every symbol at MARK_MIN_PX: a narrower box widens the chart.
-    // With a key its tiles wrap at five (below), so a line holds five, 4 px apart (#239: counting
-    // all ten widened a number pad's picture graph at 960 × 600 and drew it under the counted bar).
-    const lineCols = chart.kind === 'picture' && scale !== 1 ? Math.min(5, symCols) : symCols;
-    const lineGap = chart.kind === 'picture' && scale !== 1 ? 4 : sgap;
-    const symRowW =
-      chart.kind === 'picture' ? lineCols * MARK_MIN_PX + (lineCols - 1) * lineGap : 0;
+    const symRowW = chart.kind === 'picture' ? symCols * MARK_MIN_PX + (symCols - 1) * sgap : 0;
     const plot = { x: plotX, y: y0, w: Math.max(40, symRowW, plotR - plotX), h: rowsH };
     const width = Math.max(o.width, plot.x + plot.w + (o.width - plotR));
     // Bars: the axis runs to a labelled tick (the last numeral is centred on the plot's end).
