@@ -70,6 +70,35 @@ type Config = ConfigFor<'clock-set'>;
 type Hand = 'hour' | 'minute';
 type Item = 'hand-minute' | 'hand-hour';
 
+/**
+ * The picture on a hand's button (#36): the hand alone, upright and centred, as the face draws it
+ * (ClockView): the long hand a slim sea-blue needle, the short hand a broad ink arrow, each on the
+ * coral pin. They differ in length and in width, not only in colour.
+ */
+export function HandIcon({ hand }: { hand: Hand }) {
+  const long = hand === 'minute';
+  const color = long ? 'var(--color-sea-deep)' : 'var(--color-ink)';
+  return (
+    <svg className="ni-cset__handicon" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <path
+        d={long ? 'M18 33V9.5L20 3l2 6.5V33Z' : 'M12 29V16L20 6l8 10v13Z'}
+        fill={color}
+        stroke={color}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx="20"
+        cy={long ? 33 : 29}
+        r="5"
+        fill="var(--color-coral)"
+        stroke="var(--color-ink)"
+        strokeWidth="2.5"
+      />
+    </svg>
+  );
+}
+
 /** Degrees clockwise from 12 of a point relative to the face's centre. */
 const angleOf = (dx: number, dy: number) => ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
 
@@ -422,24 +451,7 @@ export function ClockSetWidget({
             .join(' ')}
           data-hand={hand}
         >
-          <svg
-            className="ni-cset__handicon"
-            viewBox="0 0 40 40"
-            aria-hidden="true"
-            focusable="false"
-          >
-            {hand === 'minute' ? (
-              <path d="M6 34L31 9" className="ni-cset__icon-minute" />
-            ) : (
-              <path d="M10 30L23 17" className="ni-cset__icon-hour" />
-            )}
-            <circle
-              cx={hand === 'minute' ? 6 : 10}
-              cy={hand === 'minute' ? 34 : 30}
-              r="4"
-              className="ni-cset__icon-pin"
-            />
-          </svg>
+          <HandIcon hand={hand} />
           {/* `ni-pick__face`: the kit's invite hand keeps clear of the name (INVITE_GLYPH_SELECTOR). */}
           <span className="ni-pick__face ni-cset__handlabel">{handName(hand)}</span>
         </span>

@@ -27,6 +27,7 @@ import { useWidgetDemo } from '../demo';
 import { CheckButton, type PadKey, useAlive, useDemoPause, useSubmitGuard } from '../kit';
 import { BoxEntry, enteredValues } from '../kit/BoxEntry';
 import { useInviteHand } from '../kit/inviteHand';
+import { PlusMinus } from '../kit/Stepper';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
 import './perimeter-walk.css';
@@ -1271,7 +1272,10 @@ export function placeCrowdedLeaders(
   return null;
 }
 
-/** One fewer / one more column (or row): two target-size buttons either side of an arrow. */
+/**
+ * One fewer / one more column (or row): two target-size buttons either side of an arrow, each with
+ * the kit Stepper's bold minus or plus (#36).
+ */
 function Stepper({
   dim,
   less,
@@ -1302,7 +1306,9 @@ function Stepper({
         disabled={disabled || value <= 1}
         onClick={() => onStep(-1)}
       >
-        <span className="ni-btn__label">−</span>
+        <span className="ni-pad__icon">
+          <PlusMinus plus={false} />
+        </span>
       </button>
       <svg
         className="ni-pwalk__step-arrow"
@@ -1332,7 +1338,9 @@ function Stepper({
         disabled={disabled || value >= max}
         onClick={() => onStep(1)}
       >
-        <span className="ni-btn__label">+</span>
+        <span className="ni-pad__icon">
+          <PlusMinus plus />
+        </span>
       </button>
     </div>
   );

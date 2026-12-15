@@ -214,7 +214,8 @@ for (const [width, height, child] of [
     page,
   }) => {
     // Every page of the sheet is measured until it settles: 7 s here, but 20–29 s on a loaded CI
-    // runner, at the edge of the 30 s default (#252 timed out at 38 s). More time, same checks.
+    // runner, at the edge of the 30 s default (#252 timed out at 38 s; #253 at 36–38 s). More
+    // time, same checks.
     test.slow();
     await page.setViewportSize({ width, height });
     await openIsland(page, { stone: 7, light: 3 }, child);
@@ -235,6 +236,8 @@ for (const [width, height, child] of [
 test('the build sheet fits 960 × 600 with a three-line upgrade ready (Ben, grade 2)', async ({
   page,
 }) => {
+  // Measures every page of the sheet, as the fits above: 22–29 s on a CI runner.
+  test.slow();
   await page.setViewportSize({ width: 960, height: 600 });
   await seedLocalChild(page, READER);
   await seedLocalEvents(page, [

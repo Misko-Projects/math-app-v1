@@ -12,6 +12,12 @@ import { paint } from '../core/paint';
 
 export const TREAT_DESIGN = { width: 80, height: 80 } as const;
 
+/**
+ * How far down the closed drawings sit in their 80 × 80 design (art units): the home button shows
+ * them with their ink centred in the box (#36); the open drawings fill their cards as drawn.
+ */
+const CLOSED_LIFT = { gift: 5.45, chest: 4.9 } as const;
+
 const stitch = { fill: 'none', strokeDasharray: '3 2.4', strokeLinecap: 'round' } as const;
 
 export interface GiftParcelArtProps extends ArtProps {
@@ -24,6 +30,7 @@ export function GiftParcelArt({ open = false, ...art }: GiftParcelArtProps) {
     <ArtSvg
       width={TREAT_DESIGN.width}
       height={TREAT_DESIGN.height}
+      originY={open ? 0 : CLOSED_LIFT.gift}
       {...art}
       className={art.className ? `ni-felt-art ${art.className}` : 'ni-felt-art'}
       rootProps={{ 'data-art': 'gift-parcel', 'data-open': String(open) }}
@@ -123,6 +130,7 @@ export function TreasureChestArt({ open = false, ...art }: TreasureChestArtProps
     <ArtSvg
       width={TREAT_DESIGN.width}
       height={TREAT_DESIGN.height}
+      originY={open ? 0 : CLOSED_LIFT.chest}
       {...art}
       className={art.className ? `ni-felt-art ${art.className}` : 'ni-felt-art'}
       rootProps={{ 'data-art': 'treasure-chest', 'data-open': String(open) }}
