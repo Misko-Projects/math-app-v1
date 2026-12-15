@@ -390,13 +390,17 @@ export function ContainerArt({
  */
 const iconFelt = (fill: string, edge: string) =>
   ({
-    fill: `var(--color-${fill})`,
-    stroke: `var(--color-${edge})`,
+    fill: fill.startsWith('var(') ? fill : `var(--color-${fill})`,
+    stroke: edge.startsWith('var(') ? edge : `var(--color-${edge})`,
     strokeWidth: 7,
     paintOrder: 'stroke',
   }) as const;
 
-/** Each container drawn for a 36–44 px icon (not the group's art shrunk): thick felt edges only. */
+/**
+ * Each container drawn for a 36–44 px icon (not the group's art shrunk): thick felt edges only, in
+ * the fill and edge tokens of the container it adds to the scene (#36), so the button shows the
+ * thing it adds.
+ */
 const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
   raft: (
     <>
@@ -419,15 +423,23 @@ const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
       <path d="M11 24c0-10 6-15 11-15s11 5 11 15" stroke="var(--color-wood-deep)" strokeWidth="4" />
       <path
         d="M3 23h38l-4 17c-.6 2.6-2.4 4-5 4H12c-2.6 0-4.4-1.4-5-4Z"
-        {...iconFelt('wood', 'wood-deep')}
+        {...iconFelt('sunshine', 'sun-deep')}
       />
-      <path d="M6 32h32" stroke="var(--color-wood-deep)" strokeWidth="3.5" />
+      <path d="M6 32h32" stroke="var(--color-sun-deep)" strokeWidth="3.5" />
     </>
   ),
   plate: (
     <>
-      <ellipse cx="22" cy="32" rx="19" ry="11" {...iconFelt('paper', 'sun-deep')} />
-      <ellipse cx="22" cy="31" rx="11" ry="5.5" stroke="var(--color-sun)" strokeWidth="3.5" />
+      <ellipse cx="22" cy="32" rx="19" ry="11" {...iconFelt('cloud', 'var(--felt-edge)')} />
+      <ellipse
+        cx="22"
+        cy="31"
+        rx="11"
+        ry="5.5"
+        fill="var(--color-sky-light)"
+        stroke="var(--color-sky)"
+        strokeWidth="3.5"
+      />
     </>
   ),
   nest: (
