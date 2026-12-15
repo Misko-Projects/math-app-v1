@@ -4,7 +4,13 @@
 import { RECT_SIDE_MAX, type RectanglesSpec, stimulusSpecSchema } from '@number-island/shared';
 import { describe, expect, it } from 'vitest';
 import { BAR_ASKED_PARTS_MAX, describeBarModel, layoutBarModel, pieceNeed } from './barModel';
-import { describeRectangles, layoutRectangles, RECT_ASKED_PX, sidePx } from './rectangles';
+import {
+  describeRectangles,
+  layoutRectangles,
+  RECT_ASKED_PX,
+  RECT_PAIR_GAP,
+  sidePx,
+} from './rectangles';
 
 const t = (key: string, vars?: Record<string, string | number>) =>
   `${key}${vars ? JSON.stringify(vars) : ''}`;
@@ -54,7 +60,7 @@ describe('rectangles: not to scale, in order', () => {
     expect(checked).toBeGreaterThan(900);
   });
 
-  it('two rectangles: side by side, tops level, each side said once', () => {
+  it('two rectangles: side by side and apart, tops level, each side said once', () => {
     const spec: RectanglesSpec = {
       kind: 'rectangles',
       rects: [
@@ -65,7 +71,7 @@ describe('rectangles: not to scale, in order', () => {
     const l = layoutRectangles(spec);
     const [a, b] = l.rects as [(typeof l.rects)[0], (typeof l.rects)[0]];
     expect(a.y).toBe(b.y);
-    expect(a.x + a.w).toBe(b.x);
+    expect(b.x - (a.x + a.w)).toBe(RECT_PAIR_GAP);
     expect(l.labels.map((x) => x.text).sort()).toEqual(['10', '4', '6', '9']);
     expect(l.tag).toBeNull();
     expect(describeRectangles(spec, t)).toContain('ui.widget.rects.two');

@@ -50,6 +50,8 @@ const ASK_PART_GAP = 16;
 const TEXT_STEPS = 3;
 /** The least a picture is given before the whole question is scaled instead. */
 const MIN_PICTURE_H = 96;
+/** How far a rectangles picture may grow past its own size to fill its card (#239). */
+const RECT_MAX_SCALE = 1.6;
 /** The most a picture is given: 220 px over a sentence, else 300 px. */
 const PICTURE_H_MAX = 300;
 /**
@@ -728,7 +730,13 @@ export function NumberPadWidget({
         renderBlank={renderBlank}
       />
     ) : (
-      <Scaled maxWidth={Math.max(1, pictureBox.w)} maxHeight={Math.max(1, pictureBox.h)}>
+      <Scaled
+        maxWidth={Math.max(1, pictureBox.w)}
+        maxHeight={Math.max(1, pictureBox.h)}
+        // Rectangles (#239) are drawn small and not to scale: where there is room they grow to
+        // fill the picture's card, numerals and all.
+        maxScale={stimulus.kind === 'rectangles' ? RECT_MAX_SCALE : 1}
+      >
         <StimulusView
           spec={stimulus}
           maxWidth={Math.max(MIN_PICTURE_H, pictureBox.w)}

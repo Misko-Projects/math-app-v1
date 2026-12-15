@@ -160,6 +160,11 @@
   border-radius: 12px;
   background: var(--color-cloud);
 }
+/* A question's key tile holds its first row's picture, framed as every picture is (#239). */
+.ni-chart__keysprite:not([data-any]) > .ni-sprite {
+  width: 100%;
+  height: 100%;
+}
 .ni-chart__keytext {
   padding-top: 0.12em;
 }

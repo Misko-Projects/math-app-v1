@@ -350,6 +350,7 @@ export function StimulusView({
             // Its rows get the chart's top and bottom padding (4 px, not 12): two lines of five
             // pictures a row keep the counted bar in the number pad's box at 960 × 600.
             padY={spec.chart.kind === 'picture' ? 4 : undefined}
+            stimulus
           />
         </div>
       );

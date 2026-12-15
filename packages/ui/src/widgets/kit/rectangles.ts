@@ -17,6 +17,8 @@ export const RECT_TAG_GAP = 28;
 /** The "around" tag: its loop picture, a numeral, padding; one row tall. */
 export const RECT_TAG_H = 72;
 export const RECT_TAG_ICON = 44;
+/** Between two rectangles: a clear gap, so two pieces never read as one figure. */
+export const RECT_PAIR_GAP = 40;
 /** The drawn length of a side of 1 unit, and what each further unit adds. */
 const SIDE_PX_1 = 64;
 const SIDE_PX_STEP = 9;
@@ -58,7 +60,7 @@ export interface RectanglesLayout {
 
 /**
  * Lays the picture out at its own size (the fitting box scales it as a whole): the left side's
- * numeral, the rectangle(s) with their tops level and the top numerals over them, then the right
+ * numeral, the rectangle(s) with their tops level, apart, and the top numerals over them, then the right
  * rectangle's side numeral (two) or the "around" tag (one).
  */
 export function layoutRectangles(spec: RectanglesSpec): RectanglesLayout {
@@ -82,7 +84,7 @@ export function layoutRectangles(spec: RectanglesSpec): RectanglesLayout {
       asked: r.w === '?',
       edge: 'w',
     });
-    x += s.w;
+    x += s.w + (i < spec.rects.length - 1 ? RECT_PAIR_GAP : 0);
   });
   const tallest = Math.max(...sizes.map((s) => s.h));
   const firstSize = sizes[0] as { w: number; h: number };

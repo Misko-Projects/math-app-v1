@@ -236,7 +236,8 @@ export function naturalPictureSize(
     }
     case 'chart': {
       const box = chartBox(spec.chart, CHART_NATURAL.w, CHART_NATURAL.h);
-      const g = chartGeometry(spec.chart, box);
+      // A keyed picture graph is drawn sized to its rows of five (StimulusView, #239).
+      const g = chartGeometry(spec.chart, { ...box, hug: spec.chart.kind === 'picture' });
       return { w: g.width, h: g.height };
     }
     case 'shape': {

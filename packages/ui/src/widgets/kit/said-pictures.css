@@ -222,15 +222,21 @@
   position: absolute;
   box-sizing: border-box;
   border: 3px solid var(--felt-edge);
-  border-radius: 6px;
+  border-radius: var(--radius-pebble);
   background:
     var(--felt-grain) 0 0 / var(--felt-grain-size),
     var(--color-leaf-light);
   background-blend-mode: soft-light;
+  box-shadow: var(--shadow-highlight), var(--shadow-ledge);
 }
-.ni-rects__rect[data-seam="true"] {
-  border-left: var(--stitch-width) dashed var(--color-sand-deep);
-  border-radius: 0 6px 6px 0;
+/* The stitch: a cream thread set in evenly from the felt edge, as every kit piece has. */
+.ni-rects__rect::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed rgb(246 238 219 / 0.9);
+  border-radius: calc(var(--radius-pebble) - 3px - var(--stitch-inset));
+  pointer-events: none;
 }
 .ni-rects__side,
 .ni-rects__area,

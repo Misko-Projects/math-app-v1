@@ -177,7 +177,6 @@ export function RectanglesView({ spec, label }: { spec: RectanglesSpec; label?: 
           // biome-ignore lint/suspicious/noArrayIndexKey: rectangles are positional
           key={`r${i}`}
           className="ni-rects__rect"
-          data-seam={i > 0 ? 'true' : undefined}
           style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
         />
       ))}
