@@ -78,12 +78,13 @@ export function requestReturned(
   };
 }
 
-/** The same moment (kind and what it shows). */
-const same = (a: HomeMoment, b: HomeMoment) => JSON.stringify(a) === JSON.stringify(b);
-
-/** A moment joins the queue, unless the same one already shows or waits (never shown twice). */
+/**
+ * A moment joins the queue, unless the same one (kind and what it shows) already shows or waits:
+ * never shown twice.
+ */
 export function added(s: MomentQueueState, m: HomeMoment): MomentQueueState {
-  if ((s.current && same(s.current, m)) || s.queue.some((q) => same(q, m))) return s;
+  const k = JSON.stringify(m);
+  if (JSON.stringify(s.current) === k || s.queue.some((q) => JSON.stringify(q) === k)) return s;
   return { ...s, queue: enqueue(s.queue, m) };
 }
 

@@ -32,36 +32,37 @@ export function afterRead(turn: Turn | null, ms: number, go: () => void): () => 
     if (live) go();
     live = false;
   };
-  const min = window.setTimeout(() => void (turn?.done ?? Promise.resolve()).then(once), ms);
-  const max = window.setTimeout(once, CARD_MAX_MS);
+  const min = setTimeout(() => Promise.resolve(turn?.done).then(once), ms);
+  const max = setTimeout(once, CARD_MAX_MS);
   return () => {
     live = false;
-    window.clearTimeout(min);
-    window.clearTimeout(max);
+    clearTimeout(min);
+    clearTimeout(max);
   };
 }
 
 /** Runs `read` (the lines it says) in its turn on `audio`. */
 export function inTurn(audio: AudioManager, read: () => Promise<unknown>): Turn {
-  let state: 'waiting' | 'speaking' | 'over' = 'waiting';
-  const busy = () => (audio as { speaking?: boolean }).speaking === true;
-  const done = (last.get(audio) ?? Promise.resolve())
-    .then(async () => {
+  /** 0: waiting for its turn, 1: speaking, 2: over (said, failed or dropped). */
+  let state = 0;
+  const done = (last.get(audio) ?? Promise.resolve()).then(async () => {
+    try {
       // Quiet, and still quiet in the very tick it starts (a tap may have spoken meanwhile).
-      while (state === 'waiting' && busy()) await whenQuiet(audio);
-      if (state !== 'waiting') return;
-      state = 'speaking';
+      while (!state && (audio as { speaking?: boolean }).speaking) await whenQuiet(audio);
+      if (state) return;
+      state = 1;
       await read();
-    })
-    .catch(() => {})
-    .finally(() => {
-      state = 'over';
-    });
+    } catch {
+      // A line that failed is over: the next turn goes on.
+    } finally {
+      state = 2;
+    }
+  });
   last.set(audio, done);
   return {
-    speaking: () => state === 'speaking',
+    speaking: () => state === 1,
     drop: () => {
-      if (state === 'waiting') state = 'over';
+      if (!state) state = 2;
     },
     done,
   };

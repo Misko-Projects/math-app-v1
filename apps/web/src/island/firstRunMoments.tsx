@@ -100,7 +100,6 @@ export function useMovedIn({
       }).done;
     (async () => {
       await say('ui.firstrun.moved-in');
-      await whenQuiet(audio);
       if (!alive) return;
       const stood = new Promise<void>((resolve) => {
         cancel = buildClock.current.after(AT_DOOR_MS, resolve);

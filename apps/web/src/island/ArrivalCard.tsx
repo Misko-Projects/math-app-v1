@@ -148,6 +148,10 @@ export function ArrivalCard({
     turn.current?.drop();
     if (turn.current?.speaking()) audio?.stop();
   };
+  const close = () => {
+    hush();
+    leave();
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per card
   useEffect(() => {
     const mine = first && audio ? inTurn(audio, () => audio.say(`res.${first.id}.hello`)) : null;
@@ -169,14 +173,10 @@ export function ArrivalCard({
       ref={dialog}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-ink/15 p-0 backdrop:bg-transparent open:flex"
       aria-label={names}
-      onClick={() => {
-        hush();
-        leave();
-      }}
+      onClick={close}
       onCancel={(e) => {
         e.preventDefault();
-        hush();
-        leave();
+        close();
       }}
       // The browser may close it without a cancel (Escape with no tap since): it is gone then.
       onClose={() => {
