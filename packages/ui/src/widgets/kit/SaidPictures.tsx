@@ -158,9 +158,10 @@ export function SkipRuleView({
 /**
  * Rectangles said by their sides (#239, `rectangles`), laid out by `layoutRectangles`: leaf felt
  * rectangles with the warm felt edge (the area model's felt), each top and outer side labelled at
- * the answer pad's 48 px, two of them side by side with a stitched seam where they meet. Not to
- * scale and no grid: nothing to measure or count. An "around" tag is a sunshine felt tag with a
- * stitched loop round a small rectangle, then the told number or "?"; an asked area is a "?" inside.
+ * the answer pad's 48 px, two of them side by side and apart. Not to scale and no grid: nothing
+ * to measure or count. An "around" tag is a sunshine felt tag with a stitched loop round a small
+ * rectangle, then the told number or "?" (two rectangles: under each one that has it); the squares
+ * inside are a number or "?" in the middle of the rectangle.
  */
 export function RectanglesView({ spec, label }: { spec: RectanglesSpec; label?: string }) {
   const t = useNarrationText();
@@ -192,24 +193,29 @@ export function RectanglesView({ spec, label }: { spec: RectanglesSpec; label?: 
           {s.text}
         </span>
       ))}
-      {l.area ? (
+      {l.areas.map((a, i) => (
         <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: one a rectangle, positional
+          key={`a${i}`}
           className="ni-rects__area"
-          style={{ left: l.area.x, top: l.area.y, width: l.area.w, height: l.area.h }}
+          data-asked={a.asked ? 'true' : undefined}
+          style={{ left: a.x, top: a.y, width: a.w, height: a.h }}
         >
-          ?
+          {a.text}
         </span>
-      ) : null}
-      {l.tag ? (
+      ))}
+      {l.tags.map((tag, i) => (
         <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: one a rectangle, positional
+          key={`t${i}`}
           className="ni-rects__tag"
-          data-asked={l.tag.asked ? 'true' : undefined}
-          style={{ left: l.tag.x, top: l.tag.y, width: l.tag.w, height: l.tag.h }}
+          data-asked={tag.asked ? 'true' : undefined}
+          style={{ left: tag.x, top: tag.y, width: tag.w, height: tag.h }}
         >
           <AroundIcon />
-          <span className="ni-rects__tagnum">{l.tag.text}</span>
+          <span className="ni-rects__tagnum">{tag.text}</span>
         </span>
-      ) : null}
+      ))}
     </div>
   );
 }

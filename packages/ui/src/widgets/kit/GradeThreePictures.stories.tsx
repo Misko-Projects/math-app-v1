@@ -79,7 +79,8 @@ async function checkRects(root: HTMLElement, spec: Rects, answer: number) {
   const name = nameOf(pic);
   for (const v of told) await says(name, v as number);
   if (typeof spec.around === 'number') await says(name, spec.around);
-  if (!told.includes(answer) && spec.around !== answer) {
+  if (typeof spec.area === 'number') await says(name, spec.area);
+  if (!told.includes(answer) && spec.around !== answer && spec.area !== answer) {
     await saysNot(name, answer);
     await expect(mentions(pic.textContent ?? '', answer)).toBe(false);
   }
@@ -102,7 +103,7 @@ export const RectanglesAroundKindergarten: Story = {
 };
 
 const tallest: Rects = { kind: 'rectangles', rects: [{ w: 2, h: 18 }], around: '?' };
-/** The largest side drawn (MEA.14.t3 "a 2 by 18"), the around tag "?". */
+/** The largest side drawn ("a 2 by 18"), the around tag "?". */
 export const RectanglesTallest: Story = {
   globals: { ageMode: 'g1-up' },
   render: () => <StimulusView spec={tallest} maxWidth={640} maxHeight={300} />,
@@ -118,7 +119,7 @@ export const RectanglesMissingSide: Story = {
 };
 
 const thin: Rects = { kind: 'rectangles', rects: [{ w: 1, h: 8 }], area: '?' };
-/** The smallest side (MEA.14.t4 "a 1 by 8"), squares inside "?". */
+/** The smallest side ("a 1 by 8"), squares inside "?". */
 export const RectanglesSmallest: Story = {
   globals: { ageMode: 'g1-up' },
   render: () => <StimulusView spec={thin} maxWidth={640} maxHeight={300} />,
@@ -155,6 +156,69 @@ export const RectanglesTwoWidest: Story = {
     ) as [DOMRect, DOMRect];
     await expect(Math.abs(a.top - b.top)).toBeLessThan(1);
     await expect(b.left - a.right).toBeGreaterThanOrEqual(RECT_PAIR_GAP - 1);
+  },
+};
+
+const sameArea: Rects = {
+  kind: 'rectangles',
+  rects: [
+    { w: 6, h: 6 },
+    { w: 12, h: 3 },
+  ],
+  around: '?',
+  area: 36,
+};
+/**
+ * MEA.14.t3's widest: "a 6 by 6 and a 12 by 3 both have 36 squares inside": both rectangles, 36
+ * inside each, "?" around the second (30, never drawn), in kindergarten mode.
+ */
+export const RectanglesSameAreaWidest: Story = {
+  globals: { ageMode: 'k' },
+  render: () => <StimulusView spec={sameArea} maxWidth={640} maxHeight={300} />,
+  play: async ({ canvasElement }) => {
+    await checkRects(canvasElement, sameArea, 30);
+    const pic = pictureIn(canvasElement, '.ni-rects');
+    const rects = [...pic.querySelectorAll<HTMLElement>('.ni-rects__rect')].map((r) =>
+      r.getBoundingClientRect(),
+    );
+    const inside = [...pic.querySelectorAll<HTMLElement>('.ni-rects__area')];
+    await expect(inside.map((a) => a.textContent)).toEqual(['36', '36']);
+    // The "?" tag is the second rectangle's: under it.
+    const tag = (pic.querySelector('.ni-rects__tag') as HTMLElement).getBoundingClientRect();
+    const second = rects[1] as DOMRect;
+    await expect(Math.abs(tag.left - second.left)).toBeLessThan(1);
+    await expect(tag.top).toBeGreaterThanOrEqual(second.bottom);
+  },
+};
+
+const sameAround: Rects = {
+  kind: 'rectangles',
+  rects: [
+    { w: 6, h: 6 },
+    { w: 1, h: 11 },
+  ],
+  around: 24,
+  area: '?',
+};
+/**
+ * MEA.14.t4's narrowest: "a 6 by 6 and a 1 by 11 are both 24 units around": 24 under each, "?"
+ * inside the 1 by 11 (11, said as its side), the tag under the 6 by 6 clear of the thin one.
+ */
+export const RectanglesSameAroundNarrowest: Story = {
+  globals: { ageMode: 'g1-up' },
+  render: () => <StimulusView spec={sameAround} maxWidth={640} maxHeight={300} />,
+  play: async ({ canvasElement }) => {
+    await checkRects(canvasElement, sameAround, 11);
+    const pic = pictureIn(canvasElement, '.ni-rects');
+    const tags = [...pic.querySelectorAll<HTMLElement>('.ni-rects__tag')].map((tag) =>
+      tag.getBoundingClientRect(),
+    ) as [DOMRect, DOMRect];
+    await expect(tags).toHaveLength(2);
+    await expect(tags[0].right).toBeLessThan(tags[1].left);
+    const q = pic.querySelector('.ni-rects__area') as HTMLElement;
+    await expect(q.textContent).toBe('?');
+    const second = pic.querySelectorAll('.ni-rects__rect')[1]?.getBoundingClientRect();
+    await expect(q.getBoundingClientRect().left).toBeGreaterThanOrEqual((second?.left ?? 0) - 1);
   },
 };
 
@@ -381,4 +445,47 @@ export const TenthsAndHundredthsWidest: Story = {
   globals: { ageMode: 'k' },
   render: () => <StimulusView spec={nineNine} maxWidth={640} maxHeight={300} />,
   play: async ({ canvasElement }) => checkDecimal(canvasElement, nineNine),
+};
+
+// ---------- the digit a prompt names ----------
+
+const lookAt: StimulusSpec = {
+  kind: 'expression',
+  expr: { tokens: [{ t: 'num', v: 914086, mark: 5 }] },
+};
+/** PV.20.t4 "Look at 914,086. What is the 9 worth?": the number, its 9 marked, never 900,000. */
+export const DigitMarked: Story = {
+  globals: { ageMode: 'k' },
+  render: () => <StimulusView spec={lookAt} maxWidth={640} maxHeight={300} />,
+  play: async ({ canvasElement }) => {
+    const num = pictureIn(canvasElement, '.ni-expr__num');
+    const marks = [...num.querySelectorAll('.ni-expr__mark')];
+    await expect(marks.map((m) => m.textContent)).toEqual(['9']);
+    await expect(num.textContent?.replace(/\D/g, '')).toBe('914086');
+    await expect(fontPx(marks[0] as Element)).toBe(fontPx(num));
+  },
+};
+
+// ---------- the two-step bar on the number pad ----------
+
+const twoStep: StimulusSpec = {
+  kind: 'bar-model',
+  parts: [5, 5, 5, 5],
+  whole: null,
+  lower: { parts: [18, '?'], whole: null },
+};
+/**
+ * MDA.20.t4 (a 4, b 5, c 18) on the number pad: 4 fives, then 18 of them and "?", and no step
+ * numbers, so no "1" or
+ * "2" the prompt never says (the answer here is 2).
+ */
+export const TwoStepBarNoSteps: Story = {
+  globals: { ageMode: 'g1-up' },
+  render: () => <StimulusView spec={twoStep} maxWidth={640} maxHeight={300} barSteps={false} />,
+  play: async ({ canvasElement }) => {
+    const pic = pictureIn(canvasElement, '.ni-bar');
+    await expect(pic.querySelectorAll('.ni-bar__badge')).toHaveLength(0);
+    await expect(mentions(pic.textContent ?? '', 2)).toBe(false);
+    await expect(mentions(pic.textContent ?? '', 1)).toBe(false);
+  },
 };

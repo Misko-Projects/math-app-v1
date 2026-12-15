@@ -86,8 +86,8 @@ type Derived = { result: number; ask: string; area: number; perimeter: number; h
 /**
  * The number pad's picture (#239): the rectangle the question is about, as the bound prompt says
  * it, never the answer. `total`: w × h, "?" around. `missing-side`: w across, "?" down, the told
- * distance around. `compare`: the w2 × h2 rectangle, "?" around it (same area) or inside it (same
- * perimeter); the other rectangle and the shared measure are what makes it, not what it asks.
+ * distance around. `compare`: both rectangles as said, the measure they keep alike on both (the
+ * squares inside or the distance around) and "?" for the other on the w2 × h2 one.
  */
 function padPicture(t: ItemTemplate, mode: string, p: ParamValues, d: Derived): StimulusSpec {
   const w = asNum(p.w);
@@ -98,11 +98,15 @@ function padPicture(t: ItemTemplate, mode: string, p: ParamValues, d: Derived): 
   if (mode === 'missing-side' && promptSays(t, 'w') && promptSays(t, 'perimeter')) {
     return { kind: 'rectangles', rects: [{ w, h: '?' }], around: d.perimeter };
   }
-  if (mode === 'compare' && promptSays(t, 'w2') && promptSays(t, 'h2')) {
-    const rect = { w: asNum(p.w2), h: d.h2 };
+  const kept = d.ask === 'area' ? 'perimeter' : 'area';
+  if (mode === 'compare' && ['w', 'h', 'w2', 'h2', kept].every((slot) => promptSays(t, slot))) {
+    const rects = [
+      { w, h },
+      { w: asNum(p.w2), h: d.h2 },
+    ];
     return d.ask === 'area'
-      ? { kind: 'rectangles', rects: [rect], area: '?' }
-      : { kind: 'rectangles', rects: [rect], around: '?' };
+      ? { kind: 'rectangles', rects, around: d.perimeter, area: '?' }
+      : { kind: 'rectangles', rects, around: '?', area: d.area };
   }
   return { kind: 'none' };
 }

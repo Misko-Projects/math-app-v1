@@ -260,7 +260,7 @@
   align-items: flex-end;
 }
 .ni-rects__side[data-asked="true"],
-.ni-rects__area,
+.ni-rects__area[data-asked="true"],
 .ni-rects__tag[data-asked="true"] .ni-rects__tagnum {
   color: var(--color-coral-deep);
 }

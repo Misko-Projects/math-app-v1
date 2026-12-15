@@ -455,6 +455,18 @@ ui.widget.rects.around:
 ui.widget.rects.area:
   text: "Squares inside: {n}."
   level: "3"
+ui.widget.rects.around-each:
+  text: "All the way around each: {n}."
+  level: "3"
+ui.widget.rects.around-second:
+  text: "All the way around the second: {n}."
+  level: "3"
+ui.widget.rects.area-each:
+  text: "Squares inside each: {n}."
+  level: "3"
+ui.widget.rects.area-second:
+  text: "Squares inside the second: {n}."
+  level: "3"
 ui.widget.balpic.clue:
   text: "The clue balance is level: {left} on one side, {right} on the other."
   level: "3"

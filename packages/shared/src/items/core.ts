@@ -307,8 +307,10 @@ export type ExpressionToken =
   /**
    * An integer or a decimal. `places` writes a decimal to that many places, keeping a trailing
    * zero (0.50 against 0.5, DEC.03; #17 slice 7c); without it the number is written as it is.
+   * `mark`: the place (0 the ones) of a digit the prompt names, drawn marked ("What is the 5
+   * worth?", #239 PV.20.t4/PV.23.t3); a place the number has not marks nothing.
    */
-  | { t: 'num'; v: number; places?: 1 | 2 }
+  | { t: 'num'; v: number; places?: 1 | 2; mark?: number }
   | { t: 'op'; v: '+' | '-' | '×' | '÷' }
   | { t: 'rel'; v: '=' | '<' | '>' | '?' } // '?' = the child chooses the relation
   | { t: 'blank'; id: string } // filled by the child, in reading order
@@ -329,6 +331,7 @@ export const expressionTokenSchema = z.discriminatedUnion('t', [
     t: z.literal('num'),
     v: z.number(),
     places: z.union([z.literal(1), z.literal(2)]).optional(),
+    mark: z.number().int().min(0).optional(),
   }),
   z.object({ t: z.literal('op'), v: z.enum(['+', '-', '×', '÷']) }),
   z.object({ t: z.literal('rel'), v: z.enum(['=', '<', '>', '?']) }),
@@ -809,7 +812,8 @@ export type StimulusSpec =
    * rectangles, not to scale (a longer side is drawn longer), each side labelled with its length,
    * no grid and no unit. One rectangle may carry an `around` tag (the distance around, told or
    * '?') or an `area` '?' inside; with a told `around`, one side may be '?'. Two rectangles stand
-   * side by side, tops level (an L's two parts), with nothing asked on them.
+   * side by side, tops level, apart: an L's two parts with nothing on them, or two compared
+   * (MEA.14) with one measure told, which both carry, and the other '?' on the second.
    */
   | RectanglesSpec
   /**
@@ -825,7 +829,7 @@ export interface RectanglesSpec {
   kind: 'rectangles';
   rects: { w: RectSide; h: RectSide }[];
   around?: number | '?';
-  area?: '?';
+  area?: number | '?';
 }
 export interface BalanceSpec {
   kind: 'balance';
@@ -1161,27 +1165,38 @@ export const stimulusSpecSchema = z.discriminatedUnion('kind', [
         .min(1)
         .max(2),
       around: z.union([z.number().int().min(4).max(RECT_AROUND_MAX), z.literal('?')]).optional(),
-      area: z.literal('?').optional(),
+      area: z
+        .union([
+          z
+            .number()
+            .int()
+            .min(1)
+            .max(RECT_SIDE_MAX ** 2),
+          z.literal('?'),
+        ])
+        .optional(),
     })
     .superRefine((r, ctx) => {
       const issue = (message: string) => ctx.addIssue({ code: 'custom', path: ['rects'], message });
       const asked = r.rects.flatMap((x) => [x.w, x.h]).filter((s) => s === '?').length;
       const one = r.rects.length === 1;
-      if (!one && (r.around !== undefined || r.area !== undefined || asked > 0)) {
-        issue('two rectangles ask nothing');
-      }
-      if (r.around !== undefined && r.area !== undefined) issue('around or area, not both');
-      if (asked > 1) issue('one "?" side at most');
+      const m = [r.around, r.area];
+      const told = m.filter((v) => typeof v === 'number').length;
+      const q = m.filter((v) => v === '?').length;
+      // One: one measure, its area only '?'. Two: nothing, or one told and one '?', no '?' side.
+      if (one ? told + q > 1 || typeof r.area === 'number' : asked > 0 || told !== q)
+        issue('around/area');
+      if (asked > 1) issue('"?" sides');
       // A side is asked only from a told distance around, which it must fit: 2 (w + h).
       if (asked === 1) {
         const rect = r.rects[0] as { w: RectSide; h: RectSide };
         const known = (rect.w === '?' ? rect.h : rect.w) as number;
         const other = typeof r.around === 'number' ? r.around / 2 - known : 0;
         if (typeof r.around !== 'number' || !Number.isInteger(other) || other < 1) {
-          issue('a "?" side needs an around it fits');
-        } else if (other > RECT_SIDE_MAX) issue('the "?" side is over 20');
-      } else if (typeof r.around === 'number') {
-        issue('around needs a "?" side');
+          issue('"?" side: around');
+        } else if (other > RECT_SIDE_MAX) issue('"?" side > 20');
+      } else if (one && typeof r.around === 'number') {
+        issue('around: "?" side');
       }
     }),
   z

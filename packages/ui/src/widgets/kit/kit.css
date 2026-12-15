@@ -403,6 +403,12 @@
 .ni-expr__var {
   padding-top: 0.12em;
 }
+/* The digit a prompt names (PV.20.t4, PV.23.t3): coral, a stitched line under it. */
+.ni-expr__mark {
+  color: var(--color-coral-deep);
+  text-decoration: underline dashed var(--color-coral) calc(2 * var(--stitch-width));
+  text-underline-offset: 0.12em;
+}
 /* A number with a boxed digit (PUZ.10): the digits and the box side by side, no gap between. */
 .ni-expr__digits {
   display: inline-flex;

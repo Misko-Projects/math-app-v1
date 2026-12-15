@@ -139,12 +139,22 @@ const inOut = (v: Vars): StimulusSpec => ({
  * The sweep's templates (Refs #36): each says numbers and drew nothing. The picture each now draws,
  * built from the item's own prompt vars, so the picture and the words always agree.
  */
+/** PV.24.t5, a36, a37: n written, its digit d marked (each asks a digit n has once). */
+const lookAt = (v: Vars): StimulusSpec => {
+  const n = num(v, 'n');
+  const mark = String(n)
+    .split('')
+    .reverse()
+    .indexOf(String(num(v, 'd')));
+  return { kind: 'expression', expr: { tokens: [{ t: 'num', v: n, mark }] } };
+};
+
 const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
   'SUB.03.t4': (v) => bond(5, num(v, 'more')),
   'ADD.20.t4': (v) => bond(num(v, 'a'), num(v, 'b')),
   'ADD.23.t4': (v) => bond(num(v, 'a'), num(v, 'b')),
   'ADD.25.t3': (v) => bond(num(v, 'a'), num(v, 'b'), num(v, 'c')),
-  'PV.24.t5': (v) => ({ kind: 'expression', expr: { tokens: [{ t: 'num', v: num(v, 'n') }] } }),
+  'PV.24.t5': (v) => lookAt(v),
   'MEA.10.t3': (v) => ({
     kind: 'bar-model',
     parts: [num(v, 'short'), '?'],
@@ -255,14 +265,24 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
       { w: num(v, 'rw'), h: num(v, 'rh') },
     ],
   }),
+  // a21: both rectangles, the squares inside told on both, "?" around the second.
   'MEA.14.t3': (v) => ({
     kind: 'rectangles',
-    rects: [{ w: num(v, 'w2'), h: num(v, 'h2') }],
+    rects: [
+      { w: num(v, 'w'), h: num(v, 'h') },
+      { w: num(v, 'w2'), h: num(v, 'h2') },
+    ],
     around: '?',
+    area: num(v, 'area'),
   }),
+  // a22: both rectangles, the distance around told on both, "?" inside the second.
   'MEA.14.t4': (v) => ({
     kind: 'rectangles',
-    rects: [{ w: num(v, 'w2'), h: num(v, 'h2') }],
+    rects: [
+      { w: num(v, 'w'), h: num(v, 'h') },
+      { w: num(v, 'w2'), h: num(v, 'h2') },
+    ],
+    around: num(v, 'perimeter'),
     area: '?',
   }),
   // a26: the sack's bar, the part taken out, the rest "?".
@@ -304,8 +324,8 @@ const PICTURES: Record<string, (v: Vars) => StimulusSpec> = {
     },
   }),
   // a36, a37: the number looked at.
-  'PV.20.t4': (v) => ({ kind: 'expression', expr: { tokens: [{ t: 'num', v: num(v, 'n') }] } }),
-  'PV.23.t3': (v) => ({ kind: 'expression', expr: { tokens: [{ t: 'num', v: num(v, 'n') }] } }),
+  'PV.20.t4': (v) => lookAt(v),
+  'PV.23.t3': (v) => lookAt(v),
 };
 
 /**

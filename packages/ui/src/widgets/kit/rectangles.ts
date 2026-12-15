@@ -47,28 +47,55 @@ export interface RectLabel extends RectBox {
   /** Which edge it names: the top ('w') or a side ('h'). */
   edge: 'w' | 'h';
 }
+/** A measure drawn on a rectangle: an "around" tag or the number inside (told, or '?'). */
+export interface RectMark extends RectBox {
+  text: string;
+  asked: boolean;
+}
 export interface RectanglesLayout {
   w: number;
   h: number;
   rects: RectBox[];
   labels: RectLabel[];
-  /** The "around" tag, when the spec has one. */
-  tag: (RectBox & { text: string; asked: boolean }) | null;
-  /** The "?" inside a rectangle (area asked). */
-  area: RectBox | null;
+  /** The "around" tags: one rectangle's at its right; of two, each under its rectangle. */
+  tags: RectMark[];
+  /** The numbers inside (the squares inside, told or '?'), each over its whole rectangle. */
+  areas: RectMark[];
 }
 
 /**
+ * Which rectangles carry a measure: one rectangle its own; of two (MEA.14), a told measure both
+ * (what they keep alike) and a "?" the second (what is asked about it).
+ */
+const carriers = (v: number | '?' | undefined, count: number): number[] =>
+  v === undefined ? [] : count === 1 ? [0] : v === '?' ? [1] : [0, 1];
+
+/** An "around" tag's width: its loop picture, the numeral, 36 px of gap and padding. */
+const tagW = (label: string): number => RECT_TAG_ICON + numeralW(label) + 36;
+
+/**
  * Lays the picture out at its own size (the fitting box scales it as a whole): the left side's
- * numeral, the rectangle(s) with their tops level, apart, and the top numerals over them, then the right
- * rectangle's side numeral (two) or the "around" tag (one).
+ * numeral, the rectangle(s) with their tops level, apart, and the top numerals over them, then the
+ * right rectangle's side numeral (two) or the "around" tag (one). Two rectangles' "around" tags
+ * stand in a row under them, each under its own; a number inside sits in the middle of its
+ * rectangle, which is never narrower than that numeral.
  */
 export function layoutRectangles(spec: RectanglesSpec): RectanglesLayout {
-  const sizes = spec.rects.map((r) => ({ w: sidePx(r.w), h: sidePx(r.h) }));
+  const count = spec.rects.length;
+  const inside = carriers(spec.area, count);
+  const around = carriers(spec.around, count);
+  const areaText = spec.area === undefined ? '' : text(spec.area);
+  const aroundText = spec.around === undefined ? '' : text(spec.around);
+  const sizes = spec.rects.map((r, i) => {
+    const s = { w: sidePx(r.w), h: sidePx(r.h) };
+    if (!inside.includes(i)) return s;
+    return { w: Math.max(s.w, numeralW(areaText) + 16), h: Math.max(s.h, RECT_NUMERAL_PX + 16) };
+  });
   const first = spec.rects[0] as RectanglesSpec['rects'][number];
   const leftW = numeralW(text(first.h));
   const x0 = leftW + RECT_LABEL_GAP;
   const y0 = RECT_LABEL_H;
+  const under = count > 1;
   const rects: RectBox[] = [];
   const labels: RectLabel[] = [];
   let x = x0;
@@ -84,7 +111,12 @@ export function layoutRectangles(spec: RectanglesSpec): RectanglesLayout {
       asked: r.w === '?',
       edge: 'w',
     });
-    x += s.w + (i < spec.rects.length - 1 ? RECT_PAIR_GAP : 0);
+    if (i === count - 1) {
+      x += s.w;
+      return;
+    }
+    // A tag under a narrow rectangle keeps the next rectangle clear of it.
+    x += (under && around.includes(i) ? Math.max(s.w, tagW(aroundText)) : s.w) + RECT_PAIR_GAP;
   });
   const tallest = Math.max(...sizes.map((s) => s.h));
   const firstSize = sizes[0] as { w: number; h: number };
@@ -113,32 +145,39 @@ export function layoutRectangles(spec: RectanglesSpec): RectanglesLayout {
     });
     right = x + RECT_LABEL_GAP + rw;
   }
-  let tag: RectanglesLayout['tag'] = null;
-  if (spec.around !== undefined) {
-    const label = text(spec.around);
-    const tw = RECT_TAG_ICON + numeralW(label) + 36;
+  const asked = spec.around === '?';
+  const tags: RectMark[] = around.map((i) => {
+    const r = rects[i] as RectBox;
+    const w = tagW(aroundText);
+    if (under)
+      return {
+        x: r.x,
+        y: y0 + tallest + RECT_LABEL_GAP,
+        w,
+        h: RECT_TAG_H,
+        text: aroundText,
+        asked,
+      };
     // Level with the rectangle's middle, never above the picture's top.
-    const ty = Math.max(0, y0 + firstSize.h / 2 - RECT_TAG_H / 2);
-    tag = {
-      x: x + RECT_TAG_GAP,
-      y: ty,
-      w: tw,
-      h: RECT_TAG_H,
-      text: label,
-      asked: spec.around === '?',
-    };
-    right = x + RECT_TAG_GAP + tw;
-  }
-  const area = spec.area === '?' ? { ...(rects[0] as RectBox) } : null;
-  const bottom = Math.max(y0 + tallest, tag ? tag.y + tag.h : 0);
-  return { w: Math.ceil(right), h: Math.ceil(bottom), rects, labels, tag, area };
+    const y = Math.max(0, y0 + firstSize.h / 2 - RECT_TAG_H / 2);
+    return { x: x + RECT_TAG_GAP, y, w, h: RECT_TAG_H, text: aroundText, asked };
+  });
+  for (const tag of tags) right = Math.max(right, tag.x + tag.w);
+  const areas: RectMark[] = inside.map((i) => ({
+    ...(rects[i] as RectBox),
+    text: areaText,
+    asked: spec.area === '?',
+  }));
+  const bottom = Math.max(y0 + tallest, ...tags.map((tag) => tag.y + tag.h));
+  return { w: Math.ceil(right), h: Math.ceil(bottom), rects, labels, tags, areas };
 }
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /**
- * The picture's accessible name: each rectangle's two sides as said ("4 by 9"), the told distance
- * around, and every "?" as "a missing number", never what it hides.
+ * The picture's accessible name: each rectangle's two sides as said ("4 by 9"), the told measures
+ * (of two rectangles, "each"), and every "?" as "a missing number" (of two, "the second"), never
+ * what it hides.
  */
 export function describeRectangles(spec: RectanglesSpec, t: T): string {
   const say = (v: RectSide | number) => (v === '?' ? t('ui.widget.missing') : String(v));
@@ -150,7 +189,10 @@ export function describeRectangles(spec: RectanglesSpec, t: T): string {
       ? t('ui.widget.rects.two', { a: size(a), b: size(b) })
       : t('ui.widget.rects.one', { size: size(a) }),
   ];
-  if (spec.around !== undefined) parts.push(t('ui.widget.rects.around', { n: say(spec.around) }));
-  if (spec.area !== undefined) parts.push(t('ui.widget.rects.area', { n: say(spec.area) }));
+  const whose = (v: number | '?') => (b ? (v === '?' ? '-second' : '-each') : '');
+  if (spec.around !== undefined)
+    parts.push(t(`ui.widget.rects.around${whose(spec.around)}`, { n: say(spec.around) }));
+  if (spec.area !== undefined)
+    parts.push(t(`ui.widget.rects.area${whose(spec.area)}`, { n: say(spec.area) }));
   return parts.join(' ');
 }

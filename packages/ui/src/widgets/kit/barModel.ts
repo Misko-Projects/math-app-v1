@@ -169,14 +169,18 @@ function rowUnits(
 
 const rowEnd = (r: RowUnits) => (r.xs.at(-1) ?? 0) + (r.ws.at(-1) ?? 0);
 
-/** The model laid out to fit `maxWidth` (never narrower than its `minWidth`). */
-export function layoutBarModel(spec: BarSpec, maxWidth: number): BarLayout {
+/**
+ * The model laid out to fit `maxWidth` (never narrower than its `minWidth`). `steps: false` drops
+ * a two-step model's step numbers and their column: on the number pad (#239, MDA.20.t4) the
+ * prompt never says "1" or "2", so the picture shows no numeral the prompt does not.
+ */
+export function layoutBarModel(spec: BarSpec, maxWidth: number, steps = true): BarLayout {
   const l = spec.open
     ? layoutOpen(spec)
     : spec.compare
       ? layoutCompare(spec, maxWidth)
       : spec.lower
-        ? layoutTwoStep(spec, spec.lower, maxWidth)
+        ? layoutTwoStep(spec, spec.lower, maxWidth, steps ? BADGE_W : 0)
         : layoutWhole(spec, maxWidth);
   // ALG.08: the unknown is named by its letter (one character, as wide as "?").
   const letter = spec.letter;
@@ -369,6 +373,7 @@ function layoutTwoStep(
   spec: BarSpec,
   lower: NonNullable<BarSpec['lower']>,
   maxWidth: number,
+  badgeW: number,
 ): BarLayout {
   const top = solveRow(spec.parts, spec.whole);
   const firstIdx = spec.parts.indexOf(null);
@@ -398,11 +403,11 @@ function layoutTwoStep(
       ...r1.values.map((v, i) => ({ w: r1.ws[i] as number, label: labelOf(v) })),
       ...r2.values.map((v, i) => ({ w: ws2[i] as number, label: labelOf(v) })),
     ],
-    maxWidth - BADGE_W,
+    maxWidth - badgeW,
     px,
   );
   const k = fit.k;
-  const toPx = (u: number) => BADGE_W + (u - left) * k;
+  const toPx = (u: number) => badgeW + (u - left) * k;
   const topBrace = spec.whole !== null;
   const bottomBrace = lower.whole !== null;
   const y1 = topBrace ? braceLabelH + BRACE_H : 0;
@@ -445,16 +450,18 @@ function layoutTwoStep(
     });
   }
   return {
-    w: fit.w + BADGE_W,
+    w: fit.w + badgeW,
     h: y2 + barH + (bottomBrace ? BRACE_H + braceLabelH : 0),
     pieces,
     braces,
     link: { x: toPx(s1[0]), y: y1 + barH, w: (s1[1] - s1[0]) * k, h: LINK_GAP },
-    badges: [
-      { y: y1, label: '1' },
-      { y: y2, label: '2' },
-    ],
-    minWidth: fit.minWidth + BADGE_W,
+    badges: badgeW
+      ? [
+          { y: y1, label: '1' },
+          { y: y2, label: '2' },
+        ]
+      : [],
+    minWidth: fit.minWidth + badgeW,
     numeralPx: px,
     barH,
   };

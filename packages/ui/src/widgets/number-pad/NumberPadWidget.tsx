@@ -725,6 +725,7 @@ export function NumberPadWidget({
         maxHeight={pictureH}
         pvAnswer={pvAnswer}
         renderBlank={expressionInStimulus ? renderBlank : undefined}
+        barSteps={false}
       />
     ) : expressionInStimulus ? (
       // A sentence given as the stimulus is the sentence: never scaled.
@@ -748,6 +749,7 @@ export function NumberPadWidget({
           // Counted pieces beside the answer: flats in rows of four, the rods under them.
           baseTenRows={pieces && beside}
           pvAnswer={pvAnswer}
+          barSteps={false}
         />
       </Scaled>
     );

@@ -51,6 +51,28 @@ const TWO_STRIPS_GAP = 10;
  * picture"), never the quantity the child is asked for.
  */
 
+/**
+ * A written number with the digit at `place` (0 the ones, counted from the right past any comma or
+ * point) in a mark: the digit a prompt names ("What is the 5 worth?"). No such place: as written.
+ */
+function markDigit(text: string, place: number): ReactNode {
+  let seen = -1;
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    if (!/\p{Nd}/u.test(text[i] as string)) continue;
+    seen += 1;
+    if (seen === place) {
+      return (
+        <>
+          {text.slice(0, i)}
+          <span className="ni-expr__mark">{text[i]}</span>
+          {text.slice(i + 1)}
+        </>
+      );
+    }
+  }
+  return text;
+}
+
 export interface StimulusViewProps {
   spec: StimulusSpec;
   /** Box the picture fits in, in CSS px. */
@@ -71,6 +93,8 @@ export interface StimulusViewProps {
   baseTenRows?: boolean;
   /** A `pv-chart` with `op`: the digits typed so far, drawn in its answer row (number-pad). */
   pvAnswer?: string;
+  /** A two-step bar model's step numbers "1" and "2" (default on; the number pad drops them). */
+  barSteps?: boolean;
 }
 
 export function StimulusView({
@@ -85,6 +109,7 @@ export function StimulusView({
   className,
   baseTenRows = false,
   pvAnswer,
+  barSteps = true,
 }: StimulusViewProps) {
   const t = useNarrationText();
   const num = useNumeral();
@@ -448,6 +473,7 @@ export function StimulusView({
           <BarModelView
             spec={spec}
             maxWidth={maxWidth}
+            steps={barSteps}
             // The structure is the picture: a caller's label (a hint card's title) comes first, never instead.
             label={label ? `${label}: ${describeBarModel(spec, t)}` : describeBarModel(spec, t)}
           />
@@ -878,12 +904,14 @@ export function ExpressionView({
   const num = useNumeral();
   const token = (tok: ExpressionToken, i: number): ReactNode => {
     switch (tok.t) {
-      case 'num':
+      case 'num': {
+        const text = tok.places ? tok.v.toFixed(tok.places) : num(tok.v);
         return (
           <span className="ni-expr__num">
-            {tok.places ? tok.v.toFixed(tok.places) : num(tok.v)}
+            {tok.mark === undefined ? text : markDigit(text, tok.mark)}
           </span>
         );
+      }
       case 'op':
         return <span className="ni-expr__op">{OP_GLYPH[tok.v] ?? tok.v}</span>;
       case 'rel':

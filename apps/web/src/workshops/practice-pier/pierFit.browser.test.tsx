@@ -7061,6 +7061,8 @@ const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic:
   { id: 'DAT.07.t4', params: { a: 3, b: 2, scale: 2 }, pic: '.ni-chart' },
   { id: 'MDA.20.t4', params: { a: 6, b: 10, c: 40 }, pic: '.ni-bar' },
   { id: 'MDA.20.t4', params: { a: 2, b: 7, c: 3 }, pic: '.ni-bar' },
+  // The answer 2 is a step number the bar must not draw (#239 review).
+  { id: 'MDA.20.t4', params: { a: 4, b: 5, c: 18 }, pic: '.ni-bar' },
   { id: 'MEA.05.t4', params: { w: 6, h: 4 }, pic: '.ni-rects' },
   { id: 'MEA.05.t4', params: { w: 2, h: 4 }, pic: '.ni-rects' },
   { id: 'MEA.06.t3', params: { w: 12, h: 12 }, pic: '.ni-rects' },
@@ -7099,6 +7101,7 @@ const GRADE34_CASES: { id: string; params: Record<string, string | number>; pic:
 ];
 /** The numerals each picture draws (as the child sees them, after any scaling). */
 const GRADE34_NUMERALS = [
+  '.ni-bar__badge',
   '.ni-chart__keytext',
   '.ni-bar__piece',
   '.ni-bar__whole',

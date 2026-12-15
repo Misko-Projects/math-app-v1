@@ -7,6 +7,7 @@ import { BAR_ASKED_PARTS_MAX, describeBarModel, layoutBarModel, pieceNeed } from
 import {
   describeRectangles,
   layoutRectangles,
+  numeralW,
   RECT_ASKED_PX,
   RECT_PAIR_GAP,
   sidePx,
@@ -42,9 +43,9 @@ describe('rectangles: not to scale, in order', () => {
           if (!stimulusSpecSchema.safeParse(spec).success) continue;
           checked += 1;
           const l = layoutRectangles(spec);
-          const boxes = [...l.rects, ...l.labels, ...(l.tag ? [l.tag] : [])];
+          const boxes = [...l.rects, ...l.labels, ...l.tags];
           for (const b of boxes) expect(inside(b, l), JSON.stringify(spec)).toBe(true);
-          const tags = [...l.labels, ...(l.tag ? [l.tag] : [])];
+          const tags = [...l.labels, ...l.tags];
           for (const [i, a] of tags.entries()) {
             for (const b of tags.slice(i + 1))
               expect(overlap(a, b), JSON.stringify(spec)).toBe(false);
@@ -73,8 +74,66 @@ describe('rectangles: not to scale, in order', () => {
     expect(a.y).toBe(b.y);
     expect(b.x - (a.x + a.w)).toBe(RECT_PAIR_GAP);
     expect(l.labels.map((x) => x.text).sort()).toEqual(['10', '4', '6', '9']);
-    expect(l.tag).toBeNull();
+    expect(l.tags).toEqual([]);
+    expect(l.areas).toEqual([]);
     expect(describeRectangles(spec, t)).toContain('ui.widget.rects.two');
+  });
+
+  it('two compared (MEA.14): the told measure on both, the "?" on the second, all apart', () => {
+    let checked = 0;
+    for (let w = 1; w <= RECT_SIDE_MAX; w += 1) {
+      for (let h = 1; h <= RECT_SIDE_MAX; h += 1) {
+        for (const w2 of [1, 2, 5, 12, RECT_SIDE_MAX]) {
+          const rects = [
+            { w, h },
+            { w: w2, h: Math.max(1, Math.min(RECT_SIDE_MAX, w + h - w2)) },
+          ];
+          const specs: RectanglesSpec[] = [
+            { kind: 'rectangles', rects, around: 2 * (w + h), area: '?' },
+            { kind: 'rectangles', rects, around: '?', area: w * h },
+          ];
+          for (const spec of specs) {
+            expect(stimulusSpecSchema.safeParse(spec).success, JSON.stringify(spec)).toBe(true);
+            checked += 1;
+            const l = layoutRectangles(spec);
+            const told = typeof spec.area === 'number' ? l.areas : l.tags;
+            const asked = typeof spec.area === 'number' ? l.tags : l.areas;
+            expect(told.map((m) => m.asked)).toEqual([false, false]);
+            expect(asked.map((m) => m.asked)).toEqual([true]);
+            const [a, b] = l.rects as [(typeof l.rects)[0], (typeof l.rects)[0]];
+            // The "?" is the second rectangle's: under it or inside it.
+            expect((asked[0] as (typeof asked)[0]).x).toBe(b.x);
+            for (const box of [...l.rects, ...l.labels, ...l.tags])
+              expect(inside(box, l), JSON.stringify(spec)).toBe(true);
+            const marks = [...l.labels, ...l.tags];
+            for (const [i, m] of marks.entries()) {
+              for (const n of marks.slice(i + 1))
+                expect(overlap(m, n), JSON.stringify(spec)).toBe(false);
+              for (const rect of l.rects)
+                expect(overlap(m, rect), JSON.stringify(spec)).toBe(false);
+            }
+            // A number inside fits its rectangle; the two stand apart.
+            for (const m of l.areas) expect(m.w).toBeGreaterThanOrEqual(numeralW(m.text) + 16);
+            expect(b.x - (a.x + a.w)).toBeGreaterThanOrEqual(RECT_PAIR_GAP);
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(3000);
+    const name = describeRectangles(
+      {
+        kind: 'rectangles',
+        rects: [
+          { w: 4, h: 6 },
+          { w: 3, h: 8 },
+        ],
+        around: '?',
+        area: 24,
+      },
+      t,
+    );
+    expect(name).toContain('ui.widget.rects.area-each{"n":"24"}');
+    expect(name).toContain('ui.widget.rects.around-second{"n":"ui.widget.missing"}');
   });
 
   it('the contract refuses what is not drawn: a side past 20, a "?" with no number around', () => {
@@ -85,6 +144,20 @@ describe('rectangles: not to scale, in order', () => {
     expect(ok({ kind: 'rectangles', rects: [{ w: 5, h: '?' }], around: 11 })).toBe(false);
     expect(ok({ kind: 'rectangles', rects: [{ w: 5, h: '?' }], around: 60 })).toBe(false);
     expect(ok({ kind: 'rectangles', rects: [{ w: 5, h: '?' }], around: 16 })).toBe(true);
+    // An area is told only of two rectangles, beside a "?" around; two never take a "?" side.
+    const two = [
+      { w: 4, h: 6 },
+      { w: 3, h: 8 },
+    ];
+    expect(ok({ kind: 'rectangles', rects: [{ w: 4, h: 6 }], area: 24 })).toBe(false);
+    expect(ok({ kind: 'rectangles', rects: two, area: 24 })).toBe(false);
+    expect(ok({ kind: 'rectangles', rects: two, around: '?', area: '?' })).toBe(false);
+    expect(ok({ kind: 'rectangles', rects: two, around: 20, area: 24 })).toBe(false);
+    expect(ok({ kind: 'rectangles', rects: two, around: '?', area: 24 })).toBe(true);
+    expect(ok({ kind: 'rectangles', rects: two, around: 20, area: '?' })).toBe(true);
+    expect(
+      ok({ kind: 'rectangles', rects: [two[0], { w: 3, h: '?' }], around: 20, area: '?' }),
+    ).toBe(false);
   });
 });
 
