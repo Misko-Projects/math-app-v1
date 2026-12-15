@@ -487,5 +487,9 @@ export const TwoStepBarNoSteps: Story = {
     await expect(pic.querySelectorAll('.ni-bar__badge')).toHaveLength(0);
     await expect(mentions(pic.textContent ?? '', 2)).toBe(false);
     await expect(mentions(pic.textContent ?? '', 1)).toBe(false);
+    // Its name says the bars as drawn, never "bar 2" (the answer).
+    const name = nameOf(pic);
+    await saysNot(name, 2);
+    await says(name, 18);
   },
 };

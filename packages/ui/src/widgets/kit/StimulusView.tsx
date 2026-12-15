@@ -475,7 +475,11 @@ export function StimulusView({
             maxWidth={maxWidth}
             steps={barSteps}
             // The structure is the picture: a caller's label (a hint card's title) comes first, never instead.
-            label={label ? `${label}: ${describeBarModel(spec, t)}` : describeBarModel(spec, t)}
+            label={
+              label
+                ? `${label}: ${describeBarModel(spec, t, barSteps)}`
+                : describeBarModel(spec, t, barSteps)
+            }
           />
         </div>
       );

@@ -472,9 +472,11 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /**
  * The model's accessible name: its structure and the amounts the story tells, with "?" for the
  * unknown and never an operation word (#17 slice 4d). The first step's result is "the amount from
- * bar 1".
+ * bar 1". `steps: false` (the number pad, #239) names a two-step model's bars "the top bar" and
+ * "the bar under it", as drawn, never by a step number the prompt does not say. Equal "?" parts
+ * say how many (#239, MUL.10.t5: the prompt says it).
  */
-export function describeBarModel(spec: BarSpec, t: T): string {
+export function describeBarModel(spec: BarSpec, t: T, steps = true): string {
   const word = (v: BarValue) =>
     v === null
       ? t('ui.widget.bar.from-first')
@@ -492,15 +494,21 @@ export function describeBarModel(spec: BarSpec, t: T): string {
       smaller: word(spec.compare.smaller),
       extra: word(spec.parts[1] ?? '?'),
     });
-  if (spec.lower)
+  if (spec.lower) {
+    const row = (n: number, parts: readonly BarValue[], whole: BarValue) =>
+      steps
+        ? t('ui.widget.bar.row', { n, parts: list(parts), whole: word(whole) })
+        : t(n === 1 ? 'ui.widget.bar.top' : 'ui.widget.bar.under', {
+            parts: list(parts),
+            whole: word(whole),
+          });
     return [
       t('ui.widget.bar.two'),
-      t('ui.widget.bar.row', { n: 1, parts: list(spec.parts), whole: word(spec.whole) }),
-      t('ui.widget.bar.row', {
-        n: 2,
-        parts: list(spec.lower.parts),
-        whole: word(spec.lower.whole),
-      }),
+      row(1, spec.parts, spec.whole),
+      row(2, spec.lower.parts, spec.lower.whole),
     ].join(' ');
+  }
+  if (spec.parts.length > 1 && spec.parts.every((p) => p === '?') && !spec.letter)
+    return t('ui.widget.bar.equal', { n: spec.parts.length, whole: word(spec.whole) });
   return t('ui.widget.bar.whole', { parts: list(spec.parts), whole: word(spec.whole) });
 }
