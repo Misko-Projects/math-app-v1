@@ -6,7 +6,7 @@
 import type { ItemTemplate, ResponseValue, SkillGraph } from '@number-island/shared';
 import { createDemoController, HomeButton, WidgetHost } from '@number-island/ui';
 import { useMemo, useState } from 'react';
-import { PlayFrame } from '../play/PlayScreen';
+import { PlayFrame, PlayItemScreen } from '../play/PlayScreen';
 import {
   answerText,
   difficultyBreakdown,
@@ -100,6 +100,26 @@ export function ItemInspector({
       {verdictText}
     </output>
   );
+
+  // `&readout=child`: the child's own play screen, nothing of the inspector's on it; the cue says
+  // the verdict, and "next" after a right answer shows the item afresh.
+  if (initial.child) {
+    return (
+      <PlayItemScreen
+        item={item}
+        tier={template.tier}
+        itemKey={itemKey}
+        phase={last?.correct ? 'feedback' : 'answer'}
+        cue={last ? { kind: last.correct ? 'right' : 'again', say: undefined } : null}
+        demo={demo}
+        progress={{ done: 0, total: 1 }}
+        onLeave={onLeave}
+        onNext={() => reset(() => {})}
+        onResponse={respond}
+        onInteract={() => {}}
+      />
+    );
+  }
 
   // Read-out off: the widget gets the whole workshop area (as a child sees it); the verdict and
   // the toggle sit in the top bar. Read-out on: seed and target above, the read-out beside.
