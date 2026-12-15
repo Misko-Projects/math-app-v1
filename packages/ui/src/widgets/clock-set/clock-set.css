@@ -150,21 +150,6 @@
   height: 40px;
   flex: none;
 }
-.ni-cset__icon-minute {
-  stroke: var(--color-sea-deep);
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.ni-cset__icon-hour {
-  stroke: var(--color-ink);
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-.ni-cset__icon-pin {
-  fill: var(--color-coral);
-  stroke: var(--color-ink);
-  stroke-width: 1.5;
-}
 .ni-cset__handlabel {
   font-family: var(--font-body);
   font-size: var(--ni-tm-label, 1.5rem);

@@ -143,6 +143,20 @@ export function CloseIcon({ tone = 'color', ...props }: IconProps) {
   );
 }
 
+/**
+ * "Take one back" (#36): a fat hook arrow turning back, with a big solid head pointing left. Every
+ * undo button draws this one picture (the bar graph's, the character creator's, the hops' and the
+ * ruler's); its viewBox is centred on what it draws, 87 % of its box.
+ */
+export function UndoArrowIcon(props: IconProps) {
+  return (
+    <Svg viewBox="-0.65 -3.57 48 48" {...props}>
+      <path d="M18 14h12a10.5 10.5 0 0 1 0 21H15" stroke={INK} strokeWidth="7.5" />
+      <path d="M4 14 18 3.5v21Z" fill={INK} stroke={INK} strokeWidth="3" />
+    </Svg>
+  );
+}
+
 /** A right arrow: "next". Its viewBox is centred on what it draws, 80 % of its box (#36). */
 export function ArrowIcon({ tone = 'color', ...props }: IconProps) {
   return (
@@ -172,7 +186,7 @@ export function BackIcon({ tone = 'color', ...props }: IconProps) {
 export function StarIcon({ tone = 'color', ...props }: IconProps) {
   const light = tone === 'light';
   return (
-    <Svg {...props}>
+    <Svg viewBox="0 -1.64 48 48" {...props}>
       <path
         d="m24 6 5.3 11 12 1.6-8.8 8.3 2.2 11.9L24 33.1l-10.7 5.7 2.2-11.9-8.8-8.3 12-1.6L24 6Z"
         fill={light ? '#fff' : 'var(--color-sunshine)'}
@@ -307,7 +321,7 @@ export function SproutIcon({ tone = 'color', ...props }: IconProps) {
   const leaf = m ? m.fg : 'var(--color-leaf)';
   const leafEdge = m ? m.fg : 'var(--color-leaf-deep)';
   return (
-    <Svg {...props}>
+    <Svg viewBox="0.55 1.75 48 48" {...props}>
       <path d="M24 31V19" stroke={leafEdge} strokeWidth="3.5" />
       <path
         d="M24 21c-1.5-6-6.5-9.5-13-9 .5 6.5 5.5 10.5 13 9Z"
