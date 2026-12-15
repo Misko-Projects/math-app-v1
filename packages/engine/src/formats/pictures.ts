@@ -44,11 +44,20 @@ export function compareChartIssues(
     });
   }
   for (const s of sides) {
-    if (c[s].kind !== 'chart') {
+    const side = c[s];
+    if (side.kind !== 'chart') {
       ctx.addIssue({
         code: 'custom',
         path: [s],
         message: 'a chart is compared with a chart: both sides are charts',
+      });
+    } else if (side.chart.kind !== 'bar') {
+      // A picture graph's name says its rows' counts (#239, for prompts that say them); on a
+      // compare side those counts are what the child compares, so only bar graphs sit there.
+      ctx.addIssue({
+        code: 'custom',
+        path: [s, 'chart', 'kind'],
+        message: 'a compare side chart is a bar graph',
       });
     }
   }

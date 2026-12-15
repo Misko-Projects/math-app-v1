@@ -154,6 +154,15 @@ describe('compare: where a chart may sit (numerals stay 32 px)', () => {
     expect(config(bar('fish', 4), { kind: 'none' }, 'true-false')).toEqual(['ask', 'right']);
   });
 
+  it('a compare side is a bar graph: a picture graph is named by its counts (#239)', () => {
+    const graph = (id: string, value: number): StimulusSpec =>
+      bar(id, value, { kind: 'picture', orientation: 'horizontal', scale: 2 });
+    expect(config(graph('fish', 4), graph('crab', 6), 'more')).toEqual([
+      'left.chart.kind',
+      'right.chart.kind',
+    ]);
+  });
+
   it('sides without charts are unaffected', () => {
     expect(config(numeral, numeral, 'symbol')).toEqual([]);
     expect(config(fraction('bar', 2), fraction('bar', 4), 'more')).toEqual([]);

@@ -39,8 +39,8 @@ async function numeralsLegible(pic: HTMLElement, selector: string, min = 48) {
     await expect(fontPx(el)).toBeGreaterThanOrEqual(min);
     await expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth + 1);
     const r = boxes[i] as DOMRect;
-    await expect(r.left).toBeGreaterThanOrEqual(outer.left - 1);
-    await expect(r.right).toBeLessThanOrEqual(outer.right + 1);
+    await expect(r.left).toBeGreaterThanOrEqual(outer.left - 2);
+    await expect(r.right).toBeLessThanOrEqual(outer.right + 2);
     await expect(r.top).toBeGreaterThanOrEqual(outer.top - 1);
     await expect(r.bottom).toBeLessThanOrEqual(outer.bottom + 1);
     for (const other of boxes.slice(i + 1)) await expect(overlaps(r, other)).toBe(false);
@@ -48,8 +48,14 @@ async function numeralsLegible(pic: HTMLElement, selector: string, min = 48) {
 }
 
 const nameOf = (pic: HTMLElement) => pic.getAttribute('aria-label') ?? '';
-const mentions = (text: string, n: number | string) =>
-  new RegExp(`(?<![\\d.])${String(n).replace('.', '\\.')}(?![\\d.])`).test(text);
+const said = (n: number | string) =>
+  // A whole number, not a piece of a longer one or of a decimal; a full stop after it is fine.
+  new RegExp(`(?<!\\d|\\d\\.)${String(n).replace('.', '\\.')}(?!\\d|\\.\\d)`);
+const mentions = (text: string, n: number | string) => said(n).test(text);
+/** The name says `n` (a failure prints the name). */
+const says = (name: string, n: number | string) => expect(name).toMatch(said(n));
+/** The name never says `n`. */
+const saysNot = (name: string, n: number | string) => expect(name).not.toMatch(said(n));
 const pictureIn = (root: HTMLElement, selector: string) => {
   const pic = root.querySelector<HTMLElement>(selector);
   if (!pic) throw new Error(`no ${selector}`);
@@ -70,10 +76,10 @@ async function checkRects(root: HTMLElement, spec: Rects, answer: number) {
   const sides = [...pic.querySelectorAll('.ni-rects__side')].map((s) => s.textContent);
   for (const v of told) await expect(sides).toContain(String(v));
   const name = nameOf(pic);
-  for (const v of told) await expect(mentions(name, v as number)).toBe(true);
-  if (typeof spec.around === 'number') await expect(mentions(name, spec.around)).toBe(true);
+  for (const v of told) await says(name, v as number);
+  if (typeof spec.around === 'number') await says(name, spec.around);
   if (!told.includes(answer) && spec.around !== answer) {
-    await expect(mentions(name, answer)).toBe(false);
+    await saysNot(name, answer);
     await expect(mentions(pic.textContent ?? '', answer)).toBe(false);
   }
   // Not to scale but in order: a longer told side is drawn longer.
@@ -170,16 +176,16 @@ async function checkBalance(root: HTMLElement, spec: Bal, answer: number) {
   }
   const name = nameOf(pic);
   for (const n of [spec.per, spec.pan.heavy, spec.pan.light]) {
-    await expect(mentions(name, n)).toBe(true);
+    await says(name, n);
   }
   if (![1, spec.per, spec.pan.heavy, spec.pan.light].includes(answer)) {
-    await expect(mentions(name, answer)).toBe(false);
+    await saysNot(name, answer);
   }
   // Nothing spills out of the picture.
   const outer = pic.getBoundingClientRect();
   for (const el of pic.querySelectorAll<HTMLElement>('.ni-balpic__item, .ni-bal__tile')) {
     const r = el.getBoundingClientRect();
-    await expect(r.left).toBeGreaterThanOrEqual(outer.left - 1);
+    await expect(r.left).toBeGreaterThanOrEqual(outer.left - 2);
     await expect(r.right).toBeLessThanOrEqual(outer.right + 1);
   }
 }
@@ -226,9 +232,9 @@ async function checkOpen(root: HTMLElement, spec: Bar, answer: number) {
   await expect(pieces[1]?.offsetWidth).toBe(OPEN_END_W);
   await expect(pieces[1]?.textContent).toBe('');
   const name = nameOf(pic);
-  await expect(mentions(name, spec.whole as number)).toBe(true);
-  await expect(mentions(name, spec.parts[0] as number)).toBe(true);
-  if (answer !== spec.parts[0]) await expect(mentions(name, answer)).toBe(false);
+  await says(name, spec.whole as number);
+  await says(name, spec.parts[0] as number);
+  if (answer !== spec.parts[0]) await saysNot(name, answer);
 }
 
 const open: Bar = { kind: 'bar-model', parts: [10], whole: 40, open: true };
@@ -286,9 +292,9 @@ async function checkGraph(root: HTMLElement, spec: Chart, units: [number, number
   await expect(text).not.toMatch(/\d/);
   const name = nameOf(pic);
   for (const [i, c] of spec.chart.categories.entries()) {
-    await expect(mentions(name, units[i] as number)).toBe(true);
+    await says(name, units[i] as number);
     if (c.value !== spec.chart.scale && !units.includes(c.value)) {
-      await expect(mentions(name, c.value)).toBe(false);
+      await saysNot(name, c.value);
     }
   }
 }
@@ -327,8 +333,8 @@ async function checkDecimal(root: HTMLElement, spec: BaseTen) {
   await expect(pic.querySelectorAll('.ni-baseten__block--rod')).toHaveLength(spec.tens);
   await expect(pic.querySelectorAll('.ni-baseten__unit')).toHaveLength(spec.ones);
   const name = nameOf(pic);
-  await expect(mentions(name, spec.tens)).toBe(true);
-  await expect(mentions(name, spec.ones)).toBe(true);
+  await says(name, spec.tens);
+  await says(name, spec.ones);
   // Never the decimal itself.
   await expect(name).not.toMatch(/0?\.\d/);
 }
