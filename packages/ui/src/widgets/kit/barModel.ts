@@ -512,5 +512,9 @@ export function describeBarModel(spec: BarSpec, t: T, steps = true): string {
       row(2, spec.lower.parts, spec.lower.whole),
     ].join(' ');
   }
+  // Every part "?" (MUL.10.t5's d rows, a free split's two parts): how many, never "equal",
+  // which a free split is not (#239 review).
+  if (spec.parts.length > 1 && spec.parts.every((p) => p === '?') && !spec.letter)
+    return t('ui.widget.bar.unknown-parts', { n: spec.parts.length, whole: word(spec.whole) });
   return t('ui.widget.bar.whole', { parts: list(spec.parts), whole: word(spec.whole) });
 }

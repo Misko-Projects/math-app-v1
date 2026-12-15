@@ -353,6 +353,8 @@ export const EqualPartsTen: Story = {
     await expect(asked.sort()).toEqual(['100', '?']);
     // The whole and the 10 parts are said by the prompt (and here 10 is the answer too).
     await says(nameOf(pic), 100);
+    await says(nameOf(pic), 10);
+    await expect(nameOf(pic)).not.toMatch(/equal/i);
     // Laid out in 366 px, not scaled: the whole's numeral stays 48 px.
     await expect(pic.offsetWidth).toBeLessThanOrEqual(366);
   },

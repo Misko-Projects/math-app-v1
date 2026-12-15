@@ -153,8 +153,10 @@ describe('bar model layout (#17 slice 4d)', () => {
     expect(name).not.toMatch(/\b2\b/);
   });
 
-  it('two "?" parts are a free split, never named as equal (ADD.12.t1 hints)', () => {
-    const spec: BarSpec = { kind: 'bar-model', parts: ['?', '?'], whole: 7 };
-    expect(describeBarModel(spec, t)).toBe('ui.widget.bar.whole{"parts":"?, ?","whole":"7"}');
+  it('all "?" parts: how many, never "equal" (MUL.10.t5 rows; an ADD.12.t1 free split)', () => {
+    const rows: BarSpec = { kind: 'bar-model', parts: Array(10).fill('?'), whole: 100 };
+    expect(describeBarModel(rows, t)).toBe('ui.widget.bar.unknown-parts{"n":10,"whole":"100"}');
+    const split: BarSpec = { kind: 'bar-model', parts: ['?', '?'], whole: 7 };
+    expect(describeBarModel(split, t)).toBe('ui.widget.bar.unknown-parts{"n":2,"whole":"7"}');
   });
 });

@@ -485,6 +485,9 @@ ui.widget.bar.under:
 ui.widget.bar.parts:
   text: "parts {parts}"
   level: "3"
+ui.widget.bar.unknown-parts:
+  text: "A bar of {whole} in {n} parts, each a question mark."
+  level: "3"
 ui.widget.bar.same:
   text: "{n} parts of {each}"
   level: "3"
