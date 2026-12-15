@@ -100,11 +100,28 @@ describe('the home moments queue (#25)', () => {
           const shown = drain(s);
           const treat = (m: HomeMoment) => m.kind === 'gift' || m.kind === 'milestone';
           expect(shown.filter((m) => !treat(m)).length).toBeLessThanOrEqual(MAX_AFTER_REQUEST);
-          expect(shown.filter(treat)).toHaveLength([...brought, ...extra].filter(treat).length);
+          // Every treat, the same one added again while it waits counted once.
+          const treats = brought.filter(treat).map((m) => JSON.stringify(m));
+          for (const m of extra.filter(treat))
+            if (!treats.includes(JSON.stringify(m))) treats.push(JSON.stringify(m));
+          expect(shown.filter(treat)).toHaveLength(treats.length);
           const ranks = shown.map((m) => MOMENT_RANK[m.kind]);
           expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
         },
       ),
     );
+  });
+});
+
+describe('the same moment added again while it waits or shows is one card (Refs #36)', () => {
+  it('the event’s end added twice (its sign mounted twice) shows once; a different one still joins', () => {
+    let s = added(initialMoments, festivalDone);
+    s = added(s, { kind: 'festival-done', occurrence: 1 });
+    expect(s.queue).toHaveLength(1);
+    s = next(s);
+    // Added again while it shows: still one.
+    s = added(s, { kind: 'festival-done', occurrence: 1 });
+    s = added(s, { kind: 'festival-done', occurrence: 2 });
+    expect(drain(closed(s))).toEqual([{ kind: 'festival-done', occurrence: 2 }]);
   });
 });
