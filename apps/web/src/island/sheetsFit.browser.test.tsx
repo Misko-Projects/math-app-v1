@@ -1,0 +1,294 @@
+// The home's sheets and moment cards fit (Refs #36), in Chromium at 1180 × 820, 960 × 600 and
+// 820 × 1180, in both age modes. The real app is booted (its own IndexedDB, no network, no audio),
+// a family with big piles and a reached milestone is seeded, and the home is rendered as the play
+// route renders it. Then:
+// - every sheet with a header (Build, the Storehouse, Name the island): no header caption is
+//   overlapped by the sheet's content, at least 8 px between them, and the sheet never scrolls;
+// - the Build sheet keeps one size and place on every page, its pager arrows do not move, the
+//   cards of a page are equal in height and every recipe line ends at least 12 px above its card's
+//   bottom edge;
+// - the Storehouse is paged the same way, and no pile is cut by the sheet's edge;
+// - the milestone card's close button is a whole target (80 px K, 64 px from G1) inside the card,
+//   as far from its top as from its right edge, and the card's contents share one centre line
+//   with equal air on both sides;
+// - opened and closed by a finger, no focus ring shows; from the keyboard, it does.
+//
+// Allowances: 1 px for centres, edges and sizes. Runs with the other fit checks (`web-fit`).
+
+import type { ChildProfile } from '@number-island/shared';
+import { createAudioManager } from '@number-island/ui';
+import { createRoot, type Root } from 'react-dom/client';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { AppProviders } from '@/app/AppServices';
+import { type AppServices, bootApp } from '@/app/boot/boot';
+import { CHILD_K, profile } from '@/data/store.test-support';
+import '@fontsource/andika/latin-400.css';
+import '@fontsource/andika/latin-700.css';
+import '@fontsource/baloo-2/latin-700.css';
+import '@fontsource/baloo-2/latin-800.css';
+import '@/styles.css';
+import { ChildHomePage } from './ChildHomePage';
+import { PlayLayout } from './PlayLayout';
+
+const VIEWPORTS = [
+  [1180, 820],
+  [960, 600],
+  [820, 1180],
+] as const;
+const MODES = [
+  ['K', 'kindergarten'],
+  ['2', 'text'],
+] as const;
+const SLACK = 1;
+/** The least room between a header caption and the sheet's content (a card's ring included). */
+const CAPTION_GAP = 8;
+/** The least room under a card's last recipe line. */
+const LINE_FLOOR = 12;
+/** The ring every card and pile draws outside its box (ring-4). */
+const RING = 4;
+
+let root: Root | null = null;
+let app: AppServices | null = null;
+let host: HTMLElement;
+
+beforeAll(async () => {
+  document.documentElement.style.height = '100%';
+  document.body.style.height = '100%';
+  document.body.style.margin = '0';
+  host = document.createElement('div');
+  host.style.height = '100%';
+  document.body.append(host);
+  await document.fonts.ready;
+});
+afterAll(() => {
+  root?.unmount();
+  app?.dispose();
+});
+
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+const frames = async (n = 4) => {
+  for (let i = 0; i < n; i += 1) await frame();
+};
+async function until(test: () => boolean, what: string, ms = 20_000) {
+  const end = performance.now() + ms;
+  while (!test()) {
+    if (performance.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+const one = (sel: string, within: ParentNode = document) => within.querySelector<HTMLElement>(sel);
+const shown = (el: Element) => {
+  const b = el.getBoundingClientRect();
+  return b.width > 0 && b.height > 0 && el.checkVisibility({ visibilityProperty: true });
+};
+const all = (sel: string, within: ParentNode = document) =>
+  Array.from(within.querySelectorAll<HTMLElement>(sel)).filter(shown);
+const box = (el: Element) => el.getBoundingClientRect();
+const near = (a: number, b: number) => Math.abs(a - b) <= SLACK;
+
+async function show(grade: ChildProfile['grade'], named: boolean) {
+  root?.unmount();
+  root = null;
+  app?.dispose();
+  await new Promise<void>((resolve) => {
+    const del = indexedDB.deleteDatabase('number-island');
+    del.onsuccess = del.onerror = del.onblocked = () => resolve();
+  });
+  const services = await bootApp({
+    createAudio: (content) => createAudioManager({ narration: content.narration, manifest: null }),
+    sync: { online: () => false, setTimer: () => 0, clearTimer: () => {} },
+  });
+  app = services;
+  const { familyId } = await services.store.device();
+  const me = { ...profile(CHILD_K, grade, 'Robin'), familyId, guide: 'shelly', avatarMade: true };
+  await services.store.putProfiles([me as ChildProfile]);
+  const by = { childId: me.id };
+  // Piles too big for one page in kindergarten's ten-frames (36 frames of stone).
+  const materials = { stone: 363, light: 279, plank: 160, gem: 40, brick: 6, coin: 18 };
+  const made = { sessionId: 'seed', requestId: 'seed', workshopId: 'practice-pier' as const };
+  await services.store.append('material.produced', { ...made, materials }, by);
+  const milestone = { milestoneId: 'm1', label: 'Pancake breakfast', trigger: { building: 'x' } };
+  await services.store.append('milestone.defined', milestone, { childId: null });
+  await services.store.append('milestone.reached', { milestoneId: 'm1' }, by);
+  const name = services.content.store.gameData.island.names?.[0]?.name;
+  if (named && name) await services.store.append('island.named', { name }, by);
+  const started = await services.session.start(me.id);
+  if (!started.ok) throw new Error(`session: ${started.reason}`);
+  const router = createMemoryRouter(
+    [
+      { path: '/', element: <p>picker</p> },
+      {
+        path: '/play/:childId',
+        Component: PlayLayout,
+        children: [{ index: true, Component: ChildHomePage }],
+      },
+    ],
+    { initialEntries: [`/play/${me.id}`] },
+  );
+  root = createRoot(host);
+  root.render(
+    <AppProviders services={services}>
+      <RouterProvider router={router} />
+    </AppProviders>,
+  );
+  await until(() => one('[data-testid="requests"] > li') !== null, 'requests');
+  await frames(8);
+}
+
+/** The focused element shows a focus ring. */
+function ringed(): boolean {
+  const el = document.activeElement;
+  if (!el || el === document.body) return false;
+  const s = getComputedStyle(el);
+  return (
+    s.outlineStyle !== 'none' &&
+    Number.parseFloat(s.outlineWidth) > 0 &&
+    s.outlineColor !== 'rgba(0, 0, 0, 0)'
+  );
+}
+
+/** What is wrong with the open sheet: captions covered or crowded, scrolling, content cut. */
+function sheetProblems(what: string): string[] {
+  const card = one('dialog[open] .ni-sheet__card');
+  if (!card) return [`${what}: no sheet open`];
+  const out: string[] = [];
+  if (card.scrollHeight > card.clientHeight + SLACK || card.scrollWidth > card.clientWidth + SLACK)
+    out.push(`${what}: the sheet scrolls (${card.scrollHeight} > ${card.clientHeight})`);
+  const edge = box(card);
+  const content = all('li[data-card], li[data-material], [data-testid="name-sheet"] > *', card);
+  for (const c of all('.ni-sheet__header .ni-caption', card))
+    for (const item of content) {
+      const gap = box(item).top - RING - box(c).bottom;
+      if (gap < CAPTION_GAP - SLACK)
+        out.push(`${what}: "${c.textContent}" ${gap.toFixed(1)} px over its content`);
+    }
+  for (const item of content) {
+    const b = box(item);
+    if (b.bottom + RING > edge.bottom + SLACK || b.right + RING > edge.right + SLACK)
+      out.push(
+        `${what}: ${item.dataset.material ?? item.dataset.card ?? 'content'} cut by the sheet`,
+      );
+  }
+  return out;
+}
+
+/** Every page of the open sheet, by its next arrow: its size and place, and the arrows' places. */
+async function pages(id: string, what: string, each: (p: number) => string[]): Promise<string[]> {
+  const out: string[] = [];
+  const places = new Set<string>();
+  for (let p = 0; p < 30; p += 1) {
+    const card = one('dialog[open] .ni-sheet__card') as HTMLElement;
+    const at = [card, one(`[data-testid="${id}-prev"]`), one(`[data-testid="${id}-next"]`)]
+      .map((el) =>
+        el
+          ? `${Math.round(box(el).left)},${Math.round(box(el).width)},${Math.round(box(el).height)}`
+          : '-',
+      )
+      .join(' ');
+    places.add(`${Math.round(box(card).top)} ${at}`);
+    out.push(...sheetProblems(`${what} page ${p + 1}`), ...each(p));
+    const next = one(`[data-testid="${id}-next"]`);
+    if (!next || next.matches('[disabled], [aria-disabled="true"]')) break;
+    await userEvent.click(next);
+    await frames(3);
+  }
+  if (places.size > 1)
+    out.push(`${what}: the sheet or its arrows move between pages: ${[...places].join(' | ')}`);
+  return out;
+}
+
+function cardProblems(what: string): string[] {
+  const cards = all('[data-testid="build-sheet"] > li[data-card]');
+  const out: string[] = [];
+  const heights = cards.map((c) => box(c).height);
+  if (Math.max(...heights) - Math.min(...heights) > SLACK)
+    out.push(`${what}: cards of ${heights.join(' and ')} px`);
+  for (const c of cards)
+    for (const line of all(':scope ul > li', c)) {
+      const floor = box(c).bottom - box(line).bottom;
+      if (floor < LINE_FLOOR - SLACK)
+        out.push(`${what}: a ${c.dataset.card} line ${floor.toFixed(1)} px from the bottom`);
+    }
+  return out;
+}
+
+async function open(testId: string) {
+  await userEvent.click(one(`[data-testid="${testId}"]`) as HTMLElement);
+  await until(() => one('dialog[open] .ni-sheet__card') !== null, `${testId}'s sheet`);
+  await frames(6);
+}
+async function closeSheet() {
+  await userEvent.click(
+    one('dialog[open] .ni-sheet__header > .ni-iconbtn-wrap button') as HTMLElement,
+  );
+  await until(() => one('dialog[open]') === null, 'the sheet to close');
+  await frames(3);
+}
+
+describe('the home sheets and moment cards fit at', () => {
+  for (const [w, h] of VIEWPORTS)
+    it(`${w}x${h}, both modes`, async () => {
+      await page.viewport(w, h);
+      const failing: string[] = [];
+      for (const [grade, mode] of MODES) {
+        const what = `${w}x${h} ${mode}`;
+        const target = grade === 'K' ? 80 : 64;
+        await show(grade, true);
+        // The milestone card, which opens as the home does.
+        await until(() => one('[data-testid="milestone-card"]') !== null, 'the milestone card');
+        await frames(6);
+        const dialog = one('[data-testid="milestone-card"]') as HTMLElement;
+        const card = dialog.firstElementChild as HTMLElement;
+        const close = one('[data-testid="milestone-card-close"]') as HTMLElement;
+        const [c, x] = [box(card), box(close)];
+        if (x.width < target - SLACK || x.height < target - SLACK)
+          failing.push(`${what}: the card's close button is ${x.width} × ${x.height}`);
+        if (x.top < c.top || x.right > c.right || !near(x.top - c.top, c.right - x.right))
+          failing.push(
+            `${what}: the close button at ${x.top - c.top} from the top, ${c.right - x.right} from the right`,
+          );
+        const kids = [...card.children].filter((k) => k !== close && shown(k)).map(box);
+        for (const k of kids)
+          if (!near(k.top + k.height / 2, c.top + c.height / 2))
+            failing.push(`${what}: the card's contents are off its centre line`);
+        const [first, last] = [kids[0], kids[kids.length - 1]];
+        if (first && last && Math.abs(first.left - c.left - (c.right - last.right)) > 2 * SLACK)
+          failing.push(`${what}: the card's contents are not centred`);
+        // Closed by a finger: no ring on what is focused after it.
+        await userEvent.click(close);
+        await until(() => one('[data-testid="milestone-card"]') === null, 'the card to close');
+        await frames(4);
+        if (ringed()) failing.push(`${what}: a focus ring after the card closed by a tap`);
+        // Build, opened by a finger: no ring; every page the same size.
+        await open('build-open');
+        if (ringed()) failing.push(`${what}: a focus ring as Build opened by a tap`);
+        failing.push(
+          ...(await pages('build', `${what} Build`, (p) =>
+            cardProblems(`${what} Build page ${p + 1}`),
+          )),
+        );
+        if (ringed()) failing.push(`${what}: a focus ring on Build's arrow after a tap`);
+        // The keyboard still shows where it is.
+        await userEvent.keyboard('{Tab}');
+        if (!ringed()) failing.push(`${what}: no focus ring after Tab`);
+        await closeSheet();
+        await open('storehouse-open');
+        failing.push(...(await pages('storehouse', `${what} Storehouse`, () => [])));
+        await closeSheet();
+        // Name the island, while it has no name.
+        await show(grade, false);
+        await until(() => one('[data-testid="name-open"]') !== null, 'the name flag');
+        for (let i = 0; i < 3 && one('dialog[open]'); i += 1) {
+          await userEvent.keyboard('{Escape}');
+          await frames(6);
+        }
+        await open('name-open');
+        failing.push(...sheetProblems(`${what} Name the island`));
+      }
+      root?.unmount();
+      root = null;
+      expect(failing).toEqual([]);
+    });
+});
