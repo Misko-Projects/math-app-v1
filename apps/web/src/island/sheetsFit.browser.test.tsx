@@ -91,6 +91,8 @@ async function show(grade: ChildProfile['grade'], named: boolean) {
   root?.unmount();
   root = null;
   app?.dispose();
+  // What this tablet has seen (a milestone's card opens once) goes with the family.
+  localStorage.clear();
   await new Promise<void>((resolve) => {
     const del = indexedDB.deleteDatabase('number-island');
     del.onsuccess = del.onerror = del.onblocked = () => resolve();
@@ -269,7 +271,12 @@ describe('the home sheets and moment cards fit at', () => {
         const what = `${w}x${h} ${mode}`;
         const target = grade === 'K' ? 80 : 64;
         await show(grade, true);
-        // The milestone card, which opens as the home does.
+        // The milestone card, which opens as the home does (after the first home's own sheet).
+        await until(
+          () => one('[data-testid="milestone-card"], dialog[open] .ni-sheet__card') !== null,
+          'the first card or sheet',
+        );
+        if (one('dialog[open] .ni-sheet__card')) await closeSheet();
         await until(() => one('[data-testid="milestone-card"]') !== null, 'the milestone card');
         await frames(6);
         const dialog = one('[data-testid="milestone-card"]') as HTMLElement;
