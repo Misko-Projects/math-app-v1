@@ -414,7 +414,7 @@ const starBalloon = decor(
   () => (
     <g transform="translate(0 2.9)">
       <Loop kind="bob">
-        <Line d="M0 -80C-9 -66 9 -48 0 -34" color="sunshine-deep" width={4.5} />
+        <Line d="M0 -80C-9 -67 9 -51 0 -38" color="sunshine-deep" width={4.5} />
         <path d="M0 -90l6 9.5q-6 2.5 -12 0Z" {...filled('sunshine-deep')} />
         <FeltPiece
           d={plumpStar(0, -108, 38, 21, 0.3)}
@@ -423,9 +423,11 @@ const starBalloon = decor(
           thread={seamThread('sunshine')}
         />
         <path d="M-15 -112c1-6 5-10 10-11c-1 5-5 9-10 11Z" {...filled('cloud')} />
-        <path d="M0 -34l-11 -6v13Z M0 -34l11 -6v13Z" {...filled('coral')} />
-        <circle cx={0} cy={-34} r={4} {...filled('coral')} />
       </Loop>
+      {/* The bow is the weight: it stays put while the balloon bobs, so only the top moves (as
+          before the redraw) and the string's end stays behind it. */}
+      <path d="M0 -34l-11 -6v13Z M0 -34l11 -6v13Z" {...filled('coral')} />
+      <circle cx={0} cy={-34} r={4} {...filled('coral')} />
     </g>
   ),
   true,

@@ -344,13 +344,30 @@ test.describe('pictures a child reads without a caption', { tag: '@smoke' }, () 
         .locator('dialog[open] .ni-sheet__header .ni-iconbtn svg')
         .evaluateAll((svgs) => svgs.map((s) => s.innerHTML));
       expect(new Set(header).size).toBe(3);
-      // Every card on the page shows its building.
-      const thumbs = await inked(page, '[data-testid="build-sheet"] button:has([data-building])');
-      expect(thumbs.length).toBeGreaterThan(0);
-      expect(thumbs.length).toBe(
-        await page.locator('[data-testid="build-sheet"] [data-card]').count(),
-      );
-      wrong.push(...offRule(thumbs, false));
+      // The one control outside the pager is the close button, and it draws the cross.
+      const closeGlyphs = await page
+        .locator('dialog[open] .ni-sheet__header .ni-iconbtn')
+        .evaluateAll((btns) =>
+          btns
+            .filter((b) => !b.closest('.ni-sheet__header-mid'))
+            .map((b) => Array.from(b.querySelectorAll('svg path'), (p) => p.getAttribute('d'))),
+        );
+      expect(closeGlyphs).toEqual([['m9.5 9.5 29 29m0-29-29 29']]);
+      // Every card on every page shows its building.
+      const sheet = page.getByTestId('build-sheet');
+      const pages = Number((await sheet.getAttribute('data-pages')) ?? '1');
+      for (let p = 0; p < pages; p++) {
+        if (p > 0) {
+          await page.getByTestId('build-next').click();
+          await expect(sheet).toHaveAttribute('data-page', String(p));
+        }
+        const thumbs = await inked(page, '[data-testid="build-sheet"] button:has([data-building])');
+        expect(thumbs.length).toBeGreaterThan(0);
+        expect(thumbs.length).toBe(
+          await page.locator('[data-testid="build-sheet"] [data-card]').count(),
+        );
+        wrong.push(...offRule(thumbs, false).map((w) => `page ${p + 1}: ${w}`));
+      }
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('build-sheet')).toHaveCount(0);
 
