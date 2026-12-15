@@ -180,22 +180,6 @@ export function DealRoundIcon() {
   );
 }
 
-/** A pebbling's face (region icon). */
-export function PebblingIcon() {
-  return (
-    <Svg>
-      <path
-        d="M24 9c12 0 19 9 19 19 0 9-8 14-19 14S5 37 5 28C5 18 12 9 24 9Z"
-        {...piece(FRIEND.body, FRIEND.edge, 4)}
-      />
-      <ellipse cx="18" cy="26" rx="3" ry="4" fill={INK} />
-      <ellipse cx="30" cy="26" rx="3" ry="4" fill={INK} />
-      <path d="M20 33c2.5 2 5.5 2 8 0" stroke={INK} strokeWidth="2.5" />
-      <path d="M24 9c0-3 1-5 3-6" stroke="var(--color-leaf-deep)" strokeWidth="2.5" />
-    </Svg>
-  );
-}
-
 /**
  * Two shares side by side: equal (fair, with =) or not (not fair, with ≠). Its viewBox is centred
  * on the taller share (#36), every line at least 2.5 px at 44 px.
@@ -217,21 +201,6 @@ function Shares({ left, right, equal }: { left: number; right: number; equal: bo
 
 export const FairIcon = () => <Shares left={3} right={3} equal />;
 export const NotFairIcon = () => <Shares left={3} right={1} equal={false} />;
-
-/** "Is it fair?": a level balance. */
-export function AskFairIcon() {
-  return (
-    <Svg>
-      <path d="M24 8v32M14 42h20M6 16h36" stroke={INK} strokeWidth="3.5" />
-      <path
-        d="M6 16l-4 10h8l-4-10ZM42 16l-4 10h8l-4-10Z"
-        fill="var(--color-sunshine)"
-        stroke="var(--color-sunshine-deep)"
-        strokeWidth="2.5"
-      />
-    </Svg>
-  );
-}
 
 /** Even: pairs of dots, every one with a partner. */
 export function EvenIcon() {

@@ -487,33 +487,6 @@ export function TaskIcon({ kind, sprite }: { kind: ContainerKind; sprite: Sprite
   );
 }
 
-/** The answer region's picture: a pencil writing on a card. */
-export function AnswerIcon() {
-  return (
-    <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true" focusable="false">
-      <rect
-        x="5"
-        y="10"
-        width="30"
-        height="30"
-        rx="7"
-        fill="var(--color-cloud)"
-        stroke="var(--color-wood-deep)"
-        strokeWidth="3"
-      />
-      <path d="M12 31h14" stroke="var(--color-pebble-deep)" strokeWidth="3" strokeLinecap="round" />
-      <path
-        d="M24 30l3-9 15-15 6 6-15 15Z"
-        fill="var(--color-sunshine)"
-        stroke="var(--color-sun-deep)"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-      <path d="M24 30l3-9 6 6Z" fill="var(--color-ink)" />
-    </svg>
-  );
-}
-
 /** The bottomless bucket the supply hands sprites out of when the total is the unknown. */
 export function BucketArt() {
   return (

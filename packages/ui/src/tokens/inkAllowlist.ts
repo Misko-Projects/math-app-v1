@@ -1578,13 +1578,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
   },
   {
     file: 'packages/ui/src/widgets/equal-share/art.tsx',
-    where: 'AskFairIcon',
-    category: 'control-glyph',
-    hits: 1,
-    reason: 'the drawn sign on a control, read like a letter; the control around it is felt',
-  },
-  {
-    file: 'packages/ui/src/widgets/equal-share/art.tsx',
     where: 'EvenIcon',
     category: 'control-glyph',
     hits: 1,
@@ -1595,13 +1588,6 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     where: 'OddIcon',
     category: 'control-glyph',
     hits: 2,
-    reason: 'the drawn sign on a control, read like a letter; the control around it is felt',
-  },
-  {
-    file: 'packages/ui/src/widgets/equal-share/art.tsx',
-    where: 'PebblingIcon',
-    category: 'control-glyph',
-    hits: 1,
     reason: 'the drawn sign on a control, read like a letter; the control around it is felt',
   },
   {
