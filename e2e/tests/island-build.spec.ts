@@ -213,8 +213,9 @@ for (const [width, height, child] of [
   test(`the build sheet fits a ${width} × ${height} screen (${child.name}, grade ${child.grade})`, async ({
     page,
   }) => {
-    // Measures every page of the sheet: 22–30 s on a CI runner (#36: two runs at 36–38 s), so the
-    // default 30 s ran out while the sheet still fitted; 6 s locally.
+    // Every page of the sheet is measured until it settles: 7 s here, but 20–29 s on a loaded CI
+    // runner, at the edge of the 30 s default (#252 timed out at 38 s; #253 at 36–38 s). More
+    // time, same checks.
     test.slow();
     await page.setViewportSize({ width, height });
     await openIsland(page, { stone: 7, light: 3 }, child);
