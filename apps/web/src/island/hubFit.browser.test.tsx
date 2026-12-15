@@ -344,8 +344,16 @@ function layoutBox(el: HTMLElement): Box {
 const all = (sel: string, within: ParentNode = document) =>
   Array.from(within.querySelectorAll<HTMLElement>(sel));
 const one = (sel: string, within: ParentNode = document) => within.querySelector<HTMLElement>(sel);
-const caption = (button: Element) =>
-  rect(button.closest('.ni-iconbtn-wrap')?.querySelector('.ni-caption'));
+/** A caption's line of text: its content box (the name's caption pads its box round its glyphs). */
+function caption(button: Element): Box | null {
+  const el = button.closest('.ni-iconbtn-wrap')?.querySelector('.ni-caption');
+  const r = rect(el);
+  if (!el || !r) return r;
+  const s = getComputedStyle(el);
+  const top = r.t + Number.parseFloat(s.paddingTop);
+  const bottom = r.b - Number.parseFloat(s.paddingBottom);
+  return asBox({ left: r.l, top, width: r.r - r.l, height: bottom - top });
+}
 const label = (el: Element) =>
   el.getAttribute('data-testid') ?? el.getAttribute('aria-label')?.slice(0, 24) ?? el.tagName;
 const px = (n: number) => n.toFixed(1);

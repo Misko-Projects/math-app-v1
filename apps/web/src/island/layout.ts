@@ -81,15 +81,23 @@ export interface IslandRoom {
    * (`data-shore-clear`), with the margin, so no caption ever lies over the cloud bank.
    */
   shore: number;
+  /**
+   * Px from the top over which the sea's wave bands may not start: under the lowest button or
+   * caption of the bottom row and the column, with the margin, so no band runs through one.
+   */
+  foot: number;
 }
 
 /** Px kept between the land's box and the controls around it. */
 const MARGIN = 8;
+/** How far a button's ring and ledge reach past its box (the "more" button's, the widest). */
+const RING = 6;
 
 const sameRoom = (a: IslandRoom | null, b: IslandRoom) =>
   a !== null &&
   a.column === b.column &&
   a.shore === b.shore &&
+  a.foot === b.foot &&
   a.size.w === b.size.w &&
   a.size.h === b.size.h &&
   a.room.left === b.room.left &&
@@ -134,6 +142,19 @@ export function useIslandRoom(
             .filter((r) => r.height > 0)
             .map((r) => r.bottom - box.top),
         ) + MARGIN,
+      foot:
+        Math.max(
+          0,
+          ...Array.from(
+            el.querySelectorAll(
+              ':is([data-room="bottom"], [data-room="right"]) :is(button, .ni-caption)',
+            ),
+          )
+            .filter((n) => getComputedStyle(n).visibility !== 'hidden')
+            .map((n) => n.getBoundingClientRect().bottom - box.top),
+        ) +
+        RING +
+        MARGIN,
     };
     setMeasured((prev) => (sameRoom(prev, next) ? prev : next));
   }, [home]);

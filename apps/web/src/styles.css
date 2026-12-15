@@ -332,7 +332,7 @@
     padding-right: max(1rem, env(safe-area-inset-right));
   }
   .ni-home .ni-home-column {
-    top: calc(max(1rem, env(safe-area-inset-top)) + clamp(96px, 16vh, 128px) + 16px);
+    top: calc(max(1rem, env(safe-area-inset-top)) + clamp(102px, 16vh, 128px) + 16px);
     bottom: calc(var(--foot-line) + 56px);
   }
   .ni-home .ni-home-corner {

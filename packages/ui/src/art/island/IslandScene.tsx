@@ -94,6 +94,8 @@ export interface IslandSceneProps extends Omit<ArtProps, 'lighting'> {
    * it just under its top row, so the cloud bank's scallops never run behind a caption.
    */
   horizon?: number;
+  /** The sea's wave bands' foot line, in scene units (Sea's `foot`; default the scene's foot). */
+  seaFoot?: number;
   /** GameData `island` (rings and road). */
   island: Pick<IslandDef, 'rings' | 'road'>;
   /** IslandState.ringsUnlocked: how many rings are land (≥ 1, the starting sandbar). */
@@ -140,6 +142,7 @@ export function IslandScene({
   lighting = 'day',
   bareSky = false,
   horizon = HORIZON_Y,
+  seaFoot,
   camera = { x: 0, y: 0 },
   plotMarkers = [],
   crop,
@@ -254,6 +257,7 @@ export function IslandScene({
           near={shift('seaNear')}
           calm={{ ...shallows, ...isl }}
           grain={grain}
+          foot={seaFoot}
         />
       </g>
       <g data-layer="island" transform={`translate(${isl.x} ${isl.y})`}>
