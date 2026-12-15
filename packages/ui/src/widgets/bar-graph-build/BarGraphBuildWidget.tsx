@@ -245,7 +245,7 @@ export function BarGraphBuildWidget({
   const model = useModel();
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -469,8 +469,13 @@ export function BarGraphBuildWidget({
   );
   const pad = 6;
   const GAP = 16;
-  /** A board's caption line ("Count them", "Your graph"). */
-  const CAPTION = 28;
+  /**
+   * A board's caption line ("Count them", "Your graph") and the 7 px under it (its CSS margin). In
+   * kindergarten mode the captions are for screen readers only (#36) and take no room.
+   */
+  const CAPTION = textLabels ? 35 : 0;
+  /** A caption's class: drawn with text labels on, read out only in kindergarten mode. */
+  const titleClass = textLabels ? 'ni-bgb__title' : 'ni-bgb__title ni-visually-hidden';
   /**
    * The data board's share of the room beside the tools; the child's graph takes the rest. A list
    * of measurements needs more (ten of them in three rows).
@@ -588,7 +593,7 @@ export function BarGraphBuildWidget({
           {dataArea ? (
             <div className="ni-bgb__board" data-kind={config.data.kind} style={{ padding: pad }}>
               {/* What to count (the target) and the child's graph are labelled boards. */}
-              <span className="ni-bgb__title" data-board="data">
+              <span className={titleClass} data-board="data">
                 {t('ui.widget.chart.data-title')}
               </span>
               {config.data.kind === 'objects' ? (
@@ -643,9 +648,11 @@ export function BarGraphBuildWidget({
         <div className="ni-bgb__chart">
           {chartArea ? (
             <div className="ni-bgb__board" data-board="build" style={{ padding: pad }}>
-              {/* The caption line also carries the full-row note (role="status": read out). */}
+              {/* The caption line also carries the full-row note (role="status": read out). In
+                  kindergarten mode it is read out only; the ring on "Take one back" and the spoken
+                  line are what a child notices. */}
               <span
-                className="ni-bgb__title"
+                className={titleClass}
                 data-board="build"
                 data-full={full === null ? undefined : 'true'}
                 role="status"

@@ -4260,6 +4260,21 @@ describe('bar-graph-build captions clear their board by 8 px (#36)', () => {
             const misfit = await measure(id);
             if (misfit.length > 0) failing.push(`${where}: ${misfit.join('; ')}`);
             check(where);
+            // TEMPSIG
+            console.info(
+              'SIG',
+              where,
+              JSON.stringify(
+                [
+                  ...document.querySelectorAll(
+                    '.ni-bgb__lane, .ni-bgb__chip, .ni-bgb__back, .ni-bgb__chart svg text, .ni-bgb__data svg text, .ni-bgb__length',
+                  ),
+                ].map((e) => {
+                  const q = e.getBoundingClientRect();
+                  return `${q.width.toFixed(1)}x${q.height.toFixed(1)}`;
+                }),
+              ),
+            );
             const w = item.widget;
             if (w.format !== 'bar-graph-build' || w.chart.kind === 'line-plot') continue;
             // Fill the first row past its top: the full-row note takes the caption's place.
@@ -4283,6 +4298,7 @@ describe('bar-graph-build captions clear their board by 8 px (#36)', () => {
         }
       }
     }
+    failing.push("TEMPFAIL");
     console.info(`bar-graph-build caption gaps, least: ${JSON.stringify(least)}`);
     expect(failing).toEqual([]);
   });

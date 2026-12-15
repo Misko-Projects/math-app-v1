@@ -118,7 +118,7 @@ export function ClockSetWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, tapOnly } = useUiPreferences();
+  const { speakOnTap, tapOnly, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const [roomy, areaRef] = useRoomy();
@@ -452,8 +452,11 @@ export function ClockSetWidget({
           data-hand={hand}
         >
           <HandIcon hand={hand} />
-          {/* `ni-pick__face`: the kit's invite hand keeps clear of the name (INVITE_GLYPH_SELECTOR). */}
-          <span className="ni-pick__face ni-cset__handlabel">{handName(hand)}</span>
+          {/* `ni-pick__face`: the kit's invite hand keeps clear of the name (INVITE_GLYPH_SELECTOR).
+              Kindergarten mode shows the picture alone; the button's name keeps the words (#36). */}
+          {textLabels ? (
+            <span className="ni-pick__face ni-cset__handlabel">{handName(hand)}</span>
+          ) : null}
         </span>
       </span>
     );

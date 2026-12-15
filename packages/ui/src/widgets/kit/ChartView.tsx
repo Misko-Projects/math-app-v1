@@ -62,7 +62,9 @@ export interface ChartViewProps {
   padY?: number;
   /**
    * Print the category names beside their pictures (default). A data board that sits next to a
-   * named chart shows the pictures alone, so its marks keep the room.
+   * named chart shows the pictures alone, so its marks keep the room. With text labels off
+   * (kindergarten mode, #36) no chart prints names: each category's picture names it, and the
+   * accessible name keeps the words.
    */
   names?: boolean;
   /**
@@ -198,10 +200,10 @@ export function ChartView({
   className,
 }: ChartViewProps) {
   const t = useNarrationText();
-  const { ageMode } = useUiPreferences();
+  const { ageMode, textLabels } = useUiPreferences();
   const labelFont = LABEL_FONT_PX[ageMode === 'k' ? 'k' : 'g1-up'];
   const hug = stimulus && chart.kind === 'picture' && chart.orientation === 'horizontal';
-  const bare = hug && ageMode === 'k';
+  const bare = (hug && ageMode === 'k') || !textLabels;
   const shown = names && !bare;
   const longest = shown ? Math.max(0, ...chart.categories.map((c) => [...t(c.label)].length)) : 0;
   const size = chartBox(chart, maxWidth, maxHeight, target);

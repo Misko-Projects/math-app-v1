@@ -57,7 +57,9 @@
   display: block;
   align-self: flex-start;
   height: 28px;
-  margin: 0 0 0 6px;
+  /* Its ink 8 px or more clear of the board's border, corner curve and the cells under it (#36):
+     in from the corner's curve, a line's room under it (the widget's CAPTION counts both). */
+  margin: 0 14px 7px;
   color: var(--color-ink);
   font-family: var(--font-body);
   /* The graph widgets' label style: 24 px, 28 px in kindergarten mode (chart.css). */
@@ -229,10 +231,6 @@
 
 [data-age-mode="k"] .ni-bgb__title {
   font-size: 28px;
-}
-/* The full-row note sits 6 px higher, its line box clear of the row outline under it. */
-.ni-bgb__title[data-full="true"] {
-  transform: translateY(-6px);
 }
 
 /* DAT.08: a length drawn as a whole numeral and a stacked fraction, centred in its tag. */
