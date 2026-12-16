@@ -407,6 +407,7 @@
   gap: 4px;
   color: var(--color-ink);
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: 40px;
   line-height: 1;

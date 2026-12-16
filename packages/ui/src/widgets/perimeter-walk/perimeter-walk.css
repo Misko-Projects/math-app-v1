@@ -151,6 +151,7 @@
   background: var(--color-horizon);
   color: var(--color-ink);
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: 38px;
 }
@@ -232,6 +233,7 @@
 .ni-pwalk__dims {
   color: var(--color-ink);
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: 34px;
   line-height: 1;
@@ -352,6 +354,7 @@
 }
 .ni-pwalk__target-n {
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: 36px;
   line-height: 1;
@@ -374,6 +377,7 @@
 .ni-pwalk__yours-n {
   min-width: 1.2em;
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: 34px;
   line-height: 1;
@@ -385,6 +389,7 @@
   position: absolute;
   color: var(--color-ink);
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: 34px;
   line-height: 1;
