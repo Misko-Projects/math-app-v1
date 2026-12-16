@@ -3074,6 +3074,8 @@ function showLesson(
   ageMode: AgeMode,
   line: SpokenLine,
   demo: WidgetDemo,
+  /** `turn`: the child's turn at the end of a faded example (RequestPlay), the widget theirs. */
+  phase: 'lesson' | 'turn' = 'lesson',
 ) {
   shown += 1;
   root.render(
@@ -3095,7 +3097,7 @@ function showLesson(
         }}
         tier={example.item.tier}
         itemKey={shown}
-        phase="lesson"
+        phase={phase}
         cue={null}
         line={line}
         demo={demo}
@@ -7211,9 +7213,14 @@ const SPOKEN_CARD_CASES = [
   { id: 'CPS.08.t1', seed: 1, name: '18 = 10 + 8' },
   { id: 'MDA.05.t3', seed: 1, name: '218 + 183' },
   { id: 'MDA.02.t3', seed: 1, name: '−60' },
-  { id: 'TIM.07.t2', seed: 1, name: '−75' },
+  { id: 'TIM.07.t2', seed: 1, name: 'Back 75 minutes' },
   { id: 'MON.06.t1', seed: 1, name: '$1.95' },
-  { id: 'PUZ.03.t2', seed: 1, name: '4 2' },
+  { id: 'PUZ.03.t2', seed: 1, name: '4 rectangles, 2 squares' },
+  // #240's second part: the widest new cards (a group with "of" and an "=", rows beside columns,
+  // the tallest picture; two parts).
+  { id: 'MUL.15.t1', seed: 2, name: '5 groups of 9 = 45' },
+  { id: 'GEO.04.t1', seed: 1, name: '4 rows, 5 columns' },
+  { id: 'FRA.09.t1', seed: 8, name: '8 equal parts, fill 8 parts' },
 ] as const;
 
 describe.each(['960x600', '1180x820', '1280x800', '800x1280'] as const)(
@@ -7310,6 +7317,7 @@ describe('the spoken-number card during a lesson (K27, #240)', () => {
     await page.viewport(960, 600);
     const { graph } = content.store;
     let checked = 0;
+    let turns = 0;
     for (const skillId of ['SUB.03', 'ADD.01', 'CPS.08']) {
       const skill = graph.skills[skillId];
       const lesson = skill ? buildLesson(engine, graph, skill, pierPlayable) : null;
@@ -7322,8 +7330,19 @@ describe('the spoken-number card during a lesson (K27, #240)', () => {
         expect(document.querySelector('[data-testid="pier-stage"] .ni-widget'), at).not.toBeNull();
         expect(document.querySelector('[data-spoken-card]'), at).toBeNull();
         checked += 1;
+        if (example.phase === 'worked') continue;
+        // A faded example's end: the child's turn, the widget theirs, the last step's line in the
+        // bubble. Still no card: it would say the example's numbers the guide is leading to.
+        const last = example.steps.at(-1);
+        const line = last ? { say: last.say, vars: last.vars } : { say: lesson.intro };
+        showLesson(example, 'k', line, createDemoController({ strict: true }), 'turn');
+        for (let i = 0; i < 10; i += 1) await frame();
+        expect(document.querySelector('[data-testid="pier-stage"] .ni-widget'), at).not.toBeNull();
+        expect(document.querySelector('[data-spoken-card]'), `${at}, the child's turn`).toBeNull();
+        turns += 1;
       }
     }
     expect(checked).toBeGreaterThan(2);
+    expect(turns).toBeGreaterThan(0);
   });
 });

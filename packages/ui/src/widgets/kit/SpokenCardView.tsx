@@ -37,8 +37,9 @@ export function SpokenCardView({ card }: { card: SpokenCard }) {
         // biome-ignore lint/suspicious/noArrayIndexKey: a card's lines never reorder
         <Fragment key={i}>
           {/* Two numbers with no sign between them ("587,236" and "100,000") are kept apart by
-              a stitch, so they never read as one number. */}
-          {i > 0 && line[0]?.t !== 'sign' ? (
+              a stitch, so they never read as one number; not the number after rows or groups,
+              which is how many in each ("4 [row] 2", 4 rows of 2). */}
+          {i > 0 && line[0]?.t !== 'sign' && !eachAfter(lines[i - 1]) ? (
             <span className="ni-spoken__sep" aria-hidden="true" />
           ) : null}
           <div className="ni-spoken__line" aria-hidden="true">
@@ -52,6 +53,12 @@ export function SpokenCardView({ card }: { card: SpokenCard }) {
     </div>
   );
 }
+
+/** A line ending in rows or groups: a number right after it says how many in each. */
+const eachAfter = (line: readonly SpokenToken[] | undefined) => {
+  const k = line?.at(-1);
+  return k?.t === 'count' && (k.pic === 'row' || k.pic === 'group');
+};
 
 type Say = (key: NarrationKey, vars?: Record<string, string | number>) => string;
 
@@ -72,7 +79,11 @@ export function spokenLabel(tokens: readonly SpokenToken[], t: Say): string {
     } else if (k.t === 'num' && k.mark !== undefined) {
       const digits = String(Math.abs(k.v));
       text += `, ${t('ui.widget.expr.marked', { d: digits[digits.length - 1 - k.mark] as string })}`;
-    } else if (k.t === 'num' && prev?.t === 'count' && (prev.pic === 'row' || prev.pic === 'group')) {
+    } else if (
+      k.t === 'num' &&
+      prev?.t === 'count' &&
+      (prev.pic === 'row' || prev.pic === 'group')
+    ) {
       text = t('ui.spoken.of', { n: text });
     }
     // Two counts in a row are two things said ("4 rectangles, 2 squares").
@@ -199,7 +210,9 @@ function PiecePicture({ pic }: { pic: 'rectangle' | 'square' }) {
 
 /** Three counters in a tray or a group's loop: the things an array or a group holds. */
 const dots = (pts: readonly (readonly [number, number])[]) =>
-  pts.map(([x, y]) => <circle key={`${x} ${y}`} cx={x} cy={y} r="6" className="ni-spoken__dot" />);
+  pts.map(([x, y]) => (
+    <circle key={`${x} ${y}`} cx={x} cy={y} r="5.5" className="ni-spoken__dot" />
+  ));
 
 /** A wedge of a pie: one of the equal parts fraction-cut cuts (its empty or filled part's paint). */
 const WEDGE = 'M4 30V6A24 24 0 0 1 28 30Z';
@@ -220,7 +233,10 @@ const stick = (d: string) => (
  * - row / column: three counters in a tray, across or up; group: three in a round loop, as the
  *   groups' containers hold them; tile: one garden square.
  */
-const PICS: Record<Exclude<CountPic, 'rectangle' | 'square'>, { w: number; h: number; body: ReactNode }> = {
+const PICS: Record<
+  Exclude<CountPic, 'rectangle' | 'square'>,
+  { w: number; h: number; body: ReactNode }
+> = {
   part: { w: 32, h: 32, body: <path d={WEDGE} className="ni-spoken__part" /> },
   filled: { w: 32, h: 32, body: <path d={WEDGE} className="ni-spoken__part" data-filled="" /> },
   side: { w: 34, h: 32, body: stick('M7 26 27 6') },
@@ -252,9 +268,9 @@ const PICS: Record<Exclude<CountPic, 'rectangle' | 'square'>, { w: number; h: nu
       <>
         <rect x="1.5" y="1.5" width="53" height="25" rx="7" className="ni-spoken__tray" />
         {dots([
-          [14, 14],
+          [12.5, 14],
           [28, 14],
-          [42, 14],
+          [43.5, 14],
         ])}
       </>
     ),
@@ -266,9 +282,9 @@ const PICS: Record<Exclude<CountPic, 'rectangle' | 'square'>, { w: number; h: nu
       <>
         <rect x="1.5" y="1.5" width="25" height="53" rx="7" className="ni-spoken__tray" />
         {dots([
-          [14, 14],
+          [14, 12.5],
           [14, 28],
-          [14, 42],
+          [14, 43.5],
         ])}
       </>
     ),
@@ -280,9 +296,9 @@ const PICS: Record<Exclude<CountPic, 'rectangle' | 'square'>, { w: number; h: nu
       <>
         <ellipse cx="21" cy="18" rx="19.5" ry="16.5" className="ni-spoken__tray" />
         {dots([
-          [21, 11],
-          [14, 23],
-          [28, 23],
+          [21, 10.5],
+          [13.5, 23],
+          [28.5, 23],
         ])}
       </>
     ),
