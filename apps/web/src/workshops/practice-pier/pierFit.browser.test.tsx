@@ -1526,30 +1526,6 @@ describe('base-ten-trade: trades under the header, pictures inside the stitch, p
     }
     return lo && hi ? [lo[1], hi[1]] : [];
   };
-  /** A painted svg's ink box: its shapes, with half of any stroke. */
-  const ink = (svg: SVGSVGElement) => {
-    let [l, t, r, b] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const n of svg.querySelectorAll<SVGGraphicsElement>(
-      'path, rect, circle, ellipse, line, polygon, polyline',
-    )) {
-      if (n.closest('defs, clipPath, mask, pattern')) continue;
-      const q = n.getBoundingClientRect();
-      const st = getComputedStyle(n);
-      const stroked = st.stroke !== 'none' && st.stroke !== '';
-      if ((q.width <= 0 && q.height <= 0) || (st.fill === 'none' && !stroked)) continue;
-      const m = n.getScreenCTM();
-      const half = stroked
-        ? ((Number.parseFloat(st.strokeWidth) || 0) / 2) * (m ? Math.hypot(m.a, m.b) : 1)
-        : 0;
-      [l, t, r, b] = [
-        Math.min(l, q.left - half),
-        Math.min(t, q.top - half),
-        Math.max(r, q.right + half),
-        Math.max(b, q.bottom + half),
-      ];
-    }
-    return { l, t, r, b };
-  };
   const misses = (): string[] => {
     const out: string[] = [];
     const mat = document.querySelector('.ni-btt__mat');
@@ -1571,7 +1547,7 @@ describe('base-ten-trade: trades under the header, pictures inside the stitch, p
         bw + Number.parseFloat(st[side]) + sw;
       const svg = btn.querySelector<SVGSVGElement>('.ni-btt__tradeicon svg');
       if (!svg) continue;
-      const k = ink(svg);
+      const k = svgInk(svg);
       const clear = Math.min(
         k.l - (r.left + inset('left')),
         k.t - (r.top + inset('top')),
@@ -3070,6 +3046,80 @@ describe.each(FIT_VIEWPORTS)(
     });
   },
 );
+
+/** A painted svg's ink box: its shapes, with half of any stroke. */
+function svgInk(svg: SVGSVGElement) {
+  let [l, t, r, b] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const n of svg.querySelectorAll<SVGGraphicsElement>(
+    'path, rect, circle, ellipse, line, polygon, polyline',
+  )) {
+    if (n.closest('defs, clipPath, mask, pattern')) continue;
+    const q = n.getBoundingClientRect();
+    const st = getComputedStyle(n);
+    const stroked = st.stroke !== 'none' && st.stroke !== '';
+    if ((q.width <= 0 && q.height <= 0) || (st.fill === 'none' && !stroked)) continue;
+    const m = n.getScreenCTM();
+    const half = stroked
+      ? ((Number.parseFloat(st.strokeWidth) || 0) / 2) * (m ? Math.hypot(m.a, m.b) : 1)
+      : 0;
+    [l, t, r, b] = [
+      Math.min(l, q.left - half),
+      Math.min(t, q.top - half),
+      Math.max(r, q.right + half),
+      Math.max(b, q.bottom + half),
+    ];
+  }
+  return { l, t, r, b };
+}
+
+// The guide's look at a wrong try (#34) stands at the stage's corner; on a widget with a control
+// there (CPS.09.t2's "↑") its painted box once covered the control's corner. Every template's
+// feedback state, kindergarten templates in K and the rest with their longest line, at 960 × 600,
+// 1180 × 820 and 1280 × 800: the guide's ink stays at least 4 px clear of every control's box.
+describe('the guide during feedback stays clear of every control (#36)', () => {
+  const CONTROLS =
+    'button, [role="button"], [role="slider"], input, select, a[href], [draggable="true"], .ni-draggable';
+  const misses = (): string[] => {
+    const svg = document.querySelector<SVGSVGElement>('[data-testid="guide-think"] svg');
+    if (!svg) return ['no guide'];
+    const g = svgInk(svg);
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(CONTROLS)) {
+      if (el.closest('[aria-hidden="true"], [inert]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+      const gap = Math.max(r.left - g.r, g.l - r.right, r.top - g.b, g.t - r.bottom);
+      if (gap < 4 - 0.05) {
+        const name = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 12) ?? '';
+        out.push(`"${name}" ${gap.toFixed(1)} px`);
+      }
+    }
+    return out;
+  };
+
+  it.each(['960x600', '1180x820', '1280x800'])('at %s', async (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    let checked = 0;
+    for (const template of Object.values(content.store.graph.templates).sort((a, b) =>
+      a.id.localeCompare(b.id),
+    )) {
+      if (ONLY && !ONLY.includes(template.format)) continue;
+      const item = engine.generateItem(template, 1);
+      const k = ageModeOf(template) === 'k';
+      show(item, k ? 'k' : 'g1-up', { line: k ? { say: 'fb.retry' } : longestLine(item) });
+      await measure(template.id);
+      checked += 1;
+      const m = misses();
+      if (m.length > 0) failing.push(`${template.id} (${template.format}): ${m.join('; ')}`);
+    }
+    console.info(`guide at ${viewport}: ${checked} feedback states, ${failing.length} overlap`);
+    console.info(failing.join('\n'));
+    expect(checked).toBeGreaterThan(100);
+    expect(failing).toEqual([]);
+  });
+});
 
 describe.each(FIT_VIEWPORTS)('the feedback flow fits the pier at %s', (viewport: FitViewport) => {
   const [width, height] = viewport.split('x').map(Number) as [number, number];
