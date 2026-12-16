@@ -107,7 +107,9 @@ export async function expectBarCharts(root: HTMLElement): Promise<ChartMeasure[]
     const sizes = numerals.map((n) => Number.parseFloat(getComputedStyle(n).fontSize) * s);
     for (const label of chart.querySelectorAll<HTMLElement>('.ni-chart__labelface')) {
       await expect(label.querySelector('svg')).not.toBeNull();
-      await expect((label.textContent ?? '').trim().length).toBeGreaterThan(0);
+      // A name beside each picture, except in kindergarten mode, where the picture names it (#36).
+      if (!label.closest('[data-age-mode="k"]'))
+        await expect((label.textContent ?? '').trim().length).toBeGreaterThan(0);
     }
     await expect(chart.querySelectorAll('.ni-chart__labelface').length).toBeGreaterThan(0);
     await expect((chart.getAttribute('aria-label') ?? '').length).toBeGreaterThan(0);

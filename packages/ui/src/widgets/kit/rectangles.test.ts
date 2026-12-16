@@ -197,7 +197,13 @@ describe('rectangles: shaped like their numbers, not to scale', () => {
       }
       if (l.rects.length === 2) {
         const [a, b] = l.rects as [Box, Box];
-        expect(a.y).toBe(b.y);
+        // Bottoms level: both stand on one ground line, each top numeral over its own rectangle.
+        expect(a.y + a.h, key(spec)).toBeCloseTo(b.y + b.h, 9);
+        for (const [i, r] of [a, b].entries()) {
+          const over = l.labels.filter((s) => s.edge === 'w')[i] as Box;
+          expect(over.y + over.h, key(spec)).toBeLessThanOrEqual(r.y);
+          expect(r.y - (over.y + over.h), key(spec)).toBeLessThanOrEqual(8 + 1e-9);
+        }
         expect(b.x - (a.x + a.w)).toBeGreaterThanOrEqual(RECT_PAIR_GAP - 1e-9);
       }
     }

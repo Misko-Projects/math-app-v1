@@ -458,7 +458,7 @@ const ADD_CONTAINER: Record<ContainerKind, ReactElement> = {
 /** Where each container's drawing sits, so its ink (badge included) is centred in the icon. */
 const ADD_ORIGIN_Y: Record<ContainerKind, number> = {
   raft: -1.96,
-  basket: -0.76,
+  basket: -0.45,
   plate: -1.21,
   nest: -1.21,
 };
