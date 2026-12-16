@@ -99,7 +99,7 @@ export const Sheet: Story = {
           <PlaceTag art={`building/${id}`} />
           <span
             data-big=""
-            style={{ width: 240, height: 240, display: 'block', background: '#fff' }}
+            style={{ width: 240, height: 240, display: 'block', background: 'var(--color-cloud)' }}
           >
             <PlaceEmblem id={id} />
           </span>
