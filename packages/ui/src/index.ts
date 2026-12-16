@@ -69,6 +69,7 @@ export {
 } from './primitives/presets';
 export { Sheet, SheetPager, SheetPages, type SheetProps } from './primitives/Sheet';
 export { type BubbleTail, SpeechBubble, type SpeechBubbleProps } from './primitives/SpeechBubble';
+export { SpokenNumberCard } from './primitives/SpokenNumberCard';
 export type { SpeakLabel } from './primitives/usePress';
 export { VisuallyHidden } from './primitives/VisuallyHidden';
 export { CVD_FILTERS, type CvdFilter, simulateCvd } from './tokens/cvd';

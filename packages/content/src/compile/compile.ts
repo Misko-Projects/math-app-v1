@@ -20,6 +20,7 @@ import {
   type Representation,
   SKILL_ID_PATTERN,
   type Skill,
+  SPOKEN_CARD_FORMATS,
   type StrandId,
   skillSchema,
   TEMPLATE_ID_PATTERN,
@@ -298,6 +299,18 @@ function check(c: LoadedContent, d: Diagnostics): CompiledContent | null {
     templatesBySkill.set(t.value.skillId, [...(templatesBySkill.get(t.value.skillId) ?? []), id]);
   }
   for (const list of templatesBySkill.values()) list.sort(byTemplateId);
+  // K27 (#240): a spoken-number card only on a format without a picture slot (never both).
+  const cardFormats: readonly string[] = SPOKEN_CARD_FORMATS;
+  for (const [id, t] of templates) {
+    if (t.value.said !== undefined && !cardFormats.includes(t.value.format)) {
+      d.error(
+        'V04',
+        t.file,
+        `${t.path}.said`,
+        `${id} is ${t.value.format}, which shows said numbers in its picture (K26), not on a card`,
+      );
+    }
+  }
   for (const [skillId, ids] of templatesBySkill) {
     const missing = sequenceGaps(
       ids.map(templateNumber),
@@ -811,6 +824,7 @@ function check(c: LoadedContent, d: Diagnostics): CompiledContent | null {
       narration: v.narration,
       ...(v.distractors ? { distractors: v.distractors } : {}),
       ...(v.groupThousands ? { groupThousands: true as const } : {}),
+      ...(v.said !== undefined ? { said: v.said } : {}),
     };
   });
   const outMisconceptions: MisconceptionSpec[] = [...misconceptions.keys()].sort(cmp).map((id) => {

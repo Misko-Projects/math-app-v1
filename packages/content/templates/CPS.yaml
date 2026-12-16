@@ -22,6 +22,7 @@ templates:
     representation: fingers
     generator: bond.parts
     params: { whole: { int: [2, 5] }, unknown: split }
+    said: "{whole}"
     difficulty: { base: -0.75 }
     narration: { prompt: p.bond.split-fingers, hints: [h.bond.two-hands] }
 
@@ -32,6 +33,7 @@ templates:
     generator: bond.parts
     params: { whole: { int: [2, 5] }, part: { int: [0, 5] }, unknown: part }
     constraints: ["part <= whole"]
+    said: "{whole}"
     difficulty: { base: -0.35 }
     narration: { prompt: p.bond.missing-part, hints: [h.bond.use-counters, h.bond.count-on] }
 
@@ -63,6 +65,7 @@ templates:
     params: { whole: { int: [6, 10] }, unknown: split }
     # Every counter of a split is placed and checked, so size weighs more than the tenframe-fill
     # default (0.3 per 5).
+    said: "{whole}"
     difficulty: { base: -1.15, features: { n.over5: 0.5 } }
     narration: { prompt: p.bond.split, hints: [h.bond.use-counters, h.bond.split-any] }
 
@@ -72,6 +75,7 @@ templates:
     tier: concrete
     generator: bond.parts
     params: { whole: { int: [6, 10] }, unknown: split }
+    said: "{whole}"
     difficulty: { base: -0.7 }
     narration: { prompt: p.bond.split, hints: [h.bond.slide-beads] }
 
@@ -142,6 +146,7 @@ templates:
     representation: double-ten-frame
     generator: pv.number
     params: { n: { int: [11, 19] }, mode: write }
+    said: "+{o}"
     difficulty: { base: -2.2 }
     narration: { prompt: tp.CPS.04.t1.prompt, hints: [h.pv.full-frame, h.pv.ten-and-more] }
 
@@ -151,6 +156,7 @@ templates:
     tier: concrete
     generator: pv.number
     params: { n: { int: [11, 19] }, mode: write }
+    said: "10 + {o}"
     difficulty: { base: -1.4 }
     narration: { prompt: tp.CPS.04.t2.prompt, hints: [h.pv.ten-on-top, h.pv.ten-and-more] }
 
@@ -161,6 +167,7 @@ templates:
     representation: bundles
     generator: pv.number
     params: { n: { int: [11, 19] }, mode: exact }
+    said: "{n}"
     difficulty: { base: -1.5 }
     narration: { prompt: tp.CPS.04.t3.prompt, hints: [h.pv.bundle-first, h.pv.count-ones] }
 
@@ -192,6 +199,7 @@ templates:
     generator: bond.parts
     params: { whole: { int: [4, 10] }, part: { int: [1, 9] }, unknown: part }
     constraints: ["part < whole"]
+    said: "{whole}"
     difficulty: { base: -0.85 }
     narration: { prompt: p.bond.missing-part, hints: [h.bond.count-on, h.count.show-frame] }
 
@@ -283,6 +291,7 @@ templates:
     representation: expanded
     generator: pv.number
     params: { n: { int: [11, 19] }, mode: build }
+    said: "{n}"
     difficulty: { base: -0.8 }
     narration: { prompt: tp.CPS.07.t3.prompt, hints: [h.pv.ten-card, h.pv.teen-order] }
 
@@ -305,6 +314,7 @@ templates:
     representation: double-ten-frame
     generator: bond.parts
     params: { whole: { int: [11, 19] }, unknown: new-way, found: 1 }
+    said: "{whole} = {wayA} + {wayB}"
     difficulty: { base: -1.45 }
     narration: { prompt: tp.CPS.08.t1.prompt, hints: [h.bond.new-way] }
 
@@ -314,6 +324,7 @@ templates:
     tier: concrete
     generator: bond.parts
     params: { whole: { int: [11, 19] }, unknown: new-way, found: 1 }
+    said: "{whole} = {wayA} + {wayB}"
     difficulty: { base: -1.55 }
     narration: { prompt: tp.CPS.08.t2.prompt, hints: [h.bond.new-way] }
 
@@ -345,6 +356,7 @@ templates:
     representation: base-ten
     generator: bond.parts
     params: { whole: 10, part: { int: [1, 9] }, unknown: part, tensOnly: true }
+    said: "{whole}"
     difficulty: { base: -13.23 }
     narration: { prompt: tp.CPS.09.t1.prompt, hints: [h.bond.tens-up, h.bond.ten-tens] }
 
@@ -354,6 +366,7 @@ templates:
     tier: pictorial
     generator: bond.parts
     params: { whole: 10, part: { int: [1, 9] }, unknown: part, tensOnly: true }
+    said: "{part} + ? = {whole}"
     difficulty: { base: -11.63 }
     narration: { prompt: tp.CPS.09.t2.prompt, hints: [h.bond.chart-tens, h.bond.ten-tens] }
 
@@ -376,6 +389,7 @@ templates:
     generator: bond.parts
     params: { whole: 100, part: { int: [11, 89] }, unknown: part }
     constraints: ["part % 10 != 0"]
+    said: "{whole}"
     difficulty: { base: -16.45 }
     narration: { prompt: tp.CPS.10.t1.prompt, hints: [h.bond.next-ten, h.bond.ten-tens] }
 
@@ -398,6 +412,7 @@ templates:
     generator: bond.parts
     params: { whole: 100, part: { int: [11, 89] }, unknown: part }
     constraints: ["part % 10 != 0"]
+    said: "{whole}"
     difficulty: { base: -17.49 }
     narration: { prompt: tp.CPS.10.t3.prompt, hints: [h.bond.next-ten, h.sub.jump-total] }
 
@@ -453,5 +468,6 @@ templates:
       part: { int: [1, 4] }
       unknown: part
     constraints: ["addend + part == 10", "whole > part"]
+    said: "{addend} + {part} = 10"
     difficulty: { base: -1.3 }
     narration: { prompt: tp.CPS.11.t3.prompt, hints: [h.bond.count-on] }

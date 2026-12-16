@@ -7,7 +7,11 @@
 
 const INK = 'var(--color-ink)';
 /** The felt pieces' own edges (puzzle-grid.css .ni-pz__piece--*). */
-const SUN_EDGE = 'color-mix(in srgb, var(--color-sunshine-deep) 60%, var(--color-wood-deep))';
+/** The felt pieces' own fills and edges (theme.css --piece-*, as puzzle-grid.css draws them). */
+const PIECE_PAINT = {
+  rectangle: { fill: 'var(--piece-rectangle)', edge: 'var(--piece-rectangle-edge)' },
+  square: { fill: 'var(--piece-square)', edge: 'var(--piece-square-edge)' },
+} as const;
 
 /** Take the number out of the box: a box with a cross in it, its left side a point. */
 export function ClearArt() {
@@ -76,8 +80,8 @@ export function PieceArt({ kind }: { kind: string }) {
             width="40"
             height="20"
             rx="4"
-            fill="var(--color-sunshine)"
-            stroke={SUN_EDGE}
+            fill={PIECE_PAINT.rectangle.fill}
+            stroke={PIECE_PAINT.rectangle.edge}
             strokeWidth="3"
           />
           <path d="M24 17v14" stroke={INK} strokeWidth="2" strokeDasharray="3 4" />
@@ -89,8 +93,8 @@ export function PieceArt({ kind }: { kind: string }) {
           width="22"
           height="22"
           rx="4"
-          fill="var(--color-shallows)"
-          stroke="var(--color-sea)"
+          fill={PIECE_PAINT.square.fill}
+          stroke={PIECE_PAINT.square.edge}
           strokeWidth="3"
         />
       )}

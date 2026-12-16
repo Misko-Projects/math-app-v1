@@ -36,7 +36,9 @@ function asOnMain(item: GeneratedItem, t: ItemTemplate): GeneratedItem {
     expect(params[k], k).toBe(v);
     delete params[k];
   }
-  return { ...item, params };
+  // K27 (#240) adds the spoken-number card (`widget.said`): the item without it is the item on main.
+  const { said: _said, ...widget } = item.widget;
+  return { ...item, params, widget: widget as GeneratedItem['widget'] };
 }
 
 describe('templates written before slice 7b are unchanged', () => {

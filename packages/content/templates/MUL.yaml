@@ -316,6 +316,7 @@ templates:
     representation: number-line
     generator: mul.groups
     params: { groups: { int: [2, 5] }, perGroup: { choice: [2, 3, 4, 5, 10] }, unknown: groups }
+    said: "{total} +{perGroup}"
     difficulty: { base: -1.9 }
     narration:
       prompt: tp.MUL.22.t2.prompt
@@ -630,6 +631,7 @@ templates:
     representation: base-ten
     generator: mul.tens
     params: { a: { int: [2, 9] }, b: { int: [10, 90], step: 10 } }
+    said: "{a} × {b}"
     difficulty: { base: -0.3 }
     narration:
       prompt: tp.MUL.11.t1.prompt

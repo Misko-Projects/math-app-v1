@@ -11,6 +11,7 @@ import { GenerationError, type GeneratorDef, type GeneratorOutput } from '../gen
 import { createRng, type Rng } from '../rng';
 import { devLog } from './devlog';
 import { difficulty, resolvedWeights } from './difficulty';
+import { spokenCard } from './spoken';
 
 export const CANDIDATES_WITH_TARGET = 24;
 export const REJECTION_TRIES = 200;
@@ -176,7 +177,8 @@ function itemOf(t: ItemTemplate, seed: number, out: GeneratorOutput, d: number):
       vars: out.vars,
       text: render(t.narration.prompt, out.vars),
     },
-    widget: out.widget,
+    // K27 (#240): a format without a picture slot shows the numbers its prompt says on a card.
+    widget: t.said ? { ...out.widget, said: spokenCard(t.said, out.vars) } : out.widget,
     answer: out.answer,
     hints: out.hints,
     difficulty: d,

@@ -143,6 +143,13 @@ describe('the Content Browser read-out (03 §10.1 step 9)', () => {
       target: -0.5,
       readout: false,
     });
+    expect(q('browse&inspect=ADD.08.t1&seed=3&target=2&readout=child')).toEqual({
+      templateId: 'ADD.08.t1',
+      seed: 3,
+      target: 2,
+      readout: false,
+      child: true,
+    });
     expect(q('inspect=ADD.08.t1&seed=0&target=x')).toEqual({
       templateId: 'ADD.08.t1',
       seed: 1,

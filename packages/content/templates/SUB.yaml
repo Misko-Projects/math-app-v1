@@ -55,6 +55,7 @@ templates:
     representation: fingers
     generator: subitize.flash
     params: { n: { int: [1, 5] }, arrangement: fingers }
+    said: "{n}"
     difficulty: { base: -0.9 }
     narration: { prompt: p.count.show-fingers, hints: [h.subitize.five-fingers] }
 
@@ -89,6 +90,7 @@ templates:
     params: { n: { int: [6, 10] }, arrangement: ten-frame }
     # Each counter past the full top row is one more to place and check on a single frame, so
     # size weighs more here than the tenframe-fill default (0.3 per 5).
+    said: "{n}"
     difficulty: { base: -1.3, features: { n.over5: 0.6 } }
     narration: { prompt: tp.SUB.03.t1.prompt, hints: [h.subitize.five-and, h.count.show-frame] }
 
@@ -185,6 +187,7 @@ templates:
     representation: fingers
     generator: subitize.flash
     params: { n: { int: [5, 10] }, arrangement: fingers }
+    said: "{n}"
     difficulty: { base: -1.35 }
     narration:
       { prompt: p.count.show-fingers, hints: [h.subitize.full-hand-first, h.subitize.five-fingers] }

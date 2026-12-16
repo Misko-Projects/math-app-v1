@@ -83,6 +83,7 @@ templates:
       start: { int: [1, 40] }
       step: { choice: [1, 2, 10] }
       ask: 1
+    said: "{a} {b} {c}"
     difficulty: { base: -0.9 }
     narration:
       prompt: tp.ALG.02.t2.prompt
