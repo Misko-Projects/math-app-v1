@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import type { PlannedRequest } from '@number-island/shared';
 import {
   buildingArtFor,
-  placeCrop,
+  placeEmblemId,
   type RequestCardInfo,
   RequestColumn,
   UiProvider,
@@ -247,10 +247,8 @@ describe('requestPlace: a card names where the tap takes the child (#34)', () =>
       const place = requestPlace({ workshopId: w.id }, content, undefined);
       expect(place, w.id).not.toBeNull();
       expect(buildingArtFor(place?.art ?? ''), w.id).toBeDefined();
-      // Its tag shows the drawing's middle (the kit knows what each stage covers), never the
-      // whole design box where a low workshop is a thin strip.
-      for (const stage of [1, 2, 3] as const)
-        expect(placeCrop(place?.art ?? '', stage), `${w.id}@${stage}`).not.toBeNull();
+      // Its tag shows the place's emblem (#36), the same at every stage.
+      expect(placeEmblemId(place?.art ?? ''), w.id).toBe(w.id);
     }
   });
 
@@ -262,7 +260,7 @@ describe('requestPlace: a card names where the tap takes the child (#34)', () =>
       const [first, second] = view.container.querySelectorAll('button[data-request]');
       const tag = first?.querySelector('.ni-place-tag');
       expect(tag?.getAttribute('data-place')).toBe('building/practice-pier');
-      expect(tag?.querySelector('svg[data-building="practice-pier"]')).not.toBeNull();
+      expect(tag?.querySelector('svg[data-emblem="practice-pier"]')).not.toBeNull();
       // Its name as a caption from grade 1 (captions show), none for the kindergartner; never read
       // out twice (the card's name ends with it).
       const caption = first?.querySelector('[data-place-caption]');

@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { PlaceTag, placeCrop } from '../art/buildings/placeTag';
+import { PlaceTag, placeEmblemId } from '../art/buildings/placeTag';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
@@ -444,10 +444,9 @@ function RequestCard({
   // so it never lies over a picture); its name under it when captions show (as the buttons'). The
   // caption is not read out: the card's name ends with it.
   const disc =
-    request.place && placeCrop(request.place.art, request.place.stage) ? (
+    request.place && placeEmblemId(request.place.art) ? (
       <PlaceTag
         art={request.place.art}
-        stage={request.place.stage}
         data-place={request.place.art}
       />
     ) : null;
