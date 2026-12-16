@@ -3108,7 +3108,11 @@ describe('the guide during feedback stays clear of every control (#36)', () => {
       if (ONLY && !ONLY.includes(template.format)) continue;
       const item = engine.generateItem(template, 1);
       const k = ageModeOf(template) === 'k';
-      show(item, k ? 'k' : 'g1-up', { line: k ? { say: 'fb.retry' } : longestLine(item) });
+      // As in play: the item on screen, then a wrong try's feedback over it (the guide comes in).
+      show(item, k ? 'k' : 'g1-up');
+      await measure(template.id);
+      const line = k ? { say: 'fb.retry' as const } : longestLine(item);
+      show(item, k ? 'k' : 'g1-up', { line }, undefined, true);
       await measure(template.id);
       checked += 1;
       const m = misses();
