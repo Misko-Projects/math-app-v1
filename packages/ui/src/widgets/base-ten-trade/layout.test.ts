@@ -164,7 +164,7 @@ describe('layout', () => {
     for (const n of [1, 9, 10, 14, 19, 25, 40]) {
       for (const kind of ['hundreds', 'tens', 'ones'] as const) {
         const box = { w: 180, h: 160 };
-        const boxes = placePieces(kind, n, 12, box, 10);
+        const boxes = placePieces(kind, n, 12, box);
         expect(boxes).toHaveLength(n);
         for (const b of boxes) expect(inside(b, box)).toBe(true);
       }
@@ -745,7 +745,7 @@ describe('planMat', () => {
     );
     const p = planMat({ caps: two, age: 'g1-up', width: 920, height: 520 });
     const box = { w: p.colW.hundreds - 2 * COL_PAD, h: p.bodyH - 2 * COL_PAD };
-    const flats = placePieces('hundreds', 2, p.u, box, 2, p.flatsPerRow);
+    const flats = placePieces('hundreds', 2, p.u, box, p.flatsPerRow);
     expect(overlaps(flats)).toBe(false);
     for (const b of flats) expect(inside(b, box)).toBe(true);
   });
@@ -759,7 +759,7 @@ describe('planMat', () => {
     expect(grown.mat.tens).toBe(30);
     const p = planMat({ caps: grown, age: 'g1-up', width: 840, height: 400 });
     const box = { w: p.colW.tens - 2 * COL_PAD, h: p.bodyH - 2 * COL_PAD };
-    expect(overlaps(placePieces('tens', 30, p.u, box, 30, p.rodsPerRow))).toBe(false);
+    expect(overlaps(placePieces('tens', 30, p.u, box, p.rodsPerRow))).toBe(false);
     expect(growCaps(stress, stress.mat, { hundreds: 1, tens: 2, ones: 8 })).toBe(stress);
   });
 
@@ -771,7 +771,7 @@ describe('planMat', () => {
       const natural = extent(naturalLayout(c, stress.mat[c], p.u, per));
       expect(natural.w).toBeLessThanOrEqual(box.w);
       expect(natural.h).toBeLessThanOrEqual(box.h);
-      expect(overlaps(placePieces(c, stress.mat[c], p.u, box, stress.mat[c], per))).toBe(false);
+      expect(overlaps(placePieces(c, stress.mat[c], p.u, box, per))).toBe(false);
     }
   });
 });

@@ -62,6 +62,7 @@ import {
   GAP,
   GROUP_PAD,
   growCaps,
+  HEAD_CLEAR,
   holderMargins,
   holderWidth,
   itemFit,
@@ -88,6 +89,7 @@ import {
   stepsCaps,
   stepsHold,
   stripWidth,
+  tradeSize,
   underGroups,
   unitRange,
   workCardSize,
@@ -1055,13 +1057,12 @@ function TradeMat({
         state.mat[c],
         u,
         { w: plan.colW[c] - 2 * COL_PAD, h: room - oy },
-        caps.mat[c],
         c === 'hundreds' ? plan.flatsPerRow : plan.rodsPerRow,
         disks,
       ).map((b) => ({ ...b, y: b.y + oy }));
     }
     return out;
-  }, [columns, state.mat, u, plan, caps, disks]);
+  }, [columns, state.mat, u, plan, disks]);
 
   // ---------- animation (03 §5.5: transform and opacity only; instant with reduced motion) ----------
 
@@ -2074,10 +2075,13 @@ function TradeMat({
   const matLabel = columns.includes('hundreds')
     ? t('ui.widget.btt.mat')
     : columns.map((c) => t(COL_KEY[c])).join(', ');
+  // The trade buttons stand in the body under the header (layout.ts tradeSize).
+  const trade = tradeSize(plan.bodyH, age, textLabels);
   const matEl = (
     <fieldset
       className="ni-btt__mat"
       aria-label={matLabel}
+      data-trade-caption={trade.caption ? undefined : 'off'}
       // Back hands the focus here (a short room's steps).
       tabIndex={stepsPlan ? -1 : undefined}
       style={
@@ -2086,7 +2090,10 @@ function TradeMat({
           gridTemplateColumns: gridColumns,
           gridTemplateRows: `${sizes.header + plan.bodyH}px`,
           borderWidth: MAT_BORDER,
-          '--btt-trade-h': `${sizes.tradeH}px`,
+          '--btt-trade-h': `${trade.h}px`,
+          '--btt-trade-icon-w': `${trade.iconW}px`,
+          '--btt-trade-icon-h': `${trade.iconH}px`,
+          '--btt-strip-top': `${sizes.header + HEAD_CLEAR}px`,
         } as CSSProperties
       }
     >
@@ -2249,7 +2256,6 @@ function TradeMat({
               state.mat[c],
               u,
               { w: under.colW[c] - 2 * READ_PAD, h: under.bodyH - 2 * READ_PAD },
-              Math.max(caps.mat[c], state.mat[c]),
               plan.rodsPerRow,
               disks,
             );

@@ -378,6 +378,42 @@ export function chooseSide(
  */
 export const stripWidth = (age: AgeMode) => ageSizes(age).target;
 
+/** The trade buttons start this far below the column header's rule (the strip spans both). */
+export const HEAD_CLEAR = 8;
+/** A felt button's ledge under it (--ledge), part of the room a trade button takes. */
+const LEDGE = 6;
+/** The shortest a trade button gets in a short room: still a target (06 §4). */
+export const TRADE_MIN_H = 60;
+/**
+ * From a trade button's edge to its picture: the 3 px border, the stitch 6 px in and 2 px wide,
+ * then 4 px clear of it (as the spoken-number card keeps its pictures).
+ */
+const TRADE_INSET = 3 + 6 + 2 + 4;
+/** The one-word caption under a trade button's picture: a 1.05rem line and the 2 px gap. */
+const TRADE_CAPTION = 19;
+/** A trade picture's width to height (TradeIcon's viewBox). */
+const TRADE_ICON_RATIO = 62 / 43;
+/** The body height the two trade buttons, `h` px each, take: under the header, a gap between. */
+const stripRoom = (h: number) => HEAD_CLEAR + 2 * h + GAP + LEDGE;
+
+/**
+ * The trade buttons in a body `bodyH` px tall: their full height (`ageSizes`) when it has the
+ * room, otherwise what it has down to TRADE_MIN_H (planMat makes the body at least that tall), so
+ * they never reach into the header. The picture is as large as stays TRADE_INSET inside the
+ * button; the caption (text labels) shows only on a button tall enough for it and the picture,
+ * the button keeping its spoken name either way.
+ */
+export function tradeSize(bodyH: number, age: AgeMode, captioned: boolean) {
+  const { tradeH, target } = ageSizes(age);
+  const h = Math.max(TRADE_MIN_H, Math.min(tradeH, Math.floor((bodyH - stripRoom(0)) / 2)));
+  const caption = captioned && h - 2 * TRADE_INSET - TRADE_CAPTION >= 24;
+  const iconH = Math.min(
+    (target - 2 * TRADE_INSET) / TRADE_ICON_RATIO,
+    h - 2 * TRADE_INSET - (caption ? TRADE_CAPTION : 0),
+  );
+  return { h, caption, iconW: Math.floor(iconH * TRADE_ICON_RATIO), iconH: Math.floor(iconH) };
+}
+
 /**
  * How far a column's hit pad (its drop target, tap pad or grab item) is inset from the column's
  * sides, px. Beside a trade strip always GAP: the strip's buttons fill it, so the two targets
@@ -529,17 +565,17 @@ export function piecesAcross(kind: Column, width: number, u: number, disks = fal
 }
 
 /**
- * The pieces of one column inside a `box` (its content area), laid out for `capacity` pieces so
- * they don't shift as the count changes: the planned block is centred across and sits at the top.
- * Rods and flats go `perRow` a row (fewer if the column is narrower). Only when even the smallest
- * unit can't hold them all (never on a planned layout) do the positions squeeze.
+ * The pieces of one column inside a `box` (its content area), from the top: ones and disks five a
+ * row, rods and flats `perRow` a row (fewer if the column is narrower). The pieces there are
+ * centred across the column, so two "1" disks stand on its middle, not at the left of a row
+ * planned for twenty. Only when even the smallest unit can't hold them all (never on a planned
+ * layout) do the positions squeeze.
  */
 export function placePieces(
   kind: Column,
   n: number,
   u: number,
   box: { w: number; h: number },
-  capacity = n,
   perRow = 10,
   disks = false,
 ): Box[] {
@@ -549,12 +585,11 @@ export function placePieces(
       ? ONES_PER_ROW
       : Math.max(1, Math.min(perRow, piecesAcross(kind, box.w, u)));
   const boxes = naturalLayout(kind, n, u, per, disks);
-  const planned = extent(naturalLayout(kind, Math.max(n, capacity), u, per, disks));
   const { w: pw, h: ph } = pieceSize(kind, u, disks);
   const ext = extent(boxes);
   const fx = ext.w > box.w && ext.w > pw ? Math.max(0, (box.w - pw) / (ext.w - pw)) : 1;
   const fy = ext.h > box.h && ext.h > ph ? Math.max(0, (box.h - ph) / (ext.h - ph)) : 1;
-  const blockW = Math.min(box.w, fx < 1 ? box.w : Math.max(ext.w, planned.w));
+  const blockW = Math.min(box.w, fx < 1 ? box.w : ext.w);
   const ox = Math.max(0, (box.w - blockW) / 2);
   return boxes.map((b) => ({
     x: Math.round((ox + b.x * fx) * 10) / 10,
@@ -965,8 +1000,10 @@ export function measurePlan(
   });
   const strips = (cols.length - 1) * stripWidth(age);
   const matW = 2 * MAT_BORDER + cols.reduce((a, c) => a + colW[c], 0) + strips;
-  // The trade strip spans header and body: two buttons and a gap between them.
-  const stripNeed = 2 * sz.tradeH + GAP + 2 * 8 - sz.header;
+  // The trade strip spans header and body; its two buttons and the gap between them stand in the
+  // body, HEAD_CLEAR below the header's rule, at least TRADE_MIN_H tall (tradeSize). Never shorter
+  // than the body the buttons had when they reached into the header.
+  const stripNeed = Math.max(stripRoom(TRADE_MIN_H), 2 * sz.tradeH + GAP + 2 * 8 - sz.header);
   const piecesH = Math.max(
     0,
     ...cols.map((c) => contentH(c, planned(c), u, perRowFor(c, rodsPerRow, flatsPerRow), disks)),
