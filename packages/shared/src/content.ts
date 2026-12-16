@@ -189,6 +189,11 @@ export interface ItemTemplate {
   distractors?: { rule: MisconceptionId }[];
   /** Numerals of 1,000 or more drawn with a thousands comma on the item's screen (#17 slice 7a). */
   groupThousands?: true;
+  /**
+   * K27 (#240): the spoken-number card's pattern, built from the prompt's vars at generation
+   * ("+{b}", "{cents}¢", "{a} − {b} = ?"); only on a format of `SPOKEN_CARD_FORMATS`.
+   */
+  said?: string;
 }
 export const itemTemplateSchema = z.object({
   id: templateIdSchema,
@@ -207,6 +212,7 @@ export const itemTemplateSchema = z.object({
   }),
   distractors: z.array(z.object({ rule: misconceptionIdSchema })).optional(),
   groupThousands: z.literal(true).optional(),
+  said: z.string().min(1).optional(),
 });
 assertType<Equals<z.infer<typeof itemTemplateSchema>, ItemTemplate>>(true);
 

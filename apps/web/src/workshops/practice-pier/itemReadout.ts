@@ -126,10 +126,15 @@ export interface Inspect {
   target: number | null;
   /** False: the read-out panel starts hidden (`&readout=0`). */
   readout?: boolean;
+  /**
+   * The item on the child's own play screen, with no dev controls (`&readout=child`): its bar,
+   * speaker and spoken-number card as a child sees them, for measuring and screenshots (#240).
+   */
+  child?: true;
 }
 
 /**
- * `?browse&inspect=<templateId>[&seed=<n>][&target=<difficulty>][&readout=0]` opens the Inspect view
+ * `?browse&inspect=<templateId>[&seed=<n>][&target=<difficulty>][&readout=0|child]` opens the Inspect view
  * (bookmarkable; recordings use it).
  */
 export function inspectFromQuery(query: URLSearchParams): Inspect | null {
@@ -142,5 +147,6 @@ export function inspectFromQuery(query: URLSearchParams): Inspect | null {
     seed: Number.isInteger(seed) && seed > 0 ? seed : 1,
     target: target !== null && Number.isFinite(Number(target)) ? Number(target) : null,
     ...(query.get('readout') === '0' ? { readout: false } : {}),
+    ...(query.get('readout') === 'child' ? { readout: false, child: true as const } : {}),
   };
 }

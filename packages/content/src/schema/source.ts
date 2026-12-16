@@ -92,6 +92,8 @@ export const templateSourceSchema = z.strictObject({
   params: z.record(z.string(), paramShorthandSchema).optional(),
   constraints: z.array(z.string().min(1)).optional(),
   groupThousands: z.literal(true).optional(),
+  /** K27 (#240): the spoken-number card's pattern (packages/engine/src/items/spoken.ts). */
+  said: z.string().min(1).optional(),
   difficulty: z.strictObject({
     base: z.number(),
     features: z.record(z.string(), z.number()).optional(),

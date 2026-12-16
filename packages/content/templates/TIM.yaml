@@ -15,6 +15,7 @@ templates:
       m: 0
       prompt: spoken
       showDigital: { bool: 0.5 }
+    said: "{time}"
     difficulty: { base: -0.35 }
     narration:
       prompt: p.time.set
@@ -66,6 +67,7 @@ templates:
       m: { choice: [0, 30], weights: [1, 2] }
       prompt: spoken
       showDigital: { bool: 0.5 }
+    said: "{time}"
     difficulty: { base: -0.8 }
     narration:
       prompt: p.time.set
@@ -160,6 +162,7 @@ templates:
       m: 30
       prompt: spoken
       showDigital: { bool: 0.5 }
+    said: "{time}"
     difficulty: { base: -1.0 }
     narration:
       prompt: p.time.set
@@ -220,6 +223,7 @@ templates:
       m: { choice: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] }
       prompt: spoken
       showDigital: { bool: 0.5 }
+    said: "{time}"
     difficulty: { base: -1.2 }
     narration:
       prompt: p.time.set
@@ -557,6 +561,7 @@ templates:
       h: { int: [1, 12] }
       m: { int: [0, 50], step: 5 }
       minutes: { int: [5, 55], step: 5 }
+    said: "+{minutes}@min"
     difficulty: { base: -1.97 }
     narration:
       prompt: tp.TIM.06.t1.prompt
@@ -574,6 +579,7 @@ templates:
       h: { int: [1, 12] }
       m: { int: [0, 50], step: 5 }
       minutes: { int: [10, 55], step: 5 }
+    said: "{start} {end}"
     difficulty: { base: -1.13 }
     narration:
       prompt: tp.TIM.06.t2.prompt
@@ -611,6 +617,7 @@ templates:
       h: { int: [1, 12] }
       m: { int: [5, 55], step: 5 }
       minutes: { int: [10, 90], step: 5 }
+    said: "+{minutes}@min"
     difficulty: { base: -2.97 }
     narration:
       prompt: tp.TIM.07.t1.prompt
@@ -628,6 +635,7 @@ templates:
       h: { int: [1, 12] }
       m: { int: [5, 55], step: 5 }
       minutes: { int: [10, 90], step: 5 }
+    said: "-{minutes}@min"
     difficulty: { base: -3.63 }
     narration:
       prompt: tp.TIM.07.t2.prompt
@@ -645,6 +653,7 @@ templates:
       h: { int: [1, 12] }
       m: { int: [5, 55], step: 5 }
       minutes: { int: [10, 50], step: 5 }
+    said: "{start} {end}"
     difficulty: { base: -2.2 }
     narration:
       prompt: tp.TIM.07.t3.prompt

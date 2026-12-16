@@ -1,0 +1,165 @@
+/*
+ * K27 (#240): the spoken-number card (SpokenCardView), in the play screen's top bar 12 px right of
+ * the speaker bubble, on one line. A felt piece's look (#239's rectangles): sand felt, a wood edge
+ * (3.2:1 on the sky bar) and the cream stitch, flat (no shadow, no lift, no press state), so it
+ * reads as a sign, never as the sunshine Check button or a key, and never as the white bubble.
+ * Numerals keep K26's floors: 34 px at 960 × 600, 40 px from 1180 × 820. The padding centres the
+ * digits' cap height (Baloo 2 draws it about 0.13 em below the top of a 1-line box and 0.16 em
+ * above its bottom). At most 80 px tall, so it stands 8 px clear inside the 96 px bar (a move's
+ * hop over its numeral included) and never makes the bar taller.
+ */
+.ni-spoken {
+  --spoken-num: clamp(34px, 5vmin, 40px);
+  --spoken-felt: var(--color-sand);
+  --spoken-edge: var(--color-wood-deep);
+  --spoken-stitch: rgb(246 238 219 / 0.9);
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  flex-direction: row;
+  align-items: flex-end;
+  /* One gap between every two tokens, in a group or between groups ("10 + ? = 100"). */
+  gap: 10px;
+  box-sizing: border-box;
+  margin-inline: 12px 8px;
+  padding: calc(var(--spoken-num) * 0.22) 14px calc(var(--spoken-num) * 0.19);
+  border: 3px solid var(--spoken-edge);
+  border-radius: var(--radius-pebble);
+  background:
+    var(--felt-grain) 0 0 / var(--felt-grain-size),
+    var(--spoken-felt);
+  background-blend-mode: soft-light;
+  color: var(--color-ink);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* A move's hop stands 4 px clear of the stitch above it; the card stays within 80 px. */
+.ni-spoken:has(.ni-spoken__move) {
+  padding-top: 11px;
+  padding-bottom: 4px;
+}
+.ni-spoken::before {
+  content: "";
+  position: absolute;
+  inset: var(--stitch-inset);
+  border: var(--stitch-width) dashed var(--spoken-stitch);
+  border-radius: calc(var(--radius-pebble) - 4px);
+  pointer-events: none;
+}
+.ni-spoken__sep {
+  flex: none;
+  align-self: center;
+  width: 0;
+  height: calc(var(--spoken-num) * 0.9);
+  margin-inline: 4px;
+  border-left: var(--stitch-width) dashed var(--spoken-edge);
+}
+.ni-spoken__line {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  white-space: nowrap;
+}
+.ni-spoken__num,
+.ni-spoken__sign {
+  font-family: var(--font-display);
+  font-size: var(--spoken-num);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+}
+.ni-spoken__sign {
+  color: var(--color-sea-dark);
+}
+.ni-spoken__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The hop over its own number; a clock (minutes) beside the number, centred on it. */
+.ni-spoken__move {
+  display: inline-grid;
+  grid-template-areas: ". hop" "clock num";
+  grid-template-columns: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  justify-items: center;
+}
+.ni-spoken__move > .ni-spoken__hop {
+  grid-area: hop;
+}
+.ni-spoken__move > .ni-spoken__num {
+  grid-area: num;
+}
+.ni-spoken__move > .ni-spoken__clock {
+  grid-area: clock;
+}
+/* The hop button's glyph at 36 x 18 (its 5-unit arc draws 3.6 px), solid, in the signs' navy. */
+.ni-spoken__hop {
+  width: 36px;
+  height: 18px;
+  overflow: visible;
+}
+.ni-spoken__arc {
+  fill: none;
+  stroke: var(--color-sea-dark);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.ni-spoken__tip {
+  fill: var(--color-sea-dark);
+  stroke: var(--color-sea-dark);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+/* The clock face about the numerals' cap height (22 px at 960, 26 from 1180), 2.5 px strokes. */
+.ni-spoken__clock {
+  flex: none;
+  width: calc(var(--spoken-num) * 0.65);
+  height: calc(var(--spoken-num) * 0.65);
+}
+.ni-spoken__face,
+.ni-spoken__hands {
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+.ni-spoken__face {
+  fill: var(--color-paper);
+  stroke: var(--color-sea-dark);
+}
+.ni-spoken__hands {
+  fill: none;
+  stroke: var(--color-sea-dark);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ni-spoken__coin,
+.ni-spoken__piece {
+  flex: none;
+}
+/* The tray's quarter, a little over the cap height (29 px at 960, 34 from 1180), its rim and its
+   sun in strokes of 2.5 and 2 px so it reads as a coin beside the numeral, not a smudge. */
+.ni-spoken__coin {
+  width: calc(var(--spoken-num) * 0.85);
+  height: auto;
+  /* 6 px of felt between the coin and the stitch above and below it. */
+  margin-block: 6px;
+  align-self: center;
+}
+.ni-spoken__coin circle,
+.ni-spoken__coin path {
+  vector-effect: non-scaling-stroke;
+}
+.ni-spoken__coin .ni-coin-art__disc circle {
+  stroke-width: 2.5px;
+}
+.ni-spoken__coin [data-face] {
+  stroke-width: 2px;
+}
+.ni-spoken__half {
+  fill: none;
+  stroke: var(--piece-rectangle-edge);
+  stroke-width: 2px;
+  stroke-dasharray: 3 2.5;
+}
