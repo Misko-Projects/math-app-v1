@@ -1,8 +1,9 @@
 // What a control's picture draws, measured in the browser (#36): its ink (every painted shape's
 // box, grown by half its stroke, as `inkBox` in the kit and e2e/tests/icon-centring.spec.ts)
 // against the picture's own box. A picture on a control fills at least 70 % of its box on its
-// longer side and its ink is centred in the box within 1 px, at the size the child sees; where a
-// rule asks for it, no line it draws is thinner than 2.5 px.
+// longer side, its ink is centred in the box within 1 px and lies wholly inside the box (nothing
+// painted is cut off at its edge), at the size the child sees; where a rule asks for it, no line it
+// draws is thinner than 2.5 px.
 
 export interface PictureInk {
   /** The picture's box (its svg) and its ink, in CSS px. */
@@ -12,6 +13,8 @@ export interface PictureInk {
   fill: number;
   /** How far the ink's centre is from the box's centre, the larger of x and y, in px. */
   offset: number;
+  /** How far the ink reaches past the box on its worst side, in px (0 or less: wholly inside). */
+  overflow: number;
   /**
    * The thinnest line drawn, in CSS px: a stroke's width, or half of it for a felt edge (a stroke
    * painted under its own fill, `paint-order: stroke`, shows only its outer half). Null when the
@@ -95,6 +98,7 @@ export function measurePicture(svg: SVGSVGElement): PictureInk | null {
       Math.abs((left + right) / 2 - (b.left + b.right) / 2),
       Math.abs((top + bottom) / 2 - (b.top + b.bottom) / 2),
     ),
+    overflow: Math.max(b.left - left, b.top - top, right - b.right, bottom - b.bottom),
     thinnest: Number.isFinite(thinnest) ? thinnest : null,
   };
 }
@@ -125,6 +129,9 @@ export function picturesOffRule(
     if (m.fill < (rule.minFill ?? minFill))
       wrong.push(`${name} at ${at}: fills ${(m.fill * 100).toFixed(0)} %`);
     if (m.offset > maxOffset) wrong.push(`${name} at ${at}: ${m.offset.toFixed(1)} px off centre`);
+    // A painted edge past the box is clipped there; 0.05 px absorbs rounding, never a cut edge.
+    if (m.overflow > 0.05)
+      wrong.push(`${name} at ${at}: painted ${m.overflow.toFixed(2)} px past its box`);
     if (rule.minStroke !== undefined && m.thinnest !== null && m.thinnest < rule.minStroke - 0.05)
       wrong.push(`${name} at ${at}: a ${m.thinnest.toFixed(1)} px line`);
   }

@@ -166,7 +166,7 @@ const two: Rects = {
   ],
 };
 /**
- * MEA.13.t3's widest: two rectangles side by side with a clear gap (never one figure), tops level,
+ * MEA.13.t3's widest: two rectangles side by side with a clear gap (never one figure), bottoms level,
  * 10 and 9 down, in kindergarten mode.
  */
 export const RectanglesTwoWidest: Story = {
@@ -178,7 +178,7 @@ export const RectanglesTwoWidest: Story = {
     const [a, b] = [...pic.querySelectorAll<HTMLElement>('.ni-rects__rect')].map((r) =>
       r.getBoundingClientRect(),
     ) as [DOMRect, DOMRect];
-    await expect(Math.abs(a.top - b.top)).toBeLessThan(1);
+    await expect(Math.abs(a.bottom - b.bottom)).toBeLessThan(1);
     await expect(b.left - a.right).toBeGreaterThanOrEqual(RECT_PAIR_GAP - 1);
   },
 };

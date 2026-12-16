@@ -150,6 +150,16 @@
   height: 40px;
   flex: none;
 }
+/* Kindergarten mode (#36): the picture alone, centred in a square tile of the target size. */
+.ni-cset__handbtn[data-picture-only="true"] {
+  justify-content: center;
+  min-width: var(--target-min);
+  padding: 6px;
+}
+.ni-cset__handbtn[data-picture-only="true"] .ni-cset__handicon {
+  width: 56px;
+  height: 56px;
+}
 .ni-cset__handlabel {
   font-family: var(--font-body);
   font-size: var(--ni-tm-label, 1.5rem);

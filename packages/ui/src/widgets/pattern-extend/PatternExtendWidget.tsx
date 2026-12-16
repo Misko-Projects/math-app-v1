@@ -211,7 +211,7 @@ export function PatternExtendWidget({
   const model = useModel();
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -964,8 +964,13 @@ export function PatternExtendWidget({
           {ruleAnswer}
           {palette}
           {tilesControl}
+          {/* Said when the stack reaches the top; with text labels off (K) it is not drawn,
+              still read by a screen reader (#36). */}
           {tallest ? (
-            <p className="ni-pattern__note" role="status">
+            <p
+              className={textLabels ? 'ni-pattern__note' : 'ni-pattern__note ni-visually-hidden'}
+              role="status"
+            >
               {t('ui.widget.pattern.biggest')}
             </p>
           ) : null}

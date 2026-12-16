@@ -100,6 +100,9 @@ function addOp(config: Config, state: BarGraphBuildState, i: number, count: numb
  * The objects to count in a deterministic shuffled order with a small jitter each (no
  * Math.random: same item, same picture); the board lays them on the grid that fits it best.
  */
+/** Below this layout height (960 × 600's 358 px) the board captions take their short margins. */
+const SHORT_CAPTION_ROOM = 450;
+
 export function objectCells(values: readonly number[], ids: readonly string[]) {
   const all = values.flatMap((n, c) => Array.from({ length: n }, () => ids[c] ?? 'pebble'));
   const rand = seededRandom(hashSeed(...values, all.length));
@@ -245,7 +248,7 @@ export function BarGraphBuildWidget({
   const model = useModel();
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -469,8 +472,16 @@ export function BarGraphBuildWidget({
   );
   const pad = 6;
   const GAP = 16;
-  /** A board's caption line ("Count them", "Your graph"). */
-  const CAPTION = 28;
+  /**
+   * A board's caption line ("Count them", "Your graph") and the 7 px under it (its CSS margin): its
+   * ink 8 px clear of the board (#36). In a short room (960 × 600) the caption keeps 6 px and
+   * takes 2 px less than before, so a column graph labels its axis as it did before the margins. In kindergarten
+   * mode the captions are for screen readers only and take no room.
+   */
+  const shortCaptions = textLabels && (layout?.height ?? 1000) < SHORT_CAPTION_ROOM;
+  const CAPTION = !textLabels ? 0 : shortCaptions ? 26 : 35;
+  /** A caption's class: drawn with text labels on, read out only in kindergarten mode. */
+  const titleClass = textLabels ? 'ni-bgb__title' : 'ni-bgb__title ni-visually-hidden';
   /**
    * The data board's share of the room beside the tools; the child's graph takes the rest. A list
    * of measurements needs more (ten of them in three rows).
@@ -580,6 +591,7 @@ export function BarGraphBuildWidget({
       className="ni-bgb"
       style={handRootStyle}
       data-tier={tier}
+      data-captions={shortCaptions ? 'short' : undefined}
       data-mode={config.mode}
       data-disabled={disabled ? 'true' : undefined}
     >
@@ -588,7 +600,7 @@ export function BarGraphBuildWidget({
           {dataArea ? (
             <div className="ni-bgb__board" data-kind={config.data.kind} style={{ padding: pad }}>
               {/* What to count (the target) and the child's graph are labelled boards. */}
-              <span className="ni-bgb__title" data-board="data">
+              <span className={titleClass} data-board="data">
                 {t('ui.widget.chart.data-title')}
               </span>
               {config.data.kind === 'objects' ? (
@@ -643,9 +655,11 @@ export function BarGraphBuildWidget({
         <div className="ni-bgb__chart">
           {chartArea ? (
             <div className="ni-bgb__board" data-board="build" style={{ padding: pad }}>
-              {/* The caption line also carries the full-row note (role="status": read out). */}
+              {/* The caption line also carries the full-row note (role="status": read out). In
+                  kindergarten mode it is read out only; the ring on "Take one back" and the spoken
+                  line are what a child notices. */}
               <span
-                className="ni-bgb__title"
+                className={titleClass}
                 data-board="build"
                 data-full={full === null ? undefined : 'true'}
                 role="status"
