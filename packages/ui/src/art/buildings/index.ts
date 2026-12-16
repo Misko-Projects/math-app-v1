@@ -20,5 +20,5 @@ export {
   buildingAnchor,
   COAST_BUILDINGS,
 } from './design';
-export { PlaceTag, placeArtId, placeEmblemId } from './placeTag';
 export { PLACE_EMBLEMS, PlaceEmblem } from './placeEmblems';
+export { PlaceTag, placeArtId, placeEmblemId } from './placeTag';

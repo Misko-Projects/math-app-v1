@@ -97,7 +97,10 @@ export const Sheet: Story = {
       {IDS.map((id) => (
         <div key={id} data-sheet={id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <PlaceTag art={`building/${id}`} />
-          <span data-big="" style={{ width: 240, height: 240, display: 'block', background: '#fff' }}>
+          <span
+            data-big=""
+            style={{ width: 240, height: 240, display: 'block', background: '#fff' }}
+          >
             <PlaceEmblem id={id} />
           </span>
           <BuildingArtView id={id} stage={3} size={BUILDING_DESIGN[id].viewBox.w * 0.6} />

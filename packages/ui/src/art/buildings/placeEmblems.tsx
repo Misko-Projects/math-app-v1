@@ -63,19 +63,34 @@ function Boat() {
   );
 }
 
-/** Treasure Beach: the treasure chest. */
-function Chest() {
-  const lid = 'M3.4 13V9Q3.4 3 9.4 3H20.6Q26.6 3 26.6 9V13Z';
-  const box = 'M3.4 13H26.6V25.6Q26.6 27.2 25 27.2H5Q3.4 27.2 3.4 25.6Z';
+/**
+ * Treasure Beach: the beach's palm tree, a curved brown trunk under four broad drooping fronds
+ * (not its chest: the home's treasure chest button is a chest; not the garden's upright sprout).
+ */
+function Palm() {
   return (
-    <>
-      <path d={lid} fill={paint('wood')} />
-      <path d={box} fill={paint('wood')} />
-      <path d="M7.6 3.4H11V27H7.6ZM19 3.4H22.4V27H19Z" fill={paint('sunshine')} />
-      <path d={lid} {...outline('wood-deep')} />
-      <path d={box} {...outline('wood-deep')} />
-      <rect x={12.4} y={10.4} width={5.2} height={6.4} rx={1.3} {...felt('sunshine', 'wood-deep')} />
-    </>
+    <g>
+      <path
+        d="M11.8 28Q12.4 19.6 13.8 11L17.4 11.4Q16 19.6 17.8 28Z"
+        {...felt('wood', 'wood-deep')}
+      />
+      <path
+        d="M15 10.4C9.6 3.6 3 5 1.6 15C5.4 11.8 10 12.4 15 14.4Z"
+        {...felt('leaf', 'leaf-dark')}
+      />
+      <path
+        d="M15 10.4C20.4 3.6 27 5 28.4 15C24.6 11.8 20 12.4 15 14.4Z"
+        {...felt('leaf', 'leaf-dark')}
+      />
+      <path
+        d="M15 10.4C14 4.4 9.6 1.4 5.4 2.6C9.6 5.2 11.4 9 13.4 13Z"
+        {...felt('leaf', 'leaf-dark')}
+      />
+      <path
+        d="M15 10.4C16 4.4 20.4 1.4 24.6 2.6C20.4 5.2 18.6 9 16.6 13Z"
+        {...felt('leaf', 'leaf-dark')}
+      />
+    </g>
   );
 }
 
@@ -155,14 +170,18 @@ function Ruler() {
   return (
     <g transform="rotate(-38 15 15)">
       <rect x={1.2} y={10} width={27.6} height={10} rx={1.6} {...felt('sunshine', 'wood-deep')} />
-      <path d="M6.4 10V14.4M11.2 10V16.6M16 10V14.4M20.8 10V16.6M25.6 10V14.4" {...outline('wood-deep')} />
+      <path
+        d="M6.4 10V14.4M11.2 10V16.6M16 10V14.4M20.8 10V16.6M25.6 10V14.4"
+        {...outline('wood-deep')}
+      />
     </g>
   );
 }
 
 /** Weigh Station: the level balance. */
 function Balance() {
-  const pan = (x: number) => `M${x - 6} 14.4H${x + 6}Q${x + 6} 20.6 ${x} 20.6Q${x - 6} 20.6 ${x - 6} 14.4Z`;
+  const pan = (x: number) =>
+    `M${x - 6} 14.4H${x + 6}Q${x + 6} 20.6 ${x} 20.6Q${x - 6} 20.6 ${x - 6} 14.4Z`;
   return (
     <>
       <path d="M3 14.4L7.4 6.6L11.8 14.4M18.2 14.4L22.6 6.6L27 14.4" {...outline('wood-deep')} />
@@ -187,13 +206,16 @@ function Drum() {
   );
 }
 
-/** Puzzle Tower: the star on the tower's top. */
-function TowerStar() {
+/**
+ * Puzzle Tower: a puzzle piece in the tower's blue, a knob on top and on the right and a notch on
+ * the left (not the star on its top: the recommended card's badge is a gold star).
+ */
+function PuzzlePiece() {
   return (
     <path
-      transform="translate(0 1.15)"
-      d="M15 2.6L18.6 10.2L26.9 11.2L20.8 16.9L22.4 25.1L15 21L7.6 25.1L9.2 16.9L3.1 11.2L11.4 10.2Z"
-      {...felt('sunshine', 'sunshine-deep')}
+      transform="translate(-0.9 0.9)"
+      d="M4 8H10.6A3.4 3.4 0 1 1 15.4 8H22V14.6A3.4 3.4 0 1 1 22 19.4V26H4V19.4A3.4 3.4 0 1 0 4 14.6Z"
+      {...felt('sea', 'wood-deep')}
     />
   );
 }
@@ -224,7 +246,7 @@ export const PLACE_EMBLEMS: Readonly<Partial<Record<BuildingArtId, () => ReactEl
   'road-crew': Cone,
   'lantern-grove': Lantern,
   'ten-boat-dock': Boat,
-  'treasure-beach': Chest,
+  'treasure-beach': Palm,
   'brick-factory': Bricks,
   'garden-terraces': Sprout,
   bakery: Loaf,
@@ -233,7 +255,7 @@ export const PLACE_EMBLEMS: Readonly<Partial<Record<BuildingArtId, () => ReactEl
   'builders-yard': Ruler,
   'weigh-station': Balance,
   'rhythm-orchard': Drum,
-  'puzzle-tower': TowerStar,
+  'puzzle-tower': PuzzlePiece,
   'practice-pier': LifeRing,
 };
 
