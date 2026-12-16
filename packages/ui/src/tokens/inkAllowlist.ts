@@ -96,6 +96,14 @@ export const INK_ALLOWLIST: readonly InkAllowed[] = [
     reason: "the numbered road's numerals, plaques, beads and lines: a child reads them",
   },
   {
+    file: 'packages/ui/src/widgets/kit/spoken-card.css',
+    where: '.ni-spoken__mark',
+    category: 'maths',
+    hits: 1,
+    reason:
+      "the spoken card's square-corner box and same-length tick: the shape mark the child reads",
+  },
+  {
     file: 'packages/ui/src/widgets/area-tiles/area-tiles.css',
     where: '.ni-atw__cursor',
     category: 'maths',
