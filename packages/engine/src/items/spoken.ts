@@ -8,10 +8,13 @@
 //   +{x} -{x}      a move with its hop ("+7", "−20"); a trailing @min is minutes
 //   ±{x}:{dir}     a move whose way is the var {dir}: "more" is +, "less" is −
 //   {x}¢  ${x}     money in cents ("79¢") or dollars ("$1.10"), from cents
-//   {x}@square     a count beside a picture of one (@rectangle or @square)
+//   {x}@square     a count beside a picture of one (COUNT_PICS: @rectangle, @square, @part, @side…);
+//                  @{v} takes the picture from a var, by name or by a prompt word (PIC_WORDS)
 //   + - × = ? > <  a sign
 
 import {
+  COUNT_PICS,
+  type CountPic,
   MINUS,
   type SpokenCard,
   type SpokenToken,
@@ -55,7 +58,12 @@ const REF = String.raw`(\{\w+\}|\d+)`;
 const MOVE = new RegExp(String.raw`^([+\-${MINUS}±])${REF}(?::\{(\w+)\})?(@min)?$`);
 const CENTS = new RegExp(`^${REF}¢$`);
 const DOLLARS = new RegExp(String.raw`^\$${REF}$`);
-const COUNT = new RegExp(`^${REF}@(rectangle|square|cell)$`);
+const COUNT = new RegExp(String.raw`^${REF}@([a-z-]+|\{\w+\})$`);
+/** Prompt words a var may hold that name a picture ("4 square corners", "all 4 sides the same length"). */
+const PIC_WORDS: Readonly<Record<string, CountPic>> = {
+  'square-corners': 'corner',
+  'equal-sides': 'same-side',
+};
 const NUM = new RegExp(String.raw`^${REF}(/100)?(\^\{\w+\})?$`);
 
 function token(word: string, vars: Vars, pattern: string): SpokenToken {
@@ -83,8 +91,13 @@ function token(word: string, vars: Vars, pattern: string): SpokenToken {
   if (m) return { t: 'money', cents: numberOf(m[1] as string, vars, pattern), style: 'dollars' };
   m = COUNT.exec(word);
   if (m) {
-    const pic = m[2] as 'rectangle' | 'square';
-    return { t: 'count', v: numberOf(m[1] as string, vars, pattern), pic };
+    const ref = m[2] as string;
+    const name = ref.startsWith('{') ? String(value(ref, vars, pattern)) : ref;
+    const pic = PIC_WORDS[name] ?? name;
+    if (!(COUNT_PICS as readonly string[]).includes(pic)) {
+      throw new Error(`said "${pattern}": "${name}" is not a picture`);
+    }
+    return { t: 'count', v: numberOf(m[1] as string, vars, pattern), pic: pic as CountPic };
   }
   m = NUM.exec(word);
   if (m) {

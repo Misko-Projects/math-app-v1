@@ -494,6 +494,83 @@ ui.widget.bar.same:
 ui.widget.expr.marked:
   text: "The {d} is marked."
   level: "3"
+# The spoken-number card's names (02 K27, #240): a count says what it counts, each number once.
+# Read by assistive tech only (the card is one image); no clip.
+ui.spoken.rectangle.one:
+  text: "{n} rectangle"
+  level: "3"
+ui.spoken.rectangle.many:
+  text: "{n} rectangles"
+  level: "3"
+ui.spoken.square.one:
+  text: "{n} square"
+  level: "3"
+ui.spoken.square.many:
+  text: "{n} squares"
+  level: "3"
+ui.spoken.part.one:
+  text: "{n} equal part"
+  level: "3"
+ui.spoken.part.many:
+  text: "{n} equal parts"
+  level: "3"
+ui.spoken.filled.one:
+  text: "fill {n} part"
+  level: "3"
+ui.spoken.filled.many:
+  text: "fill {n} parts"
+  level: "3"
+ui.spoken.side.one:
+  text: "{n} side"
+  level: "3"
+ui.spoken.side.many:
+  text: "{n} sides"
+  level: "3"
+ui.spoken.same-side.one:
+  text: "{n} side the same length"
+  level: "3"
+ui.spoken.same-side.many:
+  text: "{n} sides the same length"
+  level: "3"
+ui.spoken.corner.one:
+  text: "{n} square corner"
+  level: "3"
+ui.spoken.corner.many:
+  text: "{n} square corners"
+  level: "3"
+ui.spoken.face.one:
+  text: "{n} flat face"
+  level: "3"
+ui.spoken.face.many:
+  text: "{n} flat faces"
+  level: "3"
+ui.spoken.row.one:
+  text: "{n} row"
+  level: "3"
+ui.spoken.row.many:
+  text: "{n} rows"
+  level: "3"
+ui.spoken.column.one:
+  text: "{n} column"
+  level: "3"
+ui.spoken.column.many:
+  text: "{n} columns"
+  level: "3"
+ui.spoken.group.one:
+  text: "{n} group"
+  level: "3"
+ui.spoken.group.many:
+  text: "{n} groups"
+  level: "3"
+ui.spoken.tile.one:
+  text: "{n} square"
+  level: "3"
+ui.spoken.tile.many:
+  text: "{n} squares"
+  level: "3"
+ui.spoken.of:
+  text: "of {n}"
+  level: "3"
 ui.widget.chart.picture-graph:
   text: "A picture graph."
   level: "3"

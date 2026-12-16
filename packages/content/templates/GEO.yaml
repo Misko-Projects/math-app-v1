@@ -153,6 +153,7 @@ templates:
       cards: { int: [5, 6] }
       hits: { int: [2, 3] }
       nonPrototypical: true
+    said: "{n}@side"
     difficulty: { base: -1.1 }
     narration:
       prompt: tp.GEO.03.t2.prompt
@@ -185,6 +186,7 @@ templates:
     representation: area-grid
     generator: geo.partition
     params: { rows: { int: [2, 4] }, cols: { int: [2, 5] }, mode: partition }
+    said: "{rows}@row {cols}@column"
     difficulty: { base: -1.0 }
     narration:
       prompt: tp.GEO.04.t1.prompt
@@ -498,6 +500,7 @@ templates:
       cards: { int: [5, 6] }
       hits: { int: [2, 3] }
       nonPrototypical: { bool: 0.4 }
+    said: "{n}@side"
     difficulty: { base: -0.8 }
     narration:
       prompt: tp.GEO.08.t5.prompt
@@ -551,6 +554,7 @@ templates:
       cards: { int: [4, 6] }
       hits: { int: [2, 3] }
       nearMiss: { bool: 0.4 }
+    said: "{sides}@side"
     difficulty: { base: -0.5 }
     narration:
       prompt: tp.GEO.09.t3.prompt
@@ -768,6 +772,7 @@ templates:
       kind: { choice: [cube, pyramid, cylinder] }
       cards: 5
       hits: { int: [1, 2] }
+    said: "{n}@face"
     difficulty: { base: -0.7 }
     narration:
       prompt: tp.GEO.12.t1.prompt
@@ -786,6 +791,7 @@ templates:
       kind: { choice: [cube, pyramid] }
       cards: { int: [5, 6] }
       hits: 1
+    said: "{n}@face"
     difficulty: { base: -1.2 }
     narration:
       prompt: tp.GEO.12.t2.prompt
@@ -819,6 +825,7 @@ templates:
       cards: { int: [5, 6] }
       hits: { int: [1, 2] }
       nonPrototypical: { bool: 0.5 }
+    said: "4@corner"
     difficulty: { base: -0.5 }
     narration:
       prompt: tp.GEO.15.t1.prompt
@@ -902,6 +909,7 @@ templates:
       sides: { choice: [4, 5, 6] }
       cards: { int: [5, 6] }
       hits: { int: [1, 2] }
+    said: "{sides}@side"
     difficulty: { base: -0.6 }
     narration:
       prompt: tp.GEO.16.t3.prompt
@@ -925,6 +933,7 @@ templates:
       rule: { choice: [square-corners, equal-sides] }
       hits: { int: [2, 3] }
       nonPrototypical: { bool: 0.5 }
+    said: "4@{attr}"
     difficulty: { base: -0.9 }
     narration:
       prompt: tp.GEO.13.t1.prompt

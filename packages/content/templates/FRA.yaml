@@ -192,6 +192,7 @@ templates:
       shape: { choice: [circle, rect, square] }
       den: { choice: [2, 4] }
       num: 0
+    said: "{den}@part"
     difficulty: { base: -0.3 }
     expectedLatencyMs: 15000
     narration:
@@ -369,6 +370,7 @@ templates:
       shape: { choice: [circle, rect] }
       den: { choice: [2, 3, 4, 6, 8], weights: [1, 2, 2, 2, 1] }
       num: 1
+    said: "{den}@part 1@filled"
     difficulty: { base: -0.7 }
     expectedLatencyMs: 18000
     narration:
@@ -386,6 +388,7 @@ templates:
       shape: bar
       den: { choice: [2, 3, 4, 6, 8], weights: [1, 2, 2, 2, 1] }
       num: 1
+    said: "{den}@part 1@filled"
     difficulty: { base: -0.6 }
     expectedLatencyMs: 18000
     narration:
@@ -439,6 +442,7 @@ templates:
       den: { choice: [3, 4, 6, 8], weights: [2, 2, 2, 1] }
       num: { int: [2, 8] }
     constraints: ["num <= den"]
+    said: "{den}@part {num}@filled"
     difficulty: { base: -1.8 }
     expectedLatencyMs: 22000
     narration:

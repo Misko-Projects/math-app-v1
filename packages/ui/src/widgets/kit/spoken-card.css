@@ -163,3 +163,97 @@
   stroke-width: 2px;
   stroke-dasharray: 3 2.5;
 }
+
+/*
+ * #240: a count's picture (CountPicture), drawn as its activity draws the thing, scaled with the
+ * numerals (design units are px at 40 px numerals, so 3-unit strokes are 3 px at 1180 × 820 and
+ * 2.55 px at 960 × 600). Each is at least the numerals' cap height; a column, the tallest, keeps
+ * the card within 80 px.
+ */
+/* A count's card: every numeral, sign and picture on the card's one centre line (a column, taller
+   than the numerals, would otherwise drop "4 [row]" below "5 [column]"). */
+.ni-spoken:has(.ni-spoken__pic),
+.ni-spoken:has(.ni-spoken__pic) .ni-spoken__line {
+  align-items: center;
+}
+/* Every picture 4 px clear of the stitch: the padding shrinks with the numerals but the stitch
+   does not, so below 40 px numerals the felt gains a little (1.2 px under, 0.4 over at 960 × 600;
+   nothing from 1180 × 820). */
+.ni-spoken:has(.ni-spoken__pic) {
+  padding-top: calc(var(--spoken-num) * 0.22 + (40px - var(--spoken-num)) * 0.07);
+  padding-bottom: calc(var(--spoken-num) * 0.19 + (40px - var(--spoken-num)) * 0.2);
+}
+/* The column (52 at 40 px numerals): 11 px of felt above and below it, 4 px clear of the stitch
+   (5 px in, 2 px wide), and the card stays at 80 px. */
+.ni-spoken:has([data-pic="column"]) {
+  padding-block: 11px;
+}
+.ni-spoken__pic {
+  flex: none;
+  height: calc(var(--spoken-num) * var(--pic-h));
+  width: auto;
+  overflow: visible;
+}
+.ni-spoken__pic * {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* fraction-cut's parts: empty (cloud with the wood edge) and filled (the sea paint). */
+.ni-spoken__part {
+  fill: var(--color-cloud);
+  stroke: var(--color-wood-deep);
+  stroke-width: 3;
+}
+.ni-spoken__part[data-filled] {
+  fill: var(--color-sea);
+  stroke: var(--color-sea-dark);
+}
+/* shape-sort's felt (coral, its seam a shade deeper) and its ink marks (tick, square corner). */
+.ni-spoken__stick-edge {
+  fill: none;
+  stroke: var(--color-coral-deep);
+  stroke-width: 11;
+}
+.ni-spoken__stick {
+  fill: none;
+  stroke: var(--color-coral);
+  stroke-width: 6;
+}
+.ni-spoken__mark {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 3;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+/* A flat face: the yellow top of a pale box (paper faces, the wood edge), so it reads as a solid's. */
+.ni-spoken__box {
+  fill: var(--color-paper);
+  stroke: var(--color-wood-deep);
+  stroke-width: 3;
+}
+.ni-spoken__face-flat {
+  fill: var(--piece-rectangle);
+  stroke: var(--piece-rectangle-edge);
+  stroke-width: 3;
+}
+/* A tray or a loop of paper with the wood edge, holding three coral counters. */
+.ni-spoken__tray {
+  fill: var(--color-paper);
+  stroke: var(--color-wood-deep);
+  stroke-width: 3;
+}
+.ni-spoken__dot {
+  fill: var(--color-coral);
+}
+/* One garden square: leaf felt, a deeper edge, a leaf on it. */
+.ni-spoken__tile {
+  fill: var(--color-leaf-light);
+  stroke: var(--color-leaf-deep);
+  stroke-width: 3;
+}
+.ni-spoken__leaf {
+  fill: var(--color-leaf);
+  stroke: var(--color-leaf-dark);
+  stroke-width: 2.5;
+}

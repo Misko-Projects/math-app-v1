@@ -1,4 +1,4 @@
-import type { SpokenCard } from '@number-island/shared';
+import type { CountPic, SpokenCard } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { HomeButton } from './presets';
@@ -49,8 +49,18 @@ async function expectCard(canvasElement: HTMLElement, name: string) {
   await expect(within(card).queryByRole('button')).toBeNull();
   await expect(card.closest('button')).toBeNull();
   const lines = [...card.querySelectorAll<HTMLElement>('.ni-spoken__line')];
-  const bottoms = new Set(lines.map((l) => Math.round(l.getBoundingClientRect().bottom)));
-  await expect(bottoms.size).toBe(1);
+  if (card.querySelector('.ni-spoken__pic')) {
+    // A count's card: every numeral, sign and picture on the card's one centre line (#240).
+    const box = card.getBoundingClientRect();
+    const mid = box.top + box.height / 2;
+    for (const el of card.querySelectorAll('.ni-spoken__num, .ni-spoken__sign, .ni-spoken__pic')) {
+      const r = el.getBoundingClientRect();
+      await expect(Math.abs(r.top + r.height / 2 - mid)).toBeLessThanOrEqual(1);
+    }
+  } else {
+    const bottoms = new Set(lines.map((l) => Math.round(l.getBoundingClientRect().bottom)));
+    await expect(bottoms.size).toBe(1);
+  }
   for (const n of card.querySelectorAll<HTMLElement>('.ni-spoken__num')) {
     await expect(Number.parseFloat(getComputedStyle(n).fontSize)).toBeGreaterThanOrEqual(34);
   }
@@ -95,7 +105,7 @@ export const Move: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const card = await expectCard(canvasElement, '−60 +15');
+    const card = await expectCard(canvasElement, '−60 Add 15 minutes');
     const ways = [...card.querySelectorAll<HTMLElement>('.ni-spoken__move')].map(
       (m) => m.dataset.way,
     );
@@ -178,7 +188,7 @@ export const Count: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const card = await expectCard(canvasElement, '4 2');
+    const card = await expectCard(canvasElement, '4 rectangles, 2 squares');
     const pics = [...card.querySelectorAll<SVGElement>('[data-pic]')];
     await expect(pics.map((p) => p.dataset.pic)).toEqual(['rectangle', 'square']);
     // The pieces in the puzzle grid's own felt, the same gap from each numeral.
@@ -215,6 +225,104 @@ export const Sign: Story = {
     await expect(
       Math.abs((signs[0]?.left ?? 0) - (nums[0]?.right ?? 0) - (q.left - (signs[0]?.right ?? 0))),
     ).toBeLessThan(1);
+  },
+};
+
+/**
+ * #240: a count's pictures, each at least the numerals' cap height with strokes of 2.5 px or more,
+ * 6 px after its numeral; returns them in order.
+ */
+async function expectPics(card: HTMLElement, pics: string[]) {
+  const svgs = [...card.querySelectorAll<SVGSVGElement>('svg[data-pic]')];
+  await expect(svgs.map((p) => p.dataset.pic)).toEqual(pics);
+  const fontPx = Number.parseFloat(
+    getComputedStyle(card.querySelector('.ni-spoken__num') as Element).fontSize,
+  );
+  for (const svg of svgs) {
+    const r = svg.getBoundingClientRect();
+    await expect(Math.max(r.width, r.height)).toBeGreaterThanOrEqual(fontPx * 0.65);
+    const scale = r.width / svg.viewBox.baseVal.width;
+    for (const el of svg.querySelectorAll<SVGGraphicsElement>('path, rect, ellipse')) {
+      const w = Number.parseFloat(getComputedStyle(el).strokeWidth) * scale;
+      if (getComputedStyle(el).stroke !== 'none') await expect(w).toBeGreaterThanOrEqual(2.5);
+    }
+    const n = svg.parentElement?.querySelector('.ni-spoken__num')?.getBoundingClientRect();
+    await expect(Math.round(r.left - (n?.right ?? 0))).toBe(6);
+  }
+  return svgs;
+}
+
+const count = (v: number, pic: CountPic) => ({ t: 'count', v, pic }) as const;
+
+/** fraction-cut: "Cut it into 8 equal parts. Then fill 8 parts." An empty and a filled wedge. */
+export const Parts: Story = {
+  args: { card: { tokens: [count(8, 'part'), count(8, 'filled')] } },
+  play: async ({ canvasElement }) => {
+    const card = await expectCard(canvasElement, '8 equal parts, fill 8 parts');
+    await expectPics(card, ['part', 'filled']);
+  },
+};
+
+/** shape-sort: a side, a side as long as the others, a square corner, a flat face. */
+export const SidesCornersFaces: Story = {
+  args: {
+    card: {
+      tokens: [count(6, 'side'), count(4, 'same-side'), count(4, 'corner')],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = await expectCard(
+      canvasElement,
+      '6 sides, 4 sides the same length, 4 square corners',
+    );
+    await expectPics(card, ['side', 'same-side', 'corner']);
+  },
+};
+
+export const Faces: Story = {
+  args: { card: { tokens: [count(2, 'face')] } },
+  play: async ({ canvasElement }) => {
+    const card = await expectCard(canvasElement, '2 flat faces');
+    await expectPics(card, ['face']);
+  },
+};
+
+/** area-tiles: "3 rows and 4 columns" at its widest; the column, the tallest picture, fits 80 px. */
+export const RowsAndColumns: Story = {
+  args: { card: { tokens: [count(4, 'row'), count(5, 'column')] } },
+  play: async ({ canvasElement }) => {
+    const card = await expectCard(canvasElement, '4 rows, 5 columns');
+    const [row, column] = await expectPics(card, ['row', 'column']);
+    const r = row?.getBoundingClientRect();
+    const c = column?.getBoundingClientRect();
+    // A row lies across, a column stands up: never one for the other.
+    await expect((r?.width ?? 0) > (r?.height ?? 0) * 1.8).toBe(true);
+    await expect((c?.height ?? 0) > (c?.width ?? 0) * 1.8).toBe(true);
+  },
+};
+
+/** array-build and equal-groups: a number after rows or groups is how many in each, never the product. */
+export const RowsAndGroups: Story = {
+  args: { card: { tokens: [count(5, 'group'), num(9), sign('='), num(45)] } },
+  play: async ({ canvasElement }) => {
+    const card = await expectCard(canvasElement, '5 groups of 9 = 45');
+    await expectPics(card, ['group']);
+  },
+};
+
+export const RowsOf: Story = {
+  args: { card: { tokens: [count(5, 'row'), num(5)] } },
+  play: async ({ canvasElement }) => {
+    await expectCard(canvasElement, '5 rows of 5');
+  },
+};
+
+/** array-build's garden: "a garden of 24 squares", a garden square beside the number. */
+export const GardenSquares: Story = {
+  args: { card: { tokens: [count(24, 'tile')] } },
+  play: async ({ canvasElement }) => {
+    const card = await expectCard(canvasElement, '24 squares');
+    await expectPics(card, ['tile']);
   },
 };
 

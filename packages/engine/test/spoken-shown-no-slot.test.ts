@@ -23,58 +23,34 @@ import { cardNumbers, drawnNumbers, saidNumbers } from './spoken-shown-no-slot.r
 
 const fixture = loadFixture();
 
-/** #240's (b) templates whose format does not show the card yet. */
-const NOT_YET_SHOWN = [
-  'FRA.03.t1',
-  'FRA.03.t2',
-  'FRA.07.t3',
-  'FRA.09.t1',
-  'GEO.03.t2',
-  'GEO.08.t5',
-  'GEO.09.t3',
-  'GEO.12.t1',
-  'GEO.12.t2',
-  'GEO.13.t1',
-  'GEO.15.t1',
-  'GEO.16.t3',
-  'GEO.04.t1',
-  'MEA.11.t1',
-  'MUL.02.t2',
-  'MUL.04.t1',
-  'MUL.15.t1',
-  'MUL.16.t1',
-  'MUL.21.t1',
-  'MUL.22.t1',
-  'MUL.03.t1',
-  'MUL.08.t2',
-  'MUL.18.t1',
-  'PUZ.08.t1',
-];
+/** #240's (b) templates whose format does not show the card yet: none since its second part. */
+const NOT_YET_SHOWN: string[] = [];
 const SEEDS = 120;
 
 /**
  * Text mode shows the prompt's words and no card, so each number on a (b) card must be in those
- * words as a numeral. These say one as a word ("ten") and show it only on the card in K mode.
+ * words as a numeral. These say one as a word ("ten", "fill one part") and show it only on the card
+ * in K mode.
  */
-const TEXT_SAYS_A_WORD = ['CPS.04.t2', 'CPS.11.t3'];
+const TEXT_SAYS_A_WORD = ['CPS.04.t2', 'CPS.11.t3', 'FRA.03.t1', 'FRA.03.t2'];
+/** The number words a card may show as numerals: "ten" (10 + 6), "fill one part" (1 [filled]). */
+const NUMBER_WORDS: Readonly<Record<string, string>> = { one: '1', ten: '10' };
+const wordNumbers = (text: string) =>
+  Object.entries(NUMBER_WORDS)
+    .filter(([w]) => new RegExp(`\\b${w}\\b`, 'i').test(text))
+    .map(([, n]) => n);
 const textWords = new Set<string>();
 
-/** The formats with no picture slot that this PR's card does not serve (they draw their numbers). */
+/** The formats with no picture slot that the card does not serve (they draw their numbers). */
 const OTHER_NO_SLOT = [
-  'area-tiles',
-  'array-build',
   'bar-graph-build',
   'bar-graph-read',
   'coin-count',
   'compare-length',
-  'equal-groups',
   'equal-share',
-  'fraction-cut',
   'fraction-line',
   'make-change',
   'pattern-extend',
-  'perimeter-walk',
-  'shape-sort',
   'tap-count',
 ] as const;
 const NO_SLOT: readonly string[] = [...SPOKEN_CARD_FORMATS, ...OTHER_NO_SLOT];
@@ -166,8 +142,8 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
         // The card: a valid card, only on a card format, saying only what the prompt says…
         expect(() => generatedItemSchema.parse(item)).not.toThrow();
         expect(SPOKEN_CARD_FORMATS as readonly string[]).toContain(t.format);
-        // "ten" said as a word is 10 on the card ("Slide ten on top and 6 below": "10 + 6").
-        const saidOrWord = /\bten\b/i.test(item.prompt.text) ? [...said, '10'] : said;
+        // A number said as a word is a numeral on the card ("Slide ten on top and 6 below": "10 + 6").
+        const saidOrWord = [...said, ...wordNumbers(item.prompt.text)];
         // Text mode: the words carry the numerals the card would show.
         if (cardNumbers(card).some((n) => !said.includes(n))) textWords.add(t.id);
         for (const n of cardNumbers(card)) {
@@ -217,6 +193,22 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
       .filter(([, r]) => r.notYet)
       .map(([id]) => id);
     expect(notYet).toEqual(NOT_YET_SHOWN);
+  });
+
+  it('a prompt that says how many parts to fill shows that many filled on its card', () => {
+    let checked = 0;
+    for (const t of templates) {
+      for (const item of items(t)) {
+        const m = /\bfill (\w+) parts?\b/i.exec(item.prompt.text);
+        if (!m || !item.widget.said) continue;
+        const word = (m[1] as string).toLowerCase();
+        const n = Number(NUMBER_WORDS[word] ?? word);
+        const filled = item.widget.said.tokens.find((k) => k.t === 'count' && k.pic === 'filled');
+        expect(filled, `${t.id} seed ${item.seed}: "${item.prompt.text}"`).toMatchObject({ v: n });
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('a template with a picture slot never carries a card (K26 or K27, never both)', () => {
@@ -273,6 +265,26 @@ describe('K27: the card schema rejects what the card cannot draw', () => {
     expect(ok({ tokens: [{ t: 'time', h: 13, m: 0 }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'time', h: 6, m: 60 }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'count', v: 21, pic: 'square' }] })).toBe(false);
+    // #240: the new pictures count to 99 (a garden of 24 squares); the puzzle pieces stay at 20.
+    expect(ok({ tokens: [{ t: 'count', v: 24, pic: 'tile' }] })).toBe(true);
+    expect(ok({ tokens: [{ t: 'count', v: 100, pic: 'tile' }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'count', v: 0, pic: 'side' }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'count', v: 3, pic: 'triangle' }] })).toBe(false);
+  });
+  it('a count takes its picture by name, or from a var holding a prompt word', () => {
+    const pics = (pattern: string, vars: Record<string, string | number>) =>
+      spokenCard(pattern, vars).tokens.map((k) => (k.t === 'count' ? k.pic : k.t));
+    expect(pics('{rows}@row {cols}@column', { rows: 3, cols: 4 })).toEqual(['row', 'column']);
+    expect(pics('4@{attr}', { attr: 'square-corners' })).toEqual(['corner']);
+    expect(pics('4@{attr}', { attr: 'equal-sides' })).toEqual(['same-side']);
+    expect(pics('{k}@group {o} = {known}', { k: 2, o: 9, known: 18 })).toEqual([
+      'group',
+      'num',
+      'sign',
+      'num',
+    ]);
+    expect(() => spokenCard('4@{attr}', { attr: 'parallel' })).toThrow();
+    expect(() => spokenCard('4@triangle', {})).toThrow();
   });
   it('a pattern that names a var the prompt lacks, or a digit not in the number, throws', () => {
     expect(() => spokenCard('+{b}', { a: 1 })).toThrow();
