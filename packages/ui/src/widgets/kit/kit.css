@@ -373,7 +373,6 @@
   gap: 14px 26px;
   color: var(--color-ink);
   font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: var(--text-numeral-lg);
   line-height: 1;
