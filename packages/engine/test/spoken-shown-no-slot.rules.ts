@@ -134,7 +134,7 @@ export function drawnNumbers(w: WidgetConfig): Set<string> {
       break;
     case 'coin-pay':
       break;
-    // The no-slot formats outside SPOKEN_CARD_FORMATS.
+    // #240's second part: formats that joined SPOKEN_CARD_FORMATS, and those still outside it.
     case 'area-tiles':
       if (w.sideLabels) add(w.region.w, w.region.h);
       break;
@@ -147,6 +147,9 @@ export function drawnNumbers(w: WidgetConfig): Set<string> {
       add(w.maxGroups);
       if (w.mode === 'read') add(w.groups, w.perGroup, w.groups * w.perGroup);
       if (w.unknown !== 'total') add(w.groups * w.perGroup);
+      // Over the containers, a number beside its picture: how many in each (the task line,
+      // EqualGroupsWidget `task`), unless the size is the question.
+      if (w.mode !== 'read' && w.unknown !== 'size') add(w.perGroup);
       break;
     case 'equal-share':
       add(w.items, w.recipients);
@@ -163,6 +166,8 @@ export function drawnNumbers(w: WidgetConfig): Set<string> {
       break;
     case 'perimeter-walk':
       all(w.polygon.sides, d);
+      // The fence tag beside the shape: the distance around, unless it is the question.
+      if (w.mode !== 'total') add(w.perimeter);
       break;
     case 'bar-graph-build':
     case 'bar-graph-read':

@@ -23,33 +23,8 @@ import { cardNumbers, drawnNumbers, saidNumbers } from './spoken-shown-no-slot.r
 
 const fixture = loadFixture();
 
-/** #240's (b) templates whose format does not show the card yet. */
-const NOT_YET_SHOWN = [
-  'FRA.03.t1',
-  'FRA.03.t2',
-  'FRA.07.t3',
-  'FRA.09.t1',
-  'GEO.03.t2',
-  'GEO.08.t5',
-  'GEO.09.t3',
-  'GEO.12.t1',
-  'GEO.12.t2',
-  'GEO.13.t1',
-  'GEO.15.t1',
-  'GEO.16.t3',
-  'GEO.04.t1',
-  'MEA.11.t1',
-  'MUL.02.t2',
-  'MUL.04.t1',
-  'MUL.15.t1',
-  'MUL.16.t1',
-  'MUL.21.t1',
-  'MUL.22.t1',
-  'MUL.03.t1',
-  'MUL.08.t2',
-  'MUL.18.t1',
-  'PUZ.08.t1',
-];
+/** #240's (b) templates whose format does not show the card yet: none since its second part. */
+const NOT_YET_SHOWN: string[] = [];
 const SEEDS = 120;
 
 /**
@@ -59,22 +34,16 @@ const SEEDS = 120;
 const TEXT_SAYS_A_WORD = ['CPS.04.t2', 'CPS.11.t3'];
 const textWords = new Set<string>();
 
-/** The formats with no picture slot that this PR's card does not serve (they draw their numbers). */
+/** The formats with no picture slot that the card does not serve (they draw their numbers). */
 const OTHER_NO_SLOT = [
-  'area-tiles',
-  'array-build',
   'bar-graph-build',
   'bar-graph-read',
   'coin-count',
   'compare-length',
-  'equal-groups',
   'equal-share',
-  'fraction-cut',
   'fraction-line',
   'make-change',
   'pattern-extend',
-  'perimeter-walk',
-  'shape-sort',
   'tap-count',
 ] as const;
 const NO_SLOT: readonly string[] = [...SPOKEN_CARD_FORMATS, ...OTHER_NO_SLOT];
@@ -273,6 +242,26 @@ describe('K27: the card schema rejects what the card cannot draw', () => {
     expect(ok({ tokens: [{ t: 'time', h: 13, m: 0 }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'time', h: 6, m: 60 }] })).toBe(false);
     expect(ok({ tokens: [{ t: 'count', v: 21, pic: 'square' }] })).toBe(false);
+    // #240: the new pictures count to 99 (a garden of 24 squares); the puzzle pieces stay at 20.
+    expect(ok({ tokens: [{ t: 'count', v: 24, pic: 'tile' }] })).toBe(true);
+    expect(ok({ tokens: [{ t: 'count', v: 100, pic: 'tile' }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'count', v: 0, pic: 'side' }] })).toBe(false);
+    expect(ok({ tokens: [{ t: 'count', v: 3, pic: 'triangle' }] })).toBe(false);
+  });
+  it('a count takes its picture by name, or from a var holding a prompt word', () => {
+    const pics = (pattern: string, vars: Record<string, string | number>) =>
+      spokenCard(pattern, vars).tokens.map((k) => (k.t === 'count' ? k.pic : k.t));
+    expect(pics('{rows}@row {cols}@column', { rows: 3, cols: 4 })).toEqual(['row', 'column']);
+    expect(pics('4@{attr}', { attr: 'square-corners' })).toEqual(['corner']);
+    expect(pics('4@{attr}', { attr: 'equal-sides' })).toEqual(['same-side']);
+    expect(pics('{k}@group {o} = {known}', { k: 2, o: 9, known: 18 })).toEqual([
+      'group',
+      'num',
+      'sign',
+      'num',
+    ]);
+    expect(() => spokenCard('4@{attr}', { attr: 'parallel' })).toThrow();
+    expect(() => spokenCard('4@triangle', {})).toThrow();
   });
   it('a pattern that names a var the prompt lacks, or a digit not in the number, throws', () => {
     expect(() => spokenCard('+{b}', { a: 1 })).toThrow();

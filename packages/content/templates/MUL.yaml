@@ -114,6 +114,7 @@ templates:
     representation: array
     generator: mul.groups
     params: { groups: { int: [2, 5] }, perGroup: { int: [2, 5] }, unknown: total, mode: build }
+    said: "{groups}@row {perGroup}"
     difficulty: { base: -0.8 }
     narration:
       prompt: tp.MUL.03.t1.prompt
@@ -494,6 +495,7 @@ templates:
     representation: groups
     generator: mul.facts
     params: { a: { choice: [3, 6] }, b: { int: [2, 10] }, strategy: add-group }
+    said: "{k}@group {o} = {known}"
     difficulty: { base: -0.91 }
     narration:
       prompt: tp.MUL.15.t1.prompt
@@ -555,6 +557,7 @@ templates:
     representation: groups
     generator: mul.facts
     params: { a: { int: [2, 5] }, b: { int: [2, 5] }, c: { int: [2, 5] } }
+    said: "{a} × {b} × {c}"
     difficulty: { base: -0.91 }
     narration:
       prompt: tp.MUL.16.t1.prompt
@@ -733,6 +736,7 @@ templates:
     generator: mul.facts
     params:
       { a: { int: [2, 5] }, b: { int: [2, 8] }, op: "×", unknown: factor, at: second, mode: build }
+    said: "{a}@row = {r}"
     difficulty: { base: -1.15 }
     narration:
       prompt: tp.MUL.08.t2.prompt
@@ -861,6 +865,7 @@ templates:
     generator: mul.facts
     params:
       { a: { int: [2, 5] }, b: { int: [2, 9] }, op: "×", unknown: factor, at: second, mode: build }
+    said: "{a}@row = {r}"
     difficulty: { base: -1.63 }
     narration:
       prompt: tp.MUL.18.t1.prompt

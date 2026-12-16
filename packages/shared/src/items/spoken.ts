@@ -23,7 +23,36 @@ export const SPOKEN_CARD_FORMATS = [
   'coin-pay',
   'number-bond',
   'puzzle-grid',
+  // #240, second part: their prompts say how many parts, sides, corners, faces, rows or groups.
+  'fraction-cut',
+  'shape-sort',
+  'area-tiles',
+  'array-build',
+  'equal-groups',
+  'perimeter-walk',
 ] as const satisfies readonly ItemFormat[];
+
+/**
+ * What a `count` is a count of, each a small picture beside its number. The puzzle grid's pieces
+ * (1–20); then one picture a meaning, each drawn as its activity draws it: an equal part of a whole
+ * and a filled one (fraction-cut), a side, a side as long as the others, a square corner and a flat
+ * face (shape-sort), a row, a column and a group of things, and one garden square (1–99).
+ */
+export const COUNT_PICS = [
+  'rectangle',
+  'square',
+  'part',
+  'filled',
+  'side',
+  'same-side',
+  'corner',
+  'face',
+  'row',
+  'column',
+  'group',
+  'tile',
+] as const;
+export type CountPic = (typeof COUNT_PICS)[number];
 
 /** The minus and times signs the card draws (real typographic signs, never "-" or "x"). */
 export const MINUS = '−';
@@ -42,8 +71,8 @@ export type SpokenToken =
   | { t: 'money'; cents: number; style: 'cents' | 'dollars' }
   /** A clock time as said ("6:55"). */
   | { t: 'time'; h: number; m: number }
-  /** A count of things drawn beside a small picture of one ("3" and a rectangle). */
-  | { t: 'count'; v: number; pic: 'rectangle' | 'square' }
+  /** A count of things drawn beside a small picture of one ("3" and a rectangle, "6" and a side). */
+  | { t: 'count'; v: number; pic: CountPic }
   /** A sign between them, as the prompt's words mean it ("more than" is ">"). */
   | { t: 'sign'; v: '+' | '−' | '×' | '=' | '?' | '>' | '<' };
 
@@ -81,7 +110,10 @@ export const spokenTokenSchema = z.union([
   }),
   z.object({ t: z.literal('money'), cents: int(1, 10_000), style: z.enum(['cents', 'dollars']) }),
   z.object({ t: z.literal('time'), h: int(1, 12), m: int(0, 59) }),
-  z.object({ t: z.literal('count'), v: int(1, 20), pic: z.enum(['rectangle', 'square']) }),
+  z
+    .object({ t: z.literal('count'), v: int(1, 99), pic: z.enum(COUNT_PICS) })
+    // The puzzle pieces stay 1–20 as K27 shipped them.
+    .refine((k) => k.v <= 20 || (k.pic !== 'rectangle' && k.pic !== 'square')),
   z.object({ t: z.literal('sign'), v: z.enum(['+', MINUS, TIMES, '=', '?', '>', '<']) }),
 ]);
 assertType<Equals<z.infer<typeof spokenTokenSchema>, SpokenToken>>(true);

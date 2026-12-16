@@ -342,6 +342,7 @@ templates:
       variant: rect-ways
       area: { choice: [6, 8, 9, 10, 12, 16, 18, 20, 24] }
       found: 1
+    said: "{area}@tile"
     difficulty: { base: -0.76 }
     narration:
       prompt: tp.PUZ.08.t1.prompt

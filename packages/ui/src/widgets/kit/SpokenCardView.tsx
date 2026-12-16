@@ -1,5 +1,11 @@
-import { type SpokenCard, type SpokenToken, spokenTokenText } from '@number-island/shared';
-import { Fragment, type ReactNode } from 'react';
+import {
+  type CountPic,
+  type NarrationKey,
+  type SpokenCard,
+  type SpokenToken,
+  spokenTokenText,
+} from '@number-island/shared';
+import { type CSSProperties, Fragment, type ReactNode } from 'react';
 import { useNarrationText } from '../../preferences/UiProvider';
 import { pictureProps } from './a11y';
 import { CoinArt } from './CoinArt';
@@ -17,25 +23,16 @@ import './spoken-card.css';
  * and never as a key. One line: each number with the signs before it ("84 − 56 = ?"), the digits'
  * cap height centred in the card. Pictures, never words: a move's hop over its own number points
  * its way (right for +, left for −); minutes add a small clock, money the tray's silver coin, a
- * count the puzzle piece it counts, in that piece's felt. Its accessible name is the card as
- * written, once.
+ * count a small picture of what it counts, drawn as its activity draws it (CountPicture). Its
+ * accessible name says each number once, in full ("4 rectangles, 2 squares", "Back 75 minutes",
+ * "4 groups of 2"), never the answer.
  */
 export function SpokenCardView({ card }: { card: SpokenCard }) {
   const t = useNarrationText();
   const lines = spokenLines(card.tokens);
   const marked = (d: string) => t('ui.widget.expr.marked', { d });
-  const label = card.tokens
-    .map((k) => {
-      const text = spokenTokenText(k);
-      if (k.t === 'num' && k.mark !== undefined) {
-        const digits = String(Math.abs(k.v));
-        return `${text}, ${marked(digits[digits.length - 1 - k.mark] as string)}`;
-      }
-      return text;
-    })
-    .join(' ');
   return (
-    <div className="ni-spoken" data-spoken-card="" {...pictureProps(label)}>
+    <div className="ni-spoken" data-spoken-card="" {...pictureProps(spokenLabel(card.tokens, t))}>
       {lines.map((line, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a card's lines never reorder
         <Fragment key={i}>
@@ -54,6 +51,35 @@ export function SpokenCardView({ card }: { card: SpokenCard }) {
       ))}
     </div>
   );
+}
+
+type Say = (key: NarrationKey, vars?: Record<string, string | number>) => string;
+
+/**
+ * The card's accessible name: each number once, as the prompt says it. A count with its picture's
+ * words ("6 sides", "4 rectangles, 2 squares"), a number after rows or groups as "of" ("4 rows of
+ * 2"), minutes as a move back or on ("Back 75 minutes"), a marked digit after its number.
+ */
+export function spokenLabel(tokens: readonly SpokenToken[], t: Say): string {
+  let out = '';
+  tokens.forEach((k, i) => {
+    const prev = tokens[i - 1];
+    let text = spokenTokenText(k);
+    if (k.t === 'count') {
+      text = t(`ui.spoken.${k.pic}.${k.v === 1 ? 'one' : 'many'}` as NarrationKey, { n: k.v });
+    } else if (k.t === 'move' && k.unit === 'min') {
+      text = t(k.v < 0 ? 'ui.clock.earlier' : 'ui.clock.later', { minutes: Math.abs(k.v) });
+    } else if (k.t === 'num' && k.mark !== undefined) {
+      const digits = String(Math.abs(k.v));
+      text += `, ${t('ui.widget.expr.marked', { d: digits[digits.length - 1 - k.mark] as string })}`;
+    } else if (k.t === 'num' && prev?.t === 'count' && (prev.pic === 'row' || prev.pic === 'group')) {
+      text = t('ui.spoken.of', { n: text });
+    }
+    // Two counts in a row are two things said ("4 rectangles, 2 squares").
+    const sep = prev?.t === 'count' && k.t === 'count' ? ', ' : ' ';
+    out += i === 0 ? text : sep + text;
+  });
+  return out;
 }
 
 /** The card's groups, in one line: each holds one number (or "?") and the signs before it. */
@@ -107,7 +133,11 @@ function SpokenTokenView({
       return (
         <span className="ni-spoken__row">
           {numeral}
-          <PiecePicture pic={k.pic} />
+          {k.pic === 'rectangle' || k.pic === 'square' ? (
+            <PiecePicture pic={k.pic} />
+          ) : (
+            <CountPicture pic={k.pic} />
+          )}
         </span>
       );
     default:
@@ -163,6 +193,123 @@ function PiecePicture({ pic }: { pic: 'rectangle' | 'square' }) {
         strokeWidth="3"
       />
       {pic === 'rectangle' ? <path d={`M${w / 2} 4.5v14`} className="ni-spoken__half" /> : null}
+    </svg>
+  );
+}
+
+/** Three counters in a tray or a group's loop: the things an array or a group holds. */
+const dots = (pts: readonly (readonly [number, number])[]) =>
+  pts.map(([x, y]) => <circle key={`${x} ${y}`} cx={x} cy={y} r="6" className="ni-spoken__dot" />);
+
+/** A wedge of a pie: one of the equal parts fraction-cut cuts (its empty or filled part's paint). */
+const WEDGE = 'M4 30V6A24 24 0 0 1 28 30Z';
+/** A shape-sort side: a felt stick (a wide deep line under a narrower light one). */
+const stick = (d: string) => (
+  <>
+    <path d={d} className="ni-spoken__stick-edge" />
+    <path d={d} className="ni-spoken__stick" />
+  </>
+);
+
+/**
+ * The pictures a count stands beside (#240), one a meaning, each at least the numerals' cap height
+ * in design units of px at 40 px numerals, scaled with them (`--pic-h`), strokes 3 units:
+ * - part / filled: a wedge as fraction-cut paints an empty and a filled part;
+ * - side: a felt stick; same-side: the stick with shape-sort's equal-side tick; corner: two sticks
+ *   at a square corner with shape-sort's square-corner box; face: a flat face, a solid's top;
+ * - row / column: three counters in a tray, across or up; group: three in a round loop, as the
+ *   groups' containers hold them; tile: one garden square.
+ */
+const PICS: Record<Exclude<CountPic, 'rectangle' | 'square'>, { w: number; h: number; body: ReactNode }> = {
+  part: { w: 32, h: 32, body: <path d={WEDGE} className="ni-spoken__part" /> },
+  filled: { w: 32, h: 32, body: <path d={WEDGE} className="ni-spoken__part" data-filled="" /> },
+  side: { w: 34, h: 32, body: stick('M7 26 27 6') },
+  'same-side': {
+    w: 34,
+    h: 32,
+    body: (
+      <>
+        {stick('M7 26 27 6')}
+        <path d="M11.5 10.5 22.5 21.5" className="ni-spoken__mark" />
+      </>
+    ),
+  },
+  corner: {
+    w: 32,
+    h: 32,
+    body: (
+      <>
+        {stick('M7 5V25H27')}
+        <path d="M12 12H20V20" className="ni-spoken__mark" />
+      </>
+    ),
+  },
+  face: { w: 42, h: 30, body: <path d="M3 26 13 4H39L29 26Z" className="ni-spoken__face-flat" /> },
+  row: {
+    w: 56,
+    h: 28,
+    body: (
+      <>
+        <rect x="1.5" y="1.5" width="53" height="25" rx="7" className="ni-spoken__tray" />
+        {dots([
+          [14, 14],
+          [28, 14],
+          [42, 14],
+        ])}
+      </>
+    ),
+  },
+  column: {
+    w: 28,
+    h: 56,
+    body: (
+      <>
+        <rect x="1.5" y="1.5" width="25" height="53" rx="7" className="ni-spoken__tray" />
+        {dots([
+          [14, 14],
+          [14, 28],
+          [14, 42],
+        ])}
+      </>
+    ),
+  },
+  group: {
+    w: 42,
+    h: 36,
+    body: (
+      <>
+        <ellipse cx="21" cy="18" rx="19.5" ry="16.5" className="ni-spoken__tray" />
+        {dots([
+          [21, 11],
+          [14, 23],
+          [28, 23],
+        ])}
+      </>
+    ),
+  },
+  tile: {
+    w: 30,
+    h: 30,
+    body: (
+      <>
+        <rect x="1.5" y="1.5" width="27" height="27" rx="3" className="ni-spoken__tile" />
+        <path d="M9 21C9 13 14 9 21 9 21 16 17 21 9 21ZM9 21 16 14" className="ni-spoken__leaf" />
+      </>
+    ),
+  },
+};
+
+function CountPicture({ pic }: { pic: Exclude<CountPic, 'rectangle' | 'square'> }) {
+  const { w, h, body } = PICS[pic];
+  return (
+    <svg
+      className="ni-spoken__pic"
+      viewBox={`0 0 ${w} ${h}`}
+      style={{ '--pic-h': h / 40 } as CSSProperties}
+      aria-hidden="true"
+      data-pic={pic}
+    >
+      {body}
     </svg>
   );
 }
