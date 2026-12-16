@@ -1,16 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { inkBox } from '../core/inkBox';
+import { picturesOffRule } from '../../test-support/pictureInk';
 import { BuildingArtView } from './BuildingArt';
 import { BUILDING_DESIGN, type BuildingArtId } from './design';
-import { PLACE_INK, PlaceTag } from './placeTag';
-
-/** The air between a tag's drawn building and the inner edge of its stitch, in px (`.ni-place-tag`). */
-const PLACE_AIR = 3;
+import { PLACE_EMBLEMS, PlaceEmblem } from './placeEmblems';
+import { PlaceTag } from './placeTag';
 
 /**
- * Art Gallery: a request card's place tag (#34), every workshop and the Practice Pier at levels
- * 1–3: the whole building on a felt tag whose width follows it, centred, inside its stitch (#36).
+ * Art Gallery: a request card's place tag (#34): each workshop's and the Practice Pier's emblem
+ * (#36), one thing the child sees at that place, on a square felt tag inside its stitch.
  */
 const meta = {
   title: 'Art Gallery/Place tags',
@@ -20,103 +18,94 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const IDS = Object.keys(PLACE_INK) as BuildingArtId[];
-const STAGES = [1, 2, 3] as const;
+const IDS = Object.keys(PLACE_EMBLEMS) as BuildingArtId[];
 
-export const Tags: Story = {
-  render: () => (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, auto)', gap: 8 }}>
-      {IDS.flatMap((id) =>
-        STAGES.map((stage) => (
-          <PlaceTag
-            key={`${id}-${stage}`}
-            art={`building/${id}`}
-            stage={stage}
-            data-tag={`${id}@${stage}`}
-          />
-        )),
-      )}
+function Tags() {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, auto)', gap: 8 }}>
+      {IDS.map((id) => (
+        <PlaceTag key={id} art={`building/${id}`} data-tag={id} />
+      ))}
     </div>
-  ),
-  play: async ({ canvasElement }) => {
-    // Every tag draws its whole building, centred on the tag within 1 px, its drawn box at least
-    // PLACE_AIR px inside the dashed stitch (whose inner edge is 10 px in from the tag's outside);
-    // the tag is 56 px high and 56 to 104 px wide (#36).
-    const off: string[] = [];
-    for (const tag of canvasElement.querySelectorAll<HTMLElement>('[data-tag]')) {
-      const art = tag.querySelector('svg [data-part="art"]');
-      await expect(art).not.toBeNull();
-      const ink = inkBox(art as Element);
-      if (!ink) {
-        off.push(`${tag.dataset.tag}: nothing drawn`);
-        continue;
-      }
-      const t = tag.getBoundingClientRect();
-      const air =
-        Math.min(ink.left - t.left, t.right - ink.right, ink.top - t.top, t.bottom - ink.bottom) -
-        10;
-      const dx = (ink.left + ink.right) / 2 - (t.left + t.width / 2);
-      const dy = (ink.top + ink.bottom) / 2 - (t.top + t.height / 2);
-      if (
-        air < PLACE_AIR - 0.5 ||
-        Math.abs(dx) > 1 ||
-        Math.abs(dy) > 1 ||
-        t.height !== 56 ||
-        t.width < 56 ||
-        t.width > 104
-      )
-        off.push(
-          `${tag.dataset.tag}: ${t.width}x${t.height}, air ${air.toFixed(1)}, centre ${dx.toFixed(1)},${dy.toFixed(1)}`,
-        );
-    }
-    await expect(off).toEqual([]);
-  },
+  );
+}
+
+/** How many colours an emblem paints, fills and strokes together (four and its felt edge's). */
+function colours(svg: SVGSVGElement) {
+  const all = new Set<string>();
+  for (const n of svg.querySelectorAll('path, ellipse, circle, rect, polygon, polyline, line')) {
+    const s = getComputedStyle(n);
+    if (s.fill !== 'none' && s.fill !== '') all.add(s.fill);
+    if (s.stroke !== 'none' && s.stroke !== '') all.add(s.stroke);
+  }
+  return all.size;
+}
+
+/**
+ * The rules, at the size the child sees (a 56 px tag beside 72 px buttons, a 68 px one in
+ * kindergarten): all 14 places have an emblem; every tag is the same square; its emblem's box lies
+ * 13 px inside the tag (3 px inside the stitch); the emblem fills at least 70 % of that box on its
+ * longer side, centred within 1 px, nothing painted past it, no line under 2.5 px, at most four
+ * colours and one felt edge.
+ */
+async function expectRules(root: HTMLElement, side: number) {
+  const tags = [...root.querySelectorAll<HTMLElement>('[data-tag]')];
+  await expect(tags.map((t) => t.dataset.tag)).toEqual(IDS);
+  await expect(IDS).toHaveLength(14);
+  const off: string[] = [];
+  for (const tag of tags) {
+    const t = tag.getBoundingClientRect();
+    const svg = tag.querySelector('svg') as SVGSVGElement;
+    const b = svg.getBoundingClientRect();
+    const inset = [b.left - t.left, t.right - b.right, b.top - t.top, t.bottom - b.bottom];
+    if (Math.abs(t.width - side) > 0.5 || Math.abs(t.height - side) > 0.5)
+      off.push(`${tag.dataset.tag}: tag ${t.width}x${t.height}`);
+    if (inset.some((v) => Math.abs(v - 13) > 0.5))
+      off.push(`${tag.dataset.tag}: box inset ${inset.map((v) => v.toFixed(1)).join(',')}`);
+    if (colours(svg) > 5) off.push(`${tag.dataset.tag}: ${colours(svg)} colours`);
+  }
+  off.push(
+    ...picturesOffRule(
+      tags.map((t) => ({ name: t.dataset.tag ?? '', svg: t.querySelector('svg'), minStroke: 2.5 })),
+    ),
+  );
+  await expect(off).toEqual([]);
+}
+
+/** From grade 1: 72 px buttons, 56 px tags, 30 px emblems. */
+export const Grades: Story = {
+  globals: { ageMode: 'g1-up' },
+  render: () => <Tags />,
+  play: ({ canvasElement }) => expectRules(canvasElement, 56),
+};
+
+/** Kindergarten: 88 px buttons, 68 px tags, 42 px emblems. */
+export const Kindergarten: Story = {
+  globals: { ageMode: 'k' },
+  render: () => <Tags />,
+  play: ({ canvasElement }) => expectRules(canvasElement, 68),
 };
 
 /**
- * The tag shows `PLACE_INK`, what each drawing covers. A drawing changed in the
- * kit is measured here again: its ink must lie within 2 scene units of its box on every side, or
- * the tag would cut it wrongly (update `PLACE_INK` from this story's numbers).
+ * A sheet to judge them by: each place's tag at its real size, its emblem eight times as large,
+ * and the building it stands for (level 3) at 0.6 px per scene unit, as the island draws it on a
+ * 1180 × 820 tablet.
  */
-export const InkBoxesMatchTheArt: Story = {
+export const Sheet: Story = {
   render: () => (
-    <div>
-      {IDS.flatMap((id) =>
-        STAGES.map((stage) => (
-          <div
-            key={`${id}-${stage}`}
-            data-ink={`${id}@${stage}`}
-            style={{ display: 'inline-block' }}
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, auto)', gap: 16 }}>
+      {IDS.map((id) => (
+        <div key={id} data-sheet={id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <PlaceTag art={`building/${id}`} />
+          <span
+            data-big=""
+            style={{ width: 240, height: 240, display: 'block', background: 'var(--color-cloud)' }}
           >
-            <BuildingArtView id={id} stage={stage} size={BUILDING_DESIGN[id].viewBox.w} />
-          </div>
-        )),
-      )}
+            <PlaceEmblem id={id} />
+          </span>
+          <BuildingArtView id={id} stage={3} size={BUILDING_DESIGN[id].viewBox.w * 0.6} />
+        </div>
+      ))}
     </div>
   ),
-  play: async ({ canvasElement }) => {
-    const off: string[] = [];
-    for (const el of canvasElement.querySelectorAll<HTMLElement>('[data-ink]')) {
-      const [id, n] = (el.dataset.ink as string).split('@') as [BuildingArtId, string];
-      const svg = el.querySelector('svg') as SVGSVGElement;
-      const s = svg.getBoundingClientRect();
-      const vb = BUILDING_DESIGN[id].viewBox;
-      const k = vb.w / s.width;
-      const ink = inkBox(svg.querySelector('[data-part="art"]') as Element);
-      const stored = PLACE_INK[id]?.[Number(n) - 1];
-      if (!ink || !stored) {
-        off.push(`${id}@${n}: nothing drawn or no box`);
-        continue;
-      }
-      const measured = [
-        (ink.left - s.left) * k + vb.x,
-        (ink.top - s.top) * k + vb.y,
-        (ink.right - s.left) * k + vb.x,
-        (ink.bottom - s.top) * k + vb.y,
-      ];
-      if (measured.some((v, i) => Math.abs(v - (stored[i] as number)) > 2))
-        off.push(`${id}@${n}: [${measured.map(Math.round).join(', ')}]`);
-    }
-    await expect(off).toEqual([]);
-  },
 };

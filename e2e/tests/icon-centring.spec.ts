@@ -283,12 +283,12 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
         let pier = 0;
         for (const d of discs) {
           const t = d.button;
-          // 7/9 of its card's speaker high, from square to 104 px wide.
+          // A square 7/9 of its card's speaker, the same for every place (#36).
           const speaker = d.beside?.[1];
           const band = speaker ? speaker.right - speaker.left : size;
           const h = t.bottom - t.top;
           const w = t.right - t.left;
-          if (Math.abs(h - (band * 7) / 9) > 0.5 || w < h - 0.5 || w > 104.5)
+          if (Math.abs(h - (band * 7) / 9) > 0.5 || Math.abs(w - h) > 0.5)
             wrong.push(`${d.name}: tag ${w.toFixed(1)} × ${h.toFixed(1)}`);
           // The stitch's inner edge is 10 px in (3 px rim, 5 px inset, 2 px thread); 3 px of air.
           const air =
@@ -301,19 +301,22 @@ test.describe('island home: pictures centred in their buttons', { tag: '@smoke' 
           if (air < 2.5) wrong.push(`${d.name}: drawn ${air.toFixed(1)} px inside the stitch`);
           if (off(d.ink, t) > 2)
             wrong.push(`${d.name}: drawing ${off(d.ink, t).toFixed(1)} px off centre`);
-          if (d.name === 'building/practice-pier') pier = Math.max(pier, d.ink.right - d.ink.left);
+          // The emblem's box lies 13 px inside the tag; its ink fills at least 70 % of it.
+          if (d.name === 'building/practice-pier')
+            pier = Math.max(
+              pier,
+              Math.max(d.ink.right - d.ink.left, d.ink.bottom - d.ink.top) / (h - 26),
+            );
           for (const n of d.beside ?? []) {
             if (!n) continue;
             const gap = Math.max(n.left - t.right, t.left - n.right);
             if (gap < 8) wrong.push(`${d.name}: ${gap.toFixed(1)} px from its neighbour`);
           }
         }
-        // A card the child sees is played at the Practice Pier (this seed's first requests are),
-        // drawn at least 70 px wide; in kindergarten mode the row's room (its friend and speaker
-        // larger) can hold the tag to 95.5 px at 820 × 1180, the pier to 69.5.
-        const pierMin = size === 72 ? 70 : 68;
-        if (pier < pierMin)
-          wrong.push(`the pier is drawn ${pier.toFixed(1)} px wide (or not shown)`);
+        // A card the child sees is played at the Practice Pier (this seed's first requests are):
+        // its emblem fills at least 70 % of its box.
+        if (pier < 0.7)
+          wrong.push(`the pier's emblem fills ${(pier * 100).toFixed(0)} % (or is not shown)`);
         expect(wrong).toEqual([]);
       });
 });
