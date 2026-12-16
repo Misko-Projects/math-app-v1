@@ -472,8 +472,16 @@ export const NO_SLOT_AUDIT: Record<string, NoSlotRow> = {
     group: 'a',
     note: 'the line labels its ends and draws its ticks',
   },
-  'FRA.03.t1': { format: 'fraction-cut', group: 'b', note: 'card "8 [part]" (widest "8 [part]")' },
-  'FRA.03.t2': { format: 'fraction-cut', group: 'b', note: 'card "3 [part]" (widest "8 [part]")' },
+  'FRA.03.t1': {
+    format: 'fraction-cut',
+    group: 'b',
+    note: 'card "8 [part] 1 [filled]" (widest "8 [part] 1 [filled]"); "fill one part" says the 1 as a word',
+  },
+  'FRA.03.t2': {
+    format: 'fraction-cut',
+    group: 'b',
+    note: 'card "3 [part] 1 [filled]" (widest "8 [part] 1 [filled]"); "fill one part" says the 1 as a word',
+  },
   'FRA.07.t3': { format: 'fraction-cut', group: 'b', note: 'card "4 [part]" (widest "4 [part]")' },
   'FRA.09.t1': {
     format: 'fraction-cut',

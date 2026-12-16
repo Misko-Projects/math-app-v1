@@ -29,9 +29,16 @@ const SEEDS = 120;
 
 /**
  * Text mode shows the prompt's words and no card, so each number on a (b) card must be in those
- * words as a numeral. These say one as a word ("ten") and show it only on the card in K mode.
+ * words as a numeral. These say one as a word ("ten", "fill one part") and show it only on the card
+ * in K mode.
  */
-const TEXT_SAYS_A_WORD = ['CPS.04.t2', 'CPS.11.t3'];
+const TEXT_SAYS_A_WORD = ['CPS.04.t2', 'CPS.11.t3', 'FRA.03.t1', 'FRA.03.t2'];
+/** The number words a card may show as numerals: "ten" (10 + 6), "fill one part" (1 [filled]). */
+const NUMBER_WORDS: Readonly<Record<string, string>> = { one: '1', ten: '10' };
+const wordNumbers = (text: string) =>
+  Object.entries(NUMBER_WORDS)
+    .filter(([w]) => new RegExp(`\\b${w}\\b`, 'i').test(text))
+    .map(([, n]) => n);
 const textWords = new Set<string>();
 
 /** The formats with no picture slot that the card does not serve (they draw their numbers). */
@@ -135,8 +142,8 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
         // The card: a valid card, only on a card format, saying only what the prompt says…
         expect(() => generatedItemSchema.parse(item)).not.toThrow();
         expect(SPOKEN_CARD_FORMATS as readonly string[]).toContain(t.format);
-        // "ten" said as a word is 10 on the card ("Slide ten on top and 6 below": "10 + 6").
-        const saidOrWord = /\bten\b/i.test(item.prompt.text) ? [...said, '10'] : said;
+        // A number said as a word is a numeral on the card ("Slide ten on top and 6 below": "10 + 6").
+        const saidOrWord = [...said, ...wordNumbers(item.prompt.text)];
         // Text mode: the words carry the numerals the card would show.
         if (cardNumbers(card).some((n) => !said.includes(n))) textWords.add(t.id);
         for (const n of cardNumbers(card)) {
@@ -186,6 +193,22 @@ describe('#240: every number a no-slot prompt says is on screen, on the card, or
       .filter(([, r]) => r.notYet)
       .map(([id]) => id);
     expect(notYet).toEqual(NOT_YET_SHOWN);
+  });
+
+  it('a prompt that says how many parts to fill shows that many filled on its card', () => {
+    let checked = 0;
+    for (const t of templates) {
+      for (const item of items(t)) {
+        const m = /\bfill (\w+) parts?\b/i.exec(item.prompt.text);
+        if (!m || !item.widget.said) continue;
+        const word = (m[1] as string).toLowerCase();
+        const n = Number(NUMBER_WORDS[word] ?? word);
+        const filled = item.widget.said.tokens.find((k) => k.t === 'count' && k.pic === 'filled');
+        expect(filled, `${t.id} seed ${item.seed}: "${item.prompt.text}"`).toMatchObject({ v: n });
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('a template with a picture slot never carries a card (K26 or K27, never both)', () => {
