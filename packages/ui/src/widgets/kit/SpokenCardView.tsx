@@ -229,7 +229,8 @@ const stick = (d: string) => (
  * in design units of px at 40 px numerals, scaled with them (`--pic-h`), strokes 3 units:
  * - part / filled: a wedge as fraction-cut paints an empty and a filled part;
  * - side: a felt stick; same-side: the stick with shape-sort's equal-side tick; corner: two sticks
- *   at a square corner with shape-sort's square-corner box; face: a flat face, a solid's top;
+ *   at a square corner with shape-sort's square-corner box; face: one flat face, the yellow top
+ *   of a pale box (alone, a parallelogram would read as a flat shape among the solids);
  * - row / column: three counters in a tray, across or up; group: three in a round loop, as the
  *   groups' containers hold them; tile: one garden square.
  */
@@ -260,7 +261,16 @@ const PICS: Record<
       </>
     ),
   },
-  face: { w: 42, h: 30, body: <path d="M3 26 13 4H39L29 26Z" className="ni-spoken__face-flat" /> },
+  face: {
+    w: 42,
+    h: 32,
+    body: (
+      <>
+        <path d="M3 11H31V29H3ZM31 11 39 3V21L31 29Z" className="ni-spoken__box" />
+        <path d="M3 11 11 3H39L31 11Z" className="ni-spoken__face-flat" />
+      </>
+    ),
+  },
   row: {
     w: 56,
     h: 28,

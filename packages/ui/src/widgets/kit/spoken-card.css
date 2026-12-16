@@ -208,6 +208,12 @@
   stroke-linecap: butt;
   stroke-linejoin: miter;
 }
+/* A flat face: the yellow top of a pale box (paper faces, the wood edge), so it reads as a solid's. */
+.ni-spoken__box {
+  fill: var(--color-paper);
+  stroke: var(--color-wood-deep);
+  stroke-width: 3;
+}
 .ni-spoken__face-flat {
   fill: var(--piece-rectangle);
   stroke: var(--piece-rectangle-edge);
