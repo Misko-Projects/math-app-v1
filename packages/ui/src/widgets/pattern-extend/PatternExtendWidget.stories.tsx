@@ -920,6 +920,8 @@ export const StressBiggestTilesKLandscapeMin: Story = {
     const note = () => root.querySelector<HTMLElement>('.ni-pattern__note');
     await expect(note()).toHaveTextContent('That is the biggest one.');
     await expect(note()).toHaveAttribute('role', 'status');
+    // Kindergarten: the line is said, not drawn (#36).
+    await expect(note()).toHaveClass('ni-visually-hidden');
     await expect(audio.say).toHaveBeenCalledWith('ui.widget.pattern.biggest', undefined);
     await expect(root.querySelector('.ni-invite')).toBeNull();
     await expect(less).toBeEnabled();

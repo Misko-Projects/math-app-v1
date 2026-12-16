@@ -1,7 +1,7 @@
 import { composeStories, type Meta, type StoryObj } from '@storybook/react-vite';
 import { act, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect } from 'storybook/test';
+import { clearAllMocks, expect } from 'storybook/test';
 
 /**
  * Kindergarten mode shows no written word inside an activity (06 §3, #36): a kindergartner who is
@@ -98,7 +98,12 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
     words: ['In', 'Out'],
     why: WHY.g7,
   },
-  { file: 'tap-count/TapCountWidget', where: 'BUTTON', words: null, why: WHY.story },
+  {
+    file: 'tap-count/TapCountWidget',
+    where: 'BUTTON',
+    words: ['Enable input (story harness)'],
+    why: WHY.story,
+  },
   { file: 'balance/BalanceWidget', where: 'ni-bal__tag', words: ['Clue'], why: WHY.g7 },
   {
     file: 'coin-pay/CoinPayWidget',
@@ -241,8 +246,32 @@ const frames = (n: number) =>
     step(n);
   });
 
-/** A composed story: drawn as a component, with its parameters. */
-type Composed = { parameters?: { ui?: unknown } };
+/**
+ * Waits until `box` stops changing (two frames with no change, at most six frames): a widget that
+ * measures its room draws again once it has, and that drawing is the one a child sees.
+ */
+async function settled(box: HTMLElement): Promise<void> {
+  let changed = true;
+  const watch = new MutationObserver(() => {
+    changed = true;
+  });
+  watch.observe(box, { subtree: true, childList: true, attributes: true, characterData: true });
+  for (let i = 0; i < 3 && changed; i += 1) {
+    changed = false;
+    await frames(2);
+  }
+  watch.disconnect();
+}
+
+/** A composed story: drawn as a component, with its parameters and play. */
+type Composed = {
+  parameters?: { ui?: unknown };
+  play?: (context: { canvasElement: HTMLElement }) => Promise<void>;
+};
+
+/** A story's (or its file's) own age mode, as written. */
+const modeOf = (v: unknown) =>
+  (v as { globals?: { ageMode?: string } } | undefined)?.globals?.ageMode;
 
 const meta = {
   title: 'Audits/Kindergarten words',
@@ -252,83 +281,102 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The widget stories in kindergarten mode, the files in `part` of `PARTS` (a part fits a test). */
-const PARTS = 8;
 const files = Object.keys(modules).sort();
 const fileId = (file: string) => file.replace(/^\.\//, '').replace(/\.stories\.tsx$/, '');
 
-function partStory(part: number): Story {
-  return {
-    render: () => <div data-testid="host" style={{ width: 1180, height: 820 }} />,
-    play: async ({ canvasElement }) => {
-      const host = canvasElement.querySelector<HTMLElement>('[data-testid="host"]') as HTMLElement;
-      await document.fonts.ready;
-      const found: string[] = [];
-      /** Each allowed entry's words still drawn (`*` for an entry that takes any text). */
-      const met = new Map<(typeof ALLOWED)[number], Set<string>>();
-      const mine = files.filter((_, i) => i % PARTS === part);
-      let drawn = 0;
-      for (const file of mine) {
-        const mod = modules[file] as Record<string, unknown>;
-        // Each story as written, in kindergarten mode: its own text-label choice is dropped too,
-        // so the mode decides (06 §3: K shows no words).
-        const inK = (s: unknown) => {
-          const o = s as { globals?: object; parameters?: { ui?: object } };
-          const ui = { ...(o.parameters?.ui ?? {}), textLabels: undefined };
-          return {
-            ...o,
-            globals: { ...o.globals, ageMode: 'k' },
-            parameters: { ...o.parameters, ui },
-          };
-        };
-        const csf = Object.fromEntries(
-          Object.entries(mod).map(([k, v]) => [k, v && typeof v === 'object' ? inK(v) : v]),
-        );
-        const stories = composeStories(csf as Parameters<typeof composeStories>[0]);
-        for (const [name, story] of Object.entries(stories) as [string, Composed][]) {
-          const ui = (story.parameters?.ui ?? {}) as { bare?: boolean };
-          if (ui.bare) continue;
-          const box = document.createElement('div');
-          host.append(box);
-          const root = createRoot(box);
-          try {
-            await act(async () => {
-              const Drawn = story as unknown as () => ReactElement;
-              root.render(<Drawn />);
-            });
-            await frames(2);
-            drawn += 1;
-            for (const { text, where } of wordsIn(box)) {
-              const entry = ALLOWED.find(
-                (a) =>
-                  a.file === fileId(file) &&
-                  a.where === where &&
-                  (a.words === null || a.words.includes(text)),
-              );
-              if (!entry) {
-                found.push(`${fileId(file)} ${name}: "${text}" in ${where}`);
-                continue;
-              }
-              const words = met.get(entry) ?? new Set<string>();
-              words.add(entry.words === null ? '*' : text);
-              met.set(entry, words);
-            }
-          } finally {
-            act(() => root.unmount());
-            box.remove();
-          }
-        }
-      }
-      // The list only shrinks: a listed word no story in this part draws any more must go.
-      const stale = ALLOWED.filter((a) => mine.some((f) => fileId(f) === a.file)).flatMap((a) =>
-        (a.words ?? ['*'])
-          .filter((w) => !met.get(a)?.has(w))
-          .map((w) => `listed but not drawn: ${a.file} "${w}" in ${a.where}`),
-      );
-      await expect(drawn).toBeGreaterThan(0);
-      await expect([...found, ...stale]).toEqual([]);
-    },
+/**
+ * A story file's stories, each in kindergarten mode: its own text-label choice is dropped too, so
+ * the mode decides (06 §3: K shows no words).
+ */
+function inK(file: string): Record<string, Composed> {
+  const mod = modules[file] as Record<string, unknown>;
+  const k = (s: unknown) => {
+    const o = s as { globals?: object; parameters?: { ui?: object } };
+    const ui = { ...(o.parameters?.ui ?? {}), textLabels: undefined };
+    return { ...o, globals: { ...o.globals, ageMode: 'k' }, parameters: { ...o.parameters, ui } };
   };
+  const csf = Object.fromEntries(
+    Object.entries(mod).map(([key, v]) => [key, v && typeof v === 'object' ? k(v) : v]),
+  );
+  return composeStories(csf as Parameters<typeof composeStories>[0]) as Record<string, Composed>;
+}
+
+/** The `ALLOWED` entry that lets `text` stay, if any. */
+const allowedFor = (file: string, text: string, where: string) =>
+  ALLOWED.find(
+    (a) =>
+      a.file === fileId(file) && a.where === where && (a.words === null || a.words.includes(text)),
+  );
+
+/** Draws `story` into a fresh box under `host`, runs `then` on it, and takes it away. */
+async function drawn(
+  host: HTMLElement,
+  story: Composed,
+  then: (box: HTMLElement) => Promise<void>,
+): Promise<void> {
+  const box = document.createElement('div');
+  host.append(box);
+  const root = createRoot(box);
+  // Each story starts with fresh spies, as in its own run.
+  clearAllMocks();
+  try {
+    await act(async () => {
+      const Drawn = story as unknown as () => ReactElement;
+      root.render(<Drawn />);
+    });
+    await settled(box);
+    await then(box);
+  } finally {
+    act(() => root.unmount());
+    box.remove();
+  }
+}
+
+const hostStory = (play: (host: HTMLElement) => Promise<void>): Story => ({
+  render: () => <div data-testid="host" style={{ width: 1180, height: 820 }} />,
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    await play(canvasElement.querySelector<HTMLElement>('[data-testid="host"]') as HTMLElement);
+  },
+});
+
+/** The widget stories in kindergarten mode, the files in `part` of `PARTS` (a part fits a test). */
+const PARTS = 8;
+
+function partStory(part: number): Story {
+  return hostStory(async (host) => {
+    const found: string[] = [];
+    /** Each allowed entry's words still drawn (`*` for an entry that takes any text). */
+    const met = new Map<(typeof ALLOWED)[number], Set<string>>();
+    const mine = files.filter((_, i) => i % PARTS === part);
+    let count = 0;
+    for (const file of mine) {
+      for (const [name, story] of Object.entries(inK(file))) {
+        if ((story.parameters?.ui as { bare?: boolean } | undefined)?.bare) continue;
+        await drawn(host, story, async (box) => {
+          count += 1;
+          for (const { text, where } of wordsIn(box)) {
+            const entry = allowedFor(file, text, where);
+            if (!entry) {
+              found.push(`${fileId(file)} ${name}: "${text}" in ${where}`);
+              continue;
+            }
+            const words = met.get(entry) ?? new Set<string>();
+            words.add(entry.words === null ? '*' : text);
+            met.set(entry, words);
+          }
+        });
+      }
+    }
+    // The list only shrinks: a listed word no story in this part draws any more must go.
+    const stale = ALLOWED.filter((a) => mine.some((f) => fileId(f) === a.file)).flatMap((a) =>
+      (a.words ?? ['*'])
+        .filter((w) => !met.get(a)?.has(w))
+        .map((w) => `listed but not drawn: ${a.file} "${w}" in ${a.where}`),
+    );
+    await expect(count).toBeGreaterThan(0);
+    await expect([...found, ...stale]).toEqual([]);
+  });
 }
 
 /** Every widget story in kindergarten mode, in eight parts: no visible word outside `ALLOWED`. */
@@ -340,3 +388,83 @@ export const NoWordsPart5 = partStory(4);
 export const NoWordsPart6 = partStory(5);
 export const NoWordsPart7 = partStory(6);
 export const NoWordsPart8 = partStory(7);
+
+/**
+ * Kindergarten stories whose steps measure the story's own room (its viewport or area), which the
+ * audit's one 1180×820 host is not: their first drawing is checked above, their steps are not
+ * played here.
+ */
+const OWN_ROOM = new Set([
+  'hundred-chart/HundredChartWidget FindK', // the cell mode follows the room
+  'number-pad/NumberPadWidget TabletK', // hit-tests Check in the tablet area
+]);
+
+/**
+ * The stories written for kindergarten that have steps (`file`, story name): their steps hold in
+ * kindergarten mode, so each plays them here and what it draws after them is checked.
+ */
+const withSteps = files.flatMap((file) => {
+  const mod = modules[file] as Record<string, unknown>;
+  return Object.entries(mod)
+    .filter(
+      ([name, v]) =>
+        name !== 'default' &&
+        (modeOf(v) ?? modeOf(mod.default)) === 'k' &&
+        typeof (v as { play?: unknown } | undefined)?.play === 'function' &&
+        !OWN_ROOM.has(`${fileId(file)} ${name}`),
+    )
+    .map(([name]) => ({ file, name }));
+});
+
+/** The stories with steps in `STEP_PARTS` parts, story by story (a part fits a test). */
+const STEP_PARTS = 24;
+
+function stepsStory(part: number): Story {
+  return hostStory(async (host) => {
+    const found: string[] = [];
+    const mine = withSteps.filter((_, i) => i % STEP_PARTS === part);
+    for (const { file, name } of mine) {
+      const story = inK(file)[name] as Composed;
+      await drawn(host, story, async (box) => {
+        await story.play?.({ canvasElement: box });
+        await settled(box);
+        for (const { text, where } of wordsIn(box)) {
+          if (!allowedFor(file, text, where)) {
+            found.push(`${fileId(file)} ${name} (after its steps): "${text}" in ${where}`);
+          }
+        }
+      });
+    }
+    await expect(mine.length).toBeGreaterThan(0);
+    await expect(found).toEqual([]);
+  });
+}
+
+/**
+ * The kindergarten stories again, after their own steps (taps, a full row, feedback): a word that
+ * appears only after a child acts is found too.
+ */
+export const AfterStepsPart1 = stepsStory(0);
+export const AfterStepsPart2 = stepsStory(1);
+export const AfterStepsPart3 = stepsStory(2);
+export const AfterStepsPart4 = stepsStory(3);
+export const AfterStepsPart5 = stepsStory(4);
+export const AfterStepsPart6 = stepsStory(5);
+export const AfterStepsPart7 = stepsStory(6);
+export const AfterStepsPart8 = stepsStory(7);
+export const AfterStepsPart9 = stepsStory(8);
+export const AfterStepsPart10 = stepsStory(9);
+export const AfterStepsPart11 = stepsStory(10);
+export const AfterStepsPart12 = stepsStory(11);
+export const AfterStepsPart13 = stepsStory(12);
+export const AfterStepsPart14 = stepsStory(13);
+export const AfterStepsPart15 = stepsStory(14);
+export const AfterStepsPart16 = stepsStory(15);
+export const AfterStepsPart17 = stepsStory(16);
+export const AfterStepsPart18 = stepsStory(17);
+export const AfterStepsPart19 = stepsStory(18);
+export const AfterStepsPart20 = stepsStory(19);
+export const AfterStepsPart21 = stepsStory(20);
+export const AfterStepsPart22 = stepsStory(21);
+export const AfterStepsPart23 = stepsStory(22);
+export const AfterStepsPart24 = stepsStory(23);

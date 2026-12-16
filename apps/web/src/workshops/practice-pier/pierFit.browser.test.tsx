@@ -4262,23 +4262,24 @@ describe('bar-graph-build captions clear their board (#36)', () => {
             if (misfit.length > 0) failing.push(`${where}: ${misfit.join('; ')}`);
             check(where, viewport);
             const w = item.widget;
-            if (w.format !== 'bar-graph-build' || w.chart.kind === 'line-plot') continue;
-            // Fill the first row past its top: the full-row note takes the caption's place.
-            const first = w.chart.categories[0];
-            if (!first) continue;
+            if (w.format !== 'bar-graph-build') throw new Error(`${id} is not bar-graph-build`);
+            // Fill the first row (a line plot's first place) past its top: the full-row note
+            // takes the caption's place. A mark (an X) adds at least one, so axisMax + 1 taps
+            // always get there.
             await userEvent.click(
               document.querySelector('.ni-bgb__chip[data-item="mark"]') as Element,
             );
-            const lane = document.querySelector(
-              `.ni-bgb__lane[data-slot="${first.id}"]`,
-            ) as Element;
-            const taps = Math.ceil(w.chart.axisMax / w.chart.scale) + 1;
-            for (let k = 0; k < taps; k += 1) {
+            const lane = document.querySelector('.ni-bgb__lane') as Element;
+            for (let k = 0; k <= w.chart.axisMax; k += 1) {
               if (document.querySelector('.ni-bgb__title[data-full]')) break;
               await userEvent.click(lane);
             }
-            await measure(id);
-            if (!document.querySelector('.ni-bgb__title[data-full]')) continue;
+            const full = await measure(id);
+            if (!document.querySelector('.ni-bgb__title[data-full]')) {
+              failing.push(`${where}: no full-row note after ${w.chart.axisMax + 1} taps`);
+              continue;
+            }
+            if (full.length > 0) failing.push(`${where} full: ${full.join('; ')}`);
             check(`${where} full`, viewport);
           }
         }
