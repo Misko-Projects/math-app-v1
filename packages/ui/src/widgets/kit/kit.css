@@ -402,6 +402,7 @@
 .ni-expr__num,
 .ni-expr__var {
   padding-top: 0.12em;
+  font-variant-numeric: tabular-nums;
 }
 /*
  * The digit a prompt names (PV.20.t4, PV.23.t3, PV.24.t5): coral, one rounded felt bar centred
@@ -900,6 +901,7 @@
 }
 .ni-pad__digit {
   padding-top: 0.12em;
+  font-variant-numeric: tabular-nums;
 }
 .ni-pad__key:disabled {
   cursor: default;

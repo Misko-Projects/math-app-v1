@@ -108,6 +108,7 @@
 }
 .ni-ssort__numeral {
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-weight: 800;
   font-size: 48px;
   line-height: 1;

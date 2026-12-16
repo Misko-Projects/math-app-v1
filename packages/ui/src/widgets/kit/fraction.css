@@ -338,6 +338,7 @@
 }
 .ni-fentry__digit {
   padding-top: 0.12em;
+  font-variant-numeric: tabular-nums;
 }
 .ni-fentry__icon {
   width: var(--icon-size);

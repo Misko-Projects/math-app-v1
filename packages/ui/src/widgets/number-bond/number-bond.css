@@ -144,6 +144,7 @@
   background-blend-mode: soft-light;
   color: var(--color-ink);
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-size: var(--bond-font, 48px);
   font-weight: 800;
   line-height: 1;
@@ -321,6 +322,7 @@ span.ni-bondw__circle {
   background-blend-mode: soft-light;
   color: var(--color-ink);
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-size: calc(2rem * var(--bond-s));
   font-weight: 800;
   line-height: 1;
