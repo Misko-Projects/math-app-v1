@@ -49,8 +49,18 @@ async function expectCard(canvasElement: HTMLElement, name: string) {
   await expect(within(card).queryByRole('button')).toBeNull();
   await expect(card.closest('button')).toBeNull();
   const lines = [...card.querySelectorAll<HTMLElement>('.ni-spoken__line')];
-  const bottoms = new Set(lines.map((l) => Math.round(l.getBoundingClientRect().bottom)));
-  await expect(bottoms.size).toBe(1);
+  if (card.querySelector('.ni-spoken__pic')) {
+    // A count's card: every numeral, sign and picture on the card's one centre line (#240).
+    const box = card.getBoundingClientRect();
+    const mid = box.top + box.height / 2;
+    for (const el of card.querySelectorAll('.ni-spoken__num, .ni-spoken__sign, .ni-spoken__pic')) {
+      const r = el.getBoundingClientRect();
+      await expect(Math.abs(r.top + r.height / 2 - mid)).toBeLessThanOrEqual(1);
+    }
+  } else {
+    const bottoms = new Set(lines.map((l) => Math.round(l.getBoundingClientRect().bottom)));
+    await expect(bottoms.size).toBe(1);
+  }
   for (const n of card.querySelectorAll<HTMLElement>('.ni-spoken__num')) {
     await expect(Number.parseFloat(getComputedStyle(n).fontSize)).toBeGreaterThanOrEqual(34);
   }

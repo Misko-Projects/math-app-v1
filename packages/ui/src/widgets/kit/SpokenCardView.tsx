@@ -286,29 +286,31 @@ const PICS: Record<
     ),
   },
   column: {
+    // 52 tall at 40 px numerals: with 11 px of felt above and below, 4 px clear of the stitch.
     w: 28,
-    h: 56,
+    h: 52,
     body: (
       <>
-        <rect x="1.5" y="1.5" width="25" height="53" rx="7" className="ni-spoken__tray" />
+        <rect x="1.5" y="1.5" width="25" height="49" rx="7" className="ni-spoken__tray" />
         {dots([
-          [14, 12.5],
-          [14, 28],
-          [14, 43.5],
+          [14, 12],
+          [14, 26],
+          [14, 40],
         ])}
       </>
     ),
   },
   group: {
+    // 32 tall, so it stands 4 px clear of the stitch inside the card's usual felt.
     w: 42,
-    h: 36,
+    h: 32,
     body: (
       <>
-        <ellipse cx="21" cy="18" rx="19.5" ry="16.5" className="ni-spoken__tray" />
+        <ellipse cx="21" cy="16" rx="19.5" ry="14.5" className="ni-spoken__tray" />
         {dots([
-          [21, 10.5],
-          [13.5, 23],
-          [28.5, 23],
+          [21, 10],
+          [13.5, 21.5],
+          [28.5, 21.5],
         ])}
       </>
     ),

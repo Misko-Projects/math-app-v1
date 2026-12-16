@@ -7411,11 +7411,15 @@ describe.each(['960x600', '1180x820', '1280x800', '800x1280'] as const)(
             `${at}: the card beside ${el.getAttribute('aria-label')}`,
           ).toBeGreaterThanOrEqual(8);
         }
+        // A count's card centres every token on one line (spokenCardCentres); the others stand
+        // their groups on one baseline.
         const lines = [...card.querySelectorAll<HTMLElement>('.ni-spoken__line')];
-        expect(
-          new Set(lines.map((l) => Math.round(l.getBoundingClientRect().bottom))).size,
-          at,
-        ).toBe(1);
+        if (!card.querySelector('.ni-spoken__pic')) {
+          expect(
+            new Set(lines.map((l) => Math.round(l.getBoundingClientRect().bottom))).size,
+            at,
+          ).toBe(1);
+        }
         for (const n of card.querySelectorAll<HTMLElement>('.ni-spoken__num')) {
           expect(Number.parseFloat(getComputedStyle(n).fontSize), at).toBeGreaterThanOrEqual(floor);
         }
@@ -7432,6 +7436,99 @@ describe.each(['960x600', '1180x820', '1280x800', '800x1280'] as const)(
           document.querySelector('[data-testid="pier"] header .ni-bubble__text'),
         ).not.toBeNull();
         expect(document.querySelector('[data-spoken-card]'), c.id).toBeNull();
+      }
+    });
+  },
+);
+
+// #240's second part: every count card, at the widest seed of each of its 19 templates. Every
+// numeral, sign and picture is centred on the card's one centre line (within 1 px), and every
+// picture stands 4 px clear of the stitch and 6 px of the border (evidence review: "4 [row]" sat
+// 6.5 px below "5 [column]", and the column touched the stitch).
+const COUNT_CARD_CASES = [
+  { id: 'FRA.03.t1', seed: 1 },
+  { id: 'FRA.03.t2', seed: 1 },
+  { id: 'FRA.07.t3', seed: 1 },
+  { id: 'FRA.09.t1', seed: 8 },
+  { id: 'GEO.03.t2', seed: 1 },
+  { id: 'GEO.08.t5', seed: 3 },
+  { id: 'GEO.09.t3', seed: 111 },
+  { id: 'GEO.16.t3', seed: 1 },
+  { id: 'GEO.12.t1', seed: 2 },
+  { id: 'GEO.12.t2', seed: 1 },
+  { id: 'GEO.13.t1', seed: 1 },
+  { id: 'GEO.13.t1', seed: 5 },
+  { id: 'GEO.15.t1', seed: 1 },
+  { id: 'GEO.04.t1', seed: 1 },
+  { id: 'MUL.03.t1', seed: 1 },
+  { id: 'MUL.08.t2', seed: 39 },
+  { id: 'MUL.18.t1', seed: 13 },
+  { id: 'PUZ.08.t1', seed: 1 },
+  { id: 'MUL.15.t1', seed: 2 },
+  { id: 'MUL.16.t1', seed: 3 },
+] as const;
+
+/** Each token's centre offset from the card's centre line, and each picture's clearances. */
+function spokenCardCentres(card: HTMLElement) {
+  const box = card.getBoundingClientRect();
+  const mid = box.top + box.height / 2;
+  const offsets = [
+    ...card.querySelectorAll(
+      '.ni-spoken__num, .ni-spoken__sign, .ni-spoken__pic, .ni-spoken__piece',
+    ),
+  ].map((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top + r.height / 2 - mid;
+  });
+  const cs = getComputedStyle(card);
+  const stitch = getComputedStyle(card, '::before');
+  const bt = Number.parseFloat(cs.borderTopWidth);
+  const bb = Number.parseFloat(cs.borderBottomWidth);
+  const inset = Number.parseFloat(stitch.top) + Number.parseFloat(stitch.borderTopWidth);
+  const pictures = [...card.querySelectorAll('.ni-spoken__pic, .ni-spoken__piece')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      pic: (el as SVGElement).dataset.pic ?? 'piece',
+      stitch: Math.min(r.top - (box.top + bt + inset), box.bottom - bb - inset - r.bottom),
+      border: Math.min(r.top - (box.top + bt), box.bottom - bb - r.bottom),
+    };
+  });
+  return { offsets, pictures };
+}
+
+describe.each(['960x600', '1180x820'] as const)(
+  'every count card at %s: one centre line, pictures clear of the stitch (#240)',
+  (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    it('all 19 templates at their widest seed', async () => {
+      await page.viewport(width, height);
+      for (const c of COUNT_CARD_CASES) {
+        const at = `${c.id} seed ${c.seed} at ${viewport}`;
+        const item = engine.generateItem(
+          content.store.graph.templates[c.id] as ItemTemplate,
+          c.seed,
+          {
+            difficulty: 2,
+          },
+        );
+        show(item, 'k');
+        let card: HTMLElement | null = null;
+        for (let i = 0; i < 120 && !card; i += 1) {
+          await frame();
+          card = document.querySelector<HTMLElement>(
+            '[data-testid="pier"] header [data-spoken-card]',
+          );
+        }
+        if (!card) throw new Error(`${at}: no card`);
+        expect(card.getBoundingClientRect().height, at).toBeLessThanOrEqual(80);
+        const { offsets, pictures } = spokenCardCentres(card);
+        expect(offsets.length, at).toBeGreaterThan(1);
+        for (const o of offsets)
+          expect(Math.abs(o), `${at}: off the centre line`).toBeLessThanOrEqual(1);
+        for (const p of pictures) {
+          expect(p.stitch, `${at}: ${p.pic} to the stitch`).toBeGreaterThanOrEqual(4);
+          expect(p.border, `${at}: ${p.pic} to the border`).toBeGreaterThanOrEqual(6);
+        }
       }
     });
   },
