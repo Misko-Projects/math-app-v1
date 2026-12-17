@@ -1107,6 +1107,25 @@ export interface BubbleMeasurement {
    * window clips: words cut off at the screen's edge or under a clipping parent.
    */
   wordsClippedPx: number;
+  /**
+   * Why the words cannot be seen though drawn in place: `visibility`, an opacity under 0.5 (the
+   * product of the words' and their ancestors'), or a colour with no alpha. Null: they can be.
+   */
+  hidden: string | null;
+}
+
+/** Why an element's text cannot be seen though laid out: hidden, faded out or transparent. */
+function unseen(el: HTMLElement): string | null {
+  const cs = getComputedStyle(el);
+  if (cs.visibility !== 'visible') return `visibility ${cs.visibility}`;
+  let opacity = 1;
+  for (let a: HTMLElement | null = el; a; a = a.parentElement) {
+    opacity *= Number(getComputedStyle(a).opacity);
+  }
+  if (opacity < 0.5) return `opacity ${round1(opacity)}`;
+  const alpha = /rgba?\([^)]*?,\s*([\d.]+)\)$/.exec(cs.color)?.[1];
+  if (alpha !== undefined && Number(alpha) === 0) return 'transparent colour';
+  return null;
 }
 
 /** How far `painted` falls short of `bounds`, the most of the four sides (all of it: null). */
@@ -1137,6 +1156,7 @@ function measureBubble(line: SpokenLine | undefined): BubbleMeasurement | null {
       planLine(content.narration, line.say, line.vars)?.text.replace(/\s+/g, ' ').trim() ?? '',
     clippedPx: over(shortfall(boxOf(bubble.getBoundingClientRect()), paintedBox(bubble))),
     wordsClippedPx: over(wordsClipped),
+    hidden: words ? unseen(words) : 'no words drawn',
   };
 }
 
@@ -1236,7 +1256,16 @@ export interface RotationResult {
 export async function checkRotation(
   c: Omit<FitCase, 'viewport'>,
   act: () => Promise<void>,
-  { from = '1280x800', to = PORTRAIT_VIEWPORT }: { from?: string; to?: string } = {},
+  {
+    from = '1280x800',
+    to = PORTRAIT_VIEWPORT,
+    each,
+  }: {
+    from?: string;
+    to?: string;
+    /** Called in each orientation once it settles (from, to, back to from): a case's own checks. */
+    each?: (viewport: string, stage: HTMLElement | null) => void;
+  } = {},
 ): Promise<RotationResult> {
   const { item } = await renderCase({ ...c, viewport: from });
   await act();
@@ -1253,6 +1282,7 @@ export async function checkRotation(
     const m = measureScreen(stage, item, c.mode);
     emitMeasurement({ ...c, viewport }, m, `rotation ${from} → ${to}`);
     result.m.push({ viewport, m });
+    each?.(viewport, stage);
     const now = widgetState(stage);
     if (now !== state)
       result.lost.push(`at ${viewport}: the widget's state ${state} became ${now}`);

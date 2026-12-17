@@ -117,8 +117,17 @@ describe(`portrait sweep at ${PORTRAIT_VIEWPORT} (#260)`, () => {
         'portrait screens that break what pierPortraitFitTracking.ts does not list',
       ).toEqual([]);
       expect(stale, 'listed portrait screens that fit now: retire them').toEqual([]);
-      // A filter that matches nothing must not pass as a sweep.
-      expect(fit + tracked, 'portrait screens played').toBeGreaterThan(0);
+      // A sweep that plays nothing is no sweep. With a local filter one pass may hold none of
+      // the picked templates (a kindergarten template has no kindergarten-mode companion), but
+      // the filter must pick something in one of the two.
+      if (ONLY || CASES) {
+        expect(
+          templatesOf('own').length + templatesOf('k').length,
+          'templates the local filter picks',
+        ).toBeGreaterThan(0);
+      } else {
+        expect(fit + tracked, 'portrait screens played').toBeGreaterThan(0);
+      }
       expect(
         takeStyleConflictWarnings(),
         'React style-conflict warnings during the sweep (a shorthand with its longhand)',
@@ -149,7 +158,7 @@ const tradeCount = (column: string) =>
   document.querySelectorAll(`.ni-btt__mat [data-piece^="${column}-"]`).length;
 
 describe('the scenario checks at 800x1280 (#260)', () => {
-  it("the audit's case: Check on MDA.07.t1 seed 4 in grade 1+ is laid out past the room and drawn cut off", async () => {
+  it("the audit's case: Check's bounds and painted edge on MDA.07.t1 seed 4 in grade 1+, from one frame", async () => {
     const c: FitCase = {
       template: 'MDA.07.t1',
       seed: 4,
@@ -160,20 +169,27 @@ describe('the scenario checks at 800x1280 (#260)', () => {
     const edge = m.check;
     expect(edge, "Check's edge, measured").toBeDefined();
     if (!edge?.painted) throw new Error('Check is not drawn at all');
-    // Bounds and painted edge from the same frame, the stage unscrolled: Check's box reaches past
-    // the room, and the stage paints only the part inside it.
+    // The screen breaks on exactly what the tracking list says (nothing, once #263 retires it).
+    const tracked = trackedKinds(c.template, c.mode, c.seed) ?? [];
+    expect(kindsOf(m)).toEqual([...tracked]);
+    // Bounds and painted edge from the same frame, the stage unscrolled. What of Check is not
+    // drawn is what its box reaches past the room, the clip the stage paints to.
     expect(edge.scrollTop, 'the stage is not scrolled').toBe(0);
-    expect(edge.beyondRoomPx, "px of Check's box past the room").toBeGreaterThan(SLACK_PX);
-    expect(edge.bounds.bottom - edge.painted.bottom, 'px of Check not drawn').toBeGreaterThan(
-      SLACK_PX,
+    const notDrawn = edge.bounds.bottom - edge.painted.bottom;
+    expect(edge.clippedPx, 'px of Check not drawn').toBeCloseTo(Math.max(0, notDrawn), 1);
+    expect(edge.clippedPx, "what of Check's box is past the room").toBeCloseTo(
+      Math.max(0, edge.beyondRoomPx),
+      0,
     );
-    expect(edge.clippedPx).toBeCloseTo(edge.bounds.bottom - edge.painted.bottom, 1);
-    expect(edge.clippedPx).toBeCloseTo(edge.beyondRoomPx, 0);
-    // The control check names it, and the screen breaks on exactly what the list tracks.
-    expect(m.outside.controls).toContain('Check');
-    expect(m.outside.px).toBeGreaterThanOrEqual(edge.clippedPx);
-    expect(kindsOf(m)).toEqual(['scroll-height', 'outside']);
-    expect(trackedKinds(c.template, c.mode, c.seed)).toEqual(['scroll-height', 'outside']);
+    if (tracked.includes('outside')) {
+      // As listed when #260 landed: Check laid out past the room and drawn cut off there.
+      expect(notDrawn, 'px of Check not drawn').toBeGreaterThan(SLACK_PX);
+      expect(m.outside.controls).toContain('Check');
+      expect(m.outside.px).toBeGreaterThanOrEqual(edge.clippedPx);
+    } else {
+      expect(notDrawn, 'px of Check not drawn').toBeLessThanOrEqual(SLACK_PX);
+      expect(edge.hit, 'a press on Check reaches it').toBe(true);
+    }
   });
 
   // Each scenario's kinds as measured on main: a later fix that makes it fit changes its line
@@ -213,6 +229,7 @@ describe('the scenario checks at 800x1280 (#260)', () => {
     expect(bubble?.text, "the bubble's words").toBe(bubble?.expected);
     expect(bubble?.clippedPx, 'px of the bubble clipped').toBe(0);
     expect(bubble?.wordsClippedPx, "px of the bubble's words cut off").toBe(0);
+    expect(bubble?.hidden, "what hides the bubble's words").toBeNull();
     // The wrong try is still on the widget under the line.
     expect(widgetState()).toContain(wrongDigit(item));
     expect(findings(m)).toEqual([]);
@@ -249,9 +266,9 @@ describe('the scenario checks at 800x1280 (#260)', () => {
   };
 
   /**
-   * The trading tray's waiting pieces by place (`pending-<place>`), as drawn: the operand still to
-   * be added. The answer step leaves them undrawn, so the rotation check's state leaves them out;
-   * the trading case compares them on the pieces step itself, before and after.
+   * The trading tray's waiting pieces by place (`pending-<place>`), as drawn: what of the operand
+   * is still to be added. The answer step leaves them undrawn, so the rotation check's state
+   * leaves them out; the trading case compares them in each orientation that draws them.
    */
   const trayCounts = () => {
     const counts = new Map<string, number>();
@@ -262,17 +279,28 @@ describe('the scenario checks at 800x1280 (#260)', () => {
     return JSON.stringify([...counts].sort());
   };
   let trayBefore = '';
+  const trayAt: string[] = [];
 
   it.each([
     // A typed digit on the number pad: the entry, the focused key.
     ['ADD.06.t1', 1, 'g1-up', '7', async () => pressPadKey('7')],
-    // The audit's trading case: a ten split on the mat, then a digit typed.
+    // The audit's trading case: the waiting hundred added to the mat (so the tray is no longer
+    // the operand it started as), a ten split, then a digit typed.
     [
       'MDA.07.t1',
       4,
       'k',
       '4',
       async () => {
+        const hundred = document.querySelector<HTMLElement>('[data-place-item="pending-hundreds"]');
+        const column = document.querySelector<HTMLElement>('[data-place-target="col-hundreds"]');
+        if (!hundred || !column) throw new Error('no waiting hundred, or no hundreds column');
+        await userEvent.click(hundred);
+        await userEvent.click(column);
+        await settle('MDA.07.t1');
+        if (document.querySelector('[data-place-item="pending-hundreds"]')) {
+          throw new Error('the waiting hundred was not added');
+        }
         const trade = document.querySelector<HTMLElement>('[data-trade="trade-tens-ones"]');
         if (!trade) throw new Error('no tens-to-ones trade');
         await userEvent.click(trade);
@@ -292,7 +320,12 @@ describe('the scenario checks at 800x1280 (#260)', () => {
   ] as const)(
     'rotation with a partial answer keeps the typed input, focus and the mat (%s seed %s, %s)',
     async (template, seed, mode, digit, act) => {
-      const { lost, m } = await checkRotation({ template, seed, mode }, act);
+      trayAt.length = 0;
+      const { lost, m } = await checkRotation({ template, seed, mode }, act, {
+        each: (viewport) => {
+          trayAt.push(`${viewport} ${trayCounts()}`);
+        },
+      });
       const known = KNOWN[template] ?? {
         lost: [],
         portrait: trackedKinds(template, mode, seed) ?? [],
@@ -310,18 +343,15 @@ describe('the scenario checks at 800x1280 (#260)', () => {
       expect(kindsOf(to?.m as FitMeasurement), 'portrait').toEqual([...known.portrait]);
       expect(findings(back?.m as FitMeasurement), 'landscape after').toEqual([...known.back]);
       if (template === 'MDA.07.t1') {
-        // The operand still waiting in the tray came through too: the same pieces wait in it as
-        // before the rotation. Back at 1280 x 800 the widget lays the tray out beside the mat
-        // (its grade 1 sizes); were it two steps again, its pieces step would show the tray.
+        // What still waits in the tray came through too, the hundred already added staying out of
+        // it: portrait and landscape again draw the tray beside the mat, with the same pieces as
+        // before the rotation. (Its first landscape screen is the answer step, which draws no tray.)
         expect(trayBefore, 'pieces waiting before the rotation').not.toBe('[]');
-        const close = document.querySelector<HTMLElement>(
-          '.ni-btt__stepbtn[data-cue="back"] button',
-        );
-        if (close) {
-          await userEvent.click(close);
-          await settle(template);
-        }
-        expect(trayCounts(), 'pieces waiting after the rotation').toBe(trayBefore);
+        expect(trayBefore, 'the added hundred is out of the tray').not.toContain('hundreds');
+        expect(trayAt.slice(1), 'pieces waiting in portrait, then back in landscape').toEqual([
+          `${PORTRAIT_VIEWPORT} ${trayBefore}`,
+          `1280x800 ${trayBefore}`,
+        ]);
       }
     },
   );
