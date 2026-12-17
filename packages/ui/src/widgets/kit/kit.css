@@ -900,6 +900,7 @@
 }
 .ni-pad__digit {
   padding-top: 0.12em;
+  font-variant-numeric: tabular-nums;
 }
 .ni-pad__key:disabled {
   cursor: default;

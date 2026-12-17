@@ -363,6 +363,7 @@
 }
 .ni-mlen__reference-label {
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   font-size: 28px;
   color: var(--color-ink);
 }

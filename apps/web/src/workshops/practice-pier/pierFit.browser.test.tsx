@@ -1503,6 +1503,97 @@ describe.each(FIT_VIEWPORTS)(
   },
 );
 
+// The trade buttons, their pictures and the pieces (Refs #36). For every base-ten-trade template,
+// its smallest and largest numbers (over 300 seeds), in kindergarten mode and with text labels, at
+// 960 × 600, 1180 × 820 and 1280 × 800: the trade buttons at their target size (06 §4), a trade
+// picture's ink at least 4 px inside its button's stitch, and the pieces of each column centred on
+// it (2 px).
+describe('base-ten-trade: trade pictures inside the stitch, pieces centred (#36)', () => {
+  const value = (p?: { hundreds?: number; tens?: number; ones?: number }) =>
+    p ? (p.hundreds ?? 0) * 100 + (p.tens ?? 0) * 10 + (p.ones ?? 0) : 0;
+  const extremes = (template: ItemTemplate): GeneratedItem[] => {
+    let lo: [number, GeneratedItem] | null = null;
+    let hi: [number, GeneratedItem] | null = null;
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const item = engine.generateItem(template, seed);
+      const w = item.widget as {
+        start?: Parameters<typeof value>[0];
+        operation?: { operand?: Parameters<typeof value>[0] };
+      };
+      const n = Math.max(value(w.start), value(w.operation?.operand));
+      if (!lo || n < lo[0]) lo = [n, item];
+      if (!hi || n > hi[0]) hi = [n, item];
+    }
+    return lo && hi ? [lo[1], hi[1]] : [];
+  };
+  const misses = (age: 'k' | 'g1-up'): string[] => {
+    const out: string[] = [];
+    const mat = document.querySelector<HTMLElement>('.ni-btt__mat');
+    if (!mat) return ['no mat'];
+    // K's sizes, unless its parts fit no arrangement and the widget took grade 1's (data-age).
+    const g1 = age === 'g1-up' || mat.closest<HTMLElement>('.ni-btt')?.dataset.age === 'g1-up';
+    const target = g1 ? 64 : 80;
+    for (const btn of mat.querySelectorAll<HTMLElement>('.ni-btt__trade')) {
+      const r = btn.getBoundingClientRect();
+      if (Math.min(r.width, r.height) < target - 0.5)
+        out.push(`${btn.dataset.trade} ${r.width}x${r.height}`);
+      // The stitch: the button's ::before, inset inside its border.
+      const cs = getComputedStyle(btn);
+      const st = getComputedStyle(btn, '::before');
+      const bw = Number.parseFloat(cs.borderTopWidth);
+      const sw = Number.parseFloat(st.borderTopWidth);
+      const inset = (side: 'top' | 'right' | 'bottom' | 'left') =>
+        bw + Number.parseFloat(st[side]) + sw;
+      const svg = btn.querySelector<SVGSVGElement>('.ni-btt__tradeicon svg');
+      if (!svg) continue;
+      const k = svgInk(svg);
+      const clear = Math.min(
+        k.l - (r.left + inset('left')),
+        k.t - (r.top + inset('top')),
+        r.right - inset('right') - k.r,
+        r.bottom - inset('bottom') - k.b,
+      );
+      if (clear < 4 - 0.05)
+        out.push(`${btn.dataset.trade} picture ${clear.toFixed(1)} px from the stitch`);
+    }
+    for (const col of mat.querySelectorAll<HTMLElement>('.ni-btt__col')) {
+      const ps = [...col.querySelectorAll('.ni-btt__body .ni-btt__piece')].map((p) =>
+        p.getBoundingClientRect(),
+      );
+      if (ps.length === 0) continue;
+      const c = col.getBoundingClientRect();
+      const off =
+        (Math.min(...ps.map((p) => p.left)) + Math.max(...ps.map((p) => p.right))) / 2 -
+        (c.left + c.right) / 2;
+      if (Math.abs(off) > 2)
+        out.push(`${ps.length} pieces ${off.toFixed(1)} px off their column's centre`);
+    }
+    return out;
+  };
+
+  it.each(['960x600', '1180x820', '1280x800'])('at %s, K and text labels', async (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    let checked = 0;
+    for (const template of Object.values(content.store.graph.templates)) {
+      if (template.format !== 'base-ten-trade') continue;
+      for (const item of extremes(template)) {
+        for (const age of ['k', 'g1-up'] as const) {
+          show(item, age);
+          expect(await measure(template.id)).toEqual([]);
+          checked += 1;
+          const m = misses(age);
+          if (m.length > 0)
+            failing.push(`${template.id} seed ${item.seed} ${age}: ${m.join('; ')}`);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(80);
+    expect(failing).toEqual([]);
+  });
+});
+
 // #35: number-bond new-way (CPS.06.t1, every way but one found) at 960 × 600: where neither the
 // flat nor the folded bond fits, the counters are piles (34 px, plan.ts PILE_CELL) and each pool is
 // one grab, tap and keyboard area; the found ways two a row beside the bond. At 1280 × 800 nothing
@@ -2954,6 +3045,110 @@ describe.each(FIT_VIEWPORTS)(
     });
   },
 );
+
+/** A painted svg's ink box: its shapes, with half of any stroke. */
+function svgInk(svg: SVGSVGElement) {
+  let [l, t, r, b] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const n of svg.querySelectorAll<SVGGraphicsElement>(
+    'path, rect, circle, ellipse, line, polygon, polyline',
+  )) {
+    if (n.closest('defs, clipPath, mask, pattern')) continue;
+    const q = n.getBoundingClientRect();
+    const st = getComputedStyle(n);
+    const stroked = st.stroke !== 'none' && st.stroke !== '';
+    if ((q.width <= 0 && q.height <= 0) || (st.fill === 'none' && !stroked)) continue;
+    const m = n.getScreenCTM();
+    const half = stroked
+      ? ((Number.parseFloat(st.strokeWidth) || 0) / 2) * (m ? Math.hypot(m.a, m.b) : 1)
+      : 0;
+    [l, t, r, b] = [
+      Math.min(l, q.left - half),
+      Math.min(t, q.top - half),
+      Math.max(r, q.right + half),
+      Math.max(b, q.bottom + half),
+    ];
+  }
+  return { l, t, r, b };
+}
+
+// The guide's look at a wrong try (#34) stands at the stage's corner; on a widget with a control
+// there (CPS.09.t2's "↑") its painted box once covered the control's corner. The feedback state of
+// each format's first and last template and CPS.09.t2, K templates in K and the rest with their
+// longest line, at 960 × 600, 1180 × 820 and 1280 × 800: the guide is painted, and its ink stays
+// at least 4 px clear of every control's box.
+describe('the guide during feedback stays clear of every control (#36)', () => {
+  const CONTROLS =
+    'button, [role="button"], [role="slider"], input, select, a[href], [draggable="true"], .ni-draggable';
+  const misses = (): string[] => {
+    const svg = document.querySelector<SVGSVGElement>('[data-testid="guide-think"] svg');
+    if (!svg) return ['no guide'];
+    const g = svgInk(svg);
+    // Not painted is a miss, unless guideSpot found no clear spot anywhere (data-spot="none",
+    // counted apart and capped below): never placed, or hidden by a regression, fails.
+    const shown = svg.closest<HTMLElement>('[data-testid="guide-think"]');
+    if (shown?.dataset.spot === 'none') return ['no room'];
+    if (!Number.isFinite(g.l) || (shown && getComputedStyle(shown).visibility === 'hidden'))
+      return ['guide not painted'];
+    const out: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(CONTROLS)) {
+      if (el.closest('[aria-hidden="true"], [inert]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+      const gap = Math.max(r.left - g.r, g.l - r.right, r.top - g.b, g.t - r.bottom);
+      if (gap < 4 - 0.05) {
+        const name = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 12) ?? '';
+        out.push(`"${name}" ${gap.toFixed(1)} px`);
+      }
+    }
+    return out;
+  };
+
+  it.each(['960x600', '1180x820', '1280x800'])('at %s', async (viewport) => {
+    const [width, height] = viewport.split('x').map(Number) as [number, number];
+    await page.viewport(width, height);
+    const failing: string[] = [];
+    const noRoom: string[] = [];
+    let checked = 0;
+    // Each format's first and last template (fit B's time limit: every template takes minutes),
+    // and CPS.09.t2, whose "↑" the guide covered (#36).
+    const byFormat = new Map<string, ItemTemplate[]>();
+    for (const t of Object.values(content.store.graph.templates).sort((a, b) =>
+      a.id.localeCompare(b.id),
+    ))
+      byFormat.set(t.format, [...(byFormat.get(t.format) ?? []), t]);
+    const sample = new Set<ItemTemplate>();
+    for (const ts of byFormat.values()) {
+      sample.add(ts[0] as ItemTemplate);
+      sample.add(ts[ts.length - 1] as ItemTemplate);
+    }
+    const cps = content.store.graph.templates['CPS.09.t2'];
+    if (cps) sample.add(cps);
+    for (const template of sample) {
+      if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
+      const item = engine.generateItem(template, 1);
+      const k = ageModeOf(template) === 'k';
+      // As in play: the item on screen, then a wrong try's feedback over it (the guide comes in).
+      show(item, k ? 'k' : 'g1-up');
+      await measure(template.id);
+      const line = k ? { say: 'fb.retry' as const } : longestLine(item);
+      show(item, k ? 'k' : 'g1-up', { line }, undefined, true);
+      await measure(template.id);
+      checked += 1;
+      const m = misses();
+      if (m[0] === 'no room') noRoom.push(template.id);
+      else if (m.length > 0) failing.push(`${template.id} (${template.format}): ${m.join('; ')}`);
+    }
+    console.info(
+      `guide at ${viewport}: ${checked} feedback states, ${failing.length} overlap, no room: ${noRoom.join(', ')}`,
+    );
+    console.info(failing.join('\n'));
+    // The whole sample unless VITE_FIT_ONLY narrows it to some formats or templates.
+    expect(checked).toBeGreaterThan(ONLY ? 0 : 60);
+    expect(failing).toEqual([]);
+    // Not drawn for want of room only rarely (at 960 × 600: two shape-sort sorts fill the stage).
+    expect(noRoom.length, noRoom.join(', ')).toBeLessThanOrEqual(4);
+  });
+});
 
 describe.each(FIT_VIEWPORTS)('the feedback flow fits the pier at %s', (viewport: FitViewport) => {
   const [width, height] = viewport.split('x').map(Number) as [number, number];

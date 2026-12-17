@@ -1813,7 +1813,7 @@ export const DemoInvite: Story = {
     await waitFor(() => expect(trade(root, 'ones', 'tens')).toHaveClass('ni-invite'));
     await expectPointerOn(hand(), trade(root, 'ones', 'tens'), root);
     await expectHandClearOf(hand(), q(trade(root, 'ones', 'tens'), '.ni-btt__tradeicon svg'));
-    await expectTradeIconSize(trade(root, 'ones', 'tens'), 62, 43);
+    await expectTradeIconSize(trade(root, 'ones', 'tens'), 50, 34);
     await expect(root.querySelectorAll('.ni-hand')).toHaveLength(1);
   },
 };
@@ -1850,7 +1850,10 @@ async function expectHandClearOf(hand: HTMLElement, picture: Element) {
   await expect(apart, 'hand clear of the picture').toBe(true);
 }
 
-/** A trade button's icon keeps its own size (52 × 36 px, K 62 × 43) under the kit's glyph class. */
+/**
+ * A trade button's icon keeps its own size under the kit's glyph class: as large as stays 4 px
+ * inside the button's stitch (34 × 23 px, K 50 × 34; base-ten-trade.css).
+ */
 async function expectTradeIconSize(button: HTMLElement, w: number, h: number) {
   const r = q(button, '.ni-btt__tradeicon').getBoundingClientRect();
   await expect([Math.round(r.width), Math.round(r.height)]).toEqual([w, h]);
@@ -1874,7 +1877,7 @@ export const DemoInviteAlgorithm: Story = {
     algoInviteController.invite({ op: 'trade', args: { from: 'tens', to: 'ones' } });
     await waitFor(() => expect(trade(root, 'tens', 'ones')).toHaveClass('ni-invite'));
     await expect(trade(root, 'tens', 'ones').querySelector('.ni-btn__label')).not.toBeNull();
-    await expectTradeIconSize(trade(root, 'tens', 'ones'), 52, 36);
+    await expectTradeIconSize(trade(root, 'tens', 'ones'), 34, 23);
     await expectPointerOn(hand(), trade(root, 'tens', 'ones'), root);
     await expectHandClearOf(hand(), q(trade(root, 'tens', 'ones'), '.ni-btt__tradeicon svg'));
     algoInviteController.invite({ op: 'answer', args: { value: 27 } });

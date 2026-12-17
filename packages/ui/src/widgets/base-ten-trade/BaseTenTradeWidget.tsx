@@ -1055,13 +1055,12 @@ function TradeMat({
         state.mat[c],
         u,
         { w: plan.colW[c] - 2 * COL_PAD, h: room - oy },
-        caps.mat[c],
         c === 'hundreds' ? plan.flatsPerRow : plan.rodsPerRow,
         disks,
       ).map((b) => ({ ...b, y: b.y + oy }));
     }
     return out;
-  }, [columns, state.mat, u, plan, caps, disks]);
+  }, [columns, state.mat, u, plan, disks]);
 
   // ---------- animation (03 §5.5: transform and opacity only; instant with reduced motion) ----------
 
@@ -2249,7 +2248,6 @@ function TradeMat({
               state.mat[c],
               u,
               { w: under.colW[c] - 2 * READ_PAD, h: under.bodyH - 2 * READ_PAD },
-              Math.max(caps.mat[c], state.mat[c]),
               plan.rodsPerRow,
               disks,
             );

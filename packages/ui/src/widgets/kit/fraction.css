@@ -132,6 +132,7 @@
   align-items: center;
   color: var(--color-ink);
   font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
   /* 53 px type: Baloo 2 digits are drawn ~0.62 em, so ≥ 32 px tall (05 §11). */
   font-size: var(--frac-digit, 3.3rem);
   font-weight: 800;
@@ -338,6 +339,7 @@
 }
 .ni-fentry__digit {
   padding-top: 0.12em;
+  font-variant-numeric: tabular-nums;
 }
 .ni-fentry__icon {
   width: var(--icon-size);

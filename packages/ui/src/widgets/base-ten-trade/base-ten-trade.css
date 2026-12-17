@@ -478,16 +478,18 @@
   font-size: 1.05rem;
 }
 /* Also `.ni-btn__icon` (the kit's glyph marker, so the guide's hand keeps clear of it): this rule wins
-   over its size and flex. */
+   over its size and flex. As large as stays 4 px inside the button's stitch (#36): the target-wide
+   button less its 3 px border, the stitch 6 px in and 2 px wide, and 4 px each side (64 − 30 =
+   34 px across, K 80 − 30 = 50), at the picture's 62 : 43. */
 .ni-btt__trade .ni-btt__tradeicon {
   display: inline-flex;
-  flex: 0 1 auto;
-  width: 52px;
-  height: 36px;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 23px;
 }
 [data-age-mode="k"] .ni-btt:not([data-age="g1-up"]) .ni-btt__trade .ni-btt__tradeicon {
-  width: 62px;
-  height: 43px;
+  width: 50px;
+  height: 34px;
 }
 .ni-btt__tradecap {
   line-height: 1;

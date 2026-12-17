@@ -529,17 +529,17 @@ export function piecesAcross(kind: Column, width: number, u: number, disks = fal
 }
 
 /**
- * The pieces of one column inside a `box` (its content area), laid out for `capacity` pieces so
- * they don't shift as the count changes: the planned block is centred across and sits at the top.
- * Rods and flats go `perRow` a row (fewer if the column is narrower). Only when even the smallest
- * unit can't hold them all (never on a planned layout) do the positions squeeze.
+ * The pieces of one column inside a `box` (its content area), from the top: ones and disks five a
+ * row, rods and flats `perRow` a row (fewer if the column is narrower). The pieces there are
+ * centred across the column, so two "1" disks stand on its middle, not at the left of a row
+ * planned for twenty (#36). Only when even the smallest unit can't hold them all (never on a
+ * planned layout) do the positions squeeze.
  */
 export function placePieces(
   kind: Column,
   n: number,
   u: number,
   box: { w: number; h: number },
-  capacity = n,
   perRow = 10,
   disks = false,
 ): Box[] {
@@ -549,12 +549,11 @@ export function placePieces(
       ? ONES_PER_ROW
       : Math.max(1, Math.min(perRow, piecesAcross(kind, box.w, u)));
   const boxes = naturalLayout(kind, n, u, per, disks);
-  const planned = extent(naturalLayout(kind, Math.max(n, capacity), u, per, disks));
   const { w: pw, h: ph } = pieceSize(kind, u, disks);
   const ext = extent(boxes);
   const fx = ext.w > box.w && ext.w > pw ? Math.max(0, (box.w - pw) / (ext.w - pw)) : 1;
   const fy = ext.h > box.h && ext.h > ph ? Math.max(0, (box.h - ph) / (ext.h - ph)) : 1;
-  const blockW = Math.min(box.w, fx < 1 ? box.w : Math.max(ext.w, planned.w));
+  const blockW = Math.min(box.w, fx < 1 ? box.w : ext.w);
   const ox = Math.max(0, (box.w - blockW) / 2);
   return boxes.map((b) => ({
     x: Math.round((ox + b.x * fx) * 10) / 10,

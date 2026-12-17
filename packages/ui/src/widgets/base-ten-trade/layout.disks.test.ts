@@ -137,7 +137,7 @@ describe('disks in a column', () => {
 
   it('places them inside the column, the planned block centred', () => {
     const box = { w: 220, h: 200 };
-    const boxes = placePieces('tens', 12, 40, box, 19, 10, true);
+    const boxes = placePieces('tens', 12, 40, box, 10, true);
     expect(anyOverlap(boxes)).toBe(false);
     for (const b of boxes) {
       expect(b.x).toBeGreaterThanOrEqual(0);
@@ -197,7 +197,7 @@ describe('a regroup of disks: "check" in the problem row, no side panel', () => 
         expect(plan.totalH).toBeLessThanOrEqual(side.spaceH);
         for (const col of ['hundreds', 'tens', 'ones'] as const) {
           const inner = { w: plan.colW[col] - 2 * COL_PAD, h: plan.bodyH - 2 * COL_PAD };
-          const boxes = placePieces(col, s.mat[col], plan.u, inner, plan.caps.mat[col], 10, true);
+          const boxes = placePieces(col, s.mat[col], plan.u, inner, 10, true);
           expect(boxes).toHaveLength(s.mat[col]);
           expect(anyOverlap(boxes)).toBe(false);
           for (const b of boxes) {
