@@ -1746,6 +1746,8 @@ button.ni-number {
  */
 .ni-card {
   --card-band: var(--target-icon);
+  /* The air round the speaker that takes no press (`.ni-card__hit` below). */
+  --card-air: 16px;
   /* The card's width never follows its content (#36). */
   container-type: inline-size;
   display: grid;
@@ -1758,6 +1760,7 @@ button.ni-number {
   margin-top: 5px;
 }
 .ni-card__pick {
+  position: relative;
   grid-row: 1 / span 2;
   grid-column: 1;
   display: grid;
@@ -1765,6 +1768,48 @@ button.ni-number {
   grid-template-columns: 1fr;
   column-gap: 12px;
   border-radius: 28px;
+  /* The pick's box spans the card, the speaker's corner too, so it takes no press itself: its
+     `.ni-card__hit` areas take them (#269). Focus, Enter and Space are the button's as before. */
+  pointer-events: none;
+}
+/*
+ * Where a press picks (#269, 06 §4): the bubble (the card's first row) and the rows under it short
+ * of the speaker's corner. Round the speaker on the sides that face the card, `--card-air` does
+ * nothing: 12 px, and 4 px more for the pressed speaker's margin (`.ni-btn:active::after`, which
+ * reaches up to 3 px past its box until its squish has run) and for sub-px column widths, so the
+ * air never falls under 12 px. The bubble's own last 4 px over the speaker give way to it. Placed
+ * on the card's grid lines (the pick's subgrid), so the areas follow the rows whatever the card
+ * holds. They draw nothing: the card looks as before.
+ */
+.ni-card__hit {
+  position: absolute;
+  grid-column: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ni-card__hit[data-hit="bubble"] {
+  /* Both lines named: an absolute box's missing line would be the card's edge. */
+  grid-row: 1 / 2;
+  inset: 0 0 calc(var(--card-air) - 12px) 0;
+  border-radius: 28px 28px 0 0;
+}
+/* The rows under the bubble, from the bubble (over the 12 px between them) to the card's foot,
+   short of the speaker's column and the air beside it. */
+.ni-card__hit[data-hit="row"] {
+  grid-row: 2 / -1;
+  inset: calc(-1 * var(--card-air)) calc(var(--target-icon) + var(--card-air)) 0 0;
+  border-radius: 0 0 0 28px;
+}
+/* A Ten Turtle family with a place: the place's own row under the speaker's, the whole width,
+   from the air under the speaker. Other cards have no row there. */
+.ni-card__hit[data-hit="below"] {
+  display: none;
+}
+.ni-card[data-turtles]:has(.ni-card__place) .ni-card__hit[data-hit="below"] {
+  display: block;
+  grid-row: 3 / -1;
+  inset: calc(var(--card-air) - 12px) 0 0 0;
+  border-radius: 0 0 28px 28px;
 }
 .ni-card__row {
   grid-column: 1 / -1;
