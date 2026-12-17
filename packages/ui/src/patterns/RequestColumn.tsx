@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
-import { PlaceTag, placeCrop } from '../art/buildings/placeTag';
+import { PlaceTag, placeEmblemId } from '../art/buildings/placeTag';
 import { Pebbling } from '../art/characters/Pebbling';
 import { effectiveFamily, type PebblingSpec } from '../art/characters/pebbling';
 import { inkBox } from '../art/core/inkBox';
@@ -440,16 +440,12 @@ function RequestCard({
       ) : null}
     </>
   );
-  // Where it is played: the place's building on a felt disc, beside the friend (under the bubble,
+  // Where it is played: the place's emblem on a felt tag, beside the friend (under the bubble,
   // so it never lies over a picture); its name under it when captions show (as the buttons'). The
   // caption is not read out: the card's name ends with it.
   const disc =
-    request.place && placeCrop(request.place.art, request.place.stage) ? (
-      <PlaceTag
-        art={request.place.art}
-        stage={request.place.stage}
-        data-place={request.place.art}
-      />
+    request.place && placeEmblemId(request.place.art) ? (
+      <PlaceTag art={request.place.art} data-place={request.place.art} />
     ) : null;
   // The row under the bubble is one band (#36, `.ni-card` in primitives.css): the friend, the
   // place's disc and the speaker each stand centred in it, so their centres share one line; the

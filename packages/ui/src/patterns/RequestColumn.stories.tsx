@@ -417,6 +417,31 @@ export const DiscsLineUpAcrossCardsK: Story = {
   },
 };
 
+/**
+ * Kindergarten, two cards whose places a planned request rarely reaches on a young island: the
+ * Treasure Beach's palm tree and the Puzzle Tower's puzzle piece (#36), each on its square tag.
+ */
+export const BeachAndTowerK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { textLabels: false } },
+  render: () => (
+    <InColumn
+      requests={[
+        placed(MOST[0] as RequestCardInfo, 'treasure-beach'),
+        placed(MOST[1] as RequestCardInfo, 'puzzle-tower'),
+      ]}
+      at="1280"
+      mode="k"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('svg[data-emblem="treasure-beach"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('svg[data-emblem="puzzle-tower"]')).not.toBeNull();
+    await expectPartsApart(canvasElement);
+    await expectColumnFits(canvasElement, 'k');
+  },
+};
+
 /** "1 more" is said from recorded clips when the island gives it a voice: the number, then "more". */
 const sayMore = fn();
 export const MoreSaysFromClips: Story = {

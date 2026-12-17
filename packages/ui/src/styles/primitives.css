@@ -430,25 +430,15 @@ button.ni-bubble:active::after {
 }
 
 /*
- * A request card's place (#34): the building where it is played, on a felt tag in the bubble's own
- * felt, outline and even stitch, so it reads as part of the card. Its height follows the buttons
- * (7/9 of them: 56 px beside 72, 68 px beside 88); its width follows the building's shape
- * (`--place-ratio`, width over height), from square up to 104 px, so a wide building is drawn as
- * large as a squarish one (#36). The building is drawn whole, as large as fits 3 px inside the
- * stitch, whose inner edge lies 10 px in from the outside (3 px rim, 5 px inset, 2 px thread):
- * 13 px each side.
+ * A request card's place (#34): the place's emblem (#36, `PlaceEmblem`) on a square felt tag in
+ * the bubble's own felt, outline and even stitch, so it reads as part of the card. Its side follows
+ * the buttons (7/9 of them: 56 px beside 72, 68 px beside 88), the same for every place. The
+ * emblem's box lies 3 px inside the stitch, whose inner edge is 10 px in from the outside (3 px
+ * rim, 5 px inset, 2 px thread): 13 px each side, so 30 px on a 56 px tag, 42 px on a 68 px one.
  */
 .ni-place-tag {
   --place-h: calc(var(--target-icon) * 7 / 9);
-  --place-art: min(
-    (var(--place-h) - 26px) *
-    var(--place-ratio, 1),
-    104px -
-    26px,
-    var(--place-room, 104px) -
-    26px
-  );
-  width: max(var(--place-h), var(--place-art) + 26px);
+  width: var(--place-h);
   height: var(--place-h);
   position: relative;
   display: inline-flex;
@@ -466,7 +456,8 @@ button.ni-bubble:active::after {
 }
 .ni-place-tag > svg {
   flex: none;
-  width: var(--place-art);
+  width: calc(var(--place-h) - 26px);
+  height: calc(var(--place-h) - 26px);
 }
 .ni-place-tag::before {
   content: "";
@@ -1755,10 +1746,8 @@ button.ni-number {
  */
 .ni-card {
   --card-band: var(--target-icon);
-  /* The place tag's room (#36): the row less the friend, the speaker and the two 8 px gaps, so a
-     wide tag never pushes them (`.ni-place-tag`). */
+  /* The card's width never follows its content (#36). */
   container-type: inline-size;
-  --place-room: calc(100cqi - var(--friend, 0px) - var(--target-icon) - 16px);
   display: grid;
   grid-template-rows: auto auto;
   row-gap: 12px;
