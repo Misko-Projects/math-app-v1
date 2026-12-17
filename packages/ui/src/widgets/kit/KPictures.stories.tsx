@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { expect } from 'storybook/test';
+import { HandPointerIcon } from '../../primitives/icons';
 import { measurePicture, picturesOffRule } from '../../test-support/pictureInk';
+import { HAND_CENTRED } from '../coin-count/CoinCountWidget';
 import { KBinIcon, type KBinPicture } from '../shape-sort/ShapeSortWidget';
 import { K_PICS, type KPic, KPicture } from './KPictures';
 import { type PiecePlace, PlacePieceIcon } from './PlacePieceIcon';
 import { ClockPicture } from './SpokenCardView';
+import '../coin-count/coin-count.css';
 import '../shape-sort/shape-sort.css';
 import './place-piece.css';
 
@@ -115,6 +118,17 @@ const ENTRIES: Entry[] = [
       ),
     })),
   ),
+  {
+    id: 'hand',
+    word: 'This one',
+    where: 'coin-count card',
+    size: 44,
+    node: (
+      <span className="ni-ccount__kpick">
+        <HandPointerIcon direction="up" look="felt" viewBox={HAND_CENTRED} />
+      </span>
+    ),
+  },
   ...BINS.map(([word, picture]) => ({
     id: `bin-${word}`,
     word,

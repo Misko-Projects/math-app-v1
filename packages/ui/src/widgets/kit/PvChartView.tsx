@@ -95,6 +95,10 @@ export function PvChartView({
   // Under a period band a column is named for its place in the period: hundreds, tens or ones.
   const nameOf = (p: number) => t(placeKey(l.periods ? p % 3 : p));
   const thousandsCols = places.filter((p) => p >= 3).length;
+  // Kindergarten reads no words (#36): the period's name is not drawn (the line between the
+  // periods stays, the band keeps its height); the chart's accessible name still says it.
+  const band = (name: string) =>
+    textLabels ? name : <span className="ni-visually-hidden">{name}</span>;
   return (
     <div className="ni-pvc" {...pictureProps(label)} style={{ width: l.w, height: l.h }}>
       <div className="ni-pvc__head" style={{ height: l.head }}>
@@ -105,14 +109,14 @@ export function PvChartView({
               className="ni-pvc__band"
               style={{ width: thousandsCols * l.col, fontSize: l.headPx + PV_CHART_BAND_STEP }}
             >
-              {t('ui.widget.pvc.period.thousands')}
+              {band(t('ui.widget.pvc.period.thousands'))}
             </span>
             <span
               className="ni-pvc__band"
               data-period="start"
               style={{ width: 3 * l.col, fontSize: l.headPx + PV_CHART_BAND_STEP }}
             >
-              {t('ui.widget.pvc.period.ones')}
+              {band(t('ui.widget.pvc.period.ones'))}
             </span>
           </div>
         ) : null}

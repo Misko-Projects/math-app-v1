@@ -32,6 +32,9 @@ import {
 import type { ConfigFor, WidgetProps } from '../types';
 import './coin-count.css';
 
+/** The up hand's viewBox centred on its ink (its drawing sits 2 units low in its 48 box, #36). */
+export const HAND_CENTRED = '-0.65 2 48 48';
+
 /**
  * `coin-count` (03 §5.5, pictorial): how much money is in the purse? Bills and coins are drawn to
  * scale on a paper board; tapping a piece speaks its name and value ("a dime, ten cents") and
@@ -417,7 +420,11 @@ export function CoinCountWidget({
           ) : (
             /* Kindergarten reads no words (#36): a hand pointing up at its purse, or "=". */
             <span className="ni-ccount__kpick" data-picture={id === 'same' ? 'equals' : 'hand'}>
-              {id === 'same' ? '=' : <HandPointerIcon direction="up" look="felt" />}
+              {id === 'same' ? (
+                '='
+              ) : (
+                <HandPointerIcon direction="up" look="felt" viewBox={HAND_CENTRED} />
+              )}
             </span>
           )}
         </PickCard>

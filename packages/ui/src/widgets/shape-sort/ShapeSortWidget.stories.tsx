@@ -723,12 +723,14 @@ async function expectBinLips(root: HTMLElement, pictures = false) {
       );
     }
     // The bin's name is above its frame; its picture (where the config gives one) is at least
-    // 40 px. A bin with no picture never shows one of the cards (Refs #35).
+    // 40 px. A bin with no picture never shows one of the cards (Refs #35); in kindergarten it
+    // shows a drawn picture of its rule in place of its name (#36).
     const label = bin.querySelector('.ni-ssort__label') as HTMLElement | null;
     const icon = bin.querySelector('[data-bin-icon]') as HTMLElement | null;
     if (!pictures) {
-      await expect(icon, 'no card as the bin picture').toBeNull();
-      await expect(label, 'a bin without a picture shows its name').not.toBeNull();
+      const drawn = icon?.querySelector('.ni-ssort__kshapes, .ni-ssort__kcount, .ni-kpic');
+      if (icon) await expect(drawn, 'no card as the bin picture').toBeTruthy();
+      else await expect(label, 'a bin without a picture shows its name').not.toBeNull();
     }
     if (label) await expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(r.top + 0.5);
     if (pictures) {
@@ -903,7 +905,8 @@ export const StressSevenSelectedLandscapeMinK: Story = {
       ringToCard = Math.min(ringToCard, await expectRingClearOfCards(root, id));
       const outer =
         (Number.parseFloat(cs.outlineOffset) || 0) + (Number.parseFloat(cs.outlineWidth) || 0);
-      // ... and 6+ px from the bin's name (its glyphs), which sits above the frame.
+      // ... and 6+ px from the bin's name (its glyphs), which sits above the frame; in
+      // kindergarten from the picture drawn in its place (#36).
       const r = pad(root, id).getBoundingClientRect();
       const ringBox = {
         left: r.left - outer,
@@ -913,7 +916,8 @@ export const StressSevenSelectedLandscapeMinK: Story = {
       };
       const range = document.createRange();
       range.selectNodeContents(
-        root.querySelector(`[data-bin="${id}"] .ni-ssort__label`) as HTMLElement,
+        (root.querySelector(`[data-bin="${id}"] .ni-ssort__label`) ??
+          root.querySelector(`[data-bin="${id}"] [data-bin-icon]`)) as HTMLElement,
       );
       const toLabel = boxGap(ringBox, range.getBoundingClientRect());
       console.info(`[ring] ${id} armed ring to its name ${Math.round(toLabel)} px`);

@@ -172,7 +172,9 @@ const SOLID_KINDS: readonly ShapeKind[] = ['cube', 'sphere', 'cone', 'cylinder',
 const CURVED_KINDS: readonly ShapeKind[] = ['circle', 'oval', 'sphere', 'cylinder', 'cone'];
 const WORD_PICS: Readonly<Record<string, KPic>> = {
   'word.heavy': 'rock',
+  'word.heavier': 'rock',
   'word.light': 'balloon',
+  'word.lighter': 'balloon',
   'word.long': 'stick-long',
   'word.short': 'stick-short',
   'word.holds-more': 'bucket',
@@ -266,8 +268,9 @@ export function KBinIcon({ picture: k }: { picture: KBinPicture }): ReactNode {
           const card = { shape, rotationDeg: 0, scale: 1, color: 'tan' };
           const box = shapeBox(card);
           // A solid's box keeps room round its drawing (its ink about 65-75 % of it): drawn 1.3
-          // times larger in a slot of the flat size, so its ink is as big as a flat shape's.
-          const grow = SOLID_KINDS.includes(shape) ? 1.3 : 1;
+          // times larger in a slot of the flat size, so its ink is as big as a flat shape's. Not
+          // the cone: its drawing sits 2 % off its box's centre, under 1 px only at this size.
+          const grow = SOLID_KINDS.includes(shape) && shape !== 'cone' ? 1.3 : 1;
           const unitPx = Math.min(maxW / box.width, maxH / box.height);
           return (
             <span
