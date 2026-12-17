@@ -1849,10 +1849,11 @@ button.ni-number {
 .ni-card[data-turtles]:has(.ni-card__place)::after {
   bottom: calc(50% - var(--card-band) / 2 - var(--card-air));
 }
-/* The speaker of the card above, at its foot, stands 12 px over this card (the column's gap): the
-   same shield's last 4 px over this card's top at the end (`--card-air` past the gap), and the
-   recommended star, which reaches 18 px over the card's top, draws without taking a press. */
-.ni-card::before {
+/* The speaker of the card above, at its foot, stands 12 px over the next card (the column's gap):
+   the same shield's last 4 px over that card's top at the end (`--card-air` past the gap; not on
+   the first card, with nothing above it), and the recommended star, which reaches 18 px over its
+   card's top, draws without taking a press. */
+.ni-card + .ni-card::before {
   content: "";
   position: absolute;
   top: 0;

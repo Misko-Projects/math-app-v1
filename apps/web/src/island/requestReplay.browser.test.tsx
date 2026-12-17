@@ -257,8 +257,10 @@ function cardProblems(li: HTMLElement, mode: (typeof MODES)[number], what: strin
       const inY = Math.min(y - c.top, c.bottom - y) < CORNER;
       if (inX && inY) continue;
       if (x >= zone.left && y >= zone.top && x <= zone.right && y <= zone.bottom) continue;
-      // The air of the card above's speaker: 4 px over the card's top at its end.
-      if (x >= c.right - (s.right - s.left) - GAP - 5 && y <= c.top + 5) continue;
+      // The air of the card above's speaker: 4 px over the card's top at its end (not on a page's
+      // first card, which keeps its whole pick).
+      const above = li.previousElementSibling?.classList.contains('ni-card');
+      if (above && x >= c.right - (s.right - s.left) - GAP - 5 && y <= c.top + 5) continue;
       const hit = hitAt(li, x, y);
       if (hit !== 'pick')
         out.push(`${what}: (${f(x - c.left)}, ${f(y - c.top)}) on the card finds ${hit}`);
