@@ -1812,12 +1812,28 @@ button.ni-number {
 .ni-card[data-turtles] .ni-card__hit[data-hit="below"] {
   top: calc(50% + var(--card-band) / 2 + var(--card-air));
 }
+/* Over the speaker, on a Ten Turtle family's row (taller than the speaker, which is centred on
+   it): the whole width, from where the bubble's area ends to the air above the speaker. Against
+   a row no taller than the speaker it has no height; other cards' speakers stand at the row's
+   top, so they have none. */
+.ni-card__hit[data-hit="above"] {
+  display: none;
+}
+.ni-card[data-turtles] .ni-card__hit[data-hit="above"] {
+  display: block;
+  grid-row: 2 / 3;
+  inset: calc(-1 * var(--card-air)) 0 calc(50% + var(--card-band) / 2 + var(--card-air)) 0;
+}
 /* A Ten Turtle family with a place: the place's own row under the speaker's, the whole width,
-   from the air under the speaker. Other cards have no row there. */
+   from the air under the speaker. Other cards have no row there. The area under the speaker goes
+   on across the 12 px between the rows to where the place's starts (`--card-air` past the row's
+   foot), so a tall family's row leaves no strip that does nothing; against a row no taller than
+   the speaker, it still has no height. */
 .ni-card__hit[data-hit="place"] {
   display: none;
 }
 .ni-card[data-turtles]:has(.ni-card__place) .ni-card__hit[data-hit="below"] {
+  bottom: calc(-1 * var(--card-air));
   border-radius: 0;
 }
 .ni-card[data-turtles]:has(.ni-card__place) .ni-card__hit[data-hit="place"] {

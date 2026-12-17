@@ -159,9 +159,9 @@ describe('RequestColumn: material cards drawn exactly as before', () => {
   // a grid with the speaker on the row's band, and the friend's width as `--friend`; the pictures
   // are as they were), and when #36 centred the go arrow's viewBox on what it draws (nothing else),
   // and the bubble's star's viewBox the same way (nothing else), and when #269 gave the pick its
-  // four empty press areas (`.ni-card__hit`) and their pointer cursor (nothing else: without
+  // five empty press areas (`.ni-card__hit`) and their pointer cursor (nothing else: without
   // them, and with `cursor-pointer` back on the button, the markup hashes as before).
-  const BEFORE = { k: 'c9bd0a126d6b4651', 'g1-up': '97e23ab45f986e9a' } as const;
+  const BEFORE = { k: 'ce4218d62cb101fb', 'g1-up': 'd16ed52c5f0c90ab' } as const;
   it.each(['k', 'g1-up'] as const)('%s', (ageMode) => {
     const view = column(ageMode, materials);
     expect(digest(view.container.innerHTML)).toBe(BEFORE[ageMode]);

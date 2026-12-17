@@ -2,8 +2,9 @@
 // 1280 × 800 and 800 × 1280, in kindergarten and from grade 1. The island's request column is
 // rendered as wide as the home's (`--home-column`) with every kind of card: the recommended one,
 // an ordinary one, a repeated reward (two rows of pictures in kindergarten on a short screen), one
-// with a place's emblem (and caption from grade 1), a Ten Turtle family without and with a place,
-// and a Puzzle Tower piece, paged with "more" until every card has been shown. On each card:
+// with a place's emblem (and caption from grade 1, also one that wraps), a Ten Turtle family
+// without and with a place (and a family of one ten, whose row is taller than the speaker, with a
+// place), and a Puzzle Tower piece, paged with "more" until every card has been shown. On each card:
 // - R1: the speaker is a whole target (80 px in kindergarten, 64 from grade 1), and so is the
 //   pick's room beside it;
 // - R2: hit testing (`document.elementFromPoint`) finds the speaker at its centre and just inside
@@ -56,6 +57,7 @@ const crab: PebblingSpec = { species: 'crab', palette: 'coral', number: 2 };
 const seahorse: PebblingSpec = { species: 'seahorse', palette: 'sea', number: 5 };
 const starfish: PebblingSpec = { species: 'starfish', palette: 'sand', number: 4 };
 const tens: PebblingSpec = { species: 'turtle', palette: 'leaf', number: 40, family: 'tens' };
+const tenley: PebblingSpec = { species: 'turtle', palette: 'sea', number: 10, family: 'tens' };
 
 const card = (
   id: string,
@@ -77,6 +79,8 @@ const CARDS = [
   card('Bo', starfish, many(8, 'produce')),
   card('Tens', tens, many(4, 'brick')),
   card('TensAt', tens, many(5, 'stone'), 'brick-factory'),
+  // A family of one ten (Tenley): a row taller than the speaker, then the place's row.
+  card('Tenley', tenley, many(3, 'brick'), 'ten-boat-dock'),
   card('Tower', starfish, ['decor/sandcastle'], 'puzzle-tower'),
   // A place whose caption wraps from grade 1, so the row runs taller than the speaker.
   card('Wren', crab, many(4, 'stone'), 'weigh-station'),
@@ -308,9 +312,16 @@ async function pressProblems(li: HTMLElement, what: string): Promise<string[]> {
     ['the air above the speaker', cx, s.top - GAP / 2, 'nothing'],
     ['the air below the speaker', cx, s.bottom + GAP / 2, 'nothing'],
     ['20 px under the speaker', cx, s.bottom + 20, 'pick'],
+    ['20 px over the speaker', cx, s.top - 20, 'pick'],
     ['the bubble', (b.left + b.right) / 2, (b.top + b.bottom) / 2, 'pick'],
     ['the friend', box(li).left + 40, cy, 'pick'],
   ];
+  // Between the row and what follows it (a family's place row), under the speaker: the pick,
+  // when that is clear of the speaker's air (a tall family's row).
+  const band = li.querySelector('.ni-card__row > .ni-card__band');
+  const underRow = band ? box(band).bottom + 6 : 0;
+  if (band && underRow >= s.bottom + GAP + 4)
+    presses.push(['6 px under the row, under the speaker', cx, underRow, 'pick']);
   const c = box(li);
   for (const [where, x, y, expected] of presses) {
     // Only where the card goes on (under a speaker at the card's foot there is no card).
