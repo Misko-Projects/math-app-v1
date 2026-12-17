@@ -37,8 +37,11 @@ export const TARGET_GAP_PX = 12;
 export const BAR_ROD_PX = 9;
 export const BAR_ROD_GAP_PX = 6;
 
-/** 06 §4 default snap distance for drag targets, in CSS px (a child setting can change it, 06 §7). */
-export const DEFAULT_SNAP_RADIUS_PX = 48;
+/**
+ * 06 §4 default snap distance for drag targets, in CSS px (a child setting can change it, 06 §7).
+ * The settings contract owns the value (02 §5.8).
+ */
+export { DEFAULT_SNAP_RADIUS_PX } from '@number-island/shared';
 
 /** Drag starts once the pointer has moved this far; a shorter press is a tap. */
 export const DRAG_START_PX = 8;

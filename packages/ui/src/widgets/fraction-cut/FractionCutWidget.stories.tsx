@@ -1,7 +1,14 @@
 import { stateChecker } from '@number-island/engine';
 import type { ResponseValue, WidgetConfig } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import {
+  UiProvider,
+  useNarrationText,
+  useSpeech,
+  useUiPreferences,
+} from '../../preferences/UiProvider';
 import {
   areaBox,
   expectEqualShares,
@@ -219,6 +226,109 @@ export const RectHalvesK: Story = {
     const trace = traceOf(args.onInteract);
     await expect(trace.map((e) => `${e.t}:${e.target}`)).toEqual(['tap:knife-0', 'tap:part-0']);
     await expectTraceOrdered(trace);
+  },
+};
+
+/**
+ * Tap-only mode (06 §7, #270), K, a circle in fourths: a swipe through the middle cuts nothing
+ * and the fill drop cannot be dragged; the knives cut with a tap, and the drop goes on a quarter
+ * with a tap on it, then a tap on the quarter.
+ */
+export const CircleFourthsTapOnlyK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: circleFourths },
+  parameters: { ui: { tapOnly: true } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const whole = root.getAttribute('data-parts');
+    await swipe(at(root, 120, 20), at(root, 120, 220));
+    await expect(root.getAttribute('data-parts')).toBe(whole);
+    await expect(knives(root)).toHaveLength(2);
+    await userEvent.click(knife(root, 0));
+    await userEvent.click(knife(root, 1));
+    await expectEqualShares(measuredShares(stage(root)), 4);
+    await settle(root);
+    await pointerDrag(fill(root), center(part(root, 2)), 'touch');
+    await expectFilled(root, 0);
+    await userEvent.click(fill(root));
+    await userEvent.click(part(root, 2));
+    await expectFilled(root, 1);
+    await expect(part(root, 2)).toHaveAttribute('data-fraction', 'filled');
+    await expect(traceOf(args.onInteract).filter((e) => e.t === 'drag' || e.t === 'drop')).toEqual(
+      [],
+    );
+  },
+};
+
+/** The widget under its own preferences, with tap-only on until the hidden switch turns it off. */
+function TapOnlyUntilSwitched(args: WidgetHostProps) {
+  const outer = useUiPreferences();
+  const { audio } = useSpeech();
+  const narrationText = useNarrationText();
+  const [tapOnly, setTapOnly] = useState(true);
+  return (
+    <>
+      <button type="button" data-testid="dragging-on" hidden onClick={() => setTapOnly(false)}>
+        Dragging on
+      </button>
+      <UiProvider
+        ageMode={outer.ageMode}
+        audio={audio}
+        narrationText={narrationText}
+        tapOnly={tapOnly}
+      >
+        {renderWidget(args)}
+      </UiProvider>
+    </>
+  );
+}
+
+/**
+ * Tap-only turned off mid-press (06 §7, review round 2), K, a circle in fourths: a swipe pressed
+ * while tap-only was on stays a tap, so it cuts nothing even though dragging is back on before the
+ * finger moves. A fresh swipe then cuts.
+ */
+export const CircleFourthsSwipeBegunTapOnlyK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: circleFourths },
+  render: (args) => <TapOnlyUntilSwitched {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(root.closest('.ni-root')).toHaveAttribute('data-tap-only', 'true');
+    const from = at(root, 120, 20);
+    const to = at(root, 120, 220);
+    const init = (p: { x: number; y: number }, buttons: number): PointerEventInit => ({
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerId: 78,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: p.x,
+      clientY: p.y,
+      button: 0,
+      buttons,
+    });
+    (document.elementFromPoint(from.x, from.y) as Element).dispatchEvent(
+      new PointerEvent('pointerdown', init(from, 1)),
+    );
+    await nextFrame();
+    (canvasElement.querySelector('[data-testid="dragging-on"]') as HTMLButtonElement).click();
+    await waitFor(() =>
+      expect(root.closest('.ni-root')).not.toHaveAttribute('data-tap-only', 'true'),
+    );
+    for (let i = 1; i <= 8; i += 1) {
+      const p = { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 };
+      window.dispatchEvent(new PointerEvent('pointermove', init(p, 1)));
+      await nextFrame();
+    }
+    window.dispatchEvent(new PointerEvent('pointerup', init(to, 0)));
+    await nextFrame();
+    await expect(root).not.toHaveAttribute('data-parts', '2');
+    await expect(traceOf(args.onInteract).filter((e) => e.t === 'drag')).toEqual([]);
+    // A fresh swipe, now that dragging is on, cuts the first diameter.
+    await swipe(from, to);
+    await waitFor(() => expect(root).toHaveAttribute('data-parts', '2'));
   },
 };
 

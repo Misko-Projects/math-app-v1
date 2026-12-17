@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { scaledReach } from '../../interaction/snap';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { useWidgetDemo } from '../demo';
@@ -130,7 +131,10 @@ export function FractionLineWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const { sayNumber, say } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, tapOnly, snapRadiusPx } = useUiPreferences();
+  // The motor settings as they are now (06 §7): a press can outlive a change synced mid-gesture.
+  const motor = useRef({ tapOnly, snapRadiusPx });
+  motor.current = { tapOnly, snapRadiusPx };
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
   const pause = useDemoPause();
@@ -286,12 +290,20 @@ export function FractionLineWidget({
       mark: markEl ? Number(markEl.getAttribute('data-mark')) : null,
       dot: dotEl !== null,
       moved: false,
+      /** Begun in tap-only mode: it stays a tap, even if dragging is turned on before it lifts. */
+      tapOnly: motor.current.tapOnly,
     };
     // A press in the tools that is not on the dot is not ours.
     if (!stageRef.current?.contains(el) && !p.dot) return;
     press.current = p;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== p.id) return;
+      // Tap-only mode (06 §7) has no drags: a press that moves is still a tap when it lifts. Once
+      // it is on, a drag already under way moves no further (and lands nowhere, below).
+      if (p.tapOnly || motor.current.tapOnly) {
+        if (p.moved) setDragAt(null);
+        return;
+      }
       if (!p.moved && Math.hypot(ev.clientX - p.x0, ev.clientY - p.y0) > 8) {
         p.moved = true;
         if (p.mark !== null || p.dot) trace('drag', p.dot ? 'dot' : `mark-${p.mark}`);
@@ -305,9 +317,20 @@ export function FractionLineWidget({
       if (ev.pointerId !== p.id) return;
       cleanup();
       setDragAt(null);
+      // A drag that tap-only mode stopped mid-gesture lands nowhere: nothing changes.
+      if (p.moved && motor.current.tapOnly) {
+        if (p.mark !== null || p.dot) trace('drop', 'none');
+        return;
+      }
       const v = valueAtX(localX(ev.clientX));
       const y = localY(ev.clientY);
-      const onLine = y > -20 && y < stageH + 20 && v > -0.08 * max && v < max * 1.08;
+      // How far off the line a drop still lands on it, at the default snap distance 20 px above or
+      // below and 8% of the line past either end; both scale with the child's setting (06 §7). A
+      // tap keeps the defaults.
+      const r = motor.current.snapRadiusPx;
+      const reach = p.moved ? scaledReach(20, r) : 20;
+      const past = p.moved ? scaledReach(0.08, r) : 0.08;
+      const onLine = y > -reach && y < stageH + reach && v > -past * max && v < max * (1 + past);
       if (!p.moved) {
         if (p.mark !== null) {
           // Pins that overlap: of those under the fingertip, the nearest one.

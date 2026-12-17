@@ -56,6 +56,24 @@ export interface PlotTarget {
   height: number;
 }
 
+/**
+ * Every anchor's plot as the map draws it, in the container's px: where a dragged piece may land
+ * (#270). Unlike `offeredPlots` (tap targets, at least 64 px and spaced apart, so some plots get no
+ * button on a small map) none is left out, so a piece let go on a legal plot lands on that plot.
+ */
+export function plotRects(
+  anchors: readonly Plot[],
+  footprint: readonly [number, number],
+  map: SceneMap | null,
+): PlotTarget[] {
+  if (!map) return [];
+  return anchors.map((plot) => {
+    const b = plotBox(plot, footprint);
+    const at = map.point(b.x, b.y);
+    return { plot, left: at.left, top: at.top, width: b.w * map.scale, height: b.h * map.scale };
+  });
+}
+
 /** The plots offered: every anchor whose target keeps its gap from the ones already offered. */
 export function offeredPlots(
   anchors: readonly Plot[],

@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { scaledReach } from '../../interaction/snap';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
 import {
@@ -112,7 +113,10 @@ export function CompareLengthWidget({
   if (!model) throw new Error('compare-length has no engine model');
   const t = useNarrationText();
   const { say } = useSpeech();
-  const { speakOnTap, ageMode, tapOnly } = useUiPreferences();
+  const { speakOnTap, ageMode, tapOnly, snapRadiusPx } = useUiPreferences();
+  // The motor settings as they are now (06 §7): a press can outlive a change synced mid-gesture.
+  const motor = useRef({ tapOnly, snapRadiusPx });
+  motor.current = { tapOnly, snapRadiusPx };
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -223,6 +227,11 @@ export function CompareLengthWidget({
     const move = (ev: PointerEvent) => {
       const d = drag.current;
       if (!d || ev.pointerId !== d.pointer) return;
+      // Turned tap-only mid-press: the object moves no further (and lands nowhere, below).
+      if (motor.current.tapOnly) {
+        setSlide(null);
+        return;
+      }
       const dx = Math.max(-offsetPx, Math.min(maxDx, ev.clientX - d.x));
       if (!d.moved && Math.abs(ev.clientX - d.x) < 8) return;
       if (!d.moved) {
@@ -240,22 +249,36 @@ export function CompareLengthWidget({
       window.removeEventListener('pointercancel', up);
       drag.current = null;
       if (!d.moved) return;
+      // A cancelled gesture (the browser took the pointer back) is no drop: the object stays where
+      // it was before the press, lined up or not.
+      if (ev.type === 'pointercancel') {
+        setSlide(null);
+        trace('drop', 'none');
+        return;
+      }
       const dx = Math.max(-offsetPx, ev.clientX - d.x);
       setSlide(null);
       suppressClick.current = true;
       setTimeout(() => {
         suppressClick.current = false;
       }, 0);
+      if (motor.current.tapOnly) {
+        trace('drop', 'none');
+        return;
+      }
+      // How near the start line counts as on it: 0.6 of a unit at the default snap distance,
+      // scaled with the child's setting (06 §7), whichever way the object is moved.
+      const reach = scaledReach(unit * 0.6, motor.current.snapRadiusPx);
       if (back) {
-        // Pulled more than half a unit off the line: it goes back to where it started.
-        if (dx > unit * 0.6) {
+        // Pulled off the line beyond that reach: it goes back to where it started.
+        if (dx > reach) {
           trace('drop', 'back');
           slideBack(o);
         } else trace('drop', 'start');
         return;
       }
-      // Close to the start line (within half a unit): it lines up. Otherwise it slides back.
-      if (Math.abs(offsetPx + dx) <= unit * 0.6) {
+      // Close to the start line: it lines up. Otherwise it slides back.
+      if (Math.abs(offsetPx + dx) <= reach) {
         trace('drop', 'start');
         align(o);
       } else trace('drop', 'none');

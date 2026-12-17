@@ -1,5 +1,7 @@
 /** Pure geometry for drag-and-drop snapping (06 §4: snap to targets within 48 px). */
 
+import { DEFAULT_SNAP_RADIUS_PX } from '../tokens/tokens';
+
 export interface Point {
   x: number;
   y: number;
@@ -57,4 +59,13 @@ export function findSnapTarget<T extends string>(
 /** Where an element ends up after a drag delta: its rect moved by (dx, dy). */
 export function translateRect(r: Rect, dx: number, dy: number): Rect {
   return { left: r.left + dx, top: r.top + dy, width: r.width, height: r.height };
+}
+
+/**
+ * A widget's own drop reach, tuned for the default snap distance, scaled with the child's setting
+ * (06 §7): unchanged at 48 px, twice as far at 96 px. For drops whose reach is not a distance to a
+ * target's rect (a line's band, a start line, a fit in outline units).
+ */
+export function scaledReach(reachAtDefault: number, snapRadiusPx: number): number {
+  return (reachAtDefault * snapRadiusPx) / DEFAULT_SNAP_RADIUS_PX;
 }
