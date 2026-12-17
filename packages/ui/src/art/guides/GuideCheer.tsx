@@ -18,13 +18,18 @@ function CornerGuide({
   testId: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [spot, setSpot] = useState<GuideSpot>({ k: 1 });
+  // Hidden (still measured) until guideSpot has placed it: never painted over a control while the
+  // placement module loads. Each placement replaces the style, so it shows from the first one on;
+  // if the module never loads the guide stays hidden (the look-again cue still speaks).
+  const [spot, setSpot] = useState<GuideSpot>({ k: 1, visibility: 'hidden' });
   useLayoutEffect(() => {
     let live = true;
     let stop = () => {};
-    void import('./guideSpot').then((m) => {
-      if (live && ref.current) stop = m.guideSpot(ref.current, setSpot);
-    });
+    import('./guideSpot')
+      .then((m) => {
+        if (live && ref.current) stop = m.guideSpot(ref.current, setSpot);
+      })
+      .catch(() => {});
     return () => {
       live = false;
       stop();

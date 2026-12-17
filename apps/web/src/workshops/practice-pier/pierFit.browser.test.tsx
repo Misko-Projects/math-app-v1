@@ -3072,9 +3072,10 @@ function svgInk(svg: SVGSVGElement) {
 }
 
 // The guide's look at a wrong try (#34) stands at the stage's corner; on a widget with a control
-// there (CPS.09.t2's "↑") its painted box once covered the control's corner. Every template's
-// feedback state, kindergarten templates in K and the rest with their longest line, at 960 × 600,
-// 1180 × 820 and 1280 × 800: the guide's ink stays at least 4 px clear of every control's box.
+// there (CPS.09.t2's "↑") its painted box once covered the control's corner. The feedback state of
+// each format's first and last template and CPS.09.t2, K templates in K and the rest with their
+// longest line, at 960 × 600, 1180 × 820 and 1280 × 800: the guide is painted, and its ink stays
+// at least 4 px clear of every control's box.
 describe('the guide during feedback stays clear of every control (#36)', () => {
   const CONTROLS =
     'button, [role="button"], [role="slider"], input, select, a[href], [draggable="true"], .ni-draggable';
@@ -3082,6 +3083,10 @@ describe('the guide during feedback stays clear of every control (#36)', () => {
     const svg = document.querySelector<SVGSVGElement>('[data-testid="guide-think"] svg');
     if (!svg) return ['no guide'];
     const g = svgInk(svg);
+    // Hidden (display: none, or never placed) is a miss too: the guide must be there, clear.
+    const shown = svg.closest<HTMLElement>('[data-testid="guide-think"]');
+    if (!Number.isFinite(g.l) || (shown && getComputedStyle(shown).visibility === 'hidden'))
+      return ['guide not painted'];
     const out: string[] = [];
     for (const el of document.querySelectorAll<HTMLElement>(CONTROLS)) {
       if (el.closest('[aria-hidden="true"], [inert]')) continue;
@@ -3116,7 +3121,7 @@ describe('the guide during feedback stays clear of every control (#36)', () => {
     const cps = content.store.graph.templates['CPS.09.t2'];
     if (cps) sample.add(cps);
     for (const template of sample) {
-      if (ONLY && !ONLY.includes(template.format)) continue;
+      if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
       const item = engine.generateItem(template, 1);
       const k = ageModeOf(template) === 'k';
       // As in play: the item on screen, then a wrong try's feedback over it (the guide comes in).
@@ -3131,7 +3136,8 @@ describe('the guide during feedback stays clear of every control (#36)', () => {
     }
     console.info(`guide at ${viewport}: ${checked} feedback states, ${failing.length} overlap`);
     console.info(failing.join('\n'));
-    expect(checked).toBeGreaterThan(60);
+    // The whole sample unless VITE_FIT_ONLY narrows it to some formats or templates.
+    expect(checked).toBeGreaterThan(ONLY ? 0 : 60);
     expect(failing).toEqual([]);
   });
 });
