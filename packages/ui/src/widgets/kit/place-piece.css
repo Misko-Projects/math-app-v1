@@ -23,6 +23,11 @@
   display: flex;
   flex: none;
 }
+/* The edge's outer half stays inside the picture's box at 22 px too. */
+.ni-kplace > svg {
+  box-sizing: border-box;
+  padding: 1px;
+}
 .ni-kplace .ni-btt__icon-edge {
   stroke-width: 2.5px;
   vector-effect: non-scaling-stroke;

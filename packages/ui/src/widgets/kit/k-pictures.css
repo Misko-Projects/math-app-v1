@@ -10,6 +10,10 @@
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
+/* The spoken card's corner keeps its own strokes, scaled with the picture (spoken-card.css). */
+.ni-kpic [class^="ni-spoken__"] {
+  vector-effect: none;
+}
 .ni-kpic__pole {
   fill: var(--color-wood);
   stroke: var(--color-wood-deep);

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import './k-pictures.css';
+import './spoken-card.css';
 
 /**
  * Kindergarten mode's pictures for words a child cannot read (06 §3, #36): each stands where a
@@ -12,7 +13,9 @@ import './k-pictures.css';
  * - thumb-up / thumb-down: yes and no (never a tick: the tick is Check);
  * - rock / balloon: heavy and light; stick-long / stick-short: long and short;
  * - bucket / cup: holds more and holds less; sun / moon: morning and night;
- * - arrow-in / arrow-out: what goes into the machine and what comes out.
+ * - arrow-in / arrow-out: what goes into the machine and what comes out;
+ * - corner: the spoken card's corner (two felt sticks at a square corner, its square-corner mark),
+ *   the same paths moved to sit centred in the box (shape-sort's "3 corners" bin beside its 3).
  */
 export type KPic =
   | 'flag'
@@ -27,7 +30,8 @@ export type KPic =
   | 'sun'
   | 'moon'
   | 'arrow-in'
-  | 'arrow-out';
+  | 'arrow-out'
+  | 'corner';
 
 const THUMB = (
   <>
@@ -41,6 +45,13 @@ const THUMB = (
 const ARROW_DOWN = 'M15 3H25V15H32L20 27 8 15H15Z';
 
 const PICS: Record<KPic, ReactNode> = {
+  corner: (
+    <>
+      <path d="M9 9V31H31" className="ni-spoken__stick-edge" />
+      <path d="M9 9V31H31" className="ni-spoken__stick" />
+      <path d="M14 18H22V26" className="ni-spoken__mark" />
+    </>
+  ),
   flag: (
     <>
       <rect x="6.5" y="3" width="4" height="34" rx="2" className="ni-kpic__pole" />

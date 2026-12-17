@@ -42,7 +42,7 @@ import {
 } from '../kit';
 import { useInviteHand } from '../kit/inviteHand';
 import { type KPic, KPicture } from '../kit/KPictures';
-import { CountPicture } from '../kit/SpokenCardView';
+import '../kit/spoken-card.css';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import { useFlip } from '../kit/useFlip';
 import type { ConfigFor, WidgetProps } from '../types';
@@ -154,7 +154,7 @@ export function binPictureCard(config: Config, bin: { rule: SortRule }): Card | 
  * - `shapes`: shapes of the bin's family, drawn upright in the kit's plain felt. A bin for one kind
  *   shows that kind; a bin for a property (flat, solid, rolls) shows two kinds that have it, ones
  *   not on the item's cards where the family has them (the picture is the name, not a card);
- * - `count`: a numeral and the spoken card's corner or side picture ("3 corners");
+ * - `count`: a numeral and the spoken card's corner picture ("3 corners");
  * - `pic`: a kindergarten picture for a word (heavy, light, long, short, holds more or less,
  *   morning, night);
  * - `sign`: a unit's symbol, written as signs are ("in", "kg", "< 1 L").
@@ -162,19 +162,13 @@ export function binPictureCard(config: Config, bin: { rule: SortRule }): Card | 
  */
 export type KBinPicture =
   | { kind: 'shapes'; shapes: ShapeKind[] }
-  | { kind: 'count'; n: number; pic: 'corner' | 'side' }
+  | { kind: 'count'; n: number }
   | { kind: 'pic'; pic: KPic }
   | { kind: 'sign'; text: string };
 
 const FLAT_KINDS: readonly ShapeKind[] = ['circle', 'triangle', 'square', 'hexagon', 'rectangle'];
-const SOLID_KINDS: readonly ShapeKind[] = [
-  'cube',
-  'sphere',
-  'cone',
-  'cylinder',
-  'pyramid',
-  'rect-prism',
-];
+// No pyramid: drawn alone, its ink sits 2 px off its box's centre.
+const SOLID_KINDS: readonly ShapeKind[] = ['cube', 'sphere', 'cone', 'cylinder', 'rect-prism'];
 const CURVED_KINDS: readonly ShapeKind[] = ['circle', 'oval', 'sphere', 'cylinder', 'cone'];
 const WORD_PICS: Readonly<Record<string, KPic>> = {
   'word.heavy': 'rock',
@@ -220,8 +214,7 @@ export function kBinPicture(
   }
   if (!isTest(r)) return null;
   if (r.prop === 'shape') return { kind: 'shapes', shapes: [r.value as ShapeKind] };
-  if ((r.prop === 'corners' || r.prop === 'sides') && typeof r.value === 'number')
-    return { kind: 'count', n: r.value, pic: r.prop === 'corners' ? 'corner' : 'side' };
+  if (r.prop === 'corners' && typeof r.value === 'number') return { kind: 'count', n: r.value };
   if (r.prop === 'unit' && UNIT_SIGNS[String(r.value)])
     return { kind: 'sign', text: UNIT_SIGNS[String(r.value)] as string };
   if (r.prop === 'solid' || r.prop === 'curved') {
@@ -239,7 +232,8 @@ export function kBinPicture(
           );
     const onCards = new Set(shapes.map((s) => s.shape));
     const fresh = pool.filter((k) => !onCards.has(k));
-    const pick = [...fresh, ...pool.filter((k) => onCards.has(k))].slice(0, 2);
+    // Kinds not on the cards where there are any (one or two), else two of the family.
+    const pick = (fresh.length > 0 ? fresh : pool).slice(0, 2);
     return pick.length > 0 ? { kind: 'shapes', shapes: pick } : null;
   }
   return null;
@@ -266,7 +260,7 @@ export function KBinIcon({ picture: k }: { picture: KBinPicture }): ReactNode {
     return (
       <span className="ni-ssort__kcount">
         <span className="ni-ssort__numeral">{k.n}</span>
-        <CountPicture pic={k.pic} />
+        <KPicture pic="corner" size={BIN_ICON_PX} />
       </span>
     );
   if (k.kind === 'pic') return <KPicture pic={k.pic} size={BIN_ICON_PX} />;

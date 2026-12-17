@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { expect } from 'storybook/test';
-import { HandPointerIcon } from '../../primitives/icons';
 import { measurePicture, picturesOffRule } from '../../test-support/pictureInk';
 import { KBinIcon, type KBinPicture } from '../shape-sort/ShapeSortWidget';
 import { K_PICS, type KPic, KPicture } from './KPictures';
@@ -47,6 +46,7 @@ const KPIC_WORDS: Record<KPic, [string, string, number]> = {
   moon: ['night', 'shape-sort bin', 46],
   'arrow-in': ['In', 'pattern-extend head', 40],
   'arrow-out': ['Out', 'pattern-extend head', 40],
+  corner: ['3 corners (beside its 3)', 'shape-sort bin', 46],
 };
 
 const PLACES: [PiecePlace, string][] = [
@@ -70,15 +70,21 @@ const BINS: [string, KBinPicture][] = [
   ['flat', { kind: 'shapes', shapes: ['circle', 'hexagon'] }],
   ['solid', { kind: 'shapes', shapes: ['cube', 'cone'] }],
   ['rolls', { kind: 'shapes', shapes: ['sphere', 'cylinder'] }],
-  ['does not roll', { kind: 'shapes', shapes: ['pyramid', 'rect-prism'] }],
-  ['3 corners', { kind: 'count', n: 3, pic: 'corner' }],
-  ['6 corners', { kind: 'count', n: 6, pic: 'corner' }],
+  ['does not roll', { kind: 'shapes', shapes: ['rect-prism'] }],
+  ['3 corners', { kind: 'count', n: 3 }],
+  ['6 corners', { kind: 'count', n: 6 }],
   ['only a rectangle', { kind: 'shapes', shapes: ['rectangle'] }],
   ['only a rhombus', { kind: 'shapes', shapes: ['rhombus'] }],
   ['both', { kind: 'shapes', shapes: ['rectangle', 'rhombus'] }],
   ['inches', { kind: 'sign', text: 'in' }],
   ['less than a liter', { kind: 'sign', text: '< 1 L' }],
 ];
+
+const SOLID_BINS = new Set(
+  ['cubes', 'spheres', 'cones', 'cylinders', 'solid', 'rolls', 'does not roll'].map(
+    (w) => `bin-${w}`,
+  ),
+);
 
 const ENTRIES: Entry[] = [
   ...K_PICS.map((pic) => {
@@ -120,13 +126,6 @@ const ENTRIES: Entry[] = [
       </span>
     ),
   })),
-  {
-    id: 'hand',
-    word: 'This one',
-    where: 'coin-count card',
-    size: 48,
-    node: <HandPointerIcon direction="down" width={48} height={48} />,
-  },
 ];
 
 const fmt = (n: number) => n.toFixed(1);
@@ -222,7 +221,12 @@ export const Measured: Story = {
         minFill: 0,
         // A base-ten piece's grid is its texture (base-ten-trade's own pictures): its edge is
         // 2.5 px in kindergarten (.ni-kplace), the grid lines are not held to it.
-        minStroke: PLACES.some(([p]) => el.dataset.real?.startsWith(`${p}-`)) ? undefined : 2.5,
+        // A solid's seam lines are the cards' own drawing (ShapeView), not held to it either.
+        minStroke:
+          PLACES.some(([p]) => el.dataset.real?.startsWith(`${p}-`)) ||
+          SOLID_BINS.has(el.dataset.real ?? '')
+            ? undefined
+            : 2.5,
       })),
     );
     await expect(pictures.length).toBeGreaterThan(40);

@@ -327,7 +327,7 @@ const PICS: Record<
   },
 };
 
-export function CountPicture({ pic }: { pic: Exclude<CountPic, 'rectangle' | 'square'> }) {
+function CountPicture({ pic }: { pic: Exclude<CountPic, 'rectangle' | 'square'> }) {
   const { w, h, body } = PICS[pic];
   return (
     <svg
