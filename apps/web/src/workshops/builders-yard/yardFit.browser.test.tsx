@@ -62,26 +62,6 @@ const LONG = payOrder({ glass: 5, beam: 5 });
 const RIGHT = { kind: 'right', say: 'fb.correct.1' } as const;
 const AGAIN = { kind: 'again', say: 'fb.retry' } as const;
 
-/**
- * The yard templates the pier's portrait list tracks for its room at 800 × 1280, in both modes
- * (#183, #260). The test fails if the pier's list changes for a yard template, so the two never
- * drift apart: a fix that retires one there (#261, #262) removes it here.
- */
-const UPRIGHT_ALLOWED: ReadonlySet<string> = new Set([
-  'MEA.02.t1',
-  'MEA.03.t1',
-  'MEA.03.t2',
-  'MEA.03.t3',
-  'MEA.06.t1',
-  'MEA.06.t2',
-  'MEA.09.t1',
-  'MEA.11.t1',
-  'MEA.14.t1',
-  'MEA.14.t2',
-  'MEA.22.t1',
-  'MEA.22.t3',
-]);
-
 /** The kinds that break the room (not the pieces' or the targets' size). */
 const ROOM_KINDS: ReadonlySet<FitKind> = new Set([
   'scroll-width',
@@ -89,6 +69,22 @@ const ROOM_KINDS: ReadonlySet<FitKind> = new Set([
   'nested-scroll',
   'outside',
 ]);
+
+/**
+ * Whether the pier's portrait list (#260) tracks this template breaking its room at 800 × 1280 in
+ * this mode, on any seed: the one list, so a fix that retires its format's block there (#261,
+ * #262) holds the yard to the room too.
+ */
+function uprightAllowed(templateId: string, mode: AgeMode): boolean {
+  return Object.values(PORTRAIT_FIT_TRACKED).some((entries) =>
+    (entries ?? []).some(
+      (e) =>
+        e.template === templateId &&
+        e.mode === mode &&
+        e.breaks.some((b) => b.kinds.some((k) => ROOM_KINDS.has(k))),
+    ),
+  );
+}
 
 beforeAll(async () => {
   content = await loadContent();
@@ -289,19 +285,8 @@ function sizesOf(template: ItemTemplate): GeneratedItem[] {
 }
 
 describe("the Builder's Yard's allowances (#32 W10)", () => {
-  it("names exactly the yard templates the pier's portrait list tracks for its room, in both modes", () => {
-    const ids = new Set(hosted().map((t) => t.id));
-    const tracked = Object.values(PORTRAIT_FIT_TRACKED)
-      .flatMap((entries) => entries ?? [])
-      .filter((e) => ids.has(e.template))
-      .filter((e) => e.breaks.some((b) => b.kinds.some((k) => ROOM_KINDS.has(k))));
-    for (const mode of MODES) {
-      expect(
-        [...new Set(tracked.filter((e) => e.mode === mode).map((e) => e.template))].sort(),
-        mode,
-      ).toEqual([...UPRIGHT_ALLOWED].sort());
-    }
-    // None on the pier's grade 1+ list either.
+  it("has none of its own: upright, only what the pier's portrait list tracks; landscape, none", () => {
+    // None on the pier's landscape grade 1+ list.
     for (const t of hosted()) {
       expect(fitAllowance(t, '960x600'), t.id).toBeFalsy();
       expect(fitAllowance(t, '1280x800'), t.id).toBeFalsy();
@@ -325,7 +310,7 @@ describe.each(VIEWPORTS)("the Builder's Yard fits its formats at %s (#32 W10)", 
         ).toBe(true);
       const failing: string[] = [];
       for (const template of templates) {
-        const allowed = viewport === '800x1280' && UPRIGHT_ALLOWED.has(template.id);
+        const allowed = viewport === '800x1280' && uprightAllowed(template.id, ageMode);
         for (const item of sizesOf(template)) {
           const what = `${template.id} seed ${item.seed} (${ageMode})`;
           show(item, ageMode);

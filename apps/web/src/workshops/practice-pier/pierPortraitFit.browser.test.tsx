@@ -10,7 +10,7 @@
 // The scenario checks the harness exports (a full mat, the longest hint after a miss, rotation with
 // a partial answer) run here on one widget each; a widget's own fix adds its cases in its own file.
 import * as engine from '@number-island/engine';
-import type { GeneratedItem, ItemTemplate } from '@number-island/shared';
+import type { GeneratedItem, ItemTemplate, ResponseValue } from '@number-island/shared';
 import type { AgeMode } from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -32,6 +32,7 @@ import {
   pressPadKey,
   renderCase,
   SEEDS,
+  SLACK_PX,
   seedsFor,
   settle,
   setupFitHarness,
@@ -116,6 +117,8 @@ describe(`portrait sweep at ${PORTRAIT_VIEWPORT} (#260)`, () => {
         'portrait screens that break what pierPortraitFitTracking.ts does not list',
       ).toEqual([]);
       expect(stale, 'listed portrait screens that fit now: retire them').toEqual([]);
+      // A filter that matches nothing must not pass as a sweep.
+      expect(fit + tracked, 'portrait screens played').toBeGreaterThan(0);
       expect(
         takeStyleConflictWarnings(),
         'React style-conflict warnings during the sweep (a shorthand with its longhand)',
@@ -146,6 +149,33 @@ const tradeCount = (column: string) =>
   document.querySelectorAll(`.ni-btt__mat [data-piece^="${column}-"]`).length;
 
 describe('the scenario checks at 800x1280 (#260)', () => {
+  it("the audit's case: Check on MDA.07.t1 seed 4 in grade 1+ is laid out past the room and drawn cut off", async () => {
+    const c: FitCase = {
+      template: 'MDA.07.t1',
+      seed: 4,
+      mode: 'g1-up',
+      viewport: PORTRAIT_VIEWPORT,
+    };
+    const { m } = await renderCase(c);
+    const edge = m.check;
+    expect(edge, "Check's edge, measured").toBeDefined();
+    if (!edge?.painted) throw new Error('Check is not drawn at all');
+    // Bounds and painted edge from the same frame, the stage unscrolled: Check's box reaches past
+    // the room, and the stage paints only the part inside it.
+    expect(edge.scrollTop, 'the stage is not scrolled').toBe(0);
+    expect(edge.beyondRoomPx, "px of Check's box past the room").toBeGreaterThan(SLACK_PX);
+    expect(edge.bounds.bottom - edge.painted.bottom, 'px of Check not drawn').toBeGreaterThan(
+      SLACK_PX,
+    );
+    expect(edge.clippedPx).toBeCloseTo(edge.bounds.bottom - edge.painted.bottom, 1);
+    expect(edge.clippedPx).toBeCloseTo(edge.beyondRoomPx, 0);
+    // The control check names it, and the screen breaks on exactly what the list tracks.
+    expect(m.outside.controls).toContain('Check');
+    expect(m.outside.px).toBeGreaterThanOrEqual(edge.clippedPx);
+    expect(kindsOf(m)).toEqual(['scroll-height', 'outside']);
+    expect(trackedKinds(c.template, c.mode, c.seed)).toEqual(['scroll-height', 'outside']);
+  });
+
   // Each scenario's kinds as measured on main: a later fix that makes it fit changes its line
   // here in the same change, as for the sweep's tracking list.
   it('a full mat: base-ten-trade 999 split to its caps (PV.16.t2, grade 1+)', async () => {
@@ -167,11 +197,22 @@ describe('the scenario checks at 800x1280 (#260)', () => {
       mode: 'g1-up',
       viewport: PORTRAIT_VIEWPORT,
     };
-    const { item, line, m } = await checkAfterMiss(c, async () => {
+    const { item, line, response, bubble, m } = await checkAfterMiss(c, async () => {
       await pressPadKey(wrongDigit(itemOf(c)));
     });
+    // Check sent the wrong try, and it is wrong.
+    expect(response, 'what Check sent').toEqual({
+      kind: 'number',
+      value: Number(wrongDigit(item)),
+    });
+    expect(engine.checkResponse(item, response as ResponseValue).correct).toBe(false);
     expect(line, 'the item has a hint or solution line').toBeDefined();
     expect(document.querySelector('[data-look-again="true"]'), 'the look-again cue').not.toBeNull();
+    // The bubble says the line, all of it painted, none of its words cut off.
+    expect(bubble?.expected, 'the line has words').not.toBe('');
+    expect(bubble?.text, "the bubble's words").toBe(bubble?.expected);
+    expect(bubble?.clippedPx, 'px of the bubble clipped').toBe(0);
+    expect(bubble?.wordsClippedPx, "px of the bubble's words cut off").toBe(0);
     // The wrong try is still on the widget under the line.
     expect(widgetState()).toContain(wrongDigit(item));
     expect(findings(m)).toEqual([]);
@@ -192,10 +233,11 @@ describe('the scenario checks at 800x1280 (#260)', () => {
   > = {
     // The K trading widget keeps the layout it chose for the first mat until the room changes.
     // After the room changes it plans again for 18 ones, where K's 80 px parts fit no arrangement,
-    // and takes grade 1's sizes and two steps (the owner's 64 px exception names 960 × 600 only):
-    // its step buttons are 64 px in portrait and back at 1280 × 800. The pad is a different
-    // element in each layout, so the key that had focus is unmounted and focus falls to the page;
-    // the typed answer and the mat are kept. The base-ten-trade layout work is #263.
+    // and takes grade 1's sizes (the owner's 64 px exception names 960 × 600 only): its buttons
+    // are 64 px in portrait and back at 1280 × 800, where it lays the tray out beside the mat
+    // instead of in two steps. The pad is a different element in each layout, so the key that
+    // had focus is unmounted and focus falls to the page; the typed answer, the mat and the tray
+    // are kept. The base-ten-trade layout work is #263.
     'MDA.07.t1': {
       lost: [
         'at 800x1280: focus moved from button "4" to body',
@@ -205,6 +247,21 @@ describe('the scenario checks at 800x1280 (#260)', () => {
       back: ['small: target 64 px (ni-btn)'],
     },
   };
+
+  /**
+   * The trading tray's waiting pieces by place (`pending-<place>`), as drawn: the operand still to
+   * be added. The answer step leaves them undrawn, so the rotation check's state leaves them out;
+   * the trading case compares them on the pieces step itself, before and after.
+   */
+  const trayCounts = () => {
+    const counts = new Map<string, number>();
+    for (const el of document.querySelectorAll<HTMLElement>('[data-piece^="pending-"]')) {
+      const place = (el.dataset.piece ?? '').replace(/-\d+$/, '');
+      counts.set(place, (counts.get(place) ?? 0) + 1);
+    }
+    return JSON.stringify([...counts].sort());
+  };
+  let trayBefore = '';
 
   it.each([
     // A typed digit on the number pad: the entry, the focused key.
@@ -220,6 +277,7 @@ describe('the scenario checks at 800x1280 (#260)', () => {
         if (!trade) throw new Error('no tens-to-ones trade');
         await userEvent.click(trade);
         await settle('MDA.07.t1');
+        trayBefore = trayCounts();
         // A short room shows the mat and the pad in two steps: Next brings the pad.
         const next = document.querySelector<HTMLElement>(
           '.ni-btt__stepbtn[data-cue="next"] button',
@@ -251,6 +309,20 @@ describe('the scenario checks at 800x1280 (#260)', () => {
       expect(findings(from?.m as FitMeasurement), 'landscape before').toEqual([]);
       expect(kindsOf(to?.m as FitMeasurement), 'portrait').toEqual([...known.portrait]);
       expect(findings(back?.m as FitMeasurement), 'landscape after').toEqual([...known.back]);
+      if (template === 'MDA.07.t1') {
+        // The operand still waiting in the tray came through too: the same pieces wait in it as
+        // before the rotation. Back at 1280 x 800 the widget lays the tray out beside the mat
+        // (its grade 1 sizes); were it two steps again, its pieces step would show the tray.
+        expect(trayBefore, 'pieces waiting before the rotation').not.toBe('[]');
+        const close = document.querySelector<HTMLElement>(
+          '.ni-btt__stepbtn[data-cue="back"] button',
+        );
+        if (close) {
+          await userEvent.click(close);
+          await settle(template);
+        }
+        expect(trayCounts(), 'pieces waiting after the rotation').toBe(trayBefore);
+      }
     },
   );
 });

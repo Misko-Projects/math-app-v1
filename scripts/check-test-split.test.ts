@@ -51,6 +51,10 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
       (m[1] ?? '').split(',').map(Number),
     );
     expect(seeds.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(ci).toMatch(/VITE_FIT_SEEDS: \$\{\{ matrix\.portrait \}\}/);
+    // The step's own env: the shard's seeds, and the local filters (VITE_FIT_ONLY, VITE_FIT_CASES)
+    // empty, so each shard plays every template on its seeds.
+    expect(ci).toMatch(
+      /VITE_FIT_SEEDS: \$\{\{ matrix\.portrait \}\}\n(?: +#.*\n)* +VITE_FIT_ONLY: ""\n +VITE_FIT_CASES: ""\n +run: pnpm exec vitest run --project web-fit -t "\$FIT_PORTRAIT"/,
+    );
   });
 });

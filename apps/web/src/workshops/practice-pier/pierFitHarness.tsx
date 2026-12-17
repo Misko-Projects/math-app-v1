@@ -31,7 +31,12 @@
 //   template-and-seed pairs in the sweeps that honour it.
 
 import * as engine from '@number-island/engine';
-import type { GeneratedItem, ItemTemplate, StimulusSpec } from '@number-island/shared';
+import type {
+  GeneratedItem,
+  ItemTemplate,
+  ResponseValue,
+  StimulusSpec,
+} from '@number-island/shared';
 import { type AgeMode, IconButton, icons, planLine, UiProvider } from '@number-island/ui';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, beforeAll } from 'vitest';
@@ -73,7 +78,11 @@ export const SEEDS = ((import.meta.env.VITE_FIT_SEEDS as string | undefined) ?? 
  * While working on a widget: `VITE_FIT_ONLY=number-pad,dot-flash` checks only those formats (or
  * template ids: `VITE_FIT_ONLY=TIM.03.t2,MON.07.t1`).
  */
-export const ONLY = (import.meta.env.VITE_FIT_ONLY as string | undefined)?.split(',');
+export const ONLY: string[] | undefined = (() => {
+  // Empty (CI's portrait step sets it so): no filter.
+  const raw = import.meta.env.VITE_FIT_ONLY as string | undefined;
+  return raw ? raw.split(',') : undefined;
+})();
 /** `VITE_FIT_SHOTS=ADD.01.t4,…` saves a screenshot of those templates beside this file. */
 export const SHOTS = (import.meta.env.VITE_FIT_SHOTS as string | undefined)?.split(',') ?? [];
 /** #17 slice 7a's big-number rows: up to six digits, grouped (the Brick Factory plays them). */
@@ -117,8 +126,11 @@ export const groveTally = (lit: number) => {
 export let content: AppContent;
 export let host: HTMLDivElement;
 export let root: Root;
-/** The key of the item on screen; a new item takes the next. */
-export const fitState = { shown: 0 };
+/**
+ * The key of the item on screen (a new item takes the next), and what the screen's Check sent
+ * (`onResponse`), oldest first.
+ */
+export const fitState: { shown: number; responses: ResponseValue[] } = { shown: 0, responses: [] };
 
 /** Registers the harness's setup: once, at the top level of a test file. */
 export function setupFitHarness(): void {
@@ -300,7 +312,9 @@ export function show(
         onHint={placementBoxes === undefined ? () => {} : undefined}
         onReplayPrompt={() => {}}
         onClosePicture={() => {}}
-        onResponse={() => {}}
+        onResponse={(r) => {
+          fitState.responses.push(r);
+        }}
         onInteract={() => {}}
       />
     </UiProvider>,
@@ -334,13 +348,14 @@ const beyond = (r: Box, area: Box) =>
   Math.max(area.left - r.left, area.top - r.top, r.right - area.right, r.bottom - area.bottom);
 
 /**
- * What of an element is painted: its border box clipped by every ancestor that clips its content
- * (any `overflow` but visible, or `contain: paint`) and by the window. Null when nothing is.
+ * What of an element is painted: its border box (or `rect`, such as its text's own box) clipped
+ * by every ancestor that clips its content (any `overflow` but visible, or `contain: paint`) and
+ * by the window. Null when nothing is.
  * (An ancestor's clip is its padding box. Out-of-flow escapes, such as a fixed child of a
  * non-transformed ancestor, are not modelled: no control in a widget is fixed.)
  */
-export function paintedBox(el: Element): Box | null {
-  const box = boxOf(el.getBoundingClientRect());
+export function paintedBox(el: Element, rect: DOMRect = el.getBoundingClientRect()): Box | null {
+  const box = boxOf(rect);
   for (let a = el.parentElement; a; a = a.parentElement) {
     const cs = getComputedStyle(a);
     const paint = /paint|strict|content/.test(cs.contain);
@@ -1079,24 +1094,84 @@ export async function checkFullMat(
   return { item, m };
 }
 
+/** The bubble's line as drawn: its words, and how much of the bubble and of its words is cut off. */
+export interface BubbleMeasurement {
+  /** The bubble's words as rendered (empty when it shows no words, as in kindergarten mode). */
+  text: string;
+  /** The words the line should say (`planLine`). */
+  expected: string;
+  /** Px of the bubble's box an ancestor or the window clips (0: all of it is painted). */
+  clippedPx: number;
+  /**
+   * Px of the words' own drawn box (their text range, wherever it overflows to) an ancestor or the
+   * window clips: words cut off at the screen's edge or under a clipping parent.
+   */
+  wordsClippedPx: number;
+}
+
+/** How far `painted` falls short of `bounds`, the most of the four sides (all of it: null). */
+const shortfall = (bounds: Box, painted: Box | null) =>
+  painted
+    ? Math.max(
+        painted.left - bounds.left,
+        painted.top - bounds.top,
+        bounds.right - painted.right,
+        bounds.bottom - painted.bottom,
+      )
+    : Math.max(bounds.right - bounds.left, bounds.bottom - bounds.top);
+
+function measureBubble(line: SpokenLine | undefined): BubbleMeasurement | null {
+  const bubble = document.querySelector<HTMLElement>('.ni-bubble[data-tone="sun"]');
+  if (!bubble || !line) return null;
+  const words = bubble.querySelector<HTMLElement>('.ni-bubble__text');
+  let wordsClipped = 0;
+  if (words) {
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const r = range.getBoundingClientRect();
+    wordsClipped = shortfall(boxOf(r), paintedBox(words, r));
+  }
+  return {
+    text: words?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    expected:
+      planLine(content.narration, line.say, line.vars)?.text.replace(/\s+/g, ' ').trim() ?? '',
+    clippedPx: over(shortfall(boxOf(bubble.getBoundingClientRect()), paintedBox(bubble))),
+    wordsClippedPx: over(wordsClipped),
+  };
+}
+
 /**
- * The item after a wrong try: `miss` leaves the child's answer on the widget, then the screen shows
- * the look-again cue and the longest hint or solution line the item can put in the bubble, the
- * widget keeping its state (06 §6). Measured with that line on screen.
+ * The item after a wrong try: `miss` leaves the child's answer on the widget and Check sends it
+ * (the response is returned), then the screen shows the look-again cue and the longest hint or
+ * solution line the item can put in the bubble, the widget keeping its state (06 §6). Measured
+ * with that line on screen, the bubble's words and their fit with it.
  */
 export async function checkAfterMiss(
   c: FitCase,
   miss: () => Promise<void> = async () => {},
-): Promise<{ item: GeneratedItem; line: SpokenLine | undefined; m: FitMeasurement }> {
+): Promise<{
+  item: GeneratedItem;
+  line: SpokenLine | undefined;
+  /** What Check sent for the wrong try (undefined: it sent nothing). */
+  response: ResponseValue | undefined;
+  bubble: BubbleMeasurement | null;
+  m: FitMeasurement;
+}> {
   const { item } = await renderCase(c);
   await miss();
   await settle(c.template);
+  fitState.responses.length = 0;
+  const check = stageEl()?.querySelector<HTMLElement>('.ni-check button, button.ni-check');
+  if (!check) throw new Error(`${c.template}: no Check to send the wrong try`);
+  await userEvent.click(check);
+  await settle(c.template);
+  const response = fitState.responses.at(-1);
   const line = longestLine(item);
   show(item, c.mode, { line }, undefined, true);
   const stage = await settle(c.template);
   const m = measureScreen(stage, item, c.mode);
   emitMeasurement(c, m, 'after a miss');
-  return { item, line, m };
+  return { item, line, response, bubble: measureBubble(line), m };
 }
 
 /**

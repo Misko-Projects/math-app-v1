@@ -162,6 +162,9 @@ jobs:
       - if: matrix.portrait
         env:
           VITE_FIT_SEEDS: ${{ matrix.portrait }}
+          # Empty: the local filters play every template on the shard's seeds, whatever else sets them.
+          VITE_FIT_ONLY: ""
+          VITE_FIT_CASES: ""
         run: pnpm exec vitest run --project web-fit -t "$FIT_PORTRAIT"
   # 04 §8 simulated-learner harness on the content as it is. A job of its own, next to `verify`:
   # with the full K–1 catalog the two no longer fit one 15-minute job on a slow runner (#84).
