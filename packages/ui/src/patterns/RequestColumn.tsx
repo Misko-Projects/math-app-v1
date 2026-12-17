@@ -485,12 +485,14 @@ function RequestCard({
         data-family={ghost ? undefined : (family ?? undefined)}
         onClick={onPick}
       >
-        {/* Where a press picks (#269): the bubble, and the row under it short of the speaker's
-            corner, which keeps 12 px of air round the speaker that does nothing (06 §4). The
-            button itself takes no press; these take them for it. Drawn as nothing. */}
+        {/* Where a press picks (#269): the bubble, the row under it short of the speaker's
+            column, what lies under the speaker, and a family's place row; they keep 12 px of air
+            round the speaker that does nothing (06 §4). The button itself takes no press; these
+            take them for it. Drawn as nothing. */}
         <span className="ni-card__hit" data-hit="bubble" aria-hidden="true" />
         <span className="ni-card__hit" data-hit="row" aria-hidden="true" />
         <span className="ni-card__hit" data-hit="below" aria-hidden="true" />
+        <span className="ni-card__hit" data-hit="place" aria-hidden="true" />
         {bubble}
         <span className="ni-card__row" data-card-row="">
           <span className="ni-card__band">{friend}</span>

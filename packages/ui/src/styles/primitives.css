@@ -1800,14 +1800,29 @@ button.ni-number {
   inset: calc(-1 * var(--card-air)) calc(var(--target-icon) + var(--card-air)) 0 0;
   border-radius: 0 0 0 28px;
 }
+/* Under the speaker, the whole width, from the air below it to the row's foot: a row taller than
+   the speaker (a place's caption on two lines, a Ten Turtle family) picks there too. The speaker
+   stands at the row's top (a family's, centred on it); a row no taller than the speaker and its
+   air leaves this area no height. */
+.ni-card__hit[data-hit="below"] {
+  grid-row: 2 / 3;
+  inset: calc(var(--card-band) + var(--card-air)) 0 0 0;
+  border-radius: 0 0 28px 28px;
+}
+.ni-card[data-turtles] .ni-card__hit[data-hit="below"] {
+  top: calc(50% + var(--card-band) / 2 + var(--card-air));
+}
 /* A Ten Turtle family with a place: the place's own row under the speaker's, the whole width,
    from the air under the speaker. Other cards have no row there. */
-.ni-card__hit[data-hit="below"] {
+.ni-card__hit[data-hit="place"] {
   display: none;
 }
 .ni-card[data-turtles]:has(.ni-card__place) .ni-card__hit[data-hit="below"] {
+  border-radius: 0;
+}
+.ni-card[data-turtles]:has(.ni-card__place) .ni-card__hit[data-hit="place"] {
   display: block;
-  grid-row: 3 / -1;
+  grid-row: 3 / 4;
   inset: calc(var(--card-air) - 12px) 0 0 0;
   border-radius: 0 0 28px 28px;
 }

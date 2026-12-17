@@ -7,14 +7,17 @@
 // - R1: the speaker is a whole target (80 px in kindergarten, 64 from grade 1), and so is the
 //   pick's room beside it;
 // - R2: hit testing (`document.elementFromPoint`) finds the speaker at its centre and just inside
-//   each edge, nothing at all in the air around it toward the card, and the pick everywhere else
-//   on the card (its rounded corners aside). What the pick takes and what the speaker takes stand
+//   each edge, nothing at all in the air around it toward the card (left, above and below), and
+//   the pick everywhere else on the card (its rounded corners aside), under the speaker too when
+//   a wrapped caption makes the row taller than it. What the pick takes and what the speaker takes stand
 //   at least 12 px apart (06 §4), also while the speaker is pressed (its squish keeps an
 //   invisible margin, `.ni-btn:active::after`);
 // - R3: real presses: the speaker's centre and edges only speak, a press in the air between them
-//   does nothing (no hear, no pick, no hover on either), and only the pick starts the job;
+//   does nothing (no hear, no pick, no hover on either), and only the pick starts the job, also
+//   20 px under the speaker when the card goes on there;
 // - R4: the keyboard: Tab reaches the pick and then its speaker, card after card; Enter and Space
-//   press each, with the focus ring showing and the names unchanged.
+//   press each, with the focus ring showing and the names unchanged. "More" is pressed with Enter:
+//   the focus lands on the first card it shows, whose pick and speaker answer Enter and Space.
 // No allowance: the air is counted in whole px between the px each side takes, so it can only
 // read short. Runs with the other fit checks (`web-fit`).
 
@@ -75,6 +78,8 @@ const CARDS = [
   card('Tens', tens, many(4, 'brick')),
   card('TensAt', tens, many(5, 'stone'), 'brick-factory'),
   card('Tower', starfish, ['decor/sandcastle'], 'puzzle-tower'),
+  // A place whose caption wraps from grade 1, so the row runs taller than the speaker.
+  card('Wren', crab, many(4, 'stone'), 'weigh-station'),
 ];
 
 let root: Root | null = null;
@@ -187,8 +192,14 @@ function cardProblems(li: HTMLElement, mode: (typeof MODES)[number], what: strin
     const hit = hitAt(li, x, y);
     if (hit !== 'replay') out.push(`${what}: the speaker's ${where} finds ${hit}`);
   }
-  // The air toward the card: left of the speaker and above it, nothing at all.
+  // The air toward the card: left of the speaker, above it and below it, nothing at all.
   for (let d = 1; d < GAP; d += 1) {
+    for (const x of [s.left + 4, cx, s.right - 4]) {
+      if (s.bottom + d >= c.bottom) continue;
+      const hit = hitAt(li, x, s.bottom + d);
+      if (hit !== 'none' && hit !== 'out')
+        out.push(`${what}: ${d} px below the speaker (x ${f(x - c.left)}) finds ${hit}`);
+    }
     for (const y of [s.top + 4, cy, s.bottom - 4]) {
       const hit = hitAt(li, s.left - d, y);
       if (hit !== 'none' && hit !== 'out')
@@ -213,9 +224,14 @@ function cardProblems(li: HTMLElement, mode: (typeof MODES)[number], what: strin
   settle();
   if (pressed.least < GAP)
     out.push(`${what}: the pick takes a px ${f(pressed.least)} px from the pressed speaker`);
-  // The pick everywhere else: every 6 px over the card, its rounded corners and the air round
-  // the speaker aside.
-  const zone = { left: s.left - GAP - 4, top: s.top - GAP - 4, right: c.right, bottom: c.bottom };
+  // The pick everywhere else: every 6 px over the card, its rounded corners and the speaker with
+  // its air (16 px left, above and below it, out to the card's right edge) aside.
+  const zone = {
+    left: s.left - GAP - 4,
+    top: s.top - GAP - 4,
+    right: c.right,
+    bottom: s.bottom + GAP + 4,
+  };
   for (let y = c.top + 1; y < c.bottom - 1; y += 6)
     for (let x = c.left + 1; x < c.right - 1; x += 6) {
       const inX = Math.min(x - c.left, c.right - x) < CORNER;
@@ -290,10 +306,15 @@ async function pressProblems(li: HTMLElement, what: string): Promise<string[]> {
     ['the speaker’s top edge', cx, s.top + 3, 'hear'],
     ['the air left of the speaker', s.left - GAP / 2, cy, 'nothing'],
     ['the air above the speaker', cx, s.top - GAP / 2, 'nothing'],
+    ['the air below the speaker', cx, s.bottom + GAP / 2, 'nothing'],
+    ['20 px under the speaker', cx, s.bottom + 20, 'pick'],
     ['the bubble', (b.left + b.right) / 2, (b.top + b.bottom) / 2, 'pick'],
     ['the friend', box(li).left + 40, cy, 'pick'],
   ];
+  const c = box(li);
   for (const [where, x, y, expected] of presses) {
+    // Only where the card goes on (under a speaker at the card's foot there is no card).
+    if (y >= c.bottom - 2) continue;
     const got = await pressAt(li, x, y);
     const want = {
       pick: expected === 'pick' ? [id] : [],
@@ -352,6 +373,52 @@ async function keyProblems(what: string): Promise<string[]> {
   return out;
 }
 
+/** R4 after "more": Enter turns the page, the focus lands on the first card it shows, and its
+ * pick and its speaker answer Enter and Space. */
+async function moreProblems(more: HTMLElement, before: Set<string>, what: string) {
+  const out: string[] = [];
+  more.focus();
+  calls.pick.length = 0;
+  calls.hear.length = 0;
+  await userEvent.keyboard('{Enter}');
+  await until(() => cards().some((li) => !before.has(idOf(li))), 'the next page');
+  await frames(4);
+  settle();
+  const first = cards()[0];
+  const pick = first?.querySelector<HTMLElement>('button.ni-card__pick');
+  const speaker = first?.querySelector<HTMLElement>('.ni-card__speaker button');
+  if (!first || !pick || !speaker) return [`${what}: no card after "more"`];
+  if (calls.pick.length + calls.hear.length > 0)
+    out.push(`${what}: "more" started ${JSON.stringify(calls)}`);
+  if (document.activeElement !== pick) {
+    out.push(`${what}: after "more" the focus is on ${document.activeElement?.className}`);
+    return out;
+  }
+  const id = idOf(first);
+  for (const [i, el] of [pick, speaker].entries()) {
+    if (i === 1) await userEvent.keyboard('{Tab}');
+    if (document.activeElement !== el) {
+      out.push(`${what}: Tab after "more" reaches ${document.activeElement?.className}`);
+      return out;
+    }
+    if (!el.matches(':focus-visible') || getComputedStyle(el).outlineStyle === 'none')
+      out.push(`${what}: no focus ring on the ${i === 0 ? 'pick' : 'speaker'} after "more"`);
+    for (const key of ['{Enter}', ' ']) {
+      calls.pick.length = 0;
+      calls.hear.length = 0;
+      await userEvent.keyboard(key);
+      await frames(2);
+      const got = { pick: [...calls.pick], hear: [...calls.hear] };
+      const want = i === 0 ? { pick: [id], hear: [] } : { pick: [], hear: [id] };
+      if (JSON.stringify(got) !== JSON.stringify(want))
+        out.push(
+          `${what}: ${key === ' ' ? 'Space' : 'Enter'} on the ${i === 0 ? 'pick' : 'speaker'} after "more" started ${JSON.stringify(got)}`,
+        );
+    }
+  }
+  return out;
+}
+
 describe('a request card keeps its speaker apart from its pick at', () => {
   for (const [w, h] of VIEWPORTS)
     it(`${w}x${h}, both modes, every kind of card and every page`, async () => {
@@ -375,8 +442,9 @@ describe('a request card keeps its speaker apart from its pick at', () => {
             failing.push(...cardProblems(li, mode, what), ...(await pressProblems(li, what)));
           }
           const more = document.querySelector<HTMLElement>('[data-testid="requests-more"] button');
-          if (!more) break;
-          await userEvent.click(more);
+          // "More" goes round to the first again: every card shown, the round is done.
+          if (!more || seen.size >= CARDS.length) break;
+          failing.push(...(await moreProblems(more, seen, `${w}x${h} ${mode} page ${pageNo + 1}`)));
         }
         if (seen.size < CARDS.length)
           failing.push(`${w}x${h} ${mode}: only ${[...seen].join(', ')} shown`);
