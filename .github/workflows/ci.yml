@@ -32,9 +32,17 @@ env:
   # except the kindergarten-mode sweep (FIT_K), which `stories (fit K)` runs on seeds 1 and 2.
   # FIT_K also names the Rhythm Orchard's and the Puzzle Tower's sweeps (their own items, seeds
   # unused): fit A and fit B take 10 to 13 of their 15 minutes, fit K about 8 (measured 2026-12;
-  # the Puzzle Tower adds about 1).
+  # the Puzzle Tower adds about 1). Since #260 the kindergarten sweep plays two viewports, not
+  # three: its 800 x 1280 pass moved to the portrait sweep (FIT_PORTRAIT).
   FIT_SPLIT: "every template fits the pier at|the feedback flow fits the pier at|Road Crew fits its formats at|Lantern Grove fits its formats at|Ten-Boat Dock fits its formats at|Treasure Beach fits its formats at|Brick Factory fits its formats at|Garden Terraces fits its formats at|the Bakery fits its formats at|the Market fits its formats at|the Clock Tower fits its formats at|the Builder.s Yard fits its formats at|the Weigh Station fits its formats at"
   FIT_K: "in kindergarten mode, every grade 1 to 3 template fits the pier at|the Rhythm Orchard fits its formats at|the Puzzle Tower fits its formats at|the Collection Book fits at"
+  # The portrait fit tests (#260, pierPortraitFit.browser.test.tsx): the sweep (every template at
+  # 800 x 1280 in its own mode and every grade 1 to 3 template in kindergarten mode), its scenario
+  # checks and the style-conflict check. The `stories (portrait …)` entries run them, three seeds
+  # each, so seeds 1 to 9 are all played (scripts/check-test-split.test.ts holds the entries to
+  # exactly 1 to 9); the seedless checks run once, with seed 1. Kindergarten mode at 800 x 1280 left
+  # the fit K sweep with it, and the seedless checks stay out of fit B (18 of its 20 minutes on main).
+  FIT_PORTRAIT: "portrait fit at 800x1280"
 
 jobs:
   verify:
@@ -83,6 +91,9 @@ jobs:
   # - `seeds …`: every template on seeds 2 to 9, two seeds a job. Other seeds draw other numbers
   #   and layouts, and some templates fit their first item but not others (#35). About 78 s a
   #   seed a viewport, so two seeds take about 5 minutes.
+  # - `portrait …`: the portrait fit tests (FIT_PORTRAIT, #260): the sweep on three seeds each, both
+  #   of its passes (own mode, kindergarten mode), and the seedless checks in the seed 1 entry. About
+  #   8.5 minutes each (measured 2026-12-17).
   # Before 2026-12 the entries were `stories (1)`, `stories (2)` (ui-stories and web-fit sharded
   # together), `stories (2,3,4,5)` and `stories (6,7,8,9)`.
   # It runs in the pinned Playwright image (see PLAYWRIGHT_IMAGE): Chromium, its libraries and its
@@ -118,6 +129,13 @@ jobs:
             seeds: "6,7"
           - part: seeds 8,9
             seeds: "8,9"
+          # The portrait sweep (FIT_PORTRAIT), three seeds a job.
+          - part: portrait 1,2,3
+            portrait: "1,2,3"
+          - part: portrait 4,5,6
+            portrait: "4,5,6"
+          - part: portrait 7,8,9
+            portrait: "7,8,9"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -135,7 +153,7 @@ jobs:
       - if: matrix.fit == 'A'
         run: pnpm exec vitest run --project web-fit -t "$FIT_SPLIT"
       - if: matrix.fit == 'B'
-        run: pnpm exec vitest run --project web-fit -t "^(?!.*($FIT_SPLIT|$FIT_K))"
+        run: pnpm exec vitest run --project web-fit -t "^(?!.*($FIT_SPLIT|$FIT_K|$FIT_PORTRAIT))"
       - if: matrix.fit == 'K'
         env:
           VITE_FIT_SEEDS: "1,2"
@@ -144,6 +162,13 @@ jobs:
         env:
           VITE_FIT_SEEDS: ${{ matrix.seeds }}
         run: pnpm exec vitest run --project web-fit -t 'every template fits the pier'
+      - if: matrix.portrait
+        env:
+          VITE_FIT_SEEDS: ${{ matrix.portrait }}
+          # Empty: the local filters play every template on the shard's seeds, whatever else sets them.
+          VITE_FIT_ONLY: ""
+          VITE_FIT_CASES: ""
+        run: pnpm exec vitest run --project web-fit -t "$FIT_PORTRAIT"
   # 04 §8 simulated-learner harness on the content as it is. A job of its own, next to `verify`:
   # with the full K–1 catalog the two no longer fit one 15-minute job on a slow runner (#84).
   # It is not a required check by name; the required `e2e` job needs it and fails, never skips,

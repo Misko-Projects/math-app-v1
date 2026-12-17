@@ -2,7 +2,8 @@
 // CI `stories (ui 2/2)`: proves that the `stories` entries of .github/workflows/ci.yml together run
 // every test of the two browser projects, each test once. The ui-stories project is sharded by
 // file (`--shard=1/2`, `--shard=2/2`); the web-fit file is split by test name (`-t "$FIT_SPLIT"`,
-// the kindergarten sweep `-t "$FIT_K"`, and the negative lookahead of both). For each project this lists the whole project
+// the kindergarten sweep `-t "$FIT_K"`, the portrait sweep `-t "$FIT_PORTRAIT"`, and the negative
+// lookahead of all three). For each project this lists the whole project
 // and each part with `vitest list`, and fails unless the parts are disjoint and their union is
 // exactly the whole (same count, same names). Needs Chromium (the browser projects collect their
 // tests in it), so it runs in a stories job, not in `verify`.
@@ -53,7 +54,10 @@ function list(args) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const split = process.env.FIT_SPLIT;
   const fitK = process.env.FIT_K;
-  if (!split || !fitK) throw new Error('FIT_SPLIT or FIT_K is not set (they come from ci.yml env)');
+  const fitPortrait = process.env.FIT_PORTRAIT;
+  if (!split || !fitK || !fitPortrait) {
+    throw new Error('FIT_SPLIT, FIT_K or FIT_PORTRAIT is not set (they come from ci.yml env)');
+  }
   const checks = [
     {
       project: 'ui-stories',
@@ -68,8 +72,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       whole: ['--project', 'web-fit'],
       parts: {
         'fit A': ['--project', 'web-fit', '-t', split],
-        'fit B': ['--project', 'web-fit', '-t', complement(`${split}|${fitK}`)],
+        'fit B': ['--project', 'web-fit', '-t', complement(`${split}|${fitK}|${fitPortrait}`)],
         'fit K': ['--project', 'web-fit', '-t', fitK],
+        // The portrait entries run the same tests, each on its own seeds.
+        portrait: ['--project', 'web-fit', '-t', fitPortrait],
       },
     },
   ];
