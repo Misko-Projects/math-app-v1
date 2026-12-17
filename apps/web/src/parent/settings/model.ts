@@ -155,7 +155,7 @@ export function snapChoices(stored: number): Choice<number>[] {
 
 /** The words of the try-it area under the motor settings (nothing in it is saved). */
 export const MOTOR_PREVIEW = {
-  title: 'Try it',
+  title: (name: string) => `Try ${name}’s settings`,
   note: 'Nothing here is saved.',
   drag: 'Drag the pebble to the ring. Let go inside the dashed line and it lands; farther away, it goes back.',
   tap: 'Tap the pebble, then tap the ring. Dragging moves nothing.',

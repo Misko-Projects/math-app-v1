@@ -191,6 +191,7 @@ function ChildPanel({
             onChange={(n) => set('snap distance', { snapRadiusPx: n as number })}
           />
           <MotorPreview
+            childName={child.name}
             tapOnly={value.tapOnly}
             snapRadiusPx={shownSnapRadius(value.snapRadiusPx)}
           />
