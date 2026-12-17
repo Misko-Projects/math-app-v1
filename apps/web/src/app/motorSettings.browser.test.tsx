@@ -466,18 +466,20 @@ describe('each child’s motor settings in play (06 §7, #270)', () => {
     expect(filled()).toEqual(dropped);
   });
 
+  /** Ben's settings changed underneath the screen (as a sync would), then seen by it. */
+  const setBen = async (tapOnly: boolean) => {
+    await app?.store.putSettings({
+      key: settingsKey(BEN),
+      value: { ...defaultChildSettings('2'), snapRadiusPx: RADIUS, tapOnly },
+    });
+    await until(
+      () => (document.querySelector('.ni-root[data-tap-only="true"]') !== null) === tapOnly,
+      `Ben with tap-only ${tapOnly}`,
+    );
+    await frames(4);
+  };
+
   it('a press held while tap-only arrives by sync becomes no drag (decorating, a custom widget)', async () => {
-    const setBen = async (tapOnly: boolean) => {
-      await app?.store.putSettings({
-        key: settingsKey(BEN),
-        value: { ...defaultChildSettings('2'), snapRadiusPx: RADIUS, tapOnly },
-      });
-      await until(
-        () => (document.querySelector('.ni-root[data-tap-only="true"]') !== null) === tapOnly,
-        `Ben with tap-only ${tapOnly}`,
-      );
-      await frames(4);
-    };
     try {
       await showChild(BEN);
 
@@ -524,6 +526,43 @@ describe('each child’s motor settings in play (06 §7, #270)', () => {
       pointer('pointerup', dot, at.x, at.y, id2, 0);
       await frames(4);
       expect(line.querySelector('.ni-fline__dot--on')).toBeNull();
+    } finally {
+      await setBen(false);
+    }
+  });
+
+  it('a press begun in tap-only stays a tap when dragging returns mid-press (review round 2)', async () => {
+    try {
+      await showChild(BEN);
+      await setBen(true);
+      const line = document.querySelector('[data-testid="fraction-line"]') as HTMLElement;
+      const stage = (line.querySelector('.ni-fline__stage') as HTMLElement).getBoundingClientRect();
+      const at = { x: stage.left + stage.width * 0.75, y: stage.top + stage.height / 2 };
+      const drag = async (beforeMove?: () => Promise<void>) => {
+        const dot = line.querySelector('[data-dot]') as HTMLElement;
+        const d0 = center(dot);
+        const id = ++pointerSeq;
+        pointer('pointerdown', dot, d0.x, d0.y, id, 1);
+        await frames(2);
+        await beforeMove?.();
+        for (let i = 1; i <= 10; i++) {
+          const x = d0.x + ((at.x - d0.x) * i) / 10;
+          const y = d0.y + ((at.y - d0.y) * i) / 10;
+          pointer('pointermove', dot, x, y, id, 1);
+          await frame();
+        }
+        pointer('pointerup', dot, at.x, at.y, id, 0);
+        await frames(4);
+      };
+      // Pressed with tap-only on; dragging comes back before the finger moves. The dot stays home.
+      await drag(() => setBen(false));
+      expect(line.querySelector('.ni-fline__dot--on')).toBeNull();
+      // A fresh press, now that dragging is on, drags the dot onto the line.
+      await drag();
+      await until(
+        () => line.querySelector('.ni-fline__dot--on') !== null,
+        'the dot dragged onto the line',
+      );
     } finally {
       await setBen(false);
     }

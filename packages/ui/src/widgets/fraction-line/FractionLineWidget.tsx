@@ -290,6 +290,8 @@ export function FractionLineWidget({
       mark: markEl ? Number(markEl.getAttribute('data-mark')) : null,
       dot: dotEl !== null,
       moved: false,
+      /** Begun in tap-only mode: it stays a tap, even if dragging is turned on before it lifts. */
+      tapOnly: motor.current.tapOnly,
     };
     // A press in the tools that is not on the dot is not ours.
     if (!stageRef.current?.contains(el) && !p.dot) return;
@@ -298,7 +300,7 @@ export function FractionLineWidget({
       if (ev.pointerId !== p.id) return;
       // Tap-only mode (06 §7) has no drags: a press that moves is still a tap when it lifts. Once
       // it is on, a drag already under way moves no further (and lands nowhere, below).
-      if (motor.current.tapOnly) {
+      if (p.tapOnly || motor.current.tapOnly) {
         if (p.moved) setDragAt(null);
         return;
       }

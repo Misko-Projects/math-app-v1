@@ -249,6 +249,13 @@ export function CompareLengthWidget({
       window.removeEventListener('pointercancel', up);
       drag.current = null;
       if (!d.moved) return;
+      // A cancelled gesture (the browser took the pointer back) is no drop: the object stays where
+      // it was before the press, lined up or not.
+      if (ev.type === 'pointercancel') {
+        setSlide(null);
+        trace('drop', 'none');
+        return;
+      }
       const dx = Math.max(-offsetPx, ev.clientX - d.x);
       setSlide(null);
       suppressClick.current = true;

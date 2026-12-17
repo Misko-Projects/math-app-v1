@@ -86,4 +86,26 @@ describe('where a dragged piece lands (dropPlot)', () => {
     expect(dropPlot(rects, { left: l.left - 20, top: l.top + 4 }, 48)).toEqual(left);
     expect(dropPlot(rects, { left: l.left - 49, top: l.top + 4 }, 48)).toBeNull();
   });
+
+  it('a wide piece lands on the plot whose middle is nearest, where footprints overlap', () => {
+    // A two-cell blanket with three legal anchors in a row: each footprint covers its neighbour's
+    // first cell, so a finger is on two at once. The first and third are offered as buttons.
+    const map: SceneMap = { scale: 0.5, point: (x, y) => ({ left: x * 0.5, top: y * 0.5 }) };
+    const anchors: Plot[] = [
+      [2, 2],
+      [3, 2],
+      [4, 2],
+    ];
+    expect(offeredPlots(anchors, [2, 1], map).map((t) => t.plot)).toEqual([
+      [2, 2],
+      [4, 2],
+    ]);
+    const rects = plotRects(anchors, [2, 1], map);
+    const third = rects[2] as PlotTarget;
+    const nearThird = { left: third.left + third.width / 2 - 5, top: third.top + third.height / 2 };
+    expect(dropPlot(rects, nearThird, 48)).toEqual([4, 2]);
+    const middle = rects[1] as PlotTarget;
+    const nearMiddle = { left: middle.left + middle.width / 2 + 5, top: middle.top + 4 };
+    expect(dropPlot(rects, nearMiddle, 48)).toEqual([3, 2]);
+  });
 });

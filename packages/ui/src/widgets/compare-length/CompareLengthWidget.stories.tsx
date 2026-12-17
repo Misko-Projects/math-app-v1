@@ -964,6 +964,51 @@ export const StartLineReachAtDefaultSnap: Story = {
   },
 };
 
+/**
+ * A cancelled pull is no drop (review round 2): at the nearest snap distance (24 px, 0.3 units) a
+ * lined-up rope pulled 0.45 units off the line, the gesture then cancelled by the browser, stays
+ * on the line. Only a finger lifted beyond the reach sends it back.
+ */
+export const StartLineCancelledPullAtNarrowSnap: Story = {
+  parameters: { ui: { snapRadiusPx: 24 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const o = () => obj(root, 'obj-0');
+    const u = unitPx(root);
+    o().focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(o()).toHaveAttribute('data-start', '0');
+    await new Promise((res) => setTimeout(res, 700));
+    const r = o().getBoundingClientRect();
+    const x0 = r.left + r.width / 2;
+    const y = r.top + 10;
+    const at = (x: number, buttons: number): PointerEventInit => ({
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerId: 270,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: x,
+      clientY: y,
+      button: 0,
+      buttons,
+    });
+    o().dispatchEvent(new PointerEvent('pointerdown', at(x0, 1)));
+    for (let i = 1; i <= 6; i++) {
+      o().dispatchEvent(new PointerEvent('pointermove', at(x0 + (0.45 * u * i) / 6, 1)));
+      await new Promise((res) => requestAnimationFrame(res));
+    }
+    o().dispatchEvent(new PointerEvent('pointercancel', at(x0 + 0.45 * u, 0)));
+    await new Promise((res) => setTimeout(res, 700));
+    await expect(o()).toHaveAttribute('data-start', '0');
+    const trace = traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`);
+    await expect(trace.filter((t) => t.startsWith('undo') || t.startsWith('drop'))).toEqual([
+      'drop:none',
+    ]);
+  },
+};
+
 const boundRopes: Config = {
   ...orderAligned,
   aligned: false,

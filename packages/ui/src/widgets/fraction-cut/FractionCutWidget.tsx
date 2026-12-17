@@ -658,6 +658,8 @@ export function FractionCutWidget({
       y: e.clientY,
       knife,
       moved: false,
+      /** Begun in tap-only mode: it stays a tap, even if dragging is turned on before it lifts. */
+      tapOnly: tapOnlyNow.current,
     };
     swipe.current = sw;
     const move = (ev: PointerEvent) => {
@@ -665,7 +667,12 @@ export function FractionCutWidget({
       sw.x = ev.clientX;
       sw.y = ev.clientY;
       // Tap-only mode (06 §7) has no swipe: a press that moves is still a tap when it lifts.
-      if (!sw.moved && !tapOnlyNow.current && Math.hypot(sw.x - sw.x0, sw.y - sw.y0) > 12) {
+      if (
+        !sw.moved &&
+        !sw.tapOnly &&
+        !tapOnlyNow.current &&
+        Math.hypot(sw.x - sw.x0, sw.y - sw.y0) > 12
+      ) {
         sw.moved = true;
         trace('drag', knife !== null ? `knife-${knife}` : 'shape');
       }

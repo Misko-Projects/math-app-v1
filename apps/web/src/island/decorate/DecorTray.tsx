@@ -13,7 +13,7 @@ import type { Plot } from '@number-island/shared';
 import {
   DECOR_DESIGN,
   decorArtFor,
-  findSnapTarget,
+  distanceToRect,
   IconButton,
   ISLAND_LAYOUT,
   icons,
@@ -162,19 +162,31 @@ function itemAt(items: readonly DecorItem[], x: number, y: number): DecorItem | 
 /**
  * The plot a piece let go at `point` lands on: the nearest legal plot (as drawn, in the layer's px;
  * `plotRects`) within `snapRadiusPx` of the finger, a plot the finger is on always first. The same
- * rule as the shared drag primitive (`findSnapTarget`, 06 §4). Null when none is in reach.
+ * rule as the shared drag primitive (`findSnapTarget`, 06 §4). A piece wider than one cell has
+ * footprints that overlap their neighbours', so the finger can be on several at once: of those
+ * equally near, the one whose middle is nearest the finger. Null when none is in reach.
  */
 export function dropPlot(
   targets: readonly PlotTarget[],
   point: { left: number; top: number },
   snapRadiusPx: number,
 ): Plot | null {
-  const id = findSnapTarget(
-    { x: point.left, y: point.top },
-    targets.map((t, i) => ({ id: String(i), rect: t })),
-    snapRadiusPx,
-  );
-  return id === null ? null : (targets[Number(id)]?.plot ?? null);
+  const p = { x: point.left, y: point.top };
+  const reach = Math.max(0, snapRadiusPx);
+  let best: PlotTarget | null = null;
+  let bestEdge = Number.POSITIVE_INFINITY;
+  let bestMiddle = Number.POSITIVE_INFINITY;
+  for (const t of targets) {
+    const edge = distanceToRect(p, t);
+    if (edge > reach) continue;
+    const middle = Math.hypot(p.x - (t.left + t.width / 2), p.y - (t.top + t.height / 2));
+    if (edge < bestEdge || (edge === bestEdge && middle < bestMiddle)) {
+      best = t;
+      bestEdge = edge;
+      bestMiddle = middle;
+    }
+  }
+  return best?.plot ?? null;
 }
 
 /**
