@@ -105,4 +105,13 @@ describe('drag surfaces honour the motor settings (06 §7, #270)', () => {
       for (const line of c.text.split('\n').filter((l) => /\bgrab\.start\(/.test(l)))
         expect(line, c.path).toMatch(/!\s*[\w.]*tapOnly/);
   });
+
+  it('a press on a shared-primitive piece never starts a text selection', () => {
+    // In tap-only play the drag handler stands aside; without this a mouse press-and-drag selected
+    // text and scrolled the page (the e2e parent-motor-settings spec shows it in a real browser).
+    const css = readFileSync(join(root, 'packages/ui/src/styles/primitives.css'), 'utf8');
+    const rule = /\n\.ni-draggable \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/\buser-select:\s*none;/);
+    expect(rule).toMatch(/-webkit-user-select:\s*none;/);
+  });
 });
