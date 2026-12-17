@@ -102,8 +102,8 @@ const PILE_TOP = 2;
 /** Under the glyph: the hand's finger above its tip (about 8 px) and the tip's 1 px inside. */
 const PILE_FINGER = 9;
 /**
- * A tall area (#261): px the measure leaves free across the area's width, so it never reaches the
- * room's edge (the audit's portrait sketch still ran 4 px wide on MEA.22.t3).
+ * A tall area (#261): px the measure leaves free across the area's width, so it stays clear of
+ * the room's edges (8 px a side) rather than touching them.
  */
 const TALL_SLACK = 16;
 /**
@@ -213,14 +213,16 @@ export function MeasureLengthWidget({
   // Beside the measure: the piles and "take one back" (target-sized, with their gaps).
   const piles = laying && !drawnUnits ? units.length : 0;
   const sideW = piles > 0 && !tall ? (piles + 1) * (MIN_TARGET_PX[ageMode] + 16) + 16 : 0;
-  // The measure's own width (its padding is outside it). Stacked, units are laid across the whole
-  // width: the drop zone's padding and the root's (8 px a side) come off it, with TALL_SLACK spare.
+  // The measure's own width (its padding is outside it). With nothing beside it (stacked, or units
+  // drawn on the picture: MEA.22.t3), units are laid across the whole width: the drop zone's padding
+  // and the root's (8 px a side) come off it, and stacked, TALL_SLACK spare. (Taking 44 px there
+  // ran MEA.22.t3 4 px past a 1024 × 768 room, #261.)
   const trackW = Math.max(
     240,
     Math.min(
       1000,
-      tall && laying
-        ? (avail?.width ?? 1100) - 16 - ZONE_PAD - ZONE_PAD_LEFT - TALL_SLACK
+      laying && (tall || sideW === 0)
+        ? (avail?.width ?? 1100) - 16 - ZONE_PAD - ZONE_PAD_LEFT - (tall ? TALL_SLACK : 0)
         : (avail?.width ?? 1100) - sideW - 24 - (laying ? ZONE_PAD + ZONE_PAD_LEFT - 12 : 0),
     ),
   );
@@ -1060,6 +1062,7 @@ export function MeasureLengthWidget({
       data-two-ruler={twoRuler ? 'true' : undefined}
       data-tier={tier}
       data-compact={compact ? 'true' : undefined}
+      data-entry={inchParts ? 'parts' : undefined}
       data-tall={tall ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       style={

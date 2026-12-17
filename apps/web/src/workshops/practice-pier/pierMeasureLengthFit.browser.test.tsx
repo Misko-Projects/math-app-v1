@@ -5,7 +5,8 @@
 // 1 to 9; the measure-length block of pierPortraitFitTracking.ts is retired), and here the states
 // the issue names: the start, laying by taps with a gap, taking one back, a completed measurement,
 // the longest hint after a miss and a turn of the tablet with a partial measurement. The landscape
-// layout is checked unchanged at 960 × 600 and 1280 × 800.
+// layout is checked unchanged at 960 × 600 and 1280 × 800, and every measure-length screen keeps
+// its controls 12 px apart in both orientations (MEA.21's whole-inch keys sat 8 px apart).
 //
 // CI: the portrait describe runs in the portrait jobs (its name matches FIT_PORTRAIT), the landscape
 // one in `stories (fit K)` (its name matches FIT_K's "layout fit at").
@@ -182,6 +183,63 @@ function scaleIssues(item: GeneratedItem): string[] {
   return issues;
 }
 
+/** What a child taps on a measure-length screen: keys, pick cards and chips, piles, boxes, Check. */
+const CONTROLS = [
+  'button',
+  '[role="button"]',
+  '[role="slider"]',
+  '.ni-pick',
+  '.ni-pad__key',
+  '.ni-boxentry__box',
+  '.ni-mlen__pile',
+];
+
+/**
+ * Pairs of independent controls (neither inside the other) closer than the 12 px gap of 06 §4,
+ * by their bounding boxes: the gap is the larger of the horizontal and vertical clearances.
+ */
+function gapIssues(): string[] {
+  const r = root();
+  if (!r) return ['no widget'];
+  const all = [...r.querySelectorAll<HTMLElement>(CONTROLS.join(', '))];
+  const own = all.filter((e) => !all.some((o) => o !== e && o.contains(e)));
+  const name = (e: HTMLElement) => e.getAttribute('aria-label') ?? e.textContent?.trim() ?? '?';
+  const issues: string[] = [];
+  for (let i = 0; i < own.length; i += 1) {
+    for (let j = i + 1; j < own.length; j += 1) {
+      const a = (own[i] as HTMLElement).getBoundingClientRect();
+      const b = (own[j] as HTMLElement).getBoundingClientRect();
+      const gap = Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+      if (gap < 12 - 0.5) {
+        issues.push(
+          `"${name(own[i] as HTMLElement)}" and "${name(own[j] as HTMLElement)}" ${gap.toFixed(1)} px apart`,
+        );
+      }
+    }
+  }
+  return issues;
+}
+
+/** Every measure-length template, MEA.21 (whole inches and a part) among them. */
+const allTemplates = () =>
+  Object.values(content.store.graph.templates)
+    .filter((t: ItemTemplate) => t.format === 'measure-length')
+    .map((t) => t.id)
+    .sort();
+
+/** The 12 px gap on every measure-length screen (seed 1) at `viewport` in both modes. */
+async function gapsAt(viewport: string): Promise<string[]> {
+  expect(allTemplates()).toEqual(expect.arrayContaining(['MEA.21.t1', 'MEA.21.t2']));
+  const out: string[] = [];
+  for (const mode of MODES) {
+    for (const template of allTemplates()) {
+      const { m } = await renderCase({ template, seed: 1, mode, viewport });
+      for (const f of [...findings(m), ...gapIssues()]) out.push(`${template} ${mode}: ${f}`);
+    }
+  }
+  return out;
+}
+
 /** How many of unit `u` fit the object (whole: every laying item's units do). */
 const fitsOf = (c: Config, u: LengthUnit) =>
   u === c.unit ? objectUnits(c) : (lengthIn(c, u) ?? Number.NaN);
@@ -339,19 +397,20 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
+    it("every measure-length screen in both modes keeps its controls 12+ px apart: MEA.21's whole-inch keys and part chips, piles, keys and Check", async () => {
+      expect(await gapsAt(PORTRAIT_VIEWPORT)).toEqual([]);
+    });
+
     it('tap-only play: no measure-length template draws the sliding ruler (its only touch path is a drag), on seeds 1 to 9', () => {
-      const templates = Object.values(content.store.graph.templates).filter(
-        (t: ItemTemplate) => t.format === 'measure-length',
-      );
-      expect(templates.length).toBeGreaterThan(10);
+      expect(allTemplates().length).toBeGreaterThan(10);
       const sliding: string[] = [];
-      for (const t of templates) {
+      for (const id of allTemplates()) {
         for (let seed = 1; seed <= 9; seed += 1) {
-          const item = itemOf({ template: t.id, seed });
+          const item = itemOf({ template: id, seed });
           // The widget slides its ruler on the concrete tier of `read` (MeasureLengthWidget
           // `rulerAdjustable`); every other measure-length screen is played by taps or keys.
           if (item.tier === 'concrete' && configOf(item).mode === 'read') {
-            sliding.push(`${t.id} seed ${seed}`);
+            sliding.push(`${id} seed ${seed}`);
           }
         }
       }
@@ -368,8 +427,16 @@ function measureNow(item: GeneratedItem, mode: AgeMode) {
 // ---------- landscape (`stories (fit K)`) ----------
 
 describe.runIf(SEEDS.includes(1))(
-  "measure-length layout fit at 960x600 and 1280x800, the audit's cases unchanged (#261)",
+  "measure-length layout fit at 960x600, 1024x768 and 1280x800, the audit's cases unchanged, controls 12 px apart (#261)",
   () => {
+    // MEA.21's whole-inch keys sat 8 px apart, and 2 px from the part chips at 960 × 600.
+    it.for(['960x600', '1024x768', '1280x800'] as const)(
+      "at %s, every measure-length screen in both modes fits and keeps its controls 12+ px apart: MEA.21's whole-inch keys and part chips, piles, keys and Check",
+      async (viewport) => {
+        expect(await gapsAt(viewport)).toEqual([]);
+      },
+    );
+
     it.for(['960x600', '1280x800'] as const)(
       'at %s in both modes: the piles beside the measure, Check beside the keys, everything fits',
       async (viewport) => {
