@@ -12,6 +12,7 @@ import { paint } from '../../art/core/paint';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { HandPointerIcon } from '../../primitives/icons';
+import { MIN_TARGET_PX, TARGET_GAP_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
 import {
   CheckButton,
@@ -32,6 +33,7 @@ import {
   usePadEntry,
   useRoomy,
   useSubmitGuard,
+  useWidgetRoom,
 } from '../kit';
 import { ClockLens, handPositions, LensRing, lensLeader } from '../kit/ClockLens';
 import type { ConfigFor, WidgetProps } from '../types';
@@ -65,6 +67,14 @@ export const LENS_ROOMY_PX = 196;
 
 type Config = ConfigFor<'clock-read'>;
 type Option = { id: string; label: string; speak?: string };
+
+/**
+ * The typed-time pad's height with kindergarten keys: four rows of 80 px keys, each with its 4 px
+ * ledge, 12 px apart (kit `ni-padarea--compact`): 372 px. In a landscape area shorter than this
+ * (960 × 600's, 366 px) the keys are 78 px, the owner's named exception (06 §4); wherever the area
+ * holds this pad (1024 × 768 and up), they stay 80 px.
+ */
+export const K_PAD_TALL_PX = 4 * (MIN_TARGET_PX.k + 4) + 3 * TARGET_GAP_PX;
 
 const BOXES: PadBox[] = [
   { id: 'hours', maxDigits: 2 },
@@ -327,6 +337,9 @@ export function ClockReadWidget({
   // The guide's hand for a child step (kit `useInviteHand`): under the invited choice or typed box. The
   // demo's point-hour / point-minute hand above is different: it rests ON a hand of the clock.
   const rootRef = useRef<HTMLDivElement | null>(null);
+  // An area too short for the kindergarten pad (K_PAD_TALL_PX): its keys take the exception.
+  const room = useWidgetRoom(rootRef);
+  const padTight = room !== null && room.height < K_PAD_TALL_PX;
   const invitedBoxId = invitedBox >= 0 ? (BOXES[invitedBox]?.id ?? '') : '';
   const { hand: inviteHand, rootStyle: handRootStyle } = useInviteHand(
     rootRef,
@@ -531,6 +544,7 @@ export function ClockReadWidget({
         areaRef.current = el;
       }}
       data-roomy={roomy ? 'true' : undefined}
+      data-pad-tight={padTight ? 'true' : undefined}
       data-lens={config.lens ? 'true' : undefined}
       style={handRootStyle}
     >

@@ -13,6 +13,8 @@ import {
   GAP,
   MIN_CELL,
   numeralPx,
+  OUTLINE_PAD,
+  OUTLINE_PAD_TIGHT,
   planPuzzle,
   puzzleGeometry,
   tagPx,
@@ -359,6 +361,42 @@ describe('puzzle-grid in the smallest area (906 × 373)', () => {
     expect(cells['sum-triangle']).toBeLessThan(80);
     const nine = { ...LARGEST['sum-triangle'], palette: numbers(9) };
     expect(plan(nine, 'k').cell).toBeGreaterThanOrEqual(80);
+  });
+
+  it('in kindergarten mode a four-row shape draws its outline closer before its boxes go under 80 px (Refs #268)', () => {
+    const shape = LARGEST['shape-fill'];
+    expect(shape.rows).toBe(4);
+    // 960 × 600's kindergarten area is 366 px tall: 4 × 80 + 3 × 12 = 356 px of boxes, and the
+    // usual outline (9 px a side) makes 374, the close one (5 px a side) 366.
+    const short = { w: ROOM.w, h: 366 };
+    const k = plan(shape, 'k', short);
+    expect(k.fits).toBe(true);
+    expect(k.cell).toBe(80);
+    expect(k.outlinePad).toBe(OUTLINE_PAD_TIGHT);
+    expect(k.size.h).toBeLessThanOrEqual(short.h);
+    // Every box stays 12 px from the next, and inside the outline's pad.
+    const boxes = Object.values(k.geometry.cells);
+    for (const b of boxes) {
+      expect(b.x).toBeGreaterThanOrEqual(OUTLINE_PAD_TIGHT);
+      expect(b.y).toBeGreaterThanOrEqual(OUTLINE_PAD_TIGHT);
+      expect(b.y + b.h).toBeLessThanOrEqual(k.geometry.h - OUTLINE_PAD_TIGHT);
+    }
+    const ys = [...new Set(boxes.map((b) => b.y))].sort((a, b) => a - b);
+    expect(ys.slice(1).map((y, i) => y - (ys[i] as number) - 80)).toEqual([GAP, GAP, GAP]);
+    // Room for the usual outline: it keeps it, at 80 px or more.
+    const roomy = plan(shape, 'k', { w: ROOM.w, h: 374 });
+    expect(roomy.outlinePad).toBe(OUTLINE_PAD);
+    expect(roomy.cell).toBeGreaterThanOrEqual(80);
+    // Grade 1 never draws the close outline: its boxes may be 64 px.
+    expect(plan(shape, 'g1-up', short).outlinePad).toBe(OUTLINE_PAD);
+    // Too short even for the close outline: 64 px boxes, the usual outline.
+    const shorter = plan(shape, 'k', { w: ROOM.w, h: 360 });
+    expect(shorter.cell).toBeLessThan(80);
+    expect(shorter.outlinePad).toBe(OUTLINE_PAD);
+    // Other variants never draw it.
+    for (const variant of VARIANTS.filter((v) => v !== 'shape-fill')) {
+      expect(plan(LARGEST[variant], 'k', short).outlinePad, variant).toBe(OUTLINE_PAD);
+    }
   });
 
   it('a room too small for 64 px boxes gets them anyway and says it does not fit', () => {

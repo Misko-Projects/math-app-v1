@@ -752,6 +752,32 @@ export interface LegibilityMiss {
   what: string;
 }
 
+/** A control a pointer can hit, by its first class, and its hit side as drawn (`hitSide`). */
+export interface TargetSize {
+  what: string;
+  px: number;
+}
+
+/**
+ * Every control in the widget a pointer can hit (an invisible keyboard proxy with no pointer
+ * events is not one), each with its hit side: the `target` bar's controls, all of them, so a
+ * written touch exception (06 §4) can be matched to each control by name (#268).
+ */
+export function targetSizes(stage: HTMLElement): TargetSize[] {
+  const widget = stage.querySelector<HTMLElement>('.ni-widget');
+  if (!widget) return [];
+  const out: TargetSize[] = [];
+  for (const el of widget.querySelectorAll<HTMLElement>(CONTROLS)) {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden') continue;
+    if (cs.pointerEvents === 'none' && Number.parseFloat(cs.opacity) === 0) continue;
+    out.push({ what: el.getAttribute('class')?.split(' ')[0] ?? '', px: hitSide(el, r) });
+  }
+  return out;
+}
+
 /**
  * The legibility bars (`LEGIBILITY_BARS`) on the screen as drawn, the smallest miss of each. By
  * role: numerals only in the sentence a child completes and on answer controls that carry a number
@@ -799,14 +825,7 @@ export function legibilityMisses(
     note('numeral', fontPx(box), 'ni-npw__blank');
     note('box', Math.min(r.width, r.height), 'ni-npw__blank');
   }
-  for (const el of widget.querySelectorAll<HTMLElement>(CONTROLS)) {
-    const r = el.getBoundingClientRect();
-    if (r.width <= 1 || r.height <= 1) continue;
-    const cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden') continue;
-    if (cs.pointerEvents === 'none' && Number.parseFloat(cs.opacity) === 0) continue;
-    note('target', hitSide(el, r), el.getAttribute('class')?.split(' ')[0] ?? '');
-  }
+  for (const { what, px } of targetSizes(stage)) note('target', px, what);
   if (!isEstimate(item) && !isFactorModel(item)) {
     for (const el of widget.querySelectorAll<SVGElement>('.ni-sprite, [data-part]')) {
       // A character drawn as decoration (the crab walking a fence, `data-decor`) is not counted.
@@ -886,8 +905,8 @@ const NOTHING: LayoutMeasurement = {
 
 /**
  * Measures the screen on the stage now: the layout conditions and the bars of `mode`. `excuse`
- * leaves out a legibility miss a written exception allows (the kindergarten sweep's
- * K_TARGET_EXCEPTIONS); everything else counts.
+ * leaves out a legibility miss a written exception allows (06 §4's TOUCH_TARGET_EXCEPTIONS,
+ * `pierKFitAllowlist.ts`); everything else counts.
  */
 export function measureScreen(
   stage: HTMLElement | null,

@@ -37,7 +37,6 @@ import {
   cellKey,
   GAP,
   numeralPx,
-  OUTLINE_PAD,
   placePx,
   planPuzzle,
 } from './layout';
@@ -528,8 +527,9 @@ export function PuzzleGridWidget({
           w: Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x),
           h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y),
         });
-        // The outline's ink edge is 3 px more: together the layout's OUTLINE_PAD.
-        const GROW = OUTLINE_PAD - 3;
+        // The outline's ink edge is 3 px more: together the plan's outline pad (OUTLINE_PAD, or
+        // OUTLINE_PAD_TIGHT where kindergarten's 80 px boxes need the room).
+        const GROW = plan.outlinePad - 3;
         const outline = [
           ...config.cells.map((x) => boxOf(x.r, x.c)),
           ...config.cells.flatMap((x) => {

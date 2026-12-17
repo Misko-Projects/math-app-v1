@@ -22,14 +22,16 @@
  * pad is 4 × 84 + 3 × 12 = 372 px tall and the 366 px room cannot hold it; the 4 × 3 pad is 356 px
  * wide, too wide beside the face and the answer (896 of 834 px) and too tall under the answer
  * (368+ of 366 px). So this pad keeps 78 px keys here (the owner's named exception for this pad at
- * 960 × 600, at least 76 px): 4 × 82 + 3 × 12 = 364 px tall, and 284 + 232 + 258 px with two 24 px
- * gaps = 822 of 834 px wide. Every other target, the boxes and Check, stays 80 px.
+ * 960 × 600, 06 §4): 4 × 82 + 3 × 12 = 364 px tall, and 284 + 232 + 258 px with two 24 px gaps =
+ * 822 of 834 px wide. Only where the area is shorter than the 80 px pad (`data-pad-tight`, the
+ * widget's K_PAD_TALL_PX, 372 px): a taller landscape area that is not roomy (1024 × 768) holds
+ * the pad at 80 px. Every other target, the boxes and Check, stays 80 px.
  */
 @media (orientation: landscape) {
   [data-age-mode="k"] .ni-cread[data-input="digital-pad"]:not([data-roomy="true"]) {
     column-gap: 24px;
   }
-  [data-age-mode="k"] .ni-cread[data-input="digital-pad"]:not([data-roomy="true"]) .ni-padarea {
+  [data-age-mode="k"] .ni-cread[data-input="digital-pad"][data-pad-tight="true"] .ni-padarea {
     --target-min: 78px;
   }
 }

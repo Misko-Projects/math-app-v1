@@ -19,6 +19,7 @@ import type {
   GeneratedItem,
   ItemTemplate,
   ResponseValue,
+  TemplateId,
   WidgetConfig,
 } from '@number-island/shared';
 import {
@@ -44,7 +45,12 @@ import { PlayFrame, PlayItemScreen } from '../play/PlayScreen';
 import { createPaidLedger, payOrder } from '../play/payOrder';
 import { createTrayTally } from '../play/tray';
 import { fitAllowance } from '../practice-pier/pierFitAllowlist';
-import { K_FIT_ALLOWANCES, type KFitViewport } from '../practice-pier/pierKFitAllowlist';
+import {
+  isKnownTouchDefect,
+  K_FIT_ALLOWANCES,
+  type KFitViewport,
+  KNOWN_TOUCH_DEFECTS,
+} from '../practice-pier/pierKFitAllowlist';
 import { rhythmOrchard } from '.';
 import { OrchardParade } from './OrchardParade';
 import { isOrchardProduct, OrchardBottom, orchardGround } from './OrchardScene';
@@ -63,10 +69,16 @@ const AGAIN = { kind: 'again', say: 'fb.retry' } as const;
 /** The filler practice item the planner puts in fluency requests (task 0 sweep). */
 const FILLERS = ['ADD.01.t4'];
 
-/** The pier's kindergarten allowances for these templates, with the pier's numbers. */
-const K_ALLOWED: Readonly<Record<string, string>> = {
-  'MUL.09.t1@960x600': 'small 9',
-  'MUL.17.t1@960x600': 'small 3',
+/**
+ * The pier's known touch defects for these templates, with the pier's numbers (#268): not
+ * exceptions (06 §4 excuses none), a number-pad follow-up's to fix. A seed listed here may draw its
+ * smallest button no more than 1 px under the size recorded; any other under 80 px fails.
+ */
+const K_KNOWN: Readonly<Record<string, string>> = {
+  'MUL.09.t1@960x600 box ni-npw__blank': '9: 74.1',
+  'MUL.09.t1@960x600 target ni-number': '9: 74.1',
+  'MUL.17.t1@960x600 box ni-npw__blank': '3: 74.1',
+  'MUL.17.t1@960x600 target ni-number': '3: 74.1',
 };
 
 beforeAll(async () => {
@@ -282,22 +294,26 @@ function sizesOf(template: ItemTemplate): GeneratedItem[] {
   return picks.filter((it, i) => it && picks.findIndex((p) => p?.seed === it.seed) === i);
 }
 
-/** The pier's kindergarten allowance for this item's target, if any. */
-const kSmallAllowed = (id: string, seed: number, at: KFitViewport) =>
-  K_FIT_ALLOWANCES.some(
-    (a) => a.template === id && a.at === at && a.kinds.includes('small') && a.seeds.includes(seed),
-  );
+/**
+ * Whether the pier records this item's smallest button, `px`, as a known touch defect in
+ * kindergarten mode (its number-pad key, `target ni-number`), at no more than 1 px under its size.
+ */
+const kKnownSmall = (id: TemplateId, seed: number, at: KFitViewport, px: number) =>
+  isKnownTouchDefect({ viewport: at, mode: 'k', template: id }, seed, 'target ni-number', px);
 
 describe('the Rhythm Orchard’s allowances (#33 W12)', () => {
-  it('names exactly the pier’s kindergarten allowances for its templates', () => {
+  it('names exactly the pier’s known touch defects for its templates, and no allowance', () => {
     const ids = new Set(hosted().map((t) => t.id));
     const fromPier = Object.fromEntries(
-      K_FIT_ALLOWANCES.filter((a) => ids.has(a.template)).map((a) => [
-        `${a.template}@${a.at}`,
-        `${a.kinds.join('+')} ${a.seeds.join(',')}`,
+      KNOWN_TOUCH_DEFECTS.filter((d) => ids.has(d.template)).map((d) => [
+        `${d.template}@${d.viewport} ${d.what}`,
+        Object.entries(d.seeds)
+          .map(([seed, px]) => `${seed}: ${px}`)
+          .join(', '),
       ]),
     );
-    expect(fromPier).toEqual(K_ALLOWED);
+    expect(fromPier).toEqual(K_KNOWN);
+    expect(K_FIT_ALLOWANCES.filter((a) => ids.has(a.template))).toEqual([]);
     for (const t of hosted()) {
       expect(fitAllowance(t, '960x600'), t.id).toBeFalsy();
       expect(fitAllowance(t, '1280x800'), t.id).toBeFalsy();
@@ -341,7 +357,7 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
           const pierRoom = `${pier.clientWidth}x${pier.clientHeight}`;
           const misfit: string[] = roomMisfits(pier);
           const small = smallestTarget(pier);
-          const allowed = ageMode === 'k' && kSmallAllowed(template.id, item.seed, viewport);
+          const allowed = ageMode === 'k' && kKnownSmall(template.id, item.seed, viewport, small);
           if (small < TARGET[ageMode] - 0.5 && !allowed)
             misfit.push(`a target ${Math.round(small)} px (under ${TARGET[ageMode]})`);
           // Before an answer: the one fruit waits on the tree; nothing said.
