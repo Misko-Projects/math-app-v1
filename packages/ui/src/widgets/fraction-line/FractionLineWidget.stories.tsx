@@ -305,6 +305,104 @@ export const PlaceDragLandscapeMin: Story = {
   },
 };
 
+/**
+ * Tap-only mode (06 §7, #270): dragging the dot to three fourths moves nothing and starts no
+ * drag; a tap on the line at three fourths places it, the same answer as the drag above.
+ */
+export const PlaceTapOnly: Story = {
+  args: { config: placeFourths },
+  parameters: { ui: { tapOnly: true } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    await pointerDrag(dot, scaleOf(root, 1).at(0.72), 'touch');
+    await expect(root.querySelector('.ni-fline__dot--on')).toBeNull();
+    await expect(traceOf(args.onInteract).filter((e) => e.t === 'drag' || e.t === 'drop')).toEqual(
+      [],
+    );
+    await tapAt(root, 0.75, 1);
+    await waitFor(() => expect(root.querySelector('.ni-fline__dot--on')).not.toBeNull());
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'placement', value: 0.75 });
+  },
+};
+
+/**
+ * A wider snap distance (06 §7, #270: 96 px, twice the default) lets a dot dropped 30 px below
+ * the line still land on it; at the default 48 px the same drop sends it home.
+ */
+export const PlaceDropFartherWithWideSnap: Story = {
+  args: { config: placeFourths },
+  parameters: { ui: { snapRadiusPx: 96 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    const stage = (root.querySelector('.ni-fline__stage') as HTMLElement).getBoundingClientRect();
+    const at = scaleOf(root, 1).at(0.75);
+    await pointerDrag(dot, { x: at.x, y: stage.bottom + 30 }, 'touch');
+    await waitFor(() => expect(root.querySelector('.ni-fline__dot--on')).not.toBeNull());
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'placement', value: 0.75 });
+  },
+};
+
+/** The same drop 30 px below the line at the default snap distance: the dot goes home. */
+export const PlaceDropTooFarAtDefaultSnap: Story = {
+  args: { config: placeFourths },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    const stage = (root.querySelector('.ni-fline__stage') as HTMLElement).getBoundingClientRect();
+    const at = scaleOf(root, 1).at(0.75);
+    await pointerDrag(dot, { x: at.x, y: stage.bottom + 30 }, 'touch');
+    await expect(root.querySelector('.ni-fline__dot--on')).toBeNull();
+    await expect(traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`)).toEqual([
+      'drag:dot',
+      'drop:none',
+    ]);
+  },
+};
+
+/** A point level with the line, 12% of its length past the right end (between 8% and 16%). */
+function pastTheEnd(root: HTMLElement) {
+  const s = scaleOf(root, 1);
+  const a = s.at(0);
+  const b = s.at(1);
+  return { x: b.x + 0.12 * (b.x - a.x), y: b.y };
+}
+
+/**
+ * Past either end the reach scales too (06 §7, #270): at 96 px a dot let go 12% of the line past
+ * its end lands on the end; at the default 48 px (8%) the same drop sends it home.
+ */
+export const PlaceDropPastTheEndWithWideSnap: Story = {
+  args: { config: placeFourths },
+  parameters: { ui: { snapRadiusPx: 96 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    await pointerDrag(dot, pastTheEnd(root), 'touch');
+    await waitFor(() => expect(root.querySelector('.ni-fline__dot--on')).not.toBeNull());
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'placement', value: 1 });
+  },
+};
+
+/** The same drop past the end at the default snap distance: the dot goes home. */
+export const PlaceDropPastTheEndAtDefaultSnap: Story = {
+  args: { config: placeFourths },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    await pointerDrag(dot, pastTheEnd(root), 'touch');
+    await expect(root.querySelector('.ni-fline__dot--on')).toBeNull();
+    await expect(traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`)).toEqual([
+      'drag:dot',
+      'drop:none',
+    ]);
+  },
+};
+
 /** Place by keyboard on a line to 2 in thirds (labels on every tick, stacked, ≥ 32 px). */
 export const PlaceKeyboardThirds: Story = {
   args: { config: placeThirdsTwo },

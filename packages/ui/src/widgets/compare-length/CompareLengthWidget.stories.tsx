@@ -913,6 +913,102 @@ export const SlideBackUndo: Story = {
   },
 };
 
+/**
+ * The start line's reach follows the child's snap distance whichever way a rope moves (06 §7,
+ * #270). At 96 px (1.2 units here) a rope let go one unit from the line lines up, from where it
+ * started and when pulled off after lining up; pulled 1.5 units off, it goes back.
+ */
+export const StartLineReachWithWideSnap: Story = {
+  parameters: { ui: { snapRadiusPx: 96 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const o = () => obj(root, 'obj-0');
+    const u = unitPx(root);
+    const drag = async (dx: number) => {
+      const r = o().getBoundingClientRect();
+      await pointerDrag(o(), { x: r.left + r.width / 2 + dx, y: r.top + 10 }, 'touch');
+      await new Promise((res) => setTimeout(res, 700));
+    };
+    await expect(o()).toHaveAttribute('data-start', '2');
+    // From two units off: let go one unit from the line, it lines up.
+    await drag(-u);
+    await waitFor(() => expect(o()).toHaveAttribute('data-start', '0'));
+    // Lined up, pulled one unit off: it stays on the line.
+    await drag(u);
+    await expect(o()).toHaveAttribute('data-start', '0');
+    // Pulled 1.5 units off: beyond the reach, it goes back to where it started.
+    await drag(1.5 * u);
+    await waitFor(() => expect(o()).toHaveAttribute('data-start', '2'));
+    const trace = traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`);
+    await expect(trace.filter((t) => t.startsWith('drop'))).toEqual([
+      'drop:start',
+      'drop:start',
+      'drop:back',
+    ]);
+  },
+};
+
+/** At the default 48 px (0.6 units) the same one-unit pull off the line sends the rope back. */
+export const StartLineReachAtDefaultSnap: Story = {
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const o = () => obj(root, 'obj-0');
+    const u = unitPx(root);
+    o().focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(o()).toHaveAttribute('data-start', '0');
+    await new Promise((res) => setTimeout(res, 700));
+    const r = o().getBoundingClientRect();
+    await pointerDrag(o(), { x: r.left + r.width / 2 + u, y: r.top + 10 }, 'touch');
+    await waitFor(() => expect(o()).toHaveAttribute('data-start', '2'));
+  },
+};
+
+/**
+ * A cancelled pull is no drop (review round 2): at the nearest snap distance (24 px, 0.3 units) a
+ * lined-up rope pulled 0.45 units off the line, the gesture then cancelled by the browser, stays
+ * on the line. Only a finger lifted beyond the reach sends it back.
+ */
+export const StartLineCancelledPullAtNarrowSnap: Story = {
+  parameters: { ui: { snapRadiusPx: 24 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const o = () => obj(root, 'obj-0');
+    const u = unitPx(root);
+    o().focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(o()).toHaveAttribute('data-start', '0');
+    await new Promise((res) => setTimeout(res, 700));
+    const r = o().getBoundingClientRect();
+    const x0 = r.left + r.width / 2;
+    const y = r.top + 10;
+    const at = (x: number, buttons: number): PointerEventInit => ({
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerId: 270,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: x,
+      clientY: y,
+      button: 0,
+      buttons,
+    });
+    o().dispatchEvent(new PointerEvent('pointerdown', at(x0, 1)));
+    for (let i = 1; i <= 6; i++) {
+      o().dispatchEvent(new PointerEvent('pointermove', at(x0 + (0.45 * u * i) / 6, 1)));
+      await new Promise((res) => requestAnimationFrame(res));
+    }
+    o().dispatchEvent(new PointerEvent('pointercancel', at(x0 + 0.45 * u, 0)));
+    await new Promise((res) => setTimeout(res, 700));
+    await expect(o()).toHaveAttribute('data-start', '0');
+    const trace = traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`);
+    await expect(trace.filter((t) => t.startsWith('undo') || t.startsWith('drop'))).toEqual([
+      'drop:none',
+    ]);
+  },
+};
+
 const boundRopes: Config = {
   ...orderAligned,
   aligned: false,

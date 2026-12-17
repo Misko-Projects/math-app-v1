@@ -16,6 +16,7 @@ import { ChildHeader, useChildChoice } from '../childChoice';
 import { inputClass, Switch } from '../kit';
 import { ConfirmDialog } from '../skills/ConfirmDialog';
 import { AiHelpGroup } from './AiHelp';
+import { MotorPreview } from './MotorPreview';
 import {
   capChoices,
   childHelp,
@@ -28,6 +29,8 @@ import {
   saveChildSetting,
   saveFamilySetting,
   sessionChoices,
+  shownSnapRadius,
+  snapChoices,
   startPlacementAgain,
   VOICE_RATES,
   zoneName,
@@ -171,6 +174,26 @@ function ChildPanel({
             hint={help.speakOnTap}
             on={value.speakOnTap}
             onChange={(on) => set('say numbers when tapped', { speakOnTap: on })}
+          />
+        </Group>
+        <Group title="Moving pieces">
+          <Switch
+            label="Tap only, no dragging"
+            hint={help.tapOnly}
+            on={value.tapOnly}
+            onChange={(on) => set('tap only', { tapOnly: on })}
+          />
+          <Select
+            label="Snap distance"
+            hint={help.snapRadiusPx}
+            value={shownSnapRadius(value.snapRadiusPx)}
+            choices={snapChoices(value.snapRadiusPx)}
+            onChange={(n) => set('snap distance', { snapRadiusPx: n as number })}
+          />
+          <MotorPreview
+            childName={child.name}
+            tapOnly={value.tapOnly}
+            snapRadiusPx={shownSnapRadius(value.snapRadiusPx)}
           />
         </Group>
         <Group title="Placement">

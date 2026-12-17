@@ -6,20 +6,23 @@
 //   island then offers the plots where it fits.
 // - A piece in hand that is on the island can be put away. "Okay" leaves the mode.
 // - `DecorDrag`: a piece on the map can also be pressed and dragged; it snaps to the nearest
-//   offered plot when it is let go (06 §2 "drag decor with snap").
+//   offered plot within the child's snap distance when it is let go (06 §2 "drag decor with
+//   snap", 06 §7). In tap-only mode a press only takes the piece in hand.
 
 import type { Plot } from '@number-island/shared';
 import {
   DECOR_DESIGN,
   decorArtFor,
+  distanceToRect,
   IconButton,
   ISLAND_LAYOUT,
   icons,
   plotBox,
   useNarrationText,
+  useUiPreferences,
 } from '@number-island/ui';
 import { type PointerEvent as ReactPointerEvent, useEffect, useState } from 'react';
-import type { SceneMap } from '../building/PlotTargets';
+import type { PlotTarget, SceneMap } from '../building/PlotTargets';
 import type { DecorItem } from './rules';
 
 /** A tray button, each way: the kindergarten tap target (06 §4). */
@@ -156,41 +159,59 @@ function itemAt(items: readonly DecorItem[], x: number, y: number): DecorItem | 
   return null;
 }
 
-/** The offered plot nearest to a point (the middle of the piece's footprint), within reach. */
-function nearest(
-  anchors: readonly Plot[],
-  footprint: readonly [number, number],
-  x: number,
-  y: number,
+/**
+ * The plot a piece let go at `point` lands on: the nearest legal plot (as drawn, in the layer's px;
+ * `plotRects`) within `snapRadiusPx` of the finger, a plot the finger is on always first. The same
+ * rule as the shared drag primitive (`findSnapTarget`, 06 §4). A piece wider than one cell has
+ * footprints that overlap their neighbours', so the finger can be on several at once: of those
+ * equally near, the one whose middle is nearest the finger. Null when none is in reach.
+ */
+export function dropPlot(
+  targets: readonly PlotTarget[],
+  point: { left: number; top: number },
+  snapRadiusPx: number,
 ): Plot | null {
-  let best: { plot: Plot; d: number } | null = null;
-  for (const plot of anchors) {
-    const b = plotBox(plot, footprint);
-    const d = Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y);
-    if (!best || d < best.d) best = { plot, d };
+  const p = { x: point.left, y: point.top };
+  const reach = Math.max(0, snapRadiusPx);
+  let best: PlotTarget | null = null;
+  let bestEdge = Number.POSITIVE_INFINITY;
+  let bestMiddle = Number.POSITIVE_INFINITY;
+  for (const t of targets) {
+    const edge = distanceToRect(p, t);
+    if (edge > reach) continue;
+    const middle = Math.hypot(p.x - (t.left + t.width / 2), p.y - (t.top + t.height / 2));
+    if (edge < bestEdge || (edge === bestEdge && middle < bestMiddle)) {
+      best = t;
+      bestEdge = edge;
+      bestMiddle = middle;
+    }
   }
-  return best && best.d <= 1.5 * ISLAND_LAYOUT.cellW ? best.plot : null;
+  return best?.plot ?? null;
 }
 
 /**
  * Lies over the map in decorate mode, under the plot buttons: pressing a piece takes it in hand,
- * and dragging it shows it under the finger until it is let go on (or near) an offered plot.
+ * and dragging it shows it under the finger until it is let go on (or near) an offered plot. The
+ * child's motor settings (06 §7) apply: in tap-only mode no drag begins (the press takes the piece
+ * in hand, and a tap on a plot button puts it there), and the snap distance is theirs.
  */
 export function DecorDrag({
   map,
   items,
   selected,
-  anchors,
+  targets,
   onSelect,
   onDrop,
 }: {
   map: SceneMap | null;
   items: readonly DecorItem[];
   selected: DecorItem | null;
-  anchors: readonly Plot[];
+  /** Every legal plot for the piece in hand, as drawn, in this layer's px (`plotRects`). */
+  targets: readonly PlotTarget[];
   onSelect: (instanceId: string) => void;
   onDrop: (plot: Plot) => void;
 }) {
+  const { tapOnly, snapRadiusPx } = useUiPreferences();
   const [drag, setDrag] = useState<{
     id: number;
     left: number;
@@ -217,12 +238,23 @@ export function DecorDrag({
         const s = scene(at);
         const item = itemAt(items, s.x, s.y);
         if (!item) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
         if (item.instanceId !== selected?.instanceId) onSelect(item.instanceId);
+        if (tapOnly) return;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // A pointer the browser no longer tracks (or a synthetic one): the layer's own move and
+          // up handlers still see it while it stays over the map (as `useDragToTarget` does).
+        }
         setDrag({ id: e.pointerId, ...at, moved: false });
       }}
       onPointerMove={(e) => {
         if (drag?.id !== e.pointerId) return;
+        // Tap-only turned on while the piece was pressed (a synced setting): the drag ends here.
+        if (tapOnly) {
+          setDrag(null);
+          return;
+        }
         const at = local(e);
         const moved = drag.moved || Math.hypot(at.left - drag.left, at.top - drag.top) > 8;
         if (moved) setDrag({ id: drag.id, ...at, moved });
@@ -230,14 +262,15 @@ export function DecorDrag({
       onPointerUp={(e) => {
         if (drag?.id !== e.pointerId) return;
         setDrag(null);
-        if (!drag.moved || !selected) return;
-        const s = scene(local(e));
-        const plot = nearest(anchors, selected.def.footprint, s.x, s.y);
+        // Let go out of reach, or after tap-only turned on mid-press: nothing moves, and the piece
+        // stays where it stood.
+        if (!drag.moved || !selected || tapOnly) return;
+        const plot = dropPlot(targets, local(e), snapRadiusPx);
         if (plot) onDrop(plot);
       }}
       onPointerCancel={() => setDrag(null)}
     >
-      {drag?.moved && Icon ? (
+      {drag?.moved && !tapOnly && Icon ? (
         <span
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 opacity-80"
           style={{ left: drag.left, top: drag.top }}

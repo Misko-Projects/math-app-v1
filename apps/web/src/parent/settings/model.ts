@@ -2,11 +2,13 @@
 // obeys have a control (the owner's rule for #23: a control that is shown must work):
 // - child: session length, daily limit and quiet hours (`SessionController`, the resting screen),
 //   the weekly goal (`foldGoals`, the jar), the Rhythm Orchard's best-run marker
-//   (`timedChallenges`, `ghostShown`) and "say numbers when tapped" (`speakOnTap`, `UiProvider`);
+//   (`timedChallenges`, `ghostShown`), "say numbers when tapped" (`speakOnTap`, `UiProvider`) and
+//   the motor settings, tap only and snap distance (`tapOnly`, `snapRadiusPx`: `ChildUi` gives
+//   them to `UiProvider`, which every drag in the game reads, 06 §7, #270);
 // - family: music, the three volumes and the voice speed (`AudioManager.applyFamilySettings`),
 //   and the time zone (weeks, quiet hours, the daily limit's day).
-// Captions, tap only, snap distance and free building after a session are read by nothing yet,
-// and no AI feature exists: they have no control here.
+// Captions and free building after a session are read by nothing yet, and no AI feature exists:
+// they have no control here.
 //
 // Saving writes the whole document (last writer wins per document, 02 §4.4): the save reads the
 // newest stored copy, changes the one field and writes it, so a change made since on this device
@@ -17,11 +19,13 @@ import {
   type ChildId,
   type ChildProfile,
   type ChildSettings,
+  DEFAULT_SNAP_RADIUS_PX,
   defaultChildSettings,
   type FamilySettings,
   type Grade,
   newId,
   settingsKey,
+  usableSnapRadiusPx,
 } from '@number-island/shared';
 import { measuredPlacementAt, placementReset } from '@/data/placementEvents';
 import type { DataStore } from '@/data/store';
@@ -123,6 +127,48 @@ export function nearestRate(rate: number): number {
 
 export const DEFAULT_QUIET_HOURS = { start: '19:30', end: '07:00' } as const;
 
+/** The snap distances offered (06 §7), across the whole range play uses (`SNAP_RADIUS_RANGE_PX`). */
+export const SNAP_DISTANCES: readonly Choice<number>[] = [
+  { value: 24, label: 'Near (24 px)' },
+  { value: DEFAULT_SNAP_RADIUS_PX, label: `Standard (${DEFAULT_SNAP_RADIUS_PX} px)` },
+  { value: 72, label: 'Far (72 px)' },
+  { value: 96, label: 'Farther (96 px)' },
+  { value: 120, label: 'Farthest (120 px)' },
+];
+
+/**
+ * The snap distance the control shows: the one play uses for the stored radius (held to the range,
+ * `usableSnapRadiusPx`), so the page never shows a value the game does not use.
+ */
+export function shownSnapRadius(stored: number): number {
+  return usableSnapRadiusPx(stored);
+}
+
+/** The listed distances, with the shown one added in order when another device chose another. */
+export function snapChoices(stored: number): Choice<number>[] {
+  const shown = shownSnapRadius(stored);
+  return withCurrent(
+    SNAP_DISTANCES.map((c) => c.value),
+    shown,
+  ).map((n) => SNAP_DISTANCES.find((c) => c.value === n) ?? { value: n, label: `${n} px` });
+}
+
+/** The words of the try-it area under the motor settings (nothing in it is saved). */
+export const MOTOR_PREVIEW = {
+  title: (name: string) => `Try ${name}’s settings`,
+  note: 'Nothing here is saved.',
+  drag: 'Drag the pebble to the ring. Let go inside the dashed line and it lands; farther away, it goes back.',
+  tap: 'Tap the pebble, then tap the ring. Dragging moves nothing.',
+  smaller:
+    'This screen is too narrow for the real distance, so it is drawn smaller here. In the game it is full size.',
+  pebble: 'Pebble',
+  ring: 'Ring',
+  landedDrag: 'The pebble landed in the ring.',
+  landedTap: 'The pebble went to the ring.',
+  missed: 'Too far from the ring: the pebble went back.',
+  again: 'Put the pebble back',
+} as const;
+
 /** The help line of each child control: what the child then meets, and the grade's default. */
 export function childHelp(grade: Grade, name: string) {
   const d = defaultChildSettings(grade);
@@ -139,6 +185,9 @@ export function childHelp(grade: Grade, name: string) {
     speakOnTap: isK
       ? 'Tapping a number, coin or shape says its name, and buttons say their label.'
       : 'Tapping a number, coin or shape says its name.',
+    tapOnly:
+      'Pieces move with two taps: one on the piece, one where it goes. Nothing in the game can be dragged, decorating included. Off at first.',
+    snapRadiusPx: `How near its place a dragged piece must be let go to land there. Farther forgives a shaky hand. Used while dragging is on. Standard: ${d.snapRadiusPx} px.`,
   };
 }
 
