@@ -192,11 +192,11 @@ function Sheet({ only }: { only?: (e: Entry) => boolean }) {
       data-age-mode="k"
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(4, 1fr)',
+        gridTemplateColumns: 'repeat(3, 1fr)',
         gap: 12,
         background: 'var(--color-sand)',
         padding: 12,
-        width: 1900,
+        width: 2300,
       }}
     >
       {ENTRIES.filter(only ?? (() => true)).map((e) => (
