@@ -62,7 +62,6 @@ import {
   GAP,
   GROUP_PAD,
   growCaps,
-  HEAD_CLEAR,
   holderMargins,
   holderWidth,
   itemFit,
@@ -89,7 +88,6 @@ import {
   stepsCaps,
   stepsHold,
   stripWidth,
-  tradeSize,
   underGroups,
   unitRange,
   workCardSize,
@@ -923,7 +921,8 @@ function TradeMat({
       fit.unit >= unitRange(baseCaps.disks).floor &&
       chosen.side.sideH <= budgetIn(planRoom) - 2 * ROOT_PAD_Y;
     arrangedFor.current = planRoom;
-    const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), box.main + GAP + box.side) : null;    // The steps are planned for the item; only a mat that has already outgrown them (splits made
+    const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), box.main + GAP + box.side) : null;
+    // The steps are planned for the item; only a mat that has already outgrown them (splits made
     // in a larger room before it shrank, review round 2) keeps the scrolling layout instead.
     const now = stateRef.current;
     const all = { hundreds: 0, tens: 0, ones: 0 };
@@ -2074,13 +2073,10 @@ function TradeMat({
   const matLabel = columns.includes('hundreds')
     ? t('ui.widget.btt.mat')
     : columns.map((c) => t(COL_KEY[c])).join(', ');
-  // The trade buttons stand in the body under the header (layout.ts tradeSize).
-  const trade = tradeSize(plan.bodyH, age, textLabels);
   const matEl = (
     <fieldset
       className="ni-btt__mat"
       aria-label={matLabel}
-      data-trade-caption={trade.caption ? undefined : 'off'}
       // Back hands the focus here (a short room's steps).
       tabIndex={stepsPlan ? -1 : undefined}
       style={
@@ -2089,11 +2085,7 @@ function TradeMat({
           gridTemplateColumns: gridColumns,
           gridTemplateRows: `${sizes.header + plan.bodyH}px`,
           borderWidth: MAT_BORDER,
-          '--btt-trade-h': `${trade.h}px`,
-          '--btt-strip-gap': `${trade.gap}px`,
-          '--btt-trade-icon-w': `${trade.iconW}px`,
-          '--btt-trade-icon-h': `${trade.iconH}px`,
-          '--btt-strip-top': `${sizes.header + HEAD_CLEAR}px`,
+          '--btt-trade-h': `${sizes.tradeH}px`,
         } as CSSProperties
       }
     >

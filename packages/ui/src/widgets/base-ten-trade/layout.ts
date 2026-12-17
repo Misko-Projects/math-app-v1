@@ -378,53 +378,6 @@ export function chooseSide(
  */
 export const stripWidth = (age: AgeMode) => ageSizes(age).target;
 
-/** The trade buttons start this far below the column header's rule (the strip spans both). */
-export const HEAD_CLEAR = 8;
-/** A felt button's ledge under it (--ledge), part of the room a trade button takes. */
-const LEDGE = 6;
-/**
- * The shortest a trade button gets: only where the mat fits nowhere with target-sized buttons, even
- * at the smallest unit (planMat's last resort, as a five-place K sum beside the pad).
- */
-export const TRADE_MIN_H = 60;
-/**
- * From a trade button's edge to its picture: the 3 px border, the stitch 6 px in and 2 px wide,
- * then 4 px clear of it (as the spoken-number card keeps its pictures).
- */
-const TRADE_INSET = 3 + 6 + 2 + 4;
-/** The one-word caption under a trade button's picture: a 1.05rem line and the 2 px gap. */
-const TRADE_CAPTION = 19;
-/** A trade picture's width to height (TradeIcon's viewBox). */
-const TRADE_ICON_RATIO = 62 / 43;
-/** The strip's flex gap in a short room: with the upper button's ledge, still GAP between boxes. */
-const TIGHT_GAP = GAP - LEDGE;
-/**
- * The body height the two trade buttons, `h` px each, take: under the header, each with its ledge
- * (the kit button's bottom margin), `gap` between them.
- */
-const stripRoom = (h: number, gap = GAP) => HEAD_CLEAR + 2 * (h + LEDGE) + gap;
-
-/**
- * The trade buttons in a body `bodyH` px tall: their full height (`ageSizes`) when it has the
- * room. planMat makes the body room for target-sized buttons (06 §4) or, as a last resort, for
- * TRADE_MIN_H ones a target gap apart (the flex gap less the upper one's ledge): never into the
- * header. The picture is as large as stays TRADE_INSET inside the button; the caption (text
- * labels) shows only on a button tall enough for it and the picture, the button keeping its
- * spoken name either way.
- */
-export function tradeSize(bodyH: number, age: AgeMode, captioned: boolean) {
-  const { tradeH, target } = ageSizes(age);
-  const gap = bodyH >= stripRoom(target) ? GAP : TIGHT_GAP;
-  const fit = Math.floor((bodyH - stripRoom(0, gap)) / 2);
-  const h = Math.max(TRADE_MIN_H, Math.min(tradeH, fit));
-  const caption = captioned && h - 2 * TRADE_INSET - TRADE_CAPTION >= 24;
-  const iconH = Math.min(
-    (target - 2 * TRADE_INSET) / TRADE_ICON_RATIO,
-    h - 2 * TRADE_INSET - (caption ? TRADE_CAPTION : 0),
-  );
-  return { h, gap, caption, iconW: Math.floor(iconH * TRADE_ICON_RATIO), iconH: Math.floor(iconH) };
-}
-
 /**
  * How far a column's hit pad (its drop target, tap pad or grab item) is inset from the column's
  * sides, px. Beside a trade strip always GAP: the strip's buttons fill it, so the two targets
@@ -579,8 +532,8 @@ export function piecesAcross(kind: Column, width: number, u: number, disks = fal
  * The pieces of one column inside a `box` (its content area), from the top: ones and disks five a
  * row, rods and flats `perRow` a row (fewer if the column is narrower). The pieces there are
  * centred across the column, so two "1" disks stand on its middle, not at the left of a row
- * planned for twenty. Only when even the smallest unit can't hold them all (never on a planned
- * layout) do the positions squeeze.
+ * planned for twenty (#36). Only when even the smallest unit can't hold them all (never on a
+ * planned layout) do the positions squeeze.
  */
 export function placePieces(
   kind: Column,
@@ -957,8 +910,6 @@ export interface PlanInput {
 
 interface OnePlanInput extends Omit<PlanInput, 'caps'> {
   caps: MatCaps;
-  /** The trade buttons' height to make room for (default the age's target; TRADE_MIN_H last). */
-  tradeMin?: number;
 }
 
 function contentH(kind: Column, n: number, u: number, perRow: number, disks = false): number {
@@ -1013,13 +964,8 @@ export function measurePlan(
   });
   const strips = (cols.length - 1) * stripWidth(age);
   const matW = 2 * MAT_BORDER + cols.reduce((a, c) => a + colW[c], 0) + strips;
-  // The trade strip spans header and body; its two buttons and the gap between them stand in the
-  // body, HEAD_CLEAR below the header's rule, a target tall or TRADE_MIN_H (tradeSize). Never shorter
-  // than the body the buttons had when they reached into the header.
-  const stripNeed = Math.max(
-    input.tradeMin === undefined ? stripRoom(sz.target) : stripRoom(input.tradeMin, TIGHT_GAP),
-    2 * sz.tradeH + GAP + 2 * 8 - sz.header,
-  );
+  // The trade strip spans header and body: two buttons and a gap between them.
+  const stripNeed = 2 * sz.tradeH + GAP + 2 * 8 - sz.header;
   const piecesH = Math.max(
     0,
     ...cols.map((c) => contentH(c, planned(c), u, perRowFor(c, rodsPerRow, flatsPerRow), disks)),
@@ -1168,35 +1114,14 @@ export function itemFit(
 ): { unit: number; fits: boolean } {
   const { base, path, ...rest } = input;
   const range = unitRange(base.disks);
-  for (const [u, tradeMin] of unitTries(range.max, range)) {
-    if (firstFit({ ...rest, caps: base, tradeMin }, u)) return { unit: u, fits: true };
+  for (let u = range.max; u >= range.min; u--) {
+    if (firstFit({ ...rest, caps: base }, u)) return { unit: u, fits: true };
     const all = path.every((s) =>
-      firstFit({ ...rest, caps: stateCaps(base, s.mat, s.pending, s.taken), tradeMin }, u),
+      firstFit({ ...rest, caps: stateCaps(base, s.mat, s.pending, s.taken) }, u),
     );
     if (all) return { unit: u, fits: true };
   }
   return { unit: range.min, fits: false };
-}
-
-/**
- * The units to try, largest first, each with the trade buttons' height to make room for:
- * target-sized buttons down to the floor, then TRADE_MIN_H ones down to it (the pieces keep their
- * floor rather than the buttons their target size), then the same below the floor.
- */
-function unitTries(
-  from: number,
-  range: { floor: number; min: number },
-): [number, number | undefined][] {
-  const out: [number, number | undefined][] = [];
-  for (const [hi, lo] of [
-    [from, range.floor],
-    [Math.min(from, range.floor - 1), range.min],
-  ] as const) {
-    for (const tradeMin of [undefined, TRADE_MIN_H]) {
-      for (let u = hi; u >= lo; u--) out.push([u, tradeMin]);
-    }
-  }
-  return out;
 }
 
 /** How uneven the columns are once stretched: the widest minus the narrowest, px. */
@@ -1215,12 +1140,12 @@ export function spread(plan: MatPlan): number {
 export function planMat(input: PlanInput & { unit?: number }): MatPlan {
   const options = Array.isArray(input.caps) ? input.caps : [input.caps as MatCaps];
   const range = unitRange(options[0]?.disks);
-  for (const [u, tradeMin] of unitTries(input.unit ?? range.max, range)) {
+  for (let u = input.unit ?? range.max; u >= range.min; u--) {
     let best: MatPlan | null = null;
     for (const caps of options) {
       for (const r of rowOptions(caps.mat.tens, [20, 10, 5])) {
         for (const f of rowOptions(caps.mat.hundreds, [2])) {
-          const p = measurePlan({ ...input, caps, tradeMin }, u, r, f);
+          const p = measurePlan({ ...input, caps }, u, r, f);
           if (!p.fits) continue;
           const s = stretch(p, input.width, input.height);
           if (!best || spread(s) < spread(best)) best = s;
@@ -1439,10 +1364,7 @@ export function stepsHold(o: { age: AgeMode; plan: StepsPlan; base: MatCaps; all
     return box.w <= plan.under.boxW && box.h <= plan.boxH;
   }
   const caps = stateCaps(stepsCaps(base), all, null, null);
-  const room = { age, width: plan.matW, height: plan.matH, caps };
-  // As planSteps planned it: target-sized trade buttons, else TRADE_MIN_H ones.
-  if (!firstFit(room, plan.unit) && !firstFit({ ...room, tradeMin: TRADE_MIN_H }, plan.unit))
-    return false;
+  if (!firstFit({ age, width: plan.matW, height: plan.matH, caps }, plan.unit)) return false;
   if (!base.taken) return true;
   const box = stepsTakeSize(all, plan.unit, age, base.disks === true);
   return box.w <= plan.sideW && box.h <= plan.boxH;
@@ -1483,7 +1405,7 @@ export function planSteps(o: {
   const taken = o.base.taken ? o.base.mat : null;
   const statePath = o.path.map((s) => stateCaps(caps, s.mat, null, null));
   let best: StepsPlan | null = null;
-  for (const [u, tradeMin] of unitTries(range.max, { floor: range.floor, min: range.floor })) {
+  for (let u = range.max; u >= range.floor; u--) {
     const box = pending
       ? stepsTraySize(pending, u, age, disks)
       : taken
@@ -1491,10 +1413,9 @@ export function planSteps(o: {
         : { w: 0, h: 0 };
     const sideW = Math.ceil(Math.max(answerW, bareW, box.w));
     const matRoom = width - GAP - sideW;
-    const one = (c: MatCaps) =>
-      firstFit({ age, width: matRoom, height: matH, caps: c, tradeMin }, u);
+    const one = (c: MatCaps) => firstFit({ age, width: matRoom, height: matH, caps: c }, u);
     const fitsMat = one(caps) !== null || statePath.every((c) => one(c) !== null);
-    const loose = measurePlan({ age, width: matRoom, height: matH, caps, tradeMin }, u, 20, 2);
+    const loose = measurePlan({ age, width: matRoom, height: matH, caps }, u, 20, 2);
     const overW = Math.max(0, fitsMat ? 0 : loose.matW - matRoom, padRowWidth(age) - width);
     const overH = Math.max(0, fitsMat ? 0 : loose.totalH - matH, answerH - matH, box.h - boxH);
     const p: StepsPlan = {

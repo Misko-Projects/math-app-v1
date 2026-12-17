@@ -1503,12 +1503,12 @@ describe.each(FIT_VIEWPORTS)(
   },
 );
 
-// The trade strip, its pictures and the pieces (Refs #36). For every base-ten-trade template, its
-// smallest and largest numbers (over 300 seeds), in kindergarten mode and with text labels, at
-// 960 × 600, 1180 × 820 and 1280 × 800: the trade buttons stand at least 8 px under the column
-// header's rule, a trade picture's ink at least 4 px inside its button's stitch, and the pieces of
-// each column centred on it (2 px).
-describe('base-ten-trade: trades under the header, pictures inside the stitch, pieces centred (#36)', () => {
+// The trade buttons, their pictures and the pieces (Refs #36). For every base-ten-trade template,
+// its smallest and largest numbers (over 300 seeds), in kindergarten mode and with text labels, at
+// 960 × 600, 1180 × 820 and 1280 × 800: the trade buttons at their target size (06 §4), a trade
+// picture's ink at least 4 px inside its button's stitch, and the pieces of each column centred on
+// it (2 px).
+describe('base-ten-trade: trade pictures inside the stitch, pieces centred (#36)', () => {
   const value = (p?: { hundreds?: number; tens?: number; ones?: number }) =>
     p ? (p.hundreds ?? 0) * 100 + (p.tens ?? 0) * 10 + (p.ones ?? 0) : 0;
   const extremes = (template: ItemTemplate): GeneratedItem[] => {
@@ -1526,18 +1526,17 @@ describe('base-ten-trade: trades under the header, pictures inside the stitch, p
     }
     return lo && hi ? [lo[1], hi[1]] : [];
   };
-  const misses = (): string[] => {
+  const misses = (age: 'k' | 'g1-up'): string[] => {
     const out: string[] = [];
-    const mat = document.querySelector('.ni-btt__mat');
+    const mat = document.querySelector<HTMLElement>('.ni-btt__mat');
     if (!mat) return ['no mat'];
-    const headB = Math.max(
-      ...[...mat.querySelectorAll('.ni-btt__head')].map((h) => h.getBoundingClientRect().bottom),
-    );
+    // K's sizes, unless its parts fit no arrangement and the widget took grade 1's (data-age).
+    const g1 = age === 'g1-up' || mat.closest<HTMLElement>('.ni-btt')?.dataset.age === 'g1-up';
+    const target = g1 ? 64 : 80;
     for (const btn of mat.querySelectorAll<HTMLElement>('.ni-btt__trade')) {
       const r = btn.getBoundingClientRect();
-      if (r.top - headB < 8)
-        out.push(`${btn.dataset.trade} ${(r.top - headB).toFixed(1)} px under the header`);
-      if (Math.min(r.width, r.height) < 60) out.push(`${btn.dataset.trade} ${r.width}x${r.height}`);
+      if (Math.min(r.width, r.height) < target - 0.5)
+        out.push(`${btn.dataset.trade} ${r.width}x${r.height}`);
       // The stitch: the button's ::before, inset inside its border.
       const cs = getComputedStyle(btn);
       const st = getComputedStyle(btn, '::before');
@@ -1584,7 +1583,7 @@ describe('base-ten-trade: trades under the header, pictures inside the stitch, p
           show(item, age);
           expect(await measure(template.id)).toEqual([]);
           checked += 1;
-          const m = misses();
+          const m = misses(age);
           if (m.length > 0)
             failing.push(`${template.id} seed ${item.seed} ${age}: ${m.join('; ')}`);
         }

@@ -455,11 +455,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* With the upper button's ledge, at least a target gap between them (layout.ts tradeSize). */
-  gap: var(--btt-strip-gap, var(--target-gap));
-  /* The strip spans the header and the body: its buttons stand in the body, HEAD_CLEAR below the
-     header's rule (--btt-strip-top, layout.ts tradeSize). */
-  padding: var(--btt-strip-top, 8px) 0 0;
+  gap: 12px;
+  padding: 8px 0;
   box-sizing: border-box;
   background:
     linear-gradient(90deg, transparent 46%, rgb(143 90 49 / 0.35) 46% 54%, transparent 54%),
@@ -481,19 +478,21 @@
   font-size: 1.05rem;
 }
 /* Also `.ni-btn__icon` (the kit's glyph marker, so the guide's hand keeps clear of it): this rule wins
-   over its size and flex. Sized 4 px clear of the button's stitch (layout.ts tradeSize). */
+   over its size and flex. As large as stays 4 px inside the button's stitch (#36): the target-wide
+   button less its 3 px border, the stitch 6 px in and 2 px wide, and 4 px each side (64 − 30 =
+   34 px across, K 80 − 30 = 50), at the picture's 62 : 43. */
 .ni-btt__trade .ni-btt__tradeicon {
   display: inline-flex;
   flex: 0 0 auto;
-  width: var(--btt-trade-icon-w);
-  height: var(--btt-trade-icon-h);
+  width: 34px;
+  height: 23px;
+}
+[data-age-mode="k"] .ni-btt:not([data-age="g1-up"]) .ni-btt__trade .ni-btt__tradeicon {
+  width: 50px;
+  height: 34px;
 }
 .ni-btt__tradecap {
   line-height: 1;
-}
-/* A button too short for its picture and caption keeps the picture (and its spoken name). */
-.ni-btt__mat[data-trade-caption="off"] .ni-btt__tradecap {
-  display: none;
 }
 .ni-btt__trade.ni-invite {
   outline-offset: 5px;

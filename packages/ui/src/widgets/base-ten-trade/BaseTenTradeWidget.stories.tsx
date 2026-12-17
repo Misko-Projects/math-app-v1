@@ -1852,7 +1852,7 @@ async function expectHandClearOf(hand: HTMLElement, picture: Element) {
 
 /**
  * A trade button's icon keeps its own size under the kit's glyph class: as large as stays 4 px
- * inside the button's stitch (34 × 23 px, K 50 × 34; layout.ts tradeSize).
+ * inside the button's stitch (34 × 23 px, K 50 × 34; base-ten-trade.css).
  */
 async function expectTradeIconSize(button: HTMLElement, w: number, h: number) {
   const r = q(button, '.ni-btt__tradeicon').getBoundingClientRect();
