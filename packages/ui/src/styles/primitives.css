@@ -1750,11 +1750,15 @@ button.ni-number {
  */
 .ni-card {
   --card-band: var(--target-icon);
+  /* The air round the speaker that takes no press (`.ni-card::after`, the shield, below). */
+  --card-air: 16px;
   /* The card's width never follows its content (#36). */
   container-type: inline-size;
   display: grid;
   grid-template-rows: auto auto;
   row-gap: 12px;
+  /* Its own stacking: the shield and the speaker's place over it stay within the card. */
+  isolation: isolate;
 }
 /* The recommended card under one with a place's caption: it keeps 6 px clear of the glow's ring
    (`GLOW_ROOM` in RequestColumn.tsx, which counts it when it fits the cards). */
@@ -1812,9 +1816,58 @@ button.ni-number {
   display: flex;
   align-items: center;
   height: var(--card-band);
+  /* Over the shield (`.ni-card::after`, below). */
+  position: relative;
+  z-index: 1;
 }
 .ni-card[data-turtles] .ni-card__speaker {
   align-self: center;
+}
+/*
+ * The speaker's air (#269, 06 §4): the pick spans the card, under the speaker too, so one inert
+ * shield over it keeps a press near the speaker from starting the job. It stands on the speaker's
+ * row at the card's end, as the speaker does: as wide as the speaker and its air, from the air
+ * above the speaker to the air below it (from the top of a row it starts, or round its centre on
+ * a Ten Turtle family's row), and never past the card's foot. It lies over the pick and under the
+ * speaker (`z-index` within the card), has no handler and draws nothing: a press on it does
+ * nothing, and the card looks as before. Everywhere else the press is the pick's own, whatever the
+ * row holds. `--card-air` is 12 px and 4 px more for the pressed speaker's margin
+ * (`.ni-btn:active::after`, up to 3 px past its box until its squish has run) and sub-px widths,
+ * so the air never falls under 12 px. Not a `::before` on the speaker: past the card's foot it
+ * would add to the list's scroll height (16 px under the last card).
+ */
+.ni-card::after {
+  content: "";
+  position: absolute;
+  grid-row: 2 / 3;
+  grid-column: 1;
+  right: 0;
+  width: calc(var(--target-icon) + var(--card-air));
+  top: calc(-1 * var(--card-air));
+  bottom: max(0px, calc(100% - var(--card-band) - var(--card-air)));
+}
+.ni-card[data-turtles]::after {
+  top: calc(50% - var(--card-band) / 2 - var(--card-air));
+  bottom: max(0px, calc(50% - var(--card-band) / 2 - var(--card-air)));
+}
+.ni-card[data-turtles]:has(.ni-card__place)::after {
+  bottom: calc(50% - var(--card-band) / 2 - var(--card-air));
+}
+/* The speaker of the card above, at its foot, stands 12 px over the next card (the column's gap):
+   the same shield's last 4 px over that card's top at the end (`--card-air` past the gap; not on
+   the first card, with nothing above it), and the recommended star, which reaches 18 px over its
+   card's top, draws without taking a press. */
+.ni-card + .ni-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: calc(var(--target-icon) + var(--card-air));
+  height: calc(var(--card-air) - 12px);
+}
+.ni-bubble--card .ni-bubble__badge {
+  pointer-events: none;
 }
 /* With a place, the family and its number take the line alone and the place has a line of its own
    under it (#34): the row's parts join the card's grid, so the family and the speaker share one
