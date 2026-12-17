@@ -38,6 +38,7 @@ import {
   useMeasuredBox,
   useSubmitGuard,
 } from '../kit';
+import { KPicture } from '../kit/KPictures';
 import type { ConfigFor, WidgetProps } from '../types';
 import {
   type Growth,
@@ -862,8 +863,13 @@ export function PatternExtendWidget({
             <MachineArt />
           </span>
           <span className="ni-pattern__col ni-pattern__heads" aria-hidden="true">
-            <span className="ni-pattern__head">{t('ui.widget.pattern.in')}</span>
-            <span className="ni-pattern__head">{t('ui.widget.pattern.out')}</span>
+            {/* Kindergarten reads no words (#36): an arrow into the machine and one out of it. */}
+            <span className="ni-pattern__head" data-picture={textLabels ? undefined : 'in'}>
+              {textLabels ? t('ui.widget.pattern.in') : <KPicture pic="arrow-in" size={56} />}
+            </span>
+            <span className="ni-pattern__head" data-picture={textLabels ? undefined : 'out'}>
+              {textLabels ? t('ui.widget.pattern.out') : <KPicture pic="arrow-out" size={56} />}
+            </span>
           </span>
           {rows.inputs.map((x, i) => {
             const out = rows.outputs[i];

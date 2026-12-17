@@ -161,7 +161,7 @@ export function binPictureCard(config: Config, bin: { rule: SortRule }): Card | 
  * Null: the bin keeps its name (no picture says it).
  */
 export type KBinPicture =
-  | { kind: 'shapes'; shapes: ShapeKind[] }
+  | { kind: 'shapes'; shapes: ShapeKind[]; motion?: 'rolls' | 'still' }
   | { kind: 'count'; n: number }
   | { kind: 'pic'; pic: KPic }
   | { kind: 'sign'; text: string };
@@ -234,7 +234,15 @@ export function kBinPicture(
     const fresh = pool.filter((k) => !onCards.has(k));
     // Kinds not on the cards where there are any (one or two), else two of the family.
     const pick = (fresh.length > 0 ? fresh : pool).slice(0, 2);
-    return pick.length > 0 ? { kind: 'shapes', shapes: pick } : null;
+    if (pick.length === 0) return null;
+    if (r.prop !== 'curved') return { kind: 'shapes', shapes: pick };
+    // Rolls: motion dashes behind the first shape (a sphere where the family has one); does not
+    // roll: a ground line under the shapes.
+    const rolls = r.value === true;
+    const ordered = rolls
+      ? [...pick].sort((a, b) => Number(b === 'sphere') - Number(a === 'sphere'))
+      : pick;
+    return { kind: 'shapes', shapes: ordered, motion: rolls ? 'rolls' : 'still' };
   }
   return null;
 }
@@ -248,7 +256,12 @@ export function KBinIcon({ picture: k }: { picture: KBinPicture }): ReactNode {
     const maxH = pair ? BIN_ICON_PX - 6 : BIN_ICON_PX;
     const maxW = pair ? BIN_ICON_PX + 10 : BIN_ICON_PX * 1.5;
     return (
-      <span className="ni-ssort__kshapes">
+      <span className="ni-ssort__kshapes" data-ground={k.motion === 'still' ? 'true' : undefined}>
+        {k.motion === 'rolls' ? (
+          <svg className="ni-kpic ni-ssort__kdash" viewBox="0 0 16 28" aria-hidden="true">
+            <path d="M3 5H13M6 14H13M3 23H13" className="ni-kpic__ground" />
+          </svg>
+        ) : null}
         {k.shapes.map((shape) => {
           const card = { shape, rotationDeg: 0, scale: 1, color: 'tan' };
           const box = shapeBox(card);

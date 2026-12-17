@@ -302,6 +302,25 @@
   align-items: center;
   gap: 8px;
 }
+/* Rolls: three motion dashes behind the first shape; does not roll: a ground line under them. */
+.ni-ssort__kdash {
+  width: 16px;
+  height: 28px;
+  margin-right: -4px;
+}
+.ni-ssort__kshapes[data-ground] {
+  position: relative;
+}
+.ni-ssort__kshapes[data-ground]::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: -4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-wood-deep);
+}
 .ni-ssort__kslot {
   display: grid;
   place-items: center;

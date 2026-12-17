@@ -44,6 +44,19 @@
   stroke: var(--color-pebble-deep);
   stroke-width: 3;
 }
+.ni-kpic__facet {
+  fill: none;
+  stroke: var(--color-pebble-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__ground {
+  fill: none;
+  stroke: var(--color-wood-deep);
+  stroke-width: 3;
+}
+.ni-kpic__dot {
+  fill: var(--color-ink);
+}
 .ni-kpic__balloon {
   fill: var(--color-sky);
   stroke: var(--color-sea-dark);

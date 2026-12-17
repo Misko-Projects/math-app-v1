@@ -180,6 +180,23 @@
 .ni-ccount__choice .ni-pick[data-variant="word"] .ni-pick__face {
   font-size: 1.5rem;
 }
+/* Kindergarten (#36): the card's word becomes a felt hand pointing at its purse, or "=". */
+.ni-ccount__kpick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ni-ccount__kpick > svg {
+  width: 44px;
+  height: 44px;
+}
+.ni-ccount__kpick > svg path {
+  stroke-width: 3;
+}
 
 [data-reduced-motion="true"] .ni-ccount__piece {
   transition-duration: 0ms;

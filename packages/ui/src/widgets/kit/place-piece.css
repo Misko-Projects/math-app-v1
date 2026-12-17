@@ -36,7 +36,3 @@
   width: calc(var(--ord-cue-cell) - 4px);
   height: calc(var(--ord-cue-cell) - 4px);
 }
-.ni-pvc__name-pic {
-  width: 22px;
-  height: 22px;
-}

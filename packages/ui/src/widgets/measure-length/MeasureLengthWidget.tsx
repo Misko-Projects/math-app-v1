@@ -140,7 +140,7 @@ export function MeasureLengthWidget({
   if (!model) throw new Error('measure-length has no engine model');
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode, tapOnly } = useUiPreferences();
+  const { speakOnTap, ageMode, tapOnly, textLabels } = useUiPreferences();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
   const pause = useDemoPause();
@@ -777,10 +777,19 @@ export function MeasureLengthWidget({
         <div className="ni-mlen__object" style={{ width: whole * estPx }}>
           <LengthObject sprite={config.object.sprite} width={whole * estPx} height={44} />
         </div>
-        <div className="ni-mlen__reference">
+        {/* A tap on the one unit says its name where taps speak (as a pile's unit does). */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: a spoken echo of the picture's own label, not a control */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the picture's role="img" name already says it */}
+        <div
+          className="ni-mlen__reference"
+          onClick={speakOnTap ? () => say(`unit.${config.unit}.one`) : undefined}
+        >
           <UnitPiece unit={refUnit} width={estPx} />
           <span className="ni-mlen__reference-label" aria-hidden="true">
-            {t('ui.mlen.one-unit', { unit: unitName(config.unit, false) })}
+            {/* Kindergarten reads no words (#36): the unit's symbol, as the ruler writes it. */}
+            {textLabels
+              ? t('ui.mlen.one-unit', { unit: unitName(config.unit, false) })
+              : `1 ${config.unit}`}
           </span>
         </div>
       </div>

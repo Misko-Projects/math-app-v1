@@ -44,6 +44,12 @@ export function pvChartHeadPx(col: number, periods: boolean): number {
 }
 /** One header line's height, and the band's. */
 export const PV_CHART_NAME_H = 26;
+/**
+ * Kindergarten (no words, #36): each place's base-ten piece, 32 px, 4 px clear above and below.
+ * The digit rows give up the extra 14 px, so the chart is never taller than with its names.
+ */
+export const PV_CHART_NAME_H_K = 40;
+export const PV_CHART_PIECE_K = 32;
 export const PV_CHART_BAND_H = 26;
 /** Charts this wide or wider head their columns by period (a band over hundreds, tens, ones). */
 export const PV_CHART_PERIOD_PLACES = 5;
@@ -75,8 +81,8 @@ export interface PvChartLayout {
 }
 
 /** The header's height: a band over a line of names, or one line of names. */
-export const pvChartHeadH = (places: number) =>
-  places >= PV_CHART_PERIOD_PLACES ? PV_CHART_BAND_H + PV_CHART_NAME_H : PV_CHART_NAME_H;
+export const pvChartHeadH = (places: number, nameH = PV_CHART_NAME_H) =>
+  places >= PV_CHART_PERIOD_PLACES ? PV_CHART_BAND_H + nameH : nameH;
 
 /**
  * The layout in a `maxWidth` × `maxHeight` box (inside the picture frame): the widest columns up
@@ -88,6 +94,7 @@ export function layoutPvChart(
   spec: Pick<PvChartSpec, 'places' | 'rows' | 'op'>,
   maxWidth: number,
   maxHeight: number,
+  nameH = PV_CHART_NAME_H,
 ): PvChartLayout {
   const opW = spec.op ? PV_CHART_OP_W : 0;
   const col = Math.max(
@@ -96,7 +103,7 @@ export function layoutPvChart(
   );
   // Number rows, plus the answer row under the rule.
   const rows = spec.rows.length + (spec.op ? 1 : 0);
-  const head = pvChartHeadH(spec.places);
+  const head = pvChartHeadH(spec.places, nameH);
   const extra = head + (spec.op ? PV_CHART_RULE_H : 0) + 2 * PV_CHART_EDGE;
   const fit = Math.floor((maxHeight - extra) / rows / 1.25);
   const digit = Math.max(PV_CHART_DIGIT_MIN, Math.min(PV_CHART_DIGIT_MAX, fit));

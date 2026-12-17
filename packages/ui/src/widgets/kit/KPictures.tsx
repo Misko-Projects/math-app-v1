@@ -11,11 +11,11 @@ import './spoken-card.css';
  *
  * - flag: the time to make (clock-set's target card);
  * - thumb-up / thumb-down: yes and no (never a tick: the tick is Check);
- * - rock / balloon: heavy and light; stick-long / stick-short: long and short;
+ * - rock / balloon: heavy (a faceted boulder on the ground) and light; stick-long / stick-short: long and short;
  * - bucket / cup: holds more and holds less; sun / moon: morning and night;
  * - arrow-in / arrow-out: what goes into the machine and what comes out;
- * - corner: the spoken card's corner (two felt sticks at a square corner, its square-corner mark),
- *   the same paths moved to sit centred in the box (shape-sort's "3 corners" bin beside its 3).
+ * - corner: the spoken card's two felt sticks meeting at a corner, centred in the box, a round dot
+ *   on the corner itself (no square-corner mark: a triangle's corners are not square);
  */
 export type KPic =
   | 'flag'
@@ -49,7 +49,7 @@ const PICS: Record<KPic, ReactNode> = {
     <>
       <path d="M9 9V31H31" className="ni-spoken__stick-edge" />
       <path d="M9 9V31H31" className="ni-spoken__stick" />
-      <path d="M14 18H22V26" className="ni-spoken__mark" />
+      <circle cx="9" cy="31" r="4" className="ni-kpic__dot" />
     </>
   ),
   flag: (
@@ -61,7 +61,11 @@ const PICS: Record<KPic, ReactNode> = {
   'thumb-up': THUMB,
   'thumb-down': <g transform="matrix(1 0 0 -1 0 40)">{THUMB}</g>,
   rock: (
-    <path d="M5 33C3 25 6 15 13 10 19 6 27 7 32 12 37 17 38 26 35 33Z" className="ni-kpic__rock" />
+    <>
+      <path d="M6 30 4 21 9 11 17 6 27 7 34 13 37 23 34 30Z" className="ni-kpic__rock" />
+      <path d="M17 6 20 17 9 11M20 17 34 13M20 17 22 30" className="ni-kpic__facet" />
+      <path d="M2 34H38" className="ni-kpic__ground" />
+    </>
   ),
   balloon: (
     <>

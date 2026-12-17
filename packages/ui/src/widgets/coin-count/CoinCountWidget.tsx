@@ -9,6 +9,7 @@ import type { ResponseValue, WidgetAction } from '@number-island/shared';
 import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useReducedMotion, useUiPreferences } from '../../preferences/UiProvider';
+import { HandPointerIcon } from '../../primitives/icons';
 import { useWidgetDemo } from '../demo';
 import {
   BillArt,
@@ -80,7 +81,7 @@ export function CoinCountWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const money = useMoneySpeech();
-  const { speakOnTap } = useUiPreferences();
+  const { speakOnTap, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const [roomy, areaRef] = useRoomy();
@@ -411,7 +412,14 @@ export function CoinCountWidget({
           disabled={!interactive}
           onPress={() => pick(id)}
         >
-          <span>{t(labelKey)}</span>
+          {textLabels ? (
+            <span>{t(labelKey)}</span>
+          ) : (
+            /* Kindergarten reads no words (#36): a hand pointing up at its purse, or "=". */
+            <span className="ni-ccount__kpick" data-picture={id === 'same' ? 'equals' : 'hand'}>
+              {id === 'same' ? '=' : <HandPointerIcon direction="up" look="felt" />}
+            </span>
+          )}
         </PickCard>
       </span>
     );

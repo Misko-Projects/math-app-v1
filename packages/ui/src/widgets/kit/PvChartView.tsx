@@ -8,6 +8,8 @@ import {
   PV_CHART_BAND_H,
   PV_CHART_BAND_STEP,
   PV_CHART_NAME_H,
+  PV_CHART_NAME_H_K,
+  PV_CHART_PIECE_K,
   PV_CHART_RULE_H,
   type PvChartSpec,
   placeKey,
@@ -43,7 +45,11 @@ export function PvChartView({
 }) {
   const t = useNarrationText();
   const { textLabels } = useUiPreferences();
-  const l = layoutPvChart(spec, maxWidth, maxHeight);
+  const named = layoutPvChart(spec, maxWidth, maxHeight);
+  // Kindergarten: a taller row of pieces, the digit rows a little shorter (never a taller chart).
+  const l = textLabels
+    ? named
+    : layoutPvChart(spec, maxWidth, Math.min(maxHeight, named.h), PV_CHART_NAME_H_K);
   const places = Array.from({ length: spec.places }, (_, k) => spec.places - 1 - k);
   const opCell = (content: string, fontSize?: number) =>
     l.opW > 0 ? (
@@ -110,7 +116,10 @@ export function PvChartView({
             </span>
           </div>
         ) : null}
-        <div className="ni-pvc__names" style={{ height: PV_CHART_NAME_H }}>
+        <div
+          className="ni-pvc__names"
+          style={{ height: textLabels ? PV_CHART_NAME_H : PV_CHART_NAME_H_K }}
+        >
           {opCell('')}
           {places.map((p) => (
             <span
@@ -123,7 +132,10 @@ export function PvChartView({
                 <span className="ni-pvc__name-text">{nameOf(p)}</span>
               ) : (
                 // Kindergarten: the place's base-ten piece, as base-ten-trade's heads (#36).
-                <span className="ni-pvc__name-pic ni-kplace">
+                <span
+                  className="ni-pvc__name-pic ni-kplace"
+                  style={{ width: PV_CHART_PIECE_K, height: PV_CHART_PIECE_K }}
+                >
                   <PlacePieceIcon kind={PIECES[l.periods ? p % 3 : p] ?? 'ones'} />
                 </span>
               )}

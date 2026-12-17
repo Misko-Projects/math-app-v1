@@ -69,8 +69,8 @@ const BINS: [string, KBinPicture][] = [
   ['cylinders', { kind: 'shapes', shapes: ['cylinder'] }],
   ['flat', { kind: 'shapes', shapes: ['circle', 'hexagon'] }],
   ['solid', { kind: 'shapes', shapes: ['cube', 'cone'] }],
-  ['rolls', { kind: 'shapes', shapes: ['sphere', 'cylinder'] }],
-  ['does not roll', { kind: 'shapes', shapes: ['rect-prism'] }],
+  ['rolls', { kind: 'shapes', shapes: ['sphere', 'cylinder'], motion: 'rolls' }],
+  ['does not roll', { kind: 'shapes', shapes: ['rect-prism'], motion: 'still' }],
   ['3 corners', { kind: 'count', n: 3 }],
   ['6 corners', { kind: 'count', n: 6 }],
   ['only a rectangle', { kind: 'shapes', shapes: ['rectangle'] }],
@@ -103,7 +103,7 @@ const ENTRIES: Entry[] = [
     ),
   },
   ...PLACES.flatMap(([kind, word]) =>
-    [50, 22].map((size) => ({
+    [50, 32].map((size) => ({
       id: `${kind}-${size}`,
       word,
       where: size === 50 ? 'order / puzzle-grid cue' : 'number-pad place chart',

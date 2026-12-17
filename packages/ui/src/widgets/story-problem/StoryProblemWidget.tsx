@@ -602,7 +602,11 @@ export function StoryProblemWidget({
           <SpeakerIcon />
         </span>
         {config.showText ? (
-          <span className="ni-story__lines">
+          // Kindergarten reads no words (#36): the lines are not drawn, the speaker reads them, and a
+          // screen reader still hears them as the button's name.
+          <span
+            className={prefs.textLabels ? 'ni-story__lines' : 'ni-story__lines ni-visually-hidden'}
+          >
             {lines.map((line, i) => (
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: the story's lines are positional
@@ -673,7 +677,7 @@ export function StoryProblemWidget({
           </span>
           {config.showText ? (
             <span
-              className="ni-story__line"
+              className={prefs.textLabels ? 'ni-story__line' : 'ni-story__line ni-visually-hidden'}
               data-marked={reading === question ? 'true' : undefined}
             >
               {questionText}
