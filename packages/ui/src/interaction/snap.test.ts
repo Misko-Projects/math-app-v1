@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceToRect, findSnapTarget, rectCenter, translateRect } from './snap';
+import { distanceToRect, findSnapTarget, rectCenter, scaledReach, translateRect } from './snap';
 
 const basket = { left: 100, top: 100, width: 200, height: 100 };
 const jar = { left: 400, top: 100, width: 100, height: 100 };
@@ -45,5 +45,14 @@ describe('snap geometry', () => {
   it('moves rects and finds centres', () => {
     expect(rectCenter(basket)).toEqual({ x: 200, y: 150 });
     expect(translateRect(basket, 10, -5)).toEqual({ left: 110, top: 95, width: 200, height: 100 });
+  });
+});
+
+describe("scaledReach (a widget's own drop reach follows the child's snap distance, 06 §7)", () => {
+  it('is unchanged at the default 48 px and scales with the setting', () => {
+    expect(scaledReach(20, 48)).toBe(20);
+    expect(scaledReach(20, 96)).toBe(40);
+    expect(scaledReach(0.9, 24)).toBeCloseTo(0.45);
+    expect(scaledReach(0.6, 120)).toBeCloseTo(1.5);
   });
 });

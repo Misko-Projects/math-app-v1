@@ -2,7 +2,12 @@
 // preferences with the AudioManager and narration text (U01, A01). Family audio settings follow
 // the stored settings document live.
 
-import type { ChildId, NarrationKey } from '@number-island/shared';
+import {
+  type ChildId,
+  type ChildSettings,
+  type NarrationKey,
+  usableSnapRadiusPx,
+} from '@number-island/shared';
 import { type AgeMode, GuideProvider, planLine, UiProvider } from '@number-island/ui';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -54,14 +59,20 @@ function useNarrationResolver(services: AppServices) {
 
 /**
  * A child's stored settings (02 §5.8 `ChildSettings`), read live; undefined until loaded and
- * without a child. `ChildUi` reads `speakOnTap` here; the Rhythm Orchard, `timedChallenges`.
+ * without a child. `ChildUi` reads `speakOnTap`, `tapOnly` and `snapRadiusPx` here; the Rhythm
+ * Orchard, `timedChallenges`. Right after a switch to another child it is undefined until that
+ * child's settings are read: never the previous child's.
  */
-export function useChildSettings(childId: ChildId | undefined) {
+export function useChildSettings(childId: ChildId | undefined): ChildSettings | null | undefined {
   const { store } = useAppServices();
-  return useLiveQuery(
-    () => (childId === undefined ? null : store.childSettings(childId)),
+  const read = useLiveQuery(
+    async () =>
+      childId === undefined ? null : { childId, value: await store.childSettings(childId) },
     [store, childId],
   );
+  if (read === undefined) return undefined;
+  if (read === null) return childId === undefined ? null : undefined;
+  return read?.childId === childId ? read.value : undefined;
 }
 
 /**
@@ -71,6 +82,10 @@ export function useChildSettings(childId: ChildId | undefined) {
  * `speakOnTap` (02 §5.8) is the child's stored setting, read live: off until it has loaded (never a
  * burst of speech, then silence) and off without a child (the picker), the default since the
  * owner's decision of 2026-12-04.
+ *
+ * The motor settings (06 §7, #270) are the child's own too, read live the same way: `tapOnly`
+ * (no drag begins anywhere below) and `snapRadiusPx`, held to the range play uses
+ * (`usableSnapRadiusPx`). Until they load, and with no child, dragging is on at 48 px.
  */
 export function ChildUi({
   ageMode,
@@ -92,6 +107,8 @@ export function ChildUi({
     <UiProvider
       ageMode={ageMode}
       speakOnTap={settings?.speakOnTap ?? false}
+      tapOnly={settings?.tapOnly ?? false}
+      snapRadiusPx={usableSnapRadiusPx(settings?.snapRadiusPx)}
       audio={services.audio}
       narrationText={narrationText}
     >

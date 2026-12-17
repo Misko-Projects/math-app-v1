@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { scaledReach } from '../../interaction/snap';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { useWidgetDemo } from '../demo';
@@ -130,7 +131,7 @@ export function FractionLineWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const { sayNumber, say } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, tapOnly, snapRadiusPx } = useUiPreferences();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
   const pause = useDemoPause();
@@ -292,7 +293,8 @@ export function FractionLineWidget({
     press.current = p;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== p.id) return;
-      if (!p.moved && Math.hypot(ev.clientX - p.x0, ev.clientY - p.y0) > 8) {
+      // Tap-only mode (06 §7) has no drags: a press that moves is still a tap when it lifts.
+      if (!p.moved && !tapOnly && Math.hypot(ev.clientX - p.x0, ev.clientY - p.y0) > 8) {
         p.moved = true;
         if (p.mark !== null || p.dot) trace('drag', p.dot ? 'dot' : `mark-${p.mark}`);
       }
@@ -307,7 +309,10 @@ export function FractionLineWidget({
       setDragAt(null);
       const v = valueAtX(localX(ev.clientX));
       const y = localY(ev.clientY);
-      const onLine = y > -20 && y < stageH + 20 && v > -0.08 * max && v < max * 1.08;
+      // How far off the line a drop still lands on it: 20 px at the default snap distance, scaled
+      // with the child's setting (06 §7). A tap keeps the 20 px.
+      const reach = p.moved ? scaledReach(20, snapRadiusPx) : 20;
+      const onLine = y > -reach && y < stageH + reach && v > -0.08 * max && v < max * 1.08;
       if (!p.moved) {
         if (p.mark !== null) {
           // Pins that overlap: of those under the fingertip, the nearest one.

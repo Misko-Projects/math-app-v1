@@ -172,10 +172,32 @@ export function defaultChildSettings(grade: Grade): ChildSettings {
     timedChallenges: false,
     captions: !isK,
     tapOnly: false,
-    snapRadiusPx: 48,
+    snapRadiusPx: DEFAULT_SNAP_RADIUS_PX,
     speakOnTap: false,
     weeklyGoal: isK ? 5 : 6,
   };
+}
+
+// ---------- motor settings (06 §7) ----------
+
+/** The snap distance a new child starts with, in CSS px (06 §4, §7). */
+export const DEFAULT_SNAP_RADIUS_PX = 48;
+/**
+ * The range the game uses (06 §7): from half the default, where a drop must land close to its
+ * place, to two and a half times it, about one and a half K targets of reach. The contract accepts
+ * any positive radius (a document from another device is never refused for it); play holds the
+ * stored value to this range.
+ */
+export const SNAP_RADIUS_RANGE_PX = { min: 24, max: 120 } as const;
+
+/**
+ * The snap distance play uses for a stored radius: held to `SNAP_RADIUS_RANGE_PX`, and the default
+ * for anything that is not a positive finite number, so a damaged document never stops a drag.
+ */
+export function usableSnapRadiusPx(stored: number | null | undefined): number {
+  if (typeof stored !== 'number' || !Number.isFinite(stored) || stored <= 0)
+    return DEFAULT_SNAP_RADIUS_PX;
+  return Math.min(SNAP_RADIUS_RANGE_PX.max, Math.max(SNAP_RADIUS_RANGE_PX.min, stored));
 }
 
 /** Copies only the keys whose value is not `undefined` (explicit `null` is a real value). */

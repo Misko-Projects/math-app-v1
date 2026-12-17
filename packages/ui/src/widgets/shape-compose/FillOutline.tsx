@@ -1,6 +1,7 @@
 import { placeCorners, type Vec } from '@number-island/engine';
 import type { WidgetAction } from '@number-island/shared';
 import { type KeyboardEvent, type MouseEvent, useId, useRef, useState } from 'react';
+import { scaledReach } from '../../interaction/snap';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { MIN_TARGET_PX } from '../../tokens/tokens';
@@ -51,7 +52,7 @@ export function FillOutline({
 }: ModeProps) {
   const t = useNarrationText();
   const { say } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, snapRadiusPx } = useUiPreferences();
   const alive = useAlive();
   const pause = useDemoPause();
   const board = useRef<HTMLDivElement>(null);
@@ -96,7 +97,11 @@ export function FillOutline({
     const rot = state.trayRot[id] ?? 0;
     const options = fits(outline, placedAsPlacement, piece.kind, rot);
     const fit =
-      near === null ? (options[0] ?? null) : nearestFit(options, near, via === 'drag' ? 0.9 : 1.6);
+      near === null
+        ? (options[0] ?? null)
+        : // A drop reaches 0.9 of a unit at the default snap distance, scaled with the child's
+          // setting (06 §7); a tap keeps its 1.6.
+          nearestFit(options, near, via === 'drag' ? scaledReach(0.9, snapRadiusPx) : 1.6);
     if (!fit) {
       trace('drop', 'none');
       return;

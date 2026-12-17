@@ -305,6 +305,64 @@ export const PlaceDragLandscapeMin: Story = {
   },
 };
 
+/**
+ * Tap-only mode (06 §7, #270): dragging the dot to three fourths moves nothing and starts no
+ * drag; a tap on the line at three fourths places it, the same answer as the drag above.
+ */
+export const PlaceTapOnly: Story = {
+  args: { config: placeFourths },
+  parameters: { ui: { tapOnly: true } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    await pointerDrag(dot, scaleOf(root, 1).at(0.72), 'touch');
+    await expect(root.querySelector('.ni-fline__dot--on')).toBeNull();
+    await expect(traceOf(args.onInteract).filter((e) => e.t === 'drag' || e.t === 'drop')).toEqual(
+      [],
+    );
+    await tapAt(root, 0.75, 1);
+    await waitFor(() => expect(root.querySelector('.ni-fline__dot--on')).not.toBeNull());
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'placement', value: 0.75 });
+  },
+};
+
+/**
+ * A wider snap distance (06 §7, #270: 96 px, twice the default) lets a dot dropped 30 px below
+ * the line still land on it; at the default 48 px the same drop sends it home.
+ */
+export const PlaceDropFartherWithWideSnap: Story = {
+  args: { config: placeFourths },
+  parameters: { ui: { snapRadiusPx: 96 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    const stage = (root.querySelector('.ni-fline__stage') as HTMLElement).getBoundingClientRect();
+    const at = scaleOf(root, 1).at(0.75);
+    await pointerDrag(dot, { x: at.x, y: stage.bottom + 30 }, 'touch');
+    await waitFor(() => expect(root.querySelector('.ni-fline__dot--on')).not.toBeNull());
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'placement', value: 0.75 });
+  },
+};
+
+/** The same drop 30 px below the line at the default snap distance: the dot goes home. */
+export const PlaceDropTooFarAtDefaultSnap: Story = {
+  args: { config: placeFourths },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    const stage = (root.querySelector('.ni-fline__stage') as HTMLElement).getBoundingClientRect();
+    const at = scaleOf(root, 1).at(0.75);
+    await pointerDrag(dot, { x: at.x, y: stage.bottom + 30 }, 'touch');
+    await expect(root.querySelector('.ni-fline__dot--on')).toBeNull();
+    await expect(traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`)).toEqual([
+      'drag:dot',
+      'drop:none',
+    ]);
+  },
+};
+
 /** Place by keyboard on a line to 2 in thirds (labels on every tick, stacked, ≥ 32 px). */
 export const PlaceKeyboardThirds: Story = {
   args: { config: placeThirdsTwo },

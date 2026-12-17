@@ -212,7 +212,7 @@ export function PatternExtendWidget({
   const model = useModel();
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels, tapOnly } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -370,7 +370,8 @@ export function PatternExtendWidget({
   };
 
   const onCorePointerDown = (i: number) => (e: ReactPointerEvent) => {
-    if (!interactive || mode !== 'core' || e.button !== 0) return;
+    // Tap-only mode (06 §7) has no drags: two taps mark the core instead (`tapToken`).
+    if (!interactive || tapOnly || mode !== 'core' || e.button !== 0) return;
     drag.current = { start: i, end: i, moved: false, pointerId: e.pointerId };
     const move = (ev: PointerEvent) => {
       const d = drag.current;

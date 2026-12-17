@@ -227,7 +227,7 @@ export function FractionCutWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels, tapOnly } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -661,7 +661,8 @@ export function FractionCutWidget({
       if (ev.pointerId !== sw.id) return;
       sw.x = ev.clientX;
       sw.y = ev.clientY;
-      if (!sw.moved && Math.hypot(sw.x - sw.x0, sw.y - sw.y0) > 12) {
+      // Tap-only mode (06 §7) has no swipe: a press that moves is still a tap when it lifts.
+      if (!sw.moved && !tapOnly && Math.hypot(sw.x - sw.x0, sw.y - sw.y0) > 12) {
         sw.moved = true;
         trace('drag', knife !== null ? `knife-${knife}` : 'shape');
       }

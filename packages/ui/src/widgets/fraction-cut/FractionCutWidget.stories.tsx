@@ -223,6 +223,37 @@ export const RectHalvesK: Story = {
 };
 
 /**
+ * Tap-only mode (06 §7, #270), K, a circle in fourths: a swipe through the middle cuts nothing
+ * and the fill drop cannot be dragged; the knives cut with a tap, and the drop goes on a quarter
+ * with a tap on it, then a tap on the quarter.
+ */
+export const CircleFourthsTapOnlyK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: circleFourths },
+  parameters: { ui: { tapOnly: true } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const whole = root.getAttribute('data-parts');
+    await swipe(at(root, 120, 20), at(root, 120, 220));
+    await expect(root.getAttribute('data-parts')).toBe(whole);
+    await expect(knives(root)).toHaveLength(2);
+    await userEvent.click(knife(root, 0));
+    await userEvent.click(knife(root, 1));
+    await expectEqualShares(measuredShares(stage(root)), 4);
+    await settle(root);
+    await pointerDrag(fill(root), center(part(root, 2)), 'touch');
+    await expectFilled(root, 0);
+    await userEvent.click(fill(root));
+    await userEvent.click(part(root, 2));
+    await expectFilled(root, 1);
+    await expect(part(root, 2)).toHaveAttribute('data-fraction', 'filled');
+    await expect(traceOf(args.onInteract).filter((e) => e.t === 'drag' || e.t === 'drop')).toEqual(
+      [],
+    );
+  },
+};
+
+/**
  * Smallest landscape area, K, FRA.01.t1 seed 8 (a circle in fourths): a touch swipe down
  * through the middle cuts the first diameter, the second knife cuts the other; then the fill drop
  * is dragged (touch) onto a quarter. Everything fits with no scroll; the quarters measure equal.

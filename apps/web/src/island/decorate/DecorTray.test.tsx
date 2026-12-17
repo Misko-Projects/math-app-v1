@@ -2,7 +2,7 @@ import type { DecorDef } from '@number-island/shared';
 import { DECOR_IDS } from '@number-island/ui';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import DecorTray, { TRAY_ICON } from './DecorTray';
+import DecorTray, { dropPlot, TRAY_ICON } from './DecorTray';
 import type { DecorItem } from './rules';
 
 // The decor tray: every piece's picture sits inside its 80 px button, in a 60 × 60 box with an
@@ -43,5 +43,27 @@ describe('the decor tray', () => {
       expect(Math.max(drawnW, drawnH)).toBeCloseTo(TRAY_ICON, 1);
     }
     expect(tooBig).toEqual([]);
+  });
+});
+
+// Decorate's drop (06 §2 "drag decor with snap", 06 §7): the same rule as the shared primitive,
+// the distance from the finger to an offered plot button's box against the child's snap distance.
+describe('where a dragged piece lands (dropPlot)', () => {
+  const a = { plot: [2, 3] as [number, number], left: 100, top: 100, width: 80, height: 80 };
+  const b = { plot: [5, 3] as [number, number], left: 300, top: 100, width: 80, height: 80 };
+
+  it('on a button, or within the snap distance of its box; not beyond it', () => {
+    expect(dropPlot([a, b], { left: 140, top: 140 }, 48)).toEqual([2, 3]);
+    expect(dropPlot([a, b], { left: 100 - 48, top: 140 }, 48)).toEqual([2, 3]);
+    expect(dropPlot([a, b], { left: 100 - 49, top: 140 }, 48)).toBeNull();
+    // A farther setting reaches farther; a nearer one, less far.
+    expect(dropPlot([a, b], { left: 100 - 96, top: 140 }, 96)).toEqual([2, 3]);
+    expect(dropPlot([a, b], { left: 100 - 30, top: 140 }, 24)).toBeNull();
+  });
+
+  it('the nearest button wins; with none offered nothing lands', () => {
+    expect(dropPlot([a, b], { left: 250, top: 140 }, 120)).toEqual([5, 3]);
+    expect(dropPlot([a, b], { left: 230, top: 140 }, 120)).toEqual([2, 3]);
+    expect(dropPlot([], { left: 140, top: 140 }, 120)).toBeNull();
   });
 });

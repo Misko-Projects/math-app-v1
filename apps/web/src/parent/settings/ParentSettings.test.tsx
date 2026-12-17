@@ -1,4 +1,4 @@
-import type { ChildId } from '@number-island/shared';
+import { type ChildId, defaultChildSettings, settingsKey } from '@number-island/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -183,6 +183,123 @@ describe('<ParentSettings>: every control saves at once, and says so', () => {
       fireEvent.change(screen.getByLabelText('Session length'), { target: { value: '15' } });
     });
     await waitFor(() => expect(status()).toBe('Couldn’t save session length. Try again.'));
+  });
+});
+
+describe('<ParentSettings>: moving pieces, each child’s own (06 §7, #270)', () => {
+  const tapOnly = () => screen.getByRole('switch', { name: 'Tap only, no dragging' });
+  const snap = () => screen.getByLabelText('Snap distance') as HTMLSelectElement;
+  const choose = async (name: 'Ada' | 'Ben') => {
+    fireEvent.click(screen.getByRole('radio', { name }));
+    await screen.findByRole('heading', { name: `For ${name}` });
+  };
+
+  it('starts on the defaults: dragging on, standard 48 px, with every distance offered', async () => {
+    await renderSettings(CHILD_K);
+    expect(tapOnly().getAttribute('aria-checked')).toBe('false');
+    expect(snap().value).toBe('48');
+    expect([...snap().options].map((o) => o.textContent)).toEqual([
+      'Near (24 px)',
+      'Standard (48 px)',
+      'Far (72 px)',
+      'Farther (96 px)',
+      'Farthest (120 px)',
+    ]);
+    // Both are described by their help line.
+    expect(tapOnly().getAttribute('aria-describedby')).toBeTruthy();
+    expect(snap().getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('saves each child’s own values, kept through switching A, B, A, B and a reload', async () => {
+    const app = await renderSettings(CHILD_K);
+    fireEvent.click(tapOnly());
+    await waitFor(async () => expect((await child(app, CHILD_K)).tapOnly).toBe(true));
+    await waitFor(() => expect(status()).toBe('Saved: tap only.'));
+    await choose('Ben');
+    expect(tapOnly().getAttribute('aria-checked')).toBe('false');
+    fireEvent.change(snap(), { target: { value: '96' } });
+    await waitFor(async () => expect((await child(app, CHILD_G2)).snapRadiusPx).toBe(96));
+    await waitFor(() => expect(status()).toBe('Saved: snap distance.'));
+    const want = {
+      Ada: { tap: 'true', snap: '48' },
+      Ben: { tap: 'false', snap: '96' },
+    } as const;
+    for (const name of ['Ada', 'Ben', 'Ada', 'Ben'] as const) {
+      await choose(name);
+      expect({ tap: tapOnly().getAttribute('aria-checked'), snap: snap().value }).toEqual(
+        want[name],
+      );
+    }
+    // The stored documents: each child's own, nothing else changed.
+    expect(await child(app, CHILD_K)).toMatchObject({ tapOnly: true, snapRadiusPx: 48 });
+    expect(await child(app, CHILD_G2)).toMatchObject({ tapOnly: false, snapRadiusPx: 96 });
+    // A reload (a fresh page on the same device) shows the same values.
+    cleanup();
+    localStorage.setItem(CHOSEN_CHILD_KEY, CHILD_K);
+    const router = createMemoryRouter([{ path: '/parent/settings', element: <ParentSettings /> }], {
+      initialEntries: ['/parent/settings'],
+    });
+    const api = { health: () => Promise.reject(new Error('offline')) } as unknown as ParentApi;
+    render(
+      <AppProviders services={app}>
+        <ParentContextForTests api={api} gate={createParentGate({ store: app.store, api })}>
+          <RouterProvider router={router} />
+        </ParentContextForTests>
+      </AppProviders>,
+    );
+    await screen.findByRole('heading', { name: 'For Ada' });
+    expect(tapOnly().getAttribute('aria-checked')).toBe('true');
+    await choose('Ben');
+    expect(snap().value).toBe('96');
+  });
+
+  it('shows the distance play uses for a radius another device stored outside the list or range', async () => {
+    const app = await renderSettings(CHILD_G2);
+    const t = Date.now() + 60_000;
+    const doc = (snapRadiusPx: number, updatedAt: number) => ({
+      key: settingsKey(CHILD_G2),
+      value: { ...defaultChildSettings('2'), snapRadiusPx },
+      updatedAt,
+    });
+    await act(async () => {
+      await app.store.mergeSettings([doc(64, t)], { source: 'server' });
+    });
+    await waitFor(() => expect(snap().value).toBe('64'));
+    expect(snap().selectedOptions[0]?.textContent).toBe('64 px');
+    await act(async () => {
+      await app.store.mergeSettings([doc(900, t + 1)], { source: 'server' });
+    });
+    await waitFor(() => expect(snap().value).toBe('120'));
+    expect(snap().options).toHaveLength(5);
+  });
+
+  it('the try-it area moves a pebble with the chosen values and saves nothing', async () => {
+    const app = await renderSettings(CHILD_G2);
+    const preview = screen.getByTestId('motor-preview');
+    expect(within(preview).getByText(/Drag the pebble to the ring/)).toBeTruthy();
+    // The snap distance is drawn around the ring: its box grown by the distance on every side.
+    const reach = () => within(preview).getByTestId('motor-preview-reach') as HTMLElement;
+    expect(reach().style.width).toBe(`${80 + 2 * 48}px`);
+    fireEvent.change(snap(), { target: { value: '72' } });
+    await waitFor(() => expect(reach().style.width).toBe(`${80 + 2 * 72}px`));
+    // Two taps (or Enter, Enter) put the pebble in the ring.
+    fireEvent.click(within(preview).getByRole('button', { name: 'Pebble' }));
+    fireEvent.click(within(preview).getByRole('button', { name: 'Ring' }));
+    expect(within(preview).getByRole('status').textContent).toBe('The pebble went to the ring.');
+    fireEvent.click(within(preview).getByRole('button', { name: 'Put the pebble back' }));
+    expect(within(preview).getByRole('button', { name: 'Pebble' })).toBeTruthy();
+    // Tap only: no dashed reach, the two-tap words.
+    fireEvent.click(tapOnly());
+    await waitFor(() => expect(within(preview).queryByTestId('motor-preview-reach')).toBeNull());
+    expect(within(preview).getByText(/Tap the pebble, then tap the ring/)).toBeTruthy();
+    // Only the switch and the distance were saved, never the pebble.
+    await waitFor(async () =>
+      expect(await child(app, CHILD_G2)).toEqual({
+        ...defaultChildSettings('2'),
+        tapOnly: true,
+        snapRadiusPx: 72,
+      }),
+    );
   });
 });
 

@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { scaledReach } from '../../interaction/snap';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
 import {
@@ -112,7 +113,7 @@ export function CompareLengthWidget({
   if (!model) throw new Error('compare-length has no engine model');
   const t = useNarrationText();
   const { say } = useSpeech();
-  const { speakOnTap, ageMode, tapOnly } = useUiPreferences();
+  const { speakOnTap, ageMode, tapOnly, snapRadiusPx } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -254,8 +255,9 @@ export function CompareLengthWidget({
         } else trace('drop', 'start');
         return;
       }
-      // Close to the start line (within half a unit): it lines up. Otherwise it slides back.
-      if (Math.abs(offsetPx + dx) <= unit * 0.6) {
+      // Close to the start line (within 0.6 of a unit at the default snap distance, scaled with
+      // the child's setting, 06 §7): it lines up. Otherwise it slides back.
+      if (Math.abs(offsetPx + dx) <= scaledReach(unit * 0.6, snapRadiusPx)) {
         trace('drop', 'start');
         align(o);
       } else trace('drop', 'none');

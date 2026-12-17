@@ -1023,7 +1023,7 @@ export function IslandHub({
                 map={sceneMap}
                 items={decorate.items}
                 selected={decorate.selected}
-                anchors={decorate.anchors}
+                targets={decorate.selected ? targets : []}
                 onSelect={decorate.select}
                 onDrop={decorate.place}
               />
