@@ -357,6 +357,16 @@ export function PerimeterWalkWidget({
   const gripPlace: 'right' | 'below' =
     portrait && squares('below').cell > squares('right').cell ? 'below' : 'right';
   const GRIP_BELOW = gripBelowOf(gripPlace);
+  // Portrait with the grip right (a grid the height limits): the grip shows from the start and
+  // the rows' number only once something is built, so a number left of the board moved what is
+  // drawn about 12 px off centre before building, or after it, whatever the margins (review
+  // round 1). Here the rows' number sits right of the frame instead, in the grip's column (12 px
+  // clear of the frame, level with the middle of the rectangle; the grip hangs below the
+  // rectangle's corner row, so the two never meet), and the board needs no column on its left:
+  // what is drawn is the board and the grip's column, built or not. (`squares` still plans the
+  // left column: a little less width than the room has.)
+  const rowsRight = portrait && gripPlace === 'right';
+  const boardLeft = rowsRight ? 0 : DIM_LEFT;
   const { refAbove, cell } = squares(gripPlace);
   // A tap picks a square only when squares are full-size targets (06 §3); otherwise the steppers
   // are the tap path (and dragging the corner still works).
@@ -821,7 +831,7 @@ export function PerimeterWalkWidget({
           data-size={size ? `${w}x${h}` : undefined}
           data-cell={cell}
           style={{
-            margin: `${DIM_TOP}px ${gripRightOf(gripPlace)}px ${GRIP_BELOW}px ${DIM_LEFT}px`,
+            margin: `${DIM_TOP}px ${gripRightOf(gripPlace)}px ${GRIP_BELOW}px ${boardLeft}px`,
             // Border-box: the squares fill the inside of the 3 px border.
             width: gridCols * cell + BORDER,
             height: gridRows * cell + BORDER,
@@ -848,7 +858,16 @@ export function PerimeterWalkWidget({
               <span className="ni-pwalk__dim ni-pwalk__dim--w" aria-hidden="true">
                 {w}
               </span>
-              <span className="ni-pwalk__dim ni-pwalk__dim--h" aria-hidden="true">
+              <span
+                className="ni-pwalk__dim ni-pwalk__dim--h"
+                data-side={rowsRight ? 'right' : undefined}
+                style={
+                  rowsRight
+                    ? { left: gridCols * cell + BORDER / 2 + DIM_CLEAR, right: 'auto' }
+                    : undefined
+                }
+                aria-hidden="true"
+              >
                 {h}
               </span>
             </span>

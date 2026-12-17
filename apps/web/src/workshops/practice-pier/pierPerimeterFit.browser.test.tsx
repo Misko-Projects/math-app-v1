@@ -255,6 +255,61 @@ describe.runIf(SEEDS.includes(1))(
       }
     });
 
+    it('design: centred whichever side the grip takes, before and after building (seeds 1–9 and a 5 × 5 reference)', async () => {
+      // Review round 1: a grid the height limits keeps the grip right of the frame, and a 5 × 5
+      // reference (MEA.14.t2, a 9 × 5 grid) was about 14 px off centre before anything was built.
+      const square = seedWhere('MEA.14.t2', (it) => {
+        const [w, h] = configOf(it).polygon.sides as [number, number];
+        return w === 5 && h === 5;
+      });
+      const places = new Set<string>();
+      for (const template of ['MEA.14.t1', 'MEA.14.t2']) {
+        const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, ...(template === 'MEA.14.t2' ? [square] : [])];
+        for (const seed of seeds) {
+          for (const mode of MODES) {
+            const c: FitCase = { template, seed, mode, viewport: PORTRAIT_VIEWPORT };
+            const at = `${template} seed ${seed} ${mode}`;
+            const { m } = await renderCase(c);
+            expect(findings(m), at).toEqual([]);
+            places.add(q('.ni-pwalk__corner').dataset.place as string);
+            expectTargetsGapsCentred(mode, `${at}, nothing built`);
+            // The first press builds one square (1 × 1), and the side numbers show.
+            await press(template, 'w-more', 1);
+            expect(q('.ni-pwalk__grid-board').dataset.size, at).toBe('1x1');
+            expectTargetsGapsCentred(mode, `${at}, 1 × 1 built`);
+            if (q('.ni-pwalk__corner').dataset.place === 'right') {
+              // The rows' number in the grip's column: 12 px clear of the frame, off the grip, at
+              // one row and at the grid's full height (the grip at its lowest).
+              const rowsAt = async (label: string) => {
+                const board = rectOf(q('.ni-pwalk__grid-board'));
+                const rows = rectOf(q('.ni-pwalk__dim--h'));
+                expect(
+                  rows.left - board.right,
+                  `${label}: rows' number clear of the frame`,
+                ).toBeGreaterThanOrEqual(GAP - 0.5);
+                expect(
+                  gapOf(rows, rectOf(q('.ni-pwalk__corner'))),
+                  `${label}: off the grip`,
+                ).toBeGreaterThanOrEqual(GAP - 0.5);
+              };
+              await rowsAt(`${at} 1 × 1`);
+              const gridRows = Math.round(
+                (rectOf(q('.ni-pwalk__grid-board')).height - 6) / cellOf(),
+              );
+              await press(template, 'h-more', gridRows - 1);
+              expect(q('.ni-pwalk__grid-board').dataset.size, at).toBe(`1x${gridRows}`);
+              await rowsAt(`${at} 1 × ${gridRows}`);
+              expectTargetsGapsCentred(mode, `${at}, 1 × ${gridRows} built`);
+              const stage = await settle(template);
+              expect(findings(measureScreen(stage, itemOf(c), mode)), at).toEqual([]);
+            }
+          }
+        }
+      }
+      // Both placements are covered: under the grid (wide grids) and right of it (tall ones).
+      expect([...places].sort()).toEqual(['below', 'right']);
+    });
+
     it("design: the rectangle to compare with is drawn lying down at the squares' size, and building it turned is still wrong", async () => {
       // A reference given standing up (narrower than tall): drawn lying down (a turned rectangle is
       // the same one), every square the board's size, its caption naming it lying down.
