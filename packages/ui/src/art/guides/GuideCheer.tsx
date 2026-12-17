@@ -43,6 +43,8 @@ function CornerGuide({
       style={style}
       aria-hidden="true"
       data-testid={testId}
+      // No clear spot anywhere (guideSpot): not drawn rather than over a control.
+      data-spot={style.display === 'none' ? 'none' : undefined}
     >
       <Guide guide={guide} mood={mood} height={Math.round(104 * k)} />
     </div>

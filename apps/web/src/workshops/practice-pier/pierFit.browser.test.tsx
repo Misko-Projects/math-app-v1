@@ -3083,8 +3083,10 @@ describe('the guide during feedback stays clear of every control (#36)', () => {
     const svg = document.querySelector<SVGSVGElement>('[data-testid="guide-think"] svg');
     if (!svg) return ['no guide'];
     const g = svgInk(svg);
-    // Hidden (display: none, or never placed) is a miss too: the guide must be there, clear.
+    // Not painted is a miss, unless guideSpot found no clear spot anywhere (data-spot="none",
+    // counted apart and capped below): never placed, or hidden by a regression, fails.
     const shown = svg.closest<HTMLElement>('[data-testid="guide-think"]');
+    if (shown?.dataset.spot === 'none') return ['no room'];
     if (!Number.isFinite(g.l) || (shown && getComputedStyle(shown).visibility === 'hidden'))
       return ['guide not painted'];
     const out: string[] = [];
@@ -3105,6 +3107,7 @@ describe('the guide during feedback stays clear of every control (#36)', () => {
     const [width, height] = viewport.split('x').map(Number) as [number, number];
     await page.viewport(width, height);
     const failing: string[] = [];
+    const noRoom: string[] = [];
     let checked = 0;
     // Each format's first and last template (fit B's time limit: every template takes minutes),
     // and CPS.09.t2, whose "↑" the guide covered (#36).
@@ -3132,13 +3135,18 @@ describe('the guide during feedback stays clear of every control (#36)', () => {
       await measure(template.id);
       checked += 1;
       const m = misses();
-      if (m.length > 0) failing.push(`${template.id} (${template.format}): ${m.join('; ')}`);
+      if (m[0] === 'no room') noRoom.push(template.id);
+      else if (m.length > 0) failing.push(`${template.id} (${template.format}): ${m.join('; ')}`);
     }
-    console.info(`guide at ${viewport}: ${checked} feedback states, ${failing.length} overlap`);
+    console.info(
+      `guide at ${viewport}: ${checked} feedback states, ${failing.length} overlap, no room: ${noRoom.join(', ')}`,
+    );
     console.info(failing.join('\n'));
     // The whole sample unless VITE_FIT_ONLY narrows it to some formats or templates.
     expect(checked).toBeGreaterThan(ONLY ? 0 : 60);
     expect(failing).toEqual([]);
+    // Not drawn for want of room only rarely (at 960 × 600: two shape-sort sorts fill the stage).
+    expect(noRoom.length, noRoom.join(', ')).toBeLessThanOrEqual(4);
   });
 });
 
