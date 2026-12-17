@@ -99,6 +99,19 @@ export function PerimeterWalkWidget({
   // Short areas (up to the 1280 × 800 tablet) put the fence beside a tall 3 × 4 pad; taller
   // ones put a wide 6 × 2 pad under it.
   const beside = !design && avail !== null && avail.height < 460;
+  // Portrait (06 §1: 800 × 1280, an area taller than it is wide; #262): one column. The signs
+  // (what the fence adds up to, the squares inside) sit in a row over the fence, the answer group
+  // under it, and Check on its own row centred under the answer group. Landscape keeps Check
+  // beside the answer group. The same elements in both, so a turn keeps what is typed and focus.
+  const portrait = !beside && avail !== null && avail.height > avail.width;
+  const hasSigns =
+    !design &&
+    ((config.perimeter !== undefined && config.mode !== 'total') || config.area !== undefined);
+  // Portrait: the height under the fence, the signs' row over it, and the widget's gaps (12 px)
+  // and padding (4 + 8 px): the answer group (an answer box beside a 6 × 2 pad: two keys and a
+  // gap) and Check's row.
+  const portraitReserve =
+    (hasSigns ? SIGN_ROW_H + 12 : 0) + (2 * minT + 12) + 12 + checkRowH(ageMode) + 12 + 12;
   // Beside: a column (sign, box, Check) and a 3-wide pad.
   const entryW = 190 + 16 + 3 * minT + 24;
   const boxW = Math.max(
@@ -107,7 +120,8 @@ export function PerimeterWalkWidget({
   );
   const boxH = Math.max(
     160,
-    (avail?.height ?? 640) - (design ? minT + 40 : beside ? 12 : 2 * minT + 12 + 74),
+    (avail?.height ?? 640) -
+      (design ? minT + 40 : beside ? 12 : portrait ? portraitReserve : 2 * minT + 12 + 74),
   );
   // Room around the fence for the side numbers, which sit outside each side (evidence review):
   // the widest bubble's half plus its 8 px offset and a margin.
@@ -268,9 +282,9 @@ export function PerimeterWalkWidget({
   const BORDER = 6;
   // The grip sits OUTSIDE the grid, so it covers no square at all, built or not (evidence
   // review), with its centre below-right of the rectangle's corner and a connector to it. Its
-  // visible disc is at least 64 px. Where the height allows (squares no smaller for it) it hangs
-  // under the grid's frame, right of the corner's column ('below'); otherwise it sits right of the
-  // grid's frame, just below the corner's row ('right'). The board keeps room for it.
+  // visible disc is at least 64 px. In landscape it sits right of the grid's frame, just below the
+  // corner's row ('right'); in portrait, where that gives larger squares, it hangs under the
+  // frame, under the corner ('below'). The board keeps room for it.
   const GRIP = Math.max(minT, 64);
   // The grid is a target too (drag on it to size the rectangle): 12 px from the grip.
   const GRIP_GAP = 12;
@@ -296,10 +310,31 @@ export function PerimeterWalkWidget({
   // In kindergarten mode the row is 102 px (80 px boxes and the 22 px under them), measured: a
   // board planned for one 80 px target was 3 px taller than the 960 × 600 room.
   const answerRowH = ageMode === 'k' ? minT + 22 : minT;
-  const designH = Math.min((avail?.height ?? 640) - (answerRowH + 28), 420);
-  const boardX = DIM_LEFT + BORDER + GRIP_RIGHT;
-  const squares = (gripBelow: number) => {
-    const boardY = DIM_TOP + BORDER + gripBelow;
+  // Portrait: Check has its own row under the answer group (12 px apart), and the squares may
+  // grow into the height (the cap still keeps a stage that grows with its content from growing
+  // the grid).
+  const designH = portrait
+    ? Math.min((avail?.height ?? 640) - (answerRowH + 12 + checkRowH(ageMode) + 28), 900)
+    : Math.min((avail?.height ?? 640) - (answerRowH + 28), 420);
+  // The grip sits right of the grid's frame (evidence review: room reserved for it on the right
+  // and left empty pushed the composition off-centre; under the grid it needs height the smallest
+  // area does not have). It shows before anything is built too, so the composition never changes
+  // width. Portrait (#262) often has the height and not the width: where it makes the squares
+  // larger, the grip hangs under the grid's frame instead, centred under the rectangle's corner
+  // (kept within the frame's width), and the squares get the width the grip's column took (12
+  // columns at 800 × 1280: 44 px squares became 50). Right of the board it then keeps 16 px: the
+  // rows' side number (12 px clear of the frame) shows only once something is built, and 16 px
+  // keeps what is drawn within 8 px of centre either way (measured: 22 px was 9.5 px off once
+  // built, 8 px was 12 px off before). A grid the height limits keeps the grip right.
+  // Room beside the squares (the side numbers' column, the frame, the grip's column or 16 px) and
+  // over and under them (the side numbers' row, the frame, the grip's half or all of it and its
+  // gap).
+  const gripBelowOf = (place: 'right' | 'below') =>
+    place === 'below' ? GRIP_GAP + GRIP + 2 : GRIP / 2 + 2;
+  const gripRightOf = (place: 'right' | 'below') => (place === 'below' ? 16 : GRIP_RIGHT);
+  const squares = (place: 'right' | 'below') => {
+    const boardX = DIM_LEFT + BORDER + gripRightOf(place);
+    const boardY = DIM_TOP + BORDER + gripBelowOf(place);
     // The side column beside the board, or above it: whichever gives the larger squares.
     const besideCell = Math.min(
       (designW - boardX - GAP - TARGET_W) / gridCols,
@@ -319,13 +354,10 @@ export function PerimeterWalkWidget({
       cell: Math.floor(Math.max(14, Math.min(72, Math.max(besideCell, stackedCell)))),
     };
   };
-  // The grip always sits right of the grid's frame (evidence review: room reserved for it on the
-  // right and left empty pushed the composition off-centre; under the grid it needs height the
-  // smallest area does not have). It shows before anything is built too, so the composition
-  // never changes width.
-  const gripPlace = 'right';
-  const GRIP_BELOW = GRIP / 2 + 2;
-  const { refAbove, cell } = squares(GRIP_BELOW);
+  const gripPlace: 'right' | 'below' =
+    portrait && squares('below').cell > squares('right').cell ? 'below' : 'right';
+  const GRIP_BELOW = gripBelowOf(gripPlace);
+  const { refAbove, cell } = squares(gripPlace);
   // A tap picks a square only when squares are full-size targets (06 §3); otherwise the steppers
   // are the tap path (and dragging the corner still works).
   const tapCells = cell >= minT;
@@ -705,17 +737,23 @@ export function PerimeterWalkWidget({
   } else if (design) {
     const w = size?.w ?? 0;
     const h = size?.h ?? 0;
-    // The grip: a round handle (visible disc ≥ 64 px) outside the grid, below-right of the
-    // rectangle's corner, with a connector to the corner. It covers no square.
-    const gripX = gridCols * cell + BORDER / 2 + GRIP_GAP;
-    const gripY = Math.min(
-      h * cell + GRIP_GAP,
-      gridRows * cell + BORDER / 2 + GRIP_BELOW - 2 - GRIP,
-    );
-    // The connector runs along a grid line (the rectangle's bottom edge carried right) to the
-    // frame, then to the disc's edge: it crosses no square.
+    // The grip: a round handle (visible disc ≥ 64 px) outside the grid, with a connector to the
+    // rectangle's corner. It covers no square. Right: below-right of the corner, 12 px right of
+    // the frame. Below (portrait): 12 px under the frame, centred under the corner's column line
+    // where the frame's width allows.
+    const below = gripPlace === 'below';
+    const gripX = below
+      ? Math.min(Math.max(w * cell - GRIP / 2, -BORDER / 2), gridCols * cell + BORDER / 2 - GRIP)
+      : gridCols * cell + BORDER / 2 + GRIP_GAP;
+    const gripY = below
+      ? gridRows * cell + BORDER / 2 + GRIP_GAP
+      : Math.min(h * cell + GRIP_GAP, gridRows * cell + BORDER / 2 + GRIP_BELOW - 2 - GRIP);
+    // The connector runs along a grid line (the rectangle's bottom edge carried right, or its
+    // right edge carried down) to the frame, then to the disc's edge: it crosses no square.
     const gripC: Pt = [gripX + GRIP / 2, gripY + GRIP / 2];
-    const bend: Pt = [gridCols * cell + BORDER / 2, h * cell];
+    const bend: Pt = below
+      ? [w * cell, gridRows * cell + BORDER / 2]
+      : [gridCols * cell + BORDER / 2, h * cell];
     const toDisc = Math.hypot(gripC[0] - bend[0], gripC[1] - bend[1]) || 1;
     const linkEnd: Pt = [
       gripC[0] - ((gripC[0] - bend[0]) / toDisc) * (GRIP / 2),
@@ -783,7 +821,7 @@ export function PerimeterWalkWidget({
           data-size={size ? `${w}x${h}` : undefined}
           data-cell={cell}
           style={{
-            margin: `${DIM_TOP}px ${GRIP_RIGHT}px ${GRIP_BELOW}px ${DIM_LEFT}px`,
+            margin: `${DIM_TOP}px ${gripRightOf(gripPlace)}px ${GRIP_BELOW}px ${DIM_LEFT}px`,
             // Border-box: the squares fill the inside of the 3 px border.
             width: gridCols * cell + BORDER,
             height: gridRows * cell + BORDER,
@@ -851,6 +889,7 @@ export function PerimeterWalkWidget({
       className="ni-pwalk"
       data-mode={config.mode}
       data-beside={beside ? 'true' : undefined}
+      data-portrait={portrait ? 'true' : undefined}
       data-tier={tier}
       data-disabled={disabled ? 'true' : undefined}
       style={handStyle}
@@ -865,63 +904,73 @@ export function PerimeterWalkWidget({
         ) : null}
       </div>
       <div className="ni-pwalk__answer">
-        {design ? (
-          <>
-            {readout}
-            <Stepper
-              dim="w"
-              less={t('ui.pwalk.col-less')}
-              more={t('ui.pwalk.col-more')}
-              value={size?.w ?? 0}
-              max={gridCols}
+        {/* The answer group: the readout and steppers, or the answer box and its pad. Check
+            follows it, beside it in landscape and centred under it in portrait (CSS only, so a
+            turn moves no element: focus and what is typed stay). */}
+        <div className="ni-pwalk__answer-group">
+          {design ? (
+            <>
+              {readout}
+              <Stepper
+                dim="w"
+                less={t('ui.pwalk.col-less')}
+                more={t('ui.pwalk.col-more')}
+                value={size?.w ?? 0}
+                max={gridCols}
+                disabled={!interactive}
+                invited={invite === 'step'}
+                onStep={(d) => stepBy(d, 0, d > 0 ? 'col-more' : 'col-less')}
+              />
+              <Stepper
+                dim="h"
+                less={t('ui.pwalk.row-less')}
+                more={t('ui.pwalk.row-more')}
+                value={size?.h ?? 0}
+                max={gridRows}
+                disabled={!interactive}
+                onStep={(d) => stepBy(0, d, d > 0 ? 'row-more' : 'row-less')}
+              />
+            </>
+          ) : (
+            <BoxEntry
+              texts={texts}
+              active={0}
+              onActive={() => {}}
+              onTexts={(next) => {
+                setInvite(null);
+                setTexts(next);
+              }}
+              labels={[t('ui.widget.answer')]}
+              maxDigits={3}
               disabled={!interactive}
-              invited={invite === 'step'}
-              onStep={(d) => stepBy(d, 0, d > 0 ? 'col-more' : 'col-less')}
+              compact
+              shape={beside ? 'tall' : 'wide'}
+              highlightedKey={pressedKey}
+              invitedBox={invite === 'entry' ? 0 : null}
+              onEnter={submit}
+              onKeyTrace={(k) => trace('tap', `key-${k}`)}
+              aside={
+                beside ? (
+                  <>
+                    {sign}
+                    <CheckButton onPress={submit} disabled={!interactive || !response} />
+                  </>
+                ) : undefined
+              }
             />
-            <Stepper
-              dim="h"
-              less={t('ui.pwalk.row-less')}
-              more={t('ui.pwalk.row-more')}
-              value={size?.h ?? 0}
-              max={gridRows}
-              disabled={!interactive}
-              onStep={(d) => stepBy(0, d, d > 0 ? 'row-more' : 'row-less')}
-            />
-          </>
-        ) : (
-          <BoxEntry
-            texts={texts}
-            active={0}
-            onActive={() => {}}
-            onTexts={(next) => {
-              setInvite(null);
-              setTexts(next);
-            }}
-            labels={[t('ui.widget.answer')]}
-            maxDigits={3}
-            disabled={!interactive}
-            compact
-            shape={beside ? 'tall' : 'wide'}
-            highlightedKey={pressedKey}
-            invitedBox={invite === 'entry' ? 0 : null}
-            onEnter={submit}
-            onKeyTrace={(k) => trace('tap', `key-${k}`)}
-            aside={
-              beside ? (
-                <>
-                  {sign}
-                  <CheckButton onPress={submit} disabled={!interactive || !response} />
-                </>
-              ) : undefined
-            }
-          />
-        )}
+          )}
+        </div>
         {beside ? null : <CheckButton onPress={submit} disabled={!interactive || !response} />}
       </div>
       {hand}
     </div>
   );
 }
+
+/** Portrait: the signs' row over the fence (38 px numerals, 6 px padding, 3 px border), measured. */
+const SIGN_ROW_H = 75;
+/** Portrait: Check's own row, px: the kit's Check as measured at 800 × 1280 in each age mode. */
+const checkRowH = (mode: 'k' | 'g1-up') => (mode === 'k' ? 96 : 76);
 
 /**
  * A side-number bubble: border and padding (px; 3 + 4 each side), and one 38 px digit's width:
