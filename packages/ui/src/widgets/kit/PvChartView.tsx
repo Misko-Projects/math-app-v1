@@ -46,10 +46,15 @@ export function PvChartView({
   const t = useNarrationText();
   const { textLabels } = useUiPreferences();
   const named = layoutPvChart(spec, maxWidth, maxHeight);
-  // Kindergarten: a taller row of pieces, the digit rows a little shorter (never a taller chart).
-  const l = textLabels
-    ? named
+  // Kindergarten: a taller row of pieces, the digit rows a little shorter; where the digits are
+  // already at their least, the named chart's row with smaller pieces (never a taller chart).
+  const pieces = textLabels
+    ? null
     : layoutPvChart(spec, maxWidth, Math.min(maxHeight, named.h), PV_CHART_NAME_H_K);
+  const roomy = pieces !== null && pieces.h <= named.h;
+  const l = roomy ? pieces : named;
+  const nameH = roomy ? PV_CHART_NAME_H_K : PV_CHART_NAME_H;
+  const piecePx = roomy ? PV_CHART_PIECE_K : PV_CHART_NAME_H - 4;
   const places = Array.from({ length: spec.places }, (_, k) => spec.places - 1 - k);
   const opCell = (content: string, fontSize?: number) =>
     l.opW > 0 ? (
@@ -95,10 +100,23 @@ export function PvChartView({
   // Under a period band a column is named for its place in the period: hundreds, tens or ones.
   const nameOf = (p: number) => t(placeKey(l.periods ? p % 3 : p));
   const thousandsCols = places.filter((p) => p >= 3).length;
-  // Kindergarten reads no words (#36): the period's name is not drawn (the line between the
-  // periods stays, the band keeps its height); the chart's accessible name still says it.
-  const band = (name: string) =>
-    textLabels ? name : <span className="ni-visually-hidden">{name}</span>;
+  // Kindergarten reads no words (#36): a period's band shows its piece (the thousands cube over
+  // the thousands, the unit over the ones) in place of its name, which a screen reader still reads.
+  const band = (name: string, period: PiecePlace) =>
+    textLabels ? (
+      name
+    ) : (
+      <>
+        <span
+          className="ni-pvc__band-pic ni-kplace"
+          data-period={period}
+          style={{ width: PV_CHART_BAND_H - 4, height: PV_CHART_BAND_H - 4 }}
+        >
+          <PlacePieceIcon kind={period} />
+        </span>
+        <span className="ni-visually-hidden">{name}</span>
+      </>
+    );
   return (
     <div className="ni-pvc" {...pictureProps(label)} style={{ width: l.w, height: l.h }}>
       <div className="ni-pvc__head" style={{ height: l.head }}>
@@ -109,21 +127,18 @@ export function PvChartView({
               className="ni-pvc__band"
               style={{ width: thousandsCols * l.col, fontSize: l.headPx + PV_CHART_BAND_STEP }}
             >
-              {band(t('ui.widget.pvc.period.thousands'))}
+              {band(t('ui.widget.pvc.period.thousands'), 'thousands')}
             </span>
             <span
               className="ni-pvc__band"
               data-period="start"
               style={{ width: 3 * l.col, fontSize: l.headPx + PV_CHART_BAND_STEP }}
             >
-              {band(t('ui.widget.pvc.period.ones'))}
+              {band(t('ui.widget.pvc.period.ones'), 'ones')}
             </span>
           </div>
         ) : null}
-        <div
-          className="ni-pvc__names"
-          style={{ height: textLabels ? PV_CHART_NAME_H : PV_CHART_NAME_H_K }}
-        >
+        <div className="ni-pvc__names" style={{ height: nameH }}>
           {opCell('')}
           {places.map((p) => (
             <span
@@ -138,7 +153,7 @@ export function PvChartView({
                 // Kindergarten: the place's base-ten piece, as base-ten-trade's heads (#36).
                 <span
                   className="ni-pvc__name-pic ni-kplace"
-                  style={{ width: PV_CHART_PIECE_K, height: PV_CHART_PIECE_K }}
+                  style={{ width: piecePx, height: piecePx }}
                 >
                   <PlacePieceIcon kind={PIECES[l.periods ? p % 3 : p] ?? 'ones'} />
                 </span>

@@ -106,10 +106,15 @@ const ENTRIES: Entry[] = [
     ),
   },
   ...PLACES.flatMap(([kind, word]) =>
-    [50, 32].map((size) => ({
+    [50, 32, 22].map((size) => ({
       id: `${kind}-${size}`,
       word,
-      where: size === 50 ? 'order / puzzle-grid cue' : 'number-pad place chart',
+      where:
+        size === 50
+          ? 'order / puzzle-grid cue'
+          : size === 32
+            ? 'number-pad place chart'
+            : 'chart period band, tight chart',
       size,
       node: (
         <span className="ni-kplace" style={{ width: size, height: size }}>
