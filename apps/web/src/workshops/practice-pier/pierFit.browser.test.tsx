@@ -28,7 +28,6 @@ import {
   BigButton,
   createDemoController,
   HomeButton,
-  IconButton,
   icons,
   planLine,
   ReplayButton,
@@ -36,408 +35,77 @@ import {
   UiProvider,
   type WidgetDemo,
 } from '@number-island/ui';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { type AppContent, loadContent } from '@/app/boot/content';
-// The app's own faces, as `main.tsx` loads them: without them the layout is measured in whatever
-// fallback fonts the machine has, and differs from machine to machine.
-import '@fontsource/andika/latin-400.css';
-import '@fontsource/andika/latin-700.css';
-import '@fontsource/baloo-2/latin-700.css';
-import '@fontsource/baloo-2/latin-800.css';
-import '@/styles.css';
-import { CargoRow } from '@/placement/CargoArt';
 import { buildLesson, type LessonExamplePlay } from '@/runner/lesson';
 import { brickFactory } from '../brick-factory';
 import { FactoryParade } from '../brick-factory/FactoryParade';
 import { FactoryBottom, factoryGround } from '../brick-factory/FactoryScene';
 import { lanternGrove } from '../lantern-grove';
-import { groveDressing } from '../lantern-grove/dressing';
 import { GroveParade } from '../lantern-grove/GroveParade';
-import { createGroveTally, GroveBottom, groveGround } from '../lantern-grove/GroveScene';
+import { groveGround } from '../lantern-grove/GroveScene';
 import { BreakOffer, PlayFrame, PlayItemScreen, type SpokenLine } from '../play/PlayScreen';
 import type { SceneMoment } from '../play/RequestPlay';
 import { roadCrew } from '../road-crew';
-import { RoadCrewBottom, roadGround } from '../road-crew/RoadCrewScene';
+import { roadGround } from '../road-crew/RoadCrewScene';
 import { RoadParade } from '../road-crew/RoadParade';
 import { tenBoatDock } from '../ten-boat-dock';
 import { DockParade } from '../ten-boat-dock/DockParade';
-import { DockBottom, dockGround } from '../ten-boat-dock/DockScene';
+import { dockGround } from '../ten-boat-dock/DockScene';
 import { treasureBeach } from '../treasure-beach';
 import { BeachParade } from '../treasure-beach/BeachParade';
-import { BeachBottom, beachGround } from '../treasure-beach/BeachScene';
+import { beachGround } from '../treasure-beach/BeachScene';
 import {
   FIT_SEED_EXCEPTIONS,
   FIT_VIEWPORTS,
   type FitViewport,
   fitAllowance,
-  LEGIBILITY_BARS,
   LEGIBILITY_EXCEPTIONS,
   LESSON_FIT_EXCEPTIONS,
   LESSON_OPS_NOT_SHOWN,
   type LegibilityBar,
 } from './pierFitAllowlist';
 import {
+  ageModeOf,
+  BIG_NUMBER_ROWS,
+  content,
+  describeParts,
+  FALLBACK,
+  type FeedbackState,
+  fitState,
+  frame,
+  groveTally,
+  K_BARS,
+  legibilityMisses,
+  longestLine,
+  measure,
+  misfits,
+  ONLY,
+  piecesBelowBest,
+  root,
+  SEEDS,
+  SETTLE_LIMIT_FRAMES,
+  SHOTS,
+  SLACK_PX,
+  setupFitHarness,
+  show,
+} from './pierFitHarness';
+import {
   K_FIT_ALLOWANCES,
   K_FIT_VIEWPORTS,
+  K_SWEEP_VIEWPORTS,
   K_TARGET_EXCEPTIONS,
   type KFitKind,
-  type KFitViewport,
+  type KSweepViewport,
 } from './pierKFitAllowlist';
 import { pierPlayable } from './pierRequest';
 
-/**
- * The seeds the check plays for every template: the first one by default. `VITE_FIT_SEEDS=2,3,4`
- * plays those instead; CI runs seeds 1 to 9 across its `stories` jobs (ci.yml), so a template
- * that fits its first item but not others is caught (#35).
- */
-const SEEDS = ((import.meta.env.VITE_FIT_SEEDS as string | undefined) ?? '1')
-  .split(',')
-  .map(Number);
-/**
- * While working on a widget: `VITE_FIT_ONLY=number-pad,dot-flash` checks only those formats (or
- * template ids: `VITE_FIT_ONLY=TIM.03.t2,MON.07.t1`).
- */
-const ONLY = (import.meta.env.VITE_FIT_ONLY as string | undefined)?.split(',');
-/** `VITE_FIT_SHOTS=ADD.01.t4,…` saves a screenshot of those templates beside this file. */
-const SHOTS = (import.meta.env.VITE_FIT_SHOTS as string | undefined)?.split(',') ?? [];
-/** #17 slice 7a's big-number rows: up to six digits, grouped (the Brick Factory plays them). */
-const BIG_NUMBER_ROWS = /^(PV\.2[0-3]|MDA\.23)\./;
-/** Rounding: a box may read a fraction of a pixel past its container. */
-const SLACK_PX = 1;
-/** Frames with the same measurements before a layout counts as settled. */
-const SETTLED_FRAMES = 3;
-const SETTLE_LIMIT_FRAMES = 240;
-
-/** A registered widget showed its fallback: it failed to load or render, so nothing was checked. */
-const FALLBACK = 'the widget did not render (fallback)';
-
-const CONTROLS =
-  'button, input, select, textarea, [role="button"], [role="slider"], [tabindex="0"]';
-
-/**
- * The widest row the Ten-Boat Dock draws: ten and some built wrong on a rekenrek of 9 + 10, so nine
- * aboard, one seat empty and ten waiting on the pier.
- */
-const WIDEST_BOAT = {
-  widget: {
-    format: 'rekenrek',
-    rows: 2,
-    preset: [0, 0],
-    mode: 'make-ten',
-    target: 20,
-    rowRule: 'fill-top-first',
-    thenAsk: null,
-  },
-  response: { kind: 'state', value: { rows: [9, 10] } },
-} as const satisfies NonNullable<SceneMoment['given']>;
-
-/** A grove tally with this many lanterns lit. */
-const groveTally = (lit: number) => {
-  const tally = createGroveTally();
-  tally.set({ lit });
-  return tally;
-};
-
-let content: AppContent;
-let host: HTMLDivElement;
-let root: Root;
-let shown = 0;
-
-beforeAll(async () => {
-  content = await loadContent();
-  const { graph } = content.store;
-  engine.initContent({
-    templates: graph.templates,
-    narration: content.narration,
-    misconceptions: content.misconceptions,
-    templateStats: graph.templateStats,
-  });
-  document.documentElement.style.height = '100%';
-  document.body.style.height = '100%';
-  host = document.createElement('div');
-  host.style.height = '100%';
-  document.body.append(host);
-  root = createRoot(host);
-  // Every declared face, before the first measurement: a face is fetched when it is first used,
-  // and a layout measured in its fallback is not the layout a child sees (a slow runner would
-  // otherwise measure the first widget that uses a face before the face arrives).
-  await Promise.all([...document.fonts].map((face) => face.load().catch(() => undefined)));
-  await document.fonts.ready;
-});
-
-afterAll(() => {
-  root.unmount();
-  host.remove();
-});
-
-const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-/** The feedback state to show an item in: the look-again cue with a line, or a hint's picture. */
-interface FeedbackState {
-  line?: SpokenLine;
-  picture?: StimulusSpec;
-}
-
-function show(
-  item: GeneratedItem,
-  ageMode: AgeMode,
-  feedback: FeedbackState = {},
-  /** In Road Crew's screen, with this many stones made. */
-  roadCrewStones?: number,
-  /** The same item on screen again (the feedback flow after a Check): the widget keeps its state. */
-  again = false,
-  /** In the placement adventure's screen (#26): its box row of this many, its "not yet" key. */
-  placementBoxes?: number,
-  /** In Lantern Grove's screen (#27 W2): its ground, its dressing and a string of this many lanterns. */
-  groveLanterns?: number,
-  /** In the Ten-Boat Dock's screen (#28 W3): this many plank places, the widest boat row. */
-  dockPlanks?: number,
-  /** In Treasure Beach's screen (#28 W4): this many gem places and what the dig shows. */
-  beach?: { gems: number; given: SceneMoment['given'] },
-  /** In the Brick Factory's screen (#29 W5): this many brick places, what the kiln's place shows. */
-  factory?: { bricks: number; given: SceneMoment['given']; right?: boolean },
-) {
-  const { answer: _answer, ...presented } = item;
-  if (!again) shown += 1;
-  root.render(
-    <UiProvider
-      ageMode={ageMode}
-      reducedMotion
-      narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
-    >
-      <PlayItemScreen
-        workshop={
-          factory !== undefined
-            ? brickFactory.id
-            : beach !== undefined
-              ? treasureBeach.id
-              : dockPlanks !== undefined
-                ? tenBoatDock.id
-                : groveLanterns !== undefined
-                  ? lanternGrove.id
-                  : roadCrewStones === undefined
-                    ? undefined
-                    : roadCrew.id
-        }
-        ground={
-          factory !== undefined
-            ? factoryGround
-            : beach !== undefined
-              ? beachGround
-              : dockPlanks !== undefined
-                ? dockGround
-                : groveLanterns !== undefined
-                  ? groveGround
-                  : roadCrewStones === undefined
-                    ? undefined
-                    : roadGround
-        }
-        dressing={groveLanterns === undefined ? undefined : groveDressing}
-        bottom={
-          factory !== undefined ? (
-            <FactoryBottom
-              done={3}
-              total={factory.bricks + 4}
-              reward={factory.bricks}
-              tally={groveTally(factory.bricks - 1)}
-              moment={{
-                key: shown,
-                cue: factory.given
-                  ? factory.right
-                    ? { kind: 'right', say: 'fb.correct.1' }
-                    : { kind: 'again', say: 'fb.retry' }
-                  : null,
-                given: factory.given,
-              }}
-            />
-          ) : beach !== undefined ? (
-            <BeachBottom
-              done={3}
-              total={beach.gems + 4}
-              reward={beach.gems}
-              tally={groveTally(beach.gems - 1)}
-              moment={{
-                key: shown,
-                cue: beach.given ? { kind: 'again', say: 'fb.retry' } : null,
-                given: beach.given,
-              }}
-            />
-          ) : dockPlanks !== undefined ? (
-            <DockBottom
-              done={3}
-              total={dockPlanks + 4}
-              reward={dockPlanks}
-              tally={groveTally(dockPlanks - 2)}
-              moment={{ key: shown, cue: { kind: 'again', say: 'fb.retry' }, given: WIDEST_BOAT }}
-            />
-          ) : groveLanterns !== undefined ? (
-            <GroveBottom
-              done={3}
-              total={groveLanterns + 4}
-              reward={groveLanterns}
-              tally={groveTally(groveLanterns - 2)}
-              moment={{ key: shown, cue: null }}
-            />
-          ) : placementBoxes !== undefined ? (
-            <CargoRow done={Math.floor(placementBoxes / 2)} total={placementBoxes} />
-          ) : roadCrewStones === undefined ? undefined : (
-            <RoadCrewBottom
-              done={0}
-              total={5}
-              reward={roadCrewStones}
-              tally={groveTally(roadCrewStones)}
-              moment={{ key: shown, cue: null }}
-            />
-          )
-        }
-        action={
-          placementBoxes === undefined ? undefined : (
-            <IconButton
-              label="ui.placement.skip"
-              icon={<icons.SproutIcon tone="navy" />}
-              tone="wood"
-              speak="never"
-              caption={false}
-              data={{ 'data-placement-skip': 'true' }}
-            />
-          )
-        }
-        item={presented}
-        tier={item.tier}
-        itemKey={shown}
-        phase="answer"
-        cue={feedback.line ? { kind: 'again', say: feedback.line.say } : null}
-        line={feedback.line ?? null}
-        picture={feedback.picture ?? null}
-        progress={{ done: 0, total: 5 }}
-        onLeave={() => {}}
-        onNext={() => {}}
-        onHint={placementBoxes === undefined ? () => {} : undefined}
-        onReplayPrompt={() => {}}
-        onClosePicture={() => {}}
-        onResponse={() => {}}
-        onInteract={() => {}}
-      />
-    </UiProvider>,
-  );
-}
-
-/** What does not fit in the stage as laid out now; empty when everything does. */
-function misfits(stage: HTMLElement): string[] {
-  const found: string[] = [];
-  const over = (px: number) => Math.round(px);
-  if (stage.scrollHeight - stage.clientHeight > SLACK_PX) {
-    found.push(`${over(stage.scrollHeight - stage.clientHeight)} px too tall`);
-  }
-  if (stage.scrollWidth - stage.clientWidth > SLACK_PX) {
-    found.push(`${over(stage.scrollWidth - stage.clientWidth)} px too wide`);
-  }
-  const box = stage.getBoundingClientRect();
-  const area = {
-    left: box.left + stage.clientLeft,
-    top: box.top + stage.clientTop,
-    right: box.left + stage.clientLeft + stage.clientWidth,
-    bottom: box.top + stage.clientTop + stage.clientHeight,
-  };
-  let outside = 0;
-  for (const el of stage.querySelectorAll<HTMLElement>(CONTROLS)) {
-    const r = el.getBoundingClientRect();
-    if (r.width <= 1 || r.height <= 1) continue;
-    const by = Math.max(
-      area.left - r.left,
-      area.top - r.top,
-      r.right - area.right,
-      r.bottom - area.bottom,
-    );
-    if (by > SLACK_PX) outside = Math.max(outside, by);
-  }
-  if (outside > 0) found.push(`a control ${over(outside)} px outside the area`);
-  // A widget that shrank its pieces under the size a child can count says so (base-ten-build).
-  if (stage.querySelector('[data-fits="false"]')) found.push('pieces drawn under their floor');
-  for (const el of stage.querySelectorAll<HTMLElement>('*')) {
-    const tall = el.scrollHeight - el.clientHeight > SLACK_PX;
-    const wide = el.scrollWidth - el.clientWidth > SLACK_PX;
-    if (!tall && !wide) continue;
-    const cs = getComputedStyle(el);
-    const scrolls = (v: string) => v === 'auto' || v === 'scroll';
-    if ((tall && scrolls(cs.overflowY)) || (wide && scrolls(cs.overflowX))) {
-      found.push(`a scrolling part inside (${el.className || el.tagName.toLowerCase()})`);
-      break;
-    }
-  }
-  return found;
-}
-
-/** The stage's room and the size of each part of the widget's root (in a failure's message). */
-function describeParts(): string {
-  const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-  const root = stage?.querySelector<HTMLElement>('.ni-widget')?.firstElementChild;
-  if (!stage || !(root instanceof HTMLElement)) return 'no widget';
-  const size = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    return `${Math.round(r.width)}x${Math.round(r.height)}`;
-  };
-  const parts = [...root.children].map((el) => `${el.className.split(' ')[0]} ${size(el)}`);
-  const cs = getComputedStyle(stage);
-  const room = `${stage.clientWidth - 2 * Number.parseFloat(cs.paddingLeft)}x${stage.clientHeight - 2 * Number.parseFloat(cs.paddingTop)}`;
-  return `room ${room}; root ${size(root)} ${JSON.stringify(root.dataset)}; ${parts.join(', ')}`;
-}
-
-/** Waits for the item's widget and a settled layout, then says what does not fit. */
-async function measure(templateId: string): Promise<string[]> {
-  let last = '';
-  let same = 0;
-  for (let i = 0; i < SETTLE_LIMIT_FRAMES; i += 1) {
-    await frame();
-    const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
-    const widget = stage?.querySelector<HTMLElement>('.ni-widget');
-    // Loading, or a widget still choosing its layout (number-pad `data-judging`): not yet.
-    if (!stage || !widget || widget.querySelector('.ni-widget__loading, [data-judging]')) {
-      continue;
-    }
-    const r = widget.firstElementChild?.getBoundingClientRect();
-    const now = [stage.scrollHeight, stage.scrollWidth, r?.width, r?.height, r?.top].join();
-    same = now === last ? same + 1 : 0;
-    last = now;
-    if (same >= SETTLED_FRAMES && document.fonts.status === 'loading') {
-      // A face still on its way: measure again once it is in.
-      await document.fonts.ready;
-      same = 0;
-      continue;
-    }
-    if (same >= SETTLED_FRAMES) {
-      // Only registered formats get here: the fallback means the widget failed to load or render.
-      if (widget.querySelector('.ni-placeholder')) return [FALLBACK];
-      return misfits(stage);
-    }
-  }
-  throw new Error(`${templateId}: the layout did not settle`);
-}
+setupFitHarness();
 
 const knownMisfit = (templateId: string, seed: number, viewport: FitViewport) =>
   FIT_SEED_EXCEPTIONS.some(
     (k) => k.template === templateId && k.seed === seed && k.at.includes(viewport),
   );
-
-const ageModeOf = (template: ItemTemplate): AgeMode =>
-  content.store.graph.skills[template.skillId]?.grade === 'K' ? 'k' : 'g1-up';
-
-/** The longest line the feedback flow can put in the bubble for an item: a hint or a solution step. */
-function longestLine(item: GeneratedItem): SpokenLine | undefined {
-  const lines: SpokenLine[] = [
-    ...item.hints
-      .filter((h) => h.level >= 2 && h.level <= 4)
-      .map((h) => ({ say: h.say, vars: h.vars })),
-    ...engine.itemSolution(item).map((s) => ({ say: s.say, vars: s.vars })),
-    { say: `fb.${item.format}.retry` },
-    { say: 'fb.retry' },
-    { say: 'fb.reveal' },
-  ];
-  const length = (l: SpokenLine) => planLine(content.narration, l.say, l.vars)?.text.length ?? 0;
-  return lines.sort((a, b) => length(b) - length(a))[0];
-}
 
 /** A touch target a child can hit (06 §4). */
 const MIN_TARGET_PX = 64;
@@ -466,246 +134,6 @@ function cardMisfits(card: HTMLElement): string[] {
     }
   }
   return found;
-}
-
-/**
- * An estimation item: a scattered picture of more than 20 things (counting draws at most 20), or
- * one whose answer is a range (number-pad, dot-flash) or a pick on a number line (numeral-pick).
- * Its dots are drawn not to be counted, so `counted` does not apply.
- */
-function isEstimate(item: GeneratedItem): boolean {
-  const w = item.widget;
-  const pic = 'stimulus' in w ? w.stimulus : undefined;
-  const many =
-    pic?.kind === 'dots'
-      ? pic.arrangement === 'scatter' && pic.groups.reduce((a, b) => a + b, 0)
-      : pic?.kind === 'objects' && pic.set.layout === 'scatter' && pic.set.count;
-  if (many === false || many === undefined || many === 0) return false;
-  const ranged = item.answer.kind === 'number' && (item.answer.tolerance ?? 0) > 0;
-  const onLine =
-    w.format === 'numeral-pick' && w.options.every((o) => o.stimulus?.kind === 'number-line');
-  return many > 20 || ranged || (w.format === 'dot-flash' && w.estimate !== undefined) || onLine;
-}
-
-/**
- * The counted bar of a thing on an order card, by the card's picture (05 §11): a counter in a
- * ten-frame cell 20 px (a frame is read by its rows of five); a set whose sizes vary on purpose
- * (compare.sets conflict: compare by number, not size) 16 px; anything else the counted bar.
- */
-function cardCountedBar(item: GeneratedItem, el: Element): number {
-  const w = item.widget;
-  const id = el.closest('[data-card], [data-placed]');
-  if (w.format !== 'order' || !id) return LEGIBILITY_BARS.counted;
-  const cardId = id.getAttribute('data-card') ?? id.getAttribute('data-placed');
-  const spec = w.items.find((it) => it.id === cardId)?.stimulus;
-  if (spec?.kind === 'ten-frame') return 20;
-  if (spec?.kind === 'dots' && spec.arrangement.includes('frame')) return 20;
-  if (spec?.kind === 'objects') {
-    if (spec.set.layout === 'ten-frame' || spec.set.layout === 'double-ten-frame') return 20;
-    if (spec.set.sizeVaries) return 16;
-  }
-  return LEGIBILITY_BARS.counted;
-}
-
-/**
- * An array beside a sentence that itself writes both its factors (a multiplication strategy,
- * "7 × 6 = 5 × 6 + 2 × 6"): the array models the product, the count is in the sentence, so its
- * dots are not counted things.
- */
-function isFactorModel(item: GeneratedItem): boolean {
-  const w = item.widget;
-  if (w.format !== 'number-pad' || w.stimulus.kind !== 'array') return false;
-  const { rows, cols } = w.stimulus;
-  const toks = w.expression?.tokens ?? [];
-  return toks.some((t, i) => {
-    const a = toks[i - 1];
-    const b = toks[i + 1];
-    return (
-      t.t === 'op' &&
-      t.v === '×' &&
-      a?.t === 'num' &&
-      b?.t === 'num' &&
-      ((a.v === rows && b.v === cols) || (a.v === cols && b.v === rows))
-    );
-  });
-}
-
-/**
- * Base-ten pieces the child counts as pieces: on a number-pad screen whose sentence writes no
- * number, or on an order card with no numeral (a sentence or card numeral gives the count).
- */
-function piecesCounted(item: GeneratedItem): boolean {
-  const w = item.widget;
-  if (w.format === 'number-pad') {
-    return (
-      w.stimulus.kind === 'base-ten' && !(w.expression?.tokens ?? []).some((t) => t.t === 'num')
-    );
-  }
-  return (
-    w.format === 'order' && w.items.some((it) => it.stimulus?.kind === 'base-ten' && !it.label)
-  );
-}
-
-/**
- * Counted base-ten pieces on a number-pad screen are drawn in the layout that draws them largest:
- * the pad publishes what each layout it judged drew them at (`data-judged`, counted px: a rod at
- * 9 px wide and 6 px from the next counts as 22), and the drawn picture must be the best of them.
- * Null when it is (or nothing was judged).
- */
-function piecesBelowBest(stage: HTMLElement, item: GeneratedItem): string | null {
-  if (item.widget.format !== 'number-pad' || !piecesCounted(item)) return null;
-  const judged = stage.querySelector<HTMLElement>('[data-judged]')?.dataset.judged;
-  if (!judged) return null;
-  const best = Math.max(
-    ...judged
-      .split(';')
-      .filter(Boolean)
-      .map((s) => Number(s.split(':')[1])),
-  );
-  const rods = [...stage.querySelectorAll<HTMLElement>('.ni-baseten__block--rod')]
-    .map((e) => e.getBoundingClientRect())
-    .filter((r) => r.width > 0.5);
-  let drawn = Number.POSITIVE_INFINITY;
-  rods.forEach((r, i) => {
-    drawn = Math.min(drawn, (r.width * LEGIBILITY_BARS.counted) / LEGIBILITY_BARS.rod);
-    const prev = rods[i - 1];
-    if (prev && Math.abs(prev.top - r.top) < 2) {
-      drawn = Math.min(
-        drawn,
-        ((r.left - prev.right) * LEGIBILITY_BARS.counted) / LEGIBILITY_BARS.rodGap,
-      );
-    }
-  });
-  if (!Number.isFinite(best) || !Number.isFinite(drawn) || drawn >= best - 0.5) return null;
-  return `base-ten pieces drawn at ${drawn.toFixed(1)} counted px, a judged layout drew them at ${best.toFixed(1)} (${judged})`;
-}
-
-/**
- * A control's target side: the smaller side of its box, or of a larger hit area it carries (a
- * child drawn round a small picture so a finger can take it, equal-share's `.ni-esw__hit`). The
- * hit area counts only where it receives the pointer: at the middle of each of its edges (2 px in)
- * the topmost element is the area itself, and at its centre the area or the control's own picture,
- * so nothing else lies over it and a press across it reaches the control. (Edge middles, not
- * corners: a hit area is rounded like a pebble, as round buttons are; both count by their box.)
- */
-function hitSide(control: HTMLElement, r: DOMRect): number {
-  let side = Math.min(r.width, r.height);
-  for (const hit of control.querySelectorAll<HTMLElement>(':scope > *')) {
-    const h = hit.getBoundingClientRect();
-    const s = Math.min(h.width, h.height);
-    if (s <= side || getComputedStyle(hit).pointerEvents === 'none') continue;
-    const cx = h.left + h.width / 2;
-    const cy = h.top + h.height / 2;
-    const edges: [number, number][] = [
-      [cx, h.top + 2],
-      [cx, h.bottom - 2],
-      [h.left + 2, cy],
-      [h.right - 2, cy],
-    ];
-    const centre = document.elementFromPoint(cx, cy);
-    if (
-      edges.every(([x, y]) => document.elementFromPoint(x, y) === hit) &&
-      centre !== null &&
-      control.contains(centre)
-    )
-      side = s;
-  }
-  return side;
-}
-
-interface LegibilityMiss {
-  bar: LegibilityBar;
-  px: number;
-  what: string;
-}
-
-/**
- * The legibility bars (`LEGIBILITY_BARS`) on the screen as drawn, the smallest miss of each. By
- * role: numerals only in the sentence a child completes and on answer controls that carry a number
- * (a story's read-aloud lines are text, not numerals); targets only among controls a pointer can
- * hit (an invisible keyboard proxy with no pointer events is not one; an output a child does not
- * tap is not a control).
- */
-function legibilityMisses(
-  stage: HTMLElement,
-  item: GeneratedItem,
-  bars: Readonly<Record<LegibilityBar, number>> = LEGIBILITY_BARS,
-): LegibilityMiss[] {
-  const widget = stage.querySelector<HTMLElement>('.ni-widget');
-  if (!widget) return [];
-  const worst = new Map<LegibilityBar, LegibilityMiss>();
-  const note = (bar: LegibilityBar, px: number, what: string, min = bars[bar]) => {
-    const was = worst.get(bar);
-    if (px < min - 0.5 && (!was || px < was.px)) {
-      worst.set(bar, { bar, px: Math.round(px * 10) / 10, what });
-    }
-  };
-  const scaleOf = (el: HTMLElement) =>
-    el.offsetWidth > 0 ? el.getBoundingClientRect().width / el.offsetWidth : 1;
-  const fontPx = (el: HTMLElement) =>
-    Number.parseFloat(getComputedStyle(el).fontSize) * scaleOf(el);
-  // The sentence: number-pad's text, or its stimulus when that is the sentence (`frac.line`).
-  const answers =
-    '.ni-npw__text, .ni-npw__stimulus .ni-expr, .ni-npw__blank, .ni-pad__key, .ni-ord__card';
-  const walker = document.createTreeWalker(widget, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const el = n.parentElement;
-    if (!el || !/\d/.test(n.textContent ?? '') || !el.closest(answers)) continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) continue;
-    note(
-      'numeral',
-      fontPx(el),
-      el.getAttribute('class')?.split(' ')[0] || el.tagName.toLowerCase(),
-    );
-  }
-  for (const box of widget.querySelectorAll<HTMLElement>('.ni-npw__blank')) {
-    const r = box.getBoundingClientRect();
-    if (r.height < 1) continue;
-    // The numeral typed into a box, empty or not.
-    note('numeral', fontPx(box), 'ni-npw__blank');
-    note('box', Math.min(r.width, r.height), 'ni-npw__blank');
-  }
-  for (const el of widget.querySelectorAll<HTMLElement>(CONTROLS)) {
-    const r = el.getBoundingClientRect();
-    if (r.width <= 1 || r.height <= 1) continue;
-    const cs = getComputedStyle(el);
-    if (cs.visibility === 'hidden') continue;
-    if (cs.pointerEvents === 'none' && Number.parseFloat(cs.opacity) === 0) continue;
-    note('target', hitSide(el, r), el.getAttribute('class')?.split(' ')[0] ?? '');
-  }
-  if (!isEstimate(item) && !isFactorModel(item)) {
-    for (const el of widget.querySelectorAll<SVGElement>('.ni-sprite, [data-part]')) {
-      // A character drawn as decoration (the crab walking a fence, `data-decor`) is not counted.
-      if (el.closest('[data-decor="true"]')) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width <= 1 || r.height <= 1) continue;
-      const bar = cardCountedBar(item, el);
-      // A picture graph's half picture (K02 s6c) is the same picture cut in half: it is read as
-      // half of a whole one, so the whole picture it is cut from holds the bar (its width ÷ part).
-      const part = el.matches('.ni-chart__symbol') ? Number(el.getAttribute('data-part')) : 1;
-      note(
-        'counted',
-        Math.min(r.width / (part > 0 && part < 1 ? part : 1), r.height),
-        `${el.getAttribute('data-sprite') ?? 'part'}${bar === LEGIBILITY_BARS.counted ? '' : ` (bar ${bar})`}`,
-        bar,
-      );
-    }
-  }
-  // Base-ten pieces a child counts: rods, where no numeral gives the count.
-  if (piecesCounted(item)) {
-    for (const pic of widget.querySelectorAll<HTMLElement>('.ni-baseten')) {
-      const rods = [...pic.querySelectorAll<HTMLElement>('.ni-baseten__block--rod')]
-        .map((e) => e.getBoundingClientRect())
-        .filter((r) => r.width > 0.5);
-      rods.forEach((r, i) => {
-        note('rod', r.width, 'ni-baseten__block--rod');
-        const prev = rods[i - 1];
-        if (prev && Math.abs(prev.top - r.top) < 2) note('rodGap', r.left - prev.right, 'rod gap');
-      });
-    }
-  }
-  return [...worst.values()];
 }
 
 /** A place-value chart's header text, as drawn: at least this size, this far from each divider. */
@@ -955,9 +383,9 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
  * Kindergarten mode on every grade 1 to 3 template (pierKFitAllowlist.ts says why a kindergartner
  * can meet any of them): the room rule above, and the bars with the kindergarten target (80 px for
  * a control and an answer box, 06 §4). An allowance lets a listed seed break only in its listed
- * kinds; a listed seed that holds fails, so the list only shrinks.
+ * kinds; a listed seed that holds fails, so the list only shrinks. At the landscape sizes: the
+ * portrait sweep (`pierPortraitFit.browser.test.tsx`, #260) plays kindergarten mode at 800 × 1280.
  */
-const K_BARS: Readonly<Record<LegibilityBar, number>> = { ...LEGIBILITY_BARS, target: 80, box: 80 };
 const K_GRADES = new Set(['1', '2', '3']);
 
 /** The kind of harm of one finding (KFitKind), or null for one no allowance excuses. */
@@ -969,9 +397,9 @@ function kFitKind(finding: string): KFitKind | null {
   return 'outside';
 }
 
-describe.each(K_FIT_VIEWPORTS)(
+describe.each(K_SWEEP_VIEWPORTS)(
   'in kindergarten mode, every grade 1 to 3 template fits the pier at %s',
-  (viewport: KFitViewport) => {
+  (viewport: KSweepViewport) => {
     it(
       'nothing outside the room, no scrolling, 80 px targets, counted things at their floor',
       async () => {
@@ -992,7 +420,7 @@ describe.each(K_FIT_VIEWPORTS)(
             (a) => a.template === template.id && a.at === viewport,
           );
           // On the pier's own allowlist at this landscape size (both modes): checked there.
-          if (viewport !== '800x1280' && fitAllowance(template, viewport)) continue;
+          if (fitAllowance(template, viewport)) continue;
           for (const seed of SEEDS) {
             const item = engine.generateItem(template, seed);
             show(item, 'k');
@@ -1028,7 +456,7 @@ describe.each(K_FIT_VIEWPORTS)(
               listed &&
               findings.every((f) => {
                 const kind = kFitKind(f);
-                return kind !== null && (listed.group !== undefined || listed.kinds.includes(kind));
+                return kind !== null && listed.kinds.includes(kind);
               });
             if (excused) {
               allowed += 1;
@@ -3272,7 +2700,7 @@ function showLesson(
   /** `turn`: the child's turn at the end of a faded example (RequestPlay), the widget theirs. */
   phase: 'lesson' | 'turn' = 'lesson',
 ) {
-  shown += 1;
+  fitState.shown += 1;
   root.render(
     <UiProvider
       ageMode={ageMode}
@@ -3291,7 +2719,7 @@ function showLesson(
           onSkip: ageMode === 'k' || example.phase !== 'worked' ? null : () => {},
         }}
         tier={example.item.tier}
-        itemKey={shown}
+        itemKey={fitState.shown}
         phase={phase}
         cue={null}
         line={line}
@@ -3324,7 +2752,7 @@ describe.each(FIT_VIEWPORTS)('every lesson fits the pier at %s', (viewport: FitV
       const skill = graph.skills[skillId];
       const lesson = skill ? buildLesson(engine, graph, skill, pierPlayable) : null;
       if (!skill || !lesson) continue;
-      if (ONLY && !lesson.examples.some((e) => ONLY.includes(e.template.format))) continue;
+      if (ONLY && !lesson.examples.some((e) => ONLY?.includes(e.template.format))) continue;
       lessons += 1;
       const ageMode: AgeMode = skill.grade === 'K' ? 'k' : 'g1-up';
       for (const example of lesson.examples) {
@@ -3693,12 +3121,16 @@ describe.each(FIT_VIEWPORTS)(
                   total={BRICKS + 4}
                   reward={BRICKS}
                   tally={groveTally(BRICKS - 1)}
-                  moment={{ key: `m${shown}`, cue: { kind: 'right', say: 'fb.correct.1' }, given }}
+                  moment={{
+                    key: `m${fitState.shown}`,
+                    cue: { kind: 'right', say: 'fb.correct.1' },
+                    given,
+                  }}
                 />
               }
               item={(({ answer: _a, ...rest }) => rest)(item)}
               tier={item.tier}
-              itemKey={shown}
+              itemKey={fitState.shown}
               phase="feedback"
               cue={{ kind: 'right', say: 'fb.correct.1' }}
               line={null}
@@ -3911,12 +3343,16 @@ describe('Brick Factory fits its formats at 800x1280, two pairs in portrait (#29
                 total={14}
                 reward={10}
                 tally={groveTally(9)}
-                moment={{ key: `p${shown++}`, cue: { kind: 'right', say: 'fb.correct.1' }, given }}
+                moment={{
+                  key: `p${fitState.shown++}`,
+                  cue: { kind: 'right', say: 'fb.correct.1' },
+                  given,
+                }}
               />
             }
             item={(({ answer: _a, ...rest }) => rest)(item)}
             tier={item.tier}
-            itemKey={shown}
+            itemKey={fitState.shown}
             phase="feedback"
             cue={{ kind: 'right', say: 'fb.correct.1' }}
             line={null}

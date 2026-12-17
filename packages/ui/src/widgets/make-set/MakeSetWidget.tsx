@@ -1516,7 +1516,10 @@ export function MakeSetWidget({
           {
             top: box.framesTop,
             left: framesLeft,
-            gap: box.frameGap,
+            // Longhands, not `gap`: the grid below sets `columnGap`, and React warns when a
+            // rerender updates a shorthand beside its own longhand (#260). Same gaps as before.
+            rowGap: box.frameGap,
+            columnGap: box.frameGap,
             ...(packed ? { '--slot': `${packedCell}px`, '--target-gap': `${PACKED_GAP}px` } : {}),
             ...(box.frameCols > 1
               ? {

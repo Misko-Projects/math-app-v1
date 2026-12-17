@@ -36,11 +36,21 @@ describe('the stories split check (scripts/check-test-split.mjs)', () => {
 
   it('ci.yml passes the fit halves the same pattern and complement the check lists', () => {
     expect(ci).toContain(`--project web-fit -t "$FIT_SPLIT"`);
-    expect(ci).toContain(`--project web-fit -t "${complement('$FIT_SPLIT|$FIT_K')}"`);
+    expect(ci).toContain(`--project web-fit -t "${complement('$FIT_SPLIT|$FIT_K|$FIT_PORTRAIT')}"`);
+    expect(ci).toContain(`--project web-fit -t "$FIT_PORTRAIT"`);
+    expect(ci).toMatch(/^ {2}FIT_PORTRAIT: "[^"]+"$/m);
     expect(ci).toContain(`--project web-fit -t "$FIT_K"`);
     expect(ci).toMatch(/^ {2}FIT_K: "[^"]+"$/m);
     expect(ci).toContain(`--project ui-stories --shard=${'$'}{{ matrix.ui }}/2`);
     expect(ci).toMatch(/run: node scripts\/check-test-split\.mjs/);
     expect(ci).toMatch(/^ {2}FIT_SPLIT: "[^"]+"$/m);
+  });
+
+  it('the portrait entries play seeds 1 to 9 between them, each seed once (#260)', () => {
+    const seeds = [...ci.matchAll(/^ {12}portrait: "([\d,]+)"$/gm)].flatMap((m) =>
+      (m[1] ?? '').split(',').map(Number),
+    );
+    expect(seeds.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(ci).toMatch(/VITE_FIT_SEEDS: \$\{\{ matrix\.portrait \}\}/);
   });
 });

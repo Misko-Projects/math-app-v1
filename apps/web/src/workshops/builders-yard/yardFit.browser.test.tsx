@@ -8,10 +8,10 @@
 // piece is drawn 22 px or more; the summary is never clipped, at rest or in motion, and its pieces
 // never meet the shed or the Storehouse.
 //
-// Allowances: none of its own. The pier's upright 800 × 1280 allowances for yard templates
-// (`K_FIT_ALLOWANCES`, group `portrait-both-modes`: measure-length and perimeter-walk are 112 to
-// 122 px too wide there in both modes) stay named here with the pier's numbers; such a template
-// is still checked for its room (the pier's), its band and its truth.
+// Allowances: none of its own. The yard templates the pier's portrait sweep tracks for its room at
+// 800 × 1280 (`pierPortraitFitTracking.ts`, #260: measure-length and perimeter-walk are 61 to
+// 124 px too wide there in both modes, #261 and #262) stay named here; such a template is still
+// checked for its band and its truth.
 // Runs in `stories (fit A)` (ci.yml FIT_SPLIT).
 
 import * as engine from '@number-island/engine';
@@ -43,7 +43,8 @@ import '@/styles.css';
 import { PlayFrame, PlayItemScreen } from '../play/PlayScreen';
 import { createTrayTally } from '../play/tray';
 import { fitAllowance } from '../practice-pier/pierFitAllowlist';
-import { K_FIT_ALLOWANCES, type KFitViewport } from '../practice-pier/pierKFitAllowlist';
+import type { KFitViewport } from '../practice-pier/pierKFitAllowlist';
+import { type FitKind, PORTRAIT_FIT_TRACKED } from '../practice-pier/pierPortraitFitTracking';
 import { buildersYard } from '.';
 import { payOrder } from './payOrder';
 import { YardParade } from './YardParade';
@@ -62,23 +63,32 @@ const RIGHT = { kind: 'right', say: 'fb.correct.1' } as const;
 const AGAIN = { kind: 'again', say: 'fb.retry' } as const;
 
 /**
- * The pier's upright allowances for yard templates, by name, with the pier's numbers (#183).
- * The test fails if the pier's list changes for a yard template, so the two never drift apart.
+ * The yard templates the pier's portrait list tracks for its room at 800 × 1280, in both modes
+ * (#183, #260). The test fails if the pier's list changes for a yard template, so the two never
+ * drift apart: a fix that retires one there (#261, #262) removes it here.
  */
-const UPRIGHT_ALLOWED: Readonly<Record<string, string>> = {
-  'MEA.02.t1': 'measure-length: 112 px too wide; a control 80 px outside the area',
-  'MEA.03.t1': 'measure-length: 112 px too wide; a control 80 px outside the area',
-  'MEA.03.t2': 'measure-length: 112 px too wide; a control 80 px outside the area',
-  'MEA.03.t3': 'measure-length: 112 px too wide; a control 80 px outside the area',
-  'MEA.09.t1': 'measure-length: 112 px too wide; a control 80 px outside the area',
-  'MEA.22.t1': 'measure-length: 112 px too wide; a control 80 px outside the area',
-  'MEA.22.t3': 'measure-length: 112 px too wide; a control 80 px outside the area',
-  'MEA.06.t1': 'perimeter-walk: 112 px too wide; a control 80 px outside the area',
-  'MEA.06.t2': 'perimeter-walk: 112 px too wide; a control 80 px outside the area',
-  'MEA.11.t1': 'perimeter-walk: 112 px too wide; a control 80 px outside the area',
-  'MEA.14.t1': 'perimeter-walk: 122 px too wide; a control 90 px outside the area',
-  'MEA.14.t2': 'perimeter-walk: 122 px too wide; a control 90 px outside the area',
-};
+const UPRIGHT_ALLOWED: ReadonlySet<string> = new Set([
+  'MEA.02.t1',
+  'MEA.03.t1',
+  'MEA.03.t2',
+  'MEA.03.t3',
+  'MEA.06.t1',
+  'MEA.06.t2',
+  'MEA.09.t1',
+  'MEA.11.t1',
+  'MEA.14.t1',
+  'MEA.14.t2',
+  'MEA.22.t1',
+  'MEA.22.t3',
+]);
+
+/** The kinds that break the room (not the pieces' or the targets' size). */
+const ROOM_KINDS: ReadonlySet<FitKind> = new Set([
+  'scroll-width',
+  'scroll-height',
+  'nested-scroll',
+  'outside',
+]);
 
 beforeAll(async () => {
   content = await loadContent();
@@ -279,22 +289,18 @@ function sizesOf(template: ItemTemplate): GeneratedItem[] {
 }
 
 describe("the Builder's Yard's allowances (#32 W10)", () => {
-  it("names exactly the pier's upright allowances for its templates, with the pier's numbers", () => {
+  it("names exactly the yard templates the pier's portrait list tracks for its room, in both modes", () => {
     const ids = new Set(hosted().map((t) => t.id));
-    const fromPier = Object.fromEntries(
-      K_FIT_ALLOWANCES.filter((a) => ids.has(a.template)).map((a) => [
-        `${a.template}@${a.at}`,
-        `${a.group ?? '-'} ${a.measured}`,
-      ]),
-    );
-    expect(fromPier).toEqual(
-      Object.fromEntries(
-        Object.entries(UPRIGHT_ALLOWED).map(([id, m]) => [
-          `${id}@800x1280`,
-          `portrait-both-modes ${m}`,
-        ]),
-      ),
-    );
+    const tracked = Object.values(PORTRAIT_FIT_TRACKED)
+      .flatMap((entries) => entries ?? [])
+      .filter((e) => ids.has(e.template))
+      .filter((e) => e.breaks.some((b) => b.kinds.some((k) => ROOM_KINDS.has(k))));
+    for (const mode of MODES) {
+      expect(
+        [...new Set(tracked.filter((e) => e.mode === mode).map((e) => e.template))].sort(),
+        mode,
+      ).toEqual([...UPRIGHT_ALLOWED].sort());
+    }
     // None on the pier's grade 1+ list either.
     for (const t of hosted()) {
       expect(fitAllowance(t, '960x600'), t.id).toBeFalsy();
@@ -319,7 +325,7 @@ describe.each(VIEWPORTS)("the Builder's Yard fits its formats at %s (#32 W10)", 
         ).toBe(true);
       const failing: string[] = [];
       for (const template of templates) {
-        const allowed = viewport === '800x1280' ? UPRIGHT_ALLOWED[template.id] : undefined;
+        const allowed = viewport === '800x1280' && UPRIGHT_ALLOWED.has(template.id);
         for (const item of sizesOf(template)) {
           const what = `${template.id} seed ${item.seed} (${ageMode})`;
           show(item, ageMode);
