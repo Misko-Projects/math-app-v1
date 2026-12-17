@@ -400,7 +400,7 @@ export function FractionPickWidget({
                 // Kindergarten: a thumb up or down, never the word, and never a tick (the tick is
                 // Check). The card keeps "yes" / "no" as its name and says it when tapped (#36).
                 <span className="ni-fpick__yesno" data-answer={o.id} data-picture="true">
-                  <KPicture pic={o.pic} size={64} />
+                  <KPicture pic={o.pic} size={80} />
                 </span>
               )}
             </PickCard>

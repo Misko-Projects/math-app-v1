@@ -34,8 +34,8 @@ interface Entry {
 
 const KPIC_WORDS: Record<KPic, [string, string, number]> = {
   flag: ['Make this time', 'clock-set card', 32],
-  'thumb-up': ['yes', 'fraction-pick', 64],
-  'thumb-down': ['no', 'fraction-pick', 64],
+  'thumb-up': ['yes', 'fraction-pick', 80],
+  'thumb-down': ['no', 'fraction-pick', 80],
   rock: ['heavy', 'shape-sort bin', 46],
   balloon: ['light', 'shape-sort bin', 46],
   'stick-long': ['long', 'shape-sort bin', 46],

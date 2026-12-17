@@ -242,15 +242,22 @@ export function kBinPicture(
 /** Draws a `KBinPicture` in a bin's header, its pictures `BIN_ICON_PX` tall. */
 export function KBinIcon({ picture: k }: { picture: KBinPicture }): ReactNode {
   if (k.kind === 'shapes') {
-    // Each kind in its own tight box, upright, in the kit's plain felt (never a card's colour).
-    const each = k.shapes.length > 1 ? BIN_ICON_PX - 6 : BIN_ICON_PX;
+    // Each kind in its own tight box, upright, in the kit's plain felt: as tall as the header's
+    // picture allows, a long shape up to half as wide again (a pair a little smaller each).
+    const pair = k.shapes.length > 1;
+    const maxH = pair ? BIN_ICON_PX - 6 : BIN_ICON_PX;
+    const maxW = pair ? BIN_ICON_PX + 10 : BIN_ICON_PX * 1.5;
     return (
       <span className="ni-ssort__kshapes">
         {k.shapes.map((shape) => {
           const card = { shape, rotationDeg: 0, scale: 1, color: 'tan' };
           const box = shapeBox(card);
           return (
-            <ShapeView key={shape} card={card} unitPx={each / Math.max(box.width, box.height)} />
+            <ShapeView
+              key={shape}
+              card={card}
+              unitPx={Math.min(maxW / box.width, maxH / box.height)}
+            />
           );
         })}
       </span>
