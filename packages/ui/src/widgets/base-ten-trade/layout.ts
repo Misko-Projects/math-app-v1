@@ -1071,13 +1071,10 @@ function rowOptions(n: number, preferred: readonly number[]): number[] {
 }
 
 function firstFit(input: OnePlanInput, u: number): MatPlan | null {
-  // Target-sized trade buttons first; TRADE_MIN_H ones where only they let the mat fit (planMat).
-  for (const tradeMin of [input.tradeMin, TRADE_MIN_H]) {
-    for (const r of rowOptions(input.caps.mat.tens, [20, 10, 5])) {
-      for (const f of rowOptions(input.caps.mat.hundreds, [2])) {
-        const p = measurePlan({ ...input, tradeMin }, u, r, f);
-        if (p.fits) return p;
-      }
+  for (const r of rowOptions(input.caps.mat.tens, [20, 10, 5])) {
+    for (const f of rowOptions(input.caps.mat.hundreds, [2])) {
+      const p = measurePlan(input, u, r, f);
+      if (p.fits) return p;
     }
   }
   return null;
@@ -1171,14 +1168,35 @@ export function itemFit(
 ): { unit: number; fits: boolean } {
   const { base, path, ...rest } = input;
   const range = unitRange(base.disks);
-  for (let u = range.max; u >= range.min; u--) {
-    if (firstFit({ ...rest, caps: base }, u)) return { unit: u, fits: true };
+  for (const [u, tradeMin] of unitTries(range.max, range)) {
+    if (firstFit({ ...rest, caps: base, tradeMin }, u)) return { unit: u, fits: true };
     const all = path.every((s) =>
-      firstFit({ ...rest, caps: stateCaps(base, s.mat, s.pending, s.taken) }, u),
+      firstFit({ ...rest, caps: stateCaps(base, s.mat, s.pending, s.taken), tradeMin }, u),
     );
     if (all) return { unit: u, fits: true };
   }
   return { unit: range.min, fits: false };
+}
+
+/**
+ * The units to try, largest first, each with the trade buttons' height to make room for:
+ * target-sized buttons down to the floor, then TRADE_MIN_H ones down to it (the pieces keep their
+ * floor rather than the buttons their target size), then the same below the floor.
+ */
+function unitTries(
+  from: number,
+  range: { floor: number; min: number },
+): [number, number | undefined][] {
+  const out: [number, number | undefined][] = [];
+  for (const [hi, lo] of [
+    [from, range.floor],
+    [Math.min(from, range.floor - 1), range.min],
+  ] as const) {
+    for (const tradeMin of [undefined, TRADE_MIN_H]) {
+      for (let u = hi; u >= lo; u--) out.push([u, tradeMin]);
+    }
+  }
+  return out;
 }
 
 /** How uneven the columns are once stretched: the widest minus the narrowest, px. */
@@ -1197,22 +1215,19 @@ export function spread(plan: MatPlan): number {
 export function planMat(input: PlanInput & { unit?: number }): MatPlan {
   const options = Array.isArray(input.caps) ? input.caps : [input.caps as MatCaps];
   const range = unitRange(options[0]?.disks);
-  // Target-sized trade buttons at any unit first; shorter ones only where nothing else fits.
-  for (const tradeMin of [undefined, TRADE_MIN_H]) {
-    for (let u = input.unit ?? range.max; u >= range.min; u--) {
-      let best: MatPlan | null = null;
-      for (const caps of options) {
-        for (const r of rowOptions(caps.mat.tens, [20, 10, 5])) {
-          for (const f of rowOptions(caps.mat.hundreds, [2])) {
-            const p = measurePlan({ ...input, caps, tradeMin }, u, r, f);
-            if (!p.fits) continue;
-            const s = stretch(p, input.width, input.height);
-            if (!best || spread(s) < spread(best)) best = s;
-          }
+  for (const [u, tradeMin] of unitTries(input.unit ?? range.max, range)) {
+    let best: MatPlan | null = null;
+    for (const caps of options) {
+      for (const r of rowOptions(caps.mat.tens, [20, 10, 5])) {
+        for (const f of rowOptions(caps.mat.hundreds, [2])) {
+          const p = measurePlan({ ...input, caps, tradeMin }, u, r, f);
+          if (!p.fits) continue;
+          const s = stretch(p, input.width, input.height);
+          if (!best || spread(s) < spread(best)) best = s;
         }
       }
-      if (best) return best;
     }
+    if (best) return best;
   }
   const last = options[options.length - 1] as MatCaps;
   return stretch(measurePlan({ ...input, caps: last }, range.min, 5, 1), input.width, input.height);
@@ -1424,7 +1439,10 @@ export function stepsHold(o: { age: AgeMode; plan: StepsPlan; base: MatCaps; all
     return box.w <= plan.under.boxW && box.h <= plan.boxH;
   }
   const caps = stateCaps(stepsCaps(base), all, null, null);
-  if (!firstFit({ age, width: plan.matW, height: plan.matH, caps }, plan.unit)) return false;
+  const room = { age, width: plan.matW, height: plan.matH, caps };
+  // As planSteps planned it: target-sized trade buttons, else TRADE_MIN_H ones.
+  if (!firstFit(room, plan.unit) && !firstFit({ ...room, tradeMin: TRADE_MIN_H }, plan.unit))
+    return false;
   if (!base.taken) return true;
   const box = stepsTakeSize(all, plan.unit, age, base.disks === true);
   return box.w <= plan.sideW && box.h <= plan.boxH;
@@ -1465,7 +1483,7 @@ export function planSteps(o: {
   const taken = o.base.taken ? o.base.mat : null;
   const statePath = o.path.map((s) => stateCaps(caps, s.mat, null, null));
   let best: StepsPlan | null = null;
-  for (let u = range.max; u >= range.floor; u--) {
+  for (const [u, tradeMin] of unitTries(range.max, { floor: range.floor, min: range.floor })) {
     const box = pending
       ? stepsTraySize(pending, u, age, disks)
       : taken
@@ -1473,9 +1491,10 @@ export function planSteps(o: {
         : { w: 0, h: 0 };
     const sideW = Math.ceil(Math.max(answerW, bareW, box.w));
     const matRoom = width - GAP - sideW;
-    const one = (c: MatCaps) => firstFit({ age, width: matRoom, height: matH, caps: c }, u);
+    const one = (c: MatCaps) =>
+      firstFit({ age, width: matRoom, height: matH, caps: c, tradeMin }, u);
     const fitsMat = one(caps) !== null || statePath.every((c) => one(c) !== null);
-    const loose = measurePlan({ age, width: matRoom, height: matH, caps }, u, 20, 2);
+    const loose = measurePlan({ age, width: matRoom, height: matH, caps, tradeMin }, u, 20, 2);
     const overW = Math.max(0, fitsMat ? 0 : loose.matW - matRoom, padRowWidth(age) - width);
     const overH = Math.max(0, fitsMat ? 0 : loose.totalH - matH, answerH - matH, box.h - boxH);
     const p: StepsPlan = {

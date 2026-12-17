@@ -923,8 +923,7 @@ function TradeMat({
       fit.unit >= unitRange(baseCaps.disks).floor &&
       chosen.side.sideH <= budgetIn(planRoom) - 2 * ROOT_PAD_Y;
     arrangedFor.current = planRoom;
-    const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), box.main + GAP + box.side) : null;
-    // The steps are planned for the item; only a mat that has already outgrown them (splits made
+    const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), box.main + GAP + box.side) : null;    // The steps are planned for the item; only a mat that has already outgrown them (splits made
     // in a larger room before it shrank, review round 2) keeps the scrolling layout instead.
     const now = stateRef.current;
     const all = { hundreds: 0, tens: 0, ones: 0 };
