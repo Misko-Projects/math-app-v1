@@ -283,8 +283,8 @@ export function PerimeterWalkWidget({
   // The grip sits OUTSIDE the grid, so it covers no square at all, built or not (evidence
   // review), with its centre below-right of the rectangle's corner and a connector to it. Its
   // visible disc is at least 64 px. In landscape it sits right of the grid's frame, just below the
-  // corner's row ('right'); in portrait, where that gives larger squares, it hangs under the
-  // frame, under the corner ('below'). The board keeps room for it.
+  // corner's row ('right'); in portrait it hangs under the frame, under the corner ('below').
+  // The board keeps room for it.
   const GRIP = Math.max(minT, 64);
   // The grid is a target too (drag on it to size the rectangle): 12 px from the grip.
   const GRIP_GAP = 12;
@@ -319,13 +319,17 @@ export function PerimeterWalkWidget({
   // The grip sits right of the grid's frame (evidence review: room reserved for it on the right
   // and left empty pushed the composition off-centre; under the grid it needs height the smallest
   // area does not have). It shows before anything is built too, so the composition never changes
-  // width. Portrait (#262) often has the height and not the width: where it makes the squares
-  // larger, the grip hangs under the grid's frame instead, centred under the rectangle's corner
-  // (kept within the frame's width), and the squares get the width the grip's column took (12
-  // columns at 800 × 1280: 44 px squares became 50). Right of the board it then keeps 16 px: the
-  // rows' side number (12 px clear of the frame) shows only once something is built, and 16 px
-  // keeps what is drawn within 8 px of centre either way (measured: 22 px was 9.5 px off once
-  // built, 8 px was 12 px off before). A grid the height limits keeps the grip right.
+  // width. Portrait (#262) has the height: the grip hangs under the grid's frame instead,
+  // centred under the rectangle's corner (kept within the frame's width), and the squares get the
+  // width the grip's column took (12 columns at 800 × 1280: 44 px squares became 50). Right of the
+  // board it then keeps 16 px: the rows' side number (12 px clear of the frame, beside the
+  // rectangle's own left side) shows only once something is built, and 16 px keeps what is drawn
+  // within 8 px of centre either way (measured: 22 px was 9.5 px off once built, 8 px was 12 px
+  // off before). Always under, even where the grip right of the grid would allow larger squares
+  // (a grid the height limits): there the grip shows from the start and the rows' number only once
+  // built, and no margin kept both within 8 px of centre (review round 1: 11.6 px for a 5 × 5
+  // reference); moving the number right of the frame put it far from its side (evidence: "5" seven
+  // empty columns from a 2 × 5 rectangle). Such a grid gets squares a few px smaller instead.
   // Room beside the squares (the side numbers' column, the frame, the grip's column or 16 px) and
   // over and under them (the side numbers' row, the frame, the grip's half or all of it and its
   // gap).
@@ -354,19 +358,8 @@ export function PerimeterWalkWidget({
       cell: Math.floor(Math.max(14, Math.min(72, Math.max(besideCell, stackedCell)))),
     };
   };
-  const gripPlace: 'right' | 'below' =
-    portrait && squares('below').cell > squares('right').cell ? 'below' : 'right';
+  const gripPlace: 'right' | 'below' = portrait ? 'below' : 'right';
   const GRIP_BELOW = gripBelowOf(gripPlace);
-  // Portrait with the grip right (a grid the height limits): the grip shows from the start and
-  // the rows' number only once something is built, so a number left of the board moved what is
-  // drawn about 12 px off centre before building, or after it, whatever the margins (review
-  // round 1). Here the rows' number sits right of the frame instead, in the grip's column (12 px
-  // clear of the frame, level with the middle of the rectangle; the grip hangs below the
-  // rectangle's corner row, so the two never meet), and the board needs no column on its left:
-  // what is drawn is the board and the grip's column, built or not. (`squares` still plans the
-  // left column: a little less width than the room has.)
-  const rowsRight = portrait && gripPlace === 'right';
-  const boardLeft = rowsRight ? 0 : DIM_LEFT;
   const { refAbove, cell } = squares(gripPlace);
   // A tap picks a square only when squares are full-size targets (06 §3); otherwise the steppers
   // are the tap path (and dragging the corner still works).
@@ -831,7 +824,7 @@ export function PerimeterWalkWidget({
           data-size={size ? `${w}x${h}` : undefined}
           data-cell={cell}
           style={{
-            margin: `${DIM_TOP}px ${gripRightOf(gripPlace)}px ${GRIP_BELOW}px ${boardLeft}px`,
+            margin: `${DIM_TOP}px ${gripRightOf(gripPlace)}px ${GRIP_BELOW}px ${DIM_LEFT}px`,
             // Border-box: the squares fill the inside of the 3 px border.
             width: gridCols * cell + BORDER,
             height: gridRows * cell + BORDER,
@@ -858,16 +851,7 @@ export function PerimeterWalkWidget({
               <span className="ni-pwalk__dim ni-pwalk__dim--w" aria-hidden="true">
                 {w}
               </span>
-              <span
-                className="ni-pwalk__dim ni-pwalk__dim--h"
-                data-side={rowsRight ? 'right' : undefined}
-                style={
-                  rowsRight
-                    ? { left: gridCols * cell + BORDER / 2 + DIM_CLEAR, right: 'auto' }
-                    : undefined
-                }
-                aria-hidden="true"
-              >
+              <span className="ni-pwalk__dim ni-pwalk__dim--h" aria-hidden="true">
                 {h}
               </span>
             </span>
