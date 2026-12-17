@@ -1849,6 +1849,21 @@ button.ni-number {
 .ni-card[data-turtles]:has(.ni-card__place)::after {
   bottom: calc(50% - var(--card-band) / 2 - var(--card-air));
 }
+/* The speaker of the card above, at its foot, stands 12 px over this card (the column's gap): the
+   same shield's last 4 px over this card's top at the end (`--card-air` past the gap), and the
+   recommended star, which reaches 18 px over the card's top, draws without taking a press. */
+.ni-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: calc(var(--target-icon) + var(--card-air));
+  height: calc(var(--card-air) - 12px);
+}
+.ni-bubble--card .ni-bubble__badge {
+  pointer-events: none;
+}
 /* With a place, the family and its number take the line alone and the place has a line of its own
    under it (#34): the row's parts join the card's grid, so the family and the speaker share one
    row (centred together), and the disc stands where it does on every other card, centred between

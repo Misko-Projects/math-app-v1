@@ -12,7 +12,8 @@
 //   the pick everywhere else on the card (its rounded corners aside), under the speaker too when
 //   a wrapped caption makes the row taller than it. What the pick takes and what the speaker takes stand
 //   at least 12 px apart (06 §4), also while the speaker is pressed (its squish keeps an
-//   invisible margin, `.ni-btn:active::after`);
+//   invisible margin, `.ni-btn:active::after`); and as far from every other card's pick, the
+//   next card's under it (its recommended star too), by boxes and by hit testing;
 // - R3: real presses: the speaker's centre and edges only speak, a press in the air between them
 //   does nothing (no hear, no pick, no hover on either), and only the pick starts the job, also
 //   20 px under the speaker when the card goes on there;
@@ -133,7 +134,9 @@ const f = (n: number) => n.toFixed(1);
 type Hit = 'pick' | 'replay' | 'none' | 'other' | 'out';
 function hitAt(li: Element, x: number, y: number): Hit {
   const el = document.elementFromPoint(x, y);
-  if (!el || !li.contains(el)) return 'out';
+  if (!el) return 'out';
+  // Another card's control (its pick, its star) reaching over this card is never air.
+  if (!li.contains(el)) return el.closest('button, [role="button"], a, input') ? 'other' : 'out';
   if (el.closest('.ni-card__speaker button')) return 'replay';
   if (el.closest('button.ni-card__pick')) return 'pick';
   if (el.closest('button, [role="button"], a, input')) return 'other';
@@ -254,6 +257,8 @@ function cardProblems(li: HTMLElement, mode: (typeof MODES)[number], what: strin
       const inY = Math.min(y - c.top, c.bottom - y) < CORNER;
       if (inX && inY) continue;
       if (x >= zone.left && y >= zone.top && x <= zone.right && y <= zone.bottom) continue;
+      // The air of the card above's speaker: 4 px over the card's top at its end.
+      if (x >= c.right - (s.right - s.left) - GAP - 5 && y <= c.top + 5) continue;
       const hit = hitAt(li, x, y);
       if (hit !== 'pick')
         out.push(`${what}: (${f(x - c.left)}, ${f(y - c.top)}) on the card finds ${hit}`);
@@ -261,9 +266,63 @@ function cardProblems(li: HTMLElement, mode: (typeof MODES)[number], what: strin
   return out;
 }
 
+/**
+ * Neighbouring cards: the least air between each speaker and another card's pick, every px within
+ * `NEAR` of the speaker probed (past its own card too), at rest and pressed; and between the boxes.
+ */
+function neighbourAir(lis: HTMLElement[], what: string) {
+  const out: string[] = [];
+  const least = { box: Infinity, hit: Infinity };
+  for (const li of lis) {
+    const speakerBtn = li.querySelector<HTMLElement>('.ni-card__speaker button');
+    if (!speakerBtn) continue;
+    const s = box(speakerBtn);
+    for (const other of lis) {
+      const pick = other !== li ? other.querySelector('button.ni-card__pick') : null;
+      if (!pick) continue;
+      const d = air(s, box(pick));
+      least.box = Math.min(least.box, d);
+      if (d < GAP)
+        out.push(
+          `${what} "${idOf(li)}": "${idOf(other)}"'s pick box is ${f(d)} px from its speaker`,
+        );
+    }
+    for (const state of ['rest', 'pressed'] as const) {
+      if (state === 'pressed') speakerBtn.setAttribute('data-preview', 'pressed');
+      settle();
+      const replay: Box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      const picks: Array<[number, number, string | null | undefined]> = [];
+      for (let y = Math.floor(s.top - NEAR); y <= Math.ceil(s.bottom + NEAR); y += 1)
+        for (let x = Math.floor(s.left - NEAR); x <= Math.ceil(s.right + NEAR); x += 1) {
+          const el = document.elementFromPoint(x + 0.5, y + 0.5);
+          if (el?.closest('.ni-card__speaker button') === speakerBtn) {
+            replay.left = Math.min(replay.left, x);
+            replay.top = Math.min(replay.top, y);
+            replay.right = Math.max(replay.right, x + 1);
+            replay.bottom = Math.max(replay.bottom, y + 1);
+          } else if (el?.closest('button.ni-card__pick') && !li.contains(el))
+            picks.push([x, y, el.closest('button.ni-card__pick')?.getAttribute('data-request')]);
+        }
+      speakerBtn.removeAttribute('data-preview');
+      settle();
+      for (const [x, y, id] of picks) {
+        const d = air({ left: x, top: y, right: x + 1, bottom: y + 1 }, replay);
+        least.hit = Math.min(least.hit, d);
+        if (d < GAP) {
+          out.push(
+            `${what} "${idOf(li)}": "${id}"'s pick takes a px ${f(d)} px from its ${state} speaker (at ${f(x - s.left)}, ${f(y - s.top)} from its corner)`,
+          );
+          break;
+        }
+      }
+    }
+  }
+  return { least, out };
+}
+
 const calls: { pick: string[]; hear: string[] } = { pick: [], hear: [] };
 
-function showColumn(w: number, h: number, ageMode: (typeof MODES)[number]) {
+function showColumn(w: number, h: number, ageMode: (typeof MODES)[number], recommended = 0) {
   root?.unmount();
   root = createRoot(host);
   // As wide as the home's column (`--home-column`), and about as tall as its room for the cards,
@@ -282,7 +341,7 @@ function showColumn(w: number, h: number, ageMode: (typeof MODES)[number]) {
       <div className="flex flex-col" style={{ width, height }}>
         <RequestColumn
           requests={CARDS}
-          recommended={0}
+          recommended={recommended}
           screenHeight={h}
           onPick={(id) => calls.pick.push(id)}
           onHear={(id) => calls.hear.push(id)}
@@ -399,13 +458,21 @@ async function keyProblems(what: string): Promise<string[]> {
 /** "More" takes every press on it (its rounded ends aside): every 4 px over its box. */
 function moreCovered(more: HTMLElement, what: string): string[] {
   const m = box(more);
+  // The pill's whole inside, 2 px in from its outline: its rounded ends too, each row as far as
+  // the end's circle reaches.
   const r = (m.bottom - m.top) / 2;
-  for (let y = m.top + 2; y < m.bottom - 2; y += 4)
-    for (let x = m.left + r; x < m.right - r; x += 4) {
+  const cy = (m.top + m.bottom) / 2;
+  for (let y = m.top + 2; y < m.bottom - 2; y += 4) {
+    const inset = r - Math.sqrt(Math.max(0, (r - 2) ** 2 - (y - cy) ** 2));
+    const xs: number[] = [];
+    for (let x = m.left + inset; x < m.right - inset; x += 4) xs.push(x);
+    xs.push(m.right - inset);
+    for (const x of xs) {
       const el = document.elementFromPoint(x, y);
       if (!el || !more.contains(el))
         return [`${what}: (${f(x - m.left)}, ${f(y - m.top)}) on "more" finds ${el?.className}`];
     }
+  }
   return [];
 }
 
@@ -455,6 +522,9 @@ async function moreProblems(more: HTMLElement, before: Set<string>, what: string
   return out;
 }
 
+/** The least air between a speaker and another card's pick, per viewport and mode. */
+const neighbours: Record<string, { box: number; hit: number }> = {};
+
 describe('a request card keeps its speaker apart from its pick at', () => {
   for (const [w, h] of VIEWPORTS)
     it(`${w}x${h}, both modes, every kind of card and every page`, async () => {
@@ -470,6 +540,14 @@ describe('a request card keeps its speaker apart from its pick at', () => {
         for (let pageNo = 1; pageNo <= CARDS.length && seen.size < CARDS.length; pageNo += 1) {
           await frames(4);
           settle();
+          const near = neighbourAir(cards(), `${w}x${h} ${mode} page ${pageNo}`);
+          failing.push(...near.out);
+          const key = `${w}x${h} ${mode}`;
+          const was = neighbours[key] ?? { box: Infinity, hit: Infinity };
+          neighbours[key] = {
+            box: Math.min(was.box, near.least.box),
+            hit: Math.min(was.hit, near.least.hit),
+          };
           for (const li of cards()) {
             const id = idOf(li);
             if (seen.has(id)) continue;
@@ -489,6 +567,53 @@ describe('a request card keeps its speaker apart from its pick at', () => {
       }
       root?.unmount();
       root = null;
+      // For the evidence's claims: the least air to a neighbouring card's pick.
+      console.info(`neighbour air ${JSON.stringify(neighbours)}`);
       expect(failing, failing.slice(0, 60).join('\n')).toEqual([]);
+    });
+});
+
+// The recommended card second (the island recommends past a Puzzle Tower piece at the top): its
+// star reaches 18 px over its card's top, over the corner of the first card's speaker.
+describe('the recommended card second keeps clear of the first card’s speaker at', () => {
+  for (const [w, h] of VIEWPORTS)
+    it(`${w}x${h}, both modes`, async () => {
+      await page.viewport(w, h);
+      const failing: string[] = [];
+      for (const mode of MODES) {
+        showColumn(w, h, mode, 1);
+        await until(() => cards().length > 1, 'two cards');
+        await frames(8);
+        settle();
+        const [first, second] = cards();
+        if (!first || !second) throw new Error('two cards');
+        const what = `${w}x${h} ${mode} recommended second`;
+        if (!second.querySelector('[data-recommended="true"]'))
+          failing.push(`${what}: the second card is not the recommended one`);
+        failing.push(...neighbourAir([first, second], what).out);
+        failing.push(...cardProblems(first, mode, `${what} "${idOf(first)}"`));
+        // In the first card's air, in its round speaker's lower right corner (under the star
+        // when the speaker stands at the card's foot): no control, and a press starts nothing.
+        const c = box(first);
+        const speaker = first.querySelector('.ni-card__speaker button');
+        if (!speaker) throw new Error('no speaker');
+        const s = box(speaker);
+        const [x, y] = [s.right - 6, s.bottom - 2];
+        const el = document.elementFromPoint(x, y);
+        // (A press on the card there waits on whatever lies over it, so it is made only when
+        // nothing does.)
+        if (el?.closest('button, [role="button"], a, input'))
+          failing.push(`${what}: (${f(x - c.left)}, ${f(y - c.top)}) finds ${el.localName}`);
+        else {
+          const got = await pressAt(first, x, y);
+          if (got.pick.length + got.hear.length > 0)
+            failing.push(
+              `${what}: a press beside the speaker's corner started ${JSON.stringify(got)}`,
+            );
+        }
+      }
+      root?.unmount();
+      root = null;
+      expect(failing, failing.join('\n')).toEqual([]);
     });
 });
