@@ -17,10 +17,73 @@ import {
   OUTLINE_PAD_TIGHT,
   planPuzzle,
   puzzleGeometry,
+  shapeOutline,
   tagPx,
   trayCards,
   traySize,
 } from './layout';
+
+describe('a shape puzzle’s outline is the shape, at the usual and the close pad (Refs #268)', () => {
+  const STEP = 80 + GAP;
+  type B = { x: number; y: number; w: number; h: number };
+  const grid = (keys: [number, number][]): Record<string, B> =>
+    Object.fromEntries(
+      keys.map(([r, c]) => [cellKey(r, c), { x: c * STEP, y: r * STEP, w: 80, h: 80 }]),
+    );
+  const covered = (boxes: B[], x: number, y: number) =>
+    boxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  const square: [number, number][] = [];
+  for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) square.push([r, c]);
+
+  it('fills the gap where four boxes meet, however close the outline is drawn', () => {
+    for (const pad of [OUTLINE_PAD, OUTLINE_PAD_TIGHT]) {
+      const outline = shapeOutline(grid(square), pad - 3);
+      // The centre and the corners of each 12 px gap where four boxes meet.
+      for (const [r, c] of [
+        [0, 0],
+        [0, 1],
+        [1, 0],
+        [1, 1],
+      ] as const) {
+        const x0 = c * STEP + 80;
+        const y0 = r * STEP + 80;
+        for (const [dx, dy] of [
+          [GAP / 2, GAP / 2],
+          [0.5, 0.5],
+          [GAP - 0.5, GAP - 0.5],
+          [0.5, GAP - 0.5],
+        ] as const)
+          expect(covered(outline, x0 + dx, y0 + dy), `pad ${pad} at ${r},${c}`).toBe(true);
+      }
+    }
+  });
+
+  it('draws the usual outline exactly as before: the squares of four only at the close pad', () => {
+    // 3 × 3 boxes: 9 boxes, 6 strips across, 6 down, and the 4 squares of four only when needed.
+    expect(shapeOutline(grid(square), OUTLINE_PAD - 3)).toHaveLength(21);
+    expect(shapeOutline(grid(square), OUTLINE_PAD_TIGHT - 3)).toHaveLength(25);
+  });
+
+  it('reaches no further than its pad past the boxes, and leaves a missing box out', () => {
+    // An L of three boxes: the fourth box's place stays outside the outline.
+    const grow = OUTLINE_PAD_TIGHT - 3;
+    const outline = shapeOutline(
+      grid([
+        [0, 0],
+        [0, 1],
+        [1, 0],
+      ]),
+      grow,
+    );
+    expect(covered(outline, STEP + 40, STEP + 40)).toBe(false);
+    for (const b of outline) {
+      expect(b.x).toBeGreaterThanOrEqual(-grow);
+      expect(b.y).toBeGreaterThanOrEqual(-grow);
+      expect(b.x + b.w).toBeLessThanOrEqual(STEP + 80 + grow);
+      expect(b.y + b.h).toBeLessThanOrEqual(STEP + 80 + grow);
+    }
+  });
+});
 
 type Config = WidgetConfigOf<'puzzle-grid'>;
 type AgeMode = 'k' | 'g1-up';

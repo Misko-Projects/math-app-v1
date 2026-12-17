@@ -77,6 +77,39 @@ export interface PuzzleGeometry extends Size {
 
 export const cellKey = (r: number, c: number) => `${r},${c}`;
 
+/** The smallest box holding both. */
+export const spanOf = (a: Box, b: Box): Box => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  w: Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x),
+  h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y),
+});
+
+/**
+ * A shape puzzle's outline as boxes whose union is the shape, each grown by `grow` (the paper
+ * round the boxes): every box, the strip between it and its neighbour to the right and below, and,
+ * where the grown boxes do not meet across the gap (the close outline's 2 px; the usual 6 px
+ * meet), every square of four boxes, so the ink edge never shows through where four boxes meet.
+ */
+export function shapeOutline(cells: Record<string, Box>, grow: number): Box[] {
+  const out: Box[] = [];
+  for (const [key, b] of Object.entries(cells)) {
+    const [r, c] = key.split(',').map(Number) as [number, number];
+    const right = cells[cellKey(r, c + 1)];
+    const down = cells[cellKey(r + 1, c)];
+    const across = cells[cellKey(r + 1, c + 1)];
+    out.push(b);
+    if (right) out.push(spanOf(b, right));
+    if (down) out.push(spanOf(b, down));
+    // Only where the grown boxes leave a hole: elsewhere the outline is drawn exactly as before.
+    if (right && down && across) {
+      const hole = Math.max(across.x - (b.x + b.w), across.y - (b.y + b.h));
+      if (hole > 2 * grow) out.push(spanOf(b, across));
+    }
+  }
+  return out.map((b) => ({ x: b.x - grow, y: b.y - grow, w: b.w + 2 * grow, h: b.h + 2 * grow }));
+}
+
 /** How many columns of ways `rows` ways may stand in. */
 export const wayColumnChoices = (rows: number): number[] =>
   Array.from({ length: rows }, (_, i) => i + 1);
