@@ -115,8 +115,7 @@ export function familyNumber(resident: PebblingSpec | null): number | null {
  *
  * A card is one button (pick the request) with its speaker in the free corner: the bubble shows
  * what the request makes, one picture each, at least 22 px and 12 px apart; under it the friend
- * who asks. A Ten Turtle family wears its number on a plain tag. A press picks anywhere on the
- * card but the speaker and the 12 px of air round it (#269): the speaker only speaks.
+ * who asks. A Ten Turtle family wears its number on a plain tag.
  */
 export function RequestColumn({
   requests,
@@ -478,22 +477,13 @@ function RequestCard({
     >
       <button
         type="button"
-        className="ni-card__pick w-full focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="ni-card__pick w-full cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink"
         aria-label={ghost ? undefined : request.label}
         data-request={ghost ? undefined : request.id}
         data-recommended={recommended && !ghost ? 'true' : undefined}
         data-family={ghost ? undefined : (family ?? undefined)}
         onClick={onPick}
       >
-        {/* Where a press picks (#269): the bubble, the row under it short of the speaker's
-            column, what lies over (a family's centred speaker) and under the speaker, and a
-            family's place row; they keep 12 px of air round the speaker that does nothing
-            (06 §4). The button itself takes no press; these take them for it. Drawn as nothing. */}
-        <span className="ni-card__hit" data-hit="bubble" aria-hidden="true" />
-        <span className="ni-card__hit" data-hit="row" aria-hidden="true" />
-        <span className="ni-card__hit" data-hit="above" aria-hidden="true" />
-        <span className="ni-card__hit" data-hit="below" aria-hidden="true" />
-        <span className="ni-card__hit" data-hit="place" aria-hidden="true" />
         {bubble}
         <span className="ni-card__row" data-card-row="">
           <span className="ni-card__band">{friend}</span>

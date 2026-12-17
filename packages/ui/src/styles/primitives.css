@@ -1746,13 +1746,15 @@ button.ni-number {
  */
 .ni-card {
   --card-band: var(--target-icon);
-  /* The air round the speaker that takes no press (`.ni-card__hit` below). */
+  /* The air round the speaker that takes no press (`.ni-card::after`, the shield, below). */
   --card-air: 16px;
   /* The card's width never follows its content (#36). */
   container-type: inline-size;
   display: grid;
   grid-template-rows: auto auto;
   row-gap: 12px;
+  /* Its own stacking: the shield and the speaker's place over it stay within the card. */
+  isolation: isolate;
 }
 /* The recommended card under one with a place's caption: it keeps 6 px clear of the glow's ring
    (`GLOW_ROOM` in RequestColumn.tsx, which counts it when it fits the cards). */
@@ -1760,7 +1762,6 @@ button.ni-number {
   margin-top: 5px;
 }
 .ni-card__pick {
-  position: relative;
   grid-row: 1 / span 2;
   grid-column: 1;
   display: grid;
@@ -1768,79 +1769,6 @@ button.ni-number {
   grid-template-columns: 1fr;
   column-gap: 12px;
   border-radius: 28px;
-  /* The pick's box spans the card, the speaker's corner too, so it takes no press itself: its
-     `.ni-card__hit` areas take them (#269). Focus, Enter and Space are the button's as before. */
-  pointer-events: none;
-}
-/*
- * Where a press picks (#269, 06 §4): the bubble (the card's first row) and the rows under it short
- * of the speaker's corner. Round the speaker on the sides that face the card, `--card-air` does
- * nothing: 12 px, and 4 px more for the pressed speaker's margin (`.ni-btn:active::after`, which
- * reaches up to 3 px past its box until its squish has run) and for sub-px column widths, so the
- * air never falls under 12 px. The bubble's own last 4 px over the speaker give way to it. Placed
- * on the card's grid lines (the pick's subgrid), so the areas follow the rows whatever the card
- * holds. They draw nothing: the card looks as before.
- */
-.ni-card__hit {
-  position: absolute;
-  grid-column: 1;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.ni-card__hit[data-hit="bubble"] {
-  /* Both lines named: an absolute box's missing line would be the card's edge. */
-  grid-row: 1 / 2;
-  inset: 0 0 calc(var(--card-air) - 12px) 0;
-  border-radius: 28px 28px 0 0;
-}
-/* The rows under the bubble, from the bubble (over the 12 px between them) to the card's foot,
-   short of the speaker's column and the air beside it. */
-.ni-card__hit[data-hit="row"] {
-  grid-row: 2 / -1;
-  inset: calc(-1 * var(--card-air)) calc(var(--target-icon) + var(--card-air)) 0 0;
-  border-radius: 0 0 0 28px;
-}
-/* Under the speaker, the whole width, from the air below it to the row's foot: a row taller than
-   the speaker (a place's caption on two lines, a Ten Turtle family) picks there too. The speaker
-   stands at the row's top (a family's, centred on it); a row no taller than the speaker and its
-   air leaves this area no height. */
-.ni-card__hit[data-hit="below"] {
-  grid-row: 2 / 3;
-  inset: calc(var(--card-band) + var(--card-air)) 0 0 0;
-  border-radius: 0 0 28px 28px;
-}
-.ni-card[data-turtles] .ni-card__hit[data-hit="below"] {
-  top: calc(50% + var(--card-band) / 2 + var(--card-air));
-}
-/* Over the speaker, on a Ten Turtle family's row (taller than the speaker, which is centred on
-   it): the whole width, from where the bubble's area ends to the air above the speaker. Against
-   a row no taller than the speaker it has no height; other cards' speakers stand at the row's
-   top, so they have none. */
-.ni-card__hit[data-hit="above"] {
-  display: none;
-}
-.ni-card[data-turtles] .ni-card__hit[data-hit="above"] {
-  display: block;
-  grid-row: 2 / 3;
-  inset: calc(-1 * var(--card-air)) 0 calc(50% + var(--card-band) / 2 + var(--card-air)) 0;
-}
-/* A Ten Turtle family with a place: the place's own row under the speaker's, the whole width,
-   from the air under the speaker. Other cards have no row there. The area under the speaker goes
-   on across the 12 px between the rows to where the place's starts (`--card-air` past the row's
-   foot), so a tall family's row leaves no strip that does nothing; against a row no taller than
-   the speaker, it still has no height. */
-.ni-card__hit[data-hit="place"] {
-  display: none;
-}
-.ni-card[data-turtles]:has(.ni-card__place) .ni-card__hit[data-hit="below"] {
-  bottom: calc(-1 * var(--card-air));
-  border-radius: 0;
-}
-.ni-card[data-turtles]:has(.ni-card__place) .ni-card__hit[data-hit="place"] {
-  display: block;
-  grid-row: 3 / 4;
-  inset: calc(var(--card-air) - 12px) 0 0 0;
-  border-radius: 0 0 28px 28px;
 }
 .ni-card__row {
   grid-column: 1 / -1;
@@ -1884,9 +1812,42 @@ button.ni-number {
   display: flex;
   align-items: center;
   height: var(--card-band);
+  /* Over the shield (`.ni-card::after`, below). */
+  position: relative;
+  z-index: 1;
 }
 .ni-card[data-turtles] .ni-card__speaker {
   align-self: center;
+}
+/*
+ * The speaker's air (#269, 06 §4): the pick spans the card, under the speaker too, so one inert
+ * shield over it keeps a press near the speaker from starting the job. It stands on the speaker's
+ * row at the card's end, as the speaker does: as wide as the speaker and its air, from the air
+ * above the speaker to the air below it (from the top of a row it starts, or round its centre on
+ * a Ten Turtle family's row), and never past the card's foot. It lies over the pick and under the
+ * speaker (`z-index` within the card), has no handler and draws nothing: a press on it does
+ * nothing, and the card looks as before. Everywhere else the press is the pick's own, whatever the
+ * row holds. `--card-air` is 12 px and 4 px more for the pressed speaker's margin
+ * (`.ni-btn:active::after`, up to 3 px past its box until its squish has run) and sub-px widths,
+ * so the air never falls under 12 px. Not a `::before` on the speaker: past the card's foot it
+ * would add to the list's scroll height (16 px under the last card).
+ */
+.ni-card::after {
+  content: "";
+  position: absolute;
+  grid-row: 2 / 3;
+  grid-column: 1;
+  right: 0;
+  width: calc(var(--target-icon) + var(--card-air));
+  top: calc(-1 * var(--card-air));
+  bottom: max(0px, calc(100% - var(--card-band) - var(--card-air)));
+}
+.ni-card[data-turtles]::after {
+  top: calc(50% - var(--card-band) / 2 - var(--card-air));
+  bottom: max(0px, calc(50% - var(--card-band) / 2 - var(--card-air)));
+}
+.ni-card[data-turtles]:has(.ni-card__place)::after {
+  bottom: calc(50% - var(--card-band) / 2 - var(--card-air));
 }
 /* With a place, the family and its number take the line alone and the place has a line of its own
    under it (#34): the row's parts join the card's grid, so the family and the speaker share one

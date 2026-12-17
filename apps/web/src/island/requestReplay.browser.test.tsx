@@ -177,11 +177,21 @@ function cardProblems(li: HTMLElement, mode: (typeof MODES)[number], what: strin
   const least = TARGET[mode];
   if (s.right - s.left < least - 0.5 || s.bottom - s.top < least - 0.5)
     out.push(`${what}: the speaker is ${f(s.right - s.left)} × ${f(s.bottom - s.top)} px`);
-  // And the pick's room beside it (the row under the bubble, short of the speaker's corner).
-  const room = li.querySelector('[data-hit="row"]');
-  const r = room ? box(room) : null;
-  if (!r || r.right - r.left < least - 0.5 || r.bottom - r.top < least - 0.5)
-    out.push(`${what}: the pick's room beside the speaker is ${r ? f(r.right - r.left) : 0} px`);
+  // And the pick's room beside it, by hit testing: a whole target's square of the pick just left
+  // of the speaker's air, level with the speaker, and as wide a run along its centre line.
+  const edge = s.left - GAP - 5;
+  square: for (let y = s.top + 1; y < s.top + least; y += 4)
+    for (let x = edge - least + 1; x < edge; x += 4)
+      if (hitAt(li, x, y) !== 'pick') {
+        out.push(
+          `${what}: the pick's room beside the speaker misses (${f(x - c.left)}, ${f(y - c.top)})`,
+        );
+        break square;
+      }
+  let run = 0;
+  while (edge - run - 1 > c.left && hitAt(li, edge - run - 1, (s.top + s.bottom) / 2) === 'pick')
+    run += 1;
+  if (run < least) out.push(`${what}: the pick's room beside the speaker is ${run} px`);
   // R2: the speaker at its centre and just inside each edge (2 px in: its circle's edges).
   const cx = (s.left + s.right) / 2;
   const cy = (s.top + s.bottom) / 2;
@@ -229,12 +239,14 @@ function cardProblems(li: HTMLElement, mode: (typeof MODES)[number], what: strin
   if (pressed.least < GAP)
     out.push(`${what}: the pick takes a px ${f(pressed.least)} px from the pressed speaker`);
   // The pick everywhere else: every 6 px over the card, its rounded corners and the speaker with
-  // its air (16 px left, above and below it, out to the card's right edge) aside.
+  // its air (16 px left, above and below it, out to the card's right edge) aside. The air's edge
+  // px counts as air: hit testing gives a point on a box's edge px to the box drawn over it (the
+  // speaker's own button answers 0.5 px outside its box the same way).
   const zone = {
-    left: s.left - GAP - 4,
-    top: s.top - GAP - 4,
+    left: s.left - GAP - 5,
+    top: s.top - GAP - 5,
     right: c.right,
-    bottom: s.bottom + GAP + 4,
+    bottom: s.bottom + GAP + 5,
   };
   for (let y = c.top + 1; y < c.bottom - 1; y += 6)
     for (let x = c.left + 1; x < c.right - 1; x += 6) {
@@ -384,6 +396,19 @@ async function keyProblems(what: string): Promise<string[]> {
   return out;
 }
 
+/** "More" takes every press on it (its rounded ends aside): every 4 px over its box. */
+function moreCovered(more: HTMLElement, what: string): string[] {
+  const m = box(more);
+  const r = (m.bottom - m.top) / 2;
+  for (let y = m.top + 2; y < m.bottom - 2; y += 4)
+    for (let x = m.left + r; x < m.right - r; x += 4) {
+      const el = document.elementFromPoint(x, y);
+      if (!el || !more.contains(el))
+        return [`${what}: (${f(x - m.left)}, ${f(y - m.top)}) on "more" finds ${el?.className}`];
+    }
+  return [];
+}
+
 /** R4 after "more": Enter turns the page, the focus lands on the first card it shows, and its
  * pick and its speaker answer Enter and Space. */
 async function moreProblems(more: HTMLElement, before: Set<string>, what: string) {
@@ -453,6 +478,8 @@ describe('a request card keeps its speaker apart from its pick at', () => {
             failing.push(...cardProblems(li, mode, what), ...(await pressProblems(li, what)));
           }
           const more = document.querySelector<HTMLElement>('[data-testid="requests-more"] button');
+          // Nothing of a card (its speaker's air) takes a press meant for "more" under it.
+          if (more) failing.push(...moreCovered(more, `${w}x${h} ${mode} page ${pageNo}`));
           // "More" goes round to the first again: every card shown, the round is done.
           if (!more || seen.size >= CARDS.length) break;
           failing.push(...(await moreProblems(more, seen, `${w}x${h} ${mode} page ${pageNo + 1}`)));
