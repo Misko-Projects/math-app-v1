@@ -439,3 +439,22 @@
   min-height: var(--target-min);
   padding: 2px 8px;
 }
+
+/* ---------- A tall area (portrait, 06 §1; #261) ----------
+   Stacked instead of across: the piles above the measure (the guide's hand room under them, set
+   inline), "take one back" under the measure, the answer boxes in a row above the same 6 × 2 keys
+   as landscape (a child finds the same pad after turning the tablet), and Check on a row of its
+   own, centred under the keys. Every control keeps its node, so focus and state survive a turn. */
+.ni-mlen[data-tall="true"] .ni-mlen__stage {
+  flex-direction: column;
+}
+.ni-mlen[data-tall="true"] .ni-mlen__answer {
+  flex-direction: column;
+}
+.ni-mlen[data-tall="true"] .ni-boxentry[data-compact="true"] {
+  flex-direction: column;
+  gap: 14px;
+}
+.ni-mlen[data-tall="true"] .ni-boxentry[data-compact="true"] .ni-boxentry__boxes {
+  flex-direction: row;
+}

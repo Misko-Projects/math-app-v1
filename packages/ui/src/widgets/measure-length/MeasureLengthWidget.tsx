@@ -101,6 +101,17 @@ const PILE_ZONE = 3;
 const PILE_TOP = 2;
 /** Under the glyph: the hand's finger above its tip (about 8 px) and the tip's 1 px inside. */
 const PILE_FINGER = 9;
+/**
+ * A tall area (#261): px the measure leaves free across the area's width, so it never reaches the
+ * room's edge (the audit's portrait sketch still ran 4 px wide on MEA.22.t3).
+ */
+const TALL_SLACK = 16;
+/**
+ * A tall area: room kept under the piles, above the measure (with the stage's 16 px gap, 72 px),
+ * so the guide's hand hangs under an invited pile (about 57 px) and stays 12 px clear of the
+ * measure's drop zone (06 §4).
+ */
+const TALL_HAND_ROOM = 56;
 /** A drop within this many unit lengths of another unit's end (or the start) snaps to it. */
 export const SNAP_UNITS = 0.25;
 
@@ -193,15 +204,24 @@ export function MeasureLengthWidget({
 
   // ---------- scale ----------
   const compact = avail !== null && avail.height < 460;
+  /**
+   * A tall area (portrait, 06 §1; #261): the layout stacks instead of running across. The piles sit
+   * above the measure, "take one back" under it, the answer boxes above the keys and Check on a row
+   * of its own, centred under them. The measure then has the area's whole width.
+   */
+  const tall = avail !== null && avail.height > avail.width;
   // Beside the measure: the piles and "take one back" (target-sized, with their gaps).
   const piles = laying && !drawnUnits ? units.length : 0;
-  const sideW = piles > 0 ? (piles + 1) * (MIN_TARGET_PX[ageMode] + 16) + 16 : 0;
-  // The measure's own width (its padding is outside it).
+  const sideW = piles > 0 && !tall ? (piles + 1) * (MIN_TARGET_PX[ageMode] + 16) + 16 : 0;
+  // The measure's own width (its padding is outside it). Stacked, units are laid across the whole
+  // width: the drop zone's padding and the root's (8 px a side) come off it, with TALL_SLACK spare.
   const trackW = Math.max(
     240,
     Math.min(
       1000,
-      (avail?.width ?? 1100) - sideW - 24 - (laying ? ZONE_PAD + ZONE_PAD_LEFT - 12 : 0),
+      tall && laying
+        ? (avail?.width ?? 1100) - 16 - ZONE_PAD - ZONE_PAD_LEFT - TALL_SLACK
+        : (avail?.width ?? 1100) - sideW - 24 - (laying ? ZONE_PAD + ZONE_PAD_LEFT - 12 : 0),
     ),
   );
   const whole = objectUnits(config);
@@ -721,9 +741,18 @@ export function MeasureLengthWidget({
         className="ni-mlen__stage"
         aria-label={name}
         // A pile invited: room under the stage for the guide's hand, clear of the keypad and boxes.
-        style={invite?.startsWith('pile-') ? { marginBottom: PILE_HAND_ROOM } : undefined}
+        // Stacked, the piles keep that room under them at all times (above the measure), so the
+        // hand never covers the measure and nothing moves when it comes.
+        style={!tall && invite?.startsWith('pile-') ? { marginBottom: PILE_HAND_ROOM } : undefined}
       >
-        {!drawnUnits ? <div className="ni-mlen__piles">{units.map(pile)}</div> : null}
+        {!drawnUnits ? (
+          <div
+            className="ni-mlen__piles"
+            style={tall ? { marginBottom: TALL_HAND_ROOM } : undefined}
+          >
+            {units.map(pile)}
+          </div>
+        ) : null}
         <div
           className="ni-mlen__measure"
           style={{
@@ -1031,6 +1060,7 @@ export function MeasureLengthWidget({
       data-two-ruler={twoRuler ? 'true' : undefined}
       data-tier={tier}
       data-compact={compact ? 'true' : undefined}
+      data-tall={tall ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       style={
         {

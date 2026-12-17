@@ -1,0 +1,397 @@
+// measure-length in the Practice Pier (#261): the audit's cases at 800 × 1280 in both age modes, as
+// the child meets them. In portrait the widget stacks: the piles above the measure (the guide's hand
+// room under them), "take one back" under it, the answer boxes above the keys and Check on a row of
+// its own, centred under them. Every screen fits the room (the sweep in pierPortraitFit plays seeds
+// 1 to 9; the measure-length block of pierPortraitFitTracking.ts is retired), and here the states
+// the issue names: the start, laying by taps with a gap, taking one back, a completed measurement,
+// the longest hint after a miss and a turn of the tablet with a partial measurement. The landscape
+// layout is checked unchanged at 960 × 600 and 1280 × 800.
+//
+// CI: the portrait describe runs in the portrait jobs (its name matches FIT_PORTRAIT), the landscape
+// one in `stories (fit K)` (its name matches FIT_K's "layout fit at").
+import {
+  checkResponse,
+  type LengthUnit,
+  lengthIn,
+  objectUnits,
+  UNIT_SIZE,
+} from '@number-island/engine';
+import type { GeneratedItem, ItemTemplate, WidgetConfigOf } from '@number-island/shared';
+import type { AgeMode } from '@number-island/ui';
+import { describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import {
+  checkAfterMiss,
+  checkRotation,
+  content,
+  type FitCase,
+  findings,
+  itemOf,
+  measureScreen,
+  PORTRAIT_VIEWPORT,
+  pressPadKey,
+  renderCase,
+  SEEDS,
+  settle,
+  setupFitHarness,
+  stageEl,
+} from './pierFitHarness';
+
+setupFitHarness();
+
+type Config = WidgetConfigOf<'measure-length'>;
+
+/** The audit's cases (seed 1), each played in both age modes. */
+const AUDIT = [
+  'MEA.02.t1',
+  'MEA.03.t1',
+  'MEA.03.t2',
+  'MEA.03.t3',
+  'MEA.09.t1',
+  'MEA.22.t1',
+  'MEA.22.t3',
+] as const;
+const MODES: readonly AgeMode[] = ['g1-up', 'k'];
+
+const configOf = (item: GeneratedItem) => item.widget as Config;
+const root = () => stageEl()?.querySelector<HTMLElement>('.ni-mlen') ?? null;
+const rect = (sel: string) => {
+  const el = root()?.querySelector(sel);
+  if (!el) throw new Error(`no ${sel}`);
+  return el.getBoundingClientRect();
+};
+const midX = (r: DOMRect | { left: number; right: number }) => (r.left + r.right) / 2;
+
+/** The room (the stage's padding box), as the harness measures against. */
+function room() {
+  const stage = stageEl() as HTMLElement;
+  const b = stage.getBoundingClientRect();
+  const left = b.left + stage.clientLeft;
+  const top = b.top + stage.clientTop;
+  return { left, top, right: left + stage.clientWidth, bottom: top + stage.clientHeight };
+}
+
+/** The laid units' starts by unit, in unit lengths from the object's start, left to right. */
+function laidStarts(): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  for (const row of root()?.querySelectorAll<HTMLElement>('.ni-mlen__row') ?? []) {
+    out[row.dataset.track ?? '?'] = [...row.querySelectorAll<HTMLElement>('.ni-mlen__laid')]
+      .map((el) => Number(el.dataset.at))
+      .sort((a, b) => a - b);
+  }
+  return out;
+}
+
+/**
+ * The drawn length of unit `u` (px): the widget publishes its own unit's as `--unit`; two units
+ * share one scale, so another unit is drawn in proportion (a shell is two cubes, a stick four).
+ */
+function drawnPx(c: Config, u: LengthUnit): number {
+  const own = Number(root()?.style.getPropertyValue('--unit').replace('px', ''));
+  return (own * UNIT_SIZE[u]) / UNIT_SIZE[c.unit];
+}
+
+/** One unit's drawn length in its row (px). */
+const unitPx = (u: string) => rect(`[data-track="${u}"] .ni-mlen__laid`).width;
+
+/**
+ * Lays a unit by taps (the tap-only path, 06 §4): the pile, then the measure where a unit starting
+ * `at` unit lengths along the object has its centre.
+ */
+async function tapLay(templateId: string, unit: LengthUnit, at: number) {
+  const pile = root()?.querySelector<HTMLElement>(`.ni-mlen__pile[data-pile="${unit}"]`);
+  const pad = root()?.querySelector<HTMLElement>('.ni-mlen__pad');
+  const object = root()?.querySelector<HTMLElement>('.ni-mlen__object');
+  if (!pile || !pad || !object) throw new Error(`${templateId}: no pile ${unit}`);
+  const px = drawnPx(configOf(itemOf({ template: templateId, seed: 1 })), unit);
+  await userEvent.click(pile);
+  const p = pad.getBoundingClientRect();
+  const x = object.getBoundingClientRect().left - p.left + (at + 0.5) * px;
+  await userEvent.click(pad, { position: { x, y: p.height / 2 } });
+  await settle(templateId);
+}
+
+/** What each answer box shows now. */
+const typedNow = () =>
+  [...(root()?.querySelectorAll('.ni-boxentry__text') ?? [])].map((e) => e.textContent ?? '');
+
+/** Types `digits` into answer box `box` by pointer (the box, then each key). */
+async function typeInto(box: number, digits: string) {
+  const el = root()?.querySelector<HTMLElement>(`.ni-boxentry__box[data-box="${box}"]`);
+  if (!el) throw new Error(`no answer box ${box}`);
+  await userEvent.click(el);
+  for (const d of digits) await pressPadKey(d);
+}
+
+/**
+ * The stacked layout as laid out now: each part below the one before (piles, measure or ruler,
+ * take one back, boxes, keys, Check), Check and the boxes centred on the keys within 8 px, the
+ * content centred in the room within 8 px, and the measure 8+ px inside the room's sides.
+ * Returns what is off, in words.
+ */
+function stackedIssues(): string[] {
+  const r = root();
+  if (!r) return ['no widget'];
+  const issues: string[] = [];
+  if (r.dataset.tall !== 'true') issues.push('not stacked (data-tall)');
+  const rows = [
+    '.ni-mlen__piles',
+    r.querySelector('.ni-mlen__measure') ? '.ni-mlen__measure' : '.ni-mlen__on-ruler',
+    '.ni-mlen__undo',
+    '.ni-boxentry__boxes',
+    '.ni-pad',
+    '.ni-check',
+  ].filter((sel) => r.querySelector(sel));
+  for (let i = 1; i < rows.length; i += 1) {
+    const above = rect(rows[i - 1] as string);
+    const below = rect(rows[i] as string);
+    if (below.top < above.bottom - 0.5) issues.push(`${rows[i]} not below ${rows[i - 1]}`);
+  }
+  const pad = rect('.ni-pad');
+  const off = (sel: string) => Math.abs(midX(rect(sel)) - midX(pad));
+  if (off('.ni-check') >= 8) issues.push(`Check ${off('.ni-check').toFixed(1)} px off the keys`);
+  if (off('.ni-boxentry__boxes') >= 8) issues.push('the boxes off the keys');
+  const parts = [...r.querySelectorAll('.ni-mlen__stage, .ni-mlen__answer')].map((e) =>
+    e.getBoundingClientRect(),
+  );
+  const content = {
+    left: Math.min(...parts.map((p) => p.left)),
+    right: Math.max(...parts.map((p) => p.right)),
+  };
+  const rm = room();
+  if (Math.abs(midX(content) - midX(rm)) >= 8) issues.push('the content off the room centre');
+  const measure = r.querySelector('.ni-mlen__measure') ? rect('.ni-mlen__measure') : null;
+  if (measure) {
+    const margin = Math.min(measure.left - rm.left, rm.right - measure.right);
+    if (margin < 8) issues.push(`the measure ${margin.toFixed(1)} px from the room's side`);
+  }
+  return issues;
+}
+
+/** Object and units on one scale: the object is exactly its length in the unit's drawn length. */
+function scaleIssues(item: GeneratedItem): string[] {
+  const c = configOf(item);
+  const issues: string[] = [];
+  const object = rect('.ni-mlen__object');
+  const laying = c.mode === 'iterate' || (c.mode === 'two-units' && c.tool !== 'ruler');
+  if (!laying) return issues;
+  const unitLen = drawnPx(c, c.unit);
+  if (Math.abs(object.width - c.object.length * unitLen) > 1) {
+    issues.push(`object ${object.width} px is not ${c.object.length} × ${unitLen} px`);
+  }
+  return issues;
+}
+
+/** How many of unit `u` fit the object (whole: every laying item's units do). */
+const fitsOf = (c: Config, u: LengthUnit) =>
+  u === c.unit ? objectUnits(c) : (lengthIn(c, u) ?? Number.NaN);
+
+// ---------- portrait (the portrait jobs) ----------
+
+describe.runIf(SEEDS.includes(1))(
+  `portrait fit at ${PORTRAIT_VIEWPORT}, measure-length stacked (#261)`,
+  () => {
+    it.for(MODES)(
+      "the audit's cases in %s mode start stacked: everything fits, Check centred under the keys, object and unit on one scale",
+      async (mode) => {
+        const out: string[] = [];
+        for (const template of AUDIT) {
+          const c: FitCase = { template, seed: 1, mode, viewport: PORTRAIT_VIEWPORT };
+          const { item, m } = await renderCase(c);
+          for (const f of [...findings(m), ...stackedIssues(), ...scaleIssues(item)]) {
+            out.push(`${template}: ${f}`);
+          }
+          // The pictorial units are drawn end to end: each row ends exactly at the object's end.
+          if (item.tier === 'pictorial' && configOf(item).mode === 'two-units') {
+            const object = rect('.ni-mlen__object');
+            for (const row of root()?.querySelectorAll('.ni-mlen__row') ?? []) {
+              const last = [...row.querySelectorAll('.ni-mlen__laid')].pop();
+              const end = last?.getBoundingClientRect().right ?? 0;
+              if (Math.abs(end - object.right) > 1) out.push(`${template}: a row ends off the end`);
+            }
+          }
+        }
+        expect(out).toEqual([]);
+      },
+    );
+
+    it.for([
+      ['MEA.02.t1', 'k'],
+      ['MEA.22.t1', 'g1-up'],
+      ['MEA.22.t1', 'k'],
+    ] as const)(
+      'laid by taps (%s, %s): a gap kept as laid, one taken back, then the whole measurement; each state fits',
+      async ([template, mode]) => {
+        const c: FitCase = { template, seed: 1, mode, viewport: PORTRAIT_VIEWPORT };
+        const { item } = await renderCase(c);
+        const cfg = configOf(item);
+        const units: LengthUnit[] =
+          cfg.mode === 'two-units' && cfg.altUnit ? [cfg.unit, cfg.altUnit] : [cfg.unit];
+        const fits = (u: LengthUnit) => fitsOf(cfg, u);
+        const u0 = units[0] as LengthUnit;
+        // The first unit at the start, the second with a gap of about half a unit (the gap
+        // misconception, which the checker must see): it stays where it was put, unsnapped.
+        await tapLay(template, u0, 0);
+        await tapLay(template, u0, 1.5);
+        const [first, second] = laidStarts()[u0] ?? [];
+        expect(first, 'the first unit at the start').toBe(0);
+        expect(Math.abs((second ?? 0) - 1.5), 'the second where it was put').toBeLessThan(0.1);
+        expect(findings(measureNow(item, mode)), 'with a gap').toEqual([]);
+        // Take one back (the last laid), then lay it end to end.
+        const undo = root()?.querySelector<HTMLElement>('.ni-mlen__undo') as HTMLElement;
+        await userEvent.click(undo);
+        await settle(template);
+        expect(laidStarts()[u0]).toEqual([0]);
+        expect(findings(measureNow(item, mode)), 'after taking one back').toEqual([]);
+        // The whole measurement in every unit, end to end.
+        for (const u of units) {
+          for (let i = u === u0 ? 1 : 0; i < fits(u); i += 1) await tapLay(template, u, i);
+          expect(laidStarts()[u], `${u} laid end to end`).toEqual(
+            Array.from({ length: fits(u) }, (_, i) => i),
+          );
+          // The row ends exactly where the object ends.
+          const row = root()?.querySelector(`[data-track="${u}"]`);
+          const last = [...(row?.querySelectorAll('.ni-mlen__laid') ?? [])].pop();
+          expect(
+            Math.abs((last?.getBoundingClientRect().right ?? 0) - rect('.ni-mlen__object').right),
+            `the ${u} row ends at the object's end`,
+          ).toBeLessThanOrEqual(1);
+          expect(unitPx(u)).toBeGreaterThanOrEqual(22);
+        }
+        for (const [i, u] of units.entries()) await typeInto(i, String(fits(u)));
+        expect(findings(measureNow(item, mode)), 'the completed measurement').toEqual([]);
+        expect(stackedIssues()).toEqual([]);
+      },
+    );
+
+    it.for(MODES)(
+      "the longest hint after a miss, the audit's cases in %s mode: the wrong try kept, the line whole, nothing scrolls",
+      async (mode) => {
+        const out: string[] = [];
+        for (const template of AUDIT) {
+          const c: FitCase = { template, seed: 1, mode, viewport: PORTRAIT_VIEWPORT };
+          // A wrong try in every box: 99 where two digits are allowed (no laying item measures
+          // 99), 9 on a ruler pad of one digit (no shipped ruler object is 9 long).
+          let typedTry: string[] = [];
+          const { item, bubble, m, response } = await checkAfterMiss(c, async () => {
+            const boxes = root()?.querySelectorAll('.ni-boxentry__box').length ?? 0;
+            for (let i = 0; i < boxes; i += 1) await typeInto(i, '99');
+            typedTry = typedNow();
+          });
+          if (!response || checkResponse(item, response).correct) {
+            out.push(`${template}: Check did not send a wrong try`);
+          }
+          for (const f of [...findings(m), ...stackedIssues()]) out.push(`${template}: ${f}`);
+          if (!document.querySelector('[data-look-again="true"]')) out.push(`${template}: no cue`);
+          if (bubble?.clippedPx || bubble?.wordsClippedPx) out.push(`${template}: line clipped`);
+          if (bubble && bubble.text !== '' && bubble.text !== bubble.expected) {
+            out.push(`${template}: the bubble says "${bubble.text}"`);
+          }
+          if (typedTry.length === 0 || typedTry.includes('?'))
+            out.push(`${template}: nothing typed`);
+          if (JSON.stringify(typedNow()) !== JSON.stringify(typedTry)) {
+            out.push(`${template}: the wrong try was not kept`);
+          }
+        }
+        expect(out).toEqual([]);
+      },
+    );
+
+    it.for([
+      ['MEA.22.t1', 'k'],
+      ['MEA.02.t1', 'g1-up'],
+      ['MEA.03.t3', 'k'],
+    ] as const)(
+      'a turn of the tablet with a partial measurement (%s, %s): the units where they were laid, the typed digit and focus kept; each orientation fits',
+      async ([template, mode]) => {
+        const item = itemOf({ template, seed: 1 });
+        const laying = configOf(item).mode !== 'read';
+        let before: Record<string, number[]> = {};
+        const at: string[] = [];
+        const { lost, m } = await checkRotation(
+          { template, seed: 1, mode },
+          async () => {
+            if (laying) {
+              const u = configOf(item).unit;
+              await tapLay(template, u, 0);
+              await tapLay(template, u, 1.5);
+            }
+            before = laidStarts();
+            await pressPadKey('7');
+          },
+          {
+            // Reads only: where each laid unit starts, in unit lengths, in each orientation.
+            each: (viewport) => {
+              at.push(`${viewport} ${JSON.stringify(laidStarts())}`);
+            },
+          },
+        );
+        expect(lost).toEqual([]);
+        for (const line of at) expect(line.split(' ')[1]).toBe(JSON.stringify(before));
+        if (laying) {
+          // Two units laid, the second with its gap (the starts are compared exactly above).
+          const starts = Object.values(before).flat();
+          expect(starts[0]).toBe(0);
+          expect(Math.abs((starts[1] ?? 0) - 1.5)).toBeLessThan(0.1);
+        }
+        for (const { viewport, m: each } of m) expect(findings(each), viewport).toEqual([]);
+        expect(root()?.querySelector('.ni-boxentry__text')?.textContent).toBe('7');
+      },
+    );
+
+    it('tap-only play: no measure-length template draws the sliding ruler (its only touch path is a drag), on seeds 1 to 9', () => {
+      const templates = Object.values(content.store.graph.templates).filter(
+        (t: ItemTemplate) => t.format === 'measure-length',
+      );
+      expect(templates.length).toBeGreaterThan(10);
+      const sliding: string[] = [];
+      for (const t of templates) {
+        for (let seed = 1; seed <= 9; seed += 1) {
+          const item = itemOf({ template: t.id, seed });
+          // The widget slides its ruler on the concrete tier of `read` (MeasureLengthWidget
+          // `rulerAdjustable`); every other measure-length screen is played by taps or keys.
+          if (item.tier === 'concrete' && configOf(item).mode === 'read') {
+            sliding.push(`${t.id} seed ${seed}`);
+          }
+        }
+      }
+      expect(sliding).toEqual([]);
+    });
+  },
+);
+
+/** The screen as laid out now, measured (after an action on the current item). */
+function measureNow(item: GeneratedItem, mode: AgeMode) {
+  return measureScreen(stageEl(), item, mode);
+}
+
+// ---------- landscape (`stories (fit K)`) ----------
+
+describe.runIf(SEEDS.includes(1))(
+  "measure-length layout fit at 960x600 and 1280x800, the audit's cases unchanged (#261)",
+  () => {
+    it.for(['960x600', '1280x800'] as const)(
+      'at %s in both modes: the piles beside the measure, Check beside the keys, everything fits',
+      async (viewport) => {
+        const out: string[] = [];
+        for (const mode of MODES) {
+          for (const template of AUDIT) {
+            const { item, m } = await renderCase({ template, seed: 1, mode, viewport });
+            const at = `${template} ${mode}`;
+            for (const f of [...findings(m), ...scaleIssues(item)]) out.push(`${at}: ${f}`);
+            const r = root();
+            if (r?.dataset.tall) out.push(`${at}: stacked in landscape`);
+            const check = rect('.ni-check');
+            const pad = rect('.ni-pad');
+            if (check.left < pad.right) out.push(`${at}: Check not beside the keys`);
+            const pile = r?.querySelector('.ni-mlen__pile');
+            if (pile && pile.getBoundingClientRect().right > rect('.ni-mlen__measure').left) {
+              out.push(`${at}: the piles not beside the measure`);
+            }
+          }
+        }
+        expect(out).toEqual([]);
+      },
+    );
+  },
+);
