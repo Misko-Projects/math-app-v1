@@ -66,13 +66,24 @@ const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((x) => b.includes(x));
 
 describe(`portrait sweep at ${PORTRAIT_VIEWPORT} (#260)`, () => {
-  it.each([
+  it.for([
     ['every template in its own mode', 'own'],
     ['every grade 1 to 3 template in kindergarten mode', 'k'],
   ] as const)(
     '%s: each screen breaks exactly what the tracking list says, on every seed played',
-    async (_name, pass) => {
+    { timeout: 450_000 * SEEDS.length },
+    async ([, pass], ctx) => {
       const templates = templatesOf(pass);
+      // A local filter may pick templates for one pass only (a kindergarten template has no
+      // kindergarten-mode companion): the other is skipped, so it plays nothing and says so. A
+      // filter that picks nothing for either pass fails.
+      if ((ONLY || CASES) && templates.length === 0) {
+        expect(
+          templatesOf('own').length + templatesOf('k').length,
+          'templates the local filter picks',
+        ).toBeGreaterThan(0);
+        ctx.skip();
+      }
       takeStyleConflictWarnings();
       if (!ONLY && !CASES) expect(templates.length).toBeGreaterThan(pass === 'own' ? 800 : 600);
       const unlisted: string[] = [];
@@ -117,23 +128,13 @@ describe(`portrait sweep at ${PORTRAIT_VIEWPORT} (#260)`, () => {
         'portrait screens that break what pierPortraitFitTracking.ts does not list',
       ).toEqual([]);
       expect(stale, 'listed portrait screens that fit now: retire them').toEqual([]);
-      // A sweep that plays nothing is no sweep. With a local filter one pass may hold none of
-      // the picked templates (a kindergarten template has no kindergarten-mode companion), but
-      // the filter must pick something in one of the two.
-      if (ONLY || CASES) {
-        expect(
-          templatesOf('own').length + templatesOf('k').length,
-          'templates the local filter picks',
-        ).toBeGreaterThan(0);
-      } else {
-        expect(fit + tracked, 'portrait screens played').toBeGreaterThan(0);
-      }
+      // A sweep that plays nothing is no sweep.
+      expect(fit + tracked, 'portrait screens played').toBeGreaterThan(0);
       expect(
         takeStyleConflictWarnings(),
         'React style-conflict warnings during the sweep (a shorthand with its longhand)',
       ).toEqual([]);
     },
-    450_000 * SEEDS.length,
   );
 });
 
@@ -323,7 +324,10 @@ describe('the scenario checks at 800x1280 (#260)', () => {
       trayAt.length = 0;
       const { lost, m } = await checkRotation({ template, seed, mode }, act, {
         each: (viewport) => {
-          trayAt.push(`${viewport} ${trayCounts()}`);
+          // A two-step answer step draws no tray; it is checked on the pieces step at the end.
+          const answerStep = document.querySelector('.ni-btt__stepbtn[data-cue="back"]');
+          const tray = trayCounts();
+          trayAt.push(`${viewport} ${tray === '[]' && answerStep ? 'on the answer step' : tray}`);
         },
       });
       const known = KNOWN[template] ?? {
@@ -344,14 +348,26 @@ describe('the scenario checks at 800x1280 (#260)', () => {
       expect(findings(back?.m as FitMeasurement), 'landscape after').toEqual([...known.back]);
       if (template === 'MDA.07.t1') {
         // What still waits in the tray came through too, the hundred already added staying out of
-        // it: portrait and landscape again draw the tray beside the mat, with the same pieces as
-        // before the rotation. (Its first landscape screen is the answer step, which draws no tray.)
+        // it: each orientation after the first that draws the tray draws the same pieces as before
+        // the rotation, and a two-step answer step shows them on its pieces step. (The first
+        // landscape screen is the answer step the digit was typed on.)
         expect(trayBefore, 'pieces waiting before the rotation').not.toBe('[]');
         expect(trayBefore, 'the added hundred is out of the tray').not.toContain('hundreds');
-        expect(trayAt.slice(1), 'pieces waiting in portrait, then back in landscape').toEqual([
-          `${PORTRAIT_VIEWPORT} ${trayBefore}`,
-          `1280x800 ${trayBefore}`,
-        ]);
+        for (const at of trayAt.slice(1)) {
+          if (!at.endsWith('on the answer step')) {
+            expect(at, 'pieces waiting after the turn').toBe(`${at.split(' ')[0]} ${trayBefore}`);
+          }
+        }
+        const back = document.querySelector<HTMLElement>(
+          '.ni-btt__stepbtn[data-cue="back"] button',
+        );
+        if (back) {
+          await userEvent.click(back);
+          await settle(template);
+        }
+        expect(trayCounts(), 'pieces waiting at the end, on the step that shows them').toBe(
+          trayBefore,
+        );
       }
     },
   );

@@ -1123,8 +1123,14 @@ function unseen(el: HTMLElement): string | null {
     opacity *= Number(getComputedStyle(a).opacity);
   }
   if (opacity < 0.5) return `opacity ${round1(opacity)}`;
-  const alpha = /rgba?\([^)]*?,\s*([\d.]+)\)$/.exec(cs.color)?.[1];
-  if (alpha !== undefined && Number(alpha) === 0) return 'transparent colour';
+  // `rgb(r, g, b)` has no alpha; `rgba(r, g, b, a)` and `rgb(r g b / a)` carry it fourth.
+  const channels = /^rgba?\(([^)]*)\)$/
+    .exec(cs.color)?.[1]
+    ?.split(/[\s,/]+/)
+    .filter(Boolean);
+  if (channels?.length === 4 && Number.parseFloat(channels[3] as string) === 0) {
+    return 'transparent colour';
+  }
   return null;
 }
 
@@ -1144,11 +1150,14 @@ function measureBubble(line: SpokenLine | undefined): BubbleMeasurement | null {
   if (!bubble || !line) return null;
   const words = bubble.querySelector<HTMLElement>('.ni-bubble__text');
   let wordsClipped = 0;
+  let unrendered: string | null = words ? null : 'no words drawn';
   if (words) {
     const range = document.createRange();
     range.selectNodeContents(words);
     const r = range.getBoundingClientRect();
-    wordsClipped = shortfall(boxOf(r), paintedBox(words, r));
+    // Words in the DOM with no box of their own (`display: none`, collapsed) are not on screen.
+    if (r.width <= 0.5 || r.height <= 0.5) unrendered = 'no rendered box';
+    else wordsClipped = shortfall(boxOf(r), paintedBox(words, r));
   }
   return {
     text: words?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
@@ -1156,7 +1165,7 @@ function measureBubble(line: SpokenLine | undefined): BubbleMeasurement | null {
       planLine(content.narration, line.say, line.vars)?.text.replace(/\s+/g, ' ').trim() ?? '',
     clippedPx: over(shortfall(boxOf(bubble.getBoundingClientRect()), paintedBox(bubble))),
     wordsClippedPx: over(wordsClipped),
-    hidden: words ? unseen(words) : 'no words drawn',
+    hidden: unrendered ?? (words ? unseen(words) : 'no words drawn'),
   };
 }
 
@@ -1264,7 +1273,7 @@ export async function checkRotation(
     from?: string;
     to?: string;
     /** Called in each orientation once it settles (from, to, back to from): a case's own checks. */
-    each?: (viewport: string, stage: HTMLElement | null) => void;
+    each?: (viewport: string, stage: HTMLElement | null) => void | Promise<void>;
   } = {},
 ): Promise<RotationResult> {
   const { item } = await renderCase({ ...c, viewport: from });
@@ -1282,7 +1291,7 @@ export async function checkRotation(
     const m = measureScreen(stage, item, c.mode);
     emitMeasurement({ ...c, viewport }, m, `rotation ${from} → ${to}`);
     result.m.push({ viewport, m });
-    each?.(viewport, stage);
+    await each?.(viewport, stage);
     const now = widgetState(stage);
     if (now !== state)
       result.lost.push(`at ${viewport}: the widget's state ${state} became ${now}`);
