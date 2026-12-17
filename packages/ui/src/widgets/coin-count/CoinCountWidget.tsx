@@ -9,6 +9,7 @@ import type { ResponseValue, WidgetAction } from '@number-island/shared';
 import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useReducedMotion, useUiPreferences } from '../../preferences/UiProvider';
+import { HandPointerIcon } from '../../primitives/icons';
 import { useWidgetDemo } from '../demo';
 import {
   BillArt,
@@ -30,6 +31,9 @@ import {
 } from '../kit';
 import type { ConfigFor, WidgetProps } from '../types';
 import './coin-count.css';
+
+/** The up hand's viewBox centred on its ink (its drawing sits 2 units low in its 48 box, #36). */
+export const HAND_CENTRED = '-0.65 2 48 48';
 
 /**
  * `coin-count` (03 §5.5, pictorial): how much money is in the purse? Bills and coins are drawn to
@@ -80,7 +84,7 @@ export function CoinCountWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const money = useMoneySpeech();
-  const { speakOnTap } = useUiPreferences();
+  const { speakOnTap, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const [roomy, areaRef] = useRoomy();
@@ -411,7 +415,18 @@ export function CoinCountWidget({
           disabled={!interactive}
           onPress={() => pick(id)}
         >
-          <span>{t(labelKey)}</span>
+          {textLabels ? (
+            <span>{t(labelKey)}</span>
+          ) : (
+            /* Kindergarten reads no words (#36): a hand pointing up at its purse, or "=". */
+            <span className="ni-ccount__kpick" data-picture={id === 'same' ? 'equals' : 'hand'}>
+              {id === 'same' ? (
+                '='
+              ) : (
+                <HandPointerIcon direction="up" look="felt" viewBox={HAND_CENTRED} />
+              )}
+            </span>
+          )}
         </PickCard>
       </span>
     );

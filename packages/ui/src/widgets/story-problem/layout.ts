@@ -84,6 +84,11 @@ export interface BuildInput {
    * `layoutBarModel`). It takes what the card leaves, up to BAR_MAX_W.
    */
   bar?: { minWidth: number; h: number } | undefined;
+  /**
+   * The story card's least width when it is the speaker alone (kindergarten, #36): it asks for
+   * no share of the row, and the scene takes the room.
+   */
+  cardMinW?: number | undefined;
 }
 
 /** The widest a bar-model scene is drawn beside the story. */
@@ -112,14 +117,14 @@ function buildAt(input: BuildInput, s: number, share = CARD_SHARE): BuildLayout 
   const board = input.board ? boardSize(s, input.ageMode) : { w: 0, h: 0 };
   const parts = [scene, board].filter((p) => p.h > 0);
   if (parts.length === 0) {
-    return { fits: inner.w >= CARD_MIN_W, s, card: inner.w, side: null };
+    return { fits: inner.w >= (input.cardMinW ?? CARD_MIN_W), s, card: inner.w, side: null };
   }
   const side: Size = {
     w: Math.max(...parts.map((p) => p.w)),
     h: parts.reduce((a, p) => a + p.h, (parts.length - 1) * SIDE_GAP),
   };
   const card = inner.w - STEP_GAP - side.w;
-  return { fits: card >= CARD_MIN_W && side.h <= inner.h, s, card, side };
+  return { fits: card >= (input.cardMinW ?? CARD_MIN_W) && side.h <= inner.h, s, card, side };
 }
 
 /**
@@ -128,7 +133,7 @@ function buildAt(input: BuildInput, s: number, share = CARD_SHARE): BuildLayout 
  */
 export function planBuild(input: BuildInput): BuildLayout {
   const inner = buildRoom(input.room, input.button);
-  for (const share of [CARD_SHARE, 0]) {
+  for (const share of input.cardMinW === undefined ? [CARD_SHARE, 0] : [0]) {
     for (let s = ITEM_MAX; s >= STORY_MIN_ITEM; s -= 2) {
       const l = buildAt(input, s, share);
       if (l.fits && l.card >= inner.w * share) return l;

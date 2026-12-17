@@ -37,6 +37,7 @@ import {
   type WidgetRoom,
   wrapLine,
 } from '../kit';
+import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
 import './order.css';
 
@@ -575,7 +576,7 @@ export function OrderWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -1346,7 +1347,14 @@ export function OrderWidget({
             {places.map((place, k) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: one place name per slot position
               <span key={k} className="ni-ord__cue-cell">
-                <span className="ni-ord__place">{t(`ui.order.place.${place}`)}</span>
+                {textLabels ? (
+                  <span className="ni-ord__place">{t(`ui.order.place.${place}`)}</span>
+                ) : (
+                  // Kindergarten: the place's base-ten piece, as base-ten-trade's heads (#36).
+                  <span className="ni-ord__place-pic ni-kplace" data-place={place}>
+                    <PlacePieceIcon kind={place} />
+                  </span>
+                )}
               </span>
             ))}
           </div>

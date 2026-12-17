@@ -1091,7 +1091,16 @@ export function EqualShareWidget({
         style={{ '--s': `${layout.s}px` } as CSSProperties}
       >
         <p className="ni-esw__note" role="status" style={{ height: layout.note }}>
-          {note ? t(note.key) : ''}
+          {/* Said as it appears; with text labels off (K) not drawn, its line kept (#36). */}
+          {note ? (
+            prefs.textLabels ? (
+              t(note.key)
+            ) : (
+              <span className="ni-visually-hidden">{t(note.key)}</span>
+            )
+          ) : (
+            ''
+          )}
         </p>
         <div className="ni-esw__parts" style={{ gap: ROW_GAP }}>
           {layout.flow === 'row' ? basket : null}

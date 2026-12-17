@@ -73,7 +73,8 @@ export function measurePicture(svg: SVGSVGElement): PictureInk | null {
     const fill = style.fill !== 'none' && style.fill !== '';
     const stroked = style.stroke !== 'none' && style.stroke !== '';
     if (!fill && !stroked) continue;
-    const m = stroked ? n.getScreenCTM() : null;
+    // A non-scaling stroke is drawn at its own width in CSS px, whatever the svg's scale.
+    const m = stroked && style.vectorEffect !== 'non-scaling-stroke' ? n.getScreenCTM() : null;
     const width = stroked
       ? (Number.parseFloat(style.strokeWidth) || 0) * (m ? Math.hypot(m.a, m.b) : 1)
       : 0;

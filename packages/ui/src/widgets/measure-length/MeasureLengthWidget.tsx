@@ -140,7 +140,7 @@ export function MeasureLengthWidget({
   if (!model) throw new Error('measure-length has no engine model');
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode, tapOnly } = useUiPreferences();
+  const { speakOnTap, ageMode, tapOnly, textLabels } = useUiPreferences();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
   const pause = useDemoPause();
@@ -780,7 +780,10 @@ export function MeasureLengthWidget({
         <div className="ni-mlen__reference">
           <UnitPiece unit={refUnit} width={estPx} />
           <span className="ni-mlen__reference-label" aria-hidden="true">
-            {t('ui.mlen.one-unit', { unit: unitName(config.unit, false) })}
+            {/* Kindergarten reads no words (#36): the unit's symbol, as the ruler writes it. */}
+            {textLabels
+              ? t('ui.mlen.one-unit', { unit: unitName(config.unit, false) })
+              : `1 ${config.unit}`}
           </span>
         </div>
       </div>

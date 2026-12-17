@@ -150,24 +150,7 @@
 
 /* ---------- piece pictures ---------- */
 
-.ni-btt__icon {
-  width: 100%;
-  height: 100%;
-}
-.ni-btt__icon-fill {
-  fill: var(--color-shallows);
-}
-.ni-btt__icon-grid {
-  fill: none;
-  stroke: var(--color-sea-dark);
-  stroke-width: 1;
-  opacity: 0.6;
-}
-.ni-btt__icon-edge {
-  fill: none;
-  stroke: var(--color-sea-dark);
-  stroke-width: 2.5;
-}
+/* .ni-btt__icon, -fill, -grid and -edge: the kit's place-piece.css (PlacePieceIcon). */
 .ni-btt__icon-piece {
   fill: var(--color-shallows);
   stroke: var(--color-sea-dark);

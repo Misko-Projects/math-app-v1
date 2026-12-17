@@ -601,7 +601,13 @@ export function ArrayBuildWidget({
   const head = found ? (
     <div className="ni-abw__found">
       {/* What the task gives, labelled as such: never a readout of the child's own array. */}
-      <span className="ni-abw__found-label" aria-hidden="true">
+      {/* Kindergarten reads no words (#36): the found arrays beside it show what it says. */}
+      <span
+        className={
+          prefs.textLabels ? 'ni-abw__found-label' : 'ni-abw__found-label ni-visually-hidden'
+        }
+        aria-hidden="true"
+      >
         {t('ui.widget.ab.found')}
       </span>
       <p className="ni-abw__ways">

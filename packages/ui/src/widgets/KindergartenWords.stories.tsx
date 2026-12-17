@@ -13,23 +13,18 @@ import { clearAllMocks, expect } from 'storybook/test';
 const modules = import.meta.glob<Record<string, unknown>>('./*/*.stories.tsx', { eager: true });
 
 /**
- * Why a word stays. Groups 1–11 are one follow-up (#36): each needs a picture or a spoken cue
- * before it can go. "Grade" is the lowest grade of a template that shows it; "said" is whether a
- * kindergartner hears it today (the prompt, or a tap; `speakOnTap` is off by default).
+ * Why a word stays. The numbered groups are what is left of #36's list: "grade" is the lowest
+ * grade of a template that shows it; "said" is whether a kindergartner hears it today (the
+ * prompt, or a tap).
  */
 const WHY = {
   unit: 'A unit symbol (cm, in, ft, kg), written as a sign is, not a word to read.',
   story: 'Story scaffolding (gallery cell titles, a test harness button): never in the app.',
-  g1: '1. clock-set card roles ("Make this time", "Your clock"; elapsed "It starts at", "Add 45 minutes"): grade 1 (elapsed 3). Not said; the prompt says the time. Proposal: a picture on each card (a flag on the target, a hand on yours).',
+  g1: '1. clock-set elapsed card roles ("It starts at", "Add 45 minutes"): grade 3. Not said; the prompt says the start and the minutes. The other cards show a flag and a clock (#36).',
   g2: '2. money tags ("Buy it for", "They gave", "In the tray", "Found"): coin-pay grade 2, make-change grade 3. Not said (aria-hidden; the accessible name has it). Proposal: a picture per tag (price tag, purse, tray).',
-  g3: '3. coin-count compare cards ("This one", "Same"): grade 2. Not said on tap. Proposal: a pointing hand on each side card and an equals sign on "Same".',
   g4: '4. perimeter-walk target ("Make 12 squares inside / all the way around", "Not this one"): grade 3. Not said (aria-hidden). Proposal: a picture of squares inside or a loop around, and a crossed-out shape.',
-  g5: '5. measure-length reference labels ("1 centimeter", "1 inch", "1 foot"): grade 1. Not said (a tap says the pile unit only with speakOnTap). Proposal: the unit symbol (1 cm) in place of the word.',
-  g6: '6. place names ("thousands", "hundreds", "tens", "ones"; order, puzzle-grid, number-pad place chart): grade 1. Not said. Proposal: the base-ten piece picture of each place.',
-  g7: '7. pattern-extend "In"/"Out" (grade 2; the pair is said on tap), balance "Clue" (grade 3; said only with speakOnTap), array-build "Found already" (grade 2; not said). Proposal: arrow pictures into and out of the machine, a picture for the clue, none for "Found already" (the found arrays show it).',
-  g8: '8. options that are words (fraction-pick yes/no grade 1 and fraction names grade 3, numeral-pick ordinals, expanded-form number names grade 1, clock-read a.m./p.m. grade 2): each said on tap. Proposal: is itself a reading item (yes/no as a tick and a cross).',
-  g9: '9. shape-sort bin labels ("triangles", "3 corners", "heavier", "shells", …): kindergarten. Said when an empty-handed child taps the bin. Proposal: a picture on every bin (some have one already).',
-  g10: '10. story-problem story lines: kindergarten (ADD.20.t3). Said (the story is read aloud line by line). Proposal: is itself a reading item in text mode; in kindergarten a picture of each line or the speaker alone.',
+  g7: '7. balance "Clue": grade 3, said on tap (speakOnTap, on for a kindergartner by default). The kit has no clue picture yet.',
+  g8: '8. options that are the item itself (fraction names grade 3, numeral-pick ordinals, expanded-form number names grade 1, clock-read a.m./p.m. grade 2): reading them is the task, and each is said on tap (speakOnTap, on for a kindergartner by default).',
   g11: '11. area model "square meters", "square feet": grade 3. Not said. Proposal: the unit symbol (m², ft²).',
 } as const;
 
@@ -42,15 +37,7 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
   {
     file: 'clock-set/ClockSetWidget',
     where: 'ni-cset__cardlabel',
-    words: [
-      'Add 45 minutes',
-      'Add 719 minutes',
-      'Back 40 minutes',
-      'It ends at',
-      'It starts at',
-      'Make this time',
-      'Your clock',
-    ],
+    words: ['Add 45 minutes', 'Add 719 minutes', 'Back 40 minutes', 'It ends at', 'It starts at'],
     why: WHY.g1,
   },
   {
@@ -70,34 +57,8 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
     words: ['Buy it for', 'They gave'],
     why: WHY.g2,
   },
-  {
-    file: 'order/OrderWidget',
-    where: 'ni-ord__place',
-    words: ['hundreds', 'ones', 'tens'],
-    why: WHY.g6,
-  },
-  {
-    file: 'story-problem/StoryProblemWidget',
-    where: 'ni-story__line',
-    // The lines are each item's own story, drawn as the telling reaches them: any line here.
-    words: null,
-    why: WHY.g10,
-  },
-  {
-    file: 'array-build/ArrayBuildWidget',
-    where: 'ni-abw__found-label',
-    words: ['Found already'],
-    why: WHY.g7,
-  },
-  { file: 'coin-count/CoinCountWidget', where: 'SPAN', words: ['Same', 'This one'], why: WHY.g3 },
   { file: 'kit/FeltSprites', where: 'story-cell__name', words: null, why: WHY.story },
   { file: 'kit/Kit', where: 'story-cell__name', words: null, why: WHY.story },
-  {
-    file: 'pattern-extend/PatternExtendWidget',
-    where: 'ni-pattern__head',
-    words: ['In', 'Out'],
-    why: WHY.g7,
-  },
   {
     file: 'tap-count/TapCountWidget',
     where: 'BUTTON',
@@ -120,8 +81,8 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
   {
     file: 'measure-length/MeasureLengthWidget',
     where: 'ni-mlen__reference-label',
-    words: ['1 centimeter', '1 foot', '1 inch'],
-    why: WHY.g5,
+    words: ['1 cm', '1 ft', '1 in'],
+    why: WHY.unit,
   },
   {
     file: 'measure-length/MeasureLengthWidget',
@@ -150,14 +111,8 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
   {
     file: 'fraction-pick/FractionPickWidget',
     where: 'ni-fpick__word',
-    words: ['no', 'one fourth', 'one half', 'three fourths', 'yes'],
+    words: ['one fourth', 'one half', 'three fourths'],
     why: WHY.g8,
-  },
-  {
-    file: 'puzzle-grid/PuzzleGridWidget',
-    where: 'ni-pz__place',
-    words: ['hundreds', 'ones', 'tens'],
-    why: WHY.g6,
   },
   { file: 'kit/ChartView', where: 'story-cell__name', words: null, why: WHY.story },
   {
@@ -168,12 +123,6 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
   },
   { file: 'kit/AreaModel', where: 'ni-am__unit', words: ['ft'], why: WHY.unit },
   { file: 'kit/ShapesGauges', where: 'ni-gauge__unit', words: ['kg'], why: WHY.unit },
-  {
-    file: 'number-pad/NumberPadWidget',
-    where: 'ni-pvc__name-text',
-    words: ['hundreds', 'ones', 'tens', 'thousands'],
-    why: WHY.g6,
-  },
   { file: 'number-pad/NumberPadWidget', where: 'ni-npw__unit', words: ['cm'], why: WHY.unit },
   {
     file: 'clock-read/ClockReadWidget',
@@ -186,25 +135,6 @@ const ALLOWED: { file: string; where: string; words: string[] | null; why: strin
     where: 'SPAN',
     words: ['fifth', 'fourth', 'third'],
     why: WHY.g8,
-  },
-  {
-    file: 'shape-sort/ShapeSortWidget',
-    where: 'ni-ssort__label',
-    words: [
-      '3 corners',
-      '6 corners',
-      'cones',
-      'crabs',
-      'cubes',
-      'fish',
-      'heavier',
-      'lighter',
-      'rhombuses',
-      'shells',
-      'spheres',
-      'triangles',
-    ],
-    why: WHY.g9,
   },
 ];
 

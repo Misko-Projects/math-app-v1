@@ -294,6 +294,45 @@
 .ni-ssort__bin-icon .ni-ssort__numeral {
   font-size: 36px;
 }
+/* Kindergarten's bin pictures (kBinPicture): two shapes of a family, a count's numeral and its
+   picture, a unit's sign. */
+.ni-ssort__kshapes,
+.ni-ssort__kcount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Rolls: three motion dashes behind the first shape; does not roll: a ground line under them. */
+.ni-ssort__kdash {
+  width: 16px;
+  height: 28px;
+  margin-right: -4px;
+}
+.ni-ssort__kshapes[data-ground] {
+  position: relative;
+}
+.ni-ssort__kshapes[data-ground]::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: -4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-wood-deep);
+}
+.ni-ssort__kslot {
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+.ni-ssort__kcount {
+  --spoken-num: 46px;
+  gap: 4px;
+}
+.ni-ssort__bin-icon .ni-ssort__ksign {
+  white-space: nowrap;
+}
 .ni-ssort__label {
   position: relative;
   color: var(--color-ink);

@@ -1,0 +1,111 @@
+/* Kindergarten pictures (KPictures.tsx): flat felt, a darker felt edge, 2.5-3 unit lines. */
+.ni-kpic {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+/* Lines in CSS px whatever the picture's size: never under 2.5 px. */
+.ni-kpic * {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+/* The spoken card's corner keeps its own strokes, scaled with the picture (spoken-card.css). */
+.ni-kpic [class^="ni-spoken__"] {
+  vector-effect: none;
+}
+.ni-kpic__pole {
+  fill: var(--color-wood);
+  stroke: var(--color-wood-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__pennant {
+  fill: var(--color-coral);
+  stroke: var(--color-coral-deep);
+  stroke-width: 3;
+}
+.ni-kpic__cuff {
+  fill: var(--color-sea);
+  stroke: var(--color-sea-dark);
+  stroke-width: 2.5;
+}
+.ni-kpic__skin {
+  fill: var(--color-sand);
+  stroke: var(--color-wood-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__crease {
+  fill: none;
+  stroke: var(--color-wood-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__rock {
+  fill: var(--color-pebble);
+  stroke: var(--color-pebble-deep);
+  stroke-width: 3;
+}
+.ni-kpic__facet {
+  fill: none;
+  stroke: var(--color-pebble-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__ground {
+  fill: none;
+  stroke: var(--color-wood-deep);
+  stroke-width: 3;
+}
+.ni-kpic__dot {
+  fill: var(--color-ink);
+}
+.ni-kpic__balloon {
+  fill: var(--color-sky);
+  stroke: var(--color-sea-dark);
+  stroke-width: 2.5;
+}
+.ni-kpic__string {
+  fill: none;
+  stroke: var(--color-sea-dark);
+  stroke-width: 2.5;
+}
+.ni-kpic__stick {
+  fill: var(--color-wood);
+  stroke: var(--color-wood-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__pail {
+  fill: var(--color-cloud);
+}
+.ni-kpic__water {
+  fill: var(--color-sea);
+}
+.ni-kpic__pail-edge,
+.ni-kpic__handle {
+  fill: none;
+  stroke: var(--color-pebble-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__sun {
+  fill: var(--color-sunshine);
+  stroke: var(--color-sun-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__ray {
+  fill: none;
+  stroke: var(--color-sun-deep);
+  stroke-width: 3;
+}
+.ni-kpic__moon {
+  fill: var(--color-sunshine-light);
+  stroke: var(--color-sun-deep);
+  stroke-width: 2.5;
+}
+.ni-kpic__slot {
+  fill: none;
+  stroke: var(--color-wood-deep);
+  stroke-width: 3;
+}
+.ni-kpic__arrow {
+  fill: var(--color-sea);
+  stroke: var(--color-sea-dark);
+  stroke-width: 2.5;
+}

@@ -34,6 +34,7 @@ import {
   useInviteHand,
   useSubmitGuard,
 } from '../kit';
+import { KPicture } from '../kit/KPictures';
 import type { ConfigFor, WidgetProps } from '../types';
 import './fraction-pick.css';
 
@@ -95,7 +96,7 @@ export function FractionPickWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -370,8 +371,8 @@ export function FractionPickWidget({
   let answer: ReactNode;
   if (config.mode === 'fair-or-not') {
     const yesNo = [
-      { id: 'yes', key: 'word.yes', icon: <CheckIcon /> },
-      { id: 'no', key: 'word.no', icon: <CloseIcon /> },
+      { id: 'yes', key: 'word.yes', icon: <CheckIcon />, pic: 'thumb-up' as const },
+      { id: 'no', key: 'word.no', icon: <CloseIcon />, pic: 'thumb-down' as const },
     ];
     answer = (
       <fieldset
@@ -390,10 +391,18 @@ export function FractionPickWidget({
               data-id={o.id}
               onPress={() => choose(o.id, () => say(o.key))}
             >
-              <span className="ni-fpick__yesno" data-answer={o.id}>
-                <span className="ni-fpick__yesno-icon">{o.icon}</span>
-                <span className="ni-fpick__word">{t(o.key)}</span>
-              </span>
+              {textLabels ? (
+                <span className="ni-fpick__yesno" data-answer={o.id}>
+                  <span className="ni-fpick__yesno-icon">{o.icon}</span>
+                  <span className="ni-fpick__word">{t(o.key)}</span>
+                </span>
+              ) : (
+                // Kindergarten: a thumb up or down, never the word, and never a tick (the tick is
+                // Check). The card keeps "yes" / "no" as its name and says it when tapped (#36).
+                <span className="ni-fpick__yesno" data-answer={o.id} data-picture="true">
+                  <KPicture pic={o.pic} size={80} />
+                </span>
+              )}
             </PickCard>
           </span>
         ))}
