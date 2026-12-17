@@ -43,10 +43,14 @@ function InColumn({
   requests,
   at,
   mode,
+  onPick = () => {},
+  onHear = () => {},
 }: {
   requests: RequestCardInfo[] | null;
   at: '960' | '1280';
   mode: 'g' | 'k';
+  onPick?: (id: string) => void;
+  onHear?: (id: string) => void;
 }) {
   const box = AREA[at][mode];
   const h = at === '960' ? 600 : 800;
@@ -57,7 +61,7 @@ function InColumn({
         style={{ width: box.w, height: box.h }}
         data-testid="column-area"
       >
-        <RequestColumn requests={requests} onPick={() => {}} onHear={() => {}} screenHeight={h} />
+        <RequestColumn requests={requests} onPick={onPick} onHear={onHear} screenHeight={h} />
       </div>
     </div>
   );
@@ -508,4 +512,73 @@ export const LonePieceClearsTheStitch: Story = {
     );
     await expect(clear, 'the piece clear of the stitch').toBeGreaterThanOrEqual(4 - 0.5);
   },
+};
+
+/**
+ * The speaker apart from the pick (#269, 06 §4): Tab reaches a card's pick and then its speaker,
+ * and Enter and Space press each; a near miss beside or above the speaker finds no control and
+ * starts nothing; the speaker only speaks and only the pick starts the job.
+ * `requestReplay.browser.test.tsx` probes every px round the speaker at the three tablet sizes.
+ */
+const picked = fn();
+const heard = fn();
+async function expectReplayApart(canvasElement: HTMLElement) {
+  picked.mockClear();
+  heard.mockClear();
+  const card = canvasElement.querySelector('[data-testid="requests"] > li') as HTMLElement;
+  const pick = card.querySelector('button.ni-card__pick') as HTMLElement;
+  const speaker = card.querySelector('.ni-card__speaker button') as HTMLElement;
+  // The keyboard: the pick, then its speaker; Enter and Space press each, the names unchanged.
+  (document.activeElement as HTMLElement | null)?.blur();
+  await userEvent.tab();
+  await expect(pick).toHaveFocus();
+  await expect(pick.getAttribute('aria-label')).toBe('Kip Can you help me make some things?');
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(' ');
+  await expect(picked.mock.calls).toEqual([['Kip'], ['Kip']]);
+  await userEvent.tab();
+  await expect(speaker).toHaveFocus();
+  await expect(speaker.getAttribute('aria-label')).toBe('Hear it again');
+  await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard(' ');
+  await expect(heard.mock.calls).toEqual([['Kip'], ['Kip']]);
+  await expect(picked).toHaveBeenCalledTimes(2);
+  // A near miss: what stands 6 px beside and above the speaker is no control and starts nothing.
+  picked.mockClear();
+  heard.mockClear();
+  const s = speaker.getBoundingClientRect();
+  const cx = s.left + s.width / 2;
+  const cy = s.top + s.height / 2;
+  for (const [x, y] of [
+    [s.left - 6, cy],
+    [cx, s.top - 6],
+  ] as const) {
+    const there = document.elementFromPoint(x, y) as HTMLElement;
+    await expect(there.closest('button'), `a control at ${x}, ${y}`).toBeNull();
+    await userEvent.click(there);
+  }
+  await expect(picked).not.toHaveBeenCalled();
+  await expect(heard).not.toHaveBeenCalled();
+  // The speaker's own edge only speaks; the bubble picks.
+  const edge = document.elementFromPoint(s.left + 3, cy) as HTMLElement;
+  await expect(edge.closest('button')).toBe(speaker);
+  await userEvent.click(edge);
+  await expect(heard.mock.calls).toEqual([['Kip']]);
+  await expect(picked).not.toHaveBeenCalled();
+  const b = (card.querySelector('.ni-bubble') as HTMLElement).getBoundingClientRect();
+  const middle = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+  await expect(middle?.closest('button')).toBe(pick);
+  await userEvent.click(middle as HTMLElement);
+  await expect(picked.mock.calls).toEqual([['Kip']]);
+  await expect(heard).toHaveBeenCalledTimes(1);
+}
+export const ReplayApartFromThePick: Story = {
+  render: () => <InColumn requests={MOST} at="1280" mode="g" onPick={picked} onHear={heard} />,
+  play: async ({ canvasElement }) => expectReplayApart(canvasElement),
+};
+export const ReplayApartFromThePickK: Story = {
+  globals: { ageMode: 'k' },
+  parameters: { ui: { textLabels: false } },
+  render: () => <InColumn requests={MOST_K} at="1280" mode="k" onPick={picked} onHear={heard} />,
+  play: async ({ canvasElement }) => expectReplayApart(canvasElement),
 };
