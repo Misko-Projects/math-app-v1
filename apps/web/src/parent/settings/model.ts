@@ -159,6 +159,8 @@ export const MOTOR_PREVIEW = {
   note: 'Nothing here is saved.',
   drag: 'Drag the pebble to the ring. Let go inside the dashed line and it lands; farther away, it goes back.',
   tap: 'Tap the pebble, then tap the ring. Dragging moves nothing.',
+  smaller:
+    'This screen is too narrow for the real distance, so it is drawn smaller here. In the game it is full size.',
   pebble: 'Pebble',
   ring: 'Ring',
   landedDrag: 'The pebble landed in the ring.',

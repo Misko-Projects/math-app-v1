@@ -4,22 +4,63 @@
 // dashed line shows the snap distance around the ring (the shared rule: a drop lands when the
 // pebble's centre is within that distance of the ring's box, 06 §4). Nothing here is saved.
 //
-// Everything is drawn at its real size in CSS px. The area grows with the distance, so the whole
-// dashed line shows for every choice (24 to 120 px), and the pebble always starts outside it.
+// Everything is drawn at its real size in CSS px wherever the area is wide enough, and the whole
+// dashed line always shows inside the area, with the pebble starting outside it (`previewLayout`):
+// the pebble sits beside the ring where the row fits, above it where it does not, and on a screen
+// too narrow even for that (the parent area reflows down to 320 CSS px) the distance is drawn
+// smaller, the area says so, and the pebble snaps to the line as drawn.
 
 import { useDragToTarget } from '@number-island/ui';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { MOTOR_PREVIEW } from './model';
 
 /** The ring's box and the pebble, in CSS px. */
 export const PREVIEW_RING = 80;
-const PEBBLE = 64;
-/** Room between the area's edge and the pebble or the dashed line. */
-const PAD = 16;
+export const PREVIEW_PEBBLE = 64;
+/** Room between the area's edge, the pebble and the dashed line. */
+export const PREVIEW_PAD = 16;
+/** The area's widest. */
+const MAX_WIDTH = 480;
 
-/** The area's height for a snap distance: the dashed line's box with room above and below. */
-export function previewHeight(snapRadiusPx: number): number {
-  return PREVIEW_RING + 2 * snapRadiusPx + 2 * PAD;
+export type PreviewLayout = {
+  /** The distance as drawn (and as the preview snaps): the setting, or less on a narrow area. */
+  drawnSnapPx: number;
+  stacked: boolean;
+  height: number;
+  pebble: { left: number; top: number };
+  /** The dashed line's box: the ring's box grown by `drawnSnapPx` on every side. */
+  reach: { left: number; top: number; size: number };
+};
+
+/**
+ * Where everything goes in an area `width` CSS px wide. Beside: pebble at the left, the dashed
+ * line at the right. Stacked: pebble at the top, the line centred under it. Each keeps `PAD`
+ * between the pebble and the line and between both and the area's edge.
+ */
+export function previewLayout(width: number, snapRadiusPx: number): PreviewLayout {
+  const PAD = PREVIEW_PAD;
+  const full = PREVIEW_RING + 2 * snapRadiusPx;
+  if (width >= PAD + PREVIEW_PEBBLE + PAD + full + PAD) {
+    const height = full + 2 * PAD;
+    return {
+      drawnSnapPx: snapRadiusPx,
+      stacked: false,
+      height,
+      pebble: { left: PAD, top: (height - PREVIEW_PEBBLE) / 2 },
+      reach: { left: width - PAD - full, top: PAD, size: full },
+    };
+  }
+  const room = Math.max(0, width - 2 * PAD - PREVIEW_RING);
+  const drawnSnapPx = Math.min(snapRadiusPx, Math.floor(room / 2));
+  const size = PREVIEW_RING + 2 * drawnSnapPx;
+  const top = PAD + PREVIEW_PEBBLE + PAD;
+  return {
+    drawnSnapPx,
+    stacked: true,
+    height: top + size + PAD,
+    pebble: { left: PAD, top: PAD },
+    reach: { left: Math.max(PAD, (width - size) / 2), top, size },
+  };
 }
 
 export function MotorPreview({
@@ -32,11 +73,28 @@ export function MotorPreview({
   snapRadiusPx: number;
 }) {
   const headingId = useId();
+  const area = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(MAX_WIDTH);
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    // A width of 0 means not laid out (hidden, or no layout at all): keep the last width.
+    const measure = () => {
+      if (el.clientWidth > 0) setWidth(el.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const layout = previewLayout(width, snapRadiusPx);
+  const smaller = layout.drawnSnapPx < snapRadiusPx;
   const [placed, setPlaced] = useState(false);
   const [said, setSaid] = useState('');
   const dnd = useDragToTarget<'pebble', 'ring'>({
     tapOnly,
-    snapRadiusPx,
+    snapRadiusPx: layout.drawnSnapPx,
     canPlace: () => !placed,
     onPlace: ({ via }) => {
       setPlaced(true);
@@ -47,7 +105,7 @@ export function MotorPreview({
   const pebble = dnd.itemProps('pebble', { label: MOTOR_PREVIEW.pebble, disabled: placed });
   const ring = dnd.targetProps('ring', { label: MOTOR_PREVIEW.ring, disabled: placed });
   const pebbleLook = 'rounded-full bg-sunshine ring-4 ring-sunshine-deep shadow-ledge';
-  const reach = PREVIEW_RING + 2 * snapRadiusPx;
+  const { reach } = layout;
   return (
     <section
       aria-labelledby={headingId}
@@ -59,11 +117,19 @@ export function MotorPreview({
         <span className="ml-2 font-normal text-ink-soft">{MOTOR_PREVIEW.note}</span>
       </h4>
       <p className="text-base text-ink-soft">{tapOnly ? MOTOR_PREVIEW.tap : MOTOR_PREVIEW.drag}</p>
+      {smaller && !tapOnly ? (
+        <p className="text-base text-ink-soft" data-testid="motor-preview-smaller">
+          {MOTOR_PREVIEW.smaller}
+        </p>
+      ) : null}
       <div
+        ref={area}
         className="relative w-full max-w-[480px] rounded-[18px] bg-sand/50 ring-2 ring-sand-deep"
-        style={{ height: previewHeight(snapRadiusPx) }}
+        style={{ height: layout.height }}
         data-tap-only={tapOnly ? 'true' : undefined}
         data-snap={snapRadiusPx}
+        data-drawn-snap={layout.drawnSnapPx}
+        data-layout={layout.stacked ? 'stacked' : 'beside'}
       >
         {/* The snap distance, drawn as the shared rule measures it: the ring's box grown by the
             distance on every side, its corners rounded by the same distance. */}
@@ -72,11 +138,11 @@ export function MotorPreview({
             aria-hidden="true"
             className="pointer-events-none absolute border-[3px] border-dashed border-sea-deep"
             style={{
-              right: PAD,
-              top: PAD,
-              width: reach,
-              height: reach,
-              borderRadius: snapRadiusPx,
+              left: reach.left,
+              top: reach.top,
+              width: reach.size,
+              height: reach.size,
+              borderRadius: layout.drawnSnapPx,
             }}
             data-testid="motor-preview-reach"
           />
@@ -85,8 +151,8 @@ export function MotorPreview({
           {...ring}
           className={`${ring.className} absolute flex items-center justify-center rounded-[18px] bg-paper ring-4 ring-sea-deep focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink`}
           style={{
-            right: PAD + snapRadiusPx,
-            top: PAD + snapRadiusPx,
+            left: reach.left + layout.drawnSnapPx,
+            top: reach.top + layout.drawnSnapPx,
             width: PREVIEW_RING,
             height: PREVIEW_RING,
           }}
@@ -96,7 +162,7 @@ export function MotorPreview({
             <span
               aria-hidden="true"
               className={pebbleLook}
-              style={{ width: PEBBLE, height: PEBBLE }}
+              style={{ width: PREVIEW_PEBBLE, height: PREVIEW_PEBBLE }}
               data-testid="motor-preview-placed"
             />
           ) : null}
@@ -106,10 +172,10 @@ export function MotorPreview({
             {...pebble}
             className={`${pebble.className} absolute ${pebbleLook} focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink`}
             style={{
-              left: PAD,
-              top: `calc(50% - ${PEBBLE / 2}px)`,
-              width: PEBBLE,
-              height: PEBBLE,
+              left: layout.pebble.left,
+              top: layout.pebble.top,
+              width: PREVIEW_PEBBLE,
+              height: PREVIEW_PEBBLE,
             }}
             data-testid="motor-preview-pebble"
           />
