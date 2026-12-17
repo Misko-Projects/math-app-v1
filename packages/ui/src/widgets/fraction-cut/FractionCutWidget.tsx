@@ -228,6 +228,9 @@ export function FractionCutWidget({
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
   const { speakOnTap, ageMode, textLabels, tapOnly } = useUiPreferences();
+  // Tap-only as it is now (06 §7): a press can outlive a change synced mid-gesture.
+  const tapOnlyNow = useRef(tapOnly);
+  tapOnlyNow.current = tapOnly;
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -662,7 +665,7 @@ export function FractionCutWidget({
       sw.x = ev.clientX;
       sw.y = ev.clientY;
       // Tap-only mode (06 §7) has no swipe: a press that moves is still a tap when it lifts.
-      if (!sw.moved && !tapOnly && Math.hypot(sw.x - sw.x0, sw.y - sw.y0) > 12) {
+      if (!sw.moved && !tapOnlyNow.current && Math.hypot(sw.x - sw.x0, sw.y - sw.y0) > 12) {
         sw.moved = true;
         trace('drag', knife !== null ? `knife-${knife}` : 'shape');
       }
@@ -674,7 +677,14 @@ export function FractionCutWidget({
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', cancel);
       swipe.current = null;
-      if (sw.moved) {
+      if (sw.moved && tapOnlyNow.current) {
+        // A swipe that tap-only mode stopped mid-gesture cuts nothing (and is no tap either).
+        trace('drop', 'none');
+        swallowClick.current = true;
+        setTimeout(() => {
+          swallowClick.current = false;
+        }, 0);
+      } else if (sw.moved) {
         const result = resolveSwipe(sw, false);
         trace('drop', typeof result === 'string' ? result : 'none');
         swallowClick.current = true;

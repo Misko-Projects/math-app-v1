@@ -1,7 +1,8 @@
-import type { DecorDef } from '@number-island/shared';
+import type { DecorDef, Plot } from '@number-island/shared';
 import { DECOR_IDS } from '@number-island/ui';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { offeredPlots, type PlotTarget, plotRects, type SceneMap } from '../building/PlotTargets';
 import DecorTray, { dropPlot, TRAY_ICON } from './DecorTray';
 import type { DecorItem } from './rules';
 
@@ -47,7 +48,7 @@ describe('the decor tray', () => {
 });
 
 // Decorate's drop (06 §2 "drag decor with snap", 06 §7): the same rule as the shared primitive,
-// the distance from the finger to an offered plot button's box against the child's snap distance.
+// the distance from the finger to a legal plot's drawn box against the child's snap distance.
 describe('where a dragged piece lands (dropPlot)', () => {
   const a = { plot: [2, 3] as [number, number], left: 100, top: 100, width: 80, height: 80 };
   const b = { plot: [5, 3] as [number, number], left: 300, top: 100, width: 80, height: 80 };
@@ -65,5 +66,24 @@ describe('where a dragged piece lands (dropPlot)', () => {
     expect(dropPlot([a, b], { left: 250, top: 140 }, 120)).toEqual([5, 3]);
     expect(dropPlot([a, b], { left: 230, top: 140 }, 120)).toEqual([2, 3]);
     expect(dropPlot([], { left: 140, top: 140 }, 120)).toBeNull();
+  });
+
+  it('a piece let go on a legal plot lands on that plot, even one with no tap button', () => {
+    // A compact map at half scale: two neighbouring one-cell plots. Their tap buttons would touch,
+    // so only one is offered; the drop still sees both plots as drawn.
+    const map: SceneMap = { scale: 0.5, point: (x, y) => ({ left: x * 0.5, top: y * 0.5 }) };
+    const left: Plot = [3, 3];
+    const right: Plot = [4, 3];
+    expect(offeredPlots([left, right], [1, 1], map).map((t) => t.plot)).toEqual([left]);
+    const rects = plotRects([left, right], [1, 1], map);
+    const r = rects[1] as PlotTarget;
+    const middle = { left: r.left + r.width / 2, top: r.top + r.height / 2 };
+    expect(dropPlot(rects, middle, 48)).toEqual(right);
+    // Against the tap buttons alone the same drop would move it to the neighbour.
+    expect(dropPlot(offeredPlots([left, right], [1, 1], map), middle, 48)).toEqual(left);
+    // Within the distance of a plot but on none, the nearest plot.
+    const l = rects[0] as PlotTarget;
+    expect(dropPlot(rects, { left: l.left - 20, top: l.top + 4 }, 48)).toEqual(left);
+    expect(dropPlot(rects, { left: l.left - 49, top: l.top + 4 }, 48)).toBeNull();
   });
 });

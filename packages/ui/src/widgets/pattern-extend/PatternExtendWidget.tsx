@@ -213,6 +213,9 @@ export function PatternExtendWidget({
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
   const { speakOnTap, ageMode, textLabels, tapOnly } = useUiPreferences();
+  // Tap-only as it is now (06 §7): a press can outlive a change synced mid-gesture.
+  const tapOnlyNow = useRef(tapOnly);
+  tapOnlyNow.current = tapOnly;
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
@@ -376,6 +379,9 @@ export function PatternExtendWidget({
     const move = (ev: PointerEvent) => {
       const d = drag.current;
       if (!d || ev.pointerId !== d.pointerId) return;
+      // Turned tap-only mid-gesture: the bracket grows no further (what it already marks stays,
+      // as each step is applied as it is drawn).
+      if (tapOnlyNow.current) return;
       const j = indexAt(ev.clientX, ev.clientY);
       if (j === null || j === d.end) return;
       if (!d.moved) trace('drag', `tok-${d.start}`);

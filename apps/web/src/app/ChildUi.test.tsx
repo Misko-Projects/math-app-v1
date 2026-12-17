@@ -1,7 +1,7 @@
 import { defaultChildSettings, settingsKey } from '@number-island/shared';
 import { useUiPreferences } from '@number-island/ui';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHILD_G2, CHILD_K, profile } from '@/data/store.test-support';
 import { AppProviders, ChildUi } from './AppServices';
 import type { AppServices } from './boot/boot';
@@ -14,6 +14,7 @@ const booted: AppServices[] = [];
 let restore = () => {};
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   for (const s of booted.splice(0)) s.dispose();
   restore();
 });
@@ -134,7 +135,7 @@ describe('ChildUi motor settings', () => {
     }
   });
 
-  it('starts on the defaults (dragging on, 48 px) with no stored document', async () => {
+  it('settles on the defaults (dragging on, 48 px) with no stored document', async () => {
     const app = await setup();
     render(
       <AppProviders services={app}>
@@ -143,11 +144,52 @@ describe('ChildUi motor settings', () => {
         </ChildUi>
       </AppProviders>,
     );
-    expect(motor()).toEqual({ tapOnly: 'false', snap: 48 });
+    await waitFor(() => expect(motor()).toEqual({ tapOnly: 'false', snap: 48 }));
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(motor()).toEqual({ tapOnly: 'false', snap: 48 });
+  });
+
+  it('lets no drag begin while a child’s settings are still being read', async () => {
+    const app = await family();
+    const read = app.store.childSettings.bind(app.store);
+    let release = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    vi.spyOn(app.store, 'childSettings').mockImplementation(async (id) => {
+      await held;
+      return read(id);
+    });
+    const view = (id: string) => (
+      <AppProviders services={app}>
+        <ChildUi ageMode="g1-up" childId={id}>
+          <MotorProbe />
+        </ChildUi>
+      </AppProviders>
+    );
+    // Ben drags (96 px) once his settings are known; until then nothing can start a drag.
+    const { rerender } = render(view(CHILD_G2));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(motor()).toEqual({ tapOnly: 'true', snap: 48 });
+    release();
+    await waitFor(() => expect(motor()).toEqual({ tapOnly: 'false', snap: 96 }));
+    // A switch reads the next child afresh: tap-only until then, never Ben's values.
+    let release2 = () => {};
+    const held2 = new Promise<void>((r) => {
+      release2 = r;
+    });
+    vi.spyOn(app.store, 'childSettings').mockImplementation(async (id) => {
+      await held2;
+      return read(id);
+    });
+    rerender(view(CHILD_K));
+    expect(motor()).toEqual({ tapOnly: 'true', snap: 48 });
+    release2();
+    await waitFor(() => expect(motor()).toEqual({ tapOnly: 'true', snap: 48 }));
   });
 
   it('takes a synced document live, and repairs an out-of-range radius without breaking play', async () => {

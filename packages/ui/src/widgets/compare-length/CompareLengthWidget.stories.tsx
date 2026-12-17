@@ -913,6 +913,57 @@ export const SlideBackUndo: Story = {
   },
 };
 
+/**
+ * The start line's reach follows the child's snap distance whichever way a rope moves (06 §7,
+ * #270). At 96 px (1.2 units here) a rope let go one unit from the line lines up, from where it
+ * started and when pulled off after lining up; pulled 1.5 units off, it goes back.
+ */
+export const StartLineReachWithWideSnap: Story = {
+  parameters: { ui: { snapRadiusPx: 96 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const o = () => obj(root, 'obj-0');
+    const u = unitPx(root);
+    const drag = async (dx: number) => {
+      const r = o().getBoundingClientRect();
+      await pointerDrag(o(), { x: r.left + r.width / 2 + dx, y: r.top + 10 }, 'touch');
+      await new Promise((res) => setTimeout(res, 700));
+    };
+    await expect(o()).toHaveAttribute('data-start', '2');
+    // From two units off: let go one unit from the line, it lines up.
+    await drag(-u);
+    await waitFor(() => expect(o()).toHaveAttribute('data-start', '0'));
+    // Lined up, pulled one unit off: it stays on the line.
+    await drag(u);
+    await expect(o()).toHaveAttribute('data-start', '0');
+    // Pulled 1.5 units off: beyond the reach, it goes back to where it started.
+    await drag(1.5 * u);
+    await waitFor(() => expect(o()).toHaveAttribute('data-start', '2'));
+    const trace = traceOf(args.onInteract).map((e) => `${e.t}:${e.target}`);
+    await expect(trace.filter((t) => t.startsWith('drop'))).toEqual([
+      'drop:start',
+      'drop:start',
+      'drop:back',
+    ]);
+  },
+};
+
+/** At the default 48 px (0.6 units) the same one-unit pull off the line sends the rope back. */
+export const StartLineReachAtDefaultSnap: Story = {
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const o = () => obj(root, 'obj-0');
+    const u = unitPx(root);
+    o().focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(o()).toHaveAttribute('data-start', '0');
+    await new Promise((res) => setTimeout(res, 700));
+    const r = o().getBoundingClientRect();
+    await pointerDrag(o(), { x: r.left + r.width / 2 + u, y: r.top + 10 }, 'touch');
+    await waitFor(() => expect(o()).toHaveAttribute('data-start', '2'));
+  },
+};
+
 const boundRopes: Config = {
   ...orderAligned,
   aligned: false,

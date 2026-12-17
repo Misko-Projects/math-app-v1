@@ -160,8 +160,8 @@ function itemAt(items: readonly DecorItem[], x: number, y: number): DecorItem | 
 }
 
 /**
- * The offered plot a piece let go at `point` lands on: the nearest plot button (as drawn, in the
- * layer's px) within `snapRadiusPx` of the finger, a button the finger is on always first. The same
+ * The plot a piece let go at `point` lands on: the nearest legal plot (as drawn, in the layer's px;
+ * `plotRects`) within `snapRadiusPx` of the finger, a plot the finger is on always first. The same
  * rule as the shared drag primitive (`findSnapTarget`, 06 §4). Null when none is in reach.
  */
 export function dropPlot(
@@ -194,7 +194,7 @@ export function DecorDrag({
   map: SceneMap | null;
   items: readonly DecorItem[];
   selected: DecorItem | null;
-  /** The plot buttons offered for the piece in hand, in this layer's px (`offeredPlots`). */
+  /** Every legal plot for the piece in hand, as drawn, in this layer's px (`plotRects`). */
   targets: readonly PlotTarget[];
   onSelect: (instanceId: string) => void;
   onDrop: (plot: Plot) => void;
@@ -238,6 +238,11 @@ export function DecorDrag({
       }}
       onPointerMove={(e) => {
         if (drag?.id !== e.pointerId) return;
+        // Tap-only turned on while the piece was pressed (a synced setting): the drag ends here.
+        if (tapOnly) {
+          setDrag(null);
+          return;
+        }
         const at = local(e);
         const moved = drag.moved || Math.hypot(at.left - drag.left, at.top - drag.top) > 8;
         if (moved) setDrag({ id: drag.id, ...at, moved });
@@ -245,14 +250,15 @@ export function DecorDrag({
       onPointerUp={(e) => {
         if (drag?.id !== e.pointerId) return;
         setDrag(null);
-        // Let go out of reach: nothing moves, and the piece stays where it stood.
-        if (!drag.moved || !selected) return;
+        // Let go out of reach, or after tap-only turned on mid-press: nothing moves, and the piece
+        // stays where it stood.
+        if (!drag.moved || !selected || tapOnly) return;
         const plot = dropPlot(targets, local(e), snapRadiusPx);
         if (plot) onDrop(plot);
       }}
       onPointerCancel={() => setDrag(null)}
     >
-      {drag?.moved && Icon ? (
+      {drag?.moved && !tapOnly && Icon ? (
         <span
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 opacity-80"
           style={{ left: drag.left, top: drag.top }}

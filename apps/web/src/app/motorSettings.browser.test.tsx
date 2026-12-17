@@ -84,6 +84,19 @@ const TENFRAME = {
   n: 5,
 } as unknown as WidgetConfig;
 
+/** Place 3/4 on a line from 0 to 1 by dragging the dot (a custom pointer surface). */
+const FRACTION_LINE = {
+  format: 'fraction-line',
+  max: 1,
+  ticksShown: true,
+  labels: 'ends',
+  skin: 'line',
+  decimalLabels: false,
+  denominator: 4,
+  mode: 'place',
+  target: { a: 3, b: 4 },
+} as unknown as WidgetConfig;
+
 // ---------- the decoration harness: one piece on the map, one offered plot ----------
 
 const MAP: SceneMap = { scale: 1, point: (x, y) => ({ left: x, top: y }) };
@@ -156,6 +169,15 @@ function render(childId: string) {
             onInteract={(e) => trace.push(e)}
           />
           <DecorHarness />
+          <div data-testid="fraction-line">
+            <WidgetHost
+              config={FRACTION_LINE}
+              tier="concrete"
+              itemKey={`${childId}-${showing}-line`}
+              onResponse={() => {}}
+              onInteract={() => {}}
+            />
+          </div>
         </div>
       </ChildUi>
     </AppProviders>,
@@ -442,5 +464,68 @@ describe('each child’s motor settings in play (06 §7, #270)', () => {
     (cell(id).querySelector('[data-place-target]') as HTMLElement).click();
     await until(() => filled().includes(id), 'the tapped counter');
     expect(filled()).toEqual(dropped);
+  });
+
+  it('a press held while tap-only arrives by sync becomes no drag (decorating, a custom widget)', async () => {
+    const setBen = async (tapOnly: boolean) => {
+      await app?.store.putSettings({
+        key: settingsKey(BEN),
+        value: { ...defaultChildSettings('2'), snapRadiusPx: RADIUS, tapOnly },
+      });
+      await until(
+        () => (document.querySelector('.ni-root[data-tap-only="true"]') !== null) === tapOnly,
+        `Ben with tap-only ${tapOnly}`,
+      );
+      await frames(4);
+    };
+    try {
+      await showChild(BEN);
+
+      // Decorating: the piece is pressed with dragging on; tap-only arrives; then the finger moves
+      // onto the plot and lifts. No ghost, no drop.
+      const layer = document.querySelector('[data-testid="decor-drag"]') as HTMLElement;
+      const from = pieceCenter();
+      const to = layerPoint(TARGET.left + TARGET.width / 2, TARGET.top + TARGET.height / 2);
+      const id = ++pointerSeq;
+      pointer('pointerdown', layer, from.x, from.y, id, 1);
+      await frames(2);
+      await setBen(true);
+      let ghost = false;
+      for (let i = 1; i <= 10; i++) {
+        const x = from.x + ((to.x - from.x) * i) / 10;
+        const y = from.y + ((to.y - from.y) * i) / 10;
+        pointer('pointermove', layer, x, y, id, 1);
+        await frame();
+        ghost ||= document.querySelector('[data-testid="decor-ghost"]') !== null;
+      }
+      pointer('pointerup', layer, to.x, to.y, id, 0);
+      await frames(4);
+      expect(ghost).toBe(false);
+      expect(decorLog.filter((l) => l.startsWith('drop'))).toEqual([]);
+
+      // The fraction line: the dot is pressed with dragging on; tap-only arrives; the finger moves
+      // to 3/4 on the line and lifts. The dot stays home.
+      await setBen(false);
+      const line = document.querySelector('[data-testid="fraction-line"]') as HTMLElement;
+      const dot = line.querySelector('[data-dot]') as HTMLElement;
+      const stage = (line.querySelector('.ni-fline__stage') as HTMLElement).getBoundingClientRect();
+      const at = { x: stage.left + stage.width * 0.75, y: stage.top + stage.height / 2 };
+      const d0 = center(dot);
+      const id2 = ++pointerSeq;
+      pointer('pointerdown', dot, d0.x, d0.y, id2, 1);
+      await frames(2);
+      await setBen(true);
+      for (let i = 1; i <= 10; i++) {
+        const x = d0.x + ((at.x - d0.x) * i) / 10;
+        const y = d0.y + ((at.y - d0.y) * i) / 10;
+        pointer('pointermove', dot, x, y, id2, 1);
+        await frame();
+      }
+      pointer('pointerup', dot, at.x, at.y, id2, 0);
+      await frames(4);
+      expect(line.querySelector('.ni-fline__dot--on')).toBeNull();
+    } finally {
+      await setBen(false);
+    }
   });
 });

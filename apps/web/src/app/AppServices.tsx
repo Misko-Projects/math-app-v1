@@ -85,7 +85,9 @@ export function useChildSettings(childId: ChildId | undefined): ChildSettings | 
  *
  * The motor settings (06 §7, #270) are the child's own too, read live the same way: `tapOnly`
  * (no drag begins anywhere below) and `snapRadiusPx`, held to the range play uses
- * (`usableSnapRadiusPx`). Until they load, and with no child, dragging is on at 48 px.
+ * (`usableSnapRadiusPx`). Until a child's settings have loaded (after mount or a switch) play is
+ * tap-only: a drag begun in that interval could not be taken back once a tap-only setting arrives,
+ * and taps work either way. With no child, dragging is on at 48 px.
  */
 export function ChildUi({
   ageMode,
@@ -103,11 +105,12 @@ export function ChildUi({
   const services = useAppServices();
   const narrationText = useNarrationResolver(services);
   const settings = useChildSettings(childId);
+  const loading = childId !== undefined && settings === undefined;
   return (
     <UiProvider
       ageMode={ageMode}
       speakOnTap={settings?.speakOnTap ?? false}
-      tapOnly={settings?.tapOnly ?? false}
+      tapOnly={loading || (settings?.tapOnly ?? false)}
       snapRadiusPx={usableSnapRadiusPx(settings?.snapRadiusPx)}
       audio={services.audio}
       narrationText={narrationText}

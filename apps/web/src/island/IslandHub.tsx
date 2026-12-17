@@ -83,7 +83,7 @@ import { workshopFor } from '@/workshops/registry';
 import { ArrivalCard, useArrivals } from './ArrivalCard';
 import { BookIcon } from './book/BookIcon';
 import { HammerIcon, StoneChip, StorehouseIcon } from './building/BuildIcons';
-import { offeredPlots, PlotTargets, useSceneMap } from './building/PlotTargets';
+import { offeredPlots, PlotTargets, plotRects, useSceneMap } from './building/PlotTargets';
 import { useIslandBuild } from './building/useIslandBuild';
 import { DressUpBadge } from './DressUpBadge';
 import { useDecorate } from './decorate/useDecorate';
@@ -808,6 +808,15 @@ export function IslandHub({
         : [],
     [placing, sceneMap, controls],
   );
+  // Where a dragged decoration may land: every legal plot as drawn (#270), not only those with a
+  // tap button; the child's snap distance decides how near counts.
+  const dropTargets = useMemo(
+    () =>
+      decorate.open && decorate.selected && placing
+        ? plotRects(placing.anchors, placing.footprint, sceneMap)
+        : [],
+    [decorate.open, decorate.selected, placing, sceneMap],
+  );
   const plotMarkers = useMemo(
     () => (placing ? targets.map((t) => ({ plot: t.plot, footprint: placing.footprint })) : []),
     [placing, targets],
@@ -1023,7 +1032,7 @@ export function IslandHub({
                 map={sceneMap}
                 items={decorate.items}
                 selected={decorate.selected}
-                targets={decorate.selected ? targets : []}
+                targets={dropTargets}
                 onSelect={decorate.select}
                 onDrop={decorate.place}
               />
