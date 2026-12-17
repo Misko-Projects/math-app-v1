@@ -20,6 +20,7 @@ import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { IconButton } from '../../primitives/IconButton';
 import { SpeakerIcon } from '../../primitives/icons';
+import { MIN_TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
 import {
   applyPadKey,
@@ -233,8 +234,19 @@ export function StoryProblemWidget({
         scene: sceneCounts,
         board: hasBoard,
         bar: barSize ? { minWidth: barSize.minWidth, h: barSize.h } : undefined,
+        cardMinW: prefs.textLabels ? undefined : MIN_TARGET_PX[ageMode],
       }),
-    [box.w, box.h, button, ageMode, sceneKey, hasBoard, barSize?.minWidth, barSize?.h],
+    [
+      box.w,
+      box.h,
+      button,
+      ageMode,
+      sceneKey,
+      hasBoard,
+      barSize?.minWidth,
+      barSize?.h,
+      prefs.textLabels,
+    ],
   );
   const ask = useMemo(
     () =>
@@ -586,6 +598,10 @@ export function StoryProblemWidget({
     />
   );
 
+  // Kindergarten reads no words (#36): the story and the question are speaker buttons, as wide as
+  // their target, and the row keeps the room they leave (it is centred).
+  const speakerOnly = !prefs.textLabels;
+
   const renderBuild = () => (
     <div className="ni-story__build">
       <button
@@ -596,7 +612,8 @@ export function StoryProblemWidget({
         aria-label={config.showText ? undefined : t('ui.widget.story.hear')}
         disabled={!interactive}
         onClick={onStory}
-        style={{ width: build.card }}
+        data-speaker-only={speakerOnly ? 'true' : undefined}
+        style={speakerOnly ? undefined : { width: build.card }}
       >
         <span className="ni-story__speaker" aria-hidden="true">
           <SpeakerIcon />
@@ -663,7 +680,10 @@ export function StoryProblemWidget({
 
   const renderAsk = () => (
     <div className="ni-story__ask" data-arrangement={ask.arrangement}>
-      <div className="ni-story__asked" style={{ width: ask.question.w }}>
+      <div
+        className="ni-story__asked"
+        style={speakerOnly && ask.s === 0 ? undefined : { width: ask.question.w }}
+      >
         <button
           type="button"
           className="ni-story__question"
@@ -671,6 +691,7 @@ export function StoryProblemWidget({
           aria-label={config.showText ? undefined : t('ui.widget.story.hear')}
           disabled={!interactive}
           onClick={onQuestion}
+          data-speaker-only={speakerOnly ? 'true' : undefined}
         >
           <span className="ni-story__speaker" aria-hidden="true">
             <SpeakerIcon />

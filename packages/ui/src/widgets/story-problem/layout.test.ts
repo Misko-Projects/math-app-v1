@@ -61,6 +61,18 @@ describe('story-problem, the story step in the smallest area (906 × 373)', () =
     }
   });
 
+  it('a speaker-only story card (kindergarten, #36) leaves its room to the scene', () => {
+    for (const room of [ROOM, TABLET]) {
+      const input = { room, button: BUTTON.k, ageMode: 'k' as const, scene: [5, 2], board: true };
+      const words = planBuild(input);
+      const speaker = planBuild({ ...input, cardMinW: MIN_TARGET_PX.k });
+      expect(speaker.fits).toBe(true);
+      expect(speaker.s).toBeGreaterThanOrEqual(words.s);
+      expect(speaker.card).toBeGreaterThanOrEqual(MIN_TARGET_PX.k);
+      if (speaker.side) expect(speaker.side.h).toBeLessThanOrEqual(room.h);
+    }
+  });
+
   it('the board has room for every counter, and its two buttons are full targets apart', () => {
     for (const ageMode of AGES) {
       const board = boardSize(STORY_MIN_ITEM, ageMode);

@@ -82,6 +82,20 @@
   width: 32px;
   height: 32px;
 }
+/* Kindergarten (#36): the lines are not drawn, so the button is the speaker alone, a square
+   target with the speaker in its centre (the lines stay its accessible name). */
+.ni-story__card[data-speaker-only],
+.ni-story__question[data-speaker-only] {
+  width: auto;
+  min-width: var(--target-min);
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+[data-speaker-only] > .ni-story__speaker {
+  width: 40px;
+  height: 40px;
+}
 .ni-story__lines {
   display: flex;
   flex: 1 1 auto;
