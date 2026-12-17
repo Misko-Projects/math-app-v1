@@ -1079,11 +1079,15 @@ button.ni-number {
  * properties), so a widget's own `transform` (a tilt) composes with the drag. There is no CSS
  * transition on `translate`: the item follows the finger exactly, and the glide home after a
  * mis-drop is a Web Animations API animation, unaffected by a widget's own `transition`.
+ * A press on a piece never starts a text selection: in tap-only play the drag handler stands
+ * aside, and a mouse press-and-drag would otherwise select text and scroll the page (#270).
  */
 .ni-draggable {
   translate: var(--ni-drag-x, 0px) var(--ni-drag-y, 0px);
   touch-action: none;
   cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
   transition:
     box-shadow var(--duration-base) ease-out,
     filter var(--duration-base) ease-out;

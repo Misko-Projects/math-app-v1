@@ -428,6 +428,33 @@ export const CoreBandUndoAndSecondRepeat: Story = {
   },
 };
 
+/**
+ * Tap-only mode (06 §7, #270): the same drag across the part that repeats marks nothing and starts
+ * no drag; two taps (the first unit, then the third) mark it, the same answer as the drag below.
+ */
+export const CoreTapOnly: Story = {
+  args: { config: shapesCore, tier: 'pictorial' },
+  parameters: { ui: { tapOnly: true } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const band = () =>
+      [...root.querySelectorAll('[data-core]')].map((e) => e.getAttribute('data-index'));
+    await pointerDrag(cell(root, 0), center(cell(root, 2)), 'touch');
+    await expect(band()).toEqual([]);
+    await expect(traceOf(args.onInteract).filter((e) => e.t === 'drag' || e.t === 'drop')).toEqual(
+      [],
+    );
+    await userEvent.click(cell(root, 0));
+    await userEvent.click(cell(root, 2));
+    await expect(band()).toEqual(['0', '1', '2']);
+    await userEvent.click(check(root));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'state',
+      value: { values: [0, 1, 2] },
+    });
+  },
+};
+
 /** Drag across the part that repeats (ALG.04.t2 seed 2): from the first unit to the third. */
 export const CoreDrag: Story = {
   args: { config: shapesCore, tier: 'pictorial' },

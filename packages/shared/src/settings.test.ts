@@ -8,10 +8,12 @@ import {
   childSettingsSchema,
   familySettingsSchema,
   parseSettingsKey,
+  SNAP_RADIUS_RANGE_PX,
   settingsDocumentSchema,
   settingsKey,
   settingsKeySchema,
   settingsSchemas,
+  usableSnapRadiusPx,
   withSettingDefaults,
 } from './settings';
 
@@ -210,6 +212,31 @@ describe('withSettingDefaults properties', () => {
         expect(familySettingsSchema.safeParse(once).success).toBe(true);
         expect(once).toMatchObject(value);
         expect(withSettingDefaults({ kind: 'family', value: once })).toEqual(once);
+      }),
+    );
+  });
+});
+
+describe('usableSnapRadiusPx (06 §7 snap distance, #270)', () => {
+  it('keeps a radius inside the range, holds one outside it to the nearest end', () => {
+    expect(SNAP_RADIUS_RANGE_PX).toEqual({ min: 24, max: 120 });
+    for (const r of [24, 48, 64, 72, 120]) expect(usableSnapRadiusPx(r)).toBe(r);
+    expect(usableSnapRadiusPx(0.5)).toBe(24);
+    expect(usableSnapRadiusPx(5000)).toBe(120);
+  });
+
+  it('gives the default for anything that is not a positive finite number', () => {
+    for (const bad of [0, -4, Number.NaN, Number.POSITIVE_INFINITY, undefined, null])
+      expect(usableSnapRadiusPx(bad)).toBe(48);
+  });
+
+  it('every radius the contract accepts plays inside the range', () => {
+    fc.assert(
+      fc.property(fc.double({ min: Number.MIN_VALUE, max: 1e9, noNaN: true }), (r) => {
+        expect(childSettingsSchema.shape.snapRadiusPx.safeParse(r).success).toBe(true);
+        const used = usableSnapRadiusPx(r);
+        expect(used).toBeGreaterThanOrEqual(SNAP_RADIUS_RANGE_PX.min);
+        expect(used).toBeLessThanOrEqual(SNAP_RADIUS_RANGE_PX.max);
       }),
     );
   });

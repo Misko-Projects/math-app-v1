@@ -560,12 +560,15 @@ export interface ChildSettings {
   quietHours: { start: string; end: string } | null;           // "HH:MM" local
   timedChallenges: boolean;         // ignored (always off) when isK
   captions: boolean;                // default: K false, G1+ true
-  tapOnly: boolean; snapRadiusPx: number;                      // 06 §7 motor settings (default false, 48)
+  tapOnly: boolean; snapRadiusPx: number;                      // 06 §7 motor settings (default false, 48; any positive radius; play holds it to 24..120)
   speakOnTap: boolean;              // tapping numbers/coins speaks names; K button labels (default false, owner 2026-12-04)
   weeklyGoal: number;               // requests per week (default K 5, G1+ 6)
 }
 // Dexie/D1 settings documents: key "family" → FamilySettings; key "child:<childId>" → ChildSettings.
 // LWW per whole document by updatedAt (08 §4). Defaults are filled by `withSettingDefaults()`.
+// Motor settings (#270): DEFAULT_SNAP_RADIUS_PX = 48; SNAP_RADIUS_RANGE_PX = { min: 24, max: 120 };
+// usableSnapRadiusPx(stored) is the radius play uses: held to that range, and 48 for anything that is
+// not a positive finite number. The schema stays `positive()`, so no synced document is refused for it.
 
 // ---------- avatar (05 §9, 07 §4) ----------
 export interface AvatarSpec {
