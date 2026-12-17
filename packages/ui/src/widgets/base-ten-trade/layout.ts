@@ -382,7 +382,10 @@ export const stripWidth = (age: AgeMode) => ageSizes(age).target;
 export const HEAD_CLEAR = 8;
 /** A felt button's ledge under it (--ledge), part of the room a trade button takes. */
 const LEDGE = 6;
-/** The shortest a trade button gets in a short room: still a target (06 §4). */
+/**
+ * The shortest a trade button gets: only where the mat fits nowhere with target-sized buttons, even
+ * at the smallest unit (planMat's last resort, as a five-place K sum beside the pad).
+ */
 export const TRADE_MIN_H = 60;
 /**
  * From a trade button's edge to its picture: the 3 px border, the stitch 6 px in and 2 px wide,
@@ -393,25 +396,33 @@ const TRADE_INSET = 3 + 6 + 2 + 4;
 const TRADE_CAPTION = 19;
 /** A trade picture's width to height (TradeIcon's viewBox). */
 const TRADE_ICON_RATIO = 62 / 43;
-/** The body height the two trade buttons, `h` px each, take: under the header, a gap between. */
-const stripRoom = (h: number) => HEAD_CLEAR + 2 * h + GAP + LEDGE;
+/** The strip's flex gap in a short room: with the upper button's ledge, still GAP between boxes. */
+const TIGHT_GAP = GAP - LEDGE;
+/**
+ * The body height the two trade buttons, `h` px each, take: under the header, each with its ledge
+ * (the kit button's bottom margin), `gap` between them.
+ */
+const stripRoom = (h: number, gap = GAP) => HEAD_CLEAR + 2 * (h + LEDGE) + gap;
 
 /**
  * The trade buttons in a body `bodyH` px tall: their full height (`ageSizes`) when it has the
- * room, otherwise what it has down to TRADE_MIN_H (planMat makes the body at least that tall), so
- * they never reach into the header. The picture is as large as stays TRADE_INSET inside the
- * button; the caption (text labels) shows only on a button tall enough for it and the picture,
- * the button keeping its spoken name either way.
+ * room. planMat makes the body room for target-sized buttons (06 §4) or, as a last resort, for
+ * TRADE_MIN_H ones a target gap apart (the flex gap less the upper one's ledge): never into the
+ * header. The picture is as large as stays TRADE_INSET inside the button; the caption (text
+ * labels) shows only on a button tall enough for it and the picture, the button keeping its
+ * spoken name either way.
  */
 export function tradeSize(bodyH: number, age: AgeMode, captioned: boolean) {
   const { tradeH, target } = ageSizes(age);
-  const h = Math.max(TRADE_MIN_H, Math.min(tradeH, Math.floor((bodyH - stripRoom(0)) / 2)));
+  const gap = bodyH >= stripRoom(target) ? GAP : TIGHT_GAP;
+  const fit = Math.floor((bodyH - stripRoom(0, gap)) / 2);
+  const h = Math.max(TRADE_MIN_H, Math.min(tradeH, fit));
   const caption = captioned && h - 2 * TRADE_INSET - TRADE_CAPTION >= 24;
   const iconH = Math.min(
     (target - 2 * TRADE_INSET) / TRADE_ICON_RATIO,
     h - 2 * TRADE_INSET - (caption ? TRADE_CAPTION : 0),
   );
-  return { h, caption, iconW: Math.floor(iconH * TRADE_ICON_RATIO), iconH: Math.floor(iconH) };
+  return { h, gap, caption, iconW: Math.floor(iconH * TRADE_ICON_RATIO), iconH: Math.floor(iconH) };
 }
 
 /**
@@ -946,6 +957,8 @@ export interface PlanInput {
 
 interface OnePlanInput extends Omit<PlanInput, 'caps'> {
   caps: MatCaps;
+  /** The trade buttons' height to make room for (default the age's target; TRADE_MIN_H last). */
+  tradeMin?: number;
 }
 
 function contentH(kind: Column, n: number, u: number, perRow: number, disks = false): number {
@@ -1001,9 +1014,12 @@ export function measurePlan(
   const strips = (cols.length - 1) * stripWidth(age);
   const matW = 2 * MAT_BORDER + cols.reduce((a, c) => a + colW[c], 0) + strips;
   // The trade strip spans header and body; its two buttons and the gap between them stand in the
-  // body, HEAD_CLEAR below the header's rule, at least TRADE_MIN_H tall (tradeSize). Never shorter
+  // body, HEAD_CLEAR below the header's rule, a target tall or TRADE_MIN_H (tradeSize). Never shorter
   // than the body the buttons had when they reached into the header.
-  const stripNeed = Math.max(stripRoom(TRADE_MIN_H), 2 * sz.tradeH + GAP + 2 * 8 - sz.header);
+  const stripNeed = Math.max(
+    input.tradeMin === undefined ? stripRoom(sz.target) : stripRoom(input.tradeMin, TIGHT_GAP),
+    2 * sz.tradeH + GAP + 2 * 8 - sz.header,
+  );
   const piecesH = Math.max(
     0,
     ...cols.map((c) => contentH(c, planned(c), u, perRowFor(c, rodsPerRow, flatsPerRow), disks)),
@@ -1055,10 +1071,13 @@ function rowOptions(n: number, preferred: readonly number[]): number[] {
 }
 
 function firstFit(input: OnePlanInput, u: number): MatPlan | null {
-  for (const r of rowOptions(input.caps.mat.tens, [20, 10, 5])) {
-    for (const f of rowOptions(input.caps.mat.hundreds, [2])) {
-      const p = measurePlan(input, u, r, f);
-      if (p.fits) return p;
+  // Target-sized trade buttons first; TRADE_MIN_H ones where only they let the mat fit (planMat).
+  for (const tradeMin of [input.tradeMin, TRADE_MIN_H]) {
+    for (const r of rowOptions(input.caps.mat.tens, [20, 10, 5])) {
+      for (const f of rowOptions(input.caps.mat.hundreds, [2])) {
+        const p = measurePlan({ ...input, tradeMin }, u, r, f);
+        if (p.fits) return p;
+      }
     }
   }
   return null;
@@ -1178,19 +1197,22 @@ export function spread(plan: MatPlan): number {
 export function planMat(input: PlanInput & { unit?: number }): MatPlan {
   const options = Array.isArray(input.caps) ? input.caps : [input.caps as MatCaps];
   const range = unitRange(options[0]?.disks);
-  for (let u = input.unit ?? range.max; u >= range.min; u--) {
-    let best: MatPlan | null = null;
-    for (const caps of options) {
-      for (const r of rowOptions(caps.mat.tens, [20, 10, 5])) {
-        for (const f of rowOptions(caps.mat.hundreds, [2])) {
-          const p = measurePlan({ ...input, caps }, u, r, f);
-          if (!p.fits) continue;
-          const s = stretch(p, input.width, input.height);
-          if (!best || spread(s) < spread(best)) best = s;
+  // Target-sized trade buttons at any unit first; shorter ones only where nothing else fits.
+  for (const tradeMin of [undefined, TRADE_MIN_H]) {
+    for (let u = input.unit ?? range.max; u >= range.min; u--) {
+      let best: MatPlan | null = null;
+      for (const caps of options) {
+        for (const r of rowOptions(caps.mat.tens, [20, 10, 5])) {
+          for (const f of rowOptions(caps.mat.hundreds, [2])) {
+            const p = measurePlan({ ...input, caps, tradeMin }, u, r, f);
+            if (!p.fits) continue;
+            const s = stretch(p, input.width, input.height);
+            if (!best || spread(s) < spread(best)) best = s;
+          }
         }
       }
+      if (best) return best;
     }
-    if (best) return best;
   }
   const last = options[options.length - 1] as MatCaps;
   return stretch(measurePlan({ ...input, caps: last }, range.min, 5, 1), input.width, input.height);

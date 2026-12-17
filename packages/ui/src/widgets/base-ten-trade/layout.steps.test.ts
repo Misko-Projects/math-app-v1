@@ -146,9 +146,9 @@ describe('planSteps at 960 × 600', () => {
   it('three columns at 26 px: the measured sizes', () => {
     const p = plan(compute(990, '-', 115), THREE_DIGIT);
     expect(p.unit).toBe(DISK_FLOOR);
-    // Three 166 px columns, two 64 px strips; a column of 20 disks under captioned buttons.
-    expect(p.matH).toBe(208);
-    expect(p.boxH).toBe(126);
+    // Three 166 px columns, two 64 px strips; captioned buttons 8 px under the header (#36).
+    expect(p.matH).toBe(212);
+    expect(p.boxH).toBe(122);
     // Read-only: three 150 px columns (5 disks and READ_PAD), 20 disks tall; the side holds the
     // widest card, a four-place algorithm (366 × 226).
     expect(p.under).toMatchObject({ matW: 458, matH: 136, sideW: 380, roomH: 266 });

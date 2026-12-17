@@ -455,8 +455,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* The buttons' boxes a target gap apart: the first one's ledge is part of it. */
-  gap: calc(var(--target-gap) - var(--ledge));
+  /* With the upper button's ledge, at least a target gap between them (layout.ts tradeSize). */
+  gap: var(--btt-strip-gap, var(--target-gap));
   /* The strip spans the header and the body: its buttons stand in the body, HEAD_CLEAR below the
      header's rule (--btt-strip-top, layout.ts tradeSize). */
   padding: var(--btt-strip-top, 8px) 0 0;

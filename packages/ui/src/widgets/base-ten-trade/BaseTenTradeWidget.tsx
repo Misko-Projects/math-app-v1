@@ -2091,6 +2091,7 @@ function TradeMat({
           gridTemplateRows: `${sizes.header + plan.bodyH}px`,
           borderWidth: MAT_BORDER,
           '--btt-trade-h': `${trade.h}px`,
+          '--btt-strip-gap': `${trade.gap}px`,
           '--btt-trade-icon-w': `${trade.iconW}px`,
           '--btt-trade-icon-h': `${trade.iconH}px`,
           '--btt-strip-top': `${sizes.header + HEAD_CLEAR}px`,
