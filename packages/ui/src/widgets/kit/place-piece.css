@@ -1,0 +1,37 @@
+/* A base-ten piece's small picture (PlacePieceIcon.tsx; base-ten-trade's column heads). */
+.ni-btt__icon {
+  width: 100%;
+  height: 100%;
+}
+.ni-btt__icon-fill {
+  fill: var(--color-shallows);
+}
+.ni-btt__icon-grid {
+  fill: none;
+  stroke: var(--color-sea-dark);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.ni-btt__icon-edge {
+  fill: none;
+  stroke: var(--color-sea-dark);
+  stroke-width: 2.5;
+}
+
+/* Kindergarten: the piece stands for its place's name (#36), its edge 2.5 px at any size. */
+.ni-kplace {
+  display: flex;
+  flex: none;
+}
+.ni-kplace .ni-btt__icon-edge {
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+.ni-ord__place-pic {
+  width: calc(var(--ord-cue-cell) - 4px);
+  height: calc(var(--ord-cue-cell) - 4px);
+}
+.ni-pvc__name-pic {
+  width: 22px;
+  height: 22px;
+}

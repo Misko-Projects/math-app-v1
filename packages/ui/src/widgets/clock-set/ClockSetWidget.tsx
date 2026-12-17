@@ -10,6 +10,7 @@ import type { WidgetAction } from '@number-island/shared';
 import {
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useRef,
@@ -37,6 +38,8 @@ import {
   useSubmitGuard,
 } from '../kit';
 import { handPositions } from '../kit/ClockLens';
+import { KPicture } from '../kit/KPictures';
+import { ClockPicture } from '../kit/SpokenCardView';
 import type { ConfigFor, WidgetProps } from '../types';
 import './clock-set.css';
 
@@ -465,6 +468,19 @@ export function ClockSetWidget({
 
   const elapsed = config.prompt === 'elapsed' ? config.elapsed : undefined;
 
+  /**
+   * A readout card's role: its words with text labels, otherwise a picture (#36: kindergarten reads
+   * no words), the words kept for a screen reader. The prompt says the time either way.
+   */
+  const cardLabel = (key: 'ui.clock.target' | 'ui.clock.yours', picture: ReactNode) =>
+    textLabels ? (
+      <span className="ni-cset__cardlabel">{t(key)}</span>
+    ) : (
+      <span className="ni-cset__cardpic" data-role={key === 'ui.clock.target' ? 'target' : 'yours'}>
+        {picture}
+        <span className="ni-visually-hidden">{t(key)}</span>
+      </span>
+    );
   return (
     <div
       className="ni-cset"
@@ -502,7 +518,7 @@ export function ClockSetWidget({
       <div className="ni-cset__readouts">
         {config.prompt === 'digital' ? (
           <div className="ni-cset__card" data-card="target">
-            <span className="ni-cset__cardlabel">{t('ui.clock.target')}</span>
+            {cardLabel('ui.clock.target', <KPicture pic="flag" size={40} />)}
             <DigitalClock
               h={timeOf(faceTime(config.target.h, config.target.m)).h}
               m={config.target.m}
@@ -544,7 +560,7 @@ export function ClockSetWidget({
         {config.showDigital ? (
           // A live region: the hands' reading is announced as it changes (a turn by arrow key).
           <div className="ni-cset__card" data-card="yours" aria-live="polite" aria-atomic="true">
-            <span className="ni-cset__cardlabel">{t('ui.clock.yours')}</span>
+            {cardLabel('ui.clock.yours', <ClockPicture />)}
             <DigitalClock h={now.h} m={now.m} label={clockText(now.h, now.m)} />
           </div>
         ) : null}

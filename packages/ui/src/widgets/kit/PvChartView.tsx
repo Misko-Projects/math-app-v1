@@ -1,5 +1,6 @@
-import { useNarrationText } from '../../preferences/UiProvider';
+import { useNarrationText, useUiPreferences } from '../../preferences/UiProvider';
 import { pictureProps } from './a11y';
+import { type PiecePlace, PlacePieceIcon } from './PlacePieceIcon';
 import {
   answerDigitAt,
   digitAt,
@@ -25,6 +26,8 @@ const OP_GLYPH = { '+': '+', '-': '−' } as const;
  * `answer` is what the child has typed so far: its digits fill the answer row by place. One
  * picture named by `label` (`describePvChart`, which keeps the full place names).
  */
+const PIECES: readonly PiecePlace[] = ['ones', 'tens', 'hundreds', 'thousands'];
+
 export function PvChartView({
   spec,
   label,
@@ -39,6 +42,7 @@ export function PvChartView({
   answer?: string;
 }) {
   const t = useNarrationText();
+  const { textLabels } = useUiPreferences();
   const l = layoutPvChart(spec, maxWidth, maxHeight);
   const places = Array.from({ length: spec.places }, (_, k) => spec.places - 1 - k);
   const opCell = (content: string, fontSize?: number) =>
@@ -115,7 +119,14 @@ export function PvChartView({
               {...cellProps(p)}
               style={{ width: l.col, fontSize: l.headPx }}
             >
-              <span className="ni-pvc__name-text">{nameOf(p)}</span>
+              {textLabels ? (
+                <span className="ni-pvc__name-text">{nameOf(p)}</span>
+              ) : (
+                // Kindergarten: the place's base-ten piece, as base-ten-trade's heads (#36).
+                <span className="ni-pvc__name-pic ni-kplace">
+                  <PlacePieceIcon kind={PIECES[l.periods ? p % 3 : p] ?? 'ones'} />
+                </span>
+              )}
             </span>
           ))}
         </div>

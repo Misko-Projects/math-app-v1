@@ -171,8 +171,8 @@ function HopPicture({ back }: { back: boolean }) {
   );
 }
 
-/** A small clock face: the move is in minutes. */
-function ClockPicture() {
+/** A small clock face: the move is in minutes (and, in kindergarten, clock-set's own clock). */
+export function ClockPicture() {
   return (
     <svg className="ni-spoken__clock" viewBox="0 0 22 22" aria-hidden="true" data-pic="clock">
       <circle cx="11" cy="11" r="9.5" className="ni-spoken__face" />
@@ -327,7 +327,7 @@ const PICS: Record<
   },
 };
 
-function CountPicture({ pic }: { pic: Exclude<CountPic, 'rectangle' | 'square'> }) {
+export function CountPicture({ pic }: { pic: Exclude<CountPic, 'rectangle' | 'square'> }) {
   const { w, h, body } = PICS[pic];
   return (
     <svg

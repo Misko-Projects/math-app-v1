@@ -71,6 +71,17 @@
 [data-age-mode="k"] {
   --ni-tm-label: 1.75rem;
 }
+/* Text labels off: the role's picture in the caption's own line box (the card keeps its height). */
+.ni-cset__cardpic {
+  display: flex;
+  justify-content: center;
+  height: calc(var(--ni-tm-label, 1.5rem) * 1.15);
+}
+.ni-cset__cardpic > svg {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 1;
+}
 .ni-cset__cardlabel {
   color: var(--color-ink);
   font-family: var(--font-body);

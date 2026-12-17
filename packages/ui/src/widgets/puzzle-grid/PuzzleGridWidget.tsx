@@ -27,6 +27,7 @@ import {
   useSubmitGuard,
   useWidgetRoom,
 } from '../kit';
+import { PlacePieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
 import { ClearArt, LookArt, PieceArt } from './art';
 import {
@@ -112,6 +113,8 @@ const DIGIT_ROWS: readonly NarrationKey[] = [
   'ui.widget.pz.digit-under',
   'ui.widget.pz.digit-result',
 ];
+/** Each column's base-ten piece, kindergarten's picture of its place (#36). */
+const PLACE_PIECES = ['hundreds', 'tens', 'ones'] as const;
 const PLACE_NAMES: readonly NarrationKey[] = [
   'ui.widget.pz.place-hundreds',
   'ui.widget.pz.place-tens',
@@ -721,7 +724,16 @@ export function PuzzleGridWidget({
           aria-hidden="true"
           style={{ left: b.x, top: b.y, width: b.w, height: b.h, fontSize: placePx(cell) }}
         >
-          {t(PLACE_NAMES[3 - config.cols + i] as NarrationKey)}
+          {prefs.textLabels ? (
+            t(PLACE_NAMES[3 - config.cols + i] as NarrationKey)
+          ) : (
+            <span
+              className="ni-pz__place-pic ni-kplace"
+              style={{ width: Math.min(b.w, b.h), height: Math.min(b.w, b.h) }}
+            >
+              <PlacePieceIcon kind={PLACE_PIECES[3 - config.cols + i] ?? 'ones'} />
+            </span>
+          )}
         </span>
       ))}
       {cells}

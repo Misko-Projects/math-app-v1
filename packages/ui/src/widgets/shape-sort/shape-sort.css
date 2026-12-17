@@ -294,6 +294,21 @@
 .ni-ssort__bin-icon .ni-ssort__numeral {
   font-size: 36px;
 }
+/* Kindergarten's bin pictures (kBinPicture): two shapes of a family, a count's numeral and its
+   picture, a unit's sign. */
+.ni-ssort__kshapes,
+.ni-ssort__kcount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ni-ssort__kcount {
+  --spoken-num: 46px;
+  gap: 4px;
+}
+.ni-ssort__bin-icon .ni-ssort__ksign {
+  white-space: nowrap;
+}
 .ni-ssort__label {
   position: relative;
   color: var(--color-ink);

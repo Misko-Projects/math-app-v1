@@ -9,10 +9,18 @@ import {
   QUAD_GEOMETRY,
   quadMarks,
   type ShapeCard,
+  type ShapeKind,
   type SortRule,
   type WidgetAction,
 } from '@number-island/shared';
-import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useDragToTarget } from '../../interaction/useDragToTarget';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
@@ -33,6 +41,8 @@ import {
   useSubmitGuard,
 } from '../kit';
 import { useInviteHand } from '../kit/inviteHand';
+import { type KPic, KPicture } from '../kit/KPictures';
+import { CountPicture } from '../kit/SpokenCardView';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import { useFlip } from '../kit/useFlip';
 import type { ConfigFor, WidgetProps } from '../types';
@@ -138,6 +148,131 @@ export function binPictureCard(config: Config, bin: { rule: SortRule }): Card | 
   return config.cards.find((x) => ruleMatches(bin.rule, sortCardProps(x.card))) ?? null;
 }
 
+/**
+ * What a bin shows in kindergarten mode, where its name is not drawn (#36: a kindergartner reads no
+ * words; the name is still the bin's accessible name and is said when the bin is tapped):
+ * - `shapes`: shapes of the bin's family, drawn upright in the kit's plain felt. A bin for one kind
+ *   shows that kind; a bin for a property (flat, solid, rolls) shows two kinds that have it, ones
+ *   not on the item's cards where the family has them (the picture is the name, not a card);
+ * - `count`: a numeral and the spoken card's corner or side picture ("3 corners");
+ * - `pic`: a kindergarten picture for a word (heavy, light, long, short, holds more or less,
+ *   morning, night);
+ * - `sign`: a unit's symbol, written as signs are ("in", "kg", "< 1 L").
+ * Null: the bin keeps its name (no picture says it).
+ */
+export type KBinPicture =
+  | { kind: 'shapes'; shapes: ShapeKind[] }
+  | { kind: 'count'; n: number; pic: 'corner' | 'side' }
+  | { kind: 'pic'; pic: KPic }
+  | { kind: 'sign'; text: string };
+
+const FLAT_KINDS: readonly ShapeKind[] = ['circle', 'triangle', 'square', 'hexagon', 'rectangle'];
+const SOLID_KINDS: readonly ShapeKind[] = [
+  'cube',
+  'sphere',
+  'cone',
+  'cylinder',
+  'pyramid',
+  'rect-prism',
+];
+const CURVED_KINDS: readonly ShapeKind[] = ['circle', 'oval', 'sphere', 'cylinder', 'cone'];
+const WORD_PICS: Readonly<Record<string, KPic>> = {
+  'word.heavy': 'rock',
+  'word.light': 'balloon',
+  'word.long': 'stick-long',
+  'word.short': 'stick-short',
+  'word.holds-more': 'bucket',
+  'word.holds-less': 'cup',
+  'word.morning': 'sun',
+  'word.night': 'moon',
+};
+const UNIT_SIGNS: Readonly<Record<string, string>> = {
+  in: 'in',
+  ft: 'ft',
+  g: 'g',
+  kg: 'kg',
+  less: '< 1 L',
+  more: '> 1 L',
+};
+
+/** A plain prop test of a rule (`prop == value`), or null for any other rule. */
+const isTest = (r: SortRule): r is Extract<SortRule, { prop: string }> =>
+  'prop' in r && r.op === '==';
+
+export function kBinPicture(
+  config: Config,
+  bin: { rule: SortRule; label: string },
+): KBinPicture | null {
+  const word = WORD_PICS[bin.label];
+  if (word) return { kind: 'pic', pic: word };
+  const r = bin.rule;
+  if ('all' in r) {
+    // Grade 3 forms: "only a rectangle", "only a rhombus", "both" (four square corners, sides
+    // equal or not). "Both" shows the rectangle and the rhombus, never the square it means.
+    const at = (prop: string) =>
+      r.all.find((x) => isTest(x) && x.prop === prop) as { value: unknown } | undefined;
+    const square = at('rightAngles')?.value === 4;
+    const equal = at('equalSides')?.value === true;
+    if (square && !equal) return { kind: 'shapes', shapes: ['rectangle'] };
+    if (!square && equal) return { kind: 'shapes', shapes: ['rhombus'] };
+    if (square && equal) return { kind: 'shapes', shapes: ['rectangle', 'rhombus'] };
+    return null;
+  }
+  if (!isTest(r)) return null;
+  if (r.prop === 'shape') return { kind: 'shapes', shapes: [r.value as ShapeKind] };
+  if ((r.prop === 'corners' || r.prop === 'sides') && typeof r.value === 'number')
+    return { kind: 'count', n: r.value, pic: r.prop === 'corners' ? 'corner' : 'side' };
+  if (r.prop === 'unit' && UNIT_SIGNS[String(r.value)])
+    return { kind: 'sign', text: UNIT_SIGNS[String(r.value)] as string };
+  if (r.prop === 'solid' || r.prop === 'curved') {
+    const shapes = config.cards.flatMap((c) => (isShape(c.card) ? [c.card] : []));
+    const solids = shapes.some((s) => s.props.solid);
+    const flats = shapes.some((s) => !s.props.solid);
+    // The family: flat or solid kinds (as the cards are), with the property or without it.
+    const pool =
+      r.prop === 'solid'
+        ? r.value === true
+          ? SOLID_KINDS
+          : FLAT_KINDS
+        : (solids && !flats ? SOLID_KINDS : FLAT_KINDS).filter(
+            (k) => CURVED_KINDS.includes(k) === (r.value === true),
+          );
+    const onCards = new Set(shapes.map((s) => s.shape));
+    const fresh = pool.filter((k) => !onCards.has(k));
+    const pick = [...fresh, ...pool.filter((k) => onCards.has(k))].slice(0, 2);
+    return pick.length > 0 ? { kind: 'shapes', shapes: pick } : null;
+  }
+  return null;
+}
+
+/** Draws a `KBinPicture` in a bin's header, its pictures `BIN_ICON_PX` tall. */
+export function KBinIcon({ picture: k }: { picture: KBinPicture }): ReactNode {
+  if (k.kind === 'shapes') {
+    // Each kind in its own tight box, upright, in the kit's plain felt (never a card's colour).
+    const each = k.shapes.length > 1 ? BIN_ICON_PX - 6 : BIN_ICON_PX;
+    return (
+      <span className="ni-ssort__kshapes">
+        {k.shapes.map((shape) => {
+          const card = { shape, rotationDeg: 0, scale: 1, color: 'tan' };
+          const box = shapeBox(card);
+          return (
+            <ShapeView key={shape} card={card} unitPx={each / Math.max(box.width, box.height)} />
+          );
+        })}
+      </span>
+    );
+  }
+  if (k.kind === 'count')
+    return (
+      <span className="ni-ssort__kcount">
+        <span className="ni-ssort__numeral">{k.n}</span>
+        <CountPicture pic={k.pic} />
+      </span>
+    );
+  if (k.kind === 'pic') return <KPicture pic={k.pic} size={BIN_ICON_PX} />;
+  return <span className="ni-ssort__numeral ni-ssort__ksign">{k.text}</span>;
+}
+
 /** How many of a marked attribute a shape card has (shown as a numeral beside it). */
 function markCount(card: Card['card'], mark: ShapeMark): number | null {
   if (!isShape(card) || card.props.solid) return null;
@@ -166,7 +301,7 @@ export function ShapeSortWidget({
   if (!model) throw new Error('shape-sort has no engine model');
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap, ageMode } = useUiPreferences();
+  const { speakOnTap, ageMode, textLabels } = useUiPreferences();
   const trace = useInteractionTrace(onInteract);
   const alive = useAlive();
   const pause = useDemoPause();
@@ -522,7 +657,12 @@ export function ShapeSortWidget({
     }
     return face(c, BIN_ICON_PX);
   };
-  const binIcons = bins.map(binIcon);
+  /** Kindergarten: the bin's picture in place of its name (kBinPicture). */
+  const kBinIcon = (b: (typeof bins)[number]): ReactNode => {
+    const k = kBinPicture(config, b);
+    return k ? <KBinIcon picture={k} /> : null;
+  };
+  const binIcons = bins.map((b) => (textLabels ? binIcon(b) : (binIcon(b) ?? kBinIcon(b))));
   /**
    * A card `outer` px across. Smaller than full size (a crowded tray or bin in the short area) it
    * keeps its shape, drawn smaller, and is picked up from a cell round it: the target's height,
@@ -665,7 +805,8 @@ export function ShapeSortWidget({
               {/* A bin squeezed narrower than its name keeps its picture (the name is still the
                   bin's accessible name, and is said when the bin is tapped). A bin with no
                   picture always shows its name. */}
-              {binIcons[bi] && (sizes.binWidths[bi] as number) < binHeadWidth(t(b.label)) ? null : (
+              {binIcons[bi] &&
+              (!textLabels || (sizes.binWidths[bi] as number) < binHeadWidth(t(b.label))) ? null : (
                 <span className="ni-ssort__label" data-alone={binIcons[bi] ? undefined : 'true'}>
                   {t(b.label)}
                 </span>

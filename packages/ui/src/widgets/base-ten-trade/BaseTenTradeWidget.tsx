@@ -46,6 +46,7 @@ import {
   useWidgetRoom,
   type WidgetRoom,
 } from '../kit';
+import { PlacePieceIcon as PieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
 import { breakGhosts, bundleGhosts, EASE, type Ghost, moveGhosts } from './fx';
 import {
@@ -251,39 +252,6 @@ function Piece({
         } as CSSProperties
       }
     />
-  );
-}
-
-/** A small picture of a piece (column headers and goal chips). */
-function PieceIcon({ kind }: { kind: Column }) {
-  if (kind === 'hundreds') {
-    const lines = range(1, 10).map((i) => 4 + i * 3.2);
-    return (
-      <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" className="ni-btt__icon">
-        <rect x="4" y="4" width="32" height="32" rx="2" className="ni-btt__icon-fill" />
-        {lines.map((p) => (
-          <path key={p} d={`M${p} 4V36M4 ${p}H36`} className="ni-btt__icon-grid" />
-        ))}
-        <rect x="4" y="4" width="32" height="32" rx="2" className="ni-btt__icon-edge" />
-      </svg>
-    );
-  }
-  if (kind === 'tens') {
-    return (
-      <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" className="ni-btt__icon">
-        <rect x="16" y="2" width="8" height="36" rx="1.5" className="ni-btt__icon-fill" />
-        {range(1, 10).map((i) => (
-          <path key={i} d={`M16 ${2 + i * 3.6}H24`} className="ni-btt__icon-grid" />
-        ))}
-        <rect x="16" y="2" width="8" height="36" rx="1.5" className="ni-btt__icon-edge" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" className="ni-btt__icon">
-      <rect x="13" y="13" width="14" height="14" rx="2" className="ni-btt__icon-fill" />
-      <rect x="13" y="13" width="14" height="14" rx="2" className="ni-btt__icon-edge" />
-    </svg>
   );
 }
 
