@@ -302,6 +302,11 @@
   align-items: center;
   gap: 8px;
 }
+.ni-ssort__kslot {
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
 .ni-ssort__kcount {
   --spoken-num: 46px;
   gap: 4px;

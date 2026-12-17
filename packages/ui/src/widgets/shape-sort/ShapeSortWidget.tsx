@@ -252,12 +252,18 @@ export function KBinIcon({ picture: k }: { picture: KBinPicture }): ReactNode {
         {k.shapes.map((shape) => {
           const card = { shape, rotationDeg: 0, scale: 1, color: 'tan' };
           const box = shapeBox(card);
+          // A solid's box keeps room round its drawing (its ink about 65-75 % of it): drawn 1.3
+          // times larger in a slot of the flat size, so its ink is as big as a flat shape's.
+          const grow = SOLID_KINDS.includes(shape) ? 1.3 : 1;
+          const unitPx = Math.min(maxW / box.width, maxH / box.height);
           return (
-            <ShapeView
+            <span
               key={shape}
-              card={card}
-              unitPx={Math.min(maxW / box.width, maxH / box.height)}
-            />
+              className="ni-ssort__kslot"
+              style={{ width: box.width * unitPx, height: box.height * unitPx }}
+            >
+              <ShapeView card={card} unitPx={unitPx * grow} />
+            </span>
           );
         })}
       </span>
