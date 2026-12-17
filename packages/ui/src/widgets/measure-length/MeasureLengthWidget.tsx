@@ -955,6 +955,15 @@ export function MeasureLengthWidget({
     );
   }
 
+  // MEA.21's whole-inch keys: 1 to the longest length the precision draws.
+  const inchKeys = Math.max(
+    INCH_PART_WHOLE_MAX[config.precision === 0.25 ? 0.25 : 0.5],
+    Math.floor(whole),
+  );
+  // Stacked, a row of them too wide for the area (K's eight) wraps into two even rows (4 + 4),
+  // never leaving one key alone on a row.
+  const inchKeysWide =
+    inchKeys * MIN_TARGET_PX[ageMode] + (inchKeys - 1) * 12 > (avail?.width ?? 0) - 16;
   const entry = picking ? (
     <fieldset
       className={['ni-mlen__options', invite === 'options' ? 'ni-invite' : '']
@@ -986,10 +995,8 @@ export function MeasureLengthWidget({
   ) : config.input === 'tap-tick' ? null : inchParts ? (
     <InchPartsEntry
       precision={config.precision}
-      keys={Math.max(
-        INCH_PART_WHOLE_MAX[config.precision === 0.25 ? 0.25 : 0.5],
-        Math.floor(whole),
-      )}
+      keys={inchKeys}
+      perRow={tall && inchKeysWide ? Math.ceil(inchKeys / 2) : undefined}
       whole={wholePick}
       part={partPick}
       disabled={!interactive}
@@ -1091,6 +1098,7 @@ export function MeasureLengthWidget({
 function InchPartsEntry({
   precision,
   keys,
+  perRow,
   whole,
   part,
   disabled,
@@ -1101,6 +1109,8 @@ function InchPartsEntry({
   precision: 0.5 | 0.25 | 1;
   /** Whole-inch keys 1 to `keys`: the longest length the precision draws (shipped content). */
   keys: number;
+  /** Keys a row (stacked, when one row is too wide): the rows wrap evenly. */
+  perRow?: number;
   whole: number | null;
   part: number;
   disabled: boolean;
@@ -1118,6 +1128,13 @@ function InchPartsEntry({
         className={['ni-mlen__wholes', invited ? 'ni-invite' : ''].filter(Boolean).join(' ')}
         aria-label={t('ui.mlen.whole-keys')}
         disabled={disabled}
+        style={
+          perRow
+            ? {
+                maxWidth: `calc(${perRow} * var(--target-min) + ${perRow - 1} * var(--target-gap))`,
+              }
+            : undefined
+        }
       >
         {Array.from({ length: keys }, (_, i) => i + 1).map((n) => (
           <PickCard

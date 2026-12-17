@@ -220,6 +220,19 @@ function gapIssues(): string[] {
   return issues;
 }
 
+/** MEA.21's whole-inch keys, when they wrap, in even rows: never one key alone on a row (7 + 1). */
+function keyRowIssues(): string[] {
+  const rows = new Map<number, number>();
+  for (const key of root()?.querySelectorAll('.ni-mlen__wholes .ni-pick') ?? []) {
+    const top = Math.round(key.getBoundingClientRect().top);
+    rows.set(top, (rows.get(top) ?? 0) + 1);
+  }
+  const counts = [...rows.values()];
+  return counts.length > 1 && Math.max(...counts) - Math.min(...counts) > 1
+    ? [`whole-inch keys in uneven rows (${counts.join(' + ')})`]
+    : [];
+}
+
 /** Every measure-length template, MEA.21 (whole inches and a part) among them. */
 const allTemplates = () =>
   Object.values(content.store.graph.templates)
@@ -234,7 +247,9 @@ async function gapsAt(viewport: string): Promise<string[]> {
   for (const mode of MODES) {
     for (const template of allTemplates()) {
       const { m } = await renderCase({ template, seed: 1, mode, viewport });
-      for (const f of [...findings(m), ...gapIssues()]) out.push(`${template} ${mode}: ${f}`);
+      for (const f of [...findings(m), ...gapIssues(), ...keyRowIssues()]) {
+        out.push(`${template} ${mode}: ${f}`);
+      }
     }
   }
   return out;
@@ -397,7 +412,7 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
-    it("every measure-length screen in both modes keeps its controls 12+ px apart: MEA.21's whole-inch keys and part chips, piles, keys and Check", async () => {
+    it("every measure-length screen in both modes keeps its controls 12+ px apart: MEA.21's whole-inch keys (in even rows) and part chips, piles, keys and Check", async () => {
       expect(await gapsAt(PORTRAIT_VIEWPORT)).toEqual([]);
     });
 
