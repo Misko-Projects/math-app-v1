@@ -198,6 +198,38 @@
   stroke-width: 3;
 }
 
+/*
+ * Portrait (06 §1: an area taller than it is wide; #265): one column. The purse takes the whole
+ * width and every pixel of height the answer row and Check leave (the root is the area's height,
+ * set by the widget); its coins are sized to fill it (layout.ts) and stand in its middle. Under it
+ * the answer boxes sit beside the pad, the pair centred, and Check has its own row centred under
+ * them. Equal flexible columns either side of the pair keep it centred on the root, as Check is.
+ */
+.ni-ccount[data-portrait="true"] {
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "board board board board"
+    ". answer pad ."
+    "check check check check";
+  justify-content: stretch;
+  gap: 24px 32px;
+}
+.ni-ccount[data-portrait="true"] .ni-ccount__board {
+  align-self: stretch;
+  justify-self: stretch;
+  min-height: 0;
+}
+.ni-ccount[data-portrait="true"] .ni-ccount__board .ni-ccount__purse {
+  width: 100%;
+  height: 100%;
+  align-content: center;
+}
+.ni-ccount[data-portrait="true"] > .ni-ccount__check {
+  grid-area: check;
+  margin: 0;
+}
+
 [data-reduced-motion="true"] .ni-ccount__piece {
   transition-duration: 0ms;
 }

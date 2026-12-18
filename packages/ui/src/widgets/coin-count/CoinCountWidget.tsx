@@ -10,6 +10,7 @@ import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from '
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useReducedMotion, useUiPreferences } from '../../preferences/UiProvider';
 import { HandPointerIcon } from '../../primitives/icons';
+import { MIN_TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo } from '../demo';
 import {
   BillArt,
@@ -29,8 +30,10 @@ import {
   useRoomy,
   useSubmitGuard,
 } from '../kit';
+import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
 import './coin-count.css';
+import { billHeightFor, type PursePiece, portraitQuarterPx, purseFits } from './layout';
 
 /** The up hand's viewBox centred on its ink (its drawing sits 2 units low in its 48 box, #36). */
 export const HAND_CENTRED = '-0.65 2 48 48';
@@ -68,6 +71,13 @@ const ROOMY_ROW_PX = 740;
 /** The largest a quarter is drawn there (a lone coin does not fill the board). */
 const ROOMY_QUARTER_MAX_PX = 150;
 
+/**
+ * Portrait plans its coins for this much less height than the purse has, and keeps the plan while
+ * it fits: the header's bubble grows by a line with a long hint (24 px at 800 × 1280), and the
+ * coins must not change size between the phases of one item.
+ */
+const PORTRAIT_RESERVE_PX = 48;
+
 const BOXES_CENTS: PadBox[] = [{ id: 'cents', maxDigits: 4 }];
 const BOXES_DOLLARS: PadBox[] = [
   { id: 'dollars', maxDigits: 3 },
@@ -84,7 +94,7 @@ export function CoinCountWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const money = useMoneySpeech();
-  const { speakOnTap, textLabels } = useUiPreferences();
+  const { speakOnTap, textLabels, ageMode } = useUiPreferences();
   const reduced = useReducedMotion();
   const trace = useInteractionTrace(onInteract);
   const [roomy, areaRef] = useRoomy();
@@ -119,6 +129,53 @@ export function CoinCountWidget({
 
   // ---------- FLIP: pieces glide to their sorted places (instant with reduced motion) ----------
   const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // ---------- portrait (06 §1: an area taller than it is wide; #265) ----------
+  // One column: the purse takes the whole width and the height left over, the answer boxes sit
+  // beside the pad under it, and Check has its own row centred under them (after the pad, so
+  // keyboard order follows what the child sees). Landscape keeps main's layout: the pad beside the
+  // purse, Check beside the boxes. A comparison has no pad and keeps its layout. Coins, marks,
+  // boxes and keys are the same elements in both; Check is re-created on a turn (it moves out of
+  // the answer row) and takes the focus back if it had it.
+  const avail = useAvailableSize(rootRef);
+  const portrait = !compare && avail !== null && avail.height > avail.width;
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const [boardBox, setBoardBox] = useState<{ w: number; h: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = boardRef.current;
+    if (!portrait || !el) {
+      setBoardBox(null);
+      return;
+    }
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setBoardBox((b) => (b && b.w === w && b.h === h ? b : { w, h }));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [portrait]);
+  const shownPortrait = useRef(portrait);
+  const checkHadFocus = useRef(false);
+  if (shownPortrait.current !== portrait) {
+    // Read before the commit that moves Check (the DOM is still the one shown).
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    checkHadFocus.current =
+      active instanceof HTMLElement &&
+      (rootRef.current?.querySelector('.ni-ccount__check')?.contains(active) ?? false);
+    shownPortrait.current = portrait;
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a turn has moved Check
+  useLayoutEffect(() => {
+    if (!checkHadFocus.current) return;
+    checkHadFocus.current = false;
+    const button = rootRef.current?.querySelector<HTMLElement>('.ni-ccount__check button');
+    if (button && document.activeElement !== button) button.focus({ preventScroll: true });
+  }, [portrait]);
+
   const before = useRef<Map<string, DOMRect> | null>(null);
   const snapshot = () => {
     const map = new Map<string, DOMRect>();
@@ -338,17 +395,49 @@ export function CoinCountWidget({
   // the area.
   const slots = Math.max(slotsOf(config), slotsOf(config.compareWith));
   const base = quarterFor(slots, compare);
-  const quarterPx = Math.round(
+  const landscapeQuarterPx = Math.round(
     !roomy
       ? base
       : compare || slots > 8
         ? base * 1.3
         : Math.max(base, Math.min(ROOMY_QUARTER_MAX_PX, ROOMY_ROW_PX / slots - 28)),
   );
+  // Portrait: the largest quarter whose rows fit the purse (layout.ts), never under main's size,
+  // planned once for the purse less PORTRAIT_RESERVE_PX and kept while it fits, so a hint's longer
+  // bubble does not resize the coins; a turn, or a purse that no longer holds them, plans again.
+  const portraitPlan = useRef<{ config: Config; w: number; h: number; q: number } | null>(null);
+  let portraitQuarter: number | null = null;
+  if (portrait && boardBox) {
+    const pieces: PursePiece[] = shown.left.map((p) => (p.kind === 'bill' ? 'bill' : p.coin));
+    const target = MIN_TARGET_PX[ageMode];
+    const kept = portraitPlan.current;
+    const keep =
+      kept !== null &&
+      kept.config === config &&
+      kept.w === boardBox.w &&
+      boardBox.h - kept.h <= PORTRAIT_RESERVE_PX &&
+      purseFits(pieces, kept.q, target, boardBox.w, boardBox.h);
+    const plan = keep
+      ? kept
+      : {
+          config,
+          w: boardBox.w,
+          h: boardBox.h,
+          q: portraitQuarterPx(pieces, {
+            purseW: boardBox.w,
+            purseH: boardBox.h - PORTRAIT_RESERVE_PX,
+            targetPx: target,
+            minPx: base,
+          }),
+        };
+    portraitPlan.current = plan;
+    portraitQuarter = plan.q;
+  }
+  const quarterPx = portraitQuarter ?? landscapeQuarterPx;
 
   const purse = (side: Side) => {
     const pieces = shown[side];
-    const billH = roomy ? 96 : 74;
+    const billH = portraitQuarter !== null ? billHeightFor(portraitQuarter) : roomy ? 96 : 74;
     const label = t('ui.widget.picture');
     return (
       <fieldset
@@ -478,6 +567,11 @@ export function CoinCountWidget({
     );
   };
 
+  const check = (
+    <span className="ni-ccount__check">
+      <CheckButton onPress={submit} disabled={!interactive || !pad.complete} />
+    </span>
+  );
   return (
     <div
       className="ni-ccount"
@@ -489,9 +583,16 @@ export function CoinCountWidget({
         areaRef.current = el;
       }}
       data-roomy={roomy ? 'true' : undefined}
-      style={handRootStyle}
+      data-portrait={portrait ? 'true' : undefined}
+      style={
+        portrait && avail !== null
+          ? { ...handRootStyle, height: `${avail.height}px` }
+          : handRootStyle
+      }
     >
-      <div className="ni-ccount__board">{purse('left')}</div>
+      <div className="ni-ccount__board" ref={boardRef}>
+        {purse('left')}
+      </div>
       <div className="ni-ccount__answer">
         {dollarsCents ? (
           <>
@@ -512,9 +613,7 @@ export function CoinCountWidget({
             </span>
           </>
         )}
-        <span className="ni-ccount__check">
-          <CheckButton onPress={submit} disabled={!interactive || !pad.complete} />
-        </span>
+        {portrait ? null : check}
       </div>
       <div className="ni-padarea ni-padarea--compact ni-ccount__pad">
         <NumberPadKeys
@@ -524,6 +623,7 @@ export function CoinCountWidget({
           highlighted={pressedKey}
         />
       </div>
+      {portrait ? check : null}
       {inviteHand}
     </div>
   );
