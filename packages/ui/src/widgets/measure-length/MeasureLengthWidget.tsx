@@ -55,6 +55,7 @@ import {
 import { LengthNumeral, lengthParts, lengthWords } from '../kit/lengthText';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
+import { clampStart, endToEndFits, startBounds } from './zoneStart';
 import './measure-length.css';
 
 /**
@@ -277,7 +278,11 @@ export function MeasureLengthWidget({
         )
       : laying
         ? Math.max(
-            16,
+            // 16 px a unit at least, unless units already laid past the rows need less to fit
+            // (a row laid in the longer landscape zone, after a turn of the tablet).
+            reachRight > whole + 1
+              ? Math.min(16, Math.floor(trackW / (reachRight + Math.max(lead, reachLeft))))
+              : 16,
             Math.min(
               96,
               config.unit === 'cube' ? rowBudget : config.unit === 'shell' ? 2 * rowBudget : 96,
@@ -350,16 +355,13 @@ export function MeasureLengthWidget({
   const zoneW = Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * baseRowsW));
   const zonePadLeft = ZONE_PAD_LEFT + leadPx;
   /**
-   * Stacked: a unit of `u` starting at `at` kept whole inside the zone, from the lead before the
-   * start to the zone's end, so laying it never changes the scale or the zone (rounded inwards).
+   * Where a unit of `u` may start: whole inside the zone, up to its end (and, stacked, from the
+   * lead before the start), so laying one never changes the scale or the zone in either
+   * orientation (zoneStart.ts; #261 review).
    */
-  const inZone = (u: LengthUnit, at: number) => {
-    if (lead === 0) return at;
-    const px = unitPxOf(u);
-    const hi = Math.floor((zoneW / px - 1) * 1000) / 1000;
-    const lo = Math.max(-1, Math.ceil((-leadPx / px) * 1000) / 1000);
-    return Math.min(hi, Math.max(lo, r3(at)));
-  };
+  const boundsOf = (u: LengthUnit) => startBounds(zoneW, unitPxOf(u), leadPx, lead > 0);
+  const inZone = (u: LengthUnit, at: number) =>
+    !laying || drawnUnits ? at : clampStart(at, boundsOf(u), lead > 0);
 
   const laidOf = (u: LengthUnit) => state.units.filter((x) => x.unit === u);
   const unitName = (u: LengthUnit, many = true) => t(`unit.${u}.${many ? 'many' : 'one'}`);
@@ -404,10 +406,9 @@ export function MeasureLengthWidget({
       } else if (via === 'tap' && tapX.current !== null) {
         lay(u, (tapX.current - left) / px - 0.5);
       } else {
-        // The keyboard lays end to end. Stacked, once the next unit has no room left in the zone
-        // the row is full: nothing is laid (the clamp would stack it on the one before, #261 review).
+        // The keyboard lays end to end until the row is full (zoneStart.ts, #261 review).
         const want = nextStart(laidOf(u).map((x) => x.at));
-        if (inZone(u, want) >= want - 0.001) lay(u, want);
+        if (endToEndFits(want, boundsOf(u))) lay(u, want);
       }
       dragStart.current = null;
       tapX.current = null;

@@ -4,9 +4,10 @@
 // its own, centred under them. Every screen fits the room (the sweep in pierPortraitFit plays seeds
 // 1 to 9; the measure-length block of pierPortraitFitTracking.ts is retired), and here the states
 // the issue names: the start, laying by taps with a gap, taking one back, a completed measurement,
-// a unit laid at either edge of the zone (whole inside it, a start before the line kept), units
-// laid by keyboard until the zone is full (none on top of another), the longest hint after a miss,
-// a turn of the tablet with a partial measurement and a turn with units laid at the zone's edges
+// a unit laid at either edge of the zone (whole inside it, a start before the line kept, the scale
+// unchanged, in both orientations), units laid by keyboard until the zone is full (none on top of
+// another, in both orientations), the longest hint after a miss, a turn of the tablet with a
+// partial measurement and a turn with units laid to the zone's ends by taps or a keyboard row
 // (those three on every seed the job plays). In an area barely taller than wide the stack stays
 // and its units are drawn smaller (never under 22 px for the shortest) until it fits the height.
 // The landscape layout is checked unchanged at 960 × 600 and 1280 × 800, and every
@@ -117,6 +118,106 @@ async function tapLay(templateId: string, unit: LengthUnit, at: number, seed = 1
   await userEvent.click(pad, { position: { x, y: p.height / 2 } });
   await settle(templateId);
 }
+
+/** The units an item lays: its own, and the second of a two-unit item. */
+const unitsOf = (c: Config): LengthUnit[] =>
+  c.mode === 'two-units' && c.altUnit ? [c.unit, c.altUnit] : [c.unit];
+
+/** Lays a unit by taps with its centre 6 px inside the zone's left or right edge. */
+async function tapEdge(templateId: string, u: LengthUnit, edge: 'left' | 'right') {
+  const zone = rect('.ni-mlen__measure');
+  const pad = root()?.querySelector<HTMLElement>('.ni-mlen__pad') as HTMLElement;
+  const p = pad.getBoundingClientRect();
+  await userEvent.click(root()?.querySelector(`.ni-mlen__pile[data-pile="${u}"]`) as HTMLElement);
+  const x = (edge === 'left' ? zone.left + 6 : zone.right - 6) - p.left;
+  await userEvent.click(pad, { position: { x, y: p.height / 2 } });
+  await settle(templateId);
+}
+
+/**
+ * Lays units of `u` by keyboard (Enter on the pile, Enter on the measure: end to end) until two
+ * presses in a row lay nothing, at most 40. Leaves focus on the measure.
+ */
+async function keyFill(templateId: string, u: LengthUnit) {
+  let idle = 0;
+  for (let press = 0; press < 40 && idle < 2; press += 1) {
+    const count = laidStarts()[u]?.length ?? 0;
+    root()?.querySelector<HTMLElement>(`.ni-mlen__pile[data-pile="${u}"]`)?.focus();
+    await userEvent.keyboard('{Enter}');
+    root()?.querySelector<HTMLElement>('.ni-mlen__pad')?.focus();
+    await userEvent.keyboard('{Enter}');
+    await settle(templateId);
+    idle = (laidStarts()[u]?.length ?? 0) === count ? idle + 1 : 0;
+  }
+}
+
+/** What the scale draws now: one unit's px (`--unit`) and the object's width. */
+const scaleNow = () => ({
+  unit: root()?.style.getPropertyValue('--unit') ?? '',
+  object: Math.round(rect('.ni-mlen__object').width * 100) / 100,
+});
+
+/**
+ * Each laid unit against the zone and the object's start: drawn where its start is recorded, and
+ * whole inside the zone (in landscape a start before the line keeps main's placement, so only its
+ * right end is held to the zone there). Returns what is off.
+ */
+function laidIssues(at: string): string[] {
+  const out: string[] = [];
+  const zone = rect('.ni-mlen__measure');
+  const object = rect('.ni-mlen__object');
+  const stacked = root()?.dataset.tall === 'true';
+  for (const el of root()?.querySelectorAll<HTMLElement>('.ni-mlen__laid') ?? []) {
+    const r = el.getBoundingClientRect();
+    const start = Number(el.dataset.at);
+    const drawn = (r.left - object.left) / r.width;
+    if (Math.abs(drawn - start) > 0.01) out.push(`${at}: drawn at ${drawn}, recorded ${start}`);
+    if (r.right > zone.right + 0.5 || (stacked && r.left < zone.left - 0.5)) {
+      out.push(
+        `${at}: unit at ${start} ${r.left}–${r.right} outside the zone ${zone.left}–${zone.right}`,
+      );
+    }
+  }
+  return out;
+}
+
+/**
+ * At `viewport`, a unit of each kind tapped at the zone's right edge, then the first at its left:
+ * the scale (a unit's px, the object's width) stays as it was before any was laid, each unit is
+ * whole in the zone and nothing scrolls.
+ */
+async function edgeTapScaleIssues(
+  viewport: string,
+  cases: readonly (readonly [string, AgeMode, number])[],
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const [template, mode, seed] of cases) {
+    const c: FitCase = { template, seed, mode, viewport };
+    const { item } = await renderCase(c);
+    const units = unitsOf(configOf(item));
+    const before = JSON.stringify(scaleNow());
+    for (const [u, edge] of [...units.map((x) => [x, 'right']), [units[0], 'left']] as [
+      LengthUnit,
+      'left' | 'right',
+    ][]) {
+      await tapEdge(template, u, edge);
+      const at = `${template} ${mode} seed ${seed} at ${viewport}, ${u} at the ${edge} edge`;
+      const now = JSON.stringify(scaleNow());
+      if (now !== before) out.push(`${at}: the scale ${before} became ${now}`);
+      out.push(...laidIssues(at));
+      for (const f of findings(measureNow(item, mode))) out.push(`${at}: ${f}`);
+    }
+  }
+  return out;
+}
+
+/** Edge taps that must not change the scale: the review's case (MEA.02.t1 seed 6, K) and two units. */
+const EDGE_SCALE_CASES = [
+  ['MEA.02.t1', 'k', 6],
+  ['MEA.02.t1', 'g1-up', 1],
+  ['MEA.22.t1', 'k', 4],
+  ['MEA.22.t1', 'g1-up', 1],
+] as const;
 
 /** What each answer box shows now. */
 const typedNow = () =>
@@ -394,30 +495,22 @@ describe.runIf(SEEDS.includes(1))(
     );
 
     it.for([
-      ['MEA.22.t1', 'k', 4],
-      ['MEA.22.t1', 'g1-up', 1],
-      ['MEA.02.t1', 'k', 1],
+      ['MEA.22.t1', 'k', 4, PORTRAIT_VIEWPORT],
+      ['MEA.22.t1', 'g1-up', 1, PORTRAIT_VIEWPORT],
+      ['MEA.02.t1', 'k', 1, PORTRAIT_VIEWPORT],
+      ['MEA.02.t1', 'k', 1, '1280x800'],
+      ['MEA.02.t1', 'g1-up', 6, '960x600'],
     ] as const)(
-      'by keyboard (%s, %s, seed %s), units go end to end until the zone is full; more presses lay nothing on top',
-      async ([template, mode, seed]) => {
-        const c: FitCase = { template, seed, mode, viewport: PORTRAIT_VIEWPORT };
-        const cfg = configOf(itemOf(c));
-        const units: LengthUnit[] =
-          cfg.mode === 'two-units' && cfg.altUnit ? [cfg.unit, cfg.altUnit] : [cfg.unit];
+      'by keyboard (%s, %s, seed %s, at %s), units go end to end until the zone is full; more presses lay nothing on top',
+      async ([template, mode, seed, viewport]) => {
+        const c: FitCase = { template, seed, mode, viewport };
         const { item } = await renderCase(c);
+        const before = JSON.stringify(scaleNow());
         const out: string[] = [];
-        for (const u of units) {
-          // Enter on the pile, then Enter on the measure, until two presses in a row lay nothing.
-          let idle = 0;
-          for (let press = 0; press < 40 && idle < 2; press += 1) {
-            const count = laidStarts()[u]?.length ?? 0;
-            root()?.querySelector<HTMLElement>(`.ni-mlen__pile[data-pile="${u}"]`)?.focus();
-            await userEvent.keyboard('{Enter}');
-            root()?.querySelector<HTMLElement>('.ni-mlen__pad')?.focus();
-            await userEvent.keyboard('{Enter}');
-            await settle(template);
-            idle = (laidStarts()[u]?.length ?? 0) === count ? idle + 1 : 0;
-          }
+        for (const u of unitsOf(configOf(item))) {
+          await keyFill(template, u);
+          const now = JSON.stringify(scaleNow());
+          if (now !== before) out.push(`${u}: the scale ${before} became ${now}`);
           const starts = laidStarts()[u] ?? [];
           if (starts.length < 2) out.push(`${u}: only ${starts.length} laid`);
           starts.forEach((s, i) => {
@@ -436,6 +529,10 @@ describe.runIf(SEEDS.includes(1))(
         expect(out).toEqual([]);
       },
     );
+
+    it("a unit tapped at an edge of the zone leaves the scale as it was (a unit's px, the object's width) and lies whole in the zone", async () => {
+      expect(await edgeTapScaleIssues(PORTRAIT_VIEWPORT, EDGE_SCALE_CASES)).toEqual([]);
+    });
 
     it.for(['960x1094', '900x1050', '810x1080'])(
       'an area barely taller than wide (%s, K): the stack stays, its units drawn smaller until it fits the height, and everything fits',
@@ -568,38 +665,32 @@ describe(`portrait fit at ${PORTRAIT_VIEWPORT}, measure-length after a miss and 
   );
 
   it.for([
-    ['MEA.22.t1', 'k', '1280x800'],
-    ['MEA.22.t1', 'g1-up', '1280x800'],
-    ['MEA.02.t1', 'k', '1280x800'],
-    ['MEA.22.t1', 'k', PORTRAIT_VIEWPORT],
-    ['MEA.02.t1', 'g1-up', PORTRAIT_VIEWPORT],
+    ['MEA.22.t1', 'k', '1280x800', 'edge taps'],
+    ['MEA.22.t1', 'g1-up', '1280x800', 'edge taps'],
+    ['MEA.02.t1', 'k', '1280x800', 'edge taps'],
+    ['MEA.22.t1', 'k', PORTRAIT_VIEWPORT, 'edge taps'],
+    ['MEA.02.t1', 'g1-up', PORTRAIT_VIEWPORT, 'edge taps'],
+    ['MEA.02.t1', 'k', '1280x800', 'a keyboard row'],
+    ['MEA.02.t1', 'g1-up', '1280x800', 'a keyboard row'],
+    ['MEA.22.t1', 'k', '1280x800', 'a keyboard row'],
   ] as const)(
-    'units laid at the edges of the zone (%s, %s, laid at %s), then a turn of the tablet: each start kept, each unit whole in the zone, nothing scrolls',
-    async ([template, mode, from]) => {
+    'units laid to the zone’s ends (%s, %s, laid at %s by %s), then a turn of the tablet: each start kept, each unit whole in the zone, nothing scrolls',
+    async ([template, mode, from, how]) => {
       const to = from === PORTRAIT_VIEWPORT ? '1280x800' : PORTRAIT_VIEWPORT;
       const out: string[] = [];
       for (const seed of SEEDS) {
-        const cfg = configOf(itemOf({ template, seed }));
-        const units: LengthUnit[] =
-          cfg.mode === 'two-units' && cfg.altUnit ? [cfg.unit, cfg.altUnit] : [cfg.unit];
+        const units = unitsOf(configOf(itemOf({ template, seed })));
         let before: Record<string, number[]> = {};
         const { lost, m } = await checkRotation(
           { template, seed, mode },
           async () => {
-            // Each unit tapped 6 px inside the zone's right edge, the first also inside its left.
-            for (const [u, edge] of [[units[0], 'left'], ...units.map((x) => [x, 'right'])] as [
-              LengthUnit,
-              'left' | 'right',
-            ][]) {
-              const zone = rect('.ni-mlen__measure');
-              const pad = root()?.querySelector<HTMLElement>('.ni-mlen__pad') as HTMLElement;
-              const p = pad.getBoundingClientRect();
-              await userEvent.click(
-                root()?.querySelector(`.ni-mlen__pile[data-pile="${u}"]`) as HTMLElement,
-              );
-              const x = (edge === 'left' ? zone.left + 6 : zone.right - 6) - p.left;
-              await userEvent.click(pad, { position: { x, y: p.height / 2 } });
-              await settle(template);
+            if (how === 'edge taps') {
+              // Each unit tapped 6 px inside the zone's right edge, the first also at its left.
+              await tapEdge(template, units[0] as LengthUnit, 'left');
+              for (const u of units) await tapEdge(template, u, 'right');
+            } else {
+              // Each unit laid end to end by keyboard until its row is full.
+              for (const u of units) await keyFill(template, u);
             }
             before = laidStarts();
             await pressPadKey('7');
@@ -615,28 +706,13 @@ describe(`portrait fit at ${PORTRAIT_VIEWPORT}, measure-length after a miss and 
                   `${at}: starts ${JSON.stringify(laidStarts())}, laid ${JSON.stringify(before)}`,
                 );
               }
-              const zone = rect('.ni-mlen__measure');
-              const object = rect('.ni-mlen__object');
-              for (const el of root()?.querySelectorAll<HTMLElement>('.ni-mlen__laid') ?? []) {
-                const r = el.getBoundingClientRect();
-                const start = Number(el.dataset.at);
-                const drawn = (r.left - object.left) / r.width;
-                if (Math.abs(drawn - start) > 0.01)
-                  out.push(`${at}: drawn at ${drawn}, recorded ${start}`);
-                // Landscape keeps main's zone before the start (a start before the line may sit
-                // over its padding); past the start, and everywhere stacked, units are inside.
-                const stacked = root()?.dataset.tall === 'true';
-                if (r.right > zone.right + 0.5 || (stacked && r.left < zone.left - 0.5)) {
-                  out.push(
-                    `${at}: unit at ${start} ${r.left}–${r.right} outside the zone ${zone.left}–${zone.right}`,
-                  );
-                }
-              }
+              out.push(...laidIssues(at));
             },
           },
         );
         for (const l of lost) out.push(`seed ${seed}: ${l}`);
-        if (Object.values(before).flat().length !== units.length + 1) {
+        const laid = Object.values(before).flat().length;
+        if (how === 'edge taps' ? laid !== units.length + 1 : laid < 2 * units.length) {
           out.push(`seed ${seed}: laid ${JSON.stringify(before)}`);
         }
         for (const { viewport, m: each } of m) {
@@ -658,6 +734,13 @@ describe.runIf(SEEDS.includes(1))(
       "at %s, every measure-length screen in both modes fits and keeps its controls 12+ px apart: MEA.21's whole-inch keys and part chips, piles, keys and Check",
       async (viewport) => {
         expect(await gapsAt(viewport)).toEqual([]);
+      },
+    );
+
+    it.for(['960x600', '1280x800'] as const)(
+      "at %s, a unit tapped at an edge of the zone leaves the scale as it was (a unit's px, the object's width); past the start it lies whole in the zone",
+      async (viewport) => {
+        expect(await edgeTapScaleIssues(viewport, EDGE_SCALE_CASES)).toEqual([]);
       },
     );
 
