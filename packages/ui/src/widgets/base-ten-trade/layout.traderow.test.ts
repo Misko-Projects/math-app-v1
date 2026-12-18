@@ -13,6 +13,7 @@ import {
   chooseTradeRow,
   GAP,
   itemFit,
+  itemStates,
   padFlanked,
   padSize,
   pathStates,
@@ -60,7 +61,7 @@ function oneScreen(c: Config, age: AgeMode, tradeRow: boolean) {
     width: W,
     height: p.spaceH,
     base: planCaps(c),
-    path: pathStates(c),
+    path: itemStates(c),
     tradeRow,
   });
 }
@@ -166,7 +167,7 @@ describe('the one column at 800 × 1280 with the trade row', () => {
         button: age === 'k' ? 96 : 76,
       };
       const base = planCaps(c);
-      const path = pathStates(c);
+      const path = itemStates(c);
       const height = BUDGET[age] - 12;
       const row = planPortraitSteps({ age, width: W, height, base, path, parts });
       const strips = planPortraitSteps({

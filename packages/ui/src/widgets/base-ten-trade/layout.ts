@@ -1261,10 +1261,128 @@ export function pathStates(c: Config): MatState[] {
   return out;
 }
 
+const COLUMN_ORDER = ['hundreds', 'tens', 'ones'] as const;
+const htoKey = (h: Hto | null) => (h ? `${h.hundreds},${h.tens},${h.ones}` : '-');
+const anyOf = (h: Hto) => h.hundreds > 0 || h.tens > 0 || h.ones > 0;
+
+/**
+ * Every state the item's own moves can reach, in any order and at any time (#263, review round
+ * 10: a child who joins the tens before the ones must not see the pieces shrink). Portrait's plans
+ * (the one column with the trade row or the strips, and portrait's two steps) are chosen over
+ * these, so the row is taken only where its unit holds the floor in every one of them. Landscape's
+ * plans keep the expected path (pathStates), as on main. The moves:
+ * - the tray's groups joined in any order;
+ * - ten of a kind grouped whenever a column holds ten;
+ * - taking away: the operand's pieces taken in any order (never more of a kind than asked), put
+ *   back, and a piece split whenever the column under it holds fewer than its takes still need
+ *   (or, for a hundred, whenever the tens are empty and the ones are short);
+ * - regroup-to: any trade that keeps every column within the start's and the target's counts.
+ * A column of disks never passes DISK_COLUMN_MAX, as the widget refuses. Moves off the item
+ * (taking more than asked, splitting a piece no take needs) are not planned for: such a mat
+ * re-plans and may step the unit down (planMat).
+ *
+ * The item's start comes first (the steps read its tray). Of the other states with the same tray,
+ * only those that no other state covers in every count of the mat and the nest are kept: the
+ * layout's need grows with every count, so those are the ones the item's scale must hold
+ * (layout.reach.test.ts checks every state the moves reach against the scale chosen from these).
+ */
+export function itemStates(c: Config): MatState[] {
+  const op = c.goal === 'compute' ? c.operation : undefined;
+  const disks = planCaps(c).disks === true;
+  const room = (n: number) => !disks || n <= DISK_COLUMN_MAX;
+  const cap =
+    c.goal === 'regroup-to'
+      ? maxHto(c.start, c.regroupTarget ?? c.start)
+      : { hundreds: Infinity, tens: Infinity, ones: Infinity };
+  const zero = (): Hto => ({ hundreds: 0, tens: 0, ones: 0 });
+  type St = { mat: Hto; pending: Hto; taken: Hto };
+  const start: St = {
+    mat: { ...c.start },
+    pending: op?.op === '+' ? { ...op.operand } : zero(),
+    taken: zero(),
+  };
+  const key = (s: St) => `${htoKey(s.mat)}|${htoKey(s.pending)}|${htoKey(s.taken)}`;
+  const seen = new Map<string, St>([[key(start), start]]);
+  const queue: St[] = [start];
+  const with_ = (h: Hto, k: Column, d: number): Hto => ({ ...h, [k]: h[k] + d });
+  for (let i = 0; i < queue.length; i++) {
+    const s = queue[i] as St;
+    const next: St[] = [];
+    const short = (k: Column) => op?.op === '-' && s.mat[k] < op.operand[k] - s.taken[k];
+    for (let j = 0; j < 2; j++) {
+      const big = COLUMN_ORDER[j] as Column;
+      const small = COLUMN_ORDER[j + 1] as Column;
+      // Group ten.
+      if (s.mat[small] >= 10 && s.mat[big] + 1 <= cap[big])
+        next.push({ ...s, mat: with_(with_(s.mat, small, -10), big, 1) });
+      // Split one.
+      const needed =
+        c.goal === 'regroup-to' ||
+        short(small) ||
+        (small === 'tens' && s.mat.tens === 0 && short('ones'));
+      if (needed && s.mat[big] >= 1 && room(s.mat[small] + 10) && s.mat[small] + 10 <= cap[small])
+        next.push({ ...s, mat: with_(with_(s.mat, big, -1), small, 10) });
+    }
+    for (const k of COLUMN_ORDER) {
+      if (s.pending[k] > 0 && room(s.mat[k] + s.pending[k]))
+        next.push({
+          ...s,
+          mat: with_(s.mat, k, s.pending[k]),
+          pending: with_(s.pending, k, -s.pending[k]),
+        });
+      if (op?.op === '-') {
+        if (s.mat[k] > 0 && s.taken[k] < op.operand[k])
+          next.push({ ...s, mat: with_(s.mat, k, -1), taken: with_(s.taken, k, 1) });
+        if (s.taken[k] > 0 && room(s.mat[k] + 1))
+          next.push({ ...s, mat: with_(s.mat, k, 1), taken: with_(s.taken, k, -1) });
+      }
+    }
+    for (const n of next) {
+      const kk = key(n);
+      if (!seen.has(kk)) {
+        seen.set(kk, n);
+        queue.push(n);
+      }
+    }
+  }
+  const counts = (s: St) => [
+    s.mat.hundreds,
+    s.mat.tens,
+    s.mat.ones,
+    s.taken.hundreds,
+    s.taken.tens,
+    s.taken.ones,
+  ];
+  const covers = (a: number[], b: number[]) => a.every((x, i) => x >= (b[i] as number));
+  const groups = new Map<string, St[]>();
+  for (const s of queue.slice(1)) {
+    const g = htoKey(s.pending);
+    groups.set(g, [...(groups.get(g) ?? []), s]);
+  }
+  const kept: St[] = [start];
+  for (const group of groups.values()) {
+    const total = (s: St) => counts(s).reduce((a, b) => a + b, 0);
+    const sorted = [...group].sort((a, b) => total(b) - total(a));
+    const front: number[][] = [];
+    for (const s of sorted) {
+      const v = counts(s);
+      if (front.some((f) => covers(f, v))) continue;
+      front.push(v);
+      kept.push(s);
+    }
+  }
+  return kept.map((s) => ({
+    mat: s.mat,
+    pending: anyOf(s.pending) ? s.pending : null,
+    taken: op?.op === '-' ? s.taken : null,
+  }));
+}
+
 /**
  * The item's one scale: U_MAX when the whole item's plan fits (nothing moves as the child works),
- * or when every state on the expected path fits in its own arrangement (the layout re-wraps, the
- * pieces keep their size); otherwise the biggest unit below that does.
+ * or when every state of `path` fits in its own arrangement (the layout re-wraps, the pieces keep
+ * their size); otherwise the biggest unit below that does. In portrait the widget passes
+ * itemStates (every state the item's own moves reach, in any order); in landscape, pathStates.
  */
 export function itemUnit(
   input: Omit<PlanInput, 'caps'> & { base: MatCaps; path: readonly MatState[] },
@@ -1278,12 +1396,14 @@ export function itemFit(
 ): { unit: number; fits: boolean } {
   const { base, path, ...rest } = input;
   const range = unitRange(base.disks);
+  // The state that failed last is tried first at the next unit: it usually fails again, so a
+  // long list of states (itemStates) costs about one check a unit until the unit fits.
+  const order = path.map((s) => stateCaps(base, s.mat, s.pending, s.taken));
   for (let u = range.max; u >= range.min; u--) {
     if (firstFit({ ...rest, caps: base }, u)) return { unit: u, fits: true };
-    const all = path.every((s) =>
-      firstFit({ ...rest, caps: stateCaps(base, s.mat, s.pending, s.taken) }, u),
-    );
-    if (all) return { unit: u, fits: true };
+    const miss = order.findIndex((caps) => !firstFit({ ...rest, caps }, u));
+    if (miss < 0) return { unit: u, fits: true };
+    if (miss > 0) order.unshift(...order.splice(miss, 1));
   }
   return { unit: range.min, fits: false };
 }
@@ -1298,8 +1418,9 @@ export function spread(plan: MatPlan): number {
  * The layout at the item's scale `unit` (default U_MAX). Of every arrangement that fits (the whole
  * item's plan, so nothing moves as the child works, or the mat as it is now; rods and flats in
  * one row or wrapped), the one whose stretched columns are the most even wins; a tie keeps the
- * more stable one. Only a state off the expected path that can't fit steps the unit down. The
- * chosen layout is stretched so the mat fills the space.
+ * more stable one. Only a state off the states the unit was chosen for (portrait: itemStates;
+ * landscape: pathStates) that can't fit steps the unit down. The chosen layout is stretched so the
+ * mat fills the space.
  */
 export function planMat(input: PlanInput & { unit?: number }): MatPlan {
   const options = Array.isArray(input.caps) ? input.caps : [input.caps as MatCaps];

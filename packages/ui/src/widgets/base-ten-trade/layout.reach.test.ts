@@ -1,0 +1,379 @@
+// Portrait's plans hold in every state the item's own moves reach (#263, review round 10). A
+// child may join the tray's tens before its ones, take the tens before the ones, split early or
+// group late. Wherever the trade row is considered, and in every plan portrait uses at 800 × 1280
+// (the one column with the row or the strips, and the two steps), the unit chosen for the item
+// (itemFit over itemStates) must be the unit the mat is drawn at in each of those states (planMat,
+// as the widget plans it). The states come from a breadth-first walk over the widget's legal
+// moves, written independently of itemStates. Landscape keeps the expected path (pathStates), as
+// before #263; its limit is stated in the pull request.
+import { DISK_COLUMN_MAX } from '@number-island/engine';
+import type { WidgetConfigOf } from '@number-island/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  type AgeMode,
+  answerCardH,
+  answerPlaces,
+  chooseTradeRow,
+  growCaps,
+  itemFit,
+  itemStates,
+  planCaps,
+  planMat,
+  planPortraitSteps,
+  portraitLayout,
+  stateCaps,
+  stepsCaps,
+  stepsHold,
+  unitRange,
+  workCardSize,
+} from './layout';
+
+type Config = WidgetConfigOf<'base-ten-trade'>;
+type Hto = { hundreds: number; tens: number; ones: number };
+const COLS = ['hundreds', 'tens', 'ones'] as const;
+type Col = (typeof COLS)[number];
+const AGES: readonly AgeMode[] = ['k', 'g1-up'];
+
+const hto = (v: number): Hto => ({
+  hundreds: Math.floor(v / 100),
+  tens: Math.floor(v / 10) % 10,
+  ones: v % 10,
+});
+const compute = (a: number, op: '+' | '-', b: number): Config => ({
+  format: 'base-ten-trade',
+  start: hto(a),
+  operation: { op, operand: hto(b) },
+  goal: 'compute',
+  showAlgorithm: true,
+  thenAsk: true,
+});
+const regroup = (start: Hto, target: Hto): Config =>
+  ({
+    format: 'base-ten-trade',
+    start,
+    regroupTarget: target,
+    goal: 'regroup-to',
+    showAlgorithm: false,
+    thenAsk: false,
+  }) as Config;
+
+const ITEMS: readonly Config[] = [
+  ...(
+    [
+      [48, 7],
+      [57, 38],
+      [95, 87],
+      [99, 99],
+      [146, 78],
+      [191, 99],
+      [199, 99],
+      [289, 199],
+      [599, 299],
+      [699, 299],
+      [789, 199],
+      [791, 199],
+      [897, 89],
+    ] as const
+  ).map(([a, b]) => compute(a, '+', b)),
+  ...(
+    [
+      [81, 47],
+      [92, 9],
+      [100, 9],
+      [301, 47],
+      [412, 187],
+      [503, 268],
+      [700, 199],
+      [900, 399],
+      [999, 99],
+    ] as const
+  ).map(([a, b]) => compute(a, '-', b)),
+  regroup({ hundreds: 2, tens: 4, ones: 5 }, { hundreds: 2, tens: 3, ones: 15 }),
+  regroup({ hundreds: 2, tens: 4, ones: 5 }, { hundreds: 1, tens: 14, ones: 5 }),
+  regroup({ hundreds: 0, tens: 9, ones: 9 }, { hundreds: 0, tens: 0, ones: 99 }),
+  regroup({ hundreds: 0, tens: 5, ones: 6 }, { hundreds: 0, tens: 4, ones: 16 }),
+];
+
+interface S {
+  mat: Hto;
+  pending: Hto;
+  taken: Hto;
+}
+const key = (s: S) =>
+  [s.mat, s.pending, s.taken].map((h) => `${h.hundreds},${h.tens},${h.ones}`).join('|');
+const name = (c: Config) =>
+  c.goal === 'regroup-to'
+    ? `regroup ${key({ mat: c.start, pending: c.regroupTarget as Hto, taken: hto(0) })}`
+    : `${JSON.stringify(c.start)} ${c.operation?.op} ${JSON.stringify(c.operation?.operand)}`;
+
+/**
+ * Breadth-first over the widget's moves for this item: a tray group joins (a column of disks
+ * takes at most DISK_COLUMN_MAX), ten group into one, one splits into ten (a column of disks
+ * stays within DISK_COLUMN_MAX), a piece is taken or put back. Bounded to the item's own moves:
+ * no column takes more than the operand asks, a split only when a take still needs it, and a
+ * regroup's columns within its start's and target's counts.
+ */
+function reach(c: Config): S[] {
+  const disks = planCaps(c).disks === true;
+  const op = c.goal === 'compute' ? c.operation : undefined;
+  const t = c.regroupTarget ?? c.start;
+  const cap: Hto =
+    c.goal === 'regroup-to'
+      ? {
+          hundreds: Math.max(c.start.hundreds, t.hundreds),
+          tens: Math.max(c.start.tens, t.tens),
+          ones: Math.max(c.start.ones, t.ones),
+        }
+      : { hundreds: 99, tens: 999, ones: 999 };
+  const fits = (k: Col, n: number) => (!disks || n <= DISK_COLUMN_MAX) && n <= cap[k];
+  const start: S = {
+    mat: { ...c.start },
+    pending: op?.op === '+' ? { ...op.operand } : hto(0),
+    taken: hto(0),
+  };
+  const seen = new Map([[key(start), start]]);
+  const queue = [start];
+  for (let q = 0; q < queue.length; q++) {
+    const s = queue[q] as S;
+    const left = (k: Col) => (op?.op === '-' ? op.operand[k] - s.taken[k] : 0);
+    const out: S[] = [];
+    const move = (mat: Partial<Hto>, pending?: Partial<Hto>, taken?: Partial<Hto>) =>
+      out.push({
+        mat: { ...s.mat, ...mat },
+        pending: { ...s.pending, ...pending },
+        taken: { ...s.taken, ...taken },
+      });
+    for (let i = 0; i < 2; i++) {
+      const big = COLS[i] as Col;
+      const small = COLS[i + 1] as Col;
+      if (s.mat[small] >= 10 && fits(big, s.mat[big] + 1))
+        move({ [small]: s.mat[small] - 10, [big]: s.mat[big] + 1 });
+      const wanted =
+        c.goal === 'regroup-to' ||
+        s.mat[small] < left(small) ||
+        (small === 'tens' && s.mat.tens === 0 && s.mat.ones < left('ones'));
+      if (wanted && s.mat[big] >= 1 && fits(small, s.mat[small] + 10))
+        move({ [big]: s.mat[big] - 1, [small]: s.mat[small] + 10 });
+    }
+    for (const k of COLS) {
+      if (s.pending[k] > 0 && fits(k, s.mat[k] + s.pending[k]))
+        move({ [k]: s.mat[k] + s.pending[k] }, { [k]: 0 });
+      if (s.mat[k] > 0 && left(k) > 0) move({ [k]: s.mat[k] - 1 }, {}, { [k]: s.taken[k] + 1 });
+      if (s.taken[k] > 0 && fits(k, s.mat[k] + 1))
+        move({ [k]: s.mat[k] + 1 }, {}, { [k]: s.taken[k] - 1 });
+    }
+    for (const n of out) {
+      if (!seen.has(key(n))) {
+        seen.set(key(n), n);
+        queue.push(n);
+      }
+    }
+  }
+  return queue;
+}
+
+/**
+ * The unit the widget draws state `s` at, given the item's unit (BaseTenTradeWidget's caps; in
+ * the steps, the steps' columns without the tray or the take-away box).
+ */
+function drawnUnit(
+  c: Config,
+  s: S,
+  o: { age: AgeMode; width: number; height: number; unit: number; tradeRow: boolean },
+  steps = false,
+): number {
+  const base = planCaps(c);
+  const op = c.goal === 'compute' ? c.operation?.op : undefined;
+  const trayEmpty = !COLS.some((k) => s.pending[k] > 0);
+  const grown = growCaps(base, s.mat, s.taken);
+  const planned = trayEmpty && grown.tray ? { ...grown, tray: null } : grown;
+  const now = stateCaps(
+    base,
+    s.mat,
+    trayEmpty || op !== '+' ? null : s.pending,
+    op === '-' ? s.taken : null,
+  );
+  const caps = [planned, now];
+  if (!steps) return planMat({ ...o, caps }).u;
+  const { columns } = stepsCaps(base);
+  return planMat({ ...o, caps: caps.map((x) => ({ ...x, columns, tray: null, taken: null })) }).u;
+}
+
+/** The widget's room at 800 × 1280: content 690 px wide, 1046 px tall in K, 1014 in grade 1. */
+const PORTRAIT_W = 690;
+const PORTRAIT_BUDGET: Record<AgeMode, number> = { k: 1046, 'g1-up': 1014 };
+
+/** A portrait arrangement: where the mat is planned and at which unit. */
+interface Arrangement {
+  how: 'column' | 'steps';
+  tradeRow: boolean;
+  unit: number;
+  width: number;
+  height: number;
+  steps: boolean;
+}
+
+/**
+ * The arrangements the widget offers at 800 × 1280 (BaseTenTradeWidget's portrait branch), each
+ * planned over itemStates: the one column with the row and with the strips, when its unit holds
+ * the floor; the two steps with the row and with the strips (a pad, or disks), when they fit and
+ * hold every piece. `chosen` is the one the widget takes: the column by chooseTradeRow, else the
+ * steps the same way.
+ */
+function portraitArrangements(c: Config, age: AgeMode) {
+  const base = planCaps(c);
+  const floor = unitRange(base.disks).floor;
+  const path = itemStates(c);
+  const places = answerPlaces(c);
+  const card = c.showAlgorithm ? workCardSize(places, age) : { w: 330, h: answerCardH(age) };
+  const pp = portraitLayout({ age, contentW: PORTRAIT_W, budget: PORTRAIT_BUDGET[age], card });
+  const column = (tradeRow: boolean): Arrangement | null => {
+    if (!pp.fits) return null;
+    const f = itemFit({ age, width: PORTRAIT_W, height: pp.spaceH, base, path, tradeRow });
+    if (!f.fits || f.unit < floor) return null;
+    return {
+      how: 'column',
+      tradeRow,
+      unit: f.unit,
+      width: PORTRAIT_W,
+      height: pp.spaceH,
+      steps: false,
+    };
+  };
+  const parts = { bare: { w: 260, h: answerCardH(age) }, card, button: age === 'k' ? 96 : 76 };
+  const all = { ...c.start };
+  if (c.operation?.op === '+') for (const k of COLS) all[k] += c.operation.operand[k];
+  const steps = (tradeRow: boolean): Arrangement | null => {
+    if (c.showAlgorithm && !base.disks) return null;
+    const height = PORTRAIT_BUDGET[age] - 12;
+    const p = planPortraitSteps({ age, width: PORTRAIT_W, height, base, path, parts, tradeRow });
+    if (!p.fits || !stepsHold({ age, plan: p, base, all })) return null;
+    return { how: 'steps', tradeRow, unit: p.unit, width: p.matW, height: p.matH, steps: true };
+  };
+  const offered = [column(true), column(false), steps(true), steps(false)];
+  const pick = (row: Arrangement | null, strips: Arrangement | null) => {
+    const tradeRow = chooseTradeRow(row, strips);
+    return tradeRow === null ? null : tradeRow ? row : strips;
+  };
+  const chosen =
+    pick(offered[0] ?? null, offered[1] ?? null) ?? pick(offered[2] ?? null, offered[3] ?? null);
+  return { offered: offered.filter((x): x is Arrangement => x !== null), chosen };
+}
+
+const WIDTHS = [500, 600, 690, 760, 900, 1000];
+const HEIGHTS = [300, 380, 425, 480, 560, 640, 746, 900];
+
+describe('the item’s scale holds in every state its own moves reach', () => {
+  const walked = new Map(ITEMS.map((c) => [c, reach(c)]));
+
+  it('itemStates is a few of those states, the start first, and only states the moves reach', () => {
+    for (const c of ITEMS) {
+      const states = itemStates(c);
+      const all = new Set((walked.get(c) as S[]).map(key));
+      expect(states.length, name(c)).toBeLessThanOrEqual(500);
+      expect(states[0]?.mat, name(c)).toEqual(c.start);
+      for (const s of states) {
+        const k = key({
+          mat: s.mat,
+          pending: s.pending ?? hto(0),
+          taken: s.taken ?? hto(0),
+        });
+        expect(all.has(k), `${name(c)}: ${k}`).toBe(true);
+      }
+    }
+  });
+
+  for (const age of AGES) {
+    it(`${age}, the trade row: every room from 500 × 300 to 1000 × 900`, () => {
+      const misses: string[] = [];
+      let held = 0;
+      for (const width of WIDTHS) {
+        for (const height of HEIGHTS) {
+          for (const c of ITEMS) {
+            const base = planCaps(c);
+            const path = itemStates(c);
+            const fit = itemFit({ age, width, height, base, path, tradeRow: true });
+            // The row is considered only when its unit is at or above the floor.
+            if (!fit.fits || fit.unit < unitRange(base.disks).floor) continue;
+            held++;
+            for (const s of walked.get(c) as S[]) {
+              const u = drawnUnit(c, s, { age, width, height, unit: fit.unit, tradeRow: true });
+              if (u !== fit.unit)
+                misses.push(`${name(c)} ${width}×${height}: ${fit.unit} → ${u} at ${key(s)}`);
+            }
+          }
+        }
+      }
+      expect(misses).toEqual([]);
+      expect(held).toBeGreaterThan(100);
+    });
+  }
+
+  it('800 × 1280, K and grade 1, the algorithm and the pad: every arrangement offered holds', () => {
+    const misses: string[] = [];
+    const seen = new Set<string>();
+    const computes = ITEMS.filter((c) => c.goal === 'compute');
+    for (const age of AGES) {
+      for (const showAlgorithm of [true, false]) {
+        for (const item of computes) {
+          const c = { ...item, showAlgorithm };
+          const { offered, chosen } = portraitArrangements(c, age);
+          if (!chosen) misses.push(`${age} ${name(c)}: no portrait arrangement`);
+          for (const a of offered) {
+            seen.add(`${a.how} ${a.tradeRow ? 'row' : 'strips'}`);
+            for (const s of walked.get(item) as S[]) {
+              const u = drawnUnit(c, s, { age, ...a }, a.steps);
+              if (u !== a.unit)
+                misses.push(
+                  `${age} ${name(c)} ${a.how} ${a.tradeRow ? 'row' : 'strips'}: ${a.unit} → ${u} at ${key(s)}`,
+                );
+            }
+          }
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+    // Every arrangement portrait has is among those checked.
+    expect([...seen].sort()).toEqual(['column row', 'column strips', 'steps row', 'steps strips']);
+  });
+
+  it('800 × 1280: 9 + 19 takes the strips; the row stepped down with the ones grouped first', () => {
+    // Planned on the expected path alone the row held 20 px; with the ones joined and grouped
+    // before the tens join, its blocks drew at 17 (K) and 19 (grade 1). The strips hold every order.
+    const c = compute(9, '+', 19);
+    const walk = reach(c);
+    for (const age of AGES) {
+      for (const showAlgorithm of [true, false]) {
+        const item = { ...c, showAlgorithm };
+        const { chosen } = portraitArrangements(item, age);
+        expect(chosen?.how, `${age} ${showAlgorithm}`).toBe('column');
+        expect(chosen?.tradeRow, `${age} ${showAlgorithm}`).toBe(false);
+        const a = chosen as Arrangement;
+        for (const s of walk)
+          expect(drawnUnit(item, s, { age, ...a }), `${age} ${key(s)}`).toBe(a.unit);
+      }
+    }
+  });
+
+  it('the reviewer’s case: K 191 + 99 at 760 × 425 keeps the strips, 28 px in either order', () => {
+    const c = compute(191, '+', 99);
+    const base = planCaps(c);
+    const room = { age: 'k' as const, width: 760, height: 425 };
+    const floor = unitRange(true).floor;
+    const fitWith = (tradeRow: boolean) => {
+      const f = itemFit({ ...room, base, path: itemStates(c), tradeRow });
+      return f.fits && f.unit >= floor ? f : null;
+    };
+    // The row would hold only 23 px with the tens joined first: below the floor, so not offered.
+    expect(fitWith(true)).toBeNull();
+    expect(chooseTradeRow(fitWith(true), fitWith(false))).toBe(false);
+    const unit = (fitWith(false) as { unit: number }).unit;
+    expect(unit).toBe(28);
+    const tensFirst: S = {
+      mat: { hundreds: 1, tens: 18, ones: 1 },
+      pending: { hundreds: 0, tens: 0, ones: 9 },
+      taken: hto(0),
+    };
+    expect(drawnUnit(c, tensFirst, { ...room, unit, tradeRow: false })).toBe(unit);
+  });
+});

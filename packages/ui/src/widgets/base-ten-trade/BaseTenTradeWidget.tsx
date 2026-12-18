@@ -69,6 +69,7 @@ import {
   holderMargins,
   holderWidth,
   itemFit,
+  itemStates,
   itemUnit,
   MAT_BORDER,
   naturalLayout,
@@ -863,7 +864,13 @@ function TradeMat({
     );
     return [planned, now];
   }, [baseCaps, state.mat, state.taken, state.pending, trayEmpty, isPlus, isMinus]);
+  // The states the landscape plans make room for: the expected path (as before #263's portrait).
   const path = useMemo(() => pathStates(config), [config]);
+  // Portrait's plans (the one column with its trade row or strips, and portrait's two steps) make
+  // room for every state the item's own moves reach, in any order (layout.ts itemStates; review
+  // round 10): a child who joins the tens before the ones keeps the pieces' size, and the row is
+  // chosen only where it holds the floor in all of them.
+  const reach = useMemo(() => itemStates(config), [config]);
   // The widget is as tall as its room (06 §1). Where the problem card goes (over the mat, or in
   // the side panel of a short room) is chosen for the smallest room the item has had
   // (`useSmallestRoom`), with the parts as mounted: a room that grows re-sizes the layout it has,
@@ -889,7 +896,7 @@ function TradeMat({
             width: room.width - 2 * ROOT_PAD_X,
             height: budgetH - 2 * ROOT_PAD_Y,
             base: baseCaps,
-            path,
+            path: reach,
             tradeRow,
             parts: {
               // The bare problem at the problem row's size: the column has the height for it.
@@ -960,7 +967,7 @@ function TradeMat({
   const budget = arranged.current === 'tall' ? BUDGET : budgetFor(room);
   // Where the algorithm, the pad and "check" go, and the height left for the mat (layout.ts):
   // when K's side can't stack them, the arrangement at which every step of the item fits.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path and age
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path, reach and age
   const { side } = useMemo((): { side: SideLayout; width: number } => {
     const measured = planRoom !== null && box.main > 0 && boxFits;
     // Portrait: the column (layout.ts portraitLayout), kept while the room stays portrait; taken
@@ -998,7 +1005,7 @@ function TradeMat({
             width: contentW,
             height: pp.spaceH,
             base: baseCaps,
-            path,
+            path: reach,
             tradeRow,
           });
           return f.fits && f.unit >= floor ? f : null;
@@ -1220,7 +1227,7 @@ function TradeMat({
   const { workInSide, checkBeside, showProblemRow, problemH, cardH, sideH } = side;
   // The two steps of a short room: planned for the item, the same mat in both steps.
   const steps = arranged.current === 'steps';
-  // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path and age
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path, reach and age
   const stepsPlan = useMemo(
     () =>
       steps
@@ -1261,13 +1268,23 @@ function TradeMat({
   // columns, so the columns have the mat's whole width (layout.ts SEAM, tradeRowHeight).
   const tradeRow = side.portrait?.tradeRow === true;
   const spaceH = stepsPlan ? stepsPlan.matH : side.spaceH;
-  // One scale for the whole item, chosen so every step on the expected path fits.
+  // One scale for the whole item. Portrait's one column (strips or the trade row) is chosen so every
+  // state the item's own moves reach fits, in any order (`reach`, layout.ts itemStates); landscape
+  // keeps the expected path (`path`), as before.
+  const portraitColumn = side.portrait != null;
   const unit = useMemo(
     () =>
       stepsPlan
         ? stepsPlan.unit
-        : itemUnit({ age, width: spaceW, height: spaceH, base: baseCaps, path, tradeRow }),
-    [stepsPlan, baseCaps, path, age, spaceW, spaceH, tradeRow],
+        : itemUnit({
+            age,
+            width: spaceW,
+            height: spaceH,
+            base: baseCaps,
+            path: portraitColumn ? reach : path,
+            tradeRow,
+          }),
+    [stepsPlan, baseCaps, path, reach, portraitColumn, age, spaceW, spaceH, tradeRow],
   );
   const planCapsOptions = useMemo(() => {
     if (!stepsPlan) return capsOptions;
