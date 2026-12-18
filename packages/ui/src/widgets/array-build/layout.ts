@@ -312,19 +312,28 @@ export function portraitWorkPlan(
 export const portraitActionsWidth = (button: Size, actions: 1 | 2): number =>
   actions === 2 ? 3 * button.w + 2 * ACT_GAP_X : button.w;
 
-/** The kit's short pads (`planAsk` with `shortPad`), each compact keys at the age mode's target. */
-const shortPad = (padShape: 'rows' | '4x3', padLayout: 'above' | 'beside'): EntryLayout => ({
+/**
+ * The kit's short pads (`planAsk` with `shortPad`): first with the age mode's big keys, then with
+ * compact keys at its target. A plan takes compact keys only where they give the array a larger
+ * picture: where the picture is already as large as it is drawn (MAX_PITCH), the big keys stay
+ * (#266 evidence: kindergarten keys went from 92 to 80 px under a 5 × 5 picture at its largest).
+ */
+const shortPad = (
+  padShape: 'rows' | '4x3',
+  padLayout: 'above' | 'beside',
+  compact: boolean,
+): EntryLayout => ({
   kind: 'pad',
   columns: 0,
-  compact: true,
+  compact,
   padLayout,
   padShape,
 });
-const SHORT_PADS: readonly EntryLayout[] = [
-  shortPad('4x3', 'beside'),
-  shortPad('4x3', 'above'),
-  shortPad('rows', 'beside'),
-];
+const SHORT_PADS: readonly EntryLayout[] = [false, true].flatMap((compact) => [
+  shortPad('4x3', 'beside', compact),
+  shortPad('4x3', 'above', compact),
+  shortPad('rows', 'beside', compact),
+]);
 
 /** Whether key `a` sorts strictly before `b` (entry by entry). */
 function sortsBefore(a: readonly number[], b: readonly number[]): boolean {
