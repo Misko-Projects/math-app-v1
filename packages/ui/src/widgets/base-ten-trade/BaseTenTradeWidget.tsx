@@ -702,6 +702,8 @@ function TradeMat({
    * arrangements a turn passes through on the way there (review rounds 1 to 4).
    */
   const lastWork = useRef<'pieces' | 'answer' | null>(null);
+  /** The widget is giving a control back its focus after a turn: no move of the child's. */
+  const restoringFocus = useRef(false);
   /** With the algorithm, its card ("Your work") is named on the first Next only. */
   const saidWritten = useRef(false);
 
@@ -1098,7 +1100,7 @@ function TradeMat({
     if (!el) return;
     const onFocusIn = (e: FocusEvent) => {
       const t = e.target;
-      if (!(t instanceof Element)) return;
+      if (!(t instanceof Element) || restoringFocus.current) return;
       if (t.closest('.ni-pad, .ni-btt__checkwrap, .ni-btt__box, .ni-btt__answer'))
         lastWork.current = 'answer';
       else if (!t.closest('[data-cue]') && !(arranged.current === 'steps' && step === 'answer'))
@@ -1107,12 +1109,22 @@ function TradeMat({
     el.addEventListener('focusin', onFocusIn);
     return () => el.removeEventListener('focusin', onFocusIn);
   });
+  // Every control a turn may draw anew, by what names it: a pad key, "check", a trade, a put-back,
+  // a waiting group or a grab item, a column's pad, Next and Back (the matrix in
+  // pierBaseTenTradeFit plays each across every turn).
   const focusedControl = () => {
     const el = document.activeElement;
     if (!el || !rootRef.current?.contains(el)) return null;
     const key = el.closest<HTMLElement>('.ni-pad__key')?.dataset.key;
     if (key !== undefined) return { sel: `.ni-pad__key[data-key="${key}"]`, el };
-    return el.closest('.ni-btt__checkwrap') ? { sel: '.ni-btt__checkwrap .ni-btn', el } : null;
+    if (el.closest('.ni-btt__checkwrap')) return { sel: '.ni-btt__checkwrap .ni-btn', el };
+    const cue = el.closest<HTMLElement>('[data-cue]')?.dataset.cue;
+    if (cue !== undefined) return { sel: `[data-cue="${cue}"] button`, el };
+    for (const attr of ['data-trade', 'data-back', 'data-place-item', 'data-place-target']) {
+      const v = el.closest(`[${attr}]`)?.getAttribute(attr);
+      if (v) return { sel: `[${attr}="${v}"]`, el };
+    }
+    return null;
   };
   const hadFocus = useRef<{ sel: string; el: Element } | null>(null);
   const focusedNow = focusedControl();
@@ -1128,7 +1140,10 @@ function TradeMat({
     }
     const next = rootRef.current?.querySelector<HTMLElement>(had.sel);
     if (!next) return;
+    // Given back, not moved by the child: lastWork stays as it is (the focus listener above).
+    restoringFocus.current = true;
     next.focus({ preventScroll: true });
+    restoringFocus.current = false;
     hadFocus.current = { sel: had.sel, el: next };
   });
   const { workInSide, checkBeside, showProblemRow, problemH, cardH, sideH } = side;

@@ -679,6 +679,167 @@ describe.runIf(SEEDS.includes(1))(
       expect(typed(), 'the answer in view').toBe(String(answer));
     });
 
+    it('a turn or a re-plan keeps the step, the focus and the work: the whole matrix', {
+      timeout: 600_000,
+    }, async () => {
+      // Every case of a turn (or a re-plan in another room): the arrangement before and after (one
+      // screen, two steps, the portrait column), the step the child is on, where the focus is (a
+      // control of the pieces, of the answer, the step's Next or Back, nowhere) and the child's last
+      // move (on the pieces, on the answer, Back, Next, none). After each turn: the step shown is
+      // the one the last move (or focus) belongs to, the focus is on the same control wherever it
+      // is still drawn, and the pieces and the typed answer are kept (review rounds 1 to 5).
+      const ROOMS = [
+        // [template, seed, from, to]: kindergarten.
+        ['MDA.21.t1', 1, PORTRAIT_VIEWPORT, '1280x800'], // the column → two steps
+        ['MDA.21.t1', 1, '1280x800', PORTRAIT_VIEWPORT], // two steps → the column
+        ['MDA.07.t1', 4, PORTRAIT_VIEWPORT, '1280x800'], // two steps → two steps
+        ['MDA.07.t1', 4, '960x600', PORTRAIT_VIEWPORT], // grade 1's two steps → K's two steps
+        ['MDA.08.t1', 1, '1280x800', '960x600'], // one screen → two steps (a re-plan)
+        ['MDA.08.t1', 1, '960x600', '1280x800'], // two steps → one screen
+        ['MDA.08.t1', 1, PORTRAIT_VIEWPORT, '1280x800'], // the column → one screen
+        ['MDA.08.t1', 1, '1280x800', PORTRAIT_VIEWPORT], // one screen → the column
+      ] as const;
+      type Last = 'pieces' | 'answer' | 'back' | 'next' | 'none';
+      type Focus = 'piece' | 'answer' | 'step' | 'nowhere';
+      const isSteps = () => root()?.dataset.arrange === 'steps';
+      const stepNow = () => (isSteps() ? (root()?.dataset.step ?? '') : 'both');
+      /** A control's selector, to find its replacement after a turn. */
+      const selectorOf = (el: Element) => {
+        for (const a of ['key', 'trade', 'back', 'place-item', 'place-target', 'cue']) {
+          const host = el.closest(`[data-${a}]`);
+          const v = host?.getAttribute(`data-${a}`);
+          if (v !== null && v !== undefined)
+            return a === 'cue' ? `[data-cue="${v}"] button` : `[data-${a}="${v}"]`;
+        }
+        if (el.closest('.ni-btt__checkwrap')) return '.ni-btt__checkwrap button';
+        return null;
+      };
+      const enabled = (el: HTMLElement) =>
+        el.tabIndex >= 0 &&
+        !(el as HTMLButtonElement).disabled &&
+        el.getAttribute('aria-disabled') !== 'true';
+      const pieceControl = () =>
+        all(
+          '.ni-btt__mat button, .ni-btt__mat [tabindex], .ni-btt__tray button, .ni-btt__tray [tabindex], .ni-btt__nest button',
+        ).find(enabled);
+      /** One move on the pieces: a waiting group onto its column, a take, or a trade. */
+      const pieceMove = async (template: string) => {
+        const pending = all('.ni-btt__tray [data-place-item]').find(enabled);
+        const col = pending?.dataset.placeItem?.replace('pending-', '');
+        if (pending && col) {
+          await userEvent.click(pending);
+          await tap(`[data-place-target="col-${col}"]`);
+          await settle(template);
+          return true;
+        }
+        const grab = all('[data-col] [data-place-item]').find(
+          (el) => el.getAttribute('aria-disabled') !== 'true',
+        );
+        if (grab && all('.ni-btt__nestpad').length > 0) {
+          await userEvent.click(grab);
+          await tap('.ni-btt__nestpad');
+          await settle(template);
+          return true;
+        }
+        return (await tradeUp(template, 'ones')) || (await tradeUp(template, 'tens'));
+      };
+      const cue = (c: 'next' | 'back') => one(`[data-cue="${c}"] button`);
+      const bad: string[] = [];
+      const played: string[] = [];
+      for (const [template, seed, from, to] of ROOMS) {
+        for (const last of ['pieces', 'answer', 'back', 'next', 'none'] as Last[]) {
+          for (const focus of ['piece', 'answer', 'step', 'nowhere'] as Focus[]) {
+            const { item } = await renderCase({ template, seed, mode: 'k', viewport: from });
+            const before = isSteps() ? 'two steps' : root()?.dataset.portrait ? 'column' : 'one';
+            const d = String(resultOf(item)).at(-1) ?? '0';
+            // The child's moves, the last one `last`; a digit typed first wherever it can be.
+            let ok = true;
+            if (isSteps()) {
+              if (last !== 'none') {
+                await toAnswer(template);
+                await pressPadKey(d);
+                await settle(template);
+                if (last === 'back' || last === 'pieces' || last === 'next') {
+                  await userEvent.click(cue('back'));
+                  await settle(template);
+                }
+                if (last === 'pieces') ok = await pieceMove(template);
+                if (last === 'next') {
+                  await userEvent.click(cue('next'));
+                  await settle(template);
+                }
+              }
+            } else {
+              if (last === 'back' || last === 'next') continue; // no steps to go between
+              if (last === 'answer') ok = await pieceMove(template);
+              if (last !== 'none') {
+                await pressPadKey(d);
+                await settle(template);
+              }
+              if (last === 'pieces') ok = await pieceMove(template);
+            }
+            if (!ok) {
+              bad.push(`${template} ${from}: no move on the pieces to make`);
+              continue;
+            }
+            const on = stepNow();
+            const typedBefore = on === 'pieces' ? null : typed();
+            const counts = JSON.stringify(matCounts());
+            // Where the focus is.
+            let target: HTMLElement | undefined;
+            if (focus === 'piece') target = pieceControl();
+            else if (focus === 'answer') target = all('.ni-pad__key[data-key="3"]')[0];
+            else if (focus === 'step') target = all('[data-cue] button')[0];
+            if (focus !== 'nowhere' && !target) continue; // not drawn in this state
+            if (target) target.focus();
+            else (document.activeElement as HTMLElement | null)?.blur();
+            const sel = target ? selectorOf(target) : null;
+            // The step the child is on, by their last move and then their focus.
+            let want: string =
+              last === 'answer' || last === 'next'
+                ? 'answer'
+                : last === 'none'
+                  ? on === 'answer'
+                    ? 'answer'
+                    : 'pieces'
+                  : 'pieces';
+            if (focus === 'answer') want = 'answer';
+            if (focus === 'piece' && on !== 'answer') want = 'pieces';
+            await setViewport(to);
+            await settle(template);
+            const after = isSteps() ? 'two steps' : root()?.dataset.portrait ? 'column' : 'one';
+            const at = `${template} ${from} (${before}, ${on}) → ${to} (${after}); last ${last}, focus ${focus}`;
+            played.push(at);
+            if (isSteps() && root()?.dataset.step !== want)
+              bad.push(`${at}: the ${root()?.dataset.step} step, not the ${want}`);
+            // The focus: on the same control wherever it is drawn; else nowhere in the widget.
+            const active = document.activeElement;
+            const again = sel ? all(sel)[0] : undefined;
+            if (focus === 'nowhere') {
+              if (active && root()?.contains(active))
+                bad.push(`${at}: focus moved to ${selectorOf(active) ?? active.className}`);
+            } else if (again && active !== again) {
+              bad.push(
+                `${at}: focus on ${active && root()?.contains(active) ? (selectorOf(active) ?? active.className) : 'nothing'}, not ${sel}`,
+              );
+            } else if (!again && active && root()?.contains(active) && active !== document.body) {
+              bad.push(`${at}: ${sel} gone, focus on ${selectorOf(active) ?? active.className}`);
+            }
+            // The work kept.
+            if (JSON.stringify(matCounts()) !== counts)
+              bad.push(`${at}: the mat ${JSON.stringify(matCounts())}, was ${counts}`);
+            if (typedBefore !== null) {
+              if (isSteps() && root()?.dataset.step === 'pieces') await toAnswer(template);
+              if (typed() !== typedBefore)
+                bad.push(`${at}: the answer ${typed()}, was ${typedBefore}`);
+            }
+          }
+        }
+      }
+      expect(played.length, 'cases played').toBeGreaterThan(60);
+      expect(bad).toEqual([]);
+    });
+
     it('a regroup’s disks in portrait: 26 px at least, each value 12 px at least', {
       timeout: 120_000,
     }, async () => {
