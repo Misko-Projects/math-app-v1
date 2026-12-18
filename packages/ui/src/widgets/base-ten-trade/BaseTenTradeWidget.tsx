@@ -59,6 +59,7 @@ import {
   BUDGET,
   COL_PAD,
   chooseSide,
+  chooseStepsLayout,
   chooseTradeRow,
   colInsets,
   digitsValue,
@@ -94,6 +95,7 @@ import {
   SEAM,
   SIDE_GAP,
   type SideLayout,
+  type StepsLayout,
   type StepsPlan,
   standingGroups,
   stateCaps,
@@ -893,10 +895,20 @@ function TradeMat({
   // Portrait's trade buttons: in a row over the columns, or in strips between them (chooseTradeRow),
   // chosen with the arrangement.
   const portraitRow = useRef(true);
+  // Kindergarten's two steps in landscape: the trade buttons in a row over the columns, and the
+  // answer step's read-only mat over the card, pad and "check", when that draws the pieces larger
+  // (layout.ts chooseStepsLayout), chosen with the steps.
+  const stepsLayout = useRef<StepsLayout>({ tradeRow: false, stack: false });
   // Three columns of disks may step with the algorithm too: it is the answer step's card (#35).
   const canStep =
     config.goal === 'compute' && Boolean(op) && config.thenAsk === true && (!showWork || disks);
-  const stepsFor = (budgetH: number, contentW: number, tradeRow = true): StepsPlan | null =>
+  const stepsFor = (
+    budgetH: number,
+    contentW: number,
+    tradeRow = true,
+    stack = false,
+    stepsAge: 'k' | 'g1-up' = age,
+  ): StepsPlan | null =>
     canStep && portraitRoom
       ? room && box.fullBareW > 0 && (showWork || box.fullW > 0) && box.checkIcon > 0
         ? planPortraitSteps({
@@ -923,16 +935,22 @@ function TradeMat({
           box.checkIcon > 0 &&
           contentW > 0
         ? planSteps({
-            age,
+            age: stepsAge,
             width: contentW,
             height: budgetH - 2 * ROOT_PAD_Y,
             base: baseCaps,
-            path,
+            // The row is planned for every state the item's own moves reach, in any order, as
+            // portrait's plans are (#263); the strips keep the expected path, as before. Three
+            // columns of disks need no states: their steps hold a full column in every place
+            // whatever the order (layout.ts planUnder), so a landscape mount builds none.
+            path: tradeRow && !baseCaps.disks ? reach() : path,
+            tradeRow,
+            stack,
             parts: {
               bare: { w: box.bareW, h: box.bareH },
               // The answer step's card with its longest answer typed (answerPlaces digits), or the
               // algorithm with its result row.
-              card: showWork ? workCardSize(places, age) : { w: box.widestW, h: box.widestH },
+              card: showWork ? workCardSize(places, stepsAge) : { w: box.widestW, h: box.widestH },
               button: box.checkIcon,
             },
           })
@@ -1083,12 +1101,49 @@ function TradeMat({
       fit.unit >= unitRange(baseCaps.disks).floor &&
       chosen.side.sideH <= budgetIn(planRoom) - 2 * ROOT_PAD_Y;
     arrangedFor.current = planRoom;
-    const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), box.main + GAP + box.side) : null;
+    const stepsW = box.main + GAP + box.side;
+    const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), stepsW, false) : null;
     // The steps are planned for the item; only a mat that has already outgrown them (splits made
     // in a larger room before it shrank, review round 2) keeps the scrolling layout instead.
     if (steps?.fits && stepsHold({ age, plan: steps, base: baseCaps, all: allPieces() })) {
-      arranged.current = 'steps';
-      return chosen;
+      // Kindergarten: the trade row and the stacked answer step too, taken when they draw the
+      // pieces larger (#263, evidence round 2: the 80 px strips took the columns' width, and the
+      // card's height the answer step's, leaving the room's height unused).
+      const other = (tradeRow: boolean, stack: boolean) => {
+        const st = stepsFor(budgetIn(planRoom), stepsW, tradeRow, stack);
+        return {
+          tradeRow,
+          stack,
+          plan:
+            st?.fits && stepsHold({ age, plan: st, base: baseCaps, all: allPieces() }) ? st : null,
+        };
+      };
+      const others =
+        age !== 'k'
+          ? []
+          : baseCaps.disks
+            ? [other(true, false), other(false, true), other(true, true)]
+            : [other(true, false)];
+      const layout = chooseStepsLayout(steps, others);
+      const unit =
+        others.find((o) => o.tradeRow === layout.tradeRow && o.stack === layout.stack)?.plan
+          ?.unit ?? steps.unit;
+      // Kindergarten's two steps with the disks at their floor whatever the layout (#263,
+      // evidence round 3: 1024 × 700, the algorithm beside the read-only mat): the room takes
+      // grade 1's sizes instead, as it did before #263, where they draw the disks larger. Grade
+      // 1's two steps are planned here with grade 1's algorithm card and kindergarten's other
+      // measured parts, which are no smaller than its own; grade 1 takes them, or one screen,
+      // whose disks are never under the floor. Blocks stay: grade 1 can draw them smaller than
+      // kindergarten's floor (MDA.10.t1, seed 4, at 960 × 768: 16 px against 18). Portrait, which
+      // reaches here only when its own column and steps do not fit, is left as it was.
+      const atFloor =
+        age === 'k' && !portraitRoom && baseCaps.disks && unit <= unitRange(baseCaps.disks).floor;
+      const g1 = atFloor ? stepsFor(budgetIn(planRoom), stepsW, false, false, 'g1-up') : null;
+      if (!(g1?.fits && g1.unit > unit)) {
+        arranged.current = 'steps';
+        stepsLayout.current = layout;
+        return chosen;
+      }
     }
     arranged.current = !fitsRoom ? 'tall' : chosen.side.problemInSide ? 'in-side' : 'usual';
     if (fitsRoom) return chosen;
@@ -1243,7 +1298,8 @@ function TradeMat({
         ? stepsFor(
             budget,
             box.side > 0 ? box.main + GAP + box.side : box.main,
-            side.portrait?.tradeRow === true,
+            side.portrait ? side.portrait.tradeRow === true : stepsLayout.current.tradeRow,
+            !side.portrait && stepsLayout.current.stack,
           )
         : null,
     [steps, budget, box, baseCaps, path, age, portraitRoom, room, side],
@@ -1273,9 +1329,10 @@ function TradeMat({
       ?.focus({ preventScroll: true });
   }, [step]);
   const spaceW = stepsPlan ? stepsPlan.matW : box.main > 0 ? box.main : 900;
-  // Portrait's column (one screen or two steps): the trade buttons stand in a row over the
-  // columns, so the columns have the mat's whole width (layout.ts SEAM, tradeRowHeight).
-  const tradeRow = side.portrait?.tradeRow === true;
+  // Portrait's column (one screen or two steps), or kindergarten's two steps in landscape
+  // (stepsRow): the trade buttons stand in a row over the columns, so the columns have the mat's
+  // whole width (layout.ts SEAM, tradeRowHeight).
+  const tradeRow = side.portrait?.tradeRow === true || stepsPlan?.tradeRow === true;
   const spaceH = stepsPlan ? stepsPlan.matH : side.spaceH;
   // One scale for the whole item. Portrait's one column (strips or the trade row) is chosen so every
   // state the item's own moves reach fits, in any order (`reach()`, layout.ts itemStates); landscape
@@ -2692,11 +2749,44 @@ function TradeMat({
           data-op={op?.op}
           data-arrange="steps"
           data-under="true"
+          data-stack={under.stack ? 'true' : undefined}
           data-orient={orient}
           data-step={step}
           style={handRootStyle}
         >
-          {answering ? (
+          {answering && under.stack ? (
+            // Kindergarten's stacked answer step (UnderPlan.stack, #263): the read-only mat
+            // across the top, centred; under it one centred group, the problem or the algorithm
+            // with Back under it, the 4 × 3 pad and "check", level with the pad's bottom row.
+            <div
+              ref={mainRef}
+              className="ni-btt__main ni-btt__steps ni-btt__ssteps"
+              style={{
+                gridTemplateRows: `${under.matH}px ${under.stack.groupH}px`,
+              }}
+            >
+              <div className="ni-btt__stepsmat">{readMat}</div>
+              <div
+                className="ni-btt__sgroup"
+                data-step="answer"
+                style={{ width: under.stack.groupW, height: under.stack.groupH }}
+              >
+                <div className="ni-btt__scard">
+                  {showWork ? work : problemCard(true)}
+                  {stepButton('pieces')}
+                </div>
+                <NumberPadKeys
+                  onKey={onKey}
+                  onEnter={submit}
+                  disabled={!interactive}
+                  highlighted={pressedKey}
+                  shape="4x3"
+                  compact
+                />
+                {check}
+              </div>
+            </div>
+          ) : answering ? (
             <div
               ref={mainRef}
               className="ni-btt__main ni-btt__steps"

@@ -13,14 +13,19 @@ import {
   type AgeMode,
   answerCardH,
   answerPlaces,
+  chooseStepsLayout,
   chooseTradeRow,
   growCaps,
   itemFit,
   itemStates,
+  type MatState,
+  pathStates,
   planCaps,
   planMat,
   planPortraitSteps,
+  planSteps,
   portraitLayout,
+  STEPS_GAIN,
   stateCaps,
   stepsCaps,
   stepsHold,
@@ -463,5 +468,131 @@ describe('the item’s scale holds in every state its own moves reach', () => {
       taken: hto(0),
     };
     expect(drawnUnit(c, tensFirst, { ...room, unit, tradeRow: false })).toBe(unit);
+  });
+});
+
+/**
+ * Kindergarten's two steps in landscape (#263, evidence round 2, S11 and S12): the layouts the widget
+ * offers besides the strips with the answer step's mat beside the card (the trade row; for three
+ * columns of disks the stacked answer step, alone or with the row), each when it fits and holds
+ * every piece, and the one chooseStepsLayout takes.
+ */
+function landscapeSteps(c: Config, width: number, height: number, states: readonly MatState[]) {
+  const age = 'k' as const;
+  const base = planCaps(c);
+  const places = answerPlaces(c);
+  const card = c.showAlgorithm ? workCardSize(places, age) : { w: 330, h: answerCardH(age) };
+  // The bare problem as the widget measures it at 1024 × 768 (153 px), "check" at 80 px.
+  const parts = { bare: { w: 153, h: answerCardH(age) }, card, button: 80 };
+  const all = { ...c.start };
+  if (c.operation?.op === '+') for (const k of COLS) all[k] += c.operation.operand[k];
+  const plan = (tradeRow: boolean, stack: boolean, path: readonly MatState[]) => {
+    const p = planSteps({ age, width, height, base, path, parts, tradeRow, stack });
+    return p.fits && stepsHold({ age, plan: p, base, all }) ? p : null;
+  };
+  // The strips keep the expected path, as before; the others plan for every order of moves.
+  const strips = plan(false, false, pathStates(c));
+  if (!strips) return null;
+  const others = [
+    { tradeRow: true, stack: false, plan: plan(true, false, states) },
+    ...(base.disks
+      ? [
+          { tradeRow: false, stack: true, plan: plan(false, true, states) },
+          { tradeRow: true, stack: true, plan: plan(true, true, states) },
+        ]
+      : []),
+  ];
+  return { strips, others, chosen: chooseStepsLayout(strips, others) };
+}
+
+/** K landscape rooms around those the row and the stacked step change (stepsW, steps height). */
+const LAND_W = [850, 914, 1002, 1070, 1170, 1256, 1330];
+const LAND_H = [454, 490, 522, 554, 574, 654];
+
+describe('kindergarten’s landscape steps hold in every state the item’s own moves reach', () => {
+  const computes = ITEMS.filter((c) => c.goal === 'compute');
+  const walked = new Map(computes.map((c) => [c, reach(c)]));
+  const states = new Map(computes.map((c) => [c, itemStates(c)]));
+  // A mat planned once is checked once: many rooms plan the same mat for an item.
+  const checked = new Map<string, string[]>();
+  const seen = new Set<string>();
+  for (const showAlgorithm of [true, false]) {
+    for (const width of LAND_W) {
+      it(`${showAlgorithm ? 'the algorithm' : 'the problem card'}, ${width} px wide: the row and the stacked step, wherever offered`, () => {
+        const misses: string[] = [];
+        for (const height of LAND_H) {
+          for (const item of computes) {
+            const c = { ...item, showAlgorithm };
+            const l = landscapeSteps(c, width, height, states.get(item) as MatState[]);
+            if (!l) continue;
+            for (const o of l.others) {
+              if (!o.plan) continue;
+              const how = `${o.tradeRow ? 'row' : 'strips'}${o.stack ? ' stack' : ''}`;
+              seen.add(how);
+              const room = {
+                age: 'k' as const,
+                width: o.plan.matW,
+                height: o.plan.matH,
+                unit: o.plan.unit,
+                tradeRow: o.tradeRow,
+              };
+              const k = `${name(item)} ${JSON.stringify(room)}`;
+              if (!checked.has(k)) {
+                const off: string[] = [];
+                for (const s of walked.get(item) as S[]) {
+                  const u = drawnUnit(c, s, room, true);
+                  if (u !== room.unit) off.push(`${room.unit} → ${u} at ${key(s)}`);
+                }
+                checked.set(k, off);
+              }
+              for (const m of checked.get(k) as string[])
+                misses.push(`${name(c)} ${width}×${height} ${how}: ${m}`);
+            }
+          }
+        }
+        expect(misses).toEqual([]);
+      });
+    }
+  }
+
+  it('every layout is offered somewhere in the sweep above, so each is checked', () => {
+    expect([...seen].sort()).toEqual(['row', 'row stack', 'strips stack']);
+  });
+
+  it('the layout taken: the largest pieces, at least STEPS_GAIN larger than the strips', () => {
+    const at = (unit: number | null, tradeRow: boolean, stack: boolean) => ({
+      tradeRow,
+      stack,
+      plan: unit === null ? null : { unit },
+    });
+    const strips = { unit: 31 };
+    const none = { tradeRow: false, stack: false };
+    // A tie keeps the strips with the mat beside the card.
+    expect(chooseStepsLayout(strips, [at(31, true, false), at(31, false, true)])).toEqual(none);
+    expect(chooseStepsLayout(strips, [at(null, true, false), at(30, false, true)])).toEqual(none);
+    const gain = 31 + STEPS_GAIN;
+    expect(chooseStepsLayout(strips, [at(gain, true, false)])).toEqual({
+      tradeRow: true,
+      stack: false,
+    });
+    if (STEPS_GAIN > 1)
+      expect(chooseStepsLayout(strips, [at(gain - 1, true, false)])).toEqual(none);
+    // Among equals the first listed: the row before the stacked step.
+    expect(
+      chooseStepsLayout(strips, [at(33, true, false), at(33, false, true), at(33, true, true)]),
+    ).toEqual({ tradeRow: true, stack: false });
+    expect(
+      chooseStepsLayout(strips, [at(32, true, false), at(33, false, true), at(33, true, true)]),
+    ).toEqual({ tradeRow: false, stack: true });
+  });
+
+  it('K 791 + 199 at 1024 × 768 (S11, S12): 26 px with the strips, 34 with the row and the stacked step', () => {
+    // The room the widget plans at 1024 × 768: 914 px across, 522 tall. Grade 1's sizes (main) drew
+    // this item at 31 px; the row alone keeps 26, the stacked step alone 31.
+    const c = compute(791, '+', 199);
+    const l = landscapeSteps(c, 914, 522, itemStates(c));
+    expect(l?.strips.unit).toBe(26);
+    expect(l?.others.map((o) => o.plan?.unit ?? null)).toEqual([26, 31, 34]);
+    expect(l?.chosen).toEqual({ tradeRow: true, stack: true });
   });
 });

@@ -749,6 +749,11 @@ describe.runIf(SEEDS.includes(1))(
         ['MDA.08.t1', 1, '960x600', '1280x800'], // two steps → one screen
         ['MDA.08.t1', 1, PORTRAIT_VIEWPORT, '1280x800'], // the column → one screen
         ['MDA.08.t1', 1, '1280x800', PORTRAIT_VIEWPORT], // one screen → the column
+        // Evidence round 3: K's landscape steps with the trade row and the stacked answer step.
+        ['MDA.07.t1', 1, PORTRAIT_VIEWPORT, '1024x768'], // the column → the row, stacked
+        ['MDA.07.t1', 1, '1024x768', PORTRAIT_VIEWPORT], // the row, stacked → the column
+        ['MDA.07.t1', 1, '1024x768', '1280x800'], // the row, stacked → the strips (a re-plan)
+        ['MDA.07.t1', 1, '1024x700', '1024x768'], // grade 1's sizes → the row, stacked
       ] as const;
       type Last = 'pieces' | 'answer' | 'back' | 'next' | 'none';
       // `trade`: a trade button the child can press (in the column's trade row, or a strip).
@@ -1333,6 +1338,76 @@ function showWithDemo(item: GeneratedItem, ageMode: AgeMode, demo: WidgetDemo) {
 }
 
 /** A case's item (the harness's own generator: seed and template, no difficulty target). */
+/** The smallest disc drawn on the mat or the read-only mat, px (its unit). */
+const discUnit = () =>
+  Math.min(
+    ...all('.ni-btt__mat [data-piece], .ni-btt__readmat [data-piece]').map(
+      (p) => p.getBoundingClientRect().width,
+    ),
+  );
+
+/**
+ * Kindergarten's stacked answer step (#263, evidence round 3), read on the answer step:
+ * - the read-only discs at the pieces step's unit (`pieceUnit`), above the 26 px floor;
+ * - the 4 × 3 pad, every key, Back and "check" 80 px;
+ * - the card (Back under it), the keys and "check" one group centred in the stage within 8 px, as
+ *   is the read-only mat over it, the group 12 px or more under the mat;
+ * - the card, the keys and "check" 12 px apart, "check" level with the pad's bottom row, Back
+ *   level with the card group's bottom.
+ */
+function stackedFindings(at: string, pieceUnit: number): string[] {
+  const bad: string[] = [];
+  const stage = stageEl();
+  const read = discUnit();
+  if (Math.abs(read - pieceUnit) > 0.5)
+    bad.push(
+      `${at}: read-only discs ${read.toFixed(1)} px, the pieces step's ${pieceUnit.toFixed(1)}`,
+    );
+  if (read <= DISK_FLOOR + 0.5)
+    bad.push(`${at}: read-only discs ${read.toFixed(1)} px, at the floor`);
+  if (all('.ni-pad')[0]?.dataset.shape !== '4x3') bad.push(`${at}: the pad is not 4 × 3`);
+  const middle = stage ? centreX(stage.getBoundingClientRect()) : 0;
+  const card = one('.ni-btt__scard').getBoundingClientRect();
+  const keys = union(all('.ni-pad__key'));
+  const back = one('[data-cue="back"] button').getBoundingClientRect();
+  const check = one('.ni-btt__checkwrap button').getBoundingClientRect();
+  const mat = one('.ni-btt__readmat').getBoundingClientRect();
+  const group = union([
+    one('.ni-btt__scard'),
+    ...all('.ni-pad__key'),
+    one('.ni-btt__checkwrap button'),
+  ]);
+  for (const [name, r] of [
+    ['the group', group],
+    ['the read-only mat', mat],
+  ] as const) {
+    if (Math.abs(centreX(r) - middle) > CENTRE)
+      bad.push(`${at}: ${name} ${(centreX(r) - middle).toFixed(1)} px off the stage's centre`);
+  }
+  for (const [name, r] of [
+    ['Back', back],
+    ['check', check],
+    ...all('.ni-pad__key').map((k) => [`key ${k.dataset.key}`, k.getBoundingClientRect()] as const),
+  ] as const) {
+    if (Math.min(r.width, r.height) < 80 - 0.5)
+      bad.push(`${at}: ${name} ${r.width.toFixed(1)} × ${r.height.toFixed(1)} px`);
+  }
+  if (keys.left - card.right < GAP - 0.5 || check.left - keys.right < GAP - 0.5)
+    bad.push(`${at}: the card, the keys and check closer than 12 px`);
+  if (group.top - mat.bottom < GAP - 0.5) bad.push(`${at}: the group closer than 12 px to the mat`);
+  if (Math.abs(check.bottom - keys.bottom) > 6)
+    bad.push(`${at}: check ${(check.bottom - keys.bottom).toFixed(1)} px off the pad's bottom row`);
+  // A button's ledge (its drawn edge, `margin-bottom: var(--ledge)`) is part of what the eye sees.
+  const ledge = Number.parseFloat(
+    getComputedStyle(one('[data-cue="back"] button')).marginBottom || '0',
+  );
+  if (back.top < card.top || Math.abs(back.bottom + ledge - card.bottom) > 1)
+    bad.push(
+      `${at}: Back ${(back.bottom + ledge - card.bottom).toFixed(1)} px off the card group's bottom`,
+    );
+  return bad;
+}
+
 /**
  * Whether the focus ring's band (outline-offset 4 px, 4 px wide) is `color` on the left and on the
  * right of `r`, read from a screenshot of the page: at five heights down the middle half of each
@@ -1424,12 +1499,23 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     expect(least).toBeGreaterThanOrEqual(GAP - 0.5);
   });
 
-  it('kindergarten at 1024 × 768: the answer step’s pad six keys over five, every part 80 px, centred', {
+  it('kindergarten at 1024 × 768: the answer step’s pad six keys over five, or the stacked step, every part 80 px, centred', {
     timeout: 300_000,
   }, async () => {
     // Evidence round 1 (S12): the pad stood from the left, "check" and Back over it. Now the keys
     // and the pair of Back (on the pad's left) and "check" (on its right) are centred in the stage
     // within 8 px, the buttons level with the pad's bottom row, 12 px from it.
+    // Evidence round 3 (#263, round 2's S11 and S12): three columns of disks there take the stacked
+    // answer step instead (layout.ts chooseStepsLayout), which draws their discs larger. Each item's
+    // layout at seed 1 is fixed here; another seed (VITE_FIT_SEEDS) is checked by the layout it
+    // draws.
+    const STACKED: Record<string, boolean> = {
+      'MDA.03.t1': false,
+      'MDA.07.t1': true,
+      'MDA.18.t2': true,
+      'MDA.21.t1': true,
+      'MDA.08.t1': false,
+    };
     const bad: string[] = [];
     let answered = 0;
     for (const template of ['MDA.03.t1', 'MDA.07.t1', 'MDA.18.t2', 'MDA.21.t1', 'MDA.08.t1']) {
@@ -1439,11 +1525,19 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
         if (root()?.dataset.age) bad.push(`${at}: grade 1's sizes`);
         bad.push(...findings(m).map((f) => `${at} first: ${f}`));
         if (all('[data-cue="next"] button').length === 0) continue;
+        const stacks = seed === 1 ? STACKED[template] : root()?.dataset.stack === 'true';
+        if ((root()?.dataset.stack === 'true') !== stacks)
+          bad.push(`${at}: ${stacks ? 'not stacked' : 'stacked, not the 6 × 2 pad'}`);
+        const pieceUnit = discUnit();
         await toAnswer(template);
         answered += 1;
         const stage = stageEl();
         const item = itemOfCase(template, seed);
         bad.push(...findings(measureScreen(stage, item, 'k')).map((f) => `${at} answer: ${f}`));
+        if (stacks) {
+          bad.push(...stackedFindings(at, pieceUnit));
+          continue;
+        }
         if (all('.ni-pad')[0]?.dataset.shape !== 'rows') bad.push(`${at}: the pad is not 6 × 2`);
         const middle = stage ? centreX(stage.getBoundingClientRect()) : 0;
         const keys = union(all('.ni-pad__key'));
@@ -1475,6 +1569,72 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     expect(answered, 'answer steps played').toBeGreaterThanOrEqual(5);
     expect(bad).toEqual([]);
   });
+  it('kindergarten’s stacked answer step: the read-only mat over one centred group, every part 80 px', {
+    timeout: 300_000,
+  }, async () => {
+    // Evidence round 2 (S11, S12): at 1024 × 768 the algorithm beside the read-only mat held the
+    // discs at 26 px. Three columns of disks now take the trade row and the stacked answer step
+    // where that draws them larger (layout.ts chooseStepsLayout): the mat across the top, then the
+    // algorithm with Back under it, the 4 × 3 pad and "check", one group centred in the stage within
+    // 8 px, 12 px apart, "check" level with the pad's bottom row, nothing outside, nothing scrolled.
+    const bad: string[] = [];
+    let stacked = 0;
+    for (const [template, viewport, least] of [
+      ['MDA.07.t1', '1024x768', 34],
+      ['MDA.21.t1', '1024x768', 34],
+      ['MDA.07.t1', '1112x820', 44],
+    ] as const) {
+      const { m } = await renderCase({ template, seed: 1, mode: 'k', viewport });
+      const at = `${template} ${viewport}`;
+      bad.push(...findings(m).map((f) => `${at} first: ${f}`));
+      if (root()?.dataset.age) bad.push(`${at}: grade 1's sizes`);
+      if (root()?.dataset.stack !== 'true') {
+        bad.push(`${at}: not stacked`);
+        continue;
+      }
+      const pieceUnit = discUnit();
+      if (pieceUnit < least - 0.5)
+        bad.push(`${at}: discs ${pieceUnit.toFixed(1)} px, not ${least}`);
+      await toAnswer(template);
+      stacked += 1;
+      bad.push(
+        ...findings(measureScreen(stageEl(), itemOfCase(template, 1), 'k')).map(
+          (f) => `${at} answer: ${f}`,
+        ),
+      );
+      bad.push(...stackedFindings(at, pieceUnit));
+    }
+    expect(stacked, 'stacked answer steps played').toBe(3);
+    expect(bad).toEqual([]);
+  });
+
+  it('kindergarten at 1024 × 700, the algorithm: grade 1’s sizes where its own would hold the floor', {
+    timeout: 120_000,
+  }, async () => {
+    // Evidence round 3: neither the row nor the stacked step lifts 176 + 86's discs off the 26 px
+    // floor there (the stacked step does not fit the height; the read-only mat beside the algorithm
+    // caps the unit). The room keeps grade 1's sizes, as before #263: 31 px discs, 64 px controls.
+    for (const target of [undefined, 99] as const) {
+      const base = itemOf({ template: 'MDA.07.t1', seed: 1 });
+      const item =
+        target === undefined
+          ? base
+          : engine.generateItem(content.store.graph.templates['MDA.07.t1'] as ItemTemplate, 1, {
+              difficulty: target,
+            });
+      await setViewport('1024x700');
+      show(item, 'k');
+      await settle('MDA.07.t1');
+      const at = `target ${target ?? 'none'}`;
+      expect(root()?.dataset.age, at).toBe('g1-up');
+      expect(root()?.dataset.arrange, at).toBe('steps');
+      const disk = Math.min(
+        ...all('.ni-btt__mat [data-piece]').map((p) => p.getBoundingClientRect().width),
+      );
+      expect(disk, at).toBeGreaterThan(DISK_FLOOR + 0.5);
+    }
+  });
+
   it('landscape: a trade button’s focus ring is drawn whole on both sides, in both strips', {
     timeout: 120_000,
   }, async () => {

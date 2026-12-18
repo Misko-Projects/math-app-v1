@@ -456,7 +456,6 @@
   position: relative;
   z-index: 2;
 }
-
 /*
  * Portrait's trade row (#263, layout.ts tradeRowHeight): the columns take the mat's width, SEAM
  * apart (the grid's column gap shows the wood), and the trade buttons stand over the headers, each
@@ -1175,6 +1174,34 @@ button.ni-btt__box:focus-visible {
 }
 .ni-btt__padline[data-flank="true"] > .ni-pad {
   flex: none;
+}
+/*
+ * Kindergarten's stacked answer step (UnderPlan.stack, #263): the read-only mat across the top and,
+ * ROW_GAP under it, one group: the problem or the algorithm with Back under it, the 4 × 3 pad and
+ * "check", SIDE_GAP apart, all ending level with the pad's bottom row; both centred in the widget.
+ * Row heights and the group's size arrive inline.
+ */
+.ni-btt__ssteps {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.ni-btt__sgroup {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1;
+  align-items: flex-end;
+  /* SIDE_GAP (layout.ts). */
+  gap: 12px;
+  --target-big: var(--target-min);
+}
+.ni-btt__sgroup > * {
+  flex: none;
+}
+.ni-btt__scard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 .ni-btt__readmat {
   display: grid;
