@@ -695,6 +695,12 @@ function TradeMat({
   /** What the live region says after the child's Next or Back (once per change). */
   const [stepSaid, setStepSaid] = useState('');
   const stepFocus = useRef<'answer' | 'mat' | null>(null);
+  /**
+   * The step the child's last move belongs to (#263): Next, a pad key or an answer box is the
+   * answer; Back, or anything done on the mat, the pieces. Two steps always show it, whatever
+   * arrangements a turn passes through on the way there (review rounds 1 to 3).
+   */
+  const lastWork = useRef<'pieces' | 'answer' | null>(null);
   /** With the algorithm, its card ("Your work") is named on the first Next only. */
   const saidWritten = useRef(false);
 
@@ -1113,22 +1119,13 @@ function TradeMat({
     () => (steps ? stepsFor(budget, box.side > 0 ? box.main + GAP + box.side : box.main) : null),
     [steps, budget, box, baseCaps, path, age, portraitRoom, room],
   );
-  // A room that turns (or shrinks) into the two steps while the child is answering (a pad key or
-  // "check" focused, or the answer begun) opens on the answer step: the answer stays in view and
-  // the focus goes back to the same control (above). Else the pieces step, as on a first screen.
-  // Only a chosen arrangement counts: a turn's first commit, before the new room is measured, has
-  // none, and must not make a child already in two steps (on the pieces after Back, say) look new
-  // to them (review round 2).
-  const wasSteps = useRef(steps);
+  // Two steps show the step of the child's last move (lastWork): a room that turns or shrinks into
+  // them while the child is answering opens on the answer, the answer in view and the focus back on
+  // the same control (above); a child who went Back to the pieces stays on them. Before any move,
+  // the pieces, as on a first screen.
   useLayoutEffect(() => {
-    if (arranged.current === null) return;
-    const was = wasSteps.current;
-    wasSteps.current = steps;
-    if (!steps || was || step === 'answer') return;
-    const had = hadFocus.current;
-    const answering = had !== null && !had.el.isConnected;
-    const begun = answerInWork ? digits.some((d) => d !== null) : text !== '';
-    if (answering || begun) setStep('answer');
+    const want = lastWork.current;
+    if (steps && want !== null && step !== want) setStep(want);
   });
   // The child's Next hands the focus to the answer box, Back to the mat (06 §6).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
@@ -1318,6 +1315,7 @@ function TradeMat({
     ghosts: ((sources: Box[], dests: Box[]) => Ghost[]) | null,
     flashOn: string[],
   ) => {
+    lastWork.current = 'pieces';
     setTouched(true);
     setGrab({});
     if (reduced || !ghosts || sources.some((b) => b === null)) {
@@ -1549,6 +1547,7 @@ function TradeMat({
 
   const onKey = (key: PadKey) => {
     if (!interactive || key === '.') return;
+    lastWork.current = 'answer';
     trace('tap', `key-${key}`);
     setInvite(null);
     if (!answerInWork) {
@@ -1570,6 +1569,7 @@ function TradeMat({
 
   const onBoxTap = (p: number) => {
     if (!interactive) return;
+    lastWork.current = 'answer';
     trace('tap', `digit-${placeId(p)}`);
     setInvite(null);
     setActiveBox(p);
@@ -1607,7 +1607,10 @@ function TradeMat({
       setDemoBusy(true);
       setInvite(null);
       // In a short room the demo shows the step its action is on (nothing traced or focused).
-      if (arranged.current === 'steps') setStep(answerOp(action.op) ? 'answer' : 'pieces');
+      if (arranged.current === 'steps') {
+        lastWork.current = answerOp(action.op) ? 'answer' : 'pieces';
+        setStep(lastWork.current);
+      }
       try {
         if (action.op === 'trade') {
           const from = columnArg(action.args?.from);
@@ -1707,7 +1710,8 @@ function TradeMat({
     invite: (action) => {
       // An invited control is on screen: its step is shown.
       if (action && arranged.current === 'steps') {
-        setStep(answerOp(action.op) ? 'answer' : 'pieces');
+        lastWork.current = answerOp(action.op) ? 'answer' : 'pieces';
+        setStep(lastWork.current);
       }
       setInvite(action);
     },
@@ -2265,6 +2269,7 @@ function TradeMat({
         : matLabel,
     );
     setInvite(null);
+    lastWork.current = to;
     setStep(to);
   };
 

@@ -517,31 +517,42 @@ describe.runIf(SEEDS.includes(1))(
     it('a turn keeps the pieces step a child went Back to, the answer kept for Next', {
       timeout: 120_000,
     }, async () => {
-      // MDA.07.t1 seed 4 in kindergarten: two steps in portrait and at 1280 × 800. A digit typed,
-      // then Back to the pieces: the turn keeps the child on the pieces (review round 2).
+      // MDA.07.t1 seed 4 in kindergarten: two steps in portrait, at 1280 × 800 and at 960 × 600
+      // (there with grade 1's sizes, which the turn to portrait gives back). A digit typed, then
+      // Back to the pieces: the turn keeps the child on the pieces (review rounds 2 and 3). And
+      // Next before the turn keeps the answer step.
       const template = 'MDA.07.t1';
-      const { item } = await renderCase({
-        template,
-        seed: 4,
-        mode: 'k',
-        viewport: PORTRAIT_VIEWPORT,
-      });
-      expect(root()?.dataset.arrange, 'two steps in portrait').toBe('steps');
-      await toAnswer(template);
-      const d = String(resultOf(item)).at(-1) ?? '0';
-      await pressPadKey(d);
-      await settle(template);
-      const want = typed();
-      await tap('[data-cue="back"] button');
-      await settle(template);
-      expect(root()?.dataset.step, 'Back to the pieces').toBe('pieces');
-      await setViewport('1280x800');
-      await settle(template);
-      expect(root()?.dataset.arrange, 'two steps at 1280x800').toBe('steps');
-      expect(root()?.dataset.step, 'still the pieces after the turn').toBe('pieces');
-      expect(all('.ni-btt__mat').length, 'the mat in view').toBeGreaterThan(0);
-      await toAnswer(template);
-      expect(typed(), 'the answer kept').toBe(want);
+      const bad: string[] = [];
+      for (const [from, to] of [
+        [PORTRAIT_VIEWPORT, '1280x800'],
+        ['960x600', PORTRAIT_VIEWPORT],
+        [PORTRAIT_VIEWPORT, '960x600'],
+      ] as const) {
+        for (const last of ['back', 'next'] as const) {
+          const at = `${from} → ${to}, ${last} last`;
+          const { item } = await renderCase({ template, seed: 4, mode: 'k', viewport: from });
+          if (root()?.dataset.arrange !== 'steps') bad.push(`${at}: not two steps at ${from}`);
+          await toAnswer(template);
+          const d = String(resultOf(item)).at(-1) ?? '0';
+          await pressPadKey(d);
+          await settle(template);
+          const want = typed();
+          if (last === 'back') {
+            await tap('[data-cue="back"] button');
+            await settle(template);
+          }
+          const step = last === 'back' ? 'pieces' : 'answer';
+          if (root()?.dataset.step !== step) bad.push(`${at}: the ${root()?.dataset.step} step`);
+          await setViewport(to);
+          await settle(template);
+          if (root()?.dataset.arrange !== 'steps') bad.push(`${at}: not two steps at ${to}`);
+          if (root()?.dataset.step !== step)
+            bad.push(`${at}: the ${root()?.dataset.step} step after the turn`);
+          await toAnswer(template);
+          if (typed() !== want) bad.push(`${at}: the answer shows ${typed()}, not ${want}`);
+        }
+      }
+      expect(bad).toEqual([]);
     });
 
     it('a regroup’s disks in portrait: 26 px at least, each value 12 px at least', {
