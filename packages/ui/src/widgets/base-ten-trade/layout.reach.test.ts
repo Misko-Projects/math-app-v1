@@ -287,6 +287,16 @@ describe('the item’s scale holds in every state its own moves reach', () => {
         });
         expect(all.has(k), `${name(c)}: ${k}`).toBe(true);
       }
+      // And every one of them (review round 14): the plans are checked against the walk's states,
+      // so itemStates holds exactly those, none missing.
+      expect(
+        new Set(
+          states.map((s) =>
+            key({ mat: s.mat, pending: s.pending ?? hto(0), taken: s.taken ?? hto(0) }),
+          ),
+        ),
+        name(c),
+      ).toEqual(all);
     }
   });
 
