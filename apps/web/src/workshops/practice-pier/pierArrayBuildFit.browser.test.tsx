@@ -574,6 +574,11 @@ async function playSequence(viewport: string, mode: AgeMode) {
   const up = padButton('up');
   await press(template, up);
   state('one row taken away', BOARD_SIDE - 1, BOARD_SIDE, up);
+  // The note clears with the next step on its own: the board and the controls stay put.
+  expect(
+    widget()?.querySelector('.ni-work__note')?.textContent?.trim() ?? '',
+    'the limit note cleared',
+  ).toBe('');
   const left = padButton('left');
   await press(template, left);
   state('a column taken away', BOARD_SIDE - 1, BOARD_SIDE - 1, left);
