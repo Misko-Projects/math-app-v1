@@ -1,7 +1,13 @@
 import type { WidgetConfig } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
-import { clearSpies, type SpyAudio, spyAudio } from '../../test-support/storyHelpers';
+import {
+  clearSpies,
+  expectTargetGaps,
+  expectTargetSize,
+  type SpyAudio,
+  spyAudio,
+} from '../../test-support/storyHelpers';
 import {
   clickAt,
   enterNumber,
@@ -24,7 +30,8 @@ import {
 } from '../../test-support/widgetStory';
 import { createDemoController, UnsupportedWidgetOpError, type WidgetDemo } from '../demo';
 import type { ConfigFor } from '../types';
-import type { WidgetHostProps } from '../WidgetHost';
+import { WidgetHost, type WidgetHostProps } from '../WidgetHost';
+import { MIN_PITCH } from './layout';
 
 /**
  * `array-build` (03 §5.5): a rows × cols array of sprites. Build modes show the board with its
@@ -768,5 +775,148 @@ export const DemoUnsupportedOp: Story = {
     await expect(demoUnsupported.play({ op: 'fill-group' })).rejects.toBeInstanceOf(
       UnsupportedWidgetOpError,
     );
+  },
+};
+
+// ---------- portrait: one column (06 §1: 800 × 1280; #266) ----------
+
+/** MUL.18.t1's fullest item: 5 rows of 9 asked, built on the 10 × 10 board (ARRAY_SIDE_MAX). */
+const fullest: Config = { ...base, mode: 'build-dims', maxRows: 10, maxCols: 10, rows: 5, cols: 9 };
+
+/**
+ * The Practice Pier's widget area at 800 × 1280 as the pier measures it: 698 × 1038 in grade 1+
+ * inside the frame and padding. Local to these stories (`inArea` names the landscape areas).
+ */
+const PORTRAIT_AREA = { width: 752, height: 1092 } as const;
+const inPortrait = (args: WidgetHostProps) => (
+  <div
+    className="story-widget-area"
+    data-area-size="portrait"
+    style={{
+      ...PORTRAIT_AREA,
+      maxWidth: 'none',
+      justifySelf: 'center',
+      marginInline: `min(0px, calc((100% - ${PORTRAIT_AREA.width}px) / 2))`,
+      boxSizing: 'border-box',
+      display: 'grid',
+      overflow: 'auto',
+      padding: 24,
+      border: '3px solid var(--color-sand-deep)',
+      borderRadius: 'var(--radius-card)',
+      background: 'var(--color-sand)',
+      boxShadow: 'var(--shadow-soft)',
+    }}
+  >
+    <WidgetHost {...args} />
+  </div>
+);
+
+const centreX = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return (r.left + r.right) / 2;
+};
+
+/**
+ * Where the board's cells are in the area and how far apart: the grid's anchor corner and its
+ * pitch. Measured from the area's corner, since the area is taller than the story's window and a
+ * focused control scrolls the window.
+ */
+const gridAt = (root: HTMLElement) => {
+  const cells = q(root, '.ni-abw__cells').getBoundingClientRect();
+  const area = (root.closest('.story-widget-area') as HTMLElement).getBoundingClientRect();
+  return {
+    left: cells.left - area.left,
+    top: cells.top - area.top,
+    pitch: Number.parseFloat(q(root, '.ni-abw__grid').style.backgroundSize),
+  };
+};
+
+/**
+ * Portrait, the build step: the board across the top, the pad under it, Check under the pad and
+ * centred on it within 8 px; nothing scrolls; every control at the 64 px target, 12 px apart.
+ */
+async function expectPortraitBuild(canvasElement: HTMLElement, root: HTMLElement) {
+  blur();
+  await expect(root).toHaveAttribute('data-portrait', 'true');
+  const area = canvasElement.querySelector('.story-widget-area') as HTMLElement;
+  await expect(area.scrollHeight, 'the area does not scroll down').toBeLessThanOrEqual(
+    area.clientHeight + 1,
+  );
+  await expect(area.scrollWidth, 'the area does not scroll across').toBeLessThanOrEqual(
+    area.clientWidth + 1,
+  );
+  const b = board(root).getBoundingClientRect();
+  const work = q(root, '.ni-work');
+  const w = work.getBoundingClientRect();
+  const check = stepButton(root, 'check');
+  const c = check.getBoundingClientRect();
+  await expect(w.top - b.bottom, 'the pad under the board').toBeGreaterThanOrEqual(11.5);
+  await expect(c.top - w.bottom, 'Check under the pad').toBeGreaterThanOrEqual(11.5);
+  await expect(Math.abs(centreX(check) - centreX(work)), 'Check centred').toBeLessThanOrEqual(8);
+  const a = area.getBoundingClientRect();
+  await expect(b.width / (a.width - 54), "the board spends the area's width").toBeGreaterThan(0.75);
+  const controls = [...padButtons(root), check];
+  for (const el of controls) await expectTargetSize(el, 'g1-up');
+  await expectTargetGaps(controls);
+}
+
+/**
+ * Portrait at the fullest array (#266): the 10 × 10 board built full over the pad and Check, a
+ * row away, a column away and back, then the asked 5 × 9. The counters keep one pitch and the
+ * grid its corner at every step; the arrow just pressed keeps the focus; Tab goes down the column.
+ */
+export const PortraitFullestArray: Story = {
+  args: { config: fullest },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const start = gridAt(root);
+    await expect(start.pitch, 'the counters larger than the landscape floor').toBeGreaterThan(
+      MIN_PITCH,
+    );
+    const steady = async (what: string) => {
+      const now = gridAt(root);
+      await expect(Math.abs(now.left - start.left), `${what}: the grid's left`).toBeLessThan(0.5);
+      await expect(Math.abs(now.top - start.top), `${what}: the grid's top`).toBeLessThan(0.5);
+      await expect(now.pitch, `${what}: the pitch`).toBe(start.pitch);
+    };
+    await clickAt(cellPoint(root, 9, 9).x, cellPoint(root, 9, 9).y);
+    await expectShown(root, 10, 10);
+    await expectPortraitBuild(canvasElement, root);
+    await expectCountable(board(root));
+    await expectAligned(root);
+    await steady('10 × 10');
+    // Keyboard: the arrows, then Check, as they stand down the column.
+    pad(root, 'up').focus();
+    const order = [document.activeElement];
+    for (let i = 0; i < 4; i += 1) {
+      await userEvent.tab();
+      order.push(document.activeElement);
+    }
+    await expect(order).toEqual([
+      pad(root, 'up'),
+      pad(root, 'left'),
+      pad(root, 'down'),
+      pad(root, 'right'),
+      stepButton(root, 'check'),
+    ]);
+    await userEvent.click(pad(root, 'up'));
+    await expectShown(root, 9, 10);
+    await expect(document.activeElement, 'focus stays on the arrow').toBe(pad(root, 'up'));
+    await steady('a row away');
+    await userEvent.click(pad(root, 'left'));
+    await expectShown(root, 9, 9);
+    await expect(document.activeElement, 'focus stays on the arrow').toBe(pad(root, 'left'));
+    await steady('a column away');
+    await userEvent.click(pad(root, 'right'));
+    await expectShown(root, 9, 10);
+    await steady('a column back');
+    await press(root, 'up', 4);
+    await press(root, 'left');
+    await expectShown(root, 5, 9);
+    await expectPortraitBuild(canvasElement, root);
+    await steady('5 × 9');
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith(state({ rows: 5, cols: 9 }));
   },
 };
