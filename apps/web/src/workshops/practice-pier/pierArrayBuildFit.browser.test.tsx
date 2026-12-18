@@ -694,6 +694,8 @@ describe(`portrait fit at ${PORTRAIT_VIEWPORT}, array-build on every seed (#266)
             expect(bubble, `${at}: the hint's bubble`).not.toBeNull();
             expect(bubble?.text ?? '', `${at}: the hint's words shown`).not.toBe('');
             expect(bubble?.text, `${at}: the words planned`).toBe(bubble?.expected);
+            // And seen: not hidden, faded out or transparent while their box keeps its place.
+            expect(bubble?.hidden ?? null, `${at}: the words visible`).toBeNull();
             // Where the longest hint wraps to more lines than the prompt (the case the bar's
             // reserve is for), the bar did grow: the board above was really pushed by a hint.
             if (HINT_GROWS.includes(template)) {
