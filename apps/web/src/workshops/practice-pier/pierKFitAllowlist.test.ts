@@ -31,6 +31,7 @@ const spec = readFileSync(
 /** One exception as a line, the same for the spec's row and the list's entry. */
 const line = (e: {
   viewport: string;
+  upTo?: string;
   mode: string;
   format: string;
   templates: readonly string[] | 'every';
@@ -38,7 +39,7 @@ const line = (e: {
   floorPx: number;
   state: string;
 }) =>
-  `${e.viewport} ${e.mode} ${e.format} ${e.templates === 'every' ? 'every' : [...e.templates].sort().join(',')} ${e.control} ${e.state} ${e.floorPx}`;
+  `${e.viewport}${e.upTo ? ` to ${e.upTo}` : ''} ${e.mode} ${e.format} ${e.templates === 'every' ? 'every' : [...e.templates].sort().join(',')} ${e.control} ${e.state} ${e.floorPx}`;
 
 /** The rows of 06 §4's exceptions table, read as the list reads them. */
 function specRows(): string[] {
@@ -61,7 +62,8 @@ function specRows(): string[] {
     const code = (c = '') => [...c.matchAll(/`([^`]+)`/g)].map((m) => m[1] as string);
     rows.push(
       line({
-        viewport: (viewport ?? '').replace(/\s*×\s*/, 'x'),
+        // One viewport, or a band: `960 × 600 to 1038 × 605`.
+        viewport: (viewport ?? '').replace(/\s*×\s*/g, 'x'),
         mode: mode === 'K' ? 'k' : mode === 'G1+' ? 'g1-up' : `? ${mode}`,
         format: code(format)[0] ?? `? ${format}`,
         templates: /^every\b/i.test(templates ?? '') ? 'every' : code(templates),
@@ -101,8 +103,16 @@ describe('the touch-target exceptions (06 §4, #268)', () => {
       const key = line(e);
       expect(seen.has(key), `${key} listed twice`).toBe(false);
       seen.add(key);
-      expect(['960x600', '1024x600'], key).toContain(e.viewport);
-      if (e.viewport !== '960x600') expect(e.format, key).toBe('clock-read');
+      expect(e.viewport, key).toBe('960x600');
+      if (e.upTo !== undefined) {
+        // A band only for the clock's geometric rule: landscape, larger than its smaller corner.
+        expect(e.format, key).toBe('clock-read');
+        const [w, h] = e.upTo.split('x').map(Number) as [number, number];
+        expect(e.upTo, key).toMatch(/^\d+x\d+$/);
+        expect(w, key).toBeGreaterThan(960);
+        expect(h, key).toBeGreaterThanOrEqual(600);
+        expect(w, key).toBeGreaterThan(h);
+      }
       expect(e.control, key).toMatch(/^ni-[a-z-]+(__[a-z-]+)?$/);
       expect(e.floorPx, key).toBeLessThan(TOUCH_TARGET_PX[e.mode]);
       expect(e.floorPx, key).toBeGreaterThanOrEqual(TOUCH_TARGET_PX['g1-up']);
@@ -136,6 +146,14 @@ describe('the touch-target exceptions (06 §4, #268)', () => {
 
   it('the same control at an adjacent viewport, or in portrait, is not excused', () => {
     for (const viewport of [
+      '1039x600',
+      '1040x600',
+      '960x606',
+      '1038x606',
+      '1039x605',
+      '959x600',
+      '960x599',
+      '960x640',
       '1024x768',
       '1024x640',
       '1100x600',
@@ -152,17 +170,32 @@ describe('the touch-target exceptions (06 §4, #268)', () => {
     }
   });
 
-  it('1024x600 excuses the clock’s keys only, not the trading screens that 960x600 excuses', () => {
-    const at = screen({ viewport: '1024x600' });
-    expect(touchExceptionFor(at, 'ni-pad__key')?.floorPx).toBe(78);
-    expect(excusedTarget(at, 'ni-pad__key', 77.4)).toBe(false);
-    expect(excusedTarget(screen({ viewport: '1024x600', mode: 'g1-up' }), 'ni-pad__key', 78)).toBe(
-      false,
-    );
-    const id = listed(tradeButtons)[0] as string;
-    const trade = screen({ viewport: '1024x600', format: 'base-ten-trade', template: id });
-    expect(touchExceptionFor(trade, 'ni-btn')).toBeUndefined();
-    expect(touchFloorFor(trade, 'ni-btn')).toBe(80);
+  it('a clock band covers its corners and the sizes between, for its own templates only', () => {
+    for (const viewport of ['960x600', '1000x600', '1024x600', '1038x600', '960x605', '1038x605']) {
+      const at = screen({ viewport });
+      expect(touchExceptionFor(at, 'ni-pad__key')?.floorPx, viewport).toBe(78);
+      expect(excusedTarget(at, 'ni-pad__key', 77.4), viewport).toBe(false);
+      expect(excusedTarget(screen({ viewport, mode: 'g1-up' }), 'ni-pad__key', 78), viewport).toBe(
+        false,
+      );
+      // The trading rows name 960 × 600 alone.
+      const id = listed(tradeButtons)[0] as string;
+      const trade = screen({ viewport, format: 'base-ten-trade', template: id });
+      if (viewport !== '960x600') {
+        expect(touchExceptionFor(trade, 'ni-btn'), viewport).toBeUndefined();
+        expect(touchFloorFor(trade, 'ni-btn'), viewport).toBe(80);
+      }
+    }
+    // Beside the minute lens the band ends at 1022: its 80 px keys fit at 1023 × 600 and wider.
+    const lens = (viewport: string) => screen({ viewport, template: 'TIM.03.t2' });
+    for (const viewport of ['960x600', '1000x600', '1022x600', '1022x605'])
+      expect(excusedTarget(lens(viewport), 'ni-pad__key', 78), viewport).toBe(true);
+    for (const viewport of ['1023x600', '1024x600', '1038x605', '960x606'])
+      expect(excusedTarget(lens(viewport), 'ni-pad__key', 78), viewport).toBe(false);
+    // A clock template the rows do not name (a pick, no pad) is not excused anywhere.
+    expect(excusedTarget(screen({ template: 'TIM.09.t3' }), 'ni-pad__key', 78)).toBe(false);
+    // A malformed viewport is in no band.
+    expect(touchExceptionFor(screen({ viewport: '1000 x 600' }), 'ni-pad__key')).toBeUndefined();
   });
 
   it('the other age mode is not excused', () => {

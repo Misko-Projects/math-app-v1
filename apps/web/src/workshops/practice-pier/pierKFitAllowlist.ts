@@ -53,20 +53,28 @@ export const TOUCH_TARGET_PX: Readonly<Record<AgeMode, number>> = { k: 80, 'g1-u
  */
 export const TOUCH_SLACK_PX = 0.5;
 
+/** A viewport, CSS px wide by tall. */
+export type Viewport = `${number}x${number}`;
+
 /**
- * One control drawn under its age mode's floor on purpose. Every field is exact: the viewport, the
- * age mode, the format, the templates (or every template of the format that draws the control),
- * the control's class, the screen state it is on and the least it may be. 06 §4 writes the same
- * rows in its exceptions table (`pierKFitAllowlist.test.ts` holds the two to each other), and
- * nothing else is excused: not the same control at another viewport (adjacent landscape sizes,
- * portrait), not another format or control at this viewport, not the other age mode, not the same
- * control on the other screen state, not a size under the floor. An exception
- * excuses a control's size only, never a gap, overflow, scrolling, clipping or a counted piece
- * under its floor.
+ * One control drawn under its age mode's floor on purpose. Every field is exact: the viewport (or
+ * the band of viewports from `viewport` to `upTo`), the age mode, the format, the templates (or
+ * every template of the format that draws the control), the control's class, the screen state it
+ * is on and the least it may be. 06 §4 writes the same rows in its exceptions table
+ * (`pierKFitAllowlist.test.ts` holds the two to each other), and nothing else is excused: not the
+ * same control at another viewport (adjacent landscape sizes, portrait), not another format or
+ * control at this viewport, not the other age mode, not the same control on the other screen
+ * state, not a size under the floor. An exception excuses a control's size only, never a gap,
+ * overflow, scrolling, clipping or a counted piece under its floor.
  */
 export interface TouchTargetException {
-  /** The one viewport, CSS px (a row each). */
-  viewport: '960x600' | '1024x600';
+  /** The one viewport, CSS px; with `upTo`, the band's smaller corner. */
+  viewport: '960x600';
+  /**
+   * The band's larger corner, CSS px: the row covers every viewport at least `viewport` and at
+   * most this, in width and in height (both included). Absent: `viewport` alone.
+   */
+  upTo?: Viewport;
   mode: AgeMode;
   format: ItemFormat;
   /** These templates exactly; `every`: each template of the format that draws the control. */
@@ -122,30 +130,46 @@ const BASE_TEN_TRADE_K_PAD: readonly TemplateId[] = BASE_TEN_TRADE_K_G1_ROOM;
 /** Of those, the ones whose answer step has answer boxes to tap (drawn at 64 px there). */
 const BASE_TEN_TRADE_K_BOX: readonly TemplateId[] = ['MDA.07.t1', 'MDA.18.t2', 'MDA.21.t1'];
 
+/** The typed-time templates (clock-read on the number pad) drawn with the 284 px face. */
+const CLOCK_PAD: readonly TemplateId[] = [
+  'TIM.01.t3',
+  'TIM.02.t3',
+  'TIM.04.t3',
+  'TIM.09.t2',
+  'TIM.10.t4',
+  'TIM.11.t3',
+];
+/** The typed-time template beside the minute lens, its face 268 px. */
+const CLOCK_PAD_LENS: readonly TemplateId[] = ['TIM.03.t2'];
+
 export const TOUCH_TARGET_EXCEPTIONS: readonly TouchTargetException[] = [
   // Typed time: 78 px keys only where neither pad fits at 80 px, even with 12 px gaps
-  // (ClockReadWidget kClockPadFit).
+  // (ClockReadWidget kClockPadFit). The rule is geometric, so each row is the band it holds on,
+  // measured: the area is under the 3 × 4 pad's 372 px below 606 px tall, and the 4 × 3 pad's
+  // row is wider than the widget's content (the viewport less 126 px) below the band's width.
   {
     viewport: '960x600',
+    upTo: '1038x605',
     mode: 'k',
     format: 'clock-read',
-    templates: 'every',
+    templates: CLOCK_PAD,
     control: 'ni-pad__key',
     floorPx: 78,
     state: 'first',
     reason:
-      "Typed time in kindergarten mode at 960 × 600: the 3 × 4 pad at 80 px is 4 × 84 + 3 × 12 = 372 px tall in the 366 px area, and the 4 × 3 pad's row needs 936 of 834 px (912 with the row's gaps at 12 px); its keys are 78 px (the owner's exception). The boxes and Check stay 80 px.",
+      "Typed time in kindergarten mode on landscape screens from 960 × 600 to 1038 × 605: the area beside the clock is under 372 px tall (366 px at 600), too short for the 3 × 4 pad at 80 px (4 × 84 + 3 × 12 = 372 px), and the 4 × 3 pad's row (the 284 px face, the answer, a 356 px pad) needs 912.2 px with 12 px gaps, more than the 834 to 912 px there; its keys are 78 px (the owner's exception). From 1039 × 600 the 4 × 3 pad holds 80 px, and from 960 × 606 the 3 × 4 pad. The boxes and Check stay 80 px.",
   },
   {
-    viewport: '1024x600',
+    viewport: '960x600',
+    upTo: '1022x605',
     mode: 'k',
     format: 'clock-read',
-    templates: 'every',
+    templates: CLOCK_PAD_LENS,
     control: 'ni-pad__key',
     floorPx: 78,
     state: 'first',
     reason:
-      "Typed time in kindergarten mode at 1024 × 600: the same 366 px area holds no 3 × 4 pad at 80 px, and the 4 × 3 pad's row needs 936 of 898 px (912 with 12 px gaps); its keys are 78 px, as at 960 × 600. From 1040 × 600 the 4 × 3 pad holds 80 px, and from 960 × 640 the 3 × 4 pad. The boxes and Check stay 80 px.",
+      "Typed time beside the minute lens in kindergarten mode on landscape screens from 960 × 600 to 1022 × 605: the same area under 372 px tall, and with the 268 px face the 4 × 3 pad's row needs 896.2 px with 12 px gaps, more than the 834 to 896 px there; its keys are 78 px. From 1023 × 600 the 4 × 3 pad holds 80 px, and from 960 × 606 the 3 × 4 pad. The boxes and Check stay 80 px.",
   },
   // Provisional: these rows record what ships (main at c3ce7248), not a decision that 80 px cannot
   // fit; no arithmetic shows that yet. The base-ten trading layout issue (#263) decides them again,
@@ -173,6 +197,24 @@ export const TOUCH_TARGET_EXCEPTIONS: readonly TouchTargetException[] = [
   ),
 ];
 
+/** A viewport's width and height, CSS px (NaN for a malformed one, which matches no band). */
+function sizeOf(viewport: string): [number, number] {
+  const m = /^(\d+)x(\d+)$/.exec(viewport);
+  return m ? [Number(m[1]), Number(m[2])] : [Number.NaN, Number.NaN];
+}
+
+/** Whether a row covers this viewport: its own, or one inside its band (both corners included). */
+export function coversViewport(
+  e: Pick<TouchTargetException, 'viewport' | 'upTo'>,
+  viewport: string,
+): boolean {
+  if (e.upTo === undefined) return e.viewport === viewport;
+  const [w, h] = sizeOf(viewport);
+  const [loW, loH] = sizeOf(e.viewport);
+  const [hiW, hiH] = sizeOf(e.upTo);
+  return w >= loW && w <= hiW && h >= loH && h <= hiH;
+}
+
 /** The exception that names this control on this screen, matched exactly; its floor not applied. */
 export function touchExceptionFor(
   screen: TouchScreen,
@@ -180,7 +222,7 @@ export function touchExceptionFor(
 ): TouchTargetException | undefined {
   return TOUCH_TARGET_EXCEPTIONS.find(
     (e) =>
-      e.viewport === screen.viewport &&
+      coversViewport(e, screen.viewport) &&
       e.mode === screen.mode &&
       e.format === screen.format &&
       (e.templates === 'every' || e.templates.includes(screen.template)) &&

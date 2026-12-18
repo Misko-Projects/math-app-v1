@@ -4,11 +4,14 @@
 // - it is still needed (a row no screen needs fails: remove it here and from the spec);
 // - the control holds the row's floor, and keeps 12 px from every other control (an exception
 //   lowers a size, never a gap);
-// - the same case is not excused anywhere else: at 1024 × 768, 1280 × 800 and 800 × 1280 in the
-//   same mode, and at 960 × 600 in the other mode, the control holds its mode's own floor, unless
-//   KNOWN_TOUCH_DEFECTS records that seed's miss (a defect with an owner, not an exception).
-// The clock's keys hold 80 px with a full answer typed at the sizes around its two rows (960 × 640,
-// 1024 × 640, 1040 × 600, 1100 × 600, 1280 × 600 and the others), and 78 px only at the rows'.
+// - a band (the clock's rows) is played at both its corners, and must be needed at each;
+// - the same case is not excused anywhere else: one pixel past a band in width and in height, at
+//   1024 × 768, 1280 × 800 and 800 × 1280 in the same mode, and at 960 × 600 in the other mode,
+//   the control holds its mode's own floor, unless KNOWN_TOUCH_DEFECTS records that seed's miss
+//   (a defect with an owner, not an exception).
+// The clock's keys hold 80 px, on the empty screen and with a full answer typed, at the sizes
+// around its two bands (1039 × 600, 960 × 606, 1024 × 640, 1100 × 600 and the others), and 78 px
+// only inside a band, for the typed time with and without the minute lens.
 // The trading check below holds the trading entries of KNOWN_TOUCH_DEFECTS exactly: every trading
 // template, seed and supported size in kindergarten mode, so a known defect that is fixed fails
 // (remove it) and one that spreads fails too.
@@ -159,7 +162,11 @@ function crowding(stage: HTMLElement, control: string): string | null {
 describe('touch exceptions layout fit at 960x600, each written exception exactly where it is needed (#268)', () => {
   it.each(
     TOUCH_TARGET_EXCEPTIONS.map(
-      (e) => [`${e.format} ${e.control} at ${e.viewport} (${e.mode}, ${e.state})`, e] as const,
+      (e) =>
+        [
+          `${e.format} ${e.control} at ${e.viewport}${e.upTo ? ` to ${e.upTo}` : ''} (${e.mode}, ${e.state})`,
+          e,
+        ] as const,
     ),
   )(
     '%s: needed, at its floor, 12 px from its neighbours, and nowhere else',
@@ -173,30 +180,47 @@ describe('touch exceptions layout fit at 960x600, each written exception exactly
       const crowded: string[] = [];
       const elsewhere = new Map<string, number>();
       let needed = 0;
+      // A band is played at both corners: it must be needed at each.
+      const corners = e.upTo ? [e.viewport, e.upTo] : [e.viewport];
       for (const template of templates) {
-        // The first seed that draws the control under its mode's floor.
+        // The first seed that draws the control under its mode's floor, at each corner.
         let witness: number | null = null;
-        for (const seed of SEEDS) {
-          const { stage, state } = await renderIn(template, seed, e.mode, e.viewport, e.state);
-          // Only on the row's own screen.
-          if (state !== e.state) continue;
-          const px = smallest(stage, e.control);
-          if (px === null || px >= floor - TOUCH_SLACK_PX) continue;
-          witness = seed;
-          if (px < e.floorPx - TOUCH_SLACK_PX)
-            under.push(`${template.id} seed ${seed}: ${px} px, under ${e.floorPx}`);
-          const crowd = crowding(stage, e.control);
-          if (crowd) crowded.push(`${template.id} seed ${seed}: ${crowd}`);
-          break;
+        let missing = false;
+        for (const corner of corners) {
+          let found: number | null = null;
+          for (const seed of SEEDS) {
+            const { stage, state } = await renderIn(template, seed, e.mode, corner, e.state);
+            // Only on the row's own screen.
+            if (state !== e.state) continue;
+            const px = smallest(stage, e.control);
+            if (px === null || px >= floor - TOUCH_SLACK_PX) continue;
+            found = seed;
+            const at = `${template.id} seed ${seed} at ${corner}`;
+            if (px < e.floorPx - TOUCH_SLACK_PX) under.push(`${at}: ${px} px, under ${e.floorPx}`);
+            const crowd = crowding(stage, e.control);
+            if (crowd) crowded.push(`${at}: ${crowd}`);
+            break;
+          }
+          if (found === null) missing = true;
+          witness ??= found;
         }
-        if (witness === null) {
-          // An `every` row needs one template that needs it; a named template must need it.
+        if (witness === null || missing) {
+          // An `every` row needs one template that needs it; a named template must need it,
+          // at each corner of its band.
           if (e.templates !== 'every') notNeeded.push(template.id);
-          continue;
+          if (witness === null) continue;
         }
         needed += 1;
         // The same case anywhere else: its mode's own floor, unless a known defect records it.
+        // Beside a band, the sizes one pixel past its larger corner in width and in height.
+        const past: [string, AgeMode][] = [];
+        if (e.upTo) {
+          const [w, h] = e.upTo.split('x').map(Number) as [number, number];
+          const [w0, h0] = e.viewport.split('x').map(Number) as [number, number];
+          past.push([`${w + 1}x${h0}`, e.mode], [`${w0}x${h + 1}`, e.mode]);
+        }
         const others: [string, AgeMode][] = [
+          ...past,
           ['1024x768', e.mode],
           ['1280x800', e.mode],
           ['800x1280', e.mode],
@@ -224,67 +248,85 @@ describe('touch exceptions layout fit at 960x600, each written exception exactly
     },
   );
 
-  // The clock's rows name two sizes; the widget's rule is geometric (kClockPadFit). Around them,
-  // and with the widest answer typed (the boxes grow with the digits), the keys are 80 px wherever
-  // a pad fits, nothing overflows and every control keeps 12 px: 78 px only where a row says.
-  it('clock-read: 80 px keys around the written sizes, with a full answer typed; 78 px only at a written size', {
-    timeout: 300_000,
+  // The clock's rows are bands; the widget's rule is geometric (kClockPadFit). Inside a band and
+  // around it, on the empty screen and with the widest answer typed (the boxes grow with the
+  // digits), the keys are 80 px wherever a pad fits, nothing overflows and every control keeps
+  // 12 px: 78 px only inside a row's band.
+  it('clock-read: 80 px keys around the written bands, with a full answer typed; 78 px only inside a band', {
+    timeout: 600_000,
   }, async () => {
-    const template = content.store.graph.templates[CLOCK];
-    if (!template) throw new Error(`no template ${CLOCK}`);
-    const rows = TOUCH_TARGET_EXCEPTIONS.filter((e) => e.format === 'clock-read');
     const wrong: string[] = [];
-    for (const viewport of CLOCK_VIEWPORTS) {
-      const screen: TouchScreen = {
-        viewport,
-        mode: 'k',
-        format: template.format,
-        template: template.id,
-      };
-      const written = rows.some((e) => e.viewport === viewport);
-      const first = await render(template, 1, 'k', viewport);
-      const states: [string, HTMLElement][] = [['first', first]];
-      for (const key of ['1', '0', '5', '8']) await pressPadKey(key);
-      const full = await settle(template.id);
-      if (!full) throw new Error(`${viewport}: no stage after typing`);
-      states.push(['10:58 typed', full]);
-      for (const [state, stage] of states) {
-        const at = `${viewport} ${state}`;
-        const m = measureScreen(stage, itemOf({ template: CLOCK, seed: 1 }), 'k');
-        const layout = findings({ ...m, floor: [], small: [] });
-        if (layout.length > 0) wrong.push(`${at}: ${layout.join('; ')}`);
-        const keys = smallest(stage, 'ni-pad__key');
-        if (keys === null) wrong.push(`${at}: no pad`);
-        else if (written ? keys >= 80 - TOUCH_SLACK_PX : keys < 80 - TOUCH_SLACK_PX)
-          wrong.push(`${at}: keys ${keys} px${written ? ', the row is not needed' : ''}`);
-        for (const t of targetSizes(stage)) {
-          if (t.px >= 80 - TOUCH_SLACK_PX || excusedTarget(screen, t.what, t.px)) continue;
-          wrong.push(`${at}: ${t.what} ${Math.round(t.px * 10) / 10} px`);
-        }
-        for (const [pair, px] of closePairs(stage)) wrong.push(`${at}: gap ${px} px (${pair})`);
+    for (const [id, viewports] of CLOCK_CASES) {
+      const template = content.store.graph.templates[id];
+      if (!template) throw new Error(`no template ${id}`);
+      for (const viewport of viewports) {
+        const screen: TouchScreen = {
+          viewport,
+          mode: 'k',
+          format: template.format,
+          template: template.id,
+        };
+        const written = excusedTarget(screen, 'ni-pad__key', 78);
+        const check = (state: string, stage: HTMLElement) => {
+          const at = `${id} ${viewport} ${state}`;
+          const m = measureScreen(stage, itemOf({ template: id, seed: 1 }), 'k');
+          const layout = findings({ ...m, floor: [], small: [] });
+          if (layout.length > 0) wrong.push(`${at}: ${layout.join('; ')}`);
+          const keys = smallest(stage, 'ni-pad__key');
+          if (keys === null) wrong.push(`${at}: no pad`);
+          else if (written ? keys >= 80 - TOUCH_SLACK_PX : keys < 80 - TOUCH_SLACK_PX)
+            wrong.push(`${at}: keys ${keys} px${written ? ', the row is not needed' : ''}`);
+          for (const t of targetSizes(stage)) {
+            if (t.px >= 80 - TOUCH_SLACK_PX || excusedTarget(screen, t.what, t.px)) continue;
+            wrong.push(`${at}: ${t.what} ${Math.round(t.px * 10) / 10} px`);
+          }
+          for (const [pair, px] of closePairs(stage)) wrong.push(`${at}: gap ${px} px (${pair})`);
+        };
+        // The empty screen, measured before any key is pressed.
+        check('first', await render(template, 1, 'k', viewport));
+        for (const key of ['1', '0', '5', '8']) await pressPadKey(key);
+        const full = await settle(template.id);
+        if (!full) throw new Error(`${id} ${viewport}: no stage after typing`);
+        check('10:58 typed', full);
       }
     }
-    expect(wrong, 'clock-read in kindergarten mode around its written sizes').toEqual([]);
+    expect(wrong, 'clock-read in kindergarten mode around its written bands').toEqual([]);
   });
 });
 
-/** A typed-time template, and the sizes its check plays: the rows', their neighbours, the rest. */
-const CLOCK = 'TIM.09.t2';
-const CLOCK_VIEWPORTS = [
-  '960x600',
-  '1024x600',
-  '960x640',
-  '1000x640',
-  '1024x640',
-  '1024x768',
-  '1040x600',
-  '1100x600',
-  '1280x600',
-  '1366x600',
-  '1280x800',
-  '1440x900',
-  '800x1280',
-] as const;
+/**
+ * The typed-time templates the clock check plays, one per row, and the sizes: each band's corners
+ * and a size inside it, one pixel past it both ways, the neighbours and the rest.
+ */
+const CLOCK_CASES: readonly (readonly [TemplateId, readonly string[]])[] = [
+  [
+    'TIM.09.t2',
+    [
+      '960x600',
+      '1000x600',
+      '1024x600',
+      '1038x605',
+      '1039x600',
+      '960x606',
+      '1038x606',
+      '960x640',
+      '1000x640',
+      '1024x640',
+      '1024x768',
+      '1040x600',
+      '1100x600',
+      '1280x600',
+      '1366x600',
+      '1280x800',
+      '1440x900',
+      '800x1280',
+    ],
+  ],
+  [
+    'TIM.03.t2',
+    ['960x600', '1000x600', '1022x605', '1023x600', '1024x600', '960x606', '1024x768', '800x1280'],
+  ],
+];
 
 /** Every size the trading check plays: the supported sizes and the adjacent 1024 × 768. */
 const TRADING_VIEWPORTS = ['960x600', '1024x768', '1280x800', '800x1280'] as const;

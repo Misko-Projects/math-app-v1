@@ -24,10 +24,25 @@ describe('kClockPadFit', () => {
     expect(K_ANSWER_GROWTH_PX).toBe(16);
   });
 
-  it('78 px keys only where no pad fits: 960 × 600, 1000 × 600 and 1024 × 600', () => {
+  it('78 px keys only where no pad fits: 06 §4’s band, 960 × 600 to 1038 × 605', () => {
+    // The content is the screen's width less 126 px, the area its height less 234 px.
     expect(at(834, 366)).toEqual({ pad: 'tight', gap: 24 });
     expect(at(874, 366)).toEqual({ pad: 'tight', gap: 24 });
     expect(at(898, 366)).toEqual({ pad: 'tight', gap: 24 });
+    // 1038 × 605: 912 px wide, 371 px tall; one pixel more either way and a pad fits.
+    expect(at(912, 371)).toEqual({ pad: 'tight', gap: 24 });
+    expect(at(913, 371).pad).toBe('wide');
+    expect(at(912, 372).pad).toBe('tall');
+  });
+
+  it('beside the minute lens (a 268 px face) the band ends at 1022 × 605', () => {
+    const lens = (inner: number, height: number) =>
+      kClockPadFit({ inner, height, face: 268, answer: 232.2, gap: K_ROW_GAP_PX });
+    // 268 + 232.2 + 16 + 356 + 2 × 12 = 896.2.
+    expect(lens(896, 371).pad).toBe('tight');
+    expect(lens(897, 366)).toEqual({ pad: 'wide', gap: 12 });
+    expect(lens(898, 366)).toEqual({ pad: 'wide', gap: 12 });
+    expect(lens(834, 372).pad).toBe('tall');
   });
 
   it('the 3 × 4 pad at 80 px where the area is 372 px tall and the row fits', () => {

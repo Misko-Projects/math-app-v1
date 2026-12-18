@@ -77,9 +77,11 @@ type Option = { id: string; label: string; speak?: string };
  * - else either of them with the row's gaps at 06 §4's 12 px (`data-pad-close`) instead of
  *   K_ROW_GAP_PX, where that fits (960 × 640);
  * - else the 3 × 4 pad with 78 px keys (4 × 82 + 3 × 12 = 364 px tall), the owner's named
- *   exception (06 §4), wherever none fits: an area under 372 px tall (a screen under about 640 px
- *   tall) whose row cannot hold the 4 × 3 pad (narrower than about 1,040 px): 960 × 600, where the
- *   area is 366 px tall and 834 px wide, and 1024 × 600.
+ *   exception (06 §4), wherever none fits: an area under 372 px tall (a screen under 606 px tall)
+ *   whose row cannot hold the 4 × 3 pad even with 12 px gaps (912.2 px, or 896.2 beside the
+ *   lens; the content is the screen's width less 126 px). 06 §4 writes these bands as rows:
+ *   960 × 600 to 1038 × 605, and to 1022 × 605 beside the lens. At 960 × 600 the area is 366 px
+ *   tall and 834 px wide.
  * The row's width counts the face, the answer as first drawn with K_ANSWER_GROWTH_PX for the digits
  * and the caret a child types (the boxes grow with them, by up to 9 px), the pad and the two gaps.
  * The choice is made when the area changes, never while typing, so the pad never jumps mid-answer.
