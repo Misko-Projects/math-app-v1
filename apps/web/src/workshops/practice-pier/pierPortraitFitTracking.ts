@@ -65,36 +65,6 @@ export interface PortraitFitEntry {
 export const PORTRAIT_FIT_TRACKED: Readonly<
   Partial<Record<ItemFormat, readonly PortraitFitEntry[]>>
 > = {
-  // ── area-tiles: owned by #267
-  'area-tiles': [
-    {
-      template: 'MEA.05.t1',
-      mode: 'g1-up',
-      breaks: [{ seeds: [9], kinds: ['floor'] }],
-      measured: 'pieces drawn under their floor',
-    },
-    {
-      template: 'MEA.13.t1',
-      mode: 'g1-up',
-      breaks: [
-        { seeds: [2, 3, 4, 9], kinds: ['floor'] },
-        { seeds: [5, 8], kinds: ['scroll-width', 'outside', 'floor'] },
-      ],
-      measured:
-        '58 px too wide; a control 58.5 px outside (Line here, Move left, Next); pieces drawn under their floor',
-    },
-    {
-      template: 'MEA.13.t1',
-      mode: 'k',
-      breaks: [
-        { seeds: [2, 3], kinds: ['floor'] },
-        { seeds: [5, 8], kinds: ['scroll-width', 'outside', 'floor'] },
-      ],
-      measured:
-        '56 px too wide; a control 56 px outside (Line here, Move left, Next); pieces drawn under their floor',
-    },
-  ],
-  // ── end area-tiles
   //
   // ── array-build: owned by #266
   'array-build': [
@@ -173,34 +143,6 @@ export const PORTRAIT_FIT_TRACKED: Readonly<
   // ── end base-ten-build
   //
   //
-  // ── coin-count: owned by #265
-  'coin-count': [
-    {
-      template: 'MON.06.t2',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '86 px too wide; a control 50.1 px outside (3, 6, 9, Go back one)',
-    },
-    {
-      template: 'MON.06.t2',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '68 px too wide; a control 32 px outside (3, 6, 9, Go back one)',
-    },
-    {
-      template: 'MON.06.t3',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '86 px too wide; a control 50.1 px outside (3, 6, 9, Go back one)',
-    },
-    {
-      template: 'MON.06.t3',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '68 px too wide; a control 32 px outside (3, 6, 9, Go back one)',
-    },
-  ],
-  // ── end coin-count
   //
   //
   // ── fraction-pick: no owning issue yet

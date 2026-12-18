@@ -13,6 +13,7 @@ import {
   expectPointerOn,
   expectTraceOrdered,
   findWidget,
+  inArea as inPierArea,
   renderWidget,
   traceOf,
 } from '../../test-support/widgetStory';
@@ -648,5 +649,100 @@ export const RunningLandscapeMin: Story = {
       await expect(apart, `running total clear of ${p.dataset.id}`).toBe(true);
     }
     await expectFitsArea(canvasElement, root);
+  },
+};
+
+// ---------- portrait (06 §1: 800 × 1280; #265) ----------
+
+/** Each coin's radius in the kit's art units: every coin is drawn at one scale. */
+const RADIUS = { penny: 35, nickel: 39, dime: 32, quarter: 44 } as const;
+const centreOf = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return (r.left + r.right) / 2;
+};
+const quarterOf = (root: HTMLElement) =>
+  Number(root.querySelector<HTMLElement>('.ni-ccount__purse')?.dataset.quarter);
+
+/**
+ * Portrait, the fullest purse (twelve coins, COIN_SLOTS_MAX) in the pier's 800 × 1280 room: the
+ * purse across the whole width over the boxes and the pad, Check on its own row centred under
+ * them. Every coin to scale with its rim, every coin a target 12 px apart, nothing scrolls; a coin
+ * marked, $1.10 typed as 110 and checked.
+ */
+async function playPortraitFullest(
+  canvasElement: HTMLElement,
+  args: { onResponse: unknown },
+  ageMode: 'g1-up' | 'k',
+) {
+  const root = await findWidget(canvasElement, ROOT);
+  await waitFor(() => expect(root).toHaveAttribute('data-portrait', 'true'));
+  // At least as large as the 1280 × 800 tablet draws twelve coins (a 78 px quarter).
+  await waitFor(() => expect(quarterOf(root)).toBeGreaterThanOrEqual(78));
+  await expectFitsArea(canvasElement, root);
+  await expectTruePurse(root, twelve);
+  const ps = pieces(root);
+  for (const p of ps) await expectTargetSize(p, ageMode);
+  await expectTargetGaps(ps);
+  const quarter = quarterOf(root);
+  for (const art of root.querySelectorAll<SVGElement>('.ni-coin-art')) {
+    const kind = art.dataset.coin as keyof typeof RADIUS;
+    await expect(Number(art.dataset.diameter)).toBeCloseTo((quarter * RADIUS[kind]) / 44, 1);
+    await expect(art).toHaveAttribute('data-detail', 'rim');
+  }
+  const purse = (root.querySelector('.ni-ccount__purse') as HTMLElement).getBoundingClientRect();
+  const a = (root.querySelector('.ni-ccount__answer') as HTMLElement).getBoundingClientRect();
+  const p = (root.querySelector('.ni-ccount__pad') as HTMLElement).getBoundingClientRect();
+  const check = root.querySelector('.ni-check') as HTMLElement;
+  const c = check.getBoundingClientRect();
+  await expect(a.top - purse.bottom, 'the answer row under the purse').toBeGreaterThanOrEqual(12);
+  await expect(a.right, 'the boxes left of the pad').toBeLessThanOrEqual(p.left);
+  await expect(c.top - Math.max(a.bottom, p.bottom), 'Check under them').toBeGreaterThanOrEqual(12);
+  await expect(
+    Math.abs(centreOf(check) - (a.left + p.right) / 2),
+    'Check centred under the boxes and pad',
+  ).toBeLessThanOrEqual(8);
+
+  await userEvent.click(ps[3] as HTMLElement);
+  await expect(ps[3]).toHaveAttribute('aria-pressed', 'true');
+  for (const k of ['1', '1', '0']) await userEvent.click(key(root, k));
+  await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+  await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 110 });
+}
+
+export const PortraitFullest: Story = {
+  args: { config: twelve },
+  render: inPierArea('pierPortrait'),
+  play: async ({ canvasElement, args }) => playPortraitFullest(canvasElement, args, 'g1-up'),
+};
+
+export const PortraitFullestK: Story = {
+  args: { config: twelve },
+  render: inPierArea('pierPortrait'),
+  globals: { ageMode: 'k' },
+  play: async ({ canvasElement, args }) => playPortraitFullest(canvasElement, args, 'k'),
+};
+
+/** Portrait, dollars and cents: two bills and six coins (every slot) with the `$ _ . _ _` boxes. */
+export const PortraitDollarsFullest: Story = {
+  args: { config: full },
+  render: inPierArea('pierPortrait'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(root).toHaveAttribute('data-portrait', 'true'));
+    await expectFitsArea(canvasElement, root);
+    await expectTruePurse(root, full);
+    const quarter = quarterOf(root);
+    for (const bill of root.querySelectorAll<SVGElement>('.ni-bill-art')) {
+      await expect(bill.getBoundingClientRect().height).toBeCloseTo(
+        Math.round((quarter * 74) / 60),
+        0,
+      );
+    }
+    await userEvent.click(within(root).getByRole('button', { name: /^Dollars/ }));
+    await userEvent.click(key(root, '2'));
+    await userEvent.click(within(root).getByRole('button', { name: /^Cents/ }));
+    for (const k of ['6', '7']) await userEvent.click(key(root, k));
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [2, 67] });
   },
 };

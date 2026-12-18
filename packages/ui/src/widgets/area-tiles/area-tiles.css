@@ -73,10 +73,15 @@
   stroke-width: 2;
   stroke-linecap: round;
 }
+/* The region's edge (#267): a cord drawn 8 px wide under the squares, so only the 4 px outside them
+   shows (layout.ts FRAME keeps that room) and every edge square keeps its whole size. Ink against
+   the grid lines' wood, twice their 2 px weight, and outside the squares where a grid line is
+   between them: the edge and a unit square's side differ by weight and place as well as colour.
+   Square caps close the cord's corners. */
 .ni-atw__outline {
   stroke: var(--color-ink);
-  stroke-width: 4;
-  stroke-linecap: round;
+  stroke-width: 8;
+  stroke-linecap: square;
 }
 /* A shaded hundredth of the decimal grid (#17 slice 7c): light denim on the paper whole, so the
    shaded part reads at a glance (sand on paper was about 1.1:1). Its grid lines are a deeper wood
@@ -137,13 +142,18 @@
   color: var(--color-ink);
   white-space: nowrap;
 }
+/* The labels clear the outline's cord (#267): it shows 4 px outside the squares, which is the whole
+   FRAME, so its outer edge is the label column's edge. A two-digit length at the numeral size is
+   wider than the 60 px column and, centred, spills over both of its sides; the left label centres
+   in the column less 14 px (6 as before, the cord's 4 and 4 of clear paper), so even a spilling
+   "10" ends 4 px short of the cord. The top label sits 2 px higher than before the cord grew. */
 .ni-atw__side[data-side="left"] {
   flex-direction: column;
   gap: 0;
-  padding-right: 6px;
+  padding-right: 14px;
 }
 .ni-atw__side[data-side="top"] {
-  padding-bottom: 4px;
+  padding-bottom: 8px;
 }
 .ni-atw__len {
   font-family: var(--font-display);
@@ -170,4 +180,37 @@
 }
 .ni-atw .ni-invite {
   outline-offset: -5px;
+}
+
+/*
+ * Portrait (#267, layout.ts portraitWorkPlan / portraitAskPlan): one column. Build: the region at
+ * the top, the pad under it, the step's action (Next, or a partition's Check) on its own row
+ * centred under the pad. Ask: the region, the answer, and the actions on a row under the answer
+ * with Check in its middle and Back left of it. Only placed here: the elements are the landscape
+ * ones, so a turn keeps the work, what is typed and focus. The DOM order stays pad, region,
+ * action (the pad's buttons come before the action in the focus order, as they are above it).
+ */
+.ni-atw[data-portrait="true"] .ni-atw__build {
+  flex-direction: column;
+}
+.ni-atw[data-portrait="true"] .ni-atw__build > .ni-atw__board {
+  order: -1;
+}
+.ni-atw[data-portrait="true"] .ni-ask__answer {
+  flex-direction: column;
+  min-width: var(--atw-acts-w);
+}
+.ni-atw[data-portrait="true"] .ni-ask .ni-steps:has(> [data-cue="back"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: center;
+  width: var(--atw-acts-w);
+}
+.ni-atw[data-portrait="true"] .ni-ask .ni-steps > [data-cue="back"] {
+  grid-column: 1;
+  justify-self: end;
+}
+.ni-atw[data-portrait="true"] .ni-ask .ni-steps > [data-cue="check"] {
+  grid-column: 2;
 }
