@@ -30,6 +30,7 @@ import {
   type FitCase,
   findings,
   fitState,
+  frame,
   root as harnessRoot,
   measureScreen,
   PORTRAIT_VIEWPORT,
@@ -853,9 +854,30 @@ describe.runIf(SEEDS.includes(1))(
       // round 7's adversarial read). WebKit focuses no button a tap presses: a digit typed, a trade,
       // then Check pressed with the focus left on the page; the re-plan opens on the answer, the
       // child's last move. And the guide's invite of the answer, before any move of the child's,
-      // on one screen: the re-plan shows the step it invited, as two steps then would have.
+      // on one screen: the re-plan shows the step it invited, as two steps then would have. And
+      // (review round 7) Enter on a blank answer, the focus on the page: Check is off, nothing is
+      // sent, and that is no move: the re-plan opens on the pieces.
       const template = 'MDA.08.t1';
       const bad: string[] = [];
+      await renderCase({ template, seed: 1, mode: 'k', viewport: '1280x800' });
+      expect(root()?.dataset.arrange, 'one screen at 1280x800').not.toBe('steps');
+      (document.activeElement as HTMLElement | null)?.blur();
+      const off = one('.ni-btt__checkwrap .ni-btn') as HTMLButtonElement;
+      expect(
+        off.disabled || off.getAttribute('aria-disabled') === 'true',
+        'Check off on a blank answer',
+      ).toBe(true);
+      const sentBefore = fitState.responses.length;
+      await userEvent.keyboard('{Enter}');
+      await settle(template);
+      expect(fitState.responses.length, 'Enter on a blank answer sends nothing').toBe(sentBefore);
+      await setViewport('960x600');
+      await settle(template);
+      if (root()?.dataset.arrange !== 'steps') bad.push('blank Enter: not two steps at 960x600');
+      else if (root()?.dataset.step !== 'pieces')
+        bad.push(`blank Enter: the ${root()?.dataset.step} step, not the pieces`);
+
+      await setViewport('1280x800');
       const { item } = await renderCase({ template, seed: 1, mode: 'k', viewport: '1280x800' });
       expect(root()?.dataset.arrange, 'one screen at 1280x800').not.toBe('steps');
       await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
@@ -875,8 +897,10 @@ describe.runIf(SEEDS.includes(1))(
       }
       (document.activeElement as HTMLElement | null)?.blur();
       const check = one('.ni-btt__checkwrap .ni-btn');
+      const sent = fitState.responses.length;
       check.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       await settle(template);
+      expect(fitState.responses.length, 'Check sent the answer').toBe(sent + 1);
       expect(document.activeElement, 'the focus left on the page').toBe(document.body);
       await setViewport('960x600');
       await settle(template);
@@ -972,6 +996,7 @@ describe.runIf(SEEDS.includes(1))(
           if (listeners !== start)
             bad.push(`${path}: ${listeners - start} listener(s) after the turns`);
           harnessRoot.render(<></>);
+          await frame();
           if (listeners !== start)
             bad.push(`${path}: ${listeners - start} listener(s) after unmount`);
         }

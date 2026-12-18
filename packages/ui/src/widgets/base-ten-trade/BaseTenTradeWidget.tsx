@@ -1661,8 +1661,6 @@ function TradeMat({
   // One debounce for every way to submit (Check, desktop Enter): 06 §4.
   const submit = useSubmitGuard(() => {
     if (!interactive) return false;
-    // A move on the answer, pressed (WebKit focuses no button a tap presses) or from the keyboard.
-    lastWork.current = 'answer';
     let s = stateRef.current;
     if (config.thenAsk) {
       const v = answerInWork ? digitsValue(digitsRef.current) : padValue(textRef.current);
@@ -1673,6 +1671,9 @@ function TradeMat({
     }
     const response = model.toResponse(s);
     if (!response) return false;
+    // A move on the answer: an answer sent by Check (WebKit focuses no button a tap presses) or by
+    // Enter. A press that sends nothing (Enter on a blank answer) is no move (review round 7).
+    lastWork.current = 'answer';
     onResponse(response);
     return true;
   });
