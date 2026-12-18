@@ -1080,5 +1080,140 @@ describe.runIf(SEEDS.includes(1))(
       expect(findings(m), at).toEqual([]);
       expectTargetsAndGaps('k', at);
     });
+    // Every counter's drawing is centred in its cell and leaves ART_CLEAR (array-build layout.ts) of
+    // the cell clear on each side, so neighbours never touch and the outer rows and columns stay
+    // off the rectangle's edge and the picture's border. Main drew the crab 8 of its 64 units low:
+    // under the bottom row its legs met the border. Each counter kind the arrays use, at the
+    // largest pitches (a 6 × 6 picture to read), the 10 × 10 board built full (its drawings in the
+    // kit's edged tier at 960 × 600) and the floor (kindergarten's 9 × 7 answer step at 960 × 600,
+    // 31 px), in portrait and in landscape. Where the widget scales a drawing down to keep its
+    // clearance, it is never painted narrower than the kit's smallest countable item.
+    it('every counter kind is drawn centred in its cell, clear of its neighbours, the rectangle and the border', async () => {
+      const ART_CLEAR = 0.04;
+      const SHAPES = 'path, circle, ellipse, rect, polygon, polyline, line, image, use';
+      /** What a counter's drawing paints (its shapes and their strokes), in the page. */
+      const painted = (span: HTMLElement) => {
+        const svg = span.querySelector('svg') as SVGSVGElement;
+        const unit = svg.getBoundingClientRect().width / 64;
+        const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+        for (const el of span.querySelectorAll<SVGGraphicsElement>(SHAPES)) {
+          if (el.closest('defs, pattern, clipPath, mask, symbol')) continue;
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          const stroked = cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0;
+          if (cs.fill === 'none' && !stroked) continue;
+          const half = stroked ? (parseFloat(cs.strokeWidth) * unit) / 2 : 0;
+          box.left = Math.min(box.left, r.left - half);
+          box.top = Math.min(box.top, r.top - half);
+          box.right = Math.max(box.right, r.right + half);
+          box.bottom = Math.max(box.bottom, r.bottom + half);
+        }
+        return box;
+      };
+      // The kit's smallest countable item (kit fives.ts MIN_ITEM_PX): a drawing the widget scales
+      // down to keep its clearance is never painted narrower than this.
+      const MIN_ITEM_PX = 26;
+      const cases = [
+        { template: 'MUL.04.t2', seed: 3, viewport: '1280x800', step: 'read' },
+        { template: 'MUL.04.t2', seed: 3, viewport: PORTRAIT_VIEWPORT, step: 'read' },
+        { template: 'MUL.18.t1', seed: 13, viewport: '960x600', step: 'build' },
+        { template: 'MUL.18.t1', seed: 13, viewport: PORTRAIT_VIEWPORT, step: 'build' },
+        // The split's answer step for 9 × 7 at 960 × 600: in kindergarten its picture is at the
+        // 31 px floor (MIN_PITCH), the smallest cell any array draws.
+        {
+          template: 'MUL.07.t2',
+          seed: seedAsking('MUL.07.t2', 9, 7),
+          viewport: '960x600',
+          step: 'ask',
+        },
+      ] as const;
+      for (const mode of MODES) {
+        for (const tc of cases) {
+          for (const sprite of ['crab', 'shell', 'fish', 'pebble', 'leaf']) {
+            await setViewport(tc.viewport);
+            const base = itemOf(tc);
+            show({ ...base, widget: { ...base.widget, sprite } } as GeneratedItem, mode);
+            await settle(tc.template);
+            if (tc.step === 'build') await buildTo(tc.template, BOARD_SIDE, BOARD_SIDE);
+            if (tc.step === 'ask') {
+              await splitTo(tc.template, 1);
+              await press(tc.template, action('next'));
+              expect(widget()?.dataset.step, `${tc.template} ${mode}`).toBe('ask');
+            }
+            const spans = all('.ni-abw__sprite');
+            const rects = spans.map(rectOf);
+            const first = rects[0];
+            if (!first || rects.length < 2)
+              throw new Error(`${tc.template}: fewer than two counters`);
+            // The step to the nearest neighbour (a split's gap lies between two parts, not two cells).
+            const pitch = Math.min(
+              ...rects
+                .flatMap((r) => [Math.abs(r.left - first.left), Math.abs(r.top - first.top)])
+                .filter((d) => d > 0.5),
+            );
+            const at = `${sprite} in ${tc.template} ${mode} at ${tc.viewport}, pitch ${pitch} px`;
+            if (tc.step === 'ask' && mode === 'k') expect(pitch, at).toBeCloseTo(31, 0);
+            const clear = ART_CLEAR * pitch;
+            // The rectangle the child built, or the picture's border (inside the board's frame).
+            const board = q('.ni-abw__board');
+            const b = rectOf(board);
+            const edge =
+              tc.step === 'build'
+                ? rectOf(q('.ni-abw__rect'))
+                : {
+                    left: b.left + board.clientLeft,
+                    top: b.top + board.clientTop,
+                    right: b.left + board.clientLeft + board.clientWidth,
+                    bottom: b.top + board.clientTop + board.clientHeight,
+                  };
+            for (const span of spans) {
+              const s = rectOf(span);
+              const cx = (s.left + s.right) / 2;
+              const cy = (s.top + s.bottom) / 2;
+              const p = painted(span);
+              const sides = {
+                top: p.top - (cy - pitch / 2),
+                right: cx + pitch / 2 - p.right,
+                bottom: cy + pitch / 2 - p.bottom,
+                left: p.left - (cx - pitch / 2),
+              };
+              const who = `${at}, counter ${span.dataset.abSprite}`;
+              const scale = getComputedStyle(span.querySelector('svg') as SVGSVGElement).scale;
+              if (scale !== 'none' && Number(scale) < 1) {
+                expect(
+                  p.right - p.left,
+                  `${who}: painted width (scaled ${scale})`,
+                ).toBeGreaterThanOrEqual(MIN_ITEM_PX);
+              }
+              for (const [side, px] of Object.entries(sides)) {
+                expect(px, `${who}: ${side} clear of its cell`).toBeGreaterThanOrEqual(clear - 0.5);
+              }
+              expect(
+                Math.abs(sides.top - sides.bottom),
+                `${who}: centred top to bottom`,
+              ).toBeLessThanOrEqual(1);
+              expect(
+                Math.abs(sides.left - sides.right),
+                `${who}: centred side to side`,
+              ).toBeLessThanOrEqual(1);
+              expect(p.top - edge.top, `${who}: off the top edge`).toBeGreaterThanOrEqual(
+                clear - 0.5,
+              );
+              expect(edge.bottom - p.bottom, `${who}: off the bottom edge`).toBeGreaterThanOrEqual(
+                clear - 0.5,
+              );
+              expect(p.left - edge.left, `${who}: off the left edge`).toBeGreaterThanOrEqual(
+                clear - 0.5,
+              );
+              expect(edge.right - p.right, `${who}: off the right edge`).toBeGreaterThanOrEqual(
+                clear - 0.5,
+              );
+            }
+          }
+        }
+      }
+    });
   },
 );

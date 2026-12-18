@@ -47,6 +47,7 @@ import {
 import type { ConfigFor, WidgetProps } from '../types';
 import { LineMoveIcon } from './icons';
 import {
+  artShift,
   askPlanFor,
   barReserve,
   boardCells,
@@ -611,10 +612,15 @@ export function ArrayBuildWidget({
         );
       }
     }
-    const cellsStyle: CSSProperties = {
+    const art = artShift(config.sprite, s);
+    const cellsStyle = {
       width: cells.cols * pitch + space,
       height: cells.rows * pitch,
-    };
+      // Each drawing centred in its cell, clear of its edges (layout.ts artShift).
+      '--abw-art-x': `${(art.x * 100).toFixed(2)}%`,
+      '--abw-art-y': `${(art.y * 100).toFixed(2)}%`,
+      '--abw-art-k': art.k.toFixed(4),
+    } as CSSProperties;
     const body = (
       <div className="ni-abw__cells" style={cellsStyle}>
         {building && config.gridShown ? (

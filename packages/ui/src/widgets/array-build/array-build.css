@@ -97,6 +97,9 @@
   display: block;
   /* kit ITEM_DRAW_SCALE: the picture uses the margin its box leaves; neighbours never touch. */
   transform: scale(1.3);
+  /* What the drawing paints, centred in the cell and clear of its edges (layout.ts artShift, #266). */
+  translate: var(--abw-art-x, 0) var(--abw-art-y, 0);
+  scale: var(--abw-art-k, 1);
 }
 /* The split line: an ink bar in the gap it opens, from the top of the array to its bottom. */
 .ni-abw__line {
