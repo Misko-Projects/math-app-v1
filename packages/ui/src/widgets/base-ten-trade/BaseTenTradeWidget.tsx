@@ -51,6 +51,7 @@ import type { ConfigFor, WidgetProps } from '../types';
 import { breakGhosts, bundleGhosts, EASE, type Ghost, moveGhosts } from './fx';
 import {
   ageSizes,
+  answerCardH,
   answerPlaces,
   BOX_PAD,
   type Box,
@@ -72,17 +73,22 @@ import {
   nestInner,
   nestSlots,
   padRowHeight,
+  type PortraitPlan,
+  portraitLayout,
   pathStates,
   placeDigits,
   placePieces,
   placeTaken,
   planCaps,
   planMat,
+  planPortraitSteps,
   planSteps,
   READ_PAD,
+  ROOT_PAD_X,
   ROOT_PAD_Y,
   ROW_GAP,
   SIDE_GAP,
+  type SideLayout,
   type StepsPlan,
   standingGroups,
   stateCaps,
@@ -116,6 +122,9 @@ import './base-ten-trade.css';
 const OPS = ['trade', 'combine', 'take', 'write-digit', 'answer'] as const;
 const budgetIn = (room: WidgetRoom | null) =>
   room && Number.isFinite(room.height) ? Math.min(BUDGET, room.height) : BUDGET;
+/** A room taller than it is wide (06 §1's 800 × 1280); a host that grows with its content is not. */
+const isPortraitRoom = (room: WidgetRoom | null) =>
+  room !== null && Number.isFinite(room.height) && room.height > room.width;
 
 /** The demo ops played on the answer step of a short room (the rest are on the pieces step). */
 const answerOp = (op: string) => op === 'answer' || op === 'write-digit';
@@ -676,6 +685,7 @@ function TradeMat({
     bareH: 0,
     widestW: 0,
     widestH: 0,
+    fullW: 0,
   });
   /** The short room's step (layout.ts planSteps): the pieces, then the answer. */
   const [step, setStep] = useState<'pieces' | 'answer'>('pieces');
@@ -749,7 +759,11 @@ function TradeMat({
         .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="bare"]')
         ?.getBoundingClientRect();
       const widest = root
-        .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="widest"]')
+        .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="widest"][data-in-side]')
+        ?.getBoundingClientRect();
+      // The problem row's card at its own size, its longest answer typed (portrait, #263).
+      const full = root
+        .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="widest"]:not([data-in-side])')
         ?.getBoundingClientRect();
       const next = {
         main: el.getBoundingClientRect().width,
@@ -764,12 +778,14 @@ function TradeMat({
         bareH: Math.ceil(bare?.height ?? 0),
         widestW: Math.ceil(widest?.width ?? 0),
         widestH: Math.ceil(widest?.height ?? 0),
+        fullW: Math.ceil(full?.width ?? 0),
       };
       setBox((prev) =>
         prev.bareW === next.bareW &&
         prev.bareH === next.bareH &&
         prev.widestW === next.widestW &&
         prev.widestH === next.widestH &&
+        prev.fullW === next.fullW &&
         prev.main === next.main &&
         prev.side === next.side &&
         prev.pad === next.pad &&
@@ -822,12 +838,30 @@ function TradeMat({
   const room = useWidgetRoom(rootRef);
   // `steps`: a compute item with a typed answer that fits neither way is played in two steps
   // (layout.ts planSteps) when they fit at the floor; else `tall`.
-  const arranged = useRef<'usual' | 'in-side' | 'steps' | 'tall' | null>(null);
+  const arranged = useRef<'usual' | 'in-side' | 'steps' | 'tall' | 'portrait' | null>(null);
   // Three columns of disks may step with the algorithm too: it is the answer step's card (#35).
   const canStep =
     config.goal === 'compute' && Boolean(op) && config.thenAsk === true && (!showWork || disks);
   const stepsFor = (budgetH: number, contentW: number): StepsPlan | null =>
-    canStep && box.bareW > 0 && (showWork || box.widestW > 0) && box.checkIcon > 0 && contentW > 0
+    canStep && portraitRoom
+      ? room && box.bareW > 0 && (showWork || box.fullW > 0) && box.checkIcon > 0
+        ? planPortraitSteps({
+            age,
+            // The whole column, as the room is now.
+            width: room.width - 2 * ROOT_PAD_X,
+            height: budgetH - 2 * ROOT_PAD_Y,
+            base: baseCaps,
+            path,
+            parts: {
+              bare: { w: box.bareW, h: box.bareH },
+              // The answer group's card: the problem row's card with its longest answer typed, or
+              // the algorithm with its result row.
+              card: showWork ? workCardSize(places, age) : { w: box.fullW, h: answerCardH(age) },
+              button: box.checkIcon,
+            },
+          })
+        : null
+      : canStep && box.bareW > 0 && (showWork || box.widestW > 0) && box.checkIcon > 0 && contentW > 0
       ? planSteps({
           age,
           width: contentW,
@@ -843,15 +877,80 @@ function TradeMat({
           },
         })
       : null;
-  const planRoom = useSmallestRoom(room, rootRef, arranged.current === 'tall');
+  /** Every piece of the item now, wherever it is: on the mat, taken, or waiting in the tray. */
+  const allPieces = () => {
+    const now = stateRef.current;
+    const all = { hundreds: 0, tens: 0, ones: 0 };
+    for (const c of COLUMNS) all[c] = now.mat[c] + now.taken[c] + now.pending[c];
+    return all;
+  };
+  // A room that turns (portrait to landscape or back, #263) is a new room: the smallest-room memory
+  // starts again from it, so a turn never keeps the other orientation's width or height.
+  const lastPlanRoom = useRef<WidgetRoom | null>(null);
+  const turned =
+    room !== null &&
+    lastPlanRoom.current !== null &&
+    isPortraitRoom(room) !== isPortraitRoom(lastPlanRoom.current);
+  const planRoom = useSmallestRoom(room, rootRef, arranged.current === 'tall' || turned);
+  lastPlanRoom.current = planRoom;
   const arrangedFor = useRef(planRoom);
   if (arrangedFor.current !== planRoom) arranged.current = null;
-  const budget = arranged.current === 'tall' ? BUDGET : budgetIn(room);
+  // Portrait (#263): a compute item with a typed answer is one column, the mat on top, the answer
+  // group under it and "check" centred under that, as tall as the room (no BUDGET cap: the room's
+  // height is the portrait screen's). Landscape keeps every arrangement below.
+  const portraitRoom =
+    config.goal === 'compute' && Boolean(op) && config.thenAsk === true && isPortraitRoom(planRoom);
+  const budgetFor = (r: WidgetRoom | null) =>
+    portraitRoom && r && Number.isFinite(r.height) ? r.height : budgetIn(r);
+  const budget = arranged.current === 'tall' ? BUDGET : budgetFor(room);
   // Where the algorithm, the pad and "check" go, and the height left for the mat (layout.ts):
   // when K's side can't stack them, the arrangement at which every step of the item fits.
   // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path and age
-  const { side } = useMemo(() => {
+  const { side } = useMemo((): { side: SideLayout; width: number } => {
     const measured = planRoom !== null && box.main > 0;
+    // Portrait: the column (layout.ts portraitLayout), kept while the room stays portrait; taken
+    // when every step of the item fits it with pieces a child can count (else the arrangements
+    // below, as in any room they don't fit).
+    if (portraitRoom && planRoom !== null && (showWork || box.fullW > 0)) {
+      const contentW = planRoom.width - 2 * ROOT_PAD_X;
+      const plan = (b: number) =>
+        portraitLayout({
+          age,
+          contentW,
+          budget: b,
+          card: showWork ? workCardSize(places, age) : { w: box.fullW, h: answerCardH(age) },
+        });
+      const pp = plan(arranged.current === 'portrait' ? budget : budgetFor(planRoom));
+      const asSide = (p: PortraitPlan): SideLayout => ({
+        wideWork: false,
+        workInSide: showWork,
+        checkBeside: false,
+        showProblemRow: false,
+        problemH: 0,
+        cardH: answerCardH(age),
+        spaceH: p.spaceH,
+        sideH: p.groupH + SIDE_GAP + p.checkH,
+        portrait: p,
+      });
+      if (arranged.current === 'portrait') return { side: asSide(pp), width: contentW };
+      if (!arranged.current && pp.fits) {
+        const fit = itemFit({ age, width: contentW, height: pp.spaceH, base: baseCaps, path });
+        if (fit.fits && fit.unit >= unitRange(baseCaps.disks).floor) {
+          arranged.current = 'portrait';
+          arrangedFor.current = planRoom;
+          return { side: asSide(pp), width: contentW };
+        }
+      }
+      // Else the pieces, then the answer, in the same column (layout.ts planPortraitSteps).
+      if (!arranged.current && measured) {
+        const st = stepsFor(budgetFor(planRoom), contentW);
+        if (st?.fits && stepsHold({ age, plan: st, base: baseCaps, all: allPieces() })) {
+          arranged.current = 'steps';
+          arrangedFor.current = planRoom;
+        }
+      }
+      if (arranged.current === 'steps') return { side: asSide(pp), width: contentW };
+    }
     const chosen = chooseSide({
       checkInRow,
       age,
@@ -862,7 +961,9 @@ function TradeMat({
       places,
       budget: arranged.current ? budget : budgetIn(planRoom),
       arrange:
-        arranged.current === 'tall' || arranged.current === 'steps'
+        arranged.current === 'tall' ||
+        arranged.current === 'steps' ||
+        arranged.current === 'portrait'
           ? 'usual'
           : (arranged.current ?? undefined),
       // The mat's area and the side panel together, with the grid gap between them (without a
@@ -892,10 +993,7 @@ function TradeMat({
     const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), box.main + GAP + box.side) : null;
     // The steps are planned for the item; only a mat that has already outgrown them (splits made
     // in a larger room before it shrank, review round 2) keeps the scrolling layout instead.
-    const now = stateRef.current;
-    const all = { hundreds: 0, tens: 0, ones: 0 };
-    for (const c of COLUMNS) all[c] = now.mat[c] + now.taken[c] + now.pending[c];
-    if (steps?.fits && stepsHold({ age, plan: steps, base: baseCaps, all })) {
+    if (steps?.fits && stepsHold({ age, plan: steps, base: baseCaps, all: allPieces() })) {
       arranged.current = 'steps';
       return chosen;
     }
@@ -964,7 +1062,7 @@ function TradeMat({
   // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path and age
   const stepsPlan = useMemo(
     () => (steps ? stepsFor(budget, box.side > 0 ? box.main + GAP + box.side : box.main) : null),
-    [steps, budget, box, baseCaps, path, age],
+    [steps, budget, box, baseCaps, path, age, portraitRoom, room],
   );
   // The child's Next hands the focus to the answer box, Back to the mat (06 §6).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
@@ -2023,7 +2121,7 @@ function TradeMat({
       onEnter={submit}
       disabled={!interactive}
       highlighted={pressedKey}
-      shape={padWide ? '4x3' : '3x4'}
+      shape={side.portrait?.pad === 'rows' ? 'rows' : padWide ? '4x3' : '3x4'}
     />
   );
   // Wrapped so its width can be measured (chooseSide); the wrapper is exactly the button's box.
@@ -2072,6 +2170,7 @@ function TradeMat({
         {problemCard(true, true)}
         {canStep ? problemCard(true, true, 'bare') : null}
         {canStep && !showWork ? problemCard(true, true, 'widest') : null}
+        {config.thenAsk && !showWork ? problemCard(false, true, 'widest') : null}
         <span className="ni-btt__checkcopy">
           <CheckButton onPress={() => undefined} disabled compact />
         </span>
@@ -2195,6 +2294,73 @@ function TradeMat({
           );
         })()
       : null;
+    if (stepsPlan.portrait) {
+      // Portrait (layout.ts PortraitSteps, #263): one column, the same mat on top in both steps;
+      // under it the bare problem over the tray or the take-away box, or the answer group; then
+      // Next, or "check" with Back beside it, centred on the buttons' row.
+      const ps = stepsPlan.portrait;
+      return (
+        <div
+          ref={rootRef}
+          className="ni-btt"
+          {...ageAttrs}
+          data-pieces={disks ? 'disks' : undefined}
+          data-tier={pictorial ? 'pictorial' : 'concrete'}
+          data-disabled={disabled ? 'true' : undefined}
+          data-goal={config.goal}
+          data-op={op?.op}
+          data-arrange="steps"
+          data-portrait="true"
+          data-step={step}
+          style={handRootStyle}
+        >
+          <div
+            ref={mainRef}
+            className="ni-btt__main ni-btt__steps ni-btt__psteps"
+            style={{ gridTemplateRows: `${stepsPlan.matH}px ${ps.middleH}px ${ps.btnH}px` }}
+          >
+            <div className="ni-btt__stepsmat">{matEl}</div>
+            {answering ? (
+              <>
+                <div className="ni-btt__stepside" data-step="answer" data-group={ps.group}>
+                  {showWork ? work : problemCard(false)}
+                  <NumberPadKeys
+                    onKey={onKey}
+                    onEnter={submit}
+                    disabled={!interactive}
+                    highlighted={pressedKey}
+                    shape={ps.pad}
+                    compact
+                  />
+                </div>
+                <div className="ni-btt__pbtns">
+                  {stepButton('pieces')}
+                  {check}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="ni-btt__stepside" data-step="pieces">
+                  {problemCard(true, false, 'bare')}
+                  {stepsTray}
+                  {stepsTake}
+                </div>
+                <div className="ni-btt__pbtns">
+                  <span />
+                  {stepButton('answer')}
+                </div>
+              </>
+            )}
+          </div>
+          <p className="ni-visually-hidden" role="status">
+            {stepSaid}
+          </p>
+          <div ref={fxRef} className="ni-btt__fx" aria-hidden="true" />
+          {inviteHand}
+          {measureCopies}
+        </div>
+      );
+    }
     if (stepsPlan.under) {
       // Three columns of disks (layout.ts UnderPlan): the tray or the take-away box under the
       // mat; the answer step's columns read-only beside the problem or the algorithm.
@@ -2390,6 +2556,7 @@ function TradeMat({
       data-op={op?.op}
       data-arrange={arranged.current ?? undefined}
       data-side={checkInRow ? 'none' : undefined}
+      data-portrait={side.portrait ? 'true' : undefined}
       style={handRootStyle}
     >
       <div ref={mainRef} className="ni-btt__main">
@@ -2420,10 +2587,13 @@ function TradeMat({
         ref={sideRef}
         className="ni-btt__side"
         data-problem={problemInSide ? 'true' : undefined}
+        data-group={side.portrait?.group}
         hidden={checkInRow}
         style={{ paddingTop: sideTop, gap: SIDE_GAP }}
       >
-        {checkInRow ? null : workInSide ? work : null}
+        {/* Portrait: the problem with its answer box heads the answer group (the same place as the
+            algorithm), and the pad and "check" stay the same nodes as in landscape below. */}
+        {checkInRow ? null : workInSide ? work : side.portrait ? problem : null}
         {problemInSide && padWide ? (
           // A short room: the problem and "check" side by side, the 4 × 3 pad under them.
           <>

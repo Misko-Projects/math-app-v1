@@ -181,7 +181,16 @@ export interface SideLayout {
    * side panel, so the mat has the widget's whole width (three columns of five disks need it).
    */
   checkInRow?: true;
+  /** Portrait (#263): the answer group and "check" in a column under the mat (portraitLayout). */
+  portrait?: PortraitPlan;
 }
+
+/** The big target (the answer box over the mat, "check" with its caption), px (kit tokens). */
+const bigTarget = (age: AgeMode) => (age === 'k' ? 96 : 76);
+/** The problem card with its `=` answer box, as the problem row over the mat draws it, px tall. */
+export const answerCardH = (age: AgeMode) => bigTarget(age) + 26;
+/** "Check" at its big size with its 6 px ledge, px tall. */
+export const bigCheckH = (age: AgeMode) => bigTarget(age) + 6;
 
 /**
  * Where the algorithm, the pad and "check" go, and the height left for the mat. The side panel
@@ -217,8 +226,9 @@ export function sideLayout(o: {
   const sz = ageSizes(o.age);
   const limit = (o.budget ?? BUDGET) - 2 * ROOT_PAD_Y;
   if (o.checkInRow) {
-    // The goal chips' card; "check" (a target and its shadow) is no taller.
-    const cardH = 92;
+    // The goal chips' card, or "check" when it is taller (its big target and 6 px ledge: K's is
+    // 102 px), so the row holds it and the columns' pads under the row keep GAP clear of it (#263).
+    const cardH = Math.max(92, bigCheckH(o.age));
     return {
       wideWork: false,
       workInSide: false,
@@ -262,8 +272,8 @@ export function sideLayout(o: {
   const checkBeside =
     (o.allowBeside ?? true) && o.showWork && !wideWork && o.thenAsk && !fits && besideSide <= limit;
   const workInSide = o.showWork && !wideWork && (fits || checkBeside);
-  const bigTarget = o.age === 'k' ? 96 : 76;
-  const cardH = o.thenAsk && !o.answerInWork ? bigTarget + 26 : o.goal === 'regroup-to' ? 92 : 76;
+  const cardH =
+    o.thenAsk && !o.answerInWork ? answerCardH(o.age) : o.goal === 'regroup-to' ? 92 : 76;
   // With the algorithm, the problem is written there (in columns), so no separate expression row:
   // the mat gets that height.
   const showProblemRow = !o.showWork || !workInSide;
@@ -370,6 +380,88 @@ export function chooseSide(
   };
   const side = pick();
   return { side, width: widthFor(side) };
+}
+
+// ---------- portrait (06 §1: 800 × 1280, a room taller than it is wide; #263) ----------
+
+/** The widget's padding on each side, px (.ni-btt `padding: 6px 4px`). */
+export const ROOT_PAD_X = 4;
+
+/** The number pad's outer size in `shape` with target-sized keys, each with its 4 px shadow. */
+export function padSize(shape: '3x4' | '4x3' | 'rows' | 'row', age: AgeMode) {
+  const t = ageSizes(age).target;
+  const [cols, rows] =
+    shape === '3x4' ? [3, 4] : shape === '4x3' ? [4, 3] : shape === 'rows' ? [6, 2] : [11, 1];
+  return { w: cols * t + (cols - 1) * GAP, h: rows * (t + PAD_KEY_SHADOW) + (rows - 1) * GAP };
+}
+
+/** "Check" on its own row: a target and its 6 px ledge. */
+export const checkRowHeight = (age: AgeMode) => ageSizes(age).target + 6;
+
+/**
+ * Portrait: one column. The mat with its tray or nest on top (`spaceH` tall, the whole width), the
+ * answer group under it (the place the answer is written, the problem with its `=` box or the
+ * algorithm with its result row, and the pad), and "check" on its own row, centred under the
+ * answer group. The group is the card beside the 3 × 4 pad, or the card over the 6 × 2 pad
+ * (`rows`): whichever fits the width and is shorter, so the mat keeps the most height.
+ */
+export interface PortraitPlan {
+  group: 'beside' | 'stacked';
+  pad: '3x4' | 'rows';
+  /** The answer group's outer size, px. */
+  groupW: number;
+  groupH: number;
+  /** "Check"'s row. */
+  checkH: number;
+  /** The height left for the mat and its tray or nest. */
+  spaceH: number;
+  /** The answer group and "check" fit the width (false: no portrait arrangement). */
+  fits: boolean;
+}
+
+/**
+ * Plans the portrait column in a room `contentW` wide and `budget` tall (padding included), for an
+ * answer card `card` (w × h: the algorithm's card, or the problem with its answer box).
+ */
+export function portraitLayout(o: {
+  age: AgeMode;
+  contentW: number;
+  budget: number;
+  card: { w: number; h: number };
+}): PortraitPlan {
+  const { age, contentW, card } = o;
+  const limit = o.budget - 2 * ROOT_PAD_Y;
+  const checkH = checkRowHeight(age);
+  const tall = padSize('3x4', age);
+  const wide = padSize('rows', age);
+  const options = [
+    {
+      group: 'beside' as const,
+      pad: '3x4' as const,
+      groupW: card.w + SIDE_GAP + tall.w,
+      groupH: Math.max(card.h, tall.h),
+    },
+    {
+      group: 'stacked' as const,
+      pad: 'rows' as const,
+      groupW: Math.max(card.w, wide.w),
+      groupH: card.h + SIDE_GAP + wide.h,
+    },
+  ].filter((g) => g.groupW <= contentW);
+  const best = options.sort((a, b) => a.groupH - b.groupH)[0];
+  if (!best) {
+    return {
+      group: 'stacked',
+      pad: 'rows',
+      groupW: Math.max(card.w, wide.w),
+      groupH: card.h + SIDE_GAP + wide.h,
+      checkH,
+      spaceH: 0,
+      fits: false,
+    };
+  }
+  const spaceH = limit - (ROW_GAP + best.groupH + SIDE_GAP + checkH);
+  return { ...best, checkH, spaceH, fits: spaceH > 0 };
 }
 
 /**
@@ -1323,6 +1415,100 @@ export interface StepsPlan {
   over: { w: number; h: number };
   /** Three columns of disks: the tray or the take-away box under the mat (planUnder). */
   under?: UnderPlan;
+  /** Portrait (planPortraitSteps): the rows under the mat. */
+  portrait?: PortraitSteps;
+}
+
+/**
+ * Portrait's two steps (#263), one column, the same mat (with its trade strips) on top in both:
+ * - pieces: under the mat the bare problem over the tray or the take-away box, and Next on the
+ *   buttons' row, centred, exactly where "check" will be;
+ * - answer: under the mat the answer group (portraitLayout's: the problem with its answer box or
+ *   the algorithm, beside the 3 × 4 pad or over the 6 × 2 one), and "check" centred under it with
+ *   Back beside it.
+ * Both steps' middle rows are one height (`middleH`), so the mat and the buttons never move.
+ */
+export interface PortraitSteps {
+  group: 'beside' | 'stacked';
+  pad: '3x4' | 'rows';
+  groupW: number;
+  groupH: number;
+  /** The middle row's height in both steps. */
+  middleH: number;
+  /** The buttons' row. */
+  btnH: number;
+}
+
+/**
+ * Plans portrait's two steps in `width` × `height` (the widget's content box) from the item's plan,
+ * as planSteps does: the largest unit, down to the floor, at which the mat (no tray or nest under
+ * it), the middle row of both steps and the buttons' row fit; else the least overflow.
+ */
+export function planPortraitSteps(o: {
+  age: AgeMode;
+  width: number;
+  height: number;
+  base: MatCaps;
+  path: readonly MatState[];
+  parts: StepsParts;
+}): StepsPlan {
+  const { age, width, height, parts } = o;
+  const caps = stepsCaps(o.base);
+  const disks = caps.disks === true;
+  const range = unitRange(disks);
+  const btnH = stepButtonHeight(age);
+  const g = portraitLayout({ age, contentW: width, budget: height + 2 * ROOT_PAD_Y, card: parts.card });
+  const pending = o.path[0]?.pending ?? null;
+  // The take-away box holds whatever a child can take from the planned mat (planSteps).
+  const taken = o.base.taken ? o.base.mat : null;
+  const statePath = o.path.map((s) => stateCaps(caps, s.mat, null, null));
+  // Back beside "check", which is centred: the row is twice Back's width and the gap wider than it.
+  const buttonsW = 3 * parts.button + 2 * GAP;
+  let best: StepsPlan | null = null;
+  for (let u = range.max; u >= range.floor; u--) {
+    const box = pending
+      ? stepsTraySize(pending, u, age, disks)
+      : taken
+        ? stepsTakeSize(taken, u, age, disks)
+        : { w: 0, h: 0 };
+    const piecesH = parts.bare.h + (box.h > 0 ? SIDE_GAP + box.h : 0);
+    const middleH = Math.max(g.groupH, piecesH);
+    const matH = height - (ROW_GAP + middleH + ROW_GAP + btnH);
+    const one = (c: MatCaps) => firstFit({ age, width, height: matH, caps: c }, u);
+    const fitsMat = matH > 0 && (one(caps) !== null || statePath.every((c) => one(c) !== null));
+    const loose = measurePlan({ age, width, height: matH, caps }, u, 20, 2);
+    const overW = Math.max(
+      0,
+      fitsMat ? 0 : loose.matW - width,
+      g.groupW - width,
+      box.w - width,
+      parts.bare.w - width,
+      buttonsW - width,
+    );
+    const overH = Math.max(0, fitsMat ? 0 : loose.totalH - matH);
+    const p: StepsPlan = {
+      fits: fitsMat && overW === 0 && overH === 0,
+      unit: u,
+      matW: width,
+      matH,
+      // The take-away box spans the column; its height is the middle row's less the bare problem.
+      sideW: width,
+      boxH: middleH - parts.bare.h - SIDE_GAP,
+      rowH: parts.bare.h,
+      over: { w: Math.ceil(overW), h: Math.ceil(overH) },
+      portrait: {
+        group: g.group,
+        pad: g.pad,
+        groupW: g.groupW,
+        groupH: g.groupH,
+        middleH,
+        btnH,
+      },
+    };
+    if (p.fits) return p;
+    if (!best || p.over.w + p.over.h < best.over.w + best.over.h) best = p;
+  }
+  return best as StepsPlan;
 }
 
 /**
