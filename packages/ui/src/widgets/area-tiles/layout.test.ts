@@ -149,6 +149,26 @@ describe('area-tiles layout in portrait (698 × 1038, #267)', () => {
     }
   });
 
+  it('reads the largest region over the shortest pad (10 × 10 with side lengths, kindergarten)', () => {
+    const c: AreaShape = { mode: 'multiply', region: rect(10, 10), sideLabels: true };
+    const plan = portraitAskPlan(c, 100, PORTRAIT.k, BUTTON.k, 'k');
+    expect(plan.entry).toMatchObject({ kind: 'pad', padShape: '4x3' });
+    const pic = picturePlan(c, plan.picture as { w: number; h: number }, 'k');
+    // The 3-column pad and Check under it left 46 px squares; the short pad leaves 56.
+    expect(pic.cell).toBe(56);
+  });
+
+  it('keeps the region in a short portrait room where only the short pad leaves it room (698 × 766)', () => {
+    // Review round 1: with the 3-column pad only, kindergarten's labelled 10 × 10 in 698 × 766 got
+    // no picture at all; the 4 × 3 short pad leaves the squares above their reading floor.
+    const c: AreaShape = { mode: 'multiply', region: rect(10, 10), sideLabels: true };
+    const plan = portraitAskPlan(c, 100, { w: 698, h: 766 }, BUTTON.k, 'k');
+    expect(plan.picture).not.toBeNull();
+    expect(plan.entry).toMatchObject({ kind: 'pad', padShape: '4x3' });
+    const pic = picturePlan(c, plan.picture as { w: number; h: number }, 'k');
+    expect(pic.cell).toBeGreaterThanOrEqual(26);
+  });
+
   it("shows every region over every answer control, kindergarten's pad included", () => {
     for (const ageMode of AGES) {
       for (const mode of ['count', 'multiply', 'tile', 'decompose'] as const) {

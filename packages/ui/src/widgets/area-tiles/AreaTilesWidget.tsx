@@ -1,6 +1,14 @@
 import { type AreaTilesState, areaAnswerMax, formatModel } from '@number-island/engine';
 import { FORMAT_SUPPORT, type NarrationKey, type WidgetAction } from '@number-island/shared';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { useWidgetDemo } from '../demo';
@@ -140,6 +148,39 @@ const sideOf = (side: unknown): Side | null =>
   side === 'top' || side === 'w' ? 'top' : side === 'left' || side === 'h' ? 'left' : null;
 const lineId = (l: Line) => `line-${l.dir}-${l.at}`;
 
+/**
+ * Focus follows a step action (Next, Back, Check: a `data-cue` button) that a new layout moved to
+ * another parent (#267). At 960 × 600 in kindergarten the answer step's actions can sit beside the
+ * short pad's keys (`aside`, inside the entry); in portrait they are a row of their own, so on a
+ * turn React replaces the focused button with a new one and focus would fall to the page. After
+ * each commit, when the last focused action is gone and nothing else holds focus, the action with
+ * the same cue takes it. Focus the child moved elsewhere is left alone.
+ */
+function useFocusFollowsAction(rootRef: RefObject<HTMLElement | null>) {
+  const last = useRef<{ el: Element; cue: string } | null>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      const cue = el?.closest<HTMLElement>('[data-cue]')?.dataset.cue;
+      last.current = el && cue ? { el, cue } : null;
+    };
+    root.addEventListener('focusin', onFocusIn);
+    return () => root.removeEventListener('focusin', onFocusIn);
+  }, [rootRef]);
+  useLayoutEffect(() => {
+    const f = last.current;
+    if (!f || f.el.isConnected) return;
+    last.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rootRef.current
+      ?.querySelector<HTMLElement>(`[data-cue="${f.cue}"] button`)
+      ?.focus({ preventScroll: true });
+  });
+}
+
 export function AreaTilesWidget({
   config,
   tier,
@@ -194,6 +235,7 @@ export function AreaTilesWidget({
     setLineState(l);
   };
   const rootRef = useRef<HTMLDivElement | null>(null);
+  useFocusFollowsAction(rootRef);
   const interactive = !disabled && !busy;
 
   /** A child step clears the demo's invite and the last limit note. */
@@ -234,7 +276,8 @@ export function AreaTilesWidget({
    * pad and its action on a row of its own; the ask step the region over the answer and the
    * actions on a row under it, Check centred. The same elements are only placed by CSS
    * (`data-portrait`), so a turn of the tablet keeps the work, what is typed and focus. Landscape
-   * keeps the side-by-side plans.
+   * keeps the side-by-side plans. Where a landscape plan put the actions beside the pad's keys
+   * (`aside`), they move to another parent on a turn; `useFocusFollowsAction` keeps focus on them.
    */
   const portrait = isPortrait(room);
   const plan = useMemo(

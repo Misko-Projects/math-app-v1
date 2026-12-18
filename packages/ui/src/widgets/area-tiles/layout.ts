@@ -292,6 +292,20 @@ export function portraitWorkPlan(
 export const portraitActionsWidth = (button: Size, actions: 1 | 2): number =>
   actions === 2 ? 3 * button.w + 2 * ACT_GAP_X : button.w;
 
+/** The kit's short pads (`planAsk` with `shortPad`), each compact keys at the age mode's target. */
+const shortPad = (padShape: 'rows' | '4x3', padLayout: 'above' | 'beside'): EntryLayout => ({
+  kind: 'pad',
+  columns: 0,
+  compact: true,
+  padLayout,
+  padShape,
+});
+const SHORT_PADS: readonly EntryLayout[] = [
+  shortPad('4x3', 'beside'),
+  shortPad('4x3', 'above'),
+  shortPad('rows', 'beside'),
+];
+
 /** Whether key `a` sorts strictly before `b` (entry by entry). */
 function sortsBefore(a: readonly number[], b: readonly number[]): boolean {
   for (let i = 0; i < a.length; i += 1) {
@@ -323,6 +337,10 @@ export function portraitAskPlan(
   const score = pictureScoreFor(c, ageMode);
   const groups: (EntryLayout | null)[][] = [
     ...entryGroups(max),
+    // Past the stepper's answers, the kit's short pads too (as `askPlanFor` offers them): its 4 × 3
+    // keys are the shortest pad, which leaves the squares the most height (kindergarten, 10 × 10
+    // with side lengths: 56 px squares, where the 3-column pad left 46).
+    ...(max > STEPPER_MAX ? [[...SHORT_PADS]] : []),
     ...(max <= STEPPER_MAX ? [[null]] : []),
   ];
   let best: { plan: AskPlan; key: number[] } | null = null;

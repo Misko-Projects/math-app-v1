@@ -100,6 +100,27 @@ function expectNoScrollOrOverrun(at: string, m: ReturnType<typeof measureScreen>
   expect(m.outside, `${at}: controls outside the room`).toEqual({ px: 0, controls: [] });
 }
 
+/**
+ * The hint after a wrong try: the bubble drawn, all of it painted. Grade 1+ reads its words: the
+ * line, none cut off or hidden. Kindergarten's bubble shows no words (the line is spoken).
+ */
+function expectHint(
+  at: string,
+  mode: AgeMode,
+  bubble: Awaited<ReturnType<typeof checkAfterMiss>>['bubble'],
+) {
+  expect(bubble, `${at}: the hint's bubble`).not.toBeNull();
+  expect(bubble?.expected, `${at}: the line has words`).not.toBe('');
+  expect(bubble?.clippedPx, `${at}: px of the bubble clipped`).toBe(0);
+  if (mode === 'k') {
+    expect(bubble?.text, `${at}: kindergarten's bubble shows no words`).toBe('');
+    return;
+  }
+  expect(bubble?.text, `${at}: the bubble's words`).toBe(bubble?.expected);
+  expect(bubble?.wordsClippedPx, `${at}: px of the bubble's words cut off`).toBe(0);
+  expect(bubble?.hidden, `${at}: what hides the bubble's words`).toBeNull();
+}
+
 /** Each named control is drawn wholly inside the room (1 px of rounding). */
 function expectInRoom(at: string, selectors: readonly string[]) {
   const box = room();
@@ -380,6 +401,7 @@ describe.runIf(SEEDS.includes(1))(`portrait fit at ${PORTRAIT_VIEWPORT}, area-ti
       });
       expect(miss.response, `${at}: the wrong try was sent`).toMatchObject({ kind: 'state' });
       expect(miss.line, `${at}: a hint line`).toBeDefined();
+      expectHint(`${at}, after a wrong try`, mode, miss.bubble);
       expectNoScrollOrOverrun(`${at}, after a wrong try`, miss.m);
       expect(findings(miss.m), `${at}, after a wrong try`).toEqual([]);
       expectFloor(`${at}, after a wrong try`, READ_FLOOR);
@@ -455,6 +477,46 @@ describe.runIf(SEEDS.includes(1))(`portrait fit at ${PORTRAIT_VIEWPORT}, area-ti
     },
   );
 
+  // At 960 × 600 in kindergarten the answer step's actions sit beside the short pad's keys
+  // (`aside`); in portrait they are a row of their own. The button the child had focused is
+  // another node after the turn (it moved to another parent), so focus must follow it: the same
+  // action, focused, after each turn.
+  it.each(['back', 'check'] as const)(
+    'rotation from 960x600 in kindergarten keeps focus on %s when the actions move (MEA.05.t1)',
+    async (cue) => {
+      const seed = largestTile();
+      const seen: string[] = [];
+      const r = await checkRotation(
+        { template: 'MEA.05.t1', seed, mode: 'k' },
+        async () => {
+          for (let row = 0; row < 4; row += 1) {
+            await press('MEA.05.t1', 'pad-row');
+            if (row < 3) await press('MEA.05.t1', 'pad-down');
+          }
+          await press('MEA.05.t1', 'next');
+          await pressPadKey('2');
+          q(`[data-cue="${cue}"] button`).focus();
+        },
+        {
+          from: '960x600',
+          each: (viewport) => {
+            const active = document.activeElement as HTMLElement | null;
+            const at = active?.closest<HTMLElement>('[data-cue]')?.dataset.cue ?? 'none';
+            seen.push(`${viewport}: ${at} ${q('.ni-entry__display').textContent}`);
+          },
+        },
+      );
+      // The node may change with its parent; the state, the digit and the focused action may not.
+      expect(r.lost.filter((l) => !l.includes('focus moved'))).toEqual([]);
+      for (const { viewport, m } of r.m) expect(findings(m), viewport).toEqual([]);
+      expect(seen).toEqual([
+        `960x600: ${cue} 2`,
+        `${PORTRAIT_VIEWPORT}: ${cue} 2`,
+        `960x600: ${cue} 2`,
+      ]);
+    },
+  );
+
   it.each(MODES)(
     'rotation mid-tiling keeps the tiles, the cursor and focus on the pad (MEA.05.t1, %s)',
     async (mode) => {
@@ -520,6 +582,7 @@ describe.runIf(SEEDS.includes(1))(
             await press(c.template, 'next');
             await enter(c.template, wrongOf(item));
           });
+          expectHint(`${at}, after a wrong try`, mode, miss.bubble);
           expectNoScrollOrOverrun(`${at}, after a wrong try`, miss.m);
           if (viewport === '960x600' && mode === 'k' && regionOf(item).w === 10) {
             // A 10-square-wide L at 960 × 600 in kindergarten: its picture needs 268 px beside
