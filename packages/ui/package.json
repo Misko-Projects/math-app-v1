@@ -10,6 +10,7 @@
     "./art.css": "./src/art/art.css",
     "./stimulus": "./src/widgets/kit/StimulusView.tsx",
     "./scene-art": "./src/widgets/kit/sceneArt.ts",
+    "./array-build-layout": "./src/widgets/array-build/layout.ts",
     "./avatar": "./src/art/avatar/index.ts",
     "./creator": "./src/patterns/creator/index.ts",
     "./treats-art": "./src/art/island/HomeTreats.tsx",

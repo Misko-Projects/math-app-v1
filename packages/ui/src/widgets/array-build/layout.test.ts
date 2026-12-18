@@ -7,6 +7,8 @@ import {
   type ArrayShape,
   askPlanFor,
   barReserve,
+  boardCells,
+  builds,
   chooseRoom,
   columnX,
   cornerPath,
@@ -16,6 +18,7 @@ import {
   MIN_PITCH,
   picturePlan,
   plansFit,
+  plansFor,
   portraitActionsWidth,
   portraitAskPlan,
   portraitWorkPlan,
@@ -294,6 +297,172 @@ describe('array-build kept room (#266)', () => {
     expect(rooms.size).toBe(4);
     expect(rooms.has(1178)).toBe(false);
   });
+});
+
+describe("array-build: the issue's sequence at plan level, within 12 px of each size (#266 review)", () => {
+  /**
+   * The widget's room at each viewport, as measured in the pier (its fit browser tests): 102 px
+   * narrower than the screen, and 234 px (kindergarten) or 242 px (grade 1+) shorter; and the
+   * action button its plan takes there (kit `useActionSize`, the 6 px ledge included).
+   */
+  const SIZES = [
+    [960, 600],
+    [1280, 800],
+    [1440, 900],
+    [800, 1280],
+    [1024, 768],
+  ] as const;
+  const LESS = { k: { w: 102, h: 234 }, 'g1-up': { w: 102, h: 242 } } as const;
+  const buttonAt = (ageMode: 'k' | 'g1-up', width: number) =>
+    ageMode === 'k'
+      ? { w: width <= 960 ? 96 : 114, h: 102 }
+      : { w: width <= 960 ? 76 : 181, h: 82 };
+  const READS = [
+    [2, 2],
+    [3, 4],
+    [5, 9],
+    [6, 6],
+    [9, 9],
+    [10, 10],
+  ] as const;
+  const SPLITS = [
+    [3, 4],
+    [5, 7],
+    [9, 7],
+    [9, 9],
+  ] as const;
+  const BOARDS = [
+    [10, 10],
+    [6, 6],
+    [5, 10],
+    [10, 5],
+    [4, 5],
+  ] as const;
+  const SHAPES: ArrayShape[] = [
+    ...BUILD.flatMap((mode) => BOARDS.map(([maxRows, maxCols]) => ({ mode, maxRows, maxCols }))),
+    ...READS.map(([rows, cols]) => ({
+      mode: 'read' as const,
+      maxRows: 10,
+      maxCols: 10,
+      rows,
+      cols,
+    })),
+    { mode: 'read', maxRows: 4, maxCols: 5, rows: 3, cols: 4 },
+    ...SPLITS.map(([rows, cols]) => ({
+      mode: 'split' as const,
+      maxRows: 10,
+      maxCols: 10,
+      rows,
+      cols,
+    })),
+  ];
+  /** How much a hint's longer line grows the bar: only where the bubble shows words, in portrait. */
+  const HINTS = [0, 6, 12, 18, 24, 25, 31, 32, 36];
+  /** A state's board (the build step's plan) and the ask step's picture, as compared. */
+  interface Planned {
+    fits: boolean;
+    cell: number;
+    board: string;
+    picture: string;
+  }
+  /** The plans depend only on the shape, the size, the button and the room planned for. */
+  const planned = new Map<string, Planned>();
+
+  /**
+   * Plays the room's changes through the widget's own choice of room (`chooseRoom`, remembered per
+   * width as the widget does) and returns each state's board and picture: the start, the states
+   * that keep the room (a row away, columns, the miss), the longest hint, the rebuild under it, and
+   * acceptance (kindergarten's bar 6 px taller for Next, the hint gone).
+   */
+  const play = (
+    c: ArrayShape,
+    ageMode: 'k' | 'g1-up',
+    room: { w: number; h: number },
+    button: { w: number; h: number },
+    textLabels: boolean,
+    hint: number,
+  ) => {
+    const portrait = isPortrait({ width: room.w, height: room.h });
+    const reserve = barReserve(textLabels, portrait);
+    const max = arrayAnswerMax(c);
+    const rooms = new Map<number, { w: number; h: number }>();
+    const plan = (x: { w: number; h: number }) => {
+      const key = `${SHAPES.indexOf(c)} ${ageMode} ${portrait} ${button.w} ${button.h} ${x.w} ${x.h}`;
+      let got = planned.get(key);
+      if (!got) {
+        const p = plansFor(c, max, x, button, ageMode, portrait);
+        const pic = p.askPlan.picture ? picturePlan(c, p.askPlan.picture, ageMode) : null;
+        got = {
+          fits: plansFit(c.mode, p),
+          cell: p.plan.cell,
+          board: `${p.plan.board.w} × ${p.plan.board.h}`,
+          picture: pic ? `${pic.cell} ${pic.board.w} × ${pic.board.h}` : 'none',
+        };
+        planned.set(key, got);
+      }
+      return got;
+    };
+    const at = (r: { w: number; h: number }) => {
+      const kept = chooseRoom(rooms.get(r.w) ?? null, r, reserve, (x) => plan(x).fits);
+      rememberRoom(rooms, kept);
+      return plan(kept);
+    };
+    const start = at(room);
+    const kept = at(room);
+    const hinted = at({ w: room.w, h: room.h - hint });
+    const rebuilt = at({ w: room.w, h: room.h - hint });
+    const accepted = at({ w: room.w, h: room.h - (ageMode === 'k' ? 6 : 0) });
+    return { portrait, start, steady: { kept, hinted, rebuilt }, accepted };
+  };
+
+  const same = (a: Planned, b: Planned) =>
+    a.fits === b.fits && a.cell === b.cell && a.board === b.board && a.picture === b.picture;
+
+  it.for(SIZES.flatMap(([vw, vh]) => AGES.map((ageMode) => [vw, vh, ageMode] as const)))(
+    'at %i × %i in %s: every state keeps the board and the picture, except kindergarten landscape acceptance',
+    ([vw, vh, ageMode]) => {
+      const wrong: string[] = [];
+      let replanned = 0;
+      const base = { w: vw - LESS[ageMode].w, h: vh - LESS[ageMode].h };
+      const button = buttonAt(ageMode, vw);
+      for (let dw = -12; dw <= 12; dw += 1) {
+        for (let dh = -12; dh <= 12; dh += 1) {
+          const room = { w: base.w + dw, h: base.h + dh };
+          const portrait = isPortrait({ width: room.w, height: room.h });
+          for (const textLabels of [false, true]) {
+            for (const hint of portrait && textLabels ? HINTS : [0]) {
+              for (const c of SHAPES) {
+                const r = play(c, ageMode, room, button, textLabels, hint);
+                const what = `${c.mode} ${c.rows ?? c.maxRows} × ${c.cols ?? c.maxCols} at ${room.w} × ${room.h}${textLabels ? ' with words' : ''}, hint ${hint}`;
+                for (const [name, s] of Object.entries(r.steady)) {
+                  if (!same(s, r.start)) wrong.push(`${what}: ${name}`);
+                }
+                if (ageMode === 'k' && !portrait) {
+                  // As on main: a fresh plan for the room the taller bar leaves. The board is
+                  // never larger and loses at most the 6 px shared among its rows. A board to
+                  // build keeps its fit; an answer step whose picture needed those 6 px loses it
+                  // there, as on main (main's plan for the same rooms is the same).
+                  const lost = r.start.cell - r.accepted.cell;
+                  if (lost < 0 || lost > Math.ceil(6 / boardCells(c).rows)) {
+                    wrong.push(`${what}: accepted pitch ${r.start.cell} to ${r.accepted.cell}`);
+                  }
+                  if (builds(c.mode) && r.start.fits && !r.accepted.fits) {
+                    wrong.push(`${what}: accepted no longer fits`);
+                  }
+                  if (!same(r.accepted, r.start)) replanned += 1;
+                } else if (!same(r.accepted, r.start)) {
+                  wrong.push(`${what}: accepted`);
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(wrong.slice(0, 10), `${wrong.length} states changed`).toEqual([]);
+      // The exception is met: kindergarten landscape acceptance does plan again in these rooms.
+      if (ageMode === 'k' && vw > vh) expect(replanned).toBeGreaterThan(0);
+    },
+  );
 });
 
 describe('array-build geometry', () => {

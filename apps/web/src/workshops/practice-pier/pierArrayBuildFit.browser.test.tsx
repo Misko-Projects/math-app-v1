@@ -5,7 +5,8 @@
 // pitch is planned once from the board (every cell the rectangle may use), so adding or taking
 // away a row or a column, a hint and acceptance never rescale the counters or move the board.
 // Landscape (960 × 600, 1280 × 800) keeps the side-by-side layout; at 960 × 600 in kindergarten a
-// picture to read takes the kit's short pad, so the array is drawn above its floor there too.
+// picture to read takes the kit's short pad, so the array is drawn above its floor there too. In
+// landscape only kindergarten's acceptance plans again, as on main: its top bar grows for Next.
 //
 // Every seed the job plays: the layout's rules (targets, gaps, the column, Check centred), the
 // longest hint after a wrong Check, and a turn of the tablet with a partial answer. Then the states
@@ -20,9 +21,10 @@
 // CI: the portrait describes run in the portrait jobs (their names match FIT_PORTRAIT; the seedless
 // ones only in the job with seed 1), the landscape one in `stories (fit K)` (its name matches
 // FIT_K's "layout fit at").
-import { checkResponse } from '@number-island/engine';
+import { arrayAnswerMax, checkResponse } from '@number-island/engine';
 import type { GeneratedItem, ResponseValue, WidgetConfigOf } from '@number-island/shared';
 import { type AgeMode, planLine, UiProvider } from '@number-island/ui';
+import { plansFor } from '@number-island/ui/array-build-layout';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { PlayItemScreen } from '../play/PlayScreen';
@@ -127,6 +129,39 @@ const roomOf = () => {
   };
 };
 
+/**
+ * The room the widget plans for, measured as it measures it (kit `useWidgetRoom`): its root's
+ * width, and the height its host gives it (inside the host's padding).
+ */
+const widgetRoom = () => {
+  const el = widget();
+  const host = el?.parentElement;
+  if (!el || !host) throw new Error('no widget host');
+  const cs = getComputedStyle(host);
+  const px = (v: string) => Number.parseFloat(v) || 0;
+  return {
+    w: rectOf(el).width,
+    h: host.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom),
+  };
+};
+/** The action button as the plan takes it (kit `useActionSize`: whole px, its 6 px ledge under it). */
+const planButton = () => {
+  const r = rectOf(q('.ni-steps .ni-btn'));
+  return { w: Math.ceil(r.width), h: Math.ceil(r.height) + 6 };
+};
+/** The landscape build step's plan for the room and the button measured now (layout `plansFor`). */
+const landscapePlan = (item: GeneratedItem, mode: AgeMode) => {
+  const c = configOf(item);
+  const shape = {
+    mode: c.mode,
+    maxRows: c.maxRows,
+    maxCols: c.maxCols,
+    rows: c.rows,
+    cols: c.cols,
+  };
+  return plansFor(shape, arrayAnswerMax(c), widgetRoom(), planButton(), mode, false).plan;
+};
+
 // ---------- what the board draws ----------
 
 interface Drawn {
@@ -202,16 +237,10 @@ function expectCount(d: Drawn, rows: number, cols: number, at: string) {
   expect(d.whole, `${at}: one counter in each cell, none twice`).toBe(true);
 }
 
-/**
- * The grid where it was, at the size it was (the counters' size and the board's corner). `dy`: the
- * exact distance its top edge is expected to have moved, down positive (0: not at all).
- */
-function expectSteady(d: Drawn, was: Drawn, at: string, dy = 0) {
+/** The grid where it was, at the size it was (the counters' size and the board's corner). */
+function expectSteady(d: Drawn, was: Drawn, at: string) {
   expect(Math.abs(d.cells.left - was.cells.left), `${at}: the board's left edge`).toBeLessThan(0.5);
-  expect(
-    Math.abs(d.cells.top - was.cells.top - dy),
-    `${at}: the board's top edge (moved ${dy.toFixed(1)} px)`,
-  ).toBeLessThan(0.5);
+  expect(Math.abs(d.cells.top - was.cells.top), `${at}: the board's top edge`).toBeLessThan(0.5);
   expect(Math.abs(d.pitch - was.pitch), `${at}: the counters' pitch`).toBeLessThan(0.01);
   expect(Math.abs(d.cells.width - was.cells.width), `${at}: the board's width`).toBeLessThan(0.5);
   if (d.count > 0 && was.count > 0) {
@@ -546,7 +575,21 @@ async function playSequence(viewport: string, mode: AgeMode) {
   const stage = () => stageEl();
   const start = drawn(BOARD_SIDE);
   const barStart = topBar().height;
-  const state = (what: string, rows: number, cols: number, pressed?: HTMLElement, dy = 0) => {
+  if (!portrait) {
+    // The measured room fed to the widget's plan gives the board drawn (the measure the accepted
+    // state is checked with below).
+    expect(start.pitch, `${mode} at ${viewport}: the start's pitch is the plan's`).toBeCloseTo(
+      landscapePlan(item, mode).cell,
+      2,
+    );
+  }
+  const state = (
+    what: string,
+    rows: number,
+    cols: number,
+    pressed?: HTMLElement,
+    steady = true,
+  ) => {
     const at = `${template} seed ${seed} ${mode} at ${viewport}, ${what}`;
     const m = measureScreen(stage(), item, mode);
     const d = drawn(BOARD_SIDE);
@@ -554,12 +597,12 @@ async function playSequence(viewport: string, mode: AgeMode) {
     expectFloor(m, d, at);
     expectFits(m, at);
     expectTargetsAndGaps(mode, at);
-    expectSteady(d, start, at, dy);
+    if (steady) expectSteady(d, start, at);
     if (portrait) expectPortraitColumn(at);
     if (pressed) {
       expect(document.activeElement, `${at}: focus kept on ${nameOf(pressed)}`).toBe(pressed);
     }
-    return at;
+    return { at, d };
   };
   state('the empty board', 0, 0);
   const down = padButton('down');
@@ -617,16 +660,43 @@ async function playSequence(viewport: string, mode: AgeMode) {
   expect(right2 && checkResponse(item, right2).correct, 'Check sent the right array').toBe(true);
   await showAccepted(item, mode);
   await still(template);
-  // The cause of the one move: kindergarten's top bar grows when acceptance puts Next in it (6 px
-  // at these sizes). Portrait keeps that growth in hand, so its board stays exactly
-  // where it was. Landscape keeps nothing in hand (a reserve would make the picture smaller and
-  // lower than main for the whole problem): the room loses the bar's growth at its top and the
-  // widget is centred in what is left, as on main, so the board moves down by exactly half the
-  // bar's growth, its pitch, width, counters and count exact.
+  // Kindergarten's top bar grows when acceptance puts Next in it (6 px at these sizes). Portrait
+  // keeps that growth in hand, so its board stays exactly where it was. Landscape keeps nothing in
+  // hand (a reserve would make every picture smaller than main's for the whole problem): the room
+  // loses the bar's growth and the widget plans afresh for what is left and is centred there, as on
+  // main. The board is then the plan for that room: where the 6 px crosses a rounding step of a
+  // height-limited board its pitch is 1 px less (960 × 605: 36 to 35 px), never more, never larger.
   const grew = topBar().height - barStart;
-  const recentres = !portrait && mode === 'k';
-  if (recentres) expect(grew, `${mode} at ${viewport}: the bar grew for Next`).toBeGreaterThan(0.5);
-  state('accepted', FULLEST.rows, FULLEST.cols, undefined, recentres ? grew / 2 : 0);
+  const replans = !portrait && mode === 'k';
+  if (replans) expect(grew, `${mode} at ${viewport}: the bar grew for Next`).toBeGreaterThan(0.5);
+  const accepted = state('accepted', FULLEST.rows, FULLEST.cols, undefined, !replans);
+  if (replans) {
+    const { at, d } = accepted;
+    const plan = landscapePlan(item, mode);
+    expect(plan.fits, `${at}: the plan for the room left fits`).toBe(true);
+    expect(d.pitch, `${at}: the pitch is the plan's for the room left`).toBeCloseTo(plan.cell, 2);
+    expect(d.cells.width, `${at}: the board's width is the plan's`).toBeCloseTo(
+      BOARD_SIDE * plan.cell,
+      1,
+    );
+    const lost = start.pitch - d.pitch;
+    expect(
+      Math.abs(lost) < 0.01 || Math.abs(lost - 1) < 0.01,
+      `${at}: the pitch as it was or exactly 1 px less (${start.pitch} to ${d.pitch})`,
+    ).toBe(true);
+    // The widget centred in the room left (the host's content box), as on main.
+    const host = widget()?.parentElement as HTMLElement;
+    const top =
+      rectOf(host).top +
+      host.clientTop +
+      (Number.parseFloat(getComputedStyle(host).paddingTop) || 0);
+    const bottom = top + widgetRoom().h;
+    const wr = rectOf(widget() as HTMLElement);
+    expect(
+      Math.abs(wr.top - top - (bottom - wr.bottom)),
+      `${at}: the widget centred top to bottom in the room left`,
+    ).toBeLessThan(1);
+  }
   expect(
     controls().every((b) => b.disabled),
     'accepted: the widget is locked',
@@ -971,10 +1041,11 @@ describe.runIf(SEEDS.includes(1))(
     it.for([
       ['960x600', 'g1-up'],
       ['960x600', 'k'],
+      ['960x605', 'k'],
       ['1280x800', 'g1-up'],
       ['1280x800', 'k'],
     ] as const)(
-      'MUL.18.t1 at %s in %s mode: the fullest array, a row away, columns, a miss and the rebuild, every state fits with the grid steady',
+      'MUL.18.t1 at %s in %s mode: the fullest array, a row away, columns, a miss and the rebuild, every state fits with the grid steady; kindergarten acceptance is the plan for the room left',
       async ([viewport, mode]) => {
         await playSequence(viewport, mode);
       },

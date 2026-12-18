@@ -16,7 +16,6 @@ import { useWidgetDemo } from '../demo';
 import {
   AskEntry,
   AskStep,
-  buildRoom,
   COMPACT_ROOM_H,
   cellAt,
   demoEnterAnswer,
@@ -48,7 +47,6 @@ import type { ConfigFor, WidgetProps } from '../types';
 import { LineMoveIcon } from './icons';
 import {
   artShift,
-  askPlanFor,
   barReserve,
   boardCells,
   builds,
@@ -59,14 +57,12 @@ import {
   padFor,
   picturePlan,
   plansFit,
+  plansFor,
   portraitActionsWidth,
-  portraitAskPlan,
-  portraitWorkPlan,
   rememberRoom,
   SPLIT_SPACE,
   splitX,
   spriteBox,
-  workPlan,
 } from './layout';
 import './array-build.css';
 
@@ -291,8 +287,9 @@ export function ArrayBuildWidget({
    * button on acceptance, makes the bar taller, and the counters keep their pitch. The root is that
    * tall and stands at the room's foot, so the bar takes the reserve above it and the board does
    * not move either. Landscape keeps no reserve: it is planned for its whole room and centred there
-   * as before #266, so kindergarten's board moves down by half the bar's growth on acceptance (its
-   * pitch and counters as they were). The kept room is remembered
+   * as before #266, so on kindergarten's acceptance it plans again for the room the taller bar
+   * leaves, as main does (the board re-centres; where the 6 px crosses a rounding step of a
+   * height-limited board its pitch is 1 px less). The kept room is remembered
    * for each width the item was shown at, so a turn of the tablet and back finds the board where
    * it was. The reserve never costs the item a layout the measured room holds (`chooseRoom`): where
    * the kept room leaves no picture to read or no board at its floor and the whole room would,
@@ -302,16 +299,12 @@ export function ArrayBuildWidget({
   const reserve = barReserve(prefs.textLabels, portrait);
   const prevRoom = keptRooms.current.get(box.w) ?? null;
   const { kept, plan, askPlan } = useMemo(() => {
-    const plansFor = (r: { w: number; h: number }) => ({
-      plan: portrait
-        ? portraitWorkPlan(shape, r, button, ageMode)
-        : workPlan(shape, buildRoom(r, button), ageMode),
-      askPlan: (portrait ? portraitAskPlan : askPlanFor)(shape, answerMax, r, button, ageMode),
-    });
+    const plansAt = (r: { w: number; h: number }) =>
+      plansFor(shape, answerMax, r, button, ageMode, portrait);
     const kept = chooseRoom(prevRoom, { w: box.w, h: box.h }, reserve, (r) =>
-      plansFit(shape.mode, plansFor(r)),
+      plansFit(shape.mode, plansAt(r)),
     );
-    return { kept, ...plansFor(kept) };
+    return { kept, ...plansAt(kept) };
   }, [prevRoom, box.w, box.h, reserve, portrait, shape, answerMax, button, ageMode]);
   rememberRoom(keptRooms.current, kept);
   // At the foot only where something is kept in hand; otherwise the root is centred as before.

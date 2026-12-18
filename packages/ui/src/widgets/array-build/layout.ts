@@ -16,6 +16,7 @@ import { type EntryLayout, entryGroups, entrySize } from '../kit/NumberEntry';
 import {
   ACT_GAP_X,
   type AskPlan,
+  buildRoom,
   planAsk,
   STEP_GAP,
   STEPPER_MAX,
@@ -397,6 +398,30 @@ export function portraitAskPlan(
   if (best) return best.plan;
   if (least) return least.plan;
   throw new Error('no answer layout');
+}
+
+// ---------- the widget's plans ----------
+
+/**
+ * The widget's two plans for the room it plans for (`room`, already less any reserve): the build
+ * step (the board and its pad; in landscape left of the action column, the kit's `buildRoom`) and
+ * the ask step (the picture and its answer control). Portrait puts each in one column. The widget
+ * and the tests that check its sizes against a measured room both plan through this.
+ */
+export function plansFor(
+  c: ArrayShape,
+  answerMax: number,
+  room: Size,
+  button: Size,
+  ageMode: AgeMode,
+  portrait: boolean,
+): { plan: WorkPlan; askPlan: AskPlan } {
+  return {
+    plan: portrait
+      ? portraitWorkPlan(c, room, button, ageMode)
+      : workPlan(c, buildRoom(room, button), ageMode),
+    askPlan: (portrait ? portraitAskPlan : askPlanFor)(c, answerMax, room, button, ageMode),
+  };
 }
 
 /**
