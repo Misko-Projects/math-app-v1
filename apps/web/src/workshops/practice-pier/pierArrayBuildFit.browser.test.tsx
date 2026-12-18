@@ -1111,6 +1111,46 @@ describe.runIf(SEEDS.includes(1))(
       expect(checked.length).toBe(9);
     });
 
+    // The guide stands in the stage's bottom-left corner after a Check. Where the short pad is
+    // beside the picture (a row), the picture's top lines up with the row's top, clear of the guide;
+    // where the pad is stacked under the picture (a landscape room tall enough, 800 × 894), the
+    // picture stays centred across the widget, as the kit lays it out.
+    it.for([
+      { viewport: '960x600', rows: 9, cols: 7, arrangement: 'row' },
+      { viewport: '800x894', rows: 9, cols: 9, arrangement: 'stack' },
+    ] as const)(
+      "the short pad's answer step at $viewport in kindergarten ($arrangement): the picture at the top of a row, centred over a stack",
+      async ({ viewport, rows, cols, arrangement }) => {
+        const template = 'MUL.07.t2';
+        const seed = seedAsking(template, rows, cols);
+        const at = `${template} seed ${seed} ${rows} x ${cols} k at ${viewport}`;
+        await renderCase({ template, seed, mode: 'k', viewport });
+        await splitTo(template, 1);
+        await press(template, action('next'));
+        expect(widget()?.dataset.step, at).toBe('ask');
+        expect(widget()?.dataset.portrait, `${at}: a landscape room`).toBeUndefined();
+        const ask = q('.ni-ask');
+        expect(ask.dataset.arrangement, at).toBe(arrangement);
+        expect(q('.ni-pad'), `${at}: the short pad`).not.toBeNull();
+        const picture = rectOf(q('.ni-ask__picture'));
+        const row = rectOf(ask);
+        if (arrangement === 'row') {
+          expect(widget()?.dataset.pictureTop, at).toBe('true');
+          expect(
+            Math.abs(picture.top - row.top),
+            `${at}: the picture at the row's top`,
+          ).toBeLessThan(0.5);
+        } else {
+          expect(widget()?.dataset.pictureTop, at).toBeUndefined();
+          const w = rectOf(widget() as HTMLElement);
+          expect(
+            Math.abs((picture.left + picture.right) / 2 - (w.left + w.right) / 2),
+            `${at}: the picture centred across the widget`,
+          ).toBeLessThan(1);
+        }
+      },
+    );
+
     // Every counter's drawing is centred in its cell and leaves ART_CLEAR (array-build layout.ts) of
     // the cell clear on each side, so neighbours never touch and the outer rows and columns stay
     // off the rectangle's edge and the picture's border. Main drew the crab 7.5 of its 64 units low:
