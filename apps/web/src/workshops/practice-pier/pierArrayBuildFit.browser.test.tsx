@@ -1080,6 +1080,37 @@ describe.runIf(SEEDS.includes(1))(
       expect(findings(m), at).toEqual([]);
       expectTargetsAndGaps('k', at);
     });
+
+    // At 960 × 600 in kindergarten the split's answer step draws its picture beside the short pad for
+    // every array of 7 or fewer columns (main drew none). Arrays of 8 or more columns still cannot:
+    // the kit's answer controls at kindergarten size leave 245 px for the picture, and 8 columns
+    // need 274 px at the floor (a kit change, recorded as a follow-up).
+    it('at 960 x 600 in kindergarten the answer step of a split of 7 or fewer columns (MUL.07.t2, MUL.14.t1) draws its picture on seeds 1 to 9', async () => {
+      const checked: string[] = [];
+      for (const template of ['MUL.07.t2', 'MUL.14.t1']) {
+        for (let seed = 1; seed <= 9; seed += 1) {
+          const { item } = await renderCase({ template, seed, mode: 'k', viewport: '960x600' });
+          const c = configOf(item);
+          if ((c.cols ?? 0) > 7) continue;
+          const at = `${template} seed ${seed} ${c.rows} x ${c.cols} k at 960x600`;
+          await splitTo(template, 1);
+          await press(template, action('next'));
+          const m = measureScreen(stageEl(), item, 'k');
+          expect(widget()?.dataset.step, at).toBe('ask');
+          const d = drawn(c.rows ?? 0);
+          expectCount(d, c.rows ?? 0, c.cols ?? 0, at);
+          expectFloor(m, d, at);
+          expectFits(m, at);
+          expect(findings(m), at).toEqual([]);
+          expectTargetsAndGaps('k', at);
+          checked.push(at);
+        }
+      }
+      // Seeds 1 to 9 hold nine such arrays (MUL.07.t2 seeds 3, 4, 5, 8, 9; MUL.14.t1 seeds 1, 4, 5,
+      // 9); the guard must not pass by skipping them.
+      expect(checked.length).toBe(9);
+    });
+
     // Every counter's drawing is centred in its cell and leaves ART_CLEAR (array-build layout.ts) of
     // the cell clear on each side, so neighbours never touch and the outer rows and columns stay
     // off the rectangle's edge and the picture's border. Main drew the crab 8 of its 64 units low:
