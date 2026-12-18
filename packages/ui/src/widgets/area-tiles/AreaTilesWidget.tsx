@@ -51,7 +51,11 @@ import {
   nextCell,
   nextLine,
   outlineSegments,
+  isPortrait,
   picturePlan,
+  portraitActionsWidth,
+  portraitAskPlan,
+  portraitWorkPlan,
   regionCells,
   rowCounts,
   type Segment,
@@ -225,13 +229,31 @@ export function AreaTilesWidget({
     () => ({ mode, region, sideLabels: config.sideLabels }),
     [mode, region, config.sideLabels],
   );
+  /**
+   * Portrait (a room taller than wide, #267): one column. The build step puts the region over the
+   * pad and its action on a row of its own; the ask step the region over the answer and the
+   * actions on a row under it, Check centred. The same elements are only placed by CSS
+   * (`data-portrait`), so a turn of the tablet keeps the work, what is typed and focus. Landscape
+   * keeps the side-by-side plans.
+   */
+  const portrait = isPortrait(room);
   const plan = useMemo(
-    () => workPlan(shape, buildRoom({ w: box.w, h: box.h }, button), ageMode),
-    [shape, box.w, box.h, button, ageMode],
+    () =>
+      portrait
+        ? portraitWorkPlan(shape, { w: box.w, h: box.h }, button, ageMode)
+        : workPlan(shape, buildRoom({ w: box.w, h: box.h }, button), ageMode),
+    [portrait, shape, box.w, box.h, button, ageMode],
   );
   const askPlan = useMemo(
-    () => askPlanFor(shape, answerMax, { w: box.w, h: box.h }, button, ageMode),
-    [shape, answerMax, box.w, box.h, button, ageMode],
+    () =>
+      (portrait ? portraitAskPlan : askPlanFor)(
+        shape,
+        answerMax,
+        { w: box.w, h: box.h },
+        button,
+        ageMode,
+      ),
+    [portrait, shape, answerMax, box.w, box.h, button, ageMode],
   );
   const picture = askPlan.picture ? picturePlan(shape, askPlan.picture, ageMode) : null;
   const labelRoom = labelled(shape) ? LABEL : { top: 0, left: 0 };
@@ -687,7 +709,13 @@ export function AreaTilesWidget({
         >
           {config.decimalGrid ? (
             <rect className="ni-atw__whole" x={0} y={0} width={W} height={H} />
-          ) : null}
+          ) : (
+            // The region's edge: a cord drawn under the squares, so only its outer half shows,
+            // outside them (#267). Every unit square keeps its whole size up to the edge, and the
+            // cord (ink, twice a grid line's weight, outside the squares) never reads as one
+            // more row or column of units, nor a grid line as the edge.
+            lines(outlineSegments(region, u), 'ni-atw__outline', 'o')
+          )}
           {marks}
           {lines(
             grid,
@@ -698,9 +726,7 @@ export function AreaTilesWidget({
           )}
           {config.decimalGrid ? (
             <rect className="ni-atw__wholeline" x={0} y={0} width={W} height={H} />
-          ) : (
-            lines(outlineSegments(region, u), 'ni-atw__outline', 'o')
-          )}
+          ) : null}
           {live && lining && line
             ? lines(
                 splitSegments(region, line.dir, line.at, u),
@@ -859,8 +885,22 @@ export function AreaTilesWidget({
       data-tier={tier}
       data-step={step}
       data-disabled={disabled ? 'true' : undefined}
-      data-fits={(step === 'build' ? plan.fits : askPlan.fits) ? undefined : 'false'}
-      style={handRootStyle}
+      data-portrait={portrait ? 'true' : undefined}
+      // The ask step without a picture of the region (no legible one fits) is not a fit either: the
+      // child would answer about squares they cannot see (#267).
+      data-fits={
+        (step === 'build' ? plan.fits : askPlan.fits && askPlan.picture !== null)
+          ? undefined
+          : 'false'
+      }
+      style={
+        portrait
+          ? {
+              ...handRootStyle,
+              ['--atw-acts-w' as string]: `${portraitActionsWidth(button, working ? 2 : 1)}px`,
+            }
+          : handRootStyle
+      }
     >
       {step === 'build' ? (
         <div className="ni-atw__build">

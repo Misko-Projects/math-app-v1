@@ -4,10 +4,18 @@
  * The mask is row-major '1'/'0', like the engine's (`packages/engine/src/formats/area-tiles.ts`).
  */
 
-import type { AgeMode } from '../../tokens/tokens';
-import type { Size } from '../kit/arrange';
-import { planWork, type WorkPlan } from '../kit/gridWork';
-import { type AskPlan, planAsk } from '../kit/twoStep';
+import { type AgeMode, MIN_TARGET_PX } from '../../tokens/tokens';
+import { overflow, type Size } from '../kit/arrange';
+import { padBox, panelBox, planWork, type WorkPlan } from '../kit/gridWork';
+import { type EntryLayout, entryGroups, entrySize } from '../kit/NumberEntry';
+import {
+  ACT_GAP_X,
+  type AskPlan,
+  planAsk,
+  STEP_GAP,
+  STEPPER_MAX,
+  stepperSize,
+} from '../kit/twoStep';
 
 export interface Segment {
   x1: number;
@@ -168,7 +176,7 @@ export function workPlan(c: AreaShape, room: Size, ageMode: AgeMode): WorkPlan {
   return planWork({
     room,
     ageMode,
-    pad: { cols: 3, rows: 2 },
+    pad: WORK_PAD,
     head: false,
     cols: c.region.w,
     rows: c.region.h,
@@ -193,7 +201,18 @@ export function picturePlan(c: AreaShape, box: Size, ageMode: AgeMode): WorkPlan
   });
 }
 
-/** The ask step: the answer control at full size, and the region as large as the rest allows. */
+/** How well the region reads in `box`: its square's size, or 0 where it cannot be drawn legibly. */
+const pictureScoreFor = (c: AreaShape, ageMode: AgeMode) => (box: Size) => {
+  const p = picturePlan(c, box, ageMode);
+  return p.fits ? p.cell : 0;
+};
+
+/**
+ * The ask step: the answer control at full size, and the region as large as the rest allows.
+ * After every other answer control, the short pad (kit `shortPad`, #267): at 960 × 600 in
+ * kindergarten the full pad and the actions fill the room, which then had no picture of the region
+ * at all; with the short pad the region is drawn where it can be drawn at its floor.
+ */
 export function askPlanFor(
   c: AreaShape,
   max: number,
@@ -207,11 +226,131 @@ export function askPlanFor(
     button,
     actions: worked(c.mode) ? 2 : 1,
     room,
-    pictureScore: (box) => {
-      const p = picturePlan(c, box, ageMode);
-      return p.fits ? p.cell : 0;
-    },
+    shortPad: true,
+    pictureScore: pictureScoreFor(c, ageMode),
   });
+}
+
+// ---------- portrait: one column (06 §1; #267) ----------
+
+/**
+ * Whether the widget's room is a portrait one (taller than wide, as measured: a tablet held
+ * upright). A host that grows with its content has no height to compare and stays landscape.
+ */
+export const isPortrait = (room: { width: number; height: number } | null): boolean =>
+  room !== null && Number.isFinite(room.height) && room.height > room.width;
+
+/** The work pad's buttons, in columns and rows (both arrangements). */
+export const WORK_PAD = { cols: 3, rows: 2 } as const;
+
+/**
+ * The build step in portrait: the region across the room's width at the top, the work pad under
+ * it, and the step's action (Next, or a partition's Check) on its own row, centred under the pad.
+ * The squares get what the width and the height left over allow, never less than MIN_WORK_CELL.
+ * `width` and `height` are the column's.
+ */
+export function portraitWorkPlan(
+  c: AreaShape,
+  room: Size,
+  button: Size,
+  ageMode: AgeMode,
+): WorkPlan {
+  const panel = panelBox(padBox(ageMode, WORK_PAD.cols, WORK_PAD.rows), false);
+  const extra = extraFor(c);
+  const under = STEP_GAP + panel.h + STEP_GAP + button.h;
+  const cols = Math.max(1, c.region.w);
+  const rows = Math.max(1, c.region.h);
+  const fit = Math.floor(
+    Math.min((room.w - extra.w) / cols, (room.h - under - extra.h) / rows, MAX_CELL[ageMode]),
+  );
+  const cell = Math.max(MIN_WORK_CELL, fit);
+  const floor = MIN_TARGET_PX[ageMode];
+  const board = {
+    w: Math.max(cols * cell + extra.w, floor),
+    h: Math.max(rows * cell + extra.h, floor),
+  };
+  const width = Math.max(board.w, panel.w, button.w);
+  const height = board.h + under;
+  return {
+    cell,
+    panel,
+    board,
+    width,
+    height,
+    fits: fit >= MIN_WORK_CELL && width <= room.w && height <= room.h,
+  };
+}
+
+/**
+ * The ask step's actions in portrait: one row under the answer control, Check in its middle (centred
+ * under the answer), Back left of it, and the same room kept free right of it so Check stays
+ * centred.
+ */
+export const portraitActionsWidth = (button: Size, actions: 1 | 2): number =>
+  actions === 2 ? 3 * button.w + 2 * ACT_GAP_X : button.w;
+
+/** Whether key `a` sorts strictly before `b` (entry by entry). */
+function sortsBefore(a: readonly number[], b: readonly number[]): boolean {
+  for (let i = 0; i < a.length; i += 1) {
+    const d = (a[i] as number) - (b[i] as number);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
+
+/**
+ * The ask step in portrait: the region above, the answer control under it, and the actions on
+ * their own row under the answer (`portraitActionsWidth`). Every answer control keeps its targets
+ * (a compact tray's cards are the age mode's minimum target). A legible picture wins over none;
+ * the one-more / one-less stepper is a last resort (portrait is not the short room it is for);
+ * then the larger picture, the room's spare height going to the squares rather than to a taller
+ * answer control (06 §1: a 3-column tray 800 px tall had left 29 px squares in kindergarten);
+ * then, as in the kit's `planAsk`, the numeral tray over the compact tray over the pad. `act` is
+ * `row`, `arrangement` `stack`.
+ */
+export function portraitAskPlan(
+  c: AreaShape,
+  max: number,
+  room: Size,
+  button: Size,
+  ageMode: AgeMode,
+): AskPlan {
+  const actions = worked(c.mode) ? 2 : 1;
+  const actsW = portraitActionsWidth(button, actions);
+  const score = pictureScoreFor(c, ageMode);
+  const groups: (EntryLayout | null)[][] = [
+    ...entryGroups(max),
+    ...(max <= STEPPER_MAX ? [[null]] : []),
+  ];
+  let best: { plan: AskPlan; key: number[] } | null = null;
+  let least: { plan: AskPlan; over: number } | null = null;
+  for (const [g, group] of groups.entries()) {
+    for (const entry of group) {
+      const stepper = entry === null;
+      const e = entry ? entrySize(max, entry, ageMode) : stepperSize(ageMode);
+      const fixed: Size = { w: Math.max(e.w, actsW), h: e.h + STEP_GAP + button.h };
+      const box: Size = { w: room.w, h: room.h - fixed.h - STEP_GAP };
+      const over = overflow(fixed, room);
+      const plan = (picture: Size | null): AskPlan => ({
+        arrangement: 'stack',
+        entry,
+        stepper,
+        act: 'row',
+        picture,
+        fits: over === 0,
+      });
+      if (over > 0) {
+        if (!least || over < least.over) least = { plan: plan(null), over };
+        continue;
+      }
+      const s = box.w > 0 && box.h > 0 ? score(box) : 0;
+      const key = [s > 0 ? 0 : 1, stepper ? 1 : 0, -s, g];
+      if (!best || sortsBefore(key, best.key)) best = { plan: plan(s > 0 ? box : null), key };
+    }
+  }
+  if (best) return best.plan;
+  if (least) return least.plan;
+  throw new Error('no answer layout');
 }
 
 // ---------- the cursors the pad's arrows move ----------
