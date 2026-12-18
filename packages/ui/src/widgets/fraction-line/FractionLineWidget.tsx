@@ -31,6 +31,7 @@ import {
   useInviteHand,
   useSubmitGuard,
 } from '../kit';
+import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
 import './fraction-line.css';
 
@@ -64,6 +65,10 @@ const KEY_STEPS = 24;
 const NUM_PX = 52;
 /** Labels sit this far below the band or the ticks they name, and this far from each other. */
 const LABEL_GAP = 14;
+/** Portrait: the numerals may grow to this size with the height to spare (#264). */
+const NUM_PX_PORTRAIT_MAX = 72;
+/** Portrait: the gap between the line and the answer group, px (fraction-line.css). */
+const PORTRAIT_GAP = 24;
 
 type Config = ConfigFor<'fraction-line'>;
 
@@ -163,23 +168,37 @@ export function FractionLineWidget({
   const target = k ? 80 : 64;
   const big = k ? 96 : 76;
   const compact = width < 1100;
+  // Portrait (06 §1: 800 × 1280, an area taller than it is wide; #264): one column. The line takes
+  // the widget's whole width, the answer group (the fraction boxes and their keys, or the fraction
+  // to place and its dot) sits under it, and Check has its own row centred under the answer group.
+  // Landscape keeps the line and its side in one row. The same elements in both, placed by CSS,
+  // so a turn keeps what is typed, the placed dot or marks, and focus.
+  const avail = useAvailableSize(ref);
+  const portrait = avail !== null && avail.height > avail.width;
 
   // ---------- geometry (CSS px on the stage) ----------
 
   // The side (pad, or dot and check) as drawn; the line gets the rest of the width.
   const sideRef = useRef<HTMLDivElement | null>(null);
-  const [sideMeasured, setSideMeasured] = useState(0);
+  const [sideMeasured, setSideMeasured] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     const el = sideRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setSideMeasured(el.getBoundingClientRect().width);
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setSideMeasured((s) =>
+        s.w === r.width && s.h === r.height ? s : { w: r.width, h: r.height },
+      );
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const sideW = sideMeasured > 0 ? sideMeasured : typing ? 5 * target + 80 : big + 24;
-  const stageW = Math.max(320, Math.min(1000, width - sideW - (compact ? 20 : 32) - 20));
+  const sideW = sideMeasured.w > 0 ? sideMeasured.w : typing ? 5 * target + 80 : big + 24;
+  const stageW = portrait
+    ? Math.max(320, Math.min(1000, width - 20))
+    : Math.max(320, Math.min(1000, width - sideW - (compact ? 20 : 32) - 20));
   const pad = 44;
   const x0 = pad;
   const x1 = stageW - pad;
@@ -196,7 +215,36 @@ export function FractionLineWidget({
   const tickBottom = lineY + (strip ? bandH : ruler ? 34 : 22);
   const labelsTop = (strip || ruler ? lineY + bandH : tickBottom) + LABEL_GAP;
   const anyFractionLabel = config.labels === 'all' && !config.decimalLabels;
-  const labelsH = config.labels === 'none' ? 0 : anyFractionLabel ? 2 * NUM_PX + 14 : NUM_PX + 8;
+  const labelsHOf = (px: number) =>
+    config.labels === 'none' ? 0 : anyFractionLabel ? 2 * px + 14 : px + 8;
+  // A label's width for numerals of `px` type, and the stride that keeps crowded labels apart (an
+  // even stride, always including the wholes).
+  const labelWOf = (px: number) => {
+    const digitW = px * 0.62;
+    return anyFractionLabel
+      ? String(den * max).length * digitW + 8
+      : config.decimalLabels
+        ? 3 * digitW + 10
+        : String(max).length * digitW + 8;
+  };
+  const strideOf = (px: number) =>
+    Math.max(1, Math.ceil((labelWOf(px) + LABEL_GAP) / (unit / den)));
+  // Portrait spends the height it has to spare on the line's numerals (#264): up to 72 px type
+  // (landscape keeps 52), only while the line, the answer group, Check and the widget's gaps and
+  // padding still fit the room, and never so large that a crowded line labels fewer ticks.
+  const numPx = (() => {
+    if (!portrait || avail === null || config.labels === 'none') return NUM_PX;
+    const spare =
+      avail.height - (labelsTop + labelsHOf(NUM_PX) + 6) - PORTRAIT_GAP - sideMeasured.h - 16 - 8;
+    const lines = anyFractionLabel ? 2 : 1;
+    let px = NUM_PX;
+    for (let next = NUM_PX + 2; next <= NUM_PX_PORTRAIT_MAX; next += 2) {
+      if ((next - NUM_PX) * lines > spare || strideOf(next) !== strideOf(NUM_PX)) break;
+      px = next;
+    }
+    return px;
+  })();
+  const labelsH = labelsHOf(numPx);
   const stageH = labelsTop + labelsH + 6;
 
   // ---------- state ----------
@@ -546,13 +594,8 @@ export function FractionLineWidget({
     return true;
   };
   // Crowded labels keep an even stride (always including the wholes).
-  const digitW = NUM_PX * 0.62;
-  const labelW = anyFractionLabel
-    ? String(den * max).length * digitW + 8
-    : config.decimalLabels
-      ? 3 * digitW + 10
-      : String(max).length * digitW + 8;
-  const stride = Math.max(1, Math.ceil((labelW + LABEL_GAP) / (unit / den)));
+  const labelW = labelWOf(numPx);
+  const stride = strideOf(numPx);
   const labelKs = Array.from({ length: den * max + 1 }, (_, kk) => kk).filter(
     (kk) => labelled(kk) && (kk % den === 0 || kk % stride === 0),
   );
@@ -599,24 +642,24 @@ export function FractionLineWidget({
         key={`l${x}-${a}`}
         className={`ni-fline__num ${cls}`}
         x={x}
-        y={labelsTop + NUM_PX * 0.86}
+        y={labelsTop + numPx * 0.86}
         textAnchor="middle"
       >
         {a}
       </text>
     ) : (
       <g key={`f${x}-${a}-${b}`} className={`ni-fline__frac ${cls}`}>
-        <text className="ni-fline__num" x={x} y={labelsTop + NUM_PX * 0.86} textAnchor="middle">
+        <text className="ni-fline__num" x={x} y={labelsTop + numPx * 0.86} textAnchor="middle">
           {a}
         </text>
         <line
           className="ni-fline__bar"
           x1={x - Math.max(16, labelW / 2 - 4)}
           x2={x + Math.max(16, labelW / 2 - 4)}
-          y1={labelsTop + NUM_PX + 3}
-          y2={labelsTop + NUM_PX + 3}
+          y1={labelsTop + numPx + 3}
+          y2={labelsTop + numPx + 3}
         />
-        <text className="ni-fline__num" x={x} y={labelsTop + NUM_PX * 1.86 + 8} textAnchor="middle">
+        <text className="ni-fline__num" x={x} y={labelsTop + numPx * 1.86 + 8} textAnchor="middle">
           {b}
         </text>
       </g>
@@ -722,6 +765,7 @@ export function FractionLineWidget({
       data-skin={config.skin}
       data-tier={tier}
       data-compact={compact ? 'true' : undefined}
+      data-portrait={portrait ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       style={handRootStyle}
     >
@@ -857,7 +901,7 @@ export function FractionLineWidget({
               y2={strip ? lineY + bandH + 10 : lineY + 40}
             />
           ) : null}
-          <g className="ni-fline__labels">
+          <g className="ni-fline__labels" style={{ fontSize: numPx }}>
             {labelKs.map((kk) => {
               const lp = labelParts(kk, den, config.decimalLabels);
               return 'whole' in lp

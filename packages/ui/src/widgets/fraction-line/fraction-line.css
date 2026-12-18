@@ -37,6 +37,9 @@
   display: block;
   overflow: visible;
 }
+.ni-fline__labels {
+  font-size: 52px;
+}
 
 /*
  * Felt & Stitch (slice 4b): the line is a denim felt ribbon (sea, 3.80:1 on paper) as the kit
@@ -70,7 +73,8 @@
 .ni-fline__num {
   fill: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 52px;
+  /* 52 px; portrait may set a larger size on the labels' group (#264). */
+  font-size: inherit;
   font-weight: 800;
 }
 .ni-fline__bar {
@@ -231,4 +235,43 @@
   border-radius: 22px;
   outline-offset: 4px;
   pointer-events: none;
+}
+
+/*
+ * Portrait (#264): one column. The line over the whole width, the answer group under it, and Check
+ * on its own row centred under the answer group. The same elements as landscape, only placed
+ * differently, so a turn keeps what is typed and focus.
+ */
+.ni-fline[data-portrait="true"] {
+  flex-direction: column;
+  gap: 24px;
+}
+.ni-fline[data-portrait="true"] .ni-fline__side {
+  justify-content: center;
+}
+.ni-fline[data-portrait="true"] .ni-fline__tools {
+  gap: 12px;
+}
+/* The pad's entry: the fraction boxes beside their keys, Check on the row under both. */
+.ni-fline[data-portrait="true"] .ni-fentry {
+  display: grid;
+  grid-template-areas:
+    "fraction pad"
+    "check check";
+  justify-content: center;
+  align-items: center;
+  row-gap: 12px;
+}
+.ni-fline[data-portrait="true"] .ni-fentry__column {
+  display: contents;
+}
+.ni-fline[data-portrait="true"] .ni-fentry__fraction {
+  grid-area: fraction;
+}
+.ni-fline[data-portrait="true"] .ni-fentry__pad {
+  grid-area: pad;
+}
+.ni-fline[data-portrait="true"] .ni-fentry__column > :not(.ni-fentry__fraction) {
+  grid-area: check;
+  justify-self: center;
 }

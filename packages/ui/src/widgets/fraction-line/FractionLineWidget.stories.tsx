@@ -839,3 +839,202 @@ export const ReadFlagCounted: Story = {
     ).toBeVisible();
   },
 };
+
+// ---------- portrait (06 §1: 800 × 1280; #264) ----------
+
+/** A centre's x. */
+const centreX = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return (r.left + r.right) / 2;
+};
+
+/** The story area's content box, across. */
+const areaAcross = (canvasElement: HTMLElement) => {
+  const box = areaBox(canvasElement);
+  const r = box.getBoundingClientRect();
+  const cs = getComputedStyle(box);
+  const n = (v: string) => Number.parseFloat(v) || 0;
+  return (
+    r.width -
+    n(cs.borderLeftWidth) -
+    n(cs.paddingLeft) -
+    n(cs.borderRightWidth) -
+    n(cs.paddingRight)
+  );
+};
+
+/**
+ * Portrait: one column. The line over the whole width, the answer group (the fraction boxes and
+ * their keys, or the fraction to place and its dot) 12 px or more under it, and Check on its own
+ * row 12 px or more under the answer group and centred on it within 8 px. The numerals are larger
+ * than landscape's 52 px with the height portrait has to spare.
+ */
+async function expectPortraitColumn(canvasElement: HTMLElement, root: HTMLElement) {
+  await expect(root).toHaveAttribute('data-portrait', 'true');
+  const stage = (root.querySelector('.ni-fline__stage') as HTMLElement).getBoundingClientRect();
+  const parts = root.querySelector('.ni-fentry')
+    ? [root.querySelector('.ni-fentry__fraction'), root.querySelector('.ni-fentry__pad')]
+    : [root.querySelector('.ni-fline__goalrow')];
+  const rects = parts.map((p) => (p as Element).getBoundingClientRect());
+  const group = {
+    left: Math.min(...rects.map((r) => r.left)),
+    right: Math.max(...rects.map((r) => r.right)),
+    top: Math.min(...rects.map((r) => r.top)),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
+  };
+  const c = check(root).getBoundingClientRect();
+  await expect(group.top - stage.bottom, 'the answer group under the line').toBeGreaterThanOrEqual(
+    11.5,
+  );
+  await expect(c.top - group.bottom, 'Check under the answer group').toBeGreaterThanOrEqual(11.5);
+  await expect(
+    Math.abs(centreX(check(root)) - (group.left + group.right) / 2),
+    'Check centred under the answer group',
+  ).toBeLessThanOrEqual(8);
+  await expect(stage.width, 'the line over the whole width').toBeGreaterThanOrEqual(
+    areaAcross(canvasElement) * 0.85,
+  );
+  for (const n of root.querySelectorAll('.ni-fline__num')) {
+    await expect(
+      Number.parseFloat(getComputedStyle(n).fontSize),
+      'portrait numerals',
+    ).toBeGreaterThan(52);
+  }
+}
+
+/** Read on a line to 2 in fourths (FRA.11.t3 seed 1, the flag at 7/4). */
+const readFourthsTwo: Line = {
+  ...base,
+  max: 2,
+  denominator: 4,
+  labels: 'wholes',
+  mode: 'read',
+  target: { a: 7, b: 4 },
+};
+
+/**
+ * Portrait (G1+), FRA.11.t3 seed 1: the line over the whole width, the boxes and keys under it,
+ * Check centred under them. Typing 7, then 3 for the bottom number, "Go back one" and 4 leaves the
+ * line where it was; Check sends 7 over 4.
+ */
+export const ReadPortrait: Story = {
+  args: { config: readFourthsTwo },
+  render: inArea('portrait'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    const top = canvas.getByRole('button', { name: 'Top number' });
+    const bottom = canvas.getByRole('button', { name: 'Bottom number' });
+    await expectFitsArea(root, areaBox(canvasElement), 'g1-up', [
+      top,
+      bottom,
+      ...root.querySelectorAll<HTMLElement>('.ni-fentry__key'),
+      check(root),
+    ]);
+    await expectPortraitColumn(canvasElement, root);
+    await expectTicksExact(root, 4, 2);
+    await expectBigNumerals(root, 3);
+    await expectLabelsClear(root);
+    const line = () =>
+      (root.querySelector('.ni-fline__svg') as SVGSVGElement).getBoundingClientRect();
+    const before = line();
+    await userEvent.click(top);
+    await userEvent.click(canvas.getByRole('button', { name: '7' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Bottom number' }));
+    await userEvent.click(canvas.getByRole('button', { name: '3' }));
+    await expect(canvas.getByRole('button', { name: 'Bottom number 3' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go back one' }));
+    await userEvent.click(canvas.getByRole('button', { name: '4' }));
+    await expect(canvas.getByRole('button', { name: 'Bottom number 4' })).toBeVisible();
+    await expect(line().left).toBeCloseTo(before.left, 1);
+    await expect(line().top).toBeCloseTo(before.top, 1);
+    await expect(line().width).toBeCloseTo(before.width, 1);
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'numbers', values: [7, 4] });
+  },
+};
+
+/**
+ * Portrait in kindergarten mode (80 px keys), FRA.04.t2 seed 1: a ruler in eighths, the densest
+ * fraction ruler a template draws. Typed on the keyboard (1, ArrowDown, 8, Enter on Check): the
+ * same answer as tapping.
+ */
+export const ReadRulerEighthsPortraitK: Story = {
+  args: {
+    config: { ...readRuler, denominator: 8, labels: 'ends', target: { a: 1, b: 8 } },
+  },
+  globals: { ageMode: 'k' },
+  render: inArea('portrait'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    const top = canvas.getByRole('button', { name: 'Top number' });
+    await expectFitsArea(root, areaBox(canvasElement), 'k', [
+      top,
+      canvas.getByRole('button', { name: 'Bottom number' }),
+      ...root.querySelectorAll<HTMLElement>('.ni-fentry__key'),
+      check(root),
+    ]);
+    await expectPortraitColumn(canvasElement, root);
+    await expectTicksExact(root, 8, 1);
+    await expectLabelsClear(root);
+    top.focus();
+    await userEvent.keyboard('1{ArrowDown}8');
+    await expect(canvas.getByRole('button', { name: 'Bottom number 8' })).toBeVisible();
+    check(root).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'numbers', values: [1, 8] });
+  },
+};
+
+/**
+ * Portrait in kindergarten mode, placing on a line to 2 in fourths: the dot at the first tick and
+ * at the last (Home, End) stands inside the area over its tick, both end labels in view; dragged by
+ * touch to three halves, Check sends 1.5.
+ */
+export const PlacePortraitEndsK: Story = {
+  args: { config: { ...placeFourthsTwo, target: { a: 3, b: 2 } } },
+  globals: { ageMode: 'k' },
+  render: inArea('portrait'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const dot = within(root).getByRole('button', { name: 'Your dot' });
+    await expectFitsArea(root, areaBox(canvasElement), 'k', [dot, check(root)]);
+    await expectPortraitColumn(canvasElement, root);
+    const inner = areaBox(canvasElement).getBoundingClientRect();
+    const range = within(root).getByRole('slider', { name: 'The number line' });
+    for (const [k, at] of [
+      ['{Home}', 0],
+      ['{End}', 2],
+    ] as const) {
+      range.focus();
+      await userEvent.keyboard(k);
+      const placed = root.querySelector('.ni-fline__dot--on') as HTMLElement;
+      await expect(placed).not.toBeNull();
+      const r = placed.getBoundingClientRect();
+      await expect(r.left, `the dot at ${at}: left`).toBeGreaterThanOrEqual(inner.left);
+      await expect(r.right, `the dot at ${at}: right`).toBeLessThanOrEqual(inner.right);
+      await expect(r.top, `the dot at ${at}: top`).toBeGreaterThanOrEqual(inner.top);
+      const tick = root.querySelector(`line[data-tick="${at * 4}"]`) as Element;
+      await expect(Math.abs(centreX(placed) - centreX(tick))).toBeLessThan(1);
+      for (const label of root.querySelectorAll('.ni-fline__labels > text')) {
+        const l = label.getBoundingClientRect();
+        await expect(l.left).toBeGreaterThanOrEqual(inner.left);
+        await expect(l.right).toBeLessThanOrEqual(inner.right);
+      }
+    }
+    const placed = root.querySelector('.ni-fline__dot--on') as HTMLElement;
+    await pointerDrag(placed, scaleOf(root, 2).at(1.5), 'touch');
+    // The dot stands over the tick for 6/4 (the slider keeps its keyboard cursor while focused).
+    await waitFor(() =>
+      expect(
+        Math.abs(
+          centreX(root.querySelector('.ni-fline__dot--on') as Element) -
+            centreX(root.querySelector('line[data-tick="6"]') as Element),
+        ),
+      ).toBeLessThan(1),
+    );
+    await userEvent.click(check(root));
+    await expect(lastResponse(args.onResponse)).toEqual({ kind: 'placement', value: 1.5 });
+  },
+};
