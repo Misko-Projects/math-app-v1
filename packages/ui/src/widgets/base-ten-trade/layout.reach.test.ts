@@ -262,6 +262,8 @@ function portraitArrangements(c: Config, age: AgeMode) {
 
 const WIDTHS = [500, 600, 690, 760, 900, 1000];
 const HEIGHTS = [300, 380, 425, 480, 560, 640, 746, 900];
+/** Each width's sweep checks at least this many (item, room) pairs where the row holds the floor. */
+const MIN_HELD = 15;
 
 describe('the item’s scale holds in every state its own moves reach', () => {
   const walked = new Map(ITEMS.map((c) => [c, reach(c)]));
@@ -283,18 +285,27 @@ describe('the item’s scale holds in every state its own moves reach', () => {
     }
   });
 
+  // Each item's states and plan, built once: neither depends on the room.
+  const planned = new Map(
+    ITEMS.map((c) => {
+      const base = planCaps(c);
+      return [c, { base, path: itemStates(c), floor: unitRange(base.disks).floor }];
+    }),
+  );
+  // One test a width and mode, so each stays well inside the default timeout on CI.
   for (const age of AGES) {
-    it(`${age}, the trade row: every room from 500 × 300 to 1000 × 900`, () => {
-      const misses: string[] = [];
-      let held = 0;
-      for (const width of WIDTHS) {
+    for (const width of WIDTHS) {
+      it(`${age}, the trade row: ${width} px wide, every height from 300 to 900`, () => {
+        const misses: string[] = [];
+        let held = 0;
         for (const height of HEIGHTS) {
           for (const c of ITEMS) {
-            const base = planCaps(c);
-            const path = itemStates(c);
+            const { base, path, floor } = planned.get(c) as NonNullable<
+              ReturnType<typeof planned.get>
+            >;
             const fit = itemFit({ age, width, height, base, path, tradeRow: true });
             // The row is considered only when its unit is at or above the floor.
-            if (!fit.fits || fit.unit < unitRange(base.disks).floor) continue;
+            if (!fit.fits || fit.unit < floor) continue;
             held++;
             for (const s of walked.get(c) as S[]) {
               const u = drawnUnit(c, s, { age, width, height, unit: fit.unit, tradeRow: true });
@@ -303,37 +314,53 @@ describe('the item’s scale holds in every state its own moves reach', () => {
             }
           }
         }
-      }
-      expect(misses).toEqual([]);
-      expect(held).toBeGreaterThan(100);
-    });
+        expect(misses).toEqual([]);
+        expect(held).toBeGreaterThanOrEqual(MIN_HELD);
+      });
+    }
   }
 
-  it('800 × 1280, K and grade 1, the algorithm and the pad: every arrangement offered holds', () => {
-    const misses: string[] = [];
-    const seen = new Set<string>();
-    const computes = ITEMS.filter((c) => c.goal === 'compute');
-    for (const age of AGES) {
-      for (const showAlgorithm of [true, false]) {
+  // One test a mode and answer form, so each stays well inside the default timeout on CI.
+  const computes = ITEMS.filter((c) => c.goal === 'compute');
+  const offeredAt = new Map<string, ReturnType<typeof portraitArrangements>>();
+  const arrangementsOf = (c: Config, age: AgeMode) => {
+    const k = `${age} ${c.showAlgorithm} ${name(c)}`;
+    if (!offeredAt.has(k)) offeredAt.set(k, portraitArrangements(c, age));
+    return offeredAt.get(k) as ReturnType<typeof portraitArrangements>;
+  };
+  for (const age of AGES) {
+    for (const showAlgorithm of [true, false]) {
+      it(`800 × 1280, ${age}, ${showAlgorithm ? 'the algorithm' : 'the pad'}: every arrangement offered holds`, () => {
+        const misses: string[] = [];
         for (const item of computes) {
           const c = { ...item, showAlgorithm };
-          const { offered, chosen } = portraitArrangements(c, age);
-          if (!chosen) misses.push(`${age} ${name(c)}: no portrait arrangement`);
+          const { offered, chosen } = arrangementsOf(c, age);
+          if (!chosen) misses.push(`${name(c)}: no portrait arrangement`);
           for (const a of offered) {
-            seen.add(`${a.how} ${a.tradeRow ? 'row' : 'strips'}`);
             for (const s of walked.get(item) as S[]) {
               const u = drawnUnit(c, s, { age, ...a }, a.steps);
               if (u !== a.unit)
                 misses.push(
-                  `${age} ${name(c)} ${a.how} ${a.tradeRow ? 'row' : 'strips'}: ${a.unit} → ${u} at ${key(s)}`,
+                  `${name(c)} ${a.how} ${a.tradeRow ? 'row' : 'strips'}: ${a.unit} → ${u} at ${key(s)}`,
                 );
             }
           }
         }
+        expect(misses).toEqual([]);
+      });
+    }
+  }
+
+  it('800 × 1280: the items above are offered every arrangement portrait has', () => {
+    const seen = new Set<string>();
+    for (const age of AGES) {
+      for (const showAlgorithm of [true, false]) {
+        for (const item of computes) {
+          for (const a of arrangementsOf({ ...item, showAlgorithm }, age).offered)
+            seen.add(`${a.how} ${a.tradeRow ? 'row' : 'strips'}`);
+        }
       }
     }
-    expect(misses).toEqual([]);
-    // Every arrangement portrait has is among those checked.
     expect([...seen].sort()).toEqual(['column row', 'column strips', 'steps row', 'steps strips']);
   });
 
