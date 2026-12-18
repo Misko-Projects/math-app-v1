@@ -25,6 +25,7 @@ import {
   SEEDS,
   settle,
   setupFitHarness,
+  setViewport,
   stageEl,
 } from './pierFitHarness';
 
@@ -205,10 +206,19 @@ const tickXs = () =>
     .sort((a, b) => Number(a.dataset.tick) - Number(b.dataset.tick))
     .map((l) => centreX(rectOf(l)));
 
-/** Neighbouring ticks equally spaced (0.5 px), and no label over another or over `marker`. */
-function expectEvenAndClear(at: string, marker: Element | null) {
+/** The drawn ticks' indices, in order. */
+const tickKs = () =>
+  [...(stageEl()?.querySelectorAll<SVGLineElement>('line[data-tick]') ?? [])]
+    .map((l) => Number(l.dataset.tick))
+    .sort((a, b) => a - b);
+
+/**
+ * Every tick 0 … `parts` drawn (none dropped), neighbouring ticks equally spaced (0.5 px), and no
+ * label over another or over `marker`.
+ */
+function expectEvenAndClear(at: string, marker: Element | null, parts: number) {
+  expect(tickKs(), `${at}: every tick`).toEqual(Array.from({ length: parts + 1 }, (_, k) => k));
   const xs = tickXs();
-  expect(xs.length, `${at}: ticks`).toBeGreaterThan(2);
   const steps = xs.slice(1).map((x, i) => x - (xs[i] as number));
   const mean = steps.reduce((a, b) => a + b, 0) / steps.length;
   for (const [i, s] of steps.entries()) {
@@ -367,7 +377,7 @@ describe.runIf(SEEDS.includes(1))(
           expect(findings(m), at).toEqual([]);
           const { denominator, max } = configOf(item);
           expect(denominator * max, `${at}: parts`).toBe(parts);
-          const step = expectEvenAndClear(at, q('.ni-fline__flag'));
+          const step = expectEvenAndClear(at, q('.ni-fline__flag'), parts);
           // The portrait line is wider than the landscape one's: no tick closer than at 1280 × 800.
           await renderCase({ template, seed: 1, mode, viewport: '1280x800' });
           const landscape = tickXs();
@@ -393,7 +403,7 @@ describe.runIf(SEEDS.includes(1))(
         for (let i = 0; i < 4; i += 1) await userEvent.keyboard('{ArrowRight}');
         await settle('FRA.17.t2');
         expect(range().value).toBe('1');
-        expectEvenAndClear(`FRA.17.t2 ${mode}, the dot on 1`, q('.ni-fline__dot--on'));
+        expectEvenAndClear(`FRA.17.t2 ${mode}, the dot on 1`, q('.ni-fline__dot--on'), 8);
       }
     });
 
@@ -596,11 +606,67 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
+    it.each(MODES)(
+      'rotation with the answer typed and Check focused: Check keeps the focus and the answer stays (FRA.11.t3, %s)',
+      async (mode) => {
+        const template = 'FRA.11.t3';
+        const { item } = await renderCase({ template, seed: 1, mode, viewport: '1280x800' });
+        await tapFraction(template, '7', '4');
+        checkButton().focus();
+        const seen: string[] = [];
+        for (const viewport of ['1280x800', PORTRAIT_VIEWPORT, '1280x800']) {
+          await setViewport(viewport);
+          const stage = await settle(template);
+          seen.push(
+            `${viewport} ${widget().dataset.portrait ?? 'landscape'} ${boxText(0)}/${boxText(1)} ${document.activeElement === checkButton()}`,
+          );
+          expect(findings(measureScreen(stage, item, mode)), viewport).toEqual([]);
+        }
+        expect(seen).toEqual([
+          '1280x800 landscape 7/4 true',
+          '800x1280 true 7/4 true',
+          '1280x800 landscape 7/4 true',
+        ]);
+        fitState.responses.length = 0;
+        await userEvent.keyboard('{Enter}');
+        await settle(template);
+        expect(fitState.responses.at(-1)).toEqual({ kind: 'numbers', values: [7, 4] });
+      },
+    );
+
+    it.each(MODES)(
+      'keyboard order follows the layout: portrait boxes, keys, then Check under them; landscape boxes, Check, keys (FRA.11.t3, %s)',
+      async (mode) => {
+        const template = 'FRA.11.t3';
+        const order = async (viewport: string) => {
+          await renderCase({ template, seed: 1, mode, viewport });
+          await tapFraction(template, '7', '4');
+          expect(checkButton()).toBeEnabled();
+          const from = (el: HTMLElement) => {
+            el.focus();
+            return userEvent.tab();
+          };
+          const name = () => {
+            const a = document.activeElement as HTMLElement | null;
+            if (a === checkButton()) return 'Check';
+            return a?.dataset.key ?? a?.getAttribute('aria-label') ?? a?.tagName ?? 'nothing';
+          };
+          await from(box(1));
+          const afterBottom = name();
+          await from(key('back'));
+          const afterBack = name();
+          return `${afterBottom} | ${afterBack}`;
+        };
+        expect(await order(PORTRAIT_VIEWPORT), 'portrait').toBe(`1 | Check`);
+        expect((await order('1280x800')).split(' | ')[0], 'landscape').toBe('Check');
+      },
+    );
+
     it('the template a seed draws past one whole (FRA.12.t2, a line to 3 in halves) fits the same way', async () => {
       const seed = seedWhere('FRA.12.t2', (it) => configOf(it).max === 3);
       for (const mode of MODES) {
         const at = `FRA.12.t2 seed ${seed} ${mode}`;
-        const { m } = await renderCase({
+        const { item, m } = await renderCase({
           template: 'FRA.12.t2',
           seed,
           mode,
@@ -610,7 +676,8 @@ describe.runIf(SEEDS.includes(1))(
         expect(labels().map((l) => l.textContent)).toEqual(['0', '3']);
         expectPortraitColumn(at);
         expectTargetsAndGaps(mode, at);
-        expectEvenAndClear(at, q('.ni-fline__flag'));
+        const { denominator, max } = configOf(item);
+        expectEvenAndClear(at, q('.ni-fline__flag'), denominator * max);
       }
     });
   },

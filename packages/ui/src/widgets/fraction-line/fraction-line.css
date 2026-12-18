@@ -252,7 +252,10 @@
 .ni-fline[data-portrait="true"] .ni-fline__tools {
   gap: 12px;
 }
-/* The pad's entry: the fraction boxes beside their keys, Check on the row under both. */
+/*
+ * The pad's entry: the fraction boxes beside their keys, Check on the row under both (the widget
+ * passes Check after the keys in portrait, so keyboard order is boxes, keys, Check).
+ */
 .ni-fline[data-portrait="true"] .ni-fentry {
   display: grid;
   grid-template-areas:
@@ -263,15 +266,13 @@
   row-gap: 12px;
 }
 .ni-fline[data-portrait="true"] .ni-fentry__column {
-  display: contents;
-}
-.ni-fline[data-portrait="true"] .ni-fentry__fraction {
   grid-area: fraction;
 }
 .ni-fline[data-portrait="true"] .ni-fentry__pad {
   grid-area: pad;
 }
-.ni-fline[data-portrait="true"] .ni-fentry__column > :not(.ni-fentry__fraction) {
+.ni-fline[data-portrait="true"] .ni-fentry__after {
   grid-area: check;
   justify-self: center;
+  display: flex;
 }

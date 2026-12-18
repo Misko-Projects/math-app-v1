@@ -1038,3 +1038,118 @@ export const PlacePortraitEndsK: Story = {
     await expect(lastResponse(args.onResponse)).toEqual({ kind: 'placement', value: 1.5 });
   },
 };
+
+/** Every tick 0 … den × max is drawn (none dropped), at exact even spacing. */
+async function expectEveryTick(root: HTMLElement, den: number, max: number) {
+  const ks = [...root.querySelectorAll<SVGLineElement>('line[data-tick]')]
+    .map((l) => Number(l.dataset.tick))
+    .sort((a, b) => a - b);
+  await expect(ks).toEqual(Array.from({ length: den * max + 1 }, (_, k) => k));
+  await expectTicksExact(root, den, max);
+}
+
+/** Every whole number on the line is labelled, and no two labels touch (12 px apart). */
+async function expectWholesLabelledAndClear(root: HTMLElement, max: number) {
+  const texts = [...root.querySelectorAll('.ni-fline__labels > text')].map((t) =>
+    (t.textContent ?? '').trim(),
+  );
+  for (let w = 0; w <= max; w += 1) await expect(texts).toContain(String(w));
+  await expectLabelsClear(root);
+}
+
+/**
+ * A read line to 2 in eighths with every tick labelled where it fits (authored stress: no template
+ * labels every tick). The labels kept are a stride that divides the parts of a whole, so a thinned
+ * label never lands beside a whole (15/8 beside 2): every whole labelled, all labels 12 px apart.
+ */
+const readEighthsAllTwo: Line = {
+  ...base,
+  max: 2,
+  denominator: 8,
+  labels: 'all',
+  mode: 'read',
+  target: { a: 7, b: 8 },
+};
+
+/** Portrait (G1+): the larger numerals keep every whole labelled and every label apart. */
+export const ReadEighthsAllPortrait: Story = {
+  args: { config: readEighthsAllTwo },
+  render: inArea('portrait'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectPortraitColumn(canvasElement, root);
+    await expectEveryTick(root, 8, 2);
+    await expectWholesLabelledAndClear(root, 2);
+  },
+};
+
+/** The same line in landscape, at the tablet area and at the smallest one. */
+export const ReadEighthsAllTablet: Story = {
+  args: { config: readEighthsAllTwo },
+  render: inArea('tablet'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectEveryTick(root, 8, 2);
+    await expectWholesLabelledAndClear(root, 2);
+  },
+};
+
+export const ReadEighthsAllLandscapeMinK: Story = {
+  args: { config: readEighthsAllTwo },
+  globals: { ageMode: 'k' },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectEveryTick(root, 8, 2);
+    await expectWholesLabelledAndClear(root, 2);
+  },
+};
+
+/**
+ * Keyboard order follows the layout. Portrait: the boxes, the keys, then Check (on the row under
+ * them): Tab from the bottom box reaches the first key, and from "Go back one" reaches Check.
+ * Landscape keeps its order: the boxes, Check under them, then the keys.
+ */
+async function typeSevenFourths(root: HTMLElement) {
+  const canvas = within(root);
+  await userEvent.click(canvas.getByRole('button', { name: 'Top number' }));
+  await userEvent.click(canvas.getByRole('button', { name: '7' }));
+  await userEvent.click(canvas.getByRole('button', { name: 'Bottom number' }));
+  await userEvent.click(canvas.getByRole('button', { name: '4' }));
+  await expect(check(root)).toBeEnabled();
+}
+
+export const ReadPortraitTabOrder: Story = {
+  args: { config: readFourthsTwo },
+  render: inArea('portrait'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    await expect(root).toHaveAttribute('data-portrait', 'true');
+    await typeSevenFourths(root);
+    canvas.getByRole('button', { name: 'Bottom number 4' }).focus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: '1' })).toHaveFocus();
+    canvas.getByRole('button', { name: 'Go back one' }).focus();
+    await userEvent.tab();
+    await expect(check(root)).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(canvas.getByRole('button', { name: 'Go back one' })).toHaveFocus();
+  },
+};
+
+export const ReadTabletTabOrder: Story = {
+  args: { config: readFourthsTwo },
+  render: inArea('tablet'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const canvas = within(root);
+    await expect(root).not.toHaveAttribute('data-portrait');
+    await typeSevenFourths(root);
+    canvas.getByRole('button', { name: 'Bottom number 4' }).focus();
+    await userEvent.tab();
+    await expect(check(root)).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: '1' })).toHaveFocus();
+  },
+};

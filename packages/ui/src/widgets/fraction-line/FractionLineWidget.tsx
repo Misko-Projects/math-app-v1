@@ -172,9 +172,28 @@ export function FractionLineWidget({
   // the widget's whole width, the answer group (the fraction boxes and their keys, or the fraction
   // to place and its dot) sits under it, and Check has its own row centred under the answer group.
   // Landscape keeps the line and its side in one row. The same elements in both, placed by CSS,
-  // so a turn keeps what is typed, the placed dot or marks, and focus.
+  // so a turn keeps what is typed, the placed dot or marks, and focus. One exception: the pad's
+  // Check comes after the keys in portrait (under them) and after the boxes in landscape (under
+  // those), so keyboard order follows what the child sees; a turn that moves it while it has focus
+  // gives the focus back to it.
   const avail = useAvailableSize(ref);
   const portrait = avail !== null && avail.height > avail.width;
+  const shownPortrait = useRef(portrait);
+  const checkHadFocus = useRef(false);
+  if (shownPortrait.current !== portrait) {
+    // Read before the commit that moves Check (the DOM still holds the one that may have focus).
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    checkHadFocus.current = Boolean(
+      active && ref.current?.querySelector('.ni-fentry button.ni-check') === active,
+    );
+    shownPortrait.current = portrait;
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a turn has replaced Check
+  useLayoutEffect(() => {
+    if (!checkHadFocus.current) return;
+    checkHadFocus.current = false;
+    ref.current?.querySelector<HTMLElement>('.ni-fentry button.ni-check')?.focus();
+  }, [portrait]);
 
   // ---------- geometry (CSS px on the stage) ----------
 
@@ -227,8 +246,15 @@ export function FractionLineWidget({
         ? 3 * digitW + 10
         : String(max).length * digitW + 8;
   };
-  const strideOf = (px: number) =>
-    Math.max(1, Math.ceil((labelWOf(px) + LABEL_GAP) / (unit / den)));
+  // The stride divides the parts of a whole (or is whole wholes): the wholes are always labelled, so
+  // a stride that does not divide them would put a kept label right beside one (15/8 beside 2).
+  const strideOf = (px: number) => {
+    const fits = Math.max(1, Math.ceil((labelWOf(px) + LABEL_GAP) / (unit / den)));
+    if (fits >= den) return Math.ceil(fits / den) * den;
+    let s = fits;
+    while (den % s !== 0) s += 1;
+    return s;
+  };
   // Portrait spends the height it has to spare on the line's numerals (#264): up to 72 px type
   // (landscape keeps 52), only while the line, the answer group, Check and the widget's gaps and
   // padding still fit the room, and never so large that a crowded line labels fewer ticks.
@@ -703,6 +729,9 @@ export function FractionLineWidget({
         });
   let side: ReactNode = null;
   if (typing) {
+    const checkButton = (
+      <CheckButton onPress={submit} disabled={!interactive || response === null} />
+    );
     side = (
       <FractionEntry
         texts={texts}
@@ -718,7 +747,8 @@ export function FractionLineWidget({
         decimal={decimalEntry}
         pressedKey={pressedKey}
         invitedSlot={invitedSlot}
-        below={<CheckButton onPress={submit} disabled={!interactive || response === null} />}
+        below={portrait ? undefined : checkButton}
+        after={portrait ? checkButton : undefined}
       />
     );
   } else {

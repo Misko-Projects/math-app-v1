@@ -30,6 +30,11 @@ export interface FractionEntryProps {
   captureKeyboard?: boolean;
   /** Drawn under the boxes (the widget's check), so the entry stays one compact row. */
   below?: ReactNode;
+  /**
+   * Drawn after the keys (`.ni-fentry__after`): for a layout that puts the widget's check under
+   * the boxes and keys together, so keyboard order (boxes, keys, check) follows the layout.
+   */
+  after?: ReactNode;
 }
 
 const KEYS: (PadKey | null)[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.', 'back'];
@@ -46,6 +51,7 @@ export function FractionEntry({
   invitedSlot = null,
   captureKeyboard = true,
   below,
+  after,
 }: FractionEntryProps) {
   const t = useNarrationText();
   const { speakOnTap } = useUiPreferences();
@@ -157,6 +163,7 @@ export function FractionEntry({
           );
         })}
       </fieldset>
+      {after ? <div className="ni-fentry__after">{after}</div> : null}
     </div>
   );
 }
