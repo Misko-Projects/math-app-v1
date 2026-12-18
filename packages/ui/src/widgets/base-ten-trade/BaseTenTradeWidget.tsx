@@ -2440,6 +2440,22 @@ function TradeMat({
         />
       </span>
     );
+    // The answer step's pad under the mat and the side. Two or three rows of keys (StepsPlan.flank):
+    // centred in the widget, Back on its left and "check" on its right, level with its bottom row.
+    const padLine = (className: string) => (
+      <div className={className} data-flank={stepsPlan.flank ? 'true' : undefined}>
+        {stepsPlan.flank ? stepButton('pieces') : null}
+        <NumberPadKeys
+          onKey={onKey}
+          onEnter={submit}
+          disabled={!interactive}
+          highlighted={pressedKey}
+          shape={stepsPlan.pad ?? 'row'}
+          compact
+        />
+        {stepsPlan.flank ? check : null}
+      </div>
+    );
     // The pieces step: the tray's waiting groups side by side, or the take-away box.
     const stepsTray =
       isPlus && !trayEmpty ? (
@@ -2667,20 +2683,13 @@ function TradeMat({
               <div className="ni-btt__stepside ni-btt__stepside--tall" data-step="answer">
                 {showWork ? work : problemCard(true)}
               </div>
-              <div className="ni-btt__steprow ni-btt__underbtns">
-                {check}
-                {stepButton('pieces')}
-              </div>
-              <div className="ni-btt__padline ni-btt__padline--under">
-                <NumberPadKeys
-                  onKey={onKey}
-                  onEnter={submit}
-                  disabled={!interactive}
-                  highlighted={pressedKey}
-                  shape={stepsPlan.pad ?? 'row'}
-                  compact
-                />
-              </div>
+              {stepsPlan.flank ? null : (
+                <div className="ni-btt__steprow ni-btt__underbtns">
+                  {check}
+                  {stepButton('pieces')}
+                </div>
+              )}
+              {padLine('ni-btt__padline ni-btt__padline--under')}
             </div>
           ) : (
             <div
@@ -2741,20 +2750,13 @@ function TradeMat({
               <div className="ni-btt__stepside" data-step="answer">
                 <div className="ni-btt__steprow" style={{ height: stepsPlan.rowH }}>
                   {problemCard(true)}
-                  {check}
+                  {stepsPlan.flank ? null : check}
                 </div>
-                <div className="ni-btt__steprow ni-btt__steprow--end">{stepButton('pieces')}</div>
+                {stepsPlan.flank ? null : (
+                  <div className="ni-btt__steprow ni-btt__steprow--end">{stepButton('pieces')}</div>
+                )}
               </div>
-              <div className="ni-btt__padline">
-                <NumberPadKeys
-                  onKey={onKey}
-                  onEnter={submit}
-                  disabled={!interactive}
-                  highlighted={pressedKey}
-                  shape={stepsPlan.pad ?? 'row'}
-                  compact
-                />
-              </div>
+              {padLine('ni-btt__padline')}
             </>
           ) : (
             <div className="ni-btt__stepside ni-btt__stepside--tall" data-step="pieces">

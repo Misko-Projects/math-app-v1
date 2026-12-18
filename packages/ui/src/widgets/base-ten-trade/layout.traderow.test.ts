@@ -13,12 +13,16 @@ import {
   chooseTradeRow,
   GAP,
   itemFit,
+  padFlanked,
+  padSize,
   pathStates,
   planCaps,
   planPortraitSteps,
+  planStepsPad,
   portraitLayout,
   rowColMinWidth,
   SEAM,
+  SIDE_GAP,
   stripWidth,
   TRADE_LEDGE,
   TRADE_ROW_PAD,
@@ -179,5 +183,41 @@ describe('the one column at 800 × 1280 with the trade row', () => {
       expect(strips.portrait?.tradeRow).toBe(false);
       expect(row.unit).toBeGreaterThan(strips.unit);
     }
+  });
+});
+
+describe('a short room’s answer step: a pad of two or three rows, centred, Back and check beside it', () => {
+  // Evidence round 1 (S12): kindergarten at 1024 × 768 drew its two-row pad from the left, "check"
+  // and Back over it. Back on the pad's left and "check" on its right, SIDE_GAP from it, when the
+  // three fit the widget's width; the one-row pad keeps its place.
+  it('fits when the pad and two buttons with their gaps fit the width', () => {
+    const k = padSize('rows', 'k').w + 2 * (SIDE_GAP + 80);
+    expect(k).toBe(724);
+    expect(padFlanked('rows', 'k', k, 80)).toBe(true);
+    expect(padFlanked('rows', 'k', k - 1, 80)).toBe(false);
+    expect(padFlanked('4x3', 'k', padSize('4x3', 'k').w + 2 * (SIDE_GAP + 80), 80)).toBe(true);
+    expect(padFlanked('row', 'k', 2000, 80)).toBe(false);
+    const g1 = padSize('rows', 'g1-up').w + 2 * (SIDE_GAP + 64);
+    expect(padFlanked('rows', 'g1-up', g1, 64)).toBe(true);
+  });
+
+  it('kindergarten’s plan for a room 914 px wide records it; the one-row pad does not', () => {
+    const c = cfg(791, 199, true);
+    const parts = { bare: { w: 176, h: 86 }, card: workCardSize(3, 'k'), button: 80 };
+    const plan = (pad: 'row' | 'rows' | '4x3') =>
+      planStepsPad({
+        age: 'k',
+        width: 914,
+        height: 522,
+        base: planCaps(c),
+        path: pathStates(c),
+        parts,
+        pad,
+      });
+    for (const pad of ['rows', '4x3'] as const) {
+      expect(plan(pad).pad).toBe(pad);
+      expect(plan(pad).flank).toBe(true);
+    }
+    expect(plan('row').flank).toBeUndefined();
   });
 });

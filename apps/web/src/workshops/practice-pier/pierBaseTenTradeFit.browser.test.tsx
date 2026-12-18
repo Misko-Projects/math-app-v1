@@ -9,7 +9,8 @@
 // stage, a carry into a thousand, a trade left half done across a step change, backspace, a wrong
 // try with the longest hint, and rotation both ways with a partial answer and a trade in progress.
 // In landscape, a trade button keeps 12 px from the drop pad beside it at every size and in both
-// modes, and kindergarten at 1024 × 768 keeps its 80 px parts (the answer step's pad in two rows).
+// modes, and kindergarten at 1024 × 768 keeps its 80 px parts (the answer step's pad six keys over
+// five, centred, Back on its left and "check" on its right).
 // The sweeps (`pierPortraitFit`, `pierFit`) play every template; these measure the layout's rules.
 import * as engine from '@number-island/engine';
 import type { GeneratedItem, ItemTemplate } from '@number-island/shared';
@@ -1361,11 +1362,15 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     expect(least).toBeGreaterThanOrEqual(GAP - 0.5);
   });
 
-  it('kindergarten at 1024 × 768: the answer step’s pad in two rows of six, every part 80 px', {
+  it('kindergarten at 1024 × 768: the answer step’s pad six keys over five, every part 80 px, centred', {
     timeout: 300_000,
   }, async () => {
+    // Evidence round 1 (S12): the pad stood from the left, "check" and Back over it. Now the keys
+    // and the pair of Back (on the pad's left) and "check" (on its right) are centred in the stage
+    // within 8 px, the buttons level with the pad's bottom row, 12 px from it.
     const bad: string[] = [];
-    for (const template of ['MDA.03.t1', 'MDA.07.t1', 'MDA.18.t2', 'MDA.21.t1']) {
+    let answered = 0;
+    for (const template of ['MDA.03.t1', 'MDA.07.t1', 'MDA.18.t2', 'MDA.21.t1', 'MDA.08.t1']) {
       for (const seed of SEEDS) {
         const { m } = await renderCase({ template, seed, mode: 'k', viewport: '1024x768' });
         const at = `${template} seed ${seed}`;
@@ -1373,12 +1378,39 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
         bad.push(...findings(m).map((f) => `${at} first: ${f}`));
         if (all('[data-cue="next"] button').length === 0) continue;
         await toAnswer(template);
+        answered += 1;
         const stage = stageEl();
         const item = itemOfCase(template, seed);
         bad.push(...findings(measureScreen(stage, item, 'k')).map((f) => `${at} answer: ${f}`));
         if (all('.ni-pad')[0]?.dataset.shape !== 'rows') bad.push(`${at}: the pad is not 6 × 2`);
+        const middle = stage ? centreX(stage.getBoundingClientRect()) : 0;
+        const keys = union(all('.ni-pad__key'));
+        const back = one('[data-cue="back"] button').getBoundingClientRect();
+        const check = one('.ni-btt__checkwrap button').getBoundingClientRect();
+        const pair = union([one('[data-cue="back"] button'), one('.ni-btt__checkwrap button')]);
+        if (Math.abs(centreX(keys) - middle) > CENTRE)
+          bad.push(
+            `${at}: the keys ${(centreX(keys) - middle).toFixed(1)} px off the stage's centre`,
+          );
+        if (Math.abs(centreX(pair) - middle) > CENTRE)
+          bad.push(`${at}: Back and check ${(centreX(pair) - middle).toFixed(1)} px off centre`);
+        if (keys.left - back.right < GAP - 0.5 || check.left - keys.right < GAP - 0.5)
+          bad.push(`${at}: Back or check closer than 12 px to the keys`);
+        const lastRow = Math.max(
+          ...all('.ni-pad__key').map((k) => k.getBoundingClientRect().bottom),
+        );
+        for (const [name, b] of [
+          ['Back', back],
+          ['check', check],
+        ] as const) {
+          if (Math.abs(b.bottom - lastRow) > 6)
+            bad.push(
+              `${at}: ${name} ${(b.bottom - lastRow).toFixed(1)} px off the pad's bottom row`,
+            );
+        }
       }
     }
+    expect(answered, 'answer steps played').toBeGreaterThanOrEqual(5);
     expect(bad).toEqual([]);
   });
 });

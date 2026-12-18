@@ -1150,6 +1150,20 @@ button.ni-btt__box:focus-visible {
 .ni-btt__padline--under {
   grid-row: 3;
 }
+/*
+ * A pad of two or three rows in a short room's answer step (StepsPlan.flank): centred in the
+ * widget, Back on its left and "check" on its right (SIDE_GAP apart), level with its bottom row.
+ */
+.ni-btt__padline[data-flank="true"] {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+  --target-big: var(--target-min);
+}
+.ni-btt__padline[data-flank="true"] > .ni-pad {
+  flex: none;
+}
 .ni-btt__readmat {
   display: grid;
   box-sizing: border-box;

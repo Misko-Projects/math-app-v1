@@ -1489,8 +1489,22 @@ export interface StepsPlan {
   under?: UnderPlan;
   /** The answer step's pad when it is not one row (planSteps); absent: one row. */
   pad?: Exclude<StepsPad, 'row'>;
+  /**
+   * That pad centred in the widget with Back on its left and "check" on its right, level with its
+   * bottom row (padFlanked); absent: the pad from the left, "check" and Back over it.
+   */
+  flank?: true;
   /** Portrait (planPortraitSteps): the rows under the mat. */
   portrait?: PortraitSteps;
+}
+
+/**
+ * A landscape answer step's pad of two or three rows (#263, evidence round 1, S12): centred in
+ * the widget, Back SIDE_GAP to its left and "check" SIDE_GAP to its right, when the three fit the
+ * width. The pad and the two buttons are then centred on the widget together.
+ */
+export function padFlanked(pad: StepsPad, age: AgeMode, width: number, button: number): boolean {
+  return pad !== 'row' && padSize(pad, age).w + 2 * (SIDE_GAP + button) <= width;
 }
 
 /**
@@ -1734,6 +1748,7 @@ function planStepsWith(o: {
       rowH: bareH,
       over: { w: Math.ceil(overW), h: Math.ceil(overH) },
       ...(pad === 'row' ? {} : { pad }),
+      ...(padFlanked(pad, age, width, parts.button) ? { flank: true as const } : {}),
     };
     if (p.fits) return p;
     if (!best || p.over.w + p.over.h < best.over.w + best.over.h) best = p;
@@ -1850,6 +1865,7 @@ function planUnder(o: {
       over: { w: Math.ceil(overW), h: Math.ceil(overH) },
       under: { boxW: width, colW, matW: ansW, matH: ansH, bodyH, sideW: ansSide, roomH },
       ...(pad === 'row' ? {} : { pad }),
+      ...(padFlanked(pad, age, width, parts.button) ? { flank: true as const } : {}),
     };
     if (p.fits) return p;
     if (!best || p.over.w + p.over.h < best.over.w + best.over.h) best = p;
