@@ -202,10 +202,16 @@ function expectCount(d: Drawn, rows: number, cols: number, at: string) {
   expect(d.whole, `${at}: one counter in each cell, none twice`).toBe(true);
 }
 
-/** The grid where it was, at the size it was (the counters' size and the board's corner). */
-function expectSteady(d: Drawn, was: Drawn, at: string) {
+/**
+ * The grid where it was, at the size it was (the counters' size and the board's corner). `dy`: the
+ * exact distance its top edge is expected to have moved, down positive (0: not at all).
+ */
+function expectSteady(d: Drawn, was: Drawn, at: string, dy = 0) {
   expect(Math.abs(d.cells.left - was.cells.left), `${at}: the board's left edge`).toBeLessThan(0.5);
-  expect(Math.abs(d.cells.top - was.cells.top), `${at}: the board's top edge`).toBeLessThan(0.5);
+  expect(
+    Math.abs(d.cells.top - was.cells.top - dy),
+    `${at}: the board's top edge (moved ${dy.toFixed(1)} px)`,
+  ).toBeLessThan(0.5);
   expect(Math.abs(d.pitch - was.pitch), `${at}: the counters' pitch`).toBeLessThan(0.01);
   expect(Math.abs(d.cells.width - was.cells.width), `${at}: the board's width`).toBeLessThan(0.5);
   if (d.count > 0 && was.count > 0) {
@@ -539,7 +545,8 @@ async function playSequence(viewport: string, mode: AgeMode) {
   const portrait = viewport === PORTRAIT_VIEWPORT;
   const stage = () => stageEl();
   const start = drawn(BOARD_SIDE);
-  const state = (what: string, rows: number, cols: number, pressed?: HTMLElement) => {
+  const barStart = topBar().height;
+  const state = (what: string, rows: number, cols: number, pressed?: HTMLElement, dy = 0) => {
     const at = `${template} seed ${seed} ${mode} at ${viewport}, ${what}`;
     const m = measureScreen(stage(), item, mode);
     const d = drawn(BOARD_SIDE);
@@ -547,7 +554,7 @@ async function playSequence(viewport: string, mode: AgeMode) {
     expectFloor(m, d, at);
     expectFits(m, at);
     expectTargetsAndGaps(mode, at);
-    expectSteady(d, start, at);
+    expectSteady(d, start, at, dy);
     if (portrait) expectPortraitColumn(at);
     if (pressed) {
       expect(document.activeElement, `${at}: focus kept on ${nameOf(pressed)}`).toBe(pressed);
@@ -610,7 +617,16 @@ async function playSequence(viewport: string, mode: AgeMode) {
   expect(right2 && checkResponse(item, right2).correct, 'Check sent the right array').toBe(true);
   await showAccepted(item, mode);
   await still(template);
-  state('accepted', FULLEST.rows, FULLEST.cols);
+  // The cause of the one move: kindergarten's top bar grows when acceptance puts Next in it (6 px
+  // at these sizes). Portrait keeps that growth in hand, so its board stays exactly
+  // where it was. Landscape keeps nothing in hand (a reserve would make the picture smaller and
+  // lower than main for the whole problem): the room loses the bar's growth at its top and the
+  // widget is centred in what is left, as on main, so the board moves down by exactly half the
+  // bar's growth, its pitch, width, counters and count exact.
+  const grew = topBar().height - barStart;
+  const recentres = !portrait && mode === 'k';
+  if (recentres) expect(grew, `${mode} at ${viewport}: the bar grew for Next`).toBeGreaterThan(0.5);
+  state('accepted', FULLEST.rows, FULLEST.cols, undefined, recentres ? grew / 2 : 0);
   expect(
     controls().every((b) => b.disabled),
     'accepted: the widget is locked',

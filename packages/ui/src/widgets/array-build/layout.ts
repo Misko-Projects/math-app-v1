@@ -145,15 +145,15 @@ export const isPortrait = (room: { width: number; height: number } | null): bool
 
 /**
  * The height a plan keeps in hand for the top bar, which grows above the widget while an item is
- * on screen. Kindergarten's bar grows by 6 px for acceptance's Next button, in either orientation.
- * Where the guide's bubble shows words (text labels) a hint's longer line adds a line to the bar in
- * portrait: 24 px for MUL.08.t2, 31.2 px at most (PUZ.08.t1), measured at 800 × 1280 on seeds 1
- * to 9. In landscape that bar keeps its height at 1280 × 800, and a reserve would cost the
- * smallest area (906 × 373) its picture of the array and move every layout off centre, so words
- * keep nothing in hand there.
+ * on screen; in portrait only. Kindergarten's bar grows by 6 px for acceptance's Next button.
+ * Where the guide's bubble shows words (text labels) a hint's longer line adds a line to the bar:
+ * 24 px for MUL.08.t2, 31.2 px at most (PUZ.08.t1), measured at 800 × 1280 on seeds 1 to 9.
+ * Landscape keeps nothing in hand, as before #266: a reserve there makes every picture smaller and
+ * moves it below the centre (kindergarten at 1280 × 800: a 6 × 6 picture to read 18 px smaller and
+ * 13 px lower), and would cost grade 1+'s smallest area (906 × 373) its picture of the array.
  */
 export const barReserve = (textLabels: boolean, portrait: boolean): number =>
-  textLabels ? (portrait ? 36 : 0) : 8;
+  portrait ? (textLabels ? 36 : 8) : 0;
 
 /**
  * The room a plan is made for (`reserve` less than the room's height), kept while the room keeps

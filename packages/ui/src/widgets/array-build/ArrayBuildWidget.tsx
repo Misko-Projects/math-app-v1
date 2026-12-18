@@ -285,11 +285,13 @@ export function ArrayBuildWidget({
    */
   const portrait = isPortrait(room);
   /**
-   * Every plan is made for the room less a reserve for the top bar (`barReserve`: none for
-   * grade 1+ in landscape), and that room is kept while it fits (`keptPlanRoom`): a hint's longer
-   * line in portrait, or kindergarten's Next button on acceptance, makes the bar taller,
-   * and the counters keep their pitch. The root is that tall and stands at the room's foot, so the
-   * bar takes the reserve above it and the board does not move either. The kept room is remembered
+   * In portrait every plan is made for the room less a reserve for the top bar (`barReserve`), and
+   * that room is kept while it fits (`keptPlanRoom`): a hint's longer line, or kindergarten's Next
+   * button on acceptance, makes the bar taller, and the counters keep their pitch. The root is that
+   * tall and stands at the room's foot, so the bar takes the reserve above it and the board does
+   * not move either. Landscape keeps no reserve: it is planned for its whole room and centred there
+   * as before #266, so kindergarten's board moves down by half the bar's growth on acceptance (its
+   * pitch and counters as they were). The kept room is remembered
    * for each width the item was shown at, so a turn of the tablet and back finds the board where
    * it was. The reserve never costs the item a layout the measured room holds (`chooseRoom`): where
    * the kept room leaves no picture to read or no board at its floor and the whole room would,

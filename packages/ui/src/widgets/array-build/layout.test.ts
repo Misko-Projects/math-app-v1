@@ -203,7 +203,9 @@ describe('array-build layout in portrait (800 × 1280, #266)', () => {
 
 describe('array-build: the reserve never costs a layout the room holds (#266 review)', () => {
   // MUL.07.t2's largest split, 9 × 9 on its 10 × 10 board, answered in kindergarten at 960 × 610:
-  // the pier leaves the widget 858 × 376 on the answer step.
+  // the pier leaves the widget 858 × 376 on the answer step. Landscape now keeps no reserve, so the
+  // rule is checked with kindergarten's 8 px (its portrait reserve), which this room cannot spare.
+  const KEPT = 8;
   const split: ArrayShape = { mode: 'split', maxRows: 10, maxCols: 10, rows: 9, cols: 9 };
   const max = arrayAnswerMax({ maxRows: 10, maxCols: 10 });
   const k = BUTTON.k;
@@ -215,7 +217,8 @@ describe('array-build: the reserve never costs a layout the room holds (#266 rev
 
   it('the measured room is planned when the kept one would leave no picture', () => {
     const room = { w: 858, h: 376 };
-    const reserve = barReserve(false, false);
+    const reserve = KEPT;
+    expect(barReserve(false, true)).toBe(KEPT);
     expect(fits({ w: 858, h: 376 - reserve }), 'the kept room leaves no picture').toBe(false);
     const chosen = chooseRoom(null, room, reserve, fits);
     expect(chosen).toEqual(room);
@@ -274,11 +277,11 @@ describe('array-build kept room (#266)', () => {
   it("kindergarten keeps less in hand: its bar only grows by acceptance's Next", () => {
     expect(barReserve(false, true)).toBeLessThan(barReserve(true, true));
     expect(barReserve(false, true)).toBeGreaterThanOrEqual(6);
-    expect(barReserve(false, false)).toBe(barReserve(false, true));
   });
 
-  it('grade 1+ keeps nothing in hand in landscape: the smallest area keeps its layout', () => {
+  it('landscape keeps nothing in hand: pictures as large and as centred as before #266', () => {
     expect(barReserve(true, false)).toBe(0);
+    expect(barReserve(false, false)).toBe(0);
   });
 
   it('remembers the kept room of each width, so a turn and back finds the same plan', () => {
