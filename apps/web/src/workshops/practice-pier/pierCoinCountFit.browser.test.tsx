@@ -21,12 +21,14 @@ import {
   findings,
   fitState,
   itemOf,
+  measureScreen,
   PORTRAIT_VIEWPORT,
   pressPadKey,
   renderCase,
   SEEDS,
   settle,
   setupFitHarness,
+  setViewport,
   stageEl,
 } from './pierFitHarness';
 
@@ -430,36 +432,78 @@ describe.runIf(SEEDS.includes(1))(
       }
     });
 
+    it('an answer complete and Check focused: each turn, either way, keeps the answer and the focus on the Check shown', async () => {
+      // Check is the one control re-created on a turn (it leaves the answer row in portrait).
+      for (const template of ['MON.02.t3', 'MON.06.t2']) {
+        for (const mode of MODES) {
+          const at = `${template} ${mode}`;
+          const { item } = await renderCase({ template, seed: 1, mode, viewport: '1280x800' });
+          await typeAnswer(template, item);
+          const answer = typed();
+          q('.ni-check').focus();
+          expect(document.activeElement, `${at}: Check focused`).toBe(q('.ni-check'));
+          for (const viewport of [PORTRAIT_VIEWPORT, '1280x800', PORTRAIT_VIEWPORT]) {
+            await setViewport(viewport);
+            await settle(template);
+            const portrait = viewport === PORTRAIT_VIEWPORT;
+            expect(q('.ni-ccount').dataset.portrait, `${at} at ${viewport}`).toBe(
+              portrait ? 'true' : undefined,
+            );
+            const check = q('.ni-check');
+            expect(check.isConnected, `${at} at ${viewport}`).toBe(true);
+            expect(document.activeElement, `${at} at ${viewport}: focus on the Check shown`).toBe(
+              check,
+            );
+            expect(typed(), `${at} at ${viewport}: the answer kept`).toEqual(answer);
+          }
+        }
+      }
+    });
+
     it('an answer typed, changed and gone back one, in cents and in dollars and cents', async () => {
       for (const mode of MODES) {
-        await renderCase({ template: 'MON.02.t3', seed: 1, mode, viewport: PORTRAIT_VIEWPORT });
+        // Each edited state is measured as it stands, the digits still in their boxes.
+        const fitsNow = (item: GeneratedItem, at: string) => {
+          expect(findings(measureScreen(stageEl(), item, mode)), at).toEqual([]);
+          expectPortraitColumn(item, at);
+        };
+        const cents = await renderCase({
+          template: 'MON.02.t3',
+          seed: 1,
+          mode,
+          viewport: PORTRAIT_VIEWPORT,
+        });
         for (const ch of '47') await pressPadKey(ch);
         await settle('MON.02.t3');
         expect(typed(), mode).toEqual(['47']);
+        fitsNow(cents.item, `${mode}: 47 typed`);
         await pressPadKey('back');
         await settle('MON.02.t3');
         expect(typed(), `${mode}: gone back one`).toEqual(['4']);
+        fitsNow(cents.item, `${mode}: gone back one`);
         await pressPadKey('2');
         await settle('MON.02.t3');
         expect(typed(), `${mode}: changed`).toEqual(['42']);
+        fitsNow(cents.item, `${mode}: changed to 42`);
 
-        await renderCase({ template: 'MON.06.t2', seed: 3, mode, viewport: PORTRAIT_VIEWPORT });
-        await typeInto('MON.06.t2', 'dollars', '1');
-        await typeInto('MON.06.t2', 'cents', '35');
-        expect(typed(), mode).toEqual(['1', '35']);
-        await pressPadKey('back');
-        await settle('MON.06.t2');
-        expect(typed(), `${mode}: gone back one`).toEqual(['1', '3']);
-        await pressPadKey('0');
-        await settle('MON.06.t2');
-        expect(typed(), `${mode}: changed`).toEqual(['1', '30']);
-        const { m } = await renderCase({
+        const dollars = await renderCase({
           template: 'MON.06.t2',
           seed: 3,
           mode,
           viewport: PORTRAIT_VIEWPORT,
         });
-        expect(findings(m)).toEqual([]);
+        await typeInto('MON.06.t2', 'dollars', '1');
+        await typeInto('MON.06.t2', 'cents', '35');
+        expect(typed(), mode).toEqual(['1', '35']);
+        fitsNow(dollars.item, `${mode}: $1.35 typed`);
+        await pressPadKey('back');
+        await settle('MON.06.t2');
+        expect(typed(), `${mode}: gone back one`).toEqual(['1', '3']);
+        fitsNow(dollars.item, `${mode}: gone back one`);
+        await pressPadKey('0');
+        await settle('MON.06.t2');
+        expect(typed(), `${mode}: changed`).toEqual(['1', '30']);
+        fitsNow(dollars.item, `${mode}: changed to $1.30`);
       }
     });
 

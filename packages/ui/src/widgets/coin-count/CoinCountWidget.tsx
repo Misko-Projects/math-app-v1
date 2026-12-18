@@ -33,7 +33,7 @@ import {
 import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
 import './coin-count.css';
-import { billHeightFor, type PursePiece, portraitQuarterPx, purseFits } from './layout';
+import { billHeightFor, nextPortraitPlan, type PortraitPlan, type PursePiece } from './layout';
 
 /** The up hand's viewBox centred on its ink (its drawing sits 2 units low in its 48 box, #36). */
 export const HAND_CENTRED = '-0.65 2 48 48';
@@ -70,13 +70,6 @@ function quarterFor(slots: number, compare: boolean) {
 const ROOMY_ROW_PX = 740;
 /** The largest a quarter is drawn there (a lone coin does not fill the board). */
 const ROOMY_QUARTER_MAX_PX = 150;
-
-/**
- * Portrait plans its coins for this much less height than the purse has, and keeps the plan while
- * it fits: the header's bubble grows by a line with a long hint (24 px at 800 × 1280), and the
- * coins must not change size between the phases of one item.
- */
-const PORTRAIT_RESERVE_PX = 48;
 
 const BOXES_CENTS: PadBox[] = [{ id: 'cents', maxDigits: 4 }];
 const BOXES_DOLLARS: PadBox[] = [
@@ -403,36 +396,23 @@ export function CoinCountWidget({
         : Math.max(base, Math.min(ROOMY_QUARTER_MAX_PX, ROOMY_ROW_PX / slots - 28)),
   );
   // Portrait: the largest quarter whose rows fit the purse (layout.ts), never under main's size,
-  // planned once for the purse less PORTRAIT_RESERVE_PX and kept while it fits, so a hint's longer
-  // bubble does not resize the coins; a turn, or a purse that no longer holds them, plans again.
-  const portraitPlan = useRef<{ config: Config; w: number; h: number; q: number } | null>(null);
-  let portraitQuarter: number | null = null;
-  if (portrait && boardBox) {
-    const pieces: PursePiece[] = shown.left.map((p) => (p.kind === 'bill' ? 'bill' : p.coin));
-    const target = MIN_TARGET_PX[ageMode];
-    const kept = portraitPlan.current;
-    const keep =
-      kept !== null &&
-      kept.config === config &&
-      kept.w === boardBox.w &&
-      boardBox.h - kept.h <= PORTRAIT_RESERVE_PX &&
-      purseFits(pieces, kept.q, target, boardBox.w, boardBox.h);
-    const plan = keep
-      ? kept
-      : {
-          config,
+  // planned for the purse less PORTRAIT_RESERVE_PX and kept while it fits, so a hint's longer
+  // bubble does not resize the coins. Leaving portrait drops the plan, so a turn back plans afresh.
+  const portraitPlan = useRef<PortraitPlan<Config> | null>(null);
+  portraitPlan.current = nextPortraitPlan(
+    portraitPlan.current,
+    portrait && boardBox
+      ? {
+          key: config,
+          pieces: shown.left.map((p): PursePiece => (p.kind === 'bill' ? 'bill' : p.coin)),
           w: boardBox.w,
           h: boardBox.h,
-          q: portraitQuarterPx(pieces, {
-            purseW: boardBox.w,
-            purseH: boardBox.h - PORTRAIT_RESERVE_PX,
-            targetPx: target,
-            minPx: base,
-          }),
-        };
-    portraitPlan.current = plan;
-    portraitQuarter = plan.q;
-  }
+          targetPx: MIN_TARGET_PX[ageMode],
+          minPx: base,
+        }
+      : null,
+  );
+  const portraitQuarter = portraitPlan.current?.q ?? null;
   const quarterPx = portraitQuarter ?? landscapeQuarterPx;
 
   const purse = (side: Side) => {

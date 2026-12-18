@@ -125,3 +125,58 @@ export function portraitQuarterPx(
   }
   return minPx;
 }
+
+/**
+ * The height a portrait plan keeps in hand: the purse is planned this much shorter than it is, so
+ * a hint's longer bubble (one more line in the header, 24 px at 800 × 1280) does not resize the coins.
+ */
+export const PORTRAIT_RESERVE_PX = 48;
+
+/** A portrait plan: the quarter chosen for one item at one purse size. */
+export interface PortraitPlan<K> {
+  key: K;
+  w: number;
+  h: number;
+  q: number;
+}
+
+/**
+ * The plan to show now. `now` is null while the widget is not in portrait (or its purse is not
+ * measured yet), and then no plan is kept: a turn back to portrait always plans afresh, so a plan
+ * from before the turn cannot spend the reserve. In portrait the kept plan stands while it is for
+ * the same item and width, the purse has grown by no more than the reserve, and its rows still fit;
+ * otherwise the largest quarter that fits the purse less the reserve is chosen.
+ */
+export function nextPortraitPlan<K>(
+  kept: PortraitPlan<K> | null,
+  now: {
+    key: K;
+    pieces: readonly PursePiece[];
+    w: number;
+    h: number;
+    targetPx: number;
+    minPx: number;
+  } | null,
+): PortraitPlan<K> | null {
+  if (now === null) return null;
+  if (
+    kept !== null &&
+    kept.key === now.key &&
+    kept.w === now.w &&
+    now.h - kept.h <= PORTRAIT_RESERVE_PX &&
+    purseFits(now.pieces, kept.q, now.targetPx, now.w, now.h)
+  ) {
+    return kept;
+  }
+  return {
+    key: now.key,
+    w: now.w,
+    h: now.h,
+    q: portraitQuarterPx(now.pieces, {
+      purseW: now.w,
+      purseH: now.h - PORTRAIT_RESERVE_PX,
+      targetPx: now.targetPx,
+      minPx: now.minPx,
+    }),
+  };
+}

@@ -4,7 +4,9 @@ import { MIN_TARGET_PX } from '../../tokens/tokens';
 import { coinPx } from '../kit/CoinArt';
 import {
   billHeightFor,
+  nextPortraitPlan,
   PIECE_GAP,
+  PORTRAIT_RESERVE_PX,
   PURSE_FRAME,
   type PursePiece,
   pieceBox,
@@ -167,5 +169,42 @@ describe('coin-count portrait layout: the largest quarter that fits (800 × 1280
     expect(purseFits(pieces, 100, 0, w, h)).toBe(true);
     expect(purseFits(pieces, 100, 0, w - 1, h)).toBe(false);
     expect(purseFits(pieces, 100, 0, w, h - 1)).toBe(false);
+  });
+});
+
+describe('nextPortraitPlan: one quarter size for the whole item, planned afresh after a turn', () => {
+  // The review's case: twelve quarters in K (80 px target) in a 674 px wide purse.
+  const pieces = many('quarter', 12);
+  const at = (h: number) => ({ key: 'item', pieces, w: 674, h, targetPx: 80, minPx: 60 });
+  const fresh = (h: number) => nextPortraitPlan(null, at(h));
+  const sized = (h: number) =>
+    portraitQuarterPx(pieces, { purseW: 674, purseH: h, targetPx: 80, minPx: 60 });
+
+  it('plans for the purse less the reserve', () => {
+    expect(fresh(564)?.q).toBe(sized(564 - PORTRAIT_RESERVE_PX));
+  });
+
+  it('keeps the plan while the header grows by up to the reserve', () => {
+    const plan = fresh(564);
+    expect(nextPortraitPlan(plan, at(564 - 24))).toBe(plan);
+    expect(nextPortraitPlan(plan, at(564 - PORTRAIT_RESERVE_PX))).toBe(plan);
+  });
+
+  it('drops the plan outside portrait, so a turn back plans for the purse it returns to', () => {
+    const before = fresh(564);
+    // A turn to landscape, then back to a purse 48 px shorter (the header grew meanwhile).
+    const landscape = nextPortraitPlan(before, null);
+    expect(landscape).toBeNull();
+    const back = nextPortraitPlan(landscape, at(516));
+    expect(back?.q).toBe(fresh(516)?.q);
+    expect(back?.q).toBeLessThan(before?.q ?? 0);
+    // Its reserve is intact: the next hint's line does not resize the coins.
+    expect(nextPortraitPlan(back, at(516 - 24))).toBe(back);
+  });
+
+  it('plans again for another item or another width', () => {
+    const plan = fresh(564);
+    expect(nextPortraitPlan(plan, { ...at(564), key: 'next' })).not.toBe(plan);
+    expect(nextPortraitPlan(plan, { ...at(564), w: 600 })?.w).toBe(600);
   });
 });
