@@ -20,6 +20,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -112,6 +113,13 @@ const TALL_SLACK = 16;
  * measure's drop zone (06 §4).
  */
 const TALL_HAND_ROOM = 56;
+/**
+ * A tall area: room kept before the measure's start, in the longest unit's lengths, so a unit laid
+ * before the start (past the snap, a quarter unit) still shows whole inside the zone.
+ */
+const TALL_LEAD = 0.5;
+/** Stacked in a short area: the shortest unit is never drawn shorter than this (px). */
+const SQUEEZE_UNIT_PX = 22;
 /** A drop within this many unit lengths of another unit's end (or the start) snaps to it. */
 export const SNAP_UNITS = 0.25;
 
@@ -210,6 +218,15 @@ export function MeasureLengthWidget({
    * of its own, centred under them. The measure then has the area's whole width.
    */
   const tall = avail !== null && avail.height > avail.width;
+  /**
+   * Stacked in an area barely taller than wide (a 960 × 1094 window, an iPad's 768 × 1024), the
+   * units drawn at the width's scale can make the stack taller than the area (#261 review): the
+   * scale is then capped, measured before the first paint, until the stack fits (never under
+   * SQUEEZE_UNIT_PX a unit).
+   */
+  const sizeKey = avail ? `${avail.width}x${avail.height}` : '';
+  const [squeeze, setSqueeze] = useState<{ key: string; cap: number } | null>(null);
+  const scaleCap = tall && squeeze?.key === sizeKey ? squeeze.cap : Number.POSITIVE_INFINITY;
   // Beside the measure: the piles and "take one back" (target-sized, with their gaps).
   const piles = laying && !drawnUnits ? units.length : 0;
   const sideW = piles > 0 && !tall ? (piles + 1) * (MIN_TARGET_PX[ageMode] + 16) + 16 : 0;
@@ -228,6 +245,10 @@ export function MeasureLengthWidget({
   );
   const whole = objectUnits(config);
   const cubes = whole * UNIT_SIZE[config.unit];
+  // Stacked, the measure spans the area and nothing beside it takes a unit laid past its edges:
+  // the zone keeps room before the start for half the longest unit (a unit laid before the start,
+  // past the snap, still shows whole) and every unit is laid inside the zone (#261 review).
+  const lead = tall && laying && !drawnUnits ? TALL_LEAD : 0;
   // How tall a unit may be drawn: a cube is as tall as it is long, a shell half its length.
   const rowBudget = compact ? (config.mode === 'two-units' ? 28 : 84) : 120;
   // One px scale: iterate measures in its own unit, two-units in cubes (both units to scale). A
@@ -238,7 +259,8 @@ export function MeasureLengthWidget({
           4,
           Math.min(
             rowBudget,
-            Math.floor(trackW / (cubes + Math.max(...units.map((u) => UNIT_SIZE[u])))),
+            scaleCap,
+            Math.floor(trackW / (cubes + (1 + lead) * Math.max(...units.map((u) => UNIT_SIZE[u])))),
           ),
         )
       : laying
@@ -247,12 +269,33 @@ export function MeasureLengthWidget({
             Math.min(
               96,
               config.unit === 'cube' ? rowBudget : config.unit === 'shell' ? 2 * rowBudget : 96,
-              Math.floor(trackW / (whole + 1)),
+              scaleCap,
+              Math.floor(trackW / (whole + 1 + lead)),
             ),
           )
         : 0;
   const unitPxOf = (u: LengthUnit) =>
     config.mode === 'two-units' ? basePx * UNIT_SIZE[u] : basePx;
+  // The squeeze (above): stacked and taller than the area, the scale shrinks by the rows' share of the
+  // overflow, again until the stack fits or the shortest unit is SQUEEZE_UNIT_PX long.
+  const squeezeFloor = Math.ceil(
+    SQUEEZE_UNIT_PX /
+      (config.mode === 'two-units' ? Math.min(...units.map((u) => UNIT_SIZE[u])) : 1),
+  );
+  useLayoutEffect(() => {
+    const r = root.current;
+    if (!tall || !laying || !r || !avail) return;
+    const over = r.getBoundingClientRect().height - avail.height;
+    if (over <= 1) return;
+    const zone = r.querySelector('.ni-mlen__measure');
+    const rowsH = (zone?.getBoundingClientRect().height ?? 0) - 2 * ZONE_PAD;
+    if (rowsH <= 0) return;
+    const next = Math.max(
+      squeezeFloor,
+      Math.floor(basePx * Math.max(0.25, (rowsH - over) / rowsH)),
+    );
+    if (next < basePx) setSqueeze({ key: sizeKey, cap: next });
+  });
   // Standard units print their symbol on the ruler, in its own slot after the end numeral.
   const unitLabel = ['in', 'cm', 'ft', 'm'].includes(config.unit) ? config.unit : undefined;
   // The ruler fills the track: its width is `rulerMax × unit` plus its fixed ends (padding, the
@@ -284,6 +327,24 @@ export function MeasureLengthWidget({
     String(Math.floor(rulerMax)).length +
     (config.precision === 0.25 ? 2 : config.precision === 0.5 ? 1 : 0);
   const objectPx = told ? 0 : laying ? whole * unitPxOf(config.unit) : whole * rulerUnit;
+  // The measure zone: the rows (the object and one unit past its end), in a zone up to twice as
+  // long where there is room (evidence review: a short object's zone was a small target); stacked,
+  // the lead before the start comes off it and goes into its left padding.
+  const longestPx = laying ? Math.max(...units.map(unitPxOf)) : 0;
+  const rowsW = objectPx + longestPx;
+  const leadPx = Math.round(lead * longestPx);
+  const zoneW = Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * rowsW));
+  const zonePadLeft = ZONE_PAD_LEFT + leadPx;
+  /** Stacked: a unit of `u` starting at `at` kept whole inside the zone (its padding included). */
+  const inZone = (u: LengthUnit, at: number) =>
+    lead > 0
+      ? r3(
+          Math.min(
+            (zoneW + ZONE_PAD) / unitPxOf(u) - 1,
+            Math.max(-1, -zonePadLeft / unitPxOf(u), at),
+          ),
+        )
+      : at;
 
   const laidOf = (u: LengthUnit) => state.units.filter((x) => x.unit === u);
   const unitName = (u: LengthUnit, many = true) => t(`unit.${u}.${many ? 'many' : 'one'}`);
@@ -303,7 +364,7 @@ export function MeasureLengthWidget({
     const laid = laidOf(u).map((x) => x.at);
     let index = 0;
     while (laid.length > 0 && state.units.some((x) => x.id === `${u}-${index}`)) index += 1;
-    const start = snapStart(at, laid);
+    const start = inZone(u, snapStart(inZone(u, at), laid));
     apply({ op: 'lay-unit', args: { index, unit: u, at: start } });
   };
 
@@ -758,21 +819,16 @@ export function MeasureLengthWidget({
         <div
           className="ni-mlen__measure"
           style={{
-            // The rows (the object and one unit past its end), in a zone up to twice as long
-            // where there is room (evidence review: a short object's zone was a small target).
-            width: Math.max(
-              objectPx + Math.max(...units.map(unitPxOf)),
-              Math.min(trackW, 2.5 * (objectPx + Math.max(...units.map(unitPxOf)))),
-            ),
+            width: zoneW,
             // The width is the rows'; the padding is round them.
             boxSizing: 'content-box',
             flex: 'none',
-            padding: `${ZONE_PAD}px ${ZONE_PAD}px ${ZONE_PAD}px ${ZONE_PAD_LEFT}px`,
+            padding: `${ZONE_PAD}px ${ZONE_PAD}px ${ZONE_PAD}px ${zonePadLeft}px`,
           }}
         >
           {track}
           {/* The start line, across every row, inside the zone (evidence review). */}
-          <span className="ni-mlen__start" style={{ left: ZONE_PAD_LEFT - 2 }} aria-hidden="true" />
+          <span className="ni-mlen__start" style={{ left: zonePadLeft - 2 }} aria-hidden="true" />
           {unitRow(units[0] as LengthUnit)}
           <div className="ni-mlen__object-line">{objectRow}</div>
           {units[1] ? unitRow(units[1]) : null}
