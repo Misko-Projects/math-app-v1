@@ -39,12 +39,19 @@ import type { ConfigFor, WidgetProps } from '../types';
 import { LineMoveIcon } from './icons';
 import {
   askPlanFor,
+  barReserve,
   boardCells,
   builds,
   columnX,
   cornerPath,
+  isPortrait,
+  keptPlanRoom,
   padFor,
   picturePlan,
+  portraitActionsWidth,
+  portraitAskPlan,
+  portraitWorkPlan,
+  rememberRoom,
   SPLIT_SPACE,
   splitX,
   spriteBox,
@@ -212,13 +219,48 @@ export function ArrayBuildWidget({
     }),
     [mode, config.maxRows, config.maxCols, config.rows, config.cols],
   );
+  /**
+   * Portrait (a room taller than wide, #266): one column. The build step puts the board across the
+   * room over the pad and its action (Check, or Next before a split's answer) on a row of its own,
+   * centred under the pad; the ask step the array over the answer and the actions on a row under
+   * it, Check centred. The same elements are only placed by CSS (`data-portrait`), so a turn of the
+   * tablet keeps the built array, what is typed and focus. Landscape keeps the side-by-side plans.
+   */
+  const portrait = isPortrait(room);
+  /**
+   * Every plan is made for the room less a reserve for the top bar (`barReserve`: none for
+   * grade 1+ in landscape), and that room is kept while it fits (`keptPlanRoom`): a hint's longer
+   * line in portrait, or kindergarten's Next button on acceptance, makes the bar taller,
+   * and the counters keep their pitch. The root is that tall and stands at the room's foot, so the
+   * bar takes the reserve above it and the board does not move either. The kept room is remembered
+   * for each width the item was shown at, so a turn of the tablet and back finds the board where
+   * it was.
+   */
+  const keptRooms = useRef(new Map<number, { w: number; h: number }>());
+  const reserve = barReserve(prefs.textLabels, portrait);
+  const kept = keptPlanRoom(keptRooms.current.get(box.w) ?? null, { w: box.w, h: box.h }, reserve);
+  rememberRoom(keptRooms.current, kept);
+  // At the foot only where something is kept in hand; otherwise the root is centred as before.
+  const anchored = Number.isFinite(kept.h) && reserve > 0;
+  const planW = kept.w;
+  const planH = kept.h;
   const plan = useMemo(
-    () => workPlan(shape, buildRoom({ w: box.w, h: box.h }, button), ageMode),
-    [shape, box.w, box.h, button, ageMode],
+    () =>
+      portrait
+        ? portraitWorkPlan(shape, { w: planW, h: planH }, button, ageMode)
+        : workPlan(shape, buildRoom({ w: planW, h: planH }, button), ageMode),
+    [portrait, shape, planW, planH, button, ageMode],
   );
   const askPlan = useMemo(
-    () => askPlanFor(shape, answerMax, { w: box.w, h: box.h }, button, ageMode),
-    [shape, answerMax, box.w, box.h, button, ageMode],
+    () =>
+      (portrait ? portraitAskPlan : askPlanFor)(
+        shape,
+        answerMax,
+        { w: planW, h: planH },
+        button,
+        ageMode,
+      ),
+    [portrait, shape, answerMax, planW, planH, button, ageMode],
   );
   const picture = askPlan.picture ? picturePlan(shape, askPlan.picture, ageMode) : null;
 
@@ -667,8 +709,22 @@ export function ArrayBuildWidget({
       data-tier={tier}
       data-step={step}
       data-disabled={disabled ? 'true' : undefined}
-      data-fits={(step === 'build' ? plan.fits : askPlan.fits) ? undefined : 'false'}
-      style={handRootStyle}
+      data-portrait={portrait ? 'true' : undefined}
+      data-anchored={anchored ? 'true' : undefined}
+      // The ask step without a picture of the array (no legible one fits) is not a fit either: the
+      // child would answer about an array they cannot see (#266).
+      data-fits={
+        (step === 'build' ? plan.fits : askPlan.fits && askPlan.picture !== null)
+          ? undefined
+          : 'false'
+      }
+      style={{
+        ...handRootStyle,
+        ...(anchored ? { minHeight: planH } : {}),
+        ...(portrait
+          ? { ['--abw-acts-w' as string]: `${portraitActionsWidth(button, read ? 1 : 2)}px` }
+          : {}),
+      }}
     >
       {step === 'build' ? (
         <div className="ni-abw__build">

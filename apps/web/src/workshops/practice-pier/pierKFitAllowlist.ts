@@ -468,20 +468,6 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     measured: 'area-tiles: pieces drawn under their floor',
   },
   {
-    template: 'MUL.03.t2',
-    at: '960x600',
-    kinds: ['floor'],
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    measured: 'array-build: pieces drawn under their floor',
-  },
-  {
-    template: 'MUL.04.t2',
-    at: '960x600',
-    kinds: ['floor'],
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    measured: 'array-build: pieces drawn under their floor',
-  },
-  {
     template: 'ALG.06.t1',
     at: '960x600',
     kinds: ['floor'],

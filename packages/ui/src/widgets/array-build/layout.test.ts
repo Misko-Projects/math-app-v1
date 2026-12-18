@@ -6,10 +6,18 @@ import {
   type ArrayMode,
   type ArrayShape,
   askPlanFor,
+  barReserve,
   columnX,
   cornerPath,
+  isPortrait,
+  keptPlanRoom,
+  MAX_PITCH,
   MIN_PITCH,
   picturePlan,
+  portraitActionsWidth,
+  portraitAskPlan,
+  portraitWorkPlan,
+  rememberRoom,
   SPLIT_SPACE,
   splitX,
   spriteBox,
@@ -102,6 +110,143 @@ describe('array-build layout in the smallest area (906 × 373)', () => {
     const p = workPlan({ mode: 'build-dims', maxRows: 10, maxCols: 10 }, { w: 300, h: 200 }, 'k');
     expect(p.fits).toBe(false);
     expect(p.cell).toBe(MIN_PITCH);
+  });
+});
+
+/** The widget's room at 800 × 1280 as measured on the pier (#266), less the bar's reserve. */
+const PORTRAIT = {
+  'g1-up': { w: 698, h: 1038 - barReserve(true, true) },
+  k: { w: 698, h: 1046 - barReserve(false, true) },
+} as const;
+
+describe('array-build layout in portrait (800 × 1280, #266)', () => {
+  it('a room taller than wide is portrait; a host without a height is not', () => {
+    expect(isPortrait({ width: 698, height: 1046 })).toBe(true);
+    expect(isPortrait({ width: 1178, height: 566 })).toBe(false);
+    expect(isPortrait({ width: 698, height: Number.POSITIVE_INFINITY })).toBe(false);
+    expect(isPortrait(null)).toBe(false);
+  });
+
+  it('every board of the supported domain fits in one column, its pitch from the board alone', () => {
+    for (const ageMode of AGES) {
+      for (const mode of BUILD) {
+        for (let maxRows = 1; maxRows <= ARRAY_SIDE_MAX; maxRows += 1) {
+          for (let maxCols = 1; maxCols <= ARRAY_SIDE_MAX; maxCols += 1) {
+            const what = `${mode} ${maxRows} × ${maxCols} ${ageMode}`;
+            const c: ArrayShape = { mode, maxRows, maxCols };
+            const p = portraitWorkPlan(c, PORTRAIT[ageMode], BUTTON[ageMode], ageMode);
+            expect(p.fits, what).toBe(true);
+            expect(p.cell, what).toBeGreaterThanOrEqual(MIN_PITCH);
+            expect(p.cell, what).toBeLessThanOrEqual(MAX_PITCH[ageMode]);
+            expect(p.width, what).toBeLessThanOrEqual(PORTRAIT[ageMode].w);
+            expect(p.height, what).toBeLessThanOrEqual(PORTRAIT[ageMode].h);
+            // The rectangle built is not an input: the same board, any array asked, one pitch.
+            const asked = portraitWorkPlan(
+              { ...c, rows: 1, cols: 1 },
+              PORTRAIT[ageMode],
+              BUTTON[ageMode],
+              ageMode,
+            );
+            expect(asked.cell, what).toBe(p.cell);
+          }
+        }
+      }
+    }
+  });
+
+  it('the fullest board (10 × 10) is drawn larger than beside its pad at 1280 × 800', () => {
+    for (const ageMode of AGES) {
+      const c: ArrayShape = { mode: 'build-dims', maxRows: 10, maxCols: 10 };
+      const portrait = portraitWorkPlan(c, PORTRAIT[ageMode], BUTTON[ageMode], ageMode);
+      const tablet = workPlan(c, buildRoom(TABLET, BUTTON[ageMode]), ageMode);
+      expect(portrait.cell, ageMode).toBeGreaterThan(tablet.cell);
+    }
+  });
+
+  it('the ask step shows every array over every answer control, Check on its own row', () => {
+    for (const ageMode of AGES) {
+      for (const mode of ['read', 'split'] as const) {
+        for (let rows = 1; rows <= ARRAY_SIDE_MAX; rows += 1) {
+          for (let cols = mode === 'split' ? 2 : 1; cols <= ARRAY_SIDE_MAX; cols += 1) {
+            for (const board of [
+              { maxRows: rows, maxCols: cols },
+              { maxRows: ARRAY_SIDE_MAX, maxCols: ARRAY_SIDE_MAX },
+            ]) {
+              const c: ArrayShape = { mode, ...board, rows, cols };
+              const what = `${mode} ${rows} × ${cols} of ${board.maxRows} × ${board.maxCols} ${ageMode}`;
+              const max = arrayAnswerMax(board);
+              const plan = portraitAskPlan(c, max, PORTRAIT[ageMode], BUTTON[ageMode], ageMode);
+              expect(plan.fits, what).toBe(true);
+              expect(plan.arrangement, what).toBe('stack');
+              expect(plan.act, what).toBe('row');
+              // The stepper is for short rooms; portrait has the height for keys.
+              expect(plan.stepper, what).toBe(false);
+              expect(plan.picture, what).not.toBeNull();
+              const pic = picturePlan(c, plan.picture as { w: number; h: number }, ageMode);
+              expect(pic.fits, what).toBe(true);
+              expect(pic.cell, what).toBeGreaterThanOrEqual(MIN_PITCH);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("the actions row keeps Check centred: Back, Check and a free slot of Back's width", () => {
+    const b = BUTTON['g1-up'];
+    expect(portraitActionsWidth(b, 1)).toBe(b.w);
+    expect(portraitActionsWidth(b, 2)).toBeGreaterThan(3 * b.w);
+  });
+});
+
+describe('array-build kept room (#266)', () => {
+  const room = { w: 698, h: 1038 };
+  const reserve = barReserve(true, true);
+
+  it('plans for the room less the reserve, and keeps it while a hint or acceptance moves the bar', () => {
+    const kept = keptPlanRoom(null, room, reserve);
+    expect(kept).toEqual({ w: 698, h: 1038 - reserve });
+    // A hint's longer line: the bar grows by up to the reserve.
+    expect(keptPlanRoom(kept, { w: 698, h: 1038 - 31 }, reserve)).toBe(kept);
+    // Acceptance after a two-line prompt: the bar is shorter than the prompt's.
+    expect(keptPlanRoom(kept, { w: 698, h: 1038 + 24 }, reserve)).toBe(kept);
+  });
+
+  it('plans afresh for a new width, a room that no longer holds the plan, or one far taller', () => {
+    const kept = keptPlanRoom(null, room, reserve);
+    expect(keptPlanRoom(kept, { w: 1178, h: 558 }, reserve)).toEqual({ w: 1178, h: 558 - reserve });
+    expect(keptPlanRoom(kept, { w: 698, h: kept.h - 1 }, reserve)).toEqual({
+      w: 698,
+      h: kept.h - 1 - reserve,
+    });
+    const tall = { w: 698, h: kept.h + 2 * reserve + 1 };
+    expect(keptPlanRoom(kept, tall, reserve)).toEqual({ w: 698, h: tall.h - reserve });
+  });
+
+  it('a host without a height is planned as it is', () => {
+    const open = { w: 698, h: Number.POSITIVE_INFINITY };
+    expect(keptPlanRoom(null, open, reserve)).toBe(open);
+  });
+
+  it("kindergarten keeps less in hand: its bar only grows by acceptance's Next", () => {
+    expect(barReserve(false, true)).toBeLessThan(barReserve(true, true));
+    expect(barReserve(false, true)).toBeGreaterThanOrEqual(6);
+    expect(barReserve(false, false)).toBe(barReserve(false, true));
+  });
+
+  it('grade 1+ keeps nothing in hand in landscape: the smallest area keeps its layout', () => {
+    expect(barReserve(true, false)).toBe(0);
+  });
+
+  it('remembers the kept room of each width, so a turn and back finds the same plan', () => {
+    const rooms = new Map<number, { w: number; h: number }>();
+    const landscape = { w: 1178, h: 552 };
+    rememberRoom(rooms, landscape);
+    rememberRoom(rooms, { w: 698, h: 1002 });
+    expect(rooms.get(1178)).toBe(landscape);
+    for (let w = 1; w <= 10; w += 1) rememberRoom(rooms, { w, h: 100 });
+    expect(rooms.size).toBe(4);
+    expect(rooms.has(1178)).toBe(false);
   });
 });
 
