@@ -249,6 +249,15 @@ export function MeasureLengthWidget({
   // the zone keeps room before the start for half the longest unit (a unit laid before the start,
   // past the snap, still shows whole) and every unit is laid inside the zone (#261 review).
   const lead = tall && laying && !drawnUnits ? TALL_LEAD : 0;
+  // How far the units already laid reach, in the scale's units (cubes for two units): a turn of the
+  // tablet keeps every start, and a unit laid whole in the longer landscape zone can end past the
+  // stacked one (#261 review). The zone grows to hold them, and the scale shrinks only when they
+  // would run past the track. Before the start, only stacked (landscape keeps its zone as on main).
+  const sizeOf = (u: LengthUnit) => (config.mode === 'two-units' ? UNIT_SIZE[u] : 1);
+  const laidUnits = laying && !drawnUnits ? state.units : [];
+  const reachRight = Math.max(0, ...laidUnits.map((x) => (x.at + 1) * sizeOf(x.unit)));
+  const reachLeft = lead > 0 ? Math.max(0, ...laidUnits.map((x) => -x.at * sizeOf(x.unit))) : 0;
+  const maxSize = Math.max(...units.map(sizeOf));
   // How tall a unit may be drawn: a cube is as tall as it is long, a shell half its length.
   const rowBudget = compact ? (config.mode === 'two-units' ? 28 : 84) : 120;
   // One px scale: iterate measures in its own unit, two-units in cubes (both units to scale). A
@@ -260,7 +269,10 @@ export function MeasureLengthWidget({
           Math.min(
             rowBudget,
             scaleCap,
-            Math.floor(trackW / (cubes + (1 + lead) * Math.max(...units.map((u) => UNIT_SIZE[u])))),
+            Math.floor(
+              trackW /
+                (Math.max(cubes + maxSize, reachRight) + Math.max(lead * maxSize, reachLeft)),
+            ),
           ),
         )
       : laying
@@ -270,7 +282,7 @@ export function MeasureLengthWidget({
               96,
               config.unit === 'cube' ? rowBudget : config.unit === 'shell' ? 2 * rowBudget : 96,
               scaleCap,
-              Math.floor(trackW / (whole + 1 + lead)),
+              Math.floor(trackW / (Math.max(whole + 1, reachRight) + Math.max(lead, reachLeft))),
             ),
           )
         : 0;
@@ -329,22 +341,25 @@ export function MeasureLengthWidget({
   const objectPx = told ? 0 : laying ? whole * unitPxOf(config.unit) : whole * rulerUnit;
   // The measure zone: the rows (the object and one unit past its end), in a zone up to twice as
   // long where there is room (evidence review: a short object's zone was a small target); stacked,
-  // the lead before the start comes off it and goes into its left padding.
+  // the lead before the start comes off it and goes into its left padding. Units laid past the
+  // rows (above) widen it to hold them.
   const longestPx = laying ? Math.max(...units.map(unitPxOf)) : 0;
-  const rowsW = objectPx + longestPx;
-  const leadPx = Math.round(lead * longestPx);
-  const zoneW = Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * rowsW));
+  const baseRowsW = objectPx + longestPx;
+  const rowsW = Math.max(baseRowsW, reachRight * basePx);
+  const leadPx = Math.max(lead * longestPx, reachLeft * basePx);
+  const zoneW = Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * baseRowsW));
   const zonePadLeft = ZONE_PAD_LEFT + leadPx;
-  /** Stacked: a unit of `u` starting at `at` kept whole inside the zone (its padding included). */
-  const inZone = (u: LengthUnit, at: number) =>
-    lead > 0
-      ? r3(
-          Math.min(
-            (zoneW + ZONE_PAD) / unitPxOf(u) - 1,
-            Math.max(-1, -zonePadLeft / unitPxOf(u), at),
-          ),
-        )
-      : at;
+  /**
+   * Stacked: a unit of `u` starting at `at` kept whole inside the zone, from the lead before the
+   * start to the zone's end, so laying it never changes the scale or the zone (rounded inwards).
+   */
+  const inZone = (u: LengthUnit, at: number) => {
+    if (lead === 0) return at;
+    const px = unitPxOf(u);
+    const hi = Math.floor((zoneW / px - 1) * 1000) / 1000;
+    const lo = Math.max(-1, Math.ceil((-leadPx / px) * 1000) / 1000);
+    return Math.min(hi, Math.max(lo, r3(at)));
+  };
 
   const laidOf = (u: LengthUnit) => state.units.filter((x) => x.unit === u);
   const unitName = (u: LengthUnit, many = true) => t(`unit.${u}.${many ? 'many' : 'one'}`);
@@ -389,7 +404,10 @@ export function MeasureLengthWidget({
       } else if (via === 'tap' && tapX.current !== null) {
         lay(u, (tapX.current - left) / px - 0.5);
       } else {
-        lay(u, nextStart(laidOf(u).map((x) => x.at)));
+        // The keyboard lays end to end. Stacked, once the next unit has no room left in the zone
+        // the row is full: nothing is laid (the clamp would stack it on the one before, #261 review).
+        const want = nextStart(laidOf(u).map((x) => x.at));
+        if (inZone(u, want) >= want - 0.001) lay(u, want);
       }
       dragStart.current = null;
       tapX.current = null;

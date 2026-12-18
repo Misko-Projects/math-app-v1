@@ -4,10 +4,11 @@
 // its own, centred under them. Every screen fits the room (the sweep in pierPortraitFit plays seeds
 // 1 to 9; the measure-length block of pierPortraitFitTracking.ts is retired), and here the states
 // the issue names: the start, laying by taps with a gap, taking one back, a completed measurement,
-// a unit laid at either edge of the zone (whole inside it, a start before the line kept), the
-// longest hint after a miss and a turn of the tablet with a partial measurement (those two on every
-// seed the job plays). In an area barely taller than wide the stack stays and its units are drawn
-// smaller (never under 22 px for the shortest) until it fits the height.
+// a unit laid at either edge of the zone (whole inside it, a start before the line kept), units
+// laid by keyboard until the zone is full (none on top of another), the longest hint after a miss,
+// a turn of the tablet with a partial measurement and a turn with units laid at the zone's edges
+// (those three on every seed the job plays). In an area barely taller than wide the stack stays
+// and its units are drawn smaller (never under 22 px for the shortest) until it fits the height.
 // The landscape layout is checked unchanged at 960 × 600 and 1280 × 800, and every
 // measure-length screen keeps its controls 12 px apart in both orientations (MEA.21's whole-inch
 // keys sat 8 px apart).
@@ -392,6 +393,50 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
+    it.for([
+      ['MEA.22.t1', 'k', 4],
+      ['MEA.22.t1', 'g1-up', 1],
+      ['MEA.02.t1', 'k', 1],
+    ] as const)(
+      'by keyboard (%s, %s, seed %s), units go end to end until the zone is full; more presses lay nothing on top',
+      async ([template, mode, seed]) => {
+        const c: FitCase = { template, seed, mode, viewport: PORTRAIT_VIEWPORT };
+        const cfg = configOf(itemOf(c));
+        const units: LengthUnit[] =
+          cfg.mode === 'two-units' && cfg.altUnit ? [cfg.unit, cfg.altUnit] : [cfg.unit];
+        const { item } = await renderCase(c);
+        const out: string[] = [];
+        for (const u of units) {
+          // Enter on the pile, then Enter on the measure, until two presses in a row lay nothing.
+          let idle = 0;
+          for (let press = 0; press < 40 && idle < 2; press += 1) {
+            const count = laidStarts()[u]?.length ?? 0;
+            root()?.querySelector<HTMLElement>(`.ni-mlen__pile[data-pile="${u}"]`)?.focus();
+            await userEvent.keyboard('{Enter}');
+            root()?.querySelector<HTMLElement>('.ni-mlen__pad')?.focus();
+            await userEvent.keyboard('{Enter}');
+            await settle(template);
+            idle = (laidStarts()[u]?.length ?? 0) === count ? idle + 1 : 0;
+          }
+          const starts = laidStarts()[u] ?? [];
+          if (starts.length < 2) out.push(`${u}: only ${starts.length} laid`);
+          starts.forEach((s, i) => {
+            if (s !== i) out.push(`${u}: unit ${i} at ${s}, not end to end`);
+          });
+          const zone = rect('.ni-mlen__measure');
+          for (const el of root()?.querySelectorAll<HTMLElement>(
+            `[data-track="${u}"] .ni-mlen__laid`,
+          ) ?? []) {
+            const r = el.getBoundingClientRect();
+            if (r.left < zone.left - 0.5 || r.right > zone.right + 0.5)
+              out.push(`${u}: a unit outside the zone`);
+          }
+        }
+        for (const f of findings(measureNow(item, mode))) out.push(f);
+        expect(out).toEqual([]);
+      },
+    );
+
     it.for(['960x1094', '900x1050', '810x1080'])(
       'an area barely taller than wide (%s, K): the stack stays, its units drawn smaller until it fits the height, and everything fits',
       async (viewport) => {
@@ -519,6 +564,86 @@ describe(`portrait fit at ${PORTRAIT_VIEWPORT}, measure-length after a miss and 
         }
         expect(root()?.querySelector('.ni-boxentry__text')?.textContent, `seed ${seed}`).toBe('7');
       }
+    },
+  );
+
+  it.for([
+    ['MEA.22.t1', 'k', '1280x800'],
+    ['MEA.22.t1', 'g1-up', '1280x800'],
+    ['MEA.02.t1', 'k', '1280x800'],
+    ['MEA.22.t1', 'k', PORTRAIT_VIEWPORT],
+    ['MEA.02.t1', 'g1-up', PORTRAIT_VIEWPORT],
+  ] as const)(
+    'units laid at the edges of the zone (%s, %s, laid at %s), then a turn of the tablet: each start kept, each unit whole in the zone, nothing scrolls',
+    async ([template, mode, from]) => {
+      const to = from === PORTRAIT_VIEWPORT ? '1280x800' : PORTRAIT_VIEWPORT;
+      const out: string[] = [];
+      for (const seed of SEEDS) {
+        const cfg = configOf(itemOf({ template, seed }));
+        const units: LengthUnit[] =
+          cfg.mode === 'two-units' && cfg.altUnit ? [cfg.unit, cfg.altUnit] : [cfg.unit];
+        let before: Record<string, number[]> = {};
+        const { lost, m } = await checkRotation(
+          { template, seed, mode },
+          async () => {
+            // Each unit tapped 6 px inside the zone's right edge, the first also inside its left.
+            for (const [u, edge] of [[units[0], 'left'], ...units.map((x) => [x, 'right'])] as [
+              LengthUnit,
+              'left' | 'right',
+            ][]) {
+              const zone = rect('.ni-mlen__measure');
+              const pad = root()?.querySelector<HTMLElement>('.ni-mlen__pad') as HTMLElement;
+              const p = pad.getBoundingClientRect();
+              await userEvent.click(
+                root()?.querySelector(`.ni-mlen__pile[data-pile="${u}"]`) as HTMLElement,
+              );
+              const x = (edge === 'left' ? zone.left + 6 : zone.right - 6) - p.left;
+              await userEvent.click(pad, { position: { x, y: p.height / 2 } });
+              await settle(template);
+            }
+            before = laidStarts();
+            await pressPadKey('7');
+          },
+          {
+            from,
+            to,
+            // Reads only: the starts, and each unit against the zone and the object's start.
+            each: (viewport) => {
+              const at = `seed ${seed} at ${viewport}`;
+              if (JSON.stringify(laidStarts()) !== JSON.stringify(before)) {
+                out.push(
+                  `${at}: starts ${JSON.stringify(laidStarts())}, laid ${JSON.stringify(before)}`,
+                );
+              }
+              const zone = rect('.ni-mlen__measure');
+              const object = rect('.ni-mlen__object');
+              for (const el of root()?.querySelectorAll<HTMLElement>('.ni-mlen__laid') ?? []) {
+                const r = el.getBoundingClientRect();
+                const start = Number(el.dataset.at);
+                const drawn = (r.left - object.left) / r.width;
+                if (Math.abs(drawn - start) > 0.01)
+                  out.push(`${at}: drawn at ${drawn}, recorded ${start}`);
+                // Landscape keeps main's zone before the start (a start before the line may sit
+                // over its padding); past the start, and everywhere stacked, units are inside.
+                const stacked = root()?.dataset.tall === 'true';
+                if (r.right > zone.right + 0.5 || (stacked && r.left < zone.left - 0.5)) {
+                  out.push(
+                    `${at}: unit at ${start} ${r.left}–${r.right} outside the zone ${zone.left}–${zone.right}`,
+                  );
+                }
+              }
+            },
+          },
+        );
+        for (const l of lost) out.push(`seed ${seed}: ${l}`);
+        if (Object.values(before).flat().length !== units.length + 1) {
+          out.push(`seed ${seed}: laid ${JSON.stringify(before)}`);
+        }
+        for (const { viewport, m: each } of m) {
+          for (const f of findings(each)) out.push(`seed ${seed} at ${viewport}: ${f}`);
+        }
+      }
+      expect(out).toEqual([]);
     },
   );
 });
