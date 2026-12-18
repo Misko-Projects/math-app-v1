@@ -1,6 +1,14 @@
 import { type AreaTilesState, areaAnswerMax, formatModel } from '@number-island/engine';
 import { FORMAT_SUPPORT, type NarrationKey, type WidgetAction } from '@number-island/shared';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { useWidgetDemo } from '../demo';
@@ -43,6 +51,7 @@ import {
   firstLine,
   innerGridSegments,
   inRegion,
+  isPortrait,
   LABEL,
   type Line,
   labelled,
@@ -52,6 +61,9 @@ import {
   nextLine,
   outlineSegments,
   picturePlan,
+  portraitActionsWidth,
+  portraitAskPlan,
+  portraitWorkPlan,
   regionCells,
   rowCounts,
   type Segment,
@@ -136,6 +148,53 @@ const sideOf = (side: unknown): Side | null =>
   side === 'top' || side === 'w' ? 'top' : side === 'left' || side === 'h' ? 'left' : null;
 const lineId = (l: Line) => `line-${l.dir}-${l.at}`;
 
+/**
+ * Focus follows a step action (Next, Back, Check: a `data-cue` button) that a new layout moved to
+ * another parent (#267). At 960 × 600 in kindergarten the answer step's actions can sit beside the
+ * short pad's keys (`aside`, inside the entry); in portrait they are a row of their own, so on a
+ * turn React replaces the focused button with a new one and focus would fall to the page. After
+ * each commit, when the action that held focus is gone and nothing else holds focus, the action
+ * with the same cue takes it. Focus the child moved elsewhere is left alone, and so is focus the
+ * child took off the action before the turn (a tap on the picture leaves focus on the page): an
+ * action that loses focus while it is still in the document is forgotten.
+ */
+function useFocusFollowsAction(rootRef: RefObject<HTMLElement | null>) {
+  const last = useRef<{ el: Element; cue: string } | null>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      const cue = el?.closest<HTMLElement>('[data-cue]')?.dataset.cue;
+      last.current = el && cue ? { el, cue } : null;
+    };
+    // A browser may also send focusout when it removes the focused node; that node is out of the
+    // document by the time the microtask runs (and the commit's layout effect has already run).
+    const onFocusOut = (e: FocusEvent) => {
+      const el = e.target;
+      queueMicrotask(() => {
+        if (last.current?.el === el && last.current.el.isConnected) last.current = null;
+      });
+    };
+    root.addEventListener('focusin', onFocusIn);
+    root.addEventListener('focusout', onFocusOut);
+    return () => {
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+    };
+  }, [rootRef]);
+  useLayoutEffect(() => {
+    const f = last.current;
+    if (!f || f.el.isConnected) return;
+    last.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rootRef.current
+      ?.querySelector<HTMLElement>(`[data-cue="${f.cue}"] button`)
+      ?.focus({ preventScroll: true });
+  });
+}
+
 export function AreaTilesWidget({
   config,
   tier,
@@ -190,6 +249,7 @@ export function AreaTilesWidget({
     setLineState(l);
   };
   const rootRef = useRef<HTMLDivElement | null>(null);
+  useFocusFollowsAction(rootRef);
   const interactive = !disabled && !busy;
 
   /** A child step clears the demo's invite and the last limit note. */
@@ -225,13 +285,32 @@ export function AreaTilesWidget({
     () => ({ mode, region, sideLabels: config.sideLabels }),
     [mode, region, config.sideLabels],
   );
+  /**
+   * Portrait (a room taller than wide, #267): one column. The build step puts the region over the
+   * pad and its action on a row of its own; the ask step the region over the answer and the
+   * actions on a row under it, Check centred. The same elements are only placed by CSS
+   * (`data-portrait`), so a turn of the tablet keeps the work, what is typed and focus. Landscape
+   * keeps the side-by-side plans. Where a landscape plan put the actions beside the pad's keys
+   * (`aside`), they move to another parent on a turn; `useFocusFollowsAction` keeps focus on them.
+   */
+  const portrait = isPortrait(room);
   const plan = useMemo(
-    () => workPlan(shape, buildRoom({ w: box.w, h: box.h }, button), ageMode),
-    [shape, box.w, box.h, button, ageMode],
+    () =>
+      portrait
+        ? portraitWorkPlan(shape, { w: box.w, h: box.h }, button, ageMode)
+        : workPlan(shape, buildRoom({ w: box.w, h: box.h }, button), ageMode),
+    [portrait, shape, box.w, box.h, button, ageMode],
   );
   const askPlan = useMemo(
-    () => askPlanFor(shape, answerMax, { w: box.w, h: box.h }, button, ageMode),
-    [shape, answerMax, box.w, box.h, button, ageMode],
+    () =>
+      (portrait ? portraitAskPlan : askPlanFor)(
+        shape,
+        answerMax,
+        { w: box.w, h: box.h },
+        button,
+        ageMode,
+      ),
+    [portrait, shape, answerMax, box.w, box.h, button, ageMode],
   );
   const picture = askPlan.picture ? picturePlan(shape, askPlan.picture, ageMode) : null;
   const labelRoom = labelled(shape) ? LABEL : { top: 0, left: 0 };
@@ -687,7 +766,13 @@ export function AreaTilesWidget({
         >
           {config.decimalGrid ? (
             <rect className="ni-atw__whole" x={0} y={0} width={W} height={H} />
-          ) : null}
+          ) : (
+            // The region's edge: a cord drawn under the squares, so only its outer half shows,
+            // outside them (#267). Every unit square keeps its whole size up to the edge, and the
+            // cord (ink, twice a grid line's weight, outside the squares) never reads as one
+            // more row or column of units, nor a grid line as the edge.
+            lines(outlineSegments(region, u), 'ni-atw__outline', 'o')
+          )}
           {marks}
           {lines(
             grid,
@@ -698,9 +783,7 @@ export function AreaTilesWidget({
           )}
           {config.decimalGrid ? (
             <rect className="ni-atw__wholeline" x={0} y={0} width={W} height={H} />
-          ) : (
-            lines(outlineSegments(region, u), 'ni-atw__outline', 'o')
-          )}
+          ) : null}
           {live && lining && line
             ? lines(
                 splitSegments(region, line.dir, line.at, u),
@@ -859,8 +942,22 @@ export function AreaTilesWidget({
       data-tier={tier}
       data-step={step}
       data-disabled={disabled ? 'true' : undefined}
-      data-fits={(step === 'build' ? plan.fits : askPlan.fits) ? undefined : 'false'}
-      style={handRootStyle}
+      data-portrait={portrait ? 'true' : undefined}
+      // The ask step without a picture of the region (no legible one fits) is not a fit either: the
+      // child would answer about squares they cannot see (#267).
+      data-fits={
+        (step === 'build' ? plan.fits : askPlan.fits && askPlan.picture !== null)
+          ? undefined
+          : 'false'
+      }
+      style={
+        portrait
+          ? {
+              ...handRootStyle,
+              ['--atw-acts-w' as string]: `${portraitActionsWidth(button, working ? 2 : 1)}px`,
+            }
+          : handRootStyle
+      }
     >
       {step === 'build' ? (
         <div className="ni-atw__build">
