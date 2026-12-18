@@ -37,6 +37,9 @@
   display: block;
   overflow: visible;
 }
+.ni-fline__labels {
+  font-size: 52px;
+}
 
 /*
  * Felt & Stitch (slice 4b): the line is a denim felt ribbon (sea, 3.80:1 on paper) as the kit
@@ -70,8 +73,16 @@
 .ni-fline__num {
   fill: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 52px;
+  /* 52 px; portrait may set a larger size on the labels' group (#264). */
+  font-size: inherit;
   font-weight: 800;
+}
+/* Measures label texts in the numerals' own type (the widget reads the widths); never seen. */
+.ni-fline__probe {
+  font-family: var(--font-display);
+  font-weight: 800;
+  visibility: hidden;
+  pointer-events: none;
 }
 .ni-fline__bar {
   stroke: var(--color-ink);
@@ -231,4 +242,28 @@
   border-radius: 22px;
   outline-offset: 4px;
   pointer-events: none;
+}
+
+/*
+ * Portrait (#264): one column. The line over the whole width, the answer group under it, and Check
+ * on its own row centred under the answer group. The same elements as landscape, only placed
+ * differently, so a turn keeps what is typed and focus.
+ */
+.ni-fline[data-portrait="true"] {
+  flex-direction: column;
+  gap: 24px;
+}
+.ni-fline[data-portrait="true"] .ni-fline__side {
+  justify-content: center;
+}
+.ni-fline[data-portrait="true"] .ni-fline__tools {
+  gap: 12px;
+}
+/*
+ * The pad's entry: the fraction boxes beside their keys, Check on the row under both (the widget
+ * asks the entry for its check after the keys in portrait, so keyboard order is boxes, keys,
+ * Check), 12 px under them.
+ */
+.ni-fline[data-portrait="true"] .ni-fentry[data-check] {
+  row-gap: 12px;
 }

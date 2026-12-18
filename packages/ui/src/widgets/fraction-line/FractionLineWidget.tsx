@@ -11,7 +11,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -31,6 +33,7 @@ import {
   useInviteHand,
   useSubmitGuard,
 } from '../kit';
+import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
 import './fraction-line.css';
 
@@ -64,6 +67,20 @@ const KEY_STEPS = 24;
 const NUM_PX = 52;
 /** Labels sit this far below the band or the ticks they name, and this far from each other. */
 const LABEL_GAP = 14;
+/**
+ * Two labels drawn side by side are kept at least this far apart, the clearance the stories hold
+ * every pair of labels to. A label on the stride is left out only when it would come closer than
+ * this to a whole's label; the stride itself keeps LABEL_GAP between its own labels.
+ */
+const LABEL_APART = 12;
+/** The type size the hidden probe measures label texts at, px. */
+const PROBE_PX = 100;
+/** Before the probe has measured: a numeral's width, in em (wider than the drawn digits). */
+const DIGIT_EM = 0.62;
+/** Portrait: the numerals may grow to this size with the height to spare (#264). */
+const NUM_PX_PORTRAIT_MAX = 72;
+/** Portrait: the gap between the line and the answer group, px (fraction-line.css). */
+const PORTRAIT_GAP = 24;
 
 type Config = ConfigFor<'fraction-line'>;
 
@@ -163,23 +180,96 @@ export function FractionLineWidget({
   const target = k ? 80 : 64;
   const big = k ? 96 : 76;
   const compact = width < 1100;
+  // Portrait (06 §1: 800 × 1280, an area taller than it is wide; #264): one column. The line takes
+  // the widget's whole width, the answer group (the fraction boxes and their keys, or the fraction
+  // to place and its dot) sits under it, and Check has its own row centred under the answer group.
+  // Landscape keeps the line and its side in one row. The same elements in both, placed by CSS,
+  // so a turn keeps what is typed, the placed dot or marks, and focus. The pad's Check is the
+  // entry's own part: after the keys in portrait (under them), after the boxes in landscape (under
+  // those), so keyboard order follows what the child sees. A turn reorders the entry's parts (the
+  // same elements, moved); a browser drops focus from a moved element, so it goes back to it.
+  const avail = useAvailableSize(ref);
+  const portrait = avail !== null && avail.height > avail.width;
+  const shownPortrait = useRef(portrait);
+  const focusedInEntry = useRef<HTMLElement | null>(null);
+  if (shownPortrait.current !== portrait) {
+    // Read before the commit that reorders the entry (the DOM is still the one shown).
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    focusedInEntry.current =
+      active instanceof HTMLElement && ref.current?.querySelector('.ni-fentry')?.contains(active)
+        ? active
+        : null;
+    shownPortrait.current = portrait;
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a turn has reordered the entry
+  useLayoutEffect(() => {
+    const el = focusedInEntry.current;
+    focusedInEntry.current = null;
+    if (el?.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
+  }, [portrait]);
 
   // ---------- geometry (CSS px on the stage) ----------
 
   // The side (pad, or dot and check) as drawn; the line gets the rest of the width.
   const sideRef = useRef<HTMLDivElement | null>(null);
-  const [sideMeasured, setSideMeasured] = useState(0);
+  const [sideMeasured, setSideMeasured] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     const el = sideRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setSideMeasured(el.getBoundingClientRect().width);
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setSideMeasured((s) =>
+        s.w === r.width && s.h === r.height ? s : { w: r.width, h: r.height },
+      );
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const sideW = sideMeasured > 0 ? sideMeasured : typing ? 5 * target + 80 : big + 24;
-  const stageW = Math.max(320, Math.min(1000, width - sideW - (compact ? 20 : 32) - 20));
+  const sideW = sideMeasured.w > 0 ? sideMeasured.w : typing ? 5 * target + 80 : big + 24;
+
+  // Every text a label on this line can show (wholes, decimals, a fraction's numbers), measured
+  // in em of the labels' drawn type by a hidden probe on the stage, and again once the web fonts
+  // have loaded: whether a label beside a whole clears it is decided from the drawn widths.
+  const probeRef = useRef<SVGTextElement | null>(null);
+  const [labelEm, setLabelEm] = useState<Record<string, number>>({});
+  const [fontsLoaded, setFontsLoaded] = useState(0);
+  useEffect(() => {
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live) setFontsLoaded((n) => n + 1);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const labelTexts = useMemo(() => {
+    const out = new Set<string>([String(den)]);
+    for (let kk = 0; kk <= den * max; kk += 1) {
+      const lp = labelParts(kk, den, config.decimalLabels);
+      out.add('whole' in lp ? (lp.whole as string) : String(lp.a));
+    }
+    return [...out];
+  }, [den, max, config.decimalLabels]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fontsLoaded re-measures in the web font
+  useLayoutEffect(() => {
+    const probe = probeRef.current;
+    if (!probe || typeof probe.getComputedTextLength !== 'function') return;
+    const em: Record<string, number> = {};
+    for (const s of labelTexts) {
+      probe.textContent = s;
+      em[s] = probe.getComputedTextLength() / PROBE_PX;
+    }
+    probe.textContent = '';
+    if (!Object.values(em).some((v) => v > 0)) return;
+    setLabelEm((old) =>
+      labelTexts.every((s) => Math.abs((old[s] ?? -1) - (em[s] ?? 0)) < 1e-4) ? old : em,
+    );
+  }, [labelTexts, fontsLoaded]);
+  const stageW = portrait
+    ? Math.max(320, Math.min(1000, width - 20))
+    : Math.max(320, Math.min(1000, width - sideW - (compact ? 20 : 32) - 20));
   const pad = 44;
   const x0 = pad;
   const x1 = stageW - pad;
@@ -196,7 +286,70 @@ export function FractionLineWidget({
   const tickBottom = lineY + (strip ? bandH : ruler ? 34 : 22);
   const labelsTop = (strip || ruler ? lineY + bandH : tickBottom) + LABEL_GAP;
   const anyFractionLabel = config.labels === 'all' && !config.decimalLabels;
-  const labelsH = config.labels === 'none' ? 0 : anyFractionLabel ? 2 * NUM_PX + 14 : NUM_PX + 8;
+  const labelsHOf = (px: number) =>
+    config.labels === 'none' ? 0 : anyFractionLabel ? 2 * px + 14 : px + 8;
+  // A label's width for numerals of `px` type, and the stride that keeps crowded labels apart (an
+  // even stride, always including the wholes).
+  const labelWOf = (px: number) => {
+    const digitW = px * 0.62;
+    return anyFractionLabel
+      ? String(den * max).length * digitW + 8
+      : config.decimalLabels
+        ? 3 * digitW + 10
+        : String(max).length * digitW + 8;
+  };
+  const strideOf = (px: number) =>
+    Math.max(1, Math.ceil((labelWOf(px) + LABEL_GAP) / (unit / den)));
+  const labelled = (kk: number) => {
+    if (config.labels === 'none') return false;
+    if (config.labels === 'ends') return kk === 0 || kk === den * max;
+    if (config.labels === 'wholes') return kk % den === 0;
+    return true;
+  };
+  // The ticks labelled with numerals of `px` type: every whole, and the ticks on the stride that
+  // stay LABEL_APART clear of the nearest whole's label. The wholes are labelled whatever the
+  // stride, so a stride that does not divide the parts of a whole can put a kept label beside one
+  // (15/8 beside 2 on a line to 2 in eighths): such a label is left out, one that clears is kept
+  // (4/5 beside 1, 8/9 beside 1 on a 484 px line). Half widths as drawn: a whole's or a decimal's
+  // text and a fraction's bar or its wider number, measured in the labels' own type by the probe
+  // (estimated wider until it has measured).
+  const labelKsOf = (px: number) => {
+    const w = labelWOf(px);
+    const stride = strideOf(px);
+    const tick = unit / den;
+    const textW = (s: string) => (labelEm[s] ?? s.length * DIGIT_EM) * px;
+    const half = (kk: number) => {
+      const lp = labelParts(kk, den, config.decimalLabels);
+      if ('whole' in lp) return textW(lp.whole as string) / 2;
+      return Math.max(16, w / 2 - 4, textW(String(lp.a)) / 2, textW(String(lp.b)) / 2);
+    };
+    return Array.from({ length: den * max + 1 }, (_, kk) => kk).filter((kk) => {
+      if (!labelled(kk)) return false;
+      if (kk % den === 0) return true;
+      if (kk % stride !== 0) return false;
+      const whole = Math.min(den * max, Math.max(0, Math.round(kk / den) * den));
+      return (
+        !labelled(whole) || Math.abs(kk - whole) * tick >= half(kk) + half(whole) + LABEL_APART
+      );
+    });
+  };
+  // Portrait spends the height it has to spare on the line's numerals (#264): up to 72 px type
+  // (landscape keeps 52), only while the line, the answer group, Check and the widget's gaps and
+  // padding still fit the room, and never so large that a crowded line labels fewer ticks.
+  const numPx = (() => {
+    if (!portrait || avail === null || config.labels === 'none') return NUM_PX;
+    const spare =
+      avail.height - (labelsTop + labelsHOf(NUM_PX) + 6) - PORTRAIT_GAP - sideMeasured.h - 16 - 8;
+    const lines = anyFractionLabel ? 2 : 1;
+    const kept = labelKsOf(NUM_PX).join();
+    let px = NUM_PX;
+    for (let next = NUM_PX + 2; next <= NUM_PX_PORTRAIT_MAX; next += 2) {
+      if ((next - NUM_PX) * lines > spare || labelKsOf(next).join() !== kept) break;
+      px = next;
+    }
+    return px;
+  })();
+  const labelsH = labelsHOf(numPx);
   const stageH = labelsTop + labelsH + 6;
 
   // ---------- state ----------
@@ -539,23 +692,9 @@ export function FractionLineWidget({
 
   const ticks = fractionLineTicks(den, max);
   const shownTicks = ticks.filter((_, kk) => config.ticksShown || kk % den === 0);
-  const labelled = (kk: number) => {
-    if (config.labels === 'none') return false;
-    if (config.labels === 'ends') return kk === 0 || kk === den * max;
-    if (config.labels === 'wholes') return kk % den === 0;
-    return true;
-  };
-  // Crowded labels keep an even stride (always including the wholes).
-  const digitW = NUM_PX * 0.62;
-  const labelW = anyFractionLabel
-    ? String(den * max).length * digitW + 8
-    : config.decimalLabels
-      ? 3 * digitW + 10
-      : String(max).length * digitW + 8;
-  const stride = Math.max(1, Math.ceil((labelW + LABEL_GAP) / (unit / den)));
-  const labelKs = Array.from({ length: den * max + 1 }, (_, kk) => kk).filter(
-    (kk) => labelled(kk) && (kk % den === 0 || kk % stride === 0),
-  );
+  // Crowded labels keep an even stride (always including the wholes; none beside a whole).
+  const labelW = labelWOf(numPx);
+  const labelKs = labelKsOf(numPx);
   const tv = targetValue(config);
   const extraLabels = state.labels.filter((l) => !labelKs.some((kk) => near(kk / den, l.a / l.b)));
   const hops = shownHops ?? state.hops;
@@ -599,24 +738,24 @@ export function FractionLineWidget({
         key={`l${x}-${a}`}
         className={`ni-fline__num ${cls}`}
         x={x}
-        y={labelsTop + NUM_PX * 0.86}
+        y={labelsTop + numPx * 0.86}
         textAnchor="middle"
       >
         {a}
       </text>
     ) : (
       <g key={`f${x}-${a}-${b}`} className={`ni-fline__frac ${cls}`}>
-        <text className="ni-fline__num" x={x} y={labelsTop + NUM_PX * 0.86} textAnchor="middle">
+        <text className="ni-fline__num" x={x} y={labelsTop + numPx * 0.86} textAnchor="middle">
           {a}
         </text>
         <line
           className="ni-fline__bar"
           x1={x - Math.max(16, labelW / 2 - 4)}
           x2={x + Math.max(16, labelW / 2 - 4)}
-          y1={labelsTop + NUM_PX + 3}
-          y2={labelsTop + NUM_PX + 3}
+          y1={labelsTop + numPx + 3}
+          y2={labelsTop + numPx + 3}
         />
-        <text className="ni-fline__num" x={x} y={labelsTop + NUM_PX * 1.86 + 8} textAnchor="middle">
+        <text className="ni-fline__num" x={x} y={labelsTop + numPx * 1.86 + 8} textAnchor="middle">
           {b}
         </text>
       </g>
@@ -660,6 +799,9 @@ export function FractionLineWidget({
         });
   let side: ReactNode = null;
   if (typing) {
+    const checkButton = (
+      <CheckButton onPress={submit} disabled={!interactive || response === null} />
+    );
     side = (
       <FractionEntry
         texts={texts}
@@ -675,7 +817,8 @@ export function FractionLineWidget({
         decimal={decimalEntry}
         pressedKey={pressedKey}
         invitedSlot={invitedSlot}
-        below={<CheckButton onPress={submit} disabled={!interactive || response === null} />}
+        check={checkButton}
+        checkAfterKeys={portrait}
       />
     );
   } else {
@@ -722,6 +865,7 @@ export function FractionLineWidget({
       data-skin={config.skin}
       data-tier={tier}
       data-compact={compact ? 'true' : undefined}
+      data-portrait={portrait ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       style={handRootStyle}
     >
@@ -857,7 +1001,7 @@ export function FractionLineWidget({
               y2={strip ? lineY + bandH + 10 : lineY + 40}
             />
           ) : null}
-          <g className="ni-fline__labels">
+          <g className="ni-fline__labels" style={{ fontSize: numPx }}>
             {labelKs.map((kk) => {
               const lp = labelParts(kk, den, config.decimalLabels);
               return 'whole' in lp
@@ -868,6 +1012,15 @@ export function FractionLineWidget({
               fractionLabel(xOf(l.a / l.b), l.a, l.b, 'ni-fline__frac--hint'),
             )}
           </g>
+          {/* The labels' type, unseen (visibility: hidden, so never read out either): measures
+              label texts, its text set only while measuring. */}
+          <text
+            ref={probeRef}
+            className="ni-fline__probe"
+            x={0}
+            y={0}
+            style={{ fontSize: PROBE_PX }}
+          />
         </svg>
         {mode === 'partition'
           ? state.cuts.map((m, i) => (

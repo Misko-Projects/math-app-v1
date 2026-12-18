@@ -284,52 +284,6 @@ export const PORTRAIT_FIT_TRACKED: Readonly<
   ],
   // ── end coin-count
   //
-  // ── fraction-line: owned by #264
-  'fraction-line': [
-    {
-      template: 'DEC.01.t2',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '45 px too wide; a control 45.1 px outside (4, 8, Go back one)',
-    },
-    {
-      template: 'FRA.04.t2',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '45 px too wide; a control 45.1 px outside (4, 8, Go back one)',
-    },
-    {
-      template: 'FRA.04.t2',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '44 px too wide; a control 44 px outside (4, 8, Go back one)',
-    },
-    {
-      template: 'FRA.11.t3',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '45 px too wide; a control 45.1 px outside (4, 8, Go back one)',
-    },
-    {
-      template: 'FRA.11.t3',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '44 px too wide; a control 44 px outside (4, 8, Go back one)',
-    },
-    {
-      template: 'FRA.12.t2',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '45 px too wide; a control 45.1 px outside (4, 8, Go back one)',
-    },
-    {
-      template: 'FRA.12.t2',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '44 px too wide; a control 44 px outside (4, 8, Go back one)',
-    },
-  ],
-  // ── end fraction-line
   //
   // ── fraction-pick: no owning issue yet
   'fraction-pick': [
