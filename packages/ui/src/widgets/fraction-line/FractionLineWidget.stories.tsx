@@ -1191,12 +1191,13 @@ export const ReadFifthsAllLandscapeMinK: Story = {
 };
 
 /**
- * A line to 1 in ninths, every tick labelled where it fits, on a 502 px line (a card between the
- * smallest landscape area and the tablet's): the stride keeps 2/9, 4/9, 6/9 and 8/9, and 8/9 is
- * drawn about 15 px clear of the label 1 beside it, more than the 12 px labels keep apart, so it
- * stays (main draws it there too).
+ * A line to 1 in ninths, every tick labelled where it fits, in a card `card` px wide (between the
+ * smallest landscape area and the tablet's), so the line is `line` px (± 2.5, in the loaded type).
+ * The stride keeps every second ninth; whether 8/9 stays beside the label 1 is decided from the
+ * drawn widths: it stays while it is drawn at least the 12 px labels keep apart from 1, as main
+ * draws it, and goes once it would come closer. The labels left are clear of each other.
  */
-export const ReadNinthsAllLine502: Story = {
+const ninthsOnLine = (card: number, line: number, fractions: string[]): Story => ({
   args: {
     config: { ...base, denominator: 9, labels: 'all', mode: 'read', target: { a: 4, b: 9 } },
   },
@@ -1204,7 +1205,7 @@ export const ReadNinthsAllLine502: Story = {
     <div
       className="story-widget-area"
       style={{
-        width: 1093,
+        width: card,
         height: 493,
         boxSizing: 'border-box',
         display: 'grid',
@@ -1220,15 +1221,25 @@ export const ReadNinthsAllLine502: Story = {
   ),
   play: async ({ canvasElement }) => {
     const root = await findWidget(canvasElement, ROOT);
-    // The side's width (and so the line's) is the drawn keys', in the loaded type.
+    // The side's width (and so the line's) and the labels' widths are the loaded type's.
     await document.fonts.ready;
     for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r));
     const lineW = (root.querySelector('.ni-fline__svg') as SVGSVGElement).getBoundingClientRect()
       .width;
-    await expect(lineW, 'the line this case is about').toBeGreaterThanOrEqual(500);
-    await expect(lineW, 'the line this case is about').toBeLessThanOrEqual(505);
+    await expect(lineW, 'the line this case is about').toBeGreaterThanOrEqual(line - 2.5);
+    await expect(lineW, 'the line this case is about').toBeLessThanOrEqual(line + 2.5);
     await expectEveryTick(root, 9, 1);
-    await expectWholesLabelledAndClear(root, 1, 4);
-    await expect(fractionLabels(root)).toEqual(['2/9', '4/9', '6/9', '8/9']);
+    await expectWholesLabelledAndClear(root, 1, fractions.length);
+    await expect(fractionLabels(root)).toEqual(fractions);
   },
-};
+});
+
+/** A 502 px line: 8/9 is drawn about 20 px from 1, so it stays. */
+export const ReadNinthsAllLine502 = ninthsOnLine(1093, 502, ['2/9', '4/9', '6/9', '8/9']);
+/**
+ * A 484 px line: 8/9 is drawn about 18 px from 1, so it stays (an estimate of the digits' width,
+ * wider than the drawn one, left it out).
+ */
+export const ReadNinthsAllLine484 = ninthsOnLine(1075, 484, ['2/9', '4/9', '6/9', '8/9']);
+/** A 424 px line: 8/9 would be drawn about 11 px from 1, closer than 12, so it goes. */
+export const ReadNinthsAllLine424 = ninthsOnLine(1014, 424, ['2/9', '4/9', '6/9']);

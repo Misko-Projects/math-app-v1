@@ -11,7 +11,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -71,6 +73,10 @@ const LABEL_GAP = 14;
  * this to a whole's label; the stride itself keeps LABEL_GAP between its own labels.
  */
 const LABEL_APART = 12;
+/** The type size the hidden probe measures label texts at, px. */
+const PROBE_PX = 100;
+/** Before the probe has measured: a numeral's width, in em (wider than the drawn digits). */
+const DIGIT_EM = 0.62;
 /** Portrait: the numerals may grow to this size with the height to spare (#264). */
 const NUM_PX_PORTRAIT_MAX = 72;
 /** Portrait: the gap between the line and the answer group, px (fraction-line.css). */
@@ -222,6 +228,45 @@ export function FractionLineWidget({
     return () => ro.disconnect();
   }, []);
   const sideW = sideMeasured.w > 0 ? sideMeasured.w : typing ? 5 * target + 80 : big + 24;
+
+  // Every text a label on this line can show (wholes, decimals, a fraction's numbers), measured
+  // in em of the labels' drawn type by a hidden probe on the stage, and again once the web fonts
+  // have loaded: whether a label beside a whole clears it is decided from the drawn widths.
+  const probeRef = useRef<SVGTextElement | null>(null);
+  const [labelEm, setLabelEm] = useState<Record<string, number>>({});
+  const [fontsLoaded, setFontsLoaded] = useState(0);
+  useEffect(() => {
+    let live = true;
+    document.fonts?.ready.then(() => {
+      if (live) setFontsLoaded((n) => n + 1);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const labelTexts = useMemo(() => {
+    const out = new Set<string>([String(den)]);
+    for (let kk = 0; kk <= den * max; kk += 1) {
+      const lp = labelParts(kk, den, config.decimalLabels);
+      out.add('whole' in lp ? (lp.whole as string) : String(lp.a));
+    }
+    return [...out];
+  }, [den, max, config.decimalLabels]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fontsLoaded re-measures in the web font
+  useLayoutEffect(() => {
+    const probe = probeRef.current;
+    if (!probe || typeof probe.getComputedTextLength !== 'function') return;
+    const em: Record<string, number> = {};
+    for (const s of labelTexts) {
+      probe.textContent = s;
+      em[s] = probe.getComputedTextLength() / PROBE_PX;
+    }
+    probe.textContent = '';
+    if (!Object.values(em).some((v) => v > 0)) return;
+    setLabelEm((old) =>
+      labelTexts.every((s) => Math.abs((old[s] ?? -1) - (em[s] ?? 0)) < 1e-4) ? old : em,
+    );
+  }, [labelTexts, fontsLoaded]);
   const stageW = portrait
     ? Math.max(320, Math.min(1000, width - 20))
     : Math.max(320, Math.min(1000, width - sideW - (compact ? 20 : 32) - 20));
@@ -265,19 +310,19 @@ export function FractionLineWidget({
   // stay LABEL_APART clear of the nearest whole's label. The wholes are labelled whatever the
   // stride, so a stride that does not divide the parts of a whole can put a kept label beside one
   // (15/8 beside 2 on a line to 2 in eighths): such a label is left out, one that clears is kept
-  // (4/5 beside 1, 8/9 beside 1 on a 502 px line). Half widths as drawn, never narrower: a whole's
-  // digits, a decimal's text, a fraction's bar.
+  // (4/5 beside 1, 8/9 beside 1 on a 484 px line). Half widths as drawn: a whole's or a decimal's
+  // text and a fraction's bar or its wider number, measured in the labels' own type by the probe
+  // (estimated wider until it has measured).
   const labelKsOf = (px: number) => {
-    const digitW = px * 0.62;
     const w = labelWOf(px);
     const stride = strideOf(px);
     const tick = unit / den;
-    const half = (kk: number) =>
-      kk % den === 0
-        ? (String(kk / den).length * digitW) / 2
-        : config.decimalLabels
-          ? w / 2
-          : Math.max(16, w / 2 - 4);
+    const textW = (s: string) => (labelEm[s] ?? s.length * DIGIT_EM) * px;
+    const half = (kk: number) => {
+      const lp = labelParts(kk, den, config.decimalLabels);
+      if ('whole' in lp) return textW(lp.whole as string) / 2;
+      return Math.max(16, w / 2 - 4, textW(String(lp.a)) / 2, textW(String(lp.b)) / 2);
+    };
     return Array.from({ length: den * max + 1 }, (_, kk) => kk).filter((kk) => {
       if (!labelled(kk)) return false;
       if (kk % den === 0) return true;
@@ -967,6 +1012,15 @@ export function FractionLineWidget({
               fractionLabel(xOf(l.a / l.b), l.a, l.b, 'ni-fline__frac--hint'),
             )}
           </g>
+          {/* The labels' type, unseen (visibility: hidden, so never read out either): measures
+              label texts, its text set only while measuring. */}
+          <text
+            ref={probeRef}
+            className="ni-fline__probe"
+            x={0}
+            y={0}
+            style={{ fontSize: PROBE_PX }}
+          />
         </svg>
         {mode === 'partition'
           ? state.cuts.map((m, i) => (

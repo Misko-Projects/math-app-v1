@@ -77,6 +77,13 @@
   font-size: inherit;
   font-weight: 800;
 }
+/* Measures label texts in the numerals' own type (the widget reads the widths); never seen. */
+.ni-fline__probe {
+  font-family: var(--font-display);
+  font-weight: 800;
+  visibility: hidden;
+  pointer-events: none;
+}
 .ni-fline__bar {
   stroke: var(--color-ink);
   stroke-width: 4;
