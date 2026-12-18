@@ -259,6 +259,14 @@ export function MeasureLengthWidget({
   const reachRight = Math.max(0, ...laidUnits.map((x) => (x.at + 1) * sizeOf(x.unit)));
   const reachLeft = lead > 0 ? Math.max(0, ...laidUnits.map((x) => -x.at * sizeOf(x.unit))) : 0;
   const maxSize = Math.max(...units.map(sizeOf));
+  // Pictorial, stacked: the units are drawn end to end and the child lays none, so the rows keep no
+  // room past the drawn units' end and the picture takes the area's width (#261 evidence review:
+  // MEA.22.t3 drew a stick 208 px long in a 746 px room, a third of the width spare). `drawnSpan` is
+  // how far the drawn units reach, in the scale's units; landscape keeps main's rows.
+  const drawnTall = tall && drawnUnits;
+  const drawnSpan = Math.max(
+    ...units.map((u) => Math.ceil(fits(u)) * (config.mode === 'two-units' ? UNIT_SIZE[u] : 1)),
+  );
   // How tall a unit may be drawn: a cube is as tall as it is long, a shell half its length.
   const rowBudget = compact ? (config.mode === 'two-units' ? 28 : 84) : 120;
   // One px scale: iterate measures in its own unit, two-units in cubes (both units to scale). A
@@ -274,7 +282,8 @@ export function MeasureLengthWidget({
             // short (zoneStart.ts, #261 review).
             fitPx(
               trackW,
-              Math.max(cubes + maxSize, reachRight) + Math.max(lead * maxSize, reachLeft),
+              Math.max(drawnTall ? drawnSpan : cubes + maxSize, reachRight) +
+                Math.max(lead * maxSize, reachLeft),
             ),
           ),
         )
@@ -289,7 +298,10 @@ export function MeasureLengthWidget({
               96,
               config.unit === 'cube' ? rowBudget : config.unit === 'shell' ? 2 * rowBudget : 96,
               scaleCap,
-              fitPx(trackW, Math.max(whole + 1, reachRight) + Math.max(lead, reachLeft)),
+              fitPx(
+                trackW,
+                Math.max(drawnTall ? drawnSpan : whole + 1, reachRight) + Math.max(lead, reachLeft),
+              ),
             ),
           )
         : 0;
@@ -351,7 +363,7 @@ export function MeasureLengthWidget({
   // the lead before the start comes off it and goes into its left padding. Units laid past the
   // rows (above) widen it to hold them.
   const longestPx = laying ? Math.max(...units.map(unitPxOf)) : 0;
-  const baseRowsW = objectPx + longestPx;
+  const baseRowsW = drawnTall ? Math.max(objectPx, drawnSpan * basePx) : objectPx + longestPx;
   const rowsW = Math.max(baseRowsW, reachRight * basePx);
   const leadPx = Math.max(lead * longestPx, reachLeft * basePx);
   const zoneW = Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * baseRowsW));
@@ -716,8 +728,11 @@ export function MeasureLengthWidget({
       counting?.unit === u ? counting.upto : state.counted.includes(u) ? laid.length : 0;
     const order = [...laid].sort((x, y) => x.at - y.at);
     const rowH = Math.max(unitHeight(u, px), 30);
+    // A row holds the object and one unit past its end; drawn units, stacked, keep no room past
+    // their own end (drawnTall above).
+    const rowW = drawnTall ? Math.max(objectPx, Math.ceil(fits(u)) * px) : objectPx + px;
     return (
-      <div className="ni-mlen__row" data-track={u} style={{ width: objectPx + px, height: rowH }}>
+      <div className="ni-mlen__row" data-track={u} style={{ width: rowW, height: rowH }}>
         {order.map((x, i) => (
           <span
             key={x.id}

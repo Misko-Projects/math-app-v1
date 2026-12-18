@@ -552,6 +552,37 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
+    it.for(MODES)(
+      'pictorial, stacked (%s): the drawn units take the measure’s width, with no room kept past their end, and everything fits',
+      async (mode) => {
+        // Every template whose seed-1 item draws its units (pictorial, laying): MEA.22.t3 at least.
+        const drawn = allTemplates().filter((id) => {
+          const item = itemOf({ template: id, seed: 1 });
+          const c = configOf(item);
+          const laying = c.mode === 'iterate' || (c.mode === 'two-units' && c.tool !== 'ruler');
+          return item.tier === 'pictorial' && laying;
+        });
+        expect(drawn).toContain('MEA.22.t3');
+        const out: string[] = [];
+        for (const template of drawn) {
+          const { m } = await renderCase({ template, seed: 1, mode, viewport: PORTRAIT_VIEWPORT });
+          for (const f of findings(m)) out.push(`${template}: ${f}`);
+          const zone = rect('.ni-mlen__measure');
+          const object = rect('.ni-mlen__object');
+          // Main kept a unit's length spare past the end: MEA.22.t3's object took 414 of the
+          // zone's 664 px (62 %). Now only the zone's padding and the scale's rounding are left.
+          const share = object.width / zone.width;
+          if (share < 0.9) out.push(`${template}: the object takes ${Math.round(share * 100)} %`);
+          for (const row of root()?.querySelectorAll('.ni-mlen__row') ?? []) {
+            const last = [...row.querySelectorAll('.ni-mlen__laid')].pop();
+            const end = last?.getBoundingClientRect().right ?? 0;
+            if (end > zone.right + 0.5) out.push(`${template}: a drawn unit runs past the zone`);
+          }
+        }
+        expect(out).toEqual([]);
+      },
+    );
+
     it("every measure-length screen in both modes keeps its controls 12+ px apart: MEA.21's whole-inch keys (in even rows) and part chips, piles, keys and Check", async () => {
       expect(await gapsAt(PORTRAIT_VIEWPORT)).toEqual([]);
     });
