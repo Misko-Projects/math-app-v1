@@ -255,34 +255,6 @@ export const PORTRAIT_FIT_TRACKED: Readonly<
   ],
   // ── end base-ten-trade
   //
-  // ── coin-count: owned by #265
-  'coin-count': [
-    {
-      template: 'MON.06.t2',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '86 px too wide; a control 50.1 px outside (3, 6, 9, Go back one)',
-    },
-    {
-      template: 'MON.06.t2',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '68 px too wide; a control 32 px outside (3, 6, 9, Go back one)',
-    },
-    {
-      template: 'MON.06.t3',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '86 px too wide; a control 50.1 px outside (3, 6, 9, Go back one)',
-    },
-    {
-      template: 'MON.06.t3',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside'] }],
-      measured: '68 px too wide; a control 32 px outside (3, 6, 9, Go back one)',
-    },
-  ],
-  // ── end coin-count
   //
   //
   // ── fraction-pick: no owning issue yet
