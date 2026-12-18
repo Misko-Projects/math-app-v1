@@ -425,34 +425,34 @@ export function isKnownTouchDefect(
  * entries moved to `pierPortraitFitTracking.ts` (#260).
  */
 export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
-  // area-tiles (#267): the ask step draws the region at 26 px squares (MIN_CELL) or not at all.
-  // The short pad (4 × 3 keys at 80 px, Check under its answer box) is 589 × 276 in the 858 × 372
-  // room, leaving 245 × 372 beside it or 858 × 72 above. A region with its side lengths needs
-  // columns × 26 + 68 wide (8 px frame, 60 px labels) and rows × 26 + 56 tall: 7 columns need
-  // 250 px, so these draw no picture and say so (`data-fits="false"`).
+  // area-tiles (#267): the ask step draws the region at 26 px squares (MIN_CELL) or not at all,
+  // and these regions (7 to 10 columns with their side lengths, 3 to 8 rows) fit no answer layout
+  // in the 858 × 366 room. A region with its side lengths needs columns × 26 + 68 wide (8 px
+  // frame, 60 px labels) and rows × 26 + 56 tall: 7 columns need 250 px, 3 rows 134 px. The short
+  // pad (4 × 3 keys at 80 px, Check beside them) is 589 × 276: 245 × 366 is left beside it, 858 ×
+  // 66 under it. The one-row pad is 773 × 214: 858 × 128 under it. The compact pad (3 columns of
+  // keys, 497 wide) is 372 tall, 6 px over the room. So these draw no picture and say so
+  // (`data-fits="false"`).
   {
     template: 'MEA.12.t1',
     at: '960x600',
     kinds: ['floor'],
     seeds: [6, 9],
-    measured:
-      'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
+    measured: 'area-tiles: pieces drawn under their floor',
   },
   {
     template: 'MEA.12.t2',
     at: '960x600',
     kinds: ['floor'],
     seeds: [5, 6],
-    measured:
-      'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
+    measured: 'area-tiles: pieces drawn under their floor',
   },
   {
     template: 'MEA.20.t1',
     at: '960x600',
     kinds: ['floor'],
     seeds: [1, 5, 6, 8, 9],
-    measured:
-      'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
+    measured: 'area-tiles: pieces drawn under their floor',
   },
   {
     template: 'MUL.03.t2',
