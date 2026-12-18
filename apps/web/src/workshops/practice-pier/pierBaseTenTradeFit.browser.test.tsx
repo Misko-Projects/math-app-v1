@@ -11,9 +11,16 @@
 // The sweeps (`pierPortraitFit`, `pierFit`) play every template; these measure the layout's rules.
 import * as engine from '@number-island/engine';
 import type { GeneratedItem, ItemTemplate } from '@number-island/shared';
-import type { AgeMode } from '@number-island/ui';
+import {
+  type AgeMode,
+  createDemoController,
+  planLine,
+  UiProvider,
+  type WidgetDemo,
+} from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import { PlayItemScreen } from '../play/PlayScreen';
 import {
   CONTROLS,
   checkAfterMiss,
@@ -22,6 +29,8 @@ import {
   emitMeasurement,
   type FitCase,
   findings,
+  fitState,
+  root as harnessRoot,
   measureScreen,
   PORTRAIT_VIEWPORT,
   pressPadKey,
@@ -476,10 +485,11 @@ describe.runIf(SEEDS.includes(1))(
       timeout: 120_000,
     }, async () => {
       // MDA.21.t1 in kindergarten: one column in portrait, two steps at 1280 × 800. A digit typed
-      // with its key focused, then the whole answer with Check focused.
+      // with its key focused, a key only focused (from the keyboard, nothing typed: review round 4),
+      // then the whole answer with Check focused.
       const template = 'MDA.21.t1';
       const bad: string[] = [];
-      for (const control of ['key', 'check'] as const) {
+      for (const control of ['key', 'focused key', 'check'] as const) {
         const { item } = await renderCase({
           template,
           seed: 1,
@@ -494,6 +504,9 @@ describe.runIf(SEEDS.includes(1))(
           const d = answer.at(-1) ?? '0';
           await pressPadKey(d);
           sel = `.ni-pad__key[data-key="${d}"]`;
+        } else if (control === 'focused key') {
+          sel = '.ni-pad__key[data-key="3"]';
+          one(sel).focus();
         } else {
           await typeAnswer(answer);
           await settle(template);
@@ -555,6 +568,92 @@ describe.runIf(SEEDS.includes(1))(
       expect(bad).toEqual([]);
     });
 
+    it('a turn after the child went back to the mat in the column opens on the pieces', {
+      timeout: 120_000,
+    }, async () => {
+      // MDA.21.t1 seed 1 in kindergarten: a digit typed in the one column, then the keyboard focus
+      // on a control of the pieces. The turn into two steps shows the pieces; Next shows the digit.
+      const template = 'MDA.21.t1';
+      const { item } = await renderCase({
+        template,
+        seed: 1,
+        mode: 'k',
+        viewport: PORTRAIT_VIEWPORT,
+      });
+      expect(root()?.dataset.arrange, 'the portrait column first').toBe('portrait');
+      await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
+      await settle(template);
+      const want = typed();
+      // A control of the pieces (a waiting group, or a column's pad), focused from the keyboard.
+      const piece = all(
+        '.ni-btt__mat button, .ni-btt__mat [tabindex], .ni-btt__tray button, .ni-btt__tray [tabindex]',
+      ).find(
+        (el) =>
+          el.tabIndex >= 0 &&
+          !(el as HTMLButtonElement).disabled &&
+          el.getAttribute('aria-disabled') !== 'true',
+      );
+      if (!piece) throw new Error('no focusable control of the pieces');
+      piece.focus();
+      expect(document.activeElement, 'a control of the pieces focused').toBe(piece);
+      await setViewport('1280x800');
+      await settle(template);
+      expect(root()?.dataset.arrange, 'two steps at 1280x800').toBe('steps');
+      expect(root()?.dataset.step, 'the pieces step').toBe('pieces');
+      await toAnswer(template);
+      expect(typed(), 'the digit kept').toBe(want);
+    });
+
+    it('a trade on portrait’s answer step stays on the answer step, the digit kept', {
+      timeout: 120_000,
+    }, async () => {
+      // MDA.07.t1 seed 4 in kindergarten: two steps in portrait, the mat live in the answer step
+      // too. The ones joined (more than ten), Next, a digit, then the mat's trade (review round 4).
+      const template = 'MDA.07.t1';
+      const { item } = await renderCase({
+        template,
+        seed: 4,
+        mode: 'k',
+        viewport: PORTRAIT_VIEWPORT,
+      });
+      expect(root()?.dataset.arrange, 'two steps in portrait').toBe('steps');
+      await joinTray(template);
+      await toAnswer(template);
+      expect(root()?.dataset.step).toBe('answer');
+      await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
+      await settle(template);
+      const want = typed();
+      const ones = matCounts().ones;
+      expect(await tradeUp(template, 'ones'), 'a trade on the answer step').toBe(true);
+      expect(matCounts().ones, 'ten ones traded').toBe(ones - 10);
+      expect(root()?.dataset.step, 'still the answer step').toBe('answer');
+      expect(all('.ni-pad').length, 'the pad in view').toBeGreaterThan(0);
+      expect(typed(), 'the digit kept').toBe(want);
+    });
+
+    it('the guide’s answer in the portrait column stays in view across a turn', {
+      timeout: 120_000,
+    }, async () => {
+      // MDA.21.t1 seed 1 in kindergarten, as a worked example plays it: the guide types the answer
+      // in the one column, then the screen turns to 1280 × 800, two steps (review round 4).
+      const template = 'MDA.21.t1';
+      const item = itemOfCase(template, 1);
+      const demo = createDemoController({ strict: true });
+      await setViewport(PORTRAIT_VIEWPORT);
+      showWithDemo(item, 'k', demo);
+      await settle(template);
+      expect(root()?.dataset.arrange, 'the portrait column first').toBe('portrait');
+      const answer = resultOf(item);
+      await demo.play({ op: 'answer', args: { value: answer } });
+      await settle(template);
+      expect(typed(), 'the guide’s answer').toBe(String(answer));
+      await setViewport('1280x800');
+      await settle(template);
+      expect(root()?.dataset.arrange, 'two steps at 1280x800').toBe('steps');
+      expect(root()?.dataset.step, 'the answer step').toBe('answer');
+      expect(typed(), 'the answer in view').toBe(String(answer));
+    });
+
     it('a regroup’s disks in portrait: 26 px at least, each value 12 px at least', {
       timeout: 120_000,
     }, async () => {
@@ -595,6 +694,34 @@ describe.runIf(SEEDS.includes(1))(
     });
   },
 );
+
+/** `item` on the play screen as a worked example shows it: the guide plays it through `demo`. */
+function showWithDemo(item: GeneratedItem, ageMode: AgeMode, demo: WidgetDemo) {
+  fitState.shown += 1;
+  harnessRoot.render(
+    <UiProvider
+      ageMode={ageMode}
+      reducedMotion
+      narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+    >
+      <PlayItemScreen
+        item={{ templateId: item.templateId, widget: item.widget, prompt: item.prompt }}
+        lesson={{ onReplay: () => {}, onSkip: null }}
+        tier={item.tier}
+        itemKey={fitState.shown}
+        phase="lesson"
+        cue={null}
+        line={{ say: item.prompt.narration, vars: item.prompt.vars }}
+        demo={demo}
+        progress={{ done: 0, total: 5 }}
+        onLeave={() => {}}
+        onNext={() => {}}
+        onResponse={() => {}}
+        onInteract={() => {}}
+      />
+    </UiProvider>,
+  );
+}
 
 /** A case's item (the harness's own generator: seed and template, no difficulty target). */
 function itemOfCase(template: string, seed: number): GeneratedItem {

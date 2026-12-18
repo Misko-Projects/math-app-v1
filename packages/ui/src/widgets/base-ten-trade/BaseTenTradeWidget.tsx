@@ -696,9 +696,10 @@ function TradeMat({
   const [stepSaid, setStepSaid] = useState('');
   const stepFocus = useRef<'answer' | 'mat' | null>(null);
   /**
-   * The step the child's last move belongs to (#263): Next, a pad key or an answer box is the
-   * answer; Back, or anything done on the mat, the pieces. Two steps always show it, whatever
-   * arrangements a turn passes through on the way there (review rounds 1 to 3).
+   * The step the child's last move belongs to (#263): Next, a pad key, an answer box or "check"
+   * (pressed, or focused from the keyboard), or the guide's answer, is the answer; Back, or anything
+   * done on the mat outside the answer step, the pieces. Two steps always show it, whatever
+   * arrangements a turn passes through on the way there (review rounds 1 to 4).
    */
   const lastWork = useRef<'pieces' | 'answer' | null>(null);
   /** With the algorithm, its card ("Your work") is named on the first Next only. */
@@ -1087,6 +1088,26 @@ function TradeMat({
   // even when the room is planned again over more than one commit. Only a control that was
   // unmounted while focused is given back, and only while the focus is nowhere else: a child who
   // moved the focus away keeps it where they put it.
+  // A focus that lands on the answer's controls (from the keyboard, or given back after a turn):
+  // the child is on the answer (lastWork); on the mat, the tray or a trade, on the pieces, except
+  // in portrait's answer step, whose mat stays live. On whichever root is drawn now.
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      if (t.closest('.ni-pad, .ni-btt__checkwrap, .ni-btt__box, .ni-btt__answer'))
+        lastWork.current = 'answer';
+      else if (
+        t.closest('.ni-btt__mat, .ni-btt__tray, .ni-btt__trade') &&
+        !(arranged.current === 'steps' && step === 'answer')
+      )
+        lastWork.current = 'pieces';
+    };
+    el.addEventListener('focusin', onFocusIn);
+    return () => el.removeEventListener('focusin', onFocusIn);
+  });
   const focusedControl = () => {
     const el = document.activeElement;
     if (!el || !rootRef.current?.contains(el)) return null;
@@ -1315,7 +1336,8 @@ function TradeMat({
     ghosts: ((sources: Box[], dests: Box[]) => Ghost[]) | null,
     flashOn: string[],
   ) => {
-    lastWork.current = 'pieces';
+    // Portrait's answer step keeps the mat live: a trade there is still on the answer step.
+    if (!(steps && step === 'answer')) lastWork.current = 'pieces';
     setTouched(true);
     setGrab({});
     if (reduced || !ghosts || sources.some((b) => b === null)) {
@@ -1607,10 +1629,8 @@ function TradeMat({
       setDemoBusy(true);
       setInvite(null);
       // In a short room the demo shows the step its action is on (nothing traced or focused).
-      if (arranged.current === 'steps') {
-        lastWork.current = answerOp(action.op) ? 'answer' : 'pieces';
-        setStep(lastWork.current);
-      }
+      lastWork.current = answerOp(action.op) ? 'answer' : 'pieces';
+      if (arranged.current === 'steps') setStep(lastWork.current);
       try {
         if (action.op === 'trade') {
           const from = columnArg(action.args?.from);
