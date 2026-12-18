@@ -69,12 +69,50 @@ type Config = ConfigFor<'clock-read'>;
 type Option = { id: string; label: string; speak?: string };
 
 /**
- * The typed-time pad's height with kindergarten keys: four rows of 80 px keys, each with its 4 px
- * ledge, 12 px apart (kit `ni-padarea--compact`): 372 px. In a landscape area shorter than this
- * (960 × 600's, 366 px) the keys are 78 px, the owner's named exception (06 §4); wherever the area
- * holds this pad (1024 × 768 and up), they stay 80 px.
+ * The typed-time pad in kindergarten mode on a landscape area (06 §4: 80 px keys). The face, the
+ * answer and the pad stand side by side; which pad, at what size, is chosen from the area:
+ * - the 3 × 4 pad at 80 px (K_PAD_TALL_PX tall, K_PAD_NARROW_PX wide) where the area is that tall
+ *   and the row fits its width (1024 × 768 and up);
+ * - else the 4 × 3 pad at 80 px (K_PAD_WIDE_PX wide, three rows) where its row fits (1100 × 600);
+ * - else either of them with the row's gaps at 06 §4's 12 px (`data-pad-close`) instead of
+ *   K_ROW_GAP_PX, where that fits (960 × 640);
+ * - else the 3 × 4 pad with 78 px keys (4 × 82 + 3 × 12 = 364 px tall), the owner's named
+ *   exception (06 §4), wherever none fits: an area under 372 px tall (a screen under about 640 px
+ *   tall) whose row cannot hold the 4 × 3 pad (narrower than about 1,040 px): 960 × 600, where the
+ *   area is 366 px tall and 834 px wide, and 1024 × 600.
+ * The row's width counts the face, the answer as first drawn with K_ANSWER_GROWTH_PX for the digits
+ * and the caret a child types (the boxes grow with them, by up to 9 px), the pad and the two gaps.
+ * The choice is made when the area changes, never while typing, so the pad never jumps mid-answer.
  */
 export const K_PAD_TALL_PX = 4 * (MIN_TARGET_PX.k + 4) + 3 * TARGET_GAP_PX;
+export const K_PAD_NARROW_PX = 3 * MIN_TARGET_PX.k + 2 * TARGET_GAP_PX;
+export const K_PAD_WIDE_PX = 4 * MIN_TARGET_PX.k + 3 * TARGET_GAP_PX;
+export const K_ANSWER_GROWTH_PX = 16;
+/** The row's column gap in kindergarten mode on a landscape area that is not roomy (clock-read.css). */
+export const K_ROW_GAP_PX = 24;
+/** How the typed-time pad is drawn: `tall` 3 × 4 at the mode's size, `wide` 4 × 3, `tight` 78 px. */
+export type ClockPadFit = 'tall' | 'wide' | 'tight';
+
+/**
+ * The pad for a kindergarten landscape area (see K_PAD_TALL_PX) and the row's column gap to draw
+ * it with: `inner` the widget's content width, `height` the area's, `face` and `answer` the drawn
+ * widths, `gap` the row's usual column gap. The usual gap first, then 06 §4's 12 px.
+ */
+export function kClockPadFit(a: {
+  inner: number;
+  height: number;
+  face: number;
+  answer: number;
+  gap: number;
+}): { pad: ClockPadFit; gap: number } {
+  const row = (pad: number, gap: number) => a.face + a.answer + K_ANSWER_GROWTH_PX + pad + 2 * gap;
+  for (const gap of [a.gap, Math.min(a.gap, TARGET_GAP_PX)]) {
+    if (a.height >= K_PAD_TALL_PX && row(K_PAD_NARROW_PX, gap) <= a.inner)
+      return { pad: 'tall', gap };
+    if (row(K_PAD_WIDE_PX, gap) <= a.inner) return { pad: 'wide', gap };
+  }
+  return { pad: 'tight', gap: a.gap };
+}
 
 const BOXES: PadBox[] = [
   { id: 'hours', maxDigits: 2 },
@@ -178,7 +216,7 @@ export function ClockReadWidget({
 }: WidgetProps<Config>) {
   const t = useNarrationText();
   const { say, sayNumber } = useSpeech();
-  const { speakOnTap } = useUiPreferences();
+  const { speakOnTap, ageMode } = useUiPreferences();
   const trace = useInteractionTrace(onInteract);
   const [roomy, areaRef] = useRoomy();
   // Beside a lens the small room draws the face at 268 px, the least that keeps its numbers at
@@ -337,9 +375,40 @@ export function ClockReadWidget({
   // The guide's hand for a child step (kit `useInviteHand`): under the invited choice or typed box. The
   // demo's point-hour / point-minute hand above is different: it rests ON a hand of the clock.
   const rootRef = useRef<HTMLDivElement | null>(null);
-  // An area too short for the kindergarten pad (K_PAD_TALL_PX): its keys take the exception.
+  // Kindergarten mode on a landscape area: the pad that fits at 80 px, else 78 px keys (06 §4's
+  // exception; kClockPadFit). Chosen when the area changes, not while the child types.
   const room = useWidgetRoom(rootRef);
-  const padTight = room !== null && room.height < K_PAD_TALL_PX;
+  const answerRef = useRef<HTMLDivElement | null>(null);
+  const [padFit, setPadFit] = useState<{ pad: ClockPadFit; gap: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    const answer = answerRef.current;
+    const landscape =
+      typeof window.matchMedia !== 'function' ||
+      window.matchMedia('(orientation: landscape)').matches;
+    if (ageMode !== 'k' || !landscape || !el || !answer || room === null) {
+      setPadFit(null);
+      return;
+    }
+    const cs = getComputedStyle(el);
+    // The usual gap, not the 12 px this choice may have drawn (`data-pad-close`).
+    const usual = el.dataset.padClose === 'true' ? K_ROW_GAP_PX : Number.parseFloat(cs.columnGap);
+    setPadFit(
+      kClockPadFit({
+        inner:
+          el.clientWidth -
+          (Number.parseFloat(cs.paddingLeft) || 0) -
+          (Number.parseFloat(cs.paddingRight) || 0),
+        height: room.height,
+        face: facePx,
+        answer: answer.getBoundingClientRect().width,
+        gap: usual || 0,
+      }),
+    );
+  }, [ageMode, room, facePx]);
+  const padTight = padFit?.pad === 'tight';
+  const padWide = padFit?.pad === 'wide';
+  const padClose = padFit !== null && padFit.gap < K_ROW_GAP_PX && !roomy;
   const invitedBoxId = invitedBox >= 0 ? (BOXES[invitedBox]?.id ?? '') : '';
   const { hand: inviteHand, rootStyle: handRootStyle } = useInviteHand(
     rootRef,
@@ -545,11 +614,13 @@ export function ClockReadWidget({
       }}
       data-roomy={roomy ? 'true' : undefined}
       data-pad-tight={padTight ? 'true' : undefined}
+      data-pad-wide={padWide ? 'true' : undefined}
+      data-pad-close={padClose ? 'true' : undefined}
       data-lens={config.lens ? 'true' : undefined}
       style={handRootStyle}
     >
       {face}
-      <div className="ni-cread__answer">
+      <div className="ni-cread__answer" ref={answerRef}>
         {lens}
         <div className="ni-cread__boxes">
           {box(0)}
@@ -566,6 +637,7 @@ export function ClockReadWidget({
           onEnter={submit}
           disabled={!interactive}
           highlighted={pressedKey}
+          shape={padWide ? '4x3' : '3x4'}
         />
       </div>
       {leader}

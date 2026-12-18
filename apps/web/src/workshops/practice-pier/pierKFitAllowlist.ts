@@ -56,16 +56,17 @@ export const TOUCH_SLACK_PX = 0.5;
 /**
  * One control drawn under its age mode's floor on purpose. Every field is exact: the viewport, the
  * age mode, the format, the templates (or every template of the format that draws the control),
- * the control's class and the least it may be. 06 §4 writes the same rows in its exceptions table
- * (`pierKFitAllowlist.test.ts` holds the two to each other), and nothing else is excused: not the
- * same control at another viewport (adjacent landscape sizes, portrait), not another format or
- * control at this viewport, not the other age mode, not a size under the floor. An exception
+ * the control's class, the screen state it is on and the least it may be. 06 §4 writes the same
+ * rows in its exceptions table (`pierKFitAllowlist.test.ts` holds the two to each other), and
+ * nothing else is excused: not the same control at another viewport (adjacent landscape sizes,
+ * portrait), not another format or control at this viewport, not the other age mode, not the same
+ * control on the other screen state, not a size under the floor. An exception
  * excuses a control's size only, never a gap, overflow, scrolling, clipping or a counted piece
  * under its floor.
  */
 export interface TouchTargetException {
-  /** The one viewport, CSS px. */
-  viewport: '960x600';
+  /** The one viewport, CSS px (a row each). */
+  viewport: '960x600' | '1024x600';
   mode: AgeMode;
   format: ItemFormat;
   /** These templates exactly; `every`: each template of the format that draws the control. */
@@ -88,6 +89,8 @@ export interface TouchScreen {
   mode: AgeMode;
   format: ItemFormat;
   template: TemplateId;
+  /** The item's first screen unless said: an answer-step row excuses nothing on the first screen. */
+  state?: TouchTargetException['state'];
 }
 
 /**
@@ -120,6 +123,8 @@ const BASE_TEN_TRADE_K_PAD: readonly TemplateId[] = BASE_TEN_TRADE_K_G1_ROOM;
 const BASE_TEN_TRADE_K_BOX: readonly TemplateId[] = ['MDA.07.t1', 'MDA.18.t2', 'MDA.21.t1'];
 
 export const TOUCH_TARGET_EXCEPTIONS: readonly TouchTargetException[] = [
+  // Typed time: 78 px keys only where neither pad fits at 80 px, even with 12 px gaps
+  // (ClockReadWidget kClockPadFit).
   {
     viewport: '960x600',
     mode: 'k',
@@ -129,7 +134,18 @@ export const TOUCH_TARGET_EXCEPTIONS: readonly TouchTargetException[] = [
     floorPx: 78,
     state: 'first',
     reason:
-      "Typed time in kindergarten mode at 960 × 600: the 3 × 4 pad at 80 px is 4 × 84 + 3 × 12 = 372 px tall in the 366 px area, and the 4 × 3 pad is too wide beside the face and too tall under the answer; its keys are 78 px (the owner's exception). Only where the area is shorter than 372 px (ClockReadWidget K_PAD_TALL_PX): 80 px at 1024 × 768 and up. The boxes and Check stay 80 px.",
+      "Typed time in kindergarten mode at 960 × 600: the 3 × 4 pad at 80 px is 4 × 84 + 3 × 12 = 372 px tall in the 366 px area, and the 4 × 3 pad's row needs 936 of 834 px (912 with the row's gaps at 12 px); its keys are 78 px (the owner's exception). The boxes and Check stay 80 px.",
+  },
+  {
+    viewport: '1024x600',
+    mode: 'k',
+    format: 'clock-read',
+    templates: 'every',
+    control: 'ni-pad__key',
+    floorPx: 78,
+    state: 'first',
+    reason:
+      "Typed time in kindergarten mode at 1024 × 600: the same 366 px area holds no 3 × 4 pad at 80 px, and the 4 × 3 pad's row needs 936 of 898 px (912 with 12 px gaps); its keys are 78 px, as at 960 × 600. From 1040 × 600 the 4 × 3 pad holds 80 px, and from 960 × 640 the 3 × 4 pad. The boxes and Check stay 80 px.",
   },
   // Provisional: these rows record what ships (main at c3ce7248), not a decision that 80 px cannot
   // fit; no arithmetic shows that yet. The base-ten trading layout issue (#263) decides them again,
@@ -137,6 +153,7 @@ export const TOUCH_TARGET_EXCEPTIONS: readonly TouchTargetException[] = [
   ...(
     [
       ['ni-btn', BASE_TEN_TRADE_K_G1_ROOM, 'first'],
+      ['ni-btn', BASE_TEN_TRADE_K_G1_ROOM, 'answer-step'],
       ['ni-draggable', BASE_TEN_TRADE_K_DRAGGABLE, 'first'],
       ['ni-pad__key', BASE_TEN_TRADE_K_PAD, 'answer-step'],
       ['ni-btt__box', BASE_TEN_TRADE_K_BOX, 'answer-step'],
@@ -167,6 +184,7 @@ export function touchExceptionFor(
       e.mode === screen.mode &&
       e.format === screen.format &&
       (e.templates === 'every' || e.templates.includes(screen.template)) &&
+      e.state === (screen.state ?? 'first') &&
       e.control === control,
   );
 }
@@ -188,8 +206,8 @@ export function touchFloorFor(screen: TouchScreen, control: string): number {
  * A screen known to break 06 §4 as measured on main at c3ce7248: a control, answer box or numeral
  * under its age mode's bar, or two controls closer than 12 px. 06 §4 excuses none of these, and
  * none may move into TOUCH_TARGET_EXCEPTIONS: this list only keeps an old defect from hiding a
- * new one until its owner fixes it. Every field is exact (viewport, age mode, template, the bar or
- * gap and its control or controls, each seed with its measured size). A listed seed that no
+ * new one until its owner fixes it. Every field is exact (viewport, age mode, template, screen
+ * state, the bar or gap and its control or controls, each seed with its measured size). A listed seed that no
  * longer breaks fails (remove it), a size more than KNOWN_DEFECT_SLACK_PX under the one recorded
  * fails, and anything not listed fails.
  */
@@ -206,6 +224,8 @@ export interface KnownTouchDefect {
   seeds: Readonly<Record<number, number>>;
   /** Who fixes it. */
   owner: string;
+  /** The screen state it is on: the item's first screen unless said (as TouchTargetException). */
+  state?: TouchTargetException['state'];
 }
 
 /** How much smaller than recorded a known defect may measure before it counts as worse. */
@@ -239,14 +259,24 @@ const numberPadK = (
  * Trading in kindergarten mode: the grade 1 fallback (64 px parts) also at 1024 × 768, where no
  * exception names it, and the 8 px between a trade button and the drop pad beside it at every
  * supported size. Seeds 1 to 9, measured on main at c3ce7248 (`touchExceptionsFit`'s trading
- * check plays them all and fails on any change).
+ * check plays them all, on the first screen and the answer step, and fails on any change). On
+ * the first screen unless `state` says the answer step.
  */
 const trading = (
   viewport: string,
   template: TemplateId,
   what: string,
   seeds: Readonly<Record<number, number>>,
-): KnownTouchDefect => ({ viewport, mode: 'k', template, what, seeds, owner: TRADING });
+  state?: 'answer-step',
+): KnownTouchDefect => ({
+  viewport,
+  mode: 'k',
+  template,
+  what,
+  seeds,
+  owner: TRADING,
+  ...(state ? { state } : {}),
+});
 
 /** These seeds, each at `px`. */
 const each = (seeds: readonly number[], px: number): Record<number, number> =>
@@ -264,7 +294,9 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
   // which found it; main measured it against 64 px).
   ...numberPadK('CNT.06.t3', { 6: 79.1 }),
   // The grade 1 fallback at 1024 × 768: the same parts as at 960 × 600, at 64 px (some pieces 70
-  // and 74), on the seeds whose arrangement does not fit there.
+  // and 74), on the seeds whose arrangement does not fit there: in one step (the pad beside the
+  // mat), or in two (the pad on the answer step) on MDA.07.t1, MDA.18.t2, MDA.21.t1 and MDA.03.t1's
+  // seed 3.
   trading('1024x768', 'MDA.03.t1', 'target ni-btn', each([1, 2, 3, 4, 6, 9], 64)),
   trading('1024x768', 'MDA.03.t1', 'target ni-draggable', {
     1: 64,
@@ -274,14 +306,17 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
     6: 70,
     9: 64,
   }),
-  trading('1024x768', 'MDA.03.t1', 'target ni-pad__key', each([1, 2, 3, 4, 6, 9], 64)),
+  trading('1024x768', 'MDA.03.t1', 'target ni-pad__key', each([1, 2, 4, 6, 9], 64)),
+  trading('1024x768', 'MDA.03.t1', 'target ni-btn', each([3], 64), 'answer-step'),
+  trading('1024x768', 'MDA.03.t1', 'target ni-pad__key', each([3], 64), 'answer-step'),
   trading('1024x768', 'MDA.05.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
   trading('1024x768', 'MDA.05.t1', 'target ni-draggable', each(SEEDS_1_TO_9, 64)),
   trading('1024x768', 'MDA.05.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
   trading('1024x768', 'MDA.07.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.07.t1', 'target ni-btt__box', each(SEEDS_1_TO_9, 64)),
   trading('1024x768', 'MDA.07.t1', 'target ni-draggable', each([2, 3, 4, 6, 7, 8, 9], 64)),
-  trading('1024x768', 'MDA.07.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
+  trading('1024x768', 'MDA.07.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64), 'answer-step'),
+  trading('1024x768', 'MDA.07.t1', 'target ni-btt__box', each(SEEDS_1_TO_9, 64), 'answer-step'),
+  trading('1024x768', 'MDA.07.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64), 'answer-step'),
   trading('1024x768', 'MDA.08.t1', 'target ni-btn', each([1, 2, 4, 6], 64)),
   trading('1024x768', 'MDA.08.t1', 'target ni-draggable', { 1: 74, 2: 70, 4: 64, 6: 74 }),
   trading('1024x768', 'MDA.08.t1', 'target ni-pad__key', each([1, 2, 4, 6], 64)),
@@ -293,12 +328,12 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
   trading('1024x768', 'MDA.17.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
   trading('1024x768', 'MDA.18.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
   trading('1024x768', 'MDA.18.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.18.t2', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.18.t2', 'target ni-btt__box', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.18.t2', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.21.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.21.t1', 'target ni-btt__box', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.21.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
+  ...(['MDA.18.t2', 'MDA.21.t1'] as const).flatMap((template) => [
+    trading('1024x768', template, 'target ni-btn', each(SEEDS_1_TO_9, 64)),
+    trading('1024x768', template, 'target ni-btn', each(SEEDS_1_TO_9, 64), 'answer-step'),
+    trading('1024x768', template, 'target ni-btt__box', each(SEEDS_1_TO_9, 64), 'answer-step'),
+    trading('1024x768', template, 'target ni-pad__key', each(SEEDS_1_TO_9, 64), 'answer-step'),
+  ]),
   // A trade button 8 px from the drop pad beside it, every seed, at every size played.
   ...(['960x600', '1024x768', '1280x800', '800x1280'] as const).flatMap((viewport) =>
     (
@@ -311,7 +346,7 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
 
 /** The known defect that names this miss on this screen and seed, if any. */
 export function knownTouchDefect(
-  screen: Pick<TouchScreen, 'viewport' | 'mode' | 'template'>,
+  screen: Pick<TouchScreen, 'viewport' | 'mode' | 'template' | 'state'>,
   seed: number,
   what: string,
 ): KnownTouchDefect | undefined {
@@ -320,6 +355,7 @@ export function knownTouchDefect(
       d.viewport === screen.viewport &&
       d.mode === screen.mode &&
       d.template === screen.template &&
+      (d.state ?? 'first') === (screen.state ?? 'first') &&
       d.what === what &&
       d.seeds[seed] !== undefined,
   );
@@ -327,7 +363,7 @@ export function knownTouchDefect(
 
 /** Whether a miss measured `px` is a known defect at no worse than its recorded size. */
 export function isKnownTouchDefect(
-  screen: Pick<TouchScreen, 'viewport' | 'mode' | 'template'>,
+  screen: Pick<TouchScreen, 'viewport' | 'mode' | 'template' | 'state'>,
   seed: number,
   what: string,
   px: number,

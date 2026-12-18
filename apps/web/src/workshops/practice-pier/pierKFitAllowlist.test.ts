@@ -36,8 +36,9 @@ const line = (e: {
   templates: readonly string[] | 'every';
   control: string;
   floorPx: number;
+  state: string;
 }) =>
-  `${e.viewport} ${e.mode} ${e.format} ${e.templates === 'every' ? 'every' : [...e.templates].sort().join(',')} ${e.control} ${e.floorPx}`;
+  `${e.viewport} ${e.mode} ${e.format} ${e.templates === 'every' ? 'every' : [...e.templates].sort().join(',')} ${e.control} ${e.state} ${e.floorPx}`;
 
 /** The rows of 06 §4's exceptions table, read as the list reads them. */
 function specRows(): string[] {
@@ -65,6 +66,8 @@ function specRows(): string[] {
         format: code(format)[0] ?? `? ${format}`,
         templates: /^every\b/i.test(templates ?? '') ? 'every' : code(templates),
         control: code(control)[0] ?? `? ${control}`,
+        // The answer step when the control's cell says so, else the item's first screen.
+        state: /answer step/i.test(control ?? '') ? 'answer-step' : 'first',
         floorPx: Number.parseFloat(floor ?? ''),
       }),
     );
@@ -98,7 +101,8 @@ describe('the touch-target exceptions (06 §4, #268)', () => {
       const key = line(e);
       expect(seen.has(key), `${key} listed twice`).toBe(false);
       seen.add(key);
-      expect(e.viewport).toBe('960x600');
+      expect(['960x600', '1024x600'], key).toContain(e.viewport);
+      if (e.viewport !== '960x600') expect(e.format, key).toBe('clock-read');
       expect(e.control, key).toMatch(/^ni-[a-z-]+(__[a-z-]+)?$/);
       expect(e.floorPx, key).toBeLessThan(TOUCH_TARGET_PX[e.mode]);
       expect(e.floorPx, key).toBeGreaterThanOrEqual(TOUCH_TARGET_PX['g1-up']);
@@ -133,16 +137,32 @@ describe('the touch-target exceptions (06 §4, #268)', () => {
   it('the same control at an adjacent viewport, or in portrait, is not excused', () => {
     for (const viewport of [
       '1024x768',
-      '1024x600',
+      '1024x640',
+      '1100x600',
+      '1280x600',
       '1280x800',
       '1440x900',
       '800x1280',
       '600x960',
+      '600x1024',
     ]) {
       expect(touchExceptionFor(screen({ viewport }), 'ni-pad__key'), viewport).toBeUndefined();
       expect(excusedTarget(screen({ viewport }), 'ni-pad__key', 78), viewport).toBe(false);
       expect(touchFloorFor(screen({ viewport }), 'ni-pad__key'), viewport).toBe(80);
     }
+  });
+
+  it('1024x600 excuses the clock’s keys only, not the trading screens that 960x600 excuses', () => {
+    const at = screen({ viewport: '1024x600' });
+    expect(touchExceptionFor(at, 'ni-pad__key')?.floorPx).toBe(78);
+    expect(excusedTarget(at, 'ni-pad__key', 77.4)).toBe(false);
+    expect(excusedTarget(screen({ viewport: '1024x600', mode: 'g1-up' }), 'ni-pad__key', 78)).toBe(
+      false,
+    );
+    const id = listed(tradeButtons)[0] as string;
+    const trade = screen({ viewport: '1024x600', format: 'base-ten-trade', template: id });
+    expect(touchExceptionFor(trade, 'ni-btn')).toBeUndefined();
+    expect(touchFloorFor(trade, 'ni-btn')).toBe(80);
   });
 
   it('the other age mode is not excused', () => {
@@ -160,6 +180,38 @@ describe('the touch-target exceptions (06 §4, #268)', () => {
     expect(
       excusedTarget(screen({ format: 'base-ten-trade', template: id }), 'ni-btt__pad', 64),
     ).toBe(false);
+  });
+
+  it('a row excuses its own screen state only: answer-step rows nothing on the first screen', () => {
+    const answerRows = TOUCH_TARGET_EXCEPTIONS.filter((e) => e.state === 'answer-step');
+    expect(answerRows.map((e) => e.control).sort()).toEqual([
+      'ni-btn',
+      'ni-btt__box',
+      'ni-pad__key',
+    ]);
+    for (const e of answerRows) {
+      // `ni-btn` has a row for each screen: the first screen's is its own row.
+      const firstRow = TOUCH_TARGET_EXCEPTIONS.find(
+        (o) => o.state === 'first' && o.format === e.format && o.control === e.control,
+      );
+      for (const id of listed(e)) {
+        const at = screen({ format: e.format, template: id });
+        expect(excusedTarget({ ...at, state: 'answer-step' }, e.control, 64), id).toBe(true);
+        expect(touchExceptionFor({ ...at, state: 'answer-step' }, e.control), id).toBe(e);
+        if (firstRow) {
+          expect(touchExceptionFor(at, e.control), id).toBe(firstRow);
+          continue;
+        }
+        expect(excusedTarget(at, e.control, 64), `${id} first screen`).toBe(false);
+        expect(excusedTarget({ ...at, state: 'first' }, e.control, 64), id).toBe(false);
+        expect(touchFloorFor(at, e.control), id).toBe(80);
+      }
+    }
+    const id = listed(tradeButtons)[0] as string;
+    const trade = screen({ format: 'base-ten-trade', template: id });
+    expect(excusedTarget(trade, 'ni-draggable', 64)).toBe(true);
+    expect(excusedTarget({ ...trade, state: 'answer-step' }, 'ni-draggable', 64)).toBe(false);
+    expect(excusedTarget({ ...screen(), state: 'answer-step' }, 'ni-pad__key', 78)).toBe(false);
   });
 
   it('another format, or another template of a listed format, at the same viewport is not excused', () => {
@@ -210,8 +262,9 @@ describe('the known touch defects are not exceptions (#268)', () => {
   it('each is exact: a real template, a named bar or gap, seeds with sizes, an owner', () => {
     const seen = new Set<string>();
     for (const d of KNOWN_TOUCH_DEFECTS) {
-      const key = `${d.viewport} ${d.mode} ${d.template} ${d.what}`;
+      const key = `${d.viewport} ${d.mode} ${d.template} ${d.state ?? 'first'} ${d.what}`;
       expect(seen.has(key), `${key} listed twice`).toBe(false);
+      expect([undefined, 'answer-step'], key).toContain(d.state);
       seen.add(key);
       expect(graph.templates[d.template], key).toBeDefined();
       expect(d.viewport, key).toMatch(/^\d+x\d+$/);
@@ -240,7 +293,13 @@ describe('the known touch defects are not exceptions (#268)', () => {
       if (d.what.startsWith('gap ')) continue;
       const control = d.what.split(' ')[1] as string;
       const format = graph.templates[d.template]?.format as ItemFormat;
-      const s: TouchScreen = { viewport: d.viewport, mode: d.mode, format, template: d.template };
+      const s: TouchScreen = {
+        viewport: d.viewport,
+        mode: d.mode,
+        format,
+        template: d.template,
+        ...(d.state ? { state: d.state } : {}),
+      };
       expect(touchExceptionFor(s, control), `${d.template} ${d.what} at ${d.viewport}`).toBe(
         undefined,
       );
@@ -256,7 +315,13 @@ describe('the known touch defects are not exceptions (#268)', () => {
     expect(isKnownTouchDefect(numberPad, 2, 'target ni-number', recorded)).toBe(true);
     expect(isKnownTouchDefect(numberPad, 2, 'target ni-number', recorded - 1)).toBe(true);
     expect(isKnownTouchDefect(numberPad, 2, 'target ni-number', recorded - 1.1)).toBe(false);
-    // Another seed, template, bar, control, mode or viewport is not known.
+    // Another screen state, seed, template, bar, control, mode or viewport is not known.
+    expect(
+      isKnownTouchDefect({ ...numberPad, state: 'answer-step' }, 2, 'target ni-number', recorded),
+    ).toBe(false);
+    expect(
+      isKnownTouchDefect({ ...numberPad, state: 'first' }, 2, 'target ni-number', recorded),
+    ).toBe(true);
     expect(isKnownTouchDefect(numberPad, 1, 'target ni-number', recorded)).toBe(false);
     expect(
       isKnownTouchDefect({ ...numberPad, template: 'MUL.18.t1' }, 2, 'target ni-number', recorded),
@@ -285,6 +350,15 @@ describe('the known touch defects are not exceptions (#268)', () => {
     expect(touchFloorFor(s, 'ni-btn')).toBe(80);
     expect(isKnownTouchDefect(s, 1, 'target ni-btn', 64)).toBe(true);
     expect(knownTouchDefect(s, 1, 'target ni-btn')?.owner).toMatch(/trading layout/);
+    // Each on its own screen: MDA.07.t1's answer boxes are on its answer step, not the first.
+    const two = { ...s, template: 'MDA.07.t1' } as const;
+    expect(isKnownTouchDefect({ ...two, state: 'answer-step' }, 1, 'target ni-btt__box', 64)).toBe(
+      true,
+    );
+    expect(isKnownTouchDefect(two, 1, 'target ni-btt__box', 64)).toBe(false);
+    expect(isKnownTouchDefect({ ...two, state: 'answer-step' }, 2, 'target ni-draggable', 64)).toBe(
+      false,
+    );
     // The gap is known at the size measured, and only between those two controls.
     const pv = { viewport: '960x600', mode: 'k', template: 'PV.04.t2' } as const;
     expect(isKnownTouchDefect(pv, 1, 'gap ni-btn ni-btt__pad', 8)).toBe(true);

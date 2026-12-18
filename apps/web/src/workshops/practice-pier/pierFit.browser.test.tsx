@@ -321,22 +321,24 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
         continue;
       }
       const found: string[] = [];
+      // The run's seeds and every seed a known touch defect records here (#268).
+      const seeds = seedsFor(template.id, viewport, ageModeOf(template));
       for (const d of KNOWN_TOUCH_DEFECTS) {
         if (d.template !== template.id || d.viewport !== viewport) continue;
         if (d.mode !== ageModeOf(template) || d.what.startsWith('gap ')) continue;
-        for (const seed of SEEDS) {
+        for (const seed of seeds) {
           if (d.seeds[seed] !== undefined && !knownMisfit(template.id, seed, viewport))
             knownDue.push(`${d.template} seed ${seed}: ${d.what}`);
         }
       }
-      for (const seed of SEEDS) {
+      for (const seed of seeds) {
         // A seed known not to fit is checked below, in every run.
         if (knownMisfit(template.id, seed, viewport)) continue;
         const item = engine.generateItem(template, seed);
         show(item, ageModeOf(template));
         const misfit = await measure(template.id);
         if (!misfit.includes(FALLBACK)) checkBars(template, seed, item);
-        if (misfit.length > 0) found.push(...(SEEDS.length > 1 ? [`seed ${seed}`] : []), ...misfit);
+        if (misfit.length > 0) found.push(...(seeds.length > 1 ? [`seed ${seed}`] : []), ...misfit);
       }
       if (SHOTS.includes(template.id)) {
         await page.screenshot({ path: `__fit__/${template.id}-${viewport}.png` });
@@ -375,8 +377,9 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
       const template = content.store.graph.templates[e.template];
       if (e.at !== viewport || !template) continue;
       if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
+      const played = seedsFor(template.id, viewport, ageModeOf(template));
       for (const seed of e.seeds) {
-        if (SEEDS.includes(seed)) continue;
+        if (played.includes(seed)) continue;
         const item = engine.generateItem(template, seed);
         show(item, ageModeOf(template));
         await measure(template.id);
@@ -455,6 +458,22 @@ function screenMisses(
   ];
 }
 
+/**
+ * The seeds a sweep plays on a template at a viewport in an age mode: the run's (SEEDS), and every
+ * seed KNOWN_TOUCH_DEFECTS records for it there (its sizes, not its gaps: the trading check's), so
+ * that every run, whatever its seeds, finds an entry that holds again or got worse (#268).
+ */
+function seedsFor(templateId: string, viewport: string, mode: AgeMode): number[] {
+  const recorded = KNOWN_TOUCH_DEFECTS.filter(
+    (d) =>
+      d.template === templateId &&
+      d.viewport === viewport &&
+      d.mode === mode &&
+      !d.what.startsWith('gap '),
+  ).flatMap((d) => Object.keys(d.seeds).map(Number));
+  return [...new Set([...SEEDS, ...recorded])].sort((a, b) => a - b);
+}
+
 /** A finding of a bar (`target 68.4 px (ni-number)`) as the known defects name it, with its size. */
 function barMiss(finding: string): { what: string; px: number } | null {
   const m = /^(target|box|numeral) ([\d.]+) px \((.+)\)$/.exec(finding);
@@ -500,16 +519,18 @@ describe.each(K_SWEEP_VIEWPORTS)(
           );
           // On the pier's own allowlist at this landscape size (both modes): checked there.
           if (fitAllowance(template, viewport)) continue;
+          // The run's seeds and every seed a known touch defect records here (#268).
+          const seeds = seedsFor(template.id, viewport, 'k');
           for (const d of KNOWN_TOUCH_DEFECTS) {
             if (d.template !== template.id || d.viewport !== viewport || d.mode !== 'k') continue;
             // Gaps are not this sweep's to measure: the trading check's (touchExceptionsFit).
             if (d.what.startsWith('gap ')) continue;
-            for (const seed of SEEDS) {
+            for (const seed of seeds) {
               if (d.seeds[seed] !== undefined)
                 knownDue.push(`${d.template} seed ${seed}: ${d.what}`);
             }
           }
-          for (const seed of SEEDS) {
+          for (const seed of seeds) {
             const item = engine.generateItem(template, seed);
             show(item, 'k');
             const misfit = await measure(template.id);

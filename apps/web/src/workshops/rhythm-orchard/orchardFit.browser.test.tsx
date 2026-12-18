@@ -10,9 +10,10 @@
 // clipped, at rest or in motion, and its fruit never meets a building. Reviews of other skills
 // that a W12 request may hold are number-pad items the pier's own sweep checks in the same room.
 //
-// Allowances: none of its own. The pier's kindergarten allowances for these templates (MUL.09.t1
-// seed 9 and MUL.17.t1 seed 3 at 960 × 600: answer boxes of 74.1 px) stay named here with the
-// pier's numbers, so the two lists never drift apart. Runs in `stories (fit A)` (ci.yml FIT_SPLIT).
+// Allowances: none of its own. The pier's known touch defects for these templates (MUL.09.t1
+// seed 9 and MUL.17.t1 seed 3 at 960 × 600: the number-pad answer at 74.1 px, not exceptions, #268)
+// stay named here with the pier's numbers, so the two lists never drift apart; those seeds are
+// played here too, and each excuses only the number keys it names (`target ni-number`). Runs in `stories (fit A)` (ci.yml FIT_SPLIT).
 
 import * as engine from '@number-island/engine';
 import type {
@@ -244,13 +245,21 @@ function roomMisfits(stage: HTMLElement): string[] {
   return out;
 }
 
-/** The smallest button in the room, px (its shorter side). */
-function smallestTarget(stage: HTMLElement): number {
-  const sizes = [...stage.querySelectorAll<HTMLElement>('button')]
-    .map((el) => el.getBoundingClientRect())
-    .filter((r) => r.width > 1 && r.height > 1)
-    .map((r) => Math.min(r.width, r.height));
-  return sizes.length > 0 ? Math.min(...sizes) : Infinity;
+/**
+ * The buttons in the room by their first class (`ni-number`, `ni-btn`; `button` without one),
+ * each with the smallest shorter side of its kind, px. By kind, so a known defect that names the
+ * pad's number keys never excuses another button (#268).
+ */
+function buttonSizes(stage: HTMLElement): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const el of stage.querySelectorAll<HTMLElement>('button')) {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1) continue;
+    const kind = el.getAttribute('class')?.split(' ')[0] || 'button';
+    const px = Math.min(r.width, r.height);
+    out.set(kind, Math.min(px, out.get(kind) ?? Number.POSITIVE_INFINITY));
+  }
+  return out;
 }
 
 /** No number, operator or "=" anywhere in the band (the tray's own label counts, and is not drawn). */
@@ -286,20 +295,32 @@ function hosted(): ItemTemplate[] {
 }
 
 /** Of a template's first 40 seeds: seed 1, and the seeds of its smallest and largest item. */
-function sizesOf(template: ItemTemplate): GeneratedItem[] {
+function sizesOf(template: ItemTemplate, also: readonly number[] = []): GeneratedItem[] {
   const items = Array.from({ length: 40 }, (_, i) => engine.generateItem(template, i + 1));
   const weight = (it: GeneratedItem) => JSON.stringify(it.widget).length;
   const sorted = [...items].sort((a, b) => weight(a) - weight(b));
-  const picks = [items[0], sorted[0], sorted.at(-1)] as GeneratedItem[];
+  const picks = [
+    items[0],
+    sorted[0],
+    sorted.at(-1),
+    ...also.map((seed) => items[seed - 1]),
+  ] as GeneratedItem[];
   return picks.filter((it, i) => it && picks.findIndex((p) => p?.seed === it.seed) === i);
 }
 
+/** The seeds the pier records a known touch defect on for this template here (#268): played too. */
+const knownSeeds = (id: TemplateId, at: KFitViewport): number[] =>
+  KNOWN_TOUCH_DEFECTS.filter(
+    (d) => d.template === id && d.viewport === at && d.mode === 'k' && !d.what.startsWith('gap '),
+  ).flatMap((d) => Object.keys(d.seeds).map(Number));
+
 /**
- * Whether the pier records this item's smallest button, `px`, as a known touch defect in
- * kindergarten mode (its number-pad key, `target ni-number`), at no more than 1 px under its size.
+ * Whether the pier records this item's buttons of one kind, `px` at their smallest, as a known touch
+ * defect in kindergarten mode (`target <kind>`: the number-pad keys, `target ni-number`), at no
+ * more than 1 px under its size. Only the kind it names: a Check or Home button stays at 80 px.
  */
-const kKnownSmall = (id: TemplateId, seed: number, at: KFitViewport, px: number) =>
-  isKnownTouchDefect({ viewport: at, mode: 'k', template: id }, seed, 'target ni-number', px);
+const kKnownSmall = (id: TemplateId, seed: number, at: KFitViewport, kind: string, px: number) =>
+  isKnownTouchDefect({ viewport: at, mode: 'k', template: id }, seed, `target ${kind}`, px);
 
 describe('the Rhythm Orchard’s allowances (#33 W12)', () => {
   it('names exactly the pier’s known touch defects for its templates, and no allowance', () => {
@@ -350,16 +371,19 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
         ).toBe(true);
       const failing: string[] = [];
       for (const template of templates) {
-        for (const item of sizesOf(template)) {
+        const known = ageMode === 'k' ? knownSeeds(template.id, viewport) : [];
+        for (const item of sizesOf(template, known)) {
           const what = `${template.id} seed ${item.seed} (${ageMode})`;
           show(item, ageMode);
           const pier = await settle(what);
           const pierRoom = `${pier.clientWidth}x${pier.clientHeight}`;
           const misfit: string[] = roomMisfits(pier);
-          const small = smallestTarget(pier);
-          const allowed = ageMode === 'k' && kKnownSmall(template.id, item.seed, viewport, small);
-          if (small < TARGET[ageMode] - 0.5 && !allowed)
-            misfit.push(`a target ${Math.round(small)} px (under ${TARGET[ageMode]})`);
+          for (const [kind, px] of buttonSizes(pier)) {
+            if (px >= TARGET[ageMode] - 0.5) continue;
+            if (ageMode === 'k' && kKnownSmall(template.id, item.seed, viewport, kind, px))
+              continue;
+            misfit.push(`a target ${Math.round(px)} px (${kind}, under ${TARGET[ageMode]})`);
+          }
           // Before an answer: the one fruit waits on the tree; nothing said.
           show(item, ageMode, { given: null, made: 2 });
           await settle(what);

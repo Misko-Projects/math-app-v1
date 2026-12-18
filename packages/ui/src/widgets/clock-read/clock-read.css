@@ -23,17 +23,27 @@
  * wide, too wide beside the face and the answer (896 of 834 px) and too tall under the answer
  * (368+ of 366 px). So this pad keeps 78 px keys here (the owner's named exception for this pad at
  * 960 × 600, 06 §4): 4 × 82 + 3 × 12 = 364 px tall, and 284 + 232 + 258 px with two 24 px gaps =
- * 822 of 834 px wide. Only where the area is shorter than the 80 px pad (`data-pad-tight`, the
- * widget's K_PAD_TALL_PX, 372 px): a taller landscape area that is not roomy (1024 × 768) holds
- * the pad at 80 px. Every other target, the boxes and Check, stays 80 px.
+ * 822 of 834 px wide. The widget chooses (`kClockPadFit`): 78 px keys (`data-pad-tight`) only where
+ * neither the 3 × 4 pad nor the 4 × 3 pad fits at 80 px beside the face and the answer, even with
+ * the row's gaps at 06 §4's 12 px (`data-pad-close`, 960 × 640); a taller and wider area
+ * (1024 × 768) holds the 3 × 4 pad at 80 px, a short wide one (1100 × 600, `data-pad-wide`) the
+ * 4 × 3 pad at 80 px. Every other target, the boxes and Check, stays 80 px.
  */
 @media (orientation: landscape) {
   [data-age-mode="k"] .ni-cread[data-input="digital-pad"]:not([data-roomy="true"]) {
     column-gap: 24px;
   }
+  [data-age-mode="k"]
+    .ni-cread[data-input="digital-pad"][data-pad-close="true"]:not([data-roomy="true"]) {
+    column-gap: 12px;
+  }
   [data-age-mode="k"] .ni-cread[data-input="digital-pad"][data-pad-tight="true"] .ni-padarea {
     --target-min: 78px;
   }
+}
+/* The 4 × 3 pad in the compact pad area: four columns of the minimum target (kit pad-entry). */
+.ni-cread .ni-padarea--compact .ni-pad[data-shape="4x3"] {
+  grid-template-columns: repeat(4, var(--target-min));
 }
 .ni-cread__face {
   position: relative;
