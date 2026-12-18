@@ -190,6 +190,34 @@ export function rememberRoom(rooms: Map<number, Size>, room: Size): void {
 }
 
 /**
+ * Whether an item's plans fit: the board at its floor for a step that builds (or places a split
+ * line), and a legible picture beside its answer control for a step that asks.
+ */
+export function plansFit(mode: ArrayMode, p: { plan: WorkPlan; askPlan: AskPlan }): boolean {
+  const asks = mode === 'read' || mode === 'split';
+  return (
+    (mode === 'read' || p.plan.fits) && (!asks || (p.askPlan.fits && p.askPlan.picture !== null))
+  );
+}
+
+/**
+ * The room to plan for: the kept room (`keptPlanRoom`), unless the reserve costs the item a layout
+ * that the measured room holds (#266 review: in kindergarten at 960 × 610 the 8 px reserve ruled
+ * out the pad that leaves a 9 × 9 split array its picture). Then the measured room, kept the same
+ * way: a taller bar then re-plans, which beats an answer step without its array.
+ */
+export function chooseRoom(
+  kept: Size | null,
+  room: Size,
+  reserve: number,
+  fits: (r: Size) => boolean,
+): Size {
+  const r = keptPlanRoom(kept, room, reserve);
+  if (r.h < room.h && !fits(r) && fits(room)) return { w: room.w, h: room.h };
+  return r;
+}
+
+/**
  * The build step in portrait: the board across the room's width at the top, the work pad (and its
  * note) under it, and the step's action (Check, or Next before a split's answer) on its own row,
  * centred under the pad. The cells get what the width and the height left under the pad allow,

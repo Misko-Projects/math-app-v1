@@ -7,6 +7,7 @@ import {
   type ArrayShape,
   askPlanFor,
   barReserve,
+  chooseRoom,
   columnX,
   cornerPath,
   isPortrait,
@@ -14,6 +15,7 @@ import {
   MAX_PITCH,
   MIN_PITCH,
   picturePlan,
+  plansFit,
   portraitActionsWidth,
   portraitAskPlan,
   portraitWorkPlan,
@@ -196,6 +198,47 @@ describe('array-build layout in portrait (800 × 1280, #266)', () => {
     const b = BUTTON['g1-up'];
     expect(portraitActionsWidth(b, 1)).toBe(b.w);
     expect(portraitActionsWidth(b, 2)).toBeGreaterThan(3 * b.w);
+  });
+});
+
+describe('array-build: the reserve never costs a layout the room holds (#266 review)', () => {
+  // MUL.07.t2's largest split, 9 × 9 on its 10 × 10 board, answered in kindergarten at 960 × 610:
+  // the pier leaves the widget 858 × 376 on the answer step.
+  const split: ArrayShape = { mode: 'split', maxRows: 10, maxCols: 10, rows: 9, cols: 9 };
+  const max = arrayAnswerMax({ maxRows: 10, maxCols: 10 });
+  const k = BUTTON.k;
+  const plans = (r: { w: number; h: number }) => ({
+    plan: workPlan(split, buildRoom(r, k), 'k'),
+    askPlan: askPlanFor(split, max, r, k, 'k'),
+  });
+  const fits = (r: { w: number; h: number }) => plansFit('split', plans(r));
+
+  it('the measured room is planned when the kept one would leave no picture', () => {
+    const room = { w: 858, h: 376 };
+    const reserve = barReserve(false, false);
+    expect(fits({ w: 858, h: 376 - reserve }), 'the kept room leaves no picture').toBe(false);
+    const chosen = chooseRoom(null, room, reserve, fits);
+    expect(chosen).toEqual(room);
+    expect(plans(chosen).askPlan.picture).not.toBeNull();
+    // Where the kept room fits, it is the plan, as before.
+    const roomy = { w: 858, h: 460 };
+    expect(chooseRoom(null, roomy, reserve, fits)).toEqual({ w: 858, h: 460 - reserve });
+  });
+
+  it('a room that holds nothing keeps the kept room (the fit check says so)', () => {
+    const tiny = { w: 300, h: 200 };
+    expect(chooseRoom(null, tiny, 8, fits)).toEqual({ w: 300, h: 192 });
+  });
+
+  it('plansFit asks for the board where the item builds and the picture where it asks', () => {
+    const r = { w: 858, h: 460 };
+    const p = plans(r);
+    expect(plansFit('split', p)).toBe(true);
+    const none = { ...p, askPlan: { ...p.askPlan, picture: null } };
+    expect(plansFit('split', none)).toBe(false);
+    expect(plansFit('build-dims', none)).toBe(true);
+    expect(plansFit('read', none)).toBe(false);
+    expect(plansFit('build-dims', { ...p, plan: { ...p.plan, fits: false } })).toBe(false);
   });
 });
 

@@ -105,6 +105,14 @@ const all = <T extends HTMLElement = HTMLElement>(sel: string) => [
 const padButton = (dir: string) => q<HTMLButtonElement>(`[data-cue="pad-${dir}"] button`);
 /** The step's action button (`check`, `next`, `back`). */
 const action = (cue: string) => q<HTMLButtonElement>(`.ni-steps [data-cue="${cue}"] button`);
+/** The screen's top bar (the prompt, and the hint after a miss). */
+const topBar = () => {
+  const el = document.querySelector('[data-testid="pier"] header');
+  if (!el) throw new Error('no top bar');
+  return el.getBoundingClientRect();
+};
+/** Templates whose longest hint, in grade 1+ portrait, takes the bar more lines than its prompt. */
+const HINT_GROWS: readonly string[] = ['MUL.07.t2', 'MUL.08.t2', 'MUL.18.t1', 'PUZ.08.t1'];
 /** The widget's area: the stage's content box (inside its padding), as the widget measures it. */
 const roomOf = () => {
   const stage = stageEl() as HTMLElement;
@@ -655,12 +663,14 @@ describe(`portrait fit at ${PORTRAIT_VIEWPORT}, array-build on every seed (#266)
           const c: FitCase = { template, seed, mode, viewport: PORTRAIT_VIEWPORT };
           let tried = '';
           let before: Drawn | null = null;
+          let barBefore = 0;
           const { item, bubble, m, response } = await checkAfterMiss(c, async () => {
             const it0 = itemOf(c);
             await wrongTry(template, it0);
             tried = widgetState();
             const cfg = configOf(it0);
             before = drawn(builds(cfg) ? cfg.maxRows : (cfg.rows ?? 1));
+            barBefore = topBar().height;
           });
           const cfg = configOf(item);
           expect(response && checkResponse(item, response).correct, `${at}: a wrong try`).toBe(
@@ -679,7 +689,22 @@ describe(`portrait fit at ${PORTRAIT_VIEWPORT}, array-build on every seed (#266)
           ).not.toBeNull();
           expect(bubble?.clippedPx ?? 0, `${at}: the bubble whole`).toBe(0);
           expect(bubble?.wordsClippedPx ?? 0, `${at}: the line whole`).toBe(0);
-          if (bubble && bubble.text !== '') expect(bubble.text, at).toBe(bubble.expected);
+          if (mode === 'g1-up') {
+            // Grade 1 and up shows the hint's words: they must be there, and be the line planned.
+            expect(bubble, `${at}: the hint's bubble`).not.toBeNull();
+            expect(bubble?.text ?? '', `${at}: the hint's words shown`).not.toBe('');
+            expect(bubble?.text, `${at}: the words planned`).toBe(bubble?.expected);
+            // Where the longest hint wraps to more lines than the prompt (the case the bar's
+            // reserve is for), the bar did grow: the board above was really pushed by a hint.
+            if (HINT_GROWS.includes(template)) {
+              expect(
+                topBar().height - barBefore,
+                `${at}: the bar grew with the hint`,
+              ).toBeGreaterThan(0.5);
+            }
+          } else if (bubble && bubble.text !== '') {
+            expect(bubble.text, at).toBe(bubble.expected);
+          }
           expectPortraitColumn(at);
         }
       }
@@ -976,6 +1001,66 @@ describe.runIf(SEEDS.includes(1))(
           }
         }
       }
+    });
+
+    // Review round 1: at 960 × 600 in kindergarten the picture's Check sits beside the short pad's
+    // keys (inside the entry); in portrait it is a row of its own under them. The button is another
+    // node after the turn (another parent), so focus must follow it: the same action, focused, and
+    // the digit typed, after each turn. A key does not change parents: it keeps its node.
+    it.for(['check', 'key'] as const)(
+      'rotation from 960x600 in kindergarten keeps focus on the %s of a picture to read (MUL.03.t2 5 × 5)',
+      async (focus) => {
+        const template = 'MUL.03.t2';
+        const seed = seedAsking(template, 5, 5);
+        const seen: string[] = [];
+        const r = await checkRotation(
+          { template, seed, mode: 'k' },
+          async () => {
+            await enterNumber(template, 2);
+            if (focus === 'check') action('check').focus();
+          },
+          {
+            from: '960x600',
+            each: (viewport) => {
+              const active = document.activeElement as HTMLElement | null;
+              const at = active?.matches('.ni-pad__key')
+                ? `key ${active.dataset.key}`
+                : (active?.closest<HTMLElement>('[data-cue]')?.dataset.cue ?? 'none');
+              seen.push(`${viewport}: ${at} ${q('.ni-entry__display').textContent}`);
+            },
+          },
+        );
+        // Check may change node with its parent; the state, the digit and the focused control may not.
+        const lost = focus === 'check' ? r.lost.filter((l) => !l.includes('focus moved')) : r.lost;
+        expect(lost).toEqual([]);
+        for (const { viewport, m } of r.m) expect(findings(m), viewport).toEqual([]);
+        const on = focus === 'check' ? 'check' : 'key 2';
+        expect(seen).toEqual([
+          `960x600: ${on} 2`,
+          `${PORTRAIT_VIEWPORT}: ${on} 2`,
+          `960x600: ${on} 2`,
+        ]);
+      },
+    );
+
+    // Review round 1: the bar's reserve for kindergarten's Next must never cost a layout the room
+    // holds. At 960 × 610 the split's answer step for 9 × 9 fits the measured room but not the room
+    // less the reserve: the picture is drawn, every counter of it.
+    it('at 960 x 610 in kindergarten the answer step of the largest split (MUL.07.t2 9 × 9) draws its picture', async () => {
+      const template = 'MUL.07.t2';
+      const seed = seedAsking(template, 9, 9);
+      const at = `${template} seed ${seed} k at 960x610`;
+      const { item } = await renderCase({ template, seed, mode: 'k', viewport: '960x610' });
+      await splitTo(template, 1);
+      await press(template, action('next'));
+      const m = measureScreen(stageEl(), item, 'k');
+      expect(widget()?.dataset.step, at).toBe('ask');
+      const d = drawn(9);
+      expectCount(d, 9, 9, at);
+      expectFloor(m, d, at);
+      expectFits(m, at);
+      expect(findings(m), at).toEqual([]);
+      expectTargetsAndGaps('k', at);
     });
   },
 );
