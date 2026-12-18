@@ -13,6 +13,15 @@ export interface StartBounds {
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /**
+ * Binary floating point puts an exact quotient a hair under its whole number (663 / 11.05 is
+ * 59.999…, 726 / 80 × 1000 − 1000 is 8074.999…): rounding down allows for that much.
+ */
+const EPS = 1e-6;
+
+/** Whole px a unit when `units` unit lengths share `span` px: floored, but never a hair short. */
+export const fitPx = (span: number, units: number): number => Math.floor(span / units + EPS);
+
+/**
  * The bounds for a unit `unitPx` long in a zone `zoneW` px long (its content box). Stacked, the
  * zone keeps `leadPx` before the start and a unit may start there (never before -1, the engine's
  * floor); in landscape, a start before the line is left as on main.
@@ -23,9 +32,10 @@ export function startBounds(
   leadPx: number,
   stacked: boolean,
 ): StartBounds {
-  const hi = Math.floor((zoneW / unitPx - 1) * 1000) / 1000;
+  // In thousandths: the distance scaled before dividing, then rounded inwards (allowing for EPS).
+  const hi = (Math.floor((zoneW * 1000) / unitPx + EPS) - 1000) / 1000;
   const lo = stacked
-    ? Math.max(-1, Math.ceil((-leadPx / unitPx) * 1000) / 1000)
+    ? Math.max(-1, Math.ceil((-leadPx * 1000) / unitPx - EPS) / 1000)
     : Number.NEGATIVE_INFINITY;
   return { lo, hi };
 }

@@ -55,7 +55,7 @@ import {
 import { LengthNumeral, lengthParts, lengthWords } from '../kit/lengthText';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
-import { clampStart, endToEndFits, startBounds } from './zoneStart';
+import { clampStart, endToEndFits, fitPx, startBounds } from './zoneStart';
 import './measure-length.css';
 
 /**
@@ -270,9 +270,11 @@ export function MeasureLengthWidget({
           Math.min(
             rowBudget,
             scaleCap,
-            Math.floor(
-              trackW /
-                (Math.max(cubes + maxSize, reachRight) + Math.max(lead * maxSize, reachLeft)),
+            // fitPx: a unit laid to end exactly at the zone's end never floors the scale a px
+            // short (zoneStart.ts, #261 review).
+            fitPx(
+              trackW,
+              Math.max(cubes + maxSize, reachRight) + Math.max(lead * maxSize, reachLeft),
             ),
           ),
         )
@@ -281,13 +283,13 @@ export function MeasureLengthWidget({
             // 16 px a unit at least, unless units already laid past the rows need less to fit
             // (a row laid in the longer landscape zone, after a turn of the tablet).
             reachRight > whole + 1
-              ? Math.min(16, Math.floor(trackW / (reachRight + Math.max(lead, reachLeft))))
+              ? Math.min(16, fitPx(trackW, reachRight + Math.max(lead, reachLeft)))
               : 16,
             Math.min(
               96,
               config.unit === 'cube' ? rowBudget : config.unit === 'shell' ? 2 * rowBudget : 96,
               scaleCap,
-              Math.floor(trackW / (Math.max(whole + 1, reachRight) + Math.max(lead, reachLeft))),
+              fitPx(trackW, Math.max(whole + 1, reachRight) + Math.max(lead, reachLeft)),
             ),
           )
         : 0;

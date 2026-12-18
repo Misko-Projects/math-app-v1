@@ -744,6 +744,18 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
+    it('a unit laid to end exactly at the zone’s end leaves the scale as it was (a 10-unit vine in a 915 px area, K: 60 px a unit, 663 px of track)', async () => {
+      // The review's case: the start that ends the unit exactly at the track's end divides back to
+      // just under 60 in binary floating point unless the scale allows for it.
+      const seed = Array.from({ length: 60 }, (_, i) => i + 1).find(
+        (s) => objectUnits(configOf(itemOf({ template: 'MEA.02.t1', seed: s }))) === 10,
+      );
+      expect(seed, 'a MEA.02.t1 seed with a 10-unit object').toBeDefined();
+      expect(await edgeTapScaleIssues('1017x800', [['MEA.02.t1', 'k', seed as number]])).toEqual(
+        [],
+      );
+    });
+
     it.for(['960x600', '1280x800'] as const)(
       'at %s in both modes: the piles beside the measure, Check beside the keys, everything fits',
       async (viewport) => {

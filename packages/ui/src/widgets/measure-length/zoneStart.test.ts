@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampStart, endToEndFits, startBounds } from './zoneStart';
+import { clampStart, endToEndFits, fitPx, startBounds } from './zoneStart';
 
 describe('measure-length start bounds (#261 review)', () => {
   // A 54 px unit in a zone 653 px long: a unit starting at 11.092 ends at 653 - 0.03 px.
@@ -28,6 +28,21 @@ describe('measure-length start bounds (#261 review)', () => {
     expect(land.lo).toBe(Number.NEGATIVE_INFINITY);
     expect(clampStart(-0.8, land, false)).toBe(-0.8);
     expect(clampStart(11.5, land, false)).toBe(11.092);
+  });
+
+  it('a unit that ends exactly at the zone’s end fits: 80 px units in a 726 px zone take 8.075, not 8.076', () => {
+    // (726 / 80 - 1) * 1000 is 8074.999… in binary floating point.
+    const land = startBounds(726, 80, 0, false);
+    expect(land.hi).toBe(8.075);
+    expect(endToEndFits(8.075, land)).toBe(true);
+    expect(endToEndFits(8.076, land)).toBe(false);
+  });
+
+  it('the scale is never floored a px short: a unit laid to end exactly at 663 px keeps 60 px a unit', () => {
+    // 663 / (10.05 + 1) is 59.999… in binary floating point.
+    expect(fitPx(663, 10.05 + 1)).toBe(60);
+    expect(fitPx(663, 11)).toBe(60);
+    expect(fitPx(663, 11.06)).toBe(59);
   });
 
   it('stacked, never before -1 (the engine floor), however long the lead', () => {
