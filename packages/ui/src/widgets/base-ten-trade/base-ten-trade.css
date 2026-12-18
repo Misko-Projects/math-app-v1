@@ -446,6 +446,18 @@
     var(--color-wood);
 }
 /*
+ * A focused trade button's strip stands over the columns beside it (their headers and bodies are at
+ * z-index 1): the button's focus ring reaches 8 px past the strip into each column, and the column
+ * after the strip in the DOM painted over the ring's right side (#263, evidence round 2, T02, T04).
+ * Only while that ring shows (a pointer's tap focuses no ring), so the strips are drawn as before
+ * otherwise.
+ */
+.ni-btt__strip:has(:focus-visible) {
+  position: relative;
+  z-index: 2;
+}
+
+/*
  * Portrait's trade row (#263, layout.ts tradeRowHeight): the columns take the mat's width, SEAM
  * apart (the grid's column gap shows the wood), and the trade buttons stand over the headers, each
  * pair side by side and centred on the seam between the two columns it trades (tradePairLefts).

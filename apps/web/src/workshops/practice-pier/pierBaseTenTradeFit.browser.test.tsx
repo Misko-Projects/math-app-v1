@@ -22,7 +22,7 @@ import {
   type WidgetDemo,
 } from '@number-island/ui';
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { PlayItemScreen } from '../play/PlayScreen';
 import {
   CONTROLS,
@@ -1333,6 +1333,48 @@ function showWithDemo(item: GeneratedItem, ageMode: AgeMode, demo: WidgetDemo) {
 }
 
 /** A case's item (the harness's own generator: seed and template, no difficulty target). */
+/**
+ * Whether the focus ring's band (outline-offset 4 px, 4 px wide) is `color` on the left and on the
+ * right of `r`, read from a screenshot of the page: at five heights down the middle half of each
+ * side, some pixel of the band within 40 of the ring's colour in every channel.
+ */
+async function inkAt(base64: string, r: DOMRect, color: string) {
+  const img = new Image();
+  img.src = `data:image/png;base64,${base64}`;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  g.drawImage(img, 0, 0);
+  const scale = img.naturalWidth / window.innerWidth;
+  const want = (color.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  const off: string[] = [];
+  // The test page may be drawn scaled (the runner fits it in its window), so the band's pixels
+  // are read across it, 3 to 9 px off the button, and the one nearest the ring's colour counts.
+  const near = (p: Uint8ClampedArray) => Math.max(...want.map((w, k) => Math.abs((p[k] ?? 0) - w)));
+  const side = (from: number, to: number, name: string) => {
+    let ok = true;
+    for (let i = 0; i < 5; i++) {
+      const y = Math.round((r.top + r.height * (0.25 + i / 8)) * scale);
+      const x0 = Math.floor(from * scale);
+      const x1 = Math.ceil(to * scale);
+      const row = g.getImageData(x0, y, x1 - x0 + 1, 1).data;
+      let best = 255;
+      for (let x = 0; x <= x1 - x0; x++)
+        best = Math.min(best, near(row.subarray(4 * x, 4 * x + 3)));
+      if (best > 40) {
+        ok = false;
+        off.push(`${name} ${Math.round(y / scale - r.top)}: nearest ${best} off`);
+      }
+    }
+    return ok;
+  };
+  const left = side(r.left - 9, r.left - 3, 'left');
+  const right = side(r.right + 3, r.right + 9, 'right');
+  return { left, right, say: `want ${color}; ${off.slice(0, 3).join('; ')}` };
+}
+
 function itemOfCase(template: string, seed: number): GeneratedItem {
   return engine.generateItem(content.store.graph.templates[template] as ItemTemplate, seed);
 }
@@ -1433,6 +1475,64 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     expect(answered, 'answer steps played').toBeGreaterThanOrEqual(5);
     expect(bad).toEqual([]);
   });
+  it('landscape: a trade button’s focus ring is drawn whole on both sides, in both strips', {
+    timeout: 120_000,
+  }, async () => {
+    // Evidence round 2 (T02, T04): the column after a strip in the DOM painted over the right side
+    // of a focused trade button's ring. The screen is read back as pixels: on each side of every
+    // trade button the keyboard focuses, the ring's band (4 px wide, 4 px off the button) is ink.
+    // At 1280 × 800: 791 + 199 in kindergarten before the join (both splits offered) and after it
+    // (T04's state), a regroup offering the tens' group (PV.14.t2) and one in grade 1 offering the
+    // ones' (PV.15.t3): every trade button of both strips is focused at least once.
+    const bad: string[] = [];
+    let rings = 0;
+    const read = new Set<string>();
+    for (const [template, seed, mode, join] of [
+      ['MDA.07.t1', 114, 'k', false],
+      ['MDA.07.t1', 114, 'k', true],
+      ['PV.14.t2', 1, 'k', false],
+      ['PV.15.t3', 1, 'g1-up', false],
+    ] as const) {
+      const viewport = '1280x800';
+      await renderCase({ template, seed, mode, viewport });
+      if (join) await joinTray(template);
+      const strips = all('.ni-btt__strip');
+      for (const button of all('.ni-btt__strip [data-trade]')) {
+        if ((button as HTMLButtonElement).disabled) continue;
+        // A key first, so the ring shows (inputModality: modifier keys do not count), then the
+        // focus on this button.
+        await userEvent.keyboard('{Tab}');
+        button.focus();
+        await frame();
+        await frame();
+        const at = `${template} ${mode} ${button.dataset.trade}`;
+        if (!button.matches(':focus-visible')) {
+          bad.push(`${at}: no visible focus`);
+          continue;
+        }
+        const shot = await page.screenshot({ save: false, base64: true });
+        const ink = await inkAt(
+          typeof shot === 'string' ? shot : (shot as { base64: string }).base64,
+          button.getBoundingClientRect(),
+          getComputedStyle(button).outlineColor,
+        );
+        rings += 1;
+        read.add(button.dataset.trade ?? '');
+        if (!ink.left || !ink.right)
+          bad.push(`${at}: the ring is cut on the ${ink.left ? 'right' : 'left'} (${ink.say})`);
+      }
+      if (strips.length < 2) bad.push(`${template} ${mode}: ${strips.length} strips`);
+    }
+    expect([...read].sort(), 'every trade button of both strips').toEqual([
+      'trade-hundreds-tens',
+      'trade-ones-tens',
+      'trade-tens-hundreds',
+      'trade-tens-ones',
+    ]);
+    expect(rings, 'rings read').toBeGreaterThanOrEqual(6);
+    expect(bad).toEqual([]);
+  });
+
   it('the item’s states are built only for portrait, once per item: 998 − 899 in landscape and in portrait', {
     timeout: 120_000,
   }, async () => {
