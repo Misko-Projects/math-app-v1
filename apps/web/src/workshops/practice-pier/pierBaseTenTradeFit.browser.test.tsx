@@ -37,6 +37,7 @@ import {
   root as harnessRoot,
   itemOf,
   measureScreen,
+  misfits,
   PORTRAIT_VIEWPORT,
   pressPadKey,
   renderCase,
@@ -1645,6 +1646,100 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
       const back = document.activeElement;
       if (!(back instanceof HTMLElement) || !back.matches('.ni-btt__mat'))
         bad.push(`${at}: Back gave the focus to ${back?.className || back?.tagName}, not the mat`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('a room grown or shrunk in the same orientation draws what a fresh mount there draws, the child’s progress kept', {
+    timeout: 300_000,
+  }, async () => {
+    // Review round 14: grade 1's sizes, taken where kindergarten's fit no arrangement or held the
+    // disks at their floor, stayed when the room grew (the plan room only ever shrank), so 1024 ×
+    // 700 grown to 1024 × 768 kept 64 px controls where a mount at 1024 × 768 holds 80 px. Each
+    // room is played with progress (a group joined; on the answer step a digit typed and a pad key
+    // focused), grown, then shrunk back: the arrangement, the age's sizes and the unit are a fresh
+    // mount's in that room, the pieces, the step, the digits and the focused key are kept, and
+    // nothing is outside or scrolled.
+    const bad: string[] = [];
+    const look = () =>
+      `${root()?.dataset.age ?? 'k'} ${root()?.dataset.arrange}${root()?.dataset.stack ? ' stack' : ''} unit ${discOrUnit()}`;
+    const discOrUnit = () =>
+      root()?.querySelector<HTMLElement>('[style*="--u"]')?.style.getPropertyValue('--u') ?? '?';
+    const pieces = () =>
+      ['hundreds', 'tens', 'ones']
+        .map((c) => `${c} ${all(`[data-piece^="${c}-"], [data-piece^="read-${c}-"]`).length}`)
+        .join(', ');
+    const fresh = async (template: string, viewport: string) => {
+      await renderCase({ template, seed: 1, mode: 'k', viewport: viewport as never });
+      return look();
+    };
+    for (const [template, small, large, answer] of [
+      ['MDA.07.t1', '1024x700', '1024x768', true],
+      ['MDA.03.t1', '1024x640', '1024x768', false],
+      ['MDA.08.t1', '1024x640', '1024x768', false],
+    ] as const) {
+      const atLarge = await fresh(template, large);
+      const atSmall = await fresh(template, small);
+      const at = `${template} ${small} → ${large} → ${small}`;
+      if (!atSmall.startsWith('g1-up'))
+        bad.push(`${at}: a mount at ${small} is ${atSmall}, not grade 1's sizes`);
+      if (atLarge.startsWith('g1-up')) bad.push(`${at}: a mount at ${large} is ${atLarge}`);
+      // Progress: a waiting group joined; with `answer`, Next, a digit typed and a key focused.
+      const pending = all('.ni-btt__tray [data-place-item]').find(
+        (el) => el.getAttribute('aria-disabled') !== 'true',
+      );
+      const col = pending?.dataset.placeItem?.replace('pending-', '');
+      if (pending && col) {
+        await userEvent.click(pending);
+        await tap(`[data-place-target="col-${col}"]`);
+        await settle(template);
+      } else bad.push(`${at}: no waiting group to join`);
+      let focusKey: string | null = null;
+      if (answer) {
+        await toAnswer(template);
+        await pressPadKey('7');
+        await settle(template);
+        await userEvent.keyboard('{Tab}');
+        one('.ni-pad__key[data-key="4"]').focus();
+        focusKey = '4';
+      }
+      const kept = { step: root()?.dataset.step, typed: typed(), pieces: pieces() };
+      for (const [to, want] of [
+        [large, atLarge],
+        [small, atSmall],
+      ] as const) {
+        await setViewport(to as never);
+        await settle(template);
+        for (let i = 0; i < 6; i += 1) await frame();
+        await settle(template);
+        const now = look();
+        if (now !== want) bad.push(`${at}, at ${to}: ${now}, a fresh mount ${want}`);
+        if (root()?.dataset.step !== kept.step)
+          bad.push(`${at}, at ${to}: the ${root()?.dataset.step} step, was ${kept.step}`);
+        if (typed() !== kept.typed)
+          bad.push(`${at}, at ${to}: typed "${typed()}", was "${kept.typed}"`);
+        if (pieces() !== kept.pieces)
+          bad.push(`${at}, at ${to}: pieces ${pieces()}, were ${kept.pieces}`);
+        bad.push(...misfits(stageEl() as HTMLElement).map((f) => `${at}, at ${to}: ${f}`));
+        if (focusKey !== null) {
+          const f = document.activeElement as HTMLElement | null;
+          if (f?.closest<HTMLElement>('.ni-pad__key')?.dataset.key !== focusKey)
+            bad.push(
+              `${at}, at ${to}: the focus on ${f?.className || f?.tagName}, not key ${focusKey}`,
+            );
+        }
+        if (to === large && !now.startsWith('g1-up')) {
+          // Kindergarten's 80 px parts, and for the algorithm the stacked answer step.
+          bad.push(
+            ...findings(measureScreen(stageEl(), itemOfCase(template, 1), 'k')).map(
+              (f) => `${at}, at ${to}: ${f}`,
+            ),
+          );
+          if (answer && root()?.dataset.stack !== 'true') bad.push(`${at}, at ${to}: not stacked`);
+        }
+        if (to === small && root()?.dataset.age !== 'g1-up')
+          bad.push(`${at}, back at ${to}: not grade 1's sizes`);
+      }
     }
     expect(bad).toEqual([]);
   });

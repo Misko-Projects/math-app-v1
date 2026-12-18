@@ -745,9 +745,10 @@ function TradeMat({
   /**
    * The owner's exception for kindergarten at 960 × 600 (#36): where K's 80 px parts fit the room
    * in no arrangement (the item would keep its design height and scroll), the widget takes grade
-   * 1's sizes (64 px targets) and so its two-step layout. Kept for the room it was chosen in.
+   * 1's sizes (64 px targets) and so its two-step layout. Kept for the room it was chosen in: a
+   * room that shrinks keeps it, a room that grows past it asks again (below, `regrown`).
    */
-  const [g1Room, setG1Room] = useState<object | null>(null);
+  const [g1Room, setG1Room] = useState<WidgetRoom | null>(null);
   const age = ageMode === 'k' && g1Room === null ? 'k' : 'g1-up';
   /** On the root: grade 1's target tokens where K's ancestor set its own. */
   const ageAttrs =
@@ -969,7 +970,17 @@ function TradeMat({
     room !== null &&
     lastPlanRoom.current !== null &&
     isPortraitRoom(room) !== isPortraitRoom(lastPlanRoom.current);
-  const planRoom = useSmallestRoom(room, rootRef, arranged.current === 'tall' || turned);
+  // Grade 1's sizes were taken for the room they were chosen in (g1Room). A room that grows past it
+  // in the same orientation is planned as it is now, so the widget draws what a fresh mount there
+  // draws (#263, review round 14: 1024 × 700 grown to 1024 × 768 kept 64 px controls where a mount
+  // at 1024 × 768 holds kindergarten's 80 px). Kindergarten's sizes are then tried once for that
+  // room; the effect below takes grade 1's again only if they still fit no arrangement there.
+  const regrown =
+    g1Room !== null &&
+    room !== null &&
+    !turned &&
+    (room.width > g1Room.width || room.height > g1Room.height);
+  const planRoom = useSmallestRoom(room, rootRef, arranged.current === 'tall' || turned || regrown);
   lastPlanRoom.current = planRoom;
   const arrangedFor = useRef(planRoom);
   if (arrangedFor.current !== planRoom) arranged.current = null;
@@ -992,6 +1003,11 @@ function TradeMat({
   const budgetFor = (r: WidgetRoom | null) =>
     portraitRoom && r && Number.isFinite(r.height) ? r.height : budgetIn(r);
   const budget = arranged.current === 'tall' ? BUDGET : budgetFor(room);
+  // The row's width: the mat's area and the side panel with the grid gap between them. The two
+  // steps draw no side panel: their grid (`mainRef`) is the whole row already, so a room planned
+  // again from them reads the width a fresh mount reads (#263, review round 14: 12 px too wide, the
+  // decision planned kindergarten's disks at 27 px and the drawing 26 at 1024 × 700).
+  const rowW = box.side > 0 && !checkInRow ? box.main + GAP + box.side : box.main;
   // Where the algorithm, the pad and "check" go, and the height left for the mat (layout.ts):
   // when K's side can't stack them, the arrangement at which every step of the item fits.
   // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path, reach and age
@@ -1079,7 +1095,7 @@ function TradeMat({
           : (arranged.current ?? undefined),
       // The mat's area and the side panel together, with the grid gap between them (without a
       // side panel, the mat's area alone).
-      contentW: box.main <= 0 || !boxFits ? 0 : checkInRow ? box.main : box.main + GAP + box.side,
+      contentW: box.main <= 0 || !boxFits ? 0 : rowW,
       parts: {
         ...box,
         problem: box.problemW > 0 ? { w: box.problemW, h: box.problemH } : undefined,
@@ -1101,7 +1117,7 @@ function TradeMat({
       fit.unit >= unitRange(baseCaps.disks).floor &&
       chosen.side.sideH <= budgetIn(planRoom) - 2 * ROOT_PAD_Y;
     arrangedFor.current = planRoom;
-    const stepsW = box.main + GAP + box.side;
+    const stepsW = rowW;
     const steps = !fitsRoom ? stepsFor(budgetIn(planRoom), stepsW, false) : null;
     // The steps are planned for the item; only a mat that has already outgrown them (splits made
     // in a larger room before it shrank, review round 2) keeps the scrolling layout instead.
@@ -1156,7 +1172,7 @@ function TradeMat({
       answerInWork,
       places,
       arrange: 'usual',
-      contentW: checkInRow ? box.main : box.main + GAP + box.side,
+      contentW: rowW,
       parts: box,
       base: baseCaps,
       path,
@@ -1297,7 +1313,7 @@ function TradeMat({
       steps
         ? stepsFor(
             budget,
-            box.side > 0 ? box.main + GAP + box.side : box.main,
+            rowW,
             side.portrait ? side.portrait.tradeRow === true : stepsLayout.current.tradeRow,
             !side.portrait && stepsLayout.current.stack,
           )
