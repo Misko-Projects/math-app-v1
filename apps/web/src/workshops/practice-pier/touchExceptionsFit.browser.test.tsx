@@ -289,6 +289,32 @@ describe('touch exceptions layout fit at 960x600, each written exception exactly
         if (!full) throw new Error(`${id} ${viewport}: no stage after typing`);
         check('10:58 typed', full);
       }
+      // Resized mid-answer: the same item, its hours typed and the minutes box waiting, is
+      // measured at each size without being shown again. The pad is chosen from the answer as
+      // first drawn, so a size gets the same keys whatever the child has typed.
+      const template2 = content.store.graph.templates[id];
+      if (!template2) throw new Error(`no template ${id}`);
+      await render(template2, 1, 'k', '1100x600');
+      for (const key of ['1', '0']) await pressPadKey(key);
+      for (const viewport of [...viewports].reverse()) {
+        await setViewport(viewport);
+        const stage = await settle(id);
+        if (!stage) throw new Error(`${id} ${viewport}: no stage after resizing`);
+        const at = `${id} ${viewport} resized with 10 typed`;
+        const minutes = stage.querySelector<HTMLElement>('.ni-padbox[data-box="minutes"]');
+        const hours = stage.querySelector<HTMLElement>('.ni-padbox[data-box="hours"]');
+        if (minutes?.dataset.state !== 'active' || !hours?.textContent?.includes('10'))
+          wrong.push(`${at}: the answer in progress was lost`);
+        const screen: TouchScreen = { viewport, mode: 'k', format: 'clock-read', template: id };
+        const written = excusedTarget(screen, 'ni-pad__key', 78);
+        const keys = smallest(stage, 'ni-pad__key');
+        if (keys === null) wrong.push(`${at}: no pad`);
+        else if (written ? keys >= 80 - TOUCH_SLACK_PX : keys < 80 - TOUCH_SLACK_PX)
+          wrong.push(`${at}: keys ${keys} px${written ? ', the row is not needed' : ''}`);
+        const m = measureScreen(stage, itemOf({ template: id, seed: 1 }), 'k');
+        const layout = findings({ ...m, floor: [], small: [] });
+        if (layout.length > 0) wrong.push(`${at}: ${layout.join('; ')}`);
+      }
     }
     expect(wrong, 'clock-read in kindergarten mode around its written bands').toEqual([]);
   });

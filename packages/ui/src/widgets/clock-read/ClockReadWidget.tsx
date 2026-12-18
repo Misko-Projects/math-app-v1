@@ -382,6 +382,14 @@ export function ClockReadWidget({
   const room = useWidgetRoom(rootRef);
   const answerRef = useRef<HTMLDivElement | null>(null);
   const [padFit, setPadFit] = useState<{ pad: ClockPadFit; gap: number } | null>(null);
+  // The answer's width as first drawn (both boxes empty, the first waiting), by roominess: the
+  // choice counts that width and K_ANSWER_GROWTH_PX for what a child types, so a resize in the
+  // middle of an answer gets the same pad as a fresh item, not one planned for the typed digits
+  // and caret on top of the reserve for them.
+  const answerFirstPx = useRef(new Map<boolean, number>());
+  const padUntouched = pad.texts.every((t) => t === '') && pad.active === 0;
+  const padUntouchedRef = useRef(padUntouched);
+  padUntouchedRef.current = padUntouched;
   useLayoutEffect(() => {
     const el = rootRef.current;
     const answer = answerRef.current;
@@ -395,6 +403,11 @@ export function ClockReadWidget({
     const cs = getComputedStyle(el);
     // The usual gap, not the 12 px this choice may have drawn (`data-pad-close`).
     const usual = el.dataset.padClose === 'true' ? K_ROW_GAP_PX : Number.parseFloat(cs.columnGap);
+    const drawn = answer.getBoundingClientRect().width;
+    if (padUntouchedRef.current) answerFirstPx.current.set(roomy, drawn);
+    // Mid-answer with no width as first drawn at this roominess (never measured empty here):
+    // the answer as drawn now, which can only be wider (the conservative choice).
+    const answerPx = answerFirstPx.current.get(roomy) ?? drawn;
     setPadFit(
       kClockPadFit({
         inner:
@@ -403,11 +416,11 @@ export function ClockReadWidget({
           (Number.parseFloat(cs.paddingRight) || 0),
         height: room.height,
         face: facePx,
-        answer: answer.getBoundingClientRect().width,
+        answer: answerPx,
         gap: usual || 0,
       }),
     );
-  }, [ageMode, room, facePx]);
+  }, [ageMode, room, facePx, roomy]);
   const padTight = padFit?.pad === 'tight';
   const padWide = padFit?.pad === 'wide';
   const padClose = padFit !== null && padFit.gap < K_ROW_GAP_PX && !roomy;
