@@ -21,7 +21,7 @@ import {
   UiProvider,
   type WidgetDemo,
 } from '@number-island/ui';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { PlayItemScreen } from '../play/PlayScreen';
 import {
@@ -35,6 +35,7 @@ import {
   fitState,
   frame,
   root as harnessRoot,
+  itemOf,
   measureScreen,
   PORTRAIT_VIEWPORT,
   pressPadKey,
@@ -48,6 +49,25 @@ import {
 } from './pierFitHarness';
 
 setupFitHarness();
+
+/**
+ * How often the widget has built an item's states (layout.ts itemStates). The largest items list a
+ * few thousand (998 − 899: 3,330), so only a portrait plan builds them, once per item (review
+ * round 11): a landscape mount must leave this unchanged.
+ */
+const BUILT = vi.hoisted(() => ({ states: 0 }));
+// The widget's own layout module (packages/ui is not built for apps/web's typecheck, so the
+// module is typed by the one function counted here).
+vi.mock('../../../../../packages/ui/src/widgets/base-ten-trade/layout', async (original) => {
+  const real = await original<{ itemStates: (...args: unknown[]) => unknown }>();
+  return {
+    ...real,
+    itemStates: (...args: unknown[]) => {
+      BUILT.states += 1;
+      return real.itemStates(...args);
+    },
+  };
+});
 
 const MODES: readonly AgeMode[] = ['k', 'g1-up'];
 /** Independent actions keep this far apart (06 §4), px; within half a pixel of rounding. */
@@ -1412,5 +1432,40 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     }
     expect(answered, 'answer steps played').toBeGreaterThanOrEqual(5);
     expect(bad).toEqual([]);
+  });
+  it('the item’s states are built only for portrait, once per item: 998 − 899 in landscape and in portrait', {
+    timeout: 120_000,
+  }, async () => {
+    // A subtraction template's item with the largest numbers its format allows.
+    const template = 'MDA.12.t1';
+    const base = itemOf({ template, seed: 1 });
+    const hto = (v: number) => ({
+      hundreds: Math.floor(v / 100),
+      tens: Math.floor(v / 10) % 10,
+      ones: v % 10,
+    });
+    const item = {
+      ...base,
+      widget: { ...base.widget, start: hto(998), operation: { op: '-', operand: hto(899) } },
+    } as GeneratedItem;
+    const built: string[] = [];
+    for (const mode of MODES) {
+      for (const viewport of ['1280x800', '960x600', PORTRAIT_VIEWPORT]) {
+        await setViewport(viewport);
+        const before = BUILT.states;
+        show(item, mode);
+        await settle(template);
+        expect(root(), `${mode} ${viewport}: drawn`).not.toBeNull();
+        built.push(`${mode} ${viewport}: ${BUILT.states - before}`);
+      }
+    }
+    expect(built).toEqual([
+      'k 1280x800: 0',
+      'k 960x600: 0',
+      `k ${PORTRAIT_VIEWPORT}: 1`,
+      'g1-up 1280x800: 0',
+      'g1-up 960x600: 0',
+      `g1-up ${PORTRAIT_VIEWPORT}: 1`,
+    ]);
   });
 });

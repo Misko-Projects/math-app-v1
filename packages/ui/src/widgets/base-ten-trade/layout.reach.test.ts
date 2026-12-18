@@ -285,6 +285,67 @@ describe('the item’s scale holds in every state its own moves reach', () => {
     }
   });
 
+  // Review round 11: itemStates used to drop, within each tray, any state another one covered in
+  // every count of the mat and the nest. With the same tray the mat and the nest always hold the
+  // same value, so nothing was ever dropped; the pass is gone. This is that pass, kept here to show
+  // it would return the same states.
+  const full = (s: ReturnType<typeof itemStates>[number]): S => ({
+    mat: s.mat,
+    pending: s.pending ?? hto(0),
+    taken: s.taken ?? hto(0),
+  });
+  const oldPass = (states: S[]): S[] => {
+    const counts = (s: S) => [
+      s.mat.hundreds,
+      s.mat.tens,
+      s.mat.ones,
+      s.taken.hundreds,
+      s.taken.tens,
+      s.taken.ones,
+    ];
+    const covers = (a: number[], b: number[]) => a.every((x, i) => x >= (b[i] as number));
+    const total = (s: S) => counts(s).reduce((a, b) => a + b, 0);
+    const groups = new Map<string, S[]>();
+    for (const s of states.slice(1)) {
+      const g = key({ mat: hto(0), pending: s.pending, taken: hto(0) });
+      groups.set(g, [...(groups.get(g) ?? []), s]);
+    }
+    const kept = states.slice(0, 1);
+    for (const group of groups.values()) {
+      const front: number[][] = [];
+      for (const s of [...group].sort((a, b) => total(b) - total(a))) {
+        const v = counts(s);
+        if (front.some((f) => covers(f, v))) continue;
+        front.push(v);
+        kept.push(s);
+      }
+    }
+    return kept;
+  };
+
+  // The order only speeds itemFit up (a too-large unit fails on the first states); every use
+  // reads the start or checks all of them.
+  const pieces = (s: S) =>
+    s.mat.hundreds + s.mat.tens + s.mat.ones + s.taken.hundreds + s.taken.tens + s.taken.ones;
+
+  it('itemStates lists every state once, the most pieces first after the start, and the removed covering pass would drop none of them', () => {
+    for (const c of ITEMS) {
+      const states = itemStates(c).map(full);
+      const keys = states.map(key);
+      expect(new Set(keys).size, name(c)).toBe(keys.length);
+      const counts = states.slice(1).map(pieces);
+      expect(counts, name(c)).toEqual([...counts].sort((a, b) => b - a));
+      expect(new Set(oldPass(states).map(key)), name(c)).toEqual(new Set(keys));
+    }
+  });
+
+  it('the largest item, 998 − 899, lists 3,330 states, none of which the removed pass would drop', () => {
+    const states = itemStates(compute(998, '-', 899)).map(full);
+    expect(states).toHaveLength(3330);
+    expect(new Set(states.map(key)).size).toBe(3330);
+    expect(oldPass(states)).toHaveLength(3330);
+  });
+
   // Each item's states and plan, built once: neither depends on the room.
   const planned = new Map(
     ITEMS.map((c) => {

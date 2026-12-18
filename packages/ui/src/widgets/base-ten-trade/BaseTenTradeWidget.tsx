@@ -72,6 +72,7 @@ import {
   itemStates,
   itemUnit,
   MAT_BORDER,
+  type MatState,
   naturalLayout,
   nestInner,
   nestSlots,
@@ -869,8 +870,16 @@ function TradeMat({
   // Portrait's plans (the one column with its trade row or strips, and portrait's two steps) make
   // room for every state the item's own moves reach, in any order (layout.ts itemStates; review
   // round 10): a child who joins the tens before the ones keeps the pieces' size, and the row is
-  // chosen only where it holds the floor in all of them.
-  const reach = useMemo(() => itemStates(config), [config]);
+  // chosen only where it holds the floor in all of them. The largest items list a few thousand
+  // states (998 − 899: 3,330), so they are built on a portrait plan's first ask, once per item:
+  // a landscape mount never builds them (review round 11).
+  const reach = useMemo(() => {
+    let states: MatState[] | null = null;
+    return () => {
+      states ??= itemStates(config);
+      return states;
+    };
+  }, [config]);
   // The widget is as tall as its room (06 §1). Where the problem card goes (over the mat, or in
   // the side panel of a short room) is chosen for the smallest room the item has had
   // (`useSmallestRoom`), with the parts as mounted: a room that grows re-sizes the layout it has,
@@ -896,7 +905,7 @@ function TradeMat({
             width: room.width - 2 * ROOT_PAD_X,
             height: budgetH - 2 * ROOT_PAD_Y,
             base: baseCaps,
-            path: reach,
+            path: reach(),
             tradeRow,
             parts: {
               // The bare problem at the problem row's size: the column has the height for it.
@@ -1005,7 +1014,7 @@ function TradeMat({
             width: contentW,
             height: pp.spaceH,
             base: baseCaps,
-            path: reach,
+            path: reach(),
             tradeRow,
           });
           return f.fits && f.unit >= floor ? f : null;
@@ -1269,7 +1278,7 @@ function TradeMat({
   const tradeRow = side.portrait?.tradeRow === true;
   const spaceH = stepsPlan ? stepsPlan.matH : side.spaceH;
   // One scale for the whole item. Portrait's one column (strips or the trade row) is chosen so every
-  // state the item's own moves reach fits, in any order (`reach`, layout.ts itemStates); landscape
+  // state the item's own moves reach fits, in any order (`reach()`, layout.ts itemStates); landscape
   // keeps the expected path (`path`), as before.
   const portraitColumn = side.portrait != null;
   const unit = useMemo(
@@ -1281,7 +1290,7 @@ function TradeMat({
             width: spaceW,
             height: spaceH,
             base: baseCaps,
-            path: portraitColumn ? reach : path,
+            path: portraitColumn ? reach() : path,
             tradeRow,
           }),
     [stepsPlan, baseCaps, path, reach, portraitColumn, age, spaceW, spaceH, tradeRow],

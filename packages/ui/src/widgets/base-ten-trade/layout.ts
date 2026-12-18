@@ -1281,10 +1281,13 @@ const anyOf = (h: Hto) => h.hundreds > 0 || h.tens > 0 || h.ones > 0;
  * (taking more than asked, splitting a piece no take needs) are not planned for: such a mat
  * re-plans and may step the unit down (planMat).
  *
- * The item's start comes first (the steps read its tray). Of the other states with the same tray,
- * only those that no other state covers in every count of the mat and the nest are kept: the
- * layout's need grows with every count, so those are the ones the item's scale must hold
- * (layout.reach.test.ts checks every state the moves reach against the scale chosen from these).
+ * The item's start comes first (the steps read its tray), then every other state once, those with
+ * the most pieces on the mat and in the nest first: they are the likeliest not to fit, so itemFit
+ * finds a unit that is too large after a check or two. None can be dropped as covered by another:
+ * with the same tray, the mat and the nest together always hold the same value, so no state has at
+ * least as many of every kind as a different one (review round 11). The largest items list a few
+ * thousand states (998 − 899: 3,330), so the widget builds them only when a portrait plan asks
+ * for them.
  */
 export function itemStates(c: Config): MatState[] {
   const op = c.goal === 'compute' ? c.operation : undefined;
@@ -1345,33 +1348,10 @@ export function itemStates(c: Config): MatState[] {
       }
     }
   }
-  const counts = (s: St) => [
-    s.mat.hundreds,
-    s.mat.tens,
-    s.mat.ones,
-    s.taken.hundreds,
-    s.taken.tens,
-    s.taken.ones,
-  ];
-  const covers = (a: number[], b: number[]) => a.every((x, i) => x >= (b[i] as number));
-  const groups = new Map<string, St[]>();
-  for (const s of queue.slice(1)) {
-    const g = htoKey(s.pending);
-    groups.set(g, [...(groups.get(g) ?? []), s]);
-  }
-  const kept: St[] = [start];
-  for (const group of groups.values()) {
-    const total = (s: St) => counts(s).reduce((a, b) => a + b, 0);
-    const sorted = [...group].sort((a, b) => total(b) - total(a));
-    const front: number[][] = [];
-    for (const s of sorted) {
-      const v = counts(s);
-      if (front.some((f) => covers(f, v))) continue;
-      front.push(v);
-      kept.push(s);
-    }
-  }
-  return kept.map((s) => ({
+  const pieces = (s: St) =>
+    s.mat.hundreds + s.mat.tens + s.mat.ones + s.taken.hundreds + s.taken.tens + s.taken.ones;
+  const rest = queue.slice(1).sort((a, b) => pieces(b) - pieces(a));
+  return [start, ...rest].map((s) => ({
     mat: s.mat,
     pending: anyOf(s.pending) ? s.pending : null,
     taken: op?.op === '-' ? s.taken : null,
