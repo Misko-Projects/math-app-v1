@@ -366,7 +366,9 @@ export function MeasureLengthWidget({
   const baseRowsW = drawnTall ? Math.max(objectPx, drawnSpan * basePx) : objectPx + longestPx;
   const rowsW = Math.max(baseRowsW, reachRight * basePx);
   const leadPx = Math.max(lead * longestPx, reachLeft * basePx);
-  const zoneW = Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * baseRowsW));
+  // Drawn units, stacked, are no drop target: the zone is the rows' width (a short picture, a
+  // two-cube object at the 120 px cap, stays centred instead of leaving 360 px empty on its right).
+  const zoneW = drawnTall ? rowsW : Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * baseRowsW));
   const zonePadLeft = ZONE_PAD_LEFT + leadPx;
   /**
    * Where a unit of `u` may start: whole inside the zone, up to its end (and, stacked, from the

@@ -563,20 +563,41 @@ describe.runIf(SEEDS.includes(1))(
           return item.tier === 'pictorial' && laying;
         });
         expect(drawn).toContain('MEA.22.t3');
+        // Seed 1, and the seed (of 1 to 60) with the shortest object: a short picture is drawn at
+        // the 120 px cap and must not keep the drop zone's extra width (#261 review round 7).
+        const cubesOf = (s: number) => {
+          const c = configOf(itemOf({ template: 'MEA.22.t3', seed: s }));
+          return objectUnits(c) * UNIT_SIZE[c.unit];
+        };
+        let shortest = 1;
+        for (let s = 2; s <= 60; s += 1) if (cubesOf(s) < cubesOf(shortest)) shortest = s;
         const out: string[] = [];
-        for (const template of drawn) {
-          const { m } = await renderCase({ template, seed: 1, mode, viewport: PORTRAIT_VIEWPORT });
-          for (const f of findings(m)) out.push(`${template}: ${f}`);
+        for (const [template, seed] of [
+          ...drawn.map((id) => [id, 1] as const),
+          ['MEA.22.t3', shortest] as const,
+        ]) {
+          const at = `${template} seed ${seed}`;
+          const { m } = await renderCase({ template, seed, mode, viewport: PORTRAIT_VIEWPORT });
+          for (const f of findings(m)) out.push(`${at}: ${f}`);
           const zone = rect('.ni-mlen__measure');
           const object = rect('.ni-mlen__object');
-          // Main kept a unit's length spare past the end: MEA.22.t3's object took 414 of the
-          // zone's 664 px (62 %). Now only the zone's padding and the scale's rounding are left.
-          const share = object.width / zone.width;
-          if (share < 0.9) out.push(`${template}: the object takes ${Math.round(share * 100)} %`);
-          for (const row of root()?.querySelectorAll('.ni-mlen__row') ?? []) {
-            const last = [...row.querySelectorAll('.ni-mlen__laid')].pop();
-            const end = last?.getBoundingClientRect().right ?? 0;
-            if (end > zone.right + 0.5) out.push(`${template}: a drawn unit runs past the zone`);
+          const rm = room();
+          // Main kept a unit's length spare past the end: seed 1's object took 414 px of the
+          // 746 px room (55 %). Now it takes the measure's width.
+          if (seed === 1 && object.width < 0.8 * (rm.right - rm.left)) {
+            out.push(`${at}: the object takes ${Math.round(object.width)} px`);
+          }
+          // The zone ends with the drawn units: only its 14 px right padding is past them.
+          const end = Math.max(
+            ...[...(root()?.querySelectorAll('.ni-mlen__laid') ?? [])].map(
+              (u) => u.getBoundingClientRect().right,
+            ),
+          );
+          if (Math.abs(zone.right - end - 14) > 1) {
+            out.push(`${at}: ${Math.round(zone.right - end)} px of the zone past the drawn units`);
+          }
+          if (Math.abs(midX(zone) - midX(rm)) > 8) {
+            out.push(`${at}: the picture is ${Math.round(midX(zone) - midX(rm))} px off centre`);
           }
         }
         expect(out).toEqual([]);
