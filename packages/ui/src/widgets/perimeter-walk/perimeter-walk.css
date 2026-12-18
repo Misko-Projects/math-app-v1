@@ -161,6 +161,30 @@
   justify-content: center;
   gap: 20px;
 }
+.ni-pwalk__answer-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+/* Portrait (#262): one column. The signs in a row over the fence; Check on its own row, centred
+   under the answer group (the same elements as landscape, only placed differently). */
+.ni-pwalk[data-portrait="true"] .ni-pwalk__stage {
+  flex-direction: column-reverse;
+  gap: 12px;
+}
+.ni-pwalk[data-portrait="true"] .ni-pwalk__signs {
+  flex-direction: row;
+  justify-content: center;
+}
+.ni-pwalk[data-portrait="true"] .ni-pwalk__answer {
+  flex-direction: column;
+  gap: 12px;
+}
+.ni-pwalk[data-portrait="true"] .ni-pwalk__answer-group {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
 
 /* design */
 .ni-pwalk__design {
@@ -382,8 +406,12 @@
   font-size: 34px;
   line-height: 1;
 }
-.ni-pwalk[data-mode="design"] .ni-pwalk__answer {
+.ni-pwalk[data-mode="design"] .ni-pwalk__answer,
+.ni-pwalk[data-mode="design"] .ni-pwalk__answer-group {
   gap: 16px;
+}
+.ni-pwalk[data-mode="design"][data-portrait="true"] .ni-pwalk__answer {
+  gap: 12px;
 }
 .ni-pwalk__dim {
   position: absolute;

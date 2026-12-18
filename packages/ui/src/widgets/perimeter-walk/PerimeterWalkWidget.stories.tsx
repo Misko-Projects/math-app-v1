@@ -37,7 +37,7 @@ import {
 } from '../../test-support/widgetStory';
 import { createDemoController, UnsupportedWidgetOpError, type WidgetDemo } from '../demo';
 import type { ConfigFor } from '../types';
-import type { WidgetHostProps } from '../WidgetHost';
+import { WidgetHost, type WidgetHostProps } from '../WidgetHost';
 
 /**
  * `perimeter-walk` (03 §5.5; grade 3, K02 brings its generator `mea.perimeter`, so these are
@@ -1076,6 +1076,239 @@ export const TapOnlyDesign: Story = {
     board(root).focus();
     await userEvent.keyboard('{ArrowRight}');
     await expect(board(root)).toHaveAttribute('data-size', '3x2');
+    await settleFocus();
+  },
+};
+
+// ---------- portrait (06 §1: 800 × 1280; #262) ----------
+
+/**
+ * The Practice Pier's widget area at 800 × 1280 as the pier measures it: 698 × 1046 inside the
+ * frame and padding. Local to these stories (`AREA` names the landscape areas).
+ */
+const PORTRAIT_AREA = { width: 752, height: 1100 } as const;
+const inPortrait = (args: WidgetHostProps) => (
+  <div
+    className="story-widget-area"
+    data-area-size="portrait"
+    style={{
+      ...PORTRAIT_AREA,
+      maxWidth: 'none',
+      justifySelf: 'center',
+      marginInline: `min(0px, calc((100% - ${PORTRAIT_AREA.width}px) / 2))`,
+      boxSizing: 'border-box',
+      display: 'grid',
+      overflow: 'auto',
+      padding: 24,
+      border: '3px solid var(--color-sand-deep)',
+      borderRadius: 'var(--radius-card)',
+      background: 'var(--color-sand)',
+      boxShadow: 'var(--shadow-soft)',
+    }}
+  >
+    <WidgetHost {...args} />
+  </div>
+);
+
+const centreOf = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return (r.left + r.right) / 2;
+};
+
+/**
+ * Portrait: one column. The signs over the fence, the answer group under the picture, and Check
+ * on its own row, 12 px under the answer group and centred on it within 8 px.
+ */
+async function expectPortraitColumn(root: HTMLElement) {
+  await expect(root).toHaveAttribute('data-portrait', 'true');
+  const group = root.querySelector('.ni-pwalk__answer-group') as HTMLElement;
+  const check = within(root).getByRole('button', { name: 'Check' });
+  const picture = root.querySelector('.ni-pwalk__fence, .ni-pwalk__design') as HTMLElement;
+  const g = group.getBoundingClientRect();
+  const c = check.getBoundingClientRect();
+  await expect(c.top - g.bottom, 'Check under the answer group').toBeGreaterThanOrEqual(11.5);
+  await expect(
+    Math.abs(centreOf(check) - centreOf(group)),
+    'Check centred on it',
+  ).toBeLessThanOrEqual(8);
+  await expect(g.top, 'the answer under the picture').toBeGreaterThanOrEqual(
+    picture.getBoundingClientRect().bottom,
+  );
+  const signs = root.querySelector('.ni-pwalk__signs');
+  if (signs) {
+    await expect(
+      picture.getBoundingClientRect().top - signs.getBoundingClientRect().bottom,
+      'the signs over the fence',
+    ).toBeGreaterThanOrEqual(11.5);
+  }
+  recordEvidence(root, {
+    check_under_group: Math.round(c.top - g.bottom),
+    check_centre_offset: Math.round(Math.abs(centreOf(check) - centreOf(group))),
+  });
+}
+
+/** What is drawn (the grid, its numbers, the grip, the target, the reference, the answer, Check) is centred within 8 px. */
+async function expectDrawnCentred(canvasElement: HTMLElement, root: HTMLElement) {
+  const parts = [
+    ...root.querySelectorAll(
+      '.ni-pwalk__target, .ni-pwalk__ref, .ni-pwalk__grid-board, .ni-pwalk__corner svg, .ni-pwalk__dim, .ni-pwalk__answer-group',
+    ),
+    within(root).getByRole('button', { name: 'Check' }),
+  ].map((e) => e.getBoundingClientRect());
+  const a = areaBox(canvasElement).getBoundingClientRect();
+  const left = Math.min(...parts.map((r) => r.left)) - a.left;
+  const right = a.right - Math.max(...parts.map((r) => r.right));
+  await expect(Math.abs(left - right) / 2, 'what is drawn, centred').toBeLessThanOrEqual(8);
+}
+
+/**
+ * Portrait, a grip under the grid: its disc 64 px or more, 12 px or more under the grid's frame
+ * (so it covers no square), and centred under the rectangle's corner where the frame allows.
+ */
+async function expectGripUnder(root: HTMLElement, what: string) {
+  const corner = root.querySelector('.ni-pwalk__corner') as HTMLElement;
+  await expect(corner.dataset.place, `${what}: the grip under the grid`).toBe('below');
+  const g = (corner.querySelector('svg') as SVGSVGElement).getBoundingClientRect();
+  const b = board(root).getBoundingClientRect();
+  await expect(g.width, `${what}: the grip's disc`).toBeGreaterThanOrEqual(64);
+  await expect(g.top - b.bottom, `${what}: 12 px under the frame`).toBeGreaterThanOrEqual(11.5);
+  await expect(g.left, `${what}: within the frame's width`).toBeGreaterThanOrEqual(b.left - 0.5);
+  await expect(g.right, `${what}: within the frame's width`).toBeLessThanOrEqual(b.right + 0.5);
+  const built = root.querySelector('.ni-pwalk__rect');
+  if (built) {
+    const corner_x = built.getBoundingClientRect().right;
+    const free = corner_x - 32 >= b.left && corner_x + 32 <= b.right;
+    if (free) {
+      await expect(
+        Math.abs((g.left + g.right) / 2 - corner_x),
+        `${what}: under the corner`,
+      ).toBeLessThanOrEqual(1);
+    }
+  }
+}
+
+/**
+ * Portrait (G1+), the five-sided pen with its missing side: the sign over the fence, the fence
+ * to scale, the side numbers beside their sides, the pad, and Check centred under the answer
+ * group; tapping a side walks it, typing 5 and Check sends it.
+ */
+export const MissingSidePortrait: Story = {
+  args: { config: pentagon },
+  render: inPortrait,
+  play: async (ctx) => {
+    await fencePlay('perimeter-walk MissingSidePortrait', [4, 4, 5, 4, 4])(ctx);
+    const { canvasElement, args } = ctx;
+    const root = await findWidget(canvasElement, ROOT);
+    await expectPortraitColumn(root);
+    await userEvent.click(label(root, 0));
+    await expect(label(root, 0)).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(key(root, '5'));
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenLastCalledWith({ kind: 'number', value: 5 });
+  },
+};
+
+/** Portrait in kindergarten mode (80 px targets): the L-shaped garden fits the same way. */
+export const MissingSidePortraitK: Story = {
+  args: { config: lShape },
+  globals: { ageMode: 'k' },
+  render: inPortrait,
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectFitsArea(areaBox(canvasElement), [
+      ...root.querySelectorAll(
+        '.ni-pwalk__label, .ni-pwalk__fence, .ni-pad__key, .ni-boxentry__box, .ni-pwalk__sign',
+      ),
+      within(root).getByRole('button', { name: 'Check' }),
+    ]);
+    await expectToScale(root, [6, 2, 4, 3, 2, 5]);
+    await expectSideLabels(root);
+    await expectControls('perimeter-walk MissingSidePortraitK', 'k', {
+      'side numbers': [...root.querySelectorAll('.ni-pwalk__label')],
+      keys: [...root.querySelectorAll('.ni-pad__key')],
+      box: [...root.querySelectorAll('.ni-boxentry__box')],
+      check: [within(root).getByRole('button', { name: 'Check' })],
+    });
+    await expectContentCentred(canvasElement, root);
+    await expectPortraitColumn(root);
+  },
+};
+
+/**
+ * Portrait, design (G1+): the 12 × 3 grid for area 12 under the target and the 6 × 2 not to make,
+ * its squares larger than the landscape tablet's, the grip under the frame. Dragging the grip
+ * builds a rectangle; the steppers change both sides; Check sends it.
+ */
+export const DesignPortrait: Story = {
+  args: { config: design },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectDesignLayout(canvasElement, root, 48);
+    await expectPortraitColumn(root);
+    // The target and the rectangle to compare with sit over the grid.
+    await expect(root.querySelector('.ni-pwalk__design')).toHaveAttribute('data-ref-above', 'true');
+    await expect(
+      (root.querySelector('.ni-pwalk__ref') as Element).getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(board(root).getBoundingClientRect().top);
+    await expectDrawnCentred(canvasElement, root);
+    // Drag the grip to the fourth column, second row.
+    const corner = root.querySelector('.ni-pwalk__corner') as HTMLElement;
+    await pointerDrag(corner, cellCentre(root, 4, 2), 'touch');
+    await waitFor(() => expect(board(root)).toHaveAttribute('data-size', '4x2'));
+    await expectGripUnder(root, '4×2');
+    // Both sides with the steppers: one more column, one more row.
+    await userEvent.click(stepper(root, 'w-more'));
+    await userEvent.click(stepper(root, 'h-more'));
+    await expect(board(root)).toHaveAttribute('data-size', '5x3');
+    await expectGripUnder(root, '5×3');
+    for (const dim of root.querySelectorAll('.ni-pwalk__dim')) {
+      await expect(
+        boxGap(board(root).getBoundingClientRect(), dim.getBoundingClientRect()),
+        `"${dim.textContent}" 12 px clear of the frame`,
+      ).toBeGreaterThanOrEqual(11.5);
+    }
+    await expectDrawnCentred(canvasElement, root);
+    await expectFitsArea(areaBox(canvasElement), [
+      ...root.querySelectorAll('.ni-pwalk__dim, .ni-pwalk__corner, .ni-pwalk__step'),
+      within(root).getByRole('button', { name: 'Check' }),
+    ]);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenLastCalledWith({
+      kind: 'state',
+      value: { w: 5, h: 3 },
+    });
+    await settleFocus();
+    await expectDesignControls('perimeter-walk DesignPortrait', root);
+  },
+};
+
+/**
+ * Portrait, tap-only mode (06 §7): the grip under the grid does not drag and a drag on the grid
+ * does nothing; the steppers and the arrow keys still build the rectangle.
+ */
+export const TapOnlyDesignPortrait: Story = {
+  args: { config: design },
+  render: inPortrait,
+  parameters: { ui: { tapOnly: true } },
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expect(root.querySelector('.ni-pwalk__corner')).toHaveAttribute('data-place', 'below');
+    await pointerDrag(
+      root.querySelector('.ni-pwalk__corner') as HTMLElement,
+      cellCentre(root, 4, 3),
+      'touch',
+    );
+    await pointerDrag(board(root), cellCentre(root, 6, 2), 'touch');
+    await expect(board(root)).not.toHaveAttribute('data-size');
+    await userEvent.click(stepper(root, 'w-more'));
+    await userEvent.click(stepper(root, 'w-more'));
+    await userEvent.click(stepper(root, 'h-more'));
+    await expect(board(root)).toHaveAttribute('data-size', '2x2');
+    board(root).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(board(root)).toHaveAttribute('data-size', '3x2');
+    await expectGripUnder(root, '3×2');
     await settleFocus();
   },
 };
