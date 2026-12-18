@@ -26,6 +26,7 @@ import {
 import { createDemoController, UnsupportedWidgetOpError, type WidgetDemo } from '../demo';
 import type { ConfigFor } from '../types';
 import type { WidgetHostProps } from '../WidgetHost';
+import { WidgetHost } from '../WidgetHost';
 
 /**
  * `fraction-line` (03 §5.5, pictorial): mark a strip into equal parts, put a dot at a fraction,
@@ -1186,5 +1187,48 @@ export const ReadFifthsAllLandscapeMinK: Story = {
     await expectEveryTick(root, 5, 1);
     await expectWholesLabelledAndClear(root, 1, 2);
     await expect(fractionLabels(root)).toEqual(expect.arrayContaining(['2/5', '4/5']));
+  },
+};
+
+/**
+ * A line to 1 in ninths, every tick labelled where it fits, on a 502 px line (a card between the
+ * smallest landscape area and the tablet's): the stride keeps 2/9, 4/9, 6/9 and 8/9, and 8/9 is
+ * drawn about 15 px clear of the label 1 beside it, more than the 12 px labels keep apart, so it
+ * stays (main draws it there too).
+ */
+export const ReadNinthsAllLine502: Story = {
+  args: {
+    config: { ...base, denominator: 9, labels: 'all', mode: 'read', target: { a: 4, b: 9 } },
+  },
+  render: (args) => (
+    <div
+      className="story-widget-area"
+      style={{
+        width: 1093,
+        height: 493,
+        boxSizing: 'border-box',
+        display: 'grid',
+        placeItems: 'center',
+        overflow: 'auto',
+        padding: 24,
+        border: '3px solid var(--color-sand-deep)',
+        background: 'var(--color-sand)',
+      }}
+    >
+      <WidgetHost {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    // The side's width (and so the line's) is the drawn keys', in the loaded type.
+    await document.fonts.ready;
+    for (let i = 0; i < 3; i += 1) await new Promise((r) => requestAnimationFrame(r));
+    const lineW = (root.querySelector('.ni-fline__svg') as SVGSVGElement).getBoundingClientRect()
+      .width;
+    await expect(lineW, 'the line this case is about').toBeGreaterThanOrEqual(500);
+    await expect(lineW, 'the line this case is about').toBeLessThanOrEqual(505);
+    await expectEveryTick(root, 9, 1);
+    await expectWholesLabelledAndClear(root, 1, 4);
+    await expect(fractionLabels(root)).toEqual(['2/9', '4/9', '6/9', '8/9']);
   },
 };

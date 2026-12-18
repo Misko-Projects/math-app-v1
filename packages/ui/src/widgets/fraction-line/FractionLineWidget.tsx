@@ -65,6 +65,12 @@ const KEY_STEPS = 24;
 const NUM_PX = 52;
 /** Labels sit this far below the band or the ticks they name, and this far from each other. */
 const LABEL_GAP = 14;
+/**
+ * Two labels drawn side by side are kept at least this far apart, the clearance the stories hold
+ * every pair of labels to. A label on the stride is left out only when it would come closer than
+ * this to a whole's label; the stride itself keeps LABEL_GAP between its own labels.
+ */
+const LABEL_APART = 12;
 /** Portrait: the numerals may grow to this size with the height to spare (#264). */
 const NUM_PX_PORTRAIT_MAX = 72;
 /** Portrait: the gap between the line and the answer group, px (fraction-line.css). */
@@ -256,10 +262,11 @@ export function FractionLineWidget({
     return true;
   };
   // The ticks labelled with numerals of `px` type: every whole, and the ticks on the stride that
-  // stay a label's gap clear of the nearest whole's label. The wholes are labelled whatever the
+  // stay LABEL_APART clear of the nearest whole's label. The wholes are labelled whatever the
   // stride, so a stride that does not divide the parts of a whole can put a kept label beside one
   // (15/8 beside 2 on a line to 2 in eighths): such a label is left out, one that clears is kept
-  // (4/5 beside 1). Half widths as drawn: a whole's digits, a decimal's text, a fraction's bar.
+  // (4/5 beside 1, 8/9 beside 1 on a 502 px line). Half widths as drawn, never narrower: a whole's
+  // digits, a decimal's text, a fraction's bar.
   const labelKsOf = (px: number) => {
     const digitW = px * 0.62;
     const w = labelWOf(px);
@@ -276,7 +283,9 @@ export function FractionLineWidget({
       if (kk % den === 0) return true;
       if (kk % stride !== 0) return false;
       const whole = Math.min(den * max, Math.max(0, Math.round(kk / den) * den));
-      return !labelled(whole) || Math.abs(kk - whole) * tick >= half(kk) + half(whole) + LABEL_GAP;
+      return (
+        !labelled(whole) || Math.abs(kk - whole) * tick >= half(kk) + half(whole) + LABEL_APART
+      );
     });
   };
   // Portrait spends the height it has to spare on the line's numerals (#264): up to 72 px type

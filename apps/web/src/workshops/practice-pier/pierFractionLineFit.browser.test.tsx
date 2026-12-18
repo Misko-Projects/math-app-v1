@@ -61,6 +61,43 @@ const q = <T extends Element = HTMLElement>(sel: string) => {
   return el;
 };
 const centreX = (r: DOMRect) => (r.left + r.right) / 2;
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+/**
+ * A finger on the screen: touch pointer events through the points, as a tablet sends them, each to
+ * the element under it. Returns the pointer type of each `pointerdown` the widget's stage saw.
+ */
+async function touchThrough(points: { x: number; y: number }[]): Promise<string[]> {
+  const seen: string[] = [];
+  const stage = q('.ni-fline');
+  const spy = (e: PointerEvent) => seen.push(e.pointerType);
+  stage.addEventListener('pointerdown', spy, { capture: true });
+  const send = (type: string, p: { x: number; y: number }, buttons: number) =>
+    (document.elementFromPoint(p.x, p.y) ?? document.body).dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 7,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: p.x,
+        clientY: p.y,
+        button: 0,
+        buttons,
+      }),
+    );
+  const [first, ...rest] = points;
+  if (!first) throw new Error('no points');
+  send('pointerdown', first, 1);
+  await nextFrame();
+  for (const p of rest) {
+    send('pointermove', p, 1);
+    await nextFrame();
+  }
+  send('pointerup', rest.at(-1) ?? first, 0);
+  await nextFrame();
+  stage.removeEventListener('pointerdown', spy, { capture: true });
+  return seen;
+}
 /** The gap between two boxes (negative when they overlap): the larger of the two axes' gaps. */
 const gapOf = (a: DOMRect, b: DOMRect) =>
   Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
@@ -477,24 +514,49 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
-    it('touch and keyboard give the same answer for the same tick: a tap on the line, a drag of the dot (tap-only off) and the arrow keys', async () => {
+    it('touch and keyboard give the same answer for the same tick: a finger tap on the line, a finger drag of the dot (tap-only off), the mouse, and the arrow keys', async () => {
       const template = 'FRA.17.t2';
       for (const mode of MODES) {
         const c: FitCase = { template, seed: 1, mode, viewport: PORTRAIT_VIEWPORT };
-        // The tick for 5/4 (not the answer, 3/2): where it is on the stage.
+        // The tick for 5/4 (not the answer, 3/2): where it is on the screen and on the stage.
+        const tickOnScreen = () => {
+          const axis = rectOf(q('.ni-fline__axis'));
+          return { x: centreX(rectOf(q('line[data-tick="5"]'))), y: (axis.top + axis.bottom) / 2 };
+        };
         const tickAt = () => {
           const stage = rectOf(q('.ni-fline__stage'));
-          const axis = rectOf(q('.ni-fline__axis'));
-          const tick = rectOf(q('line[data-tick="5"]'));
-          return { x: centreX(tick) - stage.left, y: (axis.top + axis.bottom) / 2 - stage.top };
+          const p = tickOnScreen();
+          return { x: p.x - stage.left, y: p.y - stage.top };
         };
         const answers: Record<string, ResponseValue | undefined> = {};
-        // A tap on the line at the tick.
+        const pointers: Record<string, string[]> = {};
+        // A finger tap on the line at the tick.
+        await renderCase(c);
+        pointers.touchTap = await touchThrough([tickOnScreen()]);
+        await settle(template);
+        answers.touchTap = await check(template);
+        // A finger drag of the dot from its home to the tick.
+        await renderCase(c);
+        const dot = rectOf(q('.ni-fline__dot'));
+        const from = { x: centreX(dot), y: (dot.top + dot.bottom) / 2 };
+        const to = tickOnScreen();
+        pointers.touchDrag = await touchThrough(
+          [0, 0.25, 0.5, 0.75, 1].map((f) => ({
+            x: from.x + (to.x - from.x) * f,
+            y: from.y + (to.y - from.y) * f,
+          })),
+        );
+        await settle(template);
+        answers.touchDrag = await check(template);
+        expect(pointers, `${mode}: the widget saw the finger`).toEqual({
+          touchTap: ['touch'],
+          touchDrag: ['touch'],
+        });
+        // The mouse: a click on the line at the tick, and a drag of the dot to it.
         await renderCase(c);
         await userEvent.click(q('.ni-fline__stage'), { position: tickAt() });
         await settle(template);
         answers.tap = await check(template);
-        // A drag of the dot from its home to the tick.
         await renderCase(c);
         await userEvent.dragAndDrop(q('.ni-fline__dot'), q('.ni-fline__stage'), {
           targetPosition: tickAt(),
@@ -509,6 +571,8 @@ describe.runIf(SEEDS.includes(1))(
         await settle(template);
         answers.keyboard = await check(template);
         expect(answers, mode).toEqual({
+          touchTap: { kind: 'placement', value: 1.25 },
+          touchDrag: { kind: 'placement', value: 1.25 },
           tap: { kind: 'placement', value: 1.25 },
           drag: { kind: 'placement', value: 1.25 },
           keyboard: { kind: 'placement', value: 1.25 },
