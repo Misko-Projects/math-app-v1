@@ -1116,8 +1116,12 @@ function TradeMat({
   // A room that turns (or shrinks) into the two steps while the child is answering (a pad key or
   // "check" focused, or the answer begun) opens on the answer step: the answer stays in view and
   // the focus goes back to the same control (above). Else the pieces step, as on a first screen.
+  // Only a chosen arrangement counts: a turn's first commit, before the new room is measured, has
+  // none, and must not make a child already in two steps (on the pieces after Back, say) look new
+  // to them (review round 2).
   const wasSteps = useRef(steps);
   useLayoutEffect(() => {
+    if (arranged.current === null) return;
     const was = wasSteps.current;
     wasSteps.current = steps;
     if (!steps || was || step === 'answer') return;

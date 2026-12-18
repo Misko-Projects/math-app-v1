@@ -514,6 +514,36 @@ describe.runIf(SEEDS.includes(1))(
       expect(bad).toEqual([]);
     });
 
+    it('a turn keeps the pieces step a child went Back to, the answer kept for Next', {
+      timeout: 120_000,
+    }, async () => {
+      // MDA.07.t1 seed 4 in kindergarten: two steps in portrait and at 1280 × 800. A digit typed,
+      // then Back to the pieces: the turn keeps the child on the pieces (review round 2).
+      const template = 'MDA.07.t1';
+      const { item } = await renderCase({
+        template,
+        seed: 4,
+        mode: 'k',
+        viewport: PORTRAIT_VIEWPORT,
+      });
+      expect(root()?.dataset.arrange, 'two steps in portrait').toBe('steps');
+      await toAnswer(template);
+      const d = String(resultOf(item)).at(-1) ?? '0';
+      await pressPadKey(d);
+      await settle(template);
+      const want = typed();
+      await tap('[data-cue="back"] button');
+      await settle(template);
+      expect(root()?.dataset.step, 'Back to the pieces').toBe('pieces');
+      await setViewport('1280x800');
+      await settle(template);
+      expect(root()?.dataset.arrange, 'two steps at 1280x800').toBe('steps');
+      expect(root()?.dataset.step, 'still the pieces after the turn').toBe('pieces');
+      expect(all('.ni-btt__mat').length, 'the mat in view').toBeGreaterThan(0);
+      await toAnswer(template);
+      expect(typed(), 'the answer kept').toBe(want);
+    });
+
     it('a regroup’s disks in portrait: 26 px at least, each value 12 px at least', {
       timeout: 120_000,
     }, async () => {
