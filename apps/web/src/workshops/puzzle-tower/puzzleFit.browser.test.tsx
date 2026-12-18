@@ -42,8 +42,8 @@ import type { SceneMoment } from '../play/RequestPlay';
 import { fitAllowance } from '../practice-pier/pierFitAllowlist';
 import {
   K_FIT_ALLOWANCES,
-  K_TARGET_EXCEPTIONS,
   type KFitViewport,
+  TOUCH_TARGET_EXCEPTIONS,
 } from '../practice-pier/pierKFitAllowlist';
 import { puzzleTower } from '.';
 import { PuzzleParade } from './PuzzleParade';
@@ -68,21 +68,12 @@ const GIVEN = {
 
 /** The pier's kindergarten allowances for tower templates, with the pier's numbers. */
 const K_ALLOWED: Readonly<Record<string, string>> = {};
-/** The pier's kindergarten target exceptions for tower templates (owner's), with its floors. */
-const K_TARGETS_ALLOWED: Readonly<Record<string, number>> = {
-  'PUZ.03.t2 ni-pz__cell@960x600': 78,
-};
-
-/** The kindergarten target for a template at a viewport: 80 px, or the pier's excepted floor. */
-function kTarget(template: ItemTemplate, viewport: KFitViewport): number {
-  const e = K_TARGET_EXCEPTIONS.find(
-    (x) =>
-      x.format === template.format &&
-      (x.template === undefined || x.template === template.id) &&
-      x.at.includes(viewport),
-  );
-  return e ? Math.min(TARGET.k, e.floorPx) : TARGET.k;
-}
+/**
+ * The written touch exceptions (06 §4) for tower formats: none since PUZ.03.t2's boxes hold 80 px
+ * at 960 × 600 (#268), so every tower target holds its age mode's floor. Should one be written,
+ * this check, which reads the smallest target only, must first learn to match it by control.
+ */
+const K_TARGETS_ALLOWED: Readonly<Record<string, number>> = {};
 
 beforeAll(async () => {
   content = await loadContent();
@@ -291,11 +282,11 @@ describe('the Puzzle Tower’s allowances (#33 W13)', () => {
     expect(fromPier).toEqual(K_ALLOWED);
     const formats = new Set(hosted().map((t) => t.format));
     const targets = Object.fromEntries(
-      K_TARGET_EXCEPTIONS.filter(
-        (e) => formats.has(e.format) && (e.template === undefined || ids.has(e.template)),
-      ).flatMap((e) =>
-        e.at.map((at) => [`${e.template ?? e.format} ${e.control}@${at}`, e.floorPx]),
-      ),
+      TOUCH_TARGET_EXCEPTIONS.filter(
+        (e) =>
+          formats.has(e.format) &&
+          (e.templates === 'every' || e.templates.some((id) => ids.has(id))),
+      ).map((e) => [`${e.format} ${e.control}@${e.viewport} (${e.mode})`, e.floorPx]),
     );
     expect(targets).toEqual(K_TARGETS_ALLOWED);
     for (const t of hosted()) {
@@ -324,7 +315,7 @@ describe.each(VIEWPORTS)('the Puzzle Tower fits its formats at %s (#33 W13)', (v
           const pierRoom = `${pier.clientWidth}x${pier.clientHeight}`;
           const misfit: string[] = roomMisfits(pier);
           const small = smallestTarget(pier);
-          const target = ageMode === 'k' ? kTarget(template, viewport) : TARGET[ageMode];
+          const target = TARGET[ageMode];
           if (small < target - 0.5)
             misfit.push(`a target ${Math.round(small)} px (under ${target})`);
           for (const band of [{ done: 3 }, { done: 4, cue: RIGHT }, { done: 4, cue: AGAIN }]) {

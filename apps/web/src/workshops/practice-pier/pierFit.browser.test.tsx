@@ -68,6 +68,7 @@ import {
 import {
   ageModeOf,
   BIG_NUMBER_ROWS,
+  barsOf,
   content,
   describeParts,
   FALLBACK,
@@ -76,6 +77,7 @@ import {
   frame,
   groveTally,
   K_BARS,
+  type LegibilityMiss,
   legibilityMisses,
   longestLine,
   measure,
@@ -89,14 +91,19 @@ import {
   SLACK_PX,
   setupFitHarness,
   show,
+  targetSizes,
 } from './pierFitHarness';
 import {
+  excusedTarget,
+  isKnownTouchDefect,
   K_FIT_ALLOWANCES,
   K_FIT_VIEWPORTS,
   K_SWEEP_VIEWPORTS,
-  K_TARGET_EXCEPTIONS,
   type KFitKind,
+  KNOWN_TOUCH_DEFECTS,
   type KSweepViewport,
+  TOUCH_SLACK_PX,
+  type TouchScreen,
 } from './pierKFitAllowlist';
 import { pierPlayable } from './pierRequest';
 
@@ -256,7 +263,12 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
     // Expanded-form sums that wrap break only after a sign (#17 slice 7a).
     const unevenSums: string[] = [];
     let wrappedSums = 0;
-    const checkBars = (templateId: string, seed: number, item: GeneratedItem) => {
+    // The known touch defects of the templates in their own age mode this run met, and the ones it
+    // should have met (#268): a listed seed that holds its bar fails.
+    const knownSeen = new Set<string>();
+    const knownDue: string[] = [];
+    const checkBars = (template: ItemTemplate, seed: number, item: GeneratedItem) => {
+      const templateId = template.id;
       const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
       if (!stage) return;
       if (item.widget.groupThousands === true) {
@@ -268,7 +280,20 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
         for (const m of breaks.misses) unevenSums.push(`${templateId} seed ${seed}: ${m}`);
         wrappedSums += breaks.lines > 1 ? 1 : 0;
       }
-      const misses = legibilityMisses(stage, item);
+      // The bars of the screen's own age mode: a kindergarten template's targets at 80 px (#268).
+      const screen: TouchScreen = {
+        viewport,
+        mode: ageModeOf(template),
+        format: template.format,
+        template: templateId,
+      };
+      const misses = screenMisses(stage, item, screen).filter((m) => {
+        // A known touch defect (not an exception): this seed, this control, no smaller.
+        const what = `${m.bar} ${m.what}`;
+        if (!isKnownTouchDefect(screen, seed, what, m.px)) return true;
+        knownSeen.add(`${templateId} seed ${seed}: ${what}`);
+        return false;
+      });
       const worse = piecesBelowBest(stage, item);
       if (worse) underBars.push(`${templateId} seed ${seed}: ${worse}`);
       for (const m of misses) {
@@ -296,14 +321,24 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
         continue;
       }
       const found: string[] = [];
-      for (const seed of SEEDS) {
+      // The run's seeds and every seed a known touch defect records here (#268).
+      const seeds = seedsFor(template.id, viewport, ageModeOf(template));
+      for (const d of KNOWN_TOUCH_DEFECTS) {
+        if (d.template !== template.id || d.viewport !== viewport) continue;
+        if (d.mode !== ageModeOf(template) || d.what.startsWith('gap ')) continue;
+        for (const seed of seeds) {
+          if (d.seeds[seed] !== undefined && !knownMisfit(template.id, seed, viewport))
+            knownDue.push(`${d.template} seed ${seed}: ${d.what}`);
+        }
+      }
+      for (const seed of seeds) {
         // A seed known not to fit is checked below, in every run.
         if (knownMisfit(template.id, seed, viewport)) continue;
         const item = engine.generateItem(template, seed);
         show(item, ageModeOf(template));
         const misfit = await measure(template.id);
-        if (!misfit.includes(FALLBACK)) checkBars(template.id, seed, item);
-        if (misfit.length > 0) found.push(...(SEEDS.length > 1 ? [`seed ${seed}`] : []), ...misfit);
+        if (!misfit.includes(FALLBACK)) checkBars(template, seed, item);
+        if (misfit.length > 0) found.push(...(seeds.length > 1 ? [`seed ${seed}`] : []), ...misfit);
       }
       if (SHOTS.includes(template.id)) {
         await page.screenshot({ path: `__fit__/${template.id}-${viewport}.png` });
@@ -342,12 +377,13 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
       const template = content.store.graph.templates[e.template];
       if (e.at !== viewport || !template) continue;
       if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
+      const played = seedsFor(template.id, viewport, ageModeOf(template));
       for (const seed of e.seeds) {
-        if (SEEDS.includes(seed)) continue;
+        if (played.includes(seed)) continue;
         const item = engine.generateItem(template, seed);
         show(item, ageModeOf(template));
         await measure(template.id);
-        checkBars(template.id, seed, item);
+        checkBars(template, seed, item);
       }
     }
     console.info(
@@ -376,6 +412,10 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
       [...new Set(holdsAgain)],
       'listed legibility seeds that hold their bar: remove them from LEGIBILITY_EXCEPTIONS',
     ).toEqual([]);
+    expect(
+      knownDue.filter((k) => !knownSeen.has(k)),
+      'known touch defects that hold their bar now: remove them from KNOWN_TOUCH_DEFECTS',
+    ).toEqual([]);
   });
 });
 
@@ -388,12 +428,67 @@ describe.each(FIT_VIEWPORTS)('every template fits the pier at %s', (viewport: Fi
  */
 const K_GRADES = new Set(['1', '2', '3']);
 
-/** The kind of harm of one finding (KFitKind), or null for one no allowance excuses. */
+/**
+ * The legibility bars of the screen's age mode (06 §4: 80 px targets and answer boxes in
+ * kindergarten mode, 64 px from grade 1), each by its smallest miss. Targets are matched one by one
+ * (#268): a control under its mode's floor is left out only when a written touch exception names it
+ * exactly (`touchExceptionFor`: this viewport, mode, format, template and control) and it holds
+ * that exception's floor; each control left over is a `target` miss, one for each control class
+ * (its smallest). That every exception is still needed, and nowhere else, is
+ * `touchExceptionsFit.browser.test.tsx`'s check.
+ */
+function screenMisses(
+  stage: HTMLElement,
+  item: GeneratedItem,
+  screen: TouchScreen,
+): LegibilityMiss[] {
+  const bars = barsOf(screen.mode);
+  const misses = legibilityMisses(stage, item, bars).filter((m) => m.bar !== 'target');
+  const targets = new Map<string, number>();
+  for (const t of targetSizes(stage)) {
+    if (t.px >= bars.target - TOUCH_SLACK_PX) continue;
+    if (excusedTarget(screen, t.what, t.px)) continue;
+    targets.set(t.what, Math.min(t.px, targets.get(t.what) ?? Number.POSITIVE_INFINITY));
+  }
+  return [
+    ...misses,
+    ...[...targets].map(
+      ([what, px]): LegibilityMiss => ({ bar: 'target', px: Math.round(px * 10) / 10, what }),
+    ),
+  ];
+}
+
+/**
+ * The seeds a sweep plays on a template at a viewport in an age mode: the run's (SEEDS), and every
+ * seed KNOWN_TOUCH_DEFECTS records for it there (its sizes, not its gaps: the trading check's), so
+ * that every run, whatever its seeds, finds an entry that holds again or got worse (#268).
+ */
+function seedsFor(templateId: string, viewport: string, mode: AgeMode): number[] {
+  const recorded = KNOWN_TOUCH_DEFECTS.filter(
+    (d) =>
+      d.template === templateId &&
+      d.viewport === viewport &&
+      d.mode === mode &&
+      !d.what.startsWith('gap '),
+  ).flatMap((d) => Object.keys(d.seeds).map(Number));
+  return [...new Set([...SEEDS, ...recorded])].sort((a, b) => a - b);
+}
+
+/** A finding of a bar (`target 68.4 px (ni-number)`) as the known defects name it, with its size. */
+function barMiss(finding: string): { what: string; px: number } | null {
+  const m = /^(target|box|numeral) ([\d.]+) px \((.+)\)$/.exec(finding);
+  return m ? { what: `${m[1]} ${m[3]}`, px: Number(m[2]) } : null;
+}
+
+/**
+ * The kind of harm of one finding (KFitKind), or null for one no allowance excuses: the fallback,
+ * and a control, answer box or numeral under its bar (a written exception or a known defect, #268).
+ */
 function kFitKind(finding: string): KFitKind | null {
   if (finding === FALLBACK) return null;
   if (/under their floor|^(counted|rod|rodGap) |base-ten pieces drawn/.test(finding))
     return 'floor';
-  if (/^(target|box|numeral) /.test(finding)) return 'small';
+  if (/^(target|box|numeral) /.test(finding)) return null;
   return 'outside';
 }
 
@@ -414,6 +509,9 @@ describe.each(K_SWEEP_VIEWPORTS)(
         const failing: string[] = [];
         const holdsAgain: string[] = [];
         let allowed = 0;
+        // The known touch defects this run met, and the ones it should have met (#268).
+        const knownSeen = new Set<string>();
+        const knownDue: string[] = [];
         for (const template of templates) {
           if (ONLY && !ONLY.includes(template.format) && !ONLY.includes(template.id)) continue;
           const allowance = K_FIT_ALLOWANCES.find(
@@ -421,32 +519,43 @@ describe.each(K_SWEEP_VIEWPORTS)(
           );
           // On the pier's own allowlist at this landscape size (both modes): checked there.
           if (fitAllowance(template, viewport)) continue;
-          for (const seed of SEEDS) {
+          // The run's seeds and every seed a known touch defect records here (#268).
+          const seeds = seedsFor(template.id, viewport, 'k');
+          for (const d of KNOWN_TOUCH_DEFECTS) {
+            if (d.template !== template.id || d.viewport !== viewport || d.mode !== 'k') continue;
+            // Gaps are not this sweep's to measure: the trading check's (touchExceptionsFit).
+            if (d.what.startsWith('gap ')) continue;
+            for (const seed of seeds) {
+              if (d.seeds[seed] !== undefined)
+                knownDue.push(`${d.template} seed ${seed}: ${d.what}`);
+            }
+          }
+          for (const seed of seeds) {
             const item = engine.generateItem(template, seed);
             show(item, 'k');
             const misfit = await measure(template.id);
             const stage = document.querySelector<HTMLElement>('[data-testid="pier-stage"]');
             const worse = stage && !misfit.includes(FALLBACK) ? piecesBelowBest(stage, item) : null;
-            const misses =
-              stage && !misfit.includes(FALLBACK) ? legibilityMisses(stage, item, K_BARS) : [];
+            const drawn = stage && !misfit.includes(FALLBACK) ? stage : null;
+            const screen: TouchScreen = {
+              viewport,
+              mode: 'k',
+              format: template.format,
+              template: template.id,
+            };
             const findings = [
               ...misfit,
               ...(worse ? [worse] : []),
-              ...misses
-                .filter(
-                  (m) =>
-                    !K_TARGET_EXCEPTIONS.some(
-                      (e) =>
-                        m.bar === 'target' &&
-                        e.format === template.format &&
-                        (e.template === undefined || e.template === template.id) &&
-                        (e.control === '*' || e.control === m.what) &&
-                        e.at.includes(viewport) &&
-                        m.px >= e.floorPx - 0.5,
-                    ),
-                )
-                .map((m) => `${m.bar} ${m.px} px (${m.what})`),
-            ];
+              ...(drawn ? screenMisses(drawn, item, screen) : []).map(
+                (m) => `${m.bar} ${m.px} px (${m.what})`,
+              ),
+            ].filter((f) => {
+              // A known defect (not an exception, #268): this seed, this control, no smaller.
+              const miss = barMiss(f);
+              if (!miss || !isKnownTouchDefect(screen, seed, miss.what, miss.px)) return true;
+              knownSeen.add(`${template.id} seed ${seed}: ${miss.what}`);
+              return false;
+            });
             const listed = allowance?.seeds.includes(seed) ? allowance : undefined;
             if (findings.length === 0) {
               if (listed) holdsAgain.push(`${template.id} seed ${seed}`);
@@ -476,6 +585,10 @@ describe.each(K_SWEEP_VIEWPORTS)(
         expect(
           holdsAgain,
           'listed kindergarten seeds that fit: remove them from K_FIT_ALLOWANCES',
+        ).toEqual([]);
+        expect(
+          knownDue.filter((k) => !knownSeen.has(k)),
+          'known touch defects that hold their bar now: remove them from KNOWN_TOUCH_DEFECTS',
         ).toEqual([]);
       },
       150_000 * SEEDS.length,
