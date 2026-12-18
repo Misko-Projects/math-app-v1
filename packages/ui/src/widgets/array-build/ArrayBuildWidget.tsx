@@ -772,6 +772,11 @@ export function ArrayBuildWidget({
       data-disabled={disabled ? 'true' : undefined}
       data-portrait={portrait ? 'true' : undefined}
       data-anchored={anchored ? 'true' : undefined}
+      // The short pad's answer step (kindergarten at 960 × 600, #266): the picture at the top of
+      // the row, clear of the guide, who stands in the stage's bottom-left corner after a Check.
+      data-picture-top={
+        !portrait && step === 'ask' && askPlan.entry?.padShape !== undefined ? 'true' : undefined
+      }
       // The ask step without a picture of the array (no legible one fits) is not a fit either: the
       // child would answer about an array they cannot see (#266).
       data-fits={

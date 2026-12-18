@@ -174,6 +174,13 @@
   margin-bottom: 0;
 }
 
+/* The short pad's answer step in landscape (ArrayBuildWidget data-picture-top, #266): the picture
+   at the top of the row beside the answer, clear of the guide in the stage's bottom-left corner
+   (centred, the bottom row of a 9 × 7 picture met the guide after a wrong Check). */
+.ni-abw[data-picture-top="true"] .ni-ask__picture {
+  align-self: flex-start;
+}
+
 /*
  * Portrait (#266, layout.ts portraitWorkPlan / portraitAskPlan): one column. Build: the board at the
  * top, across the room, the pad and its note under it, the step's action (Check, or Next before a
