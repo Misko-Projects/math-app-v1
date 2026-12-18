@@ -1113,7 +1113,7 @@ describe.runIf(SEEDS.includes(1))(
 
     // Every counter's drawing is centred in its cell and leaves ART_CLEAR (array-build layout.ts) of
     // the cell clear on each side, so neighbours never touch and the outer rows and columns stay
-    // off the rectangle's edge and the picture's border. Main drew the crab 8 of its 64 units low:
+    // off the rectangle's edge and the picture's border. Main drew the crab 7.5 of its 64 units low:
     // under the bottom row its legs met the border. Each counter kind the arrays use, at the
     // largest pitches (a 6 × 6 picture to read), the 10 × 10 board built full (its drawings in the
     // kit's edged tier at 960 × 600) and the floor (kindergarten's 9 × 7 answer step at 960 × 600,
@@ -1122,10 +1122,16 @@ describe.runIf(SEEDS.includes(1))(
     it('every counter kind is drawn centred in its cell, clear of its neighbours, the rectangle and the border', async () => {
       const ART_CLEAR = 0.04;
       const SHAPES = 'path, circle, ellipse, rect, polygon, polyline, line, image, use';
-      /** What a counter's drawing paints (its shapes and their strokes), in the page. */
+      /**
+       * What a counter's drawing paints (its shapes and their strokes), in the page. A stroke is as
+       * wide as its own shape's units: a shape inside a scaled group (the crab's body and limbs are
+       * drawn at 0.61) has its stroke scaled with it.
+       */
       const painted = (span: HTMLElement) => {
         const svg = span.querySelector('svg') as SVGSVGElement;
         const unit = svg.getBoundingClientRect().width / 64;
+        const rootCtm = svg.getScreenCTM();
+        const scaleOf = (m: DOMMatrix | null) => (m ? Math.hypot(m.a, m.b) : 1);
         const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
         for (const el of span.querySelectorAll<SVGGraphicsElement>(SHAPES)) {
           if (el.closest('defs, pattern, clipPath, mask, symbol')) continue;
@@ -1135,7 +1141,8 @@ describe.runIf(SEEDS.includes(1))(
           if (r.width === 0 && r.height === 0) continue;
           const stroked = cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0;
           if (cs.fill === 'none' && !stroked) continue;
-          const half = stroked ? (parseFloat(cs.strokeWidth) * unit) / 2 : 0;
+          const own = scaleOf(el.getScreenCTM()) / scaleOf(rootCtm);
+          const half = stroked ? (parseFloat(cs.strokeWidth) * unit * own) / 2 : 0;
           box.left = Math.min(box.left, r.left - half);
           box.top = Math.min(box.top, r.top - half);
           box.right = Math.max(box.right, r.right + half);
@@ -1217,6 +1224,31 @@ describe.runIf(SEEDS.includes(1))(
                   p.right - p.left,
                   `${who}: painted width (scaled ${scale})`,
                 ).toBeGreaterThanOrEqual(MIN_ITEM_PX);
+              }
+              if (tc.step === 'ask' && mode === 'k') {
+                // At the floor (31 px) every kind is painted at least MIN_ITEM_PX wide, or, where
+                // main already painted it narrower, no narrower than main's by more than its
+                // stated scale. Main's drawing: the same one without the widget's centring and
+                // scale (CSS `translate` and `scale` on the sprite).
+                const svg = span.querySelector('svg') as SVGSVGElement;
+                const k = scale === 'none' ? 1 : Number(scale);
+                const now = p.right - p.left;
+                svg.style.translate = 'none';
+                svg.style.scale = 'none';
+                const m = painted(span);
+                svg.style.translate = '';
+                svg.style.scale = '';
+                const main = m.right - m.left;
+                if (now < MIN_ITEM_PX) {
+                  expect(
+                    main,
+                    `${who}: under ${MIN_ITEM_PX} px wide (${now.toFixed(2)}) only where main is`,
+                  ).toBeLessThan(MIN_ITEM_PX);
+                }
+                expect(
+                  now,
+                  `${who}: painted ${now.toFixed(2)} px wide, main ${main.toFixed(2)} px, scale ${k}`,
+                ).toBeGreaterThanOrEqual(main * k - 0.25);
               }
               for (const [side, px] of Object.entries(sides)) {
                 expect(px, `${who}: ${side} clear of its cell`).toBeGreaterThanOrEqual(clear - 0.5);
