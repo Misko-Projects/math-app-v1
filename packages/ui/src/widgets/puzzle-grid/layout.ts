@@ -44,6 +44,13 @@ export const WAY_PAD = 6;
 const WAY_GAP = 8;
 /** A shape puzzle's outline and a KenKen's cages are drawn this far round their boxes. */
 export const OUTLINE_PAD = 9;
+/**
+ * A shape puzzle's outline drawn closer (2 px of paper and the 3 px ink edge round each box): in
+ * kindergarten mode, tried at 80 px boxes before the boxes go under 80 px (06 §4). Four rows of
+ * 80 px boxes 12 px apart are 356 px; with this outline 366 px, which 960 × 600's area holds
+ * (PUZ.03.t2), where the usual outline's 374 px does not.
+ */
+export const OUTLINE_PAD_TIGHT = 5;
 export const CAGE_PAD = 5;
 /** The sum printed at the end of a line (magic square, number grid): a tag this large. */
 export const tagPx = (cell: number) => Math.max(48, Math.round(cell * 0.75));
@@ -70,6 +77,39 @@ export interface PuzzleGeometry extends Size {
 
 export const cellKey = (r: number, c: number) => `${r},${c}`;
 
+/** The smallest box holding both. */
+export const spanOf = (a: Box, b: Box): Box => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  w: Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x),
+  h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y),
+});
+
+/**
+ * A shape puzzle's outline as boxes whose union is the shape, each grown by `grow` (the paper
+ * round the boxes): every box, the strip between it and its neighbour to the right and below, and,
+ * where the grown boxes do not meet across the gap (the close outline's 2 px; the usual 6 px
+ * meet), every square of four boxes, so the ink edge never shows through where four boxes meet.
+ */
+export function shapeOutline(cells: Record<string, Box>, grow: number): Box[] {
+  const out: Box[] = [];
+  for (const [key, b] of Object.entries(cells)) {
+    const [r, c] = key.split(',').map(Number) as [number, number];
+    const right = cells[cellKey(r, c + 1)];
+    const down = cells[cellKey(r + 1, c)];
+    const across = cells[cellKey(r + 1, c + 1)];
+    out.push(b);
+    if (right) out.push(spanOf(b, right));
+    if (down) out.push(spanOf(b, down));
+    // Only where the grown boxes leave a hole: elsewhere the outline is drawn exactly as before.
+    if (right && down && across) {
+      const hole = Math.max(across.x - (b.x + b.w), across.y - (b.y + b.h));
+      if (hole > 2 * grow) out.push(spanOf(b, across));
+    }
+  }
+  return out.map((b) => ({ x: b.x - grow, y: b.y - grow, w: b.w + 2 * grow, h: b.h + 2 * grow }));
+}
+
 /** How many columns of ways `rows` ways may stand in. */
 export const wayColumnChoices = (rows: number): number[] =>
   Array.from({ length: rows }, (_, i) => i + 1);
@@ -79,7 +119,12 @@ export const wayColumnChoices = (rows: number): number[] =>
  * (a sum triangle's columns are half a step apart, so its middles sit between its corners), the
  * ways to make a number in `wayCols` columns of cards, and the line sums beside their lines.
  */
-export function puzzleGeometry(c: Config, cell: number, wayCols = 1): PuzzleGeometry {
+export function puzzleGeometry(
+  c: Config,
+  cell: number,
+  wayCols = 1,
+  outlinePad = OUTLINE_PAD,
+): PuzzleGeometry {
   const step = cell + GAP;
   const cells: Record<string, Box> = {};
   const box = (x: number, y: number): Box => ({ x, y, w: cell, h: cell });
@@ -121,7 +166,7 @@ export function puzzleGeometry(c: Config, cell: number, wayCols = 1): PuzzleGeom
   const t = tagPx(cell);
   const has = (kind: PuzzleLine['kind']) => lines.some((l) => l.line.kind === kind);
   // The anti-diagonal ends at the bottom left: its sum stands there, left of the grid.
-  const pad = c.variant === 'shape-fill' ? OUTLINE_PAD : c.variant === 'cage-sum' ? CAGE_PAD : 0;
+  const pad = c.variant === 'shape-fill' ? outlinePad : c.variant === 'cage-sum' ? CAGE_PAD : 0;
   const left = pad + (has('anti-diagonal') ? t + GAP : 0);
   const right = has('row') || has('diagonal') ? GAP + t : 0;
   const bottom = has('col') || has('diagonal') || has('anti-diagonal') ? GAP + t : 0;
@@ -220,6 +265,8 @@ export interface PuzzlePlan {
   tray: Size & { rows: number };
   /** The whole widget's box. */
   size: Size;
+  /** How far a shape puzzle's outline is drawn round its boxes: OUTLINE_PAD or OUTLINE_PAD_TIGHT. */
+  outlinePad: number;
 }
 
 export interface PuzzlePlanInput {
@@ -240,8 +287,9 @@ function arranged(
   trayCols: number,
   arrangement: PuzzleArrangement,
   button: Size,
+  outlinePad = OUTLINE_PAD,
 ): PuzzlePlan {
-  const geometry = puzzleGeometry(c, cell, wayCols);
+  const geometry = puzzleGeometry(c, cell, wayCols, outlinePad);
   const tray = traySize(trayCards(c), trayCols, cell);
   const size =
     arrangement === 'row'
@@ -253,7 +301,7 @@ function arranged(
           w: Math.max(geometry.w, tray.w + PART_GAP + button.w),
           h: geometry.h + PART_GAP + Math.max(tray.h, button.h),
         };
-  return { fits: true, arrangement, cell, wayCols, trayCols, geometry, tray, size };
+  return { fits: true, arrangement, cell, wayCols, trayCols, geometry, tray, size, outlinePad };
 }
 
 /**
@@ -272,15 +320,23 @@ export function planPuzzle({ config: c, room, button, ageMode }: PuzzlePlanInput
   // The ways to make a number stand one under the other ("a new way in each row") wherever
   // boxes of 64 px let them; only then do they take a second column, and so on. In kindergarten
   // mode every column count is tried at 80 px boxes first (06 §4), so the ways take a second
-  // column before the boxes go under 80 px.
-  const floors = ageMode === 'k' ? [K_CELL, MIN_CELL] : [MIN_CELL];
-  for (const floor of floors) {
+  // column before the boxes go under 80 px. A shape puzzle's outline comes in closer
+  // (OUTLINE_PAD_TIGHT) before its boxes go under 80 px; at 64 px it keeps its usual outline.
+  const tries: { floor: number; outlinePad: number }[] =
+    ageMode === 'k'
+      ? [
+          { floor: K_CELL, outlinePad: OUTLINE_PAD },
+          ...(c.variant === 'shape-fill' ? [{ floor: K_CELL, outlinePad: OUTLINE_PAD_TIGHT }] : []),
+          { floor: MIN_CELL, outlinePad: OUTLINE_PAD },
+        ]
+      : [{ floor: MIN_CELL, outlinePad: OUTLINE_PAD }];
+  for (const { floor, outlinePad } of tries) {
     for (const wayCols of wayChoices) {
       for (let cell = MAX_CELL; cell >= floor; cell -= 2) {
         for (const arrangement of ['row', 'stack'] as const) {
           const cols = arrangement === 'row' ? trayChoices : [...trayChoices].reverse();
           for (const trayCols of cols) {
-            const p = arranged(c, cell, wayCols, trayCols, arrangement, button);
+            const p = arranged(c, cell, wayCols, trayCols, arrangement, button, outlinePad);
             if (inRoom(p)) return p;
           }
         }
