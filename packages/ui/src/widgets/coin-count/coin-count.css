@@ -203,7 +203,8 @@
  * width and every pixel of height the answer row and Check leave (the root is the area's height,
  * set by the widget); its coins are sized to fill it (layout.ts) and stand in its middle. Under it
  * the answer boxes sit beside the pad, the pair centred, and Check has its own row centred under
- * them. Equal flexible columns either side of the pair keep it centred on the root, as Check is.
+ * them. Equal flexible columns either side of the pair keep it centred on the root, as Check is;
+ * the 32 px between the boxes and the pad is the pad's margin, so the flexible columns take no gap.
  */
 .ni-ccount[data-portrait="true"] {
   grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
@@ -213,7 +214,10 @@
     ". answer pad ."
     "check check check check";
   justify-content: stretch;
-  gap: 24px 32px;
+  gap: 24px 0;
+}
+.ni-ccount[data-portrait="true"] .ni-ccount__pad {
+  margin-left: 32px;
 }
 .ni-ccount[data-portrait="true"] .ni-ccount__board {
   align-self: stretch;
