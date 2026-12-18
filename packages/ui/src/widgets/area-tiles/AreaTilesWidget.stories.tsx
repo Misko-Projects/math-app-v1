@@ -1,12 +1,16 @@
 import type { WidgetConfig } from '@number-island/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor } from 'storybook/test';
+import { areaBox, contentBox, expectHit, expectInside } from '../../test-support/chartArea';
+import { expectControls, recordEvidence, settledLayout } from '../../test-support/evidence';
 import { clearSpies, type SpyAudio, spyAudio } from '../../test-support/storyHelpers';
 import {
+  type AreaFit,
   clickAt,
   enterNumber,
   expectAreaFit,
   expectNote,
+  expectReadable,
   expectRing,
   goNext,
   inArea,
@@ -23,7 +27,7 @@ import {
 } from '../../test-support/widgetStory';
 import { createDemoController, UnsupportedWidgetOpError, type WidgetDemo } from '../demo';
 import type { ConfigFor } from '../types';
-import type { WidgetHostProps } from '../WidgetHost';
+import { WidgetHost, type WidgetHostProps } from '../WidgetHost';
 
 /**
  * `area-tiles` (03 §5.5): a region of unit squares. `tile` and `decompose` are two steps (work
@@ -849,6 +853,248 @@ export const DemoInviteLine: Story = {
     await press(root, 'down');
     demoLineInvite.invite(want);
     await expectRing(root, pad(root, 'cut'));
+  },
+};
+
+// ---------- portrait: one column (#267) ----------
+
+/** MEA.13.t1's largest L to split: 10 × 6 (AREA_WORK_W_MAX × AREA_WORK_H_MAX), one square cut. */
+const boundDecompose: Config = {
+  ...base,
+  mode: 'decompose',
+  region: { w: 10, h: 6, mask: `${'1'.repeat(59)}0` },
+};
+
+/**
+ * The Practice Pier's room at 800 × 1280 (06 §1), as the pier measures it: 698 × 1038 in grade 1+
+ * (1046 in kindergarten; the smaller serves both), inside the frame `inArea` draws round an area
+ * (24 px padding and a 3 px border a side). The shared portrait area is 60 % of that screen; the
+ * pier gives a widget the whole stage.
+ */
+const PORTRAIT_ROOM = { width: 698 + 54, height: 1038 + 54 };
+
+/** Renders the widget in the pier's portrait room (the story's `render`), framed as `inArea` frames. */
+function inPortrait(args: WidgetHostProps) {
+  return (
+    <div
+      className="story-widget-area"
+      data-area-size="portrait"
+      style={{
+        ...PORTRAIT_ROOM,
+        maxWidth: 'none',
+        justifySelf: 'center',
+        boxSizing: 'border-box',
+        display: 'grid',
+        overflow: 'auto',
+        padding: 24,
+        border: '3px solid var(--color-sand-deep)',
+        borderRadius: 'var(--radius-card)',
+        background: 'var(--color-sand)',
+        boxShadow: 'var(--shadow-soft)',
+      }}
+    >
+      <WidgetHost {...args} />
+    </div>
+  );
+}
+
+/**
+ * `expectAreaFit` for the portrait room, which is taller than the story's window: the same checks
+ * (nothing scrolls; every part inside the area; each control takes a real touch at its centre, at
+ * the age mode's target and 12 px from the next; the content covers 60 % of the area, centred
+ * within 8 px; readable), but each control is brought into the window before its touch, since the
+ * browser's hit test sees only the window.
+ */
+async function expectPortraitFit(canvasElement: HTMLElement, fit: AreaFit) {
+  const box = areaBox(canvasElement);
+  await settledLayout();
+  box.scrollTop = 0;
+  box.scrollLeft = 0;
+  await expect(box.scrollHeight, 'the area does not scroll down').toBeLessThanOrEqual(
+    box.clientHeight + 1,
+  );
+  await expect(box.scrollWidth, 'the area does not scroll across').toBeLessThanOrEqual(
+    box.clientWidth + 1,
+  );
+  const controls = Object.values(fit.controls).flat();
+  const all = [...controls, ...(fit.parts ?? [])];
+  const edges = () => {
+    const inner = contentBox(box);
+    const rects = all.map((el) => el.getBoundingClientRect());
+    return {
+      inner,
+      left: Math.min(...rects.map((r) => r.left)),
+      right: Math.max(...rects.map((r) => r.right)),
+      top: Math.min(...rects.map((r) => r.top)),
+      bottom: Math.max(...rects.map((r) => r.bottom)),
+    };
+  };
+  const { inner, left, right, top, bottom } = edges();
+  for (const el of all) {
+    const name = el.getAttribute('aria-label') ?? el.getAttribute('class') ?? el.tagName;
+    await expectInside(el.getBoundingClientRect(), inner, `${name} in the area`);
+  }
+  await expectControls(fit.story, fit.ageMode, fit.controls);
+  const fill =
+    ((right - left) * (bottom - top)) / ((inner.right - inner.left) * (inner.bottom - inner.top));
+  await expect(
+    fill,
+    `content covers ${(fill * 100).toFixed(1)} % of the area`,
+  ).toBeGreaterThanOrEqual(fit.minFill ?? 0.6);
+  await expect(
+    Math.abs(left - inner.left - (inner.right - right)),
+    'centred left to right',
+  ).toBeLessThanOrEqual(8);
+  await expect(
+    Math.abs(top - inner.top - (inner.bottom - bottom)),
+    'centred top to bottom',
+  ).toBeLessThanOrEqual(8);
+  const root = box.querySelector('.ni-widget > *');
+  if (root) await expectReadable(root, fit.ageMode);
+  for (const el of controls) {
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    await expectHit(el);
+  }
+  box.scrollIntoView({ block: 'start', inline: 'nearest' });
+  recordEvidence(box, { story: fit.story, fill_inner_pct: Math.round(fill * 100) });
+}
+
+const midX = (r: DOMRect) => (r.left + r.right) / 2;
+const rectOf = (root: HTMLElement, sel: string) => q(root, sel).getBoundingClientRect();
+
+/**
+ * The portrait column: on the build step the region over the pad and the step's action on its own
+ * row under the pad, centred under it; on the ask step the picture over the answer and Check on its
+ * own row under it, centred, Back on Check's row to its left. Each part 12 px or more below the one
+ * before; centring within 8 px.
+ */
+async function expectPortraitColumn(root: HTMLElement) {
+  await expect(root).toHaveAttribute('data-portrait', 'true');
+  if (root.dataset.step === 'build') {
+    const board = rectOf(root, '.ni-atw__board');
+    const panel = rectOf(root, '.ni-work');
+    const action = rectOf(root, '.ni-atw__build .ni-steps');
+    await expect(panel.top - board.bottom, 'the pad under the region').toBeGreaterThanOrEqual(12);
+    await expect(action.top - panel.bottom, 'the action under the pad').toBeGreaterThanOrEqual(12);
+    const off = Math.abs(midX(action) - midX(rectOf(root, '.ni-work__pad')));
+    await expect(off, 'the action centred under the pad').toBeLessThanOrEqual(8);
+    return;
+  }
+  const entry = rectOf(root, '.ni-entry, .ni-stepper');
+  const check = stepButton(root, 'check').getBoundingClientRect();
+  await expect(entry.top - rectOf(root, '.ni-ask__picture').bottom).toBeGreaterThanOrEqual(0);
+  await expect(check.top - entry.bottom, 'Check under the answer').toBeGreaterThanOrEqual(12);
+  await expect(Math.abs(midX(check) - midX(entry)), 'Check centred').toBeLessThanOrEqual(8);
+  const back = stepButton(root, 'back')?.getBoundingClientRect();
+  if (back) {
+    await expect(back.top < check.bottom && back.bottom > check.top, "Back on Check's row").toBe(
+      true,
+    );
+    await expect(check.left - back.right, 'Back left of Check').toBeGreaterThanOrEqual(12);
+  }
+}
+
+/**
+ * Portrait, K, the largest L to split (10 × 6, #267): stacked, every square 69 px (the room's
+ * width, where the side-by-side layout left them under 40 px), every control at 80 px and 12 px
+ * apart. By taps only (tap-only mode): a tap on the region moves the line cursor, "Line here" draws
+ * it; Next; the ask step's picture over the pad and Check centred under it; 59 entered and sent.
+ */
+export const PortraitBoundDecomposeK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: boundDecompose },
+  parameters: { ui: { tapOnly: true } },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectPortraitColumn(root);
+    await expectTrueToUnit(root, 69);
+    await expectPortraitFit(
+      canvasElement,
+      buildFit(root, 'k', 'area-tiles portrait decompose 10x6'),
+    );
+    // A tap near the line across after row 3 moves the cursor there; "Line here" draws it.
+    const a = squareOf(root, 2, 4);
+    await clickAt(a.left + a.width / 2, a.bottom - 3);
+    await expect(cursorLine(root)).toBe('cursor-h-3');
+    await press(root, 'cut');
+    await expect(drawn(root)).toEqual(['h-3']);
+    await goNext(root);
+    await expectPortraitColumn(root);
+    await expectTrueToUnit(root, 40);
+    await expect(drawn(root)).toEqual(['h-3']);
+    await enterNumber(root, 59);
+    await expectPortraitFit(
+      canvasElement,
+      askFit(root, 'k', 'area-tiles portrait decompose ask 10x6'),
+    );
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith(
+      state({ splits: [{ dir: 'h', at: 3 }], value: 59 }),
+    );
+    await expect(steps(args)).not.toContain('drag:surface');
+  },
+};
+
+/**
+ * Portrait, grade 1+, the largest region to tile (10 × 6) in tap-only mode (#267): a finger that
+ * moves across three squares lays one tile, where it lifts (no painting); a tap on that tile takes
+ * it back; then every row filled from the pad; stacked and fitting at each stage, the squares one
+ * size and never re-planned.
+ */
+export const PortraitBoundTileTapOnly: Story = {
+  args: { config: boundTile },
+  parameters: { ui: { tapOnly: true } },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectPortraitColumn(root);
+    await expectTrueToUnit(root, 69);
+    const size = squareOf(root, 0, 0).width;
+    await touchDragBetween(surface(root), cellPoint(root, 1, 1), cellPoint(root, 1, 3));
+    await expect(tiles(root)).toEqual(['1-3']);
+    const p = cellPoint(root, 1, 3);
+    await clickAt(p.x, p.y);
+    await expect(tiles(root)).toEqual([]);
+    // The tap left the square cursor where it landed (row 1); one up takes it to the top row.
+    await expect(root.querySelector('[data-cursor]')?.getAttribute('data-cursor')).toBe('1-3');
+    await press(root, 'up');
+    await fillAll(root, 6);
+    await expect(tiles(root)).toHaveLength(60);
+    await expect(squareOf(root, 0, 0).width, 'no re-plan').toBe(size);
+    await expectPortraitFit(
+      canvasElement,
+      buildFit(root, 'g1-up', 'area-tiles portrait tile 10x6'),
+    );
+    await goNext(root);
+    await expectPortraitColumn(root);
+    await enterNumber(root, 60);
+    await expectPortraitFit(
+      canvasElement,
+      askFit(root, 'g1-up', 'area-tiles portrait tile ask 10x6'),
+    );
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith(state({ tiles: '1'.repeat(60), value: 60 }));
+    await expect(steps(args)).not.toContain('drag:surface');
+  },
+};
+
+/**
+ * Portrait, K, the largest region to read (10 × 10 with its side lengths, #267): the picture over
+ * the pad, Check alone on its row, centred under the pad; squares at their floor or more.
+ */
+export const PortraitBoundReadK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: boundRead },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectPortraitColumn(root);
+    await expectTrueToUnit(root, 26);
+    await enterNumber(root, 100);
+    await expectPortraitFit(canvasElement, askFit(root, 'k', 'area-tiles portrait read 10x10'));
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 100 });
   },
 };
 

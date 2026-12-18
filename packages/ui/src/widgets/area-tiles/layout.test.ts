@@ -16,14 +16,18 @@ import {
   decimalRowWords,
   firstLine,
   innerGridSegments,
+  isPortrait,
   lineFromStroke,
   lineNear,
+  MAX_CELL,
   MIN_CELL,
   MIN_WORK_CELL,
   nextCell,
   nextLine,
   outlineSegments,
   picturePlan,
+  portraitAskPlan,
+  portraitWorkPlan,
   regionCells,
   rowCounts,
   splitSegments,
@@ -96,6 +100,100 @@ describe('area-tiles layout in the smallest area (906 × 373)', () => {
   it('says so when a region cannot fit (a room far too small)', () => {
     const c: AreaShape = { mode: 'tile', region: rect(10, 6), sideLabels: false };
     expect(workPlan(c, { w: 400, h: 200 }, 'g1-up').fits).toBe(false);
+  });
+});
+
+/**
+ * The Practice Pier's room at 800 × 1280 (06 §1), as the pier measures it: 698 wide, 1038 tall in
+ * grade 1+ and 1046 in kindergarten (#267).
+ */
+const PORTRAIT = { 'g1-up': { w: 698, h: 1038 }, k: { w: 698, h: 1046 } } as const;
+
+describe('area-tiles layout in portrait (698 × 1038, #267)', () => {
+  it('is decided from the measured room: taller than wide', () => {
+    expect(isPortrait({ width: 698, height: 1038 })).toBe(true);
+    expect(isPortrait({ width: 852, height: 319 })).toBe(false);
+    expect(isPortrait({ width: 500, height: 500 })).toBe(false);
+    expect(isPortrait({ width: 698, height: Number.POSITIVE_INFINITY })).toBe(false);
+    expect(isPortrait(null)).toBe(false);
+  });
+
+  it('stacks every region a child works on over its pad, squares above their floor', () => {
+    for (const ageMode of AGES) {
+      const room = PORTRAIT[ageMode];
+      for (const mode of ['tile', 'decompose', 'partition'] as const) {
+        for (let w = 1; w <= AREA_WORK_W_MAX; w += 1) {
+          for (let h = 1; h <= AREA_WORK_H_MAX; h += 1) {
+            const what = `${mode} ${w} × ${h} ${ageMode}`;
+            const c: AreaShape = { mode, region: rect(w, h), sideLabels: false };
+            const p = portraitWorkPlan(c, room, BUTTON[ageMode], ageMode);
+            expect(p.fits, what).toBe(true);
+            expect(p.cell, what).toBeGreaterThanOrEqual(MIN_WORK_CELL);
+            expect(p.width, what).toBeLessThanOrEqual(room.w);
+            expect(p.height, what).toBeLessThanOrEqual(room.h);
+            // The spare room goes to the squares: they are at their largest, or one pixel more
+            // would not fit across or down.
+            const across = p.board.w + w <= room.w;
+            const down = p.height + h <= room.h;
+            expect(p.cell === MAX_CELL[ageMode] || !(across && down), what).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it("gives the largest region the room's width (10 × 6: 69 px squares)", () => {
+    for (const ageMode of AGES) {
+      const c: AreaShape = { mode: 'tile', region: rect(10, 6), sideLabels: false };
+      expect(portraitWorkPlan(c, PORTRAIT[ageMode], BUTTON[ageMode], ageMode).cell).toBe(69);
+    }
+  });
+
+  it('reads the largest region over the shortest pad (10 × 10 with side lengths, kindergarten)', () => {
+    const c: AreaShape = { mode: 'multiply', region: rect(10, 10), sideLabels: true };
+    const plan = portraitAskPlan(c, 100, PORTRAIT.k, BUTTON.k, 'k');
+    expect(plan.entry).toMatchObject({ kind: 'pad', padShape: '4x3' });
+    const pic = picturePlan(c, plan.picture as { w: number; h: number }, 'k');
+    // The 3-column pad and Check under it left 46 px squares; the short pad leaves 56.
+    expect(pic.cell).toBe(56);
+  });
+
+  it('keeps the region in a short portrait room where only the short pad leaves it room (698 × 766)', () => {
+    // Review round 1: with the 3-column pad only, kindergarten's labelled 10 × 10 in 698 × 766 got
+    // no picture at all; the 4 × 3 short pad leaves the squares above their reading floor.
+    const c: AreaShape = { mode: 'multiply', region: rect(10, 10), sideLabels: true };
+    const plan = portraitAskPlan(c, 100, { w: 698, h: 766 }, BUTTON.k, 'k');
+    expect(plan.picture).not.toBeNull();
+    expect(plan.entry).toMatchObject({ kind: 'pad', padShape: '4x3' });
+    const pic = picturePlan(c, plan.picture as { w: number; h: number }, 'k');
+    expect(pic.cell).toBeGreaterThanOrEqual(26);
+  });
+
+  it("shows every region over every answer control, kindergarten's pad included", () => {
+    for (const ageMode of AGES) {
+      for (const mode of ['count', 'multiply', 'tile', 'decompose'] as const) {
+        const read = mode === 'count' || mode === 'multiply';
+        const wMax = read ? AREA_SIDE_MAX : AREA_WORK_W_MAX;
+        const hMax = read ? AREA_SIDE_MAX : AREA_WORK_H_MAX;
+        for (let w = 1; w <= wMax; w += 1) {
+          for (let h = 1; h <= hMax; h += 1) {
+            const max = areaAnswerMax({ region: rect(w, h) });
+            for (const sideLabels of read ? [false, true] : [false]) {
+              const c: AreaShape = { mode, region: rect(w, h), sideLabels };
+              const what = `${mode} ${w} × ${h} labels ${sideLabels} ${ageMode}`;
+              const plan = portraitAskPlan(c, max, PORTRAIT[ageMode], BUTTON[ageMode], ageMode);
+              expect(plan.fits, what).toBe(true);
+              expect(plan.arrangement, what).toBe('stack');
+              expect(plan.stepper, `${what}: the stepper is a last resort`).toBe(false);
+              expect(plan.picture, what).not.toBeNull();
+              const pic = picturePlan(c, plan.picture as { w: number; h: number }, ageMode);
+              expect(pic.fits, what).toBe(true);
+              expect(pic.cell, what).toBeGreaterThanOrEqual(MIN_CELL);
+            }
+          }
+        }
+      }
+    }
   });
 });
 
