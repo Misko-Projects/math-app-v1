@@ -37,9 +37,10 @@ import {
   cellKey,
   GAP,
   numeralPx,
-  OUTLINE_PAD,
   placePx,
   planPuzzle,
+  shapeOutline,
+  spanOf,
 } from './layout';
 import './puzzle-grid.css';
 
@@ -522,23 +523,12 @@ export function PuzzleGridWidget({
             .filter((x) => valueAt(state, x.r, x.c) === piece)
             .map((x): GridCell => [x.r, x.c]);
         const { pairs, alone } = rectanglePairs(holding('rectangle'));
-        const span = (a: Box, b: Box): Box => ({
-          x: Math.min(a.x, b.x),
-          y: Math.min(a.y, b.y),
-          w: Math.max(a.x + a.w, b.x + b.w) - Math.min(a.x, b.x),
-          h: Math.max(a.y + a.h, b.y + b.h) - Math.min(a.y, b.y),
-        });
-        // The outline's ink edge is 3 px more: together the layout's OUTLINE_PAD.
-        const GROW = OUTLINE_PAD - 3;
-        const outline = [
-          ...config.cells.map((x) => boxOf(x.r, x.c)),
-          ...config.cells.flatMap((x) => {
-            const b = boxOf(x.r, x.c);
-            const right = geometry.cells[cellKey(x.r, x.c + 1)];
-            const down = geometry.cells[cellKey(x.r + 1, x.c)];
-            return [...(right ? [span(b, right)] : []), ...(down ? [span(b, down)] : [])];
-          }),
-        ].map((b): Box => ({ x: b.x - GROW, y: b.y - GROW, w: b.w + 2 * GROW, h: b.h + 2 * GROW }));
+        // The outline's ink edge is 3 px more: together the plan's outline pad (OUTLINE_PAD, or
+        // OUTLINE_PAD_TIGHT where kindergarten's 80 px boxes need the room).
+        const outline = shapeOutline(
+          Object.fromEntries(config.cells.map((x) => [cellKey(x.r, x.c), boxOf(x.r, x.c)])),
+          plan.outlinePad - 3,
+        );
         return (
           <>
             {outline.map((b, i) => rect(b, `e${i}`, 'ni-pz__outline-edge', 18))}
@@ -548,7 +538,7 @@ export function PuzzleGridWidget({
             )}
             {pairs.map(([a, b]) =>
               rect(
-                span(boxOf(a[0], a[1]), boxOf(b[0], b[1])),
+                spanOf(boxOf(a[0], a[1]), boxOf(b[0], b[1])),
                 `r${a[0]}-${a[1]}`,
                 'ni-pz__piece ni-pz__piece--rectangle',
               ),

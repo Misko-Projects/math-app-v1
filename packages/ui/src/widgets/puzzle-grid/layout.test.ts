@@ -13,12 +13,77 @@ import {
   GAP,
   MIN_CELL,
   numeralPx,
+  OUTLINE_PAD,
+  OUTLINE_PAD_TIGHT,
   planPuzzle,
   puzzleGeometry,
+  shapeOutline,
   tagPx,
   trayCards,
   traySize,
 } from './layout';
+
+describe('a shape puzzle’s outline is the shape, at the usual and the close pad (Refs #268)', () => {
+  const STEP = 80 + GAP;
+  type B = { x: number; y: number; w: number; h: number };
+  const grid = (keys: [number, number][]): Record<string, B> =>
+    Object.fromEntries(
+      keys.map(([r, c]) => [cellKey(r, c), { x: c * STEP, y: r * STEP, w: 80, h: 80 }]),
+    );
+  const covered = (boxes: B[], x: number, y: number) =>
+    boxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  const square: [number, number][] = [];
+  for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) square.push([r, c]);
+
+  it('fills the gap where four boxes meet, however close the outline is drawn', () => {
+    for (const pad of [OUTLINE_PAD, OUTLINE_PAD_TIGHT]) {
+      const outline = shapeOutline(grid(square), pad - 3);
+      // The centre and the corners of each 12 px gap where four boxes meet.
+      for (const [r, c] of [
+        [0, 0],
+        [0, 1],
+        [1, 0],
+        [1, 1],
+      ] as const) {
+        const x0 = c * STEP + 80;
+        const y0 = r * STEP + 80;
+        for (const [dx, dy] of [
+          [GAP / 2, GAP / 2],
+          [0.5, 0.5],
+          [GAP - 0.5, GAP - 0.5],
+          [0.5, GAP - 0.5],
+        ] as const)
+          expect(covered(outline, x0 + dx, y0 + dy), `pad ${pad} at ${r},${c}`).toBe(true);
+      }
+    }
+  });
+
+  it('draws the usual outline exactly as before: the squares of four only at the close pad', () => {
+    // 3 × 3 boxes: 9 boxes, 6 strips across, 6 down, and the 4 squares of four only when needed.
+    expect(shapeOutline(grid(square), OUTLINE_PAD - 3)).toHaveLength(21);
+    expect(shapeOutline(grid(square), OUTLINE_PAD_TIGHT - 3)).toHaveLength(25);
+  });
+
+  it('reaches no further than its pad past the boxes, and leaves a missing box out', () => {
+    // An L of three boxes: the fourth box's place stays outside the outline.
+    const grow = OUTLINE_PAD_TIGHT - 3;
+    const outline = shapeOutline(
+      grid([
+        [0, 0],
+        [0, 1],
+        [1, 0],
+      ]),
+      grow,
+    );
+    expect(covered(outline, STEP + 40, STEP + 40)).toBe(false);
+    for (const b of outline) {
+      expect(b.x).toBeGreaterThanOrEqual(-grow);
+      expect(b.y).toBeGreaterThanOrEqual(-grow);
+      expect(b.x + b.w).toBeLessThanOrEqual(STEP + 80 + grow);
+      expect(b.y + b.h).toBeLessThanOrEqual(STEP + 80 + grow);
+    }
+  });
+});
 
 type Config = WidgetConfigOf<'puzzle-grid'>;
 type AgeMode = 'k' | 'g1-up';
@@ -359,6 +424,42 @@ describe('puzzle-grid in the smallest area (906 × 373)', () => {
     expect(cells['sum-triangle']).toBeLessThan(80);
     const nine = { ...LARGEST['sum-triangle'], palette: numbers(9) };
     expect(plan(nine, 'k').cell).toBeGreaterThanOrEqual(80);
+  });
+
+  it('in kindergarten mode a four-row shape draws its outline closer before its boxes go under 80 px (Refs #268)', () => {
+    const shape = LARGEST['shape-fill'];
+    expect(shape.rows).toBe(4);
+    // 960 × 600's kindergarten area is 366 px tall: 4 × 80 + 3 × 12 = 356 px of boxes, and the
+    // usual outline (9 px a side) makes 374, the close one (5 px a side) 366.
+    const short = { w: ROOM.w, h: 366 };
+    const k = plan(shape, 'k', short);
+    expect(k.fits).toBe(true);
+    expect(k.cell).toBe(80);
+    expect(k.outlinePad).toBe(OUTLINE_PAD_TIGHT);
+    expect(k.size.h).toBeLessThanOrEqual(short.h);
+    // Every box stays 12 px from the next, and inside the outline's pad.
+    const boxes = Object.values(k.geometry.cells);
+    for (const b of boxes) {
+      expect(b.x).toBeGreaterThanOrEqual(OUTLINE_PAD_TIGHT);
+      expect(b.y).toBeGreaterThanOrEqual(OUTLINE_PAD_TIGHT);
+      expect(b.y + b.h).toBeLessThanOrEqual(k.geometry.h - OUTLINE_PAD_TIGHT);
+    }
+    const ys = [...new Set(boxes.map((b) => b.y))].sort((a, b) => a - b);
+    expect(ys.slice(1).map((y, i) => y - (ys[i] as number) - 80)).toEqual([GAP, GAP, GAP]);
+    // Room for the usual outline: it keeps it, at 80 px or more.
+    const roomy = plan(shape, 'k', { w: ROOM.w, h: 374 });
+    expect(roomy.outlinePad).toBe(OUTLINE_PAD);
+    expect(roomy.cell).toBeGreaterThanOrEqual(80);
+    // Grade 1 never draws the close outline: its boxes may be 64 px.
+    expect(plan(shape, 'g1-up', short).outlinePad).toBe(OUTLINE_PAD);
+    // Too short even for the close outline: 64 px boxes, the usual outline.
+    const shorter = plan(shape, 'k', { w: ROOM.w, h: 360 });
+    expect(shorter.cell).toBeLessThan(80);
+    expect(shorter.outlinePad).toBe(OUTLINE_PAD);
+    // Other variants never draw it.
+    for (const variant of VARIANTS.filter((v) => v !== 'shape-fill')) {
+      expect(plan(LARGEST[variant], 'k', short).outlinePad, variant).toBe(OUTLINE_PAD);
+    }
   });
 
   it('a room too small for 64 px boxes gets them anyway and says it does not fit', () => {
