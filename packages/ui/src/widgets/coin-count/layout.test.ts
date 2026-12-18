@@ -148,9 +148,9 @@ describe('coin-count portrait layout: the largest quarter that fits (800 × 1280
 
   it('returns main’s size when nothing larger fits', () => {
     const pieces = many('quarter', 12);
-    expect(
-      portraitQuarterPx(pieces, { purseW: 300, purseH: 200, targetPx: 64, minPx: 60 }),
-    ).toBe(60);
+    expect(portraitQuarterPx(pieces, { purseW: 300, purseH: 200, targetPx: 64, minPx: 60 })).toBe(
+      60,
+    );
   });
 
   it('caps a lone coin at the largest quarter', () => {
