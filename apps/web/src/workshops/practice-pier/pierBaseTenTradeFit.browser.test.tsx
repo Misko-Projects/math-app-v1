@@ -1608,6 +1608,47 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     expect(bad).toEqual([]);
   });
 
+  it('the stacked answer step takes the focus from Next and gives it to the mat on Back, as the other answer steps do', {
+    timeout: 300_000,
+  }, async () => {
+    // Review round 14: the focus Next hands to the answer looked for it in the step sides only, so
+    // on the stacked step Enter on Next left the focus on the page. The algorithm's active result
+    // box, or the problem card's `=` box, takes it on every answer step; Back gives it to the mat.
+    // MDA.03.t1 (six keys over five) is the answer step the stacked one is held to.
+    const bad: string[] = [];
+    for (const [template, stacked, work] of [
+      ['MDA.07.t1', true, true],
+      ['MDA.05.t1', true, false],
+      ['MDA.03.t1', false, false],
+    ] as const) {
+      await renderCase({ template, seed: 1, mode: 'k', viewport: '1024x768' });
+      const at = `${template} 1024x768`;
+      if ((root()?.dataset.stack === 'true') !== stacked)
+        bad.push(`${at}: stacked ${root()?.dataset.stack ?? 'no'}, expected ${stacked}`);
+      await userEvent.keyboard('{Tab}');
+      one('[data-cue="next"] button').focus();
+      await userEvent.keyboard('{Enter}');
+      await settle(template);
+      if (root()?.dataset.step !== 'answer')
+        bad.push(`${at}: Enter on Next did not open the answer`);
+      const want = work ? '.ni-btt__box[aria-current="true"]' : '.ni-btt__answer';
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || !active.matches(want))
+        bad.push(
+          `${at}: Next gave the focus to ${active?.className || active?.tagName}, not ${want}`,
+        );
+      one('[data-cue="back"] button').focus();
+      await userEvent.keyboard('{Enter}');
+      await settle(template);
+      if (root()?.dataset.step !== 'pieces')
+        bad.push(`${at}: Enter on Back did not open the pieces`);
+      const back = document.activeElement;
+      if (!(back instanceof HTMLElement) || !back.matches('.ni-btt__mat'))
+        bad.push(`${at}: Back gave the focus to ${back?.className || back?.tagName}, not the mat`);
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('kindergarten at 1024 × 700, the algorithm: grade 1’s sizes where its own would hold the floor', {
     timeout: 120_000,
   }, async () => {

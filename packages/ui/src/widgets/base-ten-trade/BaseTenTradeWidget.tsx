@@ -1312,18 +1312,21 @@ function TradeMat({
     const want = lastWork.current;
     if (steps && want !== null && step !== want) setStep(want);
   });
-  // The child's Next hands the focus to the answer box, Back to the mat (06 §6).
+  // The child's Next hands the focus to the answer box, Back to the mat (06 §6). The answer step's
+  // group is a step side, or kindergarten's stacked group under the read-only mat (#263).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
   useLayoutEffect(() => {
     const want = stepFocus.current;
     stepFocus.current = null;
     if (!want) return;
+    const groups = ['.ni-btt__stepside', '.ni-btt__sgroup'];
+    const inGroup = (sel: string) => groups.map((g) => `${g} ${sel}`).join(', ');
     rootRef.current
       ?.querySelector<HTMLElement>(
         want === 'answer'
           ? showWork
-            ? '.ni-btt__stepside .ni-btt__box[aria-current="true"]'
-            : '.ni-btt__stepside .ni-btt__answer'
+            ? inGroup('.ni-btt__box[aria-current="true"]')
+            : inGroup('.ni-btt__answer')
           : '.ni-btt__mat',
       )
       ?.focus({ preventScroll: true });
