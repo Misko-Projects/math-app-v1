@@ -275,8 +275,6 @@ export const KNOWN_DEFECT_SLACK_PX = 1;
 
 /** Number-pad's kindergarten answer at 960 × 600 (a grade 1 layout kept), a follow-up's to fix. */
 const NUMBER_PAD_K = 'number-pad kindergarten answer boxes at 960 × 600 (follow-up)';
-/** The trading widget's grade 1 fallback outside its written row, the trading layout issue's. */
-const TRADING = 'base-ten trading layout issue (#263)';
 
 /**
  * Number-pad in kindergarten mode at 960 × 600: six grade 1 to 3 questions keep their grade 1
@@ -297,34 +295,6 @@ const numberPadK = (
     owner: NUMBER_PAD_K,
   }));
 
-/**
- * Trading in kindergarten mode: the grade 1 fallback (64 px parts) also at 1024 × 768, where no
- * exception names it, and the 8 px between a trade button and the drop pad beside it at every
- * supported size. Seeds 1 to 9, measured on main at c3ce7248 (`touchExceptionsFit`'s trading
- * check plays them all, on the first screen and the answer step, and fails on any change). On
- * the first screen unless `state` says the answer step.
- */
-const trading = (
-  viewport: string,
-  template: TemplateId,
-  what: string,
-  seeds: Readonly<Record<number, number>>,
-  state?: 'answer-step',
-): KnownTouchDefect => ({
-  viewport,
-  mode: 'k',
-  template,
-  what,
-  seeds,
-  owner: TRADING,
-  ...(state ? { state } : {}),
-});
-
-/** These seeds, each at `px`. */
-const each = (seeds: readonly number[], px: number): Record<number, number> =>
-  Object.fromEntries(seeds.map((s) => [s, px]));
-const SEEDS_1_TO_9 = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
-
 export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
   ...numberPadK('CNT.11.t3', { 2: 65.3, 3: 68.4, 8: 68.4, 9: 68.4 }),
   ...numberPadK('MUL.06.t3', { 4: 78.3, 8: 78.3 }),
@@ -335,55 +305,6 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
   // A kindergarten template in its own mode (the pier's own sweep holds it to 80 px since #268,
   // which found it; main measured it against 64 px).
   ...numberPadK('CNT.06.t3', { 6: 79.1 }),
-  // The grade 1 fallback at 1024 × 768: the same parts as at 960 × 600, at 64 px (some pieces 70
-  // and 74), on the seeds whose arrangement does not fit there: in one step (the pad beside the
-  // mat), or in two (the pad on the answer step) on MDA.07.t1, MDA.18.t2, MDA.21.t1 and MDA.03.t1's
-  // seed 3.
-  trading('1024x768', 'MDA.03.t1', 'target ni-btn', each([1, 2, 3, 4, 6, 9], 64)),
-  trading('1024x768', 'MDA.03.t1', 'target ni-draggable', {
-    1: 64,
-    2: 70,
-    3: 64,
-    4: 70,
-    6: 70,
-    9: 64,
-  }),
-  trading('1024x768', 'MDA.03.t1', 'target ni-pad__key', each([1, 2, 4, 6, 9], 64)),
-  trading('1024x768', 'MDA.03.t1', 'target ni-btn', each([3], 64), 'answer-step'),
-  trading('1024x768', 'MDA.03.t1', 'target ni-pad__key', each([3], 64), 'answer-step'),
-  trading('1024x768', 'MDA.05.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.05.t1', 'target ni-draggable', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.05.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.07.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.07.t1', 'target ni-draggable', each([2, 3, 4, 6, 7, 8, 9], 64)),
-  trading('1024x768', 'MDA.07.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64), 'answer-step'),
-  trading('1024x768', 'MDA.07.t1', 'target ni-btt__box', each(SEEDS_1_TO_9, 64), 'answer-step'),
-  trading('1024x768', 'MDA.07.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64), 'answer-step'),
-  trading('1024x768', 'MDA.08.t1', 'target ni-btn', each([1, 2, 4, 6], 64)),
-  trading('1024x768', 'MDA.08.t1', 'target ni-draggable', { 1: 74, 2: 70, 4: 64, 6: 74 }),
-  trading('1024x768', 'MDA.08.t1', 'target ni-pad__key', each([1, 2, 4, 6], 64)),
-  trading('1024x768', 'MDA.10.t1', 'target ni-btn', each([3, 4, 5, 6, 7, 8], 64)),
-  trading('1024x768', 'MDA.10.t1', 'target ni-pad__key', each([3, 4, 5, 6, 7, 8], 64)),
-  trading('1024x768', 'MDA.12.t1', 'target ni-btn', each([1, 2, 4, 5, 6, 7, 8], 64)),
-  trading('1024x768', 'MDA.12.t1', 'target ni-pad__key', each([1, 2, 4, 5, 6, 7, 8], 64)),
-  trading('1024x768', 'MDA.17.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.17.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.18.t1', 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-  trading('1024x768', 'MDA.18.t1', 'target ni-pad__key', each(SEEDS_1_TO_9, 64)),
-  ...(['MDA.18.t2', 'MDA.21.t1'] as const).flatMap((template) => [
-    trading('1024x768', template, 'target ni-btn', each(SEEDS_1_TO_9, 64)),
-    trading('1024x768', template, 'target ni-btn', each(SEEDS_1_TO_9, 64), 'answer-step'),
-    trading('1024x768', template, 'target ni-btt__box', each(SEEDS_1_TO_9, 64), 'answer-step'),
-    trading('1024x768', template, 'target ni-pad__key', each(SEEDS_1_TO_9, 64), 'answer-step'),
-  ]),
-  // A trade button 8 px from the drop pad beside it, every seed, at every size played.
-  ...(['960x600', '1024x768', '1280x800', '800x1280'] as const).flatMap((viewport) =>
-    (
-      ['PV.04.t2', 'PV.14.t2', 'PV.15.t3', 'PV.16.t2', 'PV.16.t3', 'PV.21.t1', 'PV.24.t2'] as const
-    ).map((template) =>
-      trading(viewport, template, 'gap ni-btn ni-btt__pad', each(SEEDS_1_TO_9, 8)),
-    ),
-  ),
 ];
 
 /** The known defect that names this miss on this screen and seed, if any. */

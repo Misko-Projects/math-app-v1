@@ -1415,6 +1415,8 @@ export interface StepsPlan {
   over: { w: number; h: number };
   /** Three columns of disks: the tray or the take-away box under the mat (planUnder). */
   under?: UnderPlan;
+  /** The answer step's pad when it is not one row (planSteps); absent: one row. */
+  pad?: Exclude<StepsPad, 'row'>;
   /** Portrait (planPortraitSteps): the rows under the mat. */
   portrait?: PortraitSteps;
 }
@@ -1570,13 +1572,45 @@ export function planSteps(o: {
   path: readonly MatState[];
   parts: StepsParts;
 }): StepsPlan {
-  if (o.base.disks) return planUnder(o);
-  const { age, width, height, parts } = o;
+  // The pad on the answer step: one row of keys under the mat; where that row is wider than the
+  // room (kindergarten's 80 px keys: 11 × 80 + 10 × 12 = 1000 px), two rows of six, then three of
+  // four (#263), before the widget has to take grade 1's sizes. The first that fits wins.
+  const row = planStepsPad({ ...o, pad: 'row' });
+  if (row.fits) return row;
+  for (const pad of ['rows', '4x3'] as const) {
+    const p = planStepsPad({ ...o, pad });
+    if (p.fits) return p;
+  }
+  return row;
+}
+
+/** The answer step's pad: one row under the mat (`row`), two rows of six, or three of four. */
+export type StepsPad = 'row' | 'rows' | '4x3';
+
+/** The pads planSteps tries on the answer step, in order. */
+export const STEPS_PADS: readonly StepsPad[] = ['row', 'rows', '4x3'];
+
+/** planSteps with the answer step's pad in one shape: the plan, or its least overflow. */
+export function planStepsPad(o: Parameters<typeof planSteps>[0] & { pad: StepsPad }): StepsPlan {
+  return o.base.disks ? planUnder(o) : planStepsWith(o);
+}
+
+function planStepsWith(o: {
+  age: AgeMode;
+  width: number;
+  height: number;
+  base: MatCaps;
+  path: readonly MatState[];
+  parts: StepsParts;
+  pad: StepsPad;
+}): StepsPlan {
+  const { age, width, height, parts, pad } = o;
   const caps = stepsCaps(o.base);
   const disks = caps.disks === true;
   const range = unitRange(disks);
   const btnH = stepButtonHeight(age);
-  const matH = height - ROW_GAP - padRowHeight(age);
+  const padBox = padSize(pad, age);
+  const matH = height - ROW_GAP - padBox.h;
   // The answer step's side: the problem and "check" in a row, Back under them, above the pad row.
   const answerW = parts.card.w + SIDE_GAP + parts.button;
   const answerH = Math.max(parts.card.h, btnH) + SIDE_GAP + btnH;
@@ -1602,7 +1636,7 @@ export function planSteps(o: {
     const one = (c: MatCaps) => firstFit({ age, width: matRoom, height: matH, caps: c }, u);
     const fitsMat = one(caps) !== null || statePath.every((c) => one(c) !== null);
     const loose = measurePlan({ age, width: matRoom, height: matH, caps }, u, 20, 2);
-    const overW = Math.max(0, fitsMat ? 0 : loose.matW - matRoom, padRowWidth(age) - width);
+    const overW = Math.max(0, fitsMat ? 0 : loose.matW - matRoom, padBox.w - width);
     const overH = Math.max(0, fitsMat ? 0 : loose.totalH - matH, answerH - matH, box.h - boxH);
     const p: StepsPlan = {
       fits: fitsMat && overW === 0 && overH === 0,
@@ -1613,6 +1647,7 @@ export function planSteps(o: {
       boxH,
       rowH: bareH,
       over: { w: Math.ceil(overW), h: Math.ceil(overH) },
+      ...(pad === 'row' ? {} : { pad }),
     };
     if (p.fits) return p;
     if (!best || p.over.w + p.over.h < best.over.w + best.over.h) best = p;
@@ -1672,12 +1707,14 @@ function planUnder(o: {
   base: MatCaps;
   path: readonly MatState[];
   parts: StepsParts;
+  pad: StepsPad;
 }): StepsPlan {
-  const { age, width, height, parts } = o;
+  const { age, width, height, parts, pad } = o;
   const caps = stepsCaps(o.base);
   const range = unitRange(true);
   const btnH = stepButtonHeight(age);
-  const roomH = height - ROW_GAP - padRowHeight(age);
+  const padBox = padSize(pad, age);
+  const roomH = height - ROW_GAP - padBox.h;
   const full: MatCaps = {
     ...caps,
     mat: { hundreds: DISK_COLUMN_MAX, tens: DISK_COLUMN_MAX, ones: DISK_COLUMN_MAX },
@@ -1712,7 +1749,7 @@ function planUnder(o: {
       m.matW - matW,
       box.w - width,
       parts.card.w - ansSide,
-      padRowWidth(age) - width,
+      padBox.w - width,
       2 * parts.button + SIDE_GAP - ansW,
     );
     const overH = Math.max(0, box.h - boxH, parts.card.h - roomH, ansH + SIDE_GAP + btnH - roomH);
@@ -1726,6 +1763,7 @@ function planUnder(o: {
       rowH: parts.bare.h,
       over: { w: Math.ceil(overW), h: Math.ceil(overH) },
       under: { boxW: width, colW, matW: ansW, matH: ansH, bodyH, sideW: ansSide, roomH },
+      ...(pad === 'row' ? {} : { pad }),
     };
     if (p.fits) return p;
     if (!best || p.over.w + p.over.h < best.over.w + best.over.h) best = p;

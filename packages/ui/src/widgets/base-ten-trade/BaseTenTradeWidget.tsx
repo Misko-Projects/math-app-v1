@@ -73,6 +73,7 @@ import {
   nestInner,
   nestSlots,
   padRowHeight,
+  padSize,
   type PortraitPlan,
   portraitLayout,
   pathStates,
@@ -2195,6 +2196,8 @@ function TradeMat({
   };
 
   if (stepsPlan) {
+    // The answer step's pad: one row under the mat, or two rows of six or three of four (planSteps).
+    const stepsPadH = padSize(stepsPlan.pad ?? 'row', age).h;
     const answering = step === 'answer';
     const stepButton = (to: 'pieces' | 'answer') => (
       <span className="ni-btt__stepbtn" data-cue={to === 'answer' ? 'next' : 'back'}>
@@ -2428,7 +2431,7 @@ function TradeMat({
               className="ni-btt__main ni-btt__steps"
               style={{
                 gridTemplateColumns: `${under.matW}px ${under.sideW}px`,
-                gridTemplateRows: `${under.matH}px ${under.roomH - under.matH - ROW_GAP}px ${padRowHeight(age)}px`,
+                gridTemplateRows: `${under.matH}px ${under.roomH - under.matH - ROW_GAP}px ${stepsPadH}px`,
               }}
             >
               <div className="ni-btt__stepsmat">{readMat}</div>
@@ -2445,7 +2448,7 @@ function TradeMat({
                   onEnter={submit}
                   disabled={!interactive}
                   highlighted={pressedKey}
-                  shape="row"
+                  shape={stepsPlan.pad ?? 'row'}
                   compact
                 />
               </div>
@@ -2499,7 +2502,7 @@ function TradeMat({
           style={{
             gridTemplateColumns: `${stepsPlan.matW}px ${stepsPlan.sideW}px`,
             // The pad row's height in both steps: the widget keeps one height, so nothing moves.
-            gridTemplateRows: `${stepsPlan.matH}px ${padRowHeight(age)}px`,
+            gridTemplateRows: `${stepsPlan.matH}px ${stepsPadH}px`,
           }}
         >
           <div className="ni-btt__stepsmat">{matEl}</div>
@@ -2518,7 +2521,7 @@ function TradeMat({
                   onEnter={submit}
                   disabled={!interactive}
                   highlighted={pressedKey}
-                  shape="row"
+                  shape={stepsPlan.pad ?? 'row'}
                   compact
                 />
               </div>
