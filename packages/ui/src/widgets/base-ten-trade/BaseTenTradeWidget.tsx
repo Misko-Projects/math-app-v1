@@ -687,6 +687,8 @@ function TradeMat({
     widestH: 0,
     fullW: 0,
     fullBareW: 0,
+    /** Measured in the portrait DOM (`data-orient`): its widths are no landscape row's (#263). */
+    portraitDom: false,
   });
   /** The short room's step (layout.ts planSteps): the pieces, then the answer. */
   const [step, setStep] = useState<'pieces' | 'answer'>('pieces');
@@ -742,17 +744,23 @@ function TradeMat({
   // ---------- layout ----------
 
   const measuredAge = useRef<typeof age | null>(null);
+  /** The parts measured again now (a turn, below): set by the effect that observes them. */
+  const measureNow = useRef<(() => void) | null>(null);
   // The parts are measured again when the age's sizes change (the K exception, g1Room).
   // biome-ignore lint/correctness/useExhaustiveDependencies: age changes the drawn sizes
   useLayoutEffect(() => {
-    const el = mainRef.current;
-    const root = rootRef.current;
-    if (!el || !root) return;
+    const el0 = mainRef.current;
+    const root0 = rootRef.current;
+    if (!el0 || !root0) return;
     // New sizes: the arrangement is chosen again from what they measure.
     if (measuredAge.current !== null && measuredAge.current !== age) arranged.current = null;
     measuredAge.current = age;
-    const width = (sel: string) => root.querySelector(sel)?.getBoundingClientRect().width ?? 0;
     const measure = () => {
+      // The DOM as it is now: a turn may have drawn another arrangement since this effect ran.
+      const el = mainRef.current;
+      const root = rootRef.current;
+      if (!el || !root) return;
+      const width = (sel: string) => root.querySelector(sel)?.getBoundingClientRect().width ?? 0;
       const inSide = root
         .querySelector('.ni-btt__measure .ni-btt__problem:not([data-variant])')
         ?.getBoundingClientRect();
@@ -787,8 +795,10 @@ function TradeMat({
         widestH: Math.ceil(widest?.height ?? 0),
         fullW: Math.ceil(full?.width ?? 0),
         fullBareW: Math.ceil(fullBare?.width ?? 0),
+        portraitDom: root.dataset.orient === 'portrait',
       };
       setBox((prev) =>
+        prev.portraitDom === next.portraitDom &&
         prev.bareW === next.bareW &&
         prev.bareH === next.bareH &&
         prev.widestW === next.widestW &&
@@ -808,10 +818,11 @@ function TradeMat({
       );
     };
     measure();
+    measureNow.current = measure;
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    ro.observe(root);
+    ro.observe(el0);
+    ro.observe(root0);
     return () => ro.disconnect();
   }, [age]);
 
@@ -909,6 +920,17 @@ function TradeMat({
   lastPlanRoom.current = planRoom;
   const arrangedFor = useRef(planRoom);
   if (arrangedFor.current !== planRoom) arranged.current = null;
+  // The orientation the widget is drawn for (`data-orient`). A turn draws the other orientation's
+  // DOM: its parts are measured as soon as it is committed, and until then the widths measured in
+  // the old one (in portrait the mat's area and the answer group one over the other, each the
+  // column's width) are not read as this room's (review round 1).
+  const drawnPortrait = planRoom !== null && isPortraitRoom(planRoom);
+  const orient = drawnPortrait ? ('portrait' as const) : undefined;
+  const boxFits = box.portraitDom === drawnPortrait;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the orientation turns
+  useLayoutEffect(() => {
+    measureNow.current?.();
+  }, [drawnPortrait]);
   // Portrait (#263): a compute item with a typed answer is one column, the mat on top, the answer
   // group under it and "check" centred under that, as tall as the room (no BUDGET cap: the room's
   // height is the portrait screen's). Landscape keeps every arrangement below.
@@ -921,7 +943,7 @@ function TradeMat({
   // when K's side can't stack them, the arrangement at which every step of the item fits.
   // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path and age
   const { side } = useMemo((): { side: SideLayout; width: number } => {
-    const measured = planRoom !== null && box.main > 0;
+    const measured = planRoom !== null && box.main > 0 && boxFits;
     // Portrait: the column (layout.ts portraitLayout), kept while the room stays portrait; taken
     // when every step of the item fits it with pieces a child can count (else the arrangements
     // below, as in any room they don't fit).
@@ -982,7 +1004,7 @@ function TradeMat({
           : (arranged.current ?? undefined),
       // The mat's area and the side panel together, with the grid gap between them (without a
       // side panel, the mat's area alone).
-      contentW: box.main <= 0 ? 0 : checkInRow ? box.main : box.main + GAP + box.side,
+      contentW: box.main <= 0 || !boxFits ? 0 : checkInRow ? box.main : box.main + GAP + box.side,
       parts: {
         ...box,
         problem: box.problemW > 0 ? { w: box.problemW, h: box.problemH } : undefined,
@@ -1039,6 +1061,7 @@ function TradeMat({
     budget,
     planRoom,
     checkInRow,
+    boxFits,
   ]);
   const { problemInSide, padWide } = side;
   // K's parts fit no arrangement: grade 1's sizes for this room; a new room asks again.
@@ -1090,6 +1113,19 @@ function TradeMat({
     () => (steps ? stepsFor(budget, box.side > 0 ? box.main + GAP + box.side : box.main) : null),
     [steps, budget, box, baseCaps, path, age, portraitRoom, room],
   );
+  // A room that turns (or shrinks) into the two steps while the child is answering (a pad key or
+  // "check" focused, or the answer begun) opens on the answer step: the answer stays in view and
+  // the focus goes back to the same control (above). Else the pieces step, as on a first screen.
+  const wasSteps = useRef(steps);
+  useLayoutEffect(() => {
+    const was = wasSteps.current;
+    wasSteps.current = steps;
+    if (!steps || was || step === 'answer') return;
+    const had = hadFocus.current;
+    const answering = had !== null && !had.el.isConnected;
+    const begun = answerInWork ? digits.some((d) => d !== null) : text !== '';
+    if (answering || begun) setStep('answer');
+  });
   // The child's Next hands the focus to the answer box, Back to the mat (06 §6).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
   useLayoutEffect(() => {
@@ -2347,6 +2383,7 @@ function TradeMat({
           data-op={op?.op}
           data-arrange="steps"
           data-portrait="true"
+          data-orient={orient}
           data-step={step}
           style={handRootStyle}
         >
@@ -2455,6 +2492,7 @@ function TradeMat({
           data-op={op?.op}
           data-arrange="steps"
           data-under="true"
+          data-orient={orient}
           data-step={step}
           style={handRootStyle}
         >
@@ -2526,6 +2564,7 @@ function TradeMat({
         data-goal={config.goal}
         data-op={op?.op}
         data-arrange="steps"
+        data-orient={orient}
         data-step={step}
         style={handRootStyle}
       >
@@ -2594,7 +2633,7 @@ function TradeMat({
       data-side={checkInRow ? 'none' : undefined}
       data-portrait={side.portrait ? 'true' : undefined}
       // A portrait room whatever the arrangement (a regroup's disks too): labels 12 px at least.
-      data-orient={planRoom && isPortraitRoom(planRoom) ? 'portrait' : undefined}
+      data-orient={orient}
       style={handRootStyle}
     >
       <div ref={mainRef} className="ni-btt__main">

@@ -433,6 +433,87 @@ describe.runIf(SEEDS.includes(1))(
       expect(lost).toEqual([]);
     });
 
+    it('a turn from portrait plans the landscape room as a fresh mount there does', {
+      timeout: 180_000,
+    }, async () => {
+      // The portrait column's widths (the mat's area and the answer group one over the other, each
+      // the column's width) are not a landscape row's: read as one, kindergarten kept its 80 px
+      // one-row pad at 960 × 600, two keys off the screen (review round 1).
+      const bad: string[] = [];
+      for (const [template, seed, mode, viewport] of [
+        ['MDA.17.t1', 1, 'k', '960x600'],
+        ['MDA.21.t1', 1, 'k', '960x600'],
+        ['MDA.05.t1', 4, 'g1-up', '960x600'],
+        ['MDA.03.t1', 1, 'k', '1024x768'],
+        ['MDA.08.t1', 1, 'k', '1024x768'],
+      ] as const) {
+        const screen = async (item: GeneratedItem) => {
+          await toAnswer(template);
+          return {
+            arrangement: arrangement(),
+            findings: findings(measureScreen(stageEl(), item, mode)),
+            outside: all('.ni-pad__key')
+              .map((k) => k.getBoundingClientRect())
+              .filter((r) => r.right > window.innerWidth + 0.5 || r.left < -0.5).length,
+          };
+        };
+        const at = `${template} seed ${seed} (${mode}) at ${viewport}`;
+        const { item } = await renderCase({ template, seed, mode, viewport });
+        const fresh = await screen(item);
+        if (fresh.outside > 0) bad.push(`${at}: ${fresh.outside} keys off a fresh mount`);
+        await renderCase({ template, seed, mode, viewport: PORTRAIT_VIEWPORT });
+        if (root()?.dataset.portrait !== 'true') bad.push(`${at}: not the portrait column first`);
+        await setViewport(viewport);
+        await settle(template);
+        const turned = await screen(item);
+        if (JSON.stringify(turned) !== JSON.stringify(fresh))
+          bad.push(`${at}: turned ${JSON.stringify(turned)}, fresh ${JSON.stringify(fresh)}`);
+      }
+      expect(bad).toEqual([]);
+    });
+
+    it('a turn into two steps opens the answer step the child was on, focus kept', {
+      timeout: 120_000,
+    }, async () => {
+      // MDA.21.t1 in kindergarten: one column in portrait, two steps at 1280 × 800. A digit typed
+      // with its key focused, then the whole answer with Check focused.
+      const template = 'MDA.21.t1';
+      const bad: string[] = [];
+      for (const control of ['key', 'check'] as const) {
+        const { item } = await renderCase({
+          template,
+          seed: 1,
+          mode: 'k',
+          viewport: PORTRAIT_VIEWPORT,
+        });
+        expect(root()?.dataset.portrait, 'the portrait column first').toBe('true');
+        expect(root()?.dataset.arrange, 'the portrait column first').toBe('portrait');
+        const answer = String(resultOf(item));
+        let sel = '.ni-btt__checkwrap button';
+        if (control === 'key') {
+          const d = answer.at(-1) ?? '0';
+          await pressPadKey(d);
+          sel = `.ni-pad__key[data-key="${d}"]`;
+        } else {
+          await typeAnswer(answer);
+          await settle(template);
+          one(sel).focus();
+        }
+        await settle(template);
+        const want = typed();
+        expect(document.activeElement?.matches(sel), `${control} focused in portrait`).toBe(true);
+        await setViewport('1280x800');
+        await settle(template);
+        const at = `${control}, at 1280x800`;
+        if (root()?.dataset.arrange !== 'steps') bad.push(`${at}: not in two steps`);
+        if (root()?.dataset.step !== 'answer') bad.push(`${at}: the ${root()?.dataset.step} step`);
+        if (typed() !== want) bad.push(`${at}: the answer shows ${typed()}, not ${want}`);
+        if (!document.activeElement?.matches(sel))
+          bad.push(`${at}: focus on ${document.activeElement?.className}`);
+      }
+      expect(bad).toEqual([]);
+    });
+
     it('a regroup’s disks in portrait: 26 px at least, each value 12 px at least', {
       timeout: 120_000,
     }, async () => {
