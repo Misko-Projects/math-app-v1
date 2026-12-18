@@ -1052,23 +1052,35 @@ function TradeMat({
       setG1Room(planRoom);
     }
   });
-  // A change of arrangement moves the pad and "check" to another place in the side panel, which
-  // mounts them anew. Whichever of them had the keyboard focus keeps it: noted here, before the
-  // change is committed, and given back to its replacement after.
-  const sideRef = useRef<HTMLDivElement | null>(null);
+  // A change of arrangement (in the side panel, the two steps or the portrait column, or a turn
+  // between them, #263) mounts the pad and "check" anew. Whichever of them had the keyboard focus
+  // keeps it: noted here, before the change is committed, and given back to its replacement after,
+  // even when the room is planned again over more than one commit. Only a control that was
+  // unmounted while focused is given back, and only while the focus is nowhere else: a child who
+  // moved the focus away keeps it where they put it.
   const focusedControl = () => {
     const el = document.activeElement;
-    if (!el || !sideRef.current?.contains(el)) return null;
+    if (!el || !rootRef.current?.contains(el)) return null;
     const key = el.closest<HTMLElement>('.ni-pad__key')?.dataset.key;
-    if (key !== undefined) return `.ni-pad__key[data-key="${key}"]`;
-    return el.closest('.ni-btt__checkwrap') ? '.ni-btt__checkwrap .ni-btn' : null;
+    if (key !== undefined) return { sel: `.ni-pad__key[data-key="${key}"]`, el };
+    return el.closest('.ni-btt__checkwrap') ? { sel: '.ni-btt__checkwrap .ni-btn', el } : null;
   };
-  const hadFocus = useRef<string | null>(null);
-  hadFocus.current = focusedControl();
+  const hadFocus = useRef<{ sel: string; el: Element } | null>(null);
+  const focusedNow = focusedControl();
+  if (focusedNow) hadFocus.current = focusedNow;
+  else if (hadFocus.current?.el.isConnected) hadFocus.current = null;
   useLayoutEffect(() => {
-    const sel = hadFocus.current;
-    if (sel === null || focusedControl() !== null) return;
-    sideRef.current?.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
+    const had = hadFocus.current;
+    if (!had || had.el.isConnected) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+      hadFocus.current = null;
+      return;
+    }
+    const next = rootRef.current?.querySelector<HTMLElement>(had.sel);
+    if (!next) return;
+    next.focus({ preventScroll: true });
+    hadFocus.current = { sel: had.sel, el: next };
   });
   const { workInSide, checkBeside, showProblemRow, problemH, cardH, sideH } = side;
   // The two steps of a short room: planned for the item, the same mat in both steps.
@@ -2180,17 +2192,23 @@ function TradeMat({
     showWork && !canStep ? null : (
       // The problem card as the side panel would hold it: hidden, inert, measured (chooseSide); in
       // a short room also without its answer box (planSteps).
-      <div className="ni-btt__measure" aria-hidden="true" inert>
-        {problemCard(true, true)}
-        {canStep ? problemCard(true, true, 'bare') : null}
-        {/* Portrait's pieces step: the bare problem at the problem row's size (#263). */}
-        {canStep ? problemCard(false, true, 'bare') : null}
-        {canStep && !showWork ? problemCard(true, true, 'widest') : null}
-        {config.thenAsk && !showWork ? problemCard(false, true, 'widest') : null}
-        <span className="ni-btt__checkcopy">
-          <CheckButton onPress={() => undefined} disabled compact />
-        </span>
-      </div>
+      <>
+        <div className="ni-btt__measure" aria-hidden="true" inert>
+          {problemCard(true, true)}
+          {canStep ? problemCard(true, true, 'bare') : null}
+          {canStep && !showWork ? problemCard(true, true, 'widest') : null}
+          <span className="ni-btt__checkcopy">
+            <CheckButton onPress={() => undefined} disabled compact />
+          </span>
+        </div>
+        {/* Portrait's cards at the problem row's size (#263), with its longest answer and bare
+            for the pieces step. A flex context of their own: in the row above, their 122 px
+            would stretch the side panel's cards it measures, and landscape would plan from that. */}
+        <div className="ni-btt__measure" aria-hidden="true" inert>
+          {config.thenAsk && !showWork ? problemCard(false, true, 'widest') : null}
+          {canStep ? problemCard(false, true, 'bare') : null}
+        </div>
+      </>
     );
 
   // Next and Back: no trace and nothing recorded; the live region says the step once.
@@ -2604,7 +2622,6 @@ function TradeMat({
         {nest}
       </div>
       <div
-        ref={sideRef}
         className="ni-btt__side"
         data-problem={problemInSide ? 'true' : undefined}
         data-group={side.portrait?.group}

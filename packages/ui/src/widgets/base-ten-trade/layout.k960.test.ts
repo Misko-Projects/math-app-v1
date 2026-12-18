@@ -37,8 +37,8 @@ const compute = (a: number, op: '+' | '-', b: number, showAlgorithm = false): Co
   showAlgorithm,
   thenAsk: true,
 });
-/** K's problem card is 122 px tall (its 96 px answer box and the card's 26 px). */
-const RODS: StepsParts = { bare: { w: 132, h: 122 }, card: { w: 298, h: 122 }, button: 80 };
+/** K's problem card in the side, as the widget measures it: 86 px tall, as "check" (80 px and its ledge). */
+const RODS: StepsParts = { bare: { w: 132, h: 86 }, card: { w: 298, h: 86 }, button: 80 };
 const DISKS: StepsParts = { bare: { w: 149, h: 74 }, card: { w: 337, h: 74 }, button: 80 };
 const algorithm = (places: number): StepsParts => ({
   bare: { w: 176, h: 86 },
@@ -78,12 +78,12 @@ describe('kindergarten trading at 960 × 600: no arrangement fits at 80 px', () 
     };
     // The 3 × 4 pad and Check under it: 372 + 12 + 86 = 470 px.
     expect(sideLayout({ ...base, showWork: false }).sideH).toBe(470);
-    // The problem card in the side over the 4 × 3 pad, Check beside the card: 122 + 12 + 276.
-    expect(sideLayout({ ...base, showWork: false, inSide: { w: 298, h: 122 } }).sideH).toBe(410);
+    // The problem card in the side over the 4 × 3 pad, Check beside the card: 86 + 12 + 276.
+    expect(sideLayout({ ...base, showWork: false, inSide: { w: 298, h: 86 } }).sideH).toBe(374);
     // The algorithm with Check beside the pad's foot: 242 + 12 + 372.
     const work = sideLayout({ ...base, showWork: true, answerInWork: true, places: 4 });
     expect(work.sideH).toBeGreaterThan(limit);
-    for (const s of [470, 410, work.sideH]) expect(s).toBeGreaterThan(limit);
+    for (const s of [470, 374, work.sideH]) expect(s).toBeGreaterThan(limit);
   });
 
   // Rods (MDA.03, .08, .10, .12): the mat keeps its trade strips in both steps.
@@ -91,9 +91,9 @@ describe('kindergarten trading at 960 × 600: no arrangement fits at 80 px', () 
     [
       'MDA.03: 49 + 49',
       compute(49, '+', 49),
-      { row: [150, 20], rows: [17, 106], '4x3': [17, 202] },
+      { row: [150, 10], rows: [17, 106], '4x3': [17, 202] },
     ],
-    ['MDA.08: 59 + 17', compute(59, '+', 17), { row: [150, 20], rows: [0, 106], '4x3': [0, 202] }],
+    ['MDA.08: 59 + 17', compute(59, '+', 17), { row: [150, 10], rows: [0, 106], '4x3': [0, 202] }],
     [
       'MDA.12: 98 − 19',
       compute(98, '-', 19),
@@ -141,7 +141,7 @@ describe('kindergarten trading at 960 × 600: no arrangement fits at 80 px', () 
 // across and 246 px down (960 × 600 gives 850 × 354), and there the one-row pad fits at 80 px, so
 // kindergarten keeps its sizes; one pixel less and it does not. Disks and the algorithm need the
 // row's 1000 px (1110 px wide; 600 px tall already holds them); rods need the height their mat and
-// strips take over the row (MDA.03 and .08 620 px tall, MDA.12 610 px, at 1280 wide).
+// strips take over the row (610 px tall at 1280 wide).
 describe('kindergarten trading just past each edge: the one-row pad fits at 80 px', () => {
   it.each([
     ['MDA.05: 717 + 55 at 1110 × 600', compute(717, '+', 55), DISKS, [1000, 354], 'w'],
@@ -159,8 +159,8 @@ describe('kindergarten trading just past each edge: the one-row pad fits at 80 p
       [1000, 354],
       'w',
     ],
-    ['MDA.03: 49 + 49 at 1280 × 620', compute(49, '+', 49), RODS, [1170, 374], 'h'],
-    ['MDA.08: 59 + 17 at 1280 × 620', compute(59, '+', 17), RODS, [1170, 374], 'h'],
+    ['MDA.03: 49 + 49 at 1280 × 610', compute(49, '+', 49), RODS, [1170, 364], 'h'],
+    ['MDA.08: 59 + 17 at 1280 × 610', compute(59, '+', 17), RODS, [1170, 364], 'h'],
     ['MDA.12: 98 − 19 at 1280 × 610', compute(98, '-', 19), RODS, [1170, 364], 'h'],
   ] as const)('%s, and not one pixel less', (_name, c, parts, [w, h], edge) => {
     expect(overBy(c, parts, 'row', w, h)).toEqual({ fits: true, w: 0, h: 0 });

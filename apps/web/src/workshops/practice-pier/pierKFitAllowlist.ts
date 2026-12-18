@@ -132,7 +132,7 @@ const BASE_TEN_TRADE_K_BOX: readonly TemplateId[] = ['MDA.07.t1', 'MDA.18.t2', '
 
 /** Why kindergarten trading takes grade 1's sizes at 960 × 600: the arithmetic (#263). */
 const BASE_TEN_TRADE_K960_WHY =
-  "Kindergarten trading at 960 × 600: the widget's content is 850 × 354 px (its 858 × 366 px room less the padding), and K's 80 px parts fit it in no arrangement. On one screen the side is 470 px tall (the 3 × 4 pad's 372 px, 12 px and Check's 86 px), 410 px with the problem in it, over 354 px. In two steps the one-row pad is 1000 px wide, 150 px over 850, and the two-row and 4 × 3 pads leave the mat 162 and 66 px, which the rods miss by 106 and 202 px, the disks by 72 and 168 px and the algorithm by 80 and 176 px. So the widget takes grade 1's sizes there (BaseTenTradeWidget g1Room, the owner's exception from #36). The one-row pad fits at 80 px from 1110 × 600 for the disks and the algorithm, and for the rods from 1280 × 610 or 1280 × 620, by their numbers.";
+  "Kindergarten trading at 960 × 600: the widget's content is 850 × 354 px (its 858 × 366 px room less the padding), and K's 80 px parts fit it in no arrangement. On one screen the side is 470 px tall (the 3 × 4 pad's 372 px, 12 px and Check's 86 px), 374 px with the problem in it (86 + 12 + 276), over 354 px. In two steps the one-row pad is 1000 px wide, 150 px over 850, and the two-row and 4 × 3 pads leave the mat 162 and 66 px, which the rods miss by 106 and 202 px, the disks by 72 and 168 px and the algorithm by 80 and 176 px. So the widget takes grade 1's sizes there (BaseTenTradeWidget g1Room, the owner's exception from #36). The one-row pad fits at 80 px from 1110 × 600 for the disks and the algorithm, and for the rods from 1280 × 610.";
 
 /** The typed-time templates (clock-read on the number pad) drawn with the 284 px face. */
 const CLOCK_PAD: readonly TemplateId[] = [
@@ -402,15 +402,14 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
     ['answer-step', 'ni-pad__key', NINE_64],
   ]),
   ...tradingK('1024x640', 'MDA.08.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-draggable', { 1: 74, 2: 74, 3: 64, 4: 64, 5: 64, 6: 74, 7: 72, 8: 74, 9: 74 }],
-    ['first', 'ni-pad__key', { 3: 64, 7: 64, 8: 64, 9: 64 }],
+    ['first', 'ni-btn', { 1: 64, 2: 64, 4: 64, 5: 64, 6: 64 }],
+    ['first', 'ni-draggable', { 1: 74, 2: 74, 4: 64, 5: 64, 6: 74 }],
     ['answer-step', 'ni-btn', { 1: 64, 2: 64, 4: 64, 5: 64, 6: 64 }],
     ['answer-step', 'ni-pad__key', { 1: 64, 2: 64, 4: 64, 5: 64, 6: 64 }],
   ]),
   ...tradingK('1024x640', 'MDA.10.t1', [
-    ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-pad__key', { 1: 64, 2: 64, 6: 64, 9: 64 }],
+    ['first', 'ni-btn', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
+    ['first', 'ni-pad__key', { 6: 64 }],
     ['answer-step', 'ni-btn', { 3: 64, 4: 64, 5: 64, 7: 64, 8: 64 }],
     ['answer-step', 'ni-pad__key', { 3: 64, 4: 64, 5: 64, 7: 64, 8: 64 }],
   ]),
@@ -496,7 +495,7 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
   ]),
   ...tradingK('1280x600', 'MDA.03.t1', [
     ['first', 'ni-btn', TWO_64],
-    ['first', 'ni-draggable', { 1: 64, 2: 70 }],
+    ['first', 'ni-draggable', { 1: 64, 2: 72 }],
     ['answer-step', 'ni-btn', TWO_64],
     ['answer-step', 'ni-pad__key', TWO_64],
   ]),
@@ -518,7 +517,7 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
   ]),
   ...tradingK('1110x600', 'MDA.03.t1', [
     ['first', 'ni-btn', TWO_64],
-    ['first', 'ni-draggable', { 1: 64, 2: 70 }],
+    ['first', 'ni-draggable', { 1: 64, 2: 72 }],
     ['answer-step', 'ni-btn', TWO_64],
     ['answer-step', 'ni-pad__key', TWO_64],
   ]),

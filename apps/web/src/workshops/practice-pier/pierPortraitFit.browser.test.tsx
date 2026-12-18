@@ -256,20 +256,18 @@ describe.runIf(SEEDS.includes(1))(
         { lost: readonly string[]; portrait: readonly FitKind[]; back: readonly string[] }
       >
     > = {
-      // The K trading widget keeps the layout it chose for the first mat until the room changes.
-      // After the room changes it plans again for 18 ones, where K's 80 px parts fit no arrangement,
-      // and takes grade 1's sizes (the owner's 64 px exception names 960 × 600 only): its buttons
-      // are 64 px in portrait and back at 1280 × 800, where it lays the tray out beside the mat
-      // instead of in two steps. The pad is a different element in each layout, so the key that
-      // had focus is unmounted and focus falls to the page; the typed answer, the mat and the tray
-      // are kept. The base-ten-trade layout work is #263.
+      // The K trading widget answers this item in two steps both at 1280 × 800 and in portrait
+      // (#263): it fits each at 80 px and keeps the typed answer, the mat and the tray. The two
+      // orientations' steps are separate layouts, so the pad is mounted anew on each turn and its
+      // key that had the focus is replaced; the widget gives the focus to the same key in the new
+      // pad ("4" to "4"), which the rotation check still notes as a move.
       'MDA.07.t1': {
         lost: [
-          'at 800x1280: focus moved from button "4" to body',
-          'at 1280x800: focus moved from button "4" to body',
+          'at 800x1280: focus moved from button "4" to button "4"',
+          'at 1280x800: focus moved from button "4" to button "4"',
         ],
-        portrait: ['scroll-height', 'outside', 'small'],
-        back: ['small: target 64 px (ni-btn)'],
+        portrait: [],
+        back: [],
       },
     };
 

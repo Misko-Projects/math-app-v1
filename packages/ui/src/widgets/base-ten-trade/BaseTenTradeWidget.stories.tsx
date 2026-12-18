@@ -2756,7 +2756,10 @@ export const PortraitStepsK: Story = {
     await expect(root).toHaveAttribute('data-step', 'pieces');
     await expectFitsRoom(canvasElement, root, 'k', PORTRAIT_ACTIONS);
     await expectTradeDisks(root, DISK_FLOOR);
+    // Measured from the widget's own top: the portrait area is taller than the story's frame, so a
+    // tap may scroll the page between the two steps.
     const nextBox = q(root, '[data-cue="next"]').getBoundingClientRect();
+    const nextAt = nextBox.top - root.getBoundingClientRect().top;
     await tapPlace(pending(root, 'ones'), columnPad(root, 'ones'));
     await settled(root);
     await userEvent.click(trade(root, 'ones', 'tens'));
@@ -2771,7 +2774,7 @@ export const PortraitStepsK: Story = {
     );
     const slot = q(root, '.ni-btt__pbtns .ni-btt__checkwrap').getBoundingClientRect();
     await expect(Math.abs(centreX(slot) - centreX(nextBox))).toBeLessThanOrEqual(1);
-    await expect(Math.round(slot.top)).toBe(Math.round(nextBox.top));
+    await expect(Math.round(slot.top - root.getBoundingClientRect().top)).toBe(Math.round(nextAt));
     for (const k of padKeys(root)) await expectTargetSize(k, 'k');
     await userEvent.click(q(root, '.ni-pad__key[data-key="2"]'));
     await expect(boxes(root).join('')).toContain('2');
