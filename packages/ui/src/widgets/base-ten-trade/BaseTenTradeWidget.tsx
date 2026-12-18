@@ -48,6 +48,7 @@ import {
 } from '../kit';
 import { PlacePieceIcon as PieceIcon } from '../kit/PlacePieceIcon';
 import type { ConfigFor, WidgetProps } from '../types';
+import { type LostFocus, layoutSettled, nextLostFocus } from './focusRestore';
 import { breakGhosts, bundleGhosts, EASE, type Ghost, moveGhosts } from './fx';
 import {
   ageSizes,
@@ -1126,25 +1127,64 @@ function TradeMat({
     }
     return null;
   };
-  const hadFocus = useRef<{ sel: string; el: Element } | null>(null);
-  const focusedNow = focusedControl();
-  if (focusedNow) hadFocus.current = focusedNow;
-  else if (hadFocus.current?.el.isConnected) hadFocus.current = null;
-  useLayoutEffect(() => {
-    const had = hadFocus.current;
-    if (!had || had.el.isConnected) return;
-    const active = document.activeElement;
-    if (active && active !== document.body) {
-      hadFocus.current = null;
-      return;
+  // The control focused at this render, noted before the commit that may take it away.
+  const focusedAtRender = useRef<{ sel: string; el: Element } | null>(null);
+  focusedAtRender.current = focusedControl();
+  // Each plan room is a room change of its own (a turn, a re-plan in another room).
+  const roomGen = useRef(0);
+  const genRoom = useRef(planRoom);
+  if (genRoom.current !== planRoom) {
+    genRoom.current = planRoom;
+    roomGen.current += 1;
+  }
+  // The one record of a control a room change took away (focusRestore.ts): given back in the first
+  // settled layout of that change, or dropped. While it waits, any focus the child moves, and the
+  // child's Next or Back, drop it (a document listener, there only while the record is).
+  const lostFocus = useRef<LostFocus | null>(null);
+  const dropOnFocus = useRef<(() => void) | null>(null);
+  const keepRecord = useCallback((record: LostFocus | null) => {
+    lostFocus.current = record;
+    if (record !== null && dropOnFocus.current === null) {
+      const drop = () => {
+        if (restoringFocus.current) return;
+        keepRecord(nextLostFocus(lostFocus.current, { kind: 'focusin' }).record);
+      };
+      dropOnFocus.current = drop;
+      document.addEventListener('focusin', drop, true);
+    } else if (record === null && dropOnFocus.current !== null) {
+      document.removeEventListener('focusin', dropOnFocus.current, true);
+      dropOnFocus.current = null;
     }
-    const next = rootRef.current?.querySelector<HTMLElement>(had.sel);
+  }, []);
+  useLayoutEffect(() => () => keepRecord(null), [keepRecord]);
+  useLayoutEffect(() => {
+    const noted = focusedAtRender.current;
+    const active = document.activeElement;
+    const kind = arranged.current;
+    const out = nextLostFocus(lostFocus.current, {
+      kind: 'commit',
+      lost: noted !== null && !noted.el.isConnected ? noted.sel : null,
+      gen: roomGen.current,
+      focusElsewhere: active !== null && active !== document.body,
+      locked: !interactive,
+      settled: layoutSettled({
+        planned: planRoom !== null,
+        arrangedForPlan: kind !== null && arrangedFor.current === planRoom,
+        measuredHere: box.main > 0 && boxFits,
+        sizesPending:
+          (ageMode === 'k' && g1Room === null && kind === 'tall') ||
+          (g1Room !== null && g1Room !== planRoom),
+        stepPending: kind === 'steps' && lastWork.current !== null && step !== lastWork.current,
+      }),
+      has: (sel) => rootRef.current?.querySelector(sel) != null,
+    });
+    keepRecord(out.record);
+    const next = out.restore ? rootRef.current?.querySelector<HTMLElement>(out.restore) : null;
     if (!next) return;
     // Given back, not moved by the child: lastWork stays as it is (the focus listener above).
     restoringFocus.current = true;
     next.focus({ preventScroll: true });
     restoringFocus.current = false;
-    hadFocus.current = { sel: had.sel, el: next };
   });
   const { workInSide, checkBeside, showProblemRow, problemH, cardH, sideH } = side;
   // The two steps of a short room: planned for the item, the same mat in both steps.
@@ -1621,6 +1661,8 @@ function TradeMat({
   // One debounce for every way to submit (Check, desktop Enter): 06 §4.
   const submit = useSubmitGuard(() => {
     if (!interactive) return false;
+    // A move on the answer, pressed (WebKit focuses no button a tap presses) or from the keyboard.
+    lastWork.current = 'answer';
     let s = stateRef.current;
     if (config.thenAsk) {
       const v = answerInWork ? digitsValue(digitsRef.current) : padValue(textRef.current);
@@ -1742,10 +1784,11 @@ function TradeMat({
       }
     },
     invite: (action) => {
-      // An invited control is on screen: its step is shown.
-      if (action && arranged.current === 'steps') {
+      // An invited control is on screen: its step is shown, in two steps now or after a turn into
+      // them (as the guide's own moves are, whatever the arrangement).
+      if (action) {
         lastWork.current = answerOp(action.op) ? 'answer' : 'pieces';
-        setStep(lastWork.current);
+        if (arranged.current === 'steps') setStep(lastWork.current);
       }
       setInvite(action);
     },
@@ -2292,6 +2335,8 @@ function TradeMat({
   // Next and Back: no trace and nothing recorded; the live region says the step once.
   const stepTo = (to: 'pieces' | 'answer') => {
     if (!interactive || to === step) return;
+    // The child's own step: no control a turn took away is given the focus after it.
+    keepRecord(nextLostFocus(lostFocus.current, { kind: 'step' }).record);
     stepFocus.current = to === 'answer' ? 'answer' : 'mat';
     const written = to === 'answer' && showWork && !saidWritten.current;
     if (written) saidWritten.current = true;

@@ -616,13 +616,19 @@ describe.runIf(SEEDS.includes(1))(
         if (!target) throw new Error(`${path}: no focusable control of the pieces`);
         target.focus();
         expect(document.activeElement, `${path}: a control of the pieces focused`).toBe(target);
+        const back = target.getAttribute('data-back');
         await setViewport('1280x800');
         await settle(template);
         const at = `${path}, at 1280x800`;
         if (root()?.dataset.arrange !== 'steps') bad.push(`${at}: not in two steps`);
         if (root()?.dataset.step !== 'pieces') bad.push(`${at}: the ${root()?.dataset.step} step`);
-        if (path === 'nest' && all('.ni-btt__nest [data-back]').length === 0)
-          bad.push(`${at}: no put-back button`);
+        if (path === 'nest') {
+          // The same put-back button, and the keyboard focus on it (review round 6).
+          const again = all(`.ni-btt__nest [data-back="${back}"]`)[0];
+          if (!again) bad.push(`${at}: no put-back button ${back}`);
+          else if (document.activeElement !== again)
+            bad.push(`${at}: focus not on the put-back button ${back}`);
+        }
         await toAnswer(template);
         if (typed() !== want) bad.push(`${at}: the answer shows ${typed()}, not ${want}`);
       }
@@ -837,6 +843,142 @@ describe.runIf(SEEDS.includes(1))(
         }
       }
       expect(played.length, 'cases played').toBeGreaterThan(60);
+      expect(bad).toEqual([]);
+    });
+
+    it('a press of Check the focus never followed, and the guide’s invite, count across a turn', {
+      timeout: 120_000,
+    }, async () => {
+      // MDA.08.t1 seed 1 in kindergarten, one screen at 1280 × 800, two steps at 960 × 600 (review
+      // round 7's adversarial read). WebKit focuses no button a tap presses: a digit typed, a trade,
+      // then Check pressed with the focus left on the page; the re-plan opens on the answer, the
+      // child's last move. And the guide's invite of the answer, before any move of the child's,
+      // on one screen: the re-plan shows the step it invited, as two steps then would have.
+      const template = 'MDA.08.t1';
+      const bad: string[] = [];
+      const { item } = await renderCase({ template, seed: 1, mode: 'k', viewport: '1280x800' });
+      expect(root()?.dataset.arrange, 'one screen at 1280x800').not.toBe('steps');
+      await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
+      await settle(template);
+      // A move on the pieces: a waiting group onto its column, else a trade.
+      const pending = all('.ni-btt__tray [data-place-item]').find(
+        (el) => el.getAttribute('aria-disabled') !== 'true',
+      );
+      const col = pending?.dataset.placeItem?.replace('pending-', '');
+      if (pending && col) {
+        await userEvent.click(pending);
+        await tap(`[data-place-target="col-${col}"]`);
+        await settle(template);
+      } else {
+        const traded = (await tradeUp(template, 'ones')) || (await tradeUp(template, 'tens'));
+        expect(traded, 'a move on the pieces').toBe(true);
+      }
+      (document.activeElement as HTMLElement | null)?.blur();
+      const check = one('.ni-btt__checkwrap .ni-btn');
+      check.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await settle(template);
+      expect(document.activeElement, 'the focus left on the page').toBe(document.body);
+      await setViewport('960x600');
+      await settle(template);
+      if (root()?.dataset.arrange !== 'steps') bad.push('check: not two steps at 960x600');
+      else if (root()?.dataset.step !== 'answer')
+        bad.push(`check: the ${root()?.dataset.step} step after Check, not the answer`);
+
+      const demo = createDemoController({ strict: true });
+      await setViewport('1280x800');
+      showWithDemo(itemOfCase(template, 1), 'k', demo);
+      await settle(template);
+      expect(root()?.dataset.arrange, 'one screen at 1280x800').not.toBe('steps');
+      demo.invite({ op: 'answer' });
+      await settle(template);
+      await setViewport('960x600');
+      await settle(template);
+      if (root()?.dataset.arrange !== 'steps') bad.push('invite: not two steps at 960x600');
+      else if (root()?.dataset.step !== 'answer')
+        bad.push(`invite: the ${root()?.dataset.step} step after the invite, not the answer`);
+      expect(bad).toEqual([]);
+    });
+
+    it('a control a turn took away is not focused again on a later turn', {
+      timeout: 120_000,
+    }, async () => {
+      // MDA.21.t1 seed 1 in kindergarten: Next focused in two steps at 1280 × 800; the turn into the
+      // one column has no Next, so the focus is lost and its record dropped (focusRestore.ts). Then,
+      // on the same mount, one of the child's moves and a turn back (review rounds 6 and 7): the focus
+      // put outside the widget and then nowhere; no move at all; the focus on a pad key in the column.
+      // Only the turn that took a control away may give it the focus back: Next never gets it here,
+      // and the step shown is the one the child's moves name (a restore is no move). The document
+      // listener the record adds is gone once it resolves, and after the widget unmounts.
+      const template = 'MDA.21.t1';
+      const bad: string[] = [];
+      let listeners = 0;
+      let added = 0;
+      const add = document.addEventListener.bind(document);
+      const remove = document.removeEventListener.bind(document);
+      const counted = (type: string, options: unknown) => type === 'focusin' && options === true;
+      document.addEventListener = ((type: string, fn: EventListener, options?: unknown) => {
+        if (counted(type, options)) {
+          listeners += 1;
+          added += 1;
+        }
+        add(type, fn, options as boolean);
+      }) as typeof document.addEventListener;
+      document.removeEventListener = ((type: string, fn: EventListener, options?: unknown) => {
+        if (counted(type, options)) listeners -= 1;
+        remove(type, fn, options as boolean);
+      }) as typeof document.removeEventListener;
+      try {
+        for (const path of ['moved away', 'still', 'inside'] as const) {
+          await renderCase({ template, seed: 1, mode: 'k', viewport: '1280x800' });
+          const start = listeners;
+          const addedBefore = added;
+          expect(root()?.dataset.arrange, 'two steps at 1280x800').toBe('steps');
+          const next = one('[data-cue="next"] button');
+          next.focus();
+          expect(document.activeElement, 'Next focused').toBe(next);
+          await setViewport(PORTRAIT_VIEWPORT);
+          await settle(template);
+          expect(root()?.dataset.arrange, 'the portrait column').toBe('portrait');
+          expect(all('[data-cue="next"] button').length, 'no Next in the column').toBe(0);
+          if (added === addedBefore) bad.push(`${path}: the turn opened no record`);
+          if (listeners !== start)
+            bad.push(`${path}: ${listeners - start} listener(s) after the turn`);
+          if (path === 'moved away') {
+            const outside = document.createElement('button');
+            outside.textContent = 'outside';
+            document.body.append(outside);
+            outside.focus();
+            expect(document.activeElement, 'a control outside focused').toBe(outside);
+            outside.blur();
+            outside.remove();
+          } else if (path === 'inside') {
+            one('.ni-pad__key[data-key="3"]').focus();
+          }
+          await setViewport('1280x800');
+          await settle(template);
+          const active = document.activeElement;
+          const cue = active?.closest('[data-cue]')?.getAttribute('data-cue');
+          if (cue) bad.push(`${path}: focus given to ${cue}`);
+          else if (path !== 'inside' && active && root()?.contains(active))
+            bad.push(`${path}: focus given to ${active.className}`);
+          else if (
+            path === 'inside' &&
+            active?.closest('.ni-pad__key')?.getAttribute('data-key') !== '3'
+          )
+            bad.push(`${path}: focus on ${active?.className ?? 'nothing'}, not the key it was on`);
+          const want = path === 'inside' ? 'answer' : 'pieces';
+          if (root()?.dataset.step !== want)
+            bad.push(`${path}: the ${root()?.dataset.step} step, not the ${want}`);
+          if (listeners !== start)
+            bad.push(`${path}: ${listeners - start} listener(s) after the turns`);
+          harnessRoot.render(<></>);
+          if (listeners !== start)
+            bad.push(`${path}: ${listeners - start} listener(s) after unmount`);
+        }
+      } finally {
+        document.addEventListener = add;
+        document.removeEventListener = remove;
+      }
       expect(bad).toEqual([]);
     });
 
