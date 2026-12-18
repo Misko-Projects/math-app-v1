@@ -1089,8 +1089,10 @@ function TradeMat({
   // unmounted while focused is given back, and only while the focus is nowhere else: a child who
   // moved the focus away keeps it where they put it.
   // A focus that lands on the answer's controls (from the keyboard, or given back after a turn):
-  // the child is on the answer (lastWork); on the mat, the tray or a trade, on the pieces, except
-  // in portrait's answer step, whose mat stays live. On whichever root is drawn now.
+  // the child is on the answer (lastWork). On any other control of the widget (the mat, the tray,
+  // a trade, the take-away nest and its put-back buttons; Next and Back set it when pressed), on
+  // the pieces, except in an answer step (portrait's keeps its mat live). On whichever root is
+  // drawn now.
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -1099,10 +1101,7 @@ function TradeMat({
       if (!(t instanceof Element)) return;
       if (t.closest('.ni-pad, .ni-btt__checkwrap, .ni-btt__box, .ni-btt__answer'))
         lastWork.current = 'answer';
-      else if (
-        t.closest('.ni-btt__mat, .ni-btt__tray, .ni-btt__trade') &&
-        !(arranged.current === 'steps' && step === 'answer')
-      )
+      else if (!t.closest('[data-cue]') && !(arranged.current === 'steps' && step === 'answer'))
         lastWork.current = 'pieces';
     };
     el.addEventListener('focusin', onFocusIn);

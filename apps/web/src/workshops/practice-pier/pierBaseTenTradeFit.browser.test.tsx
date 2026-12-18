@@ -568,40 +568,65 @@ describe.runIf(SEEDS.includes(1))(
       expect(bad).toEqual([]);
     });
 
-    it('a turn after the child went back to the mat in the column opens on the pieces', {
+    it('a turn after the child went back to the pieces in the column opens on the pieces', {
       timeout: 120_000,
     }, async () => {
-      // MDA.21.t1 seed 1 in kindergarten: a digit typed in the one column, then the keyboard focus
-      // on a control of the pieces. The turn into two steps shows the pieces; Next shows the digit.
+      // MDA.21.t1 seed 1 in kindergarten, in the one column: a digit typed, then the keyboard focus
+      // on a control of the pieces; and (review round 5) a piece taken, a pad key only focused, then
+      // the focus on the nest's put-back button. The turn into two steps shows the pieces, the
+      // put-back button in view; Next shows the digit.
       const template = 'MDA.21.t1';
-      const { item } = await renderCase({
-        template,
-        seed: 1,
-        mode: 'k',
-        viewport: PORTRAIT_VIEWPORT,
-      });
-      expect(root()?.dataset.arrange, 'the portrait column first').toBe('portrait');
-      await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
-      await settle(template);
-      const want = typed();
-      // A control of the pieces (a waiting group, or a column's pad), focused from the keyboard.
-      const piece = all(
-        '.ni-btt__mat button, .ni-btt__mat [tabindex], .ni-btt__tray button, .ni-btt__tray [tabindex]',
-      ).find(
-        (el) =>
-          el.tabIndex >= 0 &&
-          !(el as HTMLButtonElement).disabled &&
-          el.getAttribute('aria-disabled') !== 'true',
-      );
-      if (!piece) throw new Error('no focusable control of the pieces');
-      piece.focus();
-      expect(document.activeElement, 'a control of the pieces focused').toBe(piece);
-      await setViewport('1280x800');
-      await settle(template);
-      expect(root()?.dataset.arrange, 'two steps at 1280x800').toBe('steps');
-      expect(root()?.dataset.step, 'the pieces step').toBe('pieces');
-      await toAnswer(template);
-      expect(typed(), 'the digit kept').toBe(want);
+      const bad: string[] = [];
+      for (const path of ['typed', 'nest'] as const) {
+        const { item } = await renderCase({
+          template,
+          seed: 1,
+          mode: 'k',
+          viewport: PORTRAIT_VIEWPORT,
+        });
+        expect(root()?.dataset.arrange, 'the portrait column first').toBe('portrait');
+        let target: HTMLElement | undefined;
+        if (path === 'typed') {
+          await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
+          await settle(template);
+          // A control of the pieces, focused from the keyboard.
+          target = all(
+            '.ni-btt__mat button, .ni-btt__mat [tabindex], .ni-btt__tray button, .ni-btt__tray [tabindex]',
+          ).find(
+            (el) =>
+              el.tabIndex >= 0 &&
+              !(el as HTMLButtonElement).disabled &&
+              el.getAttribute('aria-disabled') !== 'true',
+          );
+        } else {
+          // One piece taken into the nest: its grab item, then the nest.
+          const grab = all('[data-col] [data-place-item]').find(
+            (el) => el.getAttribute('aria-disabled') !== 'true',
+          );
+          if (!grab) throw new Error('nothing to take');
+          await userEvent.click(grab);
+          await tap('.ni-btt__nestpad');
+          await settle(template);
+          one('.ni-pad__key[data-key="3"]').focus();
+          target = all('.ni-btt__nest [data-back]').find(
+            (el) => !(el as HTMLButtonElement).disabled,
+          );
+        }
+        const want = typed();
+        if (!target) throw new Error(`${path}: no focusable control of the pieces`);
+        target.focus();
+        expect(document.activeElement, `${path}: a control of the pieces focused`).toBe(target);
+        await setViewport('1280x800');
+        await settle(template);
+        const at = `${path}, at 1280x800`;
+        if (root()?.dataset.arrange !== 'steps') bad.push(`${at}: not in two steps`);
+        if (root()?.dataset.step !== 'pieces') bad.push(`${at}: the ${root()?.dataset.step} step`);
+        if (path === 'nest' && all('.ni-btt__nest [data-back]').length === 0)
+          bad.push(`${at}: no put-back button`);
+        await toAnswer(template);
+        if (typed() !== want) bad.push(`${at}: the answer shows ${typed()}, not ${want}`);
+      }
+      expect(bad).toEqual([]);
     });
 
     it('a trade on portrait’s answer step stays on the answer step, the digit kept', {
