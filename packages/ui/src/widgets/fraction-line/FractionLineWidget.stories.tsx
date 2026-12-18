@@ -1048,19 +1048,32 @@ async function expectEveryTick(root: HTMLElement, den: number, max: number) {
   await expectTicksExact(root, den, max);
 }
 
-/** Every whole number on the line is labelled, and no two labels touch (12 px apart). */
-async function expectWholesLabelledAndClear(root: HTMLElement, max: number) {
+/** The fraction labels drawn, as `a/b`. */
+const fractionLabels = (root: HTMLElement) =>
+  [...root.querySelectorAll('.ni-fline__labels > .ni-fline__frac')].map((g) =>
+    [...g.querySelectorAll('text')].map((t) => (t.textContent ?? '').trim()).join('/'),
+  );
+
+/**
+ * Every whole number on the line is labelled, at least `fractions` ticks between them keep their
+ * fraction labels, and no two labels touch (12 px apart).
+ */
+async function expectWholesLabelledAndClear(root: HTMLElement, max: number, fractions: number) {
   const texts = [...root.querySelectorAll('.ni-fline__labels > text')].map((t) =>
     (t.textContent ?? '').trim(),
   );
   for (let w = 0; w <= max; w += 1) await expect(texts).toContain(String(w));
+  await expect(fractionLabels(root).length, 'fraction labels kept').toBeGreaterThanOrEqual(
+    fractions,
+  );
   await expectLabelsClear(root);
 }
 
 /**
  * A read line to 2 in eighths with every tick labelled where it fits (authored stress: no template
- * labels every tick). The labels kept are a stride that divides the parts of a whole, so a thinned
- * label never lands beside a whole (15/8 beside 2): every whole labelled, all labels 12 px apart.
+ * labels every tick). Labels are kept on a stride plus every whole; a stride label too close to a
+ * whole's label is left out (15/8 beside 2), so every whole is labelled and all labels are 12 px
+ * apart.
  */
 const readEighthsAllTwo: Line = {
   ...base,
@@ -1079,7 +1092,7 @@ export const ReadEighthsAllPortrait: Story = {
     const root = await findWidget(canvasElement, ROOT);
     await expectPortraitColumn(canvasElement, root);
     await expectEveryTick(root, 8, 2);
-    await expectWholesLabelledAndClear(root, 2);
+    await expectWholesLabelledAndClear(root, 2, 1);
   },
 };
 
@@ -1090,10 +1103,14 @@ export const ReadEighthsAllTablet: Story = {
   play: async ({ canvasElement }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectEveryTick(root, 8, 2);
-    await expectWholesLabelledAndClear(root, 2);
+    await expectWholesLabelledAndClear(root, 2, 1);
   },
 };
 
+/**
+ * At the smallest area the ticks are 14.5 px apart: the stride's 6/8 and 12/8 would come within a
+ * label's gap of 1 and 2 (they overlapped them by 13 px before), so only the wholes are labelled.
+ */
 export const ReadEighthsAllLandscapeMinK: Story = {
   args: { config: readEighthsAllTwo },
   globals: { ageMode: 'k' },
@@ -1101,7 +1118,7 @@ export const ReadEighthsAllLandscapeMinK: Story = {
   play: async ({ canvasElement }) => {
     const root = await findWidget(canvasElement, ROOT);
     await expectEveryTick(root, 8, 2);
-    await expectWholesLabelledAndClear(root, 2);
+    await expectWholesLabelledAndClear(root, 2, 0);
   },
 };
 
@@ -1151,5 +1168,23 @@ export const ReadTabletTabOrder: Story = {
     await expect(check(root)).toHaveFocus();
     await userEvent.tab();
     await expect(canvas.getByRole('button', { name: '1' })).toHaveFocus();
+  },
+};
+
+/**
+ * A line to 1 in fifths, every tick labelled where it fits, at the smallest landscape area in K:
+ * the stride keeps 2/5 and 4/5, and 4/5 clears the label 1 beside it, so both stay.
+ */
+export const ReadFifthsAllLandscapeMinK: Story = {
+  args: {
+    config: { ...base, denominator: 5, labels: 'all', mode: 'read', target: { a: 3, b: 5 } },
+  },
+  globals: { ageMode: 'k' },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectEveryTick(root, 5, 1);
+    await expectWholesLabelledAndClear(root, 1, 2);
+    await expect(fractionLabels(root)).toEqual(expect.arrayContaining(['2/5', '4/5']));
   },
 };

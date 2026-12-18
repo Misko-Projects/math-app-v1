@@ -172,27 +172,28 @@ export function FractionLineWidget({
   // the widget's whole width, the answer group (the fraction boxes and their keys, or the fraction
   // to place and its dot) sits under it, and Check has its own row centred under the answer group.
   // Landscape keeps the line and its side in one row. The same elements in both, placed by CSS,
-  // so a turn keeps what is typed, the placed dot or marks, and focus. One exception: the pad's
-  // Check comes after the keys in portrait (under them) and after the boxes in landscape (under
-  // those), so keyboard order follows what the child sees; a turn that moves it while it has focus
-  // gives the focus back to it.
+  // so a turn keeps what is typed, the placed dot or marks, and focus. The pad's Check is the
+  // entry's own part: after the keys in portrait (under them), after the boxes in landscape (under
+  // those), so keyboard order follows what the child sees. A turn reorders the entry's parts (the
+  // same elements, moved); a browser drops focus from a moved element, so it goes back to it.
   const avail = useAvailableSize(ref);
   const portrait = avail !== null && avail.height > avail.width;
   const shownPortrait = useRef(portrait);
-  const checkHadFocus = useRef(false);
+  const focusedInEntry = useRef<HTMLElement | null>(null);
   if (shownPortrait.current !== portrait) {
-    // Read before the commit that moves Check (the DOM still holds the one that may have focus).
+    // Read before the commit that reorders the entry (the DOM is still the one shown).
     const active = typeof document === 'undefined' ? null : document.activeElement;
-    checkHadFocus.current = Boolean(
-      active && ref.current?.querySelector('.ni-fentry button.ni-check') === active,
-    );
+    focusedInEntry.current =
+      active instanceof HTMLElement && ref.current?.querySelector('.ni-fentry')?.contains(active)
+        ? active
+        : null;
     shownPortrait.current = portrait;
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a turn has replaced Check
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a turn has reordered the entry
   useLayoutEffect(() => {
-    if (!checkHadFocus.current) return;
-    checkHadFocus.current = false;
-    ref.current?.querySelector<HTMLElement>('.ni-fentry button.ni-check')?.focus();
+    const el = focusedInEntry.current;
+    focusedInEntry.current = null;
+    if (el?.isConnected && document.activeElement !== el) el.focus({ preventScroll: true });
   }, [portrait]);
 
   // ---------- geometry (CSS px on the stage) ----------
@@ -246,14 +247,37 @@ export function FractionLineWidget({
         ? 3 * digitW + 10
         : String(max).length * digitW + 8;
   };
-  // The stride divides the parts of a whole (or is whole wholes): the wholes are always labelled, so
-  // a stride that does not divide them would put a kept label right beside one (15/8 beside 2).
-  const strideOf = (px: number) => {
-    const fits = Math.max(1, Math.ceil((labelWOf(px) + LABEL_GAP) / (unit / den)));
-    if (fits >= den) return Math.ceil(fits / den) * den;
-    let s = fits;
-    while (den % s !== 0) s += 1;
-    return s;
+  const strideOf = (px: number) =>
+    Math.max(1, Math.ceil((labelWOf(px) + LABEL_GAP) / (unit / den)));
+  const labelled = (kk: number) => {
+    if (config.labels === 'none') return false;
+    if (config.labels === 'ends') return kk === 0 || kk === den * max;
+    if (config.labels === 'wholes') return kk % den === 0;
+    return true;
+  };
+  // The ticks labelled with numerals of `px` type: every whole, and the ticks on the stride that
+  // stay a label's gap clear of the nearest whole's label. The wholes are labelled whatever the
+  // stride, so a stride that does not divide the parts of a whole can put a kept label beside one
+  // (15/8 beside 2 on a line to 2 in eighths): such a label is left out, one that clears is kept
+  // (4/5 beside 1). Half widths as drawn: a whole's digits, a decimal's text, a fraction's bar.
+  const labelKsOf = (px: number) => {
+    const digitW = px * 0.62;
+    const w = labelWOf(px);
+    const stride = strideOf(px);
+    const tick = unit / den;
+    const half = (kk: number) =>
+      kk % den === 0
+        ? (String(kk / den).length * digitW) / 2
+        : config.decimalLabels
+          ? w / 2
+          : Math.max(16, w / 2 - 4);
+    return Array.from({ length: den * max + 1 }, (_, kk) => kk).filter((kk) => {
+      if (!labelled(kk)) return false;
+      if (kk % den === 0) return true;
+      if (kk % stride !== 0) return false;
+      const whole = Math.min(den * max, Math.max(0, Math.round(kk / den) * den));
+      return !labelled(whole) || Math.abs(kk - whole) * tick >= half(kk) + half(whole) + LABEL_GAP;
+    });
   };
   // Portrait spends the height it has to spare on the line's numerals (#264): up to 72 px type
   // (landscape keeps 52), only while the line, the answer group, Check and the widget's gaps and
@@ -263,9 +287,10 @@ export function FractionLineWidget({
     const spare =
       avail.height - (labelsTop + labelsHOf(NUM_PX) + 6) - PORTRAIT_GAP - sideMeasured.h - 16 - 8;
     const lines = anyFractionLabel ? 2 : 1;
+    const kept = labelKsOf(NUM_PX).join();
     let px = NUM_PX;
     for (let next = NUM_PX + 2; next <= NUM_PX_PORTRAIT_MAX; next += 2) {
-      if ((next - NUM_PX) * lines > spare || strideOf(next) !== strideOf(NUM_PX)) break;
+      if ((next - NUM_PX) * lines > spare || labelKsOf(next).join() !== kept) break;
       px = next;
     }
     return px;
@@ -613,18 +638,9 @@ export function FractionLineWidget({
 
   const ticks = fractionLineTicks(den, max);
   const shownTicks = ticks.filter((_, kk) => config.ticksShown || kk % den === 0);
-  const labelled = (kk: number) => {
-    if (config.labels === 'none') return false;
-    if (config.labels === 'ends') return kk === 0 || kk === den * max;
-    if (config.labels === 'wholes') return kk % den === 0;
-    return true;
-  };
-  // Crowded labels keep an even stride (always including the wholes).
+  // Crowded labels keep an even stride (always including the wholes; none beside a whole).
   const labelW = labelWOf(numPx);
-  const stride = strideOf(numPx);
-  const labelKs = Array.from({ length: den * max + 1 }, (_, kk) => kk).filter(
-    (kk) => labelled(kk) && (kk % den === 0 || kk % stride === 0),
-  );
+  const labelKs = labelKsOf(numPx);
   const tv = targetValue(config);
   const extraLabels = state.labels.filter((l) => !labelKs.some((kk) => near(kk / den, l.a / l.b)));
   const hops = shownHops ?? state.hops;
@@ -747,8 +763,8 @@ export function FractionLineWidget({
         decimal={decimalEntry}
         pressedKey={pressedKey}
         invitedSlot={invitedSlot}
-        below={portrait ? undefined : checkButton}
-        after={portrait ? checkButton : undefined}
+        check={checkButton}
+        checkAfterKeys={portrait}
       />
     );
   } else {

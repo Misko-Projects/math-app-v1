@@ -25,7 +25,6 @@ import {
   SEEDS,
   settle,
   setupFitHarness,
-  setViewport,
   stageEl,
 } from './pierFitHarness';
 
@@ -607,21 +606,30 @@ describe.runIf(SEEDS.includes(1))(
     );
 
     it.each(MODES)(
-      'rotation with the answer typed and Check focused: Check keeps the focus and the answer stays (FRA.11.t3, %s)',
+      'rotation with the answer typed and Check focused: the same Check element keeps the focus and the answer stays (FRA.11.t3, %s)',
       async (mode) => {
         const template = 'FRA.11.t3';
-        const { item } = await renderCase({ template, seed: 1, mode, viewport: '1280x800' });
-        await tapFraction(template, '7', '4');
-        checkButton().focus();
+        let original: HTMLButtonElement | null = null;
         const seen: string[] = [];
-        for (const viewport of ['1280x800', PORTRAIT_VIEWPORT, '1280x800']) {
-          await setViewport(viewport);
-          const stage = await settle(template);
-          seen.push(
-            `${viewport} ${widget().dataset.portrait ?? 'landscape'} ${boxText(0)}/${boxText(1)} ${document.activeElement === checkButton()}`,
-          );
-          expect(findings(measureScreen(stage, item, mode)), viewport).toEqual([]);
-        }
+        // `checkRotation` reports focus lost unless the very element focused before the turn is
+        // still connected and focused in each orientation.
+        const { lost, m } = await checkRotation(
+          { template, seed: 1, mode },
+          async () => {
+            await tapFraction(template, '7', '4');
+            original = checkButton();
+            original.focus();
+          },
+          {
+            each: (viewport) => {
+              seen.push(
+                `${viewport} ${widget().dataset.portrait ?? 'landscape'} ${boxText(0)}/${boxText(1)} ${checkButton() === original && document.activeElement === original}`,
+              );
+            },
+          },
+        );
+        expect(lost).toEqual([]);
+        for (const { viewport, m: at } of m) expect(findings(at), viewport).toEqual([]);
         expect(seen).toEqual([
           '1280x800 landscape 7/4 true',
           '800x1280 true 7/4 true',

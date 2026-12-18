@@ -254,25 +254,9 @@
 }
 /*
  * The pad's entry: the fraction boxes beside their keys, Check on the row under both (the widget
- * passes Check after the keys in portrait, so keyboard order is boxes, keys, Check).
+ * asks the entry for its check after the keys in portrait, so keyboard order is boxes, keys,
+ * Check), 12 px under them.
  */
-.ni-fline[data-portrait="true"] .ni-fentry {
-  display: grid;
-  grid-template-areas:
-    "fraction pad"
-    "check check";
-  justify-content: center;
-  align-items: center;
+.ni-fline[data-portrait="true"] .ni-fentry[data-check] {
   row-gap: 12px;
-}
-.ni-fline[data-portrait="true"] .ni-fentry__column {
-  grid-area: fraction;
-}
-.ni-fline[data-portrait="true"] .ni-fentry__pad {
-  grid-area: pad;
-}
-.ni-fline[data-portrait="true"] .ni-fentry__after {
-  grid-area: check;
-  justify-self: center;
-  display: flex;
 }
