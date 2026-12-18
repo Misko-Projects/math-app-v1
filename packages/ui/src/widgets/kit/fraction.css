@@ -368,6 +368,51 @@
   align-items: center;
   gap: 20px;
 }
+/*
+ * The check as the entry's own part (`check`): the same element in either place. Under the
+ * boxes it draws as `below` does (boxes over check, 20 px apart, the pair centred against the
+ * keys); after the keys it has a row of its own under both, centred.
+ */
+.ni-fentry[data-check] {
+  display: grid;
+  column-gap: calc(var(--target-gap) * 2);
+  row-gap: 20px;
+  align-content: center;
+}
+.ni-fentry[data-check="under-boxes"] {
+  grid-template-areas:
+    "fraction pad"
+    "check pad";
+}
+.ni-fentry[data-check="after-keys"] {
+  grid-template-areas:
+    "fraction pad"
+    "check check";
+  justify-content: center;
+}
+.ni-fentry[data-check] > .ni-fentry__column {
+  grid-area: fraction;
+  justify-self: center;
+}
+.ni-fentry[data-check] > .ni-fentry__pad {
+  grid-area: pad;
+  align-self: center;
+}
+.ni-fentry[data-check] > .ni-fentry__check {
+  grid-area: check;
+  justify-self: center;
+  display: flex;
+}
+/* Under the boxes: the pair keeps together when the keys are taller than it. */
+.ni-fentry[data-check="under-boxes"] > .ni-fentry__column {
+  align-self: end;
+}
+.ni-fentry[data-check="under-boxes"] > .ni-fentry__check {
+  align-self: start;
+}
+.ni-fentry[data-check="after-keys"] > .ni-fentry__column {
+  align-self: center;
+}
 /* Numbers drawn as generated content (FracNumeral `drawn`, K02 slice 5a): no text inside a
    control named in words. */
 .ni-frac-num[data-drawn="true"] > span::before {
