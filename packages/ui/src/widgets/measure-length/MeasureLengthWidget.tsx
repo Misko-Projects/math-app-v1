@@ -20,6 +20,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -54,6 +55,7 @@ import {
 import { LengthNumeral, lengthParts, lengthWords } from '../kit/lengthText';
 import { useAvailableSize } from '../kit/useAvailableSize';
 import type { ConfigFor, WidgetProps } from '../types';
+import { clampStart, endToEndFits, fitPx, startBounds } from './zoneStart';
 import './measure-length.css';
 
 /**
@@ -101,6 +103,24 @@ const PILE_ZONE = 3;
 const PILE_TOP = 2;
 /** Under the glyph: the hand's finger above its tip (about 8 px) and the tip's 1 px inside. */
 const PILE_FINGER = 9;
+/**
+ * A tall area (#261): px the measure leaves free across the area's width, so it stays clear of
+ * the room's edges (8 px a side) rather than touching them.
+ */
+const TALL_SLACK = 16;
+/**
+ * A tall area: room kept under the piles, above the measure (with the stage's 16 px gap, 72 px),
+ * so the guide's hand hangs under an invited pile (about 57 px) and stays 12 px clear of the
+ * measure's drop zone (06 §4).
+ */
+const TALL_HAND_ROOM = 56;
+/**
+ * A tall area: room kept before the measure's start, in the longest unit's lengths, so a unit laid
+ * before the start (past the snap, a quarter unit) still shows whole inside the zone.
+ */
+const TALL_LEAD = 0.5;
+/** Stacked in a short area: the shortest unit is never drawn shorter than this (px). */
+const SQUEEZE_UNIT_PX = 22;
 /** A drop within this many unit lengths of another unit's end (or the start) snaps to it. */
 export const SNAP_UNITS = 0.25;
 
@@ -193,19 +213,60 @@ export function MeasureLengthWidget({
 
   // ---------- scale ----------
   const compact = avail !== null && avail.height < 460;
+  /**
+   * A tall area (portrait, 06 §1; #261): the layout stacks instead of running across. The piles sit
+   * above the measure, "take one back" under it, the answer boxes above the keys and Check on a row
+   * of its own, centred under them. The measure then has the area's whole width.
+   */
+  const tall = avail !== null && avail.height > avail.width;
+  /**
+   * Stacked in an area barely taller than wide (a 960 × 1094 window, an iPad's 768 × 1024), the
+   * units drawn at the width's scale can make the stack taller than the area (#261 review): the
+   * scale is then capped, measured before the first paint, until the stack fits (never under
+   * SQUEEZE_UNIT_PX a unit).
+   */
+  const sizeKey = avail ? `${avail.width}x${avail.height}` : '';
+  const [squeeze, setSqueeze] = useState<{ key: string; cap: number } | null>(null);
+  const scaleCap = tall && squeeze?.key === sizeKey ? squeeze.cap : Number.POSITIVE_INFINITY;
   // Beside the measure: the piles and "take one back" (target-sized, with their gaps).
   const piles = laying && !drawnUnits ? units.length : 0;
-  const sideW = piles > 0 ? (piles + 1) * (MIN_TARGET_PX[ageMode] + 16) + 16 : 0;
-  // The measure's own width (its padding is outside it).
+  const sideW = piles > 0 && !tall ? (piles + 1) * (MIN_TARGET_PX[ageMode] + 16) + 16 : 0;
+  // The measure's own width (its padding is outside it). With nothing beside it (stacked, or units
+  // drawn on the picture: MEA.22.t3), units are laid across the whole width: the drop zone's padding
+  // and the root's (8 px a side) come off it, and stacked, TALL_SLACK spare. (Taking 44 px there
+  // ran MEA.22.t3 4 px past a 1024 × 768 room, #261.)
   const trackW = Math.max(
     240,
     Math.min(
       1000,
-      (avail?.width ?? 1100) - sideW - 24 - (laying ? ZONE_PAD + ZONE_PAD_LEFT - 12 : 0),
+      laying && (tall || sideW === 0)
+        ? (avail?.width ?? 1100) - 16 - ZONE_PAD - ZONE_PAD_LEFT - (tall ? TALL_SLACK : 0)
+        : (avail?.width ?? 1100) - sideW - 24 - (laying ? ZONE_PAD + ZONE_PAD_LEFT - 12 : 0),
     ),
   );
   const whole = objectUnits(config);
   const cubes = whole * UNIT_SIZE[config.unit];
+  // Stacked, the measure spans the area and nothing beside it takes a unit laid past its edges:
+  // the zone keeps room before the start for half the longest unit (a unit laid before the start,
+  // past the snap, still shows whole) and every unit is laid inside the zone (#261 review).
+  const lead = tall && laying && !drawnUnits ? TALL_LEAD : 0;
+  // How far the units already laid reach, in the scale's units (cubes for two units): a turn of the
+  // tablet keeps every start, and a unit laid whole in the longer landscape zone can end past the
+  // stacked one (#261 review). The zone grows to hold them, and the scale shrinks only when they
+  // would run past the track. Before the start, only stacked (landscape keeps its zone as on main).
+  const sizeOf = (u: LengthUnit) => (config.mode === 'two-units' ? UNIT_SIZE[u] : 1);
+  const laidUnits = laying && !drawnUnits ? state.units : [];
+  const reachRight = Math.max(0, ...laidUnits.map((x) => (x.at + 1) * sizeOf(x.unit)));
+  const reachLeft = lead > 0 ? Math.max(0, ...laidUnits.map((x) => -x.at * sizeOf(x.unit))) : 0;
+  const maxSize = Math.max(...units.map(sizeOf));
+  // Pictorial, stacked: the units are drawn end to end and the child lays none, so the rows keep no
+  // room past the drawn units' end and the picture takes the area's width (#261 evidence review:
+  // MEA.22.t3 drew a stick 208 px long in a 746 px room, a third of the width spare). `drawnSpan` is
+  // how far the drawn units reach, in the scale's units; landscape keeps main's rows.
+  const drawnTall = tall && drawnUnits;
+  const drawnSpan = Math.max(
+    ...units.map((u) => Math.ceil(fits(u)) * (config.mode === 'two-units' ? UNIT_SIZE[u] : 1)),
+  );
   // How tall a unit may be drawn: a cube is as tall as it is long, a shell half its length.
   const rowBudget = compact ? (config.mode === 'two-units' ? 28 : 84) : 120;
   // One px scale: iterate measures in its own unit, two-units in cubes (both units to scale). A
@@ -216,21 +277,56 @@ export function MeasureLengthWidget({
           4,
           Math.min(
             rowBudget,
-            Math.floor(trackW / (cubes + Math.max(...units.map((u) => UNIT_SIZE[u])))),
+            scaleCap,
+            // fitPx: a unit laid to end exactly at the zone's end never floors the scale a px
+            // short (zoneStart.ts, #261 review).
+            fitPx(
+              trackW,
+              Math.max(drawnTall ? drawnSpan : cubes + maxSize, reachRight) +
+                Math.max(lead * maxSize, reachLeft),
+            ),
           ),
         )
       : laying
         ? Math.max(
-            16,
+            // 16 px a unit at least, unless units already laid past the rows need less to fit
+            // (a row laid in the longer landscape zone, after a turn of the tablet).
+            reachRight > whole + 1
+              ? Math.min(16, fitPx(trackW, reachRight + Math.max(lead, reachLeft)))
+              : 16,
             Math.min(
               96,
               config.unit === 'cube' ? rowBudget : config.unit === 'shell' ? 2 * rowBudget : 96,
-              Math.floor(trackW / (whole + 1)),
+              scaleCap,
+              fitPx(
+                trackW,
+                Math.max(drawnTall ? drawnSpan : whole + 1, reachRight) + Math.max(lead, reachLeft),
+              ),
             ),
           )
         : 0;
   const unitPxOf = (u: LengthUnit) =>
     config.mode === 'two-units' ? basePx * UNIT_SIZE[u] : basePx;
+  // The squeeze (above): stacked and taller than the area, the scale shrinks by the rows' share of the
+  // overflow, again until the stack fits or the shortest unit is SQUEEZE_UNIT_PX long.
+  const squeezeFloor = Math.ceil(
+    SQUEEZE_UNIT_PX /
+      (config.mode === 'two-units' ? Math.min(...units.map((u) => UNIT_SIZE[u])) : 1),
+  );
+  useLayoutEffect(() => {
+    const r = root.current;
+    if (!tall || !laying || !r || !avail) return;
+    const over = r.getBoundingClientRect().height - avail.height;
+    if (over <= 1) return;
+    const zone = r.querySelector('.ni-mlen__measure');
+    const rowsH = (zone?.getBoundingClientRect().height ?? 0) - 2 * ZONE_PAD;
+    if (rowsH <= 0) return;
+    const next = Math.max(
+      squeezeFloor,
+      Math.floor(basePx * Math.max(0.25, (rowsH - over) / rowsH)),
+    );
+    if (next < basePx) setSqueeze({ key: sizeKey, cap: next });
+  });
   // Standard units print their symbol on the ruler, in its own slot after the end numeral.
   const unitLabel = ['in', 'cm', 'ft', 'm'].includes(config.unit) ? config.unit : undefined;
   // The ruler fills the track: its width is `rulerMax × unit` plus its fixed ends (padding, the
@@ -262,6 +358,26 @@ export function MeasureLengthWidget({
     String(Math.floor(rulerMax)).length +
     (config.precision === 0.25 ? 2 : config.precision === 0.5 ? 1 : 0);
   const objectPx = told ? 0 : laying ? whole * unitPxOf(config.unit) : whole * rulerUnit;
+  // The measure zone: the rows (the object and one unit past its end), in a zone up to twice as
+  // long where there is room (evidence review: a short object's zone was a small target); stacked,
+  // the lead before the start comes off it and goes into its left padding. Units laid past the
+  // rows (above) widen it to hold them.
+  const longestPx = laying ? Math.max(...units.map(unitPxOf)) : 0;
+  const baseRowsW = drawnTall ? Math.max(objectPx, drawnSpan * basePx) : objectPx + longestPx;
+  const rowsW = Math.max(baseRowsW, reachRight * basePx);
+  const leadPx = Math.max(lead * longestPx, reachLeft * basePx);
+  // Drawn units, stacked, are no drop target: the zone is the rows' width (a short picture, a
+  // two-cube object at the 120 px cap, stays centred instead of leaving 360 px empty on its right).
+  const zoneW = drawnTall ? rowsW : Math.max(rowsW, Math.min(trackW - leadPx, 2.5 * baseRowsW));
+  const zonePadLeft = ZONE_PAD_LEFT + leadPx;
+  /**
+   * Where a unit of `u` may start: whole inside the zone, up to its end (and, stacked, from the
+   * lead before the start), so laying one never changes the scale or the zone in either
+   * orientation (zoneStart.ts; #261 review).
+   */
+  const boundsOf = (u: LengthUnit) => startBounds(zoneW, unitPxOf(u), leadPx, lead > 0);
+  const inZone = (u: LengthUnit, at: number) =>
+    !laying || drawnUnits ? at : clampStart(at, boundsOf(u), lead > 0);
 
   const laidOf = (u: LengthUnit) => state.units.filter((x) => x.unit === u);
   const unitName = (u: LengthUnit, many = true) => t(`unit.${u}.${many ? 'many' : 'one'}`);
@@ -281,7 +397,7 @@ export function MeasureLengthWidget({
     const laid = laidOf(u).map((x) => x.at);
     let index = 0;
     while (laid.length > 0 && state.units.some((x) => x.id === `${u}-${index}`)) index += 1;
-    const start = snapStart(at, laid);
+    const start = inZone(u, snapStart(inZone(u, at), laid));
     apply({ op: 'lay-unit', args: { index, unit: u, at: start } });
   };
 
@@ -306,7 +422,9 @@ export function MeasureLengthWidget({
       } else if (via === 'tap' && tapX.current !== null) {
         lay(u, (tapX.current - left) / px - 0.5);
       } else {
-        lay(u, nextStart(laidOf(u).map((x) => x.at)));
+        // The keyboard lays end to end until the row is full (zoneStart.ts, #261 review).
+        const want = nextStart(laidOf(u).map((x) => x.at));
+        if (endToEndFits(want, boundsOf(u))) lay(u, want);
       }
       dragStart.current = null;
       tapX.current = null;
@@ -612,8 +730,11 @@ export function MeasureLengthWidget({
       counting?.unit === u ? counting.upto : state.counted.includes(u) ? laid.length : 0;
     const order = [...laid].sort((x, y) => x.at - y.at);
     const rowH = Math.max(unitHeight(u, px), 30);
+    // A row holds the object and one unit past its end; drawn units, stacked, keep no room past
+    // their own end (drawnTall above).
+    const rowW = drawnTall ? Math.max(objectPx, Math.ceil(fits(u)) * px) : objectPx + px;
     return (
-      <div className="ni-mlen__row" data-track={u} style={{ width: objectPx + px, height: rowH }}>
+      <div className="ni-mlen__row" data-track={u} style={{ width: rowW, height: rowH }}>
         {order.map((x, i) => (
           <span
             key={x.id}
@@ -721,27 +842,31 @@ export function MeasureLengthWidget({
         className="ni-mlen__stage"
         aria-label={name}
         // A pile invited: room under the stage for the guide's hand, clear of the keypad and boxes.
-        style={invite?.startsWith('pile-') ? { marginBottom: PILE_HAND_ROOM } : undefined}
+        // Stacked, the piles keep that room under them at all times (above the measure), so the
+        // hand never covers the measure and nothing moves when it comes.
+        style={!tall && invite?.startsWith('pile-') ? { marginBottom: PILE_HAND_ROOM } : undefined}
       >
-        {!drawnUnits ? <div className="ni-mlen__piles">{units.map(pile)}</div> : null}
+        {!drawnUnits ? (
+          <div
+            className="ni-mlen__piles"
+            style={tall ? { marginBottom: TALL_HAND_ROOM } : undefined}
+          >
+            {units.map(pile)}
+          </div>
+        ) : null}
         <div
           className="ni-mlen__measure"
           style={{
-            // The rows (the object and one unit past its end), in a zone up to twice as long
-            // where there is room (evidence review: a short object's zone was a small target).
-            width: Math.max(
-              objectPx + Math.max(...units.map(unitPxOf)),
-              Math.min(trackW, 2.5 * (objectPx + Math.max(...units.map(unitPxOf)))),
-            ),
+            width: zoneW,
             // The width is the rows'; the padding is round them.
             boxSizing: 'content-box',
             flex: 'none',
-            padding: `${ZONE_PAD}px ${ZONE_PAD}px ${ZONE_PAD}px ${ZONE_PAD_LEFT}px`,
+            padding: `${ZONE_PAD}px ${ZONE_PAD}px ${ZONE_PAD}px ${zonePadLeft}px`,
           }}
         >
           {track}
           {/* The start line, across every row, inside the zone (evidence review). */}
-          <span className="ni-mlen__start" style={{ left: ZONE_PAD_LEFT - 2 }} aria-hidden="true" />
+          <span className="ni-mlen__start" style={{ left: zonePadLeft - 2 }} aria-hidden="true" />
           {unitRow(units[0] as LengthUnit)}
           <div className="ni-mlen__object-line">{objectRow}</div>
           {units[1] ? unitRow(units[1]) : null}
@@ -924,6 +1049,15 @@ export function MeasureLengthWidget({
     );
   }
 
+  // MEA.21's whole-inch keys: 1 to the longest length the precision draws.
+  const inchKeys = Math.max(
+    INCH_PART_WHOLE_MAX[config.precision === 0.25 ? 0.25 : 0.5],
+    Math.floor(whole),
+  );
+  // Stacked, a row of them too wide for the area (K's eight) wraps into two even rows (4 + 4),
+  // never leaving one key alone on a row.
+  const inchKeysWide =
+    inchKeys * MIN_TARGET_PX[ageMode] + (inchKeys - 1) * 12 > (avail?.width ?? 0) - 16;
   const entry = picking ? (
     <fieldset
       className={['ni-mlen__options', invite === 'options' ? 'ni-invite' : '']
@@ -955,10 +1089,8 @@ export function MeasureLengthWidget({
   ) : config.input === 'tap-tick' ? null : inchParts ? (
     <InchPartsEntry
       precision={config.precision}
-      keys={Math.max(
-        INCH_PART_WHOLE_MAX[config.precision === 0.25 ? 0.25 : 0.5],
-        Math.floor(whole),
-      )}
+      keys={inchKeys}
+      perRow={tall && inchKeysWide ? Math.ceil(inchKeys / 2) : undefined}
       whole={wholePick}
       part={partPick}
       disabled={!interactive}
@@ -1031,6 +1163,8 @@ export function MeasureLengthWidget({
       data-two-ruler={twoRuler ? 'true' : undefined}
       data-tier={tier}
       data-compact={compact ? 'true' : undefined}
+      data-entry={inchParts ? 'parts' : undefined}
+      data-tall={tall ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       style={
         {
@@ -1058,6 +1192,7 @@ export function MeasureLengthWidget({
 function InchPartsEntry({
   precision,
   keys,
+  perRow,
   whole,
   part,
   disabled,
@@ -1068,6 +1203,8 @@ function InchPartsEntry({
   precision: 0.5 | 0.25 | 1;
   /** Whole-inch keys 1 to `keys`: the longest length the precision draws (shipped content). */
   keys: number;
+  /** Keys a row (stacked, when one row is too wide): the rows wrap evenly. */
+  perRow?: number;
   whole: number | null;
   part: number;
   disabled: boolean;
@@ -1085,6 +1222,13 @@ function InchPartsEntry({
         className={['ni-mlen__wholes', invited ? 'ni-invite' : ''].filter(Boolean).join(' ')}
         aria-label={t('ui.mlen.whole-keys')}
         disabled={disabled}
+        style={
+          perRow
+            ? {
+                maxWidth: `calc(${perRow} * var(--target-min) + ${perRow - 1} * var(--target-gap))`,
+              }
+            : undefined
+        }
       >
         {Array.from({ length: keys }, (_, i) => i + 1).map((n) => (
           <PickCard
