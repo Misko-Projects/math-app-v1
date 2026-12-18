@@ -632,6 +632,50 @@ describe.runIf(SEEDS.includes(1))(
       },
     );
 
+    // Evidence review: the outline's cord (4 px outside the squares since #267) came within 1 or 2 px
+    // of a spilling two-digit left label ("10" is wider than its 60 px column). The labels' own
+    // text boxes, which hold their ink, now clear the cord's outer edge: the left by 4 px, the top
+    // without touching it (main's top clearance).
+    it('side-length labels clear the outline on the largest region to read, at every size', async () => {
+      const seed = largestRead();
+      const cases = [
+        ['1440x900', 'g1-up'],
+        ['960x600', 'g1-up'],
+        ['1280x800', 'k'],
+        [PORTRAIT_VIEWPORT, 'k'],
+        [PORTRAIT_VIEWPORT, 'g1-up'],
+      ] as const;
+      for (const [viewport, mode] of cases) {
+        const at = `MEA.12.t2 seed ${seed} (10 × 10) ${mode} at ${viewport}`;
+        const { m: screen } = await renderCase({ template: 'MEA.12.t2', seed, mode, viewport });
+        // The numeral's own box: `line-height: 1`, so its em box, which holds the digits' ink (a
+        // text range's box adds the font's whole ascent and descent).
+        const textBox = (side: 'left' | 'top') =>
+          rectOf(q(`.ni-atw__side[data-side="${side}"] .ni-atw__len`));
+        let outerLeft = Number.POSITIVE_INFINITY;
+        let outerTop = Number.POSITIVE_INFINITY;
+        for (const s of stageEl()?.querySelectorAll<SVGLineElement>('.ni-atw__outline') ?? []) {
+          const m = s.getScreenCTM() as DOMMatrix;
+          const half = (Number.parseFloat(getComputedStyle(s).strokeWidth) * m.a) / 2;
+          const [x1, x2] = [s.x1.baseVal.value, s.x2.baseVal.value].map((x) => m.a * x + m.e);
+          const [y1, y2] = [s.y1.baseVal.value, s.y2.baseVal.value].map((y) => m.d * y + m.f);
+          if (Math.abs((x1 as number) - (x2 as number)) < 0.5)
+            outerLeft = Math.min(outerLeft, (x1 as number) - half);
+          if (Math.abs((y1 as number) - (y2 as number)) < 0.5)
+            outerTop = Math.min(outerTop, (y1 as number) - half);
+        }
+        expect(
+          outerLeft - textBox('left').right,
+          `${at}: left label to the cord, px`,
+        ).toBeGreaterThanOrEqual(4 - 0.5);
+        expect(
+          outerTop - textBox('top').bottom,
+          `${at}: top label to the cord, px`,
+        ).toBeGreaterThanOrEqual(-0.5);
+        expect(findings(screen), at).toEqual([]);
+      }
+    });
+
     it.each(LANDSCAPE.flatMap((v) => MODES.map((m) => [v, m] as const)))(
       'MEA.13.t1 seeds 2, 3, 5 and 8 at %s in %s: the first screen and a wrong try',
       async (viewport, mode) => {

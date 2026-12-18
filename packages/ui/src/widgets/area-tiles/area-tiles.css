@@ -142,13 +142,18 @@
   color: var(--color-ink);
   white-space: nowrap;
 }
+/* The labels clear the outline's cord (#267): it shows 4 px outside the squares, which is the whole
+   FRAME, so its outer edge is the label column's edge. A two-digit length at the numeral size is
+   wider than the 60 px column and, centred, spills over both of its sides; the left label centres
+   in the column less 14 px (6 as before, the cord's 4 and 4 of clear paper), so even a spilling
+   "10" ends 4 px short of the cord. The top label sits 2 px higher than before the cord grew. */
 .ni-atw__side[data-side="left"] {
   flex-direction: column;
   gap: 0;
-  padding-right: 6px;
+  padding-right: 14px;
 }
 .ni-atw__side[data-side="top"] {
-  padding-bottom: 4px;
+  padding-bottom: 8px;
 }
 .ni-atw__len {
   font-family: var(--font-display);
