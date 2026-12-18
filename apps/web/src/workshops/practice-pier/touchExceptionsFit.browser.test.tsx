@@ -13,8 +13,10 @@
 // around its two bands (1039 × 600, 960 × 606, 1024 × 640, 1100 × 600 and the others), and 78 px
 // only inside a band, for the typed time with and without the minute lens.
 // The trading check below holds the trading entries of KNOWN_TOUCH_DEFECTS exactly: every trading
-// template, seed and supported size in kindergarten mode, so a known defect that is fixed fails
-// (remove it) and one that spreads fails too.
+// template in kindergarten mode, on seeds 1 to 9 at the supported sizes and the short or narrow
+// landscape rooms where its fit turns on the numbers, and on two seeds where measured all nine
+// agree, so a known defect that is fixed fails (remove it) and one that spreads fails too. Where
+// nothing is recorded (1024 × 768, 1280 × 800, 1440 × 900, 1366 × 650 and portrait) it holds 80 px.
 // The sweeps (`pierFit.browser.test.tsx`) match every control of every screen against the lists;
 // this file proves the lists are no longer than they must be. Seedless: it plays its own seeds.
 import type { ItemTemplate, TemplateId } from '@number-island/shared';
@@ -358,11 +360,28 @@ const CLOCK_CASES: readonly (readonly [TemplateId, readonly string[]])[] = [
   ],
 ];
 
-/** Every size the trading check plays: the supported sizes and the adjacent 1024 × 768. */
-const TRADING_VIEWPORTS = ['960x600', '1024x768', '1280x800', '800x1280'] as const;
+/**
+ * Every size the trading check plays, with its seeds: the supported sizes and 1024 × 768 and
+ * 1440 × 900 on seeds 1 to 9 or two, and the short or narrow landscape rooms around the edges of
+ * kindergarten trading's 80 px (#263): all nine seeds where they disagree (1024 × 640 and
+ * 960 × 768, where the rods' fit turns on the numbers), two where measured all nine agree.
+ */
+const SEEDS_TWO = [1, 2];
+const TRADING_VIEWPORTS: readonly { viewport: string; seeds: readonly number[] }[] = [
+  { viewport: '960x600', seeds: SEEDS },
+  { viewport: '1024x768', seeds: SEEDS },
+  { viewport: '1280x800', seeds: SEEDS },
+  { viewport: '800x1280', seeds: SEEDS },
+  { viewport: '1440x900', seeds: SEEDS_TWO },
+  { viewport: '1024x640', seeds: SEEDS },
+  { viewport: '960x768', seeds: SEEDS },
+  { viewport: '1280x600', seeds: SEEDS_TWO },
+  { viewport: '1110x600', seeds: SEEDS_TWO },
+  { viewport: '1366x650', seeds: SEEDS_TWO },
+];
 
-describe('trading known defects layout fit at 960x600, 1024x768, 1280x800 and 800x1280 in kindergarten mode, no more and no fewer (#268)', () => {
-  it('every trading template on seeds 1 to 9, first screen and answer step: only the known defects, none smaller', {
+describe('trading known defects layout fit at 960x600, 1024x768, 1280x800, 800x1280, 1440x900 and the short or narrow rooms 1024x640, 960x768, 1280x600, 1110x600 and 1366x650 in kindergarten mode, no more and no fewer (#268, #263)', () => {
+  it('every trading template on its seeds, first screen and answer step: only the known defects, none smaller', {
     timeout: 900_000,
   }, async () => {
     const { graph } = content.store;
@@ -375,9 +394,9 @@ describe('trading known defects layout fit at 960x600, 1024x768, 1280x800 and 80
     const seen = new Map<string, number>();
     const note = (key: string, px: number) =>
       seen.set(key, Math.min(px, seen.get(key) ?? Number.POSITIVE_INFINITY));
-    for (const viewport of TRADING_VIEWPORTS) {
+    for (const { viewport, seeds } of TRADING_VIEWPORTS) {
       for (const template of templates) {
-        for (const seed of SEEDS) {
+        for (const seed of seeds) {
           const measure = (stage: HTMLElement, state: TouchTargetException['state']) => {
             // Each state its own: an answer-step row excuses nothing on the first screen.
             const screen: TouchScreen = {

@@ -1459,7 +1459,12 @@ export function planPortraitSteps(o: {
   const disks = caps.disks === true;
   const range = unitRange(disks);
   const btnH = stepButtonHeight(age);
-  const g = portraitLayout({ age, contentW: width, budget: height + 2 * ROOT_PAD_Y, card: parts.card });
+  const g = portraitLayout({
+    age,
+    contentW: width,
+    budget: height + 2 * ROOT_PAD_Y,
+    card: parts.card,
+  });
   const pending = o.path[0]?.pending ?? null;
   // The take-away box holds whatever a child can take from the planned mat (planSteps).
   const taken = o.base.taken ? o.base.mat : null;

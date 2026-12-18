@@ -72,10 +72,8 @@ import {
   naturalLayout,
   nestInner,
   nestSlots,
-  padRowHeight,
-  padSize,
   type PortraitPlan,
-  portraitLayout,
+  padSize,
   pathStates,
   placeDigits,
   placePieces,
@@ -84,6 +82,7 @@ import {
   planMat,
   planPortraitSteps,
   planSteps,
+  portraitLayout,
   READ_PAD,
   ROOT_PAD_X,
   ROOT_PAD_Y,
@@ -687,6 +686,7 @@ function TradeMat({
     widestW: 0,
     widestH: 0,
     fullW: 0,
+    fullBareW: 0,
   });
   /** The short room's step (layout.ts planSteps): the pieces, then the answer. */
   const [step, setStep] = useState<'pieces' | 'answer'>('pieces');
@@ -757,14 +757,20 @@ function TradeMat({
         .querySelector('.ni-btt__measure .ni-btt__problem:not([data-variant])')
         ?.getBoundingClientRect();
       const bare = root
-        .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="bare"]')
+        .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="bare"][data-in-side]')
         ?.getBoundingClientRect();
       const widest = root
         .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="widest"][data-in-side]')
         ?.getBoundingClientRect();
       // The problem row's card at its own size, its longest answer typed (portrait, #263).
       const full = root
-        .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="widest"]:not([data-in-side])')
+        .querySelector(
+          '.ni-btt__measure .ni-btt__problem[data-variant="widest"]:not([data-in-side])',
+        )
+        ?.getBoundingClientRect();
+      // And without its answer box (portrait's pieces step).
+      const fullBare = root
+        .querySelector('.ni-btt__measure .ni-btt__problem[data-variant="bare"]:not([data-in-side])')
         ?.getBoundingClientRect();
       const next = {
         main: el.getBoundingClientRect().width,
@@ -780,6 +786,7 @@ function TradeMat({
         widestW: Math.ceil(widest?.width ?? 0),
         widestH: Math.ceil(widest?.height ?? 0),
         fullW: Math.ceil(full?.width ?? 0),
+        fullBareW: Math.ceil(fullBare?.width ?? 0),
       };
       setBox((prev) =>
         prev.bareW === next.bareW &&
@@ -787,6 +794,7 @@ function TradeMat({
         prev.widestW === next.widestW &&
         prev.widestH === next.widestH &&
         prev.fullW === next.fullW &&
+        prev.fullBareW === next.fullBareW &&
         prev.main === next.main &&
         prev.side === next.side &&
         prev.pad === next.pad &&
@@ -845,7 +853,7 @@ function TradeMat({
     config.goal === 'compute' && Boolean(op) && config.thenAsk === true && (!showWork || disks);
   const stepsFor = (budgetH: number, contentW: number): StepsPlan | null =>
     canStep && portraitRoom
-      ? room && box.bareW > 0 && (showWork || box.fullW > 0) && box.checkIcon > 0
+      ? room && box.fullBareW > 0 && (showWork || box.fullW > 0) && box.checkIcon > 0
         ? planPortraitSteps({
             age,
             // The whole column, as the room is now.
@@ -854,7 +862,8 @@ function TradeMat({
             base: baseCaps,
             path,
             parts: {
-              bare: { w: box.bareW, h: box.bareH },
+              // The bare problem at the problem row's size: the column has the height for it.
+              bare: { w: box.fullBareW, h: answerCardH(age) },
               // The answer group's card: the problem row's card with its longest answer typed, or
               // the algorithm with its result row.
               card: showWork ? workCardSize(places, age) : { w: box.fullW, h: answerCardH(age) },
@@ -862,22 +871,26 @@ function TradeMat({
             },
           })
         : null
-      : canStep && box.bareW > 0 && (showWork || box.widestW > 0) && box.checkIcon > 0 && contentW > 0
-      ? planSteps({
-          age,
-          width: contentW,
-          height: budgetH - 2 * ROOT_PAD_Y,
-          base: baseCaps,
-          path,
-          parts: {
-            bare: { w: box.bareW, h: box.bareH },
-            // The answer step's card with its longest answer typed (answerPlaces digits), or the
-            // algorithm with its result row.
-            card: showWork ? workCardSize(places, age) : { w: box.widestW, h: box.widestH },
-            button: box.checkIcon,
-          },
-        })
-      : null;
+      : canStep &&
+          box.bareW > 0 &&
+          (showWork || box.widestW > 0) &&
+          box.checkIcon > 0 &&
+          contentW > 0
+        ? planSteps({
+            age,
+            width: contentW,
+            height: budgetH - 2 * ROOT_PAD_Y,
+            base: baseCaps,
+            path,
+            parts: {
+              bare: { w: box.bareW, h: box.bareH },
+              // The answer step's card with its longest answer typed (answerPlaces digits), or the
+              // algorithm with its result row.
+              card: showWork ? workCardSize(places, age) : { w: box.widestW, h: box.widestH },
+              button: box.checkIcon,
+            },
+          })
+        : null;
   /** Every piece of the item now, wherever it is: on the mat, taken, or waiting in the tray. */
   const allPieces = () => {
     const now = stateRef.current;
@@ -2170,6 +2183,8 @@ function TradeMat({
       <div className="ni-btt__measure" aria-hidden="true" inert>
         {problemCard(true, true)}
         {canStep ? problemCard(true, true, 'bare') : null}
+        {/* Portrait's pieces step: the bare problem at the problem row's size (#263). */}
+        {canStep ? problemCard(false, true, 'bare') : null}
         {canStep && !showWork ? problemCard(true, true, 'widest') : null}
         {config.thenAsk && !showWork ? problemCard(false, true, 'widest') : null}
         <span className="ni-btt__checkcopy">
@@ -2344,7 +2359,7 @@ function TradeMat({
             ) : (
               <>
                 <div className="ni-btt__stepside" data-step="pieces">
-                  {problemCard(true, false, 'bare')}
+                  {problemCard(false, false, 'bare')}
                   {stepsTray}
                   {stepsTake}
                 </div>
@@ -2560,6 +2575,8 @@ function TradeMat({
       data-arrange={arranged.current ?? undefined}
       data-side={checkInRow ? 'none' : undefined}
       data-portrait={side.portrait ? 'true' : undefined}
+      // A portrait room whatever the arrangement (a regroup's disks too): labels 12 px at least.
+      data-orient={planRoom && isPortraitRoom(planRoom) ? 'portrait' : undefined}
       style={handRootStyle}
     >
       <div ref={mainRef} className="ni-btt__main">

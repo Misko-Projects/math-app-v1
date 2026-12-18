@@ -739,6 +739,11 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+/* In portrait (one column, or its steps) the card sits in its group, not at a side panel's top. */
+.ni-btt[data-portrait="true"] .ni-btt__work,
+.ni-btt__psteps > .ni-btt__stepside .ni-btt__work {
+  margin-bottom: 0;
+}
 [data-age-mode="k"] .ni-btt:not([data-age="g1-up"]) .ni-btt__work {
   height: 242px;
 }
@@ -905,9 +910,6 @@ button.ni-btt__box:focus-visible {
 .ni-btt[data-portrait="true"] .ni-btt__side > .ni-btt__checkwrap {
   grid-column: 1 / -1;
 }
-.ni-btt[data-portrait="true"] .ni-btt__work {
-  margin-bottom: 0;
-}
 .ni-btt__side .ni-pad[data-shape="rows"] {
   grid-template-columns: repeat(6, var(--target-min));
 }
@@ -1071,9 +1073,6 @@ button.ni-btt__box:focus-visible {
 .ni-btt__psteps > .ni-btt__stepside[data-group="beside"] {
   grid-template-columns: auto auto;
 }
-.ni-btt__psteps > .ni-btt__stepside .ni-btt__work {
-  margin-bottom: 0;
-}
 .ni-btt__pbtns {
   display: grid;
   grid-row: 3;
@@ -1089,18 +1088,21 @@ button.ni-btt__box:focus-visible {
 
 /* ---------- three columns of disks in a short room (layout.ts UnderPlan, #35) ---------- */
 
-/* Every disk's label 12 px at least (26 px disks: "100" would be 10.4 px); so in portrait, whose
+/* Every disk's label 12 px at least (26 px disks: "100" would be 10.4 px); so in a portrait room, whose
    three columns of disks are as wide as the column allows (#263). */
 .ni-btt[data-under="true"] .ni-btt__piece,
-.ni-btt[data-portrait="true"] .ni-btt__piece {
+.ni-btt[data-portrait="true"] .ni-btt__piece,
+.ni-btt[data-orient="portrait"] .ni-btt__piece {
   font-size: max(12px, calc(var(--u) * 0.4));
 }
 .ni-btt[data-under="true"] .ni-btt__piece--tens,
-.ni-btt[data-portrait="true"] .ni-btt__piece--tens {
+.ni-btt[data-portrait="true"] .ni-btt__piece--tens,
+.ni-btt[data-orient="portrait"] .ni-btt__piece--tens {
   font-size: max(12px, calc(var(--u) * 0.46));
 }
 .ni-btt[data-under="true"] .ni-btt__piece--ones,
-.ni-btt[data-portrait="true"] .ni-btt__piece--ones {
+.ni-btt[data-portrait="true"] .ni-btt__piece--ones,
+.ni-btt[data-orient="portrait"] .ni-btt__piece--ones {
   font-size: max(12px, calc(var(--u) * 0.5));
 }
 /* The pieces step: the tray's waiting groups or the take-away box, across the whole width. */

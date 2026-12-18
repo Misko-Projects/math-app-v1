@@ -2764,7 +2764,11 @@ export const PortraitStepsK: Story = {
     const before = mat(root);
     await userEvent.click(stepCue(root, 'next'));
     await waitFor(() => expect(root).toHaveAttribute('data-step', 'answer'));
-    await expectPortraitColumn(canvasElement, root, q(root, '.ni-btt__stepside[data-step="answer"]'));
+    await expectPortraitColumn(
+      canvasElement,
+      root,
+      q(root, '.ni-btt__stepside[data-step="answer"]'),
+    );
     const slot = q(root, '.ni-btt__pbtns .ni-btt__checkwrap').getBoundingClientRect();
     await expect(Math.abs(centreX(slot) - centreX(nextBox))).toBeLessThanOrEqual(1);
     await expect(Math.round(slot.top)).toBe(Math.round(nextBox.top));
