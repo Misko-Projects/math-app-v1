@@ -373,12 +373,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: var(--target-gap);
 }
 .ni-mlen__wholes,
 .ni-mlen__partchips {
   display: flex;
-  gap: 8px;
+  gap: var(--target-gap);
   margin: 0;
   padding: 0;
   border: 0;
@@ -428,14 +428,40 @@
 .ni-mlen__reading-unit {
   font-size: 26px;
 }
-/* The smallest landscape area (06 §1): the two rows of controls sit closer. */
-.ni-mlen[data-compact="true"] .ni-mlen__parts {
-  gap: 2px;
-}
 .ni-mlen[data-compact="true"] .ni-mlen__partchips .ni-pick {
   padding: 0 8px;
 }
 .ni-mlen[data-compact="true"] .ni-mlen__wholes .ni-pick {
   min-height: var(--target-min);
   padding: 2px 8px;
+}
+
+/* ---------- A tall area (portrait, 06 §1; #261) ----------
+   Stacked instead of across: the piles above the measure (the guide's hand room under them, set
+   inline), "take one back" under the measure, the answer boxes in a row above the same 6 × 2 keys
+   as landscape (a child finds the same pad after turning the tablet), and Check on a row of its
+   own, centred under the keys. Every control keeps its node, so focus and state survive a turn. */
+.ni-mlen[data-tall="true"] .ni-mlen__stage {
+  flex-direction: column;
+}
+.ni-mlen[data-tall="true"] .ni-mlen__answer {
+  flex-direction: column;
+}
+.ni-mlen[data-tall="true"] .ni-boxentry[data-compact="true"] {
+  flex-direction: column;
+  gap: 14px;
+}
+.ni-mlen[data-tall="true"] .ni-boxentry[data-compact="true"] .ni-boxentry__boxes {
+  flex-direction: row;
+}
+
+/* The smallest landscape area (06 §1): every key, chip and Check still 12 px apart (06 §4, #261).
+   The room comes from space that is no gap between controls: the keys sit nearer the ruler (only
+   read here, never tapped), and Check nearer the keys, so K's eight whole-inch keys stay on one
+   row beside it. (A concrete ruler slides: it keeps its distance.) */
+.ni-mlen[data-compact="true"][data-entry="parts"]:not([data-tier="concrete"]) {
+  gap: 6px;
+}
+.ni-mlen[data-compact="true"][data-entry="parts"] .ni-mlen__answer {
+  gap: var(--target-gap);
 }

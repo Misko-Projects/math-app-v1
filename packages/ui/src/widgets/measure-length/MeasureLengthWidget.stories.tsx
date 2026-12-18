@@ -1608,3 +1608,255 @@ export const EstimateCentimetersLandscapeMin: Story = {
   render: inArea('landscapeMin'),
   play: estimatePlay(12, 'A rope, and one centimeter under it to compare'),
 };
+
+// ---------- A tall area: portrait (#261) ----------
+
+/**
+ * The Practice Pier's room at 800 × 1280, the portrait baseline (06 §1), as the pier measures it
+ * (698 × 1038 in grade 1+; 1046 in kindergarten), inside the frame `inArea` draws round an area
+ * (24 px padding and a 3 px border a side).
+ */
+const PORTRAIT_ROOM = { width: 698 + 54, height: 1038 + 54 };
+
+/** Renders the widget in the portrait room (the story's `render`), framed as `inArea` frames. */
+function inPortrait(args: WidgetHostProps) {
+  return (
+    <div
+      className="story-widget-area"
+      data-area-size="portrait"
+      style={{
+        ...PORTRAIT_ROOM,
+        maxWidth: 'none',
+        justifySelf: 'center',
+        boxSizing: 'border-box',
+        display: 'grid',
+        overflow: 'auto',
+        padding: 24,
+        border: '3px solid var(--color-sand-deep)',
+        borderRadius: 'var(--radius-card)',
+        background: 'var(--color-sand)',
+        boxShadow: 'var(--shadow-soft)',
+      }}
+    >
+      <WidgetHost {...args} />
+    </div>
+  );
+}
+
+const rectOf = (el: Element | null) => (el as Element).getBoundingClientRect();
+const midX = (r: DOMRect) => (r.left + r.right) / 2;
+
+/**
+ * The stacked layout (#261): the piles above the measure, "take one back" under it, the answer
+ * boxes above the keys and Check on a row of its own, centred under the keys within 8 px (and the
+ * boxes too); each part below the one before it, none beside another.
+ */
+async function expectStacked(root: HTMLElement) {
+  await expect(root).toHaveAttribute('data-tall', 'true');
+  const check = within(root).getByRole('button', { name: 'Check' });
+  const rows = [
+    root.querySelector('.ni-mlen__piles'),
+    root.querySelector('.ni-mlen__measure') ?? root.querySelector('.ni-mlen__on-ruler'),
+    root.querySelector('.ni-mlen__undo'),
+    root.querySelector('.ni-boxentry__boxes'),
+    root.querySelector('.ni-pad'),
+    check,
+  ].filter((el): el is Element => el !== null);
+  for (let i = 1; i < rows.length; i += 1) {
+    const above = rows[i - 1] as Element;
+    const below = rows[i] as Element;
+    await expect(
+      rectOf(below).top,
+      `${below.className} below ${above.className}`,
+    ).toBeGreaterThanOrEqual(rectOf(above).bottom);
+  }
+  const pad = rectOf(root.querySelector('.ni-pad'));
+  const off = Math.abs(midX(rectOf(check)) - midX(pad));
+  await expect(off, 'Check centred under the keys').toBeLessThan(8);
+  const boxes = rectOf(root.querySelector('.ni-boxentry__boxes'));
+  await expect(Math.abs(midX(boxes) - midX(pad)), 'boxes centred over the keys').toBeLessThan(8);
+  recordEvidence(root, { check_off_centre: Math.round(off) });
+}
+
+/**
+ * MEA.22.t1's largest units (a 2-cube plank measured in cubes and shells: each cube 120 px, the
+ * largest the rows draw), the stress case for the stacked height.
+ */
+const twoUnitsLargest: Config = {
+  ...base,
+  object: { sprite: 'plank', length: 2 },
+  unit: 'cube',
+  altUnit: 'shell',
+  mode: 'two-units',
+};
+
+/**
+ * Portrait, K, two units at their largest (#261): stacked, every control target-size and 12 px
+ * apart, centred. By taps only (tap-only mode): a cube then a shell from their piles onto the
+ * measure, a second cube, one taken back and laid again; both rows to one scale (a shell is two
+ * cubes), each ending at the plank's end. Then 2 and 1 typed, and Check sends them.
+ */
+export const PortraitTwoUnitsK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: twoUnitsLargest },
+  parameters: { ui: { tapOnly: true } },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectStacked(root);
+    const cube = Number(root.style.getPropertyValue('--unit').replace('px', ''));
+    const tapLay = async (u: string, at: number, px: number) => {
+      await userEvent.click(pile(root, u));
+      const s = spot(root, u, at, px);
+      await userEvent.pointer({
+        keys: '[MouseLeft]',
+        target: trackPad(root, u),
+        coords: { clientX: s.x, clientY: s.y },
+      });
+    };
+    await tapLay('cube', 0, cube);
+    await tapLay('shell', 0, 2 * cube);
+    await tapLay('cube', 1, cube);
+    await waitFor(() => expect(laid(root, 'cube')).toEqual([0, 1]));
+    await expect(laid(root, 'shell')).toEqual([0]);
+    await userEvent.click(within(root).getByRole('button', { name: 'Take one back' }));
+    await expect(laid(root, 'cube')).toEqual([0]);
+    await tapLay('cube', 1, cube);
+    await waitFor(() => expect(laid(root, 'cube')).toEqual([0, 1]));
+    await expect(unitPx(root, 'shell')).toBeCloseTo(2 * unitPx(root, 'cube'), 6);
+    await expect(objectPx(root)).toBeCloseTo(2 * unitPx(root, 'cube'), 0);
+    const start = rectOf(root.querySelector('.ni-mlen__object svg')).left;
+    for (const u of ['cube', 'shell']) {
+      const last = [...track(root, u).querySelectorAll('.ni-unit')].pop() as SVGElement;
+      await expect(rectOf(last).right - start, `the ${u} row ends at the plank's end`).toBeCloseTo(
+        objectPx(root),
+        0,
+      );
+    }
+    await expectFitsArea(areaBox(canvasElement), [
+      ...root.querySelectorAll(
+        '.ni-mlen__pile, .ni-mlen__undo, .ni-pad__key, .ni-boxentry__box, .ni-mlen__laid, .ni-mlen__pad',
+      ),
+      root.querySelector('.ni-mlen__object') as HTMLElement,
+      within(root).getByRole('button', { name: 'Check' }),
+    ]);
+    await expectDropZone(root);
+    await expectLayingLayout('measure-length PortraitTwoUnitsK', canvasElement, root, 'k');
+    await userEvent.click(key(root, '2'));
+    await userEvent.click(root.querySelector('.ni-boxentry__box[data-box="1"]') as HTMLElement);
+    await userEvent.click(key(root, '1'));
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [2, 1] });
+    await expect(traceOf(args.onInteract).map((e) => e.t)).not.toContain('drag');
+  },
+};
+
+/** Portrait, K: the 16-cube stress case laid end to end; stacked, everything fits, to scale. */
+export const PortraitStressSixteenCubesK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: cubes16 },
+  render: inPortrait,
+  play: async (ctx) => {
+    await stressCubes('measure-length PortraitStressSixteenCubesK')(ctx);
+    await expectStacked(await findWidget(ctx.canvasElement, ROOT));
+  },
+};
+
+const portraitInvite: WidgetDemo = createDemoController({ strict: true });
+
+/**
+ * Portrait, K, the guide's hand at the pile (#261): stacked, the pile above the measure with the
+ * hand's room under it, so the hand touches only the pile, 3+ px clear of the drop zone, undo, the
+ * keys, the boxes and Check, and nothing moves when it comes.
+ */
+export const PortraitDemoInviteK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: cubes3, demo: portraitInvite },
+  render: inPortrait,
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectStacked(root);
+    const before = rectOf(root.querySelector('.ni-mlen__measure')).top;
+    portraitInvite.invite({ op: 'lay-unit', args: { index: 0 } });
+    const ring = () => pile(root, 'cube').querySelector('.ni-mlen__pile-stack') as HTMLElement;
+    await waitFor(() => expect(ring()).toHaveClass('ni-invite'));
+    await expectHandStays(root, () => pile(root, 'cube'));
+    await expect(rectOf(root.querySelector('.ni-mlen__measure')).top, 'nothing moved').toBe(before);
+    await expectOneInviteRing(root, {
+      clearOf: [
+        ...root.querySelectorAll('.ni-mlen__pad, .ni-mlen__undo, .ni-pad__key, .ni-boxentry__box'),
+      ],
+    });
+    await expectHandTouchesOnlyInvited(
+      root,
+      [
+        ring(),
+        ...root.querySelectorAll('.ni-mlen__pad, .ni-mlen__undo, .ni-pad__key, .ni-boxentry__box'),
+        within(root).getByRole('button', { name: 'Check' }),
+      ],
+      { min: 3 },
+    );
+    await expectDropZone(root);
+  },
+};
+
+/** Portrait, grade 1+: a ruler read from mark 2; stacked answer, Check centred under the keys. */
+export const PortraitReadRulerOffset: Story = {
+  args: { config: ruler, tier: 'pictorial' },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await expectStacked(root);
+    // The ruler draws as in the tablet's landscape area (its width is the area's, its unit the
+    // same 90 px cap), the keys at full size; everything fits.
+    await expectFitsArea(areaBox(canvasElement), [
+      root.querySelector('svg.ni-ruler') as Element,
+      root.querySelector('.ni-mlen__object') as HTMLElement,
+      ...root.querySelectorAll('.ni-pad__key, .ni-boxentry__box'),
+      within(root).getByRole('button', { name: 'Check' }),
+    ]);
+    await expectFullKeys(root, 'g1-up');
+    await expectNumeralsAtLeast32(root, '.ni-ruler__numeral');
+    await userEvent.click(key(root, '5'));
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 5 });
+  },
+};
+
+/**
+ * Portrait, K: MEA.09's two rulers and two boxes, stacked. Both rulers start at the plank's start
+ * on one scale (an inch is 2.54 cm), the plank ends on the 8 cm mark; numerals at 32+ px. (At this
+ * width the centimeter ruler numbers every second mark, as before #261: every centimeter needs
+ * 59 px, and the area gives 53.)
+ */
+export const PortraitTwoRulersK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: twoRulers(8), tier: 'pictorial' },
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(root.querySelectorAll('.ni-ruler')).toHaveLength(2));
+    await expectStacked(root);
+    const plank = rectOf(root.querySelector('.ni-mlen__object'));
+    await expect(Math.abs(markX(root, 'cm', 0) - plank.left)).toBeLessThan(1.5);
+    await expect(Math.abs(markX(root, 'in', 0) - plank.left)).toBeLessThan(1.5);
+    await expect(Math.abs(markX(root, 'cm', 8) - plank.right)).toBeLessThan(1.5);
+    await expect(markX(root, 'in', 1) - markX(root, 'in', 0)).toBeCloseTo(
+      2.54 * (markX(root, 'cm', 1) - markX(root, 'cm', 0)),
+      0,
+    );
+    await expectFitsArea(areaBox(canvasElement), [
+      ...root.querySelectorAll('svg.ni-ruler, .ni-boxentry__box, .ni-pad__key'),
+      within(root).getByRole('button', { name: 'Check' }),
+    ]);
+    await expectFullKeys(root, 'k');
+    await expectNumeralsAtLeast32(root, '.ni-ruler__numeral');
+    await expectNumeralsAtLeast32(root, '.ni-boxentry__text');
+    await userEvent.click(within(root).getByRole('button', { name: 'centimeters (cm): ?' }));
+    await userEvent.click(key(root, '8'));
+    await userEvent.click(within(root).getByRole('button', { name: 'inches (in): ?' }));
+    await userEvent.click(key(root, '3'));
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [8, 3] });
+  },
+};
