@@ -209,9 +209,10 @@ const pictureScoreFor = (c: AreaShape, ageMode: AgeMode) => (box: Size) => {
 
 /**
  * The ask step: the answer control at full size, and the region as large as the rest allows.
- * After every other answer control, the short pad (kit `shortPad`, #267): at 960 × 600 in
- * kindergarten the full pad and the actions fill the room, which then had no picture of the region
- * at all; with the short pad the region is drawn where it can be drawn at its floor.
+ * For answers past STEPPER_MAX, after every other answer control, the short pad (kit `shortPad`,
+ * #267): at 960 × 600 in kindergarten the full pad and the actions fill the room, which then had
+ * no picture of the region at all; with the short pad the region is drawn where it can be drawn at
+ * its floor. Wherever an earlier control leaves a legible picture, the plan is the one before.
  */
 export function askPlanFor(
   c: AreaShape,
@@ -226,7 +227,9 @@ export function askPlanFor(
     button,
     actions: worked(c.mode) ? 2 : 1,
     room,
-    shortPad: true,
+    // Only past the stepper's answers: up to STEPPER_MAX the one-more / one-less stepper already
+    // leaves the region a larger picture than the short pad would.
+    shortPad: max > STEPPER_MAX,
     pictureScore: pictureScoreFor(c, ageMode),
   });
 }

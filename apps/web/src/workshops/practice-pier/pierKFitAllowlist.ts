@@ -435,21 +435,24 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     at: '960x600',
     kinds: ['floor'],
     seeds: [6, 9],
-    measured: 'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
+    measured:
+      'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
   },
   {
     template: 'MEA.12.t2',
     at: '960x600',
     kinds: ['floor'],
     seeds: [5, 6],
-    measured: 'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
+    measured:
+      'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
   },
   {
     template: 'MEA.20.t1',
     at: '960x600',
     kinds: ['floor'],
     seeds: [1, 5, 6, 8, 9],
-    measured: 'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
+    measured:
+      'area-tiles: no picture fits beside the short pad (7 or more columns with side lengths)',
   },
   {
     template: 'MUL.03.t2',
