@@ -2,7 +2,9 @@
 // typed answer is one column: the mat (with its tray or the take-away nest) on top, the answer
 // group (the problem with its answer box, or the algorithm, and the pad) under it, and Check on its
 // own row centred under the group; when the pieces would be drawn too small for that, the pieces
-// and then the answer in the same column (layout.ts portraitLayout, planPortraitSteps). These
+// and then the answer in the same column (layout.ts portraitLayout, planPortraitSteps). The trade
+// buttons stand in a row over the columns, each pair on the seam between the columns it trades,
+// when that draws the pieces larger than trade strips between the columns would. These
 // cases play the states the issue names, in both age modes: MDA.08.t1 on seeds 1 to 9 at every
 // stage, a carry into a thousand, a trade left half done across a step change, backspace, a wrong
 // try with the longest hint, and rotation both ways with a partial answer and a trade in progress.
@@ -152,14 +154,15 @@ const resultOf = (item: GeneratedItem) => {
  * control 12 px from every other, the disks at least 26 px with 12 px labels, and, wherever the
  * answer group is on screen, it is under the mat and Check is 12 px under it, centred within 8 px.
  */
-function portraitRules(item: GeneratedItem, mode: AgeMode, at: string): string[] {
+function portraitRules(
+  item: GeneratedItem,
+  mode: AgeMode,
+  at: string,
+  viewport: string = PORTRAIT_VIEWPORT,
+): string[] {
   const stage = stageEl();
   const m = measureScreen(stage, item, mode);
-  emitMeasurement(
-    { template: item.templateId, seed: item.seed, mode, viewport: PORTRAIT_VIEWPORT },
-    m,
-    at,
-  );
+  emitMeasurement({ template: item.templateId, seed: item.seed, mode, viewport }, m, at);
   const out = findings(m).map((f) => `${at}: ${f}`);
   const r = root();
   if (r?.dataset.portrait !== 'true') out.push(`${at}: not the portrait column`);
@@ -227,21 +230,32 @@ function withSum(template: string, seed: number, a: number, b: number): Generate
 }
 
 /**
- * The first seed of 1 to 40 whose item `want`s and is played in `arrange` in portrait, on screen.
+ * The first seed of 1 to 40 whose item `want`s and is played in `arrange` at `viewport`, on screen.
  */
 async function shownIn(
   template: string,
   mode: AgeMode,
   arrange: string,
   want: (item: GeneratedItem) => boolean,
+  viewport: string = PORTRAIT_VIEWPORT,
 ): Promise<GeneratedItem> {
   for (let seed = 1; seed <= 40; seed += 1) {
     if (!want(itemOfCase(template, seed))) continue;
-    const { item } = await renderCase({ template, seed, mode, viewport: PORTRAIT_VIEWPORT });
+    const { item } = await renderCase({ template, seed, mode, viewport });
     if (root()?.dataset.arrange === arrange) return item;
   }
-  throw new Error(`${template} (${mode}) is played in ${arrange} on no seed of 1 to 40`);
+  throw new Error(
+    `${template} (${mode}) is played in ${arrange} at ${viewport} on no seed of 1 to 40`,
+  );
 }
+
+/**
+ * Portrait rooms where the largest sums still take two steps. At 800 × 1280 the trade row over the
+ * columns gives them the width, and every sum fits one screen at 33 px or more; kindergarten's two
+ * steps are at 810 × 1080 (the trades in strips between the columns there), grade 1's at 768 × 1024
+ * (the trade row over the columns).
+ */
+const STEPS_ROOM: Record<AgeMode, string> = { k: '810x1080', 'g1-up': '768x1024' };
 
 describe.runIf(SEEDS.includes(1))(
   'base-ten-trade portrait fit at 800x1280, the states the issue names, in both age modes (#263)',
@@ -307,30 +321,32 @@ describe.runIf(SEEDS.includes(1))(
     it('a trade left half done keeps the mat, the answer and the focus across the steps', {
       timeout: 120_000,
     }, async () => {
-      // A sum with a carry in two places, played in steps: the ones traded, ten tens left.
+      // A sum with a carry in two places, played in portrait's two steps (STEPS_ROOM): the ones
+      // traded, ten tens left.
       const bad: string[] = [];
       for (const mode of MODES) {
         const template = 'MDA.07.t1';
+        const room = STEPS_ROOM[mode];
         // A carry in the ones and in the tens.
         const carries = (i: GeneratedItem) => {
           const a = hto(Number(i.params.a));
           const b = hto(Number(i.params.b));
           return a.ones + b.ones >= 10 && a.tens + b.tens + 1 >= 10;
         };
-        const item = await shownIn(template, mode, 'steps', carries);
-        const at = `${template} seed ${item.seed} (${mode})`;
+        const item = await shownIn(template, mode, 'steps', carries, room);
+        const at = `${template} seed ${item.seed} (${mode}) at ${room}`;
         await joinTray(template);
         expect(await tradeUp(template, 'ones'), `${at}: a trade of ten ones`).toBe(true);
         const half = matCounts();
         expect(half.tens, `${at}: ten tens or more, not traded yet`).toBeGreaterThanOrEqual(10);
         const pieces = arrangement();
-        bad.push(...portraitRules(item, mode, `${at} half traded`));
+        bad.push(...portraitRules(item, mode, `${at} half traded`, room));
         await toAnswer(template);
         expect(root()?.dataset.step).toBe('answer');
         expect(matCounts(), `${at}: the answer step's mat`).toEqual(half);
         const answer = arrangement();
         await pressPadKey('2');
-        bad.push(...portraitRules(item, mode, `${at} answer step`));
+        bad.push(...portraitRules(item, mode, `${at} answer step`, room));
         await tap('[data-cue="back"] button');
         await settle(template);
         expect(root()?.dataset.step).toBe('pieces');
@@ -349,7 +365,7 @@ describe.runIf(SEEDS.includes(1))(
           tens: half.tens - 10,
           ones: half.ones,
         });
-        bad.push(...portraitRules(item, mode, `${at} traded`));
+        bad.push(...portraitRules(item, mode, `${at} traded`, room));
         if (arrangement() !== pieces) bad.push(`${at}: re-planned by the second trade`);
       }
       expect(bad).toEqual([]);
@@ -531,16 +547,18 @@ describe.runIf(SEEDS.includes(1))(
     it('a turn keeps the pieces step a child went Back to, the answer kept for Next', {
       timeout: 120_000,
     }, async () => {
-      // MDA.07.t1 seed 4 in kindergarten: two steps in portrait, at 1280 × 800 and at 960 × 600
-      // (there with grade 1's sizes, which the turn to portrait gives back). A digit typed, then
-      // Back to the pieces: the turn keeps the child on the pieces (review rounds 2 and 3). And
-      // Next before the turn keeps the answer step.
+      // MDA.07.t1 seed 4 in kindergarten: two steps in portrait at 810 × 1080 (STEPS_ROOM; at
+      // 800 × 1280 it is one screen now), at 1280 × 800 and at 960 × 600 (there with grade 1's
+      // sizes, which the turn to portrait gives back). A digit typed, then Back to the pieces: the
+      // turn keeps the child on the pieces (review rounds 2 and 3). And Next before the turn keeps
+      // the answer step.
       const template = 'MDA.07.t1';
+      const portrait = STEPS_ROOM.k;
       const bad: string[] = [];
       for (const [from, to] of [
-        [PORTRAIT_VIEWPORT, '1280x800'],
-        ['960x600', PORTRAIT_VIEWPORT],
-        [PORTRAIT_VIEWPORT, '960x600'],
+        [portrait, '1280x800'],
+        ['960x600', portrait],
+        [portrait, '960x600'],
       ] as const) {
         for (const last of ['back', 'next'] as const) {
           const at = `${from} → ${to}, ${last} last`;
@@ -639,28 +657,29 @@ describe.runIf(SEEDS.includes(1))(
     it('a trade on portrait’s answer step stays on the answer step, the digit kept', {
       timeout: 120_000,
     }, async () => {
-      // MDA.07.t1 seed 4 in kindergarten: two steps in portrait, the mat live in the answer step
-      // too. The ones joined (more than ten), Next, a digit, then the mat's trade (review round 4).
+      // MDA.07.t1 seed 4 in portrait's two steps (STEPS_ROOM: kindergarten with the trades in
+      // strips, grade 1 with the trade row), the mat live in the answer step too. The ones joined
+      // (more than ten), Next, a digit, then the mat's trade (review round 4).
       const template = 'MDA.07.t1';
-      const { item } = await renderCase({
-        template,
-        seed: 4,
-        mode: 'k',
-        viewport: PORTRAIT_VIEWPORT,
-      });
-      expect(root()?.dataset.arrange, 'two steps in portrait').toBe('steps');
-      await joinTray(template);
-      await toAnswer(template);
-      expect(root()?.dataset.step).toBe('answer');
-      await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
-      await settle(template);
-      const want = typed();
-      const ones = matCounts().ones;
-      expect(await tradeUp(template, 'ones'), 'a trade on the answer step').toBe(true);
-      expect(matCounts().ones, 'ten ones traded').toBe(ones - 10);
-      expect(root()?.dataset.step, 'still the answer step').toBe('answer');
-      expect(all('.ni-pad').length, 'the pad in view').toBeGreaterThan(0);
-      expect(typed(), 'the digit kept').toBe(want);
+      for (const mode of MODES) {
+        const room = STEPS_ROOM[mode];
+        const at = `${mode} at ${room}`;
+        const { item } = await renderCase({ template, seed: 4, mode, viewport: room });
+        expect(root()?.dataset.arrange, `${at}: two steps in portrait`).toBe('steps');
+        expect(root()?.dataset.portrait, `${at}: two steps in portrait`).toBe('true');
+        await joinTray(template);
+        await toAnswer(template);
+        expect(root()?.dataset.step, at).toBe('answer');
+        await pressPadKey(String(resultOf(item)).at(-1) ?? '0');
+        await settle(template);
+        const want = typed();
+        const ones = matCounts().ones;
+        expect(await tradeUp(template, 'ones'), `${at}: a trade on the answer step`).toBe(true);
+        expect(matCounts().ones, `${at}: ten ones traded`).toBe(ones - 10);
+        expect(root()?.dataset.step, `${at}: still the answer step`).toBe('answer');
+        expect(all('.ni-pad').length, `${at}: the pad in view`).toBeGreaterThan(0);
+        expect(typed(), `${at}: the digit kept`).toBe(want);
+      }
     });
 
     it('the guide’s answer in the portrait column stays in view across a turn', {
@@ -699,15 +718,20 @@ describe.runIf(SEEDS.includes(1))(
         // [template, seed, from, to]: kindergarten.
         ['MDA.21.t1', 1, PORTRAIT_VIEWPORT, '1280x800'], // the column → two steps
         ['MDA.21.t1', 1, '1280x800', PORTRAIT_VIEWPORT], // two steps → the column
-        ['MDA.07.t1', 4, PORTRAIT_VIEWPORT, '1280x800'], // two steps → two steps
-        ['MDA.07.t1', 4, '960x600', PORTRAIT_VIEWPORT], // grade 1's two steps → K's two steps
+        // The column with its trade row over the columns ↔ two steps (the trades in strips).
+        ['MDA.07.t1', 4, PORTRAIT_VIEWPORT, '1280x800'],
+        ['MDA.07.t1', 4, '1280x800', PORTRAIT_VIEWPORT],
+        ['MDA.07.t1', 4, '960x600', PORTRAIT_VIEWPORT], // grade 1's two steps → K's column
+        ['MDA.07.t1', 4, STEPS_ROOM.k, '1280x800'], // portrait's two steps → two steps
+        ['MDA.07.t1', 4, '960x600', STEPS_ROOM.k], // grade 1's two steps → K's two steps
         ['MDA.08.t1', 1, '1280x800', '960x600'], // one screen → two steps (a re-plan)
         ['MDA.08.t1', 1, '960x600', '1280x800'], // two steps → one screen
         ['MDA.08.t1', 1, PORTRAIT_VIEWPORT, '1280x800'], // the column → one screen
         ['MDA.08.t1', 1, '1280x800', PORTRAIT_VIEWPORT], // one screen → the column
       ] as const;
       type Last = 'pieces' | 'answer' | 'back' | 'next' | 'none';
-      type Focus = 'piece' | 'answer' | 'step' | 'nowhere';
+      // `trade`: a trade button the child can press (in the column's trade row, or a strip).
+      type Focus = 'piece' | 'trade' | 'answer' | 'step' | 'nowhere';
       const isSteps = () => root()?.dataset.arrange === 'steps';
       const stepNow = () => (isSteps() ? (root()?.dataset.step ?? '') : 'both');
       /** A control's selector, to find its replacement after a turn. */
@@ -755,7 +779,7 @@ describe.runIf(SEEDS.includes(1))(
       const played: string[] = [];
       for (const [template, seed, from, to] of ROOMS) {
         for (const last of ['pieces', 'answer', 'back', 'next', 'none'] as Last[]) {
-          for (const focus of ['piece', 'answer', 'step', 'nowhere'] as Focus[]) {
+          for (const focus of ['piece', 'trade', 'answer', 'step', 'nowhere'] as Focus[]) {
             const { item } = await renderCase({ template, seed, mode: 'k', viewport: from });
             const before = isSteps() ? 'two steps' : root()?.dataset.portrait ? 'column' : 'one';
             const d = String(resultOf(item)).at(-1) ?? '0';
@@ -795,6 +819,7 @@ describe.runIf(SEEDS.includes(1))(
             // Where the focus is.
             let target: HTMLElement | undefined;
             if (focus === 'piece') target = pieceControl();
+            else if (focus === 'trade') target = all('[data-trade]').find(enabled);
             else if (focus === 'answer') target = all('.ni-pad__key[data-key="3"]')[0];
             else if (focus === 'step') target = all('[data-cue] button')[0];
             if (focus !== 'nowhere' && !target) continue; // not drawn in this state
@@ -811,7 +836,7 @@ describe.runIf(SEEDS.includes(1))(
                     : 'pieces'
                   : 'pieces';
             if (focus === 'answer') want = 'answer';
-            if (focus === 'piece' && on !== 'answer') want = 'pieces';
+            if ((focus === 'piece' || focus === 'trade') && on !== 'answer') want = 'pieces';
             await setViewport(to);
             await settle(template);
             const after = isSteps() ? 'two steps' : root()?.dataset.portrait ? 'column' : 'one';
@@ -844,6 +869,216 @@ describe.runIf(SEEDS.includes(1))(
         }
       }
       expect(played.length, 'cases played').toBeGreaterThan(60);
+      expect(bad).toEqual([]);
+    });
+
+    it('the column’s disks: 33 px or more on seeds 1 to 9 and the largest sums, one size in every stage, five a row', {
+      timeout: 300_000,
+    }, async () => {
+      // Evidence round 1 (G02, G09, G10): the sums with the most pieces drew their disks at the
+      // floor, the columns narrowed by the trade strips between them. With the trade buttons in a
+      // row over the columns, MDA.07.t1 (the algorithm) and MDA.05.t1 (the pad) fit one screen at
+      // 33 px or more, kindergarten's disks never smaller than grade 1's, and the same size from
+      // the first screen to the answer typed.
+      const bad: string[] = [];
+      const disks = () =>
+        all('.ni-btt__mat [data-piece]').filter((d) => d.dataset.arriving !== 'true');
+      const sizes = () => [
+        ...new Set(disks().map((d) => Math.round(d.getBoundingClientRect().width))),
+      ];
+      /** The most disks side by side in one row of a column. */
+      const widest = () => {
+        let most = 0;
+        for (const col of all('.ni-btt__mat [data-col]')) {
+          const rows = new Map<number, number>();
+          for (const d of col.querySelectorAll<HTMLElement>('[data-piece]')) {
+            const top = Math.round(d.getBoundingClientRect().top);
+            rows.set(top, (rows.get(top) ?? 0) + 1);
+          }
+          for (const n of rows.values()) most = Math.max(most, n);
+        }
+        return most;
+      };
+      const cases: [string, GeneratedItem][] = [];
+      for (const template of ['MDA.07.t1', 'MDA.05.t1'])
+        for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9])
+          cases.push([`${template} seed ${seed}`, itemOfCase(template, seed)]);
+      cases.push(['MDA.07.t1 791 + 199', withSum('MDA.07.t1', 4, 791, 199)]);
+      cases.push(['MDA.05.t1 897 + 89', withSum('MDA.05.t1', 4, 897, 89)]);
+      cases.push(['MDA.07.t1 897 + 89', withSum('MDA.07.t1', 4, 897, 89)]);
+      cases.push(['MDA.05.t1 791 + 199', withSum('MDA.05.t1', 4, 791, 199)]);
+      for (const [name, item] of cases) {
+        const first: Partial<Record<AgeMode, number>> = {};
+        for (const mode of MODES) {
+          const at = `${name} (${mode})`;
+          await setViewport(PORTRAIT_VIEWPORT);
+          show(item, mode);
+          await settle(item.templateId);
+          if (root()?.dataset.arrange !== 'portrait') {
+            bad.push(`${at}: ${root()?.dataset.arrange}, not one screen`);
+            continue;
+          }
+          const seen: number[] = [];
+          const stage = async (what: string) => {
+            bad.push(...portraitRules(item, mode, `${at} ${what}`));
+            const s = sizes();
+            if (s.length > 1) bad.push(`${at} ${what}: disks of ${s.join(', ')} px`);
+            seen.push(...s);
+            if (widest() > 5) bad.push(`${at} ${what}: ${widest()} disks a row`);
+          };
+          await stage('first');
+          await joinTray(item.templateId);
+          await stage('joined');
+          if (widest() < 5) bad.push(`${at}: ${widest()} disks a row, not five, after the join`);
+          await tradeUp(item.templateId, 'ones');
+          await tradeUp(item.templateId, 'tens');
+          await stage('traded');
+          await typeAnswer(String(resultOf(item)).slice(0, 1));
+          await settle(item.templateId);
+          await stage('answer typed');
+          const distinct = [...new Set(seen)];
+          if (distinct.length > 1)
+            bad.push(`${at}: the disks ${distinct.join(', ')} px across the stages`);
+          const d = distinct[0] ?? 0;
+          if (d < 33 - 0.5) bad.push(`${at}: disks ${d} px`);
+          first[mode] = d;
+        }
+        if ((first.k ?? 0) < (first['g1-up'] ?? 0))
+          bad.push(`${name}: kindergarten's disks ${first.k} px, grade 1's ${first['g1-up']} px`);
+      }
+      expect(bad).toEqual([]);
+    });
+
+    it('the trade row: each pair centred on the seam between the columns it trades', {
+      timeout: 120_000,
+    }, async () => {
+      // Every trade button in the column, over the columns, its pair (split and group) centred
+      // within a pixel on the seam between the two columns it trades, 12 px clear of the columns'
+      // headers under it; a trade the child cannot make yet is drawn disabled.
+      const bad: string[] = [];
+      for (const template of ['MDA.07.t1', 'MDA.05.t1', 'MDA.08.t1']) {
+        for (const mode of MODES) {
+          const { item } = await renderCase({
+            template,
+            seed: 4,
+            mode,
+            viewport: PORTRAIT_VIEWPORT,
+          });
+          for (const what of ['first', 'joined'] as const) {
+            if (what === 'joined') await joinTray(template);
+            const at = `${template} (${mode}) ${what}`;
+            if (root()?.dataset.arrange !== 'portrait') {
+              bad.push(`${at}: ${root()?.dataset.arrange}, not one screen`);
+              continue;
+            }
+            if (all('.ni-btt__mat[data-traderow="true"]').length !== 1) bad.push(`${at}: no row`);
+            if (all('.ni-btt__strip').length > 0) bad.push(`${at}: trade strips in the column`);
+            const pairs = all('.ni-btt__pair[data-between]');
+            const cols = all('.ni-btt__mat [data-col]');
+            if (pairs.length !== cols.length - 1)
+              bad.push(`${at}: ${pairs.length} pairs for ${cols.length} columns`);
+            const headTop = Math.min(...cols.map((c) => c.getBoundingClientRect().top));
+            for (const p of pairs) {
+              const [larger, smaller] = (p.dataset.between ?? '').split('-');
+              const l = all(`.ni-btt__mat [data-col="${larger}"]`)[0]?.getBoundingClientRect();
+              const s = all(`.ni-btt__mat [data-col="${smaller}"]`)[0]?.getBoundingClientRect();
+              if (!l || !s) {
+                bad.push(`${at}: no columns for ${p.dataset.between}`);
+                continue;
+              }
+              const seam = (l.right + s.left) / 2;
+              const r = p.getBoundingClientRect();
+              const off = centreX(r) - seam;
+              if (Math.abs(off) > 1)
+                bad.push(`${at} ${p.dataset.between}: ${off.toFixed(1)} px off`);
+              for (const b of p.querySelectorAll<HTMLElement>('.ni-btt__trade')) {
+                const br = b.getBoundingClientRect();
+                if (headTop - br.bottom < GAP - 0.5)
+                  bad.push(
+                    `${at}: ${b.dataset.trade} ${(headTop - br.bottom).toFixed(1)} px over a column`,
+                  );
+                // Off: flat and dashed (primitives.css), on: solid with its shadow.
+                const cs = getComputedStyle(b);
+                const drawnOff = cs.borderTopStyle === 'dashed' && cs.boxShadow === 'none';
+                if ((b as HTMLButtonElement).disabled !== drawnOff)
+                  bad.push(
+                    `${at}: ${b.dataset.trade} disabled ${(b as HTMLButtonElement).disabled}, drawn ${drawnOff ? 'off' : 'on'}`,
+                  );
+              }
+            }
+            bad.push(...portraitRules(item, mode, at));
+          }
+        }
+      }
+      expect(bad).toEqual([]);
+    });
+
+    it('a trade focused in the column’s row, a pad key with a digit, the pieces step: both turns', {
+      timeout: 180_000,
+    }, async () => {
+      // MDA.07.t1 seed 4 in kindergarten: one screen at 800 × 1280 (the trade row), two steps at
+      // 1280 × 800 (the trades in strips). Each way and back again: a trade focused (the restore
+      // names the same trade, on the pieces step); a digit typed with its pad key focused (the
+      // answer step, the digit kept); the pieces step with nothing focused (the pieces step). The
+      // mat, the digits and what the child sent are the same after every turn, and a turn is no
+      // move of the child's: nothing is sent and no trade is made.
+      const template = 'MDA.07.t1';
+      const bad: string[] = [];
+      for (const [from, to] of [
+        [PORTRAIT_VIEWPORT, '1280x800'],
+        ['1280x800', PORTRAIT_VIEWPORT],
+      ] as const) {
+        for (const state of ['trade', 'key', 'pieces'] as const) {
+          const { item } = await renderCase({ template, seed: 4, mode: 'k', viewport: from });
+          const d = String(resultOf(item)).at(-1) ?? '0';
+          await joinTray(template);
+          let sel: string | null = null;
+          if (state === 'key') {
+            await toAnswer(template);
+            await pressPadKey(d);
+            await settle(template);
+            sel = `.ni-pad__key[data-key="${d}"]`;
+            one(sel).focus();
+          } else if (state === 'trade') {
+            sel = '[data-trade="trade-ones-tens"]';
+            const b = one(sel) as HTMLButtonElement;
+            if (b.disabled) {
+              bad.push(`${from} ${state}: the ones' trade is off after the join`);
+              continue;
+            }
+            b.focus();
+          } else {
+            (document.activeElement as HTMLElement | null)?.blur();
+          }
+          const want = state === 'key' ? 'answer' : 'pieces';
+          const counts = JSON.stringify(matCounts());
+          const answer = state === 'key' ? typed() : null;
+          const sent = fitState.responses.length;
+          for (const viewport of [to, from]) {
+            await setViewport(viewport);
+            await settle(template);
+            const at = `${from} → ${to}, ${state}, at ${viewport}`;
+            const steps = root()?.dataset.arrange === 'steps';
+            if (viewport === PORTRAIT_VIEWPORT && root()?.dataset.arrange !== 'portrait')
+              bad.push(`${at}: ${root()?.dataset.arrange}, not the column`);
+            if (viewport === PORTRAIT_VIEWPORT && all('.ni-btt__pair').length === 0)
+              bad.push(`${at}: no trade row`);
+            if (viewport === '1280x800' && !steps) bad.push(`${at}: not two steps`);
+            if (steps && root()?.dataset.step !== want)
+              bad.push(`${at}: the ${root()?.dataset.step} step, not the ${want}`);
+            const active = document.activeElement;
+            if (sel && active !== all(sel)[0])
+              bad.push(`${at}: focus on ${active?.className ?? 'nothing'}, not ${sel}`);
+            if (!sel && active && root()?.contains(active))
+              bad.push(`${at}: focus moved to ${active.className}`);
+            if (JSON.stringify(matCounts()) !== counts)
+              bad.push(`${at}: the mat ${JSON.stringify(matCounts())}, was ${counts}`);
+            if (fitState.responses.length !== sent) bad.push(`${at}: an answer sent`);
+            if (answer !== null && typed() !== answer)
+              bad.push(`${at}: the answer ${typed()}, was ${answer}`);
+          }
+        }
+      }
       expect(bad).toEqual([]);
     });
 

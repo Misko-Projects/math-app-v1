@@ -59,6 +59,7 @@ import {
   BUDGET,
   COL_PAD,
   chooseSide,
+  chooseTradeRow,
   colInsets,
   digitsValue,
   extent,
@@ -88,6 +89,7 @@ import {
   ROOT_PAD_X,
   ROOT_PAD_Y,
   ROW_GAP,
+  SEAM,
   SIDE_GAP,
   type SideLayout,
   type StepsPlan,
@@ -96,6 +98,9 @@ import {
   stepsCaps,
   stepsHold,
   stripWidth,
+  TRADE_ROW_PAD,
+  tradePairLefts,
+  tradeRowHeight,
   underGroups,
   unitRange,
   workCardSize,
@@ -869,10 +874,13 @@ function TradeMat({
   // `steps`: a compute item with a typed answer that fits neither way is played in two steps
   // (layout.ts planSteps) when they fit at the floor; else `tall`.
   const arranged = useRef<'usual' | 'in-side' | 'steps' | 'tall' | 'portrait' | null>(null);
+  // Portrait's trade buttons: in a row over the columns, or in strips between them (chooseTradeRow),
+  // chosen with the arrangement.
+  const portraitRow = useRef(true);
   // Three columns of disks may step with the algorithm too: it is the answer step's card (#35).
   const canStep =
     config.goal === 'compute' && Boolean(op) && config.thenAsk === true && (!showWork || disks);
-  const stepsFor = (budgetH: number, contentW: number): StepsPlan | null =>
+  const stepsFor = (budgetH: number, contentW: number, tradeRow = true): StepsPlan | null =>
     canStep && portraitRoom
       ? room && box.fullBareW > 0 && (showWork || box.fullW > 0) && box.checkIcon > 0
         ? planPortraitSteps({
@@ -882,6 +890,7 @@ function TradeMat({
             height: budgetH - 2 * ROOT_PAD_Y,
             base: baseCaps,
             path,
+            tradeRow,
             parts: {
               // The bare problem at the problem row's size: the column has the height for it.
               bare: { w: box.fullBareW, h: answerCardH(age) },
@@ -976,23 +985,45 @@ function TradeMat({
         cardH: answerCardH(age),
         spaceH: p.spaceH,
         sideH: p.groupH + SIDE_GAP + p.checkH,
-        portrait: p,
+        portrait: { ...p, tradeRow: portraitRow.current },
       });
       if (arranged.current === 'portrait') return { side: asSide(pp), width: contentW };
+      // Each arrangement is planned with the trade row and with the strips (layout.ts
+      // chooseTradeRow): the larger pieces win, a tie the row.
+      const floor = unitRange(baseCaps.disks).floor;
       if (!arranged.current && pp.fits) {
-        const fit = itemFit({ age, width: contentW, height: pp.spaceH, base: baseCaps, path });
-        if (fit.fits && fit.unit >= unitRange(baseCaps.disks).floor) {
+        const fitWith = (tradeRow: boolean) => {
+          const f = itemFit({
+            age,
+            width: contentW,
+            height: pp.spaceH,
+            base: baseCaps,
+            path,
+            tradeRow,
+          });
+          return f.fits && f.unit >= floor ? f : null;
+        };
+        const row = chooseTradeRow(fitWith(true), fitWith(false));
+        if (row !== null) {
           arranged.current = 'portrait';
           arrangedFor.current = planRoom;
+          portraitRow.current = row;
           return { side: asSide(pp), width: contentW };
         }
       }
       // Else the pieces, then the answer, in the same column (layout.ts planPortraitSteps).
       if (!arranged.current && measured) {
-        const st = stepsFor(budgetFor(planRoom), contentW);
-        if (st?.fits && stepsHold({ age, plan: st, base: baseCaps, all: allPieces() })) {
+        const stepsWith = (tradeRow: boolean) => {
+          const st = stepsFor(budgetFor(planRoom), contentW, tradeRow);
+          return st?.fits && stepsHold({ age, plan: st, base: baseCaps, all: allPieces() })
+            ? st
+            : null;
+        };
+        const row = chooseTradeRow(stepsWith(true), stepsWith(false));
+        if (row !== null) {
           arranged.current = 'steps';
           arrangedFor.current = planRoom;
+          portraitRow.current = row;
         }
       }
       if (arranged.current === 'steps') return { side: asSide(pp), width: contentW };
@@ -1191,8 +1222,15 @@ function TradeMat({
   const steps = arranged.current === 'steps';
   // biome-ignore lint/correctness/useExhaustiveDependencies: stepsFor reads box, baseCaps, path and age
   const stepsPlan = useMemo(
-    () => (steps ? stepsFor(budget, box.side > 0 ? box.main + GAP + box.side : box.main) : null),
-    [steps, budget, box, baseCaps, path, age, portraitRoom, room],
+    () =>
+      steps
+        ? stepsFor(
+            budget,
+            box.side > 0 ? box.main + GAP + box.side : box.main,
+            side.portrait?.tradeRow === true,
+          )
+        : null,
+    [steps, budget, box, baseCaps, path, age, portraitRoom, room, side],
   );
   // Two steps show the step of the child's last move (lastWork): a room that turns or shrinks into
   // them while the child is answering opens on the answer, the answer in view and the focus back on
@@ -1219,14 +1257,17 @@ function TradeMat({
       ?.focus({ preventScroll: true });
   }, [step]);
   const spaceW = stepsPlan ? stepsPlan.matW : box.main > 0 ? box.main : 900;
+  // Portrait's column (one screen or two steps): the trade buttons stand in a row over the
+  // columns, so the columns have the mat's whole width (layout.ts SEAM, tradeRowHeight).
+  const tradeRow = side.portrait?.tradeRow === true;
   const spaceH = stepsPlan ? stepsPlan.matH : side.spaceH;
   // One scale for the whole item, chosen so every step on the expected path fits.
   const unit = useMemo(
     () =>
       stepsPlan
         ? stepsPlan.unit
-        : itemUnit({ age, width: spaceW, height: spaceH, base: baseCaps, path }),
-    [stepsPlan, baseCaps, path, age, spaceW, spaceH],
+        : itemUnit({ age, width: spaceW, height: spaceH, base: baseCaps, path, tradeRow }),
+    [stepsPlan, baseCaps, path, age, spaceW, spaceH, tradeRow],
   );
   const planCapsOptions = useMemo(() => {
     if (!stepsPlan) return capsOptions;
@@ -1234,8 +1275,8 @@ function TradeMat({
     return capsOptions.map((c) => ({ ...c, columns: cols, tray: null, taken: null }));
   }, [stepsPlan, capsOptions, baseCaps]);
   const plan = useMemo(
-    () => planMat({ age, width: spaceW, height: spaceH, caps: planCapsOptions, unit }),
-    [planCapsOptions, unit, age, spaceW, spaceH],
+    () => planMat({ age, width: spaceW, height: spaceH, caps: planCapsOptions, unit, tradeRow }),
+    [planCapsOptions, unit, age, spaceW, spaceH, tradeRow],
   );
   const caps = plan.caps;
   // The side panel lines up with the mat when its contents fit beside it; otherwise it starts at
@@ -1244,9 +1285,14 @@ function TradeMat({
   const u = plan.u;
   const strip = stripWidth(age);
   const columns = caps.columns;
+  // The mat's grid: the columns with a trade strip between each two, or (the trade row) the
+  // columns alone, SEAM apart (the grid's column gap).
   const gridColumns = columns
-    .flatMap((c, i) => (i === 0 ? [`${plan.colW[c]}px`] : [`${strip}px`, `${plan.colW[c]}px`]))
+    .flatMap((c, i) =>
+      i === 0 || tradeRow ? [`${plan.colW[c]}px`] : [`${strip}px`, `${plan.colW[c]}px`],
+    )
     .join(' ');
+  const gridGap = tradeRow ? SEAM : undefined;
   const matBoxes = useMemo(() => {
     const out = {} as Record<Column, Box[]>;
     // On a board taller than its pieces, the planned block sits in the middle (the same offset in
@@ -2080,10 +2126,17 @@ function TradeMat({
     return stepsHold({ age, plan: stepsPlan, base: baseCaps, all });
   };
 
-  const strips = (larger: Column) => {
+  // A trade strip between two columns, or (`left`, the trade row) the same pair side by side,
+  // centred on the seam between the columns it trades.
+  const strips = (larger: Column, left?: number) => {
     const smaller = smallerOf(larger) as Column;
     return (
-      <div key={`strip-${larger}`} className="ni-btt__strip">
+      <div
+        key={`strip-${larger}`}
+        className={left === undefined ? 'ni-btt__strip' : 'ni-btt__pair'}
+        data-between={left === undefined ? undefined : `${larger}-${smaller}`}
+        style={left === undefined ? undefined : { left, top: TRADE_ROW_PAD }}
+      >
         {(
           [
             {
@@ -2174,6 +2227,7 @@ function TradeMat({
         aria-label={t('ui.widget.btt.adding')}
         style={{
           gridTemplateColumns: gridColumns,
+          columnGap: gridGap,
           width: plan.matW,
           height: plan.trayH,
           // Its 3 px border plus this padding line the cells up with the mat's columns.
@@ -2194,7 +2248,7 @@ function TradeMat({
             <div
               key={c}
               className="ni-btt__traycell"
-              style={{ gridColumn: i * 2 + 1, height: plan.trayH - 2 * 3 }}
+              style={{ gridColumn: tradeRow ? i + 1 : i * 2 + 1, height: plan.trayH - 2 * 3 }}
             >
               {n > 0 ? pendingGroup(c, w, m) : null}
             </div>
@@ -2293,20 +2347,35 @@ function TradeMat({
       aria-label={matLabel}
       // Back hands the focus here (a short room's steps).
       tabIndex={stepsPlan ? -1 : undefined}
+      data-traderow={tradeRow ? 'true' : undefined}
       style={
         {
           width: plan.matW,
           gridTemplateColumns: gridColumns,
-          gridTemplateRows: `${sizes.header + plan.bodyH}px`,
+          columnGap: gridGap,
+          gridTemplateRows: tradeRow
+            ? `${tradeRowHeight(age)}px ${sizes.header + plan.bodyH}px`
+            : `${sizes.header + plan.bodyH}px`,
           borderWidth: MAT_BORDER,
           '--btt-trade-h': `${sizes.tradeH}px`,
         } as CSSProperties
       }
     >
-      {columns.flatMap((c, i) => {
-        const prev = columns[i - 1];
-        return prev ? [strips(prev), column(c)] : [column(c)];
-      })}
+      {tradeRow
+        ? [
+            ...columns.map((c) => column(c)),
+            // Last in the DOM (the columns keep :first-child), drawn in the grid's first row.
+            <div key="traderow" className="ni-btt__traderow">
+              {tradePairLefts(
+                columns.map((c) => plan.colW[c]),
+                age,
+              ).map((left, i) => strips(columns[i] as Column, left))}
+            </div>,
+          ]
+        : columns.flatMap((c, i) => {
+            const prev = columns[i - 1];
+            return prev ? [strips(prev), column(c)] : [column(c)];
+          })}
     </fieldset>
   );
 

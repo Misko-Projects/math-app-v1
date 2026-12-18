@@ -445,6 +445,28 @@
     linear-gradient(90deg, transparent 46%, rgb(143 90 49 / 0.35) 46% 54%, transparent 54%),
     var(--color-wood);
 }
+/*
+ * Portrait's trade row (#263, layout.ts tradeRowHeight): the columns take the mat's width, SEAM
+ * apart (the grid's column gap shows the wood), and the trade buttons stand over the headers, each
+ * pair side by side and centred on the seam between the two columns it trades (tradePairLefts).
+ */
+.ni-btt__mat[data-traderow="true"] > .ni-btt__col {
+  grid-row: 2;
+}
+.ni-btt__mat[data-traderow="true"] > .ni-btt__col:nth-last-child(2) {
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+}
+.ni-btt__traderow {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+.ni-btt__pair {
+  position: absolute;
+  display: flex;
+  gap: 12px;
+}
 .ni-btt__tradewrap {
   position: relative;
   display: inline-flex;

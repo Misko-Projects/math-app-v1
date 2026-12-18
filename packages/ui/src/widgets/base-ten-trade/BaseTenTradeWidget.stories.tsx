@@ -2631,15 +2631,17 @@ export const TwoDigitMatsKeepTheirBlocks: Story = {
  * frame and padding (drawn as the perimeter-walk stories draw it).
  */
 const PORTRAIT_AREA = { width: 752, height: 1100 } as const;
-const inPortrait = (args: WidgetHostProps) => (
+/** The same at 810 × 1080 (a 10.2-inch tablet held upright): 708 × 846 inside. */
+const SHORT_PORTRAIT_AREA = { width: 762, height: 900 } as const;
+const inPortraitArea = (area: { width: number; height: number }) => (args: WidgetHostProps) => (
   <div
     className="story-widget-area"
     data-area-size="portrait"
     style={{
-      ...PORTRAIT_AREA,
+      ...area,
       maxWidth: 'none',
       justifySelf: 'center',
-      marginInline: `min(0px, calc((100% - ${PORTRAIT_AREA.width}px) / 2))`,
+      marginInline: `min(0px, calc((100% - ${area.width}px) / 2))`,
       boxSizing: 'border-box',
       display: 'grid',
       overflow: 'auto',
@@ -2653,6 +2655,7 @@ const inPortrait = (args: WidgetHostProps) => (
     <WidgetHost {...args} />
   </div>
 );
+const inPortrait = inPortraitArea(PORTRAIT_AREA);
 const PORTRAIT_ACTIONS = `${PIER_ACTIONS}, [data-place-item], [data-cue] button`;
 const centreX = (r: DOMRect) => (r.left + r.right) / 2;
 /** The box around `els`. */
@@ -2738,16 +2741,69 @@ const portraitAlgorithm: Config = {
 };
 
 /**
- * Portrait, kindergarten, 578 + 194 with the algorithm: the disks do not fit beside the answer
- * group at a size a child can count, so the pieces, then the answer, in the same column. Check
- * stands where Next stood, centred under the algorithm and the pad; Back returns to the mat as it
- * was, and the typed digit stays.
+ * Portrait, kindergarten, 578 + 194 with the algorithm, at 800 × 1280: the trade buttons stand in
+ * a row over the columns, each pair centred on the seam between the two columns it trades, so the
+ * columns have the mat's whole width and the disks fit one screen at 33 px or more.
+ * The child adds the pieces and trades ten ones; the column stays as it was, Check centred under
+ * the algorithm and the pad, and a digit typed sends nothing.
+ */
+export const PortraitTradeRowK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: portraitAlgorithm, tier: 'pictorial' },
+  tags: ['!visual'],
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await stableLayout(root);
+    await expect(root).toHaveAttribute('data-arrange', 'portrait');
+    await expect(q(root, '.ni-btt__mat')).toHaveAttribute('data-traderow', 'true');
+    await expect(root.querySelectorAll('.ni-btt__strip')).toHaveLength(0);
+    const seams = async () => {
+      for (const pair of root.querySelectorAll<HTMLElement>('.ni-btt__pair[data-between]')) {
+        const [larger, smaller] = (pair.dataset.between ?? '').split('-');
+        const l = q(root, `.ni-btt__mat [data-col="${larger}"]`).getBoundingClientRect();
+        const s = q(root, `.ni-btt__mat [data-col="${smaller}"]`).getBoundingClientRect();
+        const off = centreX(pair.getBoundingClientRect()) - (l.right + s.left) / 2;
+        await expect(Math.abs(off), `${pair.dataset.between} on its seam`).toBeLessThanOrEqual(1);
+      }
+    };
+    await expect(root.querySelectorAll('.ni-btt__pair')).toHaveLength(2);
+    await seams();
+    await expectPortraitColumn(canvasElement, root, q(root, '.ni-btt__side'));
+    for (const el of controls(root)) await expectTargetSize(el, 'k');
+    await expectTargetGaps(controls(root));
+    await tapPlace(pending(root, 'ones'), columnPad(root, 'ones'));
+    await settled(root);
+    await tapPlace(pending(root, 'tens'), columnPad(root, 'tens'));
+    await settled(root);
+    await tapPlace(pending(root, 'hundreds'), columnPad(root, 'hundreds'));
+    await settled(root);
+    await expectTradeDisks(root, 33);
+    await userEvent.click(trade(root, 'ones', 'tens'));
+    await settled(root);
+    await expect(mat(root)).toEqual({ hundreds: 6, tens: 17, ones: 2 });
+    await expect(root).toHaveAttribute('data-arrange', 'portrait');
+    await seams();
+    await expectTradeDisks(root, 33);
+    await expectPortraitColumn(canvasElement, root, q(root, '.ni-btt__side'));
+    await expectTargetGaps(controls(root));
+    await userEvent.click(q(root, '.ni-pad__key[data-key="2"]'));
+    await expect(boxes(root).join('')).toContain('2');
+    await expect(args.onResponse).not.toHaveBeenCalled();
+  },
+};
+
+/**
+ * Portrait, kindergarten, 578 + 194 with the algorithm, at 810 × 1080: shorter than 800 × 1280,
+ * so the disks do not fit beside the answer group at a size a child can count, and the pieces,
+ * then the answer, in the same column. Check stands where Next stood, centred under the algorithm
+ * and the pad; Back returns to the mat as it was, and the typed digit stays.
  */
 export const PortraitStepsK: Story = {
   globals: { ageMode: 'k' },
   args: { config: portraitAlgorithm, tier: 'pictorial' },
   tags: ['!visual'],
-  render: inPortrait,
+  render: inPortraitArea(SHORT_PORTRAIT_AREA),
   play: async ({ canvasElement, args }) => {
     const root = await findWidget(canvasElement, ROOT);
     await stableLayout(root);

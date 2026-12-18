@@ -417,6 +417,11 @@ export interface PortraitPlan {
   spaceH: number;
   /** The answer group and "check" fit the width (false: no portrait arrangement). */
   fits: boolean;
+  /**
+   * The trade buttons in a row over the columns (true), or in strips between them: the widget
+   * plans the item both ways and takes the larger pieces, a tie the row (chooseTradeRow).
+   */
+  tradeRow?: boolean;
 }
 
 /**
@@ -469,6 +474,63 @@ export function portraitLayout(o: {
  * gap to the columns is kept inside them: their hit pads are inset by GAP (.ni-btt__pad).
  */
 export const stripWidth = (age: AgeMode) => ageSizes(age).target;
+
+/**
+ * Portrait's trade row (#263): the columns take the mat's whole width, a wooden seam SEAM px wide
+ * between them, and the trade buttons stand in a row of their own over the headers, each pair
+ * (split, then group) side by side and centred on the seam between the two columns it trades.
+ * Five disks across a column are width-bound (03 §5.5), so the gutters' width goes to the pieces.
+ */
+export const SEAM = 8;
+/** A pair of trade buttons side by side: two targets GAP apart. */
+export const tradePairWidth = (age: AgeMode) => 2 * ageSizes(age).target + GAP;
+/** Room over the buttons (as a strip's padding). */
+export const TRADE_ROW_PAD = 8;
+/** A trade button's ledge under it (a disabled one is drawn pressed, that much lower). */
+export const TRADE_LEDGE = 6;
+/** The trade row's height: the buttons and their ledge, with room above and GAP to the columns' pads. */
+export const tradeRowHeight = (age: AgeMode) =>
+  TRADE_ROW_PAD + ageSizes(age).tradeH + TRADE_LEDGE + GAP;
+
+/**
+ * Portrait's choice between the trade row and the strips, for one arrangement planned both ways
+ * (`row`, `strips`: each fits at `unit`, or null): the larger pieces, a tie the row (its columns
+ * are the mat's whole width); null when neither fits. A room too short for the row's height keeps
+ * the strips (06 §1: a portrait tablet a little shorter than 800 × 1280).
+ */
+export function chooseTradeRow(
+  row: { unit: number } | null,
+  strips: { unit: number } | null,
+): boolean | null {
+  if (row && (!strips || row.unit >= strips.unit)) return true;
+  return strips ? false : null;
+}
+
+/**
+ * Where each pair of the trade row sits, its left edge from the mat's inner left edge: centred on
+ * the seam after column `i` (i = 0 … count − 2).
+ */
+export function tradePairLefts(widths: readonly number[], age: AgeMode): number[] {
+  const out: number[] = [];
+  let x = 0;
+  for (let i = 0; i < widths.length - 1; i++) {
+    x += widths[i] as number;
+    out.push(x + SEAM / 2 - tradePairWidth(age) / 2);
+    x += SEAM;
+  }
+  return out;
+}
+
+/**
+ * The narrowest a column may be in the trade row's mat so the pairs keep GAP apart and stay over
+ * the mat: an outer column holds half a pair beside its seam, a middle one half a pair on each
+ * side and GAP between them.
+ */
+export function rowColMinWidth(age: AgeMode, index: number, count: number): number {
+  const pair = tradePairWidth(age);
+  const inner = (index > 0 ? 1 : 0) + (index < count - 1 ? 1 : 0);
+  return inner === 2 ? pair + GAP - SEAM : inner === 1 ? Math.ceil(pair / 2 - SEAM / 2) : 0;
+}
 
 /**
  * How far a column's hit pad (its drop target, tap pad or grab item) is inset from the column's
@@ -998,6 +1060,8 @@ export interface PlanInput {
   width: number;
   /** Height available to the mat, tray and nest together, px. */
   height: number;
+  /** Portrait: the trade buttons in a row over the columns, not in strips between them. */
+  tradeRow?: boolean;
 }
 
 interface OnePlanInput extends Omit<PlanInput, 'caps'> {
@@ -1023,6 +1087,7 @@ export function measurePlan(
   flatsPerRow = 10,
 ): MatPlan {
   const { caps, age } = input;
+  const row = input.tradeRow === true;
   const disks = caps.disks === true;
   const sz = ageSizes(age);
   const cols = caps.columns;
@@ -1051,13 +1116,20 @@ export function measurePlan(
     // The column's own control (its drop target, tap pad or grab item) is at least a target
     // wide inside its insets (colInsets): GAP only beside a trade strip.
     colW[c] = Math.ceil(
-      Math.max(sz.headerMin[c], colMinWidth(age, i, cols.length), holder, need + 2 * COL_PAD),
+      Math.max(
+        sz.headerMin[c],
+        colMinWidth(age, i, cols.length),
+        row ? rowColMinWidth(age, i, cols.length) : 0,
+        holder,
+        need + 2 * COL_PAD,
+      ),
     );
   });
-  const strips = (cols.length - 1) * stripWidth(age);
+  const strips = (cols.length - 1) * (row ? SEAM : stripWidth(age));
   const matW = 2 * MAT_BORDER + cols.reduce((a, c) => a + colW[c], 0) + strips;
-  // The trade strip spans header and body: two buttons and a gap between them.
-  const stripNeed = 2 * sz.tradeH + GAP + 2 * 8 - sz.header;
+  // The trade strip spans header and body: two buttons and a gap between them. The trade row
+  // stands over the columns instead, so the body needs only its pieces' room.
+  const stripNeed = row ? 0 : 2 * sz.tradeH + GAP + 2 * 8 - sz.header;
   const piecesH = Math.max(
     0,
     ...cols.map((c) => contentH(c, planned(c), u, perRowFor(c, rodsPerRow, flatsPerRow), disks)),
@@ -1082,7 +1154,7 @@ export function measurePlan(
     // At least a target tall (the nest is where pieces are dropped).
     nestH = Math.max(sz.target + 2 * GAP, nestHeightFor(arranged?.h ?? 0));
   }
-  const matH = 2 * MAT_BORDER + sz.header + bodyH;
+  const matH = 2 * MAT_BORDER + (row ? tradeRowHeight(age) : 0) + sz.header + bodyH;
   const totalH = matH + (trayH > 0 ? ROW_GAP + trayH : 0) + (nestH > 0 ? ROW_GAP + nestH : 0);
   return {
     u,
@@ -1439,6 +1511,8 @@ export interface PortraitSteps {
   middleH: number;
   /** The buttons' row. */
   btnH: number;
+  /** The mat's trade buttons in a row over its columns (PortraitPlan.tradeRow). */
+  tradeRow: boolean;
 }
 
 /**
@@ -1453,8 +1527,11 @@ export function planPortraitSteps(o: {
   base: MatCaps;
   path: readonly MatState[];
   parts: StepsParts;
+  /** The trade buttons in a row over the columns (default), or in strips between them. */
+  tradeRow?: boolean;
 }): StepsPlan {
   const { age, width, height, parts } = o;
+  const tradeRow = o.tradeRow ?? true;
   const caps = stepsCaps(o.base);
   const disks = caps.disks === true;
   const range = unitRange(disks);
@@ -1481,9 +1558,9 @@ export function planPortraitSteps(o: {
     const piecesH = parts.bare.h + (box.h > 0 ? SIDE_GAP + box.h : 0);
     const middleH = Math.max(g.groupH, piecesH);
     const matH = height - (ROW_GAP + middleH + ROW_GAP + btnH);
-    const one = (c: MatCaps) => firstFit({ age, width, height: matH, caps: c }, u);
+    const one = (c: MatCaps) => firstFit({ age, width, height: matH, caps: c, tradeRow }, u);
     const fitsMat = matH > 0 && (one(caps) !== null || statePath.every((c) => one(c) !== null));
-    const loose = measurePlan({ age, width, height: matH, caps }, u, 20, 2);
+    const loose = measurePlan({ age, width, height: matH, caps, tradeRow }, u, 20, 2);
     const overW = Math.max(
       0,
       fitsMat ? 0 : loose.matW - width,
@@ -1510,6 +1587,7 @@ export function planPortraitSteps(o: {
         groupH: g.groupH,
         middleH,
         btnH,
+        tradeRow,
       },
     };
     if (p.fits) return p;
@@ -1557,7 +1635,10 @@ export function stepsHold(o: { age: AgeMode; plan: StepsPlan; base: MatCaps; all
     return box.w <= plan.under.boxW && box.h <= plan.boxH;
   }
   const caps = stateCaps(stepsCaps(base), all, null, null);
-  if (!firstFit({ age, width: plan.matW, height: plan.matH, caps }, plan.unit)) return false;
+  const tradeRow = plan.portrait?.tradeRow === true;
+  if (!firstFit({ age, width: plan.matW, height: plan.matH, caps, tradeRow }, plan.unit)) {
+    return false;
+  }
   if (!base.taken) return true;
   const box = stepsTakeSize(all, plan.unit, age, base.disks === true);
   return box.w <= plan.sideW && box.h <= plan.boxH;
