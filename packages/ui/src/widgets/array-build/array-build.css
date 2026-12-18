@@ -97,6 +97,9 @@
   display: block;
   /* kit ITEM_DRAW_SCALE: the picture uses the margin its box leaves; neighbours never touch. */
   transform: scale(1.3);
+  /* What the drawing paints, centred in the cell and clear of its edges (layout.ts artShift, #266). */
+  translate: var(--abw-art-x, 0) var(--abw-art-y, 0);
+  scale: var(--abw-art-k, 1);
 }
 /* The split line: an ink bar in the gap it opens, from the top of the array to its bottom. */
 .ni-abw__line {
@@ -161,4 +164,53 @@
 /* The ring on the answer control is drawn inside it (as the kit's cards and keys). */
 .ni-abw .ni-invite {
   outline-offset: -5px;
+}
+
+/* The root is as tall as the room its plan was made for, at the room's foot: a top bar grown by a
+   hint or by acceptance takes the reserve above it, and the board stays where it is (#266,
+   layout.ts keptPlanRoom). */
+.ni-abw[data-anchored="true"] {
+  margin-top: auto;
+  margin-bottom: 0;
+}
+
+/* The short pad's answer step in landscape (ArrayBuildWidget data-picture-top, #266): the picture
+   at the top of the row beside the answer, clear of the guide in the stage's bottom-left corner
+   (centred, the bottom row of a 9 × 7 picture met the guide after a wrong Check). */
+.ni-abw[data-picture-top="true"] .ni-ask[data-arrangement="row"] > .ni-ask__picture {
+  align-self: flex-start;
+}
+
+/*
+ * Portrait (#266, layout.ts portraitWorkPlan / portraitAskPlan): one column. Build: the board at the
+ * top, across the room, the pad and its note under it, the step's action (Check, or Next before a
+ * split's answer) on its own row centred under the pad. Ask: the array, the answer, and the actions
+ * on a row under the answer with Check in its middle and Back left of it. Only placed here: the
+ * elements are the landscape ones, so a turn keeps the built array, what is typed and focus. The
+ * DOM order stays pad, board, action: the board is a picture (no focus stop), and the pad's buttons
+ * come before the action in the focus order, as they are above it.
+ */
+.ni-abw[data-portrait="true"] .ni-abw__build {
+  flex-direction: column;
+}
+.ni-abw[data-portrait="true"] .ni-abw__build > .ni-abw__board {
+  order: -1;
+}
+.ni-abw[data-portrait="true"] .ni-ask__answer {
+  flex-direction: column;
+  min-width: var(--abw-acts-w);
+}
+.ni-abw[data-portrait="true"] .ni-ask .ni-steps:has(> [data-cue="back"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: center;
+  width: var(--abw-acts-w);
+}
+.ni-abw[data-portrait="true"] .ni-ask .ni-steps > [data-cue="back"] {
+  grid-column: 1;
+  justify-self: end;
+}
+.ni-abw[data-portrait="true"] .ni-ask .ni-steps > [data-cue="check"] {
+  grid-column: 2;
 }

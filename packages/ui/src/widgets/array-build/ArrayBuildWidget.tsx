@@ -1,13 +1,21 @@
 import { type ArrayBuildState, arrayAnswerMax, formatModel } from '@number-island/engine';
 import { FORMAT_SUPPORT, type NarrationKey, type WidgetAction } from '@number-island/shared';
-import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useInteractionTrace } from '../../interaction/trace';
 import { useNarrationText, useSpeech, useUiPreferences } from '../../preferences/UiProvider';
 import { useWidgetDemo } from '../demo';
 import {
   AskEntry,
   AskStep,
-  buildRoom,
   COMPACT_ROOM_H,
   cellAt,
   demoEnterAnswer,
@@ -38,17 +46,23 @@ import {
 import type { ConfigFor, WidgetProps } from '../types';
 import { LineMoveIcon } from './icons';
 import {
-  askPlanFor,
+  artShift,
+  barReserve,
   boardCells,
   builds,
+  chooseRoom,
   columnX,
   cornerPath,
+  isPortrait,
   padFor,
   picturePlan,
+  plansFit,
+  plansFor,
+  portraitActionsWidth,
+  rememberRoom,
   SPLIT_SPACE,
   splitX,
   spriteBox,
-  workPlan,
 } from './layout';
 import './array-build.css';
 
@@ -127,6 +141,53 @@ interface Note {
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : null);
 const cls = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
+
+/**
+ * Focus follows a step action (Next, Back, Check: a `data-cue` button) that a new layout moved to
+ * another parent (#266, as area-tiles does for #267). At 960 × 600 in kindergarten the answer
+ * step's actions can sit beside the short pad's keys (`aside`, inside the entry); in portrait they
+ * are a row of their own, so on a turn React replaces the focused button with a new one and focus
+ * would fall to the page. After each commit, when the action that held focus is gone and nothing
+ * else holds focus, the action with the same cue takes it. Focus the child moved elsewhere is left
+ * alone, and so is focus the child took off the action before the turn: an action that loses focus
+ * while it is still in the document is forgotten.
+ */
+function useFocusFollowsAction(rootRef: RefObject<HTMLElement | null>) {
+  const last = useRef<{ el: Element; cue: string } | null>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      const cue = el?.closest<HTMLElement>('.ni-steps [data-cue]')?.dataset.cue;
+      last.current = el && cue ? { el, cue } : null;
+    };
+    // A browser may also send focusout when it removes the focused node; that node is out of the
+    // document by the time the microtask runs (and the commit's layout effect has already run).
+    const onFocusOut = (e: FocusEvent) => {
+      const el = e.target;
+      queueMicrotask(() => {
+        if (last.current?.el === el && last.current.el.isConnected) last.current = null;
+      });
+    };
+    root.addEventListener('focusin', onFocusIn);
+    root.addEventListener('focusout', onFocusOut);
+    return () => {
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+    };
+  }, [rootRef]);
+  useLayoutEffect(() => {
+    const f = last.current;
+    if (!f || f.el.isConnected) return;
+    last.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rootRef.current
+      ?.querySelector<HTMLElement>(`.ni-steps [data-cue="${f.cue}"] button`)
+      ?.focus({ preventScroll: true });
+  });
+}
 
 export function ArrayBuildWidget({
   config,
@@ -212,15 +273,45 @@ export function ArrayBuildWidget({
     }),
     [mode, config.maxRows, config.maxCols, config.rows, config.cols],
   );
-  const plan = useMemo(
-    () => workPlan(shape, buildRoom({ w: box.w, h: box.h }, button), ageMode),
-    [shape, box.w, box.h, button, ageMode],
-  );
-  const askPlan = useMemo(
-    () => askPlanFor(shape, answerMax, { w: box.w, h: box.h }, button, ageMode),
-    [shape, answerMax, box.w, box.h, button, ageMode],
-  );
+  /**
+   * Portrait (a room taller than wide, #266): one column. The build step puts the board across the
+   * room over the pad and its action (Check, or Next before a split's answer) on a row of its own,
+   * centred under the pad; the ask step the array over the answer and the actions on a row under
+   * it, Check centred. The same elements are only placed by CSS (`data-portrait`), so a turn of the
+   * tablet keeps the built array, what is typed and focus. Landscape keeps the side-by-side plans.
+   */
+  const portrait = isPortrait(room);
+  /**
+   * In portrait every plan is made for the room less a reserve for the top bar (`barReserve`), and
+   * that room is kept while it fits (`keptPlanRoom`): a hint's longer line, or kindergarten's Next
+   * button on acceptance, makes the bar taller, and the counters keep their pitch. The root is that
+   * tall and stands at the room's foot, so the bar takes the reserve above it and the board does
+   * not move either. Landscape keeps no reserve: it is planned for its whole room and centred there
+   * as before #266, so on kindergarten's acceptance it plans again for the room the taller bar
+   * leaves, as main does (the board re-centres; where the 6 px crosses a rounding step of a
+   * height-limited board its pitch is 1 px less). The kept room is remembered
+   * for each width the item was shown at, so a turn of the tablet and back finds the board where
+   * it was. The reserve never costs the item a layout the measured room holds (`chooseRoom`): where
+   * the kept room leaves no picture to read or no board at its floor and the whole room would,
+   * the plan takes the whole room.
+   */
+  const keptRooms = useRef(new Map<number, { w: number; h: number }>());
+  const reserve = barReserve(prefs.textLabels, portrait);
+  const prevRoom = keptRooms.current.get(box.w) ?? null;
+  const { kept, plan, askPlan } = useMemo(() => {
+    const plansAt = (r: { w: number; h: number }) =>
+      plansFor(shape, answerMax, r, button, ageMode, portrait);
+    const kept = chooseRoom(prevRoom, { w: box.w, h: box.h }, reserve, (r) =>
+      plansFit(shape.mode, plansAt(r)),
+    );
+    return { kept, ...plansAt(kept) };
+  }, [prevRoom, box.w, box.h, reserve, portrait, shape, answerMax, button, ageMode]);
+  rememberRoom(keptRooms.current, kept);
+  // At the foot only where something is kept in hand; otherwise the root is centred as before.
+  const anchored = Number.isFinite(kept.h) && reserve > 0;
+  const planH = kept.h;
   const picture = askPlan.picture ? picturePlan(shape, askPlan.picture, ageMode) : null;
+  useFocusFollowsAction(rootRef);
 
   // ---------- child input ----------
 
@@ -514,10 +605,15 @@ export function ArrayBuildWidget({
         );
       }
     }
-    const cellsStyle: CSSProperties = {
+    const art = artShift(config.sprite, s);
+    const cellsStyle = {
       width: cells.cols * pitch + space,
       height: cells.rows * pitch,
-    };
+      // Each drawing centred in its cell, clear of its edges (layout.ts artShift).
+      '--abw-art-x': `${(art.x * 100).toFixed(2)}%`,
+      '--abw-art-y': `${(art.y * 100).toFixed(2)}%`,
+      '--abw-art-k': art.k.toFixed(4),
+    } as CSSProperties;
     const body = (
       <div className="ni-abw__cells" style={cellsStyle}>
         {building && config.gridShown ? (
@@ -667,8 +763,33 @@ export function ArrayBuildWidget({
       data-tier={tier}
       data-step={step}
       data-disabled={disabled ? 'true' : undefined}
-      data-fits={(step === 'build' ? plan.fits : askPlan.fits) ? undefined : 'false'}
-      style={handRootStyle}
+      data-portrait={portrait ? 'true' : undefined}
+      data-anchored={anchored ? 'true' : undefined}
+      // The short pad's answer step beside the picture (kindergarten at 960 × 600, #266): the
+      // picture at the top of the row, clear of the guide, who stands in the stage's bottom-left
+      // corner after a Check. A picture stacked over its pad stays centred across the widget.
+      data-picture-top={
+        !portrait &&
+        step === 'ask' &&
+        askPlan.arrangement === 'row' &&
+        askPlan.entry?.padShape !== undefined
+          ? 'true'
+          : undefined
+      }
+      // The ask step without a picture of the array (no legible one fits) is not a fit either: the
+      // child would answer about an array they cannot see (#266).
+      data-fits={
+        (step === 'build' ? plan.fits : askPlan.fits && askPlan.picture !== null)
+          ? undefined
+          : 'false'
+      }
+      style={{
+        ...handRootStyle,
+        ...(anchored ? { minHeight: planH } : {}),
+        ...(portrait
+          ? { ['--abw-acts-w' as string]: `${portraitActionsWidth(button, read ? 1 : 2)}px` }
+          : {}),
+      }}
     >
       {step === 'build' ? (
         <div className="ni-abw__build">

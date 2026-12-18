@@ -66,52 +66,6 @@ export const PORTRAIT_FIT_TRACKED: Readonly<
   Partial<Record<ItemFormat, readonly PortraitFitEntry[]>>
 > = {
   //
-  // ── array-build: owned by #266
-  'array-build': [
-    {
-      template: 'MUL.08.t2',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside', 'floor'] }],
-      measured:
-        '20 px too wide; a control 20.1 px outside (One less in each row, Check); pieces drawn under their floor',
-    },
-    {
-      template: 'MUL.08.t2',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside', 'floor'] }],
-      measured:
-        '11 px too wide; a control 11 px outside (One less in each row, Check); pieces drawn under their floor',
-    },
-    {
-      template: 'MUL.18.t1',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside', 'floor'] }],
-      measured:
-        '20 px too wide; a control 20.1 px outside (One less in each row, Check); pieces drawn under their floor',
-    },
-    {
-      template: 'MUL.18.t1',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside', 'floor'] }],
-      measured:
-        '11 px too wide; a control 11 px outside (One less in each row, Check); pieces drawn under their floor',
-    },
-    {
-      template: 'PUZ.08.t1',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside', 'floor'] }],
-      measured:
-        '20 px too wide; a control 20.1 px outside (One less in each row, Check); pieces drawn under their floor',
-    },
-    {
-      template: 'PUZ.08.t1',
-      mode: 'k',
-      breaks: [{ seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9], kinds: ['scroll-width', 'outside', 'floor'] }],
-      measured:
-        '11 px too wide; a control 11 px outside (One less in each row, Check); pieces drawn under their floor',
-    },
-  ],
-  // ── end array-build
   //
   // ── base-ten-build: no owning issue yet
   'base-ten-build': [
