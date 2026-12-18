@@ -30,6 +30,13 @@ export interface FractionEntryProps {
   captureKeyboard?: boolean;
   /** Drawn under the boxes (the widget's check), so the entry stays one compact row. */
   below?: ReactNode;
+  /**
+   * The widget's check as the entry's own part (`.ni-fentry__check`, a grid area): under the
+   * boxes, beside the keys (keyboard order boxes, check, keys), or with `checkAfterKeys` on a row
+   * under both (boxes, keys, check). Switching moves the same element, so it keeps its focus.
+   */
+  check?: ReactNode;
+  checkAfterKeys?: boolean;
 }
 
 const KEYS: (PadKey | null)[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.', 'back'];
@@ -46,6 +53,8 @@ export function FractionEntry({
   invitedSlot = null,
   captureKeyboard = true,
   below,
+  check,
+  checkAfterKeys = false,
 }: FractionEntryProps) {
   const t = useNarrationText();
   const { speakOnTap } = useUiPreferences();
@@ -107,56 +116,77 @@ export function FractionEntry({
     );
   };
 
-  return (
-    <div className="ni-fentry" data-decimal={decimal ? 'true' : undefined}>
-      <div className="ni-fentry__column">
-        <fieldset className="ni-fentry__fraction" aria-label={t('ui.widget.answer')}>
-          {box(0)}
-          {decimal ? null : (
-            <>
-              <span className="ni-fentry__bar" aria-hidden="true" />
-              {box(1)}
-            </>
-          )}
-        </fieldset>
-        {below}
-      </div>
-      <fieldset className="ni-fentry__pad" aria-label={t('ui.widget.pad')} disabled={disabled}>
-        {KEYS.map((key, i) => {
-          if (key === null || (key === '.' && !decimal)) {
-            // biome-ignore lint/suspicious/noArrayIndexKey: an empty cell keeps the 4 × 3 grid
-            return <span key={`gap${i}`} className="ni-pad__gap" aria-hidden="true" />;
-          }
-          const label =
-            key === 'back' ? t('ui.widget.key.back') : key === '.' ? t('ui.widget.key.point') : key;
-          return (
-            <button
-              key={key}
-              type="button"
-              className={['ni-fentry__key', pressedKey === key ? 'ni-invite' : '']
-                .filter(Boolean)
-                .join(' ')}
-              data-key={key}
-              aria-label={label}
-              onClick={() => {
-                if (speakOnTap) {
-                  if (/^[0-9]$/.test(key)) sayNumber(Number(key));
-                  else say(key === 'back' ? 'ui.widget.key.back' : 'ui.widget.key.point');
-                }
-                onKey(key);
-              }}
-            >
-              {key === 'back' ? (
-                <BackKeyIcon />
-              ) : (
-                <span className="ni-fentry__digit" aria-hidden="true">
-                  {key}
-                </span>
-              )}
-            </button>
-          );
-        })}
+  const column = (
+    <div key="column" className="ni-fentry__column">
+      <fieldset className="ni-fentry__fraction" aria-label={t('ui.widget.answer')}>
+        {box(0)}
+        {decimal ? null : (
+          <>
+            <span className="ni-fentry__bar" aria-hidden="true" />
+            {box(1)}
+          </>
+        )}
       </fieldset>
+      {below}
+    </div>
+  );
+  const pad = (
+    <fieldset
+      key="pad"
+      className="ni-fentry__pad"
+      aria-label={t('ui.widget.pad')}
+      disabled={disabled}
+    >
+      {KEYS.map((key, i) => {
+        if (key === null || (key === '.' && !decimal)) {
+          // biome-ignore lint/suspicious/noArrayIndexKey: an empty cell keeps the 4 × 3 grid
+          return <span key={`gap${i}`} className="ni-pad__gap" aria-hidden="true" />;
+        }
+        const label =
+          key === 'back' ? t('ui.widget.key.back') : key === '.' ? t('ui.widget.key.point') : key;
+        return (
+          <button
+            key={key}
+            type="button"
+            className={['ni-fentry__key', pressedKey === key ? 'ni-invite' : '']
+              .filter(Boolean)
+              .join(' ')}
+            data-key={key}
+            aria-label={label}
+            onClick={() => {
+              if (speakOnTap) {
+                if (/^[0-9]$/.test(key)) sayNumber(Number(key));
+                else say(key === 'back' ? 'ui.widget.key.back' : 'ui.widget.key.point');
+              }
+              onKey(key);
+            }}
+          >
+            {key === 'back' ? (
+              <BackKeyIcon />
+            ) : (
+              <span className="ni-fentry__digit" aria-hidden="true">
+                {key}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+  // Keyed parts: a change of `checkAfterKeys` reorders them (React moves the check's element, it
+  // does not make a new one).
+  const checkPart = check ? (
+    <div key="check" className="ni-fentry__check">
+      {check}
+    </div>
+  ) : null;
+  return (
+    <div
+      className="ni-fentry"
+      data-decimal={decimal ? 'true' : undefined}
+      data-check={check ? (checkAfterKeys ? 'after-keys' : 'under-boxes') : undefined}
+    >
+      {checkAfterKeys ? [column, pad, checkPart] : [column, checkPart, pad]}
     </div>
   );
 }
