@@ -101,11 +101,11 @@ function expectNoScrollOrOverrun(at: string, m: ReturnType<typeof measureScreen>
 }
 
 /** Why an element cannot be seen though laid out: hidden, or faded under half (itself and its ancestors). */
-function seenAs(el: HTMLElement): string | null {
+function seenAs(el: Element): string | null {
   const cs = getComputedStyle(el);
   if (cs.visibility !== 'visible') return `visibility ${cs.visibility}`;
   let opacity = 1;
-  for (let a: HTMLElement | null = el; a; a = a.parentElement) {
+  for (let a: Element | null = el; a; a = a.parentElement) {
     opacity *= Number(getComputedStyle(a).opacity);
   }
   return opacity < 0.5 ? `opacity ${opacity.toFixed(2)}` : null;
@@ -125,12 +125,13 @@ function expectHint(
   expect(bubble?.clippedPx, `${at}: px of the bubble clipped`).toBe(0);
   if (mode === 'k') {
     expect(bubble?.text, `${at}: kindergarten's bubble shows no words`).toBe('');
-    // In their place the speaker glyph (or the line's pictures), and the bubble round it, are seen.
-    const el = document.querySelector<HTMLElement>(
-      '.ni-bubble[data-tone="sun"] :is(.ni-bubble__glyph, .ni-bubble__pictures)',
+    // In their place the speaker glyph (or the line's pictures), and the bubble round it, are seen:
+    // the speaker's own drawing measured, not the span that sizes it.
+    const el = document.querySelector(
+      '.ni-bubble[data-tone="sun"] :is(.ni-bubble__glyph > svg, .ni-bubble__pictures)',
     );
     expect(el, `${at}: the bubble's speaker glyph or pictures`).not.toBeNull();
-    const r = (el as HTMLElement).getBoundingClientRect();
+    const r = (el as Element).getBoundingClientRect();
     expect(r.width > 1 && r.height > 1, `${at}: the glyph has a box`).toBe(true);
     expect(
       r.left >= -0.5 &&
@@ -139,7 +140,7 @@ function expectHint(
         r.bottom <= innerHeight + 0.5,
       `${at}: the glyph inside the window`,
     ).toBe(true);
-    expect(seenAs(el as HTMLElement), `${at}: what hides the glyph`).toBeNull();
+    expect(seenAs(el as Element), `${at}: what hides the glyph`).toBeNull();
     return;
   }
   expect(bubble?.text, `${at}: the bubble's words`).toBe(bubble?.expected);
@@ -664,6 +665,9 @@ describe.runIf(SEEDS.includes(1))(
           if (Math.abs((y1 as number) - (y2 as number)) < 0.5)
             outerTop = Math.min(outerTop, (y1 as number) - half);
         }
+        // The cord is drawn on both labelled sides: no segment found is a failure, not a clearance.
+        expect(Number.isFinite(outerLeft), `${at}: the cord's left side drawn`).toBe(true);
+        expect(Number.isFinite(outerTop), `${at}: the cord's top side drawn`).toBe(true);
         expect(
           outerLeft - textBox('left').right,
           `${at}: left label to the cord, px`,
