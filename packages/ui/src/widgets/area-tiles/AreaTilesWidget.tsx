@@ -153,8 +153,10 @@ const lineId = (l: Line) => `line-${l.dir}-${l.at}`;
  * another parent (#267). At 960 × 600 in kindergarten the answer step's actions can sit beside the
  * short pad's keys (`aside`, inside the entry); in portrait they are a row of their own, so on a
  * turn React replaces the focused button with a new one and focus would fall to the page. After
- * each commit, when the last focused action is gone and nothing else holds focus, the action with
- * the same cue takes it. Focus the child moved elsewhere is left alone.
+ * each commit, when the action that held focus is gone and nothing else holds focus, the action
+ * with the same cue takes it. Focus the child moved elsewhere is left alone, and so is focus the
+ * child took off the action before the turn (a tap on the picture leaves focus on the page): an
+ * action that loses focus while it is still in the document is forgotten.
  */
 function useFocusFollowsAction(rootRef: RefObject<HTMLElement | null>) {
   const last = useRef<{ el: Element; cue: string } | null>(null);
@@ -166,8 +168,20 @@ function useFocusFollowsAction(rootRef: RefObject<HTMLElement | null>) {
       const cue = el?.closest<HTMLElement>('[data-cue]')?.dataset.cue;
       last.current = el && cue ? { el, cue } : null;
     };
+    // A browser may also send focusout when it removes the focused node; that node is out of the
+    // document by the time the microtask runs (and the commit's layout effect has already run).
+    const onFocusOut = (e: FocusEvent) => {
+      const el = e.target;
+      queueMicrotask(() => {
+        if (last.current?.el === el && last.current.el.isConnected) last.current = null;
+      });
+    };
     root.addEventListener('focusin', onFocusIn);
-    return () => root.removeEventListener('focusin', onFocusIn);
+    root.addEventListener('focusout', onFocusOut);
+    return () => {
+      root.removeEventListener('focusin', onFocusIn);
+      root.removeEventListener('focusout', onFocusOut);
+    };
   }, [rootRef]);
   useLayoutEffect(() => {
     const f = last.current;

@@ -100,6 +100,17 @@ function expectNoScrollOrOverrun(at: string, m: ReturnType<typeof measureScreen>
   expect(m.outside, `${at}: controls outside the room`).toEqual({ px: 0, controls: [] });
 }
 
+/** Why an element cannot be seen though laid out: hidden, or faded under half (itself and its ancestors). */
+function seenAs(el: HTMLElement): string | null {
+  const cs = getComputedStyle(el);
+  if (cs.visibility !== 'visible') return `visibility ${cs.visibility}`;
+  let opacity = 1;
+  for (let a: HTMLElement | null = el; a; a = a.parentElement) {
+    opacity *= Number(getComputedStyle(a).opacity);
+  }
+  return opacity < 0.5 ? `opacity ${opacity.toFixed(2)}` : null;
+}
+
 /**
  * The hint after a wrong try: the bubble drawn, all of it painted. Grade 1+ reads its words: the
  * line, none cut off or hidden. Kindergarten's bubble shows no words (the line is spoken).
@@ -114,6 +125,21 @@ function expectHint(
   expect(bubble?.clippedPx, `${at}: px of the bubble clipped`).toBe(0);
   if (mode === 'k') {
     expect(bubble?.text, `${at}: kindergarten's bubble shows no words`).toBe('');
+    // In their place the speaker glyph (or the line's pictures), and the bubble round it, are seen.
+    const el = document.querySelector<HTMLElement>(
+      '.ni-bubble[data-tone="sun"] :is(.ni-bubble__glyph, .ni-bubble__pictures)',
+    );
+    expect(el, `${at}: the bubble's speaker glyph or pictures`).not.toBeNull();
+    const r = (el as HTMLElement).getBoundingClientRect();
+    expect(r.width > 1 && r.height > 1, `${at}: the glyph has a box`).toBe(true);
+    expect(
+      r.left >= -0.5 &&
+        r.top >= -0.5 &&
+        r.right <= innerWidth + 0.5 &&
+        r.bottom <= innerHeight + 0.5,
+      `${at}: the glyph inside the window`,
+    ).toBe(true);
+    expect(seenAs(el as HTMLElement), `${at}: what hides the glyph`).toBeNull();
     return;
   }
   expect(bubble?.text, `${at}: the bubble's words`).toBe(bubble?.expected);
@@ -516,6 +542,43 @@ describe.runIf(SEEDS.includes(1))(`portrait fit at ${PORTRAIT_VIEWPORT}, area-ti
       ]);
     },
   );
+
+  // Review round 2: focus the child took off an action before the turn stays off it (a tap on the
+  // picture leaves focus on the page; Enter must not then press a Back that came back on its own).
+  it('rotation from 960x600 in kindergarten leaves focus on the page after the child left Back (MEA.05.t1)', async () => {
+    const seed = largestTile();
+    const seen: string[] = [];
+    const r = await checkRotation(
+      { template: 'MEA.05.t1', seed, mode: 'k' },
+      async () => {
+        for (let row = 0; row < 4; row += 1) {
+          await press('MEA.05.t1', 'pad-row');
+          if (row < 3) await press('MEA.05.t1', 'pad-down');
+        }
+        await press('MEA.05.t1', 'next');
+        await pressPadKey('2');
+        q('[data-cue="back"] button').focus();
+        await userEvent.click(q('.ni-atw__picture'));
+        expect(document.activeElement, 'focus after a tap on the picture').toBe(document.body);
+      },
+      {
+        from: '960x600',
+        each: (viewport) => {
+          const active = document.activeElement;
+          const at =
+            active === document.body
+              ? 'page'
+              : ((active as HTMLElement | null)?.closest<HTMLElement>('[data-cue]')?.dataset.cue ??
+                'other');
+          seen.push(`${viewport}: ${at} ${q('.ni-entry__display').textContent}`);
+        },
+      },
+    );
+    expect(r.lost.filter((l) => !l.includes('focus') && !l.includes('nothing focused'))).toEqual(
+      [],
+    );
+    expect(seen).toEqual(['960x600: page 2', `${PORTRAIT_VIEWPORT}: page 2`, '960x600: page 2']);
+  });
 
   it.each(MODES)(
     'rotation mid-tiling keeps the tiles, the cursor and focus on the pad (MEA.05.t1, %s)',
