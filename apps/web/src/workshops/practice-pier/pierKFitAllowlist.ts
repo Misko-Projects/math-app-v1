@@ -409,15 +409,14 @@ export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
   ]),
   ...tradingK('1024x640', 'MDA.10.t1', [
     ['first', 'ni-btn', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
-    ['first', 'ni-pad__key', { 6: 64 }],
-    ['answer-step', 'ni-btn', { 3: 64, 4: 64, 5: 64, 7: 64, 8: 64 }],
-    ['answer-step', 'ni-pad__key', { 3: 64, 4: 64, 5: 64, 7: 64, 8: 64 }],
+    ['answer-step', 'ni-btn', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
+    ['answer-step', 'ni-pad__key', { 3: 64, 4: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
   ]),
   ...tradingK('1024x640', 'MDA.12.t1', [
     ['first', 'ni-btn', NINE_64],
-    ['first', 'ni-pad__key', { 1: 64, 4: 64, 8: 64, 9: 64 }],
-    ['answer-step', 'ni-btn', { 2: 64, 3: 64, 5: 64, 6: 64, 7: 64 }],
-    ['answer-step', 'ni-pad__key', { 2: 64, 3: 64, 5: 64, 6: 64, 7: 64 }],
+    ['first', 'ni-pad__key', { 1: 64, 4: 64, 9: 64 }],
+    ['answer-step', 'ni-btn', { 2: 64, 3: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
+    ['answer-step', 'ni-pad__key', { 2: 64, 3: 64, 5: 64, 6: 64, 7: 64, 8: 64 }],
   ]),
   ...tradingK('1024x640', 'MDA.17.t1', [
     ['first', 'ni-btn', NINE_64],
