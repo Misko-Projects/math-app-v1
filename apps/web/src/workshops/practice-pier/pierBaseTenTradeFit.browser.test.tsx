@@ -1650,16 +1650,17 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
     expect(bad).toEqual([]);
   });
 
-  it('a room grown or shrunk in the same orientation draws what a fresh mount there draws, the child’s progress kept', {
+  it('grade 1’s sizes, taken where kindergarten’s fit nothing, are planned again when the room grows and when it shrinks back, the child’s progress kept', {
     timeout: 300_000,
   }, async () => {
-    // Review round 14: grade 1's sizes, taken where kindergarten's fit no arrangement or held the
-    // disks at their floor, stayed when the room grew (the plan room only ever shrank), so 1024 ×
-    // 700 grown to 1024 × 768 kept 64 px controls where a mount at 1024 × 768 holds 80 px. Each
-    // room is played with progress (a group joined; on the answer step a digit typed and a pad key
-    // focused), grown, then shrunk back: the arrangement, the age's sizes and the unit are a fresh
-    // mount's in that room, the pieces, the step, the digits and the focused key are kept, and
-    // nothing is outside or scrolled.
+    // The kit's rule (useSmallestRoom): a room that shrinks gets the arrangement that fits it, a
+    // room that grows keeps its arrangement and the sizes follow the room. Grade 1's sizes are the
+    // exception on growth: 64 px to 80 px is no re-size (review round 14: they stayed when 1024 ×
+    // 700 grew to 1024 × 768, where kindergarten's 80 px fit). Each room is played with progress (a
+    // group joined; on the answer step a digit typed and a pad key focused), grown, then shrunk
+    // back: in each room the age's sizes, the arrangement and the unit are those of a mount there,
+    // the pieces, the step, the digits and the focused key are kept, and nothing is outside or
+    // scrolled.
     const bad: string[] = [];
     const look = () =>
       `${root()?.dataset.age ?? 'k'} ${root()?.dataset.arrange}${root()?.dataset.stack ? ' stack' : ''} unit ${discOrUnit()}`;
@@ -1740,6 +1741,58 @@ describe('base-ten-trade layout fit at 960x600, 1024x768, 1280x800 and 800x1280,
         if (to === small && root()?.dataset.age !== 'g1-up')
           bad.push(`${at}, back at ${to}: not grade 1's sizes`);
       }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('a kindergarten room that grows keeps its arrangement and re-sizes it, the child’s progress kept', {
+    timeout: 300_000,
+  }, async () => {
+    // Review round 15: the kit's rule (useSmallestRoom) holds within kindergarten's sizes. A room
+    // that grows moves nothing: the arrangement stays the one the child was playing in, even where
+    // a mount in the larger room would choose another (MDA.08.t1 one screen, MDA.03.t1 the side
+    // panel, MDA.07.t1 the steps without the stack, at 1280 × 800), and the sizes follow the room.
+    // Played on the answer step with a digit typed and a pad key focused, grown 1024 × 768 to
+    // 1280 × 800: the same arrangement, pieces no smaller, kindergarten's 80 px parts, nothing
+    // outside, no scroll, the digit and the focus kept.
+    const bad: string[] = [];
+    const arrangement = () =>
+      `${root()?.dataset.age ?? 'k'} ${root()?.dataset.arrange} ${root()?.dataset.step}${root()?.dataset.stack ? ' stack' : ''}`;
+    const unit = () =>
+      Number.parseFloat(
+        root()?.querySelector<HTMLElement>('[style*="--u"]')?.style.getPropertyValue('--u') ??
+          'NaN',
+      );
+    for (const template of ['MDA.08.t1', 'MDA.03.t1', 'MDA.07.t1']) {
+      await renderCase({ template, seed: 1, mode: 'k', viewport: '1024x768' });
+      const at = `${template} 1024x768 → 1280x800`;
+      if (root()?.dataset.arrange !== 'steps') {
+        bad.push(`${at}: ${arrangement()}, not two steps at 1024 × 768`);
+        continue;
+      }
+      await toAnswer(template);
+      await pressPadKey('7');
+      await settle(template);
+      await userEvent.keyboard('{Tab}');
+      one('.ni-pad__key[data-key="4"]').focus();
+      const before = { arrangement: arrangement(), unit: unit(), typed: typed() };
+      await setViewport('1280x800');
+      await settle(template);
+      for (let i = 0; i < 6; i += 1) await frame();
+      await settle(template);
+      if (arrangement() !== before.arrangement)
+        bad.push(`${at}: ${arrangement()}, was ${before.arrangement}`);
+      if (!(unit() >= before.unit)) bad.push(`${at}: pieces ${unit()} px, were ${before.unit} px`);
+      if (typed() !== before.typed) bad.push(`${at}: typed "${typed()}", was "${before.typed}"`);
+      const f = document.activeElement as HTMLElement | null;
+      if (f?.closest<HTMLElement>('.ni-pad__key')?.dataset.key !== '4')
+        bad.push(`${at}: the focus on ${f?.className || f?.tagName}, not key 4`);
+      bad.push(...misfits(stageEl() as HTMLElement).map((m) => `${at}: ${m}`));
+      bad.push(
+        ...findings(measureScreen(stageEl(), itemOfCase(template, 1), 'k')).map(
+          (m) => `${at}: ${m}`,
+        ),
+      );
     }
     expect(bad).toEqual([]);
   });

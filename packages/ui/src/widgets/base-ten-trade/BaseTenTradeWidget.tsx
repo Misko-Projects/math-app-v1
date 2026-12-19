@@ -970,11 +970,14 @@ function TradeMat({
     room !== null &&
     lastPlanRoom.current !== null &&
     isPortraitRoom(room) !== isPortraitRoom(lastPlanRoom.current);
-  // Grade 1's sizes were taken for the room they were chosen in (g1Room). A room that grows past it
-  // in the same orientation is planned as it is now, so the widget draws what a fresh mount there
-  // draws (#263, review round 14: 1024 × 700 grown to 1024 × 768 kept 64 px controls where a mount
-  // at 1024 × 768 holds kindergarten's 80 px). Kindergarten's sizes are then tried once for that
-  // room; the effect below takes grade 1's again only if they still fit no arrangement there.
+  // The room follows the kit's rule (useSmallestRoom): a room that shrinks gets the arrangement that
+  // fits it; a room that grows keeps the arrangement, and the sizes follow the room. One exception:
+  // grade 1's sizes (g1Room), taken where kindergarten's fit no arrangement, are no size a room can
+  // grow into (64 px to 80 px is no re-size), so a room that grows past the one they were taken in,
+  // in the same orientation, is planned again as it is now (#263, review round 14: 1024 × 700 grown
+  // to 1024 × 768 kept 64 px controls where kindergarten's 80 px fit). Kindergarten's sizes are
+  // tried once for that room; the effect below takes grade 1's again only if they still fit no
+  // arrangement there.
   const regrown =
     g1Room !== null &&
     room !== null &&
