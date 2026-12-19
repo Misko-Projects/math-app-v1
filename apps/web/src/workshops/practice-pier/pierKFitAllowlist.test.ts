@@ -372,7 +372,7 @@ describe('the known touch defects are not exceptions (#268)', () => {
       ).toBe(false);
   });
 
-  it('the trading fallback at 1024 × 768 is known, not excused, and the trading layout issue’s', () => {
+  it('kindergarten trading holds 80 px at 1024 × 768; its fallback in a short room is known, not excused (#263)', () => {
     const s: TouchScreen = {
       viewport: '1024x768',
       mode: 'k',
@@ -381,10 +381,15 @@ describe('the known touch defects are not exceptions (#268)', () => {
     };
     expect(excusedTarget(s, 'ni-btn', 64)).toBe(false);
     expect(touchFloorFor(s, 'ni-btn')).toBe(80);
-    expect(isKnownTouchDefect(s, 1, 'target ni-btn', 64)).toBe(true);
-    expect(knownTouchDefect(s, 1, 'target ni-btn')?.owner).toMatch(/trading layout/);
+    expect(knownTouchDefect(s, 1, 'target ni-btn')).toBeUndefined();
+    const short = { ...s, viewport: '1024x640' } as const;
+    expect(excusedTarget(short, 'ni-btn', 64)).toBe(false);
+    expect(touchFloorFor(short, 'ni-btn')).toBe(80);
+    expect(isKnownTouchDefect(short, 1, 'target ni-btn', 64)).toBe(true);
+    expect(isKnownTouchDefect(short, 1, 'target ni-btn', 62.9)).toBe(false);
+    expect(knownTouchDefect(short, 1, 'target ni-btn')?.owner).toMatch(/short or narrow/);
     // Each on its own screen: MDA.07.t1's answer boxes are on its answer step, not the first.
-    const two = { ...s, template: 'MDA.07.t1' } as const;
+    const two = { ...short, template: 'MDA.07.t1' } as const;
     expect(isKnownTouchDefect({ ...two, state: 'answer-step' }, 1, 'target ni-btt__box', 64)).toBe(
       true,
     );
@@ -392,10 +397,8 @@ describe('the known touch defects are not exceptions (#268)', () => {
     expect(isKnownTouchDefect({ ...two, state: 'answer-step' }, 2, 'target ni-draggable', 64)).toBe(
       false,
     );
-    // The gap is known at the size measured, and only between those two controls.
+    // The 8 px gap beside the drop pads is fixed: no trading gap is known.
     const pv = { viewport: '960x600', mode: 'k', template: 'PV.04.t2' } as const;
-    expect(isKnownTouchDefect(pv, 1, 'gap ni-btn ni-btt__pad', 8)).toBe(true);
-    expect(isKnownTouchDefect(pv, 1, 'gap ni-btn ni-btt__pad', 6.9)).toBe(false);
-    expect(isKnownTouchDefect(pv, 1, 'gap ni-btn ni-pick', 8)).toBe(false);
+    expect(isKnownTouchDefect(pv, 1, 'gap ni-btn ni-btt__pad', 8)).toBe(false);
   });
 });

@@ -445,6 +445,39 @@
     linear-gradient(90deg, transparent 46%, rgb(143 90 49 / 0.35) 46% 54%, transparent 54%),
     var(--color-wood);
 }
+/*
+ * A focused trade button's strip stands over the columns beside it (their headers and bodies are at
+ * z-index 1): the button's focus ring reaches 8 px past the strip into each column, and the column
+ * after the strip in the DOM painted over the ring's right side (#263, evidence round 2, T02, T04).
+ * Only while that ring shows (a pointer's tap focuses no ring), so the strips are drawn as before
+ * otherwise.
+ */
+.ni-btt__strip:has(:focus-visible) {
+  position: relative;
+  z-index: 2;
+}
+/*
+ * Portrait's trade row (#263, layout.ts tradeRowHeight): the columns take the mat's width, SEAM
+ * apart (the grid's column gap shows the wood), and the trade buttons stand over the headers, each
+ * pair side by side and centred on the seam between the two columns it trades (tradePairLefts).
+ */
+.ni-btt__mat[data-traderow="true"] > .ni-btt__col {
+  grid-row: 2;
+}
+.ni-btt__mat[data-traderow="true"] > .ni-btt__col:nth-last-child(2) {
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+}
+.ni-btt__traderow {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+.ni-btt__pair {
+  position: absolute;
+  display: flex;
+  gap: 12px;
+}
 .ni-btt__tradewrap {
   position: relative;
   display: inline-flex;
@@ -739,6 +772,11 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+/* In portrait (one column, or its steps) the card sits in its group, not at a side panel's top. */
+.ni-btt[data-portrait="true"] .ni-btt__work,
+.ni-btt__psteps > .ni-btt__stepside .ni-btt__work {
+  margin-bottom: 0;
+}
 [data-age-mode="k"] .ni-btt:not([data-age="g1-up"]) .ni-btt__work {
   height: 242px;
 }
@@ -880,6 +918,35 @@ button.ni-btt__box:focus-visible {
   }
 }
 
+/*
+ * Portrait (layout.ts portraitLayout, #263): one column, the mat and its tray or nest on top, then
+ * the answer group (the problem with its answer box, or the algorithm, beside the 3 × 4 pad or over
+ * the 6 × 2 pad) and "check" on its own row, centred under the group. Chosen from the widget's
+ * measured room, so it wins over the viewport query above.
+ */
+.ni-btt[data-portrait="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ni-btt[data-portrait="true"] > .ni-btt__side {
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  align-items: center;
+  align-self: start;
+}
+.ni-btt__side[data-group="beside"] {
+  grid-template-columns: auto auto;
+}
+.ni-btt__side[data-group="stacked"] {
+  grid-template-columns: auto;
+}
+.ni-btt[data-portrait="true"] .ni-btt__side > .ni-btt__checkwrap {
+  grid-column: 1 / -1;
+}
+.ni-btt__side .ni-pad[data-shape="rows"] {
+  grid-template-columns: repeat(6, var(--target-min));
+}
+
 /* ---------- place-value disks (03 §5.5, K02): a mat with hundreds in play ---------- */
 
 /*
@@ -1015,16 +1082,60 @@ button.ni-btt__box:focus-visible {
   inset: 0;
 }
 
+/*
+ * Portrait's steps (layout.ts PortraitSteps, #263): one column. The mat, then the bare problem over
+ * the tray or the take-away box (pieces) or the answer group (answer), then the buttons' row: Next,
+ * or "check", in its centre, Back to the left of "check". Row heights arrive inline.
+ */
+.ni-btt__psteps {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ni-btt__psteps > .ni-btt__stepside {
+  grid-row: 2;
+  grid-column: 1;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+}
+.ni-btt__psteps > .ni-btt__stepside[data-group] {
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  align-items: center;
+}
+.ni-btt__psteps > .ni-btt__stepside[data-group="beside"] {
+  grid-template-columns: auto auto;
+}
+.ni-btt__pbtns {
+  display: grid;
+  grid-row: 3;
+  grid-column: 1;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  --target-big: var(--target-min);
+}
+.ni-btt__pbtns > :first-child {
+  justify-self: end;
+}
+
 /* ---------- three columns of disks in a short room (layout.ts UnderPlan, #35) ---------- */
 
-/* Every disk's label 12 px at least (26 px disks: "100" would be 10.4 px). */
-.ni-btt[data-under="true"] .ni-btt__piece {
+/* Every disk's label 12 px at least (26 px disks: "100" would be 10.4 px); so in a portrait room, whose
+   three columns of disks are as wide as the column allows (#263). */
+.ni-btt[data-under="true"] .ni-btt__piece,
+.ni-btt[data-portrait="true"] .ni-btt__piece,
+.ni-btt[data-orient="portrait"] .ni-btt__piece {
   font-size: max(12px, calc(var(--u) * 0.4));
 }
-.ni-btt[data-under="true"] .ni-btt__piece--tens {
+.ni-btt[data-under="true"] .ni-btt__piece--tens,
+.ni-btt[data-portrait="true"] .ni-btt__piece--tens,
+.ni-btt[data-orient="portrait"] .ni-btt__piece--tens {
   font-size: max(12px, calc(var(--u) * 0.46));
 }
-.ni-btt[data-under="true"] .ni-btt__piece--ones {
+.ni-btt[data-under="true"] .ni-btt__piece--ones,
+.ni-btt[data-portrait="true"] .ni-btt__piece--ones,
+.ni-btt[data-orient="portrait"] .ni-btt__piece--ones {
   font-size: max(12px, calc(var(--u) * 0.5));
 }
 /* The pieces step: the tray's waiting groups or the take-away box, across the whole width. */
@@ -1049,6 +1160,48 @@ button.ni-btt__box:focus-visible {
 }
 .ni-btt__padline--under {
   grid-row: 3;
+}
+/*
+ * A pad of two or three rows in a short room's answer step (StepsPlan.flank): centred in the
+ * widget, Back on its left and "check" on its right (SIDE_GAP apart), level with its bottom row.
+ */
+.ni-btt__padline[data-flank="true"] {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+  --target-big: var(--target-min);
+}
+.ni-btt__padline[data-flank="true"] > .ni-pad {
+  flex: none;
+}
+/*
+ * Kindergarten's stacked answer step (UnderPlan.stack, #263): the read-only mat across the top and,
+ * ROW_GAP under it, one group: the problem or the algorithm with Back under it, the 4 × 3 pad and
+ * "check", SIDE_GAP apart, all ending level with the pad's bottom row; both centred in the widget.
+ * Row heights and the group's size arrive inline.
+ */
+.ni-btt__ssteps {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.ni-btt__sgroup {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1;
+  align-items: flex-end;
+  /* SIDE_GAP (layout.ts). */
+  gap: 12px;
+  --target-big: var(--target-min);
+}
+.ni-btt__sgroup > * {
+  flex: none;
+}
+.ni-btt__scard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 .ni-btt__readmat {
   display: grid;

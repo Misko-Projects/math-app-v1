@@ -2623,3 +2623,222 @@ export const TwoDigitMatsKeepTheirBlocks: Story = {
     await expect(DISK_FLOOR).toBeGreaterThan(Math.round(rod.width));
   },
 };
+
+// ---------- portrait (06 §1: 800 × 1280; #263) ----------
+
+/**
+ * The Practice Pier's widget area at 800 × 1280 as the pier measures it: 698 × 1046 inside the
+ * frame and padding (drawn as the perimeter-walk stories draw it).
+ */
+const PORTRAIT_AREA = { width: 752, height: 1100 } as const;
+/** The same at 810 × 1080 (a 10.2-inch tablet held upright): 708 × 846 inside. */
+const SHORT_PORTRAIT_AREA = { width: 762, height: 900 } as const;
+const inPortraitArea = (area: { width: number; height: number }) => (args: WidgetHostProps) => (
+  <div
+    className="story-widget-area"
+    data-area-size="portrait"
+    style={{
+      ...area,
+      maxWidth: 'none',
+      justifySelf: 'center',
+      marginInline: `min(0px, calc((100% - ${area.width}px) / 2))`,
+      boxSizing: 'border-box',
+      display: 'grid',
+      overflow: 'auto',
+      padding: 24,
+      border: '3px solid var(--color-sand-deep)',
+      borderRadius: 'var(--radius-card)',
+      background: 'var(--color-sand)',
+      boxShadow: 'var(--shadow-soft)',
+    }}
+  >
+    <WidgetHost {...args} />
+  </div>
+);
+const inPortrait = inPortraitArea(PORTRAIT_AREA);
+const PORTRAIT_ACTIONS = `${PIER_ACTIONS}, [data-place-item], [data-cue] button`;
+const centreX = (r: DOMRect) => (r.left + r.right) / 2;
+/** The box around `els`. */
+const unionOf = (els: Element[]) => {
+  const rs = els.map((e) => e.getBoundingClientRect());
+  const left = Math.min(...rs.map((r) => r.left));
+  const top = Math.min(...rs.map((r) => r.top));
+  return new DOMRect(
+    left,
+    top,
+    Math.max(...rs.map((r) => r.right)) - left,
+    Math.max(...rs.map((r) => r.bottom)) - top,
+  );
+};
+
+/**
+ * Portrait: one column, the mat on top, the answer group (where the answer is written, and the
+ * pad) under it, and Check on its own row 12 px under the group, centred on it within 8 px.
+ */
+async function expectPortraitColumn(canvasElement: HTMLElement, root: HTMLElement, group: Element) {
+  await expect(root).toHaveAttribute('data-portrait', 'true');
+  await expectFitsRoom(canvasElement, root, 'k', PORTRAIT_ACTIONS);
+  const answer = unionOf([...group.children].filter((e) => !e.matches('.ni-btt__checkwrap')));
+  const check = within(root).getByRole('button', { name: 'Check' }).getBoundingClientRect();
+  const matBox = q(root, '.ni-btt__mat').getBoundingClientRect();
+  await expect(answer.top - matBox.bottom, 'the answer group under the mat').toBeGreaterThanOrEqual(
+    11.5,
+  );
+  await expect(check.top - answer.bottom, 'Check under the answer group').toBeGreaterThanOrEqual(
+    11.5,
+  );
+  await expect(
+    Math.abs(centreX(check) - centreX(answer)),
+    'Check centred under the answer group',
+  ).toBeLessThanOrEqual(8);
+}
+
+/**
+ * Portrait, kindergarten, MDA.08.t1's 69 + 8: the mat and the tray on top, the problem over the
+ * 6 × 2 pad, Check centred under them. The child adds the ones, trades ten of them, types 77 on
+ * the pad and checks; the column stays as it was.
+ */
+export const PortraitAddK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: pierAdd, tier: 'concrete' },
+  tags: ['!visual'],
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await stableLayout(root);
+    await expect(root).toHaveAttribute('data-arrange', 'portrait');
+    const side = q(root, '.ni-btt__side');
+    await expect(side).toHaveAttribute('data-group', 'stacked');
+    await expect(q(root, '.ni-pad')).toHaveAttribute('data-shape', 'rows');
+    await expectPortraitColumn(canvasElement, root, side);
+    for (const el of controls(root)) await expectTargetSize(el, 'k');
+    await expectTargetGaps(controls(root));
+    await tapPlace(pending(root, 'ones'), columnPad(root, 'ones'));
+    await settled(root);
+    await userEvent.click(trade(root, 'ones', 'tens'));
+    await settled(root);
+    await expect(mat(root)).toEqual({ hundreds: 0, tens: 7, ones: 7 });
+    await expect(root).toHaveAttribute('data-arrange', 'portrait');
+    await expectPortraitColumn(canvasElement, root, side);
+    await userEvent.click(q(root, '.ni-pad__key[data-key="7"]'));
+    await userEvent.click(q(root, '.ni-pad__key[data-key="7"]'));
+    await expect(q(root, '.ni-btt__side .ni-btt__answer')).toHaveTextContent('77');
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'state', value: expect.objectContaining({ value: 77 }) }),
+    );
+  },
+};
+
+/** MDA.07.t1 at seed 4: 578 + 194 with the algorithm, a carry in every place. */
+const portraitAlgorithm: Config = {
+  format: 'base-ten-trade',
+  start: { hundreds: 5, tens: 7, ones: 8 },
+  operation: { op: '+', operand: { hundreds: 1, tens: 9, ones: 4 } },
+  goal: 'compute',
+  showAlgorithm: true,
+  thenAsk: true,
+};
+
+/**
+ * Portrait, kindergarten, 578 + 194 with the algorithm, at 800 × 1280: the trade buttons stand in
+ * a row over the columns, each pair centred on the seam between the two columns it trades, so the
+ * columns have the mat's whole width and the disks fit one screen at 33 px or more.
+ * The child adds the pieces and trades ten ones; the column stays as it was, Check centred under
+ * the algorithm and the pad, and a digit typed sends nothing.
+ */
+export const PortraitTradeRowK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: portraitAlgorithm, tier: 'pictorial' },
+  tags: ['!visual'],
+  render: inPortrait,
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await stableLayout(root);
+    await expect(root).toHaveAttribute('data-arrange', 'portrait');
+    await expect(q(root, '.ni-btt__mat')).toHaveAttribute('data-traderow', 'true');
+    await expect(root.querySelectorAll('.ni-btt__strip')).toHaveLength(0);
+    const seams = async () => {
+      for (const pair of root.querySelectorAll<HTMLElement>('.ni-btt__pair[data-between]')) {
+        const [larger, smaller] = (pair.dataset.between ?? '').split('-');
+        const l = q(root, `.ni-btt__mat [data-col="${larger}"]`).getBoundingClientRect();
+        const s = q(root, `.ni-btt__mat [data-col="${smaller}"]`).getBoundingClientRect();
+        const off = centreX(pair.getBoundingClientRect()) - (l.right + s.left) / 2;
+        await expect(Math.abs(off), `${pair.dataset.between} on its seam`).toBeLessThanOrEqual(1);
+      }
+    };
+    await expect(root.querySelectorAll('.ni-btt__pair')).toHaveLength(2);
+    await seams();
+    await expectPortraitColumn(canvasElement, root, q(root, '.ni-btt__side'));
+    for (const el of controls(root)) await expectTargetSize(el, 'k');
+    await expectTargetGaps(controls(root));
+    await tapPlace(pending(root, 'ones'), columnPad(root, 'ones'));
+    await settled(root);
+    await tapPlace(pending(root, 'tens'), columnPad(root, 'tens'));
+    await settled(root);
+    await tapPlace(pending(root, 'hundreds'), columnPad(root, 'hundreds'));
+    await settled(root);
+    await expectTradeDisks(root, 33);
+    await userEvent.click(trade(root, 'ones', 'tens'));
+    await settled(root);
+    await expect(mat(root)).toEqual({ hundreds: 6, tens: 17, ones: 2 });
+    await expect(root).toHaveAttribute('data-arrange', 'portrait');
+    await seams();
+    await expectTradeDisks(root, 33);
+    await expectPortraitColumn(canvasElement, root, q(root, '.ni-btt__side'));
+    await expectTargetGaps(controls(root));
+    await userEvent.click(q(root, '.ni-pad__key[data-key="2"]'));
+    await expect(boxes(root).join('')).toContain('2');
+    await expect(args.onResponse).not.toHaveBeenCalled();
+  },
+};
+
+/**
+ * Portrait, kindergarten, 578 + 194 with the algorithm, at 810 × 1080: shorter than 800 × 1280,
+ * so the disks do not fit beside the answer group at a size a child can count, and the pieces,
+ * then the answer, in the same column. Check stands where Next stood, centred under the algorithm
+ * and the pad; Back returns to the mat as it was, and the typed digit stays.
+ */
+export const PortraitStepsK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: portraitAlgorithm, tier: 'pictorial' },
+  tags: ['!visual'],
+  render: inPortraitArea(SHORT_PORTRAIT_AREA),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await stableLayout(root);
+    await expect(root).toHaveAttribute('data-arrange', 'steps');
+    await expect(root).toHaveAttribute('data-portrait', 'true');
+    await expect(root).toHaveAttribute('data-step', 'pieces');
+    await expectFitsRoom(canvasElement, root, 'k', PORTRAIT_ACTIONS);
+    await expectTradeDisks(root, DISK_FLOOR);
+    // Measured from the widget's own top: the portrait area is taller than the story's frame, so a
+    // tap may scroll the page between the two steps.
+    const nextBox = q(root, '[data-cue="next"]').getBoundingClientRect();
+    const nextAt = nextBox.top - root.getBoundingClientRect().top;
+    await tapPlace(pending(root, 'ones'), columnPad(root, 'ones'));
+    await settled(root);
+    await userEvent.click(trade(root, 'ones', 'tens'));
+    await settled(root);
+    const before = mat(root);
+    await userEvent.click(stepCue(root, 'next'));
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'answer'));
+    await expectPortraitColumn(
+      canvasElement,
+      root,
+      q(root, '.ni-btt__stepside[data-step="answer"]'),
+    );
+    const slot = q(root, '.ni-btt__pbtns .ni-btt__checkwrap').getBoundingClientRect();
+    await expect(Math.abs(centreX(slot) - centreX(nextBox))).toBeLessThanOrEqual(1);
+    await expect(Math.round(slot.top - root.getBoundingClientRect().top)).toBe(Math.round(nextAt));
+    for (const k of padKeys(root)) await expectTargetSize(k, 'k');
+    await userEvent.click(q(root, '.ni-pad__key[data-key="2"]'));
+    await expect(boxes(root).join('')).toContain('2');
+    await userEvent.click(stepCue(root, 'back'));
+    await waitFor(() => expect(root).toHaveAttribute('data-step', 'pieces'));
+    await expect(mat(root)).toEqual(before);
+    await userEvent.click(stepCue(root, 'next'));
+    await waitFor(() => expect(boxes(root).join('')).toContain('2'));
+    await expect(args.onResponse).not.toHaveBeenCalled();
+  },
+};
