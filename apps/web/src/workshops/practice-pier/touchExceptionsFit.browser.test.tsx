@@ -364,7 +364,8 @@ const CLOCK_CASES: readonly (readonly [TemplateId, readonly string[]])[] = [
  * Every size the trading check plays, with its seeds: the supported sizes and 1024 × 768 and
  * 1440 × 900 on seeds 1 to 9 or two, and the short or narrow landscape rooms around the edges of
  * kindergarten trading's 80 px (#263): all nine seeds where they disagree (1024 × 640 and
- * 960 × 768, where the rods' fit turns on the numbers), two where measured all nine agree.
+ * 960 × 768, where the rods' fit turns on the numbers, and 1024 × 700, where the disks' floor
+ * does), two where measured all nine agree.
  */
 const SEEDS_TWO = [1, 2];
 const TRADING_VIEWPORTS: readonly { viewport: string; seeds: readonly number[] }[] = [
@@ -374,13 +375,14 @@ const TRADING_VIEWPORTS: readonly { viewport: string; seeds: readonly number[] }
   { viewport: '800x1280', seeds: SEEDS },
   { viewport: '1440x900', seeds: SEEDS_TWO },
   { viewport: '1024x640', seeds: SEEDS },
+  { viewport: '1024x700', seeds: SEEDS },
   { viewport: '960x768', seeds: SEEDS },
   { viewport: '1280x600', seeds: SEEDS_TWO },
   { viewport: '1110x600', seeds: SEEDS_TWO },
   { viewport: '1366x650', seeds: SEEDS_TWO },
 ];
 
-describe('trading known defects layout fit at 960x600, 1024x768, 1280x800, 800x1280, 1440x900 and the short or narrow rooms 1024x640, 960x768, 1280x600, 1110x600 and 1366x650 in kindergarten mode, no more and no fewer (#268, #263)', () => {
+describe('trading known defects layout fit at 960x600, 1024x768, 1280x800, 800x1280, 1440x900 and the short or narrow rooms 1024x640, 1024x700, 960x768, 1280x600, 1110x600 and 1366x650 in kindergarten mode, no more and no fewer (#268, #263)', () => {
   it('every trading template on its seeds, first screen and answer step: only the known defects, none smaller', {
     timeout: 900_000,
   }, async () => {

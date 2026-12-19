@@ -57,7 +57,7 @@ Parent-area UI uses normal-density, accessible web UI (still touch-friendly, ≥
 
   The two `clock-read` rows are bands because the widget's rule (`kClockPadFit`) is geometric: its keys are 78 px on every landscape screen in the band and nowhere else, measured at each template's corners. The checks play each band's corners and a size inside it, and hold 80 px with a full answer typed just outside it (1039 × 600, or 1023 × 600 and 1024 × 600 beside the lens, and 960 × 606), at 960 × 640, 1024 × 640, 1024 × 768, 1040 × 600, 1100 × 600, 1280 × 600 and up, and in portrait.
 
-  Outside the sizes the table names, kindergarten trading also takes grade 1 sizes in short or narrow landscape rooms (1024 × 640 and 1280 × 600, for example); these are known defects, recorded in `KNOWN_TOUCH_DEFECTS` (`pierKFitAllowlist.ts`) where the checks play them, not exceptions.
+  Outside the sizes the table names, kindergarten trading also takes grade 1 sizes in short or narrow landscape rooms (1024 × 640, 1024 × 700 and 1280 × 600, for example); these are known defects, recorded in `KNOWN_TOUCH_DEFECTS` (`pierKFitAllowlist.ts`) where the checks play them, not exceptions.
 - Every drag interaction has a **tap-to-select → tap-to-place** alternative. Snap to targets within 48 px. A mis-drop returns the item gently with no sound penalty.
 - No multi-finger gestures are required. Rotation (shapes) uses a rotate button.
 - No hover-only affordances. No long-press requirements for children, except the parent gate.
