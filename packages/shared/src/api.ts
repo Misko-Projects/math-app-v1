@@ -95,10 +95,18 @@ export const pinSchema = z.string().regex(/^\d{4,6}$/, 'expected a 4–6 digit P
 export const pairCodeSchema = z.string().regex(/^\d{6}$/, 'expected a 6-digit code');
 const deviceNameSchema = z.string().min(1).max(60);
 
+/** A single lowercase DNS label below the configured base (08 §1). The base has no label. */
+export const familyAddressNameSchema = z
+  .string()
+  .regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/)
+  .refine((name) => !['www', 'api', 'admin'].includes(name), 'reserved address name');
+
 // ---------- GET /health ----------
 
 export interface HealthResponse {
   ok: boolean;
+  /** When true, show the current origin to a parent joining another device. */
+  familyAddressing?: boolean;
   version: string;
   contentVersion: string;
   ai: { feedback: boolean; vision: boolean; summary: boolean }; // which features are available
@@ -116,6 +124,7 @@ export interface HealthResponse {
 const healthModelSchema = z.string().max(100).nullable();
 export const healthResponseSchema = z.object({
   ok: z.boolean(),
+  familyAddressing: z.boolean().optional(),
   version: z.string(),
   contentVersion: z.string(),
   ai: z.object({ feedback: z.boolean(), vision: z.boolean(), summary: z.boolean() }),

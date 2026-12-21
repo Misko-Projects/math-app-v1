@@ -2,15 +2,21 @@
 
 ## 1. Shape
 
-A single Hono app (`apps/api`) runs on Cloudflare Workers. It uses D1 via Drizzle and serves the built web app as static assets in production. Locally, `wrangler dev` runs it under Miniflare with local D1 storage. **One deployment = one family** (a multi-family-capable schema, but setup closes after the first family). The API is optional for play: the client is offline-first and syncs when it can reach the API.
+A single Hono app (`apps/api`) runs on Cloudflare Workers. It uses D1 via Drizzle and serves the built web app as static assets in production. Locally, `wrangler dev` runs it under Miniflare with local D1 storage. The API is optional for play. The client is offline-first and syncs when it can reach the API.
+
+**Family addresses (Refs #219).** By default one family uses the deployment at any address, including on a LAN. Setting the non-secret Worker variable `FAMILY_ADDRESS_BASE` to a bare hostname such as `example.com` keeps that original family at the base. Each further family has one first-level address such as `rivers.example.com`. The name below the base is a unique lowercase DNS label of 1–63 ASCII letters, digits or internal hyphens. The names `www`, `api` and `admin` are reserved. The free-text family name stays independent. Each origin has its own browser storage, service worker and host-only cookie.
+
+Setup still closes after the first family. Use additional families only as test fixtures until pairing codes and the other shared resources are isolated (Refs #220) and invited setup ships (Refs #221).
 
 ## 2. Routes (all under `/api`, JSON, Zod-validated with schemas in `packages/shared/src/api.ts`)
+
+With a base configured, resolve the request URL's hostname once before route handlers. Match case-insensitively, ignore the port and disregard forwarded host headers. On an unknown, malformed, nested or unrelated host, **every API route** returns `403 unknown_family` with “No island at this address.” before validation, rate limits or writes. Only `POST /setup` at the empty base can bootstrap a deployment. The static app shell still loads. At a known address, login selects just that family's passphrase hash. The parent and device lookups require the same family before returning data, checking a PIN or recording any activity. A credential from another address gets the same `401 unauthorized` as an unknown credential.
 
 One exception to whole-body validation: `POST /sync` is parsed with `syncRequestIngressSchema`. That is `syncRequestSchema` with each `events` entry left raw, and the array still capped at 500. Each raw entry is then validated on its own with `inboundEventEnvelopeSchema`, an invalid event is reported in the response's `rejected`, and the rest of the call goes ahead (§4, 02 §5.9 S1). `syncRequestSchema` stays strict and describes what a correct client sends.
 
 | Method & path | Auth | Purpose |
 |---|---|---|
-| `GET /health` | none | `{ ok, version, contentVersion, ai: { feedback, vision, summary } }`. The `ai` flags show which features have keys configured (never the keys). Optional `aiModels` (02 F6) and `aiBudget: { monthlyUsd, left }` (02 F8: the monthly cap and whether any is left, never the amount spent). |
+| `GET /health` | none | `{ ok, version, contentVersion, ai: { feedback, vision, summary } }`. Includes `familyAddressing: true` only with a configured base. The `ai` flags show which features have keys configured (never the keys). Optional `aiModels` (02 F6) and `aiBudget: { monthlyUsd, left }` (02 F8: the monthly cap and whether any is left, never the amount spent). |
 | `POST /setup` | none (only while no family exists) | Create the family, parent passphrase and PIN. Returns a parent session cookie and the first device's token. |
 | `POST /auth/login` | none | Parent passphrase → session cookie (`HttpOnly; SameSite=Strict; Max-Age=43200`, plus `Secure` **if and only if the request arrived over HTTPS**, so login works over `pnpm dev:lan` HTTP on the tablet). Rate-limited to 5 attempts per 15 min per IP. |
 | `POST /auth/logout` | parent | Revoke the session. |
@@ -81,7 +87,7 @@ POST /api/sync
 ## 5. D1 schema (Drizzle; migrations in `apps/api/src/db/migrations`)
 
 ```
-families(id, name, created_at, setup_complete)
+families(id, name, address_name UNIQUE NOT NULL DEFAULT '', created_at, setup_complete)
 parent_credentials(family_id, passphrase_hash, pin_hash, updated_at)
 parent_sessions(id_hash, family_id, expires_at, created_at)
 devices(id, family_id, name, token_hash, created_at, last_seen_at, revoked_at)
@@ -95,9 +101,21 @@ ai_cache(key_hash PK, feature, value_json, created_at)   -- text results only; n
 rate_limits(bucket, key, window_start, count)  PK(bucket, key)   -- key = SHA-256 of the subject (§3)
 ```
 
+`0001_family_address` adds the label in place. The empty string represents the base for both existing rows and first setup. The unique index permits only one base row. D1 checks the grammar in §1 on all other rows, so case variants cannot be stored.
+
 S01 added `events.client_ts` (the device's original `ts` when the server clamped it, §4), the nullable `profiles.data_json`, and `rate_limits`. `pnpm dev`, `pnpm preview:full` and `pnpm preview:lan` apply pending migrations to the local D1 database before starting `wrangler dev`, so a fresh clone needs no manual step. `pnpm preview:lan` then refuses to start while the local database has no family (`apps/api/scripts/lan-ready.mjs`), so first setup happens on the computer and not from another device on the network (#35). `pnpm db:reset` recreates the local database, and `pnpm db:seed` adds a demo family (dev-only passphrase `island-dev-passphrase`, PIN `1234`). `pnpm --filter @number-island/api db:generate` writes a new migration after a schema change (`apps/api/src/db/schema.ts`).
 
 ## 6. Secrets and configuration
+
+**Two addresses on one machine.** Run `pnpm exec vitest run --project api apps/api/test/family-address.test.ts` from the repo root. Its Workers-pool fixture sets `FAMILY_ADDRESS_BASE=localhost`, inserts two families in local D1 and calls the Worker at `http://rivers.localhost:8787` and `http://lake.localhost:8787` with separate passphrases, PINs, cookies and devices. No DNS edits or secrets are needed.
+
+For a browser smoke test, use an isolated local database and the built app. From the repo root run the commands below, open `http://localhost:8787` in Chrome and complete first setup with test data. Opening `http://rivers.localhost:8787/api/health` shows the unclaimed-address response. The API tests above populate both named addresses only in their own database.
+
+```sh
+pnpm build
+pnpm --filter @number-island/api exec wrangler d1 migrations apply DB --local --env preview --persist-to .wrangler/address-test
+pnpm --filter @number-island/api exec wrangler dev --ip 127.0.0.1 --port 8787 --env preview --persist-to .wrangler/address-test --var FAMILY_ADDRESS_BASE:localhost
+```
 
 - **Single user-owned secrets file outside the repo:** `~/.config/math-app-v1/secrets.env` (mode 600), with keys `OPENAI_API_KEY` (feedback, summaries), `ANTHROPIC_API_KEY` (photo → avatar) and `GEMINI_API_KEY` (build-time narration only; never read by the API Worker). Its path can be overridden with `MATH_APP_SECRETS`.
 - `pnpm secrets:link` writes `apps/api/.dev.vars` (gitignored) from that file so `wrangler dev` sees the keys. Build tools (`tools/narration`) read the same file. Worktrees run `pnpm secrets:link` after install.

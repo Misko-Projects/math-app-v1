@@ -65,6 +65,8 @@ Dependency direction (enforced with Biome `noRestrictedImports` or a lint script
 
 **Later (deploy):** one Worker serves static assets plus `/api`, D1 is bound, secrets come from `wrangler secret`. Same origin, so there are no third-party cookie issues.
 
+**Optional family routing (Refs #219).** Preserve the browser's host through the Vite proxy. With `FAMILY_ADDRESS_BASE` configured the Worker resolves each API request by hostname before validation and authentication (08 §1–2). The base serves the original family. One DNS label below it selects a named family. Sessions and device tokens must belong to that address. Without a base the single family works at any host.
+
 **Offline:** the app is fully playable with no API: content, audio (once warmed, §6) and engine are local, and progress goes into Dexie. Sync, AI feedback, photo-to-avatar and parent summaries need the API. Each degrades gracefully (§08, §07).
 
 ## 4. Data model: one family event log
@@ -497,6 +499,8 @@ The app owns the `TaskRunner`, so every workshop gets logging, mastery updates, 
 ### 5.7 API DTOs (`packages/shared/src/api.ts`)
 
 See 08 §2 for routes. Every request and response body has a Zod schema in `shared`. The API validates with `@hono/zod-validator`; the client parses responses with the same schemas.
+
+`familyAddressNameSchema` validates the lowercase, non-reserved label in 08 §1. The server derives it from the URL. Login and pairing request bodies stay unchanged. `HealthResponse` and `healthResponseSchema` add optional `familyAddressing?: boolean`. When true the client shows its own origin, preserving the browser's scheme and port. An absent flag keeps the original instructions.
 
 ### 5.8 Supporting types (`packages/shared/src/*`)
 
