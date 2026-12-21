@@ -1206,7 +1206,7 @@ describe.runIf(SEEDS.includes(1))(
     );
 
     it.for(['split', 'read'] as const)(
-      'the largest %s keeps its picture through retry, rotation and Next at 372–377 px',
+      'the largest %s keeps its picture through retry, rotation and Next at 371–378 px',
       async (kind) => {
         const template = kind === 'split' ? 'MUL.07.t2' : 'MUL.03.t2';
         const base = content.store.graph.templates[template];
@@ -1220,7 +1220,7 @@ describe.runIf(SEEDS.includes(1))(
         const right = rightAnswer(item);
         const split = right.kind === 'state' ? Number(right.value.split) : null;
         const total = kind === 'split' ? 81 : 100;
-        for (let height = 372; height <= 377; height++) {
+        for (let height = 371; height <= 378; height++) {
           const viewport = `960x${height + 234}`;
           const at = `${kind} at ${viewport}`;
           await setViewport(viewport);
@@ -1249,7 +1249,19 @@ describe.runIf(SEEDS.includes(1))(
           }
           const before = drawn(kind === 'split' ? 9 : 10);
           expect(await pressCheck(template), at).toEqual(right);
-          await showAccepted(item, 'k');
+          // Check locks the widget before ResizeObserver reports the taller header. Even a
+          // temporary switch to the standard slate would trade the picture and keypad's sides.
+          const root = widget();
+          if (!root) throw new Error(at);
+          const changes: MutationRecord[] = [];
+          const observer = new MutationObserver((records) => changes.push(...records));
+          observer.observe(root, { attributeFilter: ['data-narrow-slate'] });
+          try {
+            await showAccepted(item, 'k');
+          } finally {
+            observer.disconnect();
+          }
+          expect(changes.length, at).toBe(0);
           expect(screenNext().disabled, at).toBe(false);
           expect(widgetRoom().h, at).toBe(height - 6);
           expectArray(item, 'k', split, at);

@@ -297,16 +297,23 @@ export function ArrayBuildWidget({
    * the plan takes the whole room.
    */
   const keptRooms = useRef(new Map<number, { w: number; h: number }>());
+  // Check locks the widget before ResizeObserver measures the header with Next. Keep the
+  // original plan until the room actually changes, even if the header never needs more space.
+  const answerRoom = useRef(room);
+  useLayoutEffect(() => {
+    if (!disabled) answerRoom.current = room;
+  }, [disabled, room]);
+  const awaitingCheck = !disabled || answerRoom.current === room;
   const reserve = barReserve(prefs.textLabels, portrait);
   const prevRoom = keptRooms.current.get(box.w) ?? null;
   const { kept, plan, askPlan } = useMemo(() => {
     const plansAt = (r: { w: number; h: number }) =>
-      plansFor(shape, answerMax, r, button, ageMode, portrait, !disabled);
+      plansFor(shape, answerMax, r, button, ageMode, portrait, awaitingCheck);
     const kept = chooseRoom(prevRoom, { w: box.w, h: box.h }, reserve, (r) =>
       plansFit(shape.mode, plansAt(r)),
     );
     return { kept, ...plansAt(kept) };
-  }, [prevRoom, box.w, box.h, reserve, portrait, shape, answerMax, button, ageMode, disabled]);
+  }, [prevRoom, box.w, box.h, reserve, portrait, shape, answerMax, button, ageMode, awaitingCheck]);
   rememberRoom(keptRooms.current, kept);
   // At the foot only where something is kept in hand; otherwise the root is centred as before.
   const anchored = Number.isFinite(kept.h) && reserve > 0;
