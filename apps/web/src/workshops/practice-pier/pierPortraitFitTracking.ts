@@ -123,58 +123,6 @@ export const PORTRAIT_FIT_TRACKED: Readonly<
   // ── end fraction-pick
   //
   //
-  // ── order: no owning issue yet
-  order: [
-    {
-      template: 'ALG.01.t3',
-      mode: 'k',
-      breaks: [
-        { seeds: [1, 5], kinds: ['scroll-width'] },
-        { seeds: [3, 4, 7], kinds: ['scroll-width', 'outside'] },
-      ],
-      measured: "60 px too wide; a control 43 px outside (Picture 1 can't move, Box 9)",
-    },
-    {
-      template: 'ALG.04.t3',
-      mode: 'k',
-      breaks: [
-        { seeds: [1], kinds: ['scroll-width', 'outside'] },
-        { seeds: [3, 4, 5, 7, 8], kinds: ['scroll-width'] },
-      ],
-      measured: "60 px too wide; a control 43 px outside (Picture 1 can't move, Box 9)",
-    },
-    {
-      template: 'CMP.05.t4',
-      mode: 'k',
-      breaks: [{ seeds: [5], kinds: ['floor'] }],
-      measured: 'counted 15.5 px (leaf (bar 16))',
-    },
-    {
-      template: 'CPS.06.t2',
-      mode: 'g1-up',
-      breaks: [{ seeds: [8], kinds: ['floor'] }],
-      measured: 'counted 17 px (shell)',
-    },
-    {
-      template: 'CPS.06.t2',
-      mode: 'k',
-      breaks: [{ seeds: [8], kinds: ['floor'] }],
-      measured: 'counted 19 px (shell)',
-    },
-    {
-      template: 'FRA.08.t3',
-      mode: 'g1-up',
-      breaks: [{ seeds: [1, 3, 6, 9], kinds: ['floor'] }],
-      measured: 'counted 20.9 px (part)',
-    },
-    {
-      template: 'FRA.08.t3',
-      mode: 'k',
-      breaks: [{ seeds: [1, 3, 6, 9], kinds: ['floor'] }],
-      measured: 'counted 20.9 px (part)',
-    },
-  ],
-  // ── end order
   //
   //
   // ── shape-sort: no owning issue yet

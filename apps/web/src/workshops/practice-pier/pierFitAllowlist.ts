@@ -81,17 +81,7 @@ export interface LegibilityException {
  * The screens that keep under a bar, each bounded. A miss not listed fails, a listed miss drawn
  * under its floor fails, and a listed seed that holds its bar fails (remove it).
  */
-export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [
-  {
-    template: 'CMP.07.t3',
-    bar: 'counted',
-    at: '960x600',
-    seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
-    floorPx: 18,
-    reason:
-      'Double ten-frames (bar 20) on three cards of 214 × 122 at 960 × 600: the board, the tray and Check take 366 px of height (compact, no hand room), and frames side by side would need cards about 270 px wide where three cards with Check beside get 224; follow-up: an order layout for double frames (e.g. the tray beside the board).',
-  },
-];
+export const LEGIBILITY_EXCEPTIONS: readonly LegibilityException[] = [];
 
 const registered = new Set<ItemFormat>(registeredFormats());
 

@@ -946,11 +946,4 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     seeds: [2, 5],
     measured: 'number-pad: rod 6.9 px (ni-baseten__block--rod); rodGap 4.9 px (rod gap)',
   },
-  {
-    template: 'CPS.06.t2',
-    at: '960x600',
-    kinds: ['floor'],
-    seeds: [8],
-    measured: 'order: counted 21 px (shell)',
-  },
 ];

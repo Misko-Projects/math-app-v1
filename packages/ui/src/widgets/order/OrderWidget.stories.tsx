@@ -2256,3 +2256,58 @@ export const FractionCards: Story = {
     await waitFor(() => expect(placed(root)[0]).not.toBe(''));
   },
 };
+
+/** A repeating picture pattern with two pinned units and one to finish. */
+export const NinePicturesPortrait: Story = {
+  globals: { ageMode: 'k' },
+  render: inArea('portrait'),
+  args: {
+    tier: 'pictorial',
+    config: {
+      format: 'order',
+      direction: 'asc',
+      fixed: { 0: 'p1', 1: 'p2', 2: 'p3', 3: 'p4', 4: 'p5', 5: 'p6' },
+      items: [1, 2, 3, 4, 5, 6, 9, 7, 8].map((value) => ({
+        id: `p${value}`,
+        value,
+        stimulus: {
+          kind: 'objects' as const,
+          set: {
+            count: 1,
+            sprite: (['fish', 'leaf', 'starfish'] as const)[(value - 1) % 3] ?? 'fish',
+            layout: 'line' as const,
+            layoutSeed: 1,
+          },
+        },
+      })),
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitForSettled(root);
+    await expect(root.querySelectorAll('.ni-ord__arrow')).toHaveLength(3);
+    await expectTargetSize(slot(root, 9), 'k');
+    await pointerDrag(card(root, 'Picture 7'), center(slot(root, 9)), 'touch');
+    await userEvent.click(within(root).getByRole('button', { name: 'Picture 7' }));
+    card(root, 'Picture 7').focus();
+    await userEvent.keyboard('{Enter}{ArrowRight}{ArrowRight}');
+    await expect(slot(root, 9)).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(within(root).getByRole('button', { name: 'Picture 7' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(card(root, 'Picture 7')).toHaveFocus();
+    for (const [picture, box] of [
+      [7, 9],
+      [8, 7],
+      [9, 8],
+    ] as const) {
+      await userEvent.click(card(root, `Picture ${picture}`));
+      await userEvent.click(slot(root, box));
+    }
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({
+      kind: 'numbers',
+      values: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    });
+  },
+};
