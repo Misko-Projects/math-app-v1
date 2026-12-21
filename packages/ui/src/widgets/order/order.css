@@ -57,12 +57,12 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--n), var(--ord-w));
-  column-gap: var(--ord-gap);
+  column-gap: var(--ord-board-gap);
   align-items: end;
   justify-items: center;
   padding-bottom: 20px;
 }
-.ni-ord[data-chrome="compact"] .ni-ord__cue {
+.ni-ord:is([data-chrome="compact"], [data-chrome="short"]) .ni-ord__cue {
   padding-bottom: 8px;
 }
 .ni-ord__cue-cell {
@@ -108,13 +108,13 @@
   height: 24px;
 }
 /* Compact: a thinner shaft that runs into a smaller head (no gap between them). */
-.ni-ord[data-chrome="compact"] .ni-ord__arrow {
+.ni-ord:is([data-chrome="compact"], [data-chrome="short"]) .ni-ord__arrow {
   right: 12px;
   bottom: 0;
   width: calc(100% - 20px);
   height: 8px;
 }
-.ni-ord[data-chrome="compact"] .ni-ord__arrowhead {
+.ni-ord:is([data-chrome="compact"], [data-chrome="short"]) .ni-ord__arrowhead {
   bottom: -4px;
   width: 16px;
   height: 16px;
@@ -129,7 +129,7 @@
 .ni-ord__slots {
   display: grid;
   grid-template-columns: repeat(var(--n), var(--ord-w));
-  gap: var(--ord-gap);
+  gap: var(--ord-board-gap);
 }
 .ni-ord__slot {
   position: relative;
@@ -161,6 +161,21 @@
 }
 
 /* ---------- cards ---------- */
+
+/* The ring pulses. Its pointer stays still, 8 px inside the card (3 px border plus
+   5 px), clear of the picture. The gap between rows is at least 36 px. */
+.ni-ord__card > .ni-ord__pointer {
+  animation: none;
+  width: 32px;
+  height: 32px;
+  bottom: calc(100% - 5px);
+}
+.ni-ord__slot .ni-ord__card > .ni-ord__pointer {
+  width: 24px;
+  height: 24px;
+  bottom: auto;
+  top: calc(100% - 5px);
+}
 
 .ni-ord__card {
   position: relative;
@@ -405,4 +420,26 @@ button.ni-ord__card:focus-visible,
 .ni-ord__frac {
   display: flex;
   justify-content: center;
+}
+
+.ni-ord[data-wrap] .ni-ord__board {
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--ord-w));
+  column-gap: var(--ord-board-gap);
+}
+.ni-ord[data-wrap] .ni-ord__slots {
+  display: contents;
+}
+.ni-ord[data-span][data-check="beside"] {
+  grid-template-columns: auto;
+  grid-template-areas: "board" "tray";
+}
+.ni-ord[data-span][data-check="beside"] .ni-ord__bottom {
+  grid-area: tray;
+  display: flex;
+  align-items: center;
+  gap: var(--ord-check-gap);
+}
+.ni-ord[data-reflow] .ni-ord__card.ni-draggable[data-selected="true"] {
+  transform: translateY(-2px);
 }

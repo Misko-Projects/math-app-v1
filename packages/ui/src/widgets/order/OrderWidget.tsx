@@ -9,6 +9,7 @@ import {
   useSpeech,
   useUiPreferences,
 } from '../../preferences/UiProvider';
+import { HandPointerIcon } from '../../primitives/icons';
 import { BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX, TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo, wait } from '../demo';
 import {
@@ -333,6 +334,14 @@ const CHROME = {
     tray: { top: 16, bottom: 12, x: 14 },
     gap: 6,
   },
+  // Short picture rows use the outer padding for the card invites instead.
+  short: {
+    board: { top: 0, x: 12, bottom: 12 },
+    cue: 26,
+    cueGap: 12,
+    tray: { top: 16, bottom: 12, x: 12 },
+    gap: 2,
+  },
   // Tall and narrow rooms (portrait): the full cue and spacing, the compact sides (the cards get
   // every pixel of the row).
   tall: {
@@ -405,6 +414,57 @@ function sizeOf(s: Pick<Shape, 'n' | 'tray' | 'check'>, p: Plan) {
     h: boardH + c.gap + bottomH + 2 * ROOT_PAD.y,
     hand: s.tray > 0 ? Math.max(0, HAND_REACH - underTray) : 0,
   };
+}
+
+/**
+ * Keep the tray on one line, with Check alongside when the room is short.
+ * A pinned sequence can span that entire row, including Check's column.
+ * In portrait use equal-length rows where possible, each with its own cue.
+ */
+function pictureRows(s: Pick<Shape, 'n' | 'tray' | 'check'>, room: WidgetRoom, target: number) {
+  const tall = room.height > room.width;
+  const chrome = tall ? (room.height >= 900 ? 'tall' : 'compact') : 'short';
+  const c = CHROME[chrome];
+  const boardGap = tall ? CARD_GAP : 12;
+  const width = room.width - 2 * ((tall ? ROOT_PAD.x : 0) + BORDER + c.board.x);
+  const capacity = Math.floor((width + boardGap) / (target + boardGap));
+  let columns = s.n;
+  if (columns > capacity) {
+    // The tray may contain only the missing end of a repeat. Balance whole rows.
+    columns = capacity;
+    while (columns > 1 && s.n % columns !== 0) columns--;
+    if (columns === 1) columns = capacity;
+  }
+  if (!columns || columns > capacity) return null;
+  const rows = Math.ceil(s.n / columns);
+  const check = tall ? 'below' : 'beside';
+  const trayWidth = width - (tall ? 0 : CHECK_GAP + s.check.w);
+  const maxW = Math.floor(
+    Math.min(
+      (width + boardGap) / columns - boardGap,
+      (trayWidth + CARD_GAP) / Math.max(1, s.tray) - CARD_GAP,
+    ),
+  );
+  const spare =
+    room.height -
+    (tall ? 2 * ROOT_PAD.y : 0) -
+    4 * BORDER -
+    c.board.top -
+    c.board.bottom -
+    rows * c.cue -
+    (2 * rows - 1) * c.cueGap -
+    c.gap -
+    c.tray.top -
+    c.tray.bottom -
+    (tall ? c.gap + s.check.h : 0);
+  const h = Math.floor(Math.min(200, spare / (rows + 1), maxW * 1.6));
+  if (
+    h < target ||
+    maxW < target ||
+    (!tall && h + c.tray.top + c.tray.bottom + 2 * BORDER < s.check.h)
+  )
+    return null;
+  return { w: maxW, h, chrome, check, boardGap, columns } as const;
 }
 
 /**
@@ -550,6 +610,11 @@ function PinIcon() {
   );
 }
 
+const byData = (root: HTMLElement, key: string, value: string) =>
+  [...root.querySelectorAll<HTMLElement>(`[data-${key}]`)].find(
+    (el) => el.dataset[key.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())] === value,
+  );
+
 interface Flight {
   item: Item;
   from: DOMRect;
@@ -651,6 +716,15 @@ export function OrderWidget({
     setSlots(next);
   };
 
+  // A move replaces the focused node. Follow the card between tray and board.
+  const focusMove = useRef<{ key: 'placed' | 'card'; id: string } | null>(null);
+  useLayoutEffect(() => {
+    const move = focusMove.current;
+    focusMove.current = null;
+    if (move && rootRef.current)
+      byData(rootRef.current, move.key, move.id)?.focus({ preventScroll: true });
+  });
+
   const dnd = useDragToTarget<string, SlotId>({
     disabled: !interactive,
     trace,
@@ -661,16 +735,18 @@ export function OrderWidget({
       const it = id === null ? undefined : itemById.get(id);
       if (it) speakItem(it);
     },
-    onPlace: ({ item, target }) => {
+    onPlace: ({ item, target, via }) => {
+      if (via === 'keyboard') focusMove.current = { key: 'placed', id: item };
       // A drag or answer invite follows the row (its cue moves on by itself); a highlight ends.
       setInvite((cur) => (cur?.op === 'highlight' ? null : cur));
       placeIn(item, slotIndex(target));
     },
   });
 
-  const sendBack = (k: number) => {
+  const sendBack = (k: number, keyboard: boolean) => {
     const id = slots[k];
     if (!interactive || id === null || id === undefined || fixedSlots.has(k)) return;
+    if (keyboard) focusMove.current = { key: 'card', id };
     trace('undo', id);
     // A tapped card speaks wherever it lies (06 §5), in a box as in the tray.
     const it = itemById.get(id);
@@ -713,11 +789,6 @@ export function OrderWidget({
     const root = rootRef.current;
     return root ? (pick(root)?.getBoundingClientRect() ?? null) : null;
   };
-  const byData = (root: HTMLElement, key: string, value: string) =>
-    [...root.querySelectorAll<HTMLElement>(`[data-${key}]`)].find(
-      (el) => el.dataset[key.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())] === value,
-    );
-
   /** Flies an item's card to slot k (instant with reduced motion), then places it. */
   const demoDrag = async (id: string, k: number) => {
     const it = itemById.get(id);
@@ -829,19 +900,6 @@ export function OrderWidget({
     }
   })();
   const cueKey = cue === null ? '' : cue.kind === 'card' ? `card:${cue.id}` : `slot:${cue.slot}`;
-  const { hand: inviteHand, rootStyle: handRootStyle } = useInviteHand(
-    rootRef,
-    (root) =>
-      cue === null
-        ? null
-        : cue.kind === 'card'
-          ? (byData(root, 'card', cue.id) ?? byData(root, 'placed', cue.id) ?? null)
-          : (byData(root, 'slot-pad', String(cue.slot)) ?? null),
-    cueKey,
-    // An open box is empty: the guide points down into it ("put it here"), the whole hand inside the
-    // box, so it covers neither the cue's pebbles and arrow above it nor the tray below it.
-    cue?.kind === 'slot' ? 'inside' : undefined,
-  );
   const cardLit = (id: string) => highlight === id || (cue?.kind === 'card' && cue.id === id);
 
   // ---------- layout ----------
@@ -1046,8 +1104,9 @@ export function OrderWidget({
     p: Pick<Plan, 'w' | 'h'>,
     layouts: (ObjectLayout | null)[],
     tight: boolean,
+    inset = cardInset,
   ) => {
-    const w = p.w - cardInset - fracSideW;
+    const w = p.w - inset - fracSideW;
     const h = tight ? picHeightTight(p.h) : picHeight(p.h);
     const cell = Math.min(
       ...layouts.map((l) => (l ? cellToFit(l, w, h) : Number.POSITIVE_INFINITY)),
@@ -1118,45 +1177,63 @@ export function OrderWidget({
           );
           return legibleShare(p) > share0 ? p : plan0;
         })();
-  // Kindergarten: a row of two-group cards wider than the room (80 px cards in portrait, CPS.06's
-  // ways to make 6) stacks each card's plates, top and bottom, so the row fits at the target.
-  const shapeOfRow = {
+  // A full row can run out of width (pinned patterns), height (double frames),
+  // or space inside a card (small sets and strips).
+  const shape = {
     n,
     tray: n - fixedIds.size,
     check: checkSize ?? { w: TARGET_PX[ageMode].big + 8, h: TARGET_PX[ageMode].big + 6 },
   };
-  const tooWide = (p: Plan) => room !== null && sizeOf(shapeOfRow, p).w > room.width + 0.5;
-  const stackedLayouts = flatLayouts.map((l) => (l ? stackedPlates(l) : null));
-  const canStack =
-    ageMode === 'k' &&
-    pictures &&
-    lines.length === 0 &&
-    flatLayouts.every((l, i) => l !== null && stackedLayouts[i] !== l && l.frames.length >= 2);
-  const stackPlan = (() => {
-    if (!canStack || !tooWide(plan1)) return null;
-    const stackAspect = Math.min(
-      2.4,
-      Math.max(0.8, ...stackedLayouts.map((l) => (l ? l.width / l.height : 1))),
-    );
-    const p = planLayout(
-      {
-        ...shapeOfRow,
-        width: cardWidth(true, stackAspect),
-        target,
-        maxH: Math.round(Math.max(target * 2.2, 150)),
-        compactGain: 12,
-        score: (q, size) =>
-          Math.min(1, countedShare(q, stackedLayouts, true)) * 1e7 +
-          size.w * size.h * (q.chrome === 'compact' ? 1 : 1.15),
-        handOptional: 5e5,
-      },
-      room,
-    );
-    return tooWide(p) ? null : p;
+  const packedInset = 18;
+  const reflow = (() => {
+    if (!room || !pictures || tagRow || fracSide || lines.length) return null;
+    const size = sizeOf(shape, plan1);
+    const share = plan1 === plan0 ? share0 : legibleShare(plan1);
+    const fits = size.w <= room.width && size.h <= room.height;
+    // Counted pieces must reach the full floor. The half-pixel allowance
+    // above can leave fraction parts at 21.875 px in a short room.
+    if (fits && share >= 1) return null;
+    const variants = [...legibleVariants];
+    if (
+      flatLayouts.every(
+        (l) => l && l.frames.length >= 2 && l.frames.every((f) => f.kind === 'plate'),
+      )
+    ) {
+      variants.push(flatLayouts.map((l) => l && stackedPlates(l)));
+    }
+    const packed = pictureRows(shape, room, target);
+    if (!packed) return null;
+    const ratio = (v: (ObjectLayout | null)[]) => countedShare(packed, v, true, packedInset);
+    const layouts = variants.reduce((a, b) => (ratio(b) > ratio(a) ? b : a));
+    return fits && ratio(layouts) <= share ? null : { plan: packed, layouts };
   })();
-  const plan = stackPlan ?? plan1;
+  const plan: Plan = reflow?.plan ?? plan1;
+  // A tight tray has no space below for the kit's full-size pointer. Point into
+  // each card from the gap between rows instead. Empty boxes still use the kit.
+  const packedCard = reflow && cue?.kind === 'card' ? cue.id : null;
+  const pointer = (id: string, direction: 'up' | 'down') =>
+    id === packedCard ? (
+      <span className="ni-hand ni-invite-hand ni-ord__pointer" aria-hidden="true">
+        <HandPointerIcon direction={direction} />
+      </span>
+    ) : null;
+  const { hand: inviteHand, rootStyle: handRootStyle } = useInviteHand(
+    rootRef,
+    (root) =>
+      cue === null
+        ? null
+        : cue.kind === 'card'
+          ? (byData(root, 'card', cue.id) ?? byData(root, 'placed', cue.id) ?? null)
+          : (byData(root, 'slot-pad', String(cue.slot)) ?? null),
+    packedCard !== null ? '' : cueKey,
+    // An open box is empty: the guide points down into it ("put it here"), the whole hand inside the
+    // box, so it covers neither the cue's pebbles and arrow above it nor the tray below it.
+    cue?.kind === 'slot' ? 'inside' : undefined,
+  );
+  const columns = reflow?.plan.columns ?? n;
+  const rows = Math.ceil(n / columns);
   const legiblePlan = plan !== plan0;
-  const picW = plan.w - cardInset - fracSideW;
+  const picW = plan.w - (reflow ? packedInset : cardInset) - fracSideW;
   const picH = legiblePlan ? picHeightTight(plan.h) : picHeight(plan.h);
   /**
    * A card's path: drawn to the card's scale with every unit tick when they are ≥ 8 px apart;
@@ -1178,8 +1255,8 @@ export function OrderWidget({
     Math.min(...layouts.map((l) => (l ? cellToFit(l, picW, picH) : Number.POSITIVE_INFINITY)));
   const wrap = !lookMatters && cellOf(wrappedLayouts) > cellOf(flatLayouts);
   // A legible plan draws the way that reaches the most of the bar (the first of equals).
-  const layouts = stackPlan
-    ? stackedLayouts
+  const layouts = reflow
+    ? reflow.layouts
     : legiblePlan
       ? legibleVariants.reduce((a, b) =>
           countedShare(plan, b, true) > countedShare(plan, a, true) ? b : a,
@@ -1293,8 +1370,9 @@ export function OrderWidget({
     config.cue === 'places'
       ? Array.from({ length: n }, (_, k) => PLACE_WORDS[n - 1 - k] ?? 'ones')
       : null;
-  const compact = plan.chrome === 'compact';
-  const [cueMin, cueMax] = compact ? [14, 26] : [20, 50];
+  const short = plan.chrome === 'short';
+  const compact = plan.chrome === 'compact' || short;
+  const [cueMin, cueMax] = short ? [10, 14] : compact ? [14, 26] : [20, 50];
   const cueSizes = Array.from({ length: n }, (_, k) => {
     const f = n === 1 ? 1 : k / (n - 1);
     return Math.round(cueMin + (cueMax - cueMin) * (asc ? f : 1 - f));
@@ -1311,15 +1389,16 @@ export function OrderWidget({
     : undefined;
 
   const vars = {
-    '--n': n,
+    '--n': columns,
+    '--ord-board-gap': `${reflow?.plan.boardGap ?? CARD_GAP}px`,
     '--ord-w': `${plan.w}px`,
     '--ord-h': `${plan.h}px`,
     '--ord-gap': `${CARD_GAP}px`,
     '--ord-numeral': `${numeralPx}px`,
     '--ord-cue-cell': `${cueMax + 4}px`,
-    '--ord-pad-x': `${ROOT_PAD.x}px`,
-    '--ord-pad-y': `${ROOT_PAD.y}px`,
-    '--ord-pad-bottom': `${ROOT_PAD.y + (plan.handPad ?? 0)}px`,
+    '--ord-pad-x': `${short ? 0 : ROOT_PAD.x}px`,
+    '--ord-pad-y': `${short ? 0 : ROOT_PAD.y}px`,
+    '--ord-pad-bottom': `${(short ? 0 : ROOT_PAD.y) + (plan.handPad ?? 0)}px`,
     '--ord-gap-main': `${CHROME[plan.chrome].gap}px`,
     '--ord-board-pad': `${CHROME[plan.chrome].board.top}px ${CHROME[plan.chrome].board.x}px ${CHROME[plan.chrome].board.bottom}px`,
     '--ord-cue-gap': `${CHROME[plan.chrome].cueGap}px`,
@@ -1335,6 +1414,9 @@ export function OrderWidget({
       data-direction={config.direction}
       data-chrome={plan.chrome}
       data-check={plan.check}
+      data-reflow={reflow ? 'true' : undefined}
+      data-span={reflow && fixedIds.size > 0 ? 'true' : undefined}
+      data-wrap={rows > 1 ? 'true' : undefined}
       data-cards={pictures ? 'picture' : 'numeral'}
       data-tagged={tagRow ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
@@ -1359,35 +1441,41 @@ export function OrderWidget({
             ))}
           </div>
         ) : (
-          <div
-            className="ni-ord__cue"
-            role="img"
-            aria-label={t(asc ? 'ui.order.small-to-big' : 'ui.order.big-to-small')}
-          >
-            {cueSizes.map((size, k) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: one cue pebble per slot position
-              <span key={k} className="ni-ord__cue-cell">
-                <CuePebble size={size} />
-              </span>
-            ))}
-            <svg
-              className="ni-ord__arrow"
-              viewBox="0 0 100 12"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              focusable="false"
+          Array.from({ length: rows }, (_, row) => (
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: one cue per row
+              key={row}
+              style={rows > 1 ? { gridRow: row * 2 + 1, gridColumn: '1 / -1' } : undefined}
+              aria-hidden={row > 0 || undefined}
+              className="ni-ord__cue"
+              role="img"
+              aria-label={t(asc ? 'ui.order.small-to-big' : 'ui.order.big-to-small')}
             >
-              <path d="M2 6h98" />
-            </svg>
-            <svg
-              className="ni-ord__arrowhead"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M4 3l16 9-16 9V3Z" />
-            </svg>
-          </div>
+              {cueSizes.slice(row * columns, (row + 1) * columns).map((size, k) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: one cue pebble per slot position
+                <span key={k} className="ni-ord__cue-cell">
+                  <CuePebble size={size} />
+                </span>
+              ))}
+              <svg
+                className="ni-ord__arrow"
+                viewBox="0 0 100 12"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M2 6h98" />
+              </svg>
+              <svg
+                className="ni-ord__arrowhead"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M4 3l16 9-16 9V3Z" />
+              </svg>
+            </div>
+          ))
         )}
 
         <div className="ni-ord__slots">
@@ -1405,8 +1493,12 @@ export function OrderWidget({
                     : t('ui.widget.blank', { n: k + 1 }),
                 });
             return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: slots are positional
-              <div key={k} className="ni-ord__slot">
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: slots are positional
+                key={k}
+                className="ni-ord__slot"
+                style={rows > 1 ? { gridRow: Math.floor(k / columns) * 2 + 2 } : undefined}
+              >
                 {pad ? (
                   <div
                     {...pad}
@@ -1446,9 +1538,10 @@ export function OrderWidget({
                       places ? t(`ui.order.in.${places[k]}`, { n: itemName(it) }) : itemName(it)
                     }
                     disabled={!interactive}
-                    onClick={() => sendBack(k)}
+                    onClick={(event) => sendBack(k, event.detail === 0)}
                   >
                     {face(it)}
+                    {pointer(it.id, 'up')}
                   </button>
                 ) : null}
               </div>
@@ -1478,6 +1571,7 @@ export function OrderWidget({
                     data-flying={flight?.item.id === it.id ? 'true' : undefined}
                   >
                     {face(it)}
+                    {pointer(it.id, 'down')}
                   </div>
                 );
               })}
