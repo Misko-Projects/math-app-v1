@@ -98,6 +98,7 @@ export {
   tenFrameLayout,
   useSharedScale,
   wrapLine,
+  wrapPlates,
 } from './FitPicture';
 export { FractionEntry, type FractionEntryProps } from './FractionEntry';
 export {

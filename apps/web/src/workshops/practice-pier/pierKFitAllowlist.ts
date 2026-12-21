@@ -304,28 +304,6 @@ export interface KnownTouchDefect {
 /** How much smaller than recorded a known defect may measure before it counts as worse. */
 export const KNOWN_DEFECT_SLACK_PX = 1;
 
-/** Number-pad's kindergarten answer at 960 × 600 (a grade 1 layout kept), a follow-up's to fix. */
-const NUMBER_PAD_K = 'number-pad kindergarten answer boxes at 960 × 600 (follow-up)';
-
-/**
- * Number-pad in kindergarten mode at 960 × 600: six grade 1 to 3 questions keep their grade 1
- * layout (pictures beside the pad), and one kindergarten question's pictures leave the pad a little
- * short, so the answer box and the pad's keys are drawn at the size measured, under 80 px. Seeds 1
- * to 9, measured on this branch (number-pad is unchanged from main, so main draws the same).
- */
-const numberPadK = (
-  template: TemplateId,
-  seeds: Readonly<Record<number, number>>,
-): KnownTouchDefect[] =>
-  (['box ni-npw__blank', 'target ni-number'] as const).map((what) => ({
-    viewport: '960x600',
-    mode: 'k',
-    template,
-    what,
-    seeds,
-    owner: NUMBER_PAD_K,
-  }));
-
 /** Kindergarten trading's answer in short or narrow landscape rooms, a follow-up's to fix (#263). */
 const TRADING_K_ROOM =
   'base-ten-trade kindergarten answer step for short or narrow landscape rooms (follow-up of #263)';
@@ -373,15 +351,6 @@ const tradingK = (
   }));
 
 export const KNOWN_TOUCH_DEFECTS: readonly KnownTouchDefect[] = [
-  ...numberPadK('CNT.11.t3', { 2: 65.3, 3: 68.4, 8: 68.4, 9: 68.4 }),
-  ...numberPadK('MUL.06.t3', { 4: 78.3, 8: 78.3 }),
-  ...numberPadK('MUL.09.t1', { 9: 74.1 }),
-  ...numberPadK('MUL.17.t1', { 3: 74.1 }),
-  ...numberPadK('MUL.18.t2', { 2: 74.1, 4: 74.1, 7: 74.1 }),
-  ...numberPadK('MUL.21.t2', { 5: 69.9 }),
-  // A kindergarten template in its own mode (the pier's own sweep holds it to 80 px since #268,
-  // which found it; main measured it against 64 px).
-  ...numberPadK('CNT.06.t3', { 6: 79.1 }),
   ...tradingK('1024x640', 'MDA.03.t1', [
     ['first', 'ni-btn', NINE_64],
     ['first', 'ni-draggable', { 1: 64, 2: 74, 3: 64, 4: 74, 5: 64, 6: 74, 7: 64, 8: 74, 9: 64 }],
@@ -602,10 +571,8 @@ export function isKnownTouchDefect(
  * What does not fit yet, from a seeds 1 to 9 run (one entry per template and viewport, its worst
  * finding as measured). No kind `outside` at a landscape size: number-bond, make-set and
  * tap-count's biggest items fit since #36.
- * No size of a control, answer box or numeral is allowed here (#268): the six number-pad templates
- * once listed as kind `small` are known touch defects now (KNOWN_TOUCH_DEFECTS, each seed with its
- * size), and CNT.11.t3 and MUL.21.t2 stay below for their counted pieces only. The 800 × 1280
- * entries moved to `pierPortraitFitTracking.ts` (#260).
+ * No size of a control, answer box or numeral is allowed here (#268). The 800 × 1280 entries
+ * moved to `pierPortraitFitTracking.ts` (#260).
  */
 export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
   {
@@ -887,34 +854,5 @@ export const K_FIT_ALLOWANCES: readonly KFitAllowance[] = [
     kinds: ['floor'],
     seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     measured: 'number-line-jump: pieces drawn under their floor',
-  },
-  {
-    template: 'CNT.11.t3',
-    at: '960x600',
-    kinds: ['floor'],
-    seeds: [2, 3, 6, 8, 9],
-    measured:
-      'number-pad: box 68.4 px (ni-npw__blank); target 68.4 px (ni-number); counted 19.9 px (shell)',
-  },
-  {
-    template: 'MUL.16.t2',
-    at: '960x600',
-    kinds: ['floor'],
-    seeds: [2, 8, 9],
-    measured: 'number-pad: counted 20.4 px (pebble)',
-  },
-  {
-    template: 'MUL.21.t2',
-    at: '960x600',
-    kinds: ['floor'],
-    seeds: [5, 9],
-    measured: 'number-pad: counted 13.1 px (crab)',
-  },
-  {
-    template: 'PV.04.t5',
-    at: '960x600',
-    kinds: ['floor'],
-    seeds: [2, 5],
-    measured: 'number-pad: rod 6.9 px (ni-baseten__block--rod); rodGap 4.9 px (rod gap)',
   },
 ];

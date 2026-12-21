@@ -8,8 +8,11 @@ import { useWidgetDemo } from '../demo';
 import {
   applyPadKey,
   CheckButton,
+  cellToFit,
+  countLayout,
   ExpressionView,
   NumberPadKeys,
+  ObjectSetView,
   type PadKey,
   padValue,
   roomBox,
@@ -24,7 +27,7 @@ import {
 } from '../kit';
 import { groupDigitText } from '../numerals';
 import type { ConfigFor, WidgetProps } from '../types';
-import { ASK_GAP, MIN_ASK, planBreak, planPad, planPadRow } from './layout';
+import { ASK_GAP, fitPlates, MIN_ASK, planBreak, planPad, planPadRow } from './layout';
 import './number-pad.css';
 
 /**
@@ -258,9 +261,16 @@ export function NumberPadWidget({
   const partsRef = useRef<HTMLDivElement | null>(null);
   const allowDecimal = blanks.some((b) => b.allowDecimal);
   const rowPlan = planPadRow(room, button, ageMode, allowDecimal);
-  // The question's layout (AskMode), chosen again for every room: `fit` until it is measured under
-  // the bars, then the next mode; `best`: of the modes that missed only on a counted thing, the one
-  // that draws it largest (kept when every mode misses).
+  const stimulus = config.stimulus;
+  const countable =
+    stimulus.kind === 'groups' ||
+    stimulus.kind === 'array' ||
+    (stimulus.kind === 'objects' && stimulus.set.layout === 'circle');
+  // When the pad has already turned sideways, start with the unscaled sentence. Otherwise
+  // even a small height change during feedback flashes the undersized, single-row picture.
+  const initialMode = countable && plan.shape === '4x3' ? 'keep' : 'fit';
+  // Choose again for every room. Of the modes that missed only on a counted thing,
+  // keep the one that draws it largest if every mode misses.
   const [askTier, setAskTier] = useState<{
     mode: AskMode;
     best: { mode: AskMode; px: number } | null;
@@ -276,7 +286,7 @@ export function NumberPadWidget({
     seen?: string;
     /** Counted pieces: the largest action size the modes were judged with (`judgedBtn`). */
     btn?: { w: number; h: number };
-  }>({ mode: 'fit', best: null, final: false, w: room.w, h: room.h });
+  }>({ mode: initialMode, best: null, final: false, w: room.w, h: room.h });
   const pieces = piecesCounted(config);
   // Counted pieces are compared across modes, and the one-row pad's box is planned from the
   // action's size, which only grows once a larger cue has been seen: a new size is a new room, so
@@ -291,11 +301,14 @@ export function NumberPadWidget({
         h: Math.max(button.h, sameRoom ? (askTier.btn?.h ?? 0) : 0),
       }
     : undefined;
-  const mode: AskMode = sameRoom ? askTier.mode : 'fit';
+  const mode: AskMode = sameRoom ? askTier.mode : initialMode;
   const legible = mode !== 'fit';
   const rowed = (mode === 'row' || mode === 'beside') && rowPlan !== null;
   const beside = mode === 'beside' && rowed;
   const askBox = rowed && rowPlan ? rowPlan.ask : plan.ask;
+  const tight = countable && mode === 'keep';
+  // In the shallow strip over two rows of keys, keep counted blocks in one row.
+  const singleRow = pieces && beside && rowPlan?.shape === 'rows';
   const textMaxW = beside ? Math.max(MIN_ASK.w, askBox.w - BESIDE_PICTURE_MIN - ASK_GAP) : askBox.w;
   const maxSteps = legible ? TEXT_STEPS_LEGIBLE : TEXT_STEPS;
   const textSize = useOwnSize(textRef, mode);
@@ -303,8 +316,11 @@ export function NumberPadWidget({
   const tierKey = `${room.w}x${room.h}:${mode}`;
   // The text's numerals step down while the text is wider than the question's box (a new room
   // starts from the full size): the blanks keep their target size, only the numerals shrink.
-  const [textTier, setTextTier] = useState({ step: 0, key: tierKey });
-  const textStep = textTier.key === tierKey ? textTier.step : 0;
+  // At 72 px a filled blank grows taller than an 80 px target. Start one step down
+  // on a tight card so typing never takes a row of shells below its floor.
+  const firstStep = tight ? 1 : 0;
+  const [textTier, setTextTier] = useState({ step: firstStep, key: tierKey });
+  const textStep = textTier.key === tierKey ? textTier.step : firstStep;
   // A sentence still too wide at 32 px: two rows (`planBreak`), or none fits (`at` -1).
   const [breakTier, setBreakTier] = useState<{ at: number; indent: number; key: string } | null>(
     null,
@@ -634,6 +650,7 @@ export function NumberPadWidget({
         : blanks.length === 1
           ? t('ui.widget.answer')
           : t('ui.widget.blank', { n: i + 1 });
+    const width = `${blankEm(blanks[i]?.maxDigits ?? 1, group)}em`;
     const prefix = config.unit ? UNIT_PREFIX[config.unit] : undefined;
     const suffix = config.unit ? UNIT_SUFFIX[config.unit] : undefined;
     return (
@@ -650,7 +667,7 @@ export function NumberPadWidget({
             .join(' ')}
           data-size="lg"
           // Same width empty or full, sized for the blank's digits (no jump as the child types).
-          style={{ minWidth: `${blankEm(blanks[i]?.maxDigits ?? 1, group)}em` }}
+          style={{ minWidth: countable || pieces ? `max(var(--target-min), ${width})` : width }}
           data-state={isActive ? 'active' : 'idle'}
           data-empty={text === '' ? 'true' : undefined}
           data-blank={id}
@@ -670,7 +687,6 @@ export function NumberPadWidget({
     );
   };
 
-  const stimulus = config.stimulus;
   const expressionInStimulus = stimulus.kind === 'expression';
   const expression = config.expression;
   const blankIdsInText = new Set([
@@ -712,47 +728,59 @@ export function NumberPadWidget({
       : { w: askBox.w, h: askBox.h - (hasText ? textH + ASK_PART_GAP : 0) };
   // The column algorithm's answer row shows the digits as they are typed (#17 slice 7a).
   const pvAnswer = stimulus.kind === 'pv-chart' && stimulus.op ? (texts[0] ?? '') : undefined;
-  const picture =
-    stimulus.kind === 'none' ? null : !legible && stimulus.kind === 'rectangles' ? (
-      // Rectangles (#239) are drawn small and not to scale: they grow to fill the picture's card.
-      <Scaled maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} maxScale={RECT_MAX_SCALE}>
-        <StimulusView spec={stimulus} maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} />
-      </Scaled>
-    ) : !legible ? (
+  // Fit the cells directly to the space left by the unscaled sentence, allowing for the
+  // compact picture card's 6 px padding and 3 px border on each side.
+  const layout = tight ? countLayout(stimulus) : null;
+  const inside = { w: pictureBox.w - 18, h: pictureBox.h - 18 };
+  const fitted = layout && stimulus.kind === 'groups' ? fitPlates(layout, inside) : layout;
+  const picture = fitted ? (
+    <div className="ni-stimulus" data-kind={stimulus.kind}>
+      <ObjectSetView
+        layout={fitted}
+        cell={cellToFit(fitted, inside.w, inside.h)}
+        label={t('ui.widget.picture')}
+      />
+    </div>
+  ) : stimulus.kind === 'none' ? null : !legible && stimulus.kind === 'rectangles' ? (
+    // Rectangles (#239) are drawn small and not to scale: they grow to fill the picture's card.
+    <Scaled maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} maxScale={RECT_MAX_SCALE}>
+      <StimulusView spec={stimulus} maxWidth={Math.min(640, plan.ask.w)} maxHeight={pictureH} />
+    </Scaled>
+  ) : !legible ? (
+    <StimulusView
+      spec={stimulus}
+      maxWidth={Math.min(640, plan.ask.w)}
+      maxHeight={pictureH}
+      pvAnswer={pvAnswer}
+      renderBlank={expressionInStimulus ? renderBlank : undefined}
+      barSteps={false}
+    />
+  ) : expressionInStimulus ? (
+    // A sentence given as the stimulus is the sentence: never scaled.
+    <StimulusView
+      spec={stimulus}
+      maxWidth={askBox.w}
+      maxHeight={askBox.h}
+      renderBlank={renderBlank}
+    />
+  ) : (
+    <Scaled
+      maxWidth={Math.max(1, pictureBox.w)}
+      maxHeight={Math.max(1, pictureBox.h)}
+      // Rectangles grow here too, where the room allows.
+      maxScale={stimulus.kind === 'rectangles' ? RECT_MAX_SCALE : 1}
+    >
       <StimulusView
         spec={stimulus}
-        maxWidth={Math.min(640, plan.ask.w)}
-        maxHeight={pictureH}
+        maxWidth={Math.max(MIN_PICTURE_H, pictureBox.w)}
+        maxHeight={Math.max(MIN_PICTURE_H, pictureBox.h)}
+        // Counted pieces beside the answer: flats in rows of four, the rods under them.
+        baseTenRows={pieces && beside && !singleRow}
         pvAnswer={pvAnswer}
-        renderBlank={expressionInStimulus ? renderBlank : undefined}
         barSteps={false}
       />
-    ) : expressionInStimulus ? (
-      // A sentence given as the stimulus is the sentence: never scaled.
-      <StimulusView
-        spec={stimulus}
-        maxWidth={askBox.w}
-        maxHeight={askBox.h}
-        renderBlank={renderBlank}
-      />
-    ) : (
-      <Scaled
-        maxWidth={Math.max(1, pictureBox.w)}
-        maxHeight={Math.max(1, pictureBox.h)}
-        // Rectangles grow here too, where the room allows.
-        maxScale={stimulus.kind === 'rectangles' ? RECT_MAX_SCALE : 1}
-      >
-        <StimulusView
-          spec={stimulus}
-          maxWidth={Math.max(MIN_PICTURE_H, pictureBox.w)}
-          maxHeight={Math.max(MIN_PICTURE_H, pictureBox.h)}
-          // Counted pieces beside the answer: flats in rows of four, the rods under them.
-          baseTenRows={pieces && beside}
-          pvAnswer={pvAnswer}
-          barSteps={false}
-        />
-      </Scaled>
-    );
+    </Scaled>
+  );
   const parts = (
     <div ref={partsRef} className="ni-npw__parts" data-beside={beside ? 'true' : undefined}>
       {picture ? (
@@ -795,6 +823,9 @@ export function NumberPadWidget({
       data-pad={rowed ? 'row' : undefined}
       data-pad-shape={rowed && rowPlan ? rowPlan.shape : undefined}
       data-ask={mode}
+      data-count={
+        tight ? 'tight' : singleRow ? 'blocks' : countable || pieces ? 'normal' : undefined
+      }
       data-pic={picByKeys ? 'keys' : undefined}
       style={
         picByKeys

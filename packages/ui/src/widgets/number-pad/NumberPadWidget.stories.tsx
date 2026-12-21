@@ -669,6 +669,46 @@ export const LegibleSentenceKeepsFocus: Story = {
   },
 };
 
+/** Count four plates of five in the tightest landscape card, with a full three-digit try. */
+export const CountAndCorrectK: Story = {
+  globals: { ageMode: 'k' },
+  args: {
+    config: {
+      format: 'number-pad',
+      stimulus: { kind: 'groups', groups: 4, perGroup: 5, sprite: 'shell' },
+      expression: {
+        tokens: [
+          { t: 'num', v: 5 },
+          { t: 'num', v: 10 },
+          { t: 'num', v: 15 },
+          { t: 'blank', id: 'n' },
+        ],
+      },
+      blanks: [{ id: 'n', maxDigits: 3 }],
+    },
+    tier: 'pictorial',
+  },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await settledAsk(root);
+    for (const digit of '208') await userEvent.click(key(root, digit));
+    await expect(root.querySelector('.ni-npw__blank')).toHaveTextContent('208');
+    await expectAreaFit(canvasElement, areaFit(root, 'k', 'number-pad count K'));
+    await userEvent.click(key(root, 'back'));
+    await expect(root.querySelector('.ni-npw__blank')).toHaveTextContent('20');
+    await expect(root.querySelectorAll('[data-kind="plate"]')).toHaveLength(4);
+    const shells = root.querySelectorAll('.ni-sprite');
+    await expect(shells).toHaveLength(20);
+    for (const shell of shells) {
+      const { width, height } = shell.getBoundingClientRect();
+      await expect(Math.min(width, height)).toBeGreaterThanOrEqual(22);
+    }
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'number', value: 20 });
+  },
+};
+
 /** The tablet area (1226 × 493) in K: the 3 × 4 pad of big keys, Check beside it. */
 export const TabletK: Story = {
   globals: { ageMode: 'k' },
