@@ -183,7 +183,7 @@ const askFit = (root: HTMLElement, ageMode: 'k' | 'g1-up', story: string) => {
     ageMode,
     story,
     controls: {
-      answer: all(root, '.ni-entry button, .ni-stepper button'),
+      answer: all(root, '.ni-entry button:not(.ni-steps button), .ni-stepper button'),
       ...(back ? { back: [back] } : {}),
       check: [stepButton(root, 'check')],
     },
@@ -632,6 +632,27 @@ export const SplitAsk: Story = {
     await userEvent.click(stepButton(root, 'check'));
     await expect(args.onResponse).toHaveBeenCalledWith(
       state({ rows: 3, cols: 7, split: 5, value: 21 }),
+    );
+  },
+};
+
+/** The minimum story room (852 × 319 inside) still holds the picture with the total typed. */
+export const WideSplitKindergarten: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: { ...split, rows: 9, cols: 9, maxRows: 10, maxCols: 10 } },
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await press(root, 'right', 4);
+    await expectShown(root, 9, 9);
+    await goNext(root);
+    await expectShown(root, 9, 9);
+    await enterNumber(root, 81);
+    await expectAreaFit(canvasElement, askFit(root, 'k', 'array-build K wide split'));
+    await expectCountable(q(root, '.ni-abw__picture'));
+    await expect(q(root, '.ni-abw__line')).toHaveAttribute('data-split', '4');
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith(
+      state({ rows: 9, cols: 9, split: 4, value: 81 }),
     );
   },
 };

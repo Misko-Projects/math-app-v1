@@ -12,10 +12,12 @@ import { type AgeMode, MIN_TARGET_PX } from '../../tokens/tokens';
 import { overflow, type Size } from '../kit/arrange';
 import { ITEM_DRAW_SCALE, MIN_ITEM_PX } from '../kit/fives';
 import { padBox, panelBox, planWork, type WorkPlan } from '../kit/gridWork';
-import { type EntryLayout, entryGroups, entrySize } from '../kit/NumberEntry';
+import { type EntryLayout, entryGroups, entrySize, padParts } from '../kit/NumberEntry';
 import {
   ACT_GAP_X,
+  ACT_GAP_Y,
   type AskPlan,
+  actionsSize,
   buildRoom,
   planAsk,
   STEP_GAP,
@@ -154,12 +156,14 @@ const pictureScoreFor = (c: ArrayShape, ageMode: AgeMode) => (box: Size) => {
 /** The ask step's actions: Back and Check after a split, Check alone for a picture to read. */
 const askActions = (mode: ArrayMode): 1 | 2 => (mode === 'read' ? 1 : 2);
 
+/** Three digits and a caret at 48 px plus the slate's border and padding (array-build.css). */
+export const SLATE_WIDTH = 120;
+type ArrayAskPlan = AskPlan & { narrowSlate?: boolean };
+
 /**
- * The ask step: the answer control at full size, and the array as large as the rest allows. For
- * answers past STEPPER_MAX, after every other answer control, the kit's short pad (`shortPad`,
- * #266): at 960 × 600 in kindergarten the full pad and the actions filled the room and left no
- * picture of the array at all; with the short pad the array is drawn at or above its floor.
- * Wherever an earlier control leaves a legible picture, the plan is the one before.
+ * Keep the kit's entry where it leaves a readable picture. In short kindergarten rooms the 4 × 3
+ * pad with Back and Check under the regular three-digit slate leaves only 245 px at 960 × 600.
+ * Use the same controls with the smaller slate: 342 px remain, enough even for a 10 × 10 split.
  */
 export function askPlanFor(
   c: ArrayShape,
@@ -167,8 +171,8 @@ export function askPlanFor(
   room: Size,
   button: Size,
   ageMode: AgeMode,
-): AskPlan {
-  return planAsk({
+): ArrayAskPlan {
+  const standard = planAsk({
     ageMode,
     max,
     button,
@@ -179,6 +183,23 @@ export function askPlanFor(
     shortPad: max > STEPPER_MAX,
     pictureScore: pictureScoreFor(c, ageMode),
   });
+  if (standard.picture || ageMode !== 'k' || max <= STEPPER_MAX) return standard;
+
+  const pad = padParts(max, true, ageMode, '4x3');
+  const acts = actionsSize(button, askActions(c.mode), 'column');
+  const height = Math.max(pad.keys.h, MIN_TARGET_PX[ageMode] + ACT_GAP_Y + acts.h);
+  const width = Math.max(SLATE_WIDTH, acts.w) + pad.gap + pad.keys.w;
+  const picture = { w: room.w - width - STEP_GAP, h: room.h };
+  if (height > room.h || !picturePlan(c, picture, ageMode).fits) return standard;
+  return {
+    arrangement: 'row',
+    entry: shortPad('4x3', 'beside', true),
+    stepper: false,
+    act: 'aside',
+    narrowSlate: true,
+    picture,
+    fits: true,
+  };
 }
 
 // ---------- portrait: one column (06 §1; #266) ----------
@@ -415,12 +436,28 @@ export function plansFor(
   button: Size,
   ageMode: AgeMode,
   portrait: boolean,
-): { plan: WorkPlan; askPlan: AskPlan } {
+  awaitingCheck = true,
+): { plan: WorkPlan; askPlan: ArrayAskPlan } {
+  // Next adds 6 px to the kindergarten header. If it would force a narrow slate, use that
+  // arrangement from the first digit so the picture and keys never trade sides on acceptance.
+  const ask = portrait ? portraitAskPlan : askPlanFor;
+  let askPlan: ArrayAskPlan = ask(c, answerMax, room, button, ageMode);
+  if (
+    !portrait &&
+    ageMode === 'k' &&
+    awaitingCheck &&
+    !builds(c.mode) &&
+    askPlan.picture &&
+    !askPlan.narrowSlate
+  ) {
+    const accepted = askPlanFor(c, answerMax, { ...room, h: room.h - 6 }, button, ageMode);
+    if (accepted.narrowSlate) askPlan = accepted;
+  }
   return {
     plan: portrait
       ? portraitWorkPlan(c, room, button, ageMode)
       : workPlan(c, buildRoom(room, button), ageMode),
-    askPlan: (portrait ? portraitAskPlan : askPlanFor)(c, answerMax, room, button, ageMode),
+    askPlan,
   };
 }
 

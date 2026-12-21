@@ -8,7 +8,6 @@ import {
   askPlanFor,
   barReserve,
   boardCells,
-  builds,
   chooseRoom,
   columnX,
   cornerPath,
@@ -85,9 +84,6 @@ describe('array-build layout in the smallest area (906 × 373)', () => {
               { maxRows: rows, maxCols: cols },
               { maxRows: ARRAY_SIDE_MAX, maxCols: ARRAY_SIDE_MAX },
             ]) {
-              // The kit's number pad at kindergarten size does not fit this area (a known kit
-              // limit); kindergarten sizes are checked where the tray or the stepper answers.
-              if (ageMode === 'k' && arrayAnswerMax(board) > 20) continue;
               const c: ArrayShape = { mode, ...board, rows, cols };
               const what = `${mode} ${rows} × ${cols} of ${board.maxRows} × ${board.maxCols} ${ageMode}`;
               const plan = askPlanFor(c, arrayAnswerMax(board), ROOM, BUTTON[ageMode], ageMode);
@@ -207,7 +203,7 @@ describe('array-build layout in portrait (800 × 1280, #266)', () => {
 describe('array-build: the reserve never costs a layout the room holds (#266 review)', () => {
   // MUL.07.t2's largest split, 9 × 9 on its 10 × 10 board, answered in kindergarten at 960 × 610:
   // the pier leaves the widget 858 × 376 on the answer step. Landscape now keeps no reserve, so the
-  // rule is checked with kindergarten's 8 px (its portrait reserve), which this room cannot spare.
+  // rule is checked with kindergarten's 8 px (its portrait reserve), and a shorter room at the new slate threshold.
   const KEPT = 8;
   const split: ArrayShape = { mode: 'split', maxRows: 10, maxCols: 10, rows: 9, cols: 9 };
   const max = arrayAnswerMax({ maxRows: 10, maxCols: 10 });
@@ -219,10 +215,10 @@ describe('array-build: the reserve never costs a layout the room holds (#266 rev
   const fits = (r: { w: number; h: number }) => plansFit('split', plans(r));
 
   it('the measured room is planned when the kept one would leave no picture', () => {
-    const room = { w: 858, h: 376 };
+    const room = { w: 858, h: 319 };
     const reserve = KEPT;
     expect(barReserve(false, true)).toBe(KEPT);
-    expect(fits({ w: 858, h: 376 - reserve }), 'the kept room leaves no picture').toBe(false);
+    expect(fits({ w: 858, h: room.h - reserve }), 'the kept room leaves no picture').toBe(false);
     const chosen = chooseRoom(null, room, reserve, fits);
     expect(chosen).toEqual(room);
     expect(plans(chosen).askPlan.picture).not.toBeNull();
@@ -386,11 +382,11 @@ describe("array-build: the issue's sequence at plan level, within 12 px of each 
     const reserve = barReserve(textLabels, portrait);
     const max = arrayAnswerMax(c);
     const rooms = new Map<number, { w: number; h: number }>();
-    const plan = (x: { w: number; h: number }) => {
-      const key = `${SHAPES.indexOf(c)} ${ageMode} ${portrait} ${button.w} ${button.h} ${x.w} ${x.h}`;
+    const plan = (x: { w: number; h: number }, awaitingCheck = true) => {
+      const key = `${awaitingCheck} ${SHAPES.indexOf(c)} ${ageMode} ${portrait} ${button.w} ${button.h} ${x.w} ${x.h}`;
       let got = planned.get(key);
       if (!got) {
-        const p = plansFor(c, max, x, button, ageMode, portrait);
+        const p = plansFor(c, max, x, button, ageMode, portrait, awaitingCheck);
         const pic = p.askPlan.picture ? picturePlan(c, p.askPlan.picture, ageMode) : null;
         got = {
           fits: plansFit(c.mode, p),
@@ -402,16 +398,16 @@ describe("array-build: the issue's sequence at plan level, within 12 px of each 
       }
       return got;
     };
-    const at = (r: { w: number; h: number }) => {
+    const at = (r: { w: number; h: number }, awaitingCheck = true) => {
       const kept = chooseRoom(rooms.get(r.w) ?? null, r, reserve, (x) => plan(x).fits);
       rememberRoom(rooms, kept);
-      return plan(kept);
+      return plan(kept, awaitingCheck);
     };
     const start = at(room);
     const kept = at(room);
     const hinted = at({ w: room.w, h: room.h - hint });
     const rebuilt = at({ w: room.w, h: room.h - hint });
-    const accepted = at({ w: room.w, h: room.h - (ageMode === 'k' ? 6 : 0) });
+    const accepted = at({ w: room.w, h: room.h - (ageMode === 'k' ? 6 : 0) }, false);
     return { portrait, start, steady: { kept, hinted, rebuilt }, accepted };
   };
 
@@ -439,14 +435,13 @@ describe("array-build: the issue's sequence at plan level, within 12 px of each 
                 }
                 if (ageMode === 'k' && !portrait) {
                   // As on main: a fresh plan for the room the taller bar leaves. The board is
-                  // never larger and loses at most the 6 px shared among its rows. A board to
-                  // build keeps its fit; an answer step whose picture needed those 6 px loses it
-                  // there, as on main (main's plan for the same rooms is the same).
+                  // never larger and loses at most the 6 px shared among its rows. A board or
+                  // answer picture that fit before Next must still be drawn after it.
                   const lost = r.start.cell - r.accepted.cell;
                   if (lost < 0 || lost > Math.ceil(6 / boardCells(c).rows)) {
                     wrong.push(`${what}: accepted pitch ${r.start.cell} to ${r.accepted.cell}`);
                   }
-                  if (builds(c.mode) && r.start.fits && !r.accepted.fits) {
+                  if (r.start.fits && !r.accepted.fits) {
                     wrong.push(`${what}: accepted no longer fits`);
                   }
                   if (!same(r.accepted, r.start)) replanned += 1;
