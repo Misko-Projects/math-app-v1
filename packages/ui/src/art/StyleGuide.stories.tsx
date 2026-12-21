@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { CSSProperties, ReactNode } from 'react';
 import { expect } from 'storybook/test';
+import { opaqueHex } from '../test-support/storyHelpers';
 import {
+  contrastRatio,
   type Lighting,
   litColor,
   PALETTE,
@@ -11,6 +13,15 @@ import {
 import { ArtSvg } from './core/ArtSvg';
 import { ART_CONTRAST_PAIRS, feltPairRatio as pairRatio } from './core/contrast';
 import { paint, SHADE_OF } from './core/paint';
+import {
+  EDGE_CASES,
+  EdgeExamples,
+  GROUNDS,
+  GrainOrder,
+  GroundExamples,
+  TypeExamples,
+} from './gallery/FeltGuide';
+import { contrastOverGrain, loadGrain } from './gallery/grainContrast';
 import { RoadStone } from './island/RoadStone';
 import { TerrainTile } from './island/TerrainTile';
 
@@ -233,10 +244,10 @@ export const StyleGuide: Story = {
           Number Island art
         </h1>
         <p style={{ margin: 0, maxWidth: 760 }}>
-          Felt &amp; Stitch: cut felt pieces with soft rounded shapes, a running stitch, no
-          outlines, no highlights and no shadow ovals. No gradients. All art is SVG React components
-          in <code>packages/ui/src/art</code>, painted only with the design tokens, so day and
-          sunset share one palette.
+          Felt &amp; Stitch: cut felt pieces with soft rounded shapes and a running stitch. No drawn
+          outlines, no gloss highlights and no shadow ovals. All art is SVG React components in{' '}
+          <code>packages/ui/src/art</code>, painted only with the design tokens, so day and sunset
+          share one palette.
         </p>
       </header>
 
@@ -267,6 +278,33 @@ export const StyleGuide: Story = {
         </div>
       </Section>
 
+      <Section title="When a piece gets an edge">
+        <p style={{ margin: 0 }}>
+          Start with none, and never use black. An edge is there because a child must read the
+          piece, because it is a control, because it shows a state, or because scenery would melt
+          into its neighbour.
+        </p>
+        <EdgeExamples />
+      </Section>
+
+      <Section title="Grain stays off the numerals">
+        <p style={{ margin: 0 }}>
+          Grain belongs to the felt. The numeral is drawn last in one solid colour: nothing is
+          blended over it and no stitch crosses it. Small numbered pieces, such as road stones, have
+          no grain at all.
+        </p>
+        <GrainOrder />
+      </Section>
+
+      <Section title="Numerals and controls by day, on dark felt and at sunset">
+        <p style={{ margin: 0 }}>
+          The real components, each with its contrast on its own face. All need ≥ 4.5:1 (06 §7).
+          There is no dark theme: dark is a felt ground, such as Lantern Grove&rsquo;s night. A
+          numeral keeps its light face there, or is cloud or foam straight on the dark felt.
+        </p>
+        <GroundExamples />
+      </Section>
+
       <Section title="Lighting: day and sunset">
         <p style={{ margin: 0 }}>
           A scene marked <code>data-lighting="sunset"</code> warms only the environment colours.
@@ -280,8 +318,8 @@ export const StyleGuide: Story = {
 
       <Section title="Numerals, rings and icons: contrast (06 §7)">
         <p style={{ margin: 0 }}>
-          Numerals and controls need ≥ 4.5:1 and icons, rings and outlines ≥ 3:1, by day and at
-          sunset. Numerals use Baloo 2 ExtraBold; math numerals are ≥ 32 px.
+          The island&rsquo;s own marks. Numerals and controls need ≥ 4.5:1 and icons, rings and
+          state outlines ≥ 3:1, by day and at sunset.
         </p>
         <ContrastTable />
       </Section>
@@ -320,14 +358,7 @@ export const StyleGuide: Story = {
       </Section>
 
       <Section title="Typography">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'baseline' }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 56 }}>
-            0 1 2 3 4 5 6 7 8 9
-          </span>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 24 }}>
-            Andika for child text: a g (single-storey)
-          </span>
-        </div>
+        <TypeExamples />
       </Section>
 
       <Section title="Originality (05 §1)">
@@ -371,6 +402,59 @@ export const StyleGuide: Story = {
         rows.set(top, (rows.get(top) ?? 0) + 1);
       }
       await expect(new Set(rows.values()).size).toBe(1);
+    }
+    // Each edge example is as strong as its case allows, and no stronger.
+    for (const c of EDGE_CASES) {
+      await expect(c.ratio, `${c.id} edge`).toBeGreaterThanOrEqual(c.min);
+      await expect(c.ratio, `${c.id} edge`).toBeLessThanOrEqual(c.max);
+    }
+    // The numerals and controls as drawn: the colours on screen are the pair the caption names, and
+    // they hold 4.5:1 flat and with the grain blended in (05 §11, "Grain and numerals").
+    const grain = await loadGrain();
+    for (const g of GROUNDS) {
+      const panel = canvasElement.querySelector<HTMLElement>(`[data-ground="${g.id}"]`);
+      if (!panel) throw new Error(`No ${g.id} ground`);
+      const words = panel.querySelector<HTMLElement>('[data-ground-words]');
+      const onGround = contrastOverGrain(
+        opaqueHex(getComputedStyle(words as HTMLElement).color),
+        opaqueHex(getComputedStyle(panel).backgroundColor),
+        grain,
+      );
+      await expect(onGround.p99, `words on the ${g.id} ground`).toBeGreaterThanOrEqual(4.5);
+      for (const s of g.samples) {
+        const what = `${s.name} on the ${g.id} ground`;
+        const box = panel.querySelector(`[data-sample="${s.id}"]`);
+        const mark = box?.querySelector(s.mark);
+        const face = box?.querySelector(s.face);
+        if (!mark || !face) throw new Error(`${what}: nothing drawn`);
+        const fg = opaqueHex(getComputedStyle(mark).getPropertyValue(s.markPaint));
+        const bg = opaqueHex(getComputedStyle(face).getPropertyValue(s.facePaint));
+        await expect([fg, bg], what).toEqual([PALETTE[s.fg], PALETTE[s.bg]]);
+        await expect(contrastRatio(fg, bg), what).toBeGreaterThanOrEqual(4.5);
+        if (!s.grained) continue;
+        const felt = contrastOverGrain(fg, bg, grain);
+        const held = s.kind === 'numeral' ? felt.p99 : felt.mean;
+        await expect(held, `${what}, with grain`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    // The numeral is the last layer of its piece, over the grain and the stitch.
+    const layered = canvasElement.querySelector(
+      '[data-testid="grain-order"] figure:last-child svg',
+    );
+    await expect(layered?.querySelector('.ni-felt-grain')).not.toBeNull();
+    await expect(layered?.lastElementChild?.tagName).toBe('text');
+    // One job per font: text to read is Andika; headings and numerals are Baloo 2.
+    for (const [type, font] of [
+      ['instruction', 'Andika'],
+      ['letters', 'Andika'],
+      ['heading', 'Baloo 2'],
+      ['numerals', 'Baloo 2'],
+    ] as const) {
+      const el = canvasElement.querySelector(`[data-type="${type}"]`) as Element;
+      const { fontFamily, fontWeight, fontSize } = getComputedStyle(el);
+      await expect(fontFamily.replaceAll('"', '').split(',')[0], type).toBe(font);
+      await document.fonts.ready;
+      await expect(document.fonts.check(`${fontWeight} ${fontSize} "${font}"`), font).toBe(true);
     }
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },

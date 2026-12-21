@@ -4,6 +4,7 @@ import {
   clearSpies,
   expectTargetGaps,
   expectTargetSize,
+  opaqueHex,
   spyAudio,
 } from '../test-support/storyHelpers';
 import { contrastRatio } from '../tokens/tokens';
@@ -165,15 +166,6 @@ function StatesGrid() {
       </div>
     </div>
   );
-}
-
-function opaqueHex(rgb: string) {
-  const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(rgb);
-  if (!match) throw new Error(`Expected an opaque RGB colour, got ${rgb}`);
-  return `#${match
-    .slice(1)
-    .map((v) => Number(v).toString(16).padStart(2, '0'))
-    .join('')}`;
 }
 
 async function checkStates(canvasElement: HTMLElement, ageMode: 'k' | 'g1-up') {

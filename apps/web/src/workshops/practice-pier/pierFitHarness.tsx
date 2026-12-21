@@ -291,7 +291,7 @@ export function show(
           placementBoxes === undefined ? undefined : (
             <IconButton
               label="ui.placement.skip"
-              icon={<icons.SproutIcon tone="navy" />}
+              icon={<icons.SproutIcon tone="ink" />}
               tone="wood"
               speak="never"
               caption={false}

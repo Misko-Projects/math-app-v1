@@ -342,7 +342,7 @@ function PagePill({
       onClick={() => onStep(d)}
       aria-label={text(d < 0 ? 'ui.book.prev' : 'ui.book.next')}
       data-testid={d < 0 ? 'book-prev' : 'book-next'}
-      className="flex size-[var(--target-icon)] items-center justify-center text-cloud focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-ink enabled:active:brightness-95 disabled:opacity-30"
+      className="flex size-[var(--target-icon)] items-center justify-center text-ink focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-ink enabled:active:brightness-95 disabled:opacity-30"
     >
       <Chevron back={d < 0} />
     </button>
@@ -464,7 +464,7 @@ function Page({
                 <IconButton
                   label="ui.book.listen"
                   labelVars={{ name: resident.name }}
-                  icon={<icons.SpeakerIcon tone="navy" />}
+                  icon={<icons.SpeakerIcon tone="ink" />}
                   tone="wood"
                   speak="never"
                   onPress={listen}

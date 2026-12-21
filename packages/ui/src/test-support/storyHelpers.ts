@@ -178,3 +178,13 @@ export async function pointerDrag(
   over.dispatchEvent(new PointerEvent('pointerup', init(to.x, to.y, 0)));
   await nextFrame();
 }
+
+/** A computed opaque colour ("rgb(…)") as #rrggbb; anything see-through throws. */
+export function opaqueHex(rgb: string): string {
+  const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(rgb);
+  if (!match) throw new Error(`Expected an opaque RGB colour, got ${rgb}`);
+  return `#${match
+    .slice(1)
+    .map((v) => Number(v).toString(16).padStart(2, '0'))
+    .join('')}`;
+}

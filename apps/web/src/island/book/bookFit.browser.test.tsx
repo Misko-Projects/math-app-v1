@@ -7,12 +7,13 @@
 //   Ten Turtles stay rows of five;
 // - a not-yet-met tile's cue picture is drawn at least 44 px tall (a road stone 44 px across);
 // - all 43 pages, met and not met: nothing outside the screen, no scrolling, the controls at
-//   target size, and in a met page's patches the pictures keep 12 px clear of the patch's border.
+//   target size, and in a met page's patches the pictures keep 12 px clear of the patch's border;
+// - an enabled page arrow and the listen speaker are ≥ 4.5:1 on their wood (06 §7).
 //
 // Allowances: none. Runs in `stories (fit K)` (ci.yml FIT_K): "the Collection Book fits at".
 
 import type { IslandState } from '@number-island/shared';
-import { type AgeMode, inkBox, planLine, UiProvider } from '@number-island/ui';
+import { type AgeMode, contrastRatio, inkBox, planLine, UiProvider } from '@number-island/ui';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -101,6 +102,35 @@ function screenProblems(what: string, ageMode: AgeMode): string[] {
       out.push(
         `${what}: ${el.dataset.testid ?? 'button'} ${Math.round(r.width)}×${Math.round(r.height)} < ${t}`,
       );
+  }
+  return out;
+}
+
+const hex = (rgb: string) =>
+  `#${(rgb.match(/\d+/g) ?? [])
+    .slice(0, 3)
+    .map((v) => Number(v).toString(16).padStart(2, '0'))
+    .join('')}`;
+
+/** The page's enabled wood controls whose glyph, as drawn, is under 4.5:1 on its face (06 §7). */
+function glyphProblems(what: string): string[] {
+  const out: string[] = [];
+  for (const id of ['book-prev', 'book-next', 'book-listen']) {
+    const button = document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+    if (!button || button.disabled) continue;
+    const glyph = button.querySelector('svg path');
+    let face: Element | null = button;
+    while (face && getComputedStyle(face).backgroundColor === 'rgba(0, 0, 0, 0)')
+      face = face.parentElement;
+    if (!glyph || !face) {
+      out.push(`${what}: ${id} has no glyph or face`);
+      continue;
+    }
+    const ratio = contrastRatio(
+      hex(getComputedStyle(glyph).stroke),
+      hex(getComputedStyle(face).backgroundColor),
+    );
+    if (ratio < 4.5) out.push(`${what}: ${id} glyph ${ratio.toFixed(2)}:1`);
   }
   return out;
 }
@@ -228,7 +258,7 @@ describe('the Collection Book fits at', () => {
             const shown = document.querySelector<HTMLElement>('[data-testid="book-page"]');
             if (shown?.dataset.resident !== order[i]?.id)
               failing.push(`${pw}: shows ${shown?.dataset.resident}`);
-            failing.push(...screenProblems(pw, ageMode), ...pageProblems(pw));
+            failing.push(...screenProblems(pw, ageMode), ...pageProblems(pw), ...glyphProblems(pw));
             const prev = document.querySelector<HTMLButtonElement>('[data-testid="book-prev"]');
             const next = document.querySelector<HTMLButtonElement>('[data-testid="book-next"]');
             if ((i === 0) !== prev?.disabled)

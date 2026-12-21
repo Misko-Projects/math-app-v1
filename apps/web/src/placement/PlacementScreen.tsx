@@ -420,7 +420,7 @@ export function ProbeView({
         action={
           <IconButton
             label="ui.placement.skip"
-            icon={<icons.SproutIcon tone="navy" />}
+            icon={<icons.SproutIcon tone="ink" />}
             tone="wood"
             speak="never"
             caption={false}
@@ -654,7 +654,7 @@ function StoryScreen({
             // the same key answers "I haven't learned this").
             <IconButton
               label={follow}
-              icon={<icons.SproutIcon tone="navy" />}
+              icon={<icons.SproutIcon tone="ink" />}
               tone="wood"
               speak="always"
               caption={false}
