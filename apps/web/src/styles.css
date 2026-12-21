@@ -45,6 +45,45 @@
   }
 }
 
+/* 06 §7. The existing words double as the caption where possible. Otherwise the line sits
+ * over the progress strip, out of the widget's layout and out of the touch and focus order. */
+[data-captioned] {
+  text-decoration: underline 0.1em var(--color-sea-deep);
+  text-underline-offset: 0.16em;
+}
+.ni-narration {
+  position: fixed;
+  inset: auto 16px max(6px, env(safe-area-inset-bottom));
+  z-index: 100;
+  pointer-events: none;
+  width: fit-content;
+  max-width: min(64rem, calc(100vw - 32px));
+  margin: 0 auto;
+  border: 2px solid var(--color-paper);
+  border-radius: 18px;
+  padding: 5px 20px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  box-shadow: var(--shadow-ledge);
+  font-size: clamp(18px, 1.7vw, 22px);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.ni-narration:empty {
+  display: none;
+}
+/* On the island leave the request column and the buttons along the shore clear. */
+.ni-narration:has(~ .ni-home):not(:has(~ * dialog[open])) {
+  right: calc(clamp(296px, 26vw, 352px) + 48px);
+  bottom: 140px;
+}
+.ni-narration:has(~ * dialog[open]) {
+  top: max(6px, env(safe-area-inset-top));
+  bottom: auto;
+}
+
 /* SVG parts animate around their own box (CSS transform-origin defaults to the SVG origin). */
 .scene-part {
   transform-box: fill-box;

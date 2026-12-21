@@ -139,6 +139,7 @@ describe('planPhrases (07 §2 phrases mode)', () => {
       ['glim:num.7.end#0', 'glim:num.7#0', 'num.7.end#0', 'num.7#0'],
     ]);
     expect(plan.spoken).toBe('You have seven');
+    expect(plan.text).toBe('You have 7');
   });
 
   it('drops unknown phrase ids with a problem and keeps the rest', () => {

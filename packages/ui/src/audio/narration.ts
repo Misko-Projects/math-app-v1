@@ -110,6 +110,8 @@ export function planLine(
 export function planPhrases(narration: NarrationJson, parts: readonly PhrasePart[]): LinePlan {
   const problems: string[] = [];
   const words: string[] = [];
+  // As in planLine, keep the on-screen numerals and wording separate from pronunciation.
+  const display: string[] = [];
   let clips: PlannedClip[] | null = [];
   const lastIndex = parts.length - 1;
 
@@ -121,6 +123,7 @@ export function planPhrases(narration: NarrationJson, parts: readonly PhrasePart
         continue;
       }
       words.push(entry.say ?? entry.text);
+      display.push(entry.text);
       if (entry.clips.some(isSlotToken)) {
         problems.push(`phrase ${part.id} has slots, which phrase lines cannot fill`);
         clips = null;
@@ -132,6 +135,7 @@ export function planPhrases(narration: NarrationJson, parts: readonly PhrasePart
     try {
       const keys = expandSlot({ name: 'n', type: 'num' }, { n: part.number });
       words.push(wordsFor(narration, keys, String(part.number)));
+      display.push(String(part.number));
       // A number that ends the line takes the falling, sentence-final variant (03 §8.3).
       const planned = keysToClips(narration, keys, i === lastIndex, 'glim', problems);
       if (planned === null) clips = null;
@@ -143,7 +147,13 @@ export function planPhrases(narration: NarrationJson, parts: readonly PhrasePart
   }
 
   const spoken = tidy(words.join(' '));
-  return { text: spoken, spoken, voice: 'glim', clips: clips?.length ? clips : null, problems };
+  return {
+    text: tidy(display.join(' ')),
+    spoken,
+    voice: 'glim',
+    clips: clips?.length ? clips : null,
+    problems,
+  };
 }
 
 /**
