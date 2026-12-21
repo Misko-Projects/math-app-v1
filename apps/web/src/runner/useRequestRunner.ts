@@ -7,6 +7,7 @@ import type { ChildProfile, PlannedRequest } from '@number-island/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
+import { writeOnceGone } from '@/app/moduleReload';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { pierPlayable } from '@/workshops/practice-pier/pierRequest';
@@ -30,13 +31,14 @@ export function useRaise(): (error: unknown) => void {
 /**
  * The runner of `request`, or null until it is ready. The request of the first render is played.
  * `onFinished` is called once the screen is gone and the request is over: with its summary, or
- * with null when it could not be written (the error is in the diagnostics).
+ * with null when it could not be written (the error is in the diagnostics). What it returns is
+ * waited for before this tab reloads itself (`moduleReload.ts`).
  */
 export function useRequestRunner(
   child: ChildProfile,
   session: ActiveSession,
   request: PlannedRequest,
-  onFinished?: (summary: RequestSummary | null) => void,
+  onFinished?: (summary: RequestSummary | null) => unknown,
   /** A turn of the weekly event instead of a request (`TaskRunnerDeps.event`). */
   event?: TaskRunnerDeps['event'],
 ): PierTaskRunner | null {
@@ -102,7 +104,6 @@ export function useRequestRunner(
     };
   }, [child, session, request, store, content, controller, raise, event]);
 
-  // StrictMode's simulated unmount is followed at once by a remount; a real one is not.
   const mounted = useRef(false);
   const finished = useRef(onFinished);
   finished.current = onFinished;
@@ -110,18 +111,17 @@ export function useRequestRunner(
     mounted.current = true;
     return () => {
       mounted.current = false;
-      setTimeout(() => {
-        if (mounted.current) return;
-        void starting.current
-          ?.then((r) => r.finish())
-          .then(
-            (summary) => finished.current?.(summary),
-            (e) => {
+      writeOnceGone(
+        () => !mounted.current,
+        () =>
+          starting.current
+            ?.then((r) => r.finish())
+            .catch((e) => {
               recordDiagnostic('pier.finish', e);
-              finished.current?.(null);
-            },
-          );
-      }, 0);
+              return null;
+            })
+            .then((summary) => finished.current?.(summary)),
+      );
     };
   }, []);
   return runner;

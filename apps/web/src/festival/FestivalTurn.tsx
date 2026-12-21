@@ -106,11 +106,13 @@ function Turn({
     [active.festivalId, active.occurrence, request.id],
   );
   // The completion, when this turn's items made ten (or the synced fold shows ten).
-  const settle = useCallback(() => {
-    void settleFestival(store, content.store.gameData).catch((e) =>
-      recordDiagnostic('festival.settle', e),
-    );
-  }, [store, content]);
+  const settle = useCallback(
+    () =>
+      settleFestival(store, content.store.gameData).catch((e) =>
+        recordDiagnostic('festival.settle', e),
+      ),
+    [store, content],
+  );
   const runner = useRequestRunner(child, session, request, settle, event);
   if (!runner) return null;
   // The family finished the event while this turn was loading: straight back to its scene.
@@ -121,7 +123,7 @@ function Turn({
     <RequestPlay
       runner={runner}
       onLeave={() => {
-        settle();
+        void settle();
         navigate(`/play/${child.id}/festival`, { replace: true, state: location.state });
       }}
     />

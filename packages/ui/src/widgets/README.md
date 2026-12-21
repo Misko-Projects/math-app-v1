@@ -24,8 +24,11 @@ starts a load early, for example to prefetch the recommended workshop (06 §8).
 
 A format with no entry renders `PlaceholderWidget`: the guide says the game is still being built, and
 "next" answers `{ kind: 'skip' }`, so a session never gets stuck. The placeholder also shows when a
-widget fails to load or throws while rendering (`WidgetHost` has an error boundary). In development
-it tags the missing format.
+widget fails to load or throws while rendering (`WidgetHost` has an error boundary), unless the host's
+`raises(error)` answers true: then the error goes on to the page's own boundary (the app reloads a tab
+older than the last deploy, 06 §8). A load that failed is not tried again until the page loads again:
+the bundler asks for a part's stylesheet once, so a second try would show the widget unstyled. In
+development the placeholder tags the missing format.
 
 ## Props (`WidgetProps<ConfigFor<F>>`)
 

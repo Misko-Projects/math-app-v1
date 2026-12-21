@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { recordDiagnostic } from './diagnostics';
 import {
   canReach,
+  holdReload,
   RELOAD_MARK,
   RELOAD_SPACING_MS,
   type ReloadEnv,
   reloadOnce,
   reloadsFor,
+  writeOnceGone,
+  writesSettled,
 } from './moduleReload';
+
+vi.mock('./diagnostics', () => ({ recordDiagnostic: vi.fn() }));
 
 const NOW = 1_800_000_000_000;
 const store = (lastReload?: number) => {
@@ -134,5 +140,59 @@ describe('canReach: the reload must have something to load (#36)', () => {
     vi.stubGlobal('fetch', stalled);
     expect(await canReach(20)).toBe(false);
     expect(stalled).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('writesSettled: what the child earned is written before the page goes (#302)', () => {
+  it('is true at once with nothing being written', async () => {
+    expect(await writesSettled()).toBe(true);
+  });
+
+  it('waits for every write held, and for one that a held write begins', async () => {
+    const steps: string[] = [];
+    let first: () => void = () => {};
+    let second: () => void = () => {};
+    holdReload(
+      new Promise<void>((resolve) => (first = resolve)).then(() => {
+        steps.push('first');
+        holdReload(
+          new Promise<void>((resolve) => (second = resolve)).then(() => void steps.push('second')),
+        );
+      }),
+    );
+    const settled = writesSettled().then((ok) => {
+      steps.push('settled');
+      return ok;
+    });
+    first();
+    await vi.waitFor(() => expect(steps).toEqual(['first']));
+    second();
+    expect(await settled).toBe(true);
+    expect(steps).toEqual(['first', 'second', 'settled']);
+  });
+
+  it('a write that failed is over: it holds nothing back', async () => {
+    holdReload(Promise.reject(new Error('disk full')));
+    expect(await writesSettled()).toBe(true);
+  });
+
+  it('a closing write runs only once the screen is gone, and its failure is recorded', async () => {
+    const write = vi.fn(() => Promise.reject(new Error('no room')));
+    writeOnceGone(() => false, write);
+    expect(await writesSettled()).toBe(true);
+    expect(write).not.toHaveBeenCalled();
+    writeOnceGone(() => true, write);
+    expect(write).not.toHaveBeenCalled();
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(recordDiagnostic).toHaveBeenCalledWith('closing-write', new Error('no room'));
+  });
+
+  it('is false when a write does not end in time, and true again once it has', async () => {
+    let end: () => void = () => {};
+    holdReload(new Promise<void>((resolve) => (end = resolve)));
+    expect(await writesSettled(20)).toBe(false);
+    end();
+    expect(await writesSettled(1000)).toBe(true);
   });
 });

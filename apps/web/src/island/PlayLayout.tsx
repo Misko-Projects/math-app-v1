@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { Outlet } from 'react-router';
 import { recordDiagnostic } from '@/app/diagnostics';
+import { writeOnceGone } from '@/app/moduleReload';
 import type { SessionController } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { HubProvider } from './hub';
@@ -25,14 +26,14 @@ export function useEndOnLeave(controller: SessionController, sessionId: string) 
     mountedIds.add(sessionId);
     return () => {
       mountedIds.delete(sessionId);
-      // StrictMode's simulated unmount is followed at once by a remount; a real one is not.
-      setTimeout(() => {
-        if (mountedIds.has(sessionId)) return;
-        const snap = controller.getSnapshot();
-        if (snap.status === 'active' && snap.session.sessionId === sessionId) {
-          void controller.end('child-exit').catch((e) => recordDiagnostic('session.end', e));
-        }
-      }, 0);
+      writeOnceGone(
+        () => !mountedIds.has(sessionId),
+        () => {
+          const snap = controller.getSnapshot();
+          if (snap.status !== 'active' || snap.session.sessionId !== sessionId) return;
+          return controller.end('child-exit').catch((e) => recordDiagnostic('session.end', e));
+        },
+      );
     };
   }, [controller, sessionId]);
 }

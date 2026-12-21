@@ -23,6 +23,7 @@ import {
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { ChildUi, useAppServices } from '@/app/AppServices';
 import { recordDiagnostic } from '@/app/diagnostics';
+import { writeOnceGone } from '@/app/moduleReload';
 import type { ActiveSession } from '@/app/session/SessionController';
 import { useSession } from '@/app/session/SessionProvider';
 import { useProfiles } from '@/data/hooks';
@@ -37,7 +38,10 @@ import type { AppWorkshop, AppWorkshopProps } from './types';
 
 const sameId = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** One lazy component per workshop module, so its screen keeps its state across renders. */
+/**
+ * One lazy component per workshop module, so its screen keeps its state across renders. One that
+ * failed stays failed until the page loads again (as `WidgetHost`'s).
+ */
 const screens = new Map<AppWorkshop, ComponentType<AppWorkshopProps>>();
 function screenOf(workshop: AppWorkshop): ComponentType<AppWorkshopProps> {
   let screen = screens.get(workshop);
@@ -160,8 +164,7 @@ function HostedPlacement({
   const leave = useCallback(() => {
     void finish().then(() => navigate(`/play/${child.id}`, { replace: true }));
   }, [finish, navigate, child.id]);
-  // Left by Back or a route change. StrictMode's simulated unmount is followed at once by a
-  // remount; a real one is not (as `useRequestRunner`).
+  // Left by Back, a route change or a part that failed to load.
   const mounted = useRef(false);
   const finishRef = useRef(finish);
   finishRef.current = finish;
@@ -169,9 +172,10 @@ function HostedPlacement({
     mounted.current = true;
     return () => {
       mounted.current = false;
-      setTimeout(() => {
-        if (!mounted.current && owned.current) void finishRef.current();
-      }, 0);
+      writeOnceGone(
+        () => !mounted.current && owned.current,
+        () => finishRef.current(),
+      );
     };
   }, []);
 
@@ -228,30 +232,30 @@ function OwnedRequest({ child, session, request }: HostedProps) {
   // Called once the screen is gone and the request is over, whichever way the child left. A
   // request that could not be written made nothing.
   const finished = useCallback(
-    (summary: RequestSummary | null) => {
-      void (async () => {
-        // The grants of a request that ended complete are in before the island shows them.
-        // (`settleDecorGrant`: a write that failed while this joined it is made once more.)
-        const decor = granting.current
-          ? await settleDecorGrant(granting.current, (e) => recordDiagnostic('decor.earned', e))
-          : [];
-        // A stone that could not be written is on the workshop's error screen; none was laid.
-        const laid = await (road.current ?? Promise.resolve(null)).catch(() => null);
-        // The badges owed, the skills this request's answers mastered and a jar its shell filled:
-        // the island shows at once, and these join its queue when the badges are written.
-        const moments = summary
-          ? import('@/island/requestMoments')
-              .then((m) => m.requestMoments(store, child.id, request, summary))
-              .catch((e) => {
-                recordDiagnostic('home.moments', e);
-                return {};
-              })
-          : undefined;
-        complete({
-          ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
-          ...(moments ? { moments } : {}),
-        });
-      })();
+    async (summary: RequestSummary | null) => {
+      // The grants of a request that ended complete are in before the island shows them.
+      // (`settleDecorGrant`: a write that failed while this joined it is made once more.)
+      const decor = granting.current
+        ? await settleDecorGrant(granting.current, (e) => recordDiagnostic('decor.earned', e))
+        : [];
+      // A stone that could not be written is on the workshop's error screen; none was laid.
+      const laid = await (road.current ?? Promise.resolve(null)).catch(() => null);
+      // The badges owed, the skills this request's answers mastered and a jar its shell filled:
+      // the island shows at once, and these join its queue when the badges are written.
+      const moments = summary
+        ? import('@/island/requestMoments')
+            .then((m) => m.requestMoments(store, child.id, request, summary))
+            .catch((e) => {
+              recordDiagnostic('home.moments', e);
+              return {};
+            })
+        : undefined;
+      complete({
+        ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
+        ...(moments ? { moments } : {}),
+      });
+      // The badges are part of what the child earned: the caller holds a reload for them too.
+      await moments;
     },
     [complete, request, store, child.id],
   );

@@ -431,7 +431,9 @@ export function ProbeView({
         }
         onLeave={leave}
         onNext={() => {}}
-        onResponse={answer}
+        // Only the placeholder sends a skip from here (the sprout key has its own handler): a box
+        // whose widget did not open says nothing about the child, so nothing is written (02 §5.6).
+        onResponse={(r) => (r.kind === 'skip' ? leave() : answer(r))}
         onInteract={() => idle.current?.touch()}
       />
     </div>

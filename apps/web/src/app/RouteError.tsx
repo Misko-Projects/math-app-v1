@@ -16,7 +16,7 @@
 import { Panel } from '@number-island/ui';
 import { useContext, useEffect, useState } from 'react';
 import { UNSAFE_DataRouterContext, useMatches, useNavigate, useRouteError } from 'react-router';
-import { canReach, reloadOnce, reloadsFor } from './moduleReload';
+import { canReach, reloadOnce, reloadsFor, writesSettled } from './moduleReload';
 
 /**
  * The `handle` of the route home sends a first-run device to (the welcome screen). The error
@@ -36,14 +36,23 @@ export function RouteError() {
   // this screen is still up.
   const router = useContext(UNSAFE_DataRouterContext)?.router;
   useEffect(() => {
-    // While the server is asked (4 s at most) the screen is blank. A late answer reloads only a
-    // router still idle at the location that failed: never a route left, being left, or just
-    // arrived at. (Every route here is under the data router; without one nothing reloads.)
+    // While the server is asked and what the child earned is written (#302: a request ends as its
+    // screen unmounts), 4 s at most, the screen is blank. A late answer reloads only a router still
+    // idle at the location that failed: never a route left, being left, or just arrived at. (Every
+    // route here is under the data router; without one nothing reloads.)
     const at = router?.state.location.key;
     if (reloading)
-      void canReach().then((ok) => {
+      void Promise.all([canReach(), writesSettled()]).then(([ok, written]) => {
         const s = router?.state;
-        if (!(ok && s?.navigation.state === 'idle' && s.location.key === at && reloadOnce()))
+        if (
+          !(
+            ok &&
+            written &&
+            s?.navigation.state === 'idle' &&
+            s.location.key === at &&
+            reloadOnce()
+          )
+        )
           setReloading(false);
       });
   }, [reloading, router]);

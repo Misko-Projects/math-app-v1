@@ -1,6 +1,11 @@
 // A page opened before a deploy asks for its next part by the old file name; the host then serves
 // only the new build's files (docs/DEPLOY.md, "version skew"), and the import fails. One reload
 // gets the current version, so the child sees the island instead of the error screen (#36).
+//
+// The reload ends the visit as Home does (06 §8): it waits until what the child has done is
+// written (`holdReload`), and the new page starts at the picker.
+
+import { recordDiagnostic } from './diagnostics';
 
 /** When the tab last reloaded for a failed import (ms since epoch). */
 export const RELOAD_MARK = 'ni:module-reload';
@@ -60,6 +65,44 @@ export async function canReach(wait = 4000): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** What the child earned and is still being written (a request's end, the session's). */
+const held = new Set<Promise<unknown>>();
+
+/** Holds this tab's own reload until `write` is over, however it ends (#302). */
+export function holdReload(write: Promise<unknown>): void {
+  held.add(write);
+  const over = () => void held.delete(write);
+  write.then(over, over);
+}
+
+/**
+ * Runs `write` once a screen is really gone, and holds the reload for it. A screen that failed is
+ * unmounted before the error screen asks, so its closing write is always known in time.
+ * (StrictMode's simulated unmount is followed at once by a remount: `gone` is asked after it.)
+ */
+export function writeOnceGone(gone: () => boolean, write: () => unknown): void {
+  holdReload(
+    new Promise((next) => setTimeout(next, 0))
+      .then(() => (gone() ? write() : undefined))
+      .catch((e) => recordDiagnostic('closing-write', e)),
+  );
+}
+
+/** Whether everything held is written, within `wait` ms; a held write may hold another. */
+export async function writesSettled(wait = 4000): Promise<boolean> {
+  let late = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      late = true;
+      resolve();
+    }, wait);
+  });
+  while (held.size > 0 && !late) await Promise.race([Promise.allSettled(held), timeout]);
+  clearTimeout(timer);
+  return held.size === 0;
 }
 
 /** Marks the tab and reloads it; false (no reload) when the mark can't be stored. */

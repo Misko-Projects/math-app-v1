@@ -1,10 +1,29 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { createMemoryRouter, Navigate, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLazyRouteWarmingForTests, warmLazyRoutes } from './lazyRoutes';
-import { RELOAD_MARK } from './moduleReload';
+import { holdReload, RELOAD_MARK } from './moduleReload';
 import { FIRST_RUN_HOME, RouteError } from './RouteError';
 import { routes } from './router';
+
+/** Ends the write `Play` holds as it unmounts. */
+let written: () => void = () => {};
+/** A workshop's part that is gone after a deploy. */
+function GonePart(): never {
+  throw new TypeError('Failed to fetch dynamically imported module');
+}
+/** A screen that writes the child's request as it leaves, and opens the part. */
+function Play() {
+  useEffect(() => () => holdReload(new Promise<void>((resolve) => (written = resolve))), []);
+  const [open, setOpen] = useState(false);
+  if (open) return <GonePart />;
+  return (
+    <button type="button" onClick={() => setOpen(true)}>
+      open
+    </button>
+  );
+}
 
 describe('<RouteError>', () => {
   // The tab reloaded for a failed import a moment ago (moduleReload.ts): the screen shows.
@@ -114,6 +133,31 @@ describe('<RouteError>', () => {
       }
     },
   );
+
+  it('reloads only when what the child earned is written (#302)', async () => {
+    sessionStorage.removeItem(RELOAD_MARK);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    try {
+      const router = createMemoryRouter([
+        { path: '/', errorElement: <RouteError />, element: <Play /> },
+      ]);
+      render(<RouterProvider router={router} />);
+      fireEvent.click(await screen.findByText('open'));
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 20));
+      // The server has answered; the request is still being written.
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+      written();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(sessionStorage.getItem(RELOAD_MARK)).not.toBeNull();
+    } finally {
+      written();
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('shows the screen at once for any other error, without reloading', async () => {
     sessionStorage.removeItem(RELOAD_MARK);

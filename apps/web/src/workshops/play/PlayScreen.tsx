@@ -41,6 +41,7 @@ import {
   WidgetHost,
 } from '@number-island/ui';
 import { lazy, type ReactNode, Suspense } from 'react';
+import { reloadsFor } from '@/app/moduleReload';
 import { dress, type WidgetDressing } from './dress';
 import { storyBeingTold } from './tellItem';
 
@@ -285,6 +286,7 @@ export function PlayItemScreen({
           disabled={(phase !== 'answer' && phase !== 'turn') || Boolean(picture)}
           demo={demo}
           onWidgetMount={onWidgetMount}
+          raises={reloadsFor}
           onResponse={onResponse}
           onInteract={onInteract}
           checkLocked={checkLocked}
