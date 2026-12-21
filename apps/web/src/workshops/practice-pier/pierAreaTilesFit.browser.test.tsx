@@ -23,6 +23,7 @@ import {
   type FitCase,
   findings,
   fitState,
+  itemOf,
   measureScreen,
   PORTRAIT_VIEWPORT,
   pressPadKey,
@@ -30,6 +31,8 @@ import {
   SEEDS,
   settle,
   setupFitHarness,
+  setViewport,
+  show,
   stageEl,
 } from './pierFitHarness';
 
@@ -187,7 +190,9 @@ function stepControls(): string[] {
  * axes and 12 px from every other one (a control inside another is skipped).
  */
 function expectTargetsAndGaps(mode: AgeMode, at: string) {
-  const list = [...widget().querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => {
+  const list = [
+    ...widget().querySelectorAll<HTMLElement>(`${CONTROLS}, .ni-entry__display`),
+  ].filter((el) => {
     const r = rectOf(el);
     return r.width > 1 && r.height > 1;
   });
@@ -298,6 +303,7 @@ function expectScreen(c: FitCase, item: GeneratedItem, at: string) {
   expectNoScrollOrOverrun(at, m);
   const reading = widget().dataset.step === 'ask';
   const cell = expectFloor(at, reading ? READ_FLOOR : WORK_FLOOR);
+  expectDiagram(item, cell, at);
   expect(findings(m), `${at}: every condition`).toEqual([]);
   expectInRoom(at, stepControls());
   expectTargetsAndGaps(c.mode, at);
@@ -305,6 +311,46 @@ function expectScreen(c: FitCase, item: GeneratedItem, at: string) {
   if (c.viewport === PORTRAIT_VIEWPORT) expectPortraitColumn(at);
   else expect(widget().dataset.portrait, `${at}: landscape`).toBeUndefined();
   return cell;
+}
+
+/** The actual region, including the notch of an L or the shaded part of a decimal whole. */
+function expectDiagram(item: GeneratedItem, cell: number, at: string) {
+  if (item.widget.format !== 'area-tiles') throw new Error(at);
+  const {
+    region: { w, h, mask },
+    sideLabels,
+    decimalGrid,
+    gridShown,
+  } = item.widget;
+  const board = q('.ni-atw__svg');
+  expect(seenAs(board), at).toBeNull();
+  expectInRoom(at, ['.ni-atw__board']);
+  expect(rectOf(board).width, at).toBeCloseTo(w * cell);
+  expect(rectOf(board).height, at).toBeCloseTo(h * cell);
+  const cells = [...board.querySelectorAll('[data-cell]')];
+  expect(
+    cells.map((el) => el.getAttribute('data-cell')),
+    at,
+  ).toEqual([...mask].flatMap((bit, i) => (bit === '1' ? [`${Math.floor(i / w)}-${i % w}`] : [])));
+  if (sideLabels) {
+    for (const [side, value] of [
+      ['top', w],
+      ['left', h],
+    ] as const) {
+      const label = q(`[data-side="${side}"] .ni-atw__len`);
+      expect(label.textContent, at).toBe(String(value));
+      expect(seenAs(label), at).toBeNull();
+      expect(Number.parseFloat(getComputedStyle(label).fontSize), at).toBeGreaterThanOrEqual(32);
+    }
+  }
+  const boundary = q(decimalGrid ? '.ni-atw__wholeline' : '.ni-atw__outline');
+  if (decimalGrid) expect(board.querySelectorAll('.ni-atw__gridline'), at).toHaveLength(18);
+  if (decimalGrid || (gridShown && cells.length > 1)) {
+    const grid = getComputedStyle(q('.ni-atw__gridline'));
+    expect(Number.parseFloat(getComputedStyle(boundary).strokeWidth), at).toBeGreaterThan(
+      Number.parseFloat(grid.strokeWidth),
+    );
+  }
 }
 
 async function press(template: string, cue: string, times = 1) {
@@ -473,19 +519,24 @@ describe.runIf(SEEDS.includes(1))(`portrait fit at ${PORTRAIT_VIEWPORT}, area-ti
     },
   );
 
-  it.each(MODES)(
-    'rotation with a line drawn and an answer half typed keeps the line, the digit and focus (MEA.13.t1 seed 5, %s)',
-    async (mode) => {
+  it.each(LANDSCAPE.flatMap((v) => MODES.map((m) => [v, m] as const)))(
+    'rotation from %s with a line drawn and an answer half typed keeps the line, the digit and focus (MEA.13.t1 seed 5, %s)',
+    async (from, mode) => {
       const seen: string[] = [];
+      const c = { template: 'MEA.13.t1', seed: 5, mode };
+      const item = itemOf(c);
       const r = await checkRotation(
-        { template: 'MEA.13.t1', seed: 5, mode },
+        c,
         async () => {
           await press('MEA.13.t1', 'pad-cut');
           await press('MEA.13.t1', 'next');
           await pressPadKey('5');
         },
         {
+          from,
           each: (viewport) => {
+            expectScreen({ ...c, viewport }, item, viewport);
+            expect(q('.ni-atw__split').dataset.line).toBe('v-5');
             // Read only: the drawn line and the typed digit, in each orientation.
             const lines = stageEl()?.querySelectorAll('.ni-atw__split').length ?? 0;
             seen.push(
@@ -496,11 +547,7 @@ describe.runIf(SEEDS.includes(1))(`portrait fit at ${PORTRAIT_VIEWPORT}, area-ti
       );
       expect(r.lost).toEqual([]);
       for (const { viewport, m } of r.m) expect(findings(m), viewport).toEqual([]);
-      expect(seen).toEqual([
-        '1280x800: line 5',
-        `${PORTRAIT_VIEWPORT}: line 5`,
-        '1280x800: line 5',
-      ]);
+      expect(seen).toEqual([`${from}: line 5`, `${PORTRAIT_VIEWPORT}: line 5`, `${from}: line 5`]);
     },
   );
 
@@ -610,6 +657,56 @@ describe.runIf(SEEDS.includes(1))(`portrait fit at ${PORTRAIT_VIEWPORT}, area-ti
   );
 });
 
+describe.runIf(SEEDS.includes(1))(
+  'area answer layout fit at all three viewports (Refs #327)',
+  () => {
+    it.each([...LANDSCAPE, PORTRAIT_VIEWPORT].flatMap((v) => MODES.map((m) => [v, m] as const)))(
+      'keeps every square at %s in %s, including after Next and while typing',
+      async (viewport, mode) => {
+        for (const template of [
+          'MEA.12.t1',
+          'MEA.12.t2',
+          'MEA.20.t1',
+          'MEA.13.t1',
+          'MEA.13.t2',
+          'DEC.02.t2',
+        ]) {
+          for (let seed = 1; seed <= 9; seed++) {
+            const c = { template, seed, mode, viewport };
+            const at = `${template} seed ${seed} ${mode} at ${viewport}`;
+            const { item } = await renderCase(c);
+            if (template === 'MEA.13.t1') {
+              await press(template, 'pad-cut');
+              const line = q('.ni-atw__split').dataset.line;
+              await press(template, 'next');
+              expect(q('.ni-atw__split').dataset.line, at).toBe(line);
+            }
+            expectScreen(c, item, at);
+            if (seed === 1 && opt('.ni-pad__key[data-key="1"]')) {
+              await enter(template, areaOf(item));
+              expectScreen(c, item, `${at}, typed`);
+            }
+          }
+        }
+        const template = 'MEA.13.t2';
+        const item = engine.generateItemFromParams(
+          content.store.graph.templates[template] as ItemTemplate,
+          { mode: 'count', shape: 'L', w: 10, h: 10, nw: 1, nh: 1 },
+        );
+        await setViewport(viewport);
+        show(item, mode);
+        await settle(template);
+        await enter(template, 99);
+        expectScreen(
+          { template, seed: 1, mode, viewport },
+          item,
+          `10 × 10 L at ${viewport} in ${mode}`,
+        );
+      },
+    );
+  },
+);
+
 /**
  * Main's landscape plans, as measured on the base commit (5011c322): the square's size on each
  * step. Only 960 × 600 in kindergarten changes, where the short pad now lets a region be drawn.
@@ -695,16 +792,8 @@ describe.runIf(SEEDS.includes(1))(
           });
           expectHint(`${at}, after a wrong try`, mode, miss.bubble);
           expectNoScrollOrOverrun(`${at}, after a wrong try`, miss.m);
-          if (viewport === '960x600' && mode === 'k' && regionOf(item).w === 10) {
-            // A 10-square-wide L at 960 × 600 in kindergarten: its picture needs 268 px beside
-            // the short pad, which leaves 245 (as on main, the ask step has no picture). The
-            // widget says so instead of drawing it under its floor.
-            expect(widget().dataset.fits, at).toBe('false');
-            expect(opt('.ni-ask__picture'), at).toBeNull();
-            continue;
-          }
-          expect(findings(miss.m), `${at}, after a wrong try`).toEqual([]);
-          expectFloor(`${at}, after a wrong try`, READ_FLOOR);
+          expectScreen(c, item, `${at}, after a wrong try`);
+          if (seed === 5) expect(q('.ni-atw__split').dataset.line, at).toBe('v-5');
         }
       },
     );
