@@ -162,6 +162,21 @@
 
 /* ---------- cards ---------- */
 
+/* The ring pulses. Its pointer stays still, 8 px inside the card (3 px border plus
+   5 px), clear of the picture. The gap between rows is at least 36 px. */
+.ni-ord__card > .ni-ord__pointer {
+  animation: none;
+  width: 32px;
+  height: 32px;
+  bottom: calc(100% - 5px);
+}
+.ni-ord__slot .ni-ord__card > .ni-ord__pointer {
+  width: 24px;
+  height: 24px;
+  bottom: auto;
+  top: calc(100% - 5px);
+}
+
 .ni-ord__card {
   position: relative;
   display: flex;

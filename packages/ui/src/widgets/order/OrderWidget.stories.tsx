@@ -2292,9 +2292,9 @@ export const NinePicturesPortrait: Story = {
     card(root, 'Picture 7').focus();
     await userEvent.keyboard('{Enter}{ArrowRight}{ArrowRight}');
     await expect(slot(root, 9)).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
     await expect(within(root).getByRole('button', { name: 'Picture 7' })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
     await expect(card(root, 'Picture 7')).toHaveFocus();
     for (const [picture, box] of [
       [7, 9],
@@ -2311,3 +2311,30 @@ export const NinePicturesPortrait: Story = {
     });
   },
 };
+
+function frameInviteStory(ageMode: 'k' | 'g1-up'): Story {
+  const demo = createDemoController({ strict: true });
+  return {
+    globals: { ageMode },
+    args: { config: frameCards, tier: 'pictorial', demo },
+    render: inArea('pierMinK'),
+    play: async ({ canvasElement }) => {
+      // At 960 × 600 the grade 1+ mat is eight pixels shorter.
+      if (ageMode === 'g1-up') areaBox(canvasElement).style.height = '412px';
+      const root = await findWidget(canvasElement, ROOT);
+      await waitForSettled(root);
+      demo.invite({ op: 'drag', args: { id: 'item-0', slot: 0 } });
+      const first = card(root, 'Picture 1');
+      await expectInviteOn(root, first);
+      await expectOrderFits(canvasElement, root, ageMode);
+      await userEvent.click(first);
+      await expectInviteOn(root, slot(root, 1));
+      await userEvent.click(slot(root, 2));
+      await expectInviteOn(root, within(root).getByRole('button', { name: 'Picture 1' }));
+      await expectOrderFits(canvasElement, root, ageMode);
+    },
+  };
+}
+
+export const FrameCardsKMinInvite = frameInviteStory('k');
+export const FrameCardsGradeOneMinInvite = frameInviteStory('g1-up');

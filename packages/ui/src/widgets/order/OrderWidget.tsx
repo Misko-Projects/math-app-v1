@@ -9,6 +9,7 @@ import {
   useSpeech,
   useUiPreferences,
 } from '../../preferences/UiProvider';
+import { HandPointerIcon } from '../../primitives/icons';
 import { BAR_ROD_GAP_PX, BAR_ROD_PX, MIN_TARGET_PX, TARGET_PX } from '../../tokens/tokens';
 import { useWidgetDemo, wait } from '../demo';
 import {
@@ -333,13 +334,13 @@ const CHROME = {
     tray: { top: 16, bottom: 12, x: 14 },
     gap: 6,
   },
-  // Two 132 px cards (stacked ten-frames) in a 358 px mat, including the cue.
+  // Short picture rows use the outer padding for the card invites instead.
   short: {
-    board: { top: 2, x: 10, bottom: 8 },
-    cue: 30,
-    cueGap: 10,
-    tray: { top: 11, bottom: 8, x: 10 },
-    gap: 3,
+    board: { top: 0, x: 12, bottom: 12 },
+    cue: 26,
+    cueGap: 12,
+    tray: { top: 16, bottom: 12, x: 12 },
+    gap: 2,
   },
   // Tall and narrow rooms (portrait): the full cue and spacing, the compact sides (the cards get
   // every pixel of the row).
@@ -446,7 +447,7 @@ function pictureRows(s: Pick<Shape, 'n' | 'tray' | 'check'>, room: WidgetRoom, t
   );
   const spare =
     room.height -
-    2 * ROOT_PAD.y -
+    (tall ? 2 * ROOT_PAD.y : 0) -
     4 * BORDER -
     c.board.top -
     c.board.bottom -
@@ -899,19 +900,6 @@ export function OrderWidget({
     }
   })();
   const cueKey = cue === null ? '' : cue.kind === 'card' ? `card:${cue.id}` : `slot:${cue.slot}`;
-  const { hand: inviteHand, rootStyle: handRootStyle } = useInviteHand(
-    rootRef,
-    (root) =>
-      cue === null
-        ? null
-        : cue.kind === 'card'
-          ? (byData(root, 'card', cue.id) ?? byData(root, 'placed', cue.id) ?? null)
-          : (byData(root, 'slot-pad', String(cue.slot)) ?? null),
-    cueKey,
-    // An open box is empty: the guide points down into it ("put it here"), the whole hand inside the
-    // box, so it covers neither the cue's pebbles and arrow above it nor the tray below it.
-    cue?.kind === 'slot' ? 'inside' : undefined,
-  );
   const cardLit = (id: string) => highlight === id || (cue?.kind === 'card' && cue.id === id);
 
   // ---------- layout ----------
@@ -1202,6 +1190,8 @@ export function OrderWidget({
     const size = sizeOf(shape, plan1);
     const share = plan1 === plan0 ? share0 : legibleShare(plan1);
     const fits = size.w <= room.width && size.h <= room.height;
+    // Counted pieces must reach the full floor. The half-pixel allowance
+    // above can leave fraction parts at 21.875 px in a short room.
     if (fits && share >= 1) return null;
     const variants = [...legibleVariants];
     if (
@@ -1218,6 +1208,28 @@ export function OrderWidget({
     return fits && ratio(layouts) <= share ? null : { plan: packed, layouts };
   })();
   const plan: Plan = reflow?.plan ?? plan1;
+  // A tight tray has no space below for the kit's full-size pointer. Point into
+  // each card from the gap between rows instead. Empty boxes still use the kit.
+  const packedCard = reflow && cue?.kind === 'card' ? cue.id : null;
+  const pointer = (id: string, direction: 'up' | 'down') =>
+    id === packedCard ? (
+      <span className="ni-hand ni-invite-hand ni-ord__pointer" aria-hidden="true">
+        <HandPointerIcon direction={direction} />
+      </span>
+    ) : null;
+  const { hand: inviteHand, rootStyle: handRootStyle } = useInviteHand(
+    rootRef,
+    (root) =>
+      cue === null
+        ? null
+        : cue.kind === 'card'
+          ? (byData(root, 'card', cue.id) ?? byData(root, 'placed', cue.id) ?? null)
+          : (byData(root, 'slot-pad', String(cue.slot)) ?? null),
+    packedCard !== null ? '' : cueKey,
+    // An open box is empty: the guide points down into it ("put it here"), the whole hand inside the
+    // box, so it covers neither the cue's pebbles and arrow above it nor the tray below it.
+    cue?.kind === 'slot' ? 'inside' : undefined,
+  );
   const columns = reflow?.plan.columns ?? n;
   const rows = Math.ceil(n / columns);
   const legiblePlan = plan !== plan0;
@@ -1360,7 +1372,7 @@ export function OrderWidget({
       : null;
   const short = plan.chrome === 'short';
   const compact = plan.chrome === 'compact' || short;
-  const [cueMin, cueMax] = short ? [12, 18] : compact ? [14, 26] : [20, 50];
+  const [cueMin, cueMax] = short ? [10, 14] : compact ? [14, 26] : [20, 50];
   const cueSizes = Array.from({ length: n }, (_, k) => {
     const f = n === 1 ? 1 : k / (n - 1);
     return Math.round(cueMin + (cueMax - cueMin) * (asc ? f : 1 - f));
@@ -1385,8 +1397,8 @@ export function OrderWidget({
     '--ord-numeral': `${numeralPx}px`,
     '--ord-cue-cell': `${cueMax + 4}px`,
     '--ord-pad-x': `${short ? 0 : ROOT_PAD.x}px`,
-    '--ord-pad-y': `${ROOT_PAD.y}px`,
-    '--ord-pad-bottom': `${ROOT_PAD.y + (plan.handPad ?? 0)}px`,
+    '--ord-pad-y': `${short ? 0 : ROOT_PAD.y}px`,
+    '--ord-pad-bottom': `${(short ? 0 : ROOT_PAD.y) + (plan.handPad ?? 0)}px`,
     '--ord-gap-main': `${CHROME[plan.chrome].gap}px`,
     '--ord-board-pad': `${CHROME[plan.chrome].board.top}px ${CHROME[plan.chrome].board.x}px ${CHROME[plan.chrome].board.bottom}px`,
     '--ord-cue-gap': `${CHROME[plan.chrome].cueGap}px`,
@@ -1529,6 +1541,7 @@ export function OrderWidget({
                     onClick={(event) => sendBack(k, event.detail === 0)}
                   >
                     {face(it)}
+                    {pointer(it.id, 'up')}
                   </button>
                 ) : null}
               </div>
@@ -1558,6 +1571,7 @@ export function OrderWidget({
                     data-flying={flight?.item.id === it.id ? 'true' : undefined}
                   >
                     {face(it)}
+                    {pointer(it.id, 'down')}
                   </div>
                 );
               })}
