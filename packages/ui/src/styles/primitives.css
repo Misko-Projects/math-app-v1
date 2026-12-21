@@ -380,13 +380,19 @@ button.ni-bubble:active::after {
   animation: var(--animate-wave);
   animation-delay: 0.25s;
 }
+/* Pulse the stroke instead of fading enabled waves below 4.5:1 on wood. */
+.ni-replay:enabled {
+  --wave-min-opacity: 1;
+  --wave-peak-width: 5px;
+}
 @keyframes ni-wave {
   0%,
   100% {
-    opacity: 0.25;
+    opacity: var(--wave-min-opacity, 0.25);
   }
   50% {
     opacity: 1;
+    stroke-width: var(--wave-peak-width, 3.5px);
   }
 }
 

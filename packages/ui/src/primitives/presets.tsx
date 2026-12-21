@@ -70,7 +70,7 @@ export function ReplayButton({
   return (
     <IconButton
       label={label}
-      icon={<SpeakerIcon tone="navy" />}
+      icon={<SpeakerIcon tone={props.disabled ? 'navy' : 'ink'} />}
       tone="wood"
       speak={speak}
       className={['ni-replay', className].filter(Boolean).join(' ')}
