@@ -60,6 +60,7 @@ import {
   plansFor,
   portraitActionsWidth,
   rememberRoom,
+  SLATE_WIDTH,
   SPLIT_SPACE,
   splitX,
   spriteBox,
@@ -300,12 +301,12 @@ export function ArrayBuildWidget({
   const prevRoom = keptRooms.current.get(box.w) ?? null;
   const { kept, plan, askPlan } = useMemo(() => {
     const plansAt = (r: { w: number; h: number }) =>
-      plansFor(shape, answerMax, r, button, ageMode, portrait);
+      plansFor(shape, answerMax, r, button, ageMode, portrait, !disabled);
     const kept = chooseRoom(prevRoom, { w: box.w, h: box.h }, reserve, (r) =>
       plansFit(shape.mode, plansAt(r)),
     );
     return { kept, ...plansAt(kept) };
-  }, [prevRoom, box.w, box.h, reserve, portrait, shape, answerMax, button, ageMode]);
+  }, [prevRoom, box.w, box.h, reserve, portrait, shape, answerMax, button, ageMode, disabled]);
   rememberRoom(keptRooms.current, kept);
   // At the foot only where something is kept in hand; otherwise the root is centred as before.
   const anchored = Number.isFinite(kept.h) && reserve > 0;
@@ -768,9 +769,11 @@ export function ArrayBuildWidget({
       // The short pad's answer step beside the picture (kindergarten at 960 × 600, #266): the
       // picture at the top of the row, clear of the guide, who stands in the stage's bottom-left
       // corner after a Check. A picture stacked over its pad stays centred across the widget.
+      data-narrow-slate={askPlan.narrowSlate}
       data-picture-top={
         !portrait &&
         step === 'ask' &&
+        !askPlan.narrowSlate &&
         askPlan.arrangement === 'row' &&
         askPlan.entry?.padShape !== undefined
           ? 'true'
@@ -785,6 +788,7 @@ export function ArrayBuildWidget({
       }
       style={{
         ...handRootStyle,
+        ...(askPlan.narrowSlate ? { ['--abw-slate' as string]: `${SLATE_WIDTH}px` } : {}),
         ...(anchored ? { minHeight: planH } : {}),
         ...(portrait
           ? { ['--abw-acts-w' as string]: `${portraitActionsWidth(button, read ? 1 : 2)}px` }

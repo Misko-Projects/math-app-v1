@@ -21,7 +21,7 @@
 // CI: the portrait describes run in the portrait jobs (their names match FIT_PORTRAIT; the seedless
 // ones only in the job with seed 1), the landscape one in `stories (fit K)` (its name matches
 // FIT_K's "layout fit at").
-import { arrayAnswerMax, checkResponse } from '@number-island/engine';
+import { arrayAnswerMax, checkResponse, generateItem } from '@number-island/engine';
 import type { GeneratedItem, ResponseValue, WidgetConfigOf } from '@number-island/shared';
 import { type AgeMode, planLine, UiProvider } from '@number-island/ui';
 import { plansFor } from '@number-island/ui/array-build-layout';
@@ -235,6 +235,25 @@ function expectCount(d: Drawn, rows: number, cols: number, at: string) {
     rows * cols === 0 ? [0, 0] : [rows, cols],
   );
   expect(d.whole, `${at}: one counter in each cell, none twice`).toBe(true);
+}
+
+/** Check the actual cells and the line between the same two columns in both steps. */
+function expectArray(item: GeneratedItem, mode: AgeMode, split: number | null, at: string) {
+  const { rows = 0, cols = 0 } = configOf(item);
+  const d = drawn(rows);
+  const m = measureScreen(stageEl(), item, mode);
+  expectCount(d, rows, cols, at);
+  expectFits(m, at);
+  expectFloor(m, d, at);
+  expectTargetsAndGaps(mode, at);
+  expect(findings(m), at).toEqual([]);
+  if (split !== null) {
+    const line = q('.ni-abw__line');
+    expect(line.dataset.split, at).toBe(String(split));
+    const left = rectOf(q(`[data-ab-sprite="0-${split - 1}"]`));
+    const right = rectOf(q(`[data-ab-sprite="0-${split}"]`));
+    expect(centreX(rectOf(line)), at).toBeCloseTo((left.right + right.left) / 2, 1);
+  }
 }
 
 /** The grid where it was, at the size it was (the counters' size and the board's corner). */
@@ -512,9 +531,9 @@ async function showAccepted(item: GeneratedItem, mode: AgeMode) {
 /** The screen's Next (the feedback phase's way on, in the top bar). */
 const screenNext = () => {
   const name = planLine(content.narration, 'ui.btn.next', undefined)?.text ?? '';
-  const el = [...document.querySelectorAll<HTMLElement>('[data-testid="pier"] header button')].find(
-    (b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim().includes(name),
-  );
+  const el = [
+    ...document.querySelectorAll<HTMLButtonElement>('[data-testid="pier"] header button'),
+  ].find((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim().includes(name));
   if (!el) throw new Error(`no Next ("${name}") in the top bar`);
   return el;
 };
@@ -1152,35 +1171,93 @@ describe.runIf(SEEDS.includes(1))(
       expectTargetsAndGaps('k', at);
     });
 
-    // At 960 × 600 in kindergarten the split's answer step draws its picture beside the short pad for
-    // every array of 7 or fewer columns (main drew none). Arrays of 8 or more columns still cannot:
-    // the kit's answer controls at kindergarten size leave 245 px for the picture, and 8 columns
-    // need 274 px at the floor (a kit change, recorded as a follow-up).
-    it('at 960 x 600 in kindergarten the answer step of a split of 7 or fewer columns (MUL.07.t2, MUL.14.t1) draws its picture on seeds 1 to 9', async () => {
-      const checked: string[] = [];
-      for (const template of ['MUL.07.t2', 'MUL.14.t1']) {
-        for (let seed = 1; seed <= 9; seed += 1) {
-          const { item } = await renderCase({ template, seed, mode: 'k', viewport: '960x600' });
-          const c = configOf(item);
-          if ((c.cols ?? 0) > 7) continue;
-          const at = `${template} seed ${seed} ${c.rows} x ${c.cols} k at 960x600`;
-          await splitTo(template, 1);
-          await press(template, action('next'));
-          const m = measureScreen(stageEl(), item, 'k');
-          expect(widget()?.dataset.step, at).toBe('ask');
-          const d = drawn(c.rows ?? 0);
-          expectCount(d, c.rows ?? 0, c.cols ?? 0, at);
-          expectFloor(m, d, at);
-          expectFits(m, at);
-          expect(findings(m), at).toEqual([]);
-          expectTargetsAndGaps('k', at);
-          checked.push(at);
+    // Check both sides of the old seven-column cutoff, including both Next transitions.
+    it.for(['960x600', '1280x800', PORTRAIT_VIEWPORT])(
+      'all split widths at %s, both modes, seeds 1 to 9',
+      async (viewport) => {
+        for (const mode of MODES) {
+          let small = 0;
+          let wide = 0;
+          for (const template of ['MUL.07.t2', 'MUL.14.t1']) {
+            for (let seed = 1; seed <= 9; seed += 1) {
+              const { item } = await renderCase({ template, seed, mode, viewport });
+              const c = configOf(item);
+              const at = `${template} seed ${seed} ${mode} at ${viewport}`;
+              if ((c.cols ?? 0) <= 7) small++;
+              else wide++;
+              const right = rightAnswer(item);
+              if (right.kind !== 'state') throw new Error(at);
+              const split = Number(right.value.split);
+              await splitTo(template, split);
+              expectArray(item, mode, split, at);
+              await press(template, action('next'));
+              expectArray(item, mode, split, at);
+              await enterNumber(template, (c.rows ?? 0) * (c.cols ?? 0));
+              expectArray(item, mode, split, at);
+              expect(await pressCheck(template), at).toEqual(right);
+              await showAccepted(item, mode);
+              expect(screenNext().disabled, at).toBe(false);
+              expectArray(item, mode, split, at);
+            }
+          }
+          expect([small, wide]).toEqual([9, 9]);
         }
-      }
-      // Seeds 1 to 9 hold nine such arrays (MUL.07.t2 seeds 3, 4, 5, 8, 9; MUL.14.t1 seeds 1, 4, 5,
-      // 9); the guard must not pass by skipping them.
-      expect(checked.length).toBe(9);
-    });
+      },
+    );
+
+    it.for(['split', 'read'] as const)(
+      'the largest %s keeps its picture through retry, rotation and Next at 372–377 px',
+      async (kind) => {
+        const template = kind === 'split' ? 'MUL.07.t2' : 'MUL.03.t2';
+        const base = content.store.graph.templates[template];
+        if (!base) throw new Error(template);
+        // The read generator supports ten on each side, beyond the template's usual range.
+        const ten = { kind: 'const', value: 10 } as const;
+        const item =
+          kind === 'split'
+            ? itemOf({ template, seed: seedAsking(template, 9, 9) })
+            : generateItem({ ...base, params: { ...base.params, groups: ten, perGroup: ten } }, 1);
+        const right = rightAnswer(item);
+        const split = right.kind === 'state' ? Number(right.value.split) : null;
+        const total = kind === 'split' ? 81 : 100;
+        for (let height = 372; height <= 377; height++) {
+          const viewport = `960x${height + 234}`;
+          const at = `${kind} at ${viewport}`;
+          await setViewport(viewport);
+          show(item, 'k');
+          await settle(template);
+          if (split !== null) {
+            await splitTo(template, split);
+            expectArray(item, 'k', split, at);
+            await press(template, action('next'));
+          }
+          expect(widgetRoom().h, at).toBe(height);
+          expectArray(item, 'k', split, at);
+          await enterNumber(template, 1);
+          const sent = await pressCheck(template);
+          expect(sent && checkResponse(item, sent).correct, at).toBe(false);
+          show(item, 'k', { line: longestLine(item) }, undefined, true);
+          await still(template);
+          expectArray(item, 'k', split, at);
+          await press(template, q('.ni-pad__key[data-key="back"]'));
+          await enterNumber(template, total);
+          for (const size of [PORTRAIT_VIEWPORT, viewport]) {
+            await setViewport(size);
+            await settle(template);
+            expect(q('.ni-entry__display').textContent, size).toBe(String(total));
+            expectArray(item, 'k', split, size);
+          }
+          const before = drawn(kind === 'split' ? 9 : 10);
+          expect(await pressCheck(template), at).toEqual(right);
+          await showAccepted(item, 'k');
+          expect(screenNext().disabled, at).toBe(false);
+          expect(widgetRoom().h, at).toBe(height - 6);
+          expectArray(item, 'k', split, at);
+          expect(q('.ni-entry__display').textContent, at).toBe(String(total));
+          expect(drawn(before.rows).cells.left, at).toBeCloseTo(before.cells.left, 1);
+        }
+      },
+    );
 
     // The guide stands in the stage's bottom-left corner after a Check. Where the short pad is
     // beside the picture (a row), the picture's top lines up with the row's top, clear of the guide;
