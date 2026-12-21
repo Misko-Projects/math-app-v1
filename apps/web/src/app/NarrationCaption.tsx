@@ -41,7 +41,10 @@ function Caption({ text }: { text: string }) {
     // making a second accessible announcement. A manual popover also clears a sheet's backdrop.
     const update = () => {
       const dialog = screen.querySelector('dialog[open]');
-      const labels = (dialog ?? screen).querySelectorAll<HTMLElement>(
+      // A newcomer can arrive while the guide is still greeting the child. The small
+      // centered card leaves the guide's bubble visible through its transparent backdrop.
+      const surface = dialog && !dialog.hasAttribute('data-residents') ? dialog : screen;
+      const labels = surface.querySelectorAll<HTMLElement>(
         '.ni-bubble__text, .ni-story__line, .ni-caption, .ni-btn__label, .ni-number',
       );
       const existing = Array.from(labels).find(

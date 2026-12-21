@@ -31,10 +31,11 @@ async function player() {
   });
   await audio.unlock();
   audio.configure({ volumes: { voice: 0 } });
-  const view = (enabled: boolean, bubble?: string, child = 'Ada') => (
+  const view = (enabled: boolean, bubble?: string, child = 'Ada', arrival = false) => (
     <div>
       <NarrationCaption key={child} audio={audio} enabled={enabled} />
       {bubble && <span className="ni-bubble__text">{bubble}</span>}
+      {arrival && <dialog open data-residents="marlo" />}
     </div>
   );
   const { rerender, container } = render(view(true));
@@ -72,6 +73,19 @@ it('captions muted playback, protected feedback and only the newest waiting line
   await finish();
   expect(bubble()).toBeUndefined();
   expect(caption()).toBeUndefined();
+  await audio.dispose();
+});
+
+it('keeps the visible greeting as the caption when a newcomer arrives mid-line', async () => {
+  const { audio, caption, show, bubble } = await player();
+  show(true, 'Hello!');
+  await act(async () => {
+    void audio.sayText('Hello!');
+  });
+  await act(async () => show(true, 'Hello!', 'Ada', true));
+  expect(bubble()).toBe('Hello!');
+  expect(caption()).toBe('');
+  await act(async () => audio.cancelSpeech());
   await audio.dispose();
 });
 
