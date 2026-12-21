@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
+import { localEvents, seedEvents, seedLocalChild, seedLocalEvents } from '../fixtures/localChild';
 import { quietNarration } from '../fixtures/quietNarration';
 import { recordSpeech } from '../fixtures/recordSpeech';
 import { giveStubToken, openStubbedParentArea, stubParentServer } from '../support/parentGateStub';
@@ -97,6 +97,82 @@ test('child settings survive reload and follow replay and a long hint with local
   await play(ben.name);
   await expect(page.getByRole('banner').locator('.ni-bubble__text')).toHaveText(prompt);
   await expect(page.locator('[data-captioned], .ni-narration')).toHaveCount(0);
+});
+
+test('guide heading captions the question and a listen-and-type number stays in speech', async ({
+  page,
+}) => {
+  await quietNarration(page);
+  const said = await recordSpeech(page, true);
+  await seedLocalChild(page, { ...ben, guide: null });
+  await page.evaluate(() => localStorage.setItem('ni.dev', '1'));
+  await pick(page, ben.name);
+  const chooser = page.getByTestId('guide-chooser');
+  await expect(chooser.getByRole('heading')).toHaveAttribute('data-captioned', '');
+  await expect(caption(page)).toHaveCount(0);
+  await chooser.getByRole('button', { name: 'Shelly, the turtle' }).click();
+  await chooser.getByRole('button', { name: "Let's go!" }).click();
+  await page.getByRole('link', { name: 'Content browser (dev)' }).click();
+  const skill = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: /^PV\.05 / }) });
+  await skill.getByRole('button', { name: /^t3 / }).click();
+  const hear = page.getByRole('button', { name: 'Hear the number' });
+  await expect(hear).toBeEnabled();
+  await expect.poll(async () => (await said()).at(-1)).toMatch(/Listen to the number/);
+  await finish(page);
+  const count = (await said()).length;
+  await hear.click();
+  await expect.poll(async () => (await said()).length).toBeGreaterThan(count);
+  expect((await said()).at(-1)).toMatch(/hundred/);
+  // Inspect while the stimulus plays. Retrying until it ends could mask a leaked answer.
+  expect(await page.locator('[data-captioned], .ni-narration').count()).toBe(0);
+});
+
+test('a sunset recap stays clear of the goodbye and its controls', async ({ page }) => {
+  await page.clock.install();
+  await quietNarration(page);
+  await recordSpeech(page, true);
+  await seedLocalChild(page, ben);
+  await pick(page, ben.name);
+  await expect(page.locator('[data-request]').first()).toBeVisible();
+  await expect(page.getByTestId('island-line').locator('[data-captioned]')).toBeVisible();
+  await finish(page);
+  const session = (await localEvents(page)).find((e) => e.type === 'session.started');
+  if (!session) throw new Error('Missing session');
+  await seedEvents(
+    page,
+    [
+      {
+        type: 'material.produced',
+        childId: ben.id,
+        ts: session.ts + 100,
+        payload: {
+          sessionId: session.payload.sessionId,
+          requestId: 'test-request',
+          workshopId: 'practice-pier',
+          materials: { plank: 12, stone: 4 },
+        },
+      },
+    ],
+    'e2e-seed',
+  );
+  await page.clock.fastForward(Number(session.payload.budgetMinutes) * 60_000);
+  await expect(page.getByTestId('recap-made')).toBeVisible();
+  await expect(caption(page)).toHaveText(/12/);
+  await expect(page.getByTestId('sunset').locator('[data-captioned]')).toHaveText(/Great playing!/);
+  await expect(caption(page)).not.toContainText('Great playing!');
+  for (const [width, height] of [
+    [1280, 800],
+    [960, 600],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const line = await caption(page).boundingBox();
+    const okay = await page.getByRole('button', { name: 'Okay!' }).boundingBox();
+    if (!line || !okay) throw new Error('Missing caption or Okay');
+    expect(line.y + line.height).toBeLessThan(okay.y);
+    await expect(caption(page)).toBeInViewport({ ratio: 1 });
+  }
 });
 
 for (const child of [ada, ben]) {

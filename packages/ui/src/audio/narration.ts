@@ -135,7 +135,7 @@ export function planPhrases(narration: NarrationJson, parts: readonly PhrasePart
     try {
       const keys = expandSlot({ name: 'n', type: 'num' }, { n: part.number });
       words.push(wordsFor(narration, keys, String(part.number)));
-      display.push(String(part.number));
+      display.push(displayNumber(part.number));
       // A number that ends the line takes the falling, sentence-final variant (03 §8.3).
       const planned = keysToClips(narration, keys, i === lastIndex, 'glim', problems);
       if (planned === null) clips = null;
@@ -295,6 +295,8 @@ function fillDisplay(text: string, narration: NarrationJson, vars: Vars | undefi
     .join('');
 }
 
+const displayNumber = (n: number) => n.toLocaleString('en-US').replace('-', '−');
+
 function displayValue(raw: string, narration: NarrationJson, vars: Vars | undefined): string {
   const [name = '', typeAndSuffix] = raw.split('|').map((p) => p.trim());
   const value = vars?.[name];
@@ -306,7 +308,7 @@ function displayValue(raw: string, narration: NarrationJson, vars: Vars | undefi
     case '':
     case 'num':
       // A number below zero (CMP.14, #17 slice 7b) with the true minus sign, never a hyphen.
-      return Number.isSafeInteger(n) ? n.toLocaleString('en-US').replace('-', '−') : String(value);
+      return Number.isSafeInteger(n) ? displayNumber(n) : String(value);
     case 'cents':
       return `${value}¢`;
     case 'dollars':

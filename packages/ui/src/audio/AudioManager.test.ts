@@ -419,6 +419,14 @@ describe('clip stitching', () => {
     expect(labels(clipSources(ctx))).toEqual(['ph.you-have#0', 'glim:num.7.end#0']);
   });
 
+  it('plays the heard-only number without publishing its digits as a caption', async () => {
+    const { manager, ctx, events } = await setup();
+    void manager.sayPhrases([{ number: 7 }], { heardOnly: true });
+    await flush();
+    expect(labels(clipSources(ctx))).toEqual(['num.7#0']);
+    expect(events.find((e) => e.type === 'line-start')).toMatchObject({ text: '', via: 'clips' });
+  });
+
   it('skips a missing punctuation-only clip instead of falling back', async () => {
     const { manager, ctx, speech } = await setup({
       manifest: fixtureManifest(['tp.ADD.08.t1.prompt#2']),

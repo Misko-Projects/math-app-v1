@@ -45,22 +45,31 @@ function Caption({ text }: { text: string }) {
       // centered card leaves the guide's bubble visible through its transparent backdrop.
       const surface = dialog && !dialog.hasAttribute('data-residents') ? dialog : screen;
       const labels = surface.querySelectorAll<HTMLElement>(
-        '.ni-bubble__text, .ni-story__line, .ni-caption, .ni-btn__label, .ni-number',
+        '.ni-bubble__text, .ni-story__line, .ni-caption, .ni-btn__label, .ni-number, h1, h2',
       );
       const existing = Array.from(labels).find(
         (el) =>
-          words(el.textContent) === match &&
+          (words(el.textContent) === match ||
+            (el.matches('.ni-sunset .ni-bubble__text') && text.endsWith(` ${el.textContent}`))) &&
           !el.closest('.ni-visually-hidden, [hidden], [aria-hidden="true"], dialog:not([open])') &&
           (el.checkVisibility?.({ visibilityProperty: true }) ?? true),
       );
-      if (existing === marked && modal === dialog) return;
+      // The recap and the already visible goodbye are spoken as one line.
+      let remaining = text;
+      if (existing) {
+        remaining =
+          words(existing.textContent) === match
+            ? ''
+            : text.slice(0, -existing.textContent.length).trimEnd();
+      }
+      if (existing === marked && modal === dialog && caption.textContent === remaining) return;
       marked?.removeAttribute('data-captioned');
       marked = existing;
       marked?.setAttribute('data-captioned', '');
       caption.hidePopover?.();
       modal = dialog;
-      caption.textContent = marked ? '' : text;
-      if (!marked) caption.showPopover?.();
+      caption.textContent = remaining;
+      if (remaining) caption.showPopover?.();
     };
     update();
     const observer = new MutationObserver(update);

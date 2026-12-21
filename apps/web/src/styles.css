@@ -79,7 +79,8 @@
   right: calc(clamp(296px, 26vw, 352px) + 48px);
   bottom: 140px;
 }
-.ni-narration:has(~ * dialog[open]) {
+/* The sunset's replay and Okay buttons sit along the bottom of the screen. */
+.ni-narration:has(~ .ni-sunset, ~ * dialog[open]) {
   top: max(6px, env(safe-area-inset-top));
   bottom: auto;
 }

@@ -369,7 +369,7 @@ The planner is pure. **Re-planning:** the app calls `planSession` at session sta
 export interface AudioManager {
   unlock(): Promise<void>;                               // call on first user gesture
   say(key: NarrationKey, vars?: Record<string, string|number>): Promise<void>; // stitches clips
-  sayPhrases(parts: ({ id: string } | { number: number })[]): Promise<void>; // AI phrase-bank lines (pre-rendered clips)
+  sayPhrases(parts: ({ id: string } | { number: number })[], opts?: { helper?: boolean; heardOnly?: boolean }): Promise<void>; // heardOnly keeps an assessed listening stimulus out of captions, including queued replays
   sayText(text: string, opts?: { voice?: 'glim' | 'narrator' }): Promise<void>; // on-device Web Speech only (no cloud TTS)
   sfx(id: SfxId): void;
   music(track: MusicId | null): void;

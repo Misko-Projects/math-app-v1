@@ -906,7 +906,7 @@ export const WordsHear: Story = {
     await expectTargetSize(speaker, 'g1-up');
     await userEvent.click(speaker);
     await expect(audio.sayPhrases).toHaveBeenCalledTimes(1);
-    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 345 }]);
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 345 }], { heardOnly: true });
     await expect(audio.say).not.toHaveBeenCalled();
     // Hearing it changes nothing on screen: the number is still nowhere to read.
     await expectHeardNumberHidden(root, '345');
@@ -943,7 +943,7 @@ export const WordsHearK: Story = {
     await expect(speaker).not.toHaveTextContent('Hear');
     await userEvent.click(speaker);
     await expect(audio.sayPhrases).toHaveBeenCalledTimes(1);
-    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 34 }]);
+    await expect(audio.sayPhrases).toHaveBeenCalledWith([{ number: 34 }], { heardOnly: true });
     await expect(audio.say).not.toHaveBeenCalled();
     await expectHeardNumberHidden(root, '34');
     for (const k of ['3', '4']) await userEvent.click(key(root, k));

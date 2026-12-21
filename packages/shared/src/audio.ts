@@ -39,7 +39,7 @@ export interface AudioManager {
   say(key: NarrationKey, vars?: Record<string, string | number>): Promise<void>; // stitches clips
   sayPhrases(
     parts: ({ id: string } | { number: number })[],
-    opts?: { helper?: boolean },
+    opts?: { helper?: boolean; heardOnly?: boolean },
   ): Promise<void>; // AI phrase-bank lines (pre-rendered clips)
   sayText(text: string, opts?: { voice?: 'glim' | 'narrator'; helper?: boolean }): Promise<void>; // on-device Web Speech only (no cloud TTS)
   sfx(id: SfxId): void;
