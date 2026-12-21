@@ -183,7 +183,7 @@ async function checkStates(canvasElement: HTMLElement, ageMode: 'k' | 'g1-up') {
   await expectTargetGaps(buttons);
 
   // 06 §7 applies to the actual glyph, even when there is no caption in K.
-  for (const name of ['Go home', 'Help me']) {
+  for (const name of ['Go home', 'Help me', 'Hear it again']) {
     const enabled = within(canvasElement)
       .getAllByRole('button', { name })
       .filter((b) => b.matches(':enabled'));
@@ -196,6 +196,24 @@ async function checkStates(canvasElement: HTMLElement, ageMode: 'k' | 'g1-up') {
       await expect(contrastRatio(fill, face), `${name} ${fill} on ${face}`).toBeGreaterThanOrEqual(
         4.5,
       );
+      if (name === 'Hear it again') {
+        await expect(opaqueHex(getComputedStyle(glyph).stroke)).toBe(fill);
+        const waves = button.querySelectorAll('.ni-wave');
+        await expect(waves).toHaveLength(2);
+        for (const wave of waves) {
+          const style = getComputedStyle(wave);
+          await expect(opaqueHex(style.stroke)).toBe(fill);
+          await expect(style.opacity).toBe('1');
+          // A single sampled frame could miss a low-contrast fade during playback.
+          for (const animation of wave.getAnimations()) {
+            if (animation.effect instanceof KeyframeEffect) {
+              for (const frame of animation.effect.getKeyframes()) {
+                await expect(Number(frame.opacity ?? 1)).toBe(1);
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
