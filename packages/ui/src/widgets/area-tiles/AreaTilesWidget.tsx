@@ -941,6 +941,7 @@ export function AreaTilesWidget({
       data-mode={mode}
       data-tier={tier}
       data-step={step}
+      data-tight-rows={'tightRows' in askPlan && askPlan.tightRows ? 'true' : undefined}
       data-disabled={disabled ? 'true' : undefined}
       data-portrait={portrait ? 'true' : undefined}
       // The ask step without a picture of the region (no legible one fits) is not a fit either: the

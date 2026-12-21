@@ -178,6 +178,10 @@
 .ni-atw__entry {
   display: block;
 }
+/* askPlanFor: 8 px plus the key's 4 px bottom margin leaves 12 px between hit targets. */
+.ni-atw[data-tight-rows="true"] .ni-pad {
+  row-gap: 8px;
+}
 .ni-atw .ni-invite {
   outline-offset: -5px;
 }

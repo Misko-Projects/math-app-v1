@@ -875,12 +875,16 @@ const PORTRAIT_ROOM = { width: 698 + 54, height: 1038 + 54 };
 
 /** Renders the widget in the pier's portrait room (the story's `render`), framed as `inArea` frames. */
 function inPortrait(args: WidgetHostProps) {
+  return inPier(args, PORTRAIT_ROOM, 'portrait');
+}
+
+function inPier(args: WidgetHostProps, size: { width: number; height: number }, name: string) {
   return (
     <div
       className="story-widget-area"
-      data-area-size="portrait"
+      data-area-size={name}
       style={{
-        ...PORTRAIT_ROOM,
+        ...size,
         maxWidth: 'none',
         justifySelf: 'center',
         boxSizing: 'border-box',
@@ -897,6 +901,30 @@ function inPortrait(args: WidgetHostProps) {
     </div>
   );
 }
+
+/** The 960 × 600 pier leaves a 858 × 366 room inside the frame. */
+export const ShortLandscapeDecomposeK: Story = {
+  globals: { ageMode: 'k' },
+  args: { config: boundDecompose },
+  render: (args) => inPier(args, { width: 858 + 54, height: 366 + 54 }, 'landscapeMin'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await press(root, 'right', 4);
+    await press(root, 'cut');
+    await expect(drawn(root)).toEqual(['v-9']);
+    await goNext(root);
+    await expectTrueToUnit(root, 26);
+    await enterNumber(root, 59);
+    await expectAreaFit(canvasElement, askFit(root, 'k', 'area-tiles short landscape K split'));
+    await expect(bare(root)).toBe(59);
+    await expectTrueToUnit(root, 26);
+    await expect(drawn(root)).toEqual(['v-9']);
+    await userEvent.click(stepButton(root, 'check'));
+    await expect(args.onResponse).toHaveBeenCalledWith(
+      state({ splits: [{ dir: 'v', at: 9 }], value: 59 }),
+    );
+  },
+};
 
 /**
  * `expectAreaFit` for the portrait room, which is taller than the story's window: the same checks

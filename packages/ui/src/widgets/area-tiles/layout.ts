@@ -7,10 +7,12 @@
 import { type AgeMode, MIN_TARGET_PX } from '../../tokens/tokens';
 import { overflow, type Size } from '../kit/arrange';
 import { padBox, panelBox, planWork, type WorkPlan } from '../kit/gridWork';
-import { type EntryLayout, entryGroups, entrySize } from '../kit/NumberEntry';
+import { type EntryLayout, entryGroups, entrySize, padParts } from '../kit/NumberEntry';
 import {
   ACT_GAP_X,
+  ACT_GAP_Y,
   type AskPlan,
+  actionsSize,
   planAsk,
   STEP_GAP,
   STEPPER_MAX,
@@ -209,10 +211,9 @@ const pictureScoreFor = (c: AreaShape, ageMode: AgeMode) => (box: Size) => {
 
 /**
  * The ask step: the answer control at full size, and the region as large as the rest allows.
- * For answers past STEPPER_MAX, after every other answer control, the short pad (kit `shortPad`,
- * #267): at 960 × 600 in kindergarten the full pad and the actions fill the room, which then had
- * no picture of the region at all; with the short pad the region is drawn where it can be drawn at
- * its floor. Wherever an earlier control leaves a legible picture, the plan is the one before.
+ * In short landscape rooms the kit's wide pad can crowd out the diagram. Try the compact
+ * 3 × 4 with the actions under the display, counting the keys' 4 px bottom margins toward
+ * the three 12 px gaps. That saves 12 px of height (372 → 360 in K) without shrinking a key.
  */
 export function askPlanFor(
   c: AreaShape,
@@ -220,18 +221,40 @@ export function askPlanFor(
   room: Size,
   button: Size,
   ageMode: AgeMode,
-): AskPlan {
-  return planAsk({
+): AskPlan & { tightRows?: boolean } {
+  const actions = worked(c.mode) ? 2 : 1;
+  const score = pictureScoreFor(c, ageMode);
+  const usual = planAsk({
     ageMode,
     max,
     button,
-    actions: worked(c.mode) ? 2 : 1,
+    actions,
     room,
     // Only past the stepper's answers: up to STEPPER_MAX the one-more / one-less stepper already
     // leaves the region a larger picture than the short pad would.
     shortPad: max > STEPPER_MAX,
-    pictureScore: pictureScoreFor(c, ageMode),
+    pictureScore: score,
   });
+  if (max <= STEPPER_MAX) return usual;
+
+  const { keys, display, gap } = padParts(max, true, ageMode);
+  const buttons = actionsSize(button, actions, 'column');
+  if (keys.h <= room.h || keys.h - 3 * 4 > room.h || display.h + ACT_GAP_Y + buttons.h > room.h)
+    return usual;
+  const picture = {
+    w: room.w - STEP_GAP - keys.w - gap - Math.max(display.w, buttons.w),
+    h: room.h,
+  };
+  if (score(picture) <= (usual.picture ? score(usual.picture) : 0)) return usual;
+  return {
+    arrangement: 'row',
+    entry: { kind: 'pad', columns: 0, compact: true, padLayout: 'beside' },
+    act: 'aside',
+    stepper: false,
+    picture,
+    fits: true,
+    tightRows: true,
+  };
 }
 
 // ---------- portrait: one column (06 §1; #267) ----------
