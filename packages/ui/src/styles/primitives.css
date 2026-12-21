@@ -269,7 +269,7 @@ button.ni-bubble:active::after {
   --btn-outline: var(--color-sea-dark);
   --btn-stitch: var(--color-sea-dark);
 }
-/* Wood disc, navy glyph (3.9:1), cream thread: Go home, Help me, the sound button. */
+/* Wood disc and cream thread. Enabled Home and Hint draw their glyphs in ink. */
 .ni-tone-wood {
   --btn-bg: var(--color-wood);
   --btn-fg: var(--color-sea-dark);

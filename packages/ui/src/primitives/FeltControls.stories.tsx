@@ -142,7 +142,7 @@ function Sheet() {
       <Cell name="Go home · selected">
         <IconButton
           label="ui.btn.home"
-          icon={<HomeIcon tone="navy" />}
+          icon={<HomeIcon tone="ink" />}
           tone="wood"
           caption={false}
           pressed

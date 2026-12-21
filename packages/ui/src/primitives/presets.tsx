@@ -17,7 +17,14 @@ interface PresetProps {
 
 /** 05 §4 rule 6: the big "home" button returns to the island at any time. */
 export function HomeButton({ label = 'ui.btn.home', ...props }: PresetProps) {
-  return <IconButton label={label} icon={<HomeIcon tone="navy" />} tone="wood" {...props} />;
+  return (
+    <IconButton
+      label={label}
+      icon={<HomeIcon tone={props.disabled ? 'navy' : 'ink'} />}
+      tone="wood"
+      {...props}
+    />
+  );
 }
 
 export interface HintButtonProps extends PresetProps {
@@ -35,7 +42,7 @@ export function HintButton({
   return (
     <IconButton
       label={label}
-      icon={<LightbulbIcon tone="navy" />}
+      icon={<LightbulbIcon tone={props.disabled ? 'navy' : 'ink'} />}
       tone="wood"
       className={['ni-hint', className].filter(Boolean).join(' ')}
       data={{ 'data-glow': glow ? 'true' : undefined }}

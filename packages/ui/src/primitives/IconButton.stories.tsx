@@ -6,6 +6,7 @@ import {
   expectTargetSize,
   spyAudio,
 } from '../test-support/storyHelpers';
+import { contrastRatio } from '../tokens/tokens';
 import { IconButton } from './IconButton';
 import { ArrowIcon, CheckIcon, LightbulbIcon } from './icons';
 import { HintButton, HomeButton, ReplayButton } from './presets';
@@ -166,11 +167,37 @@ function StatesGrid() {
   );
 }
 
-async function checkSizes(canvasElement: HTMLElement, ageMode: 'k' | 'g1-up') {
+function opaqueHex(rgb: string) {
+  const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(rgb);
+  if (!match) throw new Error(`Expected an opaque RGB colour, got ${rgb}`);
+  return `#${match
+    .slice(1)
+    .map((v) => Number(v).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+async function checkStates(canvasElement: HTMLElement, ageMode: 'k' | 'g1-up') {
   const buttons = within(canvasElement).getAllByRole('button');
   await expect(buttons.length).toBe(13);
   for (const b of buttons) await expectTargetSize(b, ageMode);
   await expectTargetGaps(buttons);
+
+  // 06 §7 applies to the actual glyph, even when there is no caption in K.
+  for (const name of ['Go home', 'Help me']) {
+    const enabled = within(canvasElement)
+      .getAllByRole('button', { name })
+      .filter((b) => b.matches(':enabled'));
+    await expect(enabled).toHaveLength(2);
+    for (const button of enabled) {
+      const glyph = button.querySelector('svg path');
+      if (!glyph) throw new Error(`Missing ${name} glyph`);
+      const fill = opaqueHex(getComputedStyle(glyph).fill);
+      const face = opaqueHex(getComputedStyle(button).backgroundColor);
+      await expect(contrastRatio(fill, face), `${name} ${fill} on ${face}`).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+  }
 }
 
 /** K mode: 88 px round buttons, no captions; the label is spoken on press (06 §4, §5). */
@@ -178,7 +205,7 @@ export const StatesK: Story = {
   globals: { ageMode: 'k' },
   render: () => <StatesGrid />,
   play: async ({ canvasElement }) => {
-    await checkSizes(canvasElement, 'k');
+    await checkStates(canvasElement, 'k');
     await expect(within(canvasElement).queryByText('Go home')).toBeNull();
     await expect(within(canvasElement).getAllByRole('button', { name: 'Go home' })).toHaveLength(2);
   },
@@ -189,7 +216,7 @@ export const StatesG1: Story = {
   globals: { ageMode: 'g1-up' },
   render: () => <StatesGrid />,
   play: async ({ canvasElement }) => {
-    await checkSizes(canvasElement, 'g1-up');
+    await checkStates(canvasElement, 'g1-up');
     await expect(within(canvasElement).getAllByText('Go home')[0]).toBeVisible();
     await expect(within(canvasElement).getAllByRole('button', { name: 'Go home' })).toHaveLength(2);
   },
