@@ -3,11 +3,11 @@ import type { ReactElement, SVGProps } from 'react';
 /**
  * Chunky, rounded icons in the island style (05 §11): flat fills, a 3 px darker outline and one
  * soft highlight. All original. Icons are decorative (aria-hidden); the control around them carries
- * the accessible name. `tone="light"` draws a white glyph for dark buttons; `tone="navy"` a navy
- * glyph for the wood buttons (Felt & Stitch: navy on wood is 3.9:1, ≥ 3:1 for a graphic).
+ * the accessible name. Light glyphs suit dark buttons. On wood, use ink for child controls
+ * (06 §7) and reserve navy for graphics.
  */
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'children'> {
-  tone?: 'color' | 'light' | 'navy';
+  tone?: 'color' | 'light' | 'navy' | 'ink';
 }
 
 function Svg({
@@ -40,6 +40,7 @@ const INK = 'var(--color-ink)';
  */
 function mono(tone: IconProps['tone']): { fg: string; cut: string } | null {
   if (tone === 'light') return { fg: '#fff', cut: 'var(--color-sea-deep)' };
+  if (tone === 'ink') return { fg: INK, cut: 'var(--color-wood)' };
   if (tone === 'navy') return { fg: 'var(--color-sea-dark)', cut: 'var(--color-wood)' };
   return null;
 }
