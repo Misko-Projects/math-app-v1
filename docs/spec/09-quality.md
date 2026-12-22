@@ -87,4 +87,4 @@
 
 ## 6. Playtest protocol (end of build; for the parent)
 
-`docs/PLAYTEST.md` is created by the final QA issue: a 3-day script for each child (what to watch for, what to note), how to read the dashboard, an **owner verification checklist** (tablet install, Kids profile, audio, voice choice), and a feedback template the parent can paste into a GitHub issue.
+`docs/PLAYTEST.md` is created by the final QA issue: a 3-day script for each child (what to watch for, what to note), how to read the dashboard, an **owner verification checklist** (tablet install, Kids profile, audio, voice choice), and a feedback template the parent can paste into a GitHub issue. It also holds an optional guardian-led comparison of two ways to play (#303): alternated order, anonymous paper notes, and a decision rule that favours doing it alone with no more math errors and no harder stopping. Time played never counts, and nothing is recorded or added to the game for it.
