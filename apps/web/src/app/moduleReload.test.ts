@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DataStoreError } from '@/data/store';
+import { recordDiagnostic } from './diagnostics';
 import {
   canReach,
+  holdReload,
   RELOAD_MARK,
   RELOAD_SPACING_MS,
   type ReloadEnv,
   reloadOnce,
   reloadsFor,
+  writeOnceGone,
+  writesSettled,
 } from './moduleReload';
+
+vi.mock('./diagnostics', () => ({ recordDiagnostic: vi.fn() }));
 
 const NOW = 1_800_000_000_000;
 const store = (lastReload?: number) => {
@@ -134,5 +141,97 @@ describe('canReach: the reload must have something to load (#36)', () => {
     vi.stubGlobal('fetch', stalled);
     expect(await canReach(20)).toBe(false);
     expect(stalled).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('writesSettled: what the child earned is written before the page goes (#302)', () => {
+  it('is true at once with nothing being written', async () => {
+    expect(await writesSettled()).toBe(true);
+  });
+
+  it('waits for every write held, and for one that a held write begins', async () => {
+    const steps: string[] = [];
+    let first: () => void = () => {};
+    let second: () => void = () => {};
+    holdReload(
+      new Promise<void>((resolve) => (first = resolve)).then(() => {
+        steps.push('first');
+        holdReload(
+          new Promise<void>((resolve) => (second = resolve)).then(() => void steps.push('second')),
+        );
+      }),
+    );
+    const settled = writesSettled().then((ok) => {
+      steps.push('settled');
+      return ok;
+    });
+    first();
+    await vi.waitFor(() => expect(steps).toEqual(['first']));
+    second();
+    expect(await settled).toBe(true);
+    expect(steps).toEqual(['first', 'second', 'settled']);
+  });
+
+  it('a write only held (nobody can make it again) is over when it fails', async () => {
+    holdReload(Promise.reject(new Error('disk full')));
+    expect(await writesSettled()).toBe(true);
+  });
+
+  it('a closing write runs only once the screen is gone', async () => {
+    const write = vi.fn(() => Promise.resolve());
+    writeOnceGone(() => false, write);
+    expect(await writesSettled()).toBe(true);
+    expect(write).not.toHaveBeenCalled();
+    writeOnceGone(() => true, write);
+    expect(write).not.toHaveBeenCalled();
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('a closing write that failed is kept: false until it is made again and succeeds, once', async () => {
+    let room = false;
+    const write = vi.fn(async () => {
+      if (!room) throw new Error('no room');
+    });
+    writeOnceGone(() => true, write);
+    expect(await writesSettled()).toBe(false);
+    expect(recordDiagnostic).toHaveBeenCalledWith('closing-write', new Error('no room'));
+    // Each call makes it once more.
+    expect(await writesSettled()).toBe(false);
+    expect(write).toHaveBeenCalledTimes(2);
+    room = true;
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(3);
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(3);
+  });
+
+  it('a write the store refuses by its rules is over: a deleted child never holds the tab (#302)', async () => {
+    const refused = new DataStoreError('child_deleted', 'this child was deleted');
+    const write = vi.fn(() => Promise.reject(refused));
+    writeOnceGone(() => true, write);
+    expect(await writesSettled()).toBe(true);
+    expect(recordDiagnostic).toHaveBeenCalledWith('closing-write', refused);
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('a write kept because the disk was full is over once its child is deleted', async () => {
+    let error: Error = new Error('no room');
+    writeOnceGone(
+      () => true,
+      () => Promise.reject(error),
+    );
+    expect(await writesSettled()).toBe(false);
+    error = new DataStoreError('child_deleted', 'this child was deleted');
+    expect(await writesSettled()).toBe(true);
+  });
+
+  it('is false when a write does not end in time, and true again once it has', async () => {
+    let end: () => void = () => {};
+    holdReload(new Promise<void>((resolve) => (end = resolve)));
+    expect(await writesSettled(20)).toBe(false);
+    end();
+    expect(await writesSettled(1000)).toBe(true);
   });
 });

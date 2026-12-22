@@ -173,8 +173,9 @@ its next part by the old hashed name, and the import fails: Cloudflare calls thi
 [version skew](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/).
 So copy the hashed files of the last few weeks' builds (`assets/` and `content/` of
 `apps/web/dist`) into the new `dist` before `wrangler deploy`; their names never collide. The app itself reloads once when a
-part fails to import (`apps/web/src/app/moduleReload.ts`), which gets the new version, but only
-the old files let a page that is already open keep working until then.
+part fails to import (`apps/web/src/app/moduleReload.ts`), which gets the new version and keeps
+what the child has earned (`docs/spec/06-ux-and-accessibility.md` §8), but it ends the child's visit:
+only the old files let a page that is already open keep working until then.
 
 **If the schedule fails.** On an account that had never used Workers, the first deploy uploaded
 the Worker and its custom domain, then failed to register the cron trigger with "You need a

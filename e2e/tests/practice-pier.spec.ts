@@ -281,28 +281,57 @@ test('a request opens from the island and Home leaves it without ending the sess
     ]);
 });
 
-test('a widget that cannot load ends the request and logs no answer', async ({ page }) => {
-  await page.route(/\/assets\/TapCountWidget-[^/]+\.js$/, (route) => route.abort());
-  await seedLocalChild(page, { ...CHILD, id: '019c0000-0000-7000-8000-00000000e2e3' });
-  await page.evaluate(() => localStorage.setItem('ni.dev', '1'));
-  await page.getByTestId('tap-to-start').click();
-  await page.getByRole('button', { name: CHILD.name, exact: true }).click();
-  await page.getByRole('link', { name: 'Content browser (dev)' }).click();
-  await page.getByRole('searchbox').fill('CNT.02');
-  await page.getByRole('button', { name: /^t1 tap-count / }).click();
+test.describe('a widget whose file cannot be loaded', () => {
+  // After the reload a service worker would serve its own copy: here the file stays missing.
+  test.use({ serviceWorkers: 'block' });
 
-  const pier = page.getByTestId('pier');
-  await expect(pier).toHaveAttribute('data-phase', 'answer');
-  const stage = page.getByTestId('pier-stage');
-  // The placeholder stands in for the widget; its "next" is not the child's answer.
-  await expect(stage.locator('.ni-placeholder')).toBeVisible();
-  await stage.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByTestId('pier-summary')).toBeVisible();
-  const events = await localEvents(page);
-  expect(events.filter((e) => e.type === 'attempt')).toEqual([]);
-  expect(events.find((e) => e.type === 'request.completed')?.payload).toMatchObject({
-    items: 0,
-    endedEarly: true,
+  test('a widget that cannot load reloads the page once, then ends the request and logs no answer', async ({
+    page,
+  }) => {
+    await page.route(/\/assets\/TapCountWidget-[^/]+\.js$/, (route) => route.abort());
+    await seedLocalChild(page, { ...CHILD, id: '019c0000-0000-7000-8000-00000000e2e3' });
+    await page.evaluate(() => localStorage.setItem('ni.dev', '1'));
+    const start = page.getByTestId('tap-to-start');
+    const pickItem = async () => {
+      await start.click();
+      await page.getByRole('button', { name: CHILD.name, exact: true }).click();
+      await page.getByRole('link', { name: 'Content browser (dev)' }).click();
+      await page.getByRole('searchbox').fill('CNT.02');
+      await page.getByRole('button', { name: /^t1 tap-count / }).click();
+    };
+    /** Each request so far ended early with nothing answered, and nothing was paid. */
+    const expectNothingDone = async (requests: number) => {
+      const events = await localEvents(page);
+      const ended = events.filter((e) => e.type === 'request.completed').map((e) => e.payload);
+      expect(ended).toHaveLength(requests);
+      for (const payload of ended) expect(payload).toMatchObject({ items: 0, endedEarly: true });
+      const earned = ['attempt', 'material.produced', 'goal.progress'];
+      expect(events.filter((e) => earned.includes(e.type))).toEqual([]);
+    };
+    const documents: string[] = [];
+    page.on('request', (r) => {
+      if (r.resourceType() === 'document') documents.push(r.url());
+    });
+
+    // The content browser plays on the child's own screen and runner, so it recovers as the child
+    // does (06 §8 "Recovery from an update"): the file may be a deploy's, and one reload asks for
+    // the new version's.
+    await pickItem();
+    await expect(start).toBeVisible();
+    expect(documents).toHaveLength(1);
+    await expectNothingDone(1);
+
+    // It is still missing: no second reload.
+    await pickItem();
+    const pier = page.getByTestId('pier');
+    await expect(pier).toHaveAttribute('data-phase', 'answer');
+    const stage = page.getByTestId('pier-stage');
+    // The placeholder stands in for the widget; its "next" is not the child's answer.
+    await expect(stage.locator('.ni-placeholder')).toBeVisible();
+    await stage.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByTestId('pier-summary')).toBeVisible();
+    await expectNothingDone(2);
+    expect(documents).toHaveLength(1);
   });
 });
 

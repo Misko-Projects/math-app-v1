@@ -27,6 +27,10 @@ import type { WidgetLoader, WidgetProps, WidgetRegistry } from './types';
 
 type AnyWidget = ComponentType<WidgetProps<WidgetConfig>>;
 
+/**
+ * One lazy component per loader. A load that failed stays failed until the page loads again: the
+ * bundler asks for a part's stylesheet only once, so a second try would show the widget unstyled.
+ */
 const lazyCache = new WeakMap<WidgetLoader, LazyExoticComponent<AnyWidget>>();
 
 function lazyWidget(loader: WidgetLoader): LazyExoticComponent<AnyWidget> {
@@ -70,6 +74,12 @@ export interface WidgetHostProps {
    */
   onWidgetMount?: () => void;
   /**
+   * Asked when the widget fails, before anything shows: true hands the error to the page's own
+   * error boundary instead of showing the placeholder (the app reloads a tab older than the last
+   * deploy, #302).
+   */
+  raises?: (error: unknown) => boolean;
+  /**
    * After a wrong try (#34): every "check" button stays off until the child works on the item
    * again. Provided to the widgets as `CheckLockContext`.
    */
@@ -99,20 +109,34 @@ function Mounted({ onMount }: { onMount: (() => void) | undefined }) {
 
 interface BoundaryProps {
   fallback: ReactNode;
+  raises: ((error: unknown) => boolean) | undefined;
   children: ReactNode;
 }
 
-/** Shows the placeholder if the widget throws. Keyed per item, so a new item starts clean. */
-class WidgetErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
+interface BoundaryState {
+  failure: { error: unknown } | null;
+}
+
+/**
+ * Shows the placeholder if the widget throws, or throws on to the page when `raises` takes the
+ * error. Keyed per item, so a new item starts clean.
+ */
+class WidgetErrorBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = { failure: null };
+  /** Kept with the failure: a placeholder on screen never turns into an error later. */
+  private raised: boolean | undefined;
+  static getDerivedStateFromError(error: unknown): BoundaryState {
+    return { failure: { error } };
   }
   override componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error('[ui] widget failed; showing the placeholder', error, info.componentStack);
   }
   override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
+    const { failure } = this.state;
+    if (!failure) return this.props.children;
+    this.raised ??= this.props.raises?.(failure.error) ?? false;
+    if (this.raised) throw failure.error;
+    return this.props.fallback;
   }
 }
 
@@ -121,8 +145,8 @@ const noop = () => {};
 /**
  * Renders the registered widget for `config.format` with the registry props contract
  * (widgets/README.md). Unregistered formats, and widgets that fail to load or render, show the
- * PlaceholderWidget. While a widget's chunk loads, the area stays empty: child screens never show
- * skeleton loaders (06 §8).
+ * PlaceholderWidget (unless `raises` takes the error). While a widget's chunk loads, the area stays
+ * empty: child screens never show skeleton loaders (06 §8).
  */
 export function WidgetHost({
   config,
@@ -135,6 +159,7 @@ export function WidgetHost({
   registry = widgetRegistry,
   className,
   onWidgetMount,
+  raises,
   checkLocked = false,
   onAnswerInput,
 }: WidgetHostProps) {
@@ -159,7 +184,7 @@ export function WidgetHost({
   if (loader) {
     const Widget = lazyWidget(loader);
     body = (
-      <WidgetErrorBoundary key={instanceKey} fallback={placeholder}>
+      <WidgetErrorBoundary key={instanceKey} fallback={placeholder} raises={raises}>
         <Suspense fallback={<div className="ni-widget__loading" />}>
           <Widget {...props} />
           <Mounted onMount={onWidgetMount} />

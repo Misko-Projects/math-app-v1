@@ -1,10 +1,35 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { createMemoryRouter, Navigate, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLazyRouteWarmingForTests, warmLazyRoutes } from './lazyRoutes';
-import { RELOAD_MARK } from './moduleReload';
+import { holdReload, RELOAD_MARK, writeOnceGone, writesSettled } from './moduleReload';
 import { FIRST_RUN_HOME, RouteError } from './RouteError';
 import { routes } from './router';
+
+/** Ends the write `Play` holds as it unmounts. */
+let written: () => void = () => {};
+/** A workshop's part that is gone after a deploy. */
+function GonePart(): never {
+  throw new TypeError('Failed to fetch dynamically imported module');
+}
+/** A screen that writes the child's request as it leaves (`write`), and opens the part. */
+function Play({ write }: { write?: () => Promise<void> }) {
+  useEffect(
+    () => () =>
+      write
+        ? writeOnceGone(() => true, write)
+        : holdReload(new Promise<void>((resolve) => (written = resolve))),
+    [write],
+  );
+  const [open, setOpen] = useState(false);
+  if (open) return <GonePart />;
+  return (
+    <button type="button" onClick={() => setOpen(true)}>
+      open
+    </button>
+  );
+}
 
 describe('<RouteError>', () => {
   // The tab reloaded for a failed import a moment ago (moduleReload.ts): the screen shows.
@@ -114,6 +139,179 @@ describe('<RouteError>', () => {
       }
     },
   );
+
+  it('reloads only when what the child earned is written (#302)', async () => {
+    sessionStorage.removeItem(RELOAD_MARK);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    try {
+      const router = createMemoryRouter([
+        { path: '/', errorElement: <RouteError />, element: <Play /> },
+      ]);
+      render(<RouterProvider router={router} />);
+      fireEvent.click(await screen.findByText('open'));
+      await new Promise((r) => setTimeout(r, 20));
+      // The request is still being written; the server is asked after it.
+      expect(fetch).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+      written();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(sessionStorage.getItem(RELOAD_MARK)).not.toBeNull();
+    } finally {
+      written();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  /** Opens the part that is gone, with a server that answers, a counted reload and quick timers. */
+  async function openGonePart(play: ReactNode) {
+    sessionStorage.removeItem(RELOAD_MARK);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    router = createMemoryRouter(
+      [
+        { path: '/', element: <p>the island</p> },
+        { path: '/play', errorElement: <RouteError />, element: play },
+      ],
+      { initialEntries: ['/play'] },
+    );
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByText('open'));
+    return reload;
+  }
+  let router: ReturnType<typeof createMemoryRouter>;
+  const press = async (name: string) =>
+    fireEvent.click(await screen.findByRole('button', { name }));
+  const tryAgain = () => press('Try again');
+
+  describe('what the child earned comes before the page (#302)', () => {
+    afterEach(async () => {
+      written();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      await writesSettled();
+    });
+
+    it('a write that keeps failing: Try again makes it once more each time, and reloads once it is written', async () => {
+      let room = false;
+      const write = vi.fn(async () => {
+        if (!room) throw new Error('no room');
+      });
+      const reload = await openGonePart(<Play write={write} />);
+      expect(await screen.findByTestId('route-error')).toBeTruthy();
+      expect(write).toHaveBeenCalledTimes(1);
+      for (const times of [2, 3]) {
+        await tryAgain();
+        // The same screen comes back, with both ways on.
+        expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Back to the island' })).toBeTruthy();
+        expect(write).toHaveBeenCalledTimes(times);
+      }
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+      room = true;
+      await tryAgain();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledTimes(4);
+    });
+
+    it('Try again waits for a write still going on', async () => {
+      const reload = await openGonePart(<Play />);
+      await vi.advanceTimersByTimeAsync(4100);
+      await tryAgain();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(reload).not.toHaveBeenCalled();
+      // Blank meanwhile, as while the server is asked: nothing to tap twice.
+      expect(screen.queryByTestId('route-error')).toBeNull();
+      written();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    });
+
+    it('Try again waits 10 s at most, then the screen is back; it reloads once the write has ended', async () => {
+      const reload = await openGonePart(<Play />);
+      await vi.advanceTimersByTimeAsync(4100);
+      await tryAgain();
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(screen.queryByTestId('route-error')).toBeNull();
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(await screen.findByRole('button', { name: 'Back to the island' })).toBeTruthy();
+      expect(reload).not.toHaveBeenCalled();
+      // The write ends while the screen is up: nothing reloads under the child's hand.
+      written();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(reload).not.toHaveBeenCalled();
+      await tryAgain();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('the connection lost while Try again waits: the screen comes back, and reloads once online', async () => {
+      const reload = await openGonePart(<Play />);
+      await vi.advanceTimersByTimeAsync(4100);
+      await tryAgain();
+      await vi.advanceTimersByTimeAsync(1000);
+      const online = globalThis.fetch;
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Load failed')));
+      written();
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Back to the island' })).toBeTruthy();
+      // Still offline: the same.
+      await tryAgain();
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(reload).not.toHaveBeenCalled();
+      vi.stubGlobal('fetch', online);
+      await tryAgain();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('a route left while Try again waits is never reloaded by the write that ends late', async () => {
+      const reload = await openGonePart(<Play />);
+      await vi.advanceTimersByTimeAsync(4100);
+      await tryAgain();
+      await vi.advanceTimersByTimeAsync(1000);
+      await act(() => router.navigate('/'));
+      expect(screen.getByText('the island')).toBeTruthy();
+      written();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(reload).not.toHaveBeenCalled();
+      expect(screen.getByText('the island')).toBeTruthy();
+    });
+
+    it('Back to the island keeps what is owed: it is still made before a later reload', async () => {
+      let room = false;
+      const write = vi.fn(async () => {
+        if (!room) throw new Error('no room');
+      });
+      const reload = await openGonePart(<Play write={write} />);
+      await tryAgain();
+      await press('Back to the island');
+      expect(await screen.findByText('the island')).toBeTruthy();
+      expect(reload).not.toHaveBeenCalled();
+      expect(await writesSettled()).toBe(false);
+      room = true;
+      expect(await writesSettled()).toBe(true);
+      expect(write).toHaveBeenCalledTimes(4);
+    });
+
+    it('the connection lost while the request is being written: no reload', async () => {
+      const reload = await openGonePart(<Play />);
+      await vi.advanceTimersByTimeAsync(1000);
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Load failed')));
+      written();
+      expect(await screen.findByTestId('route-error')).toBeTruthy();
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(RELOAD_MARK)).toBeNull();
+    });
+  });
 
   it('shows the screen at once for any other error, without reloading', async () => {
     sessionStorage.removeItem(RELOAD_MARK);
