@@ -122,18 +122,20 @@ export function useRequestRunner(
           // Without a runner (its file did not load) nothing was answered: nothing is owed.
           const r = await starting.current?.catch(report);
           const owed: unknown[] = [];
-          const summary = r
-            ? await r
-                .finish()
-                .catch(() => r.finish())
-                .catch((e) => {
-                  owed.push(e);
-                  return report(e);
-                })
-            : null;
+          let summary: RequestSummary | null = null;
+          if (r) {
+            // Three tries, all before the host is told: none is made behind its back.
+            const end = () => r.finish();
+            summary = await end()
+              .catch(end)
+              .catch(end)
+              .catch((e) => {
+                owed.push(e);
+                return report(e);
+              });
+          }
           await finished.current?.(summary);
-          // An end that failed twice is not made again behind the back of a host that was told null:
-          // it rejects, is kept (`writeOnceGone`), and the host is told again when it is written.
+          // Kept (`writeOnceGone`). Once it is written the host is called again: it pays the decor.
           if (owed.length > 0) throw owed[0];
         },
       );

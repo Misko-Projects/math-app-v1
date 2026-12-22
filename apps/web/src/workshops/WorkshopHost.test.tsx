@@ -1,5 +1,5 @@
-// What a request brings back to the island when its writes fail (#302): the island is told of every
-// piece that is granted, also of one granted later.
+// What a request brings back to the island when its writes fail (#302): nothing is granted behind
+// the island's back, and what could not be written is owed.
 import type { PlannedRequest } from '@number-island/shared';
 import { cleanup, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -69,7 +69,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('decor that cannot be granted is owed; granted later, the island is told of it', async () => {
+it('decor that cannot be granted is owed, and the next call grants it, once', async () => {
   at.append
     .mockRejectedValueOnce(new Error('no room'))
     .mockRejectedValueOnce(new Error('no room'))

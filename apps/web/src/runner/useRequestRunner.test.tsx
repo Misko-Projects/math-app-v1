@@ -91,8 +91,11 @@ describe('useRequestRunner: the end of a request whose screen is gone (#302)', (
     expect(finish).toHaveBeenCalledTimes(calls);
   });
 
-  it('an end that fails once is made at once more, before the host is told', async () => {
-    const finish = vi.fn(async () => SUMMARY).mockRejectedValueOnce(new Error('busy'));
+  it('an end that fails twice is tried a third time, before the host is told', async () => {
+    const finish = vi
+      .fn(async () => SUMMARY)
+      .mockRejectedValueOnce(new Error('busy'))
+      .mockRejectedValueOnce(new Error('busy'));
     createTaskRunner.mockReturnValue({ finish });
     const onFinished = vi.fn();
     const screenOf = render(<Play onFinished={onFinished} />);
@@ -106,6 +109,7 @@ describe('useRequestRunner: the end of a request whose screen is gone (#302)', (
     const finish = vi
       .fn(async () => SUMMARY)
       .mockRejectedValueOnce(new Error('no room'))
+      .mockRejectedValueOnce(new Error('no room'))
       .mockRejectedValueOnce(new Error('no room'));
     createTaskRunner.mockReturnValue({ finish });
     const onFinished = vi.fn();
@@ -114,7 +118,7 @@ describe('useRequestRunner: the end of a request whose screen is gone (#302)', (
     screenOf.unmount();
     // The host heard of nothing made, so nothing is written behind its back.
     expect(await writesSettled()).toBe(false);
-    expect(finish).toHaveBeenCalledTimes(2);
+    expect(finish).toHaveBeenCalledTimes(3);
     expect(await writesSettled()).toBe(true);
     expect(onFinished.mock.calls).toEqual([[null], [SUMMARY]]);
   });

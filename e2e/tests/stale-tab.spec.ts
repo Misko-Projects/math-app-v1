@@ -71,6 +71,27 @@ async function expectPaidOnce(page: Page): Promise<void> {
   expect(payloads('collection.unlocked')).toEqual([]);
 }
 
+/** The next `times` writes that end a request, with its shell, fail as on a full disk. */
+async function failRequestEnds(page: Page, times: number): Promise<void> {
+  await page.evaluate((failing) => {
+    const w = Object.assign(window, { failing, failed: 0 });
+    for (const name of ['add', 'put'] as const) {
+      const write = IDBObjectStore.prototype[name];
+      IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...args) {
+        const event = args[0] as { type?: string } | undefined;
+        if (w.failing > 0 && event?.type === 'request.completed') {
+          w.failing -= 1;
+          w.failed += 1;
+          throw new DOMException('Full', 'QuotaExceededError');
+        }
+        return write.apply(this, args);
+      };
+    }
+  }, times);
+}
+const failedEnds = (page: Page) =>
+  page.evaluate(() => (window as unknown as { failed: number }).failed);
+
 /** The tap that starts the app: on screen after every page load, and only then. */
 const start = (page: Page) => page.getByTestId('tap-to-start');
 const card = (page: Page) => page.locator('[data-request][data-recommended="true"]');
@@ -280,23 +301,7 @@ test.describe('the guarded reload', () => {
     await card(page).click();
     await answerRight(page, 2);
     site.deploy();
-    // The write that ends the request, with its shell, fails as on a full disk.
-    await page.evaluate(() => {
-      const w = window as unknown as { full: boolean; tries: number };
-      w.full = true;
-      w.tries = 0;
-      for (const name of ['add', 'put'] as const) {
-        const write = IDBObjectStore.prototype[name];
-        IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...args) {
-          const event = args[0] as { type?: string } | undefined;
-          if (w.full && event?.type === 'request.completed') {
-            w.tries += 1;
-            throw new DOMException('Full', 'QuotaExceededError');
-          }
-          return write.apply(this, args);
-        };
-      }
-    });
+    await failRequestEnds(page, Number.POSITIVE_INFINITY);
     const loads = site.pages.length;
     await next(page);
     await expect(errorScreen(page)).toBeVisible();
@@ -310,7 +315,7 @@ test.describe('the guarded reload', () => {
     await expectOwed();
 
     // Still full: Try again tries the write once more, and the screen comes back.
-    const tries = () => page.evaluate(() => (window as unknown as { tries: number }).tries);
+    const tries = () => failedEnds(page);
     const before = await tries();
     await errorScreen(page).getByRole('button', { name: 'Try again' }).click();
     await expect.poll(tries).toBeGreaterThan(before);
@@ -321,7 +326,7 @@ test.describe('the guarded reload', () => {
     expect(site.pages.slice(loads)).toHaveLength(0);
     await expectOwed();
 
-    await page.evaluate(() => Object.assign(window, { full: false }));
+    await page.evaluate(() => Object.assign(window, { failing: 0 }));
     await errorScreen(page).getByRole('button', { name: 'Try again' }).click();
     await expect(start(page)).toBeVisible();
     expect(await version(page)).toBe('new');
@@ -330,6 +335,27 @@ test.describe('the guarded reload', () => {
     await openIsland(page);
     await expectPaidOnce(page);
   });
+});
+
+test('left by Back while the database fails twice: the request is still written, once', async ({
+  page,
+  site,
+}) => {
+  test.setTimeout(90_000);
+  await seedLocalChild(page, CHILD);
+  await openIsland(page);
+  await card(page).click();
+  await answerRight(page, 2);
+  const loads = site.pages.length;
+  await failRequestEnds(page, 2);
+  await page.goBack();
+  await expect(card(page)).toBeVisible();
+  await expect.poll(async () => (await logged(page))['request.completed'] ?? 0).toBe(1);
+  expect(await failedEnds(page)).toBe(2);
+  await expectPaidOnce(page);
+  // The child never left the running app.
+  await expect(errorScreen(page)).toHaveCount(0);
+  expect(site.pages.slice(loads)).toHaveLength(0);
 });
 
 test.describe('with a service worker', () => {
