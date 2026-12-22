@@ -95,8 +95,13 @@ Neither way, and no task, should always come first. Do the two rounds on differe
 | **Player 1** | A, tasks 1 to 6 | B, tasks 6 to 1 |
 | **Player 2** | B, tasks 1 to 6 | A, tasks 6 to 1 |
 
-With one child, do both rows, a few days apart. Use different requests and questions in each round,
-so that the child is not repeating an answer.
+With one child, do both rows, a few days apart.
+
+**Keep the maths alike.** A harder question must not decide between A and B. For tasks 3 and 4,
+choose a card for the same place in both rounds if you can, and note the kind of question ("adding,
+typed"). Use the first ordinary question after any lesson, and leave one card untouched for task 2.
+The two rounds are **matched** when the kind and the difficulty look the same to you, though the
+numbers differ. If they are not, leave that task out of both rounds when you decide.
 
 ### The child's tasks
 
@@ -107,10 +112,10 @@ second time, show them, and mark the task as helped.
 | # | Say | Done alone when |
 |---|---|---|
 | 1 | "Find out what the second friend wants. Don't go there yet." | They tap that card's speaker and no workshop opens. If one opens, tap the house together and go on. |
-| 2 | "Who is asking? Where would we go to help?" | They name or point to the friend, then name the place or point to it on the map. |
-| 3 | "Pick a friend to help, and do one question." | They answer it without help. Tap the house afterwards. |
-| 4 | "Pick a friend and start a question." Once part of the answer is in, turn the tablet yourself. "Now finish it." | The question and what they had put in are still there, and they finish. Turn the tablet back and tap the house. |
-| 5 | "Find something we can't build yet. What is missing?" Then: "Close that. Who could help us get it?" Then: "Go back to the thing you wanted to build." | They point to the faint, dashed pieces, close the sheet, look among the requests, and open **Build** (the hammer) again by themselves. Often no friend is offering that piece: "nobody" is then right. |
+| 2 | Point to a card nobody has opened or listened to yet: "Who is asking here? Where would we go to help?" | They may tap its speaker. They name or point to the friend, then name the place or point to it on the map. |
+| 3 | Point to a card: "Help this friend with one question." | They answer it without help. Tap the house afterwards. |
+| 4 | Point to a card: "Start this one." Once part of the answer is in, turn the tablet yourself. "Now finish it." | The question and what they had put in are still there, and they finish. Turn the tablet back and tap the house. |
+| 5 | "Find something we can't build yet. What is missing?" Then: "Close that. Who could help us get it?" Then: "Go back to the thing you wanted to build." | They point to the faint, dashed pieces, close the sheet, look among the requests, then open **Build** (the hammer) again and find the **same** building, turning the pages if it is not on the first. Often no friend is offering that piece: "nobody" is then right. |
 | 6 | "Show me how to stop playing." | From the island they tap **All done** (the tick) and reach "Who is playing?". In a workshop, the house comes first. |
 
 Beforehand, check that the tablet's screen is allowed to turn, and look at task 5: if every
@@ -118,6 +123,10 @@ building is ready or locked, write "not possible today". After task 6, if it cam
 same child again and go on.
 
 ### Once per child: "What will happen?"
+
+Do this part once. But if the change you are comparing is about one of these moments, or about a
+grown-up's task below, do that part in **both** rounds, on each version's practice island, and count
+it like the numbered tasks when you decide.
 
 Two moments need a **practice island**, because a family names its island only once, and the break
 screen comes only when a child is struggling. Never make a child struggle to see it.
@@ -145,7 +154,8 @@ player.
 lesson. Leave one question untouched for a full minute, tap a number or a piece, and leave it for
 another minute. Answer it, then the easy one that follows, and tap **Next**: the break screen shows.
 If it does not, try another request. For each button, point and ask "What will happen if we tap
-this?" *before* anything is tapped. Player 1 goes through the table downwards, Player 2 upwards.
+this?" *before* anything is tapped. Player 1 goes through the table downwards, Player 2 upwards. If
+you do this in both rounds, everyone goes downwards in the first and upwards in the second instead.
 
 | Button | What really happens |
 |---|---|
@@ -153,7 +163,7 @@ this?" *before* anything is tapped. Player 1 goes through the table downwards, P
 | **Stop now** | This request ends with its little celebration; **Okay** then goes to the island. |
 | The house at the top | Straight to the island, with no celebration. What was already made is kept. |
 
-Write "matched" or "not matched". Then let the child choose, and accept either choice.
+Write "right" or "not right" for each button. Then let the child choose, and accept either choice.
 
 Afterwards close the private window and stop the practice game before you start the family's again.
 
@@ -169,9 +179,11 @@ it out; do not hurry a child towards it.
    sees factory, garden, grove; Player 2 sees grove, garden, factory.
 3. Then ask "What would you count here?" Note anything they count that is only decoration.
 
-Pictures taken now are **A**. Matching emblems on the workshops are still to come
+Pictures taken now are **A**; keep them. Matching emblems on the workshops are still to come
 ([#289](https://github.com/Misko-Projects/math-app-v1/issues/289)); pictures of the same three places
-with them are **B**. Until then, keep the notes from A and decide nothing.
+with them, and the same kinds of question, are **B**. Until then, decide nothing. Then show both sets
+on different days: Player 1 sees A first, Player 2 sees B first, and this time everyone goes from
+factory to grove in their first set and from grove to factory in their second.
 
 ### The grown-up's tasks
 
@@ -217,26 +229,28 @@ Copy one per player and round. Count quietly, without a stopwatch.
 |---|---|---|---|---|---|---|
 | 1 Hear the second request | | | | | | |
 | 2 Friend and place | | | | | | |
-| 3 One question | | | | | | |
-| 4 Turned mid-answer | | | | | | |
+| 3 One question (kind: ...) | | | | | | |
+| 4 Turned mid-answer (kind: ...) | | | | | | |
 | 5 Missing piece, back to Build | | | | | | |
 | 6 Stop | | | | | | |
-| Change a name (once) | | | | | | |
+| Change a name (once, or both rounds) | | | | | | |
 | Factory / garden / grove (once per way) | | | | | | |
 | Grown-up a / b | | | | | | |
 
-**What will happen? (once)** Play more: matched / not   Stop now: matched / not   House: matched / not
+**What will happen? (once, or both rounds)** Play more: right / not   Stop now: right / not   House: right / not
+**Tasks 3 and 4 matched the other round:** 3 yes / no   4 yes / no
 **Stopping:** easy / needed help / upset
 **One thing worth remembering (no names):**
 ```
 
 ### Deciding
 
-Compare each player only with themselves, on tasks that were possible in both rounds. Choose **B**
-only if all of these are true:
+Compare each player only with themselves, on tasks that were possible in both rounds, and on tasks 3
+and 4 only where the questions matched. If the change was about "What will happen?", each right
+prediction counts as one task done alone. Choose **B** only if all of these are true:
 
 1. every player did at least as many tasks alone with B as with A, and someone did more;
-2. no player made more maths slips with B;
+2. no player made more maths slips with B (with no matched questions you cannot tell: call it a tie);
 3. stopping was no harder for anyone with B: found alone if it was with A, and no more upset.
 
 If 2 or 3 fails, keep **A**, however much else improved. Anything else is a tie: keep **A**, or try
@@ -249,8 +263,18 @@ someone to place more, and nobody to count an emblem as part of the question.
 Longer play, more questions, choosing **Play more** or asking to play again **never** count in
 favour of either way. Choosing to stop is a good result.
 
-To share what you learned, use the [feedback template](#feedback-template) with the totals in your own
-words. Then throw the paper notes away.
+To share what you learned, open an issue with only this. Do not use the feedback template below,
+which asks about the child, and add no screenshot or diagnostics. Then throw the paper notes away.
+
+```markdown
+**Comparison:** A is ...   B is ...
+**Tasks done alone (A / B):** Player 1: ... / ...   Player 2: ... / ...
+**Maths slips on matched questions (A / B):** Player 1: ... / ...   Player 2: ... / ...
+**Stopping was harder with B:** no / yes
+**Workshop pictures placed (A / B), if tried:** Player 1: ... / ...   Player 2: ... / ...
+**Decision:** A / B / tie
+**What to look at next:**
+```
 
 ## Reading the parent dashboard
 
