@@ -157,6 +157,14 @@
   align-items: center;
   gap: 10px;
 }
+/*
+ * Beside a pad taller than the purse and this row (960 × 600, kindergarten) what is over is shared
+ * by the two rows. The answer keeps to the bottom of its share, where it also stands when a
+ * running total takes what is over, so Check and the boxes do not move as a count starts.
+ */
+.ni-ccount:not([data-portrait="true"]) > .ni-ccount__answer {
+  align-self: end;
+}
 
 /*
  * compareWith: the two purses with "same" between them; "this one" under each purse and "check"
