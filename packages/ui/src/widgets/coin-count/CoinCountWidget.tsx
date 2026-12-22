@@ -445,6 +445,7 @@ export function CoinCountWidget({
       pieces: pursePieces,
       w: board.w,
       h: board.h - (running ? RUNNING_BAND_PX : 0),
+      rowsH: board.h - RUNNING_BAND_PX,
       targetPx,
       minPx: portrait ? base : steppedQuarterPx,
       landscape: !portrait,

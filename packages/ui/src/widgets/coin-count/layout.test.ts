@@ -351,9 +351,16 @@ describe('coin-count landscape layout: the coins fill the room beside the pad (#
     const t = MIN_TARGET_PX[room.mode];
     const plan = (pieces: readonly PursePiece[]) => {
       const minPx = room.quarter(slotsOf(pieces));
-      const box = { purseW: room.w, purseH: room.h - PLAN_RESERVE_STEADY_PX, targetPx: t, minPx };
-      const q = landscapeQuarterPx(pieces, box);
-      return { q, minPx, largest: portraitQuarterPx(pieces, box) };
+      const box = {
+        purseW: room.w,
+        purseH: room.h - PLAN_RESERVE_STEADY_PX,
+        targetPx: t,
+        minPx,
+      };
+      const rowsH = room.h - RUNNING_BAND_PX;
+      const q = landscapeQuarterPx(pieces, { ...box, rowsH });
+      const counting = landscapeQuarterPx(pieces, { ...box, purseH: rowsH, rowsH });
+      return { q, minPx, counting, largest: portraitQuarterPx(pieces, { ...box, purseH: rowsH }) };
     };
 
     it(`${name}: the fullest purses stand in two even rows, larger than main draws them`, () => {
@@ -378,18 +385,21 @@ describe('coin-count landscape layout: the coins fill the room beside the pad (#
       }
     });
 
-    it(`${name}: every purse the format allows is at least main’s size, within its room where main’s size is, and leaves no lone last coin`, () => {
+    it(`${name}: every purse the format allows is at least main’s size, within its room where main’s size is, leaves no lone last coin, and keeps its rows while a demo counts it`, () => {
       const wrong: string[] = [];
       for (const sorted of everyPurse()) {
         for (const pieces of [sorted, mixed(sorted)]) {
-          const { q, minPx } = plan(pieces);
+          const { q, minPx, counting } = plan(pieces);
           const rows = purseRows(pieces, q, t, room.w);
           const last = rows.at(-1) ?? [];
+          const counted = purseRows(pieces, counting, t, room.w);
           const lone = rows.length > 1 && last.length === 1 && pieces[last[0] ?? 0] !== 'bill';
           const ok =
             q >= minPx &&
             q <= QUARTER_MAX_PX &&
             (q === minPx || purseFits(pieces, q, t, room.w, room.h)) &&
+            counting >= minPx &&
+            counted.length === rows.length &&
             !lone;
           if (!ok) wrong.push(`${pieces.join(' ')} at ${q}: ${lengths(rows).join('+')}`);
         }
@@ -397,6 +407,26 @@ describe('coin-count landscape layout: the coins fill the room beside the pad (#
       expect(wrong).toEqual([]);
     });
   }
+});
+
+describe('coin-count landscape layout: a few big coins in a lower room (the tablet stories)', () => {
+  // The 1280 × 800 story area leaves the purse about 900 × 325 px, and 852 × 305 in kindergarten.
+  it.each([
+    ['g1-up', 900, 325],
+    ['k', 852, 305],
+  ] as const)('%s: one to eight quarters stand in one row, nine in two', (mode, w, h) => {
+    const targetPx = MIN_TARGET_PX[mode];
+    const rowsOf = (n: number) => {
+      const pieces = many('quarter', n);
+      const minPx = tabletQuarter(n);
+      const purseH = h - PLAN_RESERVE_STEADY_PX;
+      const rowsH = h - RUNNING_BAND_PX;
+      const q = landscapeQuarterPx(pieces, { purseW: w, purseH, targetPx, minPx, rowsH });
+      return lengths(purseRows(pieces, q, targetPx, w));
+    };
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map(rowsOf)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n]));
+    expect(rowsOf(9)).toEqual([5, 4]);
+  });
 });
 
 describe('nextPursePlan in landscape and in a demo (#342)', () => {
@@ -415,7 +445,7 @@ describe('nextPursePlan in landscape and in a demo (#342)', () => {
   it('plans a landscape purse by the landscape rule, a turn plans afresh', () => {
     const box = { purseW: 858, purseH: 330 - PLAN_RESERVE_PX, targetPx: 80, minPx: 78 };
     const wide = nextPursePlan(null, at(330));
-    expect(wide?.q).toBe(landscapeQuarterPx(pieces, box));
+    expect(wide?.q).toBe(landscapeQuarterPx(pieces, { ...box, rowsH: 330 - RUNNING_BAND_PX }));
     const turned = nextPursePlan(wide, at(330, { landscape: false }));
     expect(turned).not.toBe(wide);
     expect(turned?.q).toBe(portraitQuarterPx(pieces, box));

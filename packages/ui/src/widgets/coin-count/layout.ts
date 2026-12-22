@@ -158,6 +158,18 @@ export const purseRows = (
   purseW: number,
 ): number[][] => purseContent(pieces, quarterPx, targetPx, innerWidth(purseW)).rows;
 
+/** How many rows those are: as many as a wrap makes (`balancedRows`), without breaking them. */
+const rowCount = (
+  pieces: readonly PursePiece[],
+  quarterPx: number,
+  targetPx: number,
+  purseW: number,
+): number =>
+  wrapRows(
+    pieces.map((p) => pieceBox(p, quarterPx, targetPx).w),
+    innerWidth(purseW),
+  ).length;
+
 /** Whether the pieces fit a purse of `purseW` × `purseH` px (its frame included). */
 export function purseFits(
   pieces: readonly PursePiece[],
@@ -169,8 +181,7 @@ export function purseFits(
   const innerW = innerWidth(purseW);
   const innerH = purseH - PURSE_FRAME.h;
   // More rows than fit even at the tap target's height: no need to see where they break.
-  const widths = pieces.map((p) => pieceBox(p, quarterPx, targetPx).w);
-  const rows = wrapRows(widths, innerW).length;
+  const rows = rowCount(pieces, quarterPx, targetPx, purseW);
   if (rows * (targetPx + PIECE_GAP) - PIECE_GAP > innerH) return false;
   const c = purseContent(pieces, quarterPx, targetPx, innerW);
   return c.w <= innerW && c.h <= innerH;
@@ -204,24 +215,29 @@ export function portraitQuarterPx(
 export const FEWER_ROWS_SHARE = 3 / 4;
 
 /**
- * The quarter's size in a landscape purse (#342), which is wide and low: the fewest rows that draw
- * the coins at least `FEWER_ROWS_SHARE` as large as any number of rows would, as large as those
- * rows take them. So a few coins stand in one row, a single line to count along, and a full purse
- * takes the rows that let its coins fill the room. `minPx` when nothing larger fits, as in portrait.
+ * The quarter's size in a landscape purse (#342), which is wide and low. First how many rows: the
+ * fewest that draw the coins at least `FEWER_ROWS_SHARE` as large as any number of rows would, in
+ * a purse `rowsH` px tall (what a demo's running total leaves, so a count never moves the coins to
+ * other rows). So a few coins stand in one row, a single line to count along, and a full purse
+ * takes the rows that let its coins fill the room. Then the largest quarter whose pieces fit the
+ * purse in no more rows than that. `minPx` when nothing larger fits, as in portrait.
  */
-export function landscapeQuarterPx(pieces: readonly PursePiece[], box: PurseBox): number {
-  const { purseW, purseH, targetPx, minPx } = box;
-  const largest = portraitQuarterPx(pieces, box);
-  let best = largest;
-  let fewest = purseRows(pieces, largest, targetPx, purseW).length;
+export function landscapeQuarterPx(
+  pieces: readonly PursePiece[],
+  box: PurseBox & { rowsH: number },
+): number {
+  const { purseW, purseH, targetPx, minPx, rowsH } = box;
+  const rowsAt = (q: number) => rowCount(pieces, q, targetPx, purseW);
+  const largest = portraitQuarterPx(pieces, { ...box, purseH: rowsH });
+  let most = rowsAt(largest);
   for (let q = largest - 1; q > minPx && q >= largest * FEWER_ROWS_SHARE; q -= 1) {
-    const rows = purseRows(pieces, q, targetPx, purseW).length;
-    if (rows < fewest && purseFits(pieces, q, targetPx, purseW, purseH)) {
-      best = q;
-      fewest = rows;
-    }
+    const rows = rowsAt(q);
+    if (rows < most && purseFits(pieces, q, targetPx, purseW, rowsH)) most = rows;
   }
-  return best;
+  for (let q = QUARTER_MAX_PX; q > minPx; q -= 1) {
+    if (rowsAt(q) <= most && purseFits(pieces, q, targetPx, purseW, purseH)) return q;
+  }
+  return minPx;
 }
 
 /**
@@ -268,6 +284,8 @@ export function nextPursePlan<K>(
     minPx: number;
     landscape?: boolean;
     reservePx?: number;
+    /** Landscape: the height the rows are chosen for (`landscapeQuarterPx`). */
+    rowsH?: number;
   } | null,
 ): PursePlan<K> | null {
   if (now === null) return null;
@@ -282,17 +300,14 @@ export function nextPursePlan<K>(
   ) {
     return kept;
   }
-  const quarterPx = landscape ? landscapeQuarterPx : portraitQuarterPx;
-  return {
-    key: now.key,
-    landscape,
-    w: now.w,
-    h: now.h,
-    q: quarterPx(now.pieces, {
-      purseW: now.w,
-      purseH: now.h - reservePx,
-      targetPx: now.targetPx,
-      minPx: now.minPx,
-    }),
+  const box = {
+    purseW: now.w,
+    purseH: now.h - reservePx,
+    targetPx: now.targetPx,
+    minPx: now.minPx,
   };
+  const q = landscape
+    ? landscapeQuarterPx(now.pieces, { ...box, rowsH: now.rowsH ?? now.h - RUNNING_BAND_PX })
+    : portraitQuarterPx(now.pieces, box);
+  return { key: now.key, landscape, w: now.w, h: now.h, q };
 }
