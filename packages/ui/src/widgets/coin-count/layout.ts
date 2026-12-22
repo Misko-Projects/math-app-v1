@@ -212,14 +212,14 @@ export interface PurseBox {
   purseW: number;
   purseH: number;
   targetPx: number;
-  /** The least a quarter is drawn: main's size for a purse of this many pieces. */
+  /** main's quarter for a purse of this many pieces: the least, wherever it fits the purse. */
   minPx: number;
 }
 
 /**
  * The quarter's size in a portrait purse of `purseW` × `purseH` px: the largest whole px from
  * `QUARTER_MAX_PX` down to `minPx` at which every piece fits; `minPx` (main's size for the purse)
- * when none does, so a purse is never drawn smaller than main draws it.
+ * when nothing larger does, whether or not it fits itself: `nextPursePlan` sees to that.
  */
 export function portraitQuarterPx(
   pieces: readonly PursePiece[],
@@ -263,6 +263,19 @@ export function rowedQuarterPx(
   return minPx;
 }
 
+/** The smallest quarter main draws (`minPx` of its fullest purses): no plan goes under it. */
+export const QUARTER_LEAST_PX = 60;
+
+/**
+ * `fromPx`, or the largest quarter under it that fits. main's size can overflow a low purse: its
+ * bill is taller beside the same coins than main drew it, and even rows can each hold a tall piece
+ * where a wrap put them together. `fromPx` still when not even `QUARTER_LEAST_PX` fits.
+ */
+function shrunkQuarterPx(fromPx: number, fits: (quarterPx: number) => boolean): number {
+  for (let q = fromPx; q >= QUARTER_LEAST_PX; q -= 1) if (fits(q)) return q;
+  return fromPx;
+}
+
 /**
  * The height a plan keeps in hand: the purse is planned this much shorter than it is, so a hint's
  * longer bubble (one more line in the header, 24 px at 800 × 1280) does not resize the coins.
@@ -298,7 +311,8 @@ export interface PursePlan<K> {
  * The plan to show now. `now` is null while the purse is not measured, and then no plan is kept. A
  * turn plans afresh too, so a plan from before it cannot spend the reserve. Otherwise the kept plan
  * stands while it is for the same item and width, the purse has grown by no more than the reserve,
- * and its pieces still fit; if not, the quarter is chosen again for the purse less the reserve.
+ * and its pieces still fit; if not, the quarter is chosen again for the purse less the reserve:
+ * never under `minPx` where that fits the purse, and where it does not, the largest that does.
  *
  * While a demo counts, every piece stays in the row it stands in, so the child can follow the
  * count: only the size may change, to the largest these same rows fit under the running total.
@@ -327,13 +341,16 @@ export function nextPursePlan<K>(
   const order = pieces.join();
   if (kept !== null && kept.key === key && kept.landscape === landscape && kept.w === w) {
     if (counting && kept.order === order) {
-      const fits = (q: number) => {
+      const sizeAt = (q: number) => {
         const boxes = pieces.map((p) => pieceBox(p, q, targetPx));
-        const size = rowsSize(boxes, kept.rows);
-        return size.w <= innerWidth(w) && size.h <= h - PURSE_FRAME.h;
+        return rowsSize(boxes, kept.rows);
       };
-      let q = kept.q;
-      while (q > minPx && !fits(q)) q -= 1;
+      // Rows of targets can be taller than the room by themselves: smaller coins then save nothing.
+      const most = Math.max(h - PURSE_FRAME.h, sizeAt(QUARTER_LEAST_PX).h);
+      const q = shrunkQuarterPx(kept.q, (px) => {
+        const size = sizeAt(px);
+        return size.w <= innerWidth(w) && size.h <= most;
+      });
       return q === kept.q ? kept : { ...kept, h, q };
     }
     if (h - kept.h <= reservePx && purseFits(pieces, kept.q, targetPx, w, h)) {
@@ -342,6 +359,7 @@ export function nextPursePlan<K>(
     }
   }
   const box = { purseW: w, purseH: h - reservePx, rowsH, targetPx, minPx };
-  const q = rowedQuarterPx(pieces, box, landscape ? FEWER_ROWS_SHARE : 1);
+  const chosen = rowedQuarterPx(pieces, box, landscape ? FEWER_ROWS_SHARE : 1);
+  const q = shrunkQuarterPx(chosen, (px) => purseFits(pieces, px, targetPx, w, h));
   return { key, order, landscape, w, h, q, rows: purseRows(pieces, q, targetPx, w) };
 }

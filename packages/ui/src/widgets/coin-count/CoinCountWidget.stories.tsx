@@ -115,6 +115,24 @@ const billAndEight: ConfigFor<'coin-count'> = {
   answerUnit: 'dollars-cents',
 };
 
+/** Two bills and two pennies, $2.02: one row, as wide as the least area takes. */
+const twoBills: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['penny', 'penny'],
+  bills: [1, 1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** A bill and four coins (MON.06.t2 seed 5), $1.65. */
+const billAndFour: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['quarter', 'quarter', 'dime', 'nickel'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
 /** A sparse tray (MON.02.t3 seed 6): two nickels and a penny, 11¢. */
 const three: ConfigFor<'coin-count'> = {
   format: 'coin-count',
@@ -701,6 +719,25 @@ const centreOf = (el: Element) => {
 const quarterOf = (root: HTMLElement) =>
   Number(root.querySelector<HTMLElement>('.ni-ccount__purse')?.dataset.quarter);
 
+/** A coin's diameter as the page draws it, CSS px: its disc's, through every scale put on it. */
+function drawnDiameter(art: Element): number {
+  const disc = art.querySelector<SVGCircleElement>('.ni-coin-art__disc circle');
+  const m = disc?.getScreenCTM();
+  if (!disc || !m) throw new Error('no coin drawn');
+  return 2 * disc.r.baseVal.value * Math.hypot(m.a, m.b);
+}
+
+/** Every coin at the quarter's scale: what it says of its size, and what is drawn. */
+async function expectToScale(root: HTMLElement) {
+  const quarter = quarterOf(root);
+  for (const art of root.querySelectorAll<SVGElement>('.ni-coin-art')) {
+    const kind = art.dataset.coin as keyof typeof RADIUS;
+    const want = (quarter * RADIUS[kind]) / 44;
+    await expect(Number(art.dataset.diameter)).toBeCloseTo(want, 1);
+    await expect(drawnDiameter(art), `${kind} drawn to scale`).toBeCloseTo(want, 0);
+  }
+}
+
 /**
  * Portrait, the fullest purse (twelve coins, COIN_SLOTS_MAX) in the pier's 800 × 1280 room: the
  * purse across the whole width over the boxes and the pad, Check on its own row centred under
@@ -721,10 +758,8 @@ async function playPortraitFullest(
   const ps = pieces(root);
   for (const p of ps) await expectTargetSize(p, ageMode);
   await expectTargetGaps(ps);
-  const quarter = quarterOf(root);
-  for (const art of root.querySelectorAll<SVGElement>('.ni-coin-art')) {
-    const kind = art.dataset.coin as keyof typeof RADIUS;
-    await expect(Number(art.dataset.diameter)).toBeCloseTo((quarter * RADIUS[kind]) / 44, 1);
+  await expectToScale(root);
+  for (const art of root.querySelectorAll('.ni-coin-art')) {
     await expect(art).toHaveAttribute('data-detail', 'rim');
   }
   const purse = (root.querySelector('.ni-ccount__purse') as HTMLElement).getBoundingClientRect();
@@ -825,10 +860,8 @@ async function playLandscapeTray(
   await expectFitsArea(canvasElement, root);
   await expectControls(root, tray.ageMode);
   await expectTruePurse(root, tray.config);
-  const quarter = quarterOf(root);
-  for (const art of root.querySelectorAll<SVGElement>('.ni-coin-art')) {
-    const kind = art.dataset.coin as keyof typeof RADIUS;
-    await expect(Number(art.dataset.diameter)).toBeCloseTo((quarter * RADIUS[kind]) / 44, 1);
+  await expectToScale(root);
+  for (const art of root.querySelectorAll('.ni-coin-art')) {
     await expect(art).toHaveAttribute('data-detail', 'rim');
   }
 
@@ -957,6 +990,30 @@ export const LandscapeSparseK: Story = {
     }),
 };
 
+/**
+ * Two bills in the least area a widget gets: at main's coin size, with the bills to its scale, they
+ * need two rows, and the answer row would stand below the area. Drawn smaller they stand in one.
+ */
+export const LandscapeBillsLeastArea: Story = {
+  args: { config: twoBills },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement, args }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    await waitFor(() => expect(drawnRows(root)).toBe('4'));
+    await expectFitsArea(canvasElement, root);
+    await expectTruePurse(root, twoBills);
+    await expectToScale(root);
+    await expectControls(root, 'g1-up');
+    await userEvent.click(root.querySelector('.ni-padbox[data-box="dollars"]') as HTMLElement);
+    await userEvent.click(key(root, '2'));
+    await userEvent.click(root.querySelector('.ni-padbox[data-box="cents"]') as HTMLElement);
+    for (const k of ['0', '2']) await userEvent.click(key(root, k));
+    await expectFitsArea(canvasElement, root);
+    await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+    await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [2, 2] });
+  },
+};
+
 // ---------- a demo counts a full tray (#342) ----------
 
 /**
@@ -1037,6 +1094,16 @@ export const CountDollarsMinK: Story = {
   render: inPierArea('pierMinK'),
   play: async ({ canvasElement }) =>
     playCount(canvasElement, countDollarsMinK, { ageMode: 'k', rows: '4+5', cents: 200 }),
+};
+
+const countBillMinK: WidgetDemo = createDemoController({ strict: true });
+/** A bill and four coins there: main's size would stand the bill's row over its 80 px target. */
+export const CountBillMinK: Story = {
+  args: { config: billAndFour, disabled: true, demo: countBillMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countBillMinK, { ageMode: 'k', rows: '2+3', cents: 165 }),
 };
 
 const countTablet: WidgetDemo = createDemoController({ strict: true });
