@@ -125,22 +125,6 @@ export const PORTRAIT_FIT_TRACKED: Readonly<
   //
   //
   //
-  // ── shape-sort: no owning issue yet
-  'shape-sort': [
-    {
-      template: 'DAT.01.t1',
-      mode: 'k',
-      breaks: [{ seeds: [5], kinds: ['small'] }],
-      measured: 'target 72 px (ni-draggable)',
-    },
-    {
-      template: 'TIM.08.t1',
-      mode: 'k',
-      breaks: [{ seeds: [2, 3], kinds: ['small'] }],
-      measured: 'target 73 px (ni-draggable)',
-    },
-  ],
-  // ── end shape-sort
   //
   // ── story-problem: no owning issue yet
   'story-problem': [
