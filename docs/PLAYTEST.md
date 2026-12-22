@@ -95,17 +95,22 @@ Neither way, and no task, should always come first. Do the two rounds on differe
 | **Player 1** | A: 1 2, 3 4, 5 6 | B: 2 1, 4 3, 6 5 |
 | **Player 2** | B: 1 2, 3 4, 5 6 | A: 2 1, 4 3, 6 5 |
 
-Tasks swap only inside their pair: 1 and 2 always come before any card is opened, so neither gives
-the other away. With one child, do both rows, a few days apart.
+Tasks swap only inside their pair, so 1 and 2 always come before any card is opened. With one child,
+do both rows, a few days apart.
 
-**Keep the maths alike.** A harder question must not decide between A and B, and neither must a
-lesson. The day's first question is an easy warm-up, so between tasks 2 and 3 (or 1 and 4) let the
-child do one question that does not count, then tap the house. For tasks 3 and 4, choose a card for
-the same place in both rounds if you can, and note the kind of question ("adding, typed"). The two
-rounds are **matched** when the kind and the difficulty look the same to you, though the numbers
-differ, and either no lesson played in either round (count one before the uncounted question too) or
-the same lesson played in both. If they are not matched, leave that task out of both rounds when you
-decide.
+**Start each task the same way.** A task counts only if it began alike in both rounds: from the same
+screen, after the same help, with nothing given away. If it did not, keep the notes, but leave that
+task out of **both** rounds when you decide. So if the child already heard or opened the first
+friend's card, task 2 does not count, and if they already heard the second friend's, task 1 does
+not.
+
+**Keep the maths alike.** The day's first question is often an easy warm-up, so between tasks 2 and
+3 (or 1 and 4) let the child do one question that does not count, then tap the house. For tasks 3
+and 4, choose a card for the same place in both rounds if you can. An easy question, a lesson or a
+check of the child's level can still turn up, so note the kind of question ("adding, typed") and any
+lesson the child had earlier in that round. Task 3 or 4 is **matched** only when the kind, the
+difficulty and the lessons before it look the same in both rounds, though the numbers differ. If
+not, leave that task out too.
 
 ### The child's tasks
 
@@ -196,21 +201,24 @@ everyone goes from factory to grove in their first set and from grove to factory
 
 ### The grown-up's tasks
 
-Best done by a grown-up who has not read this page. Read out only the words in quotes. The first
-time, go from a to c; the next time, or with the next grown-up, from c to a. If you compare two
-versions, one grown-up starts with A and another with B; one alone does both orders, a few days
-apart.
+Best done by a grown-up who has not read this page. Read out only the words in quotes, and say a
+child's name for "this child" (never write it down). The first time, go from a to c; the next time,
+or with the next grown-up, from c to a. If you compare two versions, one grown-up starts with A and
+another with B; one alone does both orders, a few days apart.
 
-- **a.** "Make one child play by tapping only, and leave the other child as they are." It works when
+Before **each** task, get the same start ready yourself: put the settings back, open **Overview**,
+and choose the **other** child there. The parent area remembers the last child chosen on every page.
+
+- **a.** "Make this child play by tapping only, and leave the other child as they are." It works when
   **Settings** has the right child under **Whose settings**, **Tap only, no dragging** is on for that
   child alone, and the sibling can still drag.
-- **b.** "Turn on captions for that child only." It works when **Narration captions** is on for that
+- **b.** "Turn on captions for this child only." It works when **Narration captions** is on for that
   child alone. If only one of two versions has the switch, note how it went but do not count it.
 - **c.** "Find one thing this child could practise next." It works when they reach a skill under
   **Overview**, **Coming next**, or one listed at the top of **Skills**, without using **Mark as
   learned** or **Start again**.
 
-Put the settings back afterwards.
+Put the settings back at the end.
 
 ### What waits for a later change
 
@@ -243,8 +251,8 @@ Copy one per player and round. Count quietly, without a stopwatch.
 |---|---|---|---|---|---|---|
 | 1 Hear the second request | | | | | | |
 | 2 Friend and place | | | | | | |
-| 3 One question (kind: ...) | | | | | | |
-| 4 Turned mid-answer (kind: ...) | | | | | | |
+| 3 One question (kind: ..., lessons before: ...) | | | | | | |
+| 4 Turned mid-answer (kind: ..., lessons before: ...) | | | | | | |
 | 5 Missing piece, back to Build | | | | | | |
 | 6 Stop | | | | | | |
 | Change a name (once, or both rounds) | | | | | | |
@@ -255,7 +263,7 @@ Copy one per player and round. Count quietly, without a stopwatch.
 
 **What will happen? (once, or both rounds)** Play more: right / not   Stop now: right / not   House: right / not
 **Way out of the break screen (before pointing):** found alone / helped
-**Tasks 3 and 4 matched the other round:** 3 yes / no   4 yes / no
+**Tasks to leave out (began differently, or 3 and 4 not matched):** ...
 **Stopping:** easy / needed help / upset
 **One thing worth remembering (no names):**
 ```
@@ -263,9 +271,9 @@ Copy one per player and round. Count quietly, without a stopwatch.
 ### Deciding
 
 Compare each player (and each grown-up, if their tasks were compared) only with themselves, on tasks
-that were possible in both rounds, and on tasks 3 and 4 only where the questions matched. If the
-change was about "What will happen?", each right prediction counts as one task done alone. Choose
-**B** only if all of these are true:
+that were possible and began alike in both rounds, and on tasks 3 and 4 only where the questions
+matched. If the change was about "What will happen?", each right prediction counts as one task done
+alone. Choose **B** only if all of these are true:
 
 1. every player did at least as many tasks alone with B as with A, and someone did more;
 2. no player made more maths slips with B (with no matched questions you cannot tell: call it a tie);
