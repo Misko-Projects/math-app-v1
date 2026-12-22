@@ -86,6 +86,44 @@ const twelve: ConfigFor<'coin-count'> = {
   answerUnit: 'cents',
 };
 
+/** The fullest cents tray the pier plays (MON.02.t3 seed 1): ten mixed coins, $1.08. */
+const ten: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: [
+    'penny',
+    'nickel',
+    'dime',
+    'quarter',
+    'nickel',
+    'quarter',
+    'dime',
+    'penny',
+    'penny',
+    'quarter',
+  ],
+  bills: [],
+  arrangement: 'mixed',
+  answerUnit: 'cents',
+};
+
+/** The fullest dollars tray the pier plays (MON.06.t2 seed 17): a bill and eight coins, $2.00. */
+const billAndEight: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['quarter', 'quarter', 'dime', 'dime', 'dime', 'dime', 'nickel', 'nickel'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** A sparse tray (MON.02.t3 seed 6): two nickels and a penny, 11¢. */
+const three: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['nickel', 'nickel', 'penny'],
+  bills: [],
+  arrangement: 'mixed',
+  answerUnit: 'cents',
+};
+
 const meta = {
   title: 'Widgets/Coin count',
   args: {
@@ -745,4 +783,176 @@ export const PortraitDollarsFullest: Story = {
     await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
     await expect(args.onResponse).toHaveBeenCalledWith({ kind: 'numbers', values: [2, 67] });
   },
+};
+
+// ---------- landscape: full and sparse trays in the pier's rooms (#342) ----------
+
+/** The purse's rows as drawn, top to bottom: how many pieces stand at each height, as "5+5". */
+function drawnRows(root: HTMLElement): string {
+  const rows: number[] = [];
+  let middle = Number.NEGATIVE_INFINITY;
+  for (const piece of pieces(root)) {
+    const r = piece.getBoundingClientRect();
+    const y = (r.top + r.bottom) / 2;
+    if (Math.abs(y - middle) > 2) rows.push(0);
+    rows.push((rows.pop() ?? 0) + 1);
+    middle = y;
+  }
+  return rows.join('+');
+}
+
+/**
+ * A tray in the pier's room: its rows as given (never one coin alone on the last), its coins at
+ * least `quarter` px a quarter. Every piece marked at once keeps its ring clear of the others and
+ * inside the purse; marking and typing move no coin; Check sends the total.
+ */
+async function playLandscapeTray(
+  canvasElement: HTMLElement,
+  args: { onResponse: unknown },
+  tray: {
+    config: ConfigFor<'coin-count'>;
+    ageMode: 'g1-up' | 'k';
+    rows: string;
+    quarter: number;
+    typed: Partial<Record<'dollars' | 'cents', string>>;
+    response: unknown;
+  },
+) {
+  const root = await findWidget(canvasElement, ROOT);
+  await waitFor(() => expect(drawnRows(root)).toBe(tray.rows));
+  await expect(root).not.toHaveAttribute('data-portrait');
+  await expect(quarterOf(root)).toBeGreaterThanOrEqual(tray.quarter);
+  await expectFitsArea(canvasElement, root);
+  await expectControls(root, tray.ageMode);
+  await expectTruePurse(root, tray.config);
+  const quarter = quarterOf(root);
+  for (const art of root.querySelectorAll<SVGElement>('.ni-coin-art')) {
+    const kind = art.dataset.coin as keyof typeof RADIUS;
+    await expect(Number(art.dataset.diameter)).toBeCloseTo((quarter * RADIUS[kind]) / 44, 1);
+    await expect(art).toHaveAttribute('data-detail', 'rim');
+  }
+
+  const ps = pieces(root);
+  const stand = () =>
+    ps.map((p) => {
+      const r = p.getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    });
+  const before = stand();
+  for (const p of ps) await userEvent.click(p);
+  const reach = 6; // the ring: 3 px dashed, 3 px out (coin-count.css)
+  const purse = (root.querySelector('.ni-ccount__purse') as HTMLElement).getBoundingClientRect();
+  for (const [i, p] of ps.entries()) {
+    await expect(p).toHaveAttribute('aria-pressed', 'true');
+    const cs = getComputedStyle(p);
+    await expect(
+      Number.parseFloat(cs.outlineOffset) + Number.parseFloat(cs.outlineWidth),
+      `ring of ${i}`,
+    ).toBe(reach);
+    const r = p.getBoundingClientRect();
+    await expect(
+      Math.min(
+        r.left - purse.left,
+        purse.right - r.right,
+        r.top - purse.top,
+        purse.bottom - r.bottom,
+      ),
+      `ring of ${i} inside the purse`,
+    ).toBeGreaterThan(reach);
+    for (const other of ps.slice(i + 1)) {
+      const o = other.getBoundingClientRect();
+      const apart = Math.max(
+        o.left - r.right,
+        r.left - o.right,
+        o.top - r.bottom,
+        r.top - o.bottom,
+      );
+      await expect(apart, `ring of ${i} clear of the next`).toBeGreaterThan(2 * reach);
+    }
+  }
+  for (const [box, digits] of Object.entries(tray.typed)) {
+    await userEvent.click(root.querySelector(`.ni-padbox[data-box="${box}"]`) as HTMLElement);
+    for (const k of digits) await userEvent.click(key(root, k));
+  }
+  await expect(stand(), 'marked and typed, no coin moves').toEqual(before);
+  await expectFitsArea(canvasElement, root);
+  await userEvent.click(within(root).getByRole('button', { name: 'Check' }));
+  await expect(args.onResponse).toHaveBeenCalledWith(tray.response);
+}
+
+/** Ten coins at 1280 × 800: five over five, where nine and a lone coin stood before. */
+export const LandscapeFullest: Story = {
+  args: { config: ten },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: ten,
+      ageMode: 'g1-up',
+      rows: '5+5',
+      quarter: 140,
+      typed: { cents: '108' },
+      response: { kind: 'number', value: 108 },
+    }),
+};
+
+export const LandscapeFullestK: Story = {
+  args: { config: ten },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: ten,
+      ageMode: 'k',
+      rows: '5+5',
+      quarter: 140,
+      typed: { cents: '108' },
+      response: { kind: 'number', value: 108 },
+    }),
+};
+
+/** The same ten coins in the smallest pier room (960 × 600, kindergarten). */
+export const LandscapeFullestMinK: Story = {
+  args: { config: ten },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: ten,
+      ageMode: 'k',
+      rows: '5+5',
+      quarter: 70,
+      typed: { cents: '108' },
+      response: { kind: 'number', value: 108 },
+    }),
+};
+
+/** A bill and eight coins at 1280 × 800: the bill and two quarters over the six smaller coins. */
+export const LandscapeDollarsFullest: Story = {
+  args: { config: billAndEight },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: billAndEight,
+      ageMode: 'g1-up',
+      rows: '3+6',
+      quarter: 140,
+      typed: { dollars: '2', cents: '00' },
+      response: { kind: 'numbers', values: [2, 0] },
+    }),
+};
+
+/** A sparse tray: three coins in one line, at the largest size a coin is drawn. */
+export const LandscapeSparseK: Story = {
+  args: { config: three },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement, args }) =>
+    playLandscapeTray(canvasElement, args, {
+      config: three,
+      ageMode: 'k',
+      rows: '3',
+      quarter: 150,
+      typed: { cents: '11' },
+      response: { kind: 'number', value: 11 },
+    }),
 };

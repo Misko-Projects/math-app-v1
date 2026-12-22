@@ -3,17 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { MIN_TARGET_PX } from '../../tokens/tokens';
 import { coinPx } from '../kit/CoinArt';
 import {
+  balancedRows,
   billHeightFor,
-  nextPortraitPlan,
+  FEWER_ROWS_SHARE,
+  landscapeQuarterPx,
+  nextPursePlan,
   PIECE_GAP,
-  PORTRAIT_RESERVE_PX,
+  PLAN_RESERVE_PX,
+  PLAN_RESERVE_WORDLESS_PX,
   PURSE_FRAME,
   type PursePiece,
   pieceBox,
   portraitQuarterPx,
   purseContent,
   purseFits,
+  purseRows,
   QUARTER_MAX_PX,
+  RUNNING_BAND_PX,
   wrapRows,
 } from './layout';
 
@@ -172,39 +178,267 @@ describe('coin-count portrait layout: the largest quarter that fits (800 × 1280
   });
 });
 
-describe('nextPortraitPlan: one quarter size for the whole item, planned afresh after a turn', () => {
+describe('nextPursePlan: one quarter size for the whole item, planned afresh after a turn', () => {
   // The review's case: twelve quarters in K (80 px target) in a 674 px wide purse.
   const pieces = many('quarter', 12);
   const at = (h: number) => ({ key: 'item', pieces, w: 674, h, targetPx: 80, minPx: 60 });
-  const fresh = (h: number) => nextPortraitPlan(null, at(h));
+  const fresh = (h: number) => nextPursePlan(null, at(h));
   const sized = (h: number) =>
     portraitQuarterPx(pieces, { purseW: 674, purseH: h, targetPx: 80, minPx: 60 });
 
   it('plans for the purse less the reserve', () => {
-    expect(fresh(564)?.q).toBe(sized(564 - PORTRAIT_RESERVE_PX));
+    expect(fresh(564)?.q).toBe(sized(564 - PLAN_RESERVE_PX));
   });
 
   it('keeps the plan while the header grows by up to the reserve', () => {
     const plan = fresh(564);
-    expect(nextPortraitPlan(plan, at(564 - 24))).toBe(plan);
-    expect(nextPortraitPlan(plan, at(564 - PORTRAIT_RESERVE_PX))).toBe(plan);
+    expect(nextPursePlan(plan, at(564 - 24))).toBe(plan);
+    expect(nextPursePlan(plan, at(564 - PLAN_RESERVE_PX))).toBe(plan);
   });
 
   it('drops the plan outside portrait, so a turn back plans for the purse it returns to', () => {
     const before = fresh(564);
     // A turn to landscape, then back to a purse 48 px shorter (the header grew meanwhile).
-    const landscape = nextPortraitPlan(before, null);
+    const landscape = nextPursePlan(before, null);
     expect(landscape).toBeNull();
-    const back = nextPortraitPlan(landscape, at(516));
+    const back = nextPursePlan(landscape, at(516));
     expect(back?.q).toBe(fresh(516)?.q);
     expect(back?.q).toBeLessThan(before?.q ?? 0);
     // Its reserve is intact: the next hint's line does not resize the coins.
-    expect(nextPortraitPlan(back, at(516 - 24))).toBe(back);
+    expect(nextPursePlan(back, at(516 - 24))).toBe(back);
   });
 
   it('plans again for another item or another width', () => {
     const plan = fresh(564);
-    expect(nextPortraitPlan(plan, { ...at(564), key: 'next' })).not.toBe(plan);
-    expect(nextPortraitPlan(plan, { ...at(564), w: 600 })?.w).toBe(600);
+    expect(nextPursePlan(plan, { ...at(564), key: 'next' })).not.toBe(plan);
+    expect(nextPursePlan(plan, { ...at(564), w: 600 })?.w).toBe(600);
+  });
+});
+
+/**
+ * The purse's room in landscape in the Practice Pier (measured by the widget: the area beside the
+ * pad and over the answer row), and main's quarter there for a purse of so many slots.
+ */
+const LANDSCAPE = {
+  '960x600 g1-up': { w: 586, h: 266, mode: 'g1-up', quarter: baseQuarter },
+  '960x600 k': { w: 538, h: 250, mode: 'k', quarter: baseQuarter },
+  '1280x800 g1-up': { w: 906, h: 466, mode: 'g1-up', quarter: tabletQuarter },
+  '1280x800 k': { w: 858, h: 450, mode: 'k', quarter: tabletQuarter },
+  '1440x900 g1-up': { w: 908, h: 566, mode: 'g1-up', quarter: tabletQuarter },
+  '1440x900 k': { w: 860, h: 550, mode: 'k', quarter: tabletQuarter },
+} as const;
+const reserveOf = (age: 'g1-up' | 'k') =>
+  age === 'k' ? PLAN_RESERVE_WORDLESS_PX : PLAN_RESERVE_PX;
+const COINS: CoinKind[] = ['quarter', 'nickel', 'penny', 'dime'];
+/** Every purse the format allows of 2 pieces or more, bills first, biggest coins first. */
+function everyPurse(): PursePiece[][] {
+  const out: PursePiece[][] = [];
+  for (let bills = 0; 3 * bills <= COIN_SLOTS_MAX; bills += 1) {
+    const grow = (kind: number, coins: PursePiece[]) => {
+      const piece = COINS[kind];
+      if (piece === undefined) {
+        if (bills + coins.length >= 2) out.push([...many('bill', bills), ...coins]);
+        return;
+      }
+      for (let n = 0; 3 * bills + coins.length + n <= COIN_SLOTS_MAX; n += 1) {
+        grow(kind + 1, [...coins, ...many(piece, n)]);
+      }
+    };
+    grow(0, []);
+  }
+  return out;
+}
+/** A purse with its coins mixed up (every third piece from the front), bills still first. */
+const mixed = (pieces: readonly PursePiece[]): PursePiece[] => {
+  const coins = pieces.filter((p) => p !== 'bill');
+  const order = [0, 1, 2].flatMap((k) => coins.filter((_, i) => i % 3 === k));
+  return [...pieces.filter((p) => p === 'bill'), ...order];
+};
+const lengths = (rows: readonly number[][]) => rows.map((r) => r.length);
+
+describe('coin-count rows as even as they can be (#342)', () => {
+  it('never leaves over what a wrap leaves over: ten coins stand five and five, not nine and one', () => {
+    const ten = Array.from({ length: 10 }, () => 70);
+    expect(lengths(wrapRows(ten, 800, 20))).toEqual([9, 1]);
+    expect(lengths(balancedRows(ten, 800, 20))).toEqual([5, 5]);
+    // Seven where three fit a row: three, two and two, not three, three and one.
+    expect(
+      lengths(
+        balancedRows(
+          Array.from({ length: 7 }, () => 100),
+          340,
+          20,
+        ),
+      ),
+    ).toEqual([3, 2, 2]);
+    // Of equally even rows the longer comes first.
+    expect(
+      lengths(
+        balancedRows(
+          Array.from({ length: 5 }, () => 100),
+          340,
+          20,
+        ),
+      ),
+    ).toEqual([3, 2]);
+  });
+
+  it('goes by the pieces’ widths: a bill is as wide as three coins', () => {
+    expect(balancedRows([300, 100, 100, 100], 500, 20)).toEqual([[0], [1, 2, 3]]);
+  });
+
+  it('keeps one row, an empty purse and a piece wider than the purse as a wrap does', () => {
+    expect(balancedRows([100, 100, 100], 340, 20)).toEqual([[0, 1, 2]]);
+    expect(balancedRows([], 300, 20)).toEqual([]);
+    expect(balancedRows([400, 10, 10], 300, 20)).toEqual([[0], [1, 2]]);
+  });
+
+  it('for every purse the format allows: as many rows as a wrap, every piece once and in order, none too wide, none less even', () => {
+    const wrong: string[] = [];
+    for (const pieces of everyPurse()) {
+      for (const order of [pieces, mixed(pieces)]) {
+        for (const [q, inner] of [
+          [60, 495],
+          [78, 543],
+          [150, 815],
+        ] as const) {
+          const widths = order.map((p) => pieceBox(p, q, 80).w);
+          const wide = (row: readonly number[]) =>
+            row.reduce((sum, i) => sum + (widths[i] ?? 0), PIECE_GAP * (row.length - 1));
+          const unevenness = (rows: readonly number[][]) =>
+            rows.reduce((sum, r) => sum + wide(r) ** 2, 0);
+          const wrapped = wrapRows(widths, inner);
+          const rows = balancedRows(widths, inner);
+          const ok =
+            rows.length === wrapped.length &&
+            rows.flat().join() === order.map((_, i) => i).join() &&
+            rows.every((row) => row.length === 1 || wide(row) <= inner) &&
+            unevenness(rows) <= unevenness(wrapped) + 1;
+          if (!ok) wrong.push(`${order.join(' ')} at ${q} in ${inner}: ${lengths(rows).join('+')}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('coin-count landscape layout: the coins fill the room beside the pad (#342)', () => {
+  /** MON.02.t3 seed 1: ten mixed coins, 108 cents. */
+  const TEN: PursePiece[] = [
+    'penny',
+    'nickel',
+    'dime',
+    'quarter',
+    'nickel',
+    'quarter',
+    'dime',
+    'penny',
+    'penny',
+    'quarter',
+  ];
+  /** The fullest dollars purse (MON.06.t2): a bill and eight coins, $2.00. */
+  const DOLLARS: PursePiece[] = [
+    'bill',
+    'quarter',
+    'quarter',
+    'dime',
+    'dime',
+    'dime',
+    'dime',
+    'nickel',
+    'nickel',
+  ];
+
+  for (const [name, room] of Object.entries(LANDSCAPE)) {
+    const t = MIN_TARGET_PX[room.mode];
+    const plan = (pieces: readonly PursePiece[]) => {
+      const minPx = room.quarter(slotsOf(pieces));
+      const box = { purseW: room.w, purseH: room.h - reserveOf(room.mode), targetPx: t, minPx };
+      const q = landscapeQuarterPx(pieces, box);
+      return { q, minPx, largest: portraitQuarterPx(pieces, box) };
+    };
+
+    it(`${name}: the fullest purses stand in two even rows, larger than main draws them`, () => {
+      for (const pieces of [TEN, DOLLARS]) {
+        const { q, minPx } = plan(pieces);
+        const rows = purseRows(pieces, q, t, room.w);
+        expect(rows).toHaveLength(2);
+        expect(rows.at(-1)?.length).toBeGreaterThan(1);
+        expect(q).toBeGreaterThan(minPx);
+        expect(purseFits(pieces, q, t, room.w, room.h)).toBe(true);
+      }
+      expect(lengths(purseRows(TEN, plan(TEN).q, t, room.w))).toEqual([5, 5]);
+    });
+
+    it(`${name}: a few coins stand in one row, as large as it takes them`, () => {
+      for (const n of [2, 3, 4]) {
+        const pieces = many('quarter', n);
+        const { q, minPx, largest } = plan(pieces);
+        expect(purseRows(pieces, q, t, room.w)).toHaveLength(1);
+        expect(q).toBeGreaterThanOrEqual(minPx);
+        expect(q).toBeGreaterThanOrEqual(largest * FEWER_ROWS_SHARE);
+      }
+    });
+
+    it(`${name}: every purse the format allows is at least main’s size, within its room where main’s size is, and leaves no lone last coin`, () => {
+      const wrong: string[] = [];
+      for (const sorted of everyPurse()) {
+        for (const pieces of [sorted, mixed(sorted)]) {
+          const { q, minPx } = plan(pieces);
+          const rows = purseRows(pieces, q, t, room.w);
+          const last = rows.at(-1) ?? [];
+          const lone = rows.length > 1 && last.length === 1 && pieces[last[0] ?? 0] !== 'bill';
+          const ok =
+            q >= minPx &&
+            q <= QUARTER_MAX_PX &&
+            (q === minPx || purseFits(pieces, q, t, room.w, room.h)) &&
+            !lone;
+          if (!ok) wrong.push(`${pieces.join(' ')} at ${q}: ${lengths(rows).join('+')}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+  }
+});
+
+describe('nextPursePlan in landscape and in a demo (#342)', () => {
+  const pieces = many('quarter', 10);
+  const at = (h: number, more = {}) => ({
+    key: 'item',
+    pieces,
+    w: 858,
+    h,
+    targetPx: 80,
+    minPx: 78,
+    landscape: true,
+    ...more,
+  });
+
+  it('plans a landscape purse by the landscape rule, a turn plans afresh', () => {
+    const box = { purseW: 858, purseH: 330 - PLAN_RESERVE_PX, targetPx: 80, minPx: 78 };
+    const wide = nextPursePlan(null, at(330));
+    expect(wide?.q).toBe(landscapeQuarterPx(pieces, box));
+    const turned = nextPursePlan(wide, at(330, { landscape: false }));
+    expect(turned).not.toBe(wide);
+    expect(turned?.q).toBe(portraitQuarterPx(pieces, box));
+  });
+
+  it('keeps less in hand where no words are written, and still keeps the coins through the header’s 6 px', () => {
+    const wordless = nextPursePlan(null, at(330, { reservePx: PLAN_RESERVE_WORDLESS_PX }));
+    expect(wordless?.q).toBeGreaterThan(nextPursePlan(null, at(330))?.q ?? 0);
+    expect(nextPursePlan(wordless, at(324, { reservePx: PLAN_RESERVE_WORDLESS_PX }))).toBe(
+      wordless,
+    );
+  });
+
+  it('draws the coins smaller rather than under the running total when the reserve is less than its band', () => {
+    const reservePx = PLAN_RESERVE_WORDLESS_PX;
+    const plan = nextPursePlan(null, at(330, { reservePx }));
+    const running = nextPursePlan(plan, at(330 - RUNNING_BAND_PX, { reservePx }));
+    expect(running?.q).toBeLessThan(plan?.q ?? 0);
+    expect(purseFits(pieces, running?.q ?? 0, 80, 858, 330 - RUNNING_BAND_PX)).toBe(true);
+    // With words the reserve covers the band: the count starts without a jump.
+    const worded = nextPursePlan(null, at(330));
+    expect(nextPursePlan(worded, at(330 - RUNNING_BAND_PX))).toBe(worded);
   });
 });

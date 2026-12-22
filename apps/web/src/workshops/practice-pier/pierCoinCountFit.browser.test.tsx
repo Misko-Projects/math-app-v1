@@ -1,13 +1,14 @@
 // coin-count in the Practice Pier's play screen (#265): at 800 × 1280 the purse takes the whole
 // width and the height the answer row leaves, its coins drawn as large as they fit (every coin at
 // one scale), the answer boxes sit beside the pad under it and Check has its own row centred under
-// them, in both age modes; the landscape layout (960 × 600, 1280 × 800) is main's. Every seed the
-// job plays: the layout's rules, the longest hint after a wrong answer, and rotation with a coin
-// marked and a digit typed. Then the states the issue names: look-alike coins side by side, an
-// answer typed, changed and gone back one, a coin marked and unmarked, a tap between the coins and
-// the pad and on the pad's edge, the fullest purses, and the keyboard order. The sweep
-// (`pierPortraitFit.browser.test.tsx`) plays every template on every seed; these cases measure the
-// layout's own rules.
+// them, in both age modes. In landscape (960 × 600, 1280 × 800, 1440 × 900) the pad stands beside
+// the purse, which takes the rest of the room, and a full purse's rows are even: no coin is left on
+// a last row of its own (#342). Every seed the job plays: the layout's rules, the longest hint
+// after a wrong answer, and rotation with a coin marked and a digit typed. Then the states the
+// issues name: look-alike coins side by side, an answer typed, changed and gone back one, a coin
+// marked and unmarked, a tap between the coins and the pad and on the pad's edge, the fullest and
+// the sparsest purses, and the keyboard order. The sweep (`pierPortraitFit.browser.test.tsx`) plays
+// every template on every seed; these cases measure the layout's own rules.
 import * as engine from '@number-island/engine';
 import type { CoinKind, GeneratedItem } from '@number-island/shared';
 import type { AgeMode } from '@number-island/ui';
@@ -42,6 +43,8 @@ const GAP = 12;
 const CENTRE = 8;
 /** A chosen coin's dashed ring: 3 px wide, 3 px outside the coin (coin-count.css). */
 const RING_PX = 6;
+const ringed = (r: DOMRect) =>
+  new DOMRect(r.left - RING_PX, r.top - RING_PX, r.width + 2 * RING_PX, r.height + 2 * RING_PX);
 /** Each coin's radius in the kit's art units (COIN_LOOK: true to the real coins' sizes). */
 const RADIUS: Record<CoinKind, number> = { penny: 35, nickel: 39, dime: 32, quarter: 44 };
 /** A coin's drawn diameter when the quarter is `quarterPx` across (kit `coinPx`). */
@@ -119,11 +122,61 @@ const roomOf = () => {
   };
 };
 
+/** The purse's rows as drawn, top to bottom: its pieces by the height their middles stand at. */
+function drawnRows(): DOMRect[][] {
+  const rows: DOMRect[][] = [];
+  let middle = Number.NEGATIVE_INFINITY;
+  for (const r of pieces().map(rectOf)) {
+    const y = (r.top + r.bottom) / 2;
+    if (Math.abs(y - middle) > 2) rows.push([]);
+    rows.at(-1)?.push(r);
+    middle = y;
+  }
+  return rows;
+}
+
 /**
- * Every coin drawn whole inside the purse's paper, none over another, at main's ratios. Portrait
- * also draws every coin with its rim detail and the bill at main's height for the quarter.
+ * The rows as even as they can be (#342): no piece alone on the last of several, and no row longer
+ * than the next by more than the piece that would move. Each row, and all of them together, stand
+ * in the middle of the purse. Returns the rows' lengths, as "5+5".
  */
-function expectCountable(at: string, portrait = true) {
+function expectEvenRows(at: string): string {
+  const purse = rectOf(q('.ni-ccount__purse'));
+  const rows = drawnRows();
+  const lengths = rows.map((r) => r.length).join('+');
+  expect(lengths, `${at}: the rows drawn are the rows planned`).toBe(
+    q('.ni-ccount__purse').dataset.rows,
+  );
+  if (rows.length > 1) {
+    expect(rows.at(-1)?.length, `${at}: rows ${lengths}, the last coin alone`).toBeGreaterThan(1);
+  }
+  const widest = Math.max(...rows.flat().map((r) => r.width));
+  const spans = rows.map((r) => union(r));
+  for (const [i, span] of spans.entries()) {
+    expect(Math.abs(centreX(span) - centreX(purse)), `${at}: row ${i} centred`).toBeLessThanOrEqual(
+      CENTRE,
+    );
+    const next = spans[i + 1];
+    if (!next) continue;
+    expect(
+      Math.abs(span.right - span.left - (next.right - next.left)),
+      `${at}: rows ${lengths}, row ${i} against the next`,
+    ).toBeLessThanOrEqual(widest + 20.5);
+  }
+  const block = union(rows.flat());
+  expect(
+    Math.abs(block.top - purse.top - (purse.bottom - block.bottom)) / 2,
+    `${at}: the rows in the middle of the purse`,
+  ).toBeLessThanOrEqual(CENTRE);
+  return lengths;
+}
+
+/**
+ * Every coin drawn whole inside the purse's paper, none over another, at main's ratios and with
+ * its rim detail, a bill at main's height for the quarter, in even rows.
+ */
+function expectCountable(at: string) {
+  expectEvenRows(at);
   const purse = q('.ni-ccount__purse');
   const p = rectOf(purse);
   const quarter = quarterOf();
@@ -151,9 +204,8 @@ function expectCountable(at: string, portrait = true) {
       1,
     );
     // The rim's reeding or ring and the face picture both show (kit COIN_DETAIL_MIN_PX).
-    if (portrait) expect(art.dataset.detail, `${at}: ${kind} drawn with its rim`).toBe('rim');
+    expect(art.dataset.detail, `${at}: ${kind} drawn with its rim`).toBe('rim');
   }
-  if (!portrait) return;
   for (const bill of all('.ni-bill-art')) {
     expect(rectOf(bill).height, `${at}: the bill at main's 1.23 × the quarter`).toBeCloseTo(
       Math.round((quarter * 74) / 60),
@@ -251,6 +303,73 @@ function expectPortraitColumn(item: GeneratedItem, at: string) {
       : baseQuarter(slots),
   );
 }
+
+/**
+ * Landscape (#342): the pad beside the purse, the boxes and Check centred under it, all of it
+ * centred in the room, and the purse taking what they leave. No coin smaller than main draws it.
+ */
+function expectLandscapeRoom(item: GeneratedItem, at: string) {
+  const root = q('.ni-ccount');
+  expect(root.dataset.portrait, `${at}: no portrait layout`).toBeUndefined();
+  expect(
+    stageEl()?.querySelector('.ni-ccount__answer .ni-check'),
+    `${at}: Check in the answer row`,
+  ).not.toBeNull();
+  const room = roomOf();
+  const purse = rectOf(q('.ni-ccount__purse'));
+  const pad = rectOf(q('.ni-ccount__pad'));
+  const answer = rectOf(q('.ni-ccount__answer'));
+  expect(pad.left - purse.right, `${at}: the pad beside the purse`).toBeGreaterThanOrEqual(GAP);
+  // The widget's own width (its 12 px padding a side inside it), which stops at 1180 px.
+  expect(pad.right - purse.left, `${at}: the purse and the pad take the width`).toBeGreaterThan(
+    rectOf(root).width - 24 - 1.5,
+  );
+  expect(
+    Math.abs((purse.left + pad.right) / 2 - centreX(room)),
+    `${at}: the purse and the pad centred`,
+  ).toBeLessThanOrEqual(CENTRE);
+  expect(
+    Math.abs(centreX(answer) - centreX(purse)),
+    `${at}: the boxes and Check centred under the purse`,
+  ).toBeLessThanOrEqual(CENTRE);
+  // The purse, the gap, the answer row and the widget's 4 px padding a side: the room's height.
+  expect(
+    room.bottom - room.top - (answer.bottom - purse.top),
+    `${at}: height left over`,
+  ).toBeLessThanOrEqual(8 + 1);
+  const slots = slotsOf(configOf(item));
+  expect(quarterOf(), `${at}: no smaller than main's quarter`).toBeGreaterThanOrEqual(
+    root.dataset.roomy === 'true' ? tabletQuarter(slots) : baseQuarter(slots),
+  );
+}
+
+/** Every box, key and Check inside the room, and what a finger at its middle lands on. */
+function expectReachable(at: string) {
+  const room = roomOf();
+  for (const el of [...boxes(), ...keys(), q('.ni-check')]) {
+    const r = rectOf(el);
+    const name = `${at}: ${el.dataset.box ?? el.dataset.key ?? 'Check'}`;
+    expect(
+      r.left >= room.left - 0.5 &&
+        r.right <= room.right + 0.5 &&
+        r.top >= room.top - 0.5 &&
+        r.bottom <= room.bottom + 0.5,
+      `${name} inside the room`,
+    ).toBe(true);
+    const hit = document.elementFromPoint(centreX(r), (r.top + r.bottom) / 2);
+    expect(el.contains(hit), `${name} under the finger`).toBe(true);
+  }
+}
+
+/** Where every piece stands and how large it is, to compare before and after a tap or a key. */
+const purseLayout = () =>
+  JSON.stringify([
+    quarterOf(),
+    ...pieces().map((el) => {
+      const r = rectOf(el);
+      return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+    }),
+  ]);
 
 /** Types `text` into the box `box` (a press on the box first, then the keys). */
 async function typeInto(template: string, box: 'cents' | 'dollars', text: string) {
@@ -413,13 +532,7 @@ describe.runIf(SEEDS.includes(1))(
         for (const [i, piece] of pieces().entries()) {
           await userEvent.click(piece);
           await settle('MON.02.t3');
-          const r = rectOf(piece);
-          const ring = new DOMRect(
-            r.left - RING_PX,
-            r.top - RING_PX,
-            r.width + 2 * RING_PX,
-            r.height + 2 * RING_PX,
-          );
+          const ring = ringed(rectOf(piece));
           for (const [j, other] of pieces().entries()) {
             if (j === i) continue;
             expect(gapOf(ring, rectOf(other)), `${at}: ring of ${i} to coin ${j}`).toBeGreaterThan(
@@ -619,34 +732,153 @@ describe.runIf(SEEDS.includes(1))(
   },
 );
 
+const LANDSCAPES = ['960x600', '1280x800', '1440x900'] as const;
+/**
+ * Full and sparse trays, by the pieces they hold: ten mixed coins, ten nickels and the fullest
+ * dollars purse (a bill and eight coins); three coins, two dimes, and a bill with one coin.
+ */
+const FULL_TRAYS = [
+  ['MON.02.t3', 1, 10],
+  ['MON.04.t2', 10, 10],
+  ['MON.06.t2', 17, 11],
+] as const;
+const SPARSE_TRAYS = [
+  ['MON.02.t3', 6, 3],
+  ['MON.04.t3', 2, 2],
+  ['MON.06.t2', 8, 4],
+] as const;
+
 describe.runIf(SEEDS.includes(1))(
-  'coin-count layout fit at 960x600, 1280x800 and 1440x900, landscape as on main (#265)',
+  'coin-count layout fit at 960x600, 1280x800 and 1440x900, the purse beside the pad (#265, #342)',
   () => {
-    it('every coin-count template keeps main’s layout: the pad beside the purse, Check beside the boxes', async () => {
-      for (const viewport of ['960x600', '1280x800', '1440x900']) {
+    it('every coin-count template: the purse takes the room beside the pad, in even rows', async () => {
+      for (const viewport of LANDSCAPES) {
         for (const template of coinTemplates()) {
           for (const mode of MODES) {
             const at = `${template} ${viewport} ${mode}`;
             const { item, m } = await renderCase({ template, seed: 1, mode, viewport });
             expect(findings(m), at).toEqual([]);
-            expect(q('.ni-ccount').dataset.portrait, `${at}: no portrait layout`).toBeUndefined();
-            if (configOf(item).compareWith !== undefined) continue;
-            expect(
-              stageEl()?.querySelector('.ni-ccount__answer .ni-check'),
-              `${at}: Check in the answer row`,
-            ).not.toBeNull();
-            const purse = rectOf(q('.ni-ccount__purse'));
-            const pad = rectOf(q('.ni-ccount__pad'));
-            expect(
-              pad.left - purse.right,
-              `${at}: the pad beside the purse`,
-            ).toBeGreaterThanOrEqual(GAP);
-            const slots = slotsOf(configOf(item));
-            const roomy = q('.ni-ccount').dataset.roomy === 'true';
-            expect(quarterOf(), `${at}: main's quarter`).toBe(
-              roomy ? tabletQuarter(slots) : baseQuarter(slots),
-            );
+            if (configOf(item).compareWith !== undefined) {
+              expect(q('.ni-ccount').dataset.portrait, `${at}: no portrait layout`).toBeUndefined();
+              continue;
+            }
+            expectLandscapeRoom(item, at);
+            expectCountable(at);
+            expectTargetsAndGaps(mode, at);
           }
+        }
+      }
+    });
+
+    it.for(LANDSCAPES)(
+      'a full and a sparse tray at %s: even rows, every ring clear, and nothing moves while a coin is marked and the answer typed',
+      async (viewport) => {
+        for (const [template, seed, slots] of [...FULL_TRAYS, ...SPARSE_TRAYS]) {
+          expect(slotsOf(configOf(itemOf({ template, seed }))), template).toBe(slots);
+          for (const mode of MODES) {
+            const at = `${template} seed ${seed} ${viewport} ${mode}`;
+            const { item, m } = await renderCase({ template, seed, mode, viewport });
+            expect(findings(m), at).toEqual([]);
+            expectLandscapeRoom(item, at);
+            expectCountable(at);
+            expectTargetsAndGaps(mode, at);
+            const rows = drawnRows();
+            const purse = rectOf(q('.ni-ccount__purse'));
+            if (slots < 5) {
+              expect(rows.length, `${at}: a few pieces in one line`).toBe(1);
+            } else {
+              // main drew these at 60 px (78 px at 1280 × 800) and left a quarter of the mat empty.
+              expect(quarterOf(), `${at}: the coins fill the mat`).toBeGreaterThanOrEqual(
+                viewport === '960x600' ? 70 : 140,
+              );
+              const block = union(rows.flat());
+              expect(
+                Math.max(block.top - purse.top, purse.bottom - block.bottom),
+                `${at}: an empty band in the mat`,
+              ).toBeLessThan((purse.bottom - purse.top) / 4);
+            }
+
+            // Every piece marked at once: each ring as the page draws it, clear of the others'.
+            const before = purseLayout();
+            for (const piece of pieces()) await userEvent.click(piece);
+            await settle(template);
+            expect(marked(), `${at}: all marked`).toBe(pieces().length);
+            const rings = pieces().map((piece, i) => {
+              const cs = getComputedStyle(piece);
+              expect(cs.outlineStyle, `${at}: piece ${i} ringed`).toBe('dashed');
+              expect(
+                Number.parseFloat(cs.outlineOffset) + Number.parseFloat(cs.outlineWidth),
+                `${at}: piece ${i}'s ring`,
+              ).toBe(RING_PX);
+              return ringed(rectOf(piece));
+            });
+            for (const [i, ring] of rings.entries()) {
+              expect(
+                ring.left > purse.left &&
+                  ring.right < purse.right &&
+                  ring.top > purse.top &&
+                  ring.bottom < purse.bottom,
+                `${at}: ring ${i} inside the purse`,
+              ).toBe(true);
+              for (const [j, other] of rings.entries()) {
+                if (j > i) expect(gapOf(ring, other), `${at}: rings ${i}, ${j}`).toBeGreaterThan(0);
+              }
+            }
+            expect(purseLayout(), `${at}: marked, nothing moves`).toBe(before);
+            expectReachable(`${at}, marked`);
+
+            await typeAnswer(template, item);
+            expect(purseLayout(), `${at}: typed, nothing moves`).toBe(before);
+            expect(findings(measureScreen(stageEl(), item, mode)), `${at}: typed`).toEqual([]);
+            expectReachable(`${at}, typed`);
+          }
+        }
+      },
+    );
+
+    it('the longest hint after a wrong answer: the coins keep their size, the pad and Check stay reachable', async () => {
+      for (const viewport of LANDSCAPES) {
+        for (const [template, seed] of [FULL_TRAYS[0], FULL_TRAYS[2], SPARSE_TRAYS[0]]) {
+          for (const mode of MODES) {
+            const at = `${template} seed ${seed} ${viewport} ${mode}`;
+            let before = '';
+            const { response, line, bubble, m } = await checkAfterMiss(
+              { template, seed, mode, viewport },
+              async () => {
+                before = `${quarterOf()} in ${q('.ni-ccount__purse').dataset.rows}`;
+                await typeAnswer(template, itemOf({ template, seed }), true);
+              },
+            );
+            expect(response, `${at}: Check sent the wrong try`).toBeDefined();
+            expect(line, `${at}: a hint line`).toBeDefined();
+            expect(findings(m), `${at}: after the hint`).toEqual([]);
+            expect(
+              `${quarterOf()} in ${q('.ni-ccount__purse').dataset.rows}`,
+              `${at}: the coins keep their size and rows`,
+            ).toBe(before);
+            expectCountable(`${at}, after the hint`);
+            expectReachable(`${at}, after the hint`);
+            if (mode === 'g1-up') {
+              expect(bubble?.wordsClippedPx, `${at}: none of the words cut off`).toBe(0);
+            }
+          }
+        }
+      }
+    });
+
+    it('a 768 × 1024 tablet draws no coin of a full tray smaller than the 1280 × 800 one did', async () => {
+      // The issue's case: a kindergarten quarter was 73 px there against 78 px on the tablet.
+      for (const [template, seed, slots] of FULL_TRAYS) {
+        for (const mode of MODES) {
+          const at = `${template} seed ${seed} 768x1024 ${mode}`;
+          const { item, m } = await renderCase({ template, seed, mode, viewport: '768x1024' });
+          expect(findings(m), at).toEqual([]);
+          expectPortraitColumn(item, at);
+          expectCountable(at);
+          expectTargetsAndGaps(mode, at);
+          expect(quarterOf(), `${at}: quarter vs the tablet's`).toBeGreaterThanOrEqual(
+            tabletQuarter(slots),
+          );
         }
       }
     });
@@ -655,7 +887,7 @@ describe.runIf(SEEDS.includes(1))(
       for (const mode of MODES) {
         const at = `MON.02.t3 960x600 ${mode}`;
         await renderCase({ template: 'MON.02.t3', seed: 1, mode, viewport: '960x600' });
-        expectCountable(at, false);
+        expectCountable(at);
         expectTargetsAndGaps(mode, at);
         await expectTapsNearPadSelectNoCoin('MON.02.t3', at);
       }

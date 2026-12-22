@@ -52,6 +52,19 @@
   background: var(--color-paper);
   box-shadow: var(--shadow-soft);
 }
+/*
+ * A planned purse (layout.ts) fills the room its board is given, its coins in the middle, and says
+ * where each row ends: a break is an empty line of its own, so half the gap stands on each side.
+ */
+.ni-ccount__purse[data-rows] {
+  width: 100%;
+  row-gap: 10px;
+  align-content: center;
+}
+.ni-ccount__break {
+  flex: 0 0 100%;
+  height: 0;
+}
 .ni-ccount__slot {
   position: relative;
   display: flex;
@@ -154,16 +167,6 @@
   min-width: 0;
   max-width: 100%;
 }
-/* A roomy area: a small purse still stands tall enough to fill the space (06 §2). */
-.ni-ccount[data-roomy="true"] .ni-ccount__board .ni-ccount__purse {
-  min-width: 780px;
-  min-height: 244px;
-  /* The coins stand in the middle of the taller board, not along its top edge. */
-  align-content: center;
-}
-.ni-ccount[data-roomy="true"] {
-  justify-content: space-around;
-}
 .ni-ccount__side .ni-ccount__purse {
   flex: 1;
   padding: 10px 12px;
@@ -227,7 +230,6 @@
 .ni-ccount[data-portrait="true"] .ni-ccount__board .ni-ccount__purse {
   width: 100%;
   height: 100%;
-  align-content: center;
 }
 .ni-ccount[data-portrait="true"] > .ni-ccount__check {
   grid-area: check;

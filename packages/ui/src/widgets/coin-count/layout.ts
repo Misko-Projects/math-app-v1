@@ -1,13 +1,16 @@
 /**
- * Pure layout for the coin-count widget in a tall area (portrait, 06 §1; #265). The purse takes
- * the widget's whole width and the height the answer row and Check leave; this works out how
- * large its pieces can be drawn there. Every coin is drawn at one scale (kit `CoinArt`: `quarterPx`
- * is the quarter's diameter and each coin's diameter follows from its radius), so the sizes a
- * child compares stay true; a bill keeps main's height for the scale (`billHeightFor`).
+ * Pure layout for the coin-count widget's purse, in portrait (06 §1; #265) and in landscape (#342).
+ * The purse takes the room the answer row, the pad and Check leave; this works out how large its
+ * pieces can be drawn there and where its rows break. Every coin is drawn at one scale (kit
+ * `CoinArt`: `quarterPx` is the quarter's diameter and each coin's diameter follows from its
+ * radius), so the sizes a child compares stay true; a bill keeps one height for the scale
+ * (`billHeightFor`).
  *
- * The purse lays its pieces out as a wrapping flex row (coin-count.css): each piece is a button at
- * least the tap target across, `PIECE_GAP` apart, rows broken greedily as flex does. `purseHeight`
- * models that; `portraitQuarterPx` picks the largest quarter whose rows fit the purse's inner box.
+ * Each piece is a button at least the tap target across, `PIECE_GAP` from the next both ways. The
+ * rows are as few as a wrapping row would make and as even as they can be (`balancedRows`), so a
+ * full purse does not leave its last coin on a row of its own. `portraitQuarterPx` picks the
+ * largest quarter whose rows fit the purse's inner box; `landscapeQuarterPx` keeps to fewer rows
+ * where that costs little size.
  */
 
 import type { CoinKind } from '@number-island/shared';
@@ -24,7 +27,7 @@ export const PURSE_FRAME = { w: 2 * (3 + 18), h: 2 * (3 + 12) } as const;
 export const QUARTER_MAX_PX = 150;
 /**
  * A bill's height for the quarter's size: main draws a 74 px bill beside a 60 px quarter and a
- * 96 px bill beside a 78 px quarter (1.23 times the quarter); portrait keeps that ratio.
+ * 96 px bill beside a 78 px quarter (1.23 times the quarter); a planned purse keeps that ratio.
  */
 export const BILL_PER_QUARTER = 74 / 60;
 export const billHeightFor = (quarterPx: number): number =>
@@ -69,6 +72,56 @@ export function wrapRows(widths: readonly number[], innerW: number, gap = PIECE_
   return rows;
 }
 
+/**
+ * The same pieces in the same order, in as few rows as `wrapRows` makes and as even as they can be:
+ * of every way to break them into that many rows, the least sum of squared row widths. Wrapping
+ * alone fills each row and leaves what is over, which can be one coin on a last row. Of equally
+ * even rows the longer ones come first (five coins: three over two).
+ */
+export function balancedRows(
+  widths: readonly number[],
+  innerW: number,
+  gap = PIECE_GAP,
+): number[][] {
+  const n = widths.length;
+  const wrapped = wrapRows(widths, innerW, gap);
+  const count = wrapped.length;
+  if (count < 2) return wrapped;
+  // sum[i]: the first i pieces and a gap after each, so a row from i to end is a difference.
+  const sum = [0];
+  for (const w of widths) sum.push((sum.at(-1) ?? 0) + w + gap);
+  // least[r][i]: the pieces from i on in r rows, what they cost at least and where row one ends.
+  type Split = { cost: number; end: number };
+  const none: Split = { cost: Number.POSITIVE_INFINITY, end: n };
+  const least: Split[][] = [
+    Array.from({ length: n + 1 }, (_, i) => (i === n ? { cost: 0, end: n } : none)),
+  ];
+  for (let r = 1; r <= count; r += 1) {
+    least.push(
+      Array.from({ length: n + 1 }, (_, i) => {
+        let best = none;
+        for (let end = n; end > i; end -= 1) {
+          const w = (sum[end] ?? 0) - (sum[i] ?? 0) - gap;
+          // A piece wider than the purse has a row to itself, as in a wrap.
+          if (w > innerW && end - i > 1) continue;
+          const cost = w * w + (least[r - 1]?.[end]?.cost ?? Number.POSITIVE_INFINITY);
+          // Half a square px: rounding never decides between two equal splits.
+          if (cost < best.cost - 0.5) best = { cost, end };
+        }
+        return best;
+      }),
+    );
+  }
+  const rows: number[][] = [];
+  let from = 0;
+  for (let r = count; r > 0; r -= 1) {
+    const end = least[r]?.[from]?.end ?? n;
+    rows.push(Array.from({ length: end - from }, (_, k) => from + k));
+    from = end;
+  }
+  return rows;
+}
+
 /** The purse's content as laid out: its rows, and the width and height they take, px. */
 export function purseContent(
   pieces: readonly PursePiece[],
@@ -77,7 +130,7 @@ export function purseContent(
   innerW: number,
 ): { rows: number[][]; w: number; h: number } {
   const boxes = pieces.map((p) => pieceBox(p, quarterPx, targetPx));
-  const rows = wrapRows(
+  const rows = balancedRows(
     boxes.map((b) => b.w),
     innerW,
   );
@@ -91,6 +144,20 @@ export function purseContent(
   return { rows, w, h };
 }
 
+/**
+ * The width a purse `purseW` px wide lays its rows out in: inside its frame, and a pixel short of
+ * the edge, so the browser's own rounding never wraps a row the model kept.
+ */
+const innerWidth = (purseW: number) => purseW - PURSE_FRAME.w - 1;
+
+/** The rows a purse `purseW` px wide (its frame included) draws its pieces in: their indexes. */
+export const purseRows = (
+  pieces: readonly PursePiece[],
+  quarterPx: number,
+  targetPx: number,
+  purseW: number,
+): number[][] => purseContent(pieces, quarterPx, targetPx, innerWidth(purseW)).rows;
+
 /** Whether the pieces fit a purse of `purseW` × `purseH` px (its frame included). */
 export function purseFits(
   pieces: readonly PursePiece[],
@@ -99,11 +166,23 @@ export function purseFits(
   purseW: number,
   purseH: number,
 ): boolean {
-  const innerW = purseW - PURSE_FRAME.w;
+  const innerW = innerWidth(purseW);
   const innerH = purseH - PURSE_FRAME.h;
-  // A pixel short of the edge: the browser's own rounding never wraps a row the model kept.
-  const c = purseContent(pieces, quarterPx, targetPx, innerW - 1);
-  return c.w <= innerW - 1 && c.h <= innerH;
+  // More rows than fit even at the tap target's height: no need to see where they break.
+  const widths = pieces.map((p) => pieceBox(p, quarterPx, targetPx).w);
+  const rows = wrapRows(widths, innerW).length;
+  if (rows * (targetPx + PIECE_GAP) - PIECE_GAP > innerH) return false;
+  const c = purseContent(pieces, quarterPx, targetPx, innerW);
+  return c.w <= innerW && c.h <= innerH;
+}
+
+/** A purse's box, px, and what bounds the size of its pieces. */
+export interface PurseBox {
+  purseW: number;
+  purseH: number;
+  targetPx: number;
+  /** The least a quarter is drawn: main's size for a purse of this many pieces. */
+  minPx: number;
 }
 
 /**
@@ -113,12 +192,7 @@ export function purseFits(
  */
 export function portraitQuarterPx(
   pieces: readonly PursePiece[],
-  {
-    purseW,
-    purseH,
-    targetPx,
-    minPx,
-  }: { purseW: number; purseH: number; targetPx: number; minPx: number },
+  { purseW, purseH, targetPx, minPx }: PurseBox,
 ): number {
   for (let q = QUARTER_MAX_PX; q > minPx; q -= 1) {
     if (purseFits(pieces, q, targetPx, purseW, purseH)) return q;
@@ -126,29 +200,63 @@ export function portraitQuarterPx(
   return minPx;
 }
 
-/**
- * The height a portrait plan keeps in hand: the purse is planned this much shorter than it is, so
- * a hint's longer bubble (one more line in the header, 24 px at 800 × 1280) does not resize the coins.
- */
-export const PORTRAIT_RESERVE_PX = 48;
+/** Fewer rows are kept while they draw the coins at least this share of their largest size. */
+export const FEWER_ROWS_SHARE = 3 / 4;
 
-/** A portrait plan: the quarter chosen for one item at one purse size. */
-export interface PortraitPlan<K> {
+/**
+ * The quarter's size in a landscape purse (#342), which is wide and low: the fewest rows that draw
+ * the coins at least `FEWER_ROWS_SHARE` as large as any number of rows would, as large as those
+ * rows take them. So a few coins stand in one row, a single line to count along, and a full purse
+ * takes the rows that let its coins fill the room. `minPx` when nothing larger fits, as in portrait.
+ */
+export function landscapeQuarterPx(pieces: readonly PursePiece[], box: PurseBox): number {
+  const { purseW, purseH, targetPx, minPx } = box;
+  const largest = portraitQuarterPx(pieces, box);
+  let best = largest;
+  let fewest = purseRows(pieces, largest, targetPx, purseW).length;
+  for (let q = largest - 1; q > minPx && q >= largest * FEWER_ROWS_SHARE; q -= 1) {
+    const rows = purseRows(pieces, q, targetPx, purseW).length;
+    if (rows < fewest && purseFits(pieces, q, targetPx, purseW, purseH)) {
+      best = q;
+      fewest = rows;
+    }
+  }
+  return best;
+}
+
+/**
+ * The height a plan keeps in hand: the purse is planned this much shorter than it is, so a hint's
+ * longer bubble (one more line in the header, 24 px at 800 × 1280) does not resize the coins.
+ */
+export const PLAN_RESERVE_PX = 48;
+/**
+ * The same where no words are written (kindergarten): the bubble is a speaker that never grows a
+ * line, and the header is at most 6 px taller (with its Next button).
+ */
+export const PLAN_RESERVE_WORDLESS_PX = 12;
+/**
+ * The band the purse opens above its coins for a demo's running total: 60 px of padding in place
+ * of 12 (coin-count.css `[data-running]`).
+ */
+export const RUNNING_BAND_PX = 48;
+
+/** A purse's plan: the quarter chosen for one item at one purse size. */
+export interface PursePlan<K> {
   key: K;
+  landscape: boolean;
   w: number;
   h: number;
   q: number;
 }
 
 /**
- * The plan to show now. `now` is null while the widget is not in portrait (or its purse is not
- * measured yet), and then no plan is kept: a turn back to portrait always plans afresh, so a plan
- * from before the turn cannot spend the reserve. In portrait the kept plan stands while it is for
- * the same item and width, the purse has grown by no more than the reserve, and its rows still fit;
- * otherwise the largest quarter that fits the purse less the reserve is chosen.
+ * The plan to show now. `now` is null while the purse is not measured, and then no plan is kept. A
+ * turn plans afresh too, so a plan from before it cannot spend the reserve. Otherwise the kept plan
+ * stands while it is for the same item and width, the purse has grown by no more than the reserve,
+ * and its rows still fit; if not, the quarter is chosen again for the purse less the reserve.
  */
-export function nextPortraitPlan<K>(
-  kept: PortraitPlan<K> | null,
+export function nextPursePlan<K>(
+  kept: PursePlan<K> | null,
   now: {
     key: K;
     pieces: readonly PursePiece[];
@@ -156,25 +264,31 @@ export function nextPortraitPlan<K>(
     h: number;
     targetPx: number;
     minPx: number;
+    landscape?: boolean;
+    reservePx?: number;
   } | null,
-): PortraitPlan<K> | null {
+): PursePlan<K> | null {
   if (now === null) return null;
+  const { landscape = false, reservePx = PLAN_RESERVE_PX } = now;
   if (
     kept !== null &&
     kept.key === now.key &&
+    kept.landscape === landscape &&
     kept.w === now.w &&
-    now.h - kept.h <= PORTRAIT_RESERVE_PX &&
+    now.h - kept.h <= reservePx &&
     purseFits(now.pieces, kept.q, now.targetPx, now.w, now.h)
   ) {
     return kept;
   }
+  const quarterPx = landscape ? landscapeQuarterPx : portraitQuarterPx;
   return {
     key: now.key,
+    landscape,
     w: now.w,
     h: now.h,
-    q: portraitQuarterPx(now.pieces, {
+    q: quarterPx(now.pieces, {
       purseW: now.w,
-      purseH: now.h - PORTRAIT_RESERVE_PX,
+      purseH: now.h - reservePx,
       targetPx: now.targetPx,
       minPx: now.minPx,
     }),
