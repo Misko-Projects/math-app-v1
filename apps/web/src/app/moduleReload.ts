@@ -5,6 +5,7 @@
 // The reload ends the visit as Home does (06 §8): it waits until what the child has done is
 // written (`writesSettled`), and the new page starts at the picker.
 
+import { DataStoreError } from '@/data/store';
 import { recordDiagnostic } from './diagnostics';
 
 /** When the tab last reloaded for a failed import (ms since epoch). */
@@ -85,7 +86,8 @@ export function holdReload(write: Promise<unknown>): void {
  * (StrictMode's simulated unmount is followed at once by a remount: `gone` is asked after it.)
  *
  * A `write` that rejects is kept, and `writesSettled` makes it again: calling it twice must write
- * once, and it must not reject over what a later start of the app repairs by itself.
+ * once, and it must not reject over what a later start of the app repairs by itself. One that the
+ * store refuses by its rules (the child was deleted meanwhile) is over: it can never be written.
  */
 export function writeOnceGone(gone: () => boolean, write: () => unknown): void {
   holdReload(
@@ -99,7 +101,7 @@ async function attempt(write: () => unknown): Promise<void> {
     await write();
   } catch (e) {
     recordDiagnostic('closing-write', e);
-    owed.add(write);
+    if (!(e instanceof DataStoreError)) owed.add(write);
   }
 }
 

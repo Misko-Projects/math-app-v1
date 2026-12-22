@@ -6,6 +6,7 @@ import { Component, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writesSettled } from '@/app/moduleReload';
 import type { ActiveSession } from '@/app/session/SessionController';
+import { DataStoreError } from '@/data/store';
 import type { RequestSummary } from './TaskRunner';
 import { useRequestRunner } from './useRequestRunner';
 
@@ -85,6 +86,48 @@ describe('useRequestRunner: the end of a request whose screen is gone (#302)', (
     room = true;
     expect(await writesSettled()).toBe(true);
     expect(onFinished.mock.calls).toEqual([[null], [SUMMARY]]);
+    const calls = finish.mock.calls.length;
+    expect(await writesSettled()).toBe(true);
+    expect(finish).toHaveBeenCalledTimes(calls);
+  });
+
+  it('an end that fails once is made at once more, before the host is told', async () => {
+    const finish = vi.fn(async () => SUMMARY).mockRejectedValueOnce(new Error('busy'));
+    createTaskRunner.mockReturnValue({ finish });
+    const onFinished = vi.fn();
+    const screenOf = render(<Play onFinished={onFinished} />);
+    await screen.findByText('playing');
+    screenOf.unmount();
+    expect(await writesSettled()).toBe(true);
+    expect(onFinished.mock.calls).toEqual([[SUMMARY]]);
+  });
+
+  it('an end written later is never kept from the host', async () => {
+    const finish = vi
+      .fn(async () => SUMMARY)
+      .mockRejectedValueOnce(new Error('no room'))
+      .mockRejectedValueOnce(new Error('no room'));
+    createTaskRunner.mockReturnValue({ finish });
+    const onFinished = vi.fn();
+    const screenOf = render(<Play onFinished={onFinished} />);
+    await screen.findByText('playing');
+    screenOf.unmount();
+    // The host heard of nothing made, so nothing is written behind its back.
+    expect(await writesSettled()).toBe(false);
+    expect(finish).toHaveBeenCalledTimes(2);
+    expect(await writesSettled()).toBe(true);
+    expect(onFinished.mock.calls).toEqual([[null], [SUMMARY]]);
+  });
+
+  it('the child was deleted meanwhile: nothing more is owed', async () => {
+    const finish = vi.fn(async () => {
+      throw new DataStoreError('child_deleted', 'this child was deleted');
+    });
+    createTaskRunner.mockReturnValue({ finish });
+    const screenOf = render(<Play onFinished={vi.fn()} />);
+    await screen.findByText('playing');
+    screenOf.unmount();
+    expect(await writesSettled()).toBe(true);
     const calls = finish.mock.calls.length;
     expect(await writesSettled()).toBe(true);
     expect(finish).toHaveBeenCalledTimes(calls);

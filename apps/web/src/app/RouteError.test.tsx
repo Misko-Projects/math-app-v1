@@ -252,6 +252,27 @@ describe('<RouteError>', () => {
       expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('the connection lost while Try again waits: the screen comes back, and reloads once online', async () => {
+      const reload = await openGonePart(<Play />);
+      await vi.advanceTimersByTimeAsync(4100);
+      await tryAgain();
+      await vi.advanceTimersByTimeAsync(1000);
+      const online = globalThis.fetch;
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Load failed')));
+      written();
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Back to the island' })).toBeTruthy();
+      // Still offline: the same.
+      await tryAgain();
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(reload).not.toHaveBeenCalled();
+      vi.stubGlobal('fetch', online);
+      await tryAgain();
+      await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
     it('a route left while Try again waits is never reloaded by the write that ends late', async () => {
       const reload = await openGonePart(<Play />);
       await vi.advanceTimersByTimeAsync(4100);

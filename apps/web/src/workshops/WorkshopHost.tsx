@@ -245,9 +245,14 @@ function OwnedRequest({ child, session, request }: HostedProps) {
     async (summary: RequestSummary | null) => {
       // The grants of a request that ended complete are in before the island shows them.
       // (`settleDecorGrant`: a write that failed while this joined it is made once more.)
-      const decor = granting.current
-        ? await settleDecorGrant(granting.current, (e) => recordDiagnostic('decor.earned', e))
-        : [];
+      const owed: unknown[] = [];
+      const decor =
+        summary && granting.current
+          ? await settleDecorGrant(granting.current, (e) => {
+              recordDiagnostic('decor.earned', e);
+              owed.push(e);
+            })
+          : [];
       // A stone that could not be written is on the workshop's error screen; none was laid.
       const laid = await (road.current ?? Promise.resolve(null)).catch(() => null);
       // The badges owed, the skills this request's answers mastered and a jar its shell filled:
@@ -265,9 +270,10 @@ function OwnedRequest({ child, session, request }: HostedProps) {
         ...(moments ? { moments } : {}),
       });
       // The badges are part of what the child earned: the caller holds a reload for them too. So is
-      // the decor: a grant still owed rejects here, and the caller keeps it to be made again.
+      // the decor: a grant still owed rejects here, and the caller keeps this call to be made
+      // again. It is not made after the island was told, which would then not show the piece.
       await moments;
-      await granting.current?.runner.finish();
+      if (owed.length > 0) throw owed[0];
     },
     [complete, request, store, child.id],
   );

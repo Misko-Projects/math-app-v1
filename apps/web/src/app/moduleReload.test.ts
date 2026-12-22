@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DataStoreError } from '@/data/store';
 import { recordDiagnostic } from './diagnostics';
 import {
   canReach,
@@ -203,6 +204,27 @@ describe('writesSettled: what the child earned is written before the page goes (
     expect(write).toHaveBeenCalledTimes(3);
     expect(await writesSettled()).toBe(true);
     expect(write).toHaveBeenCalledTimes(3);
+  });
+
+  it('a write the store refuses by its rules is over: a deleted child never holds the tab (#302)', async () => {
+    const refused = new DataStoreError('child_deleted', 'this child was deleted');
+    const write = vi.fn(() => Promise.reject(refused));
+    writeOnceGone(() => true, write);
+    expect(await writesSettled()).toBe(true);
+    expect(recordDiagnostic).toHaveBeenCalledWith('closing-write', refused);
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('a write kept because the disk was full is over once its child is deleted', async () => {
+    let error: Error = new Error('no room');
+    writeOnceGone(
+      () => true,
+      () => Promise.reject(error),
+    );
+    expect(await writesSettled()).toBe(false);
+    error = new DataStoreError('child_deleted', 'this child was deleted');
+    expect(await writesSettled()).toBe(true);
   });
 
   it('is false when a write does not end in time, and true again once it has', async () => {

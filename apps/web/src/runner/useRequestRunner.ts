@@ -115,15 +115,26 @@ export function useRequestRunner(
       writeOnceGone(
         () => !mounted.current,
         async () => {
-          const failed = (e: unknown) => {
+          const report = (e: unknown) => {
             recordDiagnostic('pier.finish', e);
             return null;
           };
           // Without a runner (its file did not load) nothing was answered: nothing is owed.
-          const r = await starting.current?.catch(failed);
-          await finished.current?.(r ? await r.finish().catch(failed) : null);
-          // An end that failed and still fails rejects here: it is kept (`writeOnceGone`).
-          await r?.finish();
+          const r = await starting.current?.catch(report);
+          const owed: unknown[] = [];
+          const summary = r
+            ? await r
+                .finish()
+                .catch(() => r.finish())
+                .catch((e) => {
+                  owed.push(e);
+                  return report(e);
+                })
+            : null;
+          await finished.current?.(summary);
+          // An end that failed twice is not made again behind the back of a host that was told null:
+          // it rejects, is kept (`writeOnceGone`), and the host is told again when it is written.
+          if (owed.length > 0) throw owed[0];
         },
       );
     };

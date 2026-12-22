@@ -32,12 +32,16 @@ import { canReach, reloadOnce, reloadsFor, writesSettled } from './moduleReload'
 export const FIRST_RUN_HOME = { firstRunHome: true } as const;
 
 /**
- * Asked later: whether the app is still at rest where it is now. A late answer must not reload a
- * route left, being left, or just arrived at.
+ * Whether the page may load again. First what the child earned is written (#302: a request ends as
+ * its screen unmounts), within `wait` ms; then the server is asked (4 s at most), so its answer is
+ * fresh. An answer that comes late must not reload a route left, being left, or just arrived at:
+ * the router must still be idle at the location that failed. (Every route here is under the data
+ * router; without one nothing reloads.)
  */
-function staysHere(router: DataRouter | undefined): () => boolean {
+async function mayLoad(router: DataRouter | undefined, wait?: number): Promise<boolean> {
   const at = router?.state.location.key;
-  return () => router?.state.navigation.state === 'idle' && router.state.location.key === at;
+  if (!((await writesSettled(wait)) && (await canReach()))) return false;
+  return router?.state.navigation.state === 'idle' && router.state.location.key === at;
 }
 
 export function RouteError() {
@@ -51,26 +55,19 @@ export function RouteError() {
   // this screen is still up.
   const router = useContext(UNSAFE_DataRouterContext)?.router;
   useEffect(() => {
-    // First what the child earned is written (#302: a request ends as its screen unmounts), then the
-    // server is asked, so its answer is fresh; each takes 4 s at most, and the screen is blank.
-    // (Every route here is under the data router; without one nothing reloads.)
-    const still = staysHere(router);
     if (reloading)
-      void writesSettled()
-        .then((written) => written && canReach())
-        .then((ok) => {
-          if (!(ok && still() && reloadOnce())) setReloading(false);
-        });
+      void mayLoad(router).then((ok) => {
+        if (!(ok && reloadOnce())) setReloading(false);
+      });
   }, [reloading, router]);
-  // Try again loads the page too, so it also waits for the writes, 10 s at most, and makes a failed
-  // one once more. While one is owed this screen comes back instead: only this page can still make
-  // it. Try again then asks again, and the island opens without a page load.
+  // Try again loads the page too, on the same terms, but waits longer for the writes and makes a
+  // failed one once more. While one is owed (only this page can still make it), or no page would
+  // load, this screen comes back: to try again, or to open the island without a page load.
   const [retrying, setRetrying] = useState(false);
   const tryAgain = () => {
-    const still = staysHere(router);
     setRetrying(true);
-    void writesSettled(10_000).then((written) => {
-      if (written && still()) window.location.reload();
+    void mayLoad(router, 10_000).then((ok) => {
+      if (ok) window.location.reload();
       else setRetrying(false);
     });
   };
