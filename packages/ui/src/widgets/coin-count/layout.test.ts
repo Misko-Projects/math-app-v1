@@ -430,11 +430,42 @@ describe('nextPursePlan in landscape and in a demo (#342)', () => {
   it('draws the coins smaller rather than under the running total when the reserve is less than its band', () => {
     const reservePx = PLAN_RESERVE_STEADY_PX;
     const plan = nextPursePlan(null, at(330, { reservePx }));
-    const running = nextPursePlan(plan, at(330 - RUNNING_BAND_PX, { reservePx }));
+    const running = nextPursePlan(plan, at(330 - RUNNING_BAND_PX, { reservePx: 0 }));
     expect(running?.q).toBeLessThan(plan?.q ?? 0);
     expect(purseFits(pieces, running?.q ?? 0, 80, 858, 330 - RUNNING_BAND_PX)).toBe(true);
+    expect(nextPursePlan(running, at(330, { reservePx }))?.q, 'the count over').toBe(plan?.q);
     // With words the reserve covers the band: the count starts without a jump.
     const worded = nextPursePlan(null, at(330));
     expect(nextPursePlan(worded, at(330 - RUNNING_BAND_PX))).toBe(worded);
+  });
+
+  it('counts a kindergarten tray at 768 × 1024 no smaller than main counted it', () => {
+    // main planned every purse 48 px short, so the band never resized one: ten coins stood at 73 px.
+    const ten: PursePiece[] = [
+      'penny',
+      'nickel',
+      'dime',
+      'quarter',
+      'nickel',
+      'quarter',
+      'dime',
+      'penny',
+      'penny',
+      'quarter',
+    ];
+    const room = (h: number, reservePx: number) => ({
+      key: 'item',
+      pieces: ten,
+      w: 642,
+      h,
+      targetPx: 80,
+      minPx: 60,
+      reservePx,
+    });
+    const plan = nextPursePlan(null, room(260, PLAN_RESERVE_STEADY_PX));
+    expect(plan?.q).toBeGreaterThanOrEqual(78);
+    const running = nextPursePlan(plan, room(260 - RUNNING_BAND_PX, 0));
+    expect(running?.q).toBeGreaterThanOrEqual(73);
+    expect(purseFits(ten, running?.q ?? 0, 80, 642, 260 - RUNNING_BAND_PX)).toBe(true);
   });
 });

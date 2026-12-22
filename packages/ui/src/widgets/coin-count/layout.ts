@@ -237,7 +237,8 @@ export const PLAN_RESERVE_PX = 48;
 export const PLAN_RESERVE_STEADY_PX = 12;
 /**
  * The band the purse opens above its coins for a demo's running total: 60 px of padding in place
- * of 12 (coin-count.css `[data-running]`).
+ * of 12 (coin-count.css `[data-running]`). No hint comes while a demo counts, so a plan made for
+ * what the band leaves keeps nothing more in hand.
  */
 export const RUNNING_BAND_PX = 48;
 

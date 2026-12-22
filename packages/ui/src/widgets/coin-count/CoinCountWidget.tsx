@@ -448,7 +448,7 @@ export function CoinCountWidget({
       targetPx,
       minPx: portrait ? base : steppedQuarterPx,
       landscape: !portrait,
-      reservePx: portrait && textLabels ? PLAN_RESERVE_PX : PLAN_RESERVE_STEADY_PX,
+      reservePx: running ? 0 : portrait && textLabels ? PLAN_RESERVE_PX : PLAN_RESERVE_STEADY_PX,
     },
   );
   const planned = pursePlan.current;
