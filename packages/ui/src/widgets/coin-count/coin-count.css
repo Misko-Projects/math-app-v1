@@ -120,6 +120,15 @@
 .ni-ccount__purse[data-running="true"] {
   padding-top: 60px;
 }
+/*
+ * Beside the pad the purse takes 12 px of the 24 px gap below it for that band. In the smallest
+ * kindergarten room (960 × 600) two rows of 80 px targets and the band are 26 px taller than the
+ * purse; with these 12 px the purse and the answer row stand exactly as tall as the pad, so the
+ * widget does not grow and no control moves when the count starts.
+ */
+.ni-ccount:not([data-portrait="true"]) .ni-ccount__purse[data-rows][data-running="true"] {
+  margin-bottom: -12px;
+}
 .ni-ccount__running {
   position: absolute;
   z-index: 2;

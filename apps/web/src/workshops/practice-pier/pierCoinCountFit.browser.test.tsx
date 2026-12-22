@@ -11,9 +11,16 @@
 // every template on every seed; these cases measure the layout's own rules.
 import * as engine from '@number-island/engine';
 import type { CoinKind, GeneratedItem } from '@number-island/shared';
-import type { AgeMode } from '@number-island/ui';
+import {
+  type AgeMode,
+  createDemoController,
+  planLine,
+  UiProvider,
+  type WidgetDemo,
+} from '@number-island/ui';
 import { describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import { PlayItemScreen } from '../play/PlayScreen';
 import {
   checkAfterMiss,
   checkRotation,
@@ -26,6 +33,7 @@ import {
   PORTRAIT_VIEWPORT,
   pressPadKey,
   renderCase,
+  root,
   SEEDS,
   settle,
   setupFitHarness,
@@ -740,6 +748,39 @@ describe.runIf(SEEDS.includes(1))(
   },
 );
 
+/** The item on the play screen with the worked solution driving its widget (nothing to press). */
+async function renderDemo(c: FitCase, demo: WidgetDemo): Promise<GeneratedItem> {
+  await setViewport(c.viewport);
+  const item = itemOf(c);
+  const { answer: _answer, ...presented } = item;
+  fitState.shown += 1;
+  root.render(
+    <UiProvider
+      ageMode={c.mode}
+      reducedMotion
+      narrationText={(key, vars) => planLine(content.narration, key, vars)?.text}
+    >
+      <PlayItemScreen
+        item={presented}
+        tier={presented.tier}
+        itemKey={`demo-${fitState.shown}`}
+        phase="answer"
+        cue={null}
+        demo={demo}
+        progress={{ done: 0, total: 5 }}
+        onLeave={() => {}}
+        onNext={() => {}}
+        onHint={() => {}}
+        onReplayPrompt={() => {}}
+        onResponse={() => {}}
+        onInteract={() => {}}
+      />
+    </UiProvider>,
+  );
+  await settle(c.template);
+  return item;
+}
+
 const LANDSCAPES = ['960x600', '1280x800', '1440x900'] as const;
 /**
  * Full and sparse trays, by the pieces they hold: ten mixed coins, ten nickels and the fullest
@@ -898,6 +939,61 @@ describe.runIf(SEEDS.includes(1))(
         expectCountable(at);
         expectTargetsAndGaps(mode, at);
         await expectTapsNearPadSelectNoCoin('MON.02.t3', at);
+      }
+    });
+
+    it('a demo counting a full or a sparse tray: every coin stays in its row, the total covers none, no control moves and nothing scrolls', async () => {
+      for (const viewport of [...LANDSCAPES, '768x1024', PORTRAIT_VIEWPORT]) {
+        for (const [template, seed] of [FULL_TRAYS[0], FULL_TRAYS[2], SPARSE_TRAYS[0]]) {
+          for (const mode of MODES) {
+            const at = `${template} seed ${seed} ${viewport} ${mode}`;
+            const demo = createDemoController({ strict: true });
+            const item = await renderDemo({ template, seed, mode, viewport }, demo);
+            await demo.play({ op: 'sort-coins' });
+            await settle(template);
+            const rows = () =>
+              drawnRows()
+                .map((row) => row.length)
+                .join('+');
+            const controls = () =>
+              [...keys(), ...boxes(), q('.ni-check')].map((el) => {
+                const r = rectOf(el);
+                return [r.left, r.top, r.width, r.height].map(Math.round).join();
+              });
+            const sorted = { rows: rows(), controls: controls(), quarter: quarterOf() };
+            const last = pieces().length - 1;
+            for (const index of [0, last]) {
+              await demo.play({ op: 'count-up', args: { index } });
+              await settle(template);
+              const step = `${at}, counted ${index + 1}`;
+              expect(rows(), `${step}: every coin in its row`).toBe(sorted.rows);
+              expect(controls(), `${step}: no control moves`).toEqual(sorted.controls);
+              expect(quarterOf(), `${step}: drawn no larger`).toBeLessThanOrEqual(sorted.quarter);
+              const stage = stageEl() as HTMLElement;
+              expect(stage.scrollHeight - stage.clientHeight, `${step}: no scroll down`).toBe(0);
+              expect(stage.scrollWidth - stage.clientWidth, `${step}: no scroll across`).toBe(0);
+              const tag = rectOf(q('.ni-ccount__running'));
+              const purse = rectOf(q('.ni-ccount__purse'));
+              for (const p of pieces()) {
+                const r = rectOf(p);
+                expect(gapOf(tag, r), `${step}: total clear of ${p.dataset.id}`).toBeGreaterThan(0);
+                expect(Math.min(r.width, r.height), `${step}: target`).toBeGreaterThanOrEqual(
+                  MIN_TARGET[mode] - 0.1,
+                );
+                expect(purse.bottom - r.bottom, `${step}: in the purse`).toBeGreaterThan(RING_PX);
+              }
+              for (const box of boxes()) {
+                expect(
+                  gapOf(purse, rectOf(box)),
+                  `${step}: purse and answer`,
+                ).toBeGreaterThanOrEqual(GAP);
+              }
+            }
+            expect(Number(q('.ni-ccount__running').dataset.cents), `${at}: the total`).toBe(
+              centsOf(configOf(item)),
+            );
+          }
+        }
       }
     });
   },

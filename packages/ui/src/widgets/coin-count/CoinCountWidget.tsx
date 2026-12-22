@@ -40,8 +40,6 @@ import {
   PLAN_RESERVE_STEADY_PX,
   type PursePiece,
   type PursePlan,
-  purseRows,
-  RUNNING_BAND_PX,
 } from './layout';
 
 /** The up hand's viewBox centred on its ink (its drawing sits 2 units low in its 48 box, #36). */
@@ -432,8 +430,8 @@ export function CoinCountWidget({
   );
   // One purse: the quarter is sized to the purse's room (layout.ts), planned for that room less a
   // reserve and kept while it fits, so a hint's longer bubble does not resize the coins; a turn
-  // plans afresh. A demo's running total takes its band out of the room. The rows break where the
-  // plan says, as even as they can be, so a full purse leaves no coin on a last row of its own.
+  // plans afresh. The rows break where the plan says, as even as they can be, so a full purse
+  // leaves no coin on a last row of its own; under a demo's running total each piece keeps its row.
   const board = boardBox?.portrait === portrait ? boardBox : null;
   const pursePieces = shown.left.map((p): PursePiece => (p.kind === 'bill' ? 'bill' : p.coin));
   const targetPx = MIN_TARGET_PX[ageMode];
@@ -444,17 +442,17 @@ export function CoinCountWidget({
       key: config,
       pieces: pursePieces,
       w: board.w,
-      h: board.h - (running ? RUNNING_BAND_PX : 0),
-      rowsH: board.h - RUNNING_BAND_PX,
+      h: board.h,
       targetPx,
       minPx: portrait ? base : steppedQuarterPx,
       landscape: !portrait,
-      reservePx: running ? 0 : portrait && textLabels ? PLAN_RESERVE_PX : PLAN_RESERVE_STEADY_PX,
+      reservePx: portrait && textLabels ? PLAN_RESERVE_PX : PLAN_RESERVE_STEADY_PX,
+      counting: running !== null,
     },
   );
   const planned = pursePlan.current;
   const quarterPx = planned?.q ?? steppedQuarterPx;
-  const rows = planned ? purseRows(pursePieces, planned.q, targetPx, planned.w) : null;
+  const rows = planned?.rows;
   const rowStarts = new Set(rows?.slice(1).map((row) => row[0]));
 
   const purse = (side: Side) => {

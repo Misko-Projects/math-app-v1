@@ -956,3 +956,94 @@ export const LandscapeSparseK: Story = {
       response: { kind: 'number', value: 11 },
     }),
 };
+
+// ---------- a demo counts a full tray (#342) ----------
+
+/**
+ * The worked solution's own steps on a full tray in a pier room: the coins sorted, then counted, the
+ * first and the last. From sorted to the last coin every piece stays in its row, the widget and its controls
+ * stay as tall and where they were, the total covers no coin and nothing scrolls.
+ */
+async function playCount(
+  canvasElement: HTMLElement,
+  demo: WidgetDemo,
+  tray: { ageMode: 'g1-up' | 'k'; rows: string; cents: number },
+) {
+  const root = await findWidget(canvasElement, ROOT);
+  await demo.play({ op: 'sort-coins' });
+  await waitFor(() => expect(drawnRows(root)).toBe(tray.rows));
+  await expectFitsArea(canvasElement, root);
+  const target = tray.ageMode === 'k' ? 80 : 64;
+  const height = root.getBoundingClientRect().height;
+  const controls = () =>
+    [...root.querySelectorAll<HTMLElement>('.ni-pad__key, .ni-padbox, .ni-check')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    });
+  const before = controls();
+  await expect(before.length).toBeGreaterThan(11);
+  const order = pieces(root).map((p) => p.dataset.id);
+
+  for (const index of [0, order.length - 1]) {
+    await demo.play({ op: 'count-up', args: { index } });
+    const at = `counted ${index + 1}`;
+    await expect(drawnRows(root), `${at}: every coin in its row`).toBe(tray.rows);
+    await expect(
+      pieces(root).map((p) => p.dataset.id),
+      `${at}: in order`,
+    ).toEqual(order);
+    await expect(root.getBoundingClientRect().height, `${at}: no taller`).toBe(height);
+    await expect(controls(), `${at}: no control moves`).toEqual(before);
+    const tag = (root.querySelector('.ni-ccount__running') as HTMLElement).getBoundingClientRect();
+    const purse = (root.querySelector('.ni-ccount__purse') as HTMLElement).getBoundingClientRect();
+    const box = (root.querySelector('.ni-padbox') as HTMLElement).getBoundingClientRect();
+    await expect(box.top - purse.bottom, `${at}: purse clear of the answer`).toBeGreaterThanOrEqual(
+      12,
+    );
+    const ps = pieces(root).map((p) => p.getBoundingClientRect());
+    for (const [i, r] of ps.entries()) {
+      await expect(Math.min(r.width, r.height), `${at}: target ${i}`).toBeGreaterThanOrEqual(
+        target - 0.1,
+      );
+      await expect(
+        Math.max(r.top - tag.bottom, tag.left - r.right),
+        `${at}: total clear of ${i}`,
+      ).toBeGreaterThanOrEqual(0);
+      await expect(purse.bottom - r.bottom, `${at}: ${i} inside the purse`).toBeGreaterThan(5);
+    }
+  }
+  await expect(root.querySelector('.ni-ccount__running')).toHaveAttribute(
+    'data-cents',
+    String(tray.cents),
+  );
+  await expectFitsArea(canvasElement, root);
+}
+
+const countMinK: WidgetDemo = createDemoController({ strict: true });
+/** Ten coins in the smallest kindergarten room, where the total has the least to spare. */
+export const CountFullestMinK: Story = {
+  args: { config: ten, disabled: true, demo: countMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countMinK, { ageMode: 'k', rows: '5+5', cents: 108 }),
+};
+
+const countDollarsMinK: WidgetDemo = createDemoController({ strict: true });
+/** The bill and eight coins there: the bill's row is the taller one. */
+export const CountDollarsMinK: Story = {
+  args: { config: billAndEight, disabled: true, demo: countDollarsMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierMinK'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countDollarsMinK, { ageMode: 'k', rows: '4+5', cents: 200 }),
+};
+
+const countTablet: WidgetDemo = createDemoController({ strict: true });
+/** The bill and eight coins at 1280 × 800: there is room for the total, and no coin moves. */
+export const CountDollarsTablet: Story = {
+  args: { config: billAndEight, disabled: true, demo: countTablet },
+  render: inPierArea('pierTablet'),
+  play: async ({ canvasElement }) =>
+    playCount(canvasElement, countTablet, { ageMode: 'g1-up', rows: '3+6', cents: 200 }),
+};
