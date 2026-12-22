@@ -1001,6 +1001,19 @@ export const LandscapeBillsLeastArea: Story = {
     const root = await findWidget(canvasElement, ROOT);
     await waitFor(() => expect(root.querySelector('[data-rows]')).not.toBeNull());
     await expectFitsArea(canvasElement, root);
+    // expectFitsArea lets a control stand in the area's padding; a purse too tall for its room
+    // pushes Check there first.
+    const area = canvasElement.querySelector('.story-widget-area') as HTMLElement;
+    const foot =
+      area.getBoundingClientRect().top +
+      area.clientTop +
+      area.clientHeight -
+      Number.parseFloat(getComputedStyle(area).paddingBottom);
+    const check = within(root).getByRole('button', { name: 'Check' });
+    await expect(
+      check.getBoundingClientRect().bottom,
+      'Check stands above the padding',
+    ).toBeLessThanOrEqual(foot + 0.5);
     await expect(drawnRows(root)).toBe('4');
     await expectTruePurse(root, twoBills);
     await expectToScale(root);
