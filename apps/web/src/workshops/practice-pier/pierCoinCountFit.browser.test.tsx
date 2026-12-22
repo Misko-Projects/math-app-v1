@@ -343,21 +343,29 @@ function expectLandscapeRoom(item: GeneratedItem, at: string) {
   );
 }
 
-/** Every box, key and Check inside the room, and what a finger at its middle lands on. */
+/**
+ * Every box, key and Check drawn whole and pressable: inside what the stage and the screen show (the
+ * stage clips at its padding's outer edge; at 960 × 600 kindergarten's pad stands 10 px into that
+ * padding, as on main), and what a finger lands on at its middle and 2 px inside its bottom edge.
+ */
 function expectReachable(at: string) {
-  const room = roomOf();
+  const stage = stageEl() as HTMLElement;
+  const s = rectOf(stage);
+  const left = s.left + stage.clientLeft;
+  const top = s.top + stage.clientTop;
+  const right = Math.min(left + stage.clientWidth, window.innerWidth);
+  const bottom = Math.min(top + stage.clientHeight, window.innerHeight);
   for (const el of [...boxes(), ...keys(), q('.ni-check')]) {
     const r = rectOf(el);
     const name = `${at}: ${el.dataset.box ?? el.dataset.key ?? 'Check'}`;
     expect(
-      r.left >= room.left - 0.5 &&
-        r.right <= room.right + 0.5 &&
-        r.top >= room.top - 0.5 &&
-        r.bottom <= room.bottom + 0.5,
-      `${name} inside the room`,
-    ).toBe(true);
-    const hit = document.elementFromPoint(centreX(r), (r.top + r.bottom) / 2);
-    expect(el.contains(hit), `${name} under the finger`).toBe(true);
+      Math.max(left - r.left, top - r.top, r.right - right, r.bottom - bottom),
+      `${name} cut off`,
+    ).toBeLessThanOrEqual(0);
+    for (const y of [(r.top + r.bottom) / 2, r.bottom - 2]) {
+      const hit = document.elementFromPoint(centreX(r), y);
+      expect(el.contains(hit), `${name} under the finger`).toBe(true);
+    }
   }
 }
 

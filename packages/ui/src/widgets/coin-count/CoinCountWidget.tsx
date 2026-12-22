@@ -37,7 +37,7 @@ import {
   billHeightFor,
   nextPursePlan,
   PLAN_RESERVE_PX,
-  PLAN_RESERVE_WORDLESS_PX,
+  PLAN_RESERVE_STEADY_PX,
   type PursePiece,
   type PursePlan,
   purseRows,
@@ -448,7 +448,7 @@ export function CoinCountWidget({
       targetPx,
       minPx: portrait ? base : steppedQuarterPx,
       landscape: !portrait,
-      reservePx: textLabels ? PLAN_RESERVE_PX : PLAN_RESERVE_WORDLESS_PX,
+      reservePx: portrait && textLabels ? PLAN_RESERVE_PX : PLAN_RESERVE_STEADY_PX,
     },
   );
   const planned = pursePlan.current;

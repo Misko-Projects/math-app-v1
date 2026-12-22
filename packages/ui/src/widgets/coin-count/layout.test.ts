@@ -10,7 +10,7 @@ import {
   nextPursePlan,
   PIECE_GAP,
   PLAN_RESERVE_PX,
-  PLAN_RESERVE_WORDLESS_PX,
+  PLAN_RESERVE_STEADY_PX,
   PURSE_FRAME,
   type PursePiece,
   pieceBox,
@@ -220,15 +220,13 @@ describe('nextPursePlan: one quarter size for the whole item, planned afresh aft
  * pad and over the answer row), and main's quarter there for a purse of so many slots.
  */
 const LANDSCAPE = {
-  '960x600 g1-up': { w: 586, h: 266, mode: 'g1-up', quarter: baseQuarter },
-  '960x600 k': { w: 538, h: 250, mode: 'k', quarter: baseQuarter },
-  '1280x800 g1-up': { w: 906, h: 466, mode: 'g1-up', quarter: tabletQuarter },
-  '1280x800 k': { w: 858, h: 450, mode: 'k', quarter: tabletQuarter },
-  '1440x900 g1-up': { w: 908, h: 566, mode: 'g1-up', quarter: tabletQuarter },
-  '1440x900 k': { w: 860, h: 550, mode: 'k', quarter: tabletQuarter },
+  '960x600 g1-up': { w: 586, h: 244, mode: 'g1-up', quarter: baseQuarter },
+  '960x600 k': { w: 538, h: 232, mode: 'k', quarter: baseQuarter },
+  '1280x800 g1-up': { w: 906, h: 444, mode: 'g1-up', quarter: tabletQuarter },
+  '1280x800 k': { w: 858, h: 432, mode: 'k', quarter: tabletQuarter },
+  '1440x900 g1-up': { w: 908, h: 544, mode: 'g1-up', quarter: tabletQuarter },
+  '1440x900 k': { w: 860, h: 532, mode: 'k', quarter: tabletQuarter },
 } as const;
-const reserveOf = (age: 'g1-up' | 'k') =>
-  age === 'k' ? PLAN_RESERVE_WORDLESS_PX : PLAN_RESERVE_PX;
 const COINS: CoinKind[] = ['quarter', 'nickel', 'penny', 'dime'];
 /** Every purse the format allows of 2 pieces or more, bills first, biggest coins first. */
 function everyPurse(): PursePiece[][] {
@@ -353,7 +351,7 @@ describe('coin-count landscape layout: the coins fill the room beside the pad (#
     const t = MIN_TARGET_PX[room.mode];
     const plan = (pieces: readonly PursePiece[]) => {
       const minPx = room.quarter(slotsOf(pieces));
-      const box = { purseW: room.w, purseH: room.h - reserveOf(room.mode), targetPx: t, minPx };
+      const box = { purseW: room.w, purseH: room.h - PLAN_RESERVE_STEADY_PX, targetPx: t, minPx };
       const q = landscapeQuarterPx(pieces, box);
       return { q, minPx, largest: portraitQuarterPx(pieces, box) };
     };
@@ -423,16 +421,14 @@ describe('nextPursePlan in landscape and in a demo (#342)', () => {
     expect(turned?.q).toBe(portraitQuarterPx(pieces, box));
   });
 
-  it('keeps less in hand where no words are written, and still keeps the coins through the header’s 6 px', () => {
-    const wordless = nextPursePlan(null, at(330, { reservePx: PLAN_RESERVE_WORDLESS_PX }));
-    expect(wordless?.q).toBeGreaterThan(nextPursePlan(null, at(330))?.q ?? 0);
-    expect(nextPursePlan(wordless, at(324, { reservePx: PLAN_RESERVE_WORDLESS_PX }))).toBe(
-      wordless,
-    );
+  it('keeps less in hand where the bubble never grows a line, and still keeps the coins through the header’s 6 px', () => {
+    const steady = nextPursePlan(null, at(330, { reservePx: PLAN_RESERVE_STEADY_PX }));
+    expect(steady?.q).toBeGreaterThan(nextPursePlan(null, at(330))?.q ?? 0);
+    expect(nextPursePlan(steady, at(324, { reservePx: PLAN_RESERVE_STEADY_PX }))).toBe(steady);
   });
 
   it('draws the coins smaller rather than under the running total when the reserve is less than its band', () => {
-    const reservePx = PLAN_RESERVE_WORDLESS_PX;
+    const reservePx = PLAN_RESERVE_STEADY_PX;
     const plan = nextPursePlan(null, at(330, { reservePx }));
     const running = nextPursePlan(plan, at(330 - RUNNING_BAND_PX, { reservePx }));
     expect(running?.q).toBeLessThan(plan?.q ?? 0);

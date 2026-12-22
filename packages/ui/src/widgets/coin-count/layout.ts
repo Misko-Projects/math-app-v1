@@ -230,10 +230,11 @@ export function landscapeQuarterPx(pieces: readonly PursePiece[], box: PurseBox)
  */
 export const PLAN_RESERVE_PX = 48;
 /**
- * The same where no words are written (kindergarten): the bubble is a speaker that never grows a
- * line, and the header is at most 6 px taller (with its Next button).
+ * The same where the bubble never grows a line: in landscape the longest hint fits the one line the
+ * prompt has, and kindergarten's bubble is a speaker with no words. The header is then at most 6 px
+ * taller (kindergarten's, with its Next button).
  */
-export const PLAN_RESERVE_WORDLESS_PX = 12;
+export const PLAN_RESERVE_STEADY_PX = 12;
 /**
  * The band the purse opens above its coins for a demo's running total: 60 px of padding in place
  * of 12 (coin-count.css `[data-running]`).
