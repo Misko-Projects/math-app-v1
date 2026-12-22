@@ -47,6 +47,7 @@ import {
   useInviteHand,
   useSubmitGuard,
   useTwoStep,
+  wrapPlates,
 } from '../kit';
 import type { ConfigFor, WidgetProps } from '../types';
 import './tap-count.css';
@@ -218,60 +219,6 @@ function flattenLine(layout: ObjectLayout): ObjectLayout {
     width: (slots.length - 1) * 1.12 + 1,
     height: 1,
   };
-}
-
-/**
- * An equal-groups layout (plates side by side, kit `objectSetLayout`) with its plates in rows of
- * `perRow`, each row centred under the widest; objects move with their plate. Distractors (a loose
- * row under the plates) go under the last row. Reading order and ids are unchanged.
- */
-function wrapPlates(layout: ObjectLayout, perRow: number): ObjectLayout {
-  const plates = [...layout.frames].sort((a, b) => a.x - b.x);
-  if (perRow >= plates.length || plates.length === 0) return layout;
-  const rows = Math.ceil(plates.length / perRow);
-  const rowH = Math.max(...plates.map((p) => p.rows));
-  const rowOf = (i: number) => plates.slice(i * perRow, (i + 1) * perRow);
-  const span = (row: typeof plates) => {
-    const first = row[0] as (typeof plates)[number];
-    const last = row[row.length - 1] as (typeof plates)[number];
-    return { x0: first.x, w: last.x + last.cols - first.x };
-  };
-  const width = Math.max(...Array.from({ length: rows }, (_, r) => span(rowOf(r)).w));
-  const moveOf = plates.map((_, i) => {
-    const r = Math.floor(i / perRow);
-    const { x0, w } = span(rowOf(r));
-    return { dx: (width - w) / 2 - x0, dy: r * (rowH + 0.6) };
-  });
-  const plateOf = (o: PlacedObject) =>
-    plates.findIndex((p) => o.x + o.scale / 2 >= p.x && o.x + o.scale / 2 <= p.x + p.cols);
-  const lastDy = (rows - 1) * (rowH + 0.6);
-  // Distractors (a loose row under the plates): re-flowed in rows that fit the wrapped width,
-  // centred, under the last row of plates, in their own order.
-  const loose = layout.objects.filter((o) => o.kind !== 'object' || plateOf(o) < 0);
-  const perLine = Math.max(1, Math.floor((width + 0.12) / 1.12));
-  const looseTop = lastDy + rowH + 0.4;
-  const looseAt = new Map(
-    loose.map((o, k) => {
-      const line = Math.floor(k / perLine);
-      const inLine = Math.min(perLine, loose.length - line * perLine);
-      const lineW = inLine * 1.12 - 0.12;
-      const x0 = (width - lineW) / 2;
-      const inset = (1 - o.scale) / 2;
-      return [o, { x: x0 + (k % perLine) * 1.12 + inset, y: looseTop + line * 1.12 + inset }];
-    }),
-  );
-  const objects = layout.objects.map((o) => {
-    const at = looseAt.get(o);
-    if (at) return { ...o, ...at };
-    const m = moveOf[plateOf(o)] as { dx: number; dy: number };
-    return { ...o, x: o.x + m.dx, y: o.y + m.dy };
-  });
-  const frames = plates.map((p, i) => {
-    const m = moveOf[i] as { dx: number; dy: number };
-    return { ...p, x: p.x + m.dx, y: p.y + m.dy };
-  });
-  const height = Math.max(lastDy + rowH, ...objects.map((o) => o.y + o.scale + (1 - o.scale) / 2));
-  return { ...layout, objects, frames, width, height };
 }
 
 /**

@@ -1,5 +1,13 @@
 import { type AgeMode, MIN_TARGET_PX, TARGET_GAP_PX } from '../../tokens/tokens';
-import { PAD_KEYS_CHOICES, type PadKeysChoice, padKeysSize, type Size } from '../kit';
+import {
+  cellToFit,
+  type ObjectLayout,
+  PAD_KEYS_CHOICES,
+  type PadKeysChoice,
+  padKeysSize,
+  type Size,
+  wrapPlates,
+} from '../kit';
 
 /**
  * number-pad's layout in the measured room (06 §1): the question (`ask`) and the controls (the
@@ -146,4 +154,15 @@ export function planPad(room: Size, button: Size, ageMode: AgeMode): PadPlan {
     ...plan,
     ask: { w: Math.max(plan.ask.w, MIN_ASK.w), h: Math.max(plan.ask.h, MIN_ASK.h) },
   };
+}
+
+/** Reflow whole plates in reading order. Keep a single row on ties. */
+export function fitPlates(layout: ObjectLayout, room: Size): ObjectLayout {
+  const cell = (candidate: ObjectLayout) => cellToFit(candidate, room.w, room.h);
+  let best = layout;
+  for (let n = layout.frames.length - 1; n >= 1; n -= 1) {
+    const candidate = wrapPlates(layout, n);
+    if (cell(candidate) > cell(best)) best = candidate;
+  }
+  return best;
 }

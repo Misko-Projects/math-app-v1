@@ -180,3 +180,21 @@
 .ni-npw:not([data-ask="fit"]) .ni-npw__text .ni-expr {
   flex-wrap: nowrap;
 }
+
+/* Leave the blank's digit allowance (blankEm) for the digits and caret even when full. */
+.ni-npw[data-count] .ni-npw__blank {
+  padding-inline: 0.2em;
+}
+.ni-npw[data-count="tight"] .ni-stimulus,
+.ni-npw[data-count="tight"] .ni-npw__expr {
+  padding: 6px;
+}
+.ni-npw[data-count="tight"] .ni-npw__blank {
+  min-height: var(--target-min);
+}
+.ni-npw[data-count="tight"] .ni-npw__text .ni-expr {
+  gap: 12px;
+}
+.ni-npw[data-count="blocks"] .ni-npw__blank {
+  font-size: 32px;
+}

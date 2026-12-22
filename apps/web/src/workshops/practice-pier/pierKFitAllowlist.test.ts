@@ -290,8 +290,6 @@ describe('the touch-target exceptions (06 §4, #268)', () => {
 });
 
 describe('the known touch defects are not exceptions (#268)', () => {
-  const numberPad = { viewport: '960x600', mode: 'k', template: 'MUL.18.t2' } as const;
-
   it('each is exact: a real template, a named bar or gap, seeds with sizes, an owner', () => {
     const seen = new Set<string>();
     for (const d of KNOWN_TOUCH_DEFECTS) {
@@ -342,32 +340,33 @@ describe('the known touch defects are not exceptions (#268)', () => {
   });
 
   it('matches only its viewport, mode, template, bar and seed, at no more than 1 px smaller', () => {
+    const trading = { viewport: '1024x640', mode: 'k', template: 'MDA.07.t1' } as const;
     expect(KNOWN_DEFECT_SLACK_PX).toBe(1);
-    const recorded = knownTouchDefect(numberPad, 2, 'target ni-number')?.seeds[2] as number;
+    const recorded = knownTouchDefect(trading, 2, 'target ni-draggable')?.seeds[2] as number;
     expect(recorded).toBeLessThan(80);
-    expect(isKnownTouchDefect(numberPad, 2, 'target ni-number', recorded)).toBe(true);
-    expect(isKnownTouchDefect(numberPad, 2, 'target ni-number', recorded - 1)).toBe(true);
-    expect(isKnownTouchDefect(numberPad, 2, 'target ni-number', recorded - 1.1)).toBe(false);
+    expect(isKnownTouchDefect(trading, 2, 'target ni-draggable', recorded)).toBe(true);
+    expect(isKnownTouchDefect(trading, 2, 'target ni-draggable', recorded - 1)).toBe(true);
+    expect(isKnownTouchDefect(trading, 2, 'target ni-draggable', recorded - 1.1)).toBe(false);
     // Another screen state, seed, template, bar, control, mode or viewport is not known.
     expect(
-      isKnownTouchDefect({ ...numberPad, state: 'answer-step' }, 2, 'target ni-number', recorded),
+      isKnownTouchDefect({ ...trading, state: 'answer-step' }, 2, 'target ni-draggable', recorded),
     ).toBe(false);
     expect(
-      isKnownTouchDefect({ ...numberPad, state: 'first' }, 2, 'target ni-number', recorded),
+      isKnownTouchDefect({ ...trading, state: 'first' }, 2, 'target ni-draggable', recorded),
     ).toBe(true);
-    expect(isKnownTouchDefect(numberPad, 1, 'target ni-number', recorded)).toBe(false);
+    expect(isKnownTouchDefect(trading, 1, 'target ni-draggable', recorded)).toBe(false);
     expect(
-      isKnownTouchDefect({ ...numberPad, template: 'MUL.18.t1' }, 2, 'target ni-number', recorded),
+      isKnownTouchDefect({ ...trading, template: 'MUL.18.t2' }, 2, 'target ni-draggable', recorded),
     ).toBe(false);
-    expect(isKnownTouchDefect(numberPad, 2, 'numeral ni-number', recorded)).toBe(false);
-    expect(isKnownTouchDefect(numberPad, 2, 'target ni-btn', recorded)).toBe(false);
-    expect(isKnownTouchDefect(numberPad, 2, 'target', recorded)).toBe(false);
-    expect(isKnownTouchDefect({ ...numberPad, mode: 'g1-up' }, 2, 'target ni-number', 60)).toBe(
+    expect(isKnownTouchDefect(trading, 2, 'numeral ni-draggable', recorded)).toBe(false);
+    expect(isKnownTouchDefect(trading, 2, 'target ni-btt__box', recorded)).toBe(false);
+    expect(isKnownTouchDefect(trading, 2, 'target', recorded)).toBe(false);
+    expect(isKnownTouchDefect({ ...trading, mode: 'g1-up' }, 2, 'target ni-draggable', 60)).toBe(
       false,
     );
     for (const viewport of ['1024x768', '1280x800', '800x1280'])
       expect(
-        isKnownTouchDefect({ ...numberPad, viewport }, 2, 'target ni-number', recorded),
+        isKnownTouchDefect({ ...trading, viewport }, 2, 'target ni-draggable', recorded),
         viewport,
       ).toBe(false);
   });

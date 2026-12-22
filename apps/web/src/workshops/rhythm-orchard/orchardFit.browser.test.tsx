@@ -10,17 +10,14 @@
 // clipped, at rest or in motion, and its fruit never meets a building. Reviews of other skills
 // that a W12 request may hold are number-pad items the pier's own sweep checks in the same room.
 //
-// Allowances: none of its own. The pier's known touch defects for these templates (MUL.09.t1
-// seed 9 and MUL.17.t1 seed 3 at 960 × 600: the number-pad answer at 74.1 px, not exceptions, #268)
-// stay named here with the pier's numbers, so the two lists never drift apart; those seeds are
-// played here too, and each excuses only the number keys it names (`target ni-number`). Runs in `stories (fit A)` (ci.yml FIT_SPLIT).
+// The Orchard has no allowances. Keep testing the two kindergarten number-pad regressions
+// at 960 × 600 under the same size requirement as every other item (#329).
 
 import * as engine from '@number-island/engine';
 import type {
   GeneratedItem,
   ItemTemplate,
   ResponseValue,
-  TemplateId,
   WidgetConfig,
 } from '@number-island/shared';
 import {
@@ -47,7 +44,6 @@ import { createPaidLedger, payOrder } from '../play/payOrder';
 import { createTrayTally } from '../play/tray';
 import { fitAllowance } from '../practice-pier/pierFitAllowlist';
 import {
-  isKnownTouchDefect,
   K_FIT_ALLOWANCES,
   type KFitViewport,
   KNOWN_TOUCH_DEFECTS,
@@ -70,16 +66,9 @@ const AGAIN = { kind: 'again', say: 'fb.retry' } as const;
 /** The filler practice item the planner puts in fluency requests (task 0 sweep). */
 const FILLERS = ['ADD.01.t4'];
 
-/**
- * The pier's known touch defects for these templates, with the pier's numbers (#268): not
- * exceptions (06 §4 excuses none), a number-pad follow-up's to fix. A seed listed here may draw its
- * smallest button no more than 1 px under the size recorded; any other under 80 px fails.
- */
-const K_KNOWN: Readonly<Record<string, string>> = {
-  'MUL.09.t1@960x600 box ni-npw__blank': '9: 74.1',
-  'MUL.09.t1@960x600 target ni-number': '9: 74.1',
-  'MUL.17.t1@960x600 box ni-npw__blank': '3: 74.1',
-  'MUL.17.t1@960x600 target ni-number': '3: 74.1',
+const K_REGRESSIONS: Readonly<Record<string, readonly number[]>> = {
+  'MUL.09.t1': [9],
+  'MUL.17.t1': [3],
 };
 
 beforeAll(async () => {
@@ -247,8 +236,7 @@ function roomMisfits(stage: HTMLElement): string[] {
 
 /**
  * The buttons in the room by their first class (`ni-number`, `ni-btn`; `button` without one),
- * each with the smallest shorter side of its kind, px. By kind, so a known defect that names the
- * pad's number keys never excuses another button (#268).
+ * each with the smallest shorter side of its kind, px.
  */
 function buttonSizes(stage: HTMLElement): Map<string, number> {
   const out = new Map<string, number>();
@@ -308,32 +296,10 @@ function sizesOf(template: ItemTemplate, also: readonly number[] = []): Generate
   return picks.filter((it, i) => it && picks.findIndex((p) => p?.seed === it.seed) === i);
 }
 
-/** The seeds the pier records a known touch defect on for this template here (#268): played too. */
-const knownSeeds = (id: TemplateId, at: KFitViewport): number[] =>
-  KNOWN_TOUCH_DEFECTS.filter(
-    (d) => d.template === id && d.viewport === at && d.mode === 'k' && !d.what.startsWith('gap '),
-  ).flatMap((d) => Object.keys(d.seeds).map(Number));
-
-/**
- * Whether the pier records this item's buttons of one kind, `px` at their smallest, as a known touch
- * defect in kindergarten mode (`target <kind>`: the number-pad keys, `target ni-number`), at no
- * more than 1 px under its size. Only the kind it names: a Check or Home button stays at 80 px.
- */
-const kKnownSmall = (id: TemplateId, seed: number, at: KFitViewport, kind: string, px: number) =>
-  isKnownTouchDefect({ viewport: at, mode: 'k', template: id }, seed, `target ${kind}`, px);
-
 describe('the Rhythm Orchard’s allowances (#33 W12)', () => {
-  it('names exactly the pier’s known touch defects for its templates, and no allowance', () => {
+  it('has no known touch defects or allowances for its templates', () => {
     const ids = new Set(hosted().map((t) => t.id));
-    const fromPier = Object.fromEntries(
-      KNOWN_TOUCH_DEFECTS.filter((d) => ids.has(d.template)).map((d) => [
-        `${d.template}@${d.viewport} ${d.what}`,
-        Object.entries(d.seeds)
-          .map(([seed, px]) => `${seed}: ${px}`)
-          .join(', '),
-      ]),
-    );
-    expect(fromPier).toEqual(K_KNOWN);
+    expect(KNOWN_TOUCH_DEFECTS.filter((d) => ids.has(d.template))).toEqual([]);
     expect(K_FIT_ALLOWANCES.filter((a) => ids.has(a.template))).toEqual([]);
     for (const t of hosted()) {
       expect(fitAllowance(t, '960x600'), t.id).toBeFalsy();
@@ -371,8 +337,8 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
         ).toBe(true);
       const failing: string[] = [];
       for (const template of templates) {
-        const known = ageMode === 'k' ? knownSeeds(template.id, viewport) : [];
-        for (const item of sizesOf(template, known)) {
+        const extra = ageMode === 'k' && viewport === '960x600' ? K_REGRESSIONS[template.id] : [];
+        for (const item of sizesOf(template, extra)) {
           const what = `${template.id} seed ${item.seed} (${ageMode})`;
           show(item, ageMode);
           const pier = await settle(what);
@@ -380,8 +346,6 @@ describe.each(VIEWPORTS)('the Rhythm Orchard fits its formats at %s (#33 W12)', 
           const misfit: string[] = roomMisfits(pier);
           for (const [kind, px] of buttonSizes(pier)) {
             if (px >= TARGET[ageMode] - 0.5) continue;
-            if (ageMode === 'k' && kKnownSmall(template.id, item.seed, viewport, kind, px))
-              continue;
             misfit.push(`a target ${Math.round(px)} px (${kind}, under ${TARGET[ageMode]})`);
           }
           // Before an answer: the one fruit waits on the tree; nothing said.
