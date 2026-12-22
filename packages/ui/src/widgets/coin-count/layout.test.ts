@@ -10,6 +10,7 @@ import {
   PIECE_GAP,
   PLAN_RESERVE_PX,
   PLAN_RESERVE_STEADY_PX,
+  PORTRAIT_GIVE_PX,
   PURSE_FRAME,
   type PursePiece,
   pieceBox,
@@ -604,7 +605,14 @@ describe('nextPursePlan: every purse inside its room, also where main’s size i
     ['768x1024 k', { w: 642, h: 260, mode: 'k', quarter: baseQuarter, landscape: false }],
     ['800x1280 k', { ...PORTRAIT.k, mode: 'k', quarter: baseQuarter, landscape: false }],
   ] as const;
-  const inRoom = (room: (typeof ROOMS)[number][1], pieces: readonly PursePiece[]) => ({
+  interface Room {
+    w: number;
+    h: number;
+    mode: (typeof AGES)[number];
+    quarter: (slots: number) => number;
+    landscape: boolean;
+  }
+  const inRoom = (room: Room, pieces: readonly PursePiece[]) => ({
     key: 'item',
     pieces,
     w: room.w,
@@ -752,4 +760,118 @@ describe('nextPursePlan: every purse inside its room, also where main’s size i
       6,
     );
   });
+
+  /** The coins as a worked solution sorts them. */
+  const sortedOf = (pieces: readonly PursePiece[]) => {
+    const order: PursePiece[] = ['bill', 'quarter', 'dime', 'nickel', 'penny'];
+    return [...pieces].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  };
+  /** How much taller than the room under the total this count stands, px. */
+  const overCount = (
+    now: { pieces: readonly PursePiece[]; targetPx: number; h: number; landscape: boolean },
+    count: { rows: readonly number[][]; q: number } | null,
+  ) =>
+    heightOf(now.pieces, count?.rows ?? [], count?.q ?? 0, now.targetPx) -
+    (now.h - RUNNING_BAND_PX + (now.landscape ? RUNNING_GIVE_PX : 0));
+
+  it('chooses the rows again when the room shrinks under what a count needs of them', () => {
+    // Two rows count at 227 px, not at 219, though the coins at rest still fit there.
+    const pieces: PursePiece[] = ['bill', ...many('quarter', 4)];
+    const wide = { ...inRoom(room('960x600 least area g1-up'), pieces), h: 227 };
+    const open = nextPursePlan(null, wide);
+    expect(open?.rows).toHaveLength(2);
+    expect(overCount(wide, nextPursePlan(open, { ...wide, counting: true }))).toBeLessThanOrEqual(
+      0,
+    );
+
+    const low = { ...wide, h: 219 };
+    expect(purseFits(pieces, open?.q ?? 0, 64, low.w, low.h)).toBe(true);
+    const rest = nextPursePlan(open, low);
+    expect(rest?.rows).toEqual([[0, 1, 2, 3, 4]]);
+    expect(nextPursePlan(rest, low), 'and once only').toBe(rest);
+    const count = nextPursePlan(rest, { ...low, counting: true });
+    expect(count, 'the count changes nothing').toBe(rest);
+    expect(overCount(low, count)).toBeLessThanOrEqual(0);
+  });
+
+  it('chooses the size again when the sort breaks the coins into more rows than a count can hold', () => {
+    // Eleven coins open six over five; sorted, the wide ones stand together and need a third row.
+    const dealt: PursePiece[] = [
+      ...many('nickel', 2),
+      'penny',
+      'nickel',
+      'quarter',
+      'dime',
+      ...many('penny', 2),
+      'dime',
+      'penny',
+      'nickel',
+    ];
+    const at = { w: 530, h: 287, mode: 'g1-up', quarter: baseQuarter, landscape: true } as const;
+    const now = inRoom(at, dealt);
+    const open = nextPursePlan(null, now);
+    expect(open?.rows).toHaveLength(2);
+    const pieces = sortedOf(dealt);
+    expect(purseRows(pieces, open?.q ?? 0, 64, at.w), 'at the size they have').toHaveLength(3);
+    const sorted = nextPursePlan(open, { ...now, pieces });
+    expect(sorted?.rows).toHaveLength(2);
+    const count = nextPursePlan(sorted, { ...now, pieces, counting: true });
+    expect(count?.rows).toEqual(sorted?.rows);
+    expect(overCount({ ...now, pieces }, count)).toBeLessThanOrEqual(0);
+  });
+
+  it('keeps the coins through the taller kindergarten header at 768 × 1024, where a count has the padding', () => {
+    const now = inRoom(room('768x1024 k'), ['bill', ...many('dime', 4)]);
+    const open = nextPursePlan(null, now);
+    const low = { ...now, h: now.h - 6 };
+    expect(nextPursePlan(open, low)).toBe(open);
+    const over = overCount(low, nextPursePlan(open, { ...low, counting: true }));
+    expect(over, 'the case is real').toBeGreaterThan(0);
+    expect(over).toBeLessThanOrEqual(PORTRAIT_GIVE_PX);
+  });
+
+  it('leaves the coins alone in a lower room where no size would let a count hold them', () => {
+    // Two rows of 80 px targets are taller than any count leaves there: a new size would gain nothing.
+    const now = inRoom(room('960x600 k'), ['penny', ...many('quarter', 5)]);
+    const open = nextPursePlan(null, now);
+    const low = { ...now, h: now.h - 6 };
+    expect(nextPursePlan(null, low)?.q).toBeLessThan(open?.q ?? 0);
+    expect(nextPursePlan(open, low)).toBe(open);
+  });
+
+  /** The low rooms, and rooms as wide as the least area up to what two rows and a count take. */
+  const SHRINKING: (readonly [string, Room])[] = [
+    ...ROOMS.filter(([, at]) => at.h <= 260),
+    ...[221, 229, 237].map(
+      (h) => [`580x${h} g1-up`, { ...room('960x600 least area g1-up'), h }] as const,
+    ),
+  ];
+  it.each(SHRINKING)(
+    '%s: opened, then lower by all a kept plan allows, then sorted, its count fits wherever any size does',
+    (_, at) => {
+      const wrong: string[] = [];
+      for (const purse of everyPurse()) {
+        const dealt = mixed(purse);
+        const pieces = sortedOf(dealt);
+        const now = inRoom(at, dealt);
+        const { targetPx } = now;
+        const low = { ...now, h: now.h - PLAN_RESERVE_STEADY_PX };
+        const rest = nextPursePlan(nextPursePlan(null, now), low);
+        const sorted = nextPursePlan(rest, { ...low, pieces });
+        const count = nextPursePlan(sorted, { ...low, pieces, counting: true });
+        const over = overCount({ ...low, pieces }, count);
+        if (over <= (at.landscape ? 0 : PORTRAIT_GIVE_PX) + 1e-6) continue;
+        const under = low.h - RUNNING_BAND_PX + (at.landscape ? RUNNING_GIVE_PX : 0);
+        for (let q = QUARTER_LEAST_PX; q <= QUARTER_MAX_PX; q += 1) {
+          if (!purseFits(pieces, q, targetPx, at.w, low.h)) continue;
+          const rows = purseRows(pieces, q, targetPx, at.w);
+          if (heightOf(pieces, rows, QUARTER_LEAST_PX, targetPx) > under) continue;
+          wrong.push(`${pieces.join(' ')}: ${over.toFixed(1)} px over, ${q} fits`);
+          break;
+        }
+      }
+      expect(wrong).toEqual([]);
+    },
+    20_000,
+  );
 });

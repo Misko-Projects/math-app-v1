@@ -8,7 +8,7 @@ import {
   expectTargetSize,
   spyAudio,
 } from '../../test-support/storyHelpers';
-import { expectFitsArea, inArea } from '../../test-support/widgetArea';
+import { AREA, areaBox, expectFitsArea, inArea } from '../../test-support/widgetArea';
 import {
   expectPointerOn,
   expectTraceOrdered,
@@ -128,6 +128,15 @@ const twoBills: ConfigFor<'coin-count'> = {
 const billAndQuarters: ConfigFor<'coin-count'> = {
   format: 'coin-count',
   coins: ['quarter', 'quarter', 'quarter', 'quarter'],
+  bills: [1],
+  arrangement: 'sorted',
+  answerUnit: 'dollars-cents',
+};
+
+/** A bill and four dimes, $1.40. */
+const billAndDimes: ConfigFor<'coin-count'> = {
+  format: 'coin-count',
+  coins: ['dime', 'dime', 'dime', 'dime'],
   bills: [1],
   arrangement: 'sorted',
   answerUnit: 'dollars-cents',
@@ -1149,6 +1158,66 @@ export const CountBillLeastArea: Story = {
     await expectCheckAbovePadding(canvasElement, root);
     await playCount(canvasElement, countBillLeastArea, { ageMode: 'g1-up', rows: '5', cents: 200 });
     await expectCheckAbovePadding(canvasElement, root);
+  },
+};
+
+/** Gives the mounted widget's area another size, px, and lets the widget measure it. */
+async function resizeArea(canvasElement: HTMLElement, size: { width?: number; height: number }) {
+  const area = areaBox(canvasElement);
+  if (size.width !== undefined) area.style.width = `${size.width}px`;
+  area.style.height = `${size.height}px`;
+  for (let i = 0; i < 4; i += 1) await new Promise((r) => requestAnimationFrame(r));
+}
+
+const countShrunkArea: WidgetDemo = createDemoController({ strict: true });
+/**
+ * The same tray, mounted in a room that then gets lower at the same width. 22 px over the least area
+ * it stands in two rows, and a count can keep them; 8 px lower the coins would still fit so at rest,
+ * but not once the total shows. The tray is laid out again before the count, and Check stays put.
+ */
+export const CountBillShrunkArea: Story = {
+  args: { config: billAndQuarters, disabled: true, demo: countShrunkArea },
+  render: inArea('landscapeMin'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const { height } = AREA.landscapeMin;
+    await resizeArea(canvasElement, { height: height + 22 });
+    await waitFor(() => expect(drawnRows(root)).toBe('2+3'));
+    await expectCheckAbovePadding(canvasElement, root);
+    await resizeArea(canvasElement, { height: height + 14 });
+    await expectCheckAbovePadding(canvasElement, root);
+    const rows = drawnRows(root);
+    await playCount(canvasElement, countShrunkArea, { ageMode: 'g1-up', rows, cents: 200 });
+    await expectCheckAbovePadding(canvasElement, root);
+    await expect(rows).toBe('5');
+  },
+};
+
+const countPortraitMinK: WidgetDemo = createDemoController({ strict: true });
+/**
+ * A bill and four dimes in the pier's 768 × 1024 kindergarten room, then 6 px lower, as under the
+ * header with its Next button: the coins keep their size, and their count, 4 px taller than the
+ * total leaves, stands in the purse's padding, clear of the total, with every control in place.
+ */
+export const CountBillPortraitMinK: Story = {
+  args: { config: billAndDimes, disabled: true, demo: countPortraitMinK },
+  globals: { ageMode: 'k' },
+  render: inPierArea('pierPortrait'),
+  play: async ({ canvasElement }) => {
+    const root = await findWidget(canvasElement, ROOT);
+    const purse = root.querySelector('.ni-ccount__purse') as HTMLElement;
+    const size = () => {
+      const r = purse.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height)];
+    };
+    await resizeArea(canvasElement, { width: 720, height: 844 });
+    await waitFor(() => expect(size()).toEqual([642, 260]));
+    await waitFor(() => expect(drawnRows(root)).toBe('2+3'));
+    const quarter = purse.dataset.quarter;
+    await resizeArea(canvasElement, { width: 720, height: 838 });
+    await waitFor(() => expect(size()).toEqual([642, 254]));
+    await expect(purse.dataset.quarter, 'the coins keep their size').toBe(quarter);
+    await playCount(canvasElement, countPortraitMinK, { ageMode: 'k', rows: '2+3', cents: 140 });
   },
 };
 

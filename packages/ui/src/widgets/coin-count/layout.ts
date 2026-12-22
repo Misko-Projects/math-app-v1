@@ -298,6 +298,13 @@ export const RUNNING_BAND_PX = 48;
  * `[data-running]`), so the coins keep that much more of their size, and no control moves.
  */
 export const RUNNING_GIVE_PX = 12;
+/**
+ * What a kept plan's rows may lack for a count in portrait, so that kindergarten's header, 6 px
+ * taller with its Next button, does not resize the coins. The purse is as tall as its grid row there
+ * whatever stands in it: no control moves, and half of this above the coins and half below them stay
+ * clear of the total (2.8 px over the coins) and inside the purse's padding.
+ */
+export const PORTRAIT_GIVE_PX = 5;
 
 /** A purse's plan: the quarter and the rows chosen for one item at one purse size. */
 export interface PursePlan<K> {
@@ -316,13 +323,16 @@ export interface PursePlan<K> {
  * The plan to show now. `now` is null while the purse is not measured, and then no plan is kept. A
  * turn plans afresh too, so a plan from before it cannot spend the reserve. Otherwise the kept plan
  * stands while it is for the same item and width, the purse has grown by no more than the reserve,
- * and its pieces still fit; if not, the quarter is chosen again for the purse less the reserve:
- * never under `minPx` where that fits the purse, and where it does not, the largest that does.
+ * and its pieces still fit, now and in a count; if not, the quarter is chosen again for the purse
+ * less the reserve: never under `minPx` where that fits the purse, and where it does not, the
+ * largest that does.
  *
  * While a demo counts, every piece stays in the row it stands in, so the child can follow the
  * count: only the size may change, to the largest these same rows fit under the running total. So
  * a plan takes rows that fit there at some size, if a smaller quarter has such rows: a bill and four
  * quarters stand in one row at 65 px, not in two at 66 px that a count would push out of the purse.
+ * A kept plan is held to the same in the room there is now, before any count starts: once one has,
+ * its rows are settled.
  */
 export function nextPursePlan<K>(
   kept: PursePlan<K> | null,
@@ -352,6 +362,10 @@ export function nextPursePlan<K>(
       pieces.map((p) => pieceBox(p, q, targetPx)),
       rows,
     );
+  // A count draws the coins as small as `QUARTER_LEAST_PX`, so that is where its rows must fit.
+  const counts = (rows: readonly (readonly number[])[], givePx = 0) =>
+    sizeAt(QUARTER_LEAST_PX, rows).h <= countH - PURSE_FRAME.h + givePx;
+  let standing: PursePlan<K> | null = null;
   if (kept !== null && kept.key === key && kept.landscape === landscape && kept.w === w) {
     if (counting && kept.order === order) {
       // Rows of targets can be taller than the room by themselves: smaller coins then save nothing.
@@ -363,19 +377,20 @@ export function nextPursePlan<K>(
       return q === null || q === kept.q ? kept : { ...kept, h, q };
     }
     if (h - kept.h <= reservePx && purseFits(pieces, kept.q, targetPx, w, h)) {
-      if (kept.order === order) return kept;
-      return { ...kept, order, rows: purseRows(pieces, kept.q, targetPx, w) };
+      standing =
+        kept.order === order
+          ? kept
+          : { ...kept, order, rows: purseRows(pieces, kept.q, targetPx, w) };
+      if (counts(standing.rows, landscape ? 0 : PORTRAIT_GIVE_PX)) return standing;
     }
   }
   const box = { purseW: w, purseH: h - reservePx, rowsH, targetPx, minPx };
   const chosen = rowedQuarterPx(pieces, box, landscape ? FEWER_ROWS_SHARE : 1);
   const rowsAt = (px: number) => purseRows(pieces, px, targetPx, w);
   const fits = (px: number) => purseFits(pieces, px, targetPx, w, h);
-  // A count draws the coins as small as `QUARTER_LEAST_PX`, so that is where its rows must fit.
-  const counts = (px: number) => sizeAt(QUARTER_LEAST_PX, rowsAt(px)).h <= countH - PURSE_FRAME.h;
-  const q =
-    shrunkQuarterPx(chosen, (px) => fits(px) && counts(px)) ??
-    shrunkQuarterPx(chosen, fits) ??
-    chosen;
+  const both = shrunkQuarterPx(chosen, (px) => fits(px) && counts(rowsAt(px)));
+  // No rows fit a count either way: the coins stay as they are.
+  if (both === null && standing !== null) return standing;
+  const q = both ?? shrunkQuarterPx(chosen, fits) ?? chosen;
   return { key, order, landscape, w, h, q, rows: rowsAt(q) };
 }
