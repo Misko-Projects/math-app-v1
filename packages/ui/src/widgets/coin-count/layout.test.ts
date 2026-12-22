@@ -360,7 +360,7 @@ describe('coin-count landscape layout: the coins fill the room beside the pad (#
       const rowsH = room.h - RUNNING_BAND_PX;
       const q = landscapeQuarterPx(pieces, { ...box, rowsH });
       const counting = landscapeQuarterPx(pieces, { ...box, purseH: rowsH, rowsH });
-      return { q, minPx, counting, largest: portraitQuarterPx(pieces, { ...box, purseH: rowsH }) };
+      return { q, minPx, counting, box: { ...box, purseH: rowsH } };
     };
 
     it(`${name}: the fullest purses stand in two even rows, larger than main draws them`, () => {
@@ -378,17 +378,22 @@ describe('coin-count landscape layout: the coins fill the room beside the pad (#
     it(`${name}: a few coins stand in one row, as large as it takes them`, () => {
       for (const n of [2, 3, 4]) {
         const pieces = many('quarter', n);
-        const { q, minPx, largest } = plan(pieces);
+        const { q, minPx, box } = plan(pieces);
         expect(purseRows(pieces, q, t, room.w)).toHaveLength(1);
         expect(q).toBeGreaterThanOrEqual(minPx);
-        expect(q).toBeGreaterThanOrEqual(largest * FEWER_ROWS_SHARE);
+        expect(q).toBeGreaterThanOrEqual(portraitQuarterPx(pieces, box) * FEWER_ROWS_SHARE);
       }
     });
 
-    it(`${name}: every purse the format allows is at least main’s size, within its room where main’s size is, leaves no lone last coin, and keeps its rows while a demo counts it`, () => {
-      const wrong: string[] = [];
-      for (const sorted of everyPurse()) {
-        for (const pieces of [sorted, mixed(sorted)]) {
+    it.each([
+      ['biggest first', (p: PursePiece[]) => p],
+      ['mixed', mixed],
+    ] as const)(
+      `${name}, %s: every purse the format allows is at least main’s size, within its room where main’s size is, leaves no lone last coin, and keeps its rows while a demo counts it`,
+      (_order, arrange) => {
+        const wrong: string[] = [];
+        for (const purse of everyPurse()) {
+          const pieces = arrange(purse);
           const { q, minPx, counting } = plan(pieces);
           const rows = purseRows(pieces, q, t, room.w);
           const last = rows.at(-1) ?? [];
@@ -403,9 +408,9 @@ describe('coin-count landscape layout: the coins fill the room beside the pad (#
             !lone;
           if (!ok) wrong.push(`${pieces.join(' ')} at ${q}: ${lengths(rows).join('+')}`);
         }
-      }
-      expect(wrong).toEqual([]);
-    });
+        expect(wrong).toEqual([]);
+      },
+    );
   }
 });
 

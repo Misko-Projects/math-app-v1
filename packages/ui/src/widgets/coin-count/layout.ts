@@ -158,17 +158,28 @@ export const purseRows = (
   purseW: number,
 ): number[][] => purseContent(pieces, quarterPx, targetPx, innerWidth(purseW)).rows;
 
-/** How many rows those are: as many as a wrap makes (`balancedRows`), without breaking them. */
-const rowCount = (
+/** How many rows those are: as many as a wrap makes (`wrapRows`), only counted. */
+function rowCount(
   pieces: readonly PursePiece[],
   quarterPx: number,
   targetPx: number,
   purseW: number,
-): number =>
-  wrapRows(
-    pieces.map((p) => pieceBox(p, quarterPx, targetPx).w),
-    innerWidth(purseW),
-  ).length;
+): number {
+  const innerW = innerWidth(purseW);
+  let rows = 0;
+  let used = 0;
+  for (const piece of pieces) {
+    const { w } = pieceBox(piece, quarterPx, targetPx);
+    const next = used + PIECE_GAP + w;
+    if (rows === 0 || next > innerW) {
+      rows += 1;
+      used = w;
+    } else {
+      used = next;
+    }
+  }
+  return rows;
+}
 
 /** Whether the pieces fit a purse of `purseW` × `purseH` px (its frame included). */
 export function purseFits(
@@ -180,9 +191,10 @@ export function purseFits(
 ): boolean {
   const innerW = innerWidth(purseW);
   const innerH = purseH - PURSE_FRAME.h;
-  // More rows than fit even at the tap target's height: no need to see where they break.
+  // Too tall even if every row were as low as the lowest piece: no need to see where rows break.
+  const lowest = Math.min(...pieces.map((p) => pieceBox(p, quarterPx, targetPx).h));
   const rows = rowCount(pieces, quarterPx, targetPx, purseW);
-  if (rows * (targetPx + PIECE_GAP) - PIECE_GAP > innerH) return false;
+  if (rows * (lowest + PIECE_GAP) - PIECE_GAP > innerH) return false;
   const c = purseContent(pieces, quarterPx, targetPx, innerW);
   return c.w <= innerW && c.h <= innerH;
 }
