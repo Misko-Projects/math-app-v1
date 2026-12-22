@@ -37,7 +37,13 @@ const version = (page: Page) =>
   );
 
 /** Everything that says the child did, or was paid, something. */
-const EARNED = ['attempt', 'material.produced', 'goal.progress', 'collection.unlocked'];
+const EARNED = [
+  'attempt',
+  'material.produced',
+  'goal.progress',
+  'collection.unlocked',
+  'road.extended',
+];
 
 /** How often each kind of event is in the log. */
 async function logged(page: Page): Promise<Record<string, number>> {
@@ -50,6 +56,19 @@ async function logged(page: Page): Promise<Record<string, number>> {
 async function expectNothingEarned(page: Page): Promise<void> {
   const log = await logged(page);
   expect(Object.keys(log).filter((type) => EARNED.includes(type))).toEqual([]);
+}
+
+/** Two right answers pay their two stones and the request's one shell: that much, and once. */
+async function expectPaidOnce(page: Page): Promise<void> {
+  const log = await localEvents(page);
+  const payloads = (type: string) => log.filter((e) => e.type === type).map((e) => e.payload);
+  expect(payloads('material.produced')).toEqual([
+    expect.objectContaining({ materials: { stone: 2 } }),
+  ]);
+  expect(payloads('goal.progress')).toEqual([expect.objectContaining({ delta: 1 })]);
+  expect(payloads('request.completed')).toEqual([expect.objectContaining({ items: 2 })]);
+  expect(payloads('road.extended')).toEqual([]);
+  expect(payloads('collection.unlocked')).toEqual([]);
 }
 
 /** The tap that starts the app: on screen after every page load, and only then. */
@@ -251,6 +270,66 @@ test.describe('the guarded reload', () => {
   test('in the middle of a request: what is answered is paid, once', async ({ page, site }) => {
     await midRequest(page, site, async () => site.deploy());
   });
+
+  test('what was earned cannot be written: no reload until Try again has written it, once', async ({
+    page,
+    site,
+  }) => {
+    await seedLocalChild(page, CHILD);
+    await openIsland(page);
+    await card(page).click();
+    await answerRight(page, 2);
+    site.deploy();
+    // The write that ends the request, with its shell, fails as on a full disk.
+    await page.evaluate(() => {
+      const w = window as unknown as { full: boolean; tries: number };
+      w.full = true;
+      w.tries = 0;
+      for (const name of ['add', 'put'] as const) {
+        const write = IDBObjectStore.prototype[name];
+        IDBObjectStore.prototype[name] = function (this: IDBObjectStore, ...args) {
+          const event = args[0] as { type?: string } | undefined;
+          if (w.full && event?.type === 'request.completed') {
+            w.tries += 1;
+            throw new DOMException('Full', 'QuotaExceededError');
+          }
+          return write.apply(this, args);
+        };
+      }
+    });
+    const loads = site.pages.length;
+    await next(page);
+    await expect(errorScreen(page)).toBeVisible();
+    expect(site.pages.slice(loads)).toHaveLength(0);
+    const expectOwed = async () => {
+      const log = await logged(page);
+      expect(log).toMatchObject({ attempt: 2, 'material.produced': 1 });
+      expect(log).not.toHaveProperty('request.completed');
+      expect(log).not.toHaveProperty('goal.progress');
+    };
+    await expectOwed();
+
+    // Still full: Try again tries the write once more, and the screen comes back.
+    const tries = () => page.evaluate(() => (window as unknown as { tries: number }).tries);
+    const before = await tries();
+    await errorScreen(page).getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(tries).toBeGreaterThan(before);
+    await expect(errorScreen(page)).toBeVisible();
+    await expect(
+      errorScreen(page).getByRole('button', { name: 'Back to the island' }),
+    ).toBeVisible();
+    expect(site.pages.slice(loads)).toHaveLength(0);
+    await expectOwed();
+
+    await page.evaluate(() => Object.assign(window, { full: false }));
+    await errorScreen(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(start(page)).toBeVisible();
+    expect(await version(page)).toBe('new');
+    expect(site.pages.slice(loads)).toHaveLength(1);
+    await expectPaidOnce(page);
+    await openIsland(page);
+    await expectPaidOnce(page);
+  });
 });
 
 test.describe('with a service worker', () => {
@@ -384,10 +463,10 @@ async function midRequest(page: Page, site: DeployedSite, update: () => Promise<
     'session.ended': 1,
   };
   expect(await logged(page)).toMatchObject(paid);
-  const ended = (await localEvents(page)).find((e) => e.type === 'request.completed');
-  expect(ended?.payload).toMatchObject({ items: 2 });
+  await expectPaidOnce(page);
 
   // The child is back on their island with it; nothing is paid a second time.
   await openIsland(page);
   expect(await logged(page)).toMatchObject({ ...paid, 'session.started': 2 });
+  await expectPaidOnce(page);
 }

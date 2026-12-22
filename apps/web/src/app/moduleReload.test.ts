@@ -171,13 +171,13 @@ describe('writesSettled: what the child earned is written before the page goes (
     expect(steps).toEqual(['first', 'second', 'settled']);
   });
 
-  it('a write that failed is over: it holds nothing back', async () => {
+  it('a write only held (nobody can make it again) is over when it fails', async () => {
     holdReload(Promise.reject(new Error('disk full')));
     expect(await writesSettled()).toBe(true);
   });
 
-  it('a closing write runs only once the screen is gone, and its failure is recorded', async () => {
-    const write = vi.fn(() => Promise.reject(new Error('no room')));
+  it('a closing write runs only once the screen is gone', async () => {
+    const write = vi.fn(() => Promise.resolve());
     writeOnceGone(() => false, write);
     expect(await writesSettled()).toBe(true);
     expect(write).not.toHaveBeenCalled();
@@ -185,7 +185,24 @@ describe('writesSettled: what the child earned is written before the page goes (
     expect(write).not.toHaveBeenCalled();
     expect(await writesSettled()).toBe(true);
     expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('a closing write that failed is kept: false until it is made again and succeeds, once', async () => {
+    let room = false;
+    const write = vi.fn(async () => {
+      if (!room) throw new Error('no room');
+    });
+    writeOnceGone(() => true, write);
+    expect(await writesSettled()).toBe(false);
     expect(recordDiagnostic).toHaveBeenCalledWith('closing-write', new Error('no room'));
+    // Each call makes it once more.
+    expect(await writesSettled()).toBe(false);
+    expect(write).toHaveBeenCalledTimes(2);
+    room = true;
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(3);
+    expect(await writesSettled()).toBe(true);
+    expect(write).toHaveBeenCalledTimes(3);
   });
 
   it('is false when a write does not end in time, and true again once it has', async () => {

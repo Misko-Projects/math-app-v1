@@ -130,6 +130,7 @@ function HostedPlacement({
       await pending.current.catch(() => {});
       let paid: Recipe = {};
       let jarFilled: JarFill | null = null;
+      let failed: { error: unknown } | null = null;
       try {
         const [engine, { endStrandPlacement }] = await Promise.all([
           import('@number-island/engine'),
@@ -148,6 +149,7 @@ function HostedPlacement({
         });
       } catch (e) {
         recordDiagnostic('strand-placement.end', e);
+        failed = { error: e };
       }
       // A shell that filled the jar has its moment, as a request's does (no mastery card: probes
       // place the child, they are not practice).
@@ -158,11 +160,19 @@ function HostedPlacement({
           ? { moments: Promise.resolve({ workshopId: request.workshopId, jarFilled: filled }) }
           : {}),
       });
+      if (failed) {
+        // The next call writes what this one could not (the pay is made once per placement).
+        finishing.current = null;
+        throw failed.error;
+      }
     })();
     return finishing.current;
   }, [store, content, child, placement, request, sessionId, complete]);
   const leave = useCallback(() => {
-    void finish().then(() => navigate(`/play/${child.id}`, { replace: true }));
+    // The unmount below makes a failed end once more.
+    void finish()
+      .catch(() => {})
+      .then(() => navigate(`/play/${child.id}`, { replace: true }));
   }, [finish, navigate, child.id]);
   // Left by Back, a route change or a part that failed to load.
   const mounted = useRef(false);
@@ -254,8 +264,10 @@ function OwnedRequest({ child, session, request }: HostedProps) {
         ...requestResult(request.id, summary?.materials ?? {}, decor, laid),
         ...(moments ? { moments } : {}),
       });
-      // The badges are part of what the child earned: the caller holds a reload for them too.
+      // The badges are part of what the child earned: the caller holds a reload for them too. So is
+      // the decor: a grant still owed rejects here, and the caller keeps it to be made again.
       await moments;
+      await granting.current?.runner.finish();
     },
     [complete, request, store, child.id],
   );

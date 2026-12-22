@@ -15,7 +15,13 @@
 
 import { Panel } from '@number-island/ui';
 import { useContext, useEffect, useState } from 'react';
-import { UNSAFE_DataRouterContext, useMatches, useNavigate, useRouteError } from 'react-router';
+import {
+  type DataRouter,
+  UNSAFE_DataRouterContext,
+  useMatches,
+  useNavigate,
+  useRouteError,
+} from 'react-router';
 import { canReach, reloadOnce, reloadsFor, writesSettled } from './moduleReload';
 
 /**
@@ -24,6 +30,15 @@ import { canReach, reloadOnce, reloadsFor, writesSettled } from './moduleReload'
  * which addresses reach it (letter case, encoding, trailing slashes).
  */
 export const FIRST_RUN_HOME = { firstRunHome: true } as const;
+
+/**
+ * Asked later: whether the app is still at rest where it is now. A late answer must not reload a
+ * route left, being left, or just arrived at.
+ */
+function staysHere(router: DataRouter | undefined): () => boolean {
+  const at = router?.state.location.key;
+  return () => router?.state.navigation.state === 'idle' && router.state.location.key === at;
+}
 
 export function RouteError() {
   const error = useRouteError();
@@ -36,29 +51,32 @@ export function RouteError() {
   // this screen is still up.
   const router = useContext(UNSAFE_DataRouterContext)?.router;
   useEffect(() => {
-    // While the server is asked and what the child earned is written (#302: a request ends as its
-    // screen unmounts), 4 s at most, the screen is blank. A late answer reloads only a router still
-    // idle at the location that failed: never a route left, being left, or just arrived at. (Every
-    // route here is under the data router; without one nothing reloads.)
-    const at = router?.state.location.key;
+    // First what the child earned is written (#302: a request ends as its screen unmounts), then the
+    // server is asked, so its answer is fresh; each takes 4 s at most, and the screen is blank.
+    // (Every route here is under the data router; without one nothing reloads.)
+    const still = staysHere(router);
     if (reloading)
-      void Promise.all([canReach(), writesSettled()]).then(([ok, written]) => {
-        const s = router?.state;
-        if (
-          !(
-            ok &&
-            written &&
-            s?.navigation.state === 'idle' &&
-            s.location.key === at &&
-            reloadOnce()
-          )
-        )
-          setReloading(false);
-      });
+      void writesSettled()
+        .then((written) => written && canReach())
+        .then((ok) => {
+          if (!(ok && still() && reloadOnce())) setReloading(false);
+        });
   }, [reloading, router]);
+  // Try again loads the page too, so it also waits for the writes, 10 s at most, and makes a failed
+  // one once more. While one is owed this screen comes back instead: only this page can still make
+  // it. Try again then asks again, and the island opens without a page load.
+  const [retrying, setRetrying] = useState(false);
+  const tryAgain = () => {
+    const still = staysHere(router);
+    setRetrying(true);
+    void writesSettled(10_000).then((written) => {
+      if (written && still()) window.location.reload();
+      else setRetrying(false);
+    });
+  };
   const detail = error instanceof Error ? error.message : String(error ?? '');
   // Blank (the page is sand) until the answer comes.
-  if (reloading) return null;
+  if (reloading || retrying) return null;
   return (
     <main
       className="flex min-h-dvh w-full items-center justify-center bg-sand p-6 font-body text-ink"
@@ -70,11 +88,7 @@ export function RouteError() {
           connected to the internet.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-4">
-          <button
-            type="button"
-            className="ni-btn ni-tone-sea px-8 text-xl"
-            onClick={() => window.location.reload()}
-          >
+          <button type="button" className="ni-btn ni-tone-sea px-8 text-xl" onClick={tryAgain}>
             Try again
           </button>
           {canGoHome ? (

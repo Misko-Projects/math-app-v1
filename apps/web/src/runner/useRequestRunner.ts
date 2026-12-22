@@ -32,7 +32,8 @@ export function useRaise(): (error: unknown) => void {
  * The runner of `request`, or null until it is ready. The request of the first render is played.
  * `onFinished` is called once the screen is gone and the request is over: with its summary, or
  * with null when it could not be written (the error is in the diagnostics). What it returns is
- * waited for before this tab reloads itself (`moduleReload.ts`).
+ * waited for before this tab reloads (`moduleReload.ts`). An end that was not written is made
+ * again before that reload, and `onFinished` is then called again, now with its summary.
  */
 export function useRequestRunner(
   child: ChildProfile,
@@ -113,14 +114,17 @@ export function useRequestRunner(
       mounted.current = false;
       writeOnceGone(
         () => !mounted.current,
-        () =>
-          starting.current
-            ?.then((r) => r.finish())
-            .catch((e) => {
-              recordDiagnostic('pier.finish', e);
-              return null;
-            })
-            .then((summary) => finished.current?.(summary)),
+        async () => {
+          const failed = (e: unknown) => {
+            recordDiagnostic('pier.finish', e);
+            return null;
+          };
+          // Without a runner (its file did not load) nothing was answered: nothing is owed.
+          const r = await starting.current?.catch(failed);
+          await finished.current?.(r ? await r.finish().catch(failed) : null);
+          // An end that failed and still fails rejects here: it is kept (`writeOnceGone`).
+          await r?.finish();
+        },
       );
     };
   }, []);
